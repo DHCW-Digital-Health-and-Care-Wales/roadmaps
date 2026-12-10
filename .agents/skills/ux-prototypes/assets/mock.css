@@ -39,7 +39,7 @@
   flex-direction: column;
   gap: 8px;
 }
-/* The strip over a frame: its device in <b>, then the moment it shows. */
+/* The strip over a frame: its code in .fid, its device in <b>, then the moment it shows. */
 .lbl {
   font-size: 12px;
   line-height: 20px;
@@ -50,6 +50,18 @@
   display: flex;
   gap: 8px;
   align-items: center;
+}
+.lbl .fid {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 12px;
+  line-height: 20px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  padding: 0 6px;
+  border-radius: 3px;
 }
 .lbl b {
   background: var(--foreground);

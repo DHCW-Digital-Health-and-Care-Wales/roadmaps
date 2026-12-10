@@ -7,9 +7,10 @@
 // that swallows every later design's styles.
 // Fragments may be plain HTML or design-canvas .dc.html files (read inside <x-dc>).
 // Every artboard gets the app's theme tokens, then assets/mock.css, then the
-// styles the designs share, then each design's own. The page carries the
-// review chrome (assets/review-chrome.*): a bar linking every journey and
-// design, and a floating Options panel holding the Zoom.
+// styles the designs share, then each design's own, and each `.ab > .col > .lbl`
+// is stamped with its `<journey><design><screen><D|M>` screen code. The page
+// carries the review chrome (assets/review-chrome.*): a bar linking every
+// journey and design, and a floating Options panel holding the Zoom.
 import { readFile, writeFile, mkdir } from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
@@ -66,6 +67,175 @@ function scope(css, prefix, owner) {
 }
 
 const STYLE = /<style[^>]*>([\s\S]*?)<\/style>/g
+// Matches the same leading design code that assets/review-chrome.js reads for bar links.
+const DESIGN_CODE = /^([A-Z][0-9]*)(?:\.|:|\s[—–-])\s/
+const VOID_ELEMENTS = new Set([
+  "area",
+  "base",
+  "br",
+  "col",
+  "embed",
+  "hr",
+  "img",
+  "input",
+  "link",
+  "meta",
+  "param",
+  "source",
+  "track",
+  "wbr",
+])
+const RAW_TEXT_ELEMENTS = new Set(["script", "style", "textarea", "title"])
+const CLASS_ATTR = /\bclass\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/i
+const FRAME_ID_ATTR =
+  /\s+data-frame-id\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+)/gi
+const LEADING_FID =
+  /^\s*<code\b[^>]*\bclass\s*=\s*(?:"[^"]*\bfid\b[^"]*"|'[^']*\bfid\b[^']*')[^>]*>[\s\S]*?<\/code>\s*/i
+
+function classTokensOf(tag) {
+  const m = tag.match(CLASS_ATTR)
+  const raw = m ? (m[1] ?? m[2] ?? m[3] ?? "") : ""
+  return new Set(raw.trim().split(/\s+/).filter(Boolean))
+}
+
+function scanTagEnd(html, start) {
+  if (html.startsWith("<!--", start)) {
+    const end = html.indexOf("-->", start + 4)
+    return { end: end === -1 ? html.length : end + 3, kind: "skip" }
+  }
+  if (html.startsWith("<!", start) || html.startsWith("<?", start)) {
+    const end = html.indexOf(">", start + 2)
+    return { end: end === -1 ? html.length : end + 1, kind: "skip" }
+  }
+  let quote = null
+  for (let i = start + 1; i < html.length; i++) {
+    const ch = html[i]
+    if (quote) {
+      if (ch === quote) quote = null
+    } else if (ch === '"' || ch === "'") {
+      quote = ch
+    } else if (ch === ">") {
+      return { end: i + 1, kind: "tag" }
+    }
+  }
+  return { end: html.length, kind: "skip" }
+}
+
+/**
+ * Stamps every `.ab > .col > .lbl` in a design fragment with a unique screen code
+ * `<journey><design><screen><D|M>` (e.g. `1A1D`, `2B2M`, `1S1D`) as `data-frame-id`
+ * and a leading `<code class="fid">` badge. Replaces any pre-existing code so the
+ * assembler stays the single source of truth.
+ */
+function stampFrameCodes(html, journeyNum, designCode) {
+  const stack = []
+  const artboards = []
+  let currentAb = null
+  let currentCol = null
+  let i = 0
+  while (i < html.length) {
+    const lt = html.indexOf("<", i)
+    if (lt === -1) break
+    const { end, kind } = scanTagEnd(html, lt)
+    if (kind === "skip") {
+      i = end
+      continue
+    }
+    const tag = html.slice(lt, end)
+    const closeMatch = tag.match(/^<\/([A-Za-z][A-Za-z0-9:-]*)/)
+    if (closeMatch) {
+      const tagName = closeMatch[1].toLowerCase()
+      const idx = stack.findLastIndex((entry) => entry === tagName)
+      if (idx !== -1) stack.length = idx
+      if (currentCol && stack.length <= currentCol.depth) currentCol = null
+      if (currentAb && stack.length <= currentAb.depth) currentAb = null
+      i = end
+      continue
+    }
+    const openMatch = tag.match(/^<([A-Za-z][A-Za-z0-9:-]*)(?=[\s/>])/)
+    if (!openMatch) {
+      i = lt + 1
+      continue
+    }
+    const tagName = openMatch[1].toLowerCase()
+    const selfClosing = /\/>\s*$/.test(tag) || VOID_ELEMENTS.has(tagName)
+    const elDepth = stack.length
+    const classes = classTokensOf(tag)
+    if (!currentAb && classes.has("ab") && !selfClosing) {
+      currentAb = { screen: artboards.length + 1, depth: elDepth, cols: [] }
+      artboards.push(currentAb)
+    } else if (
+      currentAb &&
+      !currentCol &&
+      elDepth === currentAb.depth + 1 &&
+      classes.has("col") &&
+      !selfClosing
+    ) {
+      currentCol = {
+        index: currentAb.cols.length + 1,
+        depth: elDepth,
+        lbl: null,
+        viewport: null,
+      }
+      currentAb.cols.push(currentCol)
+    } else if (currentCol && elDepth === currentCol.depth + 1) {
+      if (classes.has("lbl") && !currentCol.lbl) {
+        currentCol.lbl = { openStart: lt, openEnd: end, openTag: tag }
+      } else if (!classes.has("lbl") && currentCol.viewport === null) {
+        if (classes.has("dev") || classes.has("dk")) currentCol.viewport = "D"
+        else if (classes.has("ph")) currentCol.viewport = "M"
+      }
+    }
+    if (!selfClosing) {
+      if (RAW_TEXT_ELEMENTS.has(tagName)) {
+        const closeRe = new RegExp(`</${tagName}\\s*>`, "i")
+        const rest = html.slice(end)
+        const m = closeRe.exec(rest)
+        i = m ? end + m.index + m[0].length : html.length
+        continue
+      }
+      stack.push(tagName)
+    }
+    i = end
+  }
+
+  const edits = []
+  const screenPrefix = /\d$/.test(designCode)
+    ? `${journeyNum}${designCode}-`
+    : `${journeyNum}${designCode}`
+  for (const ab of artboards) {
+    const codedCols = ab.cols.filter((col) => col.lbl)
+    const baseCounts = new Map()
+    for (const col of codedCols) {
+      const base = col.viewport ?? `F${col.index}`
+      baseCounts.set(base, (baseCounts.get(base) ?? 0) + 1)
+    }
+    const baseSeen = new Map()
+    for (const col of codedCols) {
+      const base = col.viewport ?? `F${col.index}`
+      const count = baseCounts.get(base)
+      const seen = (baseSeen.get(base) ?? 0) + 1
+      baseSeen.set(base, seen)
+      const suffix = count > 1 ? `${base}${seen}` : base
+      const code = `${screenPrefix}${ab.screen}${suffix}`
+      edits.push({ lbl: col.lbl, code })
+    }
+  }
+
+  let out = html
+  for (const { lbl, code } of edits.reverse()) {
+    const cleanOpen = lbl.openTag.replace(FRAME_ID_ATTR, "")
+    const taggedOpen = cleanOpen.replace(/>$/, ` data-frame-id="${code}">`)
+    const after = out.slice(lbl.openEnd)
+    const strippedAfter = after.replace(LEADING_FID, "")
+    out =
+      out.slice(0, lbl.openStart) +
+      taggedOpen +
+      `<code class="fid">${code}</code> ` +
+      strippedAfter
+  }
+  return out
+}
 
 function fragmentParts(source) {
   const dc = source.match(/<x-dc>([\s\S]*)<\/x-dc>/)
@@ -106,14 +276,28 @@ async function assemble(manifestPath) {
   let n = 0
   for (const [j, journey] of manifest.journeys.entries()) {
     const figures = []
+    const seenCodes = new Set()
     for (const design of journey.designs) {
+      const designCode = design.title?.trim().match(DESIGN_CODE)?.[1]
+      if (!designCode) {
+        throw new Error(
+          `design ${JSON.stringify(design.title)} in journey ${j + 1} must start with a design code (e.g. "A. Inline" or "S. Selected — …")`,
+        )
+      }
+      if (seenCodes.has(designCode)) {
+        throw new Error(
+          `duplicate design code ${JSON.stringify(designCode)} in journey ${j + 1}`,
+        )
+      }
+      seenCodes.add(designCode)
       const id = `d${++n}`
       const { body, css } = fragmentParts(
         await readFile(path.join(base, design.file), "utf8"),
       )
+      const stamped = stampFrameCodes(body, j + 1, designCode)
       scoped.push(scope(css, `#${id}`, `design ${id}`))
       figures.push(
-        `<figure id="${id}"><figcaption>${escapeHtml(design.title)}</figcaption><div class="frame">${body}</div></figure>`,
+        `<figure id="${id}"><figcaption>${escapeHtml(design.title)}</figcaption><div class="frame">${stamped}</div></figure>`,
       )
     }
     sections.push(

@@ -1,20 +1,14 @@
 #!/usr/bin/env node
-// Compacts an assembled UX prototype frames page in a single jsdom pass:
-// 1. Deduplicates eligible repeated inline <svg> graphics (strict shape
-//    allowlist, skipping interiors matched by non-box-sizing page CSS rules)
-//    into one hidden <defs><g id="uxp-svg-<n>"> sprite at the start of
-//    <main class="wrap">.
-// 2. Deduplicates repeated data:image/* <img> src URIs into a \u003c-escaped
-//    JSON map hydrated synchronously by a <script> right after </main>.
-// 3. Guards <main class="wrap"> with <!-- prettier-ignore --> and strips line
-//    indentation in text nodes ([ \t]*\n[ \t]* -> \n) while preserving
-//    whitespace-sensitive elements and preserved white-space CSS subtrees.
+// Compacts an assembled UX prototype frames page in place (called by
+// assemble.mjs in its single jsdom pass, or standalone over an already-
+// assembled HTML file). See assemble.mjs's header comment for the sprite,
+// data-image and Prettier-ignore compaction rules.
 // Usage: node compact-page.mjs <in.html> <out.html>
 import { existsSync, realpathSync } from "node:fs"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
-import { createRequire } from "node:module"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import { loadJsdom, serializeDocument } from "./jsdom.mjs"
 
 const SVG_NS = "http://www.w3.org/2000/svg"
 const ALLOWED_SVG_TAGS = new Set([
@@ -32,6 +26,8 @@ const LOCAL_URL_REF = /url\(\s*['"]?#/i
 const DATA_IMAGE_URI = /^data:image\//i
 const DYNAMIC_PSEUDO =
   /^:(?:hover|focus-visible|focus-within|focus|active|target)(?![\w-])/i
+const STRUCTURAL_SVG_SELECTOR =
+  /:has\(|(?:^|[\s>+~(])use(?![\w-])|:(?:only-child|only-of-type)(?![\w-])/i
 const WHITESPACE_SENSITIVE_TAGS = new Set([
   "pre",
   "textarea",
@@ -41,135 +37,145 @@ const WHITESPACE_SENSITIVE_TAGS = new Set([
 const PRESERVED_WHITE_SPACE = new Set(["pre", "pre-wrap", "break-spaces"])
 const PRESERVED_WHITE_SPACE_COLLAPSE = new Set(["preserve", "break-spaces"])
 
-const editor = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "../../../../apps/editor",
-)
-let cachedJsdom
+/** A selector list's selectors: split at its own commas, not inside (), [] or quotes. */
+export function selectorsOf(list) {
+  const selectors = []
+  let paren = 0
+  let bracket = 0
+  let quote = ""
+  let from = 0
+  for (let i = 0; i < list.length; i += 1) {
+    const char = list[i]
+    if (quote) {
+      if (char === "\\") i += 1
+      else if (char === quote) quote = ""
+      continue
+    }
+    if (char === "\\") {
+      i += 1
+      continue
+    }
+    if (char === '"' || char === "'") quote = char
+    else if (char === "(") paren += 1
+    else if (char === ")") paren = Math.max(0, paren - 1)
+    else if (char === "[") bracket += 1
+    else if (char === "]") bracket = Math.max(0, bracket - 1)
+    else if (char === "," && paren === 0 && bracket === 0) {
+      selectors.push(list.slice(from, i))
+      from = i + 1
+    }
+  }
+  return [...selectors, list.slice(from)]
+}
 
-export function loadJsdom() {
-  cachedJsdom ??= createRequire(path.join(editor, "package.json"))("jsdom")
-  return cachedJsdom.JSDOM
+function findMatchingParen(selector, openIndex) {
+  let depth = 0
+  let bracket = 0
+  let quote = ""
+  for (let i = openIndex; i < selector.length; i += 1) {
+    const char = selector[i]
+    if (quote) {
+      if (char === "\\") i += 1
+      else if (char === quote) quote = ""
+      continue
+    }
+    if (char === "\\") {
+      i += 1
+      continue
+    }
+    if (char === '"' || char === "'") quote = char
+    else if (char === "[") bracket += 1
+    else if (char === "]") bracket = Math.max(0, bracket - 1)
+    else if (bracket === 0) {
+      if (char === "(") depth += 1
+      else if (char === ")") {
+        depth -= 1
+        if (depth === 0) return i
+      }
+    }
+  }
+  return -1
 }
 
 /**
- * Walks a CSS selector string, passing top-level characters (outside quotes,
- * backslash escapes, `()` and `[]`) to `onTopLevel(char, index)`. Returning a
- * number from `onTopLevel` advances `index` to that position.
+ * Neutralises dynamic pseudo-classes (`:hover`, `:focus`, etc.) at every
+ * nesting depth so static DOM matching conservatively detects interactive rules:
+ * each dynamic pseudo becomes `:is(*)`, and any `:not(...)` containing one
+ * becomes `:is(*)` so it errs towards matching.
  */
-function scanSelector(selector, onTopLevel, onPassthrough) {
-  let paren = 0
+function neutralizeDynamicPseudos(selector) {
+  let out = ""
+  let changed = false
   let bracket = 0
   let quote = ""
   for (let i = 0; i < selector.length; i += 1) {
     const char = selector[i]
     if (quote) {
       if (char === "\\" && i + 1 < selector.length) {
-        onPassthrough?.(char + selector[++i])
+        out += char + selector[++i]
       } else {
         if (char === quote) quote = ""
-        onPassthrough?.(char)
+        out += char
       }
       continue
     }
     if (char === "\\" && i + 1 < selector.length) {
-      onPassthrough?.(char + selector[++i])
+      out += char + selector[++i]
       continue
     }
     if (char === '"' || char === "'") {
       quote = char
-      onPassthrough?.(char)
-      continue
-    }
-    if (char === "(") {
-      paren += 1
-      onPassthrough?.(char)
-      continue
-    }
-    if (char === ")") {
-      paren = Math.max(0, paren - 1)
-      onPassthrough?.(char)
+      out += char
       continue
     }
     if (char === "[") {
       bracket += 1
-      onPassthrough?.(char)
+      out += char
       continue
     }
     if (char === "]") {
       bracket = Math.max(0, bracket - 1)
-      onPassthrough?.(char)
+      out += char
       continue
     }
-    if (paren === 0 && bracket === 0) {
-      const next = onTopLevel(char, i)
-      if (next !== undefined) {
-        i = next
+    if (bracket === 0 && char === ":" && selector[i - 1] !== ":") {
+      const rest = selector.slice(i)
+      const notMatch = rest.match(/^:not\(/i)
+      if (notMatch) {
+        const open = i + notMatch[0].length - 1
+        const close = findMatchingParen(selector, open)
+        if (close !== -1) {
+          const inner = neutralizeDynamicPseudos(
+            selector.slice(open + 1, close),
+          )
+          if (inner.changed) {
+            out += ":is(*)"
+            changed = true
+          } else {
+            out += selector.slice(i, close + 1)
+          }
+          i = close
+          continue
+        }
+      }
+      const dynMatch = rest.match(DYNAMIC_PSEUDO)
+      if (dynMatch) {
+        out += ":is(*)"
+        changed = true
+        i += dynMatch[0].length - 1
         continue
       }
     }
-    onPassthrough?.(char)
+    out += char
   }
+  return { selector: out, changed }
 }
 
-/** A selector list's selectors: split at its own commas, not inside (), [] or quotes. */
-export function selectorsOf(list) {
-  const selectors = []
-  let from = 0
-  scanSelector(list, (char, i) => {
-    if (char === ",") {
-      selectors.push(list.slice(from, i))
-      from = i + 1
-    }
-  })
-  return [...selectors, list.slice(from)]
-}
-
-/**
- * Strips top-level dynamic pseudo-classes (`:hover`, `:focus`, etc.) so static
- * DOM matching conservatively detects rules that would fire interactively.
- */
-function stripDynamicPseudos(selector) {
-  let out = ""
-  scanSelector(
-    selector,
-    (char, i) => {
-      if (char !== ":" || selector[i - 1] === ":") return undefined
-      const match = selector.slice(i).match(DYNAMIC_PSEUDO)
-      if (!match) return undefined
-      if (out === "" || /[\s>+~]$/.test(out)) out += "*"
-      return i + match[0].length - 1
-    },
-    (chunk) => {
-      out += chunk
-    },
-  )
-  return out
-}
-
-function resolveNestedSelector(selectorText, parentSelector) {
-  if (!parentSelector) return selectorText
-  const wrapped = `:is(${parentSelector})`
-  return selectorsOf(selectorText)
-    .map((part) => {
-      const trimmed = part.trim()
-      return trimmed.includes("&")
-        ? trimmed.replaceAll("&", wrapped)
-        : `${wrapped} ${trimmed}`
-    })
-    .join(", ")
-}
-
-function collectStyleRules(ruleList, parentSelector = "", out = []) {
+function collectStyleRules(ruleList, out = []) {
   for (const rule of ruleList) {
-    let resolved = parentSelector
-    if (rule.selectorText && rule.style) {
-      resolved = resolveNestedSelector(rule.selectorText, parentSelector)
-      out.push({ selectorText: resolved, style: rule.style })
-    }
-    if (rule.cssRules?.length) {
-      collectStyleRules(rule.cssRules, resolved, out)
-    }
+    if (rule.selectorText && rule.style) out.push(rule)
+    // Grouping rules such as `@media` (review-chrome.css) nest style rules under `cssRules`.
+    if (rule.cssRules?.length) collectStyleRules(rule.cssRules, out)
   }
   return out
 }
@@ -177,43 +183,50 @@ function collectStyleRules(ruleList, parentSelector = "", out = []) {
 function pageStyleRules(doc) {
   const rules = []
   for (const sheet of doc.styleSheets) {
-    collectStyleRules(sheet.cssRules, "", rules)
+    collectStyleRules(sheet.cssRules, rules)
   }
   return rules
 }
 
-function addSelectorMatches(doc, selector, out, filter) {
-  let matched
-  try {
-    matched = doc.querySelectorAll(selector)
-  } catch {
-    return
+function selectorVariants(selectorText) {
+  const variants = []
+  for (const raw of selectorsOf(selectorText)) {
+    const selector = raw.trim()
+    if (!selector) continue
+    variants.push(selector)
+    const neutral = neutralizeDynamicPseudos(selector)
+    if (neutral.changed && neutral.selector !== selector) {
+      variants.push(neutral.selector)
+    }
   }
-  for (const el of matched) {
-    if (!filter || filter(el)) out.add(el)
-  }
+  return variants
 }
 
 /**
  * Shared jsdom rule-matching helper: returns every element in `doc` matched by
  * a page CSS rule whose style passes `stylePredicate` (optionally filtered by
- * `elementFilter`).
+ * `elementFilter`), plus `hasUnsupportedSelector` if jsdom cannot evaluate a
+ * selector so callers can fail safe.
  */
 function matchRules(doc, rules, stylePredicate, elementFilter) {
   const matched = new Set()
+  let hasUnsupportedSelector = false
   for (const rule of rules) {
     if (!stylePredicate(rule.style)) continue
-    for (const raw of selectorsOf(rule.selectorText)) {
-      const selector = raw.trim()
-      if (!selector) continue
-      addSelectorMatches(doc, selector, matched, elementFilter)
-      const staticSelector = stripDynamicPseudos(selector)
-      if (staticSelector && staticSelector !== selector) {
-        addSelectorMatches(doc, staticSelector, matched, elementFilter)
+    for (const selector of selectorVariants(rule.selectorText)) {
+      let nodes
+      try {
+        nodes = doc.querySelectorAll(selector)
+      } catch {
+        hasUnsupportedSelector = true
+        continue
+      }
+      for (const el of nodes) {
+        if (!elementFilter || elementFilter(el)) matched.add(el)
       }
     }
   }
-  return matched
+  return { matched, hasUnsupportedSelector }
 }
 
 function hasNonBoxSizingProperty(style) {
@@ -232,6 +245,109 @@ function preservesWhiteSpace(style) {
       style.getPropertyValue("white-space-collapse").trim().toLowerCase(),
     )
   )
+}
+
+function selectorsChanged(doc, selectors, beforeSets) {
+  for (const [index, sel] of selectors.entries()) {
+    const before = beforeSets[index]
+    const after = doc.querySelectorAll(sel)
+    if (
+      after.length !== before.size ||
+      [...after].some((el) => !before.has(el))
+    ) {
+      return true
+    }
+  }
+  return false
+}
+
+function swapChangesSelectors(doc, svgs, selectors, beforeSets) {
+  const saved = svgs.map((svg) => ({ svg, children: [...svg.childNodes] }))
+  for (const { svg } of saved) {
+    const probe = doc.createElementNS(SVG_NS, "use")
+    probe.setAttribute("href", "#uxp-probe")
+    svg.replaceChildren(probe)
+  }
+  try {
+    return selectorsChanged(doc, selectors, beforeSets)
+  } finally {
+    for (const { svg, children } of saved) svg.replaceChildren(...children)
+  }
+}
+
+/**
+ * Finds candidate `<svg>` elements for which replacing children with `<use>`
+ * changes the match set of any non-`box-sizing` structural CSS selector (such
+ * as `.icon:has(path)`, `.pair:has(path)`, `.icon:not(:has(path))`, `svg use`
+ * or `:only-child`). Unrelated `:has()` rules settle in one whole-set pass.
+ */
+function findStructurallyAffectedSvgs(doc, rules, candidates) {
+  const selectors = []
+  for (const rule of rules) {
+    if (!hasNonBoxSizingProperty(rule.style)) continue
+    for (const selector of selectorVariants(rule.selectorText)) {
+      if (STRUCTURAL_SVG_SELECTOR.test(selector)) selectors.push(selector)
+    }
+  }
+  if (selectors.length === 0 || candidates.length === 0) return new Set()
+
+  const beforeSets = selectors.map((sel) => new Set(doc.querySelectorAll(sel)))
+  const allSvgs = candidates.map((c) => c.svg)
+  if (!swapChangesSelectors(doc, allSvgs, selectors, beforeSets)) {
+    return new Set()
+  }
+
+  // First exclude SVGs that individually change a structural selector.
+  const affected = new Set()
+  for (const svg of allSvgs) {
+    if (swapChangesSelectors(doc, [svg], selectors, beforeSets)) {
+      affected.add(svg)
+    }
+  }
+
+  // Re-check the remaining set together for shared-ancestor selectors such as
+  // `.pair:has(path)` holding multiple candidate SVGs.
+  let remaining = candidates.filter((c) => !affected.has(c.svg))
+  if (
+    remaining.length === 0 ||
+    !swapChangesSelectors(
+      doc,
+      remaining.map((c) => c.svg),
+      selectors,
+      beforeSets,
+    )
+  ) {
+    return affected
+  }
+
+  const byKey = new Map()
+  for (const c of remaining) {
+    let list = byKey.get(c.key)
+    if (!list) {
+      list = []
+      byKey.set(c.key, list)
+    }
+    list.push(c.svg)
+  }
+  for (const groupSvgs of byKey.values()) {
+    if (swapChangesSelectors(doc, groupSvgs, selectors, beforeSets)) {
+      for (const svg of groupSvgs) affected.add(svg)
+    }
+  }
+
+  remaining = candidates.filter((c) => !affected.has(c.svg))
+  if (
+    remaining.length > 0 &&
+    swapChangesSelectors(
+      doc,
+      remaining.map((c) => c.svg),
+      selectors,
+      beforeSets,
+    )
+  ) {
+    for (const { svg } of remaining) affected.add(svg)
+  }
+  return affected
 }
 
 /**
@@ -282,21 +398,32 @@ function deduplicateInlineSvgs(doc, main, rules) {
   )
   if (svgs.length < 2) return
 
-  const blocked = matchRules(
+  const { matched: blocked, hasUnsupportedSelector } = matchRules(
     doc,
     rules,
     hasNonBoxSizingProperty,
     (el) => el.parentElement?.closest("svg") !== null,
   )
+  if (hasUnsupportedSelector) return
 
-  const groups = new Map()
+  const candidates = []
   for (const svg of svgs) {
     const canonical = canonicalSvgChildren(doc, svg, blocked)
-    if (!canonical) continue
-    let group = groups.get(canonical.key)
+    if (canonical) candidates.push({ svg, ...canonical })
+  }
+  const structurallyAffected = findStructurallyAffectedSvgs(
+    doc,
+    rules,
+    candidates,
+  )
+
+  const groups = new Map()
+  for (const { svg, key, holder } of candidates) {
+    if (structurallyAffected.has(svg)) continue
+    let group = groups.get(key)
     if (!group) {
-      group = { holder: canonical.holder, svgs: [] }
-      groups.set(canonical.key, group)
+      group = { holder, svgs: [] }
+      groups.set(key, group)
     }
     group.svgs.push(svg)
   }
@@ -439,9 +566,10 @@ function stripIndentation(node, wsProtected) {
   }
 }
 
-function compactMainMarkup(doc, main, wsProtected) {
+function compactMainMarkup(doc, main, wsProtected, skipIndentationStrip) {
   ensurePrettierIgnore(doc, main)
   ensureFigureNewlines(doc, main)
+  if (skipIndentationStrip) return
   for (let cur = main.parentElement; cur; cur = cur.parentElement) {
     if (isWhitespaceProtected(cur, wsProtected)) return
   }
@@ -455,16 +583,13 @@ export function compactDocument(doc) {
   const rules = pageStyleRules(doc)
   // Match whitespace-protected rules before DOM mutations so selectors that
   // depend on SVG children or img[src] see the authored DOM.
-  const wsProtected = matchRules(doc, rules, preservesWhiteSpace)
+  const {
+    matched: wsProtected,
+    hasUnsupportedSelector: hasUnsupportedWsSelector,
+  } = matchRules(doc, rules, preservesWhiteSpace)
   deduplicateInlineSvgs(doc, main, rules)
   deduplicateDataImages(doc, main)
-  compactMainMarkup(doc, main, wsProtected)
-}
-
-/** Serializes a jsdom document with lowercase `<!doctype html>` and a trailing newline. */
-export function serializeDocument(dom) {
-  const output = dom.serialize().replace(/^<!DOCTYPE html>/, "<!doctype html>")
-  return output.endsWith("\n") ? output : `${output}\n`
+  compactMainMarkup(doc, main, wsProtected, hasUnsupportedWsSelector)
 }
 
 function compactHtml(html) {

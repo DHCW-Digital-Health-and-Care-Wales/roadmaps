@@ -26,13 +26,9 @@ import { readFile, writeFile, mkdir } from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { appTokens } from "./app-tokens.mjs"
-import {
-  compactDocument,
-  loadJsdom,
-  selectorsOf,
-  serializeDocument,
-} from "./compact-page.mjs"
+import { compactDocument, selectorsOf } from "./compact-page.mjs"
 import { designCodeOf, stampFrameCodesIn } from "./frame-codes.mjs"
+import { loadJsdom, serializeDocument } from "./jsdom.mjs"
 import { reviewChrome } from "./review-chrome.mjs"
 
 const here = path.dirname(fileURLToPath(import.meta.url))

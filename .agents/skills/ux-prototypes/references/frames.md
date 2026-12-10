@@ -74,8 +74,7 @@ each frame's `.lbl` with a **screen code** (`<journey><design><screen><D|M>`,
 such as `1A1D` or `2B2M`; a frame that is neither `.dev` nor `.ph` sets
 `data-device="<A-Z>"`). Cite screens by code in the analysis and follow-ups
 (`1A2` for an artboard, `1A2M` for its phone frame). The assembler stores
-repeated inline SVG icons and `data:image/*` logos once and keeps
-`<main class="wrap">` compact under Prettier.
+repeated inline SVG icons and `data:image/*` logos once.
 
 1. Keep the fragments, any shared stylesheet and the manifest in one scratchpad
    folder: only the assembled page is committed.

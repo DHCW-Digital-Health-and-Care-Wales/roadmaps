@@ -209,60 +209,73 @@ export async function checkPage(source, out, { browser: sharedBrowser } = {}) {
       )
     }
     // Every SVG <use> must reference a local #id in this document (no dangling
-    // fragments or external URLs), and every <img> (visible or hidden) must load.
-    const brokenUses = await desk.$$eval("use", (uses) => {
-      const issues = new Map()
-      const record = (ref, place) => {
-        issues.set(ref, [...(issues.get(ref) ?? []), place])
-      }
-      for (const use of uses) {
-        const place = use.closest("figure[id]")?.id ?? "the page"
-        const rawHref = use.getAttribute("href")
-        const rawXlink =
-          use.getAttribute("xlink:href") ??
-          use.getAttributeNS("http://www.w3.org/1999/xlink", "href")
-        const refs = [rawHref, rawXlink].filter((value) => value !== null)
-        if (refs.length === 0) {
-          record("(missing href)", place)
-          continue
-        }
-        for (const raw of refs) {
-          const ref = raw.trim()
-          if (
-            !ref.startsWith("#") ||
-            ref.length === 1 ||
-            !document.getElementById(ref.slice(1))
-          ) {
-            record(ref || "(empty href)", place)
+    // fragments or external URLs), and every <img> (visible or hidden) must
+    // load at both desktop (1440px) and phone (375px) viewports (catching
+    // responsive <picture> source failures).
+    const brokenUseMap = new Map()
+    const unloadedImageSet = new Set()
+    for (const target of [desk, phone]) {
+      const targetUses = await target.$$eval("use", (uses) => {
+        const entries = []
+        for (const use of uses) {
+          const place = use.closest("figure[id]")?.id ?? "the page"
+          const rawHref = use.getAttribute("href")
+          const rawXlink =
+            use.getAttribute("xlink:href") ??
+            use.getAttributeNS("http://www.w3.org/1999/xlink", "href")
+          const refs = [rawHref, rawXlink].filter((value) => value !== null)
+          if (refs.length === 0) {
+            entries.push(["(missing href)", place])
+            continue
+          }
+          for (const raw of refs) {
+            const ref = raw.trim()
+            if (
+              !ref.startsWith("#") ||
+              ref.length === 1 ||
+              !document.getElementById(ref.slice(1))
+            ) {
+              entries.push([ref || "(empty href)", place])
+            }
           }
         }
+        return entries
+      })
+      for (const [ref, place] of targetUses) {
+        let places = brokenUseMap.get(ref)
+        if (!places) {
+          places = new Set()
+          brokenUseMap.set(ref, places)
+        }
+        places.add(place)
       }
-      return [...issues].map(
-        ([ref, places]) => `${ref} in ${[...new Set(places)].join(", ")}`,
+      const targetImages = await target.$$eval("img", (imgs) => {
+        const issues = []
+        for (const img of imgs) {
+          if (img.complete && img.naturalWidth > 0) continue
+          const place = img.closest("figure[id]")?.id ?? "the page"
+          const label =
+            img.getAttribute("alt")?.trim() ||
+            img.getAttribute("data-uxp-src") ||
+            img.getAttribute("src")?.slice(0, 48) ||
+            "(img)"
+          issues.push(`${label} in ${place}`)
+        }
+        return issues
+      })
+      for (const issue of targetImages) unloadedImageSet.add(issue)
+    }
+    if (brokenUseMap.size > 0) {
+      const brokenUses = [...brokenUseMap].map(
+        ([ref, places]) => `${ref} in ${[...places].join(", ")}`,
       )
-    })
-    if (brokenUses.length > 0) {
       failures.push(
         `broken or external <use> references: ${brokenUses.join("; ")}; every <use> must reference a local #id in this document`,
       )
     }
-    const unloadedImages = await desk.$$eval("img", (imgs) => {
-      const issues = []
-      for (const img of imgs) {
-        if (img.complete && img.naturalWidth > 0) continue
-        const place = img.closest("figure[id]")?.id ?? "the page"
-        const label =
-          img.getAttribute("alt")?.trim() ||
-          img.getAttribute("data-uxp-src") ||
-          img.getAttribute("src")?.slice(0, 48) ||
-          "(img)"
-        issues.push(`${label} in ${place}`)
-      }
-      return [...new Set(issues)]
-    })
-    if (unloadedImages.length > 0) {
+    if (unloadedImageSet.size > 0) {
       failures.push(
-        `images failed to load: ${unloadedImages.join("; ")}; check every <img> src or data-uxp-src asset`,
+        `images failed to load: ${[...unloadedImageSet].join("; ")}; check every <img> src or data-uxp-src asset`,
       )
     }
     let captured = 0

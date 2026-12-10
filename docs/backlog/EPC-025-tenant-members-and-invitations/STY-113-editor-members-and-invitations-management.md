@@ -78,13 +78,8 @@ zero axe violations and complete English/Welsh copy
 
 ## Open questions
 
-- **Q2**: Should the Invite form let the Admin choose the sign-in provider, or default
-  silently to the only enabled provider (Google Workspace in production / mock locally)
-  until Entra arrives?
-  - (a) Default silently when only one provider is enabled, showing a provider selector
-    only when multiple providers are active (recommended) — keeps the form clean and
-    jargon-free for Tenant Admins today while adapting automatically when Entra launches.
-  - (b) Always show a provider dropdown — adds plumbing jargon before there is a choice.
+None — awaits Prototype 2 (`members-and-assignments-ux-analysis`) design selection before
+grilling to `Proposed`.
 
 ## Decisions
 
@@ -104,6 +99,10 @@ zero axe violations and complete English/Welsh copy
   (`ux-prototypes`) pass shared with `STY-168` and `STY-169`, completed before grilling
   `STY-113` to `Proposed` so the `Members` page leaves clean room for assigned roadmaps
   without redesign.
+- **D5** (owner, 2026-12-10, Prototype 2 Step 1 #2a; settles Q2): default silently to the
+  sole enabled sign-in provider on the Invite form (showing no provider selector while
+  only one provider is enabled) and show a provider selector only once multiple providers
+  are active (when Entra arrives).
 
 ## Starting point
 

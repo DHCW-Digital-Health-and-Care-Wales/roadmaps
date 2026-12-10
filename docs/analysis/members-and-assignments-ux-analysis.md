@@ -1,0 +1,288 @@
+# Members, invitations and roadmap assignments — UX analysis
+
+- **Date**: 2026-12-10
+- **Question**: how should the Roadmap Editor's API-mode `Members` page (`/$tenantSlug/members`)
+  and `Roadmap detail` page (`/$tenantSlug/roadmaps/$roadmapId`) present tenant member
+  management, one-time invitation link hand-offs, roadmap assignments (distinct from the
+  public free-text _Product lead_), co-lead/self-unassign controls and quiet read-only cues
+  across `STY-113`, `STY-168` and `STY-169` — and should `STY-169` stay separate or fold
+  into `STY-168`?
+- **Scope**: `STY-113` (`EPC-025` Members & invitations), `STY-168` (`EPC-027` Roadmap
+  detail assignments, co-lead/self-unassign, mid-edit `403` recovery and quiet read-only
+  cue) and `STY-169` (`EPC-027` Members-page roadmap assignments) in one shared DHCW
+  sample world, grounded in `ADR-018`, `ADR-019`, `STY-108`/`STY-109`'s settled shell
+  (`Members` utility link directly beneath `Families, categories and organisations`,
+  `STY-113` D3), and the owner's Step 1 answers (`STY-113` D5, `STY-168` D2). Base
+  `b9ec702e`. Only documents and one prototype page were added; no application code was
+  changed, and no correction was made to the `ux-prototypes` skill's `mock.css` or starter
+  (the page's shared stylesheet adds the 1280px API-mode sidebar shell, member cards/table,
+  side panels and roadmap-detail header strictly from `apps/editor/src/styles/globals.css`
+  semantic tokens, verified against live API-mode captures taken at `b9ec702e`).
+- **Prototypes**: one self-contained page of **frames**,
+  [`members-and-assignments-ux-prototypes.html`](members-and-assignments-ux-analysis/members-and-assignments-ux-prototypes.html).
+  The frames shape fits because every decision is about screen structure, information
+  hierarchy, separating _Assigned lead_ from public _Product lead_, quiet read-only cues
+  and whether Members-page assignment controls earn their own story rather than fine
+  keyboard/touch editing inside a single control. Nine designs across three journeys (3, 3
+  and 3), 28 desktop-and-phone artboards in total.
+- **Sample world**: invented for Thursday 10 December 2026 (`10 Rhagfyr 2026`), extending
+  the DHCW cast from
+  [API-mode sign-in and Account UX analysis](api-sign-in-and-account-ux-analysis.md).
+  Tenant: `Digital Health and Care Wales` (slug `dhcw`; Welsh
+  `Iechyd a Gofal Digidol Cymru`). Six active roadmaps (`1 not published`) across three
+  families — **Citizen Services** (`NHS Wales App` Live, public free-text Product lead
+  `Citizen Services team` [planted mismatch against assigned leads], assigned to Carys
+  Evans & Rhys Pritchard; `Patient messaging` Beta · Not published, assigned to Carys
+  Evans), **Medicines & Diagnostics** (`Electronic prescribing` Live, assigned to Rhys
+  Pritchard; `Pathology results` Beta, public free-text Product lead `Diagnostics
+programme`, **0 assigned leads** [planted empty-leads case]), and **Single Record**
+  (`Shared care record` Live, assigned to Carys Evans; `Community nursing notes`
+  Discovery, **0 active assigned leads**, 1 dormant assignment for Huw Owen). Six active
+  members sorted alphabetically (`2 Admins, 3 Product leads, 1 Viewer`, **5 active
+  assignments**): **Bethan Hughes** (Admin, last signed in `9 December 2026`), **Carys
+  Evans** (Product lead, `10 December 2026`, 3 roadmaps), **Gareth Davies** (Admin,
+  `10 December 2026`), **Huw Owen** (Viewer, `18 November 2026`, planted former lead with
+  1 Admin-only dormant assignment to `Community nursing notes` per `STY-167` Q4a), **Nia
+  Williams** (newly joined Product lead, `10 December 2026`, **0 roadmaps** — planted
+  `"Not leading any roadmaps yet"` cue per `STY-169` D1) and **Rhys Pritchard** (Product
+  lead, `4 December 2026`, 2 roadmaps). Sole-Admin last-admin guard moment (`d3-ab2`)
+  shows 5 active members (`1 Admin, 3 Product leads, 1 Viewer`, Bethan Hughes previously
+  removed). Pending invitations (Admin only): `1` before inviting
+  (`owen.thomas@wales.nhs.uk`, Product lead, expires `14 December 2026`), `2` after
+  inviting `sian.morgan@wales.nhs.uk` (Product lead, expires `17 December 2026`), `0` in
+  the empty state (`d5-ab3`). On `NHS Wales App`, Carys holds `2 unpublished changes`
+  (`Hospital appointment reminders` and `Repeat prescription status updates`) during the
+  self-unassign (`d7-ab3`) and mid-edit `403` (`d9-ab2`) moments. Welsh check (`d3-ab3`)
+  reuses `apps/editor/src/i18n/locales/cy.ts` verbatim (`Iechyd a Gofal Digidol Cymru`,
+  `Golygydd Mapiau Trywydd`, `Mapiau Trywydd`, `Sefydliad`, `Chwilio`, `Pob map trywydd`,
+  `Cau popeth`, `Teuluoedd, categorïau a sefydliadau`, `Adnewyddu`, `Heb ei gyhoeddi`,
+  `Gweinyddwr`, `Arweinydd cynnyrch`, `Gwyliwr`) plus **draft Welsh** for prototype
+  measurement (`Aelodau`, `Pobl yn eich sefydliad a'r mapiau trywydd y maent yn eu
+harwain.`, `6 aelod`, `Aelod`, `Rôl`, `Mapiau trywydd a neilltuwyd`,
+  `Pob map trywydd (Gweinyddwr)`, `Darllen yn unig`, `Dim mapiau trywydd wedi'u neilltuo
+eto`, `(chi)`).
+
+## Readers and where they are
+
+Three internal NHS Wales personas share these two screens (DHCW first; nothing one tenant
+holds is visible to another, `ADR-015`):
+
+- **Tenant Admin** ([tenant-admin.md](../backlog/personas/tenant-admin.md)): typically a
+  dual-hatted senior Product Lead or delivery manager doing occasional, bursty access
+  housekeeping (~15–30 minutes a month; T1, T2). Desktop-primary with phone supported for
+  urgent revocations and leaver removals (T2). Needs to invite colleagues and hand off a
+  one-time link (plus an optional ready-to-paste message stating the 7-day expiry and
+  invited email; T3), assign roadmaps cleanly once a new Product Lead joins, change roles
+  or remove leavers without accidental lock-out (`ADR-019` Option 10), and see who leads a
+  roadmap before stepping in with `roadmaps:edit-any` (T4).
+- **Product Lead** ([product-lead.md](../backlog/personas/product-lead.md)): spends ~30
+  minutes a week updating public roadmaps (A1), desktop-primary with phone for quick
+  checks (A2). Leads one or more products, often with co-leads (A12). Needs to add
+  eligible co-leads and step off a roadmap cleanly (`ADR-019` Options 7, 16), never
+  confuse edit-access _Assigned leads_ with the public free-text _Product lead_, and read
+  unassigned peer roadmaps calmly knowing who can add them as a co-lead (A15).
+- **Viewer** ([viewer.md](../backlog/personas/viewer.md)): visits occasionally, often from
+  a shared roadmap link before a governance or communications review (V1, V2),
+  desktop-primary with phone supported. Checks who leads each product on `Roadmap detail`
+  and `Members` without seeing emails, last sign-in times, pending invitations, dormant
+  assignments or noisy disabled edit buttons (V1, V3, `ADR-019` Option 9).
+
+Every screen holds English and Welsh copy (`ADR-008`), keeping `Mapiau Trywydd` on one
+line at 375px (`d3-ab3`).
+
+## Journeys covered
+
+| Group                                                                    | Journeys                                                                                                                                                                                                                                                                                         | Stories                                                                           |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| 1. Members directory, member management and roadmap assignments          | Admin directory (names, roles, emails, last sign-in, assigned roadmaps, newly joined Product Lead cue, Admin-only dormant assignment cleanup); role change, roadmap assign/unassign, member removal confirmation, last-admin guard; calm read-only directory; Welsh check                        | `STY-113` (S1, S3, S4, D1, D3, D4), `STY-169` (S1–S3, Q1, Q2, D1), `STY-168` (Q3) |
+| 2. Inviting a member, one-time link hand-off and pending invitations     | Invite by work email + single role (no provider selector while one provider is enabled, `STY-113` D5); duplicate pending email refusal; one-time link hand-off (`Copy link` primary + selectable field + optional ready-to-paste message snippet); pending list & revoke                         | `STY-113` (S2, S3, S4, D1, D4, D5)                                                |
+| 3. Roadmap detail: assigned leads, co-lead/self-unassign & read-only cue | Separating _Assigned leads_ from public free-text _Product lead_; Admin assign/unassign & confirmation; assigned Product Lead co-lead add & self-unassign (clearing local pending edits with plain wording, `STY-168` D2); quiet `!canEdit` cues (with & without leads); mid-edit `403` recovery | `STY-168` (S1–S4, Q1, Q3, D1, D2)                                                 |
+
+Persona assumptions relied on: Tenant Admin T1, T2, T3, T4; Product Lead A1, A2, A12, A15;
+Viewer V1, V2, V3.
+
+**Excluded** (and why):
+
+- **Invitation acceptance & OIDC redemption (`STY-112`)**: covered separately in Prototype 1
+  (`invitation-acceptance-ux-analysis`, header-only gate shell).
+- **Assigned-roadmaps visibility on `RoadmapsPage` and `AccountPage` (`STY-170`)**:
+  deliberately deferred as a follow-on `Placeholder` (owner, 2026-12-09).
+- **Pre-assigning roadmaps at invite time**: excluded (`STY-110` D6, `STY-169` D1 — two-step
+  invite then assign).
+- **Six-monthly member access review (`STY-114`) and ask-for-access (`STY-094`)**: later
+  `EPC-025` stories (the Admin `Last sign-in` column leaves clean room for `STY-114`).
+- **Multi-tenant organisation switching (`EPC-030`)**, **live server scratch / shared draft
+  vs publish** and **retired roadmaps (`STY-048`)**: later epics/stories.
+- **Google Sheets mode** and **public site (`apps/public-site/`)**: untouched.
+
+## What every design shares
+
+- **Settled API-mode shell (`STY-108` / `STY-109` Design 1A, `STY-113` D3)**: navy sidebar
+  (`256px`) with quiet `Organisation / Digital Health and Care Wales` band, top-right
+  `English` + named Account button (`32px` icon-only on phone), and the new **`Members`**
+  utility link directly beneath `Families, categories and organisations` (`Aelodau` beneath
+  `Teuluoedd, categorïau a sefydliadau` in Welsh).
+- **DHCW visual system (`ADR-010`)**: semantic tokens from `globals.css` only (carrying
+  over to dark theme automatically), square bordered cards/tables, centred `AlertDialog`
+  for destructive confirmations (no corner `×`, red `.btn.dg` reserved strictly for
+  destructive confirm actions), and calm secondary actions on resting pages.
+- **Voice and zero jargon (`copywriter`, `docs/GLOSSARY.md`, `STY-168` D2)**: plain British
+  English in sentence case. UI copy says **"organisation"** (or names **Digital Health and
+  Care Wales**) and **"unsaved changes"** / **"unpublished changes"** — never `"server
+scratch"`, `"OIDC"`, `"token hash"`, `"403"`, `"authz.forbidden"`, `"RLS"` or
+  `"tenantSlug"`.
+- **Strict permission scoping (`ADR-019` Options 7, 9, 10, 15, 16)**:
+  - Non-Admins (`!members:manage`) never see emails, last sign-in dates, pending
+    invitations, dormant assignments or admin controls.
+  - Only `roadmaps:edit` members appear in lead-assignment pickers (never Admins or
+    Viewers); assigned Product Leads can add co-leads and unassign themselves, never
+    unassign another lead.
+  - Sole-Admin guard blocks demotion or self-removal with plain guidance advising two
+    Admins (`d3-ab2`).
+  - Invite form holds a single-role picker (`STY-113` D1) and hides sign-in provider while
+    only one provider is enabled (`STY-113` D5).
+- **Immediate access writes, nothing published to the public site**: every invite, revoke,
+  role change, removal and roadmap assignment takes effect immediately as an access change
+  and never modifies public roadmap content or the public free-text `"Product lead"` field.
+
+## 1. Members directory, member management and roadmap assignments
+
+Gareth Davies (Admin) opens `/#/dhcw/members` to review DHCW's 6 members, notice newly
+joined Product Lead **Nia Williams** (`0 roadmaps`), optionally clear demoted Viewer **Huw
+Owen's** dormant assignment, change roles or remove leavers. Carys Evans (Product lead) and
+Huw Owen (Viewer) open the same URL to see who is in DHCW and who leads each product
+without emails, last sign-in dates, pending invitations or admin buttons. Designs **1A**
+and **1B** include full interactive Members-page assignment controls (`STY-169`); Design
+**1C** keeps `Members` display-only for assignments to let the owner judge whether
+`STY-169` stays separate or folds into `STY-168`.
+
+| Design                                                                             | Idea                                                                                                                                                                                                                                                                                                                                                                            | Strengths                                                                                                                                                                                                                                                                                 | Risks                                                                                                                                                                                                              |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A. Inline expandable member cards (matching `FamiliesPage`)                        | Stacked DHCW bordered cards with role filter chips (`All (6)`, `Admins (2)`, `Product leads (3)`, `Viewers (1)`). Clicking `Manage` or Nia's `Assign roadmaps` expands an inline form inside that card (one open at a time, mirroring `ChangeFamilyForm`) for role, roadmap checklist and `Remove member…`.                                                                     | Matches `FamiliesPage`'s exact interaction idiom; zero overlay scrims; works identically on desktop and phone. Nia's blue-bordered cue and primary `Assign roadmaps` button make the two-step invite→assign follow-up unmistakable.                                                       | Tall page once an organisation grows past ~15 members (each card takes ~110px vertically); role + 6-roadmap checklist expanded inline pushes lower members far down on phone.                                      |
+| **B. Scannable member table with `Manage member` side panel (`Sheet`)**            | Desktop shows a clean 5-column table (`Member`, `Role`, `Assigned roadmaps`, `Last sign-in`, `Actions`; 3 columns for non-Admins) collapsing to stacked cards on 375px phone. Clicking `Manage` or `Assign` opens a focused right-hand `Sheet` (matching the editor's existing side-panel surface) separating **Role**, **Assigned roadmaps** and **Remove from organisation**. | Most scannable layout on desktop (fits all 6–12 members above the fold while keeping `Last sign-in` aligned in one column for future `STY-114` six-monthly access reviews). Side panel keeps multi-roadmap assignment checklists and destructive removal calmly separated from the table. | Slightly heavier UI surface than `1C` (introduces a member side panel, justifying keeping `STY-169` as its own follow-on story after `STY-113` and `STY-168`).                                                     |
+| C. Lightweight directory — read-only links, assign on `Roadmap detail` (`STY-168`) | `Members` handles roles and removals (`Change role` / `Remove` per card) and shows each Product Lead's assigned roadmaps as read-only links only. Nia's cue links out (`Assign from a roadmap →`) so all assignment edits live in one place: `Roadmap detail`. Also shows sole-Admin last-admin guard (`d3-ab2`) and Welsh width check (`d3-ab3`).                              | Simplest `Members` page and single place to learn assignment editing; makes `STY-169` trivial enough to fold into `STY-168` (or a tiny read-only extension to `STY-113`). Zero duplicate assignment pickers across two screens.                                                           | When onboarding a new Product Lead who will lead 2–3 roadmaps (like Nia), the Admin has to visit 2–3 separate roadmap pages in turn instead of ticking them in one place right after they accept their invitation. |
+
+**Recommendation**: **Design 1B** (Scannable member table with `Manage member` side panel)
+— keeping **`STY-169` as its own story** after `STY-113` and `STY-168` — with 1A's optional
+role-filter chips once a tenant grows beyond ~10 members. 1B keeps the desktop directory
+crisp and directly ready for `STY-114`'s six-monthly access review (`Last sign-in` column),
+avoids tall inline card expansion, and makes onboarding a multi-product lead (`Nia
+Williams`) a single 10-second pass. If you prefer minimal scope and one-place assignment
+editing instead, **Design 1C** lets `STY-169` fold cleanly into `STY-168`.
+
+## 2. Inviting a member, one-time link hand-off and pending invitations
+
+Gareth Davies invites `sian.morgan@wales.nhs.uk` as a **Product lead** (single-role picker
+per `STY-113` D1; no provider selector while one provider is enabled per `STY-113` D5),
+copies the one-time link or optional ready-to-paste message snippet (`tenant-admin.md` T3),
+spots a duplicate pending email (`owen.thomas@wales.nhs.uk`, `STY-110` Q1a), and revokes an
+unredeemed invitation. Non-Admins never see any part of this journey.
+
+| Design                                                                      | Idea                                                                                                                                                                                                                                                                                                                                                                                     | Strengths                                                                                                                                                                                                                                                                                 | Risks                                                                                                                                                                                                                                            |
+| --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **A. Two-step Invite dialog + `Pending invitations` section below Members** | `+ Invite a member` opens a centred modal `Dialog` (Step 1: email + single-role radio cards with plain summaries; Step 2: `"Invitation created"` with primary `Copy link`, selectable URL field, 7-day / email-bound warning, and ready-to-paste message preview + `Copy message`). `Pending invitations (2)` sits as its own section on the `Members` page with `Revoke` confirmations. | Focused, unmistakable hand-off: the modal prevents the Admin from accidentally navigating away before copying a link that is only shown once (`ADR-018` Option 8). Single-role radio cards make role differences clear without extra help pages. Matches `RoadmapDialog` / `AlertDialog`. | Closing the dialog hides the one-time link permanently (mitigated by the prominent green `"shown once"` banner and explicit `Done` button). On long member lists, `Pending invitations` below the directory needs scrolling unless placed above. |
+| B. Inline Invite card + persistent hand-off panel above Pending invitations | `+ Invite a member` expands an inline form at the top of `Members` directly above `Pending invitations` (so duplicate pending emails like `owen.thomas@wales.nhs.uk` are visible right below). Submitting turns the card into a dismissible green hand-off panel with `Copy link` and `Copy message`.                                                                                    | Lets the Admin see existing pending invitations right beneath the form (great for revoking a duplicate first, `d5-ab1`) and keeps the copied link visible while they check the rest of the page. Zero modal scrims.                                                                       | Easier to scroll past or click a sidebar link before noticing the link is shown only once; pushes the main `Members` list down the page while open.                                                                                              |
+| C. Tabbed `Members (6)` / `Pending invitations (2)` + Invite side panel     | Separates `Members` and `Pending invitations` into two tabs for Admins (non-Admins see no tabs at all), and opens `+ Invite a member` in a right-hand `Sheet` (matching Design 1B) with `Link & message` / `Link only` toggle.                                                                                                                                                           | Keeps the `Members` tab completely free of pending-invitation clutter and gives the Invite flow the exact same side-panel rhythm as `Manage member` (1B).                                                                                                                                 | Hides pending invitations behind a tab, so an occasional Admin (15–30 min/month, T2) may forget an old unredeemed link is still sitting there unless they notice the `(2)` badge.                                                                |
+
+**Recommendation**: **Design 2A** (Two-step Invite dialog + `Pending invitations` section
+on the page, shown above `Members` whenever `count > 0` and omitted or collapsed cleanly
+below when `0`), pairing cleanly with **Design 1B**. A dedicated 2-step dialog makes the
+one-time `"copy now — shown once"` rule hardest to miss, while keeping `Pending
+invitations` directly visible on `Members` avoids hiding stale links behind a tab. (If you
+prefer unified side panels across both Manage and Invite, **Design 2C**'s side panel pairs
+with **2A**'s visible Pending invitations section without needing tabs.)
+
+## 3. Roadmap detail: assigned leads, co-lead/self-unassign and quiet read-only cue
+
+On `/#/dhcw/roadmaps/nhs-wales-app`, the public free-text field reads `"Citizen Services
+team"` while **Carys Evans** and **Rhys Pritchard** hold active edit assignments. Carys
+needs to add **Nia Williams** as a co-lead or unassign herself (clearing her 2 local
+unpublished changes after a plain-language confirmation, `STY-168` D2), never able to
+unassign Rhys (`ADR-019` Option 7). Gareth (Admin) needs to see who leads the roadmap
+before stepping in (T4) and assign/unassign anyone. Huw (Viewer) and Nia (unassigned
+Product Lead on `Pathology results`, 0 assigned leads) need a calm read-only view naming
+who can help without disabled buttons or `"access denied"`.
+
+| Design                                                                        | Idea                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Strengths                                                                                                                                                                                                                                                                                                                                                                                                          | Risks                                                                                                                                                                                                                                               |
+| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **A. Quiet `Assigned leads` row under public facts + `Manage leads` dialog**  | Clarifies the public facts row (`Public product lead: Citizen Services team`) and adds one quiet internal access row directly beneath (`[users] Assigned leads: Carys Evans (you), Rhys Pritchard · Manage leads`). For `!canEdit`, that same slot becomes the quiet read-only cue (`View only — led by Carys Evans and Rhys Pritchard…`). Clicking `Manage leads` opens a focused dialog explaining the separation from public text, offering `Add a co-lead` + `Unassign myself` (or Admin `Unassign` / `Assign`). | **Immediately visible without clicking**: Admins see who leads before stepping in (T4), co-leads see who they share the roadmap with (A12), and the visual split between the top public-facts line and the second internal-access line prevents confusing edit access with public text. Zero change to `More ▾` or the sticky header (leaves the header hidden behind `LEFT_OUT` once stuck, just like `details`). | Adds one compact line (~24px) to the resting header above the placement links; clarifying `"Product lead:"` to `"Public product lead:"` changes an existing label in API mode (Decision 7 below).                                                   |
+| B. `Assigned leads (2)` disclosure beside `Product details` + inline controls | Keeps the exact resting header height of today's app by placing `Assigned leads (2) ▾` right beside `Product details ▾`. Opening it reveals a left-bordered inline panel (`border-l-4`, identical to `ProductDetails`) with inline `Assign` / `Unassign` controls. `!canEdit` still renders the quiet read-only line beneath.                                                                                                                                                                                        | Zero resting vertical height added for editors; reuses `ProductDetails`'s exact `Collapsible` component and visual rhythm. Works cleanly on phone without a modal.                                                                                                                                                                                                                                                 | Hides _who_ leads the roadmap behind a click for Admins and co-leads (weaker for T4 "see who is assigned before stepping in"); putting `Assigned leads` right next to `Product lead` on the same facts line slightly blurs public vs internal data. |
+| C. `More` menu + right-hand `Assigned leads` side panel (`Sheet`)             | Keeps the resting header identical to today for editors and puts `Assigned leads (2)` inside `More ▾`, opening a right-hand `Sheet` that explicitly separates `"Who can edit this roadmap"` from `"Shown on the public site"` (with a shortcut to `Edit product details`). Also illustrates mid-edit `403` recovery (`d9-ab2`) and post-self-unassign (`d9-ab3`).                                                                                                                                                    | Zero extra controls or lines in the resting `RoadmapHeader`; side panel gives the cleanest two-section explanation of internal edit access vs public text and pairs smoothly with 1B's side panel.                                                                                                                                                                                                                 | Least discoverable — an Admin stepping in (T4) or a Product Lead wanting to add a co-lead must know to open `More ▾` first, and a phone editor sees only `… ▾`.                                                                                     |
+
+**Recommendation**: **Design 3A** (Quiet `Assigned leads` row under public facts + `Manage
+leads` dialog), carrying `3C`'s explicit `"Shown on the public site"` link to `Edit product
+details` inside the dialog and `3C`'s `d9-ab2`/`d9-ab3` recovery and confirmation notices.
+3A is the only model where Admins, co-leads, unassigned leads and Viewers all see _who
+leads the roadmap_ at a glance without clicking, while keeping the public facts line and
+the internal access line visually distinct.
+
+## Decisions needed
+
+| #   | Decision                                                                                                                                                                                                                                         | Options                                                                                                                                                                                                                                                                          |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | **Journey 1 — `Members` page layout & assignments (`STY-169` Q1)**                                                                                                                                                                               | **(a) 1B — Scannable member table (cards on phone) + `Manage member` side panel (recommended)**; (b) 1A — Inline expandable member cards (matching `FamiliesPage`); (c) 1C — Lightweight directory with read-only roadmap links only                                             |
+| 2   | **Whether `STY-169` stays separate or folds into `STY-168` (`STY-168` Q3 / `STY-169` Q2)**                                                                                                                                                       | **(a) Keep `STY-169` separate (recommended if choosing 1A or 1B — interactive Members-page assignment controls + full-stack onboarding E2E earn their own story)**; (b) Fold display-only Members-page roadmap links into `STY-168` (fits Design 1C)                             |
+| 3   | **Journey 2 — Invite flow & Pending invitations placement (`STY-113` S2–S3)**                                                                                                                                                                    | **(a) 2A — Two-step Invite modal dialog + visible `Pending invitations` section on `Members` (recommended)**; (b) 2B — Inline Invite card + persistent hand-off banner; (c) 2C — Tabbed `Members` / `Pending invitations` + Invite side panel                                    |
+| 4   | **Where `Pending invitations` sits on `Members` when using 2A**                                                                                                                                                                                  | **(a) Above `Members` when `count > 0`, hidden under a calm empty note (or omitted until invited) when `0` (recommended — unredeemed links stay visible without pushing long member lists off-screen when empty)**; (b) Always below `Members`                                   |
+| 5   | **Journey 3 — `Roadmap detail` assigned leads & co-lead controls (`STY-168` Q1)**                                                                                                                                                                | **(a) 3A — Quiet `Assigned leads` line under public facts + `Manage leads` dialog (recommended)**; (b) 3B — `Assigned leads (n)` disclosure beside `Product details` with inline controls; (c) 3C — `More ▾` entry + right-hand `Assigned leads` side panel                      |
+| 6   | **Role filter chips on `Members` (shown in `1A` `d1-ab1`)**                                                                                                                                                                                      | **(a) Omit in `STY-113` while tenants are small, keeping the `6 members · 2 Admins, 3 Product leads, 1 Viewer` summary line (recommended — matches `1B`)**; (b) Include client-side role filter chips from day one                                                               |
+| 7   | **Clarifying the public `"Product lead:"` label on `Roadmap detail` (`3A` `d7-ab1` uses `"Public product lead:"`, while `3B`/`3C` keep `"Product lead:"`)**                                                                                      | **(a) Change `roadmaps.facts.productLead` in API mode (or across both modes) to `"Public product lead:"` so public free text is never confused with `"Assigned leads"` (recommended)**; (b) Keep `"Product lead:"` and rely on the separate `"Assigned leads"` row + dialog note |
+| 8   | **Upstream rule assumed — Admin self-removal when ≥2 enabled Admins exist (`STY-111` Q2, Step 1 #4a)** — confirm when `STY-111` is grilled                                                                                                       | **(a) Allow self-removal with explicit confirmation when another enabled Admin exists, blocking only the last Admin (recommended — matches `ADR-019` Option 10)**; (b) Forbid self-removal completely (hide `Remove` on the caller's own row)                                    |
+| 9   | **Upstream rule assumed — Dormant assignments on a Product Lead demoted to Viewer (`STY-167` Q4, Step 1 #4a)** — shown as an Admin-only `"1 previous assignment… Clear"` note on Huw Owen (`d1-ab1`, `d2-ab1`, `d3-ab1`), hidden from non-Admins | **(a) Surface dormant rows to `assignments:manage` callers only with a `Clear` option (recommended — prevents silent restoration on re-promotion while keeping non-Admin lists clean)**; (b) Hide dormant rows from all callers (`ADR-019` Option 15 residual)                   |
+| 10  | **Upstream rule assumed — Re-inviting an already-pending email (`STY-110` Q1)** — shown as inline refusal on `owen.thomas@wales.nhs.uk` (`d5-ab1`)                                                                                               | **(a) Refuse with `invitation.already_pending` and prompt the Admin to revoke the pending link first (recommended)**; (b) Automatically revoke the older link and issue a new one                                                                                                |
+
+## Not yet drawn
+
+- **Dark theme artboards**: every frame uses `apps/editor/src/styles/globals.css` semantic
+  tokens (zero hardcoded colours), so dark mode follows automatically via `.dark` and will
+  be verified with light/dark captures during `STY-113`, `STY-168` and `STY-169` delivery.
+- **Loading skeletons & expired-session (`401`) dialogs on `Members` and `Roadmap detail`
+  assignments**: reuse `FamiliesPage`'s `Skeleton` pattern and `STY-109`'s settled Design
+  4A `ReconnectDialog` (`api-sign-in-and-account-ux-analysis.md`).
+- **Self-unassign confirmation as the _last_ assigned lead**: uses the exact same
+  `AlertDialog` as `d7-ab3`, swapping `"Rhys Pritchard will remain an assigned lead."` for
+  `"No product leads will be assigned — only admins will be able to edit this roadmap
+until a lead is assigned."`
+- **Post-revoke, post-role-change and post-assign inline outcome notices on `Members`**,
+  plus **zero active roadmaps** empty state inside the assignment checklist (`STY-169` S3)
+  and **assignments read failure** alert on `Roadmap detail` (`STY-168` S4): all follow
+  the existing `FamilyOutcomeNotice` / `RoadmapsErrorState` alert patterns.
+- **Welsh review of drawn draft strings**: `Aelodau`, `Mapiau trywydd a neilltuwyd`,
+  `Dim mapiau trywydd wedi'u neilltuo eto` and upcoming `STY-113` / `STY-168` / `STY-169`
+  keys will go through `copywriter` and full `cy.ts` catalogue parity at build time (human
+  Welsh review before launch per `ADR-008`).
+
+## What does not change
+
+- **Google Sheets mode (`VITE_DATA_SOURCE=sheets` or unset)**: never shows the `Members`
+  sidebar link, `/$tenantSlug/members` route, assigned leads, co-lead controls or
+  read-only cues.
+- **App shell, `AccountMenu`, `AccountPage`, `RoadmapsPage` and `FamiliesPage`**: stay
+  unchanged (`STY-170` holds future `RoadmapsPage`/`AccountPage` assigned-roadmaps cues;
+  only the reserved `Members` sidebar/drawer slot from `STY-113` D3 is populated).
+- **Public roadmap data & public site (`apps/public-site/`)**: completely untouched;
+  changing assigned leads never edits the public free-text `"Product lead"` field or
+  publishes a roadmap change.
+- **Invitation acceptance flow (`STY-112`)**: stays in its own header-only gate shell
+  (Prototype 1).
+
+## Related
+
+- [Tenant user management slice](../backlog/slices/tenant-user-management.md)
+- [EPC-025: Tenant members and invitations](../backlog/EPC-025-tenant-members-and-invitations/README.md)
+  and
+  [STY-113: Editor members and invitations management](../backlog/EPC-025-tenant-members-and-invitations/STY-113-editor-members-and-invitations-management.md)
+- [EPC-027: Editor roadmap editing on the API](../backlog/EPC-027-editor-roadmap-editing-on-the-api/README.md),
+  [STY-168: Editor roadmap detail assignments, co-lead controls and quiet read-only cue](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-168-editor-roadmap-detail-assignments-and-read-only-cue.md),
+  [STY-169: Editor Members-page roadmap assignments](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-169-editor-members-page-roadmap-assignments.md)
+  and
+  [STY-170: Assigned-roadmaps visibility on the Roadmap list and Account page](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-170-assigned-roadmaps-visibility-on-roadmap-list-and-account-page.md)
+- [API-mode sign-in and Account UX analysis](api-sign-in-and-account-ux-analysis.md)
+- [ADR-008: Internationalisation — English and Welsh](../adr/ADR-008-internationalisation-english-and-welsh.md),
+  [ADR-010: Align the UI with the DHCW design system](../adr/ADR-010-align-the-ui-with-the-dhcw-design-system.md),
+  [ADR-018: Sign in through the API with a server-side session](../adr/ADR-018-sign-in-through-the-api-with-a-server-side-session.md),
+  [ADR-019: Authorise every route from a permission catalogue in code](../adr/ADR-019-the-api-authorises-every-route-from-a-permission-catalogue-in-code.md)
+- [Tenant Admin persona](../backlog/personas/tenant-admin.md),
+  [Product Lead persona](../backlog/personas/product-lead.md),
+  [Viewer persona](../backlog/personas/viewer.md)
+- [Prototypes HTML page](members-and-assignments-ux-analysis/members-and-assignments-ux-prototypes.html)

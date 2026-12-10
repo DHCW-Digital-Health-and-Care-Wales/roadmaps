@@ -22,21 +22,22 @@ prototype.
 
 ## UX
 
-| Analysis                                                               | What it covers                                                      |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| [Adding a roadmap](add-a-roadmap-ux-analysis.md)                       | Adding a roadmap and its items                                      |
-| [More ways to add an item](add-items-ux-analysis.md)                   | Quick add and the other ways to add an item                         |
-| [API-mode sign-in and Account](api-sign-in-and-account-ux-analysis.md) | API mode's shell, sign-in, Account page and session expiry          |
-| [Invitation acceptance](invitation-acceptance-ux-analysis.md)          | API mode's single-use invitation preview, acceptance and errors     |
-| [Item details](item-details-ux-analysis.md)                            | Editing an item's nested list of details                            |
-| [Item tags](item-tags-ux-analysis.md)                                  | Editing an item's tags                                              |
-| [Moved item indicator](moved-item-indicator-ux-analysis.md)            | Showing where a moved item went                                     |
-| [Navigation sidebar](navigation-sidebar-ux-analysis.md)                | The shell's navigation: search, closing families, a draggable width |
-| [Page headers](page-headers-ux-analysis.md)                            | The tops of the roadmap list and a roadmap's page                   |
-| [Removing a published item](remove-a-published-item-ux-analysis.md)    | Removing an item the public site shows                              |
-| [Reordering items](reorder-items-ux-analysis.md)                       | Reordering a placement's items                                      |
-| [Compact view](roadmap-compact-view-ux-analysis.md)                    | A compact view of a roadmap's page                                  |
-| [Roadmap page shell](roadmap-page-shell-ux-analysis.md)                | A roadmap page's shell                                              |
+| Analysis                                                                               | What it covers                                                      |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| [Adding a roadmap](add-a-roadmap-ux-analysis.md)                                       | Adding a roadmap and its items                                      |
+| [More ways to add an item](add-items-ux-analysis.md)                                   | Quick add and the other ways to add an item                         |
+| [API-mode sign-in and Account](api-sign-in-and-account-ux-analysis.md)                 | API mode's shell, sign-in, Account page and session expiry          |
+| [Invitation acceptance](invitation-acceptance-ux-analysis.md)                          | API mode's single-use invitation preview, acceptance and errors     |
+| [Item details](item-details-ux-analysis.md)                                            | Editing an item's nested list of details                            |
+| [Item tags](item-tags-ux-analysis.md)                                                  | Editing an item's tags                                              |
+| [Members, invitations and roadmap assignments](members-and-assignments-ux-analysis.md) | API-mode Members directory, invitations and roadmap assignments     |
+| [Moved item indicator](moved-item-indicator-ux-analysis.md)                            | Showing where a moved item went                                     |
+| [Navigation sidebar](navigation-sidebar-ux-analysis.md)                                | The shell's navigation: search, closing families, a draggable width |
+| [Page headers](page-headers-ux-analysis.md)                                            | The tops of the roadmap list and a roadmap's page                   |
+| [Removing a published item](remove-a-published-item-ux-analysis.md)                    | Removing an item the public site shows                              |
+| [Reordering items](reorder-items-ux-analysis.md)                                       | Reordering a placement's items                                      |
+| [Compact view](roadmap-compact-view-ux-analysis.md)                                    | A compact view of a roadmap's page                                  |
+| [Roadmap page shell](roadmap-page-shell-ux-analysis.md)                                | A roadmap page's shell                                              |
 
 ## Delivery runs
 

@@ -33,8 +33,9 @@ requests (`STY-094`) follow at the end of the epic.
 - [STY-112](STY-112-editor-invitation-acceptance-and-redemption-flow.md#decisions) —
   Q1, Q2 and Prototype 1 design selection settled in D5–D6; awaits grilling remaining
   implementation details (#5–#11 in `invitation-acceptance-ux-analysis.md`) to `Proposed`
-- [STY-113](STY-113-editor-members-and-invitations-management.md#open-questions) —
-  provider selector default when only one sign-in provider is enabled
+- [STY-113](STY-113-editor-members-and-invitations-management.md) — Prototype 2
+  (`members-and-assignments-ux-analysis`) design selection and grilling (Q2 provider
+  selector default settled in D5)
 - [STY-114](STY-114-six-monthly-member-access-review.md) — Placeholder awaiting core
   members workflow
 - [STY-094](STY-094-ask-for-access-to-a-tenant.md) — Placeholder awaiting STY-110
@@ -161,3 +162,4 @@ None.
   [Product Lead persona](../personas/product-lead.md),
   [Viewer persona](../personas/viewer.md)
 - [Invitation acceptance UX analysis](../../analysis/invitation-acceptance-ux-analysis.md)
+- [Members, invitations and roadmap assignments UX analysis](../../analysis/members-and-assignments-ux-analysis.md)

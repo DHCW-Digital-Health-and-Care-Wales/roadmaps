@@ -89,15 +89,6 @@ beside _Assignment_ and _Product Lead_
 - **Q1**: Exact placement, visual hierarchy and interaction pattern for assigned leads and
   co-lead management on `RoadmapDetailPage` — to be settled by Prototype 2
   (`members-and-assignments-ux-analysis`) before this story is grilled to `Proposed`.
-- **Q2**: When an assigned Product Lead with pending edits tries to unassign themselves
-  from the current roadmap, should the confirmation dialog also warn about discarding
-  their local browser-held pending edits and clear them on confirm?
-  - (a) Warn in the self-unassign confirmation and clear local pending edits for that
-    roadmap on confirm (recommended) — leaves no stale unsavable pending bar on a roadmap
-    they deliberately stepped off.
-  - (b) Keep pending edits tagged under the read-only page until they discard or navigate
-    away — consistent with `STY-139` remote-unassignment handling, noisier after a
-    deliberate self-unassign.
 - **Q3**: Confirm whether `STY-169` (Members-page roadmap assignments) stays its own
   follow-on story or folds into this story once Prototype 2 settles the Members-page
   interaction complexity.
@@ -113,6 +104,12 @@ beside _Assignment_ and _Product Lead_
   (`STY-169`) so this story establishes the shared API-mode assignments port/adapter,
   candidate picker and query invalidation against `STY-167`'s single tenant-wide
   assignments read, guided by `members-and-assignments-ux-analysis`.
+- **D2** (owner, 2026-12-10, Prototype 2 Step 1 #3a; settles Q2): when an assigned
+  Product Lead with local browser-held pending edits unassigns themselves from the
+  current roadmap, warn in the self-unassign confirmation dialog and clear those local
+  pending edits for that roadmap on confirm; use plain product wording ("unsaved changes"
+  / "unpublished changes") rather than "server scratch" jargon in every unassign
+  confirmation.
 
 ## Starting point
 

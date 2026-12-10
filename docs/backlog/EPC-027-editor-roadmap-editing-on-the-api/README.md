@@ -189,3 +189,4 @@ ahead.
 - [Product Lead persona](../personas/product-lead.md),
   [Tenant Admin persona](../personas/tenant-admin.md),
   [Viewer persona](../personas/viewer.md)
+- [Members, invitations and roadmap assignments UX analysis](../../analysis/members-and-assignments-ux-analysis.md)

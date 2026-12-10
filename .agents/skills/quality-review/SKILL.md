@@ -112,11 +112,9 @@ report in the conversation only.
      error text rendered from `message` where a `kind` key exists.
    - **Tests.** Names that state the function rather than the behaviour,
      copied setup that `renderWithProviders`, a fake or `apps/api/tests/support.py`
-     already gives, mocks of the unit under test or of what MSW, the fakes or
-     `TestClient` cover, or API uvicorn-only behaviour left untested by
-     `apps/api/tests/test_server.py`. All shared test-value, assertion, contract,
-     pause, seam-placement and tooling test rules live in
-     `docs/operations/testing-standards.md` (audited in depth by `test-review`).
+     already gives, or mocks of the unit under test or of what MSW, the fakes or
+     `TestClient` cover. Test value and discrimination belong to `test-review`
+     (`docs/operations/testing-standards.md`).
    - **Meta code.** A custom check or gate that fails
      `docs/operations/testing-standards.md` or
      `docs/operations/authoring-agent-instructions.md` (_Where it goes_), holds

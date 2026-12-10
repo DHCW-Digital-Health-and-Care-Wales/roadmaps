@@ -106,11 +106,9 @@ This ladder is the one list of homes; skills, templates and the budget test
 point here. Give a learning the first rung that holds it:
 
 1. **A failing check** (a type, a lint rule, a test) when the slip is
-   mechanical; its failure teaches the rule when it applies. Apply
-   `docs/operations/testing-standards.md` (_Build, CI, lint, and local-script
-   test bar_) when deciding whether a tooling or local-script test earns its
-   keep, and fix a slow source in a tool test rather than weakening what it
-   detects.
+   mechanical; its failure teaches the rule when it applies. Follow
+   `docs/operations/testing-standards.md` for whether a tooling or script test
+   earns its keep, and fix a slow source rather than weakening what it detects.
 2. **A comment at the code site** when it matters to whoever touches that code.
 3. **The epic's `delivery-notes.md`** when it holds only while that epic is in
    delivery (`docs/AGENTS.md`).

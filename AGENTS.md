@@ -58,10 +58,8 @@ writes_).
 - Within a task's scope, prefer the cleaner structure (refactor, rename, extract) over
   the smallest diff. Leave each touched file tidier, in proportion; record any other
   actionable finding in the backlog (`docs/AGENTS.md`), since a PR note is not a record.
-- Follow `docs/operations/testing-standards.md` for what earns a test and
-  where it lives (lowest seam, table-driven variants, our own logic only,
-  no non-product skill-script suites or external-tool fakes). Each app's guide
-  names its seams and what earns an E2E test.
+- Follow `docs/operations/testing-standards.md` for what earns a test and where
+  it lives; each app's guide names its seams and what earns an E2E test.
 
 ## Delivery
 

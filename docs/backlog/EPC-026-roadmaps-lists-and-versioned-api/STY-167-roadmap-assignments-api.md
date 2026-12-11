@@ -221,8 +221,9 @@ and cross-tenant sweep)
     (where `product_lead` succeeds only on `self`) and keep matrix calls isolated/no-op so
     they do not remove `lead_a`'s assignment on `ROADMAP_A_ID` ahead of later matrix
     routes; extend `WRITE_COUNTS_SQL` with `roadmap_assignments` (total and active) if
-    `STY-111` has not landed yet, and verify a Tenant-B `personId` against Tenant A
-    (`PUT` → `404`, `DELETE` → `200`, `WRITE_COUNTS_SQL` unchanged for both).
+    `STY-111` has not landed yet, and verify a Tenant-B `personId` against Tenant A as a
+    Tenant-A `assignments:manage` caller (`PUT` → `404`, `DELETE` → `200`,
+    `WRITE_COUNTS_SQL` unchanged for both).
   - Existing `GET /roadmaps`, `POST /roadmaps`, `services/edit_rights.py` and default
     seeder output (`apps/api/tools/seed/`) stay unchanged.
 

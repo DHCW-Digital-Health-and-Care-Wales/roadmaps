@@ -1,16 +1,15 @@
 # STY-168: Editor roadmap detail assignments, co-lead controls and quiet read-only cue
 
-- **Status**: Needs grilling — builds the editor's assignments port/adapter, Roadmap
-  detail assigned-leads display & management, mid-edit `403` recovery and glossary entry
-  (after Prototype 2)
+- **Status**: Proposed — grilled across R1–R2 with Opus (D5–D12); selectable once
+  `STY-167` is Done
 - **Type**: Feature
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
 - **Depends on**: STY-139 (hard, Done), STY-167 (hard),
   `members-and-assignments-ux-analysis` (`ux-prototypes` pass, hard — UX settled before
   grilling to `Proposed`)
-- **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015 §People, access and permissions,
-  ADR-019 §What members and assigned leads may do
+- **Binding ADRs**: ADR-002, ADR-006, ADR-008, ADR-010, ADR-015 §People, access and
+  permissions, ADR-019 §What members and assigned leads may do
 - **Suggested model**: Opus — new API-mode domain port/adapter, co-lead/self-unassign
   flows, mid-edit `403` recovery, bilingual copy, glossary and full-stack E2E
 - **Delivered**: _(PR link in merge history)_
@@ -29,13 +28,23 @@ gracefully and adds _Assigned lead_ to `docs/GLOSSARY.md`.
 
 ## Scope
 
-API-mode-only assignments domain port under `apps/editor/src/domain/`, HTTP adapter in
+API-mode-only `RoadmapAssignmentsRepository` port under `apps/editor/src/domain/assignments/`
+(matching roadmaps by `roadmap.itemsLocation`), `ApiRoadmapAssignmentsRepository` in
 `apps/editor/src/infrastructure/roadmaps-api/` (consuming `STY-167`'s tenant-wide
-assignments read and per-roadmap writes, reusing `STY-113` D8's bodyless `delete` on
-`ApiHttpClient` — or adding it if `STY-168` lands ahead of `STY-113`), shared tenant-scoped query/mutation hooks, `RoadmapDetailPage` /
-`RoadmapHeader` UI, mid-edit `403` recovery on `PUT /scratch` / save, `docs/GLOSSARY.md`
-entry distinguishing _Assigned lead_ from free-text _Product lead_, English and Welsh copy
-(`copywriter`), unit/component tests and a full-stack Playwright E2E journey.
+assignments read and bodyless `PUT`/`DELETE` writes via `sendReplayingOnce`, reusing
+`STY-113` D8's `ApiHttpClient.delete` and `STY-113` D10's hoisted `tenantQueryKey` — or
+adding/hoisting them if `STY-168` lands ahead of `STY-113`), shared provider, pure
+`assignmentKeysFor(tenantSlug)` and query/mutation hooks in
+`apps/editor/src/features/assignments/`, `RoadmapDetailPage` / `RoadmapHeader` /
+`RoadmapMoreMenu` / `Assigned leads` side panel (`DialogContent position="right"`),
+uniform mid-edit `403` recovery across `usePublishRoadmapChanges` and
+`useSetRoadmapPublished` (`PublishOutcomeNotice`, `PublishedStateNotice`, Discard-only
+`PendingBar`, non-reviewable `RefusalNotice`), `"Public product lead"` rename in both
+API and Sheets mode (plus affected tests and ARIA snapshots), `docs/GLOSSARY.md` entry
+distinguishing _Assigned lead_ from free-text `"Public product lead"`, English and Welsh
+copy (`copywriter`), unit/component tests, minimal read-only `FakeApi` `GET` stub for
+axe/reflow checks, and a second seeded `cwm-aur` Product Lead backing full-stack
+Playwright E2E tests.
 
 ## Acceptance criteria
 
@@ -83,12 +92,6 @@ Welsh (`cy`) locale states on desktop and phone
 **Then** every state renders cleanly with DHCW tokens, keyboard focus management, zero axe
 violations and complete English/Welsh copy, and `docs/GLOSSARY.md` defines _Assigned lead_
 beside _Assignment_ and _Product Lead_
-
-## Open questions
-
-- **Q1**: settled by D4 below.
-- **Q2**: settled by D2 below.
-- **Q3**: settled by D3 below.
 
 ## Decisions
 
@@ -145,21 +148,207 @@ an assigned lead or an admin for access."`), keep `Changed` tags visible and hid
     `STY-111` D3, `STY-167` D2), so no dormant-assignment cleanup UI is needed. Add
     _Assigned lead_ to `docs/GLOSSARY.md` and narrow _Assignment_'s `_Avoid_` to `product
 lead (the public free-text field or the role)`.
+- **D5** (owner, 2026-12-11, grilling R1 #1a, with Opus): **Dedicated
+  `RoadmapAssignmentsRepository` port, `Roadmap`-typed contract and shared
+  `features/assignments/` home (`ADR-002`).** Add `RoadmapAssignmentsRepository` under
+  `apps/editor/src/domain/assignments/` (`listAssignments`, `assignLead(roadmap,
+personId)`, `unassignLead(roadmap, personId)`, plus domain lookup helpers
+  `leadsForRoadmap(data, roadmap)` and `roadmapsForPerson(data, roadmaps, personId): Roadmap[]` for `STY-169`)
+  and `ApiRoadmapAssignmentsRepository` in `infrastructure/roadmaps-api/`, wired in
+  `composeApp` as `assignmentsRepositoryFor(tenantSlug)` (`null` in Sheets mode and
+  outside a tenant). Inside the adapter and domain helpers, match roadmaps by their
+  opaque API UUID (`roadmap.itemsLocation`, mirroring `setRoadmapPublished` and
+  `createTestRoadmap`'s default `itemsLocation = id`) so feature code never reads
+  `itemsLocation` directly, with zero cross-adapter coupling or extra `GET /roadmaps`
+  fetches. Place the provider, pure `assignmentKeysFor(tenantSlug)` (mirroring
+  `roadmapKeysFor`) and query/mutation hooks in `apps/editor/src/features/assignments/`
+  so `STY-169` (`features/members/`) never imports from `features/roadmaps/`. Reuse
+  `STY-113` D8's `ApiHttpClient.delete` and `STY-113` D10's hoisted `tenantQueryKey` in
+  `features/auth/auth-scoped-queries.ts` (adding/hoisting them if `STY-168` lands first),
+  and update `apps/editor/AGENTS.md`'s `domain/` ports line to name
+  `RoadmapAssignmentsRepository`.
+- **D6** (owner, 2026-12-11, grilling R1 #2a, with Opus): **Lost-response replay via
+  `sendReplayingOnce`, off `WriteHoldProvider`, and typed write outcomes.** Replay `PUT`
+  and `DELETE` once under the same `Idempotency-Key` on `AppError("network")` inside
+  `ApiRoadmapAssignmentsRepository` via `sendReplayingOnce`, returning typed domain
+  outcomes (never exposing `ReplayedWrite` on the port): `assignLead` → `"assigned"`
+  (`200`), `"not-eligible"` (`409 assignment.not_eligible`), `"not-found"` (`404
+request.not_found`), `"unconfirmed"` (replay dropped or 5xx); `unassignLead` →
+  `"unassigned"` (`200`, including `STY-167` D9's convergent self-unassign replay/no-op),
+  `"not-found"` (`404`), `"unconfirmed"`. Plain failures (`5xx` on first send, `429`,
+  `invalid-response`, `403`, `401`) reject as `AppError`: `401` flows into
+  `ReconnectDialog`; `403` calls `refreshSession()`, invalidates `roadmaps` and
+  `roadmap-assignments`, and shows an inline refusal (closing the panel if the caller can
+  no longer manage leads); other rejections render `failures.write(...)` inline in the
+  panel. Handle `"not-eligible"` with an inline warning and `roadmap-assignments`
+  invalidation; `"not-found"` on **both** `PUT` and `DELETE` calls `refreshSession()`
+  (`STY-167` D4 answers `404` when caller membership ended) and invalidates `roadmaps`
+  and `roadmap-assignments` (a retired roadmap transitions the page to `"Roadmap not
+found"`, while `PUT`'s inline alert stays neutral without guessing retired roadmap vs
+  removed member); `"unconfirmed"` keeps local pending edits intact on self-unassign,
+  invalidates `roadmap-assignments` and `roadmaps`, and shows an inline warning. Keep
+  assignment writes **off** `WriteHoldProvider` (`DEF-015`, matching `STY-113` D11) and
+  record this replay exception in `EPC-027/delivery-notes.md`.
+- **D7** (owner, 2026-12-11, grilling R1 #3a, with Opus): **Tenant-scoped caching,
+  Refresh, `useAddRoadmap` coherence and self-unassign sequencing.** Key the single
+  tenant-wide read at `assignmentKeysFor(tenantSlug)`
+  (`[...tenantQueryKey(tenantSlug), "roadmap-assignments"]`), enabled only while
+  connected with a non-null `assignmentsRepository` (zero calls in Sheets mode).
+  `RoadmapDetailPage`'s `Refresh` refetches `roadmap-assignments` (`JOIN_READ`) and
+  includes `assignments.isFetching` in `fetching`. `useAddRoadmap` binds `tenantSlug` in
+  its `onMutate` scope and invalidates `assignmentKeysFor(scope.tenantSlug)` on `"added"`
+  in API mode (`POST /roadmaps` auto-assigns a `roadmaps:edit` creator). `assignLead` and `unassignLead` bind starting
+  `tenantSlug` + `useWriteStart()` (`letGo()`), key mutations by
+  `["roadmap-assignments-write", tenantSlug]` (resetting observers on scope switch), and
+  on settle (when `!letGo()`) invalidate `assignmentKeysFor(tenantSlug)` and
+  `roadmapKeysFor(tenantSlug).list()` (leaving `items` caches untouched). On
+  self-unassign: disable `Unassign myself` (`focusableWhenDisabled`) while
+  `snapshot.publishing.has(roadmap.id)` (`!discardable`); discard local pending edits
+  (`store.discard(roadmap.id)` + `store.clearNotice(roadmap.id)`) **only after**
+  `status === "unassigned"` (and `!letGo()`, never optimistically); `await` the
+  `roadmaps.list()` and `roadmap-assignments` refetches (falling through cleanly if a
+  refetch fails so the panel never hangs), then close both dialogs and show `3C4`'s
+  dismissible `DismissibleNotice` (`variant="success"`, `role="status"`, focused via
+  `tabIndex={-1}`, scoped inside `RoadmapView` keyed by `${tenantSlug}/${roadmap.id}`)
+  above `RoadmapHeader`, adapting the body line when `0` vs `≥1` unpublished changes were
+  discarded.
+- **D8** (owner, 2026-12-11, grilling R1 #4a, with Opus): **Uniform mid-edit `403`
+  recovery across all `RoadmapDetailPage` write and pending-edit paths (`S3`, `D4`).**
+  Bind `tenantSlug: string | null` on `RoadmapWriteScope` in `useRoadmapWriteScope()` and
+  handle `AppError` `kind === "forbidden"` uniformly in **both**
+  `usePublishRoadmapChanges` (`Publish`/`Save changes`) and `useSetRoadmapPublished`
+  (`Publish roadmap` / `Unpublish roadmap` / `Save and publish`): when `!scope.letGo()`
+  and `tenantSlug !== null`, invalidate `assignmentKeysFor(tenantSlug)` (beside
+  `readBackAfterWrite`'s `roadmaps`/`items`/`organisations` invalidation) and call
+  `refreshSession()` so mid-session demotion to Viewer updates session permissions and
+  the role-aware read-only cue accurately. Add an API-mode `publish` + `forbidden`
+  override in `failure-messages.ts` (`"You can no longer change this roadmap. Ask an
+assigned lead or an admin for access."`, shared by `PublishOutcomeNotice` and
+  `PublishedStateNotice`, leaving `families`, `lists` and `add` unchanged). While
+  `!roadmap.canEdit`: hide `Publish`/`Save` in `PendingBar` so only `Discard` stays
+  visible (`D4`), and if a `RefusalNotice` (`deciding`) is also open, hide `"Review the
+changes"` and allow dismissing it (`Discard` clears both). `MatchListsAction` is
+  untouched (`outOfStep` is always `false` in API mode).
+- **D9** (owner, 2026-12-11, grilling R1 #5a & R2 #1a, with Opus; refines D4):
+  **Permission-derived capabilities, role-aware read-only cue, cross-query staleness
+  guard, loading/error states and unified `formatNameList`.** Derive capabilities from
+  permissions and assignments (`ADR-019`, never role names):
+  `canManageAll = useTenantPermission(tenantSlug, "assignments:manage")`,
+  `isAssignedLead = roadmap.canEdit && useTenantPermission(tenantSlug, "roadmaps:edit") && leads.some(l => l.personId === currentPersonId)`,
+  and `canManageLeads = canManageAll || isAssignedLead` (gating `Manage leads` and
+  `More ▾`'s `Assigned leads (n)`, refining D4's `canEdit` shorthand); Viewers and
+  unassigned Product Leads (`!canManageLeads`) have no trigger to open the side panel
+  (`S2`, `3A4`, `3B3`). Fail closed on authoritative read drift (mirroring `STY-113`
+  D15): if `assignableMembers === null` while `canManageLeads` is true (caller demoted
+  mid-session), call `refreshSession()`, close/withhold the side panel and never render a
+  picker. Guard cross-query staleness: when `!roadmap.canEdit` while cached `leads` still
+  includes `currentPersonId`, render the inline `<Skeleton>` and trigger one bounded
+  invalidation per `roadmaps` query `dataUpdatedAt`, filtering `currentPersonId` out of
+  `"led by"` names as defence in depth. Role-aware quiet cue (`!roadmap.canEdit` in API mode): `0` leads → `"View only —
+no product leads are assigned yet. Ask an admin to assign a lead."`; `1` lead &
+  `roadmaps:edit` → `"View only — led by {{name}}. Ask {{name}} or an admin if you need
+edit access."`; `≥2` leads & `roadmaps:edit` → `"View only — led by {{names}}. Ask an
+assigned lead or an admin if you need edit access."`; `≥1` lead & `!roadmaps:edit`
+  (Viewer) → `"View only — led by {{names}}. Ask an admin if you need edit access."`.
+  Loading uses `<Skeleton>` inside `role="status"` (matching every data screen in the
+  app; no alignment chore needed per R2 #1a; `More ▾` shows `"Assigned leads"` without
+  `(n)` until loaded). Non-401 read failure renders a compact retryable alert without
+  claiming 0 leads or blocking roadmap reading, keeping `roadmaps.readOnly` as fallback
+  quiet cue when `!roadmap.canEdit` with no cached assignments (and keeping Sheets-mode
+  `roadmap-detail-page-read-only.test.tsx` intact). Format header lead lists through one
+  catalogue-backed `formatNameList(names, t, { max: 3 })` helper capping visible names at
+  3 (`… and N others` / catalogue plural; side panel shows all leads; Welsh reviewed
+  under `copywriter` rather than `Intl.ListFormat("cy")`'s `a(c)`).
+- **D10** (owner, 2026-12-11, grilling R1 #6b, with Opus; refines D4 `3A2`/`3A5`):
+  **`Assigned leads` side panel interaction details.** Compose `Dialog` + `DialogContent
+position="right"` directly with `disablePointerDismissal` (not `FormDialog`, matching
+  `STY-113` D18), blocking all dismissal while a write is in flight (`onOpenChange` guard
+  for Escape/`×`, `closeDisabled={busy}`, `Done` disabled), and triggering a background
+  `refetch(JOIN_READ)` of `roadmap-assignments` when the panel opens (showing cached
+  leads meanwhile) so Admins reviewing or revoking access see fresh co-lead additions. Filter `assignableMembers`
+  (`STY-167` D5 returns all eligible `roadmaps:edit` members including those already
+  assigned) to exclude currently assigned `personId`s; **always** show the neutral
+  `"Choose a product lead"` placeholder (`value=""`, submit button disabled until chosen)
+  even when only 1 candidate remains (`6b`), and show distinct plain-text messages when
+  `assignableMembers.length === 0` vs all eligible leads already assigned (no empty
+  `<select>`). Render the `"Edit product details"` shortcut inside `"Shown on the public
+site"` only when `roadmap.canEdit`, displaying `shown.productLead` (with `ChangedTag`
+  if edited pending, or `"None"` when `null`), closing `Assigned leads` and opening
+  `RoadmapDialog` with the original trigger ref (`Manage leads` or `More`) as `opener` so
+  focus returns cleanly. Wrap `Assign`/`Add co-lead` and `Unassign`/`Unassign myself`
+  confirm in `useSessionAction`, and keep the panel open after Admin assign/unassign or
+  co-lead add with an inline `role="status"` confirmation.
+- **D11** (owner, 2026-12-11, grilling R1 #7a, with Opus): **`"Public product lead"`
+  rename blast radius and exact `docs/GLOSSARY.md` wording (`S4`, `D4`).** Update
+  `roadmaps.facts.productLead` (`"Public product lead: {{name}}"` / `"Arweinydd cynnyrch
+cyhoeddus: {{name}}"`) and `roadmaps.edit.roadmapFields.productLead` (`"Public product
+lead"` / `"Arweinydd cynnyrch cyhoeddus"`) in `en.ts` and `cy.ts`, keeping
+  `account.roles.product_lead.name`, Google Sheets `"Product Lead"` column header and
+  `apps/public-site/` untouched; update the 8 affected Vitest files, 4 Playwright specs
+  and 6 ARIA snapshots (re-verifying with
+  `GITHUB_REPOSITORY=DHCW-Digital-Health-and-Care-Wales/roadmaps`). In `docs/GLOSSARY.md`:
+  add **Assigned lead** under `### Tenancy and history` (and in `## Contents`): _"A
+  Product Lead who holds an active assignment to a roadmap and currently holds
+  `roadmaps:edit`, able to edit it, add eligible co-leads and unassign themselves.
+  Separate from the roadmap's free-text "Public product lead" text; Admins edit every
+  roadmap without being one (ADR-019)."_ `_Avoid_: Owner, maintainer, public product
+lead`; update **Assignment** to reference `"Public product lead"` with `_Avoid_:
+Ownership, product lead (the public free-text field or the role)` (`D4`); update
+  **Product Lead** (`line 31`) to _"A roadmap names its public product lead as free text,
+  separately from its assigned leads."_
+- **D12** (owner, 2026-12-11, grilling R1 #8a & R2 #2a, with Opus): **Minimal read-only
+  `FakeApi` stub and real-API full-stack E2E (`ADR-006` _CHO-079 amendments_).** Keep
+  `FakeApi` (`apps/editor/tests/e2e/api/fixtures/fake-api.ts`) strictly to the minimal
+  read-only `GET /tenants/:slug/roadmap-assignments` stub (widening `:434`'s `[a-z]+`
+  matcher for hyphens, validating with `zRoadmapAssignmentsResponse`, keeping `CARYS`
+  assigned on `canEdit: true` roadmaps and omitted on `api.readOnly(slug)`, no new
+  personas and no write routes) so surviving `tests/e2e/api/` specs stay green and hold
+  light/dark WCAG 2.2 AA axe scans (`accessibility.spec.ts`, updating its existing
+  read-only cue assertion and adding the open `Assigned leads` side panel and `Unassign
+myself` `AlertDialog`) and Welsh 375–1024 px reflow (`read-only-roadmap.spec.ts`). Append one second seeded `cwm-aur` Product Lead
+  (`cwm_aur_co_lead`, e.g. `Dafydd Owen`, `dafydd.owen@cwm-aur.example`,
+  `local-cwm-aur-co-lead`) at the **end** of `NAMED_PERSONAS` in
+  `apps/api/tools/seed/personas.py` (preserving earlier deterministic IDs per `STY-127` D4
+  and leaving `dhcw` read-spec counts untouched). Add
+  `apps/editor/tests/e2e/full-stack/assignments.spec.ts` in `cwm-aur` with 3 focused
+  tests (each adding its own roadmap): (1) creator auto-assigned → add co-lead → co-lead
+  edits on `otherPage` → Admin unassigns → co-lead hits mid-edit `403` and recovers
+  (`PublishOutcomeNotice`, Discard-only `PendingBar`, read-only cue); (2) last-lead
+  self-unassign with local pending edits → edits cleared, `3C4` status notice, 0-leads
+  cue; (3) Admin assigns lead on a 0-leads roadmap; plus update `roadmap-rights.spec.ts`
+  for DHCW Viewer (`HUW`) and unassigned Product Lead (`LOWRI`) role-aware cues.
 
 ## Starting point
 
-- Audited at `HEAD` (2026-12-09; updated 2026-12-11 for `STY-167` D5–D6):
+- Audited at `63d07dfb` (2026-12-11):
+  - `apps/editor/src/domain/roadmap/roadmap.ts` is shared with Google Sheets mode; in API
+    mode `Roadmap.id` is the slug and `Roadmap.itemsLocation` holds the API's roadmap
+    UUID (`ApiRoadmapRepository` maps `id: roadmap.slug`, `itemsLocation: roadmap.id`);
+    keep assignments in `domain/assignments/` and pass `Roadmap` into the port/lookup
+    helpers so feature code never reads `itemsLocation` directly (D5).
+  - `apps/editor/src/features/roadmaps/hooks/use-publish-roadmap-changes.ts:62-82`
+    (`RoadmapWriteScope`) and `use-add-roadmap.ts:43` (`onMutate` scope) currently hold
+    `keys: RoadmapKeys` without `tenantSlug`; bind `tenantSlug` in both scopes so `403`
+    recovery (`usePublishRoadmapChanges` and `useSetRoadmapPublished`, D8) and post-add
+    invalidation (`useAddRoadmap`, D7) target the starting tenant without reading the
+    settling render's tenant.
+  - `apps/editor/src/lib/query-client.ts:64-65` sets `staleTime: 60_000` and
+    `refetchOnWindowFocus: false`, so `roadmaps` (`canEdit`) and `roadmap-assignments`
+    can briefly disagree across refreshes — why D9 gates `isAssignedLead` on
+    `roadmap.canEdit` and triggers a bounded single invalidation if `!roadmap.canEdit`
+    while cached leads still list `currentPersonId`.
   - `apps/editor/src/features/roadmaps/components/roadmap-header.tsx:268-272` currently
-    renders a single generic `t("roadmaps.readOnly")` paragraph when `!canEdit`.
+    renders `t("roadmaps.readOnly")` when `!canEdit`; keep `roadmaps.readOnly` in
+    `en.ts`/`cy.ts` as the failed-assignments fallback and for Sheets-mode
+    `roadmap-detail-page-read-only.test.tsx` (D9).
   - `apps/editor/src/infrastructure/roadmaps-api/api-http-client.ts` currently implements
-    `get`, `post`, `patch` and `put`; `STY-167` D5–D6 settled
-    `GET …/roadmap-assignments` (`{ assignments: [{ roadmapId, personId, displayName }], assignableMembers: [{ personId, displayName }] | null }`)
-    and bodyless `PUT`/`DELETE …/roadmaps/{roadmapId}/assignments/{personId}`
-    (`200 { status: "ok" }`, `409 assignment.not_eligible`), so `STY-168` reuses
-    `STY-113` D8's bodyless `delete` on `ApiHttpClient` (or adds it if landing ahead of
-    `STY-113`).
-  - `apps/editor/src/domain/roadmap/roadmap.ts` is shared with Google Sheets mode; keep
-    roadmap assignments in an API-mode-only port rather than widening `Roadmap`.
+    `get`, `post`, `patch` and `put`; reuse `STY-113` D8's bodyless `delete` (or add it
+    if landing ahead of `STY-113`), and reuse `STY-113` D10's hoisted `tenantQueryKey`
+    (or hoist it if landing first).
+  - `apps/editor/tests/e2e/api/fixtures/fake-api.ts:434` matches only `[a-z]+` on the
+    tenant read segment (rejecting hyphenated `roadmap-assignments`), and
+    `apps/api/tools/seed/personas.py:96-140` seeds only one Product Lead (`Carys Lewis`)
+    in `cwm-aur` — both addressed in D12.
 
 ## Out of scope
 

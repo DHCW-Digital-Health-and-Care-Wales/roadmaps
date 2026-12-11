@@ -33,7 +33,8 @@ _Not acceptance criteria._
   `MemberResponse.management` on `GET /api/v1/tenants/{tenantSlug}/members` for
   `members:manage` callers (`STY-111` D5).
 - Add a `members:manage` endpoint to confirm one member's (or a batch of members')
-  ongoing access, recording an access-scope `change_set`.
+  ongoing access, recording an access-scope `change_set` and reusing `STY-111` D11's
+  shared post-lock caller-membership check under `tenant_scopes('access')`.
 - On the Members page for Tenant Admins, surface a clear prompt/filter when any member
   has not been confirmed in the past six months, showing each member's last sign-in
   alongside "Confirm access" and "Remove" actions in English and Welsh.

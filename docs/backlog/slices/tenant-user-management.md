@@ -67,9 +67,9 @@ are settled and each story is grilled separately:
    guards across roadmap edit/publish routes + `POST /roadmaps`, and
    `ADR-015`/`ADR-017`/`TM-55` amendments; follow-up `CHO-101` for `'lists'` writes), then
    `STY-111` (`Proposed` — Members API, calling `STY-166` on every effective role change
-   and membership removal, soft-ending active assignments and revoking unexpired pending
-   invitations on removal/losing `members:manage`, with shared post-lock caller re-check)
-   and
+   and membership removal, soft-ending active assignments on removal or leaving
+   `roadmaps:edit`, revoking unexpired pending invitations on removal or a `PATCH` whose
+   new role lacks `members:manage`, with shared post-lock caller re-check) and
    `STY-167` (Roadmap assignments API — technically independent of `STY-111`, needing
    `STY-166` alone, leaving `GET /roadmaps` unchanged via one tenant-wide assignments read
    and server-computed candidate eligibility).

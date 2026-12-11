@@ -160,7 +160,7 @@ unpublished roadmaps."` (and matching Welsh in `cy.ts`) across `AccountPage`,
   without hard-coding role names), `PATCH …/members/{personId}` and
   `DELETE …/members/{personId}` (`200 { status: "ok" }`); adds bodyless `delete` (no
   `Content-Type`) to `ApiHttpClient` (`apps/editor/src/infrastructure/roadmaps-api/api-http-client.ts`,
-  unit-tested and reused by `STY-168`); and treats `404`/`403` on a lost-response retry of
+  unit-tested, unless `STY-168` lands first); and treats `404`/`403` on a lost-response retry of
   self-removal or self-demotion off `members:manage` by calling `refreshSession()` and
   completing cleanly without a false error when the refreshed session reflects the change.
 

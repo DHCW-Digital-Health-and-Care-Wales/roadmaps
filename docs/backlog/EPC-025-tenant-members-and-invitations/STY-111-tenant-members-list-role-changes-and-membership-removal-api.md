@@ -1,6 +1,7 @@
 # STY-111: Tenant members list, role changes and membership removal API
 
-- **Status**: Proposed — grilled across R1–R2 with Opus (D5–D11); ready to implement
+- **Status**: Proposed — grilled across R1–R2 with Opus (D5–D11); selectable once
+  `STY-166` is Done
 - **Type**: Feature
 - **Area**: API + Infrastructure
 - **Epic**: [EPC-025-tenant-members-and-invitations](README.md)
@@ -30,8 +31,10 @@ uneditable scratches (`STY-166`). No editor screens yet (`STY-113`).
 ## Scope
 
 API routes, services and repositories under `apps/api/src/roadmaps_api/`, OpenAPI and
-`packages/api-types` regeneration, `api-error.ts` mappings, and integration +
-role-by-route matrix + cross-tenant sweep + concurrency tests. No editor screens yet
+`packages/api-types` regeneration, `api-error.ts` mappings, integration +
+role-by-route matrix + cross-tenant sweep + concurrency tests, and updating
+`docs/analysis/identity-threat-model.md` (`TM-22`, `TM-45`, `TM-46`, `TM-47` with
+delivered test proofs, promoting rows whose controls are complete). No editor screens yet
 (`STY-113`).
 
 ## Acceptance criteria
@@ -79,16 +82,20 @@ least one Admin survives and the second operation is refused with a dedicated er
 - **D2** (owner, 2026-12-09, access and assignments planning R1 #5a and R2 #1a, #3a, with
   Opus): extends S3 — ending a membership deletes that person's `roadmap_scratches` in the
   tenant via `STY-166`'s privileged routine in the same `'access'` change set (adding hard
-  dependency on `STY-166`). Role-demotion scratch cleanup and Q4 assignment soft-ending are
-  settled in D4 and D9 below.
+  dependency on `STY-166`; acceptance evidence added when `STY-111` is grilled). If
+  `STY-166` Q3(a) is chosen, S2 role demotions that remove edit rights also call
+  `STY-166`'s routine in the same `'access'` change set. Working direction for Q4 aligns
+  with (a) (soft-end active `roadmap_assignments` alongside scratch cleanup in the same
+  change set), to be confirmed alongside Q1–Q3 when `STY-111` is grilled.
 - **D3** (owner, 2026-12-10, Prototype 2
   [members-and-assignments-ux-analysis](../../analysis/members-and-assignments-ux-analysis.md)
   Journey 3 grilling R2 #1 & R3 #1a, amending `ADR-019` Option 15): extends S2 — whenever
   a role change leaves `roadmaps:edit` (Product Lead → Viewer or Product Lead → Admin),
   soft-end all of that member's active `roadmap_assignments` in the tenant in the same
   `'access'` change set (eliminating dormant assignment rows). Server scratch cleanup via
-  `STY-166` still preserves scratches on `Product Lead → Admin` (where `roadmaps:edit-any`
-  holds) while deleting scratches on demotions off edit rights (refined in D4 and D11).
+  `STY-166` still runs only when the new role lacks `roadmaps:edit-any`: demoting Product
+  Lead → Viewer soft-ends assignments and deletes scratch, whereas promoting Product Lead
+  → Admin soft-ends assignments while keeping their scratch and unpublished edits intact.
 - **D4** (owner, 2026-12-10, `STY-166` grilling R1 #2a, #3a, #6a, with Opus; settles D2's
   `STY-166` Q3 conditional): S2 role demotions off edit rights (`Admin → Product Lead`,
   `Admin → Viewer`, `Product Lead → Viewer`, and any future custom role) and S3 membership
@@ -124,9 +131,11 @@ least one Admin survives and the second operation is refused with a dedicated er
     (`tenant_permission(Permission.MEMBERS_MANAGE)`, `Idempotency-Key` UUID, body
     `{ roleId }`) → `200 MemberResponse`; `request_hash` over
     `{ op: "member.change_role", personId, roleId }`; convergent no-op (`200`, rollback,
-    no change set) when target already holds `roleId`; `409 member.role_not_found` on
-    unknown or other-tenant `roleId`; `404 request.not_found` when target has no active
-    membership (or on replay if later removed).
+    no change set) when target already holds `roleId`; parses both old and new roles
+    through `parse_role_permissions` before choosing cleanup branches (failing closed
+    `403` on unknown permissions per `ADR-019` _STY-105 amendments_); `409
+member.role_not_found` on unknown or other-tenant `roleId`; `404 request.not_found`
+    when target has no active membership (or on replay if later removed).
   - `DELETE /api/v1/tenants/{tenantSlug}/members/{personId}`
     (`tenant_permission(Permission.MEMBERS_MANAGE)`, `Idempotency-Key` UUID, bodyless) →
     `200 { status: "ok" }` (matching `POST /auth/sign-out`, native to `ApiHttpClient` and
@@ -151,9 +160,10 @@ AND r.system_key = 'admin' AND p.disabled_at IS NULL`, matching D1 and `TM-46`):
   removing or demoting the sole enabled Admin answers `409 member.last_admin`. Active
   memberships of disabled people remain listed in `GET …/members` (exposing boolean
   `management.disabled` to `members:manage` callers only — no timestamp or reason) and
-  remain mutable (`DELETE`/`PATCH`). Accepted residual: `STY-104`'s `disable-person` takes
-  no `'access'` lock, so disabling the remaining Admin simultaneously with another Admin's
-  self-demotion/removal is recovered via `STY-104`'s `invite-admin` (`ADR-019` Option 10).
+  remain mutable (`DELETE`/`PATCH`). Accepted residual: `STY-104`'s `disable-person`
+  applies no last-admin guard by design, so disabling the remaining enabled Admin
+  simultaneously with another Admin's demotion or removal is recovered via `STY-104`'s
+  `invite-admin` (`ADR-019` Option 10).
 - **D9** (owner, 2026-12-11, grilling R1 #5a, with Opus; settles Q4 and confirms D2's
   working direction): `DELETE …/members/{personId}` soft-ends all of the removed member's
   active `roadmap_assignments` in the tenant inside the same `'access'` change set
@@ -166,16 +176,16 @@ AND r.system_key = 'admin' AND p.disabled_at IS NULL`, matching D1 and `TM-46`):
   (`revoked_by_kind = 'person'`, `revoked_by_person_id = caller`, using `0002`'s existing
   `invitations` RLS and column grants with zero migration), leaving already-expired 30-day
   rows untouched so Admins can still see and `Re-invite` them (`STY-110` D9).
-- **D11** (owner, 2026-12-11, grilling R1 #7a, with Opus; refines D4): **Shared post-lock
-  caller check, unconditional scratch call and full statement order.** Right after
-  `open_access_change_set` acquires `tenant_scopes('access') FOR UPDATE` (and before
+- **D11** (owner, 2026-12-11, grilling R1 #7a, with Opus; refines D3 and D4): **Shared
+  post-lock caller check, unconditional scratch call and full statement order.** Right
+  after `open_access_change_set` acquires `tenant_scopes('access') FOR UPDATE` (and before
   `is_replay`), call one shared helper (reused by `STY-110` D15 and `STY-167` D4) running
-  a plain `SELECT` on the caller's active `memberships` row (`ended_at IS NULL` → rollback
-  & `404 request.not_found`; `role_id != tenant.role_id` → rollback & `403
-authz.forbidden`). Full write order: `open_access_change_set` → caller re-check →
-  `is_replay` → target & last-admin checks → `UPDATE memberships` → `UPDATE
+  a plain `SELECT` on the caller's active `memberships` row (no active `ended_at IS NULL`
+  row → rollback & `404 request.not_found`; active row whose `role_id != tenant.role_id` →
+  rollback & `403 authz.forbidden`). Full write order: `open_access_change_set` → caller
+  re-check → `is_replay` → target & last-admin checks → `UPDATE memberships` → `UPDATE
 roadmap_assignments` (on `DELETE` or leaving `roadmaps:edit`) → revoke unexpired
-  `invitations` (on `DELETE` or leaving `members:manage`) →
+  `invitations` (on `DELETE` or `PATCH` whose new role lacks `members:manage`) →
   `delete_person_uneditable_scratches` as its own SQL statement (called on every
   non-no-op `PATCH` and every `DELETE`, returning `0` when nothing is uneditable per
   `STY-166` D7) → `sign_off_access_change_set`.
@@ -192,12 +202,7 @@ roadmap_assignments` (on `DELETE` or leaving `roadmaps:edit`) → revoke unexpir
     grants `UPDATE (ended_at, updated_at)` on `roadmap_assignments`.
   - `apps/api/tests/integration/test_authorisation.py` requires `CALL_SPECS` entries for
     all four routes and extending `WRITE_COUNTS_SQL` to cover `memberships`,
-    `roadmap_assignments` and `invitations` in the cross-tenant sweep. Integration and
-    concurrency tests should also prove cross-tenant `personId` `404`, key reuse between
-    `PATCH` and `DELETE` on the same person answering `409 request.idempotency_conflict`,
-    `DELETE` replay after a later re-invite leaving the new membership untouched, ended
-    and disabled Admin rows in the last-admin guard, concurrent mutual Admin
-    demotion/removal, and concurrent caller-revocation under the `'access'` lock.
+    `roadmap_assignments` and `invitations` in the cross-tenant sweep.
   - `apps/api/tools/seed/seeder.py` and `personas.py` already seed two enabled DHCW
     Admins, an ended member (`Elen Pritchard`) and a disabled active member (`Owen
 Hughes`); default seeder output stays unchanged.

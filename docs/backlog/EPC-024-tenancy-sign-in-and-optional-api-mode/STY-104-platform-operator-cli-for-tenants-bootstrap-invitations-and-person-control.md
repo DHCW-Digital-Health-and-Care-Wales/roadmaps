@@ -152,6 +152,10 @@ fields without echoing submitted values
   inviter-invalidated person-issued rows for the same `lower(email)` in that tenant inside
   the same `'access'` change set (`revoked_by_kind = 'platform_job'`), proven by a
   PostgreSQL integration test covering demote → `invite-admin` → restore.
+- **D7** (owner, 2026-12-11, `STY-111` grilling R1 #4a / `STY-111` D8, with Opus):
+  `disable-person` applies no last-admin guard by design; if disabling a person leaves a
+  tenant with zero enabled Admins (including concurrently with another Admin's
+  demotion/removal), recovery runs through `invite-admin` (`ADR-019` Option 10).
 
 ## Out of scope
 

@@ -95,7 +95,8 @@ and cross-tenant sweep)
     assignment reads, adds an extra query hook in the editor.
 - **Q2**: Should `eligibleLeads` / assignment writes refuse a **disabled** person
   (disabled via `STY-104`'s platform job, whose membership row is still active), and who
-  may learn that a colleague is disabled?
+  may learn that a colleague is disabled (noting `STY-111` D8 scopes `management.disabled`
+  on `GET …/members` to `members:manage` callers only)?
   - (a) Exclude disabled people from `eligibleLeads` and refuse assigning a disabled
     person (`assignment.not_eligible`) while allowing `assignments:manage` to unassign
     one (recommended) — prevents assigning a locked-out person and discloses nothing to
@@ -150,9 +151,9 @@ and cross-tenant sweep)
 - **D4** (owner, 2026-12-11, `STY-111` grilling R1 #7a, with Opus): assignment writes
   (`assign` / `unassign`) reuse the shared post-lock caller-membership re-check helper
   under `tenant_scopes('access')` right after `open_access_change_set` and before
-  `is_replay` (`ended_at IS NULL` → rollback & `404 request.not_found`;
-  `role_id != tenant.role_id` → rollback & `403 authz.forbidden`, matching `STY-111` D11
-  and `STY-110` D15).
+  `is_replay` (no active `ended_at IS NULL` row → rollback & `404 request.not_found`;
+  active row whose `role_id != tenant.role_id` → rollback & `403 authz.forbidden`,
+  matching `STY-111` D11 and `STY-110` D15).
 
 ## Starting point
 

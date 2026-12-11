@@ -1,6 +1,6 @@
 # STY-110: Invitation create, list, revoke, lookup and OIDC redemption API
 
-- **Status**: Proposed — grilled across R1–R3 with Opus (D7–D14); ready to implement
+- **Status**: Proposed — grilled across R1–R3 with Opus (D7–D15); ready to implement
 - **Type**: Feature
 - **Area**: API + Infrastructure
 - **Epic**: [EPC-025-tenant-members-and-invitations](README.md)
@@ -319,10 +319,11 @@ invitedByKind, invitedByDisplayName, role: { name, systemKey }, provider, expire
 - **D15** (owner, 2026-12-11, `STY-111` grilling R1 #7a, with Opus): on `POST …/invitations`,
   `POST …/revoke` and `POST …/reissue`, right after `open_access_change_set` acquires
   `tenant_scopes('access') FOR UPDATE` (and before `is_replay`), re-check the caller's
-  active `memberships` row via one shared post-lock helper (`ended_at IS NULL` → rollback &
-  `404 request.not_found`; `role_id != tenant.role_id` → rollback & `403 authz.forbidden`,
-  matching `STY-111` D11 and `STY-167` D4) so a concurrently removed or demoted Admin whose
-  request queued on the `'access'` lock cannot complete an invitation write.
+  active `memberships` row via one shared post-lock helper (no active `ended_at IS NULL`
+  row → rollback & `404 request.not_found`; active row whose `role_id != tenant.role_id` →
+  rollback & `403 authz.forbidden`, matching `STY-111` D11 and `STY-167` D4) so a
+  concurrently removed or demoted Admin whose request queued on the `'access'` lock cannot
+  complete an invitation write.
 
 ## Starting point
 

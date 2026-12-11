@@ -104,7 +104,8 @@ N"` truncation after 3 roadmaps (`1B3`), consistent `Manage` buttons opening the
 - **D5** (owner, 2026-12-11, `STY-168` grilling R1 #1a, #2a, #8a & R2 #2a, with Opus):
   `STY-169` builds directly on `STY-168` D5–D7's shared `RoadmapAssignmentsRepository`
   under `apps/editor/src/domain/assignments/` (passing `Roadmap` into `assignLead` /
-  `unassignLead` and using `roadmapsForPerson(data, personId)`, replayed once via
+  `unassignLead` and using `roadmapsForPerson(data, roadmaps, personId): Roadmap[]`,
+  replayed once via
   `sendReplayingOnce` off `WriteHoldProvider`) and shared provider, pure
   `assignmentKeysFor(tenantSlug)` and hooks under `apps/editor/src/features/assignments/`,
   plus `STY-168` D12's read-only `GET …/roadmap-assignments` `FakeApi` stub and second

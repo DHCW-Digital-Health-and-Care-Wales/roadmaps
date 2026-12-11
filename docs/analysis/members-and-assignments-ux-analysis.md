@@ -284,19 +284,23 @@ page (`members-and-assignments-ux-prototypes.html`) was updated so the settled d
   omitted when `0` with `"No pending invitations"` folded into the Admin summary line `2A6`,
   and retryable error `2B4` on failed load).
 - **Journey 3 — Design `3A` refined hybrid (`3A1`–`3A6`):** quiet inline `Assigned leads`
-  row under public facts **plus** `Assigned leads (n)` inside `More ▾` for editors
-  (`canEdit`, `3A1`; read-only keeps standalone `Refresh`, `3A4`), both opening a `512px`
-  right-hand `DialogContent position="right"` `Assigned leads` side panel (`3A2`, `3A5`)
-  with immediate per-action writes, native `<select>` lead picker, pinned `Done` footer and
-  `"Shown on the public site"` + `Edit product details` shortcut; `"Public product lead"`
-  label across all editor surfaces in both API and Sheets mode; role-aware quiet read-only
-  cues replacing `roadmaps.readOnly` in API mode (`3A4`, `3B3`, `3A6`/`3C4`); `"can no
-longer be published"` on Admin unassign (`3B2`) vs `"discards them"` on self-unassign
-  (`3A3`, with last-lead sentence and `3C4` status notice); minimal mid-edit `403` recovery
-  reusing shipped `PublishOutcomeNotice` + Discard-only `PendingBar` (`3A6`); and role
-  changes leaving `roadmaps:edit` soft-ending active assignments in the same `'access'`
-  transaction (`ADR-019` Option 15 amendment, preserving scratch/unpublished edits on
-  promotion to Admin).
+  row under public facts (capped at 3 visible names via `formatNameList` per `STY-168` D9;
+  side panel shows all) **plus** `Assigned leads (n)` inside `More ▾` for editors
+  (`canManageLeads`, `3A1`; read-only keeps standalone `Refresh`, `3A4`), both opening a
+  `512px` right-hand `DialogContent position="right"` `Assigned leads` side panel (`3A2`,
+  `3A5`) with immediate per-action writes, native `<select>` lead picker (always showing a
+  `"Choose a product lead"` placeholder even with 1 candidate per `STY-168` D10), pinned
+  `Done` footer and `"Shown on the public site"` + `Edit product details` shortcut (when
+  `roadmap.canEdit`); `"Public product lead"` label across all editor surfaces in both API
+  and Sheets mode; role-aware quiet read-only cues replacing `roadmaps.readOnly` in API
+  mode (`3A4`, `3B3`, `3A6`/`3C4`, keeping `roadmaps.readOnly` as failed-read fallback);
+  `"can no longer be published"` on Admin unassign (`3B2`) vs `"discards them"` on
+  self-unassign (`3A3`, with last-lead sentence and `3C4` status notice); minimal mid-edit
+  `403` recovery reusing shipped `PublishOutcomeNotice` / `PublishedStateNotice` +
+  Discard-only `PendingBar` (`3A6`, `STY-168` D8); and role changes leaving
+  `roadmaps:edit` soft-ending active assignments in the same `'access'` transaction
+  (`ADR-019` Option 15 amendment, preserving scratch/unpublished edits on promotion to
+  Admin).
 
 | Decisions    | Where they landed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -2,11 +2,12 @@
 
 - **Status**: Active — `STY-117`, `STY-129`, `STY-133`, `STY-134`, `STY-151`, `STY-138`,
   `STY-139`, `STY-142`, `STY-155`, `STY-149`, `STY-150` and `STY-156` done, with the copy
-  defects (`DEF-046`, `DEF-058` and standalone `DEF-044`); `STY-168` and `STY-169` open as
-  `Needs grilling`, `STY-170` as `Placeholder`, and `DEF-056` is `Needs grilling`;
-  remaining post-parity API-era UX reserved for later stories
-- **Progress**: 12 of 15 terminal; next selectable: none (`STY-168` and `STY-169` await
-  Prototype 2 and grilling; `STY-170` is a `Placeholder`)
+  defects (`DEF-046`, `DEF-058` and standalone `DEF-044`); `STY-168` is `Proposed`
+  (awaiting `STY-167`), `STY-169` open as `Needs grilling`, `STY-170` as `Placeholder`,
+  and `DEF-056` is `Needs grilling`; remaining post-parity API-era UX reserved for later
+  stories
+- **Progress**: 12 of 15 terminal; next selectable: none (`STY-168` is `Proposed` and
+  awaits `STY-167`; `STY-169` awaits grilling; `STY-170` is a `Placeholder`)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -34,9 +35,9 @@ stays working until
 ## Owner decisions waiting
 
 - Implementation grilling of
-  [STY-168](STY-168-editor-roadmap-detail-assignments-and-read-only-cue.md#decisions) and
   [STY-169](STY-169-editor-members-page-roadmap-assignments.md#decisions) to `Proposed`
-  (Prototype 2 `members-and-assignments-ux-analysis` settled across all three journeys);
+  (`STY-168` is `Proposed` with `D1`–`D12`; Prototype 2
+  `members-and-assignments-ux-analysis` settled across all three journeys);
   [STY-170](STY-170-assigned-roadmaps-visibility-on-roadmap-list-and-account-page.md)
   remains a follow-on `Placeholder` until `STY-168` and `STY-169` land.
 - Post-parity UX prototypes (`ux-prototypes`) and story split for live server scratch vs
@@ -88,11 +89,12 @@ read-only role/assignment gating:_
 
 _Post-parity `EPC-027` stories opened for roadmap assignments (2026-12-09):_
 
-- **`STY-168` (`Needs grilling`, after Prototype 2)**: API-mode assignments port/adapter
-  against `STY-167`'s single tenant-wide read, `RoadmapDetailPage` assigned leads
-  (distinct from public free-text "Product lead"), Admin + assigned-lead co-lead and
-  self-unassign controls, mid-edit `403` recovery, quiet read-only cue and `GLOSSARY.md`
-  entry for _Assigned lead_.
+- **`STY-168` (`Proposed`, D1–D12)**: API-mode `RoadmapAssignmentsRepository` port/adapter
+  and shared `features/assignments/` hooks against `STY-167`'s single tenant-wide read,
+  `RoadmapDetailPage` assigned leads (distinct from `"Public product lead"` in both
+  modes), Admin + assigned-lead co-lead and self-unassign side panel, uniform mid-edit
+  `403` recovery, role-aware quiet read-only cue, `GLOSSARY.md` entry for _Assigned lead_,
+  minimal read-only `FakeApi` stub and full-stack E2E.
 - **`STY-169` (`Needs grilling`, after Prototype 2)**: `Members`-page assigned roadmaps
   display and Admin assign/unassign controls extending `STY-113` and `STY-168` (Design `1B`,
   kept separate from `STY-168` per `STY-169` D2 / `STY-168` D3).

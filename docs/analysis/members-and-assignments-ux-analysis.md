@@ -255,7 +255,10 @@ page (`members-and-assignments-ux-prototypes.html`) was updated so the settled d
 (`1B`, `2A` hybrid and `3A` hybrid) sit cleanly beside the comparison alternatives:
 
 - **Journey 1 — Design `1B` (`1B1`–`1B7`, keeping `STY-169` separate):** scannable 5-column
-  desktop table (3 columns for non-Admins, `1B7`; stacked cards on phone), plain roadmap
+  desktop table (3 columns for non-Admins, `1B7`; stacked cards on phone — `STY-113` D12
+  omits the `Assigned roadmaps` column until `STY-169` D2 inserts column 3 while keeping
+  the final subtitle, and renders disabled active members with an Admin-only
+  `"Account disabled"` warning badge), plain roadmap
   links with no `Not published` tag, inline `"Show all N"` truncation after 3 roadmaps
   (`1B3`), consistent `Manage` buttons (`1B1`), no ellipses on action buttons, `512px`
   right-hand `DialogContent position="right"` `Manage member` side panel (bottom sheet on
@@ -269,8 +272,12 @@ page (`members-and-assignments-ux-prototypes.html`) was updated so the settled d
   `DialogContent position="right"` Invite side panel (matching `1B`, bottom sheet on phone)
   with provider-configured email domain validation via `GET /api/v1/auth/providers`
   (`@wales.nhs.uk` in production, `*.example` in `local_mock`), single-role radio cards with
-  tightened Viewer summary (`2A1`), duplicate-email refusal (`2B1`), Step 2 one-time link +
-  visible signed ready-to-paste message with no toggles and native `disablePointerDismissal`
+  tightened Viewer summary (`2A1`, `Product lead`, `Viewer`, `Admin` order shared with
+  `Manage member` per `STY-113` D16), duplicate-email refusal (`2B1`) plus a non-blocking
+  active-member email warning (`STY-113` D13), Step 2 one-time link +
+  visible signed ready-to-paste message (English-only by default regardless of UI language
+  with a subtle `"Bilingual (Welsh & English)"` checkbox switching to Welsh first, `---`,
+  then English below per `STY-113` D17) and native `disablePointerDismissal`
   (`2A2`), and visible `Pending invitations` above `Members` when `count > 0` (`2A3` active
   `Re-invite` confirm `2A4` → atomic `STY-110` reissue, `Revoke` `2A5`, 30-day `Expired`
   rows with one-click `Re-invite`/`Dismiss`, platform-issued rows without `Revoke`/`Dismiss`;

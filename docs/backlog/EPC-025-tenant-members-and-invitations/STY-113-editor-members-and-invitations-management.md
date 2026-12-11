@@ -163,6 +163,10 @@ unpublished roadmaps."` (and matching Welsh in `cy.ts`) across `AccountPage`,
   unit-tested, unless `STY-168` lands first); and treats `404`/`403` on a lost-response retry of
   self-removal or self-demotion off `members:manage` by calling `refreshSession()` and
   completing cleanly without a false error when the refreshed session reflects the change.
+- **D9** (owner, 2026-12-11, `STY-112` grilling R1 #9a, with Opus; refines D6):
+  tightening `account.roles.viewer.summary` (`en.ts:338`, `cy.ts:299`) lands in `STY-112`
+  D16; `STY-113` reuses that already-tightened string on `Manage member` and `Invite a
+member`.
 
 ## Starting point
 

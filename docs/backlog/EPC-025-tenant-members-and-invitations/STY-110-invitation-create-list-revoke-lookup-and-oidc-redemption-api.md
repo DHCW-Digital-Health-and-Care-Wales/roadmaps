@@ -1,6 +1,6 @@
 # STY-110: Invitation create, list, revoke, lookup and OIDC redemption API
 
-- **Status**: Proposed — grilled across R1–R3 with Opus (D7–D15); ready to implement
+- **Status**: Proposed — grilled across R1–R3 with Opus (D7–D16); ready to implement
 - **Type**: Feature
 - **Area**: API + Infrastructure
 - **Epic**: [EPC-025-tenant-members-and-invitations](README.md)
@@ -178,17 +178,19 @@ active invitations untouched
   already-active member attempting redemption is checked explicitly in the definer and
   refused with `invitation_unavailable` (writing nothing, leaving their role untouched).
 - **D10** (owner, 2026-12-10, grilling R1 #3a, #4a, R2 #4a, with Opus; refines S3 and D7;
-  settles Prototype 1 #5–#7): **Callback codes, check precedence and redirects.** Extend
-  `SignInErrorCode` with `invitation_unavailable` and `invitation_email_mismatch`,
-  redirecting refusals to `/#/sign-in?error=<code>` (leaving any prior session cookie
-  untouched and `sign-in-page.tsx` unchanged until `STY-112`). Keep existing
-  `person_disabled` and `entra_required` on `redeem` callbacks too (refining S3's
-  disabled-person wording per `ADR-018` _The sign-in transaction_). Evaluate availability
-  and person checks (`person_disabled`, `entra_required`, already active member) before
-  verified-email matching so `invitation_email_mismatch` fires only when the invitation
-  is genuinely redeemable (backed by an integration test). Keep `build_success_redirect`
-  unchanged (`STY-112` sends `returnPath: "/<tenantSlug>/roadmaps"` from lookup); on
-  success, mint a fresh session and overwrite the session cookie (matching `sign-in`).
+  settles Prototype 1 #5–#7; amended in D16): **Callback codes, check precedence and
+  redirects.** Extend `SignInErrorCode` with `invitation_unavailable` and
+  `invitation_email_mismatch` (extended in D16), redirecting refusals to
+  `/#/sign-in?error=<code>` (leaving any prior session cookie untouched and
+  `sign-in-page.tsx` unchanged until `STY-112`). Keep existing `person_disabled` and
+  `entra_required` on `redeem` callbacks too (refining S3's disabled-person wording per
+  `ADR-018` _The sign-in transaction_). Evaluate availability and person checks
+  (`person_disabled`, `entra_required`, already active member) before verified-email
+  matching so `invitation_email_mismatch` fires only when the invitation is genuinely
+  redeemable (backed by an integration test). Keep `build_success_redirect` unchanged
+  (`STY-112` sends `returnPath: "/<tenantSlug>/roadmaps"` — amended in D16 to
+  `"/<tenantSlug>/"` — from lookup); on success, mint a fresh session and overwrite the
+  session cookie (matching `sign-in`).
 - **D11** (owner, 2026-12-10, grilling R1 #5a, R2 #4a, R3 #1a, #2b, #3a, with Opus;
   refines D8): **Exact route contract, server-generated IDs, email-free `request_hash`
   and `/auth/providers`.**
@@ -324,6 +326,15 @@ invitedByKind, invitedByDisplayName, role: { name, systemKey }, provider, expire
   rollback & `403 authz.forbidden`, matching `STY-111` D11 and `STY-167` D4) so a
   concurrently removed or demoted Admin whose request queued on the `'access'` lock cannot
   complete an invitation write.
+- **D16** (owner, 2026-12-11, `STY-112` grilling R1 #1a, #2a, with Opus; amends D10):
+  **Redemption cancel/failure callback codes and `returnPath`.** In `complete_callback`,
+  when a matched consumed transaction has `purpose == "redeem"`, redirect provider cancel
+  (`access_denied`) to `SignInErrorCode.INVITATION_SIGN_IN_CANCELLED`
+  (`invitation_sign_in_cancelled`) and provider/OIDC exchange failures to
+  `SignInErrorCode.INVITATION_SIGN_IN_FAILED` (`invitation_sign_in_failed`), leaving
+  pre-match failures (`invalid_provider`, `provider_not_enabled`, `missing_code`,
+  `invalid_transaction`) as `sign_in_failed`; and align D10's editor `returnPath` example
+  with the editor's live `/$tenantSlug/` route (`"/<tenantSlug>/"`).
 
 ## Starting point
 

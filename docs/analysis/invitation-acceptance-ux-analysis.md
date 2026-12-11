@@ -242,11 +242,11 @@ original comparison alternatives (`A`, `B`, `C`), with 4-character screen codes
   - **Transient lookup failure (`2S3`):** `2B` as drawn (`CircleAlertIcon`,
     `"Couldn't check your invitation"`, `"Try again"`, `"Back to sign in"`).
 
-| Decisions  | Where they landed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1, 2, 3, 4 | Settled in [STY-112](../backlog/EPC-025-tenant-members-and-invitations/STY-112-editor-invitation-acceptance-and-redemption-flow.md#decisions) (`D6`)                                                                                                                                                                                                                                                                                                                                                                                |
-| 5, 6, 7    | Settled in [STY-110](../backlog/EPC-025-tenant-members-and-invitations/STY-110-invitation-create-list-revoke-lookup-and-oidc-redemption-api.md#decisions) (`D10`–`D11`) and [STY-112](../backlog/EPC-025-tenant-members-and-invitations/STY-112-editor-invitation-acceptance-and-redemption-flow.md#decisions) (`D8`; callback query codes on `/#/sign-in?error=<code>` use `snake_case` `SignInErrorCode` values `invitation_unavailable` and `invitation_email_mismatch`, while HTTP lookup uses dotted `invitation.unavailable`) |
-| 8–11       | Remain open for `STY-112` grilling                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Decisions  | Where they landed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1, 2, 3, 4 | Settled in [STY-112](../backlog/EPC-025-tenant-members-and-invitations/STY-112-editor-invitation-acceptance-and-redemption-flow.md#decisions) (`D6`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| 5, 6, 7    | Settled in [STY-110](../backlog/EPC-025-tenant-members-and-invitations/STY-110-invitation-create-list-revoke-lookup-and-oidc-redemption-api.md#decisions) (`D10`–`D11`, amended in `D16`) and [STY-112](../backlog/EPC-025-tenant-members-and-invitations/STY-112-editor-invitation-acceptance-and-redemption-flow.md#decisions) (`D8`, amended in `D9`–`D10`; callback query codes on `/#/sign-in?error=<code>` use `snake_case` `SignInErrorCode` values `invitation_unavailable`, `invitation_email_mismatch`, `invitation_sign_in_cancelled` and `invitation_sign_in_failed`, while HTTP lookup uses dotted `invitation.unavailable`) |
+| 8–11       | Settled in [STY-112](../backlog/EPC-025-tenant-members-and-invitations/STY-112-editor-invitation-acceptance-and-redemption-flow.md#decisions) (`D10`–`D13`) and [STY-110](../backlog/EPC-025-tenant-members-and-invitations/STY-110-invitation-create-list-revoke-lookup-and-oidc-redemption-api.md#decisions) (`D16`, narrowed redemption cancel/failure codes)                                                                                                                                                                                                                                                                          |
 
 ## Not yet drawn
 
@@ -271,11 +271,12 @@ invitation…"`) while `POST /api/v1/invitations/lookup` runs, and `ProviderButt
 - **Signed-in colleague arriving on `email_mismatch`**: `SignInPage`'s `BackToRoadmaps`
   helper (`sign-in-page.tsx:309-320`) renders `Back to roadmaps` whenever
   `state.status === "connected"` (still with no `Back to sign in` link on `ab2`).
-- **Discard-changes confirmation `AlertDialog`** (Decision 10a) and **missing-token
-  refreshed-page screen** (Decision 9a).
-- **OIDC `sign_in_cancelled` / `sign_in_failed` notices**: reuses `SignInPage`'s existing
-  dismissible inline `DismissibleNotice` (`signIn.cancelled`, `signIn.failed`), unless
-  Decision 8b chooses redemption-specific wording.
+- **Discard-changes confirmation `AlertDialog`** (`STY-112` D12) and **missing-token
+  refreshed-page screen** (`STY-112` D11).
+- **Redemption `invitation_sign_in_cancelled` / `invitation_sign_in_failed` screens**
+  (`STY-110` D16, `STY-112` D10): reuse the calm **"Open your invitation link again"**
+  recovery card with no regular sign-in buttons (`Back to sign in` only when signed out;
+  `BackToRoadmaps` when signed in).
 
 ## What does not change
 
@@ -284,7 +285,8 @@ invitation…"`) while `POST /api/v1/invitations/lookup` runs, and `ProviderButt
 - **Existing API-mode sign-in, refusals (`not_invited`, `person_disabled`,
   `entra_required`), `NoOrganisationPage`, `SignedInPage`, `AccountPage` and session
   warnings**: unchanged, except adding the new invitation callback refusal codes in
-  `STY-112` if Decision 7a is chosen.
+  `STY-112` (`D8`, `D10`), aligning `BackToRoadmaps` for 0-membership users and
+  tightening `account.roles.viewer.summary` (`D7`, `D16`).
 - **Authenticated workspace shell (`AppShell`, sidebar, header, footer, phase banner)**:
   unchanged.
 - **Public site (`apps/public-site/`)**: untouched.

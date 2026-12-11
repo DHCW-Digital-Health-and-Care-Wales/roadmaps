@@ -148,11 +148,16 @@ lead (the public free-text field or the role)`.
 
 ## Starting point
 
-- Audited at `HEAD` (2026-12-09):
+- Audited at `HEAD` (2026-12-09; updated 2026-12-11 for `STY-167` D5–D6):
   - `apps/editor/src/features/roadmaps/components/roadmap-header.tsx:268-272` currently
     renders a single generic `t("roadmaps.readOnly")` paragraph when `!canEdit`.
   - `apps/editor/src/infrastructure/roadmaps-api/api-http-client.ts` currently implements
-    `get`, `post`, `patch` and `put` (no `delete` method yet if `STY-167` adopts `DELETE`).
+    `get`, `post`, `patch` and `put`; `STY-167` D5–D6 settled
+    `GET …/roadmap-assignments` (`{ assignments: [{ roadmapId, personId, displayName }], assignableMembers: [{ personId, displayName }] | null }`)
+    and bodyless `PUT`/`DELETE …/roadmaps/{roadmapId}/assignments/{personId}`
+    (`200 { status: "ok" }`, `409 assignment.not_eligible`), so `STY-168` reuses
+    `STY-113` D8's bodyless `delete` on `ApiHttpClient` (or adds it if landing ahead of
+    `STY-113`).
   - `apps/editor/src/domain/roadmap/roadmap.ts` is shared with Google Sheets mode; keep
     roadmap assignments in an API-mode-only port rather than widening `Roadmap`.
 

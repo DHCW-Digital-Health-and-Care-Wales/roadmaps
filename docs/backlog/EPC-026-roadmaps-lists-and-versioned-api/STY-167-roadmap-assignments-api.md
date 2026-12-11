@@ -1,14 +1,15 @@
 # STY-167: Roadmap assignments API — reading, assigning and unassigning Product Leads
 
-- **Status**: Needs grilling — adds tenant-wide active assignment reads, server-computed
-  lead eligibility and full `ADR-019` assign/unassign endpoints with scratch cleanup
+- **Status**: Proposed — grilled across R1–R2 with Opus (D5–D11); selectable once
+  `STY-166` is Done
 - **Type**: Feature
 - **Area**: API + Infrastructure
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
 - **Depends on**: STY-127 (hard, Done), STY-137 (hard, Done), STY-166 (hard)
 - **Binding ADRs**: ADR-015 §People, access and permissions, §History, §STY-127 and
-  STY-128 amendments; ADR-017 §Errors, §The contract with the editor; ADR-019 §What
-  members and assigned leads may do, §Enforcement
+  STY-128, §STY-166 amendments; ADR-017 §Errors, §The contract with the editor, §STY-116,
+  §STY-130 and STY-132 amendments; ADR-019 §What members and assigned leads may do,
+  §Enforcement, §STY-111 / STY-167 amendments
 - **Suggested model**: Opus — object-level authorisation (Admin vs assigned lead),
   access-scope locking, retired-roadmap non-leakage and scratch cleanup
 - **Delivered**: _(PR link in merge history)_
@@ -27,10 +28,15 @@ the last lead), deleting the unassigned person's scratch atomically via `STY-166
 
 ## Scope
 
-API routes, services and `RoadmapAssignmentRepository` read/end extensions under
-`apps/api/src/roadmaps_api/`, OpenAPI and `packages/api-types` regeneration, editor
-`api-error.ts` mappings, and real-PostgreSQL integration, role-by-route matrix,
-cross-tenant sweep and concurrency tests. No editor screens (`STY-168`, `STY-169`).
+API routes, services and `RoadmapAssignmentRepository` read/end extensions (plus
+`RoadmapsRepository.lock_active`) under `apps/api/src/roadmaps_api/`, OpenAPI and
+`packages/api-types` regeneration, editor `api-error.ts` mapping
+(`assignment.not_eligible`), real-PostgreSQL integration, role-by-route matrix,
+cross-tenant sweep and concurrency tests, and updating
+`docs/analysis/identity-threat-model.md` (`TM-22` and `TM-45` with delivered test proofs,
+including proving a disabled active Product Lead appears in `assignments` /
+`assignableMembers` and behaves identically on `PUT`/`DELETE`). No editor screens
+(`STY-168`, `STY-169`).
 
 ## Acceptance criteria
 
@@ -77,51 +83,6 @@ any change receives `403`; attempting to assign a Viewer, an Admin (`roadmaps:ed
 without `roadmaps:edit`) or a non-member is refused (proved by the role-by-route matrix
 and cross-tenant sweep)
 
-## Open questions
-
-- **Q1**: Exact URL shape and candidate-list delivery:
-  - (a) `GET /api/v1/tenants/{tenantSlug}/roadmap-assignments` returning
-    `{ assignments: [{ roadmapId, person: { id, displayName } }], eligibleLeads: [{ id, displayName }] | null }`
-    — populating `eligibleLeads` **only** for callers who can assign (`assignments:manage`
-    or `roadmaps:edit`, required nullable `null` for Viewers per `ADR-017` _STY-116
-    amendments_) — plus
-    `PUT /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/leads/{personId}` and
-    `DELETE /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/leads/{personId}`
-    (recommended) — one cached tenant read feeds both `Roadmap detail` and `Members` with
-    zero extra round-trip, avoids disclosing candidate-filtering signals to Viewers, and
-    makes assign/unassign naturally idempotent per `(roadmapId, personId)`.
-  - (b) Separate `GET …/eligible-leads` endpoint alongside `GET …/roadmap-assignments`,
-    and `POST …/leads` + `DELETE …/leads/{personId}` — separates candidate reads from
-    assignment reads, adds an extra query hook in the editor.
-- **Q2**: Should `eligibleLeads` / assignment writes refuse a **disabled** person
-  (disabled via `STY-104`'s platform job, whose membership row is still active), and who
-  may learn that a colleague is disabled (noting `STY-111` D8 scopes `management.disabled`
-  on `GET …/members` to `members:manage` callers only)?
-  - (a) Exclude disabled people from `eligibleLeads` and refuse assigning a disabled
-    person (`assignment.not_eligible`) while allowing `assignments:manage` to unassign
-    one (recommended) — prevents assigning a locked-out person and discloses nothing to
-    Viewers (who receive no `eligibleLeads` and get `403`), accepting as a residual that a
-    non-admin `roadmaps:edit` holder can infer a colleague's disabled state by comparing
-    `GET /members` against `eligibleLeads`.
-  - (b) Apply the disabled filter and refusal only for `members:manage` callers — hides
-    platform-wide disabled state from non-admin Product Leads too (a disabled person's
-    requests are already refused by `ADR-018` until re-enabled), at the cost of letting an
-    assigned lead add a disabled colleague as co-lead.
-  - (c) Check only active membership + `roadmaps:edit` regardless of `disabled_at` —
-    simplest query and zero disabled-state signal, lets an Admin unknowingly assign a
-    disabled user.
-- **Q3**: Error code and HTTP status when attempting to assign a tenant member who does
-  not hold `roadmaps:edit` (e.g. a Viewer or an Admin) vs a person who is not an active
-  member of the tenant:
-  - (a) `409 assignment.not_eligible` (or `422`) when the target is an active tenant
-    member without `roadmaps:edit`, and `404 request.not_found` when the target `personId`
-    is not an active member of the tenant (recommended) — avoids cross-tenant person ID
-    enumeration (other tenants' `personId`s answer `404`) while giving the UI a clear
-    refusal if a member was concurrently demoted.
-  - (b) `404 request.not_found` for both — hides role state, gives less helpful feedback
-    on concurrent role demotion.
-- **Q4**: settled by D2 below.
-
 ## Decisions
 
 - **D1** (owner, 2026-12-09, access and assignments planning R1 #2a, #3a and R2 #2a, #3a
@@ -154,25 +115,122 @@ and cross-tenant sweep)
   `is_replay` (no active `ended_at IS NULL` row → rollback & `404 request.not_found`;
   active row whose `role_id != tenant.role_id` → rollback & `403 authz.forbidden`,
   matching `STY-111` D11 and `STY-110` D15).
+- **D5** (owner, 2026-12-11, grilling R1 #1a, with Opus; settles Q1, refines S1–S2):
+  **Routes, glossary-aligned read shape, ordering and snapshot consistency.** Serve
+  `GET /api/v1/tenants/{tenantSlug}/roadmap-assignments` (`tenant_member()`, always inside
+  `begin_one_snapshot` `REPEATABLE READ READ ONLY`) returning
+  `{ assignments: [{ roadmapId, personId, displayName }], assignableMembers: [{ personId, displayName }] | null }`
+  (avoiding `/leads` beside public `productLead` per `docs/GLOSSARY.md` and aligning flat
+  `personId` with `STY-111` D5 and `/me`, refining S1/S2's prose `id`).
+  `assignableMembers` is a required nullable key (`ADR-017` _STY-116 amendments_):
+  populated only for `assignments:manage` or `roadmaps:edit` callers (listing all eligible
+  members including those already assigned; `[]` when none), and strictly `null` for others
+  (skipping the second query). Order `assignments` by
+  `roadmaps.slug, lower(btrim(people.display_name)), people.id` and `assignableMembers` by
+  `lower(btrim(people.display_name)), people.id`. Writes: bodyless
+  `PUT /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/assignments/{personId}` and
+  `DELETE /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/assignments/{personId}`
+  (`tenant_member()`, `Idempotency-Key` UUID).
+- **D6** (owner, 2026-12-11, grilling R1 #2a, with Opus): **Write response contract.** Both
+  `PUT` and `DELETE` return `200 { status: "ok" }` (matching `STY-111` D6's
+  `DELETE …/members/{personId}` and `SignOutResponse`, native to `ApiHttpClient`, stateless
+  on exact replay and convergent no-op, avoiding an unused `people` read since `STY-168`
+  and `STY-169` refetch `GET …/roadmap-assignments`).
+- **D7** (owner, 2026-12-11, grilling R1 #3 & R2 #3a, with Opus; settles Q2(c), refines
+  S2): **Disabled people (`people.disabled_at`).** Ignore `disabled_at` in `STY-167`: check
+  only active membership (`ended_at IS NULL`) + `roadmaps:edit` across `assignments`,
+  `assignableMembers` and `PUT`, keeping one unified eligibility rule with `STY-166` D7 and
+  `STY-111` D3 and preserving `TM-45` / `STY-111` D8's strict `members:manage`-only
+  boundary on disabled status (`ADR-018` already blocks all sign-ins and requests while
+  disabled). Accepted residual: an Admin or assigned lead can knowingly or unknowingly
+  assign a disabled Product Lead (whose edit right becomes live if an operator later
+  re-enables them), while every member sees active assignments of disabled leads.
+- **D8** (owner, 2026-12-11, grilling R1 #4a, with Opus; settles Q3, governs S3):
+  **Refusal codes and shared SQL eligibility predicate.** On `PUT`, return
+  `409 assignment.not_eligible` (`params: {}`, mapped in `api-error.ts` to
+  `{ kind: "unknown", retryable: false }`) when the target holds an active tenant
+  membership lacking `roadmaps:edit`, and `404 request.not_found` when the target has no
+  active membership in the tenant (unknown, ended or other-tenant — zero cross-tenant
+  enumeration). Evaluate target permissions through one shared SQL predicate in the
+  repository (`active membership` +
+  `RolePermission.permission == Permission.ROADMAPS_EDIT.value`, and
+  `Permission.ROADMAPS_EDIT_ANY.value` for D3's scratch-deletion skip) rather than
+  `parse_role_permissions` on the target, keeping `GET`, `PUT` and `DELETE` in sync with
+  each other and matching `STY-166`'s PL/pgSQL rule while caller authority stays
+  fail-closed in `resolve_tenant_context`.
+- **D9** (owner, 2026-12-11, grilling R1 #5 & R2 #5a, with Opus; refines S3 and `ADR-019`
+  _Enforcement_): **`DELETE` authority and convergent no-op boundaries.** Permit `DELETE`
+  when the caller holds `assignments:manage` (any `personId`) or holds `roadmaps:edit` with
+  `personId == tenant.person_id` (no `is_assigned` check on `DELETE`; Viewers and leads
+  targeting someone else answer `403 authz.forbidden` pre-lock). On an active roadmap,
+  `UPDATE roadmap_assignments SET ended_at = now(), updated_at = now() WHERE … AND ended_at IS NULL`
+  updating 0 rows rolls back with no change set and answers `200 { status: "ok" }`
+  (converging cleanly on concurrent member removal, unknown/other-tenant IDs with zero
+  enumeration per `ADR-019` _STY-111 / STY-167 amendments_, and lost-response self-unassign
+  retries; narrowing S3's unassigned-lead `403` clause to `PUT` and unassigning another
+  lead).
+- **D10** (owner, 2026-12-11, grilling R1 #6 & R2 #6a, with Opus; governs S3): **Write
+  pipeline, `roadmaps FOR SHARE` retirement guard and no-op keys.** Pre-lock fast-fail:
+  check `RoadmapsRepository.is_active(roadmap_id)` first (`404` uniformly for
+  missing/retired, even for Viewers, matching `edit_rights.refuse_unless_editable`), then
+  caller authority (`403` before acquiring `'access'` or probing keys). Post-lock after
+  `open_access_change_set` (`request_hash` over
+  `{"op": "roadmap_assignment.assign" | "roadmap_assignment.unassign", "roadmapId": str(roadmap_id), "personId": str(person_id)}`):
+  (1) D4 shared post-lock caller re-check (plain `SELECT`);
+  (2) `RoadmapsRepository.lock_active(roadmap_id)` (`SELECT id … WHERE retired_at IS NULL FOR SHARE`,
+  mirroring `lists.py`'s `_lock_active`, obeying `access` → `roadmap` → `memberships` →
+  `roadmap_assignments` → `roadmap_scratches` lock order so concurrent retirement cannot
+  slip in); (3) post-lock caller `is_assigned` re-check on `PUT` for
+  non-`assignments:manage` callers (`403`); (4) `if opened.is_replay` → `200`;
+  (5) plain-`SELECT` target checks (serialised by `'access'`; on `PUT`, check target
+  eligibility — `404` non-member, `409` not eligible — before `is_assigned` convergent
+  no-op), `INSERT`/`UPDATE`, D3 separate-statement `delete_person_roadmap_scratch` when
+  `DELETE` ended 1 row and target lacks `roadmaps:edit-any`, `sign_off`, `commit`.
+  Rolled-back convergent no-ops record no `Idempotency-Key` (later reuse is judged afresh).
+  Accepted residual: `STY-167` holds `tenant_scopes('access')` while waiting on
+  `roadmaps FOR SHARE` (including on an unassigned Product Lead's self-`DELETE` no-op),
+  bounded by the same short transactions, `lock_timeout` (5 s), per-address ceiling
+  (`STY-120`) and `disable-person` (`STY-104`) controls as `STY-166` D4.
+- **D11** (owner, 2026-12-11, grilling R1 #7a, with Opus): **Single-assignment writes
+  only.** Expose single-assignment `PUT`/`DELETE` only (each its own `'access'` change set
+  and `Idempotency-Key`, no bulk route or client `batchRef` in v1); `STY-169` issues
+  independent writes after role `PATCH` (`STY-169` D2) and handles partial failure
+  (`members-and-assignments-ux-analysis` decision #3).
 
 ## Starting point
 
-- Audited at `HEAD` (2026-12-09):
+- Audited at `599040ed` (2026-12-11):
+  - **Zero database migration is needed**: `0006_snapshots_and_assignments.py` already
+    grants `roadmaps_app` `SELECT`, `INSERT (tenant_id, roadmap_id, person_id)` and
+    `UPDATE (ended_at, updated_at)` on `roadmap_assignments` with active-row-only
+    `INSERT`/`UPDATE` RLS policies (`tenant_select` returns ended rows, so every read must
+    filter `ended_at IS NULL` explicitly — ORM selects via `SoftEndMixin`, Core/raw SQL
+    directly, as `is_assigned` does, tested against an ended row) and `'access'` triggers;
+    `0005_roadmaps.py` grants `UPDATE` on `roadmaps` (supporting
+    `RoadmapsRepository.lock_active` `FOR SHARE`).
   - `apps/api/src/roadmaps_api/repositories/roadmap_assignments.py` already provides
-    `assign`, `is_assigned` and `assigned_roadmap_ids`; it needs list and soft-end
-    (`ended_at`) methods.
+    `assign`, `is_assigned` and `assigned_roadmap_ids`; it needs list, assignable-member,
+    shared SQL eligibility and soft-end (`ended_at`) methods.
   - `apps/api/src/roadmaps_api/routes/roadmaps.py` (`_roadmap()`) is shared across six
     endpoints (`GET/POST /roadmaps`, `publish`, `unpublish`, `save`, `save-and-publish`),
     and assignment writes raise the `'access'` revision rather than the roadmap's
     `revision` — why assignments stay out of `RoadmapResponse`.
-  - Write routes must declare `tenant_member()` (because callers may hold
-    `assignments:manage` OR be an assigned `roadmaps:edit` lead) and perform object checks
-    in the service, re-checking roadmap activity, caller rights and target eligibility
-    under the `'access'` scope lock.
+  - `apps/api/tests/integration/test_authorisation.py` requires `CALL_SPECS` entries for
+    all three routes. `_expected_status` currently models only `TENANT_MEMBER` plus
+    `edits_roadmap`, so add a clean `CallSpec` hook for per-role expectations on `DELETE`
+    (where `product_lead` succeeds only on `self`) and keep matrix calls isolated/no-op so
+    they do not remove `lead_a`'s assignment on `ROADMAP_A_ID` ahead of later matrix
+    routes; extend `WRITE_COUNTS_SQL` with `roadmap_assignments` (total and active) if
+    `STY-111` has not landed yet, and verify a Tenant-B `personId` against Tenant A as a
+    Tenant-A `assignments:manage` caller (`PUT` → `404`, `DELETE` → `200`,
+    `WRITE_COUNTS_SQL` unchanged for both).
+  - Existing `GET /roadmaps`, `POST /roadmaps`, `services/edit_rights.py` and default
+    seeder output (`apps/api/tools/seed/`) stay unchanged.
 
 ## Out of scope
 
 - Editor assignment UI (`STY-168`, `STY-169`) and Roadmap-list / Account-page visibility
   (`STY-170`).
+- Bulk assignment endpoints or client-supplied `batchRef` (deferred per D11).
 - Pre-assigning roadmaps on an invitation before redemption (deferred; two-step flow).
 - Tenant member listing, role changes and membership removal (`STY-111`).

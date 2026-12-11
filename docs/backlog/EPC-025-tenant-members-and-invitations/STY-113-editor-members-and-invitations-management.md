@@ -1,18 +1,19 @@
 # STY-113: Editor members and invitations management
 
-- **Status**: Needs grilling — delivers the Members & Invitations page in API mode so
-  Tenant Admins can invite Product Leads (and other roles), copy links, revoke
-  invitations, change roles and remove members, while non-Admins see the member directory
+- **Status**: Proposed — grilled across R1–R2 with Opus (D10–D18); ready to
+  implement (hard-depends on `STY-110`, `STY-111` and `STY-112`)
 - **Type**: Feature
 - **Area**: Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E
 - **Epic**: [EPC-025-tenant-members-and-invitations](README.md)
-- **Depends on**: STY-109 (hard, Done), STY-110 (hard), STY-111 (hard),
-  `members-and-assignments-ux-analysis` (`ux-prototypes` pass, hard — UX settled before
-  grilling to `Proposed`; D4)
+- **Depends on**: STY-109 (hard, Done), STY-110 (hard), STY-111 (hard), STY-112 (hard —
+  reuses `STY-112` D16's tightened Viewer summary, shared fragment link module and
+  redemption E2E; D18), `members-and-assignments-ux-analysis` (`ux-prototypes` pass,
+  hard — UX settled before grilling to `Proposed`; D4)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-018 §Getting in; ADR-019 §What
   members and assigned leads may do, §Keeping access current
 - **Suggested model**: Opus — new feature slice (domain port, API adapter, Admin &
   read-only UI, clipboard copy, confirmation dialogs, bilingual copy and E2E)
+- **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
@@ -27,13 +28,17 @@ shown in Sheets mode.
 
 ## Scope
 
-Domain port (`TenantAccessRepository` or `MembersRepository`) under
-`apps/editor/src/domain/`, API adapter in `apps/editor/src/infrastructure/roadmaps-api/`
-wired in `composeApp` (API mode only), `apps/editor/src/features/members/`, new tenant
+Dedicated `MembersRepository` port under `apps/editor/src/domain/members/`,
+`ApiMembersRepository` (and bodyless `delete` on `ApiHttpClient`) under
+`apps/editor/src/infrastructure/roadmaps-api/` wired in `composeApp` as
+`membersRepositoryFor(tenantSlug)` (API mode only), `tenantQueryKey` hoisted to
+`features/auth/auth-scoped-queries.ts`, `apps/editor/src/features/members/`, new tenant
 route (`/$tenantSlug/members`, matching `STY-109` D3) under `apps/editor/src/routes/`,
-navigation link in the shell (API mode only), English and Welsh copy (`copywriter`),
-component/page tests and an API-mode Playwright E2E covering the full
-Admin-invites-Product-Lead → Product-Lead-accepts → Admin-manages journey.
+navigation link in the shell (API mode only), English and Welsh copy (`copywriter`,
+including the optional bilingual copyable invitation message), component/page tests,
+read-only `FakeApi` E2E checks and a full-stack Playwright E2E covering the
+Admin-invites-Product-Lead → Product-Lead-accepts → Admin-manages journey (plus reissue
+and revoke).
 
 ## Acceptance criteria
 
@@ -75,11 +80,6 @@ and Welsh (`cy`) locale states
 **When** rendered on desktop and phone
 **Then** every state renders cleanly with DHCW tokens, keyboard focus management,
 zero axe violations and complete English/Welsh copy
-
-## Open questions
-
-None — Prototype 2 (`members-and-assignments-ux-analysis`) is settled across all three
-journeys (D5–D6 below); ready for implementation grilling to `Proposed`.
 
 ## Decisions
 
@@ -167,15 +167,160 @@ unpublished roadmaps."` (and matching Welsh in `cy.ts`) across `AccountPage`,
   tightening `account.roles.viewer.summary` (`en.ts:338`, `cy.ts:299`) lands in `STY-112`
   D16; `STY-113` reuses that already-tightened string on `Manage member` and `Invite a
 member`.
+- **D10** (owner, 2026-12-11, grilling R1 #1a, with Opus): **Dedicated `MembersRepository`
+  port, `membersRepositoryFor` and hoisted `tenantQueryKey` (`ADR-002`).** Add
+  `MembersRepository` under `apps/editor/src/domain/members/` (`listMembers`, `listRoles`,
+  `changeMemberRole`, `removeMember`, `listInvitations`, `createInvitation`,
+  `revokeInvitation`, `reissueInvitation`) and `ApiMembersRepository` in
+  `infrastructure/roadmaps-api/`, wired in `composeApp` as
+  `membersRepositoryFor(tenantSlug)` (`null` in Sheets mode and outside a tenant,
+  mirroring `roadmapRepositoryFor` / `STY-117` D1). Hoist `tenantQueryKey` from
+  `roadmap-queries.ts` to `features/auth/auth-scoped-queries.ts` (tenancy belongs to
+  auth/session, not roadmaps) and add `useMembersKeys()` under
+  `[...tenantQueryKey(tenantSlug), "members", …]` so both sign-out and `"tenant-removed"`
+  purge cached emails and invitations automatically; update `apps/editor/AGENTS.md`'s
+  `domain/` ports line to name `MembersRepository`.
+- **D11** (owner, 2026-12-11, grilling R1 #2a, with Opus): **Lost-response replay via
+  `sendReplayingOnce`; off `WriteHoldProvider`.** Replay all five `STY-113` writes once
+  under the same `Idempotency-Key` on `AppError("network")` inside `ApiMembersRepository`
+  via `sendReplayingOnce`, returning typed domain outcomes (including `"unconfirmed"` when
+  replay also drops or hits 5xx — never exposing `ReplayedWrite` on the port). Record this
+  explicit replay exception beside `EPC-027/delivery-notes.md` in
+  `EPC-025/delivery-notes.md`. Keep `STY-113` writes off the global app-blocking
+  `WriteHoldProvider` (`DEF-015`), key mutations by tenant (`["members-write",
+tenantSlug]`), bind starting `tenantSlug` + `useWriteStart()` (`letGo()`), and on
+  `"unconfirmed"` refresh the relevant lists and render an inline warning alert on the
+  page/panel (if the Admin retries Invite after an unconfirmed create that actually
+  landed, the inline `409 invitation.already_pending` message points them to `Re-invite`
+  on `Pending invitations`).
+- **D12** (owner, 2026-12-11, grilling R1 #3 & R2 #2a, with Opus; refines D6): **Table
+  columns before `STY-169`, disabled members, emails and `lastSignInAt`.** Because the
+  slice ships only once all stories complete, keep the final page subtitle (`"Manage
+people in <Organisation>, their roles, invitations and roadmap assignments."`) with no
+  interim copy churn, and omit the `Assigned roadmaps` column in `STY-113` (4 desktop
+  columns for Admins: `Member`, `Role`, `Last sign-in`, `Actions`; 2 for non-Admins:
+  `Member`, `Role` — no throwaway `"—"` column; `STY-169` D2 inserts column 3 directly).
+  Render disabled active members (`management.disabled === true`, Admin-only) with a
+  `Badge variant="warning"` (`"Account disabled"`) beside their name and in `Manage
+member` (noting they cannot sign in while keeping `Manage` active per `STY-111` D8);
+  count all listed active members in the Admin summary line; show `emails[0]` (`+N more`
+  when `emails.length > 1`, safe on `emails: []`) in the table and all emails in `Manage
+member`; convert ISO `lastSignInAt` to epoch ms in the adapter and render date-only
+  (`formatDateAndTime(ms, t).date`) or `"Not signed in yet"` when `null`.
+- **D13** (owner, 2026-12-11, grilling R1 #4a, surfaced by Opus): **Soft active-member
+  email warning on Invite Step 1.** Compare the trimmed, lower-cased ASCII email against
+  loaded `members` `management.emails` and render a non-blocking inline `Alert
+variant="warning"` naming the existing member (guiding the Admin to `Manage` instead
+  while still allowing submit if `identities.email` is stale, `ADR-018`).
+- **D14** (owner, 2026-12-11, grilling R1 #5a, with Opus): **Sole-Admin guard,
+  permission-driven role-change warnings and self-removal (`AuthNotice`).** For the sole
+  enabled Admin (`enabledAdmins <= 1` where `role.systemKey === "admin" &&
+!management?.disabled`; disabled Admins stay removable per `STY-111` D8), render an
+  inline `Alert variant="warning"` inside `Manage member` stating the organisation must
+  keep at least one Admin (advising two) and guard the role picker and `Remove member`
+  with `aria-disabled` + `aria-describedby` pointing to the alert, keeping `1C2`'s centred
+  `AlertDialog` for concurrent `409 member.last_admin` races. Derive inline role-change
+  warnings in `Manage member` from `GET …/roles`'s `permissions`: dropping
+  `roadmaps:edit`/`roadmaps:edit-any` warns that active roadmap assignments end and
+  unpublished changes `"can no longer be published"` (matching `1B6`, refined with exact
+  assignment counts in `STY-169` D3; also warning about local pending edits on
+  self-demotion off `roadmaps:edit-any`); dropping `members:manage` warns pending
+  invitations they sent are revoked straight away (and on self-demotion, admin controls
+  disappear straight away). On self-removal, use second-person red `AlertDialog` wording
+  warning if `useChangedRoadmapCount()` for this tenant > 0 that those roadmaps'
+  unpublished changes in this tab will be discarded, call `refreshSession()`, and add a
+  calm `confirmed` `AuthNotice` variant (`"You left <Organisation>."`, noting discarded
+  changes if any) in place of the unexpected-removal `tenantRemoved` copy.
+- **D15** (owner, 2026-12-11, grilling R1 #6a, with Opus): **Post-write and read-drift
+  invalidation and session refresh.** Invalidate tenant `invitations` on invite writes
+  (plus `members` on `409 invitation.not_pending`; `invitations` on expired-reissue
+  `409 invitation.already_pending`). On `changeMemberRole`, invalidate `members`,
+  invalidate `invitations` when dropping `members:manage` (`STY-111` D10), invalidate
+  `roles` on `409 member.role_not_found`, and on self-role-change **`await
+refreshSession()` first** (before removing caches, preventing enabled-observer `403`
+  refetches), invalidate `roadmapKeysFor(tenantSlug).list()` alone (leaving items caches
+  untouched for pending merges), then `removeQueries` on tenant `invitations` and `roles`
+  if `members:manage` is gone. On `removeMember`, invalidate `members` and `invitations`,
+  and on self-removal `await refreshSession()` (falling back to invalidating lists + an
+  inline refresh notice if `/me` fails). Trigger `refreshSession()` on any `403
+authz.forbidden` (write or `GET /invitations` / `GET /roles`) or `GET /members`
+  returning `management: null` while the session still claims `members:manage`; on `404
+request.not_found` for another member/invitation, close the panel/dialog, invalidate
+  lists and show a calm `"already gone"` warning notice.
+- **D16** (owner, 2026-12-11, grilling R1 #7a, with Opus): **Eager `roles` fetch,
+  consistent role order, email/domain validation and refusals.** Fetch `GET …/roles`
+  eagerly while `mayManage` (a `roles` failure stays scoped to a retryable alert inside
+  Invite/Manage without blocking the directory or revoke/remove). Order roles consistently
+  as `Product lead`, `Viewer`, `Admin`, then custom roles in **both** Invite Step 1
+  (default-selected `Product lead`, never Admin) and `Manage member`. Handle
+  `providers.status === "loading"` (panel skeleton/disabled submit) and `"unavailable"`
+  (retryable alert calling `refreshProviders()`, `STY-112` D11). Validate email on submit
+  (clearing/revalidating on edit once shown): trimmed, lower-cased, ASCII-only, single
+  `@`, implementing both exact domains and `*.example` single-`@` suffix rules (`STY-110`
+  D9/D11; skip restriction/hint if `allowedEmailDomains` is empty); render server `400
+invitation.email_domain_not_allowed` inline under the email input and `409
+invitation.pending_limit_reached` as an inline alert (`STY-113` D7).
+- **D17** (owner, 2026-12-11, grilling R1 #8 & R2 #1a, with Opus; refines D6 `2A2`):
+  **Shared link helper, token hygiene (`MutationCache` `gcTime: 0`), clipboard and
+  optional bilingual message.** Build invitation links via `URLSearchParams({ token })`
+  over `${window.location.origin}${window.location.pathname}#/invitations/accept?…` in one
+  pure helper beside `STY-112`'s fragment extractor, with a round-trip unit test. Set
+  `gcTime: 0` on `createInvitation` and `reissueInvitation` `useMutation` hooks and call
+  `reset()` on Step 2 close so `MutationCache` never retains raw tokens; hold
+  `{ invitation, token }` only in local panel state, clearing on `Done`/`×`/Escape, tenant
+  change, confirmed sign-out or person mismatch while preserving it across same-person
+  `expired` (`ReconnectDialog`). Copy via `navigator.clipboard.writeText` with inline
+  `"Copied"` feedback (~2.5s) + polite `role="status"` live announcement and manual-select
+  fallback on failure (no `execCommand`). Default Step 2's ready-to-paste message to
+  **English-only** regardless of active UI language, with a subtle unchecked-by-default
+  `"Bilingual (Welsh & English)"` / `"Dwyieithog (Cymraeg a Saesneg)"` compact `Checkbox`
+  (`size="sm"` on `components/ui/checkbox.tsx`, reset per invitation, never persisted)
+  that updates the preview and `Copy message` text to the complete Welsh message first
+  (including link and `"Diolch,\n<displayName>"`, via `i18n.getFixedT("cy")` +
+  `localise(tenant.name, "cy")`), a blank line + `---` divider, then the complete English
+  message below (including link and `"Thanks,\n<displayName>"`, via `i18n.getFixedT("en")`
+  - `tenant.name.en`).
+- **D18** (owner, 2026-12-11, grilling R1 #9a, #10a & R2 #2a, with Opus): **UI primitives,
+  existing-behaviour boundaries, `STY-112` hard dependency and E2E split.** Use semantic
+  HTML `<table>` (stacked cards below `md`) and native `<fieldset>`/`<legend>` +
+  `<input type="radio">` cards (`has-focus-visible:focus-ring`), reusing `Dialog`
+  (`position="right"` directly — not `FormDialog`, which follows `useEditSurface()`),
+  `AlertDialog`, `Badge`, `Alert`, `Button`, `Input`, `Label`, `NativeSelect`, `Skeleton`
+  and `Checkbox` (adding only `size="sm"` for D17; zero new `components/ui/` primitives).
+  Set `disablePointerDismissal` on both Invite and Manage panels (no dirty-discard prompt
+  on Cancel/`×`/Escape) and wrap page/panel actions in `useSessionAction`. Add `members`
+  to `tenantLinks(tenantSlug)` only in `workspace-links.ts` (narrowed via `"members" in
+links` in `RoadmapNavigation`, zero Sheets-mode change). Make `STY-112` a hard
+  dependency. Keep `FakeApi` (`e2e/api/`) strictly read-only (`GET …/members`, `GET
+…/invitations`, `GET …/roles`, adding an Admin persona with `members:manage`) for
+  light/dark WCAG 2.2 AA axe scans, 375px phone cards + Welsh reflow and folded-rail
+  `Members` tooltip; add one full-stack Playwright spec
+  (`apps/editor/tests/e2e/full-stack/members.spec.ts`) in `cwm-aur` (as `IWAN`, unique
+  `*.example` emails, clipboard permission granted, reusing `STY-112` D16's redemption
+  helper) proving invite → copy (token absent from URL/storage/console) → `otherPage`
+  redeem → read-only directory → role change → remove, plus create → reissue
+  (`Re-invite`) → revoke.
 
 ## Starting point
 
-- Audited at `HEAD` (2026-12-09):
+- Audited at `b4989b78` (2026-12-11):
   - `apps/editor/src/app/router.tsx:16-23` (`whereKey`) watches only `status`, `personId`
     and `memberships[].tenantSlug`, not `permissions` or `role.id`. Do not guard
     `/$tenantSlug/members` on `members:manage` in `beforeLoad`; gate Admin controls inside
-    components from the session, and call `refreshSession()` after a caller changes their
-    own role (self-removal already changes `memberships[].tenantSlug` and redirects cleanly).
+    components from the session, and call `await refreshSession()` after a caller changes
+    their own role (self-removal changes `memberships[].tenantSlug` and redirects cleanly
+    via `requireTenant`).
+  - `apps/editor/src/features/roadmaps/dialogs/form-dialog.tsx:60,73` follows
+    `useEditSurface()` (`surface === "panel" ? "right" : "center"`), so `Manage member`
+    and `Invite a member` must compose `Dialog` + `DialogContent position="right"`
+    directly (D18).
+  - `apps/editor/src/lib/query-client.ts` leaves TanStack Query's default 5-minute
+    `MutationCache` `gcTime`, so `createInvitation` and `reissueInvitation` must set
+    `gcTime: 0` and call `reset()` when Step 2 closes (D17).
+  - `apps/editor/tests/e2e/api/fixtures/fake-api.ts:434` already matches `members`,
+    `invitations` and `roles` in its tenant read regex, but signs in Product Lead `CARYS`
+    by default (`fake-api.ts:53`), so Admin axe and phone scans need an Admin persona with
+    `members:manage` (D18).
 
 ## Out of scope
 

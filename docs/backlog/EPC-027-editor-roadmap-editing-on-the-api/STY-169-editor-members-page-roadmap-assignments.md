@@ -96,6 +96,11 @@ N"` truncation after 3 roadmaps (`1B3`), consistent `Manage` buttons opening the
   stating their N active roadmap assignments will be removed straight away (and, for
   Viewer only, that any unpublished changes they have on roadmaps can no longer be
   published; promoting to Admin preserves unpublished changes via `roadmaps:edit-any`).
+- **D4** (owner, 2026-12-11, `STY-113` grilling R1 #3, #5a & R2 #2a, with Opus): `STY-113`
+  D12 keeps the final page subtitle and omits the `Assigned roadmaps` column (4 Admin / 2
+  non-Admin columns) so `STY-169` inserts column 3 directly with no throwaway placeholder
+  code, and `STY-113` D14 ships the generic permission-driven role-change warning that
+  `STY-169` refines with exact active assignment counts per D3.
 
 ## Out of scope
 

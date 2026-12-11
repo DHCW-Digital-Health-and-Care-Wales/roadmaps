@@ -4,10 +4,10 @@
   start `Needs grilling` / `Placeholder` and become selectable as each is grilled
 - **Progress**: 0 of 6 terminal; next selectable: `STY-110` (`Proposed`, unblocked on
   EPC-024's `STY-093`, `STY-102` and `STY-106`, with `STY-104` softened to a soft
-  dependency per `STY-110` D6); `STY-111` is `Proposed` (waiting on EPC-026's `STY-166`
-  for cross-person scratch deletion); `STY-112` is `Proposed` (waiting on `STY-110`);
-  `STY-113` depends on `STY-110`, `STY-111` and Prototype 2 and awaits implementation
-  grilling; `STY-109`, which both need, is Done
+  dependency per `STY-110` D6); `STY-111` (`Proposed`, waiting on EPC-026's `STY-166`),
+  `STY-112` (`Proposed`, waiting on `STY-110`) and `STY-113` (`Proposed`, waiting on
+  `STY-110`, `STY-111` and `STY-112`) are ready to deliver in order; `STY-109`, which
+  both editor stories need, is Done
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -25,9 +25,6 @@ requests (`STY-094`) follow at the end of the epic.
 
 ## Owner decisions waiting
 
-- [STY-113](STY-113-editor-members-and-invitations-management.md) — Prototype 2
-  (`members-and-assignments-ux-analysis`) settled across all three journeys (D5–D6); ready
-  for implementation grilling to `Proposed`
 - [STY-114](STY-114-six-monthly-member-access-review.md) — Placeholder awaiting core
   members workflow
 - [STY-094](STY-094-ask-for-access-to-a-tenant.md) — Placeholder awaiting STY-110
@@ -86,14 +83,14 @@ Owner answers of 2026-11-25 (EPC-024 / EPC-025 decomposition):
 
 ## Stories
 
-| ID      | Story                                                                                                                                      | Area                                                                   | Depends on                               | State |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- | ---------------------------------------- | ----- |
-| STY-110 | [Invitation create, list, revoke, lookup and OIDC redemption API](STY-110-invitation-create-list-revoke-lookup-and-oidc-redemption-api.md) | API + Infrastructure                                                   | STY-093, STY-102, STY-106 (STY-104 soft) |       |
-| STY-111 | [Tenant members list, role changes and membership removal API](STY-111-tenant-members-list-role-changes-and-membership-removal-api.md)     | API + Infrastructure                                                   | STY-105, STY-106, STY-127, STY-166       |       |
-| STY-112 | [Editor invitation acceptance and redemption flow](STY-112-editor-invitation-acceptance-and-redemption-flow.md)                            | Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E | STY-109, STY-110, Prototype 1            |       |
-| STY-113 | [Editor members and invitations management](STY-113-editor-members-and-invitations-management.md)                                          | Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E | STY-109, STY-110, STY-111, Prototype 2   |       |
-| STY-114 | [Six-monthly member access review across the API and editor](STY-114-six-monthly-member-access-review.md)                                  | API + Infrastructure + Features/UI + i18n (en + cy)                    | STY-111, STY-113                         |       |
-| STY-094 | [Ask for access to a tenant](STY-094-ask-for-access-to-a-tenant.md)                                                                        | API                                                                    | STY-110                                  |       |
+| ID      | Story                                                                                                                                      | Area                                                                   | Depends on                                      | State |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- | ----------------------------------------------- | ----- |
+| STY-110 | [Invitation create, list, revoke, lookup and OIDC redemption API](STY-110-invitation-create-list-revoke-lookup-and-oidc-redemption-api.md) | API + Infrastructure                                                   | STY-093, STY-102, STY-106 (STY-104 soft)        |       |
+| STY-111 | [Tenant members list, role changes and membership removal API](STY-111-tenant-members-list-role-changes-and-membership-removal-api.md)     | API + Infrastructure                                                   | STY-105, STY-106, STY-127, STY-166              |       |
+| STY-112 | [Editor invitation acceptance and redemption flow](STY-112-editor-invitation-acceptance-and-redemption-flow.md)                            | Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E | STY-109, STY-110, Prototype 1                   |       |
+| STY-113 | [Editor members and invitations management](STY-113-editor-members-and-invitations-management.md)                                          | Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E | STY-109, STY-110, STY-111, STY-112, Prototype 2 |       |
+| STY-114 | [Six-monthly member access review across the API and editor](STY-114-six-monthly-member-access-review.md)                                  | API + Infrastructure + Features/UI + i18n (en + cy)                    | STY-111, STY-113                                |       |
+| STY-094 | [Ask for access to a tenant](STY-094-ask-for-access-to-a-tenant.md)                                                                        | API                                                                    | STY-110                                         |       |
 
 ## Sequencing
 
@@ -106,6 +103,7 @@ flowchart LR
   STY109 --> STY113["STY-113 Editor members & invitations UI"]
   STY110 --> STY113
   STY111 --> STY113
+  STY112 --> STY113
   STY111 --> STY114["STY-114 6-monthly access review"]
   STY113 --> STY114
   STY110 --> STY094["STY-094 Ask for access (API)"]

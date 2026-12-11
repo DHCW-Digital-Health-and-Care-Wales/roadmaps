@@ -11,8 +11,10 @@
   under forced RLS; by STY-118, 2026-12-02: exact static editor routes and `/assets`
   `StaticFiles` mount; by STY-157, 2026-12-07: dedicated public-mode-only
   `PUBLIC_READ_ROUTES` allow-list in `verify_app_routes`; by STY-111 / STY-167
-  (Prototype 2), 2026-12-10: role changes leaving `roadmaps:edit` soft-end active roadmap
-  assignments in the same transaction)
+  (Prototype 2 & grilling), 2026-12-10 / 2026-12-11: role changes leaving `roadmaps:edit`
+  soft-end active roadmap assignments in the same transaction, and assignment `DELETE`
+  converges `200` on any absent active assignment including unknown or other-tenant
+  `personId`s)
 
 ## Context
 
@@ -337,7 +339,8 @@ route verification, it holds; every other check stands.
 ### STY-111 / STY-167 amendments (2026-12-10)
 
 Refines Option 15 (owner, Prototype 2 `members-and-assignments-ux-analysis` Journey 3
-grilling R2 #1 & R3 #1a):
+grilling R2 #1 & R3 #1a) and _Enforcement_ (owner, `STY-167` grilling R1 #5 & R2 #5a,
+2026-12-11):
 
 - When a member's role changes to one without `roadmaps:edit` (Product Lead → Viewer or
   Product Lead → Admin), the API soft-ends (`ended_at`) all of their active
@@ -350,7 +353,15 @@ grilling R2 #1 & R3 #1a):
   their scratch and unpublished edits intact (`STY-111` D11 invokes the state-based
   `delete_person_uneditable_scratches` routine on every effective role change; it deletes
   nothing on Product Lead → Admin).
-- Everything else in Option 15 stands: `roadmaps:edit` with an active assignment for
-  Product Leads, `roadmaps:edit-any` for Admins without assignments, and permission-based
-  authorisation checks (never role names), with `STY-167` keeping the `roadmaps:edit`
-  filter on reads as defence in depth.
+- **Uniform convergent `200` on assignment `DELETE`** (_Enforcement_; `STY-167` D9):
+  `DELETE /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/assignments/{personId}` on an
+  active roadmap rolls back with no change set and answers `200 { status: "ok" }` whenever
+  no active assignment exists for `(roadmapId, personId)` — including when `personId` is
+  unknown, ended or belongs only to another tenant — so concurrent member removal converges
+  cleanly and nothing about another tenant's `personId`s is disclosed. Foreign
+  `{tenantSlug}`s, missing or retired `{roadmapId}`s, and non-member `PUT` targets continue
+  to answer `404 request.not_found` (`STY-167` D8, D10).
+- Everything else in Option 15 and _Enforcement_ stands: `roadmaps:edit` with an active
+  assignment for Product Leads, `roadmaps:edit-any` for Admins without assignments, and
+  permission-based authorisation checks (never role names), with `STY-167` keeping the
+  `roadmaps:edit` filter on reads as defence in depth.

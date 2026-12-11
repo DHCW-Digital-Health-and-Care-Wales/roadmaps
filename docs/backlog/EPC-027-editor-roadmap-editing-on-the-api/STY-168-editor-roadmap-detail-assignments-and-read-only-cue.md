@@ -148,7 +148,7 @@ lead (the public free-text field or the role)`.
 
 ## Starting point
 
-- Audited at `HEAD` (2026-12-09):
+- Audited at `HEAD` (2026-12-09; updated 2026-12-11 for `STY-167` D5–D6):
   - `apps/editor/src/features/roadmaps/components/roadmap-header.tsx:268-272` currently
     renders a single generic `t("roadmaps.readOnly")` paragraph when `!canEdit`.
   - `apps/editor/src/infrastructure/roadmaps-api/api-http-client.ts` currently implements

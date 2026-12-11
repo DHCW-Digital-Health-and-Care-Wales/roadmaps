@@ -2,11 +2,12 @@
 
 - **Status**: Active — `STY-115`–`STY-116`, `STY-127`–`STY-128`, `STY-130`–`STY-132`,
   `STY-135`–`STY-137`, `STY-140`–`STY-141`, `STY-143`–`STY-148`, `STY-153`, `STY-154`,
-  `CHO-076` and `CHO-077` done; `STY-166` (`Proposed`, ready to deliver) and `CHO-101`
-  (`Proposed`, selectable after `STY-166`) open; `STY-167` awaits grilling (`CHO-074`
-  stays `Placeholder`); remaining post-parity capabilities reserved for later stories
+  `CHO-076` and `CHO-077` done; `STY-166` (`Proposed`, ready to deliver), `STY-167`
+  (`Proposed`, selectable after `STY-166`) and `CHO-101` (`Proposed`, selectable after
+  `STY-166`) open (`CHO-074` stays `Placeholder`); remaining post-parity capabilities
+  reserved for later stories
 - **Progress**: 20 of 22 terminal; next selectable: `STY-166` (`Proposed`, unblocked;
-  `STY-167` awaits grilling; `CHO-074` is a `Placeholder`)
+  `STY-167` is `Proposed`, blocked on `STY-166`; `CHO-074` is a `Placeholder`)
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -24,9 +25,6 @@ scratch-expiry scheduled job. Editor screens that consume these endpoints live i
 
 ## Owner decisions waiting
 
-- [STY-167](STY-167-roadmap-assignments-api.md#open-questions) — tenant-wide assignments
-  route shape, disabled-person eligibility/visibility and non-eligible refusal code (Q4
-  dormant rows settled in D2 via amended `ADR-019` Option 15)
 - Story split and order for remaining post-parity `EPC-026` scope (`GET`/`DELETE /scratch`
   and live multi-tab refresh UX, scratch deletion on roadmap retirement, `POST /discard`,
   category/org writes and list retire/reinstate, roadmap retire/reinstate,
@@ -90,7 +88,7 @@ _Sheets-mode parity backend scope agreed with owner (2026-12-05, after consultin
    (`STY-148`).
 
 _Post-parity `EPC-026` stories opened for access and assignments (`STY-166` `Proposed`
-2026-12-10; `STY-167` `Needs grilling`):_
+2026-12-10; `STY-167` `Proposed` 2026-12-11):_
 
 - **`STY-166` (cross-person scratch deletion & race guard; `Proposed`, D2–D7)**: dedicated
   no-login `roadmaps_scratch_definer` role (ten no-login roles in `bootstrap.sql`,
@@ -102,11 +100,14 @@ _Post-parity `EPC-026` stories opened for access and assignments (`STY-166` `Pro
   for unassignment in `STY-167`), and `role_id`-checked `FOR SHARE` locking on active
   `memberships`/`roadmap_assignments` in all five roadmap edit/publish write paths plus
   `POST /roadmaps` (leaving `'lists'` writes to `CHO-101`).
-- **`STY-167` (roadmap assignments API)**: tenant-wide active assignments read
-  (`GET /api/v1/tenants/{tenantSlug}/roadmap-assignments`, leaving `GET /roadmaps`
-  unchanged), server-computed `roadmaps:edit` candidate eligibility, and full `ADR-019`
-  assign/unassign writes (Admins via `assignments:manage`, assigned Product Leads adding
-  co-leads and self-unassigning) calling `STY-166` on unassign.
+- **`STY-167` (roadmap assignments API; `Proposed`, D5–D11)**: tenant-wide active
+  assignments read (`GET /api/v1/tenants/{tenantSlug}/roadmap-assignments` in one
+  snapshot, leaving `GET /roadmaps` unchanged) returning flat `assignments` and
+  required-nullable `assignableMembers` (`roadmaps:edit`, ignoring `disabled_at`), plus
+  bodyless `PUT`/`DELETE …/roadmaps/{roadmapId}/assignments/{personId}` (`200 { status: "ok" }`,
+  `409 assignment.not_eligible`, `roadmaps FOR SHARE` retirement guard, convergent no-ops
+  including Product Lead self-`DELETE`, shared post-lock caller check, and `STY-166`
+  scratch cleanup on unassign).
 
 _Reserved for later `EPC-026` stories:_
 

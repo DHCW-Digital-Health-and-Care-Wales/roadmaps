@@ -113,8 +113,9 @@ flowchart LR
   soft dependency per `STY-110` D6); `STY-111` follows `EPC-026`'s `STY-166` so
   membership removal cleans up scratches atomically (`STY-111` D2).
 - Once `STY-110` (+ `STY-111`) and their respective UX prototype passes (`Prototype 1` for
-  `STY-112`, `Prototype 2` for `STY-113` / `STY-168` / `STY-169`) settle, `STY-112` and
-  `STY-113` deliver the editor invitation and member management screens.
+  `STY-112`, `Prototype 2` for `STY-113` / `STY-168` / `STY-169`) settle, `STY-112`
+  delivers invitation acceptance and `STY-113` follows with member and invitation
+  management.
 - `STY-114` and `STY-094` follow after the core lifecycle.
 
 ## Out of scope

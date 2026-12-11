@@ -598,7 +598,7 @@ stands.
   `DELETE`), and `'roadmap_assignment'` rows in `change_summaries` (`roadmap_id`,
   `person_id`, `ended_at`) under `'access'` change sets; no database cascade trigger ends
   assignments when a membership ends (`ADR-019` joins active membership and active
-  assignment, and `STY-111` Q4 tracks soft-ending active assignments in the
+  assignment, and `STY-111` D9 soft-ends active assignments in the
   membership-removal `'access'` change set). `roadmaps_history_definer` provides
   `lock_tenant_scope(p_scope)` so a multi-scope transaction (`POST /roadmaps` auto-assigning
   a `roadmaps:edit` creator) locks the tenant's `'access'` scope before taking any roadmap

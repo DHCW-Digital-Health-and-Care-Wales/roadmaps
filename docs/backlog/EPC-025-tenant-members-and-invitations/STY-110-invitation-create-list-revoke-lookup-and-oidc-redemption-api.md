@@ -169,8 +169,8 @@ active invitations untouched
   `POST …/reissue` automatically revoke any unrevoked, unredeemed, unexpired
   inviter-invalidated person-issued rows for the same `lower(email)` in that tenant inside
   the same `'access'` change set (backed by an integration test for demote → re-invite →
-  restore; revoking an inviter's other pending invitations on demotion/removal or
-  `disable-person` is tracked in `STY-111` Q5 and `STY-104` Q4). Emails on create/reissue
+  restore; revoking an inviter's other pending invitations on demotion/removal is settled
+  in `STY-111` D10, and `disable-person` is tracked in `STY-104` Q4). Emails on create/reissue
   are ASCII-only, trimmed and lower-cased. Pending platform-issued invitations also block
   re-inviting that email until redeemed or expired (`STY-104` D6 applies the same
   valid-pending check and inviter-invalidated cleanup). Creation never matches `identities.email` (`ADR-018`); former
@@ -316,6 +316,13 @@ invitedByKind, invitedByDisplayName, role: { name, systemKey }, provider, expire
     `invitation.role_not_found`, `invitation.email_domain_not_allowed`,
     `invitation.pending_limit_reached` → `{ kind: "unknown", retryable: false }`. Default
     `tools/seed/seeder.py` output stays unchanged; extend `factories.py` / tests only.
+- **D15** (owner, 2026-12-11, `STY-111` grilling R1 #7a, with Opus): on `POST …/invitations`,
+  `POST …/revoke` and `POST …/reissue`, right after `open_access_change_set` acquires
+  `tenant_scopes('access') FOR UPDATE` (and before `is_replay`), re-check the caller's
+  active `memberships` row via one shared post-lock helper (`ended_at IS NULL` → rollback &
+  `404 request.not_found`; `role_id != tenant.role_id` → rollback & `403 authz.forbidden`,
+  matching `STY-111` D11 and `STY-167` D4) so a concurrently removed or demoted Admin whose
+  request queued on the `'access'` lock cannot complete an invitation write.
 
 ## Starting point
 

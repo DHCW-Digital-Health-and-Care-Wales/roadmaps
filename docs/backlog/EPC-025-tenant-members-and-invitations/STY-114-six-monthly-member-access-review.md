@@ -29,8 +29,9 @@ and UX details will be grilled once `STY-111` and `STY-113` are in place.
 _Not acceptance criteria._
 
 - Store `last_reviewed_at` (and reviewer person ID) on `memberships` (or derive from
-  access review confirmation events) and expose review due status in `GET
-/api/v1/tenants/{tenantSlug}/members` for `members:manage` callers.
+  access review confirmation events) and expose review due status inside
+  `MemberResponse.management` on `GET /api/v1/tenants/{tenantSlug}/members` for
+  `members:manage` callers (`STY-111` D5).
 - Add a `members:manage` endpoint to confirm one member's (or a batch of members')
   ongoing access, recording an access-scope `change_set`.
 - On the Members page for Tenant Admins, surface a clear prompt/filter when any member

@@ -1,7 +1,7 @@
 # STY-112: Editor invitation acceptance and redemption flow
 
 - **Status**: Proposed — grilled across R1 with Opus (D9–D16); ready to
-  implement once `STY-110` lands
+  implement (hard-depends on `STY-110`)
 - **Type**: Feature
 - **Area**: Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E
 - **Epic**: [EPC-025-tenant-members-and-invitations](README.md)
@@ -113,20 +113,21 @@ Wales as an Admin"`, with no internal jargon).
   refining S3's wording so it also fits a platform-issued first Admin) with **no
   `InsetText`**, and `2S2` (email mismatch) removes the lead sentence _"This sign-in
   didn't use your invitation."_ while keeping the `InsetText` 2-step recovery and no
-  sign-in link for signed-out users.
+  sign-in link for signed-out users. Decisions #5–#11 in the analysis remain for
+  `STY-110` / `STY-112` grilling (settled in D8–D13).
 - **D7** (owner, 2026-12-10, Prototype 2 Journey 2 grilling; `STY-113` D6): reuses the
   tightened `account.roles.viewer.summary` string (`"View all your organisation's
 roadmaps, including unpublished roadmaps."` and matching Welsh in `cy.ts:299`) on Viewer
   invitation previews (`1S1`–`1S4`), staying aligned with `AccountPage` and `Members`.
 - **D8** (owner, 2026-12-10, `STY-110` grilling R1 #3a, #4a, R2 #4a, with Opus; settles
-  Prototype 1 #5–#7): `POST /api/v1/invitations/lookup` returns
+  Prototype 1 #5–#7; amended in D9–D10): `POST /api/v1/invitations/lookup` returns
   `invitedByKind` (`"person" | "platform_job"`), `invitedByDisplayName` (`string | null`)
   and `role: { name, systemKey }` (omitting `role.id` per `STY-110` S2); `STY-112` sends
-  the tenant's roadmap-list `returnPath` (amended in D9 from `"/<tenantSlug>/roadmaps"`
-  to `"/<tenantSlug>/"`) from lookup when starting `purpose="redeem"`; and callback
-  refusals redirect to `/#/sign-in?error=<code>` with `invitation_unavailable` (and
-  `person_disabled` / `entra_required`) taking precedence over
-  `invitation_email_mismatch` (`STY-110` D10–D11).
+  `returnPath: "/<tenantSlug>/roadmaps"` (amended in D9 to `"/<tenantSlug>/"`) from
+  lookup when starting `purpose="redeem"`; and callback refusals redirect to
+  `/#/sign-in?error=<code>` with `invitation_unavailable` (and `person_disabled` /
+  `entra_required`) taking precedence over `invitation_email_mismatch` (`STY-110`
+  D10–D11).
 - **D9** (owner, 2026-12-11, grilling R1 #1a, with Opus; amends D8; reconciles `STY-110`
   D10): **Tenant landing `returnPath` and `safeReturnPath`.** Send
   `returnPath: safeReturnPath("/" + encodeURIComponent(tenant.slug) + "/")` (e.g.
@@ -162,13 +163,15 @@ roadmaps, including unpublished roadmaps."` and matching Welsh in `cy.ts:299`) o
   When `useChangedRoadmapCountInTab() > 0`, clicking Accept opens a local confirmation
   `AlertDialog` (matching `AccountPage`'s `SignOutEverywhereQuestion` and `STY-109` D10:
   count of roadmaps with unpublished changes, solid-red confirm button + Cancel). On
-  confirm, call `POST /api/v1/auth/sign-in` (`purpose="redeem"`); only after a valid
-  `authorizationUrl` returns, call `heldState.discard("sign-out")` and navigate (updating
-  `useLeaveWarning` in `pending-changes-provider.tsx` to re-check
+  confirm, call `redeemInvitation` passing `beforeLeave: () =>
+heldState.discard("sign-out")` so `heldState` is discarded synchronously **only after**
+  `POST /api/v1/auth/sign-in` (`purpose="redeem"`) returns a valid `authorizationUrl` and
+  **immediately before** `navigate(address)` runs (D15), preserving edits on any API error
+  or invalid URL; update `useLeaveWarning` in `pending-changes-provider.tsx` to re-check
   `registry.changedRoadmapCount() > 0` inside its `beforeunload` listener so no duplicate
-  browser _"Leave site?"_ prompt fires, while preserving edits if the API call fails).
-  Update `1S2`'s warning callout copy to say **"in this browser"** because redemption
-  overwrites the browser-wide session cookie (`STY-110` D10).
+  browser _"Leave site?"_ prompt fires. Update `1S2`'s warning callout copy to say **"in
+  this browser"** because redemption overwrites the browser-wide session cookie
+  (`STY-110` D10).
 - **D13** (owner, 2026-12-11, grilling R1 #6a, with Opus; settles Prototype 1 #11):
   **Shared wrapping `ProviderButton` at 375px.** Extract `ProviderButton` (adding a
   `label` prop and `h-auto min-h-10 w-full py-2 whitespace-normal text-center
@@ -179,32 +182,43 @@ text-balance`, keeping `components/ui/button.tsx` unchanged globally) and reuse 
   `AuthState` untouched.** Keep `redeemInvitation` off `AuthState` (reusing
   `safeAuthorizationUrl` and injected `navigate`; local `accepting` state drives the
   spinner and resets on `pageshow` when `event.persisted` is true, leaving any live
-  `connected` or `expired` session intact with zero `router.invalidate()` churn). On `404
-invitation.unavailable` or `400 auth.provider_not_enabled`, clear the in-memory token
-  and transition directly to `2S1`; on transient failure (network, 5xx,
-  `auth.provider_unavailable`, invalid `authorizationUrl`), keep the preview and in-memory
-  token and render an inline destructive `DismissibleNotice` (`role="alert"`) inside
-  `GateCard` so the user can retry Accept.
-- **D15** (owner, 2026-12-11, grilling R1 #8a, with Opus; refines `TM-31`): **Port,
-  token-holder lifecycle, lookup query and `TM-31` scope.**
+  `connected` or `expired` session intact with zero `router.invalidate()` churn). Inside
+  `api-auth-client.ts`, map `404 invitation.unavailable` and `400
+auth.provider_not_enabled` to `"unavailable"` (so UI never inspects raw `ErrorCode`,
+  ADR-002/ADR-008) — clearing the in-memory token and transitioning directly to `2S1`; any
+  transient failure (network, 5xx, `auth.provider_unavailable`, invalid
+  `authorizationUrl`) rejects with `AppError`, keeping the preview and in-memory token and
+  rendering an inline destructive `DismissibleNotice` (`role="alert"`) inside `GateCard`
+  so the user can retry Accept.
+- **D15** (owner, 2026-12-11, grilling R1 #8a, with Opus; refines Summary, `ADR-018`
+  _Consequences_ and `TM-31` / `RR-12`): **Port, token-holder lifecycle, lookup query and
+  `TM-31` scope.**
   - Extend `ApiAuthClient` (`domain/auth/auth-client.ts` &
     `infrastructure/roadmaps-api/api-auth-client.ts`) with `lookupInvitation(token, {
 signal })` (rejecting with `AppError`, reusing `STY-110` D14's `not-found` → `2S1`
-    mapping) and `redeemInvitation({ provider, token, returnPath })`. Widen `roleName` and
-    `roleSummary` (`role-name.ts`) to `Pick<TenantMembership["role"], "name" | "systemKey">`.
+    mapping) and `redeemInvitation({ provider, token, returnPath, beforeLeave })`
+    (resolving to `"redirecting" | "unavailable"` per D14, invoking optional synchronous
+    `beforeLeave()` after `safeAuthorizationUrl` succeeds and immediately before
+    `navigate(address)` — never on error or invalid URL, proven by an adapter unit test —
+    and rejecting with `AppError` on transient/unexpected failures; note on
+    `ApiAuthClient` that these invitation methods reject with `AppError`, unlike its
+    state-settling session actions). Widen `roleName` and `roleSummary` (`role-name.ts`)
+    to `Pick<TenantMembership["role"], "name" | "systemKey">`.
   - Run lookup via `useQuery` keyed by an opaque token-store sequence nonce
     (`["invitation-lookup", seq]`), `gcTime: 0`, reading the raw token inside `queryFn` so
     the token never enters `queryKey` or cached data while keeping native React
     `<StrictMode>` de-duplication, abort signals, `shouldRetryQuery` and `refetch()`.
   - Hold the extracted token in a subscribable external store (so pasting a second
     invitation link while already on `/invitations/accept` re-keys lookup), using one pure
-    `URLSearchParams` hash extractor across `main.tsx` (unconditional pre-router strip) and
-    `beforeLoad` (replacing redirect **before** any `await`, keeping TanStack Router's
-    `tsr-scroll-restoration-v1_3` `sessionStorage` entry token-free), and clear the store
-    in TanStack Router's native `onLeave` route hook.
-  - Scope `TM-31` in `docs/analysis/identity-threat-model.md` to the active
-    session-history entry (pre-JS global/synced omnibox history stays bounded by
-    single-use + `TM-33` verified-email binding).
+    `URLSearchParams` hash extractor across `apps/editor/src/app/main.tsx` (unconditional
+    pre-router strip) and `beforeLoad` (throwing a replacing redirect **before** `await
+settledAuthState` so the token-bearing URL never becomes the resolved location and the
+    address bar is token-free before waiting on `/me`), and clear the store in TanStack
+    Router's native `onLeave` route hook.
+  - Refine Summary's _"never lingers in browser history"_ wording to the active
+    session-history entry; record the pre-JS global/synced browser-history residual in
+    `ADR-018` _Consequences_ and `docs/analysis/identity-threat-model.md` (`TM-31`,
+    `RR-12`), bounded by single-use consumption + `TM-33` verified-email binding.
 - **D16** (owner, 2026-12-11, grilling R1 #9a, with Opus): **Existing screens & E2E
   split.**
   - Align `BackToRoadmaps` (across `SignInPage` refusals, `1S2`, and missing-token card)
@@ -232,13 +246,15 @@ signal })` (rejecting with `AppError`, reusing `STY-110` D14's `not-found` → `
   - Under D5 and D15 (`/#/invitations/accept?token=…`), extract the raw token into the
     subscribable external store via one pure `URLSearchParams` hash helper and strip it
     via `window.history.replaceState` **both** unconditionally before `createAppRouter`
-    runs in `main.tsx` **and** inside the route's `beforeLoad` (throwing a replacing
-    redirect **before** `await settledAuthState`, because TanStack Router's
-    `scroll-restoration.js` falls back to `location.href` when `__TSR_key` is absent on a
-    browser-pushed hash and writes `tsr-scroll-restoration-v1_3` to `sessionStorage` on
-    `pagehide`). S1's proof covers both first load and in-app hash change, asserting the
-    token is absent from `page.url()`, router state, `history.state`, `sessionStorage`
-    (including `tsr-scroll-restoration-v1_3`), `localStorage` and console.
+    runs in `apps/editor/src/app/main.tsx` **and** inside the route's `beforeLoad`
+    (throwing a replacing redirect **before** `await settledAuthState`, so the
+    token-bearing URL never becomes the resolved location and the address bar is
+    token-free before waiting on `/me`). Prove the pre-`await` ordering in a Vitest router
+    test that holds auth at `initializing`, triggers an in-app hash change, and asserts
+    `window.location.href` and the router's location are token-free while `/me` is
+    pending; keep the E2E assertions across `page.url()`, `history.state`,
+    `sessionStorage` (including `tsr-scroll-restoration-v1_3`), `localStorage` and console
+    as defence in depth.
   - `PendingChangesProvider`'s `useLeaveWarning` (`pending-changes-provider.tsx`) removes
     its `beforeunload` listener only in post-render effect cleanup; re-checking
     `registry.changedRoadmapCount() > 0` inside the listener prevents a duplicate native

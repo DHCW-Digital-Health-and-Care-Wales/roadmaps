@@ -10,8 +10,9 @@
   STY-106 grilling (_STY-106 amendments_), the owner's CHO-067 local testing session
   (_CHO-067 amendments_), EPC-023 planning (_EPC-023 amendments_), the owner's
   DEF-048 decision (_DEF-048 amendments_), the owner's STY-147 decision
-  (_Consequences_), the owner's CHO-097 decision (_CHO-097 amendments_), and the
-  owner's STY-110 grilling (_STY-110 amendments_).
+  (_Consequences_), the owner's CHO-097 decision (_CHO-097 amendments_), the
+  owner's STY-110 grilling (_STY-110 amendments_), and the owner's STY-112 decision
+  (_Consequences_).
 - Date: 2026-11-21 (amended in STY-101: the log allow-list's codes, local messages;
   amended in EPC-024, 2026-11-25: threat model review gates deployment and real data
   rather than local/dev identity implementation, phased by Google Workspace / Entra and
@@ -35,7 +36,8 @@
   container, listening beyond loopback, its port published on `127.0.0.1` alone; amended
   in STY-110, 2026-12-10: mock picker admits `*.example` invited emails locally and in
   hosted `dev`, redemption definer takes the consumed `redeem` transaction ID, and
-  invitation `request_hash` omits email)
+  invitation `request_hash` omits email; amended in STY-112, 2026-12-11: accepted risk on
+  pre-JS global/synced browser history holding a fragment-borne invitation token)
 
 ## Current summary
 
@@ -614,7 +616,7 @@ fake people"`, the mock's `/authorize` sign-in page (adding no route, leaving
 ## Consequences
 
 - **Accepted risks** (owner, 2026-11-21; 2026-11-25; 2026-11-26, `STY-102` D14, D16;
-  2026-12-02, _EPC-023 amendments_; 2026-12-07, `STY-147` D7):
+  2026-12-02, _EPC-023 amendments_; 2026-12-07, `STY-147` D7; 2026-12-11, `STY-112` D15):
   no MFA evidence required on sign-in, for every role; up to 10 hours of access for a
   leaver whose session is open; no step-up on Google; on a shared browser after signing
   out of Google, the last person's Google account remains one click away behind
@@ -639,7 +641,13 @@ fake people"`, the mock's `/authorize` sign-in page (adding no route, leaving
   carries its own tenant and roadmap, and, by design for the history and restore work
   still to come, a history read names an item by its roadmap and id, and a restore gives
   an item a new id when another roadmap's live item holds its own (ADR-015 _STY-147
-  amendments_).
+  amendments_). And, accepted by the owner on 2026-12-11 (`STY-112` D15), while the
+  editor strips an invitation's fragment token from the active session-history entry via
+  `history.replaceState` on first load and in-app hash change, a browser's global or
+  synced history may record the original fragment URL before page scripts run: that
+  residual stays bounded by 7-day expiry, single-use consumption and verified-email
+  binding (TM-31, TM-33, `RR-12`), so a holder without the invited mailbox can call
+  lookup only until redemption or expiry and can never redeem.
 - **ADR-015 is amended** (its _ADR-018 and ADR-019 amendments_):
   - ADR-015 Option 11: an identity is `(issuer, subject)`; only the person attaches one; the
     person (never their last) or a platform operator removes one, never a tenant admin.

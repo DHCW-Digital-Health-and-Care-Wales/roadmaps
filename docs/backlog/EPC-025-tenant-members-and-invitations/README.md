@@ -5,9 +5,9 @@
 - **Progress**: 0 of 6 terminal; next selectable: `STY-110` (`Proposed`, unblocked on
   EPC-024's `STY-093`, `STY-102` and `STY-106`, with `STY-104` softened to a soft
   dependency per `STY-110` D6); `STY-111` is `Proposed` (waiting on EPC-026's `STY-166`
-  for cross-person scratch deletion); `STY-112` depends on `STY-110` and awaits grilling
-  of #8–#11; `STY-113` depends on `STY-110`, `STY-111` and Prototype 2; `STY-109`, which
-  both need, is Done
+  for cross-person scratch deletion); `STY-112` is `Proposed` (waiting on `STY-110`);
+  `STY-113` depends on `STY-110`, `STY-111` and Prototype 2 and awaits implementation
+  grilling; `STY-109`, which both need, is Done
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -25,10 +25,6 @@ requests (`STY-094`) follow at the end of the epic.
 
 ## Owner decisions waiting
 
-- [STY-112](STY-112-editor-invitation-acceptance-and-redemption-flow.md#decisions) —
-  Q1, Q2, Prototype 1 design selection and `STY-110` contract points (#5–#7) settled in
-  D5–D8; awaits grilling remaining UI details (#8–#11 in
-  `invitation-acceptance-ux-analysis.md`) to `Proposed`
 - [STY-113](STY-113-editor-members-and-invitations-management.md) — Prototype 2
   (`members-and-assignments-ux-analysis`) settled across all three journeys (D5–D6); ready
   for implementation grilling to `Proposed`

@@ -1,7 +1,7 @@
 # STY-112: Editor invitation acceptance and redemption flow
 
-- **Status**: Needs grilling — delivers the editor's fragment-token invitation landing,
-  confirmation and OIDC redemption experience in English and Welsh
+- **Status**: Proposed — grilled across R1 with Opus (D9–D16); ready to
+  implement once `STY-110` lands
 - **Type**: Feature
 - **Area**: Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E
 - **Epic**: [EPC-025-tenant-members-and-invitations](README.md)
@@ -60,13 +60,6 @@ if `STY-110` Q3 separates email mismatch, that they must sign in with the invite
 address) and to ask their organisation's Admin for a new link, with no raw error codes,
 expected email address or token values shown
 
-## Open questions
-
-- Implementation details #8–#11 in
-  [invitation-acceptance-ux-analysis.md](../../analysis/invitation-acceptance-ux-analysis.md#decisions-needed)
-  remain to be grilled before moving to `Proposed` (Q1, Q2, Prototype 1 design selection
-  and `STY-110` contract items #5–#7 are settled in D5–D8).
-
 ## Decisions
 
 - **D1** (owner, 2026-11-26, `STY-103` D3 and D5): invitation preview carries one offered
@@ -120,8 +113,7 @@ Wales as an Admin"`, with no internal jargon).
   refining S3's wording so it also fits a platform-issued first Admin) with **no
   `InsetText`**, and `2S2` (email mismatch) removes the lead sentence _"This sign-in
   didn't use your invitation."_ while keeping the `InsetText` 2-step recovery and no
-  sign-in link for signed-out users. Decisions #5–#11 in the analysis remain for
-  `STY-110` / `STY-112` grilling.
+  sign-in link for signed-out users.
 - **D7** (owner, 2026-12-10, Prototype 2 Journey 2 grilling; `STY-113` D6): reuses the
   tightened `account.roles.viewer.summary` string (`"View all your organisation's
 roadmaps, including unpublished roadmaps."` and matching Welsh in `cy.ts:299`) on Viewer
@@ -130,23 +122,131 @@ roadmaps, including unpublished roadmaps."` and matching Welsh in `cy.ts:299`) o
   Prototype 1 #5–#7): `POST /api/v1/invitations/lookup` returns
   `invitedByKind` (`"person" | "platform_job"`), `invitedByDisplayName` (`string | null`)
   and `role: { name, systemKey }` (omitting `role.id` per `STY-110` S2); `STY-112` sends
-  `returnPath: "/<tenantSlug>/roadmaps"` from lookup when starting `purpose="redeem"`;
-  and callback refusals redirect to `/#/sign-in?error=<code>` with
-  `invitation_unavailable` (and `person_disabled` / `entra_required`) taking precedence
-  over `invitation_email_mismatch` (`STY-110` D10–D11).
+  the tenant's roadmap-list `returnPath` (amended in D9 from `"/<tenantSlug>/roadmaps"`
+  to `"/<tenantSlug>/"`) from lookup when starting `purpose="redeem"`; and callback
+  refusals redirect to `/#/sign-in?error=<code>` with `invitation_unavailable` (and
+  `person_disabled` / `entra_required`) taking precedence over
+  `invitation_email_mismatch` (`STY-110` D10–D11).
+- **D9** (owner, 2026-12-11, grilling R1 #1a, with Opus; amends D8; reconciles `STY-110`
+  D10): **Tenant landing `returnPath` and `safeReturnPath`.** Send
+  `returnPath: safeReturnPath("/" + encodeURIComponent(tenant.slug) + "/")` (e.g.
+  `"/dhcw/"`, matching `routes/$tenantSlug/index.tsx` — there is no `/$tenantSlug/roadmaps`
+  route) when starting `purpose="redeem"`. Add `"/invitations/accept"` to
+  `REFUSED_PATHNAMES` in `apps/editor/src/features/auth/return-path.ts` so normal sign-ins
+  never return to a stripped tokenless invitation URL.
+- **D10** (owner, 2026-12-11, grilling R1 #2a, with Opus; reconciles `STY-110` D10;
+  settles Prototype 1 #8): **Redemption OIDC cancel/failure callback codes.** When
+  `consumed.purpose == "redeem"` at the OIDC callback, `STY-110` redirects cancel to
+  `/#/sign-in?error=invitation_sign_in_cancelled` and provider/OIDC failure to
+  `/#/sign-in?error=invitation_sign_in_failed` (pre-match failures remain `sign_in_failed`).
+  `SignInPage` renders both codes with the shared calm **"Open your invitation link
+  again"** recovery card (`D11`) and **no** regular sign-in buttons (`Back to sign in` only
+  when signed out; `BackToRoadmaps` when signed in), preventing cancelled invitees from
+  hitting false `not_invited` or silent non-redemption.
+- **D11** (owner, 2026-12-11, grilling R1 #3a, #4a, with Opus; settles Prototype 1 #9):
+  **Missing vs malformed tokens and provider availability gating.**
+  - Absent token on `/#/invitations/accept` (refreshed tab, direct visit, or non-bfcache
+    Back from OIDC) renders a calm `GateCard` (**"Open your invitation link again"**)
+    explaining the page cannot keep the link across a refresh or navigation, with
+    `Back to sign in` only when signed out (`BackToRoadmaps` when signed in).
+  - Present-but-empty/malformed token failing the generated `@roadmaps/api-types` lookup
+    request schema resolves directly to `2S1` (_"This invitation link can't be used"_)
+    without sending an invalid 422 payload.
+  - Wait for `getProviders()` alongside lookup before offering Accept: if
+    `providers.status === "unavailable"`, render `2S3` (_"Couldn't check your invitation"_,
+    with **Try again** calling both `refreshProviders()` and lookup refetch); if
+    `providers.status === "loaded"` and `invitation.provider` is not enabled (e.g. `entra`
+    or a disabled provider), render `2S1`.
+- **D12** (owner, 2026-12-11, grilling R1 #5a, with Opus; refines D6 `1S2`; settles
+  Prototype 1 #10): **Pending edits discard confirmation & browser-wide `1S2` wording.**
+  When `useChangedRoadmapCountInTab() > 0`, clicking Accept opens a local confirmation
+  `AlertDialog` (matching `AccountPage`'s `SignOutEverywhereQuestion` and `STY-109` D10:
+  count of roadmaps with unpublished changes, solid-red confirm button + Cancel). On
+  confirm, call `POST /api/v1/auth/sign-in` (`purpose="redeem"`); only after a valid
+  `authorizationUrl` returns, call `heldState.discard("sign-out")` and navigate (updating
+  `useLeaveWarning` in `pending-changes-provider.tsx` to re-check
+  `registry.changedRoadmapCount() > 0` inside its `beforeunload` listener so no duplicate
+  browser _"Leave site?"_ prompt fires, while preserving edits if the API call fails).
+  Update `1S2`'s warning callout copy to say **"in this browser"** because redemption
+  overwrites the browser-wide session cookie (`STY-110` D10).
+- **D13** (owner, 2026-12-11, grilling R1 #6a, with Opus; settles Prototype 1 #11):
+  **Shared wrapping `ProviderButton` at 375px.** Extract `ProviderButton` (adding a
+  `label` prop and `h-auto min-h-10 w-full py-2 whitespace-normal text-center
+text-balance`, keeping `components/ui/button.tsx` unchanged globally) and reuse it on
+  both `SignInPage` and `InvitationAcceptPage` so Google, `local_mock` and future
+  Microsoft Welsh CTAs wrap cleanly without clipping at 375px.
+- **D14** (owner, 2026-12-11, grilling R1 #7a, with Opus): **Accept-start failures leave
+  `AuthState` untouched.** Keep `redeemInvitation` off `AuthState` (reusing
+  `safeAuthorizationUrl` and injected `navigate`; local `accepting` state drives the
+  spinner and resets on `pageshow` when `event.persisted` is true, leaving any live
+  `connected` or `expired` session intact with zero `router.invalidate()` churn). On `404
+invitation.unavailable` or `400 auth.provider_not_enabled`, clear the in-memory token
+  and transition directly to `2S1`; on transient failure (network, 5xx,
+  `auth.provider_unavailable`, invalid `authorizationUrl`), keep the preview and in-memory
+  token and render an inline destructive `DismissibleNotice` (`role="alert"`) inside
+  `GateCard` so the user can retry Accept.
+- **D15** (owner, 2026-12-11, grilling R1 #8a, with Opus; refines `TM-31`): **Port,
+  token-holder lifecycle, lookup query and `TM-31` scope.**
+  - Extend `ApiAuthClient` (`domain/auth/auth-client.ts` &
+    `infrastructure/roadmaps-api/api-auth-client.ts`) with `lookupInvitation(token, {
+signal })` (rejecting with `AppError`, reusing `STY-110` D14's `not-found` → `2S1`
+    mapping) and `redeemInvitation({ provider, token, returnPath })`. Widen `roleName` and
+    `roleSummary` (`role-name.ts`) to `Pick<TenantMembership["role"], "name" | "systemKey">`.
+  - Run lookup via `useQuery` keyed by an opaque token-store sequence nonce
+    (`["invitation-lookup", seq]`), `gcTime: 0`, reading the raw token inside `queryFn` so
+    the token never enters `queryKey` or cached data while keeping native React
+    `<StrictMode>` de-duplication, abort signals, `shouldRetryQuery` and `refetch()`.
+  - Hold the extracted token in a subscribable external store (so pasting a second
+    invitation link while already on `/invitations/accept` re-keys lookup), using one pure
+    `URLSearchParams` hash extractor across `main.tsx` (unconditional pre-router strip) and
+    `beforeLoad` (replacing redirect **before** any `await`, keeping TanStack Router's
+    `tsr-scroll-restoration-v1_3` `sessionStorage` entry token-free), and clear the store
+    in TanStack Router's native `onLeave` route hook.
+  - Scope `TM-31` in `docs/analysis/identity-threat-model.md` to the active
+    session-history entry (pre-JS global/synced omnibox history stays bounded by
+    single-use + `TM-33` verified-email binding).
+- **D16** (owner, 2026-12-11, grilling R1 #9a, with Opus): **Existing screens & E2E
+  split.**
+  - Align `BackToRoadmaps` (across `SignInPage` refusals, `1S2`, and missing-token card)
+    to render `"Back to roadmaps"` (`to="/"`) when `connected` with ≥1 membership and
+    `"Go to your account"` (`to="/account"`) when `connected` with 0 memberships.
+  - Render `1S2`'s `"Already signed in as …"` warning callout only when
+    `state.status === "connected"` (`apiSessionOf`), not `expired` (pending edits in an
+    `expired` tab still trigger D12's discard dialog).
+  - Tighten `account.roles.viewer.summary` (`en.ts:338`, `cy.ts:299`, D7) in this story so
+    `AccountPage` and Viewer previews match immediately. Keep `/invitations/accept`
+    `notFound()` in Sheets mode (`requireMode(context, "api")`).
+  - Hold callback refusal screens in Vitest page tests; extend `FakeApi` (`e2e/api/`) for
+    light/dark axe scans and 375px Welsh CTA wrapping; add one `e2e/full-stack/`
+    redemption spec where Admin Iwan creates a fresh unique `*.example` invitation in
+    `cwm-aur` (using Iwan's `role.id` from `/api/v1/me` so parallel runs/retries never
+    exhaust a seeded token and without depending on `STY-111`) and a fresh browser context
+    (`otherPage`) redeems it via `STY-110` D12's mock OIDC `*.example` picker, asserting
+    token absence from `page.url()`, `history.state`, `sessionStorage` (including
+    `tsr-scroll-restoration-v1_3`), `localStorage` and console, and landing in
+    `/#/cwm-aur/` with the new member's name and organisation in the Account menu.
 
 ## Starting point
 
-- Audited at `HEAD` (2026-12-09):
-  - Under D5 (`/#/invitations/accept?token=…`), extract the raw token into memory and
-    strip it via `window.history.replaceState` **both** before `createAppRouter` parses
-    the hash on first load **and** inside the route (with a replacing redirect) for an
-    invitation link pasted into an already-loaded tab (where only the fragment changes
-    and `createAppRouter` has already run). S1's proof covers both first load and in-app
-    hash change, asserting the token is absent from router state, `history.state` and
-    `sessionStorage`.
+- Audited at `df9bfee6` (2026-12-11):
+  - Under D5 and D15 (`/#/invitations/accept?token=…`), extract the raw token into the
+    subscribable external store via one pure `URLSearchParams` hash helper and strip it
+    via `window.history.replaceState` **both** unconditionally before `createAppRouter`
+    runs in `main.tsx` **and** inside the route's `beforeLoad` (throwing a replacing
+    redirect **before** `await settledAuthState`, because TanStack Router's
+    `scroll-restoration.js` falls back to `location.href` when `__TSR_key` is absent on a
+    browser-pushed hash and writes `tsr-scroll-restoration-v1_3` to `sessionStorage` on
+    `pagehide`). S1's proof covers both first load and in-app hash change, asserting the
+    token is absent from `page.url()`, router state, `history.state`, `sessionStorage`
+    (including `tsr-scroll-restoration-v1_3`), `localStorage` and console.
+  - `PendingChangesProvider`'s `useLeaveWarning` (`pending-changes-provider.tsx`) removes
+    its `beforeunload` listener only in post-render effect cleanup; re-checking
+    `registry.changedRoadmapCount() > 0` inside the listener prevents a duplicate native
+    _"Leave site?"_ prompt when discarding immediately before `window.location.assign`
+    (D12).
   - Full-stack E2E redemption builds on `STY-110` D12's mock OIDC `*.example`
-    invited-email support.
+    invited-email support, using Admin Iwan's session in `cwm-aur` and a fresh browser
+    context (`otherPage`) for the invitee (D16).
 
 ## Out of scope
 

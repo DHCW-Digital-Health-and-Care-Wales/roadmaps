@@ -252,13 +252,15 @@ refreshSession()` first** (before removing caches, preventing enabled-observer `
   invalidating lists + an inline refresh notice if `/me` fails). Trigger `refreshSession()`
   on any `403 authz.forbidden` (write or `GET /invitations` / `GET /roles`) or
   `GET /members` returning `management: null` while the session still claims
-  `members:manage`. Whenever either a write's own answer (e.g. self-demotion returning
-  `management: null`) or the refreshed session shows `members:manage` is gone (including
-  mid-session demotion by another Admin, even if `/me` failed), `removeQueries` on tenant
-  `invitations` and `roles` and invalidate `members` (proven by hook/page tests for both
-  self-demotion and demoted-by-another paths). On `404 request.not_found` for another
-  member/invitation, close the panel/dialog, invalidate lists and show a calm
-  `"already gone"` warning notice.
+  `members:manage`. Whenever a write's own answer (e.g. self-demotion returning
+  `management: null`), an authoritative read response (`GET /members` returning
+  `management: null`, or `403 authz.forbidden` on `GET /invitations` / `GET /roles`), or
+  the refreshed session shows `members:manage` is gone (including mid-session demotion by
+  another Admin, even if `/me` failed), `removeQueries` on tenant `invitations` and
+  `roles` and invalidate `members` (proven by hook/page tests for self-demotion and for
+  demoted-by-another with a failed `/me`, asserting cache removal and hidden Admin
+  controls). On `404 request.not_found` for another member/invitation, close the
+  panel/dialog, invalidate lists and show a calm `"already gone"` warning notice.
 - **D16** (owner, 2026-12-11, grilling R1 #7a, with Opus): **Eager `roles` fetch,
   consistent role order, email/domain validation and refusals.** Fetch `GET …/roles`
   eagerly while `mayManage` (a `roles` failure stays scoped to a retryable alert inside
@@ -278,7 +280,8 @@ invitation.pending_limit_reached` as an inline alert (`STY-113` D7).
   over `${window.location.origin}${window.location.pathname}#/invitations/accept?…` in one
   pure helper beside `STY-112`'s fragment extractor, with a round-trip unit test. Set
   `gcTime: 0` on `createInvitation` and `reissueInvitation` `useMutation` hooks and call
-  `reset()` on Step 2 close so `MutationCache` does not retain raw tokens after Step 2
+  `reset()` whenever the panel state is cleared (on Step 2 close, tenant change, confirmed
+  sign-out or person mismatch) so `MutationCache` does not retain raw tokens after Step 2
   closes (proven by a hook test asserting `queryClient.getMutationCache().getAll()` holds
   no token after `reset()` and unmount); hold `{ invitation, token }` only in local panel
   state, clearing on `Done`/`×`/Escape, tenant change, confirmed sign-out or person

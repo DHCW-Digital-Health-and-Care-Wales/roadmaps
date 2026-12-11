@@ -153,6 +153,16 @@ unpublished roadmaps."` (and matching Welsh in `cy.ts`) across `AccountPage`,
   `Dismiss` if a colleague joined via another email/invite), and `STY-113` handles
   `409 invitation.pending_limit_reached` (100 valid pending per tenant) and
   `400 invitation.email_domain_not_allowed`.
+- **D8** (owner, 2026-12-11, `STY-111` grilling R1 #1a–#4a & R2 #1a, with Opus): aligns
+  with `STY-111` D5–D8 — consumes `GET …/members` (`personId`, `displayName`, `role`,
+  `management: { emails, lastSignInAt, disabled } | null`, counting enabled Admins only for
+  `1C2`'s sole-Admin guard), `GET …/roles` (`permissions` driving role-change warnings
+  without hard-coding role names), `PATCH …/members/{personId}` and
+  `DELETE …/members/{personId}` (`200 { status: "ok" }`); adds bodyless `delete` (no
+  `Content-Type`) to `ApiHttpClient` (`apps/editor/src/infrastructure/roadmaps-api/api-http-client.ts`,
+  unit-tested, unless `STY-168` lands first); and treats `404`/`403` on a lost-response retry of
+  self-removal or self-demotion off `members:manage` by calling `refreshSession()` and
+  completing cleanly without a false error when the refreshed session reflects the change.
 
 ## Starting point
 

@@ -31,8 +31,8 @@ gracefully and adds _Assigned lead_ to `docs/GLOSSARY.md`.
 
 API-mode-only assignments domain port under `apps/editor/src/domain/`, HTTP adapter in
 `apps/editor/src/infrastructure/roadmaps-api/` (consuming `STY-167`'s tenant-wide
-assignments read and per-roadmap writes, plus `DELETE` support on `ApiHttpClient` if
-`STY-167` uses `DELETE`), shared tenant-scoped query/mutation hooks, `RoadmapDetailPage` /
+assignments read and per-roadmap writes, reusing `STY-113` D8's bodyless `delete` on
+`ApiHttpClient` — or adding it if `STY-168` lands ahead of `STY-113`), shared tenant-scoped query/mutation hooks, `RoadmapDetailPage` /
 `RoadmapHeader` UI, mid-edit `403` recovery on `PUT /scratch` / save, `docs/GLOSSARY.md`
 entry distinguishing _Assigned lead_ from free-text _Product lead_, English and Welsh copy
 (`copywriter`), unit/component tests and a full-stack Playwright E2E journey.

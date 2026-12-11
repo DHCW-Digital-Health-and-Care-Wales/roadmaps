@@ -344,10 +344,12 @@ grilling R2 #1 & R3 #1a):
   `roadmap_assignments` in the tenant in the same `'access'` change set (`STY-111` D3,
   `STY-167` D2), eliminating dormant assignment rows and silent restoration on later
   re-promotion.
-- Server scratch cleanup (`STY-166`) still runs only when the new role also lacks
+- Server scratch cleanup (`STY-166`) still preserves scratches whenever the new role holds
   `roadmaps:edit-any`: demoting Product Lead → Viewer soft-ends assignments and deletes
   scratch, whereas promoting Product Lead → Admin soft-ends assignments while keeping
-  their scratch and unpublished edits intact.
+  their scratch and unpublished edits intact (`STY-111` D11 invokes the state-based
+  `delete_person_uneditable_scratches` routine on every effective role change; it deletes
+  nothing on Product Lead → Admin).
 - Everything else in Option 15 stands: `roadmaps:edit` with an active assignment for
   Product Leads, `roadmaps:edit-any` for Admins without assignments, and permission-based
   authorisation checks (never role names), with `STY-167` keeping the `roadmaps:edit`

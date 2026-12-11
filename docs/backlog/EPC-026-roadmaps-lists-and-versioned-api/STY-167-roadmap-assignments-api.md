@@ -81,9 +81,10 @@ and cross-tenant sweep)
 
 - **Q1**: Exact URL shape and candidate-list delivery:
   - (a) `GET /api/v1/tenants/{tenantSlug}/roadmap-assignments` returning
-    `{ assignments: [{ roadmapId, person: { id, displayName } }], eligibleLeads?: [{ id, displayName }] }`
+    `{ assignments: [{ roadmapId, person: { id, displayName } }], eligibleLeads: [{ id, displayName }] | null }`
     — populating `eligibleLeads` **only** for callers who can assign (`assignments:manage`
-    or `roadmaps:edit`, omitted for Viewers) — plus
+    or `roadmaps:edit`, required nullable `null` for Viewers per `ADR-017` _STY-116
+    amendments_) — plus
     `PUT /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/leads/{personId}` and
     `DELETE /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/leads/{personId}`
     (recommended) — one cached tenant read feeds both `Roadmap detail` and `Members` with
@@ -94,7 +95,8 @@ and cross-tenant sweep)
     assignment reads, adds an extra query hook in the editor.
 - **Q2**: Should `eligibleLeads` / assignment writes refuse a **disabled** person
   (disabled via `STY-104`'s platform job, whose membership row is still active), and who
-  may learn that a colleague is disabled?
+  may learn that a colleague is disabled (noting `STY-111` D8 scopes `management.disabled`
+  on `GET …/members` to `members:manage` callers only)?
   - (a) Exclude disabled people from `eligibleLeads` and refuse assigning a disabled
     person (`assignment.not_eligible`) while allowing `assignments:manage` to unassign
     one (recommended) — prevents assigning a locked-out person and discloses nothing to
@@ -146,6 +148,12 @@ and cross-tenant sweep)
   under `STY-111` D3 and the `'access'` lock no active assignment coexists with
   `roadmaps:edit-any`, so `delete_person_roadmap_scratch`'s `P0001` stays defence in
   depth).
+- **D4** (owner, 2026-12-11, `STY-111` grilling R1 #7a, with Opus): assignment writes
+  (`assign` / `unassign`) reuse the shared post-lock caller-membership re-check helper
+  under `tenant_scopes('access')` right after `open_access_change_set` and before
+  `is_replay` (no active `ended_at IS NULL` row → rollback & `404 request.not_found`;
+  active row whose `role_id != tenant.role_id` → rollback & `403 authz.forbidden`,
+  matching `STY-111` D11 and `STY-110` D15).
 
 ## Starting point
 

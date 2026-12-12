@@ -31,12 +31,12 @@ import { ITEMS_VIEWS, type ItemsView } from "../hooks/use-items-view"
 import { ViewIcon } from "./items-view-switch"
 
 /**
- * More's "Assigned leads", with how many once read, which shows the roadmap's leads
- * (STY-180, STY-168 D9).
+ * More's "Assigned leads", with how many once read, which opens the roadmap's leads, with
+ * More, where focus returns (STY-180, STY-168 D4, D9).
  */
 export interface AssignedLeadsEntry {
   count: number | undefined
-  onShow: () => void
+  onShow: (from: HTMLElement | null) => void
 }
 
 export interface RoadmapMoreMenuProps {
@@ -102,9 +102,9 @@ export function RoadmapMoreMenu({
     },
     refresh,
     publishedState: askPublishedState,
-    // It reads nothing, so it never asks to reconnect.
-    assignedLeads: () => {
-      assignedLeads?.onShow()
+    // It opens a panel, whose own changes ask to reconnect.
+    assignedLeads: (from: HTMLElement | null) => {
+      assignedLeads?.onShow(from)
     },
     cards: () => {
       viewChoice?.onChoose("cards")

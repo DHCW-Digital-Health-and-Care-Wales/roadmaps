@@ -6,8 +6,8 @@ import {
 import { useEffect, useRef } from "react"
 
 import type { Member } from "@/domain/members/member"
-import { useApiAuth } from "@/features/auth/use-api-auth"
 import { useAuth } from "@/features/auth/use-auth"
+import { useSessionCheck } from "@/features/auth/use-session-check"
 import { useTenantPermission } from "@/features/auth/use-tenant-permission"
 import { isAppError } from "@/lib/errors"
 
@@ -53,7 +53,6 @@ export function useMemberDirectory(tenantSlug: string): MemberDirectory {
   const repository = useMembersRepository(tenantSlug)
   const keys = useMembersKeys(tenantSlug)
   const connected = useAuth().state.status === "connected"
-  const { refreshSession } = useApiAuth()
   const claims = useTenantPermission(tenantSlug, "members:manage")
   const queryClient = useQueryClient()
 
@@ -70,11 +69,7 @@ export function useMemberDirectory(tenantSlug: string): MemberDirectory {
   const refused = refusedRead(members.error)
   const disagrees =
     connected && (refused || (answered !== undefined && answered !== claims))
-  // Each answer checks again, even one equal to the last (whose data keeps its
-  // identity), so a session check that failed is retried by the next read.
-  useEffect(() => {
-    if (disagrees) void refreshSession()
-  }, [disagrees, members.dataUpdatedAt, members.errorUpdatedAt, refreshSession])
+  useSessionCheck(disagrees, members.dataUpdatedAt, members.errorUpdatedAt)
 
   useEffect(() => {
     if (answered === false || refused) forgetManagement(queryClient, keys)

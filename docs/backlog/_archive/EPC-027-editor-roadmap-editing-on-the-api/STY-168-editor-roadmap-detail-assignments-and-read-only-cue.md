@@ -1,9 +1,10 @@
 # STY-168: Manage assigned leads on Roadmap detail
 
-- **Status**: Proposed
+- **Status**: Done — Admins and assigned leads manage a roadmap's leads from its page,
+  and a lead who unassigns themselves is told what happened to their changes
 - **Type**: Feature
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E
-- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
+- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../../EPC-027-editor-roadmap-editing-on-the-api/README.md)
 - **Depends on**: STY-167 (hard), STY-181 (hard), `members-and-assignments-ux-analysis` (hard, settled)
 - **Binding ADRs**: ADR-002, ADR-006, ADR-008, ADR-010, ADR-015 §People, access and
   permissions, ADR-019 §What members and assigned leads may do
@@ -67,7 +68,7 @@ beside _Assignment_ and _Product Lead_
   `STY-169` D2): keep `STY-169` (Members-page roadmap assignments under Design `1B`) as
   its own follow-on story after `STY-113` and `STY-168`.
 - **D4** (owner, 2026-12-10, Prototype 2
-  [members-and-assignments-ux-analysis](../../analysis/members-and-assignments-ux-analysis.md)
+  [members-and-assignments-ux-analysis](../../../analysis/members-and-assignments-ux-analysis.md)
   Journey 3 grilling R1–R3; settles Q1):
   - **Placement and side panel (`3A` + `3C` hybrid, `3A1`–`3A6`)**: render `3A`'s quiet
     inline `Assigned leads` row directly beneath the public facts (`Assigned leads: … ·
@@ -324,3 +325,71 @@ myself` `AlertDialog`) and Welsh 375–1024 px reflow (`read-only-roadmap.spec.t
   `AccountPage` (`STY-170`, follow-on `Placeholder`).
 - Live server scratch warnings before unassigning (`EPC-027` post-parity live-scratch
   work).
+
+## Delivery
+
+### Departures
+
+- D7's `Unassign myself`, disabled while the roadmap publishes, can't be reached from
+  the page: the publish question stays open, and modal, until the write settles. It is
+  kept as a guard and held by a page test that starts the publish in the store.
+- `More ▾`'s `Assigned leads (n)` now opens the panel. Under `STY-180` it moved focus to
+  the leads line, which no longer takes focus.
+
+### Contract for dependents
+
+- `RoadmapAssignmentsRepository` gains `assignLead(roadmap, personId)` and
+  `unassignLead(roadmap, personId)`, returning `AssignOutcome` and `UnassignOutcome`.
+  The API adapter replays a lost answer once through `settleWrite`
+  (`infrastructure/roadmaps-api/settle-write.ts`), which member writes now share.
+  The editor now writes roadmap assignments for the first time, through the API's
+  assignment routes (`STY-167`) as they are; unassigning a lead also ends their unsaved
+  scratch on the roadmap there. The API contract, the data's format and what the
+  public site reads are unchanged.
+- `useLeadWrite(tenantSlug, roadmap)` (`features/assignments/use-lead-write.ts`) makes
+  either write with its scope bound at the start, refetches the tenant's assignments and
+  roadmap list, and settles a self-unassignment's pending edits. `STY-169` can drive
+  its assignment saves through it.
+- `useSessionCheck` (`features/auth/use-session-check.ts`) rechecks the session when a
+  read finds the caller's rights have drifted; the Members directory and the leads read
+  both use it.
+- Test seams: `features/assignments/testing/test-assignments.ts` fakes the repository
+  with spies, and `features/roadmaps/testing/leads-page.tsx` renders a roadmap's page
+  with chosen rights, leads and write answers. In `full-stack/`, Cwm Aur's Dafydd Owen
+  is a Product Lead assigned to nothing, and `fixtures/assigned-leads.ts` drives the
+  panel. Specs change leads through the panel, never by calling the API.
+
+### Scenario evidence
+
+- **S2.** The adapter's ten write tests failed before `assignLead` and `unassignLead`
+  existed. They now hold the bodyless `PUT` and `DELETE`, the replay under the same key,
+  each refusal mapped to its outcome, and `403` and `401` rejecting. The hook's fifteen
+  tests failed until `useLeadWrite` existed. They hold a self-unassignment discarding
+  pending edits only once the API answers, never when it can't be confirmed, nothing
+  settling after sign-out, and a tenant switch settling in the starting tenant.
+  Review found that a failed read after leaving kept the page editable. The hook now
+  takes the roadmap's editing away in the read roadmaps first, unless the person may edit
+  every roadmap; its test failed without that.
+- **S2.** The page tests cover an Admin assigning and unassigning, a lead adding a
+  co-lead with no control to unassign another, and a Viewer or unassigned Product Lead
+  with no Manage leads. A self-unassignment with a pending edit confirms, discards the
+  edit, focuses the notice and turns the page view only. Not eligible, not found,
+  forbidden, unconfirmed and expired-session answers show their messages, and the panel
+  can't close while a write is in flight. Review added cases, each failing on the
+  earlier code: a confirmation in a live region that stays exposed behind the
+  unassignment question; focus moved to the confirmation when the read after a change
+  removes the control that made it; a choice another change has assigned meanwhile
+  assigning no one; a failed re-read shown over the leads already held; and an
+  unconfirmed self-unassignment that the next read shows landed, saying the person left
+  and keeping their pending edits. A panel opened before any read names no count.
+- **S2.** `full-stack/assignments.spec.ts` runs each kind of write against the real
+  API. A lead adds a co-lead, whose pending edit gets a real `403` after an Admin
+  unassigns them, leaving Discard alone and the named view-only cue. The last lead
+  unassigns themselves, and an Admin assigns a lead to a roadmap no one leads. The first
+  run failed because the lead's open panel hid the header's account menu; the spec now
+  closes it with Done. `mid-edit-access-loss.spec.ts` now unassigns through the panel.
+- **S4.** The light and dark axe scans found no violations with the panel open or its
+  `Unassign myself` question open, Cancel focused. At 375px the Welsh panel and question
+  fit with no sideways scroll. Escape, Done and the Edit product details hand-off return
+  focus to the control that opened the panel. A demotion that removes the right to
+  manage leads closes the panel.

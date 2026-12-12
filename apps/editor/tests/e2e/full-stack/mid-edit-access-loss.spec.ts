@@ -1,42 +1,17 @@
-import { zMeResponse, zRoadmapsResponse } from "@roadmaps/api-types"
 import type { Page } from "@playwright/test"
 
 import { expectNoAxeViolations } from "../fixtures/axe"
 import { addItem } from "../fixtures/form-dialogs"
 import { scrollsSideways } from "../fixtures/layout"
 import { useTheme } from "../fixtures/look"
+import { openAssignedLeads, unassignLead } from "./fixtures/assigned-leads"
 import { main, saveAndPublish } from "./fixtures/roadmap-journey"
 import { addRoadmapAs, openRoadmapAs } from "./fixtures/roadmaps"
 import { CARYS, IWAN, expect, test } from "./fixtures/test"
 
-/** Until the management panel ships, the Admin ends just this assignment by API. */
-async function unassign(admin: Page, lead: Page, slug: string) {
-  const me = async (page: Page) =>
-    zMeResponse.parse(await (await page.request.get("/api/v1/me")).json())
-      .personId
-  const path = "/api/v1/tenants/cwm-aur/roadmaps"
-  const { roadmaps } = zRoadmapsResponse.parse(
-    await (await admin.request.get(path)).json(),
-  )
-  const roadmap = roadmaps.find((entry) => entry.slug === slug)
-  if (!roadmap) throw new Error("The new roadmap is missing")
-  const status = await admin.evaluate(
-    async ({ url, personId }) =>
-      (
-        await fetch(url, {
-          method: "DELETE",
-          headers: {
-            "X-Roadmaps-Person-Id": personId,
-            "Idempotency-Key": crypto.randomUUID(),
-          },
-        })
-      ).status,
-    {
-      url: `${path}/${roadmap.id}/assignments/${await me(lead)}`,
-      personId: await me(admin),
-    },
-  )
-  expect(status).toBe(200)
+/** The Admin unassigns the roadmap's one lead from its `Assigned leads` panel (STY-168). */
+async function unassign(admin: Page) {
+  await unassignLead(admin, await openAssignedLeads(admin), "Carys Lewis")
 }
 
 async function loseAccess(page: Page, admin: Page) {
@@ -44,7 +19,7 @@ async function loseAccess(page: Page, admin: Page) {
   const item = `Bed alerts ${added.suffix}`
   await addItem(page, item, "Now")
   await openRoadmapAs(admin, IWAN, added)
-  await unassign(admin, page, added.slug)
+  await unassign(admin)
   return { item, scratch: page.waitForResponse("**/roadmaps/*/scratch") }
 }
 

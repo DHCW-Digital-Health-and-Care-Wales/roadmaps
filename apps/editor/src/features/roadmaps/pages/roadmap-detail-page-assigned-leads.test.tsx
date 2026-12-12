@@ -2,28 +2,31 @@ import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
-import type { Permission } from "@/domain/auth/api-session"
-import type { AuthState } from "@/domain/auth/auth-client"
-import {
-  apiConnected,
-  createTestApiSession,
-} from "@/domain/auth/testing/test-api-session"
-import type {
-  Lead,
-  RoadmapAssignments,
-} from "@/domain/assignments/roadmap-assignments"
-import type { RoadmapAssignmentsRepository } from "@/domain/assignments/roadmap-assignments-repository"
-import type { Roadmap } from "@/domain/roadmap/roadmap"
+import { createTestApiSession } from "@/domain/auth/testing/test-api-session"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
-import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
-import type { Language } from "@/i18n"
 import { findReconnectDialog } from "@/features/auth/testing/reconnect-dialog"
 import { AppError } from "@/lib/errors"
 import { connected } from "@/test/connected-state"
 import { renderWithProviders } from "@/test/render-with-providers"
 
 import { editItemText } from "../testing/item-dialog"
-import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
+import {
+  ADMIN,
+  assignmentsOf,
+  CARYS,
+  FAILED,
+  LEAD,
+  findLeadsLine,
+  NIA,
+  OWAIN,
+  READ_ONLY,
+  renderLeadsPage,
+  RHYS,
+  sessionOf,
+  sessionWith,
+  VIEWER,
+  YOU,
+} from "../testing/leads-page"
 import {
   chooseFromMore,
   main,
@@ -35,120 +38,12 @@ import {
 // STY-180: a roadmap's page in API mode says who leads it, apart from its public product
 // lead, and why a member who may not change it can't (STY-168 D4, D9).
 
-const ME = createTestApiSession().personId
-const YOU: Lead = { personId: ME, displayName: "Alex Lead" }
-const CARYS: Lead = { personId: "p-carys", displayName: "Carys Evans" }
-const RHYS: Lead = { personId: "p-rhys", displayName: "Rhys Pritchard" }
-const NIA: Lead = { personId: "p-nia", displayName: "Nia Williams" }
-const OWAIN: Lead = { personId: "p-owain", displayName: "Owain Price" }
-
-/** Where the API keeps Product A: its id there, which the assignments name. */
-const PRODUCT_A = "c0ffee00-0000-4000-8000-0000000000aa"
-
-const LEAD = ["roadmaps:edit", "roadmaps:publish"] as const
-const ADMIN = ["assignments:manage", "roadmaps:edit-any"] as const
-const VIEWER = [] as const
-const READ_ONLY = { canEdit: false, canPublish: false }
-
-/** A read that fails, with its two retries. */
-const FAILED = Array.from({ length: 3 }, () => new AppError("network"))
-
 const READ_ONLY_NOTE =
   "Only admins and assigned product leads can change this roadmap."
 
-function sessionOf(permissions: readonly Permission[]) {
-  const session = createTestApiSession()
-  return {
-    ...session,
-    memberships: session.memberships.map((membership) => ({
-      ...membership,
-      permissions,
-    })),
-  }
-}
-
-function sessionWith(permissions: readonly Permission[]): AuthState {
-  return apiConnected(sessionOf(permissions))
-}
-
-function assignmentsOf(
-  leads: readonly Lead[],
-  assignableMembers: readonly Lead[] | null = [],
-): RoadmapAssignments {
-  return {
-    assignments: leads.map((lead) => ({ roadmapLocation: PRODUCT_A, ...lead })),
-    assignableMembers,
-  }
-}
-
-/** A repository answering each read with the next of `answers`, the last for good. */
-function assignmentsRepository(
-  ...answers: (RoadmapAssignments | AppError | Promise<never>)[]
-) {
-  let read = 0
-  const listAssignments = vi.fn((): Promise<RoadmapAssignments> => {
-    const answer = answers[Math.min(read, answers.length - 1)]
-    read += 1
-    if (answer === undefined) throw new Error("No answer given")
-    if (answer instanceof AppError) return Promise.reject(answer)
-    return answer instanceof Promise ? answer : Promise.resolve(answer)
-  })
-  const repository: RoadmapAssignmentsRepository = { listAssignments }
-  return { repository, listAssignments }
-}
-
-async function renderPage({
-  rights = {},
-  permissions = LEAD,
-  answers,
-  language,
-  authState = sessionWith(permissions),
-}: {
-  rights?: Partial<Pick<Roadmap, "canEdit" | "canPublish">>
-  permissions?: readonly Permission[]
-  answers: (RoadmapAssignments | AppError | Promise<never>)[]
-  language?: Language
-  authState?: AuthState
-}) {
-  const user = userEvent.setup()
-  const roadmapRepository = createInMemoryRoadmapRepository(
-    [
-      createTestRoadmap("producta", "Product A roadmap", {
-        itemsLocation: PRODUCT_A,
-        productLead: "Citizen Services team",
-        ...rights,
-      }),
-    ],
-    { producta: [createTestRoadmapItem("First now", { id: "item-1" })] },
-  )
-  const { repository, listAssignments } = assignmentsRepository(...answers)
-  const rendered = await renderWithProviders({
-    path: "/dhcw/roadmaps/producta",
-    authMode: "api",
-    authState,
-    repository: roadmapRepository,
-    assignmentsRepositoryFor: (tenantSlug) =>
-      tenantSlug === "dhcw" ? repository : null,
-    ...(language ? { language } : {}),
-  })
-  await main().findByRole("heading", { level: 1, name: "Product A roadmap" })
-  return { user, listAssignments, roadmapRepository, ...rendered }
-}
-
-/** The line under the facts naming the leads, once read. */
-function findLeadsLine(text: RegExp | string) {
-  return main().findByText(
-    (_, element) =>
-      element?.tagName === "P" &&
-      (typeof text === "string"
-        ? element.textContent === text
-        : text.test(element.textContent)),
-  )
-}
-
 describe("A roadmap's assigned leads, to a member who may change it (STY-180 S1)", () => {
   it("names them under the facts, apart from the public product lead, the reader marked", async () => {
-    await renderPage({ answers: [assignmentsOf([YOU, CARYS])] })
+    await renderLeadsPage({ answers: [assignmentsOf([YOU, CARYS])] })
 
     expect(
       await findLeadsLine("Assigned leads: Alex Lead (you) and Carys Evans"),
@@ -159,7 +54,7 @@ describe("A roadmap's assigned leads, to a member who may change it (STY-180 S1)
   })
 
   it("says when no one is assigned", async () => {
-    await renderPage({
+    await renderLeadsPage({
       permissions: ADMIN,
       answers: [assignmentsOf([], [CARYS])],
     })
@@ -168,7 +63,7 @@ describe("A roadmap's assigned leads, to a member who may change it (STY-180 S1)
   })
 
   it("names three and counts the rest", async () => {
-    await renderPage({
+    await renderLeadsPage({
       permissions: ADMIN,
       answers: [assignmentsOf([CARYS, NIA, OWAIN, RHYS], [])],
     })
@@ -181,7 +76,7 @@ describe("A roadmap's assigned leads, to a member who may change it (STY-180 S1)
   })
 
   it("shows them as loading, announced, until read", async () => {
-    await renderPage({ answers: [new Promise<never>(() => undefined)] })
+    await renderLeadsPage({ answers: [new Promise<never>(() => undefined)] })
     await main().findByRole("heading", { level: 3, name: "First now" })
 
     expect(
@@ -193,7 +88,7 @@ describe("A roadmap's assigned leads, to a member who may change it (STY-180 S1)
   })
 
   it("reads them again with Refresh", async () => {
-    const { user, listAssignments } = await renderPage({
+    const { user, listAssignments } = await renderLeadsPage({
       answers: [assignmentsOf([YOU]), assignmentsOf([YOU, CARYS])],
     })
     await findLeadsLine("Assigned leads: Alex Lead (you)")
@@ -208,8 +103,8 @@ describe("A roadmap's assigned leads, to a member who may change it (STY-180 S1)
 })
 
 describe("More's Assigned leads (STY-180, STY-168 D9)", () => {
-  it("offers an Admin how many lead it, and shows them", async () => {
-    const { user } = await renderPage({
+  it("offers an Admin how many lead it, and opens them (STY-168 D4)", async () => {
+    const { user } = await renderLeadsPage({
       permissions: ADMIN,
       answers: [assignmentsOf([CARYS, RHYS], [CARYS, RHYS])],
     })
@@ -217,15 +112,16 @@ describe("More's Assigned leads (STY-180, STY-168 D9)", () => {
 
     await chooseFromMore(user, "Assigned leads (2)")
 
-    await waitFor(() => {
-      expect(document.activeElement).toHaveTextContent(
-        "Assigned leads: Carys Evans and Rhys Pritchard",
-      )
-    })
+    const panel = await screen.findByRole("dialog", { name: "Assigned leads" })
+    expect(
+      within(panel).getByRole("heading", {
+        name: "Who can edit this roadmap (2)",
+      }),
+    ).toBeInTheDocument()
   })
 
   it("names no count until they are read", async () => {
-    const { user } = await renderPage({
+    const { user } = await renderLeadsPage({
       permissions: ADMIN,
       answers: [new Promise<never>(() => undefined)],
     })
@@ -237,7 +133,7 @@ describe("More's Assigned leads (STY-180, STY-168 D9)", () => {
   })
 
   it("is offered to a lead of the roadmap", async () => {
-    const { user } = await renderPage({
+    const { user } = await renderLeadsPage({
       answers: [assignmentsOf([YOU], [YOU])],
     })
     await findLeadsLine("Assigned leads: Alex Lead (you)")
@@ -249,7 +145,9 @@ describe("More's Assigned leads (STY-180, STY-168 D9)", () => {
   })
 
   it("is not offered to a Product Lead who doesn't lead the roadmap", async () => {
-    const { user } = await renderPage({ answers: [assignmentsOf([CARYS], [])] })
+    const { user } = await renderLeadsPage({
+      answers: [assignmentsOf([CARYS], [])],
+    })
     await findLeadsLine("Assigned leads: Carys Evans")
 
     const menu = await openMore(user)
@@ -259,7 +157,7 @@ describe("More's Assigned leads (STY-180, STY-168 D9)", () => {
   })
 
   it("is withheld, and the session checked, once the API no longer tells who may be assigned (D9)", async () => {
-    const { user, authClient } = await renderPage({
+    const { user, authClient } = await renderLeadsPage({
       permissions: ADMIN,
       answers: [assignmentsOf([CARYS], null)],
     })
@@ -277,7 +175,7 @@ describe("More's Assigned leads (STY-180, STY-168 D9)", () => {
   })
 
   it("checks the session again after a read that fails while withheld", async () => {
-    const { user, authClient } = await renderPage({
+    const { user, authClient } = await renderLeadsPage({
       permissions: ADMIN,
       answers: [assignmentsOf([CARYS], null), ...FAILED],
     })
@@ -297,7 +195,7 @@ describe("More's Assigned leads (STY-180, STY-168 D9)", () => {
   })
 
   it("stays withheld once the session expires", async () => {
-    const { user, authClient } = await renderPage({
+    const { user, authClient } = await renderLeadsPage({
       permissions: ADMIN,
       answers: [assignmentsOf([CARYS], null)],
     })
@@ -315,7 +213,7 @@ describe("More's Assigned leads (STY-180, STY-168 D9)", () => {
   })
 
   it("brings More to an Admin the roadmap still reads as read-only to", async () => {
-    const { user } = await renderPage({
+    const { user } = await renderLeadsPage({
       permissions: ADMIN,
       rights: READ_ONLY,
       answers: [assignmentsOf([CARYS], [CARYS])],
@@ -356,7 +254,7 @@ describe("Why a roadmap is read-only, to a member who may not change it (STY-180
       cue: "View only — led by Carys Evans. Ask an admin if you need edit access.",
     },
   ])("tells $who", async ({ permissions, leads, cue }) => {
-    await renderPage({
+    await renderLeadsPage({
       rights: READ_ONLY,
       permissions,
       answers: [assignmentsOf(leads, permissions.length ? [] : null)],
@@ -372,7 +270,7 @@ describe("Why a roadmap is read-only, to a member who may not change it (STY-180
   })
 
   it("names a lead with markup in their name as written", async () => {
-    await renderPage({
+    await renderLeadsPage({
       rights: READ_ONLY,
       permissions: VIEWER,
       answers: [
@@ -391,7 +289,7 @@ describe("Why a roadmap is read-only, to a member who may not change it (STY-180
   })
 
   it("speaks Welsh", async () => {
-    await renderPage({
+    await renderLeadsPage({
       rights: READ_ONLY,
       answers: [assignmentsOf([CARYS, RHYS, NIA])],
       language: "cy",
@@ -405,7 +303,7 @@ describe("Why a roadmap is read-only, to a member who may not change it (STY-180
   })
 
   it("never names the reader, and reads both again once, while the reads disagree", async () => {
-    const { listAssignments, roadmapRepository } = await renderPage({
+    const { listAssignments, roadmapRepository } = await renderLeadsPage({
       rights: READ_ONLY,
       // Still named after the check: shown without them, and not checked again.
       answers: [assignmentsOf([YOU, CARYS])],
@@ -423,7 +321,7 @@ describe("Why a roadmap is read-only, to a member who may not change it (STY-180
   })
 
   it("settles once a read again agrees", async () => {
-    const { listAssignments } = await renderPage({
+    const { listAssignments } = await renderLeadsPage({
       rights: READ_ONLY,
       answers: [assignmentsOf([YOU, CARYS]), assignmentsOf([CARYS])],
     })
@@ -439,7 +337,7 @@ describe("Why a roadmap is read-only, to a member who may not change it (STY-180
 
 describe("When the leads can't be read (STY-180 S5)", () => {
   it("says so with Retry, claiming no leads, and keeps the general read-only line", async () => {
-    const { user, listAssignments } = await renderPage({
+    const { user, listAssignments } = await renderLeadsPage({
       rights: READ_ONLY,
       // The read and its two retries fail.
       answers: [...FAILED, assignmentsOf([CARYS])],
@@ -464,7 +362,7 @@ describe("When the leads can't be read (STY-180 S5)", () => {
   })
 
   it("claims no leads to a member who may change the roadmap", async () => {
-    await renderPage({ answers: FAILED })
+    await renderLeadsPage({ answers: FAILED })
 
     await main().findByText("Couldn't load the assigned leads")
     expect(main().queryByText(/Assigned leads:/)).toBeNull()
@@ -472,7 +370,7 @@ describe("When the leads can't be read (STY-180 S5)", () => {
 
   it("keeps the leads read before the session expired, and reads none while it is", async () => {
     const session = createTestApiSession()
-    const { authClient, listAssignments } = await renderPage({
+    const { authClient, listAssignments } = await renderLeadsPage({
       answers: [assignmentsOf([YOU, CARYS])],
     })
     await findLeadsLine("Assigned leads: Alex Lead (you) and Carys Evans")
@@ -512,7 +410,7 @@ describe("Sheets mode (STY-180 S1)", () => {
 
 describe("Access changing mid-edit (STY-181)", () => {
   it("shows a demoted lead the Viewer cue and keeps the edit until Discard", async () => {
-    const { user, authClient, roadmapRepository } = await renderPage({
+    const { user, authClient, roadmapRepository } = await renderLeadsPage({
       answers: [assignmentsOf([YOU, CARYS]), assignmentsOf([CARYS], null)],
     })
     await findLeadsLine(/Alex Lead/)
@@ -569,7 +467,7 @@ describe("Access changing mid-edit (STY-181)", () => {
   ] as const)(
     "expires the session on a 401 from $action, and asks to reconnect on retry",
     async ({ action, method, send }) => {
-      const { user, authClient, roadmapRepository } = await renderPage({
+      const { user, authClient, roadmapRepository } = await renderLeadsPage({
         answers: [assignmentsOf([YOU])],
       })
       await findLeadsLine(/Alex Lead/)

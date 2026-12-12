@@ -1,7 +1,14 @@
 import type { RefetchOptions } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { LockKeyholeIcon, MapPinOffIcon } from "lucide-react"
-import { use, useCallback, useLayoutEffect, useMemo, useRef } from "react"
+import {
+  use,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
 import { useTranslation } from "react-i18next"
 
 import { buttonVariants } from "@/components/ui/button"
@@ -15,7 +22,9 @@ import { cn } from "@/lib/utils"
 
 import { AddedRoadmapNotice } from "../components/added-roadmap-notice"
 import { AssignedLeads } from "../components/assigned-leads"
+import { AssignedLeadsPanel } from "../components/assigned-leads-panel"
 import { ItemsViewSwitch } from "../components/items-view-switch"
+import { LeftRoadmapNotice } from "../components/left-roadmap-notice"
 import { MatchListsAction } from "../components/match-lists-action"
 import { RoadmapHeader } from "../components/roadmap-header"
 import {
@@ -31,6 +40,7 @@ import { useMovedMark } from "../editing/moved-mark"
 import { groupPageItems, usePageItems } from "../editing/page-items"
 import {
   applyRoadmapChanges,
+  countChanges,
   hasChoiceChange,
 } from "../editing/pending-changes"
 import {
@@ -48,6 +58,7 @@ import { useAddedRoadmapNotice } from "../hooks/use-added-roadmap"
 import { type ItemsView, useItemsView } from "../hooks/use-items-view"
 import { useOrganisations } from "../hooks/use-organisations"
 import { isRoadmapGone, useRoadmapItems } from "../hooks/use-roadmap-items"
+import { useLeadsPanel } from "../hooks/use-leads-panel"
 import { useRoadmapLeads } from "../hooks/use-roadmap-leads"
 import { useRoadmapLists } from "../hooks/use-roadmap-lists"
 import { useRoadmap } from "../hooks/use-roadmaps"
@@ -201,8 +212,12 @@ function RoadmapView({
   const items = useRoadmapItems(roadmap.id)
   const organisations = useOrganisations()
   const lists = useRoadmapLists(hasChoiceChange(changes))
+  const tenantSlug = use(RoadmapScopeContext)
   const leads = useRoadmapLeads(roadmap, listFetching)
-  const leadsLineRef = useRef<HTMLDivElement>(null)
+  const leadsPanel = useLeadsPanel(leads.canManageLeads)
+  // Says the person unassigned themselves, until dismissed: this roadmap's page only, as
+  // the view is keyed by tenant and roadmap (D7).
+  const [left, setLeft] = useState<{ discarded: boolean } | null>(null)
   const shown = applyRoadmapChanges(roadmap, changes, lists.lists)
   const publishedState = usePublishedState(roadmap, items.data)
   const pageItems = usePageItems(roadmap.id, items.data)
@@ -265,13 +280,10 @@ function RoadmapView({
     void organisations.refetch(JOIN_READ)
     leads.refetch(JOIN_READ)
   }
-  const showLeads = () => {
-    // Focus from nowhere, so a stuck header lets go and shows the line, wherever More
-    // sits (`leftOutFocus`).
-    if (document.activeElement instanceof HTMLElement) {
-      document.activeElement.blur()
-    }
-    leadsLineRef.current?.focus()
+  const showLeads = (from: HTMLElement | null) => {
+    leadsPanel.open(from)
+    // Cached leads show meanwhile; a co-lead's latest change shows once read (D10).
+    leads.refetch(JOIN_READ)
   }
 
   return (
@@ -284,6 +296,17 @@ function RoadmapView({
             error={listProblem}
             onRetry={retryList}
             retrying={listFetching}
+          />
+        )}
+        {left && (
+          <LeftRoadmapNotice
+            title={shown.title}
+            discarded={left.discarded}
+            viewOnly={!roadmap.canEdit}
+            onDismiss={() => {
+              setLeft(null)
+              headingRef.current?.focus()
+            }}
           />
         )}
         <RoadmapHeader
@@ -300,7 +323,11 @@ function RoadmapView({
             />
           }
           access={
-            <AssignedLeads roadmap={roadmap} leads={leads} ref={leadsLineRef} />
+            <AssignedLeads
+              roadmap={roadmap}
+              leads={leads}
+              onManage={showLeads}
+            />
           }
           assignedLeads={
             leads.canManageLeads
@@ -334,6 +361,27 @@ function RoadmapView({
           title={shown.title}
         />
         <RoadmapDialog {...roadmapEdit.dialog} />
+        {leadsPanel.shown && tenantSlug !== null && (
+          <AssignedLeadsPanel
+            tenantSlug={tenantSlug}
+            roadmap={roadmap}
+            shown={shown}
+            productLeadChanged={Boolean(changes?.roadmap.productLead)}
+            pendingCount={countChanges(changes)}
+            leads={leads}
+            onClose={leadsPanel.close}
+            onEditDetails={() => {
+              // The roadmap dialog takes focus, and returns it where the panel would.
+              roadmapEdit.open(leadsPanel.handOff())
+            }}
+            onLeft={(discarded) => {
+              // The notice saying so takes focus as it shows.
+              leadsPanel.handOff()
+              setLeft({ discarded })
+            }}
+            finalFocus={leadsPanel.finalFocus}
+          />
+        )}
         {/* A write, so only for a member who may change the roadmap (STY-139). */}
         {roadmap.canEdit && <MatchListsAction roadmap={roadmap} />}
         {addedNotice.shown && (

@@ -9,8 +9,8 @@ import {
   type SourceWordedErrorKind,
 } from "@/lib/errors"
 
-/** What a write changes, which names it in the messages that differ. */
-export type WriteSubject = "lists" | "publish" | "families" | "add"
+/** What a write changes, which names it in the messages that differ: `leads`, a roadmap's assigned leads. */
+export type WriteSubject = "lists" | "publish" | "families" | "add" | "leads"
 
 /**
  * What couldn't be read: the roadmap list, one roadmap's items, the lists, the members,

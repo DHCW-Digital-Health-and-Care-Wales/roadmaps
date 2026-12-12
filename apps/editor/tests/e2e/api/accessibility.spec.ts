@@ -102,6 +102,27 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme)
     })
 
+    test("a roadmap's Assigned leads panel, then its Unassign myself question (STY-168)", async ({
+      page,
+      api,
+    }) => {
+      api.signIn()
+      await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
+      const main = page.getByRole("main")
+      await main.getByRole("button", { name: "Manage leads" }).click()
+      const panel = page.getByRole("dialog", { name: "Assigned leads" })
+      await expect(
+        panel.getByText("Every product lead is already assigned."),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+
+      await panel.getByRole("button", { name: "Unassign myself" }).click()
+      await expect(
+        page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }),
+      ).toBeFocused()
+      await expectNoAxeViolations(page, theme)
+    })
+
     test("a roadmap's page whose assigned leads couldn't be read (STY-180)", async ({
       page,
       api,

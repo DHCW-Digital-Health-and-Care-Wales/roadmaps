@@ -778,6 +778,82 @@ export const cy = {
         viewer:
           "<strong>Gweld yn unig</strong> — dan arweiniad <names />. Gofynnwch i weinyddwr os oes angen mynediad golygu arnoch chi.",
       },
+      manage: "Rheoli arweinwyr",
+      panel: {
+        title: "Arweinwyr penodedig",
+        heading: "Pwy sy'n gallu golygu'r map trywydd hwn ({{total, number}})",
+        headingUncounted: "Pwy sy'n gallu golygu'r map trywydd hwn",
+        none: "Does dim arweinwyr cynnyrch wedi'u neilltuo i'r map trywydd hwn eto.",
+        adminNote:
+          "Fel gweinyddwr, gallwch chi olygu pob map trywydd heb gael eich neilltuo.",
+        leadNote:
+          "Gall gweinyddwyr hefyd olygu pob map trywydd heb gael eu neilltuo.",
+        coLead: "Cyd-arweinydd",
+        unassign: "Dad-neilltuo",
+        unassignNamed: "Dad-neilltuo {{name}}",
+        unassignMyself: "Dad-neilltuo fy hun",
+        publishing:
+          "Gallwch chi ddad-neilltuo eich hun pan fydd y cyhoeddi wedi gorffen.",
+        assignLabel: "Neilltuo arweinydd cynnyrch",
+        addCoLeadLabel: "Ychwanegu cyd-arweinydd",
+        choose: "Dewiswch arweinydd cynnyrch",
+        assign: "Neilltuo",
+        addCoLead: "Ychwanegu cyd-arweinydd",
+        eligible: "Dim ond arweinwyr cynnyrch sy'n gallu cael eu neilltuo.",
+        noCandidates: "Does dim arweinwyr cynnyrch i'w neilltuo eto.",
+        allAssigned: "Mae pob arweinydd cynnyrch wedi'i neilltuo'n barod.",
+        publicHeading: "Yn cael ei ddangos ar y wefan gyhoeddus",
+        publicNote:
+          "Dydy newid arweinwyr penodedig ddim yn newid beth sy'n ymddangos ar y wefan gyhoeddus.",
+        done: "Wedi gorffen",
+        assigned: "Mae {{name}} yn arweinydd penodedig nawr.",
+        unassigned: "Dydy {{name}} ddim yn arweinydd penodedig mwyach.",
+        notEligible:
+          "Does dim modd neilltuo {{name}} mwyach. Mae'r rhestr o arweinwyr cynnyrch yn gyfredol nawr.",
+        notFound:
+          "Doedd dim modd gwneud y newid hwnnw. Efallai bod y map trywydd neu'r person wedi'u tynnu, felly mae'r arweinwyr wedi'u diweddaru.",
+        unconfirmed:
+          "Doedd dim modd i ni gadarnhau'r newid. Gwiriwch yr arweinwyr cyn rhoi cynnig arall arni.",
+      },
+      unassign: {
+        title: "Dad-neilltuo {{name}} o <title />?",
+        description:
+          "Byddan nhw'n colli mynediad golygu i'r map trywydd hwn ar unwaith, a fydd dim modd cyhoeddi unrhyw newidiadau heb eu cyhoeddi sydd ganddyn nhw arno.",
+        again: "Gallwch chi neilltuo {{name}} eto unrhyw bryd.",
+        confirm: "Dad-neilltuo {{name}}",
+        titleSelf: "Dad-neilltuo eich hun o <title />?",
+        descriptionSelf:
+          "Byddwch chi'n colli mynediad golygu i'r map trywydd hwn ar unwaith.",
+        discards_zero:
+          "Mae gennych chi {{count, number}} newid heb eu cyhoeddi yn y tab hwn. Mae dad-neilltuo eich hun yn eu taflu, a does dim modd dadwneud hyn.",
+        discards_one:
+          "Mae gennych chi {{count, number}} newid heb ei gyhoeddi yn y tab hwn. Mae dad-neilltuo eich hun yn ei daflu, a does dim modd dadwneud hyn.",
+        discards_two:
+          "Mae gennych chi {{count, number}} newid heb eu cyhoeddi yn y tab hwn. Mae dad-neilltuo eich hun yn eu taflu, a does dim modd dadwneud hyn.",
+        discards_few:
+          "Mae gennych chi {{count, number}} newid heb eu cyhoeddi yn y tab hwn. Mae dad-neilltuo eich hun yn eu taflu, a does dim modd dadwneud hyn.",
+        discards_many:
+          "Mae gennych chi {{count, number}} newid heb eu cyhoeddi yn y tab hwn. Mae dad-neilltuo eich hun yn eu taflu, a does dim modd dadwneud hyn.",
+        discards_other:
+          "Mae gennych chi {{count, number}} o newidiadau heb eu cyhoeddi yn y tab hwn. Mae dad-neilltuo eich hun yn eu taflu, a does dim modd dadwneud hyn.",
+        confirmSelf: "Dad-neilltuo fy hun",
+        confirmSelfDiscarding: "Taflu a dad-neilltuo fy hun",
+        remains_zero: "Bydd {{names}} yn aros yn arweinwyr penodedig.",
+        remains_one: "Bydd {{names}} yn aros yn arweinydd penodedig.",
+        remains_two: "Bydd {{names}} yn aros yn arweinwyr penodedig.",
+        remains_few: "Bydd {{names}} yn aros yn arweinwyr penodedig.",
+        remains_many: "Bydd {{names}} yn aros yn arweinwyr penodedig.",
+        remains_other: "Bydd {{names}} yn aros yn arweinwyr penodedig.",
+        lastLead:
+          "Fydd dim arweinwyr cynnyrch wedi'u neilltuo — dim ond gweinyddwyr fydd yn gallu golygu'r map trywydd hwn nes bydd arweinydd yn cael ei neilltuo.",
+      },
+      left: {
+        title: "Dydych chi ddim wedi'ch neilltuo i <title /> mwyach",
+        discarded:
+          "Mae eich newidiadau heb eu cyhoeddi wedi'u taflu, a dim ond gweld y dudalen hon y gallwch chi nawr.",
+        viewOnly: "Dim ond gweld y dudalen hon y gallwch chi nawr.",
+        discardedOnly: "Mae eich newidiadau heb eu cyhoeddi wedi'u taflu.",
+      },
     },
     empty: {
       title: "Dim mapiau trywydd eto",
@@ -1363,6 +1439,7 @@ export const cy = {
         publish: "newid y map trywydd hwn",
         families: "newid teuluoedd",
         add: "ychwanegu mapiau trywydd",
+        leads: "newid arweinwyr y map trywydd hwn",
       },
       unauthenticated:
         "Mae eich sesiwn wedi dod i ben. Ailgysylltwch, yna rhowch gynnig arall arni.",

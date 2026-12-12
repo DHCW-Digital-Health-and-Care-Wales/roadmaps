@@ -28,8 +28,11 @@ const VIEW_ONLY = {
     "View only — no product leads are assigned yet. Ask an admin to assign a lead.",
 } as const
 
-/** Any control that would change or publish a roadmap, by its name's first word. */
-const CHANGES = /^(Add|Edit|Move|Remove|Undo|Publish|Unpublish|Make)\b/
+/**
+ * Any control that would change or publish a roadmap, or manage its leads, by its name's
+ * first word.
+ */
+const CHANGES = /^(Add|Edit|Move|Remove|Undo|Publish|Unpublish|Make|Manage)\b/
 
 function main(page: Page): Locator {
   return page.getByRole("main")

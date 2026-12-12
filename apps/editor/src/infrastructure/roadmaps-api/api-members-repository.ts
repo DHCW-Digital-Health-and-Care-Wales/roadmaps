@@ -7,7 +7,6 @@ import {
   zIssuedInvitationResponse,
   zRevokedInvitationResponse,
   type CreateInvitationRequest,
-  type ErrorCode,
   type MemberResponse,
 } from "@roadmaps/api-types"
 
@@ -24,8 +23,7 @@ import type {
 import type { MembersRepository } from "@/domain/members/members-repository"
 import type { RepositoryReadOptions } from "@/domain/roadmap/roadmap-repository"
 
-import { ApiError } from "./api-error"
-import { sendReplayingOnce } from "./send-replaying-once"
+import { settleWrite } from "./settle-write"
 import type { ApiHttpClient } from "./api-http-client"
 
 export interface ApiMembersRepositoryOptions {
@@ -53,31 +51,6 @@ function toMember({
           : Date.parse(management.lastSignInAt),
       disabled: management.disabled,
     },
-  }
-}
-
-/**
- * Sends a write through `sendReplayingOnce` and reads it as an outcome: its answer, none
- * confirmed, or a refusal `refusals` names. Any other failure rejects as it is.
- */
-async function settle<T, Refusal extends string>(
-  send: (idempotencyKey: string) => Promise<T>,
-  refusals: Partial<Record<ErrorCode, Refusal>>,
-): Promise<
-  { status: "answered"; answer: T } | { status: "unconfirmed" | Refusal }
-> {
-  try {
-    const result = await sendReplayingOnce(send)
-    return result.answered
-      ? { status: "answered", answer: result.answer }
-      : { status: "unconfirmed" }
-  } catch (error) {
-    const refusal =
-      error instanceof ApiError && error.code !== undefined
-        ? refusals[error.code]
-        : undefined
-    if (refusal === undefined) throw error
-    return { status: refusal }
   }
 }
 
@@ -154,7 +127,7 @@ export class ApiMembersRepository implements MembersRepository {
 
   async revokeInvitation(id: string): Promise<RevokeOutcome> {
     const path = `${this.#tenantPath}/invitations/${encodeURIComponent(id)}/revoke`
-    const { status } = await settle(
+    const { status } = await settleWrite(
       (idempotencyKey) =>
         this.#http.post(path, zRevokedInvitationResponse, { idempotencyKey }),
       { "invitation.not_pending": "notPending" } as const,
@@ -166,7 +139,7 @@ export class ApiMembersRepository implements MembersRepository {
     personId: string,
     roleId: string,
   ): Promise<RoleChangeOutcome> {
-    const outcome = await settle(
+    const outcome = await settleWrite(
       (idempotencyKey) =>
         this.#http.patch(this.#memberPath(personId), zMemberResponse, {
           idempotencyKey,
@@ -183,7 +156,7 @@ export class ApiMembersRepository implements MembersRepository {
   }
 
   async removeMember(personId: string): Promise<RemovalOutcome> {
-    const { status } = await settle(
+    const { status } = await settleWrite(
       (idempotencyKey) =>
         this.#http.delete(this.#memberPath(personId), zMemberRemovedResponse, {
           idempotencyKey,
@@ -201,7 +174,7 @@ export class ApiMembersRepository implements MembersRepository {
     path: string,
     body?: CreateInvitationRequest,
   ): Promise<InvitationOutcome> {
-    const outcome = await settle(
+    const outcome = await settleWrite(
       (idempotencyKey) =>
         this.#http.post(path, zIssuedInvitationResponse, {
           idempotencyKey,

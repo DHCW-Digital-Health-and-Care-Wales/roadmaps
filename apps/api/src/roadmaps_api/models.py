@@ -446,6 +446,9 @@ class Invitation(Base):
         ),
         CheckConstraint("expires_at > created_at", name="expires_after_created"),
         CheckConstraint(
+            "revoked_at IS NULL OR revoked_at >= created_at", name="revoked_after_created"
+        ),
+        CheckConstraint(
             "expires_at <= created_at + interval '7 days 5 minutes'",
             name="max_lifetime",
         ),

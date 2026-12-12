@@ -46,6 +46,7 @@ from tests.support import (
     make_settings,
     until_a_lock_waits,
 )
+from tools.bootstrap_database import libpq_url
 
 INVITATIONS: Final = "/api/v1/tenants/alpha/invitations"
 # Never dialled: discovery is fetched only when a sign-in starts.
@@ -398,17 +399,26 @@ def test_a_key_reused_for_another_email_or_role_conflicts(
 
 
 def test_a_replay_of_a_purged_invitation_is_not_found(
-    send: Send, env: InvitationsFixture, worker_admin: psycopg.Connection
+    send: Send, env: InvitationsFixture, worker_database: str
 ) -> None:
     key = uuid.uuid4()
     body = _body("purged@care.example", env)
     created = send(body=body, key=key)
-    with worker_admin.transaction():
-        # As the 90-day purge removes it, past the access triggers.
-        worker_admin.execute("SET LOCAL session_replication_role = replica")
-        worker_admin.execute(
-            "DELETE FROM public.invitations WHERE id = %s", (created.json()["invitation"]["id"],)
-        )
+    assert created.status_code == 201
+    invitation_id = uuid.UUID(created.json()["invitation"]["id"])
+    with harness.admin_session(worker_database) as session:
+        with seeding.access_change_set(session, env.alpha, "age-invitation"):
+            session.execute(
+                update(Invitation)
+                .where(Invitation.id == invitation_id)
+                .values(
+                    created_at=Invitation.created_at - timedelta(days=98),
+                    expires_at=Invitation.expires_at - timedelta(days=98),
+                )
+            )
+        session.commit()
+    with psycopg.connect(libpq_url(harness.purge_url(worker_database))) as purge:
+        assert purge.execute("SELECT public.purge_invitations()").fetchone() == (1,)
 
     assert _code(send(body=body, key=key)) == (404, "request.not_found")
 

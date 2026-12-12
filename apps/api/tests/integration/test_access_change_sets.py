@@ -3,7 +3,7 @@
 Proves against real PostgreSQL 18 as `roadmaps_app` that every access write requires a
 signed-off change set, summaries omit secret/direct-PII invitation columns, history and
 platform audit logs are immutable, idempotent replays return their first result without
-writing, and `roadmaps_auth_definer`'s invitation purge delete is exempt.
+writing. The invitation purge's exemption is exercised in `test_purge.py`.
 """
 
 import hashlib
@@ -29,7 +29,7 @@ from roadmaps_api.models import (
     TenantScope,
 )
 from roadmaps_api.repositories.change_set import AccessChangeSetRepository
-from roadmaps_api.roles import AUTH_DEFINER_ROLE, OWNER_ROLE
+from roadmaps_api.roles import OWNER_ROLE
 from tests import harness, seeding
 
 HASH_ONE = hashlib.sha256(b"payload-1").digest()
@@ -605,16 +605,16 @@ def test_history_audit_immutability_and_app_refusals(
             assert exc_info.value.diag.message_primary == "history and audit records are immutable"
 
 
-def test_auth_definer_invitation_purge_delete_is_exempt_from_access_triggers(
+def test_a_non_purge_delete_of_an_invitation_still_requires_a_change_set(
     access_env: AccessFixture, worker_admin: psycopg.Connection, worker_database: str
 ) -> None:
     with harness.admin_session(worker_database) as admin:
-        with seeding.access_change_set(admin, access_env.tenant_a, "seed-purge"):
+        with seeding.access_change_set(admin, access_env.tenant_a, "seed-invitation"):
             inv_id = seeding.invitation(
                 admin,
                 access_env.tenant_a,
                 access_env.role_a_viewer,
-                "old@example.org",
+                "pending@example.org",
                 invited_by=access_env.person_a1,
             ).id
         admin.commit()
@@ -628,33 +628,6 @@ def test_auth_definer_invitation_purge_delete_is_exempt_from_access_triggers(
         with pytest.raises(psycopg.errors.RaiseException) as owner_del_exc:
             worker_admin.execute("DELETE FROM public.invitations WHERE id = %s", (inv_id,))
     assert owner_del_exc.value.diag.message_primary == "access write requires an open change set"
-
-    # Simulated STY-110 90-day retention purge running as roadmaps_auth_definer succeeds
-    # without a change set and writes zero change_summaries (D16). Raw SQL: the counts read
-    # inside the transaction it rolls back, which a session on another connection cannot see.
-    with worker_admin.transaction(force_rollback=True):
-        before_summaries = worker_admin.execute(
-            "SELECT count(*) FROM public.change_summaries"
-        ).fetchone()
-        worker_admin.execute(f"GRANT SELECT, DELETE ON public.invitations TO {AUTH_DEFINER_ROLE}")
-        worker_admin.execute(
-            f"CREATE POLICY test_auth_purge ON public.invitations"
-            f" FOR DELETE TO {AUTH_DEFINER_ROLE} USING (true)"
-        )
-        worker_admin.execute(
-            f"CREATE POLICY test_auth_select ON public.invitations"
-            f" FOR SELECT TO {AUTH_DEFINER_ROLE} USING (true)"
-        )
-        worker_admin.execute(f"SET LOCAL ROLE {AUTH_DEFINER_ROLE}".encode())
-        deleted = worker_admin.execute(
-            "DELETE FROM public.invitations WHERE id = %s", (inv_id,)
-        ).rowcount
-        worker_admin.execute("RESET ROLE")
-        after_summaries = worker_admin.execute(
-            "SELECT count(*) FROM public.change_summaries"
-        ).fetchone()
-        assert deleted == 1
-        assert after_summaries == before_summaries
 
 
 def test_the_app_cannot_drop_a_revoker_kind_un_end_a_membership_or_edit_a_terminal_invitation(
@@ -698,6 +671,22 @@ def test_the_app_cannot_drop_a_revoker_kind_un_end_a_membership_or_edit_a_termin
                 {"p": access_env.person_a1, "id": pending_id},
             )
         assert isinstance(rev_exc.value.orig, psycopg.errors.InsufficientPrivilege)
+
+        # A revocation dated before the invitation existed would start the purge's 90 days
+        # early (STY-174), so its CHECK refuses it.
+        with pytest.raises(IntegrityError) as backdated_exc, session.begin_nested():
+            session.execute(
+                text(
+                    "UPDATE public.invitations"
+                    " SET revoked_at = created_at - interval '1 microsecond',"
+                    " revoked_by_person_id = :p, revoked_by_kind = 'person' WHERE id = :id"
+                ),
+                {"p": access_env.person_a1, "id": pending_id},
+            )
+        assert isinstance(backdated_exc.value.orig, psycopg.errors.CheckViolation)
+        assert (
+            backdated_exc.value.orig.diag.constraint_name == "ck_invitations_revoked_after_created"
+        )
 
         # An ended membership is never un-ended: RLS hides it from the update.
         assert (

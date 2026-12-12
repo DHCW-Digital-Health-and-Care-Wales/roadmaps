@@ -1,19 +1,23 @@
-"""S5 & D15: retention purge CLIs (`roadmaps-purge-transactions`, `roadmaps-purge-sessions`).
+"""Retention purge CLIs for transactions, sessions and invitations (STY-106, STY-174).
 
 Verifies fail-closed CLI arguments and `ROADMAPS_*` environment handling, exact retention
 windows (> 1 day past `expires_at` for transactions; > 30 days past ended time for
-sessions), dedicated `roadmaps_purge` login execution, and allow-listed JSON log output.
+sessions; > 90 days past redemption, revocation or expiry for invitations), dedicated
+`roadmaps_purge` login execution, and allow-listed JSON log output.
 """
 
 import subprocess
 import sys
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from pathlib import Path
 
+import psycopg
 import pytest
 from sqlalchemy import select
 
-from roadmaps_api.models import AuthSession, SignInTransaction
+from roadmaps_api.models import AuthSession, ChangeSummary, Invitation, SignInTransaction
+from roadmaps_api.purge import invitations as purge_invitations
 from roadmaps_api.purge import sessions as purge_sessions
 from roadmaps_api.purge import transactions as purge_transactions
 from roadmaps_api.settings import (
@@ -22,8 +26,9 @@ from roadmaps_api.settings import (
     MIGRATION_DATABASE_URL,
     PURGE_DATABASE_URL,
 )
-from tests import harness
+from tests import harness, seeding
 from tests.support import PLANTED, Lines
+from tools.bootstrap_database import libpq_url
 from tools.seed.factories import (
     PersonInput,
     SessionInput,
@@ -37,7 +42,7 @@ from tools.seed.factories import (
 def test_purge_clis_reject_arguments_missing_url_and_unexpected_roadmaps_env_vars(
     lines: Lines,
 ) -> None:
-    for module in (purge_transactions, purge_sessions):
+    for module in (purge_transactions, purge_sessions, purge_invitations):
         assert module.main(["--days", "0"], environ={}) == 2
         [arg_line] = lines.read()
         assert arg_line["message"] == "purge.invalid_args"
@@ -240,7 +245,94 @@ def test_purge_sessions_removes_only_sessions_ended_over_thirty_days_ago(
 
 
 @pytest.mark.usefixtures("database_url")
-@pytest.mark.parametrize("script_name", ["roadmaps-purge-transactions", "roadmaps-purge-sessions"])
+def test_purge_invitations_counts_from_the_first_terminal_event_and_skips_references(
+    worker_database: str, lines: Lines
+) -> None:
+    now = datetime.now(UTC)
+    spent = now - timedelta(days=91)  # Expires only 84 days ago.
+    expired = now - timedelta(days=98)
+    with harness.admin_session(worker_database) as session:
+        tenant = seeding.tenant(session, "alpha").id
+        admin = seeding.person(session, "Admin")[0].id
+        member = seeding.person(session, "Member")[0].id
+        with seeding.access_change_set(session, tenant, "invitations"):
+            role = seeding.role(session, tenant, "Admin").id
+            invite = partial(seeding.invitation, session, tenant, role)
+            invite(
+                f"{PLANTED}@care.example",
+                invited_by=admin,
+                issued_at=spent,
+                redeemed_by=member,
+                raw_token=PLANTED,
+            )
+            invite("revoked@care.example", invited_by=admin, issued_at=spent, revoked_by=admin)
+            invite("expired@care.example", platform_execution_id="bootstrap", issued_at=expired)
+            pending = invite("pending@care.example", invited_by=admin).id
+            recent = invite(
+                "recent@care.example", invited_by=admin, issued_at=now - timedelta(days=96)
+            ).id
+            held = invite(
+                "held@care.example", invited_by=admin, issued_at=expired, redeemed_by=member
+            ).id
+        # Even a consumed transaction still holds its invitation's foreign key.
+        create_sign_in_transaction(
+            session,
+            SignInTransactionInput(
+                raw_state="redeem",
+                raw_cookie_token=PLANTED,
+                nonce="nonce",
+                code_verifier="verifier",
+                purpose="redeem",
+                invitation_id=held,
+                created_at=expired,
+                consumed_at=expired,
+                expires_at=expired + timedelta(minutes=10),
+            ),
+        )
+        session.commit()
+
+    summaries = harness.count_rows(worker_database, ChangeSummary)
+    assert (
+        purge_invitations.main([], environ={PURGE_DATABASE_URL: harness.purge_url(worker_database)})
+        == 0
+    )
+    [done] = lines.read()
+    assert done["message"] == "purge.done"
+    assert done["table"] == "invitations"
+    assert done["deleted_count"] == 3
+    assert harness.count_rows(worker_database, ChangeSummary) == summaries
+    with harness.admin_session(worker_database) as session:
+        assert set(session.scalars(select(Invitation.id))) == {pending, recent, held}
+
+
+@pytest.mark.usefixtures("database_url")
+def test_purge_keeps_invitations_spent_exactly_ninety_days_ago(worker_database: str) -> None:
+    # Read the purge transaction's stable now() before committing the fixtures elsewhere.
+    with psycopg.connect(libpq_url(harness.purge_url(worker_database))) as purge:
+        [(cutoff,)] = purge.execute("SELECT now() - interval '90 days'").fetchall()
+        with harness.admin_session(worker_database) as session:
+            tenant = seeding.tenant(session, "alpha").id
+            admin = seeding.person(session, "Admin")[0].id
+            with seeding.access_change_set(session, tenant, "boundary"):
+                role = seeding.role(session, tenant, "Admin").id
+                invite = partial(seeding.invitation, session, tenant, role, invited_by=admin)
+                exact = invite("exact@care.example", revoked_by=admin, issued_at=cutoff).id
+                invite(
+                    "older@care.example",
+                    revoked_by=admin,
+                    issued_at=cutoff - timedelta(microseconds=1),
+                )
+            session.commit()
+        assert purge.execute("SELECT public.purge_invitations()").fetchone() == (1,)
+    with harness.admin_session(worker_database) as session:
+        assert session.scalars(select(Invitation.id)).all() == [exact]
+
+
+@pytest.mark.usefixtures("database_url")
+@pytest.mark.parametrize(
+    "script_name",
+    ["roadmaps-purge-transactions", "roadmaps-purge-sessions", "roadmaps-purge-invitations"],
+)
 def test_purge_console_scripts_run_and_refuse_unexpected_args(
     worker_database: str, script_name: str
 ) -> None:

@@ -165,7 +165,8 @@ any setting invalid, stops start-up, naming it, as do `ROADMAPS_MIGRATION_DATABA
 (read only by `python -m roadmaps_api.migrate`, Alembic's command line when drafting and,
 until `EPC-028` item 4 retires it, `roadmaps-import-sheets`)
 and `ROADMAPS_PURGE_DATABASE_URL` (read only by the retention purge CLIs
-`roadmaps-purge-transactions` and `roadmaps-purge-sessions`). Every log line is JSON on
+`roadmaps-purge-transactions`, `roadmaps-purge-sessions` and
+`roadmaps-purge-invitations`). Every log line is JSON on
 stdout; only a local API's lines carry an exception's or another library's message.
 
 ## Importing the Google Sheet (temporary)

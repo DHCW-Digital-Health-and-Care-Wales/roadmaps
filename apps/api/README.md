@@ -64,9 +64,9 @@ role and nothing more; its warning names which of the three failed.
 
 The local and hosted `dev` mock sign-in page offers the seeded people and an
 **Invited test account** form. Use a fictitious address such as `alex@team.example`
-and, optionally, a made-up display name. A seeded address keeps its original
-identity and access restrictions. A new address gets a stable test identity
-but grants no membership.
+and, optionally, a made-up display name. An address shown in the picker keeps
+that persona's name, identity and access restrictions. Any other test address
+gets a stable identity but grants no membership.
 Only local tests can skip the picker by adding `email` to the authorisation URL
 returned by the API.
 

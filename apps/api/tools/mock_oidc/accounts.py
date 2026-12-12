@@ -5,6 +5,7 @@ import re
 from typing import Final
 
 from roadmaps_api.identity.providers import LOCAL_MOCK_EMAIL_SUFFIX
+from roadmaps_api.models import DISPLAY_NAME_MAX_LENGTH
 from roadmaps_api.settings import DOMAIN_FORM
 from tools.seed.personas import LOCAL_MOCK_ISSUER, NAMED_PERSONAS, UNINVITED_PERSONA, PersonaSpec
 
@@ -38,7 +39,7 @@ def invited_persona(email: str, display_name: str = "") -> PersonaSpec | None:
     subject = f"local-invited-{hashlib.sha256(email.encode()).hexdigest()}"
     return PersonaSpec(
         key=subject,
-        display_name=display_name.strip() or "Invited member",
+        display_name=display_name[:DISPLAY_NAME_MAX_LENGTH].strip() or "Invited member",
         email=email,
         issuer=LOCAL_MOCK_ISSUER,
         subject=subject,

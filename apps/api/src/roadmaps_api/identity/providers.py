@@ -92,6 +92,7 @@ class ProviderConfig:
     jwks_pin: EndpointPin
     client_id: str
     client_secret: str = field(repr=False)
+    allowed_email_domains: frozenset[str]
     allowed_hd: frozenset[str] | None = None
     require_email_verified: bool = True
     require_https_endpoints: bool = True
@@ -166,7 +167,7 @@ def _local_mock_config(settings: EditorSettings, mock_url: str) -> ProviderConfi
         jwks_pin=mock_pin,
         client_id=LOCAL_MOCK_CLIENT_ID,
         client_secret=LOCAL_MOCK_CLIENT_SECRET,
-        allowed_hd=None,
+        allowed_email_domains=frozenset({f"*{LOCAL_MOCK_EMAIL_SUFFIX}"}),
         require_email_verified=True,
         require_https_endpoints=False,
         extra_auth_params=(),
@@ -185,6 +186,7 @@ def build_provider_configs(settings: EditorSettings) -> dict[OidcProviderId, Pro
             refuse([GOOGLE_CLIENT_SECRET])
         if not settings.google_allowed_hd:
             refuse([GOOGLE_ALLOWED_HD])
+        domains = frozenset(settings.google_allowed_hd)
         configs[OidcProviderId.GOOGLE] = ProviderConfig(
             provider=OidcProviderId.GOOGLE,
             canonical_issuer=GOOGLE_CANONICAL_ISSUER,
@@ -195,7 +197,8 @@ def build_provider_configs(settings: EditorSettings) -> dict[OidcProviderId, Pro
             jwks_pin=EndpointPin(origin=GOOGLE_JWKS_ORIGIN),
             client_id=settings.google_client_id,
             client_secret=settings.google_client_secret,
-            allowed_hd=frozenset(settings.google_allowed_hd),
+            allowed_email_domains=domains,
+            allowed_hd=domains,
             require_email_verified=True,
             require_https_endpoints=True,
             # D10: always pass prompt=select_account to Google on every sign-in start.

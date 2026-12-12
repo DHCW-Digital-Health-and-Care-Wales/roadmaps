@@ -20,6 +20,7 @@ from roadmaps_api.identity.providers import (
     LOCAL_MOCK_CLIENT_SECRET,
     LOCAL_MOCK_ISSUER,
 )
+from roadmaps_api.models import DISPLAY_NAME_MAX_LENGTH
 from roadmaps_api.settings import ENV, SettingsError
 from tests.support import DEV_EDITOR_ORIGIN, DEV_OIDC_ENVIRON
 from tools.hosted_dev import hosted_editor_origin
@@ -138,6 +139,14 @@ def _identity(client: TestClient, location: str) -> dict[str, object]:
 )
 def test_invited_persona_refuses_malformed_or_non_test_addresses(email: str) -> None:
     assert invited_persona(email) is None
+
+
+@pytest.mark.parametrize("extra", ["", "more"])
+def test_invited_persona_bounds_the_name_even_without_the_browser_limit(extra: str) -> None:
+    name = "a" * DISPLAY_NAME_MAX_LENGTH
+    persona = invited_persona("alex@team.example", name + extra)
+    assert persona is not None
+    assert persona.display_name == name
 
 
 def test_invited_form_and_local_shortcut_resolve_the_same_test_identity() -> None:

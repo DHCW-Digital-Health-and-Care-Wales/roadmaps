@@ -203,7 +203,7 @@ class _SignInPage:
     # Hosted, the editor's own callback, the only `redirect_uri` accepted; locally, any.
     callback: str | None
     # Only local E2E may choose a persona or email by GET.
-    serves_persona_shortcut: bool
+    serves_get_shortcuts: bool
     # Hosted, the hash-pinned CSP allowing only the picker's inline `<style>`.
     picker_csp: str | None = None
 
@@ -304,7 +304,7 @@ def _register_authorize_routes(app: FastAPI, state: MockOidcState, page: _SignIn
         query = request.query_params
         if not page.admits_authorize_query(query):
             return _invalid_request()
-        if page.serves_persona_shortcut and ("persona" in query or "email" in query):
+        if page.serves_get_shortcuts and ("persona" in query or "email" in query):
             return _issue_authorize_redirect(state, page, query)
         return page.picker(query)
 
@@ -406,7 +406,7 @@ def create_mock_oidc_app(
             authorization_endpoint=f"{editor_origin}{DEV_OIDC_AUTHORIZE_PATH}",
             form_action=DEV_OIDC_AUTHORIZE_PATH,
             callback=callback_url(editor_origin, OidcProviderId.LOCAL_MOCK),
-            serves_persona_shortcut=False,
+            serves_get_shortcuts=False,
             picker_csp=HOSTED_PICKER_CSP,
         )
         _send_hosted_headers(app)
@@ -415,7 +415,7 @@ def create_mock_oidc_app(
             authorization_endpoint=f"{state.base_url}/authorize",
             form_action="/authorize",
             callback=None,
-            serves_persona_shortcut=True,
+            serves_get_shortcuts=True,
         )
     _register_health_route(app)
     _register_discovery_routes(app, state, page)

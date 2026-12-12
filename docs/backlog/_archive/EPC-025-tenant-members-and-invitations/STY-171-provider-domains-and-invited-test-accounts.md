@@ -52,7 +52,8 @@ isolation, and update the relevant threat-model evidence.
 
 ### Departures
 
-None.
+The local-only flag in STY-110 D12 is now called `serves_get_shortcuts` because
+it governs both persona and email selection. Its scope is unchanged.
 
 ### Contract for dependents
 
@@ -63,24 +64,21 @@ None.
 - On the mock picker, **Invited test account** posts `email` and optional
   `display_name` with the existing OIDC fields. Locally an E2E test can add
   `email` to the authorisation URL. Hosted development always shows the picker.
-  Seeded addresses keep their names and subjects. A new test address gets
+  An address in the picker keeps that persona's name and subject. Other test
+  addresses use up to 256 characters of the supplied name and get
   `local-invited-` followed by the SHA-256 hex digest of its lower-case ASCII
   address. This grants no membership. STY-173 owns redemption.
 
 ### Scenario evidence
 
-- [x] **S1** — `test_auth_providers.py` failed on the old ID list and now checks the
-      complete response for all enablement combinations. `test_identity.py` refuses
-      subdomains. `test_authorisation.py` covers the public route in the role matrix
-      and read-only sweep, and tenant routes in the cross-tenant sweep.
-      `composition.test.ts`, `api-auth-client.test.ts` and `sign-in-page.test.tsx`
-      failed on the new response before the schema and consumers changed. They now
-      cover loading, sign-in choices, retries and reconnect.
-- [x] **S2** — `test_mock_oidc.py` failed before the form and identity resolver
-      existed. A suffix alone admitted malformed addresses. The tests now check
-      signed claims, seeded identities, invalid addresses, escaped redisplay and
-      the hosted callback and shortcut restrictions. The full-stack
-      `sign-in.spec.ts` exercises both forms through the real API.
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                             |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `test_auth_providers.py` checks the whole response for all enablement combinations. `test_identity.py` refuses subdomains. `test_authorisation.py` covers the public route in the role matrix and read-only sweep, and tenant routes in the cross-tenant sweep. `composition.test.ts`, `api-auth-client.test.ts` and `sign-in-page.test.tsx` cover loading, sign-in choices, retries and reconnect. |
+| S2       | `test_mock_oidc.py` checks signed claims, picker personas, invalid addresses, the name limit, escaped fields and the hosted callback and shortcut restrictions. The full-stack `sign-in.spec.ts` exercises both forms through the real API.                                                                                                                                                         |
+
+The provider tests failed on the old ID list and the editor tests failed on
+the new response before the consumers changed. The mock tests failed without
+the form and resolver, with a suffix check alone and without the name limit.
 
 In isolated copies the tests failed when the Google domain comparison admitted
 subdomains, or when the mock skipped its suffix check, seeded lookup, rejection

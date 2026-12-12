@@ -986,6 +986,7 @@ def test_deployed_provider_guard_names_the_setting_enabling_an_unsafe_issuer(
         jwks_pin=pin,
         client_id="c",
         client_secret="s",  # noqa: S106 - synthetic test secret
+        allowed_email_domains=frozenset({"care.example"}),
     )
     with pytest.raises(SettingsError) as exc_info:
         validate_deployed_providers({provider: config})

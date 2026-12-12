@@ -197,7 +197,8 @@ flowchart LR
 
 ## Defects
 
-None.
+- [DEF-069](../defects/DEF-069-the-development-mock-returns-500-for-invalid-form-encoding.md)
+  — the development mock returns 500 for invalid form encoding (`Needs triage`)
 
 ## Related
 

@@ -48,7 +48,8 @@ the PR opened and linked, then hand back with its handoff record current and a
 report on the implementation and reviews. For UI work, require before
 screenshots at the beginning of the delivery session, before implementation
 edits, and matching after captures per
-`.agents/skills/implement-story/references/screenshots.md`. For
+`.agents/skills/implement-story/references/screenshots.md`, which alone sets
+their viewports, themes and languages. For
 a batch, ask for one test-then-fix commit pair per item in one PR. If one item
 grows far beyond the rest, it is delivered separately and reported.
 

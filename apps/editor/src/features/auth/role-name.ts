@@ -6,7 +6,8 @@ import type { TenantMembership } from "@/domain/auth/api-session"
 const SHIPPED_ROLES = ["admin", "product_lead", "viewer"] as const
 type ShippedRole = (typeof SHIPPED_ROLES)[number]
 
-type Role = TenantMembership["role"]
+/** A membership's role, or the one an invitation offers (STY-112 D15). */
+type Role = Pick<TenantMembership["role"], "name" | "systemKey">
 
 function shippedRole({ systemKey }: Role): ShippedRole | undefined {
   return SHIPPED_ROLES.find((each) => each === systemKey)

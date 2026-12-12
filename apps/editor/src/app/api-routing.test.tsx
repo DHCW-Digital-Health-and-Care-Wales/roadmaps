@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { AuthState } from "@/domain/auth/auth-client"
 import {
@@ -14,7 +14,9 @@ import { createInMemoryRoadmapRepository } from "@/features/roadmaps/testing/in-
 import { renderWithProviders } from "@/test/render-with-providers"
 
 import { QueryClient } from "@tanstack/react-query"
+import { createHashHistory } from "@tanstack/react-router"
 
+import { createInvitationTokenStore } from "@/features/auth/invitation-token"
 import { createFakeAuthClient } from "@/features/auth/testing/fake-auth-client"
 import { createAppHeldState } from "@/features/roadmaps/editing/held-state"
 import { DESKTOP_WIDTH } from "@/lib/use-media-query"
@@ -50,12 +52,14 @@ describe("API mode's routes (STY-109 D12, D15)", () => {
     ["/auth/signed-in", "/auth/signed-in"],
     ["/dhcw", "/$tenantSlug/"],
     ["/dhcw/families", "/$tenantSlug/families"],
+    ["/invitations/accept", "/invitations/accept"],
   ])(
     "matches %s to %s: a page of its own beats a tenant (D15)",
     (path, routeId) => {
       const router = createAppRouter({
         auth: createFakeAuthClient(connected, { mode: "api" }),
         heldState: createAppHeldState(new QueryClient()),
+        invitationToken: createInvitationTokenStore(),
       })
       expect(router.matchRoutes(path).at(-1)?.routeId).toBe(routeId)
     },
@@ -464,4 +468,94 @@ describe("API mode, when the session moves the tab (STY-109 D10, D14, D17)", () 
       expect(alert).toHaveAttribute("data-variant", variant)
     },
   )
+})
+
+describe("API mode's invitation page (STY-112 D5, D15, D16)", () => {
+  afterEach(() => {
+    window.history.replaceState(null, "", "/")
+  })
+
+  it("takes the token out of the address on an in-app hash change, before the session check answers", async () => {
+    const invitationToken = createInvitationTokenStore()
+    // A page whose guard waits on nothing, so the first load settles while initializing.
+    window.history.replaceState(null, "", "/#/families")
+    const { router, authClient } = await renderWithProviders({
+      authMode: "api",
+      authState: { status: "initializing" },
+      history: createHashHistory(),
+      invitationToken,
+    })
+
+    act(() => {
+      window.location.hash = "#/invitations/accept?token=secret-token"
+    })
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/invitations/accept")
+    })
+    expect(authClient.getSnapshot().status).toBe("initializing")
+    expect(window.location.href).not.toContain("secret-token")
+    expect(window.location.hash).toBe("#/invitations/accept")
+    expect(router.state.location.href).not.toContain("token")
+    expect(JSON.stringify(window.history.state)).not.toContain("secret-token")
+    expect(invitationToken.read()).toBe("secret-token")
+  })
+
+  it.each([
+    "/invitations/%61ccept",
+    "/Invitations/Accept",
+    "/invitations/accept//",
+  ])(
+    "takes the token out of any spelling the router routes to the page: %s",
+    async (spelling) => {
+      const invitationToken = createInvitationTokenStore()
+      window.history.replaceState(null, "", "/#/families")
+      const { router } = await renderWithProviders({
+        authMode: "api",
+        authState: connected,
+        history: createHashHistory(),
+        invitationToken,
+      })
+
+      act(() => {
+        window.location.hash = `#${spelling}?token=secret-token`
+      })
+
+      await waitFor(() => {
+        expect(invitationToken.read()).toBe("secret-token")
+      })
+      expect(window.location.href).not.toContain("secret-token")
+      expect(router.state.location.href).not.toContain("token")
+    },
+  )
+
+  it("lets go of the token once the tab leaves the page", async () => {
+    const invitationToken = createInvitationTokenStore()
+    invitationToken.hold("held-token")
+    const rendered = await renderWithProviders({
+      authMode: "api",
+      authState: connected,
+      path: "/invitations/accept",
+      invitationToken,
+    })
+
+    await act(() => rendered.router.navigate({ to: "/account" }))
+
+    expect(invitationToken.getSnapshot().status).toBe("absent")
+    expect(invitationToken.read()).toBeNull()
+  })
+
+  it("is no page in Sheets mode, and holds no token there (D16)", async () => {
+    const invitationToken = createInvitationTokenStore()
+    const { router } = await renderWithProviders({
+      path: "/invitations/accept?token=sheets-token",
+      invitationToken,
+    })
+
+    expect(
+      main().getByRole("heading", { level: 1, name: "Page not found" }),
+    ).toBeInTheDocument()
+    expect(router.state.location.href).not.toContain("token")
+    expect(invitationToken.read()).toBeNull()
+  })
 })

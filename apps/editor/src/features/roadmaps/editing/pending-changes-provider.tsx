@@ -134,7 +134,11 @@ function reconcileOnRead(
   })
 }
 
-/** The browser's "Leave site?" question, only while any change is pending (S8). */
+/**
+ * The browser's "Leave site?" question, only while any change is pending (S8). It asks
+ * the registry again as the tab leaves: changes discarded just before leaving, as
+ * accepting an invitation does (STY-112 D12), are gone before this listener is removed.
+ */
 function useLeaveWarning(registry: PendingChangesRegistry) {
   const pending = useSyncExternalStore(
     registry.subscribe,
@@ -143,11 +147,11 @@ function useLeaveWarning(registry: PendingChangesRegistry) {
   useEffect(() => {
     if (!pending) return
     const ask = (event: BeforeUnloadEvent) => {
-      event.preventDefault()
+      if (registry.changedRoadmapCount() > 0) event.preventDefault()
     }
     window.addEventListener("beforeunload", ask)
     return () => {
       window.removeEventListener("beforeunload", ask)
     }
-  }, [pending])
+  }, [pending, registry])
 }

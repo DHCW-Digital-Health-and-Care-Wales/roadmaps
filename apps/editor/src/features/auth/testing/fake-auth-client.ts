@@ -13,6 +13,7 @@ import {
   GOOGLE_PROVIDER,
   createTestApiSession,
 } from "@/domain/auth/testing/test-api-session"
+import { AppError } from "@/lib/errors"
 import { createExternalStore } from "@/lib/external-store"
 
 const ONE_HOUR_MS = 60 * 60 * 1000
@@ -52,7 +53,8 @@ export interface FakeAuthClientOptions {
  * A controllable `AuthClient` for component tests (test code only). Actions are spies
  * that apply the happy-path transition; `setState` reaches every other state. In API mode
  * a `connected` state holds a test session, and the API's own actions are spies that
- * resolve without changing the state.
+ * resolve without changing the state; looking up an invitation finds none until a test
+ * answers it.
  */
 export function createFakeAuthClient(
   initialState: AuthState = { status: "ready" },
@@ -104,5 +106,8 @@ export function createFakeAuthClient(
     extendSession: vi.fn(settled),
     signOut: vi.fn(settled),
     signOutAll: vi.fn(settled),
+    // A token the test hasn't answered for is not found; accepting leaves the page.
+    lookupInvitation: vi.fn(() => Promise.reject(new AppError("not-found"))),
+    redeemInvitation: vi.fn(() => Promise.resolve("redirecting" as const)),
   }
 }

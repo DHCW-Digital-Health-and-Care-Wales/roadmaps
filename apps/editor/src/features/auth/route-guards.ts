@@ -2,6 +2,7 @@ import { notFound, redirect } from "@tanstack/react-router"
 
 import { heldApiSessionOf, isSignedOut } from "@/domain/auth/auth-client"
 
+import { INVITATION_PATH, takeRoutedInvitationToken } from "./invitation-token"
 import { returnPathOf, safeReturnPath, SIGNED_IN_PATH } from "./return-path"
 import { type AppRouteContext, settledAuthState } from "./route-context"
 
@@ -194,4 +195,27 @@ export async function signedInGate({
     // eslint-disable-next-line @typescript-eslint/only-throw-error -- the router's redirect
     throw redirect({ to: "/sign-in" })
   }
+}
+
+/**
+ * An invitation link's page, `/invitations/accept` (STY-112 D5, D15, D16). A token in its
+ * address goes into memory and out of the address by a replacing redirect, before
+ * anything waits, so the address bar holds no token while the session check answers and
+ * the token-bearing address never settles as the router's location; in Sheets mode it is
+ * dropped and the page is no page. Anyone may then see the page, once the check answers.
+ */
+export async function invitationGate({
+  context,
+  location,
+}: Pick<GuardArgs, "context"> & {
+  readonly location: { readonly href: string }
+}): Promise<void> {
+  const taken = takeRoutedInvitationToken(location.href)
+  if (taken) {
+    if (context.auth.mode === "api") context.invitationToken.hold(taken.token)
+    // eslint-disable-next-line @typescript-eslint/only-throw-error -- the router's redirect
+    throw redirect({ to: INVITATION_PATH, replace: true })
+  }
+  requireMode(context, "api")
+  await settledAuthState(context.auth)
 }

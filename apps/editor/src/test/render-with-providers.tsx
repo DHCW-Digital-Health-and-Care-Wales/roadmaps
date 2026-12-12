@@ -36,6 +36,10 @@ import {
   discardOnSignOut,
   type HeldState,
 } from "@/features/roadmaps/editing/held-state"
+import {
+  createInvitationTokenStore,
+  type InvitationTokenStore,
+} from "@/features/auth/invitation-token"
 import type { RoadmapRepositoryFor } from "@/features/roadmaps/roadmap-repository-context"
 import { RoadmapScopeContext } from "@/features/roadmaps/roadmap-scope"
 import {
@@ -71,6 +75,8 @@ export interface RenderWithProvidersOptions extends TestServicesOptions {
   path?: string
   /** Replaces the memory history at `path`, e.g. with `createHashHistory()`. */
   history?: RouterHistory
+  /** The token an invitation link carried in (STY-112 D15). Defaults to none. */
+  invitationToken?: InvitationTokenStore
 }
 
 /** The services a test renders with, and handles on the doubles among them. */
@@ -148,6 +154,7 @@ function createTestServices({
 export async function renderWithProviders({
   path = "/",
   history = createMemoryHistory({ initialEntries: [path] }),
+  invitationToken = createInvitationTokenStore(),
   ...options
 }: RenderWithProvidersOptions = {}): Promise<
   RenderResult &
@@ -157,7 +164,11 @@ export async function renderWithProviders({
 > {
   const { services, ...doubles } = createTestServices(options)
   const router = createAppRouter(
-    { auth: services.authClient, heldState: services.heldState },
+    {
+      auth: services.authClient,
+      heldState: services.heldState,
+      invitationToken,
+    },
     history,
   )
 

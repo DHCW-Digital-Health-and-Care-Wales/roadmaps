@@ -7,24 +7,40 @@ import { DismissibleNotice } from "@/components/layout/dismissible-notice"
 import { textLinkClasses } from "@/components/layout/text-link-classes"
 import { Button } from "@/components/ui/button"
 import type { SignInProvider } from "@/domain/auth/api-session"
+import { apiSessionOf } from "@/domain/auth/auth-client"
 
+import { BackToRoadmaps } from "../components/back-to-roadmaps"
 import { GateCard } from "../components/gate-card"
+import {
+  InvitationEmailMismatch,
+  InvitationUnavailable,
+  ReopenInvitationLink,
+} from "../components/invitation-cards"
+import { ProviderButton } from "../components/provider-button"
 import { safeReturnPath } from "../return-path"
 import type { SignInSearch } from "../route-guards"
 import { useApiAuth, useSignInProviders } from "../use-api-auth"
 import { useAuth } from "../use-auth"
 
 /**
- * What the API's `?error=` says, from a closed lookup (STY-109 D13): a refusal with a
- * page of its own, a sign-in the person cancelled, or, for anything else (an unknown
- * value never echoed), a sign-in that failed.
+ * What the API's `?error=` says, from a closed lookup (STY-109 D13, STY-112 D8, D10): a
+ * refusal with a page of its own, an invitation's sign-in that ended without redeeming
+ * it, a sign-in the person cancelled, or, for anything else (an unknown value never
+ * echoed), a sign-in that failed.
  */
 type SignInOutcome =
   | { readonly kind: "refused"; readonly refusal: Refusal }
+  | { readonly kind: "invitation"; readonly ending: InvitationEnding }
   | { readonly kind: "cancelled" }
   | { readonly kind: "failed" }
 
 type Refusal = "notInvited" | "personDisabled" | "entraRequired"
+
+/**
+ * How a redeeming sign-in ended at the callback: the invitation unusable, another verified
+ * email, or a sign-in cancelled or failed, after which the link must be opened again.
+ */
+type InvitationEnding = "unavailable" | "emailMismatch" | "reopen"
 
 const refusals: Readonly<Record<string, Refusal>> = {
   not_invited: "notInvited",
@@ -32,11 +48,22 @@ const refusals: Readonly<Record<string, Refusal>> = {
   entra_required: "entraRequired",
 }
 
+const invitationEndings: Readonly<Record<string, InvitationEnding>> = {
+  invitation_unavailable: "unavailable",
+  invitation_email_mismatch: "emailMismatch",
+  invitation_sign_in_cancelled: "reopen",
+  invitation_sign_in_failed: "reopen",
+}
+
 function outcomeOf(error: string | undefined): SignInOutcome | null {
   if (error === undefined) return null
   if (error === "sign_in_cancelled") return { kind: "cancelled" }
   const refusal = Object.hasOwn(refusals, error) ? refusals[error] : undefined
-  return refusal ? { kind: "refused", refusal } : { kind: "failed" }
+  if (refusal) return { kind: "refused", refusal }
+  const ending = Object.hasOwn(invitationEndings, error)
+    ? invitationEndings[error]
+    : undefined
+  return ending ? { kind: "invitation", ending } : { kind: "failed" }
 }
 
 export interface SignInPageProps {
@@ -45,17 +72,33 @@ export interface SignInPageProps {
 
 /**
  * API mode's sign-in (STY-109 Design 2B, D11, D13): a centred card with a button for each
- * provider the API enables (STY-123), a refusal's own card, or the card with a calm
- * notice for a sign-in that failed or was cancelled. Signing in, or dismissing the
- * notice, clears `?error=` from the URL.
+ * provider the API enables (STY-123), a refusal's own card, an invitation's card with no
+ * way to sign in (STY-112 D6, D10), or the card with a calm notice for a sign-in that
+ * failed or was cancelled. Signing in, or dismissing the notice, clears `?error=` from
+ * the URL.
  */
 export function SignInPage({ search }: SignInPageProps) {
   const outcome = outcomeOf(search.error)
-  return outcome?.kind === "refused" ? (
-    <RefusalCard refusal={outcome.refusal} search={search} />
-  ) : (
-    <SignInCard outcome={outcome} search={search} />
-  )
+  switch (outcome?.kind) {
+    case "refused":
+      return <RefusalCard refusal={outcome.refusal} search={search} />
+    case "invitation":
+      return <InvitationEndingCard ending={outcome.ending} />
+    default:
+      return <SignInCard outcome={outcome ?? null} search={search} />
+  }
+}
+
+/** An invitation's sign-in ended at the callback without redeeming it (STY-112 D10). */
+function InvitationEndingCard({ ending }: { ending: InvitationEnding }) {
+  switch (ending) {
+    case "unavailable":
+      return <InvitationUnavailable />
+    case "emailMismatch":
+      return <InvitationEmailMismatch />
+    case "reopen":
+      return <ReopenInvitationLink />
+  }
 }
 
 /**
@@ -88,7 +131,7 @@ function clearError(
 }
 
 interface SignInCardProps {
-  outcome: Exclude<SignInOutcome, { kind: "refused" }> | null
+  outcome: Extract<SignInOutcome, { kind: "cancelled" | "failed" }> | null
   search: SignInSearch
 }
 
@@ -141,11 +184,11 @@ function SignInCard({ outcome, search }: SignInCardProps) {
         providers.providers.map(({ id: provider }) => (
           <ProviderButton
             key={provider}
-            provider={provider}
+            label={t(`signIn.withProvider.${provider}`)}
             disabled={busy}
             // No button pressed here started the sign-in under way: each shows it.
             busy={busy && (chosen === undefined || provider === chosen)}
-            onSignIn={() => {
+            onClick={() => {
               setChosen(provider)
               signIn(provider)
             }}
@@ -154,44 +197,8 @@ function SignInCard({ outcome, search }: SignInCardProps) {
       <p className="text-body-xs text-pretty text-muted-foreground">
         {t("signIn.accessNote")}
       </p>
-      <BackToRoadmaps search={search} />
+      <WayBack search={search} />
     </GateCard>
-  )
-}
-
-interface ProviderButtonProps {
-  provider: SignInProvider
-  disabled: boolean
-  /** Shows the sign-in under way. */
-  busy: boolean
-  onSignIn: () => void
-}
-
-/** Sign in with one provider. */
-function ProviderButton({
-  provider,
-  disabled,
-  busy,
-  onSignIn,
-}: ProviderButtonProps) {
-  const { t } = useTranslation()
-  return (
-    <Button
-      className="w-full"
-      disabled={disabled}
-      focusableWhenDisabled
-      aria-busy={busy}
-      onClick={onSignIn}
-    >
-      {busy && (
-        <LoaderCircleIcon
-          data-icon="inline-start"
-          aria-hidden="true"
-          className="animate-spin"
-        />
-      )}
-      {t(`signIn.withProvider.${provider}`)}
-    </Button>
   )
 }
 
@@ -279,17 +286,18 @@ function RefusalCard({ refusal, search }: RefusalCardProps) {
       <p className="text-pretty">{t(`signIn.${refusal}.description`)}</p>
       {refusal === "notInvited" &&
         offered.map(({ id: provider }) => (
-          <Button
+          <ProviderButton
             key={provider}
-            className="w-full"
+            label={
+              offered.length === 1
+                ? t("signIn.tryDifferentAccount")
+                : t(`signIn.withProvider.${provider}`)
+            }
+            busy={false}
             onClick={() => {
               signIn(provider)
             }}
-          >
-            {offered.length === 1
-              ? t("signIn.tryDifferentAccount")
-              : t(`signIn.withProvider.${provider}`)}
-          </Button>
+          />
         ))}
       <p>
         <Link
@@ -300,21 +308,21 @@ function RefusalCard({ refusal, search }: RefusalCardProps) {
           {t("signIn.backToSignIn")}
         </Link>
       </p>
-      <BackToRoadmaps search={search} />
+      <WayBack search={search} />
     </GateCard>
   )
 }
 
-/** Already signed in, a refusal or failure to read leaves a way back (STY-109 D11). */
-function BackToRoadmaps({ search }: { search: SignInSearch }) {
-  const { t } = useTranslation()
+/**
+ * Already signed in, a refusal or failure to read leaves a way back (STY-109 D11): to
+ * the person's roadmaps, or their account with no organisation (STY-112 D16).
+ */
+function WayBack({ search }: { search: SignInSearch }) {
   const { state } = useAuth()
-  if (state.status !== "connected" || search.error === undefined) return null
+  if (!apiSessionOf(state) || search.error === undefined) return null
   return (
     <p>
-      <Link to="/" className={textLinkClasses}>
-        {t("signIn.backToRoadmaps")}
-      </Link>
+      <BackToRoadmaps />
     </p>
   )
 }

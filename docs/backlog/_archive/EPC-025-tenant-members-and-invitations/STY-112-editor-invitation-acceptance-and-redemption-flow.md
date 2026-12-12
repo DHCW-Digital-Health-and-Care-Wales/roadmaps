@@ -1,9 +1,9 @@
 # STY-112: Editor invitation acceptance and redemption flow
 
-- **Status**: Proposed
+- **Status**: Done — invitation links preview, redeem through OIDC and land in the tenant, in English and Welsh
 - **Type**: Feature
 - **Area**: Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E
-- **Epic**: [EPC-025-tenant-members-and-invitations](README.md)
+- **Epic**: [EPC-025-tenant-members-and-invitations](../../EPC-025-tenant-members-and-invitations/README.md)
 - **Depends on**: STY-109 (hard, Done), STY-110 (hard), STY-172 (hard), STY-173 (hard),
   `invitation-acceptance-ux-analysis` (`ux-prototypes` pass, hard — UX settled before
   grilling to `Proposed`; D4)
@@ -17,8 +17,8 @@ Lets an invited colleague (such as a newly invited Product Lead, Viewer or first
 Admin) open their single-use invitation link in the editor, see which organisation and
 person invited them and which role they are being offered, accept the invitation, sign in
 through the API's OIDC flow, and land inside their new tenant. Reads the token from the
-URL fragment, strips it from the address bar immediately so it never lingers in browser
-history or `Referer`, posts it only on explicit acceptance, and handles invalid, expired,
+URL fragment, strips it from the address bar immediately so it never lingers in the
+active session-history entry or `Referer`, posts it only on explicit acceptance, and handles invalid, expired,
 revoked and mismatched-email states clearly in English and Welsh.
 
 ## Scope
@@ -31,7 +31,7 @@ API-mode Playwright E2E test redeeming a mock OIDC invitation end to end.
 
 ## Acceptance criteria
 
-### S1: Fragment token is read, cleared from the URL and previewed before acceptance
+### S1: Fragment token is read, cleared from the URL and previewed before acceptance ✅
 
 **Given** an invitation URL carrying the single-use token in its fragment
 **When** the invited user opens it in API mode
@@ -41,7 +41,7 @@ via `POST` JSON body, and shows the inviting tenant's name, who invited them, th
 offered, and an explicit "Accept and sign in" action
 **And** the invitation is never redeemed merely by opening the link (ADR-018 §Getting in)
 
-### S2: Accepting triggers `purpose=redeem` OIDC sign-in and lands in the tenant
+### S2: Accepting triggers `purpose=redeem` OIDC sign-in and lands in the tenant ✅
 
 **Given** a previewed valid invitation
 **When** the user clicks "Accept and sign in"
@@ -49,7 +49,7 @@ offered, and an explicit "Accept and sign in" action
 and navigates to the provider; upon callback completion, `/me` loads their new membership
 and lands them inside that tenant with their name and tenant in the account menu
 
-### S3: Unavailable invitations and mismatched emails show clear English and Welsh guidance
+### S3: Unavailable invitations and mismatched emails show clear English and Welsh guidance ✅
 
 **Given** an expired, revoked, already-used or malformed token, or a callback refusal
 (including an email-mismatch refusal if `STY-110` Q3 adopts a separate code)
@@ -67,7 +67,7 @@ expected email address or token values shown
 - **D2** (owner, 2026-11-26, `STY-108` D2 and D4): invitation acceptance UX is prototyped
   just-in-time right after `STY-112` is grilled (no longer bundled in `STY-108`). Joining
   a second tenant in the UI is deferred to
-  [EPC-030](../EPC-030-multi-tenant-organisation-switching-and-onboarding-ux/README.md);
+  [EPC-030](../../EPC-030-multi-tenant-organisation-switching-and-onboarding-ux/README.md);
   for now the UI assumes each member joins one tenant (e.g. DHCW) while the API remains
   multi-tenant.
 - **D3** (owner, 2026-11-30, `STY-116` D4 / `ADR-017` _STY-116 amendments_; refines D1):
@@ -99,7 +99,7 @@ Wales as an Admin"`, with no internal jargon).
     email address), so `STY-112` shows a dedicated wrong-account screen instructing the
     user to re-open their original invitation link and sign in with the invited address.
 - **D6** (owner, 2026-12-10,
-  [Outcome](../../analysis/invitation-acceptance-ux-analysis.md#outcome)): selects
+  [Outcome](../../../analysis/invitation-acceptance-ux-analysis.md#outcome)): selects
   **Design `1B`** (`1S1`–`1S4`: structured DHCW summary list `<dl>` inside `GateCard`
   under a single-line `"You've been invited"` heading across all `1S` screens —
   `"Rydych wedi cael gwahoddiad"` in Welsh, amending D5's longer platform-issued
@@ -270,7 +270,92 @@ settledAuthState` so the token-bearing URL never becomes the resolved location a
 ## Out of scope
 
 - Joining a second tenant and multi-tenant landing in the UI:
-  [EPC-030](../EPC-030-multi-tenant-organisation-switching-and-onboarding-ux/README.md)
+  [EPC-030](../../EPC-030-multi-tenant-organisation-switching-and-onboarding-ux/README.md)
   (D2).
 - Creating and revoking invitations (`STY-179`, `STY-113`).
 - Asking for access without an invitation (`STY-094`).
+
+## Delivery
+
+### Departures
+
+- **Where it lives.** The invitation page, its cards, the token store and the shared
+  `ProviderButton` and `BackToRoadmaps` sit in `features/auth/` beside sign-in, since
+  sign-in's callback renders the same cards (D10); a feature of their own would import
+  `features/auth` and be imported by it (agent, routine path).
+- **The token store's third state.** D15's subscribable store reports `absent`, `held`
+  (with the sequence nonce the lookup is keyed by) or `spent`. `spent` is what D14's
+  "clears the in-memory token and transitions directly to `2S1`" needs: an accepting that
+  answers `"unavailable"` forgets the token, and the page shows `2S1` rather than the
+  missing-token card. The snapshot never carries the token; only the lookup's function and
+  Accept read it (agent).
+- **One extractor, two readers.** `takeInvitationToken` reads the fragment without its
+  `#` in `main.tsx` and the router location's `href` in the route's `beforeLoad`; both are
+  `/invitations/accept?token=…`, its path matched in any case, as the router matches it; the `beforeLoad` takes the token from the query of whatever spelling the router routed there (an encoded letter, a doubled slash) without matching the path again (`takeRoutedInvitationToken`).
+  A token in an invitation address leaves it in Sheets mode too, but is held only in API
+  mode, before the route answers `notFound()` (agent).
+- **The lookup query.** Beside D15's `gcTime: 0`, it has `staleTime: Infinity`, so a
+  reconnecting network does not look the invitation up again after the default minute;
+  Try again and a new link still do. Try again keeps its card, busy and focused, until
+  both the lookup and the providers answer (agent).
+- **An attempt let go.** Accepting passes an `AbortSignal` the preview aborts as it
+  unmounts, when the page is left or a new link replaces the token: the adapter then
+  neither discards held work nor leaves, and a late `"unavailable"` no longer spends the
+  token that replaced it (agent, review).
+- **Wrapping buttons beyond D13.** The not-invited refusal's "Try a different account"
+  buttons use `ProviderButton` too, so they wrap in Welsh as sign-in's do (agent).
+- **Copy settled in delivery** (agent, `copywriter`): `1S2`'s callout reads "Already
+  signed in as {name} in this browser" (D12's wording in its title); the missing-token and
+  cancelled or failed redemption card reads "This page can't keep your invitation after a
+  refresh or once you leave it. Open the link from your message again to accept it."; a
+  sign-in that couldn't start shows "Couldn't start sign-in"; and the discard question is
+  "Discard unpublished changes?" with "Discard changes and accept". Welsh is machine-assisted and
+  listed in the PR's Copy section for the launch read (ADR-008).
+- **`ADR-018` and `TM-31` / `RR-12`.** Both already recorded D15's pre-JS
+  global/synced-history residual, bounded by single-use consumption and `TM-33`, when
+  this story was grilled; delivery checked them against the build and left them
+  unchanged (agent).
+- **Test order.** The adapter's invitation tests, the token store's and the leave
+  warning's re-check were written first and failed before the code. The route's
+  pre-`await` ordering test was written with the route and shown red by moving
+  `await settledAuthState` above the extractor. Review's abandoned-attempt, replaced-link
+  and Try again tests failed before their fixes (agent).
+
+### Contract for dependents
+
+- **The link (`STY-179`, `STY-113`).** An invitation link is the editor's address with
+  the fragment `#/invitations/accept?token=<token>` (`INVITATION_PATH`,
+  `features/auth/invitation-token.ts`); encode the token with `encodeURIComponent`. The
+  page refuses a sign-in's return to it (`REFUSED_PATHNAMES`, in any case).
+- **The port.** `ApiAuthClient.lookupInvitation(token, { signal })` resolves to
+  `InvitationPreview` (`domain/auth/invitation.ts`: tenant slug and `LocalisedText` name,
+  `invitedBy` `null` for a platform job's, role `{ name, systemKey }`, provider, expiry in
+  epoch ms) and rejects with `AppError` (`not-found` for any unusable or malformed token,
+  never sent). `redeemInvitation({ provider, token, returnPath, beforeLeave, signal })` resolves
+  to `"redirecting" | "unavailable"` and rejects with `AppError`, or with its signal's reason once aborted; neither touches
+  `AuthState`. The fake auth client's lookup rejects `not-found` until a test answers it.
+- **Shared UI (`STY-178`, `STY-179`, `STY-113`).** `ProviderButton` (`label`, `disabled`,
+  `busy`, `onClick`) is the full-width wrapping sign-in button. `BackToRoadmaps` is the
+  signed-in way back: "Back to roadmaps" with a membership, "Go to your account" without.
+  `roleName` and `roleSummary` take any `{ name, systemKey }`. The catalogues' `invitation.*`
+  keys hold this story's copy, and `account.roles.viewer.summary` now ends "including
+  unpublished roadmaps".
+- **Routing.** `AppRouteContext` carries `invitationToken`; `main.tsx` creates the store
+  and `renderWithProviders` takes one (`invitationToken`).
+- **Leaving with changes.** `useLeaveWarning` asks the registry again inside its
+  `beforeunload` listener, so held work discarded just before a `window.location.assign`
+  never prompts.
+- **E2E.** `FakeApi.invite()` holds one pending invitation for its lookup under
+  `INVITATION_TOKEN`; any other token is `invitation.unavailable`. It refuses a redeeming sign-in as a violation: that runs against the real API. `full-stack/invitation-redemption.spec.ts` issues a fresh
+  `*.example` invitation from Iwan's session (`invite`), a pattern `STY-179` can reuse.
+
+### Scenario evidence
+
+| Scenario                      | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1, token out of the address  | `invitation-token.test.ts` (extractor and store); `api-routing.test.tsx` (`takes the token out of the address on an in-app hash change, before the session check answers`, red with the `await` moved above the extractor; `takes the token out of any spelling the router routes to the page`; `lets go of the token once the tab leaves the page`; `is no page in Sheets mode, and holds no token there (D16)`); `tests/e2e/full-stack/invitation-redemption.spec.ts` (first load through `main.tsx`: URL, `history.state`, `sessionStorage`, `localStorage` and console free of the token) |
+| S1, preview                   | `api-auth-client.test.ts` (`looking up an invitation`); `invitation-accept-page.test.tsx` (`an invitation's preview`, `an invitation opened while signed in`, `the invitation's token, in memory alone`); `tests/e2e/api/accessibility.spec.ts` (preview signed in, both themes)                                                                                                                                                                                                                                                                                                              |
+| S1, never redeemed by opening | `invitation-accept-page.test.tsx` (`redeemInvitation` called only on Accept)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| S2                            | `api-auth-client.test.ts` (`accepting an invitation`: body, `beforeLeave` before `navigate`, unavailable codes, transient failures, unsafe addresses and an attempt let go never leaving); `invitation-accept-page.test.tsx` (`accepting an invitation`, its discard question included); `pending-changes-provider.test.tsx` (red before the re-check); `tests/e2e/full-stack/invitation-redemption.spec.ts` (Iwan invites, a fresh context redeems through the mock picker and lands in `/#/cwm-aur/` with the new name and organisation in the Account menu)                                |
+| S3                            | `invitation-accept-page.test.tsx` (`an invitation that can't be previewed`: `2S1`, `2S3`, provider not enabled, missing token); `sign-in-page.test.tsx` (`an invitation's sign-in, ended at the callback`, Welsh included; `the way back for someone signed in with no organisation`); `tests/e2e/api/accessibility.spec.ts` (`2S1`, `2S2`, both themes)                                                                                                                                                                                                                                      |
+| D13                           | `tests/e2e/api/invitation.spec.ts` (`the Welsh button wraps within a 375px screen, unclipped`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |

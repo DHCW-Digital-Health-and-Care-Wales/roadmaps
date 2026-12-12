@@ -310,6 +310,69 @@ export const en = {
       account: "Go to your account",
     },
   },
+  /** Opening an invitation link and accepting it (STY-112 Designs 1B and 2B, D5–D16). */
+  invitation: {
+    title: "You've been invited",
+    checking: "Checking your invitation…",
+    organisation: "Organisation",
+    invitedBy: "Invited by",
+    role: "Role",
+    expires: "Expires",
+    acceptWith: {
+      google: "Accept and sign in with Google",
+      entra: "Accept and sign in with Microsoft",
+      local_mock: "Accept and sign in with the test provider",
+    } satisfies Record<IdentityProvider, string>,
+    emailHint: "You'll need to sign in with the invited email address.",
+    /** Someone is already signed in in this browser (D12, D16). */
+    signedIn: {
+      title: "Already signed in as {{name}} in this browser",
+      description:
+        "Only accept if this invitation is for you. Accepting starts a fresh sign-in for the invited email address.",
+    },
+    /** Accepting couldn't start the sign-in; the invitation is still held (D14). */
+    acceptFailed: {
+      title: "Couldn't start sign-in",
+      description: "Check your internet connection and try again.",
+    },
+    /** Accepting with unpublished changes in the tab (D12). */
+    discardQuestion: {
+      title: "Discard unpublished changes?",
+      description:
+        "Accepting this invitation signs you in again in this browser.",
+      discards_one:
+        "{{count, number}} roadmap has unpublished changes in this tab. They'll be discarded, and this can't be undone.",
+      discards_other:
+        "{{count, number}} roadmaps have unpublished changes in this tab. They'll be discarded, and this can't be undone.",
+      confirm: "Discard changes and accept",
+    },
+    /** Any token but a valid pending invitation's, or the API's callback refusing it (D6). */
+    unavailable: {
+      title: "This invitation link can't be used",
+      description:
+        "The link may have expired, been cancelled or already been used. Ask whoever sent you the link to send a new one.",
+    },
+    /** The callback found a verified email other than the invited one (D6). */
+    emailMismatch: {
+      title: "That account doesn't match this invitation",
+      stepsTitle: "To accept your invitation",
+      openLink:
+        "Open the original invitation link from the message you were sent.",
+      signInInvited: "Sign in with the account for the invited email address.",
+    },
+    /** The lookup, or the providers beside it, couldn't be read (D11). */
+    lookupFailed: {
+      title: "Couldn't check your invitation",
+      description:
+        "Check your internet connection and try again. If it keeps happening, contact Digital Health and Care Wales support.",
+    },
+    /** No token in memory: a refresh, a direct visit, or a sign-in that didn't finish (D10, D11). */
+    reopen: {
+      title: "Open your invitation link again",
+      description:
+        "This page can't keep your invitation after a refresh or once you leave it. Open the link from your message again to accept it.",
+    },
+  },
   /** The Account page (STY-109, Design 3B). */
   account: {
     title: "Account",
@@ -335,7 +398,7 @@ export const en = {
       viewer: {
         name: "Viewer",
         summary:
-          "View all your organisation's roadmaps, including unpublished changes.",
+          "View all your organisation's roadmaps, including unpublished roadmaps.",
       },
     },
     signInMethods: "Sign-in methods",

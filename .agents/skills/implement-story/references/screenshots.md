@@ -39,11 +39,12 @@ capture, call `useTheme(page, "dark")` from `apps/editor/tests/e2e/fixtures/look
 navigating: the app is light until the user chooses dark (ADR-005), so
 `colorScheme: "dark"` alone captures the light theme.
 
-Capture each state once in the base: desktop (1280 px), light, English. Each
-further capture differs from the base in one axis. For each screen (page, panel
-or dialog) whose layout or styling changed, add phone (375 px) and dark of its
-main state, and of another state only where its layout or colour could break
-differently. Capture Welsh (`cy`) only when the record or the owner asks for
+Capture each state once in the base: desktop (1280 px), light, English; a state
+that exists only at phone width has 375 px as its base. Each further capture
+differs from its base in one axis. For each screen (page, panel or dialog) the
+change built, or whose layout or styling it changed, add the main state at phone
+(375 px) and, where the app has a dark theme, in dark; add those for another
+state only where its layout or colour could break differently. Capture Welsh (`cy`) only when the record or the owner asks for
 Welsh screenshots; a record asking that states work in Welsh asks for tests, not
 captures.
 For `apps/public-site/`, build and preview the fixture data instead

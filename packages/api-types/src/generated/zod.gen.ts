@@ -3,6 +3,14 @@
 import * as z from 'zod/mini';
 
 /**
+ * AssignableMemberResponse
+ */
+export const zAssignableMemberResponse = z.object({
+    displayName: z.string(),
+    personId: z.uuid()
+});
+
+/**
  * ChangeRoleRequest
  *
  * The tenant's role to move the member to.
@@ -381,6 +389,28 @@ export const zPermission = z.enum([
 export const zRevokedInvitationResponse = z.object({
     id: z.uuid(),
     revokedAt: z.iso.datetime()
+});
+
+/**
+ * RoadmapAssignmentResponse
+ */
+export const zRoadmapAssignmentResponse = z.object({
+    displayName: z.string(),
+    personId: z.uuid(),
+    roadmapId: z.uuid()
+});
+
+/**
+ * RoadmapAssignmentsResponse
+ *
+ * Assignments by roadmap slug, then both lists by trimmed, folded name and person id.
+ *
+ * `assignableMembers` includes already assigned members. It is null unless the caller
+ * holds `assignments:manage` or `roadmaps:edit`.
+ */
+export const zRoadmapAssignmentsResponse = z.object({
+    assignableMembers: z.nullable(z.array(zAssignableMemberResponse)),
+    assignments: z.array(zRoadmapAssignmentResponse)
 });
 
 /**
@@ -1143,6 +1173,15 @@ export const zListOrganisationsApiV1TenantsTenantSlugOrganisationsGetPath = z.ob
  * Successful Response
  */
 export const zListOrganisationsApiV1TenantsTenantSlugOrganisationsGetResponse = zOrganisationsResponse;
+
+export const zListRoadmapAssignmentsApiV1TenantsTenantSlugRoadmapAssignmentsGetPath = z.object({
+    tenantSlug: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zListRoadmapAssignmentsApiV1TenantsTenantSlugRoadmapAssignmentsGetResponse = zRoadmapAssignmentsResponse;
 
 export const zListRoadmapsApiV1TenantsTenantSlugRoadmapsGetPath = z.object({
     tenantSlug: z.string()

@@ -4,12 +4,27 @@ Written inside the tenant's open `'access'` change set, whose triggers guard and
 summarise each write. Never ends a transaction (ADR-017 _Layering_).
 """
 
+from dataclasses import dataclass
+from typing import Final
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, exists, func, insert, select, update
+from sqlalchemy import ColumnElement, Select, exists, func, insert, select, update
 from sqlalchemy.orm import Session
 
-from roadmaps_api.models import RoadmapAssignment
+from roadmaps_api.models import Membership, Person, Roadmap, RoadmapAssignment, RolePermission
+
+_MEMBER_ORDER: Final = (func.lower(func.btrim(Person.display_name)), Person.id)
+
+
+@dataclass(frozen=True, slots=True)
+class AssignableMember:
+    person_id: UUID
+    display_name: str
+
+
+@dataclass(frozen=True, slots=True)
+class ReadAssignment(AssignableMember):
+    roadmap_id: UUID
 
 
 class RoadmapAssignmentRepository:
@@ -18,6 +33,57 @@ class RoadmapAssignmentRepository:
     def __init__(self, session: Session, tenant_id: UUID) -> None:
         self._session = session
         self._tenant_id = tenant_id
+
+    def _eligible_person_ids(self, edit_permission: str) -> Select[UUID]:
+        """Active members whose role grants the edit permission (STY-167 D7, D8).
+
+        For both lists and STY-167's assignment writes. A person's disabled status is
+        private to member managers and must never affect eligibility.
+        """
+        return (
+            select(Membership.person_id)
+            .join(
+                RolePermission,
+                (RolePermission.tenant_id == Membership.tenant_id)
+                & (RolePermission.role_id == Membership.role_id),
+            )
+            .where(
+                Membership.tenant_id == self._tenant_id,
+                Membership.ended_at.is_(None),
+                RolePermission.permission == edit_permission,
+            )
+        )
+
+    def list_assignments(self, *, edit_permission: str) -> list[ReadAssignment]:
+        """Current assignments on non-retired roadmaps, restricted to eligible members."""
+        statement = (
+            select(RoadmapAssignment.roadmap_id, Person.id, Person.display_name)
+            .join_from(RoadmapAssignment, Roadmap)
+            .join(Person, Person.id == RoadmapAssignment.person_id)
+            .where(
+                RoadmapAssignment.tenant_id == self._tenant_id,
+                RoadmapAssignment.ended_at.is_(None),
+                Roadmap.retired_at.is_(None),
+                Person.id.in_(self._eligible_person_ids(edit_permission)),
+            )
+            .order_by(Roadmap.slug, *_MEMBER_ORDER)
+        )
+        return [
+            ReadAssignment(roadmap_id=roadmap_id, person_id=person_id, display_name=name)
+            for roadmap_id, person_id, name in self._session.execute(statement)
+        ]
+
+    def assignable_members(self, *, edit_permission: str) -> list[AssignableMember]:
+        """All eligible members, whether assigned or not."""
+        statement = (
+            select(Person.id, Person.display_name)
+            .where(Person.id.in_(self._eligible_person_ids(edit_permission)))
+            .order_by(*_MEMBER_ORDER)
+        )
+        return [
+            AssignableMember(person_id=person_id, display_name=name)
+            for person_id, name in self._session.execute(statement)
+        ]
 
     def assign(self, *, roadmap_id: UUID, person_id: UUID) -> RoadmapAssignment:
         """Inserts an active assignment of the person to the roadmap.

@@ -10,6 +10,7 @@ from roadmaps_api.routes import (
     invitations,
     lists,
     members,
+    roadmap_assignments,
     roadmaps,
     tags,
 )
@@ -21,5 +22,6 @@ router.include_router(lists.router, prefix="/tenants/{tenantSlug}")
 router.include_router(families.router, prefix="/tenants/{tenantSlug}")
 router.include_router(tags.router, prefix="/tenants/{tenantSlug}")
 router.include_router(roadmaps.router, prefix="/tenants/{tenantSlug}")
+router.include_router(roadmap_assignments.router, prefix="/tenants/{tenantSlug}")
 router.include_router(invitations.router, prefix="/tenants/{tenantSlug}")
 router.include_router(members.router, prefix="/tenants/{tenantSlug}")

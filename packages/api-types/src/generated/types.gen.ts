@@ -5,6 +5,20 @@ export type ClientOptions = {
 };
 
 /**
+ * AssignableMemberResponse
+ */
+export type AssignableMemberResponse = {
+    /**
+     * Displayname
+     */
+    displayName: string;
+    /**
+     * Personid
+     */
+    personId: string;
+};
+
+/**
  * AuthProviderResponse
  */
 export type AuthProviderResponse = {
@@ -678,6 +692,43 @@ export type RevokedInvitationResponse = {
      * Revokedat
      */
     revokedAt: string;
+};
+
+/**
+ * RoadmapAssignmentResponse
+ */
+export type RoadmapAssignmentResponse = {
+    /**
+     * Displayname
+     */
+    displayName: string;
+    /**
+     * Personid
+     */
+    personId: string;
+    /**
+     * Roadmapid
+     */
+    roadmapId: string;
+};
+
+/**
+ * RoadmapAssignmentsResponse
+ *
+ * Assignments by roadmap slug, then both lists by trimmed, folded name and person id.
+ *
+ * `assignableMembers` includes already assigned members. It is null unless the caller
+ * holds `assignments:manage` or `roadmaps:edit`.
+ */
+export type RoadmapAssignmentsResponse = {
+    /**
+     * Assignablemembers
+     */
+    assignableMembers: Array<AssignableMemberResponse> | null;
+    /**
+     * Assignments
+     */
+    assignments: Array<RoadmapAssignmentResponse>;
 };
 
 /**
@@ -1913,6 +1964,24 @@ export type ListOrganisationsApiV1TenantsTenantSlugOrganisationsGetResponses = {
 };
 
 export type ListOrganisationsApiV1TenantsTenantSlugOrganisationsGetResponse = ListOrganisationsApiV1TenantsTenantSlugOrganisationsGetResponses[keyof ListOrganisationsApiV1TenantsTenantSlugOrganisationsGetResponses];
+
+export type ListRoadmapAssignmentsApiV1TenantsTenantSlugRoadmapAssignmentsGetData = {
+    body?: never;
+    path: {
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/roadmap-assignments';
+};
+
+export type ListRoadmapAssignmentsApiV1TenantsTenantSlugRoadmapAssignmentsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: RoadmapAssignmentsResponse;
+};
+
+export type ListRoadmapAssignmentsApiV1TenantsTenantSlugRoadmapAssignmentsGetResponse = ListRoadmapAssignmentsApiV1TenantsTenantSlugRoadmapAssignmentsGetResponses[keyof ListRoadmapAssignmentsApiV1TenantsTenantSlugRoadmapAssignmentsGetResponses];
 
 export type ListRoadmapsApiV1TenantsTenantSlugRoadmapsGetData = {
     body?: never;

@@ -2,9 +2,9 @@
 
 - **Status**: Active — `STY-115`–`STY-116`, `STY-127`–`STY-128`, `STY-130`–`STY-132`,
   `STY-135`–`STY-137`, `STY-140`–`STY-141`, `STY-143`–`STY-148`, `STY-153`, `STY-154`,
-  `STY-166`, `STY-175`, `CHO-076` and `CHO-077` done; `STY-177`, `STY-167` and
-  `CHO-101` Proposed; `CHO-074` stays Placeholder
-- **Progress**: 22 of 24 terminal; next selectable: `STY-177` and `CHO-101`.
+  `STY-166`, `STY-175`, `STY-177`, `CHO-076` and `CHO-077` done. `STY-167` and
+  `CHO-101` are Proposed. `CHO-074` stays Placeholder.
+- **Progress**: 23 of 24 terminal. `STY-167` and `CHO-101` are next selectable.
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -98,7 +98,7 @@ _Post-parity `EPC-026` stories opened for access and assignments (`STY-166` open
 - **`STY-175` (roadmap write guards; done)**: `role_id`-checked `FOR SHARE` locking on active
   `memberships`/`roadmap_assignments` in all five roadmap edit/publish write paths plus
   `POST /roadmaps` (leaving `'lists'` writes to `CHO-101`).
-- **`STY-177` (assignment reads)**: tenant-wide active
+- **`STY-177` (assignment reads, done)**: tenant-wide active
   assignments read (`GET /api/v1/tenants/{tenantSlug}/roadmap-assignments` in one
   snapshot, leaving `GET /roadmaps` unchanged) returning flat `assignments` and
   required-nullable `assignableMembers` (`roadmaps:edit`, ignoring `disabled_at`).
@@ -161,7 +161,7 @@ authorisation and error-envelope contracts of
 | [STY-148](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-148-atomic-save-and-publish-and-republish-if-published-api.md)                         | Atomic save-and-publish and republish-if-published API                                   | API + Infrastructure | `STY-141`, `STY-154`               | ✅    |
 | [STY-166](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-166-cross-person-scratch-deletion-and-access-change-race-guard.md)                     | Delete scratches only where edit access has ended                                        | API                  | STY-127, STY-143, STY-153          | ✅    |
 | [STY-175](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-175-guard-roadmap-writes-against-access-changes.md)                                    | Guard roadmap writes against concurrent access changes                                   | API                  | STY-166                            | ✅    |
-| [STY-177](STY-177-roadmap-assignments-and-candidates-read.md)                                                                                             | Read roadmap assignments and eligible leads                                              | API + Infrastructure | STY-127, STY-137                   |       |
+| [STY-177](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-177-roadmap-assignments-and-candidates-read.md)                                        | Read roadmap assignments and eligible leads                                              | API + Infrastructure | STY-127, STY-137                   | ✅    |
 | [STY-167](STY-167-roadmap-assignments-api.md)                                                                                                             | Assign and unassign roadmap leads                                                        | API + Infrastructure | STY-110, STY-166, STY-175, STY-177 |       |
 
 Follow-up chores:

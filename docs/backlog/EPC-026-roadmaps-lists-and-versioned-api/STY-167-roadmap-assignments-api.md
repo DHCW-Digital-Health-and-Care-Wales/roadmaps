@@ -177,9 +177,10 @@ and cross-tenant sweep)
     directly, as `is_assigned` does, tested against an ended row) and `'access'` triggers;
     `0005_roadmaps.py` grants `UPDATE` on `roadmaps` (supporting
     `RoadmapsRepository.lock_active` `FOR SHARE`).
-  - `apps/api/src/roadmaps_api/repositories/roadmap_assignments.py` already provides
-    `assign`, `is_assigned` and `assigned_roadmap_ids`; it needs list, assignable-member,
-    shared SQL eligibility and soft-end (`ended_at`) methods.
+  - `apps/api/src/roadmaps_api/repositories/roadmap_assignments.py` provided
+    `assign`, `is_assigned` and `assigned_roadmap_ids`. `STY-177` added both reads and
+    `_eligible_person_ids` for D8. Reuse that select for the target check and add a
+    single-assignment soft-end (`ended_at`) beside `STY-111`'s `end_all`.
   - `apps/api/src/roadmaps_api/routes/roadmaps.py` (`_roadmap()`) is shared across six
     endpoints (`GET/POST /roadmaps`, `publish`, `unpublish`, `save`, `save-and-publish`),
     and assignment writes raise the `'access'` revision rather than the roadmap's

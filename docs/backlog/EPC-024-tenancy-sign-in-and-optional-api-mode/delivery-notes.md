@@ -53,7 +53,7 @@ CREATE ON SCHEMA public FROM <definer>` before commit. If `roadmaps_owner` itsel
   purge `DELETE`).
 - **Retention purge runner (`STY-106`)**: `roadmaps_api.purge.runner.run_purge` is the
   shared zero-arg, fail-closed runner for retention CLIs (`roadmaps-purge-transactions`,
-  `roadmaps-purge-sessions`; reuse for `STY-174`'s `roadmaps-purge-invitations`).
+  `roadmaps-purge-sessions`, `roadmaps-purge-invitations`); reuse it for any new one.
   `ROADMAPS_PURGE_DATABASE_URL` is refused by the API's `load_settings()`.
 - **`sessions.identity_id` uses `ON DELETE RESTRICT` (`STY-106`)**: future identity
   unlinking (`EPC-028`) must account for `fk_sessions_identity_id_identities` rather than

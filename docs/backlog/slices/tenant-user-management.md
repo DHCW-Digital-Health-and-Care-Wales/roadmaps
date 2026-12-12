@@ -4,7 +4,7 @@
   roles, and assign Product Leads to roadmaps (with assigned Product Leads able to add
   co-leads and unassign themselves, and every member able to see who leads each roadmap),
   with cohesive editor UX and atomic cleanup of ending access and scratches.
-- **Status**: Active — both prototypes settled. 4 of 20 stories delivered (owner split, 2026-12-12).
+- **Status**: Active — both prototypes settled. 5 of 20 stories delivered (owner split, 2026-12-12).
 - **Spans**:
   [EPC-025](../EPC-025-tenant-members-and-invitations/README.md),
   [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
@@ -64,7 +64,7 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 | 2    | [EPC-025](../EPC-025-tenant-members-and-invitations/README.md)    | [STY-110](../_archive/EPC-025-tenant-members-and-invitations/STY-110-invitation-create-list-revoke-lookup-and-oidc-redemption-api.md) | Tenant invitation administration API                      |
 | 3    | [EPC-025](../EPC-025-tenant-members-and-invitations/README.md)    | [STY-172](../_archive/EPC-025-tenant-members-and-invitations/STY-172-public-invitation-lookup.md)                                     | Preview an invitation without redeeming it                |
 | 4    | [EPC-025](../EPC-025-tenant-members-and-invitations/README.md)    | [STY-173](../_archive/EPC-025-tenant-members-and-invitations/STY-173-atomic-oidc-invitation-redemption.md)                            | Redeem an invitation through OIDC                         |
-| 5    | [EPC-025](../EPC-025-tenant-members-and-invitations/README.md)    | [STY-174](../EPC-025-tenant-members-and-invitations/STY-174-purge-spent-and-expired-invitations.md)                                   | Purge spent and expired invitations after 90 days         |
+| 5    | [EPC-025](../EPC-025-tenant-members-and-invitations/README.md)    | [STY-174](../_archive/EPC-025-tenant-members-and-invitations/STY-174-purge-spent-and-expired-invitations.md)                          | Purge spent and expired invitations after 90 days         |
 | 6    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-166](../EPC-026-roadmaps-lists-and-versioned-api/STY-166-cross-person-scratch-deletion-and-access-change-race-guard.md)          | Delete scratches only where edit access has ended         |
 | 7    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-175](../EPC-026-roadmaps-lists-and-versioned-api/STY-175-guard-roadmap-writes-against-access-changes.md)                         | Guard roadmap writes against concurrent access changes    |
 | 8    | [EPC-025](../EPC-025-tenant-members-and-invitations/README.md)    | [STY-176](../EPC-025-tenant-members-and-invitations/STY-176-tenant-member-and-role-reads.md)                                          | Read tenant members and available roles                   |

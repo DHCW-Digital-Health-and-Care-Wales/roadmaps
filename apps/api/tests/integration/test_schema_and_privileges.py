@@ -356,6 +356,7 @@ EXPECTED_SITE_READER_COLUMN_PRIVILEGES: dict[tuple[str, str], frozenset[str]] = 
 
 EXPECTED_AUTH_DEFINER_PRIVILEGES: dict[str, frozenset[str]] = {
     "platform_audit_log": frozenset({"INSERT"}),
+    "invitations": frozenset({"DELETE"}),
     "people": frozenset({"SELECT"}),
     "identities": frozenset({"SELECT"}),
     "sessions": frozenset({"SELECT", "INSERT", "UPDATE", "DELETE"}),
@@ -363,7 +364,7 @@ EXPECTED_AUTH_DEFINER_PRIVILEGES: dict[str, frozenset[str]] = {
 }
 
 EXPECTED_AUTH_DEFINER_COLUMN_PRIVILEGES: dict[tuple[str, str], frozenset[str]] = {
-    # Lookup and redemption share the valid-pending reads. Only redemption uses id and email.
+    # Purge reuses id and the terminal timestamps. Only redemption reads email.
     ("invitations", "SELECT"): frozenset(
         {
             "id",
@@ -520,6 +521,7 @@ PURGE_CALLABLE_AUTH_ROUTINES = frozenset(
     {
         "purge_expired_sign_in_transactions()",
         "purge_ended_sessions()",
+        "purge_invitations()",
     }
 )
 
@@ -847,6 +849,9 @@ def test_exact_privileges_and_definer_bounds_after_migration(
     # Platform definer and platform/purge caller roles hold zero table grants.
     for role in (PLATFORM_DEFINER_ROLE, PLATFORM_ROLE, PURGE_ROLE):
         assert _table_privileges(worker_admin, role) == {}, f"{role} has unexpected table grants"
+        assert _column_privileges(worker_admin, role, {}) == {}, (
+            f"{role} has unexpected column grants"
+        )
 
     expected_history_definer_oids, expected_auth_definer_oids = _assert_public_routines(
         worker_admin
@@ -898,6 +903,7 @@ def test_exact_privileges_and_definer_bounds_after_migration(
         (AUTH_DEFINER_ROLE, "identities", "INSERT"),
         (AUTH_DEFINER_ROLE, "identities", "SELECT"),
         (AUTH_DEFINER_ROLE, "identities", "UPDATE"),
+        (AUTH_DEFINER_ROLE, "invitations", "DELETE"),
         (AUTH_DEFINER_ROLE, "invitations", "SELECT"),
         (AUTH_DEFINER_ROLE, "invitations", "UPDATE"),
         (AUTH_DEFINER_ROLE, "memberships", "INSERT"),
@@ -960,6 +966,8 @@ def test_platform_and_purge_logins_have_no_direct_table_or_app_routine_access(
                 "SELECT 1 FROM public.tenants",
                 "SELECT 1 FROM public.roles",
                 "SELECT 1 FROM public.platform_audit_log",
+                "SELECT 1 FROM public.invitations",
+                "DELETE FROM public.invitations",
                 "SELECT 1 FROM public.sessions",
                 "SELECT 1 FROM public.sign_in_transactions",
                 (
@@ -984,6 +992,7 @@ def test_platform_and_purge_logins_have_no_direct_table_or_app_routine_access(
             for stmt in (
                 "SELECT public.purge_expired_sign_in_transactions()",
                 "SELECT public.purge_ended_sessions()",
+                "SELECT public.purge_invitations()",
                 "SELECT 1 FROM public.sessions",
                 "SELECT 1 FROM public.sign_in_transactions",
             ):

@@ -19,6 +19,7 @@ dependencies = [
 [project.scripts]
 roadmaps-purge-transactions = "roadmaps_api.purge.transactions:main"
 roadmaps-purge-sessions = "roadmaps_api.purge.sessions:main"
+roadmaps-purge-invitations = "roadmaps_api.purge.invitations:main"
 # Temporary: removed with the Sheets adapters at cut-over (EPC-028 item 4, STY-164).
 roadmaps-import-sheets = "roadmaps_api.sheets_import.cli:main"
 

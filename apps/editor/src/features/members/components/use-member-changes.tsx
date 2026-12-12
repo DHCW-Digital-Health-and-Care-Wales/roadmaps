@@ -1,0 +1,184 @@
+import type { UseQueryResult } from "@tanstack/react-query"
+import { useEffect, useRef, useState } from "react"
+
+import type { TenantMembership } from "@/domain/auth/api-session"
+import type { Invitation, MemberRole } from "@/domain/members/invitation"
+import type { Member } from "@/domain/members/member"
+
+import {
+  useMemberWrite,
+  type MemberChange,
+  type MemberChangeResult,
+} from "../use-member-write"
+import { ManageMemberPanel } from "./manage-member-panel"
+import {
+  LastAdminQuestion,
+  RemoveMemberQuestion,
+  RevokeInvitationQuestion,
+} from "./member-change-dialogs"
+import { MemberOutcomeNotice } from "./member-outcome-notice"
+
+interface Options {
+  tenant: TenantMembership
+  members: readonly Member[] | undefined
+  roles: UseQueryResult<MemberRole[]> | undefined
+  /** The session and the API agree the person may manage members. */
+  allowed: boolean
+  personId: string | undefined
+}
+
+/** What is open: one panel or question at a time. */
+type Open =
+  | { readonly kind: "manage" | "remove"; readonly member: Member }
+  | { readonly kind: "revoke"; readonly invitation: Invitation }
+  | { readonly kind: "lastAdmin" }
+
+/**
+ * The directory's member and invitation changes (STY-113 S3): `Manage member`, the
+ * questions before removing a member or revoking an invitation, the 1C2 question when
+ * another Admin's change got there first, and the outcome notice, which outlives a loss
+ * of permission so a self-demotion still says what happened. Focus returns to the notice
+ * once a change settles, or to the control that opened a panel.
+ */
+export function useMemberChanges({
+  tenant,
+  members,
+  roles,
+  allowed,
+  personId,
+}: Options) {
+  const write = useMemberWrite(tenant, allowed)
+  const [open, setOpen] = useState<Open | null>(null)
+  const openerRef = useRef<HTMLElement | null>(null)
+  const noticeRef = useRef<HTMLDivElement>(null)
+  /** A change settled, so focus goes to its notice rather than back to its opener. */
+  const settledRef = useRef(false)
+  // A change that settles with nothing open, a dismissal, moves focus to its notice
+  // itself; a closing panel or question returns focus there through `finalFocus`.
+  useEffect(() => {
+    if (settledRef.current && !open) noticeRef.current?.focus()
+  }, [write.notice, open])
+  if (!allowed && open) setOpen(null)
+
+  function settle(result: MemberChangeResult) {
+    if (result.problem === "lastAdmin") setOpen({ kind: "lastAdmin" })
+    else if (!result.problem) {
+      settledRef.current = true
+      setOpen(null)
+    }
+  }
+  function submit(change: MemberChange) {
+    write.submit(change, settle)
+  }
+  function close() {
+    if (write.busy) return
+    setOpen(null)
+    write.reset()
+  }
+  /** Where a closing panel or question sends focus; a settled change's notice takes it. */
+  function returnFocus(): HTMLElement | boolean {
+    if (settledRef.current) return false
+    return openerRef.current?.isConnected ? openerRef.current : true
+  }
+  function opening(opener: HTMLElement) {
+    write.reset()
+    settledRef.current = false
+    openerRef.current = opener
+  }
+
+  const notice = write.notice && (
+    <MemberOutcomeNotice
+      ref={noticeRef}
+      notice={write.notice}
+      organisation={tenant.name}
+      onDismiss={write.dismissNotice}
+    />
+  )
+  if (!allowed || !members || !roles)
+    return {
+      manage: undefined,
+      revoke: undefined,
+      busy: false,
+      notice,
+      dialogs: null,
+    }
+
+  const busy = write.busy
+  const common = {
+    organisation: tenant.name,
+    busy,
+    problem: write.problem,
+    onClose: close,
+    finalFocus: returnFocus,
+  }
+  return {
+    manage: (member: Member, opener: HTMLElement) => {
+      if (busy) return
+      opening(opener)
+      setOpen({ kind: "manage", member })
+    },
+    revoke: (invitation: Invitation, opener: HTMLElement) => {
+      if (busy) return
+      opening(opener)
+      // An expired link no longer works: dismissing it asks nothing (D6).
+      if (invitation.status === "expired")
+        submit({ kind: "revoke", invitation })
+      else setOpen({ kind: "revoke", invitation })
+    },
+    busy,
+    notice,
+    dialogs: open && (
+      <>
+        {open.kind === "manage" && (
+          <ManageMemberPanel
+            tenant={tenant}
+            member={open.member}
+            members={members}
+            roles={roles}
+            self={open.member.personId === personId}
+            busy={busy}
+            problem={write.problem}
+            onSave={(role, from) => {
+              submit({ kind: "role", member: open.member, role, from })
+            }}
+            onEdit={() => {
+              if (write.problem) write.reset()
+            }}
+            onRemove={() => {
+              write.reset()
+              setOpen({ kind: "remove", member: open.member })
+            }}
+            onClose={close}
+            finalFocus={returnFocus}
+          />
+        )}
+        {open.kind === "remove" && (
+          <RemoveMemberQuestion
+            {...common}
+            member={open.member}
+            self={open.member.personId === personId}
+            onConfirm={() => {
+              submit({ kind: "remove", member: open.member })
+            }}
+          />
+        )}
+        {open.kind === "revoke" && (
+          <RevokeInvitationQuestion
+            {...common}
+            invitation={open.invitation}
+            onConfirm={() => {
+              submit({ kind: "revoke", invitation: open.invitation })
+            }}
+          />
+        )}
+        {open.kind === "lastAdmin" && (
+          <LastAdminQuestion
+            organisation={tenant.name}
+            onClose={close}
+            finalFocus={returnFocus}
+          />
+        )}
+      </>
+    ),
+  }
+}

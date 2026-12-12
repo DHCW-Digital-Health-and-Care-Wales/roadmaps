@@ -181,4 +181,37 @@ describe("createHeldState (STY-109 D10, D14, D17)", () => {
     held.discard("sign-out")
     expect(held.getSnapshot().notice).toBeNull()
   })
+
+  it.each([true, false])(
+    "confirms a tenant the person left themselves, saying whether its changes went (changed: %s, STY-113 D14)",
+    (changed) => {
+      const { held } = setup({ changed })
+      const organisation = { en: "DHCW", cy: "IGDC" }
+
+      held.leave("dhcw", organisation)
+      held.discard("tenant-removed", "dhcw")
+
+      expect(held.getSnapshot().notice).toEqual({
+        reason: "tenant-left",
+        organisation,
+        changesDiscarded: changed,
+      })
+      expect([...held.getSnapshot().tenants]).toEqual(["cwm-aur"])
+    },
+  )
+
+  it("treats a removal as news once leaving is called off, or for another tenant", () => {
+    const { held } = setup()
+    const callOff = held.leave("dhcw", { en: "DHCW", cy: "IGDC" })
+
+    held.discard("tenant-removed", "cwm-aur")
+    expect(held.getSnapshot().notice).toMatchObject({
+      reason: "tenant-removed",
+    })
+    callOff()
+    held.discard("tenant-removed", "dhcw")
+    expect(held.getSnapshot().notice).toMatchObject({
+      reason: "tenant-removed",
+    })
+  })
 })

@@ -6,12 +6,14 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import type { TFunction } from "i18next"
-import { useTranslation } from "react-i18next"
+import type { ReactNode } from "react"
+import { Trans, useTranslation } from "react-i18next"
 
 import { DismissibleNotice } from "@/components/layout/dismissible-notice"
 import type { AuthMode } from "@/domain/auth/auth-client"
 import { cn } from "@/lib/utils"
 import type { AlertVariant } from "@/components/ui/alert"
+import { ContentText } from "@/features/roadmaps/components/content-text"
 
 import {
   useAuthNoticeValue,
@@ -131,10 +133,25 @@ function wordsOf(
   notice: Notice,
   mode: AuthMode,
   t: TFunction,
-): { readonly title?: string | undefined; readonly text: string } {
+): { readonly title?: string | undefined; readonly text: ReactNode } {
   switch (notice.kind) {
     case "confirmed":
-      return { text: t(`auth.notifications.${notice.code}`) }
+      return notice.code === "left"
+        ? {
+            text: (
+              <Trans
+                i18nKey={
+                  notice.changesDiscarded
+                    ? "auth.api.leftDiscarded"
+                    : "auth.api.left"
+                }
+                components={{
+                  organisation: <ContentText value={notice.organisation} />,
+                }}
+              />
+            ),
+          }
+        : { text: t(`auth.notifications.${notice.code}`) }
     case "renewal-failed":
       return {
         title: t(

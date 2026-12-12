@@ -87,6 +87,15 @@ export function createTestMembersRepository(
     reissueInvitation: () => {
       throw new Error("Unexpected reissue")
     },
+    revokeInvitation: () => {
+      throw new Error("Unexpected revoke")
+    },
+    changeMemberRole: () => {
+      throw new Error("Unexpected role change")
+    },
+    removeMember: () => {
+      throw new Error("Unexpected removal")
+    },
     ...overrides,
     reads: () => reads,
     listMembers: () => {

@@ -25,7 +25,7 @@ async function createLink(page: Page, email: string) {
   return panel
 }
 
-test("an Admin copies a private link and the new Product lead joins and reads the directory", async ({
+test("an Admin copies a private link, the new Product lead joins and reads the directory, and the Admin changes their role and removes them", async ({
   page,
   otherPage,
   context,
@@ -65,9 +65,40 @@ test("an Admin copies a private link and the new Product lead joins and reads th
     main.getByRole("button", { name: "Invite a member" }),
   ).toHaveCount(0)
   await expect(main).not.toContainText(email)
+
+  await page.bringToFront()
+  // Headless Chromium fires no focus event to read the directory again, so reload it.
+  await page.reload()
+  const directory = page.getByRole("main")
+  const manage = directory.getByRole("button", { name: "Manage " + name })
+  await manage.click()
+  const managing = page.getByRole("dialog", { name })
+  await managing.getByRole("radio", { name: /^Viewer/ }).check()
+  await expect(managing).toContainText(
+    `${name} will be unassigned from their roadmaps straight away.`,
+  )
+  await managing.getByRole("button", { name: "Save changes" }).click()
+  await expect(directory.getByRole("status")).toHaveText(
+    `${name} is now Viewer.`,
+  )
+  await expect(
+    directory.getByRole("row").filter({ hasText: name }),
+  ).toContainText("Viewer")
+  await manage.click()
+  await managing.getByRole("button", { name: "Remove member" }).click()
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Remove member" })
+    .click()
+  await expect(directory.getByRole("status")).toHaveText(
+    `Removed ${name} from Cwm Aur Health Board.`,
+  )
+  await expect(
+    directory.getByRole("row").filter({ hasText: name }),
+  ).toHaveCount(0)
 })
 
-test("an Admin replaces a working link, with the Welsh sharing panel at 375px", async ({
+test("an Admin replaces a working link, with the Welsh sharing panel at 375px, then revokes it", async ({
   page,
 }) => {
   const email = `reissue-${randomUUID().slice(0, 8)}@cwm-aur.example`
@@ -96,4 +127,20 @@ test("an Admin replaces a working link, with the Welsh sharing panel at 375px", 
   )
   await page.mouse.click(5, 5)
   await expect(panel).toBeVisible()
+  await panel.getByRole("button", { name: "Wedi gorffen" }).click()
+  await page.getByRole("button", { name: "Dirymu " + email }).click()
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Dirymu'r gwahoddiad" })
+    .click()
+  await expect(page.getByRole("main").getByRole("status")).toContainText(email)
+  await expect(
+    page.getByRole("button", { name: "Dirymu " + email }),
+  ).toHaveCount(0)
+  await page.goto(link)
+  await expect(
+    page.getByRole("heading", {
+      name: "Does dim modd defnyddio'r ddolen wahoddiad hon",
+    }),
+  ).toBeVisible()
 })

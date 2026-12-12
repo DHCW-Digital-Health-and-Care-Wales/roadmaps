@@ -87,3 +87,11 @@ export function invitationEmail(
   }
   return { email: address.toLowerCase() }
 }
+
+/**
+ * What revoking an invitation came to: revoked, no confirmed answer, or no longer
+ * pending (redeemed or revoked meanwhile).
+ */
+export interface RevokeOutcome {
+  readonly status: "revoked" | "unconfirmed" | "notPending"
+}

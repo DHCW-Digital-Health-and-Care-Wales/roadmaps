@@ -1,9 +1,11 @@
 import type { TFunction } from "i18next"
-import { useMemo } from "react"
+import { useMemo, useRef } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import type { Member, MemberManagement } from "@/domain/members/member"
+import { useSessionAction } from "@/features/auth/session-action"
 import { formatDateAndTime } from "@/i18n/format-date-time"
 import { TABLET_WIDTH, useMediaQuery } from "@/lib/use-media-query"
 import { cn } from "@/lib/utils"
@@ -23,6 +25,12 @@ export interface MemberListProps {
   /** The page's title, which names the list. */
   labelledBy: string
   noPending?: boolean
+  /**
+   * Opens `Manage member` from a row's Manage button (STY-113 D6), shown only while
+   * `manages`; `busy` while a change is saving.
+   */
+  onManage?: ((member: Member, opener: HTMLElement) => void) | undefined
+  busy?: boolean
 }
 
 /**
@@ -36,8 +44,11 @@ export function MemberList({
   personId,
   labelledBy,
   noPending = false,
+  onManage,
+  busy = false,
 }: MemberListProps) {
   const wide = useMediaQuery(TABLET_WIDTH)
+  const manage = manages ? onManage : undefined
   // The one privacy gate: below it, a member's `management` is shown wherever present.
   const shown = useMemo(
     () =>
@@ -56,12 +67,16 @@ export function MemberList({
             manages={manages}
             personId={personId}
             labelledBy={labelledBy}
+            onManage={manage}
+            busy={busy}
           />
         ) : (
           <MemberCards
             members={shown}
             personId={personId}
             labelledBy={labelledBy}
+            onManage={manage}
+            busy={busy}
           />
         ))}
     </div>
@@ -104,6 +119,8 @@ function MemberTable({
   manages,
   personId,
   labelledBy,
+  onManage,
+  busy = false,
 }: MemberListProps) {
   const { t } = useTranslation()
   return (
@@ -122,6 +139,11 @@ function MemberTable({
           {manages && (
             <th scope="col" className={headerCellClasses}>
               {t("members.columns.lastSignIn")}
+            </th>
+          )}
+          {onManage && (
+            <th scope="col" className={headerCellClasses}>
+              {t("members.columns.actions")}
             </th>
           )}
         </tr>
@@ -147,6 +169,11 @@ function MemberTable({
                   lastSignInText(member.management, t, "column")}
               </td>
             )}
+            {onManage && (
+              <td className={cellClasses}>
+                <ManageButton member={member} busy={busy} onManage={onManage} />
+              </td>
+            )}
           </tr>
         ))}
       </tbody>
@@ -158,6 +185,8 @@ function MemberCards({
   members,
   personId,
   labelledBy,
+  onManage,
+  busy = false,
 }: Omit<MemberListProps, "manages">) {
   const { t } = useTranslation()
   return (
@@ -179,9 +208,45 @@ function MemberCards({
               </span>
             </div>
           )}
+          {onManage && (
+            <ManageButton member={member} busy={busy} onManage={onManage} />
+          )}
         </li>
       ))}
     </ul>
+  )
+}
+
+/** A row's Manage button, named with the member for assistive technology. */
+function ManageButton({
+  member,
+  busy,
+  onManage,
+}: {
+  member: Member
+  busy: boolean
+  onManage: NonNullable<MemberListProps["onManage"]>
+}) {
+  const { t } = useTranslation()
+  const openerRef = useRef<HTMLButtonElement>(null)
+  const open = useSessionAction(() => {
+    if (openerRef.current) onManage(member, openerRef.current)
+  })
+  return (
+    <Button
+      ref={openerRef}
+      variant="secondary"
+      size="sm"
+      className="w-fit"
+      disabled={busy}
+      focusableWhenDisabled
+      onClick={(event) => {
+        open(event.currentTarget)
+      }}
+    >
+      {t("members.manage.open")}{" "}
+      <span className="sr-only">{member.displayName}</span>
+    </Button>
   )
 }
 

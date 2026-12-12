@@ -6,6 +6,7 @@ import type {
   AuthMode,
   AuthState,
 } from "@/domain/auth/auth-client"
+import type { LocalisedText } from "@/domain/roadmap/localised-text"
 
 import type { HeldStateSnapshot } from "@/features/roadmaps/editing/held-state"
 import {
@@ -55,8 +56,18 @@ export type AuthNotice =
    * the page itself shows it.
    */
   | { readonly kind: "confirmed"; readonly code: "disconnected" | "signed-out" }
+  /**
+   * API mode: the person removed themselves from the tab's organisation, so the tab left
+   * it, letting go of any unpublished changes there (STY-113 D14).
+   */
+  | {
+      readonly kind: "confirmed"
+      readonly code: "left"
+      readonly organisation: LocalisedText
+      readonly changesDiscarded: boolean
+    }
 
-type Confirmation = Extract<AuthNotice, { kind: "confirmed" }>["code"]
+type Confirmation = "disconnected" | "signed-out"
 
 /**
  * A failure the state still carries: it lasts until the next attempt or expiry. `held`
@@ -133,6 +144,27 @@ function confirmationOf(
     from.includes(before.status)
     ? code
     : null
+}
+
+/** What the tab says of a tenant it let go of: removed, or left by the person. */
+function heldNoticeOf({ notice }: HeldStateSnapshot): AuthNotice | null {
+  switch (notice?.reason) {
+    case "tenant-removed":
+      return {
+        kind: "tenant-removed",
+        code: "tenant-removed",
+        changesDiscarded: notice.changesDiscarded,
+      }
+    case "tenant-left":
+      return {
+        kind: "confirmed",
+        code: "left",
+        organisation: notice.organisation,
+        changesDiscarded: notice.changesDiscarded,
+      }
+    default:
+      return null
+  }
 }
 
 /** The page notice, and how to dismiss it. */
@@ -217,14 +249,7 @@ export function useAuthNotice(): AuthNoticeValue {
     confirmation?.state === state
       ? ({ kind: "confirmed", code: confirmation.code } as const)
       : null
-  const left =
-    held.notice?.reason === "tenant-removed"
-      ? ({
-          kind: "tenant-removed",
-          code: "tenant-removed",
-          changesDiscarded: held.notice.changesDiscarded,
-        } as const)
-      : null
+  const left = heldNoticeOf(held)
   const notice =
     dismissed === state ? left : (failureIn(state, held) ?? left ?? confirmed)
   // Stable for a state, so a confirmation's dwell (which depends on it) does not restart

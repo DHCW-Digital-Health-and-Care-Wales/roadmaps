@@ -17,8 +17,10 @@ import { useRoadmapsProblem } from "@/features/roadmaps/hooks/use-roadmaps-probl
 import { useWorkspaceTenant } from "@/features/roadmaps/navigation/workspace-links"
 
 import { useInvitationControls } from "../components/use-invitation-controls"
+import { useMemberChanges } from "../components/use-member-changes"
 import { MemberList } from "../components/member-list"
 import { useMembersKeys } from "../members-queries"
+import { useManagementLists } from "../use-management-lists"
 import { useMemberDirectory } from "../use-member-directory"
 
 const TITLE_ID = "members-title"
@@ -53,12 +55,24 @@ function MemberDirectory({ tenant }: { tenant: TenantMembership }) {
   const { members, manages, holdsManagement } = useMemberDirectory(
     tenant.tenantSlug,
   )
+  const lists = useManagementLists(tenant.tenantSlug, holdsManagement)
+  const allowed = holdsManagement && !lists.refused
+  const changes = useMemberChanges({
+    tenant,
+    members: members.data,
+    roles: lists.roles,
+    allowed,
+    personId: session?.personId,
+  })
   const controls = useInvitationControls({
     tenant,
     sender: session?.displayName,
     members: members.data,
-    holdsManagement,
+    lists,
+    allowed,
     connected,
+    onRevoke: changes.revoke,
+    changing: changes.busy,
   })
   // The claim supplies the subtitle during loading. A denial overrides it.
   const claims = useTenantPermission(tenant.tenantSlug, "members:manage")
@@ -88,9 +102,11 @@ function MemberDirectory({ tenant }: { tenant: TenantMembership }) {
           <MemberList
             noPending={controls.noPending}
             members={members.data}
-            manages={manages && !controls.refused}
+            manages={manages && !lists.refused}
             personId={session?.personId}
             labelledBy={TITLE_ID}
+            onManage={changes.manage}
+            busy={changes.busy}
           />
         </>
       )
@@ -138,7 +154,7 @@ function MemberDirectory({ tenant }: { tenant: TenantMembership }) {
             <Trans
               i18nKey={
                 claims &&
-                !controls.refused &&
+                !lists.refused &&
                 (members.data === undefined || holdsManagement)
                   ? "members.descriptionManage"
                   : "members.description"
@@ -156,8 +172,12 @@ function MemberDirectory({ tenant }: { tenant: TenantMembership }) {
           </div>
         )}
       </div>
-      <div className="mt-8 flex flex-col gap-6">{content()}</div>
+      <div className="mt-8 flex flex-col gap-6">
+        {changes.notice}
+        {content()}
+      </div>
       {controls.dialogs}
+      {changes.dialogs}
     </section>
   )
 }

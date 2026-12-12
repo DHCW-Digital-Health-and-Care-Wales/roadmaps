@@ -1,9 +1,10 @@
 # STY-113: Manage members and revoke invitations
 
-- **Status**: Proposed
+- **Status**: Done — Admins revoke or dismiss invitations, change roles and remove members,
+  with the only enabled Admin guarded and their own role change or removal handled
 - **Type**: Feature
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E
-- **Epic**: [EPC-025-tenant-members-and-invitations](README.md)
+- **Epic**: [EPC-025-tenant-members-and-invitations](../../EPC-025-tenant-members-and-invitations/README.md)
 - **Depends on**: STY-111 (hard), STY-179 (hard), `members-and-assignments-ux-analysis` (hard, settled)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-018 §Getting in; ADR-019 §What
   members and assigned leads may do, §Keeping access current
@@ -54,7 +55,7 @@ zero axe violations and complete English/Welsh copy
   the sidebar utility slot and `/$tenantSlug/…` route structure settled in `STY-108` /
   `STY-109` D3.
 - **D3** (owner, 2026-11-27, `STY-108` D11 /
-  [Outcome](../../analysis/api-sign-in-and-account-ux-analysis.md#outcome)): **Members**
+  [Outcome](../../../analysis/api-sign-in-and-account-ux-analysis.md#outcome)): **Members**
   sits directly beneath `Families, categories and organisations` in the sidebar and phone
   navigation drawer (Design 1A, omitted in `STY-109` and added here).
 - **D4** (owner, 2026-12-09, access and assignments planning R1 #6a and R2 #4a): tie
@@ -67,7 +68,7 @@ zero axe violations and complete English/Welsh copy
   only one provider is enabled) and show a provider selector only once multiple providers
   are active (when Entra arrives).
 - **D6** (owner, 2026-12-10, Prototype 2
-  [members-and-assignments-ux-analysis](../../analysis/members-and-assignments-ux-analysis.md)
+  [members-and-assignments-ux-analysis](../../../analysis/members-and-assignments-ux-analysis.md)
   Journeys 1 and 2 grilling):
   - **Members directory & `Manage member` (Design `1B`, `1B1`–`1B7`; keeping `STY-169`
     separate)**: scannable 5-column desktop table (`Member`, `Role`, `Assigned roadmaps`
@@ -290,7 +291,7 @@ links` in `RoadmapNavigation`, zero Sheets-mode change). Make `STY-112` a hard
   second write answers `404 request.not_found` or `403 authz.forbidden` from `STY-111`'s
   post-lock caller re-check (its D11 order), not `409 member.last_admin`, which answers
   two Admins removing or demoting themselves at once
-  ([STY-111](../_archive/EPC-025-tenant-members-and-invitations/STY-111-tenant-members-list-role-changes-and-membership-removal-api.md) _Contract for
+  ([STY-111](STY-111-tenant-members-list-role-changes-and-membership-removal-api.md) _Contract for
   dependents_).
 
 ## Starting point
@@ -322,3 +323,78 @@ links` in `RoadmapNavigation`, zero Sheets-mode change). Make `STY-112` a hard
 - Approving or declining uninvited access requests (`STY-094` UI follow-on).
 - Assigning Product Leads to specific roadmaps and displaying each member's assigned
   roadmaps (`STY-168` and `STY-169` in `EPC-027`).
+
+## Delivery
+
+### Departures
+
+- D14's second warning reads its predicate as losing a way to edit: it shows when the
+  new role lacks `roadmaps:edit-any` and drops `roadmaps:edit` or `roadmaps:edit-any`.
+  The literal wording would also warn on a change between two roles that both hold
+  `roadmaps:edit`, where nothing becomes unpublishable. The four named transitions
+  answer as D14 states.
+- Revoke and Dismiss use STY-110's bodyless `POST …/invitations/{id}/revoke`; the
+  bodyless `delete` on `ApiHttpClient` serves member removal alone.
+- `Manage member` is titled with the member's name, as the prototype's `1B2` shows. Saving
+  an unchanged role closes the panel without a write. `Remove member` replaces the
+  panel with its question, so one popup is open at a time; cancelling returns focus to
+  the row's `Manage`.
+- Once a change settles, focus moves to its outcome notice above the directory (a
+  polite status for a success, an alert otherwise) rather than back to the row, which
+  may have gone.
+- A Dismiss that fails reports on the page, since it opens no question. A `403
+authz.forbidden` on any member write forgets the Admin lists and checks the session,
+  as a refused read does.
+- After a lost answer to the person's own role change, a `404` or `403` completes
+  cleanly when the refreshed session shows the new role; otherwise the Admin lists go
+  and the page asks for a refresh.
+- API mode alone changes. The API, the shared data format, Google access and Sheets
+  writes are unchanged.
+
+### Contract for dependents
+
+- `roleChangeWarnings(from, to)` and `soleEnabledAdmin(members, personId)` in
+  `apps/editor/src/domain/members/member-changes.ts` are pure and read only
+  permissions and `management.disabled`. STY-169 D3 can add assignment counts to the
+  warnings `ManageMemberPanel` renders, and insert its column before `Last sign-in` in
+  `MemberList`, whose `Actions` column stays last.
+- `useMemberWrite` (`features/members/use-member-write.ts`) runs every member and
+  invitation change under `["members-write", tenantSlug]` and returns a notice or a
+  problem. STY-114 can submit its review's removals and role changes through it.
+- `HeldState.leave(tenantSlug, organisation)` marks the next discard of that tenant as
+  the person leaving, which `AuthNotice` confirms as `"You left <Organisation>."`. A
+  self-demotion re-reads the roadmap list alone and leaves item caches for STY-181's
+  mid-edit recovery.
+- `ApiHttpClient.delete` sends no body or `Content-Type`; STY-168's unassign can use it.
+
+### Scenario evidence
+
+- **S3, domain and adapter.** `member-changes.test.ts` first failed on the missing
+  module, then on the literal second predicate for a Product Lead to Product Lead
+  change. The client's `delete` test failed until the method existed. The adapter tests
+  first failed on the missing methods; they cover bodyless revoke and remove, the role
+  body, a replay under the same key, unconfirmed answers and each refusal code.
+- **S3, session boundaries.** `use-member-write.test.tsx` holds the self-demotion order:
+  the session is checked while the Admin lists are still cached, and only the roadmap
+  list is re-read. Moving the cache removal ahead of the session check, or never
+  forgetting the lists after a failed `/me`, turned it red. It also covers self-removal
+  confirming the leave, a failed `/me` asking for a refresh, `404` and `403` after a lost
+  answer, a refused write, the last-Admin and missing-role refusals, invitations
+  re-read after another Admin loses `members:manage`, an offline send and a tenant let
+  go mid-write. `held-state.test.ts` went red until `leave` existed.
+- **S3, page.** `members-page-changes.test.tsx` covers revoke and dismiss, the panel's
+  warnings and save, the sole-Admin guard beside a removable disabled Admin, the 1C2
+  question after a concurrent change, removing another member, leaving the
+  organisation, a roles failure kept inside the panel, a member already gone and a
+  retry after a failure. The notice first lost focus to the closing panel; returning
+  no focus target once a change settles fixed it.
+- **S3, round trip.** The full-stack Members spec now invites a colleague, who redeems
+  the link in a second context. The Admin then makes them a Viewer and removes them.
+  A second journey replaces a working link, revokes it in Welsh and finds the link
+  no longer usable.
+- **S4.** The API-mode Members spec opens the panel from the keyboard, holds focus on the
+  guarded `Remove member` with its reason as its description, and opens the role
+  warnings, the Remove question and the Revoke question. Each passes axe in light and
+  dark and returns focus to its row. The Welsh panel, warnings and question reflow at
+  375px. Loading, empty, failed and expired states remain covered by STY-178 and
+  STY-179's specs and the page tests.

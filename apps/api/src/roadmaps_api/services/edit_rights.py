@@ -114,7 +114,7 @@ def refuse_unless_editable(session: Session, tenant: TenantContext, roadmap_id: 
 
 
 def hold_edit_right(session: Session, tenant: TenantContext, roadmap_id: UUID) -> None:
-    """As `refuse_unless_editable`, holding what the right rests on until the write ends.
+    """As `refuse_unless_editable`, holding what the right rests on until the transaction ends.
 
     A missing or retired roadmap answers `404` first. Then the caller's membership is held
     `FOR SHARE`: none active answers `404`, another role than the one resolved `403`; and,

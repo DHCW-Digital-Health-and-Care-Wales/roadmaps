@@ -2,11 +2,11 @@
 
 `can_edit_roadmap` and `edit_rights` over real PostgreSQL 18 as `roadmaps_app`, each case
 asked of both, with the assignment reads each makes counted and no row locked; and
-`hold_edit_right`, through which every roadmap write takes its right, holding the caller's
-membership and assignment, in the order STY-166 D6 refuses (STY-175), beside
-`refuse_unless_editable`, the read-only check before a roadmap's lock (STY-141 D3). What a
-route does with the answer otherwise (the hints) is its own test's; the races the hold
-settles, `test_access_change_races.py`'s.
+`hold_edit_right`, through which every write to an existing roadmap takes its right,
+holding the caller's membership and assignment, in the order STY-166 D6 refuses
+(STY-175), beside `refuse_unless_editable`, the read-only check before a roadmap's lock
+(STY-141 D3). What a route does with the answer otherwise (the hints) is its own test's;
+the races the hold settles, `test_access_change_races.py`'s.
 """
 
 import re

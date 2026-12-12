@@ -77,6 +77,10 @@ tenant)` right after `ListsChangeSetRepository.open`, before any replay is answe
   row, then deletes what it wrote through `STY-166`'s routines; a write holding it past
   the route's `lock_timeout` fails the access change closed with `503`, for retry.
   Update `memberships` before `roadmap_assignments`, as ADR-015's lock order sets.
+  A first `PUT /scratch` of a roadmap takes the roadmap row's `FOR KEY SHARE`, through
+  the scratch's foreign key, after its holds: an access write that locks a roadmap
+  `FOR UPDATE` before ending an assignment would wait in a cycle with it, so `STY-167`'s
+  roadmap lock stays `FOR SHARE`.
 - **Tests (`STY-111`, `STY-167`, `CHO-101`).** A test that builds a `TenantContext` gives
   it the person's real membership `role_id` (`tests/roadmap_saves.as_caller`,
   `test_edit_rights._as`); a made-up one answers every guarded write `403`, a person

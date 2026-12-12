@@ -826,6 +826,75 @@ export const en = {
         viewer:
           "<strong>View only</strong> — led by <names />. Ask an admin if you need edit access.",
       },
+      /** Beside the leads, to a member who may manage them: opens the side panel (D4). */
+      manage: "Manage leads",
+      /** The `Assigned leads` side panel (D4, D10). */
+      panel: {
+        title: "Assigned leads",
+        heading: "Who can edit this roadmap ({{total, number}})",
+        none: "No product leads are assigned to this roadmap yet.",
+        adminNote:
+          "As an admin, you can edit every roadmap without being assigned.",
+        leadNote: "Admins can also edit every roadmap without being assigned.",
+        /** Beside another lead, to a lead who may not unassign them. */
+        coLead: "Co-lead",
+        unassign: "Unassign",
+        /** The accessible name of a lead's Unassign. */
+        unassignNamed: "Unassign {{name}}",
+        unassignMyself: "Unassign myself",
+        publishing: "You can unassign yourself once publishing has finished.",
+        assignLabel: "Assign a product lead",
+        addCoLeadLabel: "Add a co-lead",
+        choose: "Choose a product lead",
+        assign: "Assign",
+        addCoLead: "Add co-lead",
+        eligible: "Only product leads can be assigned.",
+        noCandidates: "There are no product leads to assign yet.",
+        allAssigned: "Every product lead is already assigned.",
+        publicHeading: "Shown on the public site",
+        publicNote:
+          "Changing assigned leads doesn't change what appears on the public site.",
+        done: "Done",
+        assigned: "{{name}} is now an assigned lead.",
+        unassigned: "{{name}} is no longer an assigned lead.",
+        notEligible:
+          "{{name}} can no longer be assigned. The list of product leads is up to date now.",
+        notFound:
+          "That change couldn't be made. The roadmap or the person may have been removed, so the leads have been updated.",
+        unconfirmed:
+          "We couldn't confirm the change. Check the leads before trying again.",
+      },
+      /** Unassigning a lead (`3B2`), or the reader unassigning themselves (`3A3`, D2, D4). */
+      unassign: {
+        title: "Unassign {{name}} from <title />?",
+        description:
+          "They'll lose edit access to this roadmap straight away, and any unpublished changes they have on it can no longer be published.",
+        again: "You can assign {{name}} again at any time.",
+        confirm: "Unassign {{name}}",
+        titleSelf: "Unassign yourself from <title />?",
+        descriptionSelf:
+          "You'll lose edit access to this roadmap straight away.",
+        discards_one:
+          "You have {{count, number}} unpublished change in this tab. Unassigning yourself discards it, and this can't be undone.",
+        discards_other:
+          "You have {{count, number}} unpublished changes in this tab. Unassigning yourself discards them, and this can't be undone.",
+        confirmSelf: "Unassign myself",
+        confirmSelfDiscarding: "Discard and unassign myself",
+        /** `names` is the leads who stay, `count` how many. */
+        remains_one: "{{names}} will remain an assigned lead.",
+        remains_other: "{{names}} will remain assigned leads.",
+        lastLead:
+          "No product leads will be assigned — only admins will be able to edit this roadmap until a lead is assigned.",
+      },
+      /** Above the page once the reader has unassigned themselves (`3C4`, D7). */
+      left: {
+        title: "You're no longer assigned to <title />",
+        discarded:
+          "Your unpublished changes were discarded and this page is now view only.",
+        viewOnly: "This page is now view only.",
+        /** For a member who may still edit the roadmap without being assigned. */
+        discardedOnly: "Your unpublished changes were discarded.",
+      },
     },
     empty: {
       title: "No roadmaps yet",
@@ -1563,6 +1632,7 @@ export const en = {
         publish: "change this roadmap",
         families: "change families",
         add: "add roadmaps",
+        leads: "change this roadmap's leads",
       },
       unauthenticated: "Your session has expired. Reconnect, then try again.",
       forbidden:

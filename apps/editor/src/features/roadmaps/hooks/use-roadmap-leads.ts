@@ -11,8 +11,8 @@ import {
   assignmentKeysFor,
   useRoadmapAssignments,
 } from "@/features/assignments/assignment-queries"
-import { AuthContext } from "@/features/auth/auth-context"
 import { useAuth } from "@/features/auth/use-auth"
+import { useSessionCheck } from "@/features/auth/use-session-check"
 import { useTenantPermission } from "@/features/auth/use-tenant-permission"
 import type { AppError } from "@/lib/errors"
 
@@ -45,6 +45,13 @@ export interface RoadmapLeads {
    * while the API's last answer says otherwise, connected or not.
    */
   readonly canManageLeads: boolean
+  /** The person manages every roadmap's leads (`assignments:manage`), so may unassign any. */
+  readonly manageAll: boolean
+  /**
+   * Who may be assigned, those already assigned included, as last read: `undefined`
+   * until read, `null` where the API doesn't say.
+   */
+  readonly assignable: readonly Lead[] | null | undefined
 }
 
 /**
@@ -108,6 +115,8 @@ export function useRoadmapLeads(
     personId,
     mayLead,
     canManageLeads: available && claimsManagement && !withheld,
+    manageAll: canManageAll,
+    assignable: query.data?.assignableMembers,
   }
 }
 
@@ -134,17 +143,4 @@ function useStaleLeadsCheck(stale: boolean, tenantSlug: string | null) {
     })
   }, [stale, checked, tenantSlug, keys, queryClient])
   return stale && !checked
-}
-
-/**
- * Checks the session again while `due`, on each answer, even one equal to the last or a
- * failed read, so a check that failed is retried by the next read (STY-113 D15).
- */
-function useSessionCheck(due: boolean, answeredAt: number, failedAt: number) {
-  const client = use(AuthContext)
-  const refreshSession =
-    client?.mode === "api" ? client.refreshSession : undefined
-  useEffect(() => {
-    if (due) void refreshSession?.()
-  }, [due, answeredAt, failedAt, refreshSession])
 }

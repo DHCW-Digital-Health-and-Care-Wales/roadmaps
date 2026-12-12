@@ -26,6 +26,24 @@ export interface RoadmapAssignments {
   readonly assignableMembers: readonly Lead[] | null
 }
 
+/**
+ * What assigning a lead came to (STY-168 D6): done, refused as the member may not lead
+ * roadmaps, refused as the roadmap or the member (or the person's own membership) is
+ * gone, or none confirmed, its answer lost twice or its replay failed on the server.
+ */
+export interface AssignOutcome {
+  readonly status: "assigned" | "not-eligible" | "not-found" | "unconfirmed"
+}
+
+/**
+ * What unassigning a lead came to (STY-168 D6): done, the assignment already ended
+ * included (STY-167 D9), refused as the roadmap (or the person's own membership) is
+ * gone, or none confirmed.
+ */
+export interface UnassignOutcome {
+  readonly status: "unassigned" | "not-found" | "unconfirmed"
+}
+
 /** The leads assigned to `roadmap`, in the answer's order. */
 export function leadsForRoadmap(
   data: RoadmapAssignments,

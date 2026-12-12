@@ -35,6 +35,9 @@ export const RHIANNON: SeededPerson = { displayName: "Rhiannon Davies" }
 /** The seeded Product Lead in Cwm Aur, whose roadmaps no other spec reads. */
 export const CARYS: SeededPerson = { displayName: "Carys Lewis" }
 
+/** The seeded second Product Lead in Cwm Aur, assigned no roadmap: a co-lead to add. */
+export const DAFYDD: SeededPerson = { displayName: "Dafydd Owen" }
+
 /** The seeded Viewer in DHCW, whose role may not create roadmaps. */
 export const HUW: SeededPerson = { displayName: "Huw Thomas" }
 

@@ -138,6 +138,15 @@ NAMED_PERSONAS: Final[tuple[PersonaSpec, ...]] = (
         subject="local-cwm-aur-product-lead",
         memberships=((CWM_AUR_SLUG, ShippedRoleKey.PRODUCT_LEAD),),
     ),
+    # A co-lead for Carys Lewis's roadmaps, assigned to none (STY-168 D12).
+    PersonaSpec(
+        key="cwm_aur_co_lead",
+        display_name="Dafydd Owen",
+        email="dafydd.owen@cwm-aur.example",
+        issuer=LOCAL_MOCK_ISSUER,
+        subject="local-cwm-aur-co-lead",
+        memberships=((CWM_AUR_SLUG, ShippedRoleKey.PRODUCT_LEAD),),
+    ),
 )
 
 # Exported for STY-106's local mock OIDC provider; never seeded into PostgreSQL.

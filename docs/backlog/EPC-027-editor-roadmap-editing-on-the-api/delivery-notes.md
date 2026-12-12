@@ -18,7 +18,11 @@ What agents delivering or reviewing this epic's stories need, beside
   `addFamily` and `changeFamily`). A roadmap's saves, publish and unpublish are the
   exception (`STY-149`, `STY-150` D1): `sendReplayingOnce` sends one once more under the
   same key, and the API answers the roadmap as it now is (`STY-148`), so read that answer,
-  not the request. `PUT …/scratch` and `POST /tags` are never replayed.
+  not the request. `PUT …/scratch` and `POST /tags` are never replayed. Assigning and
+  unassigning a lead replay too (`STY-168` D6), through `settleWrite`
+  (`infrastructure/roadmaps-api/settle-write.ts`, shared with member writes), and stay
+  off `WriteHoldProvider` as member writes do (`DEF-015`, `STY-113` D11): their answer
+  changes no roadmap, so the hook refetches the assignments and roadmaps list instead.
 - **A refusal naming choices no longer listed is named from the lists as cached when the
   write began** (`STY-149`): the read after it lists them no more, so `usePublish` and
   `usePublishedState` take `cachedChoiceLists` at the start and the notice names what
@@ -63,6 +67,9 @@ What agents delivering or reviewing this epic's stories need, beside
   `item-locators.ts` and `published-state.ts`, and its own `fixtures/roadmap-journey.ts`.
   A co-lead signs in beside `page`'s person on `otherPage`, a browser context of its own
   held to the same guards. A fault the API cannot produce on cue (a lost answer) goes
-  around a real request with `page.route` and `route.fetch()` (`CHO-079`).
+  around a real request with `page.route` and `route.fetch()` (`CHO-079`). Assigned leads are
+  changed through the page's panel with `fixtures/assigned-leads.ts`, never by calling
+  the API from the spec; Cwm Aur's Dafydd Owen (`DAFYDD`) is a Product Lead assigned to
+  nothing, free to be a spec's co-lead (`STY-168`).
 - **No fake of the API's writes** (`CHO-079`): how API mode is tested is ADR-006 _CHO-079
   amendments_ and `apps/editor/tests/e2e/AGENTS.md`.

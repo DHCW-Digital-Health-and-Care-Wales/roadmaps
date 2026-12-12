@@ -30,6 +30,7 @@ const WRITE_SUBJECTS = Object.keys({
   publish: true,
   families: true,
   add: true,
+  leads: true,
 } satisfies Record<WriteSubject, true>) as WriteSubject[]
 
 const LOAD_SUBJECTS = Object.keys({

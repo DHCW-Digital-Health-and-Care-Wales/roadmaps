@@ -39,8 +39,13 @@ capture, call `useTheme(page, "dark")` from `apps/editor/tests/e2e/fixtures/look
 navigating: the app is light until the user chooses dark (ADR-005), so
 `colorScheme: "dark"` alone captures the light theme.
 
-Cover desktop (1280 px) and phone (375 px), light and dark mode where relevant,
-in English, and in Welsh (`cy`) only when the record or the owner asks for it.
+Capture each state once in the base: desktop (1280 px), light, English. Each
+further capture differs from the base in one axis. For each screen (page, panel
+or dialog) whose layout or styling changed, add phone (375 px) and dark of its
+main state, and of another state only where its layout or colour could break
+differently. Capture Welsh (`cy`) only when the record or the owner asks for
+Welsh screenshots; a record asking that states work in Welsh asks for tests, not
+captures.
 For `apps/public-site/`, build and preview the fixture data instead
 (`ROADMAPS_DATA=e2e/fixtures/roadmaps.json pnpm site:build && pnpm site:preview --port <free port> --strictPort`,
 served under `/product-roadmaps/`); no Google fakes are needed.

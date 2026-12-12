@@ -105,7 +105,7 @@ flowchart LR
   STY110 --> STY111
   STY175["STY-175 Roadmap write guards (EPC-026)"] --> STY111
   STY113 --> STY114
-  STY110 --> STY094
+  STY173 --> STY094
 ```
 
 - `STY-104` remains soft for invitation administration. Provider discovery precedes

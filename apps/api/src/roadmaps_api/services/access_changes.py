@@ -1,7 +1,8 @@
 """Opening a tenant's access change set for a write its caller's membership authorises.
 
-Shared by the invitation, membership and assignment writes (STY-110 D15, STY-111 D11,
-STY-167 D4); a roadmap's creation, which assigns its creator, opens its own. The
+Used by the invitation writes (STY-110 D15), and to be shared by the membership (STY-111
+D11) and assignment (STY-167 D4) writes; a roadmap's creation, which assigns its creator,
+opens its own. The
 tenant dependency resolved the caller's membership in a transaction of its own, before
 this write queued on the tenant's `'access'` lock, so an Admin removed or demoted
 meanwhile could otherwise still write. Once the open holds the lock, and before a replay

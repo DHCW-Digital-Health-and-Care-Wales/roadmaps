@@ -1,4 +1,4 @@
-"""STY-123 S1, D2: `GET /api/v1/auth/providers` names the enabled sign-in providers."""
+"""STY-171 S1: `GET /api/v1/auth/providers` lists enabled providers and domains."""
 
 from dataclasses import replace
 from typing import Final
@@ -12,18 +12,21 @@ LOCAL_MOCK_URL: Final = "http://127.0.0.1:1"
 GOOGLE_CLIENT_ID: Final = "roadmaps-test.apps.googleusercontent.com"
 GOOGLE_CLIENT_SECRET: Final = "google-client-secret-PLANTED"  # noqa: S105 - test value
 
+GOOGLE = {"id": "google", "allowedEmailDomains": ["care.example", "dhcw.example"]}
+MOCK = {"id": "local_mock", "allowedEmailDomains": ["*.example"]}
+
 
 @pytest.mark.parametrize(
     ("google", "local_mock", "expected"),
     [
         (False, False, []),
-        (False, True, ["local_mock"]),
-        (True, False, ["google"]),
-        (True, True, ["google", "local_mock"]),
+        (False, True, [MOCK]),
+        (True, False, [GOOGLE]),
+        (True, True, [GOOGLE, MOCK]),
     ],
 )
-def test_providers_lists_enabled_provider_ids_only_in_order(
-    *, google: bool, local_mock: bool, expected: list[str]
+def test_providers_lists_enabled_providers_and_domains_only_in_order(
+    *, google: bool, local_mock: bool, expected: list[dict[str, object]]
 ) -> None:
     settings = make_settings(local_mock_oidc_url=LOCAL_MOCK_URL if local_mock else None)
     if google:
@@ -31,7 +34,7 @@ def test_providers_lists_enabled_provider_ids_only_in_order(
             settings,
             google_client_id=GOOGLE_CLIENT_ID,
             google_client_secret=GOOGLE_CLIENT_SECRET,
-            google_allowed_hd=("dhcw.example",),
+            google_allowed_hd=("dhcw.example", "care.example"),
         )
 
     # Public and safe: no session, and no same-origin header.
@@ -39,6 +42,6 @@ def test_providers_lists_enabled_provider_ids_only_in_order(
         response = client.get("/api/v1/auth/providers")
 
     assert response.status_code == 200
-    # The IDs alone: never an issuer, a discovery address or a client's ID or secret.
+    # Exact response: never an issuer, a discovery address or a client's ID or secret.
     assert response.json() == {"providers": expected}
     assert RESPONSE_HEADERS.items() <= response.headers.items()

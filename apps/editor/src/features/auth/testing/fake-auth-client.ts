@@ -10,6 +10,7 @@ import type {
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
 import {
   apiConnected,
+  GOOGLE_PROVIDER,
   createTestApiSession,
 } from "@/domain/auth/testing/test-api-session"
 import { createExternalStore } from "@/lib/external-store"
@@ -58,7 +59,7 @@ export function createFakeAuthClient(
   {
     onDisconnect,
     mode = "sheets",
-    providers = { status: "loaded", providers: ["google"] },
+    providers = { status: "loaded", providers: [GOOGLE_PROVIDER] },
   }: FakeAuthClientOptions = {},
 ): FakeAuthClient {
   const store = createExternalStore(initialState)

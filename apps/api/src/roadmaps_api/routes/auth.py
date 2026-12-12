@@ -1,6 +1,6 @@
 """OIDC providers, sign-in, callback, `/me`, extend, sign-out and sign-out-all routes.
 
-STY-106 S1-S3, D9-D13; the providers route, STY-123.
+STY-106 S1-S3, D9-D13; the providers route, STY-123 and STY-171.
 """
 
 from dataclasses import dataclass
@@ -26,8 +26,13 @@ from roadmaps_api.wire import ApiRequestModel, ApiResponseModel, LocalisedTextRe
 router = APIRouter(route_class=PolicyAPIRoute)
 
 
+class AuthProviderResponse(ApiResponseModel):
+    id: OidcProviderId
+    allowed_email_domains: list[str]
+
+
 class AuthProvidersResponse(ApiResponseModel):
-    providers: list[OidcProviderId]
+    providers: list[AuthProviderResponse]
 
 
 class SignInStartRequest(ApiRequestModel):
@@ -167,8 +172,13 @@ def _clear_session_cookie(request: Request, response: Response) -> None:
 
 @router.get("/auth/providers", dependencies=[public()])
 def list_auth_providers(auth: AuthSvc) -> AuthProvidersResponse:
-    """The enabled providers' IDs, never their addresses or clients (STY-123 D2)."""
-    return AuthProvidersResponse(providers=auth.enabled_providers())
+    """Enabled sign-in providers and their allowed email domains (STY-171)."""
+    return AuthProvidersResponse(
+        providers=[
+            AuthProviderResponse(id=provider, allowed_email_domains=domains)
+            for provider, domains in auth.enabled_providers().items()
+        ]
+    )
 
 
 @router.post("/auth/sign-in", dependencies=[public()])

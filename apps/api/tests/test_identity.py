@@ -368,6 +368,9 @@ REFUSED_TOKEN_CASES: dict[str, Callable[[RSAKey, int], str]] = {
     "alg RS384": lambda k, now: _rs384_token(k, _valid_claims(now)),
     "alg ES256": lambda _k, now: _es256_token(_valid_claims(now)),
     "tampered signature": lambda k, now: _tampered_signature_token(k, _valid_claims(now)),
+    "subdomain of allowed hd": lambda k, now: _sign_rs256(
+        k, _valid_claims(now, hd="sub.dhcw.example")
+    ),
     "wrong hd": lambda k, now: _sign_rs256(k, _valid_claims(now, hd="evil.example")),
     "missing hd": lambda k, now: _sign_rs256(k, _without(_valid_claims(now), "hd")),
     "email_verified false": lambda k, now: _sign_rs256(k, _valid_claims(now, email_verified=False)),

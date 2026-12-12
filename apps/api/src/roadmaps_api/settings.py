@@ -60,7 +60,7 @@ OTLP_ENDPOINT: Final = "OTEL_EXPORTER_OTLP_ENDPOINT"
 SERVICE_NAME: Final = "ROADMAPS_SERVICE_NAME"
 DEFAULT_SERVICE_NAME: Final = "roadmaps-api"
 _SERVICE_NAME_FORM = re.compile(r"[a-z0-9-]{1,63}")
-_DOMAIN_FORM = re.compile(
+DOMAIN_FORM = re.compile(
     r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$"
 )
 _DEFAULT_PORTS: Final = {"http": 80, "https": 443}
@@ -552,7 +552,7 @@ def parse_allowed_hd(raw: str) -> tuple[str, ...] | None:
     if not raw:
         return None
     domains = tuple(part.strip().lower() for part in raw.split(","))
-    if not all(domains) or not all(_DOMAIN_FORM.fullmatch(domain) for domain in domains):
+    if not all(domains) or not all(DOMAIN_FORM.fullmatch(domain) for domain in domains):
         return None
     return domains
 

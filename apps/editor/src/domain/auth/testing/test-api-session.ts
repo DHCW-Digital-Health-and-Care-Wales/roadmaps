@@ -1,6 +1,16 @@
 import type { ApiSession } from "../api-session"
 import type { ApiConnectedState } from "../auth-client"
 
+export const GOOGLE_PROVIDER = {
+  id: "google",
+  allowedEmailDomains: ["care.example", "dhcw.example"],
+} as const
+
+export const MOCK_PROVIDER = {
+  id: "local_mock",
+  allowedEmailDomains: ["*.example"],
+} as const
+
 const HOUR_MS = 60 * 60 * 1000
 
 /** A signed-in API session, an hour from its idle expiry (test code only). */

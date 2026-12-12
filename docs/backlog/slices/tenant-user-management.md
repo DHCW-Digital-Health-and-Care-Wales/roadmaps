@@ -4,7 +4,7 @@
   roles, and assign Product Leads to roadmaps (with assigned Product Leads able to add
   co-leads and unassign themselves, and every member able to see who leads each roadmap),
   with cohesive editor UX and atomic cleanup of ending access and scratches.
-- **Status**: Active — both prototypes settled; 20 Proposed stories (owner, 2026-12-12).
+- **Status**: Active — both prototypes settled. 1 of 20 stories delivered (owner split, 2026-12-12).
 - **Spans**:
   [EPC-025](../EPC-025-tenant-members-and-invitations/README.md),
   [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
@@ -60,7 +60,7 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 
 | Step | Epic                                                              | Story                                                                                                                        | Scope to cover                                            |
 | ---- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| 1    | [EPC-025](../EPC-025-tenant-members-and-invitations/README.md)    | [STY-171](../EPC-025-tenant-members-and-invitations/STY-171-provider-domains-and-invited-test-accounts.md)                   | Enabled sign-in providers and invited test accounts       |
+| 1    | [EPC-025](../EPC-025-tenant-members-and-invitations/README.md)    | [STY-171](../_archive/EPC-025-tenant-members-and-invitations/STY-171-provider-domains-and-invited-test-accounts.md)          | Enabled sign-in providers and invited test accounts       |
 | 2    | [EPC-025](../EPC-025-tenant-members-and-invitations/README.md)    | [STY-110](../EPC-025-tenant-members-and-invitations/STY-110-invitation-create-list-revoke-lookup-and-oidc-redemption-api.md) | Tenant invitation administration API                      |
 | 3    | [EPC-025](../EPC-025-tenant-members-and-invitations/README.md)    | [STY-172](../EPC-025-tenant-members-and-invitations/STY-172-public-invitation-lookup.md)                                     | Preview an invitation without redeeming it                |
 | 4    | [EPC-025](../EPC-025-tenant-members-and-invitations/README.md)    | [STY-173](../EPC-025-tenant-members-and-invitations/STY-173-atomic-oidc-invitation-redemption.md)                            | Redeem an invitation through OIDC                         |

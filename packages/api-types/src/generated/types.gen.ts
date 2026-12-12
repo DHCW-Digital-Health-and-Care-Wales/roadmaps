@@ -5,13 +5,24 @@ export type ClientOptions = {
 };
 
 /**
+ * AuthProviderResponse
+ */
+export type AuthProviderResponse = {
+    /**
+     * Allowedemaildomains
+     */
+    allowedEmailDomains: Array<string>;
+    id: OidcProviderId;
+};
+
+/**
  * AuthProvidersResponse
  */
 export type AuthProvidersResponse = {
     /**
      * Providers
      */
-    providers: Array<OidcProviderId>;
+    providers: Array<AuthProviderResponse>;
 };
 
 /**

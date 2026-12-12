@@ -14,13 +14,9 @@ from dataclasses import dataclass
 from typing import Final
 
 from roadmaps_api.authz import ShippedRoleKey
-from tools.seed.personas import (
-    NAMED_PERSONAS,
-    TENANT_SPECS,
-    UNINVITED_PERSONA,
-    PersonaSpec,
-    TenantSpec,
-)
+from roadmaps_api.models import DISPLAY_NAME_MAX_LENGTH, EMAIL_MAX_LENGTH
+from tools.mock_oidc.accounts import PERSONAS
+from tools.seed.personas import TENANT_SPECS, PersonaSpec, TenantSpec
 
 CANCEL_PERSONA_KEY: Final = "__cancel__"
 
@@ -195,7 +191,8 @@ main {
   border-style: solid;
 }
 .persona-btn:focus-visible,
-.cancel-btn:focus-visible {
+.action-btn:focus-visible,
+input:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
   box-shadow: 0 0 0 1px var(--focus-ink);
@@ -250,6 +247,39 @@ main {
     align-items: flex-start;
   }
 }
+.invited {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+}
+.invited input {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  font: inherit;
+  padding: 8px;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--muted);
+  border-radius: 4px;
+}
+.invited p {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.invited p[role="alert"] {
+  padding: 8px;
+  background: var(--danger-bg);
+  color: var(--danger-ink);
+}
+.invited button {
+  justify-self: start;
+}
 .picker-footer {
   margin-top: 24px;
   padding-top: 16px;
@@ -257,7 +287,7 @@ main {
   display: flex;
   justify-content: flex-end;
 }
-.cancel-btn {
+.action-btn {
   appearance: none;
   background: var(--surface);
   color: var(--ink);
@@ -270,7 +300,7 @@ main {
   line-height: 1.25;
   cursor: pointer;
 }
-.cancel-btn:hover {
+.action-btn:hover {
   background: var(--surface-hover);
   border-color: var(--border-hover);
 }
@@ -381,16 +411,22 @@ def render_picker_html(
     params: Mapping[str, str],
     *,
     form_action: str,
+    invalid_email: str | None = None,
+    display_name: str = "",
 ) -> str:
     """Renders the self-contained HTML persona picker page."""
     hidden = "\n".join(
         f'<input type="hidden" name="{html.escape(k)}" value="{html.escape(v)}" />'
         for k, v in params.items()
     )
+    action = html.escape(form_action)
+    hint = (
+        '<p role="alert" id="email-hint">Enter a test address such as alex@team.example.</p>'
+        if invalid_email is not None
+        else '<p id="email-hint">Use a made-up name and an address such as alex@team.example.</p>'
+    )
     sections: list[str] = []
-    for index, group in enumerate(
-        group_personas(TENANT_SPECS, (*NAMED_PERSONAS, UNINVITED_PERSONA))
-    ):
+    for index, group in enumerate(group_personas(TENANT_SPECS, PERSONAS)):
         heading_id = f"group-{index}"
         slug_html = (
             f'<span class="group-slug">{html.escape(group.slug)}</span>'
@@ -422,14 +458,26 @@ def render_picker_html(
         '<header class="topbar"><div class="topbar-inner">'
         '<span class="env-tag">Dev / Test Only</span>'
         "<h1>Local Mock OIDC</h1>"
-        '<p class="subtitle">Choose a seeded persona to sign in.</p>'
+        '<p class="subtitle">Enter an invited test account or choose a test user.</p>'
         "</div></header>"
         "<main>"
-        f'<form method="post" action="{html.escape(form_action)}">'
+        '<section class="group" aria-labelledby="invited">'
+        '<div class="group-header"><h2 class="group-label" id="invited">'
+        "Invited test account</h2></div>"
+        f'<form class="invited" method="post" action="{action}" autocomplete="off">'
+        f"{hidden}{hint}"
+        '<label>Email address<input type="email" name="email" required '
+        f'maxlength="{EMAIL_MAX_LENGTH}" aria-describedby="email-hint" '
+        f'value="{html.escape(invalid_email or "")}"></label>'
+        '<label>Display name (optional)<input name="display_name" '
+        f'maxlength="{DISPLAY_NAME_MAX_LENGTH}" value="{html.escape(display_name)}"></label>'
+        '<button type="submit" class="action-btn">Sign in</button>'
+        "</form></section>"
+        f'<form method="post" action="{action}">'
         f"{hidden}"
         f"{sections_html}"
         '<footer class="picker-footer">'
-        f'<button type="submit" name="persona" value="{CANCEL_PERSONA_KEY}" class="cancel-btn">'
+        f'<button type="submit" name="persona" value="{CANCEL_PERSONA_KEY}" class="action-btn">'
         "Cancel sign-in</button>"
         "</footer>"
         "</form>"

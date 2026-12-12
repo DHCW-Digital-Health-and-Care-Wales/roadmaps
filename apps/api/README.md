@@ -60,6 +60,16 @@ so the browser sees both on one origin.
 latest revision or one numbered above it, through a login that holds the application's
 role and nothing more; its warning names which of the three failed.
 
+### Test accounts
+
+The local and hosted `dev` mock sign-in page offers the seeded people and an
+**Invited test account** form. Use a fictitious address such as `alex@team.example`
+and, optionally, a made-up display name. A seeded address keeps its original
+identity and access restrictions. A new address gets a stable test identity
+but grants no membership.
+Only local tests can skip the picker by adding `email` to the authorisation URL
+returned by the API.
+
 ## Traces
 
 The API traces each request with OpenTelemetry. Every request starts its own trace,

@@ -21,6 +21,7 @@ from roadmaps_api.identity.jwks import (
     JwksCache,
 )
 from roadmaps_api.identity.providers import (
+    LOCAL_MOCK_EMAIL_SUFFIX,
     OIDC_SCOPES,
     OidcProviderId,
     ProviderConfig,
@@ -166,9 +167,16 @@ class OidcClient:
     def get_provider(self, provider: OidcProviderId) -> ProviderConfig | None:
         return self._providers.get(provider)
 
-    def enabled_providers(self) -> list[OidcProviderId]:
-        """The enabled providers' IDs, in `build_provider_configs`' order (STY-123 D2)."""
-        return list(self._providers)
+    def enabled_providers(self) -> dict[OidcProviderId, list[str]]:
+        """Public email domains in sign-in order, from the same registry as sign-in."""
+        return {
+            provider: (
+                [f"*{LOCAL_MOCK_EMAIL_SUFFIX}"]
+                if provider is OidcProviderId.LOCAL_MOCK
+                else sorted(config.allowed_hd or ())
+            )
+            for provider, config in self._providers.items()
+        }
 
     def _require_provider(self, provider: OidcProviderId) -> ProviderConfig:
         config = self._providers.get(provider)

@@ -37,6 +37,7 @@ DEV_OIDC_AUTHORIZE_PATH: Final = f"{DEV_OIDC_PREFIX}/authorize"
 # hold (hosted `dev` admits this issuer alone: `validate_deployed_providers`), without
 # coupling the issuer to any worktree port (re-exported by `tools.seed.personas`).
 LOCAL_MOCK_ISSUER: Final = "http://127.0.0.1/local-mock-oidc"
+LOCAL_MOCK_EMAIL_SUFFIX: Final = ".example"
 LOCAL_MOCK_CLIENT_ID: Final = "roadmaps-local-mock"
 LOCAL_MOCK_CLIENT_SECRET: Final = "roadmaps-local-mock-secret"  # noqa: S105 - local mock only
 

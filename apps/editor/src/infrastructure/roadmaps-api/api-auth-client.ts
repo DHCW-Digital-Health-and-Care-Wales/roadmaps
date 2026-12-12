@@ -288,7 +288,7 @@ export function createApiAuthClient({
     const providers = providersStore.getSnapshot()
     if (current.status !== "expired" || providers.status !== "loaded") return
     const held = heldSession?.provider
-    return providers.providers.find((provider) => provider === held)
+    return providers.providers.find(({ id }) => id === held)?.id
   }
 
   async function extendSession(): Promise<void> {

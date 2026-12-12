@@ -8,7 +8,7 @@ import type { Member } from "@/domain/members/member"
 import {
   useMemberWrite,
   type MemberChange,
-  type MemberChangeResult,
+  type MemberNotice,
 } from "../use-member-write"
 import { ManageMemberPanel } from "./manage-member-panel"
 import {
@@ -56,25 +56,33 @@ export function useMemberChanges({
   const noticeRef = useRef<HTMLDivElement>(null)
   /** A change settled, so focus goes to its notice rather than back to its opener. */
   const settledRef = useRef(false)
+  /** Counts the panels and questions opened, so a late answer leaves a newer one alone. */
+  const openedRef = useRef(0)
+  /** The notice focus last moved to: one shown again on reconnect doesn't take it. */
+  const focusedRef = useRef<MemberNotice | null>(null)
   // A change that settles with nothing open, a dismissal, moves focus to its notice
   // itself; a closing panel or question returns focus there through `finalFocus`.
   useEffect(() => {
-    if (settledRef.current && !open) noticeRef.current?.focus()
+    if (!settledRef.current || open || !write.notice) return
+    if (write.notice === focusedRef.current) return
+    focusedRef.current = write.notice
+    noticeRef.current?.focus()
   }, [write.notice, open])
   // Losing permission closes what is open; an expired session closes a question
   // naming an invitee's email, as it hides the invitation list.
   if (open && (!allowed || (open.kind === "revoke" && !connected)))
     setOpen(null)
 
-  function settle(result: MemberChangeResult) {
-    if (result.problem === "lastAdmin") setOpen({ kind: "lastAdmin" })
-    else if (!result.problem) {
-      settledRef.current = true
-      setOpen(null)
-    }
-  }
   function submit(change: MemberChange) {
-    write.submit(change, settle)
+    const opened = openedRef.current
+    write.submit(change, (result) => {
+      if (opened !== openedRef.current) return
+      if (result.problem === "lastAdmin") setOpen({ kind: "lastAdmin" })
+      else if (!result.problem) {
+        settledRef.current = true
+        setOpen(null)
+      }
+    })
   }
   function close() {
     if (write.busy) return
@@ -88,6 +96,7 @@ export function useMemberChanges({
   }
   function opening(opener: HTMLElement) {
     write.reset()
+    openedRef.current += 1
     settledRef.current = false
     openerRef.current = opener
   }
@@ -110,11 +119,9 @@ export function useMemberChanges({
     }
 
   const busy = write.busy
-  const listed = members
   /** `member` as the directory now lists them: another Admin may have changed them. */
-  function current(member: Member) {
-    return listed.find(({ personId }) => personId === member.personId) ?? member
-  }
+  const current = (member: Member) =>
+    members.find((each) => each.personId === member.personId) ?? member
   const common = {
     organisation: tenant.name,
     busy,

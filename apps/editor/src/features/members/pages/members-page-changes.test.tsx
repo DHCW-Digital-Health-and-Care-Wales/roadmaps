@@ -10,6 +10,7 @@ import type { Invitation } from "@/domain/members/invitation"
 import type { Member } from "@/domain/members/member"
 import type { MembersRepository } from "@/domain/members/members-repository"
 import { expectOpeningFocus } from "@/features/roadmaps/testing/opening-focus"
+import { holdCall } from "@/features/roadmaps/testing/held-call"
 import { AppError } from "@/lib/errors"
 import { renderWithProviders } from "@/test/render-with-providers"
 
@@ -449,4 +450,94 @@ it("keeps the panel open to try again when a role change fails", async () => {
     expect(screen.queryByRole("dialog")).toBeNull()
   })
   expect(changeMemberRole).toHaveBeenCalledTimes(2)
+})
+
+it("ends the session on a write's 401, hiding the member's emails in the open panel (ADR-018)", async () => {
+  const { user } = await setup({
+    changeMemberRole: () => Promise.reject(new AppError("unauthenticated")),
+  })
+  const panel = await openManage(user, "Carys Evans")
+  await user.click(panel.getByRole("radio", { name: /^Viewer/ }))
+  await user.click(panel.getByRole("button", { name: "Save changes" }))
+
+  expect(
+    await panel.findByText(
+      "Your session ended before we could save the change. Try again.",
+    ),
+  ).toBeVisible()
+  expect(panel.queryByText("carys@care.example")).toBeNull()
+})
+
+it("leaves a panel opened since alone when an earlier change answers late", async () => {
+  const pending = holdCall(() =>
+    Promise.resolve({ status: "changed" as const, member: carys }),
+  )
+  const { user, authClient } = await setup({ changeMemberRole: pending.held }, [
+    me,
+    carys,
+    gareth,
+  ])
+  const panel = await openManage(user, "Carys Evans")
+  await user.click(panel.getByRole("radio", { name: /^Viewer/ }))
+  await user.click(panel.getByRole("button", { name: "Save changes" }))
+  await waitFor(() => {
+    expect(pending.held).toHaveBeenCalledOnce()
+  })
+  // Permission goes, closing the panel, and comes back.
+  act(() => {
+    authClient.setState(
+      apiConnected(
+        createTestApiSession({
+          memberships: MANAGER_SESSION.memberships.map((membership) => ({
+            ...membership,
+            permissions: [],
+          })),
+        }),
+      ),
+    )
+  })
+  await waitFor(() => {
+    expect(screen.queryByRole("dialog")).toBeNull()
+  })
+  act(() => {
+    authClient.setState(apiConnected(MANAGER_SESSION))
+  })
+  const other = await openManage(user, "Gareth Davies")
+
+  pending.release()
+  // The page says it, behind the modal panel.
+  expect(
+    await screen.findByText("Carys Evans is now Viewer."),
+  ).toBeInTheDocument()
+  expect(other.getByRole("heading", { name: "Gareth Davies" })).toBeVisible()
+  expect(screen.getByRole("dialog")).toBeInTheDocument()
+})
+
+it("doesn't move focus back to a notice shown again on reconnect", async () => {
+  const { user, authClient } = await setup({
+    revokeInvitation: () => Promise.resolve({ status: "revoked" as const }),
+  })
+  await user.click(button("Revoke alun@care.example"))
+  await user.click(
+    await screen.findByRole("button", { name: "Revoke invitation" }),
+  )
+  const notice = await main().findByRole("status")
+  await waitFor(() => {
+    expect(notice).toHaveFocus()
+  })
+  const refresh = button("Refresh")
+  refresh.focus()
+
+  act(() => {
+    authClient.setState({ status: "expired", session: MANAGER_SESSION })
+  })
+  await waitFor(() => {
+    expect(main().queryByText(/Revoked the invitation/)).toBeNull()
+  })
+  act(() => {
+    authClient.setState(apiConnected(MANAGER_SESSION))
+  })
+
+  expect(await main().findByText(/Revoked the invitation/)).toBeVisible()
+  expect(refresh).toHaveFocus()
 })

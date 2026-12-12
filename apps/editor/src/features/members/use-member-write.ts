@@ -51,12 +51,7 @@ export type MemberChange =
 /** What the page says once a change has settled, until dismissed or the next change. */
 export type MemberNotice =
   | {
-      readonly kind:
-        | "revoked"
-        | "dismissed"
-        | "notPending"
-        | "invitationGone"
-        | "dismissFailed"
+      readonly kind: "revoked" | "dismissed" | "notPending" | "invitationGone"
       readonly email: string
     }
   | {
@@ -66,7 +61,14 @@ export type MemberNotice =
       readonly self: boolean
     }
   | { readonly kind: "removed" | "memberGone"; readonly name: string }
-  | { readonly kind: "unconfirmed" | "refresh" | "roleUnconfirmed" }
+  | {
+      readonly kind:
+        | "unconfirmed"
+        | "refresh"
+        | "roleUnconfirmed"
+        | "dismissFailed"
+        | "interrupted"
+    }
 
 /**
  * Why the open panel or question stays open: the write failed, the session ended under
@@ -95,8 +97,15 @@ interface Bound {
 interface Variables {
   readonly change: MemberChange
   readonly bound: Bound
-  /** Hears what the change came to. */
-  readonly then: ((result: MemberChangeResult) => void) | undefined
+  /**
+   * Hears what the change came to, unless the write was let go: even after this hook
+   * reset or unmounted, so a change still settles when it took the person's permission.
+   */
+  readonly onResult: ((result: MemberChangeResult) => void) | undefined
+}
+
+function isUnauthenticated(error: unknown) {
+  return isAppError(error) && error.kind === "unauthenticated"
 }
 
 /**
@@ -124,7 +133,7 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
     readonly notice: MemberNotice
   } | null>(null)
 
-  const { mutate, isPending, data, reset } = useMutation({
+  const { mutate, isPending, data, error, reset } = useMutation({
     mutationKey: membersWriteKey(tenantSlug),
     // An offline send must settle through the adapter, not lock the panel in a queue.
     networkMode: "always",
@@ -135,7 +144,8 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
       try {
         handle = await send(change, bound)
       } catch (error) {
-        if (!isAppError(error)) throw error
+        // A 401 reaches the query client, which ends the session it was sent in.
+        if (!isAppError(error) || error.kind === "unauthenticated") throw error
         handle = () => refused(change, bound, error.kind)
       }
       // A write let go (a sign-out, another person, the tenant gone) handles nothing.
@@ -143,11 +153,19 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
     },
     // On the mutation, not the call: a change still settles when losing permission
     // mid-write resets this hook, so its notice can still take focus.
-    onSuccess: (result, { bound, then }) => {
+    onSuccess: (result, { bound, onResult }) => {
       if (bound.scope.letGo()) return
       if (result.notice)
         setNotice({ tenantSlug: bound.tenantSlug, notice: result.notice })
-      then?.(result)
+      onResult?.(result)
+    },
+    // The session ended under the write. A panel shows `interrupted` itself; a revoke's
+    // question closes as the session expires, so the page says it instead.
+    onError: (_error, { change, bound, onResult }) => {
+      if (bound.scope.letGo() || change.kind !== "revoke") return
+      const notice: MemberNotice = { kind: "interrupted" }
+      setNotice({ tenantSlug: bound.tenantSlug, notice })
+      onResult?.({ notice })
     },
   })
   // Reset on unmount and whenever permission changes, so an old problem never returns.
@@ -320,9 +338,8 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
    * A change the API refused. A retry of the person's own change after it landed, or a
    * change refused because another Admin's came first, completes once the session shows
    * it (D8, D20); a refusal for permission forgets the Admin lists (D15); and another
-   * member or invitation already gone says so and reads again. The session ending under
-   * a write keeps its panel open to try again; a Dismiss, which has none, says so on the
-   * page.
+   * member or invitation already gone says so and reads again. Any other failure keeps
+   * its panel open to try again; a Dismiss, which has none, says so on the page.
    */
   async function refused(
     change: MemberChange,
@@ -332,10 +349,8 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
     const { keys } = bound
     if (kind !== "forbidden" && kind !== "not-found") {
       if (change.kind === "revoke" && change.invitation.status === "expired")
-        return {
-          notice: { kind: "dismissFailed", email: change.invitation.email },
-        }
-      return { problem: kind === "unauthenticated" ? "interrupted" : "failed" }
+        return { notice: { kind: "dismissFailed" } }
+      return { problem: "failed" }
     }
     if (bound.self && change.kind === "remove") {
       if (await leftOnCheck(bound, kind === "not-found")) return {}
@@ -379,10 +394,10 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
       ? notice.notice
       : null
   return {
-    /** Starts `change`; `then` hears what it came to, while the page still shows. */
+    /** Starts `change`; `onResult` hears what it came to (see `Variables`). */
     submit: (
       change: MemberChange,
-      then?: (result: MemberChangeResult) => void,
+      onResult?: (result: MemberChangeResult) => void,
     ) => {
       if (!allowed || !repository) return
       setNotice(null)
@@ -398,11 +413,17 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
           scope: start(),
           self,
         },
-        then,
+        onResult,
       })
     },
     busy: isPending,
-    problem: data?.problem,
+    problem:
+      data?.problem ??
+      (error
+        ? isUnauthenticated(error)
+          ? "interrupted"
+          : "failed"
+        : undefined),
     notice: shown,
     dismissNotice: () => {
       setNotice(null)

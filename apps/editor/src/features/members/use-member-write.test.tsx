@@ -294,23 +294,53 @@ it("says nothing of another member when a not-found came from the person's own r
   expect(result.current.notice).toBeNull()
 })
 
-it("reports a Dismiss the session ended under on the page, which has no question to show it", async () => {
-  const { submit, result } = setup({
-    revokeInvitation: () => Promise.reject(new AppError("unauthenticated")),
+it("reports a write's 401 as the session's end, keeping the panel open to try again (ADR-018)", async () => {
+  const { authClient, submit, result } = setup({
+    changeMemberRole: () => Promise.reject(new AppError("unauthenticated")),
+  })
+
+  await submit({ kind: "role", member: carys, role: viewer, from: lead })
+
+  expect(authClient.reportUnauthenticated).toHaveBeenCalledOnce()
+  expect(authClient.getSnapshot().status).toBe("expired")
+  expect(result.current.problem).toBe("interrupted")
+  expect(result.current.notice).toBeNull()
+})
+
+it.each([
+  ["a revoke", "pending"],
+  ["a Dismiss", "expired"],
+] as const)(
+  "says on the page that the session ended under %s, whose question can't, through expiry",
+  async (_name, status) => {
+    const { authClient, submit, result } = setup({
+      revokeInvitation: () => Promise.reject(new AppError("unauthenticated")),
+    })
+
+    await submit({ kind: "revoke", invitation: { ...invitation, status } })
+
+    expect(authClient.getSnapshot().status).toBe("expired")
+    expect(result.current.notice).toEqual({ kind: "interrupted" })
+  },
+)
+
+it("says a failed Dismiss on the page, naming no one, so it shows through expiry", async () => {
+  const { authClient, submit, result } = setup({
+    revokeInvitation: () => Promise.reject(new AppError("unknown")),
   })
 
   await submit({
     kind: "revoke",
     invitation: { ...invitation, status: "expired" },
   })
-
-  expect(result.current.notice).toEqual({
-    kind: "dismissFailed",
-    email: "alun@care.example",
+  act(() => {
+    authClient.setState({ status: "expired", session: MANAGER_SESSION })
   })
+
+  expect(result.current.notice).toEqual({ kind: "dismissFailed" })
 })
 
-it("hides a notice naming an invitee once the person may no longer manage members, keeping their own role's", async () => {
+it("hides a notice naming an invitee once the person may no longer manage members", async () => {
   const { submit, result, allow } = setup({
     revokeInvitation: () => Promise.resolve({ status: "notPending" }),
   })
@@ -322,7 +352,43 @@ it("hides a notice naming an invitee once the person may no longer manage member
   expect(result.current.notice).toBeNull()
 })
 
-it("settles a change whose permission went while it ran, so its notice still takes focus", async () => {
+it("hides a notice naming an invitee while the session is expired, showing it again on reconnect", async () => {
+  const { authClient, submit, result } = setup({
+    revokeInvitation: () => Promise.resolve({ status: "revoked" }),
+  })
+
+  await submit({ kind: "revoke", invitation })
+  act(() => {
+    authClient.setState({ status: "expired", session: MANAGER_SESSION })
+  })
+  expect(result.current.notice).toBeNull()
+  act(() => {
+    authClient.setState(apiConnected(MANAGER_SESSION))
+  })
+
+  expect(result.current.notice).toMatchObject({ kind: "revoked" })
+})
+
+it("keeps the notice of the person's own new role once they may no longer manage members", async () => {
+  const { authClient, submit, result, allow } = setup({
+    changeMemberRole: () =>
+      Promise.resolve({
+        status: "changed",
+        member: { ...me, role: ROLES.viewer, management: null },
+      }),
+  })
+  vi.mocked(authClient.refreshSession).mockImplementation(() => {
+    authClient.setState(sessionWith([]))
+    return Promise.resolve()
+  })
+
+  await submit(demoteMe)
+  allow(false)
+
+  expect(result.current.notice).toMatchObject({ kind: "roleChanged" })
+})
+
+it("still reports what a change came to when its permission went while it ran", async () => {
   const pending = holdCall(() =>
     Promise.resolve({
       status: "changed" as const,

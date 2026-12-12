@@ -60,7 +60,7 @@ function lookOf(notice: Notice): Look {
  * announced by the connection status (visible to no one), so those are notes. Leaving an
  * organisation leaves the connection as it was, so its confirmation is a polite status.
  */
-function roleOf(notice: Notice): "alert" | "status" | "note" {
+function ariaRoleOf(notice: Notice): "alert" | "status" | "note" {
   if (notice.kind === "confirmed")
     return notice.code === "left" ? "status" : "note"
   return notice.code === "popup-closed" ? "note" : "alert"
@@ -105,7 +105,7 @@ function NoticeCallout({ notice, onDismiss, className }: NoticeCalloutProps) {
 
   return (
     <DismissibleNotice
-      role={roleOf(notice)}
+      role={ariaRoleOf(notice)}
       variant={variant}
       Icon={Icon}
       title={title}

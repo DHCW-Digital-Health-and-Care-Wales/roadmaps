@@ -342,9 +342,11 @@ links` in `RoadmapNavigation`, zero Sheets-mode change). Make `STY-112` a hard
 - Once a change settles, focus moves to its outcome notice above the directory (a
   polite status for a success, an alert otherwise) rather than back to the row, which
   may have gone.
-- A Dismiss that fails, the session's end included, reports on the page, since it opens
-  no question. A `403 authz.forbidden` on any member write forgets the Admin lists and
-  checks the session, as a refused read does.
+- A member write answered `401` reaches the query client, which ends the session it
+  was sent in (ADR-018). A panel then says the session ended; a revoke's question closes
+  with the session, so the page says it, as it says a failed Dismiss. Neither notice
+  names the invitee, so both show through expiry. A `403 authz.forbidden` on any member
+  write forgets the Admin lists and checks the session, as a refused read does.
 - After a lost answer to the person's own role change, a `404` or `403` completes
   cleanly when the refreshed session shows the new role. Otherwise the page says it
   couldn't confirm the change and asks for a refresh, forgetting the Admin lists on a
@@ -369,10 +371,11 @@ links` in `RoadmapNavigation`, zero Sheets-mode change). Make `STY-112` a hard
   warnings `ManageMemberPanel` renders, and insert its column before `Last sign-in` in
   `MemberList`, whose `Actions` column stays last.
 - `useMemberWrite` (`features/members/use-member-write.ts`) runs role changes, removals
-  and revocations; `useInvitationWrite` still creates and reissues. Both share
-  `membersWriteKey(tenantSlug)`, so one write runs at a time. Each returns a notice or a
+  and revocations; `useInvitationWrite` still creates and reissues. Both mutations are
+  keyed by `membersWriteKey(tenantSlug)` (D11), but nothing queues them: each surface
+  disables its own controls while its write is busy. Each returns a notice or a
   problem. STY-114 can submit its review's removals and role changes through
-  `useMemberWrite`.
+  `useMemberWrite`, one at a time.
 - `HeldState.noteLeaving(tenantSlug, organisation)` marks the next discard of that tenant as
   the person leaving, which `AuthNotice` confirms as `"You left <Organisation>."`. A
   self-demotion re-reads the roadmap list alone and leaves item caches for STY-181's
@@ -393,7 +396,7 @@ links` in `RoadmapNavigation`, zero Sheets-mode change). Make `STY-112` a hard
   confirming the leave, a failed `/me` asking for a refresh, `404` and `403` after a lost
   answer, a refused write, the last-Admin and missing-role refusals, invitations
   re-read after another Admin loses `members:manage`, an offline send and a tenant let
-  go mid-write. `held-state.test.ts` went red until `leave` existed.
+  go mid-write. `held-state.test.ts` went red until `noteLeaving` existed.
 - **S3, page.** `members-page-changes.test.tsx` covers revoke and dismiss, the panel's
   warnings and save, the sole-Admin guard beside a removable disabled Admin, the 1C2
   question after a concurrent change, removing another member, leaving the
@@ -421,3 +424,7 @@ links` in `RoadmapNavigation`, zero Sheets-mode change). Make `STY-112` a hard
     after unmount, were held red first.
   - Page tests caught a stale role in an open panel, emails kept through expiry, and
     the leave confirmation rendered as a note rather than a status.
+- **Review round 2.** Hook tests went red while a write's `401` left the session
+  connected and while a failed revoke or Dismiss under an ended session said nothing.
+  Page tests went red while a late answer closed a panel opened since (and again with
+  the guard removed) and while a notice shown again on reconnect took focus back.

@@ -71,7 +71,10 @@ function NoticeText({
       )
     case "unconfirmed":
     case "roleUnconfirmed":
+    case "dismissFailed":
       return t(`members.notice.${notice.kind}`)
+    case "interrupted":
+      return t("members.manage.interrupted")
     case "refresh":
       return <Trans i18nKey="members.notice.refresh" components={components} />
     case "removed":

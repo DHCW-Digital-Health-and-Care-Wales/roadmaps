@@ -56,7 +56,8 @@ the generated role-by-route matrix and cross-tenant sweep)
   `invitations` exists from `STY-103` (`NOT NULL role_id`), so create takes `roleId`
   (refusing `'local_mock'` outside local/test) and lookup/redemption carry one role +
   bilingual `nameEn`/`nameCy`. Lookup, redemption and 90-day purge definers (`DELETE`
-  exempt from access triggers; `email` omitted from `change_summaries`) move to `STY-172`–`STY-174` (D17); D9 settles Q1.
+  exempt from access triggers; `email` omitted from `change_summaries`) move to
+  `STY-172`–`STY-174` (D17); D8 settles Q1 and D9 refines it.
 - **D3** (owner, 2026-11-27, `STY-093` grilling R1 #1a, R2 #5a): `STY-093` already seeds
   baseline pending, revoked and expired `invitations` (hash-only in PostgreSQL,
   deterministic local raw test token(s) printed to stdout); `STY-110` reuses and extends
@@ -146,7 +147,7 @@ the generated role-by-route matrix and cross-tenant sweep)
   - `GET /api/v1/auth/providers` replaces `providers` with
     `providers: list[{ id: OidcProviderId, allowedEmailDomains: list[str] }]`
     (`GOOGLE_ALLOWED_HD` exact domains for `google`, `["*.example"]` strict single-`@`
-    domain-suffix match for `local_mock`), updating `api-auth-client.ts` here. Disallowed
+    domain-suffix match for `local_mock`), updating `api-auth-client.ts` in `STY-171`. Disallowed
     domains on create/reissue answer `400 invitation.email_domain_not_allowed`; disabled or
     unready providers (including `entra` until TM-34 settles) answer
     `400 auth.provider_not_enabled`.
@@ -216,7 +217,7 @@ invitedByKind, invitedByDisplayName, role: { name, systemKey }, provider, expire
     `INSERT (tenant_id, person_id, role_id)`; `people` `INSERT (display_name)`;
     `identities` `INSERT (person_id, issuer, subject, email, last_sign_in_at)`;
     `platform_audit_log` `INSERT`) with dedicated `TO roadmaps_auth_definer` RLS policies.
-  - Widen `public.create_sign_in_transaction` for `'redeem'` to take
+  - `STY-173` widens `public.create_sign_in_transaction` for `'redeem'` to take
     `p_invitation_token_hash bytea` (definer resolves and binds `invitation_id` and
     refuses a non-null caller `p_invitation_id` for `'redeem'`; `'link'` stays refused;
     proven by a definer test as `roadmaps_app`); widen `POST /api/v1/auth/sign-in` with
@@ -299,7 +300,7 @@ invitedByKind, invitedByDisplayName, role: { name, systemKey }, provider, expire
     grants and `TO roadmaps_auth_definer` RLS policies needed for lookup, atomic
     redemption and 90-day purge (D14).
   - `public.create_sign_in_transaction` (`0003_sign_in_and_sessions.sql`) currently refuses
-    any `purpose` other than `'sign-in'`; extend it for `purpose = 'redeem'` taking
+    any `purpose` other than `'sign-in'`; `STY-173` extends it for `purpose = 'redeem'` taking
     `p_invitation_token_hash bytea` so the definer resolves and binds `invitation_id`
     itself (D14).
   - `invitations` RLS `app_update` (`0002_tenancy_and_access_schema.py`) restricts

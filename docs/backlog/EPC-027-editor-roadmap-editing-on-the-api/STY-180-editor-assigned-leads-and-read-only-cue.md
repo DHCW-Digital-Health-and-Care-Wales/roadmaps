@@ -43,10 +43,19 @@ assigned) without showing disabled edit controls or "access denied"
 **Given** desktop and phone layouts in English and Welsh
 **When** the new surface loads, is empty, fails, or the session expires
 **Then** the applicable states follow the agreed prototype, with keyboard focus managed,
-session recovery and zero axe violations.
+session recovery, DHCW tokens, complete English and Welsh copy and zero axe violations.
+
+### S6: Distinguish assigned leads from public text (STY-168 S4 and D14)
+
+**Given** the two lead labels on Roadmap detail
+**When** a reader checks `docs/GLOSSARY.md`
+**Then** _Assigned lead_ appears beside _Assignment_ and _Product Lead_, distinct from
+the free-text public product lead.
 
 ## Decisions
 
 - **D1** (owner, 2026-12-12, sizing split): Takes S1 verbatim from
   [STY-168](STY-168-editor-roadmap-detail-assignments-and-read-only-cue.md#decisions). Its
   D3–D5, D7, D9 and D11–D13 govern this scope.
+  S1's `STY-167` read is now `STY-177`. Deliver the glossary here; `STY-168` S4
+  checks it again with the completed page.

@@ -23,7 +23,8 @@ Admin. Access changes take effect on the next request.
 Reuse STY-176’s roles list and STY-110’s caller re-check. Keep PATCH and DELETE,
 self-management, last-Admin races, assignment endings, invitation revocation and
 state-checked scratch cleanup together. Prove atomicity on PostgreSQL and update
-TM-22, TM-45–TM-47. Regenerate OpenAPI and API types, cover route policy and
+TM-22 and TM-46 with the write proofs. STY-176 owns the member-read evidence for
+TM-45 and TM-47. Regenerate OpenAPI and API types, cover route policy and
 isolation, and update the relevant threat-model evidence.
 
 ## Acceptance criteria
@@ -183,7 +184,7 @@ roadmap_assignments` (on `DELETE` or leaving `roadmaps:edit`) → revoke unexpir
     invitations after soft-ending their membership); `0006_snapshots_and_assignments.py`
     grants `UPDATE (ended_at, updated_at)` on `roadmap_assignments`.
   - `apps/api/tests/integration/test_authorisation.py` requires `CALL_SPECS` entries for
-    all four routes and extending `WRITE_COUNTS_SQL` to cover `memberships`,
+    PATCH and DELETE here (both GETs in `STY-176`) and extending `WRITE_COUNTS_SQL` to cover `memberships`,
     `roadmap_assignments` and `invitations` in the cross-tenant sweep.
   - `apps/api/tools/seed/seeder.py` and `personas.py` already seed two enabled DHCW
     Admins, an ended member (`Elen Pritchard`) and a disabled active member (`Owen

@@ -41,7 +41,7 @@ warnings
 **Given** desktop and phone layouts in English and Welsh
 **When** the new surface loads, is empty, fails, or the session expires
 **Then** the applicable states follow the agreed prototype, with keyboard focus managed,
-session recovery and zero axe violations.
+session recovery, DHCW tokens, complete English and Welsh copy and zero axe violations.
 
 ## Decisions
 

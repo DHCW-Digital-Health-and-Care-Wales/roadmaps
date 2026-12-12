@@ -176,7 +176,7 @@ flowchart LR
   and `EPC-026`'s `STY-166` and `STY-175`.
 - **After `STY-107` and `STY-108`**: `STY-109` (Done) delivered the API-mode sign-in,
   session-warning, single-tenant shell and Account experience, unblocking `EPC-025`'s UI
-  stories (`STY-112`, `STY-113`) on that side.
+  stories (`STY-112`, `STY-178`, `STY-179`, `STY-113`) on that side.
 
 ## Out of scope
 

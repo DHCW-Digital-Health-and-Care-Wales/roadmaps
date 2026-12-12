@@ -52,3 +52,4 @@ expected email address, and refuses with the code chosen in Q3
 - **D1** (owner, 2026-12-12, sizing split): Takes S3 verbatim from
   [STY-110](STY-110-invitation-create-list-revoke-lookup-and-oidc-redemption-api.md#decisions).
   Its D2–D7, D9–D10, D13–D14 and D16 govern this scope.
+  Q3 means `STY-110` D7, with callback codes and precedence refined by D10 and D16.

@@ -19,10 +19,11 @@ themselves. Ending an assignment clears any scratch the person can no longer edi
 
 ## Scope
 
-Deliver bodyless PUT and DELETE, the shared caller check, eligibility, active-roadmap
+Reuse STY-110’s caller check and STY-177’s eligibility rule. Deliver bodyless PUT and DELETE, active-roadmap
 locking, convergent no-ops, replay, scratch cleanup and `assignment.not_eligible`
-mapping. Prove concurrency, disabled-lead parity and authorisation including
-self-DELETE. Update TM-22 and TM-45. Regenerate OpenAPI and API types, cover route
+mapping. Prove concurrency, disabled-lead write parity with STY-177’s reads and
+authorisation including self-DELETE. Update TM-22 and add the write evidence to
+STY-177’s TM-45 read proof. Regenerate OpenAPI and API types, cover route
 policy and isolation, and update the relevant threat-model evidence.
 
 ## Acceptance criteria
@@ -184,7 +185,7 @@ and cross-tenant sweep)
     and assignment writes raise the `'access'` revision rather than the roadmap's
     `revision` — why assignments stay out of `RoadmapResponse`.
   - `apps/api/tests/integration/test_authorisation.py` requires `CALL_SPECS` entries for
-    all three routes. `_expected_status` currently models only `TENANT_MEMBER` plus
+    PUT and DELETE here (GET in `STY-177`). `_expected_status` currently models only `TENANT_MEMBER` plus
     `edits_roadmap`, so add a clean `CallSpec` hook for per-role expectations on `DELETE`
     (where `product_lead` succeeds only on `self`) and keep matrix calls isolated/no-op so
     they do not remove `lead_a`'s assignment on `ROADMAP_A_ID` ahead of later matrix

@@ -41,10 +41,11 @@ export interface RoadmapNavigationProps {
 /**
  * The shell's destinations (STY-054): all the roadmaps, each roadmap grouped by family
  * as the list groups them (D3), with its colour, the families, categories and
- * organisations, and in API mode the tenant's members (STY-113 D3). The current page is marked, to sight and to a screen reader (S3).
- * Until the roadmaps are read (not connected, loading, or a list that failed), it offers
- * the pages alone, which say why there is nothing to show (S4). Folded to a rail,
- * each shows as an icon or a roadmap's initials (`NavigationLink`).
+ * organisations, and in API mode the tenant's members (STY-113 D3). The current page is
+ * marked, to sight and to a screen reader (S3). Until the roadmaps are read (not
+ * connected, loading, or a list that failed), it offers the pages alone, which say why
+ * there is nothing to show (S4). Folded to a rail, each shows as an icon or a roadmap's
+ * initials (`NavigationLink`).
  *
  * It says, from every page, which roadmaps have unpublished changes (STY-055): a dot on
  * each, and under "All roadmaps" how many. With one roadmap changed the count leads to it;

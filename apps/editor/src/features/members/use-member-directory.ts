@@ -9,6 +9,7 @@ import type { Member } from "@/domain/members/member"
 import { useApiAuth } from "@/features/auth/use-api-auth"
 import { useAuth } from "@/features/auth/use-auth"
 import { useTenantPermission } from "@/features/auth/use-tenant-permission"
+import { AppError } from "@/lib/errors"
 
 import { useMembersKeys } from "./members-queries"
 import { useMembersRepository } from "./members-repository-context"
@@ -18,8 +19,8 @@ export interface MemberDirectory {
   readonly members: UseQueryResult<Member[]>
   /**
    * Whether to show what only a member who may manage members sees (ADR-019 Option 9):
-   * only while the session claims `members:manage` and the API answered with each
-   * member's management details.
+   * only while the session is connected and claims `members:manage`, and the API's
+   * latest answer gave each member's management details.
    */
   readonly manages: boolean
 }
@@ -30,12 +31,21 @@ function answeredManaged(members: readonly Member[] | undefined) {
   return members.every(({ management }) => management !== null)
 }
 
+/** Whether the API refused the latest read: the person's access may have changed. */
+function refusedRead(error: Error | null) {
+  return (
+    error instanceof AppError &&
+    (error.kind === "forbidden" || error.kind === "not-found")
+  )
+}
+
 /**
  * A tenant's member directory (STY-178, API mode only). Management details show only
- * where the session and the API agree the member may manage members. Where they
- * disagree, the session is checked again (STY-113 D15), and a session that gains or
- * loses `members:manage` reads the members again, so what shows follows the role: the
- * details hide at once once the session loses it.
+ * while the session is connected and it and the API agree the member may manage
+ * members. Where they disagree, or the API refuses the read, the session is checked
+ * again (STY-113 D15), and a session that gains or loses `members:manage` reads the
+ * members again, so what shows follows the role: the details hide at once once the
+ * session loses it or expires.
  */
 export function useMemberDirectory(tenantSlug: string): MemberDirectory {
   const repository = useMembersRepository(tenantSlug)
@@ -55,10 +65,14 @@ export function useMemberDirectory(tenantSlug: string): MemberDirectory {
   })
 
   const answered = answeredManaged(members.data)
-  const drifted = connected && answered !== undefined && answered !== claims
+  const refused = refusedRead(members.error)
+  const disagrees =
+    connected && (refused || (answered !== undefined && answered !== claims))
+  // Each answer checks again, even one equal to the last (whose data keeps its
+  // identity), so a session check that failed is retried by the next read.
   useEffect(() => {
-    if (drifted) void refreshSession()
-  }, [drifted, members.data, refreshSession])
+    if (disagrees) void refreshSession()
+  }, [disagrees, members.dataUpdatedAt, members.errorUpdatedAt, refreshSession])
 
   const claimedRef = useRef({ tenantSlug, claims })
   useEffect(() => {
@@ -69,5 +83,8 @@ export function useMemberDirectory(tenantSlug: string): MemberDirectory {
     }
   }, [tenantSlug, claims, keys, queryClient])
 
-  return { members, manages: claims && answered === true }
+  return {
+    members,
+    manages: connected && claims && !refused && answered === true,
+  }
 }

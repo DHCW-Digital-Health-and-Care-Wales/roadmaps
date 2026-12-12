@@ -59,10 +59,10 @@ Rules no lint catches:
   hold) when it starts, in `onMutate` or its variables, never from the render that
   settles it, so state, notices and caches never cross a tenant switch.
 - In API mode, let nothing a person holds reach the next person: a read's key extends
-  `authScopedQueryKey` (through `useRoadmapKeys()`), a sign-out or a person mismatch lets
-  held edits, notices and holds go in `HeldState.discard`, and a write takes
-  `useWriteStamp()` when it starts, so an answer after a sign-out holds nothing. An
-  expired session keeps them for its own person (ADR-018).
+  `authScopedQueryKey` (through `useRoadmapKeys()` or `useMembersKeys()`), a sign-out or
+  a person mismatch lets held edits, notices and holds go in `HeldState.discard`, and a
+  write takes `useWriteStamp()` when it starts, so an answer after a sign-out holds
+  nothing. An expired session keeps them for its own person (ADR-018).
 - Prefer deleting code to adding abstraction. Only the repository and auth boundaries
   are sanctioned abstractions "for the future".
 

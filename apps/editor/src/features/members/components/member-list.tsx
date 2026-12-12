@@ -1,4 +1,5 @@
 import type { TFunction } from "i18next"
+import { useMemo } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
 import { Badge } from "@/components/ui/badge"
@@ -42,21 +43,28 @@ export function MemberList({
   labelledBy,
 }: MemberListProps) {
   const wide = useMediaQuery(TABLET_WIDTH)
+  // The one privacy gate: below it, a member's `management` is shown wherever present.
+  const shown = useMemo(
+    () =>
+      manages
+        ? members
+        : members.map((member) => ({ ...member, management: null })),
+    [members, manages],
+  )
   return (
     <div className="flex flex-col gap-4">
-      <MemberSummary members={members} />
-      {members.length > 0 &&
+      <MemberSummary members={shown} />
+      {shown.length > 0 &&
         (wide ? (
           <MemberTable
-            members={members}
+            members={shown}
             manages={manages}
             personId={personId}
             labelledBy={labelledBy}
           />
         ) : (
           <MemberCards
-            members={members}
-            manages={manages}
+            members={shown}
             personId={personId}
             labelledBy={labelledBy}
           />
@@ -90,16 +98,12 @@ function MemberSummary({ members }: { members: readonly Member[] }) {
 const headerCellClasses = "border-b px-4 py-3 text-start font-bold"
 const cellClasses = "border-b px-4 py-3 align-top"
 
-type MemberRowsProps = Omit<MemberListProps, "members"> & {
-  members: readonly Member[]
-}
-
 function MemberTable({
   members,
   manages,
   personId,
   labelledBy,
-}: MemberRowsProps) {
+}: MemberListProps) {
   const { t } = useTranslation()
   return (
     <table
@@ -128,12 +132,8 @@ function MemberTable({
               scope="row"
               className={cn(cellClasses, "text-start font-normal")}
             >
-              <MemberName
-                member={member}
-                you={member.personId === personId}
-                manages={manages}
-              />
-              {manages && member.management && (
+              <MemberName member={member} you={member.personId === personId} />
+              {member.management && (
                 <MemberEmails management={member.management} />
               )}
             </th>
@@ -155,10 +155,9 @@ function MemberTable({
 
 function MemberCards({
   members,
-  manages,
   personId,
   labelledBy,
-}: MemberRowsProps) {
+}: Omit<MemberListProps, "manages">) {
   const { t } = useTranslation()
   return (
     <ul aria-labelledby={labelledBy} className="flex flex-col gap-3">
@@ -168,14 +167,10 @@ function MemberCards({
           className="flex flex-col gap-2 border bg-card p-4 text-card-foreground"
         >
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <MemberName
-              member={member}
-              you={member.personId === personId}
-              manages={manages}
-            />
+            <MemberName member={member} you={member.personId === personId} />
             <RoleBadge role={member.role} />
           </div>
-          {manages && member.management && (
+          {member.management && (
             <div className="flex flex-col gap-0.5">
               <MemberEmails management={member.management} />
               <span className="text-body-xs text-muted-foreground">
@@ -193,12 +188,10 @@ interface MemberNameProps {
   member: Member
   /** The member is the signed-in person. */
   you: boolean
-  /** Tags a disabled account, which only a member who may manage members sees. */
-  manages: boolean
 }
 
 /** A member's name, "(you)" for the signed-in person, and a disabled account's tag. */
-function MemberName({ member, you, manages }: MemberNameProps) {
+function MemberName({ member, you }: MemberNameProps) {
   const { t } = useTranslation()
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -213,7 +206,7 @@ function MemberName({ member, you, manages }: MemberNameProps) {
           </>
         )}
       </span>
-      {manages && member.management?.disabled === true && (
+      {member.management?.disabled === true && (
         <Badge variant="warning">{t("members.disabled")}</Badge>
       )}
     </span>

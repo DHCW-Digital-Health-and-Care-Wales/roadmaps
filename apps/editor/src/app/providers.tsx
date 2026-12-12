@@ -49,10 +49,11 @@ export interface AppProvidersProps {
  * the one rule those elements would add is in `globals.css`), then i18n (so everything
  * below, the session warning included, is translated), theme, where the forms open,
  * query cache, auth, the dialog that asks to reconnect before an action that needs a
- * session, the roadmap data source and the members', the Product Lead's pending edits (which outlive a
- * session, and decide what Disconnect asks), the hold after a write the app couldn't read
- * back, then the app's own details (version, feedback address). The reconnect dialog, the
- * hold and the session warning are dialogs over whichever page is open.
+ * session, the roadmap data source and the members', the Product Lead's pending edits
+ * (which outlive a session, and decide what Disconnect asks), the hold after a write the
+ * app couldn't read back, then the app's own details (version, feedback address). The
+ * reconnect dialog, the hold and the session warning are dialogs over whichever page is
+ * open.
  */
 export function AppProviders({ services, children }: AppProvidersProps) {
   return (

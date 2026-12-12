@@ -55,11 +55,14 @@ session recovery, DHCW tokens, complete English and Welsh copy and zero axe viol
   (`apps/api/src/roadmaps_api/repositories/members.py`); the editor sorts nothing again
   (agent, routine).
 - **Who sees management details.** Emails, the last sign-in and the disabled tag need
-  both the session's `members:manage` and an answer whose every member carries
-  `management`. The subtitle follows the session's claim alone, so it does not flicker
-  while the members load. When the two disagree, in either direction, the page hides the
-  details and checks the session again (D15); a changed claim reads the members again
-  (agent).
+  a connected session that claims `members:manage` and an answer whose every member
+  carries `management`; `MemberList` strips them once otherwise. The subtitle follows the
+  session's claim alone, so it does not flicker while the members load. When the two
+  disagree, in either direction, or the API refuses a read (`forbidden`, or `not-found`
+  once the membership has ended), the page hides the details and checks the session
+  again (D15), on every such answer, so a failed check is retried by the next read. A
+  changed claim reads the members again; an expired session keeps names and roles on
+  screen, hiding the details until the same person signs in again (agent, review).
 - **Summary and "(you)" for every member.** The count by role and the signed-in person's
   "(you)" show to non-Admins too, as prototypes `1B1` and `1B7` draw them: they reveal
   only names and roles. The "No pending invitations" fold is left to `STY-179`, which

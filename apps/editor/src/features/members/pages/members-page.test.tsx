@@ -2,7 +2,6 @@ import { act, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it } from "vitest"
 
-import type { Permission } from "@/domain/auth/api-session"
 import type { AuthState } from "@/domain/auth/auth-client"
 import {
   apiConnected,
@@ -19,25 +18,13 @@ import {
   createTestManagement,
   createTestMember,
   createTestMembersRepository,
+  LEAD_SESSION,
+  MANAGER_SESSION,
   ROLES,
 } from "../testing/test-members"
 
 /** The signed-in person: one of the members listed. */
 const ME = createTestApiSession().personId
-
-/** A session in DHCW whose role gives `permissions`. */
-function sessionWith(permissions: readonly Permission[]) {
-  const session = createTestApiSession()
-  return createTestApiSession({
-    memberships: session.memberships.map((membership) => ({
-      ...membership,
-      permissions,
-    })),
-  })
-}
-
-const ADMIN = sessionWith(["members:manage", "roadmaps:edit-any"])
-const LEAD = sessionWith(["roadmaps:edit"])
 
 const SIGNED_IN = Date.UTC(2026, 11, 9, 10, 30)
 
@@ -75,7 +62,7 @@ interface RenderOptions {
 }
 
 function renderMembers({
-  authState = apiConnected(LEAD),
+  authState = apiConnected(LEAD_SESSION),
   answer = () => Promise.resolve(UNMANAGED),
   language,
 }: RenderOptions = {}) {
@@ -156,7 +143,7 @@ describe("MembersPage (STY-178)", () => {
     it("adds each member's first email and how many more, a disabled account and the last sign-in's date (STY-113 D12)", async () => {
       matchMediaQueries(TABLET_WIDTH)
       await renderMembers({
-        authState: apiConnected(ADMIN),
+        authState: apiConnected(MANAGER_SESSION),
         answer: () => Promise.resolve(MANAGED),
       })
 
@@ -183,7 +170,7 @@ describe("MembersPage (STY-178)", () => {
 
     it("adds them to the cards on a phone", async () => {
       await renderMembers({
-        authState: apiConnected(ADMIN),
+        authState: apiConnected(MANAGER_SESSION),
         answer: () => Promise.resolve(MANAGED),
       })
 
@@ -254,7 +241,7 @@ describe("MembersPage (STY-178)", () => {
       await tableRows()
 
       act(() => {
-        authClient.setState({ status: "expired", session: LEAD })
+        authClient.setState({ status: "expired", session: LEAD_SESSION })
       })
 
       expect(await main().findByRole("alert")).toHaveTextContent(

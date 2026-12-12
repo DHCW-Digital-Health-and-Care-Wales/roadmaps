@@ -91,15 +91,15 @@ flowchart TD
   api -->|"same origin, session cookie"| backend[("HTTP API + PostgreSQL")]
 ```
 
-| Folder                                                                         | Holds                                                                           | May import                       |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- | -------------------------------- |
-| `apps/editor/src/domain/`                                                      | `Roadmap`, `RoadmapRepository`, `AuthClient`: plain TypeScript types/ports      | `lib/` only                      |
-| `apps/editor/src/infrastructure/`                                              | Google Sheets and GIS adapters, the API's error mapping; Zod at the boundary    | `domain/`, `lib/`, `api-types`   |
-| `apps/editor/src/features/<name>/`                                             | hooks (TanStack Query), components and pages for one feature                    | `domain/`, `lib/`, `components/` |
-| `apps/editor/src/routes/`                                                      | thin TanStack Router file routes                                                | features                         |
-| `apps/editor/src/app/`                                                         | config, composition root, providers, router                                     | everything                       |
-| `apps/editor/src/components/`, `apps/editor/src/lib/`, `apps/editor/src/i18n/` | shadcn/ui, app shell, theme; small utilities; i18n setup and catalogues         | —                                |
-| `apps/editor/build/`                                                           | build-time helpers (the GitHub Pages base path, the footer version, lint rules) | —                                |
+| Folder                                                                         | Holds                                                                                           | May import                       |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- | -------------------------------- |
+| `apps/editor/src/domain/`                                                      | `Roadmap`, `RoadmapRepository`, `MembersRepository`, `AuthClient`: plain TypeScript types/ports | `lib/` only                      |
+| `apps/editor/src/infrastructure/`                                              | Google Sheets and GIS adapters, the API's error mapping; Zod at the boundary                    | `domain/`, `lib/`, `api-types`   |
+| `apps/editor/src/features/<name>/`                                             | hooks (TanStack Query), components and pages for one feature                                    | `domain/`, `lib/`, `components/` |
+| `apps/editor/src/routes/`                                                      | thin TanStack Router file routes                                                                | features                         |
+| `apps/editor/src/app/`                                                         | config, composition root, providers, router                                                     | everything                       |
+| `apps/editor/src/components/`, `apps/editor/src/lib/`, `apps/editor/src/i18n/` | shadcn/ui, app shell, theme; small utilities; i18n setup and catalogues                         | —                                |
+| `apps/editor/build/`                                                           | build-time helpers (the GitHub Pages base path, the footer version, lint rules)                 | —                                |
 
 **The repository abstraction.** The UI only ever sees `Roadmap` (its id, its title in
 English and Welsh, and the rest of what the roadmap list holds about it; ADR-009) and

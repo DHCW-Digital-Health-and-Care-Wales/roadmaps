@@ -1,5 +1,27 @@
+import type { Permission } from "@/domain/auth/api-session"
+import { createTestApiSession } from "@/domain/auth/testing/test-api-session"
 import type { Member, MemberManagement } from "@/domain/members/member"
 import type { MembersRepository } from "@/domain/members/members-repository"
+
+/** A session in DHCW whose role gives `permissions` (test code only). */
+function createTestSessionWith(permissions: readonly Permission[]) {
+  const session = createTestApiSession()
+  return createTestApiSession({
+    memberships: session.memberships.map((membership) => ({
+      ...membership,
+      permissions,
+    })),
+  })
+}
+
+/** An Admin's session, which may manage members (test code only). */
+export const MANAGER_SESSION = createTestSessionWith([
+  "members:manage",
+  "roadmaps:edit-any",
+])
+
+/** A Product Lead's session, which may not (test code only). */
+export const LEAD_SESSION = createTestSessionWith(["roadmaps:edit"])
 
 /** The shipped roles, as the API names them (test code only). */
 export const ROLES = {
@@ -20,13 +42,19 @@ export const ROLES = {
   },
 } as const
 
-/** A member, a Product Lead, with no management details unless given (test code only). */
+let membersCreated = 0
+
+/**
+ * A member, a Product Lead, with no management details unless given, and a person ID
+ * of its own (test code only).
+ */
 export function createTestMember(
   displayName: string,
   overrides: Partial<Member> = {},
 ): Member {
+  membersCreated += 1
   return {
-    personId: `00000000-0000-4000-8000-${String(displayName.length).padStart(12, "0")}`,
+    personId: `00000000-0000-4000-8000-${String(membersCreated).padStart(12, "0")}`,
     displayName,
     role: ROLES.productLead,
     management: null,
@@ -34,7 +62,7 @@ export function createTestMember(
   }
 }
 
-/** A member's management details: one email, never signed in, enabled (test code only). */
+/** A member's management details: no email, never signed in, enabled (test code only). */
 export function createTestManagement(
   overrides: Partial<MemberManagement> = {},
 ): MemberManagement {

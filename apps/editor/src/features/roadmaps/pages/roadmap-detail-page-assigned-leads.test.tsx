@@ -17,15 +17,18 @@ import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import type { Language } from "@/i18n"
+import { findReconnectDialog } from "@/features/auth/testing/reconnect-dialog"
 import { AppError } from "@/lib/errors"
 import { connected } from "@/test/connected-state"
 import { renderWithProviders } from "@/test/render-with-providers"
 
+import { editItemText } from "../testing/item-dialog"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 import {
   chooseFromMore,
   main,
   openMore,
+  publish,
   refreshRoadmap,
 } from "../testing/roadmap-page"
 
@@ -505,4 +508,87 @@ describe("Sheets mode (STY-180 S1)", () => {
       within(menu).queryByRole("menuitem", { name: /Assigned leads/ }),
     ).toBeNull()
   })
+})
+
+describe("Access changing mid-edit (STY-181)", () => {
+  it("shows a demoted lead the Viewer cue and keeps the edit until Discard", async () => {
+    const { user, authClient, roadmapRepository } = await renderPage({
+      answers: [assignmentsOf([YOU, CARYS]), assignmentsOf([CARYS], null)],
+    })
+    await findLeadsLine(/Alex Lead/)
+    if (authClient.mode !== "api") throw new Error("Expected API mode")
+    vi.mocked(authClient.refreshSession).mockImplementation(() => {
+      authClient.setState(sessionWith(VIEWER))
+      return Promise.resolve()
+    })
+    await editItemText(user, "First now", "Title", "My title")
+    roadmapRepository.coLead((roadmaps) => {
+      for (const roadmap of roadmaps) Object.assign(roadmap, READ_ONLY)
+    })
+    vi.spyOn(roadmapRepository, "publishRoadmapChanges").mockRejectedValue(
+      new AppError("forbidden"),
+    )
+    await publish(user)
+
+    const notice = await main().findByRole("alert")
+    await waitFor(() => {
+      expect(notice).toHaveFocus()
+    })
+    expect(notice).toHaveTextContent(
+      "You can no longer change this roadmap. Ask an assigned lead or an admin for access.",
+    )
+    await findLeadsLine(
+      "View only — led by Carys Evans. Ask an admin if you need edit access.",
+    )
+    expect(main().queryByRole("button", { name: "Publish changes" })).toBeNull()
+    expect(main().getByText("Changed")).toBeInTheDocument()
+    await user.click(
+      main().getByRole("button", { name: "Discard all changes" }),
+    )
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Discard all changes",
+      }),
+    )
+    expect(notice).not.toBeInTheDocument()
+    expect(main().queryByText("My title")).toBeNull()
+  })
+
+  it.each(["Publish changes", "Unpublish roadmap"])(
+    "expires the session on a 401 from %s, and asks to reconnect on retry",
+    async (action) => {
+      const { user, authClient, roadmapRepository } = await renderPage({
+        answers: [assignmentsOf([YOU])],
+      })
+      await findLeadsLine(/Alex Lead/)
+      await editItemText(user, "First now", "Title", "My title")
+      const send =
+        action === "Publish changes"
+          ? () => user.click(main().getByRole("button", { name: action }))
+          : () => chooseFromMore(user, action)
+      const write = vi
+        .spyOn(
+          roadmapRepository,
+          action === "Publish changes"
+            ? "publishRoadmapChanges"
+            : "setRoadmapPublished",
+        )
+        .mockRejectedValue(new AppError("unauthenticated"))
+      await send()
+      await user.click(
+        within(screen.getByRole("alertdialog")).getByRole("button", {
+          name: action,
+        }),
+      )
+
+      await screen.findByText("Your session has expired")
+      expect(
+        authClient.mode === "api" && authClient.refreshSession,
+      ).not.toHaveBeenCalled()
+      expect(main().getByText("Changed")).toBeInTheDocument()
+      await send()
+      expect(await findReconnectDialog()).toBeVisible()
+      expect(write).toHaveBeenCalledOnce()
+    },
+  )
 })

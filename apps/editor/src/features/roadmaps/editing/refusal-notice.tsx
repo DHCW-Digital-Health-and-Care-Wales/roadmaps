@@ -19,7 +19,7 @@ export interface RefusalNoticeProps {
   /** Whether any change is still pending. */
   hasPendingChanges: boolean
   /** Opens the review of what is still to decide. */
-  onReview: () => void
+  onReview: (() => void) | null
   onDismiss: () => void
 }
 
@@ -27,8 +27,8 @@ export interface RefusalNoticeProps {
  * A publish someone else's changes stopped (STY-026), as a notice at the foot (STY-052
  * D14): nothing was written. While a field or order is still to decide, "Review the
  * changes" opens the review in a dialog, so the page does not move (D12), and the
- * notice can't be dismissed. Once none is, it names what was lost with removed items
- * until dismissed (D17, D23).
+ * notice can only be dismissed if edit access was lost (STY-181). Once none is,
+ * it names what was lost with removed items until dismissed (D17, D23).
  */
 export function RefusalNotice({
   ref,
@@ -53,13 +53,14 @@ export function RefusalNotice({
           : "roadmaps.publish.notice.refused.partialTitle",
       )}
       action={
-        deciding && (
+        deciding &&
+        onReview && (
           <Button size="sm" variant="secondary" onClick={onReview}>
             {t("roadmaps.publish.notice.refused.review")}
           </Button>
         )
       }
-      {...(deciding ? {} : { onDismiss })}
+      {...(deciding && onReview ? {} : { onDismiss })}
       className="outline-none focus-visible:focus-ring"
     >
       <p>{t(`roadmaps.publish.notice.refused.nothing.${action}`)}</p>

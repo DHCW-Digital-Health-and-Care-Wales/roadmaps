@@ -12,7 +12,7 @@ import {
 import { toAppError, type AppErrorKind } from "@/lib/errors"
 import { localToday } from "@/lib/local-today"
 
-import { useRoadmapWriteScope } from "../hooks/use-publish-roadmap-changes"
+import { useRoadmapWriteScope } from "../hooks/use-roadmap-write-scope"
 import { useSetRoadmapPublished } from "../hooks/use-set-roadmap-published"
 import { holdAfterWrite, writeAnswer } from "../write-hold/hold-after-write"
 import { roadmapPageReads } from "../write-hold/read-back"
@@ -135,6 +135,8 @@ export function usePublishedState(
     outcome?.kind === "refused" &&
     openConflicts(outcome.conflicts, changes).length > 0
   const pending = writing || snapshot.publishing.has(roadmap.id)
+  // Keep a confirmed dialog mounted until its outcome can take focus.
+  if (open && !confirmed && !roadmap.canPublish) setOpen(false)
 
   const write = async (
     { publishing }: PublishedStateQuestion,
@@ -282,7 +284,7 @@ export function usePublishedState(
       if (!pending) setOpen(false)
     },
     confirm: () => {
-      if (!open || pending) return
+      if (!open || pending || !roadmap.canPublish) return
       setNotice(null)
       setConfirmed(asked)
       const today = asked.publishing && markUpdated ? localToday() : undefined

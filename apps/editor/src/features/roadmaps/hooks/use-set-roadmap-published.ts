@@ -14,21 +14,21 @@ import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { repositoryInScope } from "../repository-in-scope"
 import { useRoadmapRepository } from "../roadmap-repository-context"
 import { RoadmapScopeContext } from "../roadmap-scope"
-import { readBackAfterWrite, roadmapPageReads } from "../write-hold/read-back"
 import {
   type CurrentText,
   patchQueryData,
   readBefore,
-  type RoadmapWriteScope,
   showCurrentText,
 } from "./use-publish-roadmap-changes"
+import {
+  type RoadmapWriteCall,
+  type RoadmapWriteScope,
+  useRoadmapWriteSettlement,
+} from "./use-roadmap-write-scope"
 
 /** One publish or unpublish, as the mutation runs it. */
-interface SetPublishedCall {
+interface SetPublishedCall extends RoadmapWriteCall {
   change: PublishedStateChange
-  scope: RoadmapWriteScope
-  /** Whether the reads once it settled all succeeded: this call's, set as it settles. */
-  readBack: boolean
 }
 
 /** What a publish or unpublish came to, and whether the reads once it settled did. */
@@ -63,6 +63,7 @@ export function useSetRoadmapPublished(
   const repository = useRoadmapRepository()
   const queryClient = useQueryClient()
   const roadmapId = loaded.id
+  const onSettled = useRoadmapWriteSettlement(roadmapId)
   const mutationKey = useSetPublishedKey(roadmapId)
   const mutation = useMutation({
     mutationKey,
@@ -106,14 +107,7 @@ export function useSetRoadmapPublished(
       }
     },
     // The items too: a change of state can change which row with the id is listed.
-    onSettled: async (_outcome, _error, call) => {
-      if (call.scope.letGo()) return
-      call.readBack = await readBackAfterWrite(
-        queryClient,
-        call.scope.keys,
-        roadmapPageReads(roadmapId),
-      )
-    },
+    onSettled,
   })
   // Counted in the cache, where a write outlives the page that started it (STY-035).
   const writing = useIsMutating({ mutationKey }) > 0

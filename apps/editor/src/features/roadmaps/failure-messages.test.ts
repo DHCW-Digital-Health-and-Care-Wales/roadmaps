@@ -146,6 +146,16 @@ describe("failure messages", () => {
     )
   })
 
+  it("explains lost editing access in Welsh only for an API roadmap write (STY-181)", () => {
+    const { t: welsh } = createI18n({ language: "cy" })
+    expect(writeFailureMessage(welsh, "api", "publish", "forbidden")).toBe(
+      "Allwch chi ddim newid y map trywydd hwn bellach. Gofynnwch i arweinydd penodedig neu weinyddwr am fynediad.",
+    )
+    expect(writeFailureMessage(t, "api", "lists", "forbidden")).toBe(
+      "Your role doesn't let you change roadmaps. Ask an admin for access.",
+    )
+  })
+
   it("send API mode to an admin, naming the role's permission (DEF-046 S1)", () => {
     expect(writeFailureMessage(t, "api", "add", "forbidden")).toBe(
       "Your role doesn't let you add roadmaps. Ask an admin for access.",

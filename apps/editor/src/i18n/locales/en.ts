@@ -1583,6 +1583,8 @@ export const en = {
       unknown: "Something went wrong. Please try again.",
       /** In place of the above, where the wording differs beyond what is changed. */
       publish: {
+        forbiddenApi:
+          "You can no longer change this roadmap. Ask an assigned lead or an admin for access.",
         "not-found": "This roadmap is no longer listed.",
         "invalid-data":
           "This roadmap isn't in the expected format in the spreadsheet. Ask the spreadsheet owner to check it.",

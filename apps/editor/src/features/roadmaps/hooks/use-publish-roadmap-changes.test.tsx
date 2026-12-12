@@ -27,8 +27,8 @@ import { holdCall } from "../testing/held-call"
 import {
   usePublishRoadmapChanges,
   type CurrentText,
-  type RoadmapWriteScope,
 } from "./use-publish-roadmap-changes"
+import type { RoadmapWriteScope } from "./use-roadmap-write-scope"
 import { useRoadmapItems } from "./use-roadmap-items"
 import { useRoadmaps } from "./use-roadmaps"
 
@@ -57,6 +57,7 @@ function repositoryWith(write?: { fails: "forbidden" | "unauthenticated" }) {
 
 /** The tab's scope outside any tenant, as Sheets mode's, which every publish here is made in. */
 const SCOPE: RoadmapWriteScope = {
+  tenantSlug: null,
   keys: roadmapKeysFor(null),
   hold: () => Promise.resolve(),
   since: { sessions: 0, tenant: 0 },

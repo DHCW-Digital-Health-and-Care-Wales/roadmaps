@@ -38,8 +38,6 @@ import {
   useRoadmapChanges,
 } from "../editing/pending-changes-context"
 import { publishAction } from "../editing/pending-changes-store"
-import { PublishedStateDialog } from "../editing/published-state-dialog"
-import { PublishedStateNotice } from "../editing/published-state-notice"
 import { RoadmapPublishing } from "../editing/roadmap-publishing"
 import { useItemDialog } from "../editing/use-item-dialog"
 import { usePublishedState } from "../editing/use-published-state"
@@ -236,8 +234,6 @@ function RoadmapView({
   const headingRef = useRef<HTMLHeadingElement>(null)
   const addItemButtonRef = useRef<HTMLButtonElement>(null)
   const roadmapEdit = useRoadmapEdit(roadmap, shown)
-  const publishedStateNoticeRef = useRef<HTMLDivElement>(null)
-  const publishNoticeRef = useRef<HTMLDivElement>(null)
   const movedMark = useMovedMark({
     roadmapId: roadmap.id,
     items: items.data,
@@ -334,25 +330,8 @@ function RoadmapView({
           roadmap={roadmap}
           pageItems={pageItems}
           heading={headingRef}
-          outcomeNotice={publishNoticeRef}
-          pageNotices={
-            publishedState.notice && (
-              <PublishedStateNotice
-                ref={publishedStateNoticeRef}
-                notice={publishedState.notice}
-                title={shown.title}
-                onDismiss={publishedState.dismissNotice}
-              />
-            )
-          }
-        />
-        <PublishedStateDialog
-          state={publishedState}
+          publishedState={publishedState}
           title={shown.title}
-          // Its own notice, or the refusal of the changes it sent (D21).
-          notice={() =>
-            publishedStateNoticeRef.current ?? publishNoticeRef.current
-          }
         />
         <RoadmapDialog {...roadmapEdit.dialog} />
         {/* A write, so only for a member who may change the roadmap (STY-139). */}

@@ -39,6 +39,9 @@ export function writeFailureMessage(
   subject: WriteSubject,
   kind: AppErrorKind,
 ): string {
+  if (source === "api" && subject === "publish" && kind === "forbidden") {
+    return t("roadmaps.writeFailure.publish.forbiddenApi")
+  }
   if (subject === "publish" && kind === "not-found") {
     return t("roadmaps.writeFailure.publish.not-found")
   }

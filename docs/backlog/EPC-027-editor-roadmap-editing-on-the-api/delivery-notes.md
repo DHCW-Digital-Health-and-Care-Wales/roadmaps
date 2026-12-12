@@ -43,9 +43,9 @@ What agents delivering or reviewing this epic's stories need, beside
 - **A roadmap's page shows a write only to a member who may make it** (`STY-139`): a new
   control that changes the roadmap renders only with `roadmap.canEdit`, and one that
   publishes or unpublishes it only with `roadmap.canPublish`, read from the roadmap as
-  read; a data source with no roles sets both `true`. Changes pending when a Refresh
-  reads `canEdit` as gone stay tagged, and the pending bar follows them, not `canEdit`:
-  a write's refusal is still the control. Cover the read-only side in
+  read; a data source with no roles sets both `true`. When a read removes edit access, pending
+  changes stay tagged with only Discard in the pending bar. An open conflict review
+  closes and its notice can be dismissed (`STY-181`). Cover the read-only side in
   `roadmap-detail-page-read-only.test.tsx`.
 - **Tags on the API are known by ID, in the API's order** (`STY-155`): a read gives each
   tag its UUID, sorted by `lower(btrim(name_en)), id`, and `changedFields` compares tags

@@ -95,7 +95,9 @@ class RoadmapAssignmentsService:
                 idempotency_key=idempotency_key,
                 refuse_unless_authorised=lambda: _refuse_unless_may_unassign(tenant, person_id),
             )
-            if opened.is_replay or not assignments.end(roadmap_id=roadmap_id, person_id=person_id):
+            if opened.is_replay:
+                return
+            if not assignments.end(roadmap_id=roadmap_id, person_id=person_id):
                 return
             # A fresh statement after the UPDATE sees any scratch committed by a
             # writer we waited for on the assignment (READ COMMITTED, D3).
@@ -130,7 +132,7 @@ def _open_assignment_change(  # noqa: PLR0913 - the write's identity and its aut
     if not roadmaps.is_active(roadmap_id):
         raise ApiError(ErrorCode.NOT_FOUND)
     refuse_unless_authorised()
-    opened = open_access_change(
+    access_change = open_access_change(
         session,
         tenant,
         idempotency_key=idempotency_key,
@@ -145,7 +147,7 @@ def _open_assignment_change(  # noqa: PLR0913 - the write's identity and its aut
     if not roadmaps.lock_active(roadmap_id):
         raise ApiError(ErrorCode.NOT_FOUND)
     refuse_unless_authorised()
-    return opened
+    return access_change
 
 
 def _refuse_unless_may_assign(

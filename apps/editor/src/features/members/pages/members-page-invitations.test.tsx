@@ -407,7 +407,7 @@ it("forgets the Admin lists even if the session loses permission on another page
   expect(queryClient.getQueryState(keys.list())?.isInvalidated).toBe(true)
 })
 
-it("forgets everything read in a tenant the session no longer holds, even on another page", async () => {
+it("forgets the members data of a tenant the session no longer holds, even on another page", async () => {
   const { authClient, router, queryClient } = await setup()
   await screen.findByRole("button", { name: /Re-invite elin/ })
   await act(() => router.navigate({ to: "/account" }))

@@ -41,8 +41,10 @@ export function useForgetLostManagement() {
     for (const { tenantSlug, permissions } of before) {
       if (!permissions.includes("members:manage")) continue
       const now = memberships.find((each) => each.tenantSlug === tenantSlug)
-      // A tenant gone from the session keeps nothing read in it.
-      if (!now) client.removeQueries({ queryKey: tenantQueryKey(tenantSlug) })
+      // Leave the rest of a tenant gone from the session to its route guard and held
+      // state (held-state.ts), which also discard its unsent edits.
+      if (!now)
+        client.removeQueries({ queryKey: membersKeysFor(tenantSlug).all })
       else if (!now.permissions.includes("members:manage"))
         forgetManagement(client, membersKeysFor(tenantSlug))
     }

@@ -20,11 +20,12 @@ function failedOnServer(error: unknown): boolean {
  * Sends a write under an idempotency key new to it and, when its answer is lost
  * (`AppError("network")`), sends it once more under the same key (STY-149 S2, D5): the
  * API applies a key once and answers its replay with what the first send made (the
- * roadmap as it now is, or an invitation without its one-time link), rights checked again (ADR-017, STY-128, STY-148), so the replay settles what the first send
- * did. Its answer lost too, or a
- * server failure (5xx) answering it, leaves the write unconfirmed; any other refusal of
- * either send rejects as it is, for the caller to read by its code as it reads the
- * first. `send` takes the key and never a signal: once sent, a write waits for its answer.
+ * roadmap as it now is, or an invitation without its one-time link), rights checked
+ * again (ADR-017, STY-128, STY-148), so the replay settles what the first send did. Its
+ * answer lost too, or a server failure (5xx) answering it, leaves the write
+ * unconfirmed; any other refusal of either send rejects as it is, for the caller to
+ * read by its code as it reads the first. `send` takes the key and never a signal: once
+ * sent, a write waits for its answer.
  */
 export async function sendReplayingOnce<T>(
   send: (idempotencyKey: string) => Promise<T>,

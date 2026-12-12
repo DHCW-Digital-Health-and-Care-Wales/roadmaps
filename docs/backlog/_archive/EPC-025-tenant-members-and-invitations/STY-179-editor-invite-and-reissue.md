@@ -114,6 +114,7 @@ session recovery, DHCW tokens, complete English and Welsh copy and zero axe viol
   changes, and return focus to the row when a confirmed reissue is refused. An
   expired session during a reissue explains itself and gives current instructions
   once reconnected. A create refused as not found closes Invite and checks access.
-  The empty-list summary waits for a successful read, a tenant removed while on
-  another page keeps nothing read in it, and an open Invite stops matching member
-  emails once the session expires; each went red without its fix.
+  The empty-list summary waits for a successful read, an Admin removed from a
+  tenant while on another page keeps none of its members data, and an open Invite
+  stops matching member emails once the session expires; each went red without its
+  fix.

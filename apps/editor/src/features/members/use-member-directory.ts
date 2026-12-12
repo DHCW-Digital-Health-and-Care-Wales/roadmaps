@@ -11,7 +11,7 @@ import { useAuth } from "@/features/auth/use-auth"
 import { useTenantPermission } from "@/features/auth/use-tenant-permission"
 import { isAppError } from "@/lib/errors"
 
-import { useMembersKeys } from "./members-queries"
+import { forgetManagement, useMembersKeys } from "./members-queries"
 import { useMembersRepository } from "./members-repository-context"
 
 export interface MemberDirectory {
@@ -23,6 +23,8 @@ export interface MemberDirectory {
    * latest answer gave each member's management details.
    */
   readonly manages: boolean
+  /** An open panel survives expiry for the same person. */
+  readonly holdsManagement: boolean
 }
 
 /** Whether the API answered with management details: `undefined` with no member read. */
@@ -44,7 +46,7 @@ function refusedRead(error: Error | null) {
  * while the session is connected and it and the API agree the member may manage
  * members. Where they disagree, or the API refuses the read, the session is checked
  * again (STY-113 D15), and a session that gains or loses `members:manage` reads the
- * members again, so what shows follows the role: the details hide at once once the
+ * members again, so what shows follows the role: the details hide as soon as the
  * session loses it or expires.
  */
 export function useMemberDirectory(tenantSlug: string): MemberDirectory {
@@ -74,17 +76,23 @@ export function useMemberDirectory(tenantSlug: string): MemberDirectory {
     if (disagrees) void refreshSession()
   }, [disagrees, members.dataUpdatedAt, members.errorUpdatedAt, refreshSession])
 
+  useEffect(() => {
+    if (answered === false || refused) forgetManagement(queryClient, keys)
+  }, [queryClient, keys, answered, refused])
+
   const claimedRef = useRef({ tenantSlug, claims })
   useEffect(() => {
     const before = claimedRef.current
     claimedRef.current = { tenantSlug, claims }
     if (before.tenantSlug === tenantSlug && before.claims !== claims) {
-      void queryClient.invalidateQueries({ queryKey: keys.all })
+      void queryClient.invalidateQueries({ queryKey: keys.list() })
     }
   }, [tenantSlug, claims, keys, queryClient])
 
+  const holdsManagement = claims && !refused && answered === true
   return {
     members,
-    manages: connected && claims && !refused && answered === true,
+    holdsManagement,
+    manages: connected && holdsManagement,
   }
 }

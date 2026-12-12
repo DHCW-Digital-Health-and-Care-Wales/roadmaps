@@ -25,7 +25,7 @@ export const s1UnknownClasses = [
   <div className="text-sm" />, // ✗ Unknown class detected: text-sm
   <div className="shadow-md" />, // ✗ Unknown class detected: shadow-md
   <div className="rounded-xs" />, // ✗ Unknown class detected: rounded-xs
-  <div className="font-mono" />, // ✗ Unknown class detected: font-mono
+  <div className="font-serif" />, // ✗ Unknown class detected: font-serif
   <div className="tracking-tight" />, // ✗ Unknown class detected: tracking-tight
   buttonVariants({ variant: "secondary", className: "bg-red-500" }), // ✗ Unknown class detected: bg-red-500
   buttonVariants({ class: "bg-red-600" }), // ✗ Unknown class detected: bg-red-600
@@ -41,6 +41,7 @@ export const stateClasses = {
 export const s1SemanticUtilities = [
   <div className="bg-primary text-primary-foreground text-body shadow-control" />,
   <div className="font-heading text-heading-xl font-medium rounded-md ring-1 ring-border" />,
+  <div className="font-mono" />,
 ]
 
 export const s1PrimaryAsText = [

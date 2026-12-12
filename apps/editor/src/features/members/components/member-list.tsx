@@ -4,12 +4,12 @@ import { Trans, useTranslation } from "react-i18next"
 
 import { Badge } from "@/components/ui/badge"
 import type { Member, MemberManagement } from "@/domain/members/member"
-import { roleName, shippedRole } from "@/features/auth/role-name"
 import { formatDateAndTime } from "@/i18n/format-date-time"
 import { TABLET_WIDTH, useMediaQuery } from "@/lib/use-media-query"
 import { cn } from "@/lib/utils"
 
 import { countRoles, roleCountsText } from "../role-counts"
+import { RoleBadge } from "./role-badge"
 
 export interface MemberListProps {
   members: readonly Member[]
@@ -22,14 +22,8 @@ export interface MemberListProps {
   personId: string | undefined
   /** The page's title, which names the list. */
   labelledBy: string
+  noPending?: boolean
 }
-
-/** Each shipped role's tag colour, as the agreed directory draws them (1B1). */
-const roleBadgeVariants = {
-  admin: "info",
-  product_lead: "success",
-  viewer: "neutral",
-} as const
 
 /**
  * The tenant's members, as the API orders them, under a count of members by role
@@ -41,6 +35,7 @@ export function MemberList({
   manages,
   personId,
   labelledBy,
+  noPending = false,
 }: MemberListProps) {
   const wide = useMediaQuery(TABLET_WIDTH)
   // The one privacy gate: below it, a member's `management` is shown wherever present.
@@ -53,7 +48,7 @@ export function MemberList({
   )
   return (
     <div className="flex flex-col gap-4">
-      <MemberSummary members={shown} />
+      <MemberSummary members={shown} noPending={noPending && manages} />
       {shown.length > 0 &&
         (wide ? (
           <MemberTable
@@ -74,7 +69,13 @@ export function MemberList({
 }
 
 /** "6 members · 2 Admins, 3 Product leads, 1 Viewer" */
-function MemberSummary({ members }: { members: readonly Member[] }) {
+function MemberSummary({
+  members,
+  noPending,
+}: {
+  members: readonly Member[]
+  noPending: boolean
+}) {
   const { t } = useTranslation()
   const count = t("members.count", { count: members.length })
   return (
@@ -83,7 +84,7 @@ function MemberSummary({ members }: { members: readonly Member[] }) {
         <strong className="text-foreground">{count}</strong>
       ) : (
         <Trans
-          i18nKey="members.summary"
+          i18nKey={noPending ? "members.noPending" : "members.summary"}
           values={{
             members: count,
             roles: roleCountsText(countRoles(members), t),
@@ -225,18 +226,6 @@ function MemberEmails({ management }: { management: MemberManagement }) {
         <> {t("members.moreEmails", { extra: more.length })}</>
       )}
     </span>
-  )
-}
-
-function RoleBadge({ role }: { role: Member["role"] }) {
-  const { t } = useTranslation()
-  const shipped = shippedRole(role)
-  return (
-    <Badge
-      variant={shipped === undefined ? "neutral" : roleBadgeVariants[shipped]}
-    >
-      {roleName(role, t)}
-    </Badge>
   )
 }
 

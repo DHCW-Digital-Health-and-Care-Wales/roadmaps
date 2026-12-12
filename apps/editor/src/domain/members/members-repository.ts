@@ -1,5 +1,11 @@
 import type { RepositoryReadOptions } from "@/domain/roadmap/roadmap-repository"
 
+import type {
+  Invitation,
+  MemberRole,
+  NewInvitation,
+  InvitationOutcome,
+} from "./invitation"
 import type { Member } from "./member"
 
 /**
@@ -13,4 +19,9 @@ export interface MembersRepository {
    * id: the API's order (STY-176).
    */
   listMembers(options?: RepositoryReadOptions): Promise<Member[]>
+
+  listRoles(options?: RepositoryReadOptions): Promise<MemberRole[]>
+  listInvitations(options?: RepositoryReadOptions): Promise<Invitation[]>
+  createInvitation(input: NewInvitation): Promise<InvitationOutcome>
+  reissueInvitation(id: string): Promise<InvitationOutcome>
 }

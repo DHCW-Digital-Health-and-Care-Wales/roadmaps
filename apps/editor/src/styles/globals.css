@@ -80,6 +80,8 @@
   /* @source src/tokens/_typography.scss */
   --nhsw-font-family-base:
     Roboto, Arial, sans-serif; /* $nhsw-font-family-base */
+  --nhsw-font-family-monospace:
+    "Fira Code", "Cascadia Mono", Consolas, "Courier New", monospace; /* $nhsw-font-family-monospace */
   --nhsw-font-weight-bold: 700; /* $nhsw-font-weight-bold */
   --nhsw-font-size-h1-mobile: 2rem; /* $nhsw-font-size-h1-mobile */
   --nhsw-line-height-h1-mobile: 2.375rem; /* $nhsw-line-height-h1-mobile */
@@ -261,6 +263,7 @@
 @theme inline {
   --font-sans: "Roboto Variable", var(--nhsw-font-family-base);
   --font-heading: var(--font-sans);
+  --font-mono: var(--nhsw-font-family-monospace);
 
   /* DHCW's mobile type scale at every width (ADR-010). Headings are bold. */
   --text-heading-xl: var(--nhsw-font-size-h1-mobile);

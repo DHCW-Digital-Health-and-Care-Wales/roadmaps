@@ -72,9 +72,22 @@ export function createTestManagement(
 /** A members repository answering `listMembers` with `answer` (test code only). */
 export function createTestMembersRepository(
   answer: () => Promise<Member[]>,
+  overrides: Partial<MembersRepository> = {},
 ): MembersRepository & { readonly reads: () => number } {
   let reads = 0
   return {
+    listRoles: () =>
+      Promise.resolve(
+        Object.values(ROLES).map((role) => ({ ...role, permissions: [] })),
+      ),
+    listInvitations: () => Promise.resolve([]),
+    createInvitation: () => {
+      throw new Error("Unexpected create")
+    },
+    reissueInvitation: () => {
+      throw new Error("Unexpected reissue")
+    },
+    ...overrides,
     reads: () => reads,
     listMembers: () => {
       reads += 1

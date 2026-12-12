@@ -1,32 +1,10 @@
-import AxeBuilder from "@axe-core/playwright"
-import type { Page } from "@playwright/test"
-
-import { THEMES, expectTheme, useTheme, type Theme } from "../fixtures/look"
+import { expectNoAxeViolations } from "../fixtures/axe"
+import { THEMES, useTheme } from "../fixtures/look"
 import { BETHAN, CARYS, INVITATION_TOKEN } from "./fixtures/fake-api"
 import { accountTrigger, expect, test } from "./fixtures/test"
 
 // API mode's new screens, in both themes (STY-109): axe's WCAG 2.2 A and AA rules on
 // settled colours. Their structure and copy are held by the page tests.
-
-const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]
-
-async function expectNoAxeViolations(
-  page: Page,
-  theme: Theme,
-  { menuOpen = false }: { menuOpen?: boolean } = {},
-) {
-  await expectTheme(page, theme)
-  let builder = new AxeBuilder({ page }).withTags(WCAG_TAGS)
-  // Base UI's focus guards, tabbable while a menu is open (accessibility.spec.ts).
-  if (menuOpen) builder = builder.exclude("[data-base-ui-focus-guard]")
-  const { violations } = await builder.analyze()
-  expect(
-    violations.map(({ id, nodes }) => ({
-      id,
-      targets: nodes.map(({ target }) => target.join(" ")),
-    })),
-  ).toEqual([])
-}
 
 test.use({ reducedMotion: "reduce" })
 

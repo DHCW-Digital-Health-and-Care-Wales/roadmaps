@@ -438,6 +438,76 @@ export const cy = {
     },
     customRoleCount: "{{name}}: {{count, number}}",
     summary: "<strong>{{members}}</strong> · {{roles}}",
+    noPending:
+      "<strong>{{members}}</strong> · Dim gwahoddiadau yn aros · {{roles}}",
+    invite: {
+      title: "Gwahodd aelod",
+      email: "Cyfeiriad e-bost gwaith",
+      hint: "Defnyddiwch gyfeiriad sy'n gorffen gyda {{domains}}.",
+      provider: "Darparwr mewngofnodi",
+      assignment:
+        "Gallwch neilltuo mapiau trywydd i Arweinydd cynnyrch ar ôl iddo dderbyn y gwahoddiad.",
+      create: "Creu dolen wahoddiad",
+      loading: "Wrthi'n llwytho manylion y gwahoddiad…",
+      existing:
+        "Mae {{name}} eisoes yn defnyddio'r cyfeiriad hwn. Gwiriwch y rôl yn Aelodau cyn anfon gwahoddiad arall.",
+      invalid:
+        "Rhowch gyfeiriad e-bost gwaith gan ddefnyddio llythrennau Saesneg, rhifau ac atalnodi.",
+      domain:
+        "Defnyddiwch gyfeiriad e-bost y mae'r darparwr mewngofnodi hwn yn ei ganiatáu.",
+      alreadyPending:
+        "Mae gan y cyfeiriad hwn wahoddiad yn barod. Ewch i Gwahoddiadau yn aros a dewiswch Ailwahodd i gael dolen newydd.",
+      limit:
+        "Mae gormod o wahoddiadau yn aros. Rhowch gynnig arall arni pan fydd rhywun yn derbyn gwahoddiad neu pan ddaw un i ben.",
+      notPending:
+        "Dydy'r gwahoddiad hwn ddim yn aros bellach. Gwiriwch yr aelodau a'r gwahoddiadau isod.",
+      createGone:
+        "Doedd dim modd dod o hyd i'ch sefydliad. Gwiriwch fod gennych chi fynediad o hyd.",
+      reissueDomain:
+        "Dydy'r cyfeiriad e-bost hwn ddim yn cael ei ganiatáu bellach. Gofynnwch i'ch cydweithiwr am gyfeiriad gwaith arall a chreu gwahoddiad newydd.",
+      reissueProvider:
+        "Dydy'r opsiwn mewngofnodi hwn ddim ar gael bellach. Crëwch wahoddiad newydd gydag opsiwn mewngofnodi sydd ar gael.",
+      interrupted:
+        "Daeth eich sesiwn i ben cyn i ni allu creu'r ddolen. Rhowch gynnig arall arni.",
+      gone: "Mae'r gwahoddiad hwn eisoes wedi mynd.",
+      unconfirmed:
+        "Doedd dim modd cadarnhau'r gwahoddiad. Gwiriwch y gwahoddiadau sy'n aros cyn rhoi cynnig arall arni.",
+      failed: "Doedd dim modd creu'r ddolen. Rhowch gynnig arall arni.",
+      sessionExpired: "Mewngofnodwch eto i greu'r ddolen.",
+      roleMissing: "Dydy'r rôl honno ddim ar gael bellach. Dewiswch rôl arall.",
+      providerDisabled:
+        "Dydy'r darparwr mewngofnodi hwnnw ddim ar gael bellach. Gwiriwch yr opsiynau mewngofnodi.",
+      rolesFailed: "Doedd dim modd llwytho'r rolau",
+      providersFailed: "Doedd dim modd llwytho'r opsiynau mewngofnodi",
+      listFailed: "Doedd dim modd llwytho'r gwahoddiadau sy'n aros",
+      loadingList: "Wrthi'n llwytho'r gwahoddiadau sy'n aros…",
+      pending: "Gwahoddiadau yn aros ({{total, number}})",
+      by: "Gwahoddwyd gan {{name}}",
+      platform: "Cyhoeddwyd gan weinyddwr y platfform",
+      expires: "{{issuer}} · Yn dod i ben {{date}}",
+      expiredOn: "{{issuer}} · Daeth i ben {{date}}",
+      expiredBadge: "Wedi dod i ben",
+      reissue: "Ailwahodd",
+      confirm: "Anfon dolen newydd at {{email}}?",
+      replaces:
+        "Bydd y ddolen bresennol yn stopio gweithio ar unwaith. Copïwch y ddolen newydd a'i hanfon at eich cydweithiwr.",
+      send: "Creu dolen newydd",
+      created: "Gwahoddiad wedi'i greu",
+      once: "Copïwch ac anfonwch y ddolen nawr. Dim ond unwaith y caiff ei dangos.",
+      only: "Daw i ben ymhen saith diwrnod ({{date}}) a dim ond gyda {{email}} y bydd yn gweithio.",
+      link: "Dolen wahoddiad untro",
+      copyLink: "Copïo'r ddolen",
+      message: "Neges i'w gludo i e-bost neu Teams",
+      bilingual: "Dwyieithog (Cymraeg a Saesneg)",
+      copyMessage: "Copïo'r neges",
+      copied: "Wedi copïo",
+      manual: "Dewiswch y testun a'i gopïo ar eich dyfais.",
+      done: "Wedi gorffen",
+      recovery:
+        "Dim ond unwaith y gellir dangos y ddolen. Ewch i Gwahoddiadau yn aros a dewiswch Ailwahodd i gael dolen newydd.",
+      text: "Helo,\n\nRwyf wedi eich gwahodd i ymuno â {{organisation}} yng Ngolygydd Mapiau Trywydd IGDC.{{role}}\n\nAgorwch y ddolen untro hon erbyn {{date}} a mewngofnodwch gyda {{email}}.\n{{invitationUrl}}\n\nDiolch,\n{{name}}",
+      role: "Eich rôl fydd {{role}}.",
+    },
     you: "(chi)",
     columns: {
       member: "Aelod",

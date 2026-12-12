@@ -1,4 +1,7 @@
-import type { MemberResponse } from "@roadmaps/api-types"
+import type {
+  MemberResponse,
+  ListedInvitationResponse,
+} from "@roadmaps/api-types"
 import { HttpResponse } from "msw"
 import { http } from "msw/http"
 import { describe, expect, it, vi } from "vitest"
@@ -127,5 +130,111 @@ describe("ApiMembersRepository.listMembers (STY-178 S1)", () => {
       kind: "invalid-response",
       retryable: false,
     })
+  })
+})
+
+const INVITE = {
+  email: "alun@org.example",
+  roleId: ROLE.id,
+  provider: "local_mock",
+} as const
+const INVITATION = {
+  ...INVITE,
+  id: "0d9b2c11-5f3e-4a7d-8b21-7e6f5a4c3b20",
+  invitedByKind: "person",
+  invitedByPersonId: PERSON_ID,
+  invitedByDisplayName: "Bethan",
+  canRevoke: true,
+  status: "pending",
+  createdAt: "2026-12-09T10:30:00Z",
+  expiresAt: "2026-12-16T10:30:00Z",
+} satisfies ListedInvitationResponse
+const PATH = "/api/v1/tenants/dhcw/invitations"
+
+describe("a tenant's invitations", () => {
+  it("reads the available roles with permissions and the invitations with their expiry", async () => {
+    const roles = [{ ...ROLE, permissions: ["roadmaps:edit"] }]
+    server.use(
+      http.get("/api/v1/tenants/dhcw/roles", () =>
+        HttpResponse.json({ roles }),
+      ),
+      http.get(PATH, () => HttpResponse.json({ invitations: [INVITATION] })),
+    )
+    const repository = repositoryFor()
+    expect(await repository.listRoles()).toEqual(roles)
+    expect(await repository.listInvitations()).toMatchObject([
+      {
+        id: INVITATION.id,
+        expiresAt: Date.UTC(2026, 11, 16, 10, 30),
+        roleId: ROLE.id,
+        invitedByDisplayName: "Bethan",
+      },
+    ])
+  })
+  it.each(["create", "reissue"] as const)(
+    "replays a lost %s under its own key, accepting a metadata-only answer",
+    async (action) => {
+      const requests: Request[] = []
+      server.use(
+        http.post(
+          action === "create" ? PATH : PATH + "/abc%20def/reissue",
+          ({ request }) => {
+            requests.push(request)
+            return requests.length === 1
+              ? HttpResponse.error()
+              : HttpResponse.json(
+                  { invitation: INVITATION, token: null },
+                  { status: 201 },
+                )
+          },
+        ),
+      )
+      const repository = repositoryFor()
+      const result =
+        action === "create"
+          ? await repository.createInvitation(INVITE)
+          : await repository.reissueInvitation("abc def")
+      expect(result).toMatchObject({
+        status: "issued",
+        invitation: { id: INVITATION.id },
+        token: null,
+      })
+      const keys = requests.map((request) =>
+        request.headers.get("Idempotency-Key"),
+      )
+      expect(keys[0]).toBeTruthy()
+      expect(keys).toEqual([keys[0], keys[0]])
+      for (const request of requests) {
+        if (action === "create") expect(await request.json()).toEqual(INVITE)
+        else expect(await request.text()).toBe("")
+      }
+    },
+  )
+  it("leaves a lost write unconfirmed when the replay fails at the server", async () => {
+    server.use(
+      http.post(PATH, () => HttpResponse.error(), { once: true }),
+      http.post(PATH, () => new HttpResponse(null, { status: 503 })),
+    )
+    expect(await repositoryFor().createInvitation(INVITE)).toEqual({
+      status: "unconfirmed",
+    })
+  })
+  it.each([
+    ["invitation.email_domain_not_allowed", "domain"],
+    ["invitation.pending_limit_reached", "limit"],
+    ["invitation.not_pending", "notPending"],
+    ["invitation.already_pending", "alreadyPending"],
+    ["invitation.role_not_found", "roleMissing"],
+    ["auth.provider_not_enabled", "providerDisabled"],
+  ] as const)("maps %s to its actionable outcome", async (code, status) => {
+    server.use(
+      http.post(PATH, () =>
+        HttpResponse.json(
+          { code, detail: "", params: {} },
+          { status: status === "domain" ? 400 : 409 },
+        ),
+      ),
+    )
+    expect(await repositoryFor().createInvitation(INVITE)).toEqual({ status })
   })
 })

@@ -459,6 +459,75 @@ export const en = {
     customRoleCount: "{{name}}: {{count, number}}",
     /** "6 members · 2 Admins, 3 Product leads, 1 Viewer" */
     summary: "<strong>{{members}}</strong> · {{roles}}",
+    noPending:
+      "<strong>{{members}}</strong> · No pending invitations · {{roles}}",
+    invite: {
+      title: "Invite a member",
+      email: "Work email address",
+      hint: "Use an address ending in {{domains}}.",
+      provider: "Sign-in provider",
+      assignment:
+        "You can assign roadmaps to a Product lead once they accept the invitation.",
+      create: "Create invitation link",
+      loading: "Loading invitation details…",
+      existing:
+        "{{name}} already uses this address. Check their role in Members before inviting them again.",
+      invalid:
+        "Enter a work email address using English letters, numbers and punctuation.",
+      domain: "Use an email address allowed by this sign-in provider.",
+      alreadyPending:
+        "This address already has an invitation. Go to Pending invitations and choose Re-invite for a new link.",
+      limit:
+        "There are too many pending invitations. Try again when someone accepts an invitation or one expires.",
+      notPending:
+        "This invitation is no longer pending. Check the members and invitations below.",
+      createGone:
+        "We couldn't find your organisation. Check that you still have access.",
+      reissueDomain:
+        "This email address is no longer allowed. Ask your colleague for another work address and create a new invitation.",
+      reissueProvider:
+        "This sign-in option is no longer available. Create a new invitation with an available sign-in option.",
+      interrupted:
+        "Your session ended before we could create the link. Try again.",
+      gone: "This invitation has already gone.",
+      unconfirmed:
+        "We couldn't confirm the invitation. Check Pending invitations before trying again.",
+      failed: "We couldn't create the link. Try again.",
+      sessionExpired: "Sign in again to create the link.",
+      roleMissing: "That role is no longer available. Choose another role.",
+      providerDisabled:
+        "That sign-in provider is no longer available. Check the sign-in options.",
+      rolesFailed: "Couldn't load the roles",
+      providersFailed: "Couldn't load the sign-in options",
+      listFailed: "Couldn't load pending invitations",
+      loadingList: "Loading pending invitations…",
+      pending: "Pending invitations ({{total, number}})",
+      by: "Invited by {{name}}",
+      platform: "Issued by a platform administrator",
+      expires: "{{issuer}} · Expires {{date}}",
+      expiredOn: "{{issuer}} · Expired {{date}}",
+      expiredBadge: "Expired",
+      reissue: "Re-invite",
+      confirm: "Send a new link to {{email}}?",
+      replaces:
+        "The current link will stop working straight away. Copy the new link and send it to your colleague.",
+      send: "Create new link",
+      created: "Invitation created",
+      once: "Copy and send this link now. It's shown once.",
+      only: "It expires in seven days ({{date}}) and works only for {{email}}.",
+      link: "One-time invitation link",
+      copyLink: "Copy link",
+      message: "Message to paste into an email or Teams",
+      bilingual: "Bilingual (Welsh & English)",
+      copyMessage: "Copy message",
+      copied: "Copied",
+      manual: "Select the text and copy it using your device.",
+      done: "Done",
+      recovery:
+        "The link can only be shown once. Go to Pending invitations and choose Re-invite for a new link.",
+      text: "Hi,\n\nI've invited you to join {{organisation}} on the DHCW Roadmap Editor.{{role}}\n\nOpen this one-time link by {{date}} and sign in with {{email}}.\n{{invitationUrl}}\n\nThanks,\n{{name}}",
+      role: "Your role will be {{role}}.",
+    },
     /** After the signed-in person's own name. */
     you: "(you)",
     columns: {

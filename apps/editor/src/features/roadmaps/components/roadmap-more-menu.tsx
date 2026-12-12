@@ -71,8 +71,9 @@ export interface RoadmapMoreMenuProps {
  * "More", in a roadmap's header: "Edit product details", which opens the roadmap
  * dialog (STY-065 S5), Refresh, which reads the page's roadmap data again, and
  * "Unpublish roadmap", or "Publish roadmap" once the header has stuck (STY-052 D6,
- * STY-059 D7), "Assigned leads" for a member who may manage them (STY-180), and, where it is given `viewChoice`, the View group's Cards and Compact,
- * the view in use checked; shown as "…" where `compact`. A member who may not change the
+ * STY-059 D7), "Assigned leads" for a member who may manage them (STY-180), and, where
+ * it is given `viewChoice`, the View group's Cards and Compact, the view in use checked;
+ * shown as "…" where `compact`. A member who may not change the
  * roadmap, or not publish it, is offered neither (STY-139 S2). An item's action waits
  * for the menu to close, so focus is back on More, where what it opens returns it.
  * After the session has expired Refresh and the publishing items ask to reconnect

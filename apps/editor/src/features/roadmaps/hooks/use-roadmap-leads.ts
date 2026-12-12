@@ -85,7 +85,11 @@ export function useRoadmapLeads(
   // The API tells who may be assigned only to a member who may manage leads: while it
   // doesn't, the person manages none, and a live session is checked again.
   const withheld = claimsManagement && query.data?.assignableMembers === null
-  useSessionCheck(connected && withheld, query.dataUpdatedAt)
+  useSessionCheck(
+    connected && withheld,
+    query.dataUpdatedAt,
+    query.errorUpdatedAt,
+  )
 
   const { refetch } = query
   return {
@@ -133,14 +137,14 @@ function useStaleLeadsCheck(stale: boolean, tenantSlug: string | null) {
 }
 
 /**
- * Checks the session again while `due`, on each answer, even one equal to the last, so
- * a check that failed is retried by the next read (STY-113 D15).
+ * Checks the session again while `due`, on each answer, even one equal to the last or a
+ * failed read, so a check that failed is retried by the next read (STY-113 D15).
  */
-function useSessionCheck(due: boolean, answeredAt: number) {
+function useSessionCheck(due: boolean, answeredAt: number, failedAt: number) {
   const client = use(AuthContext)
   const refreshSession =
     client?.mode === "api" ? client.refreshSession : undefined
   useEffect(() => {
     if (due) void refreshSession?.()
-  }, [due, answeredAt, refreshSession])
+  }, [due, answeredAt, failedAt, refreshSession])
 }

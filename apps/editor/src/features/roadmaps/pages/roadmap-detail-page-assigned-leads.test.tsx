@@ -273,6 +273,26 @@ describe("More's Assigned leads (STY-180, STY-168 D9)", () => {
     ).toBeNull()
   })
 
+  it("checks the session again after a read that fails while withheld", async () => {
+    const { user, authClient } = await renderPage({
+      permissions: ADMIN,
+      answers: [assignmentsOf([CARYS], null), ...FAILED],
+    })
+    await findLeadsLine("Assigned leads: Carys Evans")
+    const refreshSession =
+      authClient.mode === "api" ? authClient.refreshSession : undefined
+    await waitFor(() => {
+      expect(refreshSession).toHaveBeenCalledTimes(1)
+    })
+
+    await refreshRoadmap(user)
+
+    await main().findByText("Couldn't load the assigned leads")
+    await waitFor(() => {
+      expect(refreshSession).toHaveBeenCalledTimes(2)
+    })
+  })
+
   it("stays withheld once the session expires", async () => {
     const { user, authClient } = await renderPage({
       permissions: ADMIN,

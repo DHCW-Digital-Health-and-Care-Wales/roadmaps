@@ -40,7 +40,7 @@ export function AssignedLeads({ roadmap, leads, ref }: AssignedLeadsProps) {
     <div
       ref={ref}
       role="group"
-      aria-label={t("roadmaps.assignedLeads.menu")}
+      aria-label={t("roadmaps.assignedLeads.group")}
       // Reached from More, never by Tab.
       tabIndex={-1}
       className="flex flex-col gap-3 outline-none focus-visible:focus-ring"

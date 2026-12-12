@@ -110,6 +110,11 @@ the free-text public product lead.
   has expired; meanwhile a live session is checked again. `STY-168` can open the panel
   from `RoadmapHeader`'s `assignedLeads`, which brings More even to a member who may
   neither change nor publish the roadmap, and add `Manage leads` to `AssignedLeads`.
+  Its `useSessionCheck` repeats the session-check effect in
+  `features/members/use-member-directory.ts`; `STY-168`'s panel, a third check, is the
+  time to share one hook in `features/auth/`. `canManageLeads` can't tell an Admin
+  demoted to Product Lead, since the API names assignable members to both, so the panel
+  relies on a write's `403` and `refreshSession()` (D6) as well.
 - `formatNameList(names, t, { max })` (`apps/editor/src/i18n/format-name-list.ts`)
   joins people's names from the catalogue's `common.nameList`, with Welsh "a" or "ac".
 - `useAddRoadmap` binds `tenantSlug` in its `onMutate` scope. `STY-181` can bind it in
@@ -125,13 +130,15 @@ the free-text public product lead.
   `itemsLocation` and not by slug. `api-roadmap-assignments-repository.test.ts` failed
   the same way. It covers the mapping, a `null` `assignableMembers` and the encoded
   tenant path. `composition.test.ts` holds one repository per tenant and none in Sheets
-  mode or outside a tenant.
+  mode or outside a tenant. `assignment-queries.test.ts` holds the key under the tenant's
+  root, so a sign-out and the tenant's removal drop the assignments read.
 - **S1, page.** `roadmap-detail-page-assigned-leads.test.tsx` covers the editable line,
   with the reader marked, `None` and three names with a count. It covers each of the
   four read-only cues and a name with markup shown as written. It also covers More's
   entry: offered to an Admin, to an assigned lead, and to an Admin the roadmap still
   reads as read-only to; not offered to an unassigned Product Lead or in Sheets mode;
-  withheld by the drift guard, connected and expired. It covers Refresh, the stale-data
+  withheld by the drift guard, connected and expired, its session check retried after a
+  failed read. It covers Refresh, the stale-data
   check, a failed read with Retry, an expired session, Welsh and Sheets mode. Each
   condition was broken in turn: the start-bound tenant, the reader's filtering, the
   drift guard (connected and expired) and its session check, the stale re-read, the

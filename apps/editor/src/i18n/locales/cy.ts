@@ -765,6 +765,7 @@ export const cy = {
       label: "Arweinwyr penodedig:",
       none: "Dim",
       you: "{{name}} (chi)",
+      group: "Arweinwyr penodedig",
       menu: "Arweinwyr penodedig",
       menuCount: "Arweinwyr penodedig ({{total, number}})",
       loadFailed: "Doedd dim modd llwytho'r arweinwyr penodedig",

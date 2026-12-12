@@ -1,7 +1,10 @@
 import { skipToken, useQuery, type UseQueryResult } from "@tanstack/react-query"
 
 import type { RoadmapAssignments } from "@/domain/assignments/roadmap-assignments"
-import { tenantQueryKey } from "@/features/auth/auth-scoped-queries"
+import {
+  authScopedQueryKey,
+  tenantQueryKey,
+} from "@/features/auth/auth-scoped-queries"
 import { useAuth } from "@/features/auth/use-auth"
 
 import { useAssignmentsRepository } from "./assignments-repository-context"
@@ -15,8 +18,11 @@ export function assignmentKeysFor(tenantSlug: string) {
   return [...tenantQueryKey(tenantSlug), "roadmap-assignments"] as const
 }
 
-/** Where a scope with no assignments keeps its never-run query. */
-const NO_TENANT_KEY = ["roadmap-assignments", "none"] as const
+/**
+ * Where a scope with no assignments keeps its never-run query: under the person's root
+ * too, so it would go with a sign-out however a repository came to be wired.
+ */
+const NO_TENANT_KEY = [...authScopedQueryKey, "roadmap-assignments"] as const
 
 /**
  * The tenant's assignments (STY-177), read while connected and only where the tenant has

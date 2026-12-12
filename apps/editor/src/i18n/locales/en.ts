@@ -804,6 +804,8 @@ export const en = {
       none: "None",
       /** The person reading, among the leads. */
       you: "{{name}} (you)",
+      /** The name of the block under the facts that More's item moves focus to. */
+      group: "Assigned leads",
       /** More's item, before the leads are read. */
       menu: "Assigned leads",
       /** More's item, once they are. */

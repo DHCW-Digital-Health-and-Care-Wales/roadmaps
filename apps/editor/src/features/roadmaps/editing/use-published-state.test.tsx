@@ -302,7 +302,7 @@ describe("usePublishedState's publish, bound to the tenant it was made in (STY-1
     expect(result.current.notice).toBeNull()
   })
 
-  it("holds the app once it is set but the roadmap can't be read back, as landed (DEF-015)", async () => {
+  it("holds a landed publication after a failed read, then releases it without a notice on tenant removal (DEF-015, STY-181)", async () => {
     const repository = createInMemoryRoadmapRepository([roadmap])
     vi.spyOn(repository, "setRoadmapPublished").mockResolvedValue({
       status: "set",

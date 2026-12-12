@@ -21,7 +21,7 @@ export interface PendingBarProps {
   publishing: boolean
   /** Discard is unavailable, though focusable. */
   discardHeld: boolean
-  /** Called with the button pressed, where focus returns. */
+  /** Called with the button to return to. Null hides the action after edit access is lost. */
   onPublish: ((from: HTMLButtonElement) => void) | null
   onDiscard: () => void
 }

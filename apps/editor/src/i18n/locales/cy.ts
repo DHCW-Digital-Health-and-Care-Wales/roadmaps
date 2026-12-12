@@ -1382,8 +1382,6 @@ export const cy = {
       "not-implemented": "Does dim modd newid hyn yma eto.",
       unknown: "Aeth rhywbeth o'i le. Rhowch gynnig arall arni.",
       publish: {
-        forbiddenApi:
-          "Allwch chi ddim newid y map trywydd hwn bellach. Gofynnwch i arweinydd penodedig neu weinyddwr am fynediad.",
         "not-found": "Dydy'r map trywydd hwn ddim wedi'i restru mwyach.",
         "invalid-data":
           "Dydy'r map trywydd hwn ddim yn y fformat disgwyliedig yn y daenlen. Gofynnwch i berchennog y daenlen ei wirio.",
@@ -1396,6 +1394,8 @@ export const cy = {
       },
     },
     writeFailureApi: {
+      publishForbidden:
+        "Allwch chi ddim newid y map trywydd hwn bellach. Gofynnwch i arweinydd penodedig neu weinyddwr am fynediad.",
       forbidden:
         "Dydy eich rôl ddim yn caniatáu i chi {{action}}. Gofynnwch i weinyddwr am fynediad.",
       protected:

@@ -1583,8 +1583,6 @@ export const en = {
       unknown: "Something went wrong. Please try again.",
       /** In place of the above, where the wording differs beyond what is changed. */
       publish: {
-        forbiddenApi:
-          "You can no longer change this roadmap. Ask an assigned lead or an admin for access.",
         "not-found": "This roadmap is no longer listed.",
         "invalid-data":
           "This roadmap isn't in the expected format in the spreadsheet. Ask the spreadsheet owner to check it.",
@@ -1597,10 +1595,12 @@ export const en = {
       },
     },
     /**
-     * In place of `writeFailure`'s, in API mode, where an admin rather than a spreadsheet's
-     * owner can put it right (DEF-046). `action` is `writeFailure.action.*`.
+     * API write failures where an admin or assigned lead can help (DEF-046, STY-181).
+     * `action` is `writeFailure.action.*`.
      */
     writeFailureApi: {
+      publishForbidden:
+        "You can no longer change this roadmap. Ask an assigned lead or an admin for access.",
       forbidden:
         "Your role doesn't let you {{action}}. Ask an admin for access.",
       protected:
@@ -1609,7 +1609,7 @@ export const en = {
         "What you were working on may have been removed, or your access may have ended, so nothing was changed. Ask an admin to check.",
       "invalid-data":
         "The answer wasn't in the expected format, so nothing was changed. Try again later.",
-    } satisfies Record<SourceWordedErrorKind, string>,
+    } satisfies Record<SourceWordedErrorKind | "publishForbidden", string>,
     /** The page listing the families, categories and organisations (STY-029, STY-033), linked from the list. */
     families: {
       title: "Families, categories and organisations",

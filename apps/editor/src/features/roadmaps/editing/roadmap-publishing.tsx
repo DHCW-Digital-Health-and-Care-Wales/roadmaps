@@ -43,11 +43,12 @@ export interface RoadmapPublishingProps {
 }
 
 /**
- * The foot of a roadmap's page (`PinnedFoot`, STY-052): the page's other notices, what
- * the last publish of its changes came to and, while changes are pending, how many there
- * are with Discard and, while editable, Publish or Save (STY-025, STY-181).
- * Publishing asks first, listing what changes and
- * offering to mark the roadmap as updated today (STY-036 S6); it is unavailable, though
+ * Renders the dialog for publishing or unpublishing the roadmap and shows the
+ * outcome at the foot of its page (`PinnedFoot`, STY-052). The foot also shows
+ * the last save or publish of changes, the pending count, Discard and, while
+ * editable, Publish or Save (STY-025, STY-181).
+ * Publishing changes asks first, listing what changes and offering to mark the
+ * roadmap as updated today (STY-036 S6). It is unavailable, though
  * focusable, while a publish is under way and until every field and order someone else
  * changed is decided in the review (STY-026, STY-050), which opens in a dialog (STY-052
  * D12). After the session has expired it asks to reconnect first, then carries on
@@ -95,17 +96,17 @@ export function RoadmapPublishing({
   }
   if (reviewing && !roadmap.canEdit) setReviewing(false)
 
-  // Once read-only, Discard is the only remaining action at the foot.
-  const returnFocus = () => discardButtonRef.current ?? heading.current
+  // Focus Discard while edits remain, then the heading once the bar is gone.
+  const footFocusTarget = () => discardButtonRef.current ?? heading.current
   const dismissOutcome = () => {
     store.clearNotice(roadmap.id)
     if (!roadmap.canEdit && outcome?.kind !== "published") {
-      returnFocus()?.focus()
+      footFocusTarget()?.focus()
     }
   }
   const dismissStateFailure = () => {
     publishedState.dismissNotice()
-    returnFocus()?.focus()
+    footFocusTarget()?.focus()
   }
 
   // A confirmation is for the page it was given on (the copywriter's page notice).
@@ -207,7 +208,7 @@ export function RoadmapPublishing({
         notice={() =>
           publishedStateNoticeRef.current ?? outcomeNoticeRef.current
         }
-        returnTo={() => (roadmap.canPublish ? null : returnFocus())}
+        returnTo={() => (roadmap.canPublish ? null : footFocusTarget())}
       />
       <ConflictReviewDialog
         open={reviewing}
@@ -218,7 +219,7 @@ export function RoadmapPublishing({
         // roadmap's title once nothing is left (D16, D18, D22).
         finalFocus={() =>
           !roadmap.canEdit
-            ? (outcomeNoticeRef.current ?? returnFocus() ?? true)
+            ? (outcomeNoticeRef.current ?? footFocusTarget() ?? true)
             : deciding
               ? true
               : (publishButtonRef.current ?? heading.current ?? true)
@@ -248,7 +249,7 @@ export function RoadmapPublishing({
         markUpdated={markUpdated}
         onMarkUpdatedChange={setMarkUpdated}
         notice={() => outcomeNoticeRef.current}
-        returnTo={() => publishButtonRef.current ?? returnFocus()}
+        returnTo={() => publishButtonRef.current ?? footFocusTarget()}
         onConfirm={confirm}
         onCancel={() => {
           setConfirming(false)
@@ -256,7 +257,7 @@ export function RoadmapPublishing({
       />
       <DiscardDialog
         open={discarding}
-        finalFocus={() => returnFocus() ?? true}
+        finalFocus={() => footFocusTarget() ?? true}
         onDiscard={() => {
           if (canDiscard) {
             store.discard(roadmap.id)

@@ -554,27 +554,30 @@ describe("Access changing mid-edit (STY-181)", () => {
     expect(main().queryByText("My title")).toBeNull()
   })
 
-  it.each(["Publish changes", "Unpublish roadmap"])(
-    "expires the session on a 401 from %s, and asks to reconnect on retry",
-    async (action) => {
+  it.each([
+    {
+      action: "Publish changes",
+      method: "publishRoadmapChanges",
+      send: (user: ReturnType<typeof userEvent.setup>, name: string) =>
+        user.click(main().getByRole("button", { name })),
+    },
+    {
+      action: "Unpublish roadmap",
+      method: "setRoadmapPublished",
+      send: chooseFromMore,
+    },
+  ] as const)(
+    "expires the session on a 401 from $action, and asks to reconnect on retry",
+    async ({ action, method, send }) => {
       const { user, authClient, roadmapRepository } = await renderPage({
         answers: [assignmentsOf([YOU])],
       })
       await findLeadsLine(/Alex Lead/)
       await editItemText(user, "First now", "Title", "My title")
-      const send =
-        action === "Publish changes"
-          ? () => user.click(main().getByRole("button", { name: action }))
-          : () => chooseFromMore(user, action)
       const write = vi
-        .spyOn(
-          roadmapRepository,
-          action === "Publish changes"
-            ? "publishRoadmapChanges"
-            : "setRoadmapPublished",
-        )
+        .spyOn(roadmapRepository, method)
         .mockRejectedValue(new AppError("unauthenticated"))
-      await send()
+      await send(user, action)
       await user.click(
         within(screen.getByRole("alertdialog")).getByRole("button", {
           name: action,
@@ -586,7 +589,7 @@ describe("Access changing mid-edit (STY-181)", () => {
         authClient.mode === "api" && authClient.refreshSession,
       ).not.toHaveBeenCalled()
       expect(main().getByText("Changed")).toBeInTheDocument()
-      await send()
+      await send(user, action)
       expect(await findReconnectDialog()).toBeVisible()
       expect(write).toHaveBeenCalledOnce()
     },

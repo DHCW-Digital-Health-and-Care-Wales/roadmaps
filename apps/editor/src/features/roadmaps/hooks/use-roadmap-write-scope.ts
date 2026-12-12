@@ -17,8 +17,11 @@ import type { RoadmapKeys } from "./roadmap-queries"
 
 /** The tab may be showing another tenant by the time the write answers. */
 export interface RoadmapWriteScope extends WriteStart {
+  /** The tenant at the start of the write, or null in Sheets mode. */
   tenantSlug: string | null
+  /** Only patch or read back that tenant's cache (STY-142 D4). */
   keys: RoadmapKeys
+  /** Keep any hold with the starting tenant even after a switch. */
   hold: (request: ScopeWriteHoldRequest) => Promise<void>
 }
 
@@ -33,13 +36,14 @@ export function useRoadmapWriteScope(): () => RoadmapWriteScope {
 
 export interface RoadmapWriteCall {
   scope: RoadmapWriteScope
-  /** Whether this call's reads all succeeded, set as it settles. */
+  /** Whether the roadmap page reads succeeded, excluding the extra access checks. */
   readBack: boolean
 }
 
 /**
- * Both kinds of write read the page again. A forbidden write can mean a lost
- * assignment or a changed role, so check both alongside the roadmap (STY-181).
+ * Both kinds of write read the page again, including the items because a change
+ * of publication state can change which row with the id is listed. A forbidden
+ * write can mean a lost assignment or a changed role, so check both (STY-181).
  * The mutation still rejects, including on session expiry, which QueryClient handles.
  */
 export function useRoadmapWriteSettlement(roadmapId: string) {

@@ -246,7 +246,7 @@ describe("usePublish, bound to the tenant it was made in (STY-149 S3, as STY-142
     },
   )
 
-  it("holds a save that landed but can't be read back as the save answered, for a roadmap a co-lead unpublished (DEF-015, STY-148 D1)", async () => {
+  it("holds a landed save after a co-lead unpublished, then releases it without settling edits at sign-out (DEF-015, STY-148 D1, STY-181)", async () => {
     const { queryClient, heldState, dhcwStore, publish, answer } =
       renderHeldPublish({ status: "published", public: false }, true)
 

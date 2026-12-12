@@ -18,17 +18,17 @@ export interface RefusalNoticeProps {
   removed: readonly ItemTarget[]
   /** Whether any change is still pending. */
   hasPendingChanges: boolean
-  /** Opens the review of what is still to decide. */
+  /** Opens the review. Null after edit access is lost, so the notice can be dismissed. */
   onReview: (() => void) | null
   onDismiss: () => void
 }
 
 /**
  * A publish someone else's changes stopped (STY-026), as a notice at the foot (STY-052
- * D14): nothing was written. While a field or order is still to decide, "Review the
- * changes" opens the review in a dialog, so the page does not move (D12), and the
- * notice can only be dismissed if edit access was lost (STY-181). Once none is,
- * it names what was lost with removed items until dismissed (D17, D23).
+ * D14). Nothing was written. While a field or order is still to decide, "Review the
+ * changes" opens a dialog (D12). Losing edit access replaces that action with
+ * Dismiss (STY-181). Once every decision is made, the notice names what was lost
+ * with removed items until dismissed (D17, D23).
  */
 export function RefusalNotice({
   ref,

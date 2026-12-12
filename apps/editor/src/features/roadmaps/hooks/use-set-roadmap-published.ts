@@ -106,7 +106,6 @@ export function useSetRoadmapPublished(
           break
       }
     },
-    // The items too: a change of state can change which row with the id is listed.
     onSettled,
   })
   // Counted in the cache, where a write outlives the page that started it (STY-035).

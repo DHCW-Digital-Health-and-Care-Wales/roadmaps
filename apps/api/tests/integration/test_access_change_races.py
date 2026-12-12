@@ -1,15 +1,20 @@
-"""STY-175 S3: a roadmap write racing an access change never outlives the access it used.
+"""Writes racing an access change never outlive the access they used (STY-175 S3, STY-167 S3).
 
-Over real PostgreSQL 18, each write as `roadmaps_app` through its service, and each
-access change as a Tenant Admin's `roadmaps_app` session would make it (STY-111,
-STY-167): in its own open `'access'` change set, the membership or assignment updated
-first, then STY-166's scratch deletion as a statement of its own. The two interleave on
-separate connections in both orders. When the access change commits first, the write
-waits on the row it holds, then reads the access as it committed: an ended membership
-answers `404`, another role or an ended assignment `403`, and nothing is written. When the
-write holds the caller's membership and assignment first, the access change waits for it
-to commit, then deletes what it wrote (STY-166 D4 to D6). The refusals' order without a race
-is `test_edit_rights.py`'s.
+Over real PostgreSQL 18, each write as `roadmaps_app` through its service. The STY-175
+cases make each access change as a Tenant Admin's `roadmaps_app` session does: in its own
+open `'access'` change set, the membership or assignment updated first, then STY-166's
+scratch deletion as a statement of its own. The two interleave on separate connections in
+both orders. When the access change commits first, the write waits on the row it holds,
+then reads the access as it committed: an ended membership answers `404`, another role or
+an ended assignment `403`, and nothing is written. When the write holds the caller's
+membership and assignment first, the access change waits for it to commit, then deletes
+what it wrote (STY-166 D4 to D6). The refusals' order without a race is
+`test_edit_rights.py`'s.
+
+The STY-167 cases race the assignment writes themselves, through `RoadmapAssignmentsService`
+and `MembersService`: a fresh write or a replay queued behind the caller's or the target's
+loss of access, or behind the roadmap's retirement, and an unassignment against a scratch
+write, a save and a publish in both orders (D3, D4, D10).
 """
 
 import hashlib
@@ -36,6 +41,8 @@ from roadmaps_api.models import (
 )
 from roadmaps_api.repositories.change_set import AccessChangeSetRepository
 from roadmaps_api.scratch_payload import RoadmapScratchPayload
+from roadmaps_api.services.members import MembersService
+from roadmaps_api.services.roadmap_assignments import RoadmapAssignmentsService
 from roadmaps_api.services.roadmap_save import PublishMode, RoadmapSaveService
 from roadmaps_api.services.roadmap_scratches import RoadmapScratchesService
 from roadmaps_api.services.roadmaps import NewRoadmap, RoadmapsService
@@ -51,7 +58,11 @@ DEMOTED_TO: Final = {
     "admin": ShippedRoleKey.PRODUCT_LEAD,
     "lead": ShippedRoleKey.VIEWER,
 }
-RESOLVED_AS: Final = {"admin": ShippedRoleKey.ADMIN, "lead": ShippedRoleKey.PRODUCT_LEAD}
+RESOLVED_AS: Final = {
+    "admin": ShippedRoleKey.ADMIN,
+    "lead": ShippedRoleKey.PRODUCT_LEAD,
+    "candidate": ShippedRoleKey.PRODUCT_LEAD,
+}
 
 
 @pytest.fixture
@@ -67,7 +78,7 @@ class RaceFixture:
     tenant: uuid.UUID
     # The Tenant Admin making each access change.
     actor: uuid.UUID
-    # "admin", an Admin, and "lead", a Product Lead assigned to both roadmaps.
+    # An Admin, a Product Lead assigned to both roadmaps and an unassigned candidate.
     people: dict[str, uuid.UUID]
     roles: dict[ShippedRoleKey, uuid.UUID]
     # An unpublished roadmap and a published one.
@@ -83,7 +94,7 @@ def env(
     with harness.admin_session(worker_database) as session:
         tenant = seeding.tenant(session, "alpha").id
         actor = seeding.person(session, "Rhys")[0].id
-        people = {name: seeding.person(session, name)[0].id for name in ("admin", "lead")}
+        people = {name: seeding.person(session, name)[0].id for name in RESOLVED_AS}
         draft = seeding.roadmap(session, tenant, "draft").id
         live = seeding.roadmap(session, tenant, "live", published=True).id
         with seeding.access_change_set(session, tenant, "members"):
@@ -111,7 +122,7 @@ def _caller(sessions: sessionmaker[Session], env: RaceFixture, person: str) -> T
     )
 
 
-# The access changes, as STY-111 makes them and STY-167 will: each returns what it deleted.
+# Access changes paused before sign-off. Each returns what it deleted.
 
 type AccessChange = Callable[[Session, RaceFixture, str], int]
 
@@ -207,21 +218,38 @@ def _write_first(  # noqa: PLR0913, PLR0917 - the race's two sides and where the
     Started just before the write sends `holding`, a statement after its holds. The write's
     result, then what the access change deleted after it.
     """
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        access: list[Future[object]] = []
-
-        def start_access(_connection: Connection) -> None:
-            access.append(pool.submit(_make_access_change, sessions, env, *change))
-            until_a_lock_waits(
-                worker_database, access[0], failure="the access change never waited for the write"
-            )
-
-        with before_first(engine, holding, start_access) as triggered:
-            written = write()
-        deleted = access[0].result(timeout=20.0)
-    assert triggered
+    written, queued = _queue_second(
+        engine,
+        worker_database,
+        holding,
+        write,
+        lambda: _make_access_change(sessions, env, *change),
+    )
+    deleted = queued.result()
     assert isinstance(deleted, int)
     return written, deleted
+
+
+def _queue_second(
+    engine: Engine,
+    worker_database: str,
+    holding: str,
+    first: Callable[[], object],
+    second: Callable[[], object],
+) -> tuple[object, Future[object]]:
+    """Start the second write just before the first sends `holding`, and observe its wait."""
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        queued: list[Future[object]] = []
+
+        def start_second(_connection: Connection) -> None:
+            queued.append(pool.submit(second))
+            until_a_lock_waits(worker_database, queued[0], failure="second write never waited")
+
+        with before_first(engine, holding, start_second) as triggered:
+            written = first()
+        assert triggered
+        queued[0].exception(timeout=20.0)
+    return written, queued[0]
 
 
 def _refusal(written: Future[object]) -> ErrorCode | None:
@@ -517,3 +545,144 @@ def test_the_creators_demotion_queued_behind_a_create_ends_what_it_assigned(  # 
 
     assert _created(worker_database, roadmap_id) == 1
     assert _active_assignments(worker_database, env, person) == 0
+
+
+# STY-167 D4, D10. The caller and the roadmap must still qualify even for a replay.
+
+
+def _assignment_write(
+    caller: TenantContext, env: RaceFixture, person_id: uuid.UUID, *, assigned: bool
+) -> Callable[[], None]:
+    """One assignment write on the draft roadmap, its key kept so a second call replays."""
+    service = RoadmapAssignmentsService()
+    write = service.assign if assigned else service.unassign
+    key = uuid.uuid4()
+    return lambda: write(caller, roadmap_id=env.draft, person_id=person_id, idempotency_key=key)
+
+
+@pytest.mark.parametrize("replay", [False, True], ids=["assign", "replay"])
+@pytest.mark.parametrize(
+    ("person", "change"),
+    [("admin", "membership ended"), ("admin", "role demoted"), ("lead", "unassigned")],
+)
+def test_an_assignment_queued_behind_loss_of_caller_access_is_refused(  # noqa: PLR0913
+    sessions: sessionmaker[Session],
+    env: RaceFixture,
+    worker_database: str,
+    person: str,
+    change: str,
+    *,
+    replay: bool,
+) -> None:
+    caller = _caller(sessions, env, person)
+    assign = _assignment_write(caller, env, env.people["candidate"], assigned=True)
+    if replay:
+        assign()
+    access_change, refusal = CHANGES[change]
+    queued = _access_change_first(sessions, env, worker_database, (access_change, person), assign)
+
+    assert _refusal(queued) is refusal
+    assert _active_assignments(worker_database, env, "candidate") == int(replay)
+    assert _person_change_sets(worker_database, env, person) == int(replay)
+
+
+@pytest.mark.parametrize("replay", [False, True], ids=["assign", "replay"])
+def test_only_a_fresh_assign_checks_the_target_after_a_concurrent_removal(
+    sessions: sessionmaker[Session],
+    engine: Engine,
+    env: RaceFixture,
+    worker_database: str,
+    *,
+    replay: bool,
+) -> None:
+    admin = _caller(sessions, env, "admin")
+    target = env.people["candidate"]
+    assign = _assignment_write(admin, env, target, assigned=True)
+
+    def remove() -> None:
+        MembersService().remove(admin, person_id=target, idempotency_key=uuid.uuid4())
+
+    if replay:
+        assign()
+    _, queued = _queue_second(engine, worker_database, "sign_off_access_change_set", remove, assign)
+    assert _refusal(queued) is (None if replay else ErrorCode.NOT_FOUND)
+    assert _active_assignments(worker_database, env, "candidate") == 0
+    assert _person_change_sets(worker_database, env, "admin") == 1 + int(replay)
+
+
+@pytest.mark.parametrize("replay", [False, True], ids=["unassign", "replay"])
+def test_an_assignment_write_waits_for_retirement_and_then_answers_not_found(
+    sessions: sessionmaker[Session], env: RaceFixture, worker_database: str, *, replay: bool
+) -> None:
+    caller = _caller(sessions, env, "admin")
+    unassign = _assignment_write(caller, env, env.people["lead"], assigned=False)
+    if replay:
+        unassign()
+    with (
+        ThreadPoolExecutor(max_workers=1) as pool,
+        harness.admin_session(worker_database) as session,
+    ):
+        seeding.retire(session, env.tenant, env.draft, "retire")
+        queued: Future[object] = pool.submit(unassign)
+        until_a_lock_waits(worker_database, queued, failure="unassign did not wait for retirement")
+        session.commit()
+
+    assert _refusal(queued) is ErrorCode.NOT_FOUND
+    assert _person_change_sets(worker_database, env, "admin") == int(replay)
+    assert _active_assignments(worker_database, env, "lead") == 2 - int(replay)
+
+
+def _scratch_write(caller: TenantContext, env: RaceFixture) -> Callable[[], object]:
+    return lambda: _put_scratch(caller, env.draft)
+
+
+def _publish_over_a_scratch(caller: TenantContext, env: RaceFixture) -> Callable[[], object]:
+    _put_scratch(caller, env.draft)
+    return _publish(caller, env)
+
+
+@pytest.mark.parametrize("unassign_first", [True, False], ids=["unassign-first", "write-first"])
+@pytest.mark.parametrize(
+    ("prepare", "holding", "opens_change_set"),
+    [
+        (_scratch_write, "INSERT INTO roadmap_scratches", False),
+        (_save(PublishMode.NONE), "sign_off_roadmap_change_set", True),
+        (_publish_over_a_scratch, "sign_off_roadmap_change_set", True),
+    ],
+    ids=["scratch", "save", "publish"],
+)
+def test_unassign_and_a_roadmap_write_queue_without_leaving_a_scratch(  # noqa: PLR0913, PLR0917
+    sessions: sessionmaker[Session],
+    engine: Engine,
+    env: RaceFixture,
+    worker_database: str,
+    prepare: PreparedWrite,
+    holding: str,
+    *,
+    opens_change_set: bool,
+    unassign_first: bool,
+) -> None:
+    """A first scratch INSERT still needs the roadmap's FK key share after its holds.
+
+    Unassign must hold only FOR SHARE there while it waits for the assignment. In the
+    other order a queued write must see the ended assignment and refuse to proceed.
+    """
+    lead = _caller(sessions, env, "lead")
+    write = prepare(lead, env)
+    unassign = _assignment_write(
+        _caller(sessions, env, "admin"), env, lead.person_id, assigned=False
+    )
+
+    first, second = (unassign, write) if unassign_first else (write, unassign)
+    pause_at = "delete_person_roadmap_scratch" if unassign_first else holding
+    _, queued = _queue_second(engine, worker_database, pause_at, first, second)
+
+    if unassign_first:
+        assert _refusal(queued) is ErrorCode.FORBIDDEN
+    else:
+        queued.result()
+    assert _scratches(worker_database, env, "lead") == 0
+    assert _active_assignments(worker_database, env, "lead") == 1
+    assert _person_change_sets(worker_database, env, "lead") == int(
+        opens_change_set and not unassign_first
+    )

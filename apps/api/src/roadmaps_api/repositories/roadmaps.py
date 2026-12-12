@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import Final
 from uuid import UUID
 
-from sqlalchemy import Row, Select, exists, func, insert, select, text, update
+from sqlalchemy import Row, Select, func, insert, select, text, update
 from sqlalchemy.orm import Session, joinedload
 
 from roadmaps_api.localised_text import LocalisedText
@@ -106,14 +106,23 @@ class RoadmapsRepository:
 
         Reads no `Roadmap`, so no roadmap the session loaded before can answer for it.
         """
-        statement = select(
-            exists().where(
-                Roadmap.tenant_id == self._tenant_id,
-                Roadmap.id == roadmap_id,
-                Roadmap.retired_at.is_(None),
-            )
+        return self._session.scalar(self._active_id(roadmap_id)) is not None
+
+    def lock_active(self, roadmap_id: UUID) -> bool:
+        """Holds an active roadmap against retirement until the access change ends.
+
+        FOR SHARE still admits a first scratch insert's foreign-key check while we
+        wait for the writer's assignment lock (STY-167 D10).
+        """
+        statement = self._active_id(roadmap_id).with_for_update(read=True)
+        return self._session.scalar(statement) is not None
+
+    def _active_id(self, roadmap_id: UUID) -> Select[UUID]:
+        return select(Roadmap.id).where(
+            Roadmap.tenant_id == self._tenant_id,
+            Roadmap.id == roadmap_id,
+            Roadmap.retired_at.is_(None),
         )
-        return bool(self._session.scalar(statement))
 
     def lock(self, roadmap_id: UUID) -> None:
         """Locks the roadmap until the transaction ends, as opening its change set does.

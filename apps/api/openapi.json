@@ -20,6 +20,20 @@
         "title": "AssignableMemberResponse",
         "type": "object"
       },
+      "AssignmentWriteResponse": {
+        "properties": {
+          "status": {
+            "const": "ok",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "AssignmentWriteResponse",
+        "type": "object"
+      },
       "AuthProviderResponse": {
         "properties": {
           "allowedEmailDomains": {
@@ -259,6 +273,7 @@
           "invitation.unavailable",
           "member.last_admin",
           "member.role_not_found",
+          "assignment.not_eligible",
           "service.not_ready",
           "service.unavailable",
           "server.internal_error"
@@ -3700,6 +3715,142 @@
           }
         },
         "summary": "Create Roadmap"
+      }
+    },
+    "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/assignments/{personId}": {
+      "delete": {
+        "description": "An assignment manager may remove any lead. A Product Lead may remove themselves.",
+        "operationId": "unassign_roadmap_lead_api_v1_tenants__tenantSlug__roadmaps__roadmapId__assignments__personId__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "roadmapId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Roadmapid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "personId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Personid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignmentWriteResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unassign Roadmap Lead"
+      },
+      "put": {
+        "description": "An assignment manager or assigned lead may add a member who holds `roadmaps:edit`.",
+        "operationId": "assign_roadmap_lead_api_v1_tenants__tenantSlug__roadmaps__roadmapId__assignments__personId__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "roadmapId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Roadmapid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "personId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Personid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignmentWriteResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Assign Roadmap Lead"
       }
     },
     "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/items": {

@@ -53,7 +53,7 @@ and `displayName` so the editor never hard-codes role names
 ## Decisions
 
 - **D1** (owner, 2026-12-12, sizing split): Takes S1, S2 verbatim from
-  [STY-167](../../EPC-026-roadmaps-lists-and-versioned-api/STY-167-roadmap-assignments-api.md#decisions).
+  [STY-167](STY-167-roadmap-assignments-api.md#decisions).
   Its D5 and D7 govern this scope.
 
 ## Delivery

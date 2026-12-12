@@ -1,9 +1,9 @@
 # STY-167: Assign and unassign roadmap leads
 
-- **Status**: Proposed
+- **Status**: Done
 - **Type**: Feature
 - **Area**: API + Infrastructure
-- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
+- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../../EPC-026-roadmaps-lists-and-versioned-api/README.md)
 - **Depends on**: STY-110 (hard), STY-166 (hard), STY-175 (hard), STY-177 (hard)
 - **Binding ADRs**: ADR-015 §People, access and permissions, §History, §STY-127 and
   STY-128, §STY-166 amendments; ADR-017 §Errors, §The contract with the editor, §STY-116,
@@ -28,7 +28,7 @@ policy and isolation, and update the relevant threat-model evidence.
 
 ## Acceptance criteria
 
-### S3: Admins assign or unassign anyone; assigned Product Leads add co-leads and unassign themselves
+### S3: Admins assign or unassign anyone; assigned Product Leads add co-leads and unassign themselves ✅
 
 **Given** an active roadmap in tenant T and a tenant member
 **When** a Tenant Admin (`assignments:manage`) assigns an eligible `roadmaps:edit` member
@@ -57,7 +57,7 @@ and cross-tenant sweep)
   tenant-wide assignments read returning display names and server-computed eligibility,
   and run independently of `STY-111` (originally `STY-166` alone; see D12 for the split).
 - **D2** (owner, 2026-12-10, Prototype 2
-  [members-and-assignments-ux-analysis](../../analysis/members-and-assignments-ux-analysis.md)
+  [members-and-assignments-ux-analysis](../../../analysis/members-and-assignments-ux-analysis.md)
   Journey 3 grilling R2 #1 & R3 #1a; settles Q4): role changes leaving `roadmaps:edit`
   (Product Lead → Viewer or Product Lead → Admin) soft-end the member's active
   `roadmap_assignments` in the same `'access'` change set (`STY-111` D3, amending
@@ -204,3 +204,42 @@ and cross-tenant sweep)
 - Bulk assignment endpoints or client-supplied `batchRef` (deferred per D11).
 - Pre-assigning roadmaps on an invitation before redemption (deferred; two-step flow).
 - Tenant member listing, role changes and membership removal (`STY-111`).
+
+## Delivery
+
+### Departures
+
+- **S3**: an unassigned Product Lead removing themselves from an active roadmap gets
+  `200 { status: "ok" }` with nothing written, not `403`, so a retry after a lost
+  response answers as the first removal did (D9, owner).
+
+### Contract for dependents
+
+- `STY-168` and `STY-169` send one bodyless `PUT` or `DELETE` per person and roadmap
+  at `/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/assignments/{personId}`.
+  Give each action a fresh UUID `Idempotency-Key` and keep it for a retry. A committed
+  action replays after the caller and roadmap checks. A no-op keeps no key.
+- `AssignmentWriteResponse` is always `{ status: "ok" }` on success. Refetch
+  `GET …/roadmap-assignments` for the current state. The roadmap revision and public
+  product lead text stay unchanged. `409 assignment.not_eligible` has empty params and
+  maps to a non-retryable `unknown`. A missing active member answers `404` on assign
+  and an absent assignment answers `200` on authorised removal.
+- `STY-181` can rely on a completed unassignment having cleared the person's scratch
+  on that roadmap if they lost edit access. A concurrent edit either commits before
+  the removal or meets the new access check.
+
+### Scenario evidence
+
+| Scenario                    | Held by                                                                                                                                                                                                                                                                                                                                                                                       |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S3, authority and isolation | `test_authorisation.py` exercises both routes in the role, same-origin, person and tenant sweeps. Tenant A's Admin naming a Tenant B person receives `404` on PUT and `200` on DELETE with unchanged write counts. `test_roadmap_assignment_writes.py` checks refusals before the lock and key, including retired or missing roadmaps for Viewers, unassigned callers and removing a co-lead. |
+| S3, eligibility and privacy | `test_roadmap_assignment_writes.py` checks a disabled co-lead through PUT and GET, exact responses, no disabled or identity query, stale assignments, ended memberships and the `409` envelope for Viewers and Admins. `api-error.test.ts` checks the mapped kind and retry flag.                                                                                                             |
+| S3, history and convergence | `test_roadmap_assignment_writes.py` checks signed-off access changes, an unchanged roadmap revision, soft-end and a separate scratch deletion in lock order, other scratches retained, the edit-any exception, last-lead self-removal, no-op keys, reassignment over ended rows and key conflicts across operations and both IDs.                                                             |
+| S3, races                   | `test_access_change_races.py` queues writes and replays behind membership end, demotion, unassignment, target removal and retirement. It interleaves unassignment with scratch insertion, save and publish in both orders and verifies the surviving assignments, change sets and absence of scratch.                                                                                         |
+
+Before implementation the matrix rejected both missing routes, write and race tests
+found no service method, then no active-roadmap lock, and the ineligible-member case
+failed until the error code existed. The editor returned `invalid-response` before
+regeneration and mapping. Additional checks failed when substituting edit-any for
+assignment management, checking the target before replay or dropping the caller's
+post-lock assignment check.

@@ -19,6 +19,16 @@ export type AssignableMemberResponse = {
 };
 
 /**
+ * AssignmentWriteResponse
+ */
+export type AssignmentWriteResponse = {
+    /**
+     * Status
+     */
+    status: 'ok';
+};
+
+/**
  * AuthProviderResponse
  */
 export type AuthProviderResponse = {
@@ -137,7 +147,7 @@ export type CreateRoadmapRequest = {
 /**
  * ErrorCode
  */
-export type ErrorCode = 'auth.unauthenticated' | 'auth.person_mismatch' | 'auth.provider_not_enabled' | 'auth.provider_unavailable' | 'authz.forbidden' | 'request.origin_not_allowed' | 'request.unsupported_media_type' | 'request.not_found' | 'request.method_not_allowed' | 'request.invalid' | 'request.idempotency_conflict' | 'roadmap.short_name_taken' | 'roadmap.choice_not_listed' | 'roadmap.conflict' | 'scratch.version_conflict' | 'family.name_taken' | 'family.conflict' | 'tag.retired' | 'invitation.already_pending' | 'invitation.not_pending' | 'invitation.role_not_found' | 'invitation.email_domain_not_allowed' | 'invitation.pending_limit_reached' | 'invitation.unavailable' | 'member.last_admin' | 'member.role_not_found' | 'service.not_ready' | 'service.unavailable' | 'server.internal_error';
+export type ErrorCode = 'auth.unauthenticated' | 'auth.person_mismatch' | 'auth.provider_not_enabled' | 'auth.provider_unavailable' | 'authz.forbidden' | 'request.origin_not_allowed' | 'request.unsupported_media_type' | 'request.not_found' | 'request.method_not_allowed' | 'request.invalid' | 'request.idempotency_conflict' | 'roadmap.short_name_taken' | 'roadmap.choice_not_listed' | 'roadmap.conflict' | 'scratch.version_conflict' | 'family.name_taken' | 'family.conflict' | 'tag.retired' | 'invitation.already_pending' | 'invitation.not_pending' | 'invitation.role_not_found' | 'invitation.email_domain_not_allowed' | 'invitation.pending_limit_reached' | 'invitation.unavailable' | 'member.last_admin' | 'member.role_not_found' | 'assignment.not_eligible' | 'service.not_ready' | 'service.unavailable' | 'server.internal_error';
 
 /**
  * ErrorResponse
@@ -2033,6 +2043,88 @@ export type CreateRoadmapApiV1TenantsTenantSlugRoadmapsPostResponses = {
 };
 
 export type CreateRoadmapApiV1TenantsTenantSlugRoadmapsPostResponse = CreateRoadmapApiV1TenantsTenantSlugRoadmapsPostResponses[keyof CreateRoadmapApiV1TenantsTenantSlugRoadmapsPostResponses];
+
+export type UnassignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdDeleteData = {
+    body?: never;
+    headers: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        tenantSlug: string;
+        /**
+         * Roadmapid
+         */
+        roadmapId: string;
+        /**
+         * Personid
+         */
+        personId: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/assignments/{personId}';
+};
+
+export type UnassignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdDeleteErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type UnassignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdDeleteError = UnassignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdDeleteErrors[keyof UnassignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdDeleteErrors];
+
+export type UnassignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    200: AssignmentWriteResponse;
+};
+
+export type UnassignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdDeleteResponse = UnassignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdDeleteResponses[keyof UnassignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdDeleteResponses];
+
+export type AssignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdPutData = {
+    body?: never;
+    headers: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        tenantSlug: string;
+        /**
+         * Roadmapid
+         */
+        roadmapId: string;
+        /**
+         * Personid
+         */
+        personId: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/assignments/{personId}';
+};
+
+export type AssignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdPutErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type AssignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdPutError = AssignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdPutErrors[keyof AssignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdPutErrors];
+
+export type AssignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: AssignmentWriteResponse;
+};
+
+export type AssignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdPutResponse = AssignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdPutResponses[keyof AssignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdPutResponses];
 
 export type ListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetData = {
     body?: never;

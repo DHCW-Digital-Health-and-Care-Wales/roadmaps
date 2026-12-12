@@ -44,6 +44,7 @@ const BY_CODE: Record<ErrorCode, Mapping> = {
   "invitation.unavailable": { kind: "not-found", retryable: false },
   "member.last_admin": { kind: "unknown", retryable: false },
   "member.role_not_found": { kind: "unknown", retryable: false },
+  "assignment.not_eligible": { kind: "unknown", retryable: false },
   "service.not_ready": { kind: "unknown", retryable: true },
   "service.unavailable": { kind: "unknown", retryable: true },
   "server.internal_error": { kind: "unknown", retryable: true },

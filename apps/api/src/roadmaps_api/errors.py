@@ -60,6 +60,7 @@ class ErrorCode(StrEnum):
     INVITATION_UNAVAILABLE = "invitation.unavailable"
     MEMBER_LAST_ADMIN = "member.last_admin"
     MEMBER_ROLE_NOT_FOUND = "member.role_not_found"
+    ASSIGNMENT_NOT_ELIGIBLE = "assignment.not_eligible"
     SERVICE_NOT_READY = "service.not_ready"
     SERVICE_UNAVAILABLE = "service.unavailable"
     INTERNAL_ERROR = "server.internal_error"
@@ -164,6 +165,10 @@ _ERRORS: Final[dict[ErrorCode, tuple[HTTPStatus, str]]] = {
     ErrorCode.MEMBER_ROLE_NOT_FOUND: (
         HTTPStatus.CONFLICT,
         "This role is not one of this tenant's roles.",
+    ),
+    ErrorCode.ASSIGNMENT_NOT_ELIGIBLE: (
+        HTTPStatus.CONFLICT,
+        "This member's role does not allow them to be assigned to a roadmap.",
     ),
     ErrorCode.SERVICE_NOT_READY: (
         HTTPStatus.SERVICE_UNAVAILABLE,

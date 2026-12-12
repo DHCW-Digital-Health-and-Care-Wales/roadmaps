@@ -23,7 +23,7 @@ import pytest
 from sqlalchemy import Connection, Engine, create_engine, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
-from roadmaps_api.authz import SHIPPED_ROLES, ShippedRoleKey, TenantContext
+from roadmaps_api.authz import ShippedRoleKey, TenantContext
 from roadmaps_api.database import session_info
 from roadmaps_api.errors import ApiError, ErrorCode
 from roadmaps_api.localised_text import LocalisedText
@@ -40,7 +40,7 @@ from roadmaps_api.services.roadmap_save import PublishMode, RoadmapSaveService
 from roadmaps_api.services.roadmap_scratches import RoadmapScratchesService
 from roadmaps_api.services.roadmaps import NewRoadmap, RoadmapsService
 from tests import harness, seeding
-from tests.support import before_first, until_a_lock_waits
+from tests.support import before_first, resolved_as, until_a_lock_waits
 
 DELETE_UNEDITABLE: Final = text("SELECT public.delete_person_uneditable_scratches(:person_id)")
 DELETE_ROADMAP: Final = text("SELECT public.delete_person_roadmap_scratch(:roadmap_id, :person_id)")
@@ -102,13 +102,12 @@ def env(
 def _caller(sessions: sessionmaker[Session], env: RaceFixture, person: str) -> TenantContext:
     """The person as the tenant dependency resolved them, before any access change."""
     key = RESOLVED_AS[person]
-    return TenantContext(
+    return resolved_as(
+        sessions,
         tenant_id=env.tenant,
-        tenant_slug="alpha",
         person_id=env.people[person],
         role_id=env.roles[key],
-        permissions=SHIPPED_ROLES[key],
-        _sessions=sessions,
+        role=key,
     )
 
 

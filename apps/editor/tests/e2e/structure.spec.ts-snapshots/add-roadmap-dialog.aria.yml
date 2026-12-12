@@ -19,8 +19,8 @@
       - option "No category" [selected]
       - option "GP & Community Services"
       - option "Tests, Scans & Results"
-    - text: Product lead
-    - textbox "Product lead"
+    - text: Public product lead
+    - textbox "Public product lead"
     - paragraph: It starts not published, with no items. The public site doesn't show it until you publish it.
     - button "Add roadmap"
     - button "Cancel"

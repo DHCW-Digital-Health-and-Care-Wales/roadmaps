@@ -14,6 +14,7 @@ import { TABLET_WIDTH, useMediaQuery } from "@/lib/use-media-query"
 import { cn } from "@/lib/utils"
 
 import { AddedRoadmapNotice } from "../components/added-roadmap-notice"
+import { AssignedLeads } from "../components/assigned-leads"
 import { ItemsViewSwitch } from "../components/items-view-switch"
 import { MatchListsAction } from "../components/match-lists-action"
 import { RoadmapHeader } from "../components/roadmap-header"
@@ -49,6 +50,7 @@ import { useAddedRoadmapNotice } from "../hooks/use-added-roadmap"
 import { type ItemsView, useItemsView } from "../hooks/use-items-view"
 import { useOrganisations } from "../hooks/use-organisations"
 import { isRoadmapGone, useRoadmapItems } from "../hooks/use-roadmap-items"
+import { useRoadmapLeads } from "../hooks/use-roadmap-leads"
 import { useRoadmapLists } from "../hooks/use-roadmap-lists"
 import { useRoadmap } from "../hooks/use-roadmaps"
 import { useRoadmapsProblem } from "../hooks/use-roadmaps-problem"
@@ -201,6 +203,8 @@ function RoadmapView({
   const items = useRoadmapItems(roadmap.id)
   const organisations = useOrganisations()
   const lists = useRoadmapLists(hasChoiceChange(changes))
+  const leads = useRoadmapLeads(roadmap, listFetching)
+  const leadsLineRef = useRef<HTMLDivElement>(null)
   const shown = applyRoadmapChanges(roadmap, changes, lists.lists)
   const publishedState = usePublishedState(roadmap, items.data)
   const pageItems = usePageItems(roadmap.id, items.data)
@@ -263,6 +267,15 @@ function RoadmapView({
     void refetchList(JOIN_READ)
     void items.refetch(JOIN_READ)
     void organisations.refetch(JOIN_READ)
+    leads.refetch(JOIN_READ)
+  }
+  const showLeads = () => {
+    // Focus from nowhere, so a stuck header lets go and shows the line, wherever More
+    // sits (`leftOutFocus`).
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur()
+    }
+    leadsLineRef.current?.focus()
   }
 
   return (
@@ -290,9 +303,20 @@ function RoadmapView({
               onEdit={roadmapEdit.open}
             />
           }
+          access={
+            <AssignedLeads roadmap={roadmap} leads={leads} ref={leadsLineRef} />
+          }
+          assignedLeads={
+            leads.canManageLeads
+              ? { count: leads.leads?.length, onShow: showLeads }
+              : undefined
+          }
           onEditRoadmap={roadmapEdit.open}
           fetching={
-            listFetching || items.isFetching || organisations.isFetching
+            listFetching ||
+            items.isFetching ||
+            organisations.isFetching ||
+            leads.fetching
           }
           onRefresh={refresh}
           addItemButton={addItemButtonRef}

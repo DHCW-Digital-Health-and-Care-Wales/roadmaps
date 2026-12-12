@@ -1,10 +1,10 @@
 # EPC-027: Editor roadmap editing on the API — wiring roadmaps, drafts and role-aware editing
 
 - **Status**: Active — `STY-117`, `STY-129`, `STY-133`, `STY-134`, `STY-151`, `STY-138`,
-  `STY-139`, `STY-142`, `STY-155`, `STY-149`, `STY-150` and `STY-156` done, with the copy
-  defects (`DEF-046`, `DEF-058` and standalone `DEF-044`); `STY-180`–`STY-182`,
+  `STY-139`, `STY-142`, `STY-155`, `STY-149`, `STY-150`, `STY-156` and `STY-180` done,
+  with the copy defects (`DEF-046`, `DEF-058` and standalone `DEF-044`); `STY-181`, `STY-182`,
   `STY-168` and `STY-169` Proposed; `STY-170` Placeholder and `DEF-056` Needs grilling
-- **Progress**: 12 of 18 terminal. `STY-180` is next selectable.
+- **Progress**: 13 of 18 terminal. `STY-181` is next selectable.
 - **Binding ADRs**: ADR-002, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -124,7 +124,7 @@ keeping the Sheets adapter unaffected until
 | [STY-149](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-149-editor-api-roadmap-item-editing-wiring-scoped-hook-and-e2e.md)               | Editor API-mode roadmap and item editing wiring, scoped publish hook and happy-path E2E                  | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E        | `STY-148`, `STY-155`, `STY-142` | ✅    |
 | [STY-150](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-150-editor-api-save-and-publish-lost-answer-replay-fake-api-and-conflict-e2e.md) | Editor API-mode save-and-publish with edits, idempotent lost-answer replay and conflict E2E              | Infrastructure + Features/UI + E2E                                  | `STY-149`                       | ✅    |
 | [STY-156](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-156-editor-fake-api-editing-parity-and-shared-repository-contract-suite.md)      | Editor FakeApi editing parity and shared repository contract suite                                       | Infrastructure + E2E                                                | `STY-150`                       | ✅    |
-| [STY-180](STY-180-editor-assigned-leads-and-read-only-cue.md)                                                                                        | See assigned leads and read-only status on Roadmap detail                                                | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs | STY-139, STY-177, Prototype 2   |       |
+| [STY-180](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-180-editor-assigned-leads-and-read-only-cue.md)                                  | See assigned leads and read-only status on Roadmap detail                                                | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs | STY-139, STY-177, Prototype 2   | ✅    |
 | [STY-181](STY-181-editor-mid-edit-access-loss.md)                                                                                                    | Recover when roadmap access changes mid-edit                                                             | Features/UI + i18n (en + cy) + E2E                                  | STY-167, STY-180, Prototype 2   |       |
 | [STY-168](STY-168-editor-roadmap-detail-assignments-and-read-only-cue.md)                                                                            | Manage assigned leads on Roadmap detail                                                                  | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E        | STY-167, STY-181, Prototype 2   |       |
 | [STY-182](STY-182-editor-members-assigned-roadmap-links.md)                                                                                          | See assigned roadmaps in the Members directory                                                           | Features/UI + i18n (en + cy) + E2E                                  | STY-113, STY-168, Prototype 2   |       |

@@ -1,0 +1,51 @@
+import type { Roadmap } from "@/domain/roadmap/roadmap"
+
+/** A member, as a lead or as one who may become one, by their name as stored. */
+export interface Lead {
+  readonly personId: string
+  readonly displayName: string
+}
+
+/**
+ * One active assignment of a lead to a roadmap (ADR-019). The roadmap is named by where
+ * the data source keeps it (`Roadmap.itemsLocation`, the API's id for it), as its id is
+ * unique only within its tenant: compared, never shown.
+ */
+interface Assignment extends Lead {
+  readonly roadmapLocation: string
+}
+
+/** A tenant's assignments, and who may be assigned (STY-177). */
+export interface RoadmapAssignments {
+  /** By roadmap, then each roadmap's leads by name: the API's order. */
+  readonly assignments: readonly Assignment[]
+  /**
+   * Every member who may be assigned, those already assigned included, by name; `null`
+   * to a member who may neither manage assignments nor edit roadmaps.
+   */
+  readonly assignableMembers: readonly Lead[] | null
+}
+
+/** The leads assigned to `roadmap`, in the answer's order. */
+export function leadsForRoadmap(
+  data: RoadmapAssignments,
+  roadmap: Pick<Roadmap, "itemsLocation">,
+): Lead[] {
+  return data.assignments
+    .filter(({ roadmapLocation }) => roadmapLocation === roadmap.itemsLocation)
+    .map(({ personId, displayName }) => ({ personId, displayName }))
+}
+
+/** The roadmaps of `roadmaps` that `personId` leads, in their order. */
+export function roadmapsForPerson(
+  data: RoadmapAssignments,
+  roadmaps: readonly Roadmap[],
+  personId: string,
+): Roadmap[] {
+  const led = new Set(
+    data.assignments
+      .filter((assignment) => assignment.personId === personId)
+      .map(({ roadmapLocation }) => roadmapLocation),
+  )
+  return roadmaps.filter(({ itemsLocation }) => led.has(itemsLocation))
+}

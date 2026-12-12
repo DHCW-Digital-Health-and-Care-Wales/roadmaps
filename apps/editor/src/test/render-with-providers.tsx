@@ -40,6 +40,7 @@ import {
   createInvitationTokenStore,
   type InvitationTokenStore,
 } from "@/features/auth/invitation-token"
+import type { AssignmentsRepositoryFor } from "@/features/assignments/assignments-repository-context"
 import type { MembersRepositoryFor } from "@/features/members/members-repository-context"
 import type { RoadmapRepositoryFor } from "@/features/roadmaps/roadmap-repository-context"
 import { RoadmapScopeContext } from "@/features/roadmaps/roadmap-scope"
@@ -67,6 +68,8 @@ interface TestServicesOptions {
   repositoryFor?: RoadmapRepositoryFor
   /** Each tenant's members repository. Defaults to none, as Sheets mode has. */
   membersRepositoryFor?: MembersRepositoryFor
+  /** Each tenant's assignments repository. Defaults to none, as Sheets mode has. */
+  assignmentsRepositoryFor?: AssignmentsRepositoryFor
   /** The shell's version and feedback address. Defaults to version `test`, no address. */
   appInfo?: AppInfo
   /** Defaults to English. */
@@ -106,6 +109,7 @@ function createTestServices({
   repository = createInMemoryRoadmapRepository(roadmaps, roadmapItems),
   repositoryFor = () => repository,
   membersRepositoryFor = () => null,
+  assignmentsRepositoryFor = () => null,
   appInfo = { version: "test" },
   language,
 }: TestServicesOptions): TestServices {
@@ -141,6 +145,7 @@ function createTestServices({
       authClient,
       roadmapRepositoryFor: repositoryFor,
       membersRepositoryFor,
+      assignmentsRepositoryFor,
       heldState,
       appInfo,
     },

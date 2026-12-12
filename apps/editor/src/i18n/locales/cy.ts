@@ -19,6 +19,17 @@ export const cy = {
     tryAgain: "Rhoi cynnig arall arni",
     close: "Cau",
     dismiss: "Cau'r neges",
+    nameList: {
+      separator: ", ",
+      last: "{{names}} a {{last}}",
+      lastBeforeVowel: "{{names}} ac {{last}}",
+      others_zero: "{{names}} a {{count, number}} arall",
+      others_one: "{{names}} ac un arall",
+      others_two: "{{names}} a {{count, number}} arall",
+      others_few: "{{names}} a {{count, number}} arall",
+      others_many: "{{names}} a {{count, number}} arall",
+      others_other: "{{names}} a {{count, number}} arall",
+    },
     duration: {
       minutes_zero: "{{count, number}} munud",
       minutes_one: "{{count, number}} munud",
@@ -742,7 +753,7 @@ export const cy = {
     facts: {
       name: "Manylion y map trywydd",
       status: "Statws:",
-      productLead: "Arweinydd cynnyrch: {{name}}",
+      productLead: "Arweinydd cynnyrch cyhoeddus: {{name}}",
       updated: "Diweddarwyd {{date}}",
     },
     notPublished: "Heb ei gyhoeddi",
@@ -750,6 +761,24 @@ export const cy = {
       "Dydy'r wefan gyhoeddus ddim yn dangos y map trywydd hwn.",
     readOnly:
       "Dim ond gweinyddwyr ac arweinwyr cynnyrch penodedig sy'n gallu newid y map trywydd hwn.",
+    assignedLeads: {
+      label: "Arweinwyr penodedig:",
+      none: "Dim",
+      you: "{{name}} (chi)",
+      group: "Arweinwyr penodedig",
+      menu: "Arweinwyr penodedig",
+      menuCount: "Arweinwyr penodedig ({{total, number}})",
+      loadFailed: "Doedd dim modd llwytho'r arweinwyr penodedig",
+      viewOnly: {
+        none: "<strong>Gweld yn unig</strong> — does dim arweinwyr cynnyrch wedi'u neilltuo eto. Gofynnwch i weinyddwr neilltuo arweinydd.",
+        oneLead:
+          "<strong>Gweld yn unig</strong> — dan arweiniad <names />. Gofynnwch i <names /> neu weinyddwr os oes angen mynediad golygu arnoch chi.",
+        leads:
+          "<strong>Gweld yn unig</strong> — dan arweiniad <names />. Gofynnwch i arweinydd penodedig neu weinyddwr os oes angen mynediad golygu arnoch chi.",
+        viewer:
+          "<strong>Gweld yn unig</strong> — dan arweiniad <names />. Gofynnwch i weinyddwr os oes angen mynediad golygu arnoch chi.",
+      },
+    },
     empty: {
       title: "Dim mapiau trywydd eto",
       description: "Bydd mapiau trywydd yn ymddangos yma ar ôl eu hychwanegu.",
@@ -1088,7 +1117,7 @@ export const cy = {
       roadmapFields: {
         title: "Enw'r cynnyrch (Saesneg)",
         statusLabel: "Statws (Saesneg)",
-        productLead: "Arweinydd cynnyrch",
+        productLead: "Arweinydd cynnyrch cyhoeddus",
         vision: "Gweledigaeth (Saesneg)",
         serviceDescription: "Disgrifiad o'r gwasanaeth (Saesneg)",
         familyId: "Teulu",

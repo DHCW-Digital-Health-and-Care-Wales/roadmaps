@@ -3,6 +3,7 @@ import {
   EllipsisIcon,
   PencilIcon,
   RefreshCwIcon,
+  UsersIcon,
 } from "lucide-react"
 import { useRef } from "react"
 import { useTranslation } from "react-i18next"
@@ -29,6 +30,15 @@ import type { PublishedState } from "../editing/use-published-state"
 import { ITEMS_VIEWS, type ItemsView } from "../hooks/use-items-view"
 import { ViewIcon } from "./items-view-switch"
 
+/**
+ * More's "Assigned leads", with how many once read, which shows the roadmap's leads
+ * (STY-180, STY-168 D9).
+ */
+export interface AssignedLeadsEntry {
+  count: number | undefined
+  onShow: () => void
+}
+
 export interface RoadmapMoreMenuProps {
   /** A read is in flight: Refresh is busy, and More spins. */
   fetching: boolean
@@ -47,6 +57,8 @@ export interface RoadmapMoreMenuProps {
    */
   viewChoice?:
     { current: ItemsView; onChoose: (view: ItemsView) => void } | undefined
+  /** "Assigned leads", when More offers it. */
+  assignedLeads?: AssignedLeadsEntry | undefined
   /**
    * An ellipsis and its chevron, still named "More", as in a phone's stuck header
    * (STY-060 D2, D5).
@@ -59,8 +71,9 @@ export interface RoadmapMoreMenuProps {
  * "More", in a roadmap's header: "Edit product details", which opens the roadmap
  * dialog (STY-065 S5), Refresh, which reads the page's roadmap data again, and
  * "Unpublish roadmap", or "Publish roadmap" once the header has stuck (STY-052 D6,
- * STY-059 D7), and, where it is given `viewChoice`, the View group's Cards and Compact,
- * the view in use checked; shown as "…" where `compact`. A member who may not change the
+ * STY-059 D7), "Assigned leads" for a member who may manage them (STY-180), and, where
+ * it is given `viewChoice`, the View group's Cards and Compact, the view in use checked;
+ * shown as "…" where `compact`. A member who may not change the
  * roadmap, or not publish it, is offered neither (STY-139 S2). An item's action waits
  * for the menu to close, so focus is back on More, where what it opens returns it.
  * After the session has expired Refresh and the publishing items ask to reconnect
@@ -72,6 +85,7 @@ export function RoadmapMoreMenu({
   onEdit,
   publishedState,
   viewChoice,
+  assignedLeads,
   compact = false,
   className,
 }: RoadmapMoreMenuProps) {
@@ -88,6 +102,10 @@ export function RoadmapMoreMenu({
     },
     refresh,
     publishedState: askPublishedState,
+    // It reads nothing, so it never asks to reconnect.
+    assignedLeads: () => {
+      assignedLeads?.onShow()
+    },
     cards: () => {
       viewChoice?.onChoose("cards")
     },
@@ -150,6 +168,20 @@ export function RoadmapMoreMenu({
           />
           {t("roadmaps.refresh")}
         </DropdownMenuItem>
+        {assignedLeads && (
+          <DropdownMenuItem
+            onClick={() => {
+              choose("assignedLeads")
+            }}
+          >
+            <UsersIcon aria-hidden="true" />
+            {assignedLeads.count === undefined
+              ? t("roadmaps.assignedLeads.menu")
+              : t("roadmaps.assignedLeads.menuCount", {
+                  total: assignedLeads.count,
+                })}
+          </DropdownMenuItem>
+        )}
         {publishedState && (
           <PublishedStateItem
             state={publishedState}

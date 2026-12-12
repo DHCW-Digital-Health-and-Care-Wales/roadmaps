@@ -1,5 +1,4 @@
 import { type ReactNode, type RefObject, useCallback, useRef } from "react"
-import { useTranslation } from "react-i18next"
 
 import { NavigationMenuButton } from "@/components/layout/navigation-drawer"
 import { LEFT_OUT } from "@/components/layout/left-out"
@@ -26,7 +25,7 @@ import { ItemsViewSwitch } from "./items-view-switch"
 import { ListMismatchBadges } from "./list-mismatch-badges"
 import { NotPublishedNotice } from "./not-published-notice"
 import { RefreshButton } from "./refresh-button"
-import { RoadmapMoreMenu } from "./roadmap-more-menu"
+import { type AssignedLeadsEntry, RoadmapMoreMenu } from "./roadmap-more-menu"
 
 export interface RoadmapHeaderProps {
   /** The roadmap as read, with what the member may do with it (STY-139). */
@@ -40,6 +39,14 @@ export interface RoadmapHeaderProps {
   publishedState: PublishedState
   /** The line under the title: the roadmap's facts and its product details. */
   details: ReactNode
+  /** Under the facts, who may edit the roadmap, or why the member may not (STY-180). */
+  access: ReactNode
+  /**
+   * More's "Assigned leads", for a member who may manage the roadmap's leads (STY-168
+   * D9); none for anyone else. It brings More, even to a member who may neither change
+   * nor publish the roadmap.
+   */
+  assignedLeads?: AssignedLeadsEntry | undefined
   /** A read of the page's roadmap data is in flight. */
   fetching: boolean
   onRefresh: () => void
@@ -148,12 +155,13 @@ const LAYOUT_CLASSES = {
  * (STY-065 D8).
  *
  * A member who may not change the roadmap (`roadmap.canEdit`) has no "Add an item" and
- * no "Edit product details", and a quiet line under the facts says who can change it;
+ * no "Edit product details", and `access`, under the facts, says who can change it;
  * one who may not publish it (`roadmap.canPublish`) has no "Publish roadmap" or
  * "Unpublish roadmap", and the Not published notice has no action. With neither, More
  * would hold Refresh alone, so Refresh stands in its place (STY-139 S2, S3, D3), except
  * from a tablet's width once stuck, while the items show under their headings, where
- * More holds the choice of view too.
+ * More holds the choice of view too, and for a member who may manage the roadmap's leads,
+ * where it holds "Assigned leads".
  */
 export function RoadmapHeader({
   roadmap,
@@ -162,6 +170,8 @@ export function RoadmapHeader({
   heading,
   publishedState,
   details,
+  access,
+  assignedLeads,
   fetching,
   onRefresh,
   onEditRoadmap,
@@ -172,7 +182,6 @@ export function RoadmapHeader({
   itemsView,
   onChooseView,
 }: RoadmapHeaderProps) {
-  const { t } = useTranslation()
   const phone = !useMediaQuery(WIDER_THAN_A_PHONE)
   const tablet = useMediaQuery(TABLET_WIDTH)
   const notPublished = !roadmap.published
@@ -193,27 +202,29 @@ export function RoadmapHeader({
             ? { current: itemsView, onChoose: onChooseView }
             : undefined
         const readOnly = !canEdit && !canPublish
-        const moreOrRefresh =
-          !readOnly || viewChoice ? (
-            <RoadmapMoreMenu
-              fetching={fetching}
-              onRefresh={onRefresh}
-              onEdit={canEdit ? onEditRoadmap : undefined}
-              compact={stuck ? phone : !tablet}
-              className={layoutClasses.more}
-              // In the Not published notice at the top, in More once stuck (D7).
-              publishedState={
-                !canPublish || (notPublished && !stuck) ? null : publishedState
-              }
-              viewChoice={viewChoice}
-            />
-          ) : (
-            <RefreshButton
-              fetching={fetching}
-              onRefresh={onRefresh}
-              className={layoutClasses.more}
-            />
-          )
+        const offersMore =
+          !readOnly || viewChoice !== undefined || assignedLeads !== undefined
+        const moreOrRefresh = offersMore ? (
+          <RoadmapMoreMenu
+            fetching={fetching}
+            onRefresh={onRefresh}
+            onEdit={canEdit ? onEditRoadmap : undefined}
+            compact={stuck ? phone : !tablet}
+            className={layoutClasses.more}
+            // In the Not published notice at the top, in More once stuck (D7).
+            publishedState={
+              !canPublish || (notPublished && !stuck) ? null : publishedState
+            }
+            viewChoice={viewChoice}
+            assignedLeads={assignedLeads}
+          />
+        ) : (
+          <RefreshButton
+            fetching={fetching}
+            onRefresh={onRefresh}
+            className={layoutClasses.more}
+          />
+        )
         const controls = (
           <div key="controls" className={layoutClasses.controls}>
             {canEdit && (
@@ -227,9 +238,10 @@ export function RoadmapHeader({
             )}
             {readOnly ? (
               // A read-only member's Refresh and More swap as the header sticks with a
-              // view to choose: focus on the one going goes to the one coming.
+              // view to choose, or as "Assigned leads" comes or goes: focus on the one
+              // going goes to the one coming.
               <span
-                key={viewChoice ? "more" : "refresh"}
+                key={offersMore ? "more" : "refresh"}
                 ref={handOffFocus}
                 className="contents"
               >
@@ -265,11 +277,7 @@ export function RoadmapHeader({
             {...(stuck ? LEFT_OUT : {})}
           >
             {details}
-            {!canEdit && (
-              <p className="text-body-xs text-muted-foreground">
-                {t("roadmaps.readOnly")}
-              </p>
-            )}
+            {access}
             {notPublished && (
               <NotPublishedNotice
                 action={

@@ -30,6 +30,19 @@ export const en = {
     tryAgain: "Try again",
     /** A page notice's close button, read by assistive technology. */
     dismiss: "Dismiss message",
+    /**
+     * People's names as one list (`formatNameList`, STY-168 D9): "Carys Evans, Rhys
+     * Pritchard and Nia Williams", or the first few and a count of the rest.
+     */
+    nameList: {
+      /** Between the names before the last two. */
+      separator: ", ",
+      last: "{{names}} and {{last}}",
+      /** Before a last name starting with a vowel, where Welsh writes "ac". */
+      lastBeforeVowel: "{{names}} and {{last}}",
+      others_one: "{{names}} and {{count, number}} other",
+      others_other: "{{names}} and {{count, number}} others",
+    },
     /** A time left, e.g. "1 minute and 49 seconds". */
     duration: {
       minutes_one: "{{count, number}} minute",
@@ -769,7 +782,8 @@ export const en = {
       name: "Roadmap details",
       /** Before the status label, so it is not read as the service's phase. */
       status: "Status:",
-      productLead: "Product lead: {{name}}",
+      /** The free-text field the public site shows, not who may edit (STY-168 D4). */
+      productLead: "Public product lead: {{name}}",
       updated: "Updated {{date}}",
     },
     /** A roadmap's badge on its card, and the title of its page's notice. */
@@ -781,6 +795,38 @@ export const en = {
      * Product Lead not assigned to it (STY-139 S3).
      */
     readOnly: "Only admins and assigned product leads can change this roadmap.",
+    /**
+     * Who may edit a roadmap as its assigned leads, under its facts on its page in API
+     * mode, apart from the public product lead (STY-180, STY-168 D4, D9).
+     */
+    assignedLeads: {
+      label: "Assigned leads:",
+      none: "None",
+      /** The person reading, among the leads. */
+      you: "{{name}} (you)",
+      /** The name of the block under the facts that More's item moves focus to. */
+      group: "Assigned leads",
+      /** More's item, before the leads are read. */
+      menu: "Assigned leads",
+      /** More's item, once they are. */
+      menuCount: "Assigned leads ({{total, number}})",
+      loadFailed: "Couldn't load the assigned leads",
+      /**
+       * In place of the leads, to a member who may not change the roadmap: who can help,
+       * as they may ask. `<names />` is the leads, or the one lead, by name.
+       */
+      viewOnly: {
+        none: "<strong>View only</strong> — no product leads are assigned yet. Ask an admin to assign a lead.",
+        /** To a member who could lead it: they may ask its lead. */
+        oneLead:
+          "<strong>View only</strong> — led by <names />. Ask <names /> or an admin if you need edit access.",
+        leads:
+          "<strong>View only</strong> — led by <names />. Ask an assigned lead or an admin if you need edit access.",
+        /** To a member who may lead no roadmap: only an admin can give access. */
+        viewer:
+          "<strong>View only</strong> — led by <names />. Ask an admin if you need edit access.",
+      },
+    },
     empty: {
       title: "No roadmaps yet",
       /** True of either data source: it names neither (DEF-046). */
@@ -1242,7 +1288,8 @@ export const en = {
         /** The roadmap's title, which is the name of the product it is for. */
         title: "Product name",
         statusLabel: "Status",
-        productLead: "Product lead",
+        /** The free-text field the public site shows (STY-168 D4). */
+        productLead: "Public product lead",
         vision: "Vision",
         serviceDescription: "Service description",
         familyId: "Family",

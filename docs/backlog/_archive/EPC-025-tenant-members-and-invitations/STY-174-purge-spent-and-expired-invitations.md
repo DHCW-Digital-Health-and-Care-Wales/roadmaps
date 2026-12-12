@@ -52,9 +52,8 @@ active invitations untouched
 - **Revocation no earlier than creation.** `roadmaps_app` may set `revoked_at`, which now
   starts the 90-day clock. `0020_invitation_purge` adds
   `ck_invitations_revoked_after_created` (`revoked_at IS NULL OR revoked_at >= created_at`),
-  so a revocation cannot bring a purge forward by more than an invitation's 7-day
-  lifetime. The API's revoke writes `now()`, which already holds it (agent, from security
-  review).
+  so a revocation brings a purge forward by no more than an invitation's lifetime. The
+  API's revoke writes `now()`, which already holds it (agent, from security review).
 
 ### Contract for dependents
 
@@ -80,6 +79,7 @@ active invitations untouched
 | S4 replay after purge (D11) | `test_invitations.py` (`test_a_replay_of_a_purged_invitation_is_not_found`): an invitation created through the API, aged past the window and removed by the purge answers its create replay with `404 request.not_found`.                                                                                                                                                                                                     |
 | S4 CLI                      | `test_purge.py`: the CLI refuses arguments and unexpected `ROADMAPS_*` settings, logs only allow-listed fields, never the planted email or token, and its installed console script runs as `roadmaps_purge`.                                                                                                                                                                                                                  |
 | S4 definer and grants       | `test_schema_and_privileges.py`: `purge_invitations()` is owned by `roadmaps_auth_definer` with a fixed `search_path`, callable by `roadmaps_purge` alone; the definer holds `DELETE` and its delete policy on `invitations`; the purge and platform logins hold no table or column grants and cannot read or delete invitations. A delete as the owner without a change set is still refused (`test_access_change_sets.py`). |
+| S4 revocation date          | `test_access_change_sets.py` (`test_the_app_cannot_drop_a_revoker_kind_un_end_a_membership_or_edit_a_terminal_invitation`): as `roadmaps_app`, a revocation dated a microsecond before the invitation was created fails `ck_invitations_revoked_after_created`.                                                                                                                                                               |
 
 `test_purge.py`'s CLI cases were written first and ran red: the console script was not
 installed, then the module was absent. With the CLI wired, 5 tests failed on the missing
@@ -89,6 +89,7 @@ the tests above red: `LEAST` as `GREATEST`; `<` as `<=`; 89 or 92 days for 90; d
 `redeemed_at`, `revoked_at` or `expires_at` from `LEAST`; dropping the `NOT EXISTS` guard
 or uncorrelating it from the invitation; dropping `SECURITY DEFINER` or the
 `search_path`; and dropping the `DELETE` grant, the delete policy, the `roadmaps_purge`
-`EXECUTE` grant or the hand-over to `roadmaps_auth_definer`. Dropping the explicit
+`EXECUTE` grant, the hand-over to `roadmaps_auth_definer` or
+`ck_invitations_revoked_after_created`. Dropping the explicit
 `PUBLIC` revoke stayed green: `bootstrap.sql`'s default privileges already withhold
 `EXECUTE` from `PUBLIC`. The revoke stays for parity with every other definer migration.

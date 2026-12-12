@@ -672,6 +672,22 @@ def test_the_app_cannot_drop_a_revoker_kind_un_end_a_membership_or_edit_a_termin
             )
         assert isinstance(rev_exc.value.orig, psycopg.errors.InsufficientPrivilege)
 
+        # A revocation dated before the invitation existed would start the purge's 90 days
+        # early (STY-174), so its CHECK refuses it.
+        with pytest.raises(IntegrityError) as backdated_exc, session.begin_nested():
+            session.execute(
+                text(
+                    "UPDATE public.invitations"
+                    " SET revoked_at = created_at - interval '1 microsecond',"
+                    " revoked_by_person_id = :p, revoked_by_kind = 'person' WHERE id = :id"
+                ),
+                {"p": access_env.person_a1, "id": pending_id},
+            )
+        assert isinstance(backdated_exc.value.orig, psycopg.errors.CheckViolation)
+        assert (
+            backdated_exc.value.orig.diag.constraint_name == "ck_invitations_revoked_after_created"
+        )
+
         # An ended membership is never un-ended: RLS hides it from the update.
         assert (
             session.connection()

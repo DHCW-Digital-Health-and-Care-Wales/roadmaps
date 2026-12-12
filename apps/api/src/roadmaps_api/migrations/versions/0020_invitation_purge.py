@@ -3,7 +3,8 @@
 0003, 0018 and 0019 already grant the definer the reads and policies it needs.
 0002 exempts its invitation deletes from the access guard and summary triggers.
 The application may set `revoked_at`, which now starts the retention clock, so it may
-no longer predate the invitation: a revocation cannot bring a purge forward.
+no longer predate the invitation: a revocation brings a purge forward by no more than the
+invitation's lifetime.
 """
 
 from collections.abc import Sequence

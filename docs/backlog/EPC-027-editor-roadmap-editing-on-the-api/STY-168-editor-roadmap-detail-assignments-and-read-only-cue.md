@@ -162,9 +162,7 @@ personId)`, `unassignLead(roadmap, personId)`, plus domain lookup helpers
   `itemsLocation` directly, with zero cross-adapter coupling or extra `GET /roadmaps`
   fetches. Place the provider, pure `assignmentKeysFor(tenantSlug)` (mirroring
   `roadmapKeysFor`) and query/mutation hooks in `apps/editor/src/features/assignments/`
-  so `STY-169` (`features/members/`) never imports assignment hooks from
-  `features/roadmaps/` (while reusing pure `groupRoadmaps`/`narrowGroups`, `<ContentText>`
-  and `useWorkspaceLinks()` per `STY-169` D8–D9). Reuse
+  so `STY-169` (`features/members/`) never imports from `features/roadmaps/`. Reuse
   `STY-113` D8's `ApiHttpClient.delete` and `STY-113` D10's hoisted `tenantQueryKey` in
   `features/auth/auth-scoped-queries.ts` (adding/hoisting them if `STY-168` lands first),
   and update `apps/editor/AGENTS.md`'s `domain/` ports line to name
@@ -319,6 +317,11 @@ myself` `AlertDialog`) and Welsh 375–1024 px reflow (`read-only-roadmap.spec.t
   self-unassign with local pending edits → edits cleared, `3C4` status notice, 0-leads
   cue; (3) Admin assigns lead on a 0-leads roadmap; plus update `roadmap-rights.spec.ts`
   for DHCW Viewer (`HUW`) and unassigned Product Lead (`LOWRI`) role-aware cues.
+- **D13** (owner, 2026-12-12, `STY-169` grilling R1 #3a & R2 #4a; refines D5): D5's import
+  boundary (`features/assignments/` keeping `STY-169` off `features/roadmaps/`) governs
+  assignment hooks and state; `STY-169` (`features/members/`) reuses `features/roadmaps/`'s
+  pure `groupRoadmaps` / `narrowGroups` helpers, shared title comparator, `<ContentText>`
+  and `useWorkspaceLinks()` (`STY-169` D8–D9).
 
 ## Starting point
 

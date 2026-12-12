@@ -62,7 +62,7 @@ are settled and each story is grilled separately:
      and `STY-169` together (one shared sample world across `Members` and `Roadmap detail`,
      separating _Assigned lead_ from free-text public _Product lead_, quiet `!canEdit`
      read-only cue, newly-joined Product Lead "not leading any roadmaps yet → Assign" cue,
-     and unassign confirmation noting unsaved scratch discard).
+     and unassign confirmation noting unpublished changes (`STY-168` D4, `STY-169` D6)).
 2. **API backbone first**: `STY-110` (`Proposed` — Invitations API) and `STY-166`
    (`Proposed` — cross-person scratch deletion definer, state-checked routines for
    membership end, all role demotions and unassignment, `role_id`-checked `FOR SHARE` race

@@ -36,7 +36,7 @@ content helpers (with a shared cached title comparator), plus bilingual copy (`e
 `cy.ts` via `copywriter`), unit/component/page tests, read-only `FakeApi` fixtures (for
 light/dark axe and Welsh 375px reflow checks) and a real-API full-stack Playwright E2E
 spec (`members-assignments.spec.ts`) covering S2's end-to-end Admin-invites-Product-Lead →
-Product-Lead-accepts → Admin-assigns-roadmap → Product-Lead-edits journey and atomic
+Product-Lead-accepts → Admin-assigns-roadmap → Product-Lead-edits journey and single-save
 role-change + assignment.
 
 ## Acceptance criteria
@@ -125,30 +125,37 @@ N"` truncation after 3 roadmaps (`1B3`), consistent `Manage` buttons opening the
   warning with no extra modal (matching `STY-113` D14).
 - **D7** (owner, 2026-12-12, grilling R1 #2a, with Opus): **Intent-toggle draft model,
   sequential fail-fast `Save changes`, partial-failure rebase and success announcement.**
-  Model checklist edits as an explicit intent-toggle map (`Map<roadmapId, boolean>`,
-  displayed as `baseline` overlaid with explicit toggles) rather than a full selected set,
-  so background `roadmap-assignments` refreshes never turn an untouched concurrent co-lead
+  Model both role and checklist edits as explicit intent — a `roleDraft` (`string | null`,
+  sent only when the Admin changed the picker in this panel session; if `member.role.id`
+  changes server-side under an open panel, reset `roleDraft` and any hidden toggles with an
+  inline notice so retries never silently re-promote a concurrently demoted member) and an
+  intent-toggle map (`Map<roadmapId, boolean>`, displayed as `baseline` overlaid with
+  explicit toggles) so background refreshes never turn an untouched concurrent co-lead
   addition into a silent `DELETE`. Execute `Save changes` **sequentially, fail-fast**,
   bound to starting `tenantSlug` and `useWriteStart()` (`letGo()` checked before each step
-  and before settling): (1) role `PATCH` first if changed (stopping immediately on
-  failure/`"unconfirmed"`; `404` follows `STY-113` D15 — close panel, invalidate lists,
-  show `"already gone"`; send zero `DELETE`s if the new role lacks `roadmaps:edit`, since
-  `STY-111` D3 soft-ends active assignments atomically); (2) assignment `PUT`s then
-  `DELETE`s in localised title order via `RoadmapAssignmentsRepository.assignLead` /
-  `unassignLead` (whose infrastructure adapter replays once under `Idempotency-Key` via
-  `sendReplayingOnce`); (3) on first failure/`"unconfirmed"`/`"not-eligible"`/`"not-found"`,
-  stop the loop, follow `STY-168` D6 (`401` → `ReconnectDialog`; `403` / `"not-found"` →
-  `refreshSession()`, closing the panel if the caller lost access or target is gone),
-  invalidate affected queries (`members`, `roadmap-assignments`, `roadmaps.list()`), and
-  keep the panel open with an inline alert naming what saved vs what failed — fresh server
-  data rebases `baseline` so clicking `Save changes` retries **only** remaining unapplied
-  toggles; (4) on full success, invalidate `assignmentKeysFor(tenantSlug)` and
+  and before settling): (1) role `PATCH` first if `roleDraft` changed (stopping immediately
+  on failure/`"unconfirmed"`; `404` follows `STY-113` D15 — close panel, invalidate lists,
+  show `"already gone"`; send **zero assignment writes** — neither `PUT` nor `DELETE` — if
+  the new role lacks `roadmaps:edit`, since `STY-111` D3 soft-ends active assignments
+  atomically); (2) assignment `PUT`s then `DELETE`s in localised title order via
+  `RoadmapAssignmentsRepository.assignLead` / `unassignLead` (whose infrastructure adapter
+  replays once under `Idempotency-Key` via `sendReplayingOnce`; accepted residual from
+  `PUT`-first fail-fast: a failed `PUT` defers confirmed `DELETE`s in the same save until
+  the Admin retries from the inline alert); (3) on first
+  failure/`"unconfirmed"`/`"not-eligible"`/`"not-found"`, stop the loop, follow `STY-168`
+  D6 (`401` → `ReconnectDialog`; `403` / `"not-found"` → `refreshSession()`, closing the
+  panel if the caller lost access or target is gone), invalidate affected queries
+  (`members`, `roadmap-assignments`, `roadmaps.list()`), and keep the panel open with an
+  inline alert naming what saved vs what failed — fresh server data rebases `baseline` so
+  clicking `Save changes` retries **only** remaining unapplied toggles; (4) on full
+  success, invalidate `assignmentKeysFor(tenantSlug)` and
   `roadmapKeysFor(tenantSlug).list()` (plus `STY-113` D15's role-change invalidations when
-  role changed), close the panel, show a dismissible page-level `DismissibleNotice`
-  (`variant="success"`, `role="status"`, matching `FamilyOutcomeNotice` / `3C4`) and
-  return focus to that row's `Manage` button. Block all dismissal
-  (`Escape`/`×`/`Cancel`/`Remove member`) while saving, and keep `Save changes` focusable
-  while disabled (`focusableWhenDisabled`) when `!isDirty` or `busy`.
+  role changed), close the panel, and (while still in `tenantSlug` and `!letGo()`) show a
+  tenant-keyed dismissible page-level `DismissibleNotice` (`variant="success"`,
+  `role="status"`, matching `FamilyOutcomeNotice` / `3C4`) and return focus to that row's
+  `Manage` button. Block all dismissal (`Escape`/`×`/`Cancel`/`Remove member`) while
+  saving, and keep `Save changes` focusable while disabled (`focusableWhenDisabled`) when
+  `!isDirty` or `busy`.
 - **D8** (owner, 2026-12-12, grilling R1 #3a, with Opus): **`Assigned roadmaps` cell
   representation, cue gating, shared title collation and accessible truncation (`1B1`,
   `1B3`, `1B7`).** Determine row eligibility primarily from `GET …/roadmap-assignments`'s
@@ -160,19 +167,20 @@ N"` truncation after 3 roadmaps (`1B3`), consistent `Manage` buttons opening the
   future custom role with 0 assignments → `"—"`). For eligible Product Leads, check the
   **raw** assignment count in `data.assignments` before deciding cue vs links (preventing
   a false 0-roadmaps cue if a newly added roadmap is not yet in cached `roadmaps`; render
-  `<Skeleton>` while D11's bounded `roadmaps.list()` invalidation catches up): `≥1`
-  roadmap → plain `<Link>`s built via `useWorkspaceLinks()` (`textLinkClasses` +
-  `<ContentText>` for `ADR-008` Welsh marking), sorted by localised title through a shared
-  cached-per-language `Intl.Collator(language, { numeric: true })` helper (shared with
-  `groupRoadmaps`), truncated after 3 with an inline link-styled `<button type="button">`
-  rendered **after** the links (`"Show all {{count}}"` / `"Show fewer"`, unique accessible
-  name `"Show all {{count}} roadmaps for {{name}}"` / `"Show fewer roadmaps for {{name}}"`
-  for WCAG 2.5.3 and `focus-indicator.spec.ts`, no redundant `aria-expanded`; local
-  per-tenant `Set<string>` state); `0` roadmaps → `<Badge variant="warning">Not leading
-any roadmaps yet</Badge>` + left accent border (`border-l-4 border-status-info-border`,
-  `1B1`) **only** for `assignments:manage` callers when `roadmaps.length > 0`, and plain
-  muted `"Not leading any roadmaps yet"` for non-Admins (`1B7`) or when `roadmaps.length
-=== 0`.
+  `<Skeleton>` only while D11's single bounded `roadmaps.list()` refetch is in flight,
+  falling back cleanly to matched links or `"—"` once settled rather than claiming 0
+  roadmaps): `≥1` roadmap → plain `<Link>`s built via `useWorkspaceLinks()`
+  (`textLinkClasses` + `<ContentText>` for `ADR-008` Welsh marking), sorted by localised
+  title through a shared cached-per-language `Intl.Collator(language, { numeric: true })`
+  helper (shared with `groupRoadmaps`), truncated after 3 with an inline link-styled
+  `<button type="button">` rendered **after** the links (`"Show all {{count}}"` / `"Show
+fewer"`, unique accessible name `"Show all {{count}} roadmaps for {{name}}"` / `"Show
+fewer roadmaps for {{name}}"` for WCAG 2.5.3 and `focus-indicator.spec.ts`, no redundant
+  `aria-expanded`; local per-tenant `Set<string>` state); `0` roadmaps → `<Badge
+variant="warning">Not leading any roadmaps yet</Badge>` + left accent border (`border-l-4
+border-status-info-border`, `1B1`) **only** for `assignments:manage` callers when
+  `roadmaps.length > 0`, and plain muted `"Not leading any roadmaps yet"` for non-Admins
+  (`1B7`) or when `roadmaps.length === 0`.
 - **D9** (owner, 2026-12-12, grilling R2 #4a, with Opus; amends D2's `30+` threshold):
   **Family-grouped checklist, `>= 8` filter/scroll threshold and empty states (`1B2`,
   `1B4`, `S3`).** Reuse `groupRoadmaps` / `namesFamilies` / `useGroupName` and
@@ -194,14 +202,17 @@ roadmaps ({{count}} selected)"` (hidden selections stay intact in the toggle map
   D9–D10).** Keep `Manage` gated on `members:manage` in v1 (avoiding an unreachable
   no-emails/no-roles panel layout) and gate the `Assigned roadmaps` checklist on
   `assignments:manage && assignableMembers !== null` (fail-closed: if the session claims
-  `assignments:manage` while `assignableMembers === null`, call `refreshSession()`,
-  withhold the checklist and close the panel if no management rights remain). Drive
-  checklist vs quiet Viewer/Admin note + D3 inline warning live from the **selected role's**
+  `assignments:manage` while `assignableMembers === null` — bounded once per
+  `assignments.dataUpdatedAt` — or `GET …/members` returns `management: null` per
+  `STY-113` D15 covering Admin → Product Lead demotion, call `refreshSession()`, withhold
+  the checklist and close the panel if no management rights remain). Drive checklist vs
+  quiet Viewer/Admin note + D3 inline warning live from the **selected role's**
   `permissions` (if `GET …/roles` failed and no role picker renders per `STY-113` D16,
   derive current-role checklist visibility from `assignableMembers` so assignment editing
   still works). **Self-row demotion guard:** when `member.personId === currentPersonId`
-  and the chosen role drops `assignments:manage` (e.g. an Admin demoting themselves to
-  Product Lead), hide the checklist (sending zero `PUT`s, which would `403` after `PATCH`
+  and the chosen role holds `roadmaps:edit` while dropping `assignments:manage` (e.g. an
+  Admin demoting themselves to Product Lead; demoting to Viewer uses the Viewer note
+  instead), hide the checklist (sending zero `PUT`s, which would `403` after `PATCH`
   removes `assignments:manage` per `STY-167` D10) and show a quiet note that another admin
   will need to assign their roadmaps. Otherwise, selecting a `roadmaps:edit` role reveals
   the checklist immediately (preserving in-progress toggles if switched away and back) so
@@ -209,8 +220,9 @@ roadmaps ({{count}} selected)"` (hidden selections stay intact in the toggle map
   the checklist and shows the quiet Viewer/Admin note plus D3's exact-count `Alert
 variant="warning"` (using the raw `data.assignments` count) when `activeCount > 0`
   (falling back to `STY-113` D14's generic warning if assignments failed to load, and
-  omitting the assignment-removal line when `activeCount === 0`). Trigger a background
-  `refetch(JOIN_READ)` of `roadmap-assignments` when `Manage member` opens.
+  omitting the assignment-removal line when `activeCount === 0`). Trigger background
+  `refetch(JOIN_READ)` of both `roadmap-assignments` and `members` when `Manage member`
+  opens.
 - **D11** (owner, 2026-12-12, grilling R1 #6a, with Opus): **Non-blocking cross-query
   loading, partial failure, staleness self-heal and `STY-113` hook coherence (`S3`).** Keep
   `MembersPage` reads non-blocking: while `roadmap-assignments` or `roadmaps` loads, render
@@ -242,22 +254,23 @@ member` checklist + filter + unassign `AlertDialog`) and the Welsh 375px phone r
   Lead, colleague redeems on `otherPage` → `IWAN` sees `"Not leading any roadmaps yet"` on
   `MembersPage`, assigns the roadmap in `Manage member` → colleague opens that roadmap on
   `otherPage` and makes one quick edit & save → `IWAN` unassigns via confirmation →
-  colleague's reload is read-only; (2) atomic promote + assign & demotion — `IWAN` invites
-  and redeems a Viewer, switches `Viewer → Product lead` + ticks a roadmap in one `Save
-changes`, verifies assignment, then demotes back to `Viewer` verifying the exact-count
-  `"1 active roadmap assignment"` inline note and cleared assignment. Keep partial-failure,
-  `"unconfirmed"`, `409`, `403`, `401` and self-demotion matrices in Vitest hook/page
-  tests.
+  colleague's reload is read-only; (2) single-save promote + assign & demotion — `IWAN`
+  invites and redeems a Viewer, switches `Viewer → Product lead` + ticks a roadmap in one
+  `Save changes`, verifies assignment, then demotes back to `Viewer` verifying the
+  exact-count `"1 active roadmap assignment"` inline note and cleared assignment. Keep
+  partial-failure, `"unconfirmed"`, `409`, `403`, `401` and self-demotion matrices in
+  Vitest hook/page tests.
 
 ## Starting point
 
-- Audited at `cc2bbda0` (2026-12-12):
+- Agreed upstream contracts (`Proposed`, awaiting `STY-111` / `STY-167` delivery):
   - `GET …/members` (`STY-111` D5) returns `role: { id, name, systemKey }` without
     `permissions`, and `GET …/roles` is `members:manage`-only (`STY-111` D6), while
     `GET …/roadmap-assignments` (`STY-167` D5) returns `assignableMembers` for
     `assignments:manage` and `roadmaps:edit` callers and `null` for Viewers — why D8 uses
     `assignableMembers` first and falls back to `role.systemKey` only when
     `assignableMembers === null`.
+- Existing editor code audited at `cc2bbda0` (2026-12-12):
   - `apps/editor/src/features/roadmaps/group-roadmaps.ts` (`groupRoadmaps`,
     `namesFamilies`) and `apps/editor/src/features/roadmaps/navigation/narrow-roadmaps.ts`
     (`searchKey`, `narrowGroups`) are pure, framework-free functions implementing family

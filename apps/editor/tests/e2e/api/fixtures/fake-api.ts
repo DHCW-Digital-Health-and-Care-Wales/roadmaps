@@ -11,6 +11,7 @@ import {
   type ListedInvitationResponse,
   zMeResponse,
   zOrganisationsResponse,
+  zRoadmapAssignmentsResponse,
   zRoadmapItemsResponse,
   zRoadmapsResponse,
   zSignInStartRequest,
@@ -461,7 +462,8 @@ const IDLE_MS = 60 * MINUTE
 /**
  * The Roadmaps API and its sign-in provider, stubbed in the browser for API mode's E2E
  * suite (STY-109 D20): the session, sign-in and its provider's callback, an invitation's
- * lookup (STY-112), and a tenant's reads, its members included (STY-178), for the
+ * lookup (STY-112), and a tenant's reads, its members (STY-178) and roadmap
+ * assignments (STY-180) included, for the
  * browser, clock, refusal and read-only states the real API cannot reach on cue. One per browser context, so a tab it opens
  * shares its session, as a real cookie would. Its answers pass the contract's generated
  * schemas (`@roadmaps/api-types`) before they are sent. It serves no write: the API's
@@ -585,9 +587,8 @@ export class FakeApi {
       case "POST /invitations/lookup":
         return this.lookUpInvitation(route, request)
     }
-    const read = /^GET \/tenants\/([^/]+)\/([a-z]+)(?:\/([^/]+)\/items)?$/.exec(
-      call,
-    )
+    const read =
+      /^GET \/tenants\/([^/]+)\/([a-z-]+)(?:\/([^/]+)\/items)?$/.exec(call)
     const [, slug = "", list = "", roadmapId] = read ?? []
     const tenantSlug = decodeURIComponent(slug)
     if (read && roadmapId !== undefined && list === "roadmaps") {
@@ -598,6 +599,11 @@ export class FakeApi {
     if (read && roadmapId === undefined && list === "roadmaps") {
       return this.read(route, tenantSlug, () =>
         zRoadmapsResponse.parse({ roadmaps: this.roadmaps }),
+      )
+    }
+    if (read && roadmapId === undefined && list === "roadmap-assignments") {
+      return this.read(route, tenantSlug, () =>
+        this.listAssignments(tenantSlug),
       )
     }
     if (read && roadmapId === undefined && list === "members") {
@@ -681,6 +687,45 @@ export class FakeApi {
     return zRoadmapItemsResponse.parse({
       items: roadmapId === NHS_WALES_APP ? NHS_WALES_APP_ITEMS : [],
       revision: roadmap.revision,
+    })
+  }
+
+  /**
+   * The tenant's assignments (STY-177), by roadmap slug then name: Carys leads each
+   * roadmap she may edit (none `readOnly` lists), and Gareth the NHS Wales App. Who may
+   * be assigned only to a person whose role there may manage assignments or edit
+   * roadmaps, `null` to anyone else.
+   */
+  private listAssignments(tenantSlug: string): unknown {
+    const permissions =
+      (this.signedIn &&
+        this.me(this.signedIn).memberships.find(
+          (membership) => membership.tenantSlug === tenantSlug,
+        )?.permissions) ??
+      []
+    const leads = [CARYS, GARETH]
+    return zRoadmapAssignmentsResponse.parse({
+      assignments: [...this.roadmaps]
+        .sort((a, b) => a.slug.localeCompare(b.slug))
+        .flatMap((roadmap) =>
+          leads
+            .filter((lead) =>
+              lead === CARYS ? roadmap.canEdit : roadmap.id === NHS_WALES_APP,
+            )
+            .map(({ personId, displayName }) => ({
+              roadmapId: roadmap.id,
+              personId,
+              displayName,
+            })),
+        ),
+      assignableMembers:
+        permissions.includes("assignments:manage") ||
+        permissions.includes("roadmaps:edit")
+          ? leads.map(({ personId, displayName }) => ({
+              personId,
+              displayName,
+            }))
+          : null,
     })
   }
 

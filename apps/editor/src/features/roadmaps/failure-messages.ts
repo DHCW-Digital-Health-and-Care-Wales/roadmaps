@@ -12,8 +12,12 @@ import {
 /** What a write changes, which names it in the messages that differ. */
 export type WriteSubject = "lists" | "publish" | "families" | "add"
 
-/** What couldn't be read: the roadmap list, one roadmap's items, the lists, or the members. */
-export type LoadSubject = "roadmaps" | "items" | "families" | "members"
+/**
+ * What couldn't be read: the roadmap list, one roadmap's items, the lists, the members,
+ * or the assigned leads.
+ */
+export type LoadSubject =
+  "roadmaps" | "items" | "families" | "members" | "assignments"
 
 const SOURCE_WORDED: ReadonlySet<AppErrorKind> = new Set(
   SOURCE_WORDED_ERROR_KINDS,

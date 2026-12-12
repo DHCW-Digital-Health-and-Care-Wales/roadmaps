@@ -11,6 +11,7 @@ import {
   discardOnSignOut,
   type HeldState,
 } from "@/features/roadmaps/editing/held-state"
+import type { AssignmentsRepositoryFor } from "@/features/assignments/assignments-repository-context"
 import type { MembersRepositoryFor } from "@/features/members/members-repository-context"
 import type { RoadmapRepositoryFor } from "@/features/roadmaps/roadmap-repository-context"
 import { createI18n, resolveLanguage, syncDocumentLanguage } from "@/i18n"
@@ -22,6 +23,7 @@ import {
 } from "@/infrastructure/google-sheets"
 import {
   ApiMembersRepository,
+  ApiRoadmapAssignmentsRepository,
   ApiRoadmapRepository,
   createApiAuthClient,
   createApiHttpClient,
@@ -38,6 +40,7 @@ interface DataSource {
   readonly authClient: AuthClient & { readonly dispose: () => void }
   readonly roadmapRepositoryFor: RoadmapRepositoryFor
   readonly membersRepositoryFor: MembersRepositoryFor
+  readonly assignmentsRepositoryFor: AssignmentsRepositoryFor
 }
 
 /**
@@ -60,11 +63,13 @@ function composeSheets(
     client: createSheetsClient({ getAccessToken }),
     spreadsheetId: config.spreadsheetId,
   })
-  // One spreadsheet, whatever the scope: Sheets mode has no tenants, nor members.
+  // One spreadsheet, whatever the scope: Sheets mode has no tenants, members nor
+  // assignments.
   return {
     authClient,
     roadmapRepositoryFor: () => roadmapRepository,
     membersRepositoryFor: () => null,
+    assignmentsRepositoryFor: () => null,
   }
 }
 
@@ -106,10 +111,19 @@ export function apiMembersRepositoryFor(
   )
 }
 
+/** Each tenant's roadmap assignments repository (`perTenant`, STY-168 D5). */
+function apiAssignmentsRepositoryFor(
+  http: ApiHttpClient,
+): AssignmentsRepositoryFor {
+  return perTenant(
+    (tenantSlug) => new ApiRoadmapAssignmentsRepository({ http, tenantSlug }),
+  )
+}
+
 /**
  * The API on the editor's own origin (ADR-018, ADR-020), with repositories per tenant:
  * one reads and writes the tenant's roadmaps, families, categories and organisations,
- * the other reads its members.
+ * one its members, and one reads its roadmap assignments.
  * The HTTP client asserts the person the auth client last confirmed, reports each
  * signed-in call as activity, and signs the tab out when the API finds
  * another person's session (D8). When the tab's session ends, it lets go of what it held
@@ -143,6 +157,7 @@ function composeApi(
     authClient,
     roadmapRepositoryFor: apiRoadmapRepositoryFor(http),
     membersRepositoryFor: apiMembersRepositoryFor(http),
+    assignmentsRepositoryFor: apiAssignmentsRepositoryFor(http),
   }
 }
 
@@ -164,7 +179,12 @@ export function composeApp(config: AppConfig = defaultConfig): AppServices {
     currentSession: () => currentAuthSession(authClient),
   })
   const heldState = createAppHeldState(queryClient)
-  const { authClient, roadmapRepositoryFor, membersRepositoryFor } =
+  const {
+    authClient,
+    roadmapRepositoryFor,
+    membersRepositoryFor,
+    assignmentsRepositoryFor,
+  } =
     config.dataSource === "api"
       ? composeApi(queryClient, heldState)
       : composeSheets(config, queryClient)
@@ -185,6 +205,7 @@ export function composeApp(config: AppConfig = defaultConfig): AppServices {
     authClient,
     roadmapRepositoryFor,
     membersRepositoryFor,
+    assignmentsRepositoryFor,
     heldState,
     appInfo,
   }

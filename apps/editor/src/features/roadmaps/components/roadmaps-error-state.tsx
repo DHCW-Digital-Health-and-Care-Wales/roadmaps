@@ -57,7 +57,8 @@ export interface RoadmapsErrorStateProps {
   titleAs?: "h1" | "h2" | undefined
   /**
    * What couldn't be read: the roadmap list (the default), one roadmap's items, the
-   * roadmaps with the family and category lists, or a tenant's members.
+   * roadmaps with the family and category lists, a tenant's members, or a roadmap's
+   * assigned leads.
    */
   subject?: LoadSubject
 }
@@ -79,15 +80,20 @@ const titleKeys = {
     panel: "members.loadFailed",
     alert: "members.refreshFailed",
   },
+  // Only ever an alert, beside the roadmap read (STY-180).
+  assignments: {
+    panel: "roadmaps.assignedLeads.loadFailed",
+    alert: "roadmaps.assignedLeads.loadFailed",
+  },
 } as const satisfies Record<LoadSubject, unknown>
 
 /**
- * Why roadmaps, a roadmap's items, the lists or the members couldn't be loaded, in words
- * chosen by the error's kind (ADR-008) and the tab's data source (DEF-046), with the one
- * action that can help: Reconnect after the session expired, Retry when trying again
- * may work, otherwise none. A failure with nothing loaded is a `destructive` notice; an
- * expired session, or any problem above data loaded earlier (which may be out of date),
- * is a `warning`.
+ * Why roadmaps, a roadmap's items, the lists, the members or the assigned leads couldn't
+ * be loaded, in words chosen by the error's kind (ADR-008) and the tab's data source
+ * (DEF-046), with the one action that can help: Reconnect after the session expired,
+ * Retry when trying again may work, otherwise none. A failure with nothing loaded is a
+ * `destructive` notice; an expired session, or any problem above data loaded earlier
+ * (which may be out of date), is a `warning`.
  * What the data source doesn't offer yet is no failure: a calm `info` panel, whatever
  * its subject (STY-107 D11).
  */

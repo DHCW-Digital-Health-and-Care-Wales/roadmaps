@@ -3,16 +3,17 @@ import { useLanguage } from "../fixtures/look"
 import { openMenu } from "../fixtures/menus"
 import { expect, test } from "./fixtures/test"
 
-// STY-139: a roadmap's page to a member who may only read it, in Cymraeg, whose copy is
-// the longer: Refresh stands where More would, a labelled button from 640px and an icon
+// STY-139, STY-180: a roadmap's page to a member who may only read it, in Cymraeg, whose
+// copy is the longer: Refresh stands where More would, a labelled button from 640px and an icon
 // narrower, beside the title below 768px and at the row's end from it, where 1024px
-// gives the room beside the navigation. The note under the facts and Refresh stay whole
+// gives the room beside the navigation. The note under the facts, naming the roadmap's
+// lead and whom to ask, and Refresh stay whole
 // on screen, at the top and once stuck, with no sideways scroll; from 768px, once stuck,
 // More stands there instead, holding Refresh and the choice of view. Each layout runs
 // once, at its narrowest width. What shows is held by the page tests.
 
 const NOTE =
-  "Dim ond gweinyddwyr ac arweinwyr cynnyrch penodedig sy'n gallu newid y map trywydd hwn."
+  "Gweld yn unig — dan arweiniad Gareth Davies. Gofynnwch i Gareth Davies neu weinyddwr os oes angen mynediad golygu arnoch chi."
 
 test.use({ reducedMotion: "reduce" })
 

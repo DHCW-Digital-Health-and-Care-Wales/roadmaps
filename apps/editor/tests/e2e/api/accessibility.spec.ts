@@ -86,21 +86,39 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme)
     })
 
-    test("a roadmap's page, its items read from the API (STY-138)", async ({
+    test("a roadmap's page, its items read from the API, and its assigned leads (STY-138, STY-180)", async ({
       page,
       api,
     }) => {
       api.signIn()
       await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
+      const main = page.getByRole("main")
       await expect(
-        page
-          .getByRole("main")
-          .getByRole("heading", { level: 3, name: "Book GP appointments" }),
+        main.getByRole("heading", { level: 3, name: "Book GP appointments" }),
+      ).toBeVisible()
+      await expect(
+        main.getByText("Assigned leads: Carys Evans (you) and Gareth Davies"),
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
     })
 
-    test("a roadmap's page, to a member who may only read it (STY-139)", async ({
+    test("a roadmap's page whose assigned leads couldn't be read (STY-180)", async ({
+      page,
+      api,
+    }) => {
+      api.signIn()
+      // A lost request, which the API can't produce on cue.
+      await page.route("**/api/v1/tenants/dhcw/roadmap-assignments", (route) =>
+        route.abort(),
+      )
+      await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
+      await expect(
+        page.getByRole("main").getByText("Couldn't load the assigned leads"),
+      ).toBeVisible({ timeout: 15_000 })
+      await expectNoAxeViolations(page, theme)
+    })
+
+    test("a roadmap's page, to a member who may only read it, naming its lead (STY-139, STY-180)", async ({
       page,
       api,
     }) => {
@@ -111,7 +129,7 @@ for (const theme of THEMES) {
         page
           .getByRole("main")
           .getByText(
-            "Only admins and assigned product leads can change this roadmap.",
+            "View only — led by Gareth Davies. Ask Gareth Davies or an admin if you need edit access.",
           ),
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)

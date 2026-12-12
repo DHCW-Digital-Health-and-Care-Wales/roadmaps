@@ -42,7 +42,7 @@ describe("RoadmapFacts", () => {
 
     expect(facts()).toEqual([
       "Status: Live",
-      "Product lead: Sam Evans & Rhian Morgan",
+      "Public product lead: Sam Evans & Rhian Morgan",
       "Updated 4 November 2026",
     ])
   })
@@ -60,7 +60,7 @@ describe("RoadmapFacts", () => {
   it("shows each fact only when the roadmap has it (S2)", () => {
     renderFacts({ ...demographics, statusLabel: null, lastUpdated: null })
 
-    expect(facts()).toEqual(["Product lead: Sam Evans & Rhian Morgan"])
+    expect(facts()).toEqual(["Public product lead: Sam Evans & Rhian Morgan"])
   })
 
   it("shows no item for a roadmap with no facts (S2)", () => {
@@ -74,7 +74,7 @@ describe("RoadmapFacts", () => {
 
     expect(facts()).toEqual([
       "Statws: Byw",
-      "Arweinydd cynnyrch: Sam Evans & Rhian Morgan",
+      "Arweinydd cynnyrch cyhoeddus: Sam Evans & Rhian Morgan",
       "Diweddarwyd 4 Tachwedd 2026",
     ])
   })

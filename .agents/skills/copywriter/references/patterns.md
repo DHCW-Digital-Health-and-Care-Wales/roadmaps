@@ -425,7 +425,7 @@ roadmaps.countWithUnpublished   $t(roadmaps.count, …), $t(roadmaps.unpublished
 
 **Shape:** a badge is a short noun phrase for a state the reader must not miss
 ("Not published"), never colour alone; a fact line is a label and its value in one key
-(`roadmaps.facts.productLead`: "Product lead: {{name}}"), shown only when the roadmap has
+(`roadmaps.facts.productLead`: "Public product lead: {{name}}"), shown only when the roadmap has
 it, so no card carries an empty label. A date is written out from the catalogue's month
 names (`formatCalendarDate`), never numerically.
 

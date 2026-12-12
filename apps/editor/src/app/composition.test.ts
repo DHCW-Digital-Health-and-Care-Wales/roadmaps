@@ -56,7 +56,7 @@ describe("composeApp, Google Sheets mode (S1, S2)", () => {
     expect(roadmapRepositoryFor("dhcw")).toBe(roadmapRepositoryFor(null))
   })
 
-  it("reads no members: Sheets mode has none (STY-113 D10)", () => {
+  it("reads no members nor assignments: Sheets mode has none (STY-113 D10, STY-168 D5)", () => {
     services = composeApp(
       parseConfig({
         VITE_GOOGLE_CLIENT_ID: "123-abc.apps.googleusercontent.com",
@@ -66,6 +66,8 @@ describe("composeApp, Google Sheets mode (S1, S2)", () => {
 
     expect(services.membersRepositoryFor("dhcw")).toBeNull()
     expect(services.membersRepositoryFor(null)).toBeNull()
+    expect(services.assignmentsRepositoryFor("dhcw")).toBeNull()
+    expect(services.assignmentsRepositoryFor(null)).toBeNull()
   })
 })
 
@@ -152,6 +154,42 @@ describe("composeApp, API mode (S1, D8, D13)", () => {
     ).toEqual(["dhcw"])
     expect(
       (await cwmAur?.listMembers())?.map(({ displayName }) => displayName),
+    ).toEqual(["cwm-aur"])
+  })
+
+  it("reads each tenant's assignments from that tenant's one repository, and none outside a tenant (STY-168 D5)", async () => {
+    server.use(
+      http.get(
+        "/api/v1/tenants/:tenantSlug/roadmap-assignments",
+        ({ params }) =>
+          HttpResponse.json({
+            assignments: [
+              {
+                roadmapId: "c0ffee00-0000-4000-8000-000000000021",
+                personId: me.personId,
+                displayName: String(params.tenantSlug),
+              },
+            ],
+            assignableMembers: null,
+          }),
+      ),
+    )
+    const { assignmentsRepositoryFor } = await composeSignedIn()
+    const dhcw = assignmentsRepositoryFor("dhcw")
+    const cwmAur = assignmentsRepositoryFor("cwm-aur")
+
+    expect(assignmentsRepositoryFor(null)).toBeNull()
+    expect(assignmentsRepositoryFor("dhcw")).toBe(dhcw)
+    expect(cwmAur).not.toBe(dhcw)
+    expect(
+      (await dhcw?.listAssignments())?.assignments.map(
+        ({ displayName }) => displayName,
+      ),
+    ).toEqual(["dhcw"])
+    expect(
+      (await cwmAur?.listAssignments())?.assignments.map(
+        ({ displayName }) => displayName,
+      ),
     ).toEqual(["cwm-aur"])
   })
 

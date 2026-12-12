@@ -395,7 +395,7 @@ describe("Editing a roadmap's product details (STY-025)", () => {
       "Product A, renamed",
     )
     await user.type(
-      form.getByRole("textbox", { name: "Product lead" }),
+      form.getByRole("textbox", { name: "Public product lead" }),
       "Alex Jones",
     )
     await confirmRoadmapEdit(user)
@@ -415,7 +415,7 @@ describe("Editing a roadmap's product details (STY-025)", () => {
       ).toHaveFocus()
     })
     expect(
-      within(roadmapFacts()).getByText("Product lead: Alex Jones"),
+      within(roadmapFacts()).getByText("Public product lead: Alex Jones"),
     ).toBeInTheDocument()
     expect(main().getByText("2 unpublished changes")).toBeInTheDocument()
   })
@@ -462,7 +462,7 @@ describe("Editing a roadmap's product details in the roadmap dialog (STY-043)", 
     ).toEqual([
       "Product name",
       "Status",
-      "Product lead",
+      "Public product lead",
       "Vision",
       "Service description",
     ])
@@ -930,7 +930,8 @@ describe("Publishing a roadmap's changes (STY-025)", () => {
     [
       "the roadmap",
       "listRoadmaps",
-      (user: User) => editRoadmapText(user, "Product lead", "Alex Jones"),
+      (user: User) =>
+        editRoadmapText(user, "Public product lead", "Alex Jones"),
     ],
   ] as const)(
     "holds the app once a publish of %s can't be read back, its changes pending behind, until a Refresh reads them (DEF-015 S1, S3, S5, S6)",

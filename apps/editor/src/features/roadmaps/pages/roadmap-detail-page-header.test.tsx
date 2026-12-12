@@ -130,7 +130,7 @@ describe("A roadmap's header block (STY-065)", () => {
     const items = within(roadmapFacts()).getAllByRole("listitem")
     expect(items.map((fact) => fact.textContent)).toEqual([
       "Status: Live",
-      "Product lead: Sam Evans & Rhian Morgan",
+      "Public product lead: Sam Evans & Rhian Morgan",
       "Updated 4 November 2026",
       "Product details",
     ])

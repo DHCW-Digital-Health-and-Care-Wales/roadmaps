@@ -55,7 +55,9 @@ test("a Product Lead edits a roadmap and its items, saves them, then publishes m
   // The product details, its family chosen from the tenant's list.
   const about = await openEditRoadmapDialog(page)
   await about.getByRole("textbox", { name: "Status" }).fill("Beta")
-  await about.getByRole("textbox", { name: "Product lead" }).fill("Carys Lewis")
+  await about
+    .getByRole("textbox", { name: "Public product lead" })
+    .fill("Carys Lewis")
   await about
     .getByRole("textbox", { name: "Vision" })
     .fill("Every ward sees its patients' next step.")
@@ -138,7 +140,7 @@ test("a Product Lead edits a roadmap and its items, saves them, then publishes m
   await reloadRoadmap(page, title)
   for (const fact of [
     "Status: Beta",
-    "Product lead: Carys Lewis",
+    "Public product lead: Carys Lewis",
     `Updated ${today}`,
   ]) {
     await expect(roadmapFact(page, fact)).toHaveText(fact)

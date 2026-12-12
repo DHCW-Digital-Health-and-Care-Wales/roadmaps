@@ -68,7 +68,9 @@ describe("RoadmapCard", () => {
     const inCard = within(cardOf(card))
     expect(inCard.getByText("GP & Community Services")).toBeInTheDocument()
     expect(inCard.getByText("Beta")).toBeInTheDocument()
-    expect(inCard.getByText("Product lead: Alex Jones")).toBeInTheDocument()
+    expect(
+      inCard.getByText("Public product lead: Alex Jones"),
+    ).toBeInTheDocument()
     expect(
       inCard.getByText("What Product A does and who it helps."),
     ).toBeInTheDocument()
@@ -101,7 +103,7 @@ describe("RoadmapCard", () => {
     expect(card).toHaveAccessibleName("Product A roadmap")
     expect(card).toHaveAccessibleDescription(
       "GP & Community Services Beta What Product A does and who it helps. " +
-        "Product lead: Alex Jones Updated 1 October 2026",
+        "Public product lead: Alex Jones Updated 1 October 2026",
     )
   })
 
@@ -131,7 +133,7 @@ describe("RoadmapCard", () => {
     ).toBeInTheDocument()
     expect(within(cardOf(unpublished)).getByText("Alpha")).toBeInTheDocument()
     expect(unpublished).toHaveAccessibleDescription(
-      "Tests, Scans & Results Alpha Not published Product lead: Sam Evans Updated 1 October 2026",
+      "Tests, Scans & Results Alpha Not published Public product lead: Sam Evans Updated 1 October 2026",
     )
     const published = main.getByRole("link", { name: "Product A roadmap" })
     expect(
@@ -159,7 +161,7 @@ describe("RoadmapCard", () => {
     ).toBeInTheDocument()
     // The product lead's name is shown as written.
     expect(
-      within(cardOf(a)).getByText("Arweinydd cynnyrch: Alex Jones"),
+      within(cardOf(a)).getByText("Arweinydd cynnyrch cyhoeddus: Alex Jones"),
     ).toBeInTheDocument()
     expect(within(cardOf(a)).getByText("Beta")).toBeInTheDocument()
 
@@ -180,7 +182,7 @@ describe("RoadmapCard", () => {
     const a = main.getByRole("link", { name: "Product A roadmap" })
     expect(a).toHaveAccessibleDescription(
       "GP & Community Services Beta Doesn't match its family or category " +
-        "What Product A does and who it helps. Product lead: Alex Jones Updated 1 October 2026",
+        "What Product A does and who it helps. Public product lead: Alex Jones Updated 1 October 2026",
     )
     const b = main.getByRole("link", { name: "Product B roadmap" })
     expect(
@@ -211,7 +213,9 @@ describe("RoadmapCard", () => {
       createTestRoadmap("x", "X roadmap", { productLead: lead }),
     ])
 
-    expect(await main.findByText(`Product lead: ${lead}`)).toBeInTheDocument()
+    expect(
+      await main.findByText(`Public product lead: ${lead}`),
+    ).toBeInTheDocument()
   })
 })
 

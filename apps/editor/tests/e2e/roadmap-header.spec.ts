@@ -181,7 +181,7 @@ test("reads the facts as plain text on one line from 768px, wrapping on a phone 
 
   await expect(items).toHaveText([
     "Status: Beta",
-    "Product lead: Alex Jones",
+    "Public product lead: Alex Jones",
     "Updated 1 October 2026",
     "Product details",
   ])

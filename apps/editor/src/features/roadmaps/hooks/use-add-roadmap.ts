@@ -3,15 +3,17 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query"
+import { use } from "react"
 
 import type { NewRoadmapInput } from "@/domain/roadmap/new-roadmap"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
+import { assignmentKeysFor } from "@/features/assignments/assignment-queries"
 
 import { repositoryInScope } from "../repository-in-scope"
 import { useRoadmapRepository } from "../roadmap-repository-context"
 import { useReadBackOrHold, writeAnswer } from "../write-hold/hold-after-write"
 import { useWriteStamp } from "../write-hold/write-hold-context"
-import { useRoadmapKeys } from "../roadmap-scope"
+import { RoadmapScopeContext, useRoadmapKeys } from "../roadmap-scope"
 import { patchQueryData } from "./use-publish-roadmap-changes"
 
 /** The add's mutation key, so the dialog can tell one is under way. */
@@ -26,12 +28,15 @@ const ADD_ROADMAP_KEY = ["add-roadmap"] as const
  * back, or the answer was lost, the app is held until a Refresh reads it (DEF-015).
  * What its answer patches, reads and holds is the scope it was made in, though the tab
  * may have moved to another tenant by the time it answers; and it holds nothing once
- * that session or tenant was let go of (STY-129 S3).
+ * that session or tenant was let go of (STY-129 S3). On the API, which assigns a member
+ * who may lead roadmaps to the one they add, the tenant's assignments are read again
+ * (STY-168 D7).
  */
 export function useAddRoadmap() {
   const repository = useRoadmapRepository()
   const queryClient = useQueryClient()
   const keys = useRoadmapKeys()
+  const tenantSlug = use(RoadmapScopeContext)
   const readBackOrHold = useReadBackOrHold()
   const stampWrite = useWriteStamp()
   return useMutation({
@@ -40,7 +45,7 @@ export function useAddRoadmap() {
       repositoryInScope(repository).addRoadmap(input),
     retry: false,
     // The scope the add is made in, for its answer (STY-129 S3).
-    onMutate: () => ({ keys, readBackOrHold, since: stampWrite() }),
+    onMutate: () => ({ keys, tenantSlug, readBackOrHold, since: stampWrite() }),
     onSuccess: (outcome, _input, scope) => {
       if (outcome.status === "added") {
         const { roadmap } = outcome
@@ -53,6 +58,11 @@ export function useAddRoadmap() {
             roadmap,
           ],
         )
+        if (scope.tenantSlug !== null) {
+          void queryClient.invalidateQueries({
+            queryKey: assignmentKeysFor(scope.tenantSlug),
+          })
+        }
       } else if (outcome.status === "choice-not-listed") {
         void queryClient.invalidateQueries({ queryKey: scope.keys.families() })
         void queryClient.invalidateQueries({

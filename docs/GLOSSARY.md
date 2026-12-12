@@ -15,7 +15,8 @@ marked _(API only)_ name what the API stores and the editor does not yet use.
 - [Data source](#data-source): Data source, Roadmap repository, Connected spreadsheet,
   Roadmap index, Worksheet, Item ID
 - [Tenancy and history](#tenancy-and-history): Tenant, Membership, Sign-in identity,
-  Admin, Viewer, Assignment, Scratch, Draft, Change set, Snapshot, Publication, Retired
+  Admin, Viewer, Assignment, Assigned lead, Scratch, Draft, Change set, Snapshot,
+  Publication, Retired
 - [Connection](#connection): Connection, Session, Expired session, Renew, Access token
 - [Problems](#problems): Problem kind, Retryable problem, Forbidden
 - [Languages](#languages): Supported language, Catalogue, Endonym
@@ -28,8 +29,8 @@ marked _(API only)_ name what the API stores and the editor does not yet use.
 **Product Lead**:
 A DHCW member of staff who leads one or more products and manages their roadmaps in
 this tool; a product may have several. The primary user
-(`docs/backlog/personas/product-lead.md`). A roadmap names its product lead as free
-text. In Sheets mode the app does not know which Product Lead is using it; in API mode a
+(`docs/backlog/personas/product-lead.md`). A roadmap names its public product lead as
+free text, separately from its assigned leads. In Sheets mode the app does not know which Product Lead is using it; in API mode a
 Product Lead is a signed-in member holding a tenant's Product Lead role, who adds
 roadmaps and edits those they hold an assignment for (ADR-019).
 _Avoid_: Product owner, admin, editor
@@ -59,7 +60,7 @@ _Avoid_: Sheet, worksheet, tab, board
 **Product details**:
 What a roadmap says about the product it is for: its vision, service description,
 family and category. A roadmap's page shows them on request, and the roadmap dialog
-edits them with the roadmap's title, status label, product lead and last updated date
+edits them with the roadmap's title, status label, public product lead and last updated date
 (STY-065).
 _Avoid_: About this roadmap
 
@@ -352,8 +353,15 @@ _Avoid_: Reader, guest
 
 **Assignment**:
 A Product Lead's right to edit one roadmap. Admins edit every roadmap without one. Not
-the roadmap's public "Product Lead" text.
-_Avoid_: Ownership, lead (as a permission)
+the roadmap's free-text "Public product lead".
+_Avoid_: Ownership, product lead (the public free-text field or the role)
+
+**Assigned lead**:
+A Product Lead who holds an active assignment to a roadmap and currently holds
+`roadmaps:edit`, able to edit it, add eligible co-leads and unassign themselves.
+Separate from the roadmap's free-text "Public product lead" text; Admins edit every
+roadmap without being one (ADR-019).
+_Avoid_: Owner, maintainer, public product lead
 
 **Scratch** _(API only)_:
 A person's own unsaved edits to one roadmap, kept for them alone until they save or

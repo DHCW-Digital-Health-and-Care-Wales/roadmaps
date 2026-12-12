@@ -45,7 +45,9 @@ test("a Product Lead adds a roadmap in Cwm Aur, with its family and category, an
   await form
     .getByRole("combobox", { name: "Category" })
     .selectOption({ label: "Hospital & Specialist Care" })
-  await form.getByRole("textbox", { name: "Product lead" }).fill("Carys Lewis")
+  await form
+    .getByRole("textbox", { name: "Public product lead" })
+    .fill("Carys Lewis")
   await form.getByRole("button", { name: "Add roadmap" }).click()
 
   await expect(page).toHaveURL(new RegExp(`#/cwm-aur/roadmaps/${slug}$`))
@@ -58,7 +60,7 @@ test("a Product Lead adds a roadmap in Cwm Aur, with its family and category, an
   ).toBeVisible()
   await expect(
     main.getByRole("list", { name: "Roadmap details", exact: true }),
-  ).toContainText("Product lead: Carys Lewis")
+  ).toContainText("Public product lead: Carys Lewis")
   // Its items read by the UUID the write answered with (STY-138): none yet.
   await expect(main.getByText("No items yet")).toBeVisible()
   await expect(

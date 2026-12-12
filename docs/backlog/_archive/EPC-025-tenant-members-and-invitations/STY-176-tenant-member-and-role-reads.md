@@ -49,7 +49,7 @@ timestamp (plus last access-review confirmation date once `STY-114` adds it)
 ## Decisions
 
 - **D1** (owner, 2026-12-12, sizing split): Takes S1 verbatim from
-  [STY-111](../../EPC-025-tenant-members-and-invitations/STY-111-tenant-members-list-role-changes-and-membership-removal-api.md#decisions).
+  [STY-111](STY-111-tenant-members-list-role-changes-and-membership-removal-api.md#decisions).
   Its D1, D5–D6 and D8 govern this scope.
 
 ## Delivery

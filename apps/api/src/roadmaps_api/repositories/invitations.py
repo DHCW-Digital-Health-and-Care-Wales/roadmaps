@@ -260,6 +260,19 @@ class InvitationsRepository:
             )
         )
 
+    def revoke_issued_by(self, person_id: UUID, *, by: UUID) -> None:
+        """Revokes the person's unexpired, unrevoked, unredeemed invitations, as `by` (STY-111 D10).
+
+        One already expired stays, so the tenant's Admins still see and reissue it.
+        """
+        self._session.execute(
+            self._revoking(by).where(
+                Invitation.invited_by_kind == _PERSON,
+                Invitation.invited_by_person_id == person_id,
+                self._open(),
+            )
+        )
+
     def _revoking(self, by: UUID) -> Update:
         return (
             update(Invitation)

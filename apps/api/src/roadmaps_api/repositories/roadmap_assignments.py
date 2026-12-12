@@ -6,7 +6,7 @@ summarise each write. Never ends a transaction (ADR-017 _Layering_).
 
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, exists, insert, select
+from sqlalchemy import ColumnElement, exists, func, insert, select, update
 from sqlalchemy.orm import Session
 
 from roadmaps_api.models import RoadmapAssignment
@@ -69,3 +69,16 @@ class RoadmapAssignmentRepository:
             RoadmapAssignment.ended_at.is_(None),
         )
         return frozenset(self._session.scalars(statement))
+
+    def end_all(self, *, person_id: UUID) -> None:
+        """Ends each of the person's active assignments in the tenant now (STY-111 D3, D9)."""
+        self._session.execute(
+            update(RoadmapAssignment)
+            .where(
+                RoadmapAssignment.tenant_id == self._tenant_id,
+                RoadmapAssignment.person_id == person_id,
+                RoadmapAssignment.ended_at.is_(None),
+            )
+            .values(ended_at=func.now(), updated_at=func.now())
+            .execution_options(synchronize_session=False)
+        )

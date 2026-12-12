@@ -3,6 +3,15 @@
 import * as z from 'zod/mini';
 
 /**
+ * ChangeRoleRequest
+ *
+ * The tenant's role to move the member to.
+ */
+export const zChangeRoleRequest = z.object({
+    roleId: z.uuid()
+});
+
+/**
  * ErrorCode
  */
 export const zErrorCode = z.enum([
@@ -30,6 +39,8 @@ export const zErrorCode = z.enum([
     'invitation.email_domain_not_allowed',
     'invitation.pending_limit_reached',
     'invitation.unavailable',
+    'member.last_admin',
+    'member.role_not_found',
     'service.not_ready',
     'service.unavailable',
     'server.internal_error'
@@ -315,6 +326,15 @@ export const zMemberManagementResponse = z.object({
     disabled: z.boolean(),
     emails: z.array(z.string()),
     lastSignInAt: z.nullable(z.iso.datetime())
+});
+
+/**
+ * MemberRemovedResponse
+ *
+ * A membership ended, or one an exact retry ended already.
+ */
+export const zMemberRemovedResponse = z.object({
+    status: z.literal('ok')
 });
 
 /**
@@ -1084,6 +1104,36 @@ export const zListMembersApiV1TenantsTenantSlugMembersGetPath = z.object({
  * Successful Response
  */
 export const zListMembersApiV1TenantsTenantSlugMembersGetResponse = zMembersResponse;
+
+export const zRemoveMemberApiV1TenantsTenantSlugMembersPersonIdDeleteHeaders = z.object({
+    'Idempotency-Key': z.uuid()
+});
+
+export const zRemoveMemberApiV1TenantsTenantSlugMembersPersonIdDeletePath = z.object({
+    tenantSlug: z.string(),
+    personId: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zRemoveMemberApiV1TenantsTenantSlugMembersPersonIdDeleteResponse = zMemberRemovedResponse;
+
+export const zChangeMemberRoleApiV1TenantsTenantSlugMembersPersonIdPatchBody = zChangeRoleRequest;
+
+export const zChangeMemberRoleApiV1TenantsTenantSlugMembersPersonIdPatchHeaders = z.object({
+    'Idempotency-Key': z.uuid()
+});
+
+export const zChangeMemberRoleApiV1TenantsTenantSlugMembersPersonIdPatchPath = z.object({
+    tenantSlug: z.string(),
+    personId: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zChangeMemberRoleApiV1TenantsTenantSlugMembersPersonIdPatchResponse = zMemberResponse;
 
 export const zListOrganisationsApiV1TenantsTenantSlugOrganisationsGetPath = z.object({
     tenantSlug: z.string()

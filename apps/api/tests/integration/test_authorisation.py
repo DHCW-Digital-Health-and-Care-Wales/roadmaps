@@ -84,6 +84,11 @@ INVITATION_A_REVOKED_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000b2
 INVITATION_A_REISSUED_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000b3")
 # Anyone can preview the third invitation and start redemption (STY-172, STY-173).
 INVITATION_A_LOOKUP_TOKEN: Final = "matrix-lookup-token"  # noqa: S105 - test value
+# Two Viewers of Tenant A beside those the matrix calls as: its Admin, alone admitted, moves
+# the first to the invitee role (a second change finds it there: 200 again), and removes
+# the second, once (STY-111).
+PROMOTED_A_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000c1")
+REMOVED_A_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000c2")
 
 # Shared probe-table SQL, raw since the harness's probe table has no model (PROBE_TABLE is a
 # test harness constant, never user input).
@@ -92,8 +97,8 @@ PROBE_INSERT: Final = text(
 )
 PROBE_SELECT: Final = text(f"SELECT tenant_id FROM {PROBE_TABLE}")  # noqa: S608 - harness constant
 # The rows a tenant write leaves, counted raw in one read since the probe table, counted
-# beside the change sets, roadmaps, families, tags, publications, scratches, items and
-# invitations, has no model.
+# beside the change sets, roadmaps, families, tags, publications, scratches, items,
+# invitations, memberships and assignments, has no model.
 WRITE_COUNTS_SQL: Final = (
     f"SELECT (SELECT count(*) FROM {PROBE_TABLE}),"  # noqa: S608 - harness constant
     " (SELECT count(*) FROM public.change_sets), (SELECT count(*) FROM public.roadmaps),"
@@ -106,7 +111,11 @@ WRITE_COUNTS_SQL: Final = (
     " (SELECT max(updated_at) FROM public.roadmap_scratches),"
     " (SELECT count(*) FROM public.roadmap_items),"
     " (SELECT count(*) FROM public.invitations),"
-    " (SELECT max(updated_at) FROM public.invitations)"
+    " (SELECT max(updated_at) FROM public.invitations),"
+    " (SELECT count(*) FROM public.memberships WHERE ended_at IS NULL),"
+    " (SELECT max(updated_at) FROM public.memberships),"
+    " (SELECT count(*) FROM public.roadmap_assignments WHERE ended_at IS NULL),"
+    " (SELECT max(updated_at) FROM public.roadmap_assignments)"
 ).encode()
 CURRENT_RLS_SETTINGS: Final = text(
     "SELECT current_setting('app.tenant_id', true), current_setting('app.person_id', true)"
@@ -191,6 +200,8 @@ def authz_data(
                 k: role.id for k, role in seeding.shipped_roles(session, tenant_b_id).items()
             }
 
+        for person_id, name in ((PROMOTED_A_ID, "Promoted A"), (REMOVED_A_ID, "Removed A")):
+            seeding.person(session, name, person_id=person_id)
         people = [
             seeding.person(session, name)
             for name in (
@@ -218,6 +229,8 @@ def authz_data(
                 (demoted_a, ShippedRoleKey.ADMIN, ended_at),
                 (demoted_a, ShippedRoleKey.VIEWER, None),
                 (multi_ab, ShippedRoleKey.ADMIN, None),
+                (PROMOTED_A_ID, ShippedRoleKey.VIEWER, None),
+                (REMOVED_A_ID, ShippedRoleKey.VIEWER, None),
             ):
                 seeding.membership(
                     session, tenant_a_id, person_id, roles_a[role_key], ended_at=ended
@@ -441,6 +454,11 @@ def _new_invitation() -> tuple[dict[str, Any], dict[str, str]]:
     return body, {"Idempotency-Key": str(uuid.uuid4())}
 
 
+def _role_change() -> tuple[dict[str, Any], dict[str, str]]:
+    """To the invitee role, and a new key: a second admitted change finds it made."""
+    return {"roleId": str(INVITEE_ROLE_A_ID)}, {"Idempotency-Key": str(uuid.uuid4())}
+
+
 def _save_scratch() -> tuple[dict[str, Any], dict[str, str]]:
     """The seeded scratch's version, and a new idempotency key."""
     return {"scratchVersion": str(SCRATCH_A_VERSION)}, {"Idempotency-Key": str(uuid.uuid4())}
@@ -593,6 +611,16 @@ CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
     ("GET", "/api/v1/tenants/{tenantSlug}/roles"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.MEMBERS_MANAGE),
         lambda slug: f"/api/v1/tenants/{slug}/roles",
+    ),
+    ("PATCH", "/api/v1/tenants/{tenantSlug}/members/{personId}"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.MEMBERS_MANAGE),
+        lambda slug: f"/api/v1/tenants/{slug}/members/{PROMOTED_A_ID}",
+        new_request=_role_change,
+    ),
+    ("DELETE", "/api/v1/tenants/{tenantSlug}/members/{personId}"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.MEMBERS_MANAGE),
+        lambda slug: f"/api/v1/tenants/{slug}/members/{REMOVED_A_ID}",
+        new_request=_new_key,
     ),
     # Public mode's alone (STY-161): the public-mode app serves it (`served`).
     ("GET", "/api/v1/public/{tenantSlug}/roadmaps"): CallSpec(

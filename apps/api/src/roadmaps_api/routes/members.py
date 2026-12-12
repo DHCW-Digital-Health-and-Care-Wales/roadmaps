@@ -1,12 +1,15 @@
 """A tenant's members, for every member, and its roles, for member managers (STY-176).
 
-`RoleSummaryResponse` is the one way the contract names a role, shared with `/me`.
+Member managers change a member's role and end a membership (STY-111), each write under
+an `Idempotency-Key`. `RoleSummaryResponse` is the one way the contract names a role,
+shared with `/me`.
 """
 
 from datetime import datetime
+from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Header, Path
 
 from roadmaps_api.authz import (
     CurrentTenant,
@@ -17,7 +20,7 @@ from roadmaps_api.authz import (
 )
 from roadmaps_api.repositories.members import ActiveMember, RoleSummary
 from roadmaps_api.services.members import MembersSvc, TenantRole
-from roadmaps_api.wire import ApiResponseModel
+from roadmaps_api.wire import ApiRequestModel, ApiResponseModel
 
 router = APIRouter(route_class=PolicyAPIRoute)
 
@@ -69,6 +72,21 @@ class RolesResponse(ApiResponseModel):
     roles: list[RoleResponse]
 
 
+class ChangeRoleRequest(ApiRequestModel):
+    """The tenant's role to move the member to."""
+
+    role_id: UUID
+
+
+class MemberRemovedResponse(ApiResponseModel):
+    """A membership ended, or one an exact retry ended already."""
+
+    status: Literal["ok"]
+
+
+IdempotencyKey = Annotated[UUID, Header(alias="Idempotency-Key")]
+
+
 def role_summary(role: RoleSummary) -> RoleSummaryResponse:
     return RoleSummaryResponse(id=role.id, name=role.name, system_key=role.system_key)
 
@@ -109,3 +127,38 @@ def list_members(tenant: CurrentTenant, members: MembersSvc) -> MembersResponse:
 def list_roles(tenant: CurrentTenant, members: MembersSvc) -> RolesResponse:
     """The roles a member manager may give, each with its permissions (STY-111 D6)."""
     return RolesResponse(roles=[_role(role) for role in members.list_roles(tenant)])
+
+
+@router.patch("/members/{personId}", dependencies=[tenant_permission(Permission.MEMBERS_MANAGE)])
+def change_member_role(
+    tenant: CurrentTenant,
+    members: MembersSvc,
+    person_id: Annotated[UUID, Path(alias="personId")],
+    body: ChangeRoleRequest,
+    idempotency_key: IdempotencyKey,
+) -> MemberResponse:
+    """Moves an active member to another of the tenant's roles (STY-111 S2, D6).
+
+    Answers the member after the change; a change to the role held already, or a replay,
+    answers the member as they are. `management` follows the caller's permissions after
+    the change. `member.last_admin` refuses demoting the last enabled Admin.
+    """
+    member = members.change_role(
+        tenant, idempotency_key=idempotency_key, person_id=person_id, role_id=body.role_id
+    )
+    return _member(member)
+
+
+@router.delete("/members/{personId}", dependencies=[tenant_permission(Permission.MEMBERS_MANAGE)])
+def remove_member(
+    tenant: CurrentTenant,
+    members: MembersSvc,
+    person_id: Annotated[UUID, Path(alias="personId")],
+    idempotency_key: IdempotencyKey,
+) -> MemberRemovedResponse:
+    """Ends an active membership, never the last enabled Admin's (STY-111 S3, D6, D7).
+
+    The person's next request to the tenant answers not found; their sessions stay.
+    """
+    members.remove(tenant, idempotency_key=idempotency_key, person_id=person_id)
+    return MemberRemovedResponse(status="ok")

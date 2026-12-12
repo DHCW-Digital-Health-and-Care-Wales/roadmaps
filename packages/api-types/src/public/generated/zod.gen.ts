@@ -30,6 +30,8 @@ export const zErrorCode = z.enum([
     'invitation.email_domain_not_allowed',
     'invitation.pending_limit_reached',
     'invitation.unavailable',
+    'member.last_admin',
+    'member.role_not_found',
     'service.not_ready',
     'service.unavailable',
     'server.internal_error'

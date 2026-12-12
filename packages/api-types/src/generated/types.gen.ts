@@ -46,6 +46,18 @@ export type ChangeFamilyRequest = {
 };
 
 /**
+ * ChangeRoleRequest
+ *
+ * The tenant's role to move the member to.
+ */
+export type ChangeRoleRequest = {
+    /**
+     * Roleid
+     */
+    roleId: string;
+};
+
+/**
  * CreateFamilyRequest
  *
  * A new family; its Welsh name is optional.
@@ -111,7 +123,7 @@ export type CreateRoadmapRequest = {
 /**
  * ErrorCode
  */
-export type ErrorCode = 'auth.unauthenticated' | 'auth.person_mismatch' | 'auth.provider_not_enabled' | 'auth.provider_unavailable' | 'authz.forbidden' | 'request.origin_not_allowed' | 'request.unsupported_media_type' | 'request.not_found' | 'request.method_not_allowed' | 'request.invalid' | 'request.idempotency_conflict' | 'roadmap.short_name_taken' | 'roadmap.choice_not_listed' | 'roadmap.conflict' | 'scratch.version_conflict' | 'family.name_taken' | 'family.conflict' | 'tag.retired' | 'invitation.already_pending' | 'invitation.not_pending' | 'invitation.role_not_found' | 'invitation.email_domain_not_allowed' | 'invitation.pending_limit_reached' | 'invitation.unavailable' | 'service.not_ready' | 'service.unavailable' | 'server.internal_error';
+export type ErrorCode = 'auth.unauthenticated' | 'auth.person_mismatch' | 'auth.provider_not_enabled' | 'auth.provider_unavailable' | 'authz.forbidden' | 'request.origin_not_allowed' | 'request.unsupported_media_type' | 'request.not_found' | 'request.method_not_allowed' | 'request.invalid' | 'request.idempotency_conflict' | 'roadmap.short_name_taken' | 'roadmap.choice_not_listed' | 'roadmap.conflict' | 'scratch.version_conflict' | 'family.name_taken' | 'family.conflict' | 'tag.retired' | 'invitation.already_pending' | 'invitation.not_pending' | 'invitation.role_not_found' | 'invitation.email_domain_not_allowed' | 'invitation.pending_limit_reached' | 'invitation.unavailable' | 'member.last_admin' | 'member.role_not_found' | 'service.not_ready' | 'service.unavailable' | 'server.internal_error';
 
 /**
  * ErrorResponse
@@ -552,6 +564,18 @@ export type MemberManagementResponse = {
      * Lastsigninat
      */
     lastSignInAt: string | null;
+};
+
+/**
+ * MemberRemovedResponse
+ *
+ * A membership ended, or one an exact retry ended already.
+ */
+export type MemberRemovedResponse = {
+    /**
+     * Status
+     */
+    status: 'ok';
 };
 
 /**
@@ -1797,6 +1821,80 @@ export type ListMembersApiV1TenantsTenantSlugMembersGetResponses = {
 };
 
 export type ListMembersApiV1TenantsTenantSlugMembersGetResponse = ListMembersApiV1TenantsTenantSlugMembersGetResponses[keyof ListMembersApiV1TenantsTenantSlugMembersGetResponses];
+
+export type RemoveMemberApiV1TenantsTenantSlugMembersPersonIdDeleteData = {
+    body?: never;
+    headers: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        tenantSlug: string;
+        /**
+         * Personid
+         */
+        personId: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/members/{personId}';
+};
+
+export type RemoveMemberApiV1TenantsTenantSlugMembersPersonIdDeleteErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type RemoveMemberApiV1TenantsTenantSlugMembersPersonIdDeleteError = RemoveMemberApiV1TenantsTenantSlugMembersPersonIdDeleteErrors[keyof RemoveMemberApiV1TenantsTenantSlugMembersPersonIdDeleteErrors];
+
+export type RemoveMemberApiV1TenantsTenantSlugMembersPersonIdDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    200: MemberRemovedResponse;
+};
+
+export type RemoveMemberApiV1TenantsTenantSlugMembersPersonIdDeleteResponse = RemoveMemberApiV1TenantsTenantSlugMembersPersonIdDeleteResponses[keyof RemoveMemberApiV1TenantsTenantSlugMembersPersonIdDeleteResponses];
+
+export type ChangeMemberRoleApiV1TenantsTenantSlugMembersPersonIdPatchData = {
+    body: ChangeRoleRequest;
+    headers: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        tenantSlug: string;
+        /**
+         * Personid
+         */
+        personId: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/members/{personId}';
+};
+
+export type ChangeMemberRoleApiV1TenantsTenantSlugMembersPersonIdPatchErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type ChangeMemberRoleApiV1TenantsTenantSlugMembersPersonIdPatchError = ChangeMemberRoleApiV1TenantsTenantSlugMembersPersonIdPatchErrors[keyof ChangeMemberRoleApiV1TenantsTenantSlugMembersPersonIdPatchErrors];
+
+export type ChangeMemberRoleApiV1TenantsTenantSlugMembersPersonIdPatchResponses = {
+    /**
+     * Successful Response
+     */
+    200: MemberResponse;
+};
+
+export type ChangeMemberRoleApiV1TenantsTenantSlugMembersPersonIdPatchResponse = ChangeMemberRoleApiV1TenantsTenantSlugMembersPersonIdPatchResponses[keyof ChangeMemberRoleApiV1TenantsTenantSlugMembersPersonIdPatchResponses];
 
 export type ListOrganisationsApiV1TenantsTenantSlugOrganisationsGetData = {
     body?: never;

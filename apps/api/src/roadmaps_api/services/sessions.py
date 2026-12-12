@@ -3,6 +3,7 @@
 import hashlib
 import logging
 import secrets
+from collections.abc import Callable
 from enum import StrEnum
 from typing import Annotated, Final
 from uuid import UUID
@@ -14,6 +15,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from roadmaps_api.authz import AuthenticatedPrincipal
 from roadmaps_api.database import Sessions, session_info
 from roadmaps_api.errors import ApiError, ErrorCode
+from roadmaps_api.identity import VerifiedIdentity
 from roadmaps_api.repositories.sessions import (
     CreatedSession,
     ExtendedSession,
@@ -25,24 +27,28 @@ logger = logging.getLogger(__name__)
 
 
 class SessionRefusal(StrEnum):
-    """Closed set of domain refusals translated from `public.create_session`."""
+    """Closed set of domain refusals from sign-in and invitation redemption."""
 
     PERSON_DISABLED = "person_disabled"
     ENTRA_REQUIRED = "entra_required"
+    INVITATION_UNAVAILABLE = "invitation_unavailable"
+    INVITATION_EMAIL_MISMATCH = "invitation_email_mismatch"
     SESSION_CREATE_REFUSED = "session_create_refused"
 
 
-# SQLSTATEs raised by `public.create_session` for expected domain refusals (P0001 raise_exception,
+# SQLSTATEs for expected session and redemption refusals (P0001 raise_exception,
 # P0002 no_data_found, 22023 invalid_parameter_value); transient/infrastructure errors propagate.
 _SESSION_REFUSAL_SQLSTATES: Final = frozenset({"P0001", "P0002", "22023"})
 _SESSION_REFUSAL_REASONS: Final[dict[str, SessionRefusal]] = {
+    "invitation unavailable": SessionRefusal.INVITATION_UNAVAILABLE,
+    "invitation email mismatch": SessionRefusal.INVITATION_EMAIL_MISMATCH,
     "person is disabled": SessionRefusal.PERSON_DISABLED,
     "entra sign-in required": SessionRefusal.ENTRA_REQUIRED,
 }
 
 
 class SessionRefusedError(Exception):
-    """Raised when `public.create_session` refuses to establish a session for a domain reason."""
+    """Raised when a definer refuses to establish a session for a domain reason."""
 
     def __init__(self, reason: SessionRefusal) -> None:
         self.reason = reason
@@ -55,7 +61,7 @@ def hash_token(raw_token: str) -> bytes:
 
 
 class SessionService:
-    """Manages opaque 256-bit sessions: create, authenticate/slide, extend, sign-out."""
+    """Issues sessions on sign-in or invitation redemption and manages their lifetimes."""
 
     def __init__(self, sessions: sessionmaker[Session]) -> None:
         self._sessions = sessions
@@ -69,21 +75,40 @@ class SessionService:
         email: str,
         display_name: str | None,
     ) -> tuple[str, CreatedSession]:
-        """Generates a fresh 256-bit session token, stores only its SHA-256 hash, and logs."""
+        def create(repo: SessionRepository, token_hash: bytes) -> CreatedSession:
+            return repo.create(
+                NewSession(
+                    token_hash=token_hash,
+                    person_id=person_id,
+                    identity_id=identity_id,
+                    provider=provider,
+                    email=email,
+                    display_name=display_name,
+                )
+            )
+
+        return self._issue(provider, create)
+
+    def redeem_invitation(
+        self, transaction_id: UUID, verified: VerifiedIdentity
+    ) -> tuple[str, CreatedSession]:
+        """Redeem as the verified identity, independently of any existing session."""
+
+        def redeem(repo: SessionRepository, token_hash: bytes) -> CreatedSession:
+            return repo.redeem(
+                transaction_id=transaction_id, verified=verified, token_hash=token_hash
+            )
+
+        return self._issue(verified.provider.value, redeem)
+
+    def _issue(
+        self, provider: str, create: Callable[[SessionRepository, bytes], CreatedSession]
+    ) -> tuple[str, CreatedSession]:
+        """Commit once, including redemption if requested, before logging or returning the token."""
         raw_token = secrets.token_urlsafe(32)
-        token_hash = hash_token(raw_token)
         with self._sessions() as session:
             try:
-                created = SessionRepository(session).create(
-                    NewSession(
-                        token_hash=token_hash,
-                        person_id=person_id,
-                        identity_id=identity_id,
-                        provider=provider,
-                        email=email,
-                        display_name=display_name,
-                    )
-                )
+                created = create(SessionRepository(session), hash_token(raw_token))
             except DBAPIError as exc:
                 sqlstate = getattr(exc.orig, "sqlstate", None)
                 if sqlstate in _SESSION_REFUSAL_SQLSTATES:
@@ -97,7 +122,7 @@ class SessionService:
         logger.info(
             "auth.signed_in",
             extra={
-                "person_id": str(person_id),
+                "person_id": str(created.person_id),
                 "session_id": str(created.session_id),
                 "provider": provider,
             },

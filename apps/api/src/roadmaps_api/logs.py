@@ -53,6 +53,7 @@ ALLOWED_EXTRA_FIELDS: Final = frozenset(
         # Identity, session and retention-purge events (ADR-018, STY-106 S1-S5, D15):
         # IDs, closed enum/reason names and counts only, never tokens, codes or emails.
         "person_id",
+        "invitation_id",
         "session_id",
         "provider",
         "reason",

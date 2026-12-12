@@ -355,16 +355,19 @@ EXPECTED_SITE_READER_COLUMN_PRIVILEGES: dict[tuple[str, str], frozenset[str]] = 
 }
 
 EXPECTED_AUTH_DEFINER_PRIVILEGES: dict[str, frozenset[str]] = {
+    "platform_audit_log": frozenset({"INSERT"}),
     "people": frozenset({"SELECT"}),
     "identities": frozenset({"SELECT"}),
     "sessions": frozenset({"SELECT", "INSERT", "UPDATE", "DELETE"}),
     "sign_in_transactions": frozenset({"SELECT", "INSERT", "UPDATE", "DELETE"}),
 }
 
-# What the invitation lookup reads, never an invitation's email (STY-172 S2).
 EXPECTED_AUTH_DEFINER_COLUMN_PRIVILEGES: dict[tuple[str, str], frozenset[str]] = {
+    # Lookup and redemption share the valid-pending reads. Only redemption uses id and email.
     ("invitations", "SELECT"): frozenset(
         {
+            "id",
+            "email",
             "tenant_id",
             "role_id",
             "token_hash",
@@ -380,9 +383,12 @@ EXPECTED_AUTH_DEFINER_COLUMN_PRIVILEGES: dict[tuple[str, str], frozenset[str]] =
     ("roles", "SELECT"): frozenset({"id", "tenant_id", "name", "system_key"}),
     ("role_permissions", "SELECT"): frozenset({"tenant_id", "role_id", "permission"}),
     ("memberships", "SELECT"): frozenset({"tenant_id", "person_id", "role_id", "ended_at"}),
-}
-
-EXPECTED_AUTH_DEFINER_COLUMN_WRITE_PRIVILEGES: dict[tuple[str, str], frozenset[str]] = {
+    ("invitations", "UPDATE"): frozenset({"redeemed_at", "redeemed_by_person_id", "updated_at"}),
+    ("memberships", "INSERT"): frozenset({"tenant_id", "person_id", "role_id"}),
+    ("people", "INSERT"): frozenset({"display_name"}),
+    ("identities", "INSERT"): frozenset(
+        {"person_id", "issuer", "subject", "email", "last_sign_in_at"}
+    ),
     ("people", "UPDATE"): frozenset({"display_name", "updated_at"}),
     ("identities", "UPDATE"): frozenset({"email", "last_sign_in_at", "updated_at"}),
 }
@@ -494,12 +500,13 @@ APP_CALLABLE_AUTH_ROUTINES = frozenset(
     {
         (
             "create_sign_in_transaction("
-            "bytea,bytea,text,text,text,text,text,text,uuid,uuid,uuid,integer)"
+            "bytea,bytea,text,text,text,text,text,text,uuid,uuid,uuid,integer,bytea)"
         ),
         "consume_sign_in_transaction(bytea,bytea[],text,text)",
         "lookup_sign_in_identity(text,text)",
         # Previews a valid pending invitation by its token's hash, writing nothing (STY-172).
         "lookup_invitation(bytea)",
+        "redeem_invitation(uuid,text,text,text,text,text,bytea)",
         "create_session(bytea,uuid,uuid,text,text,text)",
         "lookup_session(bytea)",
         "touch_session_activity(bytea)",
@@ -539,16 +546,17 @@ def _table_privileges(connection: psycopg.Connection, role: str) -> dict[str, fr
 def _column_privileges(
     connection: psycopg.Connection, role: str, table_grants: Mapping[str, frozenset[str]]
 ) -> dict[tuple[str, str], frozenset[str]]:
-    """The role's column privileges, on tables it holds no table-wide privilege on."""
+    """Only privileges granted per column, excluding those implied by table grants."""
     rows = connection.execute(
         "SELECT table_name, privilege_type, column_name"
         " FROM information_schema.column_privileges"
-        " WHERE table_schema = 'public' AND grantee = %s AND NOT (table_name = ANY(%s))",
-        (role, list(table_grants)),
+        " WHERE table_schema = 'public' AND grantee = %s AND table_name <> %s",
+        (role, harness.PROBE_TABLE),
     ).fetchall()
     result: dict[tuple[str, str], set[str]] = {}
     for table_name, privilege, column_name in rows:
-        result.setdefault((table_name, privilege), set()).add(column_name)
+        if privilege not in table_grants.get(table_name, ()):
+            result.setdefault((table_name, privilege), set()).add(column_name)
     return {key: frozenset(columns) for key, columns in result.items()}
 
 
@@ -823,20 +831,6 @@ def test_exact_privileges_and_definer_bounds_after_migration(
     # roadmaps_auth_definer holds only minimal table/column grants for auth & purge (STY-106).
     auth_privs = _table_privileges(worker_admin, AUTH_DEFINER_ROLE)
     assert auth_privs == EXPECTED_AUTH_DEFINER_PRIVILEGES
-    auth_col_writes_rows = worker_admin.execute(
-        "SELECT table_name, privilege_type, column_name"
-        " FROM information_schema.column_privileges"
-        " WHERE table_schema = 'public' AND table_name <> %s"
-        " AND grantee = %s AND privilege_type <> 'SELECT'"
-        " AND table_name NOT IN ('sessions', 'sign_in_transactions')",
-        (harness.PROBE_TABLE, AUTH_DEFINER_ROLE),
-    ).fetchall()
-    actual_auth_col_writes: dict[tuple[str, str], set[str]] = {}
-    for table_name, priv_type, col_name in auth_col_writes_rows:
-        actual_auth_col_writes.setdefault((table_name, priv_type), set()).add(col_name)
-    assert {
-        key: frozenset(cols) for key, cols in actual_auth_col_writes.items()
-    } == EXPECTED_AUTH_DEFINER_COLUMN_WRITE_PRIVILEGES
     assert (
         _column_privileges(worker_admin, AUTH_DEFINER_ROLE, auth_privs)
         == EXPECTED_AUTH_DEFINER_COLUMN_PRIVILEGES
@@ -901,12 +895,17 @@ def test_exact_privileges_and_definer_bounds_after_migration(
         (list(DEFINER_ROLES),),
     ).fetchall()
     assert definer_policies == [
+        (AUTH_DEFINER_ROLE, "identities", "INSERT"),
         (AUTH_DEFINER_ROLE, "identities", "SELECT"),
         (AUTH_DEFINER_ROLE, "identities", "UPDATE"),
         (AUTH_DEFINER_ROLE, "invitations", "SELECT"),
+        (AUTH_DEFINER_ROLE, "invitations", "UPDATE"),
+        (AUTH_DEFINER_ROLE, "memberships", "INSERT"),
         (AUTH_DEFINER_ROLE, "memberships", "SELECT"),
+        (AUTH_DEFINER_ROLE, "people", "INSERT"),
         (AUTH_DEFINER_ROLE, "people", "SELECT"),
         (AUTH_DEFINER_ROLE, "people", "UPDATE"),
+        (AUTH_DEFINER_ROLE, "platform_audit_log", "INSERT"),
         (AUTH_DEFINER_ROLE, "role_permissions", "SELECT"),
         (AUTH_DEFINER_ROLE, "roles", "SELECT"),
         (AUTH_DEFINER_ROLE, "sessions", "DELETE"),
@@ -969,6 +968,7 @@ def test_platform_and_purge_logins_have_no_direct_table_or_app_routine_access(
                 ),
                 "SELECT * FROM public.lookup_session(decode(repeat('00', 32), 'hex'))",
                 "SELECT * FROM public.lookup_invitation(decode(repeat('00', 32), 'hex'))",
+                "SELECT * FROM public.redeem_invitation(NULL,NULL,NULL,NULL,NULL,NULL,NULL)",
                 "SELECT * FROM public.revoke_all_person_sessions()",
             ):
                 with (

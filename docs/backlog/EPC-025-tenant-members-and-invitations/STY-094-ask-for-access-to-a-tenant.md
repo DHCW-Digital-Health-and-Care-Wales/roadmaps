@@ -1,11 +1,11 @@
 # STY-094: Someone not yet invited asks the API for access, and a tenant admin approves or declines it
 
-- **Status**: Placeholder — the owner's future story (2026-11-21); designed once invitation
-  redemption (STY-173) exists
+- **Status**: Placeholder — the owner's future story (2026-11-21), awaiting design
+  after the core members workflow
 - **Type**: Feature
 - **Area**: API
 - **Epic**: [EPC-025-tenant-members-and-invitations](README.md)
-- **Depends on**: STY-110 (hard, done), STY-173 (hard)
+- **Depends on**: STY-110 (hard, done), STY-173 (hard, done)
 - **Binding ADRs**: ADR-018 §Getting in, ADR-019 §What members and assigned leads may do
 - **Suggested model**: Opus — a write path from a signed-in identity with no membership,
   amending ADR-018
@@ -21,8 +21,8 @@ editor story extending `STY-113`'s members screen.
 
 ## Why this is a placeholder
 
-Invitations can be issued (STY-110), but the redemption it would mirror (STY-173) is not yet
-implemented. It also amends ADR-018: §Getting in
+Invitations can be issued (STY-110) and redeemed (STY-173). Access requests still
+need owner decisions and amendments to ADR-018 §Getting in
 (an uninvited sign-in "writes nothing but a log line") and §The sign-in transaction (the
 transaction table is "the only database write anonymous traffic can cause"), and
 ADR-020's rule that unauthenticated failures never reach the database. The owner raised

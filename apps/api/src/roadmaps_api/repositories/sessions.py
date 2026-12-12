@@ -12,10 +12,17 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from roadmaps_api.identity import VerifiedIdentity
+
 CREATE_SESSION: Final = text(
     "SELECT session_id, signed_in_at, idle_expires_at, absolute_expires_at"
     " FROM public.create_session("
     " :token_hash, :person_id, :identity_id, :provider, :email, :display_name)"
+)
+REDEEM_INVITATION: Final = text(
+    "SELECT person_id, session_id, signed_in_at, idle_expires_at, absolute_expires_at"
+    " FROM public.redeem_invitation("
+    " :transaction_id, :provider, :issuer, :subject, :email, :display_name, :token_hash)"
 )
 LOOKUP_SESSION: Final = text(
     "SELECT session_id, person_id, provider, signed_in_at, last_activity_at,"
@@ -44,6 +51,7 @@ class NewSession:
 
 @dataclass(frozen=True)
 class CreatedSession:
+    person_id: UUID
     session_id: UUID
     signed_in_at: datetime
     idle_expires_at: datetime
@@ -93,6 +101,31 @@ class SessionRepository:
             },
         ).one()
         return CreatedSession(
+            person_id=new_session.person_id,
+            session_id=row.session_id,
+            signed_in_at=row.signed_in_at,
+            idle_expires_at=row.idle_expires_at,
+            absolute_expires_at=row.absolute_expires_at,
+        )
+
+    def redeem(
+        self, *, transaction_id: UUID, verified: VerifiedIdentity, token_hash: bytes
+    ) -> CreatedSession:
+        """The definer binds the person and tenant and creates the session in one call."""
+        row = self._session.execute(
+            REDEEM_INVITATION,
+            {
+                "transaction_id": transaction_id,
+                "provider": verified.provider.value,
+                "issuer": verified.canonical_issuer,
+                "subject": verified.subject,
+                "email": verified.email,
+                "display_name": verified.display_name,
+                "token_hash": token_hash,
+            },
+        ).one()
+        return CreatedSession(
+            person_id=row.person_id,
             session_id=row.session_id,
             signed_in_at=row.signed_in_at,
             idle_expires_at=row.idle_expires_at,

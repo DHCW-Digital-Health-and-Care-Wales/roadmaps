@@ -540,9 +540,14 @@ def test_sign_in_start_rejects_disabled_provider_unreachable_provider_and_bad_re
         assert disabled.status_code == 400
         assert disabled.json()["code"] == "auth.provider_not_enabled"
 
-        # Unsupported purposes (redeem, link) and open-redirect returnPath -> 422.
+        # Missing or misplaced token, unsupported purpose and open-redirect returnPath -> 422.
         for payload in (
             {"provider": "local_mock", "purpose": "redeem"},
+            {"provider": "local_mock", "purpose": "redeem", "invitationToken": None},
+            {"provider": "local_mock", "purpose": "redeem", "invitationToken": ""},
+            {"provider": "local_mock", "purpose": "redeem", "invitationToken": "a" * 257},
+            {"provider": "local_mock", "invitationToken": "misplaced"},
+            {"provider": "local_mock", "purpose": "sign-in", "invitationToken": None},
             {"provider": "local_mock", "purpose": "link"},
             {"provider": "local_mock", "returnPath": "https://evil.example/"},
         ):
@@ -703,12 +708,32 @@ def test_callback_with_invalid_authorization_code_refuses_cleanly_without_500(
     )
 
 
+@pytest.mark.parametrize("purpose", ["sign-in", "redeem"])
 def test_google_sign_in_for_person_with_entra_identity_redirects_entra_required(
-    auth_env: _AuthEnv, lines: Lines
+    auth_env: _AuthEnv, lines: Lines, purpose: str
 ) -> None:
     """S1 end-to-end: person holding an Entra identity signing in via Google gets entra_required."""
     world = _seed_auth_world(auth_env.worker_database)
+    body = {"provider": "google", "purpose": purpose}
     with harness.admin_session(auth_env.worker_database) as s:
+        if purpose == "redeem":
+            # Entra takes precedence over a different invited address.
+            body["invitationToken"] = "invitation-for-google"
+            role = s.scalars(
+                select(Role.id).where(
+                    Role.tenant_id == world.cwm_id, Role.system_key == ShippedRoleKey.VIEWER
+                )
+            ).one()
+            with seeding.access_change_set(s, world.cwm_id, "google-invitation"):
+                seeding.invitation(
+                    s,
+                    world.cwm_id,
+                    role,
+                    "other@dhcw.example",
+                    invited_by=world.multi_id,
+                    provider="google",
+                    raw_token=body["invitationToken"],
+                )
         for issuer, subject in (
             (GOOGLE_CANONICAL_ISSUER, "google-sub-entra-user"),
             (ENTRA_ISSUER, "entra-oid-1"),
@@ -774,7 +799,7 @@ def test_google_sign_in_for_person_with_entra_identity_redirects_entra_required(
         start = client.post(
             "/api/v1/auth/sign-in",
             headers=SAME_ORIGIN_JSON_HEADERS,
-            json={"provider": "google"},
+            json=body,
         )
         assert start.status_code == 200
         auth_query = parse_qs(urlsplit(start.json()["authorizationUrl"]).query)
@@ -1394,17 +1419,33 @@ def test_callback_redirects_person_disabled_when_disabled_during_session_creatio
         assert res.session_token is None
 
 
-def test_create_sign_in_transaction_refuses_non_sign_in_purpose_as_app_role(
-    auth_env: _AuthEnv,
+@pytest.mark.parametrize(
+    ("purpose", "ttl", "token_hash"),
+    [
+        ("link", 600, None),
+        ("sign-in", 600, bytes(32)),
+        ("sign-in", None, None),
+        ("sign-in", 0, None),
+        ("sign-in", 601, None),
+    ],
+)
+def test_create_sign_in_transaction_refuses_invalid_arguments_as_app_role(
+    auth_env: _AuthEnv, purpose: str, ttl: int | None, token_hash: bytes | None
 ) -> None:
-    """`public.create_sign_in_transaction` refuses `link`/`redeem` until STY-110/EPC-028."""
+    """No link until EPC-028, no invitation for ordinary sign-in and at most ten minutes."""
     with auth_env.sessions() as db_sess, pytest.raises(DBAPIError) as exc_info:
         db_sess.execute(
             text(
                 "SELECT * FROM public.create_sign_in_transaction("
                 " :s, :c, 'n', 'v', 'local_mock', 'http://127.0.0.1/local-mock-oidc',"
-                " 'link', '/', NULL, NULL, NULL, 600)"
+                " :purpose, '/', NULL, NULL, NULL, :ttl, :token_hash)"
             ),
-            {"s": b"\x01" * 32, "c": b"\x02" * 32},
+            {
+                "s": bytes(32),
+                "c": bytes(32),
+                "purpose": purpose,
+                "ttl": ttl,
+                "token_hash": token_hash,
+            },
         )
     assert getattr(exc_info.value.orig, "sqlstate", None) == "22023"

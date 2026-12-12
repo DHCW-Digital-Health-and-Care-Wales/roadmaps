@@ -47,6 +47,13 @@ _TOKEN_BYTES: Final = 32
 type InvitationStatus = Literal["pending", "expired", "revoked", "redeemed"]
 
 
+def submitted_invitation_hash(token: str) -> bytes:
+    """Reject impossible tokens uniformly before hashing at lookup or redeem start."""
+    if not token.isascii():
+        raise ApiError(ErrorCode.INVITATION_UNAVAILABLE)
+    return hash_invitation_token(token)
+
+
 def hash_invitation_token(raw_token: str) -> bytes:
     """The 32-byte SHA-256 digest `invitations.token_hash` holds for a raw token."""
     return hashlib.sha256(raw_token.encode("ascii")).digest()

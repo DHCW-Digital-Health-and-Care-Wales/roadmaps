@@ -5,12 +5,13 @@ STY-106 S1-S3, D9-D13; the providers route, STY-123 and STY-171.
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from fastapi import APIRouter, Query, Request, Response
 from fastapi.responses import RedirectResponse
-from pydantic import ConfigDict, field_validator
+from pydantic import ConfigDict, Field, field_validator, model_validator
+from pydantic.json_schema import SkipJsonSchema
 
 from roadmaps_api.authz import CurrentPrincipal, Permission, PolicyAPIRoute, public, signed_in
 from roadmaps_api.identity import OidcProviderId
@@ -21,7 +22,13 @@ from roadmaps_api.services.auth import (
 )
 from roadmaps_api.services.me import IdentityProvider, MeSvc
 from roadmaps_api.services.sessions import SessionSvc
-from roadmaps_api.wire import ApiRequestModel, ApiResponseModel, LocalisedTextResponse, localised
+from roadmaps_api.wire import (
+    ApiRequestModel,
+    ApiResponseModel,
+    InvitationToken,
+    LocalisedTextResponse,
+    localised,
+)
 
 router = APIRouter(route_class=PolicyAPIRoute)
 
@@ -37,8 +44,25 @@ class AuthProvidersResponse(ApiResponseModel):
 
 class SignInStartRequest(ApiRequestModel):
     provider: OidcProviderId
-    purpose: Literal["sign-in"] = "sign-in"
+    purpose: Literal["sign-in", "redeem"] = "sign-in"
     return_path: str = "/"
+    # None represents an omitted field internally. Explicit null is never valid on the wire.
+    invitation_token: InvitationToken | SkipJsonSchema[None] = Field(
+        default_factory=lambda: None,
+        repr=False,
+        description="Required for redeem. Omit for sign-in.",
+    )
+
+    @model_validator(mode="after")
+    def _check_invitation_token(self) -> Self:
+        if self.purpose == "redeem":
+            if self.invitation_token is None:
+                msg = "redeem requires an invitation token"
+                raise ValueError(msg)
+        elif "invitation_token" in self.model_fields_set:
+            msg = "only redeem takes an invitation token"
+            raise ValueError(msg)
+        return self
 
     @field_validator("return_path")
     @classmethod
@@ -189,7 +213,9 @@ def sign_in_start(
     auth: AuthSvc,
 ) -> SignInStartResponse:
     """Starts an OIDC sign-in transaction, sets its cookie and returns the provider URL."""
-    started = auth.start_sign_in(provider=body.provider, return_path=body.return_path)
+    started = auth.start_sign_in(
+        provider=body.provider, return_path=body.return_path, invitation_token=body.invitation_token
+    )
     _write_transaction_cookie(
         request,
         response,

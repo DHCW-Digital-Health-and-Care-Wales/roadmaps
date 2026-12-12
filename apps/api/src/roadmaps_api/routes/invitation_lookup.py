@@ -6,24 +6,25 @@ an id (STY-110 D11).
 """
 
 from datetime import datetime
-from typing import Annotated
 
 from fastapi import APIRouter
-from pydantic import Field
 
 from roadmaps_api.authz import PolicyAPIRoute, public
 from roadmaps_api.repositories.invitations import InvitationProvider, InviterKind
 from roadmaps_api.services.invitation_lookup import InvitationLookupSvc
-from roadmaps_api.wire import ApiRequestModel, ApiResponseModel, LocalisedTextResponse, localised
+from roadmaps_api.wire import (
+    ApiRequestModel,
+    ApiResponseModel,
+    InvitationToken,
+    LocalisedTextResponse,
+    localised,
+)
 
 router = APIRouter(route_class=PolicyAPIRoute)
 
-# Far above an issued token's 43 characters, bounding what is hashed (STY-110 D11).
-TOKEN_MAX_LENGTH = 256
-
 
 class InvitationLookupRequest(ApiRequestModel):
-    token: Annotated[str, Field(min_length=1, max_length=TOKEN_MAX_LENGTH)]
+    token: InvitationToken
 
 
 class InvitationTenantResponse(ApiResponseModel):

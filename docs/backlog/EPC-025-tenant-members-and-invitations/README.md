@@ -2,12 +2,7 @@
 
 - **Status**: Active — decomposed from owner answers (2026-11-25: 1a, 4a, 5a); stories
   start `Needs grilling` / `Placeholder` and become selectable as each is grilled
-- **Progress**: 0 of 6 terminal; next selectable: `STY-110` (`Proposed`, unblocked on
-  EPC-024's `STY-093`, `STY-102` and `STY-106`, with `STY-104` softened to a soft
-  dependency per `STY-110` D6); `STY-111` (`Proposed`, waiting on EPC-026's `STY-166`),
-  `STY-112` (`Proposed`, waiting on `STY-110`) and `STY-113` (`Proposed`, waiting on
-  `STY-110`, `STY-111` and `STY-112`) are ready to deliver in order; `STY-109`, which
-  both editor stories need, is Done
+- **Progress**: 0 of 13 terminal; next selectable: `STY-171` and `STY-176`.
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -46,9 +41,8 @@ ADR-018 and ADR-019 on 2026-11-25:
 - ADR-019 enforces at least one Admin per tenant under the access scope lock; the
   six-monthly access review records each confirmation as an access change set.
 - `STY-104` (EPC-024) remains the platform CLI for issuing first-admin invitations;
-  `STY-110` completes the lookup, redemption, tenant-admin creation and revocation paths
-  for both platform and admin invitations, exercising platform-issued rows via `STY-093`
-  factories (`STY-110` D6).
+  `STY-110` handles tenant administration. `STY-172` and `STY-173` prove lookup and
+  redemption for both issuers via `STY-093` factories (`STY-110` D6).
 
 ## Design
 
@@ -57,7 +51,7 @@ Owner answers of 2026-11-25 (EPC-024 / EPC-025 decomposition):
 1. **Core lifecycle first, access review and ask-for-access second** (Q5): deliver
    inviting users, copying links, redeeming invitations, viewing members, changing roles,
    revoking invitations and removing members (with last-admin guard) across API and
-   editor first (`STY-110`–`STY-113`), then `STY-114` (six-monthly access review) and
+   editor first (the Proposed stories below), then `STY-114` (six-monthly access review) and
    `STY-094` (ask for access).
 2. **Just-in-time UX prototypes before each UI story** (Q4; refined 2026-11-26, `STY-108`
    D2; updated 2026-12-09, `STY-112` D4 & `STY-113` D4): `STY-112` (Invitation acceptance)
@@ -83,40 +77,43 @@ Owner answers of 2026-11-25 (EPC-024 / EPC-025 decomposition):
 
 ## Stories
 
-| ID      | Story                                                                                                                                      | Area                                                                   | Depends on                                      | State |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- | ----------------------------------------------- | ----- |
-| STY-110 | [Invitation create, list, revoke, lookup and OIDC redemption API](STY-110-invitation-create-list-revoke-lookup-and-oidc-redemption-api.md) | API + Infrastructure                                                   | STY-093, STY-102, STY-106 (STY-104 soft)        |       |
-| STY-111 | [Tenant members list, role changes and membership removal API](STY-111-tenant-members-list-role-changes-and-membership-removal-api.md)     | API + Infrastructure                                                   | STY-105, STY-106, STY-127, STY-166              |       |
-| STY-112 | [Editor invitation acceptance and redemption flow](STY-112-editor-invitation-acceptance-and-redemption-flow.md)                            | Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E | STY-109, STY-110, Prototype 1                   |       |
-| STY-113 | [Editor members and invitations management](STY-113-editor-members-and-invitations-management.md)                                          | Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E | STY-109, STY-110, STY-111, STY-112, Prototype 2 |       |
-| STY-114 | [Six-monthly member access review across the API and editor](STY-114-six-monthly-member-access-review.md)                                  | API + Infrastructure + Features/UI + i18n (en + cy)                    | STY-111, STY-113                                |       |
-| STY-094 | [Ask for access to a tenant](STY-094-ask-for-access-to-a-tenant.md)                                                                        | API                                                                    | STY-110                                         |       |
+| ID      | Story                                                                                                             | Area                                                                   | Depends on                                       | State |
+| ------- | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------ | ----- |
+| STY-171 | [Enabled sign-in providers and invited test accounts](STY-171-provider-domains-and-invited-test-accounts.md)      | API + Infrastructure                                                   | STY-093, STY-102, STY-106                        |       |
+| STY-110 | [Tenant invitation administration API](STY-110-invitation-create-list-revoke-lookup-and-oidc-redemption-api.md)   | API + Infrastructure                                                   | STY-093, STY-102, STY-106, STY-171, STY-104 soft |       |
+| STY-172 | [Preview an invitation without redeeming it](STY-172-public-invitation-lookup.md)                                 | API + Infrastructure                                                   | STY-110                                          |       |
+| STY-173 | [Redeem an invitation through OIDC](STY-173-atomic-oidc-invitation-redemption.md)                                 | API + Infrastructure                                                   | STY-172                                          |       |
+| STY-174 | [Purge spent and expired invitations after 90 days](STY-174-purge-spent-and-expired-invitations.md)               | API                                                                    | STY-173                                          |       |
+| STY-176 | [Read tenant members and available roles](STY-176-tenant-member-and-role-reads.md)                                | API + Infrastructure                                                   | STY-105, STY-106, STY-127                        |       |
+| STY-111 | [Change roles and end tenant memberships](STY-111-tenant-members-list-role-changes-and-membership-removal-api.md) | API + Infrastructure                                                   | STY-110, STY-166, STY-175, STY-176               |       |
+| STY-112 | [Editor invitation acceptance and redemption flow](STY-112-editor-invitation-acceptance-and-redemption-flow.md)   | Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E | STY-109, STY-110, STY-172, STY-173, Prototype 1  |       |
+| STY-178 | [Open the tenant Members directory](STY-178-editor-members-directory.md)                                          | Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E | STY-109, STY-112, STY-176, Prototype 2           |       |
+| STY-179 | [Invite a member and share or reissue their link](STY-179-editor-invite-and-reissue.md)                           | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E           | STY-110, STY-178, Prototype 2                    |       |
+| STY-113 | [Manage members and revoke invitations](STY-113-editor-members-and-invitations-management.md)                     | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E           | STY-111, STY-179, Prototype 2                    |       |
+| STY-114 | [Six-monthly member access review across the API and editor](STY-114-six-monthly-member-access-review.md)         | API + Infrastructure + Features/UI + i18n (en + cy)                    | STY-111, STY-113                                 |       |
+| STY-094 | [Ask for access to a tenant](STY-094-ask-for-access-to-a-tenant.md)                                               | API                                                                    | STY-110                                          |       |
 
 ## Sequencing
 
 ```mermaid
 flowchart LR
-  EPC24A["EPC-024 (STY-093, STY-102, STY-106)"] --> STY110["STY-110 Invitations API"]
-  STY166["STY-166 Scratch deletion (EPC-026)"] --> STY111["STY-111 Members API"]
-  STY109["STY-109 Sign-in & API shell"] --> STY112["STY-112 Editor invitation accept"]
-  STY110 --> STY112
-  STY109 --> STY113["STY-113 Editor members & invitations UI"]
-  STY110 --> STY113
-  STY111 --> STY113
-  STY112 --> STY113
-  STY111 --> STY114["STY-114 6-monthly access review"]
+  STY171 --> STY110 --> STY172 --> STY173 --> STY174
+  STY173 --> STY112
+  STY109 --> STY112 --> STY178
+  STY176 --> STY178 --> STY179 --> STY113
+  STY176 --> STY111 --> STY113
+  STY110 --> STY111
+  STY175["STY-175 Roadmap write guards (EPC-026)"] --> STY111
   STY113 --> STY114
-  STY110 --> STY094["STY-094 Ask for access (API)"]
+  STY110 --> STY094
 ```
 
-- `STY-110` is unblocked on `EPC-024` (`STY-093`, `STY-102`, `STY-106`; `STY-104` is a
-  soft dependency per `STY-110` D6); `STY-111` follows `EPC-026`'s `STY-166` so
-  membership removal cleans up scratches atomically (`STY-111` D2).
-- Once `STY-110` (+ `STY-111`) and their respective UX prototype passes (`Prototype 1` for
-  `STY-112`, `Prototype 2` for `STY-113` / `STY-168` / `STY-169`) settle, `STY-112`
-  delivers invitation acceptance and `STY-113` follows with member and invitation
-  management.
-- `STY-114` and `STY-094` follow after the core lifecycle.
+- `STY-104` remains soft for invitation administration. Provider discovery precedes
+  creation, preview and redemption. Purge need not block acceptance (Prototype 1).
+- Member and role reads can land independently. Role changes and removal wait for
+  the shared caller check and the scratch routines and race guards in `EPC-026`.
+- Prototype 2 covers the directory, invite and management increments. `STY-114` and
+  `STY-094` follow the core lifecycle.
 
 ## Out of scope
 
@@ -126,9 +123,9 @@ flowchart LR
   [EPC-030](../EPC-030-multi-tenant-organisation-switching-and-onboarding-ux/README.md)
   (`STY-108` D4).
 - Roadmap assignments (`assignments:manage` and showing "who leads which roadmap" on the
-  member list): `STY-167` in
+  member list): `STY-177` and `STY-167` in
   [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md) and
-  `STY-168`–`STY-169` in
+  `STY-168`–`STY-169` and `STY-180`–`STY-182` in
   [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md).
 - Email delivery of invitation links (deferred; ADR-018 Option 8 — Admins copy the link).
 - Custom editable tenant roles (`roles:manage`, ADR-019 Option 3).

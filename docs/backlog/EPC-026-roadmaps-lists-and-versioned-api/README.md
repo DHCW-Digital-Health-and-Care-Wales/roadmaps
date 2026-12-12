@@ -2,12 +2,9 @@
 
 - **Status**: Active — `STY-115`–`STY-116`, `STY-127`–`STY-128`, `STY-130`–`STY-132`,
   `STY-135`–`STY-137`, `STY-140`–`STY-141`, `STY-143`–`STY-148`, `STY-153`, `STY-154`,
-  `CHO-076` and `CHO-077` done; `STY-166` (`Proposed`, ready to deliver), `STY-167`
-  (`Proposed`, selectable after `STY-166`) and `CHO-101` (`Proposed`, selectable after
-  `STY-166`) open (`CHO-074` stays `Placeholder`); remaining post-parity capabilities
-  reserved for later stories
-- **Progress**: 20 of 22 terminal; next selectable: `STY-166` (`Proposed`, unblocked;
-  `STY-167` is `Proposed`, blocked on `STY-166`; `CHO-074` is a `Placeholder`)
+  `CHO-076` and `CHO-077` done; `STY-166`, `STY-175`, `STY-177`, `STY-167` and
+  `CHO-101` Proposed; `CHO-074` stays Placeholder
+- **Progress**: 20 of 24 terminal; next selectable: `STY-166` and `STY-177`.
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -90,20 +87,22 @@ _Sheets-mode parity backend scope agreed with owner (2026-12-05, after consultin
 _Post-parity `EPC-026` stories opened for access and assignments (`STY-166` `Proposed`
 2026-12-10; `STY-167` `Proposed` 2026-12-11):_
 
-- **`STY-166` (cross-person scratch deletion & race guard; `Proposed`, D2–D7)**: dedicated
+- **`STY-166` (cross-person scratch deletion; `Proposed`, D2–D7)**: dedicated
   no-login `roadmaps_scratch_definer` role (ten no-login roles in `bootstrap.sql`,
   `ADR-017` _STY-166 amendments_) with tenant-scoped (`TENANT_POLICY`) paired `SELECT` +
   `DELETE` RLS on `roadmap_scratches` and column-scoped `SELECT` excluding `payload`
   (`ADR-015` _STY-166 amendments_, `docs/analysis/identity-threat-model.md` `TM-55`), two
   state-checked deletion routines (`delete_person_uneditable_scratches` for membership end
   and all role demotions off edit rights in `STY-111`, and `delete_person_roadmap_scratch`
-  for unassignment in `STY-167`), and `role_id`-checked `FOR SHARE` locking on active
+  for unassignment in `STY-167`).
+- **`STY-175`**: `role_id`-checked `FOR SHARE` locking on active
   `memberships`/`roadmap_assignments` in all five roadmap edit/publish write paths plus
   `POST /roadmaps` (leaving `'lists'` writes to `CHO-101`).
-- **`STY-167` (roadmap assignments API; `Proposed`, D5–D11)**: tenant-wide active
+- **`STY-177` (assignment reads)**: tenant-wide active
   assignments read (`GET /api/v1/tenants/{tenantSlug}/roadmap-assignments` in one
   snapshot, leaving `GET /roadmaps` unchanged) returning flat `assignments` and
-  required-nullable `assignableMembers` (`roadmaps:edit`, ignoring `disabled_at`), plus
+  required-nullable `assignableMembers` (`roadmaps:edit`, ignoring `disabled_at`).
+- **`STY-167`**:
   bodyless `PUT`/`DELETE …/roadmaps/{roadmapId}/assignments/{personId}` (`200 { status: "ok" }`,
   `409 assignment.not_eligible`, `roadmaps FOR SHARE` retirement guard, convergent no-ops
   including Product Lead self-`DELETE`, shared post-lock caller check, and `STY-166`
@@ -138,30 +137,32 @@ authorisation and error-envelope contracts of
 
 ## Stories
 
-| ID                                                                                                                                                        | Story                                                                                    | Area                 | Depends on                      | State |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | -------------------- | ------------------------------- | ----- |
-| [STY-115](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-115-tenant-families-and-categories-schema-lists-change-sets-and-seeder.md)             | Tenant families and categories schema, lists change sets and deterministic seeder        | API                  | `STY-103`, `STY-093`            | ✅    |
-| [STY-116](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-116-roadmaps-schema-roadmap-change-sets-seeder-and-roadmaps-list-api.md)               | Roadmaps schema, roadmap change sets, seeded roadmaps and roadmaps list API              | API                  | `STY-115`, `STY-105`, `STY-106` | ✅    |
-| [STY-127](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-127-snapshots-create-kind-roadmap-assignments-and-seeder.md)                           | Immutable snapshots, roadmap creation kind, roadmap assignments schema and seeded data   | API                  | `STY-115`, `STY-116`            | ✅    |
-| [STY-128](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-128-families-categories-and-create-roadmap-api.md)                                     | Tenant families and categories read API and roadmap creation API                         | API + Infrastructure | `STY-127`                       | ✅    |
-| [STY-130](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-130-organisations-and-tags-schema-lists-snapshot-v2-and-seeder.md)                     | Tenant organisations and tags schema, lists snapshot v2 and deterministic seeder         | API                  | `STY-127`                       | ✅    |
-| [STY-131](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-131-tenant-organisations-read-api.md)                                                  | Tenant organisations read API                                                            | API                  | `STY-130`, `STY-128`            | ✅    |
-| [STY-132](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-132-tenant-family-create-and-update-api.md)                                            | Tenant family create and update API                                                      | API + Infrastructure | `STY-130`, `STY-131`, `STY-128` | ✅    |
-| [STY-135](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-135-roadmap-items-item-tags-and-item-organisations-schema-triggers-and-snapshot-v2.md) | Roadmap items, item tags and item organisations schema, triggers and roadmap snapshot v2 | API                  | `STY-130`                       | ✅    |
-| [STY-136](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-136-deterministic-roadmap-item-seed-factories-and-seeded-items.md)                     | Deterministic roadmap item seed factories and seeded items                               | API                  | `STY-135`                       | ✅    |
-| [STY-137](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-137-roadmap-items-read-api-shared-edit-check-and-capability-hints.md)                  | Roadmap items read API, shared edit-right check and caller capability hints              | API                  | `STY-136`, `STY-131`            | ✅    |
-| [STY-140](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-140-publications-schema-publish-unpublish-routines-seeder-and-read-switch.md)          | Publications schema, publish and unpublish routines, seeder and read switch              | API                  | `STY-135`                       | ✅    |
-| [STY-141](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-141-publish-and-unpublish-roadmap-api.md)                                              | Publish and unpublish roadmap API                                                        | API + Infrastructure | `STY-140`, `STY-137`            | ✅    |
-| [STY-143](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-143-roadmap-scratches-schema-owner-rls-and-put-scratch-api.md)                         | Roadmap scratches schema, bounds and owner-only forced RLS                               | API                  | `STY-135`                       | ✅    |
-| [STY-153](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-153-put-roadmap-scratch-upsert-api.md)                                                 | PUT roadmap scratch upsert API, bounded wire model and authz                             | API + Infrastructure | `STY-143`, `STY-137`            | ✅    |
-| [STY-144](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-144-tenant-tags-match-or-create-api.md)                                                | Tenant tags match-or-create API                                                          | API + Infrastructure | `STY-130`, `STY-128`            | ✅    |
-| [STY-145](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-145-pure-three-way-merge-engine-fields-sets-and-removals.md)                           | Pure three-way merge engine for fields, sets, removals and missing items                 | API                  | `STY-153`                       | ✅    |
-| [STY-146](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-146-pure-three-way-merge-engine-placement-orders-moves-and-new-items.md)               | Pure three-way merge engine for placement orders, moves and new-item positions           | API                  | `STY-145`                       | ✅    |
-| [STY-147](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-147-scratch-backed-save-api-conflict-contract-and-merge-proofs.md)                     | Transactional roadmap save service, TM-40 item-ID guard and PostgreSQL merge proofs      | API                  | `STY-153`, `STY-144`, `STY-146` | ✅    |
-| [STY-154](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-154-post-roadmap-save-route-conflict-contract-and-authz.md)                            | POST roadmap save HTTP route, conflict wire contract, OpenAPI and authz                  | API + Infrastructure | `STY-147`                       | ✅    |
-| [STY-148](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-148-atomic-save-and-publish-and-republish-if-published-api.md)                         | Atomic save-and-publish and republish-if-published API                                   | API + Infrastructure | `STY-141`, `STY-154`            | ✅    |
-| [STY-166](STY-166-cross-person-scratch-deletion-and-access-change-race-guard.md)                                                                          | Cross-person scratch deletion definer and access-change race guard                       | API                  | `STY-127`, `STY-143`, `STY-153` |       |
-| [STY-167](STY-167-roadmap-assignments-api.md)                                                                                                             | Roadmap assignments API — reading, assigning and unassigning Product Leads               | API + Infrastructure | `STY-127`, `STY-137`, `STY-166` |       |
+| ID                                                                                                                                                        | Story                                                                                    | Area                 | Depends on                         | State |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | -------------------- | ---------------------------------- | ----- |
+| [STY-115](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-115-tenant-families-and-categories-schema-lists-change-sets-and-seeder.md)             | Tenant families and categories schema, lists change sets and deterministic seeder        | API                  | `STY-103`, `STY-093`               | ✅    |
+| [STY-116](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-116-roadmaps-schema-roadmap-change-sets-seeder-and-roadmaps-list-api.md)               | Roadmaps schema, roadmap change sets, seeded roadmaps and roadmaps list API              | API                  | `STY-115`, `STY-105`, `STY-106`    | ✅    |
+| [STY-127](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-127-snapshots-create-kind-roadmap-assignments-and-seeder.md)                           | Immutable snapshots, roadmap creation kind, roadmap assignments schema and seeded data   | API                  | `STY-115`, `STY-116`               | ✅    |
+| [STY-128](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-128-families-categories-and-create-roadmap-api.md)                                     | Tenant families and categories read API and roadmap creation API                         | API + Infrastructure | `STY-127`                          | ✅    |
+| [STY-130](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-130-organisations-and-tags-schema-lists-snapshot-v2-and-seeder.md)                     | Tenant organisations and tags schema, lists snapshot v2 and deterministic seeder         | API                  | `STY-127`                          | ✅    |
+| [STY-131](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-131-tenant-organisations-read-api.md)                                                  | Tenant organisations read API                                                            | API                  | `STY-130`, `STY-128`               | ✅    |
+| [STY-132](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-132-tenant-family-create-and-update-api.md)                                            | Tenant family create and update API                                                      | API + Infrastructure | `STY-130`, `STY-131`, `STY-128`    | ✅    |
+| [STY-135](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-135-roadmap-items-item-tags-and-item-organisations-schema-triggers-and-snapshot-v2.md) | Roadmap items, item tags and item organisations schema, triggers and roadmap snapshot v2 | API                  | `STY-130`                          | ✅    |
+| [STY-136](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-136-deterministic-roadmap-item-seed-factories-and-seeded-items.md)                     | Deterministic roadmap item seed factories and seeded items                               | API                  | `STY-135`                          | ✅    |
+| [STY-137](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-137-roadmap-items-read-api-shared-edit-check-and-capability-hints.md)                  | Roadmap items read API, shared edit-right check and caller capability hints              | API                  | `STY-136`, `STY-131`               | ✅    |
+| [STY-140](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-140-publications-schema-publish-unpublish-routines-seeder-and-read-switch.md)          | Publications schema, publish and unpublish routines, seeder and read switch              | API                  | `STY-135`                          | ✅    |
+| [STY-141](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-141-publish-and-unpublish-roadmap-api.md)                                              | Publish and unpublish roadmap API                                                        | API + Infrastructure | `STY-140`, `STY-137`               | ✅    |
+| [STY-143](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-143-roadmap-scratches-schema-owner-rls-and-put-scratch-api.md)                         | Roadmap scratches schema, bounds and owner-only forced RLS                               | API                  | `STY-135`                          | ✅    |
+| [STY-153](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-153-put-roadmap-scratch-upsert-api.md)                                                 | PUT roadmap scratch upsert API, bounded wire model and authz                             | API + Infrastructure | `STY-143`, `STY-137`               | ✅    |
+| [STY-144](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-144-tenant-tags-match-or-create-api.md)                                                | Tenant tags match-or-create API                                                          | API + Infrastructure | `STY-130`, `STY-128`               | ✅    |
+| [STY-145](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-145-pure-three-way-merge-engine-fields-sets-and-removals.md)                           | Pure three-way merge engine for fields, sets, removals and missing items                 | API                  | `STY-153`                          | ✅    |
+| [STY-146](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-146-pure-three-way-merge-engine-placement-orders-moves-and-new-items.md)               | Pure three-way merge engine for placement orders, moves and new-item positions           | API                  | `STY-145`                          | ✅    |
+| [STY-147](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-147-scratch-backed-save-api-conflict-contract-and-merge-proofs.md)                     | Transactional roadmap save service, TM-40 item-ID guard and PostgreSQL merge proofs      | API                  | `STY-153`, `STY-144`, `STY-146`    | ✅    |
+| [STY-154](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-154-post-roadmap-save-route-conflict-contract-and-authz.md)                            | POST roadmap save HTTP route, conflict wire contract, OpenAPI and authz                  | API + Infrastructure | `STY-147`                          | ✅    |
+| [STY-148](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-148-atomic-save-and-publish-and-republish-if-published-api.md)                         | Atomic save-and-publish and republish-if-published API                                   | API + Infrastructure | `STY-141`, `STY-154`               | ✅    |
+| [STY-166](STY-166-cross-person-scratch-deletion-and-access-change-race-guard.md)                                                                          | Delete scratches only where edit access has ended                                        | API                  | STY-127, STY-143, STY-153          |       |
+| [STY-175](STY-175-guard-roadmap-writes-against-access-changes.md)                                                                                         | Guard roadmap writes against concurrent access changes                                   | API                  | STY-166                            |       |
+| [STY-177](STY-177-roadmap-assignments-and-candidates-read.md)                                                                                             | Read roadmap assignments and eligible leads                                              | API + Infrastructure | STY-127, STY-137                   |       |
+| [STY-167](STY-167-roadmap-assignments-api.md)                                                                                                             | Assign and unassign roadmap leads                                                        | API + Infrastructure | STY-110, STY-166, STY-175, STY-177 |       |
 
 Follow-up chores:
 
@@ -179,8 +180,8 @@ Follow-up chores:
   (whether a tenant's lists are capped against quadratic `'lists'` snapshot history;
   `Needs grilling`).
 - [CHO-101](../chores/CHO-101-guard-lists-writes-against-concurrent-access-changes.md)
-  (reuse `STY-166`'s `memberships` `FOR SHARE` helper on `'lists'` write routes;
-  `Proposed`, depends on `STY-166`).
+  (reuse `STY-175`'s `memberships` `FOR SHARE` helper on `'lists'` write routes;
+  `Proposed`, depends on `STY-175`).
 
 ## Sequencing
 
@@ -203,10 +204,11 @@ column in a later release). `STY-137` establishes the shared roadmap edit-right 
 reused by `STY-141` (`publish`/`unpublish`), `STY-153` (`PUT /scratch`) and
 `STY-147`/`STY-154`/`STY-148` (`save` and `save-and-publish`); `CHO-077` (collapsing internal
 whitespace on `families` and list names, reusing `STY-144`'s normaliser) followed the
-parity editing and copy stories (`CHO-077` D1). Next, `STY-166` (cross-person scratch
-deletion definer and `FOR SHARE` race guard) unblocks `CHO-101` (reusing its `memberships`
-`FOR SHARE` helper on `'lists'` writes), `EPC-025`'s `STY-111`, and `STY-167` (roadmap
-assignments API, which depends on `STY-166` alone and can run beside `STY-111`). Remaining `EPC-026` stories follow
+parity editing and copy stories (`CHO-077` D1). `STY-166` supplies deletion routines for
+`STY-175`’s write-race proofs. `CHO-101` reuses the resulting guard. `STY-111` and
+`STY-167` both need `STY-175` and `STY-110`’s caller check, not each other.
+`STY-177` provides the assignment read and eligibility rule before `STY-167`.
+Remaining `EPC-026` stories follow
 [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) and
 [EPC-025](../EPC-025-tenant-members-and-invitations/README.md) unless explicitly sequenced
 ahead, landing incrementally alongside

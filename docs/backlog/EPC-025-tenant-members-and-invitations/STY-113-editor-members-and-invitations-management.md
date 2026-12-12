@@ -1,67 +1,29 @@
-# STY-113: Editor members and invitations management
+# STY-113: Manage members and revoke invitations
 
-- **Status**: Proposed — grilled across R1–R2 with Opus (D10–D18); ready to
-  implement (hard-depends on `STY-110`, `STY-111` and `STY-112`)
+- **Status**: Proposed
 - **Type**: Feature
-- **Area**: Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E
+- **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-025-tenant-members-and-invitations](README.md)
-- **Depends on**: STY-109 (hard, Done), STY-110 (hard), STY-111 (hard), STY-112 (hard —
-  reuses `STY-112` D16's tightened Viewer summary, places the shared link builder beside
-  `STY-112` D5/D15's fragment extractor and exercises redemption in E2E; D18),
-  `members-and-assignments-ux-analysis` (`ux-prototypes` pass, hard — UX settled before
-  grilling to `Proposed`; D4)
+- **Depends on**: STY-111 (hard), STY-179 (hard), `members-and-assignments-ux-analysis` (hard, settled)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-018 §Getting in; ADR-019 §What
   members and assigned leads may do, §Keeping access current
-- **Suggested model**: Opus — new feature slice (domain port, API adapter, Admin &
-  read-only UI, clipboard copy, confirmation dialogs, bilingual copy and E2E)
+- **Suggested model**: Opus — session boundaries and member privacy
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
-Delivers the tenant Members & Invitations screen in the editor's API mode, following
-Prototype 2 (`members-and-assignments-ux-analysis`, D4, D6). Every member of the
-tenant can view the member list (names and roles). Tenant Admins (`members:manage`) also
-see each member's email and last sign-in date, can invite a new user (e.g. a Product Lead,
-Viewer or Admin) by email and copy the one-time invitation link with plain instructions,
-view and revoke pending invitations, change a member's role, and remove a member (with
-clear confirmation and helpful guidance if the last-admin rule blocks the action). Never
-shown in Sheets mode.
+Admins can revoke or dismiss invitations, change roles and remove members. The editor
+protects the last Admin and handles changes to the signed-in person’s own access.
 
 ## Scope
 
-Dedicated `MembersRepository` port under `apps/editor/src/domain/members/`,
-`ApiMembersRepository` (and bodyless `delete` on `ApiHttpClient`) under
-`apps/editor/src/infrastructure/roadmaps-api/` wired in `composeApp` as
-`membersRepositoryFor(tenantSlug)` (API mode only), `tenantQueryKey` hoisted to
-`features/auth/auth-scoped-queries.ts`, `apps/editor/src/features/members/`, new tenant
-route (`/$tenantSlug/members`, matching `STY-109` D3) under `apps/editor/src/routes/`,
-navigation link in the shell (API mode only), English and Welsh copy (`copywriter`,
-including the optional bilingual copyable invitation message), component/page tests,
-read-only `FakeApi` E2E checks and a full-stack Playwright E2E covering the
-Admin-invites-Product-Lead → Product-Lead-accepts → Admin-manages journey (plus reissue
-and revoke).
+Extend the directory and invitation panels with revoke/dismiss and Manage member,
+bodyless DELETE, replay, confirmations, role warnings, session refresh and
+self-removal notice. Finish D18’s full-stack journeys and verify S4 across the
+completed page. Cover the new states in English and Welsh, including keyboard, axe,
+phone reflow and session expiry. Keep FakeApi read-only.
 
 ## Acceptance criteria
-
-### S1: Non-admin members see a calm, read-only member list
-
-**Given** a signed-in Product Lead or Viewer in API mode
-**When** they open the tenant's Members page
-**Then** they see every member's display name and role(s) in alphabetical order, with no
-email addresses, last sign-in times, pending invitations section or admin action buttons
-(ADR-019 Option 9)
-
-### S2: Tenant Admins invite a new user and copy the one-time link
-
-**Given** a signed-in Tenant Admin (`members:manage`) on the Members & Invitations page
-**When** they open "Invite a member", enter a colleague's email address, select a role
-(e.g. Product Lead, Viewer or Admin) and submit
-**Then** the API creates the invitation and the UI prominently displays the one-time
-invitation link with a working "Copy link" button (and a selectable read-only field
-fallback), stating clearly that the link is shown once, expires in seven days, and works
-only for that email address
-**And** the new pending invitation appears in the Pending invitations list (showing
-email, role, inviter and expiry, never the raw token again)
 
 ### S3: Tenant Admins revoke pending invitations, change roles and remove members
 
@@ -182,7 +144,7 @@ member`.
   purge cached emails and invitations automatically; update `apps/editor/AGENTS.md`'s
   `domain/` ports line to name `MembersRepository`.
 - **D11** (owner, 2026-12-11, grilling R1 #2a, with Opus): **Lost-response replay via
-  `sendReplayingOnce`; off `WriteHoldProvider`.** Replay all five `STY-113` writes once
+  `sendReplayingOnce`; off `WriteHoldProvider`.** Replay all five `STY-179` and `STY-113` writes once
   under the same `Idempotency-Key` on `AppError("network")` inside `ApiMembersRepository`
   via `sendReplayingOnce`, returning typed domain outcomes (including `"unconfirmed"` when
   replay also drops or hits 5xx — never exposing `ReplayedWrite` on the port). Record this
@@ -314,9 +276,14 @@ links` in `RoadmapNavigation`, zero Sheets-mode change). Make `STY-112` a hard
   `Members` tooltip; add one full-stack Playwright spec
   (`apps/editor/tests/e2e/full-stack/members.spec.ts`) in `cwm-aur` (as `IWAN`, unique
   `*.example` emails, clipboard permission granted, reusing `STY-112` D16's redemption
-  steps by extracting a shared full-stack helper when `STY-113` lands) proving invite →
+  steps by extracting a shared full-stack helper when `STY-179` lands) proving invite →
   copy (token absent from URL/storage/console) → `otherPage` redeem → read-only directory
   → role change → remove, plus create → reissue (`Re-invite`) → revoke.
+
+- **D19** (owner, 2026-12-12, sizing split): `STY-178` takes S1 and the directory.
+  `STY-179` takes S2, reissue, lists and the redemption helper. Keep revoke/dismiss and
+  member changes together here for S3. Each increment covers its own S4 states and D18
+  checks; finish the combined journeys here.
 
 ## Starting point
 

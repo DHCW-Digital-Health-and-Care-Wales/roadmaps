@@ -1,11 +1,10 @@
 # STY-112: Editor invitation acceptance and redemption flow
 
-- **Status**: Proposed — grilled across R1 with Opus (D9–D16); ready to
-  implement (hard-depends on `STY-110`)
+- **Status**: Proposed
 - **Type**: Feature
 - **Area**: Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E
 - **Epic**: [EPC-025-tenant-members-and-invitations](README.md)
-- **Depends on**: STY-109 (hard, Done), STY-110 (hard),
+- **Depends on**: STY-109 (hard, Done), STY-110 (hard), STY-172 (hard), STY-173 (hard),
   `invitation-acceptance-ux-analysis` (`ux-prototypes` pass, hard — UX settled before
   grilling to `Proposed`; D4)
 - **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-010, ADR-018 §Getting in
@@ -122,7 +121,7 @@ roadmaps, including unpublished roadmaps."` and matching Welsh in `cy.ts:299`) o
 - **D8** (owner, 2026-12-10, `STY-110` grilling R1 #3a, #4a, R2 #4a, with Opus; settles
   Prototype 1 #5–#7; amended in D9–D10): `POST /api/v1/invitations/lookup` returns
   `invitedByKind` (`"person" | "platform_job"`), `invitedByDisplayName` (`string | null`)
-  and `role: { name, systemKey }` (omitting `role.id` per `STY-110` S2); `STY-112` sends
+  and `role: { name, systemKey }` (omitting `role.id` per `STY-172` S2); `STY-112` sends
   `returnPath: "/<tenantSlug>/roadmaps"` (amended in D9 to `"/<tenantSlug>/"`) from
   lookup when starting `purpose="redeem"`; and callback refusals redirect to
   `/#/sign-in?error=<code>` with `invitation_unavailable` (and `person_disabled` /
@@ -137,7 +136,7 @@ roadmaps, including unpublished roadmaps."` and matching Welsh in `cy.ts:299`) o
   never return to a stripped tokenless invitation URL.
 - **D10** (owner, 2026-12-11, grilling R1 #2a, with Opus; reconciles `STY-110` D10;
   settles Prototype 1 #8): **Redemption OIDC cancel/failure callback codes.** When
-  `consumed.purpose == "redeem"` at the OIDC callback, `STY-110` redirects cancel to
+  `consumed.purpose == "redeem"` at the OIDC callback, `STY-173` redirects cancel to
   `/#/sign-in?error=invitation_sign_in_cancelled` and provider/OIDC failure to
   `/#/sign-in?error=invitation_sign_in_failed` (pre-match failures remain `sign_in_failed`).
   `SignInPage` renders both codes with the shared calm **"Open your invitation link
@@ -240,6 +239,10 @@ settledAuthState` so the token-bearing URL never becomes the resolved location a
     `tsr-scroll-restoration-v1_3`), `localStorage` and console, and landing in
     `/#/cwm-aur/` with the new member's name and organisation in the Account menu.
 
+- **D17** (owner, 2026-12-12, sizing split): Keep S1–S3 together. `STY-171` supplies
+  providers and the mock picker, `STY-110` creates the test invitation, `STY-172` previews
+  it and `STY-173` completes redemption. Retention is independent.
+
 ## Starting point
 
 - Audited at `df9bfee6` (2026-12-11):
@@ -269,5 +272,5 @@ settledAuthState` so the token-bearing URL never becomes the resolved location a
 - Joining a second tenant and multi-tenant landing in the UI:
   [EPC-030](../EPC-030-multi-tenant-organisation-switching-and-onboarding-ux/README.md)
   (D2).
-- Creating and revoking invitations (`STY-113`).
+- Creating and revoking invitations (`STY-179`, `STY-113`).
 - Asking for access without an invitation (`STY-094`).

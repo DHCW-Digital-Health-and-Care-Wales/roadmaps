@@ -1,42 +1,29 @@
-# STY-110: Invitation create, list, revoke, lookup and OIDC redemption API
+# STY-110: Tenant invitation administration API
 
-- **Status**: Proposed — grilled across R1–R3 with Opus (D7–D16); ready to implement
+- **Status**: Proposed
 - **Type**: Feature
 - **Area**: API + Infrastructure
 - **Epic**: [EPC-025-tenant-members-and-invitations](README.md)
-- **Depends on**: STY-093 (hard, Done — seeder harness extended with invitation factories),
-  STY-102 (hard, Done — threat model written first, ADR-018 _EPC-024 amendments_),
-  STY-104 (soft — platform-issued invitation lookup/redemption tested via `STY-093`
-  factories; `STY-104` alone stays a production switch-over prerequisite; D6), STY-106
-  (hard, Done)
+- **Depends on**: STY-093 (hard), STY-102 (hard), STY-106 (hard), STY-171 (hard), STY-104 (soft, D6)
 - **Binding ADRs**: ADR-015 §People, access and permissions, §History, §ADR-018 and
   ADR-019 amendments; ADR-017 §Errors, §The contract with the editor; ADR-018 §Getting
   in, §Records and retention; ADR-019 §What members and assigned leads may do,
-  §Enforcement
-- **Suggested model**: Opus — atomic definer-function redemption, hash-only token
-  handling, cross-tenant security and access change sets
+  §Enforcement; ADR-020 §STY-110 amendments
+- **Suggested model**: Opus — provider, identity and invitation contracts
+- **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
-Adds the invitation API so Tenant Admins (`members:manage`) can create invitations
-(receiving the one-time token once), list pending and 30-day expired unredeemed rows,
-reissue pending or expired rows atomically, and revoke unredeemed rows — and so invited
-colleagues (Admin- or `STY-104`-issued) can preview and redeem invitations through OIDC
-(`purpose=redeem`). Redemption verifies the email in the definer, consumes the token
-atomically, creates or reuses the person and identity, adds the membership and records an
-access change set. Also exposes per-provider allowed email domains on `/auth/providers`,
-adds `roadmaps-purge-invitations`, and adds `*.example` invited-email sign-in to the mock
-OIDC picker.
+Tenant Admins create, list, revoke and atomically reissue invitations. Only the
+initial response carries the token. Platform-issued invitations remain protected.
 
 ## Scope
 
-API routes, services, repositories and definer functions for invitation lookup (by token
-hash), atomic redemption (`purpose=redeem` in OIDC start + callback), tenant-admin
-create/list/revoke/reissue, `/auth/providers` allowed email domains (updating
-`api-auth-client.ts`), `roadmaps-purge-invitations` CLI on `STY-106`'s shared runner,
-mock OIDC `*.example` invited-email picker support, seeder factories (`STY-093`),
-OpenAPI and `packages/api-types` regeneration, and `api-error.ts` mappings. No editor
-screens yet (`STY-112`, `STY-113`).
+Own the shared valid-pending rule, invitation factories, expiry window, domain checks,
+cap, invalidated-inviter cleanup, replay and shared post-lock caller check. Prove the
+administration routes and token hygiene, including reissue, under D8–D9, D11 and
+D13–D15. Regenerate OpenAPI and API types, cover route policy and isolation, and
+update the relevant threat-model evidence.
 
 ## Acceptance criteria
 
@@ -57,44 +44,6 @@ redeemed
 **And** callers without `members:manage` receive 403; non-members receive 404 (proved by
 the generated role-by-route matrix and cross-tenant sweep)
 
-### S2: Invitation lookup previews tenant and inviter without revealing status details
-
-**Given** a raw invitation token posted in a JSON body (never in a URL query string,
-keeping it out of request logs)
-**When** the editor calls the public lookup endpoint
-**Then** for a valid, pending, unexpired invitation whose tenant, roles and inviter's
-`members:manage` right (or platform issuer) still hold, it returns the tenant's name,
-the inviter's display name (or platform label), the offered role names, provider and
-expiry — never the invited email address or internal IDs beyond what redemption needs
-**And** for an unknown, redeemed, revoked, expired or invalidated token, it refuses with
-one uniform error code (`invitation.unavailable`)
-
-### S3: Atomic OIDC redemption binds verified email and consumes the token once
-
-**Given** an accepted invitation submitted to `POST /api/v1/auth/sign-in` with
-`purpose=redeem`
-**When** the user completes the OIDC callback for the provider the invitation names
-**Then** the API verifies the provider's verified email matches the invited address
-case-folded, ignores any pre-existing session cookie, and invokes the dedicated redemption
-definer function which locks the invitation row, re-checks expiry/revocation/inviter
-authority/tenant/roles, consumes the token atomically, creates the person and identity
-(or reuses the existing person if that `(issuer, subject)` already exists), creates the
-membership and role rows, records the access change set (and `platform_audit_log` if a
-person was created), and starts a fresh session
-**And** concurrent or repeated redemptions of the same token succeed at most once; an
-unavailable or invalidated invitation (redeemed, revoked, expired, inviter lost
-`members:manage`, tenant or role gone), wrong provider or disabled person writes nothing
-and refuses with one uniform code (`invitation.unavailable`), and a verified-email
-mismatch likewise writes nothing, leaves the invitation redeemable, never leaks the
-expected email address, and refuses with the code chosen in Q3
-
-### S4: Retention purge CLI removes spent and expired invitations after 90 days
-
-**Given** invitations redeemed, revoked or expired more than 90 days ago
-**When** the retention purge CLI runs
-**Then** it purges them through the dedicated definer function while leaving recent and
-active invitations untouched
-
 ## Decisions
 
 - **D1** (owner, 2026-11-26, STY-102 review follow-up #5 / `STY-102` D17; proposed by
@@ -107,7 +56,7 @@ active invitations untouched
   `invitations` exists from `STY-103` (`NOT NULL role_id`), so create takes `roleId`
   (refusing `'local_mock'` outside local/test) and lookup/redemption carry one role +
   bilingual `nameEn`/`nameCy`. Lookup, redemption and 90-day purge definers (`DELETE`
-  exempt from access triggers; `email` omitted from `change_summaries`) live here; Q1 stays open.
+  exempt from access triggers; `email` omitted from `change_summaries`) move to `STY-172`–`STY-174` (D17); D9 settles Q1.
 - **D3** (owner, 2026-11-27, `STY-093` grilling R1 #1a, R2 #5a): `STY-093` already seeds
   baseline pending, revoked and expired `invitations` (hash-only in PostgreSQL,
   deterministic local raw test token(s) printed to stdout); `STY-110` reuses and extends
@@ -115,8 +64,8 @@ active invitations untouched
   pending-email rule).
 - **D4** (owner, 2026-11-27, `STY-106` D14–D15): `STY-106` creates `sign_in_transactions`
   with `purpose = 'redeem'` and `invitation_id` columns/constraints already in place, so
-  `STY-110` wires `purpose=redeem` without altering `sign_in_transactions`. For S4,
-  `STY-110` adds a dedicated `roadmaps-purge-invitations` console script sharing `STY-106`'s
+  `STY-173` wires `purpose=redeem` without altering `sign_in_transactions`. For S4,
+  `STY-174` adds a dedicated `roadmaps-purge-invitations` console script sharing `STY-106`'s
   thin retention-purge runner module (under `ROADMAPS_PURGE_DATABASE_URL` / `roadmaps_purge`).
 - **D5** (owner, 2026-11-30, `STY-116` D4 / `ADR-017` _STY-116 amendments_; refines D2):
   bilingual tenant names on the wire use `LocalisedTextResponse` (`{ en, cy }`, `cy`
@@ -336,12 +285,17 @@ invitedByKind, invitedByDisplayName, role: { name, systemKey }, provider, expire
   `invalid_transaction`) as `sign_in_failed`; and align D10's editor `returnPath` example
   with the editor's live `/$tenantSlug/` route (`"/<tenantSlug>/"`).
 
+- **D17** (owner, 2026-12-12, sizing split): Keep S1 and atomic reissue here. `STY-171`
+  takes provider domains and the mock picker, `STY-172` S2 lookup, `STY-173` S3 redemption
+  and `STY-174` S4 retention. D1–D16 remain the shared contract; each migration grants
+  only what its operation needs.
+
 ## Starting point
 
 - Audited at `83759916` (2026-12-10):
   - `roadmaps_auth_definer` currently holds no grants/policies on `invitations` or
     `platform_audit_log`, and holds `SELECT`/`UPDATE` (no `INSERT`) on `people` and
-    `identities` and no grants on `memberships`; `STY-110`'s migration adds the minimal
+    `identities` and no grants on `memberships`; `STY-172`–`STY-174` add the minimal
     grants and `TO roadmaps_auth_definer` RLS policies needed for lookup, atomic
     redemption and 90-day purge (D14).
   - `public.create_sign_in_transaction` (`0003_sign_in_and_sessions.sql`) currently refuses
@@ -359,6 +313,6 @@ invitedByKind, invitedByDisplayName, role: { name, systemKey }, provider, expire
 ## Out of scope
 
 - Editor invitation acceptance page (`STY-112`) and Admin invitations management UI
-  (`STY-113`).
+  (`STY-179`, `STY-113`).
 - Sending invitation emails from the API (deferred; ADR-018 Option 8).
 - Uninvited access requests (`STY-094`).

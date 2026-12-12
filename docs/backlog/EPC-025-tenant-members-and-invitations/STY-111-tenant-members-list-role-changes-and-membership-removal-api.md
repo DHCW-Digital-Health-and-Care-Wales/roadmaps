@@ -1,54 +1,32 @@
-# STY-111: Tenant members list, role changes and membership removal API
+# STY-111: Change roles and end tenant memberships
 
-- **Status**: Proposed — grilled across R1–R2 with Opus (D5–D11); selectable once
-  `STY-166` is Done
+- **Status**: Proposed
 - **Type**: Feature
 - **Area**: API + Infrastructure
 - **Epic**: [EPC-025-tenant-members-and-invitations](README.md)
-- **Depends on**: STY-105 (hard, Done), STY-106 (hard, Done), STY-127 (hard, Done),
-  STY-166 (hard — cross-person scratch deletion on membership end and on role demotions
-  off edit rights; D2, D4)
+- **Depends on**: STY-110 (hard), STY-166 (hard), STY-175 (hard), STY-176 (hard)
 - **Binding ADRs**: ADR-015 §People, access and permissions, §History, §STY-103, §STY-127
   and STY-128, §STY-166 amendments; ADR-017 §Errors, §The contract with the editor,
   §STY-116, §STY-128, §STY-130 and STY-132 amendments; ADR-019 §The catalogue and the
   shipped roles, §What members and assigned leads may do, §Keeping access current,
   §Enforcement, §STY-111 / STY-167 amendments
-- **Suggested model**: Opus — permission-scoped projection, concurrency-safe last-admin
-  lock and access change sets
+- **Suggested model**: Opus — permission boundaries and member privacy
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
-Adds the tenant member and role management API endpoints: listing the tenant's roles for
-`members:manage` pickers, listing active tenant members (returning `personId`,
-`displayName` and `role` to every member, plus `management` — emails, last sign-in and
-disabled flag — only to `members:manage`, per ADR-019 Option 9), updating a member's role,
-and ending a membership. Writes run under the tenant's `'access'` scope lock with a
-post-lock caller check, idempotency, the enabled-only last-admin guard (`member.last_admin`),
-and atomic cleanup of active roadmap assignments, unexpired pending invitations and
-uneditable scratches (`STY-166`). No editor screens yet (`STY-113`).
+Tenant Admins can change a role or end a membership without removing the last enabled
+Admin. Access changes take effect on the next request.
 
 ## Scope
 
-API routes, services and repositories under `apps/api/src/roadmaps_api/`, OpenAPI and
-`packages/api-types` regeneration, `api-error.ts` mappings, integration +
-role-by-route matrix + cross-tenant sweep + concurrency tests, and updating
-`docs/analysis/identity-threat-model.md` (`TM-22`, `TM-45`, `TM-46`, `TM-47` with
-delivered test proofs, promoting rows whose controls are complete). No editor screens yet
-(`STY-113`).
+Reuse STY-176’s roles list and STY-110’s caller re-check. Keep PATCH and DELETE,
+self-management, last-Admin races, assignment endings, invitation revocation and
+state-checked scratch cleanup together. Prove atomicity on PostgreSQL and update
+TM-22, TM-45–TM-47. Regenerate OpenAPI and API types, cover route policy and
+isolation, and update the relevant threat-model evidence.
 
 ## Acceptance criteria
-
-### S1: Every member sees member names and roles; only `members:manage` sees emails and last sign-in
-
-**Given** a tenant with Admins, Product Leads and Viewers
-**When** a Product Lead or Viewer calls `GET /api/v1/tenants/{tenantSlug}/members`
-**Then** the response returns each active member's ID, display name and roles — with no
-email address or last sign-in timestamp
-**And** when a Tenant Admin holding `members:manage` calls the same endpoint, the
-response also includes each member's identity email address(es) and latest sign-in
-timestamp (plus last access-review confirmation date once `STY-114` adds it)
-**And** non-members receive 404
 
 ### S2: Tenant Admins list available roles and update a member's roles as an access change set
 
@@ -189,6 +167,10 @@ roadmap_assignments` (on `DELETE` or leaving `roadmaps:edit`) → revoke unexpir
   `delete_person_uneditable_scratches` as its own SQL statement (called on every
   non-no-op `PATCH` and every `DELETE`, returning `0` when nothing is uneditable per
   `STY-166` D7) → `sign_off_access_change_set`.
+
+- **D12** (owner, 2026-12-12, sizing split): `STY-176` takes S1 and both reads. S2 stays
+  here verbatim because it also requires a role change. Reuse the roles list, complete
+  S2–S3 and depend on `STY-175` for the race guards.
 
 ## Starting point
 

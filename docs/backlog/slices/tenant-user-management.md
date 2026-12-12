@@ -4,12 +4,7 @@
   roles, and assign Product Leads to roadmaps (with assigned Product Leads able to add
   co-leads and unassign themselves, and every member able to see who leads each roadmap),
   with cohesive editor UX and atomic cleanup of ending access and scratches.
-- **Status**: Active — path, story skeleton, epic-order bypasses (owner, 2026-12-09) and
-  both UX prototypes (`STY-112` D6, `STY-113` D6, `STY-168` D3–D4, `STY-169` D2–D3)
-  settled; all eight slice stories — the API backbone (`STY-110` `D7`–`D16`, `STY-166`
-  `D2`–`D7`, `STY-111` `D5`–`D11`, `STY-167` `D5`–`D11`) and the four editor UI stories
-  (`STY-112` `D9`–`D16`, `STY-113` `D10`–`D18`, `STY-168` `D5`–`D12`, `STY-169` `D6`–`D12`)
-  — are `Proposed` and ready to deliver in order
+- **Status**: Active — both prototypes settled; 20 Proposed stories (owner, 2026-12-12).
 - **Spans**:
   [EPC-025](../EPC-025-tenant-members-and-invitations/README.md),
   [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
@@ -50,39 +45,11 @@
 
 ## Path
 
-Work proceeds in three stages, delivering **one story at a time** once the UX prototypes
-are settled and each story is grilled separately:
-
-1. **UX prototype passes (prerequisite analyses in separate threads, tied directly to the
-   delivering stories)**:
-   - **Prototype 1 (`invitation-acceptance-ux-analysis`)**: tied to `STY-112` (header-only
-     gate shell: fragment preview, accept & sign in, already-signed-in notice,
-     unavailable/mismatch states).
-   - **Prototype 2 (`members-and-assignments-ux-analysis`)**: tied to `STY-113`, `STY-168`
-     and `STY-169` together (one shared sample world across `Members` and `Roadmap detail`,
-     separating _Assigned lead_ from free-text public _Product lead_, quiet `!canEdit`
-     read-only cue, newly-joined Product Lead "not leading any roadmaps yet → Assign" cue,
-     and unassign confirmation noting unpublished changes (`STY-168` D4, `STY-169` D6)).
-2. **API backbone first**: `STY-110` (`Proposed` — Invitations API) and `STY-166`
-   (`Proposed` — cross-person scratch deletion definer, state-checked routines for
-   membership end, all role demotions and unassignment, `role_id`-checked `FOR SHARE` race
-   guards across roadmap edit/publish routes + `POST /roadmaps`, and
-   `ADR-015`/`ADR-017`/`TM-55` amendments; follow-up `CHO-101` for `'lists'` writes), then
-   `STY-111` (`Proposed` — Members API, calling `STY-166` on every effective role change
-   and membership removal, soft-ending active assignments on removal or leaving
-   `roadmaps:edit`, revoking unexpired pending invitations on removal or a `PATCH` whose
-   new role lacks `members:manage`, with shared post-lock caller re-check) and
-   `STY-167` (`Proposed` — Roadmap assignments API, technically independent of `STY-111`,
-   needing `STY-166` alone, leaving `GET /roadmaps` unchanged via one snapshot-consistent
-   tenant-wide assignments read with `assignableMembers` and bodyless
-   `PUT`/`DELETE …/assignments/{personId}`).
-3. **Editor UI**: `STY-112` (invitation acceptance, after `STY-110` + Prototype 1),
-   `STY-113` (Members & invitations, after `STY-110`, `STY-111`, `STY-112` + Prototype 2),
-   `STY-168`
-   (Roadmap detail assignments, co-lead/self-unassign, quiet read-only cue & `GLOSSARY.md`,
-   after `STY-167` + Prototype 2), and `STY-169` (Members-page roadmap assignments, after
-   `STY-112`, `STY-113`, `STY-168` + Prototype 2; kept separate under Design `1B` per
-   `STY-169` D2 / `STY-168` D3).
+Deliver one story at a time in the order below. The owner approved splitting seven
+of the eight grilled stories on 2026-12-12 to keep delivery and whole-diff review
+manageable. `STY-112` keeps token handling and acceptance together. Both prototypes
+are settled: `invitation-acceptance-ux-analysis` (`STY-112` D6) and
+`members-and-assignments-ux-analysis` (`STY-113` D6, `STY-168` D3–D4, `STY-169` D2–D3).
 
 API stories follow
 [EPC-024's](../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) and
@@ -91,25 +58,35 @@ editor stories follow
 [EPC-027's delivery notes](../EPC-027-editor-roadmap-editing-on-the-api/delivery-notes.md)
 and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 
-| Step | Epic                                                                                                                              | Story                                                                                                                                                                                                                                                                                                                                                       | Scope to cover                                                                                                                                                                                                                                                                                                                                                                                              |
-| ---- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P1   | [EPC-025](../EPC-025-tenant-members-and-invitations/README.md)                                                                    | Prototype 1 → [STY-112](../EPC-025-tenant-members-and-invitations/STY-112-editor-invitation-acceptance-and-redemption-flow.md)                                                                                                                                                                                                                              | `ux-prototypes` analysis (`invitation-acceptance-ux-analysis`) for `STY-112`                                                                                                                                                                                                                                                                                                                                |
-| P2   | [EPC-025](../EPC-025-tenant-members-and-invitations/README.md), [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | Prototype 2 → [STY-113](../EPC-025-tenant-members-and-invitations/STY-113-editor-members-and-invitations-management.md), [STY-168](../EPC-027-editor-roadmap-editing-on-the-api/STY-168-editor-roadmap-detail-assignments-and-read-only-cue.md), [STY-169](../EPC-027-editor-roadmap-editing-on-the-api/STY-169-editor-members-page-roadmap-assignments.md) | Combined `ux-prototypes` analysis (`members-and-assignments-ux-analysis`) for `Members` and `Roadmap detail`                                                                                                                                                                                                                                                                                                |
-| 1    | [EPC-025](../EPC-025-tenant-members-and-invitations/README.md)                                                                    | [STY-110](../EPC-025-tenant-members-and-invitations/STY-110-invitation-create-list-revoke-lookup-and-oidc-redemption-api.md)                                                                                                                                                                                                                                | Invitations create, list (pending + 30-day expired), revoke, atomic reissue, lookup, `/auth/providers` domains, OIDC `purpose=redeem`, 90-day purge CLI and mock OIDC `*.example` picker (`Proposed`)                                                                                                                                                                                                       |
-| 2    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)                                                                  | [STY-166](../EPC-026-roadmaps-lists-and-versioned-api/STY-166-cross-person-scratch-deletion-and-access-change-race-guard.md)                                                                                                                                                                                                                                | `Proposed` — `roadmaps_scratch_definer`, tenant-scoped `SELECT`+`DELETE` RLS, state-checked delete routines (membership end, demotions, unassign), `FOR SHARE` guards (+ `POST /roadmaps`), `ADR-015`/`ADR-017`/`TM-55`                                                                                                                                                                                     |
-| 3    | [EPC-025](../EPC-025-tenant-members-and-invitations/README.md)                                                                    | [STY-111](../EPC-025-tenant-members-and-invitations/STY-111-tenant-members-list-role-changes-and-membership-removal-api.md)                                                                                                                                                                                                                                 | `Proposed` — roles list (`members:manage`), permission-scoped members list (`management`), role changes, membership removal with enabled-only last-admin guard, assignment/invitation/`STY-166` scratch cleanup & post-lock caller check                                                                                                                                                                    |
-| 4    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)                                                                  | [STY-167](../EPC-026-roadmaps-lists-and-versioned-api/STY-167-roadmap-assignments-api.md)                                                                                                                                                                                                                                                                   | `Proposed` — snapshot-consistent tenant-wide active assignments & `assignableMembers` read, bodyless `PUT`/`DELETE …/assignments/{personId}` (`200 { status: "ok" }`, `roadmaps FOR SHARE`, convergent no-ops) and `STY-166` scratch cleanup                                                                                                                                                                |
-| 5    | [EPC-025](../EPC-025-tenant-members-and-invitations/README.md)                                                                    | [STY-112](../EPC-025-tenant-members-and-invitations/STY-112-editor-invitation-acceptance-and-redemption-flow.md)                                                                                                                                                                                                                                            | `Proposed` — editor fragment-token extraction (first load & pre-`await` in-app strip), preview + provider gating, `purpose=redeem` sign-in (`returnPath: "/<tenantSlug>/"`), already-signed-in notice, pending-edit discard, shared wrapping `ProviderButton`, error/cancel states and E2E (Prototype 1)                                                                                                    |
-| 6    | [EPC-025](../EPC-025-tenant-members-and-invitations/README.md)                                                                    | [STY-113](../EPC-025-tenant-members-and-invitations/STY-113-editor-members-and-invitations-management.md)                                                                                                                                                                                                                                                   | `Proposed` — `MembersRepository` port/adapter (`sendReplayingOnce`, off `WriteHold`), `/$tenantSlug/members` page & API-only sidebar link, invite + shared link helper (`gcTime: 0`) + English-default optional bilingual message, pending/expired reissue/revoke/dismiss, role change/removal + sole-Admin guard, self-removal `AuthNotice` and E2E (Prototype 2)                                          |
-| 7    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)                                                                 | [STY-168](../EPC-027-editor-roadmap-editing-on-the-api/STY-168-editor-roadmap-detail-assignments-and-read-only-cue.md)                                                                                                                                                                                                                                      | `Proposed` — `RoadmapAssignmentsRepository` (`Roadmap`-typed, `sendReplayingOnce`, off `WriteHold`), shared `features/assignments/` hooks, `RoadmapDetailPage` row + `More` + side panel (always-placeholder `<NativeSelect>`), self-unassign & uniform mid-edit `403` recovery, role-aware cue, `"Public product lead"` rename, glossary & E2E (Prototype 2)                                               |
-| 8    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)                                                                 | [STY-169](../EPC-027-editor-roadmap-editing-on-the-api/STY-169-editor-members-page-roadmap-assignments.md)                                                                                                                                                                                                                                                  | `Proposed` — `Members`-page `Assigned roadmaps` column & phone cards (plain links, `"Show all N"` after 3, Admin-only 0-roadmap cue), `Manage member` family-grouped checklist (`>= 8` filter + bounded scroll, live role transitions, self-demotion guard), intent-toggle sequential `Save changes` + direct-unassign confirmation, `STY-113` cache invalidation & full-stack onboarding E2E (Prototype 2) |
+| Step | Epic                                                              | Story                                                                                                                        | Scope to cover                                            |
+| ---- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| 1    | [EPC-025](../EPC-025-tenant-members-and-invitations/README.md)    | [STY-171](../EPC-025-tenant-members-and-invitations/STY-171-provider-domains-and-invited-test-accounts.md)                   | Enabled sign-in providers and invited test accounts       |
+| 2    | [EPC-025](../EPC-025-tenant-members-and-invitations/README.md)    | [STY-110](../EPC-025-tenant-members-and-invitations/STY-110-invitation-create-list-revoke-lookup-and-oidc-redemption-api.md) | Tenant invitation administration API                      |
+| 3    | [EPC-025](../EPC-025-tenant-members-and-invitations/README.md)    | [STY-172](../EPC-025-tenant-members-and-invitations/STY-172-public-invitation-lookup.md)                                     | Preview an invitation without redeeming it                |
+| 4    | [EPC-025](../EPC-025-tenant-members-and-invitations/README.md)    | [STY-173](../EPC-025-tenant-members-and-invitations/STY-173-atomic-oidc-invitation-redemption.md)                            | Redeem an invitation through OIDC                         |
+| 5    | [EPC-025](../EPC-025-tenant-members-and-invitations/README.md)    | [STY-174](../EPC-025-tenant-members-and-invitations/STY-174-purge-spent-and-expired-invitations.md)                          | Purge spent and expired invitations after 90 days         |
+| 6    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-166](../EPC-026-roadmaps-lists-and-versioned-api/STY-166-cross-person-scratch-deletion-and-access-change-race-guard.md) | Delete scratches only where edit access has ended         |
+| 7    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-175](../EPC-026-roadmaps-lists-and-versioned-api/STY-175-guard-roadmap-writes-against-access-changes.md)                | Guard roadmap writes against concurrent access changes    |
+| 8    | [EPC-025](../EPC-025-tenant-members-and-invitations/README.md)    | [STY-176](../EPC-025-tenant-members-and-invitations/STY-176-tenant-member-and-role-reads.md)                                 | Read tenant members and available roles                   |
+| 9    | [EPC-025](../EPC-025-tenant-members-and-invitations/README.md)    | [STY-111](../EPC-025-tenant-members-and-invitations/STY-111-tenant-members-list-role-changes-and-membership-removal-api.md)  | Change roles and end tenant memberships                   |
+| 10   | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-177](../EPC-026-roadmaps-lists-and-versioned-api/STY-177-roadmap-assignments-and-candidates-read.md)                    | Read roadmap assignments and eligible leads               |
+| 11   | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-167](../EPC-026-roadmaps-lists-and-versioned-api/STY-167-roadmap-assignments-api.md)                                    | Assign and unassign roadmap leads                         |
+| 12   | [EPC-025](../EPC-025-tenant-members-and-invitations/README.md)    | [STY-112](../EPC-025-tenant-members-and-invitations/STY-112-editor-invitation-acceptance-and-redemption-flow.md)             | Editor invitation acceptance and redemption flow          |
+| 13   | [EPC-025](../EPC-025-tenant-members-and-invitations/README.md)    | [STY-178](../EPC-025-tenant-members-and-invitations/STY-178-editor-members-directory.md)                                     | Open the tenant Members directory                         |
+| 14   | [EPC-025](../EPC-025-tenant-members-and-invitations/README.md)    | [STY-179](../EPC-025-tenant-members-and-invitations/STY-179-editor-invite-and-reissue.md)                                    | Invite a member and share or reissue their link           |
+| 15   | [EPC-025](../EPC-025-tenant-members-and-invitations/README.md)    | [STY-113](../EPC-025-tenant-members-and-invitations/STY-113-editor-members-and-invitations-management.md)                    | Manage members and revoke invitations                     |
+| 16   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-180](../EPC-027-editor-roadmap-editing-on-the-api/STY-180-editor-assigned-leads-and-read-only-cue.md)                   | See assigned leads and read-only status on Roadmap detail |
+| 17   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-181](../EPC-027-editor-roadmap-editing-on-the-api/STY-181-editor-mid-edit-access-loss.md)                               | Recover when roadmap access changes mid-edit              |
+| 18   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-168](../EPC-027-editor-roadmap-editing-on-the-api/STY-168-editor-roadmap-detail-assignments-and-read-only-cue.md)       | Manage assigned leads on Roadmap detail                   |
+| 19   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-182](../EPC-027-editor-roadmap-editing-on-the-api/STY-182-editor-members-assigned-roadmap-links.md)                     | See assigned roadmaps in the Members directory            |
+| 20   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-169](../EPC-027-editor-roadmap-editing-on-the-api/STY-169-editor-members-page-roadmap-assignments.md)                   | Assign roadmaps from Manage member                        |
 
 ## Bypassed by this slice
 
 - **Epic-order bypass (accepted by owner, 2026-12-09, slice grilling R1 #1a)**: skips
   [STY-104](../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md)
   (platform operator CLI — `invitations` already supports `invited_by_kind = 'platform_job'`
-  and `STY-093` seeds invitation fixtures, so `STY-110` proves platform-issued lookup and
+  and `STY-093` seeds invitation fixtures, so `STY-172` and `STY-173` prove platform-issued lookup and
   redemption without `STY-104`; `STY-104` alone stays a prerequisite of production
   switch-over),
   [STY-114](../EPC-025-tenant-members-and-invitations/STY-114-six-monthly-member-access-review.md)
@@ -129,10 +106,3 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
   - Roadmap retirement (`STY-048`), live server scratch (`GET`/`DELETE /scratch`) and
     30-day scratch expiry job (later `EPC-026`/`EPC-027` stories; `STY-166`'s
     `roadmaps_scratch_definer` leaves room for retirement and expiry routines later).
-
-## Points to settle when grilling
-
-- **UX prototypes settled**: Prototype 1 (`STY-112` D6) and Prototype 2 (`STY-113` D6,
-  `STY-168` D3–D4, `STY-169` D2–D3, keeping `STY-169` separate) are both accepted.
-- **All stories grilled**: `STY-110`, `STY-166`, `STY-111`, `STY-167`, `STY-112`,
-  `STY-113`, `STY-168` and `STY-169` are all `Proposed` and ready to deliver in sequence.

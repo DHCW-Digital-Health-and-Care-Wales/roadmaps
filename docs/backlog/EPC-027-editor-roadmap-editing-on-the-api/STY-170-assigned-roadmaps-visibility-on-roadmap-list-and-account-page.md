@@ -8,7 +8,7 @@
 - **Depends on**: STY-167 (hard), STY-168 (preferred order)
 - **Binding ADRs**: ADR-008, ADR-010, ADR-019 §What members and assigned leads may do
 - **Suggested model**: Sonnet — builds on existing `RoadmapsPage`, `AccountPage` and
-  `STY-168`'s cached assignments query
+  `STY-180`'s cached assignments query
 
 ## Summary
 
@@ -31,7 +31,7 @@ _Not acceptance criteria._
 
 - On `RoadmapsPage` in API mode (for Product Leads holding `roadmaps:edit`, not Admins who
   edit every roadmap or Viewers who edit none), provide a calm way to spot or filter to
-  roadmaps assigned to the signed-in lead (using `Roadmap.canEdit` or `STY-168`'s cached
+  roadmaps assigned to the signed-in lead (using `Roadmap.canEdit` or `STY-180`'s cached
   assignments query) while keeping peer roadmaps easy to browse (`product-lead.md` A15).
 - On `AccountPage` in API mode, list the roadmaps the signed-in Product Lead is currently
   assigned to (linked to each roadmap's detail page), with room for multi-tenant

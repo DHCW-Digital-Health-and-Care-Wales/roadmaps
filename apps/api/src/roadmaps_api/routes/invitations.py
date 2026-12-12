@@ -51,8 +51,9 @@ class CreateInvitationRequest(ApiRequestModel):
     @property
     def address(self) -> EmailAddress:
         """The email as validated: one `@`, lower-case ASCII."""
-        local, _, domain = self.email.partition("@")
-        return EmailAddress(local, domain)
+        address = parse_ascii_address(self.email)
+        assert address is not None  # noqa: S101 - `_ascii_address` admitted it
+        return address
 
 
 class _InvitationBase(ApiResponseModel):

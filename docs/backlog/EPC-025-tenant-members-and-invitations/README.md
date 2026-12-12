@@ -22,7 +22,7 @@ requests (`STY-094`) follow at the end of the epic.
 
 - [STY-114](STY-114-six-monthly-member-access-review.md) — Placeholder awaiting core
   members workflow
-- [STY-094](STY-094-ask-for-access-to-a-tenant.md) — Placeholder awaiting STY-110
+- [STY-094](STY-094-ask-for-access-to-a-tenant.md) — Placeholder awaiting STY-173
 
 ## Findings
 
@@ -91,7 +91,7 @@ Owner answers of 2026-11-25 (EPC-024 / EPC-025 decomposition):
 | STY-179 | [Invite a member and share or reissue their link](STY-179-editor-invite-and-reissue.md)                                                                            | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E           | STY-110, STY-178, Prototype 2                    |       |
 | STY-113 | [Manage members and revoke invitations](STY-113-editor-members-and-invitations-management.md)                                                                      | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E           | STY-111, STY-179, Prototype 2                    |       |
 | STY-114 | [Six-monthly member access review across the API and editor](STY-114-six-monthly-member-access-review.md)                                                          | API + Infrastructure + Features/UI + i18n (en + cy)                    | STY-111, STY-113                                 |       |
-| STY-094 | [Ask for access to a tenant](STY-094-ask-for-access-to-a-tenant.md)                                                                                                | API                                                                    | STY-110                                          |       |
+| STY-094 | [Ask for access to a tenant](STY-094-ask-for-access-to-a-tenant.md)                                                                                                | API                                                                    | STY-110, STY-173                                 |       |
 
 ## Sequencing
 

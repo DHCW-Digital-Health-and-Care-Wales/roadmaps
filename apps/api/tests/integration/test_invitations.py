@@ -45,7 +45,7 @@ from tests.support import (
     Lines,
     make_principal,
     make_settings,
-    poll_until,
+    until_a_lock_waits,
 )
 
 INVITATIONS: Final = "/api/v1/tenants/alpha/invitations"
@@ -517,11 +517,11 @@ def test_create_refuses_a_provider_not_enabled(
     assert harness.count_rows(worker_database, Invitation) == 0
 
 
-@pytest.mark.parametrize("tenant_role", [False, True])
+@pytest.mark.parametrize("other_tenants_role", [False, True], ids=["unknown", "other tenant's"])
 def test_create_refuses_a_role_the_tenant_does_not_hold(
-    send: Send, env: InvitationsFixture, *, tenant_role: bool
+    send: Send, env: InvitationsFixture, *, other_tenants_role: bool
 ) -> None:
-    role = env.beta_admin_role if tenant_role else uuid.uuid7()
+    role = env.beta_admin_role if other_tenants_role else uuid.uuid7()
 
     response = send(body=_body("role@care.example", env, role=role))
 
@@ -1019,24 +1019,11 @@ def test_a_create_queued_on_the_access_lock_meets_the_removal_committed_first(
             queued: Future[object] = pool.submit(
                 WRITES["create"], service, caller, uuid.uuid4(), uuid.uuid7()
             )
-            _until_it_waits(worker_database, queued)
+            until_a_lock_waits(
+                worker_database, queued, failure="the create never waited for the access lock"
+            )
         with pytest.raises(ApiError) as refused:
             queued.result(timeout=20.0)
 
     assert refused.value.code is ErrorCode.NOT_FOUND
     assert harness.count_rows(worker_database, Invitation) == 0
-
-
-def _until_it_waits(database: str, other: Future[object]) -> None:
-    def waiting() -> bool:
-        if other.done():
-            other.result()
-            pytest.fail("the create never waited for the access lock")
-        with harness.admin(database) as admin:
-            row = admin.execute(
-                "SELECT count(*) FROM pg_stat_activity"
-                " WHERE datname = current_database() AND wait_event_type = 'Lock'"
-            ).fetchone()
-        return row is not None and row[0] > 0
-
-    poll_until(waiting, timeout=20.0, failure="the create never waited for the access lock")

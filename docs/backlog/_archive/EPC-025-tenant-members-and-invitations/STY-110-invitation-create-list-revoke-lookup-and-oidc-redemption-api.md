@@ -311,6 +311,13 @@ invitedByKind, invitedByDisplayName, role: { name, systemKey }, provider, expire
     `uuidv7()`), matching D11; `ChangeSetRepository.summaries_for(change_set_id)` already
     reads `change_summaries` for replay lookup.
 
+## Out of scope
+
+- Editor invitation acceptance page (`STY-112`) and Admin invitations management UI
+  (`STY-179`, `STY-113`).
+- Sending invitation emails from the API (deferred; ADR-018 Option 8).
+- Uninvited access requests (`STY-094`).
+
 ## Delivery
 
 ### Departures
@@ -357,7 +364,8 @@ invitedByKind, invitedByDisplayName, role: { name, systemKey }, provider, expire
   through it.
 - **Tokens** come from `secrets.token_urlsafe(32)`: 43 URL-safe base64 characters.
   `invitations.token_hash` stores `hash_invitation_token(token)`, the SHA-256 of its
-  ASCII bytes, which `STY-172` hashes the same way.
+  ASCII bytes, which `STY-172` hashes the same way. It raises on a non-ASCII token, so
+  the lookup refuses one with its uniform answer before hashing it.
 - **Request hashes** are `{ op: "invitation.create", provider, roleId }`,
   `{ op: "invitation.revoke", invitationId }` and
   `{ op: "invitation.reissue", sourceId }`. A replay finds the invitation it added
@@ -386,10 +394,3 @@ on the missing routes and an unimplemented service. All passed once the service 
 routes landed. One departure from test-first: the replay-status test was added after
 the code, to cover a gap. Removing the revoked and redeemed branches from `_status` in a
 copy turned both its cases red.
-
-## Out of scope
-
-- Editor invitation acceptance page (`STY-112`) and Admin invitations management UI
-  (`STY-179`, `STY-113`).
-- Sending invitation emails from the API (deferred; ADR-018 Option 8).
-- Uninvited access requests (`STY-094`).

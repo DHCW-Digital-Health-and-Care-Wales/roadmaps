@@ -33,8 +33,8 @@ const BY_CODE: Record<ErrorCode, Mapping> = {
   "family.name_taken": { kind: "unknown", retryable: false },
   "family.conflict": { kind: "unknown", retryable: false },
   "tag.retired": { kind: "unknown", retryable: false },
-  // An invitation write's refusals, which the members repository reads by code (STY-110
-  // D14).
+  // An invitation write's refusals, which the editor's invitation screens will read by
+  // code (STY-110 D14).
   "invitation.already_pending": { kind: "unknown", retryable: false },
   "invitation.not_pending": { kind: "unknown", retryable: false },
   "invitation.role_not_found": { kind: "unknown", retryable: false },

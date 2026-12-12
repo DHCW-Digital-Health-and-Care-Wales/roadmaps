@@ -1,9 +1,11 @@
 """Service for a tenant's invitations: create, list, revoke and reissue (STY-110).
 
 Each write opens the tenant's `'access'` change set through `open_access_change`, which
-re-checks the caller once the lock is held (D15), then answers a replay before any other
-check. Under that lock every invitation writer is serialised, so what is checked here
-(one valid pending invitation per email, at most 100 per tenant) stays true until commit.
+re-checks the caller once the lock is held (D15). A create or reissue then answers a
+replay before any other check; a revoke answers from the invitation's stored state, which
+its replay finds revoked. Under that lock every invitation writer is serialised, so what
+is checked here (one valid pending invitation per email, at most 100 per tenant) stays
+true until commit.
 
 A token is 256 random bits, sent once in the answer that issued it and stored only as its
 SHA-256 hash (ADR-018). A replay answers `token: None`: the raw token is kept nowhere, so
@@ -14,7 +16,7 @@ finds the invitation it added through the change set's summaries and compares th
 
 import hashlib
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Annotated, Final, Literal
 from uuid import UUID
@@ -91,7 +93,7 @@ class IssuedInvitation:
     """An invitation issued, with its raw token, or `None` on a replay."""
 
     invitation: InvitationEntry
-    token: str | None
+    token: str | None = field(repr=False)
 
 
 @dataclass(frozen=True)

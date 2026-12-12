@@ -318,7 +318,7 @@ shared by all its organisations. Microsoft calls it a tenant, but it never says 
 this tool's tenants someone belongs to (ADR-018).
 _Avoid_: Tenant (for Microsoft's), Entra tenant
 
-**Invitation** _(planned)_:
+**Invitation** _(API only)_:
 An offer of a membership to one email address, made by a tenant admin (or, for a
 tenant's first admin, a platform operator), redeemed by that person signing in with the
 link; the only way into a tenant (ADR-018).

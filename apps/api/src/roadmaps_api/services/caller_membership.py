@@ -7,10 +7,11 @@ transaction, no active membership answers not found, as for any non-member, and 
 role than the one resolved answers forbidden, accepting a retryable refusal of a caller
 promoted meanwhile (STY-166 D6). Either refusal ends the transaction with nothing kept.
 
-A write already serialised with every membership change, behind the tenant's `'access'`
-scope, reads it plainly (`services/access_changes.py`); any other write holds it
-`FOR SHARE` (`hold_caller_membership`), after the roadmap it locks and before any
-assignment, list entry or scratch, in ADR-015's lock order (STY-166 D4).
+An access write, serialised with every membership change behind the tenant's
+`'access'` scope, reads it plainly (`services/access_changes.py`). Every roadmap write
+holds it `FOR SHARE` (`hold_caller_membership`), a creation included, whichever lock it
+queued on, after the roadmap it locks and before any assignment, list entry or scratch,
+in ADR-015's lock order (STY-166 D4, D5).
 """
 
 from uuid import UUID

@@ -8,22 +8,21 @@ assignments.
 This is the caller's right alone, and it takes the roadmap as given: ask only about a
 roadmap already loaded under the tenant's scope, since `roadmaps:edit-any` answers yes to
 any id without reading it. It does not look at retirement either: who holds the right
-still sees a retired roadmap (ADR-015 Option 33). A write route asks
-`refuse_unless_editable` instead, which refuses a missing or retired roadmap before it
-asks about the right (STY-141 D3), and a change to a roadmap opens its change set through
-`open_editable_change`, which asks it before the open and again under its lock, or locks it
-first through `lock_editable`, which does the same.
+still sees a retired roadmap (ADR-015 Option 33).
 
-Asked again under the lock, or by a scratch write, which takes no lock, the right is held:
-`hold_edit_right` holds the caller's membership and any assignment it rests on
-`FOR SHARE`, so an access change committed first is refused and one made after waits for
-the write, then sees what it wrote (STY-175, STY-166 D4 to D6). Every other question here
-only reads, holding nothing.
+A write takes its right through `hold_edit_right`, which refuses a missing or retired
+roadmap before it asks about the right (STY-141 D3), then holds the caller's membership
+and any assignment the right rests on `FOR SHARE` until the write ends, so an access
+change committed first is refused and one made after waits for the write, then sees what
+it wrote (STY-175, STY-166 D4 to D6). A change to a roadmap opens its change set through
+`open_editable_change`, or locks the roadmap first through `lock_editable`: each asks
+`refuse_unless_editable`, which only reads, before the lock, and holds the right under it.
+Every other question here only reads, holding nothing.
 """
 
 from dataclasses import dataclass
 from enum import Enum, auto
-from typing import Literal
+from typing import Literal, Protocol
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -73,12 +72,22 @@ class EditRights:
 
 def can_edit_roadmap(session: Session, tenant: TenantContext, roadmap_id: UUID) -> bool:
     """Whether the caller may edit the roadmap, asking for one assignment at most."""
+    assignments = RoadmapAssignmentRepository(session, tenant.tenant_id)
+    return _may_edit(tenant, roadmap_id, assignments.is_assigned)
+
+
+class _AssignmentQuestion(Protocol):
+    """Asks whether the person is actively assigned to the roadmap, and may hold the row."""
+
+    def __call__(self, *, roadmap_id: UUID, person_id: UUID) -> bool: ...
+
+
+def _may_edit(tenant: TenantContext, roadmap_id: UUID, assigned: _AssignmentQuestion) -> bool:
+    """The caller's reach, asking `assigned` about the roadmap only for `roadmaps:edit`."""
     reach = _reach(tenant)
     if reach is not _Reach.ASSIGNED:
         return reach is _Reach.EVERY
-    return RoadmapAssignmentRepository(session, tenant.tenant_id).is_assigned(
-        roadmap_id=roadmap_id, person_id=tenant.person_id
-    )
+    return assigned(roadmap_id=roadmap_id, person_id=tenant.person_id)
 
 
 def edit_rights(session: Session, tenant: TenantContext) -> EditRights:
@@ -115,12 +124,8 @@ def hold_edit_right(session: Session, tenant: TenantContext, roadmap_id: UUID) -
     """
     _refuse_unless_active(session, tenant, roadmap_id)
     hold_caller_membership(session, tenant)
-    reach = _reach(tenant)
-    if reach is _Reach.EVERY:
-        return
-    if reach is _Reach.NONE or not RoadmapAssignmentRepository(
-        session, tenant.tenant_id
-    ).hold_assignment(roadmap_id=roadmap_id, person_id=tenant.person_id):
+    assignments = RoadmapAssignmentRepository(session, tenant.tenant_id)
+    if not _may_edit(tenant, roadmap_id, assignments.hold_assignment):
         raise ApiError(ErrorCode.FORBIDDEN)
 
 

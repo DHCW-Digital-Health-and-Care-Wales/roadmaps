@@ -2,11 +2,11 @@
 
 `can_edit_roadmap` and `edit_rights` over real PostgreSQL 18 as `roadmaps_app`, each case
 asked of both, with the assignment reads each makes counted and no row locked; and
-`refuse_unless_editable`, which every roadmap write route asks first (STY-141 D3,
-STY-153), and `hold_edit_right`, which asks it again holding the caller's membership and
-assignment, in the order STY-166 D6 refuses (STY-175). What a route does with the answer
-otherwise (the hints) is its own test's; the races the hold settles,
-`test_access_change_races.py`'s.
+`hold_edit_right`, through which every roadmap write takes its right, holding the caller's
+membership and assignment, in the order STY-166 D6 refuses (STY-175), beside
+`refuse_unless_editable`, the read-only check before a roadmap's lock (STY-141 D3). What a
+route does with the answer otherwise (the hints) is its own test's; the races the hold
+settles, `test_access_change_races.py`'s.
 """
 
 import re
@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from typing import Final
 
 import pytest
-from sqlalchemy import Engine, select, update
+from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from roadmaps_api.authz import SHIPPED_ROLES, Permission, ShippedRoleKey, TenantContext
@@ -262,14 +262,7 @@ def _change_access(
                 viewer = env.roles[ShippedRoleKey.VIEWER]
                 seeding.change_membership(session, env.tenant, person_id, role_id=viewer)
             if "unassigned" in changes:
-                session.execute(
-                    update(RoadmapAssignment)
-                    .where(
-                        RoadmapAssignment.person_id == person_id,
-                        RoadmapAssignment.ended_at.is_(None),
-                    )
-                    .values(ended_at=SEED_TIME)
-                )
+                seeding.end_assignments(session, env.tenant, person_id)
         session.commit()
 
 
@@ -323,10 +316,6 @@ def test_the_hold_refuses_a_retired_roadmap_before_a_changed_role(
     assert _refusal(tenant, rights_env.retired, hold_edit_right) is ErrorCode.NOT_FOUND
 
 
-def _lock_editable(session: Session, tenant: TenantContext, roadmap_id: uuid.UUID) -> None:
-    lock_editable(session, tenant, roadmap_id)
-
-
 def _open_editable_change(session: Session, tenant: TenantContext, roadmap_id: uuid.UUID) -> None:
     open_editable_change(
         session, tenant, roadmap_id, "publish", idempotency_key=uuid.uuid4(), request_hash=bytes(32)
@@ -336,8 +325,8 @@ def _open_editable_change(session: Session, tenant: TenantContext, roadmap_id: u
 @pytest.mark.parametrize(
     ("permissions", "check", "lock", "held"),
     [
-        (LEAD, _lock_editable, ROADMAP_QUEUE, ["memberships", "roadmap_assignments"]),
-        (ADMIN, _lock_editable, ROADMAP_QUEUE, ["memberships"]),
+        (LEAD, lock_editable, ROADMAP_QUEUE, ["memberships", "roadmap_assignments"]),
+        (ADMIN, lock_editable, ROADMAP_QUEUE, ["memberships"]),
         (LEAD, _open_editable_change, ROADMAP_OPEN, ["memberships", "roadmap_assignments"]),
         (ADMIN, _open_editable_change, ROADMAP_OPEN, ["memberships"]),
     ],

@@ -233,6 +233,23 @@ def change_membership(
     )
 
 
+def end_assignments(
+    session: Session, tenant_id: UUID, person_id: UUID, *, roadmap_id: UUID | None = None
+) -> None:
+    """Ends the person's active assignments now, or only to `roadmap_id` when given.
+
+    Call inside `access_change_set`, or an access change set of the session's own.
+    """
+    where = [
+        RoadmapAssignment.tenant_id == tenant_id,
+        RoadmapAssignment.person_id == person_id,
+        RoadmapAssignment.ended_at.is_(None),
+    ]
+    if roadmap_id is not None:
+        where.append(RoadmapAssignment.roadmap_id == roadmap_id)
+    session.execute(update(RoadmapAssignment).where(*where).values(ended_at=func.now()))
+
+
 def disable_person(session: Session, person_id: UUID) -> None:
     """Disables the person now, as the platform's operator would."""
     session.execute(update(Person).where(Person.id == person_id).values(disabled_at=func.now()))

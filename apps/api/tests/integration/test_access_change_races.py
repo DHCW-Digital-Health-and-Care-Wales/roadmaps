@@ -20,11 +20,11 @@ from dataclasses import dataclass
 from typing import Final
 
 import pytest
-from sqlalchemy import Connection, Engine, create_engine, select, text, update
+from sqlalchemy import Connection, Engine, create_engine, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from roadmaps_api.authz import SHIPPED_ROLES, ShippedRoleKey, TenantContext
-from roadmaps_api.database import create_sessions, session_info
+from roadmaps_api.database import session_info
 from roadmaps_api.errors import ApiError, ErrorCode
 from roadmaps_api.localised_text import LocalisedText
 from roadmaps_api.models import (
@@ -40,7 +40,6 @@ from roadmaps_api.services.roadmap_save import PublishMode, RoadmapSaveService
 from roadmaps_api.services.roadmap_scratches import RoadmapScratchesService
 from roadmaps_api.services.roadmaps import NewRoadmap, RoadmapsService
 from tests import harness, seeding
-from tests.seeding import SEED_TIME
 from tests.support import before_first, until_a_lock_waits
 
 DELETE_UNEDITABLE: Final = text("SELECT public.delete_person_uneditable_scratches(:person_id)")
@@ -61,11 +60,6 @@ def engine(database_url: str) -> Iterator[Engine]:
     engine = create_engine(database_url, pool_size=3, max_overflow=0)
     yield engine
     engine.dispose()
-
-
-@pytest.fixture
-def sessions(engine: Engine) -> sessionmaker[Session]:
-    return create_sessions(engine)
 
 
 @dataclass(frozen=True)
@@ -134,25 +128,13 @@ def _demote(session: Session, env: RaceFixture, person: str) -> int:
     person_id = env.people[person]
     role_id = env.roles[DEMOTED_TO[person]]
     seeding.change_membership(session, env.tenant, person_id, role_id=role_id)
-    session.execute(
-        update(RoadmapAssignment)
-        .where(RoadmapAssignment.person_id == person_id, RoadmapAssignment.ended_at.is_(None))
-        .values(ended_at=SEED_TIME)
-    )
+    seeding.end_assignments(session, env.tenant, person_id)
     return session.execute(DELETE_UNEDITABLE, {"person_id": person_id}).scalar_one()
 
 
 def _unassign(session: Session, env: RaceFixture, person: str) -> int:
     person_id = env.people[person]
-    session.execute(
-        update(RoadmapAssignment)
-        .where(
-            RoadmapAssignment.roadmap_id == env.draft,
-            RoadmapAssignment.person_id == person_id,
-            RoadmapAssignment.ended_at.is_(None),
-        )
-        .values(ended_at=SEED_TIME)
-    )
+    seeding.end_assignments(session, env.tenant, person_id, roadmap_id=env.draft)
     return session.execute(
         DELETE_ROADMAP, {"roadmap_id": env.draft, "person_id": person_id}
     ).scalar_one()
@@ -426,7 +408,7 @@ def test_a_roadmap_change_queued_behind_an_access_change_is_refused_writing_noth
     assert _roadmaps(worker_database) == before
     assert _person_change_sets(worker_database, env, person) == 0
     assert _scratches(worker_database, env, person) == 0
-    assert harness.count_rows(worker_database, Publication) == 1
+    assert harness.count_rows(worker_database, Publication, Publication.ended_at.is_(None)) == 1
 
 
 def test_an_access_change_queued_behind_a_save_finds_its_scratch_gone(

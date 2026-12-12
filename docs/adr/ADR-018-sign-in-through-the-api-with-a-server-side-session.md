@@ -65,7 +65,7 @@ _Synced through: STY-110 amendments, STY-112; sections below are authoritative o
 - **Mock provider**: never admitted in any deployed environment except `dev`; one code
   path, loopback-only locally except `api.sh e2e-image` (shared netns, `127.0.0.1`
   publish) and hosted `dev` (`dev`-only image on loopback); picker admits `*.example`
-  invited emails locally and in `dev`, never real staff emails (_EPC-023_–_STY-110_).
+  invited emails locally and in `dev`, never real staff emails (_Mock provider_).
 - **Records and assurance**: logs allow-list IDs/codes/names (messages local only);
   Phase 1 cyber sign-off gates hosted deployment and real data (isolated fake-data `dev`
   excepted), Phase 2 gates hosted Entra; pen test precedes switch-over (_Assurance_).

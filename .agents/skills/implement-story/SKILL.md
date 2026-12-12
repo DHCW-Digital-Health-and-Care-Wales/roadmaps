@@ -30,9 +30,9 @@ protections or repository settings.
 
 Read root `AGENTS.md`, `docs/AGENTS.md`, then only the named epic's `README.md`
 (Stories table and sequencing) and the candidate records' top blocks (Status,
-Depends on, Binding ADRs) and acceptance criteria. Locate an epic by its folder under `docs/backlog/`, its title or a
-linked ID; ask only if several matches remain plausible. A named record
-bypasses selection, not prerequisite checks.
+Depends on, Binding ADRs) and acceptance criteria. Locate an epic by its folder
+under `docs/backlog/`, its title or a linked ID; ask only if several matches
+remain plausible. A named record bypasses selection, not prerequisite checks.
 
 Check `git status`, branch, default branch and existing local changes. Reuse the
 isolated checkout. Fetch the default branch without resetting or discarding

@@ -66,7 +66,7 @@ _Synced through: STY-166 amendments; sections below are authoritative on conflic
   replays answer `201`; `409` conflicts return server values only; named convergent no-ops
   (`PATCH`, publish/unpublish, active `POST /tags`, zero-write save) answer `200` with no
   change set; invitation create/reissue omit `email` from `request_hash` and resolve IDs
-  via `change_summaries` (_STY-128_–_STY-110_).
+  via `change_summaries`.
 - **HTTP surface**: contract routes under `/api/v1`, probes at root; editor API is
   same-origin with no CORS; keyless public bulk read `/api/v1/public/{tenantSlug}/roadmaps`
   returns natural keys (no internal UUIDv7s), `*` CORS, `max-age=300` and OGL v3.0

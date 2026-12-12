@@ -9,11 +9,11 @@ Write the sections that apply to every item (the shared review rules,
 Environment facts, Run policies, Progress log and Final report) once, to
 `<run-folder>/brief-common.md`, keeping `<ITEM>` as the placeholder. Each
 agent's brief opens by telling it to read that file first and substitute its
-item for `<ITEM>`, then gives its Task, review lanes and focus. Before each next
-agent starts, update the shared file with active learnings and prune
-completed-target hand-offs (running agents keep what they read). A learning
-later runs of the same epic need goes to `docs/backlog/<epic-slug>/delivery-notes.md`
-too, since the run folder does not outlive the run.
+item for `<ITEM>`, then gives its Task, review lanes and focus. Before the next
+agent starts, update active learnings and prune finished-target hand-offs
+(running agents keep what they read). A learning later runs of the same epic
+need goes to `docs/backlog/<epic-slug>/delivery-notes.md` too, since the run
+folder does not outlive the run.
 
 ## Lifecycle
 
@@ -45,8 +45,8 @@ branch; confirm the checkout is clean on it. Tell it to read root `AGENTS.md`
 and follow
 `.agents/skills/implement-story/SKILL.md` for the named item(s) through step 4,
 the PR opened and linked, then hand back with its handoff record current and a
-report on the implementation and reviews. Split reading lists into **Read
-first** and **Consult on demand** per root `AGENTS.md`. For UI work, require before
+report on the implementation and reviews. Split reading lists per root
+`AGENTS.md`. For UI work, require before
 screenshots at the beginning of the delivery session, before implementation
 edits, and matching after captures per
 `.agents/skills/implement-story/references/screenshots.md`. For

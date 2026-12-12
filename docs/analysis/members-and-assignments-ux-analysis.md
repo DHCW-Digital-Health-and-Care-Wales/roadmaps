@@ -87,15 +87,16 @@ below._
 - **Invitations (`2A` hybrid, `STY-110`/`112`/`113`)**: `512px` right Invite panel
   validating provider domains via `GET /api/v1/auth/providers`, single-role radios
   (`Product lead`, `Viewer`, `Admin`), duplicate refusal and active-member warning, Step 2
-  one-time link and signed ready-to-paste message (English default and `"Bilingual (Welsh
-& English)"` checkbox) with `disablePointerDismissal`; `Pending invitations` shown above
-  `Members` when `> 0` (`Re-invite`, `Revoke`, 30-day `Expired` rows, platform rows
-  without `Revoke`/`Dismiss`, retryable load error; folded into summary when `0`).
+  one-time link and signed ready-to-paste message (English default and
+  `"Bilingual (Welsh & English)"` checkbox) with `disablePointerDismissal`;
+  `Pending invitations` shown above `Members` when `> 0` (`Re-invite`, `Revoke`, 30-day
+  `Expired` rows, platform rows without `Revoke`/`Dismiss`, retryable load error; folded
+  into summary when `0`).
 - **Roadmap detail assignments & read-only cues (`3A` hybrid, `STY-168` / `ADR-019`)**:
   inline `Assigned leads` row (capped at 3 via `formatNameList`) and `Assigned leads (n)`
   in `More ▾` (`canManageLeads`), opening a `512px` right panel with immediate writes,
-  native `<select>` (`"Choose a product lead"` placeholder) and pinned `Done`; `"Public
-product lead"` label in both modes; role-aware quiet read-only cues; Admin unassign
+  native `<select>` (`"Choose a product lead"` placeholder) and pinned `Done`;
+  `"Public product lead"` label in both modes; role-aware quiet read-only cues; Admin
   (`"can no longer be published"`) vs self-unassign (`"discards them"`, last-lead notice);
   mid-edit `403` recovery via `PublishOutcomeNotice` / `PublishedStateNotice` with a
   Discard-only `PendingBar`; leaving `roadmaps:edit` soft-ends assignments in-tx.

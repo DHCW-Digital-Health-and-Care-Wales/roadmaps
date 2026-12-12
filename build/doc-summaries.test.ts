@@ -86,7 +86,6 @@ function checkTopSummarySection(
   path: string,
   sections: readonly TopSection[],
   heading: string,
-  maxLines = SUMMARY_MAX_LINES,
 ): { section: TopSection | undefined; issues: string[] } {
   const matches = sections.filter((section) => section.heading === heading)
   const issues: string[] = []
@@ -109,9 +108,9 @@ function checkTopSummarySection(
 
   if (section.bodyLines.length === 0) {
     issues.push(`${path} "## ${heading}" must not be empty.`)
-  } else if (section.bodyLines.length > maxLines) {
+  } else if (section.bodyLines.length > SUMMARY_MAX_LINES) {
     issues.push(
-      `${path} "## ${heading}" is ${String(section.bodyLines.length)} lines (max ${String(maxLines)}).`,
+      `${path} "## ${heading}" is ${String(section.bodyLines.length)} lines (max ${String(SUMMARY_MAX_LINES)}).`,
     )
   }
 
@@ -126,8 +125,13 @@ function amendmentHeadingsIn(maskedText: string): string[] {
 
 function lastDateAmendmentId(preamble: string): string | undefined {
   const dateBlock = DATE_LINE.exec(preamble)?.[1] ?? ""
-  const ids = [...dateBlock.matchAll(RECORD_ID)].map((match) => match[0])
-  return ids.at(-1)
+  const clauses = dateBlock.split(";")
+  for (let i = clauses.length - 1; i >= 0; i -= 1) {
+    const clause = clauses[i] ?? ""
+    const firstId = clause.match(RECORD_ID)?.[0]
+    if (firstId !== undefined) return firstId
+  }
+  return undefined
 }
 
 function extractSyncedThrough(firstLine: string): string | undefined {
@@ -195,11 +199,11 @@ function checkAdrSummary(path: string, markdown: string): string[] {
     return issues
   }
 
-  const syncedParts = synced
-    .split(",")
-    .map((part) => part.trim())
-    .filter(Boolean)
-  if (syncedParts[0] !== expectedHeading) {
+  const headingMatches =
+    synced === expectedHeading ||
+    (synced.startsWith(`${expectedHeading},`) &&
+      synced.slice(expectedHeading.length + 1).trim() !== "")
+  if (!headingMatches) {
     issues.push(
       `${path} "## Binding rules" is synced through "${synced}", but the latest amendment heading in "## Decision" is "${expectedHeading}": update ## Binding rules and its watermark in the same change.`,
     )
@@ -247,7 +251,7 @@ function liveBacklogReferencedAnalyses(
   for (const filename of analysisFilenames) {
     const escaped = filename.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
     const pattern = new RegExp(
-      `(?<![A-Za-z0-9_.-])${escaped}(?![A-Za-z0-9_.-])`,
+      `(?<![A-Za-z0-9_.-])${escaped}(?![A-Za-z0-9_-]|\\.[A-Za-z0-9])`,
     )
     if (pattern.test(combinedLiveProse)) {
       referenced.add(filename)
@@ -377,7 +381,7 @@ describe("ADR binding rules summaries", () => {
       "# ADR-099: Example",
       "",
       "- Status: Accepted",
-      "- Date: 2026-12-01 (amended in STY-001: x; amended in STY-002: Consequences risk)",
+      "- Date: 2026-12-01 (amended in STY-001: x; amended in STY-002: residual on STY-001)",
       "",
       "## Binding rules",
       "",
@@ -396,6 +400,26 @@ describe("ADR binding rules summaries", () => {
     expect(checkAdrSummary("ADR-099.md", staleDateAmendment)).toEqual([
       expect.stringContaining('Date line names later amendment "STY-002"'),
     ])
+
+    const commaHeading = [
+      "# ADR-099: Example",
+      "",
+      "- Status: Accepted",
+      "- Date: 2026-12-01 (amended in STY-001; STY-002; STY-003)",
+      "",
+      "## Binding rules",
+      "",
+      "_Synced through: STY-001, STY-002 amendments, STY-003; sections below are authoritative on conflict._",
+      "",
+      "- Rule one.",
+      "",
+      "## Decision",
+      "",
+      "### STY-001, STY-002 amendments",
+      "",
+      padding,
+    ].join("\n")
+    expect(checkAdrSummary("ADR-099.md", commaHeading)).toEqual([])
 
     const retiredAndMisplacedAmendment = [
       "# ADR-099: Example",
@@ -463,11 +487,17 @@ describe("settled UX analysis summaries", () => {
           "```md",
           "fenced-ux-analysis.md",
           "```",
+          "See docs/analysis/dot-ux-analysis.md.",
           "and [bar](../../analysis/bar-ux-analysis.md#outcome).",
         ].join("\n"),
-      ["foo-ux-analysis.md", "bar-ux-analysis.md", "fenced-ux-analysis.md"],
+      [
+        "foo-ux-analysis.md",
+        "bar-ux-analysis.md",
+        "dot-ux-analysis.md",
+        "fenced-ux-analysis.md",
+      ],
     )
-    expect([...refs]).toEqual(["bar-ux-analysis.md"])
+    expect([...refs]).toEqual(["bar-ux-analysis.md", "dot-ux-analysis.md"])
   })
 
   it("scans the repository's UX analyses and live backlog", () => {

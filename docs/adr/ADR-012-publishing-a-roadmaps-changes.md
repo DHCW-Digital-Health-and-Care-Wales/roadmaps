@@ -38,7 +38,7 @@ _Synced through: STY-070 amendments, CHO-005; sections below are authoritative o
   row moves for moves/reorders, and row deletions last (bottom-up; clearing the top row if
   all non-frozen rows are removed). `Last updated` changes only when asked;
   Publish/Unpublish roadmap writes `Enabled` immediately — publishing refuses if sync
-  would fail, while unpublishing is never checked (_STY-035_–_STY-070_).
+  would fail, while unpublishing is never checked (_Pending edits and publishing_).
 - **Matching and conflicts**: items match by `Item ID`, else exact position + content; a
   field conflicts only when server differs from both base and pending; any co-lead change
   to a removed item conflicts (reorder alone does not); already-deleted ID items drop

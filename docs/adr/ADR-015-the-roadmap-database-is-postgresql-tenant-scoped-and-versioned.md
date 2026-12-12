@@ -81,10 +81,11 @@ _Synced through: STY-166 amendments; sections below are authoritative on conflic
 - **Scratch and append-only history**: saves check `scratchVersion` and merge three-way
   against carried bases; `roadmaps_scratch_definer` deletes uneditable scratches under
   tenant-scoped `SELECT`/`DELETE` RLS (no `payload` read) in an open `'access'` change
-  set; history (change sets, snapshots, summaries) is append-only (commit function only,
-  redaction sole rewrite, `TRUNCATE` revoked), with commit-built snapshots
-  (`schema_version = 3` lists), live-only item-ID checks, roadmap-qualified history reads
-  and new IDs on restore conflicts.
+  set; every draft/list/access write is one attributed, idempotent change set raising
+  scope revision (none on convergent no-ops; triggers refuse writes outside it); history
+  (change sets, snapshots, summaries) is append-only (redaction sole rewrite, `TRUNCATE`
+  revoked), with commit-built snapshots (`schema_version = 3` lists), live-only item-ID
+  checks, roadmap-qualified history reads and new IDs on restore conflicts.
 - **Publication**: pins `snapshot_id` (soft-ended, never deleted); public site reads only
   via API under `roadmaps_site_reader` (restrictive published-only RLS, live list names,
   exact-slug `tenants` GUC); `roadmaps.published` frozen until `CHO-074`.

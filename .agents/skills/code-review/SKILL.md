@@ -52,11 +52,11 @@ not post, change code, merge or message other people as part of reviewing.
 4. **Apply the lenses** (general, then each area the diff reaches), labelling requirements and regression
    findings separately. The docs a diff changes, which is all of a docs-only
    one, are reviewed against `docs/AGENTS.md` (the records guide): do the
-   records agree with the code and each other, does each ADR amendment or
-   analysis Outcome keep its top summary content (not only its watermark)
-   accurate, is a status or acceptance claim true, and does each test a record,
-   PR body or commit cites as evidence exist under that name and assert what is
-   claimed? Open it: a neighbour that
+   records agree with the code and each other, does an amended ADR or settled
+   analysis keep its summary accurate (not only its watermark), is a status or
+   acceptance claim true, and does each test a record, PR body or commit cites
+   as evidence exist under that name and assert what is claimed? Open it: a
+   neighbour that
    renders or calls the same code without asserting the claim is a gap, while a
    scenario held by a shared lower-seam test plus one wiring test at the changed
    surface is covered (do not demand a duplicate per-route or E2E test). Invent

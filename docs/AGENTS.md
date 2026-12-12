@@ -87,18 +87,18 @@ the slice file, where the owner accepts it as part of grilling the slice.
 
 An analysis decides nothing. It ends with options, a recommendation and a
 _Decisions needed_ table; the decisions go to an ADR or a story, and the
-analysis gains an _Outcome_ section saying where. For a settled UX analysis
-referenced by live records, add a top `## Settled design` block (`<=30` lines)
-in the same change and update it with _Outcome_; once distilled into Decisions,
-link it on demand.
+analysis gains an _Outcome_ section saying where. When live records cite a
+settled UX analysis, add and maintain a top `## Settled design` block (`<=30`
+lines) alongside _Outcome_; once distilled into Decisions, link it on demand.
 
 A delivery run summary under `docs/analysis/delivery-runs/` follows
 `docs/analysis/delivery-runs/_template.md` instead.
 
 ## ADRs
 
-- Follow `.agents/skills/domain-modeling/ADR-FORMAT.md` for ADR shape,
-  lifecycle and amendments.
+- Follow `.agents/skills/domain-modeling/ADR-FORMAT.md` for an ADR's naming,
+  shape, status lifecycle, supersession, in-place amendment and when a
+  Proposed one may be built on.
 - Record an ADR as Accepted only on the owner's word: match each decision to an
   answer the owner gave, or to a question the owner explicitly left to the
   agent, and write the ADR from those answers only. Ask the owner about the

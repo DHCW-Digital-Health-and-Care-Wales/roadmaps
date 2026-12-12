@@ -120,6 +120,14 @@ What agents delivering or reviewing this epic's stories need, beside
   (`STY-141`), which checks, opens and checks again under the lock, or, when it reads
   under the lock before any open, as a save does, locks through `edit_rights.lock_editable`
   (`STY-148`) first.
+- **A roadmap write holds the caller's access until it commits** (`STY-175`): under the
+  roadmap's lock, `lock_editable` and `open_editable_change` ask `hold_edit_right`, which
+  holds the caller's membership and any assignment it rests on `FOR SHARE`; `PUT /scratch`
+  asks it alone and `POST /roadmaps` holds the membership (`hold_caller_membership`) after
+  its open. A test's `TenantContext` therefore carries the person's real membership
+  `role_id`, as `tests/roadmap_saves.as_caller` does, and a test hook that ends or
+  changes that membership or assignment after the hold waits on its own transaction; a
+  race against an access change follows `test_access_change_races.py`.
 - **A roadmap write already made rolls back, then reads the roadmap again** (`STY-141`):
   the no-op is checked under the lock, after `open_roadmap_change_set` moved
   `roadmaps.revision`, so a roadmap read in that transaction holds the moved revision;

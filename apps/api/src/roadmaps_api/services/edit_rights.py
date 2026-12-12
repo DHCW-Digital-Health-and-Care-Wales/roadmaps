@@ -13,6 +13,12 @@ still sees a retired roadmap (ADR-015 Option 33). A write route asks
 asks about the right (STY-141 D3), and a change to a roadmap opens its change set through
 `open_editable_change`, which asks it before the open and again under its lock, or locks it
 first through `lock_editable`, which does the same.
+
+Asked again under the lock, or by a scratch write, which takes no lock, the right is held:
+`hold_edit_right` holds the caller's membership and any assignment it rests on
+`FOR SHARE`, so an access change committed first is refused and one made after waits for
+the write, then sees what it wrote (STY-175, STY-166 D4 to D6). Every other question here
+only reads, holding nothing.
 """
 
 from dataclasses import dataclass
@@ -30,6 +36,7 @@ from roadmaps_api.repositories.change_set import (
 )
 from roadmaps_api.repositories.roadmap_assignments import RoadmapAssignmentRepository
 from roadmaps_api.repositories.roadmaps import RoadmapsRepository
+from roadmaps_api.services.caller_membership import hold_caller_membership
 
 # The changes opened on a roadmap the caller may edit: a save, a publication and an
 # unpublication (STY-141, STY-147). A creation has no roadmap to check yet, and a
@@ -92,22 +99,46 @@ def refuse_unless_editable(session: Session, tenant: TenantContext, roadmap_id: 
     learns nothing of its retirement (STY-141 D3). Checked with `is_active`, which reads
     no `Roadmap`, so a re-check under a lock never meets one the session still holds.
     """
-    if not RoadmapsRepository(session, tenant.tenant_id).is_active(roadmap_id):
-        raise ApiError(ErrorCode.NOT_FOUND)
+    _refuse_unless_active(session, tenant, roadmap_id)
     if not can_edit_roadmap(session, tenant, roadmap_id):
         raise ApiError(ErrorCode.FORBIDDEN)
+
+
+def hold_edit_right(session: Session, tenant: TenantContext, roadmap_id: UUID) -> None:
+    """As `refuse_unless_editable`, holding what the right rests on until the write ends.
+
+    A missing or retired roadmap answers `404` first. Then the caller's membership is held
+    `FOR SHARE`: none active answers `404`, another role than the one resolved `403`; and,
+    for `roadmaps:edit` without `roadmaps:edit-any`, their active assignment to the
+    roadmap, none answering `403` (STY-166 D4, D6). After any roadmap lock, before any
+    list entry or scratch, in ADR-015's lock order.
+    """
+    _refuse_unless_active(session, tenant, roadmap_id)
+    hold_caller_membership(session, tenant)
+    reach = _reach(tenant)
+    if reach is _Reach.EVERY:
+        return
+    if reach is _Reach.NONE or not RoadmapAssignmentRepository(
+        session, tenant.tenant_id
+    ).hold_assignment(roadmap_id=roadmap_id, person_id=tenant.person_id):
+        raise ApiError(ErrorCode.FORBIDDEN)
+
+
+def _refuse_unless_active(session: Session, tenant: TenantContext, roadmap_id: UUID) -> None:
+    if not RoadmapsRepository(session, tenant.tenant_id).is_active(roadmap_id):
+        raise ApiError(ErrorCode.NOT_FOUND)
 
 
 def lock_editable(session: Session, tenant: TenantContext, roadmap_id: UUID) -> None:
     """Locks an active roadmap the caller may edit, as opening its change set does.
 
-    Checked before the lock and again once it is held, as `open_editable_change` checks
-    (STY-141 S3, D3), for a write that must look at the roadmap under its lock before it
-    opens a change set, or opens none (STY-148 D4).
+    Checked before the lock, only reading, and again once it is held, holding the right,
+    as `open_editable_change` checks (STY-141 S3, D3; STY-175), for a write that must look
+    at the roadmap under its lock before it opens a change set, or opens none (STY-148 D4).
     """
     refuse_unless_editable(session, tenant, roadmap_id)
     RoadmapsRepository(session, tenant.tenant_id).lock(roadmap_id)
-    refuse_unless_editable(session, tenant, roadmap_id)
+    hold_edit_right(session, tenant, roadmap_id)
 
 
 def open_editable_change(  # noqa: PLR0913 - the change set's roadmap, kind and request
@@ -121,15 +152,16 @@ def open_editable_change(  # noqa: PLR0913 - the change set's roadmap, kind and 
 ) -> tuple[RoadmapChangeSetRepository, ChangeSetOpenResult]:
     """Opens (or replays) a change set on an active roadmap the caller may edit.
 
-    Checked before the open, so an unknown id never meets the open's refusal and a caller
-    who may not edit the roadmap neither takes its lock nor probes its keys; and again
-    once the open holds the roadmap, for a retirement or unassignment committed meanwhile,
-    which also refuses a replay (STY-141 S3, D3).
+    Checked before the open, only reading, so an unknown id never meets the open's refusal
+    and a caller who may not edit the roadmap neither takes its lock nor probes its keys;
+    and again once the open holds the roadmap, holding the right, for a retirement or an
+    access change committed meanwhile, which also refuses a replay (STY-141 S3, D3;
+    STY-175).
     """
     refuse_unless_editable(session, tenant, roadmap_id)
     change_sets = RoadmapChangeSetRepository(
         session, tenant.tenant_id, roadmap_id=roadmap_id, kind=kind
     )
     opened = change_sets.open(idempotency_key=str(idempotency_key), request_hash=request_hash)
-    refuse_unless_editable(session, tenant, roadmap_id)
+    hold_edit_right(session, tenant, roadmap_id)
     return change_sets, opened

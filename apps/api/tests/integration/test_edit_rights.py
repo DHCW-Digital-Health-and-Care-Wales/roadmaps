@@ -1,16 +1,22 @@
 """STY-137 S1: the caller's right to edit a roadmap, as ADR-019 gives it.
 
 `can_edit_roadmap` and `edit_rights` over real PostgreSQL 18 as `roadmaps_app`, each case
-asked of both, with the assignment reads each makes counted; and `refuse_unless_editable`,
-which every roadmap write route asks first (STY-141 D3, STY-153). What a route does with
-the answer otherwise (the hints) is its own test's.
+asked of both, with the assignment reads each makes counted and no row locked; and
+`refuse_unless_editable`, which every roadmap write route asks first (STY-141 D3,
+STY-153), and `hold_edit_right`, which asks it again holding the caller's membership and
+assignment, in the order STY-166 D6 refuses (STY-175). What a route does with the answer
+otherwise (the hints) is its own test's; the races the hold settles,
+`test_access_change_races.py`'s.
 """
 
+import re
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Final
 
 import pytest
-from sqlalchemy import Engine, select
+from sqlalchemy import Engine, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from roadmaps_api.authz import SHIPPED_ROLES, Permission, ShippedRoleKey, TenantContext
@@ -19,11 +25,20 @@ from roadmaps_api.models import RoadmapAssignment
 from roadmaps_api.services.edit_rights import (
     can_edit_roadmap,
     edit_rights,
+    hold_edit_right,
+    lock_editable,
+    open_editable_change,
     refuse_unless_editable,
 )
 from tests import harness, seeding
 from tests.seeding import SEED_TIME, UNKNOWN_ROADMAP
 from tests.support import statements_run
+
+# A row lock a statement takes, of any strength.
+ROW_LOCK: Final = re.compile(r"\bFOR (?:NO KEY UPDATE|UPDATE|KEY SHARE|SHARE)\b")
+# The statements that first hold a roadmap: `lock_editable`'s queue and the open.
+ROADMAP_QUEUE: Final = "pg_advisory_xact_lock"
+ROADMAP_OPEN: Final = "open_roadmap_change_set"
 
 
 @dataclass(frozen=True)
@@ -36,6 +51,8 @@ class RightsFixture:
     other_tenants_roadmap: uuid.UUID
     # A person by their assignment: to the roadmap, ended, to the other roadmap, none.
     people: dict[str, uuid.UUID]
+    # The tenant's shipped roles; every person is a member as its Product Lead.
+    roles: dict[ShippedRoleKey, uuid.UUID]
 
 
 @pytest.fixture
@@ -56,6 +73,9 @@ def rights_env(
             for name in ("assigned", "ended", "elsewhere", "unassigned")
         }
         with seeding.access_change_set(session, tenant, "assign"):
+            roles = {key: role.id for key, role in seeding.shipped_roles(session, tenant).items()}
+            for person_id in people.values():
+                seeding.membership(session, tenant, person_id, roles[ShippedRoleKey.PRODUCT_LEAD])
             for name, roadmap_id in (
                 ("assigned", roadmap),
                 ("ended", roadmap),
@@ -77,6 +97,7 @@ def rights_env(
         retired=retired,
         other_tenants_roadmap=other_tenants_roadmap,
         people=people,
+        roles=roles,
     )
 
 
@@ -86,11 +107,12 @@ def _as(
     person: str,
     permissions: frozenset[Permission],
 ) -> TenantContext:
+    """The person as resolved from their membership, `permissions` standing for its role's."""
     return TenantContext(
         tenant_id=env.tenant,
         tenant_slug="alpha",
         person_id=env.people[person],
-        role_id=uuid.uuid7(),
+        role_id=env.roles[ShippedRoleKey.PRODUCT_LEAD],
         permissions=permissions,
         _sessions=sessions,
     )
@@ -154,29 +176,38 @@ def test_both_helpers_agree_by_role_and_assignment(  # noqa: PLR0913, PLR0917
     assert (one, listed.covers(rights_env.roadmap)) == (may_edit, may_edit)
     assert (one_reads, listed_reads) == (assignment_reads, assignment_reads)
     assert listed.covers(rights_env.other_roadmap) == may_edit_other
+    # Reads stay reads: neither holds a row for the transaction (STY-166 D5).
+    assert not [each for each in statements if ROW_LOCK.search(each)]
 
 
-def _refusal(tenant: TenantContext, roadmap_id: uuid.UUID) -> ErrorCode | None:
+type Check = Callable[[Session, TenantContext, uuid.UUID], None]
+
+
+def _refusal(
+    tenant: TenantContext, roadmap_id: uuid.UUID, check: Check = refuse_unless_editable
+) -> ErrorCode | None:
     with tenant.open_session() as session:
         try:
-            refuse_unless_editable(session, tenant, roadmap_id)
+            check(session, tenant, roadmap_id)
         except ApiError as refused:
             return refused.code
     return None
 
 
+@pytest.mark.parametrize("check", [refuse_unless_editable, hold_edit_right], ids=["ask", "hold"])
 @pytest.mark.parametrize("roadmap", ["unknown", "retired", "other_tenant"])
 @pytest.mark.parametrize(
     ("permissions", "person"),
     [(ADMIN, "unassigned"), (LEAD, "assigned"), (LEAD, "unassigned"), (VIEWER, "assigned")],
     ids=["edit-any", "edit, assigned", "edit, unassigned", "viewer, assigned"],
 )
-def test_a_roadmap_not_active_here_is_refused_as_not_found_to_every_caller(
+def test_a_roadmap_not_active_here_is_refused_as_not_found_to_every_caller(  # noqa: PLR0913, PLR0917
     sessions: sessionmaker[Session],
     rights_env: RightsFixture,
     permissions: frozenset[Permission],
     person: str,
     roadmap: str,
+    check: Check,
 ) -> None:
     """Before the right is asked, so who may not edit it learns nothing of its retirement."""
     roadmap_id = {
@@ -185,23 +216,159 @@ def test_a_roadmap_not_active_here_is_refused_as_not_found_to_every_caller(
         "other_tenant": rights_env.other_tenants_roadmap,
     }[roadmap]
 
-    assert _refusal(_as(sessions, rights_env, person, permissions), roadmap_id) is (
+    assert _refusal(_as(sessions, rights_env, person, permissions), roadmap_id, check) is (
         ErrorCode.NOT_FOUND
     )
 
 
+@pytest.mark.parametrize("check", [refuse_unless_editable, hold_edit_right], ids=["ask", "hold"])
 @pytest.mark.parametrize(
     ("permissions", "person", "refusal"),
-    [(LEAD, "assigned", None), (LEAD, "unassigned", ErrorCode.FORBIDDEN)],
-    ids=["may edit", "may not edit"],
+    [
+        (LEAD, "assigned", None),
+        (ADMIN, "unassigned", None),
+        (LEAD, "unassigned", ErrorCode.FORBIDDEN),
+        (LEAD, "ended", ErrorCode.FORBIDDEN),
+        (VIEWER, "assigned", ErrorCode.FORBIDDEN),
+    ],
+    ids=["may edit", "edit-any", "may not edit", "assignment ended", "viewer, assigned"],
 )
-def test_an_active_roadmap_is_refused_as_forbidden_unless_the_caller_may_edit_it(
+def test_an_active_roadmap_is_refused_as_forbidden_unless_the_caller_may_edit_it(  # noqa: PLR0913, PLR0917
     sessions: sessionmaker[Session],
     rights_env: RightsFixture,
     permissions: frozenset[Permission],
     person: str,
     refusal: ErrorCode | None,
+    check: Check,
 ) -> None:
     tenant = _as(sessions, rights_env, person, permissions)
 
-    assert _refusal(tenant, rights_env.roadmap) is refusal
+    assert _refusal(tenant, rights_env.roadmap, check) is refusal
+
+
+# STY-175: the hold reads the caller's access as committed since they were resolved.
+
+
+def _change_access(
+    worker_database: str, env: RightsFixture, person: str, changes: tuple[str, ...]
+) -> None:
+    """Commits the changes to the person's access, after their context was resolved."""
+    person_id = env.people[person]
+    with harness.admin_session(worker_database) as session:
+        with seeding.access_change_set(session, env.tenant, "change"):
+            if "ended" in changes:
+                seeding.change_membership(session, env.tenant, person_id, ended=True)
+            if "demoted" in changes:
+                viewer = env.roles[ShippedRoleKey.VIEWER]
+                seeding.change_membership(session, env.tenant, person_id, role_id=viewer)
+            if "unassigned" in changes:
+                session.execute(
+                    update(RoadmapAssignment)
+                    .where(
+                        RoadmapAssignment.person_id == person_id,
+                        RoadmapAssignment.ended_at.is_(None),
+                    )
+                    .values(ended_at=SEED_TIME)
+                )
+        session.commit()
+
+
+@pytest.mark.parametrize(
+    ("permissions", "person", "changes", "refusal"),
+    [
+        (LEAD, "assigned", ("ended",), ErrorCode.NOT_FOUND),
+        (ADMIN, "unassigned", ("ended",), ErrorCode.NOT_FOUND),
+        (LEAD, "assigned", ("demoted",), ErrorCode.FORBIDDEN),
+        (ADMIN, "unassigned", ("demoted",), ErrorCode.FORBIDDEN),
+        (LEAD, "assigned", ("unassigned",), ErrorCode.FORBIDDEN),
+        # The membership is asked before the assignment.
+        (LEAD, "assigned", ("ended", "unassigned"), ErrorCode.NOT_FOUND),
+    ],
+    ids=[
+        "membership ended",
+        "edit-any, membership ended",
+        "role changed",
+        "edit-any, role changed",
+        "assignment ended",
+        "membership and assignment ended",
+    ],
+)
+def test_the_hold_refuses_access_ended_or_changed_since_the_caller_was_resolved(  # noqa: PLR0913, PLR0917
+    sessions: sessionmaker[Session],
+    rights_env: RightsFixture,
+    worker_database: str,
+    permissions: frozenset[Permission],
+    person: str,
+    changes: tuple[str, ...],
+    refusal: ErrorCode,
+) -> None:
+    """Ended membership `404`, then another role or an ended assignment `403` (STY-166 D6).
+
+    The resolved context still holds the role's permissions, as a request's does once the
+    tenant dependency resolved it; `refuse_unless_editable` trusts them, the hold does not.
+    """
+    tenant = _as(sessions, rights_env, person, permissions)
+    _change_access(worker_database, rights_env, person, changes)
+
+    assert _refusal(tenant, rights_env.roadmap, hold_edit_right) is refusal
+
+
+def test_the_hold_refuses_a_retired_roadmap_before_a_changed_role(
+    sessions: sessionmaker[Session], rights_env: RightsFixture, worker_database: str
+) -> None:
+    """A retired roadmap answers `404` first, whatever became of the caller (STY-166 D6)."""
+    tenant = _as(sessions, rights_env, "assigned", LEAD)
+    _change_access(worker_database, rights_env, "assigned", ("demoted",))
+
+    assert _refusal(tenant, rights_env.retired, hold_edit_right) is ErrorCode.NOT_FOUND
+
+
+def _lock_editable(session: Session, tenant: TenantContext, roadmap_id: uuid.UUID) -> None:
+    lock_editable(session, tenant, roadmap_id)
+
+
+def _open_editable_change(session: Session, tenant: TenantContext, roadmap_id: uuid.UUID) -> None:
+    open_editable_change(
+        session, tenant, roadmap_id, "publish", idempotency_key=uuid.uuid4(), request_hash=bytes(32)
+    )
+
+
+@pytest.mark.parametrize(
+    ("permissions", "check", "lock", "held"),
+    [
+        (LEAD, _lock_editable, ROADMAP_QUEUE, ["memberships", "roadmap_assignments"]),
+        (ADMIN, _lock_editable, ROADMAP_QUEUE, ["memberships"]),
+        (LEAD, _open_editable_change, ROADMAP_OPEN, ["memberships", "roadmap_assignments"]),
+        (ADMIN, _open_editable_change, ROADMAP_OPEN, ["memberships"]),
+    ],
+    ids=["lock, edit", "lock, edit-any", "open, edit", "open, edit-any"],
+)
+def test_a_write_holds_the_callers_access_only_once_it_holds_the_roadmap(  # noqa: PLR0913, PLR0917
+    engine: Engine,
+    sessions: sessionmaker[Session],
+    rights_env: RightsFixture,
+    permissions: frozenset[Permission],
+    check: Check,
+    lock: str,
+    held: list[str],
+) -> None:
+    """The check before the roadmap's lock only reads; the one under it holds, `FOR SHARE`.
+
+    In ADR-015's order: the roadmap, then the membership, then the assignment (STY-166 D4).
+    """
+    tenant = _as(sessions, rights_env, "assigned", permissions)
+
+    with tenant.open_session() as session, statements_run(engine) as statements:
+        check(session, tenant, rights_env.roadmap)
+
+    roadmap_lock = next(index for index, each in enumerate(statements) if lock in each)
+    assert not [each for each in statements[:roadmap_lock] if ROW_LOCK.search(each)]
+    holds = [each for each in statements[roadmap_lock:] if "FOR SHARE" in each]
+    assert [_table(each) for each in holds] == held
+
+
+def _table(statement: str) -> str:
+    """The table a single-table `SELECT` reads."""
+    found = re.search(r"\bFROM (\w+)", statement)
+    assert found is not None
+    return found[1]

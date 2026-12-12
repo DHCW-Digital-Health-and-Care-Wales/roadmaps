@@ -46,6 +46,24 @@ class RoadmapAssignmentRepository:
         )
         return bool(self._session.scalar(statement))
 
+    def hold_assignment(self, *, roadmap_id: UUID, person_id: UUID) -> bool:
+        """As `is_assigned`, holding the assignment `FOR SHARE` until the transaction ends.
+
+        Ending it then waits for this transaction, and one ended meanwhile reads as none
+        (STY-166 D4).
+        """
+        statement = (
+            select(RoadmapAssignment.id)
+            .where(
+                RoadmapAssignment.tenant_id == self._tenant_id,
+                RoadmapAssignment.roadmap_id == roadmap_id,
+                RoadmapAssignment.person_id == person_id,
+                RoadmapAssignment.ended_at.is_(None),
+            )
+            .with_for_update(read=True)
+        )
+        return self._session.scalars(statement).one_or_none() is not None
+
     def assigned_roadmap_ids(self, *, person_id: UUID) -> frozenset[UUID]:
         """The roadmaps the person has an active assignment to, in one query (STY-137 S1)."""
         statement = select(RoadmapAssignment.roadmap_id).where(

@@ -4,6 +4,7 @@ import {
   closeAssignedLeads,
   confirmUnassign,
   openAssignedLeads,
+  unassignLead,
 } from "./fixtures/assigned-leads"
 import { main } from "./fixtures/roadmap-journey"
 import { addRoadmapAs, openRoadmapAs } from "./fixtures/roadmaps"
@@ -45,8 +46,7 @@ test("a lead adds a co-lead, whose pending edit an Admin's unassignment leaves D
   await page.getByRole("menuitem", { name: "Sign out", exact: true }).click()
   await openRoadmapAs(page, IWAN, added)
   const panel = await openAssignedLeads(page)
-  await panel.getByRole("button", { name: "Unassign Dafydd Owen" }).click()
-  await confirmUnassign(page, "Unassign Dafydd Owen")
+  await unassignLead(page, panel, "Dafydd Owen")
   await expect(panel.getByRole("status")).toHaveText(
     "Dafydd Owen is no longer an assigned lead.",
   )

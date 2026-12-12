@@ -48,7 +48,7 @@ it("checks the session while due, again on each answer or failed read, and not o
   expect(authClient.refreshSession).toHaveBeenCalledTimes(3)
 })
 
-it("checks nothing in Sheets mode", () => {
+it("renders without an API session in Sheets mode", () => {
   const rendered = renderHookWithProviders(
     () => {
       useSessionCheck(true, 1, 0)

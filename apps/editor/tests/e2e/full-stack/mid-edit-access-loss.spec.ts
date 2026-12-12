@@ -4,16 +4,14 @@ import { expectNoAxeViolations } from "../fixtures/axe"
 import { addItem } from "../fixtures/form-dialogs"
 import { scrollsSideways } from "../fixtures/layout"
 import { useTheme } from "../fixtures/look"
-import { confirmUnassign, openAssignedLeads } from "./fixtures/assigned-leads"
+import { openAssignedLeads, unassignLead } from "./fixtures/assigned-leads"
 import { main, saveAndPublish } from "./fixtures/roadmap-journey"
 import { addRoadmapAs, openRoadmapAs } from "./fixtures/roadmaps"
 import { CARYS, IWAN, expect, test } from "./fixtures/test"
 
 /** The Admin unassigns the roadmap's one lead from its `Assigned leads` panel (STY-168). */
 async function unassign(admin: Page) {
-  const panel = await openAssignedLeads(admin)
-  await panel.getByRole("button", { name: "Unassign Carys Lewis" }).click()
-  await confirmUnassign(admin, "Unassign Carys Lewis")
+  await unassignLead(admin, await openAssignedLeads(admin), "Carys Lewis")
 }
 
 async function loseAccess(page: Page, admin: Page) {

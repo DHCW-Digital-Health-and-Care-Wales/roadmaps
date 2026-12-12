@@ -11,6 +11,7 @@ import type { RoadmapAssignmentsRepository } from "@/domain/assignments/roadmap-
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { useApiAuth } from "@/features/auth/use-api-auth"
 import { useAuth } from "@/features/auth/use-auth"
+import { useTenantPermission } from "@/features/auth/use-tenant-permission"
 import { countChanges } from "@/features/roadmaps/editing/pending-changes"
 import { usePendingChangesStore } from "@/features/roadmaps/editing/pending-changes-context"
 import type { PendingChangesStore } from "@/features/roadmaps/editing/pending-changes-store"
@@ -59,6 +60,8 @@ interface Bound {
   readonly scope: WriteStart
   /** The change ends the signed-in person's own assignment. */
   readonly self: boolean
+  /** The person may edit every roadmap in the tenant, led or not. */
+  readonly editsAny: boolean
 }
 
 interface Variables {
@@ -90,6 +93,7 @@ export function useLeadWrite(tenantSlug: string, roadmap: Roadmap) {
   const start = useWriteStart()
   const auth = useApiAuth()
   const personId = heldApiSessionOf(useAuth().state)?.personId
+  const editsAny = useTenantPermission(tenantSlug, "roadmaps:edit-any")
 
   /** Reads the tenant's assignments and roadmaps again, failed or not. */
   async function readAgain(bound: Bound) {
@@ -102,6 +106,21 @@ export function useLeadWrite(tenantSlug: string, roadmap: Roadmap) {
         queryKey: roadmapKeysFor(bound.tenantSlug).list(),
       }),
     ])
+  }
+
+  /**
+   * Takes the roadmap's editing away in the read roadmaps, as the API has just ended the
+   * assignment it came from, so the page turns view only even if the read after fails.
+   * A read that succeeds replaces it.
+   */
+  function withdrawEditing({ tenantSlug, roadmap }: Bound) {
+    client.setQueryData<Roadmap[]>(roadmapKeysFor(tenantSlug).list(), (read) =>
+      read?.map((each) =>
+        each.id === roadmap.id
+          ? { ...each, canEdit: false, canPublish: false }
+          : each,
+      ),
+    )
   }
 
   /** Checks the session, as the person's access may have changed, then reads again. */
@@ -120,10 +139,9 @@ export function useLeadWrite(tenantSlug: string, roadmap: Roadmap) {
         void readAgain(bound)
         return { kind: "assigned", name: lead.displayName }
       case "not-eligible":
-        if (!bound.scope.letGo())
-          void client.invalidateQueries({
-            queryKey: assignmentKeysFor(bound.tenantSlug),
-          })
+        void client.invalidateQueries({
+          queryKey: assignmentKeysFor(bound.tenantSlug),
+        })
         return {
           kind: "problem",
           problem: { kind: "notEligible", name: lead.displayName },
@@ -153,6 +171,7 @@ export function useLeadWrite(tenantSlug: string, roadmap: Roadmap) {
           countChanges(bound.store.getSnapshot().changes.get(id)) > 0
         bound.store.discard(id)
         bound.store.clearNotice(id)
+        if (!bound.editsAny) withdrawEditing(bound)
         await readAgain(bound)
         return { kind: "left", discarded }
       }
@@ -189,7 +208,8 @@ export function useLeadWrite(tenantSlug: string, roadmap: Roadmap) {
     bound: Bound,
     error: AppErrorKind,
   ): Promise<LeadResult> {
-    if (error === "forbidden") await recheck(bound)
+    // A refusal finding nothing may come from in front of the API, with no code (D6).
+    if (error === "forbidden" || error === "not-found") await recheck(bound)
     else void readAgain(bound)
     return { kind: "problem", problem: { kind: "failed", error } }
   }
@@ -241,6 +261,7 @@ export function useLeadWrite(tenantSlug: string, roadmap: Roadmap) {
           store,
           scope: start(),
           self: change.kind === "unassign" && change.lead.personId === personId,
+          editsAny,
         },
         onResult,
       })

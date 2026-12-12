@@ -832,6 +832,7 @@ export const en = {
       panel: {
         title: "Assigned leads",
         heading: "Who can edit this roadmap ({{total, number}})",
+        headingUncounted: "Who can edit this roadmap",
         none: "No product leads are assigned to this roadmap yet.",
         adminNote:
           "As an admin, you can edit every roadmap without being assigned.",

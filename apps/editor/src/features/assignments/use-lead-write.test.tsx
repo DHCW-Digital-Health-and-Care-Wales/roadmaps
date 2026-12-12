@@ -40,6 +40,7 @@ function setup(
   overrides: Partial<
     Pick<RoadmapAssignmentsRepository, "assignLead" | "unassignLead">
   > = {},
+  session = SESSION,
 ) {
   const { repository, assignLead, unassignLead } =
     createTestAssignmentsRepository(
@@ -52,7 +53,7 @@ function setup(
     {
       scope: () => tenant,
       authMode: "api",
-      authState: apiConnected(SESSION),
+      authState: apiConnected(session),
       assignmentsRepositoryFor: () => repository,
     },
   )
@@ -186,6 +187,38 @@ it("still says the person left when the reads after it fail (D7)", async () => {
   expect(results).toEqual([{ kind: "left", discarded: false }])
 })
 
+it("takes the roadmap's editing away once the person leaves it, even when the reads after fail (S2)", async () => {
+  const { submit, queryClient } = setup()
+  vi.spyOn(queryClient, "invalidateQueries").mockRejectedValue(
+    new AppError("network"),
+  )
+
+  await submit({ kind: "unassign", lead: ME })
+
+  expect(queryClient.getQueryData(roadmaps.list())).toEqual([
+    { ...roadmap, canEdit: false, canPublish: false },
+  ])
+})
+
+it("leaves the roadmap's editing to the read for a person who may edit every roadmap", async () => {
+  const { submit, queryClient } = setup(
+    {},
+    createTestApiSession({
+      memberships: SESSION.memberships.map((membership) => ({
+        ...membership,
+        permissions: ["roadmaps:edit", "roadmaps:edit-any"],
+      })),
+    }),
+  )
+  vi.spyOn(queryClient, "invalidateQueries").mockRejectedValue(
+    new AppError("network"),
+  )
+
+  await submit({ kind: "unassign", lead: ME })
+
+  expect(queryClient.getQueryData(roadmaps.list())).toEqual([roadmap])
+})
+
 it("keeps the pending edits when the person's own unassignment is unconfirmed, and reads both again (D6)", async () => {
   const { submit, results, store, editTitle, invalidated } = setup({
     unassignLead: () => Promise.resolve({ status: "unconfirmed" }),
@@ -251,6 +284,20 @@ it("checks the session and reads both again when refused for permission (D6)", a
   ])
   expect(invalidated(assignments)).toBe(true)
   expect(invalidated(roadmaps.list())).toBe(true)
+})
+
+it("checks the session when a refusal finding nothing carries no code (D6)", async () => {
+  const { authClient, submit, results, invalidated } = setup({
+    unassignLead: () => Promise.reject(new AppError("not-found")),
+  })
+
+  await submit({ kind: "unassign", lead: RHYS })
+
+  expect(authClient.refreshSession).toHaveBeenCalledOnce()
+  expect(results).toEqual([
+    { kind: "problem", problem: { kind: "failed", error: "not-found" } },
+  ])
+  expect(invalidated(assignments)).toBe(true)
 })
 
 it("reports any other failure by its kind", async () => {

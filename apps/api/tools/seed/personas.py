@@ -129,7 +129,8 @@ NAMED_PERSONAS: Final[tuple[PersonaSpec, ...]] = (
         memberships=((DHCW_SLUG, ShippedRoleKey.VIEWER),),
         disabled=True,
     ),
-    # Last, so no earlier persona's deterministic ids move (STY-127 D4).
+    # From here on, each appended at the end, so no earlier persona's deterministic ids
+    # move (STY-127 D4).
     PersonaSpec(
         key="cwm_aur_product_lead",
         display_name="Carys Lewis",

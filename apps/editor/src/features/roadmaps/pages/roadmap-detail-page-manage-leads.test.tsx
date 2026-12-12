@@ -9,6 +9,7 @@ import {
   ADMIN,
   assignmentsOf,
   CARYS,
+  FAILED,
   findLeadsLine,
   NIA,
   READ_ONLY,
@@ -72,7 +73,10 @@ describe("An Admin managing a roadmap's leads", () => {
         .map((option) => option.textContent),
     ).toEqual(["Choose a product lead", "Nia Williams"])
     const assign = within(panel).getByRole("button", { name: "Assign" })
-    expect(assign).toBeDisabled()
+    expect(assign).toHaveAttribute("aria-disabled", "true")
+    // A polite live region, there before the change, so its confirmation is heard.
+    const status = within(panel).getByRole("status")
+    expect(status).toBeEmptyDOMElement()
 
     await user.selectOptions(select, "Nia Williams")
     await user.click(assign)
@@ -81,9 +85,11 @@ describe("An Admin managing a roadmap's leads", () => {
       expect.objectContaining({ id: "producta" }),
       NIA.personId,
     )
-    expect(await within(panel).findByRole("status")).toHaveTextContent(
-      "Nia Williams is now an assigned lead.",
-    )
+    await waitFor(() => {
+      expect(status).toHaveTextContent("Nia Williams is now an assigned lead.")
+    })
+    // The last candidate assigned, the form gives way, and focus goes to what came of it.
+    expect(document.activeElement).toContainElement(status)
     await within(panel).findByRole("heading", {
       name: "Who can edit this roadmap (2)",
     })
@@ -199,6 +205,104 @@ describe("An Admin managing a roadmap's leads", () => {
     expect(await within(panel).findByRole("alert")).toHaveTextContent(
       "Nia Williams can no longer be assigned. The list of product leads is up to date now.",
     )
+  })
+
+  it("drops a choice another change has since assigned, assigning no one (D10)", async () => {
+    const { user, queryClient, listAssignments, assignLead } =
+      await renderLeadsPage({
+        permissions: ADMIN,
+        answers: [
+          assignmentsOf([CARYS], [CARYS, NIA, RHYS]),
+          assignmentsOf([CARYS], [CARYS, NIA, RHYS]),
+          assignmentsOf([CARYS, NIA], [CARYS, NIA, RHYS]),
+        ],
+      })
+    const panel = await openPanel(user)
+    await waitFor(() => {
+      expect(listAssignments).toHaveBeenCalledTimes(2)
+    })
+    const select = within(panel).getByRole("combobox")
+    await user.selectOptions(select, "Nia Williams")
+
+    // Another admin assigned Nia meanwhile, as the next read says.
+    await act(() => queryClient.invalidateQueries())
+    await within(panel).findByRole("heading", {
+      name: "Who can edit this roadmap (2)",
+    })
+
+    expect(select).toHaveValue("")
+    const assign = within(panel).getByRole("button", { name: "Assign" })
+    expect(assign).toHaveAttribute("aria-disabled", "true")
+    await user.click(assign)
+    expect(assignLead).not.toHaveBeenCalled()
+  })
+
+  it("says in the panel when the leads it opened with couldn't be read again, keeping them (S4)", async () => {
+    const { user } = await renderLeadsPage({
+      permissions: ADMIN,
+      answers: [assignmentsOf([CARYS], [CARYS, NIA]), ...FAILED],
+    })
+    await findLeadsLine("Assigned leads: Carys Evans")
+
+    const panel = await openPanel(user)
+
+    expect(
+      await within(panel).findByText("Couldn't load the assigned leads"),
+    ).toBeInTheDocument()
+    expect(
+      within(panel).getByRole("heading", {
+        name: "Who can edit this roadmap (1)",
+      }),
+    ).toBeInTheDocument()
+    expect(within(panel).getByText("Carys Evans")).toBeInTheDocument()
+  })
+
+  it("claims no count of leads it couldn't read (S4, D9)", async () => {
+    const { user } = await renderLeadsPage({
+      permissions: ADMIN,
+      answers: FAILED,
+    })
+    await main().findByText("Couldn't load the assigned leads")
+
+    await user.click(main().getByRole("button", { name: "More" }))
+    await user.click(
+      await screen.findByRole("menuitem", { name: /^Assigned leads/ }),
+    )
+    const panel = await screen.findByRole("dialog", { name: "Assigned leads" })
+
+    expect(
+      within(panel).getByRole("heading", { name: "Who can edit this roadmap" }),
+    ).toBeInTheDocument()
+    expect(
+      within(panel).getByText("Couldn't load the assigned leads"),
+    ).toBeInTheDocument()
+  })
+
+  it("checks the session when the roadmap or the lead is gone, saying so in the panel (D6)", async () => {
+    const { user, authClient } = await renderLeadsPage({
+      permissions: ADMIN,
+      answers: [assignmentsOf([CARYS], [CARYS])],
+      writes: {
+        unassignLead: () => Promise.resolve({ status: "not-found" }),
+      },
+    })
+    const panel = await openPanel(user)
+
+    await user.click(
+      within(panel).getByRole("button", { name: "Unassign Carys Evans" }),
+    )
+    await user.click(
+      within(await confirmQuestion()).getByRole("button", {
+        name: "Unassign Carys Evans",
+      }),
+    )
+
+    expect(await within(panel).findByRole("alert")).toHaveTextContent(
+      "That change couldn't be made",
+    )
+    expect(
+      authClient.mode === "api" && authClient.refreshSession,
+    ).toHaveBeenCalled()
   })
 
   it("checks the session after a refusal for permission, saying so in the panel (D6)", async () => {
@@ -323,7 +427,7 @@ describe("A lead managing the roadmap they lead", () => {
     ).toBeInTheDocument()
     expect(
       within(panel).getByRole("button", { name: "Add co-lead" }),
-    ).toBeDisabled()
+    ).toHaveAttribute("aria-disabled", "true")
     expect(
       within(panel).getByRole("button", { name: "Unassign myself" }),
     ).toBeInTheDocument()

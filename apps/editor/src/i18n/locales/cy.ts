@@ -782,6 +782,7 @@ export const cy = {
       panel: {
         title: "Arweinwyr penodedig",
         heading: "Pwy sy'n gallu golygu'r map trywydd hwn ({{total, number}})",
+        headingUncounted: "Pwy sy'n gallu golygu'r map trywydd hwn",
         none: "Does dim arweinwyr cynnyrch wedi'u neilltuo i'r map trywydd hwn eto.",
         adminNote:
           "Fel gweinyddwr, gallwch chi olygu pob map trywydd heb gael eich neilltuo.",

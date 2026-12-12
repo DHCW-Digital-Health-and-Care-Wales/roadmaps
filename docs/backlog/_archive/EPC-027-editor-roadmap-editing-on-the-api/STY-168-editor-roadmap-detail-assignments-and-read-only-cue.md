@@ -342,8 +342,10 @@ myself` `AlertDialog`) and Welsh 375–1024 px reflow (`read-only-roadmap.spec.t
   `unassignLead(roadmap, personId)`, returning `AssignOutcome` and `UnassignOutcome`.
   The API adapter replays a lost answer once through `settleWrite`
   (`infrastructure/roadmaps-api/settle-write.ts`), which member writes now share.
-  The editor writes nothing new to the data source: the API's assignment routes
-  (`STY-167`) are used as they are.
+  The editor now writes roadmap assignments for the first time, through the API's
+  assignment routes (`STY-167`) as they are; unassigning a lead also ends their unsaved
+  scratch on the roadmap there. The API contract, the data's format and what the
+  public site reads are unchanged.
 - `useLeadWrite(tenantSlug, roadmap)` (`features/assignments/use-lead-write.ts`) makes
   either write with its scope bound at the start, refetches the tenant's assignments and
   roadmap list, and settles a self-unassignment's pending edits. `STY-169` can drive
@@ -365,12 +367,19 @@ myself` `AlertDialog`) and Welsh 375–1024 px reflow (`read-only-roadmap.spec.t
   tests failed until `useLeadWrite` existed. They hold a self-unassignment discarding
   pending edits only once the API answers, never when it can't be confirmed, nothing
   settling after sign-out, and a tenant switch settling in the starting tenant.
+  Review found that a failed read after leaving kept the page editable. The hook now
+  takes the roadmap's editing away in the read roadmaps first, unless the person may edit
+  every roadmap; its test failed without that.
 - **S2.** The page tests cover an Admin assigning and unassigning, a lead adding a
   co-lead with no control to unassign another, and a Viewer or unassigned Product Lead
   with no Manage leads. A self-unassignment with a pending edit confirms, discards the
   edit, focuses the notice and turns the page view only. Not eligible, not found,
   forbidden, unconfirmed and expired-session answers show their messages, and the panel
-  can't close while a write is in flight.
+  can't close while a write is in flight. Review added four cases, each failing on the
+  earlier panel: a confirmation in a live region present before the write, focus kept
+  when the last candidate's form gives way, a choice another change has assigned meanwhile
+  assigning no one, and a failed re-read shown over the leads already held. A panel
+  opened before any read names no count.
 - **S2.** `full-stack/assignments.spec.ts` runs each kind of write against the real
   API. A lead adds a co-lead, whose pending edit gets a real `403` after an Admin
   unassigns them, leaving Discard alone and the named view-only cue. The last lead

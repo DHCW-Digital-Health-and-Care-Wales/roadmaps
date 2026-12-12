@@ -34,6 +34,18 @@ export async function assignLead(
   await expect(panel.getByRole("status")).toHaveText(
     `${name} is now an assigned lead.`,
   )
+  // Focus stays in the panel, even once the choice resets or the form gives way.
+  await expect(panel.locator(":focus")).toHaveCount(1)
+}
+
+/** Unassigns another lead, `name`, from the panel, confirming the question it asks. */
+export async function unassignLead(
+  page: Page,
+  panel: Locator,
+  name: string,
+): Promise<void> {
+  await panel.getByRole("button", { name: `Unassign ${name}` }).click()
+  await confirmUnassign(page, `Unassign ${name}`)
 }
 
 /** Confirms the question the panel asks before an unassignment, by its `action`. */

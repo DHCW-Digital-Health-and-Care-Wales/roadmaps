@@ -1,7 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query"
 
 import type { AuthClient } from "@/domain/auth/auth-client"
-import type { RoadmapRepository } from "@/domain/roadmap/roadmap-repository"
 import {
   currentAuthSession,
   invalidateAuthScopedQueriesOnSessionEnd,
@@ -12,6 +11,7 @@ import {
   discardOnSignOut,
   type HeldState,
 } from "@/features/roadmaps/editing/held-state"
+import type { MembersRepositoryFor } from "@/features/members/members-repository-context"
 import type { RoadmapRepositoryFor } from "@/features/roadmaps/roadmap-repository-context"
 import { createI18n, resolveLanguage, syncDocumentLanguage } from "@/i18n"
 import { createGoogleAuthClient } from "@/infrastructure/google-identity"
@@ -21,6 +21,7 @@ import {
   SHEETS_SCOPE,
 } from "@/infrastructure/google-sheets"
 import {
+  ApiMembersRepository,
   ApiRoadmapRepository,
   createApiAuthClient,
   createApiHttpClient,
@@ -36,6 +37,7 @@ type SheetsConfig = Extract<AppConfig, { dataSource: "sheets" }>
 interface DataSource {
   readonly authClient: AuthClient & { readonly dispose: () => void }
   readonly roadmapRepositoryFor: RoadmapRepositoryFor
+  readonly membersRepositoryFor: MembersRepositoryFor
 }
 
 /**
@@ -58,33 +60,56 @@ function composeSheets(
     client: createSheetsClient({ getAccessToken }),
     spreadsheetId: config.spreadsheetId,
   })
-  // One spreadsheet, whatever the scope: Sheets mode has no tenants.
-  return { authClient, roadmapRepositoryFor: () => roadmapRepository }
+  // One spreadsheet, whatever the scope: Sheets mode has no tenants, nor members.
+  return {
+    authClient,
+    roadmapRepositoryFor: () => roadmapRepository,
+    membersRepositoryFor: () => null,
+  }
 }
 
 /**
- * Each tenant's roadmap repository, made the first time its scope asks and kept, so the
- * same tenant always gives the same repository, and `null` outside any tenant (STY-117
- * D1). A repository is bound to its tenant for good: it never reads another's.
+ * Each tenant's repository made by `make`, the first time its scope asks, and kept, so
+ * the same tenant always gives the same repository, and `null` outside any tenant
+ * (STY-117 D1). A repository is bound to its tenant for good: it never reads another's.
  */
-export function apiRoadmapRepositoryFor(
-  http: ApiHttpClient,
-): RoadmapRepositoryFor {
-  const repositories = new Map<string, RoadmapRepository>()
+function perTenant<Repository>(
+  make: (tenantSlug: string) => Repository,
+): (tenantSlug: string | null) => Repository | null {
+  const repositories = new Map<string, Repository>()
   return (tenantSlug) => {
     if (tenantSlug === null) return null
     let repository = repositories.get(tenantSlug)
-    if (!repository) {
-      repository = new ApiRoadmapRepository({ http, tenantSlug })
+    if (repository === undefined) {
+      repository = make(tenantSlug)
       repositories.set(tenantSlug, repository)
     }
     return repository
   }
 }
 
+/** Each tenant's roadmap repository (`perTenant`). */
+export function apiRoadmapRepositoryFor(
+  http: ApiHttpClient,
+): RoadmapRepositoryFor {
+  return perTenant(
+    (tenantSlug) => new ApiRoadmapRepository({ http, tenantSlug }),
+  )
+}
+
+/** Each tenant's members repository (`perTenant`, STY-113 D10). */
+export function apiMembersRepositoryFor(
+  http: ApiHttpClient,
+): MembersRepositoryFor {
+  return perTenant(
+    (tenantSlug) => new ApiMembersRepository({ http, tenantSlug }),
+  )
+}
+
 /**
- * The API on the editor's own origin (ADR-018, ADR-020), with a repository per tenant,
- * which reads and writes the tenant's roadmaps, families, categories and organisations.
+ * The API on the editor's own origin (ADR-018, ADR-020), with repositories per tenant:
+ * one reads and writes the tenant's roadmaps, families, categories and organisations,
+ * the other reads its members.
  * The HTTP client asserts the person the auth client last confirmed, reports each
  * signed-in call as activity, and signs the tab out when the API finds
  * another person's session (D8). When the tab's session ends, it lets go of what it held
@@ -114,7 +139,11 @@ function composeApi(
       discardOnSignOut(heldState, authClient.getSnapshot())
     },
   })
-  return { authClient, roadmapRepositoryFor: apiRoadmapRepositoryFor(http) }
+  return {
+    authClient,
+    roadmapRepositoryFor: apiRoadmapRepositoryFor(http),
+    membersRepositoryFor: apiMembersRepositoryFor(http),
+  }
 }
 
 /**
@@ -135,7 +164,7 @@ export function composeApp(config: AppConfig = defaultConfig): AppServices {
     currentSession: () => currentAuthSession(authClient),
   })
   const heldState = createAppHeldState(queryClient)
-  const { authClient, roadmapRepositoryFor } =
+  const { authClient, roadmapRepositoryFor, membersRepositoryFor } =
     config.dataSource === "api"
       ? composeApi(queryClient, heldState)
       : composeSheets(config, queryClient)
@@ -155,6 +184,7 @@ export function composeApp(config: AppConfig = defaultConfig): AppServices {
     queryClient,
     authClient,
     roadmapRepositoryFor,
+    membersRepositoryFor,
     heldState,
     appInfo,
   }

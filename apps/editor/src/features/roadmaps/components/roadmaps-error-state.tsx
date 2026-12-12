@@ -56,8 +56,8 @@ export interface RoadmapsErrorStateProps {
   /** The panel title's heading level (a `panel`'s title is a heading; an `alert`'s is not). */
   titleAs?: "h1" | "h2" | undefined
   /**
-   * What couldn't be read: the roadmap list (the default), one roadmap's items, or the
-   * roadmaps with the family and category lists.
+   * What couldn't be read: the roadmap list (the default), one roadmap's items, the
+   * roadmaps with the family and category lists, or a tenant's members.
    */
   subject?: LoadSubject
 }
@@ -75,14 +75,19 @@ const titleKeys = {
     panel: "roadmaps.families.loadFailed",
     alert: "roadmaps.families.refreshFailed",
   },
-} as const
+  members: {
+    panel: "members.loadFailed",
+    alert: "members.refreshFailed",
+  },
+} as const satisfies Record<LoadSubject, unknown>
 
 /**
- * Why roadmaps, or a roadmap's items, couldn't be loaded, in words chosen by the error's
- * kind (ADR-008) and the tab's data source (DEF-046), with the one action that can help:
- * Reconnect after the session expired, Retry when trying again may work, otherwise
- * none. A failure with nothing loaded is a `destructive` notice; an expired session, or
- * any problem above roadmaps loaded earlier (which may be out of date), is a `warning`.
+ * Why roadmaps, a roadmap's items, the lists or the members couldn't be loaded, in words
+ * chosen by the error's kind (ADR-008) and the tab's data source (DEF-046), with the one
+ * action that can help: Reconnect after the session expired, Retry when trying again
+ * may work, otherwise none. A failure with nothing loaded is a `destructive` notice; an
+ * expired session, or any problem above data loaded earlier (which may be out of date),
+ * is a `warning`.
  * What the data source doesn't offer yet is no failure: a calm `info` panel, whatever
  * its subject (STY-107 D11).
  */
@@ -104,7 +109,7 @@ export function RoadmapsErrorState({
           <AlertTitle as={titleElement}>
             {t("roadmaps.expired.title")}
           </AlertTitle>
-          <ExpiredDescription />
+          <ExpiredDescription subject={subject} />
         </AlertContent>
         <AlertAction>
           <ReconnectButton size="sm" />
@@ -177,10 +182,16 @@ function LoadFailureDescription({
   return <AlertDescription>{failures.load(subject, kind)}</AlertDescription>
 }
 
-/** What an expired session asks for, by mode: Reconnect, or Sign in again (STY-109 D12). */
-function ExpiredDescription() {
+/**
+ * What an expired session asks for, by mode: Reconnect, or Sign in again (STY-109 D12),
+ * to load the latest roadmaps, or members, which only API mode has.
+ */
+function ExpiredDescription({ subject }: { subject: LoadSubject }) {
   const { t } = useTranslation()
   const { mode } = useAuth()
+  if (subject === "members") {
+    return <AlertDescription>{t("members.expired")}</AlertDescription>
+  }
   return (
     <AlertDescription>
       {t(

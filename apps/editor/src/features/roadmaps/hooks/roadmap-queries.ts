@@ -7,17 +7,12 @@ import {
 
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import type { RoadmapRepository } from "@/domain/roadmap/roadmap-repository"
-import { authScopedQueryKey } from "@/features/auth/auth-scoped-queries"
+import {
+  authScopedQueryKey,
+  tenantQueryKey,
+} from "@/features/auth/auth-scoped-queries"
 
 import { repositoryInScope } from "../repository-in-scope"
-
-/**
- * The root of a tenant's roadmap data: what the tenant's removal drops, and the prefix of
- * every key `roadmapKeysFor` builds for it (STY-109 D12).
- */
-export function tenantQueryKey(tenantSlug: string) {
-  return [...authScopedQueryKey, "tenant", tenantSlug] as const
-}
 
 /**
  * Query keys for roadmap data, under the API tenant they were read from, or none

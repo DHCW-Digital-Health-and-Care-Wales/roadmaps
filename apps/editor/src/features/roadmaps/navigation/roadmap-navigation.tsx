@@ -6,6 +6,7 @@ import {
   ChevronsUpDownIcon,
   GlobeIcon,
   LayoutGridIcon,
+  UsersIcon,
 } from "lucide-react"
 import { useId, useMemo } from "react"
 import { useTranslation } from "react-i18next"
@@ -39,10 +40,10 @@ export interface RoadmapNavigationProps {
 
 /**
  * The shell's destinations (STY-054): all the roadmaps, each roadmap grouped by family
- * as the list groups them (D3), with its colour, and the families, categories and
- * organisations. The current page is marked, to sight and to a screen reader (S3).
+ * as the list groups them (D3), with its colour, the families, categories and
+ * organisations, and in API mode the tenant's members (STY-113 D3). The current page is marked, to sight and to a screen reader (S3).
  * Until the roadmaps are read (not connected, loading, or a list that failed), it offers
- * the two pages alone, which say why there is nothing to show (S4). Folded to a rail,
+ * the pages alone, which say why there is nothing to show (S4). Folded to a rail,
  * each shows as an icon or a roadmap's initials (`NavigationLink`).
  *
  * It says, from every page, which roadmaps have unpublished changes (STY-055): a dot on
@@ -54,8 +55,8 @@ export interface RoadmapNavigationProps {
  * In full, it lists only the roadmaps its search finds, each with the part found
  * underlined, or says none match (STY-061 S1–S4), or only those the count shows; the rail
  * lists every roadmap whatever the search or the count (D4), and its count's circle opens
- * the navigation narrowed (STY-063 S7). All roadmaps, the count and the families page
- * always show.
+ * the navigation narrowed (STY-063 S7). All roadmaps, the count and the families and
+ * members pages always show.
  *
  * Listed whole, each family's name is a button that closes and opens its roadmaps, with
  * "Close all" above them (STY-062 S1, S3); narrowed by the search or the count, a closed
@@ -150,6 +151,15 @@ export function RoadmapNavigation({
           name={t("roadmaps.familiesLink")}
           mark={{ icon: <GlobeIcon aria-hidden="true" /> }}
         />
+        {/* A tenant's members, beneath the families (STY-113 D3): API mode alone. */}
+        {"members" in links && (
+          <NavigationLink
+            {...links.members}
+            rail={rail}
+            name={t("members.link")}
+            mark={{ icon: <UsersIcon aria-hidden="true" /> }}
+          />
+        )}
       </ul>
     </>
   )

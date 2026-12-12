@@ -5,6 +5,7 @@ import {
   zFamiliesResponse,
   zInvitationLookupRequest,
   zInvitationLookupResponse,
+  zMembersResponse,
   zMeResponse,
   zOrganisationsResponse,
   zRoadmapItemsResponse,
@@ -13,6 +14,7 @@ import {
   zSignInStartResponse,
   type ErrorCode,
   type InvitationLookupResponse,
+  type MemberResponse,
   type MeResponse,
   type RoadmapItemResponse,
   type RoadmapResponse,
@@ -64,6 +66,33 @@ const DHCW_MEMBERSHIP = {
   ],
 } as const satisfies MeResponse["memberships"][number]
 
+/** DHCW's shipped Admin role: every permission but `roadmaps:edit` (ADR-019). */
+const DHCW_ADMIN_MEMBERSHIP = {
+  ...DHCW_MEMBERSHIP,
+  role: {
+    id: "a1b2c3d4-0000-4000-8000-000000000011",
+    name: "Admin",
+    systemKey: "admin",
+  },
+  permissions: [
+    "roadmaps:create",
+    "roadmaps:edit-any",
+    "roadmaps:publish",
+    "tags:edit",
+    "lists:edit",
+    "members:manage",
+    "assignments:manage",
+    "content:redact",
+    "tenant:settings",
+  ],
+} as const satisfies MeResponse["memberships"][number]
+
+const VIEWER_ROLE = {
+  id: "a1b2c3d4-0000-4000-8000-000000000013",
+  name: "Viewer",
+  systemKey: "viewer",
+} as const
+
 export const CARYS: FakePerson = {
   personId: "6f1c3a52-8a8e-4c1e-9d55-0b6a3c1e2f40",
   displayName: "Carys Evans",
@@ -75,6 +104,60 @@ export const GARETH: FakePerson = {
   displayName: "Gareth Davies",
   email: "gareth.davies@example.test",
 }
+
+/** DHCW's Admin, who may manage its members (STY-113 D18). */
+export const BETHAN: FakePerson = {
+  personId: "3a7e5d90-2c4b-4f6a-9e81-5d2c1b0a9f30",
+  displayName: "Bethan Hughes",
+  email: "bethan.hughes@example.test",
+  memberships: [DHCW_ADMIN_MEMBERSHIP],
+}
+
+/**
+ * DHCW's active members, as the API lists them by name (STY-176), with what only a
+ * member who may manage members sees: Bethan with two emails, a disabled Viewer who has
+ * never signed in and has no identity.
+ */
+const DHCW_MEMBERS: readonly (Omit<MemberResponse, "management"> & {
+  readonly managed: NonNullable<MemberResponse["management"]>
+})[] = [
+  {
+    personId: BETHAN.personId,
+    displayName: BETHAN.displayName,
+    role: DHCW_ADMIN_MEMBERSHIP.role,
+    managed: {
+      emails: [BETHAN.email, "b.hughes@example.test"],
+      lastSignInAt: "2026-12-09T10:30:00Z",
+      disabled: false,
+    },
+  },
+  {
+    personId: CARYS.personId,
+    displayName: CARYS.displayName,
+    role: DHCW_MEMBERSHIP.role,
+    managed: {
+      emails: [CARYS.email],
+      lastSignInAt: "2026-12-10T08:15:00Z",
+      disabled: false,
+    },
+  },
+  {
+    personId: GARETH.personId,
+    displayName: GARETH.displayName,
+    role: DHCW_MEMBERSHIP.role,
+    managed: {
+      emails: [GARETH.email],
+      lastSignInAt: "2026-12-04T16:45:00Z",
+      disabled: false,
+    },
+  },
+  {
+    personId: "9c4d2e18-6b7a-4c3d-8e5f-1a2b3c4d5e60",
+    displayName: "Huw Owen",
+    role: VIEWER_ROLE,
+    managed: { emails: [], lastSignInAt: null, disabled: true },
+  },
+]
 
 const PUBLIC_SERVICES = {
   id: "c0ffee00-0000-4000-8000-000000000003",
@@ -338,8 +421,8 @@ const IDLE_MS = 60 * MINUTE
 /**
  * The Roadmaps API and its sign-in provider, stubbed in the browser for API mode's E2E
  * suite (STY-109 D20): the session, sign-in and its provider's callback, an invitation's
- * lookup (STY-112), and a tenant's reads, for the browser, clock, refusal and read-only
- * states the real API cannot reach on cue. One per browser context, so a tab it opens
+ * lookup (STY-112), and a tenant's reads, its members included (STY-178), for the
+ * browser, clock, refusal and read-only states the real API cannot reach on cue. One per browser context, so a tab it opens
  * shares its session, as a real cookie would. Its answers pass the contract's generated
  * schemas (`@roadmaps/api-types`) before they are sent. It serves no write: the API's
  * writes, and the rules they keep, are tested against the real API
@@ -475,6 +558,9 @@ export class FakeApi {
         zRoadmapsResponse.parse({ roadmaps: this.roadmaps }),
       )
     }
+    if (read && roadmapId === undefined && list === "members") {
+      return this.read(route, tenantSlug, () => this.listMembers(tenantSlug))
+    }
     if (read && roadmapId === undefined && list in LISTS) {
       return this.read(route, tenantSlug, LISTS[list as keyof typeof LISTS])
     }
@@ -526,6 +612,26 @@ export class FakeApi {
     return zRoadmapItemsResponse.parse({
       items: roadmapId === NHS_WALES_APP ? NHS_WALES_APP_ITEMS : [],
       revision: roadmap.revision,
+    })
+  }
+
+  /**
+   * The tenant's members (STY-176), with their management details only for a signed-in
+   * person whose role there holds `members:manage`.
+   */
+  private listMembers(tenantSlug: string): unknown {
+    const manages = this.signedIn
+      ? this.me(this.signedIn).memberships.some(
+          (membership) =>
+            membership.tenantSlug === tenantSlug &&
+            membership.permissions.includes("members:manage"),
+        )
+      : false
+    return zMembersResponse.parse({
+      members: DHCW_MEMBERS.map(({ managed, ...member }) => ({
+        ...member,
+        management: manages ? managed : null,
+      })),
     })
   }
 

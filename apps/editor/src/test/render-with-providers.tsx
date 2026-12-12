@@ -40,6 +40,7 @@ import {
   createInvitationTokenStore,
   type InvitationTokenStore,
 } from "@/features/auth/invitation-token"
+import type { MembersRepositoryFor } from "@/features/members/members-repository-context"
 import type { RoadmapRepositoryFor } from "@/features/roadmaps/roadmap-repository-context"
 import { RoadmapScopeContext } from "@/features/roadmaps/roadmap-scope"
 import {
@@ -64,6 +65,8 @@ interface TestServicesOptions {
   repository?: RoadmapRepository
   /** The repository for each scope, as API mode's composition gives it. */
   repositoryFor?: RoadmapRepositoryFor
+  /** Each tenant's members repository. Defaults to none, as Sheets mode has. */
+  membersRepositoryFor?: MembersRepositoryFor
   /** The shell's version and feedback address. Defaults to version `test`, no address. */
   appInfo?: AppInfo
   /** Defaults to English. */
@@ -102,6 +105,7 @@ function createTestServices({
   roadmapItems,
   repository = createInMemoryRoadmapRepository(roadmaps, roadmapItems),
   repositoryFor = () => repository,
+  membersRepositoryFor = () => null,
   appInfo = { version: "test" },
   language,
 }: TestServicesOptions): TestServices {
@@ -136,6 +140,7 @@ function createTestServices({
       queryClient,
       authClient,
       roadmapRepositoryFor: repositoryFor,
+      membersRepositoryFor,
       heldState,
       appInfo,
     },

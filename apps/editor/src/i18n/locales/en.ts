@@ -424,6 +424,56 @@ export const en = {
         "{{count, number}} roadmaps have unpublished changes in this tab. They'll be discarded, and this can't be undone.",
     },
   },
+  /** API mode's tenant directory, `/$tenantSlug/members` (STY-178). */
+  members: {
+    /** The navigation's link to the page, beneath the families' (STY-113 D3). */
+    link: "Members",
+    title: "Members",
+    /** Under the title, to a member who may manage members (STY-113 D12). */
+    descriptionManage:
+      "Manage people in <organisation />, their roles, invitations and roadmap assignments.",
+    /** Under the title, to any other member. */
+    description: "People in <organisation /> and the roadmaps they lead.",
+    loading: "Loading members…",
+    loadFailed: "Couldn't load the members",
+    refreshFailed: "Couldn't refresh the members",
+    /** In place of `errors.invalid-response`, which names the roadmap data. */
+    invalidResponse: "The member list was in an unexpected format.",
+    /** Once the session has ended, above the members read before. */
+    expired: "Sign in again to load the latest members.",
+    /** Once the session has ended, with no members read. */
+    connectPrompt: "Sign in again to view the members.",
+    count_zero: "No members",
+    count_one: "{{count, number}} member",
+    count_other: "{{count, number}} members",
+    /** How many members hold each shipped role, after the count. */
+    roleCount: {
+      admin_one: "{{count, number}} Admin",
+      admin_other: "{{count, number}} Admins",
+      product_lead_one: "{{count, number}} Product lead",
+      product_lead_other: "{{count, number}} Product leads",
+      viewer_one: "{{count, number}} Viewer",
+      viewer_other: "{{count, number}} Viewers",
+    },
+    /** How many members hold a role the organisation named itself. */
+    customRoleCount: "{{name}}: {{count, number}}",
+    /** "6 members · 2 Admins, 3 Product leads, 1 Viewer" */
+    summary: "<strong>{{members}}</strong> · {{roles}}",
+    /** After the signed-in person's own name. */
+    you: "(you)",
+    columns: {
+      member: "Member",
+      role: "Role",
+      lastSignIn: "Last sign-in",
+    },
+    /** After a member's first email, when they have more. */
+    moreEmails: "+{{extra, number}} more",
+    /** On a phone, under the member's email. */
+    lastSignedIn: "Last signed in {{date}}",
+    notSignedIn: "Not signed in yet",
+    /** Beside a member who can't sign in (STY-113 D12). */
+    disabled: "Account disabled",
+  },
   roadmaps: {
     title: "Your roadmaps",
     refresh: "Refresh",

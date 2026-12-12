@@ -33,12 +33,19 @@ const sheetsLinks = {
     linkOptions({ to: "/roadmaps/$roadmapId", params: { roadmapId } }),
 }
 
-/** A tenant's workspace's pages, under `/$tenantSlug` (STY-109 D3, D12). */
+/**
+ * A tenant's workspace's pages, under `/$tenantSlug` (STY-109 D3, D12), with its members,
+ * which Sheets mode has none of (STY-113 D18).
+ */
 function tenantLinks(tenantSlug: string) {
   return {
     home: linkOptions({ to: "/$tenantSlug", params: { tenantSlug } }),
     families: linkOptions({
       to: "/$tenantSlug/families",
+      params: { tenantSlug },
+    }),
+    members: linkOptions({
+      to: "/$tenantSlug/members",
       params: { tenantSlug },
     }),
     roadmap: (roadmapId: string) =>

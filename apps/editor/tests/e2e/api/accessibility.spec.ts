@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright"
 import type { Page } from "@playwright/test"
 
 import { THEMES, expectTheme, useTheme, type Theme } from "../fixtures/look"
-import { CARYS, INVITATION_TOKEN } from "./fixtures/fake-api"
+import { BETHAN, CARYS, INVITATION_TOKEN } from "./fixtures/fake-api"
 import { accountTrigger, expect, test } from "./fixtures/test"
 
 // API mode's new screens, in both themes (STY-109): axe's WCAG 2.2 A and AA rules on
@@ -74,6 +74,37 @@ for (const theme of THEMES) {
       await expect(
         page.getByText("Only admins can add or change families."),
       ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+    })
+
+    test("the members page, with their management details, to an Admin (STY-178)", async ({
+      page,
+      api,
+    }) => {
+      api.signIn(BETHAN)
+      await page.goto("./#/dhcw/members")
+      await expect(
+        page.getByRole("main").getByText("Account disabled"),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+    })
+
+    test("the members page, names and roles alone, once the session has expired (STY-178)", async ({
+      page,
+      api,
+    }) => {
+      api.signIn()
+      await page.goto("./#/dhcw/members")
+      const main = page.getByRole("main")
+      await expect(main.getByRole("table", { name: "Members" })).toBeVisible()
+
+      api.signedIn = null
+      await main.getByRole("button", { name: "Refresh" }).click()
+
+      await expect(main.getByRole("alert")).toContainText(
+        "Sign in again to load the latest members.",
+      )
+      await expect(main.getByRole("table", { name: "Members" })).toBeVisible()
       await expectNoAxeViolations(page, theme)
     })
 

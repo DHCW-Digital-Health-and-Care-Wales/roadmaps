@@ -2,14 +2,15 @@ import type { TFunction } from "i18next"
 
 import type { TenantMembership } from "@/domain/auth/api-session"
 
-/** The roles API mode ships with, by their system key (STY-109 D19). */
-const SHIPPED_ROLES = ["admin", "product_lead", "viewer"] as const
+/** The roles API mode ships with, by their system key, in the API's order (STY-109 D19). */
+export const SHIPPED_ROLES = ["admin", "product_lead", "viewer"] as const
 type ShippedRole = (typeof SHIPPED_ROLES)[number]
 
 /** A membership's role, or the one an invitation offers (STY-112 D15). */
 type Role = Pick<TenantMembership["role"], "name" | "systemKey">
 
-function shippedRole({ systemKey }: Role): ShippedRole | undefined {
+/** The shipped role `role` is, if any. */
+export function shippedRole({ systemKey }: Role): ShippedRole | undefined {
   return SHIPPED_ROLES.find((each) => each === systemKey)
 }
 

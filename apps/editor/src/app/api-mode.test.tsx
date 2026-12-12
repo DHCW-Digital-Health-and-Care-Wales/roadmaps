@@ -1,4 +1,5 @@
 import { screen, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { HttpResponse } from "msw"
 import { http } from "msw/http"
 import { describe, expect, it } from "vitest"
@@ -12,13 +13,13 @@ import { roadmapKeysFor } from "@/features/roadmaps/hooks/roadmap-queries"
 import { createApiHttpClient } from "@/infrastructure/roadmaps-api"
 import { createTestRoadmapItemResponse } from "@/infrastructure/roadmaps-api/testing/roadmap-item-response"
 import { createTestRoadmapResponse } from "@/infrastructure/roadmaps-api/testing/roadmap-response"
-import { DESKTOP_WIDTH } from "@/lib/use-media-query"
+import { DESKTOP_WIDTH, TABLET_WIDTH } from "@/lib/use-media-query"
 import { matchMediaQueries } from "@/test/media-query"
 import { server } from "@/test/msw-server"
 import { NAMES_THE_SPREADSHEET } from "@/test/names-the-spreadsheet"
 import { renderWithProviders } from "@/test/render-with-providers"
 
-import { apiRoadmapRepositoryFor } from "./composition"
+import { apiMembersRepositoryFor, apiRoadmapRepositoryFor } from "./composition"
 
 const singleRecord = {
   id: "5b0f1c2a-1d2e-4f30-8a41-000000000011",
@@ -146,7 +147,10 @@ function apiRepositories() {
     onPersonMismatch: () => undefined,
     onActivity: () => undefined,
   })
-  return apiRoadmapRepositoryFor(client)
+  return {
+    repositoryFor: apiRoadmapRepositoryFor(client),
+    membersRepositoryFor: apiMembersRepositoryFor(client),
+  }
 }
 
 function renderApi(path: string, authState: AuthState = apiConnected()) {
@@ -154,7 +158,7 @@ function renderApi(path: string, authState: AuthState = apiConnected()) {
     path,
     authMode: "api",
     authState,
-    repositoryFor: apiRepositories(),
+    ...apiRepositories(),
   })
 }
 
@@ -324,6 +328,48 @@ describe("API mode's roadmap messages, naming neither Google nor a spreadsheet (
 
     expect(await main().findByRole("alert")).toHaveTextContent(
       "You don't have access to this organisation's roadmaps. Ask an admin for access.",
+    )
+  })
+})
+
+describe("API mode's members directory (STY-178)", () => {
+  it("leads from the navigation, beneath the families, to the tenant's members", async () => {
+    matchMediaQueries(DESKTOP_WIDTH, TABLET_WIDTH)
+    serveRoadmaps()
+    const session = apiConnected().session
+    server.use(
+      http.get("/api/v1/tenants/dhcw/members", () =>
+        HttpResponse.json({
+          members: [
+            {
+              personId: session.personId,
+              displayName: session.displayName,
+              role: session.memberships[0]?.role,
+              management: null,
+            },
+          ],
+        }),
+      ),
+    )
+    const user = userEvent.setup()
+    await renderApi("/dhcw/")
+    const navigation = within(
+      screen.getByRole("navigation", { name: "Roadmaps" }),
+    )
+
+    expect(
+      navigation
+        .getAllByRole("link")
+        .slice(-2)
+        .map((link) => link.textContent),
+    ).toEqual(["Families, categories and organisations", "Members"])
+    await user.click(navigation.getByRole("link", { name: "Members" }))
+
+    const table = await main().findByRole("table", { name: "Members" })
+    expect(within(table).getByText(session.displayName)).toBeInTheDocument()
+    expect(navigation.getByRole("link", { name: "Members" })).toHaveAttribute(
+      "aria-current",
+      "page",
     )
   })
 })

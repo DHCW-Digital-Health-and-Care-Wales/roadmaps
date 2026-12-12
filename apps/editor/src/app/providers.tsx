@@ -11,6 +11,10 @@ import type { AuthClient } from "@/domain/auth/auth-client"
 import { AuthProvider } from "@/features/auth/auth-provider"
 import { ReconnectDialogProvider } from "@/features/auth/components/reconnect-dialog"
 import { SessionWarning } from "@/features/auth/components/session-warning"
+import {
+  MembersRepositoryProvider,
+  type MembersRepositoryFor,
+} from "@/features/members/members-repository-context"
 import type { HeldState } from "@/features/roadmaps/editing/held-state"
 import { HeldStateContext } from "@/features/roadmaps/editing/held-state-context"
 import { PendingChangesProvider } from "@/features/roadmaps/editing/pending-changes-provider"
@@ -27,6 +31,8 @@ export interface AppServices {
   readonly authClient: AuthClient
   /** The roadmap repository for the tab's scope: Sheets mode's, or a tenant's. */
   readonly roadmapRepositoryFor: RoadmapRepositoryFor
+  /** A tenant's members repository; none in Sheets mode or outside a tenant (STY-113 D10). */
+  readonly membersRepositoryFor: MembersRepositoryFor
   /** The pending edits, the write hold and what else the tab holds for its session. */
   readonly heldState: HeldState
   readonly appInfo: AppInfo
@@ -43,7 +49,7 @@ export interface AppProvidersProps {
  * the one rule those elements would add is in `globals.css`), then i18n (so everything
  * below, the session warning included, is translated), theme, where the forms open,
  * query cache, auth, the dialog that asks to reconnect before an action that needs a
- * session, the roadmap data source, the Product Lead's pending edits (which outlive a
+ * session, the roadmap data source and the members', the Product Lead's pending edits (which outlive a
  * session, and decide what Disconnect asks), the hold after a write the app couldn't read
  * back, then the app's own details (version, feedback address). The reconnect dialog, the
  * hold and the session warning are dialogs over whichever page is open.
@@ -60,18 +66,24 @@ export function AppProviders({ services, children }: AppProvidersProps) {
                   <RoadmapRepositoryProvider
                     repositoryFor={services.roadmapRepositoryFor}
                   >
-                    <HeldStateContext value={services.heldState}>
-                      <PendingChangesProvider
-                        registry={services.heldState.pendingChanges}
-                      >
-                        <WriteHoldProvider store={services.heldState.writeHold}>
-                          <AppInfoProvider info={services.appInfo}>
-                            {children}
-                          </AppInfoProvider>
-                          <SessionWarning />
-                        </WriteHoldProvider>
-                      </PendingChangesProvider>
-                    </HeldStateContext>
+                    <MembersRepositoryProvider
+                      repositoryFor={services.membersRepositoryFor}
+                    >
+                      <HeldStateContext value={services.heldState}>
+                        <PendingChangesProvider
+                          registry={services.heldState.pendingChanges}
+                        >
+                          <WriteHoldProvider
+                            store={services.heldState.writeHold}
+                          >
+                            <AppInfoProvider info={services.appInfo}>
+                              {children}
+                            </AppInfoProvider>
+                            <SessionWarning />
+                          </WriteHoldProvider>
+                        </PendingChangesProvider>
+                      </HeldStateContext>
+                    </MembersRepositoryProvider>
                   </RoadmapRepositoryProvider>
                 </ReconnectDialogProvider>
               </AuthProvider>

@@ -162,7 +162,9 @@ personId)`, `unassignLead(roadmap, personId)`, plus domain lookup helpers
   `itemsLocation` directly, with zero cross-adapter coupling or extra `GET /roadmaps`
   fetches. Place the provider, pure `assignmentKeysFor(tenantSlug)` (mirroring
   `roadmapKeysFor`) and query/mutation hooks in `apps/editor/src/features/assignments/`
-  so `STY-169` (`features/members/`) never imports from `features/roadmaps/`. Reuse
+  so `STY-169` (`features/members/`) never imports assignment hooks from
+  `features/roadmaps/` (while reusing pure `groupRoadmaps`/`narrowGroups`, `<ContentText>`
+  and `useWorkspaceLinks()` per `STY-169` D8–D9). Reuse
   `STY-113` D8's `ApiHttpClient.delete` and `STY-113` D10's hoisted `tenantQueryKey` in
   `features/auth/auth-scoped-queries.ts` (adding/hoisting them if `STY-168` lands first),
   and update `apps/editor/AGENTS.md`'s `domain/` ports line to name

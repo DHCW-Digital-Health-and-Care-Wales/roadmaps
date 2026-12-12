@@ -262,10 +262,14 @@ page (`members-and-assignments-ux-prototypes.html`) was updated so the settled d
   links with no `Not published` tag, inline `"Show all N"` truncation after 3 roadmaps
   (`1B3`), consistent `Manage` buttons (`1B1`), no ellipses on action buttons, `512px`
   right-hand `DialogContent position="right"` `Manage member` side panel (bottom sheet on
-  phone) with unified pinned `Save changes` / `Cancel` footer (`1B2`), family-grouped
-  bounded filterable checklist for 30+ roadmaps (`1B4`), hidden checklist + quiet note for
-  Viewers/Admins (`1B5`, with no dormant rows and a one-line inline warning when changing an
-  assigned Product Lead's role), calm secondary `Remove member` opening the centred
+  phone) with unified pinned `Save changes` / `Cancel` footer (`1B2`; sequential fail-fast
+  over an intent-toggle map with direct-unassign `AlertDialog` confirmation per `STY-169`
+  D6–D7), family-grouped bounded filterable checklist (amended during `STY-169` D9 from
+  `30+` in `1B4` to `>= 8` active roadmaps so typical 8–29 roadmap organisations are
+  searchable while keeping `Remove member` reachable), hidden checklist + quiet note for
+  Viewers/Admins (`1B5`, with no dormant rows, a one-line inline warning with exact active
+  count when changing an assigned Product Lead's role, and a self-demotion guard hiding the
+  checklist when an Admin demotes themselves off `assignments:manage` per `STY-169` D10), calm secondary `Remove member` opening the centred
   solid-red `AlertDialog` (`1B6`, `"can no longer be published"`), no role filter chips, and
   `1C2`'s sole-Admin guard.
 - **Journey 2 — Design `2A` refined hybrid (`2A1`–`2A6`):** `512px` right-hand

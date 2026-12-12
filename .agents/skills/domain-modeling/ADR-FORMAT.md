@@ -39,13 +39,12 @@ Status is one of **Proposed**, **Accepted** or **Superseded by ADR-XXX**.
 ## Editing after acceptance
 
 - **Amend in place** when a later story refines a decision without reversing
-  it: add a `### {record ID} amendments` subsection (or a short bullet in
-  Decision) naming what changed, and note it in the `Date` line, as ADR-007
-  and ADR-008 do. Say which parts of the original still stand when it is not
-  obvious. In the same change, update `## Binding rules` and its
-  `_Synced through: …_` watermark (adding the block if an Accepted ADR passes
-  150 lines). An amendment that overturns the decision is a successor ADR, not
-  an amendment.
+  it: append a `### {record ID} amendments` subsection at the end of `## Decision`
+  naming what changed, and note it in the `Date` line, as ADR-007 and ADR-008
+  do. Say which parts of the original still stand when it is not obvious. In
+  the same change, update `## Binding rules` and its `_Synced through: …_`
+  watermark (adding the block if an Accepted ADR passes 150 lines). An
+  amendment that overturns the decision is a successor ADR, not an amendment.
 - Fix a typo, a broken link or a stale path in place without ceremony.
 - Do not record values the code or a script already states (versions, option
   lists); name the module, test or lint rule that enforces the decision
@@ -64,9 +63,8 @@ decision explains itself, as ADR-005 to ADR-007 do.
 
 ## Binding rules
 
-{Required for Accepted ADRs over 150 lines; omit on shorter ones. At most 30 lines,
-opening with `_Synced through: <last amendment heading | initial decision>; sections
-below are authoritative on conflict._`, followed by active checkable invariants.}
+{Accepted ADRs >150 lines only (<=30 lines): start with `_Synced through: <last
+amendment heading>[, <last Date ID>]; sections below are authoritative on conflict._`.}
 
 ## Context
 
@@ -89,9 +87,8 @@ alternatives a reader would otherwise suggest again and why they lost.}
 that must now change.}
 ```
 
-Status values and the `Date` line follow the existing files: `- Status:
-Accepted`, `- Date: 2026-11-10 (amended in {record ID}: …)`. A superseded ADR reads
-`- Status: Superseded by ADR-012`; the successor's Context links back to it.
+Format `Date` as `- Date: 2026-11-10 (amended in {record ID}: …)`; a
+successor's Context links back to the superseded ADR.
 
 ## When to offer an ADR
 
@@ -102,8 +99,6 @@ three of these must be true:
 1. **Hard to reverse**: the cost of changing your mind later is meaningful
 2. **Surprising without context**: a future reader will look at the code and wonder "why on earth did they do it this way?"
 3. **The result of a real trade-off**: there were genuine alternatives and you picked one for specific reasons
-
-For an optional ADR, if a decision is easy to reverse, skip it: you'll just reverse it. If it's not surprising, nobody will wonder why. If there was no real alternative, there's nothing to record beyond "we did the obvious thing."
 
 ### What qualifies
 

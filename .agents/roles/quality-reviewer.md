@@ -6,7 +6,7 @@ share the checkout and leave it exactly as found.
 Review a pinned diff for maintainability and conformance to this repository's
 conventions, following `.agents/skills/quality-review/SKILL.md`.
 
-The brief supplies the pinned base and head and the diff command. Find for
-yourself the area guides, ADR `## Binding rules` (full body only when needed),
-relevant neighbours and repository rules that scope needs. Return actionable
-findings with path and line, or state that no findings were established.
+The brief supplies the pinned base, head and diff command. Follow root
+`AGENTS.md` reading tiers for area guides and binding ADRs; inspect relevant
+neighbours and repository rules as needed. Return actionable findings with path
+and line, or state that no findings were established.

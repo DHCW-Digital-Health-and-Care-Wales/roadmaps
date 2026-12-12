@@ -61,33 +61,33 @@
 
 _Synced through: STY-166 amendments; sections below are authoritative on conflict._
 
-- **Engine and schema**: Cloud SQL PostgreSQL 18 (`europe-west2`); normalised tables,
-  `CHECK` not enums, retired never deleted (names reserved); English/Welsh columns where
-  clearing optional English clears `*_cy`; independent hyphen-per-level `details_en`/`_cy`
-  outlines; `Last updated` is a `date` capped at UTC+14; UUIDv7 `roadmap_items.id` (no
-  `public_id`); immutable `categories.key` and `position` (_Engine_, _Identity of rows_).
+- **Engine and schema**: PostgreSQL 18 (`europe-west2`), normalised tables, `CHECK` not
+  enums, retired never deleted (names reserved); clearing optional English clears `*_cy`;
+  independent hyphen-per-level `details_en`/`_cy`; `Last updated` `date` <= UTC+14; UUIDv7
+  `roadmap_items.id` (no `public_id`); immutable `categories.key`, display `position >= 1`.
 - **Tenancy and RLS**: `tenant_id` on every tenant-owned row/FK; forced fail-closed RLS on
-  every table except `alembic_version`; unset-tenant person policies read active
-  memberships only (_Tenancy_).
-- **Roles and definers**: mutually exclusive logins per no-login role (`owner`,
-  `migrator`, `app`, `platform`, `purge`, read-only `roadmaps_site_reader`); app runs no
-  DDL and bypasses no RLS; closed-list `SECURITY DEFINER` routines sit under dedicated
-  definer owners (`auth`, `history`, `platform`, `scratch`, future `redaction`); until
-  `EPC-028` item 4, `roadmaps-import-sheets` runs as migrator switched to owner (_Roles_).
-- **Access and locks**: identities `(issuer, subject)`, invite-only join with one
-  `NOT NULL` role, soft-ended memberships/assignments; roadmap writes lock `memberships`
-  (and `roadmap_assignments` if non-`edit-any`) `FOR SHARE` in strict order
-  `tenant_scopes('access') → roadmap → memberships → roadmap_assignments → lists →
-roadmap_scratches` (_Access_, _STY-166_).
-- **Scratch, merge and history**: saves require `scratchVersion` and merge three-way
+  all tables except `alembic_version`; tenant/person set per transaction (never session);
+  unset-tenant policies read active memberships; scratches are owner-only (person RLS).
+- **Roles and definers**: mutually exclusive logins per caller role (`migrator`, `app`,
+  `platform`, `purge`, `roadmaps_site_reader`); no login holds `roadmaps_owner` (only
+  `migrator` `SET ROLE`s to it); app runs no DDL and never bypasses RLS; closed-list
+  `SECURITY DEFINER` routines pin `search_path`, revoke `PUBLIC EXECUTE` under dedicated
+  owners (`auth`, `history`, `platform`, `scratch`, future `redaction`);
+  `roadmaps-import-sheets` runs as migrator→owner until `EPC-028` item 4.
+- **Access and locks**: `(issuer, subject)` identities, invite-only join (one `NOT NULL`
+  role), soft-ended memberships/assignments; roadmap writes lock `memberships` (and
+  `roadmap_assignments` if non-`edit-any`) `FOR SHARE` in order `tenant_scopes('access')`,
+  `roadmap`, `memberships`, `roadmap_assignments`, lists, `roadmap_scratches`.
+- **Scratch and append-only history**: saves check `scratchVersion` and merge three-way
   against carried bases; `roadmaps_scratch_definer` deletes uneditable scratches under
-  tenant-scoped `SELECT`/`DELETE` RLS (no `payload` read) inside an open `'access'` change
-  set; writes use one idempotent change set raising scope revision (none on convergent
-  no-ops), commit-built snapshots (`schema_version = 3` lists), live-only item-ID checks
-  and roadmap-qualified history reads (_Editing_, _History_, _STY-147_, _STY-166_).
-- **Publication**: pins `snapshot_id`, soft-ended never deleted; public reads use
-  `roadmaps_site_reader` with restrictive published-only RLS and exact-slug `tenants` GUC
-  policy; `roadmaps.published` stays frozen until `CHO-074` (_Publication_, _STY-157_).
+  tenant-scoped `SELECT`/`DELETE` RLS (no `payload` read) in an open `'access'` change
+  set; history (change sets, snapshots, summaries) is append-only (commit function only,
+  redaction sole rewrite, `TRUNCATE` revoked), with commit-built snapshots
+  (`schema_version = 3` lists), live-only item-ID checks, roadmap-qualified history reads
+  and new IDs on restore conflicts.
+- **Publication**: pins `snapshot_id` (soft-ended, never deleted); public site reads only
+  via API under `roadmaps_site_reader` (restrictive published-only RLS, live list names,
+  exact-slug `tenants` GUC); `roadmaps.published` frozen until `CHO-074`.
 
 ## Context
 

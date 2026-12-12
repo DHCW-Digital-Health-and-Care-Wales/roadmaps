@@ -4,8 +4,9 @@
  * lead with a capped `## Settled design` block (`.agents/skills/domain-modeling/ADR-FORMAT.md`,
  * `docs/AGENTS.md`).
  * Incident: PR #480 added `## Current summary` to four long ADRs on 2026-12-07; within
- * five days in-place amendments in `ADR-017` and `ADR-018` landed without updating those
- * summaries, and delivery/review agents still loaded full ADR and prototype histories.
+ * five days in-place amendments in `ADR-017` (`STY-166`) and `ADR-018` (`STY-112`) landed
+ * without updating those summaries, and delivery/review agents still loaded full ADR and
+ * prototype histories.
  * Review by March 2027 whether this check caught stale summaries without false positives.
  */
 import { readFileSync } from "node:fs"
@@ -17,13 +18,15 @@ import { listRepositoryFiles, ROOT, SKIPPED_PROSE } from "./markdown-helpers.ts"
 
 const ADR_LINE_THRESHOLD = 150
 const SUMMARY_MAX_LINES = 30
-const SYNCED_THROUGH = /^_Synced through:\s*([^;]+?);/
 const AMENDMENT_HEADING = /^###[ \t]+(.+\bamendments?\b.*)$/gim
 const ACCEPTED_STATUS = /^-[ \t]+Status:[ \t]*Accepted\b/m
+const DATE_LINE = /^-[ \t]+Date:[ \t]*(.*(?:\r?\n[ \t]+\S.*)*)/m
+const RECORD_ID = /\b(?:STY|CHO|DEF|EPC|ADR)-\d{3}\b/g
 
 interface TopSection {
   heading: string
   bodyLines: string[]
+  maskedBody: string
 }
 
 function read(path: string): string {
@@ -57,9 +60,12 @@ function parseTopSections(markdown: string): {
   const headingIndices: { index: number; heading: string }[] = []
 
   for (let i = 0; i < maskedLines.length; i += 1) {
-    const match = /^##[ \t]+(.+?)[ \t]*$/.exec(maskedLines[i] ?? "")
-    if (match?.[1] !== undefined) {
-      headingIndices.push({ index: i, heading: match[1] })
+    const line = maskedLines[i] ?? ""
+    if (/^##[ \t]/.test(line)) {
+      const heading = line.slice(2).trim()
+      if (heading !== "") {
+        headingIndices.push({ index: i, heading })
+      }
     }
   }
 
@@ -68,22 +74,74 @@ function parseTopSections(markdown: string): {
   const sections: TopSection[] = headingIndices.map((entry, idx) => {
     const nextIndex = headingIndices[idx + 1]?.index ?? rawLines.length
     const bodyLines = trimBlankLines(rawLines.slice(entry.index + 1, nextIndex))
-    return { heading: entry.heading, bodyLines }
+    const maskedBody = maskedLines.slice(entry.index + 1, nextIndex).join("\n")
+    return { heading: entry.heading, bodyLines, maskedBody }
   })
 
   return { preamble, sections }
 }
 
-function latestAmendmentHeading(markdown: string): string {
-  const masked = maskSkippedProse(markdown)
-  const matches = [...masked.matchAll(AMENDMENT_HEADING)]
-  const last = matches.at(-1)?.[1]?.trim()
-  return last ?? "initial decision"
+/** Shared structural check for a capped top summary block (`## Binding rules` or `## Settled design`). */
+function checkTopSummarySection(
+  path: string,
+  sections: readonly TopSection[],
+  heading: string,
+  maxLines = SUMMARY_MAX_LINES,
+): { section: TopSection | undefined; issues: string[] } {
+  const matches = sections.filter((section) => section.heading === heading)
+  const issues: string[] = []
+  if (matches.length > 1) {
+    issues.push(
+      `${path} has ${String(matches.length)} "## ${heading}" headings: keep only one.`,
+    )
+  }
+
+  const section = matches[0]
+  if (!section) {
+    return { section: undefined, issues }
+  }
+
+  if (sections[0]?.heading !== heading) {
+    issues.push(
+      `${path} must place "## ${heading}" as its first ## heading (found "## ${sections[0]?.heading ?? ""}").`,
+    )
+  }
+
+  if (section.bodyLines.length === 0) {
+    issues.push(`${path} "## ${heading}" must not be empty.`)
+  } else if (section.bodyLines.length > maxLines) {
+    issues.push(
+      `${path} "## ${heading}" is ${String(section.bodyLines.length)} lines (max ${String(maxLines)}).`,
+    )
+  }
+
+  return { section, issues }
+}
+
+function amendmentHeadingsIn(maskedText: string): string[] {
+  return [...maskedText.matchAll(AMENDMENT_HEADING)]
+    .map((match) => match[1]?.trim() ?? "")
+    .filter((heading) => heading !== "")
+}
+
+function lastDateAmendmentId(preamble: string): string | undefined {
+  const dateBlock = DATE_LINE.exec(preamble)?.[1] ?? ""
+  const ids = [...dateBlock.matchAll(RECORD_ID)].map((match) => match[0])
+  return ids.at(-1)
+}
+
+function extractSyncedThrough(firstLine: string): string | undefined {
+  const prefix = "_Synced through:"
+  if (!firstLine.startsWith(prefix)) return undefined
+  const semi = firstLine.indexOf(";", prefix.length)
+  if (semi === -1) return undefined
+  const value = firstLine.slice(prefix.length, semi).trim()
+  return value === "" ? undefined : value
 }
 
 function checkAdrSummary(path: string, markdown: string): string[] {
-  const issues: string[] = []
   const { preamble, sections } = parseTopSections(markdown)
+  const issues: string[] = []
 
   if (sections.some((section) => section.heading === "Current summary")) {
     issues.push(
@@ -91,21 +149,26 @@ function checkAdrSummary(path: string, markdown: string): string[] {
     )
   }
 
-  const bindings = sections.filter(
-    (section) => section.heading === "Binding rules",
-  )
-  if (bindings.length > 1) {
-    issues.push(
-      `${path} has ${String(bindings.length)} "## Binding rules" headings: keep only one.`,
-    )
+  for (const section of sections) {
+    if (section.heading === "Decision") continue
+    for (const misplaced of amendmentHeadingsIn(section.maskedBody)) {
+      issues.push(
+        `${path} places "### ${misplaced}" under "## ${section.heading}": append amendment headings at the end of "## Decision" (ADR-FORMAT.md).`,
+      )
+    }
   }
-  const binding = bindings[0]
+
+  const { section: binding, issues: sectionIssues } = checkTopSummarySection(
+    path,
+    sections,
+    "Binding rules",
+  )
+  issues.push(...sectionIssues)
+
   const isAccepted = ACCEPTED_STATUS.test(preamble)
   const totalLines = countLines(markdown)
-  const requiresSummary = isAccepted && totalLines > ADR_LINE_THRESHOLD
-
   if (!binding) {
-    if (requiresSummary) {
+    if (isAccepted && totalLines > ADR_LINE_THRESHOLD) {
       issues.push(
         `${path} is an Accepted ADR with ${String(totalLines)} lines (>${String(ADR_LINE_THRESHOLD)}) and lacks "## Binding rules" as its first ## heading.`,
       )
@@ -113,30 +176,36 @@ function checkAdrSummary(path: string, markdown: string): string[] {
     return issues
   }
 
-  if (sections[0]?.heading !== "Binding rules") {
-    issues.push(
-      `${path} must place "## Binding rules" as its first ## heading (found "## ${sections[0]?.heading ?? ""}").`,
-    )
-  }
+  const decision = sections.find((section) => section.heading === "Decision")
+  const decisionAmendments = decision
+    ? amendmentHeadingsIn(decision.maskedBody)
+    : []
+  const expectedHeading = decisionAmendments.at(-1) ?? "initial decision"
+  const lastDateId = lastDateAmendmentId(preamble)
+  const expectedSync =
+    lastDateId !== undefined && !expectedHeading.includes(lastDateId)
+      ? `${expectedHeading}, ${lastDateId}`
+      : expectedHeading
 
-  if (binding.bodyLines.length === 0) {
-    issues.push(`${path} "## Binding rules" must not be empty.`)
-  } else if (binding.bodyLines.length > SUMMARY_MAX_LINES) {
-    issues.push(
-      `${path} "## Binding rules" is ${String(binding.bodyLines.length)} lines (max ${String(SUMMARY_MAX_LINES)}).`,
-    )
-  }
-
-  const expectedSync = latestAmendmentHeading(markdown)
-  const firstLine = binding.bodyLines[0] ?? ""
-  const syncMatch = SYNCED_THROUGH.exec(firstLine)
-  if (!syncMatch?.[1]) {
+  const synced = extractSyncedThrough(binding.bodyLines[0] ?? "")
+  if (synced === undefined) {
     issues.push(
       `${path} "## Binding rules" must open with "_Synced through: ${expectedSync}; sections below are authoritative on conflict._"`,
     )
-  } else if (syncMatch[1].trim() !== expectedSync) {
+    return issues
+  }
+
+  const syncedParts = synced
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean)
+  if (syncedParts[0] !== expectedHeading) {
     issues.push(
-      `${path} "## Binding rules" is synced through "${syncMatch[1].trim()}", but the latest amendment heading is "${expectedSync}": update ## Binding rules and its watermark in the same change.`,
+      `${path} "## Binding rules" is synced through "${synced}", but the latest amendment heading in "## Decision" is "${expectedHeading}": update ## Binding rules and its watermark in the same change.`,
+    )
+  } else if (lastDateId !== undefined && !synced.includes(lastDateId)) {
+    issues.push(
+      `${path} "## Binding rules" is synced through "${synced}", but the Date line names later amendment "${lastDateId}": update ## Binding rules and its watermark in the same change.`,
     )
   }
 
@@ -148,39 +217,17 @@ function checkSettledUxAnalysis(
   markdown: string,
   referencedByLiveBacklog: boolean,
 ): string[] {
-  const issues: string[] = []
   const { sections } = parseTopSections(markdown)
   const hasOutcome = sections.some((section) => section.heading === "Outcome")
-  const settledList = sections.filter(
-    (section) => section.heading === "Settled design",
+  const { section: settled, issues } = checkTopSummarySection(
+    path,
+    sections,
+    "Settled design",
   )
-  if (settledList.length > 1) {
-    issues.push(
-      `${path} has ${String(settledList.length)} "## Settled design" headings: keep only one.`,
-    )
-  }
-  const settled = settledList[0]
 
-  if (!settled) {
-    if (hasOutcome && referencedByLiveBacklog) {
-      issues.push(
-        `${path} has "## Outcome" and is referenced by a live backlog record, so it needs a top "## Settled design" block (<= ${String(SUMMARY_MAX_LINES)} lines).`,
-      )
-    }
-    return issues
-  }
-
-  if (sections[0]?.heading !== "Settled design") {
+  if (!settled && hasOutcome && referencedByLiveBacklog) {
     issues.push(
-      `${path} must place "## Settled design" as its first ## heading (found "## ${sections[0]?.heading ?? ""}").`,
-    )
-  }
-
-  if (settled.bodyLines.length === 0) {
-    issues.push(`${path} "## Settled design" must not be empty.`)
-  } else if (settled.bodyLines.length > SUMMARY_MAX_LINES) {
-    issues.push(
-      `${path} "## Settled design" is ${String(settled.bodyLines.length)} lines (max ${String(SUMMARY_MAX_LINES)}).`,
+      `${path} has "## Outcome" and is referenced by a live backlog record, so it needs a top "## Settled design" block (<= ${String(SUMMARY_MAX_LINES)} lines).`,
     )
   }
 
@@ -199,7 +246,9 @@ function liveBacklogReferencedAnalyses(
 
   for (const filename of analysisFilenames) {
     const escaped = filename.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-    const pattern = new RegExp(`(?<![A-Za-z0-9_-])${escaped}(?![A-Za-z0-9_-])`)
+    const pattern = new RegExp(
+      `(?<![A-Za-z0-9_.-])${escaped}(?![A-Za-z0-9_.-])`,
+    )
     if (pattern.test(combinedLiveProse)) {
       referenced.add(filename)
     }
@@ -222,8 +271,52 @@ const referencedUxAnalyses = liveBacklogReferencedAnalyses(
   uxAnalysisFiles.map((path) => basename(path)),
 )
 
+describe("shared top-summary section guard", () => {
+  it("flags duplicate, misplaced, empty and over-cap summary blocks", () => {
+    const duplicateAndEmpty = [
+      "# Example",
+      "",
+      "## Context",
+      "",
+      "## Binding rules",
+      "",
+      "## Binding rules",
+      "",
+      "- rule",
+    ].join("\n")
+    expect(
+      checkTopSummarySection(
+        "doc.md",
+        parseTopSections(duplicateAndEmpty).sections,
+        "Binding rules",
+      ).issues,
+    ).toEqual([
+      expect.stringContaining('has 2 "## Binding rules" headings'),
+      expect.stringContaining('first ## heading (found "## Context")'),
+      expect.stringContaining("must not be empty"),
+    ])
+
+    const overCap = [
+      "# Example",
+      "",
+      "## Binding rules",
+      "",
+      ...Array.from({ length: 31 }, (_, i) => `- Line ${String(i)}`),
+      "",
+      "## Decision",
+    ].join("\n")
+    expect(
+      checkTopSummarySection(
+        "doc.md",
+        parseTopSections(overCap).sections,
+        "Binding rules",
+      ).issues,
+    ).toEqual([expect.stringContaining("31 lines (max 30)")])
+  })
+})
+
 describe("ADR binding rules summaries", () => {
-  it("flags missing, misplaced, over-cap, retired and stale-watermark ADR summaries", () => {
+  it("flags missing, retired, misplaced-amendment, missing-watermark and stale-watermark ADRs", () => {
     const padding = Array.from(
       { length: 155 },
       (_, i) => `line ${String(i)}`,
@@ -234,10 +327,31 @@ describe("ADR binding rules summaries", () => {
       expect.stringContaining('lacks "## Binding rules"'),
     ])
 
-    const staleWatermark = [
+    const missingWatermark = [
       "# ADR-099: Example",
       "",
       "- Status: Accepted",
+      "- Date: 2026-12-01",
+      "",
+      "## Binding rules",
+      "",
+      "- Rule without watermark.",
+      "",
+      "## Decision",
+      "",
+      padding,
+    ].join("\n")
+    expect(checkAdrSummary("ADR-099.md", missingWatermark)).toEqual([
+      expect.stringContaining(
+        'must open with "_Synced through: initial decision;',
+      ),
+    ])
+
+    const staleHeading = [
+      "# ADR-099: Example",
+      "",
+      "- Status: Accepted",
+      "- Date: 2026-12-01 (amended in STY-001; STY-002)",
       "",
       "## Binding rules",
       "",
@@ -253,38 +367,41 @@ describe("ADR binding rules summaries", () => {
       "",
       padding,
     ].join("\n")
-    expect(checkAdrSummary("ADR-099.md", staleWatermark)).toEqual([
+    expect(checkAdrSummary("ADR-099.md", staleHeading)).toEqual([
       expect.stringContaining(
-        'latest amendment heading is "STY-002 amendments"',
+        'latest amendment heading in "## Decision" is "STY-002 amendments"',
       ),
     ])
 
-    const overCap = [
+    const staleDateAmendment = [
       "# ADR-099: Example",
       "",
       "- Status: Accepted",
+      "- Date: 2026-12-01 (amended in STY-001: x; amended in STY-002: Consequences risk)",
       "",
       "## Binding rules",
       "",
-      "_Synced through: initial decision; sections below are authoritative on conflict._",
-      ...Array.from({ length: 31 }, (_, i) => `- Rule ${String(i)}`),
+      "_Synced through: STY-001 amendments; sections below are authoritative on conflict._",
+      "",
+      "- Rule one.",
       "",
       "## Decision",
       "",
+      "### STY-001 amendments",
+      "",
+      "## Consequences",
+      "",
       padding,
     ].join("\n")
-    expect(checkAdrSummary("ADR-099.md", overCap)).toEqual([
-      expect.stringContaining("32 lines (max 30)"),
+    expect(checkAdrSummary("ADR-099.md", staleDateAmendment)).toEqual([
+      expect.stringContaining('Date line names later amendment "STY-002"'),
     ])
 
-    const retiredAndMisplaced = [
+    const retiredAndMisplacedAmendment = [
       "# ADR-099: Example",
       "",
       "- Status: Accepted",
-      "",
-      "## Context",
-      "",
-      "## Current summary",
+      "- Date: 2026-12-01",
       "",
       "## Binding rules",
       "",
@@ -292,18 +409,29 @@ describe("ADR binding rules summaries", () => {
       "",
       "- Rule one.",
       "",
+      "## Current summary",
+      "",
+      "## Decision",
+      "",
       "```md",
       "### STY-999 amendments inside code fence are ignored",
       "```",
+      "",
+      "## Options",
+      "",
+      "### STY-010 amendments",
     ].join("\n")
-    expect(checkAdrSummary("ADR-099.md", retiredAndMisplaced)).toEqual([
-      expect.stringContaining('retired "## Current summary"'),
-      expect.stringContaining('first ## heading (found "## Context")'),
-    ])
+    expect(checkAdrSummary("ADR-099.md", retiredAndMisplacedAmendment)).toEqual(
+      [
+        expect.stringContaining('retired "## Current summary"'),
+        expect.stringContaining(
+          'places "### STY-010 amendments" under "## Options"',
+        ),
+      ],
+    )
 
-    const shortProposed =
-      "# ADR-099: Example\n\n- Status: Proposed\n\n## Decision\n\n" + padding
-    expect(checkAdrSummary("ADR-099.md", shortProposed)).toEqual([])
+    const proposedLong = `# ADR-099: Example\n\n- Status: Proposed\n\n## Decision\n\n${padding}\n`
+    expect(checkAdrSummary("ADR-099.md", proposedLong)).toEqual([])
   })
 
   it("scans the repository's ADRs", () => {
@@ -319,34 +447,25 @@ describe("ADR binding rules summaries", () => {
 })
 
 describe("settled UX analysis summaries", () => {
-  it("flags missing, misplaced and over-cap Settled design blocks and ignores prototype-folder paths", () => {
+  it("flags missing Settled design blocks and matches live backlog filenames strictly", () => {
     const missing = "# Example\n\n## Readers\n\n## Outcome\n\nDecided.\n"
     expect(checkSettledUxAnalysis("a.md", missing, true)).toEqual([
       expect.stringContaining('needs a top "## Settled design" block'),
     ])
     expect(checkSettledUxAnalysis("a.md", missing, false)).toEqual([])
 
-    const misplacedOverCap = [
-      "# Example",
-      "",
-      "## Readers",
-      "",
-      "## Settled design",
-      "",
-      ...Array.from({ length: 31 }, (_, i) => `- Point ${String(i)}`),
-      "",
-      "## Outcome",
-    ].join("\n")
-    expect(checkSettledUxAnalysis("a.md", misplacedOverCap, true)).toEqual([
-      expect.stringContaining('first ## heading (found "## Readers")'),
-      expect.stringContaining("31 lines (max 30)"),
-    ])
-
     const refs = liveBacklogReferencedAnalyses(
       ["docs/backlog/a.md"],
       () =>
-        "See `docs/analysis/foo-ux-analysis/foo-ux-prototypes.html` and [bar](../../analysis/bar-ux-analysis.md).",
-      ["foo-ux-analysis.md", "bar-ux-analysis.md"],
+        [
+          "See `docs/analysis/foo-ux-analysis/foo-ux-prototypes.html`,",
+          "`bar-foo-ux-analysis.md`, `foo-ux-analysis.md.bak`,",
+          "```md",
+          "fenced-ux-analysis.md",
+          "```",
+          "and [bar](../../analysis/bar-ux-analysis.md#outcome).",
+        ].join("\n"),
+      ["foo-ux-analysis.md", "bar-ux-analysis.md", "fenced-ux-analysis.md"],
     )
     expect([...refs]).toEqual(["bar-ux-analysis.md"])
   })

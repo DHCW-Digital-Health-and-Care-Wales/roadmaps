@@ -13,12 +13,12 @@
 
 ## Binding rules
 
-_Synced through: CHO-070 amendment; sections below are authoritative on conflict._
+_Synced through: CHO-070 amendment, CHO-072; sections below are authoritative on conflict._
 
-- **Build/deploy split**: `editor-verify` builds and uploads the Pages artifact on pushes
-  to `main` only; `deploy` runs `actions/deploy-pages` alone (no checkout/install) with
-  `pages: write` + `id-token: write`, after `ci-result` and `editor-verify` (_STY-008_,
-  _STY-087_).
+- **Build/deploy split**: `editor-verify` builds on every editor run and uploads the Pages
+  artifact on pushes to `main` only; `deploy` runs `actions/deploy-pages` alone (no
+  checkout/install) with `pages: write` + `id-token: write`, after `ci-result` and
+  `editor-verify` (_STY-008_, _STY-087_).
 - **Triggers and concurrency**: PRs cancel superseded runs; `main` deploys latest-wins
   without cancelling an active deploy (`concurrency: pages`), and manual runs never deploy
   (_STY-008_).
@@ -28,10 +28,11 @@ _Synced through: CHO-070 amendment; sections below are authoritative on conflict
   `react`/`vendor` chunks without raising the 500 kB warning limit (_STY-008_, _STY-009_,
   _STY-085_).
 - **Path-filtered CI behind one gate**: `Repository` runs on every run; app jobs skip on
-  PRs only for Markdown, `docs/`, `.agents/`, `.claude/`, `build/`, `osv-scanner.toml`,
-  other apps' directories, or named shared fixtures (`scripts/ci/classify-changes.sh`,
-  fail-closed); `ci-result` is `main`'s sole required check (_STY-087_, _CHO-062_,
-  _CHO-072_).
+  PRs only for Markdown, `docs/`, `.agents/`, `.claude/`, `build/`, `osv-scanner.toml`, or
+  other apps' directories; shared fixtures run their readers' jobs (`fixtures/sheets/` →
+  editor + site; `roadmap-merge/` and `short-names/` → editor + API;
+  `scripts/ci/classify-changes.sh`, fail-closed); `ci-result` is `main`'s sole required
+  check (_STY-087_, _CHO-062_, _CHO-072_).
 - **Public site and supply chain**: `product-roadmaps` builds and publishes
   `apps/public-site` (`/product-roadmaps/`) nightly and manually from `main` with the same
   build/deploy split; actions are SHA-pinned, Node tracks `.nvmrc` (26+), pnpm enforces

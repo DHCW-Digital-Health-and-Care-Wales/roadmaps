@@ -58,21 +58,23 @@ _Synced through: STY-166 amendments; sections below are authoritative on conflic
   `packages/api-types` (root + `/public`), imported only in editor `src/infrastructure/`
   and public-site sync, checked in CI (_The contract with the editor_, _STY-092_, _STY-157_).
 - **Errors and waits**: refusals use `{ detail, code, params }` (except Starlette's
-  plain-text 400/413); every DB wait is bounded (frozen DB bounded by `/ready` thread) and
-  failed route waits answer `503 service.unavailable` (_Errors_, _STY-101_, _CHO-049_).
-- **Idempotent writes**: change-set routes require `UUID` `Idempotency-Key`; exact
-  `POST /roadmaps` replays answer `201`; `409` conflicts return server values only; named
-  convergent no-ops (`PATCH`, publish/unpublish, active `POST /tags` match, zero-write
-  save) answer `200` with no change set; invitation create/reissue omit `email` from
-  `request_hash` and resolve IDs via `change_summaries` (_STY-128_, _STY-143 to STY-150_,
-  _STY-110_).
+  plain-text 400/413); every DB wait but one has a deadline — an ordinary route against a
+  frozen DB process waits until disconnect, only `/ready`'s thread bounds it; failed route
+  waits answer `503 service.unavailable` (_Errors_, _STY-101_, _CHO-049_).
+- **Idempotent writes**: change-set routes require `UUID` `Idempotency-Key`; `'lists'` and
+  `'access'` `request_hash` binds operation and path entity; exact `POST /roadmaps`
+  replays answer `201`; `409` conflicts return server values only; named convergent no-ops
+  (`PATCH`, publish/unpublish, active `POST /tags`, zero-write save) answer `200` with no
+  change set; invitation create/reissue omit `email` from `request_hash` and resolve IDs
+  via `change_summaries` (_STY-128_–_STY-110_).
 - **HTTP surface**: contract routes under `/api/v1`, probes at root; editor API is
   same-origin with no CORS; keyless public bulk read `/api/v1/public/{tenantSlug}/roadmaps`
-  sends `*` CORS, `max-age=300` and OGL v3.0 attribution (_The public read_, _STY-157_).
+  returns natural keys (no internal UUIDv7s), `*` CORS, `max-age=300` and OGL v3.0
+  attribution (_The public read_, _STY-157_).
 - **Migrations, roles and tooling**: upgrade-only Alembic before serving; 10 no-login roles
   (5 callers, 4 definers incl. `roadmaps_scratch_definer`, 1 owner) in `bootstrap.sql`
-  (re-run before `STY-166` migration); app-role template-clone tests (`<=4` xdist workers);
-  Ruff, pinned ty, fail-closed settings, JSON logs, OTel, CLI jobs (_Migrations_, _STY-166_).
+  (run before migrations); app-role template-clone tests (`<=4` xdist workers); Ruff,
+  pinned ty, fail-closed settings, JSON logs, OTel, CLI jobs (_Migrations_, _STY-166_).
 
 ## Context
 

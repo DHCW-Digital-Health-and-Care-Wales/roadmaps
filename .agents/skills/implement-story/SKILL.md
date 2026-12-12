@@ -30,8 +30,7 @@ protections or repository settings.
 
 Read root `AGENTS.md`, `docs/AGENTS.md`, then only the named epic's `README.md`
 (Stories table and sequencing) and the candidate records' top blocks (Status,
-Depends on, Binding ADRs) and acceptance criteria; consult `docs/GLOSSARY.md`
-on demand. Locate an epic by its folder under `docs/backlog/`, its title or a
+Depends on, Binding ADRs) and acceptance criteria. Locate an epic by its folder under `docs/backlog/`, its title or a
 linked ID; ask only if several matches remain plausible. A named record
 bypasses selection, not prerequisite checks.
 
@@ -71,10 +70,9 @@ branch. Keep an eligibility table only when selection is contested.
 At the beginning of the delivery session, identify the UI the work will change
 and capture its before screenshots per `references/screenshots.md`, before any
 implementation edit. **Read first:** the record in full (with Decisions), its
-epic's `delivery-notes.md`, scoped `AGENTS.md` guides, binding ADR
-`## Binding rules` and referenced analysis `## Settled design`. **Consult on
-demand** per root `AGENTS.md` (including `docs/backlog/personas/` only when
-user-visible behaviour needs nuance not already in Decisions). Trace
+epic's `delivery-notes.md` when there is one, and scoped guides, ADRs and
+analyses per root `AGENTS.md`; consult `docs/backlog/personas/` only for
+user-visible nuance absent from Decisions. Trace
 the record's assumptions against the actual code and test contracts. Record
 routine name, path or implementation drift and the chosen correction in its
 Delivery section's Departures; preserve the original acceptance criteria.

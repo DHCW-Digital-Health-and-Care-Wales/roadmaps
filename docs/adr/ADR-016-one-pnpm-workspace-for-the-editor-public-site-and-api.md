@@ -34,10 +34,11 @@ _Synced through: STY-158 amendments; sections below are authoritative on conflic
   rules; `knip` checks the pnpm workspace in CI's `repository` job (exempting generated
   API types); `lefthook.yml` stays fast without `knip` or schema-drift checks (_CHO-045
   and CHO-046_, _STY-092_).
-- **Branch governance**: `main` and `product-roadmaps` enforce squash-only PRs, signed
-  commits, `CODEOWNERS` (`* @collisdigital`), one required gate check (`ci-result` here),
-  and owner-only bypass through PRs; agents merge only when authorised and never edit
-  rulesets or settings (_Who may change `main`_, _STY-087_, _STY-088_).
+- **Branch governance**: `main` enforces squash-only PRs, signed commits, one code-owner
+  and last-push approval (stale dismissed), `CODEOWNERS` (`* @collisdigital`), one gate
+  check (`ci-result`) and owner-only PR bypass; `product-roadmaps` uses the same ruleset
+  with no required check. Agents merge only when authorised and never edit rulesets or
+  settings (_Who may change `main`_, _STY-087_, _STY-088_).
 - **CI and security scans**: `ci.yml` runs `repository` on every PR and path-routes app
   jobs (`packages/api-types/*` routes to `editor`, `site` and `api`; `site-api` runs when
   `site` or `api` changes), actionlint/zizmor and PR Dependency review; `dependency-audit.yml`

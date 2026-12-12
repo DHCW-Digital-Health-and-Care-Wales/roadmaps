@@ -73,35 +73,33 @@ unig`, `Dim mapiau trywydd wedi'u neilltuo eto`, `(chi)`).
 
 ## Settled design
 
-_Settled 2026-12-10; see [Outcome](#outcome) for the full decision table. Rejected options
-and prototype rounds remain below._
+_Settled 2026-12-10; see [Outcome](#outcome) for the decision table. Rejected options stay
+below._
 
-- **Members directory (`1B`, `STY-113` + `STY-169`)**: 5-column desktop table (3 columns
-  for non-Admins; stacked phone cards; `Assigned roadmaps` column added in `STY-169` with
-  plain roadmap links and inline `"Show all N"` after 3; Admin-only `"Account disabled"`
-  badge; no role filter chips); `Manage` opens a `512px` right side panel (`DialogContent
-position="right"`, phone bottom sheet) with pinned `Save changes` / `Cancel`,
-  family-grouped filterable checklist (`>= 8` active roadmaps), hidden checklist + inline
-  warning when leaving `roadmaps:edit` (and self-demotion guard), sole-Admin guard (`1C2`),
-  and secondary `Remove member` → red `AlertDialog` (`"can no longer be published"`).
-- **Invitations (`2A` hybrid, `STY-110` / `STY-112` / `STY-113`)**: `512px` right Invite
-  panel validating provider domains via `GET /api/v1/auth/providers`, single-role radios
-  (`Product lead`, `Viewer`, `Admin`), duplicate refusal + non-blocking active-member
-  warning, Step 2 one-time link + signed ready-to-paste message (English default +
-  `"Bilingual (Welsh & English)"` checkbox) with `disablePointerDismissal`; `Pending
-invitations` shown above `Members` when `> 0` (`Re-invite`, `Revoke`, 30-day `Expired`
-  rows, platform rows without `Revoke`/`Dismiss`, retryable error on failure; folded into
-  summary line when `0`).
+- **Members directory (`1B`, `STY-113` + `STY-169`)**: 5-column desktop table (3 for
+  non-Admins; stacked phone cards; `Assigned roadmaps` added in `STY-169` with plain links
+  and `"Show all N"` after 3; Admin-only `"Account disabled"` badge; no role chips);
+  `Manage` opens a `512px` right panel (`DialogContent position="right"`, phone sheet)
+  with pinned `Save changes` / `Cancel`, family-grouped filterable checklist (`>= 8`
+  active roadmaps), hidden checklist with inline warning when leaving `roadmaps:edit` (and
+  self-demotion guard), sole-Admin guard (`1C2`), and secondary `Remove member` → red
+  `AlertDialog` (`"can no longer be published"`).
+- **Invitations (`2A` hybrid, `STY-110`/`112`/`113`)**: `512px` right Invite panel
+  validating provider domains via `GET /api/v1/auth/providers`, single-role radios
+  (`Product lead`, `Viewer`, `Admin`), duplicate refusal and active-member warning, Step 2
+  one-time link and signed ready-to-paste message (English default and `"Bilingual (Welsh
+& English)"` checkbox) with `disablePointerDismissal`; `Pending invitations` shown above
+  `Members` when `> 0` (`Re-invite`, `Revoke`, 30-day `Expired` rows, platform rows
+  without `Revoke`/`Dismiss`, retryable load error; folded into summary when `0`).
 - **Roadmap detail assignments & read-only cues (`3A` hybrid, `STY-168` / `ADR-019`)**:
-  inline `Assigned leads` row (capped at 3 names via `formatNameList`) plus `Assigned
-leads (n)` in `More ▾` for editors (`canManageLeads`), opening a `512px` right side panel
-  with immediate writes, native `<select>` (`"Choose a product lead"` placeholder) and
-  pinned `Done`; `"Public product lead"` label across both modes; role-aware quiet
-  read-only cues; Admin unassign (`"can no longer be published"`) vs self-unassign
-  (`"discards them"`, last-lead notice); mid-edit `403` recovery via `PublishOutcomeNotice`
-  - Discard-only `PendingBar`; leaving `roadmaps:edit` soft-ends assignments in-tx.
-- **Decisions live in**: `STY-110`, `STY-111`, `STY-112`, `STY-113`, `STY-167`, `STY-168`,
-  `STY-169` and `ADR-019` (`### STY-111 / STY-167 amendments`).
+  inline `Assigned leads` row (capped at 3 via `formatNameList`) and `Assigned leads (n)`
+  in `More ▾` (`canManageLeads`), opening a `512px` right panel with immediate writes,
+  native `<select>` (`"Choose a product lead"` placeholder) and pinned `Done`; `"Public
+product lead"` label in both modes; role-aware quiet read-only cues; Admin unassign
+  (`"can no longer be published"`) vs self-unassign (`"discards them"`, last-lead notice);
+  mid-edit `403` recovery via `PublishOutcomeNotice` / `PublishedStateNotice` with a
+  Discard-only `PendingBar`; leaving `roadmaps:edit` soft-ends assignments in-tx.
+- **Decisions live in**: `STY-110`–`113`, `STY-167`–`169` and `ADR-019`.
 
 ## Readers and where they are
 

@@ -21,18 +21,18 @@
 
 ## Binding rules
 
-_Synced through: STY-159 amendments; sections below are authoritative on conflict._
+_Synced through: STY-159 amendments, STY-162; sections below are authoritative on conflict._
 
 - **Keyless GCP deployments, zero GCP creds in GitHub**: Cloud Build (2nd-gen GitHub
-  connection in `europe-west2`, out-of-band Secret Manager token) and Cloud Deploy run
-  under user-managed SAs with no SA keys; GitHub Actions runs CI only with no PR
-  `terraform plan` comments; Google-managed encryption (no CMEK) (_Decision_, _STY-119_).
+  connection in `europe-west2`, out-of-band Secret Manager token; never runs on a pull
+  request) and Cloud Deploy run under user-managed SAs with no SA keys; GitHub Actions
+  runs CI only with no PR `terraform plan` comments; Google-managed encryption (no CMEK).
 - **Three `europe-west2` projects**: `dev` is ephemeral fake-data only (two IAP-gated
   `0..1` Cloud Run services — `roadmaps` editor with mock OIDC and `roadmaps-public` with
   `roadmaps_site_reader_login`, NHS Wales Workspace IAP allow-list, no public endpoint);
-  `pre-prod` mirrors `prod` behind the edge, Phase 1 cyber sign-off and independent
-  human GCP promotion approvals (`approver` account kept out of agent reach); images
-  promote by verified digest only (_Decision_, _STY-159_).
+  `pre-prod` mirrors `prod` behind the edge, Phase 1 cyber sign-off and the owner's
+  promotion approval in GCP (approver account kept out of agent reach); images promote by
+  verified digest only (_Decision_, _STY-159_).
 - **Bootstrap vs `dev` trust boundary**: `infra/bootstrap/` owns all SAs (7, incl.
   `dev-build-relay`), project IAM, audit configs (incl. `iap.googleapis.com` `DATA_WRITE`),
   triggers, Eventarc+Workflows build relay, 7 guard alerts (incl. SA keys and
@@ -45,9 +45,9 @@ _Synced through: STY-159 amendments; sections below are authoritative on conflic
   deploys only the newest `^main$` descendant (_STY-119_, _DEF-047_).
 - **Fail-closed `policy-check` & IAP**: `policy-check` stays project-scoped (ancestor IAM
   checked out of band), inventories Cloud Run/Build across all regions, rejects user SA
-  keys, asserts project-level IAP `allow_http_options = false` (set via `gcloud iap
-settings set`) and unset/false below, and honours `waived_org_policies` for `dev` alone
-  (never `pre-prod`/`prod`) (_STY-126_, _STY-159_).
+  keys, asserts project-level IAP `allow_http_options = false` (via
+  `gcloud iap settings set`) and unset/false below, and honours `waived_org_policies` for
+  `dev` alone (never `pre-prod`/`prod`) (_STY-126_, _STY-159_, _STY-162_).
 
 ## Context
 

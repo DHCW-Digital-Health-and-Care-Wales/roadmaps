@@ -43,10 +43,11 @@ _Synced through: STY-110 amendments; sections below are authoritative on conflic
   collections natively (`max_length` + `FailFast` + bounded `dict` keys, no undiscriminated
   recursive unions) and caps unknown keys at 26 per object via public Pydantic API
   (_CHO-053_, _DEF-040_, _DEF-043_, _CHO-094_).
-- **Rate limits and invitation cap**: edge Cloud Armor enforces per-address limits
-  (environments without the load balancer hold no real data); the API enforces a 100-row
-  per-tenant valid pending invitation cap (`409 invitation.pending_limit_reached`, allowing
-  1-for-1 valid reissue) (_Decision_, _STY-110_).
+- **Rate limits, OpenAPI and invitation cap**: edge Cloud Armor enforces per-address
+  limits (environments without the load balancer hold no real data); no `/docs` or live
+  OpenAPI route in production; the API enforces a 100-row per-tenant valid pending
+  invitation cap (`409 invitation.pending_limit_reached`, allowing 1-for-1 valid reissue)
+  (_Decision_, _STY-110_).
 
 ## Context
 

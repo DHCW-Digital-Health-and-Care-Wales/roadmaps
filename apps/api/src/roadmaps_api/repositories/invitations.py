@@ -7,10 +7,10 @@ transaction (ADR-017 _Layering_).
 **Valid pending** (STY-110 D9) is one test wherever an invitation's availability matters:
 not revoked, not redeemed, `expires_at > now()`, and issued by a platform job or by a
 person still enabled whose active membership in the tenant holds the permission that
-manages members. Lookup and redemption (`STY-172`, `STY-173`) hold the same test in their
-definers. An unexpired person-issued invitation whose inviter no longer passes is
-**inviter-invalidated**: hidden, never pending, and revoked by the next invitation to its
-email so it cannot revive if its inviter regains the right.
+manages members. The lookup definer, `public.lookup_invitation` (STY-172), holds the same
+test in SQL, as redemption's will (STY-173). An unexpired person-issued invitation whose
+inviter no longer passes is **inviter-invalidated**: hidden, never pending, and revoked by
+the next invitation to its email so it cannot revive if its inviter regains the right.
 """
 
 from dataclasses import dataclass

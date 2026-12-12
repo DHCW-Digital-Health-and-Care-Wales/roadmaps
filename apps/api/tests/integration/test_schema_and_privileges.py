@@ -361,6 +361,27 @@ EXPECTED_AUTH_DEFINER_PRIVILEGES: dict[str, frozenset[str]] = {
     "sign_in_transactions": frozenset({"SELECT", "INSERT", "UPDATE", "DELETE"}),
 }
 
+# What the invitation lookup reads, never an invitation's email (STY-172 S2).
+EXPECTED_AUTH_DEFINER_COLUMN_PRIVILEGES: dict[tuple[str, str], frozenset[str]] = {
+    ("invitations", "SELECT"): frozenset(
+        {
+            "tenant_id",
+            "role_id",
+            "token_hash",
+            "provider",
+            "invited_by_kind",
+            "invited_by_person_id",
+            "expires_at",
+            "revoked_at",
+            "redeemed_at",
+        }
+    ),
+    ("tenants", "SELECT"): frozenset({"id", "slug", "name_en", "name_cy"}),
+    ("roles", "SELECT"): frozenset({"id", "tenant_id", "name", "system_key"}),
+    ("role_permissions", "SELECT"): frozenset({"tenant_id", "role_id", "permission"}),
+    ("memberships", "SELECT"): frozenset({"tenant_id", "person_id", "role_id", "ended_at"}),
+}
+
 EXPECTED_AUTH_DEFINER_COLUMN_WRITE_PRIVILEGES: dict[tuple[str, str], frozenset[str]] = {
     ("people", "UPDATE"): frozenset({"display_name", "updated_at"}),
     ("identities", "UPDATE"): frozenset({"email", "last_sign_in_at", "updated_at"}),
@@ -477,6 +498,8 @@ APP_CALLABLE_AUTH_ROUTINES = frozenset(
         ),
         "consume_sign_in_transaction(bytea,bytea[],text,text)",
         "lookup_sign_in_identity(text,text)",
+        # Previews a valid pending invitation by its token's hash, writing nothing (STY-172).
+        "lookup_invitation(bytea)",
         "create_session(bytea,uuid,uuid,text,text,text)",
         "lookup_session(bytea)",
         "touch_session_activity(bytea)",
@@ -814,6 +837,10 @@ def test_exact_privileges_and_definer_bounds_after_migration(
     assert {
         key: frozenset(cols) for key, cols in actual_auth_col_writes.items()
     } == EXPECTED_AUTH_DEFINER_COLUMN_WRITE_PRIVILEGES
+    assert (
+        _column_privileges(worker_admin, AUTH_DEFINER_ROLE, auth_privs)
+        == EXPECTED_AUTH_DEFINER_COLUMN_PRIVILEGES
+    )
 
     # roadmaps_site_reader only reads, and of `tenants` four columns (STY-157 S5).
     site_reader_privs = _table_privileges(worker_admin, SITE_READER_ROLE)
@@ -876,8 +903,12 @@ def test_exact_privileges_and_definer_bounds_after_migration(
     assert definer_policies == [
         (AUTH_DEFINER_ROLE, "identities", "SELECT"),
         (AUTH_DEFINER_ROLE, "identities", "UPDATE"),
+        (AUTH_DEFINER_ROLE, "invitations", "SELECT"),
+        (AUTH_DEFINER_ROLE, "memberships", "SELECT"),
         (AUTH_DEFINER_ROLE, "people", "SELECT"),
         (AUTH_DEFINER_ROLE, "people", "UPDATE"),
+        (AUTH_DEFINER_ROLE, "role_permissions", "SELECT"),
+        (AUTH_DEFINER_ROLE, "roles", "SELECT"),
         (AUTH_DEFINER_ROLE, "sessions", "DELETE"),
         (AUTH_DEFINER_ROLE, "sessions", "INSERT"),
         (AUTH_DEFINER_ROLE, "sessions", "SELECT"),
@@ -886,6 +917,7 @@ def test_exact_privileges_and_definer_bounds_after_migration(
         (AUTH_DEFINER_ROLE, "sign_in_transactions", "INSERT"),
         (AUTH_DEFINER_ROLE, "sign_in_transactions", "SELECT"),
         (AUTH_DEFINER_ROLE, "sign_in_transactions", "UPDATE"),
+        (AUTH_DEFINER_ROLE, "tenants", "SELECT"),
         (HISTORY_DEFINER_ROLE, "categories", "SELECT"),
         (HISTORY_DEFINER_ROLE, "change_set_signoffs", "INSERT"),
         (HISTORY_DEFINER_ROLE, "change_set_signoffs", "SELECT"),
@@ -936,6 +968,7 @@ def test_platform_and_purge_logins_have_no_direct_table_or_app_routine_access(
                     "'k', decode(repeat('00', 32), 'hex'), NULL, NULL)"
                 ),
                 "SELECT * FROM public.lookup_session(decode(repeat('00', 32), 'hex'))",
+                "SELECT * FROM public.lookup_invitation(decode(repeat('00', 32), 'hex'))",
                 "SELECT * FROM public.revoke_all_person_sessions()",
             ):
                 with (

@@ -16,7 +16,7 @@ from roadmaps_api.authz.policies import POLICY_ATTR, PolicyKind, RoutePolicy, Ro
 ALLOWED_METHODS: Final = frozenset({"GET", "POST", "PUT", "PATCH", "DELETE"})
 
 # Reviewed allow-list of public endpoints (ADR-019 _Enforcement_, STY-105 S1, D10, STY-106 D11,
-# STY-123 D1).
+# STY-123 D1, STY-172 S2).
 PUBLIC_ROUTES: Final[frozenset[tuple[str, str]]] = frozenset(
     {
         ("GET", "/health"),
@@ -24,6 +24,7 @@ PUBLIC_ROUTES: Final[frozenset[tuple[str, str]]] = frozenset(
         ("GET", "/api/v1/auth/providers"),
         ("POST", "/api/v1/auth/sign-in"),
         ("GET", "/api/v1/auth/callback/{provider}"),
+        ("POST", "/api/v1/invitations/lookup"),
     }
 )
 LOCAL_OPENAPI_ROUTES: Final[frozenset[tuple[str, str]]] = frozenset(

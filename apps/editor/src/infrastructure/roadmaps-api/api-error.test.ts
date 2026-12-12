@@ -32,6 +32,7 @@ const CODES: Readonly<Record<ErrorCode, readonly [number, ...Mapping]>> = {
   "invitation.role_not_found": [409, "unknown", false],
   "invitation.email_domain_not_allowed": [400, "unknown", false],
   "invitation.pending_limit_reached": [409, "unknown", false],
+  "invitation.unavailable": [404, "not-found", false],
   "service.not_ready": [503, "unknown", true],
   "service.unavailable": [503, "unknown", true],
   "server.internal_error": [500, "unknown", true],

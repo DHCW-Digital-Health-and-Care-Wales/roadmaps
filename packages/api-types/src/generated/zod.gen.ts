@@ -29,6 +29,7 @@ export const zErrorCode = z.enum([
     'invitation.role_not_found',
     'invitation.email_domain_not_allowed',
     'invitation.pending_limit_reached',
+    'invitation.unavailable',
     'service.not_ready',
     'service.unavailable',
     'server.internal_error'
@@ -97,6 +98,13 @@ export const zIdentityProvider = z.enum([
     'local_mock'
 ]);
 
+/**
+ * InvitationLookupRequest
+ */
+export const zInvitationLookupRequest = z.object({
+    token: z.string().check(z.minLength(1), z.maxLength(256))
+});
+
 export const zInvitationProvider = z.enum([
     'google',
     'entra',
@@ -112,6 +120,14 @@ export const zCreateInvitationRequest = z.object({
     email: z.string().check(z.maxLength(320)),
     provider: zInvitationProvider,
     roleId: z.uuid()
+});
+
+/**
+ * InvitationRoleResponse
+ */
+export const zInvitationRoleResponse = z.object({
+    name: z.string(),
+    systemKey: z.nullable(z.string())
 });
 
 export const zInviterKind = z.enum(['person', 'platform_job']);
@@ -240,6 +256,30 @@ export const zCreateRoadmapRequest = z.object({
 export const zLocalisedTextResponse = z.object({
     cy: z.nullable(z.string()),
     en: z.string()
+});
+
+/**
+ * InvitationTenantResponse
+ */
+export const zInvitationTenantResponse = z.object({
+    name: zLocalisedTextResponse,
+    slug: z.string()
+});
+
+/**
+ * InvitationLookupResponse
+ *
+ * A valid pending invitation as its invitee sees it before signing in.
+ *
+ * `invitedByDisplayName` is `null` for a platform job's invitation.
+ */
+export const zInvitationLookupResponse = z.object({
+    expiresAt: z.iso.datetime(),
+    invitedByDisplayName: z.nullable(z.string()),
+    invitedByKind: zInviterKind,
+    provider: zInvitationProvider,
+    role: zInvitationRoleResponse,
+    tenant: zInvitationTenantResponse
 });
 
 /**
@@ -863,6 +903,13 @@ export const zSignOutApiV1AuthSignOutPostResponse = zSignOutResponse;
  * Successful Response
  */
 export const zSignOutAllApiV1AuthSignOutAllPostResponse = zSignOutResponse;
+
+export const zLookupInvitationApiV1InvitationsLookupPostBody = zInvitationLookupRequest;
+
+/**
+ * Successful Response
+ */
+export const zLookupInvitationApiV1InvitationsLookupPostResponse = zInvitationLookupResponse;
 
 /**
  * Successful Response

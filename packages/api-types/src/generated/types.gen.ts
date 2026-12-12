@@ -111,7 +111,7 @@ export type CreateRoadmapRequest = {
 /**
  * ErrorCode
  */
-export type ErrorCode = 'auth.unauthenticated' | 'auth.person_mismatch' | 'auth.provider_not_enabled' | 'auth.provider_unavailable' | 'authz.forbidden' | 'request.origin_not_allowed' | 'request.unsupported_media_type' | 'request.not_found' | 'request.method_not_allowed' | 'request.invalid' | 'request.idempotency_conflict' | 'roadmap.short_name_taken' | 'roadmap.choice_not_listed' | 'roadmap.conflict' | 'scratch.version_conflict' | 'family.name_taken' | 'family.conflict' | 'tag.retired' | 'invitation.already_pending' | 'invitation.not_pending' | 'invitation.role_not_found' | 'invitation.email_domain_not_allowed' | 'invitation.pending_limit_reached' | 'service.not_ready' | 'service.unavailable' | 'server.internal_error';
+export type ErrorCode = 'auth.unauthenticated' | 'auth.person_mismatch' | 'auth.provider_not_enabled' | 'auth.provider_unavailable' | 'authz.forbidden' | 'request.origin_not_allowed' | 'request.unsupported_media_type' | 'request.not_found' | 'request.method_not_allowed' | 'request.invalid' | 'request.idempotency_conflict' | 'roadmap.short_name_taken' | 'roadmap.choice_not_listed' | 'roadmap.conflict' | 'scratch.version_conflict' | 'family.name_taken' | 'family.conflict' | 'tag.retired' | 'invitation.already_pending' | 'invitation.not_pending' | 'invitation.role_not_found' | 'invitation.email_domain_not_allowed' | 'invitation.pending_limit_reached' | 'invitation.unavailable' | 'service.not_ready' | 'service.unavailable' | 'server.internal_error';
 
 /**
  * ErrorResponse
@@ -198,6 +198,38 @@ export type FamilyNameChange = {
  */
 export type IdentityProvider = 'google' | 'entra' | 'local_mock';
 
+/**
+ * InvitationLookupRequest
+ */
+export type InvitationLookupRequest = {
+    /**
+     * Token
+     */
+    token: string;
+};
+
+/**
+ * InvitationLookupResponse
+ *
+ * A valid pending invitation as its invitee sees it before signing in.
+ *
+ * `invitedByDisplayName` is `null` for a platform job's invitation.
+ */
+export type InvitationLookupResponse = {
+    /**
+     * Expiresat
+     */
+    expiresAt: string;
+    /**
+     * Invitedbydisplayname
+     */
+    invitedByDisplayName: string | null;
+    invitedByKind: InviterKind;
+    provider: InvitationProvider;
+    role: InvitationRoleResponse;
+    tenant: InvitationTenantResponse;
+};
+
 export type InvitationProvider = 'google' | 'entra' | 'local_mock';
 
 /**
@@ -244,6 +276,31 @@ export type InvitationResponse = {
      * Status
      */
     status: 'pending' | 'expired' | 'revoked' | 'redeemed';
+};
+
+/**
+ * InvitationRoleResponse
+ */
+export type InvitationRoleResponse = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Systemkey
+     */
+    systemKey: string | null;
+};
+
+/**
+ * InvitationTenantResponse
+ */
+export type InvitationTenantResponse = {
+    name: LocalisedTextResponse;
+    /**
+     * Slug
+     */
+    slug: string;
 };
 
 /**
@@ -1353,6 +1410,31 @@ export type SignOutAllApiV1AuthSignOutAllPostResponses = {
 };
 
 export type SignOutAllApiV1AuthSignOutAllPostResponse = SignOutAllApiV1AuthSignOutAllPostResponses[keyof SignOutAllApiV1AuthSignOutAllPostResponses];
+
+export type LookupInvitationApiV1InvitationsLookupPostData = {
+    body: InvitationLookupRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/invitations/lookup';
+};
+
+export type LookupInvitationApiV1InvitationsLookupPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type LookupInvitationApiV1InvitationsLookupPostError = LookupInvitationApiV1InvitationsLookupPostErrors[keyof LookupInvitationApiV1InvitationsLookupPostErrors];
+
+export type LookupInvitationApiV1InvitationsLookupPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: InvitationLookupResponse;
+};
+
+export type LookupInvitationApiV1InvitationsLookupPostResponse = LookupInvitationApiV1InvitationsLookupPostResponses[keyof LookupInvitationApiV1InvitationsLookupPostResponses];
 
 export type GetMeApiV1MeGetData = {
     body?: never;

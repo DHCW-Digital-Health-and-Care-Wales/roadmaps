@@ -40,6 +40,8 @@ const BY_CODE: Record<ErrorCode, Mapping> = {
   "invitation.role_not_found": { kind: "unknown", retryable: false },
   "invitation.email_domain_not_allowed": { kind: "unknown", retryable: false },
   "invitation.pending_limit_reached": { kind: "unknown", retryable: false },
+  // Any invitation token but a valid pending one's, refused alike (STY-110 D14).
+  "invitation.unavailable": { kind: "not-found", retryable: false },
   "service.not_ready": { kind: "unknown", retryable: true },
   "service.unavailable": { kind: "unknown", retryable: true },
   "server.internal_error": { kind: "unknown", retryable: true },

@@ -221,6 +221,7 @@
           "invitation.role_not_found",
           "invitation.email_domain_not_allowed",
           "invitation.pending_limit_reached",
+          "invitation.unavailable",
           "service.not_ready",
           "service.unavailable",
           "server.internal_error"
@@ -344,6 +345,65 @@
         "title": "IdentityProvider",
         "type": "string"
       },
+      "InvitationLookupRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "InvitationLookupRequest",
+        "type": "object"
+      },
+      "InvitationLookupResponse": {
+        "description": "A valid pending invitation as its invitee sees it before signing in.\n\n`invitedByDisplayName` is `null` for a platform job's invitation.",
+        "properties": {
+          "expiresAt": {
+            "format": "date-time",
+            "title": "Expiresat",
+            "type": "string"
+          },
+          "invitedByDisplayName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invitedbydisplayname"
+          },
+          "invitedByKind": {
+            "$ref": "#/components/schemas/InviterKind"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/InvitationProvider"
+          },
+          "role": {
+            "$ref": "#/components/schemas/InvitationRoleResponse"
+          },
+          "tenant": {
+            "$ref": "#/components/schemas/InvitationTenantResponse"
+          }
+        },
+        "required": [
+          "tenant",
+          "invitedByKind",
+          "invitedByDisplayName",
+          "role",
+          "provider",
+          "expiresAt"
+        ],
+        "title": "InvitationLookupResponse",
+        "type": "object"
+      },
       "InvitationProvider": {
         "enum": [
           "google",
@@ -437,6 +497,48 @@
           "status"
         ],
         "title": "InvitationResponse",
+        "type": "object"
+      },
+      "InvitationRoleResponse": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "systemKey": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Systemkey"
+          }
+        },
+        "required": [
+          "name",
+          "systemKey"
+        ],
+        "title": "InvitationRoleResponse",
+        "type": "object"
+      },
+      "InvitationTenantResponse": {
+        "properties": {
+          "name": {
+            "$ref": "#/components/schemas/LocalisedTextResponse"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name"
+        ],
+        "title": "InvitationTenantResponse",
         "type": "object"
       },
       "InvitationsResponse": {
@@ -2589,6 +2691,45 @@
           }
         },
         "summary": "Sign Out All"
+      }
+    },
+    "/api/v1/invitations/lookup": {
+      "post": {
+        "description": "Previews a valid pending invitation; `404 invitation.unavailable` for any other token.",
+        "operationId": "lookup_invitation_api_v1_invitations_lookup_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvitationLookupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationLookupResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Lookup Invitation"
       }
     },
     "/api/v1/me": {

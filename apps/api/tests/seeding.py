@@ -220,11 +220,13 @@ def invitation(  # noqa: PLR0913 - one keyword per invitation state
     issued_at: datetime | None = None,
     provider: str = "local_mock",
     invitation_id: UUID | None = None,
+    raw_token: str | None = None,
 ) -> Invitation:
     """An invitation issued now (or at `issued_at`) for seven days, revoked or redeemed then.
 
     Issued by `invited_by`, or by the platform job `platform_execution_id`, revoked or
-    redeemed by the person given; call inside `access_change_set`.
+    redeemed by the person given; its token is `raw_token`, or a random one. Call inside
+    `access_change_set`.
     """
     now = issued_at or datetime.now(UTC)
     return create_invitation(
@@ -233,7 +235,7 @@ def invitation(  # noqa: PLR0913 - one keyword per invitation state
             tenant_id=tenant_id,
             email=email,
             role_id=role_id,
-            raw_token=f"token-{uuid4().hex}",
+            raw_token=raw_token or f"token-{uuid4().hex}",
             created_at=now,
             expires_at=now + INVITATION_LIFETIME,
             provider=provider,

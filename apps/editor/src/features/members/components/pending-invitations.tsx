@@ -1,0 +1,128 @@
+import type { UseQueryResult } from "@tanstack/react-query"
+import { useRef } from "react"
+import { useTranslation } from "react-i18next"
+
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
+import type { Invitation, MemberRole } from "@/domain/members/invitation"
+import { useSessionAction } from "@/features/auth/session-action"
+import { formatDateAndTime } from "@/i18n/format-date-time"
+
+import { InvitationLoadError } from "./invitation-alert"
+import { RoleBadge } from "./member-list"
+
+interface PendingProps {
+  invitations: UseQueryResult<Invitation[]>
+  roles: readonly MemberRole[] | undefined
+  busy: boolean
+  onReissue: (invitation: Invitation, opener: HTMLElement) => void
+}
+
+export function PendingInvitations({
+  invitations,
+  roles,
+  busy,
+  onReissue,
+}: PendingProps) {
+  const { t } = useTranslation()
+  if (invitations.isPending)
+    return (
+      <div role="status">
+        <span className="sr-only">{t("members.invite.loadingList")}</span>
+        <Skeleton className="h-32 w-full" />
+      </div>
+    )
+  if (invitations.isError)
+    return (
+      <InvitationLoadError
+        message="listFailed"
+        retry={() => void invitations.refetch()}
+        busy={invitations.isFetching}
+      />
+    )
+  if (!invitations.data.length) return null
+  return (
+    <section aria-labelledby="pending-title" className="flex flex-col gap-3">
+      <h2 className="text-heading-m" id="pending-title">
+        {t("members.invite.pending", { total: invitations.data.length })}
+      </h2>
+      <ul className="divide-y border bg-card text-card-foreground">
+        {invitations.data.map((invitation) => {
+          const role = roles?.find(({ id }) => id === invitation.roleId)
+          const expired = invitation.status === "expired"
+          const platform = invitation.invitedByKind === "platform_job"
+          const issuer = platform
+            ? t("members.invite.platform")
+            : t("members.invite.by", {
+                name: invitation.invitedByDisplayName ?? "",
+              })
+          return (
+            <li
+              key={invitation.id}
+              className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="flex min-w-0 flex-col gap-1 wrap-anywhere">
+                <div className="flex flex-wrap items-center gap-2">
+                  <strong>{invitation.email}</strong>
+                  {role && <RoleBadge role={role} />}
+                  {expired && (
+                    <Badge variant="warning">
+                      {t("members.invite.expiredBadge")}
+                    </Badge>
+                  )}
+                </div>
+                <p className="text-body-xs text-muted-foreground">
+                  {t(
+                    expired
+                      ? "members.invite.expiredOn"
+                      : "members.invite.expires",
+                    {
+                      issuer,
+                      date: formatDateAndTime(invitation.expiresAt, t).date,
+                    },
+                  )}
+                </p>
+              </div>
+              {!platform && (
+                <ReinviteButton
+                  invitation={invitation}
+                  busy={busy}
+                  onReissue={onReissue}
+                />
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
+
+function ReinviteButton({
+  invitation,
+  busy,
+  onReissue,
+}: Pick<PendingProps, "busy" | "onReissue"> & { invitation: Invitation }) {
+  const { t } = useTranslation()
+  const openerRef = useRef<HTMLButtonElement>(null)
+  const ask = useSessionAction(() => {
+    if (openerRef.current) onReissue(invitation, openerRef.current)
+  })
+  return (
+    <Button
+      ref={openerRef}
+      variant="secondary"
+      size="sm"
+      className="w-fit"
+      disabled={busy}
+      focusableWhenDisabled
+      onClick={(event) => {
+        ask(event.currentTarget)
+      }}
+    >
+      {t("members.invite.reissue")}{" "}
+      <span className="sr-only">{invitation.email}</span>
+    </Button>
+  )
+}

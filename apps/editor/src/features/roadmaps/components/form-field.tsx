@@ -17,14 +17,16 @@ export interface FormFieldProps {
   label: string
   /** Said of the field under its label, whatever it holds. */
   hint?: ReactNode
-  /** What is wrong with the field, as an instruction; shown above its control. */
+  /** What is wrong with the field, as an instruction. */
   error?: string | undefined
+  /** Put an inline refusal below its control, as for the invitation address. */
+  errorBelow?: boolean
   /** The control, given what ties it to the field. */
   children: (control: FormFieldControl) => ReactNode
 }
 
 /**
- * One field of a form: its label, then a hint, then what is wrong with it, then its
+ * One field of a form: its label, then a hint, any error above or below the
  * control, which the hint and the message describe and the message marks invalid.
  */
 export function FormField({
@@ -32,6 +34,7 @@ export function FormField({
   label,
   hint,
   error,
+  errorBelow = false,
   children,
 }: FormFieldProps) {
   const hintId = `${id}-hint`
@@ -39,6 +42,7 @@ export function FormField({
   const describedBy = [hint ? hintId : null, error ? errorId : null].filter(
     (each) => each !== null,
   )
+  const message = error && <FieldError id={errorId}>{error}</FieldError>
   return (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={id}>{label}</Label>
@@ -47,13 +51,14 @@ export function FormField({
           {hint}
         </p>
       )}
-      {error && <FieldError id={errorId}>{error}</FieldError>}
+      {!errorBelow && message}
       {children({
         id,
         "aria-invalid": error ? true : undefined,
         "aria-describedby":
           describedBy.length > 0 ? describedBy.join(" ") : undefined,
       })}
+      {errorBelow && message}
     </div>
   )
 }

@@ -6,6 +6,9 @@ import {
   zInvitationLookupRequest,
   zInvitationLookupResponse,
   zMembersResponse,
+  zRolesResponse,
+  zInvitationsResponse,
+  type ListedInvitationResponse,
   zMeResponse,
   zOrganisationsResponse,
   zRoadmapItemsResponse,
@@ -156,6 +159,43 @@ const DHCW_MEMBERS: readonly (Omit<MemberResponse, "management"> & {
     displayName: "Huw Owen",
     role: VIEWER_ROLE,
     managed: { emails: [], lastSignInAt: null, disabled: true },
+  },
+]
+
+const INVITATION = {
+  id: "a1b2c3d4-0000-4000-8000-000000000021",
+  email: "sian.morgan@care.example",
+  provider: "local_mock",
+  roleId: DHCW_MEMBERSHIP.role.id,
+  invitedByKind: "person",
+  invitedByDisplayName: BETHAN.displayName,
+  invitedByPersonId: BETHAN.personId,
+  canRevoke: true,
+  createdAt: "2026-12-10T10:00:00Z",
+  expiresAt: "2026-12-17T10:00:00Z",
+  status: "pending",
+} satisfies ListedInvitationResponse
+
+const DHCW_INVITATIONS: ListedInvitationResponse[] = [
+  INVITATION,
+  {
+    ...INVITATION,
+    id: "a1b2c3d4-0000-4000-8000-000000000022",
+    email: "eleri.hughes@care.example",
+    roleId: DHCW_ADMIN_MEMBERSHIP.role.id,
+    invitedByKind: "platform_job",
+    invitedByDisplayName: null,
+    invitedByPersonId: null,
+    canRevoke: false,
+  },
+  {
+    ...INVITATION,
+    id: "a1b2c3d4-0000-4000-8000-000000000023",
+    email: "rhian.jones@care.example",
+    roleId: VIEWER_ROLE.id,
+    status: "expired",
+    createdAt: "2026-12-01T10:00:00Z",
+    expiresAt: "2026-12-08T10:00:00Z",
   },
 ]
 
@@ -439,6 +479,7 @@ export class FakeApi {
   nextRefusal: Refusal | null = null
   /** DHCW's roadmaps: the API's answer to a person who holds it. */
   private roadmaps = DHCW_ROADMAPS
+  invitations = DHCW_INVITATIONS
   /** The `returnPath` each sign-in started with, in order. */
   readonly returnPaths: string[] = []
   /** The pending invitation `INVITATION_TOKEN` names, or `null` for none. */
@@ -561,6 +602,33 @@ export class FakeApi {
     if (read && roadmapId === undefined && list === "members") {
       return this.read(route, tenantSlug, () => this.listMembers(tenantSlug))
     }
+    if (
+      read &&
+      roadmapId === undefined &&
+      (list === "invitations" || list === "roles")
+    ) {
+      return this.read(route, tenantSlug, () => {
+        if (!this.manages(tenantSlug)) {
+          this.violations.push("a management read without permission")
+          return null
+        }
+        if (list === "invitations")
+          return zInvitationsResponse.parse({ invitations: this.invitations })
+        return zRolesResponse.parse({
+          roles: [
+            {
+              ...DHCW_ADMIN_MEMBERSHIP.role,
+              permissions: DHCW_ADMIN_MEMBERSHIP.permissions,
+            },
+            {
+              ...DHCW_MEMBERSHIP.role,
+              permissions: DHCW_MEMBERSHIP.permissions,
+            },
+            { ...VIEWER_ROLE, permissions: [] },
+          ],
+        })
+      })
+    }
     if (read && roadmapId === undefined && list in LISTS) {
       return this.read(route, tenantSlug, LISTS[list as keyof typeof LISTS])
     }
@@ -615,18 +683,22 @@ export class FakeApi {
     })
   }
 
-  /**
-   * The tenant's members (STY-176), with their management details only for a signed-in
-   * person whose role there holds `members:manage`.
-   */
-  private listMembers(tenantSlug: string): unknown {
-    const manages = this.signedIn
+  private manages(tenantSlug: string) {
+    return this.signedIn
       ? this.me(this.signedIn).memberships.some(
           (membership) =>
             membership.tenantSlug === tenantSlug &&
             membership.permissions.includes("members:manage"),
         )
       : false
+  }
+
+  /**
+   * The tenant's members (STY-176), with their management details only for a signed-in
+   * person whose role there holds `members:manage`.
+   */
+  private listMembers(tenantSlug: string): unknown {
+    const manages = this.manages(tenantSlug)
     return zMembersResponse.parse({
       members: DHCW_MEMBERS.map(({ managed, ...member }) => ({
         ...member,

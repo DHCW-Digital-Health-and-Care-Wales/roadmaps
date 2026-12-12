@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest"
 
 import {
   createInvitationTokenStore,
+  invitationLink,
   takeInvitationToken,
 } from "./invitation-token"
 
@@ -78,5 +79,22 @@ describe("createInvitationTokenStore (STY-112 D15)", () => {
 
     expect(store.getSnapshot().status).toBe("absent")
     expect(store.read()).toBeNull()
+  })
+})
+
+it("shares a token only in the fragment under the editor's base path", () => {
+  const token = "a+b %&=?"
+  const link = new URL(
+    invitationLink(
+      new URL("https://example.test/editor/?q=x#/dhcw/members"),
+      token,
+    ),
+  )
+  expect(link.origin + link.pathname + link.search).toBe(
+    "https://example.test/editor/",
+  )
+  expect(takeInvitationToken(link.hash.slice(1))).toEqual({
+    token,
+    rest: "/invitations/accept",
   })
 })

@@ -11,6 +11,14 @@ import { createExternalStore } from "@/lib/external-store"
 /** The invitation route's path. */
 export const INVITATION_PATH = "/invitations/accept"
 
+/** Share the editor's base path, never its current query or route. */
+export function invitationLink(
+  { origin, pathname }: Pick<Location, "origin" | "pathname">,
+  token: string,
+): string {
+  return `${origin}${pathname}#${INVITATION_PATH}?${new URLSearchParams({ token }).toString()}`
+}
+
 /** The token taken, and the address left without it. */
 export interface TakenInvitationToken {
   readonly token: string

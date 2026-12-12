@@ -1,5 +1,13 @@
 import { scrollsSideways } from "../fixtures/layout"
-import { useLanguage } from "../fixtures/look"
+import { expectNoAxeViolations } from "../fixtures/axe"
+import { escapeFrom } from "../fixtures/keyboard"
+import {
+  useLanguage,
+  THEMES,
+  useTheme,
+  indicatorOf,
+  focusColours,
+} from "../fixtures/look"
 import { BETHAN } from "./fixtures/fake-api"
 import { expect, test } from "./fixtures/test"
 
@@ -75,4 +83,93 @@ test("a phone reaches Members from its navigation drawer, listing an Admin's car
     "bethan.hughes@example.test +1 arall",
   )
   expect(await scrollsSideways(page)).toBe(false)
+})
+
+for (const theme of THEMES) {
+  test(`pending, expired and platform invitations, confirmation and Invite pass axe in ${theme}`, async ({
+    page,
+    api,
+  }) => {
+    api.signIn(BETHAN)
+    await useTheme(page, theme)
+    await page.goto("./#/dhcw/members")
+    const list = page.getByRole("region", { name: "Pending invitations (3)" })
+    await expect(list.getByText("Expired", { exact: true })).toBeVisible()
+    await expect(list.getByText(/Issued by a platform/)).toBeVisible()
+    await expectNoAxeViolations(page, theme)
+    const active = list.getByRole("button", { name: /Re-invite sian/ })
+    await active.click()
+    const question = page.getByRole("alertdialog")
+    await expect(question.getByRole("button", { name: "Cancel" })).toBeFocused()
+    await expectNoAxeViolations(page, theme)
+    await escapeFrom(question)
+    await expect(active).toBeFocused()
+    const invite = page.getByRole("button", { name: "Invite a member" })
+    await invite.press("Enter")
+    const panel = page.getByRole("dialog")
+    const email = panel.getByRole("textbox")
+    await expect(email).toBeFocused()
+    await email.press("Tab")
+    const selected = panel.getByRole("radio", { checked: true })
+    await expect(selected).toBeFocused()
+    expect(await indicatorOf(selected, await focusColours(page), 1)).toBe(
+      "ring",
+    )
+    await expectNoAxeViolations(page, theme)
+    await escapeFrom(panel)
+    await expect(invite).toBeFocused()
+  })
+  test(`an invitation load failure and a confirmed empty list pass axe in ${theme}`, async ({
+    page,
+    api,
+  }) => {
+    api.signIn(BETHAN)
+    api.invitations = []
+    await useTheme(page, theme)
+    await page.route("**/dhcw/invitations", (route) =>
+      route.fulfill({ status: 400 }),
+    )
+    await page.goto("./#/dhcw/members")
+    const main = page.getByRole("main")
+    await expect(
+      main.getByText("Couldn't load pending invitations"),
+    ).toBeVisible()
+    await expect(main).not.toContainText("No pending invitations")
+    await expectNoAxeViolations(page, theme)
+    await page.unroute("**/dhcw/invitations")
+    await main.getByRole("button", { name: "Try again" }).click()
+    await expect(main).toContainText("No pending invitations")
+    await expectNoAxeViolations(page, theme)
+  })
+}
+
+test("the Welsh invitation list, confirmation and role cards reflow at 375px", async ({
+  page,
+  api,
+}) => {
+  api.signIn(BETHAN)
+  await useLanguage(page, "cy")
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.goto("./#/dhcw/members")
+  const active = page.getByRole("button", { name: /Ailwahodd sian/ })
+  await expect(active).toBeVisible()
+  expect(await scrollsSideways(page)).toBe(false)
+  await active.click()
+  const question = page.getByRole("alertdialog")
+  await expect(question).toBeVisible()
+  expect(await question.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(
+    false,
+  )
+  await escapeFrom(question)
+  await page.getByRole("button", { name: "Gwahodd aelod" }).click()
+  const panel = page.getByRole("dialog")
+  await expect(panel.getByRole("radio")).toHaveCount(3)
+  await panel.getByRole("button", { name: "Creu dolen wahoddiad" }).click()
+  await expect(panel.getByRole("textbox")).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  )
+  expect(await panel.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(
+    false,
+  )
 })

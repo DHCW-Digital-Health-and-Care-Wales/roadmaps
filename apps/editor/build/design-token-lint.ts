@@ -120,7 +120,7 @@ const RESTRICTIONS: Restriction[] = [
   {
     pattern: String.raw`${VARIANTS}font-[\[(]`,
     message:
-      "Arbitrary font: use font-sans or font-heading, and a weight such as font-medium (ADR-010).",
+      "Arbitrary font: use font-sans, font-heading or font-mono, and a weight such as font-medium (ADR-010).",
   },
   {
     pattern: String.raw`${VARIANTS}(leading|tracking)-`,

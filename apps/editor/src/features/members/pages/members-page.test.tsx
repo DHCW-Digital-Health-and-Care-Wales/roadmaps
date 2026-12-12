@@ -31,7 +31,6 @@ const SIGNED_IN = Date.UTC(2026, 11, 9, 10, 30)
 /** DHCW's members, as the API answers a member who may manage members. */
 const MANAGED: Member[] = [
   createTestMember("Bethan Hughes", {
-    personId: "00000000-0000-4000-8000-000000000001",
     role: ROLES.admin,
     management: createTestManagement({
       emails: ["bethan@example.test", "b.hughes@example.test"],
@@ -46,7 +45,6 @@ const MANAGED: Member[] = [
     }),
   }),
   createTestMember("Huw Owen", {
-    personId: "00000000-0000-4000-8000-000000000003",
     role: ROLES.viewer,
     management: createTestManagement({ disabled: true }),
   }),

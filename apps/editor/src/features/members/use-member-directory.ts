@@ -9,7 +9,7 @@ import type { Member } from "@/domain/members/member"
 import { useApiAuth } from "@/features/auth/use-api-auth"
 import { useAuth } from "@/features/auth/use-auth"
 import { useTenantPermission } from "@/features/auth/use-tenant-permission"
-import { AppError } from "@/lib/errors"
+import { isAppError } from "@/lib/errors"
 
 import { useMembersKeys } from "./members-queries"
 import { useMembersRepository } from "./members-repository-context"
@@ -34,7 +34,7 @@ function answeredManaged(members: readonly Member[] | undefined) {
 /** Whether the API refused the latest read: the person's access may have changed. */
 function refusedRead(error: Error | null) {
   return (
-    error instanceof AppError &&
+    isAppError(error) &&
     (error.kind === "forbidden" || error.kind === "not-found")
   )
 }

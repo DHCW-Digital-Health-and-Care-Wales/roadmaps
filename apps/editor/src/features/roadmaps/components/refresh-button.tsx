@@ -13,9 +13,9 @@ export interface RefreshButtonProps {
 }
 
 /**
- * Reads a page's data again (its roadmaps, or a tenant's members); busy while it reads. After the session has expired
- * it asks to reconnect first, then reads (STY-057). On a phone, below 640px, it is a
- * square icon button, still named "Refresh" (STY-058).
+ * Reads a page's data again (its roadmaps, or a tenant's members); busy while it reads.
+ * After the session has expired it asks to reconnect first, then reads (STY-057). On a
+ * phone, below 640px, it is a square icon button, still named "Refresh" (STY-058).
  */
 export function RefreshButton({
   fetching,

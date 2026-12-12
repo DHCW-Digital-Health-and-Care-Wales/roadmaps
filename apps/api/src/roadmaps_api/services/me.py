@@ -16,6 +16,7 @@ from roadmaps_api.errors import ApiError, ErrorCode
 from roadmaps_api.identity import GOOGLE_CANONICAL_ISSUER, LOCAL_MOCK_ISSUER
 from roadmaps_api.localised_text import LocalisedText
 from roadmaps_api.repositories.me import MeRepository
+from roadmaps_api.repositories.members import RoleSummary
 
 _ENTRA_ISSUER_PATTERN: Final = re.compile(r"^https://login\.microsoftonline\.com/[^/]+/v2\.0$")
 
@@ -50,18 +51,11 @@ class MeIdentity:
 
 
 @dataclass(frozen=True)
-class MeRole:
-    id: UUID
-    name: str
-    system_key: str | None
-
-
-@dataclass(frozen=True)
 class MeMembership:
     tenant_id: UUID
     tenant_slug: str
     name: LocalisedText
-    role: MeRole
+    role: RoleSummary
     permissions: tuple[Permission, ...]
 
 
@@ -114,7 +108,7 @@ class MeService:
                     tenant_id=m.tenant_id,
                     tenant_slug=m.tenant.slug,
                     name=LocalisedText(en=m.tenant.name_en, cy=m.tenant.name_cy),
-                    role=MeRole(
+                    role=RoleSummary(
                         id=m.role.id,
                         name=m.role.name,
                         system_key=m.role.system_key,

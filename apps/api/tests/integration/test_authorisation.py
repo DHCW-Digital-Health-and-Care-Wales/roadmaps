@@ -587,6 +587,13 @@ CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
         success_status=201,
         new_request=_new_key,
     ),
+    ("GET", "/api/v1/tenants/{tenantSlug}/members"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_MEMBER), lambda slug: f"/api/v1/tenants/{slug}/members"
+    ),
+    ("GET", "/api/v1/tenants/{tenantSlug}/roles"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.MEMBERS_MANAGE),
+        lambda slug: f"/api/v1/tenants/{slug}/roles",
+    ),
     # Public mode's alone (STY-161): the public-mode app serves it (`served`).
     ("GET", "/api/v1/public/{tenantSlug}/roadmaps"): CallSpec(
         RoutePolicy(PolicyKind.PUBLIC), lambda slug: f"/api/v1/public/{slug}/roadmaps"

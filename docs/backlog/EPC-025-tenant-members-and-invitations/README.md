@@ -2,7 +2,7 @@
 
 - **Status**: Active — decomposed from owner answers (2026-11-25: 1a, 4a, 5a); stories
   start `Needs grilling` / `Placeholder` and become selectable as each is grilled
-- **Progress**: 5 of 13 terminal. The next selectable stories are `STY-112` and `STY-176`.
+- **Progress**: 6 of 13 terminal. The next selectable stories are `STY-112` and `STY-111`.
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -85,7 +85,7 @@ Owner answers of 2026-11-25 (EPC-024 / EPC-025 decomposition):
 | STY-172 | [Preview an invitation without redeeming it](../_archive/EPC-025-tenant-members-and-invitations/STY-172-public-invitation-lookup.md)                               | API + Infrastructure                                                   | STY-110                                          | ✅    |
 | STY-173 | [Redeem an invitation through OIDC](../_archive/EPC-025-tenant-members-and-invitations/STY-173-atomic-oidc-invitation-redemption.md)                               | API + Infrastructure                                                   | STY-172                                          | ✅    |
 | STY-174 | [Purge spent and expired invitations after 90 days](../_archive/EPC-025-tenant-members-and-invitations/STY-174-purge-spent-and-expired-invitations.md)             | API                                                                    | STY-173                                          | ✅    |
-| STY-176 | [Read tenant members and available roles](STY-176-tenant-member-and-role-reads.md)                                                                                 | API + Infrastructure                                                   | STY-105, STY-106, STY-127                        |       |
+| STY-176 | [Read tenant members and available roles](../_archive/EPC-025-tenant-members-and-invitations/STY-176-tenant-member-and-role-reads.md)                              | API + Infrastructure                                                   | STY-105, STY-106, STY-127                        | ✅    |
 | STY-111 | [Change roles and end tenant memberships](STY-111-tenant-members-list-role-changes-and-membership-removal-api.md)                                                  | API + Infrastructure                                                   | STY-110, STY-166, STY-175, STY-176               |       |
 | STY-112 | [Editor invitation acceptance and redemption flow](STY-112-editor-invitation-acceptance-and-redemption-flow.md)                                                    | Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E | STY-109, STY-110, STY-172, STY-173, Prototype 1  |       |
 | STY-178 | [Open the tenant Members directory](STY-178-editor-members-directory.md)                                                                                           | Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E | STY-109, STY-112, STY-176, Prototype 2           |       |

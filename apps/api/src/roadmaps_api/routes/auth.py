@@ -15,6 +15,7 @@ from pydantic.json_schema import SkipJsonSchema
 
 from roadmaps_api.authz import CurrentPrincipal, Permission, PolicyAPIRoute, public, signed_in
 from roadmaps_api.identity import OidcProviderId
+from roadmaps_api.routes.members import RoleSummaryResponse, role_summary
 from roadmaps_api.services.auth import (
     TRANSACTION_TTL_SECONDS,
     AuthSvc,
@@ -82,17 +83,11 @@ class MeIdentityResponse(ApiResponseModel):
     linked_at: datetime
 
 
-class MeRoleResponse(ApiResponseModel):
-    id: UUID
-    name: str
-    system_key: str | None
-
-
 class MeMembershipResponse(ApiResponseModel):
     tenant_id: UUID
     tenant_slug: str
     name: LocalisedTextResponse
-    role: MeRoleResponse
+    role: RoleSummaryResponse
     permissions: list[Permission]
 
 
@@ -287,11 +282,7 @@ def get_me(principal: CurrentPrincipal, me_service: MeSvc) -> MeResponse:
                 tenant_id=m.tenant_id,
                 tenant_slug=m.tenant_slug,
                 name=localised(m.name),
-                role=MeRoleResponse(
-                    id=m.role.id,
-                    name=m.role.name,
-                    system_key=m.role.system_key,
-                ),
+                role=role_summary(m.role),
                 permissions=list(m.permissions),
             )
             for m in profile.memberships

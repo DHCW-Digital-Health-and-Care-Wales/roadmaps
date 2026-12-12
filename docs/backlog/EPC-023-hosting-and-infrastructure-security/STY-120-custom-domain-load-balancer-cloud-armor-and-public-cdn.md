@@ -77,10 +77,10 @@ _Not acceptance criteria — candidate scope to grill once the inputs above sett
 - Cloud Armor security policy with per-address rate limits on the sign-in start and
   callback routes (`POST /api/v1/auth/sign-in` and `GET /api/v1/auth/callback/*` — keeping
   `GET /api/v1/auth/providers`, which every editor load calls beside `/me` per `STY-123` /
-  `STY-118` D5, under the global ceiling only), public invitation lookup once `STY-172` lands
-  (`TM-36`), and the public-read host, plus a global per-address ceiling and request
-  logging enabled (restricted access per ADR-018, since OIDC callback URLs carry
-  single-use `code` and `state`).
+  `STY-118` D5, under the global ceiling only), the public invitation lookup
+  (`POST /api/v1/invitations/lookup`, `STY-172`, `TM-36`), and the public-read host, plus
+  a global per-address ceiling and request logging enabled (restricted access per ADR-018,
+  since OIDC callback URLs carry single-use `code` and `state`).
 - Cloud CDN on the public-read backend caching published roadmaps, with cache invalidation
   wired for publish, unpublish, redaction and tenant-list changes (ADR-015 Option 2).
 - Egress decision recorded (VPC routing to pinned Google/Microsoft endpoints vs accepted

@@ -20,7 +20,6 @@ import psycopg
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from psycopg import sql
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -35,7 +34,7 @@ from roadmaps_api.authz import (
 from roadmaps_api.email_address import EmailAddress
 from roadmaps_api.errors import ApiError, ErrorCode
 from roadmaps_api.identity import OidcClient, build_provider_configs
-from roadmaps_api.models import ChangeSet, ChangeSummary, Invitation, Membership, Person
+from roadmaps_api.models import ChangeSet, ChangeSummary, Invitation
 from roadmaps_api.services.invitations import InvitationsService, NewInvitation
 from roadmaps_api.settings import EditorSettings
 from tests import harness, seeding
@@ -237,15 +236,13 @@ def _set_membership(
     """Moves the person's active alpha membership to `role`, or ends it."""
     with harness.admin_session(worker_database) as session:
         with seeding.access_change_set(session, env.alpha, f"member-{uuid.uuid4()}"):
-            statement = update(Membership).where(
-                Membership.tenant_id == env.alpha,
-                Membership.person_id == person_id,
-                Membership.ended_at.is_(None),
+            seeding.change_membership(
+                session,
+                env.alpha,
+                person_id,
+                role_id=None if role is None else env.roles[role],
+                ended=ended,
             )
-            values: dict[str, Any] = {"ended_at": func.now()} if ended else {}
-            if role is not None:
-                values["role_id"] = env.roles[role]
-            session.execute(statement.values(**values))
         session.commit()
 
 
@@ -258,26 +255,6 @@ def _invitation(worker_database: str, invitation_id: uuid.UUID | str) -> Invitat
 
 def _change_set_count(worker_database: str) -> int:
     return harness.count_rows(worker_database, ChangeSet)
-
-
-def _stored_rows(worker_admin: psycopg.Connection) -> dict[str, str]:
-    """Every row of every table in `public`, as JSON text, by table, bytes in hex.
-
-    Raw, since it reads every table, column for column, models or not.
-    """
-    tables = [
-        name
-        for (name,) in worker_admin.execute(
-            "SELECT tablename FROM pg_tables WHERE schemaname = 'public'"
-        ).fetchall()
-    ]
-    stored: dict[str, str] = {}
-    for table in tables:
-        query = sql.SQL("SELECT row_to_json(t)::text FROM public.{} AS t").format(
-            sql.Identifier(table)
-        )
-        stored[table] = "\n".join(row[0] for row in worker_admin.execute(query).fetchall())
-    return stored
 
 
 # ---------------------------------------------------------------------------
@@ -353,7 +330,7 @@ def test_a_replayed_create_answers_no_token_and_the_raw_token_is_stored_nowhere(
     assert _change_set_count(worker_database) == change_sets
     token = created.json()["token"]
     token_hash = hashlib.sha256(token.encode("ascii")).hexdigest()
-    stored = _stored_rows(worker_admin)
+    stored = harness.stored_rows(worker_admin)
     assert not [table for table, rows in stored.items() if token in rows]
     # The hash in the invitation's row alone: never a change summary or request hash.
     assert [table for table, rows in stored.items() if token_hash in rows] == ["invitations"]
@@ -627,7 +604,7 @@ def test_an_invitation_whose_inviter_no_longer_manages_members_is_not_pending(
 
 def _disable(worker_database: str, person_id: uuid.UUID) -> None:
     with harness.admin_session(worker_database) as session:
-        session.execute(update(Person).where(Person.id == person_id).values(disabled_at=func.now()))
+        seeding.disable_person(session, person_id)
         session.commit()
 
 
@@ -830,7 +807,7 @@ def test_reissue_revokes_the_source_and_issues_a_fresh_invitation_in_one_change_
         assert {
             s.change_set_id for s in summaries if s.entity_id == source and s.action == "changed"
         } == change_set_ids
-    stored = _stored_rows(worker_admin)
+    stored = harness.stored_rows(worker_admin)
     assert not [table for table, rows in stored.items() if token in rows]
 
 

@@ -82,6 +82,8 @@ SCRATCH_A_PUBLISHING_VERSION: Final = uuid.UUID("01950000-0000-7000-8000-0000000
 INVITEE_ROLE_A_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000b1")
 INVITATION_A_REVOKED_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000b2")
 INVITATION_A_REISSUED_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000b3")
+# The raw token of a third, which anyone, signed in or not, previews (STY-172).
+INVITATION_A_LOOKUP_TOKEN: Final = "matrix-lookup-token"  # noqa: S105 - test value
 
 # Shared probe-table SQL, raw since the harness's probe table has no model (PROBE_TABLE is a
 # test harness constant, never user input).
@@ -231,6 +233,14 @@ def authz_data(
                     invited_by=admin_a,
                     invitation_id=invitation_id,
                 )
+            seeding.invitation(
+                session,
+                tenant_a_id,
+                INVITEE_ROLE_A_ID,
+                "lookup@matrix.example",
+                invited_by=admin_a,
+                raw_token=INVITATION_A_LOOKUP_TOKEN,
+            )
 
         with seeding.access_change_set(session, tenant_b_id, "members-b"):
             for person_id, role_key in (
@@ -465,6 +475,11 @@ CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
         RoutePolicy(PolicyKind.PUBLIC),
         lambda _slug: "/api/v1/auth/callback/local_mock",
         success_status=302,
+    ),
+    ("POST", "/api/v1/invitations/lookup"): CallSpec(
+        RoutePolicy(PolicyKind.PUBLIC),
+        lambda _slug: "/api/v1/invitations/lookup",
+        json_body={"token": INVITATION_A_LOOKUP_TOKEN},
     ),
     ("GET", "/api/v1/me"): CallSpec(RoutePolicy(PolicyKind.SIGNED_IN), lambda _slug: "/api/v1/me"),
     ("POST", "/api/v1/auth/extend"): CallSpec(

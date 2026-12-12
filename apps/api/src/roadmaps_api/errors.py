@@ -57,6 +57,7 @@ class ErrorCode(StrEnum):
     INVITATION_ROLE_NOT_FOUND = "invitation.role_not_found"
     INVITATION_EMAIL_DOMAIN_NOT_ALLOWED = "invitation.email_domain_not_allowed"
     INVITATION_PENDING_LIMIT_REACHED = "invitation.pending_limit_reached"
+    INVITATION_UNAVAILABLE = "invitation.unavailable"
     SERVICE_NOT_READY = "service.not_ready"
     SERVICE_UNAVAILABLE = "service.unavailable"
     INTERNAL_ERROR = "server.internal_error"
@@ -149,6 +150,10 @@ _ERRORS: Final[dict[ErrorCode, tuple[HTTPStatus, str]]] = {
     ErrorCode.INVITATION_PENDING_LIMIT_REACHED: (
         HTTPStatus.CONFLICT,
         "This tenant has too many pending invitations.",
+    ),
+    ErrorCode.INVITATION_UNAVAILABLE: (
+        HTTPStatus.NOT_FOUND,
+        "This invitation is not available.",
     ),
     ErrorCode.SERVICE_NOT_READY: (
         HTTPStatus.SERVICE_UNAVAILABLE,

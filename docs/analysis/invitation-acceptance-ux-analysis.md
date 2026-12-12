@@ -252,11 +252,11 @@ original comparison alternatives (`A`, `B`, `C`), with 4-character screen codes
 
 - **Additional Welsh frames**: already-signed-in (`1S2`), platform-issued (`1S3`), and all
   Journey 2 error screens (`2S1`–`2S3`);
-  full Welsh length verification and `cy.ts` catalogue parity happen in `STY-112` (with
+  full Welsh length verification and `cy.ts` catalogue parity were done in `STY-112` (with
   fluent Welsh speaker review before launch per `ADR-008`).
 - **Dark theme artboards**: every frame uses `apps/editor/src/styles/globals.css` semantic
-  tokens (zero hardcoded colours), so `.dark` carries over automatically; dark-theme
-  captures will be verified in `STY-112` (`screenshots.md`).
+  tokens (zero hardcoded colours), so `.dark` carries over automatically; `STY-112`'s
+  dark-theme captures verified it (`screenshots.md`).
 - **Viewer-role preview**: shares the exact layout of `ab1`, swapping the badge and summary
   to `Viewer` (`account.roles.viewer.name` / `.summary`).
 - **Initial lookup loading screen & button busy spinner**: reuses `Waiting`
@@ -280,8 +280,8 @@ invitation…"`) while `POST /api/v1/invitations/lookup` runs, and `ProviderButt
 
 ## What does not change
 
-- **Google Sheets mode (`VITE_DATA_SOURCE=sheets` or unset)**: never registers or shows
-  any invitation acceptance route or copy.
+- **Google Sheets mode (`VITE_DATA_SOURCE=sheets` or unset)**: shows no invitation
+  acceptance page or copy; the route answers "Page not found".
 - **Existing API-mode sign-in, refusals (`not_invited`, `person_disabled`,
   `entra_required`), `NoOrganisationPage`, `SignedInPage`, `AccountPage` and session
   warnings**: unchanged, except adding the new invitation callback refusal codes in

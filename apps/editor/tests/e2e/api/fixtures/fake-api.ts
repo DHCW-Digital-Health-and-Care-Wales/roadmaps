@@ -567,6 +567,12 @@ export class FakeApi {
     if ((await request.headerValue(PERSON_HEADER)) !== null) {
       this.violations.push("a sign-in asserted a person")
     }
+    if (body.data.purpose === "redeem") {
+      this.violations.push(
+        "a redeeming sign-in, which runs only in full-stack/",
+      )
+      return refuse(route, 422, "request.invalid")
+    }
     this.signIns += 1
     const state = String(this.signIns)
     const { returnPath } = body.data

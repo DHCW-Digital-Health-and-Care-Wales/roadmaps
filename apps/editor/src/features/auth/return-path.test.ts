@@ -41,6 +41,7 @@ describe("safeReturnPath (STY-109 D7, D14)", () => {
       "/invitations/accept",
     ],
     ["an invitation's page, with a token", "/invitations/accept?token=t"],
+    ["an invitation's page, in another case", "/Invitations/Accept"],
     ["a number", 42],
     ["nothing", undefined],
   ])("refuses %s, falling back to /", (_name, raw) => {

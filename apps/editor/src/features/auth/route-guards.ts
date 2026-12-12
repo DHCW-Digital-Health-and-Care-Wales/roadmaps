@@ -2,7 +2,7 @@ import { notFound, redirect } from "@tanstack/react-router"
 
 import { heldApiSessionOf, isSignedOut } from "@/domain/auth/auth-client"
 
-import { INVITATION_PATH, takeInvitationToken } from "./invitation-token"
+import { INVITATION_PATH, takeRoutedInvitationToken } from "./invitation-token"
 import { returnPathOf, safeReturnPath, SIGNED_IN_PATH } from "./return-path"
 import { type AppRouteContext, settledAuthState } from "./route-context"
 
@@ -210,7 +210,7 @@ export async function invitationGate({
 }: Pick<GuardArgs, "context"> & {
   readonly location: { readonly href: string }
 }): Promise<void> {
-  const taken = takeInvitationToken(location.href)
+  const taken = takeRoutedInvitationToken(location.href)
   if (taken) {
     if (context.auth.mode === "api") context.invitationToken.hold(taken.token)
     // eslint-disable-next-line @typescript-eslint/only-throw-error -- the router's redirect

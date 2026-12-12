@@ -2,16 +2,17 @@ import { act, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
-import type { AuthState, SignInProviders } from "@/domain/auth/auth-client"
 import type {
-  InvitationPreview,
-  RedeemInvitationRequest,
-  RedeemOutcome,
-} from "@/domain/auth/invitation"
+  ApiAuthClient,
+  AuthState,
+  SignInProviders,
+} from "@/domain/auth/auth-client"
+import type { InvitationPreview, RedeemOutcome } from "@/domain/auth/invitation"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import {
   apiConnected,
   createTestApiSession,
+  GOOGLE_PROVIDER,
   MOCK_PROVIDER,
 } from "@/domain/auth/testing/test-api-session"
 import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
@@ -39,10 +40,6 @@ const INVITATION: InvitationPreview = {
   // Midday, so the date is the same in any time zone the test runs in.
   expiresAt: Date.parse("2026-12-17T12:00:00Z"),
 }
-
-type AuthClientRedeem = (
-  request: RedeemInvitationRequest,
-) => Promise<RedeemOutcome>
 
 interface RenderOptions {
   authState?: AuthState
@@ -94,7 +91,7 @@ async function renderInvitation({
 }
 
 /** A redeeming sign-in left unanswered until the test answers it, and its request. */
-function holdRedeeming(authClient: { redeemInvitation: AuthClientRedeem }) {
+function holdRedeeming(authClient: Pick<ApiAuthClient, "redeemInvitation">) {
   let answer: (outcome: RedeemOutcome) => void = () => undefined
   vi.mocked(authClient.redeemInvitation).mockReturnValueOnce(
     new Promise((resolve) => {
@@ -561,6 +558,34 @@ describe("an invitation that can't be previewed (STY-112 S3, Design 2B, D11)", (
     expect(stillThere).toHaveAttribute("aria-busy", "true")
     expect(stillThere).toHaveFocus()
     expect(main().queryByText("Checking your invitation…")).toBeNull()
+  })
+
+  it("keeps Try again, busy and focused, while an invitation already read is checked again", async () => {
+    const { authClient, user } = await renderInvitation({
+      providers: { status: "unavailable" },
+    })
+    const tryAgain = await main().findByRole("button", { name: "Try again" })
+    await waitFor(() => {
+      expect(authClient.lookupInvitation).toHaveBeenCalledTimes(1)
+    })
+    vi.mocked(authClient.lookupInvitation).mockReturnValue(
+      new Promise(() => undefined),
+    )
+    vi.mocked(authClient.refreshProviders).mockImplementation(() => {
+      authClient.setProviders({
+        status: "loaded",
+        providers: [GOOGLE_PROVIDER],
+      })
+      return Promise.resolve()
+    })
+
+    await user.click(tryAgain)
+
+    expect(authClient.lookupInvitation).toHaveBeenCalledTimes(2)
+    const stillThere = main().getByRole("button", { name: "Try again" })
+    expect(stillThere).toHaveAttribute("aria-busy", "true")
+    expect(stillThere).toHaveFocus()
+    expect(main().queryByRole("button", { name: /^Accept/ })).toBeNull()
   })
 
   it("offers Try again when the providers couldn't be read", async () => {

@@ -230,7 +230,8 @@ export interface ApiAuthClient extends AuthClientBase {
    * Accepts an invitation: starts its sign-in and leaves the page for it (STY-112 S2),
    * or says it can't be used. Rejects with an `AppError` when the sign-in couldn't start
    * (the network, the API, or an address the editor may not leave for), so the person
-   * can try again; the session the tab holds is untouched either way.
+   * can try again, and with the signal's reason once its caller has let the attempt go;
+   * the session the tab holds is untouched either way.
    */
   readonly redeemInvitation: (
     request: RedeemInvitationRequest,

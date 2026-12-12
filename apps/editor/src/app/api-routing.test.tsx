@@ -501,6 +501,34 @@ describe("API mode's invitation page (STY-112 D5, D15, D16)", () => {
     expect(invitationToken.read()).toBe("secret-token")
   })
 
+  it.each([
+    "/invitations/%61ccept",
+    "/Invitations/Accept",
+    "/invitations/accept//",
+  ])(
+    "takes the token out of any spelling the router routes to the page: %s",
+    async (spelling) => {
+      const invitationToken = createInvitationTokenStore()
+      window.history.replaceState(null, "", "/#/families")
+      const { router } = await renderWithProviders({
+        authMode: "api",
+        authState: connected,
+        history: createHashHistory(),
+        invitationToken,
+      })
+
+      act(() => {
+        window.location.hash = `#${spelling}?token=secret-token`
+      })
+
+      await waitFor(() => {
+        expect(invitationToken.read()).toBe("secret-token")
+      })
+      expect(window.location.href).not.toContain("secret-token")
+      expect(router.state.location.href).not.toContain("token")
+    },
+  )
+
   it("lets go of the token once the tab leaves the page", async () => {
     const invitationToken = createInvitationTokenStore()
     invitationToken.hold("held-token")

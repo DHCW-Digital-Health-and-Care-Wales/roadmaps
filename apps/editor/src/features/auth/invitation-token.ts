@@ -22,19 +22,31 @@ export interface TakenInvitationToken {
  * The token a hash-history address (`/invitations/accept?token=…`, the fragment without
  * its `#`) carries, as `URLSearchParams` reads it, and the address without it; `null`
  * for any other route, or the invitation route with no `token`. Its path matches in any
- * case, as the router's does. An empty token is still one taken: it is no invitation's,
- * and its page says so.
+ * case, as the router's does; any other spelling the router routes here is taken by the
+ * route's own `beforeLoad` (`takeRoutedInvitationToken`). An empty token is still one
+ * taken: it is no invitation's, and its page says so.
  */
 export function takeInvitationToken(
+  address: string,
+): TakenInvitationToken | null {
+  const path = address.split("?", 1)[0] ?? ""
+  const lowered = path.toLowerCase()
+  if (lowered !== INVITATION_PATH && lowered !== `${INVITATION_PATH}/`)
+    return null
+  return takeRoutedInvitationToken(address)
+}
+
+/**
+ * The token in the query of an address the router has already matched to the invitation
+ * route, in whatever spelling it routed (an encoded letter, a doubled slash), and the
+ * address without it; `null` with no `token`.
+ */
+export function takeRoutedInvitationToken(
   address: string,
 ): TakenInvitationToken | null {
   const queryAt = address.indexOf("?")
   if (queryAt === -1) return null
   const path = address.slice(0, queryAt)
-  // In any case, as the router matches it.
-  const routed = path.toLowerCase()
-  if (routed !== INVITATION_PATH && routed !== `${INVITATION_PATH}/`)
-    return null
   const query = new URLSearchParams(address.slice(queryAt + 1))
   const token = query.get("token")
   if (token === null) return null

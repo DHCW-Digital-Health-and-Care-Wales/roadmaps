@@ -112,10 +112,7 @@ function HeldInvitation({ seq, tokens }: HeldInvitationProps) {
       <InvitationLookupFailed retrying={answering} onRetry={retry} />
     )
   }
-  if (
-    providers.status === "unavailable" ||
-    (retrying && (lookup.isPending || providers.status === "loading"))
-  ) {
+  if (providers.status === "unavailable" || (retrying && answering)) {
     return <InvitationLookupFailed retrying={answering} onRetry={retry} />
   }
   if (lookup.isPending || providers.status === "loading") {

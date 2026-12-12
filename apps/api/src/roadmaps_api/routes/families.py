@@ -6,7 +6,7 @@ Each takes an `Idempotency-Key` and answers the family as `GET …/families` lis
 from typing import Annotated, Self
 from uuid import UUID
 
-from fastapi import APIRouter, Header, Path
+from fastapi import APIRouter, Path
 from pydantic import UUID7, Field, model_validator
 from pydantic_core import PydanticCustomError
 
@@ -16,6 +16,7 @@ from roadmaps_api.routes.lists import RoadmapFamilyResponse, family_response
 from roadmaps_api.services.families import FamiliesSvc, FamilyChange, FieldChange, NewFamily
 from roadmaps_api.wire import (
     ApiRequestModel,
+    IdempotencyKey,
     ListNameRequest,
     ListNameValue,
     LocalisedTextValue,
@@ -82,7 +83,7 @@ def add_family(
     tenant: CurrentTenant,
     families: FamiliesSvc,
     body: CreateFamilyRequest,
-    idempotency_key: Annotated[UUID, Header(alias="Idempotency-Key")],
+    idempotency_key: IdempotencyKey,
 ) -> RoadmapFamilyResponse:
     """Adds an active family, or answers the one an exact retry added (STY-132 S1).
 
@@ -105,7 +106,7 @@ def change_family(
     families: FamiliesSvc,
     family_id: Annotated[UUID, Path(alias="familyId")],
     body: ChangeFamilyRequest,
-    idempotency_key: Annotated[UUID, Header(alias="Idempotency-Key")],
+    idempotency_key: IdempotencyKey,
 ) -> RoadmapFamilyResponse:
     """Renames or recolours a listed family from the values the editor showed (STY-132 S2).
 

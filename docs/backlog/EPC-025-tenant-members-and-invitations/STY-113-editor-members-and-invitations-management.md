@@ -285,6 +285,14 @@ links` in `RoadmapNavigation`, zero Sheets-mode change). Make `STY-112` a hard
   member changes together here for S3. Each increment covers its own S4 states and D18
   checks; finish the combined journeys here.
 
+- **D20** (agent, 2026-12-12, from `STY-111`'s delivery, awaiting the owner's acceptance;
+  refines D14's race case): when two Admins remove or demote each other at once, the
+  second write answers `404 request.not_found` or `403 authz.forbidden` from `STY-111`'s
+  post-lock caller re-check (its D11 order), not `409 member.last_admin`, which answers
+  two Admins removing or demoting themselves at once
+  ([STY-111](../_archive/EPC-025-tenant-members-and-invitations/STY-111-tenant-members-list-role-changes-and-membership-removal-api.md) _Contract for
+  dependents_).
+
 ## Starting point
 
 - Audited at `b4989b78` (2026-12-11):

@@ -10,7 +10,9 @@ name), `LocalisedTextResponse` out.
 from collections.abc import Mapping
 from itertools import islice
 from typing import Annotated, Any, Final
+from uuid import UUID
 
+from fastapi import Header
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 from pydantic.alias_generators import to_camel
 from pydantic_core import PydanticCustomError
@@ -29,6 +31,9 @@ _UNKNOWN_KEYS_VALIDATED: Final = MAX_VALIDATION_ERRORS + 1
 
 # Lookup and redeem accept the same bounded, opaque token (STY-110 D11, D14).
 InvitationToken = Annotated[str, Field(min_length=1, max_length=256)]
+
+# The key a write replays under (ADR-017 _STY-128 amendments_).
+IdempotencyKey = Annotated[UUID, Header(alias="Idempotency-Key")]
 
 
 class ApiRequestModel(BaseModel):

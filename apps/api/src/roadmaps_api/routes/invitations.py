@@ -8,7 +8,7 @@ from datetime import datetime
 from typing import Annotated, Literal, TypedDict
 from uuid import UUID
 
-from fastapi import APIRouter, Header, Path
+from fastapi import APIRouter, Path
 from pydantic import AfterValidator, Field
 from pydantic_core import PydanticCustomError
 
@@ -23,7 +23,7 @@ from roadmaps_api.services.invitations import (
     NewInvitation,
 )
 from roadmaps_api.text import trim
-from roadmaps_api.wire import ApiRequestModel, ApiResponseModel
+from roadmaps_api.wire import ApiRequestModel, ApiResponseModel, IdempotencyKey
 
 router = APIRouter(route_class=PolicyAPIRoute)
 
@@ -147,9 +147,6 @@ def _issued(issued: IssuedInvitation) -> IssuedInvitationResponse:
     return IssuedInvitationResponse(
         invitation=InvitationResponse(**_fields(entry), status=entry.status), token=issued.token
     )
-
-
-IdempotencyKey = Annotated[UUID, Header(alias="Idempotency-Key")]
 
 
 @router.post(

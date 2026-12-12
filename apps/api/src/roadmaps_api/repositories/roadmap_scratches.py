@@ -2,19 +2,22 @@
 
 Under owner-only forced row-level security, so a session reaches only the scratches of
 its own tenant and person. A scratch write is never history and opens no change set.
-Never ends a transaction (ADR-017 _Layering_).
+Another person's scratches go only through STY-166's routines, inside an access change
+(`ScratchDeletionRepository`). Never ends a transaction (ADR-017 _Layering_).
 """
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+from typing import Any, Final
 from uuid import UUID
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from roadmaps_api.models import RoadmapScratch
+
+_DELETE_UNEDITABLE: Final = text("SELECT public.delete_person_uneditable_scratches(:person_id)")
 
 
 @dataclass(frozen=True)
@@ -101,3 +104,22 @@ class RoadmapScratchesRepository:
             .execution_options(synchronize_session=False)
         )
         return deleted is not None
+
+
+class ScratchDeletionRepository:
+    """Another person's scratches, deleted where an access change ended their edit right.
+
+    Each call is a statement of its own, run after the membership or assignment update
+    and inside the caller's open, unsigned-off `'access'` change set, so the routine reads
+    the target's edit right as the transaction leaves it (STY-166, STY-111 D4).
+    """
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def delete_uneditable(self, person_id: UUID) -> int:
+        """Deletes the person's scratches of the session tenant's roadmaps they cannot edit.
+
+        Returns how many it deleted.
+        """
+        return self._session.scalars(_DELETE_UNEDITABLE, {"person_id": person_id}).one()

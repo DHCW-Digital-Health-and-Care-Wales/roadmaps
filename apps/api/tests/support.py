@@ -40,7 +40,14 @@ from sqlalchemy.orm import Session, sessionmaker
 from starlette.exceptions import HTTPException  # noqa: TID251
 
 from roadmaps_api.app import create_app
-from roadmaps_api.authz import AuthenticatedPrincipal, PolicyAPIRoute, public
+from roadmaps_api.authz import (
+    SHIPPED_ROLES,
+    AuthenticatedPrincipal,
+    PolicyAPIRoute,
+    ShippedRoleKey,
+    TenantContext,
+    public,
+)
 from roadmaps_api.settings import (
     EditorSettings,
     Environment,
@@ -221,6 +228,26 @@ def make_principal(
         signed_in_at=now,
         idle_expires_at=now + timedelta(minutes=60),
         absolute_expires_at=now + timedelta(hours=10),
+    )
+
+
+def resolved_as(  # noqa: PLR0913 - one keyword per field the tenant dependency resolves
+    sessions: sessionmaker[Session],
+    *,
+    tenant_id: UUID,
+    person_id: UUID,
+    role_id: UUID,
+    role: ShippedRoleKey,
+    tenant_slug: str = "alpha",
+) -> TenantContext:
+    """The person as the tenant dependency resolved them, in the shipped `role` at `role_id`."""
+    return TenantContext(
+        tenant_id=tenant_id,
+        tenant_slug=tenant_slug,
+        person_id=person_id,
+        role_id=role_id,
+        permissions=SHIPPED_ROLES[role],
+        _sessions=sessions,
     )
 
 

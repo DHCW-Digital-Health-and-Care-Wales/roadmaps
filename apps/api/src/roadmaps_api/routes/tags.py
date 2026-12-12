@@ -5,9 +5,8 @@ Takes an `Idempotency-Key` and answers the tag as an item's tags list it.
 
 import re
 from typing import Annotated, Final
-from uuid import UUID
 
-from fastapi import APIRouter, Header, Response
+from fastapi import APIRouter, Response
 from pydantic import UUID7, AfterValidator, Field
 from pydantic_core import PydanticCustomError
 
@@ -16,7 +15,7 @@ from roadmaps_api.localised_text import LocalisedText
 from roadmaps_api.models import TAG_NAME_FORBIDDEN_PATTERN, TAG_NAME_MAX_LENGTH
 from roadmaps_api.routes.lists import RoadmapTagResponse, tag_response
 from roadmaps_api.services.tags import NewTag, TagsSvc
-from roadmaps_api.wire import COLLAPSED_TEXT, STORED_TEXT, ApiRequestModel
+from roadmaps_api.wire import COLLAPSED_TEXT, STORED_TEXT, ApiRequestModel, IdempotencyKey
 
 router = APIRouter(route_class=PolicyAPIRoute)
 
@@ -72,7 +71,7 @@ def match_or_add_tag(
     tenant: CurrentTenant,
     tags: TagsSvc,
     body: MatchOrAddTagRequest,
-    idempotency_key: Annotated[UUID, Header(alias="Idempotency-Key")],
+    idempotency_key: IdempotencyKey,
     response: Response,
 ) -> RoadmapTagResponse:
     """Answers the tenant's active tag of the name (`200`), or adds it (`201`) (STY-144).

@@ -11,7 +11,7 @@ from datetime import date, datetime
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Header, Path
+from fastapi import APIRouter, Path
 from pydantic import UUID7, AfterValidator, Field, StrictBool
 from pydantic_core import PydanticCustomError
 
@@ -65,6 +65,7 @@ from roadmaps_api.short_name import check_short_name
 from roadmaps_api.wire import (
     ApiRequestModel,
     ApiResponseModel,
+    IdempotencyKey,
     LocalisedTextRequest,
     LocalisedTextResponse,
     ProductLeadValue,
@@ -230,7 +231,7 @@ def create_roadmap(
     tenant: CurrentTenant,
     roadmaps: RoadmapsSvc,
     body: CreateRoadmapRequest,
-    idempotency_key: Annotated[UUID, Header(alias="Idempotency-Key")],
+    idempotency_key: IdempotencyKey,
 ) -> RoadmapResponse:
     """Adds an unpublished roadmap, or answers the one an exact retry added (STY-128 S2, S3).
 
@@ -276,7 +277,7 @@ def publish_roadmap(
     tenant: CurrentTenant,
     roadmaps: RoadmapsSvc,
     roadmap_id: Annotated[UUID, Path(alias="roadmapId")],
-    idempotency_key: Annotated[UUID, Header(alias="Idempotency-Key")],
+    idempotency_key: IdempotencyKey,
 ) -> RoadmapResponse:
     """Publishes the roadmap's latest snapshot, ending an older publication (STY-141 S1).
 
@@ -297,7 +298,7 @@ def unpublish_roadmap(
     tenant: CurrentTenant,
     roadmaps: RoadmapsSvc,
     roadmap_id: Annotated[UUID, Path(alias="roadmapId")],
-    idempotency_key: Annotated[UUID, Header(alias="Idempotency-Key")],
+    idempotency_key: IdempotencyKey,
 ) -> RoadmapResponse:
     """Ends the roadmap's active publication (STY-141 S2).
 
@@ -468,7 +469,7 @@ def save_roadmap(
     saves: RoadmapSaveSvc,
     roadmap_id: Annotated[UUID, Path(alias="roadmapId")],
     body: SaveRoadmapRequest,
-    idempotency_key: Annotated[UUID, Header(alias="Idempotency-Key")],
+    idempotency_key: IdempotencyKey,
 ) -> RoadmapResponse:
     """Saves the caller's scratch into the roadmap's draft, whole or not at all (STY-154 S1).
 
@@ -505,7 +506,7 @@ def save_and_publish_roadmap(
     saves: RoadmapSaveSvc,
     roadmap_id: Annotated[UUID, Path(alias="roadmapId")],
     body: SaveAndPublishRoadmapRequest,
-    idempotency_key: Annotated[UUID, Header(alias="Idempotency-Key")],
+    idempotency_key: IdempotencyKey,
 ) -> RoadmapResponse:
     """Saves the caller's scratch and publishes the roadmap, in one transaction (STY-148 S1).
 

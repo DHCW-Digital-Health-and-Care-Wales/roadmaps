@@ -81,6 +81,22 @@
         "title": "ChangeFamilyRequest",
         "type": "object"
       },
+      "ChangeRoleRequest": {
+        "additionalProperties": false,
+        "description": "The tenant's role to move the member to.",
+        "properties": {
+          "roleId": {
+            "format": "uuid",
+            "title": "Roleid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "roleId"
+        ],
+        "title": "ChangeRoleRequest",
+        "type": "object"
+      },
       "CreateFamilyRequest": {
         "additionalProperties": false,
         "description": "A new family; its Welsh name is optional.",
@@ -222,6 +238,8 @@
           "invitation.email_domain_not_allowed",
           "invitation.pending_limit_reached",
           "invitation.unavailable",
+          "member.last_admin",
+          "member.role_not_found",
           "service.not_ready",
           "service.unavailable",
           "server.internal_error"
@@ -960,6 +978,21 @@
           "disabled"
         ],
         "title": "MemberManagementResponse",
+        "type": "object"
+      },
+      "MemberRemovedResponse": {
+        "description": "A membership ended, or one an exact retry ended already.",
+        "properties": {
+          "status": {
+            "const": "ok",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "MemberRemovedResponse",
         "type": "object"
       },
       "MemberResponse": {
@@ -3321,6 +3354,132 @@
           }
         },
         "summary": "List Members"
+      }
+    },
+    "/api/v1/tenants/{tenantSlug}/members/{personId}": {
+      "delete": {
+        "description": "Ends an active membership, never the last enabled Admin's (STY-111 S3, D6, D7).\n\nThe person's next request to the tenant answers not found; their sessions stay.",
+        "operationId": "remove_member_api_v1_tenants__tenantSlug__members__personId__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "personId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Personid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberRemovedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Member"
+      },
+      "patch": {
+        "description": "Moves an active member to another of the tenant's roles (STY-111 S2, D6).\n\nAnswers the member after the change; a change to the role held already, or a replay,\nanswers the member as they are. `management` follows the caller's permissions after\nthe change. `member.last_admin` refuses demoting the last enabled Admin.",
+        "operationId": "change_member_role_api_v1_tenants__tenantSlug__members__personId__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "personId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Personid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeRoleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Member Role"
       }
     },
     "/api/v1/tenants/{tenantSlug}/organisations": {

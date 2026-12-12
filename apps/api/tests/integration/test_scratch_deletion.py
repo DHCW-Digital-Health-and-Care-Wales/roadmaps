@@ -50,17 +50,6 @@ class DeletionEnv:
     roles: dict[str, uuid.UUID]
 
 
-def _scratch(tenant_id: uuid.UUID, roadmap_id: uuid.UUID, person_id: uuid.UUID) -> RoadmapScratch:
-    return RoadmapScratch(
-        tenant_id=tenant_id,
-        roadmap_id=roadmap_id,
-        person_id=person_id,
-        schema_version=1,
-        base_revision=1,
-        payload={"roadmap": {}},
-    )
-
-
 @pytest.fixture
 def deletion_env(
     database_url: str,  # noqa: ARG001 - requests teardown emptying
@@ -100,8 +89,8 @@ def deletion_env(
         with seeding.access_change_set(session, tenant_b, "members-b"):
             shipped_b = seeding.shipped_roles(session, tenant_b)
             seeding.membership(session, tenant_b, target, shipped_b[ShippedRoleKey.ADMIN].id)
-        session.add_all(_scratch(tenant_a, roadmap_id, other) for roadmap_id in roadmaps)
-        session.add(_scratch(tenant_b, roadmap_b, target))
+        session.add_all(seeding.scratch(tenant_a, roadmap_id, other) for roadmap_id in roadmaps)
+        session.add(seeding.scratch(tenant_b, roadmap_b, target))
         session.commit()
     return DeletionEnv(
         tenant_a=tenant_a,
@@ -130,7 +119,7 @@ def _target(
             for index in assigned:
                 seeding.roadmap_assignment(session, env.tenant_a, env.roadmaps[index], env.target)
         session.add_all(
-            _scratch(env.tenant_a, env.roadmaps[index], env.target) for index in scratches
+            seeding.scratch(env.tenant_a, env.roadmaps[index], env.target) for index in scratches
         )
         session.commit()
 

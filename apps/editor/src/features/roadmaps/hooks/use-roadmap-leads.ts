@@ -41,7 +41,8 @@ export interface RoadmapLeads {
   readonly mayLead: boolean
   /**
    * The person may manage this roadmap's leads (STY-168 D9): they manage every
-   * roadmap's, or lead this one. Never while the API's answer says otherwise.
+   * roadmap's, or lead this one. Never without assignments to read (Sheets mode), nor
+   * while the API's last answer says otherwise, connected or not.
    */
   readonly canManageLeads: boolean
 }
@@ -56,8 +57,8 @@ export interface RoadmapLeads {
  * still name, both are read again, once until they agree, meanwhile showing the leads as
  * loading, and the person is never named as a lead of a roadmap they can't change.
  * Where the person may manage the leads but the API no longer tells them who may be
- * assigned, they may no longer manage them: the session is checked again, and until it
- * agrees they manage nothing (STY-113 D15).
+ * assigned, they manage nothing until it does, even once their session has expired, and
+ * a live session is checked again (STY-113 D15).
  */
 export function useRoadmapLeads(
   roadmap: Roadmap,
@@ -68,7 +69,7 @@ export function useRoadmapLeads(
   const { state } = useAuth()
   const connected = state.status === "connected"
   const personId = heldApiSessionOf(state)?.personId ?? null
-  const managesAll = useTenantPermission(tenantSlug, "assignments:manage")
+  const canManageAll = useTenantPermission(tenantSlug, "assignments:manage")
   const mayLead = useTenantPermission(tenantSlug, "roadmaps:edit")
   const problem = useRoadmapsProblem(query.error)
 
@@ -79,12 +80,12 @@ export function useRoadmapLeads(
   const leads =
     all && stale ? all.filter((lead) => lead.personId !== personId) : all
 
-  const leadsIt = roadmap.canEdit && mayLead && named
-  const claimsManagement = managesAll || leadsIt
-  // The API tells who may be assigned only to a member who may manage leads.
-  const drifted =
-    connected && claimsManagement && query.data?.assignableMembers === null
-  useSessionCheck(drifted, query.dataUpdatedAt)
+  const isAssignedLead = roadmap.canEdit && mayLead && named
+  const claimsManagement = canManageAll || isAssignedLead
+  // The API tells who may be assigned only to a member who may manage leads: while it
+  // doesn't, the person manages none, and a live session is checked again.
+  const withheld = claimsManagement && query.data?.assignableMembers === null
+  useSessionCheck(connected && withheld, query.dataUpdatedAt)
 
   const { refetch } = query
   return {
@@ -102,7 +103,7 @@ export function useRoadmapLeads(
     },
     personId,
     mayLead,
-    canManageLeads: claimsManagement && !drifted,
+    canManageLeads: available && claimsManagement && !withheld,
   }
 }
 
@@ -132,14 +133,14 @@ function useStaleLeadsCheck(stale: boolean, tenantSlug: string | null) {
 }
 
 /**
- * Checks the session again while `drifted`, on each answer, even one equal to the last,
- * so a check that failed is retried by the next read (STY-113 D15).
+ * Checks the session again while `due`, on each answer, even one equal to the last, so
+ * a check that failed is retried by the next read (STY-113 D15).
  */
-function useSessionCheck(drifted: boolean, answeredAt: number) {
+function useSessionCheck(due: boolean, answeredAt: number) {
   const client = use(AuthContext)
   const refreshSession =
     client?.mode === "api" ? client.refreshSession : undefined
   useEffect(() => {
-    if (drifted) void refreshSession?.()
-  }, [drifted, answeredAt, refreshSession])
+    if (due) void refreshSession?.()
+  }, [due, answeredAt, refreshSession])
 }

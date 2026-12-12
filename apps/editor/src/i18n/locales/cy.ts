@@ -19,6 +19,17 @@ export const cy = {
     tryAgain: "Rhoi cynnig arall arni",
     close: "Cau",
     dismiss: "Cau'r neges",
+    nameList: {
+      separator: ", ",
+      last: "{{names}} a {{last}}",
+      lastBeforeVowel: "{{names}} ac {{last}}",
+      others_zero: "{{names}} a {{count, number}} arall",
+      others_one: "{{names}} ac un arall",
+      others_two: "{{names}} a {{count, number}} arall",
+      others_few: "{{names}} a {{count, number}} arall",
+      others_many: "{{names}} a {{count, number}} arall",
+      others_other: "{{names}} a {{count, number}} arall",
+    },
     duration: {
       minutes_zero: "{{count, number}} munud",
       minutes_one: "{{count, number}} munud",
@@ -34,17 +45,6 @@ export const cy = {
       seconds_other: "{{count, number}} eiliad",
       minutesAndSeconds:
         '$t(common.duration.minutes, {"count": {{minutes}} }), $t(common.duration.seconds, {"count": {{seconds}} })',
-    },
-    nameList: {
-      separator: ", ",
-      last: "{{names}} a {{last}}",
-      lastBeforeVowel: "{{names}} ac {{last}}",
-      others_zero: "{{names}} a {{count, number}} arall",
-      others_one: "{{names}} ac un arall",
-      others_two: "{{names}} a {{count, number}} arall",
-      others_few: "{{names}} a {{count, number}} arall",
-      others_many: "{{names}} a {{count, number}} arall",
-      others_other: "{{names}} a {{count, number}} arall",
     },
     date: "{{day}} {{month}} {{year}}",
     months: {

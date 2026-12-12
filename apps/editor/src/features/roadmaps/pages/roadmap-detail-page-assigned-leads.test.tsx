@@ -53,15 +53,19 @@ const FAILED = Array.from({ length: 3 }, () => new AppError("network"))
 const READ_ONLY_NOTE =
   "Only admins and assigned product leads can change this roadmap."
 
-function sessionWith(permissions: readonly Permission[]): AuthState {
+function sessionOf(permissions: readonly Permission[]) {
   const session = createTestApiSession()
-  return apiConnected({
+  return {
     ...session,
     memberships: session.memberships.map((membership) => ({
       ...membership,
       permissions,
     })),
-  })
+  }
+}
+
+function sessionWith(permissions: readonly Permission[]): AuthState {
+  return apiConnected(sessionOf(permissions))
 }
 
 function assignmentsOf(
@@ -268,6 +272,38 @@ describe("More's Assigned leads (STY-180, STY-168 D9)", () => {
       within(menu).queryByRole("menuitem", { name: /Assigned leads/ }),
     ).toBeNull()
   })
+
+  it("stays withheld once the session expires", async () => {
+    const { user, authClient } = await renderPage({
+      permissions: ADMIN,
+      answers: [assignmentsOf([CARYS], null)],
+    })
+    await findLeadsLine("Assigned leads: Carys Evans")
+
+    authClient.setState({ status: "expired", session: sessionOf(ADMIN) })
+
+    expect(
+      await screen.findByText("Your session has expired"),
+    ).toBeInTheDocument()
+    const menu = await openMore(user)
+    expect(
+      within(menu).queryByRole("menuitem", { name: /Assigned leads/ }),
+    ).toBeNull()
+  })
+
+  it("brings More to an Admin the roadmap still reads as read-only to", async () => {
+    const { user } = await renderPage({
+      permissions: ADMIN,
+      rights: READ_ONLY,
+      answers: [assignmentsOf([CARYS], [CARYS])],
+    })
+    await findLeadsLine(/^View only/)
+
+    const menu = await openMore(user)
+    expect(
+      within(menu).getByRole("menuitem", { name: "Assigned leads (1)" }),
+    ).toBeInTheDocument()
+  })
 })
 
 describe("Why a roadmap is read-only, to a member who may not change it (STY-180 S1, STY-168 D9)", () => {
@@ -432,7 +468,8 @@ describe("When the leads can't be read (STY-180 S5)", () => {
 })
 
 describe("Sheets mode (STY-180 S1)", () => {
-  it("shows no assigned leads", async () => {
+  it("shows no assigned leads, and offers none in More", async () => {
+    const user = userEvent.setup()
     await renderWithProviders({
       path: "/roadmaps/producta",
       authState: connected,
@@ -443,5 +480,9 @@ describe("Sheets mode (STY-180 S1)", () => {
 
     expect(main().queryByText(/Assigned leads/)).toBeNull()
     expect(main().queryByText(/View only/)).toBeNull()
+    const menu = await openMore(user)
+    expect(
+      within(menu).queryByRole("menuitem", { name: /Assigned leads/ }),
+    ).toBeNull()
   })
 })

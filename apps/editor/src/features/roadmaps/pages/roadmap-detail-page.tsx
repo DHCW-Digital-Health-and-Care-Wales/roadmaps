@@ -306,8 +306,8 @@ function RoadmapView({
           access={
             <AssignedLeads roadmap={roadmap} leads={leads} ref={leadsLineRef} />
           }
-          leadsInMore={
-            leads.available && leads.canManageLeads
+          assignedLeads={
+            leads.canManageLeads
               ? { count: leads.leads?.length, onShow: showLeads }
               : undefined
           }

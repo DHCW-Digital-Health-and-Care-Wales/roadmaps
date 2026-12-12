@@ -88,10 +88,10 @@ const titleKeys = {
 } as const satisfies Record<LoadSubject, unknown>
 
 /**
- * Why roadmaps, a roadmap's items, the lists or the members couldn't be loaded, in words
- * chosen by the error's kind (ADR-008) and the tab's data source (DEF-046), with the one
- * action that can help: Reconnect after the session expired, Retry when trying again
- * may work, otherwise none. A failure with nothing loaded is a `destructive` notice; an
+ * Why roadmaps, a roadmap's items, the lists, the members or the assigned leads couldn't
+ * be loaded, in words chosen by the error's kind (ADR-008) and the tab's data source
+ * (DEF-046), with the one action that can help: Reconnect after the session expired,
+ * Retry when trying again may work, otherwise none. A failure with nothing loaded is a `destructive` notice; an
  * expired session, or any problem above data loaded earlier (which may be out of date),
  * is a `warning`.
  * What the data source doesn't offer yet is no failure: a calm `info` panel, whatever

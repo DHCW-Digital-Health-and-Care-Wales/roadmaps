@@ -83,9 +83,10 @@ the free-text public product lead.
   `Roadmap.itemsLocation`; `ApiRoadmapAssignmentsRepository` maps the API's `roadmapId`
   to it.
 - A failed read shows the alert above the line; an expired session shows the leads read
-  before it and no alert, since the page's own alert offers to sign in again. A member
-  who may not change the roadmap reads the general `roadmaps.readOnly` line until the
-  leads are read.
+  before it and no alert, since the page's own alert offers to sign in again. While the
+  leads are being read, the line is a loading skeleton. A member who may not change the
+  roadmap reads the general `roadmaps.readOnly` line while no leads are held and none are
+  being read: after a failed read, or a session that expired before the first.
 - `FakeApi` lists Gareth as a second lead of the NHS Wales App beside Carys, so the
   read-only specs name a lead. Gareth is an existing persona.
 - `apps/editor/AGENTS.md`'s key rule names `assignmentKeysFor()` beside
@@ -104,9 +105,11 @@ the free-text public product lead.
   assignments. `STY-182` and `STY-169` read assignments through it without importing
   `features/roadmaps/`.
 - `useRoadmapLeads(roadmap, listFetching)` (`features/roadmaps/hooks/`) gives the
-  roadmap's leads and `canManageLeads`. It already withholds management when
-  `assignableMembers` is `null` and checks the session. `STY-168` can open the panel from
-  `RoadmapHeader`'s `leadsInMore` and add `Manage leads` to `AssignedLeads`.
+  roadmap's leads and `canManageLeads`, which is false in Sheets mode and withholds
+  management while the last answer's `assignableMembers` is `null`, even once the session
+  has expired; meanwhile a live session is checked again. `STY-168` can open the panel
+  from `RoadmapHeader`'s `assignedLeads`, which brings More even to a member who may
+  neither change nor publish the roadmap, and add `Manage leads` to `AssignedLeads`.
 - `formatNameList(names, t, { max })` (`apps/editor/src/i18n/format-name-list.ts`)
   joins people's names from the catalogue's `common.nameList`, with Welsh "a" or "ac".
 - `useAddRoadmap` binds `tenantSlug` in its `onMutate` scope. `STY-181` can bind it in
@@ -126,12 +129,15 @@ the free-text public product lead.
 - **S1, page.** `roadmap-detail-page-assigned-leads.test.tsx` covers the editable line,
   with the reader marked, `None` and three names with a count. It covers each of the
   four read-only cues and a name with markup shown as written. It also covers More's
-  entry for an Admin and an assigned lead, but not an unassigned Product Lead, and the
-  drift guard. It covers Refresh, the stale-data check, a failed read with Retry, an
-  expired session, Welsh and Sheets mode. Each condition was broken in turn: the start-bound tenant, the
-  reader's filtering, the drift guard and its session check, the stale re-read, the
-  Viewer's cue, `isAssignedLead`'s assignment, Refresh, the alert, the fallback line and
-  the `(you)` mark. Each break turned a test red.
+  entry: offered to an Admin, to an assigned lead, and to an Admin the roadmap still
+  reads as read-only to; not offered to an unassigned Product Lead or in Sheets mode;
+  withheld by the drift guard, connected and expired. It covers Refresh, the stale-data
+  check, a failed read with Retry, an expired session, Welsh and Sheets mode. Each
+  condition was broken in turn: the start-bound tenant, the reader's filtering, the
+  drift guard (connected and expired) and its session check, the stale re-read, the
+  Viewer's cue, `isAssignedLead`'s assignment, Refresh, the alert, the fallback line,
+  the `(you)` mark, More for a read-only Admin and Sheets mode's lack of assignments.
+  Each break turned a test red.
 - **S1, add.** `use-add-roadmap.test.tsx` holds that an add re-reads the starting
   tenant's assignments though the tab moved, and none when nothing was added.
 - **S1, real API.** `full-stack/roadmap-rights.spec.ts` shows the seed's Viewer `HUW`

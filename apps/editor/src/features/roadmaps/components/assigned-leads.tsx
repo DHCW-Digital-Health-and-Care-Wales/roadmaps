@@ -14,8 +14,6 @@ import { RoadmapsErrorState } from "./roadmaps-error-state"
 /** The most leads named on the page; the rest are counted (STY-168 D9). */
 const NAMED_LEADS = { max: 3 }
 
-const LINE_CLASSES = "flex items-start gap-2 text-body-xs text-muted-foreground"
-
 export interface AssignedLeadsProps {
   /** The roadmap as read, with what the member may do with it (STY-139). */
   roadmap: Roadmap
@@ -29,22 +27,20 @@ export interface AssignedLeadsProps {
  * S1, STY-168 D4, D9). To a member who may change the roadmap, its assigned leads, the
  * reader marked; to one who may not, a quiet line saying so, naming its leads and whom
  * to ask for access, as they may ask: a member who could lead it may ask its leads, a
- * Viewer only an admin. A failed read is a compact alert with Retry, and claims no
- * leads; until the leads are read, or with none to read (Sheets mode), a member who may
- * not change the roadmap reads the general line (STY-139 S3).
+ * Viewer only an admin. While the leads are read, a skeleton; a failed read is a
+ * compact alert with Retry, and claims no leads. With no leads held and none being read
+ * (a failed read, a session expired before the first, or Sheets mode, with none to
+ * read), a member who may not change the roadmap reads the general line (STY-139 S3).
  */
 export function AssignedLeads({ roadmap, leads, ref }: AssignedLeadsProps) {
   const { t } = useTranslation()
-  const readOnly = !roadmap.canEdit && (
-    <p className="text-body-xs text-muted-foreground">
-      {t("roadmaps.readOnly")}
-    </p>
-  )
-  if (!leads.available) return readOnly
+  if (!leads.available) return <GeneralReadOnly roadmap={roadmap} />
 
   return (
     <div
       ref={ref}
+      role="group"
+      aria-label={t("roadmaps.assignedLeads.menu")}
       // Reached from More, never by Tab.
       tabIndex={-1}
       className="flex flex-col gap-3 outline-none focus-visible:focus-ring"
@@ -60,38 +56,70 @@ export function AssignedLeads({ roadmap, leads, ref }: AssignedLeadsProps) {
           retrying={leads.fetching}
         />
       )}
-      {leads.loading ? (
-        <div role="status">
-          <span className="sr-only">{t("common.loading")}</span>
-          <Skeleton aria-hidden="true" className="h-4 w-72 max-w-full" />
-        </div>
-      ) : leads.leads === undefined ? (
-        readOnly
-      ) : roadmap.canEdit ? (
-        <p className={LINE_CLASSES}>
-          <UsersIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-          <span className="wrap-anywhere">
-            <span className="font-bold text-foreground">
-              {t("roadmaps.assignedLeads.label")}
-            </span>{" "}
-            {leads.leads.length === 0
-              ? t("roadmaps.assignedLeads.none")
-              : formatNameList(
-                  leads.leads.map((lead) => nameOf(lead, leads.personId, t)),
-                  t,
-                  NAMED_LEADS,
-                )}
-          </span>
-        </p>
-      ) : (
-        <p className={LINE_CLASSES}>
-          <UsersIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-          <span className="wrap-anywhere">
-            <ViewOnly leads={leads.leads} mayLead={leads.mayLead} />
-          </span>
-        </p>
-      )}
+      <LeadsState roadmap={roadmap} leads={leads} />
     </div>
+  )
+}
+
+/** The leads as far as they are read. */
+function LeadsState({ roadmap, leads }: Omit<AssignedLeadsProps, "ref">) {
+  const { t } = useTranslation()
+  if (leads.loading) {
+    return (
+      <div role="status">
+        <span className="sr-only">{t("common.loading")}</span>
+        <Skeleton aria-hidden="true" className="h-4 w-72 max-w-full" />
+      </div>
+    )
+  }
+  if (leads.leads === undefined) return <GeneralReadOnly roadmap={roadmap} />
+  return (
+    <p className="flex items-start gap-2 text-body-xs text-muted-foreground">
+      <UsersIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+      <span className="wrap-anywhere">
+        {roadmap.canEdit ? (
+          <EditorsLeads leads={leads.leads} personId={leads.personId} />
+        ) : (
+          <ViewOnly leads={leads.leads} mayLead={leads.mayLead} />
+        )}
+      </span>
+    </p>
+  )
+}
+
+/** The general line saying a roadmap is read-only, where it is. */
+function GeneralReadOnly({ roadmap }: { roadmap: Roadmap }) {
+  const { t } = useTranslation()
+  if (roadmap.canEdit) return null
+  return (
+    <p className="text-body-xs text-muted-foreground">
+      {t("roadmaps.readOnly")}
+    </p>
+  )
+}
+
+/** The leads of a roadmap the reader may change, the reader marked. */
+function EditorsLeads({
+  leads,
+  personId,
+}: {
+  leads: readonly Lead[]
+  personId: string | null
+}) {
+  const { t } = useTranslation()
+  return (
+    <>
+      <span className="font-bold text-foreground">
+        {t("roadmaps.assignedLeads.label")}
+      </span>{" "}
+      {leads.length === 0
+        ? t("roadmaps.assignedLeads.none")
+        : formatNameList(
+            leads.map((lead) => nameOf(lead, personId, t)),
+            t,
+            NAMED_LEADS,
+          )}
+    </>
   )
 }
 

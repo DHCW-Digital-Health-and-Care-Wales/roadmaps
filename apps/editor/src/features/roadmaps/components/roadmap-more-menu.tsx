@@ -30,6 +30,15 @@ import type { PublishedState } from "../editing/use-published-state"
 import { ITEMS_VIEWS, type ItemsView } from "../hooks/use-items-view"
 import { ViewIcon } from "./items-view-switch"
 
+/**
+ * More's "Assigned leads", with how many once read, which shows the roadmap's leads
+ * (STY-180, STY-168 D9).
+ */
+export interface AssignedLeadsEntry {
+  count: number | undefined
+  onShow: () => void
+}
+
 export interface RoadmapMoreMenuProps {
   /** A read is in flight: Refresh is busy, and More spins. */
   fetching: boolean
@@ -48,11 +57,8 @@ export interface RoadmapMoreMenuProps {
    */
   viewChoice?:
     { current: ItemsView; onChoose: (view: ItemsView) => void } | undefined
-  /**
-   * "Assigned leads", with how many once read, which shows the roadmap's leads (STY-180,
-   * STY-168 D9), when More offers it.
-   */
-  assignedLeads?: { count: number | undefined; onShow: () => void } | undefined
+  /** "Assigned leads", when More offers it. */
+  assignedLeads?: AssignedLeadsEntry | undefined
   /**
    * An ellipsis and its chevron, still named "More", as in a phone's stuck header
    * (STY-060 D2, D5).

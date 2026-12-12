@@ -25,7 +25,7 @@ import { ItemsViewSwitch } from "./items-view-switch"
 import { ListMismatchBadges } from "./list-mismatch-badges"
 import { NotPublishedNotice } from "./not-published-notice"
 import { RefreshButton } from "./refresh-button"
-import { RoadmapMoreMenu } from "./roadmap-more-menu"
+import { type AssignedLeadsEntry, RoadmapMoreMenu } from "./roadmap-more-menu"
 
 export interface RoadmapHeaderProps {
   /** The roadmap as read, with what the member may do with it (STY-139). */
@@ -42,10 +42,11 @@ export interface RoadmapHeaderProps {
   /** Under the facts, who may edit the roadmap, or why the member may not (STY-180). */
   access: ReactNode
   /**
-   * More's "Assigned leads", with how many once read, for a member who may manage the
-   * roadmap's leads (STY-168 D9); none for anyone else.
+   * More's "Assigned leads", for a member who may manage the roadmap's leads (STY-168
+   * D9); none for anyone else. It brings More, even to a member who may neither change
+   * nor publish the roadmap.
    */
-  leadsInMore?: { count: number | undefined; onShow: () => void } | undefined
+  assignedLeads?: AssignedLeadsEntry | undefined
   /** A read of the page's roadmap data is in flight. */
   fetching: boolean
   onRefresh: () => void
@@ -159,7 +160,8 @@ const LAYOUT_CLASSES = {
  * "Unpublish roadmap", and the Not published notice has no action. With neither, More
  * would hold Refresh alone, so Refresh stands in its place (STY-139 S2, S3, D3), except
  * from a tablet's width once stuck, while the items show under their headings, where
- * More holds the choice of view too.
+ * More holds the choice of view too, and for a member who may manage the roadmap's leads,
+ * where it holds "Assigned leads".
  */
 export function RoadmapHeader({
   roadmap,
@@ -169,7 +171,7 @@ export function RoadmapHeader({
   publishedState,
   details,
   access,
-  leadsInMore,
+  assignedLeads,
   fetching,
   onRefresh,
   onEditRoadmap,
@@ -200,28 +202,29 @@ export function RoadmapHeader({
             ? { current: itemsView, onChoose: onChooseView }
             : undefined
         const readOnly = !canEdit && !canPublish
-        const moreOrRefresh =
-          !readOnly || viewChoice ? (
-            <RoadmapMoreMenu
-              fetching={fetching}
-              onRefresh={onRefresh}
-              onEdit={canEdit ? onEditRoadmap : undefined}
-              compact={stuck ? phone : !tablet}
-              className={layoutClasses.more}
-              // In the Not published notice at the top, in More once stuck (D7).
-              publishedState={
-                !canPublish || (notPublished && !stuck) ? null : publishedState
-              }
-              viewChoice={viewChoice}
-              assignedLeads={leadsInMore}
-            />
-          ) : (
-            <RefreshButton
-              fetching={fetching}
-              onRefresh={onRefresh}
-              className={layoutClasses.more}
-            />
-          )
+        const offersMore =
+          !readOnly || viewChoice !== undefined || assignedLeads !== undefined
+        const moreOrRefresh = offersMore ? (
+          <RoadmapMoreMenu
+            fetching={fetching}
+            onRefresh={onRefresh}
+            onEdit={canEdit ? onEditRoadmap : undefined}
+            compact={stuck ? phone : !tablet}
+            className={layoutClasses.more}
+            // In the Not published notice at the top, in More once stuck (D7).
+            publishedState={
+              !canPublish || (notPublished && !stuck) ? null : publishedState
+            }
+            viewChoice={viewChoice}
+            assignedLeads={assignedLeads}
+          />
+        ) : (
+          <RefreshButton
+            fetching={fetching}
+            onRefresh={onRefresh}
+            className={layoutClasses.more}
+          />
+        )
         const controls = (
           <div key="controls" className={layoutClasses.controls}>
             {canEdit && (
@@ -235,9 +238,10 @@ export function RoadmapHeader({
             )}
             {readOnly ? (
               // A read-only member's Refresh and More swap as the header sticks with a
-              // view to choose: focus on the one going goes to the one coming.
+              // view to choose, or as "Assigned leads" comes or goes: focus on the one
+              // going goes to the one coming.
               <span
-                key={viewChoice ? "more" : "refresh"}
+                key={offersMore ? "more" : "refresh"}
                 ref={handOffFocus}
                 className="contents"
               >

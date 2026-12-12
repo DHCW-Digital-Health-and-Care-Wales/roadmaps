@@ -344,7 +344,7 @@ export const en = {
         "{{count, number}} roadmap has unpublished changes in this tab. They'll be discarded, and this can't be undone.",
       discards_other:
         "{{count, number}} roadmaps have unpublished changes in this tab. They'll be discarded, and this can't be undone.",
-      confirm: "Discard and accept",
+      confirm: "Discard changes and accept",
     },
     /** Any token but a valid pending invitation's, or the API's callback refusing it (D6). */
     unavailable: {

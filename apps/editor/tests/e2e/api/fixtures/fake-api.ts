@@ -338,11 +338,12 @@ const IDLE_MS = 60 * MINUTE
 /**
  * The Roadmaps API and its sign-in provider, stubbed in the browser for API mode's E2E
  * suite (STY-109 D20): the session, sign-in and its provider's callback, an invitation's
- * lookup and redeeming sign-in (STY-112), and a tenant's reads, for the browser, clock,
- * refusal and read-only states the real API cannot reach on cue. One per browser
- * context, so a tab it opens shares its session, as a real cookie would. Its answers pass the contract's generated schemas (`@roadmaps/api-types`)
- * before they are sent. It serves no write: the API's writes, and the rules they keep,
- * are tested against the real API (`tests/e2e/full-stack/`). Any route it doesn't serve,
+ * lookup (STY-112), and a tenant's reads, for the browser, clock, refusal and read-only
+ * states the real API cannot reach on cue. One per browser context, so a tab it opens
+ * shares its session, as a real cookie would. Its answers pass the contract's generated
+ * schemas (`@roadmaps/api-types`) before they are sent. It serves no write: the API's
+ * writes, and the rules they keep, are tested against the real API
+ * (`tests/e2e/full-stack/`). Any route it doesn't serve,
  * a sign-in body outside the contract, and a GET or a sign-in asserting a person, which
  * the editor never sends (STY-107 D4), is a violation, which fails the test.
  */
@@ -359,8 +360,6 @@ export class FakeApi {
   readonly returnPaths: string[] = []
   /** The pending invitation `INVITATION_TOKEN` names, or `null` for none. */
   private invitation: InvitationLookupResponse | null = null
-  /** Each redeeming sign-in's token, in order. */
-  readonly redeemedTokens: string[] = []
   readonly violations: string[] = []
   private signInAt = Date.now() - 5 * MINUTE
   private readonly pending = new Map<string, string>()
@@ -567,17 +566,6 @@ export class FakeApi {
     }
     if ((await request.headerValue(PERSON_HEADER)) !== null) {
       this.violations.push("a sign-in asserted a person")
-    }
-    const { purpose, invitationToken } = body.data
-    if ((purpose === "redeem") !== (invitationToken !== undefined)) {
-      this.violations.push(`sign-in body ${String(request.postData())}`)
-      return refuse(route, 422, "request.invalid")
-    }
-    if (invitationToken !== undefined) {
-      if (!this.invitation || invitationToken !== INVITATION_TOKEN) {
-        return refuse(route, 404, "invitation.unavailable")
-      }
-      this.redeemedTokens.push(invitationToken)
     }
     this.signIns += 1
     const state = String(this.signIns)

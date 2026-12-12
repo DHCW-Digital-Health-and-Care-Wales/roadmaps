@@ -3,7 +3,11 @@ import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
 import type { AuthState, SignInProviders } from "@/domain/auth/auth-client"
-import type { InvitationPreview } from "@/domain/auth/invitation"
+import type {
+  InvitationPreview,
+  RedeemInvitationRequest,
+  RedeemOutcome,
+} from "@/domain/auth/invitation"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import {
   apiConnected,
@@ -35,6 +39,10 @@ const INVITATION: InvitationPreview = {
   // Midday, so the date is the same in any time zone the test runs in.
   expiresAt: Date.parse("2026-12-17T12:00:00Z"),
 }
+
+type AuthClientRedeem = (
+  request: RedeemInvitationRequest,
+) => Promise<RedeemOutcome>
 
 interface RenderOptions {
   authState?: AuthState
@@ -82,6 +90,24 @@ async function renderInvitation({
     authClient,
     tokens,
     user: userEvent.setup(),
+  }
+}
+
+/** A redeeming sign-in left unanswered until the test answers it, and its request. */
+function holdRedeeming(authClient: { redeemInvitation: AuthClientRedeem }) {
+  let answer: (outcome: RedeemOutcome) => void = () => undefined
+  vi.mocked(authClient.redeemInvitation).mockReturnValueOnce(
+    new Promise((resolve) => {
+      answer = resolve
+    }),
+  )
+  return {
+    answer: (outcome: RedeemOutcome) => {
+      act(() => {
+        answer(outcome)
+      })
+    },
+    request: () => vi.mocked(authClient.redeemInvitation).mock.lastCall?.[0],
   }
 }
 
@@ -287,12 +313,14 @@ describe("accepting an invitation (STY-112 S2, D9, D12, D14)", () => {
       main().getByRole("button", { name: "Accept and sign in with Google" }),
     )
 
-    expect(authClient.redeemInvitation).toHaveBeenCalledWith({
+    const [request] = vi.mocked(authClient.redeemInvitation).mock.lastCall ?? []
+    expect(request).toMatchObject({
       provider: "google",
       token: TOKEN,
       returnPath: "/dhcw/",
       beforeLeave: undefined,
     })
+    expect(request?.signal?.aborted).toBe(false)
     expect(
       main().getByRole("button", { name: "Accept and sign in with Google" }),
     ).toHaveAttribute("aria-busy", "true")
@@ -375,6 +403,27 @@ describe("accepting an invitation (STY-112 S2, D9, D12, D14)", () => {
     )
   })
 
+  it("lets an attempt go when the page lets go of its token before the API answers (D14, D15)", async () => {
+    const { authClient, tokens, user } = await renderInvitation()
+    await findPreview()
+    const redeeming = holdRedeeming(authClient)
+    await user.click(main().getByRole("button", { name: /^Accept/ }))
+
+    act(() => {
+      tokens.clear()
+    })
+    redeeming.answer("unavailable")
+
+    expect(redeeming.request()?.signal?.aborted).toBe(true)
+    expect(tokens.getSnapshot().status).toBe("absent")
+    expect(
+      main().getByRole("heading", {
+        level: 1,
+        name: "Open your invitation link again",
+      }),
+    ).toBeInTheDocument()
+  })
+
   describe("with unpublished changes in the tab (D12)", () => {
     const roadmap = createTestRoadmap("producta", "Product A")
 
@@ -425,7 +474,7 @@ describe("accepting an invitation (STY-112 S2, D9, D12, D14)", () => {
 
       await user.click(
         within(await screen.findByRole("alertdialog")).getByRole("button", {
-          name: "Discard and accept",
+          name: "Discard changes and accept",
         }),
       )
 
@@ -492,6 +541,26 @@ describe("an invitation that can't be previewed (STY-112 S3, Design 2B, D11)", (
       vi.mocked(authClient.lookupInvitation).mock.lastCall ?? []
     expect(token).toBe(TOKEN)
     expect(options?.signal).toBeInstanceOf(AbortSignal)
+  })
+
+  it("keeps Try again, busy and focused, until the invitation answers", async () => {
+    const { authClient, user } = await renderInvitation({
+      lookup: new AppError("unknown", { retryable: false }),
+    })
+    const tryAgain = await main().findByRole("button", { name: "Try again" })
+    vi.mocked(authClient.lookupInvitation).mockReturnValue(
+      new Promise(() => undefined),
+    )
+
+    await user.click(tryAgain)
+
+    await waitFor(() => {
+      expect(authClient.refreshProviders).toHaveBeenCalledTimes(1)
+    })
+    const stillThere = main().getByRole("button", { name: "Try again" })
+    expect(stillThere).toHaveAttribute("aria-busy", "true")
+    expect(stillThere).toHaveFocus()
+    expect(main().queryByText("Checking your invitation…")).toBeNull()
   })
 
   it("offers Try again when the providers couldn't be read", async () => {
@@ -567,5 +636,21 @@ describe("the invitation's token, in memory alone (STY-112 D15)", () => {
     )
     expect(keys).not.toContain(TOKEN)
     expect(keys).not.toContain("second-token")
+  })
+
+  it("keeps a second link when accepting the first finds it unusable only afterwards", async () => {
+    const { authClient, tokens, user } = await renderInvitation()
+    await findPreview()
+    const redeeming = holdRedeeming(authClient)
+    await user.click(main().getByRole("button", { name: /^Accept/ }))
+
+    act(() => {
+      tokens.hold("second-token")
+    })
+    redeeming.answer("unavailable")
+
+    expect(redeeming.request()?.signal?.aborted).toBe(true)
+    expect(tokens.read()).toBe("second-token")
+    expect(await findPreview()).toBeInTheDocument()
   })
 })

@@ -740,6 +740,31 @@ describe("createApiAuthClient: accepting an invitation (STY-112 S2, D14, D15)", 
     },
   )
 
+  it("neither lets held work go nor leaves once its caller lets the attempt go while the API answers (D15)", async () => {
+    const connectedClient = await startConnected()
+    const attempt = new AbortController()
+    scripted.on("POST", "/auth/sign-in", () => {
+      attempt.abort()
+      return { authorizationUrl: SAFE_ADDRESS }
+    })
+    const beforeLeave = vi.fn()
+
+    const redeeming = connectedClient.redeemInvitation({
+      provider: "google",
+      token: INVITATION_TOKEN,
+      returnPath: "/dhcw/",
+      beforeLeave,
+      signal: attempt.signal,
+    })
+
+    await expect(redeeming).rejects.toThrow()
+    expect(scripted.calls.at(-1)?.options).toMatchObject({
+      signal: attempt.signal,
+    })
+    expect(beforeLeave).not.toHaveBeenCalled()
+    expect(navigate).not.toHaveBeenCalled()
+  })
+
   it("answers unavailable for a token the API could never hold, without sending it (D11)", async () => {
     scripted.on("GET", "/me", refusal(401))
     start()

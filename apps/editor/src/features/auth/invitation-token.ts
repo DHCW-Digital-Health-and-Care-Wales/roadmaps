@@ -21,8 +21,9 @@ export interface TakenInvitationToken {
 /**
  * The token a hash-history address (`/invitations/accept?token=…`, the fragment without
  * its `#`) carries, as `URLSearchParams` reads it, and the address without it; `null`
- * for any other route, or the invitation route with no `token`. An empty token is still
- * one taken: it is no invitation's, and its page says so.
+ * for any other route, or the invitation route with no `token`. Its path matches in any
+ * case, as the router's does. An empty token is still one taken: it is no invitation's,
+ * and its page says so.
  */
 export function takeInvitationToken(
   address: string,
@@ -30,7 +31,10 @@ export function takeInvitationToken(
   const queryAt = address.indexOf("?")
   if (queryAt === -1) return null
   const path = address.slice(0, queryAt)
-  if (path !== INVITATION_PATH && path !== `${INVITATION_PATH}/`) return null
+  // In any case, as the router matches it.
+  const routed = path.toLowerCase()
+  if (routed !== INVITATION_PATH && routed !== `${INVITATION_PATH}/`)
+    return null
   const query = new URLSearchParams(address.slice(queryAt + 1))
   const token = query.get("token")
   if (token === null) return null
@@ -44,10 +48,10 @@ export function takeInvitationToken(
  * `held` with one to look up (each new one under a new `seq`, which keys its lookup), or
  * `spent` once accepting found its invitation unusable.
  */
-type InvitationTokenSnapshot =
-  | { readonly status: "absent"; readonly seq: number }
-  | { readonly status: "held"; readonly seq: number }
-  | { readonly status: "spent"; readonly seq: number }
+interface InvitationTokenSnapshot {
+  readonly status: "absent" | "held" | "spent"
+  readonly seq: number
+}
 
 /** The token taken from an invitation link, in memory, for its route's page. */
 export interface InvitationTokenStore {

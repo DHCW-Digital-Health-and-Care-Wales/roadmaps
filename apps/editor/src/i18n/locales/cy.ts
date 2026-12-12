@@ -313,7 +313,7 @@ export const cy = {
         "Mae gan {{count, number}} map trywydd newidiadau heb eu cyhoeddi yn y tab hwn. Byddan nhw'n cael eu taflu, ac mae hyn yn derfynol.",
       discards_other:
         "Mae gan {{count, number}} o fapiau trywydd newidiadau heb eu cyhoeddi yn y tab hwn. Byddan nhw'n cael eu taflu, ac mae hyn yn derfynol.",
-      confirm: "Taflu a derbyn",
+      confirm: "Taflu newidiadau a derbyn",
     },
     unavailable: {
       title: "Does dim modd defnyddio'r ddolen wahoddiad hon",

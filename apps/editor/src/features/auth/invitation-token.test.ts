@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest"
 
 import {
   createInvitationTokenStore,
-  INVITATION_PATH,
   takeInvitationToken,
 } from "./invitation-token"
 
@@ -10,6 +9,7 @@ describe("takeInvitationToken (STY-112 D5, D15)", () => {
   it.each([
     ["/invitations/accept?token=abc", "abc", "/invitations/accept"],
     ["/invitations/accept/?token=abc", "abc", "/invitations/accept/"],
+    ["/Invitations/Accept?token=abc", "abc", "/Invitations/Accept"],
     ["/invitations/accept?token=", "", "/invitations/accept"],
     ["/invitations/accept?token=a%2Bb%20c", "a+b c", "/invitations/accept"],
     [
@@ -30,10 +30,6 @@ describe("takeInvitationToken (STY-112 D5, D15)", () => {
     "",
   ])("takes nothing from %j", (address) => {
     expect(takeInvitationToken(address)).toBeNull()
-  })
-
-  it("names the route it reads", () => {
-    expect(INVITATION_PATH).toBe("/invitations/accept")
   })
 })
 

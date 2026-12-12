@@ -38,6 +38,11 @@ export interface RedeemInvitationRequest {
    * it, and never when it doesn't leave: where held work the person agreed to lose goes.
    */
   readonly beforeLeave?: (() => void) | undefined
+  /**
+   * Aborted once the caller lets the attempt go, as its page does when it is left or a
+   * new link replaces its token: the tab then neither loses held work nor leaves.
+   */
+  readonly signal?: AbortSignal | undefined
 }
 
 /**

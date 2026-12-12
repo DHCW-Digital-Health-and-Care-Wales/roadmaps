@@ -3,6 +3,7 @@ import { CircleAlertIcon, TriangleAlertIcon } from "lucide-react"
 import {
   useEffect,
   useId,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
@@ -95,7 +96,7 @@ function HeldInvitation({ seq, tokens }: HeldInvitationProps) {
     // An invitation's preview changes only by being used, which accepting finds out.
     staleTime: Number.POSITIVE_INFINITY,
   })
-  /** Try again was pressed: its card stays, busy, until the API answers. */
+  /** Try again was pressed: its card stays, busy, until both answer. */
   const [retrying, setRetrying] = useState(false)
   const retry = () => {
     setRetrying(true)
@@ -113,7 +114,7 @@ function HeldInvitation({ seq, tokens }: HeldInvitationProps) {
   }
   if (
     providers.status === "unavailable" ||
-    (retrying && providers.status === "loading")
+    (retrying && (lookup.isPending || providers.status === "loading"))
   ) {
     return <InvitationLookupFailed retrying={answering} onRetry={retry} />
   }
@@ -161,6 +162,14 @@ function InvitationPreviewCard({
   const [accepting, setAccepting] = useState(false)
   const [failed, setFailed] = useState(false)
   const [asking, setAsking] = useState(false)
+  /** The attempt under way, let go of as the page is: its answer then changes nothing. */
+  const attemptRef = useRef<AbortController | null>(null)
+  useEffect(
+    () => () => {
+      attemptRef.current?.abort()
+    },
+    [],
+  )
 
   // A page the back-forward cache restores after leaving for the provider is still busy.
   useEffect(() => {
@@ -178,6 +187,7 @@ function InvitationPreviewCard({
     if (token === null) return
     setFailed(false)
     setAccepting(true)
+    const { signal } = (attemptRef.current = new AbortController())
     redeemInvitation({
       provider,
       token,
@@ -189,11 +199,13 @@ function InvitationPreviewCard({
             heldState.discard("sign-out")
           }
         : undefined,
+      signal,
     }).then(
       (outcome) => {
-        if (outcome === "unavailable") tokens.spend()
+        if (!signal.aborted && outcome === "unavailable") tokens.spend()
       },
       () => {
+        if (signal.aborted) return
         setAccepting(false)
         setFailed(true)
       },

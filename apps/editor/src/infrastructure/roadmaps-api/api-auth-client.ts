@@ -430,6 +430,7 @@ export function createApiAuthClient({
     token,
     returnPath,
     beforeLeave,
+    signal,
   }: RedeemInvitationRequest): Promise<RedeemOutcome> {
     const body = zSignInStartRequest.safeParse({
       provider,
@@ -443,12 +444,15 @@ export function createApiAuthClient({
       started = await http.post("/auth/sign-in", zSignInStartResponse, {
         access: "public",
         body: body.data,
+        signal,
       })
     } catch (error) {
       if (isUnavailableInvitation(error)) return "unavailable"
       throw toAppError(error)
     }
     const address = safeAuthorizationUrl(started.authorizationUrl, provider)
+    // Let go of meanwhile: the person is no longer on the page they accepted from.
+    signal?.throwIfAborted()
     beforeLeave?.()
     navigate(address)
     return "redirecting"

@@ -17,16 +17,17 @@ if (!rootElement) {
   throw new Error("Root element #root not found in index.html")
 }
 
-// An invitation link's token goes into memory and out of the address before anything
-// else reads it, the router included (STY-112 D5, D15).
-const invitationToken = createInvitationTokenStore()
+// An invitation link's token leaves the address before anything else reads it, the
+// router included, and is held in memory in API mode alone (STY-112 D5, D15, D16).
 const taken = takeInvitationToken(window.location.hash.replace(/^#/, ""))
 if (taken) {
-  invitationToken.hold(taken.token)
   window.history.replaceState(window.history.state, "", `#${taken.rest}`)
 }
 
 const services = composeApp()
+const invitationToken = createInvitationTokenStore()
+if (taken && services.authClient.mode === "api")
+  invitationToken.hold(taken.token)
 const router = createAppRouter({
   auth: services.authClient,
   heldState: services.heldState,

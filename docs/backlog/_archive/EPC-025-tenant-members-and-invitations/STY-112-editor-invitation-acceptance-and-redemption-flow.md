@@ -291,11 +291,17 @@ settledAuthState` so the token-bearing URL never becomes the resolved location a
   Accept read it (agent).
 - **One extractor, two readers.** `takeInvitationToken` reads the fragment without its
   `#` in `main.tsx` and the router location's `href` in the route's `beforeLoad`; both are
-  `/invitations/accept?token=…`. A token in an invitation address is stripped in Sheets
-  mode too (it is never held there), before the route answers `notFound()` (agent).
-- **The lookup query.** Beside D15's `gcTime: 0`, it has `staleTime: Infinity`, so a tab
-  coming back into focus does not look the invitation up again; Try again and a new link
-  still do (agent).
+  `/invitations/accept?token=…`, its path matched in any case, as the router matches it.
+  A token in an invitation address leaves it in Sheets mode too, but is held only in API
+  mode, before the route answers `notFound()` (agent).
+- **The lookup query.** Beside D15's `gcTime: 0`, it has `staleTime: Infinity`, so a
+  reconnecting network does not look the invitation up again after the default minute;
+  Try again and a new link still do. Try again keeps its card, busy and focused, until
+  both the lookup and the providers answer (agent).
+- **An attempt let go.** Accepting passes an `AbortSignal` the preview aborts as it
+  unmounts, when the page is left or a new link replaces the token: the adapter then
+  neither discards held work nor leaves, and a late `"unavailable"` no longer spends the
+  token that replaced it (agent, review).
 - **Wrapping buttons beyond D13.** The not-invited refusal's "Try a different account"
   buttons use `ProviderButton` too, so they wrap in Welsh as sign-in's do (agent).
 - **Copy settled in delivery** (agent, `copywriter`): `1S2`'s callout reads "Already
@@ -303,7 +309,7 @@ settledAuthState` so the token-bearing URL never becomes the resolved location a
   cancelled or failed redemption card reads "This page can't keep your invitation after a
   refresh or once you leave it. Open the link from your message again to accept it."; a
   sign-in that couldn't start shows "Couldn't start sign-in"; and the discard question is
-  "Discard unpublished changes?" with "Discard and accept". Welsh is machine-assisted and
+  "Discard unpublished changes?" with "Discard changes and accept". Welsh is machine-assisted and
   listed in the PR's Copy section for the launch read (ADR-008).
 - **`ADR-018` and `TM-31` / `RR-12`.** Both already recorded D15's pre-JS
   global/synced-history residual, bounded by single-use consumption and `TM-33`, when
@@ -312,7 +318,8 @@ settledAuthState` so the token-bearing URL never becomes the resolved location a
 - **Test order.** The adapter's invitation tests, the token store's and the leave
   warning's re-check were written first and failed before the code. The route's
   pre-`await` ordering test was written with the route and shown red by moving
-  `await settledAuthState` above the extractor (agent).
+  `await settledAuthState` above the extractor. Review's abandoned-attempt, replaced-link
+  and Try again tests failed before their fixes (agent).
 
 ### Contract for dependents
 
@@ -324,7 +331,7 @@ settledAuthState` so the token-bearing URL never becomes the resolved location a
   `InvitationPreview` (`domain/auth/invitation.ts`: tenant slug and `LocalisedText` name,
   `invitedBy` `null` for a platform job's, role `{ name, systemKey }`, provider, expiry in
   epoch ms) and rejects with `AppError` (`not-found` for any unusable or malformed token,
-  never sent). `redeemInvitation({ provider, token, returnPath, beforeLeave })` resolves
+  never sent). `redeemInvitation({ provider, token, returnPath, beforeLeave, signal })` resolves
   to `"redirecting" | "unavailable"` and rejects with `AppError`; neither touches
   `AuthState`. The fake auth client's lookup rejects `not-found` until a test answers it.
 - **Shared UI (`STY-178`, `STY-179`, `STY-113`).** `ProviderButton` (`label`, `disabled`,
@@ -338,18 +345,18 @@ settledAuthState` so the token-bearing URL never becomes the resolved location a
 - **Leaving with changes.** `useLeaveWarning` asks the registry again inside its
   `beforeunload` listener, so held work discarded just before a `window.location.assign`
   never prompts.
-- **E2E.** `FakeApi.invite()` holds one pending invitation under `INVITATION_TOKEN` and
-  records each redeeming sign-in's token in `redeemedTokens`; any other token is
-  `invitation.unavailable`. `full-stack/invitation-redemption.spec.ts` issues a fresh
+- **E2E.** `FakeApi.invite()` holds one pending invitation for its lookup under
+  `INVITATION_TOKEN`; any other token is `invitation.unavailable`. It serves no redeeming
+  sign-in, which runs against the real API. `full-stack/invitation-redemption.spec.ts` issues a fresh
   `*.example` invitation from Iwan's session (`invite`), a pattern `STY-179` can reuse.
 
 ### Scenario evidence
 
-| Scenario                      | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1, token out of the address  | `invitation-token.test.ts` (extractor and store); `api-routing.test.tsx` (`takes the token out of the address on an in-app hash change, before the session check answers`, red with the `await` moved above the extractor; `lets go of the token once the tab leaves the page`; `is no page in Sheets mode, and holds no token there (D16)`); `tests/e2e/api/invitation.spec.ts` (first load through `main.tsx`: URL, `history.state`, `sessionStorage`, `localStorage` and console free of the token)                                                                          |
-| S1, preview                   | `api-auth-client.test.ts` (`looking up an invitation`); `invitation-accept-page.test.tsx` (`an invitation's preview`, `an invitation opened while signed in`, `the invitation's token, in memory alone`); `tests/e2e/api/accessibility.spec.ts` (preview signed in, both themes)                                                                                                                                                                                                                                                                                                |
-| S1, never redeemed by opening | `invitation-accept-page.test.tsx` (`redeemInvitation` called only on Accept); `tests/e2e/api/invitation.spec.ts` (`redeemedTokens` empty until Accept)                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| S2                            | `api-auth-client.test.ts` (`accepting an invitation`: body, `beforeLeave` before `navigate`, unavailable codes, transient failures and unsafe addresses never leaving); `invitation-accept-page.test.tsx` (`accepting an invitation`, its discard question included); `pending-changes-provider.test.tsx` (red before the re-check); `tests/e2e/api/invitation.spec.ts`; `tests/e2e/full-stack/invitation-redemption.spec.ts` (Iwan invites, a fresh context redeems through the mock picker and lands in `/#/cwm-aur/` with the new name and organisation in the Account menu) |
-| S3                            | `invitation-accept-page.test.tsx` (`an invitation that can't be previewed`: `2S1`, `2S3`, provider not enabled, missing token); `sign-in-page.test.tsx` (`an invitation's sign-in, ended at the callback`, Welsh included; `the way back for someone signed in with no organisation`); `tests/e2e/api/accessibility.spec.ts` (`2S1`, `2S2`, both themes)                                                                                                                                                                                                                        |
-| D13                           | `tests/e2e/api/invitation.spec.ts` (`the Welsh button wraps within a 375px screen, unclipped`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Scenario                      | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1, token out of the address  | `invitation-token.test.ts` (extractor and store); `api-routing.test.tsx` (`takes the token out of the address on an in-app hash change, before the session check answers`, red with the `await` moved above the extractor; `lets go of the token once the tab leaves the page`; `is no page in Sheets mode, and holds no token there (D16)`); `tests/e2e/full-stack/invitation-redemption.spec.ts` (first load through `main.tsx`: URL, `history.state`, `sessionStorage`, `localStorage` and console free of the token)                                       |
+| S1, preview                   | `api-auth-client.test.ts` (`looking up an invitation`); `invitation-accept-page.test.tsx` (`an invitation's preview`, `an invitation opened while signed in`, `the invitation's token, in memory alone`); `tests/e2e/api/accessibility.spec.ts` (preview signed in, both themes)                                                                                                                                                                                                                                                                               |
+| S1, never redeemed by opening | `invitation-accept-page.test.tsx` (`redeemInvitation` called only on Accept)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| S2                            | `api-auth-client.test.ts` (`accepting an invitation`: body, `beforeLeave` before `navigate`, unavailable codes, transient failures, unsafe addresses and an attempt let go never leaving); `invitation-accept-page.test.tsx` (`accepting an invitation`, its discard question included); `pending-changes-provider.test.tsx` (red before the re-check); `tests/e2e/full-stack/invitation-redemption.spec.ts` (Iwan invites, a fresh context redeems through the mock picker and lands in `/#/cwm-aur/` with the new name and organisation in the Account menu) |
+| S3                            | `invitation-accept-page.test.tsx` (`an invitation that can't be previewed`: `2S1`, `2S3`, provider not enabled, missing token); `sign-in-page.test.tsx` (`an invitation's sign-in, ended at the callback`, Welsh included; `the way back for someone signed in with no organisation`); `tests/e2e/api/accessibility.spec.ts` (`2S1`, `2S2`, both themes)                                                                                                                                                                                                       |
+| D13                           | `tests/e2e/api/invitation.spec.ts` (`the Welsh button wraps within a 375px screen, unclipped`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |

@@ -20,7 +20,7 @@ import { useApiAuth, useSignInProviders } from "@/features/auth/use-api-auth"
 import { FormField } from "@/features/roadmaps/components/form-field"
 
 import type { useInvitationWrite } from "../use-invitation-write"
-import { InvitationLoadError } from "./invitation-alert"
+import { InvitationLoadError } from "./invitation-load-error"
 import { RolePicker } from "./role-picker"
 
 interface FormProps {

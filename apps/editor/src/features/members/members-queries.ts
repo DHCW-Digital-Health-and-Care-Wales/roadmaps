@@ -1,9 +1,10 @@
 import { useQueryClient, type QueryClient } from "@tanstack/react-query"
-import { useEffect, useMemo, useRef } from "react"
+import { useCallback, useEffect, useMemo, useRef } from "react"
 
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
 import type { Member } from "@/domain/members/member"
 import { tenantQueryKey } from "@/features/auth/auth-scoped-queries"
+import { useApiAuth } from "@/features/auth/use-api-auth"
 import { useAuth } from "@/features/auth/use-auth"
 
 /**
@@ -46,30 +47,41 @@ export function useForgetLostManagement() {
             old.permissions.includes("members:manage"),
         )
       )
-        forgetManagement(client, membersKeysFor(tenantSlug), false)
+        forgetManagement(client, membersKeysFor(tenantSlug))
     }
   }, [client, memberships])
 }
 
-/** A refusal is authoritative even if /me is unavailable (STY-113 D15).
- * Redact a cached positive answer too, until a fresh directory read grants access.
- */
-export function forgetManagement(
-  client: QueryClient,
-  keys: MembersKeys,
-  redact = true,
-) {
+/** Drop Admin-only lists and mark the directory stale without looping on a refusal. */
+export function forgetManagement(client: QueryClient, keys: MembersKeys) {
   client.removeQueries({ queryKey: keys.invitations() })
   client.removeQueries({ queryKey: keys.roles() })
-  const queryKey = keys.list()
-  const members = client.getQueryData<Member[]>(queryKey)
-  if (redact && members?.some((member) => member.management !== null)) {
-    void client.cancelQueries({ queryKey })
-    client.setQueryData(
-      queryKey,
-      members.map((member) => ({ ...member, management: null })),
-    )
-  }
-  // This can itself be a members response. Don't start a loop of refused reads.
-  void client.invalidateQueries({ queryKey, refetchType: "none" })
+  void client.invalidateQueries({ queryKey: keys.list(), refetchType: "none" })
+}
+
+/** A refused management read or write overrides the last members answer (D15).
+ * Redact it even if /me fails. A mounted directory checks the session on that
+ * disagreement. A late write can also be refused after navigating away.
+ */
+export function useManagementRefusal() {
+  const client = useQueryClient()
+  const { refreshSession } = useApiAuth()
+  return useCallback(
+    (keys: MembersKeys) => {
+      const queryKey = keys.list()
+      const members = client.getQueryData<Member[]>(queryKey)
+      const active = client.getQueryCache().find({ queryKey })?.isActive()
+      const redacting = members?.some((member) => member.management !== null)
+      if (members && redacting) {
+        void client.cancelQueries({ queryKey })
+        client.setQueryData(
+          queryKey,
+          members.map((member) => ({ ...member, management: null })),
+        )
+      }
+      forgetManagement(client, keys)
+      if (!active || !redacting) void refreshSession()
+    },
+    [client, refreshSession],
+  )
 }

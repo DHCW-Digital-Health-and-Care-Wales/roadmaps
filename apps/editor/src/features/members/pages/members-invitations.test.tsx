@@ -244,6 +244,7 @@ it.each(["gone", "notPending"] as const)(
       status === "gone" ? /already gone/ : /no longer pending/,
     )
     expect(screen.queryByRole("alertdialog")).toBeNull()
+    await expectOpeningFocus(() => button(/Re-invite alun/))
     expect(repository.reads()).toBe(2)
     expect(listInvitations).toHaveBeenCalledTimes(2)
   },
@@ -404,3 +405,60 @@ it("forgets the Admin lists even if the session loses permission on another page
   expect(queryClient.getQueryState(keys.roles())).toBeUndefined()
   expect(queryClient.getQueryState(keys.list())?.isInvalidated).toBe(true)
 })
+
+it("preserves Refresh focus as the first Admin read arrives and access later changes", async () => {
+  const loading = holdCall(() => Promise.resolve([managed]))
+  const { authClient } = await setup({ listMembers: loading.held })
+  const refresh = await screen.findByRole("button", { name: "Refresh" })
+  refresh.focus()
+  expect(refresh).toHaveFocus()
+  loading.release()
+  await screen.findByRole("button", { name: "Invite a member" })
+  expect(refresh).toHaveFocus()
+  act(() => {
+    authClient.setState(apiConnected(LEAD_SESSION))
+  })
+  expect(refresh).toHaveFocus()
+})
+
+it("explains an interrupted reissue through expiry and gives current instructions after reconnecting", async () => {
+  const { authClient, user } = await setup({
+    reissueInvitation: () => Promise.reject(new AppError("unauthenticated")),
+  })
+  await user.click(
+    await screen.findByRole("button", { name: /Re-invite elin/ }),
+  )
+  await screen.findByText("Sign in again to create the link.")
+  expect(screen.getByText(/Manage people in/)).toBeVisible()
+  expect(screen.queryByRole("button", { name: /Re-invite/ })).toBeNull()
+  act(() => {
+    authClient.setState(apiConnected(MANAGER_SESSION))
+  })
+  await screen.findByRole("button", { name: /Re-invite elin/ })
+  expect(screen.queryByText("Sign in again to create the link.")).toBeNull()
+})
+
+it("closes Invite and checks access when creation returns not found", async () => {
+  const { authClient, open, user, repository } = await setup({
+    createInvitation: () => Promise.reject(new AppError("not-found")),
+  })
+  await user.type(await open(), pending.email)
+  await user.click(submit())
+  await screen.findByText(/couldn't find your organisation/)
+  expect(screen.queryByRole("dialog")).toBeNull()
+  expect(repository.reads()).toBe(2)
+  expect(authClient.refreshSession).toHaveBeenCalled()
+})
+
+it.each(["domain", "providerDisabled"] as const)(
+  "explains a %s refusal on the row without referring to the form",
+  async (status) => {
+    const { user } = await setup({
+      reissueInvitation: () => Promise.resolve({ status }),
+    })
+    await user.click(
+      await screen.findByRole("button", { name: /Re-invite elin/ }),
+    )
+    expect(await screen.findByRole("alert")).toHaveTextContent(/new invitation/)
+  },
+)

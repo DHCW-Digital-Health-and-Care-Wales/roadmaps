@@ -46,7 +46,7 @@ function refusedRead(error: Error | null) {
  * while the session is connected and it and the API agree the member may manage
  * members. Where they disagree, or the API refuses the read, the session is checked
  * again (STY-113 D15), and a session that gains or loses `members:manage` reads the
- * members again, so what shows follows the role: the details hide at once once the
+ * members again, so what shows follows the role: the details hide at once the
  * session loses it or expires.
  */
 export function useMemberDirectory(tenantSlug: string): MemberDirectory {
@@ -77,8 +77,7 @@ export function useMemberDirectory(tenantSlug: string): MemberDirectory {
   }, [disagrees, members.dataUpdatedAt, members.errorUpdatedAt, refreshSession])
 
   useEffect(() => {
-    if (answered === false || refused)
-      forgetManagement(queryClient, keys, false)
+    if (answered === false || refused) forgetManagement(queryClient, keys)
   }, [queryClient, keys, answered, refused])
 
   const claimedRef = useRef({ tenantSlug, claims })

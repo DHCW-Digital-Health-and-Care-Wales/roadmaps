@@ -461,6 +461,14 @@ export const cy = {
         "Mae gormod o wahoddiadau yn aros. Rhowch gynnig arall arni pan fydd rhywun yn derbyn gwahoddiad neu pan ddaw un i ben.",
       notPending:
         "Dydy'r gwahoddiad hwn ddim yn aros bellach. Gwiriwch yr aelodau a'r gwahoddiadau isod.",
+      createGone:
+        "Doedd dim modd dod o hyd i'ch sefydliad. Gwiriwch fod gennych chi fynediad o hyd.",
+      reissueDomain:
+        "Dydy'r cyfeiriad e-bost hwn ddim yn cael ei ganiatáu bellach. Gofynnwch i'ch cydweithiwr am gyfeiriad gwaith arall a chreu gwahoddiad newydd.",
+      reissueProvider:
+        "Dydy'r opsiwn mewngofnodi hwn ddim ar gael bellach. Crëwch wahoddiad newydd gydag opsiwn mewngofnodi sydd ar gael.",
+      interrupted:
+        "Daeth eich sesiwn i ben cyn i ni allu creu'r ddolen. Rhowch gynnig arall arni.",
       gone: "Mae'r gwahoddiad hwn eisoes wedi mynd.",
       unconfirmed:
         "Doedd dim modd cadarnhau'r gwahoddiad. Gwiriwch y gwahoddiadau sy'n aros cyn rhoi cynnig arall arni.",

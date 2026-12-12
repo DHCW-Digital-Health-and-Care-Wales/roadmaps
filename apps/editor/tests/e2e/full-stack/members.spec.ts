@@ -10,26 +10,18 @@ import {
 import { redeemInvitation } from "./fixtures/redeem-invitation"
 import { IWAN, expect, signInAs, test } from "./fixtures/test"
 
-async function createLink(page: Page, email: string, welsh = false) {
+async function createLink(page: Page, email: string) {
   await page.goto("./#/cwm-aur/members")
   await signInAs(page, IWAN)
-  if (welsh) {
-    await useLanguage(page, "cy")
-    await page.reload()
-  }
-  await page
-    .getByRole("button", { name: /^(Invite a member|Gwahodd aelod)$/ })
-    .click()
+  await page.getByRole("button", { name: "Invite a member" }).click()
   const panel = page.getByRole("dialog")
   await panel.getByRole("textbox").fill(email)
   await panel
     .getByRole("button", {
-      name: /^(Create invitation link|Creu dolen wahoddiad)$/,
+      name: "Create invitation link",
     })
     .click()
-  await expect(
-    panel.getByRole("button", { name: /^(Copy link|Copïo'r ddolen)$/ }),
-  ).toBeFocused()
+  await expect(panel.getByRole("button", { name: "Copy link" })).toBeFocused()
   return panel
 }
 
@@ -38,13 +30,14 @@ test("an Admin copies a private link and the new Product lead joins and reads th
   otherPage,
   context,
 }) => {
+  await useTheme(page, "dark")
   const persisted = await recordPersistence(page)
   const run = randomUUID().slice(0, 8)
   const email = `member-${run}@cwm-aur.example`
   const name = `New colleague ${run}`
   await context.grantPermissions(["clipboard-write", "clipboard-read"])
   const panel = await createLink(page, email)
-  await expectNoAxeViolations(page, "light")
+  await expectNoAxeViolations(page, "dark")
   await page.bringToFront()
   await panel.getByRole("button", { name: "Copy link" }).click()
   await expect(panel.getByText("Copied")).toBeVisible()
@@ -78,10 +71,12 @@ test("an Admin replaces a working link, with the Welsh sharing panel at 375px", 
   page,
 }) => {
   const email = `reissue-${randomUUID().slice(0, 8)}@cwm-aur.example`
-  await useTheme(page, "dark")
-  const panel = await createLink(page, email, true)
+  const panel = await createLink(page, email)
+  await expectNoAxeViolations(page, "light")
   const first = await panel.getByRole("textbox").inputValue()
-  await panel.getByRole("button", { name: "Wedi gorffen" }).click()
+  await panel.getByRole("button", { name: "Done" }).click()
+  await useLanguage(page, "cy")
+  await page.reload()
   await page.getByRole("button", { name: "Ailwahodd " + email }).click()
   await page
     .getByRole("alertdialog")
@@ -96,7 +91,6 @@ test("an Admin replaces a working link, with the Welsh sharing panel at 375px", 
   await page.setViewportSize({ width: 375, height: 800 })
   await panel.getByRole("checkbox").click()
   await expect(panel.getByText(/Diolch,/)).toBeVisible()
-  await expectNoAxeViolations(page, "dark")
   expect(await panel.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(
     false,
   )

@@ -16,10 +16,7 @@ import { JOIN_READ } from "@/features/roadmaps/hooks/roadmap-queries"
 import { useRoadmapsProblem } from "@/features/roadmaps/hooks/use-roadmaps-problem"
 import { useWorkspaceTenant } from "@/features/roadmaps/navigation/workspace-links"
 
-import {
-  InvitationManager,
-  type InvitationControls,
-} from "../components/invitation-manager"
+import { useInvitationControls } from "../components/use-invitation-controls"
 import { MemberList } from "../components/member-list"
 import { useMembersKeys } from "../members-queries"
 import { useMemberDirectory } from "../use-member-directory"
@@ -34,8 +31,16 @@ const TITLE_ID = "members-title"
  */
 export function MembersPage() {
   const tenant = useWorkspaceTenant()
-  // A tenant's page is never outside a tenant; what it read stays with that tenant.
-  return tenant && <MemberDirectory key={tenant.tenantSlug} tenant={tenant} />
+  const session = heldApiSessionOf(useAuth().state)
+  // Start a fresh panel for every tenant and person, retaining it through expiry.
+  return (
+    tenant && (
+      <MemberDirectory
+        key={JSON.stringify([tenant.tenantSlug, session?.personId])}
+        tenant={tenant}
+      />
+    )
+  )
 }
 
 function MemberDirectory({ tenant }: { tenant: TenantMembership }) {
@@ -48,6 +53,13 @@ function MemberDirectory({ tenant }: { tenant: TenantMembership }) {
   const { members, manages, holdsManagement } = useMemberDirectory(
     tenant.tenantSlug,
   )
+  const controls = useInvitationControls({
+    tenant,
+    sender: session?.displayName,
+    members: members.data,
+    holdsManagement,
+    connected,
+  })
   // The claim supplies the subtitle during loading. A denial overrides it.
   const claims = useTenantPermission(tenant.tenantSlug, "members:manage")
   const problem = useRoadmapsProblem(members.error)
@@ -59,7 +71,7 @@ function MemberDirectory({ tenant }: { tenant: TenantMembership }) {
   // Nothing was read with a session: the page asks to sign in, with nothing to refresh.
   const asksToConnect = !connected && members.data === undefined
 
-  function content(controls?: InvitationControls) {
+  function content() {
     if (members.data !== undefined) {
       return (
         <>
@@ -72,11 +84,11 @@ function MemberDirectory({ tenant }: { tenant: TenantMembership }) {
               retrying={members.isFetching}
             />
           )}
-          {controls?.pending}
+          {controls.pending}
           <MemberList
-            noPending={controls?.noPending ?? false}
+            noPending={controls.noPending ?? false}
             members={members.data}
-            manages={manages && Boolean(controls)}
+            manages={manages && !controls.refused}
             personId={session?.personId}
             labelledBy={TITLE_ID}
           />
@@ -115,50 +127,37 @@ function MemberDirectory({ tenant }: { tenant: TenantMembership }) {
     )
   }
 
-  function page(controls?: InvitationControls) {
-    return (
-      <section aria-labelledby={TITLE_ID}>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div className="flex flex-col gap-1.5">
-            <h1 id={TITLE_ID} className="text-heading-xl">
-              {t("members.title")}
-            </h1>
-            <p className="text-pretty text-muted-foreground">
-              <Trans
-                i18nKey={
-                  claims && (members.data === undefined || controls)
-                    ? "members.descriptionManage"
-                    : "members.description"
-                }
-                components={{
-                  organisation: <ContentText value={tenant.name} />,
-                }}
-              />
-            </p>
-          </div>
-          {!asksToConnect && (
-            <div className="flex flex-wrap gap-3 md:shrink-0">
-              {controls?.button}
-              <RefreshButton fetching={members.isFetching} onRefresh={reload} />
-            </div>
-          )}
+  return (
+    <section aria-labelledby={TITLE_ID}>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-1.5">
+          <h1 id={TITLE_ID} className="text-heading-xl">
+            {t("members.title")}
+          </h1>
+          <p className="text-pretty text-muted-foreground">
+            <Trans
+              i18nKey={
+                claims &&
+                !controls.refused &&
+                (members.data === undefined || holdsManagement)
+                  ? "members.descriptionManage"
+                  : "members.description"
+              }
+              components={{
+                organisation: <ContentText value={tenant.name} />,
+              }}
+            />
+          </p>
         </div>
-        <div className="mt-8 flex flex-col gap-6">{content(controls)}</div>
-      </section>
-    )
-  }
-  if (session && holdsManagement && members.data) {
-    return (
-      <InvitationManager
-        key={session.personId}
-        tenant={tenant}
-        members={members.data}
-        connected={connected}
-        sender={session.displayName}
-      >
-        {page}
-      </InvitationManager>
-    )
-  }
-  return page()
+        {!asksToConnect && (
+          <div className="flex flex-wrap gap-3 md:shrink-0">
+            {controls.button}
+            <RefreshButton fetching={members.isFetching} onRefresh={reload} />
+          </div>
+        )}
+      </div>
+      <div className="mt-8 flex flex-col gap-6">{content()}</div>
+      {controls.dialogs}
+    </section>
+  )
 }

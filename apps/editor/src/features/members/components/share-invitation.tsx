@@ -121,7 +121,9 @@ function LinkAndMessage({
       </FormField>
       <CopyButton
         text={link}
-        primary={primary}
+        buttonRef={primary}
+        variant="default"
+        label={t("members.invite.copyLink")}
         select={() => {
           fieldRef.current?.focus()
           fieldRef.current?.select()
@@ -151,6 +153,8 @@ function LinkAndMessage({
         </div>
         <CopyButton
           key={String(bilingual)}
+          variant="secondary"
+          label={t("members.invite.copyMessage")}
           text={text}
           select={() => {
             if (previewRef.current)
@@ -164,11 +168,15 @@ function LinkAndMessage({
 
 function CopyButton({
   text,
-  primary,
+  buttonRef,
+  label,
+  variant,
   select,
 }: {
   text: string
-  primary?: RefObject<HTMLButtonElement | null>
+  buttonRef?: RefObject<HTMLButtonElement | null>
+  label: string
+  variant: "default" | "secondary"
   select: () => void
 }) {
   const { t } = useTranslation()
@@ -197,14 +205,14 @@ function CopyButton({
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Button
-        ref={primary}
-        variant={primary ? "default" : "secondary"}
+        ref={buttonRef}
+        variant={variant}
         onClick={(event) => {
           copy(event.currentTarget)
         }}
       >
         <CopyIcon data-icon="inline-start" aria-hidden="true" />
-        {t(primary ? "members.invite.copyLink" : "members.invite.copyMessage")}
+        {label}
       </Button>
       <span role="status" className="text-body-xs">
         {feedback && t(`members.invite.${feedback}`)}

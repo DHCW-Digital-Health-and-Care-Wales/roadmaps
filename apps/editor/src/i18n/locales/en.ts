@@ -481,6 +481,14 @@ export const en = {
         "There are too many pending invitations. Try again when someone accepts an invitation or one expires.",
       notPending:
         "This invitation is no longer pending. Check the members and invitations below.",
+      createGone:
+        "We couldn't find your organisation. Check that you still have access.",
+      reissueDomain:
+        "This email address is no longer allowed. Ask your colleague for another work address and create a new invitation.",
+      reissueProvider:
+        "This sign-in option is no longer available. Create a new invitation with an available sign-in option.",
+      interrupted:
+        "Your session ended before we could create the link. Try again.",
       gone: "This invitation has already gone.",
       unconfirmed:
         "We couldn't confirm the invitation. Check Pending invitations before trying again.",

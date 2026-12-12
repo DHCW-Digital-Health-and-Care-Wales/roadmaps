@@ -7,3 +7,6 @@
   without returning its link. An unconfirmed write refreshes the affected lists and
   warns inline, without a write hold. Bind the tenant, keys and `useWriteStart()` when
   the write begins and check `letGo()` before handling its answer.
+  Give each such mutation `networkMode: "always"`, so a send made offline settles
+  through that replay instead of waiting in TanStack Query's queue with the dialog
+  locked.

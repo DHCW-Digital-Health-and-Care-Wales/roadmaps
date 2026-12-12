@@ -70,9 +70,13 @@ session recovery, DHCW tokens, complete English and Welsh copy and zero axe viol
 
 ### Contract for dependents
 
-- STY-113 can reuse `RolePicker` with the member's current role, the eager roles
-  query (including permissions), `membersKeysFor`, `forgetManagement` and the
+- STY-113 can reuse `RolePicker` with the member's current role, the roles and
+  invitations reads in `use-management-lists.ts` (roles include permissions),
+  `membersKeysFor`, `useManagementRefusal` (the one way a refused read or write
+  forgets the Admin lists and checks the session) and the
   [write rule](../../EPC-025-tenant-members-and-invitations/delivery-notes.md).
+  The page tree stays the same when management appears or goes, so state under
+  `MemberList` survives it.
   The invitation list uses the API's order and expiry status. A role badge needs the
   matching role from the separate roles read. A failure of that read leaves the
   invitation and member lists usable.
@@ -104,3 +108,7 @@ session recovery, DHCW tokens, complete English and Welsh copy and zero axe viol
   reflow at 375px and light and dark axe scans, including empty, failed, form,
   confirmation and sharing states. The real reissue journey caught focus returning
   to the old row. Letting the new panel take initial focus after confirmation fixed it.
+  Page tests keep Refresh focused as the first Admin read arrives and as access
+  changes, and return focus to the row when a confirmed reissue is refused. An
+  expired session during a reissue explains itself and gives current instructions
+  once reconnected. A create refused as not found closes Invite and checks access.

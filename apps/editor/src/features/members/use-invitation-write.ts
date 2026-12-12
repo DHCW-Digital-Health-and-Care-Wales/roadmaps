@@ -6,10 +6,11 @@ import type {
   NewInvitation,
 } from "@/domain/members/invitation"
 import { useApiAuth } from "@/features/auth/use-api-auth"
+import { useAuth } from "@/features/auth/use-auth"
 import { useWriteStart } from "@/features/roadmaps/write-hold/write-hold-context"
 import { isAppError } from "@/lib/errors"
 
-import { forgetManagement, useMembersKeys } from "./members-queries"
+import { useManagementRefusal, useMembersKeys } from "./members-queries"
 import { useMembersRepository } from "./members-repository-context"
 
 type Request = { create: NewInvitation } | { reissue: string }
@@ -18,27 +19,32 @@ type Request = { create: NewInvitation } | { reissue: string }
  * One panel, one write at a time. Bind its repository, keys and stamp before sending.
  * Only the panel holds the issued link, never even the mutation's return value.
  */
-export function useInvitationWrite(tenantSlug: string) {
+export function useInvitationWrite(tenantSlug: string, allowed: boolean) {
   const client = useQueryClient()
   const keys = useMembersKeys(tenantSlug)
+  const refuse = useManagementRefusal()
+  const connected = useAuth().state.status === "connected"
   const repository = useMembersRepository(tenantSlug)
   const start = useWriteStart()
   const { refreshSession, refreshProviders } = useApiAuth()
   const [panel, setPanel] = useState<{
-    keys: typeof keys
+    tenantSlug: string
     issued: IssuedInvitation | null
-  }>({ keys, issued: null })
-  if (panel.keys !== keys) setPanel({ keys, issued: null })
+  } | null>(null)
+  if (panel && (!allowed || panel.tenantSlug !== tenantSlug)) setPanel(null)
   const { mutate, isPending, data, error, reset } = useMutation({
     mutationKey: ["members-write", tenantSlug],
     gcTime: 0,
+    // An offline send must settle through the adapter, not lock the dialog in a queue.
+    networkMode: "always",
     mutationFn: async ({
       request,
       scope,
-      keys: bound,
+      target,
       repository,
     }: {
       request: Request
+      target: NonNullable<typeof panel>
       keys: typeof keys
       scope: ReturnType<typeof start>
       repository: ReturnType<typeof useMembersRepository>
@@ -50,17 +56,22 @@ export function useInvitationWrite(tenantSlug: string) {
           : await repository.reissueInvitation(request.reissue)
       if (result.status === "issued" && !scope.letGo())
         setPanel((current) =>
-          current.keys === bound ? { keys: bound, issued: result } : current,
+          current === target ? { ...target, issued: result } : current,
         )
       return result.status
     },
-    onSettled: async (status, error, { keys, scope }) => {
+    onSettled: async (status, error, { keys, scope, request }) => {
       if (scope.letGo()) return
       if (isAppError(error) && error.kind === "forbidden") {
-        forgetManagement(client, keys)
-        void refreshSession()
+        refuse(keys)
         return
       }
+      if (
+        "create" in request &&
+        isAppError(error) &&
+        error.kind === "not-found"
+      )
+        void refreshSession()
       if (status === "providerDisabled") void refreshProviders()
       if (status === "roleMissing")
         void client.invalidateQueries({ queryKey: keys.roles() })
@@ -76,25 +87,32 @@ export function useInvitationWrite(tenantSlug: string) {
       if (!scope.letGo()) void client.invalidateQueries(invitations)
     },
   })
-  useEffect(() => reset, [reset])
+  useEffect(() => reset, [reset, allowed])
   const failure = isAppError(error) ? error.kind : null
   return {
     submit: (request: Request) => {
-      mutate({ request, keys, repository, scope: start() })
+      if (!allowed) return
+      // A close or a loss of permission replaces this target. Even if access
+      // returns, the previous request must never populate a new panel.
+      const target = { tenantSlug, issued: null }
+      setPanel(target)
+      mutate({ request, keys, target, repository, scope: start() })
     },
     busy: isPending,
-    issued: panel.issued,
+    issued: panel?.issued ?? null,
     problem: error
       ? failure === "not-found"
         ? ("gone" as const)
         : failure === "unauthenticated"
-          ? ("expired" as const)
+          ? connected
+            ? ("interrupted" as const)
+            : ("expired" as const)
           : ("failed" as const)
       : data === "issued"
         ? undefined
         : data,
     reset: () => {
-      setPanel({ keys, issued: null })
+      setPanel(null)
       reset()
     },
   }

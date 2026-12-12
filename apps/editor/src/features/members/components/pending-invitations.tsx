@@ -9,8 +9,8 @@ import type { Invitation, MemberRole } from "@/domain/members/invitation"
 import { useSessionAction } from "@/features/auth/session-action"
 import { formatDateAndTime } from "@/i18n/format-date-time"
 
-import { InvitationLoadError } from "./invitation-alert"
-import { RoleBadge } from "./member-list"
+import { InvitationLoadError } from "./invitation-load-error"
+import { RoleBadge } from "./role-badge"
 
 interface PendingProps {
   invitations: UseQueryResult<Invitation[]>

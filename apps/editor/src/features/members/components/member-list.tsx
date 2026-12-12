@@ -4,12 +4,12 @@ import { Trans, useTranslation } from "react-i18next"
 
 import { Badge } from "@/components/ui/badge"
 import type { Member, MemberManagement } from "@/domain/members/member"
-import { roleName, shippedRole } from "@/features/auth/role-name"
 import { formatDateAndTime } from "@/i18n/format-date-time"
 import { TABLET_WIDTH, useMediaQuery } from "@/lib/use-media-query"
 import { cn } from "@/lib/utils"
 
 import { countRoles, roleCountsText } from "../role-counts"
+import { RoleBadge } from "./role-badge"
 
 export interface MemberListProps {
   members: readonly Member[]
@@ -24,13 +24,6 @@ export interface MemberListProps {
   labelledBy: string
   noPending?: boolean
 }
-
-/** Each shipped role's tag colour, as the agreed directory draws them (1B1). */
-const roleBadgeVariants = {
-  admin: "info",
-  product_lead: "success",
-  viewer: "neutral",
-} as const
 
 /**
  * The tenant's members, as the API orders them, under a count of members by role
@@ -233,18 +226,6 @@ function MemberEmails({ management }: { management: MemberManagement }) {
         <> {t("members.moreEmails", { extra: more.length })}</>
       )}
     </span>
-  )
-}
-
-export function RoleBadge({ role }: { role: Member["role"] }) {
-  const { t } = useTranslation()
-  const shipped = shippedRole(role)
-  return (
-    <Badge
-      variant={shipped === undefined ? "neutral" : roleBadgeVariants[shipped]}
-    >
-      {roleName(role, t)}
-    </Badge>
   )
 }
 

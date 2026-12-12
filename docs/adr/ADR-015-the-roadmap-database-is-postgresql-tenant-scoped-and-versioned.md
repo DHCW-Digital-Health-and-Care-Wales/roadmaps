@@ -75,8 +75,8 @@ sections below are authoritative where this summary and they differ._
 - **Roles**: no-login owner, migration, application and read-only public-site roles, each
   login in exactly one; the app runs no DDL, bypasses no RLS; each closed-list
   `SECURITY DEFINER` routine has a dedicated definer owner (`roadmaps_auth_definer`,
-  `roadmaps_history_definer`, `roadmaps_platform_definer`, plus planned
-  `roadmaps_scratch_definer` in `STY-166` and future `roadmaps_redaction_definer`); until
+  `roadmaps_history_definer`, `roadmaps_platform_definer`, `roadmaps_scratch_definer`,
+  plus future `roadmaps_redaction_definer`); until
   `EPC-028` item 4, the one-off Google Sheets import runs as the migration role switched
   to the owner (_Roles, operation and data protection_; _STY-091_, _STY-102_, _STY-157_,
   _STY-165_, _STY-166 amendments_).

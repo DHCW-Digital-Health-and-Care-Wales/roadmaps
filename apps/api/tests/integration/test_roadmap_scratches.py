@@ -1,8 +1,8 @@
 """STY-143 S1: `roadmap_scratches`, a private scratch per person per roadmap.
 
 Proves against real PostgreSQL 18, as `roadmaps_app` unless a case reads what it checks
-as the superuser, that only the app is granted the table, which has no trigger and one
-policy, that the repository's upsert rotates a fresh `uuidv7()`
+as the superuser, that only the app and the scratch definer (STY-166) are granted the
+table, which has no trigger, that the repository's upsert rotates a fresh `uuidv7()`
 `version`, clears `warned_at` and opens no change set, and that owner-only forced
 row-level security hides a scratch from every other person, a Tenant Admin included,
 and from a transaction whose tenant or person is unset or empty (ADR-015 _Editing_,
@@ -29,7 +29,7 @@ from roadmaps_api.models import (
     RoadmapScratch,
 )
 from roadmaps_api.repositories.roadmap_scratches import RoadmapScratchesRepository, ScratchVersion
-from roadmaps_api.roles import APP_ROLE, OWNER_ROLE
+from roadmaps_api.roles import APP_ROLE, OWNER_ROLE, SCRATCH_DEFINER_ROLE
 from tests import harness, seeding
 
 PAYLOAD: dict[str, Any] = {"roadmap": {"titleEn": {"base": "Old", "value": "New"}}}
@@ -120,12 +120,13 @@ def _sqlstate(exc_info: pytest.ExceptionInfo[ProgrammingError]) -> str | None:
     return orig.sqlstate
 
 
-def test_only_the_app_is_granted_and_policed_and_no_trigger_guards_the_table(
+def test_only_the_app_and_the_scratch_definer_are_policed_and_no_trigger_guards_the_table(
     worker_admin: psycopg.Connection,
 ) -> None:
     """No change-set guard or summary, and no grant or policy for any other role (D3).
 
-    `test_schema_and_privileges.py` holds what the app is granted.
+    The scratch definer's policies match the session's tenant alone, never every row
+    (STY-166 D2). `test_schema_and_privileges.py` holds what each role is granted.
     """
     # Catalog probes: who holds a privilege on the table or a column, PUBLIC included,
     # and the table's policies and triggers, a foreign key's aside.
@@ -140,18 +141,25 @@ def test_only_the_app_is_granted_and_policed_and_no_trigger_guards_the_table(
         f"{grantees} FROM pg_attribute, aclexplode(attacl) AS g"
         " WHERE attrelid = 'public.roadmap_scratches'::regclass"
     ).fetchall()
-    assert set(table_grantees) == {(OWNER_ROLE,), (APP_ROLE,)}
-    assert column_grantees == [(APP_ROLE,)]
+    assert set(table_grantees) == {(OWNER_ROLE,), (APP_ROLE,), (SCRATCH_DEFINER_ROLE,)}
+    assert set(column_grantees) == {(APP_ROLE,), (SCRATCH_DEFINER_ROLE,)}
     policies = worker_admin.execute(
         "SELECT policyname, roles::text[], cmd, qual, with_check FROM pg_policies"
-        " WHERE schemaname = 'public' AND tablename = 'roadmap_scratches'"
+        " WHERE schemaname = 'public' AND tablename = 'roadmap_scratches' ORDER BY policyname"
     ).fetchall()
+    tenant = (
+        f"(tenant_id = (NULLIF(current_setting('{TENANT_SETTING}'::text, true), ''::text))::uuid)"
+    )
     owner_only = (
-        f"((tenant_id = (NULLIF(current_setting('{TENANT_SETTING}'::text, true), ''::text))::uuid)"
+        f"({tenant}"
         f" AND (person_id = (NULLIF(current_setting('{PERSON_SETTING}'::text, true),"
         " ''::text))::uuid))"
     )
-    assert policies == [("app_own_scratch", [APP_ROLE], "ALL", owner_only, owner_only)]
+    assert policies == [
+        ("app_own_scratch", [APP_ROLE], "ALL", owner_only, owner_only),
+        ("scratch_definer_delete", [SCRATCH_DEFINER_ROLE], "DELETE", tenant, None),
+        ("scratch_definer_select", [SCRATCH_DEFINER_ROLE], "SELECT", tenant, None),
+    ]
     triggers = worker_admin.execute(
         "SELECT tgname FROM pg_trigger"
         " WHERE tgrelid = 'public.roadmap_scratches'::regclass AND NOT tgisinternal"

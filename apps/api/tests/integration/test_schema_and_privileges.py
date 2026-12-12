@@ -22,6 +22,7 @@ from roadmaps_api.roles import (
     PLATFORM_DEFINER_ROLE,
     PLATFORM_ROLE,
     PURGE_ROLE,
+    SCRATCH_DEFINER_ROLE,
     SITE_READER_ROLE,
 )
 from tests import harness, seeding
@@ -394,6 +395,24 @@ EXPECTED_AUTH_DEFINER_COLUMN_PRIVILEGES: dict[tuple[str, str], frozenset[str]] =
     ("identities", "UPDATE"): frozenset({"email", "last_sign_in_at", "updated_at"}),
 }
 
+# A scratch's keys, never its payload, and what the deletion routines check: the caller's
+# open access change set and the person's edit right (STY-166 D2).
+EXPECTED_SCRATCH_DEFINER_PRIVILEGES: dict[str, frozenset[str]] = {
+    "roadmap_scratches": frozenset({"DELETE"}),
+}
+EXPECTED_SCRATCH_DEFINER_COLUMN_PRIVILEGES: dict[tuple[str, str], frozenset[str]] = {
+    ("roadmap_scratches", "SELECT"): frozenset({"tenant_id", "roadmap_id", "person_id"}),
+    ("change_sets", "SELECT"): frozenset(
+        {"id", "tenant_id", "scope", "actor_kind", "actor_person_id", "opened_xid"}
+    ),
+    ("change_set_signoffs", "SELECT"): frozenset({"tenant_id", "change_set_id"}),
+    ("memberships", "SELECT"): frozenset({"tenant_id", "person_id", "role_id", "ended_at"}),
+    ("role_permissions", "SELECT"): frozenset({"tenant_id", "role_id", "permission"}),
+    ("roadmap_assignments", "SELECT"): frozenset(
+        {"tenant_id", "roadmap_id", "person_id", "ended_at"}
+    ),
+}
+
 EXPECTED_COMPOSITE_TENANT_FKS = frozenset(
     {
         ("role_permissions", ("tenant_id", "role_id"), "roles", ("tenant_id", "id")),
@@ -522,6 +541,15 @@ PURGE_CALLABLE_AUTH_ROUTINES = frozenset(
         "purge_expired_sign_in_transactions()",
         "purge_ended_sessions()",
         "purge_invitations()",
+    }
+)
+
+# Each deletes another person's scratches inside the caller's open access change set,
+# only where that person can no longer edit (STY-166 D7).
+APP_CALLABLE_SCRATCH_ROUTINES = frozenset(
+    {
+        "delete_person_uneditable_scratches(uuid)",
+        "delete_person_roadmap_scratch(uuid,uuid)",
     }
 )
 
@@ -721,8 +749,11 @@ def test_every_text_column_is_bounded(worker_admin: psycopg.Connection) -> None:
         }
 
 
-def _assert_public_routines(worker_admin: psycopg.Connection) -> tuple[set[int], set[int]]:
-    """Asserts routine ownership, DEFINER/INVOKER mode, search_path and EXECUTE grants."""
+def _assert_public_routines(worker_admin: psycopg.Connection) -> dict[str, set[int]]:
+    """Asserts routine ownership, DEFINER/INVOKER mode, search_path and EXECUTE grants.
+
+    Returns the oids of the routines each definer role owns.
+    """
     routine_rows = worker_admin.execute(
         "SELECT oid, oid::regprocedure::text, proowner::regrole::text, prosecdef, proconfig,"
         " coalesce(ARRAY(SELECT CASE WHEN g.grantee = 0 THEN 'PUBLIC'"
@@ -740,7 +771,10 @@ def _assert_public_routines(worker_admin: psycopg.Connection) -> tuple[set[int],
     )
     expected_auth_routines = APP_CALLABLE_AUTH_ROUTINES | PURGE_CALLABLE_AUTH_ROUTINES
     assert {name for _oid, name, *_ in routine_rows} == (
-        expected_history_routines | expected_auth_routines | INVOKER_TRIGGER_ROUTINES
+        expected_history_routines
+        | expected_auth_routines
+        | APP_CALLABLE_SCRATCH_ROUTINES
+        | INVOKER_TRIGGER_ROUTINES
     )
     for _oid, name, owner, secdef, config, grantees in routine_rows:
         assert config == ["search_path=pg_catalog, public, pg_temp"], f"{name} config={config}"
@@ -761,16 +795,24 @@ def _assert_public_routines(worker_admin: psycopg.Connection) -> tuple[set[int],
             else:
                 # Triggers: no grantee at all.
                 assert grantee_set == set(), f"{name} granted EXECUTE to {grantee_set}"
+        elif name in APP_CALLABLE_SCRATCH_ROUTINES:
+            assert owner == SCRATCH_DEFINER_ROLE, f"{name} owned by {owner}"
+            assert grantee_set == {APP_ROLE}, f"{name} grantees={grantee_set}"
         else:
             assert owner == AUTH_DEFINER_ROLE, f"{name} owned by {owner}"
             if name in APP_CALLABLE_AUTH_ROUTINES:
                 assert grantee_set == {APP_ROLE}, f"{name} grantees={grantee_set}"
             else:
                 assert grantee_set == {PURGE_ROLE}, f"{name} grantees={grantee_set}"
-    return (
-        {oid for oid, name, *_ in routine_rows if name in expected_history_routines},
-        {oid for oid, name, *_ in routine_rows if name in expected_auth_routines},
-    )
+    owned_by = {
+        HISTORY_DEFINER_ROLE: expected_history_routines,
+        AUTH_DEFINER_ROLE: expected_auth_routines,
+        SCRATCH_DEFINER_ROLE: APP_CALLABLE_SCRATCH_ROUTINES,
+    }
+    return {
+        role: {oid for oid, name, *_ in routine_rows if name in routines}
+        for role, routines in owned_by.items()
+    }
 
 
 def test_exact_privileges_and_definer_bounds_after_migration(
@@ -794,6 +836,7 @@ def test_exact_privileges_and_definer_bounds_after_migration(
         APP_ROLE,
         HISTORY_DEFINER_ROLE,
         AUTH_DEFINER_ROLE,
+        SCRATCH_DEFINER_ROLE,
         SITE_READER_ROLE,
     }
 
@@ -838,6 +881,14 @@ def test_exact_privileges_and_definer_bounds_after_migration(
         == EXPECTED_AUTH_DEFINER_COLUMN_PRIVILEGES
     )
 
+    # roadmaps_scratch_definer deletes scratches and reads their keys alone (STY-166 D2).
+    scratch_privs = _table_privileges(worker_admin, SCRATCH_DEFINER_ROLE)
+    assert scratch_privs == EXPECTED_SCRATCH_DEFINER_PRIVILEGES
+    assert (
+        _column_privileges(worker_admin, SCRATCH_DEFINER_ROLE, scratch_privs)
+        == EXPECTED_SCRATCH_DEFINER_COLUMN_PRIVILEGES
+    )
+
     # roadmaps_site_reader only reads, and of `tenants` four columns (STY-157 S5).
     site_reader_privs = _table_privileges(worker_admin, SITE_READER_ROLE)
     assert site_reader_privs == EXPECTED_SITE_READER_PRIVILEGES
@@ -853,9 +904,7 @@ def test_exact_privileges_and_definer_bounds_after_migration(
             f"{role} has unexpected column grants"
         )
 
-    expected_history_definer_oids, expected_auth_definer_oids = _assert_public_routines(
-        worker_admin
-    )
+    definer_routine_oids = _assert_public_routines(worker_admin)
 
     # S4: verify exact object ownership via pg_shdepend across all object types in this
     # database plus cluster-wide shared objects (excluding pg_default_acl rules created by
@@ -871,13 +920,10 @@ def test_exact_privileges_and_definer_bounds_after_migration(
         owned_objects = worker_admin.execute(owned_query, (role,)).fetchall()
         assert owned_objects == [], f"{role} owns objects {owned_objects}"
 
-    hist_owned = worker_admin.execute(owned_query, (HISTORY_DEFINER_ROLE,)).fetchall()
-    assert {cls for cls, _oid in hist_owned} == {"pg_proc"}
-    assert {oid for _cls, oid in hist_owned} == expected_history_definer_oids
-
-    auth_owned = worker_admin.execute(owned_query, (AUTH_DEFINER_ROLE,)).fetchall()
-    assert {cls for cls, _oid in auth_owned} == {"pg_proc"}
-    assert {oid for _cls, oid in auth_owned} == expected_auth_definer_oids
+    for role, routine_oids in definer_routine_oids.items():
+        owned = worker_admin.execute(owned_query, (role,)).fetchall()
+        assert {cls for cls, _oid in owned} == {"pg_proc"}, f"{role} owns {owned}"
+        assert {oid for _cls, oid in owned} == routine_oids, f"{role} owns {owned}"
 
     for role in (*DEFINER_ROLES, *CALLER_ROLES):
         has_db_create = worker_admin.execute(
@@ -891,7 +937,7 @@ def test_exact_privileges_and_definer_bounds_after_migration(
         ).fetchone()
         assert has_schema_create == (False,), f"{role} holds CREATE on a schema"
 
-    # Exact role-scoped RLS policies for the three definer roles.
+    # Exact role-scoped RLS policies for the definer roles.
     definer_policies = worker_admin.execute(
         "SELECT role_name, tablename, cmd"
         " FROM pg_policies, LATERAL unnest(roles) AS role_name"
@@ -943,6 +989,8 @@ def test_exact_privileges_and_definer_bounds_after_migration(
         (HISTORY_DEFINER_ROLE, "tags", "SELECT"),
         (HISTORY_DEFINER_ROLE, "tenant_scopes", "SELECT"),
         (HISTORY_DEFINER_ROLE, "tenant_scopes", "UPDATE"),
+        (SCRATCH_DEFINER_ROLE, "roadmap_scratches", "DELETE"),
+        (SCRATCH_DEFINER_ROLE, "roadmap_scratches", "SELECT"),
     ]
 
     # S4: platform and purge roles hold CONNECT + USAGE and zero table write grants.
@@ -978,6 +1026,8 @@ def test_platform_and_purge_logins_have_no_direct_table_or_app_routine_access(
                 "SELECT * FROM public.lookup_invitation(decode(repeat('00', 32), 'hex'))",
                 "SELECT * FROM public.redeem_invitation(NULL,NULL,NULL,NULL,NULL,NULL,NULL)",
                 "SELECT * FROM public.revoke_all_person_sessions()",
+                "SELECT public.delete_person_uneditable_scratches(NULL)",
+                "SELECT public.delete_person_roadmap_scratch(NULL, NULL)",
             ):
                 with (
                     conn.transaction(force_rollback=True),

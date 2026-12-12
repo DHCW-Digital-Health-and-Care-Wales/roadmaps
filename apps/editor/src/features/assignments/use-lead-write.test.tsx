@@ -219,6 +219,31 @@ it("leaves the roadmap's editing to the read for a person who may edit every roa
   expect(queryClient.getQueryData(roadmaps.list())).toEqual([roadmap])
 })
 
+it("says the person left, keeping their pending edits and taking editing away, when the leads read after an unconfirmed unassignment no longer name them (D6)", async () => {
+  const { submit, results, store, editTitle, queryClient } = setup({
+    unassignLead: () => Promise.resolve({ status: "unconfirmed" }),
+  })
+  editTitle()
+  // The leads are read again without the person; the roadmaps' read fails.
+  vi.spyOn(queryClient, "invalidateQueries").mockImplementation(
+    ({ queryKey } = {}) => {
+      if (queryKey?.includes("roadmap-assignments")) {
+        queryClient.setQueryData(assignments, assignmentsOf(roadmap, [RHYS]))
+        return Promise.resolve()
+      }
+      return Promise.reject(new AppError("network"))
+    },
+  )
+
+  await submit({ kind: "unassign", lead: ME })
+
+  expect(results).toEqual([{ kind: "left", discarded: false }])
+  expect(store.getSnapshot().changes.has("producta")).toBe(true)
+  expect(queryClient.getQueryData(roadmaps.list())).toEqual([
+    { ...roadmap, canEdit: false, canPublish: false },
+  ])
+})
+
 it("keeps the pending edits when the person's own unassignment is unconfirmed, and reads both again (D6)", async () => {
   const { submit, results, store, editTitle, invalidated } = setup({
     unassignLead: () => Promise.resolve({ status: "unconfirmed" }),

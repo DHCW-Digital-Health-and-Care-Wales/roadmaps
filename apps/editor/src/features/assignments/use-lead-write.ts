@@ -187,9 +187,10 @@ export function useLeadWrite(tenantSlug: string, roadmap: Roadmap) {
         }
         // The person's own: if the read after it no longer names them, it landed, and
         // they left, keeping their pending edits as it wasn't confirmed (D6).
-        return (await readAfterSaysLeft(lead, bound))
-          ? { kind: "left", discarded: false }
-          : { kind: "problem", problem: { kind: "unconfirmed" } }
+        if (!(await readAfterSaysLeft(lead, bound)))
+          return { kind: "problem", problem: { kind: "unconfirmed" } }
+        if (!bound.editsAny) withdrawEditing(bound)
+        return { kind: "left", discarded: false }
     }
   }
 

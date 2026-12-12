@@ -73,11 +73,11 @@ report in the conversation only.
      `{ data }` of a different shape than TanStack's. Fix: rename, or split the
      method.
    - **Scattered safety.** An invariant hand-placed at many call sites or
-     written nowhere: a query key built outside its feature's key factory or not
-     under `authScopedQueryKey`, an `enabled: connected` check copied per hook, an
-     `unauthenticated` check in each component rather than the one
-     `QueryCache.onError`, a token read outside `getAccessToken`. Fix: enforce
-     it in one entry point, else document it in the owning module or an ADR.
+     written nowhere: a query key built outside the key factory of the feature that
+     owns it, or not under `authScopedQueryKey`, an `enabled: connected` check copied
+     per hook, an `unauthenticated` check in each component rather than the one
+     `QueryCache.onError`, a token read outside `getAccessToken`. Fix: enforce it in
+     one entry point, else document it in the owning module or an ADR.
    - **Repeated work.** The same fetch, parse or derivation twice on one path;
      an effect that recomputes what `select` or `useMemo` should; two queries
      for one answer.

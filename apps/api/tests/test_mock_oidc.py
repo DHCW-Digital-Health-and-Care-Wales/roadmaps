@@ -10,6 +10,9 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from fastapi.testclient import TestClient
+from httpx2 import Response
+from joserfc import jwt
+from joserfc.jwk import KeySet
 
 import tools.mock_oidc.server as mock_server
 from roadmaps_api.identity.providers import (
@@ -17,9 +20,11 @@ from roadmaps_api.identity.providers import (
     LOCAL_MOCK_CLIENT_SECRET,
     LOCAL_MOCK_ISSUER,
 )
+from roadmaps_api.models import DISPLAY_NAME_MAX_LENGTH
 from roadmaps_api.settings import ENV, SettingsError
 from tests.support import DEV_EDITOR_ORIGIN, DEV_OIDC_ENVIRON
 from tools.hosted_dev import hosted_editor_origin
+from tools.mock_oidc.accounts import invited_persona
 from tools.mock_oidc.app import create_mock_oidc_app
 from tools.mock_oidc.picker import CANCEL_PERSONA_KEY
 from tools.seed.personas import NAMED_PERSONAS
@@ -64,6 +69,22 @@ def _hosted_client() -> TestClient:
     )
 
 
+def _exchange(
+    client: TestClient, code: str, redirect_uri: str, verifier: str = VERIFIER
+) -> Response:
+    return client.post(
+        "/token",
+        data={
+            "grant_type": "authorization_code",
+            "code": code,
+            "redirect_uri": redirect_uri,
+            "code_verifier": verifier,
+            "client_id": LOCAL_MOCK_CLIENT_ID,
+            "client_secret": LOCAL_MOCK_CLIENT_SECRET,
+        },
+    )
+
+
 def test_the_mock_issues_a_single_use_code_for_its_pkce_verifier() -> None:
     redirect_uri = "http://localhost:21640/api/v1/auth/callback/local_mock"
     params = _auth_params(redirect_uri, state="st-1")
@@ -76,28 +97,132 @@ def test_the_mock_issues_a_single_use_code_for_its_pkce_verifier() -> None:
         )
         query = parse_qs(urlsplit(chosen.headers["location"]).query)
 
-        def exchange(verifier: str) -> int:
-            return client.post(
-                "/token",
-                data={
-                    "grant_type": "authorization_code",
-                    "code": query["code"][0],
-                    "redirect_uri": redirect_uri,
-                    "code_verifier": verifier,
-                    "client_id": LOCAL_MOCK_CLIENT_ID,
-                    "client_secret": LOCAL_MOCK_CLIENT_SECRET,
-                },
-            ).status_code
-
-        wrong_verifier = exchange("wrong-verifier")
-        exchanged = exchange(VERIFIER)
-        replayed = exchange(VERIFIER)
+        code = query["code"][0]
+        wrong_verifier = _exchange(client, code, redirect_uri, "wrong-verifier").status_code
+        exchanged = _exchange(client, code, redirect_uri).status_code
+        replayed = _exchange(client, code, redirect_uri).status_code
 
     assert discovery["issuer"] == LOCAL_MOCK_ISSUER
     assert discovery["token_endpoint"] == "http://127.0.0.1:21646/token"  # noqa: S105 - a URL
     assert chosen.status_code == 302
     assert query["state"] == ["st-1"]
     assert (wrong_verifier, exchanged, replayed) == (400, 200, 400)
+
+
+def _identity(client: TestClient, location: str) -> dict[str, object]:
+    query = parse_qs(urlsplit(location).query)
+    response = _exchange(client, query["code"][0], DEV_CALLBACK)
+    keys = KeySet.import_key_set(client.get("/jwks").json())
+    return jwt.decode(response.json()["id_token"], keys, algorithms=["RS256"]).claims
+
+
+@pytest.mark.parametrize(
+    "email",
+    [
+        "a@care.test",
+        "a@notexample",
+        "a@example",
+        "a@.example",
+        "a@care.example.test",
+        "care.example",
+        "@care.example",
+        "a@real.test@care.example",
+        "a b@care.example",
+        "a..b@care.example",
+        "a@care..example",
+        "a@-care.example",
+        "a@care.example\n",
+        "\N{KELVIN SIGN}@care.example",
+        f"{'a' * 65}@care.example",
+        f"a@{'care.' * 50}example",
+    ],
+)
+def test_invited_persona_refuses_malformed_or_non_test_addresses(email: str) -> None:
+    assert invited_persona(email) is None
+
+
+@pytest.mark.parametrize("extra", ["", "more"])
+def test_invited_persona_bounds_the_name_even_without_the_browser_limit(extra: str) -> None:
+    name = "a" * DISPLAY_NAME_MAX_LENGTH
+    persona = invited_persona("alex@team.example", name + extra)
+    assert persona is not None
+    assert persona.display_name == name
+
+
+def test_invited_form_and_local_shortcut_resolve_the_same_test_identity() -> None:
+    email = "new+test@team.care.example"
+    params = _auth_params()
+    with _hosted_client() as hosted:
+        chosen = hosted.post(
+            "/authorize",
+            data={**params, "email": email.upper(), "display_name": "Alys & Siân"},
+            follow_redirects=False,
+        )
+        assert chosen.status_code == 302
+        assert chosen.headers["location"].startswith(f"{DEV_CALLBACK}?code=")
+        invited = _identity(hosted, chosen.headers["location"])
+    assert invited["email"] == email
+    assert invited["email_verified"] is True
+    assert invited["name"] == "Alys & Siân"
+    assert invited["sub"] == f"local-invited-{hashlib.sha256(email.encode()).hexdigest()}"
+
+    with TestClient(create_mock_oidc_app(base_url="http://127.0.0.1:8001")) as local:
+        shortcut = local.get(
+            "/authorize", params={**params, "email": email}, follow_redirects=False
+        )
+        assert shortcut.status_code == 302
+        assert _identity(local, shortcut.headers["location"])["sub"] == invited["sub"]
+        refused = local.get(
+            "/authorize", params={**params, "email": "a@bad.test"}, follow_redirects=False
+        )
+        assert refused.status_code == 400
+
+
+def test_invited_form_uses_the_seeded_identity_including_its_name() -> None:
+    seeded = NAMED_PERSONAS[0]
+    with _hosted_client() as client:
+        chosen = client.post(
+            "/authorize",
+            data={**_auth_params(), "email": seeded.email.upper(), "display_name": "Other"},
+            follow_redirects=False,
+        )
+        assert chosen.status_code == 302
+        identity = _identity(client, chosen.headers["location"])
+
+    assert identity["sub"] == seeded.subject
+    assert identity["name"] == seeded.display_name
+    assert identity["email"] == seeded.email
+
+
+def test_the_picker_refuses_a_persona_and_an_email_together() -> None:
+    with _hosted_client() as client:
+        response = client.post(
+            "/authorize",
+            data={**_auth_params(), "persona": NAMED_PERSONAS[0].key, "email": "a@care.example"},
+            follow_redirects=False,
+        )
+    assert response.status_code == 400
+    assert "location" not in response.headers
+
+
+def test_hosted_picker_escapes_the_invited_account_fields_on_refusal() -> None:
+    with _hosted_client() as client:
+        refused = client.post(
+            "/authorize",
+            data={
+                **_auth_params(),
+                "email": 'a"><script>@bad.test',
+                "display_name": 'Name"><script>',
+            },
+            follow_redirects=False,
+        )
+
+    assert refused.status_code == 400
+    assert "location" not in refused.headers
+    assert "<script" not in refused.text.lower()
+    assert "Name&quot;&gt;&lt;script&gt;" in refused.text
+    assert "a&quot;&gt;&lt;script&gt;@bad.test" in refused.text
+    assert "style-src 'sha256-" in refused.headers["content-security-policy"]
 
 
 def test_the_mock_server_runs_on_loopback_locally_and_refuses_production(
@@ -128,6 +253,9 @@ def test_hosted_mock_puts_its_sign_in_page_on_the_editor_s_origin() -> None:
     assert discovery["jwks_uri"] == "http://127.0.0.1:8001/jwks"
     assert picker.status_code == 200
     assert '<form method="post" action="/__dev-oidc/authorize">' in picker.text
+    assert "Invited test account" in picker.text
+    assert 'name="email"' in picker.text
+    assert 'name="display_name"' in picker.text
     assert health.status_code == 200
     assert HOSTED_COMMON_HEADERS.items() <= picker.headers.items()
     assert HOSTED_HEADERS.items() <= health.headers.items()
@@ -164,13 +292,18 @@ def test_hosted_mock_redirects_only_to_the_editor_s_callback(redirect_uri: str) 
             data={**params, "persona": NAMED_PERSONAS[0].key},
             follow_redirects=False,
         )
+        invited = client.post(
+            "/authorize",
+            data={**params, "email": "a@care.example"},
+            follow_redirects=False,
+        )
         cancelled = client.post(
             "/authorize",
             data={**params, "persona": CANCEL_PERSONA_KEY},
             follow_redirects=False,
         )
 
-    for response in (shown, chosen, cancelled):
+    for response in (shown, chosen, invited, cancelled):
         assert response.status_code == 400
         assert response.json() == {"error": "invalid_request"}
         assert "location" not in response.headers
@@ -190,6 +323,11 @@ def test_hosted_mock_signs_in_through_its_picker_alone() -> None:
             data={**params, "persona": NAMED_PERSONAS[0].key},
             follow_redirects=False,
         )
+        email_shortcut = client.get(
+            "/authorize",
+            params={**params, "email": "invited@care.example"},
+            follow_redirects=False,
+        )
         test_routes = [
             client.post(path, json={})
             for path in ("/_test/rotate-key", "/_test/fault", "/_test/reset")
@@ -197,6 +335,9 @@ def test_hosted_mock_signs_in_through_its_picker_alone() -> None:
 
     assert shortcut.status_code == 200
     assert "location" not in shortcut.headers
+    assert email_shortcut.status_code == 200
+    assert "location" not in email_shortcut.headers
+    assert "invited@care.example" not in email_shortcut.text
     assert chosen.status_code == 302
     assert chosen.headers["location"].startswith(f"{DEV_CALLBACK}?code=")
     assert [response.status_code for response in test_routes] == [404, 404, 404]

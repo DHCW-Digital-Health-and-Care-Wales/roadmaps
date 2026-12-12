@@ -138,7 +138,7 @@ function SignInCard({ outcome, search }: SignInCardProps) {
         />
       )}
       {providers.status === "loaded" &&
-        providers.providers.map((provider) => (
+        providers.providers.map(({ id: provider }) => (
           <ProviderButton
             key={provider}
             provider={provider}
@@ -278,7 +278,7 @@ function RefusalCard({ refusal, search }: RefusalCardProps) {
       </h1>
       <p className="text-pretty">{t(`signIn.${refusal}.description`)}</p>
       {refusal === "notInvited" &&
-        offered.map((provider) => (
+        offered.map(({ id: provider }) => (
           <Button
             key={provider}
             className="w-full"

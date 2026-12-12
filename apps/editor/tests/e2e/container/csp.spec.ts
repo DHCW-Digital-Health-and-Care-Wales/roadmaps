@@ -83,7 +83,9 @@ for (const theme of ["light", "dark"] as const) {
       "require-trusted-types-for 'script'",
     )
     expect((await me).status()).toBe(401)
-    expect(await (await providers).json()).toEqual({ providers: ["google"] })
+    expect(await (await providers).json()).toEqual({
+      providers: [{ id: "google", allowedEmailDomains: ["wales.nhs.uk"] }],
+    })
     await expect(
       page.getByRole("button", { name: "Sign in with Google" }),
     ).toBeVisible()

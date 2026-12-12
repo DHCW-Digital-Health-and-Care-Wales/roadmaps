@@ -3,7 +3,11 @@ import userEvent from "@testing-library/user-event"
 import { describe, expect, it } from "vitest"
 
 import type { AuthState, SignInProviders } from "@/domain/auth/auth-client"
-import { apiConnected } from "@/domain/auth/testing/test-api-session"
+import {
+  apiConnected,
+  GOOGLE_PROVIDER,
+  MOCK_PROVIDER,
+} from "@/domain/auth/testing/test-api-session"
 import type { Language } from "@/i18n"
 import { renderWithProviders } from "@/test/render-with-providers"
 
@@ -11,7 +15,7 @@ const signedOut: AuthState = { status: "ready" }
 
 const BOTH: SignInProviders = {
   status: "loaded",
-  providers: ["google", "local_mock"],
+  providers: [GOOGLE_PROVIDER, MOCK_PROVIDER],
 }
 
 async function renderSignIn(
@@ -145,7 +149,10 @@ describe("the sign-in card (STY-109 D11)", () => {
     expect(retry).toHaveAttribute("aria-disabled", "true")
 
     act(() => {
-      authClient.setProviders({ status: "loaded", providers: ["google"] })
+      authClient.setProviders({
+        status: "loaded",
+        providers: [GOOGLE_PROVIDER],
+      })
     })
     expect(main().queryByRole("alert")).not.toBeInTheDocument()
     expect(

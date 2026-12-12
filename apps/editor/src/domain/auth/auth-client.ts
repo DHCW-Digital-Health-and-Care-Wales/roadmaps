@@ -95,6 +95,12 @@ export type AuthState =
   | ApiExpiredState
   | { readonly status: "error"; readonly error: AuthFailureCode }
 
+/** A sign-in choice and its invitation domains, exact for Google and *.example for the mock. */
+interface EnabledSignInProvider {
+  readonly id: SignInProvider
+  readonly allowedEmailDomains: readonly string[]
+}
+
 /**
  * The sign-in providers the API has enabled, which it is asked for on start, beside the
  * session check (STY-123). Kept apart from `AuthState`: not knowing them leaves the
@@ -105,7 +111,7 @@ export type SignInProviders =
   | {
       readonly status: "loaded"
       /** In the API's order, never empty. */
-      readonly providers: readonly SignInProvider[]
+      readonly providers: readonly EnabledSignInProvider[]
     }
   | { readonly status: "unavailable" }
 

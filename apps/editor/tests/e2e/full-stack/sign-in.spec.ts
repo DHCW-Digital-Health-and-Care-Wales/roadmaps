@@ -32,3 +32,18 @@ test("a Product Lead signs in from a deep link, and signing out ends her session
       .getByRole("button", { name: "Sign in with the test provider" }),
   ).toBeVisible()
 })
+
+test("a new test identity completes the picker but gains no access without an invitation", async ({
+  page,
+}) => {
+  await page.goto("./#/sign-in")
+  await page
+    .getByRole("button", { name: "Sign in with the test provider" })
+    .click()
+  const form = page.getByRole("region", { name: "Invited test account" })
+  await form.getByLabel("Email address").fill("new@team.example")
+  await form.getByRole("button", { name: "Sign in" }).click()
+  await expect(
+    page.getByRole("heading", { name: "You haven't been invited" }),
+  ).toBeVisible()
+})

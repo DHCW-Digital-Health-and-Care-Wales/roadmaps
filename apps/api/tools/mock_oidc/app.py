@@ -1,13 +1,12 @@
 """In-repo Python/FastAPI loopback mock OIDC provider with persona picker and `/_test/*` hooks.
 
-Imports `LOCAL_MOCK_ISSUER`, `NAMED_PERSONAS` and `UNINVITED_PERSONA` directly from
-`tools.seed.personas` (D3, D5) and lives strictly under `tools/` (excluded from production
+Uses the seeder's personas and lives strictly under `tools/` (excluded from production
 images and forbidden from `roadmaps_api` by `import-linter`).
 
 Hosted, in `dev` (STY-124 D3), the browser reaches only its sign-in page, which
 `tools.dev_ingress` serves on the editor's origin under `/__dev-oidc`: it redirects only to
 the editor's own callback, sends no-store and a locked-down CSP, and serves neither the
-`/_test/*` hooks nor the `GET /authorize?persona=` shortcut.
+`/_test/*` hooks nor the `GET /authorize` shortcuts for a persona or email.
 """
 
 import base64
@@ -34,17 +33,21 @@ from roadmaps_api.identity.providers import (
     OidcProviderId,
     callback_url,
 )
+from tools.mock_oidc.accounts import BY_KEY, invited_persona
 from tools.mock_oidc.picker import CANCEL_PERSONA_KEY, PICKER_STYLE_SRC, render_picker_html
-from tools.seed.personas import (
-    LOCAL_MOCK_ISSUER,
-    NAMED_PERSONAS,
-    UNINVITED_PERSONA,
-    PersonaSpec,
-)
+from tools.seed.personas import LOCAL_MOCK_ISSUER, PersonaSpec
 
-ALL_PERSONAS: dict[str, PersonaSpec] = {
-    persona.key: persona for persona in (*NAMED_PERSONAS, UNINVITED_PERSONA)
-}
+# Only these OIDC parameters are carried through the picker's forms.
+_AUTHORIZE_FIELDS: Final = (
+    "client_id",
+    "redirect_uri",
+    "response_type",
+    "scope",
+    "state",
+    "nonce",
+    "code_challenge",
+    "code_challenge_method",
+)
 
 
 def _hosted_csp(*, style_src: str | None = None) -> str:
@@ -192,37 +195,6 @@ def _extract_client_credentials(
 
 
 @dataclass(frozen=True, kw_only=True)
-class _AuthorizeRequest:
-    persona_key: str
-    client_id: str
-    redirect_uri: str
-    auth_state: str
-    nonce: str
-    code_challenge: str
-
-
-def _issue_authorize_redirect(
-    state: MockOidcState, auth_req: _AuthorizeRequest
-) -> RedirectResponse | JSONResponse:
-    if auth_req.persona_key == CANCEL_PERSONA_KEY:
-        query = urlencode({"error": "access_denied", "state": auth_req.auth_state})
-        return RedirectResponse(f"{auth_req.redirect_uri}?{query}", status_code=302)
-    persona = ALL_PERSONAS.get(auth_req.persona_key)
-    if persona is None:
-        return JSONResponse({"error": "unknown_persona"}, status_code=400)
-    code = secrets.token_urlsafe(32)
-    state.codes[code] = _AuthCode(
-        persona=persona,
-        redirect_uri=auth_req.redirect_uri,
-        nonce=auth_req.nonce,
-        code_challenge=auth_req.code_challenge,
-        client_id=auth_req.client_id,
-    )
-    query = urlencode({"code": code, "state": auth_req.auth_state})
-    return RedirectResponse(f"{auth_req.redirect_uri}?{query}", status_code=302)
-
-
-@dataclass(frozen=True, kw_only=True)
 class _SignInPage:
     """Where the browser reaches the sign-in page, and where it may be sent back to."""
 
@@ -230,8 +202,8 @@ class _SignInPage:
     form_action: str
     # Hosted, the editor's own callback, the only `redirect_uri` accepted; locally, any.
     callback: str | None
-    # The `GET /authorize?persona=` shortcut the E2E suites take, locally alone.
-    serves_persona_shortcut: bool
+    # Only local E2E may choose a persona or email by GET.
+    serves_get_shortcuts: bool
     # Hosted, the hash-pinned CSP allowing only the picker's inline `<style>`.
     picker_csp: str | None = None
 
@@ -247,6 +219,50 @@ class _SignInPage:
             and all(query.get(name) for name in ("code_challenge", "state", "nonce"))
             and self.admits_redirect_uri(query.get("redirect_uri", ""))
         )
+
+    def picker(self, params: Mapping[str, str], *, invalid_email: bool = False) -> HTMLResponse:
+        headers = {"Content-Security-Policy": self.picker_csp} if self.picker_csp else None
+        return HTMLResponse(
+            render_picker_html(
+                {name: params.get(name, "") for name in _AUTHORIZE_FIELDS},
+                form_action=self.form_action,
+                invalid_email=params["email"] if invalid_email else None,
+                display_name=params.get("display_name", "") if invalid_email else "",
+            ),
+            status_code=400 if invalid_email else 200,
+            headers=headers,
+        )
+
+
+def _issue_authorize_redirect(
+    state: MockOidcState, page: _SignInPage, params: Mapping[str, str]
+) -> Response:
+    redirect_uri = params.get("redirect_uri", "")
+    auth_state = params.get("state", "")
+    if "email" in params:
+        if "persona" in params:
+            return _invalid_request()
+        persona = invited_persona(params["email"], params.get("display_name", ""))
+        if persona is None:
+            return page.picker(params, invalid_email=True)
+    else:
+        key = params.get("persona", "")
+        if key == CANCEL_PERSONA_KEY:
+            query = urlencode({"error": "access_denied", "state": auth_state})
+            return RedirectResponse(f"{redirect_uri}?{query}", status_code=302)
+        persona = BY_KEY.get(key)
+        if persona is None:
+            return JSONResponse({"error": "unknown_persona"}, status_code=400)
+    code = secrets.token_urlsafe(32)
+    state.codes[code] = _AuthCode(
+        persona=persona,
+        redirect_uri=redirect_uri,
+        nonce=params.get("nonce", ""),
+        code_challenge=params.get("code_challenge", ""),
+        client_id=params["client_id"],
+    )
+    query = urlencode({"code": code, "state": auth_state})
+    return RedirectResponse(f"{redirect_uri}?{query}", status_code=302)
 
 
 def _invalid_request() -> JSONResponse:
@@ -283,69 +299,23 @@ def _register_discovery_routes(app: FastAPI, state: MockOidcState, page: _SignIn
 
 
 def _register_authorize_routes(app: FastAPI, state: MockOidcState, page: _SignInPage) -> None:
-    @app.get("/authorize", response_model=None)
-    def authorize_get(request: Request) -> HTMLResponse | RedirectResponse | JSONResponse:
-        qp = request.query_params
-        client_id = qp.get("client_id", "")
-        redirect_uri = qp.get("redirect_uri", "")
-        response_type = qp.get("response_type", "")
-        scope = qp.get("scope", "")
-        auth_state = qp.get("state", "")
-        nonce = qp.get("nonce", "")
-        code_challenge = qp.get("code_challenge", "")
-        code_challenge_method = qp.get("code_challenge_method", "")
-        persona = qp.get("persona")
-        if not page.admits_authorize_query(qp):
+    @app.get("/authorize")
+    def authorize_get(request: Request) -> Response:
+        query = request.query_params
+        if not page.admits_authorize_query(query):
             return _invalid_request()
-        if persona is not None and page.serves_persona_shortcut:
-            return _issue_authorize_redirect(
-                state,
-                _AuthorizeRequest(
-                    persona_key=persona,
-                    client_id=client_id,
-                    redirect_uri=redirect_uri,
-                    auth_state=auth_state,
-                    nonce=nonce,
-                    code_challenge=code_challenge,
-                ),
-            )
-        headers = {"Content-Security-Policy": page.picker_csp} if page.picker_csp else None
-        return HTMLResponse(
-            render_picker_html(
-                {
-                    "client_id": client_id,
-                    "redirect_uri": redirect_uri,
-                    "response_type": response_type,
-                    "scope": scope,
-                    "state": auth_state,
-                    "nonce": nonce,
-                    "code_challenge": code_challenge,
-                    "code_challenge_method": code_challenge_method,
-                },
-                form_action=page.form_action,
-            ),
-            headers=headers,
-        )
+        if page.serves_get_shortcuts and ("persona" in query or "email" in query):
+            return _issue_authorize_redirect(state, page, query)
+        return page.picker(query)
 
-    @app.post("/authorize", response_model=None)
-    async def authorize_post(request: Request) -> RedirectResponse | JSONResponse:
+    @app.post("/authorize")
+    async def authorize_post(request: Request) -> Response:
         form = await _parse_form_urlencoded(request)
-        client_id = form.get("client_id", "")
-        if client_id != LOCAL_MOCK_CLIENT_ID:
+        if form.get("client_id") != LOCAL_MOCK_CLIENT_ID:
             return JSONResponse({"error": "invalid_client"}, status_code=400)
         if not page.admits_redirect_uri(form.get("redirect_uri", "")):
             return _invalid_request()
-        return _issue_authorize_redirect(
-            state,
-            _AuthorizeRequest(
-                persona_key=form.get("persona", ""),
-                client_id=client_id,
-                redirect_uri=form.get("redirect_uri", ""),
-                auth_state=form.get("state", ""),
-                nonce=form.get("nonce", ""),
-                code_challenge=form.get("code_challenge", ""),
-            ),
-        )
+        return _issue_authorize_redirect(state, page, form)
 
 
 def _register_token_route(app: FastAPI, state: MockOidcState) -> None:
@@ -436,7 +406,7 @@ def create_mock_oidc_app(
             authorization_endpoint=f"{editor_origin}{DEV_OIDC_AUTHORIZE_PATH}",
             form_action=DEV_OIDC_AUTHORIZE_PATH,
             callback=callback_url(editor_origin, OidcProviderId.LOCAL_MOCK),
-            serves_persona_shortcut=False,
+            serves_get_shortcuts=False,
             picker_csp=HOSTED_PICKER_CSP,
         )
         _send_hosted_headers(app)
@@ -445,7 +415,7 @@ def create_mock_oidc_app(
             authorization_endpoint=f"{state.base_url}/authorize",
             form_action="/authorize",
             callback=None,
-            serves_persona_shortcut=True,
+            serves_get_shortcuts=True,
         )
     _register_health_route(app)
     _register_discovery_routes(app, state, page)

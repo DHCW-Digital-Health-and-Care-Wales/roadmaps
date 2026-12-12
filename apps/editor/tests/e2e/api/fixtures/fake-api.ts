@@ -11,7 +11,6 @@ import {
   zSignInStartResponse,
   type ErrorCode,
   type MeResponse,
-  type OidcProviderId,
   type RoadmapItemResponse,
   type RoadmapResponse,
 } from "@roadmaps/api-types"
@@ -323,7 +322,9 @@ const LISTS = {
 } as const
 
 /** The sign-in providers the API enables (STY-123): the local mock provider, as the API's own E2E setup enables. */
-const PROVIDERS: readonly OidcProviderId[] = ["local_mock"]
+const PROVIDERS = zAuthProvidersResponse.parse({
+  providers: [{ id: "local_mock", allowedEmailDomains: ["*.example"] }],
+})
 
 /** A session's idle limit, from each answer that sets it. */
 const IDLE_MS = 60 * MINUTE
@@ -505,14 +506,15 @@ export class FakeApi {
     if ((await route.request().headerValue(PERSON_HEADER)) !== null) {
       this.violations.push("a GET asserted a person")
     }
-    return route.fulfill({
-      json: zAuthProvidersResponse.parse({ providers: PROVIDERS }),
-    })
+    return route.fulfill({ json: PROVIDERS })
   }
 
   private async startSignIn(route: Route, request: Request): Promise<void> {
     const body = zSignInStartRequest.safeParse(request.postDataJSON())
-    if (!body.success || !PROVIDERS.includes(body.data.provider)) {
+    if (
+      !body.success ||
+      !PROVIDERS.providers.some(({ id }) => id === body.data.provider)
+    ) {
       this.violations.push(`sign-in body ${String(request.postData())}`)
       return refuse(route, 422, "request.invalid")
     }

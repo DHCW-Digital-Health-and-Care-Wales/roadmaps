@@ -2,6 +2,10 @@ import type { MeResponse } from "@roadmaps/api-types"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { apiSessionOf, type AuthState } from "@/domain/auth/auth-client"
+import {
+  GOOGLE_PROVIDER,
+  MOCK_PROVIDER,
+} from "@/domain/auth/testing/test-api-session"
 import { AppError } from "@/lib/errors"
 
 import {
@@ -284,7 +288,7 @@ describe("createApiAuthClient: the enabled providers (STY-123 S1)", () => {
   it("asks for them on start, beside the session check, as a public read", async () => {
     scripted.on("GET", "/me", refusal(401))
     scripted.on("GET", "/auth/providers", () => ({
-      providers: ["google", "local_mock"],
+      providers: [GOOGLE_PROVIDER, MOCK_PROVIDER],
     }))
     start()
 
@@ -300,7 +304,7 @@ describe("createApiAuthClient: the enabled providers (STY-123 S1)", () => {
 
     expect(client?.getProviders()).toEqual({
       status: "loaded",
-      providers: ["google", "local_mock"],
+      providers: [GOOGLE_PROVIDER, MOCK_PROVIDER],
     })
   })
 
@@ -323,7 +327,7 @@ describe("createApiAuthClient: the enabled providers (STY-123 S1)", () => {
   it("asks again when refreshed, telling its listeners", async () => {
     scripted.on("GET", "/me", refusal(401))
     scripted.on("GET", "/auth/providers", networkFailure, () => ({
-      providers: ["google"],
+      providers: [GOOGLE_PROVIDER],
     }))
     start()
     await settle()
@@ -337,7 +341,7 @@ describe("createApiAuthClient: the enabled providers (STY-123 S1)", () => {
 
     expect(client?.getProviders()).toEqual({
       status: "loaded",
-      providers: ["google"],
+      providers: [GOOGLE_PROVIDER],
     })
     expect(listener).toHaveBeenCalledTimes(2)
   })
@@ -346,7 +350,7 @@ describe("createApiAuthClient: the enabled providers (STY-123 S1)", () => {
     scripted.on("GET", "/me", refusal(401))
     const first = deferred()
     scripted.on("GET", "/auth/providers", first.answer, () => ({
-      providers: ["local_mock"],
+      providers: [MOCK_PROVIDER],
     }))
     start()
     await settle()
@@ -357,7 +361,7 @@ describe("createApiAuthClient: the enabled providers (STY-123 S1)", () => {
 
     expect(client?.getProviders()).toEqual({
       status: "loaded",
-      providers: ["local_mock"],
+      providers: [MOCK_PROVIDER],
     })
   })
 })
@@ -412,7 +416,7 @@ describe("createApiAuthClient: signing in (S2, D14)", () => {
     async (from, check) => {
       scripted.on("GET", "/me", check)
       scripted.on("GET", "/auth/providers", () => ({
-        providers: ["local_mock"],
+        providers: [MOCK_PROVIDER],
       }))
       start()
       await settle()
@@ -431,7 +435,7 @@ describe("createApiAuthClient: signing in (S2, D14)", () => {
 
   it("connect() from expired signs in again with the session's provider while the API enables it (STY-123)", async () => {
     scripted.on("GET", "/auth/providers", () => ({
-      providers: ["google", "local_mock"],
+      providers: [GOOGLE_PROVIDER, MOCK_PROVIDER],
     }))
     await startConnected()
     client?.reportUnauthenticated()
@@ -450,7 +454,7 @@ describe("createApiAuthClient: signing in (S2, D14)", () => {
   })
 
   it.each<[string, Answer]>([
-    ["no longer enables it", () => ({ providers: ["google"] })],
+    ["no longer enables it", () => ({ providers: [GOOGLE_PROVIDER] })],
     ["couldn't say", networkFailure],
   ])(
     "connect() from expired leaves for the sign-in page when the API %s (STY-123)",

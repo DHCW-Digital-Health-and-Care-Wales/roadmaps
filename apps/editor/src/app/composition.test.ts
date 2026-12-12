@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { AppServices } from "@/app/providers"
 import { apiSessionOf } from "@/domain/auth/auth-client"
+import { MOCK_PROVIDER } from "@/domain/auth/testing/test-api-session"
 import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { authScopedQueryKey } from "@/features/auth/auth-scoped-queries"
@@ -61,7 +62,7 @@ describe("composeApp, API mode (S1, D8, D13)", () => {
     server.use(
       http.get("/api/v1/me", () => HttpResponse.json(createTestMeResponse())),
       http.get("/api/v1/auth/providers", () =>
-        HttpResponse.json({ providers: ["local_mock"] }),
+        HttpResponse.json({ providers: [MOCK_PROVIDER] }),
       ),
     )
     services = composeApp(parseConfig({ VITE_DATA_SOURCE: "api" }))
@@ -80,7 +81,7 @@ describe("composeApp, API mode (S1, D8, D13)", () => {
     await vi.waitFor(() => {
       expect(authClient.mode === "api" && authClient.getProviders()).toEqual({
         status: "loaded",
-        providers: ["local_mock"],
+        providers: [MOCK_PROVIDER],
       })
     })
   })

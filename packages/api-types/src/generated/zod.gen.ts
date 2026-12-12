@@ -194,10 +194,18 @@ export const zMeSessionResponse = z.object({
 export const zOidcProviderId = z.enum(['google', 'local_mock']);
 
 /**
+ * AuthProviderResponse
+ */
+export const zAuthProviderResponse = z.object({
+    allowedEmailDomains: z.array(z.string()),
+    id: zOidcProviderId
+});
+
+/**
  * AuthProvidersResponse
  */
 export const zAuthProvidersResponse = z.object({
-    providers: z.array(zOidcProviderId)
+    providers: z.array(zAuthProviderResponse)
 });
 
 /**

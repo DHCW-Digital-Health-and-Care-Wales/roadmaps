@@ -137,8 +137,8 @@ class AuthService:
         self._session_service = session_service
         self._editor_origin = editor_origin
 
-    def enabled_providers(self) -> list[OidcProviderId]:
-        """The providers a sign-in may start with, for the editor's sign-in page (STY-123)."""
+    def enabled_providers(self) -> dict[OidcProviderId, list[str]]:
+        """Enabled providers and the email domains each accepts (STY-171)."""
         return self._oidc.enabled_providers()
 
     def _redirect_uri(self, provider: OidcProviderId) -> str:

@@ -5,20 +5,16 @@ Each read is one statement. `list_members` never reads `identities`; only
 member's identities beside them (STY-111 D5). The repository ends no transaction.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Final
 from uuid import UUID
 
-from sqlalchemy import Select, case, func, select, true
+from sqlalchemy import Row, Select, case, func, select, true
 from sqlalchemy.dialects.postgresql import aggregate_order_by, array_agg
 from sqlalchemy.orm import Session, joinedload
 
 from roadmaps_api.models import Identity, Membership, Person, Role
-
-# The shipped roles' system keys (`ck_roles_system_key`), listed first in this order, before
-# every custom role (STY-111 D6).
-_SHIPPED_ORDER: Final = {"admin": 0, "product_lead": 1, "viewer": 2}
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,6 +55,16 @@ class StoredRole:
     permissions: tuple[str, ...]
 
 
+def _active_member(row: Row, management: MemberManagement | None) -> ActiveMember:
+    """A member from a row of `_active_members()`, with what only a manager sees, if read."""
+    return ActiveMember(
+        person_id=row.person_id,
+        display_name=row.display_name,
+        role=RoleSummary(id=row.role_id, name=row.role_name, system_key=row.role_system_key),
+        management=management,
+    )
+
+
 class MembersRepository:
     """Reads one tenant's active members and roles."""
 
@@ -72,9 +78,9 @@ class MembersRepository:
             select(
                 Membership.person_id,
                 Person.display_name,
-                Role.id,
-                Role.name,
-                Role.system_key,
+                Role.id.label("role_id"),
+                Role.name.label("role_name"),
+                Role.system_key.label("role_system_key"),
             )
             .join(Person, Person.id == Membership.person_id)
             .join(Role, (Role.tenant_id == Membership.tenant_id) & (Role.id == Membership.role_id))
@@ -85,15 +91,8 @@ class MembersRepository:
     def list_members(self) -> list[ActiveMember]:
         """Each active member's name and role, reading nothing of their identities."""
         return [
-            ActiveMember(
-                person_id=person_id,
-                display_name=display_name,
-                role=RoleSummary(id=role_id, name=role_name, system_key=system_key),
-                management=None,
-            )
-            for person_id, display_name, role_id, role_name, system_key in self._session.execute(
-                self._active_members()
-            )
+            _active_member(row, management=None)
+            for row in self._session.execute(self._active_members())
         ]
 
     def list_members_with_management(self) -> list[ActiveMember]:
@@ -117,44 +116,37 @@ class MembersRepository:
         statement = (
             self._active_members()
             .add_columns(
-                Person.disabled_at.is_not(None),
+                Person.disabled_at.is_not(None).label("disabled"),
                 identities.c.emails,
                 identities.c.last_sign_in_at,
             )
-            # The aggregate answers one row for every member, none of identities included.
+            # An aggregate always returns one row, so this join keeps a member with no identity.
             .join(identities, true())
         )
         return [
-            ActiveMember(
-                person_id=person_id,
-                display_name=display_name,
-                role=RoleSummary(id=role_id, name=role_name, system_key=system_key),
+            _active_member(
+                row,
                 management=MemberManagement(
-                    emails=tuple(emails or ()),
-                    last_sign_in_at=last_sign_in_at,
-                    disabled=disabled,
+                    emails=tuple(row.emails or ()),
+                    last_sign_in_at=row.last_sign_in_at,
+                    disabled=row.disabled,
                 ),
             )
-            for (
-                person_id,
-                display_name,
-                role_id,
-                role_name,
-                system_key,
-                disabled,
-                emails,
-                last_sign_in_at,
-            ) in self._session.execute(statement)
+            for row in self._session.execute(statement)
         ]
 
-    def list_roles(self) -> list[StoredRole]:
-        """The tenant's roles: shipped first, then custom by trimmed, case-folded name, then id."""
+    def list_roles(self, shipped_keys: Sequence[str]) -> list[StoredRole]:
+        """The tenant's roles: those with `shipped_keys`, in that order, then custom roles.
+
+        Custom roles run by trimmed, case-folded name, then id.
+        """
+        shipped_order = {key: rank for rank, key in enumerate(shipped_keys)}
         statement = (
             select(Role)
             .where(Role.tenant_id == self._tenant_id)
             .options(joinedload(Role.permissions))
             .order_by(
-                case(_SHIPPED_ORDER, value=Role.system_key, else_=len(_SHIPPED_ORDER)),
+                case(shipped_order, value=Role.system_key, else_=len(shipped_order)),
                 func.lower(func.btrim(Role.name)),
                 Role.id,
             )

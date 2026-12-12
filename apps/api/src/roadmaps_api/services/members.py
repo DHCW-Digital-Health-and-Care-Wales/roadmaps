@@ -13,7 +13,7 @@ from typing import Annotated
 
 from fastapi import Depends
 
-from roadmaps_api.authz import Permission, TenantContext, parse_role_permissions
+from roadmaps_api.authz import Permission, ShippedRoleKey, TenantContext, parse_role_permissions
 from roadmaps_api.repositories.members import ActiveMember, MembersRepository, RoleSummary
 
 
@@ -39,7 +39,9 @@ class MembersService:
     def list_roles(self, tenant: TenantContext) -> list[TenantRole]:
         """The tenant's roles in their listed order; `403` on any unknown permission."""
         with tenant.open_session() as session:
-            stored = MembersRepository(session, tenant.tenant_id).list_roles()
+            stored = MembersRepository(session, tenant.tenant_id).list_roles(
+                shipped_keys=tuple(key.value for key in ShippedRoleKey)
+            )
         return [
             TenantRole(
                 summary=role.summary,
@@ -47,8 +49,7 @@ class MembersService:
                     sorted(
                         parse_role_permissions(
                             role.permissions, tenant_id=tenant.tenant_id, role_id=role.summary.id
-                        ),
-                        key=lambda permission: permission.value,
+                        )
                     )
                 ),
             )

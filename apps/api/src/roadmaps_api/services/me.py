@@ -119,8 +119,7 @@ class MeService:
                                 (rp.permission for rp in m.role.permissions),
                                 tenant_id=m.tenant_id,
                                 role_id=m.role.id,
-                            ),
-                            key=lambda p: p.value,
+                            )
                         )
                     ),
                 )

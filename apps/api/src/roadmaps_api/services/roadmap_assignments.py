@@ -1,7 +1,8 @@
 """Tenant assignment reads (STY-177) and single-assignment access changes (STY-167)."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import Depends
@@ -11,6 +12,7 @@ from roadmaps_api.authz import Permission, TenantContext
 from roadmaps_api.database import begin_one_snapshot
 from roadmaps_api.errors import ApiError, ErrorCode
 from roadmaps_api.repositories.authorisation import TenantAuthorisationRepository
+from roadmaps_api.repositories.change_set import AccessChangeSetRepository, ChangeSetOpenResult
 from roadmaps_api.repositories.roadmap_assignments import (
     AssignableMember,
     ReadAssignment,
@@ -45,89 +47,128 @@ class RoadmapAssignmentsService:
                 candidates = repository.assignable_members(edit_permission=edit_permission)
             return RoadmapAssignments(assignments=assignments, assignable_members=candidates)
 
-    def set_assignment(
-        self,
-        tenant: TenantContext,
-        *,
-        roadmap_id: UUID,
-        person_id: UUID,
-        assigned: bool,
-        idempotency_key: UUID,
+    def assign(
+        self, tenant: TenantContext, *, roadmap_id: UUID, person_id: UUID, idempotency_key: UUID
     ) -> None:
-        """Assigns or unassigns one member, advancing only the tenant's access revision.
+        """Assigns an eligible member, advancing only the tenant's access revision.
 
-        Refuse before probing the key, then check again under the access lock before
-        answering even a replay. Closing without a commit rolls back a convergent
-        change, leaving its key free for a later request (STY-167 D9, D10).
+        A member already assigned is a convergent no-op: no change set, no key kept (D10).
         """
         with answering_conflicts(IDEMPOTENCY_CONFLICTS), tenant.open_session() as session:
-            roadmaps = RoadmapsRepository(session, tenant.tenant_id)
             assignments = RoadmapAssignmentRepository(session, tenant.tenant_id)
-            if not roadmaps.is_active(roadmap_id):
-                raise ApiError(ErrorCode.NOT_FOUND)
-            _require_authority(tenant, assignments, roadmap_id, person_id, assigned=assigned)
-
-            operation = "roadmap_assignment.assign" if assigned else "roadmap_assignment.unassign"
-            change_sets, opened = open_access_change(
+            change_sets, opened = _open_assignment_change(
                 session,
                 tenant,
+                "assign",
+                roadmap_id=roadmap_id,
+                person_id=person_id,
                 idempotency_key=idempotency_key,
-                request_hash=request_hash(
-                    {
-                        "op": operation,
-                        "roadmapId": str(roadmap_id),
-                        "personId": str(person_id),
-                    }
+                refuse_unless_authorised=lambda: _refuse_unless_may_assign(
+                    tenant, assignments, roadmap_id
                 ),
             )
-            if not roadmaps.lock_active(roadmap_id):
-                raise ApiError(ErrorCode.NOT_FOUND)
-            if assigned:
-                _require_authority(tenant, assignments, roadmap_id, person_id, assigned=True)
             if opened.is_replay:
                 return
+            _refuse_unless_eligible(session, tenant, assignments, person_id)
+            if assignments.is_assigned(roadmap_id=roadmap_id, person_id=person_id):
+                return
+            assignments.assign(roadmap_id=roadmap_id, person_id=person_id)
+            change_sets.sign_off(opened.change_set_id)
+            session.commit()
 
-            if assigned:
-                _require_eligible(session, tenant, assignments, person_id)
-                if assignments.is_assigned(roadmap_id=roadmap_id, person_id=person_id):
-                    return
-                assignments.assign(roadmap_id=roadmap_id, person_id=person_id)
-            else:
-                if not assignments.end(roadmap_id=roadmap_id, person_id=person_id):
-                    return
-                # A fresh statement after the UPDATE sees any scratch committed by a
-                # writer we waited for on the assignment (READ COMMITTED, D3).
-                if not assignments.has_permission(
-                    person_id=person_id, permission=Permission.ROADMAPS_EDIT_ANY.value
-                ):
-                    ScratchDeletionRepository(session).delete_person_roadmap_scratch(
-                        roadmap_id=roadmap_id, person_id=person_id
-                    )
+    def unassign(
+        self, tenant: TenantContext, *, roadmap_id: UUID, person_id: UUID, idempotency_key: UUID
+    ) -> None:
+        """Ends a member's assignment and the scratch it let them keep on that roadmap.
+
+        No active assignment to end is a convergent no-op, so a retried self-removal whose
+        response was lost answers as the first did (D9).
+        """
+        with answering_conflicts(IDEMPOTENCY_CONFLICTS), tenant.open_session() as session:
+            assignments = RoadmapAssignmentRepository(session, tenant.tenant_id)
+            change_sets, opened = _open_assignment_change(
+                session,
+                tenant,
+                "unassign",
+                roadmap_id=roadmap_id,
+                person_id=person_id,
+                idempotency_key=idempotency_key,
+                refuse_unless_authorised=lambda: _refuse_unless_may_unassign(tenant, person_id),
+            )
+            if opened.is_replay or not assignments.end(roadmap_id=roadmap_id, person_id=person_id):
+                return
+            # A fresh statement after the UPDATE sees any scratch committed by a
+            # writer we waited for on the assignment (READ COMMITTED, D3).
+            if not assignments.has_permission(
+                person_id=person_id, permission=Permission.ROADMAPS_EDIT_ANY.value
+            ):
+                ScratchDeletionRepository(session).delete_person_roadmap_scratch(
+                    roadmap_id=roadmap_id, person_id=person_id
+                )
             change_sets.sign_off(opened.change_set_id)
             session.commit()
 
 
-def _require_authority(
+def _open_assignment_change(  # noqa: PLR0913 - the write's identity and its authority check
+    session: Session,
     tenant: TenantContext,
-    assignments: RoadmapAssignmentRepository,
+    operation: Literal["assign", "unassign"],
+    *,
     roadmap_id: UUID,
     person_id: UUID,
-    *,
-    assigned: bool,
+    idempotency_key: UUID,
+    refuse_unless_authorised: Callable[[], None],
+) -> tuple[AccessChangeSetRepository, ChangeSetOpenResult]:
+    """Opens the access change once the roadmap and the caller qualify (STY-167 D4, D10).
+
+    Refuses before probing the key, then checks both again under the access lock and the
+    roadmap's FOR SHARE before answering even a replay. Assign's authority reads the
+    caller's assignment afresh; unassign's reads only the resolved request. Closing
+    without a commit rolls back a convergent change, leaving its key free.
+    """
+    roadmaps = RoadmapsRepository(session, tenant.tenant_id)
+    if not roadmaps.is_active(roadmap_id):
+        raise ApiError(ErrorCode.NOT_FOUND)
+    refuse_unless_authorised()
+    opened = open_access_change(
+        session,
+        tenant,
+        idempotency_key=idempotency_key,
+        request_hash=request_hash(
+            {
+                "op": f"roadmap_assignment.{operation}",
+                "roadmapId": str(roadmap_id),
+                "personId": str(person_id),
+            }
+        ),
+    )
+    if not roadmaps.lock_active(roadmap_id):
+        raise ApiError(ErrorCode.NOT_FOUND)
+    refuse_unless_authorised()
+    return opened
+
+
+def _refuse_unless_may_assign(
+    tenant: TenantContext, assignments: RoadmapAssignmentRepository, roadmap_id: UUID
 ) -> None:
-    """Leads may add co-leads where assigned, or leave even after a lost response."""
+    """An assignment manager may assign anyone; a Product Lead only where assigned."""
     if Permission.ASSIGNMENTS_MANAGE in tenant.permissions:
         return
-    if Permission.ROADMAPS_EDIT not in tenant.permissions:
-        raise ApiError(ErrorCode.FORBIDDEN)
-    if assigned:
-        if not assignments.is_assigned(roadmap_id=roadmap_id, person_id=tenant.person_id):
-            raise ApiError(ErrorCode.FORBIDDEN)
-    elif person_id != tenant.person_id:
+    if Permission.ROADMAPS_EDIT not in tenant.permissions or not assignments.is_assigned(
+        roadmap_id=roadmap_id, person_id=tenant.person_id
+    ):
         raise ApiError(ErrorCode.FORBIDDEN)
 
 
-def _require_eligible(
+def _refuse_unless_may_unassign(tenant: TenantContext, person_id: UUID) -> None:
+    """An assignment manager may unassign anyone; a Product Lead only themselves (D9)."""
+    if Permission.ASSIGNMENTS_MANAGE in tenant.permissions:
+        return
+    if Permission.ROADMAPS_EDIT not in tenant.permissions or person_id != tenant.person_id:
+        raise ApiError(ErrorCode.FORBIDDEN)
+
+
+def _refuse_unless_eligible(
     session: Session,
     tenant: TenantContext,
     assignments: RoadmapAssignmentRepository,

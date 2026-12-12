@@ -209,9 +209,9 @@ and cross-tenant sweep)
 
 ### Departures
 
-No behaviour changed from D3–D12. D9 governs S3 when an unassigned Product Lead
-retries their own removal. The editor mapping lives in
-`apps/editor/src/infrastructure/roadmaps-api/api-error.ts`.
+- **S3**: an unassigned Product Lead removing themselves from an active roadmap gets
+  `200 { status: "ok" }` with nothing written, not `403`, so a retry after a lost
+  response answers as the first removal did (D9, owner).
 
 ### Contract for dependents
 

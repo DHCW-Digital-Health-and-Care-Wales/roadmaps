@@ -1,15 +1,20 @@
-"""STY-175 S3: a roadmap write racing an access change never outlives the access it used.
+"""Writes racing an access change never outlive the access they used (STY-175 S3, STY-167 S3).
 
-Over real PostgreSQL 18, each write as `roadmaps_app` through its service, and each
-access change as a Tenant Admin's `roadmaps_app` session would make it (STY-111,
-STY-167): in its own open `'access'` change set, the membership or assignment updated
-first, then STY-166's scratch deletion as a statement of its own. The two interleave on
-separate connections in both orders. When the access change commits first, the write
-waits on the row it holds, then reads the access as it committed: an ended membership
-answers `404`, another role or an ended assignment `403`, and nothing is written. When the
-write holds the caller's membership and assignment first, the access change waits for it
-to commit, then deletes what it wrote (STY-166 D4 to D6). The refusals' order without a race
-is `test_edit_rights.py`'s.
+Over real PostgreSQL 18, each write as `roadmaps_app` through its service. The STY-175
+cases make each access change as a Tenant Admin's `roadmaps_app` session does: in its own
+open `'access'` change set, the membership or assignment updated first, then STY-166's
+scratch deletion as a statement of its own. The two interleave on separate connections in
+both orders. When the access change commits first, the write waits on the row it holds,
+then reads the access as it committed: an ended membership answers `404`, another role or
+an ended assignment `403`, and nothing is written. When the write holds the caller's
+membership and assignment first, the access change waits for it to commit, then deletes
+what it wrote (STY-166 D4 to D6). The refusals' order without a race is
+`test_edit_rights.py`'s.
+
+The STY-167 cases race the assignment writes themselves, through `RoadmapAssignmentsService`
+and `MembersService`: a fresh write or a replay queued behind the caller's or the target's
+loss of access, or behind the roadmap's retirement, and an unassignment against a scratch
+write, a save and a publish in both orders (D3, D4, D10).
 """
 
 import hashlib
@@ -545,6 +550,16 @@ def test_the_creators_demotion_queued_behind_a_create_ends_what_it_assigned(  # 
 # STY-167 D4, D10. The caller and the roadmap must still qualify even for a replay.
 
 
+def _assignment_write(
+    caller: TenantContext, env: RaceFixture, person_id: uuid.UUID, *, assigned: bool
+) -> Callable[[], None]:
+    """One assignment write on the draft roadmap, its key kept so a second call replays."""
+    service = RoadmapAssignmentsService()
+    write = service.assign if assigned else service.unassign
+    key = uuid.uuid4()
+    return lambda: write(caller, roadmap_id=env.draft, person_id=person_id, idempotency_key=key)
+
+
 @pytest.mark.parametrize("replay", [False, True], ids=["assign", "replay"])
 @pytest.mark.parametrize(
     ("person", "change"),
@@ -560,17 +575,7 @@ def test_an_assignment_queued_behind_loss_of_caller_access_is_refused(  # noqa: 
     replay: bool,
 ) -> None:
     caller = _caller(sessions, env, person)
-    key = uuid.uuid4()
-
-    def assign() -> None:
-        RoadmapAssignmentsService().set_assignment(
-            caller,
-            roadmap_id=env.draft,
-            person_id=env.people["candidate"],
-            assigned=True,
-            idempotency_key=key,
-        )
-
+    assign = _assignment_write(caller, env, env.people["candidate"], assigned=True)
     if replay:
         assign()
     access_change, refusal = CHANGES[change]
@@ -592,16 +597,7 @@ def test_only_a_fresh_assign_checks_the_target_after_a_concurrent_removal(
 ) -> None:
     admin = _caller(sessions, env, "admin")
     target = env.people["candidate"]
-    key = uuid.uuid4()
-
-    def assign() -> None:
-        RoadmapAssignmentsService().set_assignment(
-            admin,
-            roadmap_id=env.draft,
-            person_id=target,
-            assigned=True,
-            idempotency_key=key,
-        )
+    assign = _assignment_write(admin, env, target, assigned=True)
 
     def remove() -> None:
         MembersService().remove(admin, person_id=target, idempotency_key=uuid.uuid4())
@@ -619,17 +615,7 @@ def test_an_assignment_write_waits_for_retirement_and_then_answers_not_found(
     sessions: sessionmaker[Session], env: RaceFixture, worker_database: str, *, replay: bool
 ) -> None:
     caller = _caller(sessions, env, "admin")
-    key = uuid.uuid4()
-
-    def unassign() -> None:
-        RoadmapAssignmentsService().set_assignment(
-            caller,
-            roadmap_id=env.draft,
-            person_id=env.people["lead"],
-            assigned=False,
-            idempotency_key=key,
-        )
-
+    unassign = _assignment_write(caller, env, env.people["lead"], assigned=False)
     if replay:
         unassign()
     with (
@@ -646,17 +632,22 @@ def test_an_assignment_write_waits_for_retirement_and_then_answers_not_found(
     assert _active_assignments(worker_database, env, "lead") == 2 - int(replay)
 
 
-def _scratch(caller: TenantContext, env: RaceFixture) -> Callable[[], object]:
+def _scratch_write(caller: TenantContext, env: RaceFixture) -> Callable[[], object]:
     return lambda: _put_scratch(caller, env.draft)
+
+
+def _publish_over_a_scratch(caller: TenantContext, env: RaceFixture) -> Callable[[], object]:
+    _put_scratch(caller, env.draft)
+    return _publish(caller, env)
 
 
 @pytest.mark.parametrize("unassign_first", [True, False], ids=["unassign-first", "write-first"])
 @pytest.mark.parametrize(
-    ("prepare", "holding"),
+    ("prepare", "holding", "opens_change_set"),
     [
-        (_scratch, "INSERT INTO roadmap_scratches"),
-        (_save(PublishMode.NONE), "sign_off_roadmap_change_set"),
-        (_publish, "sign_off_roadmap_change_set"),
+        (_scratch_write, "INSERT INTO roadmap_scratches", False),
+        (_save(PublishMode.NONE), "sign_off_roadmap_change_set", True),
+        (_publish_over_a_scratch, "sign_off_roadmap_change_set", True),
     ],
     ids=["scratch", "save", "publish"],
 )
@@ -668,6 +659,7 @@ def test_unassign_and_a_roadmap_write_queue_without_leaving_a_scratch(  # noqa: 
     prepare: PreparedWrite,
     holding: str,
     *,
+    opens_change_set: bool,
     unassign_first: bool,
 ) -> None:
     """A first scratch INSERT still needs the roadmap's FK key share after its holds.
@@ -677,17 +669,9 @@ def test_unassign_and_a_roadmap_write_queue_without_leaving_a_scratch(  # noqa: 
     """
     lead = _caller(sessions, env, "lead")
     write = prepare(lead, env)
-    if prepare is _publish:
-        _put_scratch(lead, env.draft)
-
-    def unassign() -> None:
-        RoadmapAssignmentsService().set_assignment(
-            _caller(sessions, env, "admin"),
-            roadmap_id=env.draft,
-            person_id=lead.person_id,
-            assigned=False,
-            idempotency_key=uuid.uuid4(),
-        )
+    unassign = _assignment_write(
+        _caller(sessions, env, "admin"), env, lead.person_id, assigned=False
+    )
 
     first, second = (unassign, write) if unassign_first else (write, unassign)
     pause_at = "delete_person_roadmap_scratch" if unassign_first else holding
@@ -700,5 +684,5 @@ def test_unassign_and_a_roadmap_write_queue_without_leaving_a_scratch(  # noqa: 
     assert _scratches(worker_database, env, "lead") == 0
     assert _active_assignments(worker_database, env, "lead") == 1
     assert _person_change_sets(worker_database, env, "lead") == int(
-        not unassign_first and prepare is not _scratch
+        opens_change_set and not unassign_first
     )

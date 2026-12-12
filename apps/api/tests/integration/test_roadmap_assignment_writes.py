@@ -72,13 +72,9 @@ def env(sessions: sessionmaker[Session], worker_database: str) -> Assignments:
 def _write(
     caller: TenantContext, roadmap: UUID, person: UUID, *, assigned: bool, key: UUID | None = None
 ) -> None:
-    RoadmapAssignmentsService().set_assignment(
-        caller,
-        roadmap_id=roadmap,
-        person_id=person,
-        assigned=assigned,
-        idempotency_key=key or uuid4(),
-    )
+    service = RoadmapAssignmentsService()
+    write = service.assign if assigned else service.unassign
+    write(caller, roadmap_id=roadmap, person_id=person, idempotency_key=key or uuid4())
 
 
 def test_a_lead_can_assign_a_disabled_co_lead_without_learning_their_status(

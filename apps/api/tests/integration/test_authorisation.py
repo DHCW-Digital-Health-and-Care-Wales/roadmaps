@@ -489,6 +489,11 @@ def _may_edit(held: frozenset[Permission], _caller: uuid.UUID) -> bool:
     return bool(held & ROADMAP_EDIT_RIGHTS)
 
 
+def _may_assign(held: frozenset[Permission], _caller: uuid.UUID) -> bool:
+    # The matrix's Product Lead is assigned to ROADMAP_A_ID, where PUT adds a co-lead.
+    return Permission.ASSIGNMENTS_MANAGE in held or Permission.ROADMAPS_EDIT in held
+
+
 def _assignment_path(slug: str, roadmap: uuid.UUID, target: uuid.UUID) -> str:
     return ASSIGNMENT_PATH.format(tenantSlug=slug, roadmapId=roadmap, personId=target)
 
@@ -571,9 +576,7 @@ CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
         RoutePolicy(PolicyKind.TENANT_MEMBER),
         lambda slug: _assignment_path(slug, ROADMAP_A_ID, LEAD_A_ID),
         new_request=_new_key,
-        member_allowed=lambda held, _caller: (
-            Permission.ASSIGNMENTS_MANAGE in held or Permission.ROADMAPS_EDIT in held
-        ),
+        member_allowed=_may_assign,
     ),
     ("DELETE", ASSIGNMENT_PATH): CallSpec(
         RoutePolicy(PolicyKind.TENANT_MEMBER),

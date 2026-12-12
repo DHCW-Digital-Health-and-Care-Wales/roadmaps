@@ -68,12 +68,8 @@ def assign_roadmap_lead(
     idempotency_key: IdempotencyKey,
 ) -> AssignmentWriteResponse:
     """An assignment manager or assigned lead may add a member who holds `roadmaps:edit`."""
-    service.set_assignment(
-        tenant,
-        roadmap_id=roadmap_id,
-        person_id=person_id,
-        assigned=True,
-        idempotency_key=idempotency_key,
+    service.assign(
+        tenant, roadmap_id=roadmap_id, person_id=person_id, idempotency_key=idempotency_key
     )
     return AssignmentWriteResponse(status="ok")
 
@@ -87,11 +83,7 @@ def unassign_roadmap_lead(
     idempotency_key: IdempotencyKey,
 ) -> AssignmentWriteResponse:
     """An assignment manager may remove any lead. A Product Lead may remove themselves."""
-    service.set_assignment(
-        tenant,
-        roadmap_id=roadmap_id,
-        person_id=person_id,
-        assigned=False,
-        idempotency_key=idempotency_key,
+    service.unassign(
+        tenant, roadmap_id=roadmap_id, person_id=person_id, idempotency_key=idempotency_key
     )
     return AssignmentWriteResponse(status="ok")

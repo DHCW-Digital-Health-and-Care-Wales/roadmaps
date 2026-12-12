@@ -1,0 +1,520 @@
+"""STY-175 S3: a roadmap write racing an access change never outlives the access it used.
+
+Over real PostgreSQL 18, each write as `roadmaps_app` through its service, and each
+access change as a Tenant Admin's `roadmaps_app` session would make it (STY-111,
+STY-167): in its own open `'access'` change set, the membership or assignment updated
+first, then STY-166's scratch deletion as a statement of its own. The two interleave on
+separate connections in both orders. When the access change commits first, the write
+waits on the row it holds, then reads the access as it committed: an ended membership
+answers `404`, another role or an ended assignment `403`, and nothing is written. When the
+write holds the caller's membership and assignment first, the access change waits for it
+to commit, then deletes what it wrote (STY-166 D4 to D6). The refusals' order without a race
+is `test_edit_rights.py`'s.
+"""
+
+import hashlib
+import uuid
+from collections.abc import Callable, Iterator
+from concurrent.futures import Future, ThreadPoolExecutor
+from dataclasses import dataclass
+from typing import Final
+
+import pytest
+from sqlalchemy import Connection, Engine, create_engine, select, text
+from sqlalchemy.orm import Session, sessionmaker
+
+from roadmaps_api.authz import SHIPPED_ROLES, ShippedRoleKey, TenantContext
+from roadmaps_api.database import session_info
+from roadmaps_api.errors import ApiError, ErrorCode
+from roadmaps_api.localised_text import LocalisedText
+from roadmaps_api.models import (
+    ChangeSet,
+    Publication,
+    Roadmap,
+    RoadmapAssignment,
+    RoadmapScratch,
+)
+from roadmaps_api.repositories.change_set import AccessChangeSetRepository
+from roadmaps_api.scratch_payload import RoadmapScratchPayload
+from roadmaps_api.services.roadmap_save import PublishMode, RoadmapSaveService
+from roadmaps_api.services.roadmap_scratches import RoadmapScratchesService
+from roadmaps_api.services.roadmaps import NewRoadmap, RoadmapsService
+from tests import harness, seeding
+from tests.support import before_first, until_a_lock_waits
+
+DELETE_UNEDITABLE: Final = text("SELECT public.delete_person_uneditable_scratches(:person_id)")
+DELETE_ROADMAP: Final = text("SELECT public.delete_person_roadmap_scratch(:roadmap_id, :person_id)")
+# The draft roadmap's title, edited in a scratch a save can apply.
+TITLE_EDIT: Final = {"roadmap": {"title": {"base": "Draft roadmap", "value": "Saved"}}}
+# The role each person is demoted to, off the edit right their own role gives.
+DEMOTED_TO: Final = {
+    "admin": ShippedRoleKey.PRODUCT_LEAD,
+    "lead": ShippedRoleKey.VIEWER,
+}
+RESOLVED_AS: Final = {"admin": ShippedRoleKey.ADMIN, "lead": ShippedRoleKey.PRODUCT_LEAD}
+
+
+@pytest.fixture
+def engine(database_url: str) -> Iterator[Engine]:
+    """Connections enough for a write, the access change racing it and their setup."""
+    engine = create_engine(database_url, pool_size=3, max_overflow=0)
+    yield engine
+    engine.dispose()
+
+
+@dataclass(frozen=True)
+class RaceFixture:
+    tenant: uuid.UUID
+    # The Tenant Admin making each access change.
+    actor: uuid.UUID
+    # "admin", an Admin, and "lead", a Product Lead assigned to both roadmaps.
+    people: dict[str, uuid.UUID]
+    roles: dict[ShippedRoleKey, uuid.UUID]
+    # An unpublished roadmap and a published one.
+    draft: uuid.UUID
+    live: uuid.UUID
+
+
+@pytest.fixture
+def env(
+    database_url: str,  # noqa: ARG001 - requests teardown emptying
+    worker_database: str,
+) -> RaceFixture:
+    with harness.admin_session(worker_database) as session:
+        tenant = seeding.tenant(session, "alpha").id
+        actor = seeding.person(session, "Rhys")[0].id
+        people = {name: seeding.person(session, name)[0].id for name in ("admin", "lead")}
+        draft = seeding.roadmap(session, tenant, "draft").id
+        live = seeding.roadmap(session, tenant, "live", published=True).id
+        with seeding.access_change_set(session, tenant, "members"):
+            roles = {key: role.id for key, role in seeding.shipped_roles(session, tenant).items()}
+            seeding.membership(session, tenant, actor, roles[ShippedRoleKey.ADMIN])
+            for name, key in RESOLVED_AS.items():
+                seeding.membership(session, tenant, people[name], roles[key])
+            for roadmap_id in (draft, live):
+                seeding.roadmap_assignment(session, tenant, roadmap_id, people["lead"])
+        session.commit()
+    return RaceFixture(
+        tenant=tenant, actor=actor, people=people, roles=roles, draft=draft, live=live
+    )
+
+
+def _caller(sessions: sessionmaker[Session], env: RaceFixture, person: str) -> TenantContext:
+    """The person as the tenant dependency resolved them, before any access change."""
+    key = RESOLVED_AS[person]
+    return TenantContext(
+        tenant_id=env.tenant,
+        tenant_slug="alpha",
+        person_id=env.people[person],
+        role_id=env.roles[key],
+        permissions=SHIPPED_ROLES[key],
+        _sessions=sessions,
+    )
+
+
+# The access changes, as STY-111 and STY-167 will make them: each returns what it deleted.
+
+type AccessChange = Callable[[Session, RaceFixture, str], int]
+
+
+def _end_membership(session: Session, env: RaceFixture, person: str) -> int:
+    person_id = env.people[person]
+    seeding.change_membership(session, env.tenant, person_id, ended=True)
+    return session.execute(DELETE_UNEDITABLE, {"person_id": person_id}).scalar_one()
+
+
+def _demote(session: Session, env: RaceFixture, person: str) -> int:
+    """Off the edit right; a role without `roadmaps:edit` keeps no assignment (ADR-019)."""
+    person_id = env.people[person]
+    role_id = env.roles[DEMOTED_TO[person]]
+    seeding.change_membership(session, env.tenant, person_id, role_id=role_id)
+    seeding.end_assignments(session, env.tenant, person_id)
+    return session.execute(DELETE_UNEDITABLE, {"person_id": person_id}).scalar_one()
+
+
+def _unassign(session: Session, env: RaceFixture, person: str) -> int:
+    person_id = env.people[person]
+    seeding.end_assignments(session, env.tenant, person_id, roadmap_id=env.draft)
+    return session.execute(
+        DELETE_ROADMAP, {"roadmap_id": env.draft, "person_id": person_id}
+    ).scalar_one()
+
+
+CHANGES: Final[dict[str, tuple[AccessChange, ErrorCode]]] = {
+    "membership ended": (_end_membership, ErrorCode.NOT_FOUND),
+    "role demoted": (_demote, ErrorCode.FORBIDDEN),
+    "unassigned": (_unassign, ErrorCode.FORBIDDEN),
+}
+
+
+def _actor_session(sessions: sessionmaker[Session], env: RaceFixture) -> Session:
+    return sessions(info=session_info(tenant_id=env.tenant, person_id=env.actor))
+
+
+def _begin_access_change(
+    session: Session, env: RaceFixture, change: AccessChange, person: str
+) -> tuple[int, Callable[[], None]]:
+    """Opens the actor's access change set and makes the change; its count and sign-off."""
+    key = uuid.uuid4().hex
+    change_sets = AccessChangeSetRepository(session, env.tenant)
+    opened = change_sets.open(
+        idempotency_key=key, request_hash=hashlib.sha256(key.encode()).digest()
+    )
+    deleted = change(session, env, person)
+    return deleted, lambda: change_sets.sign_off(opened.change_set_id)
+
+
+def _make_access_change(
+    sessions: sessionmaker[Session], env: RaceFixture, change: AccessChange, person: str
+) -> int:
+    with _actor_session(sessions, env) as session:
+        deleted, sign_off = _begin_access_change(session, env, change, person)
+        sign_off()
+        session.commit()
+    return deleted
+
+
+def _access_change_first(
+    sessions: sessionmaker[Session],
+    env: RaceFixture,
+    worker_database: str,
+    change: tuple[AccessChange, str],
+    write: Callable[[], object],
+) -> Future[object]:
+    """The write started while the access change is made but not committed; it waits."""
+    with _actor_session(sessions, env) as session, ThreadPoolExecutor(max_workers=1) as pool:
+        _deleted, sign_off = _begin_access_change(session, env, *change)
+        queued = pool.submit(write)
+        until_a_lock_waits(
+            worker_database, queued, failure="the write never waited for the access change"
+        )
+        sign_off()
+        session.commit()
+        queued.exception(timeout=20.0)
+    return queued
+
+
+def _write_first(  # noqa: PLR0913, PLR0917 - the race's two sides and where they meet
+    sessions: sessionmaker[Session],
+    engine: Engine,
+    env: RaceFixture,
+    worker_database: str,
+    holding: str,
+    change: tuple[AccessChange, str],
+    write: Callable[[], object],
+) -> tuple[object, int]:
+    """The access change started once the write holds the caller's access; it waits.
+
+    Started just before the write sends `holding`, a statement after its holds. The write's
+    result, then what the access change deleted after it.
+    """
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        access: list[Future[object]] = []
+
+        def start_access(_connection: Connection) -> None:
+            access.append(pool.submit(_make_access_change, sessions, env, *change))
+            until_a_lock_waits(
+                worker_database, access[0], failure="the access change never waited for the write"
+            )
+
+        with before_first(engine, holding, start_access) as triggered:
+            written = write()
+        deleted = access[0].result(timeout=20.0)
+    assert triggered
+    assert isinstance(deleted, int)
+    return written, deleted
+
+
+def _refusal(written: Future[object]) -> ErrorCode | None:
+    error = written.exception()
+    if error is None:
+        return None
+    assert isinstance(error, ApiError)
+    return error.code
+
+
+def _scratches(worker_database: str, env: RaceFixture, person: str) -> int:
+    return harness.count_rows(
+        worker_database,
+        RoadmapScratch,
+        RoadmapScratch.tenant_id == env.tenant,
+        RoadmapScratch.person_id == env.people[person],
+    )
+
+
+def _active_assignments(worker_database: str, env: RaceFixture, person: str) -> int:
+    return harness.count_rows(
+        worker_database,
+        RoadmapAssignment,
+        RoadmapAssignment.person_id == env.people[person],
+        RoadmapAssignment.ended_at.is_(None),
+    )
+
+
+def _person_change_sets(worker_database: str, env: RaceFixture, person: str) -> int:
+    return harness.count_rows(
+        worker_database, ChangeSet, ChangeSet.actor_person_id == env.people[person]
+    )
+
+
+# `PUT …/scratch`: the scratch is deleted by the access change, or never written.
+
+SCRATCH_RACES: Final = [
+    ("lead", "membership ended"),
+    ("lead", "role demoted"),
+    ("lead", "unassigned"),
+    ("admin", "membership ended"),
+    ("admin", "role demoted"),
+]
+SCRATCH_RACE_IDS: Final = [f"{person}, {change}" for person, change in SCRATCH_RACES]
+
+
+def _put_scratch(caller: TenantContext, roadmap_id: uuid.UUID) -> uuid.UUID:
+    return (
+        RoadmapScratchesService()
+        .put_scratch(
+            caller,
+            roadmap_id,
+            base_revision=1,
+            scratch=RoadmapScratchPayload.model_validate(TITLE_EDIT),
+        )
+        .version
+    )
+
+
+@pytest.mark.parametrize(("person", "change"), SCRATCH_RACES, ids=SCRATCH_RACE_IDS)
+def test_a_scratch_write_queued_behind_an_access_change_is_refused_writing_nothing(
+    sessions: sessionmaker[Session],
+    env: RaceFixture,
+    worker_database: str,
+    person: str,
+    change: str,
+) -> None:
+    access_change, refusal = CHANGES[change]
+    caller = _caller(sessions, env, person)
+
+    written = _access_change_first(
+        sessions,
+        env,
+        worker_database,
+        (access_change, person),
+        lambda: _put_scratch(caller, env.draft),
+    )
+
+    assert _refusal(written) is refusal
+    assert _scratches(worker_database, env, person) == 0
+
+
+@pytest.mark.parametrize(("person", "change"), SCRATCH_RACES, ids=SCRATCH_RACE_IDS)
+def test_an_access_change_queued_behind_a_scratch_write_deletes_the_scratch(  # noqa: PLR0913, PLR0917
+    sessions: sessionmaker[Session],
+    engine: Engine,
+    env: RaceFixture,
+    worker_database: str,
+    person: str,
+    change: str,
+) -> None:
+    access_change, _refusal_code = CHANGES[change]
+    caller = _caller(sessions, env, person)
+
+    _version, deleted = _write_first(
+        sessions,
+        engine,
+        env,
+        worker_database,
+        "INSERT INTO roadmap_scratches",
+        (access_change, person),
+        lambda: _put_scratch(caller, env.draft),
+    )
+
+    assert deleted == 1
+    assert _scratches(worker_database, env, person) == 0
+
+
+# The writes that open a change set: each holds the access under the roadmap's lock.
+
+# A write prepared before the race, as the editor writes a scratch before saving it.
+type PreparedWrite = Callable[[TenantContext, RaceFixture], Callable[[], object]]
+
+
+def _save(publish: PublishMode) -> PreparedWrite:
+    def prepare(caller: TenantContext, env: RaceFixture) -> Callable[[], object]:
+        version = _put_scratch(caller, env.draft)
+        return lambda: RoadmapSaveService().save_roadmap(
+            caller,
+            idempotency_key=uuid.uuid4(),
+            roadmap_id=env.draft,
+            scratch_version=version,
+            publish=publish,
+        )
+
+    return prepare
+
+
+def _publish(caller: TenantContext, env: RaceFixture) -> Callable[[], object]:
+    return lambda: RoadmapsService().publish_roadmap(
+        caller, idempotency_key=uuid.uuid4(), roadmap_id=env.draft
+    )
+
+
+def _unpublish(caller: TenantContext, env: RaceFixture) -> Callable[[], object]:
+    return lambda: RoadmapsService().unpublish_roadmap(
+        caller, idempotency_key=uuid.uuid4(), roadmap_id=env.live
+    )
+
+
+def _roadmaps(worker_database: str) -> list[tuple[uuid.UUID, int]]:
+    with harness.admin_session(worker_database) as session:
+        return [
+            (row.id, row.revision) for row in session.scalars(select(Roadmap).order_by(Roadmap.id))
+        ]
+
+
+@pytest.mark.parametrize(
+    ("write", "person", "change"),
+    [
+        (_save(PublishMode.NONE), "lead", "membership ended"),
+        (_save(PublishMode.ALWAYS), "lead", "unassigned"),
+        (_publish, "lead", "role demoted"),
+        (_publish, "admin", "membership ended"),
+        (_unpublish, "lead", "role demoted"),
+        (_unpublish, "admin", "role demoted"),
+    ],
+    ids=[
+        "save, membership ended",
+        "save and publish, unassigned",
+        "publish, role demoted",
+        "publish, admin's membership ended",
+        "unpublish, role demoted",
+        "unpublish, admin demoted",
+    ],
+)
+def test_a_roadmap_change_queued_behind_an_access_change_is_refused_writing_nothing(  # noqa: PLR0913, PLR0917
+    sessions: sessionmaker[Session],
+    env: RaceFixture,
+    worker_database: str,
+    write: PreparedWrite,
+    person: str,
+    change: str,
+) -> None:
+    """Past the check before the roadmap's lock, it waits in the check under it."""
+    access_change, refusal = CHANGES[change]
+    queued = write(_caller(sessions, env, person), env)
+    before = _roadmaps(worker_database)
+
+    written = _access_change_first(sessions, env, worker_database, (access_change, person), queued)
+
+    assert _refusal(written) is refusal
+    assert _roadmaps(worker_database) == before
+    assert _person_change_sets(worker_database, env, person) == 0
+    assert _scratches(worker_database, env, person) == 0
+    assert harness.count_rows(worker_database, Publication, Publication.ended_at.is_(None)) == 1
+
+
+def test_an_access_change_queued_behind_a_save_finds_its_scratch_gone(
+    sessions: sessionmaker[Session], engine: Engine, env: RaceFixture, worker_database: str
+) -> None:
+    """The save, holding the lead's access, commits first, deleting its scratch itself."""
+    save = _save(PublishMode.NONE)(_caller(sessions, env, "lead"), env)
+
+    _saved, deleted = _write_first(
+        sessions,
+        engine,
+        env,
+        worker_database,
+        "sign_off_roadmap_change_set",
+        (_demote, "lead"),
+        save,
+    )
+
+    assert deleted == 0
+    assert _scratches(worker_database, env, "lead") == 0
+    assert _person_change_sets(worker_database, env, "lead") == 1
+
+
+# `POST …/roadmaps`: a creator demoted meanwhile neither creates nor replays, so no
+# assignment outlives its role's edit right (ADR-019 _STY-111 / STY-167 amendments_).
+
+
+def _create(caller: TenantContext, key: uuid.UUID, roadmap_id: uuid.UUID) -> object:
+    return RoadmapsService().create_roadmap(
+        caller,
+        idempotency_key=key,
+        roadmap=NewRoadmap(
+            id=roadmap_id,
+            short_name="New",
+            title=LocalisedText(en="New roadmap", cy=None),
+            family_id=None,
+            category_id=None,
+            product_lead=None,
+        ),
+    )
+
+
+def _created(worker_database: str, roadmap_id: uuid.UUID) -> int:
+    return harness.count_rows(worker_database, Roadmap, Roadmap.id == roadmap_id)
+
+
+@pytest.mark.parametrize("replay", [False, True], ids=["create", "replay"])
+@pytest.mark.parametrize("person", ["lead", "admin"])
+def test_a_create_queued_behind_the_creators_demotion_is_refused(
+    sessions: sessionmaker[Session],
+    env: RaceFixture,
+    worker_database: str,
+    person: str,
+    *,
+    replay: bool,
+) -> None:
+    """The lead queues on the tenant's access scope, the admin on their membership.
+
+    Either then finds its role changed, before a replay is answered (STY-166 D5).
+    """
+    caller = _caller(sessions, env, person)
+    key, roadmap_id = uuid.uuid4(), uuid.uuid7()
+    if replay:
+        _create(caller, key, roadmap_id)
+
+    written = _access_change_first(
+        sessions,
+        env,
+        worker_database,
+        (_demote, person),
+        lambda: _create(caller, key, roadmap_id),
+    )
+
+    assert _refusal(written) is ErrorCode.FORBIDDEN
+    assert _created(worker_database, roadmap_id) == (1 if replay else 0)
+    assert _active_assignments(worker_database, env, person) == 0
+
+
+@pytest.mark.parametrize(
+    ("person", "holding"),
+    [
+        # The lead's assignment is the last write before the commit.
+        ("lead", "INSERT INTO roadmap_assignments"),
+        ("admin", "sign_off_roadmap_change_set"),
+    ],
+)
+def test_the_creators_demotion_queued_behind_a_create_ends_what_it_assigned(  # noqa: PLR0913, PLR0917
+    sessions: sessionmaker[Session],
+    engine: Engine,
+    env: RaceFixture,
+    worker_database: str,
+    person: str,
+    holding: str,
+) -> None:
+    caller = _caller(sessions, env, person)
+    roadmap_id = uuid.uuid7()
+
+    _create_answer, _deleted = _write_first(
+        sessions,
+        engine,
+        env,
+        worker_database,
+        holding,
+        (_demote, person),
+        lambda: _create(caller, uuid.uuid4(), roadmap_id),
+    )
+
+    assert _created(worker_database, roadmap_id) == 1
+    assert _active_assignments(worker_database, env, person) == 0

@@ -6,7 +6,7 @@ summarise each write. Never ends a transaction (ADR-017 _Layering_).
 
 from uuid import UUID
 
-from sqlalchemy import exists, insert, select
+from sqlalchemy import ColumnElement, exists, insert, select
 from sqlalchemy.orm import Session
 
 from roadmaps_api.models import RoadmapAssignment
@@ -36,15 +36,30 @@ class RoadmapAssignmentRepository:
 
     def is_assigned(self, *, roadmap_id: UUID, person_id: UUID) -> bool:
         """Whether the person has an active assignment to the roadmap."""
-        statement = select(
-            exists().where(
-                RoadmapAssignment.tenant_id == self._tenant_id,
-                RoadmapAssignment.roadmap_id == roadmap_id,
-                RoadmapAssignment.person_id == person_id,
-                RoadmapAssignment.ended_at.is_(None),
-            )
-        )
+        statement = select(exists().where(*self._active(roadmap_id, person_id)))
         return bool(self._session.scalar(statement))
+
+    def hold_assignment(self, *, roadmap_id: UUID, person_id: UUID) -> bool:
+        """As `is_assigned`, holding the assignment `FOR SHARE` until the transaction ends.
+
+        Ending it then waits for this transaction, and one ended meanwhile reads as none
+        (STY-166 D4).
+        """
+        statement = (
+            select(RoadmapAssignment.id)
+            .where(*self._active(roadmap_id, person_id))
+            .with_for_update(read=True)
+        )
+        return self._session.scalars(statement).one_or_none() is not None
+
+    def _active(self, roadmap_id: UUID, person_id: UUID) -> tuple[ColumnElement[bool], ...]:
+        """The person's active assignment to the roadmap, as a `WHERE`."""
+        return (
+            RoadmapAssignment.tenant_id == self._tenant_id,
+            RoadmapAssignment.roadmap_id == roadmap_id,
+            RoadmapAssignment.person_id == person_id,
+            RoadmapAssignment.ended_at.is_(None),
+        )
 
     def assigned_roadmap_ids(self, *, person_id: UUID) -> frozenset[UUID]:
         """The roadmaps the person has an active assignment to, in one query (STY-137 S1)."""

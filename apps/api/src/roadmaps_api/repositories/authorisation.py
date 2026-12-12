@@ -9,7 +9,7 @@ Neither repository ends a transaction.
 from dataclasses import dataclass
 from uuid import UUID
 
-from sqlalchemy import exists, select
+from sqlalchemy import Select, exists, select
 from sqlalchemy.orm import Session
 
 from roadmaps_api.models import Membership, Role, RolePermission, Tenant
@@ -65,13 +65,24 @@ class TenantAuthorisationRepository:
 
     def active_role_id(self, *, person_id: UUID) -> UUID | None:
         """The role of the person's active membership in this tenant, or `None`."""
-        return self._session.scalars(
-            select(Membership.role_id).where(
-                Membership.tenant_id == self._tenant_id,
-                Membership.person_id == person_id,
-                Membership.ended_at.is_(None),
-            )
-        ).one_or_none()
+        return self._session.scalars(self._active_role_id(person_id)).one_or_none()
+
+    def hold_active_role_id(self, *, person_id: UUID) -> UUID | None:
+        """As `active_role_id`, holding the membership `FOR SHARE` until the transaction ends.
+
+        Ending the membership or changing its role then waits for this transaction, and
+        one committed meanwhile is read as it left the row (STY-166 D4). Never
+        `FOR KEY SHARE`, which neither update would wait on.
+        """
+        statement = self._active_role_id(person_id).with_for_update(read=True)
+        return self._session.scalars(statement).one_or_none()
+
+    def _active_role_id(self, person_id: UUID) -> Select[UUID]:
+        return select(Membership.role_id).where(
+            Membership.tenant_id == self._tenant_id,
+            Membership.person_id == person_id,
+            Membership.ended_at.is_(None),
+        )
 
     def has_role(self, role_id: UUID) -> bool:
         """Whether the role is one of this tenant's."""

@@ -113,13 +113,22 @@ What agents delivering or reviewing this epic's stories need, beside
   `STY-148`) check `retired_at IS NULL` before `can_edit_roadmap()`
   (`services/edit_rights.py`, which never reads `retired_at`) and re-check under the lock,
   so retired roadmaps answer `404` uniformly and never leak retirement status to
-  unassigned leads. Call `services/edit_rights.refuse_unless_editable` (`STY-153`), which
-  checks with `RoadmapsRepository.is_active` and reads no `Roadmap`: a `Roadmap` the
-  session still holds from before the open would answer the re-check with its stale
-  `retired_at`. A change to a roadmap opens through `edit_rights.open_editable_change`
-  (`STY-141`), which checks, opens and checks again under the lock, or, when it reads
-  under the lock before any open, as a save does, locks through `edit_rights.lock_editable`
-  (`STY-148`) first.
+  unassigned leads. A write takes its right through `services/edit_rights.hold_edit_right`
+  (`STY-175`), never `refuse_unless_editable` alone, which only reads and is the check
+  before a lock; both check with `RoadmapsRepository.is_active` and read no `Roadmap`: a
+  `Roadmap` the session still holds from before the open would answer the re-check with
+  its stale `retired_at`. A change to a roadmap opens through
+  `edit_rights.open_editable_change` (`STY-141`), which checks, opens and holds the right
+  under the lock, or, when it reads under the lock before any open, as a save does, locks
+  through `edit_rights.lock_editable` (`STY-148`) first.
+- **A roadmap write holds the caller's access until it commits** (`STY-175`): under the
+  roadmap's lock, `lock_editable` and `open_editable_change` ask `hold_edit_right`, which
+  holds the caller's membership and any assignment it rests on `FOR SHARE`; `PUT /scratch`
+  asks it alone and `POST /roadmaps` holds the membership (`hold_caller_membership`) after
+  its open. A test's `TenantContext` therefore carries the person's real membership
+  `role_id`, as `tests/roadmap_saves.as_caller` does, and a test hook that ends or
+  changes that membership or assignment after the hold waits on its own transaction; a
+  race against an access change follows `test_access_change_races.py`.
 - **A roadmap write already made rolls back, then reads the roadmap again** (`STY-141`):
   the no-op is checked under the lock, after `open_roadmap_change_set` moved
   `roadmaps.revision`, so a roadmap read in that transaction holds the moved revision;

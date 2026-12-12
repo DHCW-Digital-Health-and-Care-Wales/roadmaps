@@ -33,6 +33,7 @@ from roadmaps_api.repositories.publications import PublicationsRepository
 from roadmaps_api.repositories.roadmap_assignments import RoadmapAssignmentRepository
 from roadmaps_api.repositories.roadmap_items import RoadmapItemsRepository
 from roadmaps_api.repositories.roadmaps import ReadRoadmap, RoadmapsRepository
+from roadmaps_api.services.caller_membership import hold_caller_membership
 from roadmaps_api.services.edit_rights import (
     can_edit_roadmap,
     edit_rights,
@@ -307,8 +308,11 @@ class RoadmapsService:
         """Creates an unpublished roadmap, or replays the request that did (STY-128 S2, S3).
 
         Its creator is assigned to it when their role holds `roadmaps:edit`; an admin's
-        `roadmaps:edit-any` already covers it (ADR-019). A family or category not listed
-        raises `ChoicesNotListedError`, which the route answers as a save's (STY-154).
+        `roadmaps:edit-any` already covers it (ADR-019). Once the open holds the new
+        roadmap, the creator's membership is held until the commit, refusing one ended or
+        moved to another role meanwhile, a replay included (STY-175). A family or category
+        not listed raises `ChoicesNotListedError`, which the route answers as a save's
+        (STY-154).
         """
         with answering_conflicts(ROADMAP_CONFLICTS), tenant.open_session() as session:
             created = self._create(session, tenant, str(idempotency_key), roadmap)
@@ -329,6 +333,9 @@ class RoadmapsService:
             session, tenant.tenant_id, roadmap_id=roadmap.id, kind="create"
         )
         opened = change_sets.open(idempotency_key=key, request_hash=hashed, batch_ref=batch_ref)
+        # Held before a replay is answered: a creator demoted meanwhile neither creates nor
+        # replays, so no assignment outlives the role that took it (STY-166 D5).
+        hold_caller_membership(session, tenant)
         roadmaps = RoadmapsRepository(session, tenant.tenant_id)
         if opened.is_replay:
             return self._replayed(session, tenant, roadmaps.get(roadmap.id))

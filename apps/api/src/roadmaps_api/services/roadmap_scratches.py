@@ -15,7 +15,7 @@ from fastapi import Depends
 from roadmaps_api.authz import TenantContext
 from roadmaps_api.repositories.roadmap_scratches import RoadmapScratchesRepository, ScratchVersion
 from roadmaps_api.scratch_payload import SCRATCH_SCHEMA_VERSION, RoadmapScratchPayload
-from roadmaps_api.services.edit_rights import refuse_unless_editable
+from roadmaps_api.services.edit_rights import hold_edit_right
 
 
 class RoadmapScratchesService:
@@ -32,10 +32,12 @@ class RoadmapScratchesService:
         """Writes the caller's scratch of the roadmap, replacing any they had (STY-153 S1).
 
         A missing or retired roadmap answers `404` to every caller before one they may not
-        edit answers `403` (STY-141 D3). Every write takes a fresh `version` (D4).
+        edit answers `403` (STY-141 D3). Every write takes a fresh `version` (D4). The
+        caller's right is held until the write commits, so an access change ending it waits,
+        then deletes the scratch, or commits first and the write is refused (STY-175).
         """
         with tenant.open_session() as session:
-            refuse_unless_editable(session, tenant, roadmap_id)
+            hold_edit_right(session, tenant, roadmap_id)
             written = RoadmapScratchesRepository(
                 session, tenant.tenant_id, tenant.person_id
             ).upsert(

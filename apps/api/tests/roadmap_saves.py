@@ -41,6 +41,8 @@ class SaveFixture:
     alpha: uuid.UUID
     beta: uuid.UUID
     people: dict[str, uuid.UUID]
+    # The role of each person's membership of alpha, by name.
+    roles: dict[str, uuid.UUID]
     roadmap: uuid.UUID
     retired: uuid.UUID
     # Items of the roadmap by name; "other" is another roadmap's of alpha, "beta" beta's.
@@ -160,16 +162,20 @@ def seed_save_fixture(worker_database: str) -> SaveFixture:
             items["beta"] = seeding.roadmap_item(session, beta, beta_roadmap, "now", 1).id
         retired = seeding.roadmap(session, alpha, "retired").id
         with seeding.access_change_set(session, alpha, "assign"):
-            roles = seeding.shipped_roles(session, alpha)
-            for name, role_key in (
-                ("admin", ShippedRoleKey.ADMIN),
-                ("lead", ShippedRoleKey.PRODUCT_LEAD),
-                ("co_lead", ShippedRoleKey.PRODUCT_LEAD),
-                ("unassigned", ShippedRoleKey.PRODUCT_LEAD),
-                ("ended", ShippedRoleKey.PRODUCT_LEAD),
-                ("viewer", ShippedRoleKey.VIEWER),
-            ):
-                seeding.membership(session, alpha, people[name], roles[role_key].id)
+            shipped = seeding.shipped_roles(session, alpha)
+            roles = {
+                name: shipped[role_key].id
+                for name, role_key in (
+                    ("admin", ShippedRoleKey.ADMIN),
+                    ("lead", ShippedRoleKey.PRODUCT_LEAD),
+                    ("co_lead", ShippedRoleKey.PRODUCT_LEAD),
+                    ("unassigned", ShippedRoleKey.PRODUCT_LEAD),
+                    ("ended", ShippedRoleKey.PRODUCT_LEAD),
+                    ("viewer", ShippedRoleKey.VIEWER),
+                )
+            }
+            for name, role_id in roles.items():
+                seeding.membership(session, alpha, people[name], role_id)
             for name in ("lead", "co_lead", "ended"):
                 for roadmap_id in (roadmap, retired):
                     seeding.roadmap_assignment(session, alpha, roadmap_id, people[name])
@@ -180,6 +186,7 @@ def seed_save_fixture(worker_database: str) -> SaveFixture:
         alpha=alpha,
         beta=beta,
         people=people,
+        roles=roles,
         roadmap=roadmap,
         retired=retired,
         items=items,
@@ -193,12 +200,16 @@ def as_caller(
     person: str,
     permissions: frozenset[Permission] = LEAD,
 ) -> TenantContext:
-    """The person, by name, as a member of alpha holding `permissions`."""
+    """The person, by name, as resolved from their membership of alpha, holding `permissions`.
+
+    `permissions` stand for their role's: a write holding the membership checks its role
+    (STY-175), not what that role holds.
+    """
     return TenantContext(
         tenant_id=env.alpha,
         tenant_slug="alpha",
         person_id=env.people[person],
-        role_id=uuid.uuid7(),
+        role_id=env.roles[person],
         permissions=permissions,
         _sessions=sessions,
     )

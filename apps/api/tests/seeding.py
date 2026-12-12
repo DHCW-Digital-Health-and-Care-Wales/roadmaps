@@ -233,6 +233,33 @@ def change_membership(
     )
 
 
+def end_assignments(
+    session: Session,
+    tenant_id: UUID,
+    person_id: UUID,
+    *,
+    roadmap_id: UUID | None = None,
+    ended_at: datetime | None = None,
+) -> None:
+    """Ends the person's active assignments, or only that to `roadmap_id` when given.
+
+    At `ended_at`, or now. Call inside `access_change_set`, or an access change set of the
+    session's own.
+    """
+    where = [
+        RoadmapAssignment.tenant_id == tenant_id,
+        RoadmapAssignment.person_id == person_id,
+        RoadmapAssignment.ended_at.is_(None),
+    ]
+    if roadmap_id is not None:
+        where.append(RoadmapAssignment.roadmap_id == roadmap_id)
+    session.execute(
+        update(RoadmapAssignment)
+        .where(*where)
+        .values(ended_at=func.now() if ended_at is None else ended_at)
+    )
+
+
 def disable_person(session: Session, person_id: UUID) -> None:
     """Disables the person now, as the platform's operator would."""
     session.execute(update(Person).where(Person.id == person_id).values(disabled_at=func.now()))
@@ -481,15 +508,7 @@ def retire(session: Session, tenant_id: UUID, roadmap_id: UUID, key: str) -> Non
 def unassign(session: Session, tenant_id: UUID, person_id: UUID, key: str) -> None:
     """Ends each of the person's active roadmap assignments in the tenant, at `SEED_TIME`."""
     with access_change_set(session, tenant_id, key):
-        for assignment in session.scalars(
-            select(RoadmapAssignment).where(
-                RoadmapAssignment.tenant_id == tenant_id,
-                RoadmapAssignment.person_id == person_id,
-                RoadmapAssignment.ended_at.is_(None),
-            )
-        ):
-            assignment.ended_at = SEED_TIME
-        session.flush()
+        end_assignments(session, tenant_id, person_id, ended_at=SEED_TIME)
 
 
 def roadmap_assignment(

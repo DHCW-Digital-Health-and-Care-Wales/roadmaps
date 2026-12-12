@@ -363,10 +363,12 @@ def test_the_longest_values_are_accepted_counting_code_points(
 
 
 # The statements each kind of creator's transaction runs, in order: a creator holding
-# `roadmaps:edit` locks the tenant's access before the roadmap (ADR-015 lock order).
+# `roadmaps:edit` locks the tenant's access before the roadmap, then each holds their
+# membership, then the family and category chosen, `FOR SHARE` (ADR-015 lock order).
 LEAD_STATEMENTS: Final = (
     "lock_tenant_scope",
     "open_roadmap_change_set",
+    "FOR SHARE",
     "FOR SHARE",
     "FOR SHARE",
     "INSERT INTO roadmaps",
@@ -377,6 +379,7 @@ LEAD_STATEMENTS: Final = (
 )
 ADMIN_STATEMENTS: Final = (
     "open_roadmap_change_set",
+    "FOR SHARE",
     "FOR SHARE",
     "FOR SHARE",
     "INSERT INTO roadmaps",

@@ -1595,7 +1595,8 @@ export const en = {
       },
     },
     /**
-     * API write failures where an admin or assigned lead can help (DEF-046, STY-181).
+     * These messages override `writeFailure` in API mode (DEF-046).
+     * `publishForbidden` also names an assigned lead (STY-181).
      * `action` is `writeFailure.action.*`.
      */
     writeFailureApi: {

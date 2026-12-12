@@ -63,6 +63,9 @@ expected email address, and refuses with the code chosen in Q3
   code. The invitation and any prior session survive a refusal. As for ordinary
   sign-in, a matched callback spends its OIDC state before the code exchange,
   even on cancellation. No redemption write survives a refusal.
+- D16 also changes one ordinary sign-in case from STY-106 D9. If the user cancels
+  after state has expired, `access_denied` has no matching transaction and returns
+  `sign_in_failed`. A matched ordinary cancellation still returns `sign_in_cancelled`.
 - Migration `0018` left out both `invitations.id` and `email`. Migration `0019`
   grants the definer those two reads to bind the invitation and check the address.
   It reuses the existing session, transaction and internal access routines' grants.
@@ -74,9 +77,10 @@ expected email address, and refuses with the code chosen in Q3
   `invitationToken` and the previewed tenant's `returnPath`, for example `"/alpha/"`.
   Omit the token for ordinary sign-in, the default purpose. Missing, misplaced,
   null, empty or over-256-character tokens fail validation with 422. A non-ASCII
-  token, unknown or unavailable invitation or provider mismatch answers
-  `404 invitation.unavailable`. A disabled provider still answers
-  `400 auth.provider_not_enabled`.
+  token answers `404 invitation.unavailable` before provider discovery. For ASCII
+  tokens a disabled provider answers `400 auth.provider_not_enabled`. For an enabled
+  provider an unknown or unavailable invitation or a provider mismatch answers
+  `404 invitation.unavailable`.
 - Success sets a new session cookie and redirects through `/#/auth/callback` with
   the usual encoded `returnTo`. Refusals use `/#/sign-in?error=<code>`. A matched
   redeem transaction can yield `invitation_unavailable`, `invitation_email_mismatch`,
@@ -99,6 +103,8 @@ expected email address, and refuses with the code chosen in Q3
   replace a different person's session only on success and check the sole tenant
   returned by `/me`. A platform invitation grants the first Admin role.
   `test_auth.py` also drives the Google callback for a person holding an Entra identity.
+  On a matched redemption refusal the log carries the invitation ID from the
+  consumed transaction. This lets operators correlate attempts without either email or token.
 - **S3 atomicity.** As `roadmaps_app`, the definer tests cover consumption and freshness,
   provider and issuer, person and active membership precedence, former membership,
   the fallback name, non-ASCII email and rollback even on a failed final session insert.
@@ -117,3 +123,8 @@ expected email address, and refuses with the code chosen in Q3
   that the single-invitation fixture could not distinguish. The purpose and
   non-null consumption checks were inverted because the binding constraint and
   freshness comparison already exclude other purposes and null consumption.
+- **Review checks.** The two wrong-account log lines lacked the invitation ID before
+  the correlation check passed. A separate check failed for matched provider errors
+  until the same ID was logged for them too. The generated Zod schema accepted a null
+  token before regeneration. It now rejects null for both purposes and still accepts
+  ordinary sign-in without the field and redemption with a token.

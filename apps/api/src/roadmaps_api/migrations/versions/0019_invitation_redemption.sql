@@ -7,6 +7,7 @@ CREATE FUNCTION public.create_sign_in_transaction(
     p_issuer text,
     p_purpose text,
     p_return_path text,
+    -- Keep this slot for the previous API's positional call. Only the definer binds an id.
     p_invitation_id uuid DEFAULT NULL,
     p_initiating_session_id uuid DEFAULT NULL,
     p_initiating_person_id uuid DEFAULT NULL,

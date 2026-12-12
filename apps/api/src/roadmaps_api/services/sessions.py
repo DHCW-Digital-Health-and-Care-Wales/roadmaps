@@ -61,7 +61,7 @@ def hash_token(raw_token: str) -> bytes:
 
 
 class SessionService:
-    """Manages opaque 256-bit sessions: create, authenticate/slide, extend, sign-out."""
+    """Issues sessions on sign-in or invitation redemption and manages their lifetimes."""
 
     def __init__(self, sessions: sessionmaker[Session]) -> None:
         self._sessions = sessions

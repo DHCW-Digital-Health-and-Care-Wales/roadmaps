@@ -11,6 +11,7 @@ from uuid import UUID
 from fastapi import APIRouter, Query, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import ConfigDict, Field, field_validator, model_validator
+from pydantic.json_schema import SkipJsonSchema
 
 from roadmaps_api.authz import CurrentPrincipal, Permission, PolicyAPIRoute, public, signed_in
 from roadmaps_api.identity import OidcProviderId
@@ -45,8 +46,11 @@ class SignInStartRequest(ApiRequestModel):
     provider: OidcProviderId
     purpose: Literal["sign-in", "redeem"] = "sign-in"
     return_path: str = "/"
-    invitation_token: InvitationToken | None = Field(
-        default=None, repr=False, description="Required for redeem. Omit for sign-in."
+    # None represents an omitted field internally. Explicit null is never valid on the wire.
+    invitation_token: InvitationToken | SkipJsonSchema[None] = Field(
+        default_factory=lambda: None,
+        repr=False,
+        description="Required for redeem. Omit for sign-in.",
     )
 
     @model_validator(mode="after")

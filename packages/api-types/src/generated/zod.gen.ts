@@ -828,7 +828,7 @@ export const zPutRoadmapScratchRequest = z.object({
  * SignInStartRequest
  */
 export const zSignInStartRequest = z.object({
-    invitationToken: z.nullish(z.string().check(z.minLength(1), z.maxLength(256))),
+    invitationToken: z.optional(z.string().check(z.minLength(1), z.maxLength(256))),
     provider: zOidcProviderId,
     purpose: z._default(z.optional(z.enum(['sign-in', 'redeem'])), 'sign-in'),
     returnPath: z._default(z.optional(z.string()), '/')

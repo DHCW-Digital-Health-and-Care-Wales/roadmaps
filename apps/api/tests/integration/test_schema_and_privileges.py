@@ -362,8 +362,8 @@ EXPECTED_AUTH_DEFINER_PRIVILEGES: dict[str, frozenset[str]] = {
     "sign_in_transactions": frozenset({"SELECT", "INSERT", "UPDATE", "DELETE"}),
 }
 
-# Lookup and redemption share the valid-pending reads. Only redemption uses id and email.
 EXPECTED_AUTH_DEFINER_COLUMN_PRIVILEGES: dict[tuple[str, str], frozenset[str]] = {
+    # Lookup and redemption share the valid-pending reads. Only redemption uses id and email.
     ("invitations", "SELECT"): frozenset(
         {
             "id",

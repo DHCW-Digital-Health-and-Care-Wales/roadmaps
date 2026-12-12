@@ -4,7 +4,7 @@
   roles, and assign Product Leads to roadmaps (with assigned Product Leads able to add
   co-leads and unassign themselves, and every member able to see who leads each roadmap),
   with cohesive editor UX and atomic cleanup of ending access and scratches.
-- **Status**: Active — both prototypes settled. 2 of 20 stories delivered (owner split, 2026-12-12).
+- **Status**: Active — both prototypes settled. 4 of 20 stories delivered (owner split, 2026-12-12).
 - **Spans**:
   [EPC-025](../EPC-025-tenant-members-and-invitations/README.md),
   [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),

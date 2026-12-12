@@ -1246,7 +1246,7 @@ export type SignInStartRequest = {
      *
      * Required for redeem. Omit for sign-in.
      */
-    invitationToken?: string | null;
+    invitationToken?: string;
     provider: OidcProviderId;
     /**
      * Purpose

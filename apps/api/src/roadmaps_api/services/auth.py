@@ -113,21 +113,6 @@ def build_error_redirect(editor_origin: str, code: SignInErrorCode) -> str:
     return f"{editor_origin}/#/sign-in?error={code.value}"
 
 
-def _log_refusal(
-    *,
-    reason: str,
-    code: SignInErrorCode,
-    provider: OidcProviderId | None = None,
-    person_id: UUID | None = None,
-) -> None:
-    extra: dict[str, str] = {"reason": reason, "code": code.value}
-    if provider is not None:
-        extra["provider"] = provider.value
-    if person_id is not None:
-        extra["person_id"] = str(person_id)
-    logger.warning("auth.sign_in_refused", extra=extra)
-
-
 class AuthService:
     """Orchestrates OIDC sign-in start and callback completion."""
 
@@ -244,12 +229,19 @@ class AuthService:
         code: SignInErrorCode,
         provider: OidcProviderId | None = None,
         person_id: UUID | None = None,
-        consumed_transaction_id: UUID | None = None,
+        consumed: ConsumedTransaction | None = None,
     ) -> CallbackOutcome:
-        _log_refusal(reason=reason, code=code, provider=provider, person_id=person_id)
+        extra: dict[str, str] = {"reason": reason, "code": code.value}
+        if provider is not None:
+            extra["provider"] = provider.value
+        if person_id is not None:
+            extra["person_id"] = str(person_id)
+        if consumed is not None and consumed.invitation_id is not None:
+            extra["invitation_id"] = str(consumed.invitation_id)
+        logger.warning("auth.sign_in_refused", extra=extra)
         return CallbackOutcome(
             redirect_url=build_error_redirect(self._editor_origin, code),
-            consumed_transaction_id=consumed_transaction_id,
+            consumed_transaction_id=consumed.transaction_id if consumed is not None else None,
         )
 
     def _resolve_and_create_session(
@@ -257,8 +249,7 @@ class AuthService:
         *,
         provider: OidcProviderId,
         verified: VerifiedIdentity,
-        return_path: str,
-        tx_id: UUID,
+        consumed: ConsumedTransaction,
     ) -> CallbackOutcome:
         with self._sessions() as session:
             identity = AuthRepository(session).lookup_identity(
@@ -271,7 +262,7 @@ class AuthService:
                 reason="not_invited",
                 code=SignInErrorCode.NOT_INVITED,
                 provider=provider,
-                consumed_transaction_id=tx_id,
+                consumed=consumed,
             )
         if identity.person_disabled:
             return self._refuse(
@@ -279,7 +270,7 @@ class AuthService:
                 code=SignInErrorCode.PERSON_DISABLED,
                 provider=provider,
                 person_id=identity.person_id,
-                consumed_transaction_id=tx_id,
+                consumed=consumed,
             )
         if provider is OidcProviderId.GOOGLE and identity.has_entra_identity:
             return self._refuse(
@@ -287,7 +278,7 @@ class AuthService:
                 code=SignInErrorCode.ENTRA_REQUIRED,
                 provider=provider,
                 person_id=identity.person_id,
-                consumed_transaction_id=tx_id,
+                consumed=consumed,
             )
 
         try:
@@ -304,13 +295,13 @@ class AuthService:
                 code=_SESSION_REFUSAL_CODES.get(exc.reason, SignInErrorCode.SIGN_IN_FAILED),
                 provider=provider,
                 person_id=identity.person_id,
-                consumed_transaction_id=tx_id,
+                consumed=consumed,
             )
 
         return CallbackOutcome(
-            redirect_url=build_success_redirect(self._editor_origin, return_path),
+            redirect_url=build_success_redirect(self._editor_origin, consumed.return_path),
             session_token=raw_session_token,
-            consumed_transaction_id=tx_id,
+            consumed_transaction_id=consumed.transaction_id,
         )
 
     def _redeem(self, consumed: ConsumedTransaction, verified: VerifiedIdentity) -> CallbackOutcome:
@@ -325,7 +316,7 @@ class AuthService:
                     exc.reason, SignInErrorCode.INVITATION_SIGN_IN_FAILED
                 ),
                 provider=verified.provider,
-                consumed_transaction_id=consumed.transaction_id,
+                consumed=consumed,
             )
         return CallbackOutcome(
             redirect_url=build_success_redirect(self._editor_origin, consumed.return_path),
@@ -398,7 +389,7 @@ class AuthService:
                 reason="sign_in_cancelled" if is_cancel else "provider_error",
                 code=cancelled if is_cancel else failed,
                 provider=provider,
-                consumed_transaction_id=consumed.transaction_id,
+                consumed=consumed,
             )
 
         assert code  # noqa: S101 - missing code without a provider error refused above
@@ -417,7 +408,7 @@ class AuthService:
                 reason=exc.reason,
                 code=failed,
                 provider=provider,
-                consumed_transaction_id=consumed.transaction_id,
+                consumed=consumed,
             )
 
         if redeem:
@@ -425,8 +416,7 @@ class AuthService:
         return self._resolve_and_create_session(
             provider=provider,
             verified=verified,
-            return_path=consumed.return_path,
-            tx_id=consumed.transaction_id,
+            consumed=consumed,
         )
 
 

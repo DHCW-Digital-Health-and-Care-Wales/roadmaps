@@ -82,7 +82,7 @@ SCRATCH_A_PUBLISHING_VERSION: Final = uuid.UUID("01950000-0000-7000-8000-0000000
 INVITEE_ROLE_A_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000b1")
 INVITATION_A_REVOKED_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000b2")
 INVITATION_A_REISSUED_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000b3")
-# The raw token of a third, which anyone, signed in or not, previews (STY-172).
+# Anyone can preview the third invitation and start redemption (STY-172, STY-173).
 INVITATION_A_LOOKUP_TOKEN: Final = "matrix-lookup-token"  # noqa: S105 - test value
 
 # Shared probe-table SQL, raw since the harness's probe table has no model (PROBE_TABLE is a

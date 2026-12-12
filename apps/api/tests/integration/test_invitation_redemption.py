@@ -234,9 +234,16 @@ def test_callback_mismatch_preserves_the_session_and_retry_joins_only_the_invite
     assert me["identities"][0]["email"] == EMAIL.upper()
     _assert_new_member(worker_database, offer, UUID(me["personId"]))
     assert _start(client).status_code == 404
-    logs = json.dumps(lines.read())
-    assert "invitation_email_mismatch" in logs
+    events = lines.read()
+    assert [
+        event.get("invitation_id")
+        for event in events
+        if event.get("message") == "auth.sign_in_refused"
+        and event.get("reason") == "invitation_email_mismatch"
+    ] == [str(offer.invitation)] * 2
+    logs = json.dumps(events)
     assert EMAIL not in logs.lower()
+    assert "wrong@care.example" not in logs
     assert TOKEN not in logs
     assert hash_invitation_token(TOKEN).hex() not in logs
     assert TOKEN not in str(harness.stored_rows(worker_admin))
@@ -280,9 +287,9 @@ def _assert_new_member(database: str, offer: Offer, person_id: UUID) -> None:
 
 
 def test_only_a_matched_redeem_uses_invitation_provider_errors(
-    client: TestClient, worker_database: str, worker_admin: psycopg.Connection
+    client: TestClient, worker_database: str, worker_admin: psycopg.Connection, lines: Lines
 ) -> None:
-    _issue(worker_database)
+    offer = _issue(worker_database)
     _prior_session(worker_database, client)
     for suffix in ("?error=access_denied&state=unknown", "?code=bad", "?state=missing-code"):
         _refused(client.get(CALLBACK + suffix), "sign_in_failed")
@@ -298,6 +305,11 @@ def test_only_a_matched_redeem_uses_invitation_provider_errors(
         _refused(callback, expected)
         assert "Max-Age=0" in callback.headers["set-cookie"]
     assert client.cookies["__Host-session"] == PRIOR
+    assert [
+        event.get("invitation_id")
+        for event in lines.read()
+        if event.get("message") == "auth.sign_in_refused"
+    ] == [None] * 3 + [str(offer.invitation)] * 3
 
 
 def test_start_refuses_a_caller_supplied_invitation_even_with_a_valid_token(
@@ -554,7 +566,7 @@ def _accept(database_url: str, tx: UUID, subject: str) -> UUID:
 
 
 @pytest.mark.parametrize("same_offer", [True, False], ids=["same-token", "same-identity"])
-def test_concurrent_redemptions(
+def test_concurrent_redemptions_spend_each_token_once_and_create_one_person(
     database_url: str,
     worker_database: str,
     offer: Offer,

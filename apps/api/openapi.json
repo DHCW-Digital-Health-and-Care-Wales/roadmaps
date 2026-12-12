@@ -2414,18 +2414,11 @@
         "additionalProperties": false,
         "properties": {
           "invitationToken": {
-            "anyOf": [
-              {
-                "maxLength": 256,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
             "description": "Required for redeem. Omit for sign-in.",
-            "title": "Invitationtoken"
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Invitationtoken",
+            "type": "string"
           },
           "provider": {
             "$ref": "#/components/schemas/OidcProviderId"

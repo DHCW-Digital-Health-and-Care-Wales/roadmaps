@@ -69,14 +69,14 @@ Refines the HTTP integration seam and API coverage floor (owner decisions, 2026-
   relying on built-in framework, PostgreSQL and Tailwind mechanics for declarative
   constraints and primitive styles.
 
+### STY-112 amendments
+
+- `FakeApi` also stubs the public invitation lookup, a `POST` that changes nothing
+  (`STY-112` D16), beside what _CHO-079 amendments_ lists. It still serves no write.
+
 ## Consequences
 
 CI is hermetic. Live Google integration must be verified manually (documented in `apps/editor/README.md`).
 The full-stack suite is slower than a fake's and needs Docker locally; an API write
 journey pays that cost once rather than keeping a second implementation of the API's
 rules in step.
-
-### STY-112 amendments
-
-- _CHO-079 amendments_' `FakeApi` stub also serves the public invitation lookup, a
-  `POST` that changes nothing (`STY-112` D16). The rest stands: it serves no write.

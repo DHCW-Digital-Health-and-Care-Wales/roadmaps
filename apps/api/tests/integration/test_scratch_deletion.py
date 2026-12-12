@@ -14,7 +14,7 @@ roadmap; and that `roadmaps_scratch_definer` reads no payload and no other tenan
 import hashlib
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import psycopg
 import pytest
@@ -350,12 +350,12 @@ def test_a_lead_unassigning_themselves_deletes_their_own_scratch(
     env = deletion_env
     _target(worker_database, env, ShippedRoleKey.PRODUCT_LEAD, assigned=(0, 1))
 
-    with sessions(info=session_info(tenant_id=env.tenant_a, person_id=env.target)) as session:
-        sign_off = _open_access(session, env, "self-unassign")
-        _unassign(env, 0)(session)
-        deleted = _roadmap(env.roadmaps[0], env.target)(session)
-        sign_off()
-        session.commit()
+    deleted = _in_access_change(
+        sessions,
+        replace(env, actor=env.target),
+        _unassign(env, 0),
+        _roadmap(env.roadmaps[0], env.target),
+    )
 
     assert deleted == 1
     assert _scratches(worker_database) == _others(env) | _targets(env, 1)

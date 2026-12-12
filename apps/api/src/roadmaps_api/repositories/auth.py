@@ -14,7 +14,7 @@ CREATE_TRANSACTION: Final = text(
     " FROM public.create_sign_in_transaction("
     " :state_hash, :cookie_token_hash, :nonce, :code_verifier,"
     " :provider, :issuer, :purpose, :return_path,"
-    " :invitation_id, :initiating_session_id, :initiating_person_id, :ttl_seconds)"
+    " p_ttl_seconds => :ttl_seconds, p_invitation_token_hash => :invitation_token_hash)"
 )
 CONSUME_TRANSACTION: Final = text(
     "SELECT transaction_id, nonce, code_verifier, provider, issuer, purpose, return_path,"
@@ -38,6 +38,7 @@ class NewSignInTransaction:
     issuer: str
     purpose: str
     return_path: str
+    invitation_token_hash: bytes | None
     ttl_seconds: int = 600
 
 
@@ -75,7 +76,7 @@ class AuthRepository:
     def __init__(self, session: Session) -> None:
         self._session = session
 
-    def create_transaction(self, tx: NewSignInTransaction) -> CreatedTransaction:
+    def create_transaction(self, tx: NewSignInTransaction) -> CreatedTransaction | None:
         row = self._session.execute(
             CREATE_TRANSACTION,
             {
@@ -87,12 +88,12 @@ class AuthRepository:
                 "issuer": tx.issuer,
                 "purpose": tx.purpose,
                 "return_path": tx.return_path,
-                "invitation_id": None,
-                "initiating_session_id": None,
-                "initiating_person_id": None,
+                "invitation_token_hash": tx.invitation_token_hash,
                 "ttl_seconds": tx.ttl_seconds,
             },
-        ).one()
+        ).one_or_none()
+        if row is None:
+            return None
         return CreatedTransaction(transaction_id=row.transaction_id, expires_at=row.expires_at)
 
     def consume_transaction(

@@ -469,7 +469,11 @@ CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
     ("POST", "/api/v1/auth/sign-in"): CallSpec(
         RoutePolicy(PolicyKind.PUBLIC),
         lambda _slug: "/api/v1/auth/sign-in",
-        json_body={"provider": "local_mock"},
+        json_body={
+            "provider": "local_mock",
+            "purpose": "redeem",
+            "invitationToken": INVITATION_A_LOOKUP_TOKEN,
+        },
     ),
     ("GET", "/api/v1/auth/callback/{provider}"): CallSpec(
         RoutePolicy(PolicyKind.PUBLIC),

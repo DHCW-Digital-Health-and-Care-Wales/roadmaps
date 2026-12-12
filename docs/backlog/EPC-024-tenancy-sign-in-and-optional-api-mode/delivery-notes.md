@@ -58,6 +58,6 @@ CREATE ON SCHEMA public FROM <definer>` before commit. If `roadmaps_owner` itsel
 - **`sessions.identity_id` uses `ON DELETE RESTRICT` (`STY-106`)**: future identity
   unlinking (`EPC-028`) must account for `fk_sessions_identity_id_identities` rather than
   expecting cascading session deletion.
-- **`public.create_sign_in_transaction` refuses non-`'sign-in'` purposes (`STY-106`)**:
-  `STY-173` (`redeem`) and `EPC-028` (`link`) must extend it with database-side binding
-  checks for `invitation_id` / `initiating_session_id` / `initiating_person_id`.
+- **`public.create_sign_in_transaction` still refuses `link`**. Migration
+  `0019_invitation_redemption` binds `redeem` by token hash. `EPC-028` adds database-side
+  binding of `initiating_session_id` and `initiating_person_id` for `link`.

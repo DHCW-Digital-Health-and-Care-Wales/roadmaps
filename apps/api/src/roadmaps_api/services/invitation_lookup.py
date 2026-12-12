@@ -18,7 +18,7 @@ from roadmaps_api.repositories.invitation_lookup import (
     InvitationLookupRepository,
     InvitationPreview,
 )
-from roadmaps_api.services.invitations import hash_invitation_token
+from roadmaps_api.services.invitations import submitted_invitation_hash
 
 
 class InvitationLookupService:
@@ -27,11 +27,9 @@ class InvitationLookupService:
 
     def preview(self, token: str) -> InvitationPreview:
         """The valid pending invitation holding the token; unavailable for any other."""
-        # Every token issued is URL-safe base64, and hashing takes ASCII alone.
-        if not token.isascii():
-            raise ApiError(ErrorCode.INVITATION_UNAVAILABLE)
+        token_hash = submitted_invitation_hash(token)
         with self._sessions() as session:
-            preview = InvitationLookupRepository(session).find(hash_invitation_token(token))
+            preview = InvitationLookupRepository(session).find(token_hash)
         if preview is None:
             raise ApiError(ErrorCode.INVITATION_UNAVAILABLE)
         return preview

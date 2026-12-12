@@ -2413,12 +2413,29 @@
       "SignInStartRequest": {
         "additionalProperties": false,
         "properties": {
+          "invitationToken": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required for redeem. Omit for sign-in.",
+            "title": "Invitationtoken"
+          },
           "provider": {
             "$ref": "#/components/schemas/OidcProviderId"
           },
           "purpose": {
-            "const": "sign-in",
             "default": "sign-in",
+            "enum": [
+              "sign-in",
+              "redeem"
+            ],
             "title": "Purpose",
             "type": "string"
           },

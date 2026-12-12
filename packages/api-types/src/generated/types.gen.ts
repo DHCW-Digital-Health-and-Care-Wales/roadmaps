@@ -1241,11 +1241,17 @@ export type ScratchTitleChange = {
  * SignInStartRequest
  */
 export type SignInStartRequest = {
+    /**
+     * Invitationtoken
+     *
+     * Required for redeem. Omit for sign-in.
+     */
+    invitationToken?: string | null;
     provider: OidcProviderId;
     /**
      * Purpose
      */
-    purpose?: 'sign-in';
+    purpose?: 'sign-in' | 'redeem';
     /**
      * Returnpath
      */

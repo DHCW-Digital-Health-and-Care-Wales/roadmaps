@@ -28,6 +28,7 @@ from roadmaps_api.repositories.auth import (
     ConsumedTransaction,
     NewSignInTransaction,
 )
+from roadmaps_api.services.invitations import submitted_invitation_hash
 from roadmaps_api.services.sessions import (
     SessionRefusal,
     SessionRefusedError,
@@ -46,16 +47,22 @@ _DISALLOWED_UNICODE_CATEGORIES: Final = frozenset({"Cc", "Cf"})
 
 
 class SignInErrorCode(StrEnum):
-    """Closed five-code refusal grammar redirected to `/#/sign-in?error=<code>` (D9)."""
+    """Closed set of refusals redirected to `/#/sign-in?error=<code>` (D9)."""
 
     NOT_INVITED = "not_invited"
     PERSON_DISABLED = "person_disabled"
     ENTRA_REQUIRED = "entra_required"
     SIGN_IN_CANCELLED = "sign_in_cancelled"
     SIGN_IN_FAILED = "sign_in_failed"
+    INVITATION_UNAVAILABLE = "invitation_unavailable"
+    INVITATION_EMAIL_MISMATCH = "invitation_email_mismatch"
+    INVITATION_SIGN_IN_CANCELLED = "invitation_sign_in_cancelled"
+    INVITATION_SIGN_IN_FAILED = "invitation_sign_in_failed"
 
 
 _SESSION_REFUSAL_CODES: Final[dict[SessionRefusal, SignInErrorCode]] = {
+    SessionRefusal.INVITATION_UNAVAILABLE: SignInErrorCode.INVITATION_UNAVAILABLE,
+    SessionRefusal.INVITATION_EMAIL_MISMATCH: SignInErrorCode.INVITATION_EMAIL_MISMATCH,
     SessionRefusal.PERSON_DISABLED: SignInErrorCode.PERSON_DISABLED,
     SessionRefusal.ENTRA_REQUIRED: SignInErrorCode.ENTRA_REQUIRED,
 }
@@ -145,8 +152,13 @@ class AuthService:
         # Built strictly from ROADMAPS_EDITOR_ORIGIN, never Host / X-Forwarded-Host (D6).
         return callback_url(self._editor_origin, provider)
 
-    def start_sign_in(self, *, provider: OidcProviderId, return_path: str) -> StartedSignIn:
+    def start_sign_in(
+        self, *, provider: OidcProviderId, return_path: str, invitation_token: str | None
+    ) -> StartedSignIn:
         """Creates a single-use transaction and returns the provider authorisation URL (S1)."""
+        invitation_hash = (
+            submitted_invitation_hash(invitation_token) if invitation_token is not None else None
+        )
         config = self._oidc.get_provider(provider)
         if config is None:
             raise ApiError(ErrorCode.PROVIDER_NOT_ENABLED)
@@ -184,11 +196,14 @@ class AuthService:
                     code_verifier=code_verifier,
                     provider=provider.value,
                     issuer=config.canonical_issuer,
-                    purpose="sign-in",
+                    purpose="redeem" if invitation_hash is not None else "sign-in",
+                    invitation_token_hash=invitation_hash,
                     return_path=return_path,
                     ttl_seconds=TRANSACTION_TTL_SECONDS,
                 )
             )
+            if created is None:
+                raise ApiError(ErrorCode.INVITATION_UNAVAILABLE)
             session.commit()
 
         return StartedSignIn(
@@ -218,7 +233,7 @@ class AuthService:
                 issuer=issuer,
             )
             session.commit()
-        if consumed is None or consumed.purpose != "sign-in":
+        if consumed is None or consumed.purpose not in ("sign-in", "redeem"):
             return None
         return consumed
 
@@ -298,6 +313,26 @@ class AuthService:
             consumed_transaction_id=tx_id,
         )
 
+    def _redeem(self, consumed: ConsumedTransaction, verified: VerifiedIdentity) -> CallbackOutcome:
+        try:
+            token, _created = self._session_service.redeem_invitation(
+                consumed.transaction_id, verified
+            )
+        except SessionRefusedError as exc:
+            return self._refuse(
+                reason=exc.reason.value,
+                code=_SESSION_REFUSAL_CODES.get(
+                    exc.reason, SignInErrorCode.INVITATION_SIGN_IN_FAILED
+                ),
+                provider=verified.provider,
+                consumed_transaction_id=consumed.transaction_id,
+            )
+        return CallbackOutcome(
+            redirect_url=build_success_redirect(self._editor_origin, consumed.return_path),
+            session_token=token,
+            consumed_transaction_id=consumed.transaction_id,
+        )
+
     def complete_callback(
         self,
         *,
@@ -321,42 +356,52 @@ class AuthService:
                 provider=provider,
             )
 
+        if not code and error is None:
+            return self._refuse(
+                reason="missing_code", code=SignInErrorCode.SIGN_IN_FAILED, provider=provider
+            )
+
+        consumed = self._consume_matching_transaction(
+            state=state,
+            tx_cookie_values=tx_cookie_values,
+            provider=provider,
+            issuer=config.canonical_issuer,
+        )
+        if consumed is None:
+            return self._refuse(
+                reason="invalid_transaction", code=SignInErrorCode.SIGN_IN_FAILED, provider=provider
+            )
+
+        return self._complete_matched_callback(provider, consumed, code=code, error=error)
+
+    def _complete_matched_callback(
+        self,
+        provider: OidcProviderId,
+        consumed: ConsumedTransaction,
+        *,
+        code: str | None,
+        error: str | None,
+    ) -> CallbackOutcome:
+        """Only a consumed transaction can select invitation redirects (STY-110 D16)."""
+        redeem = consumed.purpose == "redeem"
+        failed = (
+            SignInErrorCode.INVITATION_SIGN_IN_FAILED if redeem else SignInErrorCode.SIGN_IN_FAILED
+        )
         if error is not None:
-            consumed = self._consume_matching_transaction(
-                state=state,
-                tx_cookie_values=tx_cookie_values,
-                provider=provider,
-                issuer=config.canonical_issuer,
+            cancelled = (
+                SignInErrorCode.INVITATION_SIGN_IN_CANCELLED
+                if redeem
+                else SignInErrorCode.SIGN_IN_CANCELLED
             )
             is_cancel = error == "access_denied"
             return self._refuse(
                 reason="sign_in_cancelled" if is_cancel else "provider_error",
-                code=(
-                    SignInErrorCode.SIGN_IN_CANCELLED
-                    if is_cancel
-                    else SignInErrorCode.SIGN_IN_FAILED
-                ),
+                code=cancelled if is_cancel else failed,
                 provider=provider,
-                consumed_transaction_id=consumed.transaction_id if consumed is not None else None,
+                consumed_transaction_id=consumed.transaction_id,
             )
 
-        consumed = (
-            self._consume_matching_transaction(
-                state=state,
-                tx_cookie_values=tx_cookie_values,
-                provider=provider,
-                issuer=config.canonical_issuer,
-            )
-            if code
-            else None
-        )
-        if not code or consumed is None:
-            return self._refuse(
-                reason="missing_code" if not code else "invalid_transaction",
-                code=SignInErrorCode.SIGN_IN_FAILED,
-                provider=provider,
-            )
-
+        assert code  # noqa: S101 - missing code without a provider error refused above
         try:
             verified = self._oidc.exchange_code_and_verify(
                 provider,
@@ -370,11 +415,13 @@ class AuthService:
         except OidcError as exc:
             return self._refuse(
                 reason=exc.reason,
-                code=SignInErrorCode.SIGN_IN_FAILED,
+                code=failed,
                 provider=provider,
                 consumed_transaction_id=consumed.transaction_id,
             )
 
+        if redeem:
+            return self._redeem(consumed, verified)
         return self._resolve_and_create_session(
             provider=provider,
             verified=verified,

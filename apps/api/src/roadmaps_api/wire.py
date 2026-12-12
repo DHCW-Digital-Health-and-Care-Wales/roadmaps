@@ -27,6 +27,10 @@ MAX_VALIDATION_ERRORS: Final = 25
 _UNKNOWN_KEYS_VALIDATED: Final = MAX_VALIDATION_ERRORS + 1
 
 
+# Lookup and redeem accept the same bounded, opaque token (STY-110 D11, D14).
+InvitationToken = Annotated[str, Field(min_length=1, max_length=256)]
+
+
 class ApiRequestModel(BaseModel):
     """Binds camelCase names alone, and refuses any key it does not declare.
 

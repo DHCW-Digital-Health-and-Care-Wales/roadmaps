@@ -101,8 +101,9 @@ export function AssignedLeadsPanel({
   // A choice another change has since assigned, or made ineligible, is no choice.
   const candidate = candidates.find((member) => member.personId === chosen)
 
-  // A change can take away the control that made it (the last candidate assigned, or the
-  // lead unassigned): focus then goes to what it came to, never left on the panel itself.
+  // A change can take away the control that made it, once the leads are read again (the
+  // last candidate assigned, or the lead unassigned): focus then goes to what it came to,
+  // never left on the panel itself.
   useEffect(() => {
     const message = messageRef.current
     const active = document.activeElement
@@ -114,7 +115,7 @@ export function AssignedLeadsPanel({
         active.getAttribute("role") === "dialog")
     )
       message.focus()
-  }, [result])
+  }, [result, current, leads.assignable])
 
   const onResult = (next: LeadResult) => {
     if (next.kind === "left") {
@@ -346,7 +347,9 @@ function ResultMessage({
   }
   return (
     <>
-      <div role="status">
+      {/* Live explicitly, so it stays heard while an unassignment's question hides the
+          panel behind it. */}
+      <div role="status" aria-live="polite">
         {result && result.kind !== "problem" && (
           <Alert variant="success" role="none">
             <AlertContent>

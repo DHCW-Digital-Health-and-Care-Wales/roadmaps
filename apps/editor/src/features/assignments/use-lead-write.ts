@@ -2,10 +2,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useEffect } from "react"
 
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
-import type {
-  AssignOutcome,
-  Lead,
-  UnassignOutcome,
+import {
+  leadsForRoadmap,
+  type AssignOutcome,
+  type Lead,
+  type RoadmapAssignments,
+  type UnassignOutcome,
 } from "@/domain/assignments/roadmap-assignments"
 import type { RoadmapAssignmentsRepository } from "@/domain/assignments/roadmap-assignments-repository"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
@@ -179,9 +181,32 @@ export function useLeadWrite(tenantSlug: string, roadmap: Roadmap) {
         await recheck(bound)
         return { kind: "problem", problem: { kind: "notFound" } }
       case "unconfirmed":
-        void readAgain(bound)
-        return { kind: "problem", problem: { kind: "unconfirmed" } }
+        if (!bound.self) {
+          void readAgain(bound)
+          return { kind: "problem", problem: { kind: "unconfirmed" } }
+        }
+        // The person's own: if the read after it no longer names them, it landed, and
+        // they left, keeping their pending edits as it wasn't confirmed (D6).
+        return (await readAfterSaysLeft(lead, bound))
+          ? { kind: "left", discarded: false }
+          : { kind: "problem", problem: { kind: "unconfirmed" } }
     }
+  }
+
+  /** Whether the assignments, read again now, no longer name `lead` on the roadmap. */
+  async function readAfterSaysLeft(lead: Lead, bound: Bound) {
+    const key = assignmentKeysFor(bound.tenantSlug)
+    const before = client.getQueryState(key)?.dataUpdatedAt ?? 0
+    await readAgain(bound)
+    const after = client.getQueryState<RoadmapAssignments>(key)
+    return (
+      !bound.scope.letGo() &&
+      after?.data !== undefined &&
+      after.dataUpdatedAt > before &&
+      !leadsForRoadmap(after.data, bound.roadmap).some(
+        (each) => each.personId === lead.personId,
+      )
+    )
   }
 
   /** Sends `change`, returning how to handle its answer. */

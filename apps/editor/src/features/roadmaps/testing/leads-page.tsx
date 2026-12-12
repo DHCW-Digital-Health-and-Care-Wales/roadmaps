@@ -83,7 +83,7 @@ export async function renderLeadsPage({
 }: {
   rights?: Partial<Pick<Roadmap, "canEdit" | "canPublish">>
   permissions?: readonly Permission[]
-  answers: (RoadmapAssignments | AppError | Promise<never>)[]
+  answers: (RoadmapAssignments | AppError | Promise<RoadmapAssignments>)[]
   writes?: Partial<
     Pick<RoadmapAssignmentsRepository, "assignLead" | "unassignLead">
   >

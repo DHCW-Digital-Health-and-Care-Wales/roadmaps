@@ -22,7 +22,7 @@ export function assignmentsOf(
   }
 }
 
-type Answer = RoadmapAssignments | Error | Promise<never>
+type Answer = RoadmapAssignments | Error | Promise<RoadmapAssignments>
 
 /**
  * An assignments repository (test code only) answering each read with the next of

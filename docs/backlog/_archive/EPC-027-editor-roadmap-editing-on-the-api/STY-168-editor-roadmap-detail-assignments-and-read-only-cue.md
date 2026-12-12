@@ -375,11 +375,13 @@ myself` `AlertDialog`) and Welsh 375–1024 px reflow (`read-only-roadmap.spec.t
   with no Manage leads. A self-unassignment with a pending edit confirms, discards the
   edit, focuses the notice and turns the page view only. Not eligible, not found,
   forbidden, unconfirmed and expired-session answers show their messages, and the panel
-  can't close while a write is in flight. Review added four cases, each failing on the
-  earlier panel: a confirmation in a live region present before the write, focus kept
-  when the last candidate's form gives way, a choice another change has assigned meanwhile
-  assigning no one, and a failed re-read shown over the leads already held. A panel
-  opened before any read names no count.
+  can't close while a write is in flight. Review added cases, each failing on the
+  earlier code: a confirmation in a live region that stays exposed behind the
+  unassignment question; focus moved to the confirmation when the read after a change
+  removes the control that made it; a choice another change has assigned meanwhile
+  assigning no one; a failed re-read shown over the leads already held; and an
+  unconfirmed self-unassignment that the next read shows landed, saying the person left
+  and keeping their pending edits. A panel opened before any read names no count.
 - **S2.** `full-stack/assignments.spec.ts` runs each kind of write against the real
   API. A lead adds a co-lead, whose pending edit gets a real `403` after an Admin
   unassigns them, leaving Discard alone and the named view-only cue. The last lead

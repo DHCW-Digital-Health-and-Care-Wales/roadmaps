@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
+import type { RoadmapAssignments } from "@/domain/assignments/roadmap-assignments"
 import { AppError } from "@/lib/errors"
 
 import { editItemText } from "../testing/item-dialog"
@@ -42,18 +43,33 @@ function findLeftNotice() {
   })
 }
 
+/** A read of the assignments held until `release` gives its answer. */
+function heldRead() {
+  let release: (answer: RoadmapAssignments) => void = () => undefined
+  const answer = new Promise<RoadmapAssignments>((resolve) => {
+    release = resolve
+  })
+  return {
+    answer,
+    release: (next: RoadmapAssignments) => {
+      release(next)
+    },
+  }
+}
+
 function confirmQuestion() {
   return screen.findByRole("alertdialog")
 }
 
 describe("An Admin managing a roadmap's leads", () => {
   it("opens them beside the leads, reading them again, and assigns an eligible member from a neutral choice", async () => {
+    const reread = heldRead()
     const { user, listAssignments, assignLead } = await renderLeadsPage({
       permissions: ADMIN,
       answers: [
         assignmentsOf([CARYS], [CARYS, NIA]),
         assignmentsOf([CARYS], [CARYS, NIA]),
-        assignmentsOf([CARYS, NIA], [CARYS, NIA]),
+        reread.answer,
       ],
     })
     await findLeadsLine("Assigned leads: Carys Evans")
@@ -88,23 +104,31 @@ describe("An Admin managing a roadmap's leads", () => {
     await waitFor(() => {
       expect(status).toHaveTextContent("Nia Williams is now an assigned lead.")
     })
-    // The last candidate assigned, the form gives way, and focus goes to what came of it.
-    expect(document.activeElement).toContainElement(status)
+    expect(assign).toHaveFocus()
+
+    // Read again, the last candidate assigned, the form gives way, and focus goes to
+    // what came of the change.
+    await act(async () => {
+      reread.release(assignmentsOf([CARYS, NIA], [CARYS, NIA]))
+      await reread.answer
+    })
     await within(panel).findByRole("heading", {
       name: "Who can edit this roadmap (2)",
     })
+    expect(status.parentElement).toHaveFocus()
     expect(
       within(panel).getByText("Every product lead is already assigned."),
     ).toBeInTheDocument()
   })
 
   it("unassigns another lead once asked, saying what it ends and who stays, and keeps the panel open", async () => {
+    const reread = heldRead()
     const { user, unassignLead } = await renderLeadsPage({
       permissions: ADMIN,
       answers: [
         assignmentsOf([CARYS, RHYS], [CARYS, RHYS]),
         assignmentsOf([CARYS, RHYS], [CARYS, RHYS]),
-        assignmentsOf([CARYS], [CARYS, RHYS]),
+        reread.answer,
       ],
     })
     const panel = await openPanel(user)
@@ -131,6 +155,10 @@ describe("An Admin managing a roadmap's leads", () => {
       within(question).getByRole("button", { name: "Cancel" }),
     )
 
+    // The panel's live region stays exposed behind the question, to be heard after it.
+    const status = within(panel).getByRole("status")
+    expect(status.closest("[aria-hidden='true']")).toBeNull()
+
     await user.click(
       within(question).getByRole("button", { name: "Unassign Rhys Pritchard" }),
     )
@@ -139,13 +167,29 @@ describe("An Admin managing a roadmap's leads", () => {
       expect.objectContaining({ id: "producta" }),
       RHYS.personId,
     )
-    expect(await within(panel).findByRole("status")).toHaveTextContent(
-      "Rhys Pritchard is no longer an assigned lead.",
-    )
+    await waitFor(() => {
+      expect(status).toHaveTextContent(
+        "Rhys Pritchard is no longer an assigned lead.",
+      )
+    })
     expect(screen.queryByRole("alertdialog")).toBeNull()
     expect(
       screen.getByRole("dialog", { name: "Assigned leads" }),
     ).toBeInTheDocument()
+
+    // Read again, the lead's row and its control go, and focus goes to what came of it.
+    await act(async () => {
+      reread.release(assignmentsOf([CARYS], [CARYS, RHYS]))
+      await reread.answer
+    })
+    await waitFor(() => {
+      expect(
+        within(panel).queryByRole("button", {
+          name: "Unassign Rhys Pritchard",
+        }),
+      ).toBeNull()
+    })
+    expect(status.parentElement).toHaveFocus()
   })
 
   it("says no one will lead the roadmap when unassigning its last lead", async () => {
@@ -563,6 +607,38 @@ describe("A lead managing the roadmap they lead", () => {
         "My title",
       ),
     ).not.toHaveLength(0)
+  })
+
+  it("says they left, keeping their pending edits, once the leads read after an unconfirmed unassignment no longer name them (D6)", async () => {
+    const { user } = await renderLeadsPage({
+      answers: [
+        assignmentsOf([YOU, CARYS], [YOU, CARYS]),
+        assignmentsOf([YOU, CARYS], [YOU, CARYS]),
+        assignmentsOf([CARYS], [YOU, CARYS]),
+      ],
+      writes: {
+        unassignLead: () => Promise.resolve({ status: "unconfirmed" }),
+      },
+    })
+    await main().findByRole("heading", { level: 3, name: "First now" })
+    await editItemText(user, "First now", "Title", "My title")
+    const panel = await openPanel(user)
+    await user.click(
+      within(panel).getByRole("button", { name: "Unassign myself" }),
+    )
+    await user.click(
+      within(await confirmQuestion()).getByRole("button", {
+        name: "Discard and unassign myself",
+      }),
+    )
+
+    const notice = await findLeftNotice()
+    expect(notice).toHaveTextContent(
+      "You're no longer assigned to Product A roadmap",
+    )
+    expect(screen.queryByRole("dialog")).toBeNull()
+    // Not confirmed, so still pending.
+    expect(main().getAllByText("My title")).not.toHaveLength(0)
   })
 
   it("can't unassign themselves while a publish of their changes is under way (D7)", async () => {

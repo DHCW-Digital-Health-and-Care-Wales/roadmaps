@@ -1,12 +1,21 @@
 import { useTranslation } from "react-i18next"
 
 import type { MemberRole } from "@/domain/members/invitation"
-import { roleName, roleSummary } from "@/features/auth/role-name"
+import {
+  type SHIPPED_ROLES,
+  roleName,
+  roleSummary,
+  shippedRole,
+} from "@/features/auth/role-name"
 
-const ORDER = ["product_lead", "viewer", "admin"]
+const ORDER = [
+  "product_lead",
+  "viewer",
+  "admin",
+] as const satisfies readonly (typeof SHIPPED_ROLES)[number][]
 function rank(role: MemberRole) {
-  const index = ORDER.indexOf(role.systemKey ?? "")
-  return index === -1 ? ORDER.length : index
+  const shipped = shippedRole(role)
+  return shipped === undefined ? ORDER.length : ORDER.indexOf(shipped)
 }
 
 interface RolePickerProps {

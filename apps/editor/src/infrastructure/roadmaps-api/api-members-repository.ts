@@ -49,7 +49,8 @@ function toMember({
 
 /**
  * One tenant's members on the API (STY-113 D10): lists them, with the management
- * details the API answers only to a member who may manage members (STY-176).
+ * details the API answers only to a member who may manage members (STY-176), and
+ * lists its roles and invitations and creates or reissues an invitation (STY-179).
  */
 export class ApiMembersRepository implements MembersRepository {
   readonly #http: ApiHttpClient

@@ -21,8 +21,8 @@ export async function redeemInvitation(
 ) {
   const token = new URLSearchParams(link.split("?")[1]).get("token")
   if (!token) throw new Error("Missing invitation token")
-  const console: string[] = []
-  otherPage.on("console", (message) => console.push(message.text()))
+  const logged: string[] = []
+  otherPage.on("console", (message) => logged.push(message.text()))
 
   await otherPage.goto(link)
 
@@ -52,5 +52,5 @@ export async function redeemInvitation(
     otherPage.getByRole("menu").getByText("Cwm Aur Health Board"),
   ).toBeVisible()
   expect(await placesTheTokenCouldBe(otherPage)).not.toContain(token)
-  expect(console.join("\n")).not.toContain(token)
+  expect(logged.join("\n")).not.toContain(token)
 }

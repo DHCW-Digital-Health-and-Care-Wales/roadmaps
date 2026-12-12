@@ -493,7 +493,7 @@ export const en = {
       unconfirmed:
         "We couldn't confirm the invitation. Check Pending invitations before trying again.",
       failed: "We couldn't create the link. Try again.",
-      expired: "Sign in again to create the link.",
+      sessionExpired: "Sign in again to create the link.",
       roleMissing: "That role is no longer available. Choose another role.",
       providerDisabled:
         "That sign-in provider is no longer available. Check the sign-in options.",

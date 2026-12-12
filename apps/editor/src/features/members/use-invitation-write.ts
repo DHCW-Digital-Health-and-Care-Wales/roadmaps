@@ -27,11 +27,11 @@ export function useInvitationWrite(tenantSlug: string, allowed: boolean) {
   const repository = useMembersRepository(tenantSlug)
   const start = useWriteStart()
   const { refreshSession, refreshProviders } = useApiAuth()
-  const [panel, setPanel] = useState<{
+  const [result, setResult] = useState<{
     tenantSlug: string
     issued: IssuedInvitation | null
   } | null>(null)
-  if (panel && (!allowed || panel.tenantSlug !== tenantSlug)) setPanel(null)
+  if (result && (!allowed || result.tenantSlug !== tenantSlug)) setResult(null)
   const { mutate, isPending, data, error, reset } = useMutation({
     mutationKey: ["members-write", tenantSlug],
     gcTime: 0,
@@ -44,21 +44,21 @@ export function useInvitationWrite(tenantSlug: string, allowed: boolean) {
       repository,
     }: {
       request: Request
-      target: NonNullable<typeof panel>
+      target: NonNullable<typeof result>
       keys: typeof keys
       scope: ReturnType<typeof start>
       repository: ReturnType<typeof useMembersRepository>
     }) => {
       if (!repository) throw new Error("No members outside a tenant")
-      const result =
+      const outcome =
         "create" in request
           ? await repository.createInvitation(request.create)
           : await repository.reissueInvitation(request.reissue)
-      if (result.status === "issued" && !scope.letGo())
-        setPanel((current) =>
-          current === target ? { ...target, issued: result } : current,
+      if (outcome.status === "issued" && !scope.letGo())
+        setResult((current) =>
+          current === target ? { ...target, issued: outcome } : current,
         )
-      return result.status
+      return outcome.status
     },
     onSettled: async (status, error, { keys, scope, request }) => {
       if (scope.letGo()) return
@@ -87,6 +87,7 @@ export function useInvitationWrite(tenantSlug: string, allowed: boolean) {
       if (!scope.letGo()) void client.invalidateQueries(invitations)
     },
   })
+  // Reset on unmount and whenever permission changes, so an old refusal never returns.
   useEffect(() => reset, [reset, allowed])
   const failure = isAppError(error) ? error.kind : null
   return {
@@ -95,24 +96,24 @@ export function useInvitationWrite(tenantSlug: string, allowed: boolean) {
       // A close or a loss of permission replaces this target. Even if access
       // returns, the previous request must never populate a new panel.
       const target = { tenantSlug, issued: null }
-      setPanel(target)
+      setResult(target)
       mutate({ request, keys, target, repository, scope: start() })
     },
     busy: isPending,
-    issued: panel?.issued ?? null,
+    issued: result?.issued ?? null,
     problem: error
       ? failure === "not-found"
         ? ("gone" as const)
         : failure === "unauthenticated"
           ? connected
             ? ("interrupted" as const)
-            : ("expired" as const)
+            : ("sessionExpired" as const)
           : ("failed" as const)
       : data === "issued"
         ? undefined
         : data,
     reset: () => {
-      setPanel(null)
+      setResult(null)
       reset()
     },
   }

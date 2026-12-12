@@ -29,7 +29,7 @@ export function useMembersKeys(tenantSlug: string): MembersKeys {
   return useMemo(() => membersKeysFor(tenantSlug), [tenantSlug])
 }
 
-/** A session check can report a demotion after the Admin leaves Members. */
+/** A session check can report a demotion or a removal after the Admin leaves Members. */
 export function useForgetLostManagement() {
   const client = useQueryClient()
   const memberships = heldApiSessionOf(useAuth().state)?.memberships
@@ -38,15 +38,12 @@ export function useForgetLostManagement() {
     const before = previousRef.current
     previousRef.current = memberships
     if (!before || !memberships) return
-    for (const { tenantSlug, permissions } of memberships) {
-      if (
-        !permissions.includes("members:manage") &&
-        before.some(
-          (old) =>
-            old.tenantSlug === tenantSlug &&
-            old.permissions.includes("members:manage"),
-        )
-      )
+    for (const { tenantSlug, permissions } of before) {
+      if (!permissions.includes("members:manage")) continue
+      const now = memberships.find((each) => each.tenantSlug === tenantSlug)
+      // A tenant gone from the session keeps nothing read in it.
+      if (!now) client.removeQueries({ queryKey: tenantQueryKey(tenantSlug) })
+      else if (!now.permissions.includes("members:manage"))
         forgetManagement(client, membersKeysFor(tenantSlug))
     }
   }, [client, memberships])

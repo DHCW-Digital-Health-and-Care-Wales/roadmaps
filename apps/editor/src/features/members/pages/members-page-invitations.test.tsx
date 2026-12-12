@@ -4,6 +4,7 @@ import { it, expect, vi } from "vitest"
 
 import {
   apiConnected,
+  createTestApiSession,
   GOOGLE_PROVIDER,
   MOCK_PROVIDER,
 } from "@/domain/auth/testing/test-api-session"
@@ -404,6 +405,44 @@ it("forgets the Admin lists even if the session loses permission on another page
   expect(queryClient.getQueryState(keys.invitations())).toBeUndefined()
   expect(queryClient.getQueryState(keys.roles())).toBeUndefined()
   expect(queryClient.getQueryState(keys.list())?.isInvalidated).toBe(true)
+})
+
+it("forgets everything read in a tenant the session no longer holds, even on another page", async () => {
+  const { authClient, router, queryClient } = await setup()
+  await screen.findByRole("button", { name: /Re-invite elin/ })
+  await act(() => router.navigate({ to: "/account" }))
+  act(() => {
+    authClient.setState(apiConnected(createTestApiSession({ memberships: [] })))
+  })
+  expect(queryClient.getQueryState(keys.invitations())).toBeUndefined()
+  expect(queryClient.getQueryState(keys.roles())).toBeUndefined()
+  expect(queryClient.getQueryState(keys.list())).toBeUndefined()
+})
+
+it("folds No pending invitations into the summary only once the list loads empty", async () => {
+  let fails = true
+  const { user } = await setup({
+    listInvitations: () =>
+      fails ? Promise.reject(new AppError("unknown")) : Promise.resolve([]),
+  })
+  await screen.findByText("Couldn't load pending invitations")
+  expect(screen.queryByText(/No pending invitations/)).toBeNull()
+  fails = false
+  await user.click(button("Try again"))
+  await screen.findByText(/No pending invitations/)
+  expect(screen.queryByText("Couldn't load pending invitations")).toBeNull()
+})
+
+it("stops matching member emails in an open Invite once the session expires", async () => {
+  const { user, open, authClient } = await setup()
+  const input = await open()
+  await user.type(input, "b@care.example")
+  expect(screen.getByRole("alert")).toHaveTextContent("Bethan already uses")
+  act(() => {
+    authClient.reportUnauthenticated()
+  })
+  expect(screen.queryByText(/already uses/)).toBeNull()
+  expect(input).toHaveValue("b@care.example")
 })
 
 it("preserves Refresh focus as the first Admin read arrives and access later changes", async () => {

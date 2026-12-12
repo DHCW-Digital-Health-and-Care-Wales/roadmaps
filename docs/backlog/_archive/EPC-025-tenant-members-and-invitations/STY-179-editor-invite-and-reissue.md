@@ -72,8 +72,10 @@ session recovery, DHCW tokens, complete English and Welsh copy and zero axe viol
 
 - STY-113 can reuse `RolePicker` with the member's current role, the roles and
   invitations reads in `use-management-lists.ts` (roles include permissions),
-  `membersKeysFor`, `useManagementRefusal` (the one way a refused read or write
-  forgets the Admin lists and checks the session) and the
+  `membersKeysFor`, `useManagementRefusal` (how a refused roles, invitations or
+  write answer forgets the Admin lists and checks the session; a refused members read
+  forgets them in `use-member-directory.ts`, and `MembersRepositoryProvider` forgets
+  them on any page once the session loses `members:manage` or the tenant) and the
   [write rule](../../EPC-025-tenant-members-and-invitations/delivery-notes.md).
   The page tree stays the same when management appears or goes, so state under
   `MemberList` survives it.
@@ -91,7 +93,7 @@ session recovery, DHCW tokens, complete English and Welsh copy and zero axe viol
   passing cases cover ASCII before case conversion, exact and wildcard domains,
   a fragment round trip under a base path, typed refusals, bodyless reissue,
   lost answers and replay with the original key.
-- **S2, directory and panel.** `members-invitations.test.tsx` covers roles, providers,
+- **S2, directory and panel.** `members-page-invitations.test.tsx` covers roles, providers,
   the existing-member warning, refusals, metadata-only recovery, both reissue paths,
   clipboard fallback and Welsh-first copying. Holding back the first list read exposed
   a missing new row. Cancelling that read before invalidation fixed the regression.
@@ -112,3 +114,6 @@ session recovery, DHCW tokens, complete English and Welsh copy and zero axe viol
   changes, and return focus to the row when a confirmed reissue is refused. An
   expired session during a reissue explains itself and gives current instructions
   once reconnected. A create refused as not found closes Invite and checks access.
+  The empty-list summary waits for a successful read, a tenant removed while on
+  another page keeps nothing read in it, and an open Invite stops matching member
+  emails once the session expires; each went red without its fix.

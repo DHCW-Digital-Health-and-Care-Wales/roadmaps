@@ -473,7 +473,7 @@ export const cy = {
       unconfirmed:
         "Doedd dim modd cadarnhau'r gwahoddiad. Gwiriwch y gwahoddiadau sy'n aros cyn rhoi cynnig arall arni.",
       failed: "Doedd dim modd creu'r ddolen. Rhowch gynnig arall arni.",
-      expired: "Mewngofnodwch eto i greu'r ddolen.",
+      sessionExpired: "Mewngofnodwch eto i greu'r ddolen.",
       roleMissing: "Dydy'r rôl honno ddim ar gael bellach. Dewiswch rôl arall.",
       providerDisabled:
         "Dydy'r darparwr mewngofnodi hwnnw ddim ar gael bellach. Gwiriwch yr opsiynau mewngofnodi.",

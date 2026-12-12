@@ -78,13 +78,20 @@ export function useInvitationControls({
   }, [issued, panel])
   if (!allowed && panel) setPanel(null)
   if (!allowed || !roles || !invitations || !members || sender === undefined)
-    return { refused }
+    return {
+      refused,
+      button: null,
+      pending: null,
+      noPending: false,
+      dialogs: null,
+    }
   function close() {
     if (busy) return
     setPanel(null)
     write.reset()
   }
   function reissue(invitation: Invitation, from: HTMLElement) {
+    if (busy) return
     write.reset()
     openerRef.current = from
     setPanel(invitation)
@@ -225,7 +232,12 @@ export function useInvitationControls({
                   )}
                 />
               ) : (
-                <InvitationForm members={members} roles={roles} write={write} />
+                <InvitationForm
+                  // Like the directory, match member emails only while connected.
+                  members={connected ? members : []}
+                  roles={roles}
+                  write={write}
+                />
               )}
             </DialogContent>
           </Dialog>

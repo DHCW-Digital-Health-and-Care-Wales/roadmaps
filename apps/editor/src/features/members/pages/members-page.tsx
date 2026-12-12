@@ -86,7 +86,7 @@ function MemberDirectory({ tenant }: { tenant: TenantMembership }) {
           )}
           {controls.pending}
           <MemberList
-            noPending={controls.noPending ?? false}
+            noPending={controls.noPending}
             members={members.data}
             manages={manages && !controls.refused}
             personId={session?.personId}

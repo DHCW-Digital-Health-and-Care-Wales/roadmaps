@@ -479,6 +479,7 @@ export class FakeApi {
   nextRefusal: Refusal | null = null
   /** DHCW's roadmaps: the API's answer to a person who holds it. */
   private roadmaps = DHCW_ROADMAPS
+  /** DHCW's invitations, answered only to a person who may manage members; set it to show another list. */
   invitations = DHCW_INVITATIONS
   /** The `returnPath` each sign-in started with, in order. */
   readonly returnPaths: string[] = []

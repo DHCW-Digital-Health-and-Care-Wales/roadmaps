@@ -23,6 +23,9 @@ export interface MembersRepositoryProviderProps {
   children: ReactNode
 }
 
+/** Also forgets a tenant's Admin-only lists once a session check shows its
+ * `members:manage` gone, on whichever page the person is (STY-113 D15).
+ */
 export function MembersRepositoryProvider({
   repositoryFor,
   children,

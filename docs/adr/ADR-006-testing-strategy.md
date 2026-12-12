@@ -1,7 +1,7 @@
 # ADR-006: Testing strategy
 
 - Status: Accepted
-- Date: 2026-11-10 (amended in CHO-079; amended 2026-12-08: shared HTTP-client seam and API coverage floor; see below)
+- Date: 2026-11-10 (amended in CHO-079; amended 2026-12-08: shared HTTP-client seam and API coverage floor; amended in STY-112: `FakeApi`'s invitation lookup; see below)
 
 ## Decision
 
@@ -68,6 +68,11 @@ Refines the HTTP integration seam and API coverage floor (owner decisions, 2026-
   `AGENTS.md`), preserving the runtime proofs ADR-015 and ADR-019 require while
   relying on built-in framework, PostgreSQL and Tailwind mechanics for declarative
   constraints and primitive styles.
+
+### STY-112 amendments
+
+- `FakeApi` also stubs the public invitation lookup, a `POST` that changes nothing
+  (`STY-112` D16), beside what _CHO-079 amendments_ lists. It still serves no write.
 
 ## Consequences
 

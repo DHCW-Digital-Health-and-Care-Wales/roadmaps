@@ -56,11 +56,11 @@ End-to-end tests of the production build, with Google faked (ADR-006).
   (`apps/editor/tests/e2e/api/fixtures/fake-api.ts`), which fakes the API and its sign-in
   provider in the browser. Import its specs' `test` from
   `apps/editor/tests/e2e/api/fixtures/test.ts`.
-- Keep `FakeApi` a thin stub of the session, sign-in and the tenant's read-only `GET`s,
-  for browser, clock, sign-in refusal and read-only states the real API cannot reach on
-  cue: its answers pass the generated schemas, and any route it does not serve fails the
-  test. Leave the API's writes, validation, authorisation, idempotency and merge to the
-  real API in `full-stack/`, never re-implemented here.
+- Keep `FakeApi` a thin stub of the session, sign-in and reads (a `POST` that changes
+  nothing included), for browser, clock, sign-in refusal and read-only states the real
+  API cannot reach on cue: its answers pass the generated schemas, and any route it does
+  not serve fails the test. Leave the API's writes, validation, authorisation,
+  idempotency and merge to the real API in `full-stack/`, never re-implemented here.
 - `apps/editor/tests/e2e/full-stack/` runs the API-mode build against the real API, with
   nothing faked, over a `roadmaps_e2e` database seeded afresh each run. An API write's
   round trip runs here; inject a fault the API cannot produce on cue around a real request

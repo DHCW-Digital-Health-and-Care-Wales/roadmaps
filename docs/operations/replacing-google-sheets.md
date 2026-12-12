@@ -126,7 +126,7 @@ and invitations in EPC-025, then roadmaps in EPC-026 and EPC-027).
    a real request with `page.route` and `route.fetch()`. API mode's faked suite
    (`pnpm editor:test:e2e:api`) and its `FakeApi` in `apps/editor/tests/e2e/api/fixtures/`
    (STY-109; the hermetic guard fails on any unfaked origin) stub only the session,
-   sign-in and read-only `GET`s, for browser, clock, sign-in refusal and read-only states
+   sign-in and reads, for browser, clock, sign-in refusal and read-only states
    the real API cannot reach on cue (CHO-079). Retire the Sheets fake when it is no
    longer used.
 7. **Deploy.** The API serves the editor's built files on the same origin as its

@@ -6,7 +6,7 @@ import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import type { Language } from "@/i18n"
-import { connected } from "@/test/connected-state"
+import { connectedNow } from "@/test/connected-state"
 import { renderWithProviders } from "@/test/render-with-providers"
 
 import {
@@ -60,7 +60,7 @@ async function renderPage({
   const repository = createInMemoryRoadmapRepository(roadmaps, items)
   await renderWithProviders({
     path,
-    authState: connected,
+    authState: connectedNow(),
     repository,
     ...(language ? { language } : {}),
   })

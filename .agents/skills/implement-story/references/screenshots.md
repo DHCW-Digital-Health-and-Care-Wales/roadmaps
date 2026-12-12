@@ -44,9 +44,9 @@ that exists only at phone width has 375 px as its base. Each further capture
 differs from its base in one axis. For each screen (page, panel or dialog) the
 change built, or whose layout or styling it changed, add the main state at phone
 (375 px) and, where the app has a dark theme, in dark; add those for another
-state only where its layout or colour could break differently. Capture Welsh (`cy`) only when the record or the owner asks for
-Welsh screenshots; a record asking that states work in Welsh asks for tests, not
-captures.
+state only where its layout or colour could break differently. Capture Welsh
+(`cy`) only when the record or the owner asks for Welsh screenshots; a record
+asking that states work in Welsh asks for tests, not captures.
 For `apps/public-site/`, build and preview the fixture data instead
 (`ROADMAPS_DATA=e2e/fixtures/roadmaps.json pnpm site:build && pnpm site:preview --port <free port> --strictPort`,
 served under `/product-roadmaps/`); no Google fakes are needed.

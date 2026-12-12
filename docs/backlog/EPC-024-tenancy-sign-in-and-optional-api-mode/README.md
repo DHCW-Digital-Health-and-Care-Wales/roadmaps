@@ -171,12 +171,12 @@ flowchart LR
   ADR-018 _EPC-024 amendments_).
 - **After `STY-106`**: `STY-104` (platform CLI, implementing and proving `disable-person`
   session revocation directly against real sessions) and `STY-107` (editor API mode +
-  stub) run in parallel, and `EPC-025`'s `STY-110` (invitations API; `STY-104` softened
-  per `STY-110` D6) unblocks; `EPC-025`'s `STY-111` (members API) follows `EPC-026`'s
-  `STY-166` (`STY-111` D2).
+  stub) run in parallel, and `EPC-025`'s `STY-171` (provider domains) unblocks.
+  `STY-110` follows without waiting for `STY-104` (D6). `STY-111` also needs `STY-176`
+  and `EPC-026`'s `STY-166` and `STY-175`.
 - **After `STY-107` and `STY-108`**: `STY-109` (Done) delivered the API-mode sign-in,
   session-warning, single-tenant shell and Account experience, unblocking `EPC-025`'s UI
-  stories (`STY-112`, `STY-113`) on that side.
+  stories (`STY-112`, `STY-178`, `STY-179`, `STY-113`) on that side.
 
 ## Out of scope
 

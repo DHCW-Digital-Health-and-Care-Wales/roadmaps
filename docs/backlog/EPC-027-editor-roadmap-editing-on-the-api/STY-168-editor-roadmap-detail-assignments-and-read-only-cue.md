@@ -1,64 +1,30 @@
-# STY-168: Editor roadmap detail assignments, co-lead controls and quiet read-only cue
+# STY-168: Manage assigned leads on Roadmap detail
 
-- **Status**: Proposed — grilled across R1–R2 with Opus (D5–D12); selectable once
-  `STY-167` is Done
+- **Status**: Proposed
 - **Type**: Feature
-- **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs
+- **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: STY-139 (hard, Done), STY-167 (hard),
-  `members-and-assignments-ux-analysis` (`ux-prototypes` pass, hard — UX settled before
-  grilling to `Proposed`)
+- **Depends on**: STY-167 (hard), STY-181 (hard), `members-and-assignments-ux-analysis` (hard, settled)
 - **Binding ADRs**: ADR-002, ADR-006, ADR-008, ADR-010, ADR-015 §People, access and
   permissions, ADR-019 §What members and assigned leads may do
-- **Suggested model**: Opus — new API-mode domain port/adapter, co-lead/self-unassign
-  flows, mid-edit `403` recovery, bilingual copy, glossary and full-stack E2E
+- **Suggested model**: Opus — assignment permissions and pending edits
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
-Brings roadmap assignments onto `RoadmapDetailPage` in API mode (leaving Google Sheets
-mode untouched), following the `members-and-assignments-ux-analysis` UX prototypes. Every
-member sees who is assigned to lead the roadmap — clearly distinct from the public
-free-text "Product lead" field — and unassigned Product Leads and Viewers see a calm
-read-only cue naming who leads it. Tenant Admins (`assignments:manage`) can assign or
-unassign eligible Product Leads from the roadmap; assigned Product Leads can add eligible
-co-leads or unassign themselves (with clear confirmation that unsaved changes are
-discarded and immediate `canEdit` refresh). Also handles mid-edit `403` after unassignment
-gracefully and adds _Assigned lead_ to `docs/GLOSSARY.md`.
+Admins can manage leads and assigned Product Leads can add co-leads or unassign
+themselves. Confirmation explains what happens to unpublished changes.
 
 ## Scope
 
-API-mode-only `RoadmapAssignmentsRepository` port under `apps/editor/src/domain/assignments/`
-(matching roadmaps by `roadmap.itemsLocation`), `ApiRoadmapAssignmentsRepository` in
-`apps/editor/src/infrastructure/roadmaps-api/` (consuming `STY-167`'s tenant-wide
-assignments read and bodyless `PUT`/`DELETE` writes via `sendReplayingOnce`, reusing
-`STY-113` D8's `ApiHttpClient.delete` and `STY-113` D10's hoisted `tenantQueryKey` — or
-adding/hoisting them if `STY-168` lands ahead of `STY-113`), shared provider, pure
-`assignmentKeysFor(tenantSlug)` and query/mutation hooks in
-`apps/editor/src/features/assignments/`, `RoadmapDetailPage` / `RoadmapHeader` /
-`RoadmapMoreMenu` / `Assigned leads` side panel (`DialogContent position="right"`),
-uniform mid-edit `403` recovery across `usePublishRoadmapChanges` and
-`useSetRoadmapPublished` (`PublishOutcomeNotice`, `PublishedStateNotice`, Discard-only
-`PendingBar`, non-reviewable `RefusalNotice`), `"Public product lead"` rename in both
-API and Sheets mode (plus affected tests and ARIA snapshots), `docs/GLOSSARY.md` entry
-distinguishing _Assigned lead_ from free-text `"Public product lead"`, English and Welsh
-copy (`copywriter`), unit/component tests, minimal read-only `FakeApi` `GET` stub for
-axe/reflow checks, and a second seeded `cwm-aur` Product Lead backing full-stack
-Playwright E2E tests.
+Extend the shared port and hooks with writes, replay and invalidation. Deliver the
+panel, permissions, confirmations, pending-edit handling and self-unassignment
+transition. Reuse or add bodyless DELETE. Complete D12’s seeded full-stack journeys
+and verify S4 across the finished detail page. Cover the new states in English and
+Welsh, including keyboard, axe, phone reflow and session expiry. Keep FakeApi
+read-only.
 
 ## Acceptance criteria
-
-### S1: Every member sees assigned leads on Roadmap detail, distinct from public "Product lead"
-
-**Given** a signed-in member (Admin, assigned Product Lead, unassigned Product Lead or
-Viewer) opening a roadmap in API mode
-**When** the page loads
-**Then** the roadmap displays its assigned leads (from `STY-167`'s assignments read)
-clearly separated from the public free-text "Product lead" product detail
-**And** for a Viewer or unassigned Product Lead (`!canEdit`), the quiet read-only cue
-identifies who leads the roadmap (or notes that an Admin can assign a lead when none is
-assigned) without showing disabled edit controls or "access denied"
-**And** Google Sheets mode renders unchanged with no assignment UI
 
 ### S2: Tenant Admins manage assigned leads; assigned Product Leads add co-leads and unassign themselves
 
@@ -74,15 +40,6 @@ queries so `canEdit` / `canPublish` update immediately (e.g. switching the page 
 read-only after self-unassign), and announces the outcome accessibly
 **And** an assigned Product Lead has no control to unassign another lead; a Viewer or
 unassigned Product Lead has no assignment controls
-
-### S3: Mid-edit unassignment recovers cleanly from `403`
-
-**Given** an assigned Product Lead holding pending edits on a roadmap who is unassigned by
-a Tenant Admin (or demoted) in another session before saving/publishing
-**When** their write receives `403 authz.forbidden`
-**Then** the editor refetches the roadmaps and assignments queries, switches the page to
-its read-only state and explains clearly in English/Welsh why the change could not be
-saved, without a raw error code or crash
 
 ### S4: Loading, empty (no assigned leads), error, expired-session and Welsh states hold
 
@@ -322,6 +279,11 @@ myself` `AlertDialog`) and Welsh 375–1024 px reflow (`read-only-roadmap.spec.t
   assignment hooks and state; `STY-169` (`features/members/`) reuses `features/roadmaps/`'s
   pure `groupRoadmaps` / `narrowGroups` helpers, shared title comparator, `<ContentText>`
   and `useWorkspaceLinks()` (`STY-169` D8–D9).
+
+- **D14** (owner, 2026-12-12, sizing split): `STY-180` takes S1, the glossary part of S4
+  and the read fixtures. `STY-181` takes S3 across both hooks. Keep S2 and the completed
+  S4 here with D12’s co-lead seed and full-stack management journeys. Each increment
+  covers its own S4 states.
 
 ## Starting point
 

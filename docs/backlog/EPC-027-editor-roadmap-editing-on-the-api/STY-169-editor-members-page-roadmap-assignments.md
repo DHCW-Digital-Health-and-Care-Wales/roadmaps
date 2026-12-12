@@ -1,56 +1,30 @@
-# STY-169: Editor Members-page roadmap assignments
+# STY-169: Assign roadmaps from Manage member
 
-- **Status**: Proposed — grilled across R1–R2 with Opus (D6–D12); selectable once
-  `STY-112`, `STY-113` and `STY-168` are Done
+- **Status**: Proposed
 - **Type**: Feature
 - **Area**: Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: STY-112 (hard — full-stack E2E exercises invitation acceptance),
-  STY-113 (hard), STY-168 (hard), `members-and-assignments-ux-analysis` (`ux-prototypes`
-  pass, hard — UX settled before grilling to `Proposed`)
+- **Depends on**: STY-182 (hard), `members-and-assignments-ux-analysis` (hard, settled)
 - **Binding ADRs**: ADR-002, ADR-006, ADR-008, ADR-010, ADR-019 §What members and
   assigned leads may do
-- **Suggested model**: Sonnet — extends `STY-113`'s Members page using `STY-168`'s
-  assignments port/adapter and Prototype 2's settled layout
+- **Suggested model**: Sonnet — shared query state and role transitions
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
-Completes `ADR-019` Option 9 on the tenant `Members` page (`/$tenantSlug/members`) in API
-mode, following Prototype 2 (`members-and-assignments-ux-analysis`). Every tenant member
-sees which roadmaps each Product Lead is assigned to lead (reusing `STY-168`'s cached
-tenant-wide assignments query). Tenant Admins (`assignments:manage`) can also assign and
-unassign roadmaps directly from a Product Lead's entry — including a clear cue for a newly
-joined Product Lead who is not leading any roadmaps yet — without leaving the Members
-page. Never shown in Sheets mode.
+Admins can spot a new Product Lead who needs a roadmap, adjust their role and
+assignments together and confirm any direct unassignment.
 
 ## Scope
 
-Extends `apps/editor/src/features/members/` (`STY-113`) — inserting the `Assigned
-roadmaps` column and phone card row, adding the family-grouped checklist, live role
-transitions, intent-toggle unified `Save changes` flow and unassign confirmation inside
-`Manage member`, and adding `assignmentKeysFor` invalidation to `STY-113`'s
-`useChangeMemberRole`, `useRemoveMember` and `Refresh` — reusing `STY-168`'s
-`features/assignments/` hooks and `features/roadmaps/`'s grouping, filtering, link and
-content helpers (with a shared cached title comparator), plus bilingual copy (`en.ts`,
-`cy.ts` via `copywriter`), unit/component/page tests, read-only `FakeApi` fixtures (for
-light/dark axe and Welsh 375px reflow checks) and a real-API full-stack Playwright E2E
-spec (`members-assignments.spec.ts`) covering S2's end-to-end Admin-invites-Product-Lead →
-Product-Lead-accepts → Admin-assigns-roadmap → Product-Lead-edits journey and single-save
-role-change + assignment.
+Add the zero-roadmap action, grouped checklist, filter from eight roadmaps, bounded
+scrolling, live role changes, counted warnings, self-demotion guard, intent-based
+sequential saves and partial-failure recovery. Finish D12’s full-stack onboarding and
+combined-save proofs and verify S3 across the completed page. Cover the new states in
+English and Welsh, including keyboard, axe, phone reflow and session expiry. Keep
+FakeApi read-only.
 
 ## Acceptance criteria
-
-### S1: Every member sees who leads which roadmaps on the Members page
-
-**Given** a signed-in member (Admin, Product Lead or Viewer) opening `/$tenantSlug/members`
-in API mode
-**When** the page loads
-**Then** each eligible Product Lead displays their active assigned roadmaps (linked to
-each roadmap's detail page), while Admins (who edit every roadmap without assignments) and
-Viewers (who hold no edit right) are represented clearly without false "no roadmaps"
-warnings
-**And** non-admins see no assign/unassign controls
 
 ### S2: Tenant Admins assign and unassign roadmaps from the Members page
 
@@ -261,9 +235,13 @@ member` checklist + filter + unassign `AlertDialog`) and the Welsh 375px phone r
   partial-failure, `"unconfirmed"`, `409`, `403`, `401` and self-demotion matrices in
   Vitest hook/page tests.
 
+- **D13** (owner, 2026-12-12, sizing split): `STY-182` takes S1, links and cache
+  coherence. Keep the actionable empty cue, checklist and onboarding journey with S2 here.
+  Both increments cover their S3 states; complete S3 here.
+
 ## Starting point
 
-- Agreed upstream contracts (`Proposed`, awaiting `STY-111` / `STY-167` delivery):
+- Agreed upstream contracts (`Proposed`, awaiting `STY-176` / `STY-177` delivery):
   - `GET …/members` (`STY-111` D5) returns `role: { id, name, systemKey }` without
     `permissions`, and `GET …/roles` is `members:manage`-only (`STY-111` D6), while
     `GET …/roadmap-assignments` (`STY-167` D5) returns `assignableMembers` for
@@ -279,7 +257,7 @@ member` checklist + filter + unassign `AlertDialog`) and the Welsh 375px phone r
     comparator so row links, checklist groups and confirmation lists sort identically
     without per-render collator allocation (D8, D9).
   - `apps/editor/src/components/ui/checkbox.tsx` currently renders 40px (`size-10`) only;
-    `size="sm"` lands in hard dependency `STY-113` D17. `apps/editor/src/components/ui/button.tsx`
+    `size="sm"` lands in `STY-179` (`STY-113` D17). `apps/editor/src/components/ui/button.tsx`
     already wraps `@base-ui/react/button` with `data-disabled` styling, supporting
     `focusableWhenDisabled` natively (D7).
   - `apps/editor/tests/e2e/full-stack/fixtures/test.ts:89-90` runs parallel full-stack

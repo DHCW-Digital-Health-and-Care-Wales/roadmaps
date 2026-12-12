@@ -1,22 +1,22 @@
 # CHO-101: Tenant list writes guard against concurrent membership end and role change
 
-- **Status**: Proposed — aligns `'lists'` write routes with `STY-166`'s `memberships`
+- **Status**: Proposed — aligns `'lists'` write routes with `STY-175`'s `memberships`
   `FOR SHARE` guard (deferred from `STY-166` D5)
 - **Type**: Chore
 - **Area**: API
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../EPC-026-roadmaps-lists-and-versioned-api/README.md)
-- **Depends on**: STY-166 (hard — reuses its `memberships` `FOR SHARE` helper)
+- **Depends on**: STY-175 (hard — reuses its `memberships` `FOR SHARE` helper)
 - **Binding ADRs**: ADR-015 §STY-166 amendments, ADR-019 §Enforcement
-- **Suggested model**: Sonnet — small reuse of `STY-166`'s `FOR SHARE` helper across two
+- **Suggested model**: Sonnet — small reuse of `STY-175`'s `FOR SHARE` helper across two
   list write services plus concurrency proofs
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
-`STY-166` adds a `role_id`-checked `memberships` `FOR SHARE` guard across all six roadmap
+`STY-175` adds a `role_id`-checked `memberships` `FOR SHARE` guard across all six roadmap
 write paths (`PUT /scratch`, `POST /save`, `POST /save-and-publish`, `POST /publish`,
 `POST /unpublish`, `POST /roadmaps`). For consistency across every tenant write route,
-reuse `STY-166`'s helper right after `ListsChangeSetRepository.open` in the three `'lists'`
+reuse `STY-175`'s helper right after `ListsChangeSetRepository.open` in the three `'lists'`
 write paths (`POST /families`, `PATCH /families/{familyId}`, `POST /tags`), which touch
 neither scratches nor assignments and lock `tenant_scopes('lists')` (disjoint from
 `tenant_scopes('access')`, so no lock cycle is introduced).
@@ -27,8 +27,8 @@ At commit `83759916`:
 
 | Area                                             | Measurement                                                                 | Verdict                                                                         |
 | ------------------------------------------------ | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `apps/api/src/roadmaps_api/services/families.py` | 2 write methods (`add_family`, `change_family`) open `'lists'` without lock | Add `STY-166`'s `memberships` `FOR SHARE` helper right after `change_sets.open` |
-| `apps/api/src/roadmaps_api/services/tags.py`     | 1 write method (`match_or_add_tag`) opens `'lists'` without lock            | Add `STY-166`'s `memberships` `FOR SHARE` helper right after `change_sets.open` |
+| `apps/api/src/roadmaps_api/services/families.py` | 2 write methods (`add_family`, `change_family`) open `'lists'` without lock | Add `STY-175`'s `memberships` `FOR SHARE` helper right after `change_sets.open` |
+| `apps/api/src/roadmaps_api/services/tags.py`     | 1 write method (`match_or_add_tag`) opens `'lists'` without lock            | Add `STY-175`'s `memberships` `FOR SHARE` helper right after `change_sets.open` |
 
 ## Acceptance criteria
 
@@ -48,6 +48,8 @@ entry or `'lists'` change set
 - **D1** (owner, 2026-12-10, `STY-166` grilling R1 #4a, with Opus): keep `'lists'` writes
   out of `STY-166` (they leave no orphan scratch or dormant assignment) and track the
   uniform `memberships` `FOR SHARE` guard here once `STY-166`'s helper exists.
+- **D2** (owner, 2026-12-12, sizing split): the helper moves with S3 to `STY-175`,
+  so this chore waits for the write guards, not just the definer.
 
 ## Out of scope
 

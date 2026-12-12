@@ -469,7 +469,7 @@ Compose"` phrasing. Local development and tests run the in-repo Python/FastAPI m
 - **Separate single-purpose retention purge entrypoints on a shared runner** (`STY-106`
   D15): each retention table has its own zero-argument console script
   (`roadmaps-purge-transactions`, `roadmaps-purge-sessions`, and
-  `roadmaps-purge-invitations` in `STY-110`) sharing a thin common runner module, reading
+  `roadmaps-purge-invitations` in `STY-174`) sharing a thin common runner module, reading
   `ROADMAPS_PURGE_DATABASE_URL` under `roadmaps_purge` and failing closed on unexpected
   `ROADMAPS_*` environment variables (with retention windows fixed in the definer
   functions).

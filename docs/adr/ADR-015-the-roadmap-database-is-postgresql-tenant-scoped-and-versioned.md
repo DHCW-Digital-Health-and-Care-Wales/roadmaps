@@ -86,7 +86,7 @@ sections below are authoritative where this summary and they differ._
 - **Scratch and merge**: saves read the saver's scratch and require its `scratchVersion`;
   parity `PUT /scratch` upserts a fresh `version`, Save deletes it, and `STY-166` adds
   cross-person deletion on ending membership, demoting off edit rights or unassigning via
-  `roadmaps_scratch_definer` under `FOR SHARE` access-change race guards; changes merge
+  `roadmaps_scratch_definer` under `STY-175`’s `FOR SHARE` access-change race guards; changes merge
   three-way against carried bases (_Editing_; _EPC-026_, _STY-143 to STY-150_, _STY-166
   amendments_).
 - **History**: each draft, list or access write is one idempotent change set raising its

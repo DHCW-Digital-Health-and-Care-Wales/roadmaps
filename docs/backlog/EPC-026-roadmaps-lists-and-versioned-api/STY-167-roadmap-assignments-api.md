@@ -1,67 +1,32 @@
-# STY-167: Roadmap assignments API — reading, assigning and unassigning Product Leads
+# STY-167: Assign and unassign roadmap leads
 
-- **Status**: Proposed — grilled across R1–R2 with Opus (D5–D11); selectable once
-  `STY-166` is Done
+- **Status**: Proposed
 - **Type**: Feature
 - **Area**: API + Infrastructure
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: STY-127 (hard, Done), STY-137 (hard, Done), STY-166 (hard)
+- **Depends on**: STY-110 (hard), STY-166 (hard), STY-175 (hard), STY-177 (hard)
 - **Binding ADRs**: ADR-015 §People, access and permissions, §History, §STY-127 and
   STY-128, §STY-166 amendments; ADR-017 §Errors, §The contract with the editor, §STY-116,
   §STY-130 and STY-132 amendments; ADR-019 §What members and assigned leads may do,
   §Enforcement, §STY-111 / STY-167 amendments
-- **Suggested model**: Opus — object-level authorisation (Admin vs assigned lead),
-  access-scope locking, retired-roadmap non-leakage and scratch cleanup
+- **Suggested model**: Opus — assignment eligibility and tenant isolation
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
-Adds the API endpoints for viewing and managing who is assigned to lead each roadmap under
-full `ADR-019` rules, leaving `GET /api/v1/tenants/{tenantSlug}/roadmaps` unchanged. Every
-tenant member can read active roadmap assignments (filtered to active `roadmaps:edit`
-members on active roadmaps, with display names) so the editor can show who leads each
-roadmap without leaking retired roadmaps or demoted leads. Holders of `assignments:manage`
-can assign any eligible `roadmaps:edit` member or unassign any assigned member on any
-active roadmap; assigned
-Product Leads can add eligible co-leads to their roadmaps and unassign themselves (even as
-the last lead), deleting the unassigned person's scratch atomically via `STY-166`.
+Tenant Admins manage leads, and assigned Product Leads can add co-leads or unassign
+themselves. Ending an assignment clears any scratch the person can no longer edit.
 
 ## Scope
 
-API routes, services and `RoadmapAssignmentRepository` read/end extensions (plus
-`RoadmapsRepository.lock_active`) under `apps/api/src/roadmaps_api/`, OpenAPI and
-`packages/api-types` regeneration, editor `api-error.ts` mapping
-(`assignment.not_eligible`), real-PostgreSQL integration, role-by-route matrix,
-cross-tenant sweep and concurrency tests, and updating
-`docs/analysis/identity-threat-model.md` (`TM-22` and `TM-45` with delivered test proofs,
-including proving a disabled active Product Lead appears in `assignments` /
-`assignableMembers` and behaves identically on `PUT`/`DELETE`). No editor screens
-(`STY-168`, `STY-169`).
+Reuse STY-110’s caller check and STY-177’s eligibility rule. Deliver bodyless PUT and DELETE, active-roadmap
+locking, convergent no-ops, replay, scratch cleanup and `assignment.not_eligible`
+mapping. Prove concurrency, disabled-lead write parity with STY-177’s reads and
+authorisation including self-DELETE. Update TM-22 and add the write evidence to
+STY-177’s TM-45 read proof. Regenerate OpenAPI and API types, cover route
+policy and isolation, and update the relevant threat-model evidence.
 
 ## Acceptance criteria
-
-### S1: Every tenant member reads active roadmap assignments without leaking retired roadmaps or demoted leads
-
-**Given** a tenant with active roadmaps, a retired roadmap, active Product Leads assigned
-to roadmaps, a former lead demoted to Viewer (retaining an assignment row per `ADR-019`),
-and an ended assignment
-**When** any active member (Admin, Product Lead or Viewer) calls the tenant-wide
-assignments read endpoint
-**Then** the response returns only active assignments on non-retired roadmaps whose
-assigned person holds an active membership with `roadmaps:edit` now, including each
-person's `id` and `displayName` (never email addresses)
-**And** retired roadmaps, ended assignments, demoted Viewers and ended members are omitted
-so no retirement or stale lead leaks; non-members receive `404`
-
-### S2: Callers who can assign receive server-computed eligible lead candidates
-
-**Given** a tenant with Admins (`roadmaps:edit-any`, no `roadmaps:edit`), Product Leads
-(`roadmaps:edit`) and Viewers (no permissions)
-**When** an Admin (`assignments:manage`) or a Product Lead holding `roadmaps:edit` reads
-eligible lead candidates
-**Then** the API returns only active members whose current role holds `roadmaps:edit`
-(never Viewers, Admins, ended members or disabled people if excluded per Q2), with `id`
-and `displayName` so the editor never hard-codes role names
 
 ### S3: Admins assign or unassign anyone; assigned Product Leads add co-leads and unassign themselves
 
@@ -90,7 +55,7 @@ and cross-tenant sweep)
   rules (Admins via `assignments:manage`, assigned Product Leads adding co-leads and
   self-unassigning), leave `GET /roadmaps` (`RoadmapResponse`) unchanged in favour of one
   tenant-wide assignments read returning display names and server-computed eligibility,
-  and run independently of `STY-111` (hard dependency on `STY-166` alone).
+  and run independently of `STY-111` (originally `STY-166` alone; see D12 for the split).
 - **D2** (owner, 2026-12-10, Prototype 2
   [members-and-assignments-ux-analysis](../../analysis/members-and-assignments-ux-analysis.md)
   Journey 3 grilling R2 #1 & R3 #1a; settles Q4): role changes leaving `roadmaps:edit`
@@ -197,6 +162,10 @@ and cross-tenant sweep)
   independent writes after role `PATCH` (`STY-169` D2) and handles partial failure
   (`members-and-assignments-ux-analysis` decision #3).
 
+- **D12** (owner, 2026-12-12, sizing split): `STY-177` takes S1–S2 and the shared
+  eligibility query. S3 stays here with both writes, after `STY-175`. Neither write
+  depends on `STY-111`.
+
 ## Starting point
 
 - Audited at `599040ed` (2026-12-11):
@@ -216,7 +185,7 @@ and cross-tenant sweep)
     and assignment writes raise the `'access'` revision rather than the roadmap's
     `revision` — why assignments stay out of `RoadmapResponse`.
   - `apps/api/tests/integration/test_authorisation.py` requires `CALL_SPECS` entries for
-    all three routes. `_expected_status` currently models only `TENANT_MEMBER` plus
+    PUT and DELETE here (GET in `STY-177`). `_expected_status` currently models only `TENANT_MEMBER` plus
     `edits_roadmap`, so add a clean `CallSpec` hook for per-role expectations on `DELETE`
     (where `product_lead` succeeds only on `self`) and keep matrix calls isolated/no-op so
     they do not remove `lead_a`'s assignment on `ROADMAP_A_ID` ahead of later matrix

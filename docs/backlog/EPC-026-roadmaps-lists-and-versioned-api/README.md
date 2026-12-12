@@ -2,9 +2,9 @@
 
 - **Status**: Active — `STY-115`–`STY-116`, `STY-127`–`STY-128`, `STY-130`–`STY-132`,
   `STY-135`–`STY-137`, `STY-140`–`STY-141`, `STY-143`–`STY-148`, `STY-153`, `STY-154`,
-  `CHO-076` and `CHO-077` done; `STY-166`, `STY-175`, `STY-177`, `STY-167` and
+  `STY-166`, `CHO-076` and `CHO-077` done; `STY-175`, `STY-177`, `STY-167` and
   `CHO-101` Proposed; `CHO-074` stays Placeholder
-- **Progress**: 20 of 24 terminal; next selectable: `STY-166` and `STY-177`.
+- **Progress**: 21 of 24 terminal; next selectable: `STY-175` and `STY-177`.
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -84,10 +84,10 @@ _Sheets-mode parity backend scope agreed with owner (2026-12-05, after consultin
    `POST /save-and-publish` + lock-checked `republishIfPublished` on `POST /save`
    (`STY-148`).
 
-_Post-parity `EPC-026` stories opened for access and assignments (`STY-166` `Proposed`
-2026-12-10; `STY-167` `Proposed` 2026-12-11):_
+_Post-parity `EPC-026` stories opened for access and assignments (`STY-166` opened
+2026-12-10, done 2026-12-12; `STY-167` `Proposed` 2026-12-11):_
 
-- **`STY-166` (cross-person scratch deletion; `Proposed`, D2–D7)**: dedicated
+- **`STY-166` (cross-person scratch deletion; done, D2–D7)**: dedicated
   no-login `roadmaps_scratch_definer` role (ten no-login roles in `bootstrap.sql`,
   `ADR-017` _STY-166 amendments_) with tenant-scoped (`TENANT_POLICY`) paired `SELECT` +
   `DELETE` RLS on `roadmap_scratches` and column-scoped `SELECT` excluding `payload`
@@ -159,7 +159,7 @@ authorisation and error-envelope contracts of
 | [STY-147](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-147-scratch-backed-save-api-conflict-contract-and-merge-proofs.md)                     | Transactional roadmap save service, TM-40 item-ID guard and PostgreSQL merge proofs      | API                  | `STY-153`, `STY-144`, `STY-146`    | ✅    |
 | [STY-154](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-154-post-roadmap-save-route-conflict-contract-and-authz.md)                            | POST roadmap save HTTP route, conflict wire contract, OpenAPI and authz                  | API + Infrastructure | `STY-147`                          | ✅    |
 | [STY-148](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-148-atomic-save-and-publish-and-republish-if-published-api.md)                         | Atomic save-and-publish and republish-if-published API                                   | API + Infrastructure | `STY-141`, `STY-154`               | ✅    |
-| [STY-166](STY-166-cross-person-scratch-deletion-and-access-change-race-guard.md)                                                                          | Delete scratches only where edit access has ended                                        | API                  | STY-127, STY-143, STY-153          |       |
+| [STY-166](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-166-cross-person-scratch-deletion-and-access-change-race-guard.md)                     | Delete scratches only where edit access has ended                                        | API                  | STY-127, STY-143, STY-153          | ✅    |
 | [STY-175](STY-175-guard-roadmap-writes-against-access-changes.md)                                                                                         | Guard roadmap writes against concurrent access changes                                   | API                  | STY-166                            |       |
 | [STY-177](STY-177-roadmap-assignments-and-candidates-read.md)                                                                                             | Read roadmap assignments and eligible leads                                              | API + Infrastructure | STY-127, STY-137                   |       |
 | [STY-167](STY-167-roadmap-assignments-api.md)                                                                                                             | Assign and unassign roadmap leads                                                        | API + Infrastructure | STY-110, STY-166, STY-175, STY-177 |       |

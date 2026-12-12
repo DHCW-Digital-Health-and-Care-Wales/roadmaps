@@ -143,7 +143,10 @@ What agents delivering or reviewing this epic's stories need, beside
   `RoadmapScratchesRepository` with the caller's tenant and person, in a session whose
   `session_info` carries both; owner-only row-level security answers any other with
   `42501`, and no policy lets `roadmaps_app` reach another person's scratch, a Tenant
-  Admin's session included.
+  Admin's session included. Only `roadmaps_scratch_definer`'s routines delete another
+  person's scratches (`STY-166`), and its policies on `roadmap_scratches` match
+  `app.tenant_id`, so a routine running without a tenant, as an expiry job would, needs a
+  policy of its own.
 - **A scratch's 2 MiB bound covers `jsonb::text` spacing alone** (`STY-143` D4):
   `roadmaps_api/scratch_payload.py` (`STY-153`) refuses with a `422` what the database
   would refuse as a `500`: a dump past 2 MiB, measured by `jsonb_text_bytes` (equal to

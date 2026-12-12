@@ -40,5 +40,5 @@ orphan scratch row behind
 ## Decisions
 
 - **D1** (owner, 2026-12-12, sizing split): Takes S3 verbatim from
-  [STY-166](STY-166-cross-person-scratch-deletion-and-access-change-race-guard.md#decisions).
+  [STY-166](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-166-cross-person-scratch-deletion-and-access-change-race-guard.md#decisions).
   Its D4–D6 govern this scope.

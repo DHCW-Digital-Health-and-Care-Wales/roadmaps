@@ -11,10 +11,11 @@
 -- It grants a non-superuser runner roadmaps_owner with SET and without INHERIT, which
 -- `ALTER DATABASE … OWNER TO` needs, so that runner's credential is the owner's. It
 -- grants each dedicated definer owner role (roadmaps_auth_definer,
--- roadmaps_history_definer, roadmaps_platform_definer) to roadmaps_owner with SET and
--- without INHERIT so migrations can transfer routine ownership without ever giving a
--- runtime caller role access to them. It stops, naming what it found, on a state it did
--- not make or cannot correct, and the transaction then changes nothing.
+-- roadmaps_history_definer, roadmaps_platform_definer, roadmaps_scratch_definer) to
+-- roadmaps_owner with SET and without INHERIT so migrations can transfer routine
+-- ownership without ever giving a runtime caller role access to them. It stops, naming
+-- what it found, on a state it did not make or cannot correct, and the transaction then
+-- changes nothing.
 
 -- The cluster's roles, shared by every database on it.
 DO $roles$
@@ -34,7 +35,8 @@ DECLARE
     definer_roles CONSTANT text[] := ARRAY[
         'roadmaps_auth_definer',
         'roadmaps_history_definer',
-        'roadmaps_platform_definer'
+        'roadmaps_platform_definer',
+        'roadmaps_scratch_definer'
     ];
     definer_role_oids regrole[];
     inert_roles CONSTANT text[] := array_remove(caller_roles, 'roadmaps_migrator') || definer_roles;
@@ -205,7 +207,8 @@ BEGIN
     END IF;
 
     -- Non-routine objects in public must be owned by roadmaps_owner; routines may be owned
-    -- by roadmaps_owner or one of the three dedicated definer owner roles (STY-103 D6).
+    -- by roadmaps_owner or one of the four dedicated definer owner roles (STY-103 D6,
+    -- STY-166 D2).
     SELECT string_agg(format('%s (owned by %s)', object, owner::regrole), ', ') INTO found
     FROM (
         SELECT format('relation %s', oid::regclass), relowner, false AS is_routine
@@ -241,7 +244,8 @@ BEGIN
             AND owner = ANY (ARRAY[
                 'roadmaps_auth_definer'::regrole,
                 'roadmaps_history_definer'::regrole,
-                'roadmaps_platform_definer'::regrole
+                'roadmaps_platform_definer'::regrole,
+                'roadmaps_scratch_definer'::regrole
             ])
         );
     IF found IS NOT NULL THEN
@@ -257,7 +261,8 @@ BEGIN
         'roadmaps_site_reader',
         'roadmaps_auth_definer',
         'roadmaps_history_definer',
-        'roadmaps_platform_definer'
+        'roadmaps_platform_definer',
+        'roadmaps_scratch_definer'
     ] LOOP
         IF has_database_privilege(role_name, current_database(), 'CREATE') THEN
             RAISE EXCEPTION 'bootstrap: % holds CREATE on database', role_name;
@@ -287,5 +292,7 @@ ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 SET ROLE roadmaps_history_definer;
 ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 SET ROLE roadmaps_platform_definer;
+ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+SET ROLE roadmaps_scratch_definer;
 ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 RESET ROLE;

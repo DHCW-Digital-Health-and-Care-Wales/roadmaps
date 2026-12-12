@@ -28,6 +28,7 @@ from roadmaps_api.roles import (
     PLATFORM_DEFINER_ROLE,
     PLATFORM_ROLE,
     PURGE_ROLE,
+    SCRATCH_DEFINER_ROLE,
     SITE_READER_ROLE,
     bootstrap_sql,
 )
@@ -95,8 +96,17 @@ class Throwaway:
         return f"{self.prefix}_platform_definer"
 
     @property
+    def scratch_definer(self) -> str:
+        return f"{self.prefix}_scratch_definer"
+
+    @property
     def definers(self) -> tuple[str, ...]:
-        return (self.auth_definer, self.history_definer, self.platform_definer)
+        return (
+            self.auth_definer,
+            self.history_definer,
+            self.platform_definer,
+            self.scratch_definer,
+        )
 
     @property
     def all_roles(self) -> tuple[str, ...]:
@@ -119,6 +129,7 @@ class Throwaway:
         # rewritten by `roadmaps_platform`.
         replacements = (
             (PLATFORM_DEFINER_ROLE, self.platform_definer),
+            (SCRATCH_DEFINER_ROLE, self.scratch_definer),
             (HISTORY_DEFINER_ROLE, self.history_definer),
             (AUTH_DEFINER_ROLE, self.auth_definer),
             (MIGRATION_ROLE, self.migrator),
@@ -476,6 +487,12 @@ REFUSALS = {
         before=None,
         after="GRANT CREATE ON DATABASE {database} TO {p}_platform_definer",
         message="{p}_platform_definer holds CREATE on database",
+    ),
+    "the scratch definer holding CREATE on schema public": Refusal(
+        superuser=True,
+        before=None,
+        after="GRANT CREATE ON SCHEMA public TO {p}_scratch_definer",
+        message="{p}_scratch_definer holds CREATE on schema public",
     ),
 }
 

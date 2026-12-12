@@ -24,6 +24,11 @@ export function membersKeysFor(tenantSlug: string) {
 
 export type MembersKeys = ReturnType<typeof membersKeysFor>
 
+/** The mutation key all of a tenant's member and invitation writes share (STY-113 D11). */
+export function membersWriteKey(tenantSlug: string) {
+  return ["members-write", tenantSlug] as const
+}
+
 /** `membersKeysFor(tenantSlug)`, the same while the tenant stays the same. */
 export function useMembersKeys(tenantSlug: string): MembersKeys {
   return useMemo(() => membersKeysFor(tenantSlug), [tenantSlug])

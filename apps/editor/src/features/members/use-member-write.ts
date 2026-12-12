@@ -3,8 +3,16 @@ import { useEffect, useState } from "react"
 
 import type { TenantMembership } from "@/domain/auth/api-session"
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
-import type { Invitation, MemberRole } from "@/domain/members/invitation"
-import type { Member } from "@/domain/members/member"
+import type {
+  Invitation,
+  MemberRole,
+  RevokeOutcome,
+} from "@/domain/members/invitation"
+import type {
+  Member,
+  RemovalOutcome,
+  RoleChangeOutcome,
+} from "@/domain/members/member"
 import { roleChangeWarnings } from "@/domain/members/member-changes"
 import type { MembersRepository } from "@/domain/members/members-repository"
 import { useApiAuth } from "@/features/auth/use-api-auth"
@@ -15,9 +23,10 @@ import {
   useWriteStart,
   type WriteStart,
 } from "@/features/roadmaps/write-hold/write-hold-context"
-import { isAppError } from "@/lib/errors"
+import { isAppError, type AppErrorKind } from "@/lib/errors"
 
 import {
+  membersWriteKey,
   useManagementRefusal,
   useMembersKeys,
   type MembersKeys,
@@ -57,7 +66,7 @@ export type MemberNotice =
       readonly self: boolean
     }
   | { readonly kind: "removed" | "memberGone"; readonly name: string }
-  | { readonly kind: "unconfirmed" | "refresh" }
+  | { readonly kind: "unconfirmed" | "refresh" | "roleUnconfirmed" }
 
 /**
  * Why the open panel or question stays open: the write failed, the session ended under
@@ -83,12 +92,20 @@ interface Bound {
   readonly self: boolean
 }
 
+interface Variables {
+  readonly change: MemberChange
+  readonly bound: Bound
+  /** Hears what the change came to. */
+  readonly then: ((result: MemberChangeResult) => void) | undefined
+}
+
 /**
  * One tenant's member and invitation changes (STY-113 S3), one at a time. Each binds its
  * repository, keys, tenant and write start when it begins (D11), settles through the
  * adapter's replay, off the write hold, and refreshes what it changed (D15). A change to
  * the signed-in person's own access checks the session first, so the page follows what
- * they now hold before it reads again (D8, D14, D20).
+ * they now hold before it reads again (D8, D14, D20). A notice naming an invitee shows
+ * only while the person may still manage members and is connected.
  */
 export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
   const { tenantSlug } = tenant
@@ -99,38 +116,44 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
   const start = useWriteStart()
   const auth = useApiAuth()
   const heldState = useHeldState()
-  const personId = heldApiSessionOf(useAuth().state)?.personId
+  const { state } = useAuth()
+  const personId = heldApiSessionOf(state)?.personId
+  const connected = state.status === "connected"
   const [notice, setNotice] = useState<{
     readonly tenantSlug: string
     readonly notice: MemberNotice
   } | null>(null)
 
   const { mutate, isPending, data, reset } = useMutation({
-    mutationKey: ["members-write", tenantSlug],
+    mutationKey: membersWriteKey(tenantSlug),
     // An offline send must settle through the adapter, not lock the panel in a queue.
     networkMode: "always",
-    mutationFn: async ({
-      change,
-      bound,
-    }: {
-      change: MemberChange
-      bound: Bound
-    }): Promise<MemberChangeResult> => {
+    // The change names members and invitees: keep none of it once the page lets go.
+    gcTime: 0,
+    mutationFn: async ({ change, bound }: Variables) => {
+      let handle: () => Promise<MemberChangeResult>
       try {
-        return await apply(change, bound)
+        handle = await send(change, bound)
       } catch (error) {
         if (!isAppError(error)) throw error
-        return await refused(change, bound, error.kind)
+        handle = () => refused(change, bound, error.kind)
       }
+      // A write let go (a sign-out, another person, the tenant gone) handles nothing.
+      return bound.scope.letGo() ? {} : await handle()
     },
-    onSuccess: (result, { bound }) => {
-      if (!bound.scope.letGo() && result.notice)
+    // On the mutation, not the call: a change still settles when losing permission
+    // mid-write resets this hook, so its notice can still take focus.
+    onSuccess: (result, { bound, then }) => {
+      if (bound.scope.letGo()) return
+      if (result.notice)
         setNotice({ tenantSlug: bound.tenantSlug, notice: result.notice })
+      then?.(result)
     },
   })
   // Reset on unmount and whenever permission changes, so an old problem never returns.
   useEffect(() => reset, [reset, allowed])
 
+  /** Reads `queryKeys` again, unless a check since the answer let the tenant go. */
   function refetch(bound: Bound, ...queryKeys: (readonly unknown[])[]) {
     if (bound.scope.letGo()) return
     for (const queryKey of queryKeys)
@@ -144,8 +167,9 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
     refetch(bound, invitations.queryKey)
   }
 
-  /** The signed-in person's membership of the bound tenant, as the session now says. */
-  function ownMembership(bound: Bound) {
+  /** Checks the session; then the person's membership of the bound tenant, if any. */
+  async function checkOwnMembership(bound: Bound) {
+    await auth.refreshSession()
     return heldApiSessionOf(auth.getSnapshot())?.memberships.find(
       (membership) => membership.tenantSlug === bound.tenantSlug,
     )
@@ -158,148 +182,168 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
    * failed.
    */
   async function settleOwnRole(bound: Bound, member: Member | null) {
-    await auth.refreshSession()
+    const own = await checkOwnMembership(bound)
     if (bound.scope.letGo()) return
     void client.invalidateQueries({
       queryKey: roadmapKeysFor(bound.tenantSlug).list(),
     })
     const manages =
       member === null
-        ? ownMembership(bound)?.permissions.includes("members:manage")
+        ? own?.permissions.includes("members:manage")
         : member.management !== null
     if (manages === false) refuse(bound.keys)
     else refetch(bound, bound.keys.list())
   }
 
   /**
-   * After the person's own removal may have landed: checks the session, and whether the
-   * tab is to leave the tenant, which then confirms it (D14) rather than reading again.
+   * After the person's own removal may have landed: notes the leave, checks the session,
+   * and says whether the tab is to leave the tenant, which then confirms it (D14). One
+   * the API `answered` stays noted when the check fails or is overtaken, so whichever
+   * check drops the tenant confirms the leave; the Admin lists go meanwhile (D15).
    */
-  async function leftOnCheck(bound: Bound): Promise<boolean> {
-    const callOff = heldState.leave(bound.tenantSlug, bound.organisation)
-    await auth.refreshSession()
-    if (!ownMembership(bound)) return true
-    callOff()
+  async function leftOnCheck(
+    bound: Bound,
+    answered: boolean,
+  ): Promise<boolean> {
+    const callOff = heldState.noteLeaving(bound.tenantSlug, bound.organisation)
+    if (!(await checkOwnMembership(bound))) return true
+    if (!answered) callOff()
+    else if (!bound.scope.letGo()) refuse(bound.keys)
     return false
   }
 
-  async function apply(
+  /** Sends `change`, returning how to handle its answer. */
+  async function send(
     change: MemberChange,
     bound: Bound,
-  ): Promise<MemberChangeResult> {
-    const { repository, keys } = bound
+  ): Promise<() => Promise<MemberChangeResult>> {
+    const { repository } = bound
     switch (change.kind) {
       case "revoke": {
-        const { invitation } = change
-        const { status } = await repository.revokeInvitation(invitation.id)
-        await refetchInvitations(bound)
-        if (status === "notPending") refetch(bound, keys.list())
-        const kind =
-          status === "revoked"
-            ? invitation.status === "expired"
-              ? "dismissed"
-              : "revoked"
-            : status
-        return {
-          notice:
-            kind === "unconfirmed"
-              ? { kind }
-              : { kind, email: invitation.email },
-        }
+        const outcome = await repository.revokeInvitation(change.invitation.id)
+        return () => revoked(change.invitation, outcome.status, bound)
       }
       case "role": {
-        const { member, role, from } = change
         const outcome = await repository.changeMemberRole(
-          member.personId,
-          role.id,
+          change.member.personId,
+          change.role.id,
         )
-        switch (outcome.status) {
-          case "lastAdmin":
-            refetch(bound, keys.list())
-            return { problem: "lastAdmin" }
-          case "roleMissing":
-            refetch(bound, keys.roles())
-            return { problem: "roleMissing" }
-          case "unconfirmed":
-            if (bound.self) await settleOwnRole(bound, null)
-            refetch(bound, keys.list(), keys.invitations())
-            return { notice: { kind: "unconfirmed" } }
-          case "changed":
-            if (bound.self) await settleOwnRole(bound, outcome.member)
-            else {
-              refetch(bound, keys.list())
-              if (
-                from &&
-                roleChangeWarnings(from.permissions, role.permissions)
-                  .revokesInvitations
-              )
-                await refetchInvitations(bound)
-            }
-            return {
-              notice: {
-                kind: "roleChanged",
-                name: member.displayName,
-                role,
-                self: bound.self,
-              },
-            }
-        }
-        break
+        return () => roleChanged(change, outcome, bound)
       }
       case "remove": {
-        const { member } = change
-        const { status } = await repository.removeMember(member.personId)
-        if (status === "lastAdmin") {
-          refetch(bound, keys.list())
-          return { problem: "lastAdmin" }
-        }
-        if (bound.self && (await leftOnCheck(bound))) return {}
-        refetch(bound, keys.list(), keys.invitations())
-        return {
-          notice:
-            status === "unconfirmed"
-              ? { kind: "unconfirmed" }
-              : bound.self
-                ? // The session check failed: the removal itself was answered.
-                  { kind: "refresh" }
-                : { kind: "removed", name: member.displayName },
-        }
+        const outcome = await repository.removeMember(change.member.personId)
+        return () => removed(change.member, outcome.status, bound)
       }
     }
   }
 
+  async function revoked(
+    invitation: Invitation,
+    status: RevokeOutcome["status"],
+    bound: Bound,
+  ): Promise<MemberChangeResult> {
+    await refetchInvitations(bound)
+    if (status === "notPending") refetch(bound, bound.keys.list())
+    if (status === "unconfirmed") return { notice: { kind: status } }
+    const kind =
+      status === "notPending"
+        ? status
+        : invitation.status === "expired"
+          ? "dismissed"
+          : "revoked"
+    return { notice: { kind, email: invitation.email } }
+  }
+
+  async function roleChanged(
+    { member, role, from }: Extract<MemberChange, { kind: "role" }>,
+    outcome: RoleChangeOutcome,
+    bound: Bound,
+  ): Promise<MemberChangeResult> {
+    const { keys } = bound
+    switch (outcome.status) {
+      case "lastAdmin":
+        refetch(bound, keys.list())
+        return { problem: "lastAdmin" }
+      case "roleMissing":
+        refetch(bound, keys.roles())
+        return { problem: "roleMissing" }
+      case "unconfirmed":
+        if (bound.self) await settleOwnRole(bound, null)
+        refetch(bound, keys.list(), keys.invitations())
+        return { notice: { kind: "unconfirmed" } }
+      case "changed":
+        if (bound.self) await settleOwnRole(bound, outcome.member)
+        else {
+          refetch(bound, keys.list())
+          if (
+            from &&
+            roleChangeWarnings(from.permissions, role.permissions)
+              .revokesInvitations
+          )
+            await refetchInvitations(bound)
+        }
+        return {
+          notice: {
+            kind: "roleChanged",
+            name: member.displayName,
+            role,
+            self: bound.self,
+          },
+        }
+    }
+  }
+
+  async function removed(
+    member: Member,
+    status: RemovalOutcome["status"],
+    bound: Bound,
+  ): Promise<MemberChangeResult> {
+    const { keys } = bound
+    if (status === "lastAdmin") {
+      refetch(bound, keys.list())
+      return { problem: "lastAdmin" }
+    }
+    if (bound.self) {
+      if (await leftOnCheck(bound, status === "removed")) return {}
+      if (status === "removed") return { notice: { kind: "refresh" } }
+    }
+    refetch(bound, keys.list(), keys.invitations())
+    return {
+      notice:
+        status === "unconfirmed"
+          ? { kind: "unconfirmed" }
+          : { kind: "removed", name: member.displayName },
+    }
+  }
+
   /**
-   * A change the API refused for access: a retry of the person's own change after it
-   * landed, or another Admin's change first, completes once the session shows it (D8,
-   * D20); a refusal for permission forgets the Admin lists (D15); and another member or
-   * invitation already gone says so and reads again. The session ending under a write
-   * keeps its panel open to try again.
+   * A change the API refused. A retry of the person's own change after it landed, or a
+   * change refused because another Admin's came first, completes once the session shows
+   * it (D8, D20); a refusal for permission forgets the Admin lists (D15); and another
+   * member or invitation already gone says so and reads again. The session ending under
+   * a write keeps its panel open to try again; a Dismiss, which has none, says so on the
+   * page.
    */
   async function refused(
     change: MemberChange,
     bound: Bound,
-    kind: string,
+    kind: AppErrorKind,
   ): Promise<MemberChangeResult> {
     const { keys } = bound
-    if (kind === "unauthenticated") return { problem: "interrupted" }
     if (kind !== "forbidden" && kind !== "not-found") {
       if (change.kind === "revoke" && change.invitation.status === "expired")
         return {
           notice: { kind: "dismissFailed", email: change.invitation.email },
         }
-      return { problem: "failed" }
+      return { problem: kind === "unauthenticated" ? "interrupted" : "failed" }
     }
     if (bound.self && change.kind === "remove") {
-      if (await leftOnCheck(bound)) return {}
-      if (kind === "not-found") {
-        refetch(bound, keys.list(), keys.invitations())
-        return { notice: { kind: "refresh" } }
-      }
-    }
-    if (bound.self && change.kind === "role") {
-      await auth.refreshSession()
-      const now = ownMembership(bound)
-      if (now?.role.id === change.role.id) {
+      if (await leftOnCheck(bound, kind === "not-found")) return {}
+      if (kind === "not-found") return { notice: { kind: "refresh" } }
+    } else if (bound.self && change.kind === "role") {
+      const own = await checkOwnMembership(bound)
+      if (!own || bound.scope.letGo()) return {}
+      if (own.role.id === change.role.id) {
         await settleOwnRole(bound, null)
         return {
           notice: {
@@ -310,11 +354,16 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
           },
         }
       }
+      if (kind === "forbidden") refuse(keys)
+      else refetch(bound, keys.list(), keys.invitations())
+      return { notice: { kind: "roleUnconfirmed" } }
     }
     if (kind === "forbidden") {
       if (!bound.scope.letGo()) refuse(keys)
       return {}
     }
+    // Another Admin's change may have ended the person's own membership (D20).
+    if (!(await checkOwnMembership(bound)) || bound.scope.letGo()) return {}
     refetch(bound, keys.list(), keys.invitations())
     return {
       notice:
@@ -324,7 +373,11 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
     }
   }
 
-  const shown = notice?.tenantSlug === tenantSlug ? notice.notice : null
+  const shown =
+    notice?.tenantSlug === tenantSlug &&
+    (!("email" in notice.notice) || (allowed && connected))
+      ? notice.notice
+      : null
   return {
     /** Starts `change`; `then` hears what it came to, while the page still shows. */
     submit: (
@@ -335,24 +388,18 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
       setNotice(null)
       const self =
         change.kind !== "revoke" && change.member.personId === personId
-      mutate(
-        {
-          change,
-          bound: {
-            tenantSlug,
-            organisation: tenant.name,
-            keys,
-            repository,
-            scope: start(),
-            self,
-          },
+      mutate({
+        change,
+        bound: {
+          tenantSlug,
+          organisation: tenant.name,
+          keys,
+          repository,
+          scope: start(),
+          self,
         },
-        {
-          onSuccess: (result) => {
-            then?.(result)
-          },
-        },
-      )
+        then,
+      })
     },
     busy: isPending,
     problem: data?.problem,

@@ -62,6 +62,7 @@ function MemberDirectory({ tenant }: { tenant: TenantMembership }) {
     members: members.data,
     roles: lists.roles,
     allowed,
+    connected,
     personId: session?.personId,
   })
   const controls = useInvitationControls({

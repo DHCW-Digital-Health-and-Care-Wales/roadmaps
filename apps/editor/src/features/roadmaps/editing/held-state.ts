@@ -65,7 +65,7 @@ export interface HeldState {
    * session check no longer lists it, confirms what they did rather than telling them
    * news (STY-113 D14). Call the result to treat a removal as news again.
    */
-  readonly leave: (
+  readonly noteLeaving: (
     tenantSlug: string,
     organisation: LocalisedText,
   ) => () => void
@@ -117,7 +117,7 @@ export function createHeldState({
         update({ tenants: new Set([...tenants, tenantSlug]) })
       }
     },
-    leave(tenantSlug, organisation) {
+    noteLeaving(tenantSlug, organisation) {
       const left = { tenantSlug, organisation }
       leaving = left
       return () => {

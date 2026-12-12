@@ -56,20 +56,23 @@ function lookOf(notice: Notice): Look {
 
 /**
  * Interrupts (`alert`) only with news the user didn't cause and nothing else announces: a
- * failure. A closed popup was the user's own doing, and a confirmation is announced by the
- * connection status (visible to no one), so those are notes.
+ * failure. A closed popup was the user's own doing, and a disconnect's confirmation is
+ * announced by the connection status (visible to no one), so those are notes. Leaving an
+ * organisation leaves the connection as it was, so its confirmation is a polite status.
  */
-function announces(notice: Notice): boolean {
-  return notice.kind !== "confirmed" && notice.code !== "popup-closed"
+function roleOf(notice: Notice): "alert" | "status" | "note" {
+  if (notice.kind === "confirmed")
+    return notice.code === "left" ? "status" : "note"
+  return notice.code === "popup-closed" ? "note" : "alert"
 }
 
 /**
  * The outcome of connecting, disconnecting (signing out, in API mode) or staying
  * connected, at the top of the page in view, whichever page started it (no toasts: DHCW
  * has none). A failure, or another person's sign-in ending this tab's session, stays until
- * the next attempt, the session's end or a dismissal. A confirmation, of a disconnect only
- * (a connect shows itself, STY-056 D3), clears itself after a short dwell, paused while it
- * is hovered or holds focus, and on the next page.
+ * the next attempt, the session's end or a dismissal. A confirmation, of a disconnect or
+ * of leaving an organisation (a connect shows itself, STY-056 D3), clears itself after a
+ * short dwell, paused while it is hovered or holds focus.
  */
 export function AuthNotice({ className }: { className?: string }) {
   const { notice, version, dismiss } = useAuthNoticeValue()
@@ -102,7 +105,7 @@ function NoticeCallout({ notice, onDismiss, className }: NoticeCalloutProps) {
 
   return (
     <DismissibleNotice
-      role={announces(notice) ? "alert" : "note"}
+      role={roleOf(notice)}
       variant={variant}
       Icon={Icon}
       title={title}

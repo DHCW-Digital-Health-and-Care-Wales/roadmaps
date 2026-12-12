@@ -10,7 +10,11 @@ import { useAuth } from "@/features/auth/use-auth"
 import { useWriteStart } from "@/features/roadmaps/write-hold/write-hold-context"
 import { isAppError } from "@/lib/errors"
 
-import { useManagementRefusal, useMembersKeys } from "./members-queries"
+import {
+  membersWriteKey,
+  useManagementRefusal,
+  useMembersKeys,
+} from "./members-queries"
 import { useMembersRepository } from "./members-repository-context"
 
 type Request = { create: NewInvitation } | { reissue: string }
@@ -33,7 +37,7 @@ export function useInvitationWrite(tenantSlug: string, allowed: boolean) {
   } | null>(null)
   if (result && (!allowed || result.tenantSlug !== tenantSlug)) setResult(null)
   const { mutate, isPending, data, error, reset } = useMutation({
-    mutationKey: ["members-write", tenantSlug],
+    mutationKey: membersWriteKey(tenantSlug),
     gcTime: 0,
     // An offline send must settle through the adapter, not lock the dialog in a queue.
     networkMode: "always",

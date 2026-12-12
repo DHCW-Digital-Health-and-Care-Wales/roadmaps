@@ -342,12 +342,22 @@ links` in `RoadmapNavigation`, zero Sheets-mode change). Make `STY-112` a hard
 - Once a change settles, focus moves to its outcome notice above the directory (a
   polite status for a success, an alert otherwise) rather than back to the row, which
   may have gone.
-- A Dismiss that fails reports on the page, since it opens no question. A `403
-authz.forbidden` on any member write forgets the Admin lists and checks the session,
-  as a refused read does.
+- A Dismiss that fails, the session's end included, reports on the page, since it opens
+  no question. A `403 authz.forbidden` on any member write forgets the Admin lists and
+  checks the session, as a refused read does.
 - After a lost answer to the person's own role change, a `404` or `403` completes
-  cleanly when the refreshed session shows the new role; otherwise the Admin lists go
-  and the page asks for a refresh.
+  cleanly when the refreshed session shows the new role. Otherwise the page says it
+  couldn't confirm the change and asks for a refresh, forgetting the Admin lists on a
+  `403`.
+- A `404` for another member or invitation checks the session first, so a removal of
+  the person themselves meanwhile (D20) says nothing of the other member.
+- An answered self-removal whose session check fails forgets the Admin lists at once
+  and keeps the leave noted, so whichever later check drops the tenant confirms it.
+- `Manage member` follows the member as the directory now lists them, keeping the role
+  chosen, so another Admin's change meanwhile updates its warnings. Like the directory,
+  it hides emails and last sign-in while the session is expired, and an expired session
+  closes the Revoke question. A notice naming an invitee shows only while the person
+  may manage members and is connected.
 - API mode alone changes. The API, the shared data format, Google access and Sheets
   writes are unchanged.
 
@@ -358,10 +368,12 @@ authz.forbidden` on any member write forgets the Admin lists and checks the sess
   permissions and `management.disabled`. STY-169 D3 can add assignment counts to the
   warnings `ManageMemberPanel` renders, and insert its column before `Last sign-in` in
   `MemberList`, whose `Actions` column stays last.
-- `useMemberWrite` (`features/members/use-member-write.ts`) runs every member and
-  invitation change under `["members-write", tenantSlug]` and returns a notice or a
-  problem. STY-114 can submit its review's removals and role changes through it.
-- `HeldState.leave(tenantSlug, organisation)` marks the next discard of that tenant as
+- `useMemberWrite` (`features/members/use-member-write.ts`) runs role changes, removals
+  and revocations; `useInvitationWrite` still creates and reissues. Both share
+  `membersWriteKey(tenantSlug)`, so one write runs at a time. Each returns a notice or a
+  problem. STY-114 can submit its review's removals and role changes through
+  `useMemberWrite`.
+- `HeldState.noteLeaving(tenantSlug, organisation)` marks the next discard of that tenant as
   the person leaving, which `AuthNotice` confirms as `"You left <Organisation>."`. A
   self-demotion re-reads the roadmap list alone and leaves item caches for STY-181's
   mid-edit recovery.
@@ -398,3 +410,14 @@ authz.forbidden` on any member write forgets the Admin lists and checks the sess
   dark and returns focus to its row. The Welsh panel, warnings and question reflow at
   375px. Loading, empty, failed and expired states remain covered by STY-178 and
   STY-179's specs and the page tests.
+- **Review round 1.** Each fix began with a failing test:
+  - Focus after a self-demotion: a hook test went red when losing permission
+    mid-write dropped the change's settling; a page test now holds focus on the notice.
+  - A late answer after a sign-out: tests caught it cancelling a fresh read and marking
+    a leave.
+  - Refused own-role changes, a not-found while the person was removed meanwhile, and a
+    Dismiss under an ended session each went red until handled.
+  - Email-bearing notices outliving permission, and the mutation cache keeping emails
+    after unmount, were held red first.
+  - Page tests caught a stale role in an open panel, emails kept through expiry, and
+    the leave confirmation rendered as a note rather than a status.

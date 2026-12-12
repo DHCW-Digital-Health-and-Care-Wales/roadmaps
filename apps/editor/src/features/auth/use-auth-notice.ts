@@ -199,7 +199,8 @@ export function useAuthNoticeValue(): AuthNoticeValue {
  * long as the state that carries it; a confirmation at most until the next change of state
  * or the page after the one it moved to (`AuthNotice` also clears it after a dwell,
  * `useNoticeDwell`): a sign-out moves the tab to sign-in, and still says so there (STY-109
- * D17). An API tab's discard of its organisation lasts until dismissed or the next notice.
+ * D17). An API tab's discard of its organisation lasts until dismissed or the next notice;
+ * when the person left it themselves, it is a confirmation, with the dwell (STY-113 D14).
  * Dismissing hides a notice until the state changes again. Call it once, from the root
  * route, which provides it (`AuthNoticeContext`): a second call would keep its own
  * dismissals. Read it elsewhere with `useAuthNoticeValue`.

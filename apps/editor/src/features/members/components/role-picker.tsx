@@ -56,7 +56,8 @@ export function RolePicker({
               key={role.id}
               className={cn(
                 "flex items-start gap-3 rounded-sm border-2 border-border p-3 has-checked:border-primary has-focus-visible:focus-ring",
-                guarded ? "cursor-not-allowed" : "cursor-pointer",
+                // Guarded, it reads as unavailable, beside the reason it names.
+                guarded ? "cursor-not-allowed opacity-60" : "cursor-pointer",
               )}
             >
               <input

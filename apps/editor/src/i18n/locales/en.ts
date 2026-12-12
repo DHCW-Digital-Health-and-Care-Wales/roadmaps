@@ -560,6 +560,8 @@ export const en = {
       removeHintSelf:
         "Ends your access to <organisation /> straight away. Past roadmap history stays.",
       remove: "Remove member",
+      /** While the roles load, for assistive technology. */
+      rolesLoading: "Loading roles…",
       soleAdmin: {
         titleSelf: "You're the only Admin",
         title: "{{name}} is the only Admin",
@@ -585,8 +587,6 @@ export const en = {
           "Pending invitations you sent will be revoked, and you'll no longer be able to manage members.",
       },
       failed: "We couldn't change the role. Try again.",
-      removeFailed: "We couldn't remove the member. Try again.",
-      revokeFailed: "We couldn't revoke the invitation. Try again.",
       roleMissing: "That role is no longer available. Choose another role.",
       interrupted:
         "Your session ended before we could save the change. Try again.",
@@ -603,6 +603,7 @@ export const en = {
       discards_other:
         "Your unpublished changes to {{count, number}} roadmaps in this tab will be discarded.",
       confirmSelf: "Leave organisation",
+      failed: "We couldn't remove the member. Try again.",
     },
     revoke: {
       /** On an active pending invitation's row, before its email for assistive technology. */
@@ -613,6 +614,7 @@ export const en = {
       description:
         "The one-time link sent to {{email}} will stop working straight away. You can invite them again at any time.",
       confirm: "Revoke invitation",
+      failed: "We couldn't revoke the invitation. Try again.",
     },
     /** Another Admin's change left this member the only one meanwhile (1C2). */
     lastAdmin: {
@@ -628,6 +630,9 @@ export const en = {
       invitationGone: "The invitation for {{email}} has already gone.",
       roleChanged: "{{name}} is now {{role}}.",
       roleChangedSelf: "Your role is now {{role}}.",
+      /** A change to the person's own role that the session couldn't confirm (D8). */
+      roleUnconfirmed:
+        "We couldn't confirm your role change. Refresh the page to continue.",
       removed: "Removed {{name}} from <organisation />.",
       memberGone: "{{name}} is no longer a member of <organisation />.",
       unconfirmed:

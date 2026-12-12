@@ -70,7 +70,8 @@ function NoticeText({
         { name: notice.name, role: roleName(notice.role, t) },
       )
     case "unconfirmed":
-      return t("members.notice.unconfirmed")
+    case "roleUnconfirmed":
+      return t(`members.notice.${notice.kind}`)
     case "refresh":
       return <Trans i18nKey="members.notice.refresh" components={components} />
     case "removed":

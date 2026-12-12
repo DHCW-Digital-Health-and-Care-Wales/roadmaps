@@ -188,7 +188,7 @@ describe("createHeldState (STY-109 D10, D14, D17)", () => {
       const { held } = setup({ changed })
       const organisation = { en: "DHCW", cy: "IGDC" }
 
-      held.leave("dhcw", organisation)
+      held.noteLeaving("dhcw", organisation)
       held.discard("tenant-removed", "dhcw")
 
       expect(held.getSnapshot().notice).toEqual({
@@ -202,7 +202,7 @@ describe("createHeldState (STY-109 D10, D14, D17)", () => {
 
   it("treats a removal as news once leaving is called off, or for another tenant", () => {
     const { held } = setup()
-    const callOff = held.leave("dhcw", { en: "DHCW", cy: "IGDC" })
+    const callOff = held.noteLeaving("dhcw", { en: "DHCW", cy: "IGDC" })
 
     held.discard("tenant-removed", "cwm-aur")
     expect(held.getSnapshot().notice).toMatchObject({

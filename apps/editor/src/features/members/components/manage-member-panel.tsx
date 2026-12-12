@@ -45,12 +45,14 @@ export interface ManageMemberPanelProps {
   roles: UseQueryResult<MemberRole[]>
   /** The member is the signed-in person. */
   self: boolean
+  /** The session is live: an expired one hides the member's emails (STY-178). */
+  connected: boolean
   busy: boolean
   problem: MemberProblem | undefined
   onSave: (role: MemberRole, from: MemberRole | undefined) => void
   /** Clears a problem once the role chosen changes. */
   onEdit: () => void
-  onRemove: (from: HTMLElement | null) => void
+  onRemove: () => void
   onClose: () => void
   finalFocus: () => HTMLElement | boolean
 }
@@ -68,6 +70,7 @@ export function ManageMemberPanel({
   members,
   roles,
   self,
+  connected,
   busy,
   problem,
   onSave,
@@ -87,11 +90,9 @@ export function ManageMemberPanel({
     if (!chosen || chosen.id === member.role.id) onClose()
     else onSave(chosen, from)
   })
-  const remove = useSessionAction(() => {
-    onRemove(null)
-  })
+  const remove = useSessionAction(onRemove)
   const organisation = <ContentText value={tenant.name} />
-  const management = member.management
+  const management = connected ? member.management : null
   return (
     <Dialog
       open
@@ -183,7 +184,9 @@ export function ManageMemberPanel({
             )}
             {roles.isPending ? (
               <div role="status">
-                <span className="sr-only">{t("members.invite.loading")}</span>
+                <span className="sr-only">
+                  {t("members.manage.rolesLoading")}
+                </span>
                 <Skeleton className="h-48 w-full" />
               </div>
             ) : roles.isError ? (
@@ -273,30 +276,32 @@ function RoleChangeWarnings({
   const changed = useChangedRoadmapCount()
   const { endsAssignments, unpublishable, revokesInvitations } =
     roleChangeWarnings(from.permissions, to.permissions)
-  const lines = [
-    endsAssignments &&
+  const lines: string[] = []
+  if (endsAssignments)
+    lines.push(
       t(
         self
           ? "members.manage.warnings.endsAssignmentsSelf"
           : "members.manage.warnings.endsAssignments",
         { name },
       ),
-    unpublishable &&
-      (self
-        ? [
-            t("members.manage.warnings.unpublishableSelf"),
-            changed > 0 && t("members.manage.warnings.unpublishableTab"),
-          ]
-            .filter(Boolean)
-            .join(" ")
-        : t("members.manage.warnings.unpublishable")),
-    revokesInvitations &&
+    )
+  if (unpublishable && !self)
+    lines.push(t("members.manage.warnings.unpublishable"))
+  if (unpublishable && self)
+    lines.push(
+      changed > 0
+        ? `${t("members.manage.warnings.unpublishableSelf")} ${t("members.manage.warnings.unpublishableTab")}`
+        : t("members.manage.warnings.unpublishableSelf"),
+    )
+  if (revokesInvitations)
+    lines.push(
       t(
         self
           ? "members.manage.warnings.revokesInvitationsSelf"
           : "members.manage.warnings.revokesInvitations",
       ),
-  ].filter((line): line is string => typeof line === "string")
+    )
   if (lines.length === 0) return null
   return (
     <Alert variant="warning">

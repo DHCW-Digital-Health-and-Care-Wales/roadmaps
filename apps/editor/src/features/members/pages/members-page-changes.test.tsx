@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react"
+import { act, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { expect, it, vi } from "vitest"
 
@@ -6,19 +6,21 @@ import {
   apiConnected,
   createTestApiSession,
 } from "@/domain/auth/testing/test-api-session"
-import type { Invitation, MemberRole } from "@/domain/members/invitation"
+import type { Invitation } from "@/domain/members/invitation"
 import type { Member } from "@/domain/members/member"
 import type { MembersRepository } from "@/domain/members/members-repository"
 import { expectOpeningFocus } from "@/features/roadmaps/testing/opening-focus"
 import { AppError } from "@/lib/errors"
 import { renderWithProviders } from "@/test/render-with-providers"
 
+import { membersKeysFor } from "../members-queries"
 import {
   createTestManagement,
   createTestMember,
   createTestMembersRepository,
   MANAGER_SESSION,
   ROLES,
+  ROLES_READ,
 } from "../testing/test-members"
 
 // Member and invitation changes on the Members page (STY-113 S3): Revoke and Dismiss,
@@ -26,15 +28,7 @@ import {
 // a self-removal's confirmation. The write hook's own rules are held by
 // `use-member-write.test.tsx`.
 
-const ADMIN: MemberRole = {
-  ...ROLES.admin,
-  permissions: ["members:manage", "roadmaps:edit-any"],
-}
-const LEAD: MemberRole = {
-  ...ROLES.productLead,
-  permissions: ["roadmaps:edit", "roadmaps:publish"],
-}
-const VIEWER: MemberRole = { ...ROLES.viewer, permissions: [] }
+const { admin: ADMIN, productLead: LEAD, viewer: VIEWER } = ROLES_READ
 const me = createTestMember("Bethan Hughes", {
   personId: MANAGER_SESSION.personId,
   role: ROLES.admin,
@@ -303,10 +297,92 @@ it("asks in the second person before the person leaves, then confirms it calmly 
     within(question).getByRole("button", { name: "Leave organisation" }),
   )
 
-  expect(
-    await screen.findByText("You left Digital Health and Care Wales."),
-  ).toBeVisible()
+  // A confirmation of the person's own act, announced politely.
+  const left = await screen.findByText(
+    "You left Digital Health and Care Wales.",
+  )
+  expect(left.closest("[role]")).toHaveAttribute("role", "status")
   expect(screen.queryByText(/no longer a member/)).toBeNull()
+})
+
+it("moves focus to the notice after the person demotes themselves, with the Admin controls gone (D15)", async () => {
+  const { user, authClient } = await setup(
+    {
+      changeMemberRole: () =>
+        Promise.resolve({
+          status: "changed" as const,
+          member: { ...me, role: ROLES.viewer, management: null },
+        }),
+    },
+    [me, carys, gareth],
+  )
+  vi.mocked(authClient.refreshSession).mockImplementation(() => {
+    authClient.setState(
+      apiConnected(
+        createTestApiSession({
+          memberships: MANAGER_SESSION.memberships.map((membership) => ({
+            ...membership,
+            role: ROLES.viewer,
+            permissions: [],
+          })),
+        }),
+      ),
+    )
+    return Promise.resolve()
+  })
+  const panel = await openManage(user, "Bethan Hughes")
+  await user.click(panel.getByRole("radio", { name: /^Viewer/ }))
+  await user.click(panel.getByRole("button", { name: "Save changes" }))
+
+  const notice = await main().findByText("Your role is now Viewer.")
+  await waitFor(() => {
+    expect(notice.closest("[tabindex]")).toHaveFocus()
+  })
+  expect(main().queryByRole("button", { name: /^Manage/ })).toBeNull()
+})
+
+it("reads the member's current role in an open panel when another Admin changes it", async () => {
+  const { user, queryClient } = await setup()
+  const panel = await openManage(user, "Carys Evans")
+  await user.click(panel.getByRole("radio", { name: /^Viewer/ }))
+  expect(panel.queryByText(/Pending invitations they sent/)).toBeNull()
+
+  act(() => {
+    queryClient.setQueryData<Member[]>(membersKeysFor("dhcw").list(), [
+      me,
+      { ...carys, role: ROLES.admin },
+    ])
+  })
+
+  expect(await panel.findByText(/Pending invitations they sent/)).toBeVisible()
+  expect(panel.getByRole("radio", { name: /^Viewer/ })).toBeChecked()
+})
+
+it("hides a member's emails in Manage member and closes Revoke once the session expires (STY-178)", async () => {
+  const { user, authClient } = await setup()
+  const panel = await openManage(user, "Carys Evans")
+  expect(panel.getByText("carys@care.example")).toBeVisible()
+
+  act(() => {
+    authClient.setState({ status: "expired", session: MANAGER_SESSION })
+  })
+
+  await waitFor(() => {
+    expect(panel.queryByText("carys@care.example")).toBeNull()
+  })
+  expect(panel.queryByText(/Last signed in/)).toBeNull()
+  await user.keyboard("{Escape}")
+  act(() => {
+    authClient.setState(apiConnected(MANAGER_SESSION))
+  })
+  await user.click(button("Revoke alun@care.example"))
+  await screen.findByRole("alertdialog")
+  act(() => {
+    authClient.setState({ status: "expired", session: MANAGER_SESSION })
+  })
+  await waitFor(() => {
+    expect(screen.queryByText(/alun@care.example/)).toBeNull()
+  })
 })
 
 it("keeps a roles failure inside Manage member, leaving removal usable (D16)", async () => {

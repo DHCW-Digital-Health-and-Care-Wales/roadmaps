@@ -7,7 +7,7 @@ import {
   apiConnected,
   createTestApiSession,
 } from "@/domain/auth/testing/test-api-session"
-import type { Invitation, MemberRole } from "@/domain/members/invitation"
+import type { Invitation } from "@/domain/members/invitation"
 import type { Member } from "@/domain/members/member"
 import type { MembersRepository } from "@/domain/members/members-repository"
 import { roadmapKeysFor } from "@/features/roadmaps/hooks/roadmap-queries"
@@ -22,6 +22,7 @@ import {
   createTestMembersRepository,
   MANAGER_SESSION,
   ROLES,
+  ROLES_READ,
 } from "./testing/test-members"
 import { useMemberWrite, type MemberChange } from "./use-member-write"
 
@@ -33,15 +34,7 @@ function firstMembership() {
   if (!membership) throw new Error("Expected a tenant")
   return membership
 }
-const admin: MemberRole = {
-  ...ROLES.admin,
-  permissions: ["members:manage", "roadmaps:edit-any"],
-}
-const viewer: MemberRole = { ...ROLES.viewer, permissions: [] }
-const lead: MemberRole = {
-  ...ROLES.productLead,
-  permissions: ["roadmaps:edit"],
-}
+const { admin, productLead: lead, viewer } = ROLES_READ
 const me = createTestMember("Bethan", {
   personId: MANAGER_SESSION.personId,
   role: ROLES.admin,
@@ -80,12 +73,16 @@ function setup(overrides: Partial<MembersRepository> = {}) {
     () => Promise.resolve([me, carys]),
     overrides,
   )
-  const rendered = renderHookWithProviders(() => useMemberWrite(tenant, true), {
-    scope: () => "dhcw",
-    authMode: "api",
-    authState: apiConnected(MANAGER_SESSION),
-    membersRepositoryFor: () => repository,
-  })
+  let allowed = true
+  const rendered = renderHookWithProviders(
+    () => useMemberWrite(tenant, allowed),
+    {
+      scope: () => "dhcw",
+      authMode: "api",
+      authState: apiConnected(MANAGER_SESSION),
+      membersRepositoryFor: () => repository,
+    },
+  )
   const { authClient, queryClient } = rendered
   if (authClient.mode !== "api") throw new Error("Expected API mode")
   // What the page has read: the directory, the Admin lists and a roadmap.
@@ -104,7 +101,12 @@ function setup(overrides: Partial<MembersRepository> = {}) {
   }
   const cached = (queryKey: readonly unknown[]) =>
     queryClient.getQueryCache().find({ queryKey, exact: true })
-  return { ...rendered, authClient, submit, cached }
+  /** Gives or takes away the page's say that the person may manage members. */
+  function allow(next: boolean) {
+    allowed = next
+    rendered.rerender()
+  }
+  return { ...rendered, authClient, submit, cached, allow }
 }
 
 const demoteMe: MemberChange = {
@@ -187,7 +189,7 @@ it("confirms leaving once the session drops the tenant after a self-removal (D14
   expect(result.current.notice).toBeNull()
 })
 
-it("reads the lists again and asks for a refresh when the session check after a self-removal fails (D15)", async () => {
+it("forgets the Admin lists and asks for a refresh when the session check after an answered self-removal fails, still confirming the leave later (D15)", async () => {
   const { heldState, submit, result, cached } = setup({
     removeMember: () => Promise.resolve({ status: "removed" }),
   })
@@ -195,8 +197,23 @@ it("reads the lists again and asks for a refresh when the session check after a 
   await submit(removeMe)
 
   expect(result.current.notice).toEqual({ kind: "refresh" })
-  expect(cached(keys.list())?.state.isInvalidated).toBe(true)
-  expect(cached(keys.invitations())?.state.isInvalidated).toBe(true)
+  expect(cached(keys.roles())).toBeUndefined()
+  expect(cached(keys.invitations())).toBeUndefined()
+  // A later check, or one that superseded this, drops the tenant: the person left it.
+  heldState.discard("tenant-removed", "dhcw")
+  expect(heldState.getSnapshot().notice).toMatchObject({
+    reason: "tenant-left",
+  })
+})
+
+it("treats a removal as news again when an unconfirmed self-removal leaves the person a member", async () => {
+  const { heldState, submit, result } = setup({
+    removeMember: () => Promise.resolve({ status: "unconfirmed" }),
+  })
+
+  await submit(removeMe)
+
+  expect(result.current.notice).toEqual({ kind: "unconfirmed" })
   heldState.discard("tenant-removed", "dhcw")
   expect(heldState.getSnapshot().notice).toMatchObject({
     reason: "tenant-removed",
@@ -246,6 +263,113 @@ it.each(["not-found", "forbidden"] as const)(
     expect(cached(keys.roles())).toBeUndefined()
   },
 )
+
+it.each(["not-found", "forbidden"] as const)(
+  "asks for a refresh when a self-demotion refused as %s can't be confirmed by the session (D8)",
+  async (kind) => {
+    const { submit, result, cached } = setup({
+      changeMemberRole: () => Promise.reject(new AppError(kind)),
+    })
+
+    await submit(demoteMe)
+
+    expect(result.current.problem).toBeUndefined()
+    expect(result.current.notice).toEqual({ kind: "roleUnconfirmed" })
+    if (kind === "forbidden") expect(cached(keys.roles())).toBeUndefined()
+    else expect(cached(keys.list())?.state.isInvalidated).toBe(true)
+  },
+)
+
+it("says nothing of another member when a not-found came from the person's own removal meanwhile (D20)", async () => {
+  const { authClient, submit, result } = setup({
+    removeMember: () => Promise.reject(new AppError("not-found")),
+  })
+  vi.mocked(authClient.refreshSession).mockImplementation(() => {
+    authClient.setState(sessionWith(null))
+    return Promise.resolve()
+  })
+
+  await submit({ kind: "remove", member: carys })
+
+  expect(result.current.notice).toBeNull()
+})
+
+it("reports a Dismiss the session ended under on the page, which has no question to show it", async () => {
+  const { submit, result } = setup({
+    revokeInvitation: () => Promise.reject(new AppError("unauthenticated")),
+  })
+
+  await submit({
+    kind: "revoke",
+    invitation: { ...invitation, status: "expired" },
+  })
+
+  expect(result.current.notice).toEqual({
+    kind: "dismissFailed",
+    email: "alun@care.example",
+  })
+})
+
+it("hides a notice naming an invitee once the person may no longer manage members, keeping their own role's", async () => {
+  const { submit, result, allow } = setup({
+    revokeInvitation: () => Promise.resolve({ status: "notPending" }),
+  })
+
+  await submit({ kind: "revoke", invitation })
+  expect(result.current.notice).toMatchObject({ kind: "notPending" })
+  allow(false)
+
+  expect(result.current.notice).toBeNull()
+})
+
+it("settles a change whose permission went while it ran, so its notice still takes focus", async () => {
+  const pending = holdCall(() =>
+    Promise.resolve({
+      status: "changed" as const,
+      member: { ...me, role: ROLES.viewer, management: null },
+    }),
+  )
+  const { result, allow, queryClient } = setup({
+    changeMemberRole: pending.held,
+  })
+  const settled = vi.fn()
+  act(() => {
+    result.current.submit(demoteMe, settled)
+  })
+  await waitFor(() => {
+    expect(pending.held).toHaveBeenCalledOnce()
+  })
+  allow(false)
+  pending.release()
+  await waitFor(() => {
+    expect(queryClient.isMutating()).toBe(0)
+  })
+
+  expect(settled).toHaveBeenCalledOnce()
+  expect(settled.mock.calls[0]?.[0]).toMatchObject({
+    notice: { kind: "roleChanged" },
+  })
+})
+
+it("keeps no member's emails in the mutation cache once it unmounts", async () => {
+  const { submit, queryClient, unmount } = setup({
+    removeMember: () => Promise.resolve({ status: "removed" }),
+  })
+
+  await submit({ kind: "remove", member: carys })
+  unmount()
+
+  await waitFor(() => {
+    expect(
+      JSON.stringify(
+        queryClient
+          .getMutationCache()
+          .getAll()
+          .map((m) => m.state.variables),
+      ),
+    ).not.toContain("c@care.example")
+  })
+})
 
 it("says another member has gone and reads both lists again on a not-found (D15)", async () => {
   const { submit, result, cached } = setup({
@@ -319,12 +443,11 @@ it("warns of an unconfirmed revoke and reads the invitations again (D11)", async
   expect(cached(keys.invitations())?.state.isInvalidated).toBe(true)
 })
 
-it("lets the adapter settle a change made offline, keyed by its tenant (D11)", async () => {
+it("lets the adapter settle a change made offline (D11)", async () => {
   const revokeInvitation = vi.fn(() =>
     Promise.resolve({ status: "unconfirmed" as const }),
   )
-  const { submit, result, queryClient } = setup({ revokeInvitation })
-  const mutations = vi.spyOn(queryClient.getMutationCache(), "build")
+  const { submit, result } = setup({ revokeInvitation })
   onlineManager.setOnline(false)
   try {
     await submit({ kind: "revoke", invitation })
@@ -333,10 +456,6 @@ it("lets the adapter settle a change made offline, keyed by its tenant (D11)", a
   }
   expect(revokeInvitation).toHaveBeenCalledWith("one")
   expect(result.current.notice).toEqual({ kind: "unconfirmed" })
-  expect(mutations.mock.calls[0]?.[1]).toMatchObject({
-    mutationKey: ["members-write", "dhcw"],
-    networkMode: "always",
-  })
 })
 
 it("leaves the caches and notice alone when the tenant is let go before the answer", async () => {
@@ -347,6 +466,7 @@ it("leaves the caches and notice alone when the tenant is let go before the answ
     revokeInvitation: pending.held,
   })
   const invalidate = vi.spyOn(queryClient, "invalidateQueries")
+  const cancel = vi.spyOn(queryClient, "cancelQueries")
   act(() => {
     result.current.submit({ kind: "revoke", invitation })
   })
@@ -360,5 +480,33 @@ it("leaves the caches and notice alone when the tenant is let go before the answ
     expect(queryClient.isMutating()).toBe(0)
   })
   expect(invalidate).not.toHaveBeenCalled()
+  // A fresh read for the next session must not be cancelled by this late answer.
+  expect(cancel).not.toHaveBeenCalled()
   expect(result.current.notice).toBeNull()
+})
+
+it("marks no leave when the person's own removal answers after a sign-out", async () => {
+  const pending = holdCall(() =>
+    Promise.resolve({ status: "removed" as const }),
+  )
+  const { heldState, authClient, queryClient, result } = setup({
+    removeMember: pending.held,
+  })
+  act(() => {
+    result.current.submit(removeMe)
+  })
+  await waitFor(() => {
+    expect(pending.held).toHaveBeenCalledOnce()
+  })
+  heldState.discard("sign-out")
+  pending.release()
+  await waitFor(() => {
+    expect(queryClient.isMutating()).toBe(0)
+  })
+
+  expect(authClient.refreshSession).not.toHaveBeenCalled()
+  heldState.discard("tenant-removed", "dhcw")
+  expect(heldState.getSnapshot().notice).toMatchObject({
+    reason: "tenant-removed",
+  })
 })

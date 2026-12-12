@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next"
 import { useRef, type ReactNode } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
@@ -104,6 +105,17 @@ interface ChangeQuestionProps {
   finalFocus: () => HTMLElement | boolean
 }
 
+/** What a question says of `problem`, which it alone shows: a failure, or an ended session. */
+function problemText(
+  problem: MemberProblem | undefined,
+  failed: "members.remove.failed" | "members.revoke.failed",
+  t: TFunction,
+): string | undefined {
+  if (problem === "failed") return t(failed)
+  if (problem === "interrupted") return t("members.manage.interrupted")
+  return undefined
+}
+
 /** Removing a member (`1B6`), or the signed-in person leaving (D14). */
 export function RemoveMemberQuestion({
   member,
@@ -143,15 +155,7 @@ export function RemoveMemberQuestion({
         </>
       }
       confirm={t(self ? "members.remove.confirmSelf" : "members.manage.remove")}
-      problem={
-        problem === "failed" || problem === "interrupted"
-          ? t(
-              problem === "failed"
-                ? "members.manage.removeFailed"
-                : "members.manage.interrupted",
-            )
-          : undefined
-      }
+      problem={problemText(problem, "members.remove.failed", t)}
     />
   )
 }
@@ -170,15 +174,7 @@ export function RevokeInvitationQuestion({
       title={t("members.revoke.title", { email })}
       description={t("members.revoke.description", { email })}
       confirm={t("members.revoke.confirm")}
-      problem={
-        problem === "failed" || problem === "interrupted"
-          ? t(
-              problem === "failed"
-                ? "members.manage.revokeFailed"
-                : "members.manage.interrupted",
-            )
-          : undefined
-      }
+      problem={problemText(problem, "members.revoke.failed", t)}
     />
   )
 }

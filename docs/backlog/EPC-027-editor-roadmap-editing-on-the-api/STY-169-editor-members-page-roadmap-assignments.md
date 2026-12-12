@@ -208,7 +208,7 @@ variant="destructive"` above the table (and inside `Manage member`'s checklist s
   `"—"` in non-Admin/non-Viewer cells (never falsely showing `"Not leading any roadmaps
 yet"`). Trigger one bounded `roadmaps.list()` invalidation (per `assignments.dataUpdatedAt`)
   if `data.assignments` references a `roadmapId` absent from cached `roadmaps`. Update
-  `STY-113`'s `useChangeMemberRole` and `useRemoveMember` (when `!letGo()`) to also
+  `STY-113`'s `useMemberWrite` role changes and removals (when `!letGo()`) to also
   invalidate `assignmentKeysFor(tenantSlug)` (leaving `STY-113` D15's self-role-change
   `roadmaps.list()` invalidation intact) and include `roadmap-assignments` +
   `roadmaps.list()` in `MembersPage`'s `Refresh` (`JOIN_READ`). Leave `RoadmapDetailPage`

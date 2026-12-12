@@ -534,6 +534,7 @@ export const cy = {
       removeHintSelf:
         "Mae'n dod â'ch mynediad i <organisation /> i ben ar unwaith. Bydd hanes mapiau trywydd y gorffennol yn aros.",
       remove: "Tynnu aelod",
+      rolesLoading: "Wrthi'n llwytho rolau…",
       soleAdmin: {
         titleSelf: "Chi yw'r unig Weinyddwr",
         title: "{{name}} yw'r unig Weinyddwr",
@@ -558,9 +559,6 @@ export const cy = {
           "Bydd y gwahoddiadau yn aros a anfonoch chi'n cael eu dirymu, a fyddwch chi ddim yn gallu rheoli aelodau mwyach.",
       },
       failed: "Doedd dim modd newid y rôl. Rhowch gynnig arall arni.",
-      removeFailed: "Doedd dim modd tynnu'r aelod. Rhowch gynnig arall arni.",
-      revokeFailed:
-        "Doedd dim modd dirymu'r gwahoddiad. Rhowch gynnig arall arni.",
       roleMissing: "Dydy'r rôl honno ddim ar gael bellach. Dewiswch rôl arall.",
       interrupted:
         "Daeth eich sesiwn i ben cyn i ni allu cadw'r newid. Rhowch gynnig arall arni.",
@@ -585,6 +583,7 @@ export const cy = {
       discards_other:
         "Bydd eich newidiadau heb eu cyhoeddi i {{count, number}} o fapiau trywydd yn y tab hwn yn cael eu taflu.",
       confirmSelf: "Gadael y sefydliad",
+      failed: "Doedd dim modd tynnu'r aelod. Rhowch gynnig arall arni.",
     },
     revoke: {
       open: "Dirymu",
@@ -593,6 +592,7 @@ export const cy = {
       description:
         "Bydd y ddolen untro a anfonwyd at {{email}} yn stopio gweithio ar unwaith. Gallwch eu gwahodd eto unrhyw bryd.",
       confirm: "Dirymu'r gwahoddiad",
+      failed: "Doedd dim modd dirymu'r gwahoddiad. Rhowch gynnig arall arni.",
     },
     lastAdmin: {
       title: "Rhaid i'r sefydliad gadw Gweinyddwr",
@@ -607,6 +607,8 @@ export const cy = {
       invitationGone: "Mae'r gwahoddiad i {{email}} eisoes wedi mynd.",
       roleChanged: "{{role}} yw {{name}} nawr.",
       roleChangedSelf: "{{role}} yw eich rôl nawr.",
+      roleUnconfirmed:
+        "Doedd dim modd cadarnhau newid eich rôl. Adnewyddwch y dudalen i barhau.",
       removed: "Wedi tynnu {{name}} o <organisation />.",
       memberGone: "Dydy {{name}} ddim yn aelod o <organisation /> mwyach.",
       unconfirmed:

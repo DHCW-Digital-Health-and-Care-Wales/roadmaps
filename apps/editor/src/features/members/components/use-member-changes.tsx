@@ -24,6 +24,8 @@ interface Options {
   roles: UseQueryResult<MemberRole[]> | undefined
   /** The session and the API agree the person may manage members. */
   allowed: boolean
+  /** The session is live: an expired one hides emails (STY-178). */
+  connected: boolean
   personId: string | undefined
 }
 
@@ -45,6 +47,7 @@ export function useMemberChanges({
   members,
   roles,
   allowed,
+  connected,
   personId,
 }: Options) {
   const write = useMemberWrite(tenant, allowed)
@@ -58,7 +61,10 @@ export function useMemberChanges({
   useEffect(() => {
     if (settledRef.current && !open) noticeRef.current?.focus()
   }, [write.notice, open])
-  if (!allowed && open) setOpen(null)
+  // Losing permission closes what is open; an expired session closes a question
+  // naming an invitee's email, as it hides the invitation list.
+  if (open && (!allowed || (open.kind === "revoke" && !connected)))
+    setOpen(null)
 
   function settle(result: MemberChangeResult) {
     if (result.problem === "lastAdmin") setOpen({ kind: "lastAdmin" })
@@ -104,6 +110,11 @@ export function useMemberChanges({
     }
 
   const busy = write.busy
+  const listed = members
+  /** `member` as the directory now lists them: another Admin may have changed them. */
+  function current(member: Member) {
+    return listed.find(({ personId }) => personId === member.personId) ?? member
+  }
   const common = {
     organisation: tenant.name,
     busy,
@@ -132,14 +143,15 @@ export function useMemberChanges({
         {open.kind === "manage" && (
           <ManageMemberPanel
             tenant={tenant}
-            member={open.member}
+            member={current(open.member)}
             members={members}
             roles={roles}
             self={open.member.personId === personId}
+            connected={connected}
             busy={busy}
             problem={write.problem}
             onSave={(role, from) => {
-              submit({ kind: "role", member: open.member, role, from })
+              submit({ kind: "role", member: current(open.member), role, from })
             }}
             onEdit={() => {
               if (write.problem) write.reset()
@@ -155,10 +167,10 @@ export function useMemberChanges({
         {open.kind === "remove" && (
           <RemoveMemberQuestion
             {...common}
-            member={open.member}
+            member={current(open.member)}
             self={open.member.personId === personId}
             onConfirm={() => {
-              submit({ kind: "remove", member: open.member })
+              submit({ kind: "remove", member: current(open.member) })
             }}
           />
         )}

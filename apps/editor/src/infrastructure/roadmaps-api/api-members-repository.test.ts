@@ -324,17 +324,12 @@ describe("a tenant's member and invitation changes (STY-113 S3)", () => {
     expect(requests[0]?.headers.has("Content-Type")).toBe(false)
   })
 
-  it.each([
-    ["revoke", "post", REVOKE_PATH],
-    ["change", "patch", MEMBER_PATH],
-    ["remove", "delete", MEMBER_PATH],
-  ] as const)(
-    "leaves a %s unconfirmed when its replay is lost too",
-    async (action, method, path) => {
-      answerInTurn(method, path, lost)
-      expect(await write(action)).toEqual({ status: "unconfirmed" })
-    },
-  )
+  // Replay and error kinds are `sendReplayingOnce`'s and `api-error.ts`'s: one case
+  // each shows the writes' shared settling hands them on.
+  it("leaves a change unconfirmed when its replay is lost too", async () => {
+    answerInTurn("patch", MEMBER_PATH, lost)
+    expect(await write("change")).toEqual({ status: "unconfirmed" })
+  })
 
   it.each([
     ["revoke", "post", REVOKE_PATH, "invitation.not_pending", "notPending"],
@@ -349,19 +344,10 @@ describe("a tenant's member and invitation changes (STY-113 S3)", () => {
     },
   )
 
-  it.each([
-    ["revoke", "post", REVOKE_PATH],
-    ["change", "patch", MEMBER_PATH],
-    ["remove", "delete", MEMBER_PATH],
-  ] as const)(
-    "rejects a %s refused as not found or forbidden for the page to handle",
-    async (action, method, path) => {
-      answerInTurn(method, path, refused(404, "request.not_found"))
-      await expect(write(action)).rejects.toMatchObject({ kind: "not-found" })
-      answerInTurn(method, path, refused(403, "authz.forbidden"))
-      await expect(write(action)).rejects.toMatchObject({ kind: "forbidden" })
-    },
-  )
+  it("rejects a change refused as not found for the page to handle", async () => {
+    answerInTurn("delete", MEMBER_PATH, refused(404, "request.not_found"))
+    await expect(write("remove")).rejects.toMatchObject({ kind: "not-found" })
+  })
 })
 
 function write(action: "revoke" | "change" | "remove") {

@@ -1,4 +1,4 @@
-"""Purge invitations more than 90 days after redemption, revocation or expiry (STY-174)."""
+"""CLI entrypoint `roadmaps-purge-invitations` (> 90 days past a terminal event, STY-174)."""
 
 import sys
 from collections.abc import Mapping, Sequence

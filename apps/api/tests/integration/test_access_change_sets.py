@@ -609,12 +609,12 @@ def test_a_non_purge_delete_of_an_invitation_still_requires_a_change_set(
     access_env: AccessFixture, worker_admin: psycopg.Connection, worker_database: str
 ) -> None:
     with harness.admin_session(worker_database) as admin:
-        with seeding.access_change_set(admin, access_env.tenant_a, "seed-purge"):
+        with seeding.access_change_set(admin, access_env.tenant_a, "seed-invitation"):
             inv_id = seeding.invitation(
                 admin,
                 access_env.tenant_a,
                 access_env.role_a_viewer,
-                "old@example.org",
+                "pending@example.org",
                 invited_by=access_env.person_a1,
             ).id
         admin.commit()

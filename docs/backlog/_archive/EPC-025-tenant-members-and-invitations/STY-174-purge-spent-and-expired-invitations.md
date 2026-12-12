@@ -44,10 +44,17 @@ active invitations untouched
 ### Departures
 
 - **Column-scoped definer reads.** `STY-110` D14 lists table-wide `SELECT` on
-  `invitations` for `roadmaps_auth_definer`. The purge reads only `id` and the three
-  terminal timestamps, which `0018_invitation_lookup` already grants, so
-  `0020_invitation_purge` adds only `DELETE` and its `TO roadmaps_auth_definer` delete
-  policy (agent; `STY-172`'s departure carried forward).
+  `invitations` for `roadmaps_auth_definer`. The purge reads only `id`, which
+  `0019_invitation_redemption` already grants, and the three terminal timestamps, which
+  `0018_invitation_lookup` already grants. So `0020_invitation_purge` adds only `DELETE`
+  and its `TO roadmaps_auth_definer` delete policy (agent; `STY-172`'s departure carried
+  forward).
+- **Revocation no earlier than creation.** `roadmaps_app` may set `revoked_at`, which now
+  starts the 90-day clock. `0020_invitation_purge` adds
+  `ck_invitations_revoked_after_created` (`revoked_at IS NULL OR revoked_at >= created_at`),
+  so a revocation cannot bring a purge forward by more than an invitation's 7-day
+  lifetime. The API's revoke writes `now()`, which already holds it (agent, from security
+  review).
 
 ### Contract for dependents
 

@@ -2,7 +2,7 @@
 
 Verifies fail-closed CLI arguments and `ROADMAPS_*` environment handling, exact retention
 windows (> 1 day past `expires_at` for transactions; > 30 days past ended time for
-sessions, > 90 days past redemption, revocation or expiry for invitations), dedicated
+sessions; > 90 days past redemption, revocation or expiry for invitations), dedicated
 `roadmaps_purge` login execution, and allow-listed JSON log output.
 """
 

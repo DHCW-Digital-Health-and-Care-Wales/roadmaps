@@ -2,6 +2,8 @@
 
 0003, 0018 and 0019 already grant the definer the reads and policies it needs.
 0002 exempts its invitation deletes from the access guard and summary triggers.
+The application may set `revoked_at`, which now starts the retention clock, so it may
+no longer predate the invitation: a revocation cannot bring a purge forward.
 """
 
 from collections.abc import Sequence
@@ -21,6 +23,9 @@ PURGE_ROUTINE: Final = "public.purge_invitations()"
 
 
 def upgrade() -> None:
+    op.create_check_constraint(
+        "revoked_after_created", "invitations", "revoked_at IS NULL OR revoked_at >= created_at"
+    )
     op.execute(f"GRANT DELETE ON public.invitations TO {AUTH_DEFINER_ROLE}")
     op.execute(
         "CREATE POLICY auth_definer_delete ON public.invitations"

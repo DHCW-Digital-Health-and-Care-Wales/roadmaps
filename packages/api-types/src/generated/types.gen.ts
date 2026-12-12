@@ -63,6 +63,23 @@ export type CreateFamilyRequest = {
 };
 
 /**
+ * CreateInvitationRequest
+ *
+ * Whom to invite, through which provider, to which of the tenant's roles.
+ */
+export type CreateInvitationRequest = {
+    /**
+     * Email
+     */
+    email: string;
+    provider: InvitationProvider;
+    /**
+     * Roleid
+     */
+    roleId: string;
+};
+
+/**
  * CreateRoadmapRequest
  *
  * A new roadmap: its slug is derived from its short name here, never sent (D3).
@@ -94,7 +111,7 @@ export type CreateRoadmapRequest = {
 /**
  * ErrorCode
  */
-export type ErrorCode = 'auth.unauthenticated' | 'auth.person_mismatch' | 'auth.provider_not_enabled' | 'auth.provider_unavailable' | 'authz.forbidden' | 'request.origin_not_allowed' | 'request.unsupported_media_type' | 'request.not_found' | 'request.method_not_allowed' | 'request.invalid' | 'request.idempotency_conflict' | 'roadmap.short_name_taken' | 'roadmap.choice_not_listed' | 'roadmap.conflict' | 'scratch.version_conflict' | 'family.name_taken' | 'family.conflict' | 'tag.retired' | 'service.not_ready' | 'service.unavailable' | 'server.internal_error';
+export type ErrorCode = 'auth.unauthenticated' | 'auth.person_mismatch' | 'auth.provider_not_enabled' | 'auth.provider_unavailable' | 'authz.forbidden' | 'request.origin_not_allowed' | 'request.unsupported_media_type' | 'request.not_found' | 'request.method_not_allowed' | 'request.invalid' | 'request.idempotency_conflict' | 'roadmap.short_name_taken' | 'roadmap.choice_not_listed' | 'roadmap.conflict' | 'scratch.version_conflict' | 'family.name_taken' | 'family.conflict' | 'tag.retired' | 'invitation.already_pending' | 'invitation.not_pending' | 'invitation.role_not_found' | 'invitation.email_domain_not_allowed' | 'invitation.pending_limit_reached' | 'service.not_ready' | 'service.unavailable' | 'server.internal_error';
 
 /**
  * ErrorResponse
@@ -181,6 +198,81 @@ export type FamilyNameChange = {
  */
 export type IdentityProvider = 'google' | 'entra' | 'local_mock';
 
+export type InvitationProvider = 'google' | 'entra' | 'local_mock';
+
+/**
+ * InvitationResponse
+ *
+ * An invitation issued, as it is now: a replay may find it revoked or redeemed.
+ */
+export type InvitationResponse = {
+    /**
+     * Canrevoke
+     */
+    canRevoke: boolean;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Expiresat
+     */
+    expiresAt: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Invitedbydisplayname
+     */
+    invitedByDisplayName: string | null;
+    invitedByKind: InviterKind;
+    /**
+     * Invitedbypersonid
+     */
+    invitedByPersonId: string | null;
+    provider: InvitationProvider;
+    /**
+     * Roleid
+     */
+    roleId: string;
+    /**
+     * Status
+     */
+    status: 'pending' | 'expired' | 'revoked' | 'redeemed';
+};
+
+/**
+ * InvitationsResponse
+ *
+ * Pending invitations, newest first, then those expired in the last 30 days.
+ */
+export type InvitationsResponse = {
+    /**
+     * Invitations
+     */
+    invitations: Array<ListedInvitationResponse>;
+};
+
+export type InviterKind = 'person' | 'platform_job';
+
+/**
+ * IssuedInvitationResponse
+ *
+ * The invitation issued and its raw token, once: `null` on a replay.
+ */
+export type IssuedInvitationResponse = {
+    invitation: InvitationResponse;
+    /**
+     * Token
+     */
+    token: string | null;
+};
+
 /**
  * ListNameRequest
  *
@@ -198,6 +290,52 @@ export type ListNameRequest = {
      * En
      */
     en: string;
+};
+
+/**
+ * ListedInvitationResponse
+ *
+ * A listed invitation: only pending or recently expired.
+ */
+export type ListedInvitationResponse = {
+    /**
+     * Canrevoke
+     */
+    canRevoke: boolean;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Expiresat
+     */
+    expiresAt: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Invitedbydisplayname
+     */
+    invitedByDisplayName: string | null;
+    invitedByKind: InviterKind;
+    /**
+     * Invitedbypersonid
+     */
+    invitedByPersonId: string | null;
+    provider: InvitationProvider;
+    /**
+     * Roleid
+     */
+    roleId: string;
+    /**
+     * Status
+     */
+    status: 'pending' | 'expired';
 };
 
 /**
@@ -410,6 +548,20 @@ export type PutRoadmapScratchRequest = {
      */
     removals?: Array<ScratchItemRemoval>;
     roadmap?: ScratchRoadmapFieldChanges;
+};
+
+/**
+ * RevokedInvitationResponse
+ */
+export type RevokedInvitationResponse = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Revokedat
+     */
+    revokedAt: string;
 };
 
 /**
@@ -1323,6 +1475,131 @@ export type ChangeFamilyApiV1TenantsTenantSlugFamiliesFamilyIdPatchResponses = {
 };
 
 export type ChangeFamilyApiV1TenantsTenantSlugFamiliesFamilyIdPatchResponse = ChangeFamilyApiV1TenantsTenantSlugFamiliesFamilyIdPatchResponses[keyof ChangeFamilyApiV1TenantsTenantSlugFamiliesFamilyIdPatchResponses];
+
+export type ListInvitationsApiV1TenantsTenantSlugInvitationsGetData = {
+    body?: never;
+    path: {
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/invitations';
+};
+
+export type ListInvitationsApiV1TenantsTenantSlugInvitationsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: InvitationsResponse;
+};
+
+export type ListInvitationsApiV1TenantsTenantSlugInvitationsGetResponse = ListInvitationsApiV1TenantsTenantSlugInvitationsGetResponses[keyof ListInvitationsApiV1TenantsTenantSlugInvitationsGetResponses];
+
+export type CreateInvitationApiV1TenantsTenantSlugInvitationsPostData = {
+    body: CreateInvitationRequest;
+    headers: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/invitations';
+};
+
+export type CreateInvitationApiV1TenantsTenantSlugInvitationsPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type CreateInvitationApiV1TenantsTenantSlugInvitationsPostError = CreateInvitationApiV1TenantsTenantSlugInvitationsPostErrors[keyof CreateInvitationApiV1TenantsTenantSlugInvitationsPostErrors];
+
+export type CreateInvitationApiV1TenantsTenantSlugInvitationsPostResponses = {
+    /**
+     * Successful Response
+     */
+    201: IssuedInvitationResponse;
+};
+
+export type CreateInvitationApiV1TenantsTenantSlugInvitationsPostResponse = CreateInvitationApiV1TenantsTenantSlugInvitationsPostResponses[keyof CreateInvitationApiV1TenantsTenantSlugInvitationsPostResponses];
+
+export type ReissueInvitationApiV1TenantsTenantSlugInvitationsInvitationIdReissuePostData = {
+    body?: never;
+    headers: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        tenantSlug: string;
+        /**
+         * Invitationid
+         */
+        invitationId: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/invitations/{invitationId}/reissue';
+};
+
+export type ReissueInvitationApiV1TenantsTenantSlugInvitationsInvitationIdReissuePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type ReissueInvitationApiV1TenantsTenantSlugInvitationsInvitationIdReissuePostError = ReissueInvitationApiV1TenantsTenantSlugInvitationsInvitationIdReissuePostErrors[keyof ReissueInvitationApiV1TenantsTenantSlugInvitationsInvitationIdReissuePostErrors];
+
+export type ReissueInvitationApiV1TenantsTenantSlugInvitationsInvitationIdReissuePostResponses = {
+    /**
+     * Successful Response
+     */
+    201: IssuedInvitationResponse;
+};
+
+export type ReissueInvitationApiV1TenantsTenantSlugInvitationsInvitationIdReissuePostResponse = ReissueInvitationApiV1TenantsTenantSlugInvitationsInvitationIdReissuePostResponses[keyof ReissueInvitationApiV1TenantsTenantSlugInvitationsInvitationIdReissuePostResponses];
+
+export type RevokeInvitationApiV1TenantsTenantSlugInvitationsInvitationIdRevokePostData = {
+    body?: never;
+    headers: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        tenantSlug: string;
+        /**
+         * Invitationid
+         */
+        invitationId: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/invitations/{invitationId}/revoke';
+};
+
+export type RevokeInvitationApiV1TenantsTenantSlugInvitationsInvitationIdRevokePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type RevokeInvitationApiV1TenantsTenantSlugInvitationsInvitationIdRevokePostError = RevokeInvitationApiV1TenantsTenantSlugInvitationsInvitationIdRevokePostErrors[keyof RevokeInvitationApiV1TenantsTenantSlugInvitationsInvitationIdRevokePostErrors];
+
+export type RevokeInvitationApiV1TenantsTenantSlugInvitationsInvitationIdRevokePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: RevokedInvitationResponse;
+};
+
+export type RevokeInvitationApiV1TenantsTenantSlugInvitationsInvitationIdRevokePostResponse = RevokeInvitationApiV1TenantsTenantSlugInvitationsInvitationIdRevokePostResponses[keyof RevokeInvitationApiV1TenantsTenantSlugInvitationsInvitationIdRevokePostResponses];
 
 export type ListOrganisationsApiV1TenantsTenantSlugOrganisationsGetData = {
     body?: never;

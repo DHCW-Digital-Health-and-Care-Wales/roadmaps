@@ -1,4 +1,7 @@
-"""Deterministic UUIDv7 IDs, invitation token derivation and request hashes for local seeding."""
+"""Deterministic UUIDv7 IDs, invitation tokens and request hashes for local seeding.
+
+An invitation token is stored as the API hashes one (`hash_invitation_token`).
+"""
 
 import base64
 import hashlib
@@ -27,11 +30,6 @@ def derive_invitation_token(seed: int, label: str) -> str:
     """Returns a deterministic 256-bit URL-safe base64 invitation token string."""
     token_bytes = hashlib.sha256(f"roadmaps-seed:{seed}:invitation:{label}".encode()).digest()
     return base64.urlsafe_b64encode(token_bytes).rstrip(b"=").decode("ascii")
-
-
-def hash_invitation_token(raw_token: str) -> bytes:
-    """Returns the 32-byte SHA-256 hash stored in `invitations.token_hash` for `raw_token`."""
-    return hashlib.sha256(raw_token.encode("ascii")).digest()
 
 
 def request_hash_for(seed: int, key: str) -> bytes:

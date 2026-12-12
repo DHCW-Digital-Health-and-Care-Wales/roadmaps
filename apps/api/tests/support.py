@@ -12,6 +12,7 @@ import socket
 import threading
 import time
 from collections.abc import Callable, Generator
+from concurrent.futures import Future
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
@@ -48,6 +49,7 @@ from roadmaps_api.settings import (
     load_settings,
 )
 from roadmaps_api.wire import ApiRequestModel
+from tests import harness
 from tools.mock_oidc.app import create_mock_oidc_app
 
 TEST_HOST: Final = "testserver"
@@ -358,6 +360,27 @@ def poll_until(condition: Callable[[], bool], *, timeout: float, failure: str) -
             return
         time.sleep(0.05)  # noqa: TID251 - a poll interval, not a wait for an outcome
     pytest.fail(failure)
+
+
+def until_a_lock_waits(database: str, other: Future[object], *, failure: str) -> None:
+    """Returns once a transaction in `database` waits for a lock, failing if `other` ends first.
+
+    For a test that queues a second write behind a first holding a lock: `other` runs the
+    second, and it must still be running when its wait is seen.
+    """
+
+    def waiting() -> bool:
+        if other.done():
+            other.result()
+            pytest.fail(failure)
+        with harness.admin(database) as admin:
+            row = admin.execute(
+                "SELECT count(*) FROM pg_stat_activity"
+                " WHERE datname = current_database() AND wait_event_type = 'Lock'"
+            ).fetchone()
+        return row is not None and row[0] > 0
+
+    poll_until(waiting, timeout=20.0, failure=failure)
 
 
 def wait_until_serving(base_url: str, *, timeout: float) -> None:

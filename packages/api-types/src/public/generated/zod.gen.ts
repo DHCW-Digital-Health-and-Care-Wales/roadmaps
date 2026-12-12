@@ -24,6 +24,11 @@ export const zErrorCode = z.enum([
     'family.name_taken',
     'family.conflict',
     'tag.retired',
+    'invitation.already_pending',
+    'invitation.not_pending',
+    'invitation.role_not_found',
+    'invitation.email_domain_not_allowed',
+    'invitation.pending_limit_reached',
     'service.not_ready',
     'service.unavailable',
     'server.internal_error'

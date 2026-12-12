@@ -42,5 +42,5 @@ one uniform error code (`invitation.unavailable`)
 ## Decisions
 
 - **D1** (owner, 2026-12-12, sizing split): Takes S2 verbatim from
-  [STY-110](STY-110-invitation-create-list-revoke-lookup-and-oidc-redemption-api.md#decisions).
+  [STY-110](../_archive/EPC-025-tenant-members-and-invitations/STY-110-invitation-create-list-revoke-lookup-and-oidc-redemption-api.md#decisions).
   Its D2, D5, D7, D9, D11 and D13–D14 govern this scope.

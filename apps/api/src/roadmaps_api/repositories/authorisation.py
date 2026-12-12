@@ -9,10 +9,10 @@ Neither repository ends a transaction.
 from dataclasses import dataclass
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
-from roadmaps_api.models import Membership, RolePermission, Tenant
+from roadmaps_api.models import Membership, Role, RolePermission, Tenant
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,7 +46,7 @@ class AuthorisationRepository:
 
 
 class TenantAuthorisationRepository:
-    """Tenant-scoped lookup reading raw permission names for one role."""
+    """Tenant-scoped lookups: a role's raw permission names, a person's active role."""
 
     def __init__(self, session: Session, tenant_id: UUID) -> None:
         self._session = session
@@ -62,3 +62,18 @@ class TenantAuthorisationRepository:
                 )
             )
         )
+
+    def active_role_id(self, *, person_id: UUID) -> UUID | None:
+        """The role of the person's active membership in this tenant, or `None`."""
+        return self._session.scalars(
+            select(Membership.role_id).where(
+                Membership.tenant_id == self._tenant_id,
+                Membership.person_id == person_id,
+                Membership.ended_at.is_(None),
+            )
+        ).one_or_none()
+
+    def has_role(self, role_id: UUID) -> bool:
+        """Whether the role is one of this tenant's."""
+        statement = select(exists().where(Role.tenant_id == self._tenant_id, Role.id == role_id))
+        return bool(self._session.scalar(statement))

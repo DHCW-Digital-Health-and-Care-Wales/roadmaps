@@ -6,6 +6,7 @@ from enum import StrEnum
 from typing import Final
 from urllib.parse import urlsplit
 
+from roadmaps_api.email_address import EmailAddress, domain_admitted
 from roadmaps_api.settings import (
     GOOGLE_ALLOWED_HD,
     GOOGLE_CLIENT_ID,
@@ -37,7 +38,8 @@ DEV_OIDC_AUTHORIZE_PATH: Final = f"{DEV_OIDC_PREFIX}/authorize"
 # hold (hosted `dev` admits this issuer alone: `validate_deployed_providers`), without
 # coupling the issuer to any worktree port (re-exported by `tools.seed.personas`).
 LOCAL_MOCK_ISSUER: Final = "http://127.0.0.1/local-mock-oidc"
-LOCAL_MOCK_EMAIL_SUFFIX: Final = ".example"
+# Any RFC 2606 `.example` name (STY-110 D11, D12), as `domain_admitted` reads it.
+LOCAL_MOCK_EMAIL_DOMAINS: Final = frozenset({"*.example"})
 LOCAL_MOCK_CLIENT_ID: Final = "roadmaps-local-mock"
 LOCAL_MOCK_CLIENT_SECRET: Final = "roadmaps-local-mock-secret"  # noqa: S105 - local mock only
 
@@ -92,11 +94,19 @@ class ProviderConfig:
     jwks_pin: EndpointPin
     client_id: str
     client_secret: str = field(repr=False)
+    # Exact names, or `*.<suffix>` (`domain_admitted`): an invitation's email must match
+    # one (STY-110 D8, D11). Google's are its `hd` allow-list too, checked apart at sign-in.
     allowed_email_domains: frozenset[str]
     allowed_hd: frozenset[str] | None = None
     require_email_verified: bool = True
     require_https_endpoints: bool = True
     extra_auth_params: tuple[tuple[str, str], ...] = ()
+
+    def admits_email(self, address: EmailAddress) -> bool:
+        """Whether an invitation to `address` may name this provider (STY-110 D8)."""
+        return any(
+            domain_admitted(address.domain, allowed) for allowed in self.allowed_email_domains
+        )
 
 
 def _is_unspecified_ip(hostname: str) -> bool:
@@ -167,7 +177,7 @@ def _local_mock_config(settings: EditorSettings, mock_url: str) -> ProviderConfi
         jwks_pin=mock_pin,
         client_id=LOCAL_MOCK_CLIENT_ID,
         client_secret=LOCAL_MOCK_CLIENT_SECRET,
-        allowed_email_domains=frozenset({f"*{LOCAL_MOCK_EMAIL_SUFFIX}"}),
+        allowed_email_domains=LOCAL_MOCK_EMAIL_DOMAINS,
         require_email_verified=True,
         require_https_endpoints=False,
         extra_auth_params=(),

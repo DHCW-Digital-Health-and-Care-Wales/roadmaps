@@ -107,6 +107,32 @@
         "title": "CreateFamilyRequest",
         "type": "object"
       },
+      "CreateInvitationRequest": {
+        "additionalProperties": false,
+        "description": "Whom to invite, through which provider, to which of the tenant's roles.",
+        "properties": {
+          "email": {
+            "maxLength": 320,
+            "title": "Email",
+            "type": "string"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/InvitationProvider"
+          },
+          "roleId": {
+            "format": "uuid",
+            "title": "Roleid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "provider",
+          "roleId"
+        ],
+        "title": "CreateInvitationRequest",
+        "type": "object"
+      },
       "CreateRoadmapRequest": {
         "additionalProperties": false,
         "description": "A new roadmap: its slug is derived from its short name here, never sent (D3).",
@@ -190,6 +216,11 @@
           "family.name_taken",
           "family.conflict",
           "tag.retired",
+          "invitation.already_pending",
+          "invitation.not_pending",
+          "invitation.role_not_found",
+          "invitation.email_domain_not_allowed",
+          "invitation.pending_limit_reached",
           "service.not_ready",
           "service.unavailable",
           "server.internal_error"
@@ -313,6 +344,150 @@
         "title": "IdentityProvider",
         "type": "string"
       },
+      "InvitationProvider": {
+        "enum": [
+          "google",
+          "entra",
+          "local_mock"
+        ],
+        "type": "string"
+      },
+      "InvitationResponse": {
+        "description": "An invitation issued, as it is now: a replay may find it revoked or redeemed.",
+        "properties": {
+          "canRevoke": {
+            "title": "Canrevoke",
+            "type": "boolean"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "title": "Expiresat",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invitedByDisplayName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invitedbydisplayname"
+          },
+          "invitedByKind": {
+            "$ref": "#/components/schemas/InviterKind"
+          },
+          "invitedByPersonId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invitedbypersonid"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/InvitationProvider"
+          },
+          "roleId": {
+            "format": "uuid",
+            "title": "Roleid",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "expired",
+              "revoked",
+              "redeemed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "provider",
+          "roleId",
+          "invitedByKind",
+          "invitedByPersonId",
+          "invitedByDisplayName",
+          "canRevoke",
+          "createdAt",
+          "expiresAt",
+          "status"
+        ],
+        "title": "InvitationResponse",
+        "type": "object"
+      },
+      "InvitationsResponse": {
+        "description": "Pending invitations, newest first, then those expired in the last 30 days.",
+        "properties": {
+          "invitations": {
+            "items": {
+              "$ref": "#/components/schemas/ListedInvitationResponse"
+            },
+            "title": "Invitations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "invitations"
+        ],
+        "title": "InvitationsResponse",
+        "type": "object"
+      },
+      "InviterKind": {
+        "enum": [
+          "person",
+          "platform_job"
+        ],
+        "type": "string"
+      },
+      "IssuedInvitationResponse": {
+        "description": "The invitation issued and its raw token, once: `null` on a replay.",
+        "properties": {
+          "invitation": {
+            "$ref": "#/components/schemas/InvitationResponse"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
+          }
+        },
+        "required": [
+          "invitation",
+          "token"
+        ],
+        "title": "IssuedInvitationResponse",
+        "type": "object"
+      },
       "ListNameRequest": {
         "additionalProperties": false,
         "description": "A tenant list's name: English always, Welsh optional (absent or `null`).\n\nEach trimmed with each inner run of white space one space, as the editor keeps a\nname, non-blank and at most 300 code points once collapsed.",
@@ -341,6 +516,91 @@
           "en"
         ],
         "title": "ListNameRequest",
+        "type": "object"
+      },
+      "ListedInvitationResponse": {
+        "description": "A listed invitation: only pending or recently expired.",
+        "properties": {
+          "canRevoke": {
+            "title": "Canrevoke",
+            "type": "boolean"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "title": "Expiresat",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invitedByDisplayName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invitedbydisplayname"
+          },
+          "invitedByKind": {
+            "$ref": "#/components/schemas/InviterKind"
+          },
+          "invitedByPersonId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invitedbypersonid"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/InvitationProvider"
+          },
+          "roleId": {
+            "format": "uuid",
+            "title": "Roleid",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "expired"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "provider",
+          "roleId",
+          "invitedByKind",
+          "invitedByPersonId",
+          "invitedByDisplayName",
+          "canRevoke",
+          "createdAt",
+          "expiresAt",
+          "status"
+        ],
+        "title": "ListedInvitationResponse",
         "type": "object"
       },
       "LocalisedTextRequest": {
@@ -687,6 +947,26 @@
           "baseRevision"
         ],
         "title": "PutRoadmapScratchRequest",
+        "type": "object"
+      },
+      "RevokedInvitationResponse": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "revokedAt": {
+            "format": "date-time",
+            "title": "Revokedat",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "revokedAt"
+        ],
+        "title": "RevokedInvitationResponse",
         "type": "object"
       },
       "RoadmapCategoryResponse": {
@@ -2512,6 +2792,210 @@
           }
         },
         "summary": "Change Family"
+      }
+    },
+    "/api/v1/tenants/{tenantSlug}/invitations": {
+      "get": {
+        "description": "Pending invitations, then those expired in the last 30 days (STY-110 D8, D11).",
+        "operationId": "list_invitations_api_v1_tenants__tenantSlug__invitations_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Invitations"
+      },
+      "post": {
+        "description": "Invites an email address to one of the tenant's roles for 7 days (STY-110 S1).\n\nA replay answers the invitation as it is now, with `201` again and `token: null`.",
+        "operationId": "create_invitation_api_v1_tenants__tenantSlug__invitations_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInvitationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssuedInvitationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Invitation"
+      }
+    },
+    "/api/v1/tenants/{tenantSlug}/invitations/{invitationId}/reissue": {
+      "post": {
+        "description": "Replaces a person's pending or expired invitation with a fresh one (STY-110 D8).\n\nA replay answers the new invitation as it is now, with `201` again and `token: null`.",
+        "operationId": "reissue_invitation_api_v1_tenants__tenantSlug__invitations__invitationId__reissue_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "invitationId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invitationid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssuedInvitationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reissue Invitation"
+      }
+    },
+    "/api/v1/tenants/{tenantSlug}/invitations/{invitationId}/revoke": {
+      "post": {
+        "description": "Revokes a person's pending or expired invitation; one revoked already answers alike.",
+        "operationId": "revoke_invitation_api_v1_tenants__tenantSlug__invitations__invitationId__revoke_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "invitationId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invitationid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokedInvitationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke Invitation"
       }
     },
     "/api/v1/tenants/{tenantSlug}/organisations": {

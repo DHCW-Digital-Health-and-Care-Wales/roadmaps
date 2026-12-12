@@ -36,5 +36,5 @@ active invitations untouched
 ## Decisions
 
 - **D1** (owner, 2026-12-12, sizing split): Takes S4 verbatim from
-  [STY-110](STY-110-invitation-create-list-revoke-lookup-and-oidc-redemption-api.md#decisions).
+  [STY-110](../_archive/EPC-025-tenant-members-and-invitations/STY-110-invitation-create-list-revoke-lookup-and-oidc-redemption-api.md#decisions).
   Its D2, D4 and D14 govern this scope.

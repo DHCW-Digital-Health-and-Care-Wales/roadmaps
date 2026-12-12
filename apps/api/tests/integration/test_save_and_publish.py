@@ -53,7 +53,7 @@ from tests.roadmap_saves import (
     put_scratch,
     seed_save_fixture,
 )
-from tests.support import before_first, poll_until
+from tests.support import before_first, until_a_lock_waits
 
 # A Product Lead's role without `roadmaps:publish`: no shipped role is one (ADR-019), so
 # only this test's `TenantContext` holds it (STY-148 D4).
@@ -634,23 +634,6 @@ def _choosing_listed_entries(env: SaveFixture) -> dict[str, Any]:
     }
 
 
-def _until_it_waits(database: str, other: Future[object]) -> None:
-    """Returns once another transaction waits for a lock, failing if `other` ends first."""
-
-    def waiting() -> bool:
-        if other.done():
-            other.result()
-            pytest.fail("the second write never waited for the first")
-        with harness.admin(database) as admin:
-            row = admin.execute(
-                "SELECT count(*) FROM pg_stat_activity"
-                " WHERE datname = current_database() AND wait_event_type = 'Lock'"
-            ).fetchone()
-        return row is not None and row[0] > 0
-
-    poll_until(waiting, timeout=20.0, failure="the second write never waited for the first")
-
-
 @pytest.mark.parametrize(
     ("first", "holding"),
     [("save", "INSERT INTO publications"), ("list write", "sign_off_lists_change_set")],
@@ -684,7 +667,9 @@ def test_a_list_write_and_a_save_and_publish_on_its_entries_complete_without_dea
 
         def start_second(_connection: Connection) -> None:
             second.append(pool.submit(run_second))
-            _until_it_waits(worker_database, second[0])
+            until_a_lock_waits(
+                worker_database, second[0], failure="the second write never waited for the first"
+            )
 
         with before_first(engine, holding, start_second) as triggered:
             run_first()

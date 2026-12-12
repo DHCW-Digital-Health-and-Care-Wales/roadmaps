@@ -317,6 +317,11 @@ myself` `AlertDialog`) and Welsh 375–1024 px reflow (`read-only-roadmap.spec.t
   self-unassign with local pending edits → edits cleared, `3C4` status notice, 0-leads
   cue; (3) Admin assigns lead on a 0-leads roadmap; plus update `roadmap-rights.spec.ts`
   for DHCW Viewer (`HUW`) and unassigned Product Lead (`LOWRI`) role-aware cues.
+- **D13** (owner, 2026-12-12, `STY-169` grilling R1 #3a & R2 #4a; refines D5): D5's import
+  boundary (`features/assignments/` keeping `STY-169` off `features/roadmaps/`) governs
+  assignment hooks and state; `STY-169` (`features/members/`) reuses `features/roadmaps/`'s
+  pure `groupRoadmaps` / `narrowGroups` helpers, shared title comparator, `<ContentText>`
+  and `useWorkspaceLinks()` (`STY-169` D8–D9).
 
 ## Starting point
 

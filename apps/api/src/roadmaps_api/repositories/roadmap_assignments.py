@@ -54,6 +54,11 @@ class RoadmapAssignmentRepository:
             )
         )
 
+    def has_permission(self, *, person_id: UUID, permission: str) -> bool:
+        """Whether an active membership grants this person the requested edit right."""
+        eligible = self._eligible_person_ids(permission).where(Membership.person_id == person_id)
+        return bool(self._session.scalar(select(eligible.exists())))
+
     def list_assignments(self, *, edit_permission: str) -> list[ReadAssignment]:
         """Current assignments on non-retired roadmaps, restricted to eligible members."""
         statement = (
@@ -135,6 +140,17 @@ class RoadmapAssignmentRepository:
             RoadmapAssignment.ended_at.is_(None),
         )
         return frozenset(self._session.scalars(statement))
+
+    def end(self, *, roadmap_id: UUID, person_id: UUID) -> bool:
+        """Ends this active assignment, returning whether there was one to end."""
+        statement = (
+            update(RoadmapAssignment)
+            .where(*self._active(roadmap_id, person_id))
+            .values(ended_at=func.now(), updated_at=func.now())
+            .returning(RoadmapAssignment.id)
+            .execution_options(synchronize_session=False)
+        )
+        return self._session.scalar(statement) is not None
 
     def end_all(self, *, person_id: UUID) -> None:
         """Ends each of the person's active assignments in the tenant now (STY-111 D3, D9)."""

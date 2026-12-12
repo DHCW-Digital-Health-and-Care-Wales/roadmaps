@@ -76,6 +76,11 @@ SCRATCH_A_VERSION: Final = uuid.UUID("01950000-0000-7000-8000-0000000000a5")
 # second finds it published at its latest snapshot already: each answers 200.
 ROADMAP_A_PUBLISHING_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000a2")
 SCRATCH_A_PUBLISHING_VERSION: Final = uuid.UUID("01950000-0000-7000-8000-0000000000a6")
+# PUT names the existing assignment. DELETE names the same lead on an unassigned
+# roadmap, so neither call takes away the access the matrix needs for other routes.
+LEAD_A_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000a3")
+UNASSIGNED_A_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000a4")
+ASSIGNMENT_PATH: Final = "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/assignments/{personId}"
 # A role of Tenant A's, beside its shipped ones, that the matrix invites people to; and two
 # of its Admin's pending invitations, which the matrix revokes (convergent: a second revoke
 # answers 200 again) and reissues (once, as the Admin alone is admitted) (STY-110).
@@ -203,7 +208,7 @@ def authz_data(
         for person_id, name in ((PROMOTED_A_ID, "Promoted A"), (REMOVED_A_ID, "Removed A")):
             seeding.person(session, name, person_id=person_id)
         people = [
-            seeding.person(session, name)
+            seeding.person(session, name, person_id=LEAD_A_ID if name == "Lead A" else None)
             for name in (
                 "Admin A",
                 "Lead A",
@@ -268,6 +273,7 @@ def authz_data(
         seeding.roadmap(
             session, tenant_a_id, "roadmap-a-publishing", roadmap_id=ROADMAP_A_PUBLISHING_ID
         )
+        seeding.roadmap(session, tenant_a_id, "unassigned", roadmap_id=UNASSIGNED_A_ID)
         # So the Product Lead, whose role publishes, may publish these (STY-141, STY-148).
         with seeding.access_change_set(session, tenant_a_id, "assignments-a"):
             for roadmap_id in (ROADMAP_A_ID, ROADMAP_A_PUBLISHING_ID):
@@ -399,8 +405,8 @@ class CallSpec:
     """How the standing matrix, sweeps and read-only GET suite call and expect one route.
 
     `new_request` gives a write that must differ on each call its body and headers, such
-    as a new roadmap's id and idempotency key. `edits_roadmap` marks a member's route whose
-    service also asks for the right to edit its roadmap (ADR-019), which a Viewer lacks.
+    as a new roadmap's id and idempotency key. `member_allowed` adds the service's
+    object check for the particular roadmap and target this call names.
     """
 
     policy: RoutePolicy
@@ -409,7 +415,7 @@ class CallSpec:
     success_status: int = 200
     needs_live_session: bool = False
     new_request: Callable[[], tuple[dict[str, Any] | None, dict[str, str]]] | None = None
-    edits_roadmap: bool = False
+    member_allowed: Callable[[frozenset[Permission], uuid.UUID], bool] | None = None
 
     def request(self) -> tuple[dict[str, Any] | None, dict[str, str]]:
         """The body and extra headers of one call."""
@@ -476,6 +482,15 @@ def _family_change() -> tuple[dict[str, Any], dict[str, str]]:
     # already made, answering 200 again.
     body = {"colour": {"base": FAMILY_A_COLOUR, "value": "#000000"}}
     return body, {"Idempotency-Key": str(uuid.uuid4())}
+
+
+def _may_edit(held: frozenset[Permission], _caller: uuid.UUID) -> bool:
+    # The matrix's Product Lead is assigned to each roadmap these routes edit.
+    return bool(held & ROADMAP_EDIT_RIGHTS)
+
+
+def _assignment_path(slug: str, roadmap: uuid.UUID, target: uuid.UUID) -> str:
+    return ASSIGNMENT_PATH.format(tenantSlug=slug, roadmapId=roadmap, personId=target)
 
 
 CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
@@ -552,6 +567,23 @@ CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
         RoutePolicy(PolicyKind.TENANT_MEMBER),
         lambda slug: f"/api/v1/tenants/{slug}/roadmap-assignments",
     ),
+    ("PUT", ASSIGNMENT_PATH): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_MEMBER),
+        lambda slug: _assignment_path(slug, ROADMAP_A_ID, LEAD_A_ID),
+        new_request=_new_key,
+        member_allowed=lambda held, _caller: (
+            Permission.ASSIGNMENTS_MANAGE in held or Permission.ROADMAPS_EDIT in held
+        ),
+    ),
+    ("DELETE", ASSIGNMENT_PATH): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_MEMBER),
+        lambda slug: _assignment_path(slug, UNASSIGNED_A_ID, LEAD_A_ID),
+        new_request=_new_key,
+        member_allowed=lambda held, caller: (
+            Permission.ASSIGNMENTS_MANAGE in held
+            or (Permission.ROADMAPS_EDIT in held and caller == LEAD_A_ID)
+        ),
+    ),
     ("GET", "/api/v1/tenants/{tenantSlug}/roadmaps"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_MEMBER),
         lambda slug: f"/api/v1/tenants/{slug}/roadmaps",
@@ -580,13 +612,13 @@ CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
         RoutePolicy(PolicyKind.TENANT_MEMBER),
         lambda slug: f"/api/v1/tenants/{slug}/roadmaps/{ROADMAP_A_ID}/save",
         new_request=_save_scratch,
-        edits_roadmap=True,
+        member_allowed=_may_edit,
     ),
     ("POST", "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/save-and-publish"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.ROADMAPS_PUBLISH),
         lambda slug: f"/api/v1/tenants/{slug}/roadmaps/{ROADMAP_A_PUBLISHING_ID}/save-and-publish",
         new_request=_save_and_publish_scratch,
-        edits_roadmap=True,
+        member_allowed=_may_edit,
     ),
     ("GET", "/api/v1/tenants/{tenantSlug}/invitations"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.MEMBERS_MANAGE),
@@ -634,7 +666,7 @@ CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
         RoutePolicy(PolicyKind.TENANT_MEMBER),
         lambda slug: f"/api/v1/tenants/{slug}/roadmaps/{ROADMAP_A_ID}/scratch",
         json_body={"baseRevision": 1},
-        edits_roadmap=True,
+        member_allowed=_may_edit,
     ),
 }
 
@@ -668,12 +700,12 @@ def _assert_call_specs_cover_all_routes(
 
 
 def _expected_status(
-    spec: CallSpec, *, role_key: ShippedRoleKey | None, signed_in_caller: bool
+    spec: CallSpec, *, role_key: ShippedRoleKey | None, caller: uuid.UUID | None
 ) -> int:
     policy = spec.policy
     if policy.kind is PolicyKind.PUBLIC:
         return spec.success_status
-    if not signed_in_caller:
+    if caller is None:
         return 401
     if policy.kind is PolicyKind.SIGNED_IN:
         return spec.success_status
@@ -686,10 +718,8 @@ def _expected_status(
     else:
         assert policy.permission is not None
         permitted = policy.permission in held
-    # A route that edits a roadmap needs either right to edit it, as Tenant A's Product
-    # Lead is assigned to the roadmap every such route names.
-    may_edit = not spec.edits_roadmap or bool(held & ROADMAP_EDIT_RIGHTS)
-    return spec.success_status if permitted and may_edit else 403
+    allowed = spec.member_allowed is None or spec.member_allowed(held, caller)
+    return spec.success_status if permitted and allowed else 403
 
 
 def _authorised_person_for(policy: RoutePolicy, data: AuthzFixture) -> uuid.UUID:
@@ -985,7 +1015,7 @@ def test_generated_role_by_route_matrix_exercises_every_route_and_principal(
                 expected = _expected_status(
                     spec,
                     role_key=role_key,
-                    signed_in_caller=person_id is not None,
+                    caller=person_id,
                 )
                 body, headers = spec.request()
                 response = client.request(
@@ -1097,8 +1127,20 @@ def test_cross_tenant_sweep_returns_404_and_changes_nothing(
             )
             assert (response.status_code, response.json()["code"]) == (404, "request.not_found")
 
-    after_count = worker_admin.execute(WRITE_COUNTS_SQL).fetchone()
-    assert after_count == before_count
+        assert worker_admin.execute(WRITE_COUNTS_SQL).fetchone() == before_count
+
+        # An authorised caller naming a person only in Tenant B must learn no more
+        # than for an unknown id. Unassigning a missing assignment converges (ADR-019).
+        _set_principal(authz_app, authz_data.admin_a)
+        path = _assignment_path(authz_data.tenant_a_slug, ROADMAP_A_ID, authz_data.admin_b)
+        for method in ("PUT", "DELETE"):
+            headers = _headers_for(method, authz_data.admin_a) | _new_key()[1]
+            response = client.request(method, path, headers=headers)
+            if method == "PUT":
+                assert (response.status_code, response.json()["code"]) == (404, "request.not_found")
+            else:
+                assert (response.status_code, response.json()) == (200, {"status": "ok"})
+            assert worker_admin.execute(WRITE_COUNTS_SQL).fetchone() == before_count
 
 
 # ---------------------------------------------------------------------------

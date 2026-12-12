@@ -17,6 +17,9 @@ from sqlalchemy.orm import Session
 
 from roadmaps_api.models import RoadmapScratch
 
+_DELETE_ROADMAP_SCRATCH: Final = text(
+    "SELECT public.delete_person_roadmap_scratch(:roadmap_id, :person_id)"
+)
 _DELETE_UNEDITABLE: Final = text("SELECT public.delete_person_uneditable_scratches(:person_id)")
 
 
@@ -123,3 +126,9 @@ class ScratchDeletionRepository:
         Returns how many it deleted.
         """
         return self._session.scalars(_DELETE_UNEDITABLE, {"person_id": person_id}).one()
+
+    def delete_person_roadmap_scratch(self, *, roadmap_id: UUID, person_id: UUID) -> int:
+        """Deletes the person's scratch after unassignment, returning the number deleted."""
+        return self._session.scalars(
+            _DELETE_ROADMAP_SCRATCH, {"roadmap_id": roadmap_id, "person_id": person_id}
+        ).one()

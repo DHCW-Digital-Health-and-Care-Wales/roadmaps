@@ -1,14 +1,16 @@
-"""A tenant's current roadmap assignments (STY-177)."""
+"""A tenant's current roadmap assignments (STY-177, STY-167)."""
 
+from typing import Annotated, Final, Literal
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Path
 
 from roadmaps_api.authz import CurrentTenant, PolicyAPIRoute, tenant_member
 from roadmaps_api.services.roadmap_assignments import RoadmapAssignmentsSvc
-from roadmaps_api.wire import ApiResponseModel
+from roadmaps_api.wire import ApiResponseModel, IdempotencyKey
 
 router = APIRouter(route_class=PolicyAPIRoute)
+_ASSIGNMENT: Final = "/roadmaps/{roadmapId}/assignments/{personId}"
 
 
 class AssignableMemberResponse(ApiResponseModel):
@@ -51,3 +53,45 @@ def list_roadmap_assignments(
             for row in result.assignable_members
         ],
     )
+
+
+class AssignmentWriteResponse(ApiResponseModel):
+    status: Literal["ok"]
+
+
+@router.put(_ASSIGNMENT, dependencies=[tenant_member()])
+def assign_roadmap_lead(
+    tenant: CurrentTenant,
+    service: RoadmapAssignmentsSvc,
+    roadmap_id: Annotated[UUID, Path(alias="roadmapId")],
+    person_id: Annotated[UUID, Path(alias="personId")],
+    idempotency_key: IdempotencyKey,
+) -> AssignmentWriteResponse:
+    """An assignment manager or assigned lead may add a member who holds `roadmaps:edit`."""
+    service.set_assignment(
+        tenant,
+        roadmap_id=roadmap_id,
+        person_id=person_id,
+        assigned=True,
+        idempotency_key=idempotency_key,
+    )
+    return AssignmentWriteResponse(status="ok")
+
+
+@router.delete(_ASSIGNMENT, dependencies=[tenant_member()])
+def unassign_roadmap_lead(
+    tenant: CurrentTenant,
+    service: RoadmapAssignmentsSvc,
+    roadmap_id: Annotated[UUID, Path(alias="roadmapId")],
+    person_id: Annotated[UUID, Path(alias="personId")],
+    idempotency_key: IdempotencyKey,
+) -> AssignmentWriteResponse:
+    """An assignment manager may remove any lead. A Product Lead may remove themselves."""
+    service.set_assignment(
+        tenant,
+        roadmap_id=roadmap_id,
+        person_id=person_id,
+        assigned=False,
+        idempotency_key=idempotency_key,
+    )
+    return AssignmentWriteResponse(status="ok")

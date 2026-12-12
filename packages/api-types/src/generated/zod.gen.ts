@@ -11,6 +11,13 @@ export const zAssignableMemberResponse = z.object({
 });
 
 /**
+ * AssignmentWriteResponse
+ */
+export const zAssignmentWriteResponse = z.object({
+    status: z.literal('ok')
+});
+
+/**
  * ChangeRoleRequest
  *
  * The tenant's role to move the member to.
@@ -49,6 +56,7 @@ export const zErrorCode = z.enum([
     'invitation.unavailable',
     'member.last_admin',
     'member.role_not_found',
+    'assignment.not_eligible',
     'service.not_ready',
     'service.unavailable',
     'server.internal_error'
@@ -1206,6 +1214,36 @@ export const zCreateRoadmapApiV1TenantsTenantSlugRoadmapsPostPath = z.object({
  * Successful Response
  */
 export const zCreateRoadmapApiV1TenantsTenantSlugRoadmapsPostResponse = zRoadmapResponse;
+
+export const zUnassignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdDeleteHeaders = z.object({
+    'Idempotency-Key': z.uuid()
+});
+
+export const zUnassignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdDeletePath = z.object({
+    tenantSlug: z.string(),
+    roadmapId: z.uuid(),
+    personId: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zUnassignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdDeleteResponse = zAssignmentWriteResponse;
+
+export const zAssignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdPutHeaders = z.object({
+    'Idempotency-Key': z.uuid()
+});
+
+export const zAssignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdPutPath = z.object({
+    tenantSlug: z.string(),
+    roadmapId: z.uuid(),
+    personId: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAssignRoadmapLeadApiV1TenantsTenantSlugRoadmapsRoadmapIdAssignmentsPersonIdPutResponse = zAssignmentWriteResponse;
 
 export const zListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetPath = z.object({
     tenantSlug: z.string(),

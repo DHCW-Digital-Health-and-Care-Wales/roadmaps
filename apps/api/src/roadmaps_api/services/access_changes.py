@@ -1,15 +1,14 @@
 """Opening a tenant's access change set for a write its caller's membership authorises.
 
-Used by the invitation (STY-110 D15) and membership (STY-111 D11) writes, and to be
-shared by the assignment writes (STY-167 D4); a roadmap's creation, which assigns its
-creator, opens its own. The tenant dependency resolved the caller's membership in a
-transaction of its own, before this write queued on the tenant's `'access'` lock, so an
-Admin removed or demoted meanwhile could otherwise still write. Once the open holds the
-lock, and before a replay is answered, the caller's active membership is read again: none
-answers not found, as for any non-member; another role than the one resolved answers
-forbidden. Either refusal ends the transaction with nothing kept. Every membership change
-queues on that lock too, so the read needs no row lock of its own
-(`services/caller_membership.py`).
+Used by the invitation (STY-110 D15), membership (STY-111 D11) and assignment (STY-167 D4)
+writes. A roadmap's creation, which assigns its creator, opens its own.
+The tenant dependency resolved the caller's membership in a separate transaction before
+this write queued on the tenant's `'access'` lock. A member removed or demoted meanwhile
+could otherwise still write. Once the open holds the lock, the service reads the caller's
+active membership again before answering a replay. A missing membership answers not
+found, as for any non-member. A different role from the one resolved answers forbidden.
+Either refusal ends the transaction with nothing kept. Every membership change queues
+on that lock too, so the read needs no row lock of its own (`services/caller_membership.py`).
 """
 
 from uuid import UUID

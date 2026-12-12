@@ -5,7 +5,7 @@
   - region "Product details":
     - list "Roadmap details":
       - listitem: "Status: Alpha"
-      - listitem: "Product lead: Sam Evans"
+      - listitem: "Public product lead: Sam Evans"
       - listitem: Updated 1 October 2026
       - listitem:
         - heading "Product details" [level=2]:

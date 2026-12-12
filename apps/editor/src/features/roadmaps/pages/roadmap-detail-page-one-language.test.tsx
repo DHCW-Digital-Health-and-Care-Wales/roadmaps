@@ -129,7 +129,7 @@ describe("A conflict's text in one language (DEF-033 S1)", () => {
     const rendered = await renderPage("en", [other, fax])
     const { user, repository } = rendered
     await editRoadmapText(user, "Vision", "My vision.")
-    await editRoadmapText(user, "Product lead", "Sam Evans")
+    await editRoadmapText(user, "Public product lead", "Sam Evans")
     const form = await openEditItemDialog(user, "Reminders")
     await user.selectOptions(
       form.getByRole("combobox", { name: "Horizon or section" }),

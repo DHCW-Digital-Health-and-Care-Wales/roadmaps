@@ -72,7 +72,7 @@ describe("ProductDetails", () => {
     const items = within(facts()).getAllByRole("listitem")
     expect(items.map((item) => item.textContent)).toEqual([
       "Status: Beta",
-      "Product lead: Alex Jones, Sam Evans",
+      "Public product lead: Alex Jones, Sam Evans",
       "Updated 2 October 2026",
       "Product details",
     ])
@@ -90,7 +90,7 @@ describe("ProductDetails", () => {
       within(facts())
         .getAllByRole("listitem")
         .map((item) => item.textContent),
-    ).toEqual(["Product lead: Alex Jones, Sam Evans", "Product details"])
+    ).toEqual(["Public product lead: Alex Jones, Sam Evans", "Product details"])
   })
 
   it("opens closed: a heading holding its disclosure, its fields hidden (S3)", () => {
@@ -221,7 +221,7 @@ describe("ProductDetails", () => {
         .map((item) => item.textContent),
     ).toEqual([
       "Statws: Beta",
-      "Arweinydd cynnyrch: Alex Jones, Sam Evans",
+      "Arweinydd cynnyrch cyhoeddus: Alex Jones, Sam Evans",
       "Diweddarwyd 2 Hydref 2026",
       "Manylion y cynnyrch",
     ])

@@ -12,6 +12,10 @@ import { AuthProvider } from "@/features/auth/auth-provider"
 import { ReconnectDialogProvider } from "@/features/auth/components/reconnect-dialog"
 import { SessionWarning } from "@/features/auth/components/session-warning"
 import {
+  AssignmentsRepositoryProvider,
+  type AssignmentsRepositoryFor,
+} from "@/features/assignments/assignments-repository-context"
+import {
   MembersRepositoryProvider,
   type MembersRepositoryFor,
 } from "@/features/members/members-repository-context"
@@ -33,6 +37,8 @@ export interface AppServices {
   readonly roadmapRepositoryFor: RoadmapRepositoryFor
   /** A tenant's members repository; none in Sheets mode or outside a tenant (STY-113 D10). */
   readonly membersRepositoryFor: MembersRepositoryFor
+  /** A tenant's roadmap assignments repository; none in Sheets mode or outside a tenant (STY-168 D5). */
+  readonly assignmentsRepositoryFor: AssignmentsRepositoryFor
   /** The pending edits, the write hold and what else the tab holds for its session. */
   readonly heldState: HeldState
   readonly appInfo: AppInfo
@@ -49,7 +55,7 @@ export interface AppProvidersProps {
  * the one rule those elements would add is in `globals.css`), then i18n (so everything
  * below, the session warning included, is translated), theme, where the forms open,
  * query cache, auth, the dialog that asks to reconnect before an action that needs a
- * session, the roadmap data source and the members', the Product Lead's pending edits
+ * session, the roadmap data source, the members' and the assignments', the Product Lead's pending edits
  * (which outlive a session, and decide what Disconnect asks), the hold after a write the
  * app couldn't read back, then the app's own details (version, feedback address). The
  * reconnect dialog, the hold and the session warning are dialogs over whichever page is
@@ -70,20 +76,24 @@ export function AppProviders({ services, children }: AppProvidersProps) {
                     <MembersRepositoryProvider
                       repositoryFor={services.membersRepositoryFor}
                     >
-                      <HeldStateContext value={services.heldState}>
-                        <PendingChangesProvider
-                          registry={services.heldState.pendingChanges}
-                        >
-                          <WriteHoldProvider
-                            store={services.heldState.writeHold}
+                      <AssignmentsRepositoryProvider
+                        repositoryFor={services.assignmentsRepositoryFor}
+                      >
+                        <HeldStateContext value={services.heldState}>
+                          <PendingChangesProvider
+                            registry={services.heldState.pendingChanges}
                           >
-                            <AppInfoProvider info={services.appInfo}>
-                              {children}
-                            </AppInfoProvider>
-                            <SessionWarning />
-                          </WriteHoldProvider>
-                        </PendingChangesProvider>
-                      </HeldStateContext>
+                            <WriteHoldProvider
+                              store={services.heldState.writeHold}
+                            >
+                              <AppInfoProvider info={services.appInfo}>
+                                {children}
+                              </AppInfoProvider>
+                              <SessionWarning />
+                            </WriteHoldProvider>
+                          </PendingChangesProvider>
+                        </HeldStateContext>
+                      </AssignmentsRepositoryProvider>
                     </MembersRepositoryProvider>
                   </RoadmapRepositoryProvider>
                 </ReconnectDialogProvider>

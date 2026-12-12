@@ -1,5 +1,4 @@
 import { type ReactNode, type RefObject, useCallback, useRef } from "react"
-import { useTranslation } from "react-i18next"
 
 import { NavigationMenuButton } from "@/components/layout/navigation-drawer"
 import { LEFT_OUT } from "@/components/layout/left-out"
@@ -40,6 +39,13 @@ export interface RoadmapHeaderProps {
   publishedState: PublishedState
   /** The line under the title: the roadmap's facts and its product details. */
   details: ReactNode
+  /** Under the facts, who may edit the roadmap, or why the member may not (STY-180). */
+  access: ReactNode
+  /**
+   * More's "Assigned leads", with how many once read, for a member who may manage the
+   * roadmap's leads (STY-168 D9); none for anyone else.
+   */
+  leadsInMore?: { count: number | undefined; onShow: () => void } | undefined
   /** A read of the page's roadmap data is in flight. */
   fetching: boolean
   onRefresh: () => void
@@ -148,7 +154,7 @@ const LAYOUT_CLASSES = {
  * (STY-065 D8).
  *
  * A member who may not change the roadmap (`roadmap.canEdit`) has no "Add an item" and
- * no "Edit product details", and a quiet line under the facts says who can change it;
+ * no "Edit product details", and `access`, under the facts, says who can change it;
  * one who may not publish it (`roadmap.canPublish`) has no "Publish roadmap" or
  * "Unpublish roadmap", and the Not published notice has no action. With neither, More
  * would hold Refresh alone, so Refresh stands in its place (STY-139 S2, S3, D3), except
@@ -162,6 +168,8 @@ export function RoadmapHeader({
   heading,
   publishedState,
   details,
+  access,
+  leadsInMore,
   fetching,
   onRefresh,
   onEditRoadmap,
@@ -172,7 +180,6 @@ export function RoadmapHeader({
   itemsView,
   onChooseView,
 }: RoadmapHeaderProps) {
-  const { t } = useTranslation()
   const phone = !useMediaQuery(WIDER_THAN_A_PHONE)
   const tablet = useMediaQuery(TABLET_WIDTH)
   const notPublished = !roadmap.published
@@ -206,6 +213,7 @@ export function RoadmapHeader({
                 !canPublish || (notPublished && !stuck) ? null : publishedState
               }
               viewChoice={viewChoice}
+              assignedLeads={leadsInMore}
             />
           ) : (
             <RefreshButton
@@ -265,11 +273,7 @@ export function RoadmapHeader({
             {...(stuck ? LEFT_OUT : {})}
           >
             {details}
-            {!canEdit && (
-              <p className="text-body-xs text-muted-foreground">
-                {t("roadmaps.readOnly")}
-              </p>
-            )}
+            {access}
             {notPublished && (
               <NotPublishedNotice
                 action={

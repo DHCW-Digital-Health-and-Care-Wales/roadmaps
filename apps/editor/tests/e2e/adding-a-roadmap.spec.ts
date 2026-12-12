@@ -66,7 +66,9 @@ test("a Product Lead adds a roadmap and lands on its page (S1–S3, S5)", async 
   await dialog
     .getByRole("combobox", { name: "Category" })
     .selectOption({ label: "GP & Community Services" })
-  await dialog.getByRole("textbox", { name: "Product lead" }).fill("Sam Evans")
+  await dialog
+    .getByRole("textbox", { name: "Public product lead" })
+    .fill("Sam Evans")
   await expect(
     dialog.getByText(
       "It starts not published, with no items. The public site doesn't show it until you publish it.",
@@ -99,7 +101,9 @@ test("a Product Lead adds a roadmap and lands on its page (S1–S3, S5)", async 
   await expect(fieldOf(details, "Category")).toHaveText(
     "GP & Community Services",
   )
-  await expect(roadmapFacts(page)).toContainText("Product lead: Sam Evans")
+  await expect(roadmapFacts(page)).toContainText(
+    "Public product lead: Sam Evans",
+  )
   await expect(
     main.getByRole("heading", { name: "No items yet" }),
   ).toBeVisible()

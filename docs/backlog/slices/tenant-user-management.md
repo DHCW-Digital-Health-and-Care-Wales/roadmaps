@@ -4,7 +4,7 @@
   roles, and assign Product Leads to roadmaps (with assigned Product Leads able to add
   co-leads and unassign themselves, and every member able to see who leads each roadmap),
   with cohesive editor UX and atomic cleanup of ending access and scratches.
-- **Status**: Active — both prototypes settled. 15 of 20 stories delivered (owner split, 2026-12-12).
+- **Status**: Active — both prototypes settled. 16 of 20 stories delivered (owner split, 2026-12-12).
 - **Spans**:
   [EPC-025](../EPC-025-tenant-members-and-invitations/README.md),
   [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
@@ -75,7 +75,7 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 | 13   | [EPC-025](../EPC-025-tenant-members-and-invitations/README.md)    | [STY-178](../_archive/EPC-025-tenant-members-and-invitations/STY-178-editor-members-directory.md)                                     | Open the tenant Members directory                         |
 | 14   | [EPC-025](../EPC-025-tenant-members-and-invitations/README.md)    | [STY-179](../_archive/EPC-025-tenant-members-and-invitations/STY-179-editor-invite-and-reissue.md)                                    | Invite a member and share or reissue their link           |
 | 15   | [EPC-025](../EPC-025-tenant-members-and-invitations/README.md)    | [STY-113](../_archive/EPC-025-tenant-members-and-invitations/STY-113-editor-members-and-invitations-management.md)                    | Manage members and revoke invitations                     |
-| 16   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-180](../EPC-027-editor-roadmap-editing-on-the-api/STY-180-editor-assigned-leads-and-read-only-cue.md)                            | See assigned leads and read-only status on Roadmap detail |
+| 16   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-180](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-180-editor-assigned-leads-and-read-only-cue.md)                   | See assigned leads and read-only status on Roadmap detail |
 | 17   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-181](../EPC-027-editor-roadmap-editing-on-the-api/STY-181-editor-mid-edit-access-loss.md)                                        | Recover when roadmap access changes mid-edit              |
 | 18   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-168](../EPC-027-editor-roadmap-editing-on-the-api/STY-168-editor-roadmap-detail-assignments-and-read-only-cue.md)                | Manage assigned leads on Roadmap detail                   |
 | 19   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-182](../EPC-027-editor-roadmap-editing-on-the-api/STY-182-editor-members-assigned-roadmap-links.md)                              | See assigned roadmaps in the Members directory            |

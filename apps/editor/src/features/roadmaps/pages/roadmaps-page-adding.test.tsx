@@ -133,7 +133,7 @@ async function fillIn(user: UserEvent) {
   )
   await choose(user, "Category", "GP & Community Services")
   await user.type(
-    form.getByRole("textbox", { name: "Product lead" }),
+    form.getByRole("textbox", { name: "Public product lead" }),
     "Sam Evans",
   )
 }
@@ -279,7 +279,7 @@ describe("adding a roadmap from the list (STY-041)", () => {
     expect(category).toHaveDisplayValue("No category")
     expect(category).not.toBeRequired()
     expect(
-      form.getByRole("textbox", { name: "Product lead" }),
+      form.getByRole("textbox", { name: "Public product lead" }),
     ).not.toBeRequired()
     expect(
       form.getByText(
@@ -467,7 +467,7 @@ describe("adding a roadmap from the list (STY-041)", () => {
       expect(
         main().getByRole("button", { name: "Publish roadmap" }),
       ).toBeInTheDocument()
-      expect(roadmapFacts()).toHaveTextContent("Product lead: Sam Evans")
+      expect(roadmapFacts()).toHaveTextContent("Public product lead: Sam Evans")
       const details = await openProductDetails(user)
       expect(productDetailsField(details, "Family")).toHaveTextContent(
         "Medicines & Diagnostics",
@@ -674,9 +674,9 @@ describe("adding a roadmap from the list (STY-041)", () => {
       expect(
         form.getByRole("combobox", { name: "Category" }),
       ).toHaveDisplayValue("GP & Community Services")
-      expect(form.getByRole("textbox", { name: "Product lead" })).toHaveValue(
-        "Sam Evans",
-      )
+      expect(
+        form.getByRole("textbox", { name: "Public product lead" }),
+      ).toHaveValue("Sam Evans")
       expect(form.getByRole("button", { name: "Add roadmap" })).toBeEnabled()
     })
 
@@ -972,7 +972,7 @@ describe("adding a roadmap from the list (STY-041)", () => {
           dialog().getByRole("textbox", { name: "Product name" }),
         ).toHaveValue("")
         expect(
-          dialog().getByRole("textbox", { name: "Product lead" }),
+          dialog().getByRole("textbox", { name: "Public product lead" }),
         ).toHaveValue("")
         expect(
           dialog().getByRole("combobox", { name: "Category" }),
@@ -1103,9 +1103,9 @@ describe("adding a roadmap from the list (STY-041)", () => {
       expect(form.getByRole("textbox", { name: "Product name" })).toHaveValue(
         "Community Nursing roadmap",
       )
-      expect(form.getByRole("textbox", { name: "Product lead" })).toHaveValue(
-        "Sam Evans",
-      )
+      expect(
+        form.getByRole("textbox", { name: "Public product lead" }),
+      ).toHaveValue("Sam Evans")
     })
 
     it("ends the session when the write is refused for it, then adds once reconnected", async () => {
@@ -1202,10 +1202,9 @@ describe("adding a roadmap in API mode (STY-129)", () => {
       "maxlength",
       "300",
     )
-    expect(form.getByRole("textbox", { name: "Product lead" })).toHaveAttribute(
-      "maxlength",
-      "200",
-    )
+    expect(
+      form.getByRole("textbox", { name: "Public product lead" }),
+    ).toHaveAttribute("maxlength", "200")
     expect(
       form.getByRole("textbox", { name: /^Short name/ }),
     ).not.toHaveAttribute("maxlength")

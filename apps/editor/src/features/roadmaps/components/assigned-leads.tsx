@@ -1,0 +1,141 @@
+import type { TFunction } from "i18next"
+import { UsersIcon } from "lucide-react"
+import type { Ref } from "react"
+import { Trans, useTranslation } from "react-i18next"
+
+import { Skeleton } from "@/components/ui/skeleton"
+import type { Lead } from "@/domain/assignments/roadmap-assignments"
+import type { Roadmap } from "@/domain/roadmap/roadmap"
+import { formatNameList } from "@/i18n/format-name-list"
+
+import type { RoadmapLeads } from "../hooks/use-roadmap-leads"
+import { RoadmapsErrorState } from "./roadmaps-error-state"
+
+/** The most leads named on the page; the rest are counted (STY-168 D9). */
+const NAMED_LEADS = { max: 3 }
+
+const LINE_CLASSES = "flex items-start gap-2 text-body-xs text-muted-foreground"
+
+export interface AssignedLeadsProps {
+  /** The roadmap as read, with what the member may do with it (STY-139). */
+  roadmap: Roadmap
+  leads: RoadmapLeads
+  /** The line, where More's "Assigned leads" sends focus. */
+  ref?: Ref<HTMLDivElement> | undefined
+}
+
+/**
+ * Under a roadmap's facts, who may edit it, apart from its public product lead (STY-180
+ * S1, STY-168 D4, D9). To a member who may change the roadmap, its assigned leads, the
+ * reader marked; to one who may not, a quiet line saying so, naming its leads and whom
+ * to ask for access, as they may ask: a member who could lead it may ask its leads, a
+ * Viewer only an admin. A failed read is a compact alert with Retry, and claims no
+ * leads; until the leads are read, or with none to read (Sheets mode), a member who may
+ * not change the roadmap reads the general line (STY-139 S3).
+ */
+export function AssignedLeads({ roadmap, leads, ref }: AssignedLeadsProps) {
+  const { t } = useTranslation()
+  const readOnly = !roadmap.canEdit && (
+    <p className="text-body-xs text-muted-foreground">
+      {t("roadmaps.readOnly")}
+    </p>
+  )
+  if (!leads.available) return readOnly
+
+  return (
+    <div
+      ref={ref}
+      // Reached from More, never by Tab.
+      tabIndex={-1}
+      className="flex flex-col gap-3 outline-none focus-visible:focus-ring"
+    >
+      {leads.problem && (
+        <RoadmapsErrorState
+          variant="alert"
+          subject="assignments"
+          error={leads.problem}
+          onRetry={() => {
+            leads.refetch()
+          }}
+          retrying={leads.fetching}
+        />
+      )}
+      {leads.loading ? (
+        <div role="status">
+          <span className="sr-only">{t("common.loading")}</span>
+          <Skeleton aria-hidden="true" className="h-4 w-72 max-w-full" />
+        </div>
+      ) : leads.leads === undefined ? (
+        readOnly
+      ) : roadmap.canEdit ? (
+        <p className={LINE_CLASSES}>
+          <UsersIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <span className="wrap-anywhere">
+            <span className="font-bold text-foreground">
+              {t("roadmaps.assignedLeads.label")}
+            </span>{" "}
+            {leads.leads.length === 0
+              ? t("roadmaps.assignedLeads.none")
+              : formatNameList(
+                  leads.leads.map((lead) => nameOf(lead, leads.personId, t)),
+                  t,
+                  NAMED_LEADS,
+                )}
+          </span>
+        </p>
+      ) : (
+        <p className={LINE_CLASSES}>
+          <UsersIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <span className="wrap-anywhere">
+            <ViewOnly leads={leads.leads} mayLead={leads.mayLead} />
+          </span>
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** A lead's name, marked when it is the reader's. */
+function nameOf(lead: Lead, personId: string | null, t: TFunction) {
+  return lead.personId === personId
+    ? t("roadmaps.assignedLeads.you", { name: lead.displayName })
+    : lead.displayName
+}
+
+/** Why the roadmap is read-only, naming its leads and whom to ask (STY-168 D9). */
+function ViewOnly({
+  leads,
+  mayLead,
+}: {
+  leads: readonly Lead[]
+  mayLead: boolean
+}) {
+  const { t } = useTranslation()
+  const key =
+    leads.length === 0
+      ? "none"
+      : !mayLead
+        ? "viewer"
+        : leads.length === 1
+          ? "oneLead"
+          : "leads"
+  const names = formatNameList(
+    leads.map((lead) => lead.displayName),
+    t,
+    NAMED_LEADS,
+  )
+  return (
+    <Trans
+      i18nKey={`roadmaps.assignedLeads.viewOnly.${key}`}
+      components={{
+        strong: <strong className="font-bold text-foreground" />,
+        // The names as text, never read as markup.
+        names: <Names text={names} />,
+      }}
+    />
+  )
+}
+
+function Names({ text }: { text: string }) {
+  return text
+}

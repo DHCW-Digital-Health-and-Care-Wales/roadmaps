@@ -1,0 +1,69 @@
+import { describe, expect, it } from "vitest"
+
+import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
+
+import {
+  leadsForRoadmap,
+  roadmapsForPerson,
+  type RoadmapAssignments,
+} from "./roadmap-assignments"
+
+const CARYS = { personId: "p-carys", displayName: "Carys Evans" }
+const RHYS = { personId: "p-rhys", displayName: "Rhys Pritchard" }
+
+// In API mode a roadmap's id is its slug and `itemsLocation` the API's id for it: the
+// assignments name the roadmap by the latter.
+const APP = createTestRoadmap("nhs-wales-app", "NHS Wales App", {
+  itemsLocation: "uuid-app",
+})
+const RESULTS = createTestRoadmap("pathology-results", "Pathology results", {
+  itemsLocation: "uuid-results",
+})
+const NOTES = createTestRoadmap("nursing-notes", "Nursing notes", {
+  itemsLocation: "uuid-notes",
+})
+
+const DATA: RoadmapAssignments = {
+  assignments: [
+    { roadmapLocation: "uuid-app", ...CARYS },
+    { roadmapLocation: "uuid-app", ...RHYS },
+    { roadmapLocation: "uuid-results", ...RHYS },
+    // A roadmap the tab hasn't listed.
+    { roadmapLocation: "uuid-retired", ...CARYS },
+  ],
+  assignableMembers: [CARYS, RHYS],
+}
+
+describe("leadsForRoadmap (STY-180 S1)", () => {
+  it("gives a roadmap's leads, matched by where the data source keeps it, in the answer's order", () => {
+    expect(leadsForRoadmap(DATA, APP)).toEqual([CARYS, RHYS])
+    expect(leadsForRoadmap(DATA, RESULTS)).toEqual([RHYS])
+  })
+
+  it("gives none for a roadmap no one leads", () => {
+    expect(leadsForRoadmap(DATA, NOTES)).toEqual([])
+  })
+
+  it("never matches a roadmap by its id, which in API mode is its slug", () => {
+    const sameSlug = createTestRoadmap("uuid-app", "Another tenant's", {
+      itemsLocation: "uuid-other",
+    })
+    expect(leadsForRoadmap(DATA, sameSlug)).toEqual([])
+  })
+})
+
+describe("roadmapsForPerson (STY-169's join)", () => {
+  it("gives the listed roadmaps a person leads, in the list's order", () => {
+    expect(
+      roadmapsForPerson(DATA, [RESULTS, NOTES, APP], RHYS.personId),
+    ).toEqual([RESULTS, APP])
+  })
+
+  it("leaves out an assignment to a roadmap not listed", () => {
+    expect(roadmapsForPerson(DATA, [APP, NOTES], CARYS.personId)).toEqual([APP])
+  })
+
+  it("gives none for a person who leads nothing", () => {
+    expect(roadmapsForPerson(DATA, [APP, RESULTS], "p-nobody")).toEqual([])
+  })
+})

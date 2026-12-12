@@ -26,9 +26,9 @@ that exists only at phone width has 375 px as its base. Each further capture
 differs from its base in one axis. For each screen (page, panel or dialog) the
 change built, or whose layout or styling it changed, add the main state at phone
 (375 px) and, where the app has a dark theme, in dark; add those for another
-state only where its layout or colour could break differently. Capture Welsh (`cy`) only when the record or the owner asks for
-Welsh screenshots; a record asking that states work in Welsh asks for tests, not
-captures.
+state only where its layout or colour could break differently. Capture Welsh
+(`cy`) only when the record or the owner asks for Welsh screenshots; a record
+asking that states work in Welsh asks for tests, not captures.
 Save every capture, in an orchestrated run too, under
 `.artifacts/screenshots/<record-id>/` at the root of your checkout
 (git-ignored) with descriptive names, e.g.

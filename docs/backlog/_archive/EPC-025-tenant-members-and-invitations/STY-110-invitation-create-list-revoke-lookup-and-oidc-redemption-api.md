@@ -1,9 +1,9 @@
 # STY-110: Tenant invitation administration API
 
-- **Status**: Proposed
+- **Status**: Done — invitation create, list, revoke and reissue for Tenant Admins
 - **Type**: Feature
 - **Area**: API + Infrastructure
-- **Epic**: [EPC-025-tenant-members-and-invitations](README.md)
+- **Epic**: [EPC-025-tenant-members-and-invitations](../../EPC-025-tenant-members-and-invitations/README.md)
 - **Depends on**: STY-093 (hard), STY-102 (hard), STY-106 (hard), STY-171 (hard), STY-104 (soft, D6)
 - **Binding ADRs**: ADR-015 §People, access and permissions, §History, §ADR-018 and
   ADR-019 amendments; ADR-017 §Errors, §The contract with the editor; ADR-018 §Getting
@@ -310,6 +310,82 @@ invitedByKind, invitedByDisplayName, role: { name, systemKey }, provider, expire
   - `invitations` `GRANT INSERT` for `roadmaps_app` omits `id` (server-generated
     `uuidv7()`), matching D11; `ChangeSetRepository.summaries_for(change_set_id)` already
     reads `change_summaries` for replay lookup.
+
+## Delivery
+
+### Departures
+
+- **No migration.** `0002`'s grants and row-level security already admit every write:
+  the insert sends only the columns `roadmaps_app` may insert, so the database makes the
+  id and both timestamps and the 7-day expiry runs from the same `now()`.
+- **Wire shapes the record left open.** Create and reissue answer
+  `{ invitation, token }`. The list answers `{ invitations }`. Revoke answers
+  `{ id, revokedAt }`. `provider` admits `"entra"` so that it answers
+  `400 auth.provider_not_enabled` as D11 sets, not a 422. An email that is not an ASCII
+  address after trimming answers `422 request.invalid`. A replay answers the invitation
+  as it is now, so its `status` may also be `"revoked"` or `"redeemed"`. The list's
+  status stays `"pending" | "expired"`.
+- **No new factory state.** `tools/seed/factories.py` already writes every state this
+  story needs (D3). It now hashes tokens with the API's `hash_invitation_token`. The
+  test helper `seeding.invitation` takes an issue time, a provider and an id.
+- **Replay status, test after code.** See _Scenario evidence_.
+- **Shared address rule.** The mock's ASCII address check moved to
+  `roadmaps_api/email_address.py`, and invitations use the same check. The mock's
+  domain bound is now `LOCAL_MOCK_EMAIL_DOMAINS` (`{"*.example"}`), read with the
+  wildcard rule the invitation check uses.
+- **Revoke and reissue beyond the list.** Revoke also accepts an inviter-invalidated
+  invitation, which the list hides. Reissue accepts an expired invitation older than
+  the 30 days the list shows. Both are unredeemed, person-issued rows.
+- **Google domains.** Google does not document whether `hd` always equals the email's
+  domain for a secondary domain of a multi-domain Workspace. The checks stay separate.
+  Invitations match the email's domain exactly against `GOOGLE_ALLOWED_HD`. Sign-in
+  checks `hd` against the same list. Redemption (`STY-173`) then requires the verified
+  email to equal the invited one. To invite people at a secondary domain, the domain
+  must be listed. No check admits a subdomain.
+
+### Contract for dependents
+
+- **Valid pending (D9)** lives in `InvitationsRepository` (`_valid_pending`). It
+  requires no revocation, no redemption and `expires_at > now()`. The issuer must be a
+  platform job, or an enabled person whose active membership's role holds
+  `members:manage`. `STY-172`'s lookup and `STY-173`'s redemption definers must apply
+  the same test in SQL.
+- **Post-lock caller check (D15).** `services/access_changes.open_access_change`
+  opens the access change set, then re-reads the caller's active membership. It
+  answers 404 when there is none and 403 when the role is not the one resolved, all
+  before the caller sees `is_replay`. `STY-111` and `STY-167` open their access writes
+  through it.
+- **Tokens** come from `secrets.token_urlsafe(32)`: 43 URL-safe base64 characters.
+  `invitations.token_hash` stores `hash_invitation_token(token)`, the SHA-256 of its
+  ASCII bytes, which `STY-172` hashes the same way.
+- **Request hashes** are `{ op: "invitation.create", provider, roleId }`,
+  `{ op: "invitation.revoke", invitationId }` and
+  `{ op: "invitation.reissue", sourceId }`. A replay finds the invitation it added
+  through the change set's `added` summary.
+- **Editor (`STY-179`, `STY-113`).** `canRevoke` is false for a platform job's
+  invitation, and a platform job has no `invitedByPersonId` or `invitedByDisplayName`.
+  The five new codes map to `{ kind: "unknown", retryable: false }` in `api-error.ts`.
+
+### Scenario evidence
+
+| Scenario                              | Held by                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1 create                             | `test_invitations.py` checks the token, the hash-only storage, the 7-day expiry, the access change set and its one `added` summary. It also checks email normalisation, provider and domain refusals, unknown roles and every shipped role.                                                                                                                                                                                      |
+| S1 replay and token hygiene (D1, D11) | `test_invitations.py` replays a create and gets `token: null` with nothing written. It then scans every `public` table: the raw token appears in none, its hash and the email only in `invitations`, and the token in no log line. Two creates for different emails share one request hash. A reused key conflicts, a purged invitation's replay is not found, and a replay shows a revoked or redeemed invitation as it now is. |
+| S1 revoke (D11)                       | `test_invitations.py` revokes pending and expired invitations once. A replay or repeat writes nothing more. A platform job's invitation is forbidden, a redeemed one is no longer pending, and another tenant's or an unknown id is not found.                                                                                                                                                                                   |
+| List (D8, D9, D11)                    | `test_invitations.py` covers order and filtering: pending first, then expired within 30 days. It hides revoked, redeemed, old, superseded and inviter-invalidated rows, keeps an expired row whose inviter lost the right, and shows a platform job's fields.                                                                                                                                                                    |
+| Reissue (D8, D11, D13)                | `test_invitations.py` checks one change set, the same email, role and provider, and a token-free replay. It refuses each unavailable source, an expired source whose email is pending again, and a disabled provider or disallowed domain. It shows the 1-for-1 swap at the cap and the cap refusing an expired source.                                                                                                          |
+| D9 cleanup and duplicates             | `test_invitations.py` covers demote, re-invite and restore: the first invitation stays revoked, in the successor's change set. Pending person and platform invitations block a duplicate. Ended, demoted and disabled inviters invalidate.                                                                                                                                                                                       |
+| D13 cap                               | `test_invitations.py` refuses the 101st valid pending invitation. Expired and inviter-invalidated rows do not count.                                                                                                                                                                                                                                                                                                             |
+| D15                                   | `test_invitations.py` refuses all three writes, first call and replay, for a caller removed (404) or demoted (403) after resolution, keeping no change set. A create queued on the access lock behind a committed removal answers 404.                                                                                                                                                                                           |
+| Role matrix and isolation             | `test_authorisation.py`'s `CALL_SPECS` hold all four routes. The matrix admits the Admin alone, answers 403 to other members and 404 to non-members, and the cross-tenant sweep counts invitations.                                                                                                                                                                                                                              |
+| Address and domain rules              | `test_email_address.py`. `test_mock_oidc.py` still passes on the shared parser.                                                                                                                                                                                                                                                                                                                                                  |
+
+`test_invitations.py` was written first and ran red against a stub: 59 tests failing
+on the missing routes and an unimplemented service. All passed once the service and
+routes landed. One departure from test-first: the replay-status test was added after
+the code, to cover a gap. Removing the revoked and redeemed branches from `_status` in a
+copy turned both its cases red.
 
 ## Out of scope
 

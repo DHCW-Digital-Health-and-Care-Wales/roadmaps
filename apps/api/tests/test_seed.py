@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 
 import pytest
 
+from roadmaps_api.services.invitations import hash_invitation_token
 from roadmaps_api.settings import ENV, SettingsError
 from tests.support import DOWN_DATABASE_URL, Lines
 from tools.local_db import ADMIN_DATABASE_URL
@@ -22,7 +23,6 @@ from tools.seed.deterministic import (
     DEFAULT_SEED,
     derive_invitation_token,
     deterministic_uuidv7,
-    hash_invitation_token,
     request_hash_for,
 )
 from tools.seed.guards import pinned_host

@@ -24,6 +24,11 @@ export const zErrorCode = z.enum([
     'family.name_taken',
     'family.conflict',
     'tag.retired',
+    'invitation.already_pending',
+    'invitation.not_pending',
+    'invitation.role_not_found',
+    'invitation.email_domain_not_allowed',
+    'invitation.pending_limit_reached',
     'service.not_ready',
     'service.unavailable',
     'server.internal_error'
@@ -92,6 +97,59 @@ export const zIdentityProvider = z.enum([
     'local_mock'
 ]);
 
+export const zInvitationProvider = z.enum([
+    'google',
+    'entra',
+    'local_mock'
+]);
+
+/**
+ * CreateInvitationRequest
+ *
+ * Whom to invite, through which provider, to which of the tenant's roles.
+ */
+export const zCreateInvitationRequest = z.object({
+    email: z.string().check(z.maxLength(320)),
+    provider: zInvitationProvider,
+    roleId: z.uuid()
+});
+
+export const zInviterKind = z.enum(['person', 'platform_job']);
+
+/**
+ * InvitationResponse
+ *
+ * An invitation issued, as it is now: a replay may find it revoked or redeemed.
+ */
+export const zInvitationResponse = z.object({
+    canRevoke: z.boolean(),
+    createdAt: z.iso.datetime(),
+    email: z.string(),
+    expiresAt: z.iso.datetime(),
+    id: z.uuid(),
+    invitedByDisplayName: z.nullable(z.string()),
+    invitedByKind: zInviterKind,
+    invitedByPersonId: z.nullable(z.uuid()),
+    provider: zInvitationProvider,
+    roleId: z.uuid(),
+    status: z.enum([
+        'pending',
+        'expired',
+        'revoked',
+        'redeemed'
+    ])
+});
+
+/**
+ * IssuedInvitationResponse
+ *
+ * The invitation issued and its raw token, once: `null` on a replay.
+ */
+export const zIssuedInvitationResponse = z.object({
+    invitation: zInvitationResponse,
+    token: z.nullable(z.string())
+});
+
 /**
  * ListNameRequest
  *
@@ -114,6 +172,34 @@ export const zCreateFamilyRequest = z.object({
     colour: z.string().check(z.regex(/^#[0-9a-f]{6}$/)),
     id: z.string(),
     name: zListNameRequest
+});
+
+/**
+ * ListedInvitationResponse
+ *
+ * A listed invitation: only pending or recently expired.
+ */
+export const zListedInvitationResponse = z.object({
+    canRevoke: z.boolean(),
+    createdAt: z.iso.datetime(),
+    email: z.string(),
+    expiresAt: z.iso.datetime(),
+    id: z.uuid(),
+    invitedByDisplayName: z.nullable(z.string()),
+    invitedByKind: zInviterKind,
+    invitedByPersonId: z.nullable(z.uuid()),
+    provider: zInvitationProvider,
+    roleId: z.uuid(),
+    status: z.enum(['pending', 'expired'])
+});
+
+/**
+ * InvitationsResponse
+ *
+ * Pending invitations, newest first, then those expired in the last 30 days.
+ */
+export const zInvitationsResponse = z.object({
+    invitations: z.array(zListedInvitationResponse)
 });
 
 /**
@@ -244,6 +330,14 @@ export const zMeResponse = z.object({
     memberships: z.array(zMeMembershipResponse),
     personId: z.uuid(),
     session: zMeSessionResponse
+});
+
+/**
+ * RevokedInvitationResponse
+ */
+export const zRevokedInvitationResponse = z.object({
+    id: z.uuid(),
+    revokedAt: z.iso.datetime()
 });
 
 /**
@@ -823,6 +917,58 @@ export const zChangeFamilyApiV1TenantsTenantSlugFamiliesFamilyIdPatchPath = z.ob
  * Successful Response
  */
 export const zChangeFamilyApiV1TenantsTenantSlugFamiliesFamilyIdPatchResponse = zRoadmapFamilyResponse;
+
+export const zListInvitationsApiV1TenantsTenantSlugInvitationsGetPath = z.object({
+    tenantSlug: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zListInvitationsApiV1TenantsTenantSlugInvitationsGetResponse = zInvitationsResponse;
+
+export const zCreateInvitationApiV1TenantsTenantSlugInvitationsPostBody = zCreateInvitationRequest;
+
+export const zCreateInvitationApiV1TenantsTenantSlugInvitationsPostHeaders = z.object({
+    'Idempotency-Key': z.uuid()
+});
+
+export const zCreateInvitationApiV1TenantsTenantSlugInvitationsPostPath = z.object({
+    tenantSlug: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zCreateInvitationApiV1TenantsTenantSlugInvitationsPostResponse = zIssuedInvitationResponse;
+
+export const zReissueInvitationApiV1TenantsTenantSlugInvitationsInvitationIdReissuePostHeaders = z.object({
+    'Idempotency-Key': z.uuid()
+});
+
+export const zReissueInvitationApiV1TenantsTenantSlugInvitationsInvitationIdReissuePostPath = z.object({
+    tenantSlug: z.string(),
+    invitationId: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zReissueInvitationApiV1TenantsTenantSlugInvitationsInvitationIdReissuePostResponse = zIssuedInvitationResponse;
+
+export const zRevokeInvitationApiV1TenantsTenantSlugInvitationsInvitationIdRevokePostHeaders = z.object({
+    'Idempotency-Key': z.uuid()
+});
+
+export const zRevokeInvitationApiV1TenantsTenantSlugInvitationsInvitationIdRevokePostPath = z.object({
+    tenantSlug: z.string(),
+    invitationId: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zRevokeInvitationApiV1TenantsTenantSlugInvitationsInvitationIdRevokePostResponse = zRevokedInvitationResponse;
 
 export const zListOrganisationsApiV1TenantsTenantSlugOrganisationsGetPath = z.object({
     tenantSlug: z.string()

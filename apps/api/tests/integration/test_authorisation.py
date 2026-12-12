@@ -53,7 +53,9 @@ from tests.support import (
     make_settings,
 )
 from tools.seed.factories import (
+    RoleInput,
     SessionInput,
+    create_role,
     create_session,
 )
 
@@ -74,6 +76,12 @@ SCRATCH_A_VERSION: Final = uuid.UUID("01950000-0000-7000-8000-0000000000a5")
 # second finds it published at its latest snapshot already: each answers 200.
 ROADMAP_A_PUBLISHING_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000a2")
 SCRATCH_A_PUBLISHING_VERSION: Final = uuid.UUID("01950000-0000-7000-8000-0000000000a6")
+# A role of Tenant A's, beside its shipped ones, that the matrix invites people to; and two
+# of its Admin's pending invitations, which the matrix revokes (convergent: a second revoke
+# answers 200 again) and reissues (once, as the Admin alone is admitted) (STY-110).
+INVITEE_ROLE_A_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000b1")
+INVITATION_A_REVOKED_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000b2")
+INVITATION_A_REISSUED_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000b3")
 
 # Shared probe-table SQL, raw since the harness's probe table has no model (PROBE_TABLE is a
 # test harness constant, never user input).
@@ -82,8 +90,8 @@ PROBE_INSERT: Final = text(
 )
 PROBE_SELECT: Final = text(f"SELECT tenant_id FROM {PROBE_TABLE}")  # noqa: S608 - harness constant
 # The rows a tenant write leaves, counted raw in one read since the probe table, counted
-# beside the change sets, roadmaps, families, tags, publications, scratches and items, has
-# no model.
+# beside the change sets, roadmaps, families, tags, publications, scratches, items and
+# invitations, has no model.
 WRITE_COUNTS_SQL: Final = (
     f"SELECT (SELECT count(*) FROM {PROBE_TABLE}),"  # noqa: S608 - harness constant
     " (SELECT count(*) FROM public.change_sets), (SELECT count(*) FROM public.roadmaps),"
@@ -94,7 +102,9 @@ WRITE_COUNTS_SQL: Final = (
     " (SELECT count(*) FROM public.publications WHERE ended_at IS NULL),"
     " (SELECT count(*) FROM public.roadmap_scratches),"
     " (SELECT max(updated_at) FROM public.roadmap_scratches),"
-    " (SELECT count(*) FROM public.roadmap_items)"
+    " (SELECT count(*) FROM public.roadmap_items),"
+    " (SELECT count(*) FROM public.invitations),"
+    " (SELECT max(updated_at) FROM public.invitations)"
 ).encode()
 CURRENT_RLS_SETTINGS: Final = text(
     "SELECT current_setting('app.tenant_id', true), current_setting('app.person_id', true)"
@@ -165,6 +175,15 @@ def authz_data(
             roles_a = {
                 k: role.id for k, role in seeding.shipped_roles(session, tenant_a_id).items()
             }
+            create_role(
+                session,
+                RoleInput(
+                    tenant_id=tenant_a_id,
+                    name="Matrix invitee",
+                    created_at=SEED_TIME,
+                    role_id=INVITEE_ROLE_A_ID,
+                ),
+            )
         with seeding.access_change_set(session, tenant_b_id, "roles-b"):
             roles_b = {
                 k: role.id for k, role in seeding.shipped_roles(session, tenant_b_id).items()
@@ -200,6 +219,17 @@ def authz_data(
             ):
                 seeding.membership(
                     session, tenant_a_id, person_id, roles_a[role_key], ended_at=ended
+                )
+
+        with seeding.access_change_set(session, tenant_a_id, "invitations-a"):
+            for invitation_id in (INVITATION_A_REVOKED_ID, INVITATION_A_REISSUED_ID):
+                seeding.invitation(
+                    session,
+                    tenant_a_id,
+                    INVITEE_ROLE_A_ID,
+                    f"{invitation_id}@matrix.example",
+                    invited_by=admin_a,
+                    invitation_id=invitation_id,
                 )
 
         with seeding.access_change_set(session, tenant_b_id, "members-b"):
@@ -392,6 +422,15 @@ def _new_key() -> tuple[dict[str, Any] | None, dict[str, str]]:
     return None, {"Idempotency-Key": str(uuid.uuid4())}
 
 
+def _new_invitation() -> tuple[dict[str, Any], dict[str, str]]:
+    body = {
+        "email": f"matrix-{uuid.uuid4().hex}@matrix.example",
+        "provider": "local_mock",
+        "roleId": str(INVITEE_ROLE_A_ID),
+    }
+    return body, {"Idempotency-Key": str(uuid.uuid4())}
+
+
 def _save_scratch() -> tuple[dict[str, Any], dict[str, str]]:
     """The seeded scratch's version, and a new idempotency key."""
     return {"scratchVersion": str(SCRATCH_A_VERSION)}, {"Idempotency-Key": str(uuid.uuid4())}
@@ -507,6 +546,27 @@ CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
         lambda slug: f"/api/v1/tenants/{slug}/roadmaps/{ROADMAP_A_PUBLISHING_ID}/save-and-publish",
         new_request=_save_and_publish_scratch,
         edits_roadmap=True,
+    ),
+    ("GET", "/api/v1/tenants/{tenantSlug}/invitations"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.MEMBERS_MANAGE),
+        lambda slug: f"/api/v1/tenants/{slug}/invitations",
+    ),
+    ("POST", "/api/v1/tenants/{tenantSlug}/invitations"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.MEMBERS_MANAGE),
+        lambda slug: f"/api/v1/tenants/{slug}/invitations",
+        success_status=201,
+        new_request=_new_invitation,
+    ),
+    ("POST", "/api/v1/tenants/{tenantSlug}/invitations/{invitationId}/revoke"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.MEMBERS_MANAGE),
+        lambda slug: f"/api/v1/tenants/{slug}/invitations/{INVITATION_A_REVOKED_ID}/revoke",
+        new_request=_new_key,
+    ),
+    ("POST", "/api/v1/tenants/{tenantSlug}/invitations/{invitationId}/reissue"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.MEMBERS_MANAGE),
+        lambda slug: f"/api/v1/tenants/{slug}/invitations/{INVITATION_A_REISSUED_ID}/reissue",
+        success_status=201,
+        new_request=_new_key,
     ),
     # Public mode's alone (STY-161): the public-mode app serves it (`served`).
     ("GET", "/api/v1/public/{tenantSlug}/roadmaps"): CallSpec(

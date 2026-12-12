@@ -1,11 +1,11 @@
 """Dev-only deterministic seeder, factories, and persona, list and roadmap specs."""
 
+from roadmaps_api.services.invitations import hash_invitation_token
 from tools.seed.deterministic import (
     ANCHOR_TIME,
     DEFAULT_SEED,
     derive_invitation_token,
     deterministic_uuidv7,
-    hash_invitation_token,
 )
 from tools.seed.factories import (
     CategoryInput,

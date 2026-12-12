@@ -45,7 +45,7 @@ isolation, and update the relevant threat-model evidence.
 ## Decisions
 
 - **D1** (owner, 2026-12-12, sizing split): Takes the provider contract from
-  [STY-110](../../EPC-025-tenant-members-and-invitations/STY-110-invitation-create-list-revoke-lookup-and-oidc-redemption-api.md#decisions).
+  [STY-110](STY-110-invitation-create-list-revoke-lookup-and-oidc-redemption-api.md#decisions).
   Its D11 (providers) and D12 govern this scope.
 
 ## Delivery

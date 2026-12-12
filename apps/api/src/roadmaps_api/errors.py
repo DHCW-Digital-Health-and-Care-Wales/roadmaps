@@ -52,6 +52,11 @@ class ErrorCode(StrEnum):
     FAMILY_NAME_TAKEN = "family.name_taken"
     FAMILY_CONFLICT = "family.conflict"
     TAG_RETIRED = "tag.retired"
+    INVITATION_ALREADY_PENDING = "invitation.already_pending"
+    INVITATION_NOT_PENDING = "invitation.not_pending"
+    INVITATION_ROLE_NOT_FOUND = "invitation.role_not_found"
+    INVITATION_EMAIL_DOMAIN_NOT_ALLOWED = "invitation.email_domain_not_allowed"
+    INVITATION_PENDING_LIMIT_REACHED = "invitation.pending_limit_reached"
     SERVICE_NOT_READY = "service.not_ready"
     SERVICE_UNAVAILABLE = "service.unavailable"
     INTERNAL_ERROR = "server.internal_error"
@@ -124,6 +129,26 @@ _ERRORS: Final[dict[ErrorCode, tuple[HTTPStatus, str]]] = {
     ErrorCode.TAG_RETIRED: (
         HTTPStatus.CONFLICT,
         "This tag has been retired.",
+    ),
+    ErrorCode.INVITATION_ALREADY_PENDING: (
+        HTTPStatus.CONFLICT,
+        "This email address already has a pending invitation.",
+    ),
+    ErrorCode.INVITATION_NOT_PENDING: (
+        HTTPStatus.CONFLICT,
+        "This invitation is no longer pending.",
+    ),
+    ErrorCode.INVITATION_ROLE_NOT_FOUND: (
+        HTTPStatus.CONFLICT,
+        "This role is not one of this tenant's roles.",
+    ),
+    ErrorCode.INVITATION_EMAIL_DOMAIN_NOT_ALLOWED: (
+        HTTPStatus.BAD_REQUEST,
+        "This sign-in provider does not accept this email address's domain.",
+    ),
+    ErrorCode.INVITATION_PENDING_LIMIT_REACHED: (
+        HTTPStatus.CONFLICT,
+        "This tenant has too many pending invitations.",
     ),
     ErrorCode.SERVICE_NOT_READY: (
         HTTPStatus.SERVICE_UNAVAILABLE,

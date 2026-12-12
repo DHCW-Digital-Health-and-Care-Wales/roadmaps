@@ -61,8 +61,9 @@ from roadmaps_api.repositories.change_set import (
     PersonRoadmapChangeKind,
     RoadmapChangeSetRepository,
 )
+from roadmaps_api.services.invitations import hash_invitation_token
 from roadmaps_api.services.sessions import hash_token
-from tools.seed.deterministic import hash_invitation_token, request_hash_for
+from tools.seed.deterministic import request_hash_for
 from tools.seed.personas import LOCAL_MOCK_ISSUER, TenantSpec
 
 # The kinds a `'system'` roadmap change set takes (STY-116 D8, STY-140); a person creates

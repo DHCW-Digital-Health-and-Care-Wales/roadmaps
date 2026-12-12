@@ -836,7 +836,7 @@
             "type": "array"
           },
           "role": {
-            "$ref": "#/components/schemas/MeRoleResponse"
+            "$ref": "#/components/schemas/RoleSummaryResponse"
           },
           "tenantId": {
             "format": "uuid",
@@ -897,37 +897,6 @@
         "title": "MeResponse",
         "type": "object"
       },
-      "MeRoleResponse": {
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "systemKey": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Systemkey"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "systemKey"
-        ],
-        "title": "MeRoleResponse",
-        "type": "object"
-      },
       "MeSessionResponse": {
         "properties": {
           "absoluteExpiresAt": {
@@ -956,6 +925,93 @@
           "provider"
         ],
         "title": "MeSessionResponse",
+        "type": "object"
+      },
+      "MemberManagementResponse": {
+        "description": "What only a holder of `members:manage` sees of a member (STY-111 D5, D8).\n\n`emails` as each identity stores it, the most recently signed-in first;\n`lastSignInAt` the latest sign-in of any; `disabled` whether the person is disabled.",
+        "properties": {
+          "disabled": {
+            "title": "Disabled",
+            "type": "boolean"
+          },
+          "emails": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Emails",
+            "type": "array"
+          },
+          "lastSignInAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastsigninat"
+          }
+        },
+        "required": [
+          "emails",
+          "lastSignInAt",
+          "disabled"
+        ],
+        "title": "MemberManagementResponse",
+        "type": "object"
+      },
+      "MemberResponse": {
+        "description": "An active member: `management` is `null` unless the caller holds `members:manage`.",
+        "properties": {
+          "displayName": {
+            "title": "Displayname",
+            "type": "string"
+          },
+          "management": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemberManagementResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "personId": {
+            "format": "uuid",
+            "title": "Personid",
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/RoleSummaryResponse"
+          }
+        },
+        "required": [
+          "personId",
+          "displayName",
+          "role",
+          "management"
+        ],
+        "title": "MemberResponse",
+        "type": "object"
+      },
+      "MembersResponse": {
+        "description": "Active members by display name, trimmed and case-folded, then person id.",
+        "properties": {
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/MemberResponse"
+            },
+            "title": "Members",
+            "type": "array"
+          }
+        },
+        "required": [
+          "members"
+        ],
+        "title": "MembersResponse",
         "type": "object"
       },
       "OidcProviderId": {
@@ -1450,6 +1506,95 @@
           "roadmaps"
         ],
         "title": "RoadmapsResponse",
+        "type": "object"
+      },
+      "RoleResponse": {
+        "description": "A role and its permissions, so the editor reads what it grants, never its name.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "permissions": {
+            "items": {
+              "$ref": "#/components/schemas/Permission"
+            },
+            "title": "Permissions",
+            "type": "array"
+          },
+          "systemKey": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Systemkey"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "systemKey",
+          "permissions"
+        ],
+        "title": "RoleResponse",
+        "type": "object"
+      },
+      "RoleSummaryResponse": {
+        "description": "A role: `systemKey` names a shipped one, and is `null` for a custom role.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "systemKey": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Systemkey"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "systemKey"
+        ],
+        "title": "RoleSummaryResponse",
+        "type": "object"
+      },
+      "RolesResponse": {
+        "description": "Admin, Product Lead and Viewer, then custom roles by trimmed, case-folded name.",
+        "properties": {
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/RoleResponse"
+            },
+            "title": "Roles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "roles"
+        ],
+        "title": "RolesResponse",
         "type": "object"
       },
       "SaveAndPublishRoadmapRequest": {
@@ -3149,6 +3294,35 @@
         "summary": "Revoke Invitation"
       }
     },
+    "/api/v1/tenants/{tenantSlug}/members": {
+      "get": {
+        "description": "The tenant's active members, disabled ones included (STY-111 D5, D8).",
+        "operationId": "list_members_api_v1_tenants__tenantSlug__members_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembersResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Members"
+      }
+    },
     "/api/v1/tenants/{tenantSlug}/organisations": {
       "get": {
         "description": "Returns the tenant's active organisations, national first, then by English name.",
@@ -3626,6 +3800,35 @@
           }
         },
         "summary": "Unpublish Roadmap"
+      }
+    },
+    "/api/v1/tenants/{tenantSlug}/roles": {
+      "get": {
+        "description": "The roles a member manager may give, each with its permissions (STY-111 D6).",
+        "operationId": "list_roles_api_v1_tenants__tenantSlug__roles_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Roles"
       }
     },
     "/api/v1/tenants/{tenantSlug}/tags": {

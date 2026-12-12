@@ -129,6 +129,7 @@ def person(
     *,
     issuer: str = LOCAL_MOCK_ISSUER,
     disabled_at: datetime | None = None,
+    person_id: UUID | None = None,
 ) -> tuple[Person, Identity]:
     """A person and an identity whose subject and email derive from the name."""
     handle = _handle(display_name)
@@ -141,12 +142,20 @@ def person(
             created_at=SEED_TIME,
             issuer=issuer,
             disabled_at=disabled_at,
+            person_id=person_id,
         ),
     )
 
 
-def identity(
-    session: Session, person_id: UUID, *, issuer: str, subject: str, email: str | None = None
+def identity(  # noqa: PLR0913 - one keyword per field a test sets
+    session: Session,
+    person_id: UUID,
+    *,
+    issuer: str,
+    subject: str,
+    email: str | None = None,
+    last_sign_in_at: datetime | None = None,
+    identity_id: UUID | None = None,
 ) -> Identity:
     """A further identity, from another issuer, for an existing person."""
     return create_identity(
@@ -157,6 +166,8 @@ def identity(
             subject=subject,
             created_at=SEED_TIME,
             issuer=issuer,
+            last_sign_in_at=last_sign_in_at,
+            identity_id=identity_id,
         ),
     )
 
@@ -167,6 +178,7 @@ def role(
     name: str,
     *permissions: Permission,
     system_key: ShippedRoleKey | None = None,
+    role_id: UUID | None = None,
 ) -> Role:
     """A role holding only the permissions given; call inside `access_change_set`."""
     return create_role(
@@ -177,6 +189,7 @@ def role(
             created_at=SEED_TIME,
             system_key=system_key,
             permissions=frozenset(permissions),
+            role_id=role_id,
         ),
     )
 

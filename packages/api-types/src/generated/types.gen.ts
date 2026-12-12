@@ -478,7 +478,7 @@ export type MeMembershipResponse = {
      * Permissions
      */
     permissions: Array<Permission>;
-    role: MeRoleResponse;
+    role: RoleSummaryResponse;
     /**
      * Tenantid
      */
@@ -513,24 +513,6 @@ export type MeResponse = {
 };
 
 /**
- * MeRoleResponse
- */
-export type MeRoleResponse = {
-    /**
-     * Id
-     */
-    id: string;
-    /**
-     * Name
-     */
-    name: string;
-    /**
-     * Systemkey
-     */
-    systemKey: string | null;
-};
-
-/**
  * MeSessionResponse
  */
 export type MeSessionResponse = {
@@ -547,6 +529,59 @@ export type MeSessionResponse = {
      * Signedinat
      */
     signedInAt: string;
+};
+
+/**
+ * MemberManagementResponse
+ *
+ * What only a holder of `members:manage` sees of a member (STY-111 D5, D8).
+ *
+ * `emails` as each identity stores it, the most recently signed-in first;
+ * `lastSignInAt` the latest sign-in of any; `disabled` whether the person is disabled.
+ */
+export type MemberManagementResponse = {
+    /**
+     * Disabled
+     */
+    disabled: boolean;
+    /**
+     * Emails
+     */
+    emails: Array<string>;
+    /**
+     * Lastsigninat
+     */
+    lastSignInAt: string | null;
+};
+
+/**
+ * MemberResponse
+ *
+ * An active member: `management` is `null` unless the caller holds `members:manage`.
+ */
+export type MemberResponse = {
+    /**
+     * Displayname
+     */
+    displayName: string;
+    management: MemberManagementResponse | null;
+    /**
+     * Personid
+     */
+    personId: string;
+    role: RoleSummaryResponse;
+};
+
+/**
+ * MembersResponse
+ *
+ * Active members by display name, trimmed and case-folded, then person id.
+ */
+export type MembersResponse = {
+    /**
+     * Members
+     */
+    members: Array<MemberResponse>;
 };
 
 /**
@@ -812,6 +847,62 @@ export type RoadmapsResponse = {
      * Roadmaps
      */
     roadmaps: Array<RoadmapResponse>;
+};
+
+/**
+ * RoleResponse
+ *
+ * A role and its permissions, so the editor reads what it grants, never its name.
+ */
+export type RoleResponse = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Permissions
+     */
+    permissions: Array<Permission>;
+    /**
+     * Systemkey
+     */
+    systemKey: string | null;
+};
+
+/**
+ * RoleSummaryResponse
+ *
+ * A role: `systemKey` names a shipped one, and is `null` for a custom role.
+ */
+export type RoleSummaryResponse = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Systemkey
+     */
+    systemKey: string | null;
+};
+
+/**
+ * RolesResponse
+ *
+ * Admin, Product Lead and Viewer, then custom roles by trimmed, case-folded name.
+ */
+export type RolesResponse = {
+    /**
+     * Roles
+     */
+    roles: Array<RoleResponse>;
 };
 
 /**
@@ -1689,6 +1780,24 @@ export type RevokeInvitationApiV1TenantsTenantSlugInvitationsInvitationIdRevokeP
 
 export type RevokeInvitationApiV1TenantsTenantSlugInvitationsInvitationIdRevokePostResponse = RevokeInvitationApiV1TenantsTenantSlugInvitationsInvitationIdRevokePostResponses[keyof RevokeInvitationApiV1TenantsTenantSlugInvitationsInvitationIdRevokePostResponses];
 
+export type ListMembersApiV1TenantsTenantSlugMembersGetData = {
+    body?: never;
+    path: {
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/members';
+};
+
+export type ListMembersApiV1TenantsTenantSlugMembersGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: MembersResponse;
+};
+
+export type ListMembersApiV1TenantsTenantSlugMembersGetResponse = ListMembersApiV1TenantsTenantSlugMembersGetResponses[keyof ListMembersApiV1TenantsTenantSlugMembersGetResponses];
+
 export type ListOrganisationsApiV1TenantsTenantSlugOrganisationsGetData = {
     body?: never;
     path: {
@@ -1967,6 +2076,24 @@ export type UnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPost
 };
 
 export type UnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostResponse = UnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostResponses[keyof UnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostResponses];
+
+export type ListRolesApiV1TenantsTenantSlugRolesGetData = {
+    body?: never;
+    path: {
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/roles';
+};
+
+export type ListRolesApiV1TenantsTenantSlugRolesGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: RolesResponse;
+};
+
+export type ListRolesApiV1TenantsTenantSlugRolesGetResponse = ListRolesApiV1TenantsTenantSlugRolesGetResponses[keyof ListRolesApiV1TenantsTenantSlugRolesGetResponses];
 
 export type MatchOrAddTagApiV1TenantsTenantSlugTagsPostData = {
     body: MatchOrAddTagRequest;

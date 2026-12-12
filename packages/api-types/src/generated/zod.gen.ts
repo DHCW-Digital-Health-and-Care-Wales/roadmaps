@@ -294,15 +294,6 @@ export const zMeIdentityResponse = z.object({
 });
 
 /**
- * MeRoleResponse
- */
-export const zMeRoleResponse = z.object({
-    id: z.uuid(),
-    name: z.string(),
-    systemKey: z.nullable(z.string())
-});
-
-/**
  * MeSessionResponse
  */
 export const zMeSessionResponse = z.object({
@@ -310,6 +301,20 @@ export const zMeSessionResponse = z.object({
     idleExpiresAt: z.iso.datetime(),
     provider: zIdentityProvider,
     signedInAt: z.iso.datetime()
+});
+
+/**
+ * MemberManagementResponse
+ *
+ * What only a holder of `members:manage` sees of a member (STY-111 D5, D8).
+ *
+ * `emails` as each identity stores it, the most recently signed-in first;
+ * `lastSignInAt` the latest sign-in of any; `disabled` whether the person is disabled.
+ */
+export const zMemberManagementResponse = z.object({
+    disabled: z.boolean(),
+    emails: z.array(z.string()),
+    lastSignInAt: z.nullable(z.iso.datetime())
 });
 
 /**
@@ -349,28 +354,6 @@ export const zPermission = z.enum([
     'content:redact',
     'tenant:settings'
 ]);
-
-/**
- * MeMembershipResponse
- */
-export const zMeMembershipResponse = z.object({
-    name: zLocalisedTextResponse,
-    permissions: z.array(zPermission),
-    role: zMeRoleResponse,
-    tenantId: z.uuid(),
-    tenantSlug: z.string()
-});
-
-/**
- * MeResponse
- */
-export const zMeResponse = z.object({
-    displayName: z.string(),
-    identities: z.array(zMeIdentityResponse),
-    memberships: z.array(zMeMembershipResponse),
-    personId: z.uuid(),
-    session: zMeSessionResponse
-});
 
 /**
  * RevokedInvitationResponse
@@ -518,6 +501,81 @@ export const zRoadmapItemsResponse = z.object({
  */
 export const zRoadmapsResponse = z.object({
     roadmaps: z.array(zRoadmapResponse)
+});
+
+/**
+ * RoleResponse
+ *
+ * A role and its permissions, so the editor reads what it grants, never its name.
+ */
+export const zRoleResponse = z.object({
+    id: z.uuid(),
+    name: z.string(),
+    permissions: z.array(zPermission),
+    systemKey: z.nullable(z.string())
+});
+
+/**
+ * RoleSummaryResponse
+ *
+ * A role: `systemKey` names a shipped one, and is `null` for a custom role.
+ */
+export const zRoleSummaryResponse = z.object({
+    id: z.uuid(),
+    name: z.string(),
+    systemKey: z.nullable(z.string())
+});
+
+/**
+ * MeMembershipResponse
+ */
+export const zMeMembershipResponse = z.object({
+    name: zLocalisedTextResponse,
+    permissions: z.array(zPermission),
+    role: zRoleSummaryResponse,
+    tenantId: z.uuid(),
+    tenantSlug: z.string()
+});
+
+/**
+ * MeResponse
+ */
+export const zMeResponse = z.object({
+    displayName: z.string(),
+    identities: z.array(zMeIdentityResponse),
+    memberships: z.array(zMeMembershipResponse),
+    personId: z.uuid(),
+    session: zMeSessionResponse
+});
+
+/**
+ * MemberResponse
+ *
+ * An active member: `management` is `null` unless the caller holds `members:manage`.
+ */
+export const zMemberResponse = z.object({
+    displayName: z.string(),
+    management: z.nullable(zMemberManagementResponse),
+    personId: z.uuid(),
+    role: zRoleSummaryResponse
+});
+
+/**
+ * MembersResponse
+ *
+ * Active members by display name, trimmed and case-folded, then person id.
+ */
+export const zMembersResponse = z.object({
+    members: z.array(zMemberResponse)
+});
+
+/**
+ * RolesResponse
+ *
+ * Admin, Product Lead and Viewer, then custom roles by trimmed, case-folded name.
+ */
+export const zRolesResponse = z.object({
+    roles: z.array(zRoleResponse)
 });
 
 /**
@@ -1018,6 +1076,15 @@ export const zRevokeInvitationApiV1TenantsTenantSlugInvitationsInvitationIdRevok
  */
 export const zRevokeInvitationApiV1TenantsTenantSlugInvitationsInvitationIdRevokePostResponse = zRevokedInvitationResponse;
 
+export const zListMembersApiV1TenantsTenantSlugMembersGetPath = z.object({
+    tenantSlug: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zListMembersApiV1TenantsTenantSlugMembersGetResponse = zMembersResponse;
+
 export const zListOrganisationsApiV1TenantsTenantSlugOrganisationsGetPath = z.object({
     tenantSlug: z.string()
 });
@@ -1132,6 +1199,15 @@ export const zUnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPo
  * Successful Response
  */
 export const zUnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostResponse = zRoadmapResponse;
+
+export const zListRolesApiV1TenantsTenantSlugRolesGetPath = z.object({
+    tenantSlug: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zListRolesApiV1TenantsTenantSlugRolesGetResponse = zRolesResponse;
 
 export const zMatchOrAddTagApiV1TenantsTenantSlugTagsPostBody = zMatchOrAddTagRequest;
 

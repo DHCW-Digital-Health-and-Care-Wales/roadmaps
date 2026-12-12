@@ -241,7 +241,8 @@ member` checklist + filter + unassign `AlertDialog`) and the Welsh 375px phone r
 
 ## Starting point
 
-- Agreed upstream contracts (`Proposed`, awaiting `STY-176` / `STY-177` delivery):
+- Agreed upstream contracts (`STY-176` delivered the member and role reads; `STY-177`
+  awaits delivery):
   - `GET …/members` (`STY-111` D5) returns `role: { id, name, systemKey }` without
     `permissions`, and `GET …/roles` is `members:manage`-only (`STY-111` D6), while
     `GET …/roadmap-assignments` (`STY-167` D5) returns `assignableMembers` for

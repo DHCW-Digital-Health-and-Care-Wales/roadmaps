@@ -19,6 +19,7 @@ import psycopg
 from psycopg import sql
 from sqlalchemy import ColumnElement, Connection, create_engine, func, select, text
 from sqlalchemy.engine import make_url
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from roadmaps_api.database import TENANT_POLICY
@@ -120,6 +121,12 @@ def admin_session(database: str) -> Generator[Session]:
         Session(bind=connection, autoflush=False) as s,
     ):
         yield s
+
+
+def sqlstate(error: DBAPIError) -> str | None:
+    """The SQLSTATE PostgreSQL answered a statement SQLAlchemy wrapped with."""
+    assert isinstance(error.orig, psycopg.Error)
+    return error.orig.sqlstate
 
 
 def count_rows(database: str, model: type[Base], *where: ColumnElement[bool]) -> int:

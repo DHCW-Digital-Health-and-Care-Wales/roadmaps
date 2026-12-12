@@ -114,12 +114,6 @@ def _stored(worker_database: str, env: ScratchesFixture) -> RoadmapScratch | Non
         return row
 
 
-def _sqlstate(exc_info: pytest.ExceptionInfo[ProgrammingError]) -> str | None:
-    orig = exc_info.value.orig
-    assert isinstance(orig, psycopg.Error)
-    return orig.sqlstate
-
-
 def test_only_the_app_and_the_scratch_definer_are_policed_and_no_trigger_guards_the_table(
     worker_admin: psycopg.Connection,
 ) -> None:
@@ -253,7 +247,7 @@ def test_no_other_person_not_even_a_tenant_admin_reads_changes_or_deletes_a_scra
         elsewhere = session.scalars(select(RoadmapScratch)).all()
 
     assert (read, changed, removed, elsewhere) == ([], 0, 0, [])
-    assert _sqlstate(overwritten) == "42501"
+    assert harness.sqlstate(overwritten.value) == "42501"
     stored = _stored(worker_database, env)
     assert stored is not None
     assert (stored.version, stored.payload) == (written.version, PAYLOAD)
@@ -312,7 +306,7 @@ def test_an_unset_or_empty_tenant_or_person_reads_and_writes_no_scratch(
             _upsert(session, env, payload={})
 
     assert (read, changed, removed) == ([], 0, 0)
-    assert _sqlstate(inserted) == "42501"
+    assert harness.sqlstate(inserted.value) == "42501"
     stored = _stored(worker_database, env)
     assert stored is not None
     assert (stored.version, stored.payload) == (written.version, PAYLOAD)

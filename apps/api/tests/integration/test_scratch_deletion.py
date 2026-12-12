@@ -15,7 +15,6 @@ import hashlib
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
 
 import psycopg
 import pytest
@@ -25,7 +24,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from roadmaps_api.authz import Permission, ShippedRoleKey
 from roadmaps_api.database import PERSON_SETTING, TENANT_SETTING, session_info
-from roadmaps_api.models import ChangeSet, Membership, RoadmapAssignment, RoadmapScratch
+from roadmaps_api.models import ChangeSet, RoadmapAssignment, RoadmapScratch
 from roadmaps_api.repositories.change_set import (
     AccessChangeSetRepository,
     ListsChangeSetRepository,
@@ -181,19 +180,14 @@ def _roadmap(roadmap_id: uuid.UUID | None, person_id: uuid.UUID | None) -> Calla
     return run
 
 
-def _membership(env: DeletionEnv, **values: Any) -> Callable[[Session], None]:  # noqa: ANN401
-    """Changes the target's active membership in A, as `roadmaps_app` may."""
+def _membership(
+    env: DeletionEnv, *, role: str | None = None, ended: bool = False
+) -> Callable[[Session], None]:
+    """Moves the target's active membership in A to `role`, or ends it, as `roadmaps_app`."""
+    role_id = None if role is None else env.roles[role]
 
     def run(session: Session) -> None:
-        session.execute(
-            update(Membership)
-            .where(
-                Membership.tenant_id == env.tenant_a,
-                Membership.person_id == env.target,
-                Membership.ended_at.is_(None),
-            )
-            .values(**values)
-        )
+        seeding.change_membership(session, env.tenant_a, env.target, role_id=role_id, ended=ended)
 
     return run
 
@@ -237,12 +231,6 @@ def _others(env: DeletionEnv) -> set[tuple[uuid.UUID, uuid.UUID, uuid.UUID]]:
 
 def _targets(env: DeletionEnv, *indexes: int) -> set[tuple[uuid.UUID, uuid.UUID, uuid.UUID]]:
     return {(env.tenant_a, env.roadmaps[index], env.target) for index in indexes}
-
-
-def _sqlstate(raised: pytest.ExceptionInfo[DBAPIError]) -> str | None:
-    orig = raised.value.orig
-    assert isinstance(orig, psycopg.Error)
-    return orig.sqlstate
 
 
 @dataclass(frozen=True)
@@ -295,8 +283,8 @@ def test_the_tenant_wide_routine_deletes_only_scratches_the_person_can_no_longer
     env = deletion_env
     _target(worker_database, env, case.role, assigned=case.assigned)
     change = {
-        "end": _membership(env, ended_at=func.now()),
-        "role": _membership(env, role_id=env.roles[case.to_role or case.role]),
+        "end": _membership(env, ended=True),
+        "role": _membership(env, role=case.to_role or case.role),
         "unassign": _unassign(env, 0),
         "none": _no_change,
     }[case.change]
@@ -317,7 +305,7 @@ def test_deleted_scratches_read_back_absent_to_their_person_and_the_owner(
     _in_access_change(
         sessions,
         env,
-        _membership(env, role_id=env.roles[ShippedRoleKey.VIEWER]),
+        _membership(env, role=ShippedRoleKey.VIEWER),
         _uneditable(env.target),
     )
 
@@ -353,6 +341,26 @@ def test_the_per_roadmap_routine_deletes_the_one_scratch_once_unassigned(
     assert _scratches(worker_database) == _others(env) | _targets(env, 1, 2)
 
 
+def test_a_lead_unassigning_themselves_deletes_their_own_scratch(
+    sessions: sessionmaker[Session],
+    deletion_env: DeletionEnv,
+    worker_database: str,
+) -> None:
+    """The person is the change set's actor too, as when a lead leaves a roadmap (STY-167)."""
+    env = deletion_env
+    _target(worker_database, env, ShippedRoleKey.PRODUCT_LEAD, assigned=(0, 1))
+
+    with sessions(info=session_info(tenant_id=env.tenant_a, person_id=env.target)) as session:
+        sign_off = _open_access(session, env, "self-unassign")
+        _unassign(env, 0)(session)
+        deleted = _roadmap(env.roadmaps[0], env.target)(session)
+        sign_off()
+        session.commit()
+
+    assert deleted == 1
+    assert _scratches(worker_database) == _others(env) | _targets(env, 1)
+
+
 PER_ROADMAP_UNEDITABLE: dict[str, tuple[str, str]] = {
     "membership ended": (ShippedRoleKey.PRODUCT_LEAD, "end"),
     "Product Lead to Viewer, still assigned": (ShippedRoleKey.PRODUCT_LEAD, "viewer"),
@@ -372,8 +380,8 @@ def test_the_per_roadmap_routine_deletes_once_the_role_or_membership_no_longer_e
     env = deletion_env
     _target(worker_database, env, role, assigned=(0, 1))
     made = {
-        "end": _membership(env, ended_at=func.now()),
-        "viewer": _membership(env, role_id=env.roles[ShippedRoleKey.VIEWER]),
+        "end": _membership(env, ended=True),
+        "viewer": _membership(env, role=ShippedRoleKey.VIEWER),
     }[change]
 
     deleted = _in_access_change(sessions, env, made, _roadmap(env.roadmaps[0], env.target))
@@ -405,7 +413,7 @@ def test_the_per_roadmap_routine_refuses_while_the_person_can_still_edit_the_roa
         with pytest.raises(DBAPIError) as raised:
             _roadmap(env.roadmaps[0], env.target)(session)
 
-    assert _sqlstate(raised) == "P0001"
+    assert harness.sqlstate(raised.value) == "P0001"
     assert _scratches(worker_database) == _others(env) | _targets(env, 0, 1)
 
 
@@ -456,7 +464,7 @@ def test_both_routines_refuse_without_the_sessions_tenant_and_person(
         with pytest.raises(DBAPIError) as raised:
             ROUTINES[routine](env)(session)
 
-    assert _sqlstate(raised) == "22023"
+    assert harness.sqlstate(raised.value) == "22023"
     assert _scratches(worker_database) == _others(env) | _targets(env, 0, 1)
 
 
@@ -482,7 +490,7 @@ def test_both_routines_refuse_a_null_argument(
         with pytest.raises(DBAPIError) as raised:
             routine(env)(session)
 
-    assert _sqlstate(raised) == "22023"
+    assert harness.sqlstate(raised.value) == "22023"
     assert _scratches(worker_database) == _others(env) | _targets(env, 0, 1)
 
 
@@ -529,7 +537,7 @@ def test_both_routines_refuse_outside_the_callers_open_access_change_set(
         with pytest.raises(DBAPIError) as raised:
             ROUTINES[routine](env)(session)
 
-    assert _sqlstate(raised) == "P0001"
+    assert harness.sqlstate(raised.value) == "P0001"
     assert _scratches(worker_database) == _others(env) | _targets(env, 0, 1)
 
 
@@ -573,7 +581,7 @@ def test_both_routines_refuse_an_open_change_set_of_another_transaction(
     with _actor_session(sessions, env) as session, pytest.raises(DBAPIError) as raised:
         ROUTINES[routine](env)(session)
 
-    assert _sqlstate(raised) == "P0001"
+    assert harness.sqlstate(raised.value) == "P0001"
     assert _scratches(worker_database) == _others(env) | _targets(env, 0, 1)
 
 

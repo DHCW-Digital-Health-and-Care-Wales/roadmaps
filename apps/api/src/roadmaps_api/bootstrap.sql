@@ -12,9 +12,10 @@
 -- `ALTER DATABASE … OWNER TO` needs, so that runner's credential is the owner's. It
 -- grants each dedicated definer owner role (roadmaps_auth_definer,
 -- roadmaps_history_definer, roadmaps_platform_definer, roadmaps_scratch_definer) to
--- roadmaps_owner with SET and without INHERIT so migrations can transfer routine ownership without ever giving a
--- runtime caller role access to them. It stops, naming what it found, on a state it did
--- not make or cannot correct, and the transaction then changes nothing.
+-- roadmaps_owner with SET and without INHERIT so migrations can transfer routine
+-- ownership without ever giving a runtime caller role access to them. It stops, naming
+-- what it found, on a state it did not make or cannot correct, and the transaction then
+-- changes nothing.
 
 -- The cluster's roles, shared by every database on it.
 DO $roles$

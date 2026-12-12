@@ -18,13 +18,13 @@ import pytest
 from sqlalchemy import Connection, Engine, create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 
-from roadmaps_api.authz import SHIPPED_ROLES, ShippedRoleKey, TenantContext
+from roadmaps_api.authz import ShippedRoleKey, TenantContext
 from roadmaps_api.database import create_sessions
 from roadmaps_api.errors import ApiError, ErrorCode
 from roadmaps_api.models import ChangeSet, Membership, Person, Role
 from roadmaps_api.services.members import MembersService
 from tests import harness, seeding
-from tests.support import before_first, until_a_lock_waits
+from tests.support import before_first, resolved_as, until_a_lock_waits
 
 type Write = Callable[[MembersService, TenantContext, uuid.UUID, uuid.UUID], object]
 
@@ -48,7 +48,7 @@ class RaceFixture:
     roles: dict[ShippedRoleKey, uuid.UUID]
     first: uuid.UUID
     second: uuid.UUID
-    viewer: uuid.UUID
+    lead: uuid.UUID
 
 
 @pytest.fixture
@@ -56,35 +56,34 @@ def env(
     database_url: str,  # noqa: ARG001 - requests teardown emptying
     worker_database: str,
 ) -> RaceFixture:
-    """Two enabled Admins of alpha, and a Viewer."""
+    """Two enabled Admins of alpha, and a Product Lead."""
     with harness.admin_session(worker_database) as session:
         alpha = seeding.tenant(session, "alpha").id
-        first, second, viewer = (
-            seeding.person(session, name)[0].id for name in ("First", "Second", "Viewer")
+        first, second, lead = (
+            seeding.person(session, name)[0].id for name in ("First", "Second", "Lead")
         )
         with seeding.access_change_set(session, alpha, "members"):
             roles = {key: role.id for key, role in seeding.shipped_roles(session, alpha).items()}
             for person_id, key in (
                 (first, ShippedRoleKey.ADMIN),
                 (second, ShippedRoleKey.ADMIN),
-                (viewer, ShippedRoleKey.VIEWER),
+                (lead, ShippedRoleKey.PRODUCT_LEAD),
             ):
                 seeding.membership(session, alpha, person_id, roles[key])
         session.commit()
-    return RaceFixture(alpha=alpha, roles=roles, first=first, second=second, viewer=viewer)
+    return RaceFixture(alpha=alpha, roles=roles, first=first, second=second, lead=lead)
 
 
 def _as_admin(
     sessions: sessionmaker[Session], env: RaceFixture, person_id: uuid.UUID
 ) -> TenantContext:
     """The person as resolved while they were alpha's Admin."""
-    return TenantContext(
+    return resolved_as(
+        sessions,
         tenant_id=env.alpha,
-        tenant_slug="alpha",
         person_id=person_id,
         role_id=env.roles[ShippedRoleKey.ADMIN],
-        permissions=SHIPPED_ROLES[ShippedRoleKey.ADMIN],
-        _sessions=sessions,
+        role=ShippedRoleKey.ADMIN,
     )
 
 
@@ -100,26 +99,6 @@ def _writes(env: RaceFixture) -> dict[str, Write]:
 
 
 WRITES: Final = ("demote", "remove")
-
-
-def _set_membership(
-    worker_database: str,
-    env: RaceFixture,
-    person_id: uuid.UUID,
-    *,
-    role: ShippedRoleKey | None = None,
-    ended: bool = False,
-) -> None:
-    with harness.admin_session(worker_database) as session:
-        with seeding.access_change_set(session, env.alpha, f"member-{uuid.uuid4()}"):
-            seeding.change_membership(
-                session,
-                env.alpha,
-                person_id,
-                role_id=None if role is None else env.roles[role],
-                ended=ended,
-            )
-        session.commit()
 
 
 def _enabled_admins(worker_database: str, env: RaceFixture) -> int:
@@ -143,36 +122,40 @@ def _enabled_admins(worker_database: str, env: RaceFixture) -> int:
 
 @pytest.mark.parametrize("write", WRITES)
 @pytest.mark.parametrize(
-    ("change", "expected"),
-    [
-        ({"ended": True}, ErrorCode.NOT_FOUND),
-        ({"role": ShippedRoleKey.VIEWER}, ErrorCode.FORBIDDEN),
-    ],
+    ("ended", "expected"),
+    [(True, ErrorCode.NOT_FOUND), (False, ErrorCode.FORBIDDEN)],
     ids=["removed", "demoted"],
 )
 @pytest.mark.parametrize("replay", [False, True], ids=["first", "replay"])
-def test_a_caller_removed_or_demoted_since_resolving_writes_nothing(  # noqa: PLR0913, PLR0917
+def test_a_caller_removed_or_demoted_since_resolving_writes_nothing(  # noqa: PLR0913
     sessions: sessionmaker[Session],
     env: RaceFixture,
     worker_database: str,
     write: str,
-    change: dict[str, object],
     expected: ErrorCode,
     *,
+    ended: bool,
     replay: bool,
 ) -> None:
     service = MembersService()
     caller = _as_admin(sessions, env, env.second)
     key = uuid.uuid4()
     if replay:
-        _writes(env)[write](service, caller, key, env.viewer)
-        # The viewer back, so a write that wrongly ran again would change them again.
-        _set_membership(worker_database, env, env.viewer, role=ShippedRoleKey.VIEWER)
-    _set_membership(worker_database, env, env.second, **change)  # ty: ignore[invalid-argument-type]
+        before = harness.count_rows(worker_database, ChangeSet)
+        _writes(env)[write](service, caller, key, env.lead)
+        # Kept under the key, so the call below would be answered as its replay.
+        assert harness.count_rows(worker_database, ChangeSet) == before + 1
+    seeding.commit_membership_change(
+        worker_database,
+        env.alpha,
+        env.second,
+        role_id=None if ended else env.roles[ShippedRoleKey.VIEWER],
+        ended=ended,
+    )
     change_sets = harness.count_rows(worker_database, ChangeSet)
 
     with pytest.raises(ApiError) as refused:
-        _writes(env)[write](service, caller, key, env.viewer)
+        _writes(env)[write](service, caller, key, env.lead)
 
     assert refused.value.code is expected
     assert harness.count_rows(worker_database, ChangeSet) == change_sets

@@ -112,7 +112,7 @@ def _caller(sessions: sessionmaker[Session], env: RaceFixture, person: str) -> T
     )
 
 
-# The access changes, as STY-111 and STY-167 will make them: each returns what it deleted.
+# The access changes, as STY-111 makes them and STY-167 will: each returns what it deleted.
 
 type AccessChange = Callable[[Session, RaceFixture, str], int]
 

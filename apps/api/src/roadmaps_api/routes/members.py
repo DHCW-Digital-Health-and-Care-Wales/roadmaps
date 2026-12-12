@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Header, Path
+from fastapi import APIRouter, Path
 
 from roadmaps_api.authz import (
     CurrentTenant,
@@ -20,7 +20,7 @@ from roadmaps_api.authz import (
 )
 from roadmaps_api.repositories.members import ActiveMember, RoleSummary
 from roadmaps_api.services.members import MembersSvc, TenantRole
-from roadmaps_api.wire import ApiRequestModel, ApiResponseModel
+from roadmaps_api.wire import ApiRequestModel, ApiResponseModel, IdempotencyKey
 
 router = APIRouter(route_class=PolicyAPIRoute)
 
@@ -82,9 +82,6 @@ class MemberRemovedResponse(ApiResponseModel):
     """A membership ended, or one an exact retry ended already."""
 
     status: Literal["ok"]
-
-
-IdempotencyKey = Annotated[UUID, Header(alias="Idempotency-Key")]
 
 
 def role_summary(role: RoleSummary) -> RoleSummaryResponse:

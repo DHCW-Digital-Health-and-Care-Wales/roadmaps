@@ -26,7 +26,6 @@ from sqlalchemy.orm import Session, sessionmaker
 from roadmaps_api.app import create_app
 from roadmaps_api.authz import (
     PERSON_ASSERTION_HEADER,
-    SHIPPED_ROLES,
     ShippedRoleKey,
     TenantContext,
     get_current_principal,
@@ -44,6 +43,7 @@ from tests.support import (
     Lines,
     make_principal,
     make_settings,
+    resolved_as,
     until_a_lock_waits,
 )
 from tools.bootstrap_database import libpq_url
@@ -235,16 +235,13 @@ def _set_membership(
     ended: bool = False,
 ) -> None:
     """Moves the person's active alpha membership to `role`, or ends it."""
-    with harness.admin_session(worker_database) as session:
-        with seeding.access_change_set(session, env.alpha, f"member-{uuid.uuid4()}"):
-            seeding.change_membership(
-                session,
-                env.alpha,
-                person_id,
-                role_id=None if role is None else env.roles[role],
-                ended=ended,
-            )
-        session.commit()
+    seeding.commit_membership_change(
+        worker_database,
+        env.alpha,
+        person_id,
+        role_id=None if role is None else env.roles[role],
+        ended=ended,
+    )
 
 
 def _invitation(worker_database: str, invitation_id: uuid.UUID | str) -> Invitation:
@@ -913,13 +910,12 @@ def _as_admin(
     sessions: sessionmaker[Session], env: InvitationsFixture, person_id: uuid.UUID
 ) -> TenantContext:
     """The person as resolved while they were alpha's Admin."""
-    return TenantContext(
+    return resolved_as(
+        sessions,
         tenant_id=env.alpha,
-        tenant_slug="alpha",
         person_id=person_id,
         role_id=env.roles[ShippedRoleKey.ADMIN],
-        permissions=SHIPPED_ROLES[ShippedRoleKey.ADMIN],
-        _sessions=sessions,
+        role=ShippedRoleKey.ADMIN,
     )
 
 

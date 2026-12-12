@@ -280,6 +280,14 @@ links` in `RoadmapNavigation`, zero Sheets-mode change). Make `STY-112` a hard
   copy (token absent from URL/storage/console) → `otherPage` redeem → read-only directory
   → role change → remove, plus create → reissue (`Re-invite`) → revoke.
 
+- **D20** (agent, 2026-12-12, from `STY-111`'s delivery, awaiting the owner's acceptance;
+  refines D14's race case): when two Admins remove or demote each other at once, the
+  second write answers `404 request.not_found` or `403 authz.forbidden` from `STY-111`'s
+  post-lock caller re-check (its D11 order), not `409 member.last_admin`, which answers
+  two Admins removing or demoting themselves at once
+  ([STY-111](../_archive/EPC-025-tenant-members-and-invitations/STY-111-tenant-members-list-role-changes-and-membership-removal-api.md) _Contract for
+  dependents_).
+
 - **D19** (owner, 2026-12-12, sizing split): `STY-178` takes S1 and the directory.
   `STY-179` takes S2, reissue, lists and the redemption helper. Keep revoke/dismiss and
   member changes together here for S3. Each increment covers its own S4 states and D18

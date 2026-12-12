@@ -98,7 +98,7 @@ class MembersService:
             members = MembersRepository(session, tenant.tenant_id)
             if opened.is_replay:
                 return _member(members, person_id, seen_with=tenant.permissions)
-            target = _member(members, person_id)
+            target = _member(members, person_id, seen_with=tenant.permissions)
             if not TenantAuthorisationRepository(session, tenant.tenant_id).has_role(role_id):
                 raise ApiError(ErrorCode.MEMBER_ROLE_NOT_FOUND)
             # Both roles parse strictly before anything is chosen by them (ADR-019).
@@ -106,7 +106,7 @@ class MembersService:
             granted = _permissions(session, tenant, role_id)
             if target.role.id == role_id:
                 # Converged: closing the session rolls the open change set back.
-                return _member(members, person_id, seen_with=tenant.permissions)
+                return target
             # A tenant holds one role keyed `admin`, so any change of an Admin leaves it.
             if _is_admin(target.role):
                 _refuse_unless_an_enabled_admin_stays(members, person_id)

@@ -165,17 +165,6 @@ class Target:
     session_id: uuid.UUID
 
 
-def _scratch(tenant_id: uuid.UUID, roadmap_id: uuid.UUID, person_id: uuid.UUID) -> RoadmapScratch:
-    return RoadmapScratch(
-        tenant_id=tenant_id,
-        roadmap_id=roadmap_id,
-        person_id=person_id,
-        schema_version=1,
-        base_revision=1,
-        payload={"roadmap": {}},
-    )
-
-
 def _add_target(worker_database: str, env: WritesFixture, role: str) -> Target:
     """A new member of alpha in `role`: assigned to its first roadmap, a scratch of each.
 
@@ -207,8 +196,10 @@ def _add_target(worker_database: str, env: WritesFixture, role: str) -> Target:
             ).id
         with seeding.access_change_set(session, env.beta, f"target-beta-{person.id}"):
             seeding.membership(session, env.beta, person.id, env.beta_viewer_role)
-        session.add_all(_scratch(env.alpha, roadmap_id, person.id) for roadmap_id in env.roadmaps)
-        session.add(_scratch(env.beta, env.beta_roadmap, person.id))
+        session.add_all(
+            seeding.scratch(env.alpha, roadmap_id, person.id) for roadmap_id in env.roadmaps
+        )
+        session.add(seeding.scratch(env.beta, env.beta_roadmap, person.id))
         live = create_session(
             session,
             SessionInput(
@@ -472,14 +463,18 @@ def test_a_role_change_answers_the_member_and_takes_effect_on_the_next_request(
     assert send("GET", INVITATIONS, caller=env.viewer).status_code == 200
 
 
+@pytest.mark.parametrize("write", ["demote", "remove"])
 def test_the_writes_run_in_the_binding_lock_order(
-    app: FastAPI, send: Send, env: WritesFixture, worker_database: str
+    app: FastAPI, send: Send, env: WritesFixture, worker_database: str, write: str
 ) -> None:
     target = _add_target(worker_database, env, "product_lead")
     engine: Engine = app.state.engine
 
     with statements_run(engine) as statements:
-        response = _patch(send, target.person_id, env.roles["viewer"])
+        if write == "demote":
+            response = _patch(send, target.person_id, env.roles["viewer"])
+        else:
+            response = _delete(send, target.person_id)
 
     assert response.status_code == 200, response.text
 
@@ -598,19 +593,12 @@ def test_an_admin_may_demote_themselves_answering_management_by_the_new_role(
 # ---------------------------------------------------------------------------
 
 
-def _end(worker_database: str, env: WritesFixture, person_id: uuid.UUID) -> None:
-    with harness.admin_session(worker_database) as session:
-        with seeding.access_change_set(session, env.alpha, f"end-{uuid.uuid4()}"):
-            seeding.change_membership(session, env.alpha, person_id, ended=True)
-        session.commit()
-
-
 @pytest.mark.parametrize("write", ["demote", "remove"])
 def test_the_last_enabled_admin_is_never_demoted_or_removed(
     send: Send, env: WritesFixture, worker_database: str, write: str
 ) -> None:
     # Left: the caller, a disabled Admin and an ended Admin membership, none of them counted.
-    _end(worker_database, env, env.other_admin)
+    seeding.commit_membership_change(worker_database, env.alpha, env.other_admin, ended=True)
     change_sets = _change_set_count(worker_database)
 
     def act(target: uuid.UUID, caller: uuid.UUID) -> httpx2.Response:

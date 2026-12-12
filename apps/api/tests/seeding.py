@@ -37,11 +37,13 @@ from roadmaps_api.models import (
     Roadmap,
     RoadmapAssignment,
     RoadmapItem,
+    RoadmapScratch,
     Role,
     Tag,
     Tenant,
 )
 from roadmaps_api.short_name import short_name_slug
+from tests import harness
 from tools.seed.factories import (
     CategoryInput,
     ChangeSetRequest,
@@ -246,6 +248,21 @@ def change_membership(
     )
 
 
+def commit_membership_change(
+    database: str,
+    tenant_id: UUID,
+    person_id: UUID,
+    *,
+    role_id: UUID | None = None,
+    ended: bool = False,
+) -> None:
+    """As `change_membership`, in an access change set of its own, committed."""
+    with harness.admin_session(database) as session:
+        with access_change_set(session, tenant_id, f"member-{uuid4()}"):
+            change_membership(session, tenant_id, person_id, role_id=role_id, ended=ended)
+        session.commit()
+
+
 def end_assignments(
     session: Session,
     tenant_id: UUID,
@@ -270,6 +287,18 @@ def end_assignments(
         update(RoadmapAssignment)
         .where(*where)
         .values(ended_at=func.now() if ended_at is None else ended_at)
+    )
+
+
+def scratch(tenant_id: UUID, roadmap_id: UUID, person_id: UUID) -> RoadmapScratch:
+    """A person's scratch of the roadmap, of no edits, for the session to add."""
+    return RoadmapScratch(
+        tenant_id=tenant_id,
+        roadmap_id=roadmap_id,
+        person_id=person_id,
+        schema_version=1,
+        base_revision=1,
+        payload={"roadmap": {}},
     )
 
 

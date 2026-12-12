@@ -46,6 +46,7 @@ from roadmaps_api.authz import (
     PolicyAPIRoute,
     ShippedRoleKey,
     TenantContext,
+    get_current_principal,
     public,
 )
 from roadmaps_api.settings import (
@@ -181,6 +182,17 @@ def statements_run(engine: Engine) -> Generator[list[str]]:
         event.remove(engine, "before_cursor_execute", record)
 
 
+def transaction_mode(connection: Connection) -> tuple[str, str]:
+    """PostgreSQL's isolation level and read-only setting on the observed connection."""
+    isolation, read_only = connection.execute(
+        text(
+            "SELECT current_setting('transaction_isolation'),"
+            " current_setting('transaction_read_only')"
+        )
+    ).one()
+    return isolation, read_only
+
+
 @contextmanager
 def before_first(
     engine: Engine, sql: str, act: Callable[[Connection], None]
@@ -229,6 +241,14 @@ def make_principal(
         idle_expires_at=now + timedelta(minutes=60),
         absolute_expires_at=now + timedelta(hours=10),
     )
+
+
+def app_as(database_url: str, person_id: UUID) -> FastAPI:
+    """The editor API with the principal injected and tenant resolution left intact."""
+    app = create_app(make_settings(database_url))
+    principal = make_principal(person_id)
+    app.dependency_overrides[get_current_principal] = lambda: principal
+    return app
 
 
 def resolved_as(  # noqa: PLR0913 - one keyword per field the tenant dependency resolves

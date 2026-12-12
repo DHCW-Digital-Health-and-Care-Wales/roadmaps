@@ -8,25 +8,16 @@ from typing import Final
 from uuid import UUID
 
 import pytest
-from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Connection
 
-from roadmaps_api.app import create_app
-from roadmaps_api.authz import Permission, ShippedRoleKey, get_current_principal
+from roadmaps_api.authz import Permission, ShippedRoleKey
 from roadmaps_api.identity import GOOGLE_CANONICAL_ISSUER
 from tests import harness, seeding
-from tests.support import before_first, make_principal, make_settings, statements_run
+from tests.support import app_as, before_first, statements_run, transaction_mode
 from tools.seed.personas import LOCAL_MOCK_ISSUER
 
 PATH: Final = "/api/v1/tenants/alpha/roadmap-assignments"
-
-
-def _app_as(database_url: str, person_id: UUID) -> FastAPI:
-    app = create_app(make_settings(database_url))
-    principal = make_principal(person_id)
-    app.dependency_overrides[get_current_principal] = lambda: principal
-    return app
 
 
 @pytest.mark.parametrize(
@@ -96,13 +87,9 @@ def test_members_see_only_current_assignments_and_candidates_by_permission(
     modes: list[tuple[str, str]] = []
 
     def record_snapshot(connection: Connection) -> None:
-        driver = connection.connection.dbapi_connection
-        assert driver is not None
-        isolation = driver.execute("SHOW transaction_isolation").fetchone()[0]
-        read_only = driver.execute("SHOW transaction_read_only").fetchone()[0]
-        modes.append((isolation, read_only))
+        modes.append(transaction_mode(connection))
 
-    app = _app_as(database_url, people[caller])
+    app = app_as(database_url, people[caller])
     with (
         TestClient(app) as client,
         before_first(app.state.engine, "roadmap_assignments", record_snapshot),
@@ -156,7 +143,7 @@ def test_both_lists_order_names_trimmed_and_folded_then_by_id_within_roadmap_slu
         caller = alys.id
         session.commit()
 
-    with TestClient(_app_as(database_url, caller)) as client:
+    with TestClient(app_as(database_url, caller)) as client:
         response = client.get(PATH)
 
     assert response.status_code == 200, response.text
@@ -191,7 +178,7 @@ def test_a_removal_between_the_reads_is_not_half_seen(
                 seeding.end_assignments(session, alpha, lead)
             session.commit()
 
-    app = _app_as(database_url, admin)
+    app = app_as(database_url, admin)
     with TestClient(app) as client:
         # Only the candidates query starts from people. The assignments query joins them.
         with before_first(app.state.engine, "FROM people", remove_lead) as fired:

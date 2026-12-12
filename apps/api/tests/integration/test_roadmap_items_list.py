@@ -17,7 +17,7 @@ import httpx2
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import Connection, Engine, text
+from sqlalchemy import Connection, Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from roadmaps_api.app import create_app
@@ -31,6 +31,7 @@ from tests.support import (
     make_principal,
     make_settings,
     statements_run,
+    transaction_mode,
 )
 
 NOT_FOUND: Final = {
@@ -282,20 +283,10 @@ def test_a_save_between_the_reads_is_not_half_seen(
 ) -> None:
     """The revision and the items come from one read-only snapshot, whatever commits meanwhile."""
     saved: list[uuid.UUID] = []
-    modes: list[tuple[object, ...]] = []
+    modes: list[tuple[str, str]] = []
 
     def save(connection: Connection) -> None:
-        dbapi = connection.connection.dbapi_connection
-        assert dbapi is not None
-        probe = dbapi.cursor()
-        try:
-            probe.execute(
-                "SELECT current_setting('transaction_isolation'),"
-                " current_setting('transaction_read_only')"
-            )
-            modes.append(tuple(probe.fetchone() or ()))
-        finally:
-            probe.close()
+        modes.append(transaction_mode(connection))
         with harness.admin_session(worker_database) as session:
             with seeding.roadmap_change_set(
                 session, items_env.alpha, items_env.active, "save", kind="save"
@@ -330,11 +321,4 @@ def test_the_snapshot_does_not_outlive_its_request(
         assert _get(app, client, items_env.viewer, items_env.active).status_code == 200
 
     with engine.connect() as connection:
-        modes = connection.execute(
-            text(
-                "SELECT current_setting('transaction_isolation'),"
-                " current_setting('transaction_read_only')"
-            )
-        ).one()
-
-    assert tuple(modes) == ("read committed", "off")
+        assert transaction_mode(connection) == ("read committed", "off")

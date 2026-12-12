@@ -86,7 +86,8 @@ role: { name, systemKey }, provider, expiresAt }`. `invitedByDisplayName` is `nu
 
 `test_invitation_lookup.py` was written first and ran red against no route: 18 failed,
 and 7 passed, each an unavailable state that no route also refuses. All 25 passed once
-the definer, service and route landed. The definer's SQL took its tests after the code:
+the definer, service and route landed; review then folded the separate non-ASCII test
+into the uniform-refusal cases, whose non-ASCII case alone turns red without the guard. The definer's SQL took its tests after the code:
 removing each condition of its `WHERE` in a copy turned tests red (the token hash,
 revocation, redemption, expiry, the platform branch, the inviter's id, enabled flag and
 membership person, the membership's tenant and end, the permission and the role join).

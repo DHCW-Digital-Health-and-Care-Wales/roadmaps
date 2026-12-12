@@ -16,10 +16,10 @@ from collections.abc import Generator, Iterable
 from contextlib import contextmanager
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
-from typing import Final
+from typing import Any, Final
 from uuid import UUID, uuid4, uuid7
 
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from roadmaps_api.authz import Permission, ShippedRoleKey
@@ -205,6 +205,37 @@ def membership(
             ended_at=ended_at,
         ),
     )
+
+
+def change_membership(
+    session: Session,
+    tenant_id: UUID,
+    person_id: UUID,
+    *,
+    role_id: UUID | None = None,
+    ended: bool = False,
+) -> None:
+    """Moves the person's active membership to `role_id`, or ends it now.
+
+    Call inside `access_change_set`.
+    """
+    values: dict[str, Any] = {"ended_at": func.now()} if ended else {}
+    if role_id is not None:
+        values["role_id"] = role_id
+    session.execute(
+        update(Membership)
+        .where(
+            Membership.tenant_id == tenant_id,
+            Membership.person_id == person_id,
+            Membership.ended_at.is_(None),
+        )
+        .values(**values)
+    )
+
+
+def disable_person(session: Session, person_id: UUID) -> None:
+    """Disables the person now, as the platform's operator would."""
+    session.execute(update(Person).where(Person.id == person_id).values(disabled_at=func.now()))
 
 
 def invitation(  # noqa: PLR0913 - one keyword per invitation state

@@ -213,6 +213,31 @@ def empty_tables(connection: psycopg.Connection) -> None:
             )
 
 
+def stored_rows(connection: psycopg.Connection) -> dict[str, str]:
+    """Every row of every table in `public`, as JSON text in a stable order, by table.
+
+    Raw, since it reads every table, column for column, models or not: a test searches it
+    for a value no table may hold, or compares it before and after a call that writes
+    nothing.
+    """
+    tables = connection.execute(
+        "SELECT tablename FROM pg_tables WHERE schemaname = 'public'"
+    ).fetchall()
+    return {
+        table: "\n".join(
+            sorted(
+                row
+                for (row,) in connection.execute(
+                    sql.SQL("SELECT row_to_json(t)::text FROM public.{} AS t").format(
+                        sql.Identifier(table)
+                    )
+                ).fetchall()
+            )
+        )
+        for (table,) in tables
+    }
+
+
 def open_admin(database: str) -> psycopg.Connection:
     """The worker's superuser connection for emptying, failing on a held lock."""
     connection = psycopg.connect(libpq_url(admin_url(database)), autocommit=True)

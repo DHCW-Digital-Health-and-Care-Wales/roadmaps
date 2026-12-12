@@ -20,12 +20,11 @@ import psycopg
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from psycopg import sql
-from sqlalchemy import func, update
+from sqlalchemy import update
 
 from roadmaps_api.app import create_app
 from roadmaps_api.authz import Permission, ShippedRoleKey
-from roadmaps_api.models import Invitation, Membership, Person, Role, Tenant
+from roadmaps_api.models import Invitation, Role, Tenant
 from roadmaps_api.repositories.invitations import InvitationsRepository
 from roadmaps_api.services.invitations import hash_invitation_token
 from tests import harness, seeding
@@ -125,7 +124,7 @@ def _seed(  # noqa: PLR0913 - one keyword per invitation state
     tenant: str = "alpha",
     role: ShippedRoleKey = ShippedRoleKey.PRODUCT_LEAD,
 ) -> uuid.UUID:
-    """An invitation to `email@care.example` holding `token`, by the inviter unless a job's."""
+    """An invitation to `invitee@care.example` holding `token`, by the inviter unless a job's."""
     tenant_id, roles = (env.alpha, env.roles) if tenant == "alpha" else (env.beta, env.beta_roles)
     with harness.admin_session(worker_database) as session:
         with seeding.access_change_set(session, tenant_id, f"seed-{uuid.uuid4()}"):
@@ -155,26 +154,19 @@ def _set_inviter_membership(
     """Moves the inviter's active alpha membership to `role`, or ends it."""
     with harness.admin_session(worker_database) as session:
         with seeding.access_change_set(session, env.alpha, f"member-{uuid.uuid4()}"):
-            values: dict[str, Any] = {"ended_at": func.now()} if ended else {}
-            if role is not None:
-                values["role_id"] = env.roles[role]
-            session.execute(
-                update(Membership)
-                .where(
-                    Membership.tenant_id == env.alpha,
-                    Membership.person_id == env.inviter,
-                    Membership.ended_at.is_(None),
-                )
-                .values(**values)
+            seeding.change_membership(
+                session,
+                env.alpha,
+                env.inviter,
+                role_id=None if role is None else env.roles[role],
+                ended=ended,
             )
         session.commit()
 
 
 def _disable_inviter(worker_database: str, env: LookupFixture) -> None:
     with harness.admin_session(worker_database) as session:
-        session.execute(
-            update(Person).where(Person.id == env.inviter).values(disabled_at=func.now())
-        )
+        seeding.disable_person(session, env.inviter)
         session.commit()
 
 
@@ -216,35 +208,30 @@ UNAVAILABLE: Final[dict[str, Arrange]] = {
     "inviter-disabled": _then(_disable_inviter),
     "inviter-admin-elsewhere-only": _then(_admin_elsewhere_only),
 }
+# Each token refused: one never issued, one no invitation could hold, and each unavailable
+# invitation's; each arranges what it needs and gives the token to look up.
+type Refused = Callable[[str, LookupFixture], str]
+
+
+def _held_by(arrange: Arrange) -> Refused:
+    def refused(db: str, env: LookupFixture) -> str:
+        token = _new_token()
+        arrange(db, env, token)
+        return token
+
+    return refused
+
+
+REFUSED: Final[dict[str, Refused]] = {
+    "unknown": lambda _db, _env: _new_token(),
+    "non-ascii": lambda _db, _env: NON_ASCII_TOKEN,
+    **{name: _held_by(arrange) for name, arrange in UNAVAILABLE.items()},
+}
 AVAILABLE: Final[dict[str, Arrange]] = {
     "person-issued": _issued(),
     "platform-issued": _issued(platform=True),
     "platform-issued-expiring": _issued(platform=True, issued_ago=timedelta(days=6, hours=23)),
 }
-
-
-def _stored_rows(worker_admin: psycopg.Connection) -> dict[str, list[str]]:
-    """Every row of every table in `public`, as JSON text, by table.
-
-    Raw, since it compares every table, column for column, models or not.
-    """
-    tables = [
-        name
-        for (name,) in worker_admin.execute(
-            "SELECT tablename FROM pg_tables WHERE schemaname = 'public'"
-        ).fetchall()
-    ]
-    return {
-        table: sorted(
-            row[0]
-            for row in worker_admin.execute(
-                sql.SQL("SELECT row_to_json(t)::text FROM public.{} AS t").format(
-                    sql.Identifier(table)
-                )
-            ).fetchall()
-        )
-        for table in tables
-    }
 
 
 def _iso(moment: datetime) -> str:
@@ -331,43 +318,24 @@ def test_the_lookup_holds_the_administration_s_valid_pending_rule(
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    "arrange",
-    [None, *UNAVAILABLE.values(), "non-ascii"],
-    ids=["unknown", *UNAVAILABLE, "non-ascii"],
-)
+@pytest.mark.parametrize("refused", REFUSED.values(), ids=REFUSED)
 def test_every_unavailable_token_is_refused_alike_and_writes_nothing(
     look: Look,
     env: LookupFixture,
     worker_database: str,
     worker_admin: psycopg.Connection,
-    arrange: Arrange | str | None,
+    refused: Refused,
 ) -> None:
-    token = _new_token()
-    if arrange == "non-ascii":
-        token = NON_ASCII_TOKEN
-    elif arrange is not None:
-        assert callable(arrange)
-        arrange(worker_database, env, token)
+    token = refused(worker_database, env)
     reference = look(_new_token())
-    before = _stored_rows(worker_admin)
+    before = harness.stored_rows(worker_admin)
 
     response = look(token)
 
     assert (response.status_code, response.json()) == (404, reference.json())
     assert response.json()["code"] == "invitation.unavailable"
     assert RESPONSE_HEADERS.items() <= response.headers.items()
-    assert _stored_rows(worker_admin) == before
-
-
-def test_a_non_ascii_token_is_refused_before_it_is_hashed(look: Look) -> None:
-    with pytest.raises(UnicodeEncodeError):
-        hash_invitation_token(NON_ASCII_TOKEN)
-
-    assert (look(NON_ASCII_TOKEN).status_code, look("é").json()["code"]) == (
-        404,
-        "invitation.unavailable",
-    )
+    assert harness.stored_rows(worker_admin) == before
 
 
 # ---------------------------------------------------------------------------
@@ -381,14 +349,23 @@ def test_the_token_is_read_from_a_bounded_json_body_alone(
     token = _new_token()
     _seed(worker_database, env, token)
 
-    in_query = client.post(f"{LOOKUP}?token={token}", headers=SAME_ORIGIN_JSON_HEADERS, json={})
-    extra_key = client.post(
-        LOOKUP, headers=SAME_ORIGIN_JSON_HEADERS, json={"token": token, "email": "x@care.example"}
-    )
+    too_long = "b" * (TOKEN_MAX_LENGTH + 1)
+    extra = "extra@care.example"
+    refusals = {
+        token: client.post(f"{LOOKUP}?token={token}", headers=SAME_ORIGIN_JSON_HEADERS, json={}),
+        extra: client.post(
+            LOOKUP, headers=SAME_ORIGIN_JSON_HEADERS, json={"token": token, "email": extra}
+        ),
+        too_long: look(too_long),
+        "": look(""),
+    }
 
-    for refused in (in_query, extra_key, look(""), look("a" * (TOKEN_MAX_LENGTH + 1))):
+    for sent, refused in refusals.items():
         assert (refused.status_code, refused.json()["code"]) == (422, "request.invalid")
+        # Neither the token nor the value refused is echoed.
         assert token not in refused.text
+        if sent:
+            assert sent not in refused.text
     longest = look("a" * TOKEN_MAX_LENGTH)
     assert (longest.status_code, longest.json()["code"]) == (404, "invitation.unavailable")
 

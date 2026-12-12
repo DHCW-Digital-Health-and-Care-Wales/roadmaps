@@ -36,6 +36,11 @@ describe("safeReturnPath (STY-109 D7, D14)", () => {
     ["sign-in, with a query", "/sign-in?returnTo=%2Fsign-in"],
     ["the callback", "/auth/callback"],
     ["the callback, with a query", "/auth/callback?returnTo=%2F"],
+    [
+      "an invitation's page, its token gone (STY-112 D9)",
+      "/invitations/accept",
+    ],
+    ["an invitation's page, with a token", "/invitations/accept?token=t"],
     ["a number", 42],
     ["nothing", undefined],
   ])("refuses %s, falling back to /", (_name, raw) => {

@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest"
 import type { AuthState, SignInProviders } from "@/domain/auth/auth-client"
 import {
   apiConnected,
+  createTestApiSession,
   GOOGLE_PROVIDER,
   MOCK_PROVIDER,
 } from "@/domain/auth/testing/test-api-session"
@@ -313,6 +314,117 @@ describe("a refusal (STY-109 D13)", () => {
       main().getByRole("link", { name: "Back to roadmaps" }),
     ).toHaveAttribute("href", "/")
   })
+})
+
+describe("an invitation's sign-in, ended at the callback (STY-112 S3, D6, D8, D10, D16)", () => {
+  it.each([
+    [
+      "invitation_unavailable",
+      "This invitation link can't be used",
+      "The link may have expired, been cancelled or already been used. Ask whoever sent you the link to send a new one.",
+    ],
+    [
+      "invitation_sign_in_cancelled",
+      "Open your invitation link again",
+      "This page can't keep your invitation after a refresh or once you leave it. Open the link from your message again to accept it.",
+    ],
+    [
+      "invitation_sign_in_failed",
+      "Open your invitation link again",
+      "This page can't keep your invitation after a refresh or once you leave it. Open the link from your message again to accept it.",
+    ],
+  ])(
+    "shows %s's own card, offering no sign-in but back to sign in",
+    async (code, title, description) => {
+      await renderSignIn(`?error=${code}`)
+
+      expect(
+        main().getByRole("heading", { level: 1, name: title }),
+      ).toBeInTheDocument()
+      expect(main().getByText(description)).toBeInTheDocument()
+      expect(main().queryByRole("button")).not.toBeInTheDocument()
+      expect(
+        main().getByRole("link", { name: "Back to sign in" }),
+      ).toHaveAttribute("href", "/sign-in")
+    },
+  )
+
+  it("tells someone who signed in with another account to open the link again, offering no sign-in at all (D6)", async () => {
+    await renderSignIn("?error=invitation_email_mismatch")
+
+    expect(
+      main().getByRole("heading", {
+        level: 1,
+        name: "That account doesn't match this invitation",
+      }),
+    ).toBeInTheDocument()
+    const steps = main().getByRole("list", {
+      name: "To accept your invitation",
+    })
+    expect(
+      within(steps)
+        .getAllByRole("listitem")
+        .map((step) => step.textContent),
+    ).toEqual([
+      "Open the original invitation link from the message you were sent.",
+      "Sign in with the account for the invited email address.",
+    ])
+    expect(
+      main().queryByText("This sign-in didn't use your invitation."),
+    ).not.toBeInTheDocument()
+    expect(main().queryByRole("button")).not.toBeInTheDocument()
+    expect(main().queryByRole("link")).not.toBeInTheDocument()
+  })
+
+  it.each([
+    "invitation_unavailable",
+    "invitation_email_mismatch",
+    "invitation_sign_in_cancelled",
+  ])(
+    "lets someone signed in back to their roadmaps from %s, and not to sign in (D16)",
+    async (code) => {
+      await renderSignIn(`?error=${code}`, { authState: apiConnected() })
+
+      expect(
+        main().getByRole("link", { name: "Back to roadmaps" }),
+      ).toHaveAttribute("href", "/")
+      expect(
+        main().queryByRole("link", { name: "Back to sign in" }),
+      ).not.toBeInTheDocument()
+    },
+  )
+
+  it("is Welsh throughout", async () => {
+    await renderSignIn("?error=invitation_unavailable", { language: "cy" })
+
+    expect(
+      main().getByRole("heading", {
+        level: 1,
+        name: "Does dim modd defnyddio'r ddolen wahoddiad hon",
+      }),
+    ).toBeInTheDocument()
+    expect(
+      main().getByRole("link", { name: "Yn ôl i fewngofnodi" }),
+    ).toBeInTheDocument()
+  })
+})
+
+describe("the way back for someone signed in with no organisation (STY-112 D16)", () => {
+  it.each(["?error=not_invited", "?error=sign_in_failed"])(
+    "goes to their account from %s, not to roadmaps they don't have",
+    async (search) => {
+      await renderSignIn(search, {
+        authState: apiConnected(createTestApiSession({ memberships: [] })),
+      })
+
+      expect(
+        main().getByRole("link", { name: "Go to your account" }),
+      ).toHaveAttribute("href", "/account")
+      expect(
+        main().queryByRole("link", { name: "Back to roadmaps" }),
+      ).not.toBeInTheDocument()
+    },
+  )
 })
 
 describe("a sign-in that did not finish (STY-109 D13)", () => {

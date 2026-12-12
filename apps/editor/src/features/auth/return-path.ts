@@ -20,8 +20,15 @@ const MAX_LENGTH = 512
  */
 const UNSAFE_CHARACTER = /[\s\p{Cc}\p{Cf}]/u
 
-/** Pages a sign-in must never return to, which would start it again. */
-const REFUSED_PATHNAMES = new Set(["/sign-in", "/auth/callback"])
+/**
+ * Pages a sign-in must never return to: sign-in itself, which would start it again, and
+ * an invitation's, which has lost its token by then (STY-112 D9).
+ */
+const REFUSED_PATHNAMES = new Set([
+  "/sign-in",
+  "/auth/callback",
+  "/invitations/accept",
+])
 
 /**
  * `raw` as a path the tab may go back to: its pathname, if `raw` is a relative path of

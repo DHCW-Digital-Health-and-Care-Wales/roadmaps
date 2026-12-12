@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright"
 import type { Page } from "@playwright/test"
 
 import { THEMES, expectTheme, useTheme, type Theme } from "../fixtures/look"
-import { CARYS } from "./fixtures/fake-api"
+import { CARYS, INVITATION_TOKEN } from "./fixtures/fake-api"
 import { accountTrigger, expect, test } from "./fixtures/test"
 
 // API mode's new screens, in both themes (STY-109): axe's WCAG 2.2 A and AA rules on
@@ -122,6 +122,38 @@ for (const theme of THEMES) {
             "What the product is doing now, next and later will show here.",
           ),
       ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+    })
+
+    test("an invitation's preview, opened while signed in (STY-112)", async ({
+      page,
+      api,
+    }) => {
+      api.signIn()
+      api.invite()
+      await page.goto(`./#/invitations/accept?token=${INVITATION_TOKEN}`)
+      await expect(page.getByRole("note")).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+    })
+
+    test("an invitation's link that can't be used (STY-112)", async ({
+      page,
+    }) => {
+      await page.goto("./#/invitations/accept?token=unknown")
+      await expect(
+        page.getByRole("heading", {
+          level: 1,
+          name: "This invitation link can't be used",
+        }),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+    })
+
+    test("an invitation's sign-in with another account (STY-112)", async ({
+      page,
+    }) => {
+      await page.goto("./#/sign-in?error=invitation_email_mismatch")
+      await expect(page.getByRole("list")).toBeVisible()
       await expectNoAxeViolations(page, theme)
     })
 

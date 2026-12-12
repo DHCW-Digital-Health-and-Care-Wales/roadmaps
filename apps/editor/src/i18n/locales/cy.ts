@@ -273,6 +273,72 @@ export const cy = {
       account: "Mynd i'ch cyfrif",
     },
   },
+  invitation: {
+    title: "Rydych wedi cael gwahoddiad",
+    checking: "Wrthi'n gwirio eich gwahoddiad…",
+    organisation: "Sefydliad",
+    invitedBy: "Gwahoddwyd gan",
+    role: "Rôl",
+    expires: "Yn dod i ben",
+    acceptWith: {
+      google: "Derbyn a mewngofnodi gyda Google",
+      entra: "Derbyn a mewngofnodi gyda Microsoft",
+      local_mock: "Derbyn a mewngofnodi gyda'r darparwr prawf",
+    },
+    emailHint:
+      "Mewngofnodwch gyda'r cyfeiriad e-bost yr anfonwyd y gwahoddiad hwn ato.",
+    signedIn: {
+      title: "Wedi mewngofnodi fel {{name}} yn y porwr hwn yn barod",
+      description:
+        "Derbyniwch dim ond os yw'r gwahoddiad hwn ar eich cyfer chi. Mae derbyn yn dechrau mewngofnodi newydd ar gyfer y cyfeiriad e-bost a wahoddwyd.",
+    },
+    acceptFailed: {
+      title: "Doedd dim modd dechrau'r mewngofnodi",
+      description:
+        "Gwiriwch eich cysylltiad â'r rhyngrwyd a rhowch gynnig arall arni.",
+    },
+    discardQuestion: {
+      title: "Taflu newidiadau heb eu cyhoeddi?",
+      description:
+        "Mae derbyn y gwahoddiad hwn yn eich mewngofnodi eto yn y porwr hwn.",
+      discards_zero:
+        "Does dim mapiau trywydd â newidiadau heb eu cyhoeddi yn y tab hwn.",
+      discards_one:
+        "Mae gan {{count, number}} map trywydd newidiadau heb eu cyhoeddi yn y tab hwn. Byddan nhw'n cael eu taflu, ac mae hyn yn derfynol.",
+      discards_two:
+        "Mae gan {{count, number}} fap trywydd newidiadau heb eu cyhoeddi yn y tab hwn. Byddan nhw'n cael eu taflu, ac mae hyn yn derfynol.",
+      discards_few:
+        "Mae gan {{count, number}} map trywydd newidiadau heb eu cyhoeddi yn y tab hwn. Byddan nhw'n cael eu taflu, ac mae hyn yn derfynol.",
+      discards_many:
+        "Mae gan {{count, number}} map trywydd newidiadau heb eu cyhoeddi yn y tab hwn. Byddan nhw'n cael eu taflu, ac mae hyn yn derfynol.",
+      discards_other:
+        "Mae gan {{count, number}} o fapiau trywydd newidiadau heb eu cyhoeddi yn y tab hwn. Byddan nhw'n cael eu taflu, ac mae hyn yn derfynol.",
+      confirm: "Taflu a derbyn",
+    },
+    unavailable: {
+      title: "Does dim modd defnyddio'r ddolen wahoddiad hon",
+      description:
+        "Efallai fod y ddolen wedi dod i ben, wedi'i chanslo neu wedi'i defnyddio'n barod. Gofynnwch i bwy bynnag a anfonodd y ddolen atoch anfon un newydd.",
+    },
+    emailMismatch: {
+      title: "Dydy'r cyfrif hwnnw ddim yn cyfateb i'r gwahoddiad hwn",
+      stepsTitle: "I dderbyn eich gwahoddiad",
+      openLink:
+        "Agorwch y ddolen wahoddiad wreiddiol o'r neges a anfonwyd atoch.",
+      signInInvited:
+        "Mewngofnodwch gyda'r cyfrif ar gyfer y cyfeiriad e-bost a wahoddwyd.",
+    },
+    lookupFailed: {
+      title: "Doedd dim modd gwirio eich gwahoddiad",
+      description:
+        "Gwiriwch eich cysylltiad â'r rhyngrwyd a rhowch gynnig arall arni. Os yw hyn yn dal i ddigwydd, cysylltwch â thîm cymorth Iechyd a Gofal Digidol Cymru.",
+    },
+    reopen: {
+      title: "Agorwch eich dolen wahoddiad eto",
+      description:
+        "Dydy'r dudalen hon ddim yn gallu cadw eich gwahoddiad ar ôl ei hadnewyddu neu ar ôl i chi ei gadael. Agorwch y ddolen o'ch neges eto i'w dderbyn.",
+    },
+  },
   account: {
     title: "Cyfrif",
     backToRoadmaps: "Yn ôl i'r mapiau trywydd",
@@ -296,7 +362,7 @@ export const cy = {
       viewer: {
         name: "Gwyliwr",
         summary:
-          "Gweld holl fapiau trywydd eich sefydliad, gan gynnwys newidiadau heb eu cyhoeddi.",
+          "Gweld holl fapiau trywydd eich sefydliad, gan gynnwys mapiau trywydd heb eu cyhoeddi.",
       },
     },
     signInMethods: "Ffyrdd o fewngofnodi",

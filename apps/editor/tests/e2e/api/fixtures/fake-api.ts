@@ -3,6 +3,8 @@ import {
   zCategoriesResponse,
   zErrorResponse,
   zFamiliesResponse,
+  zInvitationLookupRequest,
+  zInvitationLookupResponse,
   zMeResponse,
   zOrganisationsResponse,
   zRoadmapItemsResponse,
@@ -10,6 +12,7 @@ import {
   zSignInStartRequest,
   zSignInStartResponse,
   type ErrorCode,
+  type InvitationLookupResponse,
   type MeResponse,
   type RoadmapItemResponse,
   type RoadmapResponse,
@@ -28,6 +31,9 @@ export type Refusal =
   | "entra_required"
   | "sign_in_cancelled"
   | "sign_in_failed"
+
+/** The token of the one invitation this fake holds (`FakeApi.invite`). */
+export const INVITATION_TOKEN = "fake-invitation-token-0123456789abcdefghijk"
 
 /** Who signs in: a person, and their tenants. */
 export interface FakePerson {
@@ -331,10 +337,10 @@ const IDLE_MS = 60 * MINUTE
 
 /**
  * The Roadmaps API and its sign-in provider, stubbed in the browser for API mode's E2E
- * suite (STY-109 D20): the session, sign-in and its provider's callback, and a tenant's
- * reads, for the browser, clock, refusal and read-only states the real API cannot reach
- * on cue. One per browser context, so a tab it opens shares its session, as a real cookie
- * would. Its answers pass the contract's generated schemas (`@roadmaps/api-types`)
+ * suite (STY-109 D20): the session, sign-in and its provider's callback, an invitation's
+ * lookup and redeeming sign-in (STY-112), and a tenant's reads, for the browser, clock,
+ * refusal and read-only states the real API cannot reach on cue. One per browser
+ * context, so a tab it opens shares its session, as a real cookie would. Its answers pass the contract's generated schemas (`@roadmaps/api-types`)
  * before they are sent. It serves no write: the API's writes, and the rules they keep,
  * are tested against the real API (`tests/e2e/full-stack/`). Any route it doesn't serve,
  * a sign-in body outside the contract, and a GET or a sign-in asserting a person, which
@@ -351,6 +357,10 @@ export class FakeApi {
   private roadmaps = DHCW_ROADMAPS
   /** The `returnPath` each sign-in started with, in order. */
   readonly returnPaths: string[] = []
+  /** The pending invitation `INVITATION_TOKEN` names, or `null` for none. */
+  private invitation: InvitationLookupResponse | null = null
+  /** Each redeeming sign-in's token, in order. */
+  readonly redeemedTokens: string[] = []
   readonly violations: string[] = []
   private signInAt = Date.now() - 5 * MINUTE
   private readonly pending = new Map<string, string>()
@@ -368,6 +378,23 @@ export class FakeApi {
   signIn(person: FakePerson = CARYS): void {
     this.signedIn = person
     this.signInAt = Date.now() - 5 * MINUTE
+  }
+
+  /**
+   * Holds a pending invitation to DHCW under `INVITATION_TOKEN`, as the API's lookup
+   * previews it (STY-112): from Gareth, as a Product Lead, signing in with the local mock
+   * provider unless `overrides` say otherwise. Any other token is unavailable.
+   */
+  invite(overrides: Partial<InvitationLookupResponse> = {}): void {
+    this.invitation = zInvitationLookupResponse.parse({
+      tenant: { slug: DHCW_MEMBERSHIP.tenantSlug, name: DHCW_MEMBERSHIP.name },
+      invitedByKind: "person",
+      invitedByDisplayName: GARETH.displayName,
+      role: { name: "Product Lead", systemKey: "product_lead" },
+      provider: "local_mock",
+      expiresAt: new Date(Date.now() + 7 * 24 * 60 * MINUTE).toISOString(),
+      ...overrides,
+    })
   }
 
   async install(context: BrowserContext): Promise<void> {
@@ -431,6 +458,8 @@ export class FakeApi {
         return this.listProviders(route)
       case "POST /auth/sign-in":
         return this.startSignIn(route, request)
+      case "POST /invitations/lookup":
+        return this.lookUpInvitation(route, request)
     }
     const read = /^GET \/tenants\/([^/]+)\/([a-z]+)(?:\/([^/]+)\/items)?$/.exec(
       call,
@@ -509,6 +538,24 @@ export class FakeApi {
     return route.fulfill({ json: PROVIDERS })
   }
 
+  /** A public lookup, by the token in its body (STY-112 S1): any unknown one is unavailable. */
+  private async lookUpInvitation(
+    route: Route,
+    request: Request,
+  ): Promise<void> {
+    const body = zInvitationLookupRequest.safeParse(request.postDataJSON())
+    if (!body.success) {
+      this.violations.push(`lookup body ${String(request.postData())}`)
+      return refuse(route, 422, "request.invalid")
+    }
+    if ((await request.headerValue(PERSON_HEADER)) !== null) {
+      this.violations.push("a lookup asserted a person")
+    }
+    return this.invitation && body.data.token === INVITATION_TOKEN
+      ? route.fulfill({ json: this.invitation })
+      : refuse(route, 404, "invitation.unavailable")
+  }
+
   private async startSignIn(route: Route, request: Request): Promise<void> {
     const body = zSignInStartRequest.safeParse(request.postDataJSON())
     if (
@@ -520,6 +567,17 @@ export class FakeApi {
     }
     if ((await request.headerValue(PERSON_HEADER)) !== null) {
       this.violations.push("a sign-in asserted a person")
+    }
+    const { purpose, invitationToken } = body.data
+    if ((purpose === "redeem") !== (invitationToken !== undefined)) {
+      this.violations.push(`sign-in body ${String(request.postData())}`)
+      return refuse(route, 422, "request.invalid")
+    }
+    if (invitationToken !== undefined) {
+      if (!this.invitation || invitationToken !== INVITATION_TOKEN) {
+        return refuse(route, 404, "invitation.unavailable")
+      }
+      this.redeemedTokens.push(invitationToken)
     }
     this.signIns += 1
     const state = String(this.signIns)

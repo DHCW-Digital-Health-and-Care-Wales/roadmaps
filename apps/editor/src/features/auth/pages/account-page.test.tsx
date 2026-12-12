@@ -86,7 +86,7 @@ describe("the Account page's profile (STY-109 D19)", () => {
     [
       "viewer",
       "Viewer",
-      "View all your organisation's roadmaps, including unpublished changes.",
+      "View all your organisation's roadmaps, including unpublished roadmaps.",
     ],
   ])(
     "says a shipped %s role in plain words, with what it lets them do",

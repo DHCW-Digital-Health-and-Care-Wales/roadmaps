@@ -18,6 +18,7 @@ import { Route as TenantSlugIndexRouteImport } from './routes/$tenantSlug/index'
 import { Route as TenantSlugFamiliesRouteImport } from './routes/$tenantSlug/families'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthSignedInRouteImport } from './routes/auth.signed-in'
+import { Route as InvitationsAcceptRouteImport } from './routes/invitations.accept'
 import { Route as RoadmapsRoadmapIdRouteImport } from './routes/roadmaps.$roadmapId'
 import { Route as TenantSlugRoadmapsRoadmapIdRouteImport } from './routes/$tenantSlug/roadmaps.$roadmapId'
 
@@ -66,6 +67,11 @@ const AuthSignedInRoute = AuthSignedInRouteImport.update({
   path: '/auth/signed-in',
   getParentRoute: () => rootRouteImport,
 } as any)
+const InvitationsAcceptRoute = InvitationsAcceptRouteImport.update({
+  id: '/invitations/accept',
+  path: '/invitations/accept',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RoadmapsRoadmapIdRoute = RoadmapsRoadmapIdRouteImport.update({
   id: '/roadmaps/$roadmapId',
   path: '/roadmaps/$roadmapId',
@@ -87,6 +93,7 @@ export interface FileRoutesByFullPath {
   '/$tenantSlug/families': typeof TenantSlugFamiliesRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/signed-in': typeof AuthSignedInRoute
+  '/invitations/accept': typeof InvitationsAcceptRoute
   '/roadmaps/$roadmapId': typeof RoadmapsRoadmapIdRoute
   '/$tenantSlug/': typeof TenantSlugIndexRoute
   '/$tenantSlug/roadmaps/$roadmapId': typeof TenantSlugRoadmapsRoadmapIdRoute
@@ -99,6 +106,7 @@ export interface FileRoutesByTo {
   '/$tenantSlug/families': typeof TenantSlugFamiliesRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/signed-in': typeof AuthSignedInRoute
+  '/invitations/accept': typeof InvitationsAcceptRoute
   '/roadmaps/$roadmapId': typeof RoadmapsRoadmapIdRoute
   '/$tenantSlug': typeof TenantSlugIndexRoute
   '/$tenantSlug/roadmaps/$roadmapId': typeof TenantSlugRoadmapsRoadmapIdRoute
@@ -113,6 +121,7 @@ export interface FileRoutesById {
   '/$tenantSlug/families': typeof TenantSlugFamiliesRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/signed-in': typeof AuthSignedInRoute
+  '/invitations/accept': typeof InvitationsAcceptRoute
   '/roadmaps/$roadmapId': typeof RoadmapsRoadmapIdRoute
   '/$tenantSlug/': typeof TenantSlugIndexRoute
   '/$tenantSlug/roadmaps/$roadmapId': typeof TenantSlugRoadmapsRoadmapIdRoute
@@ -128,6 +137,7 @@ export interface FileRouteTypes {
     | '/$tenantSlug/families'
     | '/auth/callback'
     | '/auth/signed-in'
+    | '/invitations/accept'
     | '/roadmaps/$roadmapId'
     | '/$tenantSlug/'
     | '/$tenantSlug/roadmaps/$roadmapId'
@@ -140,6 +150,7 @@ export interface FileRouteTypes {
     | '/$tenantSlug/families'
     | '/auth/callback'
     | '/auth/signed-in'
+    | '/invitations/accept'
     | '/roadmaps/$roadmapId'
     | '/$tenantSlug'
     | '/$tenantSlug/roadmaps/$roadmapId'
@@ -153,6 +164,7 @@ export interface FileRouteTypes {
     | '/$tenantSlug/families'
     | '/auth/callback'
     | '/auth/signed-in'
+    | '/invitations/accept'
     | '/roadmaps/$roadmapId'
     | '/$tenantSlug/'
     | '/$tenantSlug/roadmaps/$roadmapId'
@@ -166,6 +178,7 @@ export interface RootRouteChildren {
   SignInRoute: typeof SignInRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   AuthSignedInRoute: typeof AuthSignedInRoute
+  InvitationsAcceptRoute: typeof InvitationsAcceptRoute
   RoadmapsRoadmapIdRoute: typeof RoadmapsRoadmapIdRoute
 }
 
@@ -234,6 +247,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthSignedInRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/invitations/accept': {
+      id: '/invitations/accept'
+      path: '/invitations/accept'
+      fullPath: '/invitations/accept'
+      preLoaderRoute: typeof InvitationsAcceptRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/roadmaps/$roadmapId': {
       id: '/roadmaps/$roadmapId'
       path: '/roadmaps/$roadmapId'
@@ -275,6 +295,7 @@ const rootRouteChildren: RootRouteChildren = {
   SignInRoute: SignInRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   AuthSignedInRoute: AuthSignedInRoute,
+  InvitationsAcceptRoute: InvitationsAcceptRoute,
   RoadmapsRoadmapIdRoute: RoadmapsRoadmapIdRoute,
 }
 export const routeTree = rootRouteImport

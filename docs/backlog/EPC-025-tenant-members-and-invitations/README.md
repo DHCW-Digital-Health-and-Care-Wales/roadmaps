@@ -2,7 +2,7 @@
 
 - **Status**: Active — decomposed from owner answers (2026-11-25: 1a, 4a, 5a); stories
   start `Needs grilling` / `Placeholder` and become selectable as each is grilled
-- **Progress**: 7 of 13 terminal. The next selectable story is `STY-112`.
+- **Progress**: 8 of 13 terminal. The next selectable story is `STY-178`.
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -87,7 +87,7 @@ Owner answers of 2026-11-25 (EPC-024 / EPC-025 decomposition):
 | STY-174 | [Purge spent and expired invitations after 90 days](../_archive/EPC-025-tenant-members-and-invitations/STY-174-purge-spent-and-expired-invitations.md)               | API                                                                    | STY-173                                          | ✅    |
 | STY-176 | [Read tenant members and available roles](../_archive/EPC-025-tenant-members-and-invitations/STY-176-tenant-member-and-role-reads.md)                                | API + Infrastructure                                                   | STY-105, STY-106, STY-127                        | ✅    |
 | STY-111 | [Change roles and end tenant memberships](../_archive/EPC-025-tenant-members-and-invitations/STY-111-tenant-members-list-role-changes-and-membership-removal-api.md) | API + Infrastructure                                                   | STY-110, STY-166, STY-175, STY-176               | ✅    |
-| STY-112 | [Editor invitation acceptance and redemption flow](STY-112-editor-invitation-acceptance-and-redemption-flow.md)                                                      | Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E | STY-109, STY-110, STY-172, STY-173, Prototype 1  |       |
+| STY-112 | [Editor invitation acceptance and redemption flow](../_archive/EPC-025-tenant-members-and-invitations/STY-112-editor-invitation-acceptance-and-redemption-flow.md)   | Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E | STY-109, STY-110, STY-172, STY-173, Prototype 1  | ✅    |
 | STY-178 | [Open the tenant Members directory](STY-178-editor-members-directory.md)                                                                                             | Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E | STY-109, STY-112, STY-176, Prototype 2           |       |
 | STY-179 | [Invite a member and share or reissue their link](STY-179-editor-invite-and-reissue.md)                                                                              | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E           | STY-110, STY-178, Prototype 2                    |       |
 | STY-113 | [Manage members and revoke invitations](STY-113-editor-members-and-invitations-management.md)                                                                        | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E           | STY-111, STY-179, Prototype 2                    |       |

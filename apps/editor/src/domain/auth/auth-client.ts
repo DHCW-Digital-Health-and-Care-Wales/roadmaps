@@ -1,4 +1,9 @@
 import type { ApiSession, SignInProvider } from "./api-session"
+import type {
+  InvitationPreview,
+  RedeemInvitationRequest,
+  RedeemOutcome,
+} from "./invitation"
 
 /** Where the editor's data comes from, chosen at build time (`VITE_DATA_SOURCE`). */
 export type AuthMode = "sheets" | "api"
@@ -180,8 +185,9 @@ export interface SheetsAuthClient extends AuthClientBase {
  * The API's sign-in and session (ADR-018). `connect()` extends a `connected` session, or
  * signs in again with the provider of the session the tab holds while the API still
  * enables it, or else leaves for the sign-in page to choose one (STY-123);
- * `disconnect()` signs out. Each action settles its outcome on the state and never
- * rejects.
+ * `disconnect()` signs out. Each session action settles its outcome on the state and
+ * never rejects; the invitation methods leave the state as it is and reject with an
+ * `AppError` instead (STY-112 D14, D15).
  */
 export interface ApiAuthClient extends AuthClientBase {
   readonly mode: "api"
@@ -211,6 +217,24 @@ export interface ApiAuthClient extends AuthClientBase {
   readonly signOut: () => Promise<void>
   /** Ends every session of the person, as `signOut` ends this one. */
   readonly signOutAll: () => Promise<void>
+  /**
+   * What the invitation `token` offers, before anyone signs in (STY-112 S1). Rejects with
+   * an `AppError`: `not-found` for any token but a valid pending invitation's, a malformed
+   * one included, which is never sent.
+   */
+  readonly lookupInvitation: (
+    token: string,
+    options?: { readonly signal?: AbortSignal | undefined },
+  ) => Promise<InvitationPreview>
+  /**
+   * Accepts an invitation: starts its sign-in and leaves the page for it (STY-112 S2),
+   * or says it can't be used. Rejects with an `AppError` when the sign-in couldn't start
+   * (the network, the API, or an address the editor may not leave for), so the person
+   * can try again; the session the tab holds is untouched either way.
+   */
+  readonly redeemInvitation: (
+    request: RedeemInvitationRequest,
+  ) => Promise<RedeemOutcome>
 }
 
 /** App-level authorisation port, implemented in infrastructure, one per mode. */

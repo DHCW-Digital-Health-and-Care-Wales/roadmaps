@@ -23,7 +23,7 @@ import {
   useWriteStart,
   type WriteStart,
 } from "@/features/roadmaps/write-hold/write-hold-context"
-import { isAppError, type AppErrorKind } from "@/lib/errors"
+import { isAppError, isUnauthenticated, type AppErrorKind } from "@/lib/errors"
 
 import {
   membersWriteKey,
@@ -98,14 +98,11 @@ interface Variables {
   readonly change: MemberChange
   readonly bound: Bound
   /**
-   * Hears what the change came to, unless the write was let go: even after this hook
-   * reset or unmounted, so a change still settles when it took the person's permission.
+   * Hears what a change the write settled came to, unless the write was let go: even
+   * after this hook reset or unmounted, so a change still settles when it took the
+   * person's permission. A role change or removal that rejects shows as `problem`.
    */
   readonly onResult: ((result: MemberChangeResult) => void) | undefined
-}
-
-function isUnauthenticated(error: unknown) {
-  return isAppError(error) && error.kind === "unauthenticated"
 }
 
 /**
@@ -161,8 +158,9 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
     },
     // The session ended under the write. A panel shows `interrupted` itself; a revoke's
     // question closes as the session expires, so the page says it instead.
-    onError: (_error, { change, bound, onResult }) => {
+    onError: (error, { change, bound, onResult }) => {
       if (bound.scope.letGo() || change.kind !== "revoke") return
+      if (!isUnauthenticated(error)) return
       const notice: MemberNotice = { kind: "interrupted" }
       setNotice({ tenantSlug: bound.tenantSlug, notice })
       onResult?.({ notice })

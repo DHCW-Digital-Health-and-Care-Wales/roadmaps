@@ -2,7 +2,6 @@ import { onlineManager } from "@tanstack/react-query"
 import { act, waitFor } from "@testing-library/react"
 import { expect, it, vi } from "vitest"
 
-import type { Permission } from "@/domain/auth/api-session"
 import {
   apiConnected,
   createTestApiSession,
@@ -23,6 +22,7 @@ import {
   MANAGER_SESSION,
   ROLES,
   ROLES_READ,
+  connectedWith,
 } from "./testing/test-members"
 import { useMemberWrite, type MemberChange } from "./use-member-write"
 
@@ -51,21 +51,6 @@ const invitation: Invitation = {
   invitedByDisplayName: "Bethan",
   status: "pending",
   expiresAt: 1,
-}
-
-/** A session holding DHCW with `permissions`, or no tenant at all. */
-function sessionWith(permissions: readonly Permission[] | null) {
-  return apiConnected(
-    createTestApiSession({
-      memberships:
-        permissions === null
-          ? []
-          : MANAGER_SESSION.memberships.map((membership) => ({
-              ...membership,
-              permissions,
-            })),
-    }),
-  )
 }
 
 function setup(overrides: Partial<MembersRepository> = {}) {
@@ -128,7 +113,7 @@ it("checks the session before forgetting the Admin lists after a self-demotion, 
   const listsAtCheck: unknown[] = []
   vi.mocked(authClient.refreshSession).mockImplementation(() => {
     listsAtCheck.push(cached(keys.roles()), cached(keys.invitations()))
-    authClient.setState(sessionWith([]))
+    authClient.setState(connectedWith([]))
     return Promise.resolve()
   })
 
@@ -173,7 +158,7 @@ it("confirms leaving once the session drops the tenant after a self-removal (D14
     removeMember: () => Promise.resolve({ status: "removed" }),
   })
   vi.mocked(authClient.refreshSession).mockImplementation(() => {
-    authClient.setState(sessionWith(null))
+    authClient.setState(connectedWith(null))
     return Promise.resolve()
   })
 
@@ -227,7 +212,7 @@ it.each(["not-found", "forbidden"] as const)(
       removeMember: () => Promise.reject(new AppError(kind)),
     })
     vi.mocked(authClient.refreshSession).mockImplementation(() => {
-      authClient.setState(sessionWith(null))
+      authClient.setState(connectedWith(null))
       return Promise.resolve()
     })
 
@@ -285,7 +270,7 @@ it("says nothing of another member when a not-found came from the person's own r
     removeMember: () => Promise.reject(new AppError("not-found")),
   })
   vi.mocked(authClient.refreshSession).mockImplementation(() => {
-    authClient.setState(sessionWith(null))
+    authClient.setState(connectedWith(null))
     return Promise.resolve()
   })
 
@@ -378,7 +363,7 @@ it("keeps the notice of the person's own new role once they may no longer manage
       }),
   })
   vi.mocked(authClient.refreshSession).mockImplementation(() => {
-    authClient.setState(sessionWith([]))
+    authClient.setState(connectedWith([]))
     return Promise.resolve()
   })
 

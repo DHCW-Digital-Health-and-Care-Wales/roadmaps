@@ -1,5 +1,8 @@
 import type { Permission } from "@/domain/auth/api-session"
-import { createTestApiSession } from "@/domain/auth/testing/test-api-session"
+import {
+  apiConnected,
+  createTestApiSession,
+} from "@/domain/auth/testing/test-api-session"
 import type { MemberRole } from "@/domain/members/invitation"
 import type { Member, MemberManagement } from "@/domain/members/member"
 import type { MembersRepository } from "@/domain/members/members-repository"
@@ -20,6 +23,18 @@ export const MANAGER_SESSION = createTestSessionWith([
   "members:manage",
   "roadmaps:edit-any",
 ])
+
+/**
+ * A connected session holding DHCW with `permissions`, or no tenant at all with `null`
+ * (test code only).
+ */
+export function connectedWith(permissions: readonly Permission[] | null) {
+  return apiConnected(
+    permissions === null
+      ? createTestApiSession({ memberships: [] })
+      : createTestSessionWith(permissions),
+  )
+}
 
 /** A Product Lead's session, which may not (test code only). */
 export const LEAD_SESSION = createTestSessionWith(["roadmaps:edit"])

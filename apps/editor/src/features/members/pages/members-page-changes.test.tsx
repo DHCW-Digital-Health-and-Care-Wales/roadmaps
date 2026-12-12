@@ -22,6 +22,7 @@ import {
   MANAGER_SESSION,
   ROLES,
   ROLES_READ,
+  connectedWith,
 } from "../testing/test-members"
 
 // Member and invitation changes on the Members page (STY-113 S3): Revoke and Dismiss,
@@ -485,16 +486,7 @@ it("leaves a panel opened since alone when an earlier change answers late", asyn
   })
   // Permission goes, closing the panel, and comes back.
   act(() => {
-    authClient.setState(
-      apiConnected(
-        createTestApiSession({
-          memberships: MANAGER_SESSION.memberships.map((membership) => ({
-            ...membership,
-            permissions: [],
-          })),
-        }),
-      ),
-    )
+    authClient.setState(connectedWith([]))
   })
   await waitFor(() => {
     expect(screen.queryByRole("dialog")).toBeNull()

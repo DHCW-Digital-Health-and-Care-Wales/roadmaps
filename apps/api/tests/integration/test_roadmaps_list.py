@@ -13,14 +13,12 @@ from dataclasses import dataclass
 from datetime import date
 
 import pytest
-from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from roadmaps_api.app import create_app
-from roadmaps_api.authz import Permission, ShippedRoleKey, get_current_principal
+from roadmaps_api.authz import Permission, ShippedRoleKey
 from tests import harness, seeding
 from tests.seeding import SEED_TIME
-from tests.support import RESPONSE_HEADERS, make_principal, make_settings, statements_run
+from tests.support import RESPONSE_HEADERS, app_as, statements_run
 from tools.seed.factories import RoadmapInput, create_roadmap
 
 
@@ -34,13 +32,6 @@ class ListFixture:
     category_a: uuid.UUID
     full_roadmap: uuid.UUID
     bare_roadmap: uuid.UUID
-
-
-def _app_as(database_url: str, person_id: uuid.UUID) -> FastAPI:
-    app = create_app(make_settings(database_url))
-    principal = make_principal(person_id)
-    app.dependency_overrides[get_current_principal] = lambda: principal
-    return app
 
 
 @pytest.fixture
@@ -132,7 +123,7 @@ def list_env(
 def test_a_member_lists_the_tenant_s_active_roadmaps_in_the_wire_contract(
     database_url: str, list_env: ListFixture
 ) -> None:
-    with TestClient(_app_as(database_url, list_env.member_a)) as client:
+    with TestClient(app_as(database_url, list_env.member_a)) as client:
         response = client.get("/api/v1/tenants/alpha/roadmaps")
 
     assert response.status_code == 200
@@ -187,7 +178,7 @@ def test_a_member_lists_the_tenant_s_active_roadmaps_in_the_wire_contract(
 
 
 def test_an_unknown_tenant_answers_not_found(database_url: str, list_env: ListFixture) -> None:
-    with TestClient(_app_as(database_url, list_env.member_a)) as client:
+    with TestClient(app_as(database_url, list_env.member_a)) as client:
         unknown = client.get("/api/v1/tenants/no-such-tenant/roadmaps")
 
     assert (unknown.status_code, unknown.json()["code"]) == (404, "request.not_found")
@@ -213,7 +204,7 @@ def test_each_roadmap_says_what_the_caller_may_do_to_it(  # noqa: PLR0913, PLR09
 
     Which callers have them is `test_edit_rights.py`'s.
     """
-    app = _app_as(database_url, getattr(list_env, caller))
+    app = app_as(database_url, getattr(list_env, caller))
 
     with TestClient(app) as client, statements_run(app.state.engine) as statements:
         response = client.get("/api/v1/tenants/alpha/roadmaps")

@@ -1,6 +1,25 @@
 {
   "components": {
     "schemas": {
+      "AssignableMemberResponse": {
+        "properties": {
+          "displayName": {
+            "title": "Displayname",
+            "type": "string"
+          },
+          "personId": {
+            "format": "uuid",
+            "title": "Personid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "personId",
+          "displayName"
+        ],
+        "title": "AssignableMemberResponse",
+        "type": "object"
+      },
       "AuthProviderResponse": {
         "properties": {
           "allowedEmailDomains": {
@@ -1158,6 +1177,63 @@
           "revokedAt"
         ],
         "title": "RevokedInvitationResponse",
+        "type": "object"
+      },
+      "RoadmapAssignmentResponse": {
+        "properties": {
+          "displayName": {
+            "title": "Displayname",
+            "type": "string"
+          },
+          "personId": {
+            "format": "uuid",
+            "title": "Personid",
+            "type": "string"
+          },
+          "roadmapId": {
+            "format": "uuid",
+            "title": "Roadmapid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "personId",
+          "displayName",
+          "roadmapId"
+        ],
+        "title": "RoadmapAssignmentResponse",
+        "type": "object"
+      },
+      "RoadmapAssignmentsResponse": {
+        "description": "Assignments by roadmap slug, then both lists by trimmed, folded name and person id.\n\n`assignableMembers` includes already assigned members. It is null unless the caller\nholds `assignments:manage` or `roadmaps:edit`.",
+        "properties": {
+          "assignableMembers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AssignableMemberResponse"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignablemembers"
+          },
+          "assignments": {
+            "items": {
+              "$ref": "#/components/schemas/RoadmapAssignmentResponse"
+            },
+            "title": "Assignments",
+            "type": "array"
+          }
+        },
+        "required": [
+          "assignments",
+          "assignableMembers"
+        ],
+        "title": "RoadmapAssignmentsResponse",
         "type": "object"
       },
       "RoadmapCategoryResponse": {
@@ -3509,6 +3585,35 @@
           }
         },
         "summary": "List Organisations"
+      }
+    },
+    "/api/v1/tenants/{tenantSlug}/roadmap-assignments": {
+      "get": {
+        "description": "Active assignments on current roadmaps and eligible members from the same snapshot.",
+        "operationId": "list_roadmap_assignments_api_v1_tenants__tenantSlug__roadmap_assignments_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadmapAssignmentsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Roadmap Assignments"
       }
     },
     "/api/v1/tenants/{tenantSlug}/roadmaps": {

@@ -4,7 +4,7 @@
   `STY-139`, `STY-142`, `STY-155`, `STY-149`, `STY-150` and `STY-156` done, with the copy
   defects (`DEF-046`, `DEF-058` and standalone `DEF-044`); `STY-180`–`STY-182`,
   `STY-168` and `STY-169` Proposed; `STY-170` Placeholder and `DEF-056` Needs grilling
-- **Progress**: 12 of 18 terminal; next selectable: none until `STY-177` lands.
+- **Progress**: 12 of 18 terminal. `STY-180` is next selectable.
 - **Binding ADRs**: ADR-002, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary

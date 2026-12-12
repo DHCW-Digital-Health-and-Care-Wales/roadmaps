@@ -14,17 +14,15 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
 import pytest
-from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from roadmaps_api.app import create_app
-from roadmaps_api.authz import Permission, ShippedRoleKey, get_current_principal
+from roadmaps_api.authz import Permission, ShippedRoleKey
 from roadmaps_api.identity import GOOGLE_CANONICAL_ISSUER
 from roadmaps_api.models import Person, RolePermission
 from tests import harness, seeding
 from tests.seeding import SEED_TIME
-from tests.support import RESPONSE_HEADERS, Lines, make_principal, make_settings, statements_run
+from tests.support import RESPONSE_HEADERS, Lines, app_as, statements_run
 from tools.seed.personas import LOCAL_MOCK_ISSUER
 
 MEMBERS: Final = "/api/v1/tenants/alpha/members"
@@ -191,16 +189,9 @@ def env(
         )
 
 
-def _app_as(database_url: str, person_id: uuid.UUID) -> FastAPI:
-    app = create_app(make_settings(database_url))
-    principal = make_principal(person_id)
-    app.dependency_overrides[get_current_principal] = lambda: principal
-    return app
-
-
 def _get(database_url: str, person_id: uuid.UUID, path: str) -> tuple[Any, list[str]]:
     """The answer's body, and every statement the app ran to give it."""
-    app = _app_as(database_url, person_id)
+    app = app_as(database_url, person_id)
     with TestClient(app) as client, statements_run(app.state.engine) as statements:
         response = client.get(path)
     assert response.status_code == 200, response.text
@@ -375,7 +366,7 @@ def test_an_unknown_permission_on_any_role_refuses_the_roles_list(
             )
         session.commit()
 
-    app = _app_as(database_url, env.admin)
+    app = app_as(database_url, env.admin)
     with TestClient(app) as client:
         response = client.get(ROLES)
         members = client.get(MEMBERS)

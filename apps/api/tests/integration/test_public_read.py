@@ -30,7 +30,14 @@ from sqlalchemy.orm import Session
 from roadmaps_api.app import create_app
 from roadmaps_api.models import Category, Family, Organisation, Roadmap, Tag
 from tests import harness, seeding
-from tests.support import Lines, before_first, make_public_settings, server_span, statements_run
+from tests.support import (
+    Lines,
+    before_first,
+    make_public_settings,
+    server_span,
+    statements_run,
+    transaction_mode,
+)
 
 ROUTE = "/api/v1/public/{tenantSlug}/roadmaps"
 LICENCE = {
@@ -347,13 +354,10 @@ def test_the_read_sees_one_snapshot_read_only(
     public: TestClient, catalogue: Catalogue, worker_database: str
 ) -> None:
     """A rename committed between the read's statements is not seen: one snapshot."""
-    seen: dict[str, str] = {}
+    modes: list[tuple[str, str]] = []
 
     def rename_between_statements(connection: Connection) -> None:
-        driver = connection.connection.dbapi_connection
-        assert driver is not None
-        for setting in ("transaction_isolation", "transaction_read_only"):
-            seen[setting] = driver.execute(f"SHOW {setting}").fetchone()[0]
+        modes.append(transaction_mode(connection))
         with harness.admin_session(worker_database) as session:
             with seeding.lists_change_set(session, catalogue.alpha, "lists:3"):
                 session.get_one(Family, catalogue.family).name_en = "Renamed mid-read"
@@ -365,7 +369,7 @@ def test_the_read_sees_one_snapshot_read_only(
         response = public.get("/api/v1/public/alpha/roadmaps")
 
     assert fired
-    assert seen == {"transaction_isolation": "repeatable read", "transaction_read_only": "on"}
+    assert modes == [("repeatable read", "on")]
     assert response.json()["roadmaps"][1]["family"]["name"]["en"] == "Digital services"
     # The next read sees it.
     later = public.get("/api/v1/public/alpha/roadmaps")

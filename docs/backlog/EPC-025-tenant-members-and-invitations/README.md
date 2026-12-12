@@ -2,7 +2,7 @@
 
 - **Status**: Active — decomposed from owner answers (2026-11-25: 1a, 4a, 5a); stories
   start `Needs grilling` / `Placeholder` and become selectable as each is grilled
-- **Progress**: 10 of 13 terminal. The next selectable story is `STY-113`.
+- **Progress**: 11 of 13 terminal. `STY-114` and `STY-094` remain `Placeholder`.
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -90,7 +90,7 @@ Owner answers of 2026-11-25 (EPC-024 / EPC-025 decomposition):
 | STY-112 | [Editor invitation acceptance and redemption flow](../_archive/EPC-025-tenant-members-and-invitations/STY-112-editor-invitation-acceptance-and-redemption-flow.md)   | Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E | STY-109, STY-110, STY-172, STY-173, Prototype 1  | ✅    |
 | STY-178 | [Open the tenant Members directory](../_archive/EPC-025-tenant-members-and-invitations/STY-178-editor-members-directory.md)                                          | Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E | STY-109, STY-112, STY-176, Prototype 2           | ✅    |
 | STY-179 | [Invite a member and share or reissue their link](../_archive/EPC-025-tenant-members-and-invitations/STY-179-editor-invite-and-reissue.md)                           | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E           | STY-110, STY-178, Prototype 2                    | ✅    |
-| STY-113 | [Manage members and revoke invitations](STY-113-editor-members-and-invitations-management.md)                                                                        | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E           | STY-111, STY-179, Prototype 2                    |       |
+| STY-113 | [Manage members and revoke invitations](../_archive/EPC-025-tenant-members-and-invitations/STY-113-editor-members-and-invitations-management.md)                     | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E           | STY-111, STY-179, Prototype 2                    | ✅    |
 | STY-114 | [Six-monthly member access review across the API and editor](STY-114-six-monthly-member-access-review.md)                                                            | API + Infrastructure + Features/UI + i18n (en + cy)                    | STY-111, STY-113                                 |       |
 | STY-094 | [Ask for access to a tenant](STY-094-ask-for-access-to-a-tenant.md)                                                                                                  | API                                                                    | STY-110, STY-173                                 |       |
 

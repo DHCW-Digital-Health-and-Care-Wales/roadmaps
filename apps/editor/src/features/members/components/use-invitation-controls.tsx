@@ -25,7 +25,7 @@ import type { Member } from "@/domain/members/member"
 import { useSessionAction } from "@/features/auth/session-action"
 import { ContentText } from "@/features/roadmaps/components/content-text"
 
-import { useManagementLists } from "../use-management-lists"
+import type { ManagementLists } from "../use-management-lists"
 import { useInvitationWrite } from "../use-invitation-write"
 import { InvitationForm } from "./invitation-form"
 import { PendingInvitations } from "./pending-invitations"
@@ -35,8 +35,14 @@ interface Options {
   tenant: TenantMembership
   sender: string | undefined
   members: Member[] | undefined
-  holdsManagement: boolean
+  /** The roles and invitations read while the person may manage members. */
+  lists: ManagementLists
+  /** The session and the API agree the person may manage members. */
+  allowed: boolean
   connected: boolean
+  /** Revokes or dismisses a row's invitation (STY-113), while `changing` is not saving. */
+  onRevoke: ((invitation: Invitation, opener: HTMLElement) => void) | undefined
+  changing: boolean
 }
 
 /** Render the controls and dialogs beside a stable directory. A panel can
@@ -46,16 +52,14 @@ export function useInvitationControls({
   tenant,
   sender,
   members,
-  holdsManagement,
+  lists: { roles, invitations },
+  allowed,
   connected,
+  onRevoke,
+  changing,
 }: Options) {
   const { t } = useTranslation()
   const slug = tenant.tenantSlug
-  const { roles, invitations, refused } = useManagementLists(
-    slug,
-    holdsManagement,
-  )
-  const allowed = holdsManagement && !refused
   const write = useInvitationWrite(slug, allowed)
   const { busy, problem, issued } = write
   const [panel, setPanel] = useState<"create" | Invitation | null>(null)
@@ -79,7 +83,6 @@ export function useInvitationControls({
   if (!allowed && panel) setPanel(null)
   if (!allowed || !roles || !invitations || !members || sender === undefined)
     return {
-      refused,
       button: null,
       pending: null,
       noPending: false,
@@ -121,7 +124,6 @@ export function useInvitationControls({
           ? "reissueProvider"
           : problem
   return {
-    refused,
     button: connected && (
       <Button
         ref={inviteButtonRef}
@@ -149,8 +151,9 @@ export function useInvitationControls({
           <PendingInvitations
             invitations={invitations}
             roles={roles.data}
-            busy={busy}
+            busy={busy || changing}
             onReissue={reissue}
+            onRevoke={onRevoke}
           />
         )}
       </>

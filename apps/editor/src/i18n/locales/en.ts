@@ -236,6 +236,10 @@ export const en = {
         title: "You're no longer a member of that organisation",
         description: "Your changes in this tab were discarded.",
       },
+      /** After the person removed themselves from an organisation (STY-113 D14). */
+      left: "You left <organisation />.",
+      leftDiscarded:
+        "You left <organisation />. Your changes to its roadmaps in this tab were discarded.",
       /** Sign out while changes are pending (STY-109 D10): they can't be kept. */
       signOutQuestion: {
         title: "Discard your changes and sign out?",
@@ -534,6 +538,7 @@ export const en = {
       member: "Member",
       role: "Role",
       lastSignIn: "Last sign-in",
+      actions: "Actions",
     },
     /** After a member's first email, when they have more. */
     moreEmails: "+{{extra, number}} more",
@@ -542,6 +547,100 @@ export const en = {
     notSignedIn: "Not signed in yet",
     /** Beside a member who can't sign in (STY-113 D12). */
     disabled: "Account disabled",
+    /** Member and invitation changes (STY-113 S3). */
+    manage: {
+      /** On each member's row, before their name for assistive technology. */
+      open: "Manage",
+      disabledNote: "Their account is disabled, so they can't sign in.",
+      save: "Save changes",
+      saving: "Saving…",
+      removeHeading: "Remove from organisation",
+      removeHint:
+        "Ends {{name}}'s access to <organisation /> straight away. Past roadmap history stays.",
+      removeHintSelf:
+        "Ends your access to <organisation /> straight away. Past roadmap history stays.",
+      remove: "Remove member",
+      /** While the roles load, for assistive technology. */
+      rolesLoading: "Loading roles…",
+      soleAdmin: {
+        titleSelf: "You're the only Admin",
+        title: "{{name}} is the only Admin",
+        descriptionSelf:
+          "<organisation /> must keep at least one Admin. Make another member an Admin before changing your role or leaving. We recommend keeping at least two Admins.",
+        description:
+          "<organisation /> must keep at least one Admin. Make another member an Admin before changing their role or removing them. We recommend keeping at least two Admins.",
+      },
+      /** What a role change does beyond the role, read from its permissions (D14). */
+      warnings: {
+        endsAssignments:
+          "{{name}} will be unassigned from their roadmaps straight away.",
+        endsAssignmentsSelf:
+          "You'll be unassigned from your roadmaps straight away.",
+        unpublishable:
+          "Any unpublished changes they have on roadmaps they can no longer edit can no longer be published.",
+        unpublishableSelf:
+          "Any unpublished changes you have on roadmaps you can no longer edit can no longer be published.",
+        unpublishableTab: "That includes your changes in this tab.",
+        revokesInvitations:
+          "Pending invitations they sent will be revoked straight away.",
+        revokesInvitationsSelf:
+          "Pending invitations you sent will be revoked, and you'll no longer be able to manage members.",
+      },
+      failed: "We couldn't change the role. Try again.",
+      roleMissing: "That role is no longer available. Choose another role.",
+      interrupted:
+        "Your session ended before we could save the change. Try again.",
+    },
+    remove: {
+      title: "Remove {{name}} from <organisation />?",
+      description:
+        "Their access to <organisation /> ends straight away, and any unpublished changes they have on roadmaps can no longer be published. Their past roadmap history isn't affected, and their access to any other organisations stays unchanged.",
+      titleSelf: "Leave <organisation />?",
+      descriptionSelf:
+        "Your access to <organisation /> ends straight away. Your past roadmap history isn't affected, and your access to any other organisations stays unchanged.",
+      discards_one:
+        "Your unpublished changes to {{count, number}} roadmap in this tab will be discarded.",
+      discards_other:
+        "Your unpublished changes to {{count, number}} roadmaps in this tab will be discarded.",
+      confirmSelf: "Leave organisation",
+      failed: "We couldn't remove the member. Try again.",
+    },
+    revoke: {
+      /** On an active pending invitation's row, before its email for assistive technology. */
+      open: "Revoke",
+      /** On an expired invitation's row: revokes it with no question (D6). */
+      dismiss: "Dismiss",
+      title: "Revoke the invitation for {{email}}?",
+      description:
+        "The one-time link sent to {{email}} will stop working straight away. You can invite them again at any time.",
+      confirm: "Revoke invitation",
+      failed: "We couldn't revoke the invitation. Try again.",
+    },
+    /** Another Admin's change left this member the only one meanwhile (1C2). */
+    lastAdmin: {
+      title: "The organisation must keep an Admin",
+      description:
+        "<organisation /> must keep at least one Admin. Make another member an Admin first. We recommend keeping at least two Admins.",
+    },
+    notice: {
+      revoked: "Revoked the invitation for {{email}}.",
+      dismissed: "Dismissed the expired invitation for {{email}}.",
+      notPending:
+        "The invitation for {{email}} is no longer pending. The lists below are up to date.",
+      invitationGone: "The invitation for {{email}} has already gone.",
+      roleChanged: "{{name}} is now {{role}}.",
+      roleChangedSelf: "Your role is now {{role}}.",
+      /** A change to the person's own role that the session couldn't confirm (D8). */
+      roleUnconfirmed:
+        "We couldn't confirm your role change. Refresh the page to continue.",
+      removed: "Removed {{name}} from <organisation />.",
+      memberGone: "{{name}} is no longer a member of <organisation />.",
+      unconfirmed:
+        "We couldn't confirm the change. Check the members and invitations below before trying again.",
+      dismissFailed: "We couldn't dismiss the invitation. Try again.",
+      refresh:
+        "You left <organisation />, but this page couldn't catch up. Refresh it to continue.",
+    },
   },
   roadmaps: {
     title: "Your roadmaps",

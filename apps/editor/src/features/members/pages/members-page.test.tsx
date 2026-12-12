@@ -138,7 +138,7 @@ describe("MembersPage (STY-178)", () => {
   })
 
   describe("to a member who may manage members", () => {
-    it("adds each member's first email and how many more, a disabled account and the last sign-in's date (STY-113 D12)", async () => {
+    it("adds each member's first email and how many more, a disabled account, the last sign-in's date and Manage (STY-113 D6, D12)", async () => {
       matchMediaQueries(TABLET_WIDTH)
       await renderMembers({
         authState: apiConnected(MANAGER_SESSION),
@@ -146,18 +146,25 @@ describe("MembersPage (STY-178)", () => {
       })
 
       expect(await tableRows()).toEqual([
-        ["Member", "Role", "Last sign-in"],
+        ["Member", "Role", "Last sign-in", "Actions"],
         [
           "Bethan Hughesbethan@example.test +1 more",
           "Admin",
           "9 December 2026",
+          "Manage Bethan Hughes",
         ],
         [
           "Carys Evans (you)carys@example.test",
           "Product lead",
           "9 December 2026",
+          "Manage Carys Evans",
         ],
-        ["Huw OwenAccount disabled", "Viewer", "Not signed in yet"],
+        [
+          "Huw OwenAccount disabled",
+          "Viewer",
+          "Not signed in yet",
+          "Manage Huw Owen",
+        ],
       ])
       expect(
         main().getByText("Manage people in", { exact: false }),
@@ -176,9 +183,9 @@ describe("MembersPage (STY-178)", () => {
         await main().findByRole("list", { name: "Members" }),
       ).getAllByRole("listitem")
       expect(cards.map((card) => card.textContent)).toEqual([
-        "Bethan HughesAdminbethan@example.test +1 moreLast signed in 9 December 2026",
-        "Carys Evans (you)Product leadcarys@example.testLast signed in 9 December 2026",
-        "Huw OwenAccount disabledViewerNot signed in yet",
+        "Bethan HughesAdminbethan@example.test +1 moreLast signed in 9 December 2026Manage Bethan Hughes",
+        "Carys Evans (you)Product leadcarys@example.testLast signed in 9 December 2026Manage Carys Evans",
+        "Huw OwenAccount disabledViewerNot signed in yetManage Huw Owen",
       ])
     })
   })

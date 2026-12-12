@@ -173,3 +173,105 @@ test("the Welsh invitation list, confirmation and role cards reflow at 375px", a
     false,
   )
 })
+
+// Managing members (STY-113): the Manage panel's focus, the sole-Admin guard, a role
+// change's warnings, and the Remove and Revoke questions, in both themes and in Welsh
+// at 375px. FakeApi serves no write, so each question is opened and left; the writes'
+// round trips run against the real API (`full-stack/members.spec.ts`), and their
+// outcomes are held by `members-page-changes.test.tsx`.
+
+for (const theme of THEMES) {
+  test(`the Manage panel, its sole-Admin guard and warnings, and the Remove and Revoke questions pass axe in ${theme}`, async ({
+    page,
+    api,
+  }) => {
+    api.signIn(BETHAN)
+    await useTheme(page, theme)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto("./#/dhcw/members")
+    const main = page.getByRole("main")
+    const invitations = page.getByRole("region", {
+      name: "Pending invitations (3)",
+    })
+    await expect(
+      invitations.getByRole("button", {
+        name: "Dismiss rhian.jones@care.example",
+      }),
+    ).toBeVisible()
+
+    const mine = main.getByRole("button", { name: "Manage Bethan Hughes" })
+    await mine.press("Enter")
+    const panel = page.getByRole("dialog", { name: /Bethan Hughes/ })
+    await expect(panel.getByText("You're the only Admin")).toBeVisible()
+    const remove = panel.getByRole("button", { name: "Remove member" })
+    await expect(remove).toBeDisabled()
+    await remove.focus()
+    await expect(remove).toBeFocused()
+    await expect(remove).toHaveAccessibleDescription(
+      /must keep at least one Admin/,
+    )
+    await expectNoAxeViolations(page, theme)
+    await escapeFrom(panel)
+    await expect(mine).toBeFocused()
+
+    const carys = main.getByRole("button", { name: "Manage Carys Evans" })
+    await carys.click()
+    const other = page.getByRole("dialog", { name: "Carys Evans" })
+    await other.getByRole("radio", { name: /^Viewer/ }).check()
+    await expect(
+      other.getByText(
+        "Carys Evans will be unassigned from their roadmaps straight away.",
+      ),
+    ).toBeVisible()
+    await expectNoAxeViolations(page, theme)
+    await other.getByRole("button", { name: "Remove member" }).click()
+    const question = page.getByRole("alertdialog")
+    await expect(question.getByRole("button", { name: "Cancel" })).toBeFocused()
+    await expect(question).toContainText("Remove Carys Evans from")
+    await expectNoAxeViolations(page, theme)
+    await escapeFrom(question)
+    await expect(other).toBeHidden()
+    await expect(carys).toBeFocused()
+
+    const revoke = invitations.getByRole("button", {
+      name: "Revoke sian.morgan@care.example",
+    })
+    await revoke.click()
+    const revoking = page.getByRole("alertdialog")
+    await expect(revoking.getByRole("button", { name: "Cancel" })).toBeFocused()
+    await expect(
+      revoking.getByRole("button", { name: "Revoke invitation" }),
+    ).toBeVisible()
+    await expectNoAxeViolations(page, theme)
+    await escapeFrom(revoking)
+    await expect(revoke).toBeFocused()
+  })
+}
+
+test("the Welsh Manage panel, its warnings and the Remove question reflow at 375px", async ({
+  page,
+  api,
+}) => {
+  api.signIn(BETHAN)
+  await useLanguage(page, "cy")
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.goto("./#/dhcw/members")
+  const manage = page.getByRole("main").getByRole("button", {
+    name: "Rheoli Gareth Davies",
+  })
+  await expect(manage).toBeVisible()
+  expect(await scrollsSideways(page)).toBe(false)
+  await manage.click()
+  const panel = page.getByRole("dialog", { name: "Gareth Davies" })
+  await panel.getByRole("radio").nth(1).check()
+  await expect(panel.getByRole("list").last()).toBeVisible()
+  expect(await panel.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(
+    false,
+  )
+  await panel.getByRole("button", { name: "Tynnu aelod" }).click()
+  const question = page.getByRole("alertdialog")
+  await expect(question).toBeVisible()
+  expect(await question.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(
+    false,
+  )
+})

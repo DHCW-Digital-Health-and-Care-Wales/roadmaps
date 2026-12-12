@@ -69,14 +69,20 @@ export interface ApiHttpClient {
     schema: ZodMiniType<T>,
     options?: ApiWriteOptions,
   ): Promise<T>
+  /** A bodyless write, so it sends no `Content-Type` (STY-113 D8). */
+  delete<T>(
+    path: string,
+    schema: ZodMiniType<T>,
+    options?: Omit<ApiWriteOptions, "body">,
+  ): Promise<T>
 }
 
-type ApiMethod = "GET" | "POST" | "PATCH" | "PUT"
+type ApiMethod = "GET" | "POST" | "PATCH" | "PUT" | "DELETE"
 
 /**
  * Calls `/api/v1` on the editor's origin with `fetch`'s defaults (`cors` mode, same-origin
  * credentials), so the session cookie goes with each call and the person header is never
- * dropped. A write (a POST, a PATCH or a PUT) asserts the signed-in person (D4); the API's own
+ * dropped. A write (a POST, a PATCH, a PUT or a DELETE) asserts the signed-in person (D4); the API's own
  * answers are parsed with the generated schemas, its refusals through `toApiError`.
  */
 export function createApiHttpClient({
@@ -169,5 +175,7 @@ export function createApiHttpClient({
       sendCancellable("PATCH", path, schema, options),
     put: (path, schema, options = {}) =>
       sendCancellable("PUT", path, schema, options),
+    delete: (path, schema, options = {}) =>
+      sendCancellable("DELETE", path, schema, options),
   }
 }

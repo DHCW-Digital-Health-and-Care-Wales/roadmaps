@@ -198,6 +198,9 @@ export const cy = {
         title: "Dydych chi ddim yn aelod o'r sefydliad hwnnw mwyach",
         description: "Cafodd eich newidiadau yn y tab hwn eu taflu.",
       },
+      left: "Rydych chi wedi gadael <organisation />.",
+      leftDiscarded:
+        "Rydych chi wedi gadael <organisation />. Cafodd eich newidiadau i'w fapiau trywydd yn y tab hwn eu taflu.",
       signOutQuestion: {
         title: "Taflu eich newidiadau ac allgofnodi?",
         description_zero:
@@ -513,11 +516,108 @@ export const cy = {
       member: "Aelod",
       role: "Rôl",
       lastSignIn: "Mewngofnodi diwethaf",
+      actions: "Camau gweithredu",
     },
     moreEmails: "+{{extra, number}} arall",
     lastSignedIn: "Wedi mewngofnodi ddiwethaf {{date}}",
     notSignedIn: "Heb fewngofnodi eto",
     disabled: "Cyfrif wedi'i analluogi",
+    manage: {
+      open: "Rheoli",
+      disabledNote:
+        "Mae eu cyfrif wedi'i analluogi, felly allan nhw ddim mewngofnodi.",
+      save: "Cadw newidiadau",
+      saving: "Wrthi'n cadw…",
+      removeHeading: "Tynnu o'r sefydliad",
+      removeHint:
+        "Mae'n dod â mynediad {{name}} i <organisation /> i ben ar unwaith. Bydd hanes mapiau trywydd y gorffennol yn aros.",
+      removeHintSelf:
+        "Mae'n dod â'ch mynediad i <organisation /> i ben ar unwaith. Bydd hanes mapiau trywydd y gorffennol yn aros.",
+      remove: "Tynnu aelod",
+      rolesLoading: "Wrthi'n llwytho rolau…",
+      soleAdmin: {
+        titleSelf: "Chi yw'r unig Weinyddwr",
+        title: "{{name}} yw'r unig Weinyddwr",
+        descriptionSelf:
+          "Rhaid i <organisation /> gadw o leiaf un Gweinyddwr. Gwnewch aelod arall yn Weinyddwr cyn newid eich rôl neu adael. Rydym yn argymell cadw o leiaf ddau Weinyddwr.",
+        description:
+          "Rhaid i <organisation /> gadw o leiaf un Gweinyddwr. Gwnewch aelod arall yn Weinyddwr cyn newid eu rôl neu eu tynnu. Rydym yn argymell cadw o leiaf ddau Weinyddwr.",
+      },
+      warnings: {
+        endsAssignments:
+          "Bydd neilltuo {{name}} i fapiau trywydd yn dod i ben ar unwaith.",
+        endsAssignmentsSelf:
+          "Bydd eich neilltuo i fapiau trywydd yn dod i ben ar unwaith.",
+        unpublishable:
+          "Fydd dim modd cyhoeddi unrhyw newidiadau heb eu cyhoeddi sydd ganddyn nhw ar fapiau trywydd na allan nhw eu golygu mwyach.",
+        unpublishableSelf:
+          "Fydd dim modd cyhoeddi unrhyw newidiadau heb eu cyhoeddi sydd gennych chi ar fapiau trywydd na allwch chi eu golygu mwyach.",
+        unpublishableTab: "Mae hynny'n cynnwys eich newidiadau yn y tab hwn.",
+        revokesInvitations:
+          "Bydd y gwahoddiadau yn aros a anfonon nhw'n cael eu dirymu ar unwaith.",
+        revokesInvitationsSelf:
+          "Bydd y gwahoddiadau yn aros a anfonoch chi'n cael eu dirymu, a fyddwch chi ddim yn gallu rheoli aelodau mwyach.",
+      },
+      failed: "Doedd dim modd newid y rôl. Rhowch gynnig arall arni.",
+      roleMissing: "Dydy'r rôl honno ddim ar gael bellach. Dewiswch rôl arall.",
+      interrupted:
+        "Daeth eich sesiwn i ben cyn i ni allu cadw'r newid. Rhowch gynnig arall arni.",
+    },
+    remove: {
+      title: "Tynnu {{name}} o <organisation />?",
+      description:
+        "Daw eu mynediad i <organisation /> i ben ar unwaith, a fydd dim modd cyhoeddi unrhyw newidiadau heb eu cyhoeddi sydd ganddyn nhw ar fapiau trywydd. Fydd hyn ddim yn effeithio ar hanes eu mapiau trywydd, a bydd eu mynediad i unrhyw sefydliadau eraill yn aros yr un fath.",
+      titleSelf: "Gadael <organisation />?",
+      descriptionSelf:
+        "Daw eich mynediad i <organisation /> i ben ar unwaith. Fydd hyn ddim yn effeithio ar hanes eich mapiau trywydd, a bydd eich mynediad i unrhyw sefydliadau eraill yn aros yr un fath.",
+      discards_zero:
+        "Bydd eich newidiadau heb eu cyhoeddi i {{count, number}} map trywydd yn y tab hwn yn cael eu taflu.",
+      discards_one:
+        "Bydd eich newidiadau heb eu cyhoeddi i {{count, number}} map trywydd yn y tab hwn yn cael eu taflu.",
+      discards_two:
+        "Bydd eich newidiadau heb eu cyhoeddi i {{count, number}} fap trywydd yn y tab hwn yn cael eu taflu.",
+      discards_few:
+        "Bydd eich newidiadau heb eu cyhoeddi i {{count, number}} map trywydd yn y tab hwn yn cael eu taflu.",
+      discards_many:
+        "Bydd eich newidiadau heb eu cyhoeddi i {{count, number}} map trywydd yn y tab hwn yn cael eu taflu.",
+      discards_other:
+        "Bydd eich newidiadau heb eu cyhoeddi i {{count, number}} o fapiau trywydd yn y tab hwn yn cael eu taflu.",
+      confirmSelf: "Gadael y sefydliad",
+      failed: "Doedd dim modd tynnu'r aelod. Rhowch gynnig arall arni.",
+    },
+    revoke: {
+      open: "Dirymu",
+      dismiss: "Diystyru",
+      title: "Dirymu'r gwahoddiad i {{email}}?",
+      description:
+        "Bydd y ddolen untro a anfonwyd at {{email}} yn stopio gweithio ar unwaith. Gallwch eu gwahodd eto unrhyw bryd.",
+      confirm: "Dirymu'r gwahoddiad",
+      failed: "Doedd dim modd dirymu'r gwahoddiad. Rhowch gynnig arall arni.",
+    },
+    lastAdmin: {
+      title: "Rhaid i'r sefydliad gadw Gweinyddwr",
+      description:
+        "Rhaid i <organisation /> gadw o leiaf un Gweinyddwr. Gwnewch aelod arall yn Weinyddwr yn gyntaf. Rydym yn argymell cadw o leiaf ddau Weinyddwr.",
+    },
+    notice: {
+      revoked: "Wedi dirymu'r gwahoddiad i {{email}}.",
+      dismissed: "Wedi diystyru'r gwahoddiad a ddaeth i ben i {{email}}.",
+      notPending:
+        "Dydy'r gwahoddiad i {{email}} ddim yn aros bellach. Mae'r rhestrau isod yn gyfredol.",
+      invitationGone: "Mae'r gwahoddiad i {{email}} eisoes wedi mynd.",
+      roleChanged: "{{role}} yw {{name}} nawr.",
+      roleChangedSelf: "{{role}} yw eich rôl nawr.",
+      roleUnconfirmed:
+        "Doedd dim modd cadarnhau newid eich rôl. Adnewyddwch y dudalen i barhau.",
+      removed: "Wedi tynnu {{name}} o <organisation />.",
+      memberGone: "Dydy {{name}} ddim yn aelod o <organisation /> mwyach.",
+      unconfirmed:
+        "Doedd dim modd cadarnhau'r newid. Gwiriwch yr aelodau a'r gwahoddiadau isod cyn rhoi cynnig arall arni.",
+      dismissFailed:
+        "Doedd dim modd diystyru'r gwahoddiad. Rhowch gynnig arall arni.",
+      refresh:
+        "Rydych chi wedi gadael <organisation />, ond doedd y dudalen hon ddim yn gallu dal i fyny. Adnewyddwch hi i barhau.",
+    },
   },
   roadmaps: {
     title: "Eich mapiau trywydd",

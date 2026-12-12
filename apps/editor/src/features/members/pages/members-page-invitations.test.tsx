@@ -341,6 +341,7 @@ it.each(["roles", "invitations", "members", "write", "session"] as const)(
     await waitFor(() => {
       expect(queryClient.getQueryData(keys.roles())).toBeDefined()
     })
+    expect(button("Manage Bethan")).toBeVisible()
     refused = true
     if (source === "session")
       act(() => {
@@ -356,6 +357,9 @@ it.each(["roles", "invitations", "members", "write", "session"] as const)(
     })
     const main = within(screen.getByRole("main"))
     expect(main.queryByRole("button", { name: "Invite a member" })).toBeNull()
+    expect(
+      main.queryByRole("button", { name: /^(Manage|Revoke|Dismiss)/ }),
+    ).toBeNull()
     expect(main.queryByText(/b@care/)).toBeNull()
     expect(main.queryByText(/Pending invitations/)).toBeNull()
   },

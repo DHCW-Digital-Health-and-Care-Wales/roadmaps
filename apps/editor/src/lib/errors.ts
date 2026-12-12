@@ -68,6 +68,11 @@ export function isAppError(value: unknown): value is AppError {
   return value instanceof AppError
 }
 
+/** Whether `value` says the session has ended (a 401). */
+export function isUnauthenticated(value: unknown): boolean {
+  return isAppError(value) && value.kind === "unauthenticated"
+}
+
 /** Normalises any thrown value to an `AppError`, keeping the original as `cause`. */
 export function toAppError(error: unknown): AppError {
   if (isAppError(error)) return error

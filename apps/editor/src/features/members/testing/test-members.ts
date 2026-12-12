@@ -1,5 +1,9 @@
 import type { Permission } from "@/domain/auth/api-session"
-import { createTestApiSession } from "@/domain/auth/testing/test-api-session"
+import {
+  apiConnected,
+  createTestApiSession,
+} from "@/domain/auth/testing/test-api-session"
+import type { MemberRole } from "@/domain/members/invitation"
 import type { Member, MemberManagement } from "@/domain/members/member"
 import type { MembersRepository } from "@/domain/members/members-repository"
 
@@ -19,6 +23,18 @@ export const MANAGER_SESSION = createTestSessionWith([
   "members:manage",
   "roadmaps:edit-any",
 ])
+
+/**
+ * A connected session holding DHCW with `permissions`, or no tenant at all with `null`
+ * (test code only).
+ */
+export function connectedWith(permissions: readonly Permission[] | null) {
+  return apiConnected(
+    permissions === null
+      ? createTestApiSession({ memberships: [] })
+      : createTestSessionWith(permissions),
+  )
+}
 
 /** A Product Lead's session, which may not (test code only). */
 export const LEAD_SESSION = createTestSessionWith(["roadmaps:edit"])
@@ -41,6 +57,22 @@ export const ROLES = {
     systemKey: "viewer",
   },
 } as const
+
+/**
+ * The shipped roles as the roles read answers, with the permissions their warnings
+ * read (ADR-019; test code only).
+ */
+export const ROLES_READ = {
+  admin: {
+    ...ROLES.admin,
+    permissions: ["members:manage", "roadmaps:edit-any"],
+  },
+  productLead: {
+    ...ROLES.productLead,
+    permissions: ["roadmaps:edit", "roadmaps:publish"],
+  },
+  viewer: { ...ROLES.viewer, permissions: [] },
+} as const satisfies Record<keyof typeof ROLES, MemberRole>
 
 let membersCreated = 0
 
@@ -86,6 +118,15 @@ export function createTestMembersRepository(
     },
     reissueInvitation: () => {
       throw new Error("Unexpected reissue")
+    },
+    revokeInvitation: () => {
+      throw new Error("Unexpected revoke")
+    },
+    changeMemberRole: () => {
+      throw new Error("Unexpected role change")
+    },
+    removeMember: () => {
+      throw new Error("Unexpected removal")
     },
     ...overrides,
     reads: () => reads,

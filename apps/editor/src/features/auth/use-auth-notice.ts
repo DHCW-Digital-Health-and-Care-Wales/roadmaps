@@ -6,6 +6,7 @@ import type {
   AuthMode,
   AuthState,
 } from "@/domain/auth/auth-client"
+import type { LocalisedText } from "@/domain/roadmap/localised-text"
 
 import type { HeldStateSnapshot } from "@/features/roadmaps/editing/held-state"
 import {
@@ -55,8 +56,18 @@ export type AuthNotice =
    * the page itself shows it.
    */
   | { readonly kind: "confirmed"; readonly code: "disconnected" | "signed-out" }
+  /**
+   * API mode: the person removed themselves from the tab's organisation, so the tab left
+   * it, letting go of any unpublished changes there (STY-113 D14).
+   */
+  | {
+      readonly kind: "confirmed"
+      readonly code: "left"
+      readonly organisation: LocalisedText
+      readonly changesDiscarded: boolean
+    }
 
-type Confirmation = Extract<AuthNotice, { kind: "confirmed" }>["code"]
+type Confirmation = "disconnected" | "signed-out"
 
 /**
  * A failure the state still carries: it lasts until the next attempt or expiry. `held`
@@ -135,6 +146,27 @@ function confirmationOf(
     : null
 }
 
+/** What the tab says of a tenant it let go of: removed, or left by the person. */
+function heldNoticeOf({ notice }: HeldStateSnapshot): AuthNotice | null {
+  switch (notice?.reason) {
+    case "tenant-removed":
+      return {
+        kind: "tenant-removed",
+        code: "tenant-removed",
+        changesDiscarded: notice.changesDiscarded,
+      }
+    case "tenant-left":
+      return {
+        kind: "confirmed",
+        code: "left",
+        organisation: notice.organisation,
+        changesDiscarded: notice.changesDiscarded,
+      }
+    default:
+      return null
+  }
+}
+
 /** The page notice, and how to dismiss it. */
 export interface AuthNoticeValue {
   readonly notice: AuthNotice | null
@@ -167,7 +199,8 @@ export function useAuthNoticeValue(): AuthNoticeValue {
  * long as the state that carries it; a confirmation at most until the next change of state
  * or the page after the one it moved to (`AuthNotice` also clears it after a dwell,
  * `useNoticeDwell`): a sign-out moves the tab to sign-in, and still says so there (STY-109
- * D17). An API tab's discard of its organisation lasts until dismissed or the next notice.
+ * D17). An API tab's discard of its organisation lasts until dismissed or the next notice;
+ * when the person left it themselves, it is a confirmation, with the dwell (STY-113 D14).
  * Dismissing hides a notice until the state changes again. Call it once, from the root
  * route, which provides it (`AuthNoticeContext`): a second call would keep its own
  * dismissals. Read it elsewhere with `useAuthNoticeValue`.
@@ -217,14 +250,7 @@ export function useAuthNotice(): AuthNoticeValue {
     confirmation?.state === state
       ? ({ kind: "confirmed", code: confirmation.code } as const)
       : null
-  const left =
-    held.notice?.reason === "tenant-removed"
-      ? ({
-          kind: "tenant-removed",
-          code: "tenant-removed",
-          changesDiscarded: held.notice.changesDiscarded,
-        } as const)
-      : null
+  const left = heldNoticeOf(held)
   const notice =
     dismissed === state ? left : (failureIn(state, held) ?? left ?? confirmed)
   // Stable for a state, so a confirmation's dwell (which depends on it) does not restart

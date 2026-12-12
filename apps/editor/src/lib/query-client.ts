@@ -1,6 +1,6 @@
 import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query"
 
-import { isAppError } from "./errors"
+import { isAppError, isUnauthenticated } from "./errors"
 
 /** Retries after the first failure, for errors that may succeed when retried. */
 const MAX_RETRIES = 2
@@ -38,8 +38,6 @@ export function createQueryClient({
   onUnauthenticated,
   currentSession,
 }: QueryClientOptions = {}): QueryClient {
-  const isUnauthenticated = (error: unknown) =>
-    isAppError(error) && error.kind === "unauthenticated"
   const mutationSessions = new WeakMap<object, unknown>()
   return new QueryClient({
     // One place for every query and mutation, current and future, rather than per hook.

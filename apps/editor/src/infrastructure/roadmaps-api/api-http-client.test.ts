@@ -168,6 +168,35 @@ describe("createApiHttpClient: requests (S3)", () => {
     expect(missing).toMatchObject({ kind: "not-found", status: 404 })
   })
 
+  it("DELETEs with no body or Content-Type: the signed-in person, the idempotency key, activity and refusals through the error envelope (STY-113 D8)", async () => {
+    let answer: () => Response = () => HttpResponse.json({ name: "gone" })
+    const requests = recordThings(() => answer())
+    const { client, onActivity, onPersonMismatch } = clientWith()
+
+    await expect(
+      client.delete("/things", zThing, { idempotencyKey: "key-1" }),
+    ).resolves.toEqual({ name: "gone" })
+    answer = () => envelope(409, "auth.person_mismatch")
+    const mismatch = await rejectionOf(client.delete("/things", zThing))
+    answer = () => envelope(409, "member.last_admin")
+    const refused = await rejectionOf(client.delete("/things", zThing))
+
+    const [request] = requests
+    expect(request?.method).toBe("DELETE")
+    expect(request?.headers.get(PERSON_HEADER)).toBe(PERSON_ID)
+    expect(request?.headers.has("Content-Type")).toBe(false)
+    expect(request?.headers.get("Idempotency-Key")).toBe("key-1")
+    expect(await request?.text()).toBe("")
+    expect(onActivity).toHaveBeenCalledOnce()
+    expect(onPersonMismatch).toHaveBeenCalledOnce()
+    expect(mismatch).toMatchObject({ kind: "unauthenticated", status: 409 })
+    expect(refused).toMatchObject({
+      kind: "unknown",
+      status: 409,
+      code: "member.last_admin",
+    })
+  })
+
   it("sends no person header while no person is known", async () => {
     const requests = recordThings()
     const { client } = clientWith({ personId: () => null })

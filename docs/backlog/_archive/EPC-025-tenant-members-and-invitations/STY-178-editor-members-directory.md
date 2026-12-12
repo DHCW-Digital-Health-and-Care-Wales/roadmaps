@@ -43,7 +43,7 @@ session recovery, DHCW tokens, complete English and Welsh copy and zero axe viol
 ## Decisions
 
 - **D1** (owner, 2026-12-12, sizing split): Takes S1 verbatim from
-  [STY-113](../../EPC-025-tenant-members-and-invitations/STY-113-editor-members-and-invitations-management.md#decisions). Its D6,
+  [STY-113](STY-113-editor-members-and-invitations-management.md#decisions). Its D6,
   D8–D10, D12, D15 and D18 govern this scope.
 
 ## Delivery

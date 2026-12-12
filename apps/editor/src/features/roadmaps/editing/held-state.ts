@@ -8,6 +8,7 @@
 import type { QueryClient } from "@tanstack/react-query"
 
 import type { AuthState } from "@/domain/auth/auth-client"
+import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import { tenantQueryKey } from "@/features/auth/auth-scoped-queries"
 import { createExternalStore } from "@/lib/external-store"
 
@@ -29,11 +30,20 @@ import { createPendingChangesStore } from "./pending-changes-store"
  */
 type DiscardReason = "sign-out" | "person-mismatch" | "tenant-removed"
 
-/** A discard the page tells the person about: destructive only if changes went (D17). */
-interface DiscardNotice {
-  readonly reason: Exclude<DiscardReason, "sign-out">
-  readonly changesDiscarded: boolean
-}
+/**
+ * A discard the page tells the person about: destructive only if changes went (D17), and
+ * a confirmation when they left the tenant themselves (STY-113 D14).
+ */
+type DiscardNotice =
+  | {
+      readonly reason: Exclude<DiscardReason, "sign-out">
+      readonly changesDiscarded: boolean
+    }
+  | {
+      readonly reason: "tenant-left"
+      readonly organisation: LocalisedText
+      readonly changesDiscarded: boolean
+    }
 
 export interface HeldStateSnapshot {
   readonly notice: DiscardNotice | null
@@ -50,6 +60,15 @@ export interface HeldState {
   readonly subscribe: (listener: () => void) => () => void
   /** Notes that the tab holds `tenantSlug` in its URL, as one of the person's tenants. */
   readonly holdTenant: (tenantSlug: string) => void
+  /**
+   * Notes that the person removed themselves from `tenantSlug`, so its discard, when a
+   * session check no longer lists it, confirms what they did rather than telling them
+   * news (STY-113 D14). Call the result to treat a removal as news again.
+   */
+  readonly noteLeaving: (
+    tenantSlug: string,
+    organisation: LocalisedText,
+  ) => () => void
   /**
    * Lets go, unsent, of the pending changes, their notices and the writes held, for
    * `reason`. A sign-out or another person lets go of every tenant's, and forgets every
@@ -82,6 +101,10 @@ export function createHeldState({
   const update = (next: Partial<HeldStateSnapshot>) => {
     held.setSnapshot({ ...held.getSnapshot(), ...next })
   }
+  let leaving: {
+    readonly tenantSlug: string
+    readonly organisation: LocalisedText
+  } | null = null
 
   return {
     pendingChanges,
@@ -94,7 +117,16 @@ export function createHeldState({
         update({ tenants: new Set([...tenants, tenantSlug]) })
       }
     },
+    noteLeaving(tenantSlug, organisation) {
+      const left = { tenantSlug, organisation }
+      leaving = left
+      return () => {
+        if (leaving === left) leaving = null
+      }
+    },
     discard(reason: DiscardReason, tenantSlug?: string) {
+      const left = leaving
+      leaving = null
       if (reason === "tenant-removed" && tenantSlug !== undefined) {
         const store = pendingChanges.storeFor(tenantSlug)
         const changesDiscarded = store.getSnapshot().changes.size > 0
@@ -104,7 +136,15 @@ export function createHeldState({
         forgetTenantData(tenantSlug)
         const tenants = new Set(held.getSnapshot().tenants)
         tenants.delete(tenantSlug)
-        update({ notice: { reason, changesDiscarded }, tenants })
+        const notice: DiscardNotice =
+          left?.tenantSlug === tenantSlug
+            ? {
+                reason: "tenant-left",
+                organisation: left.organisation,
+                changesDiscarded,
+              }
+            : { reason, changesDiscarded }
+        update({ notice, tenants })
         return
       }
       const changesDiscarded = pendingChanges.changedRoadmapCount() > 0

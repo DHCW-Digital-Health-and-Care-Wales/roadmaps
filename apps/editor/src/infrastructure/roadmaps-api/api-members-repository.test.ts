@@ -238,3 +238,123 @@ describe("a tenant's invitations", () => {
     expect(await repositoryFor().createInvitation(INVITE)).toEqual({ status })
   })
 })
+
+const MEMBER_PATH = `/api/v1/tenants/dhcw/members/${PERSON_ID}`
+const REVOKE_PATH = `${PATH}/abc%20def/revoke`
+
+/** Records each request to `path` and answers in turn, the last answer repeating. */
+function answerInTurn(
+  method: "post" | "patch" | "delete",
+  path: string,
+  ...answers: (() => Response)[]
+): Request[] {
+  const requests: Request[] = []
+  server.use(
+    http[method](path, ({ request }) => {
+      requests.push(request)
+      const answer = answers[Math.min(requests.length, answers.length) - 1]
+      if (!answer) throw new Error("No answer")
+      return answer()
+    }),
+  )
+  return requests
+}
+
+const lost = () => HttpResponse.error()
+const refused = (status: number, code: string) => () =>
+  HttpResponse.json({ code, detail: "", params: {} }, { status })
+const keysOf = (requests: readonly Request[]) =>
+  requests.map((request) => request.headers.get("Idempotency-Key"))
+
+describe("a tenant's member and invitation changes (STY-113 S3)", () => {
+  it("revokes an invitation with no body, replaying a lost answer under the same key", async () => {
+    const requests = answerInTurn("post", REVOKE_PATH, lost, () =>
+      HttpResponse.json({
+        id: INVITATION.id,
+        revokedAt: "2026-12-12T10:00:00Z",
+      }),
+    )
+    expect(await repositoryFor().revokeInvitation("abc def")).toEqual({
+      status: "revoked",
+    })
+    expect(keysOf(requests)[0]).toBeTruthy()
+    expect(new Set(keysOf(requests)).size).toBe(1)
+    expect(requests).toHaveLength(2)
+    for (const request of requests) {
+      expect(request.headers.has("Content-Type")).toBe(false)
+      expect(await request.text()).toBe("")
+    }
+  })
+
+  it("changes a member's role, answering the member as they now stand", async () => {
+    const requests = answerInTurn("patch", MEMBER_PATH, lost, () =>
+      HttpResponse.json({
+        personId: PERSON_ID,
+        displayName: "Alex Lead",
+        role: ROLE,
+        management: null,
+      }),
+    )
+    expect(await repositoryFor().changeMemberRole(PERSON_ID, ROLE.id)).toEqual({
+      status: "changed",
+      member: {
+        personId: PERSON_ID,
+        displayName: "Alex Lead",
+        role: ROLE,
+        management: null,
+      },
+    })
+    expect(new Set(keysOf(requests)).size).toBe(1)
+    for (const request of requests)
+      expect(await request.json()).toEqual({ roleId: ROLE.id })
+  })
+
+  it("removes a member with a bodyless DELETE, replaying a lost answer under the same key", async () => {
+    const requests = answerInTurn("delete", MEMBER_PATH, lost, () =>
+      HttpResponse.json({ status: "ok" }),
+    )
+    expect(await repositoryFor().removeMember(PERSON_ID)).toEqual({
+      status: "removed",
+    })
+    expect(requests.map((request) => request.method)).toEqual([
+      "DELETE",
+      "DELETE",
+    ])
+    expect(new Set(keysOf(requests)).size).toBe(1)
+    expect(requests[0]?.headers.has("Content-Type")).toBe(false)
+  })
+
+  // Replay and error kinds are `sendReplayingOnce`'s and `api-error.ts`'s: one case
+  // each shows the writes' shared settling hands them on.
+  it("leaves a change unconfirmed when its replay is lost too", async () => {
+    answerInTurn("patch", MEMBER_PATH, lost)
+    expect(await write("change")).toEqual({ status: "unconfirmed" })
+  })
+
+  it.each([
+    ["revoke", "post", REVOKE_PATH, "invitation.not_pending", "notPending"],
+    ["change", "patch", MEMBER_PATH, "member.last_admin", "lastAdmin"],
+    ["change", "patch", MEMBER_PATH, "member.role_not_found", "roleMissing"],
+    ["remove", "delete", MEMBER_PATH, "member.last_admin", "lastAdmin"],
+  ] as const)(
+    "maps a %s refused with %s to its outcome",
+    async (action, method, path, code, status) => {
+      answerInTurn(method, path, refused(409, code))
+      expect(await write(action)).toEqual({ status })
+    },
+  )
+
+  it("rejects a change refused as not found for the page to handle", async () => {
+    answerInTurn("delete", MEMBER_PATH, refused(404, "request.not_found"))
+    await expect(write("remove")).rejects.toMatchObject({ kind: "not-found" })
+  })
+})
+
+function write(action: "revoke" | "change" | "remove") {
+  const repository = repositoryFor()
+  return action === "revoke"
+    ? repository.revokeInvitation("abc def")
+    : action === "change"
+      ? repository.changeMemberRole(PERSON_ID, ROLE.id)
+      : repository.removeMember(PERSON_ID)
+}

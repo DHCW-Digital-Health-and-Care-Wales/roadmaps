@@ -42,6 +42,12 @@ function useInvitations(tenantSlug: string, allowed: boolean) {
   return useQueries({ queries })[0]
 }
 
+export type ManagementLists = ReturnType<typeof useManagementLists>
+
+/**
+ * The roles and invitations an Admin reads (STY-179), for Invite and `Manage member`
+ * alike, and whether the API refused either, so the person no longer manages members.
+ */
 export function useManagementLists(tenantSlug: string, allowed: boolean) {
   const roles = useMemberRoles(tenantSlug, allowed)
   const invitations = useInvitations(tenantSlug, allowed)

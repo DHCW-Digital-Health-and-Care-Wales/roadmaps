@@ -6,12 +6,14 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import type { TFunction } from "i18next"
-import { useTranslation } from "react-i18next"
+import type { ReactNode } from "react"
+import { Trans, useTranslation } from "react-i18next"
 
 import { DismissibleNotice } from "@/components/layout/dismissible-notice"
 import type { AuthMode } from "@/domain/auth/auth-client"
 import { cn } from "@/lib/utils"
 import type { AlertVariant } from "@/components/ui/alert"
+import { ContentText } from "@/features/roadmaps/components/content-text"
 
 import {
   useAuthNoticeValue,
@@ -54,20 +56,23 @@ function lookOf(notice: Notice): Look {
 
 /**
  * Interrupts (`alert`) only with news the user didn't cause and nothing else announces: a
- * failure. A closed popup was the user's own doing, and a confirmation is announced by the
- * connection status (visible to no one), so those are notes.
+ * failure. A closed popup was the user's own doing, and a disconnect's confirmation is
+ * announced by the connection status (visible to no one), so those are notes. Leaving an
+ * organisation leaves the connection as it was, so its confirmation is a polite status.
  */
-function announces(notice: Notice): boolean {
-  return notice.kind !== "confirmed" && notice.code !== "popup-closed"
+function ariaRoleOf(notice: Notice): "alert" | "status" | "note" {
+  if (notice.kind === "confirmed")
+    return notice.code === "left" ? "status" : "note"
+  return notice.code === "popup-closed" ? "note" : "alert"
 }
 
 /**
  * The outcome of connecting, disconnecting (signing out, in API mode) or staying
  * connected, at the top of the page in view, whichever page started it (no toasts: DHCW
  * has none). A failure, or another person's sign-in ending this tab's session, stays until
- * the next attempt, the session's end or a dismissal. A confirmation, of a disconnect only
- * (a connect shows itself, STY-056 D3), clears itself after a short dwell, paused while it
- * is hovered or holds focus, and on the next page.
+ * the next attempt, the session's end or a dismissal. A confirmation, of a disconnect or
+ * of leaving an organisation (a connect shows itself, STY-056 D3), clears itself after a
+ * short dwell, paused while it is hovered or holds focus.
  */
 export function AuthNotice({ className }: { className?: string }) {
   const { notice, version, dismiss } = useAuthNoticeValue()
@@ -100,7 +105,7 @@ function NoticeCallout({ notice, onDismiss, className }: NoticeCalloutProps) {
 
   return (
     <DismissibleNotice
-      role={announces(notice) ? "alert" : "note"}
+      role={ariaRoleOf(notice)}
       variant={variant}
       Icon={Icon}
       title={title}
@@ -131,10 +136,25 @@ function wordsOf(
   notice: Notice,
   mode: AuthMode,
   t: TFunction,
-): { readonly title?: string | undefined; readonly text: string } {
+): { readonly title?: string | undefined; readonly text: ReactNode } {
   switch (notice.kind) {
     case "confirmed":
-      return { text: t(`auth.notifications.${notice.code}`) }
+      return notice.code === "left"
+        ? {
+            text: (
+              <Trans
+                i18nKey={
+                  notice.changesDiscarded
+                    ? "auth.api.leftDiscarded"
+                    : "auth.api.left"
+                }
+                components={{
+                  organisation: <ContentText value={notice.organisation} />,
+                }}
+              />
+            ),
+          }
+        : { text: t(`auth.notifications.${notice.code}`) }
     case "renewal-failed":
       return {
         title: t(

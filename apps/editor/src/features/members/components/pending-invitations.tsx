@@ -17,6 +17,8 @@ interface PendingProps {
   roles: readonly MemberRole[] | undefined
   busy: boolean
   onReissue: (invitation: Invitation, opener: HTMLElement) => void
+  /** Revokes an active invitation after asking, or dismisses an expired one (STY-113 D6). */
+  onRevoke?: ((invitation: Invitation, opener: HTMLElement) => void) | undefined
 }
 
 export function PendingInvitations({
@@ -24,6 +26,7 @@ export function PendingInvitations({
   roles,
   busy,
   onReissue,
+  onRevoke,
 }: PendingProps) {
   const { t } = useTranslation()
   if (invitations.isPending)
@@ -85,11 +88,26 @@ export function PendingInvitations({
                 </p>
               </div>
               {!platform && (
-                <ReinviteButton
-                  invitation={invitation}
-                  busy={busy}
-                  onReissue={onReissue}
-                />
+                <div className="flex flex-wrap gap-2 sm:shrink-0">
+                  <RowButton
+                    invitation={invitation}
+                    busy={busy}
+                    label={t("members.invite.reissue")}
+                    onPress={onReissue}
+                  />
+                  {onRevoke && (
+                    <RowButton
+                      invitation={invitation}
+                      busy={busy}
+                      label={t(
+                        expired
+                          ? "members.revoke.dismiss"
+                          : "members.revoke.open",
+                      )}
+                      onPress={onRevoke}
+                    />
+                  )}
+                </div>
               )}
             </li>
           )
@@ -99,15 +117,20 @@ export function PendingInvitations({
   )
 }
 
-function ReinviteButton({
+/** A row's action, named with its email for assistive technology. */
+function RowButton({
   invitation,
   busy,
-  onReissue,
-}: Pick<PendingProps, "busy" | "onReissue"> & { invitation: Invitation }) {
-  const { t } = useTranslation()
+  label,
+  onPress,
+}: Pick<PendingProps, "busy"> & {
+  invitation: Invitation
+  label: string
+  onPress: (invitation: Invitation, opener: HTMLElement) => void
+}) {
   const openerRef = useRef<HTMLButtonElement>(null)
   const ask = useSessionAction(() => {
-    if (openerRef.current) onReissue(invitation, openerRef.current)
+    if (openerRef.current) onPress(invitation, openerRef.current)
   })
   return (
     <Button
@@ -121,8 +144,7 @@ function ReinviteButton({
         ask(event.currentTarget)
       }}
     >
-      {t("members.invite.reissue")}{" "}
-      <span className="sr-only">{invitation.email}</span>
+      {label} <span className="sr-only">{invitation.email}</span>
     </Button>
   )
 }

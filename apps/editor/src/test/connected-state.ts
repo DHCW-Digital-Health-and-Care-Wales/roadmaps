@@ -9,5 +9,8 @@ export function connectedNow(): AuthState {
   return { status: "connected", expiresAt: Date.now() + 3_600_000 }
 }
 
-/** The state of a connected session, for a test that renders a page as connected (test code only). */
+/**
+ * The state of a connected session, for a test that renders a page as connected (test
+ * code only). A test that fakes the date uses {@link connectedNow}.
+ */
 export const connected: AuthState = connectedNow()

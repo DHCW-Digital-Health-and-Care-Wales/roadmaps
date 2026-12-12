@@ -4,7 +4,7 @@
 - **Type**: Feature
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-025-tenant-members-and-invitations](README.md)
-- **Depends on**: STY-110 (hard), STY-178 (hard), `members-and-assignments-ux-analysis` (hard, settled)
+- **Depends on**: STY-110 (hard), STY-178 (hard, Done), `members-and-assignments-ux-analysis` (hard, settled)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-018 §Getting in; ADR-019 §What
   members and assigned leads may do, §Keeping access current
 - **Suggested model**: Opus — session boundaries and member privacy

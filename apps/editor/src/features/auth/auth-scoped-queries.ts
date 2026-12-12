@@ -9,6 +9,15 @@ import { apiSessionOf, type AuthClient } from "@/domain/auth/auth-client"
  */
 export const authScopedQueryKey = ["auth-scoped"] as const
 
+/**
+ * The root of everything read from one tenant: its roadmaps and its members alike. A
+ * sign-out drops it with the rest, and so does the tenant's removal from the session
+ * (STY-109 D12, STY-113 D10).
+ */
+export function tenantQueryKey(tenantSlug: string) {
+  return [...authScopedQueryKey, "tenant", tenantSlug] as const
+}
+
 /** Forgets all data fetched with the session. Wired to the auth client's disconnect. */
 export function removeAuthScopedQueries(queryClient: QueryClient): void {
   queryClient.removeQueries({ queryKey: authScopedQueryKey })

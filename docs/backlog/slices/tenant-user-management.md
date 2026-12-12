@@ -4,7 +4,7 @@
   roles, and assign Product Leads to roadmaps (with assigned Product Leads able to add
   co-leads and unassign themselves, and every member able to see who leads each roadmap),
   with cohesive editor UX and atomic cleanup of ending access and scratches.
-- **Status**: Active — both prototypes settled. 12 of 20 stories delivered (owner split, 2026-12-12).
+- **Status**: Active — both prototypes settled. 13 of 20 stories delivered (owner split, 2026-12-12).
 - **Spans**:
   [EPC-025](../EPC-025-tenant-members-and-invitations/README.md),
   [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
@@ -72,7 +72,7 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 | 10   | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-177](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-177-roadmap-assignments-and-candidates-read.md)                    | Read roadmap assignments and eligible leads               |
 | 11   | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-167](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-167-roadmap-assignments-api.md)                                    | Assign and unassign roadmap leads                         |
 | 12   | [EPC-025](../EPC-025-tenant-members-and-invitations/README.md)    | [STY-112](../_archive/EPC-025-tenant-members-and-invitations/STY-112-editor-invitation-acceptance-and-redemption-flow.md)             | Editor invitation acceptance and redemption flow          |
-| 13   | [EPC-025](../EPC-025-tenant-members-and-invitations/README.md)    | [STY-178](../EPC-025-tenant-members-and-invitations/STY-178-editor-members-directory.md)                                              | Open the tenant Members directory                         |
+| 13   | [EPC-025](../EPC-025-tenant-members-and-invitations/README.md)    | [STY-178](../_archive/EPC-025-tenant-members-and-invitations/STY-178-editor-members-directory.md)                                     | Open the tenant Members directory                         |
 | 14   | [EPC-025](../EPC-025-tenant-members-and-invitations/README.md)    | [STY-179](../EPC-025-tenant-members-and-invitations/STY-179-editor-invite-and-reissue.md)                                             | Invite a member and share or reissue their link           |
 | 15   | [EPC-025](../EPC-025-tenant-members-and-invitations/README.md)    | [STY-113](../EPC-025-tenant-members-and-invitations/STY-113-editor-members-and-invitations-management.md)                             | Manage members and revoke invitations                     |
 | 16   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-180](../EPC-027-editor-roadmap-editing-on-the-api/STY-180-editor-assigned-leads-and-read-only-cue.md)                            | See assigned leads and read-only status on Roadmap detail |

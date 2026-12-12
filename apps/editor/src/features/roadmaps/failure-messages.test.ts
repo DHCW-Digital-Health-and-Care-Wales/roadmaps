@@ -36,6 +36,7 @@ const LOAD_SUBJECTS = Object.keys({
   roadmaps: true,
   items: true,
   families: true,
+  members: true,
 } satisfies Record<LoadSubject, true>) as LoadSubject[]
 
 describe("failure messages", () => {
@@ -132,6 +133,15 @@ describe("failure messages", () => {
     )
     expect(loadFailureMessage(t, "sheets", "roadmaps", "invalid-data")).toBe(
       "The list of roadmaps in the spreadsheet isn't in the expected format. Ask the spreadsheet owner to check it.",
+    )
+  })
+
+  it("say the member list came back in an unexpected format, not the roadmap data (STY-178)", () => {
+    expect(loadFailureMessage(t, "api", "members", "invalid-response")).toBe(
+      "The member list was in an unexpected format.",
+    )
+    expect(loadFailureMessage(t, "api", "roadmaps", "invalid-response")).toBe(
+      "The roadmap data was in an unexpected format.",
     )
   })
 

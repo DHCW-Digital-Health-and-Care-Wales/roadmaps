@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest"
 
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
-import { authScopedQueryKey } from "@/features/auth/auth-scoped-queries"
+import {
+  authScopedQueryKey,
+  tenantQueryKey,
+} from "@/features/auth/auth-scoped-queries"
 
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 import {
@@ -15,7 +18,6 @@ import {
   roadmapKeyScope,
   roadmapKeysFor,
   roadmapListQueryOptions,
-  tenantQueryKey,
 } from "./roadmap-queries"
 
 const sheetsKeys = roadmapKeysFor(null)

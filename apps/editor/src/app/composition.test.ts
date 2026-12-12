@@ -55,6 +55,18 @@ describe("composeApp, Google Sheets mode (S1, S2)", () => {
     expect(roadmapRepositoryFor(null)).not.toBeNull()
     expect(roadmapRepositoryFor("dhcw")).toBe(roadmapRepositoryFor(null))
   })
+
+  it("reads no members: Sheets mode has none (STY-113 D10)", () => {
+    services = composeApp(
+      parseConfig({
+        VITE_GOOGLE_CLIENT_ID: "123-abc.apps.googleusercontent.com",
+        VITE_GOOGLE_SPREADSHEET_ID: "sheet-1",
+      }),
+    )
+
+    expect(services.membersRepositoryFor("dhcw")).toBeNull()
+    expect(services.membersRepositoryFor(null)).toBeNull()
+  })
 })
 
 describe("composeApp, API mode (S1, D8, D13)", () => {
@@ -111,6 +123,36 @@ describe("composeApp, API mode (S1, D8, D13)", () => {
     expect((await cwmAur?.listRoadmaps())?.map(({ id }) => id)).toEqual([
       "cwm-aur-roadmap",
     ])
+  })
+
+  it("reads each tenant's members from that tenant's one repository, and none outside a tenant (STY-113 D10)", async () => {
+    server.use(
+      http.get("/api/v1/tenants/:tenantSlug/members", ({ params }) =>
+        HttpResponse.json({
+          members: [
+            {
+              personId: me.personId,
+              displayName: String(params.tenantSlug),
+              role: me.memberships[0]?.role,
+              management: null,
+            },
+          ],
+        }),
+      ),
+    )
+    const { membersRepositoryFor } = await composeSignedIn()
+    const dhcw = membersRepositoryFor("dhcw")
+    const cwmAur = membersRepositoryFor("cwm-aur")
+
+    expect(membersRepositoryFor(null)).toBeNull()
+    expect(membersRepositoryFor("dhcw")).toBe(dhcw)
+    expect(cwmAur).not.toBe(dhcw)
+    expect(
+      (await dhcw?.listMembers())?.map(({ displayName }) => displayName),
+    ).toEqual(["dhcw"])
+    expect(
+      (await cwmAur?.listMembers())?.map(({ displayName }) => displayName),
+    ).toEqual(["cwm-aur"])
   })
 
   /** Something the tab holds for its session: a pending change and a write hold. */

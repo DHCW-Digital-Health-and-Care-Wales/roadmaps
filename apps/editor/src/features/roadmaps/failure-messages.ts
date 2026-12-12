@@ -12,8 +12,8 @@ import {
 /** What a write changes, which names it in the messages that differ. */
 export type WriteSubject = "lists" | "publish" | "families" | "add"
 
-/** What couldn't be read: the roadmap list, one roadmap's items, or the lists. */
-export type LoadSubject = "roadmaps" | "items" | "families"
+/** What couldn't be read: the roadmap list, one roadmap's items, the lists, or the members. */
+export type LoadSubject = "roadmaps" | "items" | "families" | "members"
 
 const SOURCE_WORDED: ReadonlySet<AppErrorKind> = new Set(
   SOURCE_WORDED_ERROR_KINDS,
@@ -52,8 +52,9 @@ export function writeFailureMessage(
 }
 
 /**
- * Why roadmaps, a roadmap's items or the lists couldn't be read, in words chosen by the
- * error's kind and, where who can put it right differs, the data source (DEF-046 D2).
+ * Why roadmaps, a roadmap's items, the lists or the members couldn't be read, in words
+ * chosen by the error's kind and, where who can put it right differs, the data source
+ * (DEF-046 D2).
  */
 export function loadFailureMessage(
   t: TFunction,
@@ -67,6 +68,10 @@ export function loadFailureMessage(
   // `errors.invalid-data` is about the roadmap list; a roadmap's items have their own.
   if (subject === "items" && kind === "invalid-data") {
     return t("roadmaps.items.invalidData")
+  }
+  // `errors.invalid-response` names the roadmap data; the members have their own.
+  if (subject === "members" && kind === "invalid-response") {
+    return t("members.invalidResponse")
   }
   return t(`errors.${kind}`)
 }

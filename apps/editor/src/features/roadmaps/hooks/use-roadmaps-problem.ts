@@ -5,8 +5,9 @@ import { AppError, toAppError } from "@/lib/errors"
 const SESSION_EXPIRED = new AppError("unauthenticated")
 
 /**
- * Why the roadmaps on screen may not be current: an expired session (until reconnected),
- * otherwise the list query's last error. `null` when nothing is wrong.
+ * Why the data on screen, a page's roadmaps or a tenant's members, may not be current:
+ * an expired session (until reconnected), otherwise the list query's last error. `null`
+ * when nothing is wrong.
  */
 export function useRoadmapsProblem(error: Error | null): AppError | null {
   const connected = useAuth().state.status === "connected"

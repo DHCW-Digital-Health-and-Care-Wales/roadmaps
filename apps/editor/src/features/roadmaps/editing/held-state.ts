@@ -8,9 +8,10 @@
 import type { QueryClient } from "@tanstack/react-query"
 
 import type { AuthState } from "@/domain/auth/auth-client"
+import { tenantQueryKey } from "@/features/auth/auth-scoped-queries"
 import { createExternalStore } from "@/lib/external-store"
 
-import { cachedRoadmapItems, tenantQueryKey } from "../hooks/roadmap-queries"
+import { cachedRoadmapItems } from "../hooks/roadmap-queries"
 import {
   createWriteHoldStore,
   type WriteHoldStore,

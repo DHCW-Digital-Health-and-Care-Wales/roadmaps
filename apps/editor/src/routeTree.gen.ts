@@ -16,6 +16,7 @@ import { Route as FamiliesRouteImport } from './routes/families'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as TenantSlugIndexRouteImport } from './routes/$tenantSlug/index'
 import { Route as TenantSlugFamiliesRouteImport } from './routes/$tenantSlug/families'
+import { Route as TenantSlugMembersRouteImport } from './routes/$tenantSlug/members'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthSignedInRouteImport } from './routes/auth.signed-in'
 import { Route as InvitationsAcceptRouteImport } from './routes/invitations.accept'
@@ -57,6 +58,11 @@ const TenantSlugFamiliesRoute = TenantSlugFamiliesRouteImport.update({
   path: '/families',
   getParentRoute: () => TenantSlugRoute,
 } as any)
+const TenantSlugMembersRoute = TenantSlugMembersRouteImport.update({
+  id: '/members',
+  path: '/members',
+  getParentRoute: () => TenantSlugRoute,
+} as any)
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
   id: '/auth/callback',
   path: '/auth/callback',
@@ -91,6 +97,7 @@ export interface FileRoutesByFullPath {
   '/families': typeof FamiliesRoute
   '/sign-in': typeof SignInRoute
   '/$tenantSlug/families': typeof TenantSlugFamiliesRoute
+  '/$tenantSlug/members': typeof TenantSlugMembersRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/signed-in': typeof AuthSignedInRoute
   '/invitations/accept': typeof InvitationsAcceptRoute
@@ -104,6 +111,7 @@ export interface FileRoutesByTo {
   '/families': typeof FamiliesRoute
   '/sign-in': typeof SignInRoute
   '/$tenantSlug/families': typeof TenantSlugFamiliesRoute
+  '/$tenantSlug/members': typeof TenantSlugMembersRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/signed-in': typeof AuthSignedInRoute
   '/invitations/accept': typeof InvitationsAcceptRoute
@@ -119,6 +127,7 @@ export interface FileRoutesById {
   '/families': typeof FamiliesRoute
   '/sign-in': typeof SignInRoute
   '/$tenantSlug/families': typeof TenantSlugFamiliesRoute
+  '/$tenantSlug/members': typeof TenantSlugMembersRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/signed-in': typeof AuthSignedInRoute
   '/invitations/accept': typeof InvitationsAcceptRoute
@@ -135,6 +144,7 @@ export interface FileRouteTypes {
     | '/families'
     | '/sign-in'
     | '/$tenantSlug/families'
+    | '/$tenantSlug/members'
     | '/auth/callback'
     | '/auth/signed-in'
     | '/invitations/accept'
@@ -148,6 +158,7 @@ export interface FileRouteTypes {
     | '/families'
     | '/sign-in'
     | '/$tenantSlug/families'
+    | '/$tenantSlug/members'
     | '/auth/callback'
     | '/auth/signed-in'
     | '/invitations/accept'
@@ -162,6 +173,7 @@ export interface FileRouteTypes {
     | '/families'
     | '/sign-in'
     | '/$tenantSlug/families'
+    | '/$tenantSlug/members'
     | '/auth/callback'
     | '/auth/signed-in'
     | '/invitations/accept'
@@ -233,6 +245,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TenantSlugFamiliesRouteImport
       parentRoute: typeof TenantSlugRoute
     }
+    '/$tenantSlug/members': {
+      id: '/$tenantSlug/members'
+      path: '/members'
+      fullPath: '/$tenantSlug/members'
+      preLoaderRoute: typeof TenantSlugMembersRouteImport
+      parentRoute: typeof TenantSlugRoute
+    }
     '/auth/callback': {
       id: '/auth/callback'
       path: '/auth/callback'
@@ -273,12 +292,14 @@ declare module '@tanstack/react-router' {
 
 interface TenantSlugRouteChildren {
   TenantSlugFamiliesRoute: typeof TenantSlugFamiliesRoute
+  TenantSlugMembersRoute: typeof TenantSlugMembersRoute
   TenantSlugIndexRoute: typeof TenantSlugIndexRoute
   TenantSlugRoadmapsRoadmapIdRoute: typeof TenantSlugRoadmapsRoadmapIdRoute
 }
 
 const TenantSlugRouteChildren: TenantSlugRouteChildren = {
   TenantSlugFamiliesRoute: TenantSlugFamiliesRoute,
+  TenantSlugMembersRoute: TenantSlugMembersRoute,
   TenantSlugIndexRoute: TenantSlugIndexRoute,
   TenantSlugRoadmapsRoadmapIdRoute: TenantSlugRoadmapsRoadmapIdRoute,
 }

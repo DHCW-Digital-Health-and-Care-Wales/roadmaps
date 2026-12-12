@@ -183,6 +183,8 @@ top bar) prefers to.
 - [DEF-018](../defects/DEF-018-reconnecting-on-a-roadmap-s-page-reads-the-roadmap-list-twice.md):
   reconnecting on a roadmap's page reads the roadmap list twice. Won't fix (by design, ADR-011 Option 3); found by
   STY-057's delivery, and on the default branch before it.
+- [DEF-070](../../defects/DEF-070-pinned-notices-clip-the-bottom-of-the-focus-outline.md):
+  pinned notices clip the bottom of the focus outline. Needs triage, found by STY-181.
 
 ## Related
 

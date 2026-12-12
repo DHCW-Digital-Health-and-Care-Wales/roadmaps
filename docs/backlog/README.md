@@ -82,6 +82,7 @@ Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status toke
 | [DEF-066](defects/DEF-066-a-roadmap-slugged-privacy-or-accessibility-collides-with-an-info-page.md) | A roadmap slugged privacy or accessibility collides with an info page | Needs triage   |
 | [DEF-067](defects/DEF-067-unclosed-psycopg-connection-can-fail-an-unrelated-api-test-at-gc.md)      | An unclosed psycopg connection can fail an unrelated API test at GC   | Needs triage   |
 | [DEF-069](defects/DEF-069-the-development-mock-returns-500-for-invalid-form-encoding.md)            | The development mock returns 500 for invalid form encoding            | Needs triage   |
+| [DEF-070](defects/DEF-070-pinned-notices-clip-the-bottom-of-the-focus-outline.md)                   | Pinned notices clip the bottom of the focus outline                   | Needs triage   |
 
 A defect found during delivery is recorded in `defects/` with
 Status `Needs triage` and listed here until the owner triages it.

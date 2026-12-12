@@ -16,6 +16,38 @@
   `CORP: cross-origin`, error CORS with `no-store` and `OPTIONS` `405`; STY-110:
   immediate per-tenant cap of 100 valid pending invitations)
 
+## Binding rules
+
+_Synced through: STY-110 amendments; sections below are authoritative on conflict._
+
+- **One editor/API origin, separate public host**: editor and API share one origin in
+  every environment (no CORS headers on editor endpoints); `ROADMAPS_SERVE_MODE=editor`
+  and `public` run as separate Cloud Run services from one image so public never mounts
+  OAuth secrets or session routes; `Host` allow-list (no wildcards, never
+  `X-Forwarded-Host`) and body size limit run in Starlette middleware (_Decision_,
+  _STY-101_, _STY-118_).
+- **CSRF / same-origin proof**: every state-changing request requires
+  `Sec-Fetch-Site: same-origin` (or matching `Origin` when Fetch Metadata is absent) and
+  `application/json` body; only the OIDC callback is a state-changing `GET` (_Decision_).
+- **Endpoint-identity header tiers**: `RequestContext` picks headers from
+  `scope["endpoint"]` identity on `200`/`304` only (everything else gets API strict
+  `no-store` + `default-src 'none'; frame-ancestors 'none'`): `/` gets `no-store` + editor
+  CSP (Trusted Types report-only until `CHO-069`), `/assets/*` immutable 1-year cache,
+  un-hashed root statics `public, no-cache`, and public reads `public, max-age=300` +
+  `ACAO: *` + `CORP: cross-origin` + OGL `Link` (public `404`/`5xx` keep `ACAO: *` with
+  `no-store`; `OPTIONS` returns `405`). HSTS omits `includeSubDomains`/`preload` until
+  `STY-120` (_STY-118_, _STY-157_).
+- **Bounded validation and 422s**: 422 responses keep `{ loc, type }` without submitted
+  input, trim trailing `extra_forbidden` key, cap `params.errors` at 25 (`truncated: true`
+  when exceeded) and string `loc` segments at 128 chars; `ApiRequestModel` bounds concrete
+  collections natively (`max_length` + `FailFast` + bounded `dict` keys, no undiscriminated
+  recursive unions) and caps unknown keys at 26 per object via public Pydantic API
+  (_CHO-053_, _DEF-040_, _DEF-043_, _CHO-094_).
+- **Rate limits and invitation cap**: edge Cloud Armor enforces per-address limits
+  (environments without the load balancer hold no real data); the API enforces a 100-row
+  per-tenant valid pending invitation cap (`409 invitation.pending_limit_reached`, allowing
+  1-for-1 valid reissue) (_Decision_, _STY-110_).
+
 ## Context
 
 ADR-018 keeps a person's session in a `__Host-`, `SameSite=Strict` cookie that only the

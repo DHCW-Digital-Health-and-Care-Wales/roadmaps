@@ -39,39 +39,37 @@
   invitation `request_hash` omits email; amended in STY-112, 2026-12-11: accepted risk on
   pre-JS global/synced browser history holding a fragment-borne invitation token)
 
-## Current summary
+## Binding rules
 
-_A navigational synthesis of the Decision and every amendment below, as they stand; the
-sections below are authoritative where this summary and they differ._
+_Synced through: STY-110 amendments; sections below are authoritative on conflict._
 
-- **Sign-in**: the API is a confidential OIDC client (PKCE, `state`, `nonce`), keeps no
-  provider token, validates ID tokens in full by one library, and admits a fixed issuer
-  allow-list, stored canonical (_The API runs the sign-in_, _STY-103 amendments_).
-- **Mock provider**: one code path; a loopback process locally, but for the full-stack
-  suite against the image, where it runs from the `dev`-only image published on
-  `127.0.0.1`; on Cloud Run only in `dev` (that image), reached on loopback; its
-  `/authorize` picker also admits `*.example` invited emails locally and in hosted `dev`
-  (_STY-106_, _EPC-023_, _DEF-048_, _CHO-097_, _STY-110 amendments_).
-- **Transaction**: a same-origin `POST` (`sign-in`, `link`, `redeem`) holds state for ten
-  minutes; the callback is the one state-changing `GET`; Google starts send
-  `prompt=select_account` (_The sign-in transaction_, _STY-106 amendments_).
-- **Identity**: `(issuer, subject)`, never email; Google admits DHCW's Workspace only,
-  Entra any non-guest NHS Wales directory user (_Who a person is_).
-- **Getting in**: only a redeemed invitation creates a person: a single-use link plus a
-  matching verified email, for seven days, one role (_Getting in_, _STY-103 amendments_).
-- **Linking**: only the person links an identity (Entra, fresh session); they (never their
-  last) or a platform operator remove one; once linked, Entra only (_Linking identities
-  and the move to Entra_).
-- **Sessions**: an opaque PostgreSQL row; 60 minutes idle, 10 hours absolute; a `__Host-`,
-  `Secure`, `HttpOnly`, `SameSite=Strict` cookie, which drops only `__Host-` and `Secure`
-  on a local plain-HTTP loopback origin (_Sessions_, _CHO-067 amendments_).
-- **Editor**: no token reaches the browser; "Sign in again" opens a new tab; the Account
-  menu has no switcher until EPC-030 (_The editor_, _STY-108 amendments_).
-- **Records**: logs carry IDs, codes and names, messages only locally; invitation
-  summaries omit email (_Records and retention_, _STY-101_ and _STY-103 amendments_).
-- **Assurance**: threat model first; Phase 1 sign-off gates hosted deployment and real
-  data (isolated fake-data `dev` excepted), Phase 2 hosted Entra; a pen test precedes the
-  switch-over (_Assurance_, _EPC-024 amendments_, _EPC-023 amendments_).
+- **OIDC client and identity**: API is a confidential OIDC client (PKCE, `state`, `nonce`),
+  stores no provider token, validates ID tokens via one library against a fixed canonical
+  issuer allow-list; identities are `(issuer, subject)` (never email); Google admits DHCW
+  Workspace only, Entra any non-guest NHS Wales directory user (_The API runs the sign-in_,
+  _Who a person is_).
+- **Transactions and linking**: same-origin `POST` (`sign-in`, `link`, `redeem`) holds
+  10-minute state; callback is the sole state-changing `GET`; Google sends
+  `prompt=select_account`; only the person links Entra (fresh session), they (never last)
+  or an operator removes an identity; once linked, Entra only (_The sign-in transaction_,
+  _Linking identities_).
+- **Invitations**: only a redeemed single-use 7-day invitation (one `NOT NULL` role)
+  creates a person; callback never sees the raw token (`create_sign_in_transaction` binds
+  the hash, redemption definer takes consumed `transaction_id` and matches exact ASCII
+  lower-case verified email); `request_hash` and summaries omit email; fragment token is
+  stripped via `history.replaceState` (_Getting in_, _STY-110_, _Consequences_).
+- **Sessions and editor**: opaque PostgreSQL row (60m idle / 10h absolute) in a
+  `__Host-`, `Secure`, `HttpOnly`, `SameSite=Strict` cookie (dropping `__Host-`/`Secure`
+  only on local plain-HTTP loopback); no token reaches the browser; "Sign in again" opens
+  a new tab; Account menu has no switcher until `EPC-030` (_Sessions_, _The editor_,
+  _CHO-067_).
+- **Mock provider**: one code path, loopback-only locally except `api.sh e2e-image` (shared
+  container netns, `127.0.0.1` publish) and hosted `dev` (Cloud Run `dev`-only image on
+  loopback); picker admits `*.example` invited emails locally and in `dev`, never real
+  staff emails (_EPC-023_, _DEF-048_, _CHO-097_, _STY-110_).
+- **Records and assurance**: logs allow-list IDs/codes/names (messages local only);
+  Phase 1 cyber sign-off gates hosted deployment and real data (isolated fake-data `dev`
+  excepted), Phase 2 gates hosted Entra; pen test precedes switch-over (_Assurance_).
 
 ## Context
 

@@ -22,36 +22,37 @@
   amended by STY-070: a removal is a pending edit, published by deleting the item's row;
   updated by CHO-005, 2026-12-01: `Last updated` stays a calendar date in the API)
 
-## Current summary
+## Binding rules
 
-_A navigational synthesis of the Decision and every amendment below, as they stand; the
-sections below are authoritative where this summary and they differ._
+_Synced through: STY-070 amendments; sections below are authoritative on conflict._
 
-- **Editable**: a roadmap's text, family, category, `Last updated` and published state; an
-  item's text, placement, organisations, and tags and details without Welsh; new items;
-  removals. No Welsh is written but a copied `Family (cy)` (_What is editable_; amendments).
-- **Pending edits**: in memory only, each with its base value as loaded; leaving the tab or
-  Disconnect asks first (_Pending edits and publishing_).
-- **Publishing**: one roadmap, all or nothing, one `batchUpdate` after a re-read: changed
-  cells as trimmed text, IDs, missing columns, new, moved and deleted rows; `Last updated`
-  only when asked. "Publish/Unpublish roadmap" writes `Enabled` at once, publishing refused
-  if the sync would fail (_Pending edits and publishing_; _STY-035_, _STY-036 amendments_).
-- **Finding and conflicts**: an item is found by `Item ID`, else by position and exact
-  content; a field conflicts only when it differs from both base and pending; a conflict
-  publishes nothing; an unfound item's edits are dropped (_Finding what to write_).
-- **Identity**: publishing gives a new `Item ID` to each kept row without one or repeating
-  an earlier row's; a new item gets one when added. `Template` is only ever copied, by
-  adding a roadmap, an immediate write (_Item identity_; _STY-040_, _STY-045 amendments_).
-- **Rows**: a new item is never a conflict and is appended, or inserted when not last; moves
-  and orders are written as row moves; a removed item's row is deleted last, and a co-lead's
-  change to it conflicts (_STY-045_, _STY-050_, _STY-051_, _STY-070 amendments_).
-- **Outcomes**: a conflict, an unfound item or an unconfirmed write is an outcome, else an
-  `AppError`; a sent write is never aborted or retried, one re-read settles a lost answer,
-  and unconfirmed holds the app until a Refresh (_The repository call_; _A write whose
-  result never arrives_; _DEF-015 amendments_).
-- **Sheets vs the API**: Sheets has no conditional write, leaving a one-request race; the
-  database API's write returns what it wrote, conditional on an `ETag`, a `412` re-comparing
-  each field with its base; only a lost answer holds (_DEF-015 amendments_; _Consequences_).
+- **Editable**: a roadmap's text, family, category, `Last updated` (calendar date in
+  Sheets and the API) and published state; an item's text, placement, organisations, tags
+  and details without Welsh; new items; removals. Only copied `Family (cy)` writes Welsh
+  (_What is editable_; amendments).
+- **Pending edits**: held in browser memory only with loaded base values; closing the tab
+  or Disconnect asks first (keep, discard or cancel); kept edits outlive the session
+  (_Pending edits and publishing_).
+- **Publishing**: one roadmap, all or nothing, one `batchUpdate` after a re-read —
+  trimmed cells, `Item ID`s, missing columns, appended/inserted new rows, row moves for
+  moves/reorders, and row deletions last (bottom-up; clearing the top row if all non-frozen
+  rows are removed). `Last updated` changes only when asked; Publish/Unpublish roadmap
+  writes `Enabled` immediately and refuses if sync would fail (_STY-035_, _STY-036_,
+  _STY-045_, _STY-050_, _STY-051_, _STY-070_).
+- **Matching and conflicts**: items match by `Item ID`, else exact position + content; a
+  field conflicts only when server differs from both base and pending; any co-lead change
+  to a removed item conflicts (reorder alone does not); already-deleted ID items drop
+  cleanly; any conflict publishes nothing; an unfound item's edits drop (_Finding what to
+  write_, _STY-070_).
+- **Identity and `Template`**: first publish assigns `Item ID` to kept rows lacking one or
+  repeating an earlier row's; new items receive IDs on creation; `Template` is copied on
+  roadmap creation (an immediate write) and never altered (_Item identity_, _STY-040_,
+  _STY-045_).
+- **Outcomes and API split**: conflicts, unfound items and unconfirmed writes return
+  domain outcomes (other failures raise `AppError`); sent writes never abort or retry, one
+  re-read settles a lost answer, and unconfirmed holds the app until Refresh. Sheets keeps
+  a one-request race; the API replaces this with server-side conditional writes (_DEF-015_,
+  _Consequences_).
 
 ## Context
 

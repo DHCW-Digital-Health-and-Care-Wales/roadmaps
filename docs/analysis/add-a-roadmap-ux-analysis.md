@@ -11,6 +11,21 @@
   open it in a browser. Its mock-ups approximate the app's look: the `ux-prototypes`
   stylesheet is not yet the DHCW one (CHO-009).
 
+## Settled design
+
+_Settled 2026-11-14; see [Outcome](#outcome) for full notes. Rejected options remain
+below._
+
+- **Add a roadmap (`B`)**: essentials dialog (`STY-041` D1, D4) that opens the newly
+  created roadmap immediately (`STY-041` D3).
+- **Empty roadmap & About (`B`)**: bordered `About` panel with `Edit` beside its heading
+  (`STY-042` D1) and a single dashed `"No items yet"` panel with an add-item button
+  (`STY-046` D3).
+- **Add an item & shared dialogs (`B`)**: one button opening a dialog (`STY-046` D1);
+  editing converges on two shared add/edit dialogs — one for roadmaps (`STY-043`) and one
+  for items (`STY-044`) — removing the in-place forms.
+- **Decisions live in**: `STY-041`, `STY-042`, `STY-043`, `STY-044`, `STY-046`.
+
 ## Readers and where they are
 
 A Product Lead with about 30 minutes a week for roadmaps (persona A1), mostly at a

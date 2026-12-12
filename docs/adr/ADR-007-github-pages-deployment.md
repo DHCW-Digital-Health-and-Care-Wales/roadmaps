@@ -11,6 +11,35 @@
   audit's accepted findings skip the apps' jobs, a shared fixture runs its readers' and
   a directory under `apps/` that is no app fails closed)
 
+## Binding rules
+
+_Synced through: CHO-070 amendment; sections below are authoritative on conflict._
+
+- **Build/deploy split**: `editor-verify` builds and uploads the Pages artifact on pushes
+  to `main` only; `deploy` runs `actions/deploy-pages` alone (no checkout/install) with
+  `pages: write` + `id-token: write`, after `ci-result` and `editor-verify` (_STY-008_,
+  _STY-087_).
+- **Triggers and concurrency**: PRs cancel superseded runs; `main` deploys latest-wins
+  without cancelling an active deploy (`concurrency: pages`), and manual runs never deploy
+  (_STY-008_).
+- **Base path and chunks**: `apps/editor/build/resolve-base-path.ts` resolves
+  `VITE_BASE_PATH` > `PAGES_CUSTOM_DOMAIN` (`/`) > `GITHUB_REPOSITORY` (`/roadmaps/`) >
+  `/`; `configure-pages` `base_path` is a post-build guard, no `CNAME` file; Vite splits
+  `react`/`vendor` chunks without raising the 500 kB warning limit (_STY-008_, _STY-009_,
+  _STY-085_).
+- **Path-filtered CI behind one gate**: `Repository` runs on every run; app jobs skip on
+  PRs only for Markdown, `docs/`, `.agents/`, `.claude/`, `build/`, `osv-scanner.toml`,
+  other apps' directories, or named shared fixtures (`scripts/ci/classify-changes.sh`,
+  fail-closed); `ci-result` is `main`'s sole required check (_STY-087_, _CHO-062_,
+  _CHO-072_).
+- **Public site and supply chain**: `product-roadmaps` builds and publishes
+  `apps/public-site` (`/product-roadmaps/`) nightly and manually from `main` with the same
+  build/deploy split; actions are SHA-pinned, Node tracks `.nvmrc` (26+), pnpm enforces
+  `minimumReleaseAge`, Dependency review gates PRs, and OSV + image Trivy audits on `main`
+  run outside `ci-result` (_STY-088_, _CHO-031_, _CHO-070_).
+- **Config**: public Google IDs live in `apps/editor/.env.production` (no GitHub Secrets);
+  the Pages origin must be in the OAuth client's Authorised JavaScript origins.
+
 ## Decision
 
 - GitHub Actions: one workflow file for CI (PRs + pushes to `main`): checkout, Node LTS,

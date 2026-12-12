@@ -25,6 +25,21 @@
   holds four items (two in Now, one in Next, one in Later) that design D copies from.
   Every count a frame shows is derived from those rows.
 
+## Settled design
+
+_Settled 2026-11-20 (Design E, quick add); see [Outcome](#outcome) for the full decision
+map. Rejected designs A–D remain below._
+
+- **Quick add (`E`, `STY-080`)**: `"Add an item"` (`"Add the first item"` in an empty
+  placement, replacing `"No items"`), with `Add` and `Cancel` on every width, no hint text,
+  and usable while the session is expired (`STY-080` D7, including the page's `"Add an
+item"`).
+- **Expand to full dialog (`STY-081`)**: `"Add more details"` button expands quick add into
+  the full item dialog with the typed title carried over.
+- **Title-only flag on publish (`STY-082`)**: the publish dialog flags items that only have
+  a title.
+- **Decisions live in**: `STY-080`, `STY-081`, `STY-082`.
+
 ## Readers and where they are
 
 Sam, a Product Lead, on a desktop most weeks and a phone now and then

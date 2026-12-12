@@ -35,6 +35,26 @@
   its acronyms, is the planted awkward case: it wraps on every device. Welsh frames
   reuse `cy.ts`'s strings; "Statws" is its own, and the rest of the Welsh is draft.
 
+## Settled design
+
+_Settled 2026-11-18 (Design G, option (a) on all 12 decisions); see [Outcome](#outcome)
+for the decision map. Rejected prototypes remain below._
+
+- **Roadmap list top (`STY-058`)**: drops `"Every roadmap, published or not."` and the
+  families link (now in navigation), drops back links on all widths, and renders `Refresh`
+  as an icon button on phone and labelled wider.
+- **Roadmap detail header (`STY-059`)**: one header block with `text-heading-l` title on
+  phone, `"Status: [Live]"` label, product lead and last update under the title, `Publish
+roadmap` beside the `Not published` tag under the facts, then `About this roadmap`
+  (vision, service description, family, category) and `Edit`; no back links.
+- **Controls row, sticky strip & phone pending bar (`STY-060`)**: `"Jump to"` below 1024px
+  and six placement links on desktop (identical at top and once stuck); desktop `Add` and
+  `More` sit left at top and right once stuck; phone stuck `Add`/`More` render as icons
+  (`+`, `…`); phone pending bar compresses to one row (count wrapping, `Publish` without
+  icon).
+- **Decisions live in**: `EPC-013` (`STY-058`, `STY-059`, `STY-060`) and updates in
+  `STY-052`, `STY-053`, `STY-054`.
+
 ## Readers and where they are
 
 The reader is a Product Lead (persona A1, A2). They have about 30 minutes a week for

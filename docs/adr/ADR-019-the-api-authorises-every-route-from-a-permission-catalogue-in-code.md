@@ -16,6 +16,39 @@
   converges `200` on any absent active assignment including unknown or other-tenant
   `personId`s)
 
+## Binding rules
+
+_Synced through: STY-111 / STY-167 amendments (2026-12-10); sections below are authoritative on conflict._
+
+- **Catalogue and shipped roles**: typed `Permission` enum in code (`check_permissions.py`
+  forbids raw string literals); three uneditable v1 roles — **Admin** (all except
+  `roadmaps:edit`), **Product Lead** (`roadmaps:create`, `roadmaps:edit`,
+  `roadmaps:publish`, `tags:edit`), **Viewer** (none). Start-up checks `SHIPPED_ROLES`;
+  per-request reads parse `role_permissions` through `Permission(raw)` failing closed
+  `403 authz.forbidden` with `authz.unknown_permission` log (_The catalogue_, _STY-105_).
+- **Read, edit and list rights**: every member reads current roadmaps, drafts, history and
+  member names/roles; retired roadmaps need active assignment or `roadmaps:edit-any`;
+  editing/retiring/reinstating needs `roadmaps:edit` + assignment or `roadmaps:edit-any`;
+  publishing needs `roadmaps:publish` + edit right; `lists:edit` owns lists and tag
+  retire/reinstate; `members:manage` owns emails, last sign-in, invitations and 6-monthly
+  access reviews (_What members and assigned leads may do_).
+- **Assignments and last-admin guard**: only `roadmaps:edit` holders may be assigned;
+  `assignments:manage` assigns/unassigns anyone, assigned leads add co-leads and
+  self-unassign (even as last lead); role changes leaving `roadmaps:edit` soft-end active
+  assignments in the same `'access'` change set (keeping scratches when gaining
+  `roadmaps:edit-any`); assignment `DELETE` converges `200` on any absent active
+  assignment; removing the last admin is refused under lock (_Keeping access current_,
+  _STY-111 / STY-167_).
+- **Platform operators**: single-command IAM-gated Cloud Run jobs (no web surface, no
+  impersonation, fail closed on unexpected env vars, out-of-band link delivery, audited in
+  `platform_audit_log` + Cloud Audit Logs with alerts) (_Platform operators_, _STY-102_).
+- **Default-deny route & tenant enforcement**: `verify_app_routes` admits only declared
+  `PolicyAPIRoute`s plus mode-gated allow-lists (`PUBLIC_ROUTES`, editor `STATIC_ROUTES` +
+  one `/assets` `StaticFiles` mount, public `PUBLIC_READ_ROUTES`), refusing `frontend()`
+  and other mounts; every tenant route names `{tenantSlug}` (non-members get `404`),
+  proven by role-by-route, cross-tenant and RLS tests (_Enforcement_, _STY-105_, _STY-118_,
+  _STY-157_).
+
 ## Context
 
 ADR-015 holds who may do what in the database and has the API check it on every

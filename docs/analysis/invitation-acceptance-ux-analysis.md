@@ -53,6 +53,30 @@ dod i ben 17 Rhagfyr 2026.`, `Mae'r gwahoddiad hwn yn dod i ben 17 Rhagfyr 2026.
   `Derbyn a mewngofnodi gyda Google`, `Mewngofnodwch gyda'r cyfeiriad e-bost yr anfonwyd y
 gwahoddiad hwn ato.`, and `Cyn i chi barhau`.
 
+## Settled design
+
+_Settled 2026-12-10; see [Outcome](#outcome) for the full decision table. Rejected options
+and prototype rounds remain below._
+
+- **Preview and acceptance (`1S` / `1B` refined)**: single-line `"You've been invited"`
+  heading (`"Rydych wedi cael gwahoddiad"` in Welsh) over a structured DHCW `<dl>` summary
+  list (`Organisation`, `Invited by` omitted on platform-issued invitations, `Role` badge +
+  one-line summary, `Expires`) inside `HeaderOnlyShell` + `GateCard`; when already signed
+  in, a top-of-card warning callout with inline `Back to roadmaps` link (`1S2`).
+- **Failure states (`2S` / `2B` refined)**:
+  - **Unavailable (`2S1`)**: mail-x icon, heading, concise prose (_"The link may have
+    expired, been cancelled or already been used…"_ without `InsetText`), `Back to sign in`.
+  - **Email mismatch (`2S2`)**: user-x icon, heading, `InsetText` 2-step recovery list
+    (no lead sentence, no sign-in link for signed-out users; `invitation.unavailable` takes
+    precedence at callback).
+  - **Transient lookup failure (`2S3`)**: `CircleAlertIcon`, `"Couldn't check your
+invitation"`, `"Try again"`, `"Back to sign in"`.
+- **Wire / callback codes**: HTTP lookup returns dotted `invitation.unavailable`; callback
+  redirect `/#/sign-in?error=<code>` uses `snake_case` `SignInErrorCode` values
+  (`invitation_unavailable`, `invitation_email_mismatch`, `invitation_sign_in_cancelled`,
+  `invitation_sign_in_failed`).
+- **Decisions live in**: `STY-110` (`D10`–`D11`, `D16`) and `STY-112` (`D6`–`D13`).
+
 ## Readers and where they are
 
 Three internal NHS Wales personas interact with invitation acceptance (DHCW first;

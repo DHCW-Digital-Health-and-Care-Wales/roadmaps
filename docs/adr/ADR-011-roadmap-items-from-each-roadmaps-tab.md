@@ -10,6 +10,34 @@
   copied to start a roadmap, and its header is read to check it; amended by STY-151: an
   item's details are an outline per language)
 
+## Binding rules
+
+_Synced through: STY-151 amendment; sections below are authoritative on conflict._
+
+- **Domain `RoadmapItem` shape**: fields use glossary names (`tags`, `expectedOutcome`,
+  `organisationIds`), optional text is `null` when English is blank, lists default to
+  `[]`, and no tab/row/column reaches domain; `id: string | null` comes from `Item ID`
+  (duplicates beyond the first row become `null` + `duplicate-item-id` problem) (_What a
+  roadmap item is_, _ADR-012_).
+- **Placements and organisations**: the six `ROADMAP_PLACEMENTS` stay a domain vocabulary;
+  unrecognised or blank horizons are kept with `placement: null` and `writtenHorizon`;
+  organisations are served by `listOrganisations()`, stored as `organisationIds` and shown
+  by short name (national first, then alphabetical) (_ADR-014_).
+- **Bilingual details and Welsh edit locks**: `details` is `LocalisedDetails` (independent
+  English and Welsh `DetailLine` outlines with whole-outline fallback); Sheets pairs
+  `Details (cy)` only when every English line is translated, otherwise keeping raw text in
+  `writtenWelshDetails` for conflict checks; `hasWelshTags` and `hasWelshDetails` are
+  adapter flags gating edits (_STY-039_, _STY-151_).
+- **Header lookup and `Template`**: columns are matched by row-1 header (case/accent/space
+  insensitive, first match wins), never by position; `listRoadmapItems` makes three
+  sequential reads (tabs, index, roadmap tab) for published and unpublished roadmaps;
+  adding a roadmap checks `'Template'!1:1` for `Title` and `Horizon` and copies it without
+  modifying `Template` (_Reading the items_, _STY-040_).
+- **Fault isolation**: missing roadmap ID raises `not-found`; missing tab, empty tab or
+  missing `Title` raises `invalid-data` for that roadmap alone; missing `Horizon` keeps
+  all items unplaced; blank `Title` rows and unknown organisation codes are dropped with
+  problems (_Mistakes in a roadmap tab_).
+
 ## Context
 
 The roadmap detail shows only a roadmap's title. Its items live in the tab its roadmap

@@ -2,7 +2,9 @@
 
 Lightweight ADRs (Michael Nygard format). One decision per file, numbered, never deleted —
 supersede instead. Status is one of: Proposed, Accepted, Superseded by ADR-XXX.
-The `Applies to` column names the workspace areas each ADR binds.
+The `Applies to` column names the workspace areas each ADR binds. Accepted ADRs over 150
+lines open with `## Binding rules`: read that block first and open the sections below only
+when changing that mechanism or resolving a conflict.
 
 | ADR                                                                                      | Title                                                                                                                          | Applies to                                                                                                                                                      | Status                                                                       |
 | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |

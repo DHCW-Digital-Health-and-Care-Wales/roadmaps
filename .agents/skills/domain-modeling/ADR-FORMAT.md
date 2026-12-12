@@ -1,8 +1,8 @@
 # ADR Format
 
 The naming, lifecycle and editing rules for `docs/adr/`. Match the shape of the
-template below. The eight ADRs already there are the reference examples; read
-one before writing the first of a new area.
+template below. Existing ADRs there are the reference examples; read one before
+writing the first of a new area.
 
 ## Naming and index
 
@@ -42,8 +42,10 @@ Status is one of **Proposed**, **Accepted** or **Superseded by ADR-XXX**.
   it: add a `### {record ID} amendments` subsection (or a short bullet in
   Decision) naming what changed, and note it in the `Date` line, as ADR-007
   and ADR-008 do. Say which parts of the original still stand when it is not
-  obvious. An amendment that overturns the decision is a successor ADR, not an
-  amendment.
+  obvious. In the same change, update `## Binding rules` and its
+  `_Synced through: …_` watermark (adding the block if an Accepted ADR passes
+  150 lines). An amendment that overturns the decision is a successor ADR, not
+  an amendment.
 - Fix a typo, a broken link or a stale path in place without ceremony.
 - Do not record values the code or a script already states (versions, option
   lists); name the module, test or lint rule that enforces the decision
@@ -59,6 +61,12 @@ decision explains itself, as ADR-005 to ADR-007 do.
 
 - Status: Proposed
 - Date: YYYY-MM-DD
+
+## Binding rules
+
+{Required for Accepted ADRs over 150 lines; omit on shorter ones. At most 30 lines,
+opening with `_Synced through: <last amendment heading | initial decision>; sections
+below are authoritative on conflict._`, followed by active checkable invariants.}
 
 ## Context
 

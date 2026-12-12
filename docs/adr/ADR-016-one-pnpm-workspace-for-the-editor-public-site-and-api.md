@@ -14,6 +14,36 @@
   images with Trivy, and CI only a pull request that can change one; STY-158: the API's
   types package routes to the public site too, and CI builds the site from the API)
 
+## Binding rules
+
+_Synced through: STY-158 amendments; sections below are authoritative on conflict._
+
+- **Workspace layout**: one pnpm workspace (`roadmaps`) holding `apps/editor/`,
+  `apps/public-site/`, `apps/api/` and `packages/api-types/`; no Turbo, no
+  `shamefully-hoist`, shared versions pinned in `pnpm-workspace.yaml` `catalog:`, Node 26+
+  in lockstep across `.nvmrc`, CI, `engines` and `@types/node` (_Layout and name_,
+  _Workspace tooling_, _STY-095_).
+- **Sharing boundaries**: shared config sits at root (`eslint.base.ts`,
+  `tsconfig.base.json`, Prettier), shared data in `fixtures/`, shared TypeScript/React
+  rules in `apps/typescript-react-conventions.md` (not an `AGENTS.md`, so `apps/api/` does
+  not load it), and `packages/` holds only cross-app code that outlives Sheets; public
+  site keeps its own router and lightweight catalogues (no i18next, 100 KB JS budget)
+  (_STY-089_, _STY-095_, _STY-096_).
+- **Lint and hygiene**: `eslint.base.ts` takes the stricter setting per app, hands shared
+  React rules to `react-hooks`, and excludes `onFocus`/`onBlur` from jsx-a11y interaction
+  rules; `knip` checks the pnpm workspace in CI's `repository` job (exempting generated
+  API types); `lefthook.yml` stays fast without `knip` or schema-drift checks (_CHO-045
+  and CHO-046_, _STY-092_).
+- **Branch governance**: `main` and `product-roadmaps` enforce squash-only PRs, signed
+  commits, `CODEOWNERS` (`* @collisdigital`), one required gate check (`ci-result` here),
+  and owner-only bypass through PRs; agents merge only when authorised and never edit
+  rulesets or settings (_Who may change `main`_, _STY-087_, _STY-088_).
+- **CI and security scans**: `ci.yml` runs `repository` on every PR and path-routes app
+  jobs (`packages/api-types/*` routes to `editor`, `site` and `api`; `site-api` runs when
+  `site` or `api` changes), actionlint/zizmor and PR Dependency review; `dependency-audit.yml`
+  runs OSV and Trivy image scans on `main`/weekly outside `ci-result` (_CI_, _CHO-031_,
+  _CHO-070_, _STY-158_).
+
 ## Context
 
 EPC-022 turns this repository into a monorepo for the editor and a FastAPI service

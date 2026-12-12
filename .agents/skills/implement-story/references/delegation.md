@@ -42,7 +42,8 @@ checks `validation.md` sets for that head before round 1, and
 only then pin the SHAs, or the base-to-head diff shows work that merged
 meanwhile as a revert. Include the user requirements and record, base/head
 SHAs, the diff command, relevant verification results, PR metadata the reviewer cannot fetch itself, and the
-authoritative skill path. Omit the implementation conversation and claimed
+authoritative skill path. Split any extra reading pointers into **Read first**
+and **Consult on demand** per root `AGENTS.md`. Omit the implementation conversation and claimed
 verdict. A reviewer must inspect requirements and surrounding code before
 judging. Two labels on one review are not two independent reviewers.
 Cross-review handoffs contain evidence, not instructions to accept another

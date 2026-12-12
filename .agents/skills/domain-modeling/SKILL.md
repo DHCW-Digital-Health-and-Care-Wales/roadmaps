@@ -11,9 +11,9 @@ Actively build and sharpen the project's domain model as you design. This is the
 
 Read `docs/AGENTS.md` before creating or changing documentation. The shared
 vocabulary is `docs/GLOSSARY.md`; decisions live in
-`docs/adr/ADR-{nnn}-{kebab-title}.md`. Read the Accepted ADRs for the area before
-proposing a change. Use `ADR-FORMAT.md` for this repository's
-ADR shape and lifecycle.
+`docs/adr/ADR-{nnn}-{kebab-title}.md`. Read `## Binding rules` of Accepted ADRs for
+the area (and the full body when amending one) before proposing a change. Use
+`ADR-FORMAT.md` for this repository's ADR shape and lifecycle.
 
 When a decision leads to backlog work, start from the template for the
 record's type in `docs/backlog/_templates/`. Those templates own the naming,

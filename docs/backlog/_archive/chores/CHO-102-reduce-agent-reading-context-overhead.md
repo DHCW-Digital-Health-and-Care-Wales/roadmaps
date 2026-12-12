@@ -1,7 +1,8 @@
 # CHO-102: Agents load binding rules and settled designs without reading full ADR and analysis histories
 
-- **Status**: Proposed — cap upfront agent reading across long ADRs, settled UX analyses,
-  guides, skills and orchestration briefs
+- **Status**: Done — top summaries added to all 11 long Accepted ADRs and 10 settled UX
+  analyses, two-tier reading rules tightened across guides, skills and role briefs, and
+  `pnpm test:docs` enforces presence, 30-line cap and amendment watermarks
 - **Type**: Chore + Docs
 - **Area**: Docs
 - **Epic**: standalone
@@ -136,9 +137,86 @@ representative UI story against `STY-180`'s `511 KB` named / `223 KB` loaded bas
   (`## Settled design`) rather than creating a separate "ADR need-to-know" file, so
   in-place amendments keep a single source of truth; cover standing docs and agent
   rules/skills/orchestration briefs together in this chore.
+- **D2** (owner, 2026-12-12, delivery Q1–Q2): Squash-merge PR #598 (`a3b2a80b`) before
+  delivery and adopt the full 3-layer drift guard rather than routine retros: (1) a
+  `pnpm test:docs` check enforcing presence, top placement, `<=30`-line cap and a
+  latest-amendment watermark on every Accepted ADR over `150` lines (replacing existing
+  `## Current summary` on `ADR-012`, `ADR-015`, `ADR-017` and `ADR-018` so each file keeps
+  one summary) plus presence and cap on every settled UX analysis still referenced by live
+  backlog records; (2) same-PR authoring rules in `ADR-FORMAT.md` and `docs/AGENTS.md`;
+  (3) one sharpened review clause in `code-review/SKILL.md`. Keep agent/skill guide size
+  flat or smaller rather than duplicating rules across files.
 
 ## Out of scope
 
 - Rewriting, deleting or shortening historical ADR context, rejected alternatives or
   amendment records below `## Binding rules`.
 - Retroactively editing archived backlog records under `docs/backlog/_archive/`.
+
+## Delivery
+
+### Departures
+
+- **S1 — 11 Accepted ADRs over 150 lines (not 9) and replacement of `## Current summary`:**
+  `ADR-007` (169 lines) and `ADR-009` (153 lines) also exceed the 150-line threshold
+  alongside the 9 ADRs over 200 lines cited in Measurement, so all 11 carry
+  `## Binding rules`. On `ADR-012`, `ADR-015`, `ADR-017` and `ADR-018`, the existing
+  `## Current summary` blocks (added in `#480`, 31–42 lines, with `ADR-017` missing
+  `STY-157`/`STY-166` and `ADR-018` missing `STY-112`) were replaced in place with capped
+  `<=30`-line `## Binding rules` blocks so each file holds one summary (owner, D2).
+- **S2 — 10 settled UX analyses covered:** all 9 settled UX analyses referenced by live
+  backlog records (`add-a-roadmap`, `add-items`, `api-sign-in-and-account`,
+  `invitation-acceptance`, `members-and-assignments`, `moved-item-indicator`,
+  `page-headers`, `remove-a-published-item`, `reorder-items`) plus
+  `roadmap-page-shell-ux-analysis.md` (named in Scope) now open with `## Settled design`
+  (`<=30` lines).
+- **S3 — Anti-bloat single source of truth:** the canonical **Read first** / **Consult on
+  demand** rule lives once in `AGENTS.md` (772 → 798 words, 1,200-word budget) and
+  existing reading sentences in `implement-story`, `delegation.md`, `orchestrate`,
+  `copywriter`, `domain-modeling`, review skills and `.agents/roles/` were sharpened in
+  place rather than duplicated (`+315` words total across all 15 touched guide/skill/role
+  files, `20,061 → 20,376`). `.agents/skills/writing-for-agents/SKILL.md` and
+  `docs/operations/authoring-agent-instructions.md` needed no edits.
+
+### Contract for dependents
+
+- Every Accepted ADR exceeding 150 lines must open with `## Binding rules` as its first
+  `## ` heading (`<=30` body lines) starting with
+  `_Synced through: <latest ### … amendment(s) heading | initial decision>; sections below are authoritative on conflict._`.
+  Every in-place amendment updates both the summary bullets and the watermark in the same
+  PR; `build/doc-summaries.test.ts` (wired into `pnpm test:docs`) fails on missing,
+  misplaced, retired (`## Current summary`), over-cap or stale-watermark blocks.
+- Every settled UX analysis (`docs/analysis/*-ux-analysis.md` with `## Outcome`) still
+  referenced by a live `docs/backlog/` record must open with `## Settled design` as its
+  first `## ` heading (`<=30` body lines).
+
+### Upfront reading measurement (`STY-168` vs `STY-180` baseline)
+
+Measured on live full-vertical UI story `STY-168` (`EPC-027` sibling of `STY-180` sharing
+the exact same 6 binding ADRs and `members-and-assignments-ux-analysis.md`):
+
+| Category                                                                                        | Before (full files) | After (Read first) |    Reduction |
+| ----------------------------------------------------------------------------------------------- | ------------------: | -----------------: | -----------: |
+| Guides, `implement-story` + `copywriter` skills, `EPC-027/delivery-notes.md` & `STY-168` record |           `82.8 KB` |          `82.8 KB` |       `0.0%` |
+| 6 Binding ADRs (`ADR-002/006/008/010` full; `ADR-015/019` top through `## Binding rules`)       |          `124.7 KB` |          `38.7 KB` |     `-68.9%` |
+| Settled UX analysis (`members-and-assignments-ux-analysis.md` top through `## Settled design`)  |           `80.3 KB` |           `8.0 KB` |     `-90.1%` |
+| On-demand reference docs (`GLOSSARY.md`, `copywriter` `patterns.md`, 3 editor personas)         |           `69.2 KB` |           `0.0 KB` |    `-100.0%` |
+| **Total `STY-168` upfront reading (core Read-first)**                                           |      **`356.9 KB`** |     **`129.5 KB`** | **`-63.7%`** |
+| **Non-guide docs only (ADRs + UX analysis + on-demand refs/personas)**                          |      **`274.1 KB`** |      **`46.7 KB`** | **`-83.0%`** |
+
+Compared against `STY-180`'s `511 KB` named / `223 KB` pre-compaction loaded baseline,
+`STY-168`'s core upfront Read-first load is `129.5 KB` (`-74.7%` vs `511 KB` named;
+`-41.9%` vs `223 KB` loaded; `157.6 KB` if disclosed references `delegation.md` and
+`validation.md` are counted upfront, and `121.5 KB` when the settled analysis is
+consulted on demand). Individual long files drop by `86–90%` (`ADR-015` `70.5 → 7.1 KB`,
+`ADR-018` `48.7 → 5.4 KB`, `ADR-017` `39.8 → 5.7 KB`, `ADR-012` `39.8 → 3.9 KB`,
+`ADR-019` `26.1 → 3.6 KB`, `members-and-assignments-ux-analysis.md` `80.3 → 8.0 KB`).
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                 |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `build/doc-summaries.test.ts` (`ADR binding rules summaries`: 11/11 Accepted ADRs >150 lines verified <=30 lines, top placement, synced watermark; red-checked by breaking watermark & cap)                                                                                             |
+| S2       | `build/doc-summaries.test.ts` (`settled UX analysis summaries`: all live-referenced settled UX analyses + `roadmap-page-shell-ux-analysis.md` verified <=30 lines, top placement; red-checked against live `CHO-102` reference to `roadmap-compact-view-ux-analysis.md` and broken cap) |
+| S3       | `build/agent-guides.test.ts` (`AGENTS.md` 798 <= 1,200 words, zero record IDs, all paths valid) and diff inspection across `AGENTS.md`, `docs/AGENTS.md`, `implement-story`, `delegation.md`, `.agents/roles/`, `orchestrate`, `domain-modeling`, `copywriter` and review skills        |
+| S4       | `pnpm format:check`, `pnpm test:docs` (5 files including `build/agent-guides.test.ts` and `build/doc-summaries.test.ts`) and measurement table above                                                                                                                                    |

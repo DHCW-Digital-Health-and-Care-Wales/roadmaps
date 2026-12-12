@@ -57,47 +57,37 @@
   cross-person scratch deletion routines for membership end, role demotion and
   unassignment, and `FOR SHARE` access-change race guards in roadmap write paths)
 
-## Current summary
+## Binding rules
 
-_A navigational synthesis of the Decision and every amendment below, as they stand; the
-sections below are authoritative where this summary and they differ._
+_Synced through: STY-166 amendments; sections below are authoritative on conflict._
 
-- **Engine and schema**: Cloud SQL for PostgreSQL 18 in `europe-west2`; normalised tables,
-  names never copied, `CHECK` not enum types; retired, never deleted, names reserved
-  (_Engine_, _Model the domain, not the spreadsheet_).
-- **Fields and keys**: English and Welsh columns; item details are independent
-  hyphen-per-level outlines; clearing optional English clears its `*_cy`; `Last updated`
-  is a `date` capped at UTC+14; `roadmap_items.id` is a global UUIDv7 key, no `public_id`
-  (_Identity of rows_; _CHO-005_, _STY-135 to STY-138_, _STY-143 to STY-150 amendments_).
-- **Tenancy**: `tenant_id` on every tenant-owned row and foreign key; forced RLS on all
-  tables but `alembic_version`, failing closed; unset-tenant person-keyed policies read
-  active memberships only (_Tenancy_; _STY-091_, _STY-103_, _STY-106 amendments_).
-- **Roles**: no-login owner, migration, application and read-only public-site roles, each
-  login in exactly one; the app runs no DDL, bypasses no RLS; each closed-list
-  `SECURITY DEFINER` routine has a dedicated definer owner (`roadmaps_auth_definer`,
-  `roadmaps_history_definer`, `roadmaps_platform_definer`, `roadmaps_scratch_definer`,
-  plus future `roadmaps_redaction_definer`); until
-  `EPC-028` item 4, the one-off Google Sheets import runs as the migration role switched
-  to the owner (_Roles, operation and data protection_; _STY-091_, _STY-102_, _STY-157_,
-  _STY-165_, _STY-166 amendments_).
-- **Access**: identities are `(issuer, subject)`; members join by invitation with one
-  `NOT NULL` role; memberships and assignments soft-end (_People, access and permissions_;
-  _ADR-018 and ADR-019_, _STY-103_, _STY-127 and STY-128 amendments_).
-- **Scratch and merge**: saves read the saver's scratch and require its `scratchVersion`;
-  parity `PUT /scratch` upserts a fresh `version`, Save deletes it, and `STY-166` adds
-  cross-person deletion on ending membership, demoting off edit rights or unassigning via
-  `roadmaps_scratch_definer` under `STY-175`’s `FOR SHARE` access-change race guards; changes merge
-  three-way against carried bases (_Editing_; _EPC-026_, _STY-143 to STY-150_, _STY-166
-  amendments_).
-- **History**: each draft, list or access write is one idempotent change set raising its
-  scope's revision (none for a convergent no-op); the commit function builds snapshots;
-  only redaction rewrites history; a history read names an item by its roadmap and id,
-  and a restore gives an item a new id when another roadmap's live item holds its own
-  (_History_; _STY-130 and STY-132_, _STY-147 amendments_).
-- **Publication**: pins its roadmap's `snapshot_id`; ended, never deleted; read publicly
-  via the API under `roadmaps_site_reader` with restrictive published-only RLS and live list
-  names; `roadmaps.published` frozen until `CHO-074` drops it (_Publication_; _STY-140_,
-  _STY-157 amendments_).
+- **Engine and schema**: Cloud SQL PostgreSQL 18 (`europe-west2`); normalised tables,
+  `CHECK` not enums, retired never deleted (names reserved); English/Welsh columns where
+  clearing optional English clears `*_cy`; independent hyphen-per-level `details_en`/`_cy`
+  outlines; `Last updated` is a `date` capped at UTC+14; UUIDv7 `roadmap_items.id` (no
+  `public_id`); immutable `categories.key` and `position` (_Engine_, _Identity of rows_).
+- **Tenancy and RLS**: `tenant_id` on every tenant-owned row/FK; forced fail-closed RLS on
+  every table except `alembic_version`; unset-tenant person policies read active
+  memberships only (_Tenancy_).
+- **Roles and definers**: mutually exclusive logins per no-login role (`owner`,
+  `migrator`, `app`, `platform`, `purge`, read-only `roadmaps_site_reader`); app runs no
+  DDL and bypasses no RLS; closed-list `SECURITY DEFINER` routines sit under dedicated
+  definer owners (`auth`, `history`, `platform`, `scratch`, future `redaction`); until
+  `EPC-028` item 4, `roadmaps-import-sheets` runs as migrator switched to owner (_Roles_).
+- **Access and locks**: identities `(issuer, subject)`, invite-only join with one
+  `NOT NULL` role, soft-ended memberships/assignments; roadmap writes lock `memberships`
+  (and `roadmap_assignments` if non-`edit-any`) `FOR SHARE` in strict order
+  `tenant_scopes('access') → roadmap → memberships → roadmap_assignments → lists →
+roadmap_scratches` (_Access_, _STY-166_).
+- **Scratch, merge and history**: saves require `scratchVersion` and merge three-way
+  against carried bases; `roadmaps_scratch_definer` deletes uneditable scratches under
+  tenant-scoped `SELECT`/`DELETE` RLS (no `payload` read) inside an open `'access'` change
+  set; writes use one idempotent change set raising scope revision (none on convergent
+  no-ops), commit-built snapshots (`schema_version = 3` lists), live-only item-ID checks
+  and roadmap-qualified history reads (_Editing_, _History_, _STY-147_, _STY-166_).
+- **Publication**: pins `snapshot_id`, soft-ended never deleted; public reads use
+  `roadmaps_site_reader` with restrictive published-only RLS and exact-slug `tenants` GUC
+  policy; `roadmaps.published` stays frozen until `CHO-074` (_Publication_, _STY-157_).
 
 ## Context
 

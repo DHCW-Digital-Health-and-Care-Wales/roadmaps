@@ -25,6 +25,23 @@
   Next holds two, Later one; the other three placements none. Later is below the
   screen's room, so a move there has to scroll.
 
+## Settled design
+
+_Settled 2026-11-19 (Design E: C's slide then B's mark); see [Outcome](#outcome) for the
+full decision table. Rejected designs remain below._
+
+- **Moved mark (`B`, `STY-071`, `STY-075`)**: success-green edge and label on every move
+  (item dialog included), omitting position (`"Moved up"`, `"Placed"`, shortened to arrow +
+  `"Moved"` on narrow compact rows; moved to card foot beside the pending tag in `STY-075`
+  D1); persists until the next move, undo back, publish or leaving; status announces
+  `"Moved to Later. 2 of 2."`.
+- **Slide motion (`C`, `STY-072`, `STY-073`)**: native View Transitions API (no dependency),
+  travelling across placements and back on `"Undo order"`, skipped for dialog moves;
+  smooth scroll to moved item; under reduced motion, jumps with no slide and shows the mark
+  alone.
+- **Decisions live in**: `EPC-018` (`STY-071`, `STY-072`, `STY-073`, `STY-075`; `STY-074`
+  for extending motion to add/remove/discard).
+
 ## The problem today
 
 After a move the page draws the item in its new place and puts focus on its Move

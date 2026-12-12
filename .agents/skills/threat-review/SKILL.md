@@ -49,8 +49,9 @@ secrets, tokens and keys unread, values and metadata alike.
      database (row-level security, definer functions), the public read, CI and the
      cloud, the edge and the service, a pull request and `main`, one repository and
      another.
-3. **Read the binding security decisions** the change reaches, from `docs/adr/` (index
-   in its `README.md`): today's Sheets token (ADR-003), the deployment's supply chain
+3. **Read the binding security decisions** the change reaches — `## Binding rules`
+   first, opening full sections for every security boundary the diff touches —
+   from `docs/adr/` (index in its `README.md`): today's Sheets token (ADR-003), the deployment's supply chain
    (ADR-007), the database's isolation and
    history (ADR-015), the repository's ruleset (ADR-016), the API stack (ADR-017), sign-in
    and sessions (ADR-018), authorisation (ADR-019), origins and HTTP hardening

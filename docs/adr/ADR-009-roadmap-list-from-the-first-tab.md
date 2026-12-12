@@ -7,6 +7,31 @@
 - Date: 2026-11-10 (amended in ADR-013: category names and family colour come from their
   lists; amended in STY-040: the editor adds a row to the roadmap index)
 
+## Binding rules
+
+_Synced through: STY-040 amendments; sections below are authoritative on conflict._
+
+- **Domain `Roadmap` shape**: `id` is the public-site slug of `Sheet` (`shortNameAddress`);
+  optional text is `null` when English is blank, preserving line breaks; `productLead` is
+  English-only free text; no tab, row, cell or column leaks past infrastructure (_What a
+  roadmap is_, _STY-040_).
+- **Categories and colours**: the six category IDs are fixed domain values whose names
+  come from the `Categories` tab; a roadmap in a family takes its name and colour from the
+  `Families` tab (else its own `#rrggbb` colour); sheet colours are decorative only, never
+  text or text backgrounds (_What a roadmap is_, _ADR-013_).
+- **Listing and grouping**: every index row is returned whether published or not
+  (`published` is `true` only for `Enabled === "Yes"`); the UI groups by product family
+  (case/accent/punctuation-insensitive match, localised name order, then ungrouped),
+  sorted by localised title within each group (_Which roadmaps, in what order_).
+- **Sheets reads and adds**: read metadata then the lowest-`index` tab (not assumed to be
+  `Roadmaps`) with `FORMATTED_VALUE`; adding a roadmap appends one index row plus its tab
+  atomically, starting with `Enabled = No`, with editor-written short names limited to
+  letters, numbers, spaces and hyphens (_Reading the list_, _STY-040_).
+- **Fault tolerance**: duplicate slugs keep the first enabled row (else first); missing
+  tabs and missing `Enabled` still list roadmaps (recording structured problems); fail
+  with non-retryable `AppError('invalid-data')` only when the spreadsheet has no tabs,
+  the first tab is empty, or its header has no `Sheet` column (_Mistakes in the list_).
+
 ## Context
 
 The editor lists every visible worksheet as a roadmap (STY-002). The public site, which

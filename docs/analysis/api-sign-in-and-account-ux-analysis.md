@@ -57,6 +57,30 @@ trywydd`, `Adnewyddu`, `Arweinydd cynnyrch`, `Diweddarwyd`, `Heb ei gyhoeddi`);
   `Meddyginiaethau a Diagnosteg`, `Cofnod Sengl` (family titles) and `Sefydliad: Iechyd
 a Gofal Digidol Cymru` (1C phone org strip).
 
+## Settled design
+
+_Settled 2026-11-27; see [Outcome](#outcome) for the full decision table. Rejected options
+and prototype rounds remain below._
+
+- **Authenticated shell (`1A`)**: header `AccountMenu` (display name, role + active
+  organisation, Theme, Edit surface, Account, Sign out), quiet sidebar organisation band
+  (`DHCW` rail chip when folded), icon-only 375px phone account button, and the `Members`
+  utility slot reserved directly beneath `Families, categories and organisations`
+  (`STY-113`).
+- **Sign-in, refusals and zero-membership (`2B`)**: centred single-column card
+  (`max-width: 520px`) in a clean header-only shell for Sign-in, dedicated refusal screens
+  (`not_invited`, `person_disabled`), inline dismissible `AuthNotice` for retryable
+  `sign_in_failed`, and calm `"No organisation access"` zero-membership landing.
+- **Account page (`3B`)**: stacked DHCW section cards (`Profile and organisation` with
+  one-line role summary, `Sign-in methods` showing per-identity email with room for future
+  Entra linking, `Sessions` with `"Sign out everywhere"` confirmation) inside the full
+  authenticated shell (header-only shell for zero-membership `/account`).
+- **Session expiry (`4A`)**: 2-minute idle warning (`Stay signed in`), 2-minute
+  pre-absolute-limit warning (`Sign in again (opens in a new tab)`), post-expiry / `401`
+  new-tab re-sign-in preserving open edits, and destructive red notice on different-person
+  edit discard.
+- **Decisions live in**: `STY-106`, `STY-108`, `STY-109` and `STY-113` (`Members` slot).
+
 ## Readers and where they are
 
 Three internal NHS Wales personas use the editor (DHCW first; nothing one tenant holds

@@ -4,7 +4,6 @@ import {
   type QueryClient,
   type QueryKey,
 } from "@tanstack/react-query"
-
 import { use } from "react"
 
 import type { Roadmap } from "@/domain/roadmap/roadmap"
@@ -17,16 +16,14 @@ import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 
 import { repositoryInScope } from "../repository-in-scope"
 import { useRoadmapRepository } from "../roadmap-repository-context"
-import { RoadmapScopeContext, useRoadmapKeys } from "../roadmap-scope"
-import { readBackAfterWrite, roadmapPageReads } from "../write-hold/read-back"
-import {
-  type ScopeWriteHoldRequest,
-  useWriteHold,
-  useWriteStart,
-  type WriteStart,
-} from "../write-hold/write-hold-context"
+import { RoadmapScopeContext } from "../roadmap-scope"
 import type { RoadmapKeys } from "./roadmap-queries"
 import type { RoadmapLists } from "./use-roadmap-lists"
+import {
+  type RoadmapWriteCall,
+  type RoadmapWriteScope,
+  useRoadmapWriteSettlement,
+} from "./use-roadmap-write-scope"
 
 /**
  * The roadmap and its items as read, showing the text a refusal found (STY-026), in each
@@ -55,38 +52,9 @@ export interface ReadBefore {
   items: readonly RoadmapItem[] | undefined
 }
 
-/**
- * The scope a write from a roadmap's page is made in, taken once as it starts (STY-142
- * S2, STY-149 S3): the tab may have moved to another tenant by the time it answers.
- */
-export interface RoadmapWriteScope extends WriteStart {
-  /**
-   * The keys its answer patches and reads again (STY-142 D4): the starting tenant's,
-   * which a tenant-named mutation key also keeps, as it resets the observer on a scope
-   * change.
-   */
-  keys: RoadmapKeys
-  /** The hold its answer may make (DEF-015), under the tenant it was made in. */
-  hold: (request: ScopeWriteHoldRequest) => Promise<void>
-}
-
-/**
- * Takes the scope of a write from a roadmap's page as it starts: the tab's keys and hold,
- * when it began, and whether that session or tenant has been let go of since.
- */
-export function useRoadmapWriteScope(): () => RoadmapWriteScope {
-  const keys = useRoadmapKeys()
-  const hold = useWriteHold()
-  const startWrite = useWriteStart()
-  return () => ({ keys, hold, ...startWrite() })
-}
-
 /** One publish of a roadmap's changes, as the mutation runs it. */
-interface PublishCall {
+interface PublishCall extends RoadmapWriteCall {
   changes: RoadmapChanges
-  scope: RoadmapWriteScope
-  /** Whether the reads once it settled all succeeded: this call's, set as it settles. */
-  readBack: boolean
 }
 
 /** What a publish came to, and whether the reads once it settled did. */
@@ -111,6 +79,7 @@ export function usePublishRoadmapChanges(
 ) {
   const repository = useRoadmapRepository()
   const queryClient = useQueryClient()
+  const onSettled = useRoadmapWriteSettlement(roadmapId)
   const mutationKey = [
     "publish-roadmap-changes",
     use(RoadmapScopeContext),
@@ -136,14 +105,7 @@ export function usePublishRoadmapChanges(
         })
       }
     },
-    onSettled: async (_outcome, _error, call) => {
-      if (call.scope.letGo()) return
-      call.readBack = await readBackAfterWrite(
-        queryClient,
-        call.scope.keys,
-        roadmapPageReads(roadmapId),
-      )
-    },
+    onSettled,
   })
   return {
     /** Resolves once the publish has settled and its reads with it. */

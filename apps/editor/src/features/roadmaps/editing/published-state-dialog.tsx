@@ -65,6 +65,8 @@ export interface PublishedStateDialogProps {
    * own, or the refusal of the changes it sent (STY-052 D21).
    */
   notice: () => HTMLElement | null
+  /** Where focus can return if the trigger has gone. */
+  returnTo: () => HTMLElement | null
 }
 
 /**
@@ -81,6 +83,7 @@ export function PublishedStateDialog({
   state,
   title,
   notice,
+  returnTo,
 }: PublishedStateDialogProps) {
   const { t } = useTranslation()
   const timingKey = usePublishTimingKey()
@@ -117,7 +120,7 @@ export function PublishedStateDialog({
       }}
       onOpenChangeComplete={outcome.onOpenChangeComplete}
     >
-      <AlertDialogContent finalFocus={() => outcome.finalFocus()}>
+      <AlertDialogContent finalFocus={() => outcome.finalFocus(returnTo())}>
         <AlertDialogHeader>
           <AlertDialogTitle>
             <Trans

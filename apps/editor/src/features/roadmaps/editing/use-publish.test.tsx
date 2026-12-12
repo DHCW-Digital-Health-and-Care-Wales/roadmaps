@@ -17,6 +17,7 @@ import {
 } from "@/domain/roadmap/testing/test-lists"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
+import { assignmentKeysFor } from "@/features/assignments/assignment-queries"
 import { AppError } from "@/lib/errors"
 import { renderHookWithProviders } from "@/test/render-with-providers"
 
@@ -129,6 +130,39 @@ describe("usePublish, bound to the tenant it was made in (STY-149 S3, as STY-142
     expect(queryClient.getQueryState(cwmAurItems)?.isInvalidated).toBe(false)
   })
 
+  it("rechecks the session and only the starting tenant's access on a forbidden write (STY-181)", async () => {
+    const {
+      queryClient,
+      authClient,
+      result,
+      dhcwStore,
+      publish,
+      moveTo,
+      answer,
+    } = renderHeldPublish(new AppError("forbidden"))
+    const here = assignmentKeysFor("dhcw")
+    const there = assignmentKeysFor("cwm-aur")
+    queryClient.setQueryData(here, { assignments: [], assignableMembers: [] })
+    queryClient.setQueryData(there, { assignments: [], assignableMembers: [] })
+
+    await publish()
+    moveTo("cwm-aur")
+    await answer()
+
+    expect(queryClient.getQueryState(here)?.isInvalidated).toBe(true)
+    expect(queryClient.getQueryState(there)?.isInvalidated).toBe(false)
+    expect(
+      authClient.mode === "api" && authClient.refreshSession,
+    ).toHaveBeenCalledOnce()
+    expect(authClient.reportUnauthenticated).not.toHaveBeenCalled()
+    expect(dhcwStore.getSnapshot().changes.get(roadmap.id)).toBe(CHANGES)
+    expect(dhcwStore.getSnapshot().notices.get(roadmap.id)).toMatchObject({
+      kind: "failed",
+      error: "forbidden",
+    })
+    expect(result.current.store.getSnapshot().notices.size).toBe(0)
+  })
+
   it("holds a lost answer for the tenant it was made in, though the tab has moved", async () => {
     const { heldState, dhcwStore, publish, moveTo, answer } = renderHeldPublish(
       { status: "unconfirmed" },
@@ -162,15 +196,26 @@ describe("usePublish, bound to the tenant it was made in (STY-149 S3, as STY-142
         },
       ],
       ["failed", new AppError("network")],
+      ["forbidden", new AppError("forbidden")],
     ])("changes nothing the person held, %s", async (_came, outcome) => {
-      const { heldState, dhcwStore, publish, answer } =
+      const { heldState, authClient, queryClient, dhcwStore, publish, answer } =
         renderHeldPublish(outcome)
 
       await publish()
       act(() => {
         discard(heldState)
       })
+      const assignments = assignmentKeysFor("dhcw")
+      queryClient.setQueryData(assignments, {
+        assignments: [],
+        assignableMembers: [],
+      })
       await answer()
+
+      expect(queryClient.getQueryState(assignments)?.isInvalidated).toBe(false)
+      expect(
+        authClient.mode === "api" && authClient.refreshSession,
+      ).not.toHaveBeenCalled()
 
       const { changes, notices, publishing } = dhcwStore.getSnapshot()
       expect(changes.size).toBe(0)
@@ -201,11 +246,9 @@ describe("usePublish, bound to the tenant it was made in (STY-149 S3, as STY-142
     },
   )
 
-  it("holds a save that landed but can't be read back as the save answered, for a roadmap a co-lead unpublished (DEF-015, STY-148 D1)", async () => {
-    const { queryClient, heldState, publish, answer } = renderHeldPublish(
-      { status: "published", public: false },
-      true,
-    )
+  it("holds a landed save after a co-lead unpublished, then releases it without settling edits at sign-out (DEF-015, STY-148 D1, STY-181)", async () => {
+    const { queryClient, heldState, dhcwStore, publish, answer } =
+      renderHeldPublish({ status: "published", public: false }, true)
 
     await publish()
     // The roadmap list, its read failing.
@@ -222,6 +265,15 @@ describe("usePublish, bound to the tenant it was made in (STY-149 S3, as STY-142
       write: "save",
       landed: true,
     })
+
+    // Releasing the hold at sign-out must not settle the next person's edit.
+    await act(async () => {
+      heldState.discard("sign-out")
+      dhcwStore.update(roadmap.id, () => CHANGES)
+      await Promise.resolve() // Let the released hold settle.
+    })
+    expect(dhcwStore.getSnapshot().changes.get(roadmap.id)).toBe(CHANGES)
+    expect(dhcwStore.getSnapshot().notices.size).toBe(0)
   })
 
   it("bases an edit made while it ran on the tags read back, each with its ID, for the next publish (STY-149)", async () => {

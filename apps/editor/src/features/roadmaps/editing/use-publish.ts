@@ -7,8 +7,8 @@ import { toAppError } from "@/lib/errors"
 import {
   type CurrentText,
   usePublishRoadmapChanges,
-  useRoadmapWriteScope,
 } from "../hooks/use-publish-roadmap-changes"
+import { useRoadmapWriteScope } from "../hooks/use-roadmap-write-scope"
 import { roadmapPageReads } from "../write-hold/read-back"
 import { holdAfterWrite, writeAnswer } from "../write-hold/hold-after-write"
 import {

@@ -1394,6 +1394,8 @@ export const cy = {
       },
     },
     writeFailureApi: {
+      publishForbidden:
+        "Allwch chi ddim newid y map trywydd hwn bellach. Gofynnwch i arweinydd penodedig neu weinyddwr am fynediad.",
       forbidden:
         "Dydy eich rôl ddim yn caniatáu i chi {{action}}. Gofynnwch i weinyddwr am fynediad.",
       protected:

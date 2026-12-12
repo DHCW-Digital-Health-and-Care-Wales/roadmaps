@@ -17,6 +17,7 @@ import {
   TEST_FAMILIES,
 } from "@/domain/roadmap/testing/test-lists"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
+import { assignmentKeysFor } from "@/features/assignments/assignment-queries"
 import { AppError } from "@/lib/errors"
 import { renderHookWithProviders } from "@/test/render-with-providers"
 
@@ -148,6 +149,39 @@ describe("usePublishedState's publish, bound to the tenant it was made in (STY-1
     expect(queryClient.getQueryState(cwmAurList)?.isInvalidated).toBe(false)
   })
 
+  it("rechecks the session and only the starting tenant's access on a forbidden write (STY-181)", async () => {
+    const {
+      queryClient,
+      authClient,
+      result,
+      dhcwStore,
+      publish,
+      moveTo,
+      answer,
+    } = renderHeldPublish(
+      () => Promise.reject(new AppError("forbidden")),
+      CHANGES,
+    )
+    const here = assignmentKeysFor("dhcw")
+    const there = assignmentKeysFor("cwm-aur")
+    queryClient.setQueryData(here, { assignments: [], assignableMembers: [] })
+    queryClient.setQueryData(there, { assignments: [], assignableMembers: [] })
+
+    await publish()
+    moveTo("cwm-aur")
+    await answer()
+
+    expect(queryClient.getQueryState(here)?.isInvalidated).toBe(true)
+    expect(queryClient.getQueryState(there)?.isInvalidated).toBe(false)
+    expect(
+      authClient.mode === "api" && authClient.refreshSession,
+    ).toHaveBeenCalledOnce()
+    expect(authClient.reportUnauthenticated).not.toHaveBeenCalled()
+    expect(dhcwStore.getSnapshot().changes.get(roadmap.id)).toBe(CHANGES)
+    expect(dhcwStore.getSnapshot().publishing.size).toBe(0)
+    expect(result.current.store.getSnapshot().notices.size).toBe(0)
+  })
+
   it("holds a lost answer for the tenant it was made in, though the tab has moved", async () => {
     const { heldState, publish, moveTo, answer } = renderHeldPublish(() =>
       Promise.resolve({ status: "unconfirmed" }),
@@ -183,11 +217,19 @@ describe("usePublishedState's publish, bound to the tenant it was made in (STY-1
           }),
       ],
       ["failed", () => Promise.reject(new AppError("network"))],
+      ["forbidden", () => Promise.reject(new AppError("forbidden"))],
     ])(
       "changes nothing the person held, %s (STY-149 S3)",
       async (_came, outcome) => {
-        const { result, heldState, queryClient, dhcwStore, publish, answer } =
-          renderHeldPublish(outcome, CHANGES)
+        const {
+          result,
+          heldState,
+          authClient,
+          queryClient,
+          dhcwStore,
+          publish,
+          answer,
+        } = renderHeldPublish(outcome, CHANGES)
         const dhcwList = roadmapKeysFor("dhcw").list()
 
         await publish()
@@ -196,7 +238,19 @@ describe("usePublishedState's publish, bound to the tenant it was made in (STY-1
         })
         // Read again by whoever holds the tab next.
         queryClient.setQueryData<readonly Roadmap[]>(dhcwList, [roadmap])
+        const assignments = assignmentKeysFor("dhcw")
+        queryClient.setQueryData(assignments, {
+          assignments: [],
+          assignableMembers: [],
+        })
         await answer()
+
+        expect(queryClient.getQueryState(assignments)?.isInvalidated).toBe(
+          false,
+        )
+        expect(
+          authClient.mode === "api" && authClient.refreshSession,
+        ).not.toHaveBeenCalled()
 
         await waitFor(() => {
           expect(result.current.pending).toBe(false)
@@ -248,7 +302,7 @@ describe("usePublishedState's publish, bound to the tenant it was made in (STY-1
     expect(result.current.notice).toBeNull()
   })
 
-  it("holds the app once it is set but the roadmap can't be read back, as landed (DEF-015)", async () => {
+  it("holds a landed publication after a failed read, then releases it without a notice on tenant removal (DEF-015, STY-181)", async () => {
     const repository = createInMemoryRoadmapRepository([roadmap])
     vi.spyOn(repository, "setRoadmapPublished").mockResolvedValue({
       status: "set",
@@ -286,7 +340,13 @@ describe("usePublishedState's publish, bound to the tenant it was made in (STY-1
         tenantSlug: "dhcw",
       })
     })
-    // Its notice waits for the hold's Refresh.
+    // Its notice waits for the hold's Refresh. Removing the tenant releases
+    // that hold too, without bringing its notice back.
+    expect(result.current.state.notice).toBeNull()
+    await act(async () => {
+      heldState.discard("tenant-removed", "dhcw")
+      await Promise.resolve() // Let the released hold settle.
+    })
     expect(result.current.state.notice).toBeNull()
   })
 })

@@ -31,7 +31,8 @@ function isSourceWorded(kind: AppErrorKind): kind is SourceWordedErrorKind {
 /**
  * Why a write failed: one message per kind, shared by every surface that writes. Where
  * who can put it right differs by data source, Google Sheets mode names the spreadsheet's
- * owner and API mode an admin (DEF-046 D2).
+ * owner and API mode an admin (DEF-046 D2). For a roadmap whose edit access
+ * was lost, an assigned lead can help too (STY-181).
  */
 export function writeFailureMessage(
   t: TFunction,
@@ -39,6 +40,9 @@ export function writeFailureMessage(
   subject: WriteSubject,
   kind: AppErrorKind,
 ): string {
+  if (source === "api" && subject === "publish" && kind === "forbidden") {
+    return t("roadmaps.writeFailureApi.publishForbidden")
+  }
   if (subject === "publish" && kind === "not-found") {
     return t("roadmaps.writeFailure.publish.not-found")
   }

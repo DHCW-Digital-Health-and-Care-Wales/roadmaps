@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button"
 
 export interface DiscardDialogProps {
   open: boolean
+  finalFocus: () => HTMLElement | boolean
   onDiscard: () => void
   onCancel: () => void
 }
@@ -20,6 +21,7 @@ export interface DiscardDialogProps {
 /** Asks before discarding every pending change to the roadmap (S6). */
 export function DiscardDialog({
   open,
+  finalFocus,
   onDiscard,
   onCancel,
 }: DiscardDialogProps) {
@@ -31,7 +33,7 @@ export function DiscardDialog({
         if (!next) onCancel()
       }}
     >
-      <AlertDialogContent>
+      <AlertDialogContent finalFocus={finalFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>
             {t("roadmaps.publish.discard.title")}

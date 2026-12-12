@@ -11,13 +11,17 @@ import { connected } from "@/test/connected-state"
 import { renderWithProviders } from "@/test/render-with-providers"
 
 import { ITEMS_VIEW_STORAGE_KEY } from "../hooks/use-items-view"
+import { readAgain } from "../testing/held-refresh"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 import { editItemText } from "../testing/item-dialog"
 import {
   card,
+  findRefusal,
   main,
+  openConflictReview,
   openMore,
   openProductDetails,
+  publish,
   refreshRoadmap,
 } from "../testing/roadmap-page"
 
@@ -66,14 +70,20 @@ async function renderPage(
     ],
     { producta: pageItems },
   )
-  await renderWithProviders({
+  const { queryClient } = await renderWithProviders({
     path: "/roadmaps/producta",
     authState: connected,
     repository,
     ...(language ? { language } : {}),
   })
   await main().findByRole("heading", { level: 1, name: "Product A roadmap" })
-  return { user, repository }
+  const loseAccess = async () => {
+    repository.coLead((roadmaps) => {
+      for (const roadmap of roadmaps) Object.assign(roadmap, VIEWER)
+    })
+    await readAgain(queryClient)
+  }
+  return { user, repository, loseAccess }
 }
 
 /** The page's buttons, by name. */
@@ -277,7 +287,88 @@ describe("A roadmap's page to a member who may not change it (STY-139)", () => {
     expect(
       main().queryByRole("button", { name: /^(Undo|Edit|Move|Remove)\b/ }),
     ).toBeNull()
+    expect(main().queryByRole("button", { name: "Publish changes" })).toBeNull()
+    expect(
+      main().getByRole("button", { name: "Discard all changes" }),
+    ).toBeEnabled()
   })
+
+  it.each(["Save changes", "Publish roadmap"])(
+    "closes an unconfirmed %s when a read takes access away (STY-181)",
+    async (action) => {
+      const { user, loseAccess } = await renderPage(
+        { canEdit: true, canPublish: true },
+        { published: false },
+      )
+      await main().findByRole("heading", { name: "First now" })
+      await editItemText(user, "First now", "Title", "My title")
+      await user.click(main().getByRole("button", { name: action }))
+      const dialog = await screen.findByRole("alertdialog")
+      await loseAccess()
+
+      await waitFor(() => {
+        expect(dialog).not.toBeInTheDocument()
+        expect(
+          main().getByRole("button", { name: "Discard all changes" }),
+        ).toHaveFocus()
+      })
+      expect(
+        main().queryByRole("button", { name: /^(Save|Publish)/ }),
+      ).toBeNull()
+    },
+  )
+
+  it.each(["Dismiss", "Discard"])(
+    "closes an open conflict review when a read removes edit access and allows %s (STY-181)",
+    async (action) => {
+      const { user, repository, loseAccess } = await renderPage({
+        canEdit: true,
+        canPublish: true,
+      })
+      await main().findByRole("heading", { name: "First now" })
+      await editItemText(user, "First now", "Title", "My title")
+      repository.coLead((_list, itemsOf) => {
+        for (const item of itemsOf("producta"))
+          if (item.id === "item-1") item.title = { en: "Their title", cy: "" }
+      })
+      await publish(user)
+      const review = await openConflictReview(user)
+      await loseAccess()
+
+      await waitFor(() => {
+        expect(review).not.toBeInTheDocument()
+      })
+      const notice = await findRefusal()
+      await waitFor(() => {
+        expect(
+          within(notice).getByRole("button", { name: "Dismiss message" }),
+        ).toHaveFocus()
+      })
+      expect(
+        within(notice).queryByRole("button", { name: "Review the changes" }),
+      ).toBeNull()
+      const discard = main().getByRole("button", {
+        name: "Discard all changes",
+      })
+      if (action === "Dismiss") {
+        await user.click(
+          within(notice).getByRole("button", { name: "Dismiss message" }),
+        )
+        expect(discard).toHaveFocus()
+        expect(main().getByText("Changed")).toBeInTheDocument()
+      } else {
+        await user.click(discard)
+        await user.click(
+          within(screen.getByRole("alertdialog")).getByRole("button", {
+            name: "Discard all changes",
+          }),
+        )
+        expect(discard).not.toBeInTheDocument()
+        expect(main().queryByText("Changed")).toBeNull()
+      }
+      expect(notice).not.toBeInTheDocument()
+    },
+  )
 
   it.each([
     { canEdit: true, offered: true },

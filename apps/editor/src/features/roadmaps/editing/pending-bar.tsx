@@ -13,6 +13,7 @@ export interface PendingBarProps {
   action: PublishAction
   /** How many changes are pending. */
   count: number
+  discardButton: RefObject<HTMLButtonElement | null>
   publishButton: RefObject<HTMLButtonElement | null>
   /** Publish is unavailable, though focusable. */
   publishHeld: boolean
@@ -20,8 +21,8 @@ export interface PendingBarProps {
   publishing: boolean
   /** Discard is unavailable, though focusable. */
   discardHeld: boolean
-  /** Called with the button pressed, where focus returns. */
-  onPublish: (from: HTMLButtonElement) => void
+  /** Called with the button to return to. Null hides the action after edit access is lost. */
+  onPublish: ((from: HTMLButtonElement) => void) | null
   onDiscard: () => void
 }
 
@@ -30,11 +31,13 @@ export interface PendingBarProps {
  * Publish (or Save, STY-025 S11) and Discard, short labels whose names say what they
  * act on, "Publish changes" and "Discard all changes" (D11, D18). One row at every
  * width (STY-060 S6, D3): on a phone the count wraps where it must, and Publish drops its
- * icon and both buttons some padding, to give it room (D5).
+ * icon and both buttons some padding, to give it room (D5). After access is lost,
+ * only Discard remains (STY-181).
  */
 export function PendingBar({
   action,
   count,
+  discardButton,
   publishButton,
   publishHeld,
   publishing,
@@ -49,25 +52,28 @@ export function PendingBar({
         {t(`roadmaps.publish.pending.${action}`, { count })}
       </p>
       <div className="flex shrink-0 gap-3">
+        {onPublish && (
+          <Button
+            ref={publishButton}
+            disabled={publishHeld}
+            focusableWhenDisabled
+            aria-busy={publishing}
+            aria-label={t(`roadmaps.publish.action.${action}`)}
+            className={phonePaddingClasses}
+            onClick={(event) => {
+              onPublish(event.currentTarget)
+            }}
+          >
+            <UploadIcon
+              data-icon="inline-start"
+              aria-hidden="true"
+              className="max-sm:hidden"
+            />
+            {t(`roadmaps.publish.bar.${action}`)}
+          </Button>
+        )}
         <Button
-          ref={publishButton}
-          disabled={publishHeld}
-          focusableWhenDisabled
-          aria-busy={publishing}
-          aria-label={t(`roadmaps.publish.action.${action}`)}
-          className={phonePaddingClasses}
-          onClick={(event) => {
-            onPublish(event.currentTarget)
-          }}
-        >
-          <UploadIcon
-            data-icon="inline-start"
-            aria-hidden="true"
-            className="max-sm:hidden"
-          />
-          {t(`roadmaps.publish.bar.${action}`)}
-        </Button>
-        <Button
+          ref={discardButton}
           variant="secondary"
           disabled={discardHeld}
           focusableWhenDisabled

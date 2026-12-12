@@ -6,7 +6,6 @@ import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import type { Language } from "@/i18n"
-import { connected } from "@/test/connected-state"
 import { renderWithProviders } from "@/test/render-with-providers"
 
 import {
@@ -60,7 +59,9 @@ async function renderPage({
   const repository = createInMemoryRoadmapRepository(roadmaps, items)
   await renderWithProviders({
     path,
-    authState: connected,
+    // Built now, on a faked clock too: an expiry from the real one can be weeks away,
+    // which overflows the session warning's timer.
+    authState: { status: "connected", expiresAt: Date.now() + 3_600_000 },
     repository,
     ...(language ? { language } : {}),
   })

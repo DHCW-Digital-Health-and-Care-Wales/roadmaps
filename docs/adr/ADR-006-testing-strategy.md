@@ -1,7 +1,7 @@
 # ADR-006: Testing strategy
 
 - Status: Accepted
-- Date: 2026-11-10 (amended in CHO-079; amended 2026-12-08: shared HTTP-client seam and API coverage floor; see below)
+- Date: 2026-11-10 (amended in CHO-079; amended 2026-12-08: shared HTTP-client seam and API coverage floor; amended in STY-112: `FakeApi`'s invitation lookup; see below)
 
 ## Decision
 
@@ -75,3 +75,8 @@ CI is hermetic. Live Google integration must be verified manually (documented in
 The full-stack suite is slower than a fake's and needs Docker locally; an API write
 journey pays that cost once rather than keeping a second implementation of the API's
 rules in step.
+
+### STY-112 amendments
+
+- _CHO-079 amendments_' `FakeApi` stub also serves the public invitation lookup, a
+  `POST` that changes nothing (`STY-112` D16). The rest stands: it serves no write.

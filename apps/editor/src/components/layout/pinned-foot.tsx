@@ -22,10 +22,10 @@ const inFlowClasses = "max-w-none px-0 md:px-0"
  * its height keeping focus clear of it and leaving room at the end of the page
  * (`usePinnedInset`). It never covers more than half the screen: the notices scroll
  * inside it, the bar always in view (D14). Bottom padding inside the scroll box (paired
- * with matching negative margin and scroll-padding) keeps a focused notice's 3px
- * `focus-ring` outline unclipped without adding extra space (DEF-070). Where the
- * viewport is too short (`usePinning`) it stays where it is in the page's flow. With
- * nothing in it, it shows nothing.
+ * with matching negative margin and scroll-padding, plus top scroll-padding for upward
+ * focus scroll) keeps a focused notice's 3px `focus-ring` outline unclipped without
+ * adding extra space (DEF-070). Where the viewport is too short (`usePinning`) it stays
+ * where it is in the page's flow. With nothing in it, it shows nothing.
  */
 export function PinnedFoot({ notices, bar }: PinnedFootProps) {
   const pinning = usePinning()

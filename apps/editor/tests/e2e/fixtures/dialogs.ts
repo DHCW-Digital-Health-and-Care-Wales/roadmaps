@@ -229,8 +229,7 @@ export async function confirmPublish(
   const dialog = page.getByRole("alertdialog")
   const button = dialog.getByRole("button", { name: "Publish changes" })
   if (by === "keyboard") {
-    await button.focus()
-    await page.keyboard.press("Enter")
+    await button.press("Enter")
   } else {
     await button.click()
   }

@@ -76,8 +76,8 @@ the `[data-slot="pinned-notices"]` scroll box, paired with `-mb-1.5` and
 outline stays clear of the clipping edge on every notice (`PublishOutcomeNotice`,
 `PublishedStateNotice`, `RefusalNotice`), including when stacked notices overflow and
 focus scrolls the last notice into view, while the foot (`pb-3`) and bar (`pt-3`) keep
-the existing 12px vertical rhythm and 6px of breathing room above the bar while long
-notices scroll.
+the existing 12px resting vertical rhythm and leave 6px of clearance above the bar while
+long notices scroll.
 
 ### Departures
 

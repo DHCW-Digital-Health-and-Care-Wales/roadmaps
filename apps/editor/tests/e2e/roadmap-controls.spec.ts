@@ -29,6 +29,7 @@ import {
   openRoadmapIn,
 } from "./fixtures/roadmap-page"
 import { openProductDetails } from "./fixtures/product-details"
+import { choosePublishedState } from "./fixtures/published-state"
 import { expect, test } from "./fixtures/test"
 
 /**
@@ -156,10 +157,21 @@ test("counts a change made far down the page at once, focus following the card c
   expect(await focusClearOfBars(page)).toBeNull()
 })
 
+/** The scrolling notices region inside the pinned foot. */
+function pinnedNotices(page: Page): Locator {
+  return page.locator('[data-slot="pinned-notices"]')
+}
+
+/** Whether `region` overflows vertically. */
+function overflows(region: Locator): Promise<boolean> {
+  return region.evaluate((el) => el.scrollHeight > el.clientHeight)
+}
+
 /**
  * Checks that `notice` shows DHCW's 3px yellow focus ring and that its outer outline
- * edges sit within the clipping `[data-slot="pinned-notices"]` container. For a notice
- * taller than the scroll region, pass `edge: "bottom"` after scrolling to its foot.
+ * edges sit within the clipping `[data-slot="pinned-notices"]` container. Pass
+ * `edge: "bottom"` where the notice's top need not be in view, such as after scrolling
+ * to its foot.
  */
 async function expectNoticeOutlineUnclipped(
   page: Page,
@@ -167,7 +179,7 @@ async function expectNoticeOutlineUnclipped(
   edge: "all" | "bottom" = "all",
 ) {
   expect(await indicatorOf(notice, await focusColours(page))).toBe("ring")
-  const region = page.locator('[data-slot="pinned-notices"]')
+  const region = pinnedNotices(page)
   const [noticeBox, regionBox] = await boxesOf(notice, region)
   const { reach, overflowY } = await notice.evaluate((element) => {
     const style = getComputedStyle(element)
@@ -454,12 +466,8 @@ test("keeps the count, Publish and Discard in view under a notice too long for t
   }
   // The notices scroll inside the foot, the bar below them, and scrolling to the foot
   // reveals the bottom edge of the yellow focus outline.
-  const noticesRegion = page.locator('[data-slot="pinned-notices"]')
-  expect(
-    await noticesRegion.evaluate(
-      (region) => region.scrollHeight > region.clientHeight,
-    ),
-  ).toBe(true)
+  const noticesRegion = pinnedNotices(page)
+  expect(await overflows(noticesRegion)).toBe(true)
   await noticesRegion.evaluate((region) => {
     region.scrollTop = region.scrollHeight
   })
@@ -478,13 +486,7 @@ test("scrolls the last focused notice's whole bottom outline into view when stac
   const main = page.getByRole("main")
   // First leave a failed roadmap-unpublish notice at the foot, then confirm a failed
   // changes publish below it so both notices overflow the scroll region on a short phone.
-  await main.getByRole("button", { name: "More", exact: true }).click()
-  await page.getByRole("menuitem", { name: "Unpublish roadmap" }).click()
-  const unpublishDialog = page.getByRole("alertdialog")
-  await unpublishDialog
-    .getByRole("button", { name: "Unpublish roadmap" })
-    .click()
-  await expect(unpublishDialog).toBeHidden()
+  await choosePublishedState(page, "Unpublish roadmap", "menu")
   await expect(
     main.getByRole("alert").filter({ hasText: "Couldn't unpublish" }),
   ).toBeVisible()
@@ -496,12 +498,7 @@ test("scrolls the last focused notice's whole bottom outline into view when stac
   await main.getByRole("button", { name: "Publish changes" }).click()
   await confirmPublish(page, failure, { by: "keyboard" })
 
-  const noticesRegion = page.locator('[data-slot="pinned-notices"]')
-  expect(
-    await noticesRegion.evaluate(
-      (region) => region.scrollHeight > region.clientHeight,
-    ),
-  ).toBe(true)
+  expect(await overflows(pinnedNotices(page))).toBe(true)
   // Without any manual scroll, the browser's focus scroll keeps the bottom outline whole.
   await expectNoticeOutlineUnclipped(page, failure, "bottom")
 })

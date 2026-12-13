@@ -3,8 +3,8 @@
 - **Status**: Active — `STY-117`, `STY-129`, `STY-133`, `STY-134`, `STY-151`, `STY-138`,
   `STY-139`, `STY-142`, `STY-155`, `STY-149`, `STY-150`, `STY-156`, `STY-180`, `STY-181`,
   `STY-168`, `STY-182` and `STY-169` done, with the copy defects (`DEF-046`, `DEF-058` and
-  standalone `DEF-044`); `STY-170` Placeholder and `DEF-056` Needs grilling
-- **Progress**: 17 of 18 terminal. Only `STY-170` (`Placeholder`) remains.
+  standalone `DEF-044`); `STY-170` and `DEF-056` Needs grilling
+- **Progress**: 17 of 18 terminal. Only `STY-170` (`Needs grilling`) remains.
 - **Binding ADRs**: ADR-002, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -32,8 +32,10 @@ stays working until
 ## Owner decisions waiting
 
 - [STY-170](STY-170-assigned-roadmaps-visibility-on-roadmap-list-and-account-page.md)
-  is a follow-on `Placeholder` to grill, now `STY-169` has delivered the Members-page
-  assignments it builds on.
+  (`Needs grilling`): UX designs settled (`D7`–`D9`: revised `1C` with `Assigned leads`
+  replacing `Public product lead` on API-mode cards, and `2C` without `Not published` tags
+  on `/account`); remaining detail questions (`Q1`–`Q9`) ready for grilling from the
+  [assigned-roadmaps visibility UX analysis](../../analysis/assigned-roadmaps-visibility-ux-analysis.md).
 - Post-parity UX prototypes (`ux-prototypes`) and story split for live server scratch vs
   shared draft vs publish, cross-roadmap "Save all" (`ADR-015` Option 30), Admin
   category/organisation/tag management, retired roadmaps view, version history/restore and
@@ -88,8 +90,8 @@ _Post-parity `EPC-027` stories opened for roadmap assignments (2026-12-09):_
   co-leads and self-unassignment.
 - `STY-182` shows linked roadmaps on Members and keeps reads coherent. `STY-169`
   added the actionable empty cue, checklist, role transitions and sequential saves.
-- **`STY-170` (`Placeholder`)**: follow-on assigned-roadmaps visibility on `RoadmapsPage`
-  (`product-lead.md` A15) and `AccountPage`.
+- **`STY-170` (`Needs grilling`)**: follow-on assigned-roadmaps visibility on
+  `RoadmapsPage` (`product-lead.md` A15) and `AccountPage`.
 
 _Reserved for later `EPC-027` stories:_
 
@@ -185,3 +187,4 @@ ahead.
   [Tenant Admin persona](../personas/tenant-admin.md),
   [Viewer persona](../personas/viewer.md)
 - [Members, invitations and roadmap assignments UX analysis](../../analysis/members-and-assignments-ux-analysis.md)
+- [Assigned-roadmaps visibility UX analysis](../../analysis/assigned-roadmaps-visibility-ux-analysis.md)

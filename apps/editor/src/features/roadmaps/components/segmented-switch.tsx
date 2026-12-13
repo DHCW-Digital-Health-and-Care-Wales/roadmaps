@@ -7,7 +7,9 @@ import { cn } from "@/lib/utils"
 /** One choice of a `SegmentedSwitch`: its value, its words and an optional icon. */
 interface SegmentedChoice<T extends string> {
   value: T
-  label: ReactNode
+  label: string
+  /** The button's id, by which a list can be named after the choice. */
+  id?: string
   /** Drawn before the words, hidden from screen readers. */
   icon?: ReactNode
   /** The choice's button, where a page can send focus. */
@@ -88,9 +90,10 @@ export function SegmentedSwitch<T extends string>({
   className,
 }: SegmentedSwitchProps<T>) {
   const groupRef = useRef<HTMLDivElement>(null)
+  // Measured again as the words change, as a count or the language does.
   const stacked = useMeasure(
     groupRef,
-    choices.map((choice) => choice.value).join(" "),
+    choices.map((choice) => choice.label).join(" "),
     hasStacked,
     false,
   )
@@ -110,6 +113,7 @@ export function SegmentedSwitch<T extends string>({
         >
           <Button
             ref={choice.ref}
+            id={choice.id}
             variant="secondary"
             size={size}
             aria-pressed={value === choice.value}

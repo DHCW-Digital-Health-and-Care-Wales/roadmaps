@@ -119,11 +119,12 @@ export function RoadmapCard({
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-body-xs text-muted-foreground">
               {family !== null && (
                 <>
-                  {/* A line of its own on a phone, as the category's dot goes. */}
+                  {/* A line of its own on a phone, where the category's dot goes;
+                      a long word breaks rather than scroll the page sideways. */}
                   <span
                     id={`${id}-family`}
                     lang={family.lang}
-                    className="font-bold text-foreground max-sm:basis-full"
+                    className="font-bold wrap-anywhere text-foreground max-sm:basis-full"
                   >
                     {family.text}
                   </span>

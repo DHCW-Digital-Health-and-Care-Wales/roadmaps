@@ -164,12 +164,20 @@ Audited at `11ff330a`:
   Sheets suite's config does.
 - **The copywriter's load-error example** (`references/patterns.md`) now reads "the
   roadmaps", as the skill asks a delivery to correct an example its copy makes false.
+- **Card descriptions are tested at the page seam** (Tests): the card's `tagsAssigned`
+  and `showsFamily` are reachable only from the API-mode list, which
+  `roadmap-card.test.tsx` doesn't render (it renders Sheets mode), so
+  `roadmaps-page-assigned.test.tsx` holds their exact descriptions with the gating that
+  sets them; the switch has its component test.
+- **The editor guide's pointer to the pressed-state holder** now names
+  `segmented-switch.tsx`'s `holderClasses`, where the holder moved; the rule is
+  unchanged.
 
 ### Contract for dependents
 
 - `RoadmapCard` takes `tagsAssigned` (the green `Assigned to you` tag on a roadmap with
   `canEdit`, after `Not published`) and `showsFamily` (the family before the category, a
-  line of its own below 640px); `RoadmapGrid` passes both, `RoadmapGroups` takes
+  line of its own below 640px, a long word broken rather than scroll the page); `RoadmapGrid` passes both, `RoadmapGroups` takes
   `tagsAssigned`. The footer still shows `Public product lead` for `STY-170` to replace.
 - `useRoadmapListView()` (`features/roadmaps/list-view/`) gives `{ offered, view, choose }`;
   `RoadmapListViewProvider` sits inside `NavigationSearchProvider` in `WorkspaceLayout`.

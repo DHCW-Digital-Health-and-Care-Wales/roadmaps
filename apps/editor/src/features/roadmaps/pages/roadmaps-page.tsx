@@ -71,7 +71,8 @@ export function RoadmapsPage() {
 
   const unpublished =
     roadmaps?.filter(({ published }) => !published).length ?? 0
-  const assignedCount = roadmaps?.filter(({ canEdit }) => canEdit).length ?? 0
+  // Those the reader may edit, a roadmap whose access goes leaving at once (STY-170 D16).
+  const assigned = roadmaps?.filter(({ canEdit }) => canEdit) ?? []
   // The choice of view needs roadmaps to choose among (STY-196 S3).
   const switchShows =
     listView.offered && roadmaps !== undefined && roadmaps.length > 0
@@ -137,11 +138,10 @@ export function RoadmapsPage() {
               },
               {
                 value: "assigned",
-                label: (
-                  <span id={assignedButtonId}>
-                    {t("roadmaps.listView.assigned", { total: assignedCount })}
-                  </span>
-                ),
+                label: t("roadmaps.listView.assigned", {
+                  total: assigned.length,
+                }),
+                id: assignedButtonId,
               },
             ]}
           />
@@ -163,7 +163,7 @@ export function RoadmapsPage() {
               <RoadmapsEmptyState action={addButton()} />
             ) : switchShows && listView.view === "assigned" ? (
               <AssignedRoadmaps
-                roadmaps={roadmaps}
+                roadmaps={assigned}
                 labelledBy={assignedButtonId}
                 mayAdd={mayAdd}
                 onShowAll={() => {

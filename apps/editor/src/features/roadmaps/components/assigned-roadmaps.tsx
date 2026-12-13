@@ -11,7 +11,7 @@ import { RoadmapGrid } from "./roadmap-grid"
 import { StatusPanel } from "./status-panel"
 
 export interface AssignedRoadmapsProps {
-  /** Every roadmap of the list, of which those the reader may edit show. */
+  /** The roadmaps the reader may edit, in any order. */
   roadmaps: readonly Roadmap[]
   /** The id of the switch's button naming this view, which names the list. */
   labelledBy: string
@@ -23,11 +23,10 @@ export interface AssignedRoadmapsProps {
 
 /**
  * The roadmap list's `Assigned to you` view (STY-196 S1, S3): the roadmaps the reader
- * may edit (`Roadmap.canEdit`, so a roadmap whose access goes leaves at once, STY-170
- * D16), in one list in title order under a count, each naming its product family if it
- * has one (D10: a list whose roadmaps have no family, which isn't grouped by family,
- * names none either). With none, a calm panel says so, how to be
- * assigned one, and offers every roadmap again (D12, D13).
+ * may edit, in one list in title order under a count, each naming its product family if
+ * it has one (D10: a list whose roadmaps have no family, which isn't grouped by family,
+ * names none either). With none, a calm panel says so, how to be assigned one, and
+ * offers every roadmap again (D12, D13).
  */
 export function AssignedRoadmaps({
   roadmaps,
@@ -38,7 +37,7 @@ export function AssignedRoadmaps({
   const { t } = useTranslation()
   const language = useLanguage()
   const assigned = useMemo(
-    () => roadmaps.filter(({ canEdit }) => canEdit).sort(titleOrder(language)),
+    () => roadmaps.toSorted(titleOrder(language)),
     [roadmaps, language],
   )
 

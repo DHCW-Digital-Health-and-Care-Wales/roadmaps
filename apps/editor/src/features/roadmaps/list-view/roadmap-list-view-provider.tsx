@@ -48,7 +48,7 @@ export function RoadmapListViewProvider({ children }: { children: ReactNode }) {
   const state = useMemo<RoadmapListViewState>(
     () => ({
       offered,
-      view: offered ? view : "all",
+      view,
       choose: (next) => {
         setChosen({ tenantSlug, personId, view: next })
       },

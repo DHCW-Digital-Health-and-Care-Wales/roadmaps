@@ -24,8 +24,9 @@ export interface ItemsViewSwitchProps {
 /**
  * The switch between a roadmap's two views of its items (STY-067 D5, D13): from a
  * tablet's width a group named "View" of two buttons, Cards and Compact, joined, the
- * view in use pressed (`SegmentedSwitch`); narrower, one button with the rows icon, named "Compact view",
- * pressed while the view is compact. Either keeps focus as it is pressed (S3).
+ * view in use pressed (`SegmentedSwitch`); narrower, one button with the rows icon,
+ * named "Compact view", pressed while the view is compact. Either keeps focus as it is
+ * pressed (S3).
  */
 export function ItemsViewSwitch({
   view,

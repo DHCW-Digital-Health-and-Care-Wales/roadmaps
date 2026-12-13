@@ -136,8 +136,8 @@ kept passing
 - **D4** (owner, 2026-12-13, grilling R1 #3a, after consulting Opus): settles Q2/S2 →
   require `expectedVersion: UUID | null` immediately on `PUT …/scratch` (`null` =
   create-only via `INSERT … ON CONFLICT DO NOTHING`, `<uuid>` = update-only via
-  `UPDATE … WHERE version = :expected_version`; omitted = `422`; mismatch = `409
-scratch.version_conflict`, `params: {}`, version-generic detail). Keep parity
+  `UPDATE … WHERE version = :expected_version`; omitted = `422`; mismatch =
+  `409 scratch.version_conflict`, `params: {}`, version-generic detail). Keep parity
   `ApiRoadmapRepository.#saveScratch` green with a `DELETE`-then-`PUT null` shim inside
   its retry `try`. Amends `ADR-015` (Binding rules and _STY-143 to STY-150 amendments_) on
   delivery.
@@ -145,10 +145,11 @@ scratch.version_conflict`, `params: {}`, version-generic detail). Keep parity
   `DELETE …/scratch` takes no `Idempotency-Key`, returns `200 { "status": "ok" }`, and
   takes optional `?expectedVersion=<uuid>` via strict `ApiRequestModel` (`Query()`):
   omitted converges `200` unconditionally (escape hatch from D3); provided deletes on match
-  (`200`), converges `200` if absent, and refuses `409 scratch.version_conflict` (`params:
-{}`) on mismatch. Test both race orders: `DELETE` committing after Save's read and
-  before its conditional `delete(version)` rolls Save back `409`; Save's delete first lets
-  Save commit and `DELETE` converge `200`.
+  (`200`), converges `200` if absent, and refuses `409 scratch.version_conflict`
+  (`params: {}`) on mismatch. Test both race orders with a Save that writes: `DELETE`
+  committing after Save's read and before its conditional `delete(version)` rolls Save
+  back `409`; Save's delete first lets Save commit and `DELETE` converge `200` (a
+  converging Save's delete stays best-effort `200`).
 - **D6** (owner, 2026-12-13, grilling R2 #5a, adopting Opus's design): settles Q4/S4 →
   keep `SCRATCH_SCHEMA_VERSION = 1` and add optional top-level
   `newTags: [{ id: UUID7, name: { en: TagNameValue, cy: TagNameValue | null } }]` (default
@@ -160,11 +161,11 @@ scratch.version_conflict`, `params: {}`, version-generic detail). Keep parity
   `_lock_chosen_entries` `409 roadmap.choice_not_listed` (UUIDs only, no new error code).
 - **D7** (owner, 2026-12-13, grilling R1 #6a, after consulting Opus): settles Q5/S5 →
   add required `hasScratch: bool` to `RoadmapResponse` across all six `_roadmap()` routes
-  via `RoadmapScratchesRepository.roadmap_ids()` / `.exists()` (explicit `(tenant_id,
-person_id)` filters + owner-only RLS; `RoadmapsRepository` stays tenant-scoped), gated
-  by `can_edit`. Run `list_roadmaps` in `begin_one_snapshot`, and split
-  `roll_back_unchanged` in `roadmap_save._converged` so `session.rollback()` runs before
-  `scratches.delete(version)`, then `can_edit_roadmap` + `roadmap_now`, then
+  via `RoadmapScratchesRepository.roadmap_ids()` / `.exists()` (explicit
+  `(tenant_id, person_id)` filters + owner-only RLS; `RoadmapsRepository` stays
+  tenant-scoped), gated by `can_edit`. Run `list_roadmaps` in `begin_one_snapshot`, and
+  split `roll_back_unchanged` in `roadmap_save._converged` so `session.rollback()` runs
+  before `scratches.delete(version)`, then `can_edit_roadmap` + `roadmap_now`, then
   `session.commit()`.
 
 ## Starting point

@@ -128,7 +128,7 @@ _Post-parity `EPC-026` drafting and snapshot stories opened (2026-12-12):_
   `GET …/scratch` (`200 { scratch: null }` when absent, typed `ApiResponseModel` payload,
   shared reader answering `409 scratch.unreadable` on corrupt/unsupported rows),
   `DELETE …/scratch` (optional `?expectedVersion=<uuid>`, convergent when absent; rolls
-  back an in-flight Save if committed before Save's conditional delete), required
+  back an in-flight writing Save if committed before Save's conditional delete), required
   `PUT …/scratch` `expectedVersion: UUID | null` (plus thin parity shim in
   `ApiRoadmapRepository`), top-level private `newTags` at `SCRATCH_SCHEMA_VERSION = 1`
   (refused on Save via existing `409 roadmap.choice_not_listed`), and caller `hasScratch`

@@ -8,8 +8,8 @@
   draft-vs-published and scratch cues for leads, Admins and Viewers across the editor).
 - **Status**: Active — path, 7-story MVP skeleton, 3 UX prototype passes, deferred
   placeholders and epic-order bypasses accepted (owner, 2026-12-12/13, grilling R1–R3);
-  `STY-183` is `Proposed`, while `STY-184`–`STY-189` and the three UX prototype passes
-  remain to grill
+  `STY-183`–`STY-184` are `Proposed`, while `STY-185`–`STY-189` and the three UX prototype
+  passes remain to grill
 - **Spans**:
   [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
   [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)
@@ -159,6 +159,6 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
   `snapshots-and-publication-ux-analysis` (`STY-188`), and
   `draft-and-scratch-navigation-cues-ux-analysis` (`STY-189`), updating
   [GLOSSARY.md](../../GLOSSARY.md) inline as terminology settles.
-- **Grill each remaining story separately** (`STY-184`–`STY-189`; `STY-183` is `Proposed`)
-  against its `Open questions` (applying `refine-sizing` where a story warrants splitting
-  into smaller PRs).
+- **Grill each remaining story separately** (`STY-185`–`STY-189`; `STY-183`–`STY-184` are
+  `Proposed`) against its `Open questions` (applying `refine-sizing` where a story warrants
+  splitting into smaller PRs).

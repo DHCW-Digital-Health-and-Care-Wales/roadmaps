@@ -34,8 +34,9 @@ _Not acceptance criteria._
 
 - **API (`EPC-026`)**: expose change-set history with `change_summaries` per roadmap
   (and per item, named by `(roadmap_id, item_id)` per `ADR-015` _STY-147 amendments_),
-  plus historical list-name resolution against `snapshot.lists_revision` across v1/v2/v3
-  `'lists'` snapshots (`ADR-015` _Publication_ Option 2).
+  `'publish'`/`'unpublish'` change-set notes (`STY-184` D8) and soft-ended `publications`
+  history, plus historical list-name resolution against `snapshot.lists_revision` across
+  v1/v2/v3 `'lists'` snapshots (`ADR-015` _Publication_ Option 2).
 - **Editor (`EPC-027`)**: side-by-side (and stacked phone) diff comparing shared draft vs
   published snapshot or any two chosen snapshots, plus an item/roadmap change-summary
   timeline readable by all tenant members (`ADR-019` Option 1), with complete English and

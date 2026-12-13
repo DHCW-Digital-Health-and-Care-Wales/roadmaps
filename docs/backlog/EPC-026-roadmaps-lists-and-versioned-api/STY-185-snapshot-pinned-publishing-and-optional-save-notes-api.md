@@ -103,15 +103,16 @@ checks pass
   unreadable payload or unmappable list reference), and should pinning an earlier snapshot
   whose items name a now-retired list entry be allowed as-is (matching `PublicReadService`,
   which still renders retired entries) or flagged during grilling?
-  - (a) Refuse unreadable snapshots with `409` (dedicated
-    `roadmap.snapshot_not_publishable` error code) before opening/signing off the
-    publication so `PublicReadService` can never be pointed at a snapshot that would cause
-    a tenant-wide `500`, and allow earlier snapshots referencing still-stored retired list
-    entries (confirming in `STY-188` grilling whether to show an informational note)
-    (recommended) — explicit, fail-closed domain refusal proved by a public-read test.
-  - (b) Answer `404 request.not_found` for non-publishable snapshots as well (consistent
-    with omitting v1 snapshots in `STY-184` Q3(a)) — simpler error taxonomy if unreadable
-    snapshots are never listed.
+  - (a) Refuse unreadable snapshots with `409 roadmap.snapshot_unreadable` (reusing
+    `STY-184` D7's unified error code rather than adding a second code for the same
+    condition) before opening/signing off the publication so `PublicReadService` can never
+    be pointed at a snapshot that would cause a tenant-wide `500`, and allow earlier
+    snapshots referencing still-stored retired list entries (confirming in `STY-188`
+    grilling whether to show an informational note) (recommended) — explicit, fail-closed
+    domain refusal proved by a public-read test.
+  - (b) Answer `404 request.not_found` for non-publishable snapshots as well — avoids
+    exposing snapshot readability on publish, at the cost of diverging from `STY-184` D7's
+    `409 roadmap.snapshot_unreadable` on `GET …/snapshots/{snapshotId}`.
 - **Q3**: On `POST …/save-and-publish`, when the save converges (writes no new draft
   change set) and publishes the existing latest snapshot under the primary key (`STY-148`),
   should the optional `note` be stored on the `'publish'` change set or only on `'save'`?
@@ -148,6 +149,16 @@ checks pass
   shared draft; expose optional `change_sets.note` on save routes; and wire
   `ApiRoadmapRepository` to pass `latestSnapshotId` in the same PR so full-stack E2E stays
   green while the editor UI transitions.
+- **D2** (owner, 2026-12-13, `STY-184` grilling R1 #1a/#6a/#7a & R2 #1a/#2a, after
+  consulting Opus): aligns `STY-185` with `STY-184` D2, D7 and D8 → `RoadmapResponse`
+  carries `latestSnapshot: { id, revision }`, `publication: { snapshotId, revision,
+publishedAt } | null` and `hasUnpublishedChanges: bool` (dropping flat `published`,
+  `latestSnapshotId`, `publishedSnapshotId` and `publishedRevision`), so
+  `ApiRoadmapRepository` caches `latestSnapshot.id` from list and every write response;
+  refusing an unreadable/non-v2 snapshot on publish reuses `409 roadmap.snapshot_unreadable`
+  (`STY-184` D7) if Q2(a) is chosen; and any `'publish'`/`'unpublish'` change-set notes
+  (if Q1(a) is chosen) store no snapshot and belong to `STY-192` rather than
+  `GET …/snapshots`.
 
 ## Starting point
 

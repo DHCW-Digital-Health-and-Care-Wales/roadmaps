@@ -22,7 +22,7 @@ Usage: scripts/agent/screenshot-baseline.sh <base-rev> <editor|public-site>
 
 Builds and serves <editor|public-site> as it was at <base-rev> from a scratch copy
 with its own dependencies, leaving the checkout untouched. Prints
-"==> Scratch copy: <dir>" once built and "==> Baseline <short-sha> (<app>) at <url>"
+"==> Scratch copy: <dir>" once built and "==> Baseline <short-sha> (<app>) at <url> (pid <pid>)"
 once the preview accepts connections, then serves in the foreground until stopped
 (Ctrl-C or SIGTERM). The editor builds in the data source its environment names:
 prefix VITE_DATA_SOURCE=api for API mode.
@@ -153,7 +153,8 @@ serve_in_copy() {
     kill -0 "$child" 2>/dev/null || child=""
     return "$status"
   }
-  echo "==> Baseline $short ($app) at $url"
+  # Its own PID, for whoever started it in the background to stop it by.
+  echo "==> Baseline $short ($app) at $url (pid $$)"
   wait "$child" || status=$?
   child=""
   return "$status"

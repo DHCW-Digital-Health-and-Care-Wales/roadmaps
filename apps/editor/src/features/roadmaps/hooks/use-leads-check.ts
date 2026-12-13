@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { assignmentKeysFor } from "@/features/assignments/assignment-queries"
 
 import { useRoadmapKeys } from "../roadmap-scope"
+import { JOIN_READ } from "./roadmap-queries"
 
 /** The roadmaps checked again since their reads last agreed, and those being checked. */
 interface Checks {
@@ -66,13 +67,12 @@ export function useLeadsCheck(
       ...last,
       checking: new Set([...last.checking, ...ids]),
     }))
-    // Joining a read under way rather than cancelling it, whose answer may agree.
-    const join = { cancelRefetch: false }
+    // Each joins a read under way rather than cancelling it: its answer may agree.
     void Promise.all([
-      queryClient.invalidateQueries({ queryKey: keys.list() }, join),
+      queryClient.invalidateQueries({ queryKey: keys.list() }, JOIN_READ),
       queryClient.invalidateQueries(
         { queryKey: assignmentKeysFor(tenantSlug) },
-        join,
+        JOIN_READ,
       ),
     ]).then(() => {
       ofTenant((last) => ({

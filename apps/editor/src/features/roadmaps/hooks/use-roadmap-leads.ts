@@ -105,7 +105,7 @@ export function useRoadmapLeads(
     leads,
     loading:
       available &&
-      ((query.isPending && query.fetchStatus === "fetching") ||
+      (query.isLoading ||
         checking ||
         (stale && (listFetching || query.isFetching))),
     problem: problem?.kind === "unauthenticated" ? null : problem,

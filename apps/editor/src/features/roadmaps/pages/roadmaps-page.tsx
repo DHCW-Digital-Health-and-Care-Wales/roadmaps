@@ -39,8 +39,8 @@ const TITLE_ID = "roadmaps-title"
  * mode, "Add a roadmap" is offered only to a member whose role may create roadmaps
  * (STY-129 S4); the API refuses anyone else's write. In API mode each card names its
  * assigned leads, read beside the roadmaps (`useRoadmapsWithLeads`), and Refresh reads
- * both; a failure to read the leads is an alert of its own, unless the roadmaps have
- * one (STY-170 S2, S4).
+ * both; a failure to read the leads is an alert of its own, only where roadmaps are
+ * listed and the roadmaps have none (STY-170 S2, S4).
  */
 export function RoadmapsPage() {
   const { t } = useTranslation()

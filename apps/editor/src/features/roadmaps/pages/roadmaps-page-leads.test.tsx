@@ -14,6 +14,7 @@ import { createTestAssignmentsRepository } from "@/features/assignments/testing/
 import { AppError } from "@/lib/errors"
 import { renderWithProviders } from "@/test/render-with-providers"
 
+import { holdCall } from "../testing/held-call"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 import {
   ADMIN,
@@ -215,15 +216,12 @@ describe("When the two reads disagree about the reader (STY-170 S4, D22)", () =>
   })
 
   it("keeps one check under way when a read settles some of the cards before the other answers", async () => {
-    let release: () => void = () => undefined
-    const held = new Promise<RoadmapAssignments>((resolve) => {
-      release = () => {
-        resolve(leads([YOU], [RHYS]))
-      }
-    })
+    const { held, release } = holdCall(() =>
+      Promise.resolve(leads([YOU], [RHYS])),
+    )
     const { listRoadmaps, listAssignments } = await renderList({
       // Both cards disagree; the roadmaps read again agrees on Pathology results first.
-      answers: [leads([CARYS], [YOU, RHYS]), held],
+      answers: [leads([CARYS], [YOU, RHYS]), held()],
       reread: [APP, { ...RESULTS, canEdit: true, canPublish: true }],
     })
     await waitFor(() => {
@@ -243,16 +241,13 @@ describe("When the two reads disagree about the reader (STY-170 S4, D22)", () =>
   })
 
   it("joins the assignments read under way when another card disagrees meanwhile", async () => {
-    let release: () => void = () => undefined
-    const held = new Promise<RoadmapAssignments>((resolve) => {
-      release = () => {
-        resolve(leads([YOU], [YOU, RHYS]))
-      }
-    })
+    const { held, release } = holdCall(() =>
+      Promise.resolve(leads([YOU], [YOU, RHYS])),
+    )
     const { listRoadmaps, listAssignments } = await renderList({
       // The NHS Wales App disagrees; the roadmaps read again lets the reader edit
       // Pathology results too, which the assignments still to answer will name.
-      answers: [leads([CARYS], [RHYS]), held],
+      answers: [leads([CARYS], [RHYS]), held()],
       reread: [APP, { ...RESULTS, canEdit: true, canPublish: true }],
     })
     await waitFor(() => {
@@ -301,14 +296,11 @@ describe("When the two reads disagree about the reader (STY-170 S4, D22)", () =>
 
 describe("Refreshing and failing (STY-170 S4)", () => {
   it("reads both again with Refresh, busy until both answer", async () => {
-    let release: () => void = () => undefined
-    const held = new Promise<RoadmapAssignments>((resolve) => {
-      release = () => {
-        resolve(leads([YOU, CARYS]))
-      }
-    })
+    const { held, release } = holdCall(() =>
+      Promise.resolve(leads([YOU, CARYS])),
+    )
     const { user, listRoadmaps, listAssignments } = await renderList({
-      answers: [leads([YOU]), held],
+      answers: [leads([YOU]), held()],
     })
     await card("NHS Wales App").findByText("Assigned leads: Alex Lead (you)")
 

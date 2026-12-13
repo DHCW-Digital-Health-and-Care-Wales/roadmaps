@@ -151,7 +151,8 @@ _Synced through: CHO-104 amendment; sections below are authoritative on conflict
   closed). A gate job, _CI result_, needs every other job but deploy, always runs and
   fails when any of them failed or was cancelled; it is the one check `main`'s ruleset
   requires, and `deploy` needs it (with `editor-verify`, for the artifact's name), so a
-  deploy waits on every check. `build/ci-workflow.test.ts` fails when a job is missing from the gate's `needs`.
+  deploy waits on every check. `build/ci-workflow.test.ts` fails when a job is missing
+  from the gate's `needs`.
   Pushes to `main` and manual runs still run every job, and only a push to `main`
   deploys. `verify` and `e2e` above are now `editor-verify` and `editor-e2e`, and
   `deploy` needs `ci-result` and `editor-verify`.

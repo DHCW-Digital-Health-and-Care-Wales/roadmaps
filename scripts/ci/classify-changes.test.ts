@@ -162,6 +162,7 @@ describe("classify-changes.sh", () => {
     ],
     ["a workflow", [".github/workflows/ci.yml"]],
     ["the CI scripts", ["scripts/ci/classify-changes.sh"]],
+    ["the worktree scripts the apps read", ["scripts/worktree/dev-ports.ts"]],
     ["the container scripts", ["scripts/container/verify-image.sh"]],
     [
       "the production image's build",

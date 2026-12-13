@@ -563,11 +563,11 @@ export class FakeApi {
   }
 
   /**
-   * Lists `count` more roadmaps, untitled in Welsh, each led by Carys, as a tenant with
-   * many roadmaps answers (STY-182: more than three shows `Show all`). A read's answer
-   * only: nothing is written.
+   * Lists `count` more roadmaps, untitled in Welsh, each led by Carys and titled `name`
+   * and its number, as a tenant with many roadmaps answers (STY-182: more than three
+   * shows `Show all`). A read's answer only: nothing is written.
    */
-  moreRoadmaps(count: number): void {
+  moreRoadmaps(count: number, name = "Clinical service"): void {
     this.roadmaps = [
       ...this.roadmaps,
       ...Array.from({ length: count }, (_, index) => {
@@ -575,7 +575,7 @@ export class FakeApi {
         return listed({
           id: `c0ffee00-0000-4000-8000-${number.padStart(12, "9")}`,
           slug: `service-${number}`,
-          title: { en: `Clinical service ${number}`, cy: null },
+          title: { en: `${name} ${number}`, cy: null },
         })
       }),
     ]

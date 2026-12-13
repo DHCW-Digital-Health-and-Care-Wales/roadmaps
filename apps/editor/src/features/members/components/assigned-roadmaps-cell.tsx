@@ -58,7 +58,8 @@ export function AssignedRoadmapsCell({
       const more = roadmaps.length > SHOWN
       const shown = more && !expanded ? roadmaps.slice(0, SHOWN) : roadmaps
       return (
-        <div className="flex flex-col items-start gap-1.5">
+        // A title of one long word wraps rather than widen a phone card.
+        <div className="flex min-w-0 flex-col items-start gap-1.5 wrap-anywhere">
           <ul className="flex flex-col gap-1.5">
             {shown.map((roadmap) => (
               <li key={roadmap.id}>

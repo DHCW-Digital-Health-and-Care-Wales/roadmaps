@@ -80,7 +80,8 @@ test("a phone reaches Members from its navigation drawer, listing an Admin's car
 }) => {
   api.signIn(BETHAN)
   api.addUnassignedLead()
-  api.moreRoadmaps(3)
+  // One unbroken word wider than a card, as a compound product name can be.
+  api.moreRoadmaps(3, "NationalLaboratoryInformationManagementSystem")
   await useLanguage(page, "cy")
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto("./#/dhcw/")
@@ -107,7 +108,9 @@ test("a phone reaches Members from its navigation drawer, listing an Admin's car
     })
     .click()
   await expect(
-    cards.getByRole("link", { name: "Clinical service 3" }),
+    cards.getByRole("link", {
+      name: "NationalLaboratoryInformationManagementSystem 3",
+    }),
   ).toBeVisible()
   expect(await scrollsSideways(page)).toBe(false)
 })

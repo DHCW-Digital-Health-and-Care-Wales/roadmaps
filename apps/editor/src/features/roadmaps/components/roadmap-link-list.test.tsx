@@ -1,17 +1,11 @@
-import {
-  createMemoryHistory,
-  createRootRoute,
-  createRouter,
-  RouterProvider,
-} from "@tanstack/react-router"
-import { act, screen } from "@testing-library/react"
+import { screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { useState } from "react"
 import { describe, expect, it } from "vitest"
 
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import type { Language } from "@/i18n"
-import { renderWithI18n } from "@/test/render-with-i18n"
+import { renderInScope } from "@/test/render-with-providers"
 
 import { tenantLinks } from "../navigation/workspace-links"
 import { RoadmapLinkList } from "./roadmap-link-list"
@@ -47,12 +41,7 @@ async function renderList(count: number, language: Language = "en") {
       />
     )
   }
-  const router = createRouter({
-    routeTree: createRootRoute({ component: List }),
-    history: createMemoryHistory({ initialEntries: ["/"] }),
-  })
-  await act(() => router.load())
-  renderWithI18n(<RouterProvider router={router} />, { language })
+  await renderInScope(<List />, { language })
   return { user: userEvent.setup() }
 }
 

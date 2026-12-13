@@ -130,6 +130,7 @@ work in the live tree, a Won't do epic included, is indexed in
 | [CHO-099](chores/CHO-099-reap-stops-idle-databases-and-reclaims-idle-slots.md)                                                      | Reap stops idle worktree databases after 6h (keeping volumes and slots) and reclaims 3d+ idle slots without deleting worktrees, with fast slot re-allocation on resume    | Done     |
 | [CHO-100](chores/CHO-100-assembled-ux-prototype-pages-stay-compact.md)                                                              | Assembled `ux-prototypes` frames pages deduplicate repeated SVGs and data-URI images and stay compact under Prettier                                                      | Done     |
 | [CHO-102](chores/CHO-102-reduce-agent-reading-context-overhead.md)                                                                  | Agents load binding rules and settled designs without reading full ADR and analysis histories                                                                             | Done     |
+| [CHO-103](chores/CHO-103-screenshot-capture-specs-run-through-one-helper.md)                                                        | Screenshot capture specs run through one helper                                                                                                                           | Done     |
 
 ## Defects
 

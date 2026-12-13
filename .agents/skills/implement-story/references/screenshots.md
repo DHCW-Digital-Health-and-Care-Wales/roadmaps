@@ -10,43 +10,25 @@ account, token or spreadsheet.
 
 ## Capture
 
-Use headless Playwright (Chromium is installed in `~/.cache/ms-playwright`)
-against `pnpm editor:dev` (`cp apps/editor/.env.example apps/editor/.env.local` first if it is missing), or
-read `.agents/skills/playwright-cli/SKILL.md`. Fake Google with `page.route`: serve a stub for
-`https://accounts.google.com/gsi/client` and fulfil
-`https://sheets.googleapis.com/**`, reusing `FakeGis` and `FakeSheets` from
-`apps/editor/tests/e2e/fixtures/` directly. Do not use `apps/editor/tests/e2e/fixtures/test.ts` against
-the dev server: its hermetic guard rejects Vite's HMR WebSocket. StrictMode in
-dev aborts and repeats the first fetch, consuming a queued Sheets reply, so
-route Sheets yourself or capture against `pnpm editor:build && pnpm editor:preview`. An
-API-mode screen needs no Google: build and serve it as `apps/editor/playwright.api.config.ts`'s
-`webServer` command does, with its `--outDir` in your scratch directory and
-`--port <free port> --strictPort`, and fake the API with `FakeApi`
-(`apps/editor/tests/e2e/api/fixtures/fake-api.ts`, `install(context)`) or your own
-`page.route` of `**/api/v1/**`. Keep
-capture scripts in a scratch directory, not in the repository, unless they are
-proper E2E tests. A scratch Playwright spec that imports the repository's
-fixtures loads only once that directory holds a `package.json` of
-`{"type":"module"}` and a `node_modules` symlink to the checkout's. Give every
-scratch spec `actionTimeout: 5_000` (in its config's `use`, or `test.use`):
-without it, a locator that matches nothing (a Welsh capture looking for an
-English name) waits out the whole test timeout. Bound a run with
-`timeout -s INT <seconds>` and its output in a log file: interrupted, Playwright
-reports the test and the locator it was waiting on, where a killed run or a
-`tail` pipe shows nothing. Set `reducedMotion: "reduce"` in the config's
-`use`, or a dialog or menu is captured part-way through fading in. For a dark
-capture, call `useTheme(page, "dark")` from `apps/editor/tests/e2e/fixtures/look.ts` before
-navigating: the app is light until the user chooses dark (ADR-005), so
-`colorScheme: "dark"` alone captures the light theme.
+Run each capture with `scripts/agent/screenshot-capture.sh <target> <before|after>
+<spec> --record <record-id>`, its spec a throwaway file in a scratch directory outside
+the repository, unless it is a proper E2E test. The helper builds the target
+(`editor-api`, `editor-sheets` or `public-site`) from the current checkout into its own
+scratch directory and serves it on a free port, or runs against `--url`, then runs the
+spec under Playwright with the settings a capture needs, and removes what it made; its
+`--help` gives the fixture `test` and fakes each target's spec imports. One spec serves
+both phases: it reads `PHASE` and `SHOTS` from `process.env` and saves each capture to
+`` `${SHOTS}/<name>-${PHASE}.png` ``. When it fails, read the log it names: an
+interrupted run reports the test and the locator it was waiting on. For a dark capture,
+call `useTheme(page, "dark")` from `./e2e/fixtures/look` before navigating: the app is
+light until the user chooses dark (ADR-005), so `colorScheme: "dark"` alone captures
+the light theme.
 
 Cover desktop (1280 px) and phone (375 px), light and dark mode where relevant,
 in English, and in Welsh (`cy`) only when the record or the owner asks for it.
-For `apps/public-site/`, build and preview the fixture data instead
-(`ROADMAPS_DATA=e2e/fixtures/roadmaps.json pnpm site:build && pnpm site:preview --port <free port> --strictPort`,
-served under `/product-roadmaps/`); no Google fakes are needed.
-Save every capture, in an orchestrated run too, under
+`--record` saves every capture, in an orchestrated run too, under
 `.artifacts/screenshots/<record-id>/` at the root of your checkout
-(git-ignored) with descriptive names, e.g.
+(git-ignored); give each a descriptive name, e.g.
 `s1-roadmaps-desktop-dark-en-after.png`.
 
 ## Before and after
@@ -64,8 +46,10 @@ checkout merely to obtain a baseline: serve the base revision with
 `./scripts/agent/screenshot-baseline.sh <base> <editor|public-site>` (`--help`
 for its options), which builds it from a scratch copy with its own dependencies
 and the checkout's `apps/editor/.env*.local`, prints its URL once it accepts
-connections, serves until stopped and then removes the copy. Run it in the
-background and stop it by its PID once the captures are taken.
+connections, serves until stopped and then removes the copy; an API-mode editor
+needs `VITE_DATA_SOURCE=api` on its command. Run it in the background, run the
+`before` phase against its URL with `--url`, and stop it by its PID once the
+captures are taken.
 
 After the review fixes, capture the matching after states with comparable
 viewport, data and navigation. Publish every pair and every new capture in the

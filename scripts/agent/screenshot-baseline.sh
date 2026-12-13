@@ -101,26 +101,12 @@ sha=$(git -C "$ROOT" rev-parse --verify --quiet --end-of-options "$rev^{commit}"
 }
 short=$(git -C "$ROOT" rev-parse --short "$sha")
 
-# The scratch directory is cleaned up on exit only once this script has made it or begun
-# to fill it, so a directory refused below is never touched. What the script made is
-# removed from the topmost directory it created ($made); a --dir that already existed
-# (empty) is emptied, not removed.
-populated=false
-dir_existed=false
-made=""
+# shellcheck source=scripts/agent/lib/scratch.sh
+source "$ROOT/scripts/agent/lib/scratch.sh"
+
 child=""
 
-# Stops a process and its descendants, by PID, children first collected.
-stop_tree() {
-  local pid=$1 kid
-  for kid in $(pgrep -P "$pid" 2>/dev/null || true); do
-    stop_tree "$kid"
-  done
-  kill -TERM "$pid" 2>/dev/null || true
-}
-
-# Removes only what the script made. rm -rf never descends through a symlink, and only
-# unlinks the files the install hard-linked from pnpm's store.
+# Stops the preview and removes only what the script made (lib/scratch.sh).
 cleanup() {
   local status=$?
   trap - EXIT INT TERM
@@ -128,14 +114,10 @@ cleanup() {
     stop_tree "$child"
     wait "$child" 2>/dev/null || true
   fi
-  if [ "$populated" = true ]; then
-    if [ "$keep" = true ]; then
-      echo "==> Kept the scratch copy: $dir"
-    elif [ -n "$made" ]; then
-      rm -rf -- "$made"
-    else
-      find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
-    fi
+  if [ "$keep" = true ] && [ "$scratch_populated" = true ]; then
+    echo "==> Kept the scratch copy: $scratch_dir"
+  else
+    remove_scratch
   fi
   exit "$status"
 }
@@ -143,61 +125,9 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-# Prints the physical path $1 names, creating nothing: its deepest existing directory
-# resolved, then the rest as given. Fails on a . or .. in that rest, which mkdir -p would
-# resolve through the directories it had just made.
-planned_path() {
-  local path=$1 rest=""
-  [[ "$path" = /* ]] || path="$PWD/$path"
-  while [ ! -d "$path" ]; do
-    case "$(basename "$path")" in . | ..) return 1 ;; esac
-    rest="/$(basename "$path")$rest"
-    path=$(dirname "$path")
-  done
-  printf '%s%s\n' "$(cd "$path" && pwd -P)" "$rest"
-}
-
-# Inside the checkout, the copy would show in its status and could pick up its config.
-outside_checkout() {
-  case "$1/" in
-    // | "$ROOT"/*) return 1 ;;
-  esac
-}
-
-if [ -n "$dir" ]; then
-  if [ -e "$dir" ] || [ -L "$dir" ]; then
-    [ -d "$dir" ] && [ ! -L "$dir" ] || die_usage "--dir is not a directory: $dir"
-    # Fails closed: a listing that errors (unreadable, or a name ls could misread) is
-    # never taken for an empty directory.
-    entries=$(ls -A -- "$dir" 2>/dev/null) || die_usage "--dir cannot be listed: $dir"
-    [ -z "$entries" ] || die_usage "--dir is not empty: $dir"
-    dir_existed=true
-  fi
-  # Checked before anything is made, so a refused --dir leaves no directory behind.
-  planned=$(planned_path "$dir") || die_usage "--dir has . or .. below a directory still to be made: $dir"
-  outside_checkout "$planned" || die_usage "--dir must be outside the checkout: $planned"
-  if [ "$dir_existed" = false ]; then
-    # The topmost missing directory, made with a plain mkdir, which fails on one that
-    # appeared meanwhile, so cleanup never removes a directory it did not make.
-    made=$planned
-    while [ ! -d "$(dirname "$made")" ]; do
-      made=$(dirname "$made")
-    done
-    mkdir -- "$made"
-    populated=true
-    mkdir -p -- "$planned"
-  fi
-  dir=$planned
-else
-  dir=$(mktemp -d "${TMPDIR:-/tmp}/baseline-$short-XXXXXX")
-  dir=$(cd "$dir" && pwd -P)
-  outside_checkout "$dir" || {
-    rmdir -- "$dir"
-    die_usage "TMPDIR must be outside the checkout, or pass --dir: $dir"
-  }
-  made=$dir
-fi
-populated=true
+[ -z "$dir" ] || plan_scratch "$dir"
+make_scratch "baseline-$short"
+dir=$scratch_dir
 
 # Runs a command in the copy as a background child, so a signal's trap stops it at once.
 run_in_copy() {
@@ -207,12 +137,6 @@ run_in_copy() {
   wait "$child" || status=$?
   child=""
   return "$status"
-}
-
-# Whether something accepts connections on localhost's $1 (bash's /dev/tcp, which tries
-# each address localhost resolves to).
-port_open() {
-  { : <>"/dev/tcp/localhost/$1"; } 2>/dev/null
 }
 
 # Serves the preview, "$@", in the copy as a background child; prints "$url" once it
@@ -281,9 +205,7 @@ fi
 # build leave nothing time to take it.
 pick_port() {
   [ -z "$port" ] || return 0
-  port=$(node -e 'const s = require("node:net").createServer()
-s.listen(0, "127.0.0.1", () => { console.log(s.address().port); s.close() })')
-  [[ "$port" =~ ^[0-9]+$ ]] || {
+  port=$(free_port) || {
     echo "screenshot-baseline: could not pick a free port" >&2
     exit 1
   }

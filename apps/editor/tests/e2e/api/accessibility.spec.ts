@@ -43,6 +43,42 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme, { menuOpen: true })
     })
 
+    test("the roadmap list to a Product Lead, every roadmap with theirs tagged, then only theirs (STY-196)", async ({
+      page,
+      api,
+    }) => {
+      api.signIn()
+      api.readOnly("national-data-resource")
+      await page.goto("./#/dhcw/")
+      const main = page.getByRole("main")
+      await expect(
+        main.getByText("Assigned to you", { exact: true }),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+
+      await main.getByRole("button", { name: "Assigned to you (1)" }).click()
+      await expect(
+        main.getByText("Showing 1 roadmap assigned to you"),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+    })
+
+    test("the roadmap list's Assigned to you, to a Product Lead assigned none (STY-196)", async ({
+      page,
+      api,
+    }) => {
+      api.signIn()
+      api.readOnly("national-data-resource")
+      api.readOnly("nhs-wales-app")
+      await page.goto("./#/dhcw/")
+      const main = page.getByRole("main")
+      await main.getByRole("button", { name: "Assigned to you (0)" }).click()
+      await expect(
+        main.getByText("No roadmaps assigned to you yet"),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+    })
+
     test("the families page, read-only to a Product Lead (STY-133)", async ({
       page,
       api,

@@ -179,7 +179,7 @@ roadmaps"` (and Welsh equivalents) across both API and Google Sheets mode (no mo
   add `"div"` to `RoadmapsErrorState`'s `titleAs` instead of `"h4"` (since `AlertTitle`
   styles headings at `text-heading-m`, larger than `<h3>Assigned roadmaps</h3>`); pass
   `membership` explicitly to `<MembershipRoadmaps>` for `EPC-030` readiness.
-- **D23** (owner, 2026-12-13, sizing split): [STY-196](STY-196-find-assigned-roadmaps-on-the-roadmap-list.md)
+- **D23** (owner, 2026-12-13, sizing split): [STY-196](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-196-find-assigned-roadmaps-on-the-roadmap-list.md)
   takes S1, S3, S5, S8 and S10, including D21's shared list failure copy.
   [STY-197](STY-197-see-assigned-roadmaps-on-account.md) takes S6 and S7 independently.
   Each covers its own S9 states. Keep S2, S4 and the combined S9 here after both.

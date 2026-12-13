@@ -19,7 +19,7 @@ test("a failed load can be retried", async ({ page, sheets }) => {
   await connect(page)
 
   const panel = page.getByRole("alert").filter({
-    hasText: "Couldn't load your roadmaps",
+    hasText: "Couldn't load the roadmaps",
   })
   await fastForwardUntilVisible(page, panel)
   await expect(panel).toContainText("Something went wrong. Please try again.")

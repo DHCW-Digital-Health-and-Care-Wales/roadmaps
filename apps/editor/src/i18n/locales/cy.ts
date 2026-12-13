@@ -770,6 +770,7 @@ export const cy = {
   },
   roadmaps: {
     title: "Eich mapiau trywydd",
+    titleApi: "Mapiau trywydd",
     refresh: "Adnewyddu",
     more: "Mwy",
     editDetails: "Golygu manylion y cynnyrch",
@@ -895,6 +896,32 @@ export const cy = {
       updated: "Diweddarwyd {{date}}",
     },
     notPublished: "Heb ei gyhoeddi",
+    assignedToYou: "Neilltuwyd i chi",
+    listView: {
+      label: "Golwg mapiau trywydd",
+      all: "Pob map trywydd ({{total, number}})",
+      assigned: "Neilltuwyd i chi ({{total, number}})",
+    },
+    assigned: {
+      // As `roadmaps.count`: "dau" (2) softens "map" to "fap", larger counts take "o".
+      count_zero: "Yn dangos dim mapiau trywydd a neilltuwyd i chi",
+      count_one: "Yn dangos {{count, number}} map trywydd a neilltuwyd i chi",
+      count_two: "Yn dangos {{count, number}} fap trywydd a neilltuwyd i chi",
+      count_few: "Yn dangos {{count, number}} map trywydd a neilltuwyd i chi",
+      count_many: "Yn dangos {{count, number}} map trywydd a neilltuwyd i chi",
+      count_other:
+        "Yn dangos {{count, number}} o fapiau trywydd a neilltuwyd i chi",
+      countWithUnpublished:
+        '$t(roadmaps.assigned.count, {"count": {{total}} }), $t(roadmaps.unpublishedCount, {"count": {{unpublished}} })',
+      empty: {
+        title: "Does dim mapiau trywydd wedi'u neilltuo i chi eto",
+        description:
+          "Gofynnwch i arweinydd penodedig neu weinyddwr eich ychwanegu at fap trywydd.",
+        descriptionAdd:
+          "Ychwanegwch fap trywydd, neu gofynnwch i arweinydd penodedig neu weinyddwr eich ychwanegu at un.",
+        showAll: "Dangos pob map trywydd",
+      },
+    },
     notPublishedNote:
       "Dydy'r wefan gyhoeddus ddim yn dangos y map trywydd hwn.",
     readOnly:
@@ -997,8 +1024,8 @@ export const cy = {
       title: "Dim mapiau trywydd eto",
       description: "Bydd mapiau trywydd yn ymddangos yma ar ôl eu hychwanegu.",
     },
-    loadFailed: "Doedd dim modd llwytho eich mapiau trywydd",
-    refreshFailed: "Doedd dim modd adnewyddu eich mapiau trywydd",
+    loadFailed: "Doedd dim modd llwytho'r mapiau trywydd",
+    refreshFailed: "Doedd dim modd adnewyddu'r mapiau trywydd",
     notAvailableTitle: "Ddim ar gael eto",
     expired: {
       title: "Mae eich sesiwn wedi dod i ben",

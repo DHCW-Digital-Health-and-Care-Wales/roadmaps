@@ -442,7 +442,7 @@ for (const theme of THEMES) {
 
       await hold.getByRole("button", { name: "Refresh" }).click()
       await expect(
-        hold.getByText("Couldn't refresh your roadmaps"),
+        hold.getByText("Couldn't refresh the roadmaps"),
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
     })

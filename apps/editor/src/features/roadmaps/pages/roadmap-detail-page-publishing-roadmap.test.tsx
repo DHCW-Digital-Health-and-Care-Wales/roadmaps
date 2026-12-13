@@ -424,7 +424,7 @@ describe("publishing or unpublishing a roadmap (STY-035)", () => {
     // The data source still can't be read.
     await user.click(within(hold).getByRole("button", { name: "Refresh" }))
     expect(
-      await within(hold).findByText("Couldn't refresh your roadmaps"),
+      await within(hold).findByText("Couldn't refresh the roadmaps"),
     ).toBeVisible()
   })
 

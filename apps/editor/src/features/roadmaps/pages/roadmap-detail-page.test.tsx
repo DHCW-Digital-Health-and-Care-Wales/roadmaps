@@ -115,7 +115,7 @@ describe("RoadmapDetailPage", () => {
     expect(
       within(alert).getByRole("heading", {
         level: 1,
-        name: "Couldn't load your roadmaps",
+        name: "Couldn't load the roadmaps",
       }),
     ).toBeInTheDocument()
     expect(alert).toHaveTextContent(
@@ -177,7 +177,7 @@ describe("RoadmapDetailPage", () => {
         main().getByRole("heading", { level: 1, name: "Product A roadmap" }),
       ).toBeInTheDocument()
       expect(main().getByRole("alert")).toHaveTextContent(
-        "Couldn't refresh your roadmaps",
+        "Couldn't refresh the roadmaps",
       )
     })
 
@@ -197,7 +197,7 @@ describe("RoadmapDetailPage", () => {
       expect(
         main().getByRole("heading", {
           level: 1,
-          name: "Couldn't load your roadmaps",
+          name: "Couldn't load the roadmaps",
         }),
       ).toBeInTheDocument()
     })

@@ -472,7 +472,7 @@ describe("Moving an item (STY-031)", () => {
       }),
     )
     expect(
-      await main().findByText("Couldn't refresh your roadmaps"),
+      await main().findByText("Couldn't refresh the roadmaps"),
     ).toBeInTheDocument()
     const review = await openConflictReview(user)
     expect(

@@ -299,7 +299,7 @@ describe("RoadmapsPage", () => {
     })
 
     const alert = await main().findByRole("alert")
-    expect(alert).toHaveTextContent("Couldn't load your roadmaps")
+    expect(alert).toHaveTextContent("Couldn't load the roadmaps")
     expect(alert).toHaveTextContent(
       "You don't have access to this spreadsheet. Ask the spreadsheet owner for access.",
     )
@@ -311,13 +311,13 @@ describe("RoadmapsPage", () => {
   it.each([
     [
       "en",
-      "Couldn't load your roadmaps",
+      "Couldn't load the roadmaps",
       "The list of roadmaps in the spreadsheet isn't in the expected format. Ask the spreadsheet owner to check it.",
       "Retry",
     ],
     [
       "cy",
-      "Doedd dim modd llwytho eich mapiau trywydd",
+      "Doedd dim modd llwytho'r mapiau trywydd",
       "Nid yw'r rhestr o fapiau trywydd yn y daenlen yn y fformat disgwyliedig. Gofynnwch i berchennog y daenlen ei gwirio.",
       "Ceisio eto",
     ],
@@ -383,7 +383,7 @@ describe("RoadmapsPage", () => {
     await user.click(main().getByRole("button", { name: "Refresh" }))
 
     const alert = await main().findByRole("alert")
-    expect(alert).toHaveTextContent("Couldn't refresh your roadmaps")
+    expect(alert).toHaveTextContent("Couldn't refresh the roadmaps")
     expect(alert).toHaveTextContent(
       "Too many requests right now. Wait a moment and try again.",
     )

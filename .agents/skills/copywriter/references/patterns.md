@@ -65,8 +65,8 @@ and sends them to an admin, who can change it.
 only when the second is the action.
 
 ```
-roadmaps.loadFailed     Couldn't load your roadmaps
-roadmaps.refreshFailed  Couldn't refresh your roadmaps
+roadmaps.loadFailed     Couldn't load the roadmaps
+roadmaps.refreshFailed  Couldn't refresh the roadmaps
 errors.network          Couldn't connect. Check your internet connection and try again.
 errors.rate-limited     Too many requests right now. Wait a moment and try again.
 errors.unknown          Something went wrong. Please try again.

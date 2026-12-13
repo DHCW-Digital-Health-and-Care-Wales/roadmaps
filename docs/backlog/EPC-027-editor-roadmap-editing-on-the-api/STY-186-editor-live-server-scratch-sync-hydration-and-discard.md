@@ -162,7 +162,7 @@ and this story settle)
     this store cleanly without altering Sheets mode.
   - `apps/editor/src/features/roadmaps/editing/pending-changes-provider.tsx` runs
     `useLeaveWarning` (`beforeunload`) and `DisconnectQuestionContext`
-    (`DisconnectQuestion` in `editing/disconnect-question.tsx:74`) whenever
+    (`DisconnectQuestion` in `editing/disconnect-question.tsx:70`) whenever
     `registry.changedRoadmapCount() > 0`, and `reconcileOnRead` drops edits that the
     shared draft already holds on query refetch.
   - `apps/editor/src/infrastructure/roadmaps-api/roadmap-scratch.ts` maps

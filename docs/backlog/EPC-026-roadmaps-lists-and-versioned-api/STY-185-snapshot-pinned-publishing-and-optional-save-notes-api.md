@@ -55,10 +55,10 @@ draft)
 `Idempotency-Key`
 **When** `X` is unknown, belongs to another roadmap or tenant, or is a `'lists'` snapshot
 **Then** the API writes nothing and answers `404 request.not_found`; any snapshot that
-fails the shared `PublicReadService` v2 parser (`schema_version != 2` or unreadable
-payload, so a pinned snapshot can never trigger a tenant-wide `500` on
-`GET /api/v1/public/{tenantSlug}/roadmaps`) is refused per Q2, proved with a public-read
-test
+fails the shared `PublicReadService` v2 parser and public-read mapping (`schema_version
+!= 2`, unreadable payload or unmappable list reference, so a pinned snapshot can never
+trigger a tenant-wide `500` on `GET /api/v1/public/{tenantSlug}/roadmaps`) is refused per
+Q2, proved with a public-read test
 **And** publishing the `snapshotId` already pinned by the active publication rolls back
 with no change set and answers `200 OK` (convergent no-op, `ADR-015` _STY-130 and STY-132
 amendments_), so a no-op's `Idempotency-Key` is not persisted and is judged afresh on a
@@ -99,11 +99,16 @@ checks pass
   - (b) Keep `note` on `POST …/save` and `POST …/save-and-publish` only — slightly smaller
     surface until publication history UI (`STY-192`) displays publish/unpublish notes.
 - **Q2**: How should `POST …/publish` refuse a snapshot of the roadmap that fails the
-  shared `PublicReadService` v2 parser (`schema_version != 2` or unreadable payload)?
-  - (a) Refuse with `409` (dedicated `roadmap.snapshot_not_publishable` error code) before
-    opening/signing off the publication so `PublicReadService` can never be pointed at a
-    snapshot that would cause a tenant-wide `500` (recommended) — explicit, fail-closed
-    domain refusal proved by a public-read test.
+  shared `PublicReadService` v2 parser and public-read mapping (`schema_version != 2`,
+  unreadable payload or unmappable list reference), and should pinning an earlier snapshot
+  whose items name a now-retired list entry be allowed as-is (matching `PublicReadService`,
+  which still renders retired entries) or flagged during grilling?
+  - (a) Refuse unreadable snapshots with `409` (dedicated
+    `roadmap.snapshot_not_publishable` error code) before opening/signing off the
+    publication so `PublicReadService` can never be pointed at a snapshot that would cause
+    a tenant-wide `500`, and allow earlier snapshots referencing still-stored retired list
+    entries (confirming in `STY-188` grilling whether to show an informational note)
+    (recommended) — explicit, fail-closed domain refusal proved by a public-read test.
   - (b) Answer `404 request.not_found` for non-publishable snapshots as well (consistent
     with omitting v1 snapshots in `STY-184` Q3(a)) — simpler error taxonomy if unreadable
     snapshots are never listed.
@@ -128,9 +133,10 @@ checks pass
 - **Q5**: Should `POST …/publish` tolerate a bodyless call for one transition release
   during rolling deploys (for editor tabs opened before `STY-185` ships)?
   - (a) Accept an omitted/empty body for one transition release (resolving the latest
-    valid v2 snapshot, as today) alongside `{ snapshotId }`, then require `{ snapshotId }`
-    unconditionally once `STY-188` ships (recommended) — prevents `422` on already-open
-    editor tabs during deploy.
+    snapshot, as today, and refusing it per Q2 if it fails the shared public-read mapping)
+    alongside `{ snapshotId }`, then require `{ snapshotId }` unconditionally via a
+    recorded follow-on cleanup chore once `STY-188` ships (recommended) — prevents `422`
+    on already-open editor tabs during deploy.
   - (b) Require `{ snapshotId }` immediately in `STY-185` — removes the legacy path in one
     PR, accepting `422` on stale tabs opened before deploy until refreshed.
 

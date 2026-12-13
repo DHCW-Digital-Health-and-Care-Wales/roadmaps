@@ -63,7 +63,8 @@
 Land the three `EPC-026` backend stories first (`STY-183`–`STY-185`, keeping
 `ApiRoadmapRepository` and full-stack E2E green at every step), while running three linked
 `ux-prototypes` passes sharing one sample world
-(`docs/analysis/roadmap-drafting-and-publishing-ux-sample-world.md`) as prerequisites for
+(`docs/analysis/roadmap-drafting-and-publishing-ux-sample-world.md`, created by the first
+pass) as prerequisites for
 the `EPC-027` UI stories (`STY-186`–`STY-189`). Google Sheets mode stays unaffected
 throughout. Update [GLOSSARY.md](../../GLOSSARY.md) inline as each UX prototype and story
 settles (marking unshipped behaviour `_(planned)_` or `_(API only)_` until delivered;

@@ -1,0 +1,175 @@
+# STY-186: Editor live server scratch — hydration, auto-sync, stale-tab recovery and discard
+
+- **Status**: Needs grilling — wires API-mode private server scratch with auto-sync,
+  reload hydration, stale-tab conflict recovery, explicit discard and unsynced-only leave warnings
+- **Type**: Feature
+- **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs
+- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
+- **Depends on**: STY-183 (hard), STY-181 (hard, Done), STY-168 (Done),
+  `scratch-and-draft-save-ux-analysis` (UX prototype prerequisite)
+- **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-012, ADR-015 §Editing, §STY-143 to
+  STY-150 amendments, §STY-166 amendments; ADR-018 §The editor; ADR-019 §What members and
+  assigned leads may do
+- **Suggested model**: Opus — async background sync queue with version preconditions,
+  hydration/reconciliation over shared draft, multi-tab conflict and access-loss recovery
+- **Delivered**: _(PR link in merge history)_
+
+## Summary
+
+Separates local in-tab edits from the signed-in editor's private server scratch in API
+mode while leaving Google Sheets mode untouched. Opening an editable roadmap hydrates any
+existing server scratch over the shared draft so work survives closing a laptop or
+switching devices. Every confirmed edit syncs quietly in the background to the server
+scratch (carrying newly typed tag names privately without touching tenant tags), with a
+calm sync indicator, retry on failure, stale second-tab conflict recovery, explicit
+"Discard my scratch", unsynced-only tab-close/sign-out warnings, and mid-edit access-loss
+recovery.
+
+## Scope
+
+Dedicated API-mode scratch port under `apps/editor/src/domain/` and adapter under
+`apps/editor/src/infrastructure/roadmaps-api/` (leaving Sheets-shared `RoadmapRepository`
+untouched), API-mode scratch hydration and background sync controller under
+`apps/editor/src/features/roadmaps/editing/`, leave/sign-out warning split in
+`PendingChangesProvider`, English and Welsh copy catalogues (`en.ts`, `cy.ts`),
+`docs/GLOSSARY.md` updates settled during prototyping/grilling, and component plus
+full-stack E2E tests. No decoupling of Save from Publish yet (`STY-187`).
+
+## Acceptance criteria
+
+### S1: Opening an editable roadmap in API mode hydrates the caller's existing server scratch
+
+**Given** an assigned Product Lead or Tenant Admin who previously synced private edits to
+a roadmap's server scratch, closed the tab (or signed in on another device) and reopened
+that roadmap
+**When** the roadmap and its items load in API mode
+**Then** the editor reads `GET …/scratch`, overlays the caller's saved scratch (roadmap
+fields, item edits, new items, placement orders, removals and private pending tag names)
+onto the shared draft with the same visual change markers as local edits
+**And** a Viewer or unassigned Product Lead (`!roadmap.canEdit`) never requests
+`GET …/scratch`, and Google Sheets mode stays completely unchanged
+
+### S2: Confirmed edits sync automatically to the private server scratch with quiet status and retry
+
+**Given** an authorised editor on an active roadmap in API mode
+**When** they confirm an edit (item form Done, Quick add, Move, Reorder, Remove or Product
+details Done)
+**Then** the edit appears immediately in the UI and queues a serialised `PUT …/scratch`
+carrying `expectedVersion` (sending any newly typed tag names privately in the scratch
+payload rather than calling `POST /tags`)
+**And** a quiet status indicator reflects syncing, saved privately, or sync failed (with
+an accessible Retry action and local edits preserved if the network or session fails;
+expired session `401` preserves local edits and resumes after signing in again)
+
+### S3: A stale second tab or device is refused cleanly and recovers by refreshing
+
+**Given** the same editor has one roadmap open in Tab A and Tab B, and Tab A syncs a newer
+scratch version
+**When** Tab B attempts a background `PUT …/scratch` with its older `expectedVersion` and
+receives `409 scratch.version_conflict`
+**Then** Tab B stops auto-syncing over Tab A's scratch, displays a clear non-destructive
+notice explaining that newer private edits exist from another tab or device, and offers an
+explicit action to refresh and load the latest server scratch (settled in Q2)
+
+### S4: Discarding the scratch deletes it on the server, and leave/sign-out warns only on unsynced local edits
+
+**Given** an editor with synced private scratch edits on a roadmap in API mode
+**When** they confirm "Discard" (or close the tab / sign out)
+**Then** confirming Discard calls `DELETE …/scratch`, clears both local and server
+scratch state cleanly, and announces the outcome accessibly
+**And** closing the tab (`beforeunload`) or signing out (`SignOutQuestion`) warns **only**
+while local edits are still in flight or failed to sync — once synced to the server
+scratch, closing the tab or signing out proceeds without claiming edits will be lost (while
+Google Sheets mode keeps its existing leave and Disconnect warnings unchanged)
+
+### S5: Mid-edit access loss during scratch sync or discard recovers calmly (`STY-181`)
+
+**Given** an assigned Product Lead whose assignment or edit role is ended in another
+session while they are editing
+**When** a background `PUT …/scratch` or `DELETE …/scratch` receives `403 authz.forbidden`
+(or `404` on retirement)
+**Then** background sync halts immediately, the editor refetches the roadmap and
+assignments queries, transitions the page calmly to its read-only state (or not-found on
+retirement) and explains in English and Welsh why the edits could not be synced, without
+an infinite retry loop or raw error code
+
+### S6: Loading, error, empty, accessibility, Welsh and glossary states hold
+
+**Given** initial scratch-load failure, sync failure, stale-tab conflict, empty scratch,
+Welsh (`cy`) locale and desktop/phone viewports
+**When** rendered and exercised in component and full-stack E2E tests
+**Then** every state uses DHCW tokens, manages keyboard focus accessibly with zero axe
+violations and complete English/Welsh copy, and `docs/GLOSSARY.md` reflects the settled
+`Scratch` / `Pending edit` terminology (updated as `scratch-and-draft-save-ux-analysis`
+and this story settle)
+
+## Open questions
+
+- **Q1**: Exact placement, wording and visual presentation of the quiet sync status,
+  retry affordance, stale-tab notice and Discard confirmation on `RoadmapDetailPage` — to
+  be settled by `scratch-and-draft-save-ux-analysis` before this story moves to
+  `Proposed`.
+- **Q2**: When Tab B hits `409 scratch.version_conflict` (a newer scratch exists from Tab
+  A or another device), should Tab B offer only "Load latest scratch" (dropping Tab B's
+  unsynced delta) or also "Overwrite with this tab's edits"?
+  - (a) Offer "Load latest scratch" (refreshing from `GET …/scratch`, dropping only Tab
+    B's unsynced local delta after stating what will happen) (recommended) — aligns
+    directly with `ADR-015` ("A second tab or device editing the same scratch is refused
+    by the scratch's version, and refreshes") and prevents accidental data loss across
+    devices.
+  - (b) Offer both "Load latest scratch" and "Keep this tab's version" (re-PUTting with
+    the server's latest version) — gives an escape hatch if Tab B did heavy work offline,
+    at the risk of silently clobbering Tab A's edits.
+- **Q3**: If a user makes an edit and then reverts that field back to the shared draft's
+  value (so zero net edits remain in their scratch), should the editor call
+  `DELETE …/scratch` automatically rather than storing an empty scratch row?
+  - (a) Yes — automatically call `DELETE …/scratch` when the last edit is undone so no
+    empty phantom scratch keeps `hasScratch: true` on the list/sidebar (recommended).
+  - (b) Store an empty scratch row until explicit Discard — simpler sync loop, but shows
+    false "unsaved scratch" indicators for a roadmap with zero changes.
+- **Q4**: Should `PUT …/scratch` fire immediately on each confirmed edit (serialised one
+  request in flight at a time, coalescing edits made while a request is in flight) or wait
+  behind a short debounce (e.g. 500 ms)?
+  - (a) Fire immediately on each confirmed edit, serialised with in-flight coalescing
+    (recommended) — edits in this app are already discrete confirmed actions (Done, Quick
+    add, Move, Reorder, Remove), not keystroke-by-keystroke typing, so immediate
+    serialised sync minimises the window where closing the laptop leaves unsynced edits.
+  - (b) Debounce 500–1000 ms after each confirmed edit — batches rapid Quick adds into
+    fewer `PUT` requests, at a tiny window of unsynced state.
+
+## Decisions
+
+- **D1** (owner, 2026-12-12, drafting and publishing planning R1 #2a, #3a, #6a; R2 #2a,
+  #4a, #6a; R3 #1a): sync confirmed edits automatically in the background to the private
+  server scratch with `expectedVersion` stale-tab refusal, keeping newly typed tag names
+  private inside the scratch until Save, narrowing tab-close/sign-out warnings in API mode
+  to unsynced local edits only, extending `STY-181` `403` recovery to scratch sync, and
+  updating `docs/GLOSSARY.md` as `scratch-and-draft-save-ux-analysis` and this story
+  settle.
+
+## Starting point
+
+- Audited at `666ec8a9` (2026-12-13):
+  - `apps/editor/src/features/roadmaps/editing/pending-changes-store.ts` holds browser
+    edits in memory per tenant (`HeldState.pendingChanges.storeFor(tenantSlug)`); Sheets
+    mode relies on this store directly, so API-mode scratch sync should layer over or adapt
+    this store cleanly without altering Sheets mode.
+  - `apps/editor/src/features/roadmaps/editing/pending-changes-provider.tsx` runs
+    `useLeaveWarning` (`beforeunload`) and `DisconnectQuestionContext` (`SignOutQuestion`)
+    whenever `registry.changedRoadmapCount() > 0`, and `reconcileOnRead` drops edits that
+    the shared draft already holds on query refetch.
+  - `apps/editor/src/infrastructure/roadmaps-api/roadmap-scratch.ts` already maps
+    `RoadmapChanges` → `PutRoadmapScratchRequest`; hydrating `GET …/scratch` back into
+    `RoadmapChanges` is the inverse mapping (requiring the loaded `Roadmap` and
+    `RoadmapItem[]` so targets and baselines rebind accurately).
+  - `apps/editor/src/domain/roadmap/roadmap-repository.ts` is shared with Sheets mode;
+    follow `RoadmapAssignmentsRepository` (`STY-180`) by adding a dedicated API-mode
+    scratch port rather than widening `RoadmapRepository`.
+
+## Out of scope
+
+- Decoupling Save from Publish and adding optional save notes (`STY-187`).
+- Snapshot list, read-only snapshot viewing and choosing a snapshot to publish (`STY-188`).
+- Roadmap list and sidebar cues for server scratch and shared drafts (`STY-189`).
+- 23-day scratch expiry warning banner (`STY-194`, `Placeholder`).
+- Cross-roadmap "Save all" (`STY-195`, `Placeholder`).

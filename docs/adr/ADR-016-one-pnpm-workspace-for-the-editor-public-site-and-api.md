@@ -1,18 +1,7 @@
 # ADR-016: One pnpm workspace holds the editor, the public site and the API
 
-- Status: Accepted — owner, 2026-11-21; drafted from the owner's answers in the
-  EPC-022 monorepo grilling (2026-11-21). ADR-007 is amended by the stories that make
-  each part true (_Consequences_).
-- Date: 2026-11-21 (amended in STY-087: squash merges only, a bypass through pull
-  requests only, one gate check, a Repository job on every pull request, the owner the
-  only code owner; STY-088: the shared ESLint base comes with STY-095, and
-  `product-roadmaps` protected as `main` is; STY-095: a shared TypeScript base, the
-  shared conventions file, one package per job; STY-096: the public site's text without
-  i18next; STY-089: where shared config, data and code live; CHO-045 and CHO-046: the
-  ESLint base's focus handlers and one owner per React rule; STY-092: workspace-wide
-  knip and `packages/api-types` CI routing; CHO-070: the dependency audit scans the
-  images with Trivy, and CI only a pull request that can change one; STY-158: the API's
-  types package routes to the public site too, and CI builds the site from the API)
+- Status: Accepted (owner, 2026-11-21)
+- Date: 2026-11-21 (last amended STY-158)
 
 ## Binding rules
 

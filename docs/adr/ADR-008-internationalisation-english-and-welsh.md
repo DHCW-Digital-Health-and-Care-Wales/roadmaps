@@ -1,10 +1,7 @@
 # ADR-008: Internationalisation — English and Welsh
 
 - Status: Accepted
-- Date: 2026-11-10 (amended in STY-004: switcher location, document sync, catalogue type, lint;
-  STY-095: the public site's catalogues, and English shown in place of Welsh marked;
-  STY-096: the public site's catalogues without a runtime library;
-  DEF-041 and DEF-042: editor status messages and form-control values stay unmarked)
+- Date: 2026-11-10 (last amended DEF-041, DEF-042)
 
 ## Context
 

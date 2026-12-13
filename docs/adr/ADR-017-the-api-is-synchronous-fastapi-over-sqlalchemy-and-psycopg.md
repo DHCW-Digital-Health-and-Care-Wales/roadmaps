@@ -1,47 +1,7 @@
 # ADR-017: The API is synchronous FastAPI on Python 3.15, over SQLAlchemy and psycopg 3
 
-- Status: Accepted — owner, 2026-11-21; drafted from the owner's answers in the
-  EPC-022 monorepo grilling (2026-11-21). Python 3.15 and PostgreSQL 18 were fixed by
-  the owner on 2026-11-20 (ADR-015). Amended by ADR-020 (_ADR-020 amendments_) and by
-  the owner's STY-090 grilling (_STY-090 amendments_), STY-091 grilling (_STY-091
-  amendments_), STY-101 grilling (_STY-101 amendments_), STY-092 grilling (_STY-092
-  amendments_), CHO-047's delivery question (_CHO-047 amendments_), STY-103 grilling
-  (_STY-103 amendments_), STY-105's route authorisation (_STY-105 amendments_), STY-116
-  grilling (_STY-116 amendments_), CHO-049's decisions (_CHO-049 amendments_), EPC-023
-  planning (_EPC-023 amendments_), STY-128 grilling (_STY-128 amendments_) and the
-  amendment notes of STY-130 and STY-132 (_STY-130 and STY-132 amendments_), CHO-076's
-  delivery of the bounds STY-130 left pending (_CHO-076 amendments_), STY-141's convergent
-  no-op broadening, STY-143 to STY-150 grilling (_STY-143 to STY-150 amendments_),
-  STY-157 grilling (_STY-157 amendments_), STY-110 grilling (_STY-110 amendments_), and
-  STY-166 grilling (_STY-166 amendments_).
-- Date: 2026-11-21 (amended by ADR-020: CORS, serving the editor, response rules;
-  STY-090: URL paths, tracing after the skeleton; STY-091: roles, migrations, `/ready`
-  and the test workers; STY-101: two plain-text refusals, log messages; STY-092:
-  camelCase JSON contract, committed OpenAPI and raw TS schemas, import boundary;
-  CHO-047, 2026-11-25: request models forbid extra keys; STY-103, 2026-11-26: eight
-  no-login roles in `bootstrap.sql` and four local password logins; STY-105, 2026-11-27:
-  the `authz` layer between services and repositories; STY-116, 2026-11-30: bilingual
-  content on the wire is a `{ en, cy }` object with `cy` nullable; CHO-049, 2026-12-01:
-  each wait a query can meet has a deadline, except on a frozen database process, which
-  only `/ready`'s thread bounds, and a route's failed wait answers 503 with
-  `service.unavailable`; EPC-023, 2026-12-02: the seeder also fills `dev`'s ephemeral
-  in-memory database sidecar, under `ROADMAPS_ENV=dev`; STY-128, 2026-12-04:
-  `Idempotency-Key` `UUID` header, client `UUID7` roadmap IDs and `201` replay contract;
-  STY-130 and STY-132, 2026-12-05: every new `text` column bounded, 35 legacy columns
-  pending CHO-076; a tenant-wide scope's `request_hash` binding its operation and path
-  entity ID; a convergent no-op `PATCH` and family conflict mapping; CHO-076, 2026-12-05:
-  the 35 legacy columns bounded, no column exempt, sign-in claims bounded at the callback;
-  STY-141, 2026-12-06: the convergent no-op amendment covers `POST /publish` and
-  `POST /unpublish`; STY-143 to STY-150, 2026-12-06: convergent no-op extends to
-  `POST /tags` active matches and `POST /save` zero-write merges, server-values-only `409`
-  extends to `roadmap.conflict`, and `roadmap.choice_not_listed` unifies `{ fields, items }`;
-  STY-157, 2026-12-07: bulk public read endpoint, natural-key wire shape with bilingual OGL
-  v3.0 attribution, split `openapi-public.json` and `@roadmaps/api-types/public`,
-  `roadmaps_site_reader` `/ready` check and public caching without ETag until `STY-120`;
-  STY-110, 2026-12-10: email-free invitation `request_hash` and `change_summaries` replay
-  resolution for server-generated invitation IDs; STY-166, 2026-12-10: ten no-login roles
-  in `bootstrap.sql` adding fourth dedicated definer owner role
-  `roadmaps_scratch_definer`)
+- Status: Accepted (owner, 2026-11-21)
+- Date: 2026-11-21 (last amended 2026-12-10, STY-166)
 
 ## Binding rules
 

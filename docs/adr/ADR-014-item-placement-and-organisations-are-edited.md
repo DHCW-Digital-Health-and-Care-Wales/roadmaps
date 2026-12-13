@@ -1,13 +1,7 @@
 # ADR-014: An item's placement and organisations are edited, and the repository serves the organisations
 
-- Status: Accepted — owner, 2026-11-13: EPC-007 grilling rounds 1–4 (Q1–Q25); Q19 left
-  the shape of the organisation data to the agent, as "whichever needs less rework when
-  the database replaces Sheets"; a follow-up to Q25 chose, on the agent's advice, that the
-  screen sorts the organisations. Amends ADR-011 (organisations as a fixed vocabulary,
-  shown as codes) and ADR-012 (what is editable). STY-051 amendments: owner,
-  2026-11-16, on the wayfinder map "Reordering a placement's items".
-- Date: 2026-11-13 (amended in STY-051: a moved item goes last in its new placement, and
-  publishing moves its row)
+- Status: Accepted (owner, 2026-11-13); amends ADR-011 and ADR-012
+- Date: 2026-11-13 (last amended 2026-11-16, STY-051)
 
 ## Context
 

@@ -1,11 +1,7 @@
 # ADR-002: Layered architecture and the roadmap repository boundary
 
 - Status: Accepted
-- Date: 2026-11-10 (amended in STY-002: optional abort `signal`, contract test; STY-003: the
-  `AuthClient` port in `domain/auth/`; STY-009: lint rules for `lib/`, `components/`, `i18n/`; ADR-009: the `Roadmap`
-  shape and the roadmap list's source; ADR-011: `listRoadmapItems`, delivered in STY-020; ADR-012: a
-  write call, for STY-023; STY-040: a call that adds a roadmap; STY-117: a repository per
-  scope; CHO-079: what runs the contract test; see below)
+- Date: 2026-11-10 (last amended CHO-079)
 
 ## Context
 

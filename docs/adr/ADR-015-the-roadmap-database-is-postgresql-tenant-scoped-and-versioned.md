@@ -1,61 +1,7 @@
 # ADR-015: The roadmap database is PostgreSQL 18, scoped by tenant and keeping every version
 
-- Status: Accepted — owner, 2026-11-20, after three reviews and grilling rounds 1–7
-  (Options below, each marked ✅). Owner direction: PostgreSQL 18 (supported on Google
-  Cloud); a detailed history of who changed what, where, over many versions, with all
-  past content viewable; nothing may preclude a tenancy per NHS Wales organisation;
-  technical detail is settled during EPC-022. Its _STY-115 and STY-116_ interim deferral
-  is extended to `dev`'s ephemeral database by EPC-023 planning (ADR-018 _EPC-023
-  amendments_).
-- Date: 2026-11-20 (amended by ADR-018 and ADR-019, 2026-11-21: identities, sessions,
-  invitations, definer functions, permissions and platform jobs; by STY-091, 2026-11-24:
-  the roles' shape and `alembic_version`; by STY-102, 2026-11-26: dedicated definer owner
-  roles across the closed list, including redaction, and invitation-create idempotency
-  omitting raw tokens; by STY-103, 2026-11-26: single `NOT NULL` role per membership in
-  v1, ended-membership and active-member `identities` RLS, caller roles, `SECURITY DEFINER`
-  access summary triggers and `roadmaps_redaction_definer` split; aligned after STY-103
-  delivery, 2026-11-27: active-only `memberships` `UPDATE` policy, unset-tenant guard on
-  person-keyed policies, and the delivered `roadmaps_history_definer` trigger list; by
-  STY-106, 2026-11-27: read-only `person_select` RLS on `roles` and `role_permissions`; by
-  STY-115 and STY-116, 2026-11-30: bounded interim deferral of `snapshots` and
-  `publications` for local read-only seeding ahead of any write route; by CHO-005,
-  2026-12-01: `Last updated` stays a timezone-less calendar `date` with a UTC+14
-  future-date write bound; by EPC-023, 2026-12-02: the interim seeding deferral also
-  covers `dev`'s ephemeral in-memory database; by STY-127 and STY-128, 2026-12-04:
-  commit-built `snapshots`, the `'create'` roadmap change-set kind, soft-ended
-  `roadmap_assignments` with column-scoped grants, `lock_tenant_scope`, and `POST /roadmaps`
-  HTTP replay returning the current row under `ADR-019` visibility; by EPC-026,
-  2026-12-05: three-way saves merge against per-field, order and removal bases carried in
-  the scratch with `base_revision` kept as metadata, needing no stored per-placement order
-  version; by STY-130 and STY-132, 2026-12-05: `schema_version = 2` `'lists'` snapshots of
-  all four lists, and a convergent no-op `PATCH` keeping no change set; by STY-135 to
-  STY-138, 2026-12-05: item `details_en`/`details_cy` use canonical hyphen-per-level text
-  rather than two-space indents, `roadmap_items` drops the legacy 8-character `public_id`
-  column, and bilingual item details are independent per-language outlines with
-  whole-outline fallback across editor and public site; by STY-140, 2026-12-06: a
-  publication pins its roadmap's snapshot by `snapshot_id` and takes its actor from the
-  change set that published it, is soft-ended rather than deleted, and the interim
-  `roadmaps.published` is frozen until `CHO-074` drops it; by STY-141, 2026-12-06: the
-  convergent no-op amendment covers state-only `POST /publish` and `POST /unpublish`; by
-  STY-143 to STY-150, 2026-12-06: parity `PUT /scratch` omits `expectedVersion` and
-  rotates a `uuidv7()` `version` while `POST /save` enforces `scratchVersion` with a
-  single editor retry, clearing optional English clears paired `*_cy`, `TM-40` item-ID
-  collision check joins `roadmaps_history_definer`, and cross-person scratch deletion
-  waits for post-parity `EPC-026`; by STY-147, 2026-12-07: the item-ID check guards live
-  items alone, a history read names an item by its roadmap and id, and a restore gives an
-  item a new id when another roadmap's live item holds its own; by STY-157, 2026-12-07:
-  fifth mutually exclusive read-only caller role `roadmaps_site_reader` with restrictive
-  published-only RLS on `publications` and `snapshots` and an exact-slug GUC `tenants`
-  policy, plus immutable `key` and `position` on `categories` bumping `'lists'` snapshots
-  to `schema_version = 3`; by STY-165, 2026-12-09: lists change sets of kind `'import'`
-  and `'migration'`, and, until `EPC-028` item 4, the one-off Google Sheets import job run
-  as the migration role switched to the owner, with the owner's `EXECUTE` on the lists and
-  roadmap internal change-set routines and an exact-slug `tenants` policy, importing into
-  a tenant whose access exists; by STY-166, 2026-12-10: fourth dedicated definer owner role
-  `roadmaps_scratch_definer` with tenant-scoped paired `SELECT` + `DELETE` RLS on
-  `roadmap_scratches` (column-scoped `SELECT` excluding `payload`), state-checked
-  cross-person scratch deletion routines for membership end, role demotion and
-  unassignment, and `FOR SHARE` access-change race guards in roadmap write paths)
+- Status: Accepted (owner, 2026-11-20)
+- Date: 2026-11-20 (last amended 2026-12-10, STY-166)
 
 ## Binding rules
 

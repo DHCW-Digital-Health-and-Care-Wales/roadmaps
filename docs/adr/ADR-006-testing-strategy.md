@@ -1,7 +1,7 @@
 # ADR-006: Testing strategy
 
 - Status: Accepted
-- Date: 2026-11-10 (amended in CHO-079; amended 2026-12-08: shared HTTP-client seam and API coverage floor; see below)
+- Date: 2026-11-10 (last amended 2026-12-08, CHO-079)
 
 ## Decision
 

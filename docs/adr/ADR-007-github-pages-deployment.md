@@ -1,15 +1,7 @@
 # ADR-007: Static deployment to GitHub Pages
 
 - Status: Accepted
-- Date: 2026-11-10 (amended in STY-008: artifact built by Verify, base-path guard, no CNAME,
-  SHA-pinned actions, Node 26; STY-009: vendor chunks; later: docs-only PRs run a Docs job;
-  STY-085: the base path `/roadmaps/`; STY-087: CI as jobs per app behind one gate, in
-  place of the Docs job; STY-088: the public site's jobs, and its publishing from
-  `product-roadmaps`; STY-097: `engines` accepts Node 26 and later only; CHO-062: the
-  skills and the Claude configuration skip the apps' jobs; CHO-070: the images' Trivy
-  scan leaves the deploy's gate on `main`; CHO-072: the root package's tests and the
-  audit's accepted findings skip the apps' jobs, a shared fixture runs its readers' and
-  a directory under `apps/` that is no app fails closed)
+- Date: 2026-11-10 (last amended CHO-072)
 
 ## Binding rules
 

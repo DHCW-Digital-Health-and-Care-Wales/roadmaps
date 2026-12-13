@@ -1,12 +1,13 @@
 /**
- * Long Accepted ADRs lead with a word-budgeted `## Binding rules` block synced with
- * their latest amendment, and settled UX analyses still referenced by live backlog
- * records lead with a word-budgeted `## Settled design` block
- * (`.agents/skills/domain-modeling/ADR-FORMAT.md`, `docs/AGENTS.md`).
+ * ADRs keep concise `Status`/`Date` metadata preambles, long Accepted ADRs lead with a
+ * word-budgeted `## Binding rules` block synced with their latest amendment, and settled
+ * UX analyses still referenced by live backlog records lead with a word-budgeted
+ * `## Settled design` block (`.agents/skills/domain-modeling/ADR-FORMAT.md`,
+ * `docs/AGENTS.md`).
  * Incident: PR #480 added `## Current summary` to four long ADRs on 2026-12-07; within
  * five days in-place amendments in `ADR-017` (`STY-166`) and `ADR-018` (`STY-112`) landed
- * without updating those summaries, and delivery/review agents still loaded full ADR and
- * prototype histories.
+ * without updating those summaries, and `ADR-015`/`017`/`018` preambles had grown to
+ * 416–615 words of chronological amendment prose above `## Binding rules`.
  * Accepted residuals (covered by `code-review` step 4): a stale summary under a bumped
  * watermark, inline edits inside an existing amendment section, and ID-less Date clauses
  * with no amendment heading.
@@ -20,6 +21,7 @@ import { describe, expect, it } from "vitest"
 import { listRepositoryFiles, ROOT, SKIPPED_PROSE } from "./markdown-helpers.ts"
 
 const ADR_LINE_THRESHOLD = 150
+const ADR_PREAMBLE_WORD_BUDGET = 60
 const ADR_SUMMARY_WORD_BUDGET = 650
 const ANALYSIS_SUMMARY_WORD_BUDGET = 350
 const AMENDMENT_HEADING = /^###[ \t]+(.+\bamendments?\b.*)$/gim
@@ -141,6 +143,14 @@ function extractSyncedThrough(firstLine: string): string | undefined {
   return value === "" ? undefined : value
 }
 
+function preambleMetadataWords(preamble: string): number {
+  const withoutTitle = preamble
+    .split(/\r?\n/)
+    .filter((line) => !/^#[ \t]/.test(line))
+    .join("\n")
+  return countWords(withoutTitle)
+}
+
 function checkAdrSummary(path: string, markdown: string): string[] {
   const { preamble, maskedText, sections } = parseTopSections(markdown)
   const { section: binding, issues } = checkTopSummarySection(
@@ -149,6 +159,13 @@ function checkAdrSummary(path: string, markdown: string): string[] {
     "Binding rules",
     ADR_SUMMARY_WORD_BUDGET,
   )
+
+  const preambleWords = preambleMetadataWords(preamble)
+  if (preambleWords > ADR_PREAMBLE_WORD_BUDGET) {
+    issues.push(
+      `${path} preamble metadata is ${String(preambleWords)} words (max ${String(ADR_PREAMBLE_WORD_BUDGET)}). Keep Status and Date concise (no amendment prose in the header; ADR-FORMAT.md).`,
+    )
+  }
 
   if (!binding) {
     const totalLines = countLines(markdown)
@@ -293,6 +310,13 @@ describe("ADR binding rules summaries", () => {
       "exempt on Proposed ADR >150 lines",
       `# ADR-099\n\n- Status: Proposed\n\n## Decision\n\n${LONG_ADR_PADDING}\n`,
       [],
+    ],
+    [
+      "overlong preamble metadata",
+      `# ADR-099: Example\n\n- Status: Accepted\n- Date: 2026-12-01 (${Array.from({ length: ADR_PREAMBLE_WORD_BUDGET }, () => "word").join(" ")})\n\n## Decision\n`,
+      [
+        `preamble metadata is ${String(ADR_PREAMBLE_WORD_BUDGET + 6)} words (max ${String(ADR_PREAMBLE_WORD_BUDGET)})`,
+      ],
     ],
     [
       "missing watermark",

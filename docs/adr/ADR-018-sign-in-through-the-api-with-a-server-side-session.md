@@ -1,43 +1,8 @@
 # ADR-018: People sign in through the API and hold a server-side session
 
-- Status: Accepted — owner, 2026-11-21; drafted from the owner's answers in the
-  identity and authorisation grilling (2026-11-21) and their answers to its review;
-  the options chosen are marked ✅. It supersedes ADR-003 for the API data source;
-  ADR-003 stands for the Sheets adapter until the deployed editor switches to the API.
-  Amended by the owner's STY-101 grilling (_STY-101 amendments_), EPC-024 planning and
-  STY-102 grilling and review follow-up (_EPC-024 amendments_), STY-103 grilling and
-  review follow-up (_STY-103 amendments_), STY-108 grilling (_STY-108 amendments_),
-  STY-106 grilling (_STY-106 amendments_), the owner's CHO-067 local testing session
-  (_CHO-067 amendments_), EPC-023 planning (_EPC-023 amendments_), the owner's
-  DEF-048 decision (_DEF-048 amendments_), the owner's STY-147 decision
-  (_Consequences_), the owner's CHO-097 decision (_CHO-097 amendments_), the
-  owner's STY-110 grilling (_STY-110 amendments_), and the owner's STY-112 decision
-  (_Consequences_).
-- Date: 2026-11-21 (amended in STY-101: the log allow-list's codes, local messages;
-  amended in EPC-024, 2026-11-25: threat model review gates deployment and real data
-  rather than local/dev identity implementation, phased by Google Workspace / Entra and
-  with the Entra spike boundary from STY-102 grilling; amended in STY-102 review
-  follow-up, 2026-11-26: Consequences accepted-risk alignment, post-theft cookie replay,
-  and own-device operational assumption; amended in STY-103, 2026-11-26: single `NOT NULL`
-  role per invitation in v1, canonical issuer storage and invitation-summary PII omission;
-  amended in STY-108, 2026-11-26: single-tenant editor Account menu in EPC-024 with
-  multi-tenant switcher deferred to EPC-030; amended in STY-106, 2026-11-27: local mock
-  OIDC as a separate loopback process, always sending `prompt=select_account` on Google
-  sign-in start, separate retention purge entrypoints on a shared runner, and read-only
-  `person_select` RLS on `roles`/`role_permissions`; amended in CHO-067, 2026-12-01: auth
-  cookies drop `Secure` and `__Host-` only on a local, off-Cloud-Run, plain-HTTP loopback
-  editor origin; amended in EPC-023, 2026-12-02: an isolated fake-data `dev` may run
-  before Phase 1 sign-off, with the local mock provider as a loopback sidecar there
-  alone; amended in DEF-048, 2026-12-04: in hosted `dev` the mock and the other sidecars
-  listen on the instance's interfaces for Cloud Run's startup probes, reached on
-  loopback alone; amended in STY-147, 2026-12-07: an accepted risk on reused roadmap item
-  ids, recorded here because the threat model's accepted risks all are; amended in
-  CHO-097, 2026-12-09: the full-stack suite against the image runs the mock in a
-  container, listening beyond loopback, its port published on `127.0.0.1` alone; amended
-  in STY-110, 2026-12-10: mock picker admits `*.example` invited emails locally and in
-  hosted `dev`, redemption definer takes the consumed `redeem` transaction ID, and
-  invitation `request_hash` omits email; amended in STY-112, 2026-12-11: accepted risk on
-  pre-JS global/synced browser history holding a fragment-borne invitation token)
+- Status: Accepted (owner, 2026-11-21); supersedes ADR-003 for the API data source
+  (ADR-003 stands for the Sheets adapter until switch-over)
+- Date: 2026-11-21 (last amended 2026-12-11, STY-112)
 
 ## Binding rules
 

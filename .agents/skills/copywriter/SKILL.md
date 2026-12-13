@@ -134,14 +134,14 @@ from the shape rather than from a blank line.
    (and see the existing strings for the rest).
 3. Placeholders and plurals, in the editor: use `{{key}}` for plain values and
    `{{n, number}}` for numbers (except raw numbers in `$t()` JSON options); place
-   roadmap content in a `<Trans>` sentence as a `<name />` element (`<ContentText>`)
-   so fallback English keeps its `lang` (ADR-008); use `<strong>…</strong>` for
-   inline emphasis via `<Trans>`. Plurals take `foo_one`/`foo_other` in English
-   (optional `foo_zero`) and all six of `foo_zero`, `foo_one`, `foo_two`, `foo_few`,
-   `foo_many`, `foo_other` in Welsh; call `t("foo", { count })` and format with
-   `{{count, number}}`. The public site writes them its own way (_The public site_).
-   Welsh also mutates the noun after some numerals (_dau fap_, not _dau map_);
-   `roadmaps.count_*` in `cy.ts` shows the pattern.
+   roadmap content as `apps/editor/AGENTS.md` sets (_Mark English shown in place
+   of Welsh_); use `<strong>…</strong>` for inline emphasis via `<Trans>`. Plurals
+   take `foo_one`/`foo_other` in English (optional `foo_zero`) and all six of
+   `foo_zero`, `foo_one`, `foo_two`, `foo_few`, `foo_many`, `foo_other` in Welsh;
+   call `t("foo", { count })` and format with `{{count, number}}`. The public site
+   writes them its own way (_The public site_). Welsh also mutates the noun after
+   some numerals (_dau fap_, not _dau map_); `roadmaps.count_*` in `cy.ts` shows
+   the pattern.
 4. `pnpm typecheck` (key parity and plural forms), `pnpm editor:test` (placeholder,
    tag and `$t()` parity), then `pnpm lint` (no literal strings in JSX or attributes;
    `.ts` files are not covered, so keep copy out of them).

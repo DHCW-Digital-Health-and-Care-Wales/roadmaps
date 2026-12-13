@@ -37,18 +37,65 @@ export function catalogueShape(catalogue: object) {
   return { keys, plurals }
 }
 
+const bareVarKey = "$bareVar"
+
 /** Serialises parsed JSON deterministically with sorted object keys. */
 function canonicalJson(value: unknown): string {
   if (Array.isArray(value)) {
     return `[${value.map(canonicalJson).join(",")}]`
   }
   if (typeof value === "object" && value !== null) {
-    const entries = Object.entries(value as Record<string, unknown>)
+    const record = value as Record<string, unknown>
+    const keys = Object.keys(record)
+    if (
+      keys.length === 1 &&
+      keys[0] === bareVarKey &&
+      typeof record[bareVarKey] === "string"
+    ) {
+      return `{{${record[bareVarKey]}}}`
+    }
+    const entries = Object.entries(record)
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`)
     return `{${entries.join(",")}}`
   }
   return JSON.stringify(value)
+}
+
+/**
+ * Validates the JSON options of a `$t(target, options)` call, preserving both variable
+ * bindings and whether each placeholder was bare (e.g. numeric `count`) or quoted.
+ */
+function parseNestingOptions(
+  full: string,
+  rawOptions: string,
+): { canonical: string } | { error: string } {
+  if (formattedPlaceholder.test(rawOptions)) {
+    return { error: `formatted placeholder in ${full}` }
+  }
+  if (/\{\{|\}\}/.test(rawOptions.replace(interpolationToken, ""))) {
+    return { error: `malformed placeholder in ${full}` }
+  }
+  // Wrap bare `{{var}}` values distinctly from quoted strings so JSON.parse validates
+  // structure while keeping numeric vs. string argument parity.
+  const jsonCandidate = rawOptions.replace(
+    jsonStringOrPlaceholder,
+    (_match, quoted: string | undefined, variable: string | undefined) =>
+      quoted ?? JSON.stringify({ [bareVarKey]: variable ?? "" }),
+  )
+  try {
+    const parsed: unknown = JSON.parse(jsonCandidate)
+    if (
+      typeof parsed !== "object" ||
+      parsed === null ||
+      Array.isArray(parsed)
+    ) {
+      return { error: `non-object options in ${full}` }
+    }
+    return { canonical: canonicalJson(parsed) }
+  } catch {
+    return { error: `invalid JSON options in ${full}` }
+  }
 }
 
 /**
@@ -114,37 +161,12 @@ export function parseMessage(
         nestedCalls.add(target)
         return ""
       }
-      if (formattedPlaceholder.test(rawOptions)) {
-        errors.push(`formatted placeholder in ${full}`)
+      const options = parseNestingOptions(full, rawOptions)
+      if ("error" in options) {
+        errors.push(options.error)
         nestedCalls.add(target)
-        return ""
-      }
-      if (/\{\{|\}\}/.test(rawOptions.replace(interpolationToken, ""))) {
-        errors.push(`malformed placeholder in ${full}`)
-        nestedCalls.add(target)
-        return ""
-      }
-      // Quote unquoted `{{var}}` values so JSON.parse validates structure and keeps bindings.
-      const jsonCandidate = rawOptions.replace(
-        jsonStringOrPlaceholder,
-        (_match, quoted: string | undefined, variable: string | undefined) =>
-          quoted ?? JSON.stringify(`{{${variable ?? ""}}}`),
-      )
-      try {
-        const parsed: unknown = JSON.parse(jsonCandidate)
-        if (
-          typeof parsed !== "object" ||
-          parsed === null ||
-          Array.isArray(parsed)
-        ) {
-          errors.push(`non-object options in ${full}`)
-          nestedCalls.add(target)
-        } else {
-          nestedCalls.add(`${target}:${canonicalJson(parsed)}`)
-        }
-      } catch {
-        errors.push(`invalid JSON options in ${full}`)
-        nestedCalls.add(target)
+      } else {
+        nestedCalls.add(`${target}:${options.canonical}`)
       }
       return ""
     },

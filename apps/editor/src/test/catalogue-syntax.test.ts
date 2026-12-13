@@ -57,6 +57,7 @@ describe("catalogue syntax checks", () => {
         '$t(minutes, {"count": {{minutes}} }) and $t(seconds, {"count": {{seconds}} })',
       reordered:
         '$t(minutes, {"count": {{minutes}} }) and $t(seconds, {"count": {{seconds}} })',
+      quotedCount: '$t(minutes, {"count": {{minutes}} })',
       combined: '$t(items, {"count": {{total}} })',
     }
     const translated = {
@@ -93,6 +94,8 @@ describe("catalogue syntax checks", () => {
       // Reordering the two `$t()` calls with intact bindings stays valid.
       reordered:
         '$t(seconds, {"count": {{seconds}} }), $t(minutes, {"count": {{minutes}} })',
+      // Quoting a bare numeric `count` turns it into a string and breaks pluralisation.
+      quotedCount: '$t(minutes, {"count": "{{minutes}}"})',
       combined: '$t(leave, {"count": {{total}} })',
     }
     expect(parityMismatches(translated, source)).toEqual([
@@ -100,8 +103,9 @@ describe("catalogue syntax checks", () => {
       "role: placeholders [naem, role] !== en [name, role]",
       "items_few: count placeholder [count] !== en [count, number]",
       "items_many: missing count placeholder [count, number]",
-      'duration: nested calls [minutes:{"count":"{{seconds}}"}, seconds:{"count":"{{minutes}}"}] !== en [minutes:{"count":"{{minutes}}"}, seconds:{"count":"{{seconds}}"}]',
-      'combined: nested calls [leave:{"count":"{{total}}"}] !== en [items:{"count":"{{total}}"}]',
+      'duration: nested calls [minutes:{"count":{{seconds}}}, seconds:{"count":{{minutes}}}] !== en [minutes:{"count":{{minutes}}}, seconds:{"count":{{seconds}}}]',
+      'quotedCount: nested calls [minutes:{"count":"{{minutes}}"}] !== en [minutes:{"count":{{minutes}}}]',
+      'combined: nested calls [leave:{"count":{{total}}}] !== en [items:{"count":{{total}}}]',
     ])
   })
 })

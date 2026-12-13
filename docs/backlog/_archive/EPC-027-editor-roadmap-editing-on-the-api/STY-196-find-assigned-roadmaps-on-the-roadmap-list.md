@@ -177,17 +177,20 @@ Audited at `11ff330a`:
 
 - `RoadmapCard` takes `tagsAssigned` (the green `Assigned to you` tag on a roadmap with
   `canEdit`, after `Not published`) and `showsFamily` (the family before the category, a
-  line of its own below 640px, a long word broken rather than scroll the page); `RoadmapGrid` passes both, `RoadmapGroups` takes
-  `tagsAssigned`. The footer still shows `Public product lead` for `STY-170` to replace.
+  line of its own below 640px, a long word broken rather than scroll the page);
+  `RoadmapGrid` passes both, `RoadmapGroups` takes `tagsAssigned`. The footer still shows `Public product lead` for `STY-170` to replace.
 - `useRoadmapListView()` (`features/roadmaps/list-view/`) gives `{ offered, view, choose }`;
   `RoadmapListViewProvider` sits inside `NavigationSearchProvider` in `WorkspaceLayout`.
   `offered` is `roadmaps:edit` without `roadmaps:edit-any`. Outside the provider it
   offers nothing rather than throwing: a sign-out renders the list page in the gate's
   frame for a moment on its way to sign-in.
-- `AssignedRoadmaps` (`features/roadmaps/components/assigned-roadmaps.tsx`) filters by
-  `Roadmap.canEdit` alone, so `STY-170`'s reconciliation leaves filtering to `canEdit`.
+- `RoadmapsPage` filters the assigned roadmaps by `Roadmap.canEdit` alone, for the
+  switch's count and for `AssignedRoadmaps`
+  (`features/roadmaps/components/assigned-roadmaps.tsx`), which takes them already
+  filtered and sorts them; `STY-170`'s reconciliation leaves filtering to `canEdit`.
 - `SegmentedSwitch<T>` (`features/roadmaps/components/segmented-switch.tsx`) takes two
-  `choices`, each with an optional `ref`, and exports `holderClasses`.
+  `choices`, each a `string` label with an optional icon, `id` and `ref`, and exports
+  `holderClasses`.
 - Catalogue keys: `roadmaps.titleApi`, `roadmaps.assignedToYou`, `roadmaps.listView.*`
   and `roadmaps.assigned.*`; `roadmaps.assigned.empty.title` is D13's shared "No
   roadmaps assigned to you yet" for `STY-197`. `roadmaps.loadFailed` and
@@ -206,8 +209,9 @@ Audited at `11ff330a`:
   the API title. A hook that threw outside its provider failed
   `auth-notice.test.tsx`'s sign-out from the list, which now holds that case.
 - **S1, S8 layout and S9**: `tests/e2e/api/roadmap-list.spec.ts` holds the 1280px
-  placement, the 32px switch, the stacked switch at 320px in Welsh with three-digit
-  counts and no sideways scroll (red with `flex-nowrap`), the focus fill on both
+  placement, the stacked switch at 320px in Welsh with three-digit counts and no
+  sideways scroll (red with `flex-nowrap`) in either view, an unspaced family name
+  included (red without `wrap-anywhere` on the card's family), the focus fill on both
   buttons, and aria snapshots of every roadmap, only the reader's and none assigned.
   `tests/e2e/api/accessibility.spec.ts` runs axe on those three states in light and dark;
   `roadmaps.spec.ts` holds Sheets mode's actions on the title's row from 640px.

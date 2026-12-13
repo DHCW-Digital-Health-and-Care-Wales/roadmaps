@@ -1,5 +1,4 @@
 import { UserCheckIcon } from "lucide-react"
-import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
@@ -36,10 +35,7 @@ export function AssignedRoadmaps({
 }: AssignedRoadmapsProps) {
   const { t } = useTranslation()
   const language = useLanguage()
-  const assigned = useMemo(
-    () => roadmaps.toSorted(titleOrder(language)),
-    [roadmaps, language],
-  )
+  const assigned = roadmaps.toSorted(titleOrder(language))
 
   if (assigned.length === 0) {
     return (

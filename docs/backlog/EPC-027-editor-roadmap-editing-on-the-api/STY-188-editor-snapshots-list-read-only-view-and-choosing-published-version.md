@@ -142,6 +142,14 @@ violations and complete English/Welsh copy, and `docs/GLOSSARY.md` reflects the 
   guided by `snapshots-and-publication-ux-analysis`, updating `docs/GLOSSARY.md` as
   designs and this story settle, and deferring side-by-side diffs (`STY-192`) and
   restoring into the shared draft (`STY-190`).
+- **D2** (owner, 2026-12-13, `STY-184` grilling R1 #3a/#4a/#7a, after consulting Opus):
+  `GET …/snapshots` uses keyset pagination (`limit`, `beforeRevision`,
+  `nextBeforeRevision`), so `STY-188` wires "Load older snapshots"; snapshot `revision`
+  numbers have gaps because `'publish'` and `'unpublish'` consume revisions without storing
+  snapshots, so the UI identifies versions to users by timestamp (with author, save note
+  and Published / Latest draft markers), never contiguous "version 1, 2, 3" numbers; and
+  system/platform author labels (`author.kind` `"system"` / `"platform_job"`, plus fallback
+  for `displayName: null`) are localised in `en.ts`/`cy.ts`.
 
 ## Starting point
 

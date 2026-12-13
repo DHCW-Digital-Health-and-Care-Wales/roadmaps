@@ -34,8 +34,10 @@ _Not acceptance criteria._
 
 - **API (`EPC-026`)**: expose change-set history with `change_summaries` per roadmap
   (and per item, named by `(roadmap_id, item_id)` per `ADR-015` _STY-147 amendments_),
-  plus historical list-name resolution against `snapshot.lists_revision` across v1/v2/v3
-  `'lists'` snapshots (`ADR-015` _Publication_ Option 2).
+  `'publish'`/`'unpublish'` change-set notes (if `STY-185` Q1(a) is chosen) and soft-ended
+  `publications` history (`STY-184` D8), plus historical list-name resolution against
+  `snapshot.lists_revision` across v1/v2/v3 `'lists'` snapshots (`ADR-015` _Publication_
+  Option 2).
 - **Editor (`EPC-027`)**: side-by-side (and stacked phone) diff comparing shared draft vs
   published snapshot or any two chosen snapshots, plus an item/roadmap change-summary
   timeline readable by all tenant members (`ADR-019` Option 1), with complete English and
@@ -46,3 +48,7 @@ _Not acceptance criteria._
 - **D1** (owner, 2026-12-12, drafting and publishing planning R1 #4a, #7a & R2 #5a):
   record side-by-side snapshot comparison and `change_summaries` history drill-down as a
   persistent `Placeholder` outside the initial MVP rollout.
+- **D2** (owner, 2026-12-13, `STY-184` grilling R1 #7a, after consulting Opus): soft-ended
+  `publications` history (which snapshots were live from when to when) and any
+  `'publish'`/`'unpublish'` change-set notes (if `STY-185` Q1(a) is chosen, since those
+  change sets store no snapshot) belong here rather than in `STY-184`'s `GET …/snapshots`.

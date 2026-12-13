@@ -1,7 +1,7 @@
 # STY-184: Roadmap publication status, snapshot list and single-snapshot read API
 
-- **Status**: Needs grilling — adds draft-vs-published status fields on roadmap reads,
-  `GET …/snapshots` listing and `GET …/snapshots/{snapshotId}` read-only snapshot view
+- **Status**: Proposed — grilled with owner and Claude Opus 5.5 (2026-12-13, R1–R2);
+  ready to deliver
 - **Type**: Feature
 - **Area**: API + Infrastructure
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
@@ -24,12 +24,17 @@ version or an earlier snapshot before choosing to publish it.
 
 ## Scope
 
-API routes, services and repositories (`RoadmapsRepository`, `PublicationsRepository` /
-new `SnapshotsRepository`) under `apps/api/src/roadmaps_api/`, OpenAPI and
-`packages/api-types` regeneration, editor `ApiRoadmapRepository` / `toRoadmap` mapping
-updates where `RoadmapResponse` gains fields, and real-PostgreSQL integration,
-snapshot-consistency, cross-tenant sweep and role-by-route matrix tests. No editor
-snapshot UI (`STY-187`, `STY-188`, `STY-189`) and no side-by-side diff (`STY-192`).
+API routes, services, shared v2 snapshot parser (`roadmap_snapshot.py`), shared
+list-entries-by-ID repository/resolver, `RoadmapsRepository`, `PublicationsRepository`
+and new `SnapshotsRepository` (plus `logs.py` `roadmap_id` if not already landed by
+`STY-183`) under `apps/api/src/roadmaps_api/`, `ADR-015` _History_ and _Publication_
+amendment for live-list publication-preview reads, OpenAPI and `packages/api-types`
+regeneration, minimal editor `api-error.ts` (`roadmap.snapshot_unreadable`),
+`ApiRoadmapRepository` derivation of `published = roadmap.publication !== null` plus
+`createTestRoadmapResponse` and `fake-api.ts` updates, and real-PostgreSQL integration,
+snapshot-consistency, cross-tenant sweep and role-by-route matrix tests. Zero DB
+migration. No editor snapshot UI (`STY-187`, `STY-188`, `STY-189`) and no side-by-side
+diff (`STY-192`).
 
 ## Acceptance criteria
 
@@ -86,54 +91,6 @@ and tenants
 policy, `ADR-019` Option 1), non-members and ended members receive `404`, anonymous callers
 receive `401`, and `packages/api-types` plus `ApiRoadmapRepository` stay aligned and green
 
-## Open questions
-
-- **Q1**: How should `GET …/roadmaps/{roadmapId}/snapshots` paginate or bound long
-  snapshot histories?
-  - (a) Keyset/cursor pagination by `revision` descending with a default page size (e.g.
-    `limit` default 50, max 100, returning `snapshots` and `nextBeforeRevision: int | null`)
-    (recommended) — keeps responses bounded and deterministic even on long-lived roadmaps,
-    with trivial "Load older snapshots" support in `STY-188`.
-  - (b) Fixed cap of the latest 100 snapshots with no pagination yet — simpler response
-    shape, but older snapshots cannot be picked once a roadmap passes 100 saves.
-- **Q2**: When `GET …/roadmaps/{roadmapId}/snapshots/{snapshotId}` resolves list entry
-  IDs (family, category, tags, organisations) into names and colours, should it join live
-  tenant lists or the historical `'lists'` snapshot at `snapshot.lists_revision`?
-  - (a) Join the tenant's **current** lists (including retired entries, as `PublicReadService`
-    already does) for MVP, since `ADR-015` Option 2 makes list names live on the public
-    site — so viewing a snapshot shows _exactly_ what the public site renders if you
-    publish that snapshot — and reserve historical `lists_revision` name resolution for
-    archival audit history (`STY-192`) (recommended). Note: choosing (a) **amends
-    `ADR-015` _History_ and _Publication_ in `STY-184`'s PR**, framing
-    `GET …/snapshots/{snapshotId}` as a publication-preview read that resolves current
-    list names while keeping historical `lists_revision` resolution for `STY-192`.
-  - (b) Resolve names from the `'lists'` snapshot at `snapshot.lists_revision` (supporting
-    v1/v2/v3 `'lists'` snapshots) right away — strictly matches `ADR-015` _Publication_
-    ("A past version shows the names of its recorded list revision"), at the cost of
-    multi-version `'lists'` snapshot parsing now and showing an old family/tag name that
-    differs from what publishing that snapshot will actually show on the public site.
-- **Q3**: How should `GET …/snapshots` and `GET …/snapshots/{snapshotId}` handle any
-  pre-v2 (`schema_version = 1`) roadmap snapshot if one exists?
-  - (a) List only `schema_version = 2` snapshots as publishable (or include `publishable:
-bool` / refuse `GET …/snapshots/{id}` on v1 with a clear `422`/`409` or omit pre-v2
-    snapshots, since `ADR-015` _STY-115 and STY-116 amendments_ restricted pre-snapshot/v1
-    rows to local/dev seeded data before `STY-135`) (recommended) — aligns cleanly with
-    `PublicReadService` (`ROADMAP_SNAPSHOT_VERSION = 2`) and avoids dead upgrade code for
-    an extinct dev-only schema version.
-  - (b) Map `schema_version = 1` snapshots on read with `items: []` — handles legacy dev
-    rows if ever created, though v1 snapshots cannot be published by `PublicReadService`
-    anyway.
-- **Q4**: What should `hasUnpublishedChanges` be when a roadmap has **never been
-  published** (or was unpublished)?
-  - (a) `false` when `published` is `false` (an unpublished roadmap already has its own
-    "Not published" state; `hasUnpublishedChanges` specifically means "published, and the
-    shared draft differs from the published snapshot", i.e. `publishedSnapshotId !== null &&
-publishedSnapshotId !== latestSnapshotId`) (recommended) — prevents showing both "Not
-    published" AND "Unpublished changes" simultaneously on a brand-new roadmap.
-  - (b) `true` whenever `publishedSnapshotId !== latestSnapshotId` (including when
-    unpublished) — mathematically uniform, but requires every UI consumer to check
-    `published && hasUnpublishedChanges` to avoid double badges.
-
 ## Decisions
 
 - **D1** (owner, 2026-12-12, drafting and publishing planning R1 #1a, #4a, #6a & R2 #1a,
@@ -142,29 +99,115 @@ publishedSnapshotId !== latestSnapshotId`) (recommended) — prevents showing bo
   published/latest markers), read-only single-snapshot inspection (including viewing the
   currently published version) and draft-vs-published status fields on roadmap reads,
   deferring side-by-side diffs and `change_summaries` drill-down to `STY-192`.
+- **D2** (owner, 2026-12-13, grilling R1 #1a & R2 #1a, adopting Opus's shape): refines S1
+  → replace `published: bool` and S1's flat status fields on `RoadmapResponse` across all
+  six `_roadmap()` routes (pre-production wire change, same as `STY-183` D4/D6) with paired
+  objects `latestSnapshot: { id, revision }` (non-null `UUID` and `int`),
+  `publication: { snapshotId, revision, publishedAt } | null` and
+  `hasUnpublishedChanges: bool`. Load all three in one `ReadRoadmap` SQL shape (outer join
+  to active `publications` + pinned snapshot's `change_sets.revision`, replacing
+  `_HAS_ACTIVE_PUBLICATION`, plus a correlated latest-snapshot subquery filtering
+  `ChangeSet.scope == 'roadmap'` and `ChangeSet.scope_id == Roadmap.id` ordered by
+  `ChangeSet.revision DESC LIMIT 1` to walk `uq_change_sets_roadmap_revision`, updating
+  `PublicationsRepository.latest_snapshot_id` to share it; zero DB migration). Derive
+  `published = roadmap.publication !== null` in `ApiRoadmapRepository` (`toRoadmap`,
+  `asAsked`, `publishRoadmapChanges`) and update `createTestRoadmapResponse`,
+  `api-mode.test.tsx` and `fake-api.ts`, leaving Sheets-shared
+  `domain/roadmap/roadmap.ts` `Roadmap` and all existing UI screens unchanged.
+- **D3** (owner, 2026-12-13, grilling R1 #2a, after consulting Opus): settles Q4 →
+  `hasUnpublishedChanges` is `false` when unpublished (or retired, which has no active
+  publication): `publication is not None and publication.snapshot_id != latest_snapshot.id`
+  (future `'discard'`/`'restore'` stories `STY-193`/`STY-190` settle whether resetting the
+  draft back to published content re-pins the publication or leaves this flag `true`).
+- **D4** (owner, 2026-12-13, grilling R1 #3a, after consulting Opus): settles Q1 →
+  `GET …/roadmaps/{roadmapId}/snapshots` uses keyset pagination by
+  `change_sets.revision DESC` via strict `ApiRequestModel` `Query()` (`limit` default 50,
+  `1..100`; `beforeRevision` optional `1..2**53 - 1`, matching
+  `scratch_payload._MAX_REVISION`; unknown and snake_case parameters `422 extra_forbidden`),
+  fetching `limit + 1` rows walking `uq_change_sets_roadmap_revision`
+  (`ChangeSet.scope == 'roadmap'`) in one `begin_one_snapshot`
+  (`REPEATABLE READ READ ONLY`) transaction alongside active publication and the roadmap's
+  latest snapshot ID (`latestSnapshot.id`, used internally only so `isLatestDraft` stays
+  accurate on page 2+), returning `{ snapshots, nextBeforeRevision: int | null }` (zero DB
+  migration). Both snapshot routes check retired-roadmap visibility (`can_edit_roadmap`,
+  `404` otherwise) **before** looking up any snapshot so Viewers and unassigned Product
+  Leads cannot probe retired roadmaps.
+- **D5** (owner, 2026-12-13, grilling R1 #4a, after consulting Opus): settles S2/S3 author
+  shape → nested `author` object (`kind: "person" | "platform_job" | "system"`,
+  `displayName: str | None`) via `LEFT OUTER JOIN people` (`displayName` nullable even for
+  `"person"` so an unseen person row under `people` RLS never drops a snapshot; never
+  email, never raw `actor_ref`; `personId` omitted until needed), keeping all UI labels in
+  the editor's `en.ts`/`cy.ts` catalogues (`ADR-008`).
+- **D6** (owner, 2026-12-13, grilling R1 #5a, after consulting Opus): settles Q2 →
+  `GET …/roadmaps/{roadmapId}/snapshots/{snapshotId}` joins the tenant's **current** lists
+  (including retired entries) via one extracted v2 snapshot parser (`short_name` and
+  `items[].id` required in the shared model; the public mapper continues dropping them so
+  no internal ID leaves the public API) and one shared list-entries-by-ID
+  repository/resolver (separate from `PublicReadRepository`, ordering organisations
+  `national DESC, code COLLATE "C", id`, matching the public read while editor screens
+  re-sort by locale via `sortOrganisations`). **Amends `ADR-015` _History_ and
+  _Publication_** in `STY-184`'s PR to frame `GET …/snapshots/{snapshotId}` as a
+  publication-preview read while reserving historical `lists_revision` resolution across
+  v1–v3 `'lists'` snapshots for `STY-192`.
+- **D7** (owner, 2026-12-13, grilling R1 #6a & R2 #2a, after consulting Opus): settles Q3
+  → leave `GET …/snapshots` unfiltered by `schema_version` (so `isPublished`/`isLatestDraft`
+  always agree with `RoadmapResponse` and future v3 snapshots stay visible during rolling
+  deploys; no live v1 data exists), and refuse any non-v2, corrupt-JSONB or
+  missing-list-entry snapshot on `GET …/snapshots/{snapshotId}` with
+  `409 roadmap.snapshot_unreadable` (logged at `error` level as
+  `roadmap_snapshot.unreadable` with `tenant_id`, `roadmap_id`, `snapshot_id` and `reason`
+  from the shared closed `Unreadable` enum, never payload text; candidate for `EPC-023`
+  alerting; mapped in `api-error.ts`; add `roadmap_id` to `logs.py` if not already landed
+  by `STY-183`). `STY-185` Q2(a) reuses this code if chosen.
+- **D8** (owner, 2026-12-13, grilling R1 #7a, after consulting Opus): settles S2/S3
+  single-snapshot response shape → shared metadata (`id`, `revision`, `kind` as the closed
+  `Literal` of all 9 snapshot-storing roadmap kinds: `create`, `import`, `save`, `discard`,
+  `restore`, `retire`, `reinstate`, `migration`, `redaction`, `createdAt` from
+  `snapshots.created_at`, `author`, `note`, `isPublished`, `isLatestDraft`) alongside
+  nested `roadmap` (`shortName`, `slug`, `title`, `family`, `category`, `statusLabel`,
+  `productLead`, `lastUpdated`, `vision`, `serviceDescription` — omitting `retired_at`) and
+  ordered `items` (`id`, `placement`, `position`, `title`, `description`,
+  `expectedOutcome`, `phase`, `details`, resolved `tags`, resolved `organisations`),
+  reusing `RoadmapFamilyResponse`, `RoadmapCategoryResponse`, `RoadmapTagResponse` and
+  `RoadmapOrganisationResponse` from `routes/lists.py` without a `retired` flag yet (any
+  future `retired` flag belongs on snapshot-specific types). Any `'publish'`/`'unpublish'`
+  change-set notes (`STY-185` Q1) store no snapshot, and both those notes and soft-ended
+  `publications` history belong to `STY-192`.
 
 ## Starting point
 
-- Audited at `666ec8a9` (2026-12-13):
+- Audited at `f46e38c2` (2026-12-13):
   - `apps/api/src/roadmaps_api/repositories/roadmaps.py` computes `published` in
-    `_select_roadmaps()` via `_HAS_ACTIVE_PUBLICATION`; extending that query (or joining
-    active publication + latest snapshot in the same SQL statement) avoids N+1 queries on
-    `GET /roadmaps`.
+    `_select_roadmaps()` via `_HAS_ACTIVE_PUBLICATION`; replacing that with an outer join
+    to active `publications` + pinned snapshot's `change_sets.revision` and a correlated
+    latest-snapshot subquery (filtering `ChangeSet.scope == 'roadmap'` and
+    `ChangeSet.scope_id == Roadmap.id` to walk `uq_change_sets_roadmap_revision`, shared
+    with `PublicationsRepository.latest_snapshot_id`) avoids N+1 queries on `GET /roadmaps`
+    with zero DB migration.
   - `0011_publications.sql:734-738`: `'publish'` and `'unpublish'` change sets increment
     `roadmaps.revision` without inserting a `snapshots` row, so `roadmaps.revision` is
-    higher than the latest snapshot's `change_sets.revision` after a publish! Draft-vs-
-    published comparison must use snapshot IDs (`latest_snapshot_id` vs
-    `active_publication.snapshot_id`), and `publishedRevision` should come from the pinned
-    snapshot's `change_sets.revision`.
+    higher than `latestSnapshot.revision` after a publish; draft-vs-published comparison
+    compares `latestSnapshot.id` with `publication.snapshotId`, and both snapshot revisions
+    come from their own snapshot's `change_sets.revision` (D2).
   - `apps/api/src/roadmaps_api/services/public_read.py` already defines the v2 snapshot
     Pydantic parser (`ROADMAP_SNAPSHOT_VERSION = 2` at `:38`, `_RoadmapSnapshot` at `:67`),
     live list resolution (`_Lists` at `:170`) and pinned schema-version check (`_parsed`
-    at `:294-300`); extract and **share** this parser (never mirror a second copy) across
-    `PublicReadService`, `STY-184` snapshot reads and `STY-185` publish-time validation so
-    parsing rules cannot drift.
+    at `:294-300`); extract and **share** this parser (requiring `short_name` and
+    `items[].id`, which both `0010` and `0011` write, while `PublicReadService` continues
+    omitting internal IDs on the wire) and a shared list-entries-by-ID repository (separate
+    from `PublicReadRepository`) across `PublicReadService`, `STY-184` snapshot reads and
+    `STY-185` publish-time validation so parsing rules cannot drift.
   - `people`'s tenant `SELECT` RLS policy (`ADR-015` _STY-103 amendments_) already admits
     both active and ended members of `app.tenant_id`, so historical snapshot authors'
-    `display_name` values remain readable even after a former lead leaves the tenant.
+    `display_name` values remain readable even after a former lead leaves the tenant; use
+    `LEFT OUTER JOIN people` so an unseen person row never drops a snapshot (D5).
+  - `apps/editor/src/infrastructure/roadmaps-api/api-roadmap-repository.ts`: reads
+    `RoadmapResponse.published` at `:91`, `:244` and `:425` only; update those three sites
+    to derive `publication !== null`, plus `testing/roadmap-response.ts`,
+    `api-roadmap-repository*.test.ts`, `apps/editor/src/app/api-mode.test.tsx:44` and
+    `apps/editor/tests/e2e/api/fixtures/fake-api.ts` (`listed()`). Update
+    `docs/backlog/EPC-026-roadmaps-lists-and-versioned-api/delivery-notes.md:137-138`
+    (`ReadRoadmap.published`) on delivery.
 
 ## Out of scope
 

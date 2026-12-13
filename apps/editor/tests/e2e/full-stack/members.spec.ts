@@ -8,7 +8,7 @@ import {
   snapshotPersistence,
 } from "../fixtures/persistence-recorder"
 import { redeemInvitation } from "./fixtures/redeem-invitation"
-import { CARYS, IWAN, expect, signInAs, test } from "./fixtures/test"
+import { IWAN, LOWRI, expect, signInAs, test } from "./fixtures/test"
 
 async function createLink(page: Page, email: string) {
   await page.goto("./#/cwm-aur/members")
@@ -146,30 +146,22 @@ test("an Admin replaces a working link, with the Welsh sharing panel at 375px, t
   ).toBeVisible()
 })
 
-test("a Product Lead sees who leads which roadmaps and follows one of theirs to its page", async ({
+test("a Product Lead sees the roadmaps they lead and follows one to its page", async ({
   page,
 }) => {
-  await page.goto("./#/cwm-aur/members")
-  await signInAs(page, CARYS)
+  await page.goto("./#/dhcw/members")
+  await signInAs(page, LOWRI)
   const main = page.getByRole("main")
-  await expect(main.getByRole("columnheader")).toHaveText([
-    "Member",
-    "Role",
-    "Assigned roadmaps",
+  const mine = main.getByRole("row").filter({ hasText: LOWRI.displayName })
+  await expect(mine.getByRole("link")).toHaveText([
+    "Choose Pharmacy",
+    "NHS Wales App",
   ])
-  await expect(
-    main.getByRole("row").filter({ hasText: IWAN.displayName }),
-  ).toContainText("All roadmaps (Admin)")
-  const mine = main.getByRole("row").filter({ hasText: CARYS.displayName })
-  await expect(mine.getByRole("link").first()).toBeVisible()
-  // Parallel specs add roadmaps Carys leads, which may put hers past the first three.
-  const showAll = mine.getByRole("button", { name: /^Show all \d+ roadmaps/ })
-  if ((await showAll.count()) > 0) await showAll.click()
 
-  await mine.getByRole("link", { name: "District Nursing" }).click()
+  await mine.getByRole("link", { name: "NHS Wales App" }).click()
 
-  await expect(page).toHaveURL(/#\/cwm-aur\/roadmaps\/district-nursing$/)
+  await expect(page).toHaveURL(/#\/dhcw\/roadmaps\/nhs-wales-app$/)
   await expect(
-    main.getByRole("heading", { level: 1, name: "District Nursing" }),
+    main.getByRole("heading", { level: 1, name: "NHS Wales App" }),
   ).toBeVisible()
 })

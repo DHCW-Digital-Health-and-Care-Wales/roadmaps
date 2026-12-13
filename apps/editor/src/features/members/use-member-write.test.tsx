@@ -1,4 +1,4 @@
-import { onlineManager } from "@tanstack/react-query"
+import { onlineManager, QueryObserver } from "@tanstack/react-query"
 import { act, waitFor } from "@testing-library/react"
 import { expect, it, vi } from "vitest"
 
@@ -6,6 +6,7 @@ import {
   apiConnected,
   createTestApiSession,
 } from "@/domain/auth/testing/test-api-session"
+import type { RoadmapAssignments } from "@/domain/assignments/roadmap-assignments"
 import type { Invitation } from "@/domain/members/invitation"
 import type { Member } from "@/domain/members/member"
 import type { MembersRepository } from "@/domain/members/members-repository"
@@ -471,6 +472,44 @@ it.each([
     expect(cached(assignments)?.state.isInvalidated).toBe(true)
   },
 )
+
+it("reads the assignments again after a role change that lands during their first read", async () => {
+  const { submit, queryClient } = setup({
+    changeMemberRole: () =>
+      Promise.resolve({ status: "changed", member: carys }),
+  })
+  const before: RoadmapAssignments = {
+    assignments: [],
+    assignableMembers: null,
+  }
+  const after: RoadmapAssignments = { assignments: [], assignableMembers: [] }
+  const first = holdCall(() => Promise.resolve(before))
+  const read = vi
+    .fn<() => Promise<RoadmapAssignments>>()
+    .mockImplementationOnce(() => first.held())
+    .mockResolvedValue(after)
+  queryClient.removeQueries({ queryKey: assignments, exact: true })
+  const observer = new QueryObserver(queryClient, {
+    queryKey: assignments,
+    queryFn: read,
+  })
+  const unsubscribe = observer.subscribe(() => undefined)
+  try {
+    await waitFor(() => {
+      expect(read).toHaveBeenCalledOnce()
+    })
+
+    await submit({ kind: "role", member: carys, role: viewer, from: lead })
+    first.release()
+
+    await waitFor(() => {
+      expect(observer.getCurrentResult().data).toBe(after)
+    })
+    expect(read).toHaveBeenCalledTimes(2)
+  } finally {
+    unsubscribe()
+  }
+})
 
 it("leaves the assignments alone when an invitation has gone", async () => {
   const { submit, result, cached } = setup({

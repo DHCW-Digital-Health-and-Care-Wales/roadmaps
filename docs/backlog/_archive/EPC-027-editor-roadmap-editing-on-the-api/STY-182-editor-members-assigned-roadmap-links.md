@@ -82,8 +82,9 @@ session recovery, DHCW tokens, complete English and Welsh copy and zero axe viol
   tenant's assignments and roadmaps reads for the page: `of(member)` gives an
   `AssignedRoadmaps` cell (`features/members/assigned-roadmaps.ts`, pure:
   `assignedRoadmapsOf`, `namesUnlistedRoadmap`), `problem` a non-401 failure, and `retry`
-  reads both again with `JOIN_READ`. It reads the roadmaps again at most once per
-  assignments answer that names a roadmap they lack. `STY-169` adds the actionable
+  reads both again with `JOIN_READ`. While the page is open, it reads the roadmaps again
+  at most once per assignments answer that names a roadmap they lack, the cells loading
+  until that read settles. `STY-169` adds the actionable
   zero-roadmap cue on the `notLeading` cell for `assignments:manage` callers.
 - `MemberList` takes `assignedRoadmaps` (`(member) => AssignedRoadmaps`); without it,
   there is no column or card line. Which members show all their roadmaps is a per-list
@@ -113,8 +114,8 @@ its toggle and its accessible name.
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | S1       | `apps/editor/src/features/members/assigned-roadmaps.test.ts` (Admin, Viewer, Product Lead with none, custom role, `assignableMembers` first with the role-key fallback, raw count before links, loading, failure, self-heal, Welsh order)                                                                             |
 | S1       | `apps/editor/src/features/members/pages/members-page-roadmaps.test.tsx` (Admin's five columns and non-Admin's three with no Manage; a Viewer's Product Leads; links by title to each roadmap's page; `Show all` / `Show fewer` names and focus; state across layouts, reset per tenant)                               |
-| S1       | `apps/editor/src/features/members/use-member-write.test.tsx` (assignments read again after role changes and removals; not after an invitation is gone or the tenant is let go; after a self-demotion only once the session is checked)                                                                                |
-| S1       | `apps/editor/src/features/members/use-member-roadmaps.test.tsx` (at most one roadmaps read per assignments answer) and `apps/editor/src/features/roadmaps/title-order.test.ts` (order by language, one collator per language)                                                                                         |
-| S1       | `apps/editor/tests/e2e/full-stack/members.spec.ts` (a new Product Lead shows `Not leading any roadmaps yet`, then `Read-only` as a Viewer; Carys Lewis sees `All roadmaps (Admin)` for Iwan and follows District Nursing to its page)                                                                                 |
+| S1       | `apps/editor/src/features/members/use-member-write.test.tsx` (assignments read again after role changes and removals, a read already under way cancelled first; not after an invitation is gone or the tenant is let go; after a self-demotion only once the session is checked)                                      |
+| S1       | `apps/editor/src/features/members/use-member-roadmaps.test.tsx` (at most one roadmaps read per assignments answer, the cells loading until it settles) and `apps/editor/src/features/roadmaps/title-order.test.ts` (order by language, one collator per language)                                                     |
+| S1       | `apps/editor/tests/e2e/full-stack/members.spec.ts` (a new Product Lead shows `Not leading any roadmaps yet`, then `Read-only` as a Viewer; Lowri Williams sees the two roadmaps she leads and follows the NHS Wales App to its page)                                                                                  |
 | S5       | `members-page-roadmaps.test.tsx` (loading cells but an Admin's; failure alert with dashes and Try again; a roadmaps failure; a 401 ending the session and opening the reconnect dialog, with no failure alert; a refused read checking the session; Refresh; Welsh copy and `lang="en"` on an English title)          |
 | S5       | `apps/editor/tests/e2e/api/accessibility.spec.ts` (light and dark axe scans of the Admin's five columns and a Product Lead's three, `Show all` open with focus on `Show fewer`) and `apps/editor/tests/e2e/api/members.spec.ts` (Welsh table at 1024px and Welsh cards at 375px, `Show all` open, no sideways scroll) |

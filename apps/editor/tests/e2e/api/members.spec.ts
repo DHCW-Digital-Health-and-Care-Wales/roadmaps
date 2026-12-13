@@ -65,7 +65,7 @@ test("an Admin's table of members, all of a member's roadmaps shown, fits beside
   ).toBeVisible()
   await table
     .getByRole("button", {
-      name: "Dangos y 5 i gyd: mapiau trywydd Carys Evans",
+      name: "Dangos pob un o'r 5: mapiau trywydd Carys Evans",
     })
     .click()
   await expect(
@@ -103,7 +103,7 @@ test("a phone reaches Members from its navigation drawer, listing an Admin's car
   )
   await cards
     .getByRole("button", {
-      name: "Dangos y 5 i gyd: mapiau trywydd Carys Evans",
+      name: "Dangos pob un o'r 5: mapiau trywydd Carys Evans",
     })
     .click()
   await expect(

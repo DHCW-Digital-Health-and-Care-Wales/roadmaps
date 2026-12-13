@@ -207,7 +207,7 @@ function MemberTable({
             </td>
             {roadmaps && (
               <td className={cellClasses}>
-                <MemberRoadmaps member={member} roadmaps={roadmaps} />
+                <MemberRoadmapsCell member={member} roadmaps={roadmaps} />
               </td>
             )}
             {manages && (
@@ -261,7 +261,7 @@ function MemberCards({
               <span className="font-bold text-muted-foreground">
                 {t("members.assignedRoadmaps.label")}
               </span>
-              <MemberRoadmaps member={member} roadmaps={roadmaps} />
+              <MemberRoadmapsCell member={member} roadmaps={roadmaps} />
             </div>
           )}
           {onManage && (
@@ -274,7 +274,7 @@ function MemberCards({
 }
 
 /** A member's assigned roadmaps, in a row or on a card. */
-function MemberRoadmaps({
+function MemberRoadmapsCell({
   member,
   roadmaps,
 }: {

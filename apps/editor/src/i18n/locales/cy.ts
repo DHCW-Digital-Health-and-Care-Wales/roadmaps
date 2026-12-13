@@ -540,8 +540,9 @@ export const cy = {
         failed: "Heb ei lwytho",
         none: "Dim mapiau trywydd",
       },
-      showAll: "Dangos y {{total, number}} i gyd",
-      showAllNamed: "Dangos y {{total, number}} i gyd: mapiau trywydd {{name}}",
+      showAll: "Dangos pob un o'r {{total, number}}",
+      showAllNamed:
+        "Dangos pob un o'r {{total, number}}: mapiau trywydd {{name}}",
       showFewer: "Dangos llai",
       showFewerNamed: "Dangos llai: mapiau trywydd {{name}}",
       loadFailed: "Doedd dim modd llwytho'r mapiau trywydd a neilltuwyd",

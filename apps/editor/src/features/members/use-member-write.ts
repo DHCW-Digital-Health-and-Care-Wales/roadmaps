@@ -178,12 +178,22 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
       void client.invalidateQueries({ queryKey })
   }
 
-  /** A first read without data joins one in flight: cancel its pre-write answer first. */
-  async function refetchInvitations(bound: Bound) {
-    const invitations = { queryKey: bound.keys.invitations() }
-    await client.cancelQueries(invitations)
-    refetch(bound, invitations.queryKey)
+  /**
+   * Reads `queryKey` again after a write. A first read without data joins one in flight,
+   * so cancel its pre-write answer first.
+   */
+  async function refetchAfterWrite(bound: Bound, queryKey: readonly unknown[]) {
+    if (bound.scope.letGo()) return
+    await client.cancelQueries({ queryKey })
+    refetch(bound, queryKey)
   }
+
+  const refetchInvitations = (bound: Bound) =>
+    refetchAfterWrite(bound, bound.keys.invitations())
+
+  /** The bound tenant's assignments, which a role change or removal may end. */
+  const refetchAssignments = (bound: Bound) =>
+    refetchAfterWrite(bound, assignmentKeysFor(bound.tenantSlug))
 
   /** Checks the session; then the person's membership of the bound tenant, if any. */
   async function checkOwnMembership(bound: Bound) {
@@ -192,9 +202,6 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
       (membership) => membership.tenantSlug === bound.tenantSlug,
     )
   }
-
-  /** The bound tenant's assignments key, read again after a role change or removal. */
-  const assignments = (bound: Bound) => assignmentKeysFor(bound.tenantSlug)
 
   /**
    * After the person's own role changed: check the session before any read (D15), then
@@ -208,7 +215,7 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
     void client.invalidateQueries({
       queryKey: roadmapKeysFor(bound.tenantSlug).list(),
     })
-    void client.invalidateQueries({ queryKey: assignments(bound) })
+    await refetchAssignments(bound)
     const manages =
       member === null
         ? own?.permissions.includes("members:manage")
@@ -291,12 +298,14 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
         return { problem: "roleMissing" }
       case "unconfirmed":
         if (bound.self) await settleOwnRole(bound, null)
-        refetch(bound, keys.list(), keys.invitations(), assignments(bound))
+        else await refetchAssignments(bound)
+        refetch(bound, keys.list(), keys.invitations())
         return { notice: { kind: "unconfirmed" } }
       case "changed":
         if (bound.self) await settleOwnRole(bound, outcome.member)
         else {
-          refetch(bound, keys.list(), assignments(bound))
+          refetch(bound, keys.list())
+          await refetchAssignments(bound)
           if (
             from &&
             roleChangeWarnings(from.permissions, role.permissions)
@@ -329,7 +338,8 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
       if (await leftOnCheck(bound, status === "removed")) return {}
       if (status === "removed") return { notice: { kind: "refresh" } }
     }
-    refetch(bound, keys.list(), keys.invitations(), assignments(bound))
+    refetch(bound, keys.list(), keys.invitations())
+    await refetchAssignments(bound)
     return {
       notice:
         status === "unconfirmed"
@@ -383,12 +393,8 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
     }
     // Another Admin's change may have ended the person's own membership (D20).
     if (!(await checkOwnMembership(bound)) || bound.scope.letGo()) return {}
-    refetch(
-      bound,
-      keys.list(),
-      keys.invitations(),
-      ...(change.kind === "revoke" ? [] : [assignments(bound)]),
-    )
+    refetch(bound, keys.list(), keys.invitations())
+    if (change.kind !== "revoke") await refetchAssignments(bound)
     return {
       notice:
         change.kind === "revoke"

@@ -329,9 +329,9 @@ describe("MembersPage's assigned roadmaps (STY-182)", () => {
         .map((cell) => cell.textContent),
     ).toEqual(["Aelod", "Rôl", "Mapiau trywydd a neilltuwyd"])
     const show = await within(welsh).findByRole("button", {
-      name: "Dangos y 5 i gyd: mapiau trywydd Carys Evans",
+      name: "Dangos pob un o'r 5: mapiau trywydd Carys Evans",
     })
-    expect(show).toHaveTextContent(/^Dangos y 5 i gyd$/)
+    expect(show).toHaveTextContent(/^Dangos pob un o'r 5$/)
     const links = within(welsh).getAllByRole("link")
     expect(links.map((link) => link.textContent)).toContain("Ap GIG Cymru")
     expect(

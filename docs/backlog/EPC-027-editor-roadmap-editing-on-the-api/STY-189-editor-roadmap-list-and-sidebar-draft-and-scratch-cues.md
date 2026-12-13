@@ -1,0 +1,127 @@
+# STY-189: Editor Roadmap list and sidebar cues for private scratch and unpublished shared drafts
+
+- **Status**: Needs grilling — updates API-mode `RoadmapCard` and `RoadmapNavigation` to
+  show private server scratch and unpublished shared draft status across reloads
+- **Type**: Feature
+- **Area**: Features/UI + i18n (en + cy) + E2E + Docs
+- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
+- **Depends on**: STY-183 (hard), STY-184 (hard), STY-187 (hard),
+  `draft-and-scratch-navigation-cues-ux-analysis` (UX prototype prerequisite)
+- **Binding ADRs**: ADR-008, ADR-010, ADR-015 §Editing, §Publication; ADR-019 §What
+  members and assigned leads may do
+- **Suggested model**: Sonnet — builds on settled `RoadmapCard`, `RoadmapNavigation`,
+  `NavigationSearchProvider` and `GET /roadmaps` fields without new backend routes
+- **Delivered**: _(PR link in merge history)_
+
+## Summary
+
+Makes the separation between private scratch, unpublished shared drafts and published
+roadmaps visible across `RoadmapsPage` (`RoadmapCard`) and the navigation sidebar
+(`RoadmapNavigation`) in API mode so Product Leads, Tenant Admins and Viewers can spot
+their roadmaps' state across page reloads without opening each one. Distinguishes "Not
+published", "Unpublished draft changes" (shared, visible to all members) and "Your
+unsaved scratch" (private to the signed-in editor, only where they hold a scratch), while
+leaving Google Sheets mode completely unchanged.
+
+## Scope
+
+API-mode status badges/descriptions on `RoadmapCard`, sidebar indicators, summary count
+and narrowed filter in `RoadmapNavigation` and `NavigationSearchProvider` under
+`apps/editor/src/features/roadmaps/`, cache synchronisation when scratch sync/discard or
+save/publish completes, English and Welsh copy (`en.ts`, `cy.ts`), `docs/GLOSSARY.md`
+updates if terminology shifts during `draft-and-scratch-navigation-cues-ux-analysis`, and
+component plus E2E tests. Google Sheets mode stays unchanged.
+
+## Acceptance criteria
+
+### S1: `RoadmapCard` on `RoadmapsPage` reflects published, unpublished draft and private scratch state across reloads
+
+**Given** a tenant in API mode with roadmaps that are (a) never published, (b) published
+and up to date, (c) published with unpublished shared-draft changes ahead of the published
+snapshot, and (d) holding the signed-in editor's private server scratch (or unsynced local
+edits)
+**When** an assigned Product Lead, Tenant Admin or Viewer opens or reloads `RoadmapsPage`
+**Then** each `RoadmapCard` shows the settled calm badges and accessible description
+distinguishing Not published, unpublished shared draft changes (visible to all members,
+including Viewers), and the caller's own private scratch (visible to that editor alone —
+never to a Viewer or another person)
+**And** Google Sheets mode keeps its exact existing `RoadmapCard` badges
+
+### S2: `RoadmapNavigation` shows accurate indicators, counts and narrowed filter across reloads, rail and phone drawer
+
+**Given** the same tenant roadmaps in API mode
+**When** viewed in the full sidebar, collapsed rail and phone navigation drawer (including
+with family groups collapsed)
+**Then** `RoadmapNavigation` reflects both server-backed state (caller scratch presence
+and/or unpublished shared drafts, per Q1–Q2) and live in-tab unsynced edits, updates
+immediately when a scratch syncs, discards, saves or publishes, and keeps the narrowed
+filter working cleanly on desktop and phone
+**And** Google Sheets mode keeps its exact existing sidebar dots, count and filter
+
+### S3: Accessibility, responsive layout, Welsh and glossary states hold
+
+**Given** desktop (1280 px), collapsed rail and phone (375 px) viewports in light/dark
+themes and English/Welsh (`cy`) locales
+**When** rendered and checked with axe and keyboard navigation
+**Then** card and sidebar indicators wrap without overflow or badge clutter, screen-reader
+descriptions announce each state clearly without duplication, zero axe violations occur,
+and any terminology settled in `draft-and-scratch-navigation-cues-ux-analysis` is
+recorded in `docs/GLOSSARY.md`
+
+## Open questions
+
+- **Q1**: Exact badge hierarchy on `RoadmapCard` and dot/count design in
+  `RoadmapNavigation` when a single roadmap has _both_ unpublished shared-draft changes
+  and the caller's own private scratch — to be settled by
+  `draft-and-scratch-navigation-cues-ux-analysis` before this story moves to `Proposed`.
+- **Q2**: What should the sidebar's summary count and narrowed filter (`UnpublishedTotal`,
+  `onlyChanged`) include in API mode?
+  - (a) Count and filter roadmaps with **your unsaved scratch** or **unpublished shared
+    draft changes** (for editors; **unpublished shared draft changes** only for Viewers),
+    labelled accurately in `draft-and-scratch-navigation-cues-ux-analysis` (recommended) —
+    keeps one compact top-of-sidebar filter for both leads returning to finish work and
+    Viewers finding drafts to review (`viewer.md` V1).
+  - (b) Keep the sidebar count/filter strictly for **your own unsaved scratch** (private
+    to editors), showing unpublished shared drafts only via card/row badges — matches
+    today's personal-edits meaning of the counter, but gives Viewers no sidebar filter for
+    drafts awaiting review.
+- **Q3**: Should `RoadmapCard` show a separate cue when a roadmap is published at an
+  **earlier** snapshot (publication reverted while newer draft exists) vs ordinary draft
+  ahead of published, or treat both as the same "Unpublished draft changes" state on the
+  list card?
+  - (a) Treat both as the same "Unpublished draft changes" state on `RoadmapCard` and
+    reserve exact snapshot revision details for `RoadmapDetailPage` (`STY-187`, `STY-188`)
+    (recommended) — keeps list cards scannable and uncluttered.
+  - (b) Show a distinct "Published earlier version" badge on `RoadmapCard` — adds card
+    badge complexity for a rare state.
+
+## Decisions
+
+- **D1** (owner, 2026-12-12/13, drafting and publishing planning R1 #6a; R2 #4a, #6a; R3
+  #1a): update `RoadmapCard` and `RoadmapNavigation` in API mode to reflect server-backed
+  private scratch presence and draft-vs-published state across reloads, guided by its own
+  focused UX prototype pass (`draft-and-scratch-navigation-cues-ux-analysis`) sharing the
+  drafting-and-publishing sample world, while keeping Sheets mode untouched.
+
+## Starting point
+
+- Audited at `666ec8a9` (2026-12-13):
+  - `apps/editor/src/features/roadmaps/components/roadmap-card.tsx:42,109-117` reads
+    `useRoadmapChanges(roadmap.id)` and `!roadmap.published` for its `ChangedTag` and
+    `NotPublishedBadge` and builds `aria-describedby` from its `has` flags.
+  - `apps/editor/src/features/roadmaps/navigation/roadmap-navigation.tsx:83-84,110-115`
+    and `navigation-search-provider.tsx` currently derive `changed` exclusively from
+    `usePendingChanges().changes.keys()`; in API mode this needs to combine in-tab
+    unsynced edits with server-backed `hasScratch` / `hasUnpublishedChanges` from the
+    cached roadmaps query.
+  - `STY-170` (`Proposed`) separately covers "Assigned to you" visibility on
+    `RoadmapsPage` and `AccountPage`; keep `RoadmapCard` header badges compact so
+    `STY-170` has clean room later.
+
+## Out of scope
+
+- "Assigned to you" filtering/cues on `RoadmapsPage` and `AccountPage` (`STY-170`,
+  `Proposed`).
+- Cross-roadmap "Save all" action (`STY-195`, `Placeholder`).
+- Live background polling updating list/sidebar badges while idle (`STY-191`,
+  `Placeholder`).

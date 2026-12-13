@@ -1,0 +1,48 @@
+# STY-192: Side-by-side snapshot comparison and change-summary history
+
+- **Status**: Placeholder — follow-on history and diff capability after MVP snapshot
+  listing and single-snapshot viewing (`STY-184`, `STY-188`; owner, 2026-12-12)
+- **Type**: Feature
+- **Area**: API + Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E
+- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
+- **Depends on**: STY-184 (hard), STY-188 (hard)
+- **Binding ADRs**: ADR-008, ADR-010, ADR-015 §History, §Publication, §STY-147
+  amendments; ADR-019 §What members and assigned leads may do
+- **Suggested model**: Opus — structured bilingual diff across items/orders/sets,
+  historical `lists_revision` name resolution and `change_summaries` query/UX design
+
+## Summary
+
+Lets Product Leads, Tenant Admins and Viewers compare two snapshots (or the shared draft
+against the currently published version) side by side — highlighting added, removed,
+moved, reordered and edited roadmap items and fields — and browse `change_summaries`
+history to answer "who changed what", "what changed in this save" and "who last changed
+this field" (`ADR-015` _History_).
+
+## Why this is a placeholder
+
+The owner deliberately deferred detailed side-by-side snapshot/change comparisons and
+`change_summaries` drill-down from the initial API-mode drafting and publishing rollout
+(`STY-183`–`STY-189`; owner, 2026-12-12, R1 #4a, #7a & R2 #5a) so MVP delivery lands the
+core edit → scratch → shared draft → publish workflow first. Promote to `Needs grilling`
+(with dedicated `ux-prototypes` and split into `EPC-026` API + `EPC-027` Editor stories)
+once `STY-188` has landed.
+
+## Rough shape of the work
+
+_Not acceptance criteria._
+
+- **API (`EPC-026`)**: expose change-set history with `change_summaries` per roadmap
+  (and per item, named by `(roadmap_id, item_id)` per `ADR-015` _STY-147 amendments_),
+  plus historical list-name resolution against `snapshot.lists_revision` across v1/v2/v3
+  `'lists'` snapshots (`ADR-015` _Publication_ Option 2).
+- **Editor (`EPC-027`)**: side-by-side (and stacked phone) diff comparing shared draft vs
+  published snapshot or any two chosen snapshots, plus an item/roadmap change-summary
+  timeline readable by all tenant members (`ADR-019` Option 1), with complete English and
+  Welsh copy.
+
+## Decisions
+
+- **D1** (owner, 2026-12-12, drafting and publishing planning R1 #4a, #7a & R2 #5a):
+  record side-by-side snapshot comparison and `change_summaries` history drill-down as a
+  persistent `Placeholder` outside the initial MVP rollout.

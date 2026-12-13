@@ -1,11 +1,11 @@
 # ADR-007: Static deployment to GitHub Pages
 
 - Status: Accepted
-- Date: 2026-11-10 (last amended 2026-12-07, CHO-072)
+- Date: 2026-11-10 (last amended 2026-12-13, CHO-104)
 
 ## Binding rules
 
-_Synced through: CHO-070 amendment, CHO-072; sections below are authoritative on conflict._
+_Synced through: CHO-104 amendment; sections below are authoritative on conflict._
 
 - **Build/deploy split and permissions**: `editor-verify` builds and, on `main` pushes
   only, runs `configure-pages` and `upload-pages-artifact` (attempt-named); `deploy`
@@ -28,14 +28,14 @@ _Synced through: CHO-070 amendment, CHO-072; sections below are authoritative on
   (_STY-008_, _STY-009_, _STY-085_).
 - **Path-filtered CI behind one gate**: `Repository` runs every run (Prettier, root
   typecheck/lint/tests, knip, actionlint, zizmor). App jobs skip on PRs only for
-  Markdown, `docs/`, `.agents/`, `.claude/`, `build/`, `osv-scanner.toml`, or other
-  apps' directories; shared fixtures run their readers (`fixtures/sheets/` → editor,
-  site; `fixtures/roadmap-merge/`, `fixtures/short-names/` → editor, API).
-  `scripts/ci/classify-changes.sh` fails closed on unmapped fixtures, non-app `apps/`
-  directories, and prefix collisions. `main` pushes and manual runs run all jobs (except
-  image Trivy scans below); `ci-result` needs every non-deploy job
+  Markdown, `docs/`, `.agents/`, `.claude/`, `build/`, `scripts/agent/`,
+  `osv-scanner.toml`, or other apps' directories; shared fixtures run their readers
+  (`fixtures/sheets/` → editor, site; `fixtures/roadmap-merge/`, `fixtures/short-names/`
+  → editor, API). `scripts/ci/classify-changes.sh` fails closed on unmapped fixtures,
+  non-app `apps/` directories, and prefix collisions. `main` pushes and manual runs run
+  all jobs (except image Trivy scans below); `ci-result` needs every non-deploy job
   (`build/ci-workflow.test.ts`), always runs, and is `main`'s sole required check
-  (_STY-087_, _CHO-062_, _CHO-072_).
+  (_STY-087_, _CHO-062_, _CHO-072_, _CHO-104_).
 - **Public site CI and publishing**: `site-verify`, `site-e2e`, and `site-lighthouse`
   use the same fail-closed classifier and feed `ci-result`; nothing here deploys the
   site. `product-roadmaps` `deploy.yml` (nightly 02:00 UTC and manual, never on push)
@@ -146,12 +146,13 @@ _Synced through: CHO-070 amendment, CHO-072; sections below are authoritative on
   place of the Docs job. The editor's jobs, `editor-verify` and `editor-e2e`, run the
   editor's own scripts, and skip on a pull request only when every changed file is
   Markdown, under `docs/` or in another app's directory (`.agents/` and `.claude/` too,
-  since the CHO-062 amendment, and `build/` and `osv-scanner.toml` since CHO-072's;
-  `scripts/ci/classify-changes.sh`, which fails closed). A gate job, _CI result_, needs
-  every other job but deploy, always runs and fails when any of them failed or was
-  cancelled; it is the one check `main`'s ruleset requires, and `deploy` needs it
-  (with `editor-verify`, for the artifact's name), so a deploy waits on every check.
-  `build/ci-workflow.test.ts` fails when a job is missing from the gate's `needs`.
+  since the CHO-062 amendment, `build/` and `osv-scanner.toml` since CHO-072's, and
+  `scripts/agent/` since CHO-104's; `scripts/ci/classify-changes.sh`, which fails
+  closed). A gate job, _CI result_, needs every other job but deploy, always runs and
+  fails when any of them failed or was cancelled; it is the one check `main`'s ruleset
+  requires, and `deploy` needs it (with `editor-verify`, for the artifact's name), so a
+  deploy waits on every check. `build/ci-workflow.test.ts` fails when a job is missing
+  from the gate's `needs`.
   Pushes to `main` and manual runs still run every job, and only a push to `main`
   deploys. `verify` and `e2e` above are now `editor-verify` and `editor-e2e`, and
   `deploy` needs `ci-result` and `editor-verify`.
@@ -210,6 +211,17 @@ _Synced through: CHO-070 amendment, CHO-072; sections below are authoritative on
   request or manual run that can change one, so a newly disclosed image finding on
   `main`, which the editor's Pages build does not ship, fails `dependency-audit.yml`'s
   image audit instead of _CI result_ and the deploy behind it.
+
+### CHO-104 amendment
+
+- **The agent scripts skip the apps' jobs**: a pull request's file under `scripts/agent/`
+  runs no app's, image or infrastructure jobs, as one under `.agents/`, `.claude/` or
+  `build/` does (the CHO-062 and CHO-072 amendments): no app or image reads it, and the
+  Repository job, which runs on every run, holds what checks it (the root's typecheck,
+  lint and tests, ShellCheck, knip).
+- **Still fail closed**: `scripts/ci/`, which decides what runs, `scripts/worktree/`,
+  whose `dev-ports.ts` the apps read, and a path that only starts as the new one (such as
+  `scripts/agents/`).
 
 ## Consequences
 

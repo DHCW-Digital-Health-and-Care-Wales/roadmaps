@@ -28,9 +28,9 @@ changes ──┤                            │
 
 - `changes` classifies a pull request's files (`scripts/ci/classify-changes.sh`). An
   app's jobs skip only when every changed file is Markdown, `osv-scanner.toml`, a file
-  under `docs/`, `.agents/`, `.claude/` or `build/`, in another app's directory, or a
-  shared fixture that app does not read; any other file, a push to `main` or a manual run
-  runs them.
+  under `docs/`, `.agents/`, `.claude/`, `build/` or `scripts/agent/`, in another app's
+  directory, or a shared fixture that app does not read; any other file, a push to `main`
+  or a manual run runs them.
   `site-api` runs when the public site's or the API's would (the `site-api` output):
   it seeds PostgreSQL in Docker, serves the API in public mode on `127.0.0.1`, syncs
   with `ROADMAPS_SOURCE=api` and checks that build, with no credential and no hosted

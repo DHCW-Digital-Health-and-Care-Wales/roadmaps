@@ -1,7 +1,6 @@
 # CHO-104: A pull request that changes only agent scripts runs no app's jobs
 
-- **Status**: Needs grilling — from CHO-103's retrospective: skipping the apps' jobs for
-  `scripts/agent/` widens ADR-007's skip list, which the owner decides
+- **Status**: Done — the owner accepted the wider skip list (D2); archived
 - **Type**: Chore
 - **Area**: CI/CD
 - **Epic**: standalone
@@ -51,23 +50,32 @@ classifier's header and its `.agents/* | .claude/* | build/*` case comment
 ADR-007 amendment the owner accepts
 **And** ci.yml's comment on the Repository job names the agent scripts among what it checks
 
-## Open questions _(while Needs grilling; delete once answered)_
-
-- **Q1**: Should a pull request that changes only `scripts/agent/` skip the apps', image
-  and infrastructure jobs, as one that changes only `.agents/` does? A delivery that
-  touches only the screenshot helpers now waits about 20 minutes on the local gate and
-  CI, where the Repository job alone checks what it changed.
-  - (a) Yes, amend ADR-007 (recommended) — the classifier skips them; the Repository
-    job still typechecks, lints, tests and shellchecks them on every pull request.
-  - (b) No — every job keeps running for them; close this chore as Won't do.
+- [x] S1
+- [x] S2
 
 ## Decisions
 
 - **D1** (agent, 2026-12-13): recorded rather than delivered in CHO-103's retrospective,
   because the skip list is an ADR-007 decision the owner takes (Q1); both earlier
   widenings (CHO-062, CHO-072) were owner-approved chores with an amendment.
+- **D2** (owner, 2026-12-13, chat): accepts this chore and answers its Q1 ("Should a pull
+  request that changes only `scripts/agent/` skip the apps', image and infrastructure
+  jobs, as one that changes only `.agents/` does?") with (a): yes, amend ADR-007.
 
 ## Out of scope
 
 - `scripts/ci/` and `scripts/worktree/`: CI reads the first, and the apps read
   `scripts/worktree/dev-ports.ts`, so both keep failing closed.
+
+## Delivery
+
+### Departures
+
+None.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                          |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `scripts/ci/classify-changes.test.ts` (`skips every app's jobs for the agent scripts, their library and tests included`, red before; `runs every app's jobs … for a directory whose name starts as scripts/agent`, red with the pattern widened to `scripts/agent*`; `… for the CI scripts`, red with it widened to `scripts/*`) |
+| S2       | ADR-007's _Binding rules_, its STY-087 amendment's skip list and its CHO-104 amendment (accepted by D2); `docs/operations/github-pages-deployment.md`; the header and case comment of `scripts/ci/classify-changes.sh`; the Repository job's comment in `.github/workflows/ci.yml`                                               |

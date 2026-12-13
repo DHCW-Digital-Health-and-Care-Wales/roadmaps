@@ -1,15 +1,16 @@
 # CHO-105: The public site's Vite config loads natively without warnings
 
 - **Status**: Done — `apps/public-site/src/lib/roadmap-data.ts` and `links.ts` use explicit
-  `.ts` extensions on their relative imports so Vite builds with no `configLoader: 'native'`
-  warning and loads `vite.config.ts` natively
+  `.ts` extensions on their relative imports so the default build emits no
+  `configLoader: 'native'` warning and `vite.config.ts` also loads under
+  `--configLoader native`
 - **Type**: Chore
 - **Area**: Infrastructure
 - **Epic**: standalone
 - **Depends on**: none
 - **Binding ADRs**: none
-- **Suggested model**: Haiku — one-line import extension fix matching existing `src/lib/`
-  modules imported under Node
+- **Suggested model**: Haiku — import-extension fix in two modules matching existing
+  `src/lib/` modules imported under Node
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

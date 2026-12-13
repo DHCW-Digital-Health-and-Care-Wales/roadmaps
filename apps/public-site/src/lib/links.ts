@@ -1,4 +1,5 @@
-// roadmap-data.ts (via vite.config.ts) and e2e specs import this under Node, so it names the file it imports.
+// roadmap-data.ts (via vite.config.ts) and e2e specs import this under Node,
+// so it names the file it imports.
 import type { Localised } from "./types.ts"
 
 export const REPO_URL =

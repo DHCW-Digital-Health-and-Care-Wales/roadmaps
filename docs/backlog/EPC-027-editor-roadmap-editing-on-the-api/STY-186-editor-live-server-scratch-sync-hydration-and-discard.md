@@ -152,6 +152,18 @@ and this story settle)
   to unsynced local edits only, extending `STY-181` `403` recovery to scratch sync, and
   updating `docs/GLOSSARY.md` as `scratch-and-draft-save-ux-analysis` and this story
   settle.
+- **D2** (owner, 2026-12-13, `STY-183` grilling R1–R2, after consulting Opus): settles the
+  `STY-183` wire contract this story consumes → (1) a `409 scratch.version_conflict` on
+  `PUT …/scratch` does not distinguish "another tab wrote a newer scratch" from "another
+  tab saved/discarded it", so the sync controller must call `GET …/scratch` to tell them
+  apart and never blindly retry with `expectedVersion: null`; (2) `409 scratch.unreadable`
+  on `GET …/scratch` offers explicit user recovery via unconditional `DELETE …/scratch`
+  (never auto-deleting on `500`); (3) passing `?expectedVersion=<uuid>` on
+  `DELETE …/scratch` requires adding a structured `query` option to `ApiHttpClient` (which
+  currently rejects `?` in `path`); and (4) private pending tags are stored in top-level
+  `payload.newTags: [{ id: UUID7, name: { en, cy } }]` referenced by `id` in `tagIds`
+  (hydrated from `payload.newTags`, pruned on untag, and resolved via `POST /tags` at Save
+  time with the same UUIDv7, swapping IDs only if `POST /tags` matched an existing tag).
 
 ## Starting point
 

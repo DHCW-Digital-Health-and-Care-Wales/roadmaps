@@ -134,6 +134,10 @@ settled `Draft` / `Save` / `Publish` terminology
   publish" shortcut (`POST …/save-and-publish`), show a clear draft-vs-published status
   cue on `RoadmapDetailPage` for all roles, leave Google Sheets mode untouched, and update
   `docs/GLOSSARY.md` as `scratch-and-draft-save-ux-analysis` and this story settle.
+- **D2** (owner, 2026-12-13, `STY-183` grilling R2 #5a, after consulting Opus): Save and
+  Save-and-publish resolve active `payload.newTags` entries via `POST /tags` with their
+  pending UUIDv7 before calling `POST …/save` (swapping IDs in `tagIds` and re-PUTting the
+  scratch only when `POST /tags` matched an existing tag), matching `STY-186` D2.
 
 ## Starting point
 

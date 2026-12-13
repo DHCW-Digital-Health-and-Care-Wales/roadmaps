@@ -30,6 +30,11 @@ import {
 import { isAppError, isUnauthenticated, type AppErrorKind } from "@/lib/errors"
 
 import {
+  writeAssignments,
+  type AssignmentsProblem,
+  type AssignmentsWritten,
+} from "./assignment-writes"
+import {
   membersWriteKey,
   useManagementRefusal,
   useMembersKeys,
@@ -91,35 +96,19 @@ export type MemberNotice =
         | "interrupted"
     }
 
-/** Why an assignment write stopped a save (STY-168 D6, STY-169 D7). */
-export type AssignmentFailure =
-  "failed" | "unconfirmed" | "notEligible" | "notFound" | "forbidden"
-
-/**
- * A save whose assignment writes stopped at `failed`, after the role change (`role`, or
- * `null` with none) and the writes in `saved` landed (D7).
- */
-export interface AssignmentsProblem {
-  readonly kind: "assignments"
-  readonly role: MemberRole | null
-  readonly saved: {
-    readonly assign: readonly Roadmap[]
-    readonly unassign: readonly Roadmap[]
-  }
-  readonly failed: {
-    readonly roadmap: Roadmap
-    readonly write: "assign" | "unassign"
-    readonly why: AssignmentFailure
-  }
-}
-
 /**
  * Why the open panel or question stays open: the write failed, the session ended under
- * it, the chosen role has gone, or an assignment write stopped a save. `lastAdmin`
+ * it, the chosen role has gone, a role change no answer confirmed held back a save's
+ * assignment writes (`unconfirmed`), or an assignment write stopped a save. `lastAdmin`
  * replaces it with the 1C2 question.
  */
 export type MemberProblem =
-  "failed" | "interrupted" | "roleMissing" | "lastAdmin" | AssignmentsProblem
+  | "failed"
+  | "interrupted"
+  | "roleMissing"
+  | "lastAdmin"
+  | "unconfirmed"
+  | AssignmentsProblem
 
 /** What a change came to: a page notice, a problem for its panel, or neither. */
 export interface MemberChangeResult {
@@ -155,20 +144,6 @@ interface Variables {
 interface ChangedRole {
   readonly change: RoleChange
   readonly member: Member
-}
-
-/** How far a save's assignment writes got, and the one that stopped them, if any. */
-interface Written {
-  readonly saved: AssignmentsProblem["saved"]
-  readonly failed: AssignmentsProblem["failed"] | null
-}
-
-/** What stopped an assignment write, from its outcome or the error it rejected with. */
-const FAILURE_OF: Partial<Record<string, AssignmentFailure>> = {
-  "not-eligible": "notEligible",
-  "not-found": "notFound",
-  unconfirmed: "unconfirmed",
-  forbidden: "forbidden",
 }
 
 /**
@@ -264,6 +239,35 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
   const refetchAssignments = (bound: Bound) =>
     refetchAfterWrite(bound, assignmentKeysFor(bound.tenantSlug))
 
+  /**
+   * Reads `queryKeys` again, a read under way included, and waits for those shown, so
+   * what the open panel shows next is what the API holds after the write.
+   */
+  async function readAgainNow(
+    bound: Bound,
+    ...queryKeys: (readonly unknown[])[]
+  ) {
+    if (bound.scope.letGo()) return
+    await Promise.all(
+      queryKeys.map((queryKey) => client.invalidateQueries({ queryKey })),
+    )
+  }
+
+  /**
+   * A save's role change no answer confirmed, which held back its assignment writes
+   * (STY-169 D7): the member and assignments read again, waited for, so the panel shows
+   * the role the member now has, and keeps the roadmaps chosen to try again.
+   */
+  async function roleUnconfirmed(bound: Bound): Promise<MemberChangeResult> {
+    await readAgainNow(
+      bound,
+      bound.keys.list(),
+      assignmentKeysFor(bound.tenantSlug),
+    )
+    refetch(bound, bound.keys.invitations())
+    return { problem: "unconfirmed" }
+  }
+
   /** Checks the session; then the person's membership of the bound tenant, if any. */
   async function checkOwnMembership(bound: Bound) {
     await auth.refreshSession()
@@ -330,16 +334,34 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
             role.id,
           )
           const roleChange = { member, role, from }
+          const writes = assign.length + unassign.length > 0
+          // No answer confirmed the role: keep the panel, and its roadmaps, to try again.
+          if (outcome.status === "unconfirmed" && writes && !bound.self)
+            return () => roleUnconfirmed(bound)
           // A role that may not edit roadmaps ends them with it (STY-111 D3): no writes.
           if (
             outcome.status !== "changed" ||
             !role.permissions.includes("roadmaps:edit") ||
-            assign.length + unassign.length === 0
+            !writes
           )
             return () => roleChanged(roleChange, outcome, bound)
           changed = { change: roleChange, member: outcome.member }
         }
-        const written = await writeAssignments(change, bound)
+        const written = await writeAssignments({
+          repository: bound.assignments,
+          member,
+          assign,
+          unassign,
+          letGo: bound.scope.letGo,
+          unauthenticated: () => {
+            refetch(
+              bound,
+              bound.keys.list(),
+              assignmentKeysFor(bound.tenantSlug),
+              roadmapKeysFor(bound.tenantSlug).list(),
+            )
+          },
+        })
         return () => assignmentsWritten(change, changed, written, bound)
       }
       case "remove": {
@@ -367,70 +389,17 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
   }
 
   /**
-   * Assigns, then unassigns, each roadmap of `change` in turn, while the write's start
-   * holds, stopping at the first that doesn't land (D7). A 401 reaches the query client,
-   * once the lists it may have changed are marked to read again.
-   */
-  async function writeAssignments(
-    { member, assign, unassign }: Extract<MemberChange, { kind: "access" }>,
-    bound: Bound,
-  ): Promise<Written> {
-    const saved = { assign: [] as Roadmap[], unassign: [] as Roadmap[] }
-    const steps = [
-      ...assign.map((roadmap) => ["assign", roadmap] as const),
-      ...unassign.map((roadmap) => ["unassign", roadmap] as const),
-    ]
-    for (const [write, roadmap] of steps) {
-      if (bound.scope.letGo()) break
-      let why: AssignmentFailure | null
-      try {
-        why = await writeAssignment(write, roadmap, member, bound)
-      } catch (error) {
-        if (!isAppError(error)) throw error
-        if (error.kind === "unauthenticated") {
-          refetch(
-            bound,
-            bound.keys.list(),
-            assignmentKeysFor(bound.tenantSlug),
-            roadmapKeysFor(bound.tenantSlug).list(),
-          )
-          throw error
-        }
-        why = FAILURE_OF[error.kind] ?? "failed"
-      }
-      if (why) return { saved, failed: { roadmap, write, why } }
-      saved[write].push(roadmap)
-    }
-    return { saved, failed: null }
-  }
-
-  async function writeAssignment(
-    write: "assign" | "unassign",
-    roadmap: Roadmap,
-    member: Member,
-    { assignments }: Bound,
-  ): Promise<AssignmentFailure | null> {
-    if (!assignments) return "failed"
-    const { status } =
-      write === "assign"
-        ? await assignments.assignLead(roadmap, member.personId)
-        : await assignments.unassignLead(roadmap, member.personId)
-    return status === "assigned" || status === "unassigned"
-      ? null
-      : (FAILURE_OF[status] ?? "failed")
-  }
-
-  /**
    * After a save's assignment writes: on success, the role change's own refreshes, then
-   * the assignments and roadmaps read again (D7). On a write that didn't land, every list
-   * it may have changed reads again, so the checklist's baseline catches up and Save
-   * changes retries only what is left; a refusal for permission, or one finding nothing,
-   * checks the session first, and a member no longer listed closes the panel.
+   * the assignments and roadmaps read again (D7). On a write that didn't land, the save
+   * settles only once every list it may have changed is read again, so the checklist's
+   * baseline has caught up before Save changes can retry only what is left; a refusal
+   * for permission, or one finding nothing, checks the session first, and a member no
+   * longer listed closes the panel.
    */
   async function assignmentsWritten(
     change: Extract<MemberChange, { kind: "access" }>,
     changed: ChangedRole | null,
-    { saved, failed }: Written,
+    { saved, failed }: AssignmentsWritten,
     bound: Bound,
   ): Promise<MemberChangeResult> {
     const { member } = change
@@ -440,9 +409,9 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
         { status: "changed", member: changed.member },
         bound,
       )
-    else await refetchAssignments(bound)
-    refetch(bound, roadmapKeysFor(bound.tenantSlug).list())
-    if (!failed)
+    if (!failed) {
+      if (!changed) await refetchAssignments(bound)
+      refetch(bound, roadmapKeysFor(bound.tenantSlug).list())
       return {
         notice: {
           kind: "assignmentsSaved",
@@ -451,7 +420,13 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
           self: bound.self,
         },
       }
-    refetch(bound, bound.keys.list())
+    }
+    await readAgainNow(
+      bound,
+      bound.keys.list(),
+      assignmentKeysFor(bound.tenantSlug),
+      roadmapKeysFor(bound.tenantSlug).list(),
+    )
     if (failed.why === "forbidden" || failed.why === "notFound") {
       if (!(await checkOwnMembership(bound)) || bound.scope.letGo()) return {}
       if (failed.why === "notFound" && !(await stillListed(member, bound)))

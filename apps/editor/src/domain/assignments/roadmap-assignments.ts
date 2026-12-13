@@ -54,16 +54,27 @@ export function leadsForRoadmap(
     .map(({ personId, displayName }) => ({ personId, displayName }))
 }
 
+/**
+ * Where each roadmap `personId` leads is kept, as the API lists their assignments,
+ * roadmaps the tab hasn't listed included.
+ */
+export function locationsForPerson(
+  data: RoadmapAssignments,
+  personId: string,
+): ReadonlySet<string> {
+  return new Set(
+    data.assignments
+      .filter((assignment) => assignment.personId === personId)
+      .map(({ roadmapLocation }) => roadmapLocation),
+  )
+}
+
 /** The roadmaps of `roadmaps` that `personId` leads, in their order. */
 export function roadmapsForPerson(
   data: RoadmapAssignments,
   roadmaps: readonly Roadmap[],
   personId: string,
 ): Roadmap[] {
-  const led = new Set(
-    data.assignments
-      .filter((assignment) => assignment.personId === personId)
-      .map(({ roadmapLocation }) => roadmapLocation),
-  )
+  const led = locationsForPerson(data, personId)
   return roadmaps.filter(({ itemsLocation }) => led.has(itemsLocation))
 }

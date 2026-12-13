@@ -27,7 +27,7 @@ interface Options {
   members: readonly Member[] | undefined
   roles: UseQueryResult<MemberRole[]> | undefined
   /** The tenant's assignments and roadmaps, for `Manage member`'s checklist. */
-  access: MemberRoadmaps
+  memberRoadmaps: MemberRoadmaps
   /** The session and the API agree the person may manage members. */
   allowed: boolean
   /** The session is live: an expired one hides emails (STY-178). */
@@ -54,7 +54,7 @@ export function useMemberChanges({
   tenant,
   members,
   roles,
-  access,
+  memberRoadmaps,
   allowed,
   connected,
   personId,
@@ -95,10 +95,13 @@ export function useMemberChanges({
       if (opened !== openedRef.current) return
       if (result.problem === "lastAdmin") setOpen({ kind: "lastAdmin" })
       else if (!result.problem) {
+        // A saved panel returns focus to its opener (STY-169 D7); any other outcome,
+        // one unconfirmed included, to its notice (STY-113).
+        const saved =
+          result.notice?.kind === "roleChanged" ||
+          result.notice?.kind === "assignmentsSaved"
         settledRef.current =
-          change.kind === "access" && result.notice?.kind !== "memberGone"
-            ? "opener"
-            : "notice"
+          change.kind === "access" && saved ? "opener" : "notice"
         setOpen(null)
       }
     })
@@ -179,7 +182,7 @@ export function useMemberChanges({
             member={current(open.member)}
             members={members}
             roles={roles}
-            access={access}
+            memberRoadmaps={memberRoadmaps}
             self={open.member.personId === personId}
             connected={connected}
             busy={busy}

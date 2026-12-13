@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest"
 
-import type { RoadmapAssignments } from "@/domain/assignments/roadmap-assignments"
+import {
+  locationsForPerson,
+  type RoadmapAssignments,
+} from "@/domain/assignments/roadmap-assignments"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 
 import {
-  activeAssignmentCount,
-  assignedLocations,
   assignmentChanges,
   isSelected,
   leftWithoutLeads,
@@ -50,18 +51,8 @@ const DATA: RoadmapAssignments = {
   ],
   assignableMembers: [lead(CARYS), lead(NIA)],
 }
-const BASELINE = assignedLocations(DATA, NIA.personId)
+const BASELINE = locationsForPerson(DATA, NIA.personId)
 const NONE: AssignmentToggles = new Map()
-
-describe("assignedLocations", () => {
-  it("gives where each roadmap a member leads is kept, unlisted ones included", () => {
-    expect([...BASELINE].sort()).toEqual(["u-app", "u-record", "u-retired"])
-  })
-
-  it("gives none before the assignments are read", () => {
-    expect(assignedLocations(undefined, NIA.personId).size).toBe(0)
-  })
-})
 
 describe("toggleRoadmap and isSelected", () => {
   it("shows what the API says until the Admin changes it", () => {
@@ -99,7 +90,7 @@ describe("assignmentChanges", () => {
 
   it("gives nothing for a roadmap whose new baseline already matches the intent, so a retry sends only what is left (D7)", () => {
     const toggles = toggleRoadmap(NONE, BASELINE, ADVICE, true)
-    const rebased = assignedLocations(
+    const rebased = locationsForPerson(
       {
         ...DATA,
         assignments: [
@@ -142,13 +133,6 @@ describe("selectedCount", () => {
     const toggles = toggleRoadmap(NONE, BASELINE, ADVICE, true)
     expect(selectedCount(BASELINE, NONE, ROADMAPS)).toBe(2)
     expect(selectedCount(BASELINE, toggles, ROADMAPS)).toBe(3)
-  })
-})
-
-describe("activeAssignmentCount", () => {
-  it("counts every active assignment the API lists, unlisted roadmaps included (D3)", () => {
-    expect(activeAssignmentCount(DATA, NIA.personId)).toBe(3)
-    expect(activeAssignmentCount(DATA, CARYS.personId)).toBe(1)
   })
 })
 
@@ -203,7 +187,7 @@ describe("roadmapAccess (D10)", () => {
         assignable,
         self: false,
       }),
-    ).toBe("none")
+    ).toBe("other")
   })
 
   it("guards the signed-in person moving to a role that edits but may not assign", () => {
@@ -257,6 +241,6 @@ describe("roadmapAccess (D10)", () => {
         assignable,
         self: false,
       }),
-    ).toBe("none")
+    ).toBe("other")
   })
 })

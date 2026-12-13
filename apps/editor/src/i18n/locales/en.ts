@@ -653,6 +653,7 @@ export const en = {
           "Admins can edit and publish every roadmap without being assigned.",
         viewer:
           "Viewers have read-only access to all roadmaps. Change {{name}}'s role to Product lead to assign specific roadmaps.",
+        viewerSelf: "Viewers have read-only access to all roadmaps.",
         other: "Members with this role can't be assigned roadmaps.",
         selfDemotion:
           "Once you change your role, another admin will need to assign your roadmaps.",
@@ -692,6 +693,9 @@ export const en = {
         confirm: "Unassign and save",
       },
       failed: "We couldn't change the role. Try again.",
+      /** A role change no answer confirmed held back the roadmaps chosen (STY-169 D7). */
+      unconfirmed:
+        "We couldn't confirm the role change, so no roadmaps were assigned or unassigned. Check the role below before trying again.",
       roleMissing: "That role is no longer available. Choose another role.",
       interrupted:
         "Your session ended before we could save the change. Try again.",

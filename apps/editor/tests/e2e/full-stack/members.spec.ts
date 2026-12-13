@@ -7,22 +7,14 @@ import {
   recordPersistence,
   snapshotPersistence,
 } from "../fixtures/persistence-recorder"
+import { createInvitationLink } from "./fixtures/invite"
 import { redeemInvitation } from "./fixtures/redeem-invitation"
 import { IWAN, LOWRI, expect, signInAs, test } from "./fixtures/test"
 
 async function createLink(page: Page, email: string) {
   await page.goto("./#/cwm-aur/members")
   await signInAs(page, IWAN)
-  await page.getByRole("button", { name: "Invite a member" }).click()
-  const panel = page.getByRole("dialog")
-  await panel.getByRole("textbox").fill(email)
-  await panel
-    .getByRole("button", {
-      name: "Create invitation link",
-    })
-    .click()
-  await expect(panel.getByRole("button", { name: "Copy link" })).toBeFocused()
-  return panel
+  return createInvitationLink(page, email)
 }
 
 test("an Admin copies a private link, the new Product lead joins and reads the directory, and the Admin changes their role and removes them", async ({

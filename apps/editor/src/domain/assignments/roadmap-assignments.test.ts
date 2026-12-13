@@ -4,6 +4,7 @@ import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 
 import {
   leadsForRoadmap,
+  locationsForPerson,
   roadmapsForPerson,
   type RoadmapAssignments,
 } from "./roadmap-assignments"
@@ -49,6 +50,16 @@ describe("leadsForRoadmap (STY-180 S1)", () => {
       itemsLocation: "uuid-other",
     })
     expect(leadsForRoadmap(DATA, sameSlug)).toEqual([])
+  })
+})
+
+describe("locationsForPerson (STY-169 D3, D7)", () => {
+  it("gives where each roadmap a person leads is kept, unlisted ones included", () => {
+    expect([...locationsForPerson(DATA, CARYS.personId)].sort()).toEqual([
+      "uuid-app",
+      "uuid-retired",
+    ])
+    expect(locationsForPerson(DATA, "p-nobody").size).toBe(0)
   })
 })
 

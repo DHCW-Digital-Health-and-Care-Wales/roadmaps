@@ -42,7 +42,7 @@ export interface MemberListProps {
    * The person may assign roadmaps and the tenant has some, so a member who leads none
    * yet stands out for them to act on (STY-169 D8, `1B1`).
    */
-  assigns?: boolean
+  cuesUnassigned?: boolean
 }
 
 /** A member's assigned roadmaps as a row or card shows them, and whether all show. */
@@ -58,7 +58,10 @@ interface RoadmapsShown {
 const cueClasses = "border-l-4 border-l-status-info-border"
 
 /** The parts of a row or card, with the roadmaps shown in place of how to read them. */
-type MemberRowsProps = Omit<MemberListProps, "assignedRoadmaps" | "assigns"> & {
+type MemberRowsProps = Omit<
+  MemberListProps,
+  "assignedRoadmaps" | "cuesUnassigned"
+> & {
   roadmaps: RoadmapsShown | undefined
 }
 
@@ -78,7 +81,7 @@ export function MemberList({
   onManage,
   busy = false,
   assignedRoadmaps,
-  assigns = false,
+  cuesUnassigned = false,
 }: MemberListProps) {
   const wide = useMediaQuery(TABLET_WIDTH)
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
@@ -92,7 +95,8 @@ export function MemberList({
         return after
       })
     },
-    cue: (member) => assigns && assignedRoadmaps(member).kind === "notLeading",
+    cue: (member) =>
+      cuesUnassigned && assignedRoadmaps(member).kind === "notLeading",
   }
   const manage = manages ? onManage : undefined
   // The one privacy gate: below it, a member's `management` is shown wherever present.

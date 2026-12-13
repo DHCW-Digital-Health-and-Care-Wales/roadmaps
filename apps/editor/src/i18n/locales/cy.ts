@@ -634,6 +634,8 @@ export const cy = {
           "Gall gweinyddwyr olygu a chyhoeddi pob map trywydd heb gael eu neilltuo.",
         viewer:
           "Mae gan wylwyr fynediad darllen yn unig i bob map trywydd. Newidiwch rôl {{name}} i Arweinydd cynnyrch i neilltuo mapiau trywydd penodol.",
+        viewerSelf:
+          "Mae gan wylwyr fynediad darllen yn unig i bob map trywydd.",
         other:
           "All aelodau sydd â'r rôl hon ddim cael eu neilltuo i fapiau trywydd.",
         selfDemotion:
@@ -697,6 +699,9 @@ export const cy = {
         confirm: "Dad-neilltuo a chadw",
       },
       failed: "Doedd dim modd newid y rôl. Rhowch gynnig arall arni.",
+      /** A role change no answer confirmed held back the roadmaps chosen (STY-169 D7). */
+      unconfirmed:
+        "Doedd dim modd cadarnhau'r newid i'r rôl, felly chafodd dim mapiau trywydd eu neilltuo na'u dad-neilltuo. Gwiriwch y rôl isod cyn rhoi cynnig arall arni.",
       roleMissing: "Dydy'r rôl honno ddim ar gael bellach. Dewiswch rôl arall.",
       interrupted:
         "Daeth eich sesiwn i ben cyn i ni allu cadw'r newid. Rhowch gynnig arall arni.",

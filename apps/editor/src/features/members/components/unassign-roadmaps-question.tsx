@@ -22,17 +22,20 @@ const NAMED = 3
  * Before `Save changes` unassigns a member from roadmaps they keep the role to edit
  * (STY-169 D6, `1B6`, `3B2`): which, in title order, the first three named; that their
  * edit access ends straight away and their unpublished changes can no longer be
- * published; and whether any roadmap is left with no lead. Cancel takes focus and returns
- * it to Save changes.
+ * published; and whether any roadmap is left with no lead. Cancel takes focus, and
+ * closing returns it to Save changes, as does `open` turning false under it.
  */
 export function UnassignRoadmapsQuestion({
+  open,
   name,
   roadmaps,
   leaderless,
   onConfirm,
   onClose,
+  onClosed,
   returnTo,
 }: {
+  open: boolean
   name: string
   /** The roadmaps to unassign, in title order. */
   roadmaps: readonly Roadmap[]
@@ -40,6 +43,8 @@ export function UnassignRoadmapsQuestion({
   leaderless: readonly Roadmap[]
   onConfirm: () => void
   onClose: () => void
+  /** Once it has closed, its closing animation done. */
+  onClosed: () => void
   returnTo: RefObject<HTMLElement | null>
 }) {
   const { t } = useTranslation()
@@ -47,13 +52,16 @@ export function UnassignRoadmapsQuestion({
   const confirm = useSessionAction(onConfirm)
   const count = roadmaps.length
   const [first] = roadmaps
-  const [lastLed] = leaderless
+  const [firstLeaderless] = leaderless
   const more = count - NAMED
   return (
     <AlertDialog
-      open
+      open={open}
       onOpenChange={(next) => {
         if (!next) onClose()
+      }}
+      onOpenChangeComplete={(next) => {
+        if (!next) onClosed()
       }}
     >
       <AlertDialogContent initialFocus={cancelRef} finalFocus={returnTo}>
@@ -88,13 +96,15 @@ export function UnassignRoadmapsQuestion({
               </div>
             )}
             <p>{t("members.manage.unassign.description", { count })}</p>
-            {lastLed && (
+            {firstLeaderless && (
               <p className="wrap-anywhere">
                 <Trans
                   i18nKey="members.manage.unassign.lastLead"
                   count={leaderless.length}
                   values={{ count: leaderless.length }}
-                  components={{ title: <ContentText value={lastLed.title} /> }}
+                  components={{
+                    title: <ContentText value={firstLeaderless.title} />,
+                  }}
                 />
               </p>
             )}

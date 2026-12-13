@@ -37,6 +37,14 @@ export function useAccessDraft(member: Member, baseline: ReadonlySet<string>) {
     toggle: (roadmap: Roadmap, checked: boolean) => {
       setToggles((before) => toggleRoadmap(before, baseline, roadmap, checked))
     },
+    /**
+     * A save changed the member's role to `roleId`: hold it as theirs, so a read that
+     * says otherwise is another Admin's change meanwhile, never a role to send again.
+     */
+    roleSaved: (roleId: string) => {
+      setSeenRole(roleId)
+      setRoleDraft(null)
+    },
     /** The role another Admin gave the member while the panel was open, if any. */
     meanwhile,
   }

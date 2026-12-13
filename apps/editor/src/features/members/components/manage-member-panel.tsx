@@ -1,5 +1,5 @@
 import type { UseQueryResult } from "@tanstack/react-query"
-import { Fragment, useId, useRef, useState, type ReactNode } from "react"
+import { useId, useRef, useState } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
 import {
@@ -21,24 +21,19 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Skeleton } from "@/components/ui/skeleton"
+import { locationsForPerson } from "@/domain/assignments/roadmap-assignments"
 import type { TenantMembership } from "@/domain/auth/api-session"
 import type { MemberRole } from "@/domain/members/invitation"
 import type { Member } from "@/domain/members/member"
-import {
-  roleChangeWarnings,
-  soleEnabledAdmin,
-} from "@/domain/members/member-changes"
+import { soleEnabledAdmin } from "@/domain/members/member-changes"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { roleName } from "@/features/auth/role-name"
 import { useSessionAction } from "@/features/auth/session-action"
 import { ContentText } from "@/features/roadmaps/components/content-text"
-import { useChangedRoadmapCount } from "@/features/roadmaps/editing/pending-changes-context"
 import { useLanguage } from "@/i18n"
 import { formatDateAndTime } from "@/i18n/format-date-time"
 
 import {
-  activeAssignmentCount,
-  assignedLocations,
   assignmentChanges,
   isSelected,
   leftWithoutLeads,
@@ -47,12 +42,24 @@ import {
   type RoadmapAccess,
 } from "../assignment-draft"
 import type { MemberRoadmaps } from "../use-member-roadmaps"
-import type { AssignmentsProblem, MemberProblem } from "../use-member-write"
+import type { MemberProblem } from "../use-member-write"
 import { AssignedRoadmapsChecklist } from "./assigned-roadmaps-checklist"
+import { AssignmentsAlert } from "./assignments-alert"
 import { ListLoadError } from "./list-load-error"
+import { MemberRoadmapsSection } from "./member-roadmaps-section"
+import { RoleChangeWarnings } from "./role-change-warnings"
 import { RolePicker } from "./role-picker"
 import { UnassignRoadmapsQuestion } from "./unassign-roadmaps-question"
 import { useAccessDraft } from "./use-access-draft"
+
+const NO_LOCATIONS: ReadonlySet<string> = new Set()
+
+/** Whether `a` and `b` name the same roadmaps, in the same order. */
+function sameRoadmaps(a: readonly Roadmap[], b: readonly Roadmap[]) {
+  return (
+    a.length === b.length && a.every((roadmap, i) => roadmap.id === b[i]?.id)
+  )
+}
 
 /** What `Save changes` sends: a new role, or `null`, then roadmaps to (un)assign. */
 interface AccessSave {
@@ -69,7 +76,7 @@ export interface ManageMemberPanelProps {
   members: readonly Member[]
   roles: UseQueryResult<MemberRole[]>
   /** The tenant's assignments and roadmaps, and whether the person may assign them. */
-  access: MemberRoadmaps
+  memberRoadmaps: MemberRoadmaps
   /** The member is the signed-in person. */
   self: boolean
   /** The session is live: an expired one hides the member's emails (STY-178). */
@@ -94,14 +101,16 @@ export interface ManageMemberPanelProps {
  * To a person who may manage assignments, and whom the API lists who may be assigned,
  * the role chosen offers a checklist of the roadmaps, or says why not (STY-169 D10).
  * `Save changes` stays disabled until something changed, and while the checklist's reads
- * load; it asks before unassigning a roadmap (D6).
+ * load; it asks before unassigning a roadmap (D6), a question that closes if what it asks
+ * about changes under it. A save whose role change landed holds that role as the
+ * member's, so another Admin's change back shows as a change meanwhile (D7).
  */
 export function ManageMemberPanel({
   tenant,
   member,
   members,
   roles,
-  access,
+  memberRoadmaps,
   self,
   connected,
   busy,
@@ -116,17 +125,28 @@ export function ManageMemberPanel({
   const language = useLanguage()
   const guardId = useId()
   const saveRef = useRef<HTMLButtonElement>(null)
+  /** The roadmaps the Unassign question asks about, while it shows. */
+  const [asked, setAsked] = useState<readonly Roadmap[] | null>(null)
   const [asking, setAsking] = useState(false)
-  const baseline = assignedLocations(access.assignments, member.personId)
+  const { assignments } = memberRoadmaps
+  const baseline = assignments
+    ? locationsForPerson(assignments, member.personId)
+    : NO_LOCATIONS
   const draft = useAccessDraft(member, baseline)
+  const [seenProblem, setSeenProblem] = useState(problem)
+  if (problem !== seenProblem) {
+    setSeenProblem(problem)
+    if (typeof problem === "object" && problem.role)
+      draft.roleSaved(problem.role.id)
+  }
   const from = roles.data?.find((role) => role.id === member.role.id)
   const chosen = roles.data?.find((role) => role.id === draft.selected)
   const guarded = soleEnabledAdmin(members, member.personId)
-  const assignable = access.assignments?.assignableMembers
+  const assignable = assignments?.assignableMembers
   // Who may be assigned, read, gives what the role offers; the person may manage none.
   const roadmaps =
-    access.managesAssignments && assignable && access.roadmaps
-      ? access.roadmaps
+    memberRoadmaps.managesAssignments && assignable && memberRoadmaps.roadmaps
+      ? memberRoadmaps.roadmaps
       : undefined
   const offers: RoadmapAccess | undefined =
     roadmaps && assignable
@@ -140,11 +160,13 @@ export function ManageMemberPanel({
     draft.roleChanged || changes.assign.length + changes.unassign.length > 0
   // A role that may lead roadmaps saves once they are read (D11).
   const waiting =
-    access.managesAssignments &&
+    memberRoadmaps.managesAssignments &&
     roadmaps === undefined &&
-    access.loading &&
+    memberRoadmaps.loading &&
     (chosen?.permissions.includes("roadmaps:edit") ?? true)
+  const asks = asked !== null && sameRoadmaps(asked, changes.unassign)
   const send = () => {
+    if (!dirty) return
     onSave({
       role: draft.roleChanged && chosen ? chosen : null,
       from,
@@ -154,8 +176,11 @@ export function ManageMemberPanel({
   }
   const save = useSessionAction(() => {
     if (busy || !dirty || waiting) return
-    if (changes.unassign.length > 0) setAsking(true)
-    else send()
+    if (changes.unassign.length === 0) send()
+    else {
+      setAsked(changes.unassign)
+      setAsking(true)
+    }
   })
   const remove = useSessionAction(onRemove)
   const organisation = <ContentText value={tenant.name} />
@@ -295,17 +320,14 @@ export function ManageMemberPanel({
                 from={from}
                 to={chosen}
                 self={self}
-                assignments={
-                  access.assignments &&
-                  activeAssignmentCount(access.assignments, member.personId)
-                }
+                assignments={assignments && baseline.size}
               />
             )}
-            {access.managesAssignments && (
+            {memberRoadmaps.managesAssignments && (
               <MemberRoadmapsSection
-                access={access}
+                memberRoadmaps={memberRoadmaps}
                 offers={offers}
-                name={member.displayName}
+                name={self ? null : member.displayName}
                 checklist={
                   roadmaps && (
                     <AssignedRoadmapsChecklist
@@ -375,227 +397,27 @@ export function ManageMemberPanel({
             <DialogClose disabled={busy}>{t("common.cancel")}</DialogClose>
           </DialogFooter>
         </DialogForm>
-        {asking && access.assignments && (
+        {asked && assignments && (
           <UnassignRoadmapsQuestion
+            open={asking && asks}
             name={member.displayName}
-            roadmaps={changes.unassign}
-            leaderless={leftWithoutLeads(
-              access.assignments,
-              changes.unassign,
-              member.personId,
-            )}
+            roadmaps={asked}
+            leaderless={leftWithoutLeads(assignments, asked, member.personId)}
             onConfirm={() => {
               setAsking(false)
-              send()
+              if (asks) send()
             }}
             onClose={() => {
               setAsking(false)
+            }}
+            onClosed={() => {
+              setAsking(false)
+              setAsked(null)
             }}
             returnTo={saveRef}
           />
         )}
       </DialogContent>
     </Dialog>
-  )
-}
-
-/**
- * The roadmaps a member leads, to a person who may assign them (STY-169 D9–D11): loading
- * or failed to read (role changes still save); the checklist; or, for a role that leads
- * none, why.
- */
-function MemberRoadmapsSection({
-  access,
-  offers,
-  name,
-  checklist,
-}: {
-  access: MemberRoadmaps
-  offers: RoadmapAccess | undefined
-  name: string
-  checklist: ReactNode
-}) {
-  const { t } = useTranslation()
-  const headingId = useId()
-  if (offers === "checklist") return checklist
-  let body: ReactNode
-  if (offers === undefined) {
-    body = access.problem ? (
-      <ListLoadError
-        title={t("members.assignedRoadmaps.loadFailed")}
-        retry={access.retry}
-        busy={access.fetching}
-      />
-    ) : (
-      <div role="status">
-        <span className="sr-only">{t("members.assignedRoadmaps.loading")}</span>
-        <Skeleton aria-hidden="true" className="h-24 w-full" />
-      </div>
-    )
-  } else {
-    body = (
-      <p className="text-body-xs text-muted-foreground">
-        {offers === "viewer"
-          ? t("members.manage.roadmaps.viewer", { name })
-          : t(`members.manage.roadmaps.${offers}`)}
-      </p>
-    )
-  }
-  return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-2">
-      <h3 id={headingId} className="font-bold">
-        {t("members.columns.assignedRoadmaps")}
-      </h3>
-      {body}
-    </section>
-  )
-}
-
-/** A save stopped by an assignment write (D7): what failed, and what saved before it. */
-function AssignmentsAlert({
-  problem,
-  name,
-}: {
-  problem: AssignmentsProblem
-  name: string
-}) {
-  const { t } = useTranslation()
-  const { failed, saved, role } = problem
-  const savedAny =
-    role !== null || saved.assign.length + saved.unassign.length > 0
-  const roadmap = <ContentText value={failed.roadmap.title} />
-  const key =
-    failed.why === "failed"
-      ? failed.write === "assign"
-        ? "failedAssign"
-        : "failedUnassign"
-      : failed.why
-  return (
-    <Alert variant="destructive">
-      <AlertContent>
-        {savedAny && (
-          <AlertTitle>{t("members.manage.assignments.title")}</AlertTitle>
-        )}
-        <AlertDescription className="flex flex-col gap-1 wrap-anywhere">
-          <p>
-            <Trans
-              i18nKey={`members.manage.assignments.${key}`}
-              values={{ name }}
-              components={{ roadmap }}
-            />
-          </p>
-          {role && (
-            <p>
-              {t("members.notice.roleChanged", {
-                name,
-                role: roleName(role, t),
-              })}
-            </p>
-          )}
-          {saved.assign.length > 0 && (
-            <p>
-              <Trans
-                i18nKey="members.manage.assignments.assigned"
-                components={{ roadmaps: <TitleList roadmaps={saved.assign} /> }}
-              />
-            </p>
-          )}
-          {saved.unassign.length > 0 && (
-            <p>
-              <Trans
-                i18nKey="members.manage.assignments.unassigned"
-                components={{
-                  roadmaps: <TitleList roadmaps={saved.unassign} />,
-                }}
-              />
-            </p>
-          )}
-        </AlertDescription>
-      </AlertContent>
-    </Alert>
-  )
-}
-
-/** Roadmaps' titles, one after another, each marked in its own language. */
-function TitleList({ roadmaps }: { roadmaps: readonly Roadmap[] }) {
-  const { t } = useTranslation()
-  return roadmaps.map((roadmap, index) => (
-    <Fragment key={roadmap.id}>
-      {index > 0 && t("common.nameList.separator")}
-      <ContentText value={roadmap.title} />
-    </Fragment>
-  ))
-}
-
-/**
- * What changing the role does beyond it (D14), one line per consequence: how many active
- * assignments end, once they are read, and nothing for none (STY-169 D3).
- */
-function RoleChangeWarnings({
-  name,
-  from,
-  to,
-  self,
-  assignments,
-}: {
-  name: string
-  from: MemberRole
-  to: MemberRole
-  self: boolean
-  /** How many active assignments the member holds; `undefined` unread. */
-  assignments: number | undefined
-}) {
-  const { t } = useTranslation()
-  const changed = useChangedRoadmapCount()
-  const { endsAssignments, unpublishable, revokesInvitations } =
-    roleChangeWarnings(from.permissions, to.permissions)
-  const lines: string[] = []
-  if (endsAssignments && assignments === undefined)
-    lines.push(
-      t(
-        self
-          ? "members.manage.warnings.endsAssignmentsSelf"
-          : "members.manage.warnings.endsAssignments",
-        { name },
-      ),
-    )
-  if (endsAssignments && assignments !== undefined && assignments > 0)
-    lines.push(
-      t(
-        self
-          ? "members.manage.warnings.endsCountSelf"
-          : "members.manage.warnings.endsCount",
-        { name, count: assignments },
-      ),
-    )
-  if (unpublishable && !self)
-    lines.push(t("members.manage.warnings.unpublishable"))
-  if (unpublishable && self)
-    lines.push(
-      changed > 0
-        ? `${t("members.manage.warnings.unpublishableSelf")} ${t("members.manage.warnings.unpublishableTab")}`
-        : t("members.manage.warnings.unpublishableSelf"),
-    )
-  if (revokesInvitations)
-    lines.push(
-      t(
-        self
-          ? "members.manage.warnings.revokesInvitationsSelf"
-          : "members.manage.warnings.revokesInvitations",
-      ),
-    )
-  if (lines.length === 0) return null
-  return (
-    <Alert variant="warning">
-      <AlertContent>
-        <AlertDescription>
-          <ul className="flex flex-col gap-1">
-            {lines.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        </AlertDescription>
-      </AlertContent>
-    </Alert>
   )
 }

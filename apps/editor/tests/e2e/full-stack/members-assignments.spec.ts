@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto"
 import type { Page } from "@playwright/test"
 
 import { addItem } from "../fixtures/form-dialogs"
+import { createInvitationLink } from "./fixtures/invite"
 import { redeemInvitation } from "./fixtures/redeem-invitation"
 import { main, sendChanges } from "./fixtures/roadmap-journey"
 import { addRoadmapAs, reloadRoadmap } from "./fixtures/roadmaps"
@@ -19,13 +20,7 @@ async function invite(
   role?: "Viewer",
 ): Promise<string> {
   await page.goto("./#/cwm-aur/members")
-  await page.getByRole("button", { name: "Invite a member" }).click()
-  const panel = page.getByRole("dialog")
-  await panel.getByRole("textbox").fill(email)
-  if (role)
-    await panel.getByRole("radio", { name: new RegExp(`^${role}`) }).check()
-  await panel.getByRole("button", { name: "Create invitation link" }).click()
-  await expect(panel.getByRole("button", { name: "Copy link" })).toBeFocused()
+  const panel = await createInvitationLink(page, email, role)
   const link = await panel.getByRole("textbox").inputValue()
   await panel.getByRole("button", { name: "Done" }).click()
   return link

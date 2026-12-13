@@ -220,7 +220,7 @@ describe("the Members page's cue to assign (STY-169 D8)", () => {
     })
   })
 
-  it("keeps the words plain for a member who may not assign them, or with no roadmap to assign", async () => {
+  it("keeps the words plain for a member who may not assign them", async () => {
     await renderMembers({ permissions: LEAD_PERMISSIONS })
     const row = await rowOf("Nia Williams")
     await waitFor(() => {
@@ -333,6 +333,34 @@ describe("Manage member's roadmaps (STY-169 S2)", () => {
       await main().findByText("Saved Carys Evans's roadmap assignments."),
     ).toBeVisible()
     expect(leads.unassignLead).toHaveBeenCalledWith(MESSAGING, CARYS.personId)
+  })
+
+  it("closes the question, saving nothing, once a read leaves nothing to unassign (D6, D7)", async () => {
+    const { user, leads, queryClient } = await renderMembers()
+    const panel = await openManage(user, "Carys Evans")
+    await checklistHeading(panel)
+    await user.click(panel.getByRole("checkbox", { name: "Patient messaging" }))
+    await user.click(saveButton(panel))
+    const question = await screen.findByRole("alertdialog")
+    await expectOpeningFocus(() => within(question).getByText("Cancel"))
+
+    // Another Admin unassigned it meanwhile.
+    act(() => {
+      queryClient.setQueryData(
+        assignmentKeysFor("dhcw"),
+        assignmentsOf([[CARYS, APP]]),
+      )
+    })
+
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).toBeNull()
+    })
+    await waitFor(() => {
+      expect(saveButton(panel)).toHaveFocus()
+    })
+    expect(saveButton(panel)).toHaveAttribute("aria-disabled", "true")
+    expect(leads.unassignLead).not.toHaveBeenCalled()
+    expect(screen.queryByText(/Saved Carys Evans/)).toBeNull()
   })
 
   it("names the first three roadmaps it unassigns and counts the rest", async () => {
@@ -533,6 +561,49 @@ describe("Manage member's live role changes (STY-169 D3, D10)", () => {
     ).toBeVisible()
     expect(panel.queryByRole("checkbox")).toBeNull()
   })
+
+  it("tells the signed-in Admin moving to Viewer what a Viewer may do, not to change their own role", async () => {
+    const { user } = await renderMembers()
+    const panel = await openManage(user, "Bethan Hughes")
+
+    await user.click(panel.getByRole("radio", { name: /^Viewer/ }))
+
+    expect(
+      await panel.findByText("Viewers have read-only access to all roadmaps."),
+    ).toBeVisible()
+    expect(panel.queryByText(/Change Bethan Hughes's role/)).toBeNull()
+  })
+
+  it("says a role that leads no roadmaps can't be assigned any, rather than that there are none (D10)", async () => {
+    const { user } = await renderMembers({
+      members: {
+        listRoles: () =>
+          Promise.resolve([
+            ADMIN_ROLE,
+            ROLES_READ.productLead,
+            ROLES_READ.viewer,
+            {
+              id: "role-auditor",
+              name: "Auditor",
+              systemKey: null,
+              permissions: [],
+            },
+          ]),
+      },
+    })
+    await user.click(
+      await main().findByRole("button", { name: "Manage Carys Evans" }),
+    )
+    const panel = within(await screen.findByRole("dialog"))
+    await checklistHeading(panel)
+
+    await user.click(await panel.findByRole("radio", { name: /^Auditor/ }))
+
+    expect(
+      panel.getByText("Members with this role can't be assigned roadmaps."),
+    ).toBeVisible()
+    expect(panel.queryByText("There are no roadmaps to assign yet.")).toBeNull()
+  })
 })
 
 describe("Manage member's reads and recovery (STY-169 S3, D7, D11)", () => {
@@ -578,6 +649,22 @@ describe("Manage member's reads and recovery (STY-169 S3, D7, D11)", () => {
     expect(changeMemberRole).toHaveBeenCalledOnce()
   })
 
+  it("says a later read failed above the checklist it keeps, ticks and all (D11)", async () => {
+    const { user } = await renderMembers({
+      assignments: [LEADS, new AppError("network")],
+    })
+    // The page reads the assignments; opening the panel reads them again, which fails.
+    const panel = await openManage(user, "Nia Williams")
+    await checklistHeading(panel)
+    await user.click(panel.getByRole("checkbox", { name: "NHS Wales App" }))
+
+    expect(
+      await panel.findByText("Couldn't load the assigned roadmaps"),
+    ).toBeVisible()
+    expect(panel.getByRole("button", { name: "Try again" })).toBeVisible()
+    expect(panel.getByRole("checkbox", { name: "NHS Wales App" })).toBeChecked()
+  })
+
   it("withholds the checklist when the API lists no one to assign, checking the session (D10)", async () => {
     const { user, authClient } = await renderMembers({
       assignments: [assignmentsOf([], null)],
@@ -602,8 +689,12 @@ describe("Manage member's reads and recovery (STY-169 S3, D7, D11)", () => {
       [CARYS, MESSAGING],
       [NIA, APP],
     ])
-    const { user, leads, queryClient } = await renderMembers({
-      assignments: [LEADS, LEADS, after],
+    let answer: (data: RoadmapAssignments) => void = () => undefined
+    const reread = new Promise<RoadmapAssignments>((resolve) => {
+      answer = resolve
+    })
+    const { user, leads } = await renderMembers({
+      assignments: [LEADS, LEADS, reread],
       writes: { assignLead },
     })
     const panel = await openManage(user, "Nia Williams")
@@ -613,6 +704,19 @@ describe("Manage member's reads and recovery (STY-169 S3, D7, D11)", () => {
 
     await user.click(saveButton(panel))
 
+    // Until the assignments are read again, the save holds, so no retry can resend.
+    await waitFor(() => {
+      expect(leads.assignLead).toHaveBeenCalledTimes(2)
+    })
+    expect(panel.getByRole("button", { name: "Saving…" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    )
+    expect(panel.queryByText("Not all changes were saved")).toBeNull()
+    act(() => {
+      answer(after)
+    })
+
     const alert = await panel.findByText("Not all changes were saved")
     const box = alert.closest("[role=alert]") ?? alert.parentElement
     expect(box).toHaveTextContent(
@@ -620,11 +724,6 @@ describe("Manage member's reads and recovery (STY-169 S3, D7, D11)", () => {
     )
     expect(box).toHaveTextContent("Assigned: NHS Wales App.")
     expect(screen.getByRole("dialog")).toBeVisible()
-    await waitFor(() => {
-      expect(
-        queryClient.getQueryData<RoadmapAssignments>(assignmentKeysFor("dhcw")),
-      ).toEqual(after)
-    })
 
     await user.click(saveButton(panel))
     await main().findByText("Saved Nia Williams's roadmap assignments.")
@@ -633,6 +732,81 @@ describe("Manage member's reads and recovery (STY-169 S3, D7, D11)", () => {
       MESSAGING,
       MESSAGING,
     ])
+  })
+
+  it("keeps the panel and the roadmaps ticked when no answer confirms the role change (D7)", async () => {
+    const { user, leads } = await renderMembers({
+      members: {
+        changeMemberRole: () => Promise.resolve({ status: "unconfirmed" }),
+      },
+    })
+    const panel = await openManage(user, "Huw Owen")
+    await user.click(panel.getByRole("radio", { name: /^Product lead/ }))
+    await user.click(
+      panel.getByRole("checkbox", { name: "Shared care record" }),
+    )
+
+    await user.click(saveButton(panel))
+
+    expect(
+      await panel.findByText(
+        "We couldn't confirm the role change, so no roadmaps were assigned or unassigned. Check the role below before trying again.",
+      ),
+    ).toBeVisible()
+    expect(screen.getByRole("dialog")).toBeVisible()
+    expect(panel.getByRole("radio", { name: /^Product lead/ })).toBeChecked()
+    expect(
+      panel.getByRole("checkbox", { name: "Shared care record" }),
+    ).toBeChecked()
+    expect(leads.assignLead).not.toHaveBeenCalled()
+  })
+
+  it("never sends a saved role again once another Admin has changed it back (D7)", async () => {
+    // The members read keeps saying Huw is a Viewer: another Admin changed him back.
+    const { user, membersRepository } = await renderMembers({
+      writes: { assignLead: () => Promise.reject(new AppError("network")) },
+      members: {
+        changeMemberRole: () =>
+          Promise.resolve({
+            status: "changed",
+            member: { ...HUW, role: ROLES.productLead },
+          }),
+      },
+    })
+    const changeMemberRole = vi.spyOn(membersRepository, "changeMemberRole")
+    const panel = await openManage(user, "Huw Owen")
+    await user.click(panel.getByRole("radio", { name: /^Product lead/ }))
+    await user.click(
+      panel.getByRole("checkbox", { name: "Shared care record" }),
+    )
+
+    await user.click(saveButton(panel))
+
+    expect(
+      await panel.findByText(
+        "Huw Owen's role changed to Viewer while this was open. Check your changes before saving.",
+      ),
+    ).toBeVisible()
+    expect(panel.getByRole("radio", { name: /^Viewer/ })).toBeChecked()
+    expect(saveButton(panel)).toHaveAttribute("aria-disabled", "true")
+    expect(changeMemberRole).toHaveBeenCalledOnce()
+  })
+
+  it("moves focus to the notice, not back to Manage, when no answer confirms a role change (STY-113)", async () => {
+    const { user } = await renderMembers({
+      members: {
+        changeMemberRole: () => Promise.resolve({ status: "unconfirmed" }),
+      },
+    })
+    const panel = await openManage(user, "Carys Evans")
+    await user.click(panel.getByRole("radio", { name: /^Viewer/ }))
+
+    await user.click(saveButton(panel))
+
+    const notice = await main().findByText(/We couldn't confirm the change/)
+    await waitFor(() => {
+      expect(document.activeElement?.contains(notice)).toBe(true)
+    })
   })
 
   it("ends the session on a 401 mid-save, keeping the panel open to try again, which asks to sign in (ADR-018)", async () => {

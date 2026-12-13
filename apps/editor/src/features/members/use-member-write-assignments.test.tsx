@@ -229,8 +229,8 @@ it.each([
   },
 )
 
-it("stops before any assignment when the role change isn't confirmed (D7)", async () => {
-  const { submit, result, leads } = setup(
+it("stops before any assignment when the role change isn't confirmed, keeping the panel's problem and reading the member and assignments again (D7)", async () => {
+  const { submit, result, leads, invalidated } = setup(
     {},
     { changeMemberRole: () => Promise.resolve({ status: "unconfirmed" }) },
   )
@@ -238,6 +238,21 @@ it("stops before any assignment when the role change isn't confirmed (D7)", asyn
   await submit(save(huw, { role: lead, from: viewer, assign: [APP] }))
 
   expect(leads.assignLead).not.toHaveBeenCalled()
+  expect(result.current.problem).toBe("unconfirmed")
+  expect(result.current.notice).toBeNull()
+  expect(invalidated(keys.list())).toBe(true)
+  expect(invalidated(assignments)).toBe(true)
+})
+
+it("says an unconfirmed role change on the page when the save assigns nothing (STY-113)", async () => {
+  const { submit, result } = setup(
+    {},
+    { changeMemberRole: () => Promise.resolve({ status: "unconfirmed" }) },
+  )
+
+  await submit(save(huw, { role: lead, from: viewer }))
+
+  expect(result.current.problem).toBeUndefined()
   expect(result.current.notice).toEqual({ kind: "unconfirmed" })
 })
 

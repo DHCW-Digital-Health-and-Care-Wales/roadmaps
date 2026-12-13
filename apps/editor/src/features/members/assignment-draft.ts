@@ -18,18 +18,6 @@ import { titleOrder } from "@/features/roadmaps/title-order"
  */
 export type AssignmentToggles = ReadonlyMap<string, boolean>
 
-/** Where each roadmap `personId` leads is kept, as the assignments last said. */
-export function assignedLocations(
-  data: RoadmapAssignments | undefined,
-  personId: string,
-): ReadonlySet<string> {
-  return new Set(
-    data?.assignments
-      .filter((assignment) => assignment.personId === personId)
-      .map(({ roadmapLocation }) => roadmapLocation),
-  )
-}
-
 /** Whether `roadmap` shows ticked: as chosen, else as the baseline has it. */
 export function isSelected(
   baseline: ReadonlySet<string>,
@@ -84,19 +72,6 @@ export function selectedCount(
     .length
 }
 
-/**
- * How many active assignments `personId` holds, as the API lists them, roadmaps the tab
- * hasn't listed included (D3).
- */
-export function activeAssignmentCount(
-  data: RoadmapAssignments,
-  personId: string,
-): number {
-  return data.assignments.filter(
-    (assignment) => assignment.personId === personId,
-  ).length
-}
-
 /** Of `unassigned`, the roadmaps no lead but `personId` leads (D6). */
 export function leftWithoutLeads(
   data: RoadmapAssignments,
@@ -115,7 +90,7 @@ export function leftWithoutLeads(
  * not assign them, a note that another admin assigns theirs.
  */
 export type RoadmapAccess =
-  "checklist" | "admin" | "viewer" | "none" | "selfDemotion"
+  "checklist" | "admin" | "viewer" | "other" | "selfDemotion"
 
 /**
  * What `member` would have with `role`, the role chosen; with no role read, what their own
@@ -148,5 +123,5 @@ export function roadmapAccess({
 function keyedAccess(systemKey: Member["role"]["systemKey"]): RoadmapAccess {
   if (systemKey === "admin") return "admin"
   if (systemKey === "viewer") return "viewer"
-  return "none"
+  return "other"
 }

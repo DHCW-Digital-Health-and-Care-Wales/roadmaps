@@ -34,10 +34,14 @@ workflow. `roadmap_scratches.warned_at` (`STY-143`, cleared on every `PUT …/sc
 _Not acceptance criteria._
 
 - **API & DB (`EPC-026`)**: add cross-tenant `roadmaps_scratch_definer` expiry/warning
-  routines callable only by `roadmaps_purge` (with dedicated RLS policies per
-  `EPC-026/delivery-notes.md` since purge jobs run without `app.tenant_id`), setting
-  `warned_at` past 23 days of inactivity and deleting past 30 days; expose `warnedAt` /
-  expiry date on `GET …/scratch`; add CLI entrypoint matching `STY-174`'s purge job pattern.
+  routines callable only by `roadmaps_purge`, setting `warned_at` past 23 days of
+  inactivity and deleting past 30 days; expose `warnedAt` / expiry date on
+  `GET …/scratch`; add CLI entrypoint matching `STY-174`'s purge job pattern. Giving
+  `roadmaps_scratch_definer` cross-tenant purge-caller-bounded RLS policies and
+  `UPDATE (warned_at)` **amends `ADR-015` _STY-166 amendments_** (which currently bounds
+  that role to tenant-scoped `TENANT_POLICY`, `DELETE` and column-scoped `SELECT`), and
+  must keep `payload` strictly unreadable and the policy bounded to the purge caller
+  (never `USING (true)` for general roles).
 - **Editor (`EPC-027`)**: when a hydrated scratch carries `warnedAt`, show a calm notice
   stating when the private scratch will expire unless edited or saved to the shared draft,
   with complete English and Welsh copy.

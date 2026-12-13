@@ -55,8 +55,9 @@ and a retired roadmap
 `GET /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/snapshots`
 **Then** the API returns the roadmap's snapshots ordered newest revision first (bounded /
 paginated per Q1), each carrying `id`, `revision`, `kind`, `createdAt`, author attribution
-(`displayName` for a person — never an email address — or system/platform actor summary),
-optional `note`, `isPublished` and `isLatestDraft`
+(`displayName` for a person — never an email address — or a fixed label per `actor_kind`
+for system/platform actors, never raw `actor_ref`), optional `note`, `isPublished` and
+`isLatestDraft`
 **And** a retired roadmap answers `404 request.not_found` to Viewers and unassigned
 Product Leads (`ADR-015` Option 33, `STY-137` D4), while an unknown or other-tenant
 roadmap answers `404` to every caller
@@ -102,8 +103,10 @@ receive `401`, and `packages/api-types` plus `ApiRoadmapRepository` stay aligned
     already does) for MVP, since `ADR-015` Option 2 makes list names live on the public
     site — so viewing a snapshot shows _exactly_ what the public site renders if you
     publish that snapshot — and reserve historical `lists_revision` name resolution for
-    archival audit history (`STY-192`) (recommended). Note: clearly document this against
-    `ADR-015` Option 2's distinction between publication preview vs historical audit read.
+    archival audit history (`STY-192`) (recommended). Note: choosing (a) **amends
+    `ADR-015` _History_ and _Publication_ in `STY-184`'s PR**, framing
+    `GET …/snapshots/{snapshotId}` as a publication-preview read that resolves current
+    list names while keeping historical `lists_revision` resolution for `STY-192`.
   - (b) Resolve names from the `'lists'` snapshot at `snapshot.lists_revision` (supporting
     v1/v2/v3 `'lists'` snapshots) right away — strictly matches `ADR-015` _Publication_
     ("A past version shows the names of its recorded list revision"), at the cost of
@@ -153,9 +156,12 @@ publishedSnapshotId !== latestSnapshotId`) (recommended) — prevents showing bo
     published comparison must use snapshot IDs (`latest_snapshot_id` vs
     `active_publication.snapshot_id`), and `publishedRevision` should come from the pinned
     snapshot's `change_sets.revision`.
-  - `apps/api/src/roadmaps_api/services/public_read.py:44-82,294-300` already defines the
-    v2 snapshot Pydantic parser (`_RoadmapSnapshot`, `ROADMAP_SNAPSHOT_VERSION = 2`) and
-    live list resolution (`_Lists`), which can be shared or mirrored cleanly.
+  - `apps/api/src/roadmaps_api/services/public_read.py` already defines the v2 snapshot
+    Pydantic parser (`ROADMAP_SNAPSHOT_VERSION = 2` at `:38`, `_RoadmapSnapshot` at `:67`),
+    live list resolution (`_Lists` at `:170`) and pinned schema-version check (`_parsed`
+    at `:294-300`); extract and **share** this parser (never mirror a second copy) across
+    `PublicReadService`, `STY-184` snapshot reads and `STY-185` publish-time validation so
+    parsing rules cannot drift.
   - `people`'s tenant `SELECT` RLS policy (`ADR-015` _STY-103 amendments_) already admits
     both active and ended members of `app.tenant_id`, so historical snapshot authors'
     `display_name` values remain readable even after a former lead leaves the tenant.

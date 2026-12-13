@@ -158,7 +158,9 @@ _Reserved for later `EPC-026` stories:_
   lists (`lists:edit`) and roadmaps (`POST /retire`, `POST /reinstate`, `STY-048`).
 - Change-summary history reads (paired with `EPC-027`'s `STY-192` `Placeholder`) and
   batched cross-roadmap `batch_ref` support (paired with `STY-195` `Placeholder`).
-- Audited `content:redact` procedure (`roadmaps_redaction_definer`).
+- Audited `content:redact` procedure (`roadmaps_redaction_definer`; covering
+  `change_sets.note` alongside snapshots, summaries, draft, scratch and publication if
+  `STY-185` Q4(a) is chosen).
 
 ## Shared assumptions and contracts
 
@@ -268,7 +270,11 @@ replaces its editor stub.
 ## Out of scope
 
 - Editor UI and `ApiRoadmapRepository` wiring:
-  [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md).
+  [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) (except minimal
+  `ApiRoadmapRepository` mapping and call-site updates in `STY-184` and `STY-185` to keep
+  contract and full-stack E2E suites green; multi-layer `Placeholder`s `STY-190`,
+  `STY-193` and `STY-194` split into separate `EPC-026` API and `EPC-027` editor stories
+  when promoted).
 - Public read endpoints (no auth, open CORS), Sheets import and switch-over:
   [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md).
 - Hosting, Cloud SQL and Cloud Scheduler provisioning:

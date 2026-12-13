@@ -68,8 +68,10 @@ terms, with unlisted/retired tag or choice refusals (`not-listed`) keeping edits
 unpublished roadmap in API mode
 **When** they choose the secondary "Save and publish" shortcut (with optional note and
 "Mark as updated today") and confirm
-**Then** the confirmation states unmistakably that the saved changes will become public
-on the public site, and confirming calls `POST …/save-and-publish` atomically
+**Then** the confirmation states unmistakably that saving and publishing will merge their
+scratch with the current shared draft (including any non-overlapping co-lead edits saved
+in the meantime) and make the resulting shared draft the published version on the public
+site, and confirming calls `POST …/save-and-publish` atomically
 **And** a member without `roadmap.canPublish` sees no "Save and publish" shortcut, and
 an unpublished roadmap's primary save still saves to the shared draft without publishing
 
@@ -81,8 +83,8 @@ version
 **When** an assigned Product Lead, Tenant Admin, unassigned Product Lead or Viewer opens
 `RoadmapDetailPage`
 **Then** the header shows calmly and unambiguously whether they are reading an unpublished
-roadmap, a published roadmap matching live, or a shared draft ahead of the published
-version (`viewer.md` V3), with no disabled edit clutter for read-only roles
+roadmap, a published roadmap matching the published version, or a shared draft ahead of
+the published version (`viewer.md` V3), with no disabled edit clutter for read-only roles
 **And** after a Product Lead saves to the shared draft on a published roadmap, the status
 cue updates immediately to reflect unpublished draft changes waiting to be published
 
@@ -104,12 +106,12 @@ settled `Draft` / `Save` / `Publish` terminology
   `scratch-and-draft-save-ux-analysis` before this story moves to `Proposed`.
 - **Q2**: Should the optional save `note` field show inline inside the Save confirmation
   dialog with a visible character counter (against `NOTE_MAX_LENGTH = 1000`, or a tighter
-  UI-recommended length) and helper text explaining that co-leads see it in the snapshot
-  list?
+  UI-recommended length) and helper text explaining that every member of the tenant
+  (including Viewers) sees it in the snapshot list?
   - (a) Optional single-line or short multi-line input in the Save dialog, helper text
-    noting it labels the snapshot for co-leads, character bound enforced cleanly
-    (recommended) — keeps routine saves fast (can be left blank) while making snapshot
-    selection (`STY-188`) easy.
+    noting that every member of the tenant sees it in the snapshot list, character bound
+    enforced cleanly (recommended) — keeps routine saves fast (can be left blank) while
+    making snapshot selection (`STY-188`) easy and avoiding surprises about audience.
   - (b) Collapsed behind an "Add a note" disclosure inside the Save dialog — quieter
     dialog, at the cost of an extra click when adding a note.
 - **Q3**: On `POST …/save` once `STY-187` stops sending `republishIfPublished: true` from
@@ -118,8 +120,8 @@ settled `Draft` / `Save` / `Publish` terminology
   it in a follow-on chore)?
   - (a) Stop sending `republishIfPublished: true` in `ApiRoadmapRepository` during
     `STY-187` and leave the API's optional `republishIfPublished` parameter defaulted to
-    `false` (removable in a later cleanup chore once deployed) (recommended) — zero
-    rolling-deploy break (`ADR-017` expand-contract).
+    `false` (removable in a later cleanup chore once deployed) (recommended) — avoids
+    breaking editor tabs opened before the deploy during rolling updates.
   - (b) Remove `republishIfPublished` from the API in `STY-187` — breaks rolling deploys
     if an older editor bundle sends it before refresh.
 
@@ -146,8 +148,9 @@ settled `Draft` / `Save` / `Publish` terminology
     while Sheets mode retains `publishAction(roadmap)`.
   - `apps/editor/src/features/roadmaps/editing/roadmap-publishing.tsx` and
     `pending-bar.tsx` own the pinned footer bar, `PublishDialog`, `ConflictReviewDialog`
-    and outcome notices; `RoadmapHeader` (`roadmap-header.tsx`) owns `NotPublishedNotice`
-    and `RoadmapMoreMenu`.
+    and outcome notices; `RoadmapHeader`
+    (`apps/editor/src/features/roadmaps/components/roadmap-header.tsx`) owns
+    `NotPublishedNotice` and `RoadmapMoreMenu`.
 
 ## Out of scope
 

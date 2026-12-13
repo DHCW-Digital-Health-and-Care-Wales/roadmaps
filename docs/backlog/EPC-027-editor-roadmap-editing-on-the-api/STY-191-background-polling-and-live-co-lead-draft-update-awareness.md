@@ -6,7 +6,8 @@
 - **Area**: Features/UI + Infrastructure + API + i18n (en + cy)
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
 - **Depends on**: STY-186 (hard), STY-187 (hard), STY-188 (preferred order)
-- **Binding ADRs**: ADR-008, ADR-010, ADR-015 §Editing; ADR-017
+- **Binding ADRs**: ADR-008, ADR-010, ADR-015 §Editing; ADR-017; ADR-018 §Sessions,
+  §The editor; ADR-019; ADR-020
 - **Suggested model**: Sonnet — periodic/focus revision polling and calm non-disruptive
   refresh notice without disrupting open edit forms
 
@@ -22,8 +23,9 @@ only when saving or refreshing manually.
 The initial API-mode drafting and publishing rollout (`STY-183`–`STY-189`; owner,
 2026-12-12, R1 #3a & #7a) prevents multi-user errors natively through field-level
 three-way merge + `ConflictReviewDialog` on Save, `expectedVersion` on `PUT …/scratch`,
-explicit `snapshotId` on `POST …/publish`, manual Refresh and TanStack Query focus
-refetching. Background polling while a tab sits idle is deferred to keep the MVP minimal.
+explicit `snapshotId` on `POST …/publish` and manual Refresh (`createQueryClient` keeps
+`refetchOnWindowFocus: false`). Background polling while a tab sits idle is deferred to
+keep the MVP minimal.
 Promote to `Needs grilling` once multi-user feedback shows leads need proactive idle
 awareness.
 
@@ -33,9 +35,10 @@ _Not acceptance criteria._
 
 - Evaluate lightweight revision polling (reusing `GET /roadmaps` / `GET …/items` with
   conditional `ETag`/`304`, or a minimal revision-check endpoint if needed) paused while
-  the tab is hidden or an edit dialog/panel is open, respecting session idle timeouts
-  (`ADR-018` — background polling must **not** silently extend the 60-minute inactivity
-  session timeout!).
+  the tab is hidden or an edit dialog/panel is open. Because `ADR-018` _The editor_
+  currently states "Any request to the API counts as activity", preventing background
+  polling from extending the 60-minute idle session timeout requires a **server-side**
+  exemption and an `ADR-018` amendment (not a client-only guard).
 - When the server's shared-draft revision or published snapshot advances ahead of what the
   page loaded, show a calm, accessible banner ("Updated by a co-lead — Refresh to see the
   latest draft") without discarding open form input or private scratch edits.

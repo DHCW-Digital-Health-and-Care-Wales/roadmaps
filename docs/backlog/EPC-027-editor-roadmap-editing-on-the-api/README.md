@@ -195,7 +195,8 @@ editing, conflict review, save-and-publish, `FakeApi` parity and the shared cont
 `STY-180` follows `STY-177` and Prototype 2. `STY-181` also needs `STY-167`;
 `STY-168` follows recovery. `STY-182` brings `STY-168` and `STY-113` together
 before `STY-169`. List and Account visibility (`STY-170`) stays a follow-on. For API-mode
-drafting and publishing (independent of `STY-182`/`STY-169` once `STY-168` landed):
+drafting and publishing (independent of `STY-169` now that `STY-181`, `STY-168` and
+`STY-182` have landed):
 `STY-186` follows `STY-183` and `scratch-and-draft-save-ux-analysis`; `STY-187` follows
 `STY-184`, `STY-185`, `STY-186` and `scratch-and-draft-save-ux-analysis`; `STY-188`
 follows `STY-184`, `STY-185`, `STY-187` and `snapshots-and-publication-ux-analysis`; and
@@ -214,7 +215,9 @@ ahead.
 ## Out of scope
 
 - Backend schema and endpoints:
-  [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md).
+  [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md) (multi-layer
+  `Placeholder`s `STY-191`, `STY-192` and `STY-195` split into separate `EPC-026` API and
+  `EPC-027` editor stories when promoted).
 - Retiring the Google Sheets adapter and switching deployed environments:
   [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md).
 

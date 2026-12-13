@@ -38,9 +38,10 @@ role-by-route matrix tests. No editor live-sync UI (`STY-186`, `STY-189`).
 **Given** an active roadmap the signed-in member may edit (Admin holding
 `roadmaps:edit-any`, or assigned Product Lead holding `roadmaps:edit`)
 **When** they call `GET /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/scratch`
-**Then** if they hold a scratch, the API returns its `version`, `baseRevision`,
-`updatedAt` and normalised `payload` (schema version validated, never another person's
-scratch)
+**Then** in a strictly read-only transaction (`postgresql_readonly`, taking no row lock per
+`ADR-015` _STY-166 amendments_), if they hold a scratch, the API returns its `version`,
+`baseRevision`, `updatedAt` and normalised `payload` (schema version validated, never
+another person's scratch)
 **And** if they hold no scratch, the API returns the settled empty response (Q1); an
 unknown or retired roadmap answers `404 request.not_found` before a roadmap they may not
 edit answers `403 authz.forbidden`
@@ -63,20 +64,27 @@ overwriting Tab A's newer scratch
 **When** they call `DELETE /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/scratch`
 **Then** their own scratch for that roadmap is deleted under owner-only RLS and
 `hold_edit_right` (never touching another person's scratch, opening no change set and
-moving no revision)
+moving no revision; adding `DELETE …/scratch` to the `FOR SHARE` write paths amends
+`ADR-015` _STY-166 amendments_'s write-path list on delivery)
 **And** discarding when no scratch exists or with a mismatched version follows Q3; an
 unknown or retired roadmap answers `404`, and one they may not edit answers `403`
 
-### S4: Newly typed tag names stay private inside the scratch payload until Save
+### S4: Newly typed tag names stay private and dormant edits beneath removals survive scratch round-trips
 
-**Given** an editor typing a tag name not yet in the tenant's `tags` list during an edit
-**When** `PUT …/scratch` stores that pending tag name in the scratch payload
-**Then** the API validates each name against the tenant tag rules (collapsed whitespace,
-non-blank, max length, no comma/CR/LF, deduplicated, within the scratch's 2 MiB
-`jsonb::text` bound) without writing to `tags` or opening a `'lists'` change set
-**And** `GET …/scratch` returns those pending tag names to the owner alone, while
-`POST …/save` and `POST …/save-and-publish` refuse a scratch that still holds unresolved
-pending tag names (Q4) so the editor always resolves them via `POST /tags` at Save time
+**Given** an editor typing a tag name not yet in the tenant's `tags` list during an edit,
+or editing an item before removing it (`ADR-012` preserves edits waiting beneath a removal
+until Undo)
+**When** `PUT …/scratch` stores that pending tag name or keeps an `items` entry alongside
+a `removals` entry for the same `itemId`
+**Then** the API validates each pending tag name against the tenant tag rules (collapsed
+whitespace, non-blank, max length, no comma/CR/LF, deduplicated, within the scratch's
+2 MiB `jsonb::text` bound) without writing to `tags` or opening a `'lists'` change set,
+and preserves dormant `items` edits beneath `removals` losslessly
+**And** `GET …/scratch` returns both pending tag names and dormant edits to the owner
+alone, while `POST …/save` and `POST …/save-and-publish` still ignore `items` edits
+beneath an active removal (`roadmap_merge.py`) and refuse unresolved pending tag names
+only on non-removed `items` and `newItems` (Q4) so the editor resolves active new tags via
+`POST /tags` at Save time
 
 ### S5: The caller can tell which active roadmaps hold their own private scratch
 
@@ -94,9 +102,12 @@ concurrent access-revocation race tests against real PostgreSQL 18
 **When** `GET …/scratch`, `PUT …/scratch` (with `expectedVersion`) and `DELETE …/scratch`
 run across Admin, assigned Product Lead, unassigned Product Lead, Viewer, ended member,
 non-member and anonymous callers
-**Then** every route enforces its declared policy, object-level edit check, owner-only
-RLS and `FOR SHARE` access-change guard, and OpenAPI plus `packages/api-types` regenerate
-cleanly with existing parity editor calls kept passing
+**Then** every route enforces its declared policy, object-level edit check and owner-only
+RLS; write routes (`PUT …/scratch` and `DELETE …/scratch`) hold the caller's edit right
+`FOR SHARE`, while `GET …/scratch` stays strictly read-only (`begin_one_snapshot` /
+`postgresql_readonly: True` with no row lock, per `ADR-015` _STY-166 amendments_); and
+OpenAPI plus `packages/api-types` regenerate cleanly with existing parity editor calls
+kept passing
 
 ## Open questions
 
@@ -116,9 +127,11 @@ cleanly with existing parity editor calls kept passing
   - (a) Make `expectedVersion: UUID | null` optional-with-tri-state (`"expectedVersion": null`
     means "must not exist yet — first create", `"expectedVersion": "<uuid>"` means "must
     match this version", and omitting the key keeps parity unconditional upsert until
-    `STY-186` switches to always sending `expectedVersion`) (recommended) — lets `STY-183`
-    land cleanly ahead of `STY-186` while giving `STY-186` strict create-vs-update stale-tab
-    protection (`409 scratch.version_conflict` when two tabs both start from no scratch!).
+    `STY-186` switches to always sending `expectedVersion`, after which `STY-186` or a
+    follow-on cleanup retires the omitted-key unconditional fallback) (recommended) — lets
+    `STY-183` land cleanly ahead of `STY-186` while giving `STY-186` strict
+    create-vs-update stale-tab protection (`409 scratch.version_conflict` when two tabs
+    both start from no scratch!).
   - (b) Require `expectedVersion: UUID | null` immediately in `STY-183` and update parity
     `ApiRoadmapRepository` in the same PR — removes the transition state immediately, at
     the cost of parity saves having to `GET` or accept unconditional overwrite anyway until
@@ -171,9 +184,12 @@ cleanly with existing parity editor calls kept passing
   - `apps/api/src/roadmaps_api/repositories/roadmap_scratches.py` already implements
     `get(roadmap_id)` and `delete(roadmap_id, version=...)`; `upsert()` currently replaces
     unconditionally without checking `expected_version`.
-  - `apps/api/src/roadmaps_api/scratch_payload.py` sets `SCRATCH_SCHEMA_VERSION = 1`,
-    `SCRATCH_MAX_LINKS = 100`, `ROADMAP_SCRATCH_PAYLOAD_MAX_BYTES = 2 * 1024 * 1024`, and
-    validates `tagIds` as `LinkIds` (`list[UUID]`) only.
+  - `apps/api/src/roadmaps_api/scratch_payload.py` sets `SCRATCH_SCHEMA_VERSION = 1` and
+    `SCRATCH_MAX_LINKS = 100`, imports `ROADMAP_SCRATCH_PAYLOAD_MAX_BYTES = 2 * 1024 * 1024`
+    from `apps/api/src/roadmaps_api/models.py:1269`, validates `tagIds` as `LinkIds`
+    (`list[UUID]`) only, and already allows an `itemId` to appear in both `items` and
+    `removals` (while `roadmap_merge.py` suppresses `items` edits for removed items on
+    Save).
   - `apps/api/src/roadmaps_api/routes/roadmaps.py` shares `_roadmap()` across six routes
     (`list_roadmaps`, `create_roadmap`, `publish_roadmap`, `unpublish_roadmap`,
     `save_roadmap`, `save_and_publish_roadmap`), and `test_authorisation.py` seeds scratches

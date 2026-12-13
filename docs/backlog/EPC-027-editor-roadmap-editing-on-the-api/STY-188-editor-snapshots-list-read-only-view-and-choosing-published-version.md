@@ -67,9 +67,9 @@ actions appear — and returning to the shared draft preserves any existing priv
 snapshots (e.g. published at rev 3, shared draft at rev 4, earlier snapshot at rev 2)
 **When** they choose to publish the latest snapshot (rev 4), or choose an earlier
 snapshot (rev 2) to revert what the public site shows, or unpublish the roadmap
-**Then** the confirmation states plainly which snapshot will become live on the public
-site (explicitly noting when reverting to an earlier snapshot that the shared draft stays
-unchanged, and warning if the chosen snapshot has zero public items)
+**Then** the confirmation states plainly which snapshot will become the published version
+on the public site (explicitly noting when reverting to an earlier snapshot that the
+shared draft stays unchanged, and warning if the chosen snapshot has zero public items)
 **And** confirming calls `POST …/publish` with `{ snapshotId }` (or `POST …/unpublish`)
 under single-replay idempotency, updates the roadmap's publication status immediately,
 and announces the outcome accessibly; members without `roadmap.canPublish` (Viewers,
@@ -118,7 +118,8 @@ violations and complete English/Welsh copy, and `docs/GLOSSARY.md` reflects the 
   - (a) Allow publishing the chosen saved snapshot with a clear inline notice ("Your
     unsaved private edits won't be included — save them to the shared draft first if you
     want them published") (recommended) — never traps a lead who needs to urgently publish
-    an earlier snapshot or revert a live mistake while holding half-finished scratch work.
+    an earlier snapshot or revert a published mistake while holding half-finished scratch
+    work.
   - (b) Block publishing while a private scratch exists — avoids confusion, but blocks an
     urgent publication rollback until the lead discards or saves unrelated draft edits.
 - **Q3**: Should viewing a single snapshot have its own shareable hash URL (e.g.

@@ -5,7 +5,7 @@
 - **Type**: Feature
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: STY-183 (hard), STY-181 (hard, Done), STY-168 (Done),
+- **Depends on**: STY-183 (hard), STY-181 (hard, Done),
   `scratch-and-draft-save-ux-analysis` (UX prototype prerequisite)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-012, ADR-015 §Editing, §STY-143 to
   STY-150 amendments, §STY-166 amendments; ADR-018 §The editor; ADR-019 §What members and
@@ -44,8 +44,10 @@ a roadmap's server scratch, closed the tab (or signed in on another device) and 
 that roadmap
 **When** the roadmap and its items load in API mode
 **Then** the editor reads `GET …/scratch`, overlays the caller's saved scratch (roadmap
-fields, item edits, new items, placement orders, removals and private pending tag names)
-onto the shared draft with the same visual change markers as local edits
+fields, item edits — including dormant edits waiting beneath an active removal per
+`ADR-012` / `STY-070`, so undoing a removal after reload restores them — new items,
+placement orders, removals and private pending tag names) onto the shared draft with the
+same visual change markers as local edits
 **And** a Viewer or unassigned Product Lead (`!roadmap.canEdit`) never requests
 `GET …/scratch`, and Google Sheets mode stays completely unchanged
 
@@ -56,10 +58,14 @@ onto the shared draft with the same visual change markers as local edits
 details Done)
 **Then** the edit appears immediately in the UI and queues a serialised `PUT …/scratch`
 carrying `expectedVersion` (sending any newly typed tag names privately in the scratch
-payload rather than calling `POST /tags`)
+payload rather than calling `POST /tags`, and persisting dormant edits beneath removals
+losslessly while Save continues to suppress them)
 **And** a quiet status indicator reflects syncing, saved privately, or sync failed (with
-an accessible Retry action and local edits preserved if the network or session fails;
-expired session `401` preserves local edits and resumes after signing in again)
+an accessible Retry action and local edits preserved if the network or session fails; on
+failure the queue stops and waits for an explicit Retry — never running an unattended
+background retry loop that would extend the 60-minute idle session timeout under
+`ADR-018` — and an expired session `401` preserves local edits and resumes after signing
+in again)
 
 ### S3: A stale second tab or device is refused cleanly and recovers by refreshing
 
@@ -77,7 +83,7 @@ explicit action to refresh and load the latest server scratch (settled in Q2)
 **When** they confirm "Discard" (or close the tab / sign out)
 **Then** confirming Discard calls `DELETE …/scratch`, clears both local and server
 scratch state cleanly, and announces the outcome accessibly
-**And** closing the tab (`beforeunload`) or signing out (`SignOutQuestion`) warns **only**
+**And** closing the tab (`beforeunload`) or signing out (`DisconnectQuestion`) warns **only**
 while local edits are still in flight or failed to sync — once synced to the server
 scratch, closing the tab or signing out proceeds without claiming edits will be lost (while
 Google Sheets mode keeps its existing leave and Disconnect warnings unchanged)
@@ -155,13 +161,18 @@ and this story settle)
     mode relies on this store directly, so API-mode scratch sync should layer over or adapt
     this store cleanly without altering Sheets mode.
   - `apps/editor/src/features/roadmaps/editing/pending-changes-provider.tsx` runs
-    `useLeaveWarning` (`beforeunload`) and `DisconnectQuestionContext` (`SignOutQuestion`)
-    whenever `registry.changedRoadmapCount() > 0`, and `reconcileOnRead` drops edits that
-    the shared draft already holds on query refetch.
-  - `apps/editor/src/infrastructure/roadmaps-api/roadmap-scratch.ts` already maps
-    `RoadmapChanges` → `PutRoadmapScratchRequest`; hydrating `GET …/scratch` back into
-    `RoadmapChanges` is the inverse mapping (requiring the loaded `Roadmap` and
-    `RoadmapItem[]` so targets and baselines rebind accurately).
+    `useLeaveWarning` (`beforeunload`) and `DisconnectQuestionContext`
+    (`DisconnectQuestion` in `editing/disconnect-question.tsx:74`) whenever
+    `registry.changedRoadmapCount() > 0`, and `reconcileOnRead` drops edits that the
+    shared draft already holds on query refetch.
+  - `apps/editor/src/infrastructure/roadmaps-api/roadmap-scratch.ts` maps
+    `RoadmapChanges` → `PutRoadmapScratchRequest`, but its `sentEdits` helper (`:50`,
+    asserted by `api-roadmap-repository-publish.test.ts:481`) currently strips edits
+    beneath removals — so it is **not** lossless/invertible as written. Live scratch sync
+    must preserve dormant edits beneath removals (which `roadmap_merge.py` already ignores
+    on Save) and rebind targets and baselines accurately on hydration, covered by a
+    serialize → hydrate → Undo regression test while keeping Save's suppression of removed
+    items' edits intact.
   - `apps/editor/src/domain/roadmap/roadmap-repository.ts` is shared with Sheets mode;
     follow `RoadmapAssignmentsRepository` (`STY-180`) by adding a dedicated API-mode
     scratch port rather than widening `RoadmapRepository`.

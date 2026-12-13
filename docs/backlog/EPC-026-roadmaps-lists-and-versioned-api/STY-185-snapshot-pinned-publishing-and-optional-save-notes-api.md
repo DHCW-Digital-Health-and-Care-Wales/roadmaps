@@ -54,13 +54,17 @@ draft)
 **Given** an authorised caller calling `POST …/publish` with `{ "snapshotId": X }` and an
 `Idempotency-Key`
 **When** `X` is unknown, belongs to another roadmap or tenant, or is a `'lists'` snapshot
-**Then** the API writes nothing and answers `404 request.not_found`; a pre-v2 snapshot is
-refused per Q2
+**Then** the API writes nothing and answers `404 request.not_found`; any snapshot that
+fails the shared `PublicReadService` v2 parser (`schema_version != 2` or unreadable
+payload, so a pinned snapshot can never trigger a tenant-wide `500` on
+`GET /api/v1/public/{tenantSlug}/roadmaps`) is refused per Q2, proved with a public-read
+test
 **And** publishing the `snapshotId` already pinned by the active publication rolls back
 with no change set and answers `200 OK` (convergent no-op, `ADR-015` _STY-130 and STY-132
-amendments_), while an exact retry with the same `Idempotency-Key` and `snapshotId`
-replays `200 OK`, and reusing that key with a different `snapshotId` answers
-`409 request.idempotency_conflict`
+amendments_), so a no-op's `Idempotency-Key` is not persisted and is judged afresh on a
+later call (`test_publish_roadmap.py:338`), whereas for a **committed** `'publish'` write,
+an exact retry with the same `Idempotency-Key` and `snapshotId` replays `200 OK` and
+reusing that key with a different `snapshotId` answers `409 request.idempotency_conflict`
 
 ### S3: `POST …/save` and `POST …/save-and-publish` accept an optional bounded `note`
 
@@ -94,14 +98,15 @@ checks pass
     context when reverting a publication, even if `STY-188`'s MVP UI leaves it optional.
   - (b) Keep `note` on `POST …/save` and `POST …/save-and-publish` only — slightly smaller
     surface until publication history UI (`STY-192`) displays publish/unpublish notes.
-- **Q2**: How should `POST …/publish` refuse a snapshot of the roadmap that is not
-  `schema_version = 2` (if a dev-seeded v1 snapshot ever exists)?
+- **Q2**: How should `POST …/publish` refuse a snapshot of the roadmap that fails the
+  shared `PublicReadService` v2 parser (`schema_version != 2` or unreadable payload)?
   - (a) Refuse with `409` (dedicated `roadmap.snapshot_not_publishable` error code) before
-    opening/signing off the publication so `PublicReadService` can never be pointed at an
-    unreadable snapshot (recommended) — explicit, fail-closed domain refusal.
-  - (b) Answer `404 request.not_found` for non-v2 snapshots as well (consistent with
-    omitting v1 snapshots in `STY-184` Q3(a)) — simpler error taxonomy if v1 snapshots are
-    never listed.
+    opening/signing off the publication so `PublicReadService` can never be pointed at a
+    snapshot that would cause a tenant-wide `500` (recommended) — explicit, fail-closed
+    domain refusal proved by a public-read test.
+  - (b) Answer `404 request.not_found` for non-publishable snapshots as well (consistent
+    with omitting v1 snapshots in `STY-184` Q3(a)) — simpler error taxonomy if unreadable
+    snapshots are never listed.
 - **Q3**: On `POST …/save-and-publish`, when the save converges (writes no new draft
   change set) and publishes the existing latest snapshot under the primary key (`STY-148`),
   should the optional `note` be stored on the `'publish'` change set or only on `'save'`?
@@ -110,6 +115,24 @@ checks pass
     user's note cleanly in both branches without losing it on a convergent save-and-publish.
   - (b) Store `note` only on `'save'`, dropping it when the save converges — simpler, since
     a converged save created no new snapshot.
+- **Q4**: `change_sets.note` is the first user-typed free-text field stored in immutable
+  history and returned by `STY-184` to every tenant member (Viewers included), yet
+  `ADR-015` _History_'s redaction bullet does not currently list `change_sets.note`. How
+  should redaction cover save notes?
+  - (a) Amend `ADR-015` _History_ in `STY-185`'s PR so `change_sets.note` is explicitly
+    within the reserved `content:redact` (`roadmaps_redaction_definer`) work's scope
+    (recommended) — keeps every user-typed text surface redactable under governance without
+    blocking MVP delivery.
+  - (b) Record unredactable `change_sets.note` values as an accepted residual risk for the
+    owner and warn authors in `STY-187` Q2 that notes are permanent across the tenant.
+- **Q5**: Should `POST …/publish` tolerate a bodyless call for one transition release
+  during rolling deploys (for editor tabs opened before `STY-185` ships)?
+  - (a) Accept an omitted/empty body for one transition release (resolving the latest
+    valid v2 snapshot, as today) alongside `{ snapshotId }`, then require `{ snapshotId }`
+    unconditionally once `STY-188` ships (recommended) — prevents `422` on already-open
+    editor tabs during deploy.
+  - (b) Require `{ snapshotId }` immediately in `STY-185` — removes the legacy path in one
+    PR, accepting `422` on stale tabs opened before deploy until refreshed.
 
 ## Decisions
 

@@ -34,7 +34,7 @@ import { useChangedRoadmapCount } from "@/features/roadmaps/editing/pending-chan
 import { formatDateAndTime } from "@/i18n/format-date-time"
 
 import type { MemberProblem } from "../use-member-write"
-import { InvitationLoadError } from "./invitation-load-error"
+import { ListLoadError } from "./list-load-error"
 import { RolePicker } from "./role-picker"
 
 export interface ManageMemberPanelProps {
@@ -190,8 +190,8 @@ export function ManageMemberPanel({
                 <Skeleton className="h-48 w-full" />
               </div>
             ) : roles.isError ? (
-              <InvitationLoadError
-                message="rolesFailed"
+              <ListLoadError
+                title={t("members.invite.rolesFailed")}
                 retry={() => void roles.refetch()}
                 busy={roles.isFetching}
               />

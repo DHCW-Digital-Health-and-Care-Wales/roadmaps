@@ -15,6 +15,7 @@ import type {
 } from "@/domain/members/member"
 import { roleChangeWarnings } from "@/domain/members/member-changes"
 import type { MembersRepository } from "@/domain/members/members-repository"
+import { assignmentKeysFor } from "@/features/assignments/assignment-queries"
 import { useApiAuth } from "@/features/auth/use-api-auth"
 import { useAuth } from "@/features/auth/use-auth"
 import { useHeldState } from "@/features/roadmaps/editing/held-state-context"
@@ -108,10 +109,11 @@ interface Variables {
 /**
  * One tenant's member and invitation changes (STY-113 S3), one at a time. Each binds its
  * repository, keys, tenant and write start when it begins (D11), settles through the
- * adapter's replay, off the write hold, and refreshes what it changed (D15). A change to
- * the signed-in person's own access checks the session first, so the page follows what
- * they now hold before it reads again (D8, D14, D20). A notice naming an invitee shows
- * only while the person may still manage members and is connected.
+ * adapter's replay, off the write hold, and refreshes what it changed (D15): a role
+ * change or a removal the tenant's assignments too, which it may end (STY-169 D11). A
+ * change to the signed-in person's own access checks the session first, so the page
+ * follows what they now hold before it reads again (D8, D14, D20). A notice naming an
+ * invitee shows only while the person may still manage members and is connected.
  */
 export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
   const { tenantSlug } = tenant
@@ -191,11 +193,14 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
     )
   }
 
+  /** The bound tenant's assignments key, read again after a role change or removal. */
+  const assignments = (bound: Bound) => assignmentKeysFor(bound.tenantSlug)
+
   /**
    * After the person's own role changed: check the session before any read (D15), then
-   * read their roadmaps again. Losing `members:manage` (`member` answered with no
-   * management) forgets the Admin lists and redacts the directory even if the check
-   * failed.
+   * read their roadmaps and the assignments again. Losing `members:manage` (`member`
+   * answered with no management) forgets the Admin lists and redacts the directory even
+   * if the check failed.
    */
   async function settleOwnRole(bound: Bound, member: Member | null) {
     const own = await checkOwnMembership(bound)
@@ -203,6 +208,7 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
     void client.invalidateQueries({
       queryKey: roadmapKeysFor(bound.tenantSlug).list(),
     })
+    void client.invalidateQueries({ queryKey: assignments(bound) })
     const manages =
       member === null
         ? own?.permissions.includes("members:manage")
@@ -285,12 +291,12 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
         return { problem: "roleMissing" }
       case "unconfirmed":
         if (bound.self) await settleOwnRole(bound, null)
-        refetch(bound, keys.list(), keys.invitations())
+        refetch(bound, keys.list(), keys.invitations(), assignments(bound))
         return { notice: { kind: "unconfirmed" } }
       case "changed":
         if (bound.self) await settleOwnRole(bound, outcome.member)
         else {
-          refetch(bound, keys.list())
+          refetch(bound, keys.list(), assignments(bound))
           if (
             from &&
             roleChangeWarnings(from.permissions, role.permissions)
@@ -323,7 +329,7 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
       if (await leftOnCheck(bound, status === "removed")) return {}
       if (status === "removed") return { notice: { kind: "refresh" } }
     }
-    refetch(bound, keys.list(), keys.invitations())
+    refetch(bound, keys.list(), keys.invitations(), assignments(bound))
     return {
       notice:
         status === "unconfirmed"
@@ -377,7 +383,12 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
     }
     // Another Admin's change may have ended the person's own membership (D20).
     if (!(await checkOwnMembership(bound)) || bound.scope.letGo()) return {}
-    refetch(bound, keys.list(), keys.invitations())
+    refetch(
+      bound,
+      keys.list(),
+      keys.invitations(),
+      ...(change.kind === "revoke" ? [] : [assignments(bound)]),
+    )
     return {
       notice:
         change.kind === "revoke"

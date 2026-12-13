@@ -44,28 +44,43 @@ test("the folded rail names Members in a tooltip, and its link moves focus to th
   await expect(members).toHaveAttribute("aria-current", "page")
 })
 
-test("an Admin's table of members fits beside the navigation at 1024px, in Welsh", async ({
+test("an Admin's table of members, all of a member's roadmaps shown, fits beside the navigation at 1024px, in Welsh", async ({
   page,
   api,
 }) => {
   api.signIn(BETHAN)
+  api.addUnassignedLead()
+  api.moreRoadmaps(3)
   await useLanguage(page, "cy")
   await page.setViewportSize({ width: 1024, height: 800 })
   await page.goto("./#/dhcw/members")
 
   const table = page.getByRole("main").getByRole("table", { name: "Aelodau" })
-  await expect(table.getByRole("row")).toHaveCount(5)
+  await expect(table.getByRole("row")).toHaveCount(6)
+  await expect(
+    table.getByRole("columnheader", { name: "Mapiau trywydd a neilltuwyd" }),
+  ).toBeVisible()
   await expect(
     table.getByRole("columnheader", { name: "Mewngofnodi diwethaf" }),
+  ).toBeVisible()
+  await table
+    .getByRole("button", {
+      name: "Dangos y 5 i gyd: mapiau trywydd Carys Evans",
+    })
+    .click()
+  await expect(
+    table.getByRole("link", { name: "Clinical service 3" }),
   ).toBeVisible()
   expect(await scrollsSideways(page)).toBe(false)
 })
 
-test("a phone reaches Members from its navigation drawer, listing an Admin's cards in Welsh at 375px", async ({
+test("a phone reaches Members from its navigation drawer, listing an Admin's cards and a member's roadmaps in Welsh at 375px", async ({
   page,
   api,
 }) => {
   api.signIn(BETHAN)
+  api.addUnassignedLead()
+  api.moreRoadmaps(3)
   await useLanguage(page, "cy")
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto("./#/dhcw/")
@@ -78,10 +93,22 @@ test("a phone reaches Members from its navigation drawer, listing an Admin's car
     .getByRole("main")
     .getByRole("list", { name: "Aelodau" })
     .getByRole("listitem")
-  await expect(cards).toHaveCount(4)
+    .filter({ has: page.getByText("Mapiau trywydd:") })
+  await expect(cards).toHaveCount(5)
   await expect(cards.first()).toContainText(
     "bethan.hughes@example.test +1 arall",
   )
+  await expect(cards.last()).toContainText(
+    "Mapiau trywydd:Ddim yn arwain unrhyw fapiau trywydd eto",
+  )
+  await cards
+    .getByRole("button", {
+      name: "Dangos y 5 i gyd: mapiau trywydd Carys Evans",
+    })
+    .click()
+  await expect(
+    cards.getByRole("link", { name: "Clinical service 3" }),
+  ).toBeVisible()
   expect(await scrollsSideways(page)).toBe(false)
 })
 

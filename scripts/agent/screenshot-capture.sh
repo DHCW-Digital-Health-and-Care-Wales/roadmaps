@@ -21,8 +21,9 @@ The spec runs from a scratch directory, reads PHASE (before or after) and SHOTS
 
   editor-api     test from ./e2e/api/fixtures/test (FakeApi: api.signIn(); hash routes
                  ./#/dhcw/, ./#/sign-in), helpers from ./e2e/fixtures/
-  editor-sheets  test and connect(page) from ./e2e/fixtures/test (FakeGis, FakeSheets)
-                 at ./, and its helpers
+  editor-sheets  test and connect(page) from ./e2e/fixtures/test (FakeGis, FakeSheets);
+                 page.goto("./") then connect(page) — under cy, pass the Welsh button
+                 name as its second argument ("Cysylltu â Google")
   public-site    @playwright/test alone: the build serves the E2E fixture data;
                  baseURL already ends in /product-roadmaps/, so pass relative paths
                  without a leading / (e.g. "en/", "cy/", "en/producta/")
@@ -37,7 +38,10 @@ blocked, under `timeout -s INT`, its output in a log file under $TMPDIR kept aft
 exit. What the editor's route generator writes into the checkout during the build and
 the preview's start (apps/editor/src/routeTree.gen.ts, a route file) is put back;
 run editor-api and editor-sheets one at a time against the same checkout so their
-builds and restores do not race (public-site can run alongside either).
+builds and restores do not race. Concurrent runs (such as public-site alongside an
+editor target) need separate SHOTS directories, because the summary counts every
+capture written into SHOTS during the run and could otherwise hide a zero-capture
+warning.
 
   --record <id>    save to <checkout>/.artifacts/screenshots/<id>; <id> is a backlog
                    ID (STY|DEF|CHO|EPC-NNN) or XXX-NNN for non-backlog work (e.g.
@@ -341,64 +345,63 @@ if [ -z "$url" ]; then
   serve
 fi
 
-# Records each regular file already in $shots with its nanosecond mtime, ctime and size,
-# so a passing run reports only the *-$phase.png captures created or updated by this run.
-snapshot_shots() {
-  node -e '
-    const fs = require("node:fs"), path = require("node:path")
-    const [dir, out] = process.argv.slice(1), state = {}
-    for (const name of fs.readdirSync(dir)) {
-      const st = fs.lstatSync(path.join(dir, name), { bigint: true })
-      if (st.isFile()) state[name] = [String(st.mtimeNs), String(st.ctimeNs), String(st.size)]
-    }
-    fs.writeFileSync(out, JSON.stringify(state))
-  ' "$shots" "$1"
+# Snapshots regular files in $shots before Playwright (`snapshot`) and prints the per-run
+# summary of *-$phase.png files created or updated (`report`), warning on stderr when none
+# were written.
+shots_node() {
+  node - "$@" <<'JS'
+const fs = require("node:fs")
+const path = require("node:path")
+
+const [mode, dir, beforeFile, phase, logFile, marker] = process.argv.slice(2)
+
+function signature(file) {
+  const st = fs.lstatSync(file, { bigint: true })
+  return st.isFile() ? `${st.mtimeNs}:${st.ctimeNs}:${st.size}` : null
 }
 
-# Prints Playwright's summary (when present in the log) and the *-$phase.png files created
-# or updated during this run; warns on stderr when none were written.
-report_captures() {
-  node -e '
-    const fs = require("node:fs"), path = require("node:path")
-    const [dir, beforeFile, phase, logFile, marker] = process.argv.slice(1)
-    const before = JSON.parse(fs.readFileSync(beforeFile, "utf8"))
-    const suffix = "-" + phase + ".png"
-    const written = []
-    for (const name of fs.readdirSync(dir).sort()) {
-      if (!name.endsWith(suffix)) continue
-      const st = fs.lstatSync(path.join(dir, name), { bigint: true })
-      if (!st.isFile()) continue
-      const prev = before[name]
-      const cur = [String(st.mtimeNs), String(st.ctimeNs), String(st.size)]
-      if (!prev || prev[0] !== cur[0] || prev[1] !== cur[1] || prev[2] !== cur[2]) {
-        written.push(name)
+if (mode === "snapshot") {
+  const state = {}
+  for (const name of fs.readdirSync(dir)) {
+    const sig = signature(path.join(dir, name))
+    if (sig !== null) state[name] = sig
+  }
+  fs.writeFileSync(beforeFile, JSON.stringify(state))
+} else if (mode === "report") {
+  const before = JSON.parse(fs.readFileSync(beforeFile, "utf8"))
+  const suffix = `-${phase}.png`
+  const written = []
+  for (const name of fs.readdirSync(dir).sort()) {
+    if (!name.endsWith(suffix)) continue
+    const sig = signature(path.join(dir, name))
+    if (sig !== null && before[name] !== sig) written.push(name)
+  }
+  const logLines = fs.readFileSync(logFile, "utf8").split(/\r?\n/)
+  const start = logLines.lastIndexOf(marker)
+  const pwParts = []
+  if (start !== -1) {
+    const ansi = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g")
+    for (const raw of logLines.slice(start + 1)) {
+      const line = raw.replace(ansi, "").trim()
+      if (/^\d+ (?:passed|skipped|flaky|did not run)(?: \([^)]+\))?$/.test(line)) {
+        pwParts.push(line)
       }
     }
-    const logLines = fs.readFileSync(logFile, "utf8").split(/\r?\n/)
-    const start = logLines.lastIndexOf(marker)
-    const pwParts = []
-    if (start !== -1) {
-      const ansi = new RegExp(String.fromCharCode(27) + "\\[[0-9;]*m", "g")
-      for (const raw of logLines.slice(start + 1)) {
-        const line = raw.replace(ansi, "").trim()
-        if (/^\d+ (?:passed|skipped|flaky|did not run)(?: \([^)]+\))?$/.test(line)) {
-          pwParts.push(line)
-        }
-      }
-    }
-    const detail = pwParts.length ? pwParts.join(", ") + "; log: " + logFile : "log: " + logFile
-    console.log("==> Captures in " + dir + ": " + written.length + " *" + suffix + " written (" + detail + ")")
-    for (const name of written) console.log("  " + name)
-    if (written.length === 0) {
-      console.error(
-        "screenshot-capture: warning: no *" + suffix + " files were created or updated in " + dir + " (check PHASE and SHOTS in the spec)",
-      )
-    }
-  ' "$shots" "$1" "$phase" "$log" "$2"
+  }
+  const detail = pwParts.length ? `${pwParts.join(", ")}; log: ${logFile}` : `log: ${logFile}`
+  console.log(`==> Captures in ${dir}: ${written.length} *${suffix} written (${detail})`)
+  for (const name of written) console.log(`  ${name}`)
+  if (written.length === 0) {
+    console.error(
+      `screenshot-capture: warning: no *${suffix} files were created or updated in ${dir} (check PHASE and SHOTS in the spec)`,
+    )
+  }
+}
+JS
 }
 
 shots_before="$scratch_dir/shots-before.json"
-snapshot_shots "$shots_before"
+shots_node snapshot "$shots" "$shots_before"
 
 pw_marker="==> Playwright, $phase, against $url"
 echo "==> Running the $phase capture against $url (log: $log)"
@@ -411,7 +414,7 @@ child=$!
 wait "$child" || status=$?
 child=""
 case "$status" in
-  0) report_captures "$shots_before" "$pw_marker" ;;
+  0) shots_node report "$shots" "$shots_before" "$phase" "$log" "$pw_marker" ;;
   124) echo "screenshot-capture: Playwright did not finish within ${run_timeout} s and was interrupted; the log names the test and locator it waited on: $log" >&2 ;;
   *) echo "screenshot-capture: Playwright failed (status $status); log: $log" >&2 ;;
 esac

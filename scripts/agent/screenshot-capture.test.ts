@@ -21,10 +21,11 @@ import {
 
 /**
  * Drives a copy of `screenshot-capture.sh` in a scratch checkout whose editor has a
- * stubbed Playwright and Vite, mostly against `--url` so nothing is built: only the
- * guards that keep files safe (CHO-103 S3), the refusals, what cleanup removes and the
- * route tree put back. The rest of the helper is held by the runs recorded in CHO-103's
- * Delivery.
+ * stubbed Playwright and Vite, mostly against `--url` so nothing is built: the guards
+ * that keep files safe (CHO-103 S3: refusals, what cleanup removes and the route tree
+ * put back) and the per-run capture summary and zero-capture warning (CHO-106 S3, which
+ * would otherwise fail silently on stale or missing captures). The rest of the helper is
+ * held by the observed runs recorded in CHO-103's and CHO-106's Delivery sections.
  */
 const HERE = import.meta.dirname
 

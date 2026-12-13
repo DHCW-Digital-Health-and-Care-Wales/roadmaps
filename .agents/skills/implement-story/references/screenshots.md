@@ -11,10 +11,9 @@ account, token or spreadsheet.
 ## Capture
 
 Run each capture with `scripts/agent/screenshot-capture.sh <target> <before|after>
-<spec> --record <record-id>`: its `--help` gives the targets, `--record` (including
-non-backlog IDs) and `SHOTS`, how it builds and serves them or takes `--url`, the
-editor concurrency constraint, Playwright's settings, and each target's fixture
-imports and navigation idioms. Keep the spec in a scratch directory, not in the repository,
+<spec> --record <record-id>`: its `--help` gives the targets, how it builds and serves
+them or takes `--url`, the settings Playwright runs with, and the fixture `test` each
+target's spec imports. Keep the spec in a scratch directory, not in the repository,
 unless it is a proper E2E test. One spec serves both phases: it reads `PHASE` and
 `SHOTS` from `process.env` and saves each capture to `` `${SHOTS}/<name>-${PHASE}.png` ``.
 When a run fails, read the log it names: an interrupted run reports the test and the

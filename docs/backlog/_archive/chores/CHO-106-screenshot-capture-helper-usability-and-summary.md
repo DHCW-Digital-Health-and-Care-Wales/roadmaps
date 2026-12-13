@@ -37,6 +37,11 @@ clean subagent delivery renaming the phase banner badge across `apps/editor/` an
 | Spec idioms                        | Agent read 8 E2E files + 2 `rg` searches to confirm `useLanguage`, `connect(page)`, `api.signIn()` / hash routes, and `public-site` relative paths without leading `/` | Add compact idioms block to `--help`        |
 | Success output & silent empty runs | Exit 0 printed only `==> Captures in <shots> (log: <log>)`, with no Playwright pass count, written filenames, or zero-capture warning                                  | Summarise per-run captures and warn on zero |
 
+The tests added in `scripts/agent/screenshot-capture.test.ts` hold two boundaries under
+`docs/operations/testing-standards.md`: `--record` validation protects the path-safety
+refusal (`CHO-103 S3`), and a broken per-run diff or zero-capture warning is a custom
+detector that would silently report stale or missing captures as success.
+
 ## Acceptance criteria
 
 ### S1: Non-backlog work passes `--record` without inventing a backlog ID
@@ -109,14 +114,26 @@ or the per-run diff (ignoring pre-existing untouched `*-<phase>.png` files) is b
 
 ### Departures
 
-- **S3, snapshot comparison (agent):** `snapshot_shots` and `report_captures` use `node`
-  with `fs.lstatSync(..., { bigint: true })` to snapshot each regular file's nanosecond
-  `mtimeNs`, `ctimeNs` and `size` into `$scratch_dir/shots-before.json` before Playwright
-  runs, rather than `find -newer` against a marker file, so sub-millisecond creations
-  never collide on coarse filesystem ticks and untouched `*-<phase>.png` files from
-  earlier targets in the same `SHOTS` directory are excluded. `report_captures` collects
-  every trailing Playwright list-reporter summary line after the run marker (joining
-  multi-line summaries such as `1 skipped` and `2 passed (1.4s)` with `, `).
+- **S2, `screenshots.md` left untouched (agent):** during review, editing
+  `.agents/skills/implement-story/references/screenshots.md` was flagged as an incidental
+  guide change (`docs/operations/authoring-agent-instructions.md`, _Where it goes_), since
+  `screenshots.md` already points to `--help` and the owner's decisions named `--help` and
+  the script. `screenshots.md` is left as on `origin/main`; `--help` still includes
+  `useTheme(page, "dark")` beside `useLanguage(page, "cy")` as an intentional convenience
+  overlap while `screenshots.md` keeps the ADR-005 rationale, handed to the retrospective
+  to deduplicate if desired.
+- **S2, concurrent runs sharing `SHOTS` (agent):** `--help` notes that concurrent runs
+  (such as `public-site` alongside an editor target) need separate `SHOTS` directories so
+  neither run's summary counts the other's captures or hides a zero-capture warning.
+- **S3, snapshot comparison (agent):** `shots_node` runs one quoted `<<'JS'` heredoc
+  (`snapshot` and `report` modes sharing a single `signature(file)` helper built from
+  `fs.lstatSync(..., { bigint: true })` `mtimeNs`, `ctimeNs` and `size`) into
+  `$scratch_dir/shots-before.json` before Playwright runs, rather than `find -newer`
+  against a marker file, so sub-millisecond creations never collide on coarse filesystem
+  ticks and untouched `*-<phase>.png` files from earlier targets in the same `SHOTS`
+  directory are excluded. `report` collects every Playwright list-reporter summary line
+  after the run marker (joining multi-line summaries such as `1 skipped` and
+  `2 passed (1.4s)` with `, `).
 
 ### Contract for dependents
 
@@ -133,6 +150,6 @@ or the per-run diff (ignoring pre-existing untouched `*-<phase>.png` files) is b
 | Scenario | Held by                                                                                                                                                                                                                                                                                                                                                        |
 | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | S1       | `scripts/agent/screenshot-capture.test.ts` (20 tests): `--record XXX-001` and `CHO-103` pass while `../../../outside` and `BAD-001` exit 2; removing `\|XXX` turned `XXX-001` red (1 failed) and removing the regex guard turned both refusal tests red (2 failed)                                                                                             |
-| S2       | `scripts/agent/screenshot-capture.sh --help` (editor concurrency, `--record` / `SHOTS`, and all four spec idioms) and `.agents/skills/implement-story/references/screenshots.md` (single-sentence pointer update, no duplication; `pnpm test:docs` 399 passed)                                                                                                 |
+| S2       | `scripts/agent/screenshot-capture.sh --help` (editor concurrency and separate-`SHOTS` rule for concurrent runs, `--record` / `SHOTS`, and all four spec idioms including Welsh `connect(page, "Cysylltu â Google")`); `screenshots.md` left untouched per _Departures_ (`pnpm test:docs` 399 passed)                                                           |
 | S3       | `scripts/agent/screenshot-capture.test.ts` (`capture summary`, 2 tests): ignoring the before-snapshot turned both tests red (2 failed), and disabling the zero-capture warning turned the warning test red (1 failed)                                                                                                                                          |
 | S1, S3   | observed runs: `editor-api after --record XXX-001` printed `1 *-after.png written (1 passed (1.3s))` and `obs-api-after.png`; `public-site after --record XXX-001` in the same dir printed only `obs-site-after.png`; a skipped `public-site before` printed `0 *-before.png written (1 skipped)` with the stderr warning and exited 0; `git status` unchanged |

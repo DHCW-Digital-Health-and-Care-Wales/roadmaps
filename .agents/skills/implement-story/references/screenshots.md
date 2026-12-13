@@ -23,9 +23,9 @@ locator it was waiting on. For a dark capture, call `useTheme(page, "dark")` fro
 
 Cover desktop (1280 px) and phone (375 px), light and dark mode where relevant,
 in English, and in Welsh (`cy`) only when the record or the owner asks for it.
-`--record` saves every capture, in an orchestrated run too, under
+Save every capture, in an orchestrated run too, under
 `.artifacts/screenshots/<record-id>/` at the root of your checkout
-(git-ignored); give each a descriptive name, e.g.
+(git-ignored) with descriptive names, e.g.
 `s1-roadmaps-desktop-dark-en-after.png`.
 
 ## Before and after

@@ -4,6 +4,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from "node:fs"
 import { join } from "node:path"
@@ -31,13 +32,16 @@ let s: Scratch
 let repo: string
 let tmp: string
 let shots: string
+let tree: string
+let route: string
 
 function capture(args: string[], env: NodeJS.ProcessEnv = {}) {
   return runScript(
     join(repo, "scripts", "agent", "screenshot-capture.sh"),
     args,
     {
-      // Outside the checkout: run from inside it, an empty SHOTS would be refused anyway.
+      // Outside the checkout, so a regression letting an empty SHOTS through would write
+      // here, relative to the test's scratch directory, rather than into the checkout.
       cwd: s.dir,
       env: { ...s.env, TMPDIR: tmp, SHOTS: shots, ...env },
     },
@@ -64,29 +68,44 @@ beforeEach(async () => {
   writeFileSync(join(repo, "apps", "editor", "node_modules", "kept"), "")
   mkdirSync(join(repo, "apps", "editor", "tests", "e2e"), { recursive: true })
   writeFileSync(join(repo, "apps", "editor", "tests", "e2e", "kept"), "")
-  // Saves a capture where the helper says, as a spec would, and exits as told.
+  tree = join(repo, "apps", "editor", "src", "routeTree.gen.ts")
+  route = join(repo, "apps", "editor", "src", "routes", "index.tsx")
+  // Saves a capture where the helper says, as a spec would, and exits as told; with
+  // STUB_LATER, records the route tree it sees, then changes it as another build would.
   writeStub(
     bin,
     "playwright",
     `echo "playwright $PHASE $SHOTS" >> "${s.calls}"
 touch "$SHOTS/shot-$PHASE.png"
+if [ -n "$STUB_LATER" ]; then
+  echo "tree $(cat "${tree}")" >> "${s.calls}"
+  printf later > "${tree}"
+fi
 exit "\${STUB_EXIT:-0}"
 `,
   )
-  // A build that regenerates the route tree in the checkout, then fails.
+  // As the route generator does, the build rewrites the route tree and a route file, and
+  // fails unless told otherwise; the preview rewrites the tree, then listens.
   writeStub(
     bin,
     "vite",
-    `echo "vite $*" >> "${s.calls}"
+    `echo "vite $1" >> "${s.calls}"
 printf regenerated > src/routeTree.gen.ts
-exit 1
+case "$1" in
+  build)
+    printf renamed > src/routes/index.tsx
+    exit "\${STUB_BUILD_EXIT:-1}"
+    ;;
+  preview)
+    while [ "$1" != --port ]; do shift; done
+    exec node -e 'require("node:net").createServer((c) => c.end()).listen(Number(process.argv[1]), "127.0.0.1")' "$2"
+    ;;
+esac
 `,
   )
-  mkdirSync(join(repo, "apps", "editor", "src"))
-  writeFileSync(
-    join(repo, "apps", "editor", "src", "routeTree.gen.ts"),
-    "as found",
-  )
+  mkdirSync(join(repo, "apps", "editor", "src", "routes"), { recursive: true })
+  writeFileSync(tree, "as found")
+  writeFileSync(route, "as found")
   writeFileSync(join(s.dir, "capture.spec.ts"), "")
   // As in a checkout that has saved captures before, so a --record of ../ resolves.
   mkdirSync(join(repo, ".artifacts", "screenshots"), { recursive: true })
@@ -232,16 +251,34 @@ describe("cleanup", () => {
     )
   })
 
-  it("puts back the checkout's route tree that an editor build regenerated", async () => {
+  it("puts back the route tree and route file that a failed editor build rewrote", async () => {
     const result = await capture(["editor-api", "after", SPEC()])
 
     expect(result.code).toBe(1)
-    expect(called(s.calls, "vite")).toHaveLength(1)
-    expect(
-      readFileSync(
-        join(repo, "apps", "editor", "src", "routeTree.gen.ts"),
-        "utf8",
-      ),
-    ).toBe("as found")
+    expect(called(s.calls, "vite")).toEqual(["build"])
+    expect(readFileSync(tree, "utf8")).toBe("as found")
+    expect(readFileSync(route, "utf8")).toBe("as found")
+  })
+
+  it("removes a route tree the build made where there was none", async () => {
+    rmSync(tree)
+
+    const result = await capture(["editor-api", "after", SPEC()])
+
+    expect(result.code).toBe(1)
+    expect(existsSync(tree)).toBe(false)
+  })
+
+  it("keeps the checkout as found while the capture runs, then leaves a later change alone", async () => {
+    const result = await capture(["editor-sheets", "after", SPEC()], {
+      STUB_BUILD_EXIT: "0",
+      STUB_LATER: "1",
+    })
+
+    expect(result.code, result.stderr).toBe(0)
+    expect(called(s.calls, "vite")).toEqual(["build", "preview"])
+    expect(called(s.calls, "tree")).toEqual(["as found"])
+    expect(readFileSync(tree, "utf8")).toBe("later")
+    expect(readFileSync(route, "utf8")).toBe("as found")
   })
 })

@@ -148,7 +148,11 @@ serve_in_copy() {
   fi
   (cd "$dir" && exec "$@") &
   child=$!
-  wait_for_port "$child" "$port" screenshot-baseline || return
+  wait_for_port "$child" "$port" screenshot-baseline || {
+    status=$?
+    kill -0 "$child" 2>/dev/null || child=""
+    return "$status"
+  }
   echo "==> Baseline $short ($app) at $url"
   wait "$child" || status=$?
   child=""

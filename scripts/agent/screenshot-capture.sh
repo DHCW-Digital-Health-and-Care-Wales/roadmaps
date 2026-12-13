@@ -27,8 +27,8 @@ process.env. Playwright runs one worker with baseURL naming the server, a 60 s
 test timeout (test.setTimeout raises it), actionTimeout 5000, reducedMotion "reduce",
 colorScheme "light", locale en-GB, timezone Europe/London and service workers
 blocked, under `timeout -s INT`, its output in a log file under $TMPDIR kept after
-exit. An editor build that regenerates apps/editor/src/routeTree.gen.ts has the
-checkout's copy put back as it was.
+exit. What the editor's route generator writes into the checkout during the build and
+the preview's start (apps/editor/src/routeTree.gen.ts, a route file) is put back.
 
   --record <id>    save to <checkout>/.artifacts/screenshots/<id> (e.g. STY-123);
                    without it, SHOTS must be set in the environment
@@ -165,15 +165,38 @@ fi
 
 server=""
 child=""
-# The editor's build regenerates its route tree in the checkout when the tree is stale:
-# a copy of the file as found, kept in the scratch directory, is put back after it.
-route_tree="$ROOT/apps/editor/src/routeTree.gen.ts"
-route_tree_copy=""
+# The editor's route generator, which its build and its preview both run, writes into the
+# checkout: the route tree when it is stale, and a route file whose declared path is. A
+# copy of both as found, kept in the scratch directory, is put back after the build and
+# once the preview is up, and then disarmed, so a later change is never undone; on an
+# earlier exit, cleanup puts it back.
+editor_src="$ROOT/apps/editor/src"
+generated_copy=""
+tree_was_absent=false
 
-# Puts the checkout's route tree back as it was before the build, if the build changed it.
-restore_route_tree() {
-  [ -n "$route_tree_copy" ] && [ -f "$route_tree_copy" ] || return 0
-  cmp -s -- "$route_tree_copy" "$route_tree" || cp -p -- "$route_tree_copy" "$route_tree"
+# Copies the editor's routes and route tree, as found, into the scratch directory.
+keep_generated() {
+  generated_copy="$scratch_dir/generated"
+  mkdir -- "$generated_copy"
+  cp -pR -- "$editor_src/routes" "$generated_copy/routes"
+  if [ -f "$editor_src/routeTree.gen.ts" ]; then
+    cp -p -- "$editor_src/routeTree.gen.ts" "$generated_copy/routeTree.gen.ts"
+  else
+    tree_was_absent=true
+  fi
+}
+
+# Puts back each copied file the generator changed, and removes a route tree it made,
+# while the copy is armed. A file it cannot put back is named, not left to stop cleanup.
+put_back_generated() {
+  local copy file
+  [ -n "$generated_copy" ] || return 0
+  while IFS= read -r -d '' copy; do
+    file="$editor_src/${copy#"$generated_copy"/}"
+    cmp -s -- "$copy" "$file" || cp -p -- "$copy" "$file" ||
+      echo "screenshot-capture: could not put back $file" >&2
+  done < <(find "$generated_copy" -type f -print0)
+  [ "$tree_was_absent" = false ] || rm -f -- "$editor_src/routeTree.gen.ts"
 }
 
 # Stops what the script started, by PID, and removes only what it made (lib/scratch.sh).
@@ -186,7 +209,7 @@ cleanup() {
     stop_tree "$pid"
     wait "$pid" 2>/dev/null || true
   done
-  restore_route_tree
+  put_back_generated
   finish_scratch "$keep"
   exit "$status"
 }
@@ -257,13 +280,10 @@ esac
 # with the checkout's own E2E servers.
 build() {
   echo "==> Building $target into $scratch_dir/dist (log: $log)"
-  if [ "$app" = editor ] && [ -f "$route_tree" ]; then
-    route_tree_copy="$scratch_dir/routeTree.gen.ts"
-    cp -p -- "$route_tree" "$route_tree_copy"
-  fi
+  [ "$app" != editor ] || keep_generated
   run_logged "the $target build" "${target_env[@]}" "$vite" build --bypass-lock \
     --outDir "$scratch_dir/dist" --emptyOutDir
-  restore_route_tree
+  put_back_generated
   [ "$app" = public-site ] || return 0
   # The site's prerender reads ../dist/ and ../dist-ssr/ beside its own file, so a copy
   # of it runs from the scratch directory (CHO-103).
@@ -294,9 +314,13 @@ serve() {
   server=$!
   wait_for_port "$server" "$port" screenshot-capture || {
     local status=$?
+    kill -0 "$server" 2>/dev/null || server=""
     echo "screenshot-capture: the preview's log: $log" >&2
     exit "$status"
   }
+  # The preview has run the generator by the time it listens.
+  put_back_generated
+  generated_copy=""
   url="http://localhost:$port/"
   [ "$app" = editor ] || url="${url}product-roadmaps/"
 }

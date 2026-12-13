@@ -44,8 +44,8 @@ path_within() {
   return 1
 }
 
-# Inside the checkout, a scratch directory would show in its status and could pick up its
-# config.
+# Inside the checkout, a scratch directory, a log or captures would show in its status,
+# and a scratch directory could pick up its config.
 outside_checkout() {
   case "$1/" in
     // | "$ROOT"/*) return 1 ;;

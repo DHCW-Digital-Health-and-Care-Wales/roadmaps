@@ -12,8 +12,7 @@ import type { AppErrorKind, SourceWordedErrorKind } from "@/lib/errors"
 /**
  * English copy: the source of truth for every message key (ADR-008). Other catalogues
  * are typed against this shape. Keys are camelCase; plural keys carry CLDR suffixes.
- * Use `{{key}}` for plain values (`{{n, number}}` for numbers), `<tag />` for `<Trans>`
- * element slots, and `<strong>…</strong>` for inline emphasis via `<Trans>`.
+ * Placeholder and `<Trans>` tag rules live in `.agents/skills/copywriter/SKILL.md`.
  */
 export const en = {
   common: {

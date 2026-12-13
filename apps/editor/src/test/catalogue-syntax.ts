@@ -1,0 +1,271 @@
+import { catalogueEntries } from "./catalogue-entries"
+
+const pluralKey = /^(.+)_(zero|one|two|few|many|other)$/
+
+const tagToken = /<(\/?)([a-zA-Z][a-zA-Z0-9_-]*)\s*(\/?)>/g
+const interpolationToken =
+  /\{\{\s*([a-zA-Z0-9_]+)(?:\s*,\s*([a-zA-Z0-9_]+))?\s*\}\}/g
+const formattedPlaceholder = /\{\{\s*[a-zA-Z0-9_]+\s*,\s*[a-zA-Z0-9_]+\s*\}\}/
+const nestingToken = /\$t\(([^,)]+)(?:,\s*([^)]*))?\)/g
+const jsonStringOrPlaceholder =
+  /("(?:\\.|[^"\\])*")|\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g
+const countPlaceholder = /^count(?:,|$)/
+/**
+ * Plural categories whose translation may naturally word out the number rather than
+ * interpolating `{{count, number}}` (e.g. Welsh "Dim", "un", "y ddau", English "One").
+ */
+const wordedCountCategories = new Set(["zero", "one", "two"])
+
+interface ParsedMessage {
+  tags: string[]
+  placeholders: string[]
+  nestedCalls: string[]
+  errors: string[]
+}
+
+/** Keys with plural suffixes folded to their base, plus each base's categories. */
+export function catalogueShape(catalogue: object) {
+  const keys = new Set<string>()
+  const plurals = new Map<string, Set<string>>()
+  for (const [key] of catalogueEntries(catalogue)) {
+    const match = pluralKey.exec(key)
+    const base = match?.[1] ?? key
+    keys.add(base)
+    if (match?.[2])
+      plurals.set(base, (plurals.get(base) ?? new Set()).add(match[2]))
+  }
+  return { keys, plurals }
+}
+
+/** Serialises parsed JSON deterministically with sorted object keys. */
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) {
+    return `[${value.map(canonicalJson).join(",")}]`
+  }
+  if (typeof value === "object" && value !== null) {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`)
+    return `{${entries.join(",")}}`
+  }
+  return JSON.stringify(value)
+}
+
+/**
+ * Parses i18next placeholders, `<Trans>` tags (`<tag />`, `<strong>…</strong>`) and
+ * `$t(…)` nesting calls in one catalogue string, reporting any syntax errors.
+ *
+ * Supported placeholder subset: `{{name}}` and `{{name, format}}` with identifier names
+ * (`[a-zA-Z0-9_]+`). Other i18next forms (nested paths, unescaped `{{- x}}`, format
+ * options with parentheses) are flagged as stray or unsupported braces.
+ */
+export function parseMessage(
+  value: string,
+  knownKeys: ReadonlySet<string>,
+): ParsedMessage {
+  const tags = new Set<string>()
+  const placeholders = new Set<string>()
+  const nestedCalls = new Set<string>()
+  const errors: string[] = []
+
+  const openTags: string[] = []
+  const withoutValidTags = value.replace(
+    tagToken,
+    (full, closing: string, name: string, selfClose: string) => {
+      if (closing && selfClose) {
+        errors.push(`malformed tag ${full}`)
+        return full
+      }
+      if (selfClose) {
+        tags.add(`<${name} />`)
+      } else if (closing) {
+        const expected = openTags.pop()
+        if (expected !== name) {
+          if (expected !== undefined) openTags.push(expected)
+          errors.push(`unexpected closing tag </${name}>`)
+        }
+      } else {
+        openTags.push(name)
+        tags.add(`<${name}>…</${name}>`)
+      }
+      return ""
+    },
+  )
+  for (const unclosed of openTags) {
+    errors.push(`unclosed tag <${unclosed}>`)
+  }
+  if (/[<>]/.test(withoutValidTags)) {
+    errors.push("stray angle bracket")
+  }
+
+  for (const match of value.matchAll(interpolationToken)) {
+    const [, name, format] = match
+    if (name) placeholders.add(format ? `${name}, ${format}` : name)
+  }
+
+  const withoutNesting = value.replace(
+    nestingToken,
+    (full, rawTarget: string, rawOptions: string | undefined) => {
+      const target = rawTarget.trim()
+      if (!knownKeys.has(target)) {
+        errors.push(`unknown nested key "${target}"`)
+      }
+      if (rawOptions === undefined) {
+        nestedCalls.add(target)
+        return ""
+      }
+      if (formattedPlaceholder.test(rawOptions)) {
+        errors.push(`formatted placeholder in ${full}`)
+        nestedCalls.add(target)
+        return ""
+      }
+      if (/\{\{|\}\}/.test(rawOptions.replace(interpolationToken, ""))) {
+        errors.push(`malformed placeholder in ${full}`)
+        nestedCalls.add(target)
+        return ""
+      }
+      // Quote unquoted `{{var}}` values so JSON.parse validates structure and keeps bindings.
+      const jsonCandidate = rawOptions.replace(
+        jsonStringOrPlaceholder,
+        (_match, quoted: string | undefined, variable: string | undefined) =>
+          quoted ?? JSON.stringify(`{{${variable ?? ""}}}`),
+      )
+      try {
+        const parsed: unknown = JSON.parse(jsonCandidate)
+        if (
+          typeof parsed !== "object" ||
+          parsed === null ||
+          Array.isArray(parsed)
+        ) {
+          errors.push(`non-object options in ${full}`)
+          nestedCalls.add(target)
+        } else {
+          nestedCalls.add(`${target}:${canonicalJson(parsed)}`)
+        }
+      } catch {
+        errors.push(`invalid JSON options in ${full}`)
+        nestedCalls.add(target)
+      }
+      return ""
+    },
+  )
+  if (withoutNesting.includes("$t(")) {
+    errors.push("malformed $t() nesting")
+  }
+  if (/[{}]/.test(withoutNesting.replace(interpolationToken, ""))) {
+    errors.push("stray or unsupported brace")
+  }
+
+  return {
+    tags: [...tags].sort(),
+    placeholders: [...placeholders].sort(),
+    nestedCalls: [...nestedCalls].sort(),
+    errors,
+  }
+}
+
+function splitPlaceholders(placeholders: readonly string[]) {
+  const count: string[] = []
+  const other: string[] = []
+  for (const placeholder of placeholders) {
+    if (countPlaceholder.test(placeholder)) count.push(placeholder)
+    else other.push(placeholder)
+  }
+  return { count, other }
+}
+
+function pushListMismatch(
+  mismatches: string[],
+  key: string,
+  label: string,
+  actual: readonly string[],
+  expected: readonly string[],
+) {
+  if (actual.join(",") !== expected.join(",")) {
+    mismatches.push(
+      `${key}: ${label} [${actual.join(", ")}] !== en [${expected.join(", ")}]`,
+    )
+  }
+}
+
+/**
+ * Compares tags, `$t()` nesting (including option bindings) and `{{…}}` placeholders in
+ * `translated` against `source`, returning a human-readable mismatch for each discrepancy.
+ */
+export function parityMismatches(translated: object, source: object): string[] {
+  const sourceShape = catalogueShape(source)
+  const translatedShape = catalogueShape(translated)
+  const sourceEntries = new Map(
+    catalogueEntries(source).map(([key, value]) => [key, String(value)]),
+  )
+  const mismatches: string[] = []
+
+  for (const [key, rawValue] of catalogueEntries(translated)) {
+    const value = String(rawValue)
+    const pluralMatch = pluralKey.exec(key)
+    const pluralBase = pluralMatch?.[1]
+    const pluralCategory = pluralMatch?.[2]
+    const sourceKey = sourceEntries.has(key)
+      ? key
+      : pluralBase
+        ? `${pluralBase}_other`
+        : key
+    const sourceValue = sourceEntries.get(sourceKey)
+    if (sourceValue === undefined) continue
+
+    const expected = parseMessage(sourceValue, sourceShape.keys)
+    const actual = parseMessage(value, translatedShape.keys)
+
+    pushListMismatch(mismatches, key, "tags", actual.tags, expected.tags)
+    pushListMismatch(
+      mismatches,
+      key,
+      "nested calls",
+      actual.nestedCalls,
+      expected.nestedCalls,
+    )
+
+    const expectedVars = splitPlaceholders(expected.placeholders)
+    const actualVars = splitPlaceholders(actual.placeholders)
+    pushListMismatch(
+      mismatches,
+      key,
+      "placeholders",
+      actualVars.other,
+      expectedVars.other,
+    )
+
+    const isWordedCategory =
+      pluralCategory !== undefined && wordedCountCategories.has(pluralCategory)
+    // When English words out a small count (e.g. `_one: "One item"`), a translation may
+    // still interpolate the count using the plural family's `_other` format.
+    const otherSourceValue =
+      pluralBase !== undefined
+        ? sourceEntries.get(`${pluralBase}_other`)
+        : undefined
+    const allowedCount =
+      expectedVars.count.length > 0
+        ? expectedVars.count
+        : isWordedCategory && otherSourceValue !== undefined
+          ? splitPlaceholders(
+              parseMessage(otherSourceValue, sourceShape.keys).placeholders,
+            ).count
+          : []
+
+    if (actualVars.count.length > 0) {
+      pushListMismatch(
+        mismatches,
+        key,
+        "count placeholder",
+        actualVars.count,
+        allowedCount,
+      )
+    } else if (expectedVars.count.length > 0 && !isWordedCategory) {
+      mismatches.push(
+        `${key}: missing count placeholder [${expectedVars.count.join(", ")}]`,
+      )
+    }
+  }
+
+  return mismatches
+}

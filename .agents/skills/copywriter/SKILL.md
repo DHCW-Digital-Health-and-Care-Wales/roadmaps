@@ -132,19 +132,19 @@ from the shape rather than from a blank line.
    fails until you do. The voice rules apply unchanged. Reuse the established
    terms: roadmap = _map trywydd_, spreadsheet = _taenlen_, connect = _cysylltu_
    (and see the existing strings for the rest).
-3. Placeholders and plurals, in the editor: use `{{key}}` for plain values
-   (`{{n, number}}` for formatted numbers; `<Trans>` escapes `values`, so plain text
-   needs no component wrapper), `<tag />` for `<Trans>` element slots
-   (`<ContentText>`, icons), and `<strong>…</strong>` for inline emphasis via `<Trans>`.
-   Plurals take `foo_one`/`foo_other` in English (optional `foo_zero`) and all six of
-   `foo_zero`, `foo_one`, `foo_two`, `foo_few`, `foo_many`, `foo_other` in Welsh; call
-   `t("foo", { count })` and format with `{{count, number}}`.
-   The public site writes them its own way (_The public site_).
+3. Placeholders and plurals, in the editor: use `{{key}}` for plain values and
+   `{{n, number}}` for numbers (except raw numbers in `$t()` JSON options); place
+   roadmap content in a `<Trans>` sentence as a `<name />` element (`<ContentText>`)
+   so fallback English keeps its `lang` (ADR-008); use `<strong>…</strong>` for
+   inline emphasis via `<Trans>`. Plurals take `foo_one`/`foo_other` in English
+   (optional `foo_zero`) and all six of `foo_zero`, `foo_one`, `foo_two`, `foo_few`,
+   `foo_many`, `foo_other` in Welsh; call `t("foo", { count })` and format with
+   `{{count, number}}`. The public site writes them its own way (_The public site_).
    Welsh also mutates the noun after some numerals (_dau fap_, not _dau map_);
    `roadmaps.count_*` in `cy.ts` shows the pattern.
-4. `pnpm typecheck` (key parity and plural forms), then `pnpm lint` (no literal
-   strings in JSX or attributes; `.ts` files are not covered, so keep copy out
-   of them).
+4. `pnpm typecheck` (key parity and plural forms), `pnpm editor:test` (placeholder,
+   tag and `$t()` parity), then `pnpm lint` (no literal strings in JSX or attributes;
+   `.ts` files are not covered, so keep copy out of them).
 5. Update any Vitest test, Playwright spec or ARIA snapshot asserting a string
    you changed (`apps/editor/tests/e2e/AGENTS.md`, `apps/public-site/AGENTS.md`).
 6. **Welsh is machine-assisted**, and a fluent speaker reads all of `cy.ts`

@@ -1,5 +1,7 @@
 import { expect, type Page } from "@playwright/test"
 
+import { openMenu } from "./menus"
+
 // Publishing or unpublishing a roadmap from its page (STY-035), in either data source's
 // suite: the action, from the page's notice or its More menu, then its dialog's
 // confirmation.
@@ -17,10 +19,10 @@ export async function choosePublishedState(
   if (from === "page") {
     await main.getByRole("button", { name: action }).click()
   } else {
-    // By hand: More is chosen here with the header in the page's flow, where page and
-    // menu scroll together.
-    await main.getByRole("button", { name: "More", exact: true }).click()
-    await page.getByRole("menuitem", { name: action }).click()
+    const menu = await openMenu(
+      main.getByRole("button", { name: "More", exact: true }),
+    )
+    await menu.getByRole("menuitem", { name: action }).click()
   }
   const dialog = page.getByRole("alertdialog")
   await dialog.getByRole("button", { name: action }).click()

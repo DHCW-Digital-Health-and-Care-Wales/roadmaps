@@ -91,27 +91,32 @@ neu ddad-neilltuo eich hun, neu gofynnwch i weinyddwr newid eich neilltuadau.`).
 
 ## Settled design
 
-_Designs settled 2026-12-13 (`STY-170` `D2`–`D9`); detail questions `Q1`–`Q9` (rows 4–12
-in [Decisions needed](#decisions-needed)) remain open for grilling. See
+_All decisions settled 2026-12-13 (`STY-170` `D2`–`D22`); `STY-170` is `Proposed`. See
 [Outcome](#outcome)._
 
-- **Journey 1 — `RoadmapsPage` (revised Design `1C`, `D4`, `D5`, `D7`, `D8`)**: API mode
-  retitles the page `"Roadmaps"` (Sheets keeps `"Your roadmaps"`), moves `+ Add a roadmap`
-  and `Refresh` right-aligned onto the heading row on desktop, and places a compact
-  `size="sm"` (`32px`) joined `All roadmaps (N)` | `Assigned to you (n)` view switch
-  underneath (extracting a shared segmented switch from `ItemsViewSwitch`, transient per
-  visit, opening on `All roadmaps` with quiet green `Assigned to you` tags). API-mode
-  `RoadmapCard` footers replace `Public product lead: …` with `Assigned leads: …` for
-  every role via `useRoadmapAssignments` + `useRoadmapLeads` reconciliation and a
-  `RoadmapsErrorState` warning alert on failure (`Public product lead` stays on `Roadmap
-detail` and in Sheets mode).
-- **Journey 2 — `AccountPage` (Design `2C`, `D6`, `D9`)**: promotes `Profile and
-organisation` to a full-width top card placing `Assigned roadmaps` (read-only links
-  without `Not published` tags + recourse hint, Product Leads only) beside `Role`, with
-  `Sign-in methods` beside `Sessions` below (`2C2`/`2C3` show multi-tenant stacking for
-  `EPC-030`, which will add per-tenant reads and heading hierarchy per org).
-- **Untouched (`D2`, `D5`, `D6`)**: `NavigationSidebar` / `NavigationDrawer`, Google
-  Sheets mode, assignment write flows (`STY-168`, `STY-169`), and the public site.
+- **Journey 1 — `RoadmapsPage` (revised Design `1C`, `D4`, `D5`, `D7`, `D8`, `D10`–`D13`,
+  `D16`–`D21`)**: API mode retitles the page `"Roadmaps"` (Sheets keeps `"Your roadmaps"`),
+  right-aligns `+ Add a roadmap` and `Refresh` on the heading row on desktop in both modes,
+  and aligns `roadmaps.loadFailed` / `refreshFailed` to `"the roadmaps"` in both modes. For
+  Product Leads (`roadmaps:edit` without `roadmaps:edit-any`), a compact `size="sm"`
+  (`32px`) joined `All roadmaps (N)` | `Assigned to you (n)` switch (extracted
+  `SegmentedSwitch<T>`) sits beneath, opening on `All roadmaps` (persisting across in-app
+  navigation in an in-memory provider beside `NavigationSearchProvider`), with quiet green
+  `Assigned to you` tags in `All`, a flat alphabetical `Assigned to you` view with inline
+  family (updating `docs/GLOSSARY.md` _Roadmap list_), strict `Roadmap.canEdit` filtering,
+  and `Assigned to you (0)` leading to a calm empty panel. API-mode `RoadmapCard` footers
+  replace `Public product lead: …` with `Assigned leads: …` (capped at 2 names in API
+  order, inline `aria-hidden` `Skeleton` while loading/reconciling) for every role via one
+  list-level bidirectional reconciliation hook and single-alert `RoadmapsErrorState`.
+- **Journey 2 — `AccountPage` (Design `2C`, `D6`, `D9`, `D13`–`D15`, `D22`)**: unified `2C`
+  grid across all roles — full-width `Profile and organisation` over `Sign-in methods`
+  beside `Sessions`. Product Leads see `Assigned roadmaps (n)` beside `Role` as plain
+  underlined links (no swatches, no `Not published` / `Unpublished changes` tags), capped
+  at 3 via a `RoadmapLinkList` shared with `Members`, split `>=1` / `0`-assigned recourse
+  hints, and `RoadmapsErrorState` (`titleAs="div"` on initial failure); Admins and Viewers
+  omit the right-hand column. `EPC-030` adds multi-tenant reads and per-org headings later.
+- **Untouched (`D2`, `D6`)**: `NavigationSidebar` / `NavigationDrawer`, assignment writes
+  (`STY-168`, `STY-169`), Google Sheets assignment UI, and the public site.
 
 ## Readers and where they are
 
@@ -128,12 +133,13 @@ holds is visible to another, `ADR-015`):
   senior lead or delivery manager who lands on the same Roadmap list (T1, T2) and can edit
   every roadmap via `roadmaps:edit-any`. Informed `D3` (resolved by `D8`, Option 2b):
   seeing who is assigned before stepping in on a roadmap (T4) is now surfaced directly on
-  API-mode `RoadmapCard` footers in place of `Public product lead`. `AccountPage` stays
-  unchanged for Admins (`D6`).
+  API-mode `RoadmapCard` footers in place of `Public product lead`. On `AccountPage`,
+  Admins share `2C`'s unified card grid (`D15`) with no `Assigned roadmaps` column (`D6`).
 - **Viewer** ([viewer.md](../backlog/personas/viewer.md)): visits occasionally on desktop
   or phone to review drafts and check who leads a product (V1, V2), expecting calm
   read-only screens with no disabled clutter (V3). Informed `D3` (resolved by `D8`) on
-  `RoadmapsPage`; `AccountPage` stays unchanged for Viewers (`D6`).
+  `RoadmapsPage`; on `AccountPage`, Viewers share `2C`'s unified card grid (`D15`) with no
+  `Assigned roadmaps` column (`D6`).
 
 Every screen holds English and Welsh copy (`ADR-008`), keeping `Mapiau Trywydd` on one
 line at 375px (`1C6M`, `2C4M`).
@@ -163,8 +169,10 @@ Admin T1, T2, T4; Viewer V1, V2, V3.
 - **Multi-tenant organisation switcher, `/` picker & multi-tenant `/account` fetches
   (`EPC-030`)**: separate epic (`AccountPage` designs only preserve structural layout
   headroom; cross-tenant reads arrive with `EPC-030`).
-- **Google Sheets mode** and **public site (`apps/public-site/`)**: untouched (Sheets mode
-  keeps `"Your roadmaps"` per `D5`).
+- **Google Sheets mode assignment UI** and **public site (`apps/public-site/`)**: untouched
+  (Sheets mode adopts the shared right-aligned desktop header layout per `D20` and `"the
+roadmaps"` failure copy per `D21`, while keeping `"Your roadmaps"` per `D5`, `Public
+product lead: …` per `D8`, and zero assignment UI per `D19`).
 
 ## What every design shares
 
@@ -201,11 +209,12 @@ Editor` on desktop, icon-only controls beside one-line `Roadmaps` / `Mapiau Tryw
   sentence unless added through `copywriter`). `1C5` (assignments read beside loaded
   roadmaps) uses `variant="alert"` with `subject="assignments"` (`warning` tone). `2B3` /
   `2C3` (initial `/account` load with nothing cached) use `variant="panel"` (`destructive`
-  tone, extending `titleAs` to `"h3" | "h4"` — `"h4"` under `2C`'s `<h3>` `Assigned
-roadmaps` heading as drawn in `2C3`, `"h3"` only in `2B` — and deciding at build time
-  whether to reuse `roadmaps.loadFailed` or add an assigned-roadmaps `LoadSubject`). When
-  a background refetch fails while cached roadmaps exist, `AccountPage` uses
-  `variant="alert"` (`warning` tone, `roadmaps.refreshFailed`) above the cached roadmaps.
+  tone, adding `"div"` to `RoadmapsErrorState`'s `titleAs` so the panel title stays compact
+  beneath `2C`'s `<h3>` `Assigned roadmaps` heading without triggering `AlertTitle`'s
+  `text-heading-m` heading scale, `STY-170` `D22`, and reusing `"Couldn't load the assigned
+roadmaps"` / a copywriter-approved Account key, `D21`). When a background refetch fails
+  while cached roadmaps exist, `AccountPage` uses `variant="alert"` (`warning` tone,
+  `roadmaps.refreshFailed`) above the cached roadmaps.
 - **No writes & transient list filtering (`D4`, `D6`)**: `STY-170` changes no stored data
   and publishes nothing. Any `RoadmapsPage` filter resets on full reload (no URL parameter
   or `localStorage`), and `RoadmapsPage` opens showing all roadmaps (or assigned-first
@@ -249,8 +258,8 @@ Google Sheets mode).
 Carys Evans or Nia Williams opens `/account` from the header `AccountMenu` inside the
 authenticated workspace shell to check their role and which roadmaps they are currently
 assigned to (`D6`), and to see where to add a co-lead, unassign themselves or ask an
-admin to change assignments. Admins (Gareth Davies) and Viewers (Huw Owen) keep today's
-shipped `AccountPage` unchanged (`D6`). In today's single-tenant UI, all three designs
+admin to change assignments. Admins (Gareth Davies) and Viewers (Huw Owen) share `2C`'s
+unified card grid (`D15`) with the `Assigned roadmaps` column omitted (`D6`). In today's single-tenant UI, all three designs
 read `Roadmap.canEdit` from the active workspace's already-mounted `useRoadmaps()` query
 (`RootLayout` sets `RoadmapScopeContext` from `useWorkspaceTenant()`, falling back to
 `memberships[0]` on `/account`) — requiring no extra API call today, while noting below
@@ -262,35 +271,36 @@ what `EPC-030` will need once a person leads roadmaps in multiple organisations.
 | B. Dedicated full-width `Assigned roadmaps` card (`2B1`–`2B3`)                    | Keeps the top 2-column row (`Profile and organisation` \| `Sign-in methods`) balanced exactly as shipped, and inserts a full-width (`md:col-span-2`) `Assigned roadmaps (3)` card above `Sessions` (`2B1`) with an active-organisation subtitle, 2-column compact linked rows (swatch, title link, family, `Unpublished changes`), and the recourse hint. Omitted for Admins/Viewers. Shows Nia empty (`2B2`) and fresh-tab initial-load failure (`2B3`).                                                                                                                                                                                                                                                                                                                                  | Balanced top row on desktop; generous width for 2-column linked rows (no 3-item cap needed for typical lead counts); clean drop-in card that omits for Admins/Viewers and isolates a failed roadmaps read (`2B3`) without altering the Profile card.                                                                                                                                                                                                                                                                                     | Decouples assigned roadmaps from the organisation membership card above it — once `EPC-030` adds multi-tenant memberships, organisations either repeat across two separate cards or need a layout rework. Slightly heavier card chrome on a calm settings page (bordered rows inside a bordered card, `2B1`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | **C. Full-width `Profile and organisation` card (`EPC-030`-first) (`2C1`–`2C4`)** | Promotes `Profile and organisation` to a full-width top card with a two-column inner split for each membership (left: organisation name + calm `Current` badge when 2+ tenants, `Role` and summary; right: `Assigned roadmaps (n)` swatch + underlined links with no `Not published` tag [`D9`], capped at 3 per org, omitted cleanly for Admin/Viewer memberships), placing `Sign-in methods` and `Sessions` side by side below (`2C1`). When 2+ memberships exist, the card label pluralises to `Profile and organisations` and a single shared recourse note sits at the foot of the card (`2C2` shows Carys as Product lead in 2 tenants; `2C3` shows 3 tenants with a 5-roadmap cap, an isolated per-tenant error panel, and a Viewer row). `2C4` verifies Welsh at 1280px and 375px. | Best visual balance above the fold on 1280px desktop (`Sign-in methods` and `Sessions` stay evenly paired below regardless of tenant count); binds each organisation's role and its assigned roadmaps directly together; scales cleanly to 2–3+ tenants including multiple Product Lead memberships (`2C2`) and mixed roles with per-tenant error isolation (`2C3`) without reflowing other cards; clicking any roadmap link routes directly to `/#/$tenantSlug/roadmaps/$id`; clean single-column stack on 375px phone (`2C1M`–`2C4M`). | Slightly reorders the existing `AccountPage` grid compared with `STY-109` (puts `Sign-in methods` and `Sessions` side by side instead of full-width `Sessions`). **Multi-tenant data & heading cost deferred to `EPC-030`**: today's `useRoadmaps()` only fetches the single active workspace tenant (`memberships[0]` on `/account`), so `EPC-030` will issue one tenant-scoped `GET /api/v1/tenants/{tenantSlug}/roadmaps` per Product Lead membership (skipping Admin/Viewer orgs), each with its own loading skeleton and isolated error panel (`2C3`), and should promote each organisation name to an `<h3>` heading (nesting `Assigned roadmaps` beneath it or naming it per org) so screen-reader heading navigation distinguishes repeated `Assigned roadmaps` blocks across tenants. |
 
-**Settled direction (owner, 2026-12-13, `STY-170` `D9`)**: **Design `2C` (Full-width
-`Profile and organisation` card) without `Not published` tags on roadmap links** — keeping
-`STY-109`'s 3-card layout untouched for Admins and Viewers until `EPC-030` introduces
-multiple memberships (Decision #10), and reusing `RoadmapsErrorState` (`variant="panel"`
-on an initial-load failure as illustrated in `2B3` / `2C3`, and `variant="alert"` above
+**Settled direction (owner, 2026-12-13, `STY-170` `D9`, `D14`, `D15`, `D22`)**: **Design
+`2C` (Full-width `Profile and organisation` card) across all roles, with plain underlined
+links capped at 3 (no swatches, no `Not published` tags)** — omitting the right-hand
+`Assigned roadmaps` column for Admins and Viewers (`D6`, `D15`), extracting a shared
+`RoadmapLinkList` with `Members` (`D14`), and reusing `RoadmapsErrorState`
+(`variant="panel"`, `titleAs="div"` on an initial-load failure, and `variant="alert"` above
 cached roadmaps on a failed background refetch) inside the right-hand roadmaps column if
 `useRoadmaps()` fails on `/account`. `2C2` and `2C3` show how multi-tenant memberships
 stack inside the same top card once `EPC-030` lands.
 
 ## Decisions needed
 
-Rows 1–3 are settled (`STY-170` `D7`–`D9`); rows 4–12 mirror `STY-170` `Q1`–`Q9` for
-grilling before acceptance scenarios are written and `STY-170` moves from `Needs grilling`
-to `Proposed`.
+All rows below are settled in `STY-170` (`D7`–`D17`, with `D18`–`D22` settling loading,
+permission gating, Sheets-mode header/copy alignment and error-title details on
+2026-12-13).
 
-| #   | Decision                                                                                                                              | Options                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | **Journey 1 — `RoadmapsPage` interaction model** (`STY-170` `D4`, **settled `D7`**)                                                   | **(a) `1C` revised — Right-aligned `+ Add a roadmap` + `Refresh` on heading row + compact `size="sm"` joined view switch (`All roadmaps (N)` \| `Assigned to you (n)`) below + quiet `Assigned to you` card tag in `All` (settled `D7`, 2026-12-13)**; (b) `1B` — Split overview (`Assigned to you` pinned above `Other roadmaps`); (c) `1A` — Inline card tag + toolbar toggle                                                                          |
-| 2   | **`RoadmapsPage` card assigned-lead visibility (`STY-170` `D3`, settled `D8`)**                                                       | **(a) Option 2b replacing `Public product lead` on API-mode cards — Show `Assigned leads: …` on every `RoadmapCard` for all roles via `useRoadmapAssignments` (with `useRoadmapLeads` reconciliation and `RoadmapsErrorState` warning alert on failure), dropping `Public product lead` from API-mode cards while keeping it on `Roadmap detail` and in Google Sheets mode (settled `D8`, 2026-12-13)**; (b) Option 2a — Self-only via `Roadmap.canEdit` |
-| 3   | **Journey 2 — `AccountPage` layout & `EPC-030` headroom** (`STY-170` `D6`, **settled `D9`**)                                          | **(a) `2C` — Full-width `Profile and organisation` card (role beside `Assigned roadmaps`, no `Not published` tags, scaling across 2–3+ tenants in `2C2`/`2C3`) over `Sign-in methods` \| `Sessions`, noting `EPC-030` will add per-tenant reads (settled `D9`, 2026-12-13)**; (b) `2B` — Dedicated full-width `Assigned roadmaps` card; (c) `2A` — Inline inside existing left `Profile and organisation` card                                           |
-| 4   | **Grouping in `Assigned to you` view (`1B` / `1C` departure from `docs/GLOSSARY.md` _Roadmap list_)**                                 | **(a) Flat alphabetical title order with inline family name (`1B1`, `1C2`), updating `docs/GLOSSARY.md` _Roadmap list_ to note the assigned-only view (recommended)**; (b) Keep family headings even in the filtered/split assigned view (as in `1A2`, no glossary change)                                                                                                                                                                               |
-| 5   | **Returning to `RoadmapsPage` within the same tab (`STY-170` `D4` "per visit" scope)**                                                | **(a) Keep the selected view in in-memory tab state across in-app navigation (e.g. opening a roadmap and going Back), resetting on full reload, sign-out, or tenant change (keyed by active tenant slug beside `NavigationSearchProvider`) (recommended)**; (b) Reset to `All roadmaps` every time `RoadmapsPage` unmounts and remounts                                                                                                                  |
-| 6   | **Zero-assigned Product Lead behaviour on `RoadmapsPage`** (`STY-170` `Q3`, `1C3`)                                                    | **(a) Keep `Assigned to you (0)` in the view switch leading to a calm empty box with `Show all roadmaps` (`1C3`) (recommended)**; (b) Hide the view switch when assigned count is `0` and show only a calm summary clause                                                                                                                                                                                                                                |
-| 7   | **Zero-assigned empty state & recourse hint on `AccountPage`** (`STY-170` `Q4`, `D6`, `2A2`)                                          | **(a) Show `"No roadmaps assigned to you yet"` + one-sentence recourse hint (recommended)**; (b) Reuse shipped `members.assignedRoadmaps.notLeading` (`"Not leading any roadmaps yet"`) + recourse hint                                                                                                                                                                                                                                                  |
-| 8   | **Self-cue & empty wording on `RoadmapsPage`** (`STY-170` `Q5`, `GLOSSARY.md` _Assignment_ / _Assigned lead_)                         | **(a) Consistent `"assigned"` wording — `"Assigned to you"`, `"No roadmaps assigned to you yet"` — aligning with `Assigned leads` and `Assigned roadmaps` (recommended)**; (b) `"You lead this"` / shipped `"Not leading any roadmaps yet"`                                                                                                                                                                                                              |
-| 9   | **Link styling & truncation cap on `AccountPage` (`STY-170` `Q6`, `D9` drops `Not published` tags; `2C3` vs `AssignedRoadmapsCell`)** | **(a) Family colour swatch + underlined title link, capped at 3 per organisation with `Show all N` (recommended)**; (b) Plain underlined links only, capped at 3 (matching `Members`, no swatch); (c) Uncapped list with family colour swatch + underlined title link                                                                                                                                                                                    |
-| 10  | **Layout for Admins and Viewers on `AccountPage` under `2C`** (`STY-170` `Q7`, `D6`, `D9`)                                            | **(a) Keep `STY-109`'s 3-card layout unchanged for Admins and Viewers until `EPC-030` (recommended)**; (b) Use `2C`'s full-width top card (without the right-hand roadmaps column) for all roles so every user sees one consistent Account grid                                                                                                                                                                                                          |
-| 11  | **Mid-edit access loss (`STY-181`) while `RoadmapsPage` is narrowed to `Assigned to you`** (`STY-170` `Q8`)                           | **(a) Filter strictly by `Roadmap.canEdit` — a roadmap whose edit access was just lost drops out of `Assigned to you` while staying visible in `All roadmaps` and in the sidebar's unpublished-changes count so the lead can open it and discard (recommended)**; (b) Keep roadmaps with local pending edits in `Assigned to you` with a quiet cue                                                                                                       |
-| 12  | **Max names on `RoadmapCard`'s `Assigned leads` line** (`STY-170` `Q9`, `D8`; `STY-168` D9 `formatNameList`)                          | **(a) Cap at 2 names (`"Carys Evans, Rhys Pritchard and 2 others"` for 4 leads), keeping card footers compact on 375px phone (recommended)**; (b) Cap at 3 names (matching `Roadmap detail`)                                                                                                                                                                                                                                                             |
+| #   | Decision                                                                                                                               | Options                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | **Journey 1 — `RoadmapsPage` interaction model** (`STY-170` `D4`, **settled `D7`**)                                                    | **(a) `1C` revised — Right-aligned `+ Add a roadmap` + `Refresh` on heading row + compact `size="sm"` joined view switch (`All roadmaps (N)` \| `Assigned to you (n)`) below + quiet `Assigned to you` card tag in `All` (settled `D7`, 2026-12-13)**; (b) `1B` — Split overview (`Assigned to you` pinned above `Other roadmaps`); (c) `1A` — Inline card tag + toolbar toggle                                                                          |
+| 2   | **`RoadmapsPage` card assigned-lead visibility (`STY-170` `D3`, settled `D8`)**                                                        | **(a) Option 2b replacing `Public product lead` on API-mode cards — Show `Assigned leads: …` on every `RoadmapCard` for all roles via `useRoadmapAssignments` (with `useRoadmapLeads` reconciliation and `RoadmapsErrorState` warning alert on failure), dropping `Public product lead` from API-mode cards while keeping it on `Roadmap detail` and in Google Sheets mode (settled `D8`, 2026-12-13)**; (b) Option 2a — Self-only via `Roadmap.canEdit` |
+| 3   | **Journey 2 — `AccountPage` layout & `EPC-030` headroom** (`STY-170` `D6`, **settled `D9`**)                                           | **(a) `2C` — Full-width `Profile and organisation` card (role beside `Assigned roadmaps`, no `Not published` tags, scaling across 2–3+ tenants in `2C2`/`2C3`) over `Sign-in methods` \| `Sessions`, noting `EPC-030` will add per-tenant reads (settled `D9`, 2026-12-13)**; (b) `2B` — Dedicated full-width `Assigned roadmaps` card; (c) `2A` — Inline inside existing left `Profile and organisation` card                                           |
+| 4   | **Grouping in `Assigned to you` view (`1B` / `1C` departure from `docs/GLOSSARY.md` _Roadmap list_, settled `D10`)**                   | **(a) Flat alphabetical title order with inline family name (`1B1`, `1C2`), updating `docs/GLOSSARY.md` _Roadmap list_ to note the assigned-only view (settled `D10`, 2026-12-13)**; (b) Keep family headings even in the filtered/split assigned view (as in `1A2`, no glossary change)                                                                                                                                                                 |
+| 5   | **Returning to `RoadmapsPage` within the same tab (`STY-170` `D4` "per visit" scope, settled `D11`)**                                  | **(a) Keep the selected view in an in-memory provider beside `NavigationSearchProvider` across in-app navigation, resetting on full reload, sign-out, person/tenant change or switch loss (settled `D11`, 2026-12-13)**; (b) Reset to `All roadmaps` every time `RoadmapsPage` unmounts and remounts                                                                                                                                                     |
+| 6   | **Zero-assigned Product Lead behaviour on `RoadmapsPage`** (`STY-170` `D12`, `1C3`)                                                    | **(a) Keep `Assigned to you (0)` in the view switch leading to a calm empty box with `Show all roadmaps` (`1C3`) (settled `D12`, 2026-12-13)**; (b) Hide the view switch when assigned count is `0` and show only a calm summary clause                                                                                                                                                                                                                  |
+| 7   | **Zero-assigned empty state & recourse hint on `AccountPage`** (`STY-170` `D6`, `D13`, `2A2`)                                          | **(a) Show `"No roadmaps assigned to you yet"` + distinct 0-assigned recourse hint (settled `D13`, 2026-12-13)**; (b) Reuse shipped `members.assignedRoadmaps.notLeading` (`"Not leading any roadmaps yet"`) + recourse hint                                                                                                                                                                                                                             |
+| 8   | **Self-cue & empty wording on `RoadmapsPage`** (`STY-170` `D13`, `GLOSSARY.md` _Assignment_ / _Assigned lead_)                         | **(a) Consistent `"assigned"` wording — `"Assigned to you"`, `"No roadmaps assigned to you yet"` — aligning with `Assigned leads` and `Assigned roadmaps` (settled `D13`, 2026-12-13)**; (b) `"You lead this"` / shipped `"Not leading any roadmaps yet"`                                                                                                                                                                                                |
+| 9   | **Link styling & truncation cap on `AccountPage` (`STY-170` `D14`, `D9` drops `Not published` tags; `2C3` vs `AssignedRoadmapsCell`)** | (a) Family colour swatch + underlined title link, capped at 3 per organisation with `Show all N`; **(b) Plain underlined links only, capped at 3 via shared `RoadmapLinkList` matching `Members` (no swatch; settled `D14`, 2026-12-13)**; (c) Uncapped list with family colour swatch + underlined title link                                                                                                                                           |
+| 10  | **Layout for Admins and Viewers on `AccountPage` under `2C`** (`STY-170` `D6`, `D9`, `D15`)                                            | (a) Keep `STY-109`'s 3-card layout unchanged for Admins and Viewers until `EPC-030`; **(b) Use `2C`'s unified full-width top card (without the right-hand roadmaps column) over `Sign-in methods` \| `Sessions` for all roles (settled `D15`, 2026-12-13)**                                                                                                                                                                                              |
+| 11  | **Mid-edit access loss (`STY-181`) while `RoadmapsPage` is narrowed to `Assigned to you`** (`STY-170` `D16`)                           | **(a) Filter strictly by `Roadmap.canEdit` — a roadmap whose edit access was just lost drops out of `Assigned to you` while staying visible in `All roadmaps` and in the sidebar's unpublished-changes count so the lead can open it and discard (settled `D16`, 2026-12-13)**; (b) Keep roadmaps with local pending edits in `Assigned to you` with a quiet cue                                                                                         |
+| 12  | **Max names on `RoadmapCard`'s `Assigned leads` line** (`STY-170` `D8`, `D17`; `STY-168` D9 `formatNameList`)                          | **(a) Cap at 2 names in API alphabetical order (`"Carys Evans, Rhys Pritchard and 2 others"` for 4 leads), keeping card footers compact on 375px phone (settled `D17`, 2026-12-13)**; (b) Cap at 3 names (matching `Roadmap detail`)                                                                                                                                                                                                                     |
 
 ## Not yet drawn
 
@@ -299,11 +309,12 @@ to `Proposed`.
   verified with light and dark captures during `STY-170` delivery (`screenshots.md`).
 - **Loading skeletons on `RoadmapsPage` and `AccountPage`**: `RoadmapsPage` reuses
   shipped `RoadmapGridSkeleton` (hiding the view switch/filter until the roadmaps list
-  loads); while `useRoadmapAssignments` (`D8`) is in flight after roadmaps load, each
-  `RoadmapCard` footer either omits `Assigned leads` or renders a single inline `Skeleton`
-  (never claiming `None`, settled during grilling). `AccountPage`'s `Assigned roadmaps`
-  area renders a single `Skeleton` placeholder plus screen-reader loading text matching
-  `Members`' `AssignedRoadmapsCell`.
+  loads); while `useRoadmapAssignments` (`D8`) is in flight after roadmaps load (or while
+  reconciling a disagreeing card), each affected `RoadmapCard` footer renders a single
+  inline `aria-hidden` `Skeleton` (no per-card `role="status"`, omitted from
+  `aria-describedby`, never claiming `None`, settled `D18`). `AccountPage`'s `Assigned
+roadmaps` area renders a single `Skeleton` placeholder plus screen-reader loading text
+  matching `Members`' `AssignedRoadmapsCell`.
 - **Cached-list refetch error on `AccountPage`**: `2B3` / `2C3` show initial-load failures
   with nothing cached. When `useRoadmaps()` already holds cached roadmaps in the tab and a
   background refetch fails, TanStack Query keeps the cached list — so the sidebar and
@@ -311,39 +322,43 @@ to `Proposed`.
   (`variant="alert"`), matching `RoadmapsPage`.
 - **Non-network error kinds (`RoadmapsErrorState`)**: `1C5`, `2B3` and `2C3` depict
   `network` (`WifiOffIcon`); delivery reuses `RoadmapsErrorState` (`variant="alert"` with
-  `subject="assignments"` for `1C5`, `variant="panel"` with `titleAs="h4"` inside `2C` for
-  initial-load failure, and `variant="alert"` above cached roadmaps) and
+  `subject="assignments"` for `1C5`, `variant="panel"` with `titleAs="div"` inside `2C`
+  for initial-load failure per `D22`, and `variant="alert"` above cached roadmaps) and
   `useFailureMessages()`, so `forbidden`, `rate-limited`, `invalid-data` and other
   `AppErrorKind` values render their own shipped icon, copy and Retry rule.
 - **Expired-session states**: `AccountPage` already renders `AccountExpired` (`STY-109`)
   whenever `state.status === "expired"`; `RoadmapsPage` already keeps cached roadmaps (and
   their cached `canEdit` flags) visible under the `Reconnect` prompt.
 - **`RoadmapsPage` roadmaps-list error and zero-roadmaps empty states**: reuse shipped
-  `RoadmapsErrorState` and `RoadmapsEmptyState` unchanged (no view switch/filter shown when
-  the tenant has 0 roadmaps or when `useRoadmaps()` fails with no cached data).
+  `RoadmapsErrorState` (with `D21`'s `"the roadmaps"` titles) and `RoadmapsEmptyState`,
+  showing no view switch or filter when the tenant has 0 roadmaps or when `useRoadmaps()`
+  fails with no cached data.
 - **Zero-membership `/account` screen**: continues rendering inside `HeaderOnlyShell` with
   `"You aren't a member of an organisation yet."` and no assigned-roadmaps block.
 - **Expanded `Show fewer` state in `2A3` / `2C` (`> 3` assigned roadmaps)**: mirrors
-  `Members`' `AssignedRoadmapsCell` (`Show all N` / `Show fewer` with accessible names
-  per WCAG 2.5.3).
+  `Members`' `AssignedRoadmapsCell` via shared `RoadmapLinkList` (`D14`, plain underlined
+  links without swatches; `Show all N` / `Show fewer` with Account-specific accessible
+  names per WCAG 2.5.3).
 - **`2A` / `2C` failed roadmaps read state**: reuses `RoadmapsErrorState`
-  (`variant="panel"` with `titleAs="h4"` on an initial-load failure as illustrated in
-  `2C3`, and `variant="alert"` above cached roadmaps on a failed background refetch)
-  inside the inline / right-hand roadmaps block.
+  (`variant="panel"` with `titleAs="div"` on an initial-load failure per `D22`, and
+  `variant="alert"` above cached roadmaps on a failed background refetch) inside the
+  right-hand roadmaps block.
 - **Welsh review of draft strings**: new `STY-170` English and Welsh keys go through
   `copywriter` and full `cy.ts` catalogue parity (all six Welsh CLDR plural forms for
   every count) at build time, with human Welsh review before launch per `ADR-008`.
 
 ## What does not change
 
-- **Google Sheets mode (`VITE_DATA_SOURCE=sheets` or unset)**: `RoadmapsPage` keeps its
-  `"Your roadmaps"` heading (`D5`), shows no assigned-roadmaps badge, filter, view switch
-  or split, and has no `/account` page.
+- **Google Sheets mode assignment UI (`VITE_DATA_SOURCE=sheets` or unset)**: `RoadmapsPage`
+  adopts the shared right-aligned desktop header layout (`D20`) and `"the roadmaps"`
+  failure copy (`D21`), while keeping its `"Your roadmaps"` heading (`D5`), `Public product
+lead: …` on cards (`D8`), zero assigned-roadmaps badge/view switch (`D19`), and no
+  `/account` page.
 - **Navigation sidebar and phone drawer (`NavigationSidebar`, `NavigationDrawer`)**:
   unchanged (`D2`) — search, collapsible families, `Close all`, draggable width, 64px
   rail and unpublished-changes narrowing stay as shipped.
-- **Admin and Viewer `AccountPage` (`D6`)**: no assigned-roadmaps block is shown to
-  Admins (`roadmaps:edit-any`) or Viewers (no `roadmaps:edit`).
+- **Admin and Viewer `AccountPage` assigned-roadmaps section (`D6`, `D15`)**: Admins and
+  Viewers share `2C`'s unified card grid (`D15`) with no `Assigned roadmaps` column (`D6`).
 - **Assignment management flows (`STY-168`, `STY-169`)**: adding co-leads, self-unassigning
   and Admin assignment checklists stay on `Roadmap detail` and `Members` — `STY-170` adds
   no writes.
@@ -351,18 +366,23 @@ to `Proposed`.
 
 ## Outcome
 
-Owner scope and design choices (`D2`–`D9`, 2026-12-13) are recorded in
-[STY-170](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-170-assigned-roadmaps-visibility-on-roadmap-list-and-account-page.md):
+All owner scope, design and grilling decisions (`D2`–`D22`, 2026-12-13) are recorded in
+[STY-170](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-170-assigned-roadmaps-visibility-on-roadmap-list-and-account-page.md),
+which is now `Proposed` with acceptance criteria `S1`–`S10`:
 
-- **Journey 1 (`D4`, `D5`, `D7`, `D8`)**: revised Design `1C` (right-aligned `+ Add a
-roadmap` + `Refresh` on the heading line, compact `size="sm"` joined view switch below,
-  quiet green `Assigned to you` tags in `All`, and `Assigned leads` replacing `Public
-product lead` on API-mode cards).
-- **Journey 2 (`D6`, `D9`)**: Design `2C` (full-width `Profile and organisation` card
-  without `Not published` tags on roadmap links; multi-tenant per-org reads and org
-  heading hierarchy deferred to `EPC-030`).
-- **Remaining open questions**: rows 4–12 above are mirrored as `STY-170` `Q1`–`Q9` for
-  grilling before `STY-170` moves to `Proposed`.
+- **Journey 1 (`D4`, `D5`, `D7`, `D8`, `D10`–`D13`, `D16`–`D21`)**: revised Design `1C`
+  (right-aligned `+ Add a roadmap` + `Refresh` on the heading line in both modes, `"the
+roadmaps"` failure copy in both modes, compact `size="sm"` joined view switch for Product
+  Leads persisting across in-app navigation, flat alphabetical `Assigned to you` view with
+  inline family updating `docs/GLOSSARY.md`, `Assigned to you (0)` calm empty box, strict
+  `canEdit` filtering, quiet green `Assigned to you` tags in `All`, and `Assigned leads`
+  capped at 2 names replacing `Public product lead` on API-mode cards with inline skeleton
+  loading and bidirectional reconciliation).
+- **Journey 2 (`D6`, `D9`, `D13`–`D15`, `D22`)**: Design `2C` unified across all roles
+  (full-width `Profile and organisation` card over `Sign-in methods` | `Sessions`, plain
+  underlined links capped at 3 via shared `RoadmapLinkList` with no swatches or `Not
+published` tags, split `>=1` / `0`-assigned recourse hints, `titleAs="div"` error panels;
+  multi-tenant per-org reads and org heading hierarchy deferred to `EPC-030`).
 
 ## Related
 

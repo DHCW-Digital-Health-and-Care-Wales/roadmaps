@@ -1,8 +1,10 @@
 import { Link } from "@tanstack/react-router"
+import { ChevronDownIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { textLinkClasses } from "@/components/layout/text-link-classes"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ContentText } from "@/features/roadmaps/components/content-text"
 import { useWorkspaceLinks } from "@/features/roadmaps/navigation/workspace-links"
@@ -63,7 +65,7 @@ export function AssignedRoadmapsCell({
       const shown = more && !expanded ? roadmaps.slice(0, SHOWN) : roadmaps
       return (
         // A title of one long word wraps rather than widen a phone card.
-        <div className="flex min-w-0 flex-col items-start gap-1.5 wrap-anywhere">
+        <div className="flex min-w-0 flex-col items-start gap-2.5 wrap-anywhere">
           <ul className="flex flex-col gap-1.5">
             {shown.map((roadmap) => (
               <li key={roadmap.id}>
@@ -77,9 +79,10 @@ export function AssignedRoadmapsCell({
             ))}
           </ul>
           {more && (
-            <button
+            <Button
               type="button"
-              className={cn(textLinkClasses, "cursor-pointer text-start")}
+              variant="subtle"
+              size="sm"
               aria-label={
                 expanded
                   ? t("members.assignedRoadmaps.showFewerNamed", { name })
@@ -95,7 +98,12 @@ export function AssignedRoadmapsCell({
                 : t("members.assignedRoadmaps.showAll", {
                     total: roadmaps.length,
                   })}
-            </button>
+              <ChevronDownIcon
+                data-icon="inline-end"
+                aria-hidden="true"
+                className={cn("transition-transform", expanded && "rotate-180")}
+              />
+            </Button>
           )}
         </div>
       )

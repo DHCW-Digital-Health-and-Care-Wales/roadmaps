@@ -254,6 +254,8 @@ describe("MembersPage's assigned roadmaps (STY-182)", () => {
       name: "Show all 5 roadmaps for Carys Evans",
     })
     expect(showAll).toHaveTextContent(/^Show all 5$/)
+    expect(showAll).toHaveAttribute("data-slot", "button")
+    expect(showAll.querySelector('svg[aria-hidden="true"]')).toBeInTheDocument()
     expect(showAll).not.toHaveAttribute("aria-expanded")
 
     await user.click(showAll)
@@ -269,6 +271,10 @@ describe("MembersPage's assigned roadmaps (STY-182)", () => {
       name: "Show fewer roadmaps for Carys Evans",
     })
     expect(showFewer).toHaveTextContent(/^Show fewer$/)
+    expect(showFewer).toHaveAttribute("data-slot", "button")
+    expect(
+      showFewer.querySelector('svg[aria-hidden="true"]'),
+    ).toBeInTheDocument()
     expect(showFewer).toHaveFocus()
 
     await user.click(showFewer)

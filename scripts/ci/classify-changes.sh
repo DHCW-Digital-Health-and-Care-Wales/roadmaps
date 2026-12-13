@@ -8,22 +8,21 @@
 # the Infrastructure job's checks of infra/ (STY-125 S2); ci.yml's changes job runs it.
 # With --all, every job runs (a push to main, a manual run). Otherwise it reads a pull
 # request's changed paths on stdin, one per line, and fails closed: a path it cannot place
-# in documentation, the agents' configuration and scripts, the root package's tests, the
-# dependency audit's accepted findings, a shared fixture whose readers it names, the
-# public site's category IDs (which the API's tests read too), one app's directory or the
-# API's generated package, which every app reads (STY-158 S4), runs every app's jobs, the
+# in documentation, the agents' configuration, the root package's tests, the dependency
+# audit's accepted findings, a shared fixture whose readers it names, the public site's
+# category IDs (which the API's tests read too), one app's directory or the API's
+# generated package, which every app reads (STY-158 S4), runs every app's jobs, the
 # root's configuration, the lockfile, the workflows and a directory under apps/ that is
 # no app included (STY-087 S5, STY-088 S4, STY-090 S10, STY-092 S8, STY-157 S7,
 # CHO-062, CHO-072). `image-deps` fails closed too:
-# it is false for the documentation, agents' configuration and scripts, root tests,
-# accepted findings and shared fixtures above, and for paths in an app's directory or
-# packages/api-types/ other than an image's Dockerfile, ignore file, manifest, lockfile or
-# Python version, so source an image copies leaves it false, the dependency audit's to
-# scan after merge; any other path, the default branch's included, sets it, and so
-# `full-stack`. `infra` is set by infra/, the hosting runbook and the default branch. Of
-# those, only each `dev` service's infra/envs/dev/containers/<service>.json also runs an
-# app's jobs: it sets `api`, and so `full-stack`, whose image job runs `dev`'s containers
-# (DEF-048, STY-159).
+# it is false for the documentation, agents' configuration, root tests, accepted findings
+# and shared fixtures above, and for paths in an app's directory or packages/api-types/
+# other than an image's Dockerfile, ignore file, manifest, lockfile or Python version, so
+# source an image copies leaves it false, the dependency audit's to scan after merge; any
+# other path, the default branch's included, sets it, and so `full-stack`. `infra` is set
+# by infra/, the hosting runbook and the default branch. Of those, only each `dev`
+# service's infra/envs/dev/containers/<service>.json also runs an app's jobs: it sets
+# `api`, and so `full-stack`, whose image job runs `dev`'s containers (DEF-048, STY-159).
 set -euo pipefail
 
 if [ "${1:-}" = "--all" ]; then
@@ -52,10 +51,10 @@ while IFS= read -r path || [ -n "$path" ]; do
     # The infrastructure and its runbook, which the identifier check also reads.
     infra/* | docs/operations/google-cloud-hosting.md) infra=true ;;
     "" | docs/* | *.md) ;;
-    # The skills, the Claude configuration, the agents' scripts and the root package's
-    # tests: no app or image reads them, and the Repository job, which runs on every pull
-    # request, holds what checks them (CHO-062, CHO-072, CHO-103's retrospective).
-    .agents/* | .claude/* | scripts/agent/* | build/*) ;;
+    # The skills, the Claude configuration and the root package's tests: no app reads
+    # them, and the Repository job, which runs on every pull request, holds what checks
+    # them (CHO-062, CHO-072).
+    .agents/* | .claude/* | build/*) ;;
     # The dependency audit's accepted findings: only dependency-audit.yml reads them.
     osv-scanner.toml) ;;
     # The cases both the editor's tests and the API's hold: the roadmap merge's and short

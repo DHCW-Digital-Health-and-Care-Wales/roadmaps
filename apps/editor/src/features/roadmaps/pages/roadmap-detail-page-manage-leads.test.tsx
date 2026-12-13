@@ -314,10 +314,7 @@ describe("An Admin managing a roadmap's leads", () => {
     })
     await main().findByText("Couldn't load the assigned leads")
 
-    await user.click(main().getByRole("button", { name: "More" }))
-    await user.click(
-      await screen.findByRole("menuitem", { name: /^Assigned leads/ }),
-    )
+    await chooseFromMore(user, /^Assigned leads/)
     const panel = await screen.findByRole("dialog", { name: "Assigned leads" })
 
     expect(

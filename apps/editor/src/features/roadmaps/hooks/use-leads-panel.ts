@@ -2,11 +2,10 @@ import { useRef, useState } from "react"
 
 /**
  * Whether the `Assigned leads` panel is open, and where focus goes as it closes: to More,
- * which opened it, or nowhere when it hands over to the
- * roadmap dialog, which returns focus there itself (D10), or to the notice that the
- * person left (D7). It closes, and stays closed,
- * once the person may no longer manage the leads, as when the API stops telling them who
- * may be assigned (D9).
+ * which opened it, or nowhere when it hands over to the roadmap dialog, which returns
+ * focus there itself (D10), or to the notice that the person left (D7). It closes, and
+ * stays closed, once the person may no longer manage the leads, as when the API stops
+ * telling them who may be assigned (D9).
  */
 export function useLeadsPanel(canManageLeads: boolean) {
   const [open, setOpen] = useState(false)

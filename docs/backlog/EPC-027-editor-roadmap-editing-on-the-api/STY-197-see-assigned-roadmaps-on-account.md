@@ -81,13 +81,13 @@ and Admin/Viewer Account layouts.
   Record S9 evidence for this delivery's Account states here. `STY-170` keeps the
   combined S9 checks. All other D-numbers refer to that record, including D2, D6,
   D9, D13–D16 and D21–D22. `STY-196` owns the shared roadmaps failure wording.
-- **D2** (owner, 2026-12-13, amends S6 and `STY-170` D13): the inline `Manage leads`
-  button has been removed from roadmap detail pages (`AssignedLeads`); managing a
-  roadmap's leads is reached from the header's `More` menu (`Assigned leads`) instead.
-  In S6, the recourse hint for 1 or more assigned roadmaps points Product Leads to
-  opening a roadmap and choosing `Assigned leads` from its `More` menu (or asking an
-  admin), while the 0-assigned recourse hint keeps its distinct wording without naming
-  `More` or `Assigned leads`.
+- **D24** (owner, 2026-12-13, amends S6): S6's 1-or-more recourse hint directs Product
+  Leads to a roadmap's `More` menu (`Assigned leads`) rather than the removed `Manage
+leads` button, and the 0-assigned hint still avoids naming that menu item; see
+  [STY-170](STY-170-assigned-roadmaps-visibility-on-roadmap-list-and-account-page.md#decisions)
+  D24 and
+  [STY-168](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-168-editor-roadmap-detail-assignments-and-read-only-cue.md#decisions)
+  D15.
 
 ## Starting point
 

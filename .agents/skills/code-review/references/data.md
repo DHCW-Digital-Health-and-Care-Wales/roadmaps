@@ -37,7 +37,7 @@ working order, and grade and report findings as it sets.
   defect; a control hidden for a state the API accepts is a defect only where
   the requirements have the UI offer it.
 - **Server-state and caches (TanStack Query).** Query keys extend
-  `authScopedQueryKey` (`roadmapKeys.all` does), so `disconnect()` drops them;
+  `authScopedQueryKey`, so `disconnect()` drops them;
   a new authorised query outside that root survives a disconnect and leaks the
   last session's data. Check key identity (every input of the `queryFn` is in
   the key), `enabled` is tied to `connected`, `signal` is passed through to the

@@ -125,14 +125,15 @@ or the per-run diff (ignoring pre-existing untouched `*-<phase>.png` files) is b
 - **S2, concurrent runs sharing `SHOTS` (agent):** `--help` notes that concurrent runs
   (such as `public-site` alongside an editor target) need separate `SHOTS` directories so
   neither run's summary counts the other's captures or hides a zero-capture warning.
-- **S3, snapshot comparison (agent):** `shots_node` runs one quoted `<<'JS'` heredoc
-  (`snapshot` and `report` modes sharing a single `signature(file)` helper built from
-  `fs.lstatSync(..., { bigint: true })` `mtimeNs`, `ctimeNs` and `size`) into
-  `$scratch_dir/shots-before.json` before Playwright runs, rather than `find -newer`
-  against a marker file, so sub-millisecond creations never collide on coarse filesystem
-  ticks and untouched `*-<phase>.png` files from earlier targets in the same `SHOTS`
-  directory are excluded. `report` collects every Playwright list-reporter summary line
-  after the run marker (joining multi-line summaries such as `1 skipped` and
+- **S3, snapshot comparison (agent):** `shots_node` holds both modes in one quoted
+  `<<'JS'` heredoc sharing a single `signature(file)` built from
+  `fs.lstatSync(..., { bigint: true })` `mtimeNs`, `ctimeNs` and `size`.
+  `shots_node snapshot` records each regular file in `$scratch_dir/shots-before.json`
+  before Playwright runs, and `shots_node report` compares against it afterwards, rather
+  than `find -newer` against a marker file, so sub-millisecond creations never collide on
+  coarse filesystem ticks and untouched `*-<phase>.png` files from earlier targets in the
+  same `SHOTS` directory are excluded. `report` collects every Playwright list-reporter
+  summary line after the run marker (joining multi-line summaries such as `1 skipped` and
   `2 passed (1.4s)` with `, `).
 
 ### Contract for dependents

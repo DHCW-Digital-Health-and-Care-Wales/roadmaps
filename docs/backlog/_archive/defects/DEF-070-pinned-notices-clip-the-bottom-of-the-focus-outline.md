@@ -71,23 +71,20 @@ notice's bottom edge met the scrolling container's clipping edge and lost its bo
 outline, both above the pending bar and when shown alone.
 
 Fix: `PinnedFoot` now keeps `pb-1.5` (6px) on the notices' inner `PageContainer` inside
-the `[data-slot="pinned-notices"]` scroll box so the 3px bottom focus outline stays clear
-of the clipping edge on every notice (`PublishOutcomeNotice`, `PublishedStateNotice`,
-`RefusalNotice`). The outer foot uses `pb-1.5` and the bar's `PageContainer` uses `pb-1.5`
-with `peer-not-has-[>div:empty]/notices:pt-1.5` when notices are present (`pt-3` when the
-bar is alone), keeping the existing 12px vertical rhythm everywhere and leaving 6px of
-breathing room above the bar while long notices scroll.
+the `[data-slot="pinned-notices"]` scroll box, paired with `-mb-1.5` and
+`scroll-pt-3 scroll-pb-1.5` on `[data-slot="pinned-notices"]`. The 3px bottom focus
+outline stays clear of the clipping edge on every notice (`PublishOutcomeNotice`,
+`PublishedStateNotice`, `RefusalNotice`), including when stacked notices overflow and
+focus scrolls the last notice into view, while the foot (`pb-3`) and bar (`pt-3`) keep
+the existing 12px vertical rhythm and 6px of breathing room above the bar while long
+notices scroll.
 
 ### Departures
 
-None. The regression was written test-first in Playwright (jsdom has no layout engine and
-does not match `usePinning`'s viewport media query): all three assertions in
-`apps/editor/tests/e2e/roadmap-controls.spec.ts` failed red by 3px (`791 <= 788`,
-`739 <= 736`, `751 <= 748`) on the unfixed code before `PinnedFoot` was changed, then
-passed green after the fix.
+None.
 
 ### Scenario evidence
 
-| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1       | `apps/editor/tests/e2e/roadmap-controls.spec.ts` (`shows a publish's outcome at the foot, where it was published from, focus on it (S4, DEF-070 S1)`, `stacks a failed publish's notice above the bar, which stays, keeping the focus outline whole (S4, D14, DEF-070 S1)`, `keeps the count, Publish and Discard in view under a notice too long for the room at the foot of a phone (D14, DEF-070 S1)`), plus before/after screenshots on desktop and phone |
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `apps/editor/tests/e2e/roadmap-controls.spec.ts` (`shows a publish's outcome at the foot, where it was published from, focus on it (S4, DEF-070 S1)`, `stacks a failed publish's notice above the bar, which stays, keeping the focus outline whole (S4, D14, DEF-070 S1)`, `keeps the count, Publish and Discard in view under a notice too long for the room at the foot of a phone (D14, DEF-070 S1)`, `scrolls the last focused notice's whole bottom outline into view when stacked notices overflow (DEF-070 S1)`), plus before/after screenshots on desktop and phone |

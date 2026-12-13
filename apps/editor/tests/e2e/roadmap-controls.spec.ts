@@ -6,7 +6,11 @@ import {
   openEditItemDialog,
 } from "./fixtures/form-dialogs"
 import { withTabItems } from "./fixtures/fake-sheets"
-import { publishOnce, reconnectDialog } from "./fixtures/dialogs"
+import {
+  confirmPublish,
+  publishOnce,
+  reconnectDialog,
+} from "./fixtures/dialogs"
 import { escapeFrom } from "./fixtures/keyboard"
 import {
   animationsDone,
@@ -152,16 +156,6 @@ test("counts a change made far down the page at once, focus following the card c
   expect(await focusClearOfBars(page)).toBeNull()
 })
 
-/** Confirms the open publish dialog with Enter so the resulting notice shows `:focus-visible`. */
-async function confirmPublishWithKeyboard(page: Page, notice: Locator) {
-  const dialog = page.getByRole("alertdialog")
-  const confirm = dialog.getByRole("button", { name: "Publish changes" })
-  await confirm.focus()
-  await page.keyboard.press("Enter")
-  await expect(dialog).toBeHidden()
-  await expect(notice).toBeFocused()
-}
-
 /**
  * Checks that `notice` shows DHCW's 3px yellow focus ring and that its outer outline
  * edges sit within the clipping `[data-slot="pinned-notices"]` container. For a notice
@@ -212,7 +206,7 @@ test("shows a publish's outcome at the foot, where it was published from, focus 
     .filter({ hasText: /^Changes published\./ })
 
   await main.getByRole("button", { name: "Publish changes" }).click()
-  await confirmPublishWithKeyboard(page, outcome)
+  await confirmPublish(page, outcome, { by: "keyboard" })
 
   await expect(outcome).toBeInViewport()
   await expectNoticeOutlineUnclipped(page, outcome)
@@ -282,7 +276,7 @@ test("stacks a failed publish's notice above the bar, which stays, keeping the f
     .filter({ hasText: "Couldn't publish your changes" })
 
   await main.getByRole("button", { name: "Publish changes" }).click()
-  await confirmPublishWithKeyboard(page, failure)
+  await confirmPublish(page, failure, { by: "keyboard" })
   await expect(failure).toBeInViewport()
   await expectNoticeOutlineUnclipped(page, failure)
   await expect(main.getByText("1 unpublished change")).toBeInViewport()
@@ -449,7 +443,7 @@ test("keeps the count, Publish and Discard in view under a notice too long for t
     .filter({ hasText: "Some changes couldn't be kept" })
 
   await main.getByRole("button", { name: "Publish changes" }).click()
-  await confirmPublishWithKeyboard(page, notice)
+  await confirmPublish(page, notice, { by: "keyboard" })
   await expect(notice.getByText(/^Someone else has removed/)).toHaveCount(6)
   for (const control of [
     main.getByText("1 unpublished change"),
@@ -460,16 +454,56 @@ test("keeps the count, Publish and Discard in view under a notice too long for t
   }
   // The notices scroll inside the foot, the bar below them, and scrolling to the foot
   // reveals the bottom edge of the yellow focus outline.
+  const noticesRegion = page.locator('[data-slot="pinned-notices"]')
   expect(
-    await notice.evaluate((each) => {
-      const region = each.closest("[data-slot=pinned-notices]")
-      if (!region) return false
-      const overflows = region.scrollHeight > region.clientHeight
-      region.scrollTop = region.scrollHeight
-      return overflows
-    }),
+    await noticesRegion.evaluate(
+      (region) => region.scrollHeight > region.clientHeight,
+    ),
   ).toBe(true)
+  await noticesRegion.evaluate((region) => {
+    region.scrollTop = region.scrollHeight
+  })
   await expectNoticeOutlineUnclipped(page, notice, "bottom")
+})
+
+test("scrolls the last focused notice's whole bottom outline into view when stacked notices overflow (DEF-070 S1)", async ({
+  page,
+  sheets,
+}) => {
+  await page.setViewportSize({ width: 375, height: 560 })
+  await openLongRoadmap(page, sheets)
+  await editTitle(page, "Planned work 3")
+  sheets.failWith(403)
+
+  const main = page.getByRole("main")
+  // First leave a failed roadmap-unpublish notice at the foot, then confirm a failed
+  // changes publish below it so both notices overflow the scroll region on a short phone.
+  await main.getByRole("button", { name: "More", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Unpublish roadmap" }).click()
+  const unpublishDialog = page.getByRole("alertdialog")
+  await unpublishDialog
+    .getByRole("button", { name: "Unpublish roadmap" })
+    .click()
+  await expect(unpublishDialog).toBeHidden()
+  await expect(
+    main.getByRole("alert").filter({ hasText: "Couldn't unpublish" }),
+  ).toBeVisible()
+
+  sheets.failWith(403)
+  const failure = main
+    .getByRole("alert")
+    .filter({ hasText: "Couldn't publish your changes" })
+  await main.getByRole("button", { name: "Publish changes" }).click()
+  await confirmPublish(page, failure, { by: "keyboard" })
+
+  const noticesRegion = page.locator('[data-slot="pinned-notices"]')
+  expect(
+    await noticesRegion.evaluate(
+      (region) => region.scrollHeight > region.clientHeight,
+    ),
+  ).toBe(true)
+  // Without any manual scroll, the browser's focus scroll keeps the bottom outline whole.
+  await expectNoticeOutlineUnclipped(page, failure, "bottom")
 })
 
 test("pins nothing on a screen too short to spare it, as at 400% zoom, with no sideways scroll (S6)", async ({

@@ -2,7 +2,7 @@
 
 - **Status**: Done — top summaries added to all 11 long Accepted ADRs and 10 settled UX
   analyses, two-tier reading rules tightened across guides, skills and role briefs, and
-  `pnpm test:docs` enforces presence, 30-line cap and amendment watermarks
+  `pnpm test:docs` enforces presence, word budgets and amendment watermarks
 - **Type**: Chore + Docs
 - **Area**: Docs
 - **Epic**: standalone
@@ -146,6 +146,19 @@ representative UI story against `STY-180`'s `511 KB` named / `223 KB` loaded bas
   backlog records; (2) same-PR authoring rules in `ADR-FORMAT.md` and `docs/AGENTS.md`;
   (3) one sharpened review clause in `code-review/SKILL.md`. Keep agent/skill guide size
   flat or smaller rather than duplicating rules across files.
+- **D3** (owner, 2026-12-13, PR #601 follow-up): Replace the `<=30`-line cap with flat
+  word budgets matching `build/agent-guides.test.ts` (`<=650` words for ADR
+  `## Binding rules`, `<=350` words for UX analysis `## Settled design`) rather than a
+  line cap or file-length ratio, because 9 of 11 ADRs sat at 27–30 lines and squeezing
+  evicted invariants while Prettier's `proseWrap: preserve` leaves line count
+  author-controlled; rewrite all 11 ADR `## Binding rules` blocks cleanly from full-file
+  reads (`395–549` words, leaving `101–255` words of amendment headroom); adopt Opus 5.5's
+  lean refactor of `build/doc-summaries.test.ts` (cutting retired-heading, separate-empty,
+  misplaced-amendment and comma-grammar branches, folding duplicate into placement,
+  simplifying the dual watermark to order-free `includes`, strengthening the `ADR-015`
+  `Accepted` sanity check, and using `it.each` tables); defer any ADR-splitting or
+  living-spec restructure unless summaries approach the 650-word ceiling or at the
+  March 2027 review date.
 
 ## Out of scope
 
@@ -157,22 +170,25 @@ representative UI story against `STY-180`'s `511 KB` named / `223 KB` loaded bas
 
 ### Departures
 
-- **S1 — 11 Accepted ADRs over 150 lines (not 9), replacement of `## Current summary`,
-  and `ADR-019` amendment relocation:** `ADR-007` (169 lines) and `ADR-009` (153 lines)
-  also exceed the 150-line threshold alongside the 9 ADRs over 200 lines cited in
-  Measurement, so all 11 carry `## Binding rules`. On `ADR-012`, `ADR-015`, `ADR-017` and
-  `ADR-018`, the existing `## Current summary` blocks (added in `#480`, 31–42 lines, with
-  `ADR-017` missing `STY-166` and `ADR-018` missing `STY-112`) were replaced in place with
-  capped `<=30`-line `## Binding rules` blocks so each file holds one summary (owner, D2).
-  In `ADR-019`, `### STY-111 / STY-167 amendments (2026-12-10)` was moved verbatim from
-  after `## Options` to the end of `## Decision` (no text rewritten or shortened) so
-  chronological amendment tracking inside `## Decision` holds.
+- **S1 — 11 Accepted ADRs over 150 lines (not 9), word-budget cap (`D3`), replacement of
+  `## Current summary`, and `ADR-019` amendment relocation:** `ADR-007` (169 lines) and
+  `ADR-009` (153 lines) also exceed the 150-line threshold alongside the 9 ADRs over 200
+  lines cited in Measurement, so all 11 carry `## Binding rules`. Per owner decision `D3`,
+  the cap switched from `<=30` lines to a flat `<=650`-word ceiling (whitespace-delimited,
+  matching `build/agent-guides.test.ts`) so long multi-amendment ADRs keep every active
+  invariant and owner-accepted risk cleanly with `101–255` words of amendment headroom;
+  all 11 blocks (`395–549` words) were freshly written from full-file reads. On `ADR-012`,
+  `ADR-015`, `ADR-017` and `ADR-018`, the existing `## Current summary` blocks (added in
+  `#480`, with `ADR-017` missing `STY-166` and `ADR-018` missing `STY-112`) were replaced
+  in place so each file holds one summary (owner, D2). In `ADR-019`,
+  `### STY-111 / STY-167 amendments (2026-12-10)` was moved verbatim from after
+  `## Options` to the end of `## Decision` (no text rewritten or shortened).
 - **S2 — 10 settled UX analyses covered:** all 9 settled UX analyses referenced by live
   backlog records (`add-a-roadmap`, `add-items`, `api-sign-in-and-account`,
   `invitation-acceptance`, `members-and-assignments`, `moved-item-indicator`,
   `page-headers`, `remove-a-published-item`, `reorder-items`) plus
   `roadmap-page-shell-ux-analysis.md` (named in Scope) now open with `## Settled design`
-  (`<=30` lines).
+  (`<=350` words per `D3`, currently `93–261` words).
 - **S3 — Single source of truth and net guide reduction:** the canonical **Read first** /
   **Consult on demand** rule lives once in `AGENTS.md` (772 → 793 words, 1,200-word
   budget) and all downstream guides, skills and role briefs point to it rather than
@@ -184,49 +200,50 @@ representative UI story against `STY-180`'s `511 KB` named / `223 KB` loaded bas
 
 ### Contract for dependents
 
-- Every Accepted ADR exceeding 150 lines must open with `## Binding rules` as its first
-  `## ` heading (`<=30` body lines) starting with
-  `_Synced through: <latest ### … amendment(s) heading in ## Decision | initial decision>[, <last Date amendment ID>]; sections below are authoritative on conflict._`.
+- Every Accepted ADR exceeding 150 lines must open with one `## Binding rules` block as
+  its first `## ` heading (`<=650` words) starting with
+  `_Synced through: <latest ### … amendment(s) heading | initial decision>[, <last Date amendment ID>]; sections below are authoritative on conflict._`.
   Every in-place amendment appends a `### {record ID} amendments` subsection at the end of
   `## Decision`, notes it in `- Date:`, and updates `## Binding rules` and its watermark
   in the same PR. `build/doc-summaries.test.ts` (wired into `pnpm test:docs`) fails on
-  missing, duplicate, misplaced, empty, retired (`## Current summary`), over-cap,
-  misplaced-amendment, missing-watermark or stale-watermark blocks (checking both the last
-  `### … amendment(s)` heading in `## Decision` and the first record ID of the last
-  `;`-separated `- Date:` clause that carries one). Inline edits that change neither
-  heading nor `- Date:` remain covered by `code-review` step 4.
+  missing, misplaced/duplicate, over-budget, missing-watermark or stale-watermark blocks
+  (checking order-free inclusion of both the last `### … amendment(s)` heading in the
+  document and the first record ID of the last `;`-separated `- Date:` clause carrying
+  one). Accepted residuals (stale prose under a bumped watermark, inline edits inside an
+  existing amendment section, ID-less Date clauses with no heading) remain covered by
+  `code-review` step 4.
 - Every settled UX analysis (`docs/analysis/*-ux-analysis.md` with `## Outcome`) still
-  referenced by a live `docs/backlog/` record must open with `## Settled design` as its
-  first `## ` heading (`<=30` body lines).
+  referenced by a live `docs/backlog/` record must open with one `## Settled design` block
+  as its first `## ` heading (`<=350` words).
 
 ### Upfront reading measurement (`STY-168` vs `STY-180` baseline)
 
-Measured on live full-vertical UI story `STY-168` (`EPC-027` sibling of `STY-180` sharing
-the exact same 6 binding ADRs and `members-and-assignments-ux-analysis.md`; decimal `KB` =
-`bytes / 1,000`, `origin/main` full files before vs head Read-first after):
+Measured on full-vertical UI story `STY-168` (`EPC-027` sibling of `STY-180` sharing the
+exact same 6 binding ADRs and `members-and-assignments-ux-analysis.md`; decimal `KB` =
+`bytes / 1,000`, `origin/main` `a1c1d3a1` full files before vs head Read-first after):
 
 | Category                                                                                        | Before (full files) | After (Read first) |    Reduction |
 | ----------------------------------------------------------------------------------------------- | ------------------: | -----------------: | -----------: |
-| Guides, `implement-story` + `copywriter` skills, `EPC-027/delivery-notes.md` & `STY-168` record |           `81.6 KB` |          `82.0 KB` |      `+0.5%` |
-| 6 Binding ADRs (`ADR-002/006/008/010` full; `ADR-015/019` top through `## Binding rules`)       |          `126.0 KB` |          `39.7 KB` |     `-68.4%` |
+| Guides, `implement-story` + `copywriter` skills, `EPC-027/delivery-notes.md` & `STY-168` record |           `87.0 KB` |          `87.4 KB` |      `+0.4%` |
+| 6 Binding ADRs (`ADR-002/006/008/010` full; `ADR-015/019` top through `## Binding rules`)       |          `126.0 KB` |          `43.7 KB` |     `-65.3%` |
 | Settled UX analysis (`members-and-assignments-ux-analysis.md` top through `## Settled design`)  |           `79.9 KB` |           `8.0 KB` |     `-90.0%` |
 | On-demand reference docs (`GLOSSARY.md`, `copywriter` `patterns.md`, 3 editor personas)         |           `70.8 KB` |           `0.0 KB` |    `-100.0%` |
-| **Total `STY-168` upfront reading (core Read-first)**                                           |      **`358.2 KB`** |     **`129.7 KB`** | **`-63.8%`** |
-| **Non-guide docs only (ADRs + UX analysis + on-demand refs/personas)**                          |      **`276.6 KB`** |      **`47.7 KB`** | **`-82.7%`** |
+| **Total `STY-168` upfront reading (core Read-first)**                                           |      **`363.7 KB`** |     **`139.0 KB`** | **`-61.8%`** |
+| **Non-guide docs only (ADRs + UX analysis + on-demand refs/personas)**                          |      **`276.7 KB`** |      **`51.6 KB`** | **`-81.3%`** |
 
 Compared against `STY-180`'s `511 KB` named / `223 KB` pre-compaction loaded baseline,
-`STY-168`'s core upfront Read-first load is `129.7 KB` (`-74.6%` vs `511 KB` named;
-`-41.8%` vs `223 KB` loaded; `158.5 KB` if disclosed references `delegation.md` and
-`validation.md` are counted upfront, and `121.7 KB` when the settled analysis is
-consulted on demand). Individual long files drop by `85–90%` (`ADR-015` `72.8 → 7.4 KB`,
-`ADR-018` `50.1 → 5.6 KB`, `ADR-017` `41.1 → 6.0 KB`, `ADR-012` `41.0 → 4.0 KB`,
-`ADR-019` `24.4 → 3.6 KB`, `members-and-assignments-ux-analysis.md` `79.9 → 8.0 KB`).
+`STY-168`'s core upfront Read-first load is `139.0 KB` (`-72.8%` vs `511 KB` named;
+`-37.7%` vs `223 KB` loaded; `167.8 KB` if disclosed references `delegation.md` and
+`validation.md` are counted upfront, and `131.0 KB` when the settled analysis is
+consulted on demand). Individual long files drop by `75–90%` (`ADR-015` `72.8 → 8.8 KB`,
+`ADR-018` `50.1 → 8.0 KB`, `ADR-017` `41.1 → 7.6 KB`, `ADR-012` `41.0 → 4.9 KB`,
+`ADR-019` `24.4 → 6.1 KB`, `members-and-assignments-ux-analysis.md` `79.9 → 8.0 KB`).
 
 ### Scenario evidence
 
-| Scenario | Held by                                                                                                                                                                                                                                                                |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1       | `build/doc-summaries.test.ts` (`ADR binding rules summaries`: 11/11 Accepted ADRs >150 lines verified <=30 lines, top placement, dual heading+Date watermark; red-checked by breaking watermark, masked Date-ID, comma-heading and cap branches)                       |
-| S2       | `build/doc-summaries.test.ts` (`settled UX analysis summaries`: all live-referenced settled UX analyses + `roadmap-page-shell-ux-analysis.md` verified <=30 lines, top placement; red-checked against live `CHO-102` reference, sentence-ending `.md.` and broken cap) |
-| S3       | `build/agent-guides.test.ts` (`AGENTS.md` 793 <= 1,200 words, zero record IDs, all paths valid) and diff inspection across 15 touched guide/skill/role files (`20,061 → 20,052` words, `-9` net)                                                                       |
-| S4       | `pnpm format:check`, `pnpm test:docs` (5 files, 389 tests including `build/agent-guides.test.ts` and `build/doc-summaries.test.ts`), `pnpm verify:gate` and measurement table above                                                                                    |
+| Scenario | Held by                                                                                                                                                                                                                                                                   |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `build/doc-summaries.test.ts` (`ADR binding rules summaries`: 11/11 Accepted ADRs >150 lines verified `<=650` words per `D3`, top placement, dual heading+Date watermark, `ADR-015` `Accepted` sanity check; red-checked by breaking watermark, Date-ID and budget paths) |
+| S2       | `build/doc-summaries.test.ts` (`settled UX analysis summaries`: all live-referenced settled UX analyses + `roadmap-page-shell-ux-analysis.md` verified `<=350` words per `D3`, top placement; red-checked on sentence-ending `.md.` and broken budget)                    |
+| S3       | `build/agent-guides.test.ts` (`AGENTS.md` 793 <= 1,200 words, zero record IDs, all paths valid) and diff inspection across 15 touched guide/skill/role files (`20,061 → 20,052` words, `-9` net)                                                                          |
+| S4       | `pnpm format:check`, `pnpm test:docs` (5 files, 396 tests including `build/agent-guides.test.ts` and `build/doc-summaries.test.ts`), `pnpm verify:gate` and measurement table above                                                                                       |

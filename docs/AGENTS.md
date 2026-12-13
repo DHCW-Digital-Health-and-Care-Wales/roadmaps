@@ -88,8 +88,8 @@ the slice file, where the owner accepts it as part of grilling the slice.
 An analysis decides nothing. It ends with options, a recommendation and a
 _Decisions needed_ table; the decisions go to an ADR or a story, and the
 analysis gains an _Outcome_ section saying where. When live records cite a
-settled UX analysis, add and maintain a top `## Settled design` block (`<=30`
-lines) alongside _Outcome_; once distilled into Decisions, link it on demand.
+settled UX analysis, add and maintain a top `## Settled design` block (`<=350`
+words) alongside _Outcome_; once distilled into Decisions, link it on demand.
 
 A delivery run summary under `docs/analysis/delivery-runs/` follows
 `docs/analysis/delivery-runs/_template.md` instead.

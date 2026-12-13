@@ -23,31 +23,63 @@
 
 _Synced through: STY-159 amendments, STY-162; sections below are authoritative on conflict._
 
-- **Keyless GCP deployments, zero GCP creds in GitHub**: Cloud Build (2nd-gen GitHub
-  connection in `europe-west2`, out-of-band Secret Manager token; never runs on a pull
-  request) and Cloud Deploy run under user-managed SAs with no SA keys; GitHub Actions
-  runs CI only with no PR `terraform plan` comments; Google-managed encryption (no CMEK).
-- **Three `europe-west2` projects**: `dev` is ephemeral fake-data only (two IAP-gated
-  `0..1` Cloud Run services — `roadmaps` editor with mock OIDC and `roadmaps-public` with
-  `roadmaps_site_reader_login`, NHS Wales Workspace IAP allow-list, no public endpoint);
-  `pre-prod` mirrors `prod` behind the edge, Phase 1 cyber sign-off and the owner's
-  promotion approval in GCP (approver account kept out of agent reach); images promote by
-  verified digest only (_Decision_, _STY-159_).
-- **Bootstrap vs `dev` trust boundary**: `infra/bootstrap/` owns all SAs (7, incl.
-  `dev-build-relay`), project IAM, audit configs (incl. `iap.googleapis.com` `DATA_WRITE`),
-  triggers, Eventarc+Workflows build relay, 7 guard alerts (incl. SA keys and
-  `UpdateIapSettings`) and GCS-hosted `policy_check.py` pinned by inline `filesha256` —
-  no commit on `main` can modify `policy-check` or grant `dev-infra-apply` IAM/IAP admin
-  rights (_STY-119_, _STY-126_, _DEF-047_, _STY-159_).
-- **Per-commit pipeline & verification**: parallel `^main$` triggers (`infra-apply`,
-  `build-prod`, `build-dev-tools`) wake `policy-check` and `deploy-dev` via the relay;
-  `deploy-dev` verifies SLSA v1.0 DSSE signatures against a repo-pinned public key and
-  deploys only the newest `^main$` descendant (_STY-119_, _DEF-047_).
-- **Fail-closed `policy-check` & IAP**: `policy-check` stays project-scoped (ancestor IAM
-  checked out of band), inventories Cloud Run/Build across all regions, rejects user SA
-  keys, asserts project-level IAP `allow_http_options = false` (via
-  `gcloud iap settings set`) and unset/false below, and honours `waived_org_policies` for
-  `dev` alone (never `pre-prod`/`prod`) (_STY-126_, _STY-159_, _STY-162_).
+- **Keyless GCP, zero GitHub creds**: Cloud Build builds and Cloud Build/Deploy promotes
+  under keyless user-managed SAs (Terraform under `infra/`). GitHub Actions runs CI only
+  (WIF, GitHub SA keys, PR `terraform plan` rejected). Cloud Build never runs on PRs,
+  uses 2nd-gen `europe-west2` repos (1st gen rejected) with out-of-band repo-scoped
+  GitHub App/Secret Manager token (expiring self-refreshing browser token if narrower
+  than classic `repo` PAT under per-secret `secretAccessor`/refresh-only
+  `secretVersionAdder`, else classic PAT), Google-managed encryption (no CMEK).
+- **Three `europe-west2` projects**: `dev` holds fake data only, no public endpoint (NHS
+  Wales `wales.nhs.uk` Workspace IAP allow-list only; no internal-only ingress), two
+  ephemeral `0..1` Cloud Run services with seeded sidecar DB: `roadmaps` (`editor`,
+  `dev-oidc`) and `roadmaps-public` (`public`, `dev-seed` `/health`, no
+  `mock_oidc`/cookies, `roadmaps_site_reader_login`), sharing `dev-runtime` (no extra
+  project grants), no `public-site` bundle. `pre-prod` mirrors `prod` (real data, DHCW
+  Workspace sign-in, edge, approval, Phase 1 sign-off); `prod` is live.
+- **Edge, promotion and approval**: Prove edge (custom domain, load balancer, Cloud
+  Armor) on `pre-prod` before real data; promote images by digest with verified
+  provenance, never rebuilt. Owner approves `pre-prod`/`prod` promotions in GCP outside
+  GitHub; since the owner merges, keep the approver outside agent sessions (`STY-121` D2).
+- **Bootstrap vs `dev` boundary**: `infra/bootstrap/` (own state) owns 7 SAs, project
+  IAM, `actAs`/self-sign grants, audit configs (Secret Manager, Cloud Build, GCS,
+  `iap.googleapis.com` `DATA_WRITE`-only), `infra-apply`/`policy-check` triggers, GCS
+  `policy_check.py`, relay, 7 alerts and project IAP; `infra/envs/dev/` holds resource
+  infra only. `dev-infra-apply` lacks `projectIamAdmin`, `serviceAccountAdmin`,
+  `connectionAdmin`, `denyAdmin` and IAP-write, reading `dev.tfvars.json` alone; org
+  admins apply IAM Deny where permitted.
+- **Parallel `dev` pipeline and relay**: Per-commit parallel `^main$` triggers:
+  `infra-apply` (`-lock-timeout`/older-commit guard), `build-prod`, `build-dev-tools`.
+  Bootstrap's Eventarc+Workflows relay (`dev-build-relay`: workflow-start/wake-topic
+  publish only, no `actAs`) forwards `cloud-builds` completions to `policy-check` (every
+  terminal `infra-apply`, plus schedule) and `deploy-dev` (upstream builds); no trigger
+  reads `cloud-builds` or self-wakes; `policy-check`'s alert watches relay
+  edits/deletions. `deploy-dev` re-reads all 4 builds from Cloud Build API, deploys only
+  the newest `^main$` descendant (`etag`/post-update check), verifying SLSA v1.0 DSSE
+  signatures/payload against a repo-pinned key (never `keyid`).
+- **Fail-closed `policy-check`, SA keys and waivers**: `dev-policy-checker` gets
+  `storage.objectViewer` on `policy_check.py` alone; inline `filesha256`
+  (`sha256sum -c`) blocks `main` tampering. Project-scoped in `dev` (no folder/org IAM
+  reads; org admins audit ancestor IAM out-of-band at bootstrap/folder moves), it
+  inventories Cloud Run services/Cloud Build triggers across all Cloud Run
+  regions+`global` (all pages; fails closed on extras, unreachable regions, missing `dev`
+  region/services), forbids user SA keys (6th alert on create/upload; key-create grants
+  watched like `actAs`), and skips `waived_org_policies` (one `dev` policy in private
+  vars; none in `pre-prod`/`prod`; private DHCW record).
+- **IAP `allow_http_options` and 7th alert**: Bootstrap sets project IAP
+  `allow_http_options=false` via `gcloud iap settings set` (`google_iap_settings` drops
+  `false`). `policy-check` checks `dev` services, asserting project
+  `allow_http_options=false` with lower levels (`iap_web`, `iap_web/cloud_run-<region>`,
+  services) unset/false via `roadmapsIapPolicyReader` `getSettings`. 7th alert:
+  `UpdateIapSettings` (`serviceName`/`methodName`, no `logName`).
+- **Accepted risks and transition gates**: Dropped relay events neither alert nor retry
+  (independent topic delivery stops `deploy-dev` blocking `policy-check`; `deploy-dev`
+  stays closed until scheduled `policy-check`, `DEF-047` D5). Public checks expose `dev`
+  project ID/trigger name (`STY-119` D6); Cloud-Build-only regions go unread
+  (`STY-126`); token outcomes stay in DHCW's private governance record (`STY-126` D8).
+  `pre-prod` awaits Phase 1 sign-off before API deploy (`STY-120` D2) and `STY-122`
+  (purges, security-event export, alerting) before real data; ADR-007 serves GitHub Pages
+  until EPC-028.
 
 ## Context
 

@@ -20,33 +20,66 @@
 
 _Synced through: STY-111 / STY-167 amendments (2026-12-10); sections below are authoritative on conflict._
 
-- **Catalogue and shipped roles**: typed `Permission` enum in code (`check_permissions.py`
-  forbids literals); three uneditable v1 roles — **Admin** (all except `roadmaps:edit`),
-  **Product Lead** (`roadmaps:create`, `roadmaps:edit`, `roadmaps:publish`, `tags:edit`),
-  **Viewer** (none). Start-up checks `SHIPPED_ROLES`; per-request reads parse
-  `role_permissions` via `Permission(raw)`, failing closed `403 authz.forbidden` with
-  `authz.unknown_permission` log; new permissions ship in code one release before DB rows
-  (and leave DB before code) (_STY-105_).
-- **Read, edit and list rights**: every member reads current roadmaps, drafts, history and
-  member names/roles; retired roadmaps need active assignment or `roadmaps:edit-any`;
-  editing/retiring/reinstating needs `roadmaps:edit` + assignment or `roadmaps:edit-any`;
-  publishing needs `roadmaps:publish` + edit right; `lists:edit` owns lists and tag
-  retire/reinstate; `members:manage` owns emails, last sign-in, invitations and 6-monthly
-  access reviews.
-- **Assignments and last-admin guard**: only `roadmaps:edit` holders may be assigned;
-  `assignments:manage` assigns/unassigns anyone, assigned leads add co-leads and
-  self-unassign (even as last lead); role changes leaving `roadmaps:edit` soft-end active
-  assignments in the same `'access'` change set (keeping scratches when gaining
-  `roadmaps:edit-any`); assignment `DELETE` converges `200` on any absent active
-  assignment; removing the last admin is refused under lock (_STY-111 / STY-167_).
-- **Platform operators**: single-command IAM-gated Cloud Run jobs (no web surface, no
-  impersonation, fail closed on unexpected env vars, out-of-band link delivery, audited in
-  `platform_audit_log` + Cloud Audit Logs with alerts) (_STY-102_).
-- **Default-deny route & tenant enforcement**: `verify_app_routes` admits only declared
-  `PolicyAPIRoute`s, mode-independent `PUBLIC_ROUTES`, and mode-gated allow-lists (editor
-  `STATIC_ROUTES` + one `/assets` `StaticFiles` mount; public `PUBLIC_READ_ROUTES`),
-  refusing `frontend()` and other mounts; every tenant route names `{tenantSlug}`
-  (non-members get `404`), proven by role-by-route, cross-tenant and RLS tests.
+- **Catalogue and shipped roles**: typed `Permission` enum (`check_permissions.py` forbids
+  literals outside `authz/permissions.py`); checks test permissions, never role names. Three
+  uneditable v1 roles: **Admin** (all except `roadmaps:edit`), **Product Lead**
+  (`roadmaps:create`, `roadmaps:edit`, `roadmaps:publish`, `tags:edit`), **Viewer**
+  (none).
+- **Start-up and per-read validation (_STY-105_)**: `create_app` validates `SHIPPED_ROLES`
+  offline; tenant requests parse `role_permissions` under forced RLS (no cross-tenant
+  definer) via `Permission(raw)`. Unknown names log `authz.unknown_permission`
+  (`tenant_id`, `role_id` only; `EPC-023` alert) and fail closed `403 authz.forbidden` on
+  all tenant routes. New permissions ship in code one release before DB rows and leave DB
+  first.
+- **Member, roadmap and list rights**: members read current roadmaps (published, draft,
+  history), names, roles and leads; retired roadmaps need assignment or
+  `roadmaps:edit-any`; scratches are owner-only; UI hints are advisory. `roadmaps:create`
+  assigns `roadmaps:edit` holders only; editing, retiring and reinstating need
+  `roadmaps:edit` with assignment or `roadmaps:edit-any`; publishing/unpublishing adds
+  `roadmaps:publish`. `tags:edit` adds/renames tags; `lists:edit` owns families,
+  categories, organisations and tag retire/reinstate (Families read-only for leads);
+  `members:manage` owns emails, last sign-in, invites, memberships, roles and access
+  reviews; `content:redact` (DB-checked) owns redaction; `tenant:settings` owns name and
+  public address.
+- **Assignments and role changes (_STY-111 / STY-167_)**: only `roadmaps:edit` holders are
+  assignable (reads keep `roadmaps:edit` filtering). `assignments:manage` manages any
+  assignment; assigned leads add co-leads and self-unassign (even as last lead), never
+  others. Leaving `roadmaps:edit` soft-ends (`ended_at`) active assignments in that
+  `'access'` change set and deletes uneditable scratches (kept if gaining
+  `roadmaps:edit-any`). Authorised assignment `DELETE` (`assignments:manage` or self
+  `roadmaps:edit`) on active roadmaps rolls back (no change set) and converges `200` when
+  absent (unknown, ended or foreign `personId`); unauthorised callers get `403`; foreign
+  `{tenantSlug}`, missing/retired `{roadmapId}` and non-member `PUT` targets get `404`.
+- **Access hygiene**: removing or demoting the last admin fails under lock (platform job
+  replaces a lost sole admin); six-monthly reviews show last sign-in and log `'access'`
+  confirmations.
+- **Platform operators (_STY-102_)**: tenant creation, replacement-admin invites, person
+  disable/session revocation, identity removal and redaction escalations are single-command
+  IAM-gated Cloud Run jobs (no web UI, impersonation or uninvited access) with dedicated
+  service accounts, DB roles and definer procedures. Jobs refuse unexpected env vars, write
+  `'access'` change sets per execution, deliver Admin invite tokens out of band (never
+  `stdout`/`stderr`, tested), logging args and execution ID to `platform_audit_log`
+  joined to retention-locked Cloud Audit Logs. No DB gate blocks `invite-admin`;
+  JIT/two-person IAM, audit logs and `EPC-023` alerts (`platform_audit_log`, job changes)
+  bound abuse.
+- **Route policies (_STY-105_, _STY-118_, _STY-157_)**: every API route declares one policy
+  (`public`, signed-in, `tenant_member`, `tenant_permission`; object checks in services).
+  `verify_app_routes` admits only: `PolicyAPIRoute`s (non-empty
+  `{GET, POST, PUT, PATCH, DELETE}`, `{tenantSlug}` on `path_format`, allow-listed
+  `public()`); Starlette `Route`s (non-empty methods) in mode-independent `PUBLIC_ROUTES`;
+  editor-static `STATIC_ROUTES` (`GET`/`HEAD` `/`, `/favicon.svg`, `/theme-init.js`) and
+  at most one `/assets` `StaticFiles` `Mount` (`html=False`, `follow_symlink=False`,
+  `packages=None`, `static_dir/assets`, no sub-routes); and `PUBLIC_READ_ROUTES`
+  (`/api/v1/public/{tenantSlug}/roadmaps`) only in `ROADMAPS_SERVE_MODE=public`.
+  `router.frontend()`, low-priority routes, plain `APIRoute`s, `Host`, `WebSocketRoute`
+  and other `Mount`s fail start-up.
+- **Tenant isolation, RLS and tests (_STY-091_, _STY-103_)**: tenant routes name
+  `{tenantSlug}` (never in session); non-members and foreign IDs get `404` (except
+  assignment `DELETE` `personId`). Every table except `alembic_version` has forced RLS
+  with a policy; `roadmaps_app` owns nothing and cannot bypass RLS or alter
+  `platform_audit_log` or history. Tests prove the v1 role-by-route matrix (Admin, Product
+  Lead, Viewer under `role_id NOT NULL`, ended membership `404`, non-member, anonymous),
+  cross-tenant sweep, unassigned-lead/Viewer refusals, last-admin guard and RLS.
 
 ## Context
 

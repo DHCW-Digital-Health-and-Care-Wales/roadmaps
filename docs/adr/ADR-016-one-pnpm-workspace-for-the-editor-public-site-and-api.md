@@ -18,33 +18,63 @@
 
 _Synced through: STY-158 amendments; sections below are authoritative on conflict._
 
-- **Workspace layout**: one pnpm workspace (`roadmaps`) holding `apps/editor/`,
-  `apps/public-site/`, `apps/api/` and `packages/api-types/`; no Turbo, no
-  `shamefully-hoist`, shared versions pinned in `pnpm-workspace.yaml` `catalog:`, Node 26+
-  in lockstep across `.nvmrc`, CI, `engines` and `@types/node` (_Layout and name_,
+- **Workspace and toolchain**: one pnpm workspace (`roadmaps`) holding `apps/editor/`
+  (`/roadmaps/`, no `/roadmaps-editor/` redirect), `apps/public-site/`
+  (`/product-roadmaps/`), `apps/api/` and `packages/api-types/`. pnpm alone (no Turbo,
+  no `shamefully-hoist`), shared versions pinned in `pnpm-workspace.yaml` `catalog:`,
+  Node 26+ aligned across `.nvmrc`, CI, root `engines` and `@types/node`, and monthly
+  grouped Dependabot updates for GitHub Actions, pnpm and uv (_Layout and name_,
   _Workspace tooling_, _STY-095_).
-- **Sharing boundaries**: shared config sits at root (`eslint.base.ts`,
-  `tsconfig.base.json`, Prettier), shared data in `fixtures/`, shared TypeScript/React
-  rules in `apps/typescript-react-conventions.md` (not an `AGENTS.md`, so `apps/api/` does
-  not load it), and `packages/` holds only cross-app code that outlives Sheets; public
-  site keeps its own router and lightweight catalogues (no i18next, 100 KB JS budget)
-  (_STY-089_, _STY-095_, _STY-096_).
-- **Lint and hygiene**: `eslint.base.ts` takes the stricter setting per app, hands shared
-  React rules to `react-hooks`, and excludes `onFocus`/`onBlur` from jsx-a11y interaction
-  rules; `knip` checks the pnpm workspace in CI's `repository` job (exempting generated
-  API types); `lefthook.yml` stays fast without `knip` or schema-drift checks (_CHO-045
-  and CHO-046_, _STY-092_).
-- **Branch governance**: `main` enforces squash-only PRs, signed commits, no force-push or
-  deletion, one code-owner and last-push approval (stale dismissed), `CODEOWNERS`
-  (`* @collisdigital`), one gate check (`ci-result`) and owner-only PR bypass;
-  `product-roadmaps` uses the same ruleset with no required check. Agents merge only when
-  authorised and never edit rulesets or settings (_Who may change `main`_, _STY-087_,
-  _STY-088_).
-- **CI and security scans**: `ci.yml` runs `repository` on every PR and path-routes app
-  jobs (`packages/api-types/*` routes to `editor`, `site` and `api`; `site-api` runs when
-  `site` or `api` changes), actionlint/zizmor and PR Dependency review; `dependency-audit.yml`
-  runs OSV and Trivy image scans on `main`/weekly outside `ci-result` (_CI_, _CHO-031_,
+- **Sharing boundaries**: lightest home — root config (`eslint.base.ts`,
+  `tsconfig.base.json`, Prettier) extended per app, root data (`fixtures/sheets/`), and
+  `packages/` only for multi-app code outliving Sheets (Sheets CSV code stays per-app).
+  One package per shared job (`@fontsource-variable/roboto`); public-site exceptions are
+  its static-prerendered router (incompatible with hash history) and lightweight EN/CY
+  catalogues without `i18next`/`react-i18next` (100 KB script budget) (_STY-089_,
+  _STY-095_, _STY-096_).
+- **Lint, hygiene and hooks**: `eslint.base.ts` takes each app's stricter setting
+  (including `@eslint-react`), excludes `onFocus`/`onBlur` from `jsx-a11y` interaction
+  rules, and gives overlapping React rules to `react-hooks` (`ownedByReactHooks`).
+  `knip` checks unused files, exports and dependencies workspace-wide (`apps/api`
+  ignored; `packages/api-types/src/generated/**` exempt from unused-export checks).
+  `lefthook.yml` runs Prettier, touched-app ESLint and `ruff` on commit, TypeScript
+  typecheck and `ty` pre-push, without `knip` or drift checks (_Workspace tooling_,
+  _STY-095_, _CHO-045 and CHO-046_, _STY-092_).
+- **Public site deployment**: `product-roadmaps` builds `apps/public-site` from `main`
+  head nightly and manually (no cross-repo trigger or secret), splitting build (no Pages
+  permission) from deploy (no project code), keeping `check-sheet.yml`, a read-only
+  default token and literal checkouts (_The public site_, _STY-088_).
+- **Branch governance**: `main`'s ruleset (JSON in-repo, owner-applied) enforces
+  squash-only PRs, signed commits, no force-push or deletion, one code-owner and
+  last-push approval (stale dismissed), `CODEOWNERS` (`* @collisdigital`), one gate
+  check (_CI result_), and PR-only owner bypass (which cannot lift merge-method rules).
+  `product-roadmaps` shares the ruleset and code owner without a required check. Agents
+  merge only on per-PR owner authorisation and never edit rulesets or settings (_Who may
+  change `main`_, _STY-087_, _STY-088_).
+- **CI and audits**: `ci.yml` runs `repository` on every PR (`knip`,
+  `@roadmaps/api-types` typecheck/lint, generated-schema drift), path-routes PRs
+  (`packages/api-types/*` to `editor`, `site`, `api`; `site-api` runs on `site`/`api`
+  changes, checking a seeded public-mode API build for no-JS, axe, Lighthouse, sheet
+  sync and `--filter @roadmaps/public-site` install), checks OpenAPI drift in
+  `api-verify`, lints workflows (`actionlint`/`zizmor`), and gates PR Dependency review
+  plus fail-closed `image-deps` Trivy scans (`trivy-scan.sh`, image-changing PR/manual
+  runs only); pushes to `main` and manual runs otherwise run all jobs.
+  `dependency-audit.yml` runs OSV lockfile and Trivy production/`dev`-tools image scans
+  on `main` and weekly outside _CI result_ (_CI_, _STY-087_, _CHO-031_, _STY-092_,
   _CHO-070_, _STY-158_).
+- **Guides and E2E**: root `AGENTS.md` holds cross-repo rules and area routing; shared
+  TypeScript/React rules live in `apps/typescript-react-conventions.md` (not an
+  `AGENTS.md`, avoiding `apps/api/`); archived records are never rewritten. E2E stays
+  per-app until a cross-app or real-API journey adds root `e2e/` (_CI_, _Agent guides_,
+  _STY-095_).
+- **Accepted risks and preconditions**: shared Pages origin cannot isolate the editor
+  from the public site's third-party analytics or other org sites — tokens stay in
+  memory only, and an editor custom domain is required before switching the deployed
+  editor to the API. Accepted risks: nightly deploys build `main` head as-is; owner
+  bypass can skip checks, review and signatures; GitHub disables `product-roadmaps`'
+  schedule after 60 inactive days; unsigned cloud-agent commits need owner bypass; local
+  agents share the owner's admin/bypass identity; org owners retain admin on both repos
+  (_Consequences_).
 
 ## Context
 

@@ -47,34 +47,57 @@
 
 _Synced through: STY-166 amendments; sections below are authoritative on conflict._
 
-- **Runtime and layering**: Python 3.15 FastAPI, sync `def` routes, SQLAlchemy 2.1 on
-  psycopg 3 (`lazy="raise"`); import order `route → service → authz → repository`, only
-  services end transactions; `after_begin` sets tenant and person per transaction
-  (_Layering_, _Tenant and person_, _STY-105_).
-- **Schema**: text enums with `CHECK`; UTC `timestamptz`; FKs declare `ondelete`; every
-  `text` column bounded (no exemptions) (_Schema conventions_, _CHO-076_).
-- **Wire contract**: camelCase; request models forbid extra keys; bilingual `{ en, cy }`
-  (`cy` nullable); committed `openapi.json` and `openapi-public.json` generate
-  `packages/api-types` (root + `/public`), imported only in editor `src/infrastructure/`
-  and public-site sync, checked in CI (_The contract with the editor_, _STY-092_, _STY-157_).
-- **Errors and waits**: refusals use `{ detail, code, params }` (except Starlette's
-  plain-text 400/413); every DB wait but one has a deadline — an ordinary route against a
-  frozen DB process waits until disconnect, only `/ready`'s thread bounds it; failed route
-  waits answer `503 service.unavailable` (_Errors_, _STY-101_, _CHO-049_).
-- **Idempotent writes**: change-set routes require `UUID` `Idempotency-Key`; `'lists'` and
-  `'access'` `request_hash` binds operation and path entity; exact `POST /roadmaps`
-  replays answer `201`; `409` conflicts return server values only; named convergent no-ops
-  (`PATCH`, publish/unpublish, active `POST /tags`, zero-write save) answer `200` with no
-  change set; invitation create/reissue omit `email` from `request_hash` and resolve IDs
-  via `change_summaries`.
-- **HTTP surface**: contract routes under `/api/v1`, probes at root; editor API is
-  same-origin with no CORS; keyless public bulk read `/api/v1/public/{tenantSlug}/roadmaps`
-  returns natural keys (no internal UUIDv7s), `*` CORS, `max-age=300` and OGL v3.0
-  attribution (_The public read_, _STY-157_).
-- **Migrations, roles and tooling**: upgrade-only Alembic before serving; 10 no-login roles
-  (5 callers, 4 definers incl. `roadmaps_scratch_definer`, 1 owner) in `bootstrap.sql`
-  (run before migrations); app-role template-clone tests (`<=4` xdist workers); Ruff,
-  pinned ty, fail-closed settings, JSON logs, OTel, CLI jobs (_Migrations_, _STY-166_).
+- **Runtime and layering**: Python 3.15 FastAPI, sync `def` routes, SQLAlchemy
+  2.1/psycopg 3 (`lazy="raise"`). Layers `route→service→authz→repository` (`authz`
+  reaches `SessionAuthenticator` via `app.state`); only services commit/roll back;
+  `after_begin` sets tenant/person (`set_config`), unset when absent.
+- **Schema and claims**: `text` `CHECK` enums, UTC `timestamptz`, FK `ondelete`,
+  `uuidv7()`/validated client keys; public `text` columns catalog- and model-bounded
+  (no exemptions; text arrays refused; `jsonb`/`json`/`bytea` unchecked, bound new);
+  oversize/NUL/surrogate sign-in `sub`/`email` refuse login, `name` drops.
+- **Wire contract**: camelCase via `ApiRequestModel` (forbids extra/`snake_case` keys:
+  `422 extra_forbidden`, omitted from `loc`) and `ApiResponseModel`; bilingual
+  `{en, cy}` (`cy` nullable; optional response keys required). Committed
+  `openapi.json`/`openapi-public.json` (CI-checked) generate `@roadmaps/api-types`
+  (`/public`) TS/`zod/mini`, editor-imported in `src/infrastructure/**` only.
+- **Errors and conflicts**: `{detail, code, params}` refusals (`HTTPException` banned;
+  validation omits input), except Starlette plain-text `400`/`413`; exhaustive
+  `ErrorCode` map, status fallbacks. `23505` classifies via `diag.constraint_name`
+  (same/cross-tenant ID collisions: `409 request.idempotency_conflict`);
+  `family.conflict`/`roadmap.conflict` return server values only;
+  `roadmap.choice_not_listed`: `{fields, items}`.
+- **Database waits**: engine deadlines bound route waits except frozen DB processes
+  (unbounded on routes; only `/ready`'s thread bounds them, `503 service.not_ready`);
+  failed waits: `503 service.unavailable`. Jobs drop statement/lock limits; migrations
+  keep libpq defaults; TCP limits exclude Unix sockets.
+- **Idempotent writes**: change-set routes require `UUID` `Idempotency-Key`
+  (`<key>:<scope>` shares hash); `'lists'`/`'access'` bind `"op"`/path ID.
+  `POST /roadmaps` takes client `UUID7` `id`, replays `201` (retired-row visibility).
+  Invitation create/reissue omit `email` from `request_hash`, resolve server `uuidv7()`
+  via `change_summaries`, check create `email` (`409`/`404`).
+- **Convergent no-ops**: `PATCH`, publish/unpublish, active `POST /tags`, zero-write
+  `POST /save` (and already-published `/save-and-publish`) roll back, no change set
+  (`200`); `POST /save` deletes scratch by `version` (retry
+  `409 scratch.version_conflict`).
+- **HTTP surface**: `/api/v1` contract routes; root `/health`/`/ready` (no `*z`).
+  Same-origin editor API (no CORS) serves hosted editor, omits prod `/docs`/OpenAPI;
+  non-public `no-store`; all send `nosniff`, CSP, same-origin policy and body limit.
+- **Public read**: keyless `/api/v1/public/{tenantSlug}/roadmaps` (`*` CORS,
+  credential-free), publications/lists in one `REPEATABLE READ READ ONLY` tx: natural
+  keys (no UUIDv7s), `COLLATE "C"`, bilingual OGL v3.0/`Link`, `max-age=300` (no
+  `ETag`, `STY-120`), `404 request.not_found` on unknown/malformed slugs (malformed
+  pre-DB), empty `200` `roadmaps: []`.
+- **Migrations and roles**: upgrade-only `0001_<slug>` Alembic runs as `roadmaps_owner`
+  before serving (backward-compatible, explicit grants, CI checks). `bootstrap.sql`
+  (pre-migration; re-run for `STY-166`) revokes `PUBLIC` `TEMPORARY`/routine `EXECUTE`;
+  10 no-login roles (owner, 5 exclusive callers, 4 definers incl.
+  `roadmaps_scratch_definer`). `/ready` checks revision, least-privilege role
+  (`roadmaps_app`/`roadmaps_site_reader`).
+- **Tests and operation**: app-role PG 18 template-clone tests (`<=4` xdist workers,
+  test-only superuser `TRUNCATE`); Ruff (`S`/banned-API), pinned `ty`; fail-closed
+  settings, JSON logs (exception/third-party text dev-only; uvicorn `WARNING`+
+  elsewhere), OTel (no test/CI export), bilingual seeder (local/`dev` sidecar,
+  loopback/superuser guards), CLI jobs.
 
 ## Context
 

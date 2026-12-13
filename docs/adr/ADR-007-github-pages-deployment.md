@@ -15,31 +15,57 @@
 
 _Synced through: CHO-070 amendment, CHO-072; sections below are authoritative on conflict._
 
-- **Build/deploy split**: `editor-verify` builds on every editor run and uploads the Pages
-  artifact on pushes to `main` only; `deploy` runs `actions/deploy-pages` alone (no
-  checkout/install) with `pages: write` + `id-token: write`, after `ci-result` and
-  `editor-verify` (_STY-008_, _STY-087_).
-- **Triggers and concurrency**: PRs cancel superseded runs; `main` deploys latest-wins
-  without cancelling an active deploy (`concurrency: pages`), and manual runs never deploy
-  (_STY-008_).
-- **Base path and chunks**: `apps/editor/build/resolve-base-path.ts` resolves
-  `VITE_BASE_PATH` > `PAGES_CUSTOM_DOMAIN` (`/`) > `GITHUB_REPOSITORY` (`/roadmaps/`) >
-  `/`; `configure-pages` `base_path` is a post-build guard, no `CNAME` file; Vite splits
-  `react`/`vendor` chunks without raising the 500 kB warning limit (_STY-008_, _STY-009_,
-  _STY-085_).
-- **Path-filtered CI behind one gate**: `Repository` runs on every run; app jobs skip on
-  PRs only for Markdown, `docs/`, `.agents/`, `.claude/`, `build/`, `osv-scanner.toml`, or
-  other apps' directories; shared fixtures run their readers' jobs (`fixtures/sheets/` →
-  editor + site; `roadmap-merge/` and `short-names/` → editor + API;
-  `scripts/ci/classify-changes.sh`, fail-closed); `ci-result` is `main`'s sole required
-  check (_STY-087_, _CHO-062_, _CHO-072_).
-- **Public site and supply chain**: `product-roadmaps` builds and publishes
-  `apps/public-site` (`/product-roadmaps/`) nightly and manually from `main` with the same
-  build/deploy split; actions are SHA-pinned, Node tracks `.nvmrc` (26+), pnpm enforces
-  `minimumReleaseAge`, Dependency review gates PRs, and OSV + image Trivy audits on `main`
-  run outside `ci-result` (_STY-088_, _CHO-031_, _CHO-070_).
-- **Config**: public Google IDs live in `apps/editor/.env.production` (no GitHub Secrets);
-  the Pages origin must be in the OAuth client's Authorised JavaScript origins.
+- **Build/deploy split and permissions**: `editor-verify` builds and, on `main` pushes
+  only, runs `configure-pages` and `upload-pages-artifact` (attempt-named); `deploy`
+  runs `actions/deploy-pages` alone (no checkout/install) using that artifact name after
+  `ci-result` and `editor-verify`. Permissions: top-level `contents: read`,
+  `editor-verify` adds `pages: read`, `editor-e2e` keeps default, `deploy` has only
+  `pages: write` and `id-token: write` (_STY-008_, _STY-087_).
+- **Triggers and concurrency**: Triggers are `pull_request`, `push` to `main`, and
+  `workflow_dispatch`. Only `main` pushes deploy (manual runs check only; re-run a
+  `main` run to redeploy). Per-PR/ref concurrency cancels PR runs only; newer `main`
+  pushes replace pending runs without cancelling active work, and `deploy` holds
+  `concurrency: pages` without cancelling (_STY-008_).
+- **Editor base path and chunks**: `apps/editor/build/resolve-base-path.ts` (shared by
+  Vite and Playwright; blank values count as unset) resolves `VITE_BASE_PATH` >
+  `PAGES_CUSTOM_DOMAIN` (`/`) > `GITHUB_REPOSITORY` (`owner/owner.github.io` → `/`, else
+  `/<repo>/`, giving `/roadmaps/` with no hardcoded path or `/roadmaps-editor/`
+  redirect) > `/`. `configure-pages` `base_path` is a post-build guard on
+  `apps/editor/dist/index.html`; write no `CNAME`. Vite splits `react`/`vendor` chunks
+  alongside lazy routes without raising the 500 kB limit; Zod uses `zod/mini`
+  (_STY-008_, _STY-009_, _STY-085_).
+- **Path-filtered CI behind one gate**: `Repository` runs every run (Prettier, root
+  typecheck/lint/tests, knip, actionlint, zizmor). App jobs skip on PRs only for
+  Markdown, `docs/`, `.agents/`, `.claude/`, `build/`, `osv-scanner.toml`, or other
+  apps' directories; shared fixtures run their readers (`fixtures/sheets/` → editor,
+  site; `fixtures/roadmap-merge/`, `fixtures/short-names/` → editor, API).
+  `scripts/ci/classify-changes.sh` fails closed on unmapped fixtures, non-app `apps/`
+  directories, and prefix collisions. `main` pushes and manual runs run all jobs (except
+  image Trivy scans below); `ci-result` needs every non-deploy job
+  (`build/ci-workflow.test.ts`), always runs, and is `main`'s sole required check
+  (_STY-087_, _CHO-062_, _CHO-072_).
+- **Public site CI and publishing**: `site-verify`, `site-e2e`, and `site-lighthouse`
+  use the same fail-closed classifier and feed `ci-result`; nothing here deploys the
+  site. `product-roadmaps` `deploy.yml` (nightly 02:00 UTC and manual, never on push)
+  and `check-sheet.yml` set top-level `contents: read` and check out this repo's
+  `refs/heads/main` literally (`persist-credentials: false`); `deploy.yml` builds
+  without Pages permissions and deploys `apps/public-site/dist` in a `deploy-pages`-only
+  job (`pages: write`, `id-token: write`). Site hardcodes `/product-roadmaps/` in
+  `vite.config.ts` (_STY-088_).
+- **Supply chain and runtime**: Actions are SHA-pinned (monthly Dependabot); CI uses
+  `pnpm/action-setup` + `actions/setup-node` (`pnpm install --frozen-lockfile`), Node
+  from `.nvmrc` (Active LTS 26+, enforced by root `engines`), and pnpm
+  `minimumReleaseAge` (one week, frozen installs included). Dependency review gates PRs
+  and manual runs via `ci-result`; `dependency-audit.yml` runs OSV-Scanner weekly and on
+  `main` pushes outside `ci-result`. `container-verify` Trivy-scans production/`dev`
+  images only on PRs or manual runs that can change them, so `main` image findings fail
+  `dependency-audit.yml` instead of blocking deploys (_STY-008_, _STY-097_, _CHO-031_,
+  _CHO-070_).
+- **Config and OAuth origin**: Public IDs (`VITE_GOOGLE_CLIENT_ID`,
+  `VITE_GOOGLE_SPREADSHEET_ID`) live in `apps/editor/.env.production` (mirrored in
+  `.env.example`), Zod-validated at startup; `.env`/`.env.local` are git-ignored, with
+  no GitHub Secrets. Add the production origin (`https://<owner>.github.io` or custom
+  domain) to the OAuth client's Authorised JavaScript origins.
 
 ## Decision
 

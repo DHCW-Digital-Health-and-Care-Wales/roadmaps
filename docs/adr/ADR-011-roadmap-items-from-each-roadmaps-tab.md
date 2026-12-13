@@ -14,29 +14,57 @@
 
 _Synced through: STY-151 amendment; sections below are authoritative on conflict._
 
-- **Domain `RoadmapItem` shape**: fields use glossary names (`tags`, `expectedOutcome`,
-  `organisationIds`), optional text is `null` when English is blank, lists default to
-  `[]`, and no tab/row/column reaches domain; `id: string | null` comes from `Item ID`
-  (duplicates beyond the first row become `null` + `duplicate-item-id` problem) (_What a
-  roadmap item is_, _ADR-012_).
-- **Placements and organisations**: the six `ROADMAP_PLACEMENTS` stay a domain vocabulary;
-  unrecognised or blank horizons are kept with `placement: null` and `writtenHorizon`;
-  organisations are served by `listOrganisations()`, stored as `organisationIds` and shown
-  by short name (national first, then alphabetical) (_ADR-014_).
+- **Domain `RoadmapItem` shape**: model every permitted column with glossary names
+  (`tags`, `expectedOutcome`, `organisationIds`); keep sheet headers (`Labels`, `Outcome`)
+  in the parser and no tab/row/column in domain. Optional text is `null` when English is
+  blank, lists default to `[]`, text keeps line breaks, and `tags` keep cell order without
+  repeated English. `id: string | null` comes from `Item ID` by header; publishing assigns
+  missing IDs to kept rows, while later duplicates get `id: null` and a
+  `duplicate-item-id` problem (_What a roadmap item is_, _ADR-012_).
+- **Placements**: the six `ROADMAP_PLACEMENTS` (`recently-delivered`, `now`, `next`,
+  `later`, `delivered-this-year`, `not-doing`; `ROADMAP_HORIZONS` is `now`/`next`/`later`)
+  stay a domain vocabulary in public-site order, with catalogue-copy headings matching
+  typed values (ADR-008). Blank or unrecognised horizons keep the item with
+  `placement: null`, `writtenHorizon` (`""` if blank; `null` when placed) and a problem
+  (_What a roadmap item is_, _ADR-014_).
+- **Organisations**: served by `listOrganisations()`, not a domain vocabulary; items carry
+  `organisationIds` and cards show short names (national first, then alphabetical). The
+  Sheets adapter keeps the built-in list, matches codes like headers, omits unknown codes
+  from `organisationIds` with a problem, and keeps each unknown code as written
+  (_ADR-014_).
 - **Bilingual details and Welsh edit locks**: `details` is `LocalisedDetails` (independent
-  English and Welsh `DetailLine` outlines with whole-outline fallback); Sheets pairs
-  `Details (cy)` only when every English line is translated, otherwise keeping raw text in
-  `writtenWelshDetails` for conflict checks; `hasWelshTags` and `hasWelshDetails` are
-  adapter flags gating edits (_STY-039_, _STY-151_).
-- **Header lookup and `Template`**: columns are matched by row-1 header (case/accent/space
-  insensitive, first match wins), never by position; `listRoadmapItems` makes three
-  sequential reads (tabs, index, roadmap tab) for published and unpublished roadmaps;
-  adding a roadmap checks `'Template'!1:1` for `Title` and `Horizon` and copies it without
-  modifying `Template` (_Reading the items_, _STY-040_).
-- **Fault isolation**: missing roadmap ID raises `not-found`; missing tab, empty tab or
-  missing `Title` raises `invalid-data` for that roadmap alone; missing `Horizon` keeps
-  all items unplaced; blank `Title` rows and unknown organisation codes are dropped with
-  problems (_Mistakes in a roadmap tab_).
+  English and Welsh `DetailLine` `{ text, level }` outlines); `level` stores written
+  hyphens and `settleDetails` computes display nesting. The Welsh UI shows the Welsh
+  outline whole or falls back to the marked English outline. Sheets pairs `Details (cy)`
+  with `Details` by position (the public site reads the same two outlines, STY-160),
+  setting the Welsh outline only when every English line is translated; any other Welsh
+  (`-` borrowing English, differing count, or Welsh without English) leaves it empty and
+  keeps raw text in `writtenWelshDetails` (`null` otherwise) for conflict checks.
+  `hasWelshTags` and `hasWelshDetails` flag non-empty Welsh cells (paired or not);
+  `hasWelshDetails` locks detail editing and is never derived from the Welsh outline
+  (_STY-037_, _STY-039_, _STY-151_).
+- **Header lookup and reads**: match columns by row-1 header, never position, sharing
+  ADR-009's header reader (case/accent/space/punctuation-insensitive, first match wins,
+  same Welsh suffixes). `RoadmapRepository` adds only
+  `listRoadmapItems(roadmapId, options?)` (ADR-002's no `getRoadmap` stands), in row
+  order. The Google adapter runs three sequential reads (tab list, index, roadmap tab)
+  whether published or not—never caching tab names or reading all tabs with the list. A
+  pure parser in `infrastructure/google-sheets/` returns items plus structured problems
+  (codes with row, column and value; no prose) (_Reading the items_, _Consequences_).
+- **`Template` tab**: when starting a roadmap, read `'Template'!1:1` alone to verify
+  `Title` and `Horizon`, then copy it with non-header rows emptied or deleted and no
+  `Item ID` column until first publish. Never read other `Template` rows, use it for
+  another tab's columns, or modify `Template` (_STY-040_).
+- **Fault isolation and tab mistakes**: tab failures affect only that roadmap's detail,
+  never the list. Raise `AppError('not-found')` for an unknown ID, and
+  `AppError('invalid-data')` for a missing tab (without requesting it), empty tab or
+  missing `Title`. A missing `Horizon` column keeps all items unplaced (one problem).
+  Record a problem when skipping blank-`Title` rows, ignoring mismatched-count Welsh
+  `Labels`/`Details` or Welsh `Horizon`/`Organisations` headers, or leaving missing
+  optional columns or English-less Welsh blank/dropped (_Mistakes in a roadmap tab_).
+- **Format coupling**: the parser duplicates public-site rules; format changes update both
+  analyses, ADR-009, this ADR, `fixtures/sheets/` and the parsers together
+  (_Consequences_).
 
 ## Context
 

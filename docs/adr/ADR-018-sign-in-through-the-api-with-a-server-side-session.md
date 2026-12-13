@@ -43,32 +43,64 @@
 
 _Synced through: STY-110 amendments, STY-112; sections below are authoritative on conflict._
 
-- **OIDC client and identity**: API is a confidential OIDC client (PKCE, `state`, `nonce`),
-  stores no provider token, validates ID tokens via one library against a fixed canonical
-  issuer allow-list; identities are `(issuer, subject)` (never email); Google admits DHCW
-  Workspace only, Entra any non-guest NHS Wales directory user (_The API runs the sign-in_).
-- **Transactions and linking**: same-origin `POST` (`sign-in`, `link`, `redeem`) holds
-  10-minute state; callback is the sole state-changing `GET`; Google sends
-  `prompt=select_account`; only the person links Entra (fresh session), they (never last)
-  or an operator removes an identity; once linked, Entra only.
-- **Invitations**: only a redeemed single-use 7-day invitation (one `NOT NULL` role)
-  creates a person; callback never sees the raw token (`create_sign_in_transaction` binds
-  the hash, redemption definer takes consumed `transaction_id` and matches exact ASCII
-  lower-case verified email); `request_hash` and summaries omit email; fragment token is
-  stripped via `history.replaceState` (pre-JS browser-history residual accepted, bounded
-  by 7d/single-use/verified-email; _STY-110_, _Consequences_).
-- **Sessions and editor**: opaque PostgreSQL row (60m idle / 10h absolute) in a
-  `__Host-`, `Secure`, `HttpOnly`, `SameSite=Strict` cookie (dropping `__Host-`/`Secure`
-  only on local plain-HTTP loopback); every request re-reads the person and refuses a
-  disabled one; state-changing requests reject a mismatched asserted person; no token
-  reaches the browser; "Sign in again" opens a new tab; no tenant switcher until `EPC-030`.
-- **Mock provider**: never admitted in any deployed environment except `dev`; one code
-  path, loopback-only locally except `api.sh e2e-image` (shared netns, `127.0.0.1`
-  publish) and hosted `dev` (`dev`-only image on loopback); picker admits `*.example`
-  invited emails locally and in `dev`, never real staff emails (_Mock provider_).
-- **Records and assurance**: logs allow-list IDs/codes/names (messages local only);
-  Phase 1 cyber sign-off gates hosted deployment and real data (isolated fake-data `dev`
-  excepted), Phase 2 gates hosted Entra; pen test precedes switch-over (_Assurance_).
+- **OIDC client**: Confidential client (PKCE `S256`, `state`, `nonce`, top-level
+  `response_mode=query`, `openid email profile`), no stored tokens; fixed issuer
+  allow-list (Google Workspace; single-tenant Entra, never `common`/`organizations`),
+  per-provider callbacks. One library validates pinned `RS256` keys (fail-closed) and
+  claims (`python-jose`/hand-rolled JWT banned; import-linter confines OIDC/session
+  writes). Google Secret Manager; Entra federated credential/certificate.
+- **Identities**: `(issuer, subject)` (Google `sub`, Entra `oid`), canonical issuer;
+  email/name display-only (no picture). Google admits DHCW Workspace (Internal, `hd`,
+  `email_verified`); Entra non-guest NHS Wales users.
+- **Transactions**: Same-origin `POST` (`sign-in`, `link`, `redeem`) stores 10m state,
+  issuer, allow-listed return path behind `SameSite=Lax` cookie (sole anonymous write).
+  Callback is sole state-changing `GET` (static landing), refusing disabled people,
+  Google once Entra-linked, wrong `redeem` issuers. Google always sends
+  `prompt=select_account`; Entra `prompt=login` post-sign-out.
+- **Invitations**: Only redeemed single-use 7d invitations (hashed token, one
+  `NOT NULL role_id`) create people; first/replacement admins via platform job. Editor
+  strips fragment tokens (`history.replaceState`), posts on accept. Callback never sees
+  raw tokens: `create_sign_in_transaction` binds hash (no `p_invitation_id`); redemption
+  definer takes consumed `transaction_id` (`<=5m`), locks `(issuer, subject)`, checks
+  availability, inviter `members:manage`, exact ASCII lower-case verified email (Entra
+  awaits spike). Summaries and create/reissue `request_hash` omit email.
+- **Linking**: Only the person links Entra (`<10m` session, one/issuer, no move/merge,
+  revokes others, rotates ID); only they (never last, `<7d`, or newer session) or
+  operator removes one, never tenant admins. Linked users use Entra only; cut-over ends
+  Google and its sessions.
+- **Sessions and editor**: Opaque PostgreSQL sessions (hashed ID, no IP/UA, 60m idle/10h
+  absolute) use `__Host-`, `Secure`, `HttpOnly`, `SameSite=Strict`, `Path=/`, no-expiry
+  cookies; only local plain-HTTP loopback off Cloud Run drops `__Host-`/`Secure`
+  (`Settings.cookie_secure`; port-scoped locally). Requests re-read session/person
+  (refusing disabled); mutations check asserted person; sign-out revokes app session
+  only (no `Clear-Site-Data`/provider sign-out). Editor holds no token, warns pre-idle,
+  re-signs in new tab (same person keeps forms); switcher awaits `EPC-030`.
+- **Mock provider**: One OIDC path, excluded from prod; refused on Cloud Run except
+  `ROADMAPS_ENV=dev` (no Google/Entra, literal loopback mock/DB URLs, `dev`-only image;
+  `pre-prod`/`prod` refuse `dev`/mock/sidecars). Binds `127.0.0.1` locally except
+  `api.sh e2e-image` (shared netns, `127.0.0.1` publish) and hosted `dev` (instance
+  probe interfaces, loopback-only; PostgreSQL loopback-only). Picker admits seeded
+  personas and `*.example` emails (local/`dev`), never real staff.
+- **Records and logging**: `sessions`/`sign_in_transactions` enforce RLS via no-login
+  definers (pinned `search_path`, `PUBLIC` revoked); `roles`/`role_permissions` grant
+  `person_select` RLS when `app.tenant_id IS NULL`. Append-only platform audit logs
+  person create/disable, identity link/remove, platform-job invites; security events to
+  stdout (2y). Logs allow-list IDs, exception types, SQLSTATE/constraint names, frames
+  (no DB diagnostic values; messages local off Cloud Run). Per-table purges
+  (1d/30d/90d, `roadmaps_purge`) fail closed on unexpected `ROADMAPS_*`.
+- **Assurance**: Threat model (`STY-102`) precedes identity code; owner cyber sign-off
+  gates hosted deployment/real data (including staff), not local/dev coding (reopens on
+  material change). Phase 1 gates hosted API, Google client, real data except fake-data
+  `dev` (no Google/Entra/public endpoint, wiped in-instance DB, stripped IAP headers).
+  Phase 2 gates hosted Entra except `EPC-028` spike (spike-only app, operators'
+  accounts, no hosted DB). Pen test precedes switch-over.
+- **Accepted risks**: Assumes office devices, not clinical workstations. Accepted: no
+  MFA/Google step-up; `<=10h` leaver access; post-sign-out Google re-sign-in until
+  Entra; desk walk-up; cookie replay; callback `code`/`state` in restricted logs; Google
+  outage stopping sign-ins; parallel-dev rework; prod `dev`-mock setting; `e2e-image`
+  bridge reachability, rootful Docker `>=28.3.3` documented not checked; reused removed
+  item IDs (`STY-147`); pre-JS history fragment tokens (7d/single-use/verified-email,
+  `STY-112`).
 
 ## Context
 

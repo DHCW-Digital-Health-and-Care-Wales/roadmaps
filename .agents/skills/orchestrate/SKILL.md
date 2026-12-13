@@ -260,9 +260,9 @@ For each item report:
   the PR was babysat, CI wait and fix pushes, including findings first caught
   by CI or bots.
 
-Update `brief-common.md` with relevant learnings before the next item starts.
-Update `run-handoff.md` with queue, task IDs, PR heads, policy, outcomes and
-next concrete action. Carry the compact record through context compaction.
+Update and prune `brief-common.md` (`references/brief.md`) before the next item
+starts. Update `run-handoff.md` with queue, task IDs, PR heads, policy, outcomes
+and next concrete action. Carry the compact record through context compaction.
 
 ## 5. Stop and summarise
 

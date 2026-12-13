@@ -7,6 +7,47 @@
 - Date: 2026-11-10 (amended in ADR-013: category names and family colour come from their
   lists; amended in STY-040: the editor adds a row to the roadmap index)
 
+## Binding rules
+
+_Synced through: STY-040 amendments; sections below are authoritative on conflict._
+
+- **Domain `Roadmap` shape**: `id` is the public-site slug of `Sheet` (short name) via
+  `shortNameAddress` (`domain/roadmap/short-name.ts`); `title.en` is never empty and
+  `cy: ""` falls back to English via `localise`. Optional `LocalisedText` is `null` when
+  English is blank, preserving line breaks; `productLead` is unsplit English free text;
+  `lastUpdated` is `YYYY-MM-DD`. No tab, row, cell or column crosses into the domain; the
+  adapter keeps `id` → tab internal (_What a roadmap is_, _STY-040_).
+- **Categories and colours**: The six `ROADMAP_CATEGORIES` IDs stay fixed until the
+  public site reads `Categories` (blank or unknown → `null`), while category IDs and
+  names come from `Categories` (not the catalogue). Roadmaps in a family take name and
+  colour from `Families`; ungrouped roadmaps keep their own. Colours are lower-case
+  `#rrggbb` (`#rgb` expands to `#rrggbb`), decorative only (swatch or border, never text
+  or text backgrounds), with `null` using a theme token, not `#325083` (_What a roadmap
+  is_, _Mistakes in the list_, _ADR-013_).
+- **Listing and grouping**: Every index row returns in sheet order whether published or
+  not; `published` is `true` only for `Enabled === "Yes"`, and the UI badges unpublished
+  roadmaps. The main page groups by product family (ignoring case, accents, spaces and
+  punctuation), ordered by localised family name then localised title, followed by
+  ungrouped roadmaps by title; category is a card label, not a grouping (_Which roadmaps,
+  in what order_).
+- **Sheets reads and adds**: Two sequential `SheetsClient` reads fetch metadata then the
+  lowest-`index` tab with `FORMATTED_VALUE` (never assume `Roadmaps` or read `A:ZZ`
+  without a tab name, which hits the first visible tab). Adding appends one row after the
+  last row in use plus its tab atomically with `Enabled = No`; editor-written short names
+  allow letters, numbers, spaces and hyphens and must yield an address, while hand-typed
+  rows read as before and existing-tab rows stay manual (_Reading the list_, _STY-040_).
+- **Fault tolerance**: A pure parser in `infrastructure/google-sheets/` records
+  structured problems (codes with row, column and value; no prose), collected for a
+  deferred sheet-health view and not yet shown. Duplicate slugs keep the first enabled
+  row (else first); slugs with no letters or digits are skipped; missing tabs stay
+  listed; missing `Enabled` or zero enabled rows list as unpublished. Raise non-retryable
+  `AppError('invalid-data')` only on no tabs, an empty first tab, or no `Sheet` header
+  (`invalid-response` stays for API-schema mismatches) (_Reading the list_, _Mistakes in
+  the list_, _Consequences_).
+- **Format co-maintenance**: Because the parser duplicates the public site's rules,
+  format changes update `docs/analysis/roadmaps-tab-format.md`, this ADR,
+  `fixtures/sheets/` and the parser together (_Consequences_).
+
 ## Context
 
 The editor lists every visible worksheet as a roadmap (STY-002). The public site, which

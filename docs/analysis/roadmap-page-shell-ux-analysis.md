@@ -32,6 +32,28 @@
   09:40, so the publish at 09:41 is refused. In another the session has expired by
   09:50.
 
+## Settled design
+
+_Settled 2026-11-17 (drawn alone in `roadmap-page-shell-ux-chosen.html`); see
+[Outcome](#outcome) for full details. Note: `page-headers-ux-analysis.md` (`EPC-013`)
+later refined the sticky strip, jump links, About layout and phone pending bar._
+
+- **Pinned controls (`B`, `STY-052`)**: title row sticks at the top and pending changes pin
+  in a foot bar (`Publish` / `Discard`, or `Save` when unpublished); `Publish roadmap` sits
+  visible at the top (moving into `More` when stuck on a phone); failures and publish
+  outcomes stack above or replace the foot bar (`"Changes published"` auto-clears after 8s).
+- **Conflict review (`STY-052` D12, D16–D17, D22–D23)**: opens in a dialog rather than
+  in-page; once decided, goes to publish confirmation (or `"Every change is decided. Nothing
+is left to publish."` with Close returning focus to the title); removed items remain in a
+  dismissible foot notice.
+- **Jump links and About (`E` + `D`, `STY-053`)**: `"Jump to"` menu in the sticky title row
+  plus scrolling in-page links below folded one-line `About this roadmap` (holding family
+  and category inside `"Show more"`); unplaced items stay first.
+- **Shell & reconnect (`STY-054`–`STY-057`)**: scrolling header/phase banner, left
+  navigation with family colours and pending-change dots (drawer + dot badge on phone), and
+  in-place reconnect dialog (`STY-057`, hard prerequisite for `STY-052`).
+- **Decisions live in**: `STY-052`, `STY-053`, `STY-054`, `STY-055`, `STY-056`, `STY-057`.
+
 ## Readers and where they are
 
 A Product Lead with about 30 minutes a week for roadmaps (persona A1), mostly at a desk

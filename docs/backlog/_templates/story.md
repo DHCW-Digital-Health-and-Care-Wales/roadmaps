@@ -22,7 +22,8 @@
   owner decisions, departures and the contract a dependent relies on cannot be
   inferred. A plan, a file inventory or a restated guide can, and goes stale:
   leave it out. Area guides (`AGENTS.md` along the changed paths) are found by
-  the directory ancestry, not listed here.
+  the directory ancestry, not listed here. Once a settled analysis or persona is
+  distilled into Decisions, do not list it as full required reading.
 - **Never rewrite the claim.** Acceptance criteria keep their wording; a
   change of mind is a Decisions entry that names the scenario it changes, and
   a build that differs is a Departures entry.

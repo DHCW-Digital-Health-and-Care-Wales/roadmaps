@@ -48,7 +48,8 @@ report in the conversation only.
    Read the root `AGENTS.md`, the `AGENTS.md` along each changed path's
    directory ancestry and the shared conventions files those guides point to,
    the epic's `delivery-notes.md` when the change belongs to an epic, and the
-   binding ADRs, plus `.agents/skills/writing-for-agents/SKILL.md` and
+   binding ADRs (per root `AGENTS.md`), plus
+   `.agents/skills/writing-for-agents/SKILL.md` and
    `docs/operations/authoring-agent-instructions.md` whenever the diff touches
    a guide file (as the authoring guide defines it); cite the rule by file and
    line, never from memory. A docs-only diff is reviewed against

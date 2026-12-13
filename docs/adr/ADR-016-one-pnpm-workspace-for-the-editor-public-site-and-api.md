@@ -14,6 +14,68 @@
   images with Trivy, and CI only a pull request that can change one; STY-158: the API's
   types package routes to the public site too, and CI builds the site from the API)
 
+## Binding rules
+
+_Synced through: STY-158 amendments; sections below are authoritative on conflict._
+
+- **Workspace and toolchain**: one pnpm workspace (`roadmaps`) holding `apps/editor/`
+  (`/roadmaps/`, no `/roadmaps-editor/` redirect), `apps/public-site/`
+  (`/product-roadmaps/`), `apps/api/` and `packages/api-types/`. pnpm alone (no Turbo,
+  no `shamefully-hoist`), shared versions pinned in `pnpm-workspace.yaml` `catalog:`,
+  Node 26+ aligned across `.nvmrc`, CI, root `engines` and `@types/node`, and monthly
+  grouped Dependabot updates for GitHub Actions, pnpm and uv (_Layout and name_,
+  _Workspace tooling_, _STY-095_).
+- **Sharing boundaries**: lightest home — root config (`eslint.base.ts`,
+  `tsconfig.base.json`, Prettier) extended per app, root data (`fixtures/sheets/`), and
+  `packages/` only for multi-app code outliving Sheets (Sheets CSV code stays per-app).
+  One package per shared job (`@fontsource-variable/roboto`); public-site exceptions are
+  its static-prerendered router (incompatible with hash history) and lightweight EN/CY
+  catalogues without `i18next`/`react-i18next` (100 KB script budget) (_STY-089_,
+  _STY-095_, _STY-096_).
+- **Lint, hygiene and hooks**: `eslint.base.ts` takes each app's stricter setting
+  (including `@eslint-react`), excludes `onFocus`/`onBlur` from `jsx-a11y` interaction
+  rules, and gives overlapping React rules to `react-hooks` (`ownedByReactHooks`).
+  `knip` checks unused files, exports and dependencies workspace-wide (`apps/api`
+  ignored; `packages/api-types/src/generated/**` exempt from unused-export checks).
+  `lefthook.yml` runs Prettier, touched-app ESLint and `ruff` on commit, TypeScript
+  typecheck and `ty` pre-push, without `knip` or drift checks (_Workspace tooling_,
+  _STY-095_, _CHO-045 and CHO-046_, _STY-092_).
+- **Public site deployment**: `product-roadmaps` builds `apps/public-site` from `main`
+  head nightly and manually (no cross-repo trigger or secret), splitting build (no Pages
+  permission) from deploy (no project code), keeping `check-sheet.yml`, a read-only
+  default token and literal checkouts (_The public site_, _STY-088_).
+- **Branch governance**: `main`'s ruleset (JSON in-repo, owner-applied) enforces
+  squash-only PRs, signed commits, no force-push or deletion, one code-owner and
+  last-push approval (stale dismissed), `CODEOWNERS` (`* @collisdigital`), one gate
+  check (_CI result_), and PR-only owner bypass (which cannot lift merge-method rules).
+  `product-roadmaps` shares the ruleset and code owner without a required check. Agents
+  merge only on per-PR owner authorisation and never edit rulesets or settings (_Who may
+  change `main`_, _STY-087_, _STY-088_).
+- **CI and audits**: `ci.yml` runs `repository` on every PR (`knip`,
+  `@roadmaps/api-types` typecheck/lint, generated-schema drift), path-routes PRs
+  (`packages/api-types/*` to `editor`, `site`, `api`; `site-api` runs on `site`/`api`
+  changes, checking a seeded public-mode API build for no-JS, axe, Lighthouse, sheet
+  sync and `--filter @roadmaps/public-site` install), checks OpenAPI drift in
+  `api-verify`, lints workflows (`actionlint`/`zizmor`), and gates PR Dependency review
+  plus fail-closed `image-deps` Trivy scans (`trivy-scan.sh`, image-changing PR/manual
+  runs only); pushes to `main` and manual runs otherwise run all jobs.
+  `dependency-audit.yml` runs OSV lockfile and Trivy production/`dev`-tools image scans
+  on `main` and weekly outside _CI result_ (_CI_, _STY-087_, _CHO-031_, _STY-092_,
+  _CHO-070_, _STY-158_).
+- **Guides and E2E**: root `AGENTS.md` holds cross-repo rules and area routing; shared
+  TypeScript/React rules live in `apps/typescript-react-conventions.md` (not an
+  `AGENTS.md`, avoiding `apps/api/`); archived records are never rewritten. E2E stays
+  per-app until a cross-app or real-API journey adds root `e2e/` (_CI_, _Agent guides_,
+  _STY-095_).
+- **Accepted risks and preconditions**: shared Pages origin cannot isolate the editor
+  from the public site's third-party analytics or other org sites — tokens stay in
+  memory only, and an editor custom domain is required before switching the deployed
+  editor to the API. Accepted risks: nightly deploys build `main` head as-is; owner
+  bypass can skip checks, review and signatures; GitHub disables `product-roadmaps`'
+  schedule after 60 inactive days; unsigned cloud-agent commits need owner bypass; local
+  agents share the owner's admin/bypass identity; org owners retain admin on both repos
+  (_Consequences_).
+
 ## Context
 
 EPC-022 turns this repository into a monorepo for the editor and a FastAPI service

@@ -16,6 +16,72 @@
   `CORP: cross-origin`, error CORS with `no-store` and `OPTIONS` `405`; STY-110:
   immediate per-tenant cap of 100 valid pending invitations)
 
+## Binding rules
+
+_Synced through: STY-110 amendments; sections below are authoritative on conflict._
+
+- **One editor/API origin, separate public host**: Editor and API share one origin, one
+  image, and no editor CORS (local Vite `/api` proxy; one `run.app` service pre-domain;
+  load balancer afterward, `run.app` disabled; `ADR-016` custom domain gates leaving
+  GitHub Pages). `ROADMAPS_SERVE_MODE=editor` and `public` run as separate Cloud Run
+  services behind the load balancer too (no OAuth secrets or session routes on `public`;
+  dual-host routing deferred), with no default backend (_Decision_, _STY-118_,
+  _Consequences_).
+- **`Host` allow-list and body limit**: Starlette middleware (`create_app`) holds the
+  `Host` allow-list (`Host` only, never `X-Forwarded-Host`; no wildcards or `www.`
+  redirects) and 1 MiB body limit, returning plain-text `400`/`413` (not ADR-017's
+  envelope) with strict API headers. Bytes count only as read (stopping within one
+  message past the limit; declared oversize bodies on non-reading routes return `413`
+  afterward; streamed ones stay unread) (_Decision_, _STY-101_).
+- **Same-origin proof (CSRF)**: State-changing requests require
+  `Sec-Fetch-Site: same-origin` (or matching `Origin` without Fetch Metadata) and
+  `application/json` bodies. Only the OIDC callback is a state-changing `GET` (ADR-018);
+  other `GET`s are read-only (tested). `SameSite=Strict` is secondary (_Decision_).
+- **Baseline API headers, HSTS and OpenAPI**: Non-public API responses (redirects and
+  refusals included) send `Cache-Control: no-store`, `nosniff`,
+  `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`,
+  `Cross-Origin-Resource-Policy: same-origin`. Responses send
+  `Strict-Transport-Security: max-age=31536000` when `Settings.sends_hsts` holds (except
+  plain-HTTP loopback), without `includeSubDomains`/`preload` until `STY-120`. No `/docs`
+  or live OpenAPI in production (_Decision_, _STY-118_).
+- **Endpoint-identity header tiers**: `RequestContext` selects non-API tiers by
+  `scope["endpoint"]` identity (never path prefixes or `scope["route"]`); other statuses
+  (`404`/`405`/`206`) and `APIRoute`s use strict API headers:
+  - _Editor (`200`/`304`)_: `/` sends `no-store`, strict CSP (no inline script,
+    `frame-ancestors 'none'`), COOP, Referrer-Policy, Permissions-Policy, Trusted Types
+    report-only (no report endpoint until `CHO-069`); `/assets/*` sends
+    `public, max-age=31536000, immutable` and root statics (`/favicon.svg`,
+    `/theme-init.js`) `public, no-cache` (`default-src 'none'` CSP) (_Decision_,
+    _STY-118_).
+  - _Public (`200`)_: `public, max-age=300` (5-minute window after publish, unpublish,
+    redaction or list rename), `Access-Control-Allow-Origin: *`,
+    `Cross-Origin-Resource-Policy: cross-origin`, OGL v3 `Link`; no `Set-Cookie`,
+    `Access-Control-Allow-Credentials`, `Vary: Origin`, `ETag` (until `STY-120`). Public
+    `404`/`5xx` send `Access-Control-Allow-Origin: *` and `no-store`; `OPTIONS` returns
+    `405` (_STY-157_).
+- **Bounded 422s**: 422s use ADR-017's envelope without submitted input (`input`, `msg`,
+  `ctx`, `url`, forbidden key), keeping `{loc, type}`, trimming trailing `extra_forbidden`
+  keys, never walking private internals. `params.errors` caps at 25 (`"truncated": true`
+  only if exceeded); string `loc` segments (caller-chosen dict keys accepted on strict
+  JSON responses) truncate past 128 chars to 127 plus `"…"` (_Decision_, _CHO-053_,
+  _DEF-040_).
+- **Bounded request models**: `ApiRequestModel` bounds collections natively with concrete
+  builtins (nested args included; no `Sequence`/`Mapping`): `Field(max_length=…)` on
+  `list`, `FailFast()` with `Field(max_length=…)` on `dict`, `set`, `frozenset`, variadic
+  `tuple`, `StringConstraints(max_length=…)` on `dict` keys; no pre-parse depth walker or
+  undiscriminated recursive unions (add depth validation if recursive). One public-API
+  before-validator (`model_config`, `model_fields`) retains declared plus 26 unknown keys
+  per object and requires one string alias per field (no by-name, `AliasChoices`,
+  `AliasPath`) when forbidding extras; nested `list` items and JSON parsing stay within
+  the 1 MiB limit (_DEF-040_, _DEF-043_, _CHO-094_, _Consequences_).
+- **Rate limits and invitation cap**: Edge Cloud Armor enforces per-address limits on
+  sign-in and public read alongside a public CDN and capped instances (`EPC-023`); non-LB
+  environments hold no real data; unauthenticated failures write no PostgreSQL counters.
+  Per-admin caps wait until emailed; creates and expired `reissue` immediately cap valid
+  pending invitations at 100 per tenant under `'access'` lock
+  (`409 invitation.pending_limit_reached`), allowing 1-for-1 valid `reissue` at 100
+  (_Decision_, _STY-110_).
+
 ## Context
 
 ADR-018 keeps a person's session in a `__Host-`, `SameSite=Strict` cookie that only the

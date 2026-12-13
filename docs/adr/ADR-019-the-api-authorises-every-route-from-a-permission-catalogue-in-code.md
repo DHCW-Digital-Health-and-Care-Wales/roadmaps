@@ -16,6 +16,71 @@
   converges `200` on any absent active assignment including unknown or other-tenant
   `personId`s)
 
+## Binding rules
+
+_Synced through: STY-111 / STY-167 amendments (2026-12-10); sections below are authoritative on conflict._
+
+- **Catalogue and shipped roles**: typed `Permission` enum (`check_permissions.py` forbids
+  literals outside `authz/permissions.py`); checks test permissions, never role names. Three
+  uneditable v1 roles: **Admin** (all except `roadmaps:edit`), **Product Lead**
+  (`roadmaps:create`, `roadmaps:edit`, `roadmaps:publish`, `tags:edit`), **Viewer**
+  (none).
+- **Start-up and per-read validation (_STY-105_)**: `create_app` validates `SHIPPED_ROLES`
+  offline; tenant requests parse `role_permissions` under forced RLS (no cross-tenant
+  definer) via `Permission(raw)`. Unknown names log `authz.unknown_permission`
+  (`tenant_id`, `role_id` only; `EPC-023` alert) and fail closed `403 authz.forbidden` on
+  all tenant routes. New permissions ship in code one release before DB rows and leave DB
+  first.
+- **Member, roadmap and list rights**: members read current roadmaps (published, draft,
+  history), names, roles and leads; retired roadmaps need assignment or
+  `roadmaps:edit-any`; scratches are owner-only; UI hints are advisory. `roadmaps:create`
+  assigns `roadmaps:edit` holders only; editing, retiring and reinstating need
+  `roadmaps:edit` with assignment or `roadmaps:edit-any`; publishing/unpublishing adds
+  `roadmaps:publish`. `tags:edit` adds/renames tags; `lists:edit` owns families,
+  categories, organisations and tag retire/reinstate (Families read-only for leads);
+  `members:manage` owns emails, last sign-in, invites, memberships, roles and access
+  reviews; `content:redact` (DB-checked) owns redaction; `tenant:settings` owns name and
+  public address.
+- **Assignments and role changes (_STY-111 / STY-167_)**: only `roadmaps:edit` holders are
+  assignable (reads keep `roadmaps:edit` filtering). `assignments:manage` manages any
+  assignment; assigned leads add co-leads and self-unassign (even as last lead), never
+  others. Leaving `roadmaps:edit` soft-ends (`ended_at`) active assignments in that
+  `'access'` change set and deletes uneditable scratches (kept if gaining
+  `roadmaps:edit-any`). Authorised assignment `DELETE` (`assignments:manage` or self
+  `roadmaps:edit`) on active roadmaps rolls back (no change set) and converges `200` when
+  absent (unknown, ended or foreign `personId`); unauthorised callers get `403`; foreign
+  `{tenantSlug}`, missing/retired `{roadmapId}` and non-member `PUT` targets get `404`.
+- **Access hygiene**: removing or demoting the last admin fails under lock (platform job
+  replaces a lost sole admin); six-monthly reviews show last sign-in and log `'access'`
+  confirmations.
+- **Platform operators (_STY-102_)**: tenant creation, replacement-admin invites, person
+  disable/session revocation, identity removal and redaction escalations are single-command
+  IAM-gated Cloud Run jobs (no web UI, impersonation or uninvited access) with dedicated
+  service accounts, DB roles and definer procedures. Jobs refuse unexpected env vars, write
+  `'access'` change sets per execution, deliver Admin invite tokens out of band (never
+  `stdout`/`stderr`, tested), logging args and execution ID to `platform_audit_log`
+  joined to retention-locked Cloud Audit Logs. No DB gate blocks `invite-admin`;
+  JIT/two-person IAM, audit logs and `EPC-023` alerts (`platform_audit_log`, job changes)
+  bound abuse.
+- **Route policies (_STY-105_, _STY-118_, _STY-157_)**: every API route declares one policy
+  (`public`, signed-in, `tenant_member`, `tenant_permission`; object checks in services).
+  `verify_app_routes` admits only: `PolicyAPIRoute`s (non-empty
+  `{GET, POST, PUT, PATCH, DELETE}`, `{tenantSlug}` on `path_format`, allow-listed
+  `public()`); Starlette `Route`s (non-empty methods) in mode-independent `PUBLIC_ROUTES`;
+  editor-static `STATIC_ROUTES` (`GET`/`HEAD` `/`, `/favicon.svg`, `/theme-init.js`) and
+  at most one `/assets` `StaticFiles` `Mount` (`html=False`, `follow_symlink=False`,
+  `packages=None`, `static_dir/assets`, no sub-routes); and `PUBLIC_READ_ROUTES`
+  (`/api/v1/public/{tenantSlug}/roadmaps`) only in `ROADMAPS_SERVE_MODE=public`.
+  `router.frontend()`, low-priority routes, plain `APIRoute`s, `Host`, `WebSocketRoute`
+  and other `Mount`s fail start-up.
+- **Tenant isolation, RLS and tests (_STY-091_, _STY-103_)**: tenant routes name
+  `{tenantSlug}` (never in session); non-members and foreign IDs get `404` (except
+  assignment `DELETE` `personId`). Every table except `alembic_version` has forced RLS
+  with a policy; `roadmaps_app` owns nothing and cannot bypass RLS or alter
+  `platform_audit_log` or history. Tests prove the v1 role-by-route matrix (Admin, Product
+  Lead, Viewer under `role_id NOT NULL`, ended membership `404`, non-member, anonymous),
+  cross-tenant sweep, unassigned-lead/Viewer refusals, last-admin guard and RLS.
+
 ## Context
 
 ADR-015 holds who may do what in the database and has the API check it on every
@@ -266,6 +331,38 @@ route verification, it holds; every other check stands.
   `ROADMAPS_SERVE_MODE=public` — mirroring `STATIC_ROUTES` in editor mode so mounting a
   public-read route in editor mode fails closed at start-up.
 
+### STY-111 / STY-167 amendments (2026-12-10)
+
+Refines Option 15 (owner, Prototype 2 `members-and-assignments-ux-analysis` Journey 3
+grilling R2 #1 & R3 #1a) and _Enforcement_ (owner, `STY-167` grilling R1 #5 & R2 #5a,
+2026-12-11):
+
+- When a member's role changes to one without `roadmaps:edit` (Product Lead → Viewer or
+  Product Lead → Admin), the API soft-ends (`ended_at`) all of their active
+  `roadmap_assignments` in the tenant in the same `'access'` change set (`STY-111` D3,
+  `STY-167` D2), eliminating dormant assignment rows and silent restoration on later
+  re-promotion.
+- Server scratch cleanup (`STY-166`) still preserves scratches whenever the new role holds
+  `roadmaps:edit-any`: demoting Product Lead → Viewer soft-ends assignments and deletes
+  scratch, whereas promoting Product Lead → Admin soft-ends assignments while keeping
+  their scratch and unpublished edits intact (`STY-111` D11 invokes the state-based
+  `delete_person_uneditable_scratches` routine on every effective role change; it deletes
+  nothing on Product Lead → Admin).
+- **Uniform convergent `200` on assignment `DELETE`** (_Enforcement_; `STY-167` D9):
+  for an authorised caller (`assignments:manage`, or `roadmaps:edit` targeting their own
+  `personId`), `DELETE /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/assignments/{personId}`
+  on an active roadmap rolls back with no change set and answers `200 { status: "ok" }`
+  whenever no active assignment exists for `(roadmapId, personId)` — including when
+  `personId` is unknown, ended or belongs only to another tenant — so concurrent member
+  removal converges cleanly and nothing about another tenant's `personId`s is disclosed.
+  Unauthorised callers still answer `403`, and foreign `{tenantSlug}`s, missing or retired
+  `{roadmapId}`s, and non-member `PUT` targets continue to answer `404 request.not_found`
+  (`STY-167` D8, D10).
+- Everything else in Option 15 and _Enforcement_ stands: `roadmaps:edit` with an active
+  assignment for Product Leads, `roadmaps:edit-any` for Admins without assignments, and
+  permission-based authorisation checks (never role names), with `STY-167` keeping the
+  `roadmaps:edit` filter on reads as defence in depth.
+
 ## Consequences
 
 - **The Families page changes for Product Leads** when the editor switches to the API:
@@ -335,35 +432,3 @@ route verification, it holds; every other check stands.
     (breaks when roles become editable).
 16. **Co-leads** — ✅ an assigned lead adds co-leads, from members holding
     `roadmaps:edit` only (review answer). Lost: admins only (amends ADR-015 Option 16).
-
-### STY-111 / STY-167 amendments (2026-12-10)
-
-Refines Option 15 (owner, Prototype 2 `members-and-assignments-ux-analysis` Journey 3
-grilling R2 #1 & R3 #1a) and _Enforcement_ (owner, `STY-167` grilling R1 #5 & R2 #5a,
-2026-12-11):
-
-- When a member's role changes to one without `roadmaps:edit` (Product Lead → Viewer or
-  Product Lead → Admin), the API soft-ends (`ended_at`) all of their active
-  `roadmap_assignments` in the tenant in the same `'access'` change set (`STY-111` D3,
-  `STY-167` D2), eliminating dormant assignment rows and silent restoration on later
-  re-promotion.
-- Server scratch cleanup (`STY-166`) still preserves scratches whenever the new role holds
-  `roadmaps:edit-any`: demoting Product Lead → Viewer soft-ends assignments and deletes
-  scratch, whereas promoting Product Lead → Admin soft-ends assignments while keeping
-  their scratch and unpublished edits intact (`STY-111` D11 invokes the state-based
-  `delete_person_uneditable_scratches` routine on every effective role change; it deletes
-  nothing on Product Lead → Admin).
-- **Uniform convergent `200` on assignment `DELETE`** (_Enforcement_; `STY-167` D9):
-  for an authorised caller (`assignments:manage`, or `roadmaps:edit` targeting their own
-  `personId`), `DELETE /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/assignments/{personId}`
-  on an active roadmap rolls back with no change set and answers `200 { status: "ok" }`
-  whenever no active assignment exists for `(roadmapId, personId)` — including when
-  `personId` is unknown, ended or belongs only to another tenant — so concurrent member
-  removal converges cleanly and nothing about another tenant's `personId`s is disclosed.
-  Unauthorised callers still answer `403`, and foreign `{tenantSlug}`s, missing or retired
-  `{roadmapId}`s, and non-member `PUT` targets continue to answer `404 request.not_found`
-  (`STY-167` D8, D10).
-- Everything else in Option 15 and _Enforcement_ stands: `roadmaps:edit` with an active
-  assignment for Product Leads, `roadmaps:edit-any` for Admins without assignments, and
-  permission-based authorisation checks (never role names), with `STY-167` keeping the
-  `roadmaps:edit` filter on reads as defence in depth.

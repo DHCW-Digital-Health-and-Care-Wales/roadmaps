@@ -1,9 +1,11 @@
 # AGENTS.md — DHCW Roadmaps
 
-Rules for every agent in this repository. Then read `docs/GLOSSARY.md` for domain
-terms, the ADRs in `docs/adr/` that bind the area you change, and the `AGENTS.md`
-along the directory ancestry of each path you change and of its affected callers and
-tests.
+Rules for every agent. **Read first:** `AGENTS.md` along each changed path's ancestry
+(plus affected callers and tests), each binding ADR's `## Binding rules` (or full ADR if
+absent; `docs/adr/README.md`), and each referenced analysis's `## Settled design` (or
+relevant section if absent; `docs/analysis/README.md`). **Consult on demand** (by
+section): `docs/GLOSSARY.md`, personas, pattern catalogues, and full ADR/analysis bodies
+when changing a mechanism or resolving a conflict.
 
 ## What this is
 

@@ -20,6 +20,20 @@
   referral form for GPs", which now covers the practices that still use fax. That is
   why removing it, rather than moving it to Not doing, is the right choice here.
 
+## Settled design
+
+_Settled 2026-11-19 (A1 pending removal + A2 confirmation); see [Outcome](#outcome) for
+full details. Rejected options remain below._
+
+- **Pending removal (`A1` + `A2`, `STY-049`)**: Remove first asks, offering `"Move to Not
+doing"` as the primary alternative (same prompt on new items); once confirmed, the
+  removal stays pending in place struck through with `Undo`, keeping `Move` and `Edit`
+  visible and disabled.
+- **Publishing & conflicts (`B1`, `STY-070`)**: row deletion writes on publish in its own
+  story; any co-lead change to the removed item raises a conflict in the existing conflict
+  review.
+- **Decisions live in**: `STY-049` (`#decisions`) and `STY-070`.
+
 ## Readers and where they are
 
 - **Product Lead (Sam)**, on a desktop for most visits and on a phone for small jobs

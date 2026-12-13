@@ -43,41 +43,61 @@
   in `bootstrap.sql` adding fourth dedicated definer owner role
   `roadmaps_scratch_definer`)
 
-## Current summary
+## Binding rules
 
-_A navigational synthesis of the Decision and every amendment below, as they stand; the
-sections below are authoritative where this summary and they differ._
+_Synced through: STY-166 amendments; sections below are authoritative on conflict._
 
-- **Runtime and layering**: Python 3.15 FastAPI, plain `def` routes, sync SQLAlchemy 2.1
-  on psycopg 3, `lazy="raise"`; layers in import order route, service, `authz`,
-  repository, and only services end transactions; an `after_begin` listener sets the
-  tenant and person, each when present (_Layering_, _Tenant and person_, _STY-105_).
-- **Schema**: text enums with a `CHECK`; UTC `timestamptz`; foreign keys state `ondelete`;
-  every `text` column bounded (_Schema conventions_, _CHO-076_).
-- **Wire and contract**: camelCase; request models refuse unknown keys; `{ en, cy }` text,
-  `cy` nullable; committed `openapi.json` (editor) and `openapi-public.json` (public) generate
-  `packages/api-types` (editor root + `/public` subpath), imported only in the editor's
-  `src/infrastructure/` and the public site's sync script, and CI fails on drift (_The
-  contract with the editor_, _STY-092_, _CHO-047_, _STY-116_, _STY-157 amendments_).
-- **Errors**: refusals are `{detail, code, params}` but Starlette's plain-text 400 and
-  413; the editor maps each code, else falls back by status; a route's failed database
-  wait answers `503 service.unavailable` (_Errors_, _STY-101_, _STY-092_, _CHO-049_).
-- **Idempotent writes**: change-set routes require a `UUID` `Idempotency-Key`; an exact
-  replay of `POST /roadmaps` answers `201`; `family.conflict` and `roadmap.conflict` carry
-  server values only; the named convergent no-ops (`PATCH`, publish, unpublish, a
-  `POST /tags` match, a zero-write save) answer `200`, no change set; invitation create
-  and reissue omit `email` from `request_hash` and resolve server-generated IDs via
-  `change_summaries` (_STY-128_, _STY-130 and STY-132_, _STY-143 to STY-150_, _STY-110
-  amendments_).
-- **HTTP surface**: contract routes under `/api/v1`, probes at the root; editor endpoints
-  same-origin, no CORS; the keyless bulk public read `/api/v1/public/{tenantSlug}/roadmaps`
-  allows `*` with `max-age=300` and bilingual OGL v3.0 attribution (_The public read_,
-  _STY-090_, _ADR-020_, _STY-157 amendments_).
-- **Migrations and tests**: Alembic, upgrade-only, before a version serves; no-login roles
-  in `bootstrap.sql`; tests as the app role on template clones, at most four xdist
-  workers (_Migrations_, _Tests_, _STY-091_, _STY-103 amendments_).
-- **Tooling and operation**: Ruff, a pinned ty; settings fail closed; JSON logs;
-  OpenTelemetry; a seeder; jobs are CLI commands (_Tooling_, _Operation_, _EPC-023_).
+- **Runtime and layering**: Python 3.15 FastAPI, sync `def` routes, SQLAlchemy
+  2.1/psycopg 3 (`lazy="raise"`). Layers `route→service→authz→repository` (`authz`
+  reaches `SessionAuthenticator` via `app.state`); only services commit/roll back;
+  `after_begin` sets tenant/person (`set_config`), unset when absent.
+- **Schema and claims**: `text` `CHECK` enums, UTC `timestamptz`, FK `ondelete`,
+  `uuidv7()`/validated client keys; public `text` columns catalog- and model-bounded
+  (no exemptions; text arrays refused; `jsonb`/`json`/`bytea` unchecked, bound new);
+  oversize/NUL/surrogate sign-in `sub`/`email` refuse login, `name` drops.
+- **Wire contract**: camelCase via `ApiRequestModel` (forbids extra/`snake_case` keys:
+  `422 extra_forbidden`, omitted from `loc`) and `ApiResponseModel`; bilingual
+  `{en, cy}` (`cy` nullable; optional response keys required). Committed
+  `openapi.json`/`openapi-public.json` (CI-checked) generate `@roadmaps/api-types`
+  (`/public`) TS/`zod/mini`, editor-imported in `src/infrastructure/**` only.
+- **Errors and conflicts**: `{detail, code, params}` refusals (`HTTPException` banned;
+  validation omits input), except Starlette plain-text `400`/`413`; exhaustive
+  `ErrorCode` map, status fallbacks. `23505` classifies via `diag.constraint_name`
+  (same/cross-tenant ID collisions: `409 request.idempotency_conflict`);
+  `family.conflict`/`roadmap.conflict` return server values only;
+  `roadmap.choice_not_listed`: `{fields, items}`.
+- **Database waits**: engine deadlines bound route waits except frozen DB processes
+  (unbounded on routes; only `/ready`'s thread bounds them, `503 service.not_ready`);
+  failed waits: `503 service.unavailable`. Jobs drop statement/lock limits; migrations
+  keep libpq defaults; TCP limits exclude Unix sockets.
+- **Idempotent writes**: change-set routes require `UUID` `Idempotency-Key`
+  (`<key>:<scope>` shares hash); `'lists'`/`'access'` bind `"op"`/path ID.
+  `POST /roadmaps` takes client `UUID7` `id`, replays `201` (retired-row visibility).
+  Invitation create/reissue omit `email` from `request_hash`, resolve server `uuidv7()`
+  via `change_summaries`, check create `email` (`409`/`404`).
+- **Convergent no-ops**: `PATCH`, publish/unpublish, active `POST /tags`, zero-write
+  `POST /save` (and already-published `/save-and-publish`) roll back, no change set
+  (`200`); `POST /save` deletes scratch by `version` (retry
+  `409 scratch.version_conflict`).
+- **HTTP surface**: `/api/v1` contract routes; root `/health`/`/ready` (no `*z`).
+  Same-origin editor API (no CORS) serves hosted editor, omits prod `/docs`/OpenAPI;
+  non-public `no-store`; all send `nosniff`, CSP, same-origin policy and body limit.
+- **Public read**: keyless `/api/v1/public/{tenantSlug}/roadmaps` (`*` CORS,
+  credential-free), publications/lists in one `REPEATABLE READ READ ONLY` tx: natural
+  keys (no UUIDv7s), `COLLATE "C"`, bilingual OGL v3.0/`Link`, `max-age=300` (no
+  `ETag`, `STY-120`), `404 request.not_found` on unknown/malformed slugs (malformed
+  pre-DB), empty `200` `roadmaps: []`.
+- **Migrations and roles**: upgrade-only `0001_<slug>` Alembic runs as `roadmaps_owner`
+  before serving (backward-compatible, explicit grants, CI checks). `bootstrap.sql`
+  (pre-migration; re-run for `STY-166`) revokes `PUBLIC` `TEMPORARY`/routine `EXECUTE`;
+  10 no-login roles (owner, 5 exclusive callers, 4 definers incl.
+  `roadmaps_scratch_definer`). `/ready` checks revision, least-privilege role
+  (`roadmaps_app`/`roadmaps_site_reader`).
+- **Tests and operation**: app-role PG 18 template-clone tests (`<=4` xdist workers,
+  test-only superuser `TRUNCATE`); Ruff (`S`/banned-API), pinned `ty`; fail-closed
+  settings, JSON logs (exception/third-party text dev-only; uvicorn `WARNING`+
+  elsewhere), OTel (no test/CI export), bilingual seeder (local/`dev` sidecar,
+  loopback/superuser guards), CLI jobs.
 
 ## Context
 

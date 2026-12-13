@@ -16,6 +16,19 @@
   one self-contained page of static mock-ups, each with a desktop and a phone frame;
   open it in a browser. The mock-ups approximate the app's look.
 
+## Settled design
+
+_Settled 2026-11-16 (Design A across all journeys); see [Outcome](#outcome) for full
+details. Rejected designs B–D remain below._
+
+- **Move menu (`A`)**: `"To the top"`, `"Up one"`, `"Down one"` and `"To the bottom"`
+  (each shown only where applicable) under the numeral position (`"In Now: 4 of 4"`).
+- **Pending order & undo (`A`)**: `"Order changed"` tag and `"Undo order"` beside the
+  placement heading; undo returns focus to the heading and announces `"Order of Now
+undone"`.
+- **Publish review (`A`)**: one line per changed placement (`"Now"` → `"Order changed"`).
+- **Decisions live in**: `STY-050` (`D3`–`D7`).
+
 ## Readers and where they are
 
 A Product Lead with about 30 minutes a week for roadmaps (persona A1), mostly at a

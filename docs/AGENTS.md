@@ -18,7 +18,7 @@ GitHub issues, and its destination lands here as records.
 | `backlog/slices/`     | Vertical slices across epics: concise `<kebab-title>.md` maps of stories to select or add                   |
 | `backlog/_archive/`   | Terminal records, mirroring the live tree, and their index rows in `_archive/README.md`                     |
 | `backlog/_templates/` | Templates for every record type, and the status lifecycle                                                   |
-| `backlog/personas/`   | Who the product is for, one file per persona; read before UX, copy or a new story                           |
+| `backlog/personas/`   | Who the product is for, one file per persona; consult on demand for UX, copy or a new story                 |
 | `analysis/`           | Investigations written to reach a decision, indexed in `analysis/README.md`; `delivery-runs/` has run notes |
 | `operations/`         | Runbooks and authoring policy for what a person or agent does by hand                                       |
 
@@ -87,9 +87,12 @@ the slice file, where the owner accepts it as part of grilling the slice.
 
 An analysis decides nothing. It ends with options, a recommendation and a
 _Decisions needed_ table; the decisions go to an ADR or a story, and the
-analysis gains an _Outcome_ section saying where. A delivery run summary under
-`docs/analysis/delivery-runs/` follows `docs/analysis/delivery-runs/_template.md`
-instead.
+analysis gains an _Outcome_ section saying where. When live records cite a
+settled UX analysis, add and maintain a top `## Settled design` block (`<=350`
+words) alongside _Outcome_; once distilled into Decisions, link it on demand.
+
+A delivery run summary under `docs/analysis/delivery-runs/` follows
+`docs/analysis/delivery-runs/_template.md` instead.
 
 ## ADRs
 

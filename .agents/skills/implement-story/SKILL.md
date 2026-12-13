@@ -28,12 +28,11 @@ protections or repository settings.
 
 ## 1. Establish the task
 
-Read root `AGENTS.md`, `docs/AGENTS.md`, `docs/GLOSSARY.md`, then only the
-named epic's `README.md` (Stories table and sequencing) and the candidate
-records' top blocks (Status, Depends on, Binding ADRs) and acceptance
-criteria. Locate an epic by its folder under `docs/backlog/`, its title or a
-linked ID; ask only if several matches remain plausible. A named record
-bypasses selection, not prerequisite checks.
+Read root `AGENTS.md`, `docs/AGENTS.md`, then only the named epic's `README.md`
+(Stories table and sequencing) and the candidate records' top blocks (Status,
+Depends on, Binding ADRs) and acceptance criteria. Locate an epic by its folder
+under `docs/backlog/`, its title or a linked ID; ask only if several matches
+remain plausible. A named record bypasses selection, not prerequisite checks.
 
 Check `git status`, branch, default branch and existing local changes. Reuse the
 isolated checkout. Fetch the default branch without resetting or discarding
@@ -70,10 +69,10 @@ branch. Keep an eligibility table only when selection is contested.
 
 At the beginning of the delivery session, identify the UI the work will change
 and capture its before screenshots per `references/screenshots.md`, before any
-implementation edit. Read the record in full, its epic's `delivery-notes.md`
-when there is one, its binding ADRs, the relevant personas in `docs/backlog/personas/` (`product-lead.md`,
-`tenant-admin.md`, `viewer.md`, `public-reader.md`) when it changes what users
-see, and the `AGENTS.md` along each affected path. Trace
+implementation edit. **Read first:** the record in full (with Decisions), its
+epic's `delivery-notes.md` when there is one, and scoped guides, ADRs and
+analyses per root `AGENTS.md`; consult `docs/backlog/personas/` only for
+user-visible nuance absent from Decisions. Trace
 the record's assumptions against the actual code and test contracts. Record
 routine name, path or implementation drift and the chosen correction in its
 Delivery section's Departures; preserve the original acceptance criteria.

@@ -11,15 +11,11 @@ Actively build and sharpen the project's domain model as you design. This is the
 
 Read `docs/AGENTS.md` before creating or changing documentation. The shared
 vocabulary is `docs/GLOSSARY.md`; decisions live in
-`docs/adr/ADR-{nnn}-{kebab-title}.md`. Read the Accepted ADRs for the area before
-proposing a change. Use `ADR-FORMAT.md` for this repository's
-ADR shape and lifecycle.
+`docs/adr/ADR-{nnn}-{kebab-title}.md`. Read Accepted ADRs for the area per root
+`AGENTS.md` (and the full body when amending one) before proposing a change. Use
+`ADR-FORMAT.md` for this repository's ADR shape and lifecycle.
 
-When a decision leads to backlog work, start from the template for the
-record's type in `docs/backlog/_templates/`. Those templates own the naming,
-metadata, section order, ID allocation and lifecycle; `docs/AGENTS.md` owns the
-locations. Record each owner answer in the record's Decisions, and
-implementation departures in its Delivery, rather than rewriting its claim.
+For backlog records, follow `docs/AGENTS.md` and `docs/backlog/_templates/`.
 
 ## During the session
 
@@ -47,11 +43,4 @@ When a term is resolved, update `docs/GLOSSARY.md` right there. Don't batch thes
 
 ### Offer ADRs sparingly
 
-Record significant technical decisions as `.agents/skills/implement-story/SKILL.md` requires.
-For other decisions, only offer an ADR when all three are true:
-
-1. **Hard to reverse**: the cost of changing your mind later is meaningful
-2. **Surprising without context**: a future reader will wonder "why did they do it this way?"
-3. **The result of a real trade-off**: there were genuine alternatives and you picked one for specific reasons
-
-If any of the three is missing, skip the optional ADR. Use the format in `ADR-FORMAT.md`.
+Record significant technical decisions as `.agents/skills/implement-story/SKILL.md` requires; for optional ADRs, apply the three-part test and format in `ADR-FORMAT.md`.

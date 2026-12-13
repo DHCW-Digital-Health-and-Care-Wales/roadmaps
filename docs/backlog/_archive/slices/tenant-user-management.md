@@ -100,7 +100,7 @@ and [Replacing Google Sheets](../../../operations/replacing-google-sheets.md).
   - Assigned-roadmaps visibility on the Roadmap list (`RoadmapsPage` "Assigned to you"
     cue/filter per `product-lead.md` A15) and Account page: recorded as persistent
     `Placeholder`
-    [STY-170](../../EPC-027-editor-roadmap-editing-on-the-api/STY-170-assigned-roadmaps-visibility-on-roadmap-list-and-account-page.md)
+    [STY-170](../EPC-027-editor-roadmap-editing-on-the-api/STY-170-assigned-roadmaps-visibility-on-roadmap-list-and-account-page.md)
     in `EPC-027` (owner, 2026-12-09, R1 #4a).
   - Multi-tenant organisation switching and joining a second tenant in the UI
     ([EPC-030](../../EPC-030-multi-tenant-organisation-switching-and-onboarding-ux/README.md)).

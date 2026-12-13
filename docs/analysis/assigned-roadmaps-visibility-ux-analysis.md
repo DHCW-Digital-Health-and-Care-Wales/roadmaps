@@ -368,7 +368,7 @@ lead: …` on cards (`D8`), zero assigned-roadmaps badge/view switch (`D19`), an
 ## Outcome
 
 All owner scope, design and grilling decisions (`D2`–`D22`, 2026-12-13) are recorded in
-[STY-170](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-170-assigned-roadmaps-visibility-on-roadmap-list-and-account-page.md),
+[STY-170](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-170-assigned-roadmaps-visibility-on-roadmap-list-and-account-page.md),
 which retains S2, S4 and S9. Under the owner’s sizing split (D23),
 [STY-196](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-196-find-assigned-roadmaps-on-the-roadmap-list.md)
 takes S1, S3, S5, S8 and S10, and
@@ -394,7 +394,7 @@ published` tags, split `>=1` / `0`-assigned recourse hints, `titleAs="div"` erro
 
 - [EPC-027: Editor roadmap editing on the API](../backlog/EPC-027-editor-roadmap-editing-on-the-api/README.md)
   and
-  [STY-170: See assigned leads on roadmap cards](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-170-assigned-roadmaps-visibility-on-roadmap-list-and-account-page.md)
+  [STY-170: See assigned leads on roadmap cards](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-170-assigned-roadmaps-visibility-on-roadmap-list-and-account-page.md)
 - [EPC-030: Multi-tenant organisation switching and onboarding UX](../backlog/EPC-030-multi-tenant-organisation-switching-and-onboarding-ux/README.md)
 - [Members, invitations and roadmap assignments UX analysis](members-and-assignments-ux-analysis.md)
 - [API-mode sign-in and Account UX analysis](api-sign-in-and-account-ux-analysis.md)

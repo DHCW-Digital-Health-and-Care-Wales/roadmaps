@@ -43,7 +43,7 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme, { menuOpen: true })
     })
 
-    test("the roadmap list to a Product Lead, every roadmap with theirs tagged, then only theirs (STY-196)", async ({
+    test("the roadmap list to a Product Lead, every roadmap with theirs tagged and its leads, then only theirs (STY-196, STY-170)", async ({
       page,
       api,
     }) => {
@@ -53,6 +53,9 @@ for (const theme of THEMES) {
       const main = page.getByRole("main")
       await expect(
         main.getByText("Assigned to you", { exact: true }),
+      ).toBeVisible()
+      await expect(
+        main.getByText("Assigned leads: Carys Evans (you) and Gareth Davies"),
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
 
@@ -76,6 +79,22 @@ for (const theme of THEMES) {
       await expect(
         main.getByText("No roadmaps assigned to you yet"),
       ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+    })
+
+    test("the roadmap list whose assigned leads couldn't be read (STY-170)", async ({
+      page,
+      api,
+    }) => {
+      api.signIn()
+      // A lost request, which the API can't produce on cue.
+      await page.route("**/api/v1/tenants/dhcw/roadmap-assignments", (route) =>
+        route.abort(),
+      )
+      await page.goto("./#/dhcw/")
+      await expect(
+        page.getByRole("main").getByText("Couldn't load the assigned leads"),
+      ).toBeVisible({ timeout: 15_000 })
       await expectNoAxeViolations(page, theme)
     })
 

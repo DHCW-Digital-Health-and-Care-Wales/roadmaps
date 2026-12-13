@@ -5,19 +5,24 @@ import { useLanguage } from "@/i18n"
 
 import { groupRoadmaps, namesFamilies } from "../group-roadmaps"
 import { useGroupName } from "../hooks/use-group-name"
-import { RoadmapGrid } from "./roadmap-grid"
+import { RoadmapGrid, type RoadmapGridProps } from "./roadmap-grid"
 
-export interface RoadmapGroupsProps {
+export interface RoadmapGroupsProps extends Pick<
+  RoadmapGridProps,
+  "tagsAssigned" | "leadsOf"
+> {
   roadmaps: readonly Roadmap[]
-  /** Tags each roadmap the reader may edit "Assigned to you" (STY-196 S1). */
-  tagsAssigned?: boolean | undefined
 }
 
 /**
  * The roadmaps grouped by product family under a heading each, in the current language's
  * order. When no roadmap has a family there is one list and no heading.
  */
-export function RoadmapGroups({ roadmaps, tagsAssigned }: RoadmapGroupsProps) {
+export function RoadmapGroups({
+  roadmaps,
+  tagsAssigned,
+  leadsOf,
+}: RoadmapGroupsProps) {
   const language = useLanguage()
   const groupName = useGroupName()
   const headingId = useId()
@@ -29,7 +34,13 @@ export function RoadmapGroups({ roadmaps, tagsAssigned }: RoadmapGroupsProps) {
   // With no family to name, the one group's roadmaps, still in title order.
   const [only] = groups
   if (only && !namesFamilies(groups)) {
-    return <RoadmapGrid roadmaps={only.roadmaps} tagsAssigned={tagsAssigned} />
+    return (
+      <RoadmapGrid
+        roadmaps={only.roadmaps}
+        tagsAssigned={tagsAssigned}
+        leadsOf={leadsOf}
+      />
+    )
   }
 
   return (
@@ -50,6 +61,7 @@ export function RoadmapGroups({ roadmaps, tagsAssigned }: RoadmapGroupsProps) {
               roadmaps={group.roadmaps}
               labelledBy={id}
               tagsAssigned={tagsAssigned}
+              leadsOf={leadsOf}
             />
           </div>
         )

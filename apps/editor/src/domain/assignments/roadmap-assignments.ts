@@ -54,6 +54,42 @@ export function leadsForRoadmap(
     .map(({ personId, displayName }) => ({ personId, displayName }))
 }
 
+/** Whom a roadmap's leads are shown to, as their session says. */
+export interface LeadsReader {
+  readonly personId: string | null
+  /** They may edit every roadmap (`roadmaps:edit-any`), assigned or not. */
+  readonly editsAny: boolean
+}
+
+/** A roadmap's leads as the reader is shown them, and whether the two reads disagree. */
+export interface ReconciledLeads {
+  readonly leads: readonly Lead[]
+  readonly disagrees: boolean
+}
+
+/**
+ * A roadmap's `leads` as read, set beside its `canEdit` (STY-170 D22). The two are
+ * separate reads, so they can disagree about the reader in either direction: a roadmap
+ * they may edit whose leads leave them out, or one they may only read whose leads name
+ * them. A reader who may edit every roadmap edits it named or not, so never disagrees.
+ * Whatever the reads say, the reader is never shown as a lead of a roadmap they may not
+ * change.
+ */
+export function reconcileLeads(
+  leads: readonly Lead[],
+  canEdit: boolean,
+  reader: LeadsReader,
+): ReconciledLeads {
+  const named = leads.some(({ personId }) => personId === reader.personId)
+  return {
+    leads:
+      canEdit || !named
+        ? leads
+        : leads.filter(({ personId }) => personId !== reader.personId),
+    disagrees: !reader.editsAny && canEdit !== named,
+  }
+}
+
 /**
  * Where each roadmap `personId` leads is kept, as the API lists their assignments,
  * roadmaps the tab hasn't listed included.

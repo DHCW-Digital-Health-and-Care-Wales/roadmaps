@@ -903,6 +903,7 @@ export const cy = {
       name: "Manylion y map trywydd",
       status: "Statws:",
       productLead: "Arweinydd cynnyrch cyhoeddus: {{name}}",
+      assignedLeads: "Arweinwyr penodedig: {{names}}",
       updated: "Diweddarwyd {{date}}",
     },
     notPublished: "Heb ei gyhoeddi",

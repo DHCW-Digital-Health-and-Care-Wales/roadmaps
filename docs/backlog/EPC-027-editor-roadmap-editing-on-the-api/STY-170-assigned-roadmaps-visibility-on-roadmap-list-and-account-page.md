@@ -1,6 +1,6 @@
 # STY-170: Assigned-roadmaps visibility on the Roadmap list and Account page
 
-- **Status**: Proposed — all UX designs and grilling decisions settled (`D1`–`D21`); ready
+- **Status**: Proposed — all UX designs and grilling decisions settled (`D1`–`D22`); ready
   to implement
 - **Type**: Feature
 - **Area**: Domain + Features/UI + Routing + i18n (en + cy) + E2E + Docs
@@ -44,8 +44,9 @@ navigation sidebar, assignment write flows, Google Sheets assignment UI, and mul
   from `AssignedRoadmapsCell`; adopt Design `2C`'s unified grid on `AccountPage` for every
   role (`D9`, `D15`); render `<MembershipRoadmaps membership={tenant}>` beside `Role` for
   Product Leads with split `>=1` / `0`-assigned recourse hints, loading skeleton, and
-  `RoadmapsErrorState` (`titleAs="div"` on initial failure, `variant="alert"` on cached
-  refetch failure, `403` session check) (`D6`, `D13`, `D14`, `D22`).
+  `RoadmapsErrorState` (`titleAs="div"` and an assigned-roadmaps title via `LoadSubject`
+  on initial failure, `variant="alert"` on cached refetch failure, `403` session check)
+  (`D6`, `D13`, `D14`, `D21`, `D22`).
 - **Copy & docs (`i18n/`, `docs/GLOSSARY.md`)**: English and Welsh strings (all six Welsh
   CLDR plural forms) via `copywriter`, aligning `roadmaps.loadFailed` and
   `roadmaps.refreshFailed` to `"the roadmaps"` in both modes (`D21`), and noting the
@@ -84,7 +85,8 @@ that removes the switch resets the view to `All roadmaps`.
 alphabetical order, or showing `None` when 0 leads are assigned)
 **And** Admins (`roadmaps:edit-any`) and Viewers (without `roadmaps:edit`) see no view
 switch and no `Assigned to you` card tags
-**And** `Public product lead` remains on `Roadmap detail` (with its 3-name cap unchanged).
+**And** `Public product lead` remains on `Roadmap detail`, whose `Assigned leads` line
+keeps its 3-name cap (`D17`).
 
 ### S3: Zero-assigned Product Lead and zero-roadmap tenant on `RoadmapsPage` (`D12`, `D13`)
 
@@ -163,8 +165,9 @@ held, never mentioning `Manage leads`)
 **Then** an initial load shows a `Skeleton` plus screen-reader loading text inside `Assigned
 roadmaps`
 **And** an initial failure with nothing cached renders `RoadmapsErrorState`
-(`variant="panel"`, `titleAs="div"`, with a Retry action when retryable and no heading
-larger than `<h3>Assigned roadmaps</h3>`), a failed background refetch renders
+(`variant="panel"`, `titleAs="div"`, titled `"Couldn't load the assigned roadmaps"` or a
+copywriter-approved Account key per `D21`, with a Retry action when retryable and no
+heading larger than `<h3>Assigned roadmaps</h3>`), a failed background refetch renders
 `variant="alert"` above cached roadmaps, a `403` calls `useSessionCheck`, and
 `unauthenticated` is filtered out
 **And** an expired session continues rendering `AccountExpired`, and a zero-membership
@@ -321,7 +324,8 @@ Audited at `11ff330a`:
 - `useShell()` returns `"gate"` whenever no API session is held, unmounting
   `WorkspaceLayout` and any provider beside `NavigationSearchProvider` on sign-out.
 - `useWorkspaceTenant()` falls back to `memberships[0]` on `/account` (outside
-  `/$tenantSlug/`); building Account links from `tenantLinks(membership.tenantSlug)` keeps
+  `/$tenantSlug/`); building Account links from `membership.tenantSlug` (exporting
+  `tenantLinks` from `workspace-links.ts` or adding a per-tenant helper) keeps
   `AccountPage` ready for `EPC-030` multi-tenant memberships while reading the already-mounted
   `useRoadmaps()` cache today.
 - `useRoadmapLeads` currently checks only `!roadmap.canEdit && named`; extracting

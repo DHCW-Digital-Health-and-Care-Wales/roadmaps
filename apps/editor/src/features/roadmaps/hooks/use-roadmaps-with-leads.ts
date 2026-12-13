@@ -113,9 +113,7 @@ export function useRoadmapsWithLeads(): RoadmapsWithLeads {
   const of = (roadmap: Roadmap): CardLeads => {
     const each = reconciled.get(roadmap.id)
     if (each === undefined) {
-      return assignments.isPending && assignments.fetchStatus === "fetching"
-        ? { kind: "loading" }
-        : { kind: "unread" }
+      return assignments.isLoading ? { kind: "loading" } : { kind: "unread" }
     }
     if (each.disagrees && (unchecked.has(roadmap.id) || reading)) {
       return { kind: "loading" }
@@ -138,7 +136,8 @@ export function useRoadmapsWithLeads(): RoadmapsWithLeads {
       retryRoadmaps()
       retryLeads()
     },
-    refreshing: roadmaps.isFetching || (available && assignments.isFetching),
+    // With no assignments to read, their query never fetches.
+    refreshing: reading,
     leads: available
       ? {
           of,

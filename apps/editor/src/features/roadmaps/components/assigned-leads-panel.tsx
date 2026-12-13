@@ -27,6 +27,7 @@ import { usePendingChanges } from "../editing/pending-changes-context"
 import { discardable } from "../editing/pending-changes-store"
 import { useFailureMessages } from "../failure-messages"
 import type { RoadmapLeads } from "../hooks/use-roadmap-leads"
+import { leadName } from "../lead-names"
 import { AssignLeadForm } from "./assign-lead-form"
 import { ContentText } from "./content-text"
 import { RoadmapsErrorState } from "./roadmaps-error-state"
@@ -202,11 +203,7 @@ export function AssignedLeadsPanel({
                     className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b py-2"
                   >
                     <span className="wrap-anywhere">
-                      {lead.personId === personId
-                        ? t("roadmaps.assignedLeads.you", {
-                            name: lead.displayName,
-                          })
-                        : lead.displayName}
+                      {leadName(lead, personId, t)}
                     </span>
                     <LeadControl
                       self={lead.personId === personId}

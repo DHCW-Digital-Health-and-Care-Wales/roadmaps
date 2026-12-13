@@ -1,4 +1,3 @@
-import type { TFunction } from "i18next"
 import { UsersIcon } from "lucide-react"
 import { Trans, useTranslation } from "react-i18next"
 
@@ -8,6 +7,7 @@ import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { formatNameList } from "@/i18n/format-name-list"
 
 import type { RoadmapLeads } from "../hooks/use-roadmap-leads"
+import { leadNames } from "../lead-names"
 import { RoadmapsErrorState } from "./roadmaps-error-state"
 
 /** The most leads named on the page; the rest are counted (STY-168 D9). */
@@ -106,22 +106,9 @@ function EditorsLeads({
       <span className="font-bold text-foreground">
         {t("roadmaps.assignedLeads.label")}
       </span>{" "}
-      {leads.length === 0
-        ? t("roadmaps.assignedLeads.none")
-        : formatNameList(
-            leads.map((lead) => nameOf(lead, personId, t)),
-            t,
-            NAMED_LEADS,
-          )}
+      {leadNames(leads, personId, t, NAMED_LEADS)}
     </>
   )
-}
-
-/** A lead's name, marked when it is the reader's. */
-function nameOf(lead: Lead, personId: string | null, t: TFunction) {
-  return lead.personId === personId
-    ? t("roadmaps.assignedLeads.you", { name: lead.displayName })
-    : lead.displayName
 }
 
 /** Why the roadmap is read-only, naming its leads and whom to ask (STY-168 D9). */

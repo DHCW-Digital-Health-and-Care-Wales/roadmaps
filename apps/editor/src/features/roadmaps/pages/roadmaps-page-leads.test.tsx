@@ -1,12 +1,9 @@
-import { screen, waitFor, within } from "@testing-library/react"
+import { waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
-import type { ApiSession, TenantMembership } from "@/domain/auth/api-session"
-import {
-  apiConnected,
-  createTestApiSession,
-} from "@/domain/auth/testing/test-api-session"
+import type { Permission } from "@/domain/auth/api-session"
+import { createTestApiSession } from "@/domain/auth/testing/test-api-session"
 import type {
   Lead,
   RoadmapAssignments,
@@ -18,29 +15,21 @@ import { AppError } from "@/lib/errors"
 import { renderWithProviders } from "@/test/render-with-providers"
 
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
+import {
+  ADMIN,
+  CARYS,
+  FAILED,
+  LEAD,
+  READ_ONLY,
+  RHYS,
+  sessionWith,
+  VIEWER,
+  YOU,
+} from "../testing/leads-page"
+import { main } from "../testing/roadmap-page"
 
 // STY-170 S2, S4: every member sees who leads each roadmap on the API-mode roadmap list,
 // read beside the roadmaps through one hook, the two reads reconciled (D8, D17–D22).
-
-const SESSION = createTestApiSession()
-const YOU: Lead = { personId: SESSION.personId, displayName: "Alex Lead" }
-const CARYS: Lead = { personId: "p-carys", displayName: "Carys Evans" }
-const RHYS: Lead = { personId: "p-rhys", displayName: "Rhys Pritchard" }
-
-const PRODUCT_LEAD = [
-  "roadmaps:create",
-  "roadmaps:edit",
-  "roadmaps:publish",
-] as const satisfies TenantMembership["permissions"]
-const ADMIN = [
-  "roadmaps:create",
-  "roadmaps:edit-any",
-  "assignments:manage",
-] as const satisfies TenantMembership["permissions"]
-const VIEWER = [] as const satisfies TenantMembership["permissions"]
-
-/** A failed read, with its two retries. */
-const FAILED = Array.from({ length: 3 }, () => new AppError("network"))
 
 /** Two roadmaps: the reader may edit the NHS Wales App and only read Pathology results. */
 const APP = createTestRoadmap("nhs-wales-app", "NHS Wales App", {
@@ -64,40 +53,42 @@ function leads(app: readonly Lead[], results: readonly Lead[] = [RHYS]) {
   } satisfies RoadmapAssignments
 }
 
-function sessionWith(
-  permissions: readonly TenantMembership["permissions"][number][],
-): ApiSession {
-  return {
-    ...SESSION,
-    memberships: SESSION.memberships.map((membership) => ({
-      ...membership,
-      permissions: [...permissions],
-    })),
-  }
-}
-
+/**
+ * The roadmap list, `listed` read first and `reread` (if given) on every read after,
+ * its assignments read with each of `answers` in turn, the last for good.
+ */
 async function renderList({
-  permissions = PRODUCT_LEAD,
+  permissions = LEAD,
   answers,
   listed = [APP, RESULTS],
+  reread,
 }: {
-  permissions?: readonly TenantMembership["permissions"][number][]
+  permissions?: readonly Permission[]
   answers: Parameters<typeof createTestAssignmentsRepository>[0]
   listed?: readonly Roadmap[]
+  reread?: readonly Roadmap[]
 }) {
   const user = userEvent.setup()
   const repository = createInMemoryRoadmapRepository(listed)
+  const firstRead = repository.listRoadmaps.bind(repository)
   const listRoadmaps = vi.spyOn(repository, "listRoadmaps")
+  if (reread) {
+    listRoadmaps.mockImplementation((options) =>
+      listRoadmaps.mock.calls.length > 1
+        ? Promise.resolve([...reread])
+        : firstRead(options),
+    )
+  }
   const assignments = createTestAssignmentsRepository(answers)
   const rendered = await renderWithProviders({
     authMode: "api",
-    authState: apiConnected(sessionWith(permissions)),
+    authState: sessionWith(permissions),
     path: "/dhcw/",
     repository,
     assignmentsRepositoryFor: (tenantSlug) =>
       tenantSlug === "dhcw" ? assignments.repository : null,
   })
-  await main().findAllByRole("list")
+  if (listed.length > 0) await main().findAllByRole("list")
   return {
     user,
     repository,
@@ -105,10 +96,6 @@ async function renderList({
     listAssignments: assignments.listAssignments,
     ...rendered,
   }
-}
-
-function main() {
-  return within(screen.getByRole("main"))
 }
 
 function card(title: string) {
@@ -129,11 +116,10 @@ function refreshButton() {
 }
 
 describe("Every member sees each roadmap's assigned leads (STY-170 S2)", () => {
-  const READ_ONLY = { canEdit: false, canPublish: false }
   it.each([
     {
       reader: "a Product Lead",
-      permissions: PRODUCT_LEAD,
+      permissions: LEAD,
       listed: [APP, RESULTS],
       app: [YOU, CARYS],
       named: "Alex Lead (you) and Carys Evans",
@@ -228,6 +214,64 @@ describe("When the two reads disagree about the reader (STY-170 S4, D22)", () =>
     expect(card("NHS Wales App").queryByText(/Assigned leads/)).toBeNull()
   })
 
+  it("keeps one check under way when a read settles some of the cards before the other answers", async () => {
+    let release: () => void = () => undefined
+    const held = new Promise<RoadmapAssignments>((resolve) => {
+      release = () => {
+        resolve(leads([YOU], [RHYS]))
+      }
+    })
+    const { listRoadmaps, listAssignments } = await renderList({
+      // Both cards disagree; the roadmaps read again agrees on Pathology results first.
+      answers: [leads([CARYS], [YOU, RHYS]), held],
+      reread: [APP, { ...RESULTS, canEdit: true, canPublish: true }],
+    })
+    await waitFor(() => {
+      expect(listRoadmaps).toHaveBeenCalledTimes(2)
+    })
+    await card("Pathology results").findByText(
+      "Assigned leads: Alex Lead (you) and Rhys Pritchard",
+    )
+
+    release()
+
+    expect(
+      await card("NHS Wales App").findByText("Assigned leads: Alex Lead (you)"),
+    ).toBeInTheDocument()
+    expect(listAssignments).toHaveBeenCalledTimes(2)
+    expect(listRoadmaps).toHaveBeenCalledTimes(2)
+  })
+
+  it("joins the assignments read under way when another card disagrees meanwhile", async () => {
+    let release: () => void = () => undefined
+    const held = new Promise<RoadmapAssignments>((resolve) => {
+      release = () => {
+        resolve(leads([YOU], [YOU, RHYS]))
+      }
+    })
+    const { listRoadmaps, listAssignments } = await renderList({
+      // The NHS Wales App disagrees; the roadmaps read again lets the reader edit
+      // Pathology results too, which the assignments still to answer will name.
+      answers: [leads([CARYS], [RHYS]), held],
+      reread: [APP, { ...RESULTS, canEdit: true, canPublish: true }],
+    })
+    await waitFor(() => {
+      expect(listRoadmaps).toHaveBeenCalledTimes(3)
+    })
+
+    release()
+
+    expect(
+      await card("Pathology results").findByText(
+        "Assigned leads: Alex Lead (you) and Rhys Pritchard",
+      ),
+    ).toBeInTheDocument()
+    expect(
+      card("NHS Wales App").getByText("Assigned leads: Alex Lead (you)"),
+    ).toBeInTheDocument()
+    expect(listAssignments).toHaveBeenCalledTimes(2)
+  })
+
   it("names the reader once a read again agrees", async () => {
     const { listAssignments } = await renderList({
       answers: [leads([CARYS]), leads([YOU, CARYS])],
@@ -290,7 +334,7 @@ describe("Refreshing and failing (STY-170 S4)", () => {
   ] as const)(
     "checks the session again when the %s read is refused",
     async (refused, kind) => {
-      const { authClient, repository } = await renderList({
+      const { user, authClient, repository } = await renderList({
         answers:
           refused === "assignments" ? [new AppError(kind)] : [leads([YOU])],
       })
@@ -300,7 +344,7 @@ describe("Refreshing and failing (STY-170 S4)", () => {
         vi.spyOn(repository, "listRoadmaps").mockRejectedValue(
           new AppError(kind),
         )
-        await userEvent.setup().click(refreshButton())
+        await user.click(refreshButton())
       }
 
       await waitFor(() => {
@@ -332,6 +376,19 @@ describe("Refreshing and failing (STY-170 S4)", () => {
     ).toBeInTheDocument()
     expect(main().queryByRole("alert")).toBeNull()
     expect(listAssignments).toHaveBeenCalledTimes(4)
+  })
+
+  it("says nothing of the leads where no roadmap is listed", async () => {
+    await renderList({ listed: [], answers: FAILED })
+
+    expect(await main().findByText("No roadmaps yet")).toBeInTheDocument()
+    await waitFor(() => {
+      expect(main().getByRole("button", { name: "Refresh" })).toHaveAttribute(
+        "aria-busy",
+        "false",
+      )
+    })
+    expect(main().queryByText("Couldn't load the assigned leads")).toBeNull()
   })
 
   it("keeps the leads read before beneath the alert when a refresh of them fails", async () => {
@@ -379,7 +436,10 @@ describe("Refreshing and failing (STY-170 S4)", () => {
     const { authClient } = await renderList({ answers: [leads([YOU])] })
     await card("NHS Wales App").findByText("Assigned leads: Alex Lead (you)")
 
-    authClient.setState({ status: "expired", session: SESSION })
+    authClient.setState({
+      status: "expired",
+      session: createTestApiSession(),
+    })
 
     expect(
       await main().findByText("Your session has expired"),

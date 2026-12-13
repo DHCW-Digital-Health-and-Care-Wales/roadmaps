@@ -1,16 +1,13 @@
 import { Link } from "@tanstack/react-router"
-import type { TFunction } from "i18next"
 import { ChevronRightIcon, UserCheckIcon } from "lucide-react"
 import { useId } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
-import type { Lead } from "@/domain/assignments/roadmap-assignments"
 import { localise } from "@/domain/roadmap/localised-text"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { formatCalendarDate, useLanguage } from "@/i18n"
-import { formatNameList } from "@/i18n/format-name-list"
 
 import { ChangedTag } from "../editing/edit-controls"
 import { countChanges } from "../editing/pending-changes"
@@ -18,6 +15,7 @@ import { useRoadmapChanges } from "../editing/pending-changes-context"
 import { publishAction } from "../editing/pending-changes-store"
 import { useContent } from "../hooks/use-content"
 import type { CardLeads } from "../hooks/use-roadmaps-with-leads"
+import { leadNames } from "../lead-names"
 import { ContentText } from "./content-text"
 import { ListMismatchBadges } from "./list-mismatch-badges"
 import { NotPublishedBadge } from "./not-published-badge"
@@ -84,8 +82,10 @@ export function RoadmapCard({
     roadmap.serviceDescription && content(roadmap.serviceDescription)
   // Where leads are assigned, they stand in for the public product lead (STY-170 D8).
   const productLead = leads === undefined ? roadmap.productLead : null
-  const leadNames =
-    leads?.kind === "read" ? namesOf(leads.leads, leads.personId, t) : null
+  const named =
+    leads?.kind === "read"
+      ? leadNames(leads.leads, leads.personId, t, CARD_NAMED_LEADS)
+      : null
   const updated =
     roadmap.lastUpdated === null
       ? null
@@ -103,7 +103,7 @@ export function RoadmapCard({
     changes: changed,
     summary: summary !== null,
     productLead: productLead !== null,
-    leads: leadNames !== null,
+    leads: named !== null,
     updated: updated !== null,
   }
   const hasHeader =
@@ -201,9 +201,9 @@ export function RoadmapCard({
                   {t("roadmaps.facts.productLead", { name: productLead })}
                 </span>
               )}
-              {leadNames !== null && (
+              {named !== null && (
                 <span id={`${id}-leads`} className="wrap-anywhere">
-                  {t("roadmaps.facts.assignedLeads", { names: leadNames })}
+                  {t("roadmaps.facts.assignedLeads", { names: named })}
                 </span>
               )}
               {leads?.kind === "loading" && (
@@ -229,23 +229,5 @@ export function RoadmapCard({
         <ChevronRightIcon className="size-4" />
       </span>
     </div>
-  )
-}
-
-/** The leads as a card names them: two at most, the reader marked, or none. */
-function namesOf(
-  leads: readonly Lead[],
-  personId: string | null,
-  t: TFunction,
-): string {
-  if (leads.length === 0) return t("roadmaps.assignedLeads.none")
-  return formatNameList(
-    leads.map((lead) =>
-      lead.personId === personId
-        ? t("roadmaps.assignedLeads.you", { name: lead.displayName })
-        : lead.displayName,
-    ),
-    t,
-    CARD_NAMED_LEADS,
   )
 }

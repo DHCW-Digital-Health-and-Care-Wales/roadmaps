@@ -61,8 +61,8 @@ export interface RoadmapsErrorStateProps {
   titleAs?: "h1" | "h2" | "div" | undefined
   /**
    * What couldn't be read: the roadmap list (the default), one roadmap's items, the
-   * roadmaps with the family and category lists, a tenant's members, a roadmap's
-   * assigned leads, or the reader's assigned roadmaps.
+   * roadmaps with the family and category lists, a tenant's members, the assigned leads
+   * of a roadmap or of the roadmap list's cards, or the reader's assigned roadmaps.
    */
   subject?: LoadSubject
 }
@@ -84,7 +84,7 @@ const titleKeys = {
     panel: "members.loadFailed",
     alert: "members.refreshFailed",
   },
-  // Only ever an alert, beside the roadmap read (STY-180).
+  // Only ever an alert, beside the roadmap or roadmap list read (STY-180, STY-170 S4).
   assignments: {
     panel: "roadmaps.assignedLeads.loadFailed",
     alert: "roadmaps.assignedLeads.loadFailed",

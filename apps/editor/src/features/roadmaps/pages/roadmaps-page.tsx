@@ -160,7 +160,8 @@ export function RoadmapsPage() {
                 retrying={list.fetching}
               />
             )}
-            {leads?.problem && (
+            {/* Only where cards would name the leads (STY-170 S4). */}
+            {leads?.problem && roadmaps.length > 0 && (
               <RoadmapsErrorState
                 variant="alert"
                 subject="assignments"

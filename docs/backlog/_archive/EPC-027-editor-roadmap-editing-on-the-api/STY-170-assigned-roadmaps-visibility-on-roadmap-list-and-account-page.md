@@ -195,58 +195,6 @@ roadmaps"` (and Welsh equivalents) across both API and Google Sheets mode (no mo
   avoids naming the `More` › `Assigned leads` menu item (while still inviting the reader
   to ask an admin or an assigned lead).
 
-## Delivery
-
-### Departures
-
-- **The shared helper is `reconcileLeads(leads, canEdit, reader)`** in
-  `domain/assignments/roadmap-assignments.ts` (D22): `disagrees` is
-  `!editsAny && canEdit !== named`, and the leads it gives never include the reader on a
-  roadmap they may not change. The once-until-they-agree re-read is `useLeadsCheck`
-  (`features/roadmaps/hooks/use-leads-check.ts`), which replaces `useRoadmapLeads`'
-  private check and runs once for each roadmap per disagreement, keyed by tenant, so a
-  card that disagrees later gets its own check and the reads still can't loop.
-- **The list hook is `useRoadmapsWithLeads`** (`features/roadmaps/hooks/`). It excludes
-  `roadmaps:edit-any` from reconciliation with `useTenantPermission` rather than
-  `useEditsAssignedOnly`, since the exclusion is `edit-any` alone: a Viewer whom the
-  assignments still name on a read-only roadmap is checked and left unnamed, as on
-  Roadmap detail. The switch and tags keep `useEditsAssignedOnly` through
-  `RoadmapListViewProvider`, unchanged (D19).
-- **The leads alert reuses `roadmaps.assignedLeads.loadFailed`** ("Couldn't load the
-  assigned leads") for a failed first read and a failed refresh alike, as Roadmap
-  detail does. It shows only while the roadmaps have no problem of their own, an expired
-  session included, so `unauthenticated` needs no filter of its own. Each alert's Retry
-  reads its own query; Refresh reads both.
-- **The list's roadmaps read now checks the session on a refused read** (403 or 404,
-  `refusedRead`), as Members and Account do; it did not before.
-- **`AccountPage` is unchanged**: S9's Account states were delivered by `STY-197` and
-  their specs were run again here.
-
-### Contract for dependents
-
-- `reconcileLeads`, `LeadsReader` (`personId`, `editsAny`) and `ReconciledLeads`
-  (`leads`, `disagrees`) in `domain/assignments/roadmap-assignments.ts`.
-- `useLeadsCheck(disagreeingIds, tenantSlug)` gives the roadmaps whose check is still to
-  answer.
-- `useRoadmapsWithLeads()` gives `roadmaps`, `problem`, `fetching`, `retry`, `refresh`,
-  `refreshing` and `leads` (`of(roadmap)`, `problem`, `fetching`, `retry`, or `null`
-  where the scope has no assignments).
-- `RoadmapCard` takes `leads?: CardLeads` (`loading`, `read` with `leads` and
-  `personId`, or `unread`); left out, it shows the public product lead. `RoadmapGrid`,
-  `RoadmapGroups` and `AssignedRoadmaps` pass `leadsOf` through.
-- Catalogue key `roadmaps.facts.assignedLeads` ("Assigned leads: {{names}}").
-- The editor writes nothing new. The API contract, the data's format and what the public
-  site reads are unchanged.
-
-### Scenario evidence
-
-| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S2       | `roadmap-card-leads.test.tsx` (component: the line in place of the public product lead and in the link's description, the two-name cap in API order with `(you)` unhoisted, `None`, Welsh, the public product lead kept without `leads`); `roadmaps-page-leads.test.tsx` (`names them on every card to …` for a Product Lead, an Admin and a Viewer, with the switch and tags only for the first); Roadmap detail's 3-name cap and public product lead unchanged in `roadmap-detail-page-assigned-leads.test.tsx`                                                                                                                                                                                 |
-| S4       | `roadmap-assignments.test.ts` (`reconcileLeads`, both directions and `edit-any`, red before the helper existed); `roadmap-detail-page-assigned-leads.test.tsx` (the reverse direction's two tests, red before `useRoadmapLeads` used the helper); `roadmaps-page-leads.test.tsx` (one re-read across disagreeing cards, skeletons only on those cards, settling on agreement, no check for an Admin, joint Refresh and busy state, session checks on a refused read of either, first-read failure with the switch and tags working, cached leads under a failed refresh, the roadmaps alert alone when both fail, the expired alert alone); D21's copy in `roadmaps-page.test.tsx` from `STY-196` |
-| S4 red   | Breaking each condition the list hook adds turned a page test red: the alert precedence, either read's session check, Refresh reading both, busy while either reads, the re-read, the per-card skeleton while checking, the skeleton on the first read and the `edit-any` exclusion. Breaking the card's cap, the product lead swap, `(you)`, the description and the skeleton turned a component test red                                                                                                                                                                                                                                                                                        |
-| S9       | `tests/e2e/api/roadmap-list.spec.ts` (the 320px Welsh reflow with two leads named on a card; an aria snapshot of the list with the leads alert); `tests/e2e/api/accessibility.spec.ts` (axe in both themes on the list with its leads and on the list whose leads couldn't be read); STY-196's switch focus and reflow specs and STY-197's `account.spec.ts` run again unchanged; Sheets isolation in `roadmap-card.test.tsx`, `roadmaps.spec.ts` and `structure.spec.ts`                                                                                                                                                                                                                         |
-
 ## Starting point
 
 Audited at `11ff330a`:
@@ -269,3 +217,61 @@ Audited at `11ff330a`:
 - **Multi-tenant per-organisation `/account` reads, organisation `<h3>` headings and
   tenant switcher**: `EPC-030`.
 - **Public site (`apps/public-site/`)**: untouched.
+
+## Delivery
+
+### Departures
+
+- **The shared helper is `reconcileLeads(leads, canEdit, reader)`** in
+  `domain/assignments/roadmap-assignments.ts` (D22): `disagrees` is
+  `!editsAny && canEdit !== named`, and the leads it gives never include the reader on a
+  roadmap they may not change. The once-until-they-agree re-read is `useLeadsCheck`
+  (`features/roadmaps/hooks/use-leads-check.ts`), which replaces `useRoadmapLeads`'
+  private check and runs once for each roadmap per disagreement, keyed by tenant, so a
+  card that disagrees later gets its own check and the reads still can't loop. A check
+  under way is never started again when one read settles some of its roadmaps first,
+  and a later check joins reads under way rather than cancelling them.
+- **The list hook is `useRoadmapsWithLeads`** (`features/roadmaps/hooks/`). It excludes
+  `roadmaps:edit-any` from reconciliation with `useTenantPermission` rather than
+  `useEditsAssignedOnly`, since the exclusion is `edit-any` alone: a Viewer whom the
+  assignments still name on a read-only roadmap is checked and left unnamed, as on
+  Roadmap detail. The switch and tags keep `useEditsAssignedOnly` through
+  `RoadmapListViewProvider`, unchanged (D19).
+- **The leads alert reuses `roadmaps.assignedLeads.loadFailed`** ("Couldn't load the
+  assigned leads") for a failed first read and a failed refresh alike, as Roadmap
+  detail does. It shows only while the roadmaps have no problem of their own, an expired
+  session included, so `unauthenticated` needs no filter of its own, and only while
+  roadmaps are listed, since with none no card would name leads. Each alert's Retry
+  reads its own query; Refresh reads both.
+- **The list's roadmaps read now checks the session on a refused read** (403 or 404,
+  `refusedRead`), as Members and Account do; it did not before.
+- **`AccountPage` is unchanged**: S9's Account states were delivered by `STY-197` and
+  their specs were run again here.
+
+### Contract for dependents
+
+- `reconcileLeads`, `LeadsReader` (`personId`, `editsAny`) and `ReconciledLeads`
+  (`leads`, `disagrees`) in `domain/assignments/roadmap-assignments.ts`.
+- `useLeadsCheck(disagreeingIds, tenantSlug)` gives the roadmaps whose check is still to
+  answer.
+- `useRoadmapsWithLeads()` gives `roadmaps`, `problem`, `fetching`, `retry`, `refresh`,
+  `refreshing` and `leads` (`of(roadmap)`, `problem`, `fetching`, `retry`, or `null`
+  where the scope has no assignments).
+- `RoadmapCard` takes `leads?: CardLeads` (`loading`, `read` with `leads` and
+  `personId`, or `unread`); left out, it shows the public product lead. `RoadmapGrid`,
+  `RoadmapGroups` and `AssignedRoadmaps` pass `leadsOf` through.
+- `leadName` and `leadNames` (`features/roadmaps/lead-names.ts`) name a lead, the reader
+  marked "(you)", and a roadmap's leads under a cap or "None", for the card, Roadmap
+  detail's line and the Assigned leads panel alike.
+- Catalogue key `roadmaps.facts.assignedLeads` ("Assigned leads: {{names}}").
+- The editor writes nothing new. The API contract, the data's format and what the public
+  site reads are unchanged.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S2       | `roadmap-card-leads.test.tsx` (component: the line in place of the public product lead and in the link's description, the two-name cap in API order with `(you)` unhoisted, `None`, Welsh, the public product lead kept without `leads`); `roadmaps-page-leads.test.tsx` (`names them on every card to …` for a Product Lead, an Admin and a Viewer, with the switch and tags only for the first); Roadmap detail's 3-name cap and public product lead unchanged in `roadmap-detail-page-assigned-leads.test.tsx`                                                                                                                                                                                                                                                                                                                                                |
+| S4       | `roadmap-assignments.test.ts` (`reconcileLeads`, both directions and `edit-any`, red before the helper existed); `roadmap-detail-page-assigned-leads.test.tsx` (the reverse direction's two tests, red before `useRoadmapLeads` used the helper); `roadmaps-page-leads.test.tsx` (one re-read across disagreeing cards, skeletons only on those cards, settling on agreement, no check for an Admin, joint Refresh and busy state, session checks on a refused read of either, first-read failure with the switch and tags working, cached leads under a failed refresh, the roadmaps alert alone when both fail, the expired alert alone, no leads alert with no roadmap listed, one check kept under way when a read settles some cards first and a later check joining the assignments read under way); D21's copy in `roadmaps-page.test.tsx` from `STY-196` |
+| S4 red   | Breaking each condition the list hook adds turned a page test red: the alert precedence, either read's session check, Refresh reading both, busy while either reads, the re-read, the per-card skeleton while checking, the skeleton on the first read, the `edit-any` exclusion, the check under way held apart from a new one, and joining rather than cancelling a read under way (the last two, and the leads alert with no roadmap listed, red before their review fixes). Breaking the card's cap, the product lead swap, `(you)`, the description and the skeleton turned a component test red                                                                                                                                                                                                                                                            |
+| S9       | `tests/e2e/api/roadmap-list.spec.ts` (the 320px Welsh reflow with two leads named on a card; an aria snapshot of the list with the leads alert); `tests/e2e/api/accessibility.spec.ts` (axe in both themes on the list with its leads and on the list whose leads couldn't be read); STY-196's switch focus and reflow specs and STY-197's `account.spec.ts` run again unchanged; Sheets isolation in `roadmap-card.test.tsx`, `roadmaps.spec.ts` and `structure.spec.ts`                                                                                                                                                                                                                                                                                                                                                                                        |

@@ -132,6 +132,7 @@ work in the live tree, a Won't do epic included, is indexed in
 | [CHO-100](chores/CHO-100-assembled-ux-prototype-pages-stay-compact.md)                                                              | Assembled `ux-prototypes` frames pages deduplicate repeated SVGs and data-URI images and stay compact under Prettier                                                      | Done     |
 | [CHO-102](chores/CHO-102-reduce-agent-reading-context-overhead.md)                                                                  | Agents load binding rules and settled designs without reading full ADR and analysis histories                                                                             | Done     |
 | [CHO-103](chores/CHO-103-screenshot-capture-specs-run-through-one-helper.md)                                                        | Screenshot capture specs run through one helper                                                                                                                           | Done     |
+| [CHO-105](chores/CHO-105-public-site-vite-config-loads-natively-without-warnings.md)                                                | The public site's Vite config loads natively without warnings                                                                                                             | Done     |
 
 ## Defects
 

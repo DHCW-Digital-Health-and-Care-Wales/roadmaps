@@ -131,8 +131,8 @@ _Post-parity `EPC-026` drafting and snapshot stories opened (2026-12-12):_
   (refused on Save via existing `409 roadmap.choice_not_listed`), and caller `hasScratch`
   on `RoadmapResponse` via `RoadmapScratchesRepository` under owner-only forced RLS.
 - **`STY-184` (publication status & snapshot reads; `Proposed`, 2026-12-13, D2–D8)**:
-  replaces flat `published` on `RoadmapResponse` with paired `latestSnapshot: { id,
-revision }`, `publication: { snapshotId, revision, publishedAt } | null` and
+  replaces flat `published` on `RoadmapResponse` with paired `latestSnapshot`
+  (`{ id, revision }`), `publication` (`{ snapshotId, revision, publishedAt } | null`) and
   `hasUnpublishedChanges` (`false` when unpublished; `published` derived in
   `ApiRoadmapRepository`), adds keyset-paginated `GET …/snapshots` (`limit`,
   `beforeRevision`, `nextBeforeRevision`, structured `author: { kind, displayName }` via
@@ -256,8 +256,9 @@ whitespace on `families` and list names, reusing `STY-144`'s normaliser) followe
 parity editing and copy stories (`CHO-077` D1). `STY-166` supplies deletion routines for
 `STY-175`’s write-race proofs. `CHO-101` reuses the resulting guard. `STY-111` and
 `STY-167` both need `STY-175` and `STY-110`’s caller check, not each other.
-`STY-177` provides the assignment read and eligibility rule before `STY-167`. Next for drafting and snapshots: `STY-183` (private server scratch lifecycle; `Proposed`)
-and `STY-184` (publication status & snapshot reads; `Proposed`) are ready to deliver (both
+`STY-177` provides the assignment read and eligibility rule before `STY-167`. Next for
+drafting and snapshots: `STY-183` (private server scratch lifecycle; `Proposed`) and
+`STY-184` (publication status & snapshot reads; `Proposed`) are ready to deliver (both
 touch `RoadmapResponse`; deliver `STY-183` before `STY-184`); `STY-185` is next to grill so
 `POST …/publish` can require `snapshotId` and wire `ApiRoadmapRepository` to send
 `latestSnapshot.id` in one green PR.

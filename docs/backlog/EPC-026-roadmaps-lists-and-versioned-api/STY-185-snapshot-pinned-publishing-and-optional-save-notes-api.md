@@ -151,8 +151,8 @@ checks pass
   green while the editor UI transitions.
 - **D2** (owner, 2026-12-13, `STY-184` grilling R1 #1a/#6a/#7a & R2 #1a/#2a, after
   consulting Opus): aligns `STY-185` with `STY-184` D2, D7 and D8 → `RoadmapResponse`
-  carries `latestSnapshot: { id, revision }`, `publication: { snapshotId, revision,
-publishedAt } | null` and `hasUnpublishedChanges: bool` (dropping flat `published`,
+  carries `latestSnapshot` (`{ id, revision }`), `publication` (`{ snapshotId, revision,
+publishedAt } | null`) and `hasUnpublishedChanges: bool` (dropping flat `published`,
   `latestSnapshotId`, `publishedSnapshotId` and `publishedRevision`), so
   `ApiRoadmapRepository` caches `latestSnapshot.id` from list and every write response;
   refusing an unreadable/non-v2 snapshot on publish reuses `409 roadmap.snapshot_unreadable`

@@ -39,7 +39,11 @@ _Not acceptance criteria._
   and `STY-175` `FOR SHARE` edit-right locks (optionally checking `expectedLatestSnapshotId`
   so a lead does not accidentally wipe a newer co-lead save), resetting working tables to
   the active publication's snapshot (or clearing items if never published) and remapping
-  any item ID now held by another roadmap's live item.
+  any item ID now held by another roadmap's live item. Note when grilling: because
+  `STY-184` D3 derives `hasUnpublishedChanges` from comparing `publication.snapshotId` with
+  `latestSnapshot.id`, a `'discard'` that stores a new snapshot leaves
+  `hasUnpublishedChanges: true` unless it re-pins the active publication or the UI accepts
+  that state.
 - **Editor (`EPC-027`)**: add a clearly gated "Discard shared draft" action on
   `RoadmapDetailPage` (only when editable and shared draft differs from published) with
   confirmation naming co-lead impact and explaining that history keeps earlier snapshots,

@@ -108,15 +108,17 @@ receive `401`, and `packages/api-types` plus `ApiRoadmapRepository` stay aligned
   to active `publications` + pinned snapshot's `change_sets.revision`, replacing
   `_HAS_ACTIVE_PUBLICATION`, plus a correlated latest-snapshot subquery filtering
   `ChangeSet.scope == 'roadmap'` and `ChangeSet.scope_id == Roadmap.id` ordered by
-  `ChangeSet.revision DESC LIMIT 1` to walk `uq_change_sets_roadmap_revision`, shared with
-  `PublicationsRepository.latest_snapshot_id`; zero DB migration). Derive
+  `ChangeSet.revision DESC LIMIT 1` to walk `uq_change_sets_roadmap_revision`, updating
+  `PublicationsRepository.latest_snapshot_id` to share it; zero DB migration). Derive
   `published = roadmap.publication !== null` in `ApiRoadmapRepository` (`toRoadmap`,
-  `asAsked`, `publishRoadmapChanges`) and update `createTestRoadmapResponse` and
-  `fake-api.ts`, leaving Sheets-shared `domain/roadmap/roadmap.ts` `Roadmap` and all
-  existing UI screens unchanged.
+  `asAsked`, `publishRoadmapChanges`) and update `createTestRoadmapResponse`,
+  `api-mode.test.tsx` and `fake-api.ts`, leaving Sheets-shared
+  `domain/roadmap/roadmap.ts` `Roadmap` and all existing UI screens unchanged.
 - **D3** (owner, 2026-12-13, grilling R1 #2a, after consulting Opus): settles Q4 →
   `hasUnpublishedChanges` is `false` when unpublished (or retired, which has no active
-  publication): `publication is not None and publication.snapshot_id != latest_snapshot.id`.
+  publication): `publication is not None and publication.snapshot_id != latest_snapshot.id`
+  (future `'discard'`/`'restore'` stories `STY-193`/`STY-190` settle whether resetting the
+  draft back to published content re-pins the publication or leaves this flag `true`).
 - **D4** (owner, 2026-12-13, grilling R1 #3a, after consulting Opus): settles Q1 →
   `GET …/roadmaps/{roadmapId}/snapshots` uses keyset pagination by
   `change_sets.revision DESC` via strict `ApiRequestModel` `Query()` (`limit` default 50,
@@ -125,16 +127,17 @@ receive `401`, and `packages/api-types` plus `ApiRoadmapRepository` stay aligned
   fetching `limit + 1` rows walking `uq_change_sets_roadmap_revision`
   (`ChangeSet.scope == 'roadmap'`) in one `begin_one_snapshot`
   (`REPEATABLE READ READ ONLY`) transaction alongside active publication and the roadmap's
-  true `latestSnapshotId` (so `isLatestDraft` stays accurate on page 2+), returning
-  `{ snapshots, nextBeforeRevision: int | null }` (zero DB migration). Both snapshot routes
-  check retired-roadmap visibility (`can_edit_roadmap`, `404` otherwise) **before** looking
-  up any snapshot so Viewers cannot probe retired roadmaps.
+  latest snapshot ID (`latestSnapshot.id`, used internally only so `isLatestDraft` stays
+  accurate on page 2+), returning `{ snapshots, nextBeforeRevision: int | null }` (zero DB
+  migration). Both snapshot routes check retired-roadmap visibility (`can_edit_roadmap`,
+  `404` otherwise) **before** looking up any snapshot so Viewers and unassigned Product
+  Leads cannot probe retired roadmaps.
 - **D5** (owner, 2026-12-13, grilling R1 #4a, after consulting Opus): settles S2/S3 author
-  shape → nested `author: { kind: "person" | "platform_job" | "system", displayName: str |
-None }` via `LEFT OUTER JOIN people` (`displayName` nullable even for `"person"` so an
-  unseen person row under `people` RLS never drops a snapshot; never email, never raw
-  `actor_ref`; `personId` omitted until needed), keeping all UI labels in the editor's
-  `en.ts`/`cy.ts` catalogues (`ADR-008`).
+  shape → nested `author` object (`kind: "person" | "platform_job" | "system"`,
+  `displayName: str | None`) via `LEFT OUTER JOIN people` (`displayName` nullable even for
+  `"person"` so an unseen person row under `people` RLS never drops a snapshot; never
+  email, never raw `actor_ref`; `personId` omitted until needed), keeping all UI labels in
+  the editor's `en.ts`/`cy.ts` catalogues (`ADR-008`).
 - **D6** (owner, 2026-12-13, grilling R1 #5a, after consulting Opus): settles Q2 →
   `GET …/roadmaps/{roadmapId}/snapshots/{snapshotId}` joins the tenant's **current** lists
   (including retired entries) via one extracted v2 snapshot parser (`short_name` and
@@ -151,10 +154,11 @@ None }` via `LEFT OUTER JOIN people` (`displayName` nullable even for `"person"`
   always agree with `RoadmapResponse` and future v3 snapshots stay visible during rolling
   deploys; no live v1 data exists), and refuse any non-v2, corrupt-JSONB or
   missing-list-entry snapshot on `GET …/snapshots/{snapshotId}` with
-  `409 roadmap.snapshot_unreadable` (logged as `roadmap_snapshot.unreadable` with
-  `tenant_id`, `roadmap_id`, `snapshot_id`, `reason`, never payload text; mapped in
-  `api-error.ts`; add `roadmap_id` to `logs.py` if not already landed by `STY-183`).
-  Unified with `STY-185` Q2.
+  `409 roadmap.snapshot_unreadable` (logged at `error` level as
+  `roadmap_snapshot.unreadable` with `tenant_id`, `roadmap_id`, `snapshot_id` and `reason`
+  from the shared closed `Unreadable` enum, never payload text; candidate for `EPC-023`
+  alerting; mapped in `api-error.ts`; add `roadmap_id` to `logs.py` if not already landed
+  by `STY-183`). `STY-185` Q2(a) reuses this code if chosen.
 - **D8** (owner, 2026-12-13, grilling R1 #7a, after consulting Opus): settles S2/S3
   single-snapshot response shape → shared metadata (`id`, `revision`, `kind` as the closed
   `Literal` of all 9 snapshot-storing roadmap kinds: `create`, `import`, `save`, `discard`,
@@ -167,7 +171,8 @@ None }` via `LEFT OUTER JOIN people` (`displayName` nullable even for `"person"`
   reusing `RoadmapFamilyResponse`, `RoadmapCategoryResponse`, `RoadmapTagResponse` and
   `RoadmapOrganisationResponse` from `routes/lists.py` without a `retired` flag yet (any
   future `retired` flag belongs on snapshot-specific types). Any `'publish'`/`'unpublish'`
-  change-set notes (`STY-185` Q1) store no snapshot and belong to `STY-192`.
+  change-set notes (`STY-185` Q1) store no snapshot, and both those notes and soft-ended
+  `publications` history belong to `STY-192`.
 
 ## Starting point
 
@@ -199,8 +204,10 @@ None }` via `LEFT OUTER JOIN people` (`displayName` nullable even for `"person"`
   - `apps/editor/src/infrastructure/roadmaps-api/api-roadmap-repository.ts`: reads
     `RoadmapResponse.published` at `:91`, `:244` and `:425` only; update those three sites
     to derive `publication !== null`, plus `testing/roadmap-response.ts`,
-    `api-roadmap-repository*.test.ts` and `apps/editor/tests/e2e/api/fixtures/fake-api.ts`
-    (`listed()`).
+    `api-roadmap-repository*.test.ts`, `apps/editor/src/app/api-mode.test.tsx:44` and
+    `apps/editor/tests/e2e/api/fixtures/fake-api.ts` (`listed()`). Update
+    `docs/backlog/EPC-026-roadmaps-lists-and-versioned-api/delivery-notes.md:137-138`
+    (`ReadRoadmap.published`) on delivery.
 
 ## Out of scope
 

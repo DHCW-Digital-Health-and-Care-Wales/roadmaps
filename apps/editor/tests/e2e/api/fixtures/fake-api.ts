@@ -582,6 +582,22 @@ export class FakeApi {
   }
 
   /**
+   * Names the product family `name` in English and Welsh on the roadmaps listed in it,
+   * as the list answers once an admin renames it (STY-196: a long name on a card). A
+   * read's answer only: nothing is written.
+   */
+  familyNamed(name: string): void {
+    this.roadmaps = this.roadmaps.map((roadmap) =>
+      roadmap.family?.id === PUBLIC_SERVICES.id
+        ? {
+            ...roadmap,
+            family: { ...roadmap.family, name: { en: name, cy: name } },
+          }
+        : roadmap,
+    )
+  }
+
+  /**
    * Lists the roadmap at `slug` as one the person signed in may only read, as the API
    * answers a Viewer or a Product Lead not assigned to it (ADR-019, STY-139).
    */

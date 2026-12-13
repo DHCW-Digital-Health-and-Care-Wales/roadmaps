@@ -9,13 +9,15 @@ import { RoadmapGrid } from "./roadmap-grid"
 
 export interface RoadmapGroupsProps {
   roadmaps: readonly Roadmap[]
+  /** Tags each roadmap the reader may edit "Assigned to you" (STY-196 S1). */
+  tagsAssigned?: boolean | undefined
 }
 
 /**
  * The roadmaps grouped by product family under a heading each, in the current language's
  * order. When no roadmap has a family there is one list and no heading.
  */
-export function RoadmapGroups({ roadmaps }: RoadmapGroupsProps) {
+export function RoadmapGroups({ roadmaps, tagsAssigned }: RoadmapGroupsProps) {
   const language = useLanguage()
   const groupName = useGroupName()
   const headingId = useId()
@@ -27,7 +29,7 @@ export function RoadmapGroups({ roadmaps }: RoadmapGroupsProps) {
   // With no family to name, the one group's roadmaps, still in title order.
   const [only] = groups
   if (only && !namesFamilies(groups)) {
-    return <RoadmapGrid roadmaps={only.roadmaps} />
+    return <RoadmapGrid roadmaps={only.roadmaps} tagsAssigned={tagsAssigned} />
   }
 
   return (
@@ -44,7 +46,11 @@ export function RoadmapGroups({ roadmaps }: RoadmapGroupsProps) {
             >
               {name.text}
             </h2>
-            <RoadmapGrid roadmaps={group.roadmaps} labelledBy={id} />
+            <RoadmapGrid
+              roadmaps={group.roadmaps}
+              labelledBy={id}
+              tagsAssigned={tagsAssigned}
+            />
           </div>
         )
       })}

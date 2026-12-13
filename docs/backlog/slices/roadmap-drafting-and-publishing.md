@@ -116,7 +116,7 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
   `roadmaps.published`),
   [CHO-101](../chores/CHO-101-guard-lists-writes-against-concurrent-access-changes.md)
   (lists write guard), and assigned-roadmaps visibility, split on 2026-12-13
-  ([STY-196](../EPC-027-editor-roadmap-editing-on-the-api/STY-196-find-assigned-roadmaps-on-the-roadmap-list.md),
+  ([STY-196](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-196-find-assigned-roadmaps-on-the-roadmap-list.md),
   [STY-197](../EPC-027-editor-roadmap-editing-on-the-api/STY-197-see-assigned-roadmaps-on-account.md)
   and [STY-170](../EPC-027-editor-roadmap-editing-on-the-api/STY-170-assigned-roadmaps-visibility-on-roadmap-list-and-account-page.md)).
   Drafting needs none of the list filter, Account links or assigned lead names on cards.

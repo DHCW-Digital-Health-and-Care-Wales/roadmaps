@@ -958,7 +958,7 @@ describe("Publishing a roadmap's changes (STY-025)", () => {
       const refresh = within(hold).getByRole("button", { name: "Refresh" })
       await user.click(refresh)
       expect(
-        await within(hold).findByText("Couldn't refresh your roadmaps"),
+        await within(hold).findByText("Couldn't refresh the roadmaps"),
       ).toBeInTheDocument()
       expect(refresh).toHaveFocus()
 
@@ -1545,7 +1545,7 @@ describe("A co-lead's changes (STY-026)", () => {
     await publish(user)
 
     expect(
-      await main().findByText("Couldn't refresh your roadmaps"),
+      await main().findByText("Couldn't refresh the roadmaps"),
     ).toBeInTheDocument()
     const dialog = await openConflictReview(user)
     for (const name of [
@@ -1575,7 +1575,7 @@ describe("A co-lead's changes (STY-026)", () => {
     ).toBeInTheDocument()
     expect(main().queryByText(/unpublished change/)).toBeNull()
     expect(
-      main().getByText("Couldn't refresh your roadmaps"),
+      main().getByText("Couldn't refresh the roadmaps"),
     ).toBeInTheDocument()
   })
 
@@ -1599,7 +1599,7 @@ describe("A co-lead's changes (STY-026)", () => {
     failReads(repository)
 
     await publish(user)
-    await main().findByText("Couldn't refresh your roadmaps")
+    await main().findByText("Couldn't refresh the roadmaps")
     const dialog = await openConflictReview(user)
     for (const name of [
       "Use theirs Product details: Vision",

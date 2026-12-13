@@ -761,6 +761,8 @@ export const en = {
   },
   roadmaps: {
     title: "Your roadmaps",
+    /** API mode's, as the list is the organisation's (STY-170 D5). */
+    titleApi: "Roadmaps",
     refresh: "Refresh",
     /** A roadmap's menu of its less frequent actions, in its header (STY-052 D6). */
     more: "More",
@@ -892,6 +894,31 @@ export const en = {
     },
     /** A roadmap's badge on its card, and the title of its page's notice. */
     notPublished: "Not published",
+    /** A card's tag, to a Product Lead, on a roadmap they may edit (STY-170 D13). */
+    assignedToYou: "Assigned to you",
+    /** The roadmap list's switch between every roadmap and the reader's (STY-196 S1). */
+    listView: {
+      label: "Roadmaps view",
+      all: "All roadmaps ({{total, number}})",
+      assigned: "Assigned to you ({{total, number}})",
+    },
+    /** The roadmap list's `Assigned to you` view (STY-196 S1, S3). */
+    assigned: {
+      count_one: "Showing {{count, number}} roadmap assigned to you",
+      count_other: "Showing {{count, number}} roadmaps assigned to you",
+      // "Showing 3 roadmaps assigned to you, 1 not published".
+      countWithUnpublished:
+        '$t(roadmaps.assigned.count, {"count": {{total}} }), $t(roadmaps.unpublishedCount, {"count": {{unpublished}} })',
+      empty: {
+        title: "No roadmaps assigned to you yet",
+        description:
+          "Ask an assigned lead or an admin to add you to a roadmap.",
+        /** To a member who may add a roadmap. */
+        descriptionAdd:
+          "Add a roadmap, or ask an assigned lead or an admin to add you to one.",
+        showAll: "Show all roadmaps",
+      },
+    },
     /** Under "Not published" in its page's notice, beside "Publish roadmap" (STY-065 S4). */
     notPublishedNote: "The public site doesn't show this roadmap.",
     /**
@@ -1004,8 +1031,9 @@ export const en = {
       /** True of either data source: it names neither (DEF-046). */
       description: "Roadmaps will show here once they're added.",
     },
-    loadFailed: "Couldn't load your roadmaps",
-    refreshFailed: "Couldn't refresh your roadmaps",
+    /** In both modes, and in the write hold (STY-170 D21). */
+    loadFailed: "Couldn't load the roadmaps",
+    refreshFailed: "Couldn't refresh the roadmaps",
     /** Over `errors.not-implemented`, on any screen the data source can't serve yet (STY-107 D11). */
     notAvailableTitle: "Not available yet",
     expired: {

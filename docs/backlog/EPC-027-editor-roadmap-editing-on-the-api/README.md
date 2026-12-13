@@ -2,12 +2,11 @@
 
 - **Status**: Active — `STY-117`, `STY-129`, `STY-133`, `STY-134`, `STY-151`, `STY-138`,
   `STY-139`, `STY-142`, `STY-155`, `STY-149`, `STY-150`, `STY-156`, `STY-180`, `STY-181`,
-  `STY-168`, `STY-182` and `STY-169` done, with defects (`DEF-046`, `DEF-058`, `DEF-071`
-  and standalone `DEF-044`). `STY-196`, `STY-197` and `STY-170` are Proposed.
+  `STY-168`, `STY-182`, `STY-169` and `STY-196` done, with defects (`DEF-046`, `DEF-058`,
+  `DEF-071` and standalone `DEF-044`). `STY-197` and `STY-170` are Proposed.
   `STY-186`–`STY-189` and `DEF-056` need grilling. `STY-191`, `STY-192` and `STY-195`
   are placeholders.
-- **Progress**: 17 of 27 terminal. Next selectable are `STY-196` and `STY-197` in either
-  order, then `STY-170`. `STY-186`–`STY-189` await UX prototypes and grilling.
+- **Progress**: 18 of 27 terminal. Next selectable is `STY-197`, then `STY-170`. `STY-186`–`STY-189` await UX prototypes and grilling.
 - **Binding ADRs**: ADR-002, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -173,7 +172,7 @@ keeping the Sheets adapter unaffected until
 | [STY-168](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-168-editor-roadmap-detail-assignments-and-read-only-cue.md)                      | Manage assigned leads on Roadmap detail                                                                  | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E                  | STY-167, STY-181, Prototype 2                                                    | ✅    |
 | [STY-182](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-182-editor-members-assigned-roadmap-links.md)                                    | See assigned roadmaps in the Members directory                                                           | Features/UI + i18n (en + cy) + E2E                                            | STY-113, STY-168, Prototype 2                                                    | ✅    |
 | [STY-169](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-169-editor-members-page-roadmap-assignments.md)                                  | Assign roadmaps from Manage member                                                                       | Features/UI + i18n (en + cy) + E2E                                            | STY-182, Prototype 2                                                             | ✅    |
-| [STY-196](STY-196-find-assigned-roadmaps-on-the-roadmap-list.md)                                                                                     | Find assigned roadmaps on the Roadmap list                                                               | Features/UI + Routing + i18n (en + cy) + E2E + Docs                           | `STY-167`, `STY-168`, `STY-182`                                                  |       |
+| [STY-196](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-196-find-assigned-roadmaps-on-the-roadmap-list.md)                               | Find assigned roadmaps on the Roadmap list                                                               | Features/UI + Routing + i18n (en + cy) + E2E + Docs                           | `STY-167`, `STY-168`, `STY-182`                                                  | ✅    |
 | [STY-197](STY-197-see-assigned-roadmaps-on-account.md)                                                                                               | See assigned roadmaps on Account                                                                         | Features/UI + Routing + i18n (en + cy) + E2E                                  | `STY-167`, `STY-168`, `STY-182`                                                  |       |
 | [STY-170](STY-170-assigned-roadmaps-visibility-on-roadmap-list-and-account-page.md)                                                                  | See assigned leads on roadmap cards                                                                      | Domain + Features/UI + i18n (en + cy) + E2E                                   | `STY-167`, `STY-168`, `STY-182`, `STY-196`, `STY-197`                            |       |
 | [STY-186](STY-186-editor-live-server-scratch-sync-hydration-and-discard.md)                                                                          | Editor live server scratch — hydration, auto-sync, stale-tab recovery and discard                        | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs           | `STY-183`, `STY-181`, `scratch-and-draft-save-ux-analysis`                       |       |

@@ -224,7 +224,10 @@ _Avoid_: Highlight, moved tag (a **tag** is the item's own label)
 
 **Roadmap list**:
 The roadmaps available to the user, grouped by product family (families in name order,
-then the roadmaps with no family) and sorted by title within each group.
+then the roadmaps with no family) and sorted by title within each group. In API mode a
+Product Lead can switch it to only the roadmaps assigned to them, a flat list sorted by
+title that names each roadmap's product family inline instead of under its heading
+(STY-196).
 _Avoid_: Dashboard, workspace
 
 **Published roadmap**:

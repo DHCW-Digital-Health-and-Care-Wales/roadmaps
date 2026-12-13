@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router"
-import { ChevronRightIcon } from "lucide-react"
+import { ChevronRightIcon, UserCheckIcon } from "lucide-react"
 import { useId } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -21,6 +21,17 @@ import { useWorkspaceLinks } from "../navigation/workspace-links"
 
 export interface RoadmapCardProps {
   roadmap: Roadmap
+  /**
+   * Tags the roadmap "Assigned to you" when the reader may edit it: on the roadmap list
+   * to a Product Lead, among every roadmap (STY-196 S1).
+   */
+  tagsAssigned?: boolean | undefined
+  /**
+   * Names the roadmap's product family before its category: where the list is not
+   * grouped under the families' headings, as the roadmaps assigned to the reader are
+   * (STY-170 D10).
+   */
+  showsFamily?: boolean | undefined
 }
 
 /**
@@ -31,9 +42,14 @@ export interface RoadmapCardProps {
  * Only what the roadmap has is shown, no empty labels, a badge while it is out of step
  * with the family or category list (STY-027 S4, S8), and a marker while it has pending
  * changes (STY-025 S7). Long titles wrap to two lines and the summary to three;
- * the link's tooltip keeps the full title.
+ * the link's tooltip keeps the full title. On request, it names its family and tags a
+ * roadmap the reader may edit (`tagsAssigned`, `showsFamily`).
  */
-export function RoadmapCard({ roadmap }: RoadmapCardProps) {
+export function RoadmapCard({
+  roadmap,
+  tagsAssigned = false,
+  showsFamily = false,
+}: RoadmapCardProps) {
   const { t } = useTranslation()
   const links = useWorkspaceLinks()
   const language = useLanguage()
@@ -42,6 +58,8 @@ export function RoadmapCard({ roadmap }: RoadmapCardProps) {
   const changed = countChanges(useRoadmapChanges(roadmap.id)) > 0
 
   const title = localise(roadmap.title, language)
+  const family = showsFamily && roadmap.family ? content(roadmap.family) : null
+  const assigned = tagsAssigned && roadmap.canEdit
   const category = roadmap.category && content(roadmap.category)
   const status = roadmap.statusLabel && content(roadmap.statusLabel)
   const summary =
@@ -53,22 +71,26 @@ export function RoadmapCard({ roadmap }: RoadmapCardProps) {
   // Which parts the roadmap has. Each is its own description, so a screen reader pauses
   // between them; the keys are the suffixes of the ids the JSX gives the parts.
   const has = {
+    family: family !== null,
     category: category !== null,
     status: status !== null,
     outOfStep: roadmap.outOfStep,
     familyNotListed: roadmap.familyNotListed,
     notPublished: !roadmap.published,
+    assigned,
     changes: changed,
     summary: summary !== null,
     productLead: roadmap.productLead !== null,
     updated: updated !== null,
   }
   const hasHeader =
+    has.family ||
     has.category ||
     has.status ||
     has.outOfStep ||
     has.familyNotListed ||
     has.notPublished ||
+    has.assigned ||
     has.changes
   const hasFooter = has.productLead || has.updated
   const describedBy = Object.entries(has)
@@ -95,6 +117,22 @@ export function RoadmapCard({ roadmap }: RoadmapCardProps) {
         <div aria-hidden="true" className="flex flex-1 flex-col gap-2">
           {hasHeader && (
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-body-xs text-muted-foreground">
+              {family !== null && (
+                <>
+                  {/* A line of its own on a phone, where the category's dot goes;
+                      a long word breaks rather than scroll the page sideways. */}
+                  <span
+                    id={`${id}-family`}
+                    lang={family.lang}
+                    className="font-bold wrap-anywhere text-foreground max-sm:basis-full"
+                  >
+                    {family.text}
+                  </span>
+                  {category !== null && (
+                    <span className="max-sm:hidden">·</span>
+                  )}
+                </>
+              )}
               {category !== null && (
                 <span id={`${id}-category`} lang={category.lang}>
                   {category.text}
@@ -108,6 +146,12 @@ export function RoadmapCard({ roadmap }: RoadmapCardProps) {
               <ListMismatchBadges roadmap={roadmap} id={id} />
               {!roadmap.published && (
                 <NotPublishedBadge id={`${id}-notPublished`} />
+              )}
+              {assigned && (
+                <Badge id={`${id}-assigned`} variant="success">
+                  <UserCheckIcon data-icon="inline-start" aria-hidden="true" />
+                  {t("roadmaps.assignedToYou")}
+                </Badge>
               )}
               {changed && (
                 <ChangedTag

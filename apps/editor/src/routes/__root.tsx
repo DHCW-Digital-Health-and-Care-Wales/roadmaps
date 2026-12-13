@@ -19,6 +19,7 @@ import {
 import { useShell } from "@/features/auth/use-shell"
 import { DisconnectQuestion } from "@/features/roadmaps/editing/disconnect-question"
 import { useChangedRoadmapCount } from "@/features/roadmaps/editing/pending-changes-context"
+import { RoadmapListViewProvider } from "@/features/roadmaps/list-view/roadmap-list-view-provider"
 import { NavigationSearchBox } from "@/features/roadmaps/navigation/navigation-search"
 import { NavigationSearchProvider } from "@/features/roadmaps/navigation/navigation-search-provider"
 import { OrganisationBand } from "@/features/roadmaps/navigation/organisation-band"
@@ -63,25 +64,34 @@ function HeaderActions() {
   )
 }
 
-/** A tenant's workspace, or Sheets mode's: the navigation beside the page. */
+/**
+ * A tenant's workspace, or Sheets mode's: the navigation beside the page. What the
+ * navigation and the roadmap list hold between pages lives here, so leaving the frame,
+ * as signing out does, lets it go.
+ */
 function WorkspaceLayout() {
   const unpublishedRoadmaps = useChangedRoadmapCount()
   return (
     <NavigationSearchProvider>
-      <AppShell
-        headerActions={<HeaderActions />}
-        navigation={(form, openNavigation) => (
-          <RoadmapNavigation form={form} onOpenNavigation={openNavigation} />
-        )}
-        navigationSearch={(form, openNavigation) => (
-          <NavigationSearchBox form={form} onOpenNavigation={openNavigation} />
-        )}
-        navigationHead={(form) => <OrganisationBand form={form} />}
-        unpublishedRoadmaps={unpublishedRoadmaps}
-      >
-        <AuthNotice />
-        <Outlet />
-      </AppShell>
+      <RoadmapListViewProvider>
+        <AppShell
+          headerActions={<HeaderActions />}
+          navigation={(form, openNavigation) => (
+            <RoadmapNavigation form={form} onOpenNavigation={openNavigation} />
+          )}
+          navigationSearch={(form, openNavigation) => (
+            <NavigationSearchBox
+              form={form}
+              onOpenNavigation={openNavigation}
+            />
+          )}
+          navigationHead={(form) => <OrganisationBand form={form} />}
+          unpublishedRoadmaps={unpublishedRoadmaps}
+        >
+          <AuthNotice />
+          <Outlet />
+        </AppShell>
+      </RoadmapListViewProvider>
     </NavigationSearchProvider>
   )
 }

@@ -370,7 +370,7 @@ lead: …` on cards (`D8`), zero assigned-roadmaps badge/view switch (`D19`), an
 All owner scope, design and grilling decisions (`D2`–`D22`, 2026-12-13) are recorded in
 [STY-170](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-170-assigned-roadmaps-visibility-on-roadmap-list-and-account-page.md),
 which retains S2, S4 and S9. Under the owner’s sizing split (D23),
-[STY-196](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-196-find-assigned-roadmaps-on-the-roadmap-list.md)
+[STY-196](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-196-find-assigned-roadmaps-on-the-roadmap-list.md)
 takes S1, S3, S5, S8 and S10, and
 [STY-197](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-197-see-assigned-roadmaps-on-account.md)
 takes S6 and S7. Each delivery covers its own S9 states before `STY-170` completes

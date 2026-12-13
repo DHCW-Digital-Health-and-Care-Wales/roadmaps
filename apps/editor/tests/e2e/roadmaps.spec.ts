@@ -6,7 +6,12 @@ import {
   roadmapRow,
   withRoadmapIndex,
 } from "./fixtures/fake-sheets"
-import { boxesOf, boxOf, scrollsSideways } from "./fixtures/layout"
+import {
+  boxesOf,
+  boxOf,
+  contentRight,
+  scrollsSideways,
+} from "./fixtures/layout"
 import { useLanguage } from "./fixtures/look"
 import { goToList } from "./fixtures/roadmap-page"
 import { connect, expect, roadmapCards, test } from "./fixtures/test"
@@ -258,9 +263,8 @@ test("makes a roadmap out of step match its lists, telling a published one first
 })
 
 test.describe("the top of the roadmap list (STY-058)", () => {
-  // The one breakpoint of the actions' row: Refresh gains its label from 640px (`sm`).
-  const WIDTHS = [375, 640] as const
-
+  // The one breakpoint of the top: from 640px (`sm`) Refresh gains its label and the
+  // actions end the title's row.
   // A class a button gains or loses at 640px takes its transition's time to arrive otherwise.
   test.use({ reducedMotion: "reduce" })
 
@@ -278,29 +282,49 @@ test.describe("the top of the roadmap list (STY-058)", () => {
     return { main, heading, count, add, refresh }
   }
 
-  for (const width of WIDTHS) {
-    test(`stacks the title, the count and one row of actions at ${String(width)}px (S1, S2)`, async ({
-      page,
-    }) => {
-      const { main, heading, count, add, refresh } = await openList(page, width)
+  test("stacks the title, the count and one row of actions at 375px (S1, S2)", async ({
+    page,
+  }) => {
+    const { main, heading, count, add, refresh } = await openList(page, 375)
 
-      const [h, c, a, r, first] = await boxesOf(
-        heading,
-        count,
-        add,
-        refresh,
-        main.getByRole("heading", { level: 2 }).first(),
-      )
-      // A column: title, count, the row of actions, then the first family's heading.
-      expect(c.y).toBeGreaterThanOrEqual(h.bottom)
-      expect(a.y).toBeGreaterThanOrEqual(c.bottom)
-      expect(first.y).toBeGreaterThanOrEqual(a.bottom)
-      // Add a roadmap then Refresh, on one row.
-      expect(r.x).toBeGreaterThan(a.right)
-      expect(r.y).toBeLessThan(a.bottom)
-      expect(a.y).toBeLessThan(r.bottom)
-    })
-  }
+    const [h, c, a, r, first] = await boxesOf(
+      heading,
+      count,
+      add,
+      refresh,
+      main.getByRole("heading", { level: 2 }).first(),
+    )
+    // A column: title, count, the row of actions, then the first family's heading.
+    expect(c.y).toBeGreaterThanOrEqual(h.bottom)
+    expect(a.y).toBeGreaterThanOrEqual(c.bottom)
+    expect(first.y).toBeGreaterThanOrEqual(a.bottom)
+    // Add a roadmap then Refresh, on one row.
+    expect(r.x).toBeGreaterThan(a.right)
+    expect(r.y).toBeLessThan(a.bottom)
+    expect(a.y).toBeLessThan(r.bottom)
+  })
+
+  test("ends the title's row with the actions from 640px, as in API mode (STY-196 S8)", async ({
+    page,
+  }) => {
+    const { main, heading, count, add, refresh } = await openList(page, 640)
+
+    const [h, c, a, r, first] = await boxesOf(
+      heading,
+      count,
+      add,
+      refresh,
+      main.getByRole("heading", { level: 2 }).first(),
+    )
+    expect(c.y).toBeGreaterThanOrEqual(h.bottom)
+    // Add a roadmap then Refresh, beside the title, Refresh at the content's edge.
+    expect(a.x).toBeGreaterThan(h.right)
+    expect(a.y).toBeLessThan(h.bottom)
+    expect(r.x).toBeGreaterThan(a.right)
+    expect(r.y).toBeCloseTo(a.y, 0)
+    expect(r.right).toBeCloseTo(await contentRight(page), 0)
+    expect(first.y).toBeGreaterThanOrEqual(Math.max(c.bottom, a.bottom))
+  })
 
   test("Refresh is a 40px icon button named Refresh on a phone, labelled from 640px (S3)", async ({
     page,

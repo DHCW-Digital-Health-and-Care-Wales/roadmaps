@@ -1,9 +1,10 @@
 # STY-196: Find assigned roadmaps on the Roadmap list
 
-- **Status**: Proposed — Ready to implement independently of the Account page.
+- **Status**: Done — Product Leads tag and filter their assigned roadmaps on the Roadmap
+  list, with Add and Refresh beside the title in both modes.
 - **Type**: Feature
 - **Area**: Features/UI + Routing + i18n (en + cy) + E2E + Docs
-- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
+- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../../EPC-027-editor-roadmap-editing-on-the-api/README.md)
 - **Depends on**: STY-167 (hard), STY-168 (hard), STY-182 (hard)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-019 §What members and assigned leads may do
 - **Suggested model**: Sonnet — uses the existing roadmap list, permissions and item view switch
@@ -13,7 +14,7 @@
 
 Product Leads can spot the roadmaps they lead among all their organisation's products
 and switch to an alphabetical view of just those roadmaps
-([Product Lead persona](../personas/product-lead.md) A15). They can return to that
+([Product Lead persona](../../personas/product-lead.md) A15). They can return to that
 view after opening a roadmap. Everyone gets the same desktop placement for Add and
 Refresh in API and Google Sheets modes.
 
@@ -100,7 +101,7 @@ resets, empty states, focus return and loss of access in page tests. Check that 
 and Viewers see neither the switch nor tags (D19). Include callers of the shared
 failure keys on detail and in the write hold.
 
-Apply [STY-170 S9](STY-170-assigned-roadmaps-visibility-on-roadmap-list-and-account-page.md#acceptance-criteria)
+Apply [STY-170 S9](../../EPC-027-editor-roadmap-editing-on-the-api/STY-170-assigned-roadmaps-visibility-on-roadmap-list-and-account-page.md#acceptance-criteria)
 to this delivery's states. Include `copywriter`, English and Welsh catalogue parity,
 fallback language, light and dark themes, 1280px, 375px and 320px reflow, aria
 snapshots, focus tours, axe and before/after screenshots. Check both modes and
@@ -109,7 +110,7 @@ Welsh switch labels with three-digit counts.
 ## Decisions
 
 - **D1** (owner, 2026-12-13, sizing split): take S1, S3, S5, S8 and S10 verbatim from
-  [STY-170](STY-170-assigned-roadmaps-visibility-on-roadmap-list-and-account-page.md#decisions) D23.
+  [STY-170](../../EPC-027-editor-roadmap-editing-on-the-api/STY-170-assigned-roadmaps-visibility-on-roadmap-list-and-account-page.md#decisions) D23.
   Record S9 evidence for this delivery's list states here. `STY-170` keeps D8's card
   change and the combined S9 checks. All other D-numbers refer to that record,
   including D2, D4–D5, D7, D10–D13, D16 and D19–D21.
@@ -128,3 +129,90 @@ Audited at `11ff330a`:
 
 - Assigned lead names and reconciliation (`STY-170`), Account links (`STY-197`),
   assignment writes (`STY-168`, `STY-169`) and changes to the sidebar or drawer (D2).
+
+## Delivery
+
+### Departures
+
+- **D10's family rule needs one check** (agent): `namesFamilies` over the whole list is
+  false only when no roadmap has a family, so a card that names its family whenever it
+  has one already omits it there. `AssignedRoadmaps` passes `showsFamily` and the card
+  drops a `null` family; a break of a separate `namesFamilies` check left every test
+  green, so it was not kept.
+- **How the switch fits narrow screens** (agent): `SegmentedSwitch` is a wrapping flex
+  row, so where its two buttons don't fit side by side (320px in Welsh with three-digit
+  counts) the second wraps under the first and both take the full width. `useMeasure`
+  only chooses which corners join (side by side, or top and bottom). `ItemsViewSwitch`
+  uses it beside a section's heading with `shrink-0`, so it never wraps there, and keeps
+  its narrow single button (D7).
+- **"Loss of the switch"** (D11) also covers the list read with no roadmaps, which shows
+  the empty state and no switch; a list still loading keeps the view.
+- **Desktop placement from 640px** (`sm`, D7, D20): the breakpoint where Refresh gains its
+  label, as on the Members page; below it the actions stay in a row under the count.
+- **Title key** (D5): API mode's `roadmaps.titleApi` beside Sheets mode's `roadmaps.title`,
+  picked by mode, as the `…Api` keys elsewhere are.
+- **Empty panel** (D12, D13): the shipped centred `StatusPanel`, as `RoadmapsEmptyState`
+  is, not the prototype's left-aligned box. Its recourse follows the read-only note's
+  "Ask an assigned lead or an admin" (copywriter): "Ask an assigned lead or an admin to
+  add you to a roadmap.", or with `roadmaps:create` "Add a roadmap, or ask an assigned
+  lead or an admin to add you to one."
+- **The `Assigned to you` list is named by its switch button** (`Assigned to you (n)`), as
+  the prototype's `aria-labelledby` does.
+- **API-mode aria snapshots are inline** in `tests/e2e/api/roadmap-list.spec.ts`: the API
+  suite has no snapshot directory, and `structure.spec.ts` runs Sheets mode.
+  `playwright.api.config.ts` now matches them exactly (`children: "deep-equal"`), as the
+  Sheets suite's config does.
+- **The copywriter's load-error example** (`references/patterns.md`) now reads "the
+  roadmaps", as the skill asks a delivery to correct an example its copy makes false.
+- **Card descriptions are tested at the page seam** (Tests): the card's `tagsAssigned`
+  and `showsFamily` are reachable only from the API-mode list, which
+  `roadmap-card.test.tsx` doesn't render (it renders Sheets mode), so
+  `roadmaps-page-assigned.test.tsx` holds their exact descriptions with the gating that
+  sets them; the switch has its component test.
+- **The editor guide's pointer to the pressed-state holder** now names
+  `segmented-switch.tsx`'s `holderClasses`, where the holder moved; the rule is
+  unchanged.
+
+### Contract for dependents
+
+- `RoadmapCard` takes `tagsAssigned` (the green `Assigned to you` tag on a roadmap with
+  `canEdit`, after `Not published`) and `showsFamily` (the family before the category, a
+  line of its own below 640px, a long word broken rather than scroll the page);
+  `RoadmapGrid` passes both, `RoadmapGroups` takes `tagsAssigned`. The footer still shows `Public product lead` for `STY-170` to replace.
+- `useRoadmapListView()` (`features/roadmaps/list-view/`) gives `{ offered, view, choose }`;
+  `RoadmapListViewProvider` sits inside `NavigationSearchProvider` in `WorkspaceLayout`.
+  `offered` is `roadmaps:edit` without `roadmaps:edit-any`. Outside the provider it
+  offers nothing rather than throwing: a sign-out renders the list page in the gate's
+  frame for a moment on its way to sign-in.
+- `RoadmapsPage` filters the assigned roadmaps by `Roadmap.canEdit` alone, for the
+  switch's count and for `AssignedRoadmaps`
+  (`features/roadmaps/components/assigned-roadmaps.tsx`), which takes them already
+  filtered and sorts them; `STY-170`'s reconciliation leaves filtering to `canEdit`.
+- `SegmentedSwitch<T>` (`features/roadmaps/components/segmented-switch.tsx`) takes two
+  `choices`, each a `string` label with an optional icon, `id` and `ref`, and exports
+  `holderClasses`.
+- Catalogue keys: `roadmaps.titleApi`, `roadmaps.assignedToYou`, `roadmaps.listView.*`
+  and `roadmaps.assigned.*`; `roadmaps.assigned.empty.title` is D13's shared "No
+  roadmaps assigned to you yet" for `STY-197`. `roadmaps.loadFailed` and
+  `roadmaps.refreshFailed` read "the roadmaps" in both modes, on the list, on Roadmap
+  detail and in the write hold.
+- The editor writes nothing new. The API contract, the data's format and what the public
+  site reads are unchanged.
+
+### Scenario evidence
+
+- **S1, S3, S5, S8**: `roadmaps-page-assigned.test.tsx` (page) and
+  `segmented-switch.test.tsx` (component) followed the code. Breaking each condition the
+  change adds turned a test red: the view's reset on the role, an empty list, the tenant
+  and the person; the tag's `canEdit`; `showsFamily`; the `canEdit` filter; the
+  `roadmaps:create` recourse; focus on `All roadmaps`; no switch without roadmaps; and
+  the API title. A hook that threw outside its provider failed
+  `auth-notice.test.tsx`'s sign-out from the list, which now holds that case.
+- **S1, S8 layout and S9**: `tests/e2e/api/roadmap-list.spec.ts` holds the 1280px
+  placement, the stacked switch at 320px in Welsh with three-digit counts and no
+  sideways scroll (red with `flex-nowrap`) in either view, an unspaced family name
+  included (red without `wrap-anywhere` on the card's family), the focus fill on both
+  buttons, and aria snapshots of every roadmap, only the reader's and none assigned.
+  `tests/e2e/api/accessibility.spec.ts` runs axe on those three states in light and dark;
+  `roadmaps.spec.ts` holds Sheets mode's actions on the title's row from 640px.
+- **S10**: `docs/GLOSSARY.md` _Roadmap list_.

@@ -25,6 +25,11 @@ export default defineConfig({
   outputDir: "test-results-api",
   fullyParallel: true,
   forbidOnly: ci,
+  expect: {
+    // Aria snapshots (tests/e2e/api/roadmap-list.spec.ts) must match exactly, as the
+    // Sheets suite's do: by default an element added to a screen would still match.
+    toMatchAriaSnapshot: { children: "deep-equal" },
+  },
   retries: ci ? 2 : 0,
   reporter: ci
     ? [

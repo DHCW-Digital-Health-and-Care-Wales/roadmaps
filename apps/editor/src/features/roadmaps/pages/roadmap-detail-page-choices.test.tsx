@@ -363,7 +363,7 @@ describe("Choosing a roadmap's family and category (STY-028)", () => {
         name: "Publish changes",
       }),
     )
-    await main().findByText("Couldn't refresh your roadmaps")
+    await main().findByText("Couldn't refresh the roadmaps")
     const review = await openConflictReview(user)
     for (const name of ["Family", "Category"]) {
       await user.click(

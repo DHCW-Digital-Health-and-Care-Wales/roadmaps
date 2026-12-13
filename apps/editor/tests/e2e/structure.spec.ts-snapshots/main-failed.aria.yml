@@ -3,5 +3,5 @@
     - heading "Your roadmaps" [level=1]
     - button "Refresh"
     - alert:
-      - heading "Couldn't load your roadmaps" [level=2]
+      - heading "Couldn't load the roadmaps" [level=2]
       - text: You don't have access to this spreadsheet. Ask the spreadsheet owner for access.

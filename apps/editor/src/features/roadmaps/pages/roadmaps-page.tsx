@@ -1,30 +1,41 @@
 import { PlusIcon } from "lucide-react"
-import { use, useRef, useState, type Ref } from "react"
+import { use, useId, useRef, useState, type Ref } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
 import { useSessionAction } from "@/features/auth/session-action"
+import { useAuth } from "@/features/auth/use-auth"
 import { useTenantPermission } from "@/features/auth/use-tenant-permission"
 
+import { AssignedRoadmaps } from "../components/assigned-roadmaps"
 import { RefreshButton } from "../components/refresh-button"
 import { RoadmapGroups } from "../components/roadmap-groups"
 import { RoadmapGridSkeleton } from "../components/roadmap-grid-skeleton"
 import { RoadmapsEmptyState } from "../components/roadmaps-empty-state"
 import { RoadmapsErrorState } from "../components/roadmaps-error-state"
+import { SegmentedSwitch } from "../components/segmented-switch"
 import { RoadmapDialog } from "../dialogs/roadmap-dialog"
 import { JOIN_READ } from "../hooks/roadmap-queries"
 import { useOpenAddedRoadmap } from "../hooks/use-added-roadmap"
 import { useRoadmaps } from "../hooks/use-roadmaps"
 import { useRoadmapsProblem } from "../hooks/use-roadmaps-problem"
+import {
+  type RoadmapListView,
+  useRoadmapListView,
+} from "../list-view/roadmap-list-view-context"
 import { RoadmapScopeContext } from "../roadmap-scope"
 
 const TITLE_ID = "roadmaps-title"
 
 /**
  * The home page once there is (or was) a session: the roadmaps with loading, empty,
- * error and expired states under a title, the count, then "Add a roadmap" (once the list
- * has loaded; it opens the roadmap dialog and then the roadmap it added, STY-041) and
- * Refresh on one row (STY-058). While expired, roadmaps loaded earlier
+ * error and expired states under a title and the count, with "Add a roadmap" (once the
+ * list has loaded; it opens the roadmap dialog and then the roadmap it added, STY-041)
+ * and Refresh on one row (STY-058), at the end of the title's row from 640px (STY-196
+ * S1, S8). In API mode the title is "Roadmaps", as the list is the organisation's, and
+ * to a Product Lead a switch under it chooses between every roadmap, those they may edit
+ * tagged, and only those (`AssignedRoadmaps`), the choice kept between pages
+ * (`useRoadmapListView`). While expired, roadmaps loaded earlier
  * stay visible under a Reconnect prompt and nothing refetches until the user reconnects;
  * Refresh and "Add a roadmap" ask to reconnect first, then carry on (STY-057). In API
  * mode, "Add a roadmap" is offered only to a member whose role may create roadmaps
@@ -32,7 +43,11 @@ const TITLE_ID = "roadmaps-title"
  */
 export function RoadmapsPage() {
   const { t } = useTranslation()
+  const { mode } = useAuth()
   const { data: roadmaps, error, isFetching, refetch } = useRoadmaps()
+  const listView = useRoadmapListView()
+  const allButtonRef = useRef<HTMLButtonElement>(null)
+  const assignedButtonId = useId()
   const mayAdd = useTenantPermission(
     use(RoadmapScopeContext),
     "roadmaps:create",
@@ -56,6 +71,11 @@ export function RoadmapsPage() {
 
   const unpublished =
     roadmaps?.filter(({ published }) => !published).length ?? 0
+  // Those the reader may edit, a roadmap whose access goes leaving at once (STY-170 D16).
+  const assigned = roadmaps?.filter(({ canEdit }) => canEdit) ?? []
+  // The choice of view needs roadmaps to choose among (STY-196 S3).
+  const switchShows =
+    listView.offered && roadmaps !== undefined && roadmaps.length > 0
 
   const problem = useRoadmapsProblem(error)
   const reload = () => {
@@ -82,26 +102,50 @@ export function RoadmapsPage() {
   return (
     <section aria-labelledby={TITLE_ID}>
       <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1.5">
-          <h1 id={TITLE_ID} className="text-heading-xl">
-            {t("roadmaps.title")}
-          </h1>
-          {roadmaps && roadmaps.length > 0 && (
-            <p className="text-body-xs text-muted-foreground tabular-nums">
-              {unpublished > 0
-                ? t("roadmaps.countWithUnpublished", {
-                    total: roadmaps.length,
-                    unpublished,
-                  })
-                : t("roadmaps.count", { count: roadmaps.length })}
-            </p>
-          )}
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex flex-col gap-1.5">
+            <h1 id={TITLE_ID} className="text-heading-xl">
+              {t(mode === "api" ? "roadmaps.titleApi" : "roadmaps.title")}
+            </h1>
+            {roadmaps && roadmaps.length > 0 && (
+              <p className="text-body-xs text-muted-foreground tabular-nums">
+                {unpublished > 0
+                  ? t("roadmaps.countWithUnpublished", {
+                      total: roadmaps.length,
+                      unpublished,
+                    })
+                  : t("roadmaps.count", { count: roadmaps.length })}
+              </p>
+            )}
+          </div>
+          {/* Wraps before the page would scroll sideways: the Welsh is the longer. */}
+          <div className="flex flex-wrap items-center gap-3 sm:shrink-0">
+            {addButton(toolbarAddRef)}
+            <RefreshButton fetching={isFetching} onRefresh={reload} />
+          </div>
         </div>
-        {/* Wraps before the page would scroll sideways: the Welsh is the longer. */}
-        <div className="flex flex-wrap items-center gap-3">
-          {addButton(toolbarAddRef)}
-          <RefreshButton fetching={isFetching} onRefresh={reload} />
-        </div>
+        {switchShows && (
+          <SegmentedSwitch<RoadmapListView>
+            label={t("roadmaps.listView.label")}
+            size="sm"
+            value={listView.view}
+            onChoose={listView.choose}
+            choices={[
+              {
+                value: "all",
+                label: t("roadmaps.listView.all", { total: roadmaps.length }),
+                ref: allButtonRef,
+              },
+              {
+                value: "assigned",
+                label: t("roadmaps.listView.assigned", {
+                  total: assigned.length,
+                }),
+                id: assignedButtonId,
+              },
+            ]}
+          />
+        )}
       </div>
 
       <div className="mt-8 flex flex-col gap-4">
@@ -115,10 +159,20 @@ export function RoadmapsPage() {
                 retrying={isFetching}
               />
             )}
-            {roadmaps.length > 0 ? (
-              <RoadmapGroups roadmaps={roadmaps} />
-            ) : (
+            {roadmaps.length === 0 ? (
               <RoadmapsEmptyState action={addButton()} />
+            ) : switchShows && listView.view === "assigned" ? (
+              <AssignedRoadmaps
+                roadmaps={assigned}
+                labelledBy={assignedButtonId}
+                mayAdd={mayAdd}
+                onShowAll={() => {
+                  listView.choose("all")
+                  allButtonRef.current?.focus()
+                }}
+              />
+            ) : (
+              <RoadmapGroups roadmaps={roadmaps} tagsAssigned={switchShows} />
             )}
           </>
         ) : problem ? (

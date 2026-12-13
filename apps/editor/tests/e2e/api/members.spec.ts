@@ -103,10 +103,12 @@ test("a phone reaches Members from its navigation drawer, listing an Admin's car
   await expect(cards.last()).toContainText(
     "Mapiau trywydd a neilltuwydDdim yn arwain unrhyw fapiau trywydd eto",
   )
-  const carysCard = cards.filter({ hasText: "Carys Evans" })
+  // Gareth Davies leads a single short roadmap ("Ap GIG Cymru"), which would sit beside
+  // the label under a side-by-side flex-wrap layout; checking his card guards stacking.
+  const garethCard = cards.filter({ hasText: "Gareth Davies" })
   const [labelBox, firstRoadmapBox] = await boxesOf(
-    carysCard.getByRole("term"),
-    carysCard.getByRole("link").first(),
+    garethCard.getByRole("term"),
+    garethCard.getByRole("link").first(),
   )
   expect(firstRoadmapBox.y).toBeGreaterThanOrEqual(labelBox.bottom)
   await cards

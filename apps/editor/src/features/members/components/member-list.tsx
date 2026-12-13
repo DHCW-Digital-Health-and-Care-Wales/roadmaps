@@ -35,7 +35,7 @@ export interface MemberListProps {
   busy?: boolean
   /**
    * What each member's `Assigned roadmaps` shows (STY-182); without it, where the tenant
-   * has no assignments to read, no such column or line.
+   * has no assignments to read, no such column or card section.
    */
   assignedRoadmaps?: ((member: Member) => AssignedRoadmaps) | undefined
   /**

@@ -1490,6 +1490,15 @@
         color: var(--destructive);
         margin-top: 2px;
       }
+      .frame .alert-ic-w {
+        color: var(--status-warning-fg);
+        margin-top: 2px;
+      }
+      .frame .alert-title-e {
+        font-size: var(--text-body-xs);
+        line-height: var(--text-body-xs--line-height);
+        color: var(--destructive);
+      }
       .frame .ph .alert {
         flex-direction: column;
         gap: 10px;
@@ -1718,7 +1727,7 @@
       }
       .frame .ph .org-row {
         grid-template-columns: minmax(0, 1fr);
-        gap: 14px;
+        gap: 16px;
       }
       .frame .org-title {
         font-size: var(--text-body);
@@ -1733,13 +1742,12 @@
       .frame .ph .org-rm-col {
         border-left: 0;
         padding-left: 0;
-        border-top: 1px solid var(--border);
-        padding-top: 12px;
+        padding-top: 2px;
       }
       .frame .org-sep {
         border: 0;
-        border-top: 1px solid var(--border);
-        margin: 4px 0;
+        border-top: 2px solid var(--border);
+        margin: 8px 0;
       }
 
       /* The review page's chrome, shared by both shapes and built by
@@ -1919,7 +1927,7 @@
 <g id="uxp-svg-15"><path d="M12 20h9"></path><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"></path></g>
 <g id="uxp-svg-16"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"></path><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"></path><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"></path><path d="m2 2 20 20"></path></g>
 <g id="uxp-svg-17"><line x1="4" x2="20" y1="12" y2="12"></line><line x1="4" x2="20" y1="6" y2="6"></line><line x1="4" x2="20" y1="18" y2="18"></line></g>
-<g id="uxp-svg-18"><circle cx="12" cy="12" r="10"></circle><line x1="12" x2="12" y1="8" y2="12"></line><line x1="12" x2="12.01" y1="16" y2="16"></line></g>
+<g id="uxp-svg-18"><path d="M12 20h.01"></path><path d="M8.5 16.429a5 5 0 0 1 7 0"></path><path d="M5 12.859a10 10 0 0 1 5.17-2.69"></path><path d="M19 12.859a10 10 0 0 0-2.007-1.523"></path><path d="M2 8.82a15 15 0 0 1 4.177-2.643"></path><path d="M22 8.82a15 15 0 0 0-11.288-3.764"></path><path d="m2 2 20 20"></path></g>
 <g id="uxp-svg-19"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></g>
 </defs></svg>
 <div class="intro"><h1>Assigned-roadmaps visibility on the Roadmap list and Account page — UX prototypes (STY-170)</h1><p>Alternative desktop (1280px) and phone (375px) frames for STY-170 in API mode, extending the DHCW cast (Carys Evans, Nia Williams, Gareth Davies, Huw Owen) to 12 active roadmaps (2 not published) across 4 families and No product family on 13 December 2026.</p><p>Scope narrowed with the owner (D2–D6): NavigationSidebar stays unchanged; RoadmapsPage opens showing all roadmaps (or assigned-first with peers visible) with any filter transient per visit and API-mode heading “Roadmaps”; AccountPage shows read-only links plus a recourse hint for Product Leads only. Open question D3 (self-only Roadmap.canEdit vs Assigned leads on every RoadmapCard for all roles) is explored across all three Journey 1 designs.</p><div class="controls"><label>Zoom <select onchange="document.documentElement.style.setProperty('--z',this.value)"><option value="0.5">50%</option><option value="0.65">65%</option><option value="0.8" selected="">80%</option><option value="1">100%</option></select></label></div></div>
@@ -6852,12 +6860,12 @@
 <button id="d1c5d-sw-you" type="button" aria-pressed="false" class="vs-btn vs-second">Assigned to you (3)</button>
 </div>
 </div>
-<div class="alert e" role="alert">
+<div class="alert w" role="alert">
 <div class="alert-main">
-<svg class="ic alert-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-18"></use></svg>
+<svg class="ic alert-ic-w" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-18"></use></svg>
 <div class="vstack g4 grow">
-<p class="b">Couldn't load the assigned leads</p>
-<p class="muted">Check your internet connection and try again. You can still browse and open every roadmap below.</p>
+<div class="b">Couldn't load the assigned leads</div>
+<p>Check your internet connection and try again. You can still browse and open every roadmap below.</p>
 </div>
 </div>
 <button type="button" class="btn sm">Retry</button>
@@ -7096,12 +7104,12 @@
 <button id="d1c5m-sw-you" type="button" aria-pressed="false" class="vs-btn vs-second">Assigned to you (3)</button>
 </div>
 </div>
-<div class="alert e" role="alert">
+<div class="alert w" role="alert">
 <div class="alert-main">
-<svg class="ic alert-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-18"></use></svg>
+<svg class="ic alert-ic-w" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-18"></use></svg>
 <div class="vstack g4 grow">
-<p class="b">Couldn't load the assigned leads</p>
-<p class="muted">Check your internet connection and try again. You can still browse and open every roadmap below.</p>
+<div class="b">Couldn't load the assigned leads</div>
+<p>Check your internet connection and try again. You can still browse and open every roadmap below.</p>
 </div>
 </div>
 <button type="button" class="btn sm">Retry</button>
@@ -8916,7 +8924,7 @@
 </div>
 <div class="ab wide tall">
 <div class="col">
-<div class="lbl" data-frame-id="2B3D"><code class="fid">2B3D</code> <b>Desktop 1280px</b> Initial-load error in a fresh tab (0 pending edits) — Roadmaps read failed on /account (retryable alert); Profile, Sign-in &amp; Sessions intact</div>
+<div class="lbl" data-frame-id="2B3D"><code class="fid">2B3D</code> <b>Desktop 1280px</b> Initial-load error in a fresh tab (0 pending edits) — Roadmaps read failed on /account (retryable error panel); Profile, Sign-in &amp; Sessions intact</div>
 <div class="dev wide">
 <aside class="side" aria-label="All roadmaps">
 <div class="side-org">
@@ -8994,7 +9002,7 @@
 <div class="alert-main">
 <svg class="ic alert-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-18"></use></svg>
 <div class="vstack g4 grow">
-<p class="b">Couldn't load your assigned roadmaps</p>
+<h3 class="b alert-title-e">Couldn't load your assigned roadmaps</h3>
 <p class="muted">Check your internet connection and try again.</p>
 </div>
 </div>
@@ -9016,7 +9024,7 @@
 </div>
 </div>
 <div class="col">
-<div class="lbl" data-frame-id="2B3M"><code class="fid">2B3M</code> <b>Phone 375px</b> Initial-load error (fresh tab) — Retryable alert in Assigned roadmaps card</div>
+<div class="lbl" data-frame-id="2B3M"><code class="fid">2B3M</code> <b>Phone 375px</b> Initial-load error (fresh tab) — Retryable error panel in Assigned roadmaps card</div>
 <div class="ph">
 <header class="hdr">
 <div class="hdr-start">
@@ -9069,7 +9077,7 @@
 <div class="alert-main">
 <svg class="ic alert-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-18"></use></svg>
 <div class="vstack g4 grow">
-<p class="b">Couldn't load your assigned roadmaps</p>
+<h3 class="b alert-title-e">Couldn't load your assigned roadmaps</h3>
 <p class="muted">Check your internet connection and try again.</p>
 </div>
 </div>

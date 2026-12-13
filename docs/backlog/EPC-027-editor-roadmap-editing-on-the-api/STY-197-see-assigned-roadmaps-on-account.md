@@ -62,24 +62,25 @@ account stays in `HeaderOnlyShell` with no assigned-roadmaps block.
 
 ## Tests
 
+Check the shared empty-state wording against D13 in both languages.
+
 Cover the shared link list and accessible toggle names in component tests. Exercise
 membership links, role differences, access loss, hints and query/session states in
 Account page tests. Check the existing Members behaviour after extraction.
 
 Apply [STY-170 S9](STY-170-assigned-roadmaps-visibility-on-roadmap-list-and-account-page.md#acceptance-criteria)
 to this delivery's states. Include `copywriter`, English and Welsh catalogue parity,
-fallback language,
-light and dark themes, 1280px, 375px and 320px reflow, aria snapshots, focus tours,
-axe and before/after screenshots. Include Product Lead and Admin/Viewer Account
-layouts.
+fallback language, light and dark themes, 1280px, 375px and 320px reflow, aria
+snapshots, focus tours, axe and before/after screenshots. Check the Product Lead
+and Admin/Viewer Account layouts.
 
 ## Decisions
 
 - **D1** (owner, 2026-12-13, sizing split): take S6 and S7 verbatim from
   [STY-170](STY-170-assigned-roadmaps-visibility-on-roadmap-list-and-account-page.md#decisions) D23.
-  All other D-numbers refer to that record.
-  D2, D6, D9, D13–D16 and D21–D22 govern this delivery. `STY-196` owns the shared
-  roadmaps failure wording. `STY-170` checks S9 across both pages.
+  Record S9 evidence for this delivery's Account states here. `STY-170` keeps the
+  combined S9 checks. All other D-numbers refer to that record, including D2, D6,
+  D9, D13–D16 and D21–D22. `STY-196` owns the shared roadmaps failure wording.
 
 ## Starting point
 

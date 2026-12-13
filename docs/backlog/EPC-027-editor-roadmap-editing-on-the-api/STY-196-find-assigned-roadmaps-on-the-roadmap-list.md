@@ -93,6 +93,8 @@ product family names shown inline.
 
 ## Tests
 
+Check the shared empty-state wording against D13 in both languages.
+
 Cover the switch and card descriptions in component tests, and navigation, scope
 resets, empty states, focus return and loss of access in page tests. Check that Admins
 and Viewers see neither the switch nor tags (D19). Include callers of the shared
@@ -100,18 +102,17 @@ failure keys on detail and in the write hold.
 
 Apply [STY-170 S9](STY-170-assigned-roadmaps-visibility-on-roadmap-list-and-account-page.md#acceptance-criteria)
 to this delivery's states. Include `copywriter`, English and Welsh catalogue parity,
-fallback language,
-light and dark themes, 1280px, 375px and 320px reflow, aria snapshots, focus tours,
-axe and before/after screenshots. Include both modes and Welsh switch labels with
-three-digit counts.
+fallback language, light and dark themes, 1280px, 375px and 320px reflow, aria
+snapshots, focus tours, axe and before/after screenshots. Check both modes and
+Welsh switch labels with three-digit counts.
 
 ## Decisions
 
 - **D1** (owner, 2026-12-13, sizing split): take S1, S3, S5, S8 and S10 verbatim from
   [STY-170](STY-170-assigned-roadmaps-visibility-on-roadmap-list-and-account-page.md#decisions) D23.
-  All other D-numbers refer to that record.
-  D2, D4–D5, D7, D10–D13, D16 and D19–D21 govern this delivery.
-  D8's card change stays with `STY-170`, which also checks S9 across both pages.
+  Record S9 evidence for this delivery's list states here. `STY-170` keeps D8's card
+  change and the combined S9 checks. All other D-numbers refer to that record,
+  including D2, D4–D5, D7, D10–D13, D16 and D19–D21.
 
 ## Starting point
 

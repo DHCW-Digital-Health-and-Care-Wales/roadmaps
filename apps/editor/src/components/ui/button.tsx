@@ -3,14 +3,15 @@
 // the pinned release): bold text, 4px corners, a 2px bottom bar (`shadow-control`), and
 // half opacity with no bar when disabled, including a button that stays focusable
 // (`data-disabled`). Variants: `default` (primary), `secondary` (white, grey border and bar),
+// `subtle` (neutral grey fill with no border or bar, for inline disclosures beside links),
 // `destructive` (DHCW's solid red warning button), `ghost`, `header` (white on the navy
 // header band, with DHCW's grey border and a lighter hover) and `navigation` (white on
 // the navy navigation with no border, DHCW's active blue on hover, as its links are);
 // upstream's `outline`, `link` and the xs/lg sizes are gone, so a group is always 40px
 // (`default`) or 32px (`sm`).
 // focus-visible:focus-fill for upstream's ring, and no `dark:` overrides, which would beat
-// the focus fill in the dark theme. Hovers are --primary-hover, --muted and
-// --destructive-hover (the fill is --destructive-fill, as --destructive is the text red);
+// the focus fill in the dark theme. Hovers are --primary-hover, --secondary-hover, --muted
+// and --destructive-hover (the fill is --destructive-fill, as --destructive is the text red);
 // aria-invalid shows only the destructive border. Pressed moves the button 1px, as DHCW's;
 // DHCW's darker pressed fill is not ported.
 import { Button as ButtonPrimitive } from "@base-ui/react/button"
@@ -26,6 +27,8 @@ const buttonVariants = cva(
           "border-primary bg-primary text-primary-foreground shadow-control hover:bg-primary-hover",
         secondary:
           "border-input bg-background text-foreground shadow-control-edge hover:bg-muted",
+        subtle:
+          "bg-secondary text-secondary-foreground hover:bg-secondary-hover",
         destructive:
           "border-destructive-fill bg-destructive-fill text-destructive-foreground shadow-control hover:border-destructive-hover hover:bg-destructive-hover",
         ghost: "text-foreground hover:bg-muted aria-expanded:bg-muted",

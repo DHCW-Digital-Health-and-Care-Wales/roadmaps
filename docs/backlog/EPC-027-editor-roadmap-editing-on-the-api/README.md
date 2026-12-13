@@ -2,8 +2,8 @@
 
 - **Status**: Active — `STY-117`, `STY-129`, `STY-133`, `STY-134`, `STY-151`, `STY-138`,
   `STY-139`, `STY-142`, `STY-155`, `STY-149`, `STY-150`, `STY-156`, `STY-180`, `STY-181`,
-  `STY-168`, `STY-182` and `STY-169` done, with the copy defects (`DEF-046`, `DEF-058` and
-  standalone `DEF-044`). `STY-196`, `STY-197` and `STY-170` are Proposed.
+  `STY-168`, `STY-182` and `STY-169` done, with defects (`DEF-046`, `DEF-058`, `DEF-071`
+  and standalone `DEF-044`). `STY-196`, `STY-197` and `STY-170` are Proposed.
   `STY-186`–`STY-189` and `DEF-056` need grilling. `STY-191`, `STY-192` and `STY-195`
   are placeholders.
 - **Progress**: 17 of 27 terminal. Next selectable are `STY-196` and `STY-197` in either
@@ -238,6 +238,8 @@ ahead.
   the editing forms say a length bound only once it is passed (`Needs grilling`)
 - [DEF-058](../_archive/defects/DEF-058-api-mode-says-the-public-site-shows-a-publish-after-its-next-nightly-update.md):
   API mode says the public site shows a publish after its next nightly update ✅
+- [DEF-071](../_archive/defects/DEF-071-the-members-page-show-all-and-show-fewer-toggle-looks-like-a-roadmap-link.md):
+  the Members page `Show all` and `Show fewer` toggle looks like another roadmap link ✅
 
 ## Related
 

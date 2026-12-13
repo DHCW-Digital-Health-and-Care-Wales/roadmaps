@@ -7,6 +7,7 @@ import {
   useTheme,
   indicatorOf,
   focusColours,
+  tokenColour,
 } from "../fixtures/look"
 import { BETHAN } from "./fixtures/fake-api"
 import { expect, test } from "./fixtures/test"
@@ -113,6 +114,95 @@ test("a phone reaches Members from its navigation drawer, listing an Admin's car
     }),
   ).toBeVisible()
   expect(await scrollsSideways(page)).toBe(false)
+})
+
+// DEF-071: the Show all / Show fewer toggle renders as a subtle neutral button with a
+// rotating chevron and focus-fill, distinct from the underlined blue roadmap links above.
+// Run once in light: `subtle` has no `dark:` overrides, and dark-theme contrast is held
+// by `src/styles/contrast.test.ts` and the light/dark axe scans in `accessibility.spec.ts`.
+test("the assigned-roadmaps Show all / Show fewer toggle looks like a subtle button rather than a roadmap link (DEF-071)", async ({
+  page,
+  api,
+}) => {
+  api.signIn(BETHAN)
+  api.invitations = []
+  api.moreRoadmaps(3)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto("./#/dhcw/members")
+
+  const main = page.getByRole("main")
+  const secondary = await tokenColour(page, "--secondary")
+  const secondaryForeground = await tokenColour(page, "--secondary-foreground")
+  const linkColour = await tokenColour(page, "--link")
+  const colours = await focusColours(page)
+
+  const lastShownLink = main.getByRole("link", { name: "Clinical service 3" })
+  const showAll = main.getByRole("button", {
+    name: "Show all 5 roadmaps for Carys Evans",
+  })
+  await expect(showAll).toBeVisible()
+
+  const linkStyle = await lastShownLink.evaluate((el) => {
+    const style = getComputedStyle(el)
+    return {
+      color: style.color,
+      decoration: style.textDecorationLine,
+    }
+  })
+  expect(linkStyle).toEqual({ color: linkColour, decoration: "underline" })
+
+  const collapsedStyle = await showAll.evaluate((el) => {
+    const style = getComputedStyle(el)
+    const icon = el.querySelector('svg[aria-hidden="true"]')
+    return {
+      backgroundColor: style.backgroundColor,
+      color: style.color,
+      decoration: style.textDecorationLine,
+      hasIcon: icon !== null,
+      iconRotate: icon ? getComputedStyle(icon).rotate : null,
+    }
+  })
+  expect(collapsedStyle).toEqual({
+    backgroundColor: secondary,
+    color: secondaryForeground,
+    decoration: "none",
+    hasIcon: true,
+    iconRotate: "none",
+  })
+
+  // Keyboard Tab onto the toggle shows DHCW's button focus-fill, not focus-link.
+  await lastShownLink.focus()
+  await page.keyboard.press("Tab")
+  await expect(showAll).toBeFocused()
+  await expect.poll(() => indicatorOf(showAll, colours)).toBe("fill")
+
+  // Pressing Enter expands to Show fewer, keeps focus-fill, and rotates the chevron.
+  await page.keyboard.press("Enter")
+  const showFewer = main.getByRole("button", {
+    name: "Show fewer roadmaps for Carys Evans",
+  })
+  await expect(showFewer).toBeFocused()
+  await expect.poll(() => indicatorOf(showFewer, colours)).toBe("fill")
+
+  // Blur to verify resting styles of Show fewer and rotated chevron.
+  await page.keyboard.press("Tab")
+  await expect(showFewer).not.toBeFocused()
+  const expandedStyle = await showFewer.evaluate((el) => {
+    const style = getComputedStyle(el)
+    const icon = el.querySelector('svg[aria-hidden="true"]')
+    return {
+      backgroundColor: style.backgroundColor,
+      color: style.color,
+      decoration: style.textDecorationLine,
+      iconRotate: icon ? getComputedStyle(icon).rotate : null,
+    }
+  })
+  expect(expandedStyle).toEqual({
+    backgroundColor: secondary,
+    color: secondaryForeground,
+    decoration: "none",
+    iconRotate: "180deg",
+  })
 })
 
 for (const theme of THEMES) {

@@ -7,7 +7,7 @@
   (`STY-170`, `product-lead.md` A15) — and should `RoadmapCard` stay self-only via
   `Roadmap.canEdit` or also list assigned leads for Admins, Product Leads and Viewers via
   `useRoadmapAssignments` (`STY-170` D3)?
-- **Scope**: `STY-170` (`EPC-027`) across `RoadmapsPage` (`/$tenantSlug/`) and
+- **Scope**: `STY-196`, `STY-197` and `STY-170` (`EPC-027`) across `RoadmapsPage` (`/$tenantSlug/`) and
   `AccountPage` (`/account`) in API mode, grounded in `ADR-008`, `ADR-010`, `ADR-019`
   (§What members and assigned leads may do), `STY-109` Design 3B (`AccountPage`),
   `STY-180` / `STY-168` / `STY-182` / `STY-169` (roadmap assignments), and the owner's
@@ -84,14 +84,15 @@ a sefydliad`, `Rôl`, `Arweinydd cynnyrch`, `Mapiau trywydd a neilltuwyd`, `Ffyr
 fewngofnodi`, `Sesiynau`, `Allgofnodi`, `Allgofnodi ym mhobman`), sample-world Welsh
   tenant content (`Roadmap.family` `LocalisedText` data, not `cy.ts` keys: `Gwasanaethau
 Dinasyddion`, `Data a Dadansoddeg`, `Meddyginiaethau a Diagnosteg`, `Cofnod Sengl`), and
-  **draft Welsh UI strings** for new `STY-170` catalogue keys (`Mapiau trywydd`,
+  **draft Welsh UI strings** for the three stories’ catalogue keys (`Mapiau trywydd`,
   `Neilltuwyd i chi`, `Neilltuwyd i chi (3)`, `Golwg mapiau trywydd`, and the Account
   recourse hint `Agorwch fap trywydd a dewiswch Rheoli arweinwyr i ychwanegu cyd-arweinydd
 neu ddad-neilltuo eich hun, neu gofynnwch i weinyddwr newid eich neilltuadau.`).
 
 ## Settled design
 
-_All decisions settled 2026-12-13 (`STY-170` `D2`–`D22`); `STY-170` is `Proposed`. See
+_Settled 2026-12-13 in `STY-170` D2–D22. D23 assigns the list filter to `STY-196`,
+Account to `STY-197` and card footers and combined checks to `STY-170`. See
 [Outcome](#outcome)._
 
 - **Journey 1 — `RoadmapsPage` (revised Design `1C`, `D4`, `D5`, `D7`, `D8`, `D10`–`D13`,
@@ -124,7 +125,7 @@ Three internal NHS Wales personas use these two screens (DHCW first; nothing one
 holds is visible to another, `ADR-015`):
 
 - **Product Lead** ([product-lead.md](../backlog/personas/product-lead.md)): the primary
-  reader for `STY-170`. Spends about 30 minutes a week updating public roadmaps (A1),
+  reader for all three stories. Spends about 30 minutes a week updating public roadmaps (A1),
   desktop-primary with phone as a secondary device for quick checks (A2). Often leads
   multiple products with co-leads (A12). In a tenant with many products, needs to spot
   their assigned roadmaps quickly in the Roadmap list and review them on their Account
@@ -146,10 +147,10 @@ line at 375px (`1C6M`, `2C4M`).
 
 ## Journeys covered
 
-| Group                                                         | Journeys                                                                                                                                                                                                                                                                                                                          | Stories                                                                       |
-| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| 1. Finding and browsing assigned roadmaps on the Roadmap list | Spot assigned roadmaps among 12 products; filter or scan to own roadmaps while keeping peer roadmaps calm and browsable; handle 0-assigned newly joined Product Lead; compare Option 2a (self-only `Roadmap.canEdit`) vs Option 2b (all-roles `Assigned leads` on cards + independent failed-load alert); Welsh 375px width check | `STY-170` (`D1`–`D5`), building on `STY-117`, `STY-139`, `STY-180`, `STY-168` |
-| 2. Reviewing assigned roadmaps on the Account page            | Review currently assigned roadmaps as read-only links to each roadmap's detail page with a recourse hint for co-lead/self-unassign/admin changes; handle 0-assigned lead, many roadmaps (>3), fresh-tab initial-load failure (`Retry`), `EPC-030` multi-tenant layout headroom, and Welsh 375px width check                       | `STY-170` (`D1`, `D6`), building on `STY-109` (3B), `STY-182`, `EPC-030`      |
+| Group                                                         | Journeys                                                                                                                                                                                                                                                                                                                          | Stories                                                                          |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| 1. Finding and browsing assigned roadmaps on the Roadmap list | Spot assigned roadmaps among 12 products; filter or scan to own roadmaps while keeping peer roadmaps calm and browsable; handle 0-assigned newly joined Product Lead; compare Option 2a (self-only `Roadmap.canEdit`) vs Option 2b (all-roles `Assigned leads` on cards + independent failed-load alert); Welsh 375px width check | `STY-196` and `STY-170`, building on `STY-117`, `STY-139`, `STY-180`, `STY-168`  |
+| 2. Reviewing assigned roadmaps on the Account page            | Review currently assigned roadmaps as read-only links to each roadmap's detail page with a recourse hint for co-lead/self-unassign/admin changes; handle 0-assigned lead, many roadmaps (>3), fresh-tab initial-load failure (`Retry`), `EPC-030` multi-tenant layout headroom, and Welsh 375px width check                       | `STY-197` on `STY-109` (3B) and `STY-182`, then `STY-170` S9, ahead of `EPC-030` |
 
 Persona assumptions relied on: Product Lead A1, A2, A4, A9, A10, A12, A14, A15; Tenant
 Admin T1, T2, T4; Viewer V1, V2, V3.
@@ -157,8 +158,8 @@ Admin T1, T2, T4; Viewer V1, V2, V3.
 **Excluded** (and why):
 
 - **Navigation sidebar & phone drawer (`NavigationSidebar`, `NavigationDrawer`)**:
-  excluded by owner decision `D2` (`STY-170` covers `RoadmapsPage` and `AccountPage`
-  only).
+  excluded by owner decision `D2` (the three stories cover only the Roadmap
+  list and Account journeys).
 - **Assignment management / self-unassign controls on `RoadmapsPage` or `AccountPage`**:
   excluded by `D6` (stays on `Roadmap detail` `STY-168` and `Members` `STY-169`, where
   co-leads and unpublished changes are visible before confirming).
@@ -215,8 +216,8 @@ Editor` on desktop, icon-only controls beside one-line `Roadmaps` / `Mapiau Tryw
 roadmaps"` / a copywriter-approved Account key, `D21`). When a background refetch fails
   while cached roadmaps exist, `AccountPage` uses `variant="alert"` (`warning` tone,
   `roadmaps.refreshFailed`) above the cached roadmaps.
-- **No writes & transient list filtering (`D4`, `D6`)**: `STY-170` changes no stored data
-  and publishes nothing. Any `RoadmapsPage` filter resets on full reload (no URL parameter
+- **No writes & transient list filtering (`D4`, `D6`)**: the three stories change no stored
+  data and publish nothing. Any `RoadmapsPage` filter resets on full reload (no URL parameter
   or `localStorage`), and `RoadmapsPage` opens showing all roadmaps (or assigned-first
   with peer roadmaps visible below).
 
@@ -306,7 +307,7 @@ permission gating, Sheets-mode header/copy alignment and error-title details on
 
 - **Dark theme artboards**: every frame uses `apps/editor/src/styles/globals.css` semantic
   tokens (zero hardcoded colour literals), so dark mode follows via `.dark` and will be
-  verified with light and dark captures during `STY-170` delivery (`screenshots.md`).
+  verified with light and dark captures in each delivery (`screenshots.md`).
 - **Loading skeletons on `RoadmapsPage` and `AccountPage`**: `RoadmapsPage` reuses
   shipped `RoadmapGridSkeleton` (hiding the view switch/filter until the roadmaps list
   loads); while `useRoadmapAssignments` (`D8`) is in flight after roadmaps load (or while
@@ -343,7 +344,7 @@ roadmaps` area renders a single `Skeleton` placeholder plus screen-reader loadin
   (`variant="panel"` with `titleAs="div"` on an initial-load failure per `D22`, and
   `variant="alert"` above cached roadmaps on a failed background refetch) inside the
   right-hand roadmaps block.
-- **Welsh review of draft strings**: new `STY-170` English and Welsh keys go through
+- **Welsh review of draft strings**: each delivery’s new English and Welsh keys go through
   `copywriter` and full `cy.ts` catalogue parity (all six Welsh CLDR plural forms for
   every count) at build time, with human Welsh review before launch per `ADR-008`.
 
@@ -360,7 +361,7 @@ lead: …` on cards (`D8`), zero assigned-roadmaps badge/view switch (`D19`), an
 - **Admin and Viewer `AccountPage` assigned-roadmaps section (`D6`, `D15`)**: Admins and
   Viewers share `2C`'s unified card grid (`D15`) with no `Assigned roadmaps` column (`D6`).
 - **Assignment management flows (`STY-168`, `STY-169`)**: adding co-leads, self-unassigning
-  and Admin assignment checklists stay on `Roadmap detail` and `Members` — `STY-170` adds
+  and Admin assignment checklists stay on `Roadmap detail` and `Members`. The three stories add
   no writes.
 - **Public roadmap data and public site (`apps/public-site/`)**: completely untouched.
 
@@ -368,7 +369,12 @@ lead: …` on cards (`D8`), zero assigned-roadmaps badge/view switch (`D19`), an
 
 All owner scope, design and grilling decisions (`D2`–`D22`, 2026-12-13) are recorded in
 [STY-170](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-170-assigned-roadmaps-visibility-on-roadmap-list-and-account-page.md),
-which is now `Proposed` with acceptance criteria `S1`–`S10`:
+which retains S2, S4 and S9. Under the owner’s sizing split (D23),
+[STY-196](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-196-find-assigned-roadmaps-on-the-roadmap-list.md)
+takes S1, S3, S5, S8 and S10, and
+[STY-197](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-197-see-assigned-roadmaps-on-account.md)
+takes S6 and S7. Each delivery covers its own S9 states before `STY-170` completes
+the checks across both pages.
 
 - **Journey 1 (`D4`, `D5`, `D7`, `D8`, `D10`–`D13`, `D16`–`D21`)**: revised Design `1C`
   (right-aligned `+ Add a roadmap` + `Refresh` on the heading line in both modes, `"the
@@ -388,7 +394,7 @@ published` tags, split `>=1` / `0`-assigned recourse hints, `titleAs="div"` erro
 
 - [EPC-027: Editor roadmap editing on the API](../backlog/EPC-027-editor-roadmap-editing-on-the-api/README.md)
   and
-  [STY-170: Assigned-roadmaps visibility on the Roadmap list and Account page](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-170-assigned-roadmaps-visibility-on-roadmap-list-and-account-page.md)
+  [STY-170: See assigned leads on roadmap cards](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-170-assigned-roadmaps-visibility-on-roadmap-list-and-account-page.md)
 - [EPC-030: Multi-tenant organisation switching and onboarding UX](../backlog/EPC-030-multi-tenant-organisation-switching-and-onboarding-ux/README.md)
 - [Members, invitations and roadmap assignments UX analysis](members-and-assignments-ux-analysis.md)
 - [API-mode sign-in and Account UX analysis](api-sign-in-and-account-ux-analysis.md)

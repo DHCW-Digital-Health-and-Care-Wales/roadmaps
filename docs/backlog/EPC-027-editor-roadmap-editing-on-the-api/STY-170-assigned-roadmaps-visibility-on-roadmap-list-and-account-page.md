@@ -1,79 +1,29 @@
-# STY-170: Assigned-roadmaps visibility on the Roadmap list and Account page
+# STY-170: See assigned leads on roadmap cards
 
-- **Status**: Proposed — all UX designs and grilling decisions settled (`D1`–`D22`); ready
-  to implement
+- **Status**: Proposed — Follows STY-196 and STY-197 for the combined list and Account checks.
 - **Type**: Feature
-- **Area**: Domain + Features/UI + Routing + i18n (en + cy) + E2E + Docs
+- **Area**: Domain + Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: STY-167 (hard), STY-168 (hard), STY-182 (hard)
+- **Depends on**: STY-167 (hard), STY-168 (hard), STY-182 (hard), STY-196 (hard), STY-197 (hard)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-019 §What members and assigned leads may do
-- **Suggested model**: Sonnet — builds on existing Roadmap list, Account page and
-  cached roadmaps/assignments queries
+- **Suggested model**: Sonnet — builds on the existing roadmaps and assignments queries
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
-Helps Product Leads with many products spot their assigned roadmaps quickly on the
-Roadmap list — right-aligned desktop header actions, a compact joined `All roadmaps` |
-`Assigned to you` view switch, quiet green `Assigned to you` card tags in `All`, and
-`Assigned leads` replacing `Public product lead` on API-mode cards for every role — and
-review them as read-only plain links (capped at 3) on their Account page inside a unified
-full-width `Profile and organisation` card across all roles, fulfilling
-[Product Lead persona](../personas/product-lead.md) A15. Deliberately leaves the
-navigation sidebar, assignment write flows, Google Sheets assignment UI, and multi-tenant
-`EPC-030` reads untouched.
+Every member can see who leads each roadmap on the API-mode Roadmap list. If the
+list and the assigned names disagree, the editor checks both again. Product Leads
+can still find the roadmaps they can edit when names are unavailable. Google Sheets
+cards and Roadmap detail keep the public product lead.
 
 ## Scope
 
-- **Domain (`domain/assignments/`)**: pure bidirectional two-read reconciliation helper
-  comparing `Roadmap.canEdit` against `useRoadmapAssignments` for Product Leads, shared by
-  `RoadmapsPage` and `useRoadmapLeads` (`RoadmapDetailPage`).
-- **Roadmaps & shared UI (`features/assignments/`, `features/roadmaps/`, `routes/`)**:
-  extract generic `SegmentedSwitch<T>` from `ItemsViewSwitch`; retitle API-mode
-  `RoadmapsPage` to `"Roadmaps"` (`D5`); right-align `+ Add a roadmap` and `Refresh` on
-  the heading row on desktop in both modes (`D7`, `D20`); add an in-memory view provider
-  beside `NavigationSearchProvider` in `WorkspaceLayout` (`D11`); add the Product-Lead-only
-  view switch, flat alphabetical `Assigned to you` grid with inline family, 0-assigned
-  empty box, and `Assigned to you` tags in `All` (`D10`, `D12`, `D13`, `D19`); add one
-  list-level assignments hook with bidirectional reconciliation, inline `Skeleton` loading,
-  joint `Refresh`, `403` session check, single-alert precedence, and `Assigned leads: …`
-  (capped at 2 names) replacing `Public product lead: …` on API-mode `RoadmapCard` footers
-  for all roles (`D8`, `D17`, `D18`, `D22`).
-- **Account & Members (`features/members/`, `features/auth/`)**: extract shared
-  `RoadmapLinkList` (plain underlined links capped at 3 with `Show all N` / `Show fewer`)
-  from `AssignedRoadmapsCell`; adopt Design `2C`'s unified grid on `AccountPage` for every
-  role (`D9`, `D15`); render `<MembershipRoadmaps membership={tenant}>` beside `Role` for
-  Product Leads with split `>=1` / `0`-assigned recourse hints, loading skeleton, and
-  `RoadmapsErrorState` (`titleAs="div"` and an assigned-roadmaps title via `LoadSubject`
-  on initial failure, `variant="alert"` on cached refetch failure, `403` session check)
-  (`D6`, `D13`, `D14`, `D21`, `D22`).
-- **Copy & docs (`i18n/`, `docs/GLOSSARY.md`)**: English and Welsh strings (all six Welsh
-  CLDR plural forms) via `copywriter`, aligning `roadmaps.loadFailed` and
-  `roadmaps.refreshFailed` to `"the roadmaps"` in both modes (`D21`), and noting the
-  assigned-only flat view in `docs/GLOSSARY.md` _Roadmap list_ (`D10`).
+Replace the API card footer using one list-level assignments hook. Share a pure
+bidirectional reconciliation helper in `domain/assignments/` with `useRoadmapLeads`
+on Roadmap detail. Handle loading, joint refresh, session checks and error precedence
+on the list. Complete S9 across both pages after the list and Account deliveries.
 
 ## Acceptance criteria
-
-### S1: Product Lead spots and filters assigned roadmaps on the API-mode Roadmap list (`D4`, `D5`, `D7`, `D10`, `D11`, `D13`, `D19`)
-
-**Given** a signed-in Product Lead (`roadmaps:edit` without `roadmaps:edit-any`) in API
-mode with at least one assigned roadmap among multiple tenant roadmaps
-**When** they open `/$tenantSlug/`
-**Then** the heading reads `"Roadmaps"` with `+ Add a roadmap` (when `roadmaps:create` is
-held) and `Refresh` right-aligned on the heading line on desktop, and a compact
-`size="sm"` (`32px`) joined `role="group"` view switch (`All roadmaps (N)` |
-`Assigned to you (n)`) sits directly beneath, opening on `All roadmaps`
-**And** in `All roadmaps`, roadmaps stay grouped by product family and each roadmap with
-`canEdit: true` shows a quiet green (`success`) `Assigned to you` tag, while unassigned
-peer cards carry no `"View only"` tag, lock icon or disabled styling
-**And** choosing `Assigned to you (n)` switches to a flat alphabetical list in
-`titleOrder(language)` with a filtered summary count line, omits the repetitive
-`Assigned to you` card tag, and shows each roadmap's product family inline (omitted when
-`family === null` or when `!namesFamilies` over the full tenant list, and included in the
-card link's `aria-describedby` with `useContent()`'s `lang`)
-**And** navigating into a roadmap and back within the same tab preserves the selected
-view, while a full page reload, sign-out, person change, tenant change, or role change
-that removes the switch resets the view to `All roadmaps`.
 
 ### S2: Every API-mode role sees `Assigned leads` replacing `Public product lead` on cards (`D8`, `D17`, `D19`)
 
@@ -87,20 +37,6 @@ alphabetical order, or showing `None` when 0 leads are assigned)
 switch and no `Assigned to you` card tags
 **And** `Public product lead` remains on `Roadmap detail`, whose `Assigned leads` line
 keeps its 3-name cap (`D17`).
-
-### S3: Zero-assigned Product Lead and zero-roadmap tenant on `RoadmapsPage` (`D12`, `D13`)
-
-**Given** a signed-in Product Lead with 0 assigned roadmaps in a tenant that has at least
-one active roadmap
-**When** they open `/$tenantSlug/` and select `Assigned to you (0)`
-**Then** `All roadmaps` remains the initial view with `Assigned to you (0)` visible in the
-view switch, and choosing `Assigned to you (0)` shows a calm empty panel reading
-`"No roadmaps assigned to you yet"`, a recourse line (including `"Add a roadmap, or …"`
-only when `roadmaps:create` is held), and a `Show all roadmaps` button
-**And** pressing `Show all roadmaps` returns to `All roadmaps` and moves focus to the
-`All roadmaps` switch button
-**And** when the tenant has 0 roadmaps total, `RoadmapsEmptyState` renders with no view
-switch.
 
 ### S4: Two-read reconciliation, loading skeletons, refresh and failure states on `RoadmapsPage` (`D8`, `D18`, `D21`, `D22`)
 
@@ -127,63 +63,6 @@ assignments)
 **And** roadmaps load and refresh failures read `"Couldn't load the roadmaps"` and
 `"Couldn't refresh the roadmaps"` (and matching Welsh).
 
-### S5: Mid-edit access loss while narrowed to `Assigned to you` (`D16`)
-
-**Given** a Product Lead viewing `Assigned to you` on `RoadmapsPage` while holding
-unpublished changes on a roadmap
-**When** a refetch returns `canEdit: false` for that roadmap
-**Then** that roadmap leaves `Assigned to you` immediately (strictly filtered by
-`Roadmap.canEdit`) and the switch count updates
-**And** the roadmap stays reachable in `All roadmaps` and via the sidebar's
-unpublished-changes count so the lead can open it and discard their pending edits.
-
-### S6: Unified Design `2C` Account page with read-only assigned roadmaps for Product Leads (`D6`, `D9`, `D13`, `D14`, `D15`, `D22`)
-
-**Given** a signed-in member opening `/account` in API mode
-**When** the page renders with an active tenant membership
-**Then** every role uses Design `2C`'s unified grid: full-width `Profile and organisation`
-card over `Sign-in methods` beside `Sessions`
-**And** for a Product Lead (`roadmaps:edit` without `roadmaps:edit-any`), `Assigned
-roadmaps (n)` sits beside `Role` inside `Profile and organisation` (via a per-membership
-component deriving links and permissions from `membership.tenantSlug`), listing editable
-roadmaps (`canEdit: true`) in `titleOrder(language)` as plain underlined links without
-colour swatches, `Not published` tags or `Unpublished changes` tags, capped at 3 with
-`Show all N` / `Show fewer` via a `RoadmapLinkList` shared with `Members` (using
-Account-specific accessible toggle names)
-**And** with 1 or more assigned roadmaps the recourse hint explains opening a roadmap and
-choosing `Manage leads` (or asking an admin), whereas with 0 assigned roadmaps the section
-shows `"No roadmaps assigned to you yet"` and a distinct recourse hint asking an admin or
-assigned lead (including adding one from the roadmap list only when `roadmaps:create` is
-held, never mentioning `Manage leads`)
-**And** for Admins and Viewers, the right-hand `Assigned roadmaps` column is omitted.
-
-### S7: `AccountPage` loading, error, expired-session and zero-membership states (`D6`, `D9`, `D21`, `D22`)
-
-**Given** a Product Lead opening `/account` in API mode
-**When** `useRoadmaps()` is loading, fails initially, fails on background refetch, returns
-`403`, or the session is expired / has zero memberships
-**Then** an initial load shows a `Skeleton` plus screen-reader loading text inside `Assigned
-roadmaps`
-**And** an initial failure with nothing cached renders `RoadmapsErrorState`
-(`variant="panel"`, `titleAs="div"`, titled `"Couldn't load the assigned roadmaps"` or a
-copywriter-approved Account key per `D21`, with a Retry action when retryable and no
-heading larger than `<h3>Assigned roadmaps</h3>`), a failed background refetch renders
-`variant="alert"` above cached roadmaps, a `403` calls `useSessionCheck`, and
-`unauthenticated` is filtered out
-**And** an expired session continues rendering `AccountExpired`, and a zero-membership
-account stays in `HeaderOnlyShell` with no assigned-roadmaps block.
-
-### S8: Google Sheets mode header alignment and isolation (`D2`, `D5`, `D8`, `D19`, `D20`, `D21`)
-
-**Given** the editor running in Google Sheets mode (`VITE_DATA_SOURCE=sheets` or unset)
-**When** a user opens `RoadmapsPage`
-**Then** `+ Add a roadmap` and `Refresh` sit right-aligned on the heading row on desktop
-(matching API mode) and roadmaps failure alerts read `"Couldn't load the roadmaps"` /
-`"Couldn't refresh the roadmaps"`
-**And** the heading remains `"Your roadmaps"`, `RoadmapCard` continues showing
-`Public product lead: …`, no view switch or `Assigned to you` tag appears, and
-`NavigationSidebar` / `NavigationDrawer` remain unchanged in both modes.
-
 ### S9: Accessible English and Welsh states, reflow and look checks (`ADR-008`, `ADR-010`, `D7`, `D9`, `D15`, `D20`)
 
 **Given** desktop (1280px), phone (375px) and narrow reflow (320px) layouts in English and
@@ -198,25 +77,16 @@ aria structure snapshots and focus-indicator tours pass with zero axe violations
 PR publishes before/after screenshots for API mode (Product Lead, Admin/Viewer `/account`)
 and Google Sheets mode.
 
-### S10: Glossary documents the assigned-only Roadmap list view (`D10`)
-
-**Given** the flat alphabetical `Assigned to you` view on `RoadmapsPage`
-**When** a reader checks `docs/GLOSSARY.md` _Roadmap list_
-**Then** the entry notes that the assigned-only view shows a flat alphabetical list with
-product family names shown inline.
-
 ## Tests
 
-Follow the seams in `apps/editor/AGENTS.md` and `apps/editor/tests/e2e/AGENTS.md`:
+Cover both disagreement directions in the domain helper and on Roadmap detail.
+Test the card footer, name cap, API order, skeleton and accessible description at
+the component seam. Exercise joint refresh, one re-read across affected cards,
+session checks, cached failures, alert precedence and continued filtering on the
+page. Verify D21's shared wording from `STY-196` and Sheets isolation.
 
-- **Unit & component seams (Vitest)**: bidirectional reconciliation helper in
-  `domain/assignments/`, `SegmentedSwitch`, `RoadmapLinkList`, `RoadmapCard` (API vs
-  Sheets footer, inline family + `lang` + `aria-describedby`, 2-name cap in API order,
-  loading skeleton, `Assigned to you` tag), `RoadmapsPage` (S1–S5, S8), `AccountPage`
-  (S6–S7), and `useRoadmapLeads` (reverse-direction reconciliation on `Roadmap detail`).
-- **E2E seams (Playwright)**: API-mode and Sheets-mode look checks (updated aria structure
-  snapshots, focus-indicator tours covering `SegmentedSwitch` and `AccountPage`), axe
-  scans, and 375px / 320px Welsh reflow checks — things jsdom cannot observe.
+Complete the Playwright look checks and screenshot evidence in S9 across the
+combined states, including the switch and Account focus tours.
 
 ## Decisions
 
@@ -309,25 +179,20 @@ roadmaps"` (and Welsh equivalents) across both API and Google Sheets mode (no mo
   add `"div"` to `RoadmapsErrorState`'s `titleAs` instead of `"h4"` (since `AlertTitle`
   styles headings at `text-heading-m`, larger than `<h3>Assigned roadmaps</h3>`); pass
   `membership` explicitly to `<MembershipRoadmaps>` for `EPC-030` readiness.
+- **D23** (owner, 2026-12-13, sizing split): [STY-196](STY-196-find-assigned-roadmaps-on-the-roadmap-list.md)
+  takes S1, S3, S5, S8 and S10, including D21's shared list failure copy.
+  [STY-197](STY-197-see-assigned-roadmaps-on-account.md) takes S6 and S7 independently.
+  Each covers its own S9 states. Keep S2, S4 and the combined S9 here after both.
+  D1–D22 remain the decision record for all three stories.
 
 ## Starting point
 
 Audited at `11ff330a`:
 
-- `AlertTitle` (`apps/editor/src/components/ui/alert.tsx`) renders any heading element at
-  `text-heading-m` and already accepts `as="div"` (`text-body-xs font-bold`), so adding
-  `"div"` to `RoadmapsErrorState`'s `titleAs` avoids heading-scale customisation (`D22`).
 - `useTenantPermission` returns `true` for every permission in Google Sheets mode, so
   `roadmaps:edit && !roadmaps:edit-any` naturally evaluates to `false` in Sheets mode as
   well as for Admins; gate the `RoadmapCard` footer swap on `useRoadmapAssignments`'s
   `available`, not on `mode`.
-- `useShell()` returns `"gate"` whenever no API session is held, unmounting
-  `WorkspaceLayout` and any provider beside `NavigationSearchProvider` on sign-out.
-- `useWorkspaceTenant()` falls back to `memberships[0]` on `/account` (outside
-  `/$tenantSlug/`); building Account links from `membership.tenantSlug` (exporting
-  `tenantLinks` from `workspace-links.ts` or adding a per-tenant helper) keeps
-  `AccountPage` ready for `EPC-030` multi-tenant memberships while reading the already-mounted
-  `useRoadmaps()` cache today.
 - `useRoadmapLeads` currently checks only `!roadmap.canEdit && named`; extracting
   bidirectional reconciliation to `domain/assignments/` keeps `Roadmap detail` and
   `RoadmapsPage` aligned.

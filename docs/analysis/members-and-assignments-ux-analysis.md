@@ -145,8 +145,9 @@ Viewer V1, V2, V3.
 
 - **Invitation acceptance & OIDC redemption (`STY-112`)**: covered separately in Prototype 1
   (`invitation-acceptance-ux-analysis`, header-only gate shell).
-- **Assigned-roadmaps visibility on `RoadmapsPage` and `AccountPage` (`STY-170`)**:
-  deliberately deferred as a follow-on `Placeholder` (owner, 2026-12-09).
+- **Assigned-roadmaps visibility on `RoadmapsPage` and `AccountPage`**
+  was deferred by the owner on 2026-12-09 and later split into `STY-196`, `STY-197`
+  and `STY-170` (see the [assigned-roadmaps analysis](assigned-roadmaps-visibility-ux-analysis.md#outcome)).
 - **Pre-assigning roadmaps at invite time**: excluded (`STY-110` D6, `STY-169` D1 — two-step
   invite then assign).
 - **Six-monthly member access review (`STY-114`) and ask-for-access (`STY-094`)**: later
@@ -411,9 +412,9 @@ assigned — only admins will be able to edit this roadmap until a lead is assig
 lead"` in both API and Sheets mode per `STY-168` D4, since it truthfully describes the
   public field in both).
 - **App shell, `AccountMenu`, `AccountPage`, `RoadmapsPage` and `FamiliesPage`**: stay
-  unchanged (`STY-170` holds future `RoadmapsPage`/`AccountPage` assigned-roadmaps cues;
-  only the reserved `Members` sidebar/drawer slot from `STY-113` D3 is populated, plus the
-  shared `"Public product lead"` field label on `RoadmapCard`).
+  unchanged here apart from the reserved `Members` sidebar/drawer slot (`STY-113` D3)
+  and the shared `"Public product lead"` label on `RoadmapCard`. Assignment cues follow
+  in `STY-196`, `STY-197` and `STY-170`.
 - **Shipped pending-edit behaviour (`STY-139`)**: item `Changed` tags stay intact on a
   mid-edit `403`, reusing `PublishOutcomeNotice` in `PinnedFoot` while hiding `Publish` in
   `PendingBar` when `!roadmap.canEdit` so only `Discard` stays visible (`3A6`).
@@ -433,7 +434,7 @@ lead"` in both API and Sheets mode per `STY-168` D4, since it truthfully describ
   [STY-168: Editor roadmap detail assignments, co-lead controls and quiet read-only cue](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-168-editor-roadmap-detail-assignments-and-read-only-cue.md),
   [STY-169: Editor Members-page roadmap assignments](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-169-editor-members-page-roadmap-assignments.md)
   and
-  [STY-170: Assigned-roadmaps visibility on the Roadmap list and Account page](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-170-assigned-roadmaps-visibility-on-roadmap-list-and-account-page.md)
+  [STY-170: See assigned leads on roadmap cards](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-170-assigned-roadmaps-visibility-on-roadmap-list-and-account-page.md)
 - [API-mode sign-in and Account UX analysis](api-sign-in-and-account-ux-analysis.md)
 - [ADR-008: Internationalisation — English and Welsh](../adr/ADR-008-internationalisation-english-and-welsh.md),
   [ADR-010: Align the UI with the DHCW design system](../adr/ADR-010-align-the-ui-with-the-dhcw-design-system.md),

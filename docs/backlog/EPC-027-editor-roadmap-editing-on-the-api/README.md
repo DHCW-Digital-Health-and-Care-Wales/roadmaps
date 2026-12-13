@@ -195,8 +195,8 @@ editing, conflict review, save-and-publish, `FakeApi` parity and the shared cont
 `STY-180` follows `STY-177` and Prototype 2. `STY-181` also needs `STY-167`;
 `STY-168` follows recovery. `STY-182` brings `STY-168` and `STY-113` together
 before `STY-169`. List and Account visibility (`STY-170`) stays a follow-on. For API-mode
-drafting and publishing (independent of `STY-169` now that `STY-181`, `STY-168` and
-`STY-182` have landed):
+drafting and publishing (now that `STY-181`, `STY-168`, `STY-182` and `STY-169` have
+landed):
 `STY-186` follows `STY-183` and `scratch-and-draft-save-ux-analysis`; `STY-187` follows
 `STY-184`, `STY-185`, `STY-186` and `scratch-and-draft-save-ux-analysis`; `STY-188`
 follows `STY-184`, `STY-185`, `STY-187` and `snapshots-and-publication-ux-analysis`; and

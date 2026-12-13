@@ -114,14 +114,14 @@ recorded in `docs/GLOSSARY.md`
     `usePendingChanges().changes.keys()`; in API mode this needs to combine in-tab
     unsynced edits with server-backed `hasScratch` / `hasUnpublishedChanges` from the
     cached roadmaps query.
-  - `STY-170` (`Placeholder`) separately covers "Assigned to you" visibility on
+  - `STY-170` (`Proposed`) separately covers "Assigned to you" visibility on
     `RoadmapsPage` and `AccountPage`; keep `RoadmapCard` header badges compact so
     `STY-170` has clean room later.
 
 ## Out of scope
 
 - "Assigned to you" filtering/cues on `RoadmapsPage` and `AccountPage` (`STY-170`,
-  `Placeholder`).
+  `Proposed`).
 - Cross-roadmap "Save all" action (`STY-195`, `Placeholder`).
 - Live background polling updating list/sidebar badges while idle (`STY-191`,
   `Placeholder`).

@@ -117,13 +117,12 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
   [CHO-101](../chores/CHO-101-guard-lists-writes-against-concurrent-access-changes.md)
   (lists write guard), and
   [STY-170](../EPC-027-editor-roadmap-editing-on-the-api/STY-170-assigned-roadmaps-visibility-on-roadmap-list-and-account-page.md)
-  (assigned-roadmaps visibility on list and Account page). The remaining Members-page
-  assignment story
-  ([STY-169](../EPC-027-editor-roadmap-editing-on-the-api/STY-169-editor-members-page-roadmap-assignments.md);
-  [STY-168](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-168-editor-roadmap-detail-assignments-and-read-only-cue.md)
-  and
+  (assigned-roadmaps visibility on list and Account page;
+  [STY-168](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-168-editor-roadmap-detail-assignments-and-read-only-cue.md),
   [STY-182](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-182-editor-members-assigned-roadmap-links.md)
-  are already Done) is independent of this slice.
+  and
+  [STY-169](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-169-editor-members-page-roadmap-assignments.md)
+  are already Done).
 - **Deliberate MVP scope exclusions (recorded as persistent `Placeholder` stories or
   existing live records; owner, 2026-12-12, R1 #1a, #3a, #7a & R2 #5a)**:
   - Restoring/reverting the working shared draft to a previous snapshot's content:

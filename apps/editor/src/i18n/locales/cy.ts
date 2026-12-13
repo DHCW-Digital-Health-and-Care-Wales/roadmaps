@@ -526,8 +526,26 @@ export const cy = {
     columns: {
       member: "Aelod",
       role: "Rôl",
+      assignedRoadmaps: "Mapiau trywydd a neilltuwyd",
       lastSignIn: "Mewngofnodi diwethaf",
       actions: "Camau gweithredu",
+    },
+    assignedRoadmaps: {
+      label: "Mapiau trywydd:",
+      all: "Pob map trywydd (Gweinyddwr)",
+      readOnly: "Darllen yn unig",
+      notLeading: "Ddim yn arwain unrhyw fapiau trywydd eto",
+      loading: "Wrthi'n llwytho mapiau trywydd…",
+      unknown: {
+        failed: "Heb ei lwytho",
+        none: "Dim mapiau trywydd",
+      },
+      showAll: "Dangos pob un o'r {{total, number}}",
+      showAllNamed:
+        "Dangos pob un o'r {{total, number}}: mapiau trywydd {{name}}",
+      showFewer: "Dangos llai",
+      showFewerNamed: "Dangos llai: mapiau trywydd {{name}}",
+      loadFailed: "Doedd dim modd llwytho'r mapiau trywydd a neilltuwyd",
     },
     moreEmails: "+{{extra, number}} arall",
     lastSignedIn: "Wedi mewngofnodi ddiwethaf {{date}}",

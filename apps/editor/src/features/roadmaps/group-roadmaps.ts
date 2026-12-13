@@ -6,6 +6,8 @@ import { localise } from "@/domain/roadmap/localised-text"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { nameKey } from "@/lib/text"
 
+import { textOrder, titleOrder } from "./title-order"
+
 /** Roadmaps of one product family, in title order. */
 export interface RoadmapGroup {
   /** Unique among the groups of one list. */
@@ -44,8 +46,7 @@ export function groupRoadmaps(
   roadmaps: readonly Roadmap[],
   language: ContentLanguage,
 ): RoadmapGroup[] {
-  const collator = new Intl.Collator(language, { numeric: true })
-  const compare = (a: string, b: string) => collator.compare(a, b)
+  const compare = textOrder(language)
 
   const groups = new Map<string, RoadmapGroup>()
   for (const roadmap of roadmaps) {
@@ -70,11 +71,8 @@ export function groupRoadmaps(
     compare(familyName(a), familyName(b)),
   )
   if (noFamily) sorted.push(noFamily)
-  for (const group of sorted) {
-    group.roadmaps.sort((a, b) =>
-      compare(localise(a.title, language), localise(b.title, language)),
-    )
-  }
+  const byTitle = titleOrder(language)
+  for (const group of sorted) group.roadmaps.sort(byTitle)
   return sorted
 }
 

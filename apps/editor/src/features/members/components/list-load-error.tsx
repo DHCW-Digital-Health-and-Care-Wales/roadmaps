@@ -9,12 +9,16 @@ import {
 import { Button } from "@/components/ui/button"
 import { useSessionAction } from "@/features/auth/session-action"
 
-export function InvitationLoadError({
-  message,
+/**
+ * A list the Members page couldn't load beside what it shows, with Try again: the roles,
+ * the sign-in options, the pending invitations or the assigned roadmaps.
+ */
+export function ListLoadError({
+  title,
   retry,
   busy = false,
 }: {
-  message: "rolesFailed" | "providersFailed" | "listFailed"
+  title: string
   retry: () => void
   busy?: boolean
 }) {
@@ -23,7 +27,7 @@ export function InvitationLoadError({
   return (
     <Alert variant="destructive">
       <AlertContent>
-        <AlertTitle>{t(`members.invite.${message}`)}</AlertTitle>
+        <AlertTitle>{title}</AlertTitle>
       </AlertContent>
       <AlertAction>
         <Button

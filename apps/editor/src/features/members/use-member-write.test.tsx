@@ -1,4 +1,4 @@
-import { onlineManager } from "@tanstack/react-query"
+import { onlineManager, QueryObserver } from "@tanstack/react-query"
 import { act, waitFor } from "@testing-library/react"
 import { expect, it, vi } from "vitest"
 
@@ -6,9 +6,11 @@ import {
   apiConnected,
   createTestApiSession,
 } from "@/domain/auth/testing/test-api-session"
+import type { RoadmapAssignments } from "@/domain/assignments/roadmap-assignments"
 import type { Invitation } from "@/domain/members/invitation"
 import type { Member } from "@/domain/members/member"
 import type { MembersRepository } from "@/domain/members/members-repository"
+import { assignmentKeysFor } from "@/features/assignments/assignment-queries"
 import { roadmapKeysFor } from "@/features/roadmaps/hooks/roadmap-queries"
 import { holdCall } from "@/features/roadmaps/testing/held-call"
 import { AppError } from "@/lib/errors"
@@ -28,6 +30,7 @@ import { useMemberWrite, type MemberChange } from "./use-member-write"
 
 const keys = membersKeysFor("dhcw")
 const roadmaps = roadmapKeysFor("dhcw")
+const assignments = assignmentKeysFor("dhcw")
 const tenant = firstMembership()
 function firstMembership() {
   const membership = MANAGER_SESSION.memberships[0]
@@ -70,8 +73,12 @@ function setup(overrides: Partial<MembersRepository> = {}) {
   )
   const { authClient, queryClient } = rendered
   if (authClient.mode !== "api") throw new Error("Expected API mode")
-  // What the page has read: the directory, the Admin lists and a roadmap.
+  // What the page has read: the directory, the Admin lists, the assignments and a roadmap.
   queryClient.setQueryData(keys.list(), [me, carys])
+  queryClient.setQueryData(assignments, {
+    assignments: [],
+    assignableMembers: [],
+  })
   queryClient.setQueryData(keys.roles(), [admin, lead, viewer])
   queryClient.setQueryData(keys.invitations(), [invitation])
   queryClient.setQueryData(roadmaps.list(), [])
@@ -102,7 +109,7 @@ const demoteMe: MemberChange = {
 }
 const removeMe: MemberChange = { kind: "remove", member: me }
 
-it("checks the session before forgetting the Admin lists after a self-demotion, and reads only the roadmap list again (D15)", async () => {
+it("checks the session before forgetting the Admin lists after a self-demotion, and reads only the roadmap list and the assignments again (D15)", async () => {
   const { authClient, submit, cached, result } = setup({
     changeMemberRole: () =>
       Promise.resolve({
@@ -111,16 +118,20 @@ it("checks the session before forgetting the Admin lists after a self-demotion, 
       }),
   })
   const listsAtCheck: unknown[] = []
+  let assignmentsAtCheck: boolean | undefined
   vi.mocked(authClient.refreshSession).mockImplementation(() => {
     listsAtCheck.push(cached(keys.roles()), cached(keys.invitations()))
+    assignmentsAtCheck ??= cached(assignments)?.state.isInvalidated
     authClient.setState(connectedWith([]))
     return Promise.resolve()
   })
 
   await submit(demoteMe)
 
-  // The first check, before anything is forgotten.
+  // The first check, before anything is forgotten or read again.
   expect(listsAtCheck.slice(0, 2).every(Boolean)).toBe(true)
+  expect(assignmentsAtCheck).toBe(false)
+  expect(cached(assignments)?.state.isInvalidated).toBe(true)
   expect(cached(keys.roles())).toBeUndefined()
   expect(cached(keys.invitations())).toBeUndefined()
   expect(cached(roadmaps.list())?.state.isInvalidated).toBe(true)
@@ -420,6 +431,127 @@ it("keeps no member's emails in the mutation cache once it unmounts", async () =
       ),
     ).not.toContain("c@care.example")
   })
+})
+
+it.each([
+  [
+    "a role change",
+    {
+      changeMemberRole: () =>
+        Promise.resolve({ status: "changed", member: carys }),
+    },
+    { kind: "role", member: carys, role: viewer, from: lead },
+  ],
+  [
+    "an unconfirmed role change",
+    { changeMemberRole: () => Promise.resolve({ status: "unconfirmed" }) },
+    { kind: "role", member: carys, role: viewer, from: lead },
+  ],
+  [
+    "a removal",
+    { removeMember: () => Promise.resolve({ status: "removed" }) },
+    { kind: "remove", member: carys },
+  ],
+  [
+    "an unconfirmed removal",
+    { removeMember: () => Promise.resolve({ status: "unconfirmed" }) },
+    { kind: "remove", member: carys },
+  ],
+  [
+    "a removal of a member already gone",
+    { removeMember: () => Promise.reject(new AppError("not-found")) },
+    { kind: "remove", member: carys },
+  ],
+] satisfies [string, Partial<MembersRepository>, MemberChange][])(
+  "reads the assignments again after %s, which may end some (STY-169 D11)",
+  async (_, overrides, change) => {
+    const { submit, cached } = setup(overrides)
+
+    await submit(change)
+
+    expect(cached(assignments)?.state.isInvalidated).toBe(true)
+  },
+)
+
+it("reads the assignments again after a role change that lands during their first read", async () => {
+  const { submit, queryClient } = setup({
+    changeMemberRole: () =>
+      Promise.resolve({ status: "changed", member: carys }),
+  })
+  const before: RoadmapAssignments = {
+    assignments: [],
+    assignableMembers: null,
+  }
+  const after: RoadmapAssignments = { assignments: [], assignableMembers: [] }
+  const first = holdCall(() => Promise.resolve(before))
+  const read = vi
+    .fn<() => Promise<RoadmapAssignments>>()
+    .mockImplementationOnce(() => first.held())
+    .mockResolvedValue(after)
+  queryClient.removeQueries({ queryKey: assignments, exact: true })
+  const observer = new QueryObserver(queryClient, {
+    queryKey: assignments,
+    queryFn: read,
+  })
+  const unsubscribe = observer.subscribe(() => undefined)
+  try {
+    await waitFor(() => {
+      expect(read).toHaveBeenCalledOnce()
+    })
+
+    await submit({ kind: "role", member: carys, role: viewer, from: lead })
+    first.release()
+
+    await waitFor(() => {
+      expect(observer.getCurrentResult().data).toBe(after)
+    })
+    expect(read).toHaveBeenCalledTimes(2)
+  } finally {
+    unsubscribe()
+  }
+})
+
+it("leaves the assignments alone when an invitation has gone", async () => {
+  const { submit, result, cached } = setup({
+    revokeInvitation: () => Promise.reject(new AppError("not-found")),
+  })
+
+  await submit({ kind: "revoke", invitation })
+
+  expect(result.current.notice).toEqual({
+    kind: "invitationGone",
+    email: "alun@care.example",
+  })
+  expect(cached(assignments)?.state.isInvalidated).toBe(false)
+})
+
+it("leaves the assignments alone when the tenant is let go before a role change answers", async () => {
+  const pending = holdCall(() =>
+    Promise.resolve({ status: "changed" as const, member: carys }),
+  )
+  const { heldState, queryClient, result } = setup({
+    changeMemberRole: pending.held,
+  })
+  const invalidate = vi.spyOn(queryClient, "invalidateQueries")
+  act(() => {
+    result.current.submit({
+      kind: "role",
+      member: carys,
+      role: viewer,
+      from: lead,
+    })
+  })
+  await waitFor(() => {
+    expect(pending.held).toHaveBeenCalledOnce()
+  })
+  heldState.discard("tenant-removed", "dhcw")
+  invalidate.mockClear()
+  pending.release()
+  await waitFor(() => {
+    expect(queryClient.isMutating()).toBe(0)
+  })
+
+  expect(invalidate).not.toHaveBeenCalledWith({ queryKey: assignments })
 })
 
 it("says another member has gone and reads both lists again on a not-found (D15)", async () => {

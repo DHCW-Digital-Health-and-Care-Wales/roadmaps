@@ -55,14 +55,49 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme)
     })
 
-    test("the members page, with their management details, to an Admin (STY-178)", async ({
+    test("the members page, with their management details and assigned roadmaps, to an Admin (STY-178, STY-182)", async ({
       page,
       api,
     }) => {
       api.signIn(BETHAN)
+      api.addUnassignedLead()
       await page.goto("./#/dhcw/members")
+      const main = page.getByRole("main")
+      await expect(main.getByText("Account disabled")).toBeVisible()
+      await expect(main.getByRole("columnheader")).toHaveText([
+        "Member",
+        "Role",
+        "Assigned roadmaps",
+        "Last sign-in",
+        "Actions",
+      ])
+      await expect(main.getByText("Not leading any roadmaps yet")).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+    })
+
+    test("the members page to a Product Lead, a member's roadmaps all shown (STY-182)", async ({
+      page,
+      api,
+    }) => {
+      api.signIn()
+      api.moreRoadmaps(3)
+      await page.goto("./#/dhcw/members")
+      const main = page.getByRole("main")
+      await expect(main.getByRole("columnheader")).toHaveText([
+        "Member",
+        "Role",
+        "Assigned roadmaps",
+      ])
+      await main
+        .getByRole("button", { name: "Show all 5 roadmaps for Carys Evans" })
+        .click()
       await expect(
-        page.getByRole("main").getByText("Account disabled"),
+        main.getByRole("button", {
+          name: "Show fewer roadmaps for Carys Evans",
+        }),
+      ).toBeFocused()
+      await expect(
+        main.getByRole("link", { name: "National Data Resource" }),
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
     })

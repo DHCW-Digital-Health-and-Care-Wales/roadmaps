@@ -16,20 +16,23 @@ import { JOIN_READ } from "@/features/roadmaps/hooks/roadmap-queries"
 import { useRoadmapsProblem } from "@/features/roadmaps/hooks/use-roadmaps-problem"
 import { useWorkspaceTenant } from "@/features/roadmaps/navigation/workspace-links"
 
+import { ListLoadError } from "../components/list-load-error"
 import { useInvitationControls } from "../components/use-invitation-controls"
 import { useMemberChanges } from "../components/use-member-changes"
 import { MemberList } from "../components/member-list"
 import { useMembersKeys } from "../members-queries"
 import { useManagementLists } from "../use-management-lists"
 import { useMemberDirectory } from "../use-member-directory"
+import { useMemberRoadmaps } from "../use-member-roadmaps"
 
 const TITLE_ID = "members-title"
 
 /**
- * `/$tenantSlug/members` (STY-178), in API mode: who is in the tenant, with their roles,
- * and, to a member who may manage members, their emails, last sign-in and any disabled
- * account (ADR-019 Option 9). Handles loading, failure and an expired session, as the
- * families page does, with Refresh once something has been read.
+ * `/$tenantSlug/members` (STY-178), in API mode: who is in the tenant, with their roles
+ * and the roadmaps they lead (STY-182), and, to a member who may manage members, their
+ * emails, last sign-in and any disabled account (ADR-019 Option 9). Handles loading,
+ * failure and an expired session, as the families page does, with Refresh once
+ * something has been read, which reads the members, assignments and roadmaps again.
  */
 export function MembersPage() {
   const tenant = useWorkspaceTenant()
@@ -56,6 +59,7 @@ function MemberDirectory({ tenant }: { tenant: TenantMembership }) {
     tenant.tenantSlug,
   )
   const lists = useManagementLists(tenant.tenantSlug, holdsManagement)
+  const roadmaps = useMemberRoadmaps(tenant.tenantSlug)
   const allowed = holdsManagement && !lists.refused
   const changes = useMemberChanges({
     tenant,
@@ -78,11 +82,13 @@ function MemberDirectory({ tenant }: { tenant: TenantMembership }) {
   // The claim supplies the subtitle during loading. A denial overrides it.
   const claims = useTenantPermission(tenant.tenantSlug, "members:manage")
   const problem = useRoadmapsProblem(members.error)
-  const reload = () =>
+  const reload = () => {
     void client.refetchQueries(
       { queryKey: keys.all, type: "active" },
       JOIN_READ,
     )
+    roadmaps.retry()
+  }
   // Nothing was read with a session: the page asks to sign in, with nothing to refresh.
   const asksToConnect = !connected && members.data === undefined
 
@@ -100,6 +106,13 @@ function MemberDirectory({ tenant }: { tenant: TenantMembership }) {
             />
           )}
           {controls.pending}
+          {roadmaps.available && roadmaps.problem && (
+            <ListLoadError
+              title={t("members.assignedRoadmaps.loadFailed")}
+              retry={roadmaps.retry}
+              busy={roadmaps.fetching}
+            />
+          )}
           <MemberList
             noPending={controls.noPending}
             members={members.data}
@@ -108,6 +121,7 @@ function MemberDirectory({ tenant }: { tenant: TenantMembership }) {
             labelledBy={TITLE_ID}
             onManage={changes.manage}
             busy={changes.busy}
+            assignedRoadmaps={roadmaps.available ? roadmaps.of : undefined}
           />
         </>
       )
@@ -169,7 +183,10 @@ function MemberDirectory({ tenant }: { tenant: TenantMembership }) {
         {!asksToConnect && (
           <div className="flex flex-wrap gap-3 md:shrink-0">
             {controls.button}
-            <RefreshButton fetching={members.isFetching} onRefresh={reload} />
+            <RefreshButton
+              fetching={members.isFetching || roadmaps.fetching}
+              onRefresh={reload}
+            />
           </div>
         )}
       </div>

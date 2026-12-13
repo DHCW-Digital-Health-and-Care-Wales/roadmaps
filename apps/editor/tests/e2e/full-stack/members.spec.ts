@@ -8,7 +8,7 @@ import {
   snapshotPersistence,
 } from "../fixtures/persistence-recorder"
 import { redeemInvitation } from "./fixtures/redeem-invitation"
-import { IWAN, expect, signInAs, test } from "./fixtures/test"
+import { IWAN, LOWRI, expect, signInAs, test } from "./fixtures/test"
 
 async function createLink(page: Page, email: string) {
   await page.goto("./#/cwm-aur/members")
@@ -70,6 +70,8 @@ test("an Admin copies a private link, the new Product lead joins and reads the d
   // Headless Chromium fires no focus event to read the directory again, so reload it.
   await page.reload()
   const directory = page.getByRole("main")
+  const row = directory.getByRole("row").filter({ hasText: name })
+  await expect(row).toContainText("Not leading any roadmaps yet")
   const manage = directory.getByRole("button", { name: "Manage " + name })
   await manage.click()
   const managing = page.getByRole("dialog", { name })
@@ -81,9 +83,8 @@ test("an Admin copies a private link, the new Product lead joins and reads the d
   await expect(directory.getByRole("status")).toHaveText(
     `${name} is now Viewer.`,
   )
-  await expect(
-    directory.getByRole("row").filter({ hasText: name }),
-  ).toContainText("Viewer")
+  await expect(row).toContainText("Viewer")
+  await expect(row).toContainText("Read-only")
   await manage.click()
   await managing.getByRole("button", { name: "Remove member" }).click()
   await page
@@ -142,5 +143,25 @@ test("an Admin replaces a working link, with the Welsh sharing panel at 375px, t
     page.getByRole("heading", {
       name: "Does dim modd defnyddio'r ddolen wahoddiad hon",
     }),
+  ).toBeVisible()
+})
+
+test("a Product Lead sees the roadmaps they lead and follows one to its page", async ({
+  page,
+}) => {
+  await page.goto("./#/dhcw/members")
+  await signInAs(page, LOWRI)
+  const main = page.getByRole("main")
+  const mine = main.getByRole("row").filter({ hasText: LOWRI.displayName })
+  await expect(mine.getByRole("link")).toHaveText([
+    "Choose Pharmacy",
+    "NHS Wales App",
+  ])
+
+  await mine.getByRole("link", { name: "NHS Wales App" }).click()
+
+  await expect(page).toHaveURL(/#\/dhcw\/roadmaps\/nhs-wales-app$/)
+  await expect(
+    main.getByRole("heading", { level: 1, name: "NHS Wales App" }),
   ).toBeVisible()
 })

@@ -34,7 +34,7 @@ function answeredManaged(members: readonly Member[] | undefined) {
 }
 
 /** Whether the API refused the latest read: the person's access may have changed. */
-function refusedRead(error: Error | null) {
+export function refusedRead(error: Error | null) {
   return (
     isAppError(error) &&
     (error.kind === "forbidden" || error.kind === "not-found")

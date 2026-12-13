@@ -20,7 +20,7 @@ import { useApiAuth, useSignInProviders } from "@/features/auth/use-api-auth"
 import { FormField } from "@/features/roadmaps/components/form-field"
 
 import type { useInvitationWrite } from "../use-invitation-write"
-import { InvitationLoadError } from "./invitation-load-error"
+import { ListLoadError } from "./list-load-error"
 import { RolePicker } from "./role-picker"
 
 interface FormProps {
@@ -97,8 +97,8 @@ export function InvitationForm({ members, roles, write }: FormProps) {
           </Alert>
         )}
         {providers.status === "unavailable" && (
-          <InvitationLoadError
-            message="providersFailed"
+          <ListLoadError
+            title={t("members.invite.providersFailed")}
             retry={() => void refreshProviders()}
           />
         )}
@@ -175,8 +175,8 @@ export function InvitationForm({ members, roles, write }: FormProps) {
           </div>
         )}
         {roles.isError ? (
-          <InvitationLoadError
-            message="rolesFailed"
+          <ListLoadError
+            title={t("members.invite.rolesFailed")}
             retry={() => void roles.refetch()}
             busy={roles.isFetching}
           />

@@ -550,8 +550,32 @@ export const en = {
     columns: {
       member: "Member",
       role: "Role",
+      assignedRoadmaps: "Assigned roadmaps",
       lastSignIn: "Last sign-in",
       actions: "Actions",
+    },
+    /** The roadmaps each member leads, or why none are listed (STY-182, STY-169 D8). */
+    assignedRoadmaps: {
+      /** On a phone's card, before the member's roadmaps. */
+      label: "Roadmaps:",
+      /** An Admin edits every roadmap without being assigned. */
+      all: "All roadmaps (Admin)",
+      /** A Viewer leads none. */
+      readOnly: "Read-only",
+      /** A member who may lead roadmaps, assigned to none. */
+      notLeading: "Not leading any roadmaps yet",
+      loading: "Loading roadmaps…",
+      /** Read out in place of a dash. */
+      unknown: {
+        failed: "Not loaded",
+        none: "No roadmaps",
+      },
+      /** After the first three roadmaps: its name says whose (WCAG 2.5.3). */
+      showAll: "Show all {{total, number}}",
+      showAllNamed: "Show all {{total, number}} roadmaps for {{name}}",
+      showFewer: "Show fewer",
+      showFewerNamed: "Show fewer roadmaps for {{name}}",
+      loadFailed: "Couldn't load the assigned roadmaps",
     },
     /** After a member's first email, when they have more. */
     moreEmails: "+{{extra, number}} more",

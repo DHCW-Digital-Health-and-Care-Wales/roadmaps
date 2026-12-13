@@ -9,7 +9,7 @@ import type { Invitation, MemberRole } from "@/domain/members/invitation"
 import { useSessionAction } from "@/features/auth/session-action"
 import { formatDateAndTime } from "@/i18n/format-date-time"
 
-import { InvitationLoadError } from "./invitation-load-error"
+import { ListLoadError } from "./list-load-error"
 import { RoleBadge } from "./role-badge"
 
 interface PendingProps {
@@ -38,8 +38,8 @@ export function PendingInvitations({
     )
   if (invitations.isError)
     return (
-      <InvitationLoadError
-        message="listFailed"
+      <ListLoadError
+        title={t("members.invite.listFailed")}
         retry={() => void invitations.refetch()}
         busy={invitations.isFetching}
       />

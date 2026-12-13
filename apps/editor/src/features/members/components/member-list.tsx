@@ -1,5 +1,5 @@
 import type { TFunction } from "i18next"
-import { useMemo, useRef } from "react"
+import { useMemo, useRef, useState } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
 import { Badge } from "@/components/ui/badge"
@@ -10,7 +10,9 @@ import { formatDateAndTime } from "@/i18n/format-date-time"
 import { TABLET_WIDTH, useMediaQuery } from "@/lib/use-media-query"
 import { cn } from "@/lib/utils"
 
+import type { AssignedRoadmaps } from "../assigned-roadmaps"
 import { countRoles, roleCountsText } from "../role-counts"
+import { AssignedRoadmapsCell } from "./assigned-roadmaps-cell"
 import { RoleBadge } from "./role-badge"
 
 export interface MemberListProps {
@@ -31,12 +33,31 @@ export interface MemberListProps {
    */
   onManage?: ((member: Member, opener: HTMLElement) => void) | undefined
   busy?: boolean
+  /**
+   * What each member's `Assigned roadmaps` shows (STY-182); without it, where the tenant
+   * has no assignments to read, no such column or line.
+   */
+  assignedRoadmaps?: ((member: Member) => AssignedRoadmaps) | undefined
+}
+
+/** A member's assigned roadmaps as a row or card shows them, and whether all show. */
+interface RoadmapsShown {
+  readonly of: (member: Member) => AssignedRoadmaps
+  readonly expanded: (member: Member) => boolean
+  readonly toggle: (member: Member) => void
+}
+
+/** The parts of a row or card, with the roadmaps shown in place of how to read them. */
+type MemberRowsProps = Omit<MemberListProps, "assignedRoadmaps"> & {
+  roadmaps: RoadmapsShown | undefined
 }
 
 /**
  * The tenant's members, as the API orders them, under a count of members by role
- * (STY-178): a table from a tablet's width, with a last sign-in column for a member who
- * may manage members, and stacked cards on a phone (STY-113 D12, D18).
+ * (STY-178): a table from a tablet's width, with the roadmaps each leads (STY-182), and a
+ * last sign-in column for a member who may manage members, and stacked cards on a phone
+ * (STY-113 D12, D18). Which members show all their roadmaps lasts while the list does,
+ * across the two layouts; the page starts a new list for each tenant.
  */
 export function MemberList({
   members,
@@ -46,8 +67,21 @@ export function MemberList({
   noPending = false,
   onManage,
   busy = false,
+  assignedRoadmaps,
 }: MemberListProps) {
   const wide = useMediaQuery(TABLET_WIDTH)
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
+  const roadmaps: RoadmapsShown | undefined = assignedRoadmaps && {
+    of: assignedRoadmaps,
+    expanded: ({ personId }) => expanded.has(personId),
+    toggle: ({ personId }) => {
+      setExpanded((before) => {
+        const after = new Set(before)
+        if (!after.delete(personId)) after.add(personId)
+        return after
+      })
+    },
+  }
   const manage = manages ? onManage : undefined
   // The one privacy gate: below it, a member's `management` is shown wherever present.
   const shown = useMemo(
@@ -69,6 +103,7 @@ export function MemberList({
             labelledBy={labelledBy}
             onManage={manage}
             busy={busy}
+            roadmaps={roadmaps}
           />
         ) : (
           <MemberCards
@@ -77,6 +112,7 @@ export function MemberList({
             labelledBy={labelledBy}
             onManage={manage}
             busy={busy}
+            roadmaps={roadmaps}
           />
         ))}
     </div>
@@ -121,7 +157,8 @@ function MemberTable({
   labelledBy,
   onManage,
   busy = false,
-}: MemberListProps) {
+  roadmaps,
+}: MemberRowsProps) {
   const { t } = useTranslation()
   return (
     <table
@@ -136,6 +173,11 @@ function MemberTable({
           <th scope="col" className={headerCellClasses}>
             {t("members.columns.role")}
           </th>
+          {roadmaps && (
+            <th scope="col" className={headerCellClasses}>
+              {t("members.columns.assignedRoadmaps")}
+            </th>
+          )}
           {manages && (
             <th scope="col" className={headerCellClasses}>
               {t("members.columns.lastSignIn")}
@@ -163,6 +205,11 @@ function MemberTable({
             <td className={cellClasses}>
               <RoleBadge role={member.role} />
             </td>
+            {roadmaps && (
+              <td className={cellClasses}>
+                <MemberRoadmapsCell member={member} roadmaps={roadmaps} />
+              </td>
+            )}
             {manages && (
               <td className={cn(cellClasses, "whitespace-nowrap")}>
                 {member.management &&
@@ -187,7 +234,8 @@ function MemberCards({
   labelledBy,
   onManage,
   busy = false,
-}: Omit<MemberListProps, "manages">) {
+  roadmaps,
+}: Omit<MemberRowsProps, "manages">) {
   const { t } = useTranslation()
   return (
     <ul aria-labelledby={labelledBy} className="flex flex-col gap-3">
@@ -208,12 +256,40 @@ function MemberCards({
               </span>
             </div>
           )}
+          {roadmaps && (
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+              <span className="font-bold text-muted-foreground">
+                {t("members.assignedRoadmaps.label")}
+              </span>
+              <MemberRoadmapsCell member={member} roadmaps={roadmaps} />
+            </div>
+          )}
           {onManage && (
             <ManageButton member={member} busy={busy} onManage={onManage} />
           )}
         </li>
       ))}
     </ul>
+  )
+}
+
+/** A member's assigned roadmaps, in a row or on a card. */
+function MemberRoadmapsCell({
+  member,
+  roadmaps,
+}: {
+  member: Member
+  roadmaps: RoadmapsShown
+}) {
+  return (
+    <AssignedRoadmapsCell
+      assigned={roadmaps.of(member)}
+      name={member.displayName}
+      expanded={roadmaps.expanded(member)}
+      onToggle={() => {
+        roadmaps.toggle(member)
+      }}
+    />
   )
 }
 

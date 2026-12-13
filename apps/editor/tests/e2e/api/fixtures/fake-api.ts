@@ -109,6 +109,13 @@ export const GARETH: FakePerson = {
   email: "gareth.davies@example.test",
 }
 
+/** A DHCW Product Lead assigned to no roadmap (STY-182). */
+const NIA: FakePerson = {
+  personId: "5b8e1f27-4d3c-4a9b-8e6f-2c1d0e9f8a70",
+  displayName: "Nia Williams",
+  email: "nia.williams@example.test",
+}
+
 /** DHCW's Admin, who may manage its members (STY-113 D18). */
 export const BETHAN: FakePerson = {
   personId: "3a7e5d90-2c4b-4f6a-9e81-5d2c1b0a9f30",
@@ -162,6 +169,18 @@ const DHCW_MEMBERS: readonly (Omit<MemberResponse, "management"> & {
     managed: { emails: [], lastSignInAt: null, disabled: true },
   },
 ]
+
+/** Nia as DHCW lists her once she has joined (`FakeApi.addUnassignedLead`). */
+const NIA_MEMBER: (typeof DHCW_MEMBERS)[number] = {
+  personId: NIA.personId,
+  displayName: NIA.displayName,
+  role: DHCW_MEMBERSHIP.role,
+  managed: {
+    emails: [NIA.email],
+    lastSignInAt: "2026-12-11T09:00:00Z",
+    disabled: false,
+  },
+}
 
 const INVITATION = {
   id: "a1b2c3d4-0000-4000-8000-000000000021",
@@ -481,6 +500,10 @@ export class FakeApi {
   nextRefusal: Refusal | null = null
   /** DHCW's roadmaps: the API's answer to a person who holds it. */
   private roadmaps = DHCW_ROADMAPS
+  /** DHCW's members, by name. */
+  private members = DHCW_MEMBERS
+  /** Who may lead DHCW's roadmaps, by name. */
+  private leads: readonly FakePerson[] = [CARYS, GARETH]
   /** DHCW's invitations, answered only to a person who may manage members; set it to show another list. */
   invitations = DHCW_INVITATIONS
   /** The `returnPath` each sign-in started with, in order. */
@@ -528,6 +551,34 @@ export class FakeApi {
     await context.route(`${PROVIDER_ORIGIN}/**`, (route) =>
       this.provider(route),
     )
+  }
+
+  /**
+   * Lists Nia Williams among DHCW's members and those who may be assigned, a Product
+   * Lead who leads no roadmap yet (STY-182). Reads' answers only: nothing is written.
+   */
+  addUnassignedLead(): void {
+    this.members = [...DHCW_MEMBERS, NIA_MEMBER]
+    this.leads = [CARYS, GARETH, NIA]
+  }
+
+  /**
+   * Lists `count` more roadmaps, untitled in Welsh, each led by Carys and titled `name`
+   * and its number, as a tenant with many roadmaps answers (STY-182: more than three
+   * shows `Show all`). A read's answer only: nothing is written.
+   */
+  moreRoadmaps(count: number, name = "Clinical service"): void {
+    this.roadmaps = [
+      ...this.roadmaps,
+      ...Array.from({ length: count }, (_, index) => {
+        const number = String(index + 1)
+        return listed({
+          id: `c0ffee00-0000-4000-8000-${number.padStart(12, "9")}`,
+          slug: `service-${number}`,
+          title: { en: `${name} ${number}`, cy: null },
+        })
+      }),
+    ]
   }
 
   /**
@@ -692,8 +743,9 @@ export class FakeApi {
 
   /**
    * The tenant's assignments (STY-177), by roadmap slug then name: Carys leads each
-   * roadmap she may edit (none `readOnly` lists), and Gareth the NHS Wales App. Who may
-   * be assigned only to a person whose role there may manage assignments or edit
+   * roadmap she may edit (none `readOnly` lists), Gareth the NHS Wales App, and anyone
+   * else who may be assigned (`addUnassignedLead`) none.
+   * Who may be assigned only to a person whose role there may manage assignments or edit
    * roadmaps, `null` to anyone else.
    */
   private listAssignments(tenantSlug: string): unknown {
@@ -703,12 +755,11 @@ export class FakeApi {
           (membership) => membership.tenantSlug === tenantSlug,
         )?.permissions) ??
       []
-    const leads = [CARYS, GARETH]
     return zRoadmapAssignmentsResponse.parse({
       assignments: [...this.roadmaps]
         .sort((a, b) => a.slug.localeCompare(b.slug))
         .flatMap((roadmap) =>
-          leads
+          [CARYS, GARETH]
             .filter((lead) =>
               lead === CARYS ? roadmap.canEdit : roadmap.id === NHS_WALES_APP,
             )
@@ -721,7 +772,7 @@ export class FakeApi {
       assignableMembers:
         permissions.includes("assignments:manage") ||
         permissions.includes("roadmaps:edit")
-          ? leads.map(({ personId, displayName }) => ({
+          ? this.leads.map(({ personId, displayName }) => ({
               personId,
               displayName,
             }))
@@ -746,7 +797,7 @@ export class FakeApi {
   private listMembers(tenantSlug: string): unknown {
     const manages = this.manages(tenantSlug)
     return zMembersResponse.parse({
-      members: DHCW_MEMBERS.map(({ managed, ...member }) => ({
+      members: this.members.map(({ managed, ...member }) => ({
         ...member,
         management: manages ? managed : null,
       })),

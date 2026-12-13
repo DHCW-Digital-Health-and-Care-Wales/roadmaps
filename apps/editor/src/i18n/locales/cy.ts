@@ -387,6 +387,19 @@ export const cy = {
     },
     lastSignedIn: "Wedi mewngofnodi ddiwethaf {{date}} am {{time}}",
     neverSignedIn: "Heb ei ddefnyddio i fewngofnodi eto",
+    assignedRoadmaps: {
+      title: "Mapiau trywydd a neilltuwyd",
+      titleCount: "Mapiau trywydd a neilltuwyd ({{total, number}})",
+      hint: "I ychwanegu cyd-arweinydd neu ddad-neilltuo eich hun, agorwch fap trywydd a dewiswch Arweinwyr penodedig o'i ddewislen Mwy, neu gofynnwch i weinyddwr.",
+      noneHintAdd:
+        "Gofynnwch i weinyddwr neu arweinydd penodedig eich ychwanegu at fap trywydd, neu ychwanegwch fap trywydd o'r rhestr mapiau trywydd.",
+      noneHint:
+        "Gofynnwch i weinyddwr neu arweinydd penodedig eich ychwanegu at fap trywydd.",
+      loadFailed: "Doedd dim modd llwytho'r mapiau trywydd a neilltuwyd",
+      showAllNamed:
+        "Dangos pob un o'r {{total, number}}: mapiau trywydd a neilltuwyd i chi",
+      showFewerNamed: "Dangos llai: mapiau trywydd a neilltuwyd i chi",
+    },
     sessions: "Sesiynau",
     sessionLimits:
       "Mae sesiynau'n dod i ben ar ôl 60 munud heb weithgarwch, neu 10 awr ar ôl i chi fewngofnodi.",
@@ -539,10 +552,8 @@ export const cy = {
         failed: "Heb ei lwytho",
         none: "Dim mapiau trywydd",
       },
-      showAll: "Dangos pob un o'r {{total, number}}",
       showAllNamed:
         "Dangos pob un o'r {{total, number}}: mapiau trywydd {{name}}",
-      showFewer: "Dangos llai",
       showFewerNamed: "Dangos llai: mapiau trywydd {{name}}",
       loadFailed: "Doedd dim modd llwytho'r mapiau trywydd a neilltuwyd",
     },
@@ -920,6 +931,10 @@ export const cy = {
           "Ychwanegwch fap trywydd, neu gofynnwch i arweinydd penodedig neu weinyddwr eich ychwanegu at un.",
         showAll: "Dangos pob map trywydd",
       },
+    },
+    linkList: {
+      showAll: "Dangos pob un o'r {{total, number}}",
+      showFewer: "Dangos llai",
     },
     notPublishedNote:
       "Dydy'r wefan gyhoeddus ddim yn dangos y map trywydd hwn.",

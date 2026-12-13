@@ -25,17 +25,20 @@ import {
 import { formatDateAndTime } from "@/i18n"
 import { cn } from "@/lib/utils"
 
+import { MembershipRoadmaps } from "../components/membership-roadmaps"
 import { SignInAgainLink } from "../components/sign-in-again-link"
 import { useRequestDisconnect } from "../disconnect-request"
 import { roleName, roleSummary } from "../role-name"
 import { useApiAuth } from "../use-api-auth"
 import { useAuth } from "../use-auth"
+import { useEditsAssignedOnly } from "../use-tenant-permission"
 import { LoadingPage } from "./loading-page"
 
 /**
- * The Account page (STY-109 Design 3B): who is signed in, their organisation and role,
- * how they sign in, and their sessions, with Sign out everywhere. In a member's workspace,
- * or, with no organisation, in the header-only shell.
+ * The Account page (STY-109, STY-170 Design 2C): who is signed in, their organisation and
+ * role, with a Product Lead's assigned roadmaps beside it, over how they sign in beside
+ * their sessions, with Sign out everywhere. In a member's workspace, or, with no
+ * organisation, in the header-only shell.
  */
 export function AccountPage() {
   const { state } = useAuth()
@@ -88,7 +91,10 @@ function AccountDetails({ session }: { session: ApiSession }) {
       </p>
       <h1 className="text-heading-xl">{t("account.title")}</h1>
       <div className={cn("grid gap-6", tenant && "md:grid-cols-2")}>
-        <AccountCard label={t("account.profile")}>
+        <AccountCard
+          label={t("account.profile")}
+          className={cn(tenant && "md:col-span-2")}
+        >
           <h2 className="text-heading-m wrap-anywhere">
             {session.displayName}
           </h2>
@@ -99,7 +105,7 @@ function AccountDetails({ session }: { session: ApiSession }) {
           )}
         </AccountCard>
         <SignInMethods session={session} />
-        <Sessions className={cn(tenant && "md:col-span-2")} />
+        <Sessions />
       </div>
     </div>
   )
@@ -133,27 +139,42 @@ function AccountCard({
   )
 }
 
-/** The organisation and the person's role in it, in plain words where it is a shipped one. */
+/**
+ * The organisation and the person's role in it, in plain words where it is a shipped one,
+ * with the roadmaps assigned to them there beside it, for a Product Lead (STY-170 D9).
+ */
 function Membership({ membership }: { membership: TenantMembership }) {
   const { t } = useTranslation()
   const summary = roleSummary(membership.role, t)
+  // A Product Lead's roadmaps fill a second column (D6); anyone else's has one (D15).
+  const listsAssigned = useEditsAssignedOnly(membership.tenantSlug)
   return (
-    <>
-      <p>
-        <ContentText value={membership.name} />
-      </p>
-      <dl className="flex flex-col gap-1">
-        <dt className="text-body-xs font-bold text-muted-foreground">
-          {t("account.role")}
-        </dt>
-        <dd className="text-body font-bold">{roleName(membership.role, t)}</dd>
-        {summary && (
-          <dd className="text-body-xs text-pretty text-muted-foreground">
-            {summary}
+    <div className={cn("grid gap-6", listsAssigned && "md:grid-cols-2")}>
+      <div className="flex flex-col gap-3">
+        <p>
+          <ContentText value={membership.name} />
+        </p>
+        <dl className="flex flex-col gap-1">
+          <dt className="text-body-xs font-bold text-muted-foreground">
+            {t("account.role")}
+          </dt>
+          <dd className="text-body font-bold">
+            {roleName(membership.role, t)}
           </dd>
-        )}
-      </dl>
-    </>
+          {summary && (
+            <dd className="text-body-xs text-pretty text-muted-foreground">
+              {summary}
+            </dd>
+          )}
+        </dl>
+      </div>
+      {listsAssigned && (
+        <MembershipRoadmaps
+          membership={membership}
+          className="md:border-l md:pl-6"
+        />
+      )}
+    </div>
   )
 }
 
@@ -192,19 +213,20 @@ function SignInMethods({ session }: { session: ApiSession }) {
  * The session's limits, Sign out (which asks first while changes are pending) and Sign
  * out everywhere, calm on the page and red only in its question (STY-109 D19).
  */
-function Sessions({ className }: { className?: string | undefined }) {
+function Sessions() {
   const { t } = useTranslation()
   const signOut = useRequestDisconnect()
   const [asking, setAsking] = useState(false)
   const titleId = useId()
   return (
-    <AccountCard labelledBy={titleId} className={className}>
+    <AccountCard labelledBy={titleId}>
       <h2 id={titleId} className="text-heading-m">
         {t("account.sessions")}
       </h2>
       <p className="text-pretty">{t("account.sessionLimits")}</p>
       <p className="text-pretty">{t("account.signOutEverywhereHint")}</p>
-      <div className="flex flex-col gap-3 sm:flex-row">
+      {/* Wraps in a card half the page wide beside a wide navigation. */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
         <Button variant="secondary" onClick={signOut}>
           {t("auth.api.signOut")}
         </Button>

@@ -7,9 +7,8 @@ import { useEffect, useRef } from "react"
 
 import type { Member } from "@/domain/members/member"
 import { useAuth } from "@/features/auth/use-auth"
-import { useSessionCheck } from "@/features/auth/use-session-check"
+import { refusedRead, useSessionCheck } from "@/features/auth/use-session-check"
 import { useTenantPermission } from "@/features/auth/use-tenant-permission"
-import { isAppError } from "@/lib/errors"
 
 import { forgetManagement, useMembersKeys } from "./members-queries"
 import { useMembersRepository } from "./members-repository-context"
@@ -31,14 +30,6 @@ export interface MemberDirectory {
 function answeredManaged(members: readonly Member[] | undefined) {
   if (members === undefined || members.length === 0) return undefined
   return members.every(({ management }) => management !== null)
-}
-
-/** Whether the API refused the latest read: the person's access may have changed. */
-export function refusedRead(error: Error | null) {
-  return (
-    isAppError(error) &&
-    (error.kind === "forbidden" || error.kind === "not-found")
-  )
 }
 
 /**

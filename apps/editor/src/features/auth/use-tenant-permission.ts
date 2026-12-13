@@ -22,3 +22,15 @@ export function useTenantPermission(
   )
   return membership?.permissions.includes(permission) ?? false
 }
+
+/**
+ * Whether the person may edit the roadmaps assigned to them in `tenantSlug` but not every
+ * roadmap: a Product Lead's role, to whom the roadmap list offers `Assigned to you` and
+ * Account lists those roadmaps (STY-170 D6, D19). Never in Sheets mode, whose one role
+ * may edit any.
+ */
+export function useEditsAssignedOnly(tenantSlug: string | null): boolean {
+  const edits = useTenantPermission(tenantSlug, "roadmaps:edit")
+  const editsAny = useTenantPermission(tenantSlug, "roadmaps:edit-any")
+  return edits && !editsAny
+}

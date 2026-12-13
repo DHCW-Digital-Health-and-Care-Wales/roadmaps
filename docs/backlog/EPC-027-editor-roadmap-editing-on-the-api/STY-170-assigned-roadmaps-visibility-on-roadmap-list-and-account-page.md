@@ -184,6 +184,15 @@ roadmaps"` (and Welsh equivalents) across both API and Google Sheets mode (no mo
   [STY-197](STY-197-see-assigned-roadmaps-on-account.md) takes S6 and S7 independently.
   Each covers its own S9 states. Keep S2, S4 and the combined S9 here after both.
   D1–D22 remain the decision record for all three stories.
+- **D24** (owner, 2026-12-13, amends `D13` and `STY-197` S6, following
+  [STY-168](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-168-editor-roadmap-detail-assignments-and-read-only-cue.md#decisions)
+  D15): the inline `Manage leads` button has been removed from `Roadmap detail`, leaving
+  `More` › `Assigned leads` as the sole entry point. On `AccountPage`, the `>= 1`-assigned
+  recourse hint directs Product Leads to open a roadmap and choose `Assigned leads` from
+  its `More` menu (or ask an admin), superseding the earlier draft copy in
+  `assigned-roadmaps-visibility-ux-analysis.md`; the `0`-assigned recourse hint still
+  avoids naming the `More` › `Assigned leads` menu item (while still inviting the reader
+  to ask an admin or an assigned lead).
 
 ## Starting point
 

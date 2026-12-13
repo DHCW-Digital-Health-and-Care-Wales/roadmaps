@@ -2,7 +2,6 @@ import type { TFunction } from "i18next"
 import { UsersIcon } from "lucide-react"
 import { Trans, useTranslation } from "react-i18next"
 
-import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { Lead } from "@/domain/assignments/roadmap-assignments"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
@@ -18,11 +17,6 @@ export interface AssignedLeadsProps {
   /** The roadmap as read, with what the member may do with it (STY-139). */
   roadmap: Roadmap
   leads: RoadmapLeads
-  /**
-   * "Manage leads" was pressed, with it, where focus returns: offered beside the leads to
-   * a member who may manage them (STY-168 D4).
-   */
-  onManage: (from: HTMLElement) => void
 }
 
 /**
@@ -34,13 +28,8 @@ export interface AssignedLeadsProps {
  * compact alert with Retry, and claims no leads. With no leads held and none being read
  * (a failed read, a session expired before the first, or Sheets mode, with none to
  * read), a member who may not change the roadmap reads the general line (STY-139 S3).
- * Once read, "Manage leads" follows them for a member who may manage them.
  */
-export function AssignedLeads({
-  roadmap,
-  leads,
-  onManage,
-}: AssignedLeadsProps) {
+export function AssignedLeads({ roadmap, leads }: AssignedLeadsProps) {
   const { t } = useTranslation()
   if (!leads.available) return <GeneralReadOnly roadmap={roadmap} />
 
@@ -61,13 +50,13 @@ export function AssignedLeads({
           retrying={leads.fetching}
         />
       )}
-      <LeadsState roadmap={roadmap} leads={leads} onManage={onManage} />
+      <LeadsState roadmap={roadmap} leads={leads} />
     </div>
   )
 }
 
 /** The leads as far as they are read. */
-function LeadsState({ roadmap, leads, onManage }: AssignedLeadsProps) {
+function LeadsState({ roadmap, leads }: AssignedLeadsProps) {
   const { t } = useTranslation()
   if (leads.loading) {
     return (
@@ -79,30 +68,16 @@ function LeadsState({ roadmap, leads, onManage }: AssignedLeadsProps) {
   }
   if (leads.leads === undefined) return <GeneralReadOnly roadmap={roadmap} />
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <p className="flex items-start gap-2 text-body-xs text-muted-foreground">
-        <UsersIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-        <span className="wrap-anywhere">
-          {roadmap.canEdit ? (
-            <EditorsLeads leads={leads.leads} personId={leads.personId} />
-          ) : (
-            <ViewOnly leads={leads.leads} mayLead={leads.mayLead} />
-          )}
-        </span>
-      </p>
-      {leads.canManageLeads && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={(event) => {
-            onManage(event.currentTarget)
-          }}
-        >
-          {t("roadmaps.assignedLeads.manage")}
-        </Button>
-      )}
-    </div>
+    <p className="flex items-start gap-2 text-body-xs text-muted-foreground">
+      <UsersIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+      <span className="wrap-anywhere">
+        {roadmap.canEdit ? (
+          <EditorsLeads leads={leads.leads} personId={leads.personId} />
+        ) : (
+          <ViewOnly leads={leads.leads} mayLead={leads.mayLead} />
+        )}
+      </span>
+    </p>
   )
 }
 

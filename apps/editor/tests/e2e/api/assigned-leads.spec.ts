@@ -14,13 +14,12 @@ test("the Welsh Assigned leads panel and its Unassign myself question reflow at 
   await useLanguage(page, "cy")
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
-  const manage = page
-    .getByRole("main")
-    .getByRole("button", { name: "Rheoli arweinwyr" })
-  await expect(manage).toBeVisible()
+  const main = page.getByRole("main")
+  await expect(main.getByText(/Arweinwyr penodedig:/)).toBeVisible()
   expect(await scrollsSideways(page)).toBe(false)
 
-  await manage.click()
+  await main.getByRole("button", { name: "Mwy", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Arweinwyr penodedig (2)" }).click()
   const panel = page.getByRole("dialog", { name: "Arweinwyr penodedig" })
   await expect(
     panel.getByText("Mae pob arweinydd cynnyrch wedi'i neilltuo'n barod."),

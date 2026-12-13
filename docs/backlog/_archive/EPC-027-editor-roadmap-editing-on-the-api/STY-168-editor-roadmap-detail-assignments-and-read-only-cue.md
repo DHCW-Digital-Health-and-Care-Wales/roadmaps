@@ -285,6 +285,11 @@ myself` `AlertDialog`) and Welsh 375–1024 px reflow (`read-only-roadmap.spec.t
   and the read fixtures. `STY-181` takes S3 across both hooks. Keep S2 and the completed
   S4 here with D12’s co-lead seed and full-stack management journeys. Each increment
   covers its own S4 states.
+- **D15** (owner, 2026-12-13, amends D4, D9 and D10): removed the inline `Manage leads`
+  button beside the `Assigned leads` line on `Roadmap detail`; `More` › `Assigned leads`
+  (`(n)`) is now the sole entry point to the `Assigned leads` side panel. Focus returns
+  to `More` when the panel (or a handed-off `Edit product details` dialog) closes, except
+  after a self-unassignment, which focuses the notice (D7).
 
 ## Starting point
 

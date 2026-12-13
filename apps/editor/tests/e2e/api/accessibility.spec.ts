@@ -144,7 +144,11 @@ for (const theme of THEMES) {
       api.signIn()
       await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
       const main = page.getByRole("main")
-      await main.getByRole("button", { name: "Manage leads" }).click()
+      await expect(
+        main.getByText("Assigned leads: Carys Evans (you) and Gareth Davies"),
+      ).toBeVisible()
+      await main.getByRole("button", { name: "More", exact: true }).click()
+      await page.getByRole("menuitem", { name: "Assigned leads (2)" }).click()
       const panel = page.getByRole("dialog", { name: "Assigned leads" })
       await expect(
         panel.getByText("Every product lead is already assigned."),

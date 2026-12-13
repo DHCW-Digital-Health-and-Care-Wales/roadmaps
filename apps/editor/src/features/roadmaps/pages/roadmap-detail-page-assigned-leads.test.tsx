@@ -51,6 +51,11 @@ describe("A roadmap's assigned leads, to a member who may change it (STY-180 S1)
     expect(
       main().getByText("Public product lead: Citizen Services team"),
     ).toBeInTheDocument()
+    expect(
+      within(main().getByRole("group", { name: "Assigned leads" })).queryByRole(
+        "button",
+      ),
+    ).toBeNull()
   })
 
   it("says when no one is assigned", async () => {

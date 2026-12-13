@@ -322,13 +322,7 @@ function RoadmapView({
               onEdit={roadmapEdit.open}
             />
           }
-          access={
-            <AssignedLeads
-              roadmap={roadmap}
-              leads={leads}
-              onManage={showLeads}
-            />
-          }
+          access={<AssignedLeads roadmap={roadmap} leads={leads} />}
           assignedLeads={
             leads.canManageLeads
               ? { count: leads.leads?.length, onShow: showLeads }

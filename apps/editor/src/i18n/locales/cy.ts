@@ -916,7 +916,6 @@ export const cy = {
         viewer:
           "<strong>Gweld yn unig</strong> — dan arweiniad {{names}}. Gofynnwch i weinyddwr os oes angen mynediad golygu arnoch chi.",
       },
-      manage: "Rheoli arweinwyr",
       panel: {
         title: "Arweinwyr penodedig",
         heading: "Pwy sy'n gallu golygu'r map trywydd hwn ({{total, number}})",

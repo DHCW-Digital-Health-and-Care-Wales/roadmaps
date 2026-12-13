@@ -908,7 +908,7 @@ export const en = {
       none: "None",
       /** The person reading, among the leads. */
       you: "{{name}} (you)",
-      /** The name of the block under the facts that More's item moves focus to. */
+      /** The name of the block under the facts. */
       group: "Assigned leads",
       /** More's item, before the leads are read. */
       menu: "Assigned leads",
@@ -930,8 +930,6 @@ export const en = {
         viewer:
           "<strong>View only</strong> — led by {{names}}. Ask an admin if you need edit access.",
       },
-      /** Beside the leads, to a member who may manage them: opens the side panel (D4). */
-      manage: "Manage leads",
       /** The `Assigned leads` side panel (D4, D10). */
       panel: {
         title: "Assigned leads",

@@ -67,7 +67,7 @@ export async function openMore(user: User): Promise<HTMLElement> {
 }
 
 /** Opens More and chooses `item`, then waits for the menu to close. */
-export async function chooseFromMore(user: User, item: string) {
+export async function chooseFromMore(user: User, item: string | RegExp) {
   const menu = await openMore(user)
   await user.click(within(menu).getByRole("menuitem", { name: item }))
   await waitFor(() => {

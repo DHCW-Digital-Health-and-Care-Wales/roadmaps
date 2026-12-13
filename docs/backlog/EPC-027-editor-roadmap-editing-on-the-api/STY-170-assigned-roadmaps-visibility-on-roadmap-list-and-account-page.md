@@ -184,6 +184,12 @@ roadmaps"` (and Welsh equivalents) across both API and Google Sheets mode (no mo
   [STY-197](STY-197-see-assigned-roadmaps-on-account.md) takes S6 and S7 independently.
   Each covers its own S9 states. Keep S2, S4 and the combined S9 here after both.
   D1–D22 remain the decision record for all three stories.
+- **D24** (owner, 2026-12-13, amends `D13`): the inline `Manage leads` button has been
+  removed from `Roadmap detail`, leaving `Assigned leads` in the header's `More` menu as
+  the entry point. Under [STY-197](STY-197-see-assigned-roadmaps-on-account.md) D2,
+  `AccountPage`'s `>= 1`-assigned recourse hint directs Product Leads to a roadmap's
+  `More` menu (`Assigned leads`) instead of `Manage leads`, and the `0`-assigned recourse
+  hint still avoids naming that menu entry.
 
 ## Starting point
 

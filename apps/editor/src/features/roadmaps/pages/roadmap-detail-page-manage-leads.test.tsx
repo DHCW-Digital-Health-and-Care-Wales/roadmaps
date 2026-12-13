@@ -21,14 +21,20 @@ import {
   YOU,
 } from "../testing/leads-page"
 import { expectOpeningFocus } from "../testing/opening-focus"
-import { main } from "../testing/roadmap-page"
+import {
+  chooseFromMore,
+  main,
+  moreButton,
+  openMore,
+} from "../testing/roadmap-page"
 
 // STY-168 S2: the `Assigned leads` side panel on a roadmap's page (D4, D6, D7, D9, D10).
 
 type User = Awaited<ReturnType<typeof renderLeadsPage>>["user"]
 
 async function openPanel(user: User) {
-  await user.click(await main().findByRole("button", { name: "Manage leads" }))
+  await findLeadsLine(/^Assigned leads:/)
+  await chooseFromMore(user, /^Assigned leads \(\d+\)$/)
   return screen.findByRole("dialog", { name: "Assigned leads" })
 }
 
@@ -62,7 +68,7 @@ function confirmQuestion() {
 }
 
 describe("An Admin managing a roadmap's leads", () => {
-  it("opens them beside the leads, reading them again, and assigns an eligible member from a neutral choice", async () => {
+  it("opens them from More, reading them again, and assigns an eligible member from a neutral choice", async () => {
     const reread = heldRead()
     const { user, listAssignments, assignLead } = await renderLeadsPage({
       permissions: ADMIN,
@@ -425,11 +431,10 @@ describe("An Admin managing a roadmap's leads", () => {
       permissions: ADMIN,
       answers: [assignmentsOf([CARYS], [CARYS]), assignmentsOf([CARYS], null)],
     })
+    await findLeadsLine("Assigned leads: Carys Evans")
 
     // The panel's own read again finds it so.
-    await user.click(
-      await main().findByRole("button", { name: "Manage leads" }),
-    )
+    await chooseFromMore(user, "Assigned leads (1)")
 
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull()
@@ -437,10 +442,13 @@ describe("An Admin managing a roadmap's leads", () => {
     expect(
       authClient.mode === "api" && authClient.refreshSession,
     ).toHaveBeenCalled()
-    expect(main().queryByRole("button", { name: "Manage leads" })).toBeNull()
+    const menu = await openMore(user)
+    expect(
+      within(menu).queryByRole("menuitem", { name: /Assigned leads/ }),
+    ).toBeNull()
   })
 
-  it("closes with Escape, returning focus to Manage leads", async () => {
+  it("closes with Escape, returning focus to More", async () => {
     const { user } = await renderLeadsPage({
       permissions: ADMIN,
       answers: [assignmentsOf([CARYS], [CARYS])],
@@ -453,7 +461,7 @@ describe("An Admin managing a roadmap's leads", () => {
     await user.keyboard("{Escape}")
 
     await waitFor(() => {
-      expect(main().getByRole("button", { name: "Manage leads" })).toHaveFocus()
+      expect(moreButton()).toHaveFocus()
     })
   })
 })
@@ -684,7 +692,7 @@ describe("A lead managing the roadmap they lead", () => {
     expect(screen.queryByRole("dialog", { name: "Assigned leads" })).toBeNull()
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }))
     await waitFor(() => {
-      expect(main().getByRole("button", { name: "Manage leads" })).toHaveFocus()
+      expect(moreButton()).toHaveFocus()
     })
   })
 
@@ -693,8 +701,11 @@ describe("A lead managing the roadmap they lead", () => {
       language: "cy",
       answers: [assignmentsOf([YOU, CARYS], [YOU, CARYS])],
     })
+    await findLeadsLine(/^Arweinwyr penodedig:/)
+    await user.click(main().getByRole("button", { name: "Mwy" }))
+    const menu = await screen.findByRole("menu")
     await user.click(
-      await main().findByRole("button", { name: "Rheoli arweinwyr" }),
+      within(menu).getByRole("menuitem", { name: "Arweinwyr penodedig (2)" }),
     )
 
     const panel = await screen.findByRole("dialog", {
@@ -718,14 +729,22 @@ describe("Who has no way to manage the leads (S2)", () => {
   it.each([
     ["a Viewer", VIEWER],
     ["a Product Lead who doesn't lead the roadmap", undefined],
-  ] as const)("offers %s no Manage leads", async (_who, permissions) => {
-    await renderLeadsPage({
-      rights: READ_ONLY,
-      ...(permissions ? { authState: sessionWith(permissions) } : {}),
-      answers: [assignmentsOf([CARYS], null)],
-    })
-    await findLeadsLine(/^View only/)
+  ] as const)(
+    "offers %s no way to manage the leads",
+    async (_who, permissions) => {
+      await renderLeadsPage({
+        rights: READ_ONLY,
+        ...(permissions ? { authState: sessionWith(permissions) } : {}),
+        answers: [assignmentsOf([CARYS], null)],
+      })
+      await findLeadsLine(/^View only/)
 
-    expect(main().queryByRole("button", { name: "Manage leads" })).toBeNull()
-  })
+      expect(main().queryByRole("button", { name: "More" })).toBeNull()
+      expect(
+        within(
+          main().getByRole("group", { name: "Assigned leads" }),
+        ).queryByRole("button"),
+      ).toBeNull()
+    },
+  )
 })

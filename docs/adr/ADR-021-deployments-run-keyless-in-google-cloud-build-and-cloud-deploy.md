@@ -1,6 +1,6 @@
 # ADR-021: Deployments run keyless in Google Cloud Build and Cloud Deploy, from Terraform, across three projects
 
-- Status: Accepted (owner, 2026-12-01)
+- Status: Accepted (owner, 2026-12-01 and 2026-12-02, EPC-023 planning)
 - Date: 2026-12-01 (last amended 2026-12-08, STY-162)
 
 ## Binding rules

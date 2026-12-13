@@ -1,7 +1,7 @@
 # ADR-002: Layered architecture and the roadmap repository boundary
 
 - Status: Accepted
-- Date: 2026-11-10 (last amended CHO-079)
+- Date: 2026-11-10 (last amended 2026-12-07, CHO-079)
 
 ## Context
 
@@ -22,14 +22,14 @@ app/ (composition root) is the only module that imports concrete adapters.
 ```
 
 - `domain/roadmap/roadmap.ts`: `interface Roadmap { id: string; name: string }`.
-- `domain/auth/auth-client.ts`: the `AuthClient` port and `AuthState` (ADR-003), which
-  `infrastructure/google-identity/` implements. Ports live in `domain/` because
-  infrastructure may not import `features/`.
+- `domain/auth/auth-client.ts`: the `AuthClient` port and `AuthState` (ADR-003,
+  STY-003), which `infrastructure/google-identity/` implements. Ports live in `domain/`
+  because infrastructure may not import `features/`.
 - `domain/roadmap/roadmap-repository.ts`:
   `interface RoadmapRepository { listRoadmaps(options?: { signal?: AbortSignal }): Promise<Roadmap[]> }`.
-  The optional `signal` (a web-platform type, not a framework one) lets TanStack Query
-  cancel superseded requests; on abort an implementation rejects with the signal's
-  reason, otherwise every failure is an `AppError`. The detail view derives a single
+  The optional `signal` (STY-002; a web-platform type, not a framework one) lets
+  TanStack Query cancel superseded requests; on abort an implementation rejects with
+  the signal's reason, otherwise every failure is an `AppError`. The detail view derives a single
   roadmap from the list (TanStack Query `select`) — we do not add `getRoadmap` until a
   real need exists.
 - `domain/roadmap/testing/roadmap-repository-contract.ts`:
@@ -126,4 +126,5 @@ the contract's place for every Sheets-era rule stand.
 
 - Swapping data sources is a one-line change in the composition root.
 - Google types never escape `infrastructure/`. ESLint import restrictions enforce the
-  direction where practical (`no-restricted-imports` per layer).
+  direction where practical (`no-restricted-imports` per layer, including `lib/`,
+  `components/` and `i18n/`, STY-009).

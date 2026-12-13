@@ -1,7 +1,8 @@
 # ADR-013: Product families and categories are defined once, in their own tabs, and copied to each roadmap's row
 
-- Status: Accepted (owner, 2026-11-12); amends ADR-009 and ADR-012
-- Date: 2026-11-12 (last amended STY-040)
+- Status: Accepted (owner, 2026-11-12, EPC-006 grilling round 4 Q1); amends ADR-009 and
+  ADR-012
+- Date: 2026-11-12 (last amended 2026-11-14, STY-040)
 
 ## Context
 

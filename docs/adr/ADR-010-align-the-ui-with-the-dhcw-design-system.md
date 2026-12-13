@@ -1,8 +1,8 @@
 # ADR-010: Align the UI with the DHCW design system by porting its tokens
 
-- Status: Accepted (owner, 2026-11-10); partly supersedes ADR-005 (_Visual direction_
-  only)
-- Date: 2026-11-10 (last amended STY-065)
+- Status: Accepted (owner, 2026-11-10, analysis decisions 1–7); partly supersedes
+  ADR-005 (_Visual direction_ only)
+- Date: 2026-11-10 (last amended 2026-11-18, STY-065)
 
 ## Context
 

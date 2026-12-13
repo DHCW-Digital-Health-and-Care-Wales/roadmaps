@@ -1,7 +1,7 @@
 # ADR-016: One pnpm workspace holds the editor, the public site and the API
 
-- Status: Accepted (owner, 2026-11-21)
-- Date: 2026-11-21 (last amended STY-158)
+- Status: Accepted (owner, 2026-11-21, EPC-022 monorepo grilling)
+- Date: 2026-11-21 (last amended 2026-12-08, STY-158)
 
 ## Binding rules
 

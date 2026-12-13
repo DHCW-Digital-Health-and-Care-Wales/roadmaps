@@ -1,7 +1,7 @@
 # ADR-018: People sign in through the API and hold a server-side session
 
-- Status: Accepted (owner, 2026-11-21); supersedes ADR-003 for the API data source
-  (ADR-003 stands for the Sheets adapter until switch-over)
+- Status: Accepted (owner, 2026-11-21, identity and authorisation grilling); supersedes
+  ADR-003 for the API data source (ADR-003 stands for Sheets until switch-over)
 - Date: 2026-11-21 (last amended 2026-12-11, STY-112)
 
 ## Binding rules

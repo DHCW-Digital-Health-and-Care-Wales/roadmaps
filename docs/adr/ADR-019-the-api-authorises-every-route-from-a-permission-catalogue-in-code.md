@@ -1,6 +1,6 @@
 # ADR-019: The API authorises every route by a declared policy, from a permission catalogue in code and three shipped roles
 
-- Status: Accepted (owner, 2026-11-21)
+- Status: Accepted (owner, 2026-11-21, identity and authorisation grilling)
 - Date: 2026-11-21 (last amended 2026-12-11, STY-111 / STY-167)
 
 ## Binding rules

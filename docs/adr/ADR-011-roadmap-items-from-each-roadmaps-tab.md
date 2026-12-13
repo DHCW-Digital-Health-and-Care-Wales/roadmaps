@@ -1,7 +1,8 @@
 # ADR-011: A roadmap's items come from the tab its index row names, read by header
 
-- Status: Accepted (owner, 2026-11-10); amends ADR-002 and extends ADR-009
-- Date: 2026-11-10 (last amended STY-151)
+- Status: Accepted (owner, 2026-11-10, analysis decisions 1–4 and grilling rounds 1–2);
+  amends ADR-002 and extends ADR-009
+- Date: 2026-11-10 (last amended 2026-12-06, STY-151)
 
 ## Binding rules
 

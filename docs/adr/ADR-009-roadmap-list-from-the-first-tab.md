@@ -1,8 +1,8 @@
 # ADR-009: The roadmap list comes from the first tab of the connected spreadsheet
 
-- Status: Accepted (owner, 2026-11-10); partly supersedes ADR-002 (`Roadmap` shape and
-  adapter mapping)
-- Date: 2026-11-10 (last amended STY-040)
+- Status: Accepted (owner, 2026-11-10, grilling rounds 1–3); partly supersedes ADR-002
+  (`Roadmap` shape and adapter mapping)
+- Date: 2026-11-10 (last amended 2026-11-14, STY-040)
 
 ## Binding rules
 

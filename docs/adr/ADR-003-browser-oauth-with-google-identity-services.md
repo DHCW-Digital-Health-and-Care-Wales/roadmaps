@@ -2,7 +2,7 @@
 
 - Status: Superseded by ADR-018 for the API data source; stands for the Sheets adapter
   until the deployed editor switches to the API (owner, 2026-11-21)
-- Date: 2026-11-10 (last amended STY-107)
+- Date: 2026-11-10 (last amended 2026-11-29, STY-107)
 
 ## Context
 

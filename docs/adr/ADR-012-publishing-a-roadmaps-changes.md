@@ -1,6 +1,7 @@
 # ADR-012: A roadmap's pending edits are published together, by item ID, and refused on a conflict
 
-- Status: Accepted (owner, 2026-11-11); amends ADR-002 and ADR-011, extends ADR-009
+- Status: Accepted (owner, 2026-11-11, Editing epic grilling rounds 1–3); amends ADR-002
+  and ADR-011, extends ADR-009
 - Date: 2026-11-11 (last amended 2026-12-01, CHO-005)
 
 ## Binding rules

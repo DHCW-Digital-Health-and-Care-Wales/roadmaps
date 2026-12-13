@@ -1,6 +1,6 @@
 # ADR-017: The API is synchronous FastAPI on Python 3.15, over SQLAlchemy and psycopg 3
 
-- Status: Accepted (owner, 2026-11-21)
+- Status: Accepted (owner, 2026-11-21, EPC-022 monorepo grilling)
 - Date: 2026-11-21 (last amended 2026-12-10, STY-166)
 
 ## Binding rules
@@ -73,7 +73,8 @@ receives with `zod/mini`, and chooses copy from `AppError.kind` (ADR-002, ADR-00
 
 ### Runtime and project
 
-- **Python 3.15 and FastAPI**, one uv project in `apps/api`.
+- **Python 3.15 and FastAPI** (Python 3.15 and PostgreSQL 18 fixed by the owner on
+  2026-11-20, ADR-015), one uv project in `apps/api`.
 - **psycopg 3 under synchronous SQLAlchemy 2.1:** routes are plain `def`, run in
   FastAPI's thread pool. Models are typed `Mapped[]`; queries are `select()`
   statements.

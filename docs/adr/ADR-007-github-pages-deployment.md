@@ -1,7 +1,7 @@
 # ADR-007: Static deployment to GitHub Pages
 
 - Status: Accepted
-- Date: 2026-11-10 (last amended CHO-072)
+- Date: 2026-11-10 (last amended 2026-12-07, CHO-072)
 
 ## Binding rules
 

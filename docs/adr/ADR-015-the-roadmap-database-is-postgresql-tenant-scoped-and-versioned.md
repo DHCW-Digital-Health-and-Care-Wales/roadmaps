@@ -1,6 +1,6 @@
 # ADR-015: The roadmap database is PostgreSQL 18, scoped by tenant and keeping every version
 
-- Status: Accepted (owner, 2026-11-20)
+- Status: Accepted (owner, 2026-11-20, three reviews and grilling rounds 1–7)
 - Date: 2026-11-20 (last amended 2026-12-10, STY-166)
 
 ## Binding rules
@@ -79,7 +79,8 @@ authorisation in theirs; this one binds the database, whatever writes to it.
 
 ### Engine
 
-- **Cloud SQL for PostgreSQL 18, in `europe-west2` (London).** AlloyDB is rejected as
+- **Cloud SQL for PostgreSQL 18, in `europe-west2` (London)** (owner direction,
+  2026-11-20; technical detail settled during EPC-022). AlloyDB is rejected as
   cost and capability this scale does not use. Use core features; extensions only as
   Cloud SQL supports them and a stated rule needs them (`pgaudit` is optional).
 - PostgreSQL 18's `uuidv7()` generates keys. Its temporal constraints are not relied on:

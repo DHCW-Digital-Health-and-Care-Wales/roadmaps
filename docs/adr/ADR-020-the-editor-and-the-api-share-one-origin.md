@@ -1,7 +1,7 @@
 # ADR-020: The editor and the API share one origin, behind edge rate limits and strict response headers; the public read has its own host
 
-- Status: Accepted (owner, 2026-11-21)
-- Date: 2026-11-21 (last amended STY-110)
+- Status: Accepted (owner, 2026-11-21, identity and authorisation grilling)
+- Date: 2026-11-21 (last amended 2026-12-10, STY-110)
 
 ## Binding rules
 

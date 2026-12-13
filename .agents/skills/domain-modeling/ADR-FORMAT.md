@@ -41,11 +41,13 @@ Status is one of **Proposed**, **Accepted** or **Superseded by ADR-XXX**.
 - **Amend in place** when a later story refines a decision without reversing
   it: append a `### {record ID} amendments` subsection at the end of `## Decision`
   naming what changed, and update the `Date` line to
-  `(last amended YYYY-MM-DD, {record ID})` (no summary in the header). Say which
-  parts of the original still stand when it is not obvious. In
-  the same change, update `## Binding rules` and its `_Synced through: …_`
-  watermark (adding the block if an Accepted ADR passes 150 lines). An
-  amendment that overturns the decision is a successor ADR, not an amendment.
+  `(last amended YYYY-MM-DD, {record ID})` (use `{ID1} / {ID2}` for joint records,
+  or `(last amended YYYY-MM-DD)` when no record ID exists; no amendment prose in
+  the header). Say which parts of the original still stand when it is not
+  obvious. In the same change, update `## Binding rules` and its
+  `_Synced through: …_` watermark (adding the block if an Accepted ADR passes
+  150 lines). An amendment that overturns the decision is a successor ADR, not an
+  amendment.
 - Fix a typo, a broken link or a stale path in place without ceremony.
 - Do not record values the code or a script already states (versions, option
   lists); name the module, test or lint rule that enforces the decision
@@ -90,8 +92,7 @@ that must now change.}
 ```
 
 Keep `Status` and `Date` metadata concise (`<=60` words combined; no amendment
-prose in the header): `- Date: 2026-11-10 (last amended YYYY-MM-DD, {record ID})`;
-a successor's Context links back to the superseded ADR.
+prose in the header). A successor's Context links back to the superseded ADR.
 
 ## When to offer an ADR
 

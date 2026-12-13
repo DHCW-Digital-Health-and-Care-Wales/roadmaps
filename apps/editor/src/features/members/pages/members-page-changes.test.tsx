@@ -343,11 +343,11 @@ it("moves focus to the notice after the person demotes themselves, with the Admi
   expect(main().queryByRole("button", { name: /^Manage/ })).toBeNull()
 })
 
-it("reads the member's current role in an open panel when another Admin changes it", async () => {
+it("resets the role chosen in an open panel, saying so, when another Admin changes the member's role (STY-169 D7)", async () => {
   const { user, queryClient } = await setup()
   const panel = await openManage(user, "Carys Evans")
   await user.click(panel.getByRole("radio", { name: /^Viewer/ }))
-  expect(panel.queryByText(/Pending invitations they sent/)).toBeNull()
+  expect(panel.getByRole("button", { name: "Save changes" })).toBeEnabled()
 
   act(() => {
     queryClient.setQueryData<Member[]>(membersKeysFor("dhcw").list(), [
@@ -356,8 +356,16 @@ it("reads the member's current role in an open panel when another Admin changes 
     ])
   })
 
-  expect(await panel.findByText(/Pending invitations they sent/)).toBeVisible()
-  expect(panel.getByRole("radio", { name: /^Viewer/ })).toBeChecked()
+  expect(
+    await panel.findByText(
+      "Carys Evans's role changed to Admin while this was open. Check your changes before saving.",
+    ),
+  ).toBeVisible()
+  expect(panel.getByRole("radio", { name: /^Admin/ })).toBeChecked()
+  expect(panel.getByRole("button", { name: "Save changes" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  )
 })
 
 it("hides a member's emails in Manage member and closes Revoke once the session expires (STY-178)", async () => {

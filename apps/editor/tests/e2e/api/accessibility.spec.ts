@@ -55,7 +55,7 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme)
     })
 
-    test("the members page, with their management details and assigned roadmaps, to an Admin (STY-178, STY-182)", async ({
+    test("the members page, with their management details, assigned roadmaps and the cue to assign a lead some, to an Admin (STY-178, STY-182, STY-169)", async ({
       page,
       api,
     }) => {

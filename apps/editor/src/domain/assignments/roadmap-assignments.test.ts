@@ -4,8 +4,10 @@ import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 
 import {
   leadsForRoadmap,
+  locationsForPerson,
   roadmapsForPerson,
   type RoadmapAssignments,
+  withLeadWrites,
 } from "./roadmap-assignments"
 
 const CARYS = { personId: "p-carys", displayName: "Carys Evans" }
@@ -52,6 +54,16 @@ describe("leadsForRoadmap (STY-180 S1)", () => {
   })
 })
 
+describe("locationsForPerson (STY-169 D3, D7)", () => {
+  it("gives where each roadmap a person leads is kept, unlisted ones included", () => {
+    expect([...locationsForPerson(DATA, CARYS.personId)].sort()).toEqual([
+      "uuid-app",
+      "uuid-retired",
+    ])
+    expect(locationsForPerson(DATA, "p-nobody").size).toBe(0)
+  })
+})
+
 describe("roadmapsForPerson (STY-169's join)", () => {
   it("gives the listed roadmaps a person leads, in the list's order", () => {
     expect(
@@ -65,5 +77,24 @@ describe("roadmapsForPerson (STY-169's join)", () => {
 
   it("gives none for a person who leads nothing", () => {
     expect(roadmapsForPerson(DATA, [APP, RESULTS], "p-nobody")).toEqual([])
+  })
+})
+
+describe("withLeadWrites (STY-169 D7)", () => {
+  it("adds the confirmed assignments and ends the confirmed unassignments, leaving others' alone", () => {
+    const written = withLeadWrites(DATA, RHYS, [NOTES, APP], [RESULTS])
+    expect(written.assignments).toEqual([
+      { roadmapLocation: "uuid-app", ...CARYS },
+      { roadmapLocation: "uuid-app", ...RHYS },
+      { roadmapLocation: "uuid-retired", ...CARYS },
+      { roadmapLocation: "uuid-notes", ...RHYS },
+    ])
+    expect(written.assignableMembers).toBe(DATA.assignableMembers)
+  })
+
+  it("gives the same assignments when nothing was written", () => {
+    expect(withLeadWrites(DATA, CARYS, [], []).assignments).toEqual(
+      DATA.assignments,
+    )
   })
 })

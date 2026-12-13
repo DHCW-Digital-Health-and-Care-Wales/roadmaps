@@ -1,4 +1,5 @@
 import {
+  locationsForPerson,
   roadmapsForPerson,
   type RoadmapAssignments,
 } from "@/domain/assignments/roadmap-assignments"
@@ -54,9 +55,7 @@ export function assignedRoadmapsOf(
       ? { kind: "readOnly" }
       : { kind: "unknown", why: "failed" }
   }
-  const assigned = assignments.assignments.filter(
-    ({ personId }) => personId === member.personId,
-  ).length
+  const assigned = locationsForPerson(assignments, member.personId).size
   if (assigned === 0) {
     const { assignableMembers } = assignments
     const mayLead =

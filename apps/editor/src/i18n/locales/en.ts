@@ -622,8 +622,80 @@ export const en = {
           "Pending invitations they sent will be revoked straight away.",
         revokesInvitationsSelf:
           "Pending invitations you sent will be revoked, and you'll no longer be able to manage members.",
+        /** In place of `endsAssignments`, once the assignments are read (STY-169 D3). */
+        endsCount_one:
+          "{{name}}'s {{count, number}} active roadmap assignment will be removed straight away.",
+        endsCount_other:
+          "{{name}}'s {{count, number}} active roadmap assignments will be removed straight away.",
+        endsCountSelf_one:
+          "Your {{count, number}} active roadmap assignment will be removed straight away.",
+        endsCountSelf_other:
+          "Your {{count, number}} active roadmap assignments will be removed straight away.",
+      },
+      /** Another Admin changed the member's role while the panel was open (STY-169 D7). */
+      roleChangedMeanwhile:
+        "{{name}}'s role changed to {{role}} while this was open. Check your changes before saving.",
+      /** The roadmaps the member leads (STY-169 D9, D10, 1B2, 1B4, 1B5). */
+      roadmaps: {
+        heading: "Assigned roadmaps ({{selected, number}} selected)",
+        hint: "Choose which roadmaps {{name}} can edit and publish.",
+        hintSelf: "Choose which roadmaps you can edit and publish.",
+        count_one: "{{count, number}} active roadmap",
+        count_other: "{{count, number}} active roadmaps",
+        filter: "Filter roadmaps",
+        /** Read out while a filter narrows the list. */
+        showing: "Showing {{shown, number}} of {{total, number}} roadmaps",
+        noMatch: "No roadmaps match “{{query}}”",
+        clearFilter: "Clear filter",
+        none: "There are no roadmaps to assign yet.",
+        /** In place of the checklist, by the role chosen. */
+        admin:
+          "Admins can edit and publish every roadmap without being assigned.",
+        viewer:
+          "Viewers have read-only access to all roadmaps. Change {{name}}'s role to Product lead to assign specific roadmaps.",
+        viewerSelf: "Viewers have read-only access to all roadmaps.",
+        other: "Members with this role can't be assigned roadmaps.",
+        selfDemotion:
+          "Once you change your role, another admin will need to assign your roadmaps.",
+      },
+      /** An assignment write that stopped Save changes, and what saved before it (D7). */
+      assignments: {
+        title: "Not all changes were saved",
+        failedAssign: "We couldn't assign <roadmap />. Try again.",
+        failedUnassign: "We couldn't unassign <roadmap />. Try again.",
+        unconfirmed:
+          "We couldn't confirm the change to <roadmap />. Check the roadmaps below before trying again.",
+        notEligible:
+          "{{name}} can no longer be assigned roadmaps. Check their role before trying again.",
+        notFound:
+          "<roadmap /> is no longer available. The roadmaps below are up to date.",
+        forbidden:
+          "You can no longer assign roadmaps. Ask another admin if you need to.",
+        assigned: "Assigned: <roadmaps />.",
+        unassigned: "Unassigned: <roadmaps />.",
+      },
+      /** Before saving a direct unassignment (STY-169 D6, 1B6, 3B2). */
+      unassign: {
+        title_one: "Unassign {{name}} from <title />?",
+        title_other: "Unassign {{name}} from {{count, number}} roadmaps?",
+        description_one:
+          "They'll lose edit access to this roadmap straight away, and any unpublished changes they have on it can no longer be published.",
+        description_other:
+          "They'll lose edit access to these roadmaps straight away, and any unpublished changes they have on them can no longer be published.",
+        /** After the first three roadmaps listed. */
+        others_one: "and {{count, number}} other",
+        others_other: "and {{count, number}} others",
+        /** `count` roadmaps would be left with no lead; `<title />` names the one. */
+        lastLead_one:
+          "<title /> will have no assigned product leads — only admins will be able to edit it until a lead is assigned.",
+        lastLead_other:
+          "{{count, number}} of these roadmaps will have no assigned product leads — only admins will be able to edit them until a lead is assigned.",
+        confirm: "Unassign and save",
       },
       failed: "We couldn't change the role. Try again.",
+      /** A role change no answer confirmed held back the roadmaps chosen (STY-169 D7). */
+      unconfirmed:
+        "We couldn't confirm the role change, so no roadmaps were assigned or unassigned. Check the role below before trying again.",
       roleMissing: "That role is no longer available. Choose another role.",
       interrupted:
         "Your session ended before we could save the change. Try again.",
@@ -667,6 +739,13 @@ export const en = {
       invitationGone: "The invitation for {{email}} has already gone.",
       roleChanged: "{{name}} is now {{role}}.",
       roleChangedSelf: "Your role is now {{role}}.",
+      /** A save of `Manage member` that assigned or unassigned roadmaps (STY-169 D7). */
+      assignmentsSaved: "Saved {{name}}'s roadmap assignments.",
+      assignmentsSavedSelf: "Saved your roadmap assignments.",
+      assignmentsSavedRole:
+        "{{name}} is now {{role}}, and their roadmap assignments are saved.",
+      assignmentsSavedRoleSelf:
+        "Your role is now {{role}}, and your roadmap assignments are saved.",
       /** A change to the person's own role that the session couldn't confirm (D8). */
       roleUnconfirmed:
         "We couldn't confirm your role change. Refresh the page to continue.",

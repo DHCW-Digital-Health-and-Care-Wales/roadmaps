@@ -1,9 +1,10 @@
 # STY-169: Assign roadmaps from Manage member
 
-- **Status**: Proposed
+- **Status**: Done — Admins spot a Product Lead leading no roadmap, and assign and
+  unassign their roadmaps from Manage member, with a role change in the same save
 - **Type**: Feature
 - **Area**: Features/UI + i18n (en + cy) + E2E
-- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
+- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../../EPC-027-editor-roadmap-editing-on-the-api/README.md)
 - **Depends on**: STY-182 (hard), `members-and-assignments-ux-analysis` (hard, settled)
 - **Binding ADRs**: ADR-002, ADR-006, ADR-008, ADR-010, ADR-019 §What members and
   assigned leads may do
@@ -54,7 +55,7 @@ violations and complete English/Welsh copy
   top of `STY-113` and `STY-168` so neither the Members page nor the assignments port is
   built twice.
 - **D2** (owner, 2026-12-10, Prototype 2
-  [members-and-assignments-ux-analysis](../../analysis/members-and-assignments-ux-analysis.md)
+  [members-and-assignments-ux-analysis](../../../analysis/members-and-assignments-ux-analysis.md)
   Journey 1 grilling; settles Q1 and Q2): keep `STY-169` as its own follow-on story after
   `STY-113` and `STY-168`, implementing **Design `1B`** (`1B1`–`1B7`) — plain roadmap
   links in the `Assigned roadmaps` column with no `Not published` tags, inline `"Show all
@@ -273,3 +274,84 @@ member` checklist + filter + unassign `AlertDialog`) and the Welsh 375px phone r
   (`STY-168`).
 - "Assigned to you" indicator/filter on `RoadmapsPage` and assigned roadmaps on
   `AccountPage` (`STY-170`, follow-on `Placeholder`).
+
+## Delivery
+
+### Departures
+
+- **The draft's toggles are keyed by `itemsLocation`** (D7, agent, routine): the
+  assignments read names each roadmap by the address its items are kept under, and
+  `Roadmap.id` is its slug, so the intent map is `Map<itemsLocation, boolean>`.
+- **A session that ends mid-save** (D7, agent): a `401` keeps the panel open with
+  `STY-113`'s "Your session ended before we could save the change" alert, as a role
+  change's `401` does, and the reconnect dialog opens on the next session action, as it
+  does everywhere else, rather than straight away. Members, assignments and the
+  roadmaps list are read again, so a retry after signing in sends only what is left.
+- **A roadmap write refused as `not-found`** (D7, agent): when the member is no longer
+  listed, the panel closes with `STY-113`'s "already gone" notice; when the roadmap is
+  gone, the panel stays open naming it, over the assignments read again.
+- **The success notice** (D7, agent): a save that assigns or unassigns says "Saved
+  {name}'s roadmap assignments.", or "{name} is now {role}, and their roadmap assignments
+  are saved." with a role change; a save that changes only the role keeps `STY-113`'s
+  notice.
+- **The cue's accent** (D8, agent, routine): `border-l-4 border-l-status-info-border`,
+  so only the left edge takes the colour, on the row's header cell and on the phone's
+  card.
+- **The checklist's axe scans** (D12, agent): the open checklist, its filter (no match
+  included) and the Unassign question are scanned in both themes in
+  `apps/editor/tests/e2e/api/members.spec.ts`, beside the Manage panel's other scans, as
+  `apps/editor/tests/e2e/AGENTS.md` has a spec extend the one that owns its dialog.
+  `accessibility.spec.ts` scans the cue on the Admin's page in both themes.
+- **FakeApi** gained nothing: `moreRoadmaps(8)` gives the filter, and the panel's
+  writes are opened and left there.
+
+### Contract for dependents
+
+- `useMemberWrite`'s `MemberChange` kind `"role"` is now `"access"`
+  (`{ member, role, from, assign, unassign }`): a role `PATCH` when `role` is given, then
+  the assignment writes in title order, assigns first (`features/members/assignment-writes.ts`).
+  Its problems add `"unconfirmed"` (a role change no answer confirmed held back the
+  assignment writes) and `AssignmentsProblem` (what saved, the write that failed and
+  why), each settling only once the lists it may have changed are read again, with what
+  the answers confirmed (the role, each assignment written) held in the cached lists as each lands, so a read that fails never resends a write; its notices add `assignmentsSaved`.
+- `locationsForPerson(data, personId)` (`domain/assignments/roadmap-assignments.ts`)
+  gives where each roadmap a person leads is kept, unlisted roadmaps included; the cell,
+  the warning's count and the checklist's baseline all read it. `withLeadWrites(data,
+lead, assigned, unassigned)` gives the assignments once those writes landed.
+- `features/members/assignment-draft.ts` (pure): `isSelected`, `toggleRoadmap`,
+  `assignmentChanges`, `selectedCount`, `leftWithoutLeads` and `roadmapAccess`, which
+  says from the chosen role, or from `assignableMembers` without the roles read, whether
+  the panel shows the checklist or which note.
+- `useMemberRoadmaps` also returns `assignments`, `roadmaps`, `loading` and
+  `managesAssignments` (`assignments:manage`, unless the assignments read disagrees, when
+  the session is checked once per answer). `useMemberChanges` and `ManageMemberPanel`
+  take it as `memberRoadmaps`; `MemberList` shows the cue with `cuesUnassigned`.
+- Catalogue keys: `members.manage.roadmaps.*`, `members.manage.assignments.*`,
+  `members.manage.unassign.*`, `members.manage.warnings.endsCount*`,
+  `members.manage.roleChangedMeanwhile`, `members.manage.unconfirmed` and
+  `members.notice.assignmentsSaved*`; `members.manage.warnings.endsAssignments*` stays
+  for an unread count.
+- Accessible names for E2E: the region `Assigned roadmaps ({n} selected)`, the searchbox
+  `Filter roadmaps`, each checkbox by its roadmap's title, the alertdialog `Unassign
+{name} from {title}?` (or `from {n} roadmaps?`) and its button `Unassign and save`.
+  `full-stack/fixtures/invite.ts`'s `createInvitationLink` invites from the Members page.
+- The editor writes nothing new: assignments go through the API's existing `PUT` and
+  `DELETE …/roadmaps/{roadmapId}/assignments/{personId}` routes, and what the public site
+  reads is unchanged.
+
+### Scenario evidence
+
+The tests came first: `assignment-draft.test.ts` was red on the missing module, the
+hook's access tests red before `useMemberWrite` sent assignment writes, and breaking
+`useMemberRoadmaps`' disagreement check turned its session test red. Each review fix's
+test turned red with that fix undone.
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S2       | `apps/editor/src/features/members/assignment-draft.test.ts` (toggles over a baseline, changes in title order, listed roadmaps only, counts, roadmaps left with no lead, the checklist or note by role and self-demotion)                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| S2       | `apps/editor/src/features/members/use-member-write-assignments.test.tsx` (role first, assigns then unassigns, no writes for a role without `roadmaps:edit`, fail-fast with what saved, `not-eligible` against `forbidden`/`not-found` checking the session, a member gone, `401`, let go between writes, each answer held as it lands so a later read still stands)                                                                                                                                                                                                                                                                                                     |
+| S2       | `apps/editor/src/features/members/pages/members-page-assignments.test.tsx` (the cue to an Admin only; assign, notice and focus back on Manage; read again on open; the Unassign question, its titles and "and N others", Cancel to Save, closing when a read leaves nothing to unassign; promote and assign in one save; a partial failure holding Save until the read lands, then retrying only what is left, even when that read fails; a saved role and its ticks kept when the members read after it fails; an unconfirmed role change keeping the panel and its ticks; a saved role changed back meanwhile never sent again; focus on the notice when unconfirmed) |
+| S2       | `apps/editor/tests/e2e/full-stack/members-assignments.spec.ts` (a new Product Lead is cued, assigned, edits and saves, is unassigned and reads view only; a Viewer promoted with a roadmap in one save, then demoted, the exact count warned)                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| S3       | `members-page-assignments.test.tsx` (the filter from exactly eight and none at seven, hidden selections counted, no match announced; no roadmaps; exact count, none when zero; self-demotion, and a self Viewer note; a role that may lead none; loading holds Save; a failed read with the role still saving, and a later failed read over the kept checklist; fail-closed gating; `401`; every way out blocked while saving; Welsh copy and `lang="en"`)                                                                                                                                                                                                              |
+| S3       | `apps/editor/src/features/members/pages/members-page-changes.test.tsx` (a role changed meanwhile resets the draft with its notice) and `use-member-roadmaps.test.tsx` (the session checked once per disagreeing answer)                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| S3       | `apps/editor/tests/e2e/api/members.spec.ts` (light and dark axe of the checklist, its filter and the Unassign question; Welsh at 375px with a long title, no sideways scroll) and `apps/editor/tests/e2e/api/accessibility.spec.ts` (the Admin's cue in both themes)                                                                                                                                                                                                                                                                                                                                                                                                    |

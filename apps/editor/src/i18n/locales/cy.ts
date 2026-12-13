@@ -586,8 +586,122 @@ export const cy = {
           "Bydd y gwahoddiadau yn aros a anfonon nhw'n cael eu dirymu ar unwaith.",
         revokesInvitationsSelf:
           "Bydd y gwahoddiadau yn aros a anfonoch chi'n cael eu dirymu, a fyddwch chi ddim yn gallu rheoli aelodau mwyach.",
+        endsCount_zero:
+          "Bydd {{count, number}} neilltuad map trywydd gweithredol {{name}} yn dod i ben ar unwaith.",
+        endsCount_one:
+          "Bydd {{count, number}} neilltuad map trywydd gweithredol {{name}} yn dod i ben ar unwaith.",
+        endsCount_two:
+          "Bydd {{count, number}} neilltuad map trywydd gweithredol {{name}} yn dod i ben ar unwaith.",
+        endsCount_few:
+          "Bydd {{count, number}} neilltuad map trywydd gweithredol {{name}} yn dod i ben ar unwaith.",
+        endsCount_many:
+          "Bydd {{count, number}} neilltuad map trywydd gweithredol {{name}} yn dod i ben ar unwaith.",
+        endsCount_other:
+          "Bydd {{count, number}} neilltuad map trywydd gweithredol {{name}} yn dod i ben ar unwaith.",
+        endsCountSelf_zero:
+          "Bydd eich {{count, number}} neilltuad map trywydd gweithredol yn dod i ben ar unwaith.",
+        endsCountSelf_one:
+          "Bydd eich {{count, number}} neilltuad map trywydd gweithredol yn dod i ben ar unwaith.",
+        endsCountSelf_two:
+          "Bydd eich {{count, number}} neilltuad map trywydd gweithredol yn dod i ben ar unwaith.",
+        endsCountSelf_few:
+          "Bydd eich {{count, number}} neilltuad map trywydd gweithredol yn dod i ben ar unwaith.",
+        endsCountSelf_many:
+          "Bydd eich {{count, number}} neilltuad map trywydd gweithredol yn dod i ben ar unwaith.",
+        endsCountSelf_other:
+          "Bydd eich {{count, number}} neilltuad map trywydd gweithredol yn dod i ben ar unwaith.",
+      },
+      roleChangedMeanwhile:
+        "Newidiodd rôl {{name}} i {{role}} tra oedd hwn ar agor. Gwiriwch eich newidiadau cyn cadw.",
+      roadmaps: {
+        heading:
+          "Mapiau trywydd a neilltuwyd ({{selected, number}} wedi'u dewis)",
+        hint: "Dewiswch pa fapiau trywydd y gall {{name}} eu golygu a'u cyhoeddi.",
+        hintSelf:
+          "Dewiswch pa fapiau trywydd y gallwch chi eu golygu a'u cyhoeddi.",
+        count_zero: "Dim mapiau trywydd gweithredol",
+        count_one: "{{count, number}} map trywydd gweithredol",
+        count_two: "{{count, number}} fap trywydd gweithredol",
+        count_few: "{{count, number}} map trywydd gweithredol",
+        count_many: "{{count, number}} map trywydd gweithredol",
+        count_other: "{{count, number}} o fapiau trywydd gweithredol",
+        filter: "Hidlo mapiau trywydd",
+        showing: "Yn dangos {{shown, number}} o {{total, number}} map trywydd",
+        noMatch: "Does dim mapiau trywydd yn cyfateb i “{{query}}”",
+        clearFilter: "Clirio'r hidlydd",
+        none: "Does dim mapiau trywydd i'w neilltuo eto.",
+        admin:
+          "Gall gweinyddwyr olygu a chyhoeddi pob map trywydd heb gael eu neilltuo.",
+        viewer:
+          "Mae gan wylwyr fynediad darllen yn unig i bob map trywydd. Newidiwch rôl {{name}} i Arweinydd cynnyrch i neilltuo mapiau trywydd penodol.",
+        viewerSelf:
+          "Mae gan wylwyr fynediad darllen yn unig i bob map trywydd.",
+        other:
+          "All aelodau sydd â'r rôl hon ddim cael eu neilltuo i fapiau trywydd.",
+        selfDemotion:
+          "Ar ôl i chi newid eich rôl, bydd angen i weinyddwr arall neilltuo eich mapiau trywydd.",
+      },
+      assignments: {
+        title: "Chafodd ddim pob newid ei gadw",
+        failedAssign:
+          "Doedd dim modd neilltuo <roadmap />. Rhowch gynnig arall arni.",
+        failedUnassign:
+          "Doedd dim modd dad-neilltuo <roadmap />. Rhowch gynnig arall arni.",
+        unconfirmed:
+          "Doedd dim modd cadarnhau'r newid i <roadmap />. Gwiriwch y mapiau trywydd isod cyn rhoi cynnig arall arni.",
+        notEligible:
+          "Does dim modd neilltuo mapiau trywydd i {{name}} mwyach. Gwiriwch eu rôl cyn rhoi cynnig arall arni.",
+        notFound:
+          "Dydy <roadmap /> ddim ar gael mwyach. Mae'r mapiau trywydd isod yn gyfredol.",
+        forbidden:
+          "Allwch chi ddim neilltuo mapiau trywydd mwyach. Gofynnwch i weinyddwr arall os oes angen.",
+        assigned: "Wedi neilltuo: <roadmaps />.",
+        unassigned: "Wedi dad-neilltuo: <roadmaps />.",
+      },
+      unassign: {
+        title_zero: "Dad-neilltuo {{name}} o {{count, number}} map trywydd?",
+        title_one: "Dad-neilltuo {{name}} o <title />?",
+        title_two: "Dad-neilltuo {{name}} o {{count, number}} fap trywydd?",
+        title_few: "Dad-neilltuo {{name}} o {{count, number}} map trywydd?",
+        title_many: "Dad-neilltuo {{name}} o {{count, number}} map trywydd?",
+        title_other:
+          "Dad-neilltuo {{name}} o {{count, number}} o fapiau trywydd?",
+        description_zero:
+          "Byddan nhw'n colli mynediad golygu i'r mapiau trywydd hyn ar unwaith, a fydd dim modd cyhoeddi unrhyw newidiadau heb eu cyhoeddi sydd ganddyn nhw arnyn nhw.",
+        description_one:
+          "Byddan nhw'n colli mynediad golygu i'r map trywydd hwn ar unwaith, a fydd dim modd cyhoeddi unrhyw newidiadau heb eu cyhoeddi sydd ganddyn nhw arno.",
+        description_two:
+          "Byddan nhw'n colli mynediad golygu i'r mapiau trywydd hyn ar unwaith, a fydd dim modd cyhoeddi unrhyw newidiadau heb eu cyhoeddi sydd ganddyn nhw arnyn nhw.",
+        description_few:
+          "Byddan nhw'n colli mynediad golygu i'r mapiau trywydd hyn ar unwaith, a fydd dim modd cyhoeddi unrhyw newidiadau heb eu cyhoeddi sydd ganddyn nhw arnyn nhw.",
+        description_many:
+          "Byddan nhw'n colli mynediad golygu i'r mapiau trywydd hyn ar unwaith, a fydd dim modd cyhoeddi unrhyw newidiadau heb eu cyhoeddi sydd ganddyn nhw arnyn nhw.",
+        description_other:
+          "Byddan nhw'n colli mynediad golygu i'r mapiau trywydd hyn ar unwaith, a fydd dim modd cyhoeddi unrhyw newidiadau heb eu cyhoeddi sydd ganddyn nhw arnyn nhw.",
+        others_zero: "a {{count, number}} arall",
+        others_one: "ac un arall",
+        others_two: "a {{count, number}} arall",
+        others_few: "a {{count, number}} arall",
+        others_many: "a {{count, number}} arall",
+        others_other: "a {{count, number}} arall",
+        lastLead_zero:
+          "Fydd dim arweinwyr cynnyrch wedi'u neilltuo i {{count, number}} o'r mapiau trywydd hyn — dim ond gweinyddwyr fydd yn gallu eu golygu nes bod arweinydd wedi'i neilltuo.",
+        lastLead_one:
+          "Fydd dim arweinwyr cynnyrch wedi'u neilltuo i <title /> — dim ond gweinyddwyr fydd yn gallu ei olygu nes bod arweinydd wedi'i neilltuo.",
+        lastLead_two:
+          "Fydd dim arweinwyr cynnyrch wedi'u neilltuo i {{count, number}} o'r mapiau trywydd hyn — dim ond gweinyddwyr fydd yn gallu eu golygu nes bod arweinydd wedi'i neilltuo.",
+        lastLead_few:
+          "Fydd dim arweinwyr cynnyrch wedi'u neilltuo i {{count, number}} o'r mapiau trywydd hyn — dim ond gweinyddwyr fydd yn gallu eu golygu nes bod arweinydd wedi'i neilltuo.",
+        lastLead_many:
+          "Fydd dim arweinwyr cynnyrch wedi'u neilltuo i {{count, number}} o'r mapiau trywydd hyn — dim ond gweinyddwyr fydd yn gallu eu golygu nes bod arweinydd wedi'i neilltuo.",
+        lastLead_other:
+          "Fydd dim arweinwyr cynnyrch wedi'u neilltuo i {{count, number}} o'r mapiau trywydd hyn — dim ond gweinyddwyr fydd yn gallu eu golygu nes bod arweinydd wedi'i neilltuo.",
+        confirm: "Dad-neilltuo a chadw",
       },
       failed: "Doedd dim modd newid y rôl. Rhowch gynnig arall arni.",
+      /** A role change no answer confirmed held back the roadmaps chosen (STY-169 D7). */
+      unconfirmed:
+        "Doedd dim modd cadarnhau'r newid i'r rôl, felly chafodd dim mapiau trywydd eu neilltuo na'u dad-neilltuo. Gwiriwch y rôl isod cyn rhoi cynnig arall arni.",
       roleMissing: "Dydy'r rôl honno ddim ar gael bellach. Dewiswch rôl arall.",
       interrupted:
         "Daeth eich sesiwn i ben cyn i ni allu cadw'r newid. Rhowch gynnig arall arni.",
@@ -636,6 +750,12 @@ export const cy = {
       invitationGone: "Mae'r gwahoddiad i {{email}} eisoes wedi mynd.",
       roleChanged: "{{role}} yw {{name}} nawr.",
       roleChangedSelf: "{{role}} yw eich rôl nawr.",
+      assignmentsSaved: "Wedi cadw neilltuadau mapiau trywydd {{name}}.",
+      assignmentsSavedSelf: "Wedi cadw eich neilltuadau mapiau trywydd.",
+      assignmentsSavedRole:
+        "{{role}} yw {{name}} nawr, ac mae eu neilltuadau mapiau trywydd wedi'u cadw.",
+      assignmentsSavedRoleSelf:
+        "{{role}} yw eich rôl nawr, ac mae eich neilltuadau mapiau trywydd wedi'u cadw.",
       roleUnconfirmed:
         "Doedd dim modd cadarnhau newid eich rôl. Adnewyddwch y dudalen i barhau.",
       removed: "Wedi tynnu {{name}} o <organisation />.",

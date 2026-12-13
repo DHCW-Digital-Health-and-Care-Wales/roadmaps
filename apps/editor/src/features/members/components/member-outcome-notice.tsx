@@ -21,6 +21,7 @@ const DONE = new Set<MemberNotice["kind"]>([
   "revoked",
   "dismissed",
   "roleChanged",
+  "assignmentsSaved",
   "removed",
 ])
 
@@ -69,6 +70,15 @@ function NoticeText({
           : "members.notice.roleChanged",
         { name: notice.name, role: roleName(notice.role, t) },
       )
+    case "assignmentsSaved": {
+      const self = notice.self ? "Self" : ""
+      return notice.role
+        ? t(`members.notice.assignmentsSavedRole${self}`, {
+            name: notice.name,
+            role: roleName(notice.role, t),
+          })
+        : t(`members.notice.assignmentsSaved${self}`, { name: notice.name })
+    }
     case "unconfirmed":
     case "roleUnconfirmed":
     case "dismissFailed":

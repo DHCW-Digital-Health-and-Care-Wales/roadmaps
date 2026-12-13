@@ -102,7 +102,9 @@ function setup(overrides: Partial<MembersRepository> = {}) {
 }
 
 const demoteMe: MemberChange = {
-  kind: "role",
+  kind: "access",
+  assign: [],
+  unassign: [],
   member: me,
   role: viewer,
   from: admin,
@@ -295,7 +297,14 @@ it("reports a write's 401 as the session's end, keeping the panel open to try ag
     changeMemberRole: () => Promise.reject(new AppError("unauthenticated")),
   })
 
-  await submit({ kind: "role", member: carys, role: viewer, from: lead })
+  await submit({
+    kind: "access",
+    assign: [],
+    unassign: [],
+    member: carys,
+    role: viewer,
+    from: lead,
+  })
 
   expect(authClient.reportUnauthenticated).toHaveBeenCalledOnce()
   expect(authClient.getSnapshot().status).toBe("expired")
@@ -440,12 +449,26 @@ it.each([
       changeMemberRole: () =>
         Promise.resolve({ status: "changed", member: carys }),
     },
-    { kind: "role", member: carys, role: viewer, from: lead },
+    {
+      kind: "access",
+      assign: [],
+      unassign: [],
+      member: carys,
+      role: viewer,
+      from: lead,
+    },
   ],
   [
     "an unconfirmed role change",
     { changeMemberRole: () => Promise.resolve({ status: "unconfirmed" }) },
-    { kind: "role", member: carys, role: viewer, from: lead },
+    {
+      kind: "access",
+      assign: [],
+      unassign: [],
+      member: carys,
+      role: viewer,
+      from: lead,
+    },
   ],
   [
     "a removal",
@@ -499,7 +522,14 @@ it("reads the assignments again after a role change that lands during their firs
       expect(read).toHaveBeenCalledOnce()
     })
 
-    await submit({ kind: "role", member: carys, role: viewer, from: lead })
+    await submit({
+      kind: "access",
+      assign: [],
+      unassign: [],
+      member: carys,
+      role: viewer,
+      from: lead,
+    })
     first.release()
 
     await waitFor(() => {
@@ -535,7 +565,9 @@ it("leaves the assignments alone when the tenant is let go before a role change 
   const invalidate = vi.spyOn(queryClient, "invalidateQueries")
   act(() => {
     result.current.submit({
-      kind: "role",
+      kind: "access",
+      assign: [],
+      unassign: [],
       member: carys,
       role: viewer,
       from: lead,
@@ -594,7 +626,14 @@ it.each([
       changeMemberRole: () => Promise.resolve({ status }),
     })
 
-    await submit({ kind: "role", member: carys, role: viewer, from: lead })
+    await submit({
+      kind: "access",
+      assign: [],
+      unassign: [],
+      member: carys,
+      role: viewer,
+      from: lead,
+    })
 
     expect(result.current.problem).toBe(problem)
     expect(result.current.notice).toBeNull()
@@ -609,7 +648,14 @@ it("reads the invitations again after demoting another member off members:manage
       Promise.resolve({ status: "changed", member: carys }),
   })
 
-  await submit({ kind: "role", member: promoted, role: lead, from: admin })
+  await submit({
+    kind: "access",
+    assign: [],
+    unassign: [],
+    member: promoted,
+    role: lead,
+    from: admin,
+  })
 
   expect(cached(keys.list())?.state.isInvalidated).toBe(true)
   expect(cached(keys.invitations())?.state.isInvalidated).toBe(true)

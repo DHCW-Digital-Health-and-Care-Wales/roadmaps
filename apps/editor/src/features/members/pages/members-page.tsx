@@ -59,12 +59,13 @@ function MemberDirectory({ tenant }: { tenant: TenantMembership }) {
     tenant.tenantSlug,
   )
   const lists = useManagementLists(tenant.tenantSlug, holdsManagement)
-  const roadmaps = useMemberRoadmaps(tenant.tenantSlug)
+  const memberRoadmaps = useMemberRoadmaps(tenant.tenantSlug)
   const allowed = holdsManagement && !lists.refused
   const changes = useMemberChanges({
     tenant,
     members: members.data,
     roles: lists.roles,
+    memberRoadmaps,
     allowed,
     connected,
     personId: session?.personId,
@@ -87,7 +88,7 @@ function MemberDirectory({ tenant }: { tenant: TenantMembership }) {
       { queryKey: keys.all, type: "active" },
       JOIN_READ,
     )
-    roadmaps.retry()
+    memberRoadmaps.retry()
   }
   // Nothing was read with a session: the page asks to sign in, with nothing to refresh.
   const asksToConnect = !connected && members.data === undefined
@@ -106,11 +107,11 @@ function MemberDirectory({ tenant }: { tenant: TenantMembership }) {
             />
           )}
           {controls.pending}
-          {roadmaps.available && roadmaps.problem && (
+          {memberRoadmaps.available && memberRoadmaps.problem && (
             <ListLoadError
               title={t("members.assignedRoadmaps.loadFailed")}
-              retry={roadmaps.retry}
-              busy={roadmaps.fetching}
+              retry={memberRoadmaps.retry}
+              busy={memberRoadmaps.fetching}
             />
           )}
           <MemberList
@@ -121,7 +122,15 @@ function MemberDirectory({ tenant }: { tenant: TenantMembership }) {
             labelledBy={TITLE_ID}
             onManage={changes.manage}
             busy={changes.busy}
-            assignedRoadmaps={roadmaps.available ? roadmaps.of : undefined}
+            assignedRoadmaps={
+              memberRoadmaps.available ? memberRoadmaps.of : undefined
+            }
+            cuesUnassigned={
+              manages &&
+              !lists.refused &&
+              memberRoadmaps.managesAssignments &&
+              (memberRoadmaps.roadmaps?.length ?? 0) > 0
+            }
           />
         </>
       )
@@ -184,7 +193,7 @@ function MemberDirectory({ tenant }: { tenant: TenantMembership }) {
           <div className="flex flex-wrap gap-3 md:shrink-0">
             {controls.button}
             <RefreshButton
-              fetching={members.isFetching || roadmaps.fetching}
+              fetching={members.isFetching || memberRoadmaps.fetching}
               onRefresh={reload}
             />
           </div>

@@ -7,22 +7,14 @@ import {
   recordPersistence,
   snapshotPersistence,
 } from "../fixtures/persistence-recorder"
+import { createInvitationLink } from "./fixtures/invite"
 import { redeemInvitation } from "./fixtures/redeem-invitation"
 import { IWAN, LOWRI, expect, signInAs, test } from "./fixtures/test"
 
 async function createLink(page: Page, email: string) {
   await page.goto("./#/cwm-aur/members")
   await signInAs(page, IWAN)
-  await page.getByRole("button", { name: "Invite a member" }).click()
-  const panel = page.getByRole("dialog")
-  await panel.getByRole("textbox").fill(email)
-  await panel
-    .getByRole("button", {
-      name: "Create invitation link",
-    })
-    .click()
-  await expect(panel.getByRole("button", { name: "Copy link" })).toBeFocused()
-  return panel
+  return createInvitationLink(page, email)
 }
 
 test("an Admin copies a private link, the new Product lead joins and reads the directory, and the Admin changes their role and removes them", async ({
@@ -76,9 +68,11 @@ test("an Admin copies a private link, the new Product lead joins and reads the d
   await manage.click()
   const managing = page.getByRole("dialog", { name })
   await managing.getByRole("radio", { name: /^Viewer/ }).check()
+  // They lead no roadmap yet, so no assignment is warned of (STY-169 D3).
   await expect(managing).toContainText(
-    `${name} will be unassigned from their roadmaps straight away.`,
+    "Any unpublished changes they have on roadmaps they can no longer edit can no longer be published.",
   )
+  await expect(managing).not.toContainText("roadmap assignment")
   await managing.getByRole("button", { name: "Save changes" }).click()
   await expect(directory.getByRole("status")).toHaveText(
     `${name} is now Viewer.`,

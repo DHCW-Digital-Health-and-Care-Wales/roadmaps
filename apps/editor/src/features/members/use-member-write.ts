@@ -3,6 +3,11 @@ import { useEffect, useState } from "react"
 
 import type { TenantMembership } from "@/domain/auth/api-session"
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
+import {
+  withLeadWrites,
+  type RoadmapAssignments,
+} from "@/domain/assignments/roadmap-assignments"
+import type { RoadmapAssignmentsRepository } from "@/domain/assignments/roadmap-assignments-repository"
 import type {
   Invitation,
   MemberRole,
@@ -15,7 +20,9 @@ import type {
 } from "@/domain/members/member"
 import { roleChangeWarnings } from "@/domain/members/member-changes"
 import type { MembersRepository } from "@/domain/members/members-repository"
+import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { assignmentKeysFor } from "@/features/assignments/assignment-queries"
+import { useAssignmentsRepository } from "@/features/assignments/assignments-repository-context"
 import { useApiAuth } from "@/features/auth/use-api-auth"
 import { useAuth } from "@/features/auth/use-auth"
 import { useHeldState } from "@/features/roadmaps/editing/held-state-context"
@@ -27,6 +34,11 @@ import {
 import { isAppError, isUnauthenticated, type AppErrorKind } from "@/lib/errors"
 
 import {
+  writeAssignments,
+  type AssignmentsProblem,
+  type AssignmentsWritten,
+} from "./assignment-writes"
+import {
   membersWriteKey,
   useManagementRefusal,
   useMembersKeys,
@@ -34,18 +46,28 @@ import {
 } from "./members-queries"
 import { useMembersRepository } from "./members-repository-context"
 
+/** Changing `member`'s role from `from` (its permissions, when the roles read has them). */
+interface RoleChange {
+  readonly member: Member
+  readonly role: MemberRole
+  readonly from: MemberRole | undefined
+}
+
 /**
  * A change to one member or invitation: revoking an invitation (dismissing it once
- * expired), changing a member's role from `from` (its permissions, when the roles read
- * has them), or removing a member.
+ * expired), saving `Manage member` (STY-169 D7), or removing a member. A save changes
+ * the member's role, unless `role` is `null`, then assigns and unassigns roadmaps, each
+ * in the order given.
  */
 export type MemberChange =
   | { readonly kind: "revoke"; readonly invitation: Invitation }
   | {
-      readonly kind: "role"
+      readonly kind: "access"
       readonly member: Member
-      readonly role: MemberRole
+      readonly role: MemberRole | null
       readonly from: MemberRole | undefined
+      readonly assign: readonly Roadmap[]
+      readonly unassign: readonly Roadmap[]
     }
   | { readonly kind: "remove"; readonly member: Member }
 
@@ -61,6 +83,13 @@ export type MemberNotice =
       readonly role: MemberRole
       readonly self: boolean
     }
+  /** A save that assigned or unassigned roadmaps, and changed the role unless `null`. */
+  | {
+      readonly kind: "assignmentsSaved"
+      readonly name: string
+      readonly role: MemberRole | null
+      readonly self: boolean
+    }
   | { readonly kind: "removed" | "memberGone"; readonly name: string }
   | {
       readonly kind:
@@ -73,10 +102,17 @@ export type MemberNotice =
 
 /**
  * Why the open panel or question stays open: the write failed, the session ended under
- * it, or the chosen role has gone. `lastAdmin` replaces it with the 1C2 question.
+ * it, the chosen role has gone, a role change no answer confirmed held back a save's
+ * assignment writes (`unconfirmed`), or an assignment write stopped a save. `lastAdmin`
+ * replaces it with the 1C2 question.
  */
 export type MemberProblem =
-  "failed" | "interrupted" | "roleMissing" | "lastAdmin"
+  | "failed"
+  | "interrupted"
+  | "roleMissing"
+  | "lastAdmin"
+  | "unconfirmed"
+  | AssignmentsProblem
 
 /** What a change came to: a page notice, a problem for its panel, or neither. */
 export interface MemberChangeResult {
@@ -90,6 +126,8 @@ interface Bound {
   readonly organisation: TenantMembership["name"]
   readonly keys: MembersKeys
   readonly repository: MembersRepository
+  /** The tenant's assignments, which a save assigns and unassigns through. */
+  readonly assignments: RoadmapAssignmentsRepository | null
   readonly scope: WriteStart
   /** The change is to the signed-in person's own membership. */
   readonly self: boolean
@@ -106,11 +144,20 @@ interface Variables {
   readonly onResult: ((result: MemberChangeResult) => void) | undefined
 }
 
+/** A save's role change that landed, and the member as it answered. */
+interface ChangedRole {
+  readonly change: RoleChange
+  readonly member: Member
+}
+
 /**
  * One tenant's member and invitation changes (STY-113 S3), one at a time. Each binds its
- * repository, keys, tenant and write start when it begins (D11), settles through the
- * adapter's replay, off the write hold, and refreshes what it changed (D15): a role
+ * repositories, keys, tenant and write start when it begins (D11), settles through the
+ * adapters' replay, off the write hold, and refreshes what it changed (D15): a role
  * change or a removal the tenant's assignments too, which it may end (STY-169 D11). A
+ * save of `Manage member` changes the role first, then writes each assignment in turn,
+ * stopping at the first that doesn't land and checking the write's start before each
+ * (STY-169 D7). A
  * change to the signed-in person's own access checks the session first, so the page
  * follows what they now hold before it reads again (D8, D14, D20). A notice naming an
  * invitee shows only while the person may still manage members and is connected.
@@ -121,6 +168,7 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
   const keys = useMembersKeys(tenantSlug)
   const refuse = useManagementRefusal()
   const repository = useMembersRepository(tenantSlug)
+  const assignmentsRepository = useAssignmentsRepository(tenantSlug)
   const start = useWriteStart()
   const auth = useApiAuth()
   const heldState = useHeldState()
@@ -195,6 +243,35 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
   const refetchAssignments = (bound: Bound) =>
     refetchAfterWrite(bound, assignmentKeysFor(bound.tenantSlug))
 
+  /**
+   * Reads `queryKeys` again, a read under way included, and waits for those shown, so
+   * what the open panel shows next is what the API holds after the write.
+   */
+  async function readAgainNow(
+    bound: Bound,
+    ...queryKeys: (readonly unknown[])[]
+  ) {
+    if (bound.scope.letGo()) return
+    await Promise.all(
+      queryKeys.map((queryKey) => client.invalidateQueries({ queryKey })),
+    )
+  }
+
+  /**
+   * A save's role change no answer confirmed, which held back its assignment writes
+   * (STY-169 D7): the member and assignments read again, waited for, so the panel shows
+   * the role the member now has, and keeps the roadmaps chosen to try again.
+   */
+  async function roleUnconfirmed(bound: Bound): Promise<MemberChangeResult> {
+    await readAgainNow(
+      bound,
+      bound.keys.list(),
+      assignmentKeysFor(bound.tenantSlug),
+    )
+    refetch(bound, bound.keys.invitations())
+    return { problem: "unconfirmed" }
+  }
+
   /** Checks the session; then the person's membership of the bound tenant, if any. */
   async function checkOwnMembership(bound: Bound) {
     await auth.refreshSession()
@@ -252,12 +329,48 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
         const outcome = await repository.revokeInvitation(change.invitation.id)
         return () => revoked(change.invitation, outcome.status, bound)
       }
-      case "role": {
-        const outcome = await repository.changeMemberRole(
-          change.member.personId,
-          change.role.id,
-        )
-        return () => roleChanged(change, outcome, bound)
+      case "access": {
+        const { member, role, from, assign, unassign } = change
+        let changed: ChangedRole | null = null
+        if (role) {
+          const outcome = await repository.changeMemberRole(
+            member.personId,
+            role.id,
+          )
+          const roleChange = { member, role, from }
+          const writes = assign.length + unassign.length > 0
+          // No answer confirmed the role: keep the panel, and its roadmaps, to try again.
+          if (outcome.status === "unconfirmed" && writes && !bound.self)
+            return () => roleUnconfirmed(bound)
+          // A role that may not edit roadmaps ends them with it (STY-111 D3): no writes.
+          if (
+            outcome.status !== "changed" ||
+            !role.permissions.includes("roadmaps:edit") ||
+            !writes
+          )
+            return () => roleChanged(roleChange, outcome, bound)
+          changed = { change: roleChange, member: outcome.member }
+          holdRole(bound, outcome.member)
+        }
+        const written = await writeAssignments({
+          repository: bound.assignments,
+          member,
+          assign,
+          unassign,
+          letGo: bound.scope.letGo,
+          onSaved: (write, roadmap) => {
+            holdWrite(bound, member, write, roadmap)
+          },
+          onUnauthenticated: () => {
+            refetch(
+              bound,
+              bound.keys.list(),
+              assignmentKeysFor(bound.tenantSlug),
+              roadmapKeysFor(bound.tenantSlug).list(),
+            )
+          },
+        })
+        return () => assignmentsWritten(change, changed, written, bound)
       }
       case "remove": {
         const outcome = await repository.removeMember(change.member.personId)
@@ -283,8 +396,117 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
     return { notice: { kind, email: invitation.email } }
   }
 
+  /**
+   * Holds a role change's answer in the members read so far, as it lands, so a read
+   * after it that fails leaves the panel on the role the API gave, never taken for
+   * another Admin's change, while a read that answers later still stands (D7).
+   */
+  function holdRole(bound: Bound, member: Member) {
+    if (bound.scope.letGo()) return
+    client.setQueryData<Member[]>(bound.keys.list(), (read) =>
+      read?.map((each) =>
+        each.personId === member.personId
+          ? { ...each, role: member.role }
+          : each,
+      ),
+    )
+  }
+
+  /**
+   * Holds an assignment write's answer in the assignments read so far, as it lands, so a
+   * read after it that fails leaves Save changes retrying only what is left (D7).
+   */
+  function holdWrite(
+    bound: Bound,
+    member: Member,
+    write: "assign" | "unassign",
+    roadmap: Roadmap,
+  ) {
+    if (bound.scope.letGo()) return
+    client.setQueryData<RoadmapAssignments>(
+      assignmentKeysFor(bound.tenantSlug),
+      (read) =>
+        read &&
+        withLeadWrites(
+          read,
+          member,
+          write === "assign" ? [roadmap] : [],
+          write === "unassign" ? [roadmap] : [],
+        ),
+    )
+  }
+
+  /**
+   * After a save's assignment writes, each held as it landed: on success, the
+   * role change's own refreshes, then the assignments and roadmaps read again (D7). On a
+   * write that didn't land, the save settles only once every list it may have changed
+   * is read again, so the checklist's baseline has caught up before Save changes can
+   * retry only what is left; a refusal for permission, or one finding nothing, checks
+   * the session first, and a member no longer listed closes the panel.
+   */
+  async function assignmentsWritten(
+    change: Extract<MemberChange, { kind: "access" }>,
+    changed: ChangedRole | null,
+    { saved, failed }: AssignmentsWritten,
+    bound: Bound,
+  ): Promise<MemberChangeResult> {
+    const { member } = change
+    if (changed)
+      await roleChanged(
+        changed.change,
+        { status: "changed", member: changed.member },
+        bound,
+      )
+    if (!failed) {
+      if (!changed) await refetchAssignments(bound)
+      refetch(bound, roadmapKeysFor(bound.tenantSlug).list())
+      return {
+        notice: {
+          kind: "assignmentsSaved",
+          name: member.displayName,
+          role: changed?.change.role ?? null,
+          self: bound.self,
+        },
+      }
+    }
+    await readAgainNow(
+      bound,
+      bound.keys.list(),
+      assignmentKeysFor(bound.tenantSlug),
+      roadmapKeysFor(bound.tenantSlug).list(),
+    )
+    if (failed.why === "forbidden" || failed.why === "notFound") {
+      if (!(await checkOwnMembership(bound)) || bound.scope.letGo()) return {}
+      if (failed.why === "notFound" && !(await stillListed(member, bound)))
+        return { notice: { kind: "memberGone", name: member.displayName } }
+    }
+    return {
+      problem: {
+        kind: "assignments",
+        role: changed?.change.role ?? null,
+        saved,
+        failed,
+      },
+    }
+  }
+
+  /** Whether the members, read again now, still list `member`; yes if the read fails. */
+  async function stillListed(member: Member, bound: Bound) {
+    try {
+      const members = await client.query({
+        queryKey: bound.keys.list(),
+        queryFn: ({ signal }) => bound.repository.listMembers({ signal }),
+        staleTime: 0,
+        retry: false,
+      })
+      return members.some((each) => each.personId === member.personId)
+    } catch {
+      return true
+    }
+  }
+
   async function roleChanged(
-    { member, role, from }: Extract<MemberChange, { kind: "role" }>,
+    { member, role, from }: RoleChange,
     outcome: RoleChangeOutcome,
     bound: Bound,
   ): Promise<MemberChangeResult> {
@@ -369,7 +591,7 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
     if (bound.self && change.kind === "remove") {
       if (await leftOnCheck(bound, kind === "not-found")) return {}
       if (kind === "not-found") return { notice: { kind: "refresh" } }
-    } else if (bound.self && change.kind === "role") {
+    } else if (bound.self && change.kind === "access" && change.role) {
       const own = await checkOwnMembership(bound)
       if (!own || bound.scope.letGo()) return {}
       if (own.role.id === change.role.id) {
@@ -425,6 +647,7 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
           organisation: tenant.name,
           keys,
           repository,
+          assignments: assignmentsRepository,
           scope: start(),
           self,
         },

@@ -1,22 +1,21 @@
-import { useQueryClient, type RefetchOptions } from "@tanstack/react-query"
-import { use, useEffect, useState } from "react"
+import type { RefetchOptions } from "@tanstack/react-query"
+import { use } from "react"
 
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
 import {
   leadsForRoadmap,
+  reconcileLeads,
   type Lead,
 } from "@/domain/assignments/roadmap-assignments"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
-import {
-  assignmentKeysFor,
-  useRoadmapAssignments,
-} from "@/features/assignments/assignment-queries"
+import { useRoadmapAssignments } from "@/features/assignments/assignment-queries"
 import { useAuth } from "@/features/auth/use-auth"
 import { useSessionCheck } from "@/features/auth/use-session-check"
 import { useTenantPermission } from "@/features/auth/use-tenant-permission"
 import type { AppError } from "@/lib/errors"
 
-import { RoadmapScopeContext, useRoadmapKeys } from "../roadmap-scope"
+import { RoadmapScopeContext } from "../roadmap-scope"
+import { useLeadsCheck } from "./use-leads-check"
 import { useRoadmapsProblem } from "./use-roadmaps-problem"
 
 export interface RoadmapLeads {
@@ -60,9 +59,9 @@ export interface RoadmapLeads {
  * permissions and the assignments, never their role's name (ADR-019).
  *
  * The roadmap's `canEdit` and the assignments are separate reads, each up to a minute
- * old, so they can disagree. Where the roadmap is read-only to a person the assignments
- * still name, both are read again, once until they agree, meanwhile showing the leads as
- * loading, and the person is never named as a lead of a roadmap they can't change.
+ * old, so they can disagree, either way (`reconcileLeads`, STY-170 D22): both are read
+ * again, once until they agree, meanwhile showing the leads as loading, and the person
+ * is never named as a lead of a roadmap they can't change.
  * Where the person may manage the leads but the API no longer tells them who may be
  * assigned, they manage nothing until it does, even once their session has expired, and
  * a live session is checked again (STY-113 D15).
@@ -78,14 +77,16 @@ export function useRoadmapLeads(
   const personId = heldApiSessionOf(state)?.personId ?? null
   const canManageAll = useTenantPermission(tenantSlug, "assignments:manage")
   const mayLead = useTenantPermission(tenantSlug, "roadmaps:edit")
+  const editsAny = useTenantPermission(tenantSlug, "roadmaps:edit-any")
   const problem = useRoadmapsProblem(query.error)
 
   const all = query.data && leadsForRoadmap(query.data, roadmap)
   const named = all?.some((lead) => lead.personId === personId) ?? false
-  const stale = !roadmap.canEdit && named
-  const checking = useStaleLeadsCheck(stale, tenantSlug)
-  const leads =
-    all && stale ? all.filter((lead) => lead.personId !== personId) : all
+  const reconciled =
+    all && reconcileLeads(all, roadmap.canEdit, { personId, editsAny })
+  const stale = reconciled?.disagrees ?? false
+  const checking = useLeadsCheck(stale ? [roadmap.id] : [], tenantSlug).size > 0
+  const leads = reconciled?.leads
 
   const isAssignedLead = roadmap.canEdit && mayLead && named
   const claimsManagement = canManageAll || isAssignedLead
@@ -104,7 +105,7 @@ export function useRoadmapLeads(
     leads,
     loading:
       available &&
-      ((query.isPending && query.fetchStatus === "fetching") ||
+      (query.isLoading ||
         checking ||
         (stale && (listFetching || query.isFetching))),
     problem: problem?.kind === "unauthenticated" ? null : problem,
@@ -118,29 +119,4 @@ export function useRoadmapLeads(
     manageAll: canManageAll,
     assignable: query.data?.assignableMembers,
   }
-}
-
-/**
- * While the roadmap is read-only to a person the assignments name, reads both again,
- * once until they agree: an answer that still disagrees isn't checked again, so the two
- * reads can't loop. Whether that check is still to answer.
- */
-function useStaleLeadsCheck(stale: boolean, tenantSlug: string | null) {
-  const queryClient = useQueryClient()
-  const keys = useRoadmapKeys()
-  const [checked, setChecked] = useState(false)
-  // Each time they disagree anew, check once more.
-  if (!stale && checked) setChecked(false)
-  useEffect(() => {
-    if (!stale || checked || tenantSlug === null) return
-    void Promise.all([
-      queryClient.invalidateQueries({ queryKey: keys.list() }),
-      queryClient.invalidateQueries({
-        queryKey: assignmentKeysFor(tenantSlug),
-      }),
-    ]).then(() => {
-      setChecked(true)
-    })
-  }, [stale, checked, tenantSlug, keys, queryClient])
-  return stale && !checked
 }

@@ -4,6 +4,7 @@ import { useId } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Badge } from "@/components/ui/badge"
+import { Skeleton } from "@/components/ui/skeleton"
 import { localise } from "@/domain/roadmap/localised-text"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { formatCalendarDate, useLanguage } from "@/i18n"
@@ -13,11 +14,16 @@ import { countChanges } from "../editing/pending-changes"
 import { useRoadmapChanges } from "../editing/pending-changes-context"
 import { publishAction } from "../editing/pending-changes-store"
 import { useContent } from "../hooks/use-content"
+import type { CardLeads } from "../hooks/use-roadmaps-with-leads"
+import { leadNames } from "../lead-names"
 import { ContentText } from "./content-text"
 import { ListMismatchBadges } from "./list-mismatch-badges"
 import { NotPublishedBadge } from "./not-published-badge"
 import { RoadmapSwatch } from "./roadmap-swatch"
 import { useWorkspaceLinks } from "../navigation/workspace-links"
+
+/** The most leads a card names; the rest are counted (STY-170 D17). */
+const CARD_NAMED_LEADS = { max: 2 }
 
 export interface RoadmapCardProps {
   roadmap: Roadmap
@@ -32,6 +38,12 @@ export interface RoadmapCardProps {
    * (STY-170 D10).
    */
   showsFamily?: boolean | undefined
+  /**
+   * The roadmap's assigned leads, named in place of its public product lead where the
+   * data source assigns leads (API mode, STY-170 S2, D8); left out, the public product
+   * lead.
+   */
+  leads?: CardLeads | undefined
 }
 
 /**
@@ -43,12 +55,16 @@ export interface RoadmapCardProps {
  * with the family or category list (STY-027 S4, S8), and a marker while it has pending
  * changes (STY-025 S7). Long titles wrap to two lines and the summary to three;
  * the link's tooltip keeps the full title. On request, it names its family and tags a
- * roadmap the reader may edit (`tagsAssigned`, `showsFamily`).
+ * roadmap the reader may edit (`tagsAssigned`, `showsFamily`). Where leads are assigned,
+ * its footer names them, two at most, the reader marked, in place of the public product
+ * lead: a skeleton while they load, which describes nothing, and no line once they
+ * can't be read (STY-170 D17, D18).
  */
 export function RoadmapCard({
   roadmap,
   tagsAssigned = false,
   showsFamily = false,
+  leads,
 }: RoadmapCardProps) {
   const { t } = useTranslation()
   const links = useWorkspaceLinks()
@@ -64,6 +80,12 @@ export function RoadmapCard({
   const status = roadmap.statusLabel && content(roadmap.statusLabel)
   const summary =
     roadmap.serviceDescription && content(roadmap.serviceDescription)
+  // Where leads are assigned, they stand in for the public product lead (STY-170 D8).
+  const productLead = leads === undefined ? roadmap.productLead : null
+  const named =
+    leads?.kind === "read"
+      ? leadNames(leads.leads, leads.personId, t, CARD_NAMED_LEADS)
+      : null
   const updated =
     roadmap.lastUpdated === null
       ? null
@@ -80,7 +102,8 @@ export function RoadmapCard({
     assigned,
     changes: changed,
     summary: summary !== null,
-    productLead: roadmap.productLead !== null,
+    productLead: productLead !== null,
+    leads: named !== null,
     updated: updated !== null,
   }
   const hasHeader =
@@ -92,7 +115,8 @@ export function RoadmapCard({
     has.notPublished ||
     has.assigned ||
     has.changes
-  const hasFooter = has.productLead || has.updated
+  const hasFooter =
+    has.productLead || has.leads || leads?.kind === "loading" || has.updated
   const describedBy = Object.entries(has)
     .filter(([, present]) => present)
     .map(([part]) => `${id}-${part}`)
@@ -172,12 +196,21 @@ export function RoadmapCard({
           )}
           {hasFooter && (
             <div className="mt-auto flex flex-col gap-0.5 pt-1 text-body-xs text-muted-foreground">
-              {roadmap.productLead !== null && (
+              {productLead !== null && (
                 <span id={`${id}-productLead`} className="wrap-anywhere">
-                  {t("roadmaps.facts.productLead", {
-                    name: roadmap.productLead,
-                  })}
+                  {t("roadmaps.facts.productLead", { name: productLead })}
                 </span>
+              )}
+              {named !== null && (
+                <span id={`${id}-leads`} className="wrap-anywhere">
+                  {t("roadmaps.facts.assignedLeads", { names: named })}
+                </span>
+              )}
+              {leads?.kind === "loading" && (
+                <Skeleton
+                  aria-hidden="true"
+                  className="my-0.5 h-4 w-48 max-w-full"
+                />
               )}
               {updated !== null && (
                 <span id={`${id}-updated`}>

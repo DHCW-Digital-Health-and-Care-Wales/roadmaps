@@ -6,10 +6,13 @@ import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { useLanguage } from "@/i18n"
 
 import { titleOrder } from "../title-order"
-import { RoadmapGrid } from "./roadmap-grid"
+import { RoadmapGrid, type RoadmapGridProps } from "./roadmap-grid"
 import { StatusPanel } from "./status-panel"
 
-export interface AssignedRoadmapsProps {
+export interface AssignedRoadmapsProps extends Pick<
+  RoadmapGridProps,
+  "leadsOf"
+> {
   /** The roadmaps the reader may edit, in any order. */
   roadmaps: readonly Roadmap[]
   /** The id of the switch's button naming this view, which names the list. */
@@ -32,6 +35,7 @@ export function AssignedRoadmaps({
   labelledBy,
   mayAdd,
   onShowAll,
+  leadsOf,
 }: AssignedRoadmapsProps) {
   const { t } = useTranslation()
   const language = useLanguage()
@@ -67,7 +71,12 @@ export function AssignedRoadmaps({
             })
           : t("roadmaps.assigned.count", { count: assigned.length })}
       </p>
-      <RoadmapGrid roadmaps={assigned} labelledBy={labelledBy} showsFamily />
+      <RoadmapGrid
+        roadmaps={assigned}
+        labelledBy={labelledBy}
+        showsFamily
+        leadsOf={leadsOf}
+      />
     </div>
   )
 }

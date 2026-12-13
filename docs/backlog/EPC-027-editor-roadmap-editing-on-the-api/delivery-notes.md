@@ -73,3 +73,9 @@ What agents delivering or reviewing this epic's stories need, beside
   nothing, free to be a spec's co-lead (`STY-168`).
 - **No fake of the API's writes** (`CHO-079`): how API mode is tested is ADR-006 _CHO-079
   amendments_ and `apps/editor/tests/e2e/AGENTS.md`.
+- **Who leads a roadmap is two reads, reconciled in one place** (`STY-170` D22): a
+  roadmap's `canEdit` and the assignments can disagree either way, so anything that shows
+  leads beside `canEdit` goes through `reconcileLeads` (`domain/assignments/`) and
+  re-reads both with `useLeadsCheck`, as Roadmap detail (`useRoadmapLeads`) and the
+  roadmap list's cards (`useRoadmapsWithLeads`) do; never name the reader on a roadmap
+  they may not change.

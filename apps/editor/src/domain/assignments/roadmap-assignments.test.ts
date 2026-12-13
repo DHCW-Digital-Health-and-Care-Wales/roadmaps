@@ -5,6 +5,7 @@ import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import {
   leadsForRoadmap,
   locationsForPerson,
+  reconcileLeads,
   roadmapsForPerson,
   type RoadmapAssignments,
   withLeadWrites,
@@ -51,6 +52,46 @@ describe("leadsForRoadmap (STY-180 S1)", () => {
       itemsLocation: "uuid-other",
     })
     expect(leadsForRoadmap(DATA, sameSlug)).toEqual([])
+  })
+})
+
+describe("reconcileLeads (STY-170 S4, D22)", () => {
+  const LEAD = { personId: CARYS.personId, editsAny: false }
+  const ADMIN = { personId: CARYS.personId, editsAny: true }
+
+  it.each([
+    ["names a reader who may edit the roadmap", [CARYS, RHYS], true],
+    ["leaves out a reader who may only read it", [RHYS], false],
+  ])("agrees when it %s", (_, leads, canEdit) => {
+    expect(reconcileLeads(leads, canEdit, LEAD)).toEqual({
+      leads,
+      disagrees: false,
+    })
+  })
+
+  it("disagrees when a roadmap the reader may edit leaves them out, naming the leads as read", () => {
+    expect(reconcileLeads([RHYS], true, LEAD)).toEqual({
+      leads: [RHYS],
+      disagrees: true,
+    })
+  })
+
+  it("disagrees when a roadmap the reader may only read names them, never naming them", () => {
+    expect(reconcileLeads([CARYS, RHYS], false, LEAD)).toEqual({
+      leads: [RHYS],
+      disagrees: true,
+    })
+  })
+
+  it("agrees for a reader who may edit every roadmap, named or not", () => {
+    expect(reconcileLeads([RHYS], true, ADMIN)).toEqual({
+      leads: [RHYS],
+      disagrees: false,
+    })
+    expect(reconcileLeads([CARYS, RHYS], true, ADMIN)).toEqual({
+      leads: [CARYS, RHYS],
+      disagrees: false,
+    })
   })
 })
 

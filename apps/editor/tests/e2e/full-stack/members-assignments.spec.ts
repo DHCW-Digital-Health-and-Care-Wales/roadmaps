@@ -72,9 +72,8 @@ test("an Admin assigns a new Product lead a roadmap they then edit, and unassign
 
   const item = `Night cover ${added.suffix}`
   await otherPage.goto(`./#/cwm-aur/roadmaps/${added.slug}`)
-  await expect(
-    main(otherPage).getByRole("heading", { level: 1, name: added.title }),
-  ).toBeVisible()
+  // RoadmapsPage cached both reads before the Admin assigned it; reload within staleTime.
+  await reloadRoadmap(otherPage, added.title)
   await addItem(otherPage, item, "Now")
   await sendChanges(otherPage, "Save changes", "Changes saved")
 

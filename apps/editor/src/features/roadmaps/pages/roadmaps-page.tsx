@@ -15,10 +15,8 @@ import { RoadmapsEmptyState } from "../components/roadmaps-empty-state"
 import { RoadmapsErrorState } from "../components/roadmaps-error-state"
 import { SegmentedSwitch } from "../components/segmented-switch"
 import { RoadmapDialog } from "../dialogs/roadmap-dialog"
-import { JOIN_READ } from "../hooks/roadmap-queries"
 import { useOpenAddedRoadmap } from "../hooks/use-added-roadmap"
-import { useRoadmaps } from "../hooks/use-roadmaps"
-import { useRoadmapsProblem } from "../hooks/use-roadmaps-problem"
+import { useRoadmapsWithLeads } from "../hooks/use-roadmaps-with-leads"
 import {
   type RoadmapListView,
   useRoadmapListView,
@@ -39,12 +37,16 @@ const TITLE_ID = "roadmaps-title"
  * stay visible under a Reconnect prompt and nothing refetches until the user reconnects;
  * Refresh and "Add a roadmap" ask to reconnect first, then carry on (STY-057). In API
  * mode, "Add a roadmap" is offered only to a member whose role may create roadmaps
- * (STY-129 S4); the API refuses anyone else's write.
+ * (STY-129 S4); the API refuses anyone else's write. In API mode each card names its
+ * assigned leads, read beside the roadmaps (`useRoadmapsWithLeads`), and Refresh reads
+ * both; a failure to read the leads is an alert of its own, only where roadmaps are
+ * listed and the roadmaps have none (STY-170 S2, S4).
  */
 export function RoadmapsPage() {
   const { t } = useTranslation()
   const { mode } = useAuth()
-  const { data: roadmaps, error, isFetching, refetch } = useRoadmaps()
+  const list = useRoadmapsWithLeads()
+  const { roadmaps, problem, leads } = list
   const listView = useRoadmapListView()
   const allButtonRef = useRef<HTMLButtonElement>(null)
   const assignedButtonId = useId()
@@ -77,10 +79,6 @@ export function RoadmapsPage() {
   const switchShows =
     listView.offered && roadmaps !== undefined && roadmaps.length > 0
 
-  const problem = useRoadmapsProblem(error)
-  const reload = () => {
-    void refetch(JOIN_READ)
-  }
   const add = useSessionAction(() => {
     setAdding(true)
   })
@@ -121,7 +119,10 @@ export function RoadmapsPage() {
           {/* Wraps before the page would scroll sideways: the Welsh is the longer. */}
           <div className="flex flex-wrap items-center gap-3 sm:shrink-0">
             {addButton(toolbarAddRef)}
-            <RefreshButton fetching={isFetching} onRefresh={reload} />
+            <RefreshButton
+              fetching={list.refreshing}
+              onRefresh={list.refresh}
+            />
           </div>
         </div>
         {switchShows && (
@@ -155,8 +156,18 @@ export function RoadmapsPage() {
               <RoadmapsErrorState
                 variant="alert"
                 error={problem}
-                onRetry={reload}
-                retrying={isFetching}
+                onRetry={list.retry}
+                retrying={list.fetching}
+              />
+            )}
+            {/* Only where cards would name the leads (STY-170 S4). */}
+            {leads?.problem && roadmaps.length > 0 && (
+              <RoadmapsErrorState
+                variant="alert"
+                subject="assignments"
+                error={leads.problem}
+                onRetry={leads.retry}
+                retrying={leads.fetching}
               />
             )}
             {roadmaps.length === 0 ? (
@@ -170,17 +181,22 @@ export function RoadmapsPage() {
                   listView.choose("all")
                   allButtonRef.current?.focus()
                 }}
+                leadsOf={leads?.of}
               />
             ) : (
-              <RoadmapGroups roadmaps={roadmaps} tagsAssigned={switchShows} />
+              <RoadmapGroups
+                roadmaps={roadmaps}
+                tagsAssigned={switchShows}
+                leadsOf={leads?.of}
+              />
             )}
           </>
         ) : problem ? (
           <RoadmapsErrorState
             variant="panel"
             error={problem}
-            onRetry={reload}
-            retrying={isFetching}
+            onRetry={list.retry}
+            retrying={list.fetching}
           />
         ) : (
           <RoadmapGridSkeleton />

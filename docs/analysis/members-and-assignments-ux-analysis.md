@@ -434,7 +434,7 @@ lead"` in both API and Sheets mode per `STY-168` D4, since it truthfully describ
   [STY-168: Editor roadmap detail assignments, co-lead controls and quiet read-only cue](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-168-editor-roadmap-detail-assignments-and-read-only-cue.md),
   [STY-169: Editor Members-page roadmap assignments](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-169-editor-members-page-roadmap-assignments.md)
   and
-  [STY-170: See assigned leads on roadmap cards](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-170-assigned-roadmaps-visibility-on-roadmap-list-and-account-page.md)
+  [STY-170: See assigned leads on roadmap cards](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-170-assigned-roadmaps-visibility-on-roadmap-list-and-account-page.md)
 - [API-mode sign-in and Account UX analysis](api-sign-in-and-account-ux-analysis.md)
 - [ADR-008: Internationalisation — English and Welsh](../adr/ADR-008-internationalisation-english-and-welsh.md),
   [ADR-010: Align the UI with the DHCW design system](../adr/ADR-010-align-the-ui-with-the-dhcw-design-system.md),

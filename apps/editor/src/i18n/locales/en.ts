@@ -905,6 +905,11 @@ export const en = {
       status: "Status:",
       /** The free-text field the public site shows, not who may edit (STY-168 D4). */
       productLead: "Public product lead: {{name}}",
+      /**
+       * On a card, in place of the public product lead where leads are assigned
+       * (STY-170 D8): `names` is up to two leads by name, the rest counted, or "None".
+       */
+      assignedLeads: "Assigned leads: {{names}}",
       updated: "Updated {{date}}",
     },
     /** A roadmap's badge on its card, and the title of its page's notice. */

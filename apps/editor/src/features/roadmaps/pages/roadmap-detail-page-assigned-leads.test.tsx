@@ -105,6 +105,32 @@ describe("A roadmap's assigned leads, to a member who may change it (STY-180 S1)
     ).toBeInTheDocument()
     expect(listAssignments).toHaveBeenCalledTimes(2)
   })
+
+  it("reads both again once while the leads leave out a lead who may change it, never marking them (STY-170 D22)", async () => {
+    const { listAssignments, roadmapRepository } = await renderLeadsPage({
+      // Still left out after the check: shown as read, and not checked again.
+      answers: [assignmentsOf([CARYS])],
+    })
+    const listRoadmaps = vi.spyOn(roadmapRepository, "listRoadmaps")
+
+    expect(
+      await findLeadsLine("Assigned leads: Carys Evans"),
+    ).toBeInTheDocument()
+    expect(listAssignments).toHaveBeenCalledTimes(2)
+    expect(listRoadmaps).toHaveBeenCalledTimes(1)
+    expect(main().queryByText(/\(you\)/)).toBeNull()
+  })
+
+  it("marks the reader once a read again names them (STY-170 D22)", async () => {
+    const { listAssignments } = await renderLeadsPage({
+      answers: [assignmentsOf([CARYS]), assignmentsOf([YOU, CARYS])],
+    })
+
+    expect(
+      await findLeadsLine("Assigned leads: Alex Lead (you) and Carys Evans"),
+    ).toBeInTheDocument()
+    expect(listAssignments).toHaveBeenCalledTimes(2)
+  })
 })
 
 describe("More's Assigned leads (STY-180, STY-168 D9)", () => {

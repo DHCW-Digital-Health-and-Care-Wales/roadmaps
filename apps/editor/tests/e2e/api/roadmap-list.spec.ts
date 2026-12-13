@@ -6,10 +6,10 @@ import { focusColours, indicatorOf, useLanguage } from "../fixtures/look"
 import { expect, test } from "./fixtures/test"
 
 // STY-196: the roadmap list to a Product Lead, its actions on the title's row from
-// 640px and the switch between every roadmap and theirs under it. What shows, and the
-// view kept between pages, are held by the page tests; this holds what jsdom cannot see:
-// where it sits, how the switch wraps where its words don't fit, its focus indicator,
-// and its structure.
+// 640px and the switch between every roadmap and theirs under it; STY-170: each card's
+// assigned leads. What shows, and the view kept between pages, are held by the page
+// tests; this holds what jsdom cannot see: where it sits, how the switch and the leads
+// wrap where their words don't fit, its focus indicator, and its structure.
 
 test.use({ reducedMotion: "reduce" })
 
@@ -51,7 +51,7 @@ test("at 1280px, Add a roadmap and Refresh end the title's row, the switch under
   expect(first.y).toBeGreaterThanOrEqual(all.bottom)
 })
 
-test("in Cymraeg at 320px with three-digit counts and a family name of one long word, the switch stacks and neither view scrolls sideways", async ({
+test("in Cymraeg at 320px with three-digit counts, a family name of one long word and two leads named, the switch stacks and neither view scrolls sideways", async ({
   page,
   api,
 }) => {
@@ -71,6 +71,9 @@ test("in Cymraeg at 320px with three-digit counts and a family name of one long 
   const [a, b] = await boxesOf(all, assigned)
   // One over the other.
   expect(b.y).toBeGreaterThan(a.y)
+  await expect(
+    main.getByText("Arweinwyr penodedig: Carys Evans (chi) a Gareth Davies"),
+  ).toBeVisible()
   expect(await scrollsSideways(page)).toBe(false)
 
   await assigned.click()
@@ -173,6 +176,44 @@ test("the structure of the view of a Product Lead assigned no roadmap", async ({
       - heading "No roadmaps assigned to you yet" [level=2]
       - text: Add a roadmap, or ask an assigned lead or an admin to add you to one.
       - button "Show all roadmaps"
+    `,
+  )
+})
+
+test("the list's structure while its assigned leads can't be read: one warning above the cards", async ({
+  page,
+  api,
+}) => {
+  api.signIn()
+  api.readOnly("national-data-resource")
+  // A lost request, which the API can't produce on cue.
+  await page.route("**/api/v1/tenants/dhcw/roadmap-assignments", (route) =>
+    route.abort(),
+  )
+  const main = await openList(page, 1280)
+  await expect(main.getByRole("alert")).toBeVisible({ timeout: 15_000 })
+
+  await expect(main).toMatchAriaSnapshot(
+    `
+    - region "Roadmaps":
+      - heading "Roadmaps" [level=1]
+      - paragraph: 2 roadmaps, 1 not published
+      - button "Add a roadmap"
+      - button "Refresh"
+      - group "Roadmaps view":
+        - button "All roadmaps (2)" [pressed]
+        - button "Assigned to you (1)"
+      - alert:
+        - text: Couldn't load the assigned leads Couldn't connect. Check your internet connection and try again.
+        - button "Retry"
+      - heading "Digital Services for the Public" [level=2]
+      - list "Digital Services for the Public":
+        - listitem:
+          - link "NHS Wales App"
+      - heading "No product family" [level=2]
+      - list "No product family":
+        - listitem:
+          - link "National Data Resource"
     `,
   )
 })

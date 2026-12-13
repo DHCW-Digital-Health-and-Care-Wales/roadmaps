@@ -1,6 +1,7 @@
 # CHO-103: Screenshot capture specs run through one helper
 
-- **Status**: Proposed — owner-requested helper to replace bespoke scratch Playwright capture scaffolds across UI stories
+- **Status**: Done — `scripts/agent/screenshot-capture.sh` runs a throwaway capture spec
+  against the current checkout's build or a served URL, and `screenshots.md` points to it
 - **Type**: Chore + Docs
 - **Area**: E2E + Docs
 - **Epic**: standalone
@@ -221,3 +222,71 @@ use `page.reload()` (`STY-179`).
   sharing shell helpers with it is welcome.
 - A full-stack target (real API and database): not one of S1's three. Pattern 1 shows the
   hand wiring `STY-181` used.
+
+## Delivery
+
+### Departures
+
+- **S1, the helper's shape (agent):** the helper,
+  `screenshot-capture.sh <target> <before|after> <spec>`, takes the phase as its second
+  argument, so a run that leaves it
+  out puts the spec in its place and is refused (D2). It copies the spec into the scratch
+  directory as `capture.spec.ts`, beside `e2e`, and writes a Playwright config there with
+  no import (`playwright.config.mjs`), so nothing in it resolves through the checkout's
+  configs. `--timeout <seconds>` (default 300) sets the bound `timeout -s INT` puts on
+  Playwright.
+- **S1, what a build reads (agent):** the editor's builds set `VITE_DATA_SOURCE` (`api`
+  or `sheets`) and `VITE_BASE_PATH=/` on their command, so a checkout's `.env.local` or a
+  `GITHUB_REPOSITORY` in the environment changes neither the mode nor the served path.
+  The public site's build runs `vite build`, its SSR build and a copy of `prerender.ts`,
+  as _Starting point_ set out, without the `tsc -b` its `build` script runs first: type
+  errors are the gate's to catch, and `tsc -b` writes build info beside the sources.
+- **S3, further refusals (agent):** besides S3's list, the helper refuses a `SHOTS`
+  inside the checkout but outside the git-ignored `.artifacts/`, a `SHOTS` or a `TMPDIR`
+  (where the log goes) inside what cleanup would remove (the scratch directory, or the
+  topmost directory it makes for a `--dir`), a `TMPDIR` inside the checkout, and `--url`
+  with `--port`. Each exits 2 before anything is made.
+- **S3, the route generator (agent):** the editor's build and its preview's start both
+  run TanStack's route generator, which writes into the checkout whatever `--outDir`
+  says: `apps/editor/src/routeTree.gen.ts` when stale, and a route file whose
+  `createFileRoute` path is (review rounds 1 and 2). The helper copies `src/routes/` and
+  the tree (or notes its absence) into its scratch directory before an editor build,
+  puts back what changed after the build and once the preview listens, then disarms the
+  copy so a later change is left alone; an earlier exit puts it back in cleanup. The
+  editor's build configuration is unchanged.
+- **Shared helpers (agent):** the scratch-directory guards, `stop_tree`, `port_open`,
+  the free-port pick, the 60 s readiness wait and the keep-or-remove step moved from
+  `screenshot-baseline.sh` into `scripts/agent/lib/scratch.sh`, which both scripts
+  source, so the guards the new test holds are the baseline's too. The baseline behaves
+  as before (observed below), except that a preview exiting before it serves now ends
+  it non-zero, and its `--help` now says the editor builds in the data source its
+  environment names (`VITE_DATA_SOURCE=api` for API mode), which S2's `before --url`
+  path relies on.
+- **S4 (agent):** `screenshots.md` no longer offers `pnpm editor:dev` or the
+  `playwright-cli` skill as capture routes (that skill already defers PR captures to
+  `screenshots.md`), and `ux-prototypes` loses the hand-wiring sentence the helper made
+  false, keeping its pointer to _Capture_.
+  PR #595 (`STY-179`'s retrospective), still open, rewrites the coverage paragraph this
+  change leaves word for word, so whichever merges second keeps both.
+
+### Contract for dependents
+
+- A capture spec reads `PHASE` and `SHOTS` from `process.env`; for the editor it imports
+  through `./e2e/` (`apps/editor/tests/e2e/`), and `--help` names each target's fixture
+  `test`. Captures under `--record <id>` land in `.artifacts/screenshots/<id>/`.
+- `scripts/agent/lib/scratch.sh` is sourced, never run: `plan_scratch`, `make_scratch`
+  and `remove_scratch` keep cleanup to what the script made; a caller defines `ROOT` and
+  `die_usage`.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | observed runs at `512e78fc` plus this change: `editor-api` (6 s), `editor-sheets` and `public-site` (with its prerender) each built into `/tmp`, served on a free port and captured a screen; no `dist*` appeared in either app and `git status` was unchanged                                                                                                                                                                                                                                                                                                                   |
+| S1       | observed runs: a spec waiting on a missing locator with `--timeout 12` exited 124 and its kept log named the test and locator; one using the default `actionTimeout` failed in 5 s and exited 1 naming the log; `SIGTERM` to the helper mid-run exited 143, with no preview, Playwright or browser left and the scratch directory gone; `--keep` left the wired directory (`node_modules` a link)                                                                                                                                                                                |
+| S2       | observed run: `VITE_DATA_SOURCE=api screenshot-baseline.sh origin/main editor --dir <scratchpad>/bl/nested` served `512e78fc`; `editor-api before … --url` against it captured in 3 s with no build or second server; stopping the baseline by PID removed `bl`, the topmost directory it made                                                                                                                                                                                                                                                                                   |
+| S3       | `scripts/agent/screenshot-capture.test.ts` (16 tests): each of 18 single breaks of a guard (the phase, including its whole check deleted, `--record`, `SHOTS` unset, in the checkout or in cleanup's reach, `TMPDIR` in the checkout or in cleanup's reach, `--dir` in the checkout or not empty, emptying a `--dir` that existed, removing from the topmost made directory, the log outside the scratch directory, putting back the route tree and route files, removing a tree the build made, putting back after the preview starts, disarming once it has) turned a test red |
+| S3       | observed runs: a `--port` already listening, an unknown target, phase or option, a missing spec, `--timeout 0` and an `ftp://` `--url` each exited 2 before building                                                                                                                                                                                                                                                                                                                                                                                                             |
+| S3       | observed run: with `routeTree.gen.ts` made stale and `account.tsx` declaring `createFileRoute("/old-account")`, a bare `vite build` into `/tmp` rewrote both, while an `editor-api` capture through the helper left both byte for byte as found, read by the spec mid-run and after exit                                                                                                                                                                                                                                                                                         |
+| S2       | observed run after review fixes: `screenshot-baseline.sh origin/main public-site` served `d2cc2dae`, a `public-site before … --url` capture against it passed, and stopping it by PID removed the topmost directory it made                                                                                                                                                                                                                                                                                                                                                      |
+| S4       | `.agents/skills/implement-story/references/screenshots.md`, _Capture_ and _Before and after_; the helper's `--help`                                                                                                                                                                                                                                                                                                                                                                                                                                                              |

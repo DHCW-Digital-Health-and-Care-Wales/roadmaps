@@ -20,9 +20,10 @@ import {
 
 /**
  * Drives a copy of `screenshot-capture.sh` in a scratch checkout whose editor has a
- * stubbed Playwright, against `--url` so nothing is built: only the guards that keep
- * files safe (CHO-103 S3), the refusals and what cleanup removes. The rest of the helper
- * is held by the runs recorded in CHO-103's Delivery.
+ * stubbed Playwright and Vite, mostly against `--url` so nothing is built: only the
+ * guards that keep files safe (CHO-103 S3), the refusals, what cleanup removes and the
+ * route tree put back. The rest of the helper is held by the runs recorded in CHO-103's
+ * Delivery.
  */
 const HERE = import.meta.dirname
 
@@ -36,7 +37,7 @@ function capture(args: string[], env: NodeJS.ProcessEnv = {}) {
     join(repo, "scripts", "agent", "screenshot-capture.sh"),
     args,
     {
-      // Outside the checkout, so a SHOTS left empty would name a directory open to writes.
+      // Outside the checkout: run from inside it, an empty SHOTS would be refused anyway.
       cwd: s.dir,
       env: { ...s.env, TMPDIR: tmp, SHOTS: shots, ...env },
     },
@@ -72,6 +73,20 @@ touch "$SHOTS/shot-$PHASE.png"
 exit "\${STUB_EXIT:-0}"
 `,
   )
+  // A build that regenerates the route tree in the checkout, then fails.
+  writeStub(
+    bin,
+    "vite",
+    `echo "vite $*" >> "${s.calls}"
+printf regenerated > src/routeTree.gen.ts
+exit 1
+`,
+  )
+  mkdirSync(join(repo, "apps", "editor", "src"))
+  writeFileSync(
+    join(repo, "apps", "editor", "src", "routeTree.gen.ts"),
+    "as found",
+  )
   writeFileSync(join(s.dir, "capture.spec.ts"), "")
   // As in a checkout that has saved captures before, so a --record of ../ resolves.
   mkdirSync(join(repo, ".artifacts", "screenshots"), { recursive: true })
@@ -85,6 +100,11 @@ afterEach(() => {
 const SPEC = () => join(s.dir, "capture.spec.ts")
 const URL = "http://localhost:9/"
 
+/** An editor-api run of the spec against `URL`, with `rest` after it. */
+function onUrl(phase: string, ...rest: string[]): string[] {
+  return ["editor-api", phase, SPEC(), "--url", URL, ...rest]
+}
+
 describe("refusals", () => {
   it.each<[string, () => string[], () => NodeJS.ProcessEnv]>([
     // A defaulted phase would overwrite the before captures (D2).
@@ -93,67 +113,36 @@ describe("refusals", () => {
       () => ["editor-api", SPEC(), "--url", URL],
       () => ({}),
     ],
+    ["an unknown phase", () => onUrl("both"), () => ({})],
     [
       "a --record that is not a record ID",
-      () => [
-        "editor-api",
-        "before",
-        SPEC(),
-        "--url",
-        URL,
-        "--record",
-        "../../../outside",
-      ],
+      () => onUrl("before", "--record", "../../../outside"),
       () => ({}),
     ],
     [
       "neither --record nor SHOTS",
-      () => ["editor-api", "before", SPEC(), "--url", URL],
+      () => onUrl("before"),
       () => ({ SHOTS: "" }),
     ],
     [
       "a SHOTS inside the checkout outside .artifacts/",
-      () => ["editor-api", "before", SPEC(), "--url", URL],
+      () => onUrl("before"),
       () => ({ SHOTS: join(repo, "apps", "shots") }),
     ],
     [
       "a SHOTS inside what cleanup would remove",
-      () => [
-        "editor-api",
-        "before",
-        SPEC(),
-        "--url",
-        URL,
-        "--dir",
-        join(s.dir, "made", "run"),
-      ],
+      () => onUrl("before", "--dir", join(s.dir, "made", "run")),
       () => ({ SHOTS: join(s.dir, "made", "shots") }),
     ],
     [
       "a --dir inside the checkout",
-      () => [
-        "editor-api",
-        "before",
-        SPEC(),
-        "--url",
-        URL,
-        "--dir",
-        join(repo, "scratch"),
-      ],
+      () => onUrl("before", "--dir", join(repo, "scratch")),
       () => ({}),
     ],
     [
       "a TMPDIR inside the checkout",
       // With --dir, so only the log would go under TMPDIR.
-      () => [
-        "editor-api",
-        "before",
-        SPEC(),
-        "--url",
-        URL,
-        "--dir",
-        join(s.dir, "made", "run"),
-      ],
+      () => onUrl("before", "--dir", join(s.dir, "made", "run")),
       () => ({ TMPDIR: join(repo, "apps") }),
     ],
   ])("refuses %s with 2, making and running nothing", async (_, args, env) => {
@@ -175,18 +164,21 @@ describe("refusals", () => {
     mkdirSync(dir)
     writeFileSync(join(dir, "mine"), "")
 
-    const result = await capture([
-      "editor-api",
-      "before",
-      SPEC(),
-      "--url",
-      URL,
-      "--dir",
-      dir,
-    ])
+    const result = await capture(onUrl("before", "--dir", dir))
 
     expect(result.code, result.stderr).toBe(2)
     expect(readdirSync(dir)).toEqual(["mine"])
+    expect(called(s.calls, "playwright")).toEqual([])
+  })
+
+  it("refuses a TMPDIR that cleanup would empty, where the log would be lost", async () => {
+    const dir = join(s.dir, "shared")
+    mkdirSync(dir)
+
+    const result = await capture(onUrl("after", "--dir", dir), { TMPDIR: dir })
+
+    expect(result.code, result.stderr).toBe(2)
+    expect(readdirSync(dir)).toEqual([])
     expect(called(s.calls, "playwright")).toEqual([])
   })
 })
@@ -194,10 +186,9 @@ describe("refusals", () => {
 describe("cleanup", () => {
   it("removes only the directories it made, keeping the captures, the log and what its links name", async () => {
     mkdirSync(join(s.dir, "parent"))
-    const dir = join(s.dir, "parent", "made", "run")
 
     const result = await capture(
-      ["editor-api", "after", SPEC(), "--url", URL, "--dir", dir],
+      onUrl("after", "--dir", join(s.dir, "parent", "made", "run")),
       { STUB_EXIT: "1" },
     )
 
@@ -220,15 +211,7 @@ describe("cleanup", () => {
     const dir = join(s.dir, "empty")
     mkdirSync(dir)
 
-    const result = await capture([
-      "editor-api",
-      "after",
-      SPEC(),
-      "--url",
-      URL,
-      "--dir",
-      dir,
-    ])
+    const result = await capture(onUrl("after", "--dir", dir))
 
     expect(result.code, result.stderr).toBe(0)
     expect(readdirSync(dir)).toEqual([])
@@ -236,10 +219,9 @@ describe("cleanup", () => {
   })
 
   it("saves under the checkout's .artifacts/ for --record, removing its own mktemp directory", async () => {
-    const result = await capture(
-      ["editor-api", "before", SPEC(), "--url", URL, "--record", "CHO-103"],
-      { SHOTS: "" },
-    )
+    const result = await capture(onUrl("before", "--record", "CHO-103"), {
+      SHOTS: "",
+    })
 
     expect(result.code, result.stderr).toBe(0)
     expect(
@@ -248,5 +230,18 @@ describe("cleanup", () => {
     expect(readdirSync(tmp).filter((name) => !name.endsWith(".log"))).toEqual(
       [],
     )
+  })
+
+  it("puts back the checkout's route tree that an editor build regenerated", async () => {
+    const result = await capture(["editor-api", "after", SPEC()])
+
+    expect(result.code).toBe(1)
+    expect(called(s.calls, "vite")).toHaveLength(1)
+    expect(
+      readFileSync(
+        join(repo, "apps", "editor", "src", "routeTree.gen.ts"),
+        "utf8",
+      ),
+    ).toBe("as found")
   })
 })

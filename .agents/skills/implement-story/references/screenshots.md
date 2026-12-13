@@ -11,18 +11,15 @@ account, token or spreadsheet.
 ## Capture
 
 Run each capture with `scripts/agent/screenshot-capture.sh <target> <before|after>
-<spec> --record <record-id>`, its spec a throwaway file in a scratch directory outside
-the repository, unless it is a proper E2E test. The helper builds the target
-(`editor-api`, `editor-sheets` or `public-site`) from the current checkout into its own
-scratch directory and serves it on a free port, or runs against `--url`, then runs the
-spec under Playwright with the settings a capture needs, and removes what it made; its
-`--help` gives the fixture `test` and fakes each target's spec imports. One spec serves
-both phases: it reads `PHASE` and `SHOTS` from `process.env` and saves each capture to
-`` `${SHOTS}/<name>-${PHASE}.png` ``. When it fails, read the log it names: an
-interrupted run reports the test and the locator it was waiting on. For a dark capture,
-call `useTheme(page, "dark")` from `./e2e/fixtures/look` before navigating: the app is
-light until the user chooses dark (ADR-005), so `colorScheme: "dark"` alone captures
-the light theme.
+<spec> --record <record-id>`: its `--help` gives the targets, how it builds and serves
+them or takes `--url`, the settings Playwright runs with, and the fixture `test` each
+target's spec imports. Keep the spec in a scratch directory, not in the repository,
+unless it is a proper E2E test. One spec serves both phases: it reads `PHASE` and
+`SHOTS` from `process.env` and saves each capture to `` `${SHOTS}/<name>-${PHASE}.png` ``.
+When a run fails, read the log it names: an interrupted run reports the test and the
+locator it was waiting on. For a dark capture, call `useTheme(page, "dark")` from
+`./e2e/fixtures/look` before navigating: the app is light until the user chooses dark
+(ADR-005), so `colorScheme: "dark"` alone captures the light theme.
 
 Cover desktop (1280 px) and phone (375 px), light and dark mode where relevant,
 in English, and in Welsh (`cy`) only when the record or the owner asks for it.
@@ -46,10 +43,9 @@ checkout merely to obtain a baseline: serve the base revision with
 `./scripts/agent/screenshot-baseline.sh <base> <editor|public-site>` (`--help`
 for its options), which builds it from a scratch copy with its own dependencies
 and the checkout's `apps/editor/.env*.local`, prints its URL once it accepts
-connections, serves until stopped and then removes the copy; an API-mode editor
-needs `VITE_DATA_SOURCE=api` on its command. Run it in the background, run the
-`before` phase against its URL with `--url`, and stop it by its PID once the
-captures are taken.
+connections, serves until stopped and then removes the copy. Run it in the
+background, run the `before` phase against its URL with `--url`, and stop it by its
+PID once the captures are taken.
 
 After the review fixes, capture the matching after states with comparable
 viewport, data and navigation. Publish every pair and every new capture in the

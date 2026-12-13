@@ -23,9 +23,12 @@ The spec runs from a scratch directory, so it imports, beside @playwright/test:
   public-site    @playwright/test alone: the build serves the E2E fixture data
 
 and reads PHASE (before or after) and SHOTS (where it saves its captures) from
-process.env. Playwright runs with baseURL naming the server, actionTimeout 5000,
-reducedMotion "reduce", locale en-GB, timezone Europe/London and service workers
-blocked, under `timeout -s INT`, its output in a log file kept after exit.
+process.env. Playwright runs one worker with baseURL naming the server, a 60 s
+test timeout (test.setTimeout raises it), actionTimeout 5000, reducedMotion "reduce",
+colorScheme "light", locale en-GB, timezone Europe/London and service workers
+blocked, under `timeout -s INT`, its output in a log file under $TMPDIR kept after
+exit. An editor build that regenerates apps/editor/src/routeTree.gen.ts has the
+checkout's copy put back as it was.
 
   --record <id>    save to <checkout>/.artifacts/screenshots/<id> (e.g. STY-123);
                    without it, SHOTS must be set in the environment
@@ -39,9 +42,10 @@ blocked, under `timeout -s INT`, its output in a log file kept after exit.
   -h, --help       print this help
 
 Exits 2 on a refusal, before building: a bad argument, a missing or unknown phase,
-a missing spec, no --record or SHOTS, a SHOTS inside the checkout outside .artifacts/
-or in what cleanup removes, a --dir inside the checkout or not empty, or a --port
-that already accepts connections. Otherwise exits with the build's, the preview's
+a missing spec, no --record or SHOTS, a SHOTS inside the checkout outside .artifacts/,
+a SHOTS or TMPDIR in what cleanup removes or a TMPDIR inside the checkout, a --dir
+inside the checkout or not empty, --url with --port, or a --port that already
+accepts connections. Otherwise exits with the build's, the preview's
 or Playwright's status (124 when Playwright was interrupted at --timeout; 1 when
 the preview accepts no connection within 60 s; 130 or 143 when stopped by a signal).
 USAGE
@@ -151,12 +155,26 @@ outside_checkout "$tmp" || die_usage "TMPDIR must be outside the checkout: $tmp"
 if [ -n "$scratch_dir" ] && path_within "$(scratch_root)" "$shots"; then
   die_usage "SHOTS must be outside what cleanup removes ($(scratch_root)): $shots"
 fi
+# So would the log.
+if [ -n "$scratch_dir" ] && path_within "$(scratch_root)" "$tmp"; then
+  die_usage "TMPDIR, where the log goes, must be outside what cleanup removes ($(scratch_root)): $tmp"
+fi
 if [ -n "$port" ] && port_open "$port"; then
   die_usage "port $port already accepts connections; pass a free --port, or none"
 fi
 
 server=""
 child=""
+# The editor's build regenerates its route tree in the checkout when the tree is stale:
+# a copy of the file as found, kept in the scratch directory, is put back after it.
+route_tree="$ROOT/apps/editor/src/routeTree.gen.ts"
+route_tree_copy=""
+
+# Puts the checkout's route tree back as it was before the build, if the build changed it.
+restore_route_tree() {
+  [ -n "$route_tree_copy" ] && [ -f "$route_tree_copy" ] || return 0
+  cmp -s -- "$route_tree_copy" "$route_tree" || cp -p -- "$route_tree_copy" "$route_tree"
+}
 
 # Stops what the script started, by PID, and removes only what it made (lib/scratch.sh).
 # shellcheck disable=SC2329 # run by the EXIT trap, which the script's final exit reaches
@@ -168,11 +186,8 @@ cleanup() {
     stop_tree "$pid"
     wait "$pid" 2>/dev/null || true
   done
-  if [ "$keep" = true ] && [ "$scratch_populated" = true ]; then
-    echo "==> Kept the scratch directory: $scratch_dir"
-  else
-    remove_scratch
-  fi
+  restore_route_tree
+  finish_scratch "$keep"
   exit "$status"
 }
 trap cleanup EXIT
@@ -232,9 +247,9 @@ run_logged() {
 
 vite="$app_dir/node_modules/.bin/vite"
 case "$target" in
-  editor-api) build_env=(env VITE_DATA_SOURCE=api VITE_BASE_PATH=/) ;;
-  editor-sheets) build_env=(env VITE_DATA_SOURCE=sheets VITE_BASE_PATH=/) ;;
-  public-site) build_env=(env ROADMAPS_DATA=e2e/fixtures/roadmaps.json) ;;
+  editor-api) target_env=(env VITE_DATA_SOURCE=api VITE_BASE_PATH=/) ;;
+  editor-sheets) target_env=(env VITE_DATA_SOURCE=sheets VITE_BASE_PATH=/) ;;
+  public-site) target_env=(env ROADMAPS_DATA=e2e/fixtures/roadmaps.json) ;;
 esac
 
 # Builds into the scratch directory, never the checkout's dist/. `--bypass-lock`: Vite's
@@ -242,12 +257,17 @@ esac
 # with the checkout's own E2E servers.
 build() {
   echo "==> Building $target into $scratch_dir/dist (log: $log)"
-  run_logged "the $target build" "${build_env[@]}" "$vite" build --bypass-lock \
+  if [ "$app" = editor ] && [ -f "$route_tree" ]; then
+    route_tree_copy="$scratch_dir/routeTree.gen.ts"
+    cp -p -- "$route_tree" "$route_tree_copy"
+  fi
+  run_logged "the $target build" "${target_env[@]}" "$vite" build --bypass-lock \
     --outDir "$scratch_dir/dist" --emptyOutDir
+  restore_route_tree
   [ "$app" = public-site ] || return 0
   # The site's prerender reads ../dist/ and ../dist-ssr/ beside its own file, so a copy
   # of it runs from the scratch directory (CHO-103).
-  run_logged "the public site's SSR build" "${build_env[@]}" "$vite" build --bypass-lock \
+  run_logged "the public site's SSR build" "${target_env[@]}" "$vite" build --bypass-lock \
     --ssr src/entry-server.tsx --outDir "$scratch_dir/dist-ssr" --emptyOutDir
   mkdir -- "$scratch_dir/scripts"
   cp -- "$app_dir/scripts/prerender.ts" "$scratch_dir/scripts/prerender.ts"
@@ -258,7 +278,6 @@ build() {
 # 60 s, until it accepts connections. A port that already accepts connections is refused
 # (exit 2), never reused: the URL would name another server.
 serve() {
-  local tries=0 status=0
   if [ -z "$port" ]; then
     port=$(free_port) || {
       echo "screenshot-capture: could not pick a free port" >&2
@@ -270,23 +289,14 @@ serve() {
     exit 2
   fi
   echo "==> the $target preview on port $port" >>"$log"
-  (cd "$app_dir" && exec "${build_env[@]}" "$vite" preview --bypass-lock \
+  (cd "$app_dir" && exec "${target_env[@]}" "$vite" preview --bypass-lock \
     --outDir "$scratch_dir/dist" --port "$port" --strictPort) >>"$log" 2>&1 &
   server=$!
-  until port_open "$port"; do
-    if ! kill -0 "$server" 2>/dev/null; then
-      wait "$server" || status=$?
-      server=""
-      echo "screenshot-capture: the preview exited (status $status) before serving on port $port; log: $log" >&2
-      exit "$((status == 0 ? 1 : status))"
-    fi
-    if [ "$tries" -ge 300 ]; then
-      echo "screenshot-capture: the preview accepted no connection on port $port within 60 s; log: $log" >&2
-      exit 1
-    fi
-    tries=$((tries + 1))
-    sleep 0.2
-  done
+  wait_for_port "$server" "$port" screenshot-capture || {
+    local status=$?
+    echo "screenshot-capture: the preview's log: $log" >&2
+    exit "$status"
+  }
   url="http://localhost:$port/"
   [ "$app" = editor ] || url="${url}product-roadmaps/"
 }

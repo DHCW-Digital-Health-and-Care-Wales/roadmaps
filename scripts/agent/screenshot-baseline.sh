@@ -24,7 +24,8 @@ Builds and serves <editor|public-site> as it was at <base-rev> from a scratch co
 with its own dependencies, leaving the checkout untouched. Prints
 "==> Scratch copy: <dir>" once built and "==> Baseline <short-sha> (<app>) at <url>"
 once the preview accepts connections, then serves in the foreground until stopped
-(Ctrl-C or SIGTERM).
+(Ctrl-C or SIGTERM). The editor builds in the data source its environment names:
+prefix VITE_DATA_SOURCE=api for API mode.
 
   --port <n>    serve on this port (default: a free port)
   --dir <dir>   extract into this directory, outside the checkout, which must not
@@ -114,11 +115,7 @@ cleanup() {
     stop_tree "$child"
     wait "$child" 2>/dev/null || true
   fi
-  if [ "$keep" = true ] && [ "$scratch_populated" = true ]; then
-    echo "==> Kept the scratch copy: $scratch_dir"
-  else
-    remove_scratch
-  fi
+  finish_scratch "$keep"
   exit "$status"
 }
 trap cleanup EXIT
@@ -144,27 +141,14 @@ run_in_copy() {
 # exits first ends the script with its status. A port that already accepts connections
 # is refused first (exit 2): the URL would name another server.
 serve_in_copy() {
-  local status=0 tries=0
+  local status=0
   if port_open "$port"; then
     echo "screenshot-baseline: port $port already accepts connections; pass a free --port, or none" >&2
     exit 2
   fi
   (cd "$dir" && exec "$@") &
   child=$!
-  until port_open "$port"; do
-    if ! kill -0 "$child" 2>/dev/null; then
-      wait "$child" || status=$?
-      child=""
-      echo "screenshot-baseline: the preview exited (status $status) before serving on port $port" >&2
-      return "$status"
-    fi
-    if [ "$tries" -ge 300 ]; then
-      echo "screenshot-baseline: the preview accepted no connection on port $port within 60 s" >&2
-      return 1
-    fi
-    tries=$((tries + 1))
-    sleep 0.2
-  done
+  wait_for_port "$child" "$port" screenshot-baseline || return
   echo "==> Baseline $short ($app) at $url"
   wait "$child" || status=$?
   child=""

@@ -34,8 +34,7 @@ Read these before drawing anything:
   design would reuse (`apps/editor/src/components/ui/`). See them as the app draws them
   too, since class names alone misdraw the shell: capture each at 1280px and
   375px wide with Google faked, by the first paragraph of _Capture_ in
-  `.agents/skills/implement-story/references/screenshots.md`, with `SHOTS` naming
-  your scratchpad in place of `--record`
+  `.agents/skills/implement-story/references/screenshots.md`
 
 A record not yet grilled has open questions where its scenarios will be. Ask
 the owner before drawing for them: list each open question that bears on the

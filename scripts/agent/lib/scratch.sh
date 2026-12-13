@@ -105,6 +105,16 @@ make_scratch() {
   scratch_populated=true
 }
 
+# On exit: keeps the scratch directory when $1 is true, saying so, else removes only what
+# make_scratch made.
+finish_scratch() {
+  if [ "$1" = true ] && [ "$scratch_populated" = true ]; then
+    echo "==> Kept the scratch directory: $scratch_dir"
+  else
+    remove_scratch
+  fi
+}
+
 # Removes only what make_scratch made: the topmost directory it made, or the contents of
 # a --dir that already existed. rm -rf never descends through a symlink, so a link into
 # the checkout's node_modules loses only the link.
@@ -130,4 +140,24 @@ free_port() {
 s.listen(0, "127.0.0.1", () => { console.log(s.address().port); s.close() })')
   [[ "$port" =~ ^[0-9]+$ ]] || return 1
   printf '%s\n' "$port"
+}
+
+# Waits until something accepts connections on port $2 while process $1 runs, within
+# 60 s. Returns 0 once it does; otherwise prints why on stderr, prefixed with $3, and
+# returns the process's exit status (at least 1) when it exited first, or 1 on timeout.
+wait_for_port() {
+  local pid=$1 port=$2 name=$3 tries=0 status=0
+  until port_open "$port"; do
+    if ! kill -0 "$pid" 2>/dev/null; then
+      wait "$pid" || status=$?
+      echo "$name: the preview exited (status $status) before serving on port $port" >&2
+      return "$((status == 0 ? 1 : status))"
+    fi
+    if [ "$tries" -ge 300 ]; then
+      echo "$name: the preview accepted no connection on port $port within 60 s" >&2
+      return 1
+    fi
+    tries=$((tries + 1))
+    sleep 0.2
+  done
 }

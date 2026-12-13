@@ -32,8 +32,9 @@ stays working until
 ## Owner decisions waiting
 
 - [STY-170](STY-170-assigned-roadmaps-visibility-on-roadmap-list-and-account-page.md)
-  (`Needs grilling`): Step 1 scope narrowed (`D2`–`D6`), awaiting owner design selection
-  from the
+  (`Needs grilling`): UX designs settled (`D7`–`D9`: revised `1C` with `Assigned leads`
+  replacing `Public product lead` on API-mode cards, and `2C` without `Not published` tags
+  on `/account`); remaining detail questions (`Q1`–`Q9`) ready for grilling from the
   [assigned-roadmaps visibility UX analysis](../../analysis/assigned-roadmaps-visibility-ux-analysis.md).
 - Post-parity UX prototypes (`ux-prototypes`) and story split for live server scratch vs
   shared draft vs publish, cross-roadmap "Save all" (`ADR-015` Option 30), Admin

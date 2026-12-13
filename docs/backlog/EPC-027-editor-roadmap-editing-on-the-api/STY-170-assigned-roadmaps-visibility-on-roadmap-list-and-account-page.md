@@ -1,10 +1,6 @@
 # STY-170: Assigned-roadmaps visibility on the Roadmap list and Account page
 
-- **Status**: Needs grilling — UX designs settled (`D2`–`D9`, 2026-12-13: revised `1C`
-  with `Assigned leads` replacing `Public product lead` on API-mode cards, and `2C`
-  without `Not published` tags on `/account`); remaining details (`Q1`–`Q9`) ready for
-  grilling from the
-  [UX analysis](../../analysis/assigned-roadmaps-visibility-ux-analysis.md)
+- **Status**: Needs grilling — designs settled (`D7`–`D9`); `Q1`–`Q9` remain.
 - **Type**: Feature
 - **Area**: Features/UI + i18n (en + cy)
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)

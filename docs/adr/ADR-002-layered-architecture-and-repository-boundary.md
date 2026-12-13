@@ -29,9 +29,9 @@ app/ (composition root) is the only module that imports concrete adapters.
   `interface RoadmapRepository { listRoadmaps(options?: { signal?: AbortSignal }): Promise<Roadmap[]> }`.
   The optional `signal` (STY-002; a web-platform type, not a framework one) lets
   TanStack Query cancel superseded requests; on abort an implementation rejects with
-  the signal's reason, otherwise every failure is an `AppError`. The detail view derives a single
-  roadmap from the list (TanStack Query `select`) — we do not add `getRoadmap` until a
-  real need exists.
+  the signal's reason, otherwise every failure is an `AppError`. The detail view derives
+  a single roadmap from the list (TanStack Query `select`) — we do not add `getRoadmap`
+  until a real need exists.
 - `domain/roadmap/testing/roadmap-repository-contract.ts`:
   `describeRoadmapRepositoryContract(name, setup)` is the shared behavioural test the
   Google adapter and the in-memory test double run; `ApiRoadmapRepository` is held

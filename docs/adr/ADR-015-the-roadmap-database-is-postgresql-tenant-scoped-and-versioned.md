@@ -68,9 +68,12 @@ transactions or history: items without IDs, copied family cells that drift out o
 pending edits held in the browser, and client-side conflict detection with a re-read to
 settle a lost answer (ADR-012). The database must not inherit those workarounds.
 
-The requirements: every change is attributable to a person and every past version of a
-roadmap can be seen; DHCW may later host other NHS Wales organisations, each with its
-own roadmaps; the first deployment holds one organisation, DHCW. The scale is small:
+The requirements (owner direction, 2026-11-20: PostgreSQL 18 on Google Cloud, full
+attributable history, and nothing precluding a tenancy per NHS Wales organisation;
+technical detail settled during EPC-022): every change is attributable to a person and
+every past version of a roadmap can be seen; DHCW may later host other NHS Wales
+organisations, each with its own roadmaps; the first deployment holds one organisation,
+DHCW. The scale is small:
 dozens of roadmaps, hundreds of items, a handful of editors per organisation. The API's
 framework, ORM and migration tool are decided in their own ADR, identity and
 authorisation in theirs; this one binds the database, whatever writes to it.
@@ -79,8 +82,7 @@ authorisation in theirs; this one binds the database, whatever writes to it.
 
 ### Engine
 
-- **Cloud SQL for PostgreSQL 18, in `europe-west2` (London)** (owner direction,
-  2026-11-20; technical detail settled during EPC-022). AlloyDB is rejected as
+- **Cloud SQL for PostgreSQL 18, in `europe-west2` (London).** AlloyDB is rejected as
   cost and capability this scale does not use. Use core features; extensions only as
   Cloud SQL supports them and a stated rule needs them (`pgaudit` is optional).
 - PostgreSQL 18's `uuidv7()` generates keys. Its temporal constraints are not relied on:

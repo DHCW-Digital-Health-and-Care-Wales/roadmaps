@@ -39,9 +39,9 @@ database that replaces Sheets (ADR-002) will hold them as a table, linked to ite
   Wales), in no promised order. Items carry `organisationIds`. Features read the list
   through a query, never a constant.
 - **The screen sets the order** (round 4, after Q25, chosen on the agent's advice):
-  national organisations first, then
-  alphabetical by the label it shows, compared in the interface's language (round 2
-  Q16, round 3 Q21, round 4 Q24, Q25). The card and form sort English short names; the
+  national organisations first, then alphabetical by the label it shows, compared in the
+  interface's language (round 2 Q16, round 3 Q21, round 4 Q24, Q25). The card and form
+  sort English short names; the
   families page sorts full names, Welsh on the Welsh interface. The order is
   presentation, so the database and API need only the `national` column.
 - **In Sheets the list is built in** (Q13): the adapter returns them, with today's

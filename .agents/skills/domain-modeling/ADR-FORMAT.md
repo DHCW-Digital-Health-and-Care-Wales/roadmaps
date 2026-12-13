@@ -67,7 +67,7 @@ decision explains itself, as ADR-005 to ADR-007 do.
 ## Binding rules
 
 {Accepted ADRs >150 lines only (<=650 words): open with `_Synced through: <last
-amendment heading | initial decision>[, <last Date ID>]; sections below are
+amendment heading | initial decision>[, <Date ID(s)>]; sections below are
 authoritative on conflict._`, then every active checkable invariant.}
 
 ## Context

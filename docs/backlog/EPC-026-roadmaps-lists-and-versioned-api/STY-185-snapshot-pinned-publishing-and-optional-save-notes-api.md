@@ -1,7 +1,7 @@
 # STY-185: Snapshot-pinned publishing and optional save notes API
 
-- **Status**: Needs grilling — requires explicit `snapshotId` on `POST …/publish` (latest
-  or earlier snapshot) and adds optional `note` on `POST …/save` and `POST …/save-and-publish`
+- **Status**: Proposed — grilled with owner and Claude Opus 5.5 (2026-12-13, R1); ready to
+  deliver once `STY-184` lands
 - **Type**: Feature
 - **Area**: API + Infrastructure
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
@@ -17,21 +17,30 @@
 ## Summary
 
 Replaces blind "publish whatever is latest" on `POST …/publish` with explicit snapshot
-selection (`{ snapshotId }`), so a Product Lead or Admin can safely publish the exact
-shared-draft snapshot they reviewed — without accidentally publishing a co-lead's unseen
-concurrent save — or choose an earlier snapshot to revert what the public site shows
-without altering the shared draft. Also exposes the database's existing optional `note`
-column on `POST …/save` and `POST …/save-and-publish`, and updates `ApiRoadmapRepository`
-in the same change so full-stack E2E stays green ahead of the new editor UI.
+selection and an optimistic publication precondition
+(`{ snapshotId, expectedPublishedSnapshotId }`), so a Product Lead or Admin can publish
+the exact shared-draft snapshot they reviewed — without accidentally publishing a
+co-lead's unseen save or silently rolling back a co-lead's newer publication — or choose
+an earlier snapshot to revert what the public site shows without altering the shared
+draft. Also exposes optional change-set `note` on `POST …/save`,
+`POST …/save-and-publish`, `POST …/publish` and `POST …/unpublish`, and keeps the parity
+editor adapter and full-stack E2E green ahead of the new editor UI.
 
 ## Scope
 
-API route/service/repository updates (`routes/roadmaps.py`, `services/roadmaps.py`,
-`services/roadmap_save.py`, `repositories/publications.py`) under
-`apps/api/src/roadmaps_api/`, OpenAPI and `packages/api-types` regeneration, minimal
-`ApiRoadmapRepository.setRoadmapPublished` wiring in `apps/editor/src/infrastructure/`,
-and real-PostgreSQL integration, concurrency, idempotency, public-read verification and
-authorisation tests. No new editor dialogs or snapshot picker UI (`STY-187`, `STY-188`).
+API route/service/repository updates (`wire.py` `ChangeSetNote`, `errors.py`
+`roadmap.publication_conflict`, `routes/roadmaps.py`, `services/roadmaps.py`,
+`services/roadmap_save.py`, `services/edit_rights.py`, `repositories/publications.py`,
+reusing `STY-184`'s shared `roadmap_snapshot.py` parser, list-entries-by-ID resolver,
+`409 roadmap.snapshot_unreadable` and `logs.py` `roadmap_id`) under
+`apps/api/src/roadmaps_api/`, `ADR-015` _History_ and Binding rules amendment for
+`change_sets.note` redaction, OpenAPI and `packages/api-types` regeneration, minimal
+editor `api-error.ts` (`roadmap.publication_conflict`) and `ApiRoadmapRepository`
+(`#snapshots` cache, `setRoadmapPublished` and `asAsked`) updates under
+`apps/editor/src/infrastructure/`, and real-PostgreSQL integration, concurrency,
+idempotency, public-read verification and authorisation tests (`CALL_SPECS` with
+`SAME_ORIGIN_JSON_HEADERS`). Zero DB migration. No new editor dialogs or snapshot picker
+UI (`STY-187`, `STY-188`).
 
 ## Acceptance criteria
 
@@ -87,60 +96,6 @@ concurrent role/assignment revocation and the full-stack E2E suite runs
 the roadmap's `latestSnapshotId` from `STY-184`, and all API, contract and full-stack E2E
 checks pass
 
-## Open questions
-
-- **Q1**: Should `POST …/publish` (and `POST …/unpublish`) also accept an optional `note`
-  on the `'publish'`/`'unpublish'` change set (e.g. recording why a lead reverted the
-  published version to an earlier snapshot)?
-  - (a) Accept optional `note` on `POST …/publish` and `POST …/unpublish` too, using the
-    same `1..1000` trimmed rule as `POST …/save` (recommended) — free at the DB layer
-    (`change_sets.note` already exists for every change-set kind) and captures audit
-    context when reverting a publication, even if `STY-188`'s MVP UI leaves it optional.
-  - (b) Keep `note` on `POST …/save` and `POST …/save-and-publish` only — slightly smaller
-    surface until publication history UI (`STY-192`) displays publish/unpublish notes.
-- **Q2**: How should `POST …/publish` refuse a snapshot of the roadmap that fails the
-  shared `PublicReadService` v2 parser and public-read mapping (`schema_version != 2`,
-  unreadable payload or unmappable list reference), and should pinning an earlier snapshot
-  whose items name a now-retired list entry be allowed as-is (matching `PublicReadService`,
-  which still renders retired entries) or flagged during grilling?
-  - (a) Refuse unreadable snapshots with `409 roadmap.snapshot_unreadable` (reusing
-    `STY-184` D7's unified error code rather than adding a second code for the same
-    condition) before opening/signing off the publication so `PublicReadService` can never
-    be pointed at a snapshot that would cause a tenant-wide `500`, and allow earlier
-    snapshots referencing still-stored retired list entries (confirming in `STY-188`
-    grilling whether to show an informational note) (recommended) — explicit, fail-closed
-    domain refusal proved by a public-read test.
-  - (b) Answer `404 request.not_found` for non-publishable snapshots as well — avoids
-    exposing snapshot readability on publish, at the cost of diverging from `STY-184` D7's
-    `409 roadmap.snapshot_unreadable` on `GET …/snapshots/{snapshotId}`.
-- **Q3**: On `POST …/save-and-publish`, when the save converges (writes no new draft
-  change set) and publishes the existing latest snapshot under the primary key (`STY-148`),
-  should the optional `note` be stored on the `'publish'` change set or only on `'save'`?
-  - (a) Store `note` on `'save'` when a save commits, and on `'publish'` too (or when the
-    save converges and only `'publish'` commits, per Q1) (recommended) — preserves the
-    user's note cleanly in both branches without losing it on a convergent save-and-publish.
-  - (b) Store `note` only on `'save'`, dropping it when the save converges — simpler, since
-    a converged save created no new snapshot.
-- **Q4**: `change_sets.note` is the first user-typed free-text field stored in immutable
-  history and returned by `STY-184` to every tenant member (Viewers included), yet
-  `ADR-015` _History_'s redaction bullet does not currently list `change_sets.note`. How
-  should redaction cover save notes?
-  - (a) Amend `ADR-015` _History_ in `STY-185`'s PR so `change_sets.note` is explicitly
-    within the reserved `content:redact` (`roadmaps_redaction_definer`) work's scope
-    (recommended) — keeps every user-typed text surface redactable under governance without
-    blocking MVP delivery.
-  - (b) Record unredactable `change_sets.note` values as an accepted residual risk for the
-    owner and warn authors in `STY-187` Q2 that notes are permanent across the tenant.
-- **Q5**: Should `POST …/publish` tolerate a bodyless call for one transition release
-  during rolling deploys (for editor tabs opened before `STY-185` ships)?
-  - (a) Accept an omitted/empty body for one transition release (resolving the latest
-    snapshot, as today, and refusing it per Q2 if it fails the shared public-read mapping)
-    alongside `{ snapshotId }`, then require `{ snapshotId }` unconditionally via a
-    recorded follow-on cleanup chore once `STY-188` ships (recommended) — prevents `422`
-    on already-open editor tabs during deploy.
-  - (b) Require `{ snapshotId }` immediately in `STY-185` — removes the legacy path in one
-    PR, accepting `422` on stale tabs opened before deploy until refreshed.
-
 ## Decisions
 
 - **D1** (owner, 2026-12-12, drafting and publishing planning R1 #3a, #4a & R2 #1a, #4a):
@@ -159,23 +114,94 @@ publishedAt } | null`) and `hasUnpublishedChanges: bool` (dropping flat `publish
   (`STY-184` D7) if Q2(a) is chosen; and any `'publish'`/`'unpublish'` change-set notes
   (if Q1(a) is chosen) store no snapshot and belong to `STY-192` rather than
   `GET …/snapshots`.
+- **D3** (owner, 2026-12-13, grilling R1 #1a, after consulting Opus): settles Q5 → require
+  `{ snapshotId }` immediately on `POST …/publish` (pre-production, matching `STY-183` D4;
+  no bodyless transition shim, keeping `PolicyAPIRoute`'s `STY-105 D8` media-type guard
+  untouched). Rely on `ApiRequestModel` `extra="forbid"`, include `snapshotId` (plus
+  `expectedPublishedSnapshotId` and `note`, D4/D8) in `_open_publication_change`'s
+  `request_hash`, and note the pre-production hash-shape change.
+- **D4** (owner, 2026-12-13, grilling R1 #2a, after consulting Opus): settles Q1 → accept
+  optional `note` (`ChangeSetNote = Annotated[str, REQUEST_TEXT, Field(min_length=1,
+max_length=NOTE_MAX_LENGTH)]`, `null`/omitted accepted, blank-only or `>1000` → `422`,
+  hashed into `request_hash` with omitted/`null` as `None`) on `POST …/save`,
+  `POST …/save-and-publish`, `POST …/publish` and `POST …/unpublish`. `POST …/unpublish`
+  takes a required JSON body `UnpublishRoadmapRequest` (`{}` for no note); convergent no-op
+  publish/unpublish keeps no change set and drops `note` cleanly; `sendReplayingOnce`
+  reuses the exact same body/note on replay.
+- **D5** (owner, 2026-12-13, grilling R1 #3a, after consulting Opus; reconciled with D2 /
+  `STY-184` D7): settles Q2 → validate snapshots via `STY-184`'s shared
+  `roadmap_snapshot.py` parser and list-entries-by-ID resolver across both `POST …/publish`
+  and `roadmap_save._publish`, in strict order `replay → hold_edit_right → load by
+(tenant_id, scope="roadmap", scope_id=roadmap_id, id=snapshot_id) (404 if absent) →
+validate → convergent no-op`. Refuse unreadable/non-v2 snapshots with `409
+roadmap.snapshot_unreadable` (reusing `STY-184` D7 per D2, logged at `error` level as
+  `roadmap_snapshot.unreadable` with `tenant_id`, `roadmap_id`, `snapshot_id`, `reason`;
+  rolling back the whole transaction and keeping the scratch on a converging
+  `save-and-publish`), and allow earlier v2 snapshots naming still-stored retired list
+  entries.
+- **D6** (owner, 2026-12-13, grilling R1 #4a, after consulting Opus): settles Q3 → on
+  `POST …/save-and-publish` and `POST …/save` (`republishIfPublished: true`), store `note`
+  on `'save'` when `'save'` commits (paired `'publish'` in the same `batch_ref` keeps
+  `note=None` so `STY-192` avoids duplicates), store `note` on `'publish'` when `'save'`
+  converges and only `'publish'` commits, and drop `note` when both converge to a no-op
+  (no change set kept); hash `note` in `_request_hash` across all three `PublishMode`s.
+- **D7** (owner, 2026-12-13, grilling R1 #5a, after consulting Opus): settles Q4 → amend
+  `ADR-015` _History_ (and Binding rules) in `STY-185`'s PR so `change_sets.note` across
+  every change-set kind is explicitly within `content:redact` (`roadmaps_redaction_definer`)
+  scope, and record that `note` never enters logs or error `params`.
+- **D8** (owner, 2026-12-13, grilling R1 #6a, after consulting Opus): refines S1/S2 →
+  require `expectedPublishedSnapshotId: UUID | null` on `POST …/publish` (`null` = expect
+  currently unpublished, `<uuid>` = expect currently pinning `<uuid>`, hashed into
+  `request_hash`, matching `STY-183` D4), checked under the roadmap lock after replay,
+  load, validation and convergent no-op (`active.snapshot_id == snapshot_id` still
+  converges `200 OK`). Mismatch refuses with `409 roadmap.publication_conflict`
+  (`params: {}`, mapped in `api-error.ts` as `{ kind: "unknown", retryable: false }`,
+  keeping `roadmap.conflict` strictly for save merges per `ADR-017`), blocking silent
+  rollback of a co-lead's newer publication without blocking rollbacks when a co-lead only
+  saved a draft.
+- **D9** (owner, 2026-12-13, grilling R1 #7a, after consulting Opus; aligned with D2):
+  refines S4 → `ApiRoadmapRepository` keeps a private `#snapshots` map (`roadmapUuid → {
+latestSnapshotId, publishedSnapshotId }`) populated from every `RoadmapResponse`
+  (`latestSnapshot.id` and `publication?.snapshotId ?? null`), with no click-time cold
+  `listRoadmaps()` fallback (failing closed with `AppError("unknown")` if uncached).
+  `setRoadmapPublished` sends `{ snapshotId, expectedPublishedSnapshotId }` on publish and
+  `{}` on unpublish, maps `409 roadmap.publication_conflict` via one `listRoadmaps()` read
+  to `{ status: "changed", roadmap }` (or `roadmap-not-found` if absent), and tightens
+  `asAsked` on publish to `answered.publication?.snapshotId === snapshotId`
+  (`answered.publication === null` on unpublish).
 
 ## Starting point
 
-- Audited at `666ec8a9` (2026-12-13):
+- Audited at `edd15b8a` (2026-12-13):
   - `apps/api/src/roadmaps_api/repositories/publications.py` already separates
-    `latest_snapshot_id()` from `publish(snapshot_id, change_set_id=...)`, and PostgreSQL
+    `latest_snapshot_id()` from `publish(snapshot_id, change_set_id=...)`; `publications`
     enforces `fk_publications_tenant_id_snapshot_id_snapshots` on `(tenant_id, roadmap_id,
-snapshot_id)`.
+snapshot_id)` and `uq_publications_tenant_id_roadmap_id_active` on `ended_at IS NULL`
+    only, so re-pinning an earlier snapshot (`S1 → S2 → S1`) needs zero DB migration. Load
+    snapshots explicitly by `(tenant_id, scope="roadmap", scope_id=roadmap_id, id=snapshot_id)`
+    after `hold_edit_right` rather than relying on FK violations (`404`, never `500`).
+  - `apps/api/src/roadmaps_api/authz/routing.py:102` sets
+    `expects_body = self.body_field is not None`, and FastAPI populates `body_field` even
+    for optional body parameters, so `enforce_json_media_type` (`STY-105 D8`) stays intact
+    with required JSON bodies on both `POST …/publish` and `POST …/unpublish` (update
+    `CALL_SPECS` in `test_authorisation.py` to `SAME_ORIGIN_JSON_HEADERS`).
   - `apps/api/src/roadmaps_api/services/roadmaps.py:423` currently hashes
-    `{"op": "roadmap.publish", "roadmapId": str(roadmap_id)}`; adding `snapshotId` to that
-    hash ensures reusing an `Idempotency-Key` with a different `snapshotId` fails closed
-    with `409 request.idempotency_conflict`.
+    `{"op": "roadmap.publish", "roadmapId": str(roadmap_id)}`; include `snapshotId`,
+    `expectedPublishedSnapshotId` and `note` (and `note` in `roadmap.unpublish` and all
+    three `PublishMode`s of `services/roadmap_save.py:392`). `open_editable_change`
+    (`services/edit_rights.py:149`) needs an optional `note: str | None = None` pass-through.
+  - `apps/api/src/roadmaps_api/logs.py:37-64` already allow-lists `snapshot_id` and
+    `reason`, and `STY-184` (hard dependency, or `STY-183` ahead of it) adds `roadmap_id`.
   - `0011_publications.sql:299-307` forbids `'publish'` change sets from modifying
     `roadmaps.last_updated` (so "Mark as updated today" belongs exclusively on `'save'`
     and `'save-and-publish'`, never standalone `POST …/publish`).
   - `apps/api/src/roadmaps_api/routes/roadmaps.py:149`: keep `republishIfPublished`
     supported on `POST …/save` until `STY-187` stops sending `true` from the editor.
+  - `apps/editor/src/app/composition.ts:97-103` memoises one `ApiRoadmapRepository` per
+    tenant, so every `Roadmap` loaded in the editor populates `#snapshots`; isolated MSW
+    tests in `api-roadmap-repository.test.ts` seed `#snapshots` via `listRoadmaps()` or
+    `addRoadmap()`. `useSetRoadmapPublished` (`:95-97`) and `usePublishedState` (`:245-247`)
+    already handle `{ status: "changed", roadmap }` natively.
 
 ## Out of scope
 

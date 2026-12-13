@@ -158,7 +158,7 @@ receive `401`, and `packages/api-types` plus `ApiRoadmapRepository` stay aligned
   `roadmap_snapshot.unreadable` with `tenant_id`, `roadmap_id`, `snapshot_id` and `reason`
   from the shared closed `Unreadable` enum, never payload text; candidate for `EPC-023`
   alerting; mapped in `api-error.ts`; add `roadmap_id` to `logs.py` if not already landed
-  by `STY-183`). `STY-185` Q2(a) reuses this code if chosen.
+  by `STY-183`). `STY-185` D5 reuses this code.
 - **D8** (owner, 2026-12-13, grilling R1 #7a, after consulting Opus): settles S2/S3
   single-snapshot response shape → shared metadata (`id`, `revision`, `kind` as the closed
   `Literal` of all 9 snapshot-storing roadmap kinds: `create`, `import`, `save`, `discard`,
@@ -170,8 +170,8 @@ receive `401`, and `packages/api-types` plus `ApiRoadmapRepository` stay aligned
   `expectedOutcome`, `phase`, `details`, resolved `tags`, resolved `organisations`),
   reusing `RoadmapFamilyResponse`, `RoadmapCategoryResponse`, `RoadmapTagResponse` and
   `RoadmapOrganisationResponse` from `routes/lists.py` without a `retired` flag yet (any
-  future `retired` flag belongs on snapshot-specific types). Any `'publish'`/`'unpublish'`
-  change-set notes (`STY-185` Q1) store no snapshot, and both those notes and soft-ended
+  future `retired` flag belongs on snapshot-specific types). `'publish'`/`'unpublish'`
+  change-set notes (`STY-185` D4) store no snapshot, and both those notes and soft-ended
   `publications` history belong to `STY-192`.
 
 ## Starting point

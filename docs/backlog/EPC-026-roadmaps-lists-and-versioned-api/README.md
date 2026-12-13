@@ -3,10 +3,10 @@
 - **Status**: Active — `STY-115`–`STY-116`, `STY-127`–`STY-128`, `STY-130`–`STY-132`,
   `STY-135`–`STY-137`, `STY-140`–`STY-141`, `STY-143`–`STY-148`, `STY-153`, `STY-154`,
   `STY-166`, `STY-167`, `STY-175`, `STY-177`, `CHO-076` and `CHO-077` done;
-  `STY-183`–`STY-184` Proposed; `STY-185` Needs grilling; `STY-190`, `STY-193` and
-  `STY-194` Placeholder; `CHO-101` Proposed and `CHO-074` Placeholder.
-- **Progress**: 24 of 30 terminal. `CHO-101`, `STY-183` and `STY-184` are selectable;
-  `STY-185` awaits grilling.
+  `STY-183`–`STY-185` Proposed; `STY-190`, `STY-193` and `STY-194` Placeholder; `CHO-101`
+  Proposed and `CHO-074` Placeholder.
+- **Progress**: 24 of 30 terminal. `CHO-101`, `STY-183` and `STY-184` are selectable, and
+  `STY-185` is `Proposed` (waits on `STY-184`).
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -24,9 +24,6 @@ scratch-expiry scheduled job. Editor screens that consume these endpoints live i
 
 ## Owner decisions waiting
 
-- [STY-185](STY-185-snapshot-pinned-publishing-and-optional-save-notes-api.md#open-questions)
-  — snapshot-pinned `POST …/publish { snapshotId }` and optional change-set `note`
-  (`Needs grilling`).
 - Persistent follow-on `Placeholder`s
   [STY-190](STY-190-restore-shared-draft-to-a-previous-snapshot.md) (`POST …/restore`),
   [STY-193](STY-193-discard-shared-draft-back-to-published-version.md) (`POST …/discard`)
@@ -140,11 +137,17 @@ _Post-parity `EPC-026` drafting and snapshot stories opened (2026-12-12):_
   `GET …/snapshots/{snapshotId}` (shared v2 parser and list-entries-by-ID repository,
   nested `roadmap` + ordered `items` with resolved `tags` and `organisations`,
   `409 roadmap.snapshot_unreadable`, amending `ADR-015` _History_ and _Publication_).
-- **`STY-185` (snapshot-pinned publishing & save notes; `Needs grilling`)**:
-  `POST …/publish` requiring `{ snapshotId }` (pinning latest or any earlier v2 snapshot
-  to revert publication without changing the shared draft), optional `note` on
-  `POST …/save` and `POST …/save-and-publish`, and `ApiRoadmapRepository` wiring to keep
-  full-stack E2E green.
+- **`STY-185` (snapshot-pinned publishing & save notes; `Proposed`, 2026-12-13, D2–D9)**:
+  requires `{ snapshotId, expectedPublishedSnapshotId, note? }` immediately on
+  `POST …/publish` (no bodyless shim, `409 roadmap.publication_conflict` on stale
+  publication precondition, reusing `STY-184` D7's shared parser and
+  `409 roadmap.snapshot_unreadable` across all publish paths while allowing retired list
+  entries), required JSON body `{ note? }` on `POST …/unpublish`, optional `note`
+  (`1..1000` via `wire.REQUEST_TEXT`, hashed in `request_hash`, amending `ADR-015`
+  _History_ for `content:redact` across all change-set kinds) on `POST …/save` and
+  `POST …/save-and-publish` (`'save'` when saving, `'publish'` when save converges,
+  dropped on convergent no-ops), and private `#snapshots` cache + tightened `asAsked` in
+  `ApiRoadmapRepository`.
 - **Deferred `Placeholder`s**:
   [STY-190](STY-190-restore-shared-draft-to-a-previous-snapshot.md) (forward
   `POST …/restore` across snapshot schema versions, flagging retired list entries and
@@ -163,8 +166,8 @@ _Reserved for later `EPC-026` stories:_
 - Change-summary history reads (paired with `EPC-027`'s `STY-192` `Placeholder`) and
   batched cross-roadmap `batch_ref` support (paired with `STY-195` `Placeholder`).
 - Audited `content:redact` procedure (`roadmaps_redaction_definer`; covering
-  `change_sets.note` alongside snapshots, summaries, draft, scratch and publication if
-  `STY-185` Q4(a) is chosen).
+  `change_sets.note` across every change-set kind alongside snapshots, summaries, draft,
+  scratch and publication per `STY-185` D7).
 
 ## Shared assumptions and contracts
 
@@ -257,11 +260,12 @@ parity editing and copy stories (`CHO-077` D1). `STY-166` supplies deletion rout
 `STY-175`’s write-race proofs. `CHO-101` reuses the resulting guard. `STY-111` and
 `STY-167` both need `STY-175` and `STY-110`’s caller check, not each other.
 `STY-177` provides the assignment read and eligibility rule before `STY-167`. Next for
-drafting and snapshots: `STY-183` (private server scratch lifecycle; `Proposed`) and
-`STY-184` (publication status & snapshot reads; `Proposed`) are ready to deliver (both
-touch `RoadmapResponse`; deliver `STY-183` before `STY-184`); `STY-185` is next to grill so
-`POST …/publish` can require `snapshotId` and wire `ApiRoadmapRepository` to send
-`latestSnapshot.id` in one green PR.
+drafting and snapshots: `STY-183` (private server scratch lifecycle; `Proposed`),
+`STY-184` (publication status & snapshot reads; `Proposed`) and `STY-185`
+(snapshot-pinned publishing & save notes; `Proposed`) are all grilled — deliver `STY-183`
+before `STY-184` (both touch `RoadmapResponse`), then `STY-185` so `POST …/publish` can
+require `{ snapshotId, expectedPublishedSnapshotId }` and wire `ApiRoadmapRepository`
+using `STY-184`'s `latestSnapshot.id` and `publication` in one green PR.
 Follow-on `Placeholder`s `STY-190` (restore to draft), `STY-193` (discard shared draft)
 and `STY-194` (scratch expiry) follow the core drafting and publishing stories.
 Remaining `EPC-026` stories follow

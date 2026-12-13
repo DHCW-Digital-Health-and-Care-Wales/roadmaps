@@ -150,6 +150,14 @@ violations and complete English/Welsh copy, and `docs/GLOSSARY.md` reflects the 
   and Published / Latest draft markers), never contiguous "version 1, 2, 3" numbers; and
   system/platform author labels (`author.kind` `"system"` / `"platform_job"`, plus fallback
   for `displayName: null`) are localised in `en.ts`/`cy.ts`.
+- **D3** (owner, 2026-12-13, `STY-185` grilling R1 #1a/#2a/#3a/#6a, after consulting Opus):
+  `POST …/publish` requires `{ snapshotId, expectedPublishedSnapshotId, note? }`
+  (`expectedPublishedSnapshotId` from `roadmap.publication?.snapshotId ?? null`; mismatch
+  refuses with `409 roadmap.publication_conflict` so the editor refreshes instead of
+  silently overwriting a co-lead's concurrent publish), `POST …/unpublish` takes a required
+  JSON body `{ note? }` (`{}` when no note), and pinning an earlier v2 snapshot naming
+  still-stored retired list entries is permitted (unreadable/non-v2 snapshots answer
+  `409 roadmap.snapshot_unreadable`).
 
 ## Starting point
 

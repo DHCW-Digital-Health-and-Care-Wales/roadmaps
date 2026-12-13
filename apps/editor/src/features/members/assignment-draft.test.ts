@@ -78,14 +78,18 @@ describe("toggleRoadmap and isSelected", () => {
 
 describe("assignmentChanges", () => {
   it("gives the roadmaps to assign and to unassign, each in title order", () => {
+    // Listed out of title order, with an accented title only the collator sorts first.
+    const oral = createTestRoadmap("oral", "Oral health", {
+      itemsLocation: "u-oral",
+    })
     let toggles = toggleRoadmap(NONE, BASELINE, RECORD, false)
     toggles = toggleRoadmap(toggles, BASELINE, APP, false)
+    toggles = toggleRoadmap(toggles, BASELINE, oral, true)
     toggles = toggleRoadmap(toggles, BASELINE, ADVICE, true)
 
-    expect(assignmentChanges(BASELINE, toggles, ROADMAPS, "en")).toEqual({
-      assign: [ADVICE],
-      unassign: [APP, RECORD],
-    })
+    expect(
+      assignmentChanges(BASELINE, toggles, [RECORD, oral, ADVICE, APP], "en"),
+    ).toEqual({ assign: [ADVICE, oral], unassign: [APP, RECORD] })
   })
 
   it("gives nothing for a roadmap whose new baseline already matches the intent, so a retry sends only what is left (D7)", () => {

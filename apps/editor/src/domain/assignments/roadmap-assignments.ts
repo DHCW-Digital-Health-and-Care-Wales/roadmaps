@@ -78,3 +78,32 @@ export function roadmapsForPerson(
   const led = locationsForPerson(data, personId)
   return roadmaps.filter(({ itemsLocation }) => led.has(itemsLocation))
 }
+
+/**
+ * `data` once `lead` was assigned to each of `assigned` and unassigned from each of
+ * `unassigned`, as the API confirmed (STY-169 D7), so what a failed read leaves held
+ * matches what the API now holds. An assignment it adds comes last, out of the API's
+ * order, until the next read.
+ */
+export function withLeadWrites(
+  data: RoadmapAssignments,
+  lead: Lead,
+  assigned: readonly Pick<Roadmap, "itemsLocation">[],
+  unassigned: readonly Pick<Roadmap, "itemsLocation">[],
+): RoadmapAssignments {
+  const ended = new Set(unassigned.map(({ itemsLocation }) => itemsLocation))
+  const kept = data.assignments.filter(
+    (assignment) =>
+      assignment.personId !== lead.personId ||
+      !ended.has(assignment.roadmapLocation),
+  )
+  const held = locationsForPerson({ ...data, assignments: kept }, lead.personId)
+  const added = assigned
+    .filter(({ itemsLocation }) => !held.has(itemsLocation))
+    .map(({ itemsLocation }) => ({
+      roadmapLocation: itemsLocation,
+      personId: lead.personId,
+      displayName: lead.displayName,
+    }))
+  return { ...data, assignments: [...kept, ...added] }
+}

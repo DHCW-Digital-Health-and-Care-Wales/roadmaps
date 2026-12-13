@@ -3,6 +3,10 @@ import { useEffect, useState } from "react"
 
 import type { TenantMembership } from "@/domain/auth/api-session"
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
+import {
+  withLeadWrites,
+  type RoadmapAssignments,
+} from "@/domain/assignments/roadmap-assignments"
 import type { RoadmapAssignmentsRepository } from "@/domain/assignments/roadmap-assignments-repository"
 import type {
   Invitation,
@@ -353,7 +357,7 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
           assign,
           unassign,
           letGo: bound.scope.letGo,
-          unauthenticated: () => {
+          onUnauthenticated: () => {
             refetch(
               bound,
               bound.keys.list(),
@@ -389,12 +393,40 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
   }
 
   /**
-   * After a save's assignment writes: on success, the role change's own refreshes, then
-   * the assignments and roadmaps read again (D7). On a write that didn't land, the save
-   * settles only once every list it may have changed is read again, so the checklist's
-   * baseline has caught up before Save changes can retry only what is left; a refusal
-   * for permission, or one finding nothing, checks the session first, and a member no
-   * longer listed closes the panel.
+   * Holds what a save's answers confirmed, the member's new role and each assignment
+   * written, in the lists read so far, so a read after it that fails leaves the panel
+   * on what the API holds: never another Admin's role change, and Save changes retrying
+   * only what is left (D7).
+   */
+  function holdConfirmed(
+    bound: Bound,
+    member: Member,
+    changed: ChangedRole | null,
+    saved: AssignmentsWritten["saved"],
+  ) {
+    if (bound.scope.letGo()) return
+    if (changed)
+      client.setQueryData<Member[]>(bound.keys.list(), (read) =>
+        read?.map((each) =>
+          each.personId === changed.member.personId
+            ? { ...each, role: changed.member.role }
+            : each,
+        ),
+      )
+    client.setQueryData<RoadmapAssignments>(
+      assignmentKeysFor(bound.tenantSlug),
+      (read) =>
+        read && withLeadWrites(read, member, saved.assign, saved.unassign),
+    )
+  }
+
+  /**
+   * After a save's assignment writes, what they confirmed held first: on success, the
+   * role change's own refreshes, then the assignments and roadmaps read again (D7). On a
+   * write that didn't land, the save settles only once every list it may have changed
+   * is read again, so the checklist's baseline has caught up before Save changes can
+   * retry only what is left; a refusal for permission, or one finding nothing, checks
+   * the session first, and a member no longer listed closes the panel.
    */
   async function assignmentsWritten(
     change: Extract<MemberChange, { kind: "access" }>,
@@ -403,6 +435,7 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
     bound: Bound,
   ): Promise<MemberChangeResult> {
     const { member } = change
+    holdConfirmed(bound, member, changed, saved)
     if (changed)
       await roleChanged(
         changed.change,

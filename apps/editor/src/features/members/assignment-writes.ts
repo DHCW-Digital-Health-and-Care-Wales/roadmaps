@@ -52,7 +52,7 @@ const FAILURE_OF: Partial<
 /**
  * Assigns `member` to each roadmap of `assign`, then unassigns them from each of
  * `unassign`, in turn, while `letGo` says the write's start holds, stopping at the first
- * that doesn't land (D7). A 401 rejects, after `unauthenticated`, so the query client
+ * that doesn't land (D7). A 401 rejects, after `onUnauthenticated`, so the query client
  * hears it; any other error stops the writes as that write's failure.
  */
 export async function writeAssignments({
@@ -61,14 +61,14 @@ export async function writeAssignments({
   assign,
   unassign,
   letGo,
-  unauthenticated,
+  onUnauthenticated,
 }: {
   repository: RoadmapAssignmentsRepository | null
   member: Member
   assign: readonly Roadmap[]
   unassign: readonly Roadmap[]
   letGo: () => boolean
-  unauthenticated: () => void
+  onUnauthenticated: () => void
 }): Promise<AssignmentsWritten> {
   const saved = { assign: [] as Roadmap[], unassign: [] as Roadmap[] }
   const steps = [
@@ -83,7 +83,7 @@ export async function writeAssignments({
     } catch (error) {
       if (!isAppError(error)) throw error
       if (error.kind === "unauthenticated") {
-        unauthenticated()
+        onUnauthenticated()
         throw error
       }
       why = FAILURE_OF[error.kind] ?? "failed"

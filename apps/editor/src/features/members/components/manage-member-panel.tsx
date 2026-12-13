@@ -166,7 +166,6 @@ export function ManageMemberPanel({
     (chosen?.permissions.includes("roadmaps:edit") ?? true)
   const asks = asked !== null && sameRoadmaps(asked, changes.unassign)
   const send = () => {
-    if (!dirty) return
     onSave({
       role: draft.roleChanged && chosen ? chosen : null,
       from,

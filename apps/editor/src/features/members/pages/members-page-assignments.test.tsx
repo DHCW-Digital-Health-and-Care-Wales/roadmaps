@@ -395,7 +395,7 @@ describe("Manage member's roadmaps (STY-169 S2)", () => {
   })
 
   it("filters from eight roadmaps, counting ticked roadmaps the filter hides (D9)", async () => {
-    const many = Array.from({ length: 8 }, (_, index) =>
+    const many = Array.from({ length: 7 }, (_, index) =>
       roadmap(`s${String(index)}`, `Clinical service ${String(index + 1)}`),
     )
     const { user, leads } = await renderMembers({
@@ -403,34 +403,49 @@ describe("Manage member's roadmaps (STY-169 S2)", () => {
     })
     const panel = await openManage(user, "Nia Williams")
     await checklistHeading(panel)
-    expect(panel.getByText("9 active roadmaps")).toBeVisible()
+    expect(panel.getByText("8 active roadmaps")).toBeVisible()
 
     await user.click(panel.getByRole("checkbox", { name: "NHS Wales App" }))
     await user.type(
       panel.getByRole("searchbox", { name: "Filter roadmaps" }),
-      "service 8",
+      "service 7",
     )
     expect(panel.getByRole("status")).toHaveTextContent(
-      "Showing 1 of 9 roadmaps",
+      "Showing 1 of 8 roadmaps",
     )
     expect(panel.queryByRole("checkbox", { name: "NHS Wales App" })).toBeNull()
     await user.click(
-      panel.getByRole("checkbox", { name: "Clinical service 8" }),
+      panel.getByRole("checkbox", { name: "Clinical service 7" }),
     )
     expect(await checklistHeading(panel)).toHaveTextContent("(2 selected)")
 
     await user.clear(panel.getByRole("searchbox"))
     await user.type(panel.getByRole("searchbox"), "dental")
     expect(panel.getByText("No roadmaps match “dental”")).toBeVisible()
+    expect(panel.getByRole("status")).toHaveTextContent(
+      "Showing 0 of 8 roadmaps",
+    )
     await user.click(panel.getByRole("button", { name: "Clear filter" }))
     expect(panel.getByRole("checkbox", { name: "NHS Wales App" })).toBeChecked()
 
     await user.click(saveButton(panel))
     await main().findByText("Saved Nia Williams's roadmap assignments.")
     expect(leads.assignLead.mock.calls.map(([each]) => each)).toEqual([
-      many[7],
+      many[6],
       APP,
     ])
+  })
+
+  it("lists seven roadmaps whole, with no filter (D9)", async () => {
+    const many = Array.from({ length: 6 }, (_, index) =>
+      roadmap(`s${String(index)}`, `Clinical service ${String(index + 1)}`),
+    )
+    const { user } = await renderMembers({ roadmaps: [APP, ...many] })
+    const panel = await openManage(user, "Nia Williams")
+    await checklistHeading(panel)
+
+    expect(panel.getAllByRole("checkbox")).toHaveLength(7)
+    expect(panel.queryByRole("searchbox")).toBeNull()
   })
 
   it("says calmly when the tenant has no roadmap to assign (S3)", async () => {
@@ -732,6 +747,77 @@ describe("Manage member's reads and recovery (STY-169 S3, D7, D11)", () => {
       MESSAGING,
       MESSAGING,
     ])
+  })
+
+  it("holds what saved when the read after a partial failure fails too, so a retry sends only what is left (D7)", async () => {
+    const assignLead = vi
+      .fn<RoadmapAssignmentsRepository["assignLead"]>()
+      .mockResolvedValueOnce({ status: "assigned" })
+      .mockRejectedValueOnce(new AppError("network"))
+      .mockResolvedValue({ status: "assigned" })
+    const { user, leads } = await renderMembers({
+      assignments: [LEADS, LEADS, new AppError("network")],
+      writes: { assignLead },
+    })
+    const panel = await openManage(user, "Nia Williams")
+    await checklistHeading(panel)
+    await user.click(panel.getByRole("checkbox", { name: "NHS Wales App" }))
+    await user.click(panel.getByRole("checkbox", { name: "Patient messaging" }))
+
+    await user.click(saveButton(panel))
+    await panel.findByText("Not all changes were saved")
+    expect(panel.getByRole("checkbox", { name: "NHS Wales App" })).toBeChecked()
+
+    await user.click(saveButton(panel))
+    await main().findByText("Saved Nia Williams's roadmap assignments.")
+    expect(leads.assignLead.mock.calls.map(([each]) => each)).toEqual([
+      APP,
+      MESSAGING,
+      MESSAGING,
+    ])
+  })
+
+  it("keeps a saved role and the roadmaps ticked when the members read after a failed assignment fails too (D7)", async () => {
+    let failing = false
+    const answer = MEMBERS.map((member) => ({
+      ...member,
+      management: createTestManagement(),
+    }))
+    const { user, leads, membersRepository } = await renderMembers({
+      writes: { assignLead: () => Promise.reject(new AppError("network")) },
+      members: {
+        listMembers: () =>
+          failing
+            ? Promise.reject(new AppError("network"))
+            : Promise.resolve(answer),
+        changeMemberRole: () =>
+          Promise.resolve({
+            status: "changed",
+            member: { ...HUW, role: ROLES.productLead },
+          }),
+      },
+    })
+    const changeMemberRole = vi.spyOn(membersRepository, "changeMemberRole")
+    const panel = await openManage(user, "Huw Owen")
+    await user.click(panel.getByRole("radio", { name: /^Product lead/ }))
+    await user.click(
+      panel.getByRole("checkbox", { name: "Shared care record" }),
+    )
+    failing = true
+
+    await user.click(saveButton(panel))
+
+    await panel.findByText("Not all changes were saved")
+    expect(panel.queryByText(/while this was open/)).toBeNull()
+    expect(panel.getByRole("radio", { name: /^Product lead/ })).toBeChecked()
+    expect(
+      panel.getByRole("checkbox", { name: "Shared care record" }),
+    ).toBeChecked()
+    await user.click(saveButton(panel))
+    await waitFor(() => {
+      expect(leads.assignLead).toHaveBeenCalledTimes(2)
+    })
+    expect(changeMemberRole).toHaveBeenCalledOnce()
   })
 
   it("keeps the panel and the roadmaps ticked when no answer confirms the role change (D7)", async () => {

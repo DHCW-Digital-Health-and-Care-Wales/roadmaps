@@ -122,7 +122,6 @@ export function AssignedRoadmapsChecklist({
           </div>
           <p role="status" className="text-body-xs text-muted-foreground">
             {key !== "" &&
-              shownCount > 0 &&
               t("members.manage.roadmaps.showing", {
                 shown: shownCount,
                 total: roadmaps.length,

@@ -21,9 +21,11 @@ const inFlowClasses = "max-w-none px-0 md:px-0"
  * navigation, from the page's top (STY-052 D10): it takes no room in the page's flow,
  * its height keeping focus clear of it and leaving room at the end of the page
  * (`usePinnedInset`). It never covers more than half the screen: the notices scroll
- * inside it, the bar always in view (D14). Where the viewport is too short
- * (`usePinning`) it stays where it is in the page's flow. With nothing in it, it shows
- * nothing.
+ * inside it, the bar always in view (D14). Bottom padding inside the scroll box (paired
+ * with matching negative margin and scroll-padding, plus top scroll-padding for upward
+ * focus scroll) keeps a focused notice's 3px `focus-ring` outline unclipped without
+ * adding extra space (DEF-070). Where the viewport is too short (`usePinning`) it stays
+ * where it is in the page's flow. With nothing in it, it shows nothing.
  */
 export function PinnedFoot({ notices, bar }: PinnedFootProps) {
   const pinning = usePinning()
@@ -44,12 +46,15 @@ export function PinnedFoot({ notices, bar }: PinnedFootProps) {
       <div
         data-slot="pinned-notices"
         className={cn(
-          "min-h-0 has-[>div:empty]:hidden",
-          pinning && "overflow-y-auto",
+          "-mb-1.5 min-h-0 has-[>div:empty]:hidden",
+          pinning && "scroll-pt-3 scroll-pb-1.5 overflow-y-auto",
         )}
       >
         <PageContainer
-          className={cn("flex flex-col gap-3 pt-3", !pinning && inFlowClasses)}
+          className={cn(
+            "flex flex-col gap-3 pt-3 pb-1.5",
+            !pinning && inFlowClasses,
+          )}
         >
           {notices}
         </PageContainer>

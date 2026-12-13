@@ -213,9 +213,10 @@ export async function publishOnce(page: Page): Promise<void> {
 
 /**
  * Chooses Publish changes in the publish dialog and returns once the notice its outcome
- * brings has focus: by default "Changes published". The notice takes focus only as the
- * dialog finishes closing, after it shows, so a step taken on its showing can lose focus
- * to it.
+ * brings has focus: by default "Changes published". Pass `{ by: "keyboard" }` to confirm
+ * with Enter so the focused notice matches `:focus-visible`. The notice takes focus only
+ * as the dialog finishes closing, after it shows, so a step taken on its showing can lose
+ * focus to it.
  */
 export async function confirmPublish(
   page: Page,
@@ -223,9 +224,15 @@ export async function confirmPublish(
     .getByRole("main")
     .getByRole("status")
     .filter({ hasText: PUBLISHED }),
+  { by = "click" }: { by?: "click" | "keyboard" } = {},
 ): Promise<void> {
   const dialog = page.getByRole("alertdialog")
-  await dialog.getByRole("button", { name: "Publish changes" }).click()
+  const button = dialog.getByRole("button", { name: "Publish changes" })
+  if (by === "keyboard") {
+    await button.press("Enter")
+  } else {
+    await button.click()
+  }
   await expect(dialog).toBeHidden()
   await expect(notice).toBeFocused()
 }

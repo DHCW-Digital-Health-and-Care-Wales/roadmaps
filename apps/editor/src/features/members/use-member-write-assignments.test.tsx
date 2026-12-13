@@ -280,6 +280,55 @@ it("stops at the first assignment that isn't confirmed, saying what saved and re
   expect(invalidated(roadmaps.list())).toBe(true)
 })
 
+it("holds each answer as it lands, so a read after it, before the save stops, still stands (D7)", async () => {
+  let fail: (error: Error) => void = () => undefined
+  const { submit, queryClient } = setup(
+    {
+      assignLead: (roadmap) =>
+        roadmap === APP
+          ? Promise.resolve({ status: "assigned" })
+          : new Promise((_, reject) => {
+              fail = reject
+            }),
+    },
+    {
+      changeMemberRole: () =>
+        Promise.resolve({
+          status: "changed",
+          member: { ...huw, role: ROLES.productLead },
+        }),
+    },
+  )
+
+  const saving = submit(
+    save(huw, { role: lead, from: viewer, assign: [APP, RECORD] }),
+  )
+  await waitFor(() => {
+    expect(
+      queryClient
+        .getQueryData<Member[]>(keys.list())
+        ?.find((each) => each.personId === huw.personId)?.role,
+    ).toEqual(ROLES.productLead)
+  })
+  // Before the second write fails, a read says another Admin made Huw a Viewer again
+  // and ended his assignment.
+  act(() => {
+    queryClient.setQueryData(keys.list(), [me, nia, huw])
+    queryClient.setQueryData(assignments, {
+      assignments: [],
+      assignableMembers: [],
+    })
+    fail(new AppError("network"))
+  })
+  await saving
+
+  expect(queryClient.getQueryData(keys.list())).toEqual([me, nia, huw])
+  expect(queryClient.getQueryData(assignments)).toEqual({
+    assignments: [],
+    assignableMembers: [],
+  })
+})
+
 it("names the role change that saved before an assignment failed", async () => {
   const { submit, result } = setup(
     { assignLead: () => Promise.reject(new AppError("network")) },

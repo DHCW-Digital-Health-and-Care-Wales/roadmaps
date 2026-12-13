@@ -350,6 +350,7 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
           )
             return () => roleChanged(roleChange, outcome, bound)
           changed = { change: roleChange, member: outcome.member }
+          holdRole(bound, outcome.member)
         }
         const written = await writeAssignments({
           repository: bound.assignments,
@@ -357,6 +358,9 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
           assign,
           unassign,
           letGo: bound.scope.letGo,
+          onSaved: (write, roadmap) => {
+            holdWrite(bound, member, write, roadmap)
+          },
           onUnauthenticated: () => {
             refetch(
               bound,
@@ -393,35 +397,47 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
   }
 
   /**
-   * Holds what a save's answers confirmed, the member's new role and each assignment
-   * written, in the lists read so far, so a read after it that fails leaves the panel
-   * on what the API holds: never another Admin's role change, and Save changes retrying
-   * only what is left (D7).
+   * Holds a role change's answer in the members read so far, as it lands, so a read
+   * after it that fails leaves the panel on the role the API gave, never taken for
+   * another Admin's change, while a read that answers later still stands (D7).
    */
-  function holdConfirmed(
-    bound: Bound,
-    member: Member,
-    changed: ChangedRole | null,
-    saved: AssignmentsWritten["saved"],
-  ) {
+  function holdRole(bound: Bound, member: Member) {
     if (bound.scope.letGo()) return
-    if (changed)
-      client.setQueryData<Member[]>(bound.keys.list(), (read) =>
-        read?.map((each) =>
-          each.personId === changed.member.personId
-            ? { ...each, role: changed.member.role }
-            : each,
-        ),
-      )
-    client.setQueryData<RoadmapAssignments>(
-      assignmentKeysFor(bound.tenantSlug),
-      (read) =>
-        read && withLeadWrites(read, member, saved.assign, saved.unassign),
+    client.setQueryData<Member[]>(bound.keys.list(), (read) =>
+      read?.map((each) =>
+        each.personId === member.personId
+          ? { ...each, role: member.role }
+          : each,
+      ),
     )
   }
 
   /**
-   * After a save's assignment writes, what they confirmed held first: on success, the
+   * Holds an assignment write's answer in the assignments read so far, as it lands, so a
+   * read after it that fails leaves Save changes retrying only what is left (D7).
+   */
+  function holdWrite(
+    bound: Bound,
+    member: Member,
+    write: "assign" | "unassign",
+    roadmap: Roadmap,
+  ) {
+    if (bound.scope.letGo()) return
+    client.setQueryData<RoadmapAssignments>(
+      assignmentKeysFor(bound.tenantSlug),
+      (read) =>
+        read &&
+        withLeadWrites(
+          read,
+          member,
+          write === "assign" ? [roadmap] : [],
+          write === "unassign" ? [roadmap] : [],
+        ),
+    )
+  }
+
+  /**
+   * After a save's assignment writes, each held as it landed: on success, the
    * role change's own refreshes, then the assignments and roadmaps read again (D7). On a
    * write that didn't land, the save settles only once every list it may have changed
    * is read again, so the checklist's baseline has caught up before Save changes can
@@ -435,7 +451,6 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
     bound: Bound,
   ): Promise<MemberChangeResult> {
     const { member } = change
-    holdConfirmed(bound, member, changed, saved)
     if (changed)
       await roleChanged(
         changed.change,

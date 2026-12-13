@@ -3,10 +3,10 @@
 - **Status**: Active — `STY-115`–`STY-116`, `STY-127`–`STY-128`, `STY-130`–`STY-132`,
   `STY-135`–`STY-137`, `STY-140`–`STY-141`, `STY-143`–`STY-148`, `STY-153`, `STY-154`,
   `STY-166`, `STY-167`, `STY-175`, `STY-177`, `CHO-076` and `CHO-077` done;
-  `STY-183`–`STY-185` Needs grilling; `STY-190`, `STY-193` and `STY-194` Placeholder;
-  `CHO-101` Proposed and `CHO-074` Placeholder.
-- **Progress**: 24 of 30 terminal. `CHO-101` is next selectable; `STY-183`–`STY-185` await
-  grilling.
+  `STY-183` Proposed; `STY-184`–`STY-185` Needs grilling; `STY-190`, `STY-193` and
+  `STY-194` Placeholder; `CHO-101` Proposed and `CHO-074` Placeholder.
+- **Progress**: 24 of 30 terminal. `CHO-101` and `STY-183` are selectable;
+  `STY-184`–`STY-185` await grilling.
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -24,9 +24,6 @@ scratch-expiry scheduled job. Editor screens that consume these endpoints live i
 
 ## Owner decisions waiting
 
-- [STY-183](STY-183-private-server-scratch-read-discard-version-guard-and-presence-api.md#open-questions)
-  — `GET`/`DELETE …/scratch`, `PUT …/scratch` `expectedVersion`, private pending tag names
-  and caller scratch presence (`Needs grilling`).
 - [STY-184](STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md#open-questions)
   — draft-vs-published fields on roadmap reads, `GET …/snapshots` pagination and
   single-snapshot list-name resolution (`Needs grilling`).
@@ -127,10 +124,15 @@ _Post-parity `EPC-026` stories opened for access and assignments (`STY-166` open
 
 _Post-parity `EPC-026` drafting and snapshot stories opened (2026-12-12):_
 
-- **`STY-183` (private scratch lifecycle; `Needs grilling`)**: `GET`/`DELETE …/scratch`,
-  `PUT …/scratch` `expectedVersion` stale-tab guard (`ADR-015` _Editing_), private
-  pending typed tag names in `RoadmapScratchPayload` (resolved via `POST /tags` only on
-  Save) and caller `hasScratch` presence under owner-only forced RLS.
+- **`STY-183` (private scratch lifecycle; `Proposed`, 2026-12-13, D2–D7)**:
+  `GET …/scratch` (`200 { scratch: null }` when absent, typed `ApiResponseModel` payload,
+  shared reader answering `409 scratch.unreadable` on corrupt/unsupported rows),
+  `DELETE …/scratch` (optional `?expectedVersion=<uuid>`, convergent when absent, wins
+  over in-flight Save), required `PUT …/scratch` `expectedVersion: UUID | null` (plus thin
+  parity shim in `ApiRoadmapRepository`), top-level private `newTags` at
+  `SCRATCH_SCHEMA_VERSION = 1` (refused on Save via existing
+  `409 roadmap.choice_not_listed`), and caller `hasScratch` on `RoadmapResponse` via
+  `RoadmapScratchesRepository` under owner-only forced RLS.
 - **`STY-184` (publication status & snapshot reads; `Needs grilling`)**:
   `latestSnapshotId`, `publishedSnapshotId`, `publishedRevision` and
   `hasUnpublishedChanges` on roadmap reads, plus `GET …/snapshots` (all tenant members,
@@ -271,7 +273,7 @@ replaces its editor stub.
 
 - Editor UI and `ApiRoadmapRepository` wiring:
   [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) (except minimal
-  `ApiRoadmapRepository` mapping and call-site updates in `STY-184` and `STY-185` to keep
+  `ApiRoadmapRepository` mapping and call-site updates in `STY-183`–`STY-185` to keep
   contract and full-stack E2E suites green; multi-layer `Placeholder`s `STY-190`,
   `STY-193` and `STY-194` split into separate `EPC-026` API and `EPC-027` editor stories
   when promoted).

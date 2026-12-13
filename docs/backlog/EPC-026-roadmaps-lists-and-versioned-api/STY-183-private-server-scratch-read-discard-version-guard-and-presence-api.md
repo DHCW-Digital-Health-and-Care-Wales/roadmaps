@@ -1,7 +1,7 @@
 # STY-183: Private server scratch read, discard, version guard and presence API
 
-- **Status**: Needs grilling — adds `GET`/`DELETE …/scratch`, `PUT …/scratch`
-  `expectedVersion` stale-tab guard, private pending tag names and caller scratch presence
+- **Status**: Proposed — grilled with owner and Claude Opus 5.5 (2026-12-13, R1–R2);
+  ready to deliver
 - **Type**: Feature
 - **Area**: API + Infrastructure
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
@@ -25,11 +25,14 @@ Admin included — can ever read, detect or mutate another person's scratch.
 
 ## Scope
 
-API routes, services, `RoadmapScratchesRepository`, `RoadmapScratchPayload` and
-`RoadmapsRepository` caller-scratch presence under `apps/api/src/roadmaps_api/`, OpenAPI
-and `packages/api-types` regeneration, editor `api-error.ts` mappings, and
-real-PostgreSQL integration, RLS isolation, concurrency, cross-tenant sweep and
-role-by-route matrix tests. No editor live-sync UI (`STY-186`, `STY-189`).
+API routes, services, `RoadmapScratchesRepository`, `RoadmapScratchPayload` (plus typed
+`ApiResponseModel` read mirror and shared stored-scratch reader), `RoadmapsService`
+caller-scratch presence and `logs.py` (`roadmap_id`) under `apps/api/src/roadmaps_api/`,
+OpenAPI and `packages/api-types` regeneration, minimal editor `api-error.ts`
+(`scratch.unreadable`), `ApiRoadmapRepository.#saveScratch` parity shim and
+`createTestRoadmapResponse` updates, and real-PostgreSQL integration, RLS isolation,
+concurrency, cross-tenant sweep and role-by-route matrix tests. No editor live-sync UI
+(`STY-186`, `STY-189`).
 
 ## Acceptance criteria
 
@@ -109,66 +112,6 @@ RLS; write routes (`PUT …/scratch` and `DELETE …/scratch`) hold the caller's
 OpenAPI plus `packages/api-types` regenerate cleanly with existing parity editor calls
 kept passing
 
-## Open questions
-
-- **Q1**: What should `GET …/roadmaps/{roadmapId}/scratch` answer when an authorised
-  caller currently has no scratch on that roadmap?
-  - (a) `200 OK` with `{ "scratch": null }` (recommended) — avoids noisy 404 console
-    errors on every clean roadmap open in TanStack Query while distinguishing "no scratch"
-    from `404 request.not_found` (unknown/retired roadmap). Adds a thin wrapper response
-    model.
-  - (b) `404` with a dedicated `scratch.not_found` code — keeps the response flat on hit
-    but triggers browser network-tab 404 noise on every ordinary roadmap visit.
-  - (c) `204 No Content` — no body on empty, but forces `ApiHttpClient.get` to special-case
-    empty bodies outside its JSON Zod schema path.
-- **Q2**: How should `PUT …/roadmaps/{roadmapId}/scratch` handle `expectedVersion` for
-  creating a first scratch vs updating an existing one (and keeping today's parity
-  `ApiRoadmapRepository` green until `STY-186` ships)?
-  - (a) Make `expectedVersion: UUID | null` optional-with-tri-state (`"expectedVersion": null`
-    means "must not exist yet — first create", `"expectedVersion": "<uuid>"` means "must
-    match this version", and omitting the key keeps parity unconditional upsert until
-    `STY-186` switches to always sending `expectedVersion`, after which `STY-186` or a
-    follow-on cleanup retires the omitted-key unconditional fallback) (recommended) — lets
-    `STY-183` land cleanly ahead of `STY-186` while giving `STY-186` strict
-    create-vs-update stale-tab protection (`409 scratch.version_conflict` when two tabs
-    both start from no scratch!).
-  - (b) Require `expectedVersion: UUID | null` immediately in `STY-183` and update parity
-    `ApiRoadmapRepository` in the same PR — removes the transition state immediately, at
-    the cost of parity saves having to `GET` or accept unconditional overwrite anyway until
-    `STY-186`.
-- **Q3**: Should `DELETE …/roadmaps/{roadmapId}/scratch` be convergent (no version
-  required) or guard against deleting a newer scratch from a second tab?
-  - (a) Accept optional `?expectedVersion=<uuid>` query parameter (or header): when given,
-    delete only at that version (`409 scratch.version_conflict` if a newer scratch landed);
-    when omitted, delete any scratch of the caller and converge `200 { "status": "ok" }`
-    even when already absent (recommended) — lets Tab B avoid accidentally discarding
-    newer work Tab A just synced, while allowing simple convergent cleanup.
-  - (b) Always convergent `200 { "status": "ok" }` with no version check — simpler route,
-    but a stale tab clicking "Discard my scratch" can silently delete newer edits synced
-    from another tab.
-- **Q4**: What wire shape and save-refusal rule should private pending tag names use in
-  `RoadmapScratchPayload`?
-  - (a) Add optional `newTagNames: list[TagName]` on `ScratchItemFieldChanges.tagIds` (or
-    beside `tagIds` on `ScratchItemFieldChanges` and `ScratchNewItem`, keeping
-    `schema_version = 1` backwards-compatible via empty default) and refuse `POST …/save`
-    with `422` (or `409 scratch.unresolved_tags`) if any remain unresolved (recommended) —
-    keeps existing stored v1 scratches valid and keeps `POST …/save` strictly single-scope
-    `'roadmap'`.
-  - (b) Bump `SCRATCH_SCHEMA_VERSION = 2` for the new field — cleaner separation if v1
-    scratches are rare, but invalidates any active v1 scratch on deploy.
-- **Q5**: Where should caller scratch presence (`hasScratch`) be served so `RoadmapsPage`
-  and `RoadmapNavigation` (`STY-189`) know which roadmaps hold the caller's scratch?
-  - (a) Include `hasScratch: bool` on `RoadmapResponse` (populated in `RoadmapsRepository`
-    via one `EXISTS` subquery under owner-only RLS on `roadmap_scratches` for
-    `tenant.person_id`, mirroring `_HAS_ACTIVE_PUBLICATION`) (recommended) — zero extra
-    HTTP round-trips and stays fresh on every `GET /roadmaps` and write response (`save`,
-    `publish`, `create`). Note `_roadmap()` is shared across six routes, so every
-    `RoadmapResponse` caller receives `hasScratch` (same pattern as `published`).
-  - (b) Serve a separate `GET /api/v1/tenants/{tenantSlug}/roadmaps/scratches` returning
-    `{ roadmapIds: UUID[] }` — leaves `RoadmapResponse` untouched (mirroring `STY-177`'s
-    separate `roadmap-assignments` read), at the cost of an extra cached tenant query and
-    invalidating it on every scratch sync/discard/save.
-
 ## Decisions
 
 - **D1** (owner, 2026-12-12, drafting and publishing planning R1 #2a, #3a, #6a & R2 #2a,
@@ -177,6 +120,57 @@ kept passing
   names stored in the scratch payload until Save (never mutating tenant `tags` or `'lists'`
   history during scratch sync), and tenant-wide caller scratch presence for list/sidebar
   cues.
+- **D2** (owner, 2026-12-13, grilling R1 #1a, after consulting Opus): settles Q1 and S1 →
+  `GET …/scratch` returns `200 OK` with `{ "scratch": null }` when absent and
+  `{ "scratch": { version, baseRevision, updatedAt, payload } }` when present, using a
+  strongly typed `ApiResponseModel` mirror of `RoadmapScratchPayload` (verified by a
+  round-trip test `stored_payload() -> response model -> PutRoadmapScratchRequest.model_validate`;
+  `schema_version` stays internal), in a read-only `begin_one_snapshot` transaction calling
+  `refuse_unless_editable` (`404` before `403`, never `hold_edit_right`).
+- **D3** (owner, 2026-12-13, grilling R1 #2a, after consulting Opus): refines S1 and S4 →
+  extract one shared stored-scratch reader for `GET …/scratch`, `POST …/save` and
+  `POST …/save-and-publish`; when a stored row fails `schema_version` or payload
+  validation, log `roadmap_scratch.unreadable` (`tenant_id`, `person_id`, `roadmap_id`,
+  `reason` — adding `roadmap_id` to `logs.py`'s `ALLOWED_EXTRA_FIELDS`, never payload
+  text) and answer `409 scratch.unreadable` (`ErrorCode.SCRATCH_UNREADABLE`, `params: {}`,
+  mapped in `api-error.ts`) so `STY-186` can safely offer unconditional Discard.
+- **D4** (owner, 2026-12-13, grilling R1 #3a, after consulting Opus): settles Q2 and S2 →
+  require `expectedVersion: UUID | null` immediately on `PUT …/scratch` (no default;
+  `null` = create-only via `INSERT … ON CONFLICT DO NOTHING`, `<uuid>` = update-only via
+  `UPDATE … WHERE version = :expected_version`; omitted key = `422 missing`; mismatch =
+  `409 scratch.version_conflict` with `params: {}` and version-generic detail text). Keep
+  parity `ApiRoadmapRepository.#saveScratch` green with a thin shim (unconditional
+  `DELETE …/scratch`, then `PUT …/scratch` with `expectedVersion: null`, moving `PUT`
+  inside the retry `try` for one `409` retry) until `STY-186` ships live sync.
+- **D5** (owner, 2026-12-13, grilling R1 #4a, after consulting Opus): settles Q3 and S3 →
+  `DELETE …/scratch` takes no `Idempotency-Key`, returns `200 { "status": "ok" }`, and
+  accepts an optional `?expectedVersion=<uuid>` query parameter via strict
+  `ApiRequestModel` (`Annotated[DeleteScratchQuery, Query()]`). Omitted deletes
+  unconditionally and converges `200` (deliberately asymmetric with D4: Discard is an
+  explicit confirmed action and the escape hatch from D3); provided deletes at that version
+  (`200`), converges `200` if already absent, and refuses `409 scratch.version_conflict`
+  (`params: {}`) if a scratch exists at another version. Explicitly test that a concurrent
+  `DELETE` wins over an in-flight `POST …/save` (save rolls back `409`).
+- **D6** (owner, 2026-12-13, grilling R2 #5a, adopting Opus's design): settles Q4 and S4 →
+  keep `SCRATCH_SCHEMA_VERSION = 1` and add optional top-level
+  `newTags: [{ id: UUID7, name: { en: TagNameValue, cy: TagNameValue | null } }]` (default
+  `[]`, `max_length=SCRATCH_MAX_LINKS`, unique `id`, case-insensitive unique `name.en` via
+  `str.lower()` matching JS `.toLowerCase()` and SQL `lower()`, sharing `TagNameValue` and
+  `TagNameRequest` with `routes/tags.py`), with items placing pending tag IDs straight into
+  existing `tagIds`. On Save, `merge_scratch` automatically ignores dormant edits beneath
+  `removals` and never converges an item whose only edit is a pending tag (`value != base`),
+  and `_lock_chosen_entries` refuses unresolved pending IDs with existing
+  `409 roadmap.choice_not_listed` (UUIDs only, no echoed text, no new error code).
+- **D7** (owner, 2026-12-13, grilling R1 #6a, after consulting Opus): settles Q5 and S5 →
+  add required `hasScratch: bool` to `RoadmapResponse` across all six routes sharing
+  `_roadmap()`, computed via `RoadmapScratchesRepository.roadmap_ids()` (one query in
+  `list_roadmaps`) and `.exists(roadmap_id)` (one PK query on single-roadmap routes) under
+  explicit `(tenant_id, person_id)` filters + owner-only RLS — keeping `RoadmapsRepository`
+  strictly tenant-scoped — and gated by `can_edit` (`false` for non-editors and retired
+  roadmaps). Run `list_roadmaps` inside `begin_one_snapshot`, fix `roadmap_save._converged`
+  (splitting `roll_back_unchanged` so `session.rollback()` runs before
+  `scratches.delete(version)`, then `roadmap_now`, then `session.commit()`), and add
+  `hasScratch: false` to `createTestRoadmapResponse`.
 
 ## Starting point
 
@@ -187,13 +181,25 @@ kept passing
   - `apps/api/src/roadmaps_api/scratch_payload.py` sets `SCRATCH_SCHEMA_VERSION = 1` and
     `SCRATCH_MAX_LINKS = 100`, imports `ROADMAP_SCRATCH_PAYLOAD_MAX_BYTES = 2 * 1024 * 1024`
     from `apps/api/src/roadmaps_api/models.py:1269`, validates `tagIds` as `LinkIds`
-    (`list[UUID]`) only, and already allows an `itemId` to appear in both `items` and
+    (`list[UUID]`) only, already allows an `itemId` to appear in both `items` and
     `removals` (while `roadmap_merge.py` suppresses `items` edits for removed items on
-    Save).
+    Save), and `stored_payload()` dumps only `RoadmapScratchPayload.model_fields` (keeping
+    `expected_version` out of JSONB; note for post-`STY-186` delivery notes that emitting
+    defaulted `newTags: []` means future additive payload fields need rollback care against
+    `extra="forbid"`).
+  - `apps/api/src/roadmaps_api/services/roadmap_save.py`: `_read_scratch` (`:188-220`)
+    currently logs `roadmap_save.scratch_unreadable` without `roadmap_id` (and `logs.py`'s
+    `ALLOWED_EXTRA_FIELDS` does not yet include `roadmap_id`) and raises
+    `ScratchVersionConflictError`; `_converged` (`:624-627`) currently calls
+    `roll_back_unchanged` before `scratches.delete(...)`, which would return stale
+    `hasScratch: true` unless split to `rollback` → `delete` → `roadmap_now` → `commit`.
   - `apps/api/src/roadmaps_api/routes/roadmaps.py` shares `_roadmap()` across six routes
     (`list_roadmaps`, `create_roadmap`, `publish_roadmap`, `unpublish_roadmap`,
     `save_roadmap`, `save_and_publish_roadmap`), and `test_authorisation.py` seeds scratches
     for `POST /save` and `POST /save-and-publish` (`delivery-notes.md`).
+  - `apps/editor/src/infrastructure/roadmaps-api/api-roadmap-repository.ts`: `#saveScratch`
+    (`:539-574`) currently sends `PUT …/scratch` outside its `try`/`catch` retry block, so
+    moving `PUT` inside `try` is required for the parity shim's `409` retry.
 
 ## Out of scope
 
@@ -201,4 +207,6 @@ kept passing
 - Editor list and sidebar cues consuming caller scratch presence (`STY-189`).
 - Cross-person scratch deletion on access loss (already delivered in `STY-166`).
 - 30-day scratch expiry scheduled CLI job and 23-day warning (`STY-194`, `Placeholder`).
-- Deleting scratches when a roadmap is retired (reserved for `STY-048` / retirement API).
+- Deleting or reaching scratches of a retired roadmap (owner-only RLS and `list_active`
+  keep them private and hidden from `hasScratch`, and `GET`/`DELETE` answer `404`;
+  cleanup on retirement belongs to `STY-048`, and expiry to `STY-194`).

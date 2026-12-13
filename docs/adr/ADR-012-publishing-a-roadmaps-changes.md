@@ -1,26 +1,8 @@
 # ADR-012: A roadmap's pending edits are published together, by item ID, and refused on a conflict
 
-- Status: Accepted — owner, 2026-11-11: grilling rounds 1–3, Q28–Q30 and Q32–Q34 of
-  the Editing epic (Options 1–17 below); Q32–Q34 settled what review raised (a copied
-  ID, a write whose result never arrives, trimming). Amends ADR-002 (a write call) and ADR-011 (item identity);
-  extends ADR-009 (the editor writes to the roadmap index). STY-051 and STY-050
-  amendments: owner, 2026-11-16, on the wayfinder map "Reordering a placement's items".
-  STY-070 amendments: owner, 2026-11-19, STY-049's grilling (its D1, D2, D5, D7, D8,
-  D12), with STY-070 D2 and D3 the agent's.
-- Date: 2026-11-11 (amended in ADR-013: family and category become choosable; `Family (cy)`
-  is copied; amended in ADR-014: an item's placement and organisations become editable;
-  amended by STY-035: a roadmap's published state is written on its own; amended by
-  STY-036: `Last updated` becomes editable, and publishing sets it only when asked;
-  amended by STY-037: an item's tags become editable, unless it has Welsh ones;
-  amended by STY-039: an item's details become editable, unless it has Welsh ones;
-  amended by STY-040: adding a roadmap is a write at once, and copies the `Template` tab;
-  amended by STY-045: a new item is a pending edit, published as a new row;
-  amended by DEF-015: a write that can't be read back holds the app until a Refresh,
-  and what a database API's write must return;
-  amended by STY-051: publishing moves a moved item's row, and a protected row refuses it;
-  amended by STY-050: a placement's order is a pending edit, written as row moves;
-  amended by STY-070: a removal is a pending edit, published by deleting the item's row;
-  updated by CHO-005, 2026-12-01: `Last updated` stays a calendar date in the API)
+- Status: Accepted (owner, 2026-11-11, Editing epic grilling rounds 1–3); amends ADR-002
+  and ADR-011, extends ADR-009
+- Date: 2026-11-11 (last amended 2026-12-01, CHO-005)
 
 ## Binding rules
 

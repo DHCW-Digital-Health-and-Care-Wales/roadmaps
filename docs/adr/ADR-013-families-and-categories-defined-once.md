@@ -1,10 +1,8 @@
 # ADR-013: Product families and categories are defined once, in their own tabs, and copied to each roadmap's row
 
-- Status: Accepted — owner, 2026-11-12: EPC-006 grilling rounds 1–3, accepted in round
-  4 Q1; amends ADR-009 (category names, family colour) and ADR-012 (what is editable,
-  Welsh cells)
-- Date: 2026-11-12 (amended in STY-040: the editor creates a roadmap's tab, and still
-  never the `Families` or `Categories` tab)
+- Status: Accepted (owner, 2026-11-12, EPC-006 grilling round 4 Q1); amends ADR-009 and
+  ADR-012
+- Date: 2026-11-12 (last amended 2026-11-14, STY-040)
 
 ## Context
 

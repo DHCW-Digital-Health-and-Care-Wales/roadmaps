@@ -1,11 +1,8 @@
 # ADR-009: The roadmap list comes from the first tab of the connected spreadsheet
 
-- Status: Accepted — owner, 2026-11-10: grilling round 1 (analysis decisions 1–5), round 2
-  (decision 3 revised: groups by product family) and round 3 (colour per card); the
-  technical choices (decision 6) were left to the agent in round 1. Partly supersedes
-  ADR-002 (its `Roadmap` shape and adapter mapping; see ADR-002's ADR-009 amendments).
-- Date: 2026-11-10 (amended in ADR-013: category names and family colour come from their
-  lists; amended in STY-040: the editor adds a row to the roadmap index)
+- Status: Accepted (owner, 2026-11-10, grilling rounds 1–3); partly supersedes ADR-002
+  (`Roadmap` shape and adapter mapping)
+- Date: 2026-11-10 (last amended 2026-11-14, STY-040)
 
 ## Binding rules
 

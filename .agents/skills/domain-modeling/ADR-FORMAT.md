@@ -40,11 +40,14 @@ Status is one of **Proposed**, **Accepted** or **Superseded by ADR-XXX**.
 
 - **Amend in place** when a later story refines a decision without reversing
   it: append a `### {record ID} amendments` subsection at the end of `## Decision`
-  naming what changed, and note it in the `Date` line, as ADR-007 and ADR-008
-  do. Say which parts of the original still stand when it is not obvious. In
-  the same change, update `## Binding rules` and its `_Synced through: …_`
-  watermark (adding the block if an Accepted ADR passes 150 lines). An
-  amendment that overturns the decision is a successor ADR, not an amendment.
+  naming what changed, and update the `Date` line to
+  `(last amended YYYY-MM-DD, {record ID})` (use `{ID1} / {ID2}` for joint records,
+  or `(last amended YYYY-MM-DD)` when no record ID exists; no amendment prose in
+  the header). Say which parts of the original still stand when it is not
+  obvious. In the same change, update `## Binding rules` and its
+  `_Synced through: …_` watermark (adding the block if an Accepted ADR passes
+  150 lines). An amendment that overturns the decision is a successor ADR, not an
+  amendment.
 - Fix a typo, a broken link or a stale path in place without ceremony.
 - Do not record values the code or a script already states (versions, option
   lists); name the module, test or lint rule that enforces the decision
@@ -64,7 +67,7 @@ decision explains itself, as ADR-005 to ADR-007 do.
 ## Binding rules
 
 {Accepted ADRs >150 lines only (<=650 words): open with `_Synced through: <last
-amendment heading | initial decision>[, <last Date ID>]; sections below are
+amendment heading | initial decision>[, <Date ID(s)>]; sections below are
 authoritative on conflict._`, then every active checkable invariant.}
 
 ## Context
@@ -88,8 +91,8 @@ alternatives a reader would otherwise suggest again and why they lost.}
 that must now change.}
 ```
 
-Format `Date` as `- Date: 2026-11-10 (amended in {record ID}: …)`; a
-successor's Context links back to the superseded ADR.
+Keep `Status` and `Date` metadata concise (`<=60` words combined; no amendment
+prose in the header). A successor's Context links back to the superseded ADR.
 
 ## When to offer an ADR
 

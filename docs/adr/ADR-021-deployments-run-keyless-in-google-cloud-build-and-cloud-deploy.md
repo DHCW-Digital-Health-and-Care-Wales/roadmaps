@@ -1,23 +1,7 @@
 # ADR-021: Deployments run keyless in Google Cloud Build and Cloud Deploy, from Terraform, across three projects
 
-- Status: Accepted — owner, 2026-12-01 (Cloud Build, Cloud Deploy and Terraform over
-  GitHub Actions Workload Identity Federation; who approves, `pre-prod` and `dev` access)
-  and 2026-12-02 (an ephemeral `dev`, where the edge is first proven, and `STY-119`
-  grilling amendments), recorded at the owner's request in EPC-023's planning; how the
-  approver's account is kept from agent sessions (`STY-121` D2) confirmed by the owner on
-  2026-12-02
-- Date: 2026-12-01 (amended in `STY-119`, 2026-12-02: Cloud Build repositories 2nd gen with
-  1st gen rejected, no CMEK across all environments, no PR `terraform plan` comments,
-  bootstrap-vs-`dev` IAM boundary, parallel per-commit triggers with overlapping-merge
-  guards, and project-scoped inline `policy-check`; amended in `STY-126`, 2026-12-04: an
-  organisation policy the owner waives for `dev` alone, and service account keys checked
-  and alerted on; amended in `DEF-047`, 2026-12-04: a relay of Cloud Build's topic wakes
-  `policy-check` and `deploy-dev`, and a seventh service account; amended in `STY-159`,
-  2026-12-07: second IAP-gated `0..1` `dev` Cloud Run service (`roadmaps-public`) for public
-  mode, bootstrap-owned GCS `policy_check.py` verified by inline `filesha256`, multi-level
-  IAP `allow_http_options` checks and a seventh guard alert on `UpdateIapSettings`; amended
-  in `STY-162`, 2026-12-08: IAP's project setting made with `gcloud iap settings set`, not
-  `google_iap_settings`, which the pinned provider cannot make send `false`)
+- Status: Accepted (owner, 2026-12-01 and 2026-12-02, EPC-023 planning)
+- Date: 2026-12-01 (last amended 2026-12-08, STY-162)
 
 ## Binding rules
 

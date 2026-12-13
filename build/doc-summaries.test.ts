@@ -1,14 +1,16 @@
 /**
- * Long Accepted ADRs lead with a word-budgeted `## Binding rules` block synced with
- * their latest amendment, and settled UX analyses still referenced by live backlog
- * records lead with a word-budgeted `## Settled design` block
- * (`.agents/skills/domain-modeling/ADR-FORMAT.md`, `docs/AGENTS.md`).
+ * ADRs keep concise `Status`/`Date` metadata preambles, long Accepted ADRs lead with a
+ * word-budgeted `## Binding rules` block synced with their latest amendment, and settled
+ * UX analyses still referenced by live backlog records lead with a word-budgeted
+ * `## Settled design` block (`.agents/skills/domain-modeling/ADR-FORMAT.md`,
+ * `docs/AGENTS.md`).
  * Incident: PR #480 added `## Current summary` to four long ADRs on 2026-12-07; within
  * five days in-place amendments in `ADR-017` (`STY-166`) and `ADR-018` (`STY-112`) landed
- * without updating those summaries, and delivery/review agents still loaded full ADR and
- * prototype histories.
+ * without updating those summaries, delivery/review agents still loaded full ADR and
+ * prototype histories, and `ADR-015`/`017`/`018` preambles had grown to 416–615 words of
+ * chronological amendment prose above `## Binding rules`.
  * Accepted residuals (covered by `code-review` step 4): a stale summary under a bumped
- * watermark, inline edits inside an existing amendment section, and ID-less Date clauses
+ * watermark, inline edits inside an existing amendment section, and untagged Date updates
  * with no amendment heading.
  * Review by March 2027 whether this check caught stale summaries without false positives.
  */
@@ -20,12 +22,13 @@ import { describe, expect, it } from "vitest"
 import { listRepositoryFiles, ROOT, SKIPPED_PROSE } from "./markdown-helpers.ts"
 
 const ADR_LINE_THRESHOLD = 150
+const ADR_PREAMBLE_WORD_BUDGET = 60
 const ADR_SUMMARY_WORD_BUDGET = 650
 const ANALYSIS_SUMMARY_WORD_BUDGET = 350
 const AMENDMENT_HEADING = /^###[ \t]+(.+\bamendments?\b.*)$/gim
 const ACCEPTED_STATUS = /^-[ \t]+Status:[ \t]*Accepted\b/m
 const DATE_LINE = /^-[ \t]+Date:[ \t]*(.*(?:\r?\n[ \t]+\S.*)*)/m
-const RECORD_ID = /\b(?:STY|CHO|DEF|EPC|ADR)-\d{3}\b/
+const RECORD_ID = /\b(?:STY|CHO|DEF|EPC|ADR)-\d{3}\b/g
 
 interface TopSection {
   heading: string
@@ -122,14 +125,9 @@ function lastAmendmentHeading(maskedText: string): string | undefined {
   return headings.at(-1)
 }
 
-function lastDateAmendmentId(preamble: string): string | undefined {
+function dateAmendmentIds(preamble: string): string[] {
   const dateBlock = DATE_LINE.exec(preamble)?.[1] ?? ""
-  const clauses = dateBlock.split(";")
-  for (let i = clauses.length - 1; i >= 0; i -= 1) {
-    const firstId = RECORD_ID.exec(clauses[i] ?? "")?.[0]
-    if (firstId !== undefined) return firstId
-  }
-  return undefined
+  return [...dateBlock.matchAll(RECORD_ID)].map((match) => match[0])
 }
 
 function extractSyncedThrough(firstLine: string): string | undefined {
@@ -141,6 +139,14 @@ function extractSyncedThrough(firstLine: string): string | undefined {
   return value === "" ? undefined : value
 }
 
+function preambleMetadataWords(preamble: string): number {
+  const withoutTitle = preamble
+    .split(/\r?\n/)
+    .filter((line) => !/^#[ \t]/.test(line))
+    .join("\n")
+  return countWords(withoutTitle)
+}
+
 function checkAdrSummary(path: string, markdown: string): string[] {
   const { preamble, maskedText, sections } = parseTopSections(markdown)
   const { section: binding, issues } = checkTopSummarySection(
@@ -149,6 +155,13 @@ function checkAdrSummary(path: string, markdown: string): string[] {
     "Binding rules",
     ADR_SUMMARY_WORD_BUDGET,
   )
+
+  const preambleWords = preambleMetadataWords(preamble)
+  if (preambleWords > ADR_PREAMBLE_WORD_BUDGET) {
+    issues.push(
+      `${path} preamble metadata is ${String(preambleWords)} words (max ${String(ADR_PREAMBLE_WORD_BUDGET)}). Keep Status and Date concise (no amendment prose in the header; ADR-FORMAT.md).`,
+    )
+  }
 
   if (!binding) {
     const totalLines = countLines(markdown)
@@ -161,10 +174,13 @@ function checkAdrSummary(path: string, markdown: string): string[] {
   }
 
   const expectedHeading = lastAmendmentHeading(maskedText) ?? "initial decision"
-  const lastDateId = lastDateAmendmentId(preamble)
+  const dateIds = dateAmendmentIds(preamble)
+  const missingFromHeading = dateIds.filter(
+    (id) => !expectedHeading.includes(id),
+  )
   const expectedSync =
-    lastDateId !== undefined && !expectedHeading.includes(lastDateId)
-      ? `${expectedHeading}, ${lastDateId}`
+    missingFromHeading.length > 0
+      ? `${expectedHeading}, ${missingFromHeading.join(" / ")}`
       : expectedHeading
 
   const synced = extractSyncedThrough(binding.bodyLines[0] ?? "")
@@ -179,10 +195,13 @@ function checkAdrSummary(path: string, markdown: string): string[] {
     issues.push(
       `${path} "## Binding rules" is synced through "${synced}", but the latest amendment heading is "${expectedHeading}": update ## Binding rules and its watermark in the same change.`,
     )
-  } else if (lastDateId !== undefined && !synced.includes(lastDateId)) {
-    issues.push(
-      `${path} "## Binding rules" is synced through "${synced}", but the Date line names later amendment "${lastDateId}": update ## Binding rules and its watermark in the same change.`,
-    )
+  } else {
+    const missingDateId = dateIds.find((id) => !synced.includes(id))
+    if (missingDateId !== undefined) {
+      issues.push(
+        `${path} "## Binding rules" is synced through "${synced}", but the Date line names later amendment "${missingDateId}": update ## Binding rules and its watermark in the same change.`,
+      )
+    }
   }
 
   return issues
@@ -295,23 +314,40 @@ describe("ADR binding rules summaries", () => {
       [],
     ],
     [
+      "preamble metadata at exact 60-word limit",
+      `# ADR-099: Example\n\n- Status: Accepted\n- Date: 2026-12-01 ${Array.from({ length: ADR_PREAMBLE_WORD_BUDGET - 6 }, () => "word").join(" ")}\n\n## Decision\n`,
+      [],
+    ],
+    [
+      "preamble metadata one word over 60-word limit",
+      `# ADR-099: Example\n\n- Status: Accepted\n- Date: 2026-12-01 ${Array.from({ length: ADR_PREAMBLE_WORD_BUDGET - 5 }, () => "word").join(" ")}\n\n## Decision\n`,
+      [
+        `preamble metadata is ${String(ADR_PREAMBLE_WORD_BUDGET + 1)} words (max ${String(ADR_PREAMBLE_WORD_BUDGET)})`,
+      ],
+    ],
+    [
       "missing watermark",
       "# ADR-099\n\n- Status: Accepted\n- Date: 2026-12-01\n\n## Binding rules\n\n- Rule.\n\n## Decision\n",
       ['must open with "_Synced through: initial decision;'],
     ],
     [
       "stale amendment heading",
-      "# ADR-099\n\n- Status: Accepted\n- Date: 2026-12-01 (amended in STY-001; STY-002)\n\n## Binding rules\n\n_Synced through: STY-001 amendments; sections below are authoritative on conflict._\n\n## Decision\n\n### STY-001 amendments\n\n### STY-002 amendments\n",
+      "# ADR-099\n\n- Status: Accepted\n- Date: 2026-12-01 (last amended 2026-12-02, STY-002)\n\n## Binding rules\n\n_Synced through: STY-001 amendments; sections below are authoritative on conflict._\n\n## Decision\n\n### STY-001 amendments\n\n### STY-002 amendments\n",
       ['latest amendment heading is "STY-002 amendments"'],
     ],
     [
-      "stale Date amendment masked by trailing older ID",
-      "# ADR-099\n\n- Status: Accepted\n- Date: 2026-12-01 (amended in STY-001: x; amended in STY-002: residual on STY-001)\n\n## Binding rules\n\n_Synced through: STY-001 amendments; sections below are authoritative on conflict._\n\n## Decision\n\n### STY-001 amendments\n\n## Consequences\n",
+      "stale Date amendment under last-amended format",
+      "# ADR-099\n\n- Status: Accepted\n- Date: 2026-12-01 (last amended 2026-12-02, STY-002)\n\n## Binding rules\n\n_Synced through: STY-001 amendments; sections below are authoritative on conflict._\n\n## Decision\n\n### STY-001 amendments\n\n## Consequences\n",
+      ['Date line names later amendment "STY-002"'],
+    ],
+    [
+      "stale second ID in joint Date amendment",
+      "# ADR-099\n\n- Status: Accepted\n- Date: 2026-12-01 (last amended 2026-12-02, STY-001 / STY-002)\n\n## Binding rules\n\n_Synced through: STY-001 amendments; sections below are authoritative on conflict._\n\n## Decision\n\n### STY-001 amendments\n",
       ['Date line names later amendment "STY-002"'],
     ],
     [
       "ignores fenced amendment heading and accepts comma-containing headings",
-      "# ADR-099\n\n- Status: Accepted\n- Date: 2026-12-01 (amended in STY-001; STY-002; STY-003)\n\n## Binding rules\n\n_Synced through: STY-001, STY-002 amendments, STY-003; sections below are authoritative on conflict._\n\n## Decision\n\n### STY-001, STY-002 amendments\n\n```md\n### STY-999 amendments inside code fence\n```\n",
+      "# ADR-099\n\n- Status: Accepted\n- Date: 2026-12-01 (last amended 2026-12-03, STY-003)\n\n## Binding rules\n\n_Synced through: STY-001, STY-002 amendments, STY-003; sections below are authoritative on conflict._\n\n## Decision\n\n### STY-001, STY-002 amendments\n\n```md\n### STY-999 amendments inside code fence\n```\n",
       [],
     ],
   ])("handles %s", (_label, markdown, expectedFragments) => {

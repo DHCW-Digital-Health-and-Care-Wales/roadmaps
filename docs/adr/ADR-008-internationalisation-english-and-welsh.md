@@ -1,10 +1,7 @@
 # ADR-008: Internationalisation — English and Welsh
 
 - Status: Accepted
-- Date: 2026-11-10 (amended in STY-004: switcher location, document sync, catalogue type, lint;
-  STY-095: the public site's catalogues, and English shown in place of Welsh marked;
-  STY-096: the public site's catalogues without a runtime library;
-  DEF-041 and DEF-042: editor status messages and form-control values stay unmarked)
+- Date: 2026-11-10 (last amended 2026-12-08, DEF-041 / DEF-042)
 
 ## Context
 
@@ -38,7 +35,7 @@ and English-only pluralisation are not acceptable.
     `navigator.languages` (any `cy-*` → `cy`), then `en`. It persists explicit choices in
     `localStorage` (non-sensitive; reads and writes wrapped in try/catch).
   - `i18next.d.ts`: `CustomTypeOptions` declaration for typed `t()` keys.
-- **Document sync**: on language change, set `<html lang>` and `document.title`
+- **Document sync** (STY-004): on language change, set `<html lang>` and `document.title`
   (`syncDocumentLanguage`, called once by the composition root).
 - **UI**: a `LanguageSwitcher` in the header. It is an accessible Base UI/shadcn menu or
   select, shows each language's endonym with a `lang` attribute, and has a localised

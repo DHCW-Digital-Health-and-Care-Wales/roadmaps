@@ -1,20 +1,7 @@
 # ADR-019: The API authorises every route by a declared policy, from a permission catalogue in code and three shipped roles
 
-- Status: Accepted — owner, 2026-11-21; drafted from the owner's answers in the
-  identity and authorisation grilling (2026-11-21) and their answers to its review;
-  the options chosen are marked ✅.
-- Date: 2026-11-21 (amended by STY-091, 2026-11-24: the one table without row-level
-  security; by STY-102, 2026-11-26: detective bounding of operator `invite-admin` and
-  out-of-band hosted job link delivery; by STY-103, 2026-11-26: v1 role-by-route matrix
-  with `NOT NULL role_id` and ended membership; by STY-105, 2026-11-27: offline code
-  catalogue check at start-up with per-read fail-closed validation of `role_permissions`
-  under forced RLS; by STY-118, 2026-12-02: exact static editor routes and `/assets`
-  `StaticFiles` mount; by STY-157, 2026-12-07: dedicated public-mode-only
-  `PUBLIC_READ_ROUTES` allow-list in `verify_app_routes`; by STY-111 / STY-167
-  (Prototype 2 & grilling), 2026-12-10 / 2026-12-11: role changes leaving `roadmaps:edit`
-  soft-end active roadmap assignments in the same transaction, and assignment `DELETE`
-  converges `200` on any absent active assignment including unknown or other-tenant
-  `personId`s)
+- Status: Accepted (owner, 2026-11-21, identity and authorisation grilling)
+- Date: 2026-11-21 (last amended 2026-12-11, STY-111 / STY-167)
 
 ## Binding rules
 

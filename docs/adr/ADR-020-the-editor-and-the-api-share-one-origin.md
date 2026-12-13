@@ -1,20 +1,7 @@
 # ADR-020: The editor and the API share one origin, behind edge rate limits and strict response headers; the public read has its own host
 
-- Status: Accepted — owner, 2026-11-21; drafted from the owner's answers in the
-  identity and authorisation grilling (2026-11-21); the options chosen are marked ✅.
-  Amended by the owner's STY-101 grilling (_STY-101 amendments_), CHO-053 decision
-  (_CHO-053 amendments_), DEF-040 triage and grilling (_DEF-040 amendments_), DEF-043
-  triage (_DEF-043 amendments_), STY-118 grilling (_STY-118 amendments_), CHO-094
-  instruction (_CHO-094 amendments_), STY-157 grilling (_STY-157 amendments_) and STY-110
-  grilling (_STY-110 amendments_).
-- Date: 2026-11-21 (amended in STY-101: Starlette's body limit and `Host` allow-list;
-  CHO-053: 422 `loc` trimming; DEF-040: 422 error cap, `loc` segment truncation and
-  recursive-union rule; DEF-043: native Pydantic collection bounds; STY-118: public
-  editor asset caching, endpoint-identity header tiers, HSTS without `includeSubDomains`
-  until custom domain, and separate Cloud Run services per serving mode; CHO-094: bounded
-  unknown-key validation; STY-157: public-read endpoint header tier, open CORS with
-  `CORP: cross-origin`, error CORS with `no-store` and `OPTIONS` `405`; STY-110:
-  immediate per-tenant cap of 100 valid pending invitations)
+- Status: Accepted (owner, 2026-11-21, identity and authorisation grilling)
+- Date: 2026-11-21 (last amended 2026-12-10, STY-110)
 
 ## Binding rules
 

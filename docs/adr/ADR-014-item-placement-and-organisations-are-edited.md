@@ -1,13 +1,8 @@
 # ADR-014: An item's placement and organisations are edited, and the repository serves the organisations
 
-- Status: Accepted — owner, 2026-11-13: EPC-007 grilling rounds 1–4 (Q1–Q25); Q19 left
-  the shape of the organisation data to the agent, as "whichever needs less rework when
-  the database replaces Sheets"; a follow-up to Q25 chose, on the agent's advice, that the
-  screen sorts the organisations. Amends ADR-011 (organisations as a fixed vocabulary,
-  shown as codes) and ADR-012 (what is editable). STY-051 amendments: owner,
-  2026-11-16, on the wayfinder map "Reordering a placement's items".
-- Date: 2026-11-13 (amended in STY-051: a moved item goes last in its new placement, and
-  publishing moves its row)
+- Status: Accepted (owner, 2026-11-13, EPC-007 grilling rounds 1–4, Q1–Q25); amends
+  ADR-011 and ADR-012
+- Date: 2026-11-13 (last amended 2026-11-16, STY-051)
 
 ## Context
 
@@ -37,14 +32,16 @@ database that replaces Sheets (ADR-002) will hold them as a table, linked to ite
 
 ### Organisations
 
-- **The repository serves the list** (round 2 Q13, round 3 Q19). `RoadmapRepository`
-  gains `listOrganisations()`, returning each organisation's `id`, `code`, English
-  `shortName`, `name` (English and Welsh) and `national` (true for All Wales), in no
-  promised order. Items carry `organisationIds`. Features read the list through a
-  query, never a constant.
-- **The screen sets the order** (round 4, after Q25): national organisations first, then
-  alphabetical by the label it shows, compared in the interface's language (round 2
-  Q16, round 3 Q21, round 4 Q24, Q25). The card and form sort English short names; the
+- **The repository serves the list** (round 2 Q13, round 3 Q19 — data shape left to the
+  agent as "whichever needs less rework when the database replaces Sheets").
+  `RoadmapRepository` gains `listOrganisations()`, returning each organisation's `id`,
+  `code`, English `shortName`, `name` (English and Welsh) and `national` (true for All
+  Wales), in no promised order. Items carry `organisationIds`. Features read the list
+  through a query, never a constant.
+- **The screen sets the order** (round 4, after Q25, chosen on the agent's advice):
+  national organisations first, then alphabetical by the label it shows, compared in the
+  interface's language (round 2 Q16, round 3 Q21, round 4 Q24, Q25). The card and form
+  sort English short names; the
   families page sorts full names, Welsh on the Welsh interface. The order is
   presentation, so the database and API need only the `national` column.
 - **In Sheets the list is built in** (Q13): the adapter returns them, with today's

@@ -1,9 +1,7 @@
 # ADR-005: UI stack — shadcn/ui on Base UI with Tailwind CSS v4
 
-- Status: Accepted; the _Visual direction_ bullet is superseded by ADR-010, and the rest
-  stands
-- Date: 2026-11-10 (amended in STY-017: no toasts; in STY-118: the no-flash theme script
-  is a file, not inline, per STY-118 D6)
+- Status: Accepted; _Visual direction_ superseded by ADR-010, the rest stands
+- Date: 2026-11-10 (last amended 2026-12-03, STY-118)
 
 ## Decision
 

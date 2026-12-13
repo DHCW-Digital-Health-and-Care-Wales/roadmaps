@@ -1,14 +1,8 @@
 # ADR-011: A roadmap's items come from the tab its index row names, read by header
 
-- Status: Accepted — owner, 2026-11-10: analysis decisions 1–4, then grilling rounds 1
-  and 2 (Options 1–6 below). Amends ADR-002 (a second repository call) and extends
-  ADR-009.
-- Date: 2026-11-10 (amended by ADR-012: item identity; amended by ADR-014: organisations
-  come from the repository and show by short name; see below; amended by STY-037, in
-  ADR-012: an item says whether it has Welsh tags; amended by STY-039, in ADR-012: an
-  item says whether it has Welsh details; amended by STY-040: the `Template` tab is
-  copied to start a roadmap, and its header is read to check it; amended by STY-151: an
-  item's details are an outline per language)
+- Status: Accepted (owner, 2026-11-10, analysis decisions 1–4 and grilling rounds 1–2);
+  amends ADR-002 and extends ADR-009
+- Date: 2026-11-10 (last amended 2026-12-06, STY-151)
 
 ## Binding rules
 

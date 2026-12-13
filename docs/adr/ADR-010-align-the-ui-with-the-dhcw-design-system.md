@@ -1,12 +1,8 @@
 # ADR-010: Align the UI with the DHCW design system by porting its tokens
 
-- Status: Accepted — owner, 2026-11-10: the analysis's decisions 1–7 (port tokens, keep
-  dark mode, compact type scale, logo permitted, sidebar deferred, enforce tokens, the
-  other recommendations). Partly supersedes ADR-005: its _Visual direction_ bullet only;
-  the rest of ADR-005 stands.
-- Date: 2026-11-10 (amended in STY-015: menu-item focus; in STY-016: DHCW's logo lockup;
-  in STY-054: the dashboard shell adopted; in STY-054's retro: class lists in variables
-  lint cannot read; in STY-065: the phase banner can be dismissed)
+- Status: Accepted (owner, 2026-11-10, analysis decisions 1–7); partly supersedes
+  ADR-005 (_Visual direction_ only)
+- Date: 2026-11-10 (last amended 2026-11-18, STY-065)
 
 ## Context
 

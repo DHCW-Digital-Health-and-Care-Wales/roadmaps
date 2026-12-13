@@ -263,7 +263,7 @@ function MemberCards({
         <li
           key={member.personId}
           className={cn(
-            "flex flex-col gap-2 border bg-card p-4 text-card-foreground",
+            "flex flex-col gap-3 border bg-card p-4 text-card-foreground",
             roadmaps?.cue(member) && cueClasses,
           )}
         >
@@ -280,12 +280,14 @@ function MemberCards({
             </div>
           )}
           {roadmaps && (
-            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-              <span className="font-bold text-muted-foreground">
-                {t("members.assignedRoadmaps.label")}
-              </span>
-              <MemberRoadmapsCell member={member} roadmaps={roadmaps} />
-            </div>
+            <dl className="flex flex-col gap-1.5">
+              <dt className="text-body-xs font-bold text-muted-foreground">
+                {t("members.columns.assignedRoadmaps")}
+              </dt>
+              <dd>
+                <MemberRoadmapsCell member={member} roadmaps={roadmaps} />
+              </dd>
+            </dl>
           )}
           {onManage && (
             <ManageButton member={member} busy={busy} onManage={onManage} />

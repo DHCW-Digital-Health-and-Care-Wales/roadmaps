@@ -300,7 +300,9 @@ describe("MembersPage's assigned roadmaps (STY-182)", () => {
         await carysCard()
       ).findByRole("button", { name: "Show all 5 roadmaps for Carys Evans" }),
     )
-    expect((await carysCard()).getByText("Roadmaps:")).toBeInTheDocument()
+    expect((await carysCard()).getByRole("term")).toHaveTextContent(
+      "Assigned roadmaps",
+    )
     expect((await carysCard()).getAllByRole("link")).toHaveLength(5)
 
     await act(() =>

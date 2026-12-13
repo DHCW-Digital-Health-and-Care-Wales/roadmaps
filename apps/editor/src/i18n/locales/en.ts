@@ -557,8 +557,6 @@ export const en = {
     },
     /** The roadmaps each member leads, or why none are listed (STY-182, STY-169 D8). */
     assignedRoadmaps: {
-      /** On a phone's card, before the member's roadmaps. */
-      label: "Roadmaps:",
       /** An Admin edits every roadmap without being assigned. */
       all: "All roadmaps (Admin)",
       /** A Viewer leads none. */

@@ -1,4 +1,4 @@
-import { scrollsSideways } from "../fixtures/layout"
+import { boxesOf, scrollsSideways } from "../fixtures/layout"
 import { expectNoAxeViolations } from "../fixtures/axe"
 import { escapeFrom } from "../fixtures/keyboard"
 import {
@@ -95,14 +95,20 @@ test("a phone reaches Members from its navigation drawer, listing an Admin's car
     .getByRole("main")
     .getByRole("list", { name: "Aelodau" })
     .getByRole("listitem")
-    .filter({ has: page.getByText("Mapiau trywydd:") })
+    .filter({ has: page.getByText("Mapiau trywydd a neilltuwyd") })
   await expect(cards).toHaveCount(5)
   await expect(cards.first()).toContainText(
     "bethan.hughes@example.test +1 arall",
   )
   await expect(cards.last()).toContainText(
-    "Mapiau trywydd:Ddim yn arwain unrhyw fapiau trywydd eto",
+    "Mapiau trywydd a neilltuwydDdim yn arwain unrhyw fapiau trywydd eto",
   )
+  const carysCard = cards.filter({ hasText: "Carys Evans" })
+  const [labelBox, firstRoadmapBox] = await boxesOf(
+    carysCard.getByRole("term"),
+    carysCard.getByRole("link").first(),
+  )
+  expect(firstRoadmapBox.y).toBeGreaterThanOrEqual(labelBox.bottom)
   await cards
     .getByRole("button", {
       name: "Dangos pob un o'r 5: mapiau trywydd Carys Evans",
@@ -114,6 +120,7 @@ test("a phone reaches Members from its navigation drawer, listing an Admin's car
     }),
   ).toBeVisible()
   expect(await scrollsSideways(page)).toBe(false)
+  await expectNoAxeViolations(page, "light")
 })
 
 // DEF-071: the Show all / Show fewer toggle renders as a subtle neutral button with a

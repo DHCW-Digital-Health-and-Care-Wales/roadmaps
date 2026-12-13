@@ -531,7 +531,6 @@ export const cy = {
       actions: "Camau gweithredu",
     },
     assignedRoadmaps: {
-      label: "Mapiau trywydd:",
       all: "Pob map trywydd (Gweinyddwr)",
       readOnly: "Darllen yn unig",
       notLeading: "Ddim yn arwain unrhyw fapiau trywydd eto",

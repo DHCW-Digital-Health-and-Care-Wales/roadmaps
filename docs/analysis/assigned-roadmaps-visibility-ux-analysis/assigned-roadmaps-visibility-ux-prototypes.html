@@ -1346,6 +1346,22 @@
         flex-direction: column;
         gap: 14px;
       }
+      .frame .rm-head-1c {
+        gap: 16px;
+      }
+      .frame .rm-head-row {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 16px;
+      }
+      .frame .ph .rm-head-row {
+        flex-direction: column;
+        gap: 12px;
+      }
+      .frame .rm-head-row .rm-toolbar {
+        flex: none;
+      }
       .frame .rm-toolbar {
         display: flex;
         flex-wrap: wrap;
@@ -1575,8 +1591,14 @@
         border-color: var(--foreground);
         box-shadow: inset 0 0 0 1px var(--foreground);
       }
+      .frame .vs-sm {
+        height: 32px;
+        padding: 0 12px;
+        font-size: var(--text-body-xs);
+        line-height: var(--text-body-xs--line-height);
+      }
       .frame .ph .vs-btn {
-        height: 36px;
+        height: 32px;
         padding: 0 12px;
         font-size: var(--text-body-xs);
       }
@@ -1729,6 +1751,12 @@
         grid-template-columns: minmax(0, 1fr);
         gap: 16px;
       }
+      .frame .org-title-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
       .frame .org-title {
         font-size: var(--text-body);
       }
@@ -1748,6 +1776,11 @@
         border: 0;
         border-top: 2px solid var(--border);
         margin: 8px 0;
+      }
+      .frame .org-foot-hint {
+        border-top: 1px solid var(--border);
+        padding-top: 12px;
+        margin-top: 4px;
       }
 
       /* The review page's chrome, shared by both shapes and built by
@@ -5331,8 +5364,8 @@
 </div></div></figure>
 <figure id="d3" data-short="C"><figcaption>C. Joined view switch (All | Assigned to you)</figcaption><div class="frame"><div class="ab wide">
 <div class="col">
-<div class="lbl" data-frame-id="1C1D"><code class="fid">1C1D</code> <b>Desktop 1280px</b> Carys Evans — All roadmaps (12) active on arrival (D4, Option 2a), quiet Assigned to you tags</div>
-<div class="dev wide" style="height:980px">
+<div class="lbl" data-frame-id="1C1D"><code class="fid">1C1D</code> <b>Desktop 1280px</b> Carys Evans — All roadmaps (12): right-aligned actions on heading line, compact switch below, Assigned leads on cards (no Public product lead)</div>
+<div class="dev wide" style="height:960px">
 <aside class="side" aria-label="All roadmaps">
 <div class="side-org">
 <span class="side-org-kicker">Organisation</span>
@@ -5413,15 +5446,17 @@
 <button type="button" class="phase-x" aria-label="Dismiss message"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-11"></use></svg></button>
 </div>
 <div class="pg"><section aria-labelledby="d1c1d-h1" class="rm-page">
-<div class="rm-head">
+<div class="rm-head rm-head-1c">
+<div class="rm-head-row">
 <div class="vstack g4">
 <h1 id="d1c1d-h1">Roadmaps</h1>
 <p class="xs muted">12 roadmaps, 2 not published</p>
 </div>
 <div class="rm-toolbar"><button type="button" class="btn p"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-12"></use></svg><span>Add a roadmap</span></button><button type="button" class="btn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-13"></use></svg><span>Refresh</span></button></div>
+</div>
 <div class="view-switch" role="group" aria-label="Roadmaps view">
-<button id="d1c1d-sw-all" type="button" aria-pressed="true" class="vs-btn vs-first on">All roadmaps (12)</button>
-<button id="d1c1d-sw-you" type="button" aria-pressed="false" class="vs-btn vs-second">Assigned to you (3)</button>
+<button id="d1c1d-sw-all" type="button" aria-pressed="true" class="vs-btn vs-sm vs-first on">All roadmaps (12)</button>
+<button id="d1c1d-sw-you" type="button" aria-pressed="false" class="vs-btn vs-sm vs-second">Assigned to you (3)</button>
 </div>
 </div>
 <div class="rm-groups"><div class="rm-grp">
@@ -5434,8 +5469,8 @@
 <div class="rm-meta"><span id="d1c1d-c-appointment-booking-cat">Public Health &amp; Apps</span><span id="d1c1d-c-appointment-booking-st" class="bdg">Beta</span></div>
 <p class="rm-sum">Online booking and rescheduling for outpatient and GP appointments across Wales.</p>
 <div class="rm-foot">
-<span>Public product lead: Dafydd Owen</span>
 
+<span id="d1c1d-c-appointment-booking-al" class="rm-al">Assigned leads: Dafydd Owen</span>
 <span>Updated 28 November 2026</span>
 </div>
 </div>
@@ -5449,8 +5484,8 @@
 <div class="rm-meta"><span id="d1c1d-c-nhs-wales-app-cat">Public Health &amp; Apps</span><span id="d1c1d-c-nhs-wales-app-st" class="bdg">Live</span><span id="d1c1d-c-nhs-wales-app-you" class="bdg ok"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-14"></use></svg><span>Assigned to you</span></span><span id="d1c1d-c-nhs-wales-app-ch" class="bdg info"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-15"></use></svg><span>Unpublished changes</span></span></div>
 <p class="rm-sum">The national app for booking appointments, ordering prescriptions and viewing records.</p>
 <div class="rm-foot">
-<span>Public product lead: Citizen Services team</span>
 
+<span id="d1c1d-c-nhs-wales-app-al" class="rm-al">Assigned leads: Carys Evans (you) and Rhys Pritchard</span>
 <span>Updated 4 December 2026</span>
 </div>
 </div>
@@ -5464,8 +5499,8 @@
 <div class="rm-meta"><span id="d1c1d-c-patient-messaging-cat">Public Health &amp; Apps</span><span id="d1c1d-c-patient-messaging-st" class="bdg">Beta</span><span id="d1c1d-c-patient-messaging-np" class="bdg plain"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-16"></use></svg><span>Not published</span></span><span id="d1c1d-c-patient-messaging-you" class="bdg ok"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-14"></use></svg><span>Assigned to you</span></span></div>
 <p class="rm-sum">Two-way clinical messages and appointment letters inside the NHS Wales App.</p>
 <div class="rm-foot">
-<span>Public product lead: Carys Evans</span>
 
+<span id="d1c1d-c-patient-messaging-al" class="rm-al">Assigned leads: Carys Evans (you)</span>
 <span>Updated 10 December 2026</span>
 </div>
 </div>
@@ -5482,8 +5517,8 @@
 <div class="rm-meta"><span id="d1c1d-c-cancer-informatics-cat">Data &amp; Reporting</span><span id="d1c1d-c-cancer-informatics-st" class="bdg">Live</span></div>
 <p class="rm-sum">National cancer waiting times, MDT tracking and clinical audit reporting.</p>
 <div class="rm-foot">
-<span>Public product lead: Cancer Programme</span>
 
+<span id="d1c1d-c-cancer-informatics-al" class="rm-al">Assigned leads: Rhys Pritchard</span>
 <span>Updated 19 November 2026</span>
 </div>
 </div>
@@ -5497,8 +5532,8 @@
 <div class="rm-meta"><span id="d1c1d-c-national-data-resource-cat">Data &amp; Reporting</span><span id="d1c1d-c-national-data-resource-st" class="bdg">Live</span></div>
 <p class="rm-sum">Shared NHS Wales data platform for analytics, planning and care coordination.</p>
 <div class="rm-foot">
-<span>Public product lead: NDR team</span>
 
+<span id="d1c1d-c-national-data-resource-al" class="rm-al">Assigned leads: None</span>
 <span>Updated 3 December 2026</span>
 </div>
 </div>
@@ -5515,8 +5550,8 @@
 <div class="rm-meta"><span id="d1c1d-c-electronic-prescribing-cat">Medicines</span><span id="d1c1d-c-electronic-prescribing-st" class="bdg">Live</span></div>
 <p class="rm-sum">Digital prescriptions sent straight from GP practices to community pharmacies.</p>
 <div class="rm-foot">
-<span>Public product lead: Rhys Pritchard</span>
 
+<span id="d1c1d-c-electronic-prescribing-al" class="rm-al">Assigned leads: Rhys Pritchard</span>
 <span>Updated 1 December 2026</span>
 </div>
 </div>
@@ -5530,8 +5565,8 @@
 <div class="rm-meta"><span id="d1c1d-c-pathology-results-cat">Diagnostics</span><span id="d1c1d-c-pathology-results-st" class="bdg">Beta</span></div>
 <p class="rm-sum">Faster sharing of blood test and laboratory reports across health boards.</p>
 <div class="rm-foot">
-<span>Public product lead: Diagnostics programme</span>
 
+<span id="d1c1d-c-pathology-results-al" class="rm-al">Assigned leads: None</span>
 <span>Updated 22 November 2026</span>
 </div>
 </div>
@@ -5545,8 +5580,8 @@
 <div class="rm-meta"><span id="d1c1d-c-radiology-requests-cat">Diagnostics</span><span id="d1c1d-c-radiology-requests-st" class="bdg">Discovery</span></div>
 <p class="rm-sum">Standardised digital imaging referrals between primary and secondary care.</p>
 <div class="rm-foot">
-<span>Public product lead: Diagnostics programme</span>
 
+<span id="d1c1d-c-radiology-requests-al" class="rm-al">Assigned leads: Rhys Pritchard</span>
 <span>Updated 14 November 2026</span>
 </div>
 </div>
@@ -5563,8 +5598,8 @@
 <div class="rm-meta"><span id="d1c1d-c-community-nursing-notes-cat">GP &amp; Community Services</span><span id="d1c1d-c-community-nursing-notes-st" class="bdg">Discovery</span></div>
 <p class="rm-sum">Mobile clinical notes for district and community nursing teams.</p>
 <div class="rm-foot">
-<span>Public product lead: Community Services</span>
 
+<span id="d1c1d-c-community-nursing-notes-al" class="rm-al">Assigned leads: None</span>
 <span>Updated 9 December 2026</span>
 </div>
 </div>
@@ -5578,8 +5613,8 @@
 <div class="rm-meta"><span id="d1c1d-c-hospital-discharge-summaries-cat">Hospital Care</span><span id="d1c1d-c-hospital-discharge-summaries-st" class="bdg">Live</span></div>
 <p class="rm-sum">Structured discharge letters sent automatically from wards to GP practices.</p>
 <div class="rm-foot">
-<span>Public product lead: Dafydd Owen</span>
 
+<span id="d1c1d-c-hospital-discharge-summaries-al" class="rm-al">Assigned leads: Dafydd Owen</span>
 <span>Updated 25 November 2026</span>
 </div>
 </div>
@@ -5593,8 +5628,8 @@
 <div class="rm-meta"><span id="d1c1d-c-shared-care-record-cat">GP &amp; Community Services</span><span id="d1c1d-c-shared-care-record-st" class="bdg">Live</span><span id="d1c1d-c-shared-care-record-you" class="bdg ok"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-14"></use></svg><span>Assigned to you</span></span></div>
 <p class="rm-sum">Unified clinical summary joining GP, hospital and social care records.</p>
 <div class="rm-foot">
-<span>Public product lead: Carys Evans</span>
 
+<span id="d1c1d-c-shared-care-record-al" class="rm-al">Assigned leads: Carys Evans (you)</span>
 <span>Updated 6 December 2026</span>
 </div>
 </div>
@@ -5611,8 +5646,8 @@
 <div class="rm-meta"><span id="d1c1d-c-welsh-clinical-portal-cat">Hospital Care</span><span id="d1c1d-c-welsh-clinical-portal-st" class="bdg">Live</span><span id="d1c1d-c-welsh-clinical-portal-np" class="bdg plain"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-16"></use></svg><span>Not published</span></span></div>
 <p class="rm-sum">Clinicians' desktop view of patient records, test results and clinic letters.</p>
 <div class="rm-foot">
-<span>Public product lead: Dafydd Owen</span>
 
+<span id="d1c1d-c-welsh-clinical-portal-al" class="rm-al">Assigned leads: Dafydd Owen</span>
 <span>Updated 11 December 2026</span>
 </div>
 </div>
@@ -5625,7 +5660,7 @@
 </div>
 </div>
 <div class="col">
-<div class="lbl" data-frame-id="1C1M"><code class="fid">1C1M</code> <b>Phone 375px</b> Carys Evans — All roadmaps (12) active (Option 2a)</div>
+<div class="lbl" data-frame-id="1C1M"><code class="fid">1C1M</code> <b>Phone 375px</b> Carys Evans — All roadmaps (12), compact switch &amp; Assigned leads</div>
 <div class="ph" style="height:980px">
 <header class="hdr">
 <div class="hdr-start">
@@ -5647,15 +5682,17 @@
 <button type="button" class="phase-x" aria-label="Dismiss message"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-11"></use></svg></button>
 </div>
 <div class="pg"><section aria-labelledby="d1c1m-h1" class="rm-page">
-<div class="rm-head">
+<div class="rm-head rm-head-1c">
+<div class="rm-head-row">
 <div class="vstack g4">
 <h1 id="d1c1m-h1">Roadmaps</h1>
 <p class="xs muted">12 roadmaps, 2 not published</p>
 </div>
 <div class="rm-toolbar"><button type="button" class="btn p"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-12"></use></svg><span>Add a roadmap</span></button><button type="button" class="btn sq-btn" aria-label="Refresh"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-13"></use></svg></button></div>
+</div>
 <div class="view-switch" role="group" aria-label="Roadmaps view">
-<button id="d1c1m-sw-all" type="button" aria-pressed="true" class="vs-btn vs-first on">All roadmaps (12)</button>
-<button id="d1c1m-sw-you" type="button" aria-pressed="false" class="vs-btn vs-second">Assigned to you (3)</button>
+<button id="d1c1m-sw-all" type="button" aria-pressed="true" class="vs-btn vs-sm vs-first on">All roadmaps (12)</button>
+<button id="d1c1m-sw-you" type="button" aria-pressed="false" class="vs-btn vs-sm vs-second">Assigned to you (3)</button>
 </div>
 </div>
 <div class="rm-groups"><div class="rm-grp">
@@ -5668,8 +5705,8 @@
 <div class="rm-meta"><span id="d1c1m-c-appointment-booking-cat">Public Health &amp; Apps</span><span id="d1c1m-c-appointment-booking-st" class="bdg">Beta</span></div>
 <p class="rm-sum">Online booking and rescheduling for outpatient and GP appointments across Wales.</p>
 <div class="rm-foot">
-<span>Public product lead: Dafydd Owen</span>
 
+<span id="d1c1m-c-appointment-booking-al" class="rm-al">Assigned leads: Dafydd Owen</span>
 <span>Updated 28 November 2026</span>
 </div>
 </div>
@@ -5683,8 +5720,8 @@
 <div class="rm-meta"><span id="d1c1m-c-nhs-wales-app-cat">Public Health &amp; Apps</span><span id="d1c1m-c-nhs-wales-app-st" class="bdg">Live</span><span id="d1c1m-c-nhs-wales-app-you" class="bdg ok"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-14"></use></svg><span>Assigned to you</span></span><span id="d1c1m-c-nhs-wales-app-ch" class="bdg info"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-15"></use></svg><span>Unpublished changes</span></span></div>
 <p class="rm-sum">The national app for booking appointments, ordering prescriptions and viewing records.</p>
 <div class="rm-foot">
-<span>Public product lead: Citizen Services team</span>
 
+<span id="d1c1m-c-nhs-wales-app-al" class="rm-al">Assigned leads: Carys Evans (you) and Rhys Pritchard</span>
 <span>Updated 4 December 2026</span>
 </div>
 </div>
@@ -5698,8 +5735,8 @@
 <div class="rm-meta"><span id="d1c1m-c-patient-messaging-cat">Public Health &amp; Apps</span><span id="d1c1m-c-patient-messaging-st" class="bdg">Beta</span><span id="d1c1m-c-patient-messaging-np" class="bdg plain"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-16"></use></svg><span>Not published</span></span><span id="d1c1m-c-patient-messaging-you" class="bdg ok"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-14"></use></svg><span>Assigned to you</span></span></div>
 <p class="rm-sum">Two-way clinical messages and appointment letters inside the NHS Wales App.</p>
 <div class="rm-foot">
-<span>Public product lead: Carys Evans</span>
 
+<span id="d1c1m-c-patient-messaging-al" class="rm-al">Assigned leads: Carys Evans (you)</span>
 <span>Updated 10 December 2026</span>
 </div>
 </div>
@@ -5716,8 +5753,8 @@
 <div class="rm-meta"><span id="d1c1m-c-cancer-informatics-cat">Data &amp; Reporting</span><span id="d1c1m-c-cancer-informatics-st" class="bdg">Live</span></div>
 <p class="rm-sum">National cancer waiting times, MDT tracking and clinical audit reporting.</p>
 <div class="rm-foot">
-<span>Public product lead: Cancer Programme</span>
 
+<span id="d1c1m-c-cancer-informatics-al" class="rm-al">Assigned leads: Rhys Pritchard</span>
 <span>Updated 19 November 2026</span>
 </div>
 </div>
@@ -5731,8 +5768,8 @@
 <div class="rm-meta"><span id="d1c1m-c-national-data-resource-cat">Data &amp; Reporting</span><span id="d1c1m-c-national-data-resource-st" class="bdg">Live</span></div>
 <p class="rm-sum">Shared NHS Wales data platform for analytics, planning and care coordination.</p>
 <div class="rm-foot">
-<span>Public product lead: NDR team</span>
 
+<span id="d1c1m-c-national-data-resource-al" class="rm-al">Assigned leads: None</span>
 <span>Updated 3 December 2026</span>
 </div>
 </div>
@@ -5749,8 +5786,8 @@
 <div class="rm-meta"><span id="d1c1m-c-electronic-prescribing-cat">Medicines</span><span id="d1c1m-c-electronic-prescribing-st" class="bdg">Live</span></div>
 <p class="rm-sum">Digital prescriptions sent straight from GP practices to community pharmacies.</p>
 <div class="rm-foot">
-<span>Public product lead: Rhys Pritchard</span>
 
+<span id="d1c1m-c-electronic-prescribing-al" class="rm-al">Assigned leads: Rhys Pritchard</span>
 <span>Updated 1 December 2026</span>
 </div>
 </div>
@@ -5764,8 +5801,8 @@
 <div class="rm-meta"><span id="d1c1m-c-pathology-results-cat">Diagnostics</span><span id="d1c1m-c-pathology-results-st" class="bdg">Beta</span></div>
 <p class="rm-sum">Faster sharing of blood test and laboratory reports across health boards.</p>
 <div class="rm-foot">
-<span>Public product lead: Diagnostics programme</span>
 
+<span id="d1c1m-c-pathology-results-al" class="rm-al">Assigned leads: None</span>
 <span>Updated 22 November 2026</span>
 </div>
 </div>
@@ -5779,8 +5816,8 @@
 <div class="rm-meta"><span id="d1c1m-c-radiology-requests-cat">Diagnostics</span><span id="d1c1m-c-radiology-requests-st" class="bdg">Discovery</span></div>
 <p class="rm-sum">Standardised digital imaging referrals between primary and secondary care.</p>
 <div class="rm-foot">
-<span>Public product lead: Diagnostics programme</span>
 
+<span id="d1c1m-c-radiology-requests-al" class="rm-al">Assigned leads: Rhys Pritchard</span>
 <span>Updated 14 November 2026</span>
 </div>
 </div>
@@ -5797,8 +5834,8 @@
 <div class="rm-meta"><span id="d1c1m-c-community-nursing-notes-cat">GP &amp; Community Services</span><span id="d1c1m-c-community-nursing-notes-st" class="bdg">Discovery</span></div>
 <p class="rm-sum">Mobile clinical notes for district and community nursing teams.</p>
 <div class="rm-foot">
-<span>Public product lead: Community Services</span>
 
+<span id="d1c1m-c-community-nursing-notes-al" class="rm-al">Assigned leads: None</span>
 <span>Updated 9 December 2026</span>
 </div>
 </div>
@@ -5812,8 +5849,8 @@
 <div class="rm-meta"><span id="d1c1m-c-hospital-discharge-summaries-cat">Hospital Care</span><span id="d1c1m-c-hospital-discharge-summaries-st" class="bdg">Live</span></div>
 <p class="rm-sum">Structured discharge letters sent automatically from wards to GP practices.</p>
 <div class="rm-foot">
-<span>Public product lead: Dafydd Owen</span>
 
+<span id="d1c1m-c-hospital-discharge-summaries-al" class="rm-al">Assigned leads: Dafydd Owen</span>
 <span>Updated 25 November 2026</span>
 </div>
 </div>
@@ -5827,8 +5864,8 @@
 <div class="rm-meta"><span id="d1c1m-c-shared-care-record-cat">GP &amp; Community Services</span><span id="d1c1m-c-shared-care-record-st" class="bdg">Live</span><span id="d1c1m-c-shared-care-record-you" class="bdg ok"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-14"></use></svg><span>Assigned to you</span></span></div>
 <p class="rm-sum">Unified clinical summary joining GP, hospital and social care records.</p>
 <div class="rm-foot">
-<span>Public product lead: Carys Evans</span>
 
+<span id="d1c1m-c-shared-care-record-al" class="rm-al">Assigned leads: Carys Evans (you)</span>
 <span>Updated 6 December 2026</span>
 </div>
 </div>
@@ -5845,8 +5882,8 @@
 <div class="rm-meta"><span id="d1c1m-c-welsh-clinical-portal-cat">Hospital Care</span><span id="d1c1m-c-welsh-clinical-portal-st" class="bdg">Live</span><span id="d1c1m-c-welsh-clinical-portal-np" class="bdg plain"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-16"></use></svg><span>Not published</span></span></div>
 <p class="rm-sum">Clinicians' desktop view of patient records, test results and clinic letters.</p>
 <div class="rm-foot">
-<span>Public product lead: Dafydd Owen</span>
 
+<span id="d1c1m-c-welsh-clinical-portal-al" class="rm-al">Assigned leads: Dafydd Owen</span>
 <span>Updated 11 December 2026</span>
 </div>
 </div>
@@ -5860,7 +5897,7 @@
 </div>
 <div class="ab wide tall">
 <div class="col">
-<div class="lbl" data-frame-id="1C2D"><code class="fid">1C2D</code> <b>Desktop 1280px</b> Carys Evans — Assigned to you (3) active (Option 2a): flat title-sorted grid with inline family names</div>
+<div class="lbl" data-frame-id="1C2D"><code class="fid">1C2D</code> <b>Desktop 1280px</b> Carys Evans — Assigned to you (3) active: flat title-sorted grid with inline family &amp; Assigned leads</div>
 <div class="dev wide">
 <aside class="side" aria-label="All roadmaps">
 <div class="side-org">
@@ -5942,15 +5979,17 @@
 <button type="button" class="phase-x" aria-label="Dismiss message"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-11"></use></svg></button>
 </div>
 <div class="pg"><section aria-labelledby="d1c2d-h1" class="rm-page">
-<div class="rm-head">
+<div class="rm-head rm-head-1c">
+<div class="rm-head-row">
 <div class="vstack g4">
 <h1 id="d1c2d-h1">Roadmaps</h1>
 <p class="xs muted">12 roadmaps, 2 not published</p>
 </div>
 <div class="rm-toolbar"><button type="button" class="btn p"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-12"></use></svg><span>Add a roadmap</span></button><button type="button" class="btn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-13"></use></svg><span>Refresh</span></button></div>
+</div>
 <div class="view-switch" role="group" aria-label="Roadmaps view">
-<button id="d1c2d-sw-all" type="button" aria-pressed="false" class="vs-btn vs-first">All roadmaps (12)</button>
-<button id="d1c2d-sw-you" type="button" aria-pressed="true" class="vs-btn vs-second on">Assigned to you (3)</button>
+<button id="d1c2d-sw-all" type="button" aria-pressed="false" class="vs-btn vs-sm vs-first">All roadmaps (12)</button>
+<button id="d1c2d-sw-you" type="button" aria-pressed="true" class="vs-btn vs-sm vs-second on">Assigned to you (3)</button>
 </div>
 </div>
 <div class="vstack g12">
@@ -5963,8 +6002,8 @@
 <div class="rm-meta"><span class="rm-fam-chip">Citizen Services</span><span class="rm-fam-dot" aria-hidden="true">·</span><span id="d1c2d-c-nhs-wales-app-cat">Public Health &amp; Apps</span><span id="d1c2d-c-nhs-wales-app-st" class="bdg">Live</span><span id="d1c2d-c-nhs-wales-app-ch" class="bdg info"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-15"></use></svg><span>Unpublished changes</span></span></div>
 <p class="rm-sum">The national app for booking appointments, ordering prescriptions and viewing records.</p>
 <div class="rm-foot">
-<span>Public product lead: Citizen Services team</span>
 
+<span id="d1c2d-c-nhs-wales-app-al" class="rm-al">Assigned leads: Carys Evans (you) and Rhys Pritchard</span>
 <span>Updated 4 December 2026</span>
 </div>
 </div>
@@ -5978,8 +6017,8 @@
 <div class="rm-meta"><span class="rm-fam-chip">Citizen Services</span><span class="rm-fam-dot" aria-hidden="true">·</span><span id="d1c2d-c-patient-messaging-cat">Public Health &amp; Apps</span><span id="d1c2d-c-patient-messaging-st" class="bdg">Beta</span><span id="d1c2d-c-patient-messaging-np" class="bdg plain"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-16"></use></svg><span>Not published</span></span></div>
 <p class="rm-sum">Two-way clinical messages and appointment letters inside the NHS Wales App.</p>
 <div class="rm-foot">
-<span>Public product lead: Carys Evans</span>
 
+<span id="d1c2d-c-patient-messaging-al" class="rm-al">Assigned leads: Carys Evans (you)</span>
 <span>Updated 10 December 2026</span>
 </div>
 </div>
@@ -5993,8 +6032,8 @@
 <div class="rm-meta"><span class="rm-fam-chip">Single Record</span><span class="rm-fam-dot" aria-hidden="true">·</span><span id="d1c2d-c-shared-care-record-cat">GP &amp; Community Services</span><span id="d1c2d-c-shared-care-record-st" class="bdg">Live</span></div>
 <p class="rm-sum">Unified clinical summary joining GP, hospital and social care records.</p>
 <div class="rm-foot">
-<span>Public product lead: Carys Evans</span>
 
+<span id="d1c2d-c-shared-care-record-al" class="rm-al">Assigned leads: Carys Evans (you)</span>
 <span>Updated 6 December 2026</span>
 </div>
 </div>
@@ -6029,15 +6068,17 @@
 <button type="button" class="phase-x" aria-label="Dismiss message"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-11"></use></svg></button>
 </div>
 <div class="pg"><section aria-labelledby="d1c2m-h1" class="rm-page">
-<div class="rm-head">
+<div class="rm-head rm-head-1c">
+<div class="rm-head-row">
 <div class="vstack g4">
 <h1 id="d1c2m-h1">Roadmaps</h1>
 <p class="xs muted">12 roadmaps, 2 not published</p>
 </div>
 <div class="rm-toolbar"><button type="button" class="btn p"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-12"></use></svg><span>Add a roadmap</span></button><button type="button" class="btn sq-btn" aria-label="Refresh"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-13"></use></svg></button></div>
+</div>
 <div class="view-switch" role="group" aria-label="Roadmaps view">
-<button id="d1c2m-sw-all" type="button" aria-pressed="false" class="vs-btn vs-first">All roadmaps (12)</button>
-<button id="d1c2m-sw-you" type="button" aria-pressed="true" class="vs-btn vs-second on">Assigned to you (3)</button>
+<button id="d1c2m-sw-all" type="button" aria-pressed="false" class="vs-btn vs-sm vs-first">All roadmaps (12)</button>
+<button id="d1c2m-sw-you" type="button" aria-pressed="true" class="vs-btn vs-sm vs-second on">Assigned to you (3)</button>
 </div>
 </div>
 <div class="vstack g12">
@@ -6050,8 +6091,8 @@
 <div class="rm-meta"><span class="rm-fam-chip">Citizen Services</span><span class="rm-fam-dot" aria-hidden="true">·</span><span id="d1c2m-c-nhs-wales-app-cat">Public Health &amp; Apps</span><span id="d1c2m-c-nhs-wales-app-st" class="bdg">Live</span><span id="d1c2m-c-nhs-wales-app-ch" class="bdg info"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-15"></use></svg><span>Unpublished changes</span></span></div>
 <p class="rm-sum">The national app for booking appointments, ordering prescriptions and viewing records.</p>
 <div class="rm-foot">
-<span>Public product lead: Citizen Services team</span>
 
+<span id="d1c2m-c-nhs-wales-app-al" class="rm-al">Assigned leads: Carys Evans (you) and Rhys Pritchard</span>
 <span>Updated 4 December 2026</span>
 </div>
 </div>
@@ -6065,8 +6106,8 @@
 <div class="rm-meta"><span class="rm-fam-chip">Citizen Services</span><span class="rm-fam-dot" aria-hidden="true">·</span><span id="d1c2m-c-patient-messaging-cat">Public Health &amp; Apps</span><span id="d1c2m-c-patient-messaging-st" class="bdg">Beta</span><span id="d1c2m-c-patient-messaging-np" class="bdg plain"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-16"></use></svg><span>Not published</span></span></div>
 <p class="rm-sum">Two-way clinical messages and appointment letters inside the NHS Wales App.</p>
 <div class="rm-foot">
-<span>Public product lead: Carys Evans</span>
 
+<span id="d1c2m-c-patient-messaging-al" class="rm-al">Assigned leads: Carys Evans (you)</span>
 <span>Updated 10 December 2026</span>
 </div>
 </div>
@@ -6080,8 +6121,8 @@
 <div class="rm-meta"><span class="rm-fam-chip">Single Record</span><span class="rm-fam-dot" aria-hidden="true">·</span><span id="d1c2m-c-shared-care-record-cat">GP &amp; Community Services</span><span id="d1c2m-c-shared-care-record-st" class="bdg">Live</span></div>
 <p class="rm-sum">Unified clinical summary joining GP, hospital and social care records.</p>
 <div class="rm-foot">
-<span>Public product lead: Carys Evans</span>
 
+<span id="d1c2m-c-shared-care-record-al" class="rm-al">Assigned leads: Carys Evans (you)</span>
 <span>Updated 6 December 2026</span>
 </div>
 </div>
@@ -6177,15 +6218,17 @@
 <button type="button" class="phase-x" aria-label="Dismiss message"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-11"></use></svg></button>
 </div>
 <div class="pg"><section aria-labelledby="d1c3d-h1" class="rm-page">
-<div class="rm-head">
+<div class="rm-head rm-head-1c">
+<div class="rm-head-row">
 <div class="vstack g4">
 <h1 id="d1c3d-h1">Roadmaps</h1>
 <p class="xs muted">12 roadmaps, 2 not published</p>
 </div>
 <div class="rm-toolbar"><button type="button" class="btn p"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-12"></use></svg><span>Add a roadmap</span></button><button type="button" class="btn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-13"></use></svg><span>Refresh</span></button></div>
+</div>
 <div class="view-switch" role="group" aria-label="Roadmaps view">
-<button id="d1c3d-sw-all" type="button" aria-pressed="false" class="vs-btn vs-first">All roadmaps (12)</button>
-<button id="d1c3d-sw-you" type="button" aria-pressed="true" class="vs-btn vs-second on">Assigned to you (0)</button>
+<button id="d1c3d-sw-all" type="button" aria-pressed="false" class="vs-btn vs-sm vs-first">All roadmaps (12)</button>
+<button id="d1c3d-sw-you" type="button" aria-pressed="true" class="vs-btn vs-sm vs-second on">Assigned to you (0)</button>
 </div>
 </div>
 <div class="empty-box">
@@ -6222,15 +6265,17 @@
 <button type="button" class="phase-x" aria-label="Dismiss message"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-11"></use></svg></button>
 </div>
 <div class="pg"><section aria-labelledby="d1c3m-h1" class="rm-page">
-<div class="rm-head">
+<div class="rm-head rm-head-1c">
+<div class="rm-head-row">
 <div class="vstack g4">
 <h1 id="d1c3m-h1">Roadmaps</h1>
 <p class="xs muted">12 roadmaps, 2 not published</p>
 </div>
 <div class="rm-toolbar"><button type="button" class="btn p"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-12"></use></svg><span>Add a roadmap</span></button><button type="button" class="btn sq-btn" aria-label="Refresh"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-13"></use></svg></button></div>
+</div>
 <div class="view-switch" role="group" aria-label="Roadmaps view">
-<button id="d1c3m-sw-all" type="button" aria-pressed="false" class="vs-btn vs-first">All roadmaps (12)</button>
-<button id="d1c3m-sw-you" type="button" aria-pressed="true" class="vs-btn vs-second on">Assigned to you (0)</button>
+<button id="d1c3m-sw-all" type="button" aria-pressed="false" class="vs-btn vs-sm vs-first">All roadmaps (12)</button>
+<button id="d1c3m-sw-you" type="button" aria-pressed="true" class="vs-btn vs-sm vs-second on">Assigned to you (0)</button>
 </div>
 </div>
 <div class="empty-box">
@@ -6246,8 +6291,8 @@
 </div>
 <div class="ab wide">
 <div class="col">
-<div class="lbl" data-frame-id="1C4D"><code class="fid">1C4D</code> <b>Desktop 1280px</b> Option 2b comparison — Huw Owen (Viewer): no Add button or view switch, Assigned leads on every card</div>
-<div class="dev wide" style="height:1120px">
+<div class="lbl" data-frame-id="1C4D"><code class="fid">1C4D</code> <b>Desktop 1280px</b> Huw Owen (Viewer) — Right-aligned Refresh only (no Add or switch), Assigned leads on every card (no Public product lead)</div>
+<div class="dev wide" style="height:960px">
 <aside class="side" aria-label="All roadmaps">
 <div class="side-org">
 <span class="side-org-kicker">Organisation</span>
@@ -6328,12 +6373,15 @@
 <button type="button" class="phase-x" aria-label="Dismiss message"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-11"></use></svg></button>
 </div>
 <div class="pg"><section aria-labelledby="d1c4d-h1" class="rm-page">
-<div class="rm-head">
+<div class="rm-head rm-head-1c">
+<div class="rm-head-row">
 <div class="vstack g4">
 <h1 id="d1c4d-h1">Roadmaps</h1>
 <p class="xs muted">12 roadmaps, 2 not published</p>
 </div>
 <div class="rm-toolbar"><button type="button" class="btn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-13"></use></svg><span>Refresh</span></button></div>
+</div>
+
 </div>
 <div class="rm-groups"><div class="rm-grp">
 <h2 id="d1c4d-fam-citizen" class="rm-fam-h">Citizen Services</h2>
@@ -6345,7 +6393,7 @@
 <div class="rm-meta"><span id="d1c4d-c-appointment-booking-cat">Public Health &amp; Apps</span><span id="d1c4d-c-appointment-booking-st" class="bdg">Beta</span></div>
 <p class="rm-sum">Online booking and rescheduling for outpatient and GP appointments across Wales.</p>
 <div class="rm-foot">
-<span>Public product lead: Dafydd Owen</span>
+
 <span id="d1c4d-c-appointment-booking-al" class="rm-al">Assigned leads: Dafydd Owen</span>
 <span>Updated 28 November 2026</span>
 </div>
@@ -6360,7 +6408,7 @@
 <div class="rm-meta"><span id="d1c4d-c-nhs-wales-app-cat">Public Health &amp; Apps</span><span id="d1c4d-c-nhs-wales-app-st" class="bdg">Live</span></div>
 <p class="rm-sum">The national app for booking appointments, ordering prescriptions and viewing records.</p>
 <div class="rm-foot">
-<span>Public product lead: Citizen Services team</span>
+
 <span id="d1c4d-c-nhs-wales-app-al" class="rm-al">Assigned leads: Carys Evans and Rhys Pritchard</span>
 <span>Updated 4 December 2026</span>
 </div>
@@ -6375,7 +6423,7 @@
 <div class="rm-meta"><span id="d1c4d-c-patient-messaging-cat">Public Health &amp; Apps</span><span id="d1c4d-c-patient-messaging-st" class="bdg">Beta</span><span id="d1c4d-c-patient-messaging-np" class="bdg plain"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-16"></use></svg><span>Not published</span></span></div>
 <p class="rm-sum">Two-way clinical messages and appointment letters inside the NHS Wales App.</p>
 <div class="rm-foot">
-<span>Public product lead: Carys Evans</span>
+
 <span id="d1c4d-c-patient-messaging-al" class="rm-al">Assigned leads: Carys Evans</span>
 <span>Updated 10 December 2026</span>
 </div>
@@ -6393,7 +6441,7 @@
 <div class="rm-meta"><span id="d1c4d-c-cancer-informatics-cat">Data &amp; Reporting</span><span id="d1c4d-c-cancer-informatics-st" class="bdg">Live</span></div>
 <p class="rm-sum">National cancer waiting times, MDT tracking and clinical audit reporting.</p>
 <div class="rm-foot">
-<span>Public product lead: Cancer Programme</span>
+
 <span id="d1c4d-c-cancer-informatics-al" class="rm-al">Assigned leads: Rhys Pritchard</span>
 <span>Updated 19 November 2026</span>
 </div>
@@ -6408,7 +6456,7 @@
 <div class="rm-meta"><span id="d1c4d-c-national-data-resource-cat">Data &amp; Reporting</span><span id="d1c4d-c-national-data-resource-st" class="bdg">Live</span></div>
 <p class="rm-sum">Shared NHS Wales data platform for analytics, planning and care coordination.</p>
 <div class="rm-foot">
-<span>Public product lead: NDR team</span>
+
 <span id="d1c4d-c-national-data-resource-al" class="rm-al">Assigned leads: None</span>
 <span>Updated 3 December 2026</span>
 </div>
@@ -6426,7 +6474,7 @@
 <div class="rm-meta"><span id="d1c4d-c-electronic-prescribing-cat">Medicines</span><span id="d1c4d-c-electronic-prescribing-st" class="bdg">Live</span></div>
 <p class="rm-sum">Digital prescriptions sent straight from GP practices to community pharmacies.</p>
 <div class="rm-foot">
-<span>Public product lead: Rhys Pritchard</span>
+
 <span id="d1c4d-c-electronic-prescribing-al" class="rm-al">Assigned leads: Rhys Pritchard</span>
 <span>Updated 1 December 2026</span>
 </div>
@@ -6441,7 +6489,7 @@
 <div class="rm-meta"><span id="d1c4d-c-pathology-results-cat">Diagnostics</span><span id="d1c4d-c-pathology-results-st" class="bdg">Beta</span></div>
 <p class="rm-sum">Faster sharing of blood test and laboratory reports across health boards.</p>
 <div class="rm-foot">
-<span>Public product lead: Diagnostics programme</span>
+
 <span id="d1c4d-c-pathology-results-al" class="rm-al">Assigned leads: None</span>
 <span>Updated 22 November 2026</span>
 </div>
@@ -6456,7 +6504,7 @@
 <div class="rm-meta"><span id="d1c4d-c-radiology-requests-cat">Diagnostics</span><span id="d1c4d-c-radiology-requests-st" class="bdg">Discovery</span></div>
 <p class="rm-sum">Standardised digital imaging referrals between primary and secondary care.</p>
 <div class="rm-foot">
-<span>Public product lead: Diagnostics programme</span>
+
 <span id="d1c4d-c-radiology-requests-al" class="rm-al">Assigned leads: Rhys Pritchard</span>
 <span>Updated 14 November 2026</span>
 </div>
@@ -6474,7 +6522,7 @@
 <div class="rm-meta"><span id="d1c4d-c-community-nursing-notes-cat">GP &amp; Community Services</span><span id="d1c4d-c-community-nursing-notes-st" class="bdg">Discovery</span></div>
 <p class="rm-sum">Mobile clinical notes for district and community nursing teams.</p>
 <div class="rm-foot">
-<span>Public product lead: Community Services</span>
+
 <span id="d1c4d-c-community-nursing-notes-al" class="rm-al">Assigned leads: None</span>
 <span>Updated 9 December 2026</span>
 </div>
@@ -6489,7 +6537,7 @@
 <div class="rm-meta"><span id="d1c4d-c-hospital-discharge-summaries-cat">Hospital Care</span><span id="d1c4d-c-hospital-discharge-summaries-st" class="bdg">Live</span></div>
 <p class="rm-sum">Structured discharge letters sent automatically from wards to GP practices.</p>
 <div class="rm-foot">
-<span>Public product lead: Dafydd Owen</span>
+
 <span id="d1c4d-c-hospital-discharge-summaries-al" class="rm-al">Assigned leads: Dafydd Owen</span>
 <span>Updated 25 November 2026</span>
 </div>
@@ -6504,7 +6552,7 @@
 <div class="rm-meta"><span id="d1c4d-c-shared-care-record-cat">GP &amp; Community Services</span><span id="d1c4d-c-shared-care-record-st" class="bdg">Live</span></div>
 <p class="rm-sum">Unified clinical summary joining GP, hospital and social care records.</p>
 <div class="rm-foot">
-<span>Public product lead: Carys Evans</span>
+
 <span id="d1c4d-c-shared-care-record-al" class="rm-al">Assigned leads: Carys Evans</span>
 <span>Updated 6 December 2026</span>
 </div>
@@ -6522,7 +6570,7 @@
 <div class="rm-meta"><span id="d1c4d-c-welsh-clinical-portal-cat">Hospital Care</span><span id="d1c4d-c-welsh-clinical-portal-st" class="bdg">Live</span><span id="d1c4d-c-welsh-clinical-portal-np" class="bdg plain"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-16"></use></svg><span>Not published</span></span></div>
 <p class="rm-sum">Clinicians' desktop view of patient records, test results and clinic letters.</p>
 <div class="rm-foot">
-<span>Public product lead: Dafydd Owen</span>
+
 <span id="d1c4d-c-welsh-clinical-portal-al" class="rm-al">Assigned leads: Dafydd Owen</span>
 <span>Updated 11 December 2026</span>
 </div>
@@ -6536,8 +6584,8 @@
 </div>
 </div>
 <div class="col">
-<div class="lbl" data-frame-id="1C4M"><code class="fid">1C4M</code> <b>Phone 375px</b> Option 2b — Huw Owen (Viewer), Assigned leads on cards</div>
-<div class="ph" style="height:1000px">
+<div class="lbl" data-frame-id="1C4M"><code class="fid">1C4M</code> <b>Phone 375px</b> Huw Owen (Viewer) — Assigned leads on cards</div>
+<div class="ph" style="height:980px">
 <header class="hdr">
 <div class="hdr-start">
 <button type="button" class="hbtn sq" aria-label="Menu"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-17"></use></svg></button>
@@ -6558,12 +6606,15 @@
 <button type="button" class="phase-x" aria-label="Dismiss message"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-11"></use></svg></button>
 </div>
 <div class="pg"><section aria-labelledby="d1c4m-h1" class="rm-page">
-<div class="rm-head">
+<div class="rm-head rm-head-1c">
+<div class="rm-head-row">
 <div class="vstack g4">
 <h1 id="d1c4m-h1">Roadmaps</h1>
 <p class="xs muted">12 roadmaps, 2 not published</p>
 </div>
 <div class="rm-toolbar"><button type="button" class="btn sq-btn" aria-label="Refresh"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-13"></use></svg></button></div>
+</div>
+
 </div>
 <div class="rm-groups"><div class="rm-grp">
 <h2 id="d1c4m-fam-citizen" class="rm-fam-h">Citizen Services</h2>
@@ -6575,7 +6626,7 @@
 <div class="rm-meta"><span id="d1c4m-c-appointment-booking-cat">Public Health &amp; Apps</span><span id="d1c4m-c-appointment-booking-st" class="bdg">Beta</span></div>
 <p class="rm-sum">Online booking and rescheduling for outpatient and GP appointments across Wales.</p>
 <div class="rm-foot">
-<span>Public product lead: Dafydd Owen</span>
+
 <span id="d1c4m-c-appointment-booking-al" class="rm-al">Assigned leads: Dafydd Owen</span>
 <span>Updated 28 November 2026</span>
 </div>
@@ -6590,7 +6641,7 @@
 <div class="rm-meta"><span id="d1c4m-c-nhs-wales-app-cat">Public Health &amp; Apps</span><span id="d1c4m-c-nhs-wales-app-st" class="bdg">Live</span></div>
 <p class="rm-sum">The national app for booking appointments, ordering prescriptions and viewing records.</p>
 <div class="rm-foot">
-<span>Public product lead: Citizen Services team</span>
+
 <span id="d1c4m-c-nhs-wales-app-al" class="rm-al">Assigned leads: Carys Evans and Rhys Pritchard</span>
 <span>Updated 4 December 2026</span>
 </div>
@@ -6605,7 +6656,7 @@
 <div class="rm-meta"><span id="d1c4m-c-patient-messaging-cat">Public Health &amp; Apps</span><span id="d1c4m-c-patient-messaging-st" class="bdg">Beta</span><span id="d1c4m-c-patient-messaging-np" class="bdg plain"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-16"></use></svg><span>Not published</span></span></div>
 <p class="rm-sum">Two-way clinical messages and appointment letters inside the NHS Wales App.</p>
 <div class="rm-foot">
-<span>Public product lead: Carys Evans</span>
+
 <span id="d1c4m-c-patient-messaging-al" class="rm-al">Assigned leads: Carys Evans</span>
 <span>Updated 10 December 2026</span>
 </div>
@@ -6623,7 +6674,7 @@
 <div class="rm-meta"><span id="d1c4m-c-cancer-informatics-cat">Data &amp; Reporting</span><span id="d1c4m-c-cancer-informatics-st" class="bdg">Live</span></div>
 <p class="rm-sum">National cancer waiting times, MDT tracking and clinical audit reporting.</p>
 <div class="rm-foot">
-<span>Public product lead: Cancer Programme</span>
+
 <span id="d1c4m-c-cancer-informatics-al" class="rm-al">Assigned leads: Rhys Pritchard</span>
 <span>Updated 19 November 2026</span>
 </div>
@@ -6638,7 +6689,7 @@
 <div class="rm-meta"><span id="d1c4m-c-national-data-resource-cat">Data &amp; Reporting</span><span id="d1c4m-c-national-data-resource-st" class="bdg">Live</span></div>
 <p class="rm-sum">Shared NHS Wales data platform for analytics, planning and care coordination.</p>
 <div class="rm-foot">
-<span>Public product lead: NDR team</span>
+
 <span id="d1c4m-c-national-data-resource-al" class="rm-al">Assigned leads: None</span>
 <span>Updated 3 December 2026</span>
 </div>
@@ -6656,7 +6707,7 @@
 <div class="rm-meta"><span id="d1c4m-c-electronic-prescribing-cat">Medicines</span><span id="d1c4m-c-electronic-prescribing-st" class="bdg">Live</span></div>
 <p class="rm-sum">Digital prescriptions sent straight from GP practices to community pharmacies.</p>
 <div class="rm-foot">
-<span>Public product lead: Rhys Pritchard</span>
+
 <span id="d1c4m-c-electronic-prescribing-al" class="rm-al">Assigned leads: Rhys Pritchard</span>
 <span>Updated 1 December 2026</span>
 </div>
@@ -6671,7 +6722,7 @@
 <div class="rm-meta"><span id="d1c4m-c-pathology-results-cat">Diagnostics</span><span id="d1c4m-c-pathology-results-st" class="bdg">Beta</span></div>
 <p class="rm-sum">Faster sharing of blood test and laboratory reports across health boards.</p>
 <div class="rm-foot">
-<span>Public product lead: Diagnostics programme</span>
+
 <span id="d1c4m-c-pathology-results-al" class="rm-al">Assigned leads: None</span>
 <span>Updated 22 November 2026</span>
 </div>
@@ -6686,7 +6737,7 @@
 <div class="rm-meta"><span id="d1c4m-c-radiology-requests-cat">Diagnostics</span><span id="d1c4m-c-radiology-requests-st" class="bdg">Discovery</span></div>
 <p class="rm-sum">Standardised digital imaging referrals between primary and secondary care.</p>
 <div class="rm-foot">
-<span>Public product lead: Diagnostics programme</span>
+
 <span id="d1c4m-c-radiology-requests-al" class="rm-al">Assigned leads: Rhys Pritchard</span>
 <span>Updated 14 November 2026</span>
 </div>
@@ -6704,7 +6755,7 @@
 <div class="rm-meta"><span id="d1c4m-c-community-nursing-notes-cat">GP &amp; Community Services</span><span id="d1c4m-c-community-nursing-notes-st" class="bdg">Discovery</span></div>
 <p class="rm-sum">Mobile clinical notes for district and community nursing teams.</p>
 <div class="rm-foot">
-<span>Public product lead: Community Services</span>
+
 <span id="d1c4m-c-community-nursing-notes-al" class="rm-al">Assigned leads: None</span>
 <span>Updated 9 December 2026</span>
 </div>
@@ -6719,7 +6770,7 @@
 <div class="rm-meta"><span id="d1c4m-c-hospital-discharge-summaries-cat">Hospital Care</span><span id="d1c4m-c-hospital-discharge-summaries-st" class="bdg">Live</span></div>
 <p class="rm-sum">Structured discharge letters sent automatically from wards to GP practices.</p>
 <div class="rm-foot">
-<span>Public product lead: Dafydd Owen</span>
+
 <span id="d1c4m-c-hospital-discharge-summaries-al" class="rm-al">Assigned leads: Dafydd Owen</span>
 <span>Updated 25 November 2026</span>
 </div>
@@ -6734,7 +6785,7 @@
 <div class="rm-meta"><span id="d1c4m-c-shared-care-record-cat">GP &amp; Community Services</span><span id="d1c4m-c-shared-care-record-st" class="bdg">Live</span></div>
 <p class="rm-sum">Unified clinical summary joining GP, hospital and social care records.</p>
 <div class="rm-foot">
-<span>Public product lead: Carys Evans</span>
+
 <span id="d1c4m-c-shared-care-record-al" class="rm-al">Assigned leads: Carys Evans</span>
 <span>Updated 6 December 2026</span>
 </div>
@@ -6752,7 +6803,7 @@
 <div class="rm-meta"><span id="d1c4m-c-welsh-clinical-portal-cat">Hospital Care</span><span id="d1c4m-c-welsh-clinical-portal-st" class="bdg">Live</span><span id="d1c4m-c-welsh-clinical-portal-np" class="bdg plain"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-16"></use></svg><span>Not published</span></span></div>
 <p class="rm-sum">Clinicians' desktop view of patient records, test results and clinic letters.</p>
 <div class="rm-foot">
-<span>Public product lead: Dafydd Owen</span>
+
 <span id="d1c4m-c-welsh-clinical-portal-al" class="rm-al">Assigned leads: Dafydd Owen</span>
 <span>Updated 11 December 2026</span>
 </div>
@@ -6767,8 +6818,8 @@
 </div>
 <div class="ab wide">
 <div class="col">
-<div class="lbl" data-frame-id="1C5D"><code class="fid">1C5D</code> <b>Desktop 1280px</b> Option 2b error state — Assigned leads read failed (retryable alert); own-assignment switch &amp; tags still work</div>
-<div class="dev wide" style="height:1020px">
+<div class="lbl" data-frame-id="1C5D"><code class="fid">1C5D</code> <b>Desktop 1280px</b> Error state — Assigned leads read failed (retryable warning alert); cards omit Assigned leads while switch &amp; tags still work</div>
+<div class="dev wide" style="height:980px">
 <aside class="side" aria-label="All roadmaps">
 <div class="side-org">
 <span class="side-org-kicker">Organisation</span>
@@ -6849,15 +6900,17 @@
 <button type="button" class="phase-x" aria-label="Dismiss message"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-11"></use></svg></button>
 </div>
 <div class="pg"><section aria-labelledby="d1c5d-h1" class="rm-page">
-<div class="rm-head">
+<div class="rm-head rm-head-1c">
+<div class="rm-head-row">
 <div class="vstack g4">
 <h1 id="d1c5d-h1">Roadmaps</h1>
 <p class="xs muted">12 roadmaps, 2 not published</p>
 </div>
 <div class="rm-toolbar"><button type="button" class="btn p"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-12"></use></svg><span>Add a roadmap</span></button><button type="button" class="btn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-13"></use></svg><span>Refresh</span></button></div>
+</div>
 <div class="view-switch" role="group" aria-label="Roadmaps view">
-<button id="d1c5d-sw-all" type="button" aria-pressed="true" class="vs-btn vs-first on">All roadmaps (12)</button>
-<button id="d1c5d-sw-you" type="button" aria-pressed="false" class="vs-btn vs-second">Assigned to you (3)</button>
+<button id="d1c5d-sw-all" type="button" aria-pressed="true" class="vs-btn vs-sm vs-first on">All roadmaps (12)</button>
+<button id="d1c5d-sw-you" type="button" aria-pressed="false" class="vs-btn vs-sm vs-second">Assigned to you (3)</button>
 </div>
 </div>
 <div class="alert w" role="alert">
@@ -6880,7 +6933,7 @@
 <div class="rm-meta"><span id="d1c5d-c-appointment-booking-cat">Public Health &amp; Apps</span><span id="d1c5d-c-appointment-booking-st" class="bdg">Beta</span></div>
 <p class="rm-sum">Online booking and rescheduling for outpatient and GP appointments across Wales.</p>
 <div class="rm-foot">
-<span>Public product lead: Dafydd Owen</span>
+
 
 <span>Updated 28 November 2026</span>
 </div>
@@ -6895,7 +6948,7 @@
 <div class="rm-meta"><span id="d1c5d-c-nhs-wales-app-cat">Public Health &amp; Apps</span><span id="d1c5d-c-nhs-wales-app-st" class="bdg">Live</span><span id="d1c5d-c-nhs-wales-app-you" class="bdg ok"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-14"></use></svg><span>Assigned to you</span></span><span id="d1c5d-c-nhs-wales-app-ch" class="bdg info"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-15"></use></svg><span>Unpublished changes</span></span></div>
 <p class="rm-sum">The national app for booking appointments, ordering prescriptions and viewing records.</p>
 <div class="rm-foot">
-<span>Public product lead: Citizen Services team</span>
+
 
 <span>Updated 4 December 2026</span>
 </div>
@@ -6910,7 +6963,7 @@
 <div class="rm-meta"><span id="d1c5d-c-patient-messaging-cat">Public Health &amp; Apps</span><span id="d1c5d-c-patient-messaging-st" class="bdg">Beta</span><span id="d1c5d-c-patient-messaging-np" class="bdg plain"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-16"></use></svg><span>Not published</span></span><span id="d1c5d-c-patient-messaging-you" class="bdg ok"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-14"></use></svg><span>Assigned to you</span></span></div>
 <p class="rm-sum">Two-way clinical messages and appointment letters inside the NHS Wales App.</p>
 <div class="rm-foot">
-<span>Public product lead: Carys Evans</span>
+
 
 <span>Updated 10 December 2026</span>
 </div>
@@ -6928,7 +6981,7 @@
 <div class="rm-meta"><span id="d1c5d-c-cancer-informatics-cat">Data &amp; Reporting</span><span id="d1c5d-c-cancer-informatics-st" class="bdg">Live</span></div>
 <p class="rm-sum">National cancer waiting times, MDT tracking and clinical audit reporting.</p>
 <div class="rm-foot">
-<span>Public product lead: Cancer Programme</span>
+
 
 <span>Updated 19 November 2026</span>
 </div>
@@ -6943,7 +6996,7 @@
 <div class="rm-meta"><span id="d1c5d-c-national-data-resource-cat">Data &amp; Reporting</span><span id="d1c5d-c-national-data-resource-st" class="bdg">Live</span></div>
 <p class="rm-sum">Shared NHS Wales data platform for analytics, planning and care coordination.</p>
 <div class="rm-foot">
-<span>Public product lead: NDR team</span>
+
 
 <span>Updated 3 December 2026</span>
 </div>
@@ -6961,7 +7014,7 @@
 <div class="rm-meta"><span id="d1c5d-c-electronic-prescribing-cat">Medicines</span><span id="d1c5d-c-electronic-prescribing-st" class="bdg">Live</span></div>
 <p class="rm-sum">Digital prescriptions sent straight from GP practices to community pharmacies.</p>
 <div class="rm-foot">
-<span>Public product lead: Rhys Pritchard</span>
+
 
 <span>Updated 1 December 2026</span>
 </div>
@@ -6976,7 +7029,7 @@
 <div class="rm-meta"><span id="d1c5d-c-pathology-results-cat">Diagnostics</span><span id="d1c5d-c-pathology-results-st" class="bdg">Beta</span></div>
 <p class="rm-sum">Faster sharing of blood test and laboratory reports across health boards.</p>
 <div class="rm-foot">
-<span>Public product lead: Diagnostics programme</span>
+
 
 <span>Updated 22 November 2026</span>
 </div>
@@ -6991,7 +7044,7 @@
 <div class="rm-meta"><span id="d1c5d-c-radiology-requests-cat">Diagnostics</span><span id="d1c5d-c-radiology-requests-st" class="bdg">Discovery</span></div>
 <p class="rm-sum">Standardised digital imaging referrals between primary and secondary care.</p>
 <div class="rm-foot">
-<span>Public product lead: Diagnostics programme</span>
+
 
 <span>Updated 14 November 2026</span>
 </div>
@@ -7009,7 +7062,7 @@
 <div class="rm-meta"><span id="d1c5d-c-community-nursing-notes-cat">GP &amp; Community Services</span><span id="d1c5d-c-community-nursing-notes-st" class="bdg">Discovery</span></div>
 <p class="rm-sum">Mobile clinical notes for district and community nursing teams.</p>
 <div class="rm-foot">
-<span>Public product lead: Community Services</span>
+
 
 <span>Updated 9 December 2026</span>
 </div>
@@ -7024,7 +7077,7 @@
 <div class="rm-meta"><span id="d1c5d-c-hospital-discharge-summaries-cat">Hospital Care</span><span id="d1c5d-c-hospital-discharge-summaries-st" class="bdg">Live</span></div>
 <p class="rm-sum">Structured discharge letters sent automatically from wards to GP practices.</p>
 <div class="rm-foot">
-<span>Public product lead: Dafydd Owen</span>
+
 
 <span>Updated 25 November 2026</span>
 </div>
@@ -7039,7 +7092,7 @@
 <div class="rm-meta"><span id="d1c5d-c-shared-care-record-cat">GP &amp; Community Services</span><span id="d1c5d-c-shared-care-record-st" class="bdg">Live</span><span id="d1c5d-c-shared-care-record-you" class="bdg ok"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-14"></use></svg><span>Assigned to you</span></span></div>
 <p class="rm-sum">Unified clinical summary joining GP, hospital and social care records.</p>
 <div class="rm-foot">
-<span>Public product lead: Carys Evans</span>
+
 
 <span>Updated 6 December 2026</span>
 </div>
@@ -7057,7 +7110,7 @@
 <div class="rm-meta"><span id="d1c5d-c-welsh-clinical-portal-cat">Hospital Care</span><span id="d1c5d-c-welsh-clinical-portal-st" class="bdg">Live</span><span id="d1c5d-c-welsh-clinical-portal-np" class="bdg plain"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-16"></use></svg><span>Not published</span></span></div>
 <p class="rm-sum">Clinicians' desktop view of patient records, test results and clinic letters.</p>
 <div class="rm-foot">
-<span>Public product lead: Dafydd Owen</span>
+
 
 <span>Updated 11 December 2026</span>
 </div>
@@ -7071,8 +7124,8 @@
 </div>
 </div>
 <div class="col">
-<div class="lbl" data-frame-id="1C5M"><code class="fid">1C5M</code> <b>Phone 375px</b> Option 2b error state — Retryable alert; own-assignment switch still works</div>
-<div class="ph" style="height:1040px">
+<div class="lbl" data-frame-id="1C5M"><code class="fid">1C5M</code> <b>Phone 375px</b> Error state — Retryable warning alert; own-assignment switch still works</div>
+<div class="ph" style="height:1000px">
 <header class="hdr">
 <div class="hdr-start">
 <button type="button" class="hbtn sq" aria-label="Menu"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-17"></use></svg></button>
@@ -7093,15 +7146,17 @@
 <button type="button" class="phase-x" aria-label="Dismiss message"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-11"></use></svg></button>
 </div>
 <div class="pg"><section aria-labelledby="d1c5m-h1" class="rm-page">
-<div class="rm-head">
+<div class="rm-head rm-head-1c">
+<div class="rm-head-row">
 <div class="vstack g4">
 <h1 id="d1c5m-h1">Roadmaps</h1>
 <p class="xs muted">12 roadmaps, 2 not published</p>
 </div>
 <div class="rm-toolbar"><button type="button" class="btn p"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-12"></use></svg><span>Add a roadmap</span></button><button type="button" class="btn sq-btn" aria-label="Refresh"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-13"></use></svg></button></div>
+</div>
 <div class="view-switch" role="group" aria-label="Roadmaps view">
-<button id="d1c5m-sw-all" type="button" aria-pressed="true" class="vs-btn vs-first on">All roadmaps (12)</button>
-<button id="d1c5m-sw-you" type="button" aria-pressed="false" class="vs-btn vs-second">Assigned to you (3)</button>
+<button id="d1c5m-sw-all" type="button" aria-pressed="true" class="vs-btn vs-sm vs-first on">All roadmaps (12)</button>
+<button id="d1c5m-sw-you" type="button" aria-pressed="false" class="vs-btn vs-sm vs-second">Assigned to you (3)</button>
 </div>
 </div>
 <div class="alert w" role="alert">
@@ -7124,7 +7179,7 @@
 <div class="rm-meta"><span id="d1c5m-c-appointment-booking-cat">Public Health &amp; Apps</span><span id="d1c5m-c-appointment-booking-st" class="bdg">Beta</span></div>
 <p class="rm-sum">Online booking and rescheduling for outpatient and GP appointments across Wales.</p>
 <div class="rm-foot">
-<span>Public product lead: Dafydd Owen</span>
+
 
 <span>Updated 28 November 2026</span>
 </div>
@@ -7139,7 +7194,7 @@
 <div class="rm-meta"><span id="d1c5m-c-nhs-wales-app-cat">Public Health &amp; Apps</span><span id="d1c5m-c-nhs-wales-app-st" class="bdg">Live</span><span id="d1c5m-c-nhs-wales-app-you" class="bdg ok"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-14"></use></svg><span>Assigned to you</span></span><span id="d1c5m-c-nhs-wales-app-ch" class="bdg info"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-15"></use></svg><span>Unpublished changes</span></span></div>
 <p class="rm-sum">The national app for booking appointments, ordering prescriptions and viewing records.</p>
 <div class="rm-foot">
-<span>Public product lead: Citizen Services team</span>
+
 
 <span>Updated 4 December 2026</span>
 </div>
@@ -7154,7 +7209,7 @@
 <div class="rm-meta"><span id="d1c5m-c-patient-messaging-cat">Public Health &amp; Apps</span><span id="d1c5m-c-patient-messaging-st" class="bdg">Beta</span><span id="d1c5m-c-patient-messaging-np" class="bdg plain"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-16"></use></svg><span>Not published</span></span><span id="d1c5m-c-patient-messaging-you" class="bdg ok"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-14"></use></svg><span>Assigned to you</span></span></div>
 <p class="rm-sum">Two-way clinical messages and appointment letters inside the NHS Wales App.</p>
 <div class="rm-foot">
-<span>Public product lead: Carys Evans</span>
+
 
 <span>Updated 10 December 2026</span>
 </div>
@@ -7172,7 +7227,7 @@
 <div class="rm-meta"><span id="d1c5m-c-cancer-informatics-cat">Data &amp; Reporting</span><span id="d1c5m-c-cancer-informatics-st" class="bdg">Live</span></div>
 <p class="rm-sum">National cancer waiting times, MDT tracking and clinical audit reporting.</p>
 <div class="rm-foot">
-<span>Public product lead: Cancer Programme</span>
+
 
 <span>Updated 19 November 2026</span>
 </div>
@@ -7187,7 +7242,7 @@
 <div class="rm-meta"><span id="d1c5m-c-national-data-resource-cat">Data &amp; Reporting</span><span id="d1c5m-c-national-data-resource-st" class="bdg">Live</span></div>
 <p class="rm-sum">Shared NHS Wales data platform for analytics, planning and care coordination.</p>
 <div class="rm-foot">
-<span>Public product lead: NDR team</span>
+
 
 <span>Updated 3 December 2026</span>
 </div>
@@ -7205,7 +7260,7 @@
 <div class="rm-meta"><span id="d1c5m-c-electronic-prescribing-cat">Medicines</span><span id="d1c5m-c-electronic-prescribing-st" class="bdg">Live</span></div>
 <p class="rm-sum">Digital prescriptions sent straight from GP practices to community pharmacies.</p>
 <div class="rm-foot">
-<span>Public product lead: Rhys Pritchard</span>
+
 
 <span>Updated 1 December 2026</span>
 </div>
@@ -7220,7 +7275,7 @@
 <div class="rm-meta"><span id="d1c5m-c-pathology-results-cat">Diagnostics</span><span id="d1c5m-c-pathology-results-st" class="bdg">Beta</span></div>
 <p class="rm-sum">Faster sharing of blood test and laboratory reports across health boards.</p>
 <div class="rm-foot">
-<span>Public product lead: Diagnostics programme</span>
+
 
 <span>Updated 22 November 2026</span>
 </div>
@@ -7235,7 +7290,7 @@
 <div class="rm-meta"><span id="d1c5m-c-radiology-requests-cat">Diagnostics</span><span id="d1c5m-c-radiology-requests-st" class="bdg">Discovery</span></div>
 <p class="rm-sum">Standardised digital imaging referrals between primary and secondary care.</p>
 <div class="rm-foot">
-<span>Public product lead: Diagnostics programme</span>
+
 
 <span>Updated 14 November 2026</span>
 </div>
@@ -7253,7 +7308,7 @@
 <div class="rm-meta"><span id="d1c5m-c-community-nursing-notes-cat">GP &amp; Community Services</span><span id="d1c5m-c-community-nursing-notes-st" class="bdg">Discovery</span></div>
 <p class="rm-sum">Mobile clinical notes for district and community nursing teams.</p>
 <div class="rm-foot">
-<span>Public product lead: Community Services</span>
+
 
 <span>Updated 9 December 2026</span>
 </div>
@@ -7268,7 +7323,7 @@
 <div class="rm-meta"><span id="d1c5m-c-hospital-discharge-summaries-cat">Hospital Care</span><span id="d1c5m-c-hospital-discharge-summaries-st" class="bdg">Live</span></div>
 <p class="rm-sum">Structured discharge letters sent automatically from wards to GP practices.</p>
 <div class="rm-foot">
-<span>Public product lead: Dafydd Owen</span>
+
 
 <span>Updated 25 November 2026</span>
 </div>
@@ -7283,7 +7338,7 @@
 <div class="rm-meta"><span id="d1c5m-c-shared-care-record-cat">GP &amp; Community Services</span><span id="d1c5m-c-shared-care-record-st" class="bdg">Live</span><span id="d1c5m-c-shared-care-record-you" class="bdg ok"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-14"></use></svg><span>Assigned to you</span></span></div>
 <p class="rm-sum">Unified clinical summary joining GP, hospital and social care records.</p>
 <div class="rm-foot">
-<span>Public product lead: Carys Evans</span>
+
 
 <span>Updated 6 December 2026</span>
 </div>
@@ -7301,7 +7356,7 @@
 <div class="rm-meta"><span id="d1c5m-c-welsh-clinical-portal-cat">Hospital Care</span><span id="d1c5m-c-welsh-clinical-portal-st" class="bdg">Live</span><span id="d1c5m-c-welsh-clinical-portal-np" class="bdg plain"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-16"></use></svg><span>Not published</span></span></div>
 <p class="rm-sum">Clinicians' desktop view of patient records, test results and clinic letters.</p>
 <div class="rm-foot">
-<span>Public product lead: Dafydd Owen</span>
+
 
 <span>Updated 11 December 2026</span>
 </div>
@@ -7316,8 +7371,8 @@
 </div>
 <div class="ab wide" lang="cy">
 <div class="col">
-<div class="lbl" data-frame-id="1C6D"><code class="fid">1C6D</code> <b>Desktop 1280px</b> Welsh width check (Cymraeg) — Carys Evans on Mapiau trywydd (All view active, Option 2a)</div>
-<div class="dev wide" style="height:1000px">
+<div class="lbl" data-frame-id="1C6D"><code class="fid">1C6D</code> <b>Desktop 1280px</b> Welsh width check (Cymraeg) — Carys Evans on Mapiau trywydd (right-aligned actions, compact switch, Arweinwyr penodedig)</div>
+<div class="dev wide" style="height:980px">
 <aside class="side" aria-label="Pob map trywydd">
 <div class="side-org">
 <span class="side-org-kicker">Sefydliad</span>
@@ -7398,15 +7453,17 @@
 <button type="button" class="phase-x" aria-label="Cau'r neges"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-11"></use></svg></button>
 </div>
 <div class="pg"><section aria-labelledby="d1c6d-h1" class="rm-page">
-<div class="rm-head">
+<div class="rm-head rm-head-1c">
+<div class="rm-head-row">
 <div class="vstack g4">
 <h1 id="d1c6d-h1">Mapiau trywydd</h1>
 <p class="xs muted">12 o fapiau trywydd, 2 heb eu cyhoeddi</p>
 </div>
 <div class="rm-toolbar"><button type="button" class="btn p"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-12"></use></svg><span>Ychwanegu map trywydd</span></button><button type="button" class="btn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-13"></use></svg><span>Adnewyddu</span></button></div>
+</div>
 <div class="view-switch" role="group" aria-label="Golwg mapiau trywydd">
-<button id="d1c6d-sw-all" type="button" aria-pressed="true" class="vs-btn vs-first on">Pob map trywydd (12)</button>
-<button id="d1c6d-sw-you" type="button" aria-pressed="false" class="vs-btn vs-second">Neilltuwyd i chi (3)</button>
+<button id="d1c6d-sw-all" type="button" aria-pressed="true" class="vs-btn vs-sm vs-first on">Pob map trywydd (12)</button>
+<button id="d1c6d-sw-you" type="button" aria-pressed="false" class="vs-btn vs-sm vs-second">Neilltuwyd i chi (3)</button>
 </div>
 </div>
 <div class="rm-groups"><div class="rm-grp">
@@ -7419,8 +7476,8 @@
 <div class="rm-meta"><span id="d1c6d-c-appointment-booking-cat"><span lang="en">Public Health &amp; Apps</span></span><span id="d1c6d-c-appointment-booking-st" class="bdg"><span lang="en">Beta</span></span></div>
 <p class="rm-sum"><span lang="en">Online booking and rescheduling for outpatient and GP appointments across Wales.</span></p>
 <div class="rm-foot">
-<span>Arweinydd cynnyrch cyhoeddus: Dafydd Owen</span>
 
+<span id="d1c6d-c-appointment-booking-al" class="rm-al">Arweinwyr penodedig: Dafydd Owen</span>
 <span>Diweddarwyd 28 Tachwedd 2026</span>
 </div>
 </div>
@@ -7434,8 +7491,8 @@
 <div class="rm-meta"><span id="d1c6d-c-nhs-wales-app-cat"><span lang="en">Public Health &amp; Apps</span></span><span id="d1c6d-c-nhs-wales-app-st" class="bdg"><span lang="en">Live</span></span><span id="d1c6d-c-nhs-wales-app-you" class="bdg ok"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-14"></use></svg><span>Neilltuwyd i chi</span></span><span id="d1c6d-c-nhs-wales-app-ch" class="bdg info"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-15"></use></svg><span>Newidiadau heb eu cyhoeddi</span></span></div>
 <p class="rm-sum"><span lang="en">The national app for booking appointments, ordering prescriptions and viewing records.</span></p>
 <div class="rm-foot">
-<span>Arweinydd cynnyrch cyhoeddus: Citizen Services team</span>
 
+<span id="d1c6d-c-nhs-wales-app-al" class="rm-al">Arweinwyr penodedig: Carys Evans (chi) a Rhys Pritchard</span>
 <span>Diweddarwyd 4 Rhagfyr 2026</span>
 </div>
 </div>
@@ -7449,8 +7506,8 @@
 <div class="rm-meta"><span id="d1c6d-c-patient-messaging-cat"><span lang="en">Public Health &amp; Apps</span></span><span id="d1c6d-c-patient-messaging-st" class="bdg"><span lang="en">Beta</span></span><span id="d1c6d-c-patient-messaging-np" class="bdg plain"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-16"></use></svg><span>Heb ei gyhoeddi</span></span><span id="d1c6d-c-patient-messaging-you" class="bdg ok"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-14"></use></svg><span>Neilltuwyd i chi</span></span></div>
 <p class="rm-sum"><span lang="en">Two-way clinical messages and appointment letters inside the NHS Wales App.</span></p>
 <div class="rm-foot">
-<span>Arweinydd cynnyrch cyhoeddus: Carys Evans</span>
 
+<span id="d1c6d-c-patient-messaging-al" class="rm-al">Arweinwyr penodedig: Carys Evans (chi)</span>
 <span>Diweddarwyd 10 Rhagfyr 2026</span>
 </div>
 </div>
@@ -7467,8 +7524,8 @@
 <div class="rm-meta"><span id="d1c6d-c-cancer-informatics-cat"><span lang="en">Data &amp; Reporting</span></span><span id="d1c6d-c-cancer-informatics-st" class="bdg"><span lang="en">Live</span></span></div>
 <p class="rm-sum"><span lang="en">National cancer waiting times, MDT tracking and clinical audit reporting.</span></p>
 <div class="rm-foot">
-<span>Arweinydd cynnyrch cyhoeddus: Cancer Programme</span>
 
+<span id="d1c6d-c-cancer-informatics-al" class="rm-al">Arweinwyr penodedig: Rhys Pritchard</span>
 <span>Diweddarwyd 19 Tachwedd 2026</span>
 </div>
 </div>
@@ -7482,8 +7539,8 @@
 <div class="rm-meta"><span id="d1c6d-c-national-data-resource-cat"><span lang="en">Data &amp; Reporting</span></span><span id="d1c6d-c-national-data-resource-st" class="bdg"><span lang="en">Live</span></span></div>
 <p class="rm-sum"><span lang="en">Shared NHS Wales data platform for analytics, planning and care coordination.</span></p>
 <div class="rm-foot">
-<span>Arweinydd cynnyrch cyhoeddus: NDR team</span>
 
+<span id="d1c6d-c-national-data-resource-al" class="rm-al">Arweinwyr penodedig: Dim</span>
 <span>Diweddarwyd 3 Rhagfyr 2026</span>
 </div>
 </div>
@@ -7500,8 +7557,8 @@
 <div class="rm-meta"><span id="d1c6d-c-electronic-prescribing-cat"><span lang="en">Medicines</span></span><span id="d1c6d-c-electronic-prescribing-st" class="bdg"><span lang="en">Live</span></span></div>
 <p class="rm-sum"><span lang="en">Digital prescriptions sent straight from GP practices to community pharmacies.</span></p>
 <div class="rm-foot">
-<span>Arweinydd cynnyrch cyhoeddus: Rhys Pritchard</span>
 
+<span id="d1c6d-c-electronic-prescribing-al" class="rm-al">Arweinwyr penodedig: Rhys Pritchard</span>
 <span>Diweddarwyd 1 Rhagfyr 2026</span>
 </div>
 </div>
@@ -7515,8 +7572,8 @@
 <div class="rm-meta"><span id="d1c6d-c-pathology-results-cat"><span lang="en">Diagnostics</span></span><span id="d1c6d-c-pathology-results-st" class="bdg"><span lang="en">Beta</span></span></div>
 <p class="rm-sum"><span lang="en">Faster sharing of blood test and laboratory reports across health boards.</span></p>
 <div class="rm-foot">
-<span>Arweinydd cynnyrch cyhoeddus: Diagnostics programme</span>
 
+<span id="d1c6d-c-pathology-results-al" class="rm-al">Arweinwyr penodedig: Dim</span>
 <span>Diweddarwyd 22 Tachwedd 2026</span>
 </div>
 </div>
@@ -7530,8 +7587,8 @@
 <div class="rm-meta"><span id="d1c6d-c-radiology-requests-cat"><span lang="en">Diagnostics</span></span><span id="d1c6d-c-radiology-requests-st" class="bdg"><span lang="en">Discovery</span></span></div>
 <p class="rm-sum"><span lang="en">Standardised digital imaging referrals between primary and secondary care.</span></p>
 <div class="rm-foot">
-<span>Arweinydd cynnyrch cyhoeddus: Diagnostics programme</span>
 
+<span id="d1c6d-c-radiology-requests-al" class="rm-al">Arweinwyr penodedig: Rhys Pritchard</span>
 <span>Diweddarwyd 14 Tachwedd 2026</span>
 </div>
 </div>
@@ -7548,8 +7605,8 @@
 <div class="rm-meta"><span id="d1c6d-c-community-nursing-notes-cat"><span lang="en">GP &amp; Community Services</span></span><span id="d1c6d-c-community-nursing-notes-st" class="bdg"><span lang="en">Discovery</span></span></div>
 <p class="rm-sum"><span lang="en">Mobile clinical notes for district and community nursing teams.</span></p>
 <div class="rm-foot">
-<span>Arweinydd cynnyrch cyhoeddus: Community Services</span>
 
+<span id="d1c6d-c-community-nursing-notes-al" class="rm-al">Arweinwyr penodedig: Dim</span>
 <span>Diweddarwyd 9 Rhagfyr 2026</span>
 </div>
 </div>
@@ -7563,8 +7620,8 @@
 <div class="rm-meta"><span id="d1c6d-c-hospital-discharge-summaries-cat"><span lang="en">Hospital Care</span></span><span id="d1c6d-c-hospital-discharge-summaries-st" class="bdg"><span lang="en">Live</span></span></div>
 <p class="rm-sum"><span lang="en">Structured discharge letters sent automatically from wards to GP practices.</span></p>
 <div class="rm-foot">
-<span>Arweinydd cynnyrch cyhoeddus: Dafydd Owen</span>
 
+<span id="d1c6d-c-hospital-discharge-summaries-al" class="rm-al">Arweinwyr penodedig: Dafydd Owen</span>
 <span>Diweddarwyd 25 Tachwedd 2026</span>
 </div>
 </div>
@@ -7578,8 +7635,8 @@
 <div class="rm-meta"><span id="d1c6d-c-shared-care-record-cat"><span lang="en">GP &amp; Community Services</span></span><span id="d1c6d-c-shared-care-record-st" class="bdg"><span lang="en">Live</span></span><span id="d1c6d-c-shared-care-record-you" class="bdg ok"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-14"></use></svg><span>Neilltuwyd i chi</span></span></div>
 <p class="rm-sum"><span lang="en">Unified clinical summary joining GP, hospital and social care records.</span></p>
 <div class="rm-foot">
-<span>Arweinydd cynnyrch cyhoeddus: Carys Evans</span>
 
+<span id="d1c6d-c-shared-care-record-al" class="rm-al">Arweinwyr penodedig: Carys Evans (chi)</span>
 <span>Diweddarwyd 6 Rhagfyr 2026</span>
 </div>
 </div>
@@ -7596,8 +7653,8 @@
 <div class="rm-meta"><span id="d1c6d-c-welsh-clinical-portal-cat"><span lang="en">Hospital Care</span></span><span id="d1c6d-c-welsh-clinical-portal-st" class="bdg"><span lang="en">Live</span></span><span id="d1c6d-c-welsh-clinical-portal-np" class="bdg plain"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-16"></use></svg><span>Heb ei gyhoeddi</span></span></div>
 <p class="rm-sum"><span lang="en">Clinicians' desktop view of patient records, test results and clinic letters.</span></p>
 <div class="rm-foot">
-<span>Arweinydd cynnyrch cyhoeddus: Dafydd Owen</span>
 
+<span id="d1c6d-c-welsh-clinical-portal-al" class="rm-al">Arweinwyr penodedig: Dafydd Owen</span>
 <span>Diweddarwyd 11 Rhagfyr 2026</span>
 </div>
 </div>
@@ -7610,8 +7667,8 @@
 </div>
 </div>
 <div class="col">
-<div class="lbl" data-frame-id="1C6M"><code class="fid">1C6M</code> <b>Phone 375px</b> Welsh 375px check — Mapiau Trywydd header, switch &amp; badges</div>
-<div class="ph" style="height:1040px">
+<div class="lbl" data-frame-id="1C6M"><code class="fid">1C6M</code> <b>Phone 375px</b> Welsh 375px check — Mapiau trywydd header, compact switch &amp; cards</div>
+<div class="ph" style="height:1020px">
 <header class="hdr">
 <div class="hdr-start">
 <button type="button" class="hbtn sq" aria-label="Dewislen"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-17"></use></svg></button>
@@ -7632,15 +7689,17 @@
 <button type="button" class="phase-x" aria-label="Cau'r neges"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-11"></use></svg></button>
 </div>
 <div class="pg"><section aria-labelledby="d1c6m-h1" class="rm-page">
-<div class="rm-head">
+<div class="rm-head rm-head-1c">
+<div class="rm-head-row">
 <div class="vstack g4">
 <h1 id="d1c6m-h1">Mapiau trywydd</h1>
 <p class="xs muted">12 o fapiau trywydd, 2 heb eu cyhoeddi</p>
 </div>
 <div class="rm-toolbar"><button type="button" class="btn p"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-12"></use></svg><span>Ychwanegu map trywydd</span></button><button type="button" class="btn sq-btn" aria-label="Adnewyddu"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-13"></use></svg></button></div>
+</div>
 <div class="view-switch" role="group" aria-label="Golwg mapiau trywydd">
-<button id="d1c6m-sw-all" type="button" aria-pressed="true" class="vs-btn vs-first on">Pob map trywydd (12)</button>
-<button id="d1c6m-sw-you" type="button" aria-pressed="false" class="vs-btn vs-second">Neilltuwyd i chi (3)</button>
+<button id="d1c6m-sw-all" type="button" aria-pressed="true" class="vs-btn vs-sm vs-first on">Pob map trywydd (12)</button>
+<button id="d1c6m-sw-you" type="button" aria-pressed="false" class="vs-btn vs-sm vs-second">Neilltuwyd i chi (3)</button>
 </div>
 </div>
 <div class="rm-groups"><div class="rm-grp">
@@ -7653,8 +7712,8 @@
 <div class="rm-meta"><span id="d1c6m-c-appointment-booking-cat"><span lang="en">Public Health &amp; Apps</span></span><span id="d1c6m-c-appointment-booking-st" class="bdg"><span lang="en">Beta</span></span></div>
 <p class="rm-sum"><span lang="en">Online booking and rescheduling for outpatient and GP appointments across Wales.</span></p>
 <div class="rm-foot">
-<span>Arweinydd cynnyrch cyhoeddus: Dafydd Owen</span>
 
+<span id="d1c6m-c-appointment-booking-al" class="rm-al">Arweinwyr penodedig: Dafydd Owen</span>
 <span>Diweddarwyd 28 Tachwedd 2026</span>
 </div>
 </div>
@@ -7668,8 +7727,8 @@
 <div class="rm-meta"><span id="d1c6m-c-nhs-wales-app-cat"><span lang="en">Public Health &amp; Apps</span></span><span id="d1c6m-c-nhs-wales-app-st" class="bdg"><span lang="en">Live</span></span><span id="d1c6m-c-nhs-wales-app-you" class="bdg ok"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-14"></use></svg><span>Neilltuwyd i chi</span></span><span id="d1c6m-c-nhs-wales-app-ch" class="bdg info"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-15"></use></svg><span>Newidiadau heb eu cyhoeddi</span></span></div>
 <p class="rm-sum"><span lang="en">The national app for booking appointments, ordering prescriptions and viewing records.</span></p>
 <div class="rm-foot">
-<span>Arweinydd cynnyrch cyhoeddus: Citizen Services team</span>
 
+<span id="d1c6m-c-nhs-wales-app-al" class="rm-al">Arweinwyr penodedig: Carys Evans (chi) a Rhys Pritchard</span>
 <span>Diweddarwyd 4 Rhagfyr 2026</span>
 </div>
 </div>
@@ -7683,8 +7742,8 @@
 <div class="rm-meta"><span id="d1c6m-c-patient-messaging-cat"><span lang="en">Public Health &amp; Apps</span></span><span id="d1c6m-c-patient-messaging-st" class="bdg"><span lang="en">Beta</span></span><span id="d1c6m-c-patient-messaging-np" class="bdg plain"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-16"></use></svg><span>Heb ei gyhoeddi</span></span><span id="d1c6m-c-patient-messaging-you" class="bdg ok"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-14"></use></svg><span>Neilltuwyd i chi</span></span></div>
 <p class="rm-sum"><span lang="en">Two-way clinical messages and appointment letters inside the NHS Wales App.</span></p>
 <div class="rm-foot">
-<span>Arweinydd cynnyrch cyhoeddus: Carys Evans</span>
 
+<span id="d1c6m-c-patient-messaging-al" class="rm-al">Arweinwyr penodedig: Carys Evans (chi)</span>
 <span>Diweddarwyd 10 Rhagfyr 2026</span>
 </div>
 </div>
@@ -7701,8 +7760,8 @@
 <div class="rm-meta"><span id="d1c6m-c-cancer-informatics-cat"><span lang="en">Data &amp; Reporting</span></span><span id="d1c6m-c-cancer-informatics-st" class="bdg"><span lang="en">Live</span></span></div>
 <p class="rm-sum"><span lang="en">National cancer waiting times, MDT tracking and clinical audit reporting.</span></p>
 <div class="rm-foot">
-<span>Arweinydd cynnyrch cyhoeddus: Cancer Programme</span>
 
+<span id="d1c6m-c-cancer-informatics-al" class="rm-al">Arweinwyr penodedig: Rhys Pritchard</span>
 <span>Diweddarwyd 19 Tachwedd 2026</span>
 </div>
 </div>
@@ -7716,8 +7775,8 @@
 <div class="rm-meta"><span id="d1c6m-c-national-data-resource-cat"><span lang="en">Data &amp; Reporting</span></span><span id="d1c6m-c-national-data-resource-st" class="bdg"><span lang="en">Live</span></span></div>
 <p class="rm-sum"><span lang="en">Shared NHS Wales data platform for analytics, planning and care coordination.</span></p>
 <div class="rm-foot">
-<span>Arweinydd cynnyrch cyhoeddus: NDR team</span>
 
+<span id="d1c6m-c-national-data-resource-al" class="rm-al">Arweinwyr penodedig: Dim</span>
 <span>Diweddarwyd 3 Rhagfyr 2026</span>
 </div>
 </div>
@@ -7734,8 +7793,8 @@
 <div class="rm-meta"><span id="d1c6m-c-electronic-prescribing-cat"><span lang="en">Medicines</span></span><span id="d1c6m-c-electronic-prescribing-st" class="bdg"><span lang="en">Live</span></span></div>
 <p class="rm-sum"><span lang="en">Digital prescriptions sent straight from GP practices to community pharmacies.</span></p>
 <div class="rm-foot">
-<span>Arweinydd cynnyrch cyhoeddus: Rhys Pritchard</span>
 
+<span id="d1c6m-c-electronic-prescribing-al" class="rm-al">Arweinwyr penodedig: Rhys Pritchard</span>
 <span>Diweddarwyd 1 Rhagfyr 2026</span>
 </div>
 </div>
@@ -7749,8 +7808,8 @@
 <div class="rm-meta"><span id="d1c6m-c-pathology-results-cat"><span lang="en">Diagnostics</span></span><span id="d1c6m-c-pathology-results-st" class="bdg"><span lang="en">Beta</span></span></div>
 <p class="rm-sum"><span lang="en">Faster sharing of blood test and laboratory reports across health boards.</span></p>
 <div class="rm-foot">
-<span>Arweinydd cynnyrch cyhoeddus: Diagnostics programme</span>
 
+<span id="d1c6m-c-pathology-results-al" class="rm-al">Arweinwyr penodedig: Dim</span>
 <span>Diweddarwyd 22 Tachwedd 2026</span>
 </div>
 </div>
@@ -7764,8 +7823,8 @@
 <div class="rm-meta"><span id="d1c6m-c-radiology-requests-cat"><span lang="en">Diagnostics</span></span><span id="d1c6m-c-radiology-requests-st" class="bdg"><span lang="en">Discovery</span></span></div>
 <p class="rm-sum"><span lang="en">Standardised digital imaging referrals between primary and secondary care.</span></p>
 <div class="rm-foot">
-<span>Arweinydd cynnyrch cyhoeddus: Diagnostics programme</span>
 
+<span id="d1c6m-c-radiology-requests-al" class="rm-al">Arweinwyr penodedig: Rhys Pritchard</span>
 <span>Diweddarwyd 14 Tachwedd 2026</span>
 </div>
 </div>
@@ -7782,8 +7841,8 @@
 <div class="rm-meta"><span id="d1c6m-c-community-nursing-notes-cat"><span lang="en">GP &amp; Community Services</span></span><span id="d1c6m-c-community-nursing-notes-st" class="bdg"><span lang="en">Discovery</span></span></div>
 <p class="rm-sum"><span lang="en">Mobile clinical notes for district and community nursing teams.</span></p>
 <div class="rm-foot">
-<span>Arweinydd cynnyrch cyhoeddus: Community Services</span>
 
+<span id="d1c6m-c-community-nursing-notes-al" class="rm-al">Arweinwyr penodedig: Dim</span>
 <span>Diweddarwyd 9 Rhagfyr 2026</span>
 </div>
 </div>
@@ -7797,8 +7856,8 @@
 <div class="rm-meta"><span id="d1c6m-c-hospital-discharge-summaries-cat"><span lang="en">Hospital Care</span></span><span id="d1c6m-c-hospital-discharge-summaries-st" class="bdg"><span lang="en">Live</span></span></div>
 <p class="rm-sum"><span lang="en">Structured discharge letters sent automatically from wards to GP practices.</span></p>
 <div class="rm-foot">
-<span>Arweinydd cynnyrch cyhoeddus: Dafydd Owen</span>
 
+<span id="d1c6m-c-hospital-discharge-summaries-al" class="rm-al">Arweinwyr penodedig: Dafydd Owen</span>
 <span>Diweddarwyd 25 Tachwedd 2026</span>
 </div>
 </div>
@@ -7812,8 +7871,8 @@
 <div class="rm-meta"><span id="d1c6m-c-shared-care-record-cat"><span lang="en">GP &amp; Community Services</span></span><span id="d1c6m-c-shared-care-record-st" class="bdg"><span lang="en">Live</span></span><span id="d1c6m-c-shared-care-record-you" class="bdg ok"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-14"></use></svg><span>Neilltuwyd i chi</span></span></div>
 <p class="rm-sum"><span lang="en">Unified clinical summary joining GP, hospital and social care records.</span></p>
 <div class="rm-foot">
-<span>Arweinydd cynnyrch cyhoeddus: Carys Evans</span>
 
+<span id="d1c6m-c-shared-care-record-al" class="rm-al">Arweinwyr penodedig: Carys Evans (chi)</span>
 <span>Diweddarwyd 6 Rhagfyr 2026</span>
 </div>
 </div>
@@ -7830,8 +7889,8 @@
 <div class="rm-meta"><span id="d1c6m-c-welsh-clinical-portal-cat"><span lang="en">Hospital Care</span></span><span id="d1c6m-c-welsh-clinical-portal-st" class="bdg"><span lang="en">Live</span></span><span id="d1c6m-c-welsh-clinical-portal-np" class="bdg plain"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-16"></use></svg><span>Heb ei gyhoeddi</span></span></div>
 <p class="rm-sum"><span lang="en">Clinicians' desktop view of patient records, test results and clinic letters.</span></p>
 <div class="rm-foot">
-<span>Arweinydd cynnyrch cyhoeddus: Dafydd Owen</span>
 
+<span id="d1c6m-c-welsh-clinical-portal-al" class="rm-al">Arweinwyr penodedig: Dafydd Owen</span>
 <span>Diweddarwyd 11 Rhagfyr 2026</span>
 </div>
 </div>
@@ -7945,15 +8004,12 @@
 <ul class="acc-rm-links"><li class="acc-rm-li">
 <span class="acc-sw sw-purple" aria-hidden="true"></span>
 <a href="#d2a1d-r-nhs-wales-app" class="lnk">NHS Wales App</a>
-
 </li><li class="acc-rm-li">
 <span class="acc-sw sw-purple" aria-hidden="true"></span>
 <a href="#d2a1d-r-patient-messaging" class="lnk">Patient messaging</a>
-<span class="bdg plain bdg-tight"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-16"></use></svg><span>Not published</span></span>
 </li><li class="acc-rm-li">
 <span class="acc-sw sw-red" aria-hidden="true"></span>
 <a href="#d2a1d-r-shared-care-record" class="lnk">Shared care record</a>
-
 </li></ul>
 
 <p class="xs muted">Open a roadmap and choose Manage leads to add a co-lead or unassign yourself, or ask an admin to change your assignments.</p>
@@ -8022,15 +8078,12 @@
 <ul class="acc-rm-links"><li class="acc-rm-li">
 <span class="acc-sw sw-purple" aria-hidden="true"></span>
 <a href="#d2a1m-r-nhs-wales-app" class="lnk">NHS Wales App</a>
-
 </li><li class="acc-rm-li">
 <span class="acc-sw sw-purple" aria-hidden="true"></span>
 <a href="#d2a1m-r-patient-messaging" class="lnk">Patient messaging</a>
-<span class="bdg plain bdg-tight"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-16"></use></svg><span>Not published</span></span>
 </li><li class="acc-rm-li">
 <span class="acc-sw sw-red" aria-hidden="true"></span>
 <a href="#d2a1m-r-shared-care-record" class="lnk">Shared care record</a>
-
 </li></ul>
 
 <p class="xs muted">Open a roadmap and choose Manage leads to add a co-lead or unassign yourself, or ask an admin to change your assignments.</p>
@@ -8349,15 +8402,12 @@
 <ul class="acc-rm-links"><li class="acc-rm-li">
 <span class="acc-sw sw-purple" aria-hidden="true"></span>
 <a href="#d2a3d-r-appointment-booking" class="lnk">Appointment booking</a>
-
 </li><li class="acc-rm-li">
 <span class="acc-sw sw-purple" aria-hidden="true"></span>
 <a href="#d2a3d-r-nhs-wales-app" class="lnk">NHS Wales App</a>
-
 </li><li class="acc-rm-li">
 <span class="acc-sw sw-purple" aria-hidden="true"></span>
 <a href="#d2a3d-r-patient-messaging" class="lnk">Patient messaging</a>
-<span class="bdg plain bdg-tight"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-16"></use></svg><span>Not published</span></span>
 </li></ul>
 <p><button type="button" class="lnk-btn xs">Show all 5</button></p>
 <p class="xs muted">Open a roadmap and choose Manage leads to add a co-lead or unassign yourself, or ask an admin to change your assignments.</p>
@@ -8426,15 +8476,12 @@
 <ul class="acc-rm-links"><li class="acc-rm-li">
 <span class="acc-sw sw-purple" aria-hidden="true"></span>
 <a href="#d2a3m-r-appointment-booking" class="lnk">Appointment booking</a>
-
 </li><li class="acc-rm-li">
 <span class="acc-sw sw-purple" aria-hidden="true"></span>
 <a href="#d2a3m-r-nhs-wales-app" class="lnk">NHS Wales App</a>
-
 </li><li class="acc-rm-li">
 <span class="acc-sw sw-purple" aria-hidden="true"></span>
 <a href="#d2a3m-r-patient-messaging" class="lnk">Patient messaging</a>
-<span class="bdg plain bdg-tight"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-16"></use></svg><span>Not published</span></span>
 </li></ul>
 <p><button type="button" class="lnk-btn xs">Show all 5</button></p>
 <p class="xs muted">Open a roadmap and choose Manage leads to add a co-lead or unassign yourself, or ask an admin to change your assignments.</p>
@@ -8581,7 +8628,6 @@
 <a href="#d2b1d-r-nhs-wales-app" class="lnk b">NHS Wales App</a>
 <div class="rm-meta">
 <span class="xs muted">Citizen Services</span>
-
 <span class="bdg info bdg-tight"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-15"></use></svg><span>Unpublished changes</span></span>
 </div>
 </div>
@@ -8592,7 +8638,6 @@
 <a href="#d2b1d-r-patient-messaging" class="lnk b">Patient messaging</a>
 <div class="rm-meta">
 <span class="xs muted">Citizen Services</span>
-<span class="bdg plain bdg-tight"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-16"></use></svg><span>Not published</span></span>
 
 </div>
 </div>
@@ -8603,7 +8648,6 @@
 <a href="#d2b1d-r-shared-care-record" class="lnk b">Shared care record</a>
 <div class="rm-meta">
 <span class="xs muted">Single Record</span>
-
 
 </div>
 </div>
@@ -8681,7 +8725,6 @@
 <a href="#d2b1m-r-nhs-wales-app" class="lnk b">NHS Wales App</a>
 <div class="rm-meta">
 <span class="xs muted">Citizen Services</span>
-
 <span class="bdg info bdg-tight"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-15"></use></svg><span>Unpublished changes</span></span>
 </div>
 </div>
@@ -8692,7 +8735,6 @@
 <a href="#d2b1m-r-patient-messaging" class="lnk b">Patient messaging</a>
 <div class="rm-meta">
 <span class="xs muted">Citizen Services</span>
-<span class="bdg plain bdg-tight"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-16"></use></svg><span>Not published</span></span>
 
 </div>
 </div>
@@ -8703,7 +8745,6 @@
 <a href="#d2b1m-r-shared-care-record" class="lnk b">Shared care record</a>
 <div class="rm-meta">
 <span class="xs muted">Single Record</span>
-
 
 </div>
 </div>
@@ -9100,7 +9141,7 @@
 </div></div></figure>
 <figure id="d6" data-short="C"><figcaption>C. Full-width Profile and organisation card (EPC-030-first)</figcaption><div class="frame"><div class="ab wide tall">
 <div class="col">
-<div class="lbl" data-frame-id="2C1D"><code class="fid">2C1D</code> <b>Desktop 1280px</b> Carys Evans — Full-width Profile and organisation card (role beside Assigned roadmaps), Sign-in &amp; Sessions below</div>
+<div class="lbl" data-frame-id="2C1D"><code class="fid">2C1D</code> <b>Desktop 1280px</b> Carys Evans (1 tenant) — Full-width Profile and organisation card (role beside Assigned roadmaps), Sign-in &amp; Sessions below</div>
 <div class="dev wide">
 <aside class="side" aria-label="All roadmaps">
 <div class="side-org">
@@ -9189,7 +9230,10 @@
 <h2>Carys Evans</h2>
 <div class="org-row">
 <div class="vstack g8">
+<div class="org-title-row">
 <p class="b org-title">Digital Health and Care Wales</p>
+
+</div>
 <dl class="acc-dl">
 <dt class="xs b muted">Role</dt>
 <dd class="b">Product lead</dd>
@@ -9201,15 +9245,12 @@
 <ul class="acc-rm-links"><li class="acc-rm-li">
 <span class="acc-sw sw-purple" aria-hidden="true"></span>
 <a href="#d2c1d-r-nhs-wales-app" class="lnk">NHS Wales App</a>
-
 </li><li class="acc-rm-li">
 <span class="acc-sw sw-purple" aria-hidden="true"></span>
 <a href="#d2c1d-r-patient-messaging" class="lnk">Patient messaging</a>
-<span class="bdg plain bdg-tight"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-16"></use></svg><span>Not published</span></span>
 </li><li class="acc-rm-li">
 <span class="acc-sw sw-red" aria-hidden="true"></span>
 <a href="#d2c1d-r-shared-care-record" class="lnk">Shared care record</a>
-
 </li></ul>
 
 <p class="xs muted">Open a roadmap and choose Manage leads to add a co-lead or unassign yourself, or ask an admin to change your assignments.</p>
@@ -9241,7 +9282,7 @@
 </div>
 </div>
 <div class="col">
-<div class="lbl" data-frame-id="2C1M"><code class="fid">2C1M</code> <b>Phone 375px</b> Carys Evans — Unified Profile and organisation card</div>
+<div class="lbl" data-frame-id="2C1M"><code class="fid">2C1M</code> <b>Phone 375px</b> Carys Evans (1 tenant) — Unified Profile and organisation card</div>
 <div class="ph">
 <header class="hdr">
 <div class="hdr-start">
@@ -9270,7 +9311,10 @@
 <h2>Carys Evans</h2>
 <div class="org-row">
 <div class="vstack g8">
+<div class="org-title-row">
 <p class="b org-title">Digital Health and Care Wales</p>
+
+</div>
 <dl class="acc-dl">
 <dt class="xs b muted">Role</dt>
 <dd class="b">Product lead</dd>
@@ -9282,15 +9326,12 @@
 <ul class="acc-rm-links"><li class="acc-rm-li">
 <span class="acc-sw sw-purple" aria-hidden="true"></span>
 <a href="#d2c1m-r-nhs-wales-app" class="lnk">NHS Wales App</a>
-
 </li><li class="acc-rm-li">
 <span class="acc-sw sw-purple" aria-hidden="true"></span>
 <a href="#d2c1m-r-patient-messaging" class="lnk">Patient messaging</a>
-<span class="bdg plain bdg-tight"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-16"></use></svg><span>Not published</span></span>
 </li><li class="acc-rm-li">
 <span class="acc-sw sw-red" aria-hidden="true"></span>
 <a href="#d2c1m-r-shared-care-record" class="lnk">Shared care record</a>
-
 </li></ul>
 
 <p class="xs muted">Open a roadmap and choose Manage leads to add a co-lead or unassign yourself, or ask an admin to change your assignments.</p>
@@ -9323,7 +9364,7 @@
 </div>
 <div class="ab wide tall">
 <div class="col">
-<div class="lbl" data-frame-id="2C2D"><code class="fid">2C2D</code> <b>Desktop 1280px</b> Illustrative EPC-030 headroom — Carys Evans in 2 organisations (DHCW Product lead + Cardiff and Vale Viewer)</div>
+<div class="lbl" data-frame-id="2C2D"><code class="fid">2C2D</code> <b>Desktop 1280px</b> EPC-030 multi-tenant (2 organisations, Product lead in both) — Per-tenant roadmaps side by side with each role, shared recourse note at foot</div>
 <div class="dev wide">
 <aside class="side" aria-label="All roadmaps">
 <div class="side-org">
@@ -9412,7 +9453,10 @@
 <h2>Carys Evans</h2>
 <div class="org-row">
 <div class="vstack g8">
+<div class="org-title-row">
 <p class="b org-title">Digital Health and Care Wales</p>
+<span class="bdg">Current</span>
+</div>
 <dl class="acc-dl">
 <dt class="xs b muted">Role</dt>
 <dd class="b">Product lead</dd>
@@ -9424,32 +9468,44 @@
 <ul class="acc-rm-links"><li class="acc-rm-li">
 <span class="acc-sw sw-purple" aria-hidden="true"></span>
 <a href="#d2c2d-dhcw-r-nhs-wales-app" class="lnk">NHS Wales App</a>
-
 </li><li class="acc-rm-li">
 <span class="acc-sw sw-purple" aria-hidden="true"></span>
 <a href="#d2c2d-dhcw-r-patient-messaging" class="lnk">Patient messaging</a>
-<span class="bdg plain bdg-tight"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-16"></use></svg><span>Not published</span></span>
 </li><li class="acc-rm-li">
 <span class="acc-sw sw-red" aria-hidden="true"></span>
 <a href="#d2c2d-dhcw-r-shared-care-record" class="lnk">Shared care record</a>
-
 </li></ul>
 
-<p class="xs muted">Open a roadmap and choose Manage leads to add a co-lead or unassign yourself, or ask an admin to change your assignments.</p>
+
 </div>
 </div>
 <hr class="org-sep">
-<div class="org-row org-row-single">
+<div class="org-row">
 <div class="vstack g8">
+<div class="org-title-row">
 <p class="b org-title">Cardiff and Vale University Health Board</p>
-<dl class="acc-dl">
-<dt class="xs b muted">Role</dt>
-<dd class="b">Viewer</dd>
-<dd class="xs muted">View all your organisation's roadmaps, including unpublished roadmaps.</dd>
-</dl>
-</div>
 
 </div>
+<dl class="acc-dl">
+<dt class="xs b muted">Role</dt>
+<dd class="b">Product lead</dd>
+<dd class="xs muted">Create, edit and publish roadmaps you're assigned to, and view all your organisation's roadmaps.</dd>
+</dl>
+</div>
+<div class="org-rm-col">
+<h3 id="d2c2d-cav-ar" class="acc-subh">Assigned roadmaps (2)</h3>
+<ul class="acc-rm-links"><li class="acc-rm-li">
+<span class="acc-sw sw-green" aria-hidden="true"></span>
+<a href="#d2c2d-cav-r-cardiology-waiting-list" class="lnk">Cardiology waiting list</a>
+</li><li class="acc-rm-li">
+<span class="acc-sw sw-purple" aria-hidden="true"></span>
+<a href="#d2c2d-cav-r-outpatient-triage" class="lnk">Outpatient triage</a>
+</li></ul>
+
+
+</div>
+</div>
+<p class="xs muted org-foot-hint">Open a roadmap and choose Manage leads to add a co-lead or unassign yourself, or ask an admin to change your assignments.</p>
 </section>
 <section class="card bar acc-card" aria-labelledby="d2c2d-sim">
 <h2 id="d2c2d-sim">Sign-in methods</h2>
@@ -9476,7 +9532,7 @@
 </div>
 </div>
 <div class="col">
-<div class="lbl" data-frame-id="2C2M"><code class="fid">2C2M</code> <b>Phone 375px</b> Illustrative EPC-030 headroom — 2 organisations stacked cleanly</div>
+<div class="lbl" data-frame-id="2C2M"><code class="fid">2C2M</code> <b>Phone 375px</b> EPC-030 (2 tenants, Product lead in both) — Stacked organisations</div>
 <div class="ph">
 <header class="hdr">
 <div class="hdr-start">
@@ -9505,7 +9561,10 @@
 <h2>Carys Evans</h2>
 <div class="org-row">
 <div class="vstack g8">
+<div class="org-title-row">
 <p class="b org-title">Digital Health and Care Wales</p>
+<span class="bdg">Current</span>
+</div>
 <dl class="acc-dl">
 <dt class="xs b muted">Role</dt>
 <dd class="b">Product lead</dd>
@@ -9517,32 +9576,44 @@
 <ul class="acc-rm-links"><li class="acc-rm-li">
 <span class="acc-sw sw-purple" aria-hidden="true"></span>
 <a href="#d2c2m-dhcw-r-nhs-wales-app" class="lnk">NHS Wales App</a>
-
 </li><li class="acc-rm-li">
 <span class="acc-sw sw-purple" aria-hidden="true"></span>
 <a href="#d2c2m-dhcw-r-patient-messaging" class="lnk">Patient messaging</a>
-<span class="bdg plain bdg-tight"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-16"></use></svg><span>Not published</span></span>
 </li><li class="acc-rm-li">
 <span class="acc-sw sw-red" aria-hidden="true"></span>
 <a href="#d2c2m-dhcw-r-shared-care-record" class="lnk">Shared care record</a>
-
 </li></ul>
 
-<p class="xs muted">Open a roadmap and choose Manage leads to add a co-lead or unassign yourself, or ask an admin to change your assignments.</p>
+
 </div>
 </div>
 <hr class="org-sep">
-<div class="org-row org-row-single">
+<div class="org-row">
 <div class="vstack g8">
+<div class="org-title-row">
 <p class="b org-title">Cardiff and Vale University Health Board</p>
-<dl class="acc-dl">
-<dt class="xs b muted">Role</dt>
-<dd class="b">Viewer</dd>
-<dd class="xs muted">View all your organisation's roadmaps, including unpublished roadmaps.</dd>
-</dl>
-</div>
 
 </div>
+<dl class="acc-dl">
+<dt class="xs b muted">Role</dt>
+<dd class="b">Product lead</dd>
+<dd class="xs muted">Create, edit and publish roadmaps you're assigned to, and view all your organisation's roadmaps.</dd>
+</dl>
+</div>
+<div class="org-rm-col">
+<h3 id="d2c2m-cav-ar" class="acc-subh">Assigned roadmaps (2)</h3>
+<ul class="acc-rm-links"><li class="acc-rm-li">
+<span class="acc-sw sw-green" aria-hidden="true"></span>
+<a href="#d2c2m-cav-r-cardiology-waiting-list" class="lnk">Cardiology waiting list</a>
+</li><li class="acc-rm-li">
+<span class="acc-sw sw-purple" aria-hidden="true"></span>
+<a href="#d2c2m-cav-r-outpatient-triage" class="lnk">Outpatient triage</a>
+</li></ul>
+
+
+</div>
+</div>
+<p class="xs muted org-foot-hint">Open a roadmap and choose Manage leads to add a co-lead or unassign yourself, or ask an admin to change your assignments.</p>
 </section>
 <section class="card bar acc-card" aria-labelledby="d2c2m-sim">
 <h2 id="d2c2m-sim">Sign-in methods</h2>
@@ -9568,9 +9639,318 @@
 </div>
 </div>
 </div>
+<div class="ab wide tall">
+<div class="col">
+<div class="lbl" data-frame-id="2C3D"><code class="fid">2C3D</code> <b>Desktop 1280px</b> EPC-030 multi-tenant (3 organisations: 5 roadmaps capped at 3, isolated per-tenant load error, and Viewer row)</div>
+<div class="dev wide">
+<aside class="side" aria-label="All roadmaps">
+<div class="side-org">
+<span class="side-org-kicker">Organisation</span>
+<span class="side-org-name"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-1"></use></svg><span>Digital Health and Care Wales</span></span>
+</div>
+<div class="side-top">
+<div class="side-search">
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-2"></use></svg>
+<input id="d2c3d-nav-search" type="search" class="side-search-inp" placeholder="Search" aria-label="Search roadmaps" readonly="">
+</div>
+<button type="button" class="hbtn sq" aria-label="Fold the navigation"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-3"></use></svg></button>
+</div>
+<nav class="side-list" aria-label="All roadmaps">
+<div>
+<ul>
+<li><a href="#d2c3d-all" class="nv"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-4"></use></svg><span>All roadmaps</span></a></li>
+</ul>
+<ul class="nv-pending-ul"><li><a href="#d2c3d-pending" class="nv nv-pending"><span class="nv-count" aria-hidden="true">1</span><span>1 roadmap has unpublished changes</span></a></li></ul>
+</div>
+<button type="button" class="nv-close-all"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-5"></use></svg><span>Close all</span></button>
+<div class="nv-grp">
+<button type="button" class="nv-fam" aria-expanded="true">
+<span>Citizen Services</span>
+
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+</button>
+<ul><li><a href="#d2c3d-rm-appointment-booking" class="nv nv-rm"><span class="nv-bar sw-purple" aria-hidden="true"></span><span class="nv-rm-t">Appointment booking</span></a></li><li><a href="#d2c3d-rm-nhs-wales-app" class="nv nv-rm"><span class="nv-bar sw-purple" aria-hidden="true"></span><span class="nv-rm-t">NHS Wales App</span><span class="nv-dot" aria-hidden="true"></span></a></li><li><a href="#d2c3d-rm-patient-messaging" class="nv nv-rm"><span class="nv-bar sw-purple" aria-hidden="true"></span><span class="nv-rm-t">Patient messaging</span></a></li></ul>
+</div><div class="nv-grp">
+<button type="button" class="nv-fam" aria-expanded="false">
+<span>Data &amp; Analytics</span>
+
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-6"></use></svg>
+</button>
+
+</div><div class="nv-grp">
+<button type="button" class="nv-fam" aria-expanded="false">
+<span>Medicines &amp; Diagnostics</span>
+
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-6"></use></svg>
+</button>
+
+</div><div class="nv-grp">
+<button type="button" class="nv-fam" aria-expanded="true">
+<span>Single Record</span>
+
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+</button>
+<ul><li><a href="#d2c3d-rm-community-nursing-notes" class="nv nv-rm"><span class="nv-bar sw-red" aria-hidden="true"></span><span class="nv-rm-t">Community nursing notes</span></a></li><li><a href="#d2c3d-rm-hospital-discharge-summaries" class="nv nv-rm"><span class="nv-bar sw-red" aria-hidden="true"></span><span class="nv-rm-t">Hospital discharge summaries</span></a></li><li><a href="#d2c3d-rm-shared-care-record" class="nv nv-rm"><span class="nv-bar sw-red" aria-hidden="true"></span><span class="nv-rm-t">Shared care record</span></a></li></ul>
+</div><div class="nv-grp">
+<button type="button" class="nv-fam" aria-expanded="false">
+<span>No product family</span>
+
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-6"></use></svg>
+</button>
+
+</div>
+<ul class="side-util">
+<li><a href="#d2c3d-families" class="nv"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-7"></use></svg><span>Families, categories and organisations</span></a></li>
+<li><a href="#d2c3d-members" class="nv"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-8"></use></svg><span>Members</span></a></li>
+</ul>
+</nav>
+</aside>
+<div class="dkmain">
+<header class="hdr">
+<a href="#d2c3d-home" class="hdr-brand">
+<img alt="Digital Health and Care Wales" class="hdr-logo" data-uxp-src="img-1">
+<span class="hdr-title">Roadmap Editor</span>
+<span class="sr"> home</span>
+</a>
+<div class="hdr-actions">
+<button type="button" class="hbtn" aria-label="Language English"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-9"></use></svg><span>English</span></button>
+<button type="button" class="hbtn" aria-label="Account, Carys Evans"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-10"></use></svg><span>Carys Evans</span></button>
+</div>
+</header>
+<div class="phase">
+<span class="bdg info">Beta</span>
+<span class="phase-text">This is a new service. Your feedback will help us improve it.</span>
+<button type="button" class="phase-x" aria-label="Dismiss message"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-11"></use></svg></button>
+</div>
+<div class="pg"><div class="acc-wrap">
+<p><a href="#d2c3d-back" class="lnk back-lnk"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-19"></use></svg><span>Back to roadmaps</span></a></p>
+<h1 id="d2c3d-h1">Account</h1>
+<div class="acc-grid">
+<section class="card bar acc-card acc-span2" aria-label="Profile and organisations">
+<h2>Carys Evans</h2>
+<div class="org-row">
+<div class="vstack g8">
+<div class="org-title-row">
+<p class="b org-title">Digital Health and Care Wales</p>
+<span class="bdg">Current</span>
+</div>
+<dl class="acc-dl">
+<dt class="xs b muted">Role</dt>
+<dd class="b">Product lead</dd>
+<dd class="xs muted">Create, edit and publish roadmaps you're assigned to, and view all your organisation's roadmaps.</dd>
+</dl>
+</div>
+<div class="org-rm-col">
+<h3 id="d2c3d-dhcw-ar" class="acc-subh">Assigned roadmaps (5)</h3>
+<ul class="acc-rm-links"><li class="acc-rm-li">
+<span class="acc-sw sw-purple" aria-hidden="true"></span>
+<a href="#d2c3d-dhcw-r-appointment-booking" class="lnk">Appointment booking</a>
+</li><li class="acc-rm-li">
+<span class="acc-sw sw-purple" aria-hidden="true"></span>
+<a href="#d2c3d-dhcw-r-nhs-wales-app" class="lnk">NHS Wales App</a>
+</li><li class="acc-rm-li">
+<span class="acc-sw sw-purple" aria-hidden="true"></span>
+<a href="#d2c3d-dhcw-r-patient-messaging" class="lnk">Patient messaging</a>
+</li></ul>
+<p><button type="button" class="lnk-btn xs">Show all 5</button></p>
+
+</div>
+</div>
+<hr class="org-sep">
+<div class="org-row">
+<div class="vstack g8">
+<div class="org-title-row">
+<p class="b org-title">Cardiff and Vale University Health Board</p>
+
+</div>
+<dl class="acc-dl">
+<dt class="xs b muted">Role</dt>
+<dd class="b">Product lead</dd>
+<dd class="xs muted">Create, edit and publish roadmaps you're assigned to, and view all your organisation's roadmaps.</dd>
+</dl>
+</div>
+<div class="org-rm-col">
+<h3 id="d2c3d-cav-ar" class="acc-subh">Assigned roadmaps</h3>
+<div class="alert e" role="alert">
+<div class="alert-main">
+<svg class="ic alert-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-18"></use></svg>
+<div class="vstack g4 grow">
+<h4 class="b alert-title-e">Couldn't load your assigned roadmaps</h4>
+<p class="muted">Check your internet connection and try again.</p>
+</div>
+</div>
+<button type="button" class="btn sm">Retry</button>
+</div>
+</div>
+</div>
+<hr class="org-sep">
+<div class="org-row org-row-single">
+<div class="vstack g8">
+<div class="org-title-row">
+<p class="b org-title">Swansea Bay University Health Board</p>
+
+</div>
+<dl class="acc-dl">
+<dt class="xs b muted">Role</dt>
+<dd class="b">Viewer</dd>
+<dd class="xs muted">View all your organisation's roadmaps, including unpublished roadmaps.</dd>
+</dl>
+</div>
+
+</div>
+<p class="xs muted org-foot-hint">Open a roadmap and choose Manage leads to add a co-lead or unassign yourself, or ask an admin to change your assignments.</p>
+</section>
+<section class="card bar acc-card" aria-labelledby="d2c3d-sim">
+<h2 id="d2c3d-sim">Sign-in methods</h2>
+<ul class="acc-ul">
+<li class="vstack g2">
+<span class="b">Google</span>
+<span>carys.evans@wales.nhs.uk</span>
+<span class="xs muted">Last signed in 13 December 2026 at 09:14</span>
+</li>
+</ul>
+</section>
+<section class="card bar acc-card" aria-labelledby="d2c3d-ses">
+<h2 id="d2c3d-ses">Sessions</h2>
+<p>Sessions end after 60 minutes without activity, or 10 hours after you sign in.</p>
+<p>Sign out everywhere ends your sessions on every browser and device.</p>
+<div class="acc-ses-acts">
+<button type="button" class="btn">Sign out</button>
+<button type="button" class="btn">Sign out everywhere</button>
+</div>
+</section>
+</div>
+</div></div>
+</div>
+</div>
+</div>
+<div class="col">
+<div class="lbl" data-frame-id="2C3M"><code class="fid">2C3M</code> <b>Phone 375px</b> EPC-030 (3 tenants: cap, isolated error, Viewer) — Compact vertical stack</div>
+<div class="ph">
+<header class="hdr">
+<div class="hdr-start">
+<button type="button" class="hbtn sq" aria-label="Menu"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-17"></use></svg></button>
+<a href="#d2c3m-home" class="hdr-brand">
+<img alt="Digital Health and Care Wales" class="hdr-knot" data-uxp-src="img-2">
+<span class="hdr-title">Roadmaps</span>
+<span class="sr"> home</span>
+</a>
+</div>
+<div class="hdr-actions">
+<button type="button" class="hbtn sq" aria-label="Language English"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-9"></use></svg></button>
+<button type="button" class="hbtn sq" aria-label="Account, Carys Evans"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-10"></use></svg></button>
+</div>
+</header>
+<div class="phase">
+<span class="bdg info">Beta</span>
+<span class="phase-text">This is a new service. Your feedback will help us improve it.</span>
+<button type="button" class="phase-x" aria-label="Dismiss message"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-11"></use></svg></button>
+</div>
+<div class="pg"><div class="acc-wrap">
+<p><a href="#d2c3m-back" class="lnk back-lnk"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-19"></use></svg><span>Back to roadmaps</span></a></p>
+<h1 id="d2c3m-h1">Account</h1>
+<div class="acc-grid">
+<section class="card bar acc-card acc-span2" aria-label="Profile and organisations">
+<h2>Carys Evans</h2>
+<div class="org-row">
+<div class="vstack g8">
+<div class="org-title-row">
+<p class="b org-title">Digital Health and Care Wales</p>
+<span class="bdg">Current</span>
+</div>
+<dl class="acc-dl">
+<dt class="xs b muted">Role</dt>
+<dd class="b">Product lead</dd>
+<dd class="xs muted">Create, edit and publish roadmaps you're assigned to, and view all your organisation's roadmaps.</dd>
+</dl>
+</div>
+<div class="org-rm-col">
+<h3 id="d2c3m-dhcw-ar" class="acc-subh">Assigned roadmaps (5)</h3>
+<ul class="acc-rm-links"><li class="acc-rm-li">
+<span class="acc-sw sw-purple" aria-hidden="true"></span>
+<a href="#d2c3m-dhcw-r-appointment-booking" class="lnk">Appointment booking</a>
+</li><li class="acc-rm-li">
+<span class="acc-sw sw-purple" aria-hidden="true"></span>
+<a href="#d2c3m-dhcw-r-nhs-wales-app" class="lnk">NHS Wales App</a>
+</li><li class="acc-rm-li">
+<span class="acc-sw sw-purple" aria-hidden="true"></span>
+<a href="#d2c3m-dhcw-r-patient-messaging" class="lnk">Patient messaging</a>
+</li></ul>
+<p><button type="button" class="lnk-btn xs">Show all 5</button></p>
+
+</div>
+</div>
+<hr class="org-sep">
+<div class="org-row">
+<div class="vstack g8">
+<div class="org-title-row">
+<p class="b org-title">Cardiff and Vale University Health Board</p>
+
+</div>
+<dl class="acc-dl">
+<dt class="xs b muted">Role</dt>
+<dd class="b">Product lead</dd>
+<dd class="xs muted">Create, edit and publish roadmaps you're assigned to, and view all your organisation's roadmaps.</dd>
+</dl>
+</div>
+<div class="org-rm-col">
+<h3 id="d2c3m-cav-ar" class="acc-subh">Assigned roadmaps</h3>
+<div class="alert e" role="alert">
+<div class="alert-main">
+<svg class="ic alert-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-18"></use></svg>
+<div class="vstack g4 grow">
+<h4 class="b alert-title-e">Couldn't load your assigned roadmaps</h4>
+<p class="muted">Check your internet connection and try again.</p>
+</div>
+</div>
+<button type="button" class="btn sm">Retry</button>
+</div>
+</div>
+</div>
+<hr class="org-sep">
+<div class="org-row org-row-single">
+<div class="vstack g8">
+<div class="org-title-row">
+<p class="b org-title">Swansea Bay University Health Board</p>
+
+</div>
+<dl class="acc-dl">
+<dt class="xs b muted">Role</dt>
+<dd class="b">Viewer</dd>
+<dd class="xs muted">View all your organisation's roadmaps, including unpublished roadmaps.</dd>
+</dl>
+</div>
+
+</div>
+<p class="xs muted org-foot-hint">Open a roadmap and choose Manage leads to add a co-lead or unassign yourself, or ask an admin to change your assignments.</p>
+</section>
+<section class="card bar acc-card" aria-labelledby="d2c3m-sim">
+<h2 id="d2c3m-sim">Sign-in methods</h2>
+<ul class="acc-ul">
+<li class="vstack g2">
+<span class="b">Google</span>
+<span>carys.evans@wales.nhs.uk</span>
+<span class="xs muted">Last signed in 13 December 2026 at 09:14</span>
+</li>
+</ul>
+</section>
+<section class="card bar acc-card" aria-labelledby="d2c3m-ses">
+<h2 id="d2c3m-ses">Sessions</h2>
+<p>Sessions end after 60 minutes without activity, or 10 hours after you sign in.</p>
+<p>Sign out everywhere ends your sessions on every browser and device.</p>
+<div class="acc-ses-acts">
+<button type="button" class="btn">Sign out</button>
+<button type="button" class="btn">Sign out everywhere</button>
+</div>
+</section>
+</div>
+</div></div>
+</div>
+</div>
+</div>
 <div class="ab wide tall" lang="cy">
 <div class="col">
-<div class="lbl" data-frame-id="2C3D"><code class="fid">2C3D</code> <b>Desktop 1280px</b> Welsh width check (Cymraeg) — Carys Evans on Cyfrif (Mapiau trywydd a neilltuwyd + draft Welsh hint)</div>
+<div class="lbl" data-frame-id="2C4D"><code class="fid">2C4D</code> <b>Desktop 1280px</b> Welsh width check (Cymraeg) — Carys Evans on Cyfrif (Mapiau trywydd a neilltuwyd + draft Welsh hint)</div>
 <div class="dev wide">
 <aside class="side" aria-label="Pob map trywydd">
 <div class="side-org">
@@ -9580,16 +9960,16 @@
 <div class="side-top">
 <div class="side-search">
 <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-2"></use></svg>
-<input id="d2c3d-nav-search" type="search" class="side-search-inp" placeholder="Chwilio" aria-label="Chwilio mapiau trywydd" readonly="">
+<input id="d2c4d-nav-search" type="search" class="side-search-inp" placeholder="Chwilio" aria-label="Chwilio mapiau trywydd" readonly="">
 </div>
 <button type="button" class="hbtn sq" aria-label="Plygu'r llywio"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-3"></use></svg></button>
 </div>
 <nav class="side-list" aria-label="Pob map trywydd">
 <div>
 <ul>
-<li><a href="#d2c3d-all" class="nv"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-4"></use></svg><span>Pob map trywydd</span></a></li>
+<li><a href="#d2c4d-all" class="nv"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-4"></use></svg><span>Pob map trywydd</span></a></li>
 </ul>
-<ul class="nv-pending-ul"><li><a href="#d2c3d-pending" class="nv nv-pending"><span class="nv-count" aria-hidden="true">1</span><span>1 map trywydd â newidiadau heb eu cyhoeddi</span></a></li></ul>
+<ul class="nv-pending-ul"><li><a href="#d2c4d-pending" class="nv nv-pending"><span class="nv-count" aria-hidden="true">1</span><span>1 map trywydd â newidiadau heb eu cyhoeddi</span></a></li></ul>
 </div>
 <button type="button" class="nv-close-all"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-5"></use></svg><span>Cau pob un</span></button>
 <div class="nv-grp">
@@ -9598,7 +9978,7 @@
 
 <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
 </button>
-<ul><li><a href="#d2c3d-rm-appointment-booking" class="nv nv-rm"><span class="nv-bar sw-purple" aria-hidden="true"></span><span class="nv-rm-t"><span lang="en">Appointment booking</span></span></a></li><li><a href="#d2c3d-rm-nhs-wales-app" class="nv nv-rm"><span class="nv-bar sw-purple" aria-hidden="true"></span><span class="nv-rm-t"><span lang="en">NHS Wales App</span></span><span class="nv-dot" aria-hidden="true"></span></a></li><li><a href="#d2c3d-rm-patient-messaging" class="nv nv-rm"><span class="nv-bar sw-purple" aria-hidden="true"></span><span class="nv-rm-t"><span lang="en">Patient messaging</span></span></a></li></ul>
+<ul><li><a href="#d2c4d-rm-appointment-booking" class="nv nv-rm"><span class="nv-bar sw-purple" aria-hidden="true"></span><span class="nv-rm-t"><span lang="en">Appointment booking</span></span></a></li><li><a href="#d2c4d-rm-nhs-wales-app" class="nv nv-rm"><span class="nv-bar sw-purple" aria-hidden="true"></span><span class="nv-rm-t"><span lang="en">NHS Wales App</span></span><span class="nv-dot" aria-hidden="true"></span></a></li><li><a href="#d2c4d-rm-patient-messaging" class="nv nv-rm"><span class="nv-bar sw-purple" aria-hidden="true"></span><span class="nv-rm-t"><span lang="en">Patient messaging</span></span></a></li></ul>
 </div><div class="nv-grp">
 <button type="button" class="nv-fam" aria-expanded="false">
 <span>Data a Dadansoddeg</span>
@@ -9619,7 +9999,7 @@
 
 <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
 </button>
-<ul><li><a href="#d2c3d-rm-community-nursing-notes" class="nv nv-rm"><span class="nv-bar sw-red" aria-hidden="true"></span><span class="nv-rm-t"><span lang="en">Community nursing notes</span></span></a></li><li><a href="#d2c3d-rm-hospital-discharge-summaries" class="nv nv-rm"><span class="nv-bar sw-red" aria-hidden="true"></span><span class="nv-rm-t"><span lang="en">Hospital discharge summaries</span></span></a></li><li><a href="#d2c3d-rm-shared-care-record" class="nv nv-rm"><span class="nv-bar sw-red" aria-hidden="true"></span><span class="nv-rm-t"><span lang="en">Shared care record</span></span></a></li></ul>
+<ul><li><a href="#d2c4d-rm-community-nursing-notes" class="nv nv-rm"><span class="nv-bar sw-red" aria-hidden="true"></span><span class="nv-rm-t"><span lang="en">Community nursing notes</span></span></a></li><li><a href="#d2c4d-rm-hospital-discharge-summaries" class="nv nv-rm"><span class="nv-bar sw-red" aria-hidden="true"></span><span class="nv-rm-t"><span lang="en">Hospital discharge summaries</span></span></a></li><li><a href="#d2c4d-rm-shared-care-record" class="nv nv-rm"><span class="nv-bar sw-red" aria-hidden="true"></span><span class="nv-rm-t"><span lang="en">Shared care record</span></span></a></li></ul>
 </div><div class="nv-grp">
 <button type="button" class="nv-fam" aria-expanded="false">
 <span>Dim teulu cynnyrch</span>
@@ -9629,14 +10009,14 @@
 
 </div>
 <ul class="side-util">
-<li><a href="#d2c3d-families" class="nv"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-7"></use></svg><span>Teuluoedd, categorïau a sefydliadau</span></a></li>
-<li><a href="#d2c3d-members" class="nv"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-8"></use></svg><span>Aelodau</span></a></li>
+<li><a href="#d2c4d-families" class="nv"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-7"></use></svg><span>Teuluoedd, categorïau a sefydliadau</span></a></li>
+<li><a href="#d2c4d-members" class="nv"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-8"></use></svg><span>Aelodau</span></a></li>
 </ul>
 </nav>
 </aside>
 <div class="dkmain">
 <header class="hdr">
-<a href="#d2c3d-home" class="hdr-brand">
+<a href="#d2c4d-home" class="hdr-brand">
 <img alt="Iechyd a Gofal Digidol Cymru" class="hdr-logo" data-uxp-src="img-1">
 <span class="hdr-title">Golygydd Mapiau Trywydd</span>
 <span class="sr"> hafan</span>
@@ -9652,14 +10032,17 @@
 <button type="button" class="phase-x" aria-label="Cau'r neges"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-11"></use></svg></button>
 </div>
 <div class="pg"><div class="acc-wrap">
-<p><a href="#d2c3d-back" class="lnk back-lnk"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-19"></use></svg><span>Yn ôl i'r mapiau trywydd</span></a></p>
-<h1 id="d2c3d-h1">Cyfrif</h1>
+<p><a href="#d2c4d-back" class="lnk back-lnk"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-19"></use></svg><span>Yn ôl i'r mapiau trywydd</span></a></p>
+<h1 id="d2c4d-h1">Cyfrif</h1>
 <div class="acc-grid">
 <section class="card bar acc-card acc-span2" aria-label="Proffil a sefydliad">
 <h2>Carys Evans</h2>
 <div class="org-row">
 <div class="vstack g8">
+<div class="org-title-row">
 <p class="b org-title">Iechyd a Gofal Digidol Cymru</p>
+
+</div>
 <dl class="acc-dl">
 <dt class="xs b muted">Rôl</dt>
 <dd class="b">Arweinydd cynnyrch</dd>
@@ -9667,27 +10050,24 @@
 </dl>
 </div>
 <div class="org-rm-col">
-<h3 id="d2c3d-ar" class="acc-subh">Mapiau trywydd a neilltuwyd (3)</h3>
+<h3 id="d2c4d-ar" class="acc-subh">Mapiau trywydd a neilltuwyd (3)</h3>
 <ul class="acc-rm-links"><li class="acc-rm-li">
 <span class="acc-sw sw-purple" aria-hidden="true"></span>
-<a href="#d2c3d-r-nhs-wales-app" class="lnk"><span lang="en">NHS Wales App</span></a>
-
+<a href="#d2c4d-r-nhs-wales-app" class="lnk"><span lang="en">NHS Wales App</span></a>
 </li><li class="acc-rm-li">
 <span class="acc-sw sw-purple" aria-hidden="true"></span>
-<a href="#d2c3d-r-patient-messaging" class="lnk"><span lang="en">Patient messaging</span></a>
-<span class="bdg plain bdg-tight"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-16"></use></svg><span>Heb ei gyhoeddi</span></span>
+<a href="#d2c4d-r-patient-messaging" class="lnk"><span lang="en">Patient messaging</span></a>
 </li><li class="acc-rm-li">
 <span class="acc-sw sw-red" aria-hidden="true"></span>
-<a href="#d2c3d-r-shared-care-record" class="lnk"><span lang="en">Shared care record</span></a>
-
+<a href="#d2c4d-r-shared-care-record" class="lnk"><span lang="en">Shared care record</span></a>
 </li></ul>
 
 <p class="xs muted">Agorwch fap trywydd a dewiswch Rheoli arweinwyr i ychwanegu cyd-arweinydd neu ddad-neilltuo eich hun, neu gofynnwch i weinyddwr newid eich neilltuadau.</p>
 </div>
 </div>
 </section>
-<section class="card bar acc-card" aria-labelledby="d2c3d-sim">
-<h2 id="d2c3d-sim">Ffyrdd o fewngofnodi</h2>
+<section class="card bar acc-card" aria-labelledby="d2c4d-sim">
+<h2 id="d2c4d-sim">Ffyrdd o fewngofnodi</h2>
 <ul class="acc-ul">
 <li class="vstack g2">
 <span class="b">Google</span>
@@ -9696,8 +10076,8 @@
 </li>
 </ul>
 </section>
-<section class="card bar acc-card" aria-labelledby="d2c3d-ses">
-<h2 id="d2c3d-ses">Sesiynau</h2>
+<section class="card bar acc-card" aria-labelledby="d2c4d-ses">
+<h2 id="d2c4d-ses">Sesiynau</h2>
 <p>Mae sesiynau'n dod i ben ar ôl 60 munud heb weithgarwch, neu 10 awr ar ôl i chi fewngofnodi.</p>
 <p>Mae allgofnodi ym mhobman yn dod â'ch sesiynau i ben ar bob porwr a dyfais.</p>
 <div class="acc-ses-acts">
@@ -9711,12 +10091,12 @@
 </div>
 </div>
 <div class="col">
-<div class="lbl" data-frame-id="2C3M"><code class="fid">2C3M</code> <b>Phone 375px</b> Welsh 375px check — Cyfrif &amp; Mapiau trywydd a neilltuwyd</div>
+<div class="lbl" data-frame-id="2C4M"><code class="fid">2C4M</code> <b>Phone 375px</b> Welsh 375px check — Cyfrif &amp; Mapiau trywydd a neilltuwyd</div>
 <div class="ph">
 <header class="hdr">
 <div class="hdr-start">
 <button type="button" class="hbtn sq" aria-label="Dewislen"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-17"></use></svg></button>
-<a href="#d2c3m-home" class="hdr-brand">
+<a href="#d2c4m-home" class="hdr-brand">
 <img alt="Iechyd a Gofal Digidol Cymru" class="hdr-knot" data-uxp-src="img-2">
 <span class="hdr-title">Mapiau Trywydd</span>
 <span class="sr"> hafan</span>
@@ -9733,14 +10113,17 @@
 <button type="button" class="phase-x" aria-label="Cau'r neges"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-11"></use></svg></button>
 </div>
 <div class="pg"><div class="acc-wrap">
-<p><a href="#d2c3m-back" class="lnk back-lnk"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-19"></use></svg><span>Yn ôl i'r mapiau trywydd</span></a></p>
-<h1 id="d2c3m-h1">Cyfrif</h1>
+<p><a href="#d2c4m-back" class="lnk back-lnk"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-19"></use></svg><span>Yn ôl i'r mapiau trywydd</span></a></p>
+<h1 id="d2c4m-h1">Cyfrif</h1>
 <div class="acc-grid">
 <section class="card bar acc-card acc-span2" aria-label="Proffil a sefydliad">
 <h2>Carys Evans</h2>
 <div class="org-row">
 <div class="vstack g8">
+<div class="org-title-row">
 <p class="b org-title">Iechyd a Gofal Digidol Cymru</p>
+
+</div>
 <dl class="acc-dl">
 <dt class="xs b muted">Rôl</dt>
 <dd class="b">Arweinydd cynnyrch</dd>
@@ -9748,27 +10131,24 @@
 </dl>
 </div>
 <div class="org-rm-col">
-<h3 id="d2c3m-ar" class="acc-subh">Mapiau trywydd a neilltuwyd (3)</h3>
+<h3 id="d2c4m-ar" class="acc-subh">Mapiau trywydd a neilltuwyd (3)</h3>
 <ul class="acc-rm-links"><li class="acc-rm-li">
 <span class="acc-sw sw-purple" aria-hidden="true"></span>
-<a href="#d2c3m-r-nhs-wales-app" class="lnk"><span lang="en">NHS Wales App</span></a>
-
+<a href="#d2c4m-r-nhs-wales-app" class="lnk"><span lang="en">NHS Wales App</span></a>
 </li><li class="acc-rm-li">
 <span class="acc-sw sw-purple" aria-hidden="true"></span>
-<a href="#d2c3m-r-patient-messaging" class="lnk"><span lang="en">Patient messaging</span></a>
-<span class="bdg plain bdg-tight"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#uxp-svg-16"></use></svg><span>Heb ei gyhoeddi</span></span>
+<a href="#d2c4m-r-patient-messaging" class="lnk"><span lang="en">Patient messaging</span></a>
 </li><li class="acc-rm-li">
 <span class="acc-sw sw-red" aria-hidden="true"></span>
-<a href="#d2c3m-r-shared-care-record" class="lnk"><span lang="en">Shared care record</span></a>
-
+<a href="#d2c4m-r-shared-care-record" class="lnk"><span lang="en">Shared care record</span></a>
 </li></ul>
 
 <p class="xs muted">Agorwch fap trywydd a dewiswch Rheoli arweinwyr i ychwanegu cyd-arweinydd neu ddad-neilltuo eich hun, neu gofynnwch i weinyddwr newid eich neilltuadau.</p>
 </div>
 </div>
 </section>
-<section class="card bar acc-card" aria-labelledby="d2c3m-sim">
-<h2 id="d2c3m-sim">Ffyrdd o fewngofnodi</h2>
+<section class="card bar acc-card" aria-labelledby="d2c4m-sim">
+<h2 id="d2c4m-sim">Ffyrdd o fewngofnodi</h2>
 <ul class="acc-ul">
 <li class="vstack g2">
 <span class="b">Google</span>
@@ -9777,8 +10157,8 @@
 </li>
 </ul>
 </section>
-<section class="card bar acc-card" aria-labelledby="d2c3m-ses">
-<h2 id="d2c3m-ses">Sesiynau</h2>
+<section class="card bar acc-card" aria-labelledby="d2c4m-ses">
+<h2 id="d2c4m-ses">Sesiynau</h2>
 <p>Mae sesiynau'n dod i ben ar ôl 60 munud heb weithgarwch, neu 10 awr ar ôl i chi fewngofnodi.</p>
 <p>Mae allgofnodi ym mhobman yn dod â'ch sesiynau i ben ar bob porwr a dyfais.</p>
 <div class="acc-ses-acts">

@@ -3,6 +3,7 @@ import { expect, it, vi } from "vitest"
 
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
+import { assignmentKeysFor } from "@/features/assignments/assignment-queries"
 import { createTestAssignmentsRepository } from "@/features/assignments/testing/test-assignments"
 import { roadmapKeysFor } from "@/features/roadmaps/hooks/roadmap-queries"
 import { createInMemoryRoadmapRepository } from "@/features/roadmaps/testing/in-memory-roadmap-repository"
@@ -89,4 +90,58 @@ it("loads, never showing a cell as not known, until the roadmaps read again sett
     expect(result.current.of(NIA)).toMatchObject({ kind: "roadmaps" })
   })
   expect(new Set(shown)).toEqual(new Set(["loading", "roadmaps"]))
+})
+
+it("checks the session once for each answer when it claims assignments:manage but the API lists no one to assign (STY-169 D10)", async () => {
+  const { repository: assignments, listAssignments } =
+    createTestAssignmentsRepository([
+      { assignments: [], assignableMembers: null },
+    ])
+  const { result, authClient, queryClient } = renderHookWithProviders(
+    () => useMemberRoadmaps("dhcw"),
+    {
+      scope: () => "dhcw",
+      authMode: "api",
+      authState: connectedWith(["members:manage", "assignments:manage"]),
+      repository: createInMemoryRoadmapRepository([APP]),
+      assignmentsRepositoryFor: () => assignments,
+    },
+  )
+  if (authClient.mode !== "api") throw new Error("Expected API mode")
+
+  await waitFor(() => {
+    expect(authClient.refreshSession).toHaveBeenCalledOnce()
+  })
+  expect(result.current.managesAssignments).toBe(false)
+
+  await queryClient.refetchQueries({ queryKey: assignmentKeysFor("dhcw") })
+  await waitFor(() => {
+    expect(listAssignments).toHaveBeenCalledTimes(2)
+  })
+  await waitFor(() => {
+    expect(authClient.refreshSession).toHaveBeenCalledTimes(2)
+  })
+})
+
+it("lets a session with assignments:manage manage them once the API lists who may be assigned", async () => {
+  const { repository: assignments } = createTestAssignmentsRepository([
+    { assignments: [], assignableMembers: [] },
+  ])
+  const { result, authClient } = renderHookWithProviders(
+    () => useMemberRoadmaps("dhcw"),
+    {
+      scope: () => "dhcw",
+      authMode: "api",
+      authState: connectedWith(["members:manage", "assignments:manage"]),
+      repository: createInMemoryRoadmapRepository([APP]),
+      assignmentsRepositoryFor: () => assignments,
+    },
+  )
+  if (authClient.mode !== "api") throw new Error("Expected API mode")
+
+  await waitFor(() => {
+    expect(result.current.assignments).toBeDefined()
+  })
+  expect(result.current.managesAssignments).toBe(true)
+  expect(authClient.refreshSession).not.toHaveBeenCalled()
 })

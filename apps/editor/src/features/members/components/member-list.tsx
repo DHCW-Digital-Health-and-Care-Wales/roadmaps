@@ -38,6 +38,11 @@ export interface MemberListProps {
    * has no assignments to read, no such column or line.
    */
   assignedRoadmaps?: ((member: Member) => AssignedRoadmaps) | undefined
+  /**
+   * The person may assign roadmaps and the tenant has some, so a member who leads none
+   * yet stands out for them to act on (STY-169 D8, `1B1`).
+   */
+  assigns?: boolean
 }
 
 /** A member's assigned roadmaps as a row or card shows them, and whether all show. */
@@ -45,10 +50,15 @@ interface RoadmapsShown {
   readonly of: (member: Member) => AssignedRoadmaps
   readonly expanded: (member: Member) => boolean
   readonly toggle: (member: Member) => void
+  /** The member leads none yet, for the person to act on. */
+  readonly cue: (member: Member) => boolean
 }
 
+/** A row or card's mark for a member who leads no roadmap yet (`1B1`). */
+const cueClasses = "border-l-4 border-l-status-info-border"
+
 /** The parts of a row or card, with the roadmaps shown in place of how to read them. */
-type MemberRowsProps = Omit<MemberListProps, "assignedRoadmaps"> & {
+type MemberRowsProps = Omit<MemberListProps, "assignedRoadmaps" | "assigns"> & {
   roadmaps: RoadmapsShown | undefined
 }
 
@@ -68,6 +78,7 @@ export function MemberList({
   onManage,
   busy = false,
   assignedRoadmaps,
+  assigns = false,
 }: MemberListProps) {
   const wide = useMediaQuery(TABLET_WIDTH)
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
@@ -81,6 +92,7 @@ export function MemberList({
         return after
       })
     },
+    cue: (member) => assigns && assignedRoadmaps(member).kind === "notLeading",
   }
   const manage = manages ? onManage : undefined
   // The one privacy gate: below it, a member's `management` is shown wherever present.
@@ -195,7 +207,11 @@ function MemberTable({
           <tr key={member.personId}>
             <th
               scope="row"
-              className={cn(cellClasses, "text-start font-normal")}
+              className={cn(
+                cellClasses,
+                "text-start font-normal",
+                roadmaps?.cue(member) && cueClasses,
+              )}
             >
               <MemberName member={member} you={member.personId === personId} />
               {member.management && (
@@ -242,7 +258,10 @@ function MemberCards({
       {members.map((member) => (
         <li
           key={member.personId}
-          className="flex flex-col gap-2 border bg-card p-4 text-card-foreground"
+          className={cn(
+            "flex flex-col gap-2 border bg-card p-4 text-card-foreground",
+            roadmaps?.cue(member) && cueClasses,
+          )}
         >
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <MemberName member={member} you={member.personId === personId} />
@@ -284,6 +303,7 @@ function MemberRoadmapsCell({
   return (
     <AssignedRoadmapsCell
       assigned={roadmaps.of(member)}
+      cue={roadmaps.cue(member)}
       name={member.displayName}
       expanded={roadmaps.expanded(member)}
       onToggle={() => {

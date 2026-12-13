@@ -1,10 +1,14 @@
-import type { UseQueryResult } from "@tanstack/react-query"
+import { useQueryClient, type UseQueryResult } from "@tanstack/react-query"
 import { useEffect, useRef, useState } from "react"
 
 import type { TenantMembership } from "@/domain/auth/api-session"
 import type { Invitation, MemberRole } from "@/domain/members/invitation"
 import type { Member } from "@/domain/members/member"
+import { assignmentKeysFor } from "@/features/assignments/assignment-queries"
+import { JOIN_READ } from "@/features/roadmaps/hooks/roadmap-queries"
 
+import { useMembersKeys } from "../members-queries"
+import type { MemberRoadmaps } from "../use-member-roadmaps"
 import {
   useMemberWrite,
   type MemberChange,
@@ -22,6 +26,8 @@ interface Options {
   tenant: TenantMembership
   members: readonly Member[] | undefined
   roles: UseQueryResult<MemberRole[]> | undefined
+  /** The tenant's assignments and roadmaps, for `Manage member`'s checklist. */
+  access: MemberRoadmaps
   /** The session and the API agree the person may manage members. */
   allowed: boolean
   /** The session is live: an expired one hides emails (STY-178). */
@@ -40,22 +46,32 @@ type Open =
  * questions before removing a member or revoking an invitation, the 1C2 question when
  * another Admin's change got there first, and the outcome notice, which outlives a loss
  * of permission so a self-demotion still says what happened. Focus returns to the notice
- * once a change settles, or to the control that opened a panel.
+ * once a change settles, or to the control that opened a panel, which a saved `Manage
+ * member` keeps while it lasts (STY-169 D7). Opening `Manage member` reads the members
+ * and assignments again, joining a read under way, so it starts from fresh (D10).
  */
 export function useMemberChanges({
   tenant,
   members,
   roles,
+  access,
   allowed,
   connected,
   personId,
 }: Options) {
   const write = useMemberWrite(tenant, allowed)
+  const client = useQueryClient()
+  const keys = useMembersKeys(tenant.tenantSlug)
   const [open, setOpen] = useState<Open | null>(null)
   const openerRef = useRef<HTMLElement | null>(null)
   const noticeRef = useRef<HTMLDivElement>(null)
-  /** A change settled, so focus goes to its notice rather than back to its opener. */
-  const settledRef = useRef(false)
+  /**
+   * A change settled, so focus goes to its notice, or, for a saved panel, back to its
+   * opener while it is there.
+   */
+  const settledRef = useRef<"notice" | "opener" | null>(null)
+  const keepsOpener = () =>
+    settledRef.current === "opener" && openerRef.current?.isConnected === true
   /** Counts the panels and questions opened, so a late answer leaves a newer one alone. */
   const openedRef = useRef(0)
   /** The notice focus last moved to: one shown again on reconnect doesn't take it. */
@@ -66,7 +82,7 @@ export function useMemberChanges({
     if (!settledRef.current || open || !write.notice) return
     if (write.notice === focusedRef.current) return
     focusedRef.current = write.notice
-    noticeRef.current?.focus()
+    if (!keepsOpener()) noticeRef.current?.focus()
   }, [write.notice, open])
   // Losing permission closes what is open; an expired session closes a question
   // naming an invitee's email, as it hides the invitation list.
@@ -79,7 +95,10 @@ export function useMemberChanges({
       if (opened !== openedRef.current) return
       if (result.problem === "lastAdmin") setOpen({ kind: "lastAdmin" })
       else if (!result.problem) {
-        settledRef.current = true
+        settledRef.current =
+          change.kind === "access" && result.notice?.kind !== "memberGone"
+            ? "opener"
+            : "notice"
         setOpen(null)
       }
     })
@@ -91,14 +110,20 @@ export function useMemberChanges({
   }
   /** Where a closing panel or question sends focus; a settled change's notice takes it. */
   function returnFocus(): HTMLElement | boolean {
+    if (keepsOpener()) return openerRef.current ?? false
     if (settledRef.current) return false
     return openerRef.current?.isConnected ? openerRef.current : true
   }
   function opening(opener: HTMLElement) {
     write.reset()
     openedRef.current += 1
-    settledRef.current = false
+    settledRef.current = null
     openerRef.current = opener
+  }
+  /** Reads the members and assignments again as `Manage member` opens (D10). */
+  function readAgain() {
+    for (const queryKey of [keys.list(), assignmentKeysFor(tenant.tenantSlug)])
+      void client.refetchQueries({ queryKey, type: "active" }, JOIN_READ)
   }
 
   const notice = write.notice && (
@@ -133,6 +158,7 @@ export function useMemberChanges({
     manage: (member: Member, opener: HTMLElement) => {
       if (busy) return
       opening(opener)
+      readAgain()
       setOpen({ kind: "manage", member })
     },
     revoke: (invitation: Invitation, opener: HTMLElement) => {
@@ -153,12 +179,13 @@ export function useMemberChanges({
             member={current(open.member)}
             members={members}
             roles={roles}
+            access={access}
             self={open.member.personId === personId}
             connected={connected}
             busy={busy}
             problem={write.problem}
-            onSave={(role, from) => {
-              submit({ kind: "role", member: current(open.member), role, from })
+            onSave={(save) => {
+              submit({ kind: "access", member: current(open.member), ...save })
             }}
             onEdit={() => {
               if (write.problem) write.reset()

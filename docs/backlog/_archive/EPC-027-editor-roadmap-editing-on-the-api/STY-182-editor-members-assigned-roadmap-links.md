@@ -47,7 +47,7 @@ session recovery, DHCW tokens, complete English and Welsh copy and zero axe viol
 ## Decisions
 
 - **D1** (owner, 2026-12-12, sizing split): Takes S1 verbatim from
-  [STY-169](../../EPC-027-editor-roadmap-editing-on-the-api/STY-169-editor-members-page-roadmap-assignments.md#decisions). Its D2–D5, D8
+  [STY-169](STY-169-editor-members-page-roadmap-assignments.md#decisions). Its D2–D5, D8
   and D11–D12 govern this scope.
 
 ## Delivery

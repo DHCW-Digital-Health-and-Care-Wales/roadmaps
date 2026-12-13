@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
 import { textLinkClasses } from "@/components/layout/text-link-classes"
+import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ContentText } from "@/features/roadmaps/components/content-text"
 import { useWorkspaceLinks } from "@/features/roadmaps/navigation/workspace-links"
@@ -14,6 +15,8 @@ const SHOWN = 3
 
 export interface AssignedRoadmapsCellProps {
   assigned: AssignedRoadmaps
+  /** A member who leads none yet stands out, for a person who may assign them (D8). */
+  cue?: boolean
   /** The member's name, which names the `Show all` toggle for assistive technology. */
   name: string
   /** All their roadmaps show, past the first three. */
@@ -24,10 +27,11 @@ export interface AssignedRoadmapsCellProps {
 /**
  * The roadmaps a member leads, as links to each roadmap's page in title order, the first
  * three until `Show all`; or, in muted words, why there are none to list (STY-169 D8,
- * 1B1, 1B3, 1B7). Passive only: nothing here assigns.
+ * 1B1, 1B3, 1B7), as a tag to act on when `cue`. Passive only: nothing here assigns.
  */
 export function AssignedRoadmapsCell({
   assigned,
+  cue = false,
   name,
   expanded,
   onToggle,
@@ -96,6 +100,16 @@ export function AssignedRoadmapsCell({
         </div>
       )
     }
+    case "notLeading":
+      return cue ? (
+        <Badge variant="warning">
+          {t("members.assignedRoadmaps.notLeading")}
+        </Badge>
+      ) : (
+        <span className="text-muted-foreground">
+          {t("members.assignedRoadmaps.notLeading")}
+        </span>
+      )
     default:
       return (
         <span className="text-muted-foreground">

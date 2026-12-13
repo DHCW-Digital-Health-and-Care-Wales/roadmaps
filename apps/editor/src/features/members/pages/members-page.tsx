@@ -65,6 +65,7 @@ function MemberDirectory({ tenant }: { tenant: TenantMembership }) {
     tenant,
     members: members.data,
     roles: lists.roles,
+    access: roadmaps,
     allowed,
     connected,
     personId: session?.personId,
@@ -122,6 +123,12 @@ function MemberDirectory({ tenant }: { tenant: TenantMembership }) {
             onManage={changes.manage}
             busy={changes.busy}
             assignedRoadmaps={roadmaps.available ? roadmaps.of : undefined}
+            assigns={
+              manages &&
+              !lists.refused &&
+              roadmaps.managesAssignments &&
+              (roadmaps.roadmaps?.length ?? 0) > 0
+            }
           />
         </>
       )

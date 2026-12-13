@@ -320,7 +320,7 @@ invitation…"`) while `POST /api/v1/invitations/lookup` runs, and `ProviderButt
 - [STY-112: Editor invitation acceptance and redemption flow](../backlog/_archive/EPC-025-tenant-members-and-invitations/STY-112-editor-invitation-acceptance-and-redemption-flow.md)
 - [STY-110: Invitation create, list, revoke, lookup and OIDC redemption API](../backlog/_archive/EPC-025-tenant-members-and-invitations/STY-110-invitation-create-list-revoke-lookup-and-oidc-redemption-api.md)
 - [EPC-025: Tenant members and invitations](../backlog/EPC-025-tenant-members-and-invitations/README.md)
-- [Tenant user management slice](../backlog/slices/tenant-user-management.md)
+- [Tenant user management slice](../backlog/_archive/slices/tenant-user-management.md)
 - [API-mode sign-in and Account UX analysis](api-sign-in-and-account-ux-analysis.md)
 - [Identity threat model](identity-threat-model.md)
 - [ADR-004: TanStack Router with hash history](../adr/ADR-004-tanstack-router-hash-history.md)

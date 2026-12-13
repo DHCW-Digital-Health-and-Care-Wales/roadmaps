@@ -250,7 +250,7 @@ for (const theme of THEMES) {
     await other.getByRole("radio", { name: /^Viewer/ }).check()
     await expect(
       other.getByText(
-        "Carys Evans will be unassigned from their roadmaps straight away.",
+        "Carys Evans's 2 active roadmap assignments will be removed straight away.",
       ),
     ).toBeVisible()
     await expectNoAxeViolations(page, theme)
@@ -278,11 +278,66 @@ for (const theme of THEMES) {
   })
 }
 
-test("the Welsh Manage panel, its warnings and the Remove question reflow at 375px", async ({
+// Assigning roadmaps from the Manage panel (STY-169): its checklist, the filter a tenant
+// with eight or more roadmaps gets, and the Unassign question, which FakeApi opens and
+// leaves; the writes' round trips run in `full-stack/members-assignments.spec.ts`.
+for (const theme of THEMES) {
+  test(`the Manage panel's roadmap checklist, its filter and the Unassign question pass axe in ${theme}`, async ({
+    page,
+    api,
+  }) => {
+    api.signIn(BETHAN)
+    api.moreRoadmaps(8)
+    await useTheme(page, theme)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto("./#/dhcw/members")
+    const carys = page
+      .getByRole("main")
+      .getByRole("button", { name: "Manage Carys Evans" })
+    await carys.click()
+    const panel = page.getByRole("dialog", { name: "Carys Evans" })
+    const checklist = panel.getByRole("region", {
+      name: "Assigned roadmaps (10 selected)",
+    })
+    await expect(checklist.getByText("10 active roadmaps")).toBeVisible()
+    await expectNoAxeViolations(page, theme)
+
+    await checklist
+      .getByRole("searchbox", { name: "Filter roadmaps" })
+      .fill("Clinical service 1")
+    await expect(checklist.getByRole("status")).toHaveText(
+      "Showing 1 of 10 roadmaps",
+    )
+    await expectNoAxeViolations(page, theme)
+    await checklist.getByRole("searchbox").fill("Dental")
+    await expect(
+      checklist.getByText("No roadmaps match “Dental”"),
+    ).toBeVisible()
+    await expectNoAxeViolations(page, theme)
+    await checklist.getByRole("button", { name: "Clear filter" }).click()
+
+    await checklist
+      .getByRole("checkbox", { name: "National Data Resource" })
+      .uncheck()
+    const save = panel.getByRole("button", { name: "Save changes" })
+    await save.click()
+    const question = page.getByRole("alertdialog", {
+      name: "Unassign Carys Evans from National Data Resource?",
+    })
+    await expect(question.getByRole("button", { name: "Cancel" })).toBeFocused()
+    await expectNoAxeViolations(page, theme)
+    await escapeFrom(question)
+    await expect(save).toBeFocused()
+  })
+}
+
+test("the Welsh Manage panel, its roadmap checklist, its warnings and the Remove question reflow at 375px", async ({
   page,
   api,
 }) => {
   api.signIn(BETHAN)
+  // One unbroken word wider than the panel, as a compound product name can be.
+  api.moreRoadmaps(8, "NationalLaboratoryInformationManagementSystem")
   await useLanguage(page, "cy")
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto("./#/dhcw/members")
@@ -293,6 +348,18 @@ test("the Welsh Manage panel, its warnings and the Remove question reflow at 375
   expect(await scrollsSideways(page)).toBe(false)
   await manage.click()
   const panel = page.getByRole("dialog", { name: "Gareth Davies" })
+  const checklist = panel.getByRole("region", {
+    name: /^Mapiau trywydd a neilltuwyd/,
+  })
+  await checklist
+    .getByRole("searchbox", { name: "Hidlo mapiau trywydd" })
+    .fill("NationalLaboratory")
+  await expect(checklist.getByRole("status")).toHaveText(
+    "Yn dangos 8 o 10 map trywydd",
+  )
+  expect(await panel.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(
+    false,
+  )
   await panel.getByRole("radio").nth(1).check()
   await expect(panel.getByRole("list").last()).toBeVisible()
   expect(await panel.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(

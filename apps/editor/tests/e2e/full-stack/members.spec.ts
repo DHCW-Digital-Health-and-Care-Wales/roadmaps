@@ -76,9 +76,11 @@ test("an Admin copies a private link, the new Product lead joins and reads the d
   await manage.click()
   const managing = page.getByRole("dialog", { name })
   await managing.getByRole("radio", { name: /^Viewer/ }).check()
+  // They lead no roadmap yet, so no assignment is warned of (STY-169 D3).
   await expect(managing).toContainText(
-    `${name} will be unassigned from their roadmaps straight away.`,
+    "Any unpublished changes they have on roadmaps they can no longer edit can no longer be published.",
   )
+  await expect(managing).not.toContainText("roadmap assignment")
   await managing.getByRole("button", { name: "Save changes" }).click()
   await expect(directory.getByRole("status")).toHaveText(
     `${name} is now Viewer.`,

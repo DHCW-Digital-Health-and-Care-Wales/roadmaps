@@ -132,9 +132,13 @@ from the shape rather than from a blank line.
    fails until you do. The voice rules apply unchanged. Reuse the established
    terms: roadmap = _map trywydd_, spreadsheet = _taenlen_, connect = _cysylltu_
    (and see the existing strings for the rest).
-3. Plurals, in the editor: `foo_one`/`foo_other` in English (optional `foo_zero`);
-   Welsh needs all six of `foo_zero`, `foo_one`, `foo_two`, `foo_few`, `foo_many`,
-   `foo_other`. Call `t("foo", { count })` and format with `{{count, number}}`.
+3. Placeholders and plurals, in the editor: use `{{key}}` for plain values
+   (`{{n, number}}` for formatted numbers; `<Trans>` escapes `values`, so plain text
+   needs no component wrapper), `<tag />` for `<Trans>` element slots
+   (`<ContentText>`, icons), and `<strong>…</strong>` for inline emphasis via `<Trans>`.
+   Plurals take `foo_one`/`foo_other` in English (optional `foo_zero`) and all six of
+   `foo_zero`, `foo_one`, `foo_two`, `foo_few`, `foo_many`, `foo_other` in Welsh; call
+   `t("foo", { count })` and format with `{{count, number}}`.
    The public site writes them its own way (_The public site_).
    Welsh also mutates the noun after some numerals (_dau fap_, not _dau map_);
    `roadmaps.count_*` in `cy.ts` shows the pattern.

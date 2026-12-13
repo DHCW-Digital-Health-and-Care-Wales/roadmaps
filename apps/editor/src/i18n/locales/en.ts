@@ -12,6 +12,8 @@ import type { AppErrorKind, SourceWordedErrorKind } from "@/lib/errors"
 /**
  * English copy: the source of truth for every message key (ADR-008). Other catalogues
  * are typed against this shape. Keys are camelCase; plural keys carry CLDR suffixes.
+ * Use `{{key}}` for plain values (`{{n, number}}` for numbers), `<tag />` for `<Trans>`
+ * element slots, and `<strong>…</strong>` for inline emphasis via `<Trans>`.
  */
 export const en = {
   common: {
@@ -101,7 +103,7 @@ export const en = {
       unfold: "Open the navigation",
       /** The edge that sets the open navigation's width (STY-064): its name, and what it says it is. */
       resize: "Resize the navigation",
-      width: "{{width}} pixels wide",
+      width: "{{width, number}} pixels wide",
       /**
        * How many roadmaps have unpublished changes (STY-055): the navigation's count, the
        * list of them in the Disconnect question, and the menu button's name, which adds
@@ -916,18 +918,18 @@ export const en = {
       loadFailed: "Couldn't load the assigned leads",
       /**
        * In place of the leads, to a member who may not change the roadmap: who can help,
-       * as they may ask. `<names />` is the leads, or the one lead, by name.
+       * as they may ask. `names` is the leads, or the one lead, by name.
        */
       viewOnly: {
         none: "<strong>View only</strong> — no product leads are assigned yet. Ask an admin to assign a lead.",
         /** To a member who could lead it: they may ask its lead. */
         oneLead:
-          "<strong>View only</strong> — led by <names />. Ask <names /> or an admin if you need edit access.",
+          "<strong>View only</strong> — led by {{names}}. Ask {{names}} or an admin if you need edit access.",
         leads:
-          "<strong>View only</strong> — led by <names />. Ask an assigned lead or an admin if you need edit access.",
+          "<strong>View only</strong> — led by {{names}}. Ask an assigned lead or an admin if you need edit access.",
         /** To a member who may lead no roadmap: only an admin can give access. */
         viewer:
-          "<strong>View only</strong> — led by <names />. Ask an admin if you need edit access.",
+          "<strong>View only</strong> — led by {{names}}. Ask an admin if you need edit access.",
       },
       /** Beside the leads, to a member who may manage them: opens the side panel (D4). */
       manage: "Manage leads",
@@ -1316,8 +1318,9 @@ export const en = {
         keys: "Press Enter for a new detail. To nest one, start it with a hyphen.",
         /** Names a detail's text, for assistive technology: its place and level (S24). */
         name: {
-          top: "Detail {{position}} of {{total}}, top level",
-          nested: "Detail {{position}} of {{total}}, nested under “{{parent}}”",
+          top: "Detail {{position, number}} of {{total, number}}, top level",
+          nested:
+            "Detail {{position, number}} of {{total, number}}, nested under “{{parent}}”",
         },
         /** Names the buttons under the list, which act on the detail being written. */
         selected: "The detail selected",

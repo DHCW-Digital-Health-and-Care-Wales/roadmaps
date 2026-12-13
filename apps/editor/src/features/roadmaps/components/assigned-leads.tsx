@@ -174,15 +174,10 @@ function ViewOnly({
   return (
     <Trans
       i18nKey={`roadmaps.assignedLeads.viewOnly.${key}`}
+      values={{ names }}
       components={{
         strong: <strong className="font-bold text-foreground" />,
-        // The names as text, never read as markup.
-        names: <Names text={names} />,
       }}
     />
   )
-}
-
-function Names({ text }: { text: string }) {
-  return text
 }

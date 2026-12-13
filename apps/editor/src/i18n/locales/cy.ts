@@ -83,7 +83,7 @@ export const cy = {
       fold: "Plygu'r llywio",
       unfold: "Agor y llywio",
       resize: "Newid lled y llywio",
-      width: "{{width}} picsel o led",
+      width: "{{width, number}} picsel o led",
       unpublished_zero: "Dim mapiau trywydd â newidiadau heb eu cyhoeddi",
       unpublished_one:
         "{{count, number}} map trywydd â newidiadau heb eu cyhoeddi",
@@ -910,11 +910,11 @@ export const cy = {
       viewOnly: {
         none: "<strong>Gweld yn unig</strong> — does dim arweinwyr cynnyrch wedi'u neilltuo eto. Gofynnwch i weinyddwr neilltuo arweinydd.",
         oneLead:
-          "<strong>Gweld yn unig</strong> — dan arweiniad <names />. Gofynnwch i <names /> neu weinyddwr os oes angen mynediad golygu arnoch chi.",
+          "<strong>Gweld yn unig</strong> — dan arweiniad {{names}}. Gofynnwch i {{names}} neu weinyddwr os oes angen mynediad golygu arnoch chi.",
         leads:
-          "<strong>Gweld yn unig</strong> — dan arweiniad <names />. Gofynnwch i arweinydd penodedig neu weinyddwr os oes angen mynediad golygu arnoch chi.",
+          "<strong>Gweld yn unig</strong> — dan arweiniad {{names}}. Gofynnwch i arweinydd penodedig neu weinyddwr os oes angen mynediad golygu arnoch chi.",
         viewer:
-          "<strong>Gweld yn unig</strong> — dan arweiniad <names />. Gofynnwch i weinyddwr os oes angen mynediad golygu arnoch chi.",
+          "<strong>Gweld yn unig</strong> — dan arweiniad {{names}}. Gofynnwch i weinyddwr os oes angen mynediad golygu arnoch chi.",
       },
       manage: "Rheoli arweinwyr",
       panel: {
@@ -1220,9 +1220,9 @@ export const cy = {
         hint: "Mae'r wefan gyhoeddus yn rhestru'r rhain o dan “Beth mae hyn yn ei gynnwys”.",
         keys: "Pwyswch Enter am fanylyn newydd. I nythu un, dechreuwch ef â chysylltnod.",
         name: {
-          top: "Manylyn {{position}} o {{total}}, lefel uchaf",
+          top: "Manylyn {{position, number}} o {{total, number}}, lefel uchaf",
           nested:
-            "Manylyn {{position}} o {{total}}, wedi'i nythu o dan “{{parent}}”",
+            "Manylyn {{position, number}} o {{total, number}}, wedi'i nythu o dan “{{parent}}”",
         },
         selected: "Y manylyn a ddewiswyd",
         actions: {

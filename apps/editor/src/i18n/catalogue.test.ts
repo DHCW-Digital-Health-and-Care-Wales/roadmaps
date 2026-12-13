@@ -1,30 +1,20 @@
 import { describe, expect, it } from "vitest"
 
 import { catalogueEntries } from "@/test/catalogue-entries"
+import {
+  catalogueShape,
+  parityMismatches,
+  parseMessage,
+} from "@/test/catalogue-syntax"
 
 import { supportedLanguages, type Language } from "./languages"
 import { cy } from "./locales/cy"
 import { en } from "./locales/en"
 
 const catalogues: Record<Language, object> = { en, cy }
-const pluralKey = /^(.+)_(zero|one|two|few|many|other)$/
-
-/** Keys with plural suffixes folded to their base, plus each base's categories. */
-function shape(catalogue: object) {
-  const keys = new Set<string>()
-  const plurals = new Map<string, Set<string>>()
-  for (const [key] of catalogueEntries(catalogue)) {
-    const match = pluralKey.exec(key)
-    const base = match?.[1] ?? key
-    keys.add(base)
-    if (match?.[2])
-      plurals.set(base, (plurals.get(base) ?? new Set()).add(match[2]))
-  }
-  return { keys, plurals }
-}
 
 describe("catalogues", () => {
-  const english = shape(en)
+  const english = catalogueShape(en)
 
   it.each(supportedLanguages)("%s has no empty values", (language) => {
     for (const [key, value] of catalogueEntries(catalogues[language])) {
@@ -33,16 +23,38 @@ describe("catalogues", () => {
   })
 
   it.each(supportedLanguages)("%s has the same keys as en", (language) => {
-    const { keys } = shape(catalogues[language])
+    const { keys } = catalogueShape(catalogues[language])
     expect([...keys].sort()).toEqual([...english.keys].sort())
   })
+
+  it.each(supportedLanguages)(
+    "%s has well-formed tags, placeholders and $t() nesting",
+    (language) => {
+      const { keys } = catalogueShape(catalogues[language])
+      const problems: string[] = []
+      for (const [key, value] of catalogueEntries(catalogues[language])) {
+        const { errors } = parseMessage(String(value), keys)
+        for (const error of errors) {
+          problems.push(`${key}: ${error}`)
+        }
+      }
+      expect(problems).toEqual([])
+    },
+  )
+
+  it.each(supportedLanguages.filter((language) => language !== "en"))(
+    "%s matches en tags, placeholders and $t() nesting",
+    (language) => {
+      expect(parityMismatches(catalogues[language], en)).toEqual([])
+    },
+  )
 
   it.each(supportedLanguages)(
     "%s has every plural form its language uses",
     (language) => {
       const required = new Intl.PluralRules(language).resolvedOptions()
         .pluralCategories
-      const { plurals } = shape(catalogues[language])
+      const { plurals } = catalogueShape(catalogues[language])
       expect([...plurals.keys()].sort()).toEqual(
         [...english.plurals.keys()].sort(),
       )

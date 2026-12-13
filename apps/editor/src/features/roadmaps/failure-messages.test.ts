@@ -39,6 +39,7 @@ const LOAD_SUBJECTS = Object.keys({
   families: true,
   members: true,
   assignments: true,
+  assignedRoadmaps: true,
 } satisfies Record<LoadSubject, true>) as LoadSubject[]
 
 describe("failure messages", () => {

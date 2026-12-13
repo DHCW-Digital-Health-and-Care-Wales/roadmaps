@@ -14,10 +14,15 @@ export type WriteSubject = "lists" | "publish" | "families" | "add" | "leads"
 
 /**
  * What couldn't be read: the roadmap list, one roadmap's items, the lists, the members,
- * or the assigned leads.
+ * the assigned leads, or the roadmaps assigned to the reader (on Account).
  */
 export type LoadSubject =
-  "roadmaps" | "items" | "families" | "members" | "assignments"
+  | "roadmaps"
+  | "items"
+  | "families"
+  | "members"
+  | "assignments"
+  | "assignedRoadmaps"
 
 const SOURCE_WORDED: ReadonlySet<AppErrorKind> = new Set(
   SOURCE_WORDED_ERROR_KINDS,

@@ -427,6 +427,25 @@ export const en = {
     } satisfies Record<IdentityProvider, string>,
     lastSignedIn: "Last signed in {{date}} at {{time}}",
     neverSignedIn: "Not used to sign in yet",
+    /**
+     * A Product Lead's roadmaps, beside their role (STY-197 S6, S7): links, and where to
+     * change who leads them (STY-170 D13, D24).
+     */
+    assignedRoadmaps: {
+      title: "Assigned roadmaps",
+      titleCount: "Assigned roadmaps ({{total, number}})",
+      /** With one or more: the leads are changed from a roadmap's More menu. */
+      hint: "To add a co-lead or unassign yourself, open a roadmap and choose Assigned leads from its More menu, or ask an admin.",
+      /** With none, to a member who may add a roadmap. */
+      noneHintAdd:
+        "Ask an admin or an assigned lead to add you to a roadmap, or add one from the roadmap list.",
+      /** With none, to any other member. */
+      noneHint: "Ask an admin or an assigned lead to add you to a roadmap.",
+      loadFailed: "Couldn't load the assigned roadmaps",
+      /** The `Show all` toggle's names: they say whose (WCAG 2.5.3). */
+      showAllNamed: "Show all {{total, number}} roadmaps assigned to you",
+      showFewerNamed: "Show fewer roadmaps assigned to you",
+    },
     sessions: "Sessions",
     sessionLimits:
       "Sessions end after 60 minutes without activity, or 10 hours after you sign in.",
@@ -569,10 +588,8 @@ export const en = {
         failed: "Not loaded",
         none: "No roadmaps",
       },
-      /** After the first three roadmaps: its name says whose (WCAG 2.5.3). */
-      showAll: "Show all {{total, number}}",
+      /** The `Show all` toggle's names: they say whose (WCAG 2.5.3). */
       showAllNamed: "Show all {{total, number}} roadmaps for {{name}}",
-      showFewer: "Show fewer",
       showFewerNamed: "Show fewer roadmaps for {{name}}",
       loadFailed: "Couldn't load the assigned roadmaps",
     },
@@ -916,6 +933,11 @@ export const en = {
           "Add a roadmap, or ask an assigned lead or an admin to add you to one.",
         showAll: "Show all roadmaps",
       },
+    },
+    /** A list of roadmap links past its first three (STY-170 D14). */
+    linkList: {
+      showAll: "Show all {{total, number}}",
+      showFewer: "Show fewer",
     },
     /** Under "Not published" in its page's notice, beside "Publish roadmap" (STY-065 S4). */
     notPublishedNote: "The public site doesn't show this roadmap.",

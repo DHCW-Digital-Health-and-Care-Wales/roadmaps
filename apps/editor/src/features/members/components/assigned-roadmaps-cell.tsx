@@ -1,19 +1,11 @@
-import { Link } from "@tanstack/react-router"
-import { ChevronDownIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
-import { textLinkClasses } from "@/components/layout/text-link-classes"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { ContentText } from "@/features/roadmaps/components/content-text"
+import { RoadmapLinkList } from "@/features/roadmaps/components/roadmap-link-list"
 import { useWorkspaceLinks } from "@/features/roadmaps/navigation/workspace-links"
-import { cn } from "@/lib/utils"
 
 import type { AssignedRoadmaps } from "../assigned-roadmaps"
-
-/** How many roadmaps show before `Show all` (1B3). */
-const SHOWN = 3
 
 export interface AssignedRoadmapsCellProps {
   assigned: AssignedRoadmaps
@@ -28,8 +20,9 @@ export interface AssignedRoadmapsCellProps {
 
 /**
  * The roadmaps a member leads, as links to each roadmap's page in title order, the first
- * three until `Show all`; or, in muted words, why there are none to list (STY-169 D8,
- * 1B1, 1B3, 1B7), as a tag to act on when `cue`. Passive only: nothing here assigns.
+ * three until `Show all` (`RoadmapLinkList`); or, in muted words, why there are none to
+ * list (STY-169 D8, 1B1, 1B3, 1B7), as a tag to act on when `cue`. Passive only: nothing
+ * here assigns.
  */
 export function AssignedRoadmapsCell({
   assigned,
@@ -59,55 +52,22 @@ export function AssignedRoadmapsCell({
           </span>
         </span>
       )
-    case "roadmaps": {
-      const { roadmaps } = assigned
-      const more = roadmaps.length > SHOWN
-      const shown = more && !expanded ? roadmaps.slice(0, SHOWN) : roadmaps
+    case "roadmaps":
       return (
-        // A title of one long word wraps rather than widen a phone card.
-        <div className="flex min-w-0 flex-col items-start gap-2.5 wrap-anywhere">
-          <ul className="flex flex-col gap-1.5">
-            {shown.map((roadmap) => (
-              <li key={roadmap.id}>
-                <Link
-                  {...links.roadmap(roadmap.id)}
-                  className={textLinkClasses}
-                >
-                  <ContentText value={roadmap.title} />
-                </Link>
-              </li>
-            ))}
-          </ul>
-          {more && (
-            <Button
-              type="button"
-              variant="subtle"
-              size="sm"
-              aria-label={
-                expanded
-                  ? t("members.assignedRoadmaps.showFewerNamed", { name })
-                  : t("members.assignedRoadmaps.showAllNamed", {
-                      total: roadmaps.length,
-                      name,
-                    })
-              }
-              onClick={onToggle}
-            >
-              {expanded
-                ? t("members.assignedRoadmaps.showFewer")
-                : t("members.assignedRoadmaps.showAll", {
-                    total: roadmaps.length,
-                  })}
-              <ChevronDownIcon
-                data-icon="inline-end"
-                aria-hidden="true"
-                className={cn("transition-transform", expanded && "rotate-180")}
-              />
-            </Button>
-          )}
-        </div>
+        <RoadmapLinkList
+          roadmaps={assigned.roadmaps}
+          linkTo={links.roadmap}
+          expanded={expanded}
+          onToggle={onToggle}
+          toggleNames={{
+            showAll: t("members.assignedRoadmaps.showAllNamed", {
+              total: assigned.roadmaps.length,
+              name,
+            }),
+            showFewer: t("members.assignedRoadmaps.showFewerNamed", { name }),
+          }}
+        />
       )
-    }
     case "notLeading":
       return cue ? (
         <Badge variant="warning">

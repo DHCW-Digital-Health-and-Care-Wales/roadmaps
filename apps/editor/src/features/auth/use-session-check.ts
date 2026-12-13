@@ -1,6 +1,16 @@
 import { use, useEffect } from "react"
 
+import { isAppError } from "@/lib/errors"
+
 import { AuthContext } from "./auth-context"
+
+/** Whether the API refused the latest read: the person's access may have changed. */
+export function refusedRead(error: Error | null) {
+  return (
+    isAppError(error) &&
+    (error.kind === "forbidden" || error.kind === "not-found")
+  )
+}
 
 /**
  * Checks the API session again while `due`, on each answer of the read that found it due,

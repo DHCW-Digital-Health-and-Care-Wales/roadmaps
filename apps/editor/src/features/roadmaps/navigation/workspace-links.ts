@@ -35,9 +35,10 @@ const sheetsLinks = {
 
 /**
  * A tenant's workspace's pages, under `/$tenantSlug` (STY-109 D3, D12), with its members,
- * which Sheets mode has none of (STY-113 D18).
+ * which Sheets mode has none of (STY-113 D18). A page naming a tenant other than its
+ * workspace's, as Account names each membership's (STY-170 D22), links through these.
  */
-function tenantLinks(tenantSlug: string) {
+export function tenantLinks(tenantSlug: string) {
   return {
     home: linkOptions({ to: "/$tenantSlug", params: { tenantSlug } }),
     families: linkOptions({

@@ -9,7 +9,7 @@ import {
   useRoadmapAssignments,
 } from "@/features/assignments/assignment-queries"
 import { useAuth } from "@/features/auth/use-auth"
-import { useSessionCheck } from "@/features/auth/use-session-check"
+import { refusedRead, useSessionCheck } from "@/features/auth/use-session-check"
 import { useTenantPermission } from "@/features/auth/use-tenant-permission"
 import { JOIN_READ } from "@/features/roadmaps/hooks/roadmap-queries"
 import { useRoadmaps } from "@/features/roadmaps/hooks/use-roadmaps"
@@ -23,7 +23,6 @@ import {
   namesUnlistedRoadmap,
   type AssignedRoadmaps,
 } from "./assigned-roadmaps"
-import { refusedRead } from "./use-member-directory"
 
 export interface MemberRoadmaps {
   /** Whether the tenant has assignments to read: API mode, in a tenant. */

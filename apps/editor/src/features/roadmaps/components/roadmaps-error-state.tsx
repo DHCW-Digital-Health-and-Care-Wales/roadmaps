@@ -53,12 +53,16 @@ export interface RoadmapsErrorStateProps {
   onRetry: () => void
   /** A refetch is in flight. */
   retrying: boolean
-  /** The panel title's heading level (a `panel`'s title is a heading; an `alert`'s is not). */
-  titleAs?: "h1" | "h2" | undefined
+  /**
+   * The panel title's element: a heading level, or `div` for a panel inside a section
+   * whose own heading is smaller than a heading's title would be (STY-170 D22). An
+   * `alert`'s title is never a heading.
+   */
+  titleAs?: "h1" | "h2" | "div" | undefined
   /**
    * What couldn't be read: the roadmap list (the default), one roadmap's items, the
-   * roadmaps with the family and category lists, a tenant's members, or a roadmap's
-   * assigned leads.
+   * roadmaps with the family and category lists, a tenant's members, a roadmap's
+   * assigned leads, or the reader's assigned roadmaps.
    */
   subject?: LoadSubject
 }
@@ -84,6 +88,11 @@ const titleKeys = {
   assignments: {
     panel: "roadmaps.assignedLeads.loadFailed",
     alert: "roadmaps.assignedLeads.loadFailed",
+  },
+  // On Account: a panel until roadmaps are read, then the list's own alert (STY-170 D21).
+  assignedRoadmaps: {
+    panel: "account.assignedRoadmaps.loadFailed",
+    alert: "roadmaps.refreshFailed",
   },
 } as const satisfies Record<LoadSubject, unknown>
 

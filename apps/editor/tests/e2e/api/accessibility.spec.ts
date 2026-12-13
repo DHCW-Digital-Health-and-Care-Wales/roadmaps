@@ -280,12 +280,38 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme)
     })
 
-    test("the account page", async ({ page, api }) => {
+    test("the account page, a Product Lead's assigned roadmaps all shown (STY-197)", async ({
+      page,
+      api,
+    }) => {
       api.signIn()
+      api.moreRoadmaps(3)
+      await page.goto("./#/account")
+      await page
+        .getByRole("main")
+        .getByRole("button", { name: "Show all 5 roadmaps assigned to you" })
+        .click()
+      await expect(
+        page
+          .getByRole("main")
+          .getByRole("link", { name: "Clinical service 3" }),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+    })
+
+    test("the account page, a Product Lead's assigned roadmaps not read (STY-197)", async ({
+      page,
+      api,
+    }) => {
+      api.signIn()
+      // A lost request, which the API can't produce on cue.
+      await page.route("**/api/v1/tenants/dhcw/roadmaps", (route) =>
+        route.abort(),
+      )
       await page.goto("./#/account")
       await expect(
-        page.getByRole("heading", { level: 1, name: "Account" }),
-      ).toBeVisible()
+        page.getByRole("main").getByText("Couldn't load the assigned roadmaps"),
+      ).toBeVisible({ timeout: 15_000 })
       await expectNoAxeViolations(page, theme)
     })
 

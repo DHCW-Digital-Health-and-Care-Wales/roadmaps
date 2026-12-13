@@ -67,6 +67,14 @@ describe("classify-changes.sh", () => {
       [".claude/settings.json", ".claude/hooks/session-start.sh"],
     ],
     [
+      "the agent scripts, their library and tests included",
+      [
+        "scripts/agent/preflight.sh",
+        "scripts/agent/lib/scratch.sh",
+        "scripts/agent/preflight.test.ts",
+      ],
+    ],
+    [
       "the root package's tests and their fixtures",
       ["build/ci-workflow.test.ts", "build/fixtures/a.json"],
     ],
@@ -169,6 +177,7 @@ describe("classify-changes.sh", () => {
     ["a directory whose name starts as build", ["build-tools/a.ts"]],
     ["a directory whose name starts as .agents", [".agents-old/a.ts"]],
     ["a directory whose name starts as .claude", [".claudex/a.ts"]],
+    ["a directory whose name starts as scripts/agent", ["scripts/agents/a.sh"]],
     ["one code file among documentation", ["docs/a.md", "eslint.config.ts"]],
   ])(
     "runs every app's jobs, the images' scan and the infrastructure's checks for %s",

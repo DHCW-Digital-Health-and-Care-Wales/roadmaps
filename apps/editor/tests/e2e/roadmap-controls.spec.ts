@@ -6,11 +6,7 @@ import {
   openEditItemDialog,
 } from "./fixtures/form-dialogs"
 import { withTabItems } from "./fixtures/fake-sheets"
-import {
-  confirmPublish,
-  publishOnce,
-  reconnectDialog,
-} from "./fixtures/dialogs"
+import { publishOnce, reconnectDialog } from "./fixtures/dialogs"
 import { escapeFrom } from "./fixtures/keyboard"
 import {
   animationsDone,
@@ -18,7 +14,7 @@ import {
   boxOf,
   scrollsSideways,
 } from "./fixtures/layout"
-import type { Language } from "./fixtures/look"
+import { focusColours, indicatorOf, type Language } from "./fixtures/look"
 import {
   focusClearOfBars,
   jumpFromMenu,
@@ -156,7 +152,50 @@ test("counts a change made far down the page at once, focus following the card c
   expect(await focusClearOfBars(page)).toBeNull()
 })
 
-test("shows a publish's outcome at the foot, where it was published from, focus on it (S4)", async ({
+/** Confirms the open publish dialog with Enter so the resulting notice shows `:focus-visible`. */
+async function confirmPublishWithKeyboard(page: Page, notice: Locator) {
+  const dialog = page.getByRole("alertdialog")
+  const confirm = dialog.getByRole("button", { name: "Publish changes" })
+  await confirm.focus()
+  await page.keyboard.press("Enter")
+  await expect(dialog).toBeHidden()
+  await expect(notice).toBeFocused()
+}
+
+/**
+ * Checks that `notice` shows DHCW's 3px yellow focus ring and that its outer outline
+ * edges sit within the clipping `[data-slot="pinned-notices"]` container. For a notice
+ * taller than the scroll region, pass `edge: "bottom"` after scrolling to its foot.
+ */
+async function expectNoticeOutlineUnclipped(
+  page: Page,
+  notice: Locator,
+  edge: "all" | "bottom" = "all",
+) {
+  expect(await indicatorOf(notice, await focusColours(page))).toBe("ring")
+  const region = page.locator('[data-slot="pinned-notices"]')
+  const [noticeBox, regionBox] = await boxesOf(notice, region)
+  const { reach, overflowY } = await notice.evaluate((element) => {
+    const style = getComputedStyle(element)
+    const container = element.closest("[data-slot=pinned-notices]")
+    return {
+      reach:
+        Number.parseFloat(style.outlineWidth) +
+        Number.parseFloat(style.outlineOffset),
+      overflowY: container ? getComputedStyle(container).overflowY : "",
+    }
+  })
+  expect(overflowY).toBe("auto")
+  expect(reach).toBeGreaterThanOrEqual(3)
+  expect(noticeBox.x - reach).toBeGreaterThanOrEqual(regionBox.x)
+  expect(noticeBox.right + reach).toBeLessThanOrEqual(regionBox.right)
+  if (edge === "all") {
+    expect(noticeBox.y - reach).toBeGreaterThanOrEqual(regionBox.y)
+  }
+  expect(noticeBox.bottom + reach).toBeLessThanOrEqual(regionBox.bottom)
+}
+
+test("shows a publish's outcome at the foot, where it was published from, focus on it (S4, DEF-070 S1)", async ({
   page,
   sheets,
 }) => {
@@ -168,13 +207,15 @@ test("shows a publish's outcome at the foot, where it was published from, focus 
   const before = await boxOf(later)
   const main = page.getByRole("main")
 
-  await main.getByRole("button", { name: "Publish changes" }).click()
-  await confirmPublish(page)
-
   const outcome = main
     .getByRole("status")
     .filter({ hasText: /^Changes published\./ })
+
+  await main.getByRole("button", { name: "Publish changes" }).click()
+  await confirmPublishWithKeyboard(page, outcome)
+
   await expect(outcome).toBeInViewport()
+  await expectNoticeOutlineUnclipped(page, outcome)
   await expect(main.getByText(/unpublished change/)).toHaveCount(0)
   // The page did not jump.
   expect((await boxOf(later)).y).toBe(before.y)
@@ -225,7 +266,7 @@ test("focuses the publish outcome notice even when confirmed before the dialog f
   ).toBeFocused()
 })
 
-test("stacks a failed publish's notice above the bar, which stays (S4, D14)", async ({
+test("stacks a failed publish's notice above the bar, which stays, keeping the focus outline whole (S4, D14, DEF-070 S1)", async ({
   page,
   sheets,
 }) => {
@@ -241,8 +282,9 @@ test("stacks a failed publish's notice above the bar, which stays (S4, D14)", as
     .filter({ hasText: "Couldn't publish your changes" })
 
   await main.getByRole("button", { name: "Publish changes" }).click()
-  await confirmPublish(page, failure)
+  await confirmPublishWithKeyboard(page, failure)
   await expect(failure).toBeInViewport()
+  await expectNoticeOutlineUnclipped(page, failure)
   await expect(main.getByText("1 unpublished change")).toBeInViewport()
   await expect(
     main.getByRole("button", { name: "Publish changes" }),
@@ -387,7 +429,7 @@ test("moves Publish roadmap into More once the row sticks, at every width, where
   ])
 })
 
-test("keeps the count, Publish and Discard in view under a notice too long for the room at the foot of a phone (D14)", async ({
+test("keeps the count, Publish and Discard in view under a notice too long for the room at the foot of a phone (D14, DEF-070 S1)", async ({
   page,
   sheets,
 }) => {
@@ -407,7 +449,7 @@ test("keeps the count, Publish and Discard in view under a notice too long for t
     .filter({ hasText: "Some changes couldn't be kept" })
 
   await main.getByRole("button", { name: "Publish changes" }).click()
-  await confirmPublish(page, notice)
+  await confirmPublishWithKeyboard(page, notice)
   await expect(notice.getByText(/^Someone else has removed/)).toHaveCount(6)
   for (const control of [
     main.getByText("1 unpublished change"),
@@ -416,13 +458,18 @@ test("keeps the count, Publish and Discard in view under a notice too long for t
   ]) {
     await expect(control).toBeInViewport({ ratio: 1 })
   }
-  // The notices scroll inside the foot, the bar below them.
+  // The notices scroll inside the foot, the bar below them, and scrolling to the foot
+  // reveals the bottom edge of the yellow focus outline.
   expect(
     await notice.evaluate((each) => {
       const region = each.closest("[data-slot=pinned-notices]")
-      return region !== null && region.scrollHeight > region.clientHeight
+      if (!region) return false
+      const overflows = region.scrollHeight > region.clientHeight
+      region.scrollTop = region.scrollHeight
+      return overflows
     }),
   ).toBe(true)
+  await expectNoticeOutlineUnclipped(page, notice, "bottom")
 })
 
 test("pins nothing on a screen too short to spare it, as at 400% zoom, with no sideways scroll (S6)", async ({

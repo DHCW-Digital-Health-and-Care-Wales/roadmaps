@@ -31,7 +31,7 @@ import { useRequestDisconnect } from "../disconnect-request"
 import { roleName, roleSummary } from "../role-name"
 import { useApiAuth } from "../use-api-auth"
 import { useAuth } from "../use-auth"
-import { useTenantPermission } from "../use-tenant-permission"
+import { useEditsAssignedOnly } from "../use-tenant-permission"
 import { LoadingPage } from "./loading-page"
 
 /**
@@ -146,16 +146,10 @@ function AccountCard({
 function Membership({ membership }: { membership: TenantMembership }) {
   const { t } = useTranslation()
   const summary = roleSummary(membership.role, t)
-  const edits = useTenantPermission(membership.tenantSlug, "roadmaps:edit")
-  const editsAny = useTenantPermission(
-    membership.tenantSlug,
-    "roadmaps:edit-any",
-  )
-  // To a member who may edit the roadmaps assigned to them but not every roadmap, a
-  // Product Lead (D6); one column to anyone else (D15).
-  const leadsAssigned = edits && !editsAny
+  // A Product Lead's roadmaps fill a second column (D6); anyone else's has one (D15).
+  const listsAssigned = useEditsAssignedOnly(membership.tenantSlug)
   return (
-    <div className={cn("grid gap-6", leadsAssigned && "md:grid-cols-2")}>
+    <div className={cn("grid gap-6", listsAssigned && "md:grid-cols-2")}>
       <div className="flex flex-col gap-3">
         <p>
           <ContentText value={membership.name} />
@@ -174,7 +168,7 @@ function Membership({ membership }: { membership: TenantMembership }) {
           )}
         </dl>
       </div>
-      {leadsAssigned && (
+      {listsAssigned && (
         <MembershipRoadmaps
           membership={membership}
           className="md:border-l md:pl-6"
@@ -231,7 +225,8 @@ function Sessions() {
       </h2>
       <p className="text-pretty">{t("account.sessionLimits")}</p>
       <p className="text-pretty">{t("account.signOutEverywhereHint")}</p>
-      <div className="flex flex-col gap-3 sm:flex-row">
+      {/* Wraps in a card half the page wide beside a wide navigation. */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
         <Button variant="secondary" onClick={signOut}>
           {t("auth.api.signOut")}
         </Button>

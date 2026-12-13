@@ -2,7 +2,7 @@ import { type ReactNode, use, useMemo, useState } from "react"
 
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
 import { useAuth } from "@/features/auth/use-auth"
-import { useTenantPermission } from "@/features/auth/use-tenant-permission"
+import { useEditsAssignedOnly } from "@/features/auth/use-tenant-permission"
 
 import { useRoadmaps } from "../hooks/use-roadmaps"
 import { RoadmapScopeContext } from "../roadmap-scope"
@@ -29,9 +29,7 @@ interface Chosen {
 export function RoadmapListViewProvider({ children }: { children: ReactNode }) {
   const tenantSlug = use(RoadmapScopeContext)
   const personId = heldApiSessionOf(useAuth().state)?.personId ?? null
-  const edits = useTenantPermission(tenantSlug, "roadmaps:edit")
-  const editsAny = useTenantPermission(tenantSlug, "roadmaps:edit-any")
-  const offered = edits && !editsAny
+  const offered = useEditsAssignedOnly(tenantSlug)
   const listed = useRoadmaps().data
   const [chosen, setChosen] = useState<Chosen | null>(null)
   if (

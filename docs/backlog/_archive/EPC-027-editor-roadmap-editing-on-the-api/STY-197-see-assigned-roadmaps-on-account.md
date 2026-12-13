@@ -122,13 +122,14 @@ Audited at `11ff330a`:
   read, its keys and its repository are that tenant's, and links through
   `tenantLinks(membership.tenantSlug)` (now exported from `workspace-links.ts`). Today
   that is the workspace's own cached read; with `EPC-030` each membership reads its own.
-  `Membership` on the Account page gates it on `roadmaps:edit` without
-  `roadmaps:edit-any` and gives the profile a second column only then (D15).
+  `Membership` on the Account page gates it on `useEditsAssignedOnly` (`roadmaps:edit`
+  without `roadmaps:edit-any`, now shared with the roadmap list's view switch) and gives
+  the profile a second column only then (D15).
 - **Load subject `assignedRoadmaps`** (D21): its panel is
   `account.assignedRoadmaps.loadFailed` ("Couldn't load the assigned roadmaps", the
   members' wording) and its alert `roadmaps.refreshFailed`, as the analysis settles.
-  The loading text reuses `roadmaps.loading` ("Loading roadmaps…") under the section's
-  heading.
+  The loading text reuses `roadmaps.loading` ("Loading roadmaps…") in a `status` under
+  the section's heading.
 - **`unauthenticated` needs no filter of its own** (S7): `useRoadmapsProblem` already
   drops a connected session's leftover 401, and an expired session renders
   `AccountExpired`, which holds no section; a separate filter was unreachable, so it was
@@ -143,6 +144,8 @@ Audited at `11ff330a`:
 - **The section is a heading and its content**, with no group or region role of its
   own: `<h3>` `Assigned roadmaps (n)` at the size of the `Role` label, without a count
   until the read lands.
+- **Sessions' buttons wrap** (`sm:flex-wrap`): Sessions is now half the page wide, and
+  beside the widest navigation at 1024px its two buttons no longer fit on one row.
 - **Account's aria snapshots are inline** in `tests/e2e/api/account.spec.ts`, as the
   roadmap list's are (`STY-196`).
 
@@ -156,6 +159,10 @@ Audited at `11ff330a`:
 - `MembershipRoadmaps` (`features/auth/components/membership-roadmaps.tsx`) takes the
   `membership` and an optional `className`; the caller decides who sees it.
 - `RoadmapsErrorState` accepts `titleAs="div"`; `LoadSubject` adds `assignedRoadmaps`.
+- `useEditsAssignedOnly(tenantSlug)` (`features/auth/use-tenant-permission.ts`) is the
+  one test for a Product Lead's role, for the list's switch and Account alike.
+- `renderInScope` (`apps/editor/src/test/render-with-providers.tsx`) renders a component
+  alone in the providers, a router and a scope of its own.
 - `tenantLinks(tenantSlug)` is exported for links into a tenant other than the
   workspace's.
 - `STY-170`'s combined S9 checks can extend `tests/e2e/api/account.spec.ts`.
@@ -170,10 +177,14 @@ Audited at `11ff330a`:
   tenant's links, the `roadmaps:create` hint, the `roadmaps:edit` and `roadmaps:edit-any`
   gates, the session check on a refused read, `titleAs="div"`, panel versus alert, the
   cap at three and the toggle's names (Members' too, in
-  `members-page-roadmaps.test.tsx`).
+  `members-page-roadmaps.test.tsx`), the loading `status`, and
+  `useEditsAssignedOnly`'s `roadmaps:edit-any` (`use-tenant-permission.test.tsx`).
+  `membership-roadmaps.test.tsx` renders a membership other than the workspace's: it
+  failed with the section's own `RoadmapScopeContext` removed (D22).
 - **S9 for these states**: `tests/e2e/api/account.spec.ts` holds the 1280px grid (the
   roadmaps beside the role, Sign-in methods beside Sessions under the full-width
-  profile), 320px in Welsh with unspaced titles and no sideways scroll collapsed or shown
+  profile), Sessions' buttons inside their card at 1024px beside the widest navigation
+  (red before they wrapped), 320px in Welsh with unspaced titles and no sideways scroll collapsed or shown
   all, the link focus on the links and the fill on the toggle, and aria snapshots of a
   Product Lead with five roadmaps, with none and an Admin.
   `tests/e2e/api/accessibility.spec.ts` runs axe in light and dark on the list shown all

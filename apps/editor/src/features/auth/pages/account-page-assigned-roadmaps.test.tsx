@@ -2,15 +2,13 @@ import { screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
-import type { ApiSession, TenantMembership } from "@/domain/auth/api-session"
-import {
-  apiConnected,
-  createTestApiSession,
-} from "@/domain/auth/testing/test-api-session"
+import type { ApiSession } from "@/domain/auth/api-session"
+import { apiConnected } from "@/domain/auth/testing/test-api-session"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { readAgain } from "@/features/roadmaps/testing/held-refresh"
 import { createInMemoryRoadmapRepository } from "@/features/roadmaps/testing/in-memory-roadmap-repository"
+import { sessionOf } from "@/features/roadmaps/testing/leads-page"
 import type { Language } from "@/i18n"
 import { AppError } from "@/lib/errors"
 import { DESKTOP_WIDTH } from "@/lib/use-media-query"
@@ -39,21 +37,7 @@ const readOnly = roadmaps.map((roadmap) => ({
 const HINT =
   "To add a co-lead or unassign yourself, open a roadmap and choose Assigned leads from its More menu, or ask an admin."
 
-function dhcwMembership(): TenantMembership {
-  const [dhcw] = createTestApiSession().memberships
-  if (!dhcw) throw new Error("No DHCW membership")
-  return dhcw
-}
-const membership = dhcwMembership()
-
-/** A session whose DHCW role holds `permissions`. */
-function sessionWith(permissions: TenantMembership["permissions"]): ApiSession {
-  return createTestApiSession({
-    memberships: [{ ...membership, permissions }],
-  })
-}
-
-const productLead = sessionWith([
+const productLead = sessionOf([
   "roadmaps:create",
   "roadmaps:edit",
   "roadmaps:publish",
@@ -185,7 +169,7 @@ describe("a Product Lead's assigned roadmaps on Account (S6)", () => {
 
   it("leaves adding a roadmap out of the hint to a member who may not add one", async () => {
     await renderAccount({
-      session: sessionWith(["roadmaps:edit"]),
+      session: sessionOf(["roadmaps:edit"]),
       listed: readOnly,
     })
 
@@ -209,7 +193,7 @@ describe("a Product Lead's assigned roadmaps on Account (S6)", () => {
       // The workspace's navigation lists the roadmaps from 1024px.
       matchMediaQueries(DESKTOP_WIDTH)
       await renderAccount({
-        session: sessionWith([...permissions]),
+        session: sessionOf([...permissions]),
       })
       // The workspace's navigation has listed the roadmaps the page would read.
       expect(
@@ -257,8 +241,8 @@ describe("the assigned roadmaps' read on Account (S7)", () => {
     })
 
     expect(await assignedHeading("Assigned roadmaps")).toBeInTheDocument()
-    expect(assignedSection().getByText("Loading roadmaps…")).toHaveClass(
-      "sr-only",
+    expect(assignedSection().getByRole("status")).toHaveTextContent(
+      "Loading roadmaps…",
     )
     expect(assignedSection().queryByText(HINT)).toBeNull()
   })

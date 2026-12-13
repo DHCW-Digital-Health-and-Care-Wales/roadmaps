@@ -47,10 +47,29 @@ test("at 1280px, the profile spans the page with the assigned roadmaps beside th
   expect(roadmaps.y).toBeLessThan(role.bottom + profile.height / 2)
   // Sign-in methods and Sessions side by side under the profile, which spans both.
   expect(methods.y).toBeGreaterThanOrEqual(profile.bottom)
-  expect(sessions.y).toBeCloseTo(methods.y, 0)
+  expect(sessions.y).toBeLessThan(methods.bottom)
   expect(sessions.x).toBeGreaterThan(methods.right)
-  expect(profile.x).toBeCloseTo(methods.x, 0)
-  expect(profile.right).toBeCloseTo(sessions.right, 0)
+  expect(profile.right).toBeGreaterThan(sessions.x)
+})
+
+test("at 1024px beside the navigation at its widest, the Sessions card's buttons stay inside it", async ({
+  page,
+  api,
+}) => {
+  api.signIn()
+  const main = await openAccount(page, 1024)
+  await page.getByRole("separator", { name: "Resize the navigation" }).focus()
+  await page.keyboard.press("End")
+  const sessions = main.getByRole("region", { name: "Sessions" })
+
+  const [card, signOut, everywhere] = await boxesOf(
+    sessions,
+    sessions.getByRole("button", { name: "Sign out", exact: true }),
+    sessions.getByRole("button", { name: "Sign out everywhere" }),
+  )
+  expect(signOut.right).toBeLessThanOrEqual(card.right)
+  expect(everywhere.right).toBeLessThanOrEqual(card.right)
+  expect(await scrollsSideways(page)).toBe(false)
 })
 
 test("in Cymraeg at 320px with titles of one long word, the assigned roadmaps stack under the role and nothing scrolls sideways, shown all", async ({

@@ -34,7 +34,10 @@ export function MembershipRoadmaps({
   const { tenantSlug } = membership
   return (
     <RoadmapScopeContext value={tenantSlug}>
-      <AssignedRoadmaps tenantSlug={tenantSlug} className={className} />
+      <MembershipRoadmapsSection
+        tenantSlug={tenantSlug}
+        className={className}
+      />
     </RoadmapScopeContext>
   )
 }
@@ -46,7 +49,7 @@ export function MembershipRoadmaps({
  * section's own heading and a failed refresh an alert above the roadmaps read before
  * (D21, D22). A refused read checks the session again (STY-113 D15).
  */
-function AssignedRoadmaps({
+function MembershipRoadmapsSection({
   tenantSlug,
   className,
 }: {
@@ -120,11 +123,11 @@ function AssignedRoadmaps({
         </>
       ) : (
         !problem && (
-          <>
+          <div role="status" className="flex w-full flex-col gap-2.5">
             <Skeleton aria-hidden="true" className="h-5 w-48 max-w-full" />
             <Skeleton aria-hidden="true" className="h-5 w-40 max-w-full" />
             <span className="sr-only">{t("roadmaps.loading")}</span>
-          </>
+          </div>
         )
       )}
     </div>

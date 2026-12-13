@@ -392,7 +392,7 @@ export const cy = {
       titleCount: "Mapiau trywydd a neilltuwyd ({{total, number}})",
       hint: "I ychwanegu cyd-arweinydd neu ddad-neilltuo eich hun, agorwch fap trywydd a dewiswch Arweinwyr penodedig o'i ddewislen Mwy, neu gofynnwch i weinyddwr.",
       noneHintAdd:
-        "Gofynnwch i weinyddwr neu arweinydd penodedig eich ychwanegu at fap trywydd, neu ychwanegwch un o'r rhestr mapiau trywydd.",
+        "Gofynnwch i weinyddwr neu arweinydd penodedig eich ychwanegu at fap trywydd, neu ychwanegwch fap trywydd o'r rhestr mapiau trywydd.",
       noneHint:
         "Gofynnwch i weinyddwr neu arweinydd penodedig eich ychwanegu at fap trywydd.",
       loadFailed: "Doedd dim modd llwytho'r mapiau trywydd a neilltuwyd",

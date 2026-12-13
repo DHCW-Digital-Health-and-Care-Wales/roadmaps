@@ -1,5 +1,7 @@
 import {
   createMemoryHistory,
+  createRootRoute,
+  createRouter,
   RouterProvider,
   type RouterHistory,
 } from "@tanstack/react-router"
@@ -213,5 +215,37 @@ export function renderHookWithProviders<Result>(
       </AppProviders>
     ),
   })
+  return { ...result, ...doubles }
+}
+
+export interface RenderInScopeOptions extends TestServicesOptions {
+  /** The tab's scope (`RoadmapScopeContext`) around `ui`. Defaults to none. */
+  scope?: string | null
+}
+
+/**
+ * Renders `ui` alone inside the real providers, with the test services, in a router of
+ * its own (so its links resolve) and the tab's scope `scope`: a component whose reads
+ * follow a scope of its own, apart from the page's. Resolves once it has rendered.
+ */
+export async function renderInScope(
+  ui: ReactNode,
+  { scope = null, ...options }: RenderInScopeOptions = {},
+): Promise<RenderResult & Omit<TestServices, "services">> {
+  const { services, ...doubles } = createTestServices(options)
+  const router = createRouter({
+    routeTree: createRootRoute({
+      component: () => (
+        <RoadmapScopeContext value={scope}>{ui}</RoadmapScopeContext>
+      ),
+    }),
+    history: createMemoryHistory({ initialEntries: ["/"] }),
+  })
+  await act(() => router.load())
+  const result = render(
+    <AppProviders services={services}>
+      <RouterProvider router={router} />
+    </AppProviders>,
+  )
   return { ...result, ...doubles }
 }

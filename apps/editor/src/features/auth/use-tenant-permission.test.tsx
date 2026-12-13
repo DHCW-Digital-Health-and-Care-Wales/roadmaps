@@ -5,10 +5,14 @@ import {
   apiConnected,
   createTestApiSession,
 } from "@/domain/auth/testing/test-api-session"
+import { sessionOf } from "@/features/roadmaps/testing/leads-page"
 import { connected } from "@/test/connected-state"
 import { renderHookWithProviders } from "@/test/render-with-providers"
 
-import { useTenantPermission } from "./use-tenant-permission"
+import {
+  useEditsAssignedOnly,
+  useTenantPermission,
+} from "./use-tenant-permission"
 
 const [dhcw] = createTestApiSession().memberships
 if (!dhcw) throw new Error("No DHCW membership")
@@ -63,4 +67,30 @@ describe("useTenantPermission (STY-129 S4)", () => {
       expect(result.current).toBe(expected)
     },
   )
+})
+
+describe("useEditsAssignedOnly (STY-170 D6, D19)", () => {
+  it.each<[string, AuthMode, AuthState, boolean]>([
+    ["Sheets mode, whose one role edits any", "sheets", connected, false],
+    [
+      "a Product Lead, who edits those assigned",
+      "api",
+      apiConnected(sessionOf(["roadmaps:edit"])),
+      true,
+    ],
+    [
+      "an Admin, who edits every roadmap",
+      "api",
+      apiConnected(sessionOf(["roadmaps:edit", "roadmaps:edit-any"])),
+      false,
+    ],
+    ["a Viewer, who edits none", "api", apiConnected(sessionOf([])), false],
+  ])("answers for %s", (_name, authMode, authState, expected) => {
+    const { result } = renderHookWithProviders(
+      () => useEditsAssignedOnly("dhcw"),
+      { authMode, authState },
+    )
+
+    expect(result.current).toBe(expected)
+  })
 })

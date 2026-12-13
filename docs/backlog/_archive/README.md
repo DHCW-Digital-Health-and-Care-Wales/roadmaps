@@ -133,6 +133,7 @@ work in the live tree, a Won't do epic included, is indexed in
 | [CHO-102](chores/CHO-102-reduce-agent-reading-context-overhead.md)                                                                  | Agents load binding rules and settled designs without reading full ADR and analysis histories                                                                             | Done     |
 | [CHO-103](chores/CHO-103-screenshot-capture-specs-run-through-one-helper.md)                                                        | Screenshot capture specs run through one helper                                                                                                                           | Done     |
 | [CHO-105](chores/CHO-105-public-site-vite-config-loads-natively-without-warnings.md)                                                | The public site's Vite config loads natively without warnings                                                                                                             | Done     |
+| [CHO-106](chores/CHO-106-screenshot-capture-helper-usability-and-summary.md)                                                        | Screenshot capture helper documents idioms, accepts non-backlog IDs and summarises captures                                                                               | Done     |
 
 ## Defects
 

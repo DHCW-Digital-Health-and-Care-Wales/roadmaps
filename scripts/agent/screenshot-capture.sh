@@ -16,22 +16,37 @@ Usage: scripts/agent/screenshot-capture.sh <editor-api|editor-sheets|public-site
 
 Runs <spec.ts>, a throwaway Playwright spec outside the checkout, against the target's
 production build of the current checkout, served on a free port, or against --url.
-The spec runs from a scratch directory, so it imports, beside @playwright/test:
+The spec runs from a scratch directory, reads PHASE (before or after) and SHOTS
+(where it saves its captures) from process.env, and imports, beside @playwright/test:
 
-  editor-api     test from ./e2e/api/fixtures/test (FakeApi), helpers from ./e2e/fixtures/
-  editor-sheets  test from ./e2e/fixtures/test (FakeGis and FakeSheets) and its helpers
-  public-site    @playwright/test alone: the build serves the E2E fixture data
+  editor-api     test from ./e2e/api/fixtures/test (FakeApi: api.signIn(); hash routes
+                 ./#/dhcw/, ./#/sign-in), helpers from ./e2e/fixtures/
+  editor-sheets  test and connect(page) from ./e2e/fixtures/test (FakeGis, FakeSheets);
+                 page.goto("./") then connect(page) — under cy, pass the Welsh button
+                 name as its second argument ("Cysylltu â Google")
+  public-site    @playwright/test alone: the build serves the E2E fixture data;
+                 baseURL already ends in /product-roadmaps/, so pass relative paths
+                 without a leading / (e.g. "en/", "cy/", "en/producta/")
 
-and reads PHASE (before or after) and SHOTS (where it saves its captures) from
-process.env. Playwright runs one worker with baseURL naming the server, a 60 s
-test timeout (test.setTimeout raises it), actionTimeout 5000, reducedMotion "reduce",
+For dark or Welsh editor captures, call useTheme(page, "dark") and
+useLanguage(page, "cy") from ./e2e/fixtures/look before navigating.
+
+Playwright runs one worker with baseURL naming the server, a 60 s test timeout
+(test.setTimeout raises it), actionTimeout 5000, reducedMotion "reduce",
 colorScheme "light", locale en-GB, timezone Europe/London and service workers
 blocked, under `timeout -s INT`, its output in a log file under $TMPDIR kept after
 exit. What the editor's route generator writes into the checkout during the build and
-the preview's start (apps/editor/src/routeTree.gen.ts, a route file) is put back.
+the preview's start (apps/editor/src/routeTree.gen.ts, a route file) is put back;
+run editor-api and editor-sheets one at a time against the same checkout so their
+builds and restores do not race. Concurrent runs (such as public-site alongside an
+editor target) need separate SHOTS directories, because the summary counts every
+capture written into SHOTS during the run and could otherwise hide a zero-capture
+warning.
 
-  --record <id>    save to <checkout>/.artifacts/screenshots/<id> (e.g. STY-123);
-                   without it, SHOTS must be set in the environment
+  --record <id>    save to <checkout>/.artifacts/screenshots/<id>; <id> is a backlog
+                   ID (STY|DEF|CHO|EPC-NNN) or XXX-NNN for non-backlog work (e.g.
+                   XXX-001); without --record, set SHOTS (e.g.
+                   SHOTS=.artifacts/screenshots/<name>)
   --url <url>      run against this URL, already served (e.g. the one
                    screenshot-baseline.sh prints): nothing is built or started
   --port <n>       serve on this port, which must be free (default: a free port)
@@ -136,8 +151,8 @@ app_dir="$ROOT/apps/$app"
   die_usage "apps/$app has no installed dependencies: run pnpm install first"
 
 if [ -n "$record" ]; then
-  [[ "$record" =~ ^(STY|DEF|CHO|EPC)-[0-9]{3}$ ]] ||
-    die_usage "--record must be a record ID, such as STY-123: $record"
+  [[ "$record" =~ ^(STY|DEF|CHO|EPC|XXX)-[0-9]{3}$ ]] ||
+    die_usage "--record must be a record ID (STY|DEF|CHO|EPC-NNN, or XXX-NNN for non-backlog work): $record"
   SHOTS="$ROOT/.artifacts/screenshots/$record"
 fi
 [ -n "${SHOTS:-}" ] || die_usage "needs --record <id>, or SHOTS set to where the captures go"
@@ -330,8 +345,67 @@ if [ -z "$url" ]; then
   serve
 fi
 
+# Snapshots regular files in $shots before Playwright (`snapshot`) and prints the per-run
+# summary of *-$phase.png files created or updated (`report`), warning on stderr when none
+# were written.
+shots_node() {
+  node - "$@" <<'JS'
+const fs = require("node:fs")
+const path = require("node:path")
+
+const [mode, dir, beforeFile, phase, logFile, marker] = process.argv.slice(2)
+
+function signature(file) {
+  const st = fs.lstatSync(file, { bigint: true })
+  return st.isFile() ? `${st.mtimeNs}:${st.ctimeNs}:${st.size}` : null
+}
+
+if (mode === "snapshot") {
+  const state = {}
+  for (const name of fs.readdirSync(dir)) {
+    const sig = signature(path.join(dir, name))
+    if (sig !== null) state[name] = sig
+  }
+  fs.writeFileSync(beforeFile, JSON.stringify(state))
+} else if (mode === "report") {
+  const before = JSON.parse(fs.readFileSync(beforeFile, "utf8"))
+  const suffix = `-${phase}.png`
+  const written = []
+  for (const name of fs.readdirSync(dir).sort()) {
+    if (!name.endsWith(suffix)) continue
+    const sig = signature(path.join(dir, name))
+    if (sig !== null && before[name] !== sig) written.push(name)
+  }
+  const logLines = fs.readFileSync(logFile, "utf8").split(/\r?\n/)
+  const start = logLines.lastIndexOf(marker)
+  const pwParts = []
+  if (start !== -1) {
+    const ansi = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g")
+    for (const raw of logLines.slice(start + 1)) {
+      const line = raw.replace(ansi, "").trim()
+      if (/^\d+ (?:passed|skipped|flaky|did not run)(?: \([^)]+\))?$/.test(line)) {
+        pwParts.push(line)
+      }
+    }
+  }
+  const detail = pwParts.length ? `${pwParts.join(", ")}; log: ${logFile}` : `log: ${logFile}`
+  console.log(`==> Captures in ${dir}: ${written.length} *${suffix} written (${detail})`)
+  for (const name of written) console.log(`  ${name}`)
+  if (written.length === 0) {
+    console.error(
+      `screenshot-capture: warning: no *${suffix} files were created or updated in ${dir} (check PHASE and SHOTS in the spec)`,
+    )
+  }
+}
+JS
+}
+
+shots_before="$scratch_dir/shots-before.json"
+shots_node snapshot "$shots" "$shots_before"
+
+pw_marker="==> Playwright, $phase, against $url"
 echo "==> Running the $phase capture against $url (log: $log)"
-echo "==> Playwright, $phase, against $url" >>"$log"
+echo "$pw_marker" >>"$log"
 status=0
 (cd "$scratch_dir" && exec env PHASE="$phase" SHOTS="$shots" CAPTURE_BASE_URL="$url" \
   timeout -s INT "$run_timeout" node_modules/.bin/playwright test \
@@ -340,7 +414,7 @@ child=$!
 wait "$child" || status=$?
 child=""
 case "$status" in
-  0) echo "==> Captures in $shots (log: $log)" ;;
+  0) shots_node report "$shots" "$shots_before" "$phase" "$log" "$pw_marker" ;;
   124) echo "screenshot-capture: Playwright did not finish within ${run_timeout} s and was interrupted; the log names the test and locator it waited on: $log" >&2 ;;
   *) echo "screenshot-capture: Playwright failed (status $status); log: $log" >&2 ;;
 esac

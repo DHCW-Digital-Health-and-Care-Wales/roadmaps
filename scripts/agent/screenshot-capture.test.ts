@@ -70,14 +70,20 @@ beforeEach(async () => {
   writeFileSync(join(repo, "apps", "editor", "tests", "e2e", "kept"), "")
   tree = join(repo, "apps", "editor", "src", "routeTree.gen.ts")
   route = join(repo, "apps", "editor", "src", "routes", "index.tsx")
-  // Saves a capture where the helper says, as a spec would, and exits as told; with
-  // STUB_LATER, records the route tree it sees, then changes it as another build would.
+  // Saves a capture where the helper says (unless STUB_NO_SHOT), emits STUB_PW_OUT to
+  // stdout as Playwright's list reporter would, and exits as told; with STUB_LATER,
+  // records the route tree it sees, then changes it as another build would.
   writeStub(
     bin,
     "playwright",
     `echo "playwright $PHASE $SHOTS" >> "${s.calls}"
-touch "$SHOTS/shot-$PHASE.png"
-if [ -n "$STUB_LATER" ]; then
+if [ -z "\${STUB_NO_SHOT:-}" ]; then
+  touch "$SHOTS/shot-$PHASE.png"
+fi
+if [ -n "\${STUB_PW_OUT:-}" ]; then
+  printf '%s\n' "$STUB_PW_OUT"
+fi
+if [ -n "\${STUB_LATER:-}" ]; then
   echo "tree $(cat "${tree}")" >> "${s.calls}"
   printf later > "${tree}"
 fi
@@ -136,6 +142,11 @@ describe("refusals", () => {
     [
       "a --record that is not a record ID",
       () => onUrl("before", "--record", "../../../outside"),
+      () => ({}),
+    ],
+    [
+      "a --record with an unknown prefix",
+      () => onUrl("before", "--record", "BAD-001"),
       () => ({}),
     ],
     [
@@ -237,19 +248,22 @@ describe("cleanup", () => {
     expect(readdirSync(shots)).toEqual(["shot-after.png"])
   })
 
-  it("saves under the checkout's .artifacts/ for --record, removing its own mktemp directory", async () => {
-    const result = await capture(onUrl("before", "--record", "CHO-103"), {
-      SHOTS: "",
-    })
+  it.each(["CHO-103", "XXX-001"])(
+    "saves under the checkout's .artifacts/ for --record %s, removing its own mktemp directory",
+    async (record) => {
+      const result = await capture(onUrl("before", "--record", record), {
+        SHOTS: "",
+      })
 
-    expect(result.code, result.stderr).toBe(0)
-    expect(
-      readdirSync(join(repo, ".artifacts", "screenshots", "CHO-103")),
-    ).toEqual(["shot-before.png"])
-    expect(readdirSync(tmp).filter((name) => !name.endsWith(".log"))).toEqual(
-      [],
-    )
-  })
+      expect(result.code, result.stderr).toBe(0)
+      expect(
+        readdirSync(join(repo, ".artifacts", "screenshots", record)),
+      ).toEqual(["shot-before.png"])
+      expect(readdirSync(tmp).filter((name) => !name.endsWith(".log"))).toEqual(
+        [],
+      )
+    },
+  )
 
   it("puts back the route tree and route file that a failed editor build rewrote", async () => {
     const result = await capture(["editor-api", "after", SPEC()])
@@ -280,5 +294,35 @@ describe("cleanup", () => {
     expect(called(s.calls, "tree")).toEqual(["as found"])
     expect(readFileSync(tree, "utf8")).toBe("later")
     expect(readFileSync(route, "utf8")).toBe("as found")
+  })
+})
+
+describe("capture summary", () => {
+  it("reports only captures written in this run and Playwright's summary line", async () => {
+    mkdirSync(shots)
+    writeFileSync(join(shots, "earlier-after.png"), "earlier")
+
+    const result = await capture(onUrl("after"), {
+      STUB_PW_OUT: "  1 skipped\n  2 passed (1.4s)",
+    })
+
+    expect(result.code, result.stderr).toBe(0)
+    expect(result.stderr).toBe("")
+    expect(result.stdout).toContain("1 *-after.png written")
+    expect(result.stdout).toContain("1 skipped, 2 passed (1.4s)")
+    expect(result.stdout).toContain("  shot-after.png")
+    expect(result.stdout).not.toContain("earlier-after.png")
+  })
+
+  it("warns on stderr and still exits 0 when no capture for the phase was written or updated", async () => {
+    mkdirSync(shots)
+    writeFileSync(join(shots, "earlier-before.png"), "earlier")
+
+    const result = await capture(onUrl("before"), { STUB_NO_SHOT: "1" })
+
+    expect(result.code).toBe(0)
+    expect(result.stdout).toContain("0 *-before.png written")
+    expect(result.stderr).toContain("warning: no *-before.png files")
+    expect(result.stderr).toContain(shots)
   })
 })

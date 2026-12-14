@@ -20,7 +20,7 @@ marked _(API only)_ name what the API stores and the editor does not yet use.
 - [Connection](#connection): Connection, Session, Expired session, Renew, Access token
 - [Problems](#problems): Problem kind, Retryable problem, Forbidden
 - [Languages](#languages): Supported language, Catalogue, Endonym
-- [Delivery](#delivery): Record, Story, Defect, Chore, Epic, Owner
+- [Delivery](#delivery): Record, Story, Defect, Chore, Epic, Idea, Owner
 
 ## Language
 
@@ -507,6 +507,12 @@ A record with no user-facing change, such as a refactor, a dependency or a CI ch
 
 **Epic**:
 A group of related records with a shared assessment and sequencing.
+
+**Idea**:
+A plain-English product or UX spark (`IDA-<nnn>`) kept in `docs/ideas/` to seed a
+future conversation before it is shaped into a backlog record; never selected for
+delivery directly.
+_Avoid_: Feature request, proposal, specification
 
 **Owner**:
 The person who decides product behaviour, accepts ADRs, triages defects and merges PRs.

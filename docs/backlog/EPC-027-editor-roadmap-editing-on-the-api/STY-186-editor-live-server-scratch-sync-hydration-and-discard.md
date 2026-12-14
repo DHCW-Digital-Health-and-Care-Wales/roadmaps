@@ -112,10 +112,6 @@ and this story settle)
 
 ## Open questions
 
-- **Q1**: Exact placement, wording and visual presentation of the quiet sync status,
-  retry affordance, stale-tab notice and Discard confirmation on `RoadmapDetailPage` — to
-  be settled by `scratch-and-draft-save-ux-analysis` before this story moves to
-  `Proposed`.
 - **Q3**: If a user makes an edit and then reverts that field back to the shared draft's
   value (so zero net edits remain in their scratch), should the editor call
   `DELETE …/scratch` automatically rather than storing an empty scratch row?
@@ -166,6 +162,20 @@ and this story settle)
   `RoadmapDetailPage` (`ItemDialog`, `RemovalDialog`, `DisconnectQuestion`, `AccountPage`,
   `InvitationAcceptPage`, `AssignedLeadsPanel`, `Members`) take copy/rule alignment during
   story delivery without separate prototype artboards.
+- **D4** (owner, 2026-12-14, `scratch-and-draft-save-ux-analysis` design selection #1a,
+  #2a, #3a): settles Q1 → (1) **Journey 1 (Live private edits & recovery)**: Design `1A`
+  (quiet `Saved privately · HH:MM` sub-line under `<N> private edits` in `PinnedFoot`,
+  counting fields via shipped `countChanges()`, with failure + explicit `Retry`, truthful
+  `403` access-loss copy stating saved private edits were deleted when access ended +
+  tab-only `Discard` + active tab-close warning, `409 scratch.unreadable` explicit
+  `Discard private edits`, and zero welcome-back banner on reload); (2) **Stale second-tab
+  `409` (`1A3`)**: inline warning in `PinnedFoot` with all page edit controls and
+  `Discard` held (`aria-disabled`) until `Load latest`; (3) **Initial `GET …/scratch`
+  retryable network/5xx failure**: hold editing with a retryable foot alert until
+  `GET …/scratch` succeeds so a fresh tab cannot overwrite an unloaded server scratch; and
+  (4) **Deferred**: the `1C`-inspired expandable private-edits tray and save-history view
+  is captured as a future backlog idea in
+  [IDA-001](../../ideas/IDA-001-private-edits-tray-and-save-history.md).
 
 ## Starting point
 

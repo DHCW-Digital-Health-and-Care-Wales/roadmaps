@@ -48,6 +48,40 @@ Cymru`, 12 active roadmaps extending the established DHCW cast). Focus roadmaps:
   verbatim alongside explicitly marked **draft Welsh** copy catalogued in the shared
   sample sheet.
 
+## Settled design
+
+_Settled 2026-12-14 in `STY-186` D3–D4 and `STY-187` D3–D4; see [Outcome](#outcome)._
+
+- **Vocabulary & counting (`STY-186` D3, `STY-187` D3)**: UI speaks plain English
+  (`private edits`, `saved privately`, `Discard your private edits`), keeping **Scratch**
+  internal (`docs/GLOSSARY.md`). Keep shipped field-level `countChanges()` so Sheets mode
+  stays untouched.
+- **Journey 1 — Live private edits & recovery (`1A`, `STY-186` D4)**: keep all
+  private-edit status and recovery in `PinnedFoot` (`1A1`–`1A6`), with no welcome-back
+  banner. On sync failure (`1A2`), pause sync, hold `Save to shared draft`
+  (`aria-disabled`) and require **Retry**. On stale second-tab `409` (`1A3`), show an
+  inline foot warning holding page edit controls and `Discard` (`aria-disabled`) until
+  refresh-only **Load latest** drops the stale tab's unsaved edit. On initial
+  `GET …/scratch` retryable failure, hold editing with a retryable foot alert until load
+  succeeds. On mid-edit `403` (`1A4`), state saved private edits were deleted when access
+  ended and remaining edits exist only in this tab, keep the tab-close warning active, and
+  clear the tab only on `Discard`. On `409 scratch.unreadable` (`1A6`), hold editing and
+  offer `Discard private edits`. Design `1C`'s tray/save-history concept is deferred to
+  [IDA-001](../ideas/IDA-001-private-edits-tray-and-save-history.md).
+- **Journey 2 — Save to shared draft & Save and publish (`2A` + `2B`/`2C` hybrid,
+  `STY-187` D4)**: `2A1` dialog (`What changes`, editable inline note `<= 1,000` chars
+  with counter and audience hint, `Mark as updated today`, primary `Save to shared draft`,
+  and `canPublish`-only `Save and publish…` → Step 2 `2A2`). Add `2B1`'s foot-bar split
+  caret `▾` (`canPublish` only) jumping straight to `2A2` (atomic
+  `POST …/save-and-publish`), `2C2`'s post-save `Publish now…` (`canPublish` only,
+  snapshot-pinned `POST …/publish`), and `2B3`'s foot-bar warning on actual overlapping
+  `409 roadmap.conflict` before `ConflictReviewDialog` (`2A4`/`2C3`).
+- **Journey 3 — Header status cue & sidebar (`3A`, `STY-187` D4)**: one slot below
+  `Assigned leads` — quiet green inline line when up to date (`3A1`), blue strip when
+  draft changes exist (`3A2`/`3A3`/`3A5`/`3A6`), and `NotPublishedNotice` when unpublished
+  (`3A4`), preserving Pass 2 (`STY-188`) headroom. Keep shipped sidebar text until
+  `STY-189`.
+
 ## Readers and where they are
 
 - **Product Lead** ([`product-lead.md`](../backlog/personas/product-lead.md)): non-developer
@@ -191,11 +225,12 @@ confirmation (`1A5`), unreadable-scratch `409` (`1A6`) and `1C`'s dark-theme che
 | **1B. Header sync pill, welcome-back strip and stale modal** (`1B1`–`1B4`) | Put a coloured sync pill beside `h1` (`Saved privately · 09:32`, `1 edit not saved`, `Paused`), show a one-time dismissible welcome-back strip on reload (`1B1`), put failure/access-loss alerts at the top (`1B2`, `1B4`) and block stale-tab `409` with a focused modal (`1B3`).                                                                                                                                | Returning on another device gets unmistakable confirmation (`1B1`); `1B3`'s modal prevents any further edits while Tab B is stale, making `Load latest` unavoidable before continuing.                                                     | Splits edit status (top) from Save/Discard (bottom); on 375 px phones (`1B1M`, `1B2M`) the pill + welcome-back/error strip + status line push the first item card almost off screen; header pill competes with `ListMismatchBadges` and `Changed` on long titles. |
 | **1C. Expandable private-edits tray** (`1C1`–`1C5`)                        | Turn the left side of the foot bar into a tray toggle — resting collapsed (`1C1`) and opening upward (`1C2`–`1C5`) to list edited items with per-item `Undo`, client-derived unsaved markers beside whole-payload `Retry` (`1C2`), dropped stale edit (`1C3`), tab-only access-loss edits (`1C4`) and `Discard all` tucked inside the tray (keeping only `Save to shared draft` on the right).                    | Protects `Discard` from accidental phone taps; collapsed resting bar (`1C1`) stays compact; expanded tray shows which item changed since the last server save (`1C2`) or will drop on reload (`1C3`); dark contrast holds cleanly (`1C5`). | Adds a new custom expandable foot-tray primitive; when expanded on 375 px phones (`1C3M`, `1C4M`), the tray covers over half the viewport; hides `Discard` one extra click away for routine cleanups; duplicates `What changes` already shown in the Save dialog. |
 
-**Recommendation**: **`1A` (Quiet status in the pinned foot bar)**, with **`1B3`'s focused
-modal** as an optional add-on for `409 scratch.version_conflict` (Decision #2). `1A` keeps
-phone headers lean, keeps private-edit status and actions together in `PinnedFoot` across
-every scroll position, holds all edit controls and `Discard` cleanly during `409` (`1A3`),
-and reuses shipped components without inventing a new tray primitive.
+**Settled direction (owner, 2026-12-14, `STY-186` D4)**: **`1A` (Quiet status in the
+pinned foot bar)** with **`1A3`'s inline foot warning holding all page edit controls and
+`Discard` (`aria-disabled`) until `Load latest`**, and holding editing with a retryable
+foot alert on initial `GET …/scratch` network/5xx failure. The owner liked Design `1C`'s
+private-edits list / save-history concept and deferred it to a future story after this
+slice ([IDA-001](../ideas/IDA-001-private-edits-tray-and-save-history.md)).
 
 ## 2. Save to shared draft, optional note, secondary Save and publish and co-lead conflict
 
@@ -214,12 +249,17 @@ what public readers see (`10 December 2026`). Alternatively, as a publisher
 | **2B. Split-button shortcut on the foot bar** (`2B1`–`2B4`)               | Pair `Save to shared draft` on the foot bar with an attached `▾` menu button (`canPublish` only, `2B1`) offering `Save and publish…`, which opens a dedicated `Save and publish these changes?` dialog (`2B2`) straight away.                                                                                                                                                                                                                            | One fewer click for publishers doing a routine typo fix; keeps the `Save to shared draft?` dialog shorter; calls `POST …/save-and-publish` atomically; post-publish notice (`2B4`) pairs truthfully with `No unpublished draft changes`.                                                                                                                   | Packs `Save to shared draft`, `▾` and `Discard` across nearly the full 375 px phone foot bar (`2B1M`, `2B3M`), leaving little horizontal slack for longer Welsh labels (not separately drawn for `2B`); introduces a split-button primitive not yet in `apps/editor/src/components/ui/`; publish menu sits right beside `Save to shared draft`.                    |
 | **2C. Save-first with immediate "Publish now" follow-on** (`2C1`–`2C3`)   | Remove publish completely from the Save dialog (`2C1`: `Save to shared draft` and `Cancel` only). Once saved, the green confirmation notice at the foot (`2C2`) offers a secondary `Publish now…` button (`canPublish` only) so the lead can inspect the shared draft first, then publish that exact snapshot.                                                                                                                                           | Absolute safety against accidental publishing; lets the lead inspect the saved shared draft on screen _before_ publishing; shortest Save dialog on phone (`2C1M`).                                                                                                                                                                                         | **Departs from `STY-187` S3**: runs two separate writes (`POST …/save` then `POST …/publish`, introducing `409 roadmap.publication_conflict` if a co-lead publishes in between) instead of single atomic `POST …/save-and-publish`, and `Publish now…` disappears if the green notice auto-dismisses after dwell unless dwell pauses or `STY-188` is also present. |
 
-**Recommendation**: **`2A` (Secondary "Save and publish" inside the Save dialog)**, keeping
-`What changes` scrollable inside `DialogBody` when a roadmap has more than two changed
-items. It protects against accidental publishing (`product-lead.md` A9), keeps the foot bar
-clean (`1A1M`), keeps the inline note editable across Step 1 and Step 2 (`2A1`, `2A2`),
-fits cleanly in Welsh (`2A5`), and honours `STY-187` S3's atomic `POST …/save-and-publish`
-contract directly.
+**Settled direction (owner, 2026-12-14, `STY-187` D4)**: **`2A` combined with three
+add-ons from `2B` and `2C`** — keep `2A1`'s `Save to shared draft?` dialog (with
+scrollable `What changes`, editable inline note, counter, audience hint, `Mark as updated
+today`, and secondary `Save and publish…` → Step 2 `2A2`), add `2B1`'s foot-bar split
+button (`Save to shared draft` + `▾`, `canPublish` only) jumping straight to `2A2`'s
+Step 2 confirmation (`POST …/save-and-publish`), show `2C2`'s post-save confirmation
+notice with `Publish now…` (`canPublish` only, calling snapshot-pinned `POST …/publish`)
+when the user only saved to the shared draft, and show `2B3`'s foot-bar conflict warning
+on actual overlapping `409 roadmap.conflict` before opening `ConflictReviewDialog`
+(`2A4`/`2C3`). Non-overlapping co-lead edits fold in automatically on server Save or
+appear when the user clicks Refresh.
 
 ## 3. Quiet draft-vs-published status cue on `RoadmapDetailPage`
 
@@ -240,23 +280,26 @@ version"`, `"Snapshots"` and `"Publish latest"`.
 | **3B. Inline publication badge beside the roadmap title (`h1`)** (`3B1`–`3B4`)    | Place a semantic `.bdg` badge right beside `h1` (`Published`, `Unpublished draft changes`, `Not published`) with a short muted date line underneath when out of sync (`3B2`, `3B3`), dropping `NotPublishedNotice` and putting `Publish roadmap` in the header action bar (`3B4`).                                                                                                                                                   | Compact vertical footprint on 375 px phones when unpublished (`3B4M`) or draft-ahead (`3B2M`); badge can stay visible in the sticky header while scrolled.                                                                                                                                                                                                                                                                                                                  | On 375 px phones (`3B2M`), the badge wraps onto a second line below the title and competes with `ListMismatchBadges`, `Changed` and longer Welsh titles (Welsh not separately drawn for `3B`); **departs from `STY-059`/`STY-065`** by removing `NotPublishedNotice`; leaves no natural inline slot beside the status for Pass 2 (`STY-188`) actions, pushing them into `More ▾` or a new bar later. |
 | **3C. Structured "Shared draft vs Published version" overview bar** (`3C1`–`3C4`) | Render a permanent 1-row bordered summary bar showing `Viewing: Shared draft` with a semantic status badge on the left and `Published version: 10 December 2026` (or `Not on the public site` + `Publish roadmap` in `3C4`) on the right, above placement links in every state.                                                                                                                                                      | Crystal-clear two-version mental model for Viewers (`3C3`) and Admins stepping in (`tenant-admin.md` T4); makes Pass 2's (`STY-188`) switch between `Shared draft` and `Published version` an obvious toggle inside the bar.                                                                                                                                                                                                                                                | Spends a permanent bordered box (~50 px desktop, ~74 px phone) even on routine up-to-date published roadmaps (`3C1M`), pushing the first item card down on phones against `page-headers-ux-analysis.md`'s vertical budget.                                                                                                                                                                           |
 
-**Recommendation**: **`3A` (Unified quiet status slot under `Assigned leads`)**. It keeps
-routine published roadmaps effortless to scan (`3A1`), makes unpublished shared drafts
-unmistakable for Viewers (`3A3`), preserves `NotPublishedNotice` (`3A4`), passes Welsh
-(`3A5`) and dark-mode (`3A6`) checks with zero overflow, and gives Pass 2 (`STY-188`) a
-right-hand action slot inside the draft-ahead strip (`3A2`) without permanently boxing
-up-to-date roadmaps (`3A1`).
+**Settled direction (owner, 2026-12-14, `STY-187` D4)**: **`3A` (Unified quiet status slot
+under `Assigned leads`)**. It keeps routine published roadmaps effortless to scan (`3A1`),
+makes unpublished shared drafts unmistakable for Viewers (`3A3`), preserves
+`NotPublishedNotice` (`3A4`), passes Welsh (`3A5`) and dark-mode (`3A6`) checks with zero
+overflow, and gives Pass 2 (`STY-188`) a right-hand action slot inside the draft-ahead
+strip (`3A2`) without permanently boxing up-to-date roadmaps (`3A1`).
 
 ## Decisions needed
 
-| #   | Decision                                                                   | Options (recommended first)                                                                                                                                                                                                                                                                    | Record / question settled          |
-| --- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| 1   | **Journey 1 — Live private edits & recovery design**                       | **(a) `1A` Quiet status in the pinned foot bar (Recommended)** · (b) `1B` Header pill + welcome-back strip + modal · (c) `1C` Expandable private-edits tray                                                                                                                                    | `STY-186` Q1                       |
-| 2   | **Stale second-tab `409` presentation (`1A3` vs `1B3`)**                   | **(a) `1A3` inline warning in `PinnedFoot` with page edit controls and `Discard` held (`aria-disabled`) until `Load latest` (Recommended)** · (b) `1B3` blocking modal dialog                                                                                                                  | `STY-186` Q1 / S3                  |
-| 3   | **Initial `GET …/scratch` retryable network/5xx failure on open**          | **(a) Hold editing with a retryable foot alert until `GET …/scratch` succeeds, preventing a fresh tab from overwriting an unloaded server scratch (Recommended)** · (b) Allow editing optimistically and rely on `409 scratch.version_conflict` on first `PUT`                                 | `STY-186` S6 (sample-world rule 4) |
-| 4   | **Journey 2 — Save to shared draft & secondary "Save and publish" design** | **(a) `2A` Secondary `Save and publish…` inside the Save dialog → Step 2 confirmation (Recommended)** · (b) `2B` Foot-bar split button · (c) `2C` Save-first with post-save `Publish now…` _(departs from `STY-187` S3 atomic `POST …/save-and-publish`)_                                      | `STY-187` Q1 / S3                  |
-| 5   | **Journey 3 — `RoadmapDetailPage` draft-vs-published header cue design**   | **(a) `3A` Unified quiet status slot under `Assigned leads` (Recommended)** · (b) `3B` Inline title badge _(departs from `STY-059`/`STY-065` `NotPublishedNotice`)_ · (c) `3C` Permanent two-version overview bar                                                                              | `STY-187` Q1 / S4                  |
-| 6   | **Interim sidebar wording while `STY-187` ships ahead of `STY-189`**       | **(a) Keep shipped sidebar text (_"1 roadmap has unpublished changes"_) briefly until `STY-189` replaces it in Pass 3 (Recommended)** · (b) Change API-mode `layout.navigation.unpublished` in `STY-187` to _"1 roadmap has unsaved private edits"_ so `"unpublished"` only means shared draft | `STY-187` / `STY-189` sequencing   |
+All six rows below were settled by the owner on 2026-12-14 in `STY-186` D4 and `STY-187`
+D4 (see [Outcome](#outcome)).
+
+| #   | Decision                                                                   | Options (settled choice in bold)                                                                                                                                                                                                                                        | Record / question settled      |
+| --- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| 1   | **Journey 1 — Live private edits & recovery design**                       | **(a) `1A` Quiet status in the pinned foot bar (settled `STY-186` D4; `1C`-inspired tray/save-history deferred to `IDA-001`)** · (b) `1B` Header pill + welcome-back strip + modal · (c) `1C` Expandable private-edits tray                                             | `STY-186` Q1 → **D4**          |
+| 2   | **Stale second-tab `409` presentation (`1A3` vs `1B3`)**                   | **(a) `1A3` inline warning in `PinnedFoot` with page edit controls and `Discard` held (`aria-disabled`) until `Load latest` (settled `STY-186` D4)** · (b) `1B3` blocking modal dialog                                                                                  | `STY-186` Q1 / S3 → **D4**     |
+| 3   | **Initial `GET …/scratch` retryable network/5xx failure on open**          | **(a) Hold editing with a retryable foot alert until `GET …/scratch` succeeds, preventing a fresh tab from overwriting an unloaded server scratch (settled `STY-186` D4)** · (b) Allow editing optimistically and rely on `409 scratch.version_conflict` on first `PUT` | `STY-186` S6 → **D4**          |
+| 4   | **Journey 2 — Save to shared draft & secondary "Save and publish" design** | **(a) `2A` + `2B` split button jumping straight to `2A2` Step 2 + `2C2` post-save `Publish now…` + `2B3` conflict warning (settled hybrid `STY-187` D4)** · (b) `2B` Foot-bar split button alone · (c) `2C` Save-first alone                                            | `STY-187` Q1 / S3 → **D4**     |
+| 5   | **Journey 3 — `RoadmapDetailPage` draft-vs-published header cue design**   | **(a) `3A` Unified quiet status slot under `Assigned leads` (settled `STY-187` D4)** · (b) `3B` Inline title badge _(departs from `STY-059`/`STY-065` `NotPublishedNotice`)_ · (c) `3C` Permanent two-version overview bar                                              | `STY-187` Q1 / S4 → **D4**     |
+| 6   | **Interim sidebar wording while `STY-187` ships ahead of `STY-189`**       | **(a) Keep shipped sidebar text (_"1 roadmap has unpublished changes"_) briefly until `STY-189` replaces it in Pass 3 (settled `STY-187` D4)** · (b) Change API-mode `layout.navigation.unpublished` in `STY-187` to _"1 roadmap has unsaved private edits"_            | `STY-187` / `STY-189` → **D4** |
 
 Remaining implementation-level open questions stay in their stories for story grilling:
 `STY-186` Q3 (auto-deleting an empty scratch on last undo), `STY-186` Q4 (immediate
@@ -342,7 +385,37 @@ serialised `PUT` vs debounce) and `STY-187` Q3 (`republishIfPublished` flag clea
 - **The public site (`apps/public-site/`)**: separate app; unaffected except that saving to
   the shared draft no longer changes what it serves until a publisher explicitly publishes.
 
+## Outcome
+
+All owner scope and design decisions (2026-12-14) are recorded in
+[STY-186](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-186-editor-live-server-scratch-sync-hydration-and-discard.md)
+(`D3`–`D4`) and
+[STY-187](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-187-editor-save-to-shared-draft-and-draft-status-cue.md)
+(`D3`–`D4`), with the shared plain-English UI vocabulary also carried into
+[STY-188](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md)
+(`D4`),
+[STY-189](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md)
+(`D2`) and [`docs/GLOSSARY.md`](../GLOSSARY.md):
+
+- **Journey 1 (`STY-186` D4)**: Design `1A` (`PinnedFoot` quiet sync status, retry, `403`
+  tab-only recovery and `409 scratch.unreadable` recovery) with `1A3` inline stale-tab
+  warning holding edit controls and `Discard`, and holding edits with a retryable foot
+  alert on initial `GET …/scratch` network/5xx failure. The `1C`-inspired private-edits
+  tray and save-history concept is deferred to
+  [IDA-001](../ideas/IDA-001-private-edits-tray-and-save-history.md).
+- **Journey 2 (`STY-187` D4)**: Design `2A` (`Save to shared draft?` dialog with inline
+  editable note and secondary `Save and publish…` → Step 2 `2A2`) plus `2B1`'s foot-bar
+  split button jumping straight to `2A2`, `2C2`'s post-save `Publish now…` follow-on
+  (`POST …/publish` pinned to `{ snapshotId, expectedPublishedSnapshotId }`) and `2B3`'s
+  conflict warning notice on actual overlapping `409 roadmap.conflict`.
+- **Journey 3 (`STY-187` D4)**: Design `3A` (unified quiet status slot under `Assigned
+leads`, reserving Pass 2 `STY-188` headroom) while keeping shipped sidebar text briefly
+  until `STY-189` lands in Pass 3.
+
 ## Related
+
+- **Deferred idea**:
+  [IDA-001: Private edits tray and save history on a roadmap](../ideas/IDA-001-private-edits-tray-and-save-history.md)
 
 - **Shared sample world**:
   [Roadmap drafting and publishing — shared UX sample world](roadmap-drafting-and-publishing-ux-sample-world.md)

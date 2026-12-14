@@ -6,7 +6,7 @@
   (`DEF-046`, `DEF-058`, `DEF-071` and standalone `DEF-044`).
   `STY-186`–`STY-189` and `DEF-056` need grilling. `STY-191`, `STY-192` and `STY-195`
   are placeholders.
-- **Progress**: 20 of 27 terminal. None is selectable: `STY-186`–`STY-189` await UX prototypes and grilling.
+- **Progress**: 20 of 27 terminal. None is selectable: `STY-186`–`STY-187` have settled UX prototypes and await remaining story grilling; `STY-188`–`STY-189` await UX prototypes and grilling.
 - **Binding ADRs**: ADR-002, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -37,10 +37,11 @@ stays working until
   [roadmap-drafting-and-publishing-ux-sample-world.md](../../analysis/roadmap-drafting-and-publishing-ux-sample-world.md))
   and story grilling for API-mode drafting and publishing:
   - [scratch-and-draft-save-ux-analysis](../../analysis/scratch-and-draft-save-ux-analysis.md)
-    (Pass 1 prototypes ready for owner selection) before
+    (Pass 1 settled 2026-12-14 in `STY-186` D4 / `STY-187` D4; remaining grilling questions
+    open in
     [STY-186](STY-186-editor-live-server-scratch-sync-hydration-and-discard.md#open-questions)
     and
-    [STY-187](STY-187-editor-save-to-shared-draft-and-draft-status-cue.md#open-questions)
+    [STY-187](STY-187-editor-save-to-shared-draft-and-draft-status-cue.md#open-questions))
   - `snapshots-and-publication-ux-analysis` before
     [STY-188](STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md#open-questions)
   - `draft-and-scratch-navigation-cues-ux-analysis` before

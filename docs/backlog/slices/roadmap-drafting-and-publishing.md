@@ -10,8 +10,8 @@
   placeholders and epic-order bypasses accepted (owner, 2026-12-12/13, grilling R1–R3);
   `STY-183`–`STY-185` are `Proposed`, UX Prototype 1
   ([`scratch-and-draft-save-ux-analysis`](../../analysis/scratch-and-draft-save-ux-analysis.md))
-  is ready for owner selection, and `STY-186`–`STY-189` plus UX Prototypes 2–3 remain to
-  grill
+  is settled (`STY-186` D4, `STY-187` D4), and remaining grilling for `STY-186`–`STY-187`
+  plus UX Prototypes 2–3 and `STY-188`–`STY-189` remain
 - **Spans**:
   [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
   [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)
@@ -79,8 +79,9 @@ owner, 2026-12-12, R2 #6a).
   discard scratch, `STY-181` mid-edit access-loss recovery, Save to shared draft (optional
   note, "Mark as updated today", co-lead conflict framing, secondary "Save and publish")
   and the quiet draft-vs-published status cue on the detail header. Prerequisite for
-  `STY-186` and `STY-187`. _(Prototypes ready for owner selection; UI speaks "private
-  edits", keeping "scratch" internal per `STY-186` D3 / `STY-187` D3.)_
+  `STY-186` and `STY-187`. _(Settled 2026-12-14 in `STY-186` D4 / `STY-187` D4: `1A` +
+  `1A3`, `2A` + `2B` split button jumping to `2A2` + `2C2` post-save `Publish now…` +
+  `2B3` conflict warning, `3A`; UI speaks "private edits", keeping "scratch" internal.)_
 - **UX Prototype 2 (`snapshots-and-publication-ux-analysis`)**: snapshot list (revisions,
   author, timestamp, note, published/latest markers), read-only single-snapshot view
   ("View published version" and inspecting any older snapshot), and choosing the latest or
@@ -160,9 +161,9 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 
 - **Run the remaining UX prototype passes** (in dedicated threads, sharing
   [`roadmap-drafting-and-publishing-ux-sample-world.md`](../../analysis/roadmap-drafting-and-publishing-ux-sample-world.md)):
-  select Pass 1 ([`scratch-and-draft-save-ux-analysis`](../../analysis/scratch-and-draft-save-ux-analysis.md),
-  `STY-186`, `STY-187`), then run `snapshots-and-publication-ux-analysis` (`STY-188`) and
-  `draft-and-scratch-navigation-cues-ux-analysis` (`STY-189`), updating
+  Pass 1 ([`scratch-and-draft-save-ux-analysis`](../../analysis/scratch-and-draft-save-ux-analysis.md),
+  `STY-186`, `STY-187`) is settled; next run `snapshots-and-publication-ux-analysis`
+  (`STY-188`) and `draft-and-scratch-navigation-cues-ux-analysis` (`STY-189`), updating
   [GLOSSARY.md](../../GLOSSARY.md) inline as terminology settles.
 - **Grill each remaining story separately** (`STY-186`–`STY-189`; `STY-183`–`STY-185` are
   `Proposed`) against its `Open questions` (applying `refine-sizing` where a story warrants

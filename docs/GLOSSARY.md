@@ -170,13 +170,10 @@ roadmap a published roadmap ("Publish roadmap"), taking any pending edits with i
 _Avoid_: Save (for a published roadmap), sync, push, go live, enable
 
 **Save**:
-In Sheets mode, to write the pending edits of a roadmap that is not published: the same
-step as publishing, and nothing becomes public until the roadmap is published (ADR-012,
-STY-035). _(Planned)_ In API mode, to promote a person's private edits into the
-roadmap's shared draft, creating a new snapshot without changing the public site
-(STY-187).
-_Avoid_: Publish (for a roadmap that is not published, or for a shared-draft save in API
-mode), store
+To write pending edits of a roadmap that is not published in Sheets mode (ADR-012,
+STY-035), or _(planned)_ in API mode to promote a person's private edits into the shared
+draft without changing the public site.
+_Avoid_: Publish (for an unpublished roadmap or an API-mode draft save), store
 
 **Conflict**:
 A field, or a placement's order, a co-lead changed in the data source, to a different
@@ -370,15 +367,14 @@ roadmap without being one (ADR-019).
 _Avoid_: Owner, maintainer, public product lead
 
 **Scratch** _(API only)_:
-A person's own unsaved edits to one roadmap, kept privately on the server for them alone
-until they save or discard them, or until they expire; never public, never history.
-_(Planned)_ Code and records use the word; interface copy speaks "private edits" and
-"saved privately", never "scratch" (STY-186 D3, STY-187 D3).
+A person's own unsaved edits to one roadmap, kept privately until they save or discard
+them, or until they expire; never public, never history. _(planned)_ Interface copy says
+"private edits" and "saved privately", never "scratch".
 _Avoid_: Pending edit (the browser-held edits of the spreadsheet era), draft
 
 **Draft**:
-A roadmap's saved content shared across the tenant's assigned leads, Admins and Viewers;
-each save adds to it without changing the published version shown on the public site.
+A roadmap's saved content, shared with every member of the tenant; each save adds to it,
+and it can stand ahead of the published version shown on the public site.
 _Avoid_: Pending edit, working copy, scratch
 
 **Change set**:

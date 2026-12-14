@@ -20,7 +20,7 @@ roadmaps visible across `RoadmapsPage` (`RoadmapCard`) and the navigation sideba
 (`RoadmapNavigation`) in API mode so Product Leads, Tenant Admins and Viewers can spot
 their roadmaps' state across page reloads without opening each one. Distinguishes "Not
 published", "Unpublished draft changes" (shared, visible to all members) and "Your
-unsaved scratch" (private to the signed-in editor, only where they hold a scratch), while
+private edits" (private to the signed-in editor, only where they hold a scratch), while
 leaving Google Sheets mode completely unchanged.
 
 ## Scope

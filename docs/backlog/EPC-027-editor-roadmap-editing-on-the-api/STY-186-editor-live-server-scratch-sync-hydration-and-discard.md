@@ -23,8 +23,8 @@ existing server scratch over the shared draft so work survives closing a laptop 
 switching devices. Every confirmed edit syncs quietly in the background to the server
 scratch (carrying newly typed tag names privately without touching tenant tags), with a
 calm sync indicator, retry on failure, stale second-tab conflict recovery, explicit
-"Discard my scratch", unsynced-only tab-close/sign-out warnings, and mid-edit access-loss
-recovery.
+"Discard your private edits", unsynced-only tab-close/sign-out warnings, and mid-edit
+access-loss recovery.
 
 ## Scope
 
@@ -156,8 +156,9 @@ and this story settle)
   time with the same UUIDv7, swapping IDs only if `POST /tags` matched an existing tag).
 - **D3** (owner, 2026-12-14, `scratch-and-draft-save-ux-analysis` scope grilling #1a,
   #2a, #6a, #7a): settles Q2 and UI vocabulary → (1) UI copy speaks plain English
-  ("private edits", "saved privately", "Discard your edits") rather than "scratch",
-  keeping **Scratch** as the internal domain/API glossary term (`docs/GLOSSARY.md`);
+  ("private edits", "saved privately", "Discard your private edits") rather than
+  "scratch", keeping **Scratch** as the internal domain/API glossary term
+  (`docs/GLOSSARY.md`);
   (2) on `409 scratch.version_conflict` (Q2a), Tab B pauses sync, checks `GET …/scratch`
   to distinguish a newer scratch from an already-saved/discarded one (D2), and offers
   refresh-only recovery ("Load latest", dropping only Tab B's unsynced local delta, with

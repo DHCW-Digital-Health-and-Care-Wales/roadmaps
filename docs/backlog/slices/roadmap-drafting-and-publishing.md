@@ -89,7 +89,7 @@ owner, 2026-12-12, R2 #6a).
 - **UX Prototype 3 (`draft-and-scratch-navigation-cues-ux-analysis`)**: `RoadmapsPage`
   (`RoadmapCard`) and `RoadmapNavigation` (sidebar dots, counts, narrowed filter,
   collapsed rail and phone drawer) distinguishing "Not published", "Unpublished draft
-  changes" (shared) and "Your unsaved scratch" (private). Prerequisite for `STY-189`.
+  changes" (shared) and "Your private edits" (private). Prerequisite for `STY-189`.
 
 API stories follow
 [EPC-024's](../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) and

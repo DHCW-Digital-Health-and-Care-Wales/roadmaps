@@ -508,6 +508,12 @@ A record with no user-facing change, such as a refactor, a dependency or a CI ch
 **Epic**:
 A group of related records with a shared assessment and sequencing.
 
+**Idea**:
+A plain-English product or UX spark (`IDA-<nnn>`) kept in `docs/ideas/` to seed a
+future conversation before it is shaped into a backlog record; never selected for
+delivery directly.
+_Avoid_: Feature request, proposal, specification
+
 **Owner**:
 The person who decides product behaviour, accepts ADRs, triages defects and merges PRs.
 _Avoid_: Product owner, stakeholder

@@ -107,3 +107,9 @@ stateDiagram-v2
 ## ADRs
 
 `.agents/skills/domain-modeling/ADR-FORMAT.md` owns an ADR's lifecycle.
+
+## Ideas
+
+`docs/ideas/_template.md` and `docs/ideas/README.md` own an idea's lifecycle
+(`Spark` | `Exploring` | `Promoted` | `Parked`). Ideas are never selectable
+for delivery and stay flat in `docs/ideas/` when closed.

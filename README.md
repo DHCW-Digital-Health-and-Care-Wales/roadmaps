@@ -472,5 +472,7 @@ which answers the roadmap as it is now.
 - [`docs/adr/`](docs/adr/README.md): architecture decision records.
 - [`docs/backlog/`](docs/backlog/README.md): epics, stories, defects and chores; finished
   epics are in `docs/backlog/_archive/`.
+- [`docs/ideas/`](docs/ideas/README.md): lightweight product and UX sparks (`IDA-<nnn>`)
+  captured before they become backlog work.
 - [`docs/GLOSSARY.md`](docs/GLOSSARY.md): the shared domain vocabulary.
 - [`docs/operations/`](docs/operations/): runbooks.

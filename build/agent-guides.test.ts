@@ -51,7 +51,7 @@ const FORMAT_EXAMPLES: Readonly<Record<string, readonly string[]>> = {
  * part of a word and so missed an ID set in italics (`_STY-… amendments_`, an ADR
  * section's name), which a reviewer caught instead. Review by February 2027.
  */
-const RECORD_ID = /(?<![A-Za-z\d])(?:STY|DEF|CHO|EPC)-\d{3}(?!\d)/g
+const RECORD_ID = /(?<![A-Za-z\d])(?:STY|DEF|CHO|EPC|IDA)-\d{3}(?!\d)/g
 
 function read(path: string): string {
   return readFileSync(join(ROOT, path), "utf8")
@@ -228,9 +228,13 @@ describe("agent guides", () => {
   it.each([
     ["STY-101", true],
     ["_CHO-048_", true],
+    ["IDA-001", true],
+    ["_IDA-001_", true],
     ["XSTY-101", false],
+    ["XIDA-001", false],
     ["STY-1010", false],
-  ])("reads %j as a record ID: %s", (text, isRecordId) => {
+    ["IDA-0010", false],
+  ])("reads %j as a record or idea ID: %s", (text, isRecordId) => {
     expect(text.match(RECORD_ID) !== null).toBe(isRecordId)
   })
 
@@ -253,12 +257,12 @@ describe("agent guides", () => {
     ).toEqual([])
   })
 
-  it.each(guides)("%s cites no backlog record IDs", (path) => {
+  it.each(guides)("%s cites no backlog record or idea IDs", (path) => {
     expect(
       citedRecordIds(path),
-      `${path} cites records: state the rule itself and cite its ADR; a delivery's ` +
-        "history belongs in the record and its PR. A deliberate example of the format " +
-        "goes in FORMAT_EXAMPLES.",
+      `${path} cites records or ideas: state the rule itself and cite its ADR; a ` +
+        "delivery's history belongs in the record and its PR, and an idea belongs in " +
+        "docs/ideas/. A deliberate example of the format goes in FORMAT_EXAMPLES.",
     ).toEqual([])
   })
 

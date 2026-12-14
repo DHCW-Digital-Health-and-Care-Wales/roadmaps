@@ -19,14 +19,16 @@ GitHub issues, and its destination lands here as records.
 | `backlog/_archive/`   | Terminal records, mirroring the live tree, and their index rows in `_archive/README.md`                     |
 | `backlog/_templates/` | Templates for every record type, and the status lifecycle                                                   |
 | `backlog/personas/`   | Who the product is for, one file per persona; consult on demand for UX, copy or a new story                 |
+| `ideas/`              | Lightweight plain-English product and UX sparks `IDA-<nnn>-…`, indexed in `ideas/README.md`                 |
 | `analysis/`           | Investigations written to reach a decision, indexed in `analysis/README.md`; `delivery-runs/` has run notes |
 | `operations/`         | Runbooks and authoring policy for what a person or agent does by hand                                       |
 
 Put nothing else in the root of `docs/`. A record's ID is a prefix, a dash and
 three digits: `EPC` epic, `STY` story, `DEF` defect, `CHO` chore (e.g.
-`STY-010`; ADRs match, as `ADR-001`). Each prefix is one series across the
-whole backlog, never per epic, so a story keeps its ID if it moves epic. Take
-the next free number across the live tree, `docs/backlog/_archive/` and open PRs' files
+`STY-010`; ADRs match as `ADR-001`, and ideas as `IDA-001`). Each prefix is one
+series across the whole backlog, never per epic, so a story keeps its ID if it
+moves epic. Take the next free number across the live tree,
+`docs/backlog/_archive/` and open PRs' files
 (`gh pr list --state open --limit 200 --json files --jq '.[].files[].path'`).
 
 ## Stories, chores, defects and epics
@@ -62,8 +64,9 @@ the next free number across the live tree, `docs/backlog/_archive/` and open PRs
   anyone works on it.
 - A declined finding that has caused harm, or that its delivery recommends
   fixing later, becomes a chore with Status `Proposed`; a gap nothing has hit
-  stays in the comment or PR body that names it. An improvement idea nobody
-  has accepted becomes a record with Status `Needs grilling`.
+  stays in the comment or PR body that names it. An unshaped product or UX
+  spark goes in `docs/ideas/` (below); a scoped improvement nobody has accepted
+  becomes a record with Status `Needs grilling`.
 - **`delivery-notes.md`** beside an epic's `README.md` carries what only
   agents working on that epic need: a gotcha the next story will hit, a check
   its reviewers make, a fixture or seam its stories share. The first delivery
@@ -80,8 +83,16 @@ the next free number across the live tree, `docs/backlog/_archive/` and open PRs
 ## Slices
 
 Slices point one-way from `docs/backlog/slices/` to epics, stories and ADRs; never
-reference a slice from an epic or story. State any bypass of an epic's stated order in
+reference a slice from an epic, story or idea. State any bypass of an epic's stated order in
 the slice file, where the owner accepts it as part of grilling the slice.
+
+## Ideas
+
+Start from `docs/ideas/_template.md` and index in `docs/ideas/README.md`;
+they own the format, plain-English bar and lifecycle. An idea is never
+selectable for delivery — when accepted, promote it into backlog record(s)
+and keep the closed idea flat in `docs/ideas/` with its row moved to
+_Promoted and parked_.
 
 ## Analyses
 

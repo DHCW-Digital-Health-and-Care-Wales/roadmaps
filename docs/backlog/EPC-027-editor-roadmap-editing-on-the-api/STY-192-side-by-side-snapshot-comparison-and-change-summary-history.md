@@ -34,7 +34,7 @@ _Not acceptance criteria._
 
 - **API (`EPC-026`)**: expose change-set history with `change_summaries` per roadmap
   (and per item, named by `(roadmap_id, item_id)` per `ADR-015` _STY-147 amendments_),
-  `'publish'`/`'unpublish'` change-set notes (if `STY-185` Q1(a) is chosen) and soft-ended
+  `'publish'`/`'unpublish'` change-set notes (`STY-185` D4) and soft-ended
   `publications` history (`STY-184` D8), plus historical list-name resolution against
   `snapshot.lists_revision` across v1/v2/v3 `'lists'` snapshots (`ADR-015` _Publication_
   Option 2).
@@ -50,5 +50,5 @@ _Not acceptance criteria._
   persistent `Placeholder` outside the initial MVP rollout.
 - **D2** (owner, 2026-12-13, `STY-184` grilling R1 #7a, after consulting Opus): soft-ended
   `publications` history (which snapshots were live from when to when) and any
-  `'publish'`/`'unpublish'` change-set notes (if `STY-185` Q1(a) is chosen, since those
-  change sets store no snapshot) belong here rather than in `STY-184`'s `GET …/snapshots`.
+  `'publish'`/`'unpublish'` change-set notes (`STY-185` D4; those change sets store no
+  snapshot) belong here rather than in `STY-184`'s `GET …/snapshots`.

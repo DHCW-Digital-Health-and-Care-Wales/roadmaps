@@ -8,7 +8,7 @@
   draft-vs-published and scratch cues for leads, Admins and Viewers across the editor).
 - **Status**: Active — path, 7-story MVP skeleton, 3 UX prototype passes, deferred
   placeholders and epic-order bypasses accepted (owner, 2026-12-12/13, grilling R1–R3);
-  `STY-183`–`STY-184` are `Proposed`, while `STY-185`–`STY-189` and the three UX prototype
+  `STY-183`–`STY-185` are `Proposed`, while `STY-186`–`STY-189` and the three UX prototype
   passes remain to grill
 - **Spans**:
   [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
@@ -94,15 +94,15 @@ editor stories follow
 [EPC-027's delivery notes](../EPC-027-editor-roadmap-editing-on-the-api/delivery-notes.md)
 and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 
-| Step | Epic                                                              | Story                                                                                                                                   | Scope to cover                                                                                                                                        |
-| ---- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-183](../EPC-026-roadmaps-lists-and-versioned-api/STY-183-private-server-scratch-read-discard-version-guard-and-presence-api.md)    | `GET`/`DELETE …/scratch`, required `PUT …/scratch` `expectedVersion`, top-level private `newTags` in scratch payload and caller `hasScratch` presence |
-| 2    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-184](../EPC-026-roadmaps-lists-and-versioned-api/STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md) | Draft-vs-published fields on roadmap reads, `GET …/snapshots` list (all tenant members) and `GET …/snapshots/{snapshotId}` read-only snapshot read    |
-| 3    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-185](../EPC-026-roadmaps-lists-and-versioned-api/STY-185-snapshot-pinned-publishing-and-optional-save-notes-api.md)                | `POST …/publish` requiring `{ snapshotId }` (pin latest or any earlier v2 snapshot), optional `note` on save routes, and adapter wiring               |
-| 4    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-186](../EPC-027-editor-roadmap-editing-on-the-api/STY-186-editor-live-server-scratch-sync-hydration-and-discard.md)                | API-mode scratch port/adapter, hydration on open, auto background sync, stale-tab conflict, discard, unsynced-only leave/sign-out & `403` recovery    |
-| 5    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-187](../EPC-027-editor-roadmap-editing-on-the-api/STY-187-editor-save-to-shared-draft-and-draft-status-cue.md)                     | Decoupled Save to shared draft (`republishIfPublished: false`), optional note, secondary Save-and-publish, conflict review & detail draft cue         |
-| 6    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-188](../EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md)  | Snapshot list, read-only single-snapshot view ("View published version"), choosing latest or earlier snapshot to publish/unpublish & full-stack E2E   |
-| 7    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-189](../EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md)               | `RoadmapsPage` (`RoadmapCard`) and `RoadmapNavigation` cues and filter for private scratch and unpublished shared drafts across reloads (API mode)    |
+| Step | Epic                                                              | Story                                                                                                                                   | Scope to cover                                                                                                                                                                  |
+| ---- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-183](../EPC-026-roadmaps-lists-and-versioned-api/STY-183-private-server-scratch-read-discard-version-guard-and-presence-api.md)    | `GET`/`DELETE …/scratch`, required `PUT …/scratch` `expectedVersion`, top-level private `newTags` in scratch payload and caller `hasScratch` presence                           |
+| 2    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-184](../EPC-026-roadmaps-lists-and-versioned-api/STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md) | Draft-vs-published fields on roadmap reads, `GET …/snapshots` list (all tenant members) and `GET …/snapshots/{snapshotId}` read-only snapshot read                              |
+| 3    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-185](../EPC-026-roadmaps-lists-and-versioned-api/STY-185-snapshot-pinned-publishing-and-optional-save-notes-api.md)                | `POST …/publish` requiring `{ snapshotId, expectedPublishedSnapshotId, note? }`, required `{ note? }` on `POST …/unpublish`, optional `note` on save routes, and adapter wiring |
+| 4    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-186](../EPC-027-editor-roadmap-editing-on-the-api/STY-186-editor-live-server-scratch-sync-hydration-and-discard.md)                | API-mode scratch port/adapter, hydration on open, auto background sync, stale-tab conflict, discard, unsynced-only leave/sign-out & `403` recovery                              |
+| 5    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-187](../EPC-027-editor-roadmap-editing-on-the-api/STY-187-editor-save-to-shared-draft-and-draft-status-cue.md)                     | Decoupled Save to shared draft (`republishIfPublished: false`), optional note, secondary Save-and-publish, conflict review & detail draft cue                                   |
+| 6    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-188](../EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md)  | Snapshot list, read-only single-snapshot view ("View published version"), choosing latest or earlier snapshot to publish/unpublish & full-stack E2E                             |
+| 7    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-189](../EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md)               | `RoadmapsPage` (`RoadmapCard`) and `RoadmapNavigation` cues and filter for private scratch and unpublished shared drafts across reloads (API mode)                              |
 
 ## Bypassed by this slice
 
@@ -159,6 +159,6 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
   `snapshots-and-publication-ux-analysis` (`STY-188`), and
   `draft-and-scratch-navigation-cues-ux-analysis` (`STY-189`), updating
   [GLOSSARY.md](../../GLOSSARY.md) inline as terminology settles.
-- **Grill each remaining story separately** (`STY-185`–`STY-189`; `STY-183`–`STY-184` are
+- **Grill each remaining story separately** (`STY-186`–`STY-189`; `STY-183`–`STY-185` are
   `Proposed`) against its `Open questions` (applying `refine-sizing` where a story warrants
   splitting into smaller PRs).

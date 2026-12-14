@@ -140,7 +140,7 @@ _Post-parity `EPC-026` drafting and snapshot stories opened (2026-12-12):_
 - **`STY-185` (snapshot-pinned publishing & save notes; `Proposed`, 2026-12-13, D2–D9)**:
   requires `{ snapshotId, expectedPublishedSnapshotId, note? }` immediately on
   `POST …/publish` (no bodyless shim, `409 roadmap.publication_conflict` on stale
-  publication precondition, reusing `STY-184` D7's shared parser and
+  publication precondition, reusing `STY-184` D6's shared parser and D7's
   `409 roadmap.snapshot_unreadable` across all publish paths while allowing retired list
   entries), required JSON body `{ note? }` on `POST …/unpublish`, optional `note`
   (`1..1000` via `wire.REQUEST_TEXT`, hashed in `request_hash`, amending `ADR-015`

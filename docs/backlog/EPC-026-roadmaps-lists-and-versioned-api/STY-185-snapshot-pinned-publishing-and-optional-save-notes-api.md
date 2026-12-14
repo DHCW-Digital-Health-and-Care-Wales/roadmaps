@@ -7,9 +7,10 @@
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
 - **Depends on**: STY-141 (hard, Done), STY-148 (hard, Done), STY-154 (hard, Done),
   STY-175 (hard, Done), STY-184 (hard)
-- **Binding ADRs**: ADR-015 §Editing, §History, §Publication, §STY-140 amendments,
-  §STY-166 amendments; ADR-017 §Errors, §The contract with the editor; ADR-019 §What
-  members and assigned leads may do, §Enforcement; ADR-020 §Validation
+- **Binding ADRs**: ADR-015 §Editing, §History, §Publication, §STY-130 and STY-132
+  amendments, §STY-140 amendments, §STY-166 amendments; ADR-017 §Errors, §The contract
+  with the editor; ADR-019 §What members and assigned leads may do, §Enforcement;
+  ADR-020 §Validation
 - **Suggested model**: Opus — publication snapshot validation, idempotency hash evolution,
   concurrency/access locking and keeping the editor adapter and full-stack E2E green
 - **Delivered**: _(PR link in merge history)_
@@ -33,8 +34,10 @@ API route/service/repository updates (`wire.py` `ChangeSetNote`, `errors.py`
 `services/roadmap_save.py`, `services/edit_rights.py`, `repositories/publications.py`,
 reusing `STY-184`'s shared `roadmap_snapshot.py` parser, list-entries-by-ID resolver,
 `409 roadmap.snapshot_unreadable` and `logs.py` `roadmap_id`) under
-`apps/api/src/roadmaps_api/`, `ADR-015` _History_ and Binding rules amendment for
-`change_sets.note` redaction, OpenAPI and `packages/api-types` regeneration, minimal
+`apps/api/src/roadmaps_api/`, `ADR-015` amendments (_History_ and Binding rules for
+`change_sets.note` redaction plus `docs/analysis/identity-threat-model.md`, and
+_STY-130 and STY-132 amendments_ for snapshot-pinned publish convergence and
+`expectedPublishedSnapshotId`), OpenAPI and `packages/api-types` regeneration, minimal
 editor `api-error.ts` (`roadmap.publication_conflict`) and `ApiRoadmapRepository`
 (`#snapshots` cache, `setRoadmapPublished` and `asAsked`) updates under
 `apps/editor/src/infrastructure/`, and real-PostgreSQL integration, concurrency,
@@ -129,16 +132,18 @@ max_length=NOTE_MAX_LENGTH)]`, `null`/omitted accepted, blank-only or `>1000` �
   publish/unpublish keeps no change set and drops `note` cleanly; `sendReplayingOnce`
   reuses the exact same body/note on replay.
 - **D5** (owner, 2026-12-13, grilling R1 #3a, after consulting Opus; reconciled with D2 /
-  `STY-184` D7): settles Q2 → validate snapshots via `STY-184`'s shared
+  `STY-184` D7): settles Q2 → validate snapshots via `STY-184` D6's shared
   `roadmap_snapshot.py` parser and list-entries-by-ID resolver across both `POST …/publish`
-  and `roadmap_save._publish`, in strict order `replay → hold_edit_right → load by
-(tenant_id, scope="roadmap", scope_id=roadmap_id, id=snapshot_id) (404 if absent) →
-validate → convergent no-op`. Refuse unreadable/non-v2 snapshots with `409
-roadmap.snapshot_unreadable` (reusing `STY-184` D7 per D2, logged at `error` level as
-  `roadmap_snapshot.unreadable` with `tenant_id`, `roadmap_id`, `snapshot_id`, `reason`;
-  rolling back the whole transaction and keeping the scratch on a converging
-  `save-and-publish`), and allow earlier v2 snapshots naming still-stored retired list
-  entries.
+  and `roadmap_save._publish`: on `POST …/publish`, run `open (replay detected under lock)
+→ hold_edit_right → answer a replay → load by (tenant_id, scope="roadmap",
+scope_id=roadmap_id, id=snapshot_id) (404 if absent) → validate → convergent no-op`
+  (preserving `STY-175`'s replay-after-revocation refusal); in `roadmap_save._publish`, run
+  `load → validate → convergent no-op` after the save's existing `lock_editable` and replay
+  checks. Refuse unreadable/non-v2 snapshots with `409 roadmap.snapshot_unreadable`
+  (reusing `STY-184` D7 per D2, logged at `error` level as `roadmap_snapshot.unreadable`
+  with `tenant_id`, `roadmap_id`, `snapshot_id`, `reason`; rolling back the whole
+  transaction and keeping the scratch on a converging `save-and-publish`), and allow
+  earlier v2 snapshots naming still-stored retired list entries.
 - **D6** (owner, 2026-12-13, grilling R1 #4a, after consulting Opus): settles Q3 → on
   `POST …/save-and-publish` and `POST …/save` (`republishIfPublished: true`), store `note`
   on `'save'` when `'save'` commits (paired `'publish'` in the same `batch_ref` keeps
@@ -146,19 +151,23 @@ roadmap.snapshot_unreadable` (reusing `STY-184` D7 per D2, logged at `error` lev
   converges and only `'publish'` commits, and drop `note` when both converge to a no-op
   (no change set kept); hash `note` in `_request_hash` across all three `PublishMode`s.
 - **D7** (owner, 2026-12-13, grilling R1 #5a, after consulting Opus): settles Q4 → amend
-  `ADR-015` _History_ (and Binding rules) in `STY-185`'s PR so `change_sets.note` across
-  every change-set kind is explicitly within `content:redact` (`roadmaps_redaction_definer`)
-  scope, and record that `note` never enters logs or error `params`.
+  `ADR-015` _History_ (and Binding rules) and `docs/analysis/identity-threat-model.md` in
+  `STY-185`'s PR so `change_sets.note` across every change-set kind is explicitly within
+  `content:redact` (`roadmaps_redaction_definer`) scope (noting append-only `request_hash`
+  handling alongside other hashed user-typed inputs when redaction is designed), and record
+  that `note` never enters logs or error `params`.
 - **D8** (owner, 2026-12-13, grilling R1 #6a, after consulting Opus): refines S1/S2 →
   require `expectedPublishedSnapshotId: UUID | null` on `POST …/publish` (`null` = expect
   currently unpublished, `<uuid>` = expect currently pinning `<uuid>`, hashed into
-  `request_hash`, matching `STY-183` D4), checked under the roadmap lock after replay,
-  load, validation and convergent no-op (`active.snapshot_id == snapshot_id` still
-  converges `200 OK`). Mismatch refuses with `409 roadmap.publication_conflict`
-  (`params: {}`, mapped in `api-error.ts` as `{ kind: "unknown", retryable: false }`,
-  keeping `roadmap.conflict` strictly for save merges per `ADR-017`), blocking silent
-  rollback of a co-lead's newer publication without blocking rollbacks when a co-lead only
-  saved a draft.
+  `request_hash`, matching `STY-183` D4), checked under the roadmap lock after
+  `open → hold_edit_right → replay`, load, validation and convergent no-op
+  (`active.snapshot_id == snapshot_id` still converges `200 OK`). Mismatch refuses with
+  `409 roadmap.publication_conflict` (`params: {}`, mapped in `api-error.ts` as
+  `{ kind: "unknown", retryable: false }`, keeping `roadmap.conflict` strictly for save
+  merges per `ADR-017`), blocking silent rollback of a co-lead's newer publication without
+  blocking rollbacks when a co-lead only saved a draft. Amend `ADR-015` _STY-130 and
+  STY-132 amendments_ in `STY-185`'s PR for the updated publish convergence rule and
+  precondition.
 - **D9** (owner, 2026-12-13, grilling R1 #7a, after consulting Opus; aligned with D2):
   refines S4 → `ApiRoadmapRepository` keeps a private `#snapshots` map (`roadmapUuid → {
 latestSnapshotId, publishedSnapshotId }`) populated from every `RoadmapResponse`
@@ -196,12 +205,16 @@ snapshot_id)` and `uq_publications_tenant_id_roadmap_id_active` on `ended_at IS 
     `roadmaps.last_updated` (so "Mark as updated today" belongs exclusively on `'save'`
     and `'save-and-publish'`, never standalone `POST …/publish`).
   - `apps/api/src/roadmaps_api/routes/roadmaps.py:149`: keep `republishIfPublished`
-    supported on `POST …/save` until `STY-187` stops sending `true` from the editor.
+    supported on `POST …/save` until `STY-187` stops sending `true` from the editor (ahead
+    of `STY-188`'s earlier-snapshot rollback picker; `STY-187` S3's secondary
+    "Save and publish" explicitly confirms publishing the merged shared draft).
   - `apps/editor/src/app/composition.ts:97-103` memoises one `ApiRoadmapRepository` per
-    tenant, so every `Roadmap` loaded in the editor populates `#snapshots`; isolated MSW
-    tests in `api-roadmap-repository.test.ts` seed `#snapshots` via `listRoadmaps()` or
-    `addRoadmap()`. `useSetRoadmapPublished` (`:95-97`) and `usePublishedState` (`:245-247`)
-    already handle `{ status: "changed", roadmap }` natively.
+    tenant, so every `Roadmap` loaded in the editor will populate `#snapshots` once D9 adds
+    the cache; standalone publish tests in `api-roadmap-repository.test.ts:1712` currently
+    publish on a fresh repository with no prior list/create call, so D9 must update them to
+    seed `#snapshots` via `listRoadmaps()` or `addRoadmap()`. `useSetRoadmapPublished`
+    (`:95-97`) and `usePublishedState` (`:245-247`) already handle
+    `{ status: "changed", roadmap }` natively.
 
 ## Out of scope
 

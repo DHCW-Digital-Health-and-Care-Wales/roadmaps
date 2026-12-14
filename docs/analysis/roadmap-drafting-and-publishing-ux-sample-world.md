@@ -84,7 +84,7 @@ swatches use `globals.css` semantic tokens (`--link-hover`, `--status-success-bo
 Revision numbers carry realistic gaps because `'publish'` and `'unpublish'` change sets
 increment `roadmaps.revision` without inserting a `snapshots` row (`STY-184` D2, `STY-188` D2).
 
-| Snapshot revision | Kind      | Timestamp (GMT)      | Author           | Save note                                                                          | Status at `09:30`      | Status at `09:35` (after Save to shared draft) |
+| Snapshot revision | Kind      | Local time in Wales  | Author           | Save note                                                                          | Status at `09:30`      | Status at `09:35` (after Save to shared draft) |
 | ----------------- | --------- | -------------------- | ---------------- | ---------------------------------------------------------------------------------- | ---------------------- | ---------------------------------------------- |
 | `rev 6`           | `save`    | `14 Dec 2026, 09:35` | Carys Evans      | `"Clarified outpatient reminders and prescription outcomes ahead of comms review"` | _(does not exist yet)_ | **Latest draft**                               |
 | _(rev 5)_         | _publish_ | _10 Dec 2026, 11:12_ | _Carys Evans_    | _(no snapshot stored)_                                                             | _pins `rev 4`_         | _pins `rev 4`_                                 |
@@ -156,12 +156,12 @@ Placement counts: **Recently delivered** `1`, **Now** `3`, **Next** `2`, **Later
 
 ## Pass 2 · Inspecting and publishing saved versions
 
-[Pass 2 review](snapshots-and-publication-ux-analysis.md) starts from the 09:35 save
-above. All displayed times are local to Wales. The stored snapshots table's GMT
-heading applies to November and December. The October entry shows 10:15 BST
-(09:15 UTC). The four dates in the NHS Wales App history are **save times**. On 10 December Carys saved at 11:05 and published at
-11:12. On 14 December she saves at 09:35 without publishing. A link always identifies
-one saved version, even if its Published marker moves.
+[Pass 2 review](snapshots-and-publication-ux-analysis.md) starts from the version
+Carys saved at 09:35. All displayed times are local to Wales, including 10:15 BST
+on 14 October. The four dates in the NHS Wales App history are **save times**.
+On 10 December Carys saved at 11:05 and published at 11:12. On 14 December she
+saves at 09:35 without publishing. A link always identifies one saved version, even
+if its Published marker moves.
 
 ### What is in each version
 
@@ -197,10 +197,10 @@ Electronic prescribing stay in other tabs throughout.
 
 | Branch            | NHS Wales App state or action                                                                                                                                                                                                                                                            | Latest / published | Counts    |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | --------- |
-| Review            | Huw follows a link at 09:40. At 09:41 Nia opens the empty October version while December is still published. Gareth can also inspect and publish. The first page contains the December saves. Loading older snapshots adds November and October.                                         | 6 / 4              | 2 / 6 / 4 |
+| Review            | Huw follows a link at 09:40. At 09:41 Nia opens the empty October version while December is still published. Gareth can also inspect and publish. The first page contains both December versions. Loading older snapshots adds November and October.                                     | 6 / 4              | 2 / 6 / 4 |
 | Private work      | At 09:48 Carys changes the description of Hospital appointment reminders to “Send app reminders a week before an appointment.” One field saved privately. In the failed-sync alternative the same change exists only in this tab. Carys has edits on two roadmaps, only one in this tab. | 6 / 4              | 2 / 6 / 4 |
-| Publish earlier   | From private work, Carys publishes the November save at 09:50 (change set 7). Her edit stays private. Nia opens the old December link at 09:52 and sees the same content, now an earlier version.                                                                                        | 6 / 2              | 2 / 6 / 4 |
-| Publish latest    | Carys publishes the 09:35 save at 09:50 (change set 7). Gareth checks history after publication. In the race alternative Rhys publishes it first while Carys is confirming November against rev 4. Her request fails and the editor reads the new publication.                           | 6 / 6              | 2 / 7 / 3 |
+| Publish earlier   | From private work, Carys publishes the November version at 09:50 (change set 7). Her edit stays private. Nia opens the old December link at 09:52 and sees the same content, now an earlier version.                                                                                     | 6 / 2              | 2 / 6 / 4 |
+| Publish latest    | At 09:50 Carys publishes the version she saved at 09:35 (change set 7). Gareth checks history after publication. In the race alternative Rhys publishes it first while Carys is confirming November against rev 4. Her request fails and the editor reads the new publication.           | 6 / 6              | 2 / 7 / 3 |
 | Unpublish         | Gareth takes the roadmap off the public site at 09:50 (change set 7). All four snapshots remain.                                                                                                                                                                                         | 6 / none           | 3 / 6 / 3 |
 | Lost access       | From private work, Gareth removes Carys's assignment. Rhys is the remaining lead. Carys retains the local edit for review only, loses her saved private copy and has two assignments left.                                                                                               | 6 / 4              | 2 / 6 / 4 |
 | First publication | Carys considers publishing Patient messaging at 09:45. Its three items are in rev 2 and it stays unpublished until she confirms. NHS Wales App is unchanged.                                                                                                                             | 6 / 4              | 2 / 6 / 4 |

@@ -106,7 +106,8 @@ from a row. Fetch the currently published version by ID if its save time is miss
 from the loaded pages. An empty snapshot is legal (`1C5`). Warn about **0 public
 items** before publishing it (`2A5`).
 
-If Carys publishes November's version, her private edit stays private.
+Publishing the latest draft (`2A4`) or an earlier version (`2A2`) leaves private
+edits private. Carys can publish November's version immediately.
 **Return to draft to save** closes the dialog without publishing and clears any
 picker selection (`2C11`). Saving adds the edit to the current shared draft,
 creating a new version. It cannot change November's version. To make the edit

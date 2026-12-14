@@ -6,7 +6,8 @@
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
 - **Depends on**: STY-183 (hard), STY-181 (hard, Done),
-  `scratch-and-draft-save-ux-analysis` (UX prototype prerequisite)
+  [scratch-and-draft-save-ux-analysis](../../analysis/scratch-and-draft-save-ux-analysis.md)
+  (UX prototype prerequisite)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-012, ADR-015 §Editing, §STY-143 to
   STY-150 amendments, §STY-166 amendments; ADR-018 §The editor; ADR-019 §What members and
   assigned leads may do
@@ -115,17 +116,6 @@ and this story settle)
   retry affordance, stale-tab notice and Discard confirmation on `RoadmapDetailPage` — to
   be settled by `scratch-and-draft-save-ux-analysis` before this story moves to
   `Proposed`.
-- **Q2**: When Tab B hits `409 scratch.version_conflict` (a newer scratch exists from Tab
-  A or another device), should Tab B offer only "Load latest scratch" (dropping Tab B's
-  unsynced delta) or also "Overwrite with this tab's edits"?
-  - (a) Offer "Load latest scratch" (refreshing from `GET …/scratch`, dropping only Tab
-    B's unsynced local delta after stating what will happen) (recommended) — aligns
-    directly with `ADR-015` ("A second tab or device editing the same scratch is refused
-    by the scratch's version, and refreshes") and prevents accidental data loss across
-    devices.
-  - (b) Offer both "Load latest scratch" and "Keep this tab's version" (re-PUTting with
-    the server's latest version) — gives an escape hatch if Tab B did heavy work offline,
-    at the risk of silently clobbering Tab A's edits.
 - **Q3**: If a user makes an edit and then reverts that field back to the shared draft's
   value (so zero net edits remain in their scratch), should the editor call
   `DELETE …/scratch` automatically rather than storing an empty scratch row?
@@ -164,6 +154,17 @@ and this story settle)
   `payload.newTags: [{ id: UUID7, name: { en, cy } }]` referenced by `id` in `tagIds`
   (hydrated from `payload.newTags`, pruned on untag, and resolved via `POST /tags` at Save
   time with the same UUIDv7, swapping IDs only if `POST /tags` matched an existing tag).
+- **D3** (owner, 2026-12-14, `scratch-and-draft-save-ux-analysis` scope grilling #1a,
+  #2a, #6a, #7a): settles Q2 and UI vocabulary → (1) UI copy speaks plain English
+  ("private edits", "saved privately", "Discard your edits") rather than "scratch",
+  keeping **Scratch** as the internal domain/API glossary term (`docs/GLOSSARY.md`);
+  (2) on `409 scratch.version_conflict` (Q2a), Tab B pauses sync, checks `GET …/scratch`
+  to distinguish a newer scratch from an already-saved/discarded one (D2), and offers
+  refresh-only recovery ("Load latest", dropping only Tab B's unsynced local delta, with
+  no overwrite option, per `ADR-015`); and (3) secondary dialogs outside
+  `RoadmapDetailPage` (`ItemDialog`, `RemovalDialog`, `DisconnectQuestion`, `AccountPage`,
+  `InvitationAcceptPage`, `AssignedLeadsPanel`, `Members`) take copy/rule alignment during
+  story delivery without separate prototype artboards.
 
 ## Starting point
 

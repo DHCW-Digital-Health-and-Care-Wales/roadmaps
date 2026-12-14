@@ -150,6 +150,10 @@ violations and complete English/Welsh copy, and `docs/GLOSSARY.md` reflects the 
   and Published / Latest draft markers), never contiguous "version 1, 2, 3" numbers; and
   system/platform author labels (`author.kind` `"system"` / `"platform_job"`, plus fallback
   for `displayName: null`) are localised in `en.ts`/`cy.ts`.
+- **D3** (owner, 2026-12-14, `scratch-and-draft-save-ux-analysis` scope grilling #1a,
+  #5a): UI copy speaks plain English ("private edits", never "scratch") across all three
+  passes (matching `STY-186` D3 / `STY-187` D3), and Pass 1 reserves clean header headroom
+  for this story's "View published version" / "Snapshots" / "Publish latest" controls.
 - **D3** (owner, 2026-12-13, `STY-185` grilling R1 #1a/#2a/#3a/#6a, after consulting Opus):
   `POST …/publish` requires `{ snapshotId, expectedPublishedSnapshotId, note? }`
   (`expectedPublishedSnapshotId` from the `roadmap.publication?.snapshotId ?? null` the

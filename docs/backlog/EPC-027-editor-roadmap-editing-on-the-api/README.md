@@ -33,9 +33,11 @@ stays working until
 
 ## Owner decisions waiting
 
-- Prerequisite `ux-prototypes` passes (sharing one sample world) and story grilling for
-  API-mode drafting and publishing:
-  - `scratch-and-draft-save-ux-analysis` before
+- Prerequisite `ux-prototypes` passes (sharing one sample world,
+  [roadmap-drafting-and-publishing-ux-sample-world.md](../../analysis/roadmap-drafting-and-publishing-ux-sample-world.md))
+  and story grilling for API-mode drafting and publishing:
+  - [scratch-and-draft-save-ux-analysis](../../analysis/scratch-and-draft-save-ux-analysis.md)
+    (Pass 1 prototypes ready for owner selection) before
     [STY-186](STY-186-editor-live-server-scratch-sync-hydration-and-discard.md#open-questions)
     and
     [STY-187](STY-187-editor-save-to-shared-draft-and-draft-status-cue.md#open-questions)
@@ -256,3 +258,5 @@ ahead.
   [Viewer persona](../personas/viewer.md)
 - [Members, invitations and roadmap assignments UX analysis](../../analysis/members-and-assignments-ux-analysis.md)
 - [Assigned-roadmaps visibility UX analysis](../../analysis/assigned-roadmaps-visibility-ux-analysis.md)
+- [Private edits, Save to shared draft and draft status cue UX analysis](../../analysis/scratch-and-draft-save-ux-analysis.md)
+  (and [shared drafting & publishing sample world](../../analysis/roadmap-drafting-and-publishing-ux-sample-world.md))

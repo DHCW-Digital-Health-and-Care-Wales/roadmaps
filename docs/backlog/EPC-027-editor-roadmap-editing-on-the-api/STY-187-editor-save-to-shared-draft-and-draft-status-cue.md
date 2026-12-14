@@ -6,7 +6,8 @@
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
 - **Depends on**: STY-184 (hard), STY-185 (hard), STY-186 (hard),
-  `scratch-and-draft-save-ux-analysis` (UX prototype prerequisite)
+  [scratch-and-draft-save-ux-analysis](../../analysis/scratch-and-draft-save-ux-analysis.md)
+  (UX prototype prerequisite)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-012, ADR-015 §Editing, §History,
   §Publication; ADR-019 §What members and assigned leads may do
 - **Suggested model**: Opus — separates the editing/publishing state machine cleanly in
@@ -104,16 +105,6 @@ settled `Draft` / `Save` / `Publish` terminology
   draft" (primary) from the secondary "Save and publish" shortcut, the optional note
   field, and the `RoadmapDetailPage` draft-vs-published header cue — to be settled by
   `scratch-and-draft-save-ux-analysis` before this story moves to `Proposed`.
-- **Q2**: Should the optional save `note` field show inline inside the Save confirmation
-  dialog with a visible character counter (against `NOTE_MAX_LENGTH = 1000`, or a tighter
-  UI-recommended length) and helper text explaining that every member of the tenant
-  (including Viewers) sees it in the snapshot list?
-  - (a) Optional single-line or short multi-line input in the Save dialog, helper text
-    noting that every member of the tenant sees it in the snapshot list, character bound
-    enforced cleanly (recommended) — keeps routine saves fast (can be left blank) while
-    making snapshot selection (`STY-188`) easy and avoiding surprises about audience.
-  - (b) Collapsed behind an "Add a note" disclosure inside the Save dialog — quieter
-    dialog, at the cost of an extra click when adding a note.
 - **Q3**: On `POST …/save` once `STY-187` stops sending `republishIfPublished: true` from
   API mode, should `STY-187` also clean up the unused `republishIfPublished` flag in
   `ApiRoadmapRepository` (leaving the API parameter optional/default `false` or removing
@@ -138,6 +129,18 @@ settled `Draft` / `Save` / `Publish` terminology
   Save-and-publish resolve active `payload.newTags` entries via `POST /tags` with their
   pending UUIDv7 before calling `POST …/save` (swapping IDs in `tagIds` and re-PUTting the
   scratch only when `POST /tags` matched an existing tag), matching `STY-186` D2.
+- **D3** (owner, 2026-12-14, `scratch-and-draft-save-ux-analysis` scope grilling #1a,
+  #3a, #4a, #5a, #6a, #7a): settles Q2 and narrows prototype scope → (1) UI copy speaks
+  plain English ("private edits", "saved privately") rather than "scratch", keeping
+  **Scratch** as the internal domain/API glossary term (`docs/GLOSSARY.md`); (2) the
+  optional save `note` is an always-visible inline field inside the Save (and Save and
+  publish) confirmation dialog with a visible 1,000-character limit/counter and a one-line
+  hint that every member of the organisation (including Viewers) sees it in version
+  history (Q2a); (3) `scratch-and-draft-save-ux-analysis` explores three interaction
+  models for the secondary "Save and publish" shortcut while keeping the foot bar's
+  primary action strictly Save to shared draft; and (4) Pass 1 draws `STY-187`'s
+  draft-vs-published header status states only, reserving clean structural room for Pass 2
+  (`STY-188`) to add "View published version" / "Snapshots" / "Publish latest".
 
 ## Starting point
 

@@ -102,6 +102,11 @@ recorded in `docs/GLOSSARY.md`
   private scratch presence and draft-vs-published state across reloads, guided by its own
   focused UX prototype pass (`draft-and-scratch-navigation-cues-ux-analysis`) sharing the
   drafting-and-publishing sample world, while keeping Sheets mode untouched.
+- **D2** (owner, 2026-12-14, `scratch-and-draft-save-ux-analysis` scope grilling #1a, #7a):
+  UI copy speaks plain English ("private edits", never "scratch") across `RoadmapCard` and
+  `RoadmapNavigation` (matching `STY-186` D3 / `STY-187` D3), and Pass 3 extends the
+  shared DHCW sample world in
+  [roadmap-drafting-and-publishing-ux-sample-world.md](../../analysis/roadmap-drafting-and-publishing-ux-sample-world.md).
 
 ## Starting point
 

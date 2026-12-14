@@ -170,10 +170,13 @@ roadmap a published roadmap ("Publish roadmap"), taking any pending edits with i
 _Avoid_: Save (for a published roadmap), sync, push, go live, enable
 
 **Save**:
-To write the pending edits of a roadmap that is not published: the same step as
-publishing, and nothing becomes public until the roadmap is published (ADR-012,
-STY-035).
-_Avoid_: Publish (for a roadmap that is not published), store
+In Sheets mode, to write the pending edits of a roadmap that is not published: the same
+step as publishing, and nothing becomes public until the roadmap is published (ADR-012,
+STY-035). _(Planned)_ In API mode, to promote a person's private edits into the
+roadmap's shared draft, creating a new snapshot without changing the public site
+(STY-187).
+_Avoid_: Publish (for a roadmap that is not published, or for a shared-draft save in API
+mode), store
 
 **Conflict**:
 A field, or a placement's order, a co-lead changed in the data source, to a different
@@ -367,14 +370,16 @@ roadmap without being one (ADR-019).
 _Avoid_: Owner, maintainer, public product lead
 
 **Scratch** _(API only)_:
-A person's own unsaved edits to one roadmap, kept for them alone until they save or
-discard them, or until they expire. Never public, never history.
+A person's own unsaved edits to one roadmap, kept privately on the server for them alone
+until they save or discard them, or until they expire; never public, never history.
+_(Planned)_ Code and records use the word; interface copy speaks "private edits" and
+"saved privately", never "scratch" (STY-186 D3, STY-187 D3).
 _Avoid_: Pending edit (the browser-held edits of the spreadsheet era), draft
 
 **Draft**:
-A roadmap's saved content that is not yet published, shared by its assigned leads; each
-save adds to it.
-_Avoid_: Pending edit, working copy
+A roadmap's saved content shared across the tenant's assigned leads, Admins and Viewers;
+each save adds to it without changing the published version shown on the public site.
+_Avoid_: Pending edit, working copy, scratch
 
 **Change set**:
 One saved step by one person: a save, a publish, a restore, a list or access change.

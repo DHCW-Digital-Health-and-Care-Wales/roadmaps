@@ -4,7 +4,11 @@ import { openEditItemDialog } from "./fixtures/form-dialogs"
 import { escapeFrom } from "./fixtures/keyboard"
 import { boxesOf, boxOf } from "./fixtures/layout"
 import { tokenColour } from "./fixtures/look"
-import { EXAMPLE_SPREADSHEET, type FakeTab } from "./fixtures/fake-sheets"
+import {
+  EXAMPLE_INDEX_ROWS,
+  EXAMPLE_SPREADSHEET,
+  type FakeTab,
+} from "./fixtures/fake-sheets"
 import { openLongRoadmap, openRoadmapIn } from "./fixtures/roadmap-page"
 import { connect, expect, test } from "./fixtures/test"
 
@@ -147,6 +151,93 @@ test.describe("on a desktop", () => {
     await unfold.click()
     await expect(page.getByRole("button", { name: COPY.fold })).toBeFocused()
     expect((await boxOf(sidebar)).width).toBe(256)
+  })
+
+  test("aligns every roadmap entry's swatch and initials in the folded rail regardless of initials width (DEF-072 S1)", async ({
+    page,
+    sheets,
+  }) => {
+    const [indexHeader = []] = EXAMPLE_INDEX_ROWS
+    const sampleRows = EXAMPLE_SPREADSHEET[1]?.rows ?? []
+    sheets.spreadsheet = [
+      {
+        title: "Roadmaps",
+        rows: [
+          indexHeader,
+          [
+            "NHSWalesApp",
+            "Yes",
+            "NHS Wales App",
+            "",
+            "Digital Services for the Public",
+            "",
+            "",
+            "#7b2d8e",
+          ],
+          [
+            "LINC",
+            "Yes",
+            "Laboratory Information Network",
+            "",
+            "Medicines & Diagnostics",
+            "",
+            "",
+            "#006747",
+          ],
+          [
+            "WalesWorkforce",
+            "Yes",
+            "Wales Workforce",
+            "",
+            "Single Record",
+            "",
+            "",
+            "#12a3c9",
+          ],
+        ],
+      },
+      { title: "NHSWalesApp", rows: sampleRows },
+      { title: "LINC", rows: sampleRows },
+      { title: "WalesWorkforce", rows: sampleRows },
+    ]
+    await page.goto("./")
+    await connect(page)
+    await page.getByRole("button", { name: COPY.fold }).click()
+
+    const nw = navLink(page, "NW NHS Wales App")
+    const li = navLink(page, "LI Laboratory Information Network")
+    const ww = navLink(page, "WW Wales Workforce")
+    const all = navLink(page, COPY.all)
+
+    // Single-symbol rail entries stay centred; roadmap entries start-align so colour
+    // strips and initials line up down the rail regardless of proportional letter width.
+    await expect(all).toHaveCSS("justify-content", "center")
+    await expect(nw).not.toHaveCSS("justify-content", "center")
+    await expect(li).not.toHaveCSS("justify-content", "center")
+
+    const [
+      nwSwatch,
+      nwInitials,
+      liSwatch,
+      liInitials,
+      wwLink,
+      wwSwatch,
+      wwInitials,
+    ] = await boxesOf(
+      nw.locator("span").first(),
+      nw.locator("span").nth(1),
+      li.locator("span").first(),
+      li.locator("span").nth(1),
+      ww,
+      ww.locator("span").first(),
+      ww.locator("span").nth(1),
+    )
+
+    expect(Math.abs(liSwatch.x - nwSwatch.x)).toBeLessThanOrEqual(1)
+    expect(Math.abs(liInitials.x - nwInitials.x)).toBeLessThanOrEqual(1)
+    expect(Math.abs(wwSwatch.x - nwSwatch.x)).toBeLessThanOrEqual(1)
+    expect(Math.abs(wwInitials.x - nwInitials.x)).toBeLessThanOrEqual(1)
+    expect(wwInitials.right).toBeLessThanOrEqual(wwLink.right)
   })
 })
 

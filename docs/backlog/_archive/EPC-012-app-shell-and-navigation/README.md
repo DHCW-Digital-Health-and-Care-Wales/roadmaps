@@ -185,6 +185,9 @@ top bar) prefers to.
   STY-057's delivery, and on the default branch before it.
 - [DEF-070](../defects/DEF-070-pinned-notices-clip-the-bottom-of-the-focus-outline.md):
   pinned notices clip the bottom of the focus outline. Done; found by STY-181.
+- [DEF-072](../defects/DEF-072-collapsed-navigation-rail-indents-roadmaps-with-narrower-initials.md):
+  roadmap entries with narrower initials appear indented in the collapsed navigation
+  rail. Done; reported by the owner.
 
 ## Related
 

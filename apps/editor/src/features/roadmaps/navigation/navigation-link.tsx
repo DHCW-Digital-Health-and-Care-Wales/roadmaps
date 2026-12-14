@@ -61,11 +61,19 @@ interface NavigationEntryProps
 const entryClasses =
   "rounded-lg has-[[aria-current=page]]:bg-sidebar-accent has-[[aria-pressed=true]]:bg-sidebar-accent"
 
-/** What a link and the text beside the links share: their size and place for the mark. */
-function boxClasses(rail: boolean): string {
+/**
+ * What a link and the text beside the links share: their size and place for the mark.
+ * In a rail, icons and count circles sit centred while roadmap entries start-align so
+ * every colour strip and pair of initials forms one column regardless of letter widths
+ * (DEF-072).
+ */
+function boxClasses(rail: boolean, mark: NavigationMark): string {
+  const baseClasses =
+    "relative flex min-h-10 items-center gap-2 rounded-lg py-2"
+  if (!rail) return cn(baseClasses, "px-2")
   return cn(
-    "relative flex min-h-10 items-center gap-2 rounded-lg py-2",
-    rail ? "justify-center px-1" : "px-2",
+    baseClasses,
+    "colour" in mark ? "ps-1.5 pe-1" : "justify-center px-1",
   )
 }
 
@@ -73,9 +81,9 @@ function boxClasses(rail: boolean): string {
  * A link on navy: white, DHCW's active blue on hover, yellow when focused, and bold for
  * the current page. Its dot turns dark while the link is yellow (`EntryDot`).
  */
-function linkClasses(rail: boolean): string {
+function linkClasses(rail: boolean, mark: NavigationMark): string {
   return cn(
-    boxClasses(rail),
+    boxClasses(rail, mark),
     "group/entry outline-none hover:bg-sidebar-accent focus-visible:focus-fill aria-[current=page]:font-bold",
   )
 }
@@ -251,7 +259,7 @@ function NavigationEntry({
       nameLang={nameLang}
       mark={mark}
       around={(label) => (
-        <a {...anchor} className={linkClasses(rail)}>
+        <a {...anchor} className={linkClasses(rail, mark)}>
           {label}
         </a>
       )}
@@ -271,7 +279,9 @@ export function NavigationText({ rail, name, mark }: NavigationEntryShape) {
       rail={rail}
       name={name}
       mark={mark}
-      around={(label) => <span className={boxClasses(rail)}>{label}</span>}
+      around={(label) => (
+        <span className={boxClasses(rail, mark)}>{label}</span>
+      )}
     />
   )
 }
@@ -313,7 +323,7 @@ export function NavigationButton({
           type="button"
           aria-pressed={pressed}
           onClick={onPress}
-          className={cn(linkClasses(rail), "w-full text-start")}
+          className={cn(linkClasses(rail, mark), "w-full text-start")}
         >
           {label}
         </button>

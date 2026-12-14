@@ -4,7 +4,13 @@ import { openEditItemDialog } from "./fixtures/form-dialogs"
 import { escapeFrom } from "./fixtures/keyboard"
 import { boxesOf, boxOf } from "./fixtures/layout"
 import { tokenColour } from "./fixtures/look"
-import { EXAMPLE_SPREADSHEET, type FakeTab } from "./fixtures/fake-sheets"
+import {
+  EXAMPLE_INDEX_ROWS,
+  EXAMPLE_SPREADSHEET,
+  roadmapRow,
+  withRoadmapIndex,
+  type FakeTab,
+} from "./fixtures/fake-sheets"
 import { openLongRoadmap, openRoadmapIn } from "./fixtures/roadmap-page"
 import { connect, expect, test } from "./fixtures/test"
 
@@ -147,6 +153,53 @@ test.describe("on a desktop", () => {
     await unfold.click()
     await expect(page.getByRole("button", { name: COPY.fold })).toBeFocused()
     expect((await boxOf(sidebar)).width).toBe(256)
+  })
+
+  test("start-aligns roadmap entries in the folded rail while keeping icon entries centred and wide initials in view (DEF-072 S1)", async ({
+    page,
+    sheets,
+  }) => {
+    const [indexHeader = []] = EXAMPLE_INDEX_ROWS
+    sheets.spreadsheet = withRoadmapIndex([
+      indexHeader,
+      roadmapRow({
+        Sheet: "ProductA",
+        Enabled: "Yes",
+        Title: "NHS Wales App",
+        Colour: "#7b2d8e",
+      }),
+      roadmapRow({
+        Sheet: "ProductB",
+        Enabled: "Yes",
+        Title: "Laboratory Information Network",
+        Colour: "#006747",
+      }),
+      roadmapRow({
+        Sheet: "ProductC",
+        Enabled: "Yes",
+        Title: "Wales Workforce",
+        Colour: "#12a3c9",
+      }),
+    ])
+    await page.goto("./")
+    await connect(page)
+    await page.getByRole("button", { name: COPY.fold }).click()
+
+    const nw = navLink(page, "NW NHS Wales App")
+    const li = navLink(page, "LI Laboratory Information Network")
+    const ww = navLink(page, "WW Wales Workforce")
+    const all = navLink(page, COPY.all)
+
+    // Single-symbol rail entries stay centred; roadmap entries start-align so colour
+    // strips and initials line up down the rail regardless of proportional letter width.
+    await expect(all).toHaveCSS("justify-content", "center")
+    await expect(nw).not.toHaveCSS("justify-content", "center")
+    await expect(li).not.toHaveCSS("justify-content", "center")
+    await expect(ww).not.toHaveCSS("justify-content", "center")
+
+    // Wide two-letter initials stay inside the rail entry without overflowing it.
+    const [wwLink, wwInitials] = await boxesOf(ww, ww.locator("span").nth(1))
+    expect(wwInitials.right).toBeLessThanOrEqual(wwLink.right)
   })
 })
 

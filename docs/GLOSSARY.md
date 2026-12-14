@@ -170,9 +170,10 @@ roadmap a published roadmap ("Publish roadmap"), taking any pending edits with i
 _Avoid_: Save (for a published roadmap), sync, push, go live, enable
 
 **Save**:
-To write pending edits of a roadmap that is not published in Sheets mode (ADR-012,
-STY-035), or _(planned)_ in API mode to promote a person's private edits into the shared
-draft without changing the public site.
+In Sheets mode, to write the pending edits of a roadmap that is not published: the same
+step as publishing, and nothing becomes public until it is published (ADR-012, STY-035).
+_(planned)_ In API mode, to promote a person's private edits into the shared draft
+without changing the public site.
 _Avoid_: Publish (for an unpublished roadmap or an API-mode draft save), store
 
 **Conflict**:

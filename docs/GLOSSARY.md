@@ -20,7 +20,7 @@ marked _(API only)_ name what the API stores and the editor does not yet use.
 - [Connection](#connection): Connection, Session, Expired session, Renew, Access token
 - [Problems](#problems): Problem kind, Retryable problem, Forbidden
 - [Languages](#languages): Supported language, Catalogue, Endonym
-- [Delivery](#delivery): Record, Story, Defect, Chore, Epic, Owner
+- [Delivery](#delivery): Record, Story, Defect, Chore, Epic, Idea, Owner
 
 ## Language
 

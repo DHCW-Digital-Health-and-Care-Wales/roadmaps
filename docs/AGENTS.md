@@ -25,11 +25,11 @@ GitHub issues, and its destination lands here as records.
 
 Put nothing else in the root of `docs/`. A record's ID is a prefix, a dash and
 three digits: `EPC` epic, `STY` story, `DEF` defect, `CHO` chore (e.g.
-`STY-010`; ADRs match as `ADR-001`, and ideas as `IDA-001`). Each prefix is one
-series across the whole backlog, never per epic, so a story keeps its ID if it
-moves epic. Take the next free number across the live tree,
-`docs/backlog/_archive/` and open PRs' files
-(`gh pr list --state open --limit 200 --json files --jq '.[].files[].path'`).
+`STY-010`; ADRs match, as `ADR-001`, and ideas as `IDA-001`, each numbered
+within its own folder). Each backlog prefix is one series across the whole
+backlog, never per epic, so a story keeps its ID if it moves epic. Take the
+next free number across the live tree, `docs/backlog/_archive/` and open PRs'
+files (`gh pr list --state open --limit 200 --json files --jq '.[].files[].path'`).
 
 ## Stories, chores, defects and epics
 
@@ -65,7 +65,7 @@ moves epic. Take the next free number across the live tree,
 - A declined finding that has caused harm, or that its delivery recommends
   fixing later, becomes a chore with Status `Proposed`; a gap nothing has hit
   stays in the comment or PR body that names it. An unshaped product or UX
-  spark goes in `docs/ideas/` (below); a scoped improvement nobody has accepted
+  spark goes in `docs/ideas/` (below); any other improvement nobody has accepted
   becomes a record with Status `Needs grilling`.
 - **`delivery-notes.md`** beside an epic's `README.md` carries what only
   agents working on that epic need: a gotcha the next story will hit, a check
@@ -90,9 +90,7 @@ the slice file, where the owner accepts it as part of grilling the slice.
 
 Start from `docs/ideas/_template.md` and index in `docs/ideas/README.md`;
 they own the format, plain-English bar and lifecycle. An idea is never
-selectable for delivery — when accepted, promote it into backlog record(s)
-and keep the closed idea flat in `docs/ideas/` with its row moved to
-_Promoted and parked_.
+selectable for delivery.
 
 ## Analyses
 

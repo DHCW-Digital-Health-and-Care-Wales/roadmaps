@@ -34,24 +34,25 @@ const GUIDE_FILES = new Set([
 ])
 const GUIDE_NAMES = new Set(["AGENTS.md", "CLAUDE.md"])
 const BINARY_EXTENSIONS = new Set([".png"])
-/** `docs/` defines the record ID format, so its own guide is exempt, and no other. */
+/** `docs/` defines the record and idea ID formats, so its own guide is exempt, and no other. */
 const RECORDS_GUIDE = "docs/AGENTS.md"
 
 /**
- * A record ID a guide shows once as an example of the format, not as a citation of a
- * record: the guide, then the IDs it may show. A test below fails when the example goes,
- * so the list cannot outlive it.
+ * A backlog record or idea ID a guide shows once as an example of the format, not as a
+ * citation: the guide, then the IDs it may show. A test below fails when the example
+ * goes, so the list cannot outlive it.
  */
 const FORMAT_EXAMPLES: Readonly<Record<string, readonly string[]>> = {
   ".agents/skills/implement-story/references/pull-requests.md": ["STY-010"],
 }
 
 /**
+ * Matches backlog record IDs (`STY`, `DEF`, `CHO`, `EPC`) and idea IDs (`IDA`).
  * Not preceded by a letter or digit, nor followed by a digit, since `\b` treats `_` as
  * part of a word and so missed an ID set in italics (`_STY-… amendments_`, an ADR
  * section's name), which a reviewer caught instead. Review by February 2027.
  */
-const RECORD_ID = /(?<![A-Za-z\d])(?:STY|DEF|CHO|EPC|IDA)-\d{3}(?!\d)/g
+const RECORD_OR_IDEA_ID = /(?<![A-Za-z\d])(?:STY|DEF|CHO|EPC|IDA)-\d{3}(?!\d)/g
 
 function read(path: string): string {
   return readFileSync(join(ROOT, path), "utf8")
@@ -69,8 +70,8 @@ function selectGuides(paths: readonly string[]): string[] {
 }
 
 /** Each example is exempt once: a second citation of its ID in the file still fails. */
-function citedRecordIds(path: string): string[] {
-  const cited: string[] = [...(read(path).match(RECORD_ID) ?? [])]
+function citedRecordOrIdeaIds(path: string): string[] {
+  const cited: string[] = [...(read(path).match(RECORD_OR_IDEA_ID) ?? [])]
   for (const example of FORMAT_EXAMPLES[path] ?? []) {
     const index = cited.indexOf(example)
     if (index !== -1) cited.splice(index, 1)
@@ -235,7 +236,7 @@ describe("agent guides", () => {
     ["STY-1010", false],
     ["IDA-0010", false],
   ])("reads %j as a record or idea ID: %s", (text, isRecordId) => {
-    expect(text.match(RECORD_ID) !== null).toBe(isRecordId)
+    expect(text.match(RECORD_OR_IDEA_ID) !== null).toBe(isRecordId)
   })
 
   it("reads the repository's guides, skills, roles, lanes and agent definitions", () => {
@@ -259,7 +260,7 @@ describe("agent guides", () => {
 
   it.each(guides)("%s cites no backlog record or idea IDs", (path) => {
     expect(
-      citedRecordIds(path),
+      citedRecordOrIdeaIds(path),
       `${path} cites records or ideas: state the rule itself and cite its ADR; a ` +
         "delivery's history belongs in the record and its PR, and an idea belongs in " +
         "docs/ideas/. A deliberate example of the format goes in FORMAT_EXAMPLES.",
@@ -269,7 +270,7 @@ describe("agent guides", () => {
   it.each(Object.entries(FORMAT_EXAMPLES))(
     "%s still shows its format example",
     (path, ids) => {
-      const shown = read(path).match(RECORD_ID) ?? []
+      const shown = read(path).match(RECORD_OR_IDEA_ID) ?? []
       expect(shown).toEqual(expect.arrayContaining([...ids]))
     },
   )

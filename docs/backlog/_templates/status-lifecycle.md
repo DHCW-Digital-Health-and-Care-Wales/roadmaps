@@ -110,6 +110,4 @@ stateDiagram-v2
 
 ## Ideas
 
-`docs/ideas/_template.md` and `docs/ideas/README.md` own an idea's lifecycle
-(`Spark` | `Exploring` | `Promoted` | `Parked`). Ideas are never selectable
-for delivery and stay flat in `docs/ideas/` when closed.
+`docs/ideas/README.md` and `docs/ideas/_template.md` own an idea's lifecycle.

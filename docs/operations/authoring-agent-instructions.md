@@ -56,8 +56,8 @@ belongs in a comment at that site, where the next agent to touch it reads it.
   `docs/backlog/{epic}/delivery-notes.md` (`docs/AGENTS.md`).
 - **A delivery's history**: what changed, its decisions, its evidence. That is
   the record's Delivery section and its PR.
-- **Story, chore, defect and idea IDs, and provenance stamps** such as
-  "(owner, 2026-11-10)". Each records a delivery, unshaped idea or decision's
+- **Backlog record and idea IDs, and provenance stamps** such as
+  "(owner, 2026-11-10)". Each points at a delivery, an idea or a decision's
   history, not a rule; cite the ADR behind a rule instead, and state an owner
   decision as the rule itself. A rule that makes sense only with the story open
   is not yet written well enough.

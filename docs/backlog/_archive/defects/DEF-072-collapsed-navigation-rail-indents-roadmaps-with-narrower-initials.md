@@ -23,11 +23,11 @@ looks jagged, making `LI` appear indented.
 
 At commit `1dad9779309f12cf3a0dee17ae6fb0a88f47dd8c` on the default branch:
 
-1. Open the editor on a desktop viewport (`>= 1024px`, e.g. `1280 × 800`) against the
-   seeded DHCW roadmaps (`NHS Wales App` / `NW`, `Choose Pharmacy` / `CP`,
+1. Open the editor in API mode on a desktop viewport (`>= 1024px`, e.g. `1280 × 800`)
+   against the seeded DHCW roadmaps (`NHS Wales App` / `NW`, `Choose Pharmacy` / `CP`,
    `Laboratory Information Network` / `LI`, `Welsh Clinical Portal` / `WC`,
-   `Welsh Nursing Care Record` / `WN`, `National Data Resource` / `ND`), in either API
-   or Sheets mode.
+   `Welsh Nursing Care Record` / `WN`, `National Data Resource` / `ND`). Sheets mode
+   shows the same defect for any roadmaps whose initials differ in proportional width.
 2. Click "Fold the navigation" to collapse the sidebar to its rail.
 3. Inspect the vertical alignment of the colour strips and initials down the rail.
 
@@ -102,6 +102,6 @@ None.
 
 ### Scenario evidence
 
-| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1       | `apps/editor/tests/e2e/shell-navigation.spec.ts` (`aligns every roadmap entry's swatch and initials in the folded rail regardless of initials width (DEF-072 S1)`: observed red before the fix — `NW` had `justify-content: center` — and green after; asserts `All roadmaps` stays centred, `NW` and `LI` are not centred, `LI`, `NW` and `WW` swatches and initials share the same `x` within 1px, and `WW` fits inside its link), plus before/after desktop light and dark screenshots of the six seeded DHCW roadmaps |
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S1       | `apps/editor/tests/e2e/shell-navigation.spec.ts` (`start-aligns roadmap entries in the folded rail while keeping icon entries centred and wide initials in view (DEF-072 S1)` holds non-centred `justify-content` on `NW`, `LI` and `WW`, centred `All roadmaps`, and `WW` fitting within its link; sibling desktop and phone tests in `shell-navigation.spec.ts` and `navigation-welsh.spec.ts` hold the unchanged full sidebar and phone drawer); `apps/editor/tests/e2e/unpublished-changes.spec.ts` and the shared `: "justify-center px-1"` branch in `boxClasses` hold the centred unpublished-changes count circle; before/after desktop light and dark screenshots of the six seeded DHCW roadmaps confirm every swatch at `x = 14px` and initials at `x = 28px` |

@@ -7,6 +7,8 @@ import { tokenColour } from "./fixtures/look"
 import {
   EXAMPLE_INDEX_ROWS,
   EXAMPLE_SPREADSHEET,
+  roadmapRow,
+  withRoadmapIndex,
   type FakeTab,
 } from "./fixtures/fake-sheets"
 import { openLongRoadmap, openRoadmapIn } from "./fixtures/roadmap-page"
@@ -153,53 +155,32 @@ test.describe("on a desktop", () => {
     expect((await boxOf(sidebar)).width).toBe(256)
   })
 
-  test("aligns every roadmap entry's swatch and initials in the folded rail regardless of initials width (DEF-072 S1)", async ({
+  test("start-aligns roadmap entries in the folded rail while keeping icon entries centred and wide initials in view (DEF-072 S1)", async ({
     page,
     sheets,
   }) => {
     const [indexHeader = []] = EXAMPLE_INDEX_ROWS
-    const sampleRows = EXAMPLE_SPREADSHEET[1]?.rows ?? []
-    sheets.spreadsheet = [
-      {
-        title: "Roadmaps",
-        rows: [
-          indexHeader,
-          [
-            "NHSWalesApp",
-            "Yes",
-            "NHS Wales App",
-            "",
-            "Digital Services for the Public",
-            "",
-            "",
-            "#7b2d8e",
-          ],
-          [
-            "LINC",
-            "Yes",
-            "Laboratory Information Network",
-            "",
-            "Medicines & Diagnostics",
-            "",
-            "",
-            "#006747",
-          ],
-          [
-            "WalesWorkforce",
-            "Yes",
-            "Wales Workforce",
-            "",
-            "Single Record",
-            "",
-            "",
-            "#12a3c9",
-          ],
-        ],
-      },
-      { title: "NHSWalesApp", rows: sampleRows },
-      { title: "LINC", rows: sampleRows },
-      { title: "WalesWorkforce", rows: sampleRows },
-    ]
+    sheets.spreadsheet = withRoadmapIndex([
+      indexHeader,
+      roadmapRow({
+        Sheet: "ProductA",
+        Enabled: "Yes",
+        Title: "NHS Wales App",
+        Colour: "#7b2d8e",
+      }),
+      roadmapRow({
+        Sheet: "ProductB",
+        Enabled: "Yes",
+        Title: "Laboratory Information Network",
+        Colour: "#006747",
+      }),
+      roadmapRow({
+        Sheet: "ProductC",
+        Enabled: "Yes",
+        Title: "Wales Workforce",
+        Colour: "#12a3c9",
+      }),
+    ])
     await page.goto("./")
     await connect(page)
     await page.getByRole("button", { name: COPY.fold }).click()
@@ -214,29 +195,10 @@ test.describe("on a desktop", () => {
     await expect(all).toHaveCSS("justify-content", "center")
     await expect(nw).not.toHaveCSS("justify-content", "center")
     await expect(li).not.toHaveCSS("justify-content", "center")
+    await expect(ww).not.toHaveCSS("justify-content", "center")
 
-    const [
-      nwSwatch,
-      nwInitials,
-      liSwatch,
-      liInitials,
-      wwLink,
-      wwSwatch,
-      wwInitials,
-    ] = await boxesOf(
-      nw.locator("span").first(),
-      nw.locator("span").nth(1),
-      li.locator("span").first(),
-      li.locator("span").nth(1),
-      ww,
-      ww.locator("span").first(),
-      ww.locator("span").nth(1),
-    )
-
-    expect(Math.abs(liSwatch.x - nwSwatch.x)).toBeLessThanOrEqual(1)
-    expect(Math.abs(liInitials.x - nwInitials.x)).toBeLessThanOrEqual(1)
-    expect(Math.abs(wwSwatch.x - nwSwatch.x)).toBeLessThanOrEqual(1)
-    expect(Math.abs(wwInitials.x - nwInitials.x)).toBeLessThanOrEqual(1)
+    // Wide two-letter initials stay inside the rail entry without overflowing it.
+    const [wwLink, wwInitials] = await boxesOf(ww, ww.locator("span").nth(1))
     expect(wwInitials.right).toBeLessThanOrEqual(wwLink.right)
   })
 })

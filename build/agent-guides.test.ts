@@ -235,8 +235,8 @@ describe("agent guides", () => {
     ["XIDA-001", false],
     ["STY-1010", false],
     ["IDA-0010", false],
-  ])("reads %j as a record or idea ID: %s", (text, isRecordId) => {
-    expect(text.match(RECORD_OR_IDEA_ID) !== null).toBe(isRecordId)
+  ])("reads %j as a record or idea ID: %s", (text, isRecordOrIdeaId) => {
+    expect(text.match(RECORD_OR_IDEA_ID) !== null).toBe(isRecordOrIdeaId)
   })
 
   it("reads the repository's guides, skills, roles, lanes and agent definitions", () => {

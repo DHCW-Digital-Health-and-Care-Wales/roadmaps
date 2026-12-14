@@ -153,3 +153,60 @@ Placement counts: **Recently delivered** `1`, **Now** `3`, **Next** `2`, **Later
 
 - **Reused verbatim from `apps/editor/src/i18n/locales/cy.ts`**: `Iechyd a Gofal Digidol Cymru`, `Golygydd Mapiau Trywydd`, `Mapiau Trywydd`, `Mae hwn yn wasanaeth newydd. Bydd eich adborth yn ein helpu i'w wella.`, `Sefydliad`, `Chwilio`, `Plygu'r llywio`, `Dewislen`, `Cyfrif, {{name}}`, `Pob map trywydd`, `Cau pob un`, `Dim teulu cynnyrch`, `Teuluoedd, categorïau a sefydliadau`, `Aelodau`, `Ychwanegu eitem`, `Mwy`, `Adnewyddu`, `Manylion y cynnyrch`, `Arweinwyr penodedig:`, `Gweld yn unig`, `Heb ei gyhoeddi`, `Wedi newid`, `Beth sy'n newid`, `Nodi ei fod wedi'i ddiweddaru heddiw`, `Canslo`, `Gwaredu`, `Statws:`, `Diweddarwyd …`, `Cardiau`, `Cryno`, `Neidio i`, `Nawr`, `Nesaf`, `Hwyrach`.
 - **Draft Welsh (requires fluent Welsh review before launch, `ADR-008`)**: `4 golygiad preifat`, `Cadwyd yn breifat · 09:32`, `Cadw i'r drafft a rennir`, `Cadw i'r drafft a rennir?`, `Bydd eich 4 golygiad preifat yn cael eu hychwanegu at y drafft a rennir i gydweithwyr eu hadolygu. Bydd y wefan gyhoeddus yn parhau i ddangos y fersiwn a gyhoeddwyd ar 10 Rhagfyr 2026.`, `Nodyn ar gyfer hanes fersiynau (dewisol)`, `95 / 1,000 o nodau`, `Gall pawb yn Iechyd a Gofal Digidol Cymru, gan gynnwys Gwylwyr, ddarllen y nodyn hwn.`, `Yn barod i gyhoeddi nawr?`, `Cadw a chyhoeddi…`, `Cyhoeddwyd · 10 Rhagfyr 2026 · Dim newidiadau drafft heb eu cyhoeddi.`, `Newidiadau drafft heb eu cyhoeddi`, `Rydych chi'n gweld y drafft a rennir. Mae'r wefan gyhoeddus yn dangos y fersiwn a gyhoeddwyd ar 10 Rhagfyr 2026.`
+
+## Pass 2 · Inspecting and publishing saved versions
+
+[Pass 2 review](snapshots-and-publication-ux-analysis.md) starts from the 09:35 save
+above. Times are in the same morning session, in GMT. The four dates in the NHS Wales
+App history are **save times**. On 10 December Carys saved at 11:05 and published at
+11:12. On 14 December she saves at 09:35 without publishing. A link always identifies
+one saved version, even if its Published marker moves.
+
+### What is in each version
+
+- **NHS Wales App, 14 October, 10:15** (rev 1). Carys created the roadmap with its
+  title, short name, family, category and public product lead. No items, status label,
+  last updated date, vision, service description or note yet.
+- **18 November, 14:20** (rev 2). Same nine items in the same positions as rev 4
+  above. The roadmap was last updated on 18 November. The expected outcome for
+  **Book GP appointments** was “Patients can book an appointment outside practice
+  hours.” The only tag on that item and **Order repeat prescriptions** was
+  `Patients`. Other fields match rev 4.
+- **10 December, 11:05** (rev 4) and **14 December, 09:35** (rev 6). Use the table
+  above, applying exactly the four edits and new last updated date to rev 6. Each
+  has nine public items. An omitted field on an item is empty.
+- **Patient messaging** was imported by the system on 1 December at 08:00 (rev 1,
+  no note, last updated 1 December, the two Now items below). Carys added the Next
+  item on 8 December at 15:10 (rev 2, note “Added a questionnaire for upcoming
+  appointments”, last updated 8 December). Both have the product facts above and
+  no vision or service description. Neither has ever been published at 09:45.
+
+| Patient messaging in saved order          | Description                                             | Expected outcome                                                 | Phase     | Tags                    | Organisations |
+| ----------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------- | --------- | ----------------------- | ------------- |
+| Now 1 · Appointment confirmation alerts   | Send a message when a clinic books an appointment.      | Patients can check the date and time without phoning the clinic. | Beta      | Accessibility, Patients | All Wales     |
+| Now 2 · Clinic cancellation notices       | Tell patients when a clinic cancels their appointment.  | Patients can avoid an unnecessary journey.                       | Beta      | Patients                | All Wales     |
+| Next 1 · Two-way pre-clinic questionnaire | Ask patients what support they need before their visit. | Clinics can arrange support in advance.                          | Discovery | None                    | All Wales     |
+
+### Separate branches after the save
+
+Each row starts afresh from 09:35 unless it names another branch. The 12 roadmaps
+stay active. Counts are **not published / matching / draft ahead**. Only the active
+tab's edits affect the existing sidebar. The private edits on Shared care record and
+Electronic prescribing stay in other tabs throughout.
+
+| Branch            | NHS Wales App state or action                                                                                                                                                                                                                                                            | Latest / published | Counts    |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | --------- |
+| Review            | Huw follows a link at 09:40. Gareth can also inspect and publish. The first page contains the December saves. Loading older snapshots adds November and October.                                                                                                                         | 6 / 4              | 2 / 6 / 4 |
+| Private work      | At 09:48 Carys changes the description of Hospital appointment reminders to “Send app reminders a week before an appointment.” One field saved privately. In the failed-sync alternative the same change exists only in this tab. Carys has edits on two roadmaps, only one in this tab. | 6 / 4              | 2 / 6 / 4 |
+| Publish earlier   | From private work, Carys publishes the November save at 09:50 (change set 7). Her edit stays private. Nia opens the old December link at 09:52 and sees the same content, now an earlier version.                                                                                        | 6 / 2              | 2 / 6 / 4 |
+| Publish latest    | Carys publishes the 09:35 save at 09:50 (change set 7). Gareth checks history after publication. In the race alternative Rhys publishes it first while Carys is confirming November against rev 4. Her request fails and the editor reads the new publication.                           | 6 / 6              | 2 / 7 / 3 |
+| Unpublish         | Gareth takes the roadmap off the public site at 09:50 (change set 7). All four snapshots remain.                                                                                                                                                                                         | 6 / none           | 3 / 6 / 3 |
+| Lost access       | From private work, Gareth removes Carys's assignment. Rhys is the remaining lead. Carys retains the local edit for review only, loses her saved private copy and has two assignments left.                                                                                               | 6 / 4              | 2 / 6 / 4 |
+| First publication | Carys considers publishing Patient messaging at 09:45. Its three items are in rev 2 and it stays unpublished until she confirms. NHS Wales App is unchanged.                                                                                                                             | 6 / 4              | 2 / 6 / 4 |
+
+Loading, failed reads, an unavailable link, an unreadable payload, an expired session
+and a lost answer are independent alternatives. None establishes a new publication.
+An unreadable October payload replaces the readable one only in that failure example.
+The empty roadmap is a real creation snapshot. A valid active roadmap always has a
+latest snapshot. The two-row page size exercises pagination on a short history. The
+review asks about that choice and the proposed labels and actions.

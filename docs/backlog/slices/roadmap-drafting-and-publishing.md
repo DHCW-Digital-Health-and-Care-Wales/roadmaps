@@ -10,8 +10,9 @@
   placeholders and epic-order bypasses accepted (owner, 2026-12-12/13, grilling R1–R3);
   `STY-183`–`STY-185` are `Proposed`, UX Prototype 1
   ([`scratch-and-draft-save-ux-analysis`](../../analysis/scratch-and-draft-save-ux-analysis.md))
-  is settled (`STY-186` D4, `STY-187` D4), and remaining grilling for `STY-186`–`STY-187`
-  plus UX Prototypes 2–3 and `STY-188`–`STY-189` remain
+  is settled (`STY-186` D4, `STY-187` D4) and
+  [UX Prototype 2](../../analysis/snapshots-and-publication-ux-analysis.md) is ready for
+  design selection. UX Prototype 3 and remaining grilling for `STY-186`–`STY-189` follow
 - **Spans**:
   [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
   [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)
@@ -82,11 +83,11 @@ owner, 2026-12-12, R2 #6a).
   `STY-186` and `STY-187`. _(Settled 2026-12-14 in `STY-186` D4 / `STY-187` D4: `1A` +
   `1A3`, `2A` + `2B` split button jumping to `2A2` + `2C2` post-save `Publish now…` +
   `2B3` conflict warning, `3A`; UI speaks "private edits", keeping "scratch" internal.)_
-- **UX Prototype 2 (`snapshots-and-publication-ux-analysis`)**: snapshot list (revisions,
-  author, timestamp, note, published/latest markers), read-only single-snapshot view
-  ("View published version" and inspecting any older snapshot), and choosing the latest or
-  an earlier snapshot to publish (revert publication) or unpublish. Prerequisite for
-  `STY-188`.
+- **UX Prototype 2 ([Snapshots and publication](../../analysis/snapshots-and-publication-ux-analysis.md))**:
+  [Compare the desktop and phone designs](../../analysis/snapshots-and-publication-ux-analysis/snapshots-and-publication-ux-prototypes.html)
+  for browsing saved versions by date, author and note, opening one read-only, publishing
+  the latest or an earlier version and unpublishing. The list marks the latest draft and
+  the published version. Prerequisite for `STY-188`.
 - **UX Prototype 3 (`draft-and-scratch-navigation-cues-ux-analysis`)**: `RoadmapsPage`
   (`RoadmapCard`) and `RoadmapNavigation` (sidebar dots, counts, narrowed filter,
   collapsed rail and phone drawer) distinguishing "Not published", "Unpublished draft
@@ -159,12 +160,12 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 
 ## Points to settle when grilling
 
-- **Run the remaining UX prototype passes** (in dedicated threads, sharing
-  [`roadmap-drafting-and-publishing-ux-sample-world.md`](../../analysis/roadmap-drafting-and-publishing-ux-sample-world.md)):
-  Pass 1 ([`scratch-and-draft-save-ux-analysis`](../../analysis/scratch-and-draft-save-ux-analysis.md),
-  `STY-186`, `STY-187`) is settled; next run `snapshots-and-publication-ux-analysis`
-  (`STY-188`) and `draft-and-scratch-navigation-cues-ux-analysis` (`STY-189`), updating
-  [GLOSSARY.md](../../GLOSSARY.md) inline as terminology settles.
+- **Choose the Pass 2 designs** in [Snapshots and publication](../../analysis/snapshots-and-publication-ux-analysis.md)
+  (`STY-188` Q1). D5 settles the shareable version link and the warning with a route to save
+  private edits first. [Pass 1](../../analysis/scratch-and-draft-save-ux-analysis.md) is settled.
+- **Run Pass 3** (`draft-and-scratch-navigation-cues-ux-analysis`, `STY-189`) in a dedicated
+  thread with the [shared sample world](../../analysis/roadmap-drafting-and-publishing-ux-sample-world.md),
+  updating the [glossary](../../GLOSSARY.md) as terminology settles.
 - **Grill each remaining story separately** (`STY-186`–`STY-189`; `STY-183`–`STY-185` are
   `Proposed`) against its `Open questions` (applying `refine-sizing` where a story warrants
   splitting into smaller PRs).

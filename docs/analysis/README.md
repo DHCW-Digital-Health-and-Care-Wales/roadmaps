@@ -41,6 +41,7 @@ A folder beside a UX analysis holds its mock-ups or prototype.
 | [Reordering items](reorder-items-ux-analysis.md)                                       | Reordering a placement's items                                                                                                |
 | [Compact view](roadmap-compact-view-ux-analysis.md)                                    | A compact view of a roadmap's page                                                                                            |
 | [Roadmap page shell](roadmap-page-shell-ux-analysis.md)                                | A roadmap page's shell                                                                                                        |
+| [Snapshots and publication](snapshots-and-publication-ux-analysis.md)                  | Reviewing a saved version, publishing the latest or an earlier version and unpublishing in API mode                           |
 
 ## Delivery runs
 

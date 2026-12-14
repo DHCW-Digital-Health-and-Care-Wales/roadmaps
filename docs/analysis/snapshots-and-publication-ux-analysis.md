@@ -1,0 +1,228 @@
+# Snapshots and publication — UX analysis
+
+**14 December 2026 · Pass 2 · For design review · Base `79c3898b`**
+
+[Open the desktop and phone frames](snapshots-and-publication-ux-analysis/snapshots-and-publication-ux-prototypes.html)
+and compare **1B** with **1A** and **1C**, then **2B** with **2A** and **2C**.
+The two choices can be made independently. The review bar and zoom work. The editor
+screens are static so we can judge placement, sequence and what people see before
+they commit. Each code identifies a pair of frames at 1280 and 375 px. **M** means
+phone and **D** means desktop.
+
+**How should a member find the exact roadmap discussed at a meeting, and how should
+a lead choose which version the public site will show?** This covers one active
+roadmap in API mode for [STY-188](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md).
+Only the documentation and one self-contained prototype page change.
+
+In the [shared example](roadmap-drafting-and-publishing-ux-sample-world.md#pass-2--inspecting-and-publishing-saved-versions),
+Carys saved NHS Wales App at 09:35 on 14 December. Its nine items include new reminder
+wording. The public site still shows the 10 December save. In one branch she has
+since changed the wording again, privately. Read each alternative from that starting
+point. The different outcomes are separate examples.
+
+## Readers and where they are
+
+- **Huw**, a [Viewer](../backlog/personas/viewer.md), follows a link on his phone
+  before a meeting. On a laptop he wants to check what the public can see. **Nia**,
+  an unassigned Product Lead, opens the same link after publication has changed.
+- **Carys**, an [assigned Product Lead](../backlog/personas/product-lead.md), works
+  on a laptop and checks an urgent correction on her phone. She needs to recognise
+  co-lead **Rhys Pritchard**’s November save and keep her own unfinished sentence.
+- **Gareth**, a [Tenant Admin](../backlog/personas/tenant-admin.md), steps in for
+  the leads. He checks who is responsible and which version is published before
+  replacing it or taking it off the site.
+- The [public reader](../backlog/personas/public-reader.md) sees the chosen content
+  after the site's next update. A save note and the identity of the person who saved
+  it are for colleagues in the editor.
+
+## Journeys covered
+
+| Group                      | Journey                                                                                                                                         | Story                                                            |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| 1. Find a saved version    | Browse older saves, follow a published or shared link, inspect details and items, return to work.                                               | STY-188 S1–S2, S5–S6, Q1, D2 and D5. STY-184 supplies the reads. |
+| 2. Choose what goes public | Publish for the first time, replace a publication with the latest or an earlier save, keep private edits or save them first, unpublish.         | STY-188 S3–S6, Q1, D3–D5. STY-185 supplies the writes.           |
+| 3. Shared states           | Recover from a failed read, a stale choice, a lost response, session expiry or a change of access. Each appears once and applies to A, B and C. | STY-188 S1–S6, STY-109, STY-181 and STY-186.                     |
+
+[Pass 1](scratch-and-draft-save-ux-analysis.md#settled-design) owns editing, private
+saves, discard, conflict review and Save and publish. Pass 3 owns list and sidebar
+changes (STY-189). The existing sidebar still counts only this tab's pending work.
+The public site, Sheets, sign-in setup, retired roadmaps, restoring content into the
+draft, live updates, comparisons, change history, resetting the draft, expiry and
+bulk actions are outside this pass.
+
+## What every design shares
+
+### A link identifies one save
+
+The draft header keeps **View published version** while a publication exists. It
+opens the snapshot identified by that publication. A date in the list opens its
+own snapshot. Both arrive at a full read-only roadmap with a dated banner, a
+**Copy link** action and **Back to shared draft**. In `1C2` and `1C3` the link still
+opens 10 December. Only the status and available routes have changed.
+
+The proposed route under the existing hash router (ADR-004) is
+`#/$tenantSlug/roadmaps/$roadmapId/snapshots/$snapshotId`. The editor uses the
+roadmap slug and resolves it to its UUID for the API. A child path survives the
+[sign-in return path](../../apps/editor/src/features/auth/return-path.ts), which
+drops the query. A query parameter would lose the meeting selection on a signed-out
+visit. Only C also needs a list route ending in `/snapshots`. A and B keep the
+disclosure or panel local. No confirmation, private content or pending write belongs
+in the address. Copy announces success or directs the reader to the address bar.
+
+Back and Forward follow visits. **Back to shared draft** goes straight to the roadmap,
+even from a cold link. In the same tab, preserve the edit, scroll position and
+return focus. On a new visit use the title and Pass 1's private-save recovery.
+A local-only change cannot be recovered from a different tab or a reload.
+
+### What the dates and labels mean
+
+- The list reads `GET …/snapshots` in descending revision order. A publish consumes
+  a revision without adding a snapshot. Use the local save time, author and optional
+  note, never a made-up sequence number. Increase time precision for collisions.
+  Show **System**, **Platform job** or **Name unavailable** as appropriate. Wrap
+  notes and keep their original language. Every member can read them.
+- **Load older snapshots** appends using `beforeRevision = nextBeforeRevision`
+  until the cursor is null. In `1A2` the example requests two rows to exercise the
+  boundary. The other complete lists show the same four saves after loading.
+- **Latest draft** and **Published** can sit together (`1C4`, dark theme).
+  A draft is ahead when `publication` exists and its `snapshotId` differs from
+  `latestSnapshot.id`. With no publication, show **Not published** and omit the
+  shortcut. An active roadmap has at least its creation or import snapshot.
+- Read `GET …/snapshots/{snapshotId}` for the saved roadmap, ordered items and
+  count. Use current list labels, even for retired entries, per STY-184 D6.
+  Assignment and access come from the current roadmap. The product's public lead
+  and Last updated belong to the saved content. The publication date comes from
+  `publishedAt`. Publishing never advances Last updated.
+- All members can read. There is no edit action, private overlay or save bar on a
+  snapshot, even for an Admin. Only `roadmap.canPublish` exposes publication
+  actions. A link grants no rights. The banner and the assignment line answer
+  separate questions about the version and the person's access.
+
+### Before and after confirmation
+
+The confirmation names the chosen save, the version it replaces if any and when
+readers will see the result. Resolve the chosen snapshot before confirmation, even
+from a row. Fetch the currently published save by ID if its save time is missing
+from the loaded pages. An empty snapshot is legal (`1C5`). Warn about **0 public
+items** before publishing it (`2A5`).
+
+When Carys has private edits, **Return to draft to save** cancels the publication.
+She can save to the shared draft, then publish that new version. A failed private
+save offers a return to **Retry** (`2B4`). She can still publish the selected version
+immediately. Neither action silently includes her edit. Check her own private state
+on a direct visit too, allowing for a local edit that has yet to reach the server.
+
+`POST …/publish` sends the chosen `snapshotId` and the `expectedPublishedSnapshotId`
+she confirmed, including explicit `null` on first publication. If a newer draft is
+discovered, retain the chosen ID and correct any “latest” wording before confirming.
+If the choice is already public, show that state without claiming a new publication.
+Refresh the roadmap, banners and list markers from the result and current reads.
+Announce the outcome immediately. A later change takes precedence over a stale success.
+
+`POST …/unpublish` takes `{}` without a note. It ends the active publication and
+keeps every save. **There is no expected version check on unpublish.** Refresh before
+asking. If a co-lead publishes between that check and confirmation, their version
+can be taken down too. The question below covers how to communicate this.
+
+### Shared states and focus
+
+| Frames      | Recovery                                                                                                                                                                                                                                                                  |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `3A1`–`3A5` | Announce loading. Retry just the failed list, page or version. Keep previously loaded rows. Focus the first newly appended date after loading more.                                                                                                                       |
+| `3B1`–`3B2` | An unavailable link gives no information about another roadmap or tenant. For `409 roadmap.snapshot_unreadable`, offer another save instead of retrying the same one. Use the date only when already known from the list. Apply the same refusal on publish.              |
+| `3B3`       | On session expiry, hold the page while the member signs in again in a new tab. Recheck the same person's access and current publication before a fresh confirmation. Never submit automatically. Follow the editor's existing clear-on-sign-out and account-change rules. |
+| `3C1`       | Rhys published first. On `409 roadmap.publication_conflict`, refresh, show what is published now (or that nothing is), keep Carys's choice visible and require confirmation again. This is separate from a draft merge.                                                   |
+| `3C2`       | After a lost response and one replay with the same key and request, hold further writes until **Refresh** resolves the outcome.                                                                                                                                           |
+| `3C3`       | On a 403, recheck permissions. Here Carys lost her assignment and the server removed her private copy. She can review or discard the remaining local edit. Remove write actions. A loss of publishing rights alone does not imply deletion.                               |
+
+The captions mark keyboard focus. Use the version banner on arrival and the current
+row on reopening history when present. Keep focus in a panel or dialog, start a
+confirmation on **Cancel** and return focus to its trigger on cancellation. Give
+repeated **View** and **Publish** controls the save date in their accessible names.
+Use arrow keys in the radio group, announce status changes once and keep focused
+content above the bottom bar. The frames illustrate the intended results.
+
+## 1. Find a saved version
+
+Huw has a date from a meeting. Carys recognises Rhys's note faster than the date.
+Try finding November, checking the tags on **Order repeat prescriptions**, then
+returning to Carys's unfinished reminder in **Now**.
+
+| Design                              | Idea                                                                                                                                                     | Strengths                                                                                                                                                                                          | Risks                                                                                                                            |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| **1A · Inline** (`1A1`–`1A4`)       | Expand **Snapshots** below the draft status. Load older rows in place. A date opens the full saved version.                                              | Huw can check the two December dates without leaving the roadmap or opening a dialog.                                                                                                              | Each page pushes the items further down. On a phone the history can fill the space between the sticky controls and the save bar. |
+| **1B · Panel** (`1B1`–`1B6`)        | Use the editor's side panel on desktop and bottom sheet on phone. Choosing a date closes it. Reopen from the banner with **Viewing** on the current row. | Keeps the draft in place. The list scrolls separately. The date stays visible above the earlier wording (`1B4`). Carys can move from one save to another without passing through her edited draft. | Checking several versions means reopening the panel each time. Long notes leave little room for other dates on a phone.          |
+| **1C · History page** (`1C1`–`1C5`) | Give history a page with aligned columns on desktop and stacked rows on phone. **All snapshots** returns to the list.                                    | Good for checking multiple authors and longer notes. Huw can send a link to the whole list as well as one save.                                                                                    | A separate destination adds a return step. The list needs to remember loaded pages and the reader's position.                    |
+
+**Recommendation — 1B**, with the direct published link and a full-width version
+page. Most meeting links bypass the list entirely. For an occasional search, this
+keeps the items still while the reader scans dates. Preserve loaded rows on reopen.
+If the linked save is off the loaded page, show its date in the panel heading and
+mark its row when reached.
+
+## 2. Choose what goes public
+
+Carys needs to replace December's published wording with November's today. The
+14 December save must stay available for review. Her 09:48 edit must stay private.
+A second task is to publish the latest save. A third is to take the roadmap off the
+site without deleting it.
+
+| Design                                        | Idea                                                                                                                                                                                                                                      | Strengths                                                                                                                                                                    | Risks                                                                                                                                                    |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **2A · Act from the list** (`2A1`–`2A7`)      | A dated row on the draft opens confirmation directly. **Publish latest** skips the list. Use **More** to unpublish.                                                                                                                       | Fast when Carys already knows the date. `2A3` shows both the unchanged draft and her remaining edit.                                                                         | Adjacent rows have similar buttons. A note may be too vague to identify the right wording. A lead who inspects first must return to the list.            |
+| **2B · Read before publishing** (`2B1`–`2B5`) | **Publish latest** opens the saved draft for review. An earlier date leads to the same view. **Publish this version** opens confirmation. Unpublish from **More** on the draft.                                                           | The target is the version in front of Carys, including its actual items. The same path works from a colleague's link.                                                        | Adds a page for a familiar latest save. **View only** needs to make clear that the content is fixed while a lead can still publish it.                   |
+| **2C · Separate selection** (`2C1`–`2C10`)    | **Manage publication** separates the current publication from a radio list of alternatives. Start with no choice. **View** inspects without selecting. **Continue** confirms the selected date. **Unpublish roadmap** has its own action. | Gareth can see what will be replaced and change his choice before continuing. The selection stays visible on a phone. First publication has no removal action (`2C7`–`2C9`). | A second list repeats the history. Returning from View must preserve the selection. A stale selection is easy to miss after looking at a different save. |
+
+**Recommendation — 2B**, with **Unpublish roadmap** in **More** as in `2A6`.
+The November note mentions prescriptions. Only the actual version lets Carys
+check the reminder wording too. Keep Pass 1's **Publish now…** immediately after
+a successful save. It goes straight to confirmation for that exact save. In all
+three designs, keep the separate atomic **Save and publish** path from Pass 1.
+
+## Decisions needed
+
+STY-188 D5 settles Q2 and Q3. The warning and stable editor link apply throughout.
+The rows below are proposals for review.
+
+| Question                                   | Options                                                                                                                                            | Recommendation                                                                                                                                                       |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Q1 · Where does history open?              | 1A inline, 1B panel, 1C list page.                                                                                                                 | **1B** with **View published version** on the draft and **Browse snapshots** on the saved version.                                                                   |
+| Q1 · How does a lead publish or unpublish? | 2A row action, 2B read first, 2C separate choice. For an unpublished roadmap, **Publish roadmap** follows the chosen model.                        | **2B** with **More** for unpublishing. Keep the immediate post-save shortcut. Return to the draft after A or B succeeds, or to the list for C.                       |
+| Q1 · How does a link survive sign-in?      | Put the snapshot ID in a child path or in a query. Offer **Copy link** or rely on the address bar.                                                 | **Child path and Copy link**. Keep panels and unconfirmed selections local.                                                                                          |
+| Q1 · How much history at once?             | Two rows as in the pagination example, a longer batch, or the API default of 50.                                                                   | **Ten per request** in a panel, with Load older. Use the save time, author, note and text markers shown here, with extra time precision for ties.                    |
+| Q1 · What goes in confirmation?            | Include the item count and the save note, or shorten the summary to author and date. Offer a separate publication note now or defer it.            | **Include count and save note**. Defer publication notes until STY-192 can display them. Keep the zero-item warning and private-edit route together when both apply. |
+| Additional choice · Unpublish race         | Show the current date alone, explicitly warn that the action removes whatever is published at confirmation, or revisit the API guard with STY-185. | **Keep the explicit warning** in `2A7`, `2B5` and `2C5`. If the action must remove only the version seen, STY-185 needs a new precondition.                          |
+
+## Not yet drawn
+
+- Two saves in the same minute, a full-length note, a clipboard failure, a linked row beyond the
+  loaded history and the platform-job or missing-name fallbacks. A long confirmation
+  needs a scrollable body with the actions in reach.
+- `2C10` checks Welsh widths. New interface wording there is **draft Welsh**.
+  The notes remain as entered. Full bilingual copy, keyboard behaviour, screen-reader
+  announcements, contrast and zero axe violations belong to STY-188 S6.
+- S5 is a full-stack test. Exercise private save, reload, draft save with note,
+  publication, another save, Huw's view and the 403 path. For a real rollback,
+  choose a different earlier snapshot from the one currently published. Selecting
+  the current one again would exercise the no-op. Verify the public read after each
+  step. The frames show the editor checkpoints only.
+
+## What does not change
+
+Publication chooses a snapshot. It never restores that content into the draft.
+This review changes no API, schema, permissions, public data, editor routes or
+production UI. It relies on STY-184 and STY-185 as planned, including their ADR-015
+amendments. The API-only adapter stays behind the domain boundary (ADR-002).
+Sheets keeps its existing publish flow.
+
+## Related
+
+- [Editor roadmap editing on the API](../backlog/EPC-027-editor-roadmap-editing-on-the-api/README.md)
+  and [STY-188 decisions](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md#decisions)
+- [Snapshot reads](../backlog/EPC-026-roadmaps-lists-and-versioned-api/STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md#decisions)
+  and [publication writes](../backlog/EPC-026-roadmaps-lists-and-versioned-api/STY-185-snapshot-pinned-publishing-and-optional-save-notes-api.md#decisions)
+- [Pass 1 decisions](scratch-and-draft-save-ux-analysis.md#settled-design),
+  [shared sample world](roadmap-drafting-and-publishing-ux-sample-world.md)
+  and [glossary](../GLOSSARY.md)
+- [ADR-015 on history and publication](../adr/ADR-015-the-roadmap-database-is-postgresql-tenant-scoped-and-versioned.md)
+  and [ADR-019 on permissions](../adr/ADR-019-the-api-authorises-every-route-from-a-permission-catalogue-in-code.md)

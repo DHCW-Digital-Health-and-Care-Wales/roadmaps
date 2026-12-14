@@ -1,24 +1,35 @@
 # Snapshots and publication — UX analysis
 
-**14 December 2026 · Pass 2 · For design review · Base `79c3898b`**
+**14 December 2026 · Pass 2 · Flows selected · Read-only view for review · Base `79c3898b`**
 
-[Open the desktop and phone frames](snapshots-and-publication-ux-analysis/snapshots-and-publication-ux-prototypes.html)
-and compare **1B** with **1A** and **1C**, then **2B** with **2A** and **2C**.
-Matching letters show one way to combine the choices. See [how to mix them](#combining-the-choices).
-The review bar and zoom work. The editor screens are static so we can judge
-placement, sequence and what people see before they commit. Each code identifies
-a pair of frames at 1280 and 375 px. **M** means phone and **D** means desktop.
+[Compare five phone treatments for earlier versions](snapshots-and-publication-ux-analysis/read-only-versions-phone-prototypes.html)
+or [open the original desktop and phone frames](snapshots-and-publication-ux-analysis/snapshots-and-publication-ux-prototypes.html).
+Both pages have working review bars and zoom. The editor screens are static.
+On the original page each code identifies a pair of frames at 1280 and 375 px.
+**M** means phone and **D** means desktop.
 
 **How should a member find the exact roadmap discussed at a meeting, and how should
 a lead choose which version the public site will show?** This covers one active
 roadmap at a time in API mode for [STY-188](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md).
-Only the documentation and one self-contained prototype page change.
+Only the documentation and two self-contained prototype pages change.
 
 In the [shared example](roadmap-drafting-and-publishing-ux-sample-world.md#pass-2--inspecting-and-publishing-saved-versions),
 Carys saved NHS Wales App at 09:35 on 14 December. Its nine items include new reminder
 wording. The public site still shows the 10 December version. In one branch she has
 since changed the wording again, privately. Read each alternative from that starting
 point. The different outcomes are separate examples.
+
+## Settled design
+
+The owner chose **1B** and **2B** on 14 December 2026 ([STY-188 D5–D6](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md#decisions)).
+
+- Browse saved versions in a side panel on desktop or a bottom sheet on a phone.
+  Select a date to open its read-only page. Each version has a shareable editor link.
+- Review the version before confirming publication. Keep **Unpublish roadmap**
+  in **More** on the draft. Pass 1's shortcuts still apply.
+- Private edits stay private. Offer a route to save them to the shared draft first.
+- Make an earlier version easy to distinguish from the editable draft at a glance.
+  [The phone study](#recognising-an-earlier-version-on-a-phone) explores how.
 
 ## Readers and where they are
 
@@ -205,24 +216,49 @@ page. With 1A the action expands the list in place. With 1B it opens the sheet.
 | `3W2`       | After a lost response and one replay with the same key and request, hold further writes until **Refresh** resolves the outcome.                                                                                                                                                                                               |
 | `3W3`       | On a 403, recheck permissions. Here Carys lost her assignment and the server removed her private copy. She can review or discard the remaining local edit. Remove write actions. A loss of publishing rights alone does not imply deletion.                                                                                   |
 
+## Recognising an earlier version on a phone
+
+[Open the separate phone study](snapshots-and-publication-ux-analysis/read-only-versions-phone-prototypes.html) (base `b26a57d2`, STY-188 S2).
+Compare **R** first. In the original `1B4M` the date and the small **View only** badge
+are easy to miss while reading **Hospital appointment reminders**. Each alternative
+shows Carys opening Rhys's 18 November version (**M1**), then reading **Now** (**M2**)
+at 375 px. Look for **Read only**, the save time and a way back to the draft.
+The label describes the content. Carys can still publish this version.
+
+| Design            | Idea                                                            | Strengths                                                                              | Risks                                                                             |
+| ----------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| A · Blue wash     | Tint the page and keep the cards white.                         | The space around every card signals the change.                                        | The draft already uses blue for unpublished changes.                              |
+| B · Plum frame    | Join a dated strip to a continuous border.                      | The edges stay in sight while reading. The eye, label and date also work in greyscale. | Each edge takes 6 px. Check wrapping on narrower phones.                          |
+| C · Stamped paper | Show stacked sheets with a folded corner and a read-only stamp. | The shape distinguishes a saved copy without relying on colour.                        | The stamp can look like approval. The stack takes space above the items.          |
+| D · Filmstrip     | Frame the cards with navy perforated edges.                     | The pattern remains visible down the page.                                             | The pattern can distract from long text. Navy alone can look like a theme change. |
+| E · Bottom bar    | Pin the date, label and return action below a striped edge.     | The way back stays within thumb reach.                                                 | Readers who look only at the header may miss it.                                  |
+
+**Recommendation — B.** The frame marks the whole view even when a single card
+fills the screen. Keep the label and date pinned with the section controls. Apply the
+cue to versions older than the latest draft, including an older publication.
+Keep **Published version** where applicable. A member's permission to edit the
+draft is independent of which version they are reading.
+
 ## Decisions needed
 
-STY-188 D5 settles Q2 and Q3. The warning and stable editor link apply throughout.
-The rows below are proposals for review.
+STY-188 D5 and D6 settle the scope and the two flows. The following details remain open.
 
-| Question                                   | Options                                                                                                                                            | Recommendation                                                                                                                                                          |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Q1 · Where does history open?              | 1A inline, 1B panel, 1C list page.                                                                                                                 | **1B** with **View published version** on the draft and **Browse snapshots** on the saved version.                                                                      |
-| Q1 · How does a lead publish or unpublish? | 2A row action, 2B read first, 2C separate choice. For an unpublished roadmap, **Publish roadmap** follows the chosen model.                        | **2B** with **More** for unpublishing. Keep the immediate post-save shortcut. Return to the draft after A or B succeeds, or to the list for C.                          |
-| Q1 · How does a link survive sign-in?      | Put the snapshot ID in a child path or in a query. Offer **Copy link** or rely on the address bar.                                                 | **Child path and Copy link**. Keep panels and unconfirmed selections local.                                                                                             |
-| Q1 · What should the list be called?       | Use **Snapshots** for the list and **saved version** for an entry, or use **Saved versions** and **View version** throughout.                      | Keep **Snapshots** for the collection as in STY-188 D4 and use **version** in the actions.                                                                              |
-| Q1 · How much history at once?             | Two rows as in the pagination example, a longer batch, or the API default of 50.                                                                   | **Ten per request** in a panel, with Load older. Use the save time, author, note and text markers shown here, with extra time precision for ties.                       |
-| Q1 · What goes in confirmation?            | Include the item count and the save note, or shorten the summary to author and date. Offer a separate publication note now or defer it.            | **Include count and save note**. Defer publication notes until STY-192 can display them. Keep the zero-item warning and private-edit route together when both apply.    |
-| Q1 · How should the warning explain D5?    | Name only what stays private, or also explain where the edit goes if saved.                                                                        | **Explain both.** The chosen version stays fixed. Saving creates a new version of the shared draft (`2A2`, `2A5`, `2B4`, `2C11`).                                       |
-| Additional choice · Unpublish race         | Show the current date alone, explicitly warn that the action removes whatever is published at confirmation, or revisit the API guard with STY-185. | **Say the action removes whichever version is published** in `2A7`, `2B5` and `2C5`. If the action must remove only the version seen, STY-185 needs a new precondition. |
+| Question                                      | Options                                                                                                                                            | Recommendation                                                                                                                                                          |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Q1 · How should an earlier version stand out? | A blue wash, B plum frame, C stamped paper, D filmstrip or E bottom bar.                                                                           | **B** in the phone study. Check the selected treatment on desktop, in both themes and with Welsh labels.                                                                |
+| Q1 · How does a link survive sign-in?         | Put the snapshot ID in a child path or in a query. Offer **Copy link** or rely on the address bar.                                                 | **Child path and Copy link**. Keep panels and unconfirmed selections local.                                                                                             |
+| Q1 · What should the list be called?          | Use **Snapshots** for the list and **saved version** for an entry, or use **Saved versions** and **View version** throughout.                      | Keep **Snapshots** for the collection as in STY-188 D4 and use **version** in the actions.                                                                              |
+| Q1 · How much history at once?                | Two rows as in the pagination example, a longer batch, or the API default of 50.                                                                   | **Ten per request** in a panel, with Load older. Use the save time, author, note and text markers shown here, with extra time precision for ties.                       |
+| Q1 · What goes in confirmation?               | Include the item count and the save note, or shorten the summary to author and date. Offer a separate publication note now or defer it.            | **Include count and save note**. Defer publication notes until STY-192 can display them. Keep the zero-item warning and private-edit route together when both apply.    |
+| Q1 · How should the warning explain D5?       | Name only what stays private, or also explain where the edit goes if saved.                                                                        | **Explain both.** The chosen version stays fixed. Saving creates a new version of the shared draft (`2A2`, `2A5`, `2B4`, `2C11`).                                       |
+| Additional choice · Unpublish race            | Show the current date alone, explicitly warn that the action removes whatever is published at confirmation, or revisit the API guard with STY-185. | **Say the action removes whichever version is published** in `2A7`, `2B5` and `2C5`. If the action must remove only the version seen, STY-185 needs a new precondition. |
 
 ## Not yet drawn
 
+- The additional phone study covers one earlier version in English and the light
+  theme. The currently published version, latest-draft review and other roles
+  remain in the original frames. The selected treatment still needs checking in
+  those contexts, distinguishing a published snapshot from the latest draft.
 - Two versions saved in the same minute, a full-length note, a clipboard failure, a linked row beyond the
   loaded history and the platform-job or missing-name fallbacks. A long confirmation
   needs a scrollable body with the actions in reach.
@@ -254,3 +290,10 @@ Sheets keeps its existing publish flow.
   and [glossary](../GLOSSARY.md)
 - [ADR-015 on history and publication](../adr/ADR-015-the-roadmap-database-is-postgresql-tenant-scoped-and-versioned.md)
   and [ADR-019 on permissions](../adr/ADR-019-the-api-authorises-every-route-from-a-permission-catalogue-in-code.md)
+
+## Outcome
+
+On 14 December 2026 the owner selected **1B** and **2B**.
+[STY-188 D6](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md#decisions)
+records those choices and the need for a stronger visual distinction on earlier
+versions. The five phone treatments remain alternatives.

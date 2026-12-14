@@ -6,7 +6,9 @@
   (`DEF-046`, `DEF-058`, `DEF-071` and standalone `DEF-044`).
   `STY-186`–`STY-189` and `DEF-056` need grilling. `STY-191`, `STY-192` and `STY-195`
   are placeholders.
-- **Progress**: 20 of 27 terminal. None is selectable: `STY-186`–`STY-187` have settled UX prototypes and await remaining story grilling; `STY-188` awaits design selection and grilling. `STY-189` awaits its prototype and grilling.
+- **Progress**: 20 of 27 terminal. None is selectable. `STY-186`–`STY-187` have settled UX prototypes
+  and await remaining story grilling. `STY-188` has a chosen flow and awaits its read-only
+  treatment and grilling. `STY-189` awaits its prototype and grilling.
 - **Binding ADRs**: ADR-002, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -43,7 +45,8 @@ stays working until
     and
     [STY-187](STY-187-editor-save-to-shared-draft-and-draft-status-cue.md#open-questions))
   - [Snapshots and publication](../../analysis/snapshots-and-publication-ux-analysis.md)
-    (Pass 2 scope agreed in `STY-188` D5). Choose how to browse and publish versions for
+    (Pass 2, `STY-188` D5–D6). The owner chose the history panel and review before
+    publication. Choose how to distinguish an earlier version from the draft in
     [STY-188](STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md#open-questions)
   - `draft-and-scratch-navigation-cues-ux-analysis` before
     [STY-189](STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md#open-questions)
@@ -124,7 +127,7 @@ _Post-parity `EPC-027` drafting, snapshots and publishing stories opened (2026-1
   "Mark as updated today", existing co-lead conflict review, secondary Save-and-publish
   shortcut and calm draft-vs-published status cue on `RoadmapDetailPage` for all roles.
 - **`STY-188` (snapshots & choosing published version; `Needs grilling`,
-  [Pass 2 designs for review](../../analysis/snapshots-and-publication-ux-analysis.md))**: snapshot list, read-only single-snapshot
+  [Pass 2 selected flows and phone study](../../analysis/snapshots-and-publication-ux-analysis.md))**: snapshot list, read-only single-snapshot
   view ("View published version" and older snapshots), choosing the latest or an earlier
   snapshot to publish (revert publication) or unpublish, and full-stack E2E.
 - **`STY-189` (list & sidebar cues; `Needs grilling`,

@@ -6,7 +6,7 @@
 - **Area**: Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E + Docs
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
 - **Depends on**: STY-184 (hard), STY-185 (hard), STY-187 (hard),
-  [Pass 2 design selection](../../analysis/snapshots-and-publication-ux-analysis.md#decisions-needed) (UX prototype prerequisite)
+  [Pass 2 read-only view](../../analysis/snapshots-and-publication-ux-analysis.md#decisions-needed) (UX prototype prerequisite)
 - **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-010, ADR-015 §History, §Publication;
   ADR-019 §What members and assigned leads may do
 - **Suggested model**: Opus — read-only snapshot viewing state/routing, snapshot picker
@@ -107,14 +107,17 @@ violations and complete English/Welsh copy, and `docs/GLOSSARY.md` reflects the 
 
 ## Open questions
 
-- **Q1**: How should a member find a snapshot and how should a lead choose what
-  goes public? [Compare the designs](../../analysis/snapshots-and-publication-ux-analysis.md#decisions-needed)
-  before this story moves to `Proposed`. D5 fixes the private-edit rule and stable links.
-  - **Browse** — 1A inline, **1B in a panel (recommended)** or 1C on a history page.
-  - **Publish** — 2A from a row, **2B after viewing the version (recommended)** or
-    2C in a separate picker. A and B put Unpublish in More. C puts it in the picker.
+- **Q1**: How should an earlier snapshot stand out from the editable draft, both
+  on opening it and while reading the items? D6 settles the panel and publication flow.
+  [Compare the phone frames](../../analysis/snapshots-and-publication-ux-analysis/read-only-versions-phone-prototypes.html)
+  before this story moves to `Proposed`.
+  - **Appearance** — A blue wash, **B plum frame (recommended)**, C stamped paper,
+    D filmstrip or E bottom bar. Check the chosen treatment on desktop and in both themes.
   - **Link** — **a child route (recommended)** or a query parameter. The editor
     drops query parameters when returning from sign-in.
+  - [Other details for grilling](../../analysis/snapshots-and-publication-ux-analysis.md#decisions-needed)
+    include labels, page size, confirmation content and what happens if publication
+    changes during unpublishing.
 
 ## Decisions
 
@@ -147,15 +150,21 @@ violations and complete English/Welsh copy, and `docs/GLOSSARY.md` reflects the 
   for this story's "View published version" / "Snapshots" / "Publish latest" controls.
 - **D5** (owner, 2026-12-14, [Pass 2 scope](../../analysis/snapshots-and-publication-ux-analysis.md)
   #1a, #2a, #3a):
-  - **Q1** stays open for design review. Compare inline history, a history panel and a
-    dedicated history page on desktop and phone, including how each leads to inspection,
-    publication and unpublishing.
+  - **Q1** was left for design review. D6 records the resulting choices.
   - **Q2a**: allow publishing any chosen saved snapshot while the lead has private edits,
     including edits still in this tab. Warn that they stay private and offer a route to
     save them first. Requiring a save or discard could delay an urgent correction.
   - **Q3a**: give each saved snapshot a stable, shareable editor URL. Back, Forward,
     reload and a colleague's link should reach that same snapshot even if someone has
     since published another one. Local selection alone would lose the meeting link.
+- **D6** (owner, 2026-12-14, [Pass 2 selection](../../analysis/snapshots-and-publication-ux-analysis.md#outcome)):
+  - **1B**: open history in a side panel on desktop and a bottom sheet on phones.
+    Selecting a version opens its read-only page. Reopen history from that page.
+  - **2B**: review the chosen version before confirming publication. Keep Unpublish
+    in More on the draft. Pass 1's immediate post-save and Save and publish paths remain.
+  - An earlier version looks too similar to the editable draft at a glance in
+    `1B3`–`1B4`. Make that difference visible even after scrolling. Explore the
+    treatment on phones first. The exact appearance remains open in Q1.
 
 ## Starting point
 

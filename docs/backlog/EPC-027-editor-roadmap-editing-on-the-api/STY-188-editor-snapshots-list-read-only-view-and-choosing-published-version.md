@@ -107,10 +107,14 @@ violations and complete English/Welsh copy, and `docs/GLOSSARY.md` reflects the 
 
 ## Open questions
 
-- **Q1**: Exact navigation, layout and URL shape (within D5) for the snapshot list, read-only
-  single-snapshot view ("View published version" vs shared draft) and publish-snapshot
-  picker. [Compare the designs](../../analysis/snapshots-and-publication-ux-analysis.md#decisions-needed)
-  before this story moves to `Proposed`.
+- **Q1**: How should a member find a snapshot and how should a lead choose what
+  goes public? [Compare the designs](../../analysis/snapshots-and-publication-ux-analysis.md#decisions-needed)
+  before this story moves to `Proposed`. D5 fixes the private-edit rule and stable links.
+  - **Browse** — 1A inline, **1B in a panel (recommended)** or 1C on a history page.
+  - **Publish** — 2A from a row, **2B after viewing the version (recommended)** or
+    2C in a separate picker. A and B put Unpublish in More. C puts it in the picker.
+  - **Link** — **a child route (recommended)** or a query parameter. The editor
+    drops query parameters when returning from sign-in.
 
 ## Decisions
 

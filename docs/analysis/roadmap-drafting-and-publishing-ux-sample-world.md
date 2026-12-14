@@ -157,8 +157,9 @@ Placement counts: **Recently delivered** `1`, **Now** `3`, **Next** `2`, **Later
 ## Pass 2 · Inspecting and publishing saved versions
 
 [Pass 2 review](snapshots-and-publication-ux-analysis.md) starts from the 09:35 save
-above. Times are in the same morning session, in GMT. The four dates in the NHS Wales
-App history are **save times**. On 10 December Carys saved at 11:05 and published at
+above. All displayed times are local to Wales. The stored snapshots table's GMT
+heading applies to November and December. The October entry shows 10:15 BST
+(09:15 UTC). The four dates in the NHS Wales App history are **save times**. On 10 December Carys saved at 11:05 and published at
 11:12. On 14 December she saves at 09:35 without publishing. A link always identifies
 one saved version, even if its Published marker moves.
 
@@ -179,7 +180,7 @@ one saved version, even if its Published marker moves.
   no note, last updated 1 December, the two Now items below). Carys added the Next
   item on 8 December at 15:10 (rev 2, note “Added a questionnaire for upcoming
   appointments”, last updated 8 December). Both have the product facts above and
-  no vision or service description. Neither has ever been published at 09:45.
+  no vision or service description. Patient messaging is still unpublished at 09:45.
 
 | Patient messaging in saved order          | Description                                             | Expected outcome                                                 | Phase     | Tags                    | Organisations |
 | ----------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------- | --------- | ----------------------- | ------------- |
@@ -196,7 +197,7 @@ Electronic prescribing stay in other tabs throughout.
 
 | Branch            | NHS Wales App state or action                                                                                                                                                                                                                                                            | Latest / published | Counts    |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | --------- |
-| Review            | Huw follows a link at 09:40. Gareth can also inspect and publish. The first page contains the December saves. Loading older snapshots adds November and October.                                                                                                                         | 6 / 4              | 2 / 6 / 4 |
+| Review            | Huw follows a link at 09:40. At 09:41 Nia opens the empty October version while December is still published. Gareth can also inspect and publish. The first page contains the December saves. Loading older snapshots adds November and October.                                         | 6 / 4              | 2 / 6 / 4 |
 | Private work      | At 09:48 Carys changes the description of Hospital appointment reminders to “Send app reminders a week before an appointment.” One field saved privately. In the failed-sync alternative the same change exists only in this tab. Carys has edits on two roadmaps, only one in this tab. | 6 / 4              | 2 / 6 / 4 |
 | Publish earlier   | From private work, Carys publishes the November save at 09:50 (change set 7). Her edit stays private. Nia opens the old December link at 09:52 and sees the same content, now an earlier version.                                                                                        | 6 / 2              | 2 / 6 / 4 |
 | Publish latest    | Carys publishes the 09:35 save at 09:50 (change set 7). Gareth checks history after publication. In the race alternative Rhys publishes it first while Carys is confirming November against rev 4. Her request fails and the editor reads the new publication.                           | 6 / 6              | 2 / 7 / 3 |
@@ -207,6 +208,14 @@ Electronic prescribing stay in other tabs throughout.
 Loading, failed reads, an unavailable link, an unreadable payload, an expired session
 and a lost answer are independent alternatives. None establishes a new publication.
 An unreadable October payload replaces the readable one only in that failure example.
+Carys also considers unpublishing, once with no private edit (`2A6`–`2A7`) and once
+from Private work with her 09:48 edit (`2B5`). Both dialogs precede confirmation,
+so December is still published and the counts remain 2 / 6 / 4.
+
+In the alternative unpublish conflict, Gareth acts first while Carys is confirming
+November against the December publication. The result is the Unpublish row. In the
+expired-session frame Carys is checking November with her private edit still held.
+
 The empty roadmap is a real creation snapshot. A valid active roadmap always has a
 latest snapshot. The two-row page size exercises pagination on a short history. The
 review asks about that choice and the proposed labels and actions.

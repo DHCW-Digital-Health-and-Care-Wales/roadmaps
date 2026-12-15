@@ -32,9 +32,11 @@ function toHashUrl(input: string | URL): SvelteURL {
 // `$app/paths` (hash router mode: `resolve()` returns `#/...`).
 export const asset = (file: string): string => `/${file.replace(/^\/+/, "")}`
 
-export function match(): Promise<null> {
+function defaultMatch(): Promise<null> {
   return Promise.resolve(null)
 }
+
+export const match = vi.fn(defaultMatch)
 
 export function resolve(
   route: string,
@@ -87,7 +89,7 @@ export function beforeNavigate(callback: BeforeNavigateCallback): void {
   }
 }
 
-export function goto(url: string | URL, options?: GotoOptions): Promise<void> {
+function defaultGoto(url: string | URL, options?: GotoOptions): Promise<void> {
   const nextUrl = toHashUrl(url)
   for (const listener of [...beforeListeners]) {
     listener({ type: "goto", to: { url: nextUrl }, willUnload: false })
@@ -99,6 +101,8 @@ export function goto(url: string | URL, options?: GotoOptions): Promise<void> {
   return Promise.resolve()
 }
 
+export const goto = vi.fn(defaultGoto)
+
 export function setMockPage(
   next: Partial<Omit<typeof page, "url"> & { url: URL | string }>,
 ): void {
@@ -109,9 +113,16 @@ export function setMockPage(
 export function resetKitTestState(): void {
   Object.assign(page, initialPage())
   gotoCalls.length = 0
+  match.mockReset()
+  match.mockImplementation(defaultMatch)
+  goto.mockReset()
+  goto.mockImplementation(defaultGoto)
   refreshAll.mockClear()
   beforeListeners.length = 0
-  if (typeof window !== "undefined" && window.location.hash !== "") {
+  if (
+    typeof window !== "undefined" &&
+    (window.location.hash !== "" || window.history.state !== null)
+  ) {
     window.history.replaceState(null, "", "/")
   }
 }

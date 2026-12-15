@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 
 import { EditSurfaceContext } from "./edit-surface-context"
 import {
@@ -16,16 +16,13 @@ import {
 export function EditSurfaceProvider({ children }: { children: ReactNode }) {
   const [surface, setSurface] = useState(readEditSurface)
 
-  const value = useMemo(
-    () => ({
-      surface,
-      setSurface: (next: EditSurface) => {
-        const kept = storeEditSurface(next)
-        if (kept || next === "panel") setSurface(next)
-      },
-    }),
-    [surface],
-  )
+  const value = {
+    surface,
+    setSurface: (next: EditSurface) => {
+      const kept = storeEditSurface(next)
+      if (kept || next === "panel") setSurface(next)
+    },
+  }
 
   return <EditSurfaceContext value={value}>{children}</EditSurfaceContext>
 }

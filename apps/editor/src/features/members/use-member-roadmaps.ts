@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { useCallback, useEffect, useState } from "react"
+import { useEffect, useState } from "react"
 
 import type { RoadmapAssignments } from "@/domain/assignments/roadmap-assignments"
 import type { Member } from "@/domain/members/member"
@@ -115,7 +115,7 @@ export function useMemberRoadmaps(tenantSlug: string): MemberRoadmaps {
     language,
   }
 
-  const retry = useCallback(() => {
+  const retry = () => {
     void queryClient.refetchQueries(
       { queryKey: assignmentKeysFor(tenantSlug), type: "active" },
       JOIN_READ,
@@ -124,7 +124,7 @@ export function useMemberRoadmaps(tenantSlug: string): MemberRoadmaps {
       { queryKey: roadmapKeys.list(), type: "active" },
       JOIN_READ,
     )
-  }, [queryClient, tenantSlug, roadmapKeys])
+  }
 
   return {
     available,

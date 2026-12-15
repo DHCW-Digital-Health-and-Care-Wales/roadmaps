@@ -1,4 +1,4 @@
-import { type ReactNode, type RefObject, useCallback, useRef } from "react"
+import { type ReactNode, type RefObject, useRef } from "react"
 
 import { NavigationMenuButton } from "@/components/layout/navigation-drawer"
 import { LEFT_OUT } from "@/components/layout/left-out"
@@ -341,7 +341,7 @@ export function RoadmapHeader({
  */
 function useFocusHandOff() {
   const handingOffRef = useRef(false)
-  return useCallback((holder: HTMLElement | null) => {
+  return (holder: HTMLElement | null) => {
     if (!holder) return
     if (handingOffRef.current) {
       handingOffRef.current = false
@@ -350,5 +350,5 @@ function useFocusHandOff() {
     return () => {
       handingOffRef.current = holder.contains(document.activeElement)
     }
-  }, [])
+  }
 }

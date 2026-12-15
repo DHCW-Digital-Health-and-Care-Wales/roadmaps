@@ -1,5 +1,5 @@
 import type { TFunction } from "i18next"
-import { useMemo, useRef, useState } from "react"
+import { useRef, useState } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
 import { Badge } from "@/components/ui/badge"
@@ -100,13 +100,9 @@ export function MemberList({
   }
   const manage = manages ? onManage : undefined
   // The one privacy gate: below it, a member's `management` is shown wherever present.
-  const shown = useMemo(
-    () =>
-      manages
-        ? members
-        : members.map((member) => ({ ...member, management: null })),
-    [members, manages],
-  )
+  const shown = manages
+    ? members
+    : members.map((member) => ({ ...member, management: null }))
   return (
     <div className="flex flex-col gap-4">
       <MemberSummary members={shown} noPending={noPending && manages} />

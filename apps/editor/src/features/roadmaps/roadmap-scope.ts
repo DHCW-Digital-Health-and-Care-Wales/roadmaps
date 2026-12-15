@@ -1,4 +1,4 @@
-import { createContext, use, useMemo } from "react"
+import { createContext, use } from "react"
 
 import { roadmapKeysFor, type RoadmapKeys } from "./hooks/roadmap-queries"
 
@@ -10,11 +10,18 @@ import { roadmapKeysFor, type RoadmapKeys } from "./hooks/roadmap-queries"
  */
 export const RoadmapScopeContext = createContext<string | null>(null)
 
+/** The tenant slug the tab's roadmap reads belong to, or `null` (Sheets / outside a tenant). */
+export function useRoadmapScope(): string | null {
+  return use(RoadmapScopeContext)
+}
+
 /**
  * The roadmap query keys for the tab's scope, stable while the scope stays the same, so
- * a query built from them is not rebuilt on every render.
+ * a query built from them is not rebuilt on every render. Calls `useRoadmapScope()` rather
+ * than bare `use()` directly so `babel-plugin-react-compiler` infers this as a hook and
+ * memoises the returned object.
  */
 export function useRoadmapKeys(): RoadmapKeys {
-  const tenantSlug = use(RoadmapScopeContext)
-  return useMemo(() => roadmapKeysFor(tenantSlug), [tenantSlug])
+  const tenantSlug = useRoadmapScope()
+  return roadmapKeysFor(tenantSlug)
 }

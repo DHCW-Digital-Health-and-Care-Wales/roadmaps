@@ -11,9 +11,9 @@ import { useWriteStart } from "@/features/roadmaps/write-hold/write-hold-context
 import { isAppError } from "@/lib/errors"
 
 import {
+  membersKeysFor,
   membersWriteKey,
   useManagementRefusal,
-  useMembersKeys,
 } from "./members-queries"
 import { useMembersRepository } from "./members-repository-context"
 
@@ -25,7 +25,7 @@ type Request = { create: NewInvitation } | { reissue: string }
  */
 export function useInvitationWrite(tenantSlug: string, allowed: boolean) {
   const client = useQueryClient()
-  const keys = useMembersKeys(tenantSlug)
+  const keys = membersKeysFor(tenantSlug)
   const refuse = useManagementRefusal()
   const connected = useAuth().state.status === "connected"
   const repository = useMembersRepository(tenantSlug)

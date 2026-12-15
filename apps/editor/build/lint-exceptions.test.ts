@@ -23,11 +23,12 @@ const ALLOWED = [
  * Rules a directive must not name, and directives that name none switch off all: the
  * design rules (`build/design-token-lint.ts`, ADR-010), primitive ownership
  * (`build/primitive-restyle-lint.ts`, CHO-108), the layering and its expressions
- * (`build/layering-lint.ts`, ADR-002), the confined globals, the copy rule (ADR-008) and
- * the ban on fixed pauses. `no-restricted-syntax` is also the E2E rules' (`build/e2e-lint.ts`).
+ * (`build/layering-lint.ts`, ADR-002), the confined globals, the copy rule (ADR-008), the
+ * React Compiler and `react-hooks/*` rules (`build/react-compiler-lint.ts`), and the ban
+ * on fixed pauses. `no-restricted-syntax` is also the E2E rules' (`build/e2e-lint.ts`).
  */
 const GUARDED_RULES =
-  /\bno-restricted-(?:syntax|imports|globals)\b|\b(?:better-tailwindcss|layering|shadcn)\/|\bi18next\/no-literal-string\b|\btests\/no-fixed-pause\b/
+  /\bno-restricted-(?:syntax|imports|globals)\b|\b(?:better-tailwindcss|layering|shadcn|react-compiler|react-hooks)\/|\bi18next\/no-literal-string\b|\btests\/no-fixed-pause\b/
 
 const EDITOR = join(import.meta.dirname, "..")
 
@@ -153,6 +154,9 @@ describe("lint rule exceptions", () => {
         "// eslint-disable-next-line i18next/no-literal-string",
         "// eslint-disable-next-line shadcn/no-restyle",
         "// eslint-disable-next-line tests/no-fixed-pause",
+        "// eslint-disable-next-line react-compiler/no-manual-memo",
+        "// eslint-disable-next-line react-compiler/no-hookless-use-function",
+        "// eslint-disable-next-line react-hooks/refs",
         'const b = "/* eslint-disable */"',
         "const c = <p>// eslint-disable</p>",
       ].join("\n"),
@@ -171,6 +175,9 @@ describe("lint rule exceptions", () => {
       "eslint-disable-next-line i18next/no-literal-string",
       "eslint-disable-next-line shadcn/no-restyle",
       "eslint-disable-next-line tests/no-fixed-pause",
+      "eslint-disable-next-line react-compiler/no-manual-memo",
+      "eslint-disable-next-line react-compiler/no-hookless-use-function",
+      "eslint-disable-next-line react-hooks/refs",
     ])
   })
 })

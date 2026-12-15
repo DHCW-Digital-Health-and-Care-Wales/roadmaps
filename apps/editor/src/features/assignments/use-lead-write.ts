@@ -255,7 +255,8 @@ export function useLeadWrite(tenantSlug: string, roadmap: Roadmap) {
       } catch (error) {
         // A 401 reaches the query client, which ends the session it was sent in.
         if (!isAppError(error) || error.kind === "unauthenticated") throw error
-        handle = () => refused(bound, error.kind)
+        const { kind } = error
+        handle = () => refused(bound, kind)
       }
       // A write let go (a sign-out, another person, the tenant gone) handles nothing.
       return bound.scope.letGo() ? null : await handle()

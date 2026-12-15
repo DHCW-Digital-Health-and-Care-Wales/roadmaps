@@ -8,7 +8,7 @@ import {
   LayoutGridIcon,
   UsersIcon,
 } from "lucide-react"
-import { useId, useMemo } from "react"
+import { useId } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { NavigationForm } from "@/components/layout/app-shell"
@@ -81,7 +81,7 @@ export function RoadmapNavigation({
   // names.
   const foldable = !rail && !narrowed && named && groups.length > 0
   const { changes } = usePendingChanges()
-  const changed = useMemo(() => new Set(changes.keys()), [changes])
+  const changed = new Set(changes.keys())
   const currentId = useParams({
     strict: false,
     select: (params) => params.roadmapId,

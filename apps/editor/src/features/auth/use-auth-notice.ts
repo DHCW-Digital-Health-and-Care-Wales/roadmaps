@@ -1,5 +1,5 @@
 import { useLocation } from "@tanstack/react-router"
-import { createContext, use, useCallback, useState } from "react"
+import { createContext, use, useState } from "react"
 
 import type {
   AuthErrorCode,
@@ -255,9 +255,9 @@ export function useAuthNotice(): AuthNoticeValue {
     dismissed === state ? left : (failureIn(state, held) ?? left ?? confirmed)
   // Stable for a state, so a confirmation's dwell (which depends on it) does not restart
   // when something else re-renders the notice.
-  const dismiss = useCallback(() => {
+  const dismiss = () => {
     if (heldState.getSnapshot().notice) heldState.dismissNotice()
     setDismissed(state)
-  }, [heldState, state])
+  }
   return { notice, version, dismiss }
 }

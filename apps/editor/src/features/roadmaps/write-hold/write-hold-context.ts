@@ -1,4 +1,4 @@
-import { createContext, use, useCallback } from "react"
+import { createContext, use } from "react"
 
 import { RoadmapScopeContext } from "../roadmap-scope"
 import type {
@@ -31,10 +31,7 @@ export function useWriteHold(): (
 ) => Promise<void> {
   const { hold } = useWriteHoldStore()
   const tenantSlug = use(RoadmapScopeContext)
-  return useCallback(
-    (request) => hold({ ...request, tenantSlug }),
-    [hold, tenantSlug],
-  )
+  return (request) => hold({ ...request, tenantSlug })
 }
 
 /**
@@ -45,7 +42,7 @@ export function useWriteHold(): (
 export function useWriteStamp(): () => WriteStamp {
   const { stamp } = useWriteHoldStore()
   const tenantSlug = use(RoadmapScopeContext)
-  return useCallback(() => stamp(tenantSlug), [stamp, tenantSlug])
+  return () => stamp(tenantSlug)
 }
 
 /** A write beginning in the tab's scope, as `useWriteStart` marks it. */
@@ -66,8 +63,8 @@ export interface WriteStart {
 export function useWriteStart(): () => WriteStart {
   const { stamp, isLetGo } = useWriteHoldStore()
   const tenantSlug = use(RoadmapScopeContext)
-  return useCallback(() => {
+  return () => {
     const since = stamp(tenantSlug)
     return { since, letGo: () => isLetGo(since, tenantSlug) }
-  }, [stamp, isLetGo, tenantSlug])
+  }
 }

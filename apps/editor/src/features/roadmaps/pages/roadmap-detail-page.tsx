@@ -1,14 +1,7 @@
 import type { RefetchOptions } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { LockKeyholeIcon, MapPinOffIcon } from "lucide-react"
-import {
-  use,
-  useCallback,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react"
+import { use, useLayoutEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { buttonVariants } from "@/components/ui/button"
@@ -221,7 +214,7 @@ function RoadmapView({
   const shown = applyRoadmapChanges(roadmap, changes, lists.lists)
   const publishedState = usePublishedState(roadmap, items.data)
   const pageItems = usePageItems(roadmap.id, items.data)
-  const groups = useMemo(() => groupPageItems(pageItems), [pageItems])
+  const groups = groupPageItems(pageItems)
   const navigation = usePlacementNavigation(groups, changes?.orders)
   const [itemsView, setItemsView] = useItemsView()
   const tablet = useMediaQuery(TABLET_WIDTH)
@@ -265,9 +258,9 @@ function RoadmapView({
     onMoved: movedMark.moved,
   })
   // The page's own "Add an item" is always there, where a removed item's card is not.
-  const focusAddItem = useCallback(() => {
+  const focusAddItem = () => {
     addItemButtonRef.current?.focus()
-  }, [])
+  }
   const addedNotice = useAddedRoadmapNotice(roadmap)
   const retryList = () => {
     void refetchList()

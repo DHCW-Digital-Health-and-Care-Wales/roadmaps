@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs"
 
+import babel from "@rolldown/plugin-babel"
 import tailwindcss from "@tailwindcss/vite"
 import { tanstackRouter } from "@tanstack/router-plugin/vite"
-import react from "@vitejs/plugin-react"
+import react, { reactCompilerPreset } from "@vitejs/plugin-react"
 import type { UserConfig } from "vite"
 import { defineConfig } from "vitest/config"
 
@@ -32,6 +33,7 @@ export default defineConfig(({ command, mode }) => ({
     // pages (DEF-022).
     tanstackRouter({ target: "react", autoCodeSplitting: !process.env.VITEST }),
     react(),
+    babel({ presets: [reactCompilerPreset()] }),
     tailwindcss(),
   ],
   resolve: {

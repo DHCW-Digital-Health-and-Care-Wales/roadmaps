@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { useCallback, useState } from "react"
+import { useState } from "react"
 
 import type { PublishProblem } from "@/domain/roadmap/published-state"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
@@ -117,9 +117,9 @@ export function usePublishedState(
   const [markUpdated, setMarkUpdated] = useState(false)
   const [notice, setNotice] = useState<PublishedStateOutcomeNotice | null>(null)
   // Stable, as a confirmation's dwell restarts when it changes.
-  const dismissNotice = useCallback(() => {
+  const dismissNotice = () => {
     setNotice(null)
-  }, [])
+  }
 
   const publishing = !roadmap.published
   const changes = snapshot.changes.get(roadmap.id)
@@ -154,112 +154,114 @@ export function usePublishedState(
     const endLetGo = () => {
       if (sent) store.finishPublish(roadmap.id, null)
     }
-    let stored: PublishNotice | null = null
-    let shown: PublishedStateOutcomeNotice | null = null
-    try {
-      const { outcome: result, readBack } = await setPublished(
-        publishing
-          ? {
-              published: true,
-              changes:
-                today === undefined
-                  ? sent
-                  : markedUpdated(sent ?? NO_CHANGES, today),
-            }
-          : { published: false },
-        scope,
-      )
-      if (scope.letGo()) {
-        endLetGo()
-        return
-      }
-      const holding = holdAfterWrite(
-        scope.hold,
-        {
-          write: publishing ? "published" : "unpublished",
-          reads: roadmapPageReads(roadmap.id),
-          since: scope.since,
-        },
-        writeAnswer(result.status, "set"),
-        readBack,
-      )
-      switch (result.status) {
-        case "set": {
-          const set: PublishedStateOutcomeNotice = {
-            kind: "set",
-            published: publishing,
-            withChanges: kept,
-          }
-          const settle = () => {
-            if (sent) {
-              store.update(roadmap.id, (changes) =>
-                settleReadBack(
-                  changes,
-                  sent,
-                  queryClient.getQueryData(scope.keys.items(roadmap.id)),
-                ),
-              )
-            }
-          }
-          if (!holding) {
-            settle()
-            shown = set
-            break
-          }
-          void holding.then(() => {
-            if (scope.letGo()) return
-            settle()
-            setNotice(set)
-          })
-          break
+    const request = publishing
+      ? {
+          published: true as const,
+          changes:
+            today === undefined
+              ? sent
+              : markedUpdated(sent ?? NO_CHANGES, today),
         }
-        case "unconfirmed":
-          // Held above, by `holdAfterWrite` (DEF-015).
-          break
-        case "refused":
-          store.update(roadmap.id, (later) =>
-            discardItems(later, result.missingItems),
-          )
-          stored = {
-            action,
-            kind: "refused",
-            conflicts: result.conflicts,
-            removed: result.missingItems.map(({ item, position }) => ({
-              item,
-              position,
-            })),
-          }
-          break
-        case "not-listed":
-          // Only edits sent can name a choice, kept pending as a publish of them keeps them.
-          stored = {
-            action,
-            kind: "not-listed",
-            unlisted: unlistedNames(result.unlisted, lists),
-          }
-          break
-        case "roadmap-not-found":
-          // Its page says so in place of the roadmap, as a publish of its edits does.
-          if (sent) store.removeRoadmap(roadmap.id)
-          break
-        case "changed":
-          shown = { kind: "changed" }
-          break
-        case "unpublishable":
-          shown = { kind: "unpublishable", problems: result.problems, kept }
-          break
-      }
+      : { published: false as const }
+    let setResult: Awaited<ReturnType<typeof setPublished>>
+    try {
+      setResult = await setPublished(request, scope)
     } catch (error) {
       if (scope.letGo()) {
         endLetGo()
         return
       }
-      shown = {
+      if (sent) store.finishPublish(roadmap.id, null)
+      setNotice({
         kind: "failed",
         published: publishing,
         error: toAppError(error).kind,
         kept,
+      })
+      return
+    }
+    const { outcome: result, readBack } = setResult
+    if (scope.letGo()) {
+      endLetGo()
+      return
+    }
+    const holding = holdAfterWrite(
+      scope.hold,
+      {
+        write: publishing ? "published" : "unpublished",
+        reads: roadmapPageReads(roadmap.id),
+        since: scope.since,
+      },
+      writeAnswer(result.status, "set"),
+      readBack,
+    )
+    let stored: PublishNotice | null = null
+    let shown: PublishedStateOutcomeNotice | null = null
+    switch (result.status) {
+      case "set": {
+        const set: PublishedStateOutcomeNotice = {
+          kind: "set",
+          published: publishing,
+          withChanges: kept,
+        }
+        const settle = () => {
+          if (sent) {
+            store.update(roadmap.id, (changes) =>
+              settleReadBack(
+                changes,
+                sent,
+                queryClient.getQueryData(scope.keys.items(roadmap.id)),
+              ),
+            )
+          }
+        }
+        if (!holding) {
+          settle()
+          shown = set
+          break
+        }
+        void holding.then(() => {
+          if (scope.letGo()) return
+          settle()
+          setNotice(set)
+        })
+        break
       }
+      case "unconfirmed":
+        // Held above, by `holdAfterWrite` (DEF-015).
+        break
+      case "refused":
+        store.update(roadmap.id, (later) =>
+          discardItems(later, result.missingItems),
+        )
+        stored = {
+          action,
+          kind: "refused",
+          conflicts: result.conflicts,
+          removed: result.missingItems.map(({ item, position }) => ({
+            item,
+            position,
+          })),
+        }
+        break
+      case "not-listed":
+        // Only edits sent can name a choice, kept pending as a publish of them keeps them.
+        stored = {
+          action,
+          kind: "not-listed",
+          unlisted: unlistedNames(result.unlisted, lists),
+        }
+        break
+      case "roadmap-not-found":
+        // Its page says so in place of the roadmap, as a publish of its edits does.
+        if (sent) store.removeRoadmap(roadmap.id)
+        break
+      case "changed":
+        shown = { kind: "changed" }
+        break
+      case "unpublishable":
+        shown = { kind: "unpublishable", problems: result.problems, kept }
+        break
     }
     if (sent) store.finishPublish(roadmap.id, stored)
     setNotice(shown)

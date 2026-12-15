@@ -39,9 +39,9 @@ import {
   type AssignmentsWritten,
 } from "./assignment-writes"
 import {
+  membersKeysFor,
   membersWriteKey,
   useManagementRefusal,
-  useMembersKeys,
   type MembersKeys,
 } from "./members-queries"
 import { useMembersRepository } from "./members-repository-context"
@@ -165,7 +165,7 @@ interface ChangedRole {
 export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
   const { tenantSlug } = tenant
   const client = useQueryClient()
-  const keys = useMembersKeys(tenantSlug)
+  const keys = membersKeysFor(tenantSlug)
   const refuse = useManagementRefusal()
   const repository = useMembersRepository(tenantSlug)
   const assignmentsRepository = useAssignmentsRepository(tenantSlug)
@@ -193,7 +193,8 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
       } catch (error) {
         // A 401 reaches the query client, which ends the session it was sent in.
         if (!isAppError(error) || error.kind === "unauthenticated") throw error
-        handle = () => refused(change, bound, error.kind)
+        const { kind } = error
+        handle = () => refused(change, bound, kind)
       }
       // A write let go (a sign-out, another person, the tenant gone) handles nothing.
       return bound.scope.letGo() ? {} : await handle()

@@ -1,4 +1,4 @@
-import { use, useMemo, useSyncExternalStore } from "react"
+import { use, useSyncExternalStore } from "react"
 
 import type { AuthClient, AuthMode, AuthState } from "@/domain/auth/auth-client"
 
@@ -22,14 +22,11 @@ export function useAuth(): UseAuthResult {
   if (!client) throw new Error("useAuth must be used within an AuthProvider")
 
   const state = useSyncExternalStore(client.subscribe, client.getSnapshot)
-  return useMemo(
-    () => ({
-      mode: client.mode,
-      state,
-      connect: client.connect,
-      disconnect: client.disconnect,
-      reportUnauthenticated: client.reportUnauthenticated,
-    }),
-    [client, state],
-  )
+  return {
+    mode: client.mode,
+    state,
+    connect: client.connect,
+    disconnect: client.disconnect,
+    reportUnauthenticated: client.reportUnauthenticated,
+  }
 }

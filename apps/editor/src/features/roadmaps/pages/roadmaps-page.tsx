@@ -62,13 +62,8 @@ export function RoadmapsPage() {
   const toolbarAddRef = useRef<HTMLButtonElement>(null)
   // Read when the dialog restores focus, after its closing animation: a read that lands
   // meanwhile can remove the button that was clicked.
-  const opener = {
-    get current() {
-      return clickedRef.current?.isConnected
-        ? clickedRef.current
-        : toolbarAddRef.current
-    },
-  }
+  const opener = () =>
+    clickedRef.current?.isConnected ? clickedRef.current : toolbarAddRef.current
   const openAdded = useOpenAddedRoadmap()
 
   const unpublished =

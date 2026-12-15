@@ -20,7 +20,7 @@ import { ListLoadError } from "../components/list-load-error"
 import { useInvitationControls } from "../components/use-invitation-controls"
 import { useMemberChanges } from "../components/use-member-changes"
 import { MemberList } from "../components/member-list"
-import { useMembersKeys } from "../members-queries"
+import { membersKeysFor } from "../members-queries"
 import { useManagementLists } from "../use-management-lists"
 import { useMemberDirectory } from "../use-member-directory"
 import { useMemberRoadmaps } from "../use-member-roadmaps"
@@ -54,7 +54,7 @@ function MemberDirectory({ tenant }: { tenant: TenantMembership }) {
   const connected = state.status === "connected"
   const session = heldApiSessionOf(state)
   const client = useQueryClient()
-  const keys = useMembersKeys(tenant.tenantSlug)
+  const keys = membersKeysFor(tenant.tenantSlug)
   const { members, manages, holdsManagement } = useMemberDirectory(
     tenant.tenantSlug,
   )

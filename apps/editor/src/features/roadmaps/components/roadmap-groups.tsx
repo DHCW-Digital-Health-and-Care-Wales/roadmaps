@@ -1,4 +1,4 @@
-import { useId, useMemo } from "react"
+import { useId } from "react"
 
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { useLanguage } from "@/i18n"
@@ -26,10 +26,7 @@ export function RoadmapGroups({
   const language = useLanguage()
   const groupName = useGroupName()
   const headingId = useId()
-  const groups = useMemo(
-    () => groupRoadmaps(roadmaps, language),
-    [roadmaps, language],
-  )
+  const groups = groupRoadmaps(roadmaps, language)
 
   // With no family to name, the one group's roadmaps, still in title order.
   const [only] = groups

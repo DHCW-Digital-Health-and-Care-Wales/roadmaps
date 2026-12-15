@@ -2,7 +2,6 @@ import {
   type ReactNode,
   useEffect,
   useEffectEvent,
-  useMemo,
   useRef,
   useState,
 } from "react"
@@ -54,22 +53,16 @@ export function NavigationSearchProvider({
   // Fewer than two roadmaps with changes leave nothing to narrow to (STY-063 S4).
   if (pressed && changes.size < 2) setPressed(false)
 
-  const groups = useMemo(
-    () => (roadmaps ? groupRoadmaps(roadmaps, language) : null),
-    [roadmaps, language],
-  )
+  const groups = roadmaps ? groupRoadmaps(roadmaps, language) : null
   // The search narrows only while it shows: kept from before Disconnect, it waits for
   // the roadmaps to be read again (S11).
   const key = groups ? searchKey(query) : ""
   // The count narrows only while the roadmaps are read, as the search does. It empties
   // the search, so the two never narrow together.
   const onlyChanged = pressed && groups !== null
-  const found = useMemo(() => {
-    if (onlyChanged) {
-      return narrowToRoadmaps(groups, new Set(changes.keys()))
-    }
-    return narrowGroups(groups ?? [], key, language)
-  }, [groups, onlyChanged, changes, key, language])
+  const found = onlyChanged
+    ? narrowToRoadmaps(groups, new Set(changes.keys()))
+    : narrowGroups(groups ?? [], key, language)
 
   const families = useClosedFamilies(groups)
 

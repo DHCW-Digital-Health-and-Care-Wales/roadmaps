@@ -19,13 +19,12 @@
 
 The editor uses TanStack Router hash history (`/#/…`, ADR-004) because GitHub Pages cannot
 rewrite unknown paths to `index.html`. Once the hosted editor runs exclusively behind the
-API on Google Cloud Run (`EPC-028`), hash URLs are no longer required by the host, make
-shareable links clunkier (including stable version links such as `STY-188`'s) and block
-native `#anchor` links. Hash routing currently provides two security properties on Cloud
-Run: exact static document routes with no catch-all, and URL `#` fragments (including
-single-use invitation tokens) never crossing HTTP into load-balancer or Cloud Run logs.
-Done is the React 19 editor switched to browser path routing with both properties
-preserved and the governing ADRs updated.
+API on Google Cloud Run (`EPC-028`), hash URLs are no longer needed, make shareable links
+clunkier (including `STY-188` version links) and block native `#anchor` links. Hash
+routing currently provides two Cloud Run security properties: exact static document routes
+with no catch-all, and URL `#` fragments (including single-use invitation tokens) never
+crossing HTTP into load-balancer or Cloud Run logs. Done is the React 19 editor switched
+to browser path routing with both properties preserved and the governing ADRs updated.
 
 ## Measurement
 
@@ -41,7 +40,7 @@ At commit `2ced3968` (`origin/main`), before `EPC-028` retires Sheets mode:
 | `apps/editor/src/**/*.test.*`, `apps/editor/tests/e2e/`, `apps/api/tests/`                                                          | Editor unit/E2E tests and API auth/invitation integration tests asserting `#/` URLs and hash navigation       | Update to path URLs              |
 
 Re-measure when promoted after `EPC-028` closes with
-`rg -n '#/|createHashHistory|location\.hash' apps/editor apps/api`.
+`rg -n '#/|createHashHistory|location\.hash' apps/editor apps/api -g '!openapi*.json'`.
 
 ## Acceptance criteria
 

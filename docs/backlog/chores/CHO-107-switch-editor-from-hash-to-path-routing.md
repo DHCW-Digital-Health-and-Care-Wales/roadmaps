@@ -25,22 +25,21 @@ in-page links, and add hash-URL glue. However, hash routing currently gives two 
 properties on Cloud Run: `apps/api/src/roadmaps_api/editor_files.py` serves only exact
 static routes with no catch-all, and `#` fragments (including single-use invitation tokens)
 never travel over HTTP into Cloud Load Balancer or Cloud Run access logs. Done is the
-editor moved to browser path routing with those two security properties preserved and the
-routing ADR updated.
+editor moved to browser path routing with those two security properties preserved and
+ADR-004 updated.
 
 ## Measurement
 
 At commit `2ced3968` (`origin/main`), before `EPC-028` retires Sheets mode:
 
-| Area                                                                    | Measurement                                                                                      | Verdict                          |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | -------------------------------- |
-| `apps/editor/src/app/router.tsx`, `main.tsx` (and any successor router) | Hash history initialisation (`createHashHistory`) and pre-router fragment stripping              | Switch to browser path history   |
-| `apps/editor/src/features/auth/invitation-token.ts`, `return-path.ts`   | Invitation links built as `#/invitations/accept?token=<token>` and OIDC return paths via `#/…`   | Keep token in `#fragment` only   |
-| `apps/api/src/roadmaps_api/editor_files.py`, `authz/routing.py`         | 66 lines serving exact `/`, `/favicon.svg`, `/theme-init.js` and `/assets` (`verify_app_routes`) | Add bounded SPA document serving |
-| `apps/editor/src/app/*.test.*`, `apps/editor/tests/e2e/`                | Unit and Playwright tests asserting `#/` URLs and hash-history navigation                        | Update to path URLs              |
+| Area                                                                  | Measurement                                                                                      | Verdict                          |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | -------------------------------- |
+| `apps/editor/src/app/router.tsx`, `main.tsx`                          | TanStack Router hash history (`createHashHistory`) and pre-router fragment stripping             | Switch to `createBrowserHistory` |
+| `apps/editor/src/features/auth/invitation-token.ts`, `return-path.ts` | Invitation links built as `#/invitations/accept?token=<token>` and OIDC return paths via `#/…`   | Keep token in `#fragment` only   |
+| `apps/api/src/roadmaps_api/editor_files.py`, `authz/routing.py`       | 66 lines serving exact `/`, `/favicon.svg`, `/theme-init.js` and `/assets` (`verify_app_routes`) | Add bounded SPA document serving |
+| `apps/editor/src/app/*.test.tsx`, `apps/editor/tests/e2e/`            | Unit and Playwright tests asserting `#/` URLs and hash-history navigation                        | Update to path URLs              |
 
-Re-measure when promoted after `EPC-028` closes (and after any frontend router changes on
-`main`).
+Re-measure when promoted after `EPC-028` closes.
 
 ## Acceptance criteria
 
@@ -69,8 +68,8 @@ downstream route renders (ADR-018).
 through OIDC
 **When** the callback completes
 **Then** they return to the original path URL (subject to existing same-origin guards),
-native in-page `#anchor` links work without colliding with the router, and the governing
-routing and header ADRs record the decision.
+native in-page `#anchor` links work without colliding with the router, and ADR-004 and
+ADR-020 record the decision.
 
 ## Open questions
 

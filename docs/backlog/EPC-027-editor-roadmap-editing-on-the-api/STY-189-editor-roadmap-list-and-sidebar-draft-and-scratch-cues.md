@@ -104,6 +104,13 @@ recorded in `docs/GLOSSARY.md`
   (three hierarchies) and both Q3 labels in the
   [design review](../../analysis/draft-and-scratch-navigation-cues-ux-analysis.md);
   neither choice is settled.
+- **D4** (owner, 2026-12-15, Pass 3 feedback): align change indicators in one
+  vertical column across roadmap and family rows, including the phone drawer.
+  Keep the column on the folded rail. Drop product-stage tags such as **Beta**
+  and **Live** from API-mode roadmap cards; they add little value here. Keep
+  the service banner and the underlying stage data. Explore alternatives to the
+  padlock for **Your private edits**: it suggests the roadmap cannot be edited.
+  The replacement icon and the rest of Q1 remain open.
 
 ## Starting point
 

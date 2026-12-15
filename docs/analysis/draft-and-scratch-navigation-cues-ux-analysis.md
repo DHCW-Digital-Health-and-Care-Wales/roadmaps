@@ -50,8 +50,10 @@ two have her private edits, and Shared care record belongs to both sets. Huw see
 
 The page count **12 roadmaps, 2 not published** and the **Assigned to you (3)**
 switch answer different questions. Neither changes when the navigation narrows.
-**Live** is a product stage, not a publication promise. **Updated** is the roadmap's
-own date, not the publication date.
+Per [STY-189 D4](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md#decisions),
+cards omit product-stage tags such as **Beta** and **Live**. The **Beta** banner
+describes the editor, not a roadmap. **Updated** is the roadmap's own date, not
+the publication date.
 
 The count describes the filter, not a breakdown. Editors see both possible
 reasons even when none of the matches has private edits, as in Gareth's example.
@@ -60,6 +62,9 @@ costs up to four lines in the sidebar but stays stable as edits are shared.
 
 Cards keep one link named by the title. Its description gives each fact once;
 keep the editor's separate `aria-describedby` references when building it.
+Change indicators line up in one right-hand column in the sidebar, folded rail
+and phone drawer. Family arrows sit to the left of the name. Where a row shows
+two indicators, the private one sits above the shared one.
 Navigation names include the changes; the rail starts with the visible initials,
 then the full name and states. A closed family summarises what is inside, not
 necessarily on the same roadmap. The phone Menu button carries a dot and speaks
@@ -80,11 +85,11 @@ screens **2 and 3**: Carys has put November's version back on the public site.
 December's draft and her next private edit both remain. Only the publication
 label and its icon change between these alternatives. Navigation stays at 2C.
 
-| Design                                                                                                                                | Idea                                                                                                               | Strengths                                                                          | Risks                                                                                                    |
-| ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| [1A. Equal badges](draft-and-scratch-navigation-cues-ux-analysis/draft-and-scratch-navigation-cues-ux-prototypes.html#d1)             | Put both labels with the existing badges.                                                                          | The same glance finds assignment, stage and changes.                               | Four badges compete on NHS Wales App. On a phone, the yellow badge looks like a warning even after sync. |
-| [1B. Private edits first](draft-and-scratch-navigation-cues-ux-analysis/draft-and-scratch-navigation-cues-ux-prototypes.html#d2)      | Put private edits under the title and shared changes above the assigned leads.                                     | Easy to find work to resume. Shared changes sit beside the people to contact.      | A description separates the two facts. Huw has to look low on each card.                                 |
-| [1C. A status line of its own](draft-and-scratch-navigation-cues-ux-analysis/draft-and-scratch-navigation-cues-ux-prototypes.html#d3) | Give changes a separate line below the existing badges. Put shared changes first, then the lock and private edits. | Both facts stay together, even when they wrap. No extra line on an unchanged card. | Adds height. A lock without its words could suggest that editing is blocked.                             |
+| Design                                                                                                                                | Idea                                                                                                  | Strengths                                                                          | Risks                                                                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| [1A. Equal badges](draft-and-scratch-navigation-cues-ux-analysis/draft-and-scratch-navigation-cues-ux-prototypes.html#d1)             | Put both labels with the existing badges.                                                             | The same glance finds assignment and changes.                                      | Three badges compete on NHS Wales App. On a phone, the yellow badge looks like a warning even after sync. |
+| [1B. Private edits first](draft-and-scratch-navigation-cues-ux-analysis/draft-and-scratch-navigation-cues-ux-prototypes.html#d2)      | Put private edits under the title and shared changes above the assigned leads.                        | Easy to find work to resume. Shared changes sit beside the people to contact.      | A description separates the two facts. Huw has to look low on each card.                                  |
+| [1C. A status line of its own](draft-and-scratch-navigation-cues-ux-analysis/draft-and-scratch-navigation-cues-ux-prototypes.html#d3) | Give changes a separate line below the existing badges. Put shared changes first, then private edits. | Both facts stay together, even when they wrap. No extra line on an unchanged card. | Adds height, especially when both labels wrap on a phone.                                                 |
 
 Screen 5 shows Huw after the save: four shared changes, no private cues or
 editing controls. Screen 6 is a separate branch: editing Patient messaging makes
@@ -108,7 +113,7 @@ details on the roadmap rather than change the label again on the next save.
 
 Compare the open Single Record family in screen 1 with the **SC** rail entry
 and closed family in screen 2. After Carys saves NHS Wales App in screen 3,
-the lock goes away and a draft cue appears. **Four stays four.** The filter shows
+the private mark goes away and a draft cue appears. **Four stays four.** The filter shows
 the reason each roadmap qualifies, including both reasons for Shared care record.
 Cards stay at 1C. Screen 4 shows Huw **before** the save. In screen 5 Gareth checks
 after the latest version was published: NHS Wales App no longer qualifies for him.
@@ -116,10 +121,23 @@ after the latest version was published: NHS Wales App no longer qualifies for hi
 | Design                                                                                                                                      | Idea                                                                                                | Strengths                                                                                          | Risks                                                                                             |
 | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | [2A. Paired marks and a key](draft-and-scratch-navigation-cues-ux-analysis/draft-and-scratch-navigation-cues-ux-prototypes.html#d4)         | Explain the circle and diamond once under the count. Repeat the shapes on rows and closed families. | Short rows, two shapes even on the rail.                                                           | The key scrolls away and is absent from the rail. Readers have to remember it.                    |
-| [2B. Private edits first](draft-and-scratch-navigation-cues-ux-analysis/draft-and-scratch-navigation-cues-ux-prototypes.html#d5)            | Spell out changes below each name. Use one symbol, giving the lock priority.                        | No key to learn. A phone user can read both reasons without filtering.                             | Tall rows. On the rail the second reason is only in the tooltip and accessible name.              |
-| [2C. Symbols that expand into words](draft-and-scratch-navigation-cues-ux-analysis/draft-and-scratch-navigation-cues-ux-prototypes.html#d6) | Keep the lock and draft symbols together. Show the words when the count narrows navigation.         | Both reasons survive folding. Narrowing explains the marks without lengthening every ordinary row. | Before narrowing, the file symbol may look like an edit action. It must not be a separate button. |
+| [2B. Private edits first](draft-and-scratch-navigation-cues-ux-analysis/draft-and-scratch-navigation-cues-ux-prototypes.html#d5)            | Spell out changes below each name. Use one symbol, giving private edits priority.                   | No key to learn. A phone user can read both reasons without filtering.                             | Tall rows. On the rail the second reason is only in the tooltip and accessible name.              |
+| [2C. Symbols that expand into words](draft-and-scratch-navigation-cues-ux-analysis/draft-and-scratch-navigation-cues-ux-prototypes.html#d6) | Stack the private and draft symbols. Show the words when the count narrows navigation.              | Both reasons survive folding. Narrowing explains the marks without lengthening every ordinary row. | Before narrowing, the file symbol may look like an edit action. It must not be a separate button. |
 
-**Recommendation: 2C.** Keep both symbols, and give their names on hover and
+### Which symbol says “your private edits”?
+
+The padlock suggested the roadmap was locked. Compare the **same** NHS Wales
+App card, **NW** rail entry and phone drawer in three [2C frames](draft-and-scratch-navigation-cues-ux-analysis/draft-and-scratch-navigation-cues-ux-prototypes.html#d6).
+On **Shared care record**, check how easily the two symbols can be told apart.
+
+- **2C2 · Person and pen** (`UserRoundPen`) connects the edit with a person.
+  Keep **Your private edits** in the label so it cannot be mistaken for assignment.
+- **2C6 · Pencil** (`Pencil`) is easiest to recognise at rail size but can
+  suggest an Edit button rather than work already in progress.
+- **2C7 · Notebook and pen** (`NotebookPen`) suggests personal notes but looks
+  similar to the shared draft's file and pen, especially on the rail.
+
+**Recommendation: 2C with the person and pen.** Keep both symbols, and give their names on hover and
 keyboard focus in the rail. Keep the full text when narrowed, including on touch.
 Retain the existing count behaviour: hide zero, link to one unless already there,
 and toggle filtering for two or more. The rail opens narrowed with focus on the
@@ -132,6 +150,7 @@ a search replaces the filter. Fewer than two matches ends it.
 | -------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | STY-189 Q1 · card                | Equal badges, private first or a separate line? Show matching published cards without an extra badge? | **1C**, no extra badge                                                                                                          |
 | STY-189 Q1 · navigation          | Key, priority mark or both symbols with words when narrowed?                                          | **2C**, including closed families and the phone drawer                                                                          |
+| STY-189 Q1 · private icon        | Person and pen (2C2), pencil (2C6) or notebook and pen (2C7)?                                         | **Person and pen** on cards and in navigation wherever a pictogram is used.                                                     |
 | STY-189 Q1 · count wording       | Name both possible reasons for editors, or only reasons present?                                      | **Both for editors**, shared only for Viewers.                                                                                  |
 | STY-189 Q1 · closed families     | Keep the short family names with states as drawn, or explicitly name the contents?                    | **Name the contents** in the accessible name, e.g. “Data & Analytics, contains roadmaps with unpublished draft changes”.        |
 | STY-189 Q3 · earlier publication | Same label (screen 2) or **Published earlier version** (screen 3) specifically after going back?      | **Same label**. For a lasting rollback distinction the list needs a previous-publication fact that STY-184 D2 does not provide. |

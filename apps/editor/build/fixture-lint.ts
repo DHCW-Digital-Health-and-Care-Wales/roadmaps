@@ -4,12 +4,10 @@ import { join } from "node:path"
 import { ESLint, type Linter } from "eslint"
 import tseslint from "typescript-eslint"
 
-/**
- * Shared fixture harness for the editor's ESLint rule tests (`build/*-lint.test.ts`).
- * Each fixture names the path it is linted as (`// @lint-as src/…`), so the rule blocks'
- * `files` globs apply as they do to app code, and marks each line it expects reported:
- * `// ✗ <part of the message>`. Every unmarked line must lint clean.
- */
+// Shared fixture harness for the editor's ESLint rule tests (`build/*-lint.test.ts`).
+// Each fixture names the path it is linted as (`// @lint-as src/…`), so the rule blocks'
+// `files` globs apply as they do to app code, and marks each line it expects reported:
+// `// ✗ <part of the message>`. Every unmarked line must lint clean.
 export const EDITOR_ROOT = join(import.meta.dirname, "..")
 
 interface FixtureExpectation {

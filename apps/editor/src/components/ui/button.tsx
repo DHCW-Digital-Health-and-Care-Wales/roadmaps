@@ -11,12 +11,12 @@
 // border, DHCW's active blue on hover, as its links are); upstream's `outline`, `link` and
 // the xs/lg sizes are gone, so a group is always 40px (`default`, `icon`, `icon-menu` for
 // a tight icon+chevron trigger) or 32px (`sm`, `icon-sm`). Extra variant axes keep call
-// sites free of restyling (CHO-108): `iconBelow` collapses a button's padding and width
-// to an icon square matching its `size` below a breakpoint (callers hide the label text);
-// `phone="compact"` shrinks 40px buttons (`icon`, `iconBelow`, and `default` padding)
-// below `sm` (no effect on `sm`/`icon-sm`); `wrap` lets long labels wrap (`true` or
-// `"balance"` for balanced multi-line labels); `join` squares one edge for a segmented
-// control.
+// sites free of restyling (CHO-108): `iconBelow` (for `size="default"`) collapses a
+// button's padding and width to a 40px icon square below a breakpoint (callers hide the
+// label text); `phone="compact"` shrinks 40px buttons (`icon`, `iconBelow`, and `default`
+// padding) below `sm` (no effect on `sm`/`icon-sm`); `wrap` (for labelled `default`/`sm`
+// buttons) lets long labels wrap (`true` or `"balance"` for balanced multi-line labels);
+// `join` squares one edge for a segmented control.
 // focus-visible:focus-fill for upstream's ring, and no `dark:` overrides, which would beat
 // the focus fill in the dark theme. Hovers are --primary-hover, --secondary-hover, --muted
 // and --destructive-hover (the fill is --destructive-fill, as --destructive is the text red);
@@ -83,9 +83,6 @@ const buttonVariants = cva(
       { size: "default", iconBelow: "sm", className: "max-sm:w-10" },
       { size: "default", iconBelow: "md", className: "max-md:w-10" },
       { size: "default", iconBelow: "lg", className: "max-lg:w-10" },
-      { size: "sm", iconBelow: "sm", className: "max-sm:w-8" },
-      { size: "sm", iconBelow: "md", className: "max-md:w-8" },
-      { size: "sm", iconBelow: "lg", className: "max-lg:w-8" },
       {
         size: "default",
         iconBelow: "none",

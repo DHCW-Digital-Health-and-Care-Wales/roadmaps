@@ -33,8 +33,8 @@ export const primitiveRestyleRules: Linter.Config[] = [
             },
             {
               // Disclosure containers (`src/components/ui/collapsible.tsx`) carry no
-              // layout or spacing of their own; visual variants (`details`) stay owned
-              // by the primitive, so callers may pass layout and spacing only.
+              // layout of their own; `variant="details"` owns its border and padding,
+              // so callers may pass layout and spacing only.
               pattern: "^Collapsible(?:Content)?$",
               allow: ["layout", "spacing"],
             },

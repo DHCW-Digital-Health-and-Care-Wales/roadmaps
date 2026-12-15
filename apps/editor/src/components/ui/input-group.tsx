@@ -7,9 +7,11 @@
 // borderless control (rather than wrapping `Input`, whose `focus-visible:focus-ring`
 // cannot be cancelled by `ring-0`), hiding WebKit's native search cancel button on
 // `type="search"`. `InputGroupButton` keeps `Button`'s `icon-sm` size and adds
-// `tone="muted"` for quiet inline controls. Omits upstream's unnamed `role="group"` so
-// the accessibility tree keeps the input and trailing button as direct siblings; omits
-// unused `InputGroupTextarea`, `InputGroupText` and block-aligned addons (knip).
+// `tone="muted"` for quiet inline controls. Replaces upstream's unnamed `role="group"`
+// (plain `div` on `InputGroup`, `role="presentation"` on `InputGroupAddon` for its
+// click-to-focus handler) so the accessibility tree keeps the input and trailing button
+// as direct siblings; omits unused `InputGroupTextarea`, `InputGroupText` and
+// block-aligned addons (knip).
 import * as React from "react"
 import { Input as InputPrimitive } from "@base-ui/react/input"
 import { cva, type VariantProps } from "class-variance-authority"
@@ -66,6 +68,7 @@ const inputGroupAddonVariants = cva(
 function InputGroupAddon({
   className,
   align = "inline-start",
+  onClick,
   ...props
 }: React.ComponentProps<"div"> & VariantProps<typeof inputGroupAddonVariants>) {
   return (
@@ -75,6 +78,7 @@ function InputGroupAddon({
       data-align={align}
       className={cn(inputGroupAddonVariants({ align }), className)}
       onClick={(event) => {
+        onClick?.(event)
         if (event.target instanceof Element && event.target.closest("button")) {
           return
         }

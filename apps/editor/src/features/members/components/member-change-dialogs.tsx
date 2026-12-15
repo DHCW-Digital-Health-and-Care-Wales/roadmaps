@@ -25,7 +25,7 @@ import type { MemberProblem } from "../use-member-write"
 interface QuestionProps {
   title: ReactNode
   description: ReactNode
-  stackDescription?: boolean
+  descriptionLayout?: "default" | "stack"
   /** The destructive action's label. */
   confirm?: string
   busy?: boolean
@@ -42,7 +42,7 @@ interface QuestionProps {
 function Question({
   title,
   description,
-  stackDescription = false,
+  descriptionLayout = "default",
   confirm,
   busy = false,
   problem,
@@ -65,9 +65,7 @@ function Question({
       <AlertDialogContent initialFocus={cancelRef} finalFocus={finalFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle className="wrap-anywhere">{title}</AlertDialogTitle>
-          <AlertDialogDescription
-            layout={stackDescription ? "stack" : "default"}
-          >
+          <AlertDialogDescription layout={descriptionLayout}>
             {description}
           </AlertDialogDescription>
         </AlertDialogHeader>
@@ -141,7 +139,7 @@ export function RemoveMemberQuestion({
           components={components}
         />
       }
-      stackDescription
+      descriptionLayout="stack"
       description={
         <>
           <span>

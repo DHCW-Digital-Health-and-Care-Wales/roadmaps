@@ -1,6 +1,6 @@
 import { createContext, use } from "react"
 
-import { RoadmapScopeContext } from "../roadmap-scope"
+import { useRoadmapScope } from "../roadmap-scope"
 import type {
   WriteHoldRequest,
   WriteHoldStore,
@@ -30,7 +30,7 @@ export function useWriteHold(): (
   request: ScopeWriteHoldRequest,
 ) => Promise<void> {
   const { hold } = useWriteHoldStore()
-  const tenantSlug = use(RoadmapScopeContext)
+  const tenantSlug = useRoadmapScope()
   return (request) => hold({ ...request, tenantSlug })
 }
 
@@ -41,7 +41,7 @@ export function useWriteHold(): (
  */
 export function useWriteStamp(): () => WriteStamp {
   const { stamp } = useWriteHoldStore()
-  const tenantSlug = use(RoadmapScopeContext)
+  const tenantSlug = useRoadmapScope()
   return () => stamp(tenantSlug)
 }
 
@@ -62,7 +62,7 @@ export interface WriteStart {
  */
 export function useWriteStart(): () => WriteStart {
   const { stamp, isLetGo } = useWriteHoldStore()
-  const tenantSlug = use(RoadmapScopeContext)
+  const tenantSlug = useRoadmapScope()
   return () => {
     const since = stamp(tenantSlug)
     return { since, letGo: () => isLetGo(since, tenantSlug) }

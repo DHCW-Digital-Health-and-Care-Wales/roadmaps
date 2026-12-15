@@ -42,10 +42,12 @@ function answeredManaged(members: readonly Member[] | undefined) {
  */
 export function useMemberDirectory(tenantSlug: string): MemberDirectory {
   const repository = useMembersRepository(tenantSlug)
-  const keys = membersKeysFor(tenantSlug)
   const connected = useAuth().state.status === "connected"
   const claims = useTenantPermission(tenantSlug, "members:manage")
   const queryClient = useQueryClient()
+  // Built after the preceding hooks so React Compiler caches `keys` per `tenantSlug`
+  // rather than recomputing it across hook boundaries and re-running the purge effect.
+  const keys = membersKeysFor(tenantSlug)
 
   const members = useQuery({
     queryKey: keys.list(),

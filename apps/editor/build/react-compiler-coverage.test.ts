@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs"
 import { join, relative } from "node:path"
 
-import { transformSync } from "@babel/core"
+import { transformSync, type types as t } from "@babel/core"
 import babelPluginReactCompiler, {
   type Logger,
   type LoggerEvent,
@@ -14,6 +14,7 @@ const SRC = join(EDITOR, "src")
 const SOURCE_FILE = /\.(?:ts|tsx)$/
 const TEST_FILE = /\.(?:test|spec)\.(?:ts|tsx)$/
 const EXCLUDED = new Set(["src/routeTree.gen.ts"])
+const HOOK_NAME = /^use[A-Z0-9]/
 
 interface Bailout {
   file: string
@@ -30,6 +31,12 @@ function formatLocation(loc: SourceLocation | null | undefined): string {
   return loc && typeof loc === "object"
     ? `:${String(loc.start.line)}:${String(loc.start.column)}`
     : ""
+}
+
+function locKey(loc: SourceLocation | null | undefined): string | null {
+  return loc && typeof loc === "object"
+    ? `${String(loc.start.line)}:${String(loc.start.column)}`
+    : null
 }
 
 function formatBailout(file: string, event: LoggerEvent): Bailout {
@@ -67,12 +74,176 @@ function formatBailout(file: string, event: LoggerEvent): Bailout {
   }
 }
 
+function unwrapExpression(expr: t.Expression): t.Expression {
+  let current = expr
+  while (
+    current.type === "TSAsExpression" ||
+    current.type === "TSSatisfiesExpression" ||
+    current.type === "TSTypeAssertion"
+  ) {
+    current = current.expression
+  }
+  return current
+}
+
+function isBareUseCall(node: t.Expression | null | undefined): boolean {
+  if (!node) return false
+  const expr = unwrapExpression(node)
+  if (expr.type !== "CallExpression") return false
+  if (expr.callee.type === "Identifier" && expr.callee.name === "use") {
+    return true
+  }
+  return (
+    expr.callee.type === "MemberExpression" &&
+    !expr.callee.computed &&
+    expr.callee.object.type === "Identifier" &&
+    expr.callee.object.name === "React" &&
+    expr.callee.property.type === "Identifier" &&
+    expr.callee.property.name === "use"
+  )
+}
+
+function isThrowOnly(statement: t.Statement): boolean {
+  if (statement.type === "ThrowStatement") return true
+  return (
+    statement.type === "BlockStatement" &&
+    statement.body.length === 1 &&
+    statement.body[0]?.type === "ThrowStatement"
+  )
+}
+
+/**
+ * `babel-plugin-react-compiler@1.0.0` infers hooks by `/^use[A-Z0-9]/` calls and silently
+ * skips `use*` functions whose only React call is bare `use(Context)`. That is harmless
+ * for pure context accessors that return the context value (or a context-held factory
+ * lookup) directly, but breaks memoisation for any `use*` function that allocates or
+ * derives a fresh value (such as query keys, objects, arrays, or callbacks).
+ */
+function isPureContextReader(fn: t.Function): boolean {
+  if (fn.body.type !== "BlockStatement") {
+    return isBareUseCall(fn.body)
+  }
+
+  const contextBindings = new Set<string>()
+  let sawUse = false
+  let sawReturn = false
+
+  for (const statement of fn.body.body) {
+    if (statement.type === "VariableDeclaration") {
+      for (const declarator of statement.declarations) {
+        if (
+          declarator.id.type !== "Identifier" ||
+          !isBareUseCall(declarator.init)
+        ) {
+          return false
+        }
+        contextBindings.add(declarator.id.name)
+        sawUse = true
+      }
+      continue
+    }
+
+    if (statement.type === "IfStatement") {
+      if (!isThrowOnly(statement.consequent) || statement.alternate !== null) {
+        return false
+      }
+      continue
+    }
+
+    if (statement.type === "ReturnStatement") {
+      sawReturn = true
+      const arg = statement.argument
+      if (!arg) return false
+      if (isBareUseCall(arg)) {
+        sawUse = true
+        continue
+      }
+      const returned = unwrapExpression(arg)
+      if (
+        returned.type === "Identifier" &&
+        contextBindings.has(returned.name)
+      ) {
+        continue
+      }
+      if (
+        returned.type === "CallExpression" &&
+        returned.callee.type === "Identifier" &&
+        contextBindings.has(returned.callee.name) &&
+        returned.arguments.every((item) => item.type === "Identifier")
+      ) {
+        continue
+      }
+      return false
+    }
+
+    return false
+  }
+
+  return sawUse && sawReturn
+}
+
+function topLevelHooks(
+  ast: t.File,
+): { name: string; fn: t.Function; loc: SourceLocation | null }[] {
+  const hooks: { name: string; fn: t.Function; loc: SourceLocation | null }[] =
+    []
+
+  for (const statement of ast.program.body) {
+    const declaration =
+      statement.type === "ExportNamedDeclaration" ||
+      statement.type === "ExportDefaultDeclaration"
+        ? statement.declaration
+        : statement
+    if (!declaration) continue
+
+    if (
+      declaration.type === "FunctionDeclaration" &&
+      declaration.id?.name &&
+      HOOK_NAME.test(declaration.id.name)
+    ) {
+      hooks.push({
+        name: declaration.id.name,
+        fn: declaration,
+        loc: declaration.loc ?? null,
+      })
+      continue
+    }
+
+    if (declaration.type === "VariableDeclaration") {
+      for (const declarator of declaration.declarations) {
+        if (
+          declarator.id.type !== "Identifier" ||
+          !HOOK_NAME.test(declarator.id.name) ||
+          !declarator.init
+        ) {
+          continue
+        }
+        const init = unwrapExpression(declarator.init)
+        if (
+          init.type === "ArrowFunctionExpression" ||
+          init.type === "FunctionExpression"
+        ) {
+          hooks.push({
+            name: declarator.id.name,
+            fn: init,
+            loc: init.loc ?? null,
+          })
+        }
+      }
+    }
+  }
+
+  return hooks
+}
+
 /**
  * Compiles one TypeScript/TSX module through `babel-plugin-react-compiler` with the same
- * default options `reactCompilerPreset()` passes, collecting every bailout or skip event.
+ * default options `reactCompilerPreset()` passes, collecting every bailout, skip, or
+ * uncompiled allocating `use*` hook.
  */
 function compileSource(file: string, source: string): CompileSummary {
   const bailouts: Bailout[] = []
+  const compiledLocs = new Set<string>()
   let compiledFunctions = 0
   let emittedMemoSlots = 0
 
@@ -81,6 +252,8 @@ function compileSource(file: string, source: string): CompileSummary {
       if (event.kind === "CompileSuccess") {
         compiledFunctions += 1
         emittedMemoSlots += event.memoSlots
+        const key = locKey(event.fnLoc)
+        if (key) compiledLocs.add(key)
         return
       }
       if (
@@ -115,22 +288,38 @@ function compileSource(file: string, source: string): CompileSummary {
       kind: "EmptyResult",
       detail: "Babel returned no compiled AST",
     })
-  } else if (
-    emittedMemoSlots > 0 &&
-    !result.ast.program.body.some(
-      (statement) =>
-        statement.type === "ImportDeclaration" &&
-        statement.source.value === "react/compiler-runtime",
-    )
-  ) {
-    // Module-level opt-out directives (`"use no memo"`) log CompileSuccess before
-    // discarding codegen, leaving the AST without the compiler runtime import.
-    bailouts.push({
-      file,
-      kind: "ModuleOptOut",
-      detail:
-        "Compiled functions produced no react/compiler-runtime output (module-level opt-out)",
-    })
+  } else {
+    if (
+      emittedMemoSlots > 0 &&
+      !result.ast.program.body.some(
+        (statement) =>
+          statement.type === "ImportDeclaration" &&
+          statement.source.value === "react/compiler-runtime",
+      )
+    ) {
+      // Module-level opt-out directives (`"use no memo"`) log CompileSuccess before
+      // discarding codegen, leaving the AST without the compiler runtime import.
+      bailouts.push({
+        file,
+        kind: "ModuleOptOut",
+        detail:
+          "Compiled functions produced no react/compiler-runtime output (module-level opt-out)",
+      })
+    }
+
+    if (bailouts.length === 0) {
+      for (const hook of topLevelHooks(result.ast)) {
+        const key = locKey(hook.loc)
+        const compiled = key !== null && compiledLocs.has(key)
+        if (!compiled && !isPureContextReader(hook.fn)) {
+          bailouts.push({
+            file,
+            kind: "UncompiledHook",
+            detail: `${hook.name}${formatLocation(hook.loc)}: not picked up by React Compiler (bare use() hooks that derive or allocate values must read context through a use* hook)`,
+          })
+        }
+      }
+    }
   }
 
   return { compiledFunctions, bailouts }
@@ -156,7 +345,7 @@ function editorSourceFiles(): string[] {
 describe("React Compiler coverage", () => {
   it("compiles every non-test editor source file with zero bailouts", () => {
     const files = editorSourceFiles()
-    expect(files).toContain("src/lib/use-media-query.ts")
+    expect(files.length).toBeGreaterThan(400)
 
     const bailouts: Bailout[] = []
     let compiledFunctions = 0
@@ -215,8 +404,42 @@ describe("React Compiler coverage", () => {
       }`,
       "ModuleOptOut",
     ],
+    [
+      "a bare use()-only hook deriving fresh keys (D6 regression)",
+      "src/probe.ts",
+      `import { createContext, use } from "react"
+      const ScopeContext = createContext<string | null>(null)
+      function keysFor(slug: string | null) { return { all: [slug] } }
+      export function useKeys() {
+        const slug = use(ScopeContext)
+        return keysFor(slug)
+      }`,
+      "UncompiledHook",
+    ],
+    [
+      "a bare use()-only arrow hook returning a fresh object",
+      "src/probe.ts",
+      `import { createContext, use } from "react"
+      const Ctx = createContext(0)
+      export const useBox = () => ({ value: use(Ctx) })`,
+      "UncompiledHook",
+    ],
   ])("reports %s as a bailout", (_label, file, source, expectedKind) => {
     const { bailouts } = compileSource(file, source)
     expect(bailouts.map((each) => each.kind)).toContain(expectedKind)
+  })
+
+  it("allows pure bare-use() context accessors that allocate nothing", () => {
+    const source = `
+      import { createContext, use } from "react"
+      const ValueContext = createContext<{ ok: boolean } | null>(null)
+      export function useValue() {
+        const value = use(ValueContext)
+        if (!value) throw new Error("missing provider")
+        return value
+      }
+      export const useRawValue = () => use(ValueContext)
+    `
+    expect(compileSource("src/probe.ts", source).bailouts).toEqual([])
   })
 })

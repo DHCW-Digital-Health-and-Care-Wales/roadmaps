@@ -82,6 +82,23 @@ describe("react-compiler/no-manual-memo", () => {
       `import * as R from "react"
        export const Probe = R["memo"](function Probe() { return <span /> })`,
     ],
+    [
+      "indirect reference to imported useMemo",
+      `import { useMemo } from "react"
+       export function Probe({ x }: { x: number }) {
+         const cache = useMemo
+         return <span>{cache(() => x * 2, [x])}</span>
+       }`,
+    ],
+    [
+      "indirect reference to React.useCallback",
+      `import * as React from "react"
+       export function Probe({ x }: { x: number }) {
+         const cache = React.useCallback
+         const fn = cache(() => x, [x])
+         return <span>{fn()}</span>
+       }`,
+    ],
   ])("rejects %s", async (_label, code) => {
     const messages = await lint(code)
     expect(messages.map((m) => m.ruleId)).toEqual([MANUAL_MEMO])
@@ -150,6 +167,10 @@ describe("react-compiler/no-hookless-use-function", () => {
     [
       "hookless function expression",
       `export const useFormat = function (x: number) { return String(x) }`,
+    ],
+    [
+      "hookless named function expression",
+      `export const useFormat = function format(x: number) { return String(x) }`,
     ],
     [
       "use* function that only calls a hook inside a nested function",

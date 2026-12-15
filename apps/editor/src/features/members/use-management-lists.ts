@@ -12,8 +12,8 @@ import { useMembersRepository } from "./members-repository-context"
  */
 function useMemberRoles(tenantSlug: string, allowed: boolean) {
   const repository = useMembersRepository(tenantSlug)
-  const keys = membersKeysFor(tenantSlug)
   const enabled = useAuth().state.status === "connected"
+  const keys = membersKeysFor(tenantSlug)
   const options = queryOptions({
     queryKey: keys.roles(),
     queryFn: ({ signal }) => {
@@ -28,8 +28,8 @@ function useMemberRoles(tenantSlug: string, allowed: boolean) {
 
 function useInvitations(tenantSlug: string, allowed: boolean) {
   const repository = useMembersRepository(tenantSlug)
-  const keys = membersKeysFor(tenantSlug)
   const enabled = useAuth().state.status === "connected"
+  const keys = membersKeysFor(tenantSlug)
   const options = queryOptions({
     queryKey: keys.invitations(),
     queryFn: ({ signal }) => {

@@ -116,7 +116,7 @@ export function usePublishedState(
   )
   const [markUpdated, setMarkUpdated] = useState(false)
   const [notice, setNotice] = useState<PublishedStateOutcomeNotice | null>(null)
-  // Stable, as a confirmation's dwell restarts when it changes.
+  // React Compiler keeps this stable so a confirmation's dwell does not restart.
   const dismissNotice = () => {
     setNotice(null)
   }
@@ -150,8 +150,8 @@ export function usePublishedState(
     // The scope it is made in, for its answer, though the tab may move (STY-142 S2).
     const scope = startScope()
     const lists = cachedChoiceLists(queryClient, scope.keys)
-    /** Ends a write whose session or tenant was let go of, holding nothing of it. */
-    const endLetGo = () => {
+    /** Clears the in-flight publish slot without recording a store notice. */
+    const clearPublish = () => {
       if (sent) store.finishPublish(roadmap.id, null)
     }
     const request = publishing
@@ -167,11 +167,8 @@ export function usePublishedState(
     try {
       setResult = await setPublished(request, scope)
     } catch (error) {
-      if (scope.letGo()) {
-        endLetGo()
-        return
-      }
-      if (sent) store.finishPublish(roadmap.id, null)
+      clearPublish()
+      if (scope.letGo()) return
       setNotice({
         kind: "failed",
         published: publishing,
@@ -182,7 +179,7 @@ export function usePublishedState(
     }
     const { outcome: result, readBack } = setResult
     if (scope.letGo()) {
-      endLetGo()
+      clearPublish()
       return
     }
     const holding = holdAfterWrite(

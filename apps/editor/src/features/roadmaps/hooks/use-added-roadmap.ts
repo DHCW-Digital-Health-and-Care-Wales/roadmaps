@@ -51,7 +51,7 @@ export function useAddedRoadmapNotice(roadmap: Roadmap): {
       state: (state) => ({ ...state, roadmapAdded: false }),
     })
   }, [told, navigate])
-  // Stable, as a notice's dwell starts again when it changes.
+  // React Compiler keeps this stable so a notice's dwell does not restart.
   const dismiss = () => {
     setShown(false)
   }

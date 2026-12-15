@@ -253,8 +253,8 @@ export function useAuthNotice(): AuthNoticeValue {
   const left = heldNoticeOf(held)
   const notice =
     dismissed === state ? left : (failureIn(state, held) ?? left ?? confirmed)
-  // Stable for a state, so a confirmation's dwell (which depends on it) does not restart
-  // when something else re-renders the notice.
+  // React Compiler keeps this stable for a state, so a confirmation's dwell (which
+  // depends on it) does not restart when something else re-renders the notice.
   const dismiss = () => {
     if (heldState.getSnapshot().notice) heldState.dismissNotice()
     setDismissed(state)

@@ -1,15 +1,20 @@
 /**
- * React Compiler lint guards for `apps/editor/src/`:
+ * React Compiler lint guards for non-test `apps/editor/src/` modules (CHO-109; review by
+ * 2027-06-15 whether they have caught regressions since).
  *
- * - `react-compiler/no-manual-memo`: React Compiler memoises components and hooks
- *   automatically, so manual `useMemo`, `useCallback`, `memo` / `React.memo`, and
- *   compiler directives (`"use memo"`, `"use no memo"`, `"use forget"`, `"use no forget"`)
- *   are forbidden in non-test source files.
- * - `react-compiler/no-hookless-use-function`: a function named `use*` that calls no
- *   React hook (counting React 19's `use()`) misleads both React Compiler and readers;
- *   give it a plain helper name instead.
+ * Defined as dedicated rules rather than `no-restricted-imports` / `no-restricted-syntax`
+ * because `apps/editor/eslint.config.ts` sets per-layer `no-restricted-imports` blocks
+ * and `design-token-lint.ts` sets `no-restricted-syntax`, each replacing earlier options.
+ *
+ * - `react-compiler/no-manual-memo`: forbids `useMemo`, `useCallback`, `memo`/`React.memo`,
+ *   and compiler directives (`"use memo"`, `"use no memo"`, `"use forget"`, `"use no forget"`).
+ * - `react-compiler/no-hookless-use-function`: forbids `use*` functions that call no React
+ *   hook (including React 19's `use()`, which valid context accessors use; hooks that call
+ *   only bare `use()` and allocate or derive fresh values are rejected separately by
+ *   `build/react-compiler-coverage.test.ts` since `babel-plugin-react-compiler@1.0.0` skips
+ *   them).
  */
-import type { Linter, Rule } from "eslint"
+import type { AST, Linter, Rule } from "eslint"
 
 import { sources } from "./layering-lint.ts"
 
@@ -21,41 +26,42 @@ const FORBIDDEN_DIRECTIVES = new Set([
   "use no forget",
 ])
 const HOOK_NAME = /^use[A-Z0-9]/
+const TYPE_WRAPPER = new Set([
+  "TSAsExpression",
+  "TSSatisfiesExpression",
+  "TSTypeAssertion",
+])
 
-interface AstNode {
-  type: string
-  parent?: AstNode | null
-  name?: string
-  value?: unknown
-  id?: AstNode | null
-  key?: AstNode | null
-  init?: AstNode | null
-  right?: AstNode | null
-  left?: AstNode | null
-  object?: AstNode
-  property?: AstNode
-  computed?: boolean
-  callee?: AstNode
-  expression?: AstNode
-  source?: AstNode
-  specifiers?: readonly AstNode[]
-  imported?: AstNode
-  local?: AstNode
+interface ReactImports {
+  readonly named: ReadonlyMap<string, string>
+  readonly namespaces: ReadonlySet<string>
+}
+
+type NodeWithParent = Rule.Node
+interface MaybeTypeImport {
   importKind?: string
+}
+interface AnyExpression {
+  type: string
+}
+
+function isTypeOnly(node: object): boolean {
+  return (node as MaybeTypeImport).importKind === "type"
 }
 
 function isHookDeclarationName(name: string): boolean {
   return HOOK_NAME.test(name)
 }
 
-function memberPropertyName(node: AstNode): string | null {
-  if (node.type !== "MemberExpression") return null
-  if (!node.computed && node.property?.type === "Identifier") {
-    return node.property.name ?? null
+function memberPropertyName(
+  node: Extract<Rule.Node, { type: "MemberExpression" }>,
+): string | null {
+  if (!node.computed && node.property.type === "Identifier") {
+    return node.property.name
   }
   if (
     node.computed &&
-    node.property?.type === "Literal" &&
+    node.property.type === "Literal" &&
     typeof node.property.value === "string"
   ) {
     return node.property.value
@@ -63,9 +69,11 @@ function memberPropertyName(node: AstNode): string | null {
   return null
 }
 
-function isLocalBinding(context: Rule.RuleContext, node: Rule.Node): boolean {
-  const name = (node as unknown as AstNode).name
-  if (!name) return false
+function isLocalBinding(
+  context: Rule.RuleContext,
+  node: Rule.Node,
+  name: string,
+): boolean {
   let scope: ReturnType<typeof context.sourceCode.getScope> | null =
     context.sourceCode.getScope(node)
   while (scope) {
@@ -75,41 +83,46 @@ function isLocalBinding(context: Rule.RuleContext, node: Rule.Node): boolean {
   return false
 }
 
-function collectReactImports(program: AstNode): {
-  named: Map<string, string>
-  namespaces: Set<string>
-} {
+function isReactNamespace(
+  context: Rule.RuleContext,
+  imports: ReactImports,
+  object: Extract<Rule.Node, { type: "Identifier" }>,
+): boolean {
+  return (
+    imports.namespaces.has(object.name) ||
+    (object.name === "React" && !isLocalBinding(context, object, object.name))
+  )
+}
+
+function collectReactImports(program: AST.Program): ReactImports {
   const named = new Map<string, string>()
   const namespaces = new Set<string>()
-  const body = (program as unknown as { body?: readonly AstNode[] }).body ?? []
-  for (const statement of body) {
+
+  for (const statement of program.body) {
     if (
       statement.type !== "ImportDeclaration" ||
-      statement.importKind === "type" ||
-      statement.source?.value !== "react"
+      isTypeOnly(statement) ||
+      statement.source.value !== "react"
     ) {
       continue
     }
-    for (const specifier of statement.specifiers ?? []) {
-      if (specifier.importKind === "type") continue
-      const localName = specifier.local?.name
-      if (!localName) continue
+    for (const specifier of statement.specifiers) {
+      if (isTypeOnly(specifier)) continue
       if (
         specifier.type === "ImportNamespaceSpecifier" ||
         specifier.type === "ImportDefaultSpecifier"
       ) {
-        namespaces.add(localName)
-      } else if (specifier.type === "ImportSpecifier") {
+        namespaces.add(specifier.local.name)
+      } else {
         const importedName =
-          specifier.imported?.type === "Identifier"
+          specifier.imported.type === "Identifier"
             ? specifier.imported.name
-            : typeof specifier.imported?.value === "string"
-              ? specifier.imported.value
-              : undefined
-        if (importedName) named.set(localName, importedName)
+            : String(specifier.imported.value)
+        named.set(specifier.local.name, importedName)
       }
     }
   }
+
   return { named, namespaces }
 }
 
@@ -119,82 +132,87 @@ const noManualMemo: Rule.RuleModule = {
     schema: [],
     messages: {
       manualMemo:
-        "Do not call {{name}} manually: React Compiler memoises editor components and hooks automatically.",
+        "Do not use {{name}} manually: React Compiler memoises editor components and hooks automatically.",
       directive:
         'Do not write the "{{directive}}" directive: React Compiler compiles every editor component and hook without manual directives.',
     },
   },
   create(context) {
-    let reactImports = {
-      named: new Map<string, string>(),
-      namespaces: new Set<string>(),
+    let reactImports: ReactImports = {
+      named: new Map(),
+      namespaces: new Set(),
     }
 
     return {
       Program(node) {
         reactImports = collectReactImports(node)
       },
-      CallExpression(node) {
-        const callee = (node as unknown as AstNode).callee
-        if (!callee) return
-
-        if (callee.type === "Identifier" && callee.name) {
-          const imported = reactImports.named.get(callee.name)
-          if (imported && MANUAL_MEMO_APIS.has(imported)) {
-            context.report({
-              node,
-              messageId: "manualMemo",
-              data: { name: imported },
-            })
-            return
+      ImportDeclaration(node) {
+        if (isTypeOnly(node) || node.source.value !== "react") return
+        for (const specifier of node.specifiers) {
+          if (isTypeOnly(specifier) || specifier.type !== "ImportSpecifier") {
+            continue
           }
-          if (
-            callee.name === "useMemo" ||
-            callee.name === "useCallback" ||
-            (callee.name === "memo" &&
-              !isLocalBinding(context, callee as unknown as Rule.Node))
-          ) {
+          const importedName =
+            specifier.imported.type === "Identifier"
+              ? specifier.imported.name
+              : String(specifier.imported.value)
+          if (MANUAL_MEMO_APIS.has(importedName)) {
             context.report({
-              node,
+              node: specifier,
               messageId: "manualMemo",
-              data: { name: callee.name },
-            })
-            return
-          }
-        }
-
-        if (
-          callee.type === "MemberExpression" &&
-          callee.object?.type === "Identifier" &&
-          callee.object.name
-        ) {
-          const property = memberPropertyName(callee)
-          if (!property || !MANUAL_MEMO_APIS.has(property)) return
-          const objectName = callee.object.name
-          const isReactObject =
-            reactImports.namespaces.has(objectName) ||
-            (objectName === "React" &&
-              !isLocalBinding(context, callee.object as unknown as Rule.Node))
-          if (isReactObject) {
-            context.report({
-              node,
-              messageId: "manualMemo",
-              data: { name: `React.${property}` },
+              data: { name: importedName },
             })
           }
         }
       },
-      ExpressionStatement(node) {
-        const expression = (node as unknown as AstNode).expression
+      MemberExpression(node) {
+        if (node.object.type !== "Identifier") return
+        const property = memberPropertyName(node)
         if (
-          expression?.type === "Literal" &&
-          typeof expression.value === "string" &&
-          FORBIDDEN_DIRECTIVES.has(expression.value)
+          property &&
+          MANUAL_MEMO_APIS.has(property) &&
+          isReactNamespace(
+            context,
+            reactImports,
+            node.object as Extract<Rule.Node, { type: "Identifier" }>,
+          )
+        ) {
+          context.report({
+            node,
+            messageId: "manualMemo",
+            data: { name: `React.${property}` },
+          })
+        }
+      },
+      CallExpression(node) {
+        const { callee } = node
+        if (callee.type !== "Identifier") return
+        if (reactImports.named.has(callee.name)) return
+
+        if (
+          callee.name === "useMemo" ||
+          callee.name === "useCallback" ||
+          (callee.name === "memo" &&
+            !isLocalBinding(context, callee as Rule.Node, callee.name))
+        ) {
+          context.report({
+            node,
+            messageId: "manualMemo",
+            data: { name: callee.name },
+          })
+        }
+      },
+      ExpressionStatement(node) {
+        if (
+          node.expression.type === "Literal" &&
+          typeof node.expression.value === "string" &&
+          FORBIDDEN_DIRECTIVES.has(node.expression.value)
         ) {
           context.report({
             node,
             messageId: "directive",
-            data: { directive: expression.value },
+            data: { directive: node.expression.value },
           })
         }
       },
@@ -202,19 +220,32 @@ const noManualMemo: Rule.RuleModule = {
   },
 }
 
-const TYPE_WRAPPER = new Set([
-  "TSAsExpression",
-  "TSSatisfiesExpression",
-  "TSTypeAssertion",
-])
-
-function hookNameOf(node: AstNode): string | null {
-  if (node.id?.type === "Identifier" && node.id.name) {
-    return isHookDeclarationName(node.id.name) ? node.id.name : null
+type FunctionNode = Extract<
+  Rule.Node,
+  {
+    type:
+      "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression"
   }
-  let child = node
-  let parent = node.parent
-  while (parent && TYPE_WRAPPER.has(parent.type)) {
+>
+
+function hookNameOf(node: FunctionNode): string | null {
+  if (node.type === "FunctionDeclaration") {
+    // `export default function () {}` parses as a FunctionDeclaration with `id: null`
+    // even though `@types/estree` types `FunctionDeclaration.id` as non-null.
+    const id = node.id as { name: string } | null
+    return id && isHookDeclarationName(id.name) ? id.name : null
+  }
+  if (
+    node.type === "FunctionExpression" &&
+    node.id &&
+    isHookDeclarationName(node.id.name)
+  ) {
+    return node.id.name
+  }
+
+  let child: NodeWithParent = node
+  let parent: NodeWithParent | null = node.parent
+  while (parent && TYPE_WRAPPER.has((parent as AnyExpression).type)) {
     child = parent
     parent = parent.parent
   }
@@ -224,19 +255,19 @@ function hookNameOf(node: AstNode): string | null {
   if (
     parent.type === "VariableDeclarator" &&
     parent.init === child &&
-    parent.id?.type === "Identifier"
+    parent.id.type === "Identifier"
   ) {
     candidate = parent.id.name
   } else if (
     (parent.type === "Property" || parent.type === "MethodDefinition") &&
     !parent.computed &&
-    parent.key?.type === "Identifier"
+    parent.key.type === "Identifier"
   ) {
     candidate = parent.key.name
   } else if (
     parent.type === "AssignmentExpression" &&
     parent.right === child &&
-    parent.left?.type === "Identifier"
+    parent.left.type === "Identifier"
   ) {
     candidate = parent.left.name
   }
@@ -254,9 +285,9 @@ const noHooklessUseFunction: Rule.RuleModule = {
     },
   },
   create(context) {
-    let reactImports = {
-      named: new Map<string, string>(),
-      namespaces: new Set<string>(),
+    let reactImports: ReactImports = {
+      named: new Map(),
+      namespaces: new Set(),
     }
     const stack: {
       node: Rule.Node
@@ -264,12 +295,8 @@ const noHooklessUseFunction: Rule.RuleModule = {
       callsHook: boolean
     }[] = []
 
-    function enterFunction(node: Rule.Node) {
-      stack.push({
-        node,
-        name: hookNameOf(node as unknown as AstNode),
-        callsHook: false,
-      })
+    function enterFunction(node: FunctionNode) {
+      stack.push({ node, name: hookNameOf(node), callsHook: false })
     }
 
     function exitFunction() {
@@ -283,42 +310,41 @@ const noHooklessUseFunction: Rule.RuleModule = {
       }
     }
 
-    function isHookCall(callee: AstNode, currentName: string | null): boolean {
-      if (callee.type === "Identifier" && callee.name) {
+    function isHookCall(
+      callee: Extract<Rule.Node, { type: "CallExpression" }>["callee"],
+      currentName: string | null,
+    ): boolean {
+      if (callee.type === "Identifier") {
         if (callee.name === currentName) return false
         const imported = reactImports.named.get(callee.name)
         if (
           imported === "use" ||
-          (imported && isHookDeclarationName(imported))
+          (imported !== undefined && isHookDeclarationName(imported))
         ) {
           return true
         }
         if (isHookDeclarationName(callee.name)) return true
-        if (
+        return (
           callee.name === "use" &&
-          !isLocalBinding(context, callee as unknown as Rule.Node)
-        ) {
-          return true
-        }
-        return false
+          !isLocalBinding(context, callee as Rule.Node, callee.name)
+        )
       }
 
       if (callee.type === "MemberExpression") {
-        const property = memberPropertyName(callee)
+        const property = memberPropertyName(
+          callee as Extract<Rule.Node, { type: "MemberExpression" }>,
+        )
         if (!property) return false
         if (isHookDeclarationName(property)) return true
-        if (
+        return (
           property === "use" &&
-          callee.object?.type === "Identifier" &&
-          callee.object.name
-        ) {
-          const objectName = callee.object.name
-          return (
-            reactImports.namespaces.has(objectName) ||
-            (objectName === "React" &&
-              !isLocalBinding(context, callee.object as unknown as Rule.Node))
+          callee.object.type === "Identifier" &&
+          isReactNamespace(
+            context,
+            reactImports,
+            callee.object as Extract<Rule.Node, { type: "Identifier" }>,
           )
-        }
+        )
       }
 
       return false
@@ -337,8 +363,7 @@ const noHooklessUseFunction: Rule.RuleModule = {
       CallExpression(node) {
         const current = stack.at(-1)
         if (!current || current.callsHook) return
-        const callee = (node as unknown as AstNode).callee
-        if (callee && isHookCall(callee, current.name)) {
+        if (isHookCall(node.callee, current.name)) {
           current.callsHook = true
         }
       },

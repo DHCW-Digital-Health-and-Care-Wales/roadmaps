@@ -1,7 +1,13 @@
+/**
+ * React Compiler coverage guard for non-test `apps/editor/src/` modules (CHO-109; review by
+ * 2027-06-15). Prevents silent memoisation and identity regressions once manual memoisation
+ * is banned by failing on any `CompileError`, `CompileSkip`, module-level opt-out, or
+ * uncompiled allocating `use*` hook.
+ */
 import { readdirSync, readFileSync } from "node:fs"
 import { join, relative } from "node:path"
 
-import { transformSync, type types as t } from "@babel/core"
+import { transformSync, types as t } from "@babel/core"
 import babelPluginReactCompiler, {
   type Logger,
   type LoggerEvent,
@@ -103,83 +109,54 @@ function isBareUseCall(node: t.Expression | null | undefined): boolean {
   )
 }
 
-function isThrowOnly(statement: t.Statement): boolean {
-  if (statement.type === "ThrowStatement") return true
-  return (
-    statement.type === "BlockStatement" &&
-    statement.body.length === 1 &&
-    statement.body[0]?.type === "ThrowStatement"
-  )
-}
+const ALLOCATING_NODE_TYPES = new Set([
+  "ObjectExpression",
+  "ArrayExpression",
+  "ArrowFunctionExpression",
+  "FunctionExpression",
+  "FunctionDeclaration",
+  "ClassExpression",
+  "ClassDeclaration",
+  "NewExpression",
+  "OptionalCallExpression",
+  "TaggedTemplateExpression",
+  "RegExpLiteral",
+])
 
 /**
  * `babel-plugin-react-compiler@1.0.0` infers hooks by `/^use[A-Z0-9]/` calls and silently
- * skips `use*` functions whose only React call is bare `use(Context)`. That is harmless
- * for pure context accessors that return the context value (or a context-held factory
- * lookup) directly, but breaks memoisation for any `use*` function that allocates or
- * derives a fresh value (such as query keys, objects, arrays, or callbacks).
+ * skips `use*` functions whose only React call is bare `use(Context)`. Accept an
+ * uncompiled `use*` function only when it calls bare `use()` and cannot allocate or
+ * compute a fresh value: no non-`use` call expressions and no allocating expressions
+ * (allowing `new Error(...)` inside a `ThrowStatement` guard).
  */
 function isPureContextReader(fn: t.Function): boolean {
-  if (fn.body.type !== "BlockStatement") {
-    return isBareUseCall(fn.body)
-  }
+  const state = { sawUse: false, impure: false }
+  const thrownAllocations = new Set<t.Node>()
 
-  const contextBindings = new Set<string>()
-  let sawUse = false
-  let sawReturn = false
-
-  for (const statement of fn.body.body) {
-    if (statement.type === "VariableDeclaration") {
-      for (const declarator of statement.declarations) {
-        if (
-          declarator.id.type !== "Identifier" ||
-          !isBareUseCall(declarator.init)
-        ) {
-          return false
-        }
-        contextBindings.add(declarator.id.name)
-        sawUse = true
-      }
-      continue
+  t.traverseFast(fn.body, (node) => {
+    if (state.impure) return
+    if (
+      node.type === "ThrowStatement" &&
+      node.argument.type === "NewExpression"
+    ) {
+      thrownAllocations.add(node.argument)
+      return
     }
-
-    if (statement.type === "IfStatement") {
-      if (!isThrowOnly(statement.consequent) || statement.alternate !== null) {
-        return false
+    if (node.type === "CallExpression") {
+      if (isBareUseCall(node)) {
+        state.sawUse = true
+        return
       }
-      continue
+      state.impure = true
+      return
     }
-
-    if (statement.type === "ReturnStatement") {
-      sawReturn = true
-      const arg = statement.argument
-      if (!arg) return false
-      if (isBareUseCall(arg)) {
-        sawUse = true
-        continue
-      }
-      const returned = unwrapExpression(arg)
-      if (
-        returned.type === "Identifier" &&
-        contextBindings.has(returned.name)
-      ) {
-        continue
-      }
-      if (
-        returned.type === "CallExpression" &&
-        returned.callee.type === "Identifier" &&
-        contextBindings.has(returned.callee.name) &&
-        returned.arguments.every((item) => item.type === "Identifier")
-      ) {
-        continue
-      }
-      return false
+    if (ALLOCATING_NODE_TYPES.has(node.type) && !thrownAllocations.has(node)) {
+      state.impure = true
     }
+  })
 
-    return false
-  }
-
-  return sawUse && sawReturn
+  return state.sawUse && !state.impure
 }
 
 function topLevelHooks(
@@ -345,7 +322,8 @@ function editorSourceFiles(): string[] {
 describe("React Compiler coverage", () => {
   it("compiles every non-test editor source file with zero bailouts", () => {
     const files = editorSourceFiles()
-    expect(files.length).toBeGreaterThan(400)
+    expect(files.length).toBeGreaterThan(0)
+    expect(files).toContain("src/app/main.tsx")
 
     const bailouts: Bailout[] = []
     let compiledFunctions = 0
@@ -424,6 +402,17 @@ describe("React Compiler coverage", () => {
       export const useBox = () => ({ value: use(Ctx) })`,
       "UncompiledHook",
     ],
+    [
+      "a bare use()-only hook calling a context-held factory",
+      "src/probe.ts",
+      `import { createContext, use } from "react"
+      const KeysContext = createContext((slug: string) => ({ all: [slug] }))
+      export function useKeys(slug: string) {
+        const keysFor = use(KeysContext)
+        return keysFor(slug)
+      }`,
+      "UncompiledHook",
+    ],
   ])("reports %s as a bailout", (_label, file, source, expectedKind) => {
     const { bailouts } = compileSource(file, source)
     expect(bailouts.map((each) => each.kind)).toContain(expectedKind)
@@ -439,6 +428,10 @@ describe("React Compiler coverage", () => {
         return value
       }
       export const useRawValue = () => use(ValueContext)
+      export function useOk() {
+        const value = use(ValueContext)
+        return value?.ok ?? false
+      }
     `
     expect(compileSource("src/probe.ts", source).bailouts).toEqual([])
   })

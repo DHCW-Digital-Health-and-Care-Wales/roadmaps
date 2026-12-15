@@ -45,8 +45,9 @@ export function useMemberDirectory(tenantSlug: string): MemberDirectory {
   const connected = useAuth().state.status === "connected"
   const claims = useTenantPermission(tenantSlug, "members:manage")
   const queryClient = useQueryClient()
-  // Built after the preceding hooks so React Compiler caches `keys` per `tenantSlug`
-  // rather than recomputing it across hook boundaries and re-running the purge effect.
+  // Built after the preceding hooks (right before `keys.list()`) so `keys`' mutable range
+  // does not span a hook call; otherwise React Compiler leaves `keys` uncached and re-runs
+  // the purge effect on every render.
   const keys = membersKeysFor(tenantSlug)
 
   const members = useQuery({

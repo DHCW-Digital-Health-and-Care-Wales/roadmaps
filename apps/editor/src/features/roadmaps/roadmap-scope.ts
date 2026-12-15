@@ -10,7 +10,11 @@ import { roadmapKeysFor, type RoadmapKeys } from "./hooks/roadmap-queries"
  */
 export const RoadmapScopeContext = createContext<string | null>(null)
 
-/** The tenant slug the tab's roadmap reads belong to, or `null` (Sheets / outside a tenant). */
+/**
+ * The tenant slug the tab's roadmap reads belong to, or `null` (Sheets / outside a tenant).
+ * Temporary wrapper while `babel-plugin-react-compiler@1.0.0` ignores bare `use()` in hook
+ * inference; inline once the compiler recognises `use()`.
+ */
 export function useRoadmapScope(): string | null {
   return use(RoadmapScopeContext)
 }

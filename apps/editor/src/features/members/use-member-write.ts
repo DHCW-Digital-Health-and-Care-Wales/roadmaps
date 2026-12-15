@@ -193,6 +193,7 @@ export function useMemberWrite(tenant: TenantMembership, allowed: boolean) {
       } catch (error) {
         // A 401 reaches the query client, which ends the session it was sent in.
         if (!isAppError(error) || error.kind === "unauthenticated") throw error
+        // Hoisted out of the closure: React Compiler bails out on capturing a catch binding.
         const { kind } = error
         handle = () => refused(change, bound, kind)
       }

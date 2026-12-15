@@ -37,25 +37,30 @@ interface ReactImports {
   readonly namespaces: ReadonlySet<string>
 }
 
-type NodeWithParent = Rule.Node
+type EstreeNode = Parameters<Rule.RuleContext["sourceCode"]["getScope"]>[0]
+type EstreeIdentifier = Extract<EstreeNode, { type: "Identifier" }>
+type EstreeMemberExpression = Extract<EstreeNode, { type: "MemberExpression" }>
+type EstreeImportSpecifier = Extract<EstreeNode, { type: "ImportSpecifier" }>
+
 interface MaybeTypeImport {
   importKind?: string
 }
-interface AnyExpression {
-  type: string
+
+function emptyReactImports(): ReactImports {
+  return { named: new Map(), namespaces: new Set() }
 }
 
 function isTypeOnly(node: object): boolean {
   return (node as MaybeTypeImport).importKind === "type"
 }
 
-function isHookDeclarationName(name: string): boolean {
-  return HOOK_NAME.test(name)
+function importedNameOf(specifier: EstreeImportSpecifier): string {
+  return specifier.imported.type === "Identifier"
+    ? specifier.imported.name
+    : String(specifier.imported.value)
 }
 
-function memberPropertyName(
-  node: Extract<Rule.Node, { type: "MemberExpression" }>,
-): string | null {
+function memberPropertyName(node: EstreeMemberExpression): string | null {
   if (!node.computed && node.property.type === "Identifier") {
     return node.property.name
   }
@@ -71,7 +76,7 @@ function memberPropertyName(
 
 function isLocalBinding(
   context: Rule.RuleContext,
-  node: Rule.Node,
+  node: EstreeNode,
   name: string,
 ): boolean {
   let scope: ReturnType<typeof context.sourceCode.getScope> | null =
@@ -86,7 +91,7 @@ function isLocalBinding(
 function isReactNamespace(
   context: Rule.RuleContext,
   imports: ReactImports,
-  object: Extract<Rule.Node, { type: "Identifier" }>,
+  object: EstreeIdentifier,
 ): boolean {
   return (
     imports.namespaces.has(object.name) ||
@@ -114,11 +119,7 @@ function collectReactImports(program: AST.Program): ReactImports {
       ) {
         namespaces.add(specifier.local.name)
       } else {
-        const importedName =
-          specifier.imported.type === "Identifier"
-            ? specifier.imported.name
-            : String(specifier.imported.value)
-        named.set(specifier.local.name, importedName)
+        named.set(specifier.local.name, importedNameOf(specifier))
       }
     }
   }
@@ -138,10 +139,7 @@ const noManualMemo: Rule.RuleModule = {
     },
   },
   create(context) {
-    let reactImports: ReactImports = {
-      named: new Map(),
-      namespaces: new Set(),
-    }
+    let reactImports = emptyReactImports()
 
     return {
       Program(node) {
@@ -153,10 +151,7 @@ const noManualMemo: Rule.RuleModule = {
           if (isTypeOnly(specifier) || specifier.type !== "ImportSpecifier") {
             continue
           }
-          const importedName =
-            specifier.imported.type === "Identifier"
-              ? specifier.imported.name
-              : String(specifier.imported.value)
+          const importedName = importedNameOf(specifier)
           if (MANUAL_MEMO_APIS.has(importedName)) {
             context.report({
               node: specifier,
@@ -172,11 +167,7 @@ const noManualMemo: Rule.RuleModule = {
         if (
           property &&
           MANUAL_MEMO_APIS.has(property) &&
-          isReactNamespace(
-            context,
-            reactImports,
-            node.object as Extract<Rule.Node, { type: "Identifier" }>,
-          )
+          isReactNamespace(context, reactImports, node.object)
         ) {
           context.report({
             node,
@@ -194,7 +185,7 @@ const noManualMemo: Rule.RuleModule = {
           callee.name === "useMemo" ||
           callee.name === "useCallback" ||
           (callee.name === "memo" &&
-            !isLocalBinding(context, callee as Rule.Node, callee.name))
+            !isLocalBinding(context, callee, callee.name))
         ) {
           context.report({
             node,
@@ -233,19 +224,19 @@ function hookNameOf(node: FunctionNode): string | null {
     // `export default function () {}` parses as a FunctionDeclaration with `id: null`
     // even though `@types/estree` types `FunctionDeclaration.id` as non-null.
     const id = node.id as { name: string } | null
-    return id && isHookDeclarationName(id.name) ? id.name : null
+    return id && HOOK_NAME.test(id.name) ? id.name : null
   }
   if (
     node.type === "FunctionExpression" &&
     node.id &&
-    isHookDeclarationName(node.id.name)
+    HOOK_NAME.test(node.id.name)
   ) {
     return node.id.name
   }
 
-  let child: NodeWithParent = node
-  let parent: NodeWithParent | null = node.parent
-  while (parent && TYPE_WRAPPER.has((parent as AnyExpression).type)) {
+  let child: Rule.Node = node
+  let parent: Rule.Node | null = node.parent
+  while (parent && TYPE_WRAPPER.has(parent.type)) {
     child = parent
     parent = parent.parent
   }
@@ -272,7 +263,7 @@ function hookNameOf(node: FunctionNode): string | null {
     candidate = parent.left.name
   }
 
-  return candidate && isHookDeclarationName(candidate) ? candidate : null
+  return candidate && HOOK_NAME.test(candidate) ? candidate : null
 }
 
 const noHooklessUseFunction: Rule.RuleModule = {
@@ -285,10 +276,7 @@ const noHooklessUseFunction: Rule.RuleModule = {
     },
   },
   create(context) {
-    let reactImports: ReactImports = {
-      named: new Map(),
-      namespaces: new Set(),
-    }
+    let reactImports = emptyReactImports()
     const stack: {
       node: Rule.Node
       name: string | null
@@ -311,7 +299,7 @@ const noHooklessUseFunction: Rule.RuleModule = {
     }
 
     function isHookCall(
-      callee: Extract<Rule.Node, { type: "CallExpression" }>["callee"],
+      callee: Extract<EstreeNode, { type: "CallExpression" }>["callee"],
       currentName: string | null,
     ): boolean {
       if (callee.type === "Identifier") {
@@ -319,31 +307,24 @@ const noHooklessUseFunction: Rule.RuleModule = {
         const imported = reactImports.named.get(callee.name)
         if (
           imported === "use" ||
-          (imported !== undefined && isHookDeclarationName(imported))
+          (imported !== undefined && HOOK_NAME.test(imported))
         ) {
           return true
         }
-        if (isHookDeclarationName(callee.name)) return true
+        if (HOOK_NAME.test(callee.name)) return true
         return (
-          callee.name === "use" &&
-          !isLocalBinding(context, callee as Rule.Node, callee.name)
+          callee.name === "use" && !isLocalBinding(context, callee, callee.name)
         )
       }
 
       if (callee.type === "MemberExpression") {
-        const property = memberPropertyName(
-          callee as Extract<Rule.Node, { type: "MemberExpression" }>,
-        )
+        const property = memberPropertyName(callee)
         if (!property) return false
-        if (isHookDeclarationName(property)) return true
+        if (HOOK_NAME.test(property)) return true
         return (
           property === "use" &&
           callee.object.type === "Identifier" &&
-          isReactNamespace(
-            context,
-            reactImports,
-            callee.object as Extract<Rule.Node, { type: "Identifier" }>,
-          )
+          isReactNamespace(context, reactImports, callee.object)
         )
       }
 

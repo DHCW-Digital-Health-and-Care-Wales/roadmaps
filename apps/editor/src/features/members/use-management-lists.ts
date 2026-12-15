@@ -13,6 +13,7 @@ import { useMembersRepository } from "./members-repository-context"
 function useMemberRoles(tenantSlug: string, allowed: boolean) {
   const repository = useMembersRepository(tenantSlug)
   const enabled = useAuth().state.status === "connected"
+  // Declared right before `keys.roles()` so React Compiler folds it into `options`.
   const keys = membersKeysFor(tenantSlug)
   const options = queryOptions({
     queryKey: keys.roles(),
@@ -29,6 +30,7 @@ function useMemberRoles(tenantSlug: string, allowed: boolean) {
 function useInvitations(tenantSlug: string, allowed: boolean) {
   const repository = useMembersRepository(tenantSlug)
   const enabled = useAuth().state.status === "connected"
+  // Declared right before `keys.invitations()` so React Compiler folds it into `options`.
   const keys = membersKeysFor(tenantSlug)
   const options = queryOptions({
     queryKey: keys.invitations(),

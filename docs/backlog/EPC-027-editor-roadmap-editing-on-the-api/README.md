@@ -6,7 +6,9 @@
   (`DEF-046`, `DEF-058`, `DEF-071` and standalone `DEF-044`).
   `STY-186`–`STY-189` and `DEF-056` need grilling. `STY-191`, `STY-192` and `STY-195`
   are placeholders.
-- **Progress**: 20 of 27 terminal. None is selectable: `STY-186`–`STY-187` have settled UX prototypes and await remaining story grilling; `STY-188`–`STY-189` await UX prototypes and grilling.
+- **Progress**: 20 of 27 terminal. None is selectable. `STY-186`–`STY-188` have settled
+  UX prototypes and await remaining story grilling. `STY-189` awaits its prototype
+  and grilling.
 - **Binding ADRs**: ADR-002, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -42,7 +44,9 @@ stays working until
     [STY-186](STY-186-editor-live-server-scratch-sync-hydration-and-discard.md#open-questions)
     and
     [STY-187](STY-187-editor-save-to-shared-draft-and-draft-status-cue.md#open-questions))
-  - `snapshots-and-publication-ux-analysis` before
+  - [Snapshots and publication](../../analysis/snapshots-and-publication-ux-analysis.md#settled-design)
+    (Pass 2 settled 2026-12-15 in `STY-188` D5–D7). The owner chose **1B**,
+    **2B** and **F**. Remaining implementation questions are in
     [STY-188](STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md#open-questions)
   - `draft-and-scratch-navigation-cues-ux-analysis` before
     [STY-189](STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md#open-questions)
@@ -123,7 +127,7 @@ _Post-parity `EPC-027` drafting, snapshots and publishing stories opened (2026-1
   "Mark as updated today", existing co-lead conflict review, secondary Save-and-publish
   shortcut and calm draft-vs-published status cue on `RoadmapDetailPage` for all roles.
 - **`STY-188` (snapshots & choosing published version; `Needs grilling`,
-  `snapshots-and-publication-ux-analysis`)**: snapshot list, read-only single-snapshot
+  [settled Pass 2 design](../../analysis/snapshots-and-publication-ux-analysis.md#settled-design))**: snapshot list, read-only single-snapshot
   view ("View published version" and older snapshots), choosing the latest or an earlier
   snapshot to publish (revert publication) or unpublish, and full-stack E2E.
 - **`STY-189` (list & sidebar cues; `Needs grilling`,
@@ -261,3 +265,4 @@ ahead.
 - [Assigned-roadmaps visibility UX analysis](../../analysis/assigned-roadmaps-visibility-ux-analysis.md)
 - [Private edits, Save to shared draft and draft status cue UX analysis](../../analysis/scratch-and-draft-save-ux-analysis.md)
   (and [shared drafting & publishing sample world](../../analysis/roadmap-drafting-and-publishing-ux-sample-world.md))
+- [Snapshots and publication UX analysis](../../analysis/snapshots-and-publication-ux-analysis.md)

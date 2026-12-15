@@ -162,11 +162,11 @@ closing the tab, after asking (ADR-012).
 _Avoid_: Unsaved change, draft (an API-mode term)
 
 **Publish**:
-To write a published roadmap's pending edits to the shared data source in one deliberate
-step, all or none, after which the public site shows them from its next update, nightly
-in Sheets mode ("Publish changes"). The MVP has no review or draft step (ADR-012). Also, to make a
-roadmap a published roadmap ("Publish roadmap"), taking any pending edits with it
-("Save and publish"); unpublishing takes it off the public site (STY-035).
+In the current editor, to write a published roadmap's pending edits to the shared
+data source in one step, all or none ("Publish changes"), or to make a roadmap
+public ("Publish roadmap", or "Save and publish" with pending edits) for the public
+site's next update, nightly in Sheets mode (ADR-012, STY-035).
+_(planned)_ In API mode, to choose a snapshot for the public site.
 _Avoid_: Save (for a published roadmap), sync, push, go live, enable
 
 **Save**:
@@ -384,13 +384,12 @@ History is the list of a roadmap's change sets, each saying who, when and what c
 _Avoid_: Commit, revision (its number), audit entry
 
 **Snapshot**:
-A roadmap, or a tenant's lists, exactly as it stood after one change set; every past
-version is one.
+A saved version of a roadmap or a tenant's lists, fixed at the point of a change set.
 _Avoid_: Backup, copy
 
 **Publication**:
-The snapshot of a roadmap chosen by publishing, which the public site is to show once it
-reads from the API; unpublishing leaves a roadmap with none.
+The snapshot chosen for the public site to show once it reads from the API.
+An unpublished roadmap has no active publication.
 _Avoid_: Release, live version
 
 **Retired** _(API only)_:

@@ -6,7 +6,7 @@
 - **Area**: Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E + Docs
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
 - **Depends on**: STY-184 (hard), STY-185 (hard), STY-187 (hard),
-  `snapshots-and-publication-ux-analysis` (UX prototype prerequisite)
+  [Pass 2 design](../../analysis/snapshots-and-publication-ux-analysis.md#settled-design) (UX prototype settled in D5–D7)
 - **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-010, ADR-015 §History, §Publication;
   ADR-019 §What members and assigned leads may do
 - **Suggested model**: Opus — read-only snapshot viewing state/routing, snapshot picker
@@ -107,31 +107,13 @@ violations and complete English/Welsh copy, and `docs/GLOSSARY.md` reflects the 
 
 ## Open questions
 
-- **Q1**: Exact navigation, layout and URL shape for the snapshot list, read-only
-  single-snapshot view ("View published version" vs shared draft) and publish-snapshot
-  picker — to be settled by `snapshots-and-publication-ux-analysis` before this story
-  moves to `Proposed`.
-- **Q2**: When an editor with active private scratch edits clicks "Publish" on the latest
-  shared draft, should the dialog block until they save/discard their scratch, or allow
-  publishing the saved shared-draft snapshot with an explicit warning that their private
-  scratch is not included?
-  - (a) Allow publishing the chosen saved snapshot with a clear inline notice ("Your
-    unsaved private edits won't be included — save them to the shared draft first if you
-    want them published") (recommended) — never traps a lead who needs to urgently publish
-    an earlier snapshot or revert a published mistake while holding half-finished scratch
-    work.
-  - (b) Block publishing while a private scratch exists — avoids confusion, but blocks an
-    urgent publication rollback until the lead discards or saves unrelated draft edits.
-- **Q3**: Should viewing a single snapshot have its own shareable hash URL (e.g.
-  `/$tenantSlug/roadmaps/$roadmapId?snapshot=<id>` or a sub-route under TanStack Router,
-  `ADR-004`) so a Product Lead can link a Viewer directly to the published version or a
-  specific snapshot?
-  - (a) Yes — put the viewed snapshot ID in a URL search parameter (or child route) so
-    browser Back/Forward and shared links to a specific snapshot work natively
-    (recommended) — directly serves `viewer.md` V2 ("often arriving via a link shared by a
-    Product Lead before a review or governance meeting").
-  - (b) Keep snapshot viewing in local component state only — avoids route changes, but
-    links cannot point at a specific snapshot and reload drops back to the shared draft.
+- **Q1**: Which implementation details remain for the selected design? D5–D7
+  settle the flows and appearance.
+  - **Link** — **a child route (recommended)** or a query parameter. The editor
+    drops query parameters when returning from sign-in.
+  - [Other details for grilling](../../analysis/snapshots-and-publication-ux-analysis.md#decisions-needed)
+    include labels, page size, confirmation content and what happens if publication
+    changes during unpublishing.
 
 ## Decisions
 
@@ -162,6 +144,34 @@ violations and complete English/Welsh copy, and `docs/GLOSSARY.md` reflects the 
   #5a): UI copy speaks plain English ("private edits", never "scratch") across all three
   passes (matching `STY-186` D3 / `STY-187` D3), and Pass 1 reserves clean header headroom
   for this story's "View published version" / "Snapshots" / "Publish latest" controls.
+- **D5** (owner, 2026-12-14, [Pass 2 scope](../../analysis/snapshots-and-publication-ux-analysis.md)
+  #1a, #2a, #3a):
+  - **Q1** was left for design review. D6 and D7 record the resulting choices.
+  - **Q2a**: allow publishing any chosen saved snapshot while the lead has private edits,
+    including edits still in this tab. Warn that they stay private and offer a route to
+    save them first. Requiring a save or discard could delay an urgent correction.
+  - **Q3a**: give each saved snapshot a stable, shareable editor URL. Back, Forward,
+    reload and a colleague's link should reach that same snapshot even if someone has
+    since published another one. Local selection alone would lose the meeting link.
+- **D6** (owner, 2026-12-14, [Pass 2 selection](../../analysis/snapshots-and-publication-ux-analysis.md#outcome)):
+  - **1B**: open history in a side panel on desktop and a bottom sheet on phones.
+    Selecting a version opens its read-only page. Reopen history from that page.
+  - **2B**: review the chosen version before confirming publication. Keep Unpublish
+    in More on the draft. Pass 1's immediate post-save and Save and publish paths remain.
+  - An earlier version looks too similar to the editable draft at a glance in
+    `1B3`–`1B4`. Make that difference visible even after scrolling. The phone
+    study led to D7.
+- **D7** (owner, 2026-12-15, [F · Framed paper](../../analysis/snapshots-and-publication-ux-analysis/read-only-framed-paper-prototypes.html)):
+  - Use **F** on desktop and phone for snapshots older than the latest shared
+    draft, including an older published snapshot. Keep **Published version**
+    when applicable. The latest draft keeps its existing appearance.
+  - Combine **B**'s plum frame around the saved roadmap with **C**'s stacked
+    sheets, folded corner and tilted **Read only** stamp. Keep the stamp, save
+    time, **Back to shared draft** and **Copy link** visible while scrolling
+    (`1F1`–`1F2` in light theme, `1F3`–`1F4` in dark theme).
+  - F replaces the appearance of earlier versions in `1B3`–`1B4`. D6 still
+    governs navigation and publication. The stamp describes the saved content.
+    An authorised lead can still publish that version.
 
 ## Starting point
 

@@ -13,7 +13,7 @@ The generated components in `apps/editor/src/components/ui/` define the contract
 
 ## Commands
 
-Run the local binary from the repository root, never `npx`, `dlx` or a `@latest` tag (they bypass the lockfile and its release-age wait). Write `shadcn` below as `apps/editor/node_modules/.bin/shadcn`, and pass `--cwd apps/editor` to every subcommand.
+Run from the repository root with `pnpm dlx shadcn` so pnpm applies `pnpm-workspace.yaml`'s release-age wait; pass `--cwd apps/editor` to every subcommand, and never use `npx` or a `@latest` tag. Write `shadcn` below as `pnpm dlx shadcn`.
 
 - `shadcn info --json --cwd apps/editor`: config, aliases, `iconLibrary`, `tailwindVersion` and installed components.
 - `shadcn docs <component> --cwd apps/editor`: documentation and example URLs; fetch them before building or fixing a component, rather than guessing its API.

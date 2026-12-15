@@ -75,10 +75,10 @@ for (const theme of ["light", "dark"] as const) {
     )
 
     const served = await page.goto("./")
+    const csp = served?.headers()["content-security-policy"]
 
-    expect(served?.headers()["content-security-policy"]).toContain(
-      "script-src 'self'",
-    )
+    expect(csp).toMatch(/(?:^|;\s*)script-src 'self'(?:;|$)/)
+    expect(csp).toMatch(/(?:^|;\s*)style-src 'self'(?:;|$)/)
     expect(served?.headers()["content-security-policy-report-only"]).toBe(
       "require-trusted-types-for 'script'",
     )
@@ -100,7 +100,7 @@ for (const theme of ["light", "dark"] as const) {
   })
 }
 
-test("the policy refuses an inline script and reports a Trusted Types sink", async ({
+test("the policy refuses inline scripts and styles and reports Trusted Types sinks", async ({
   page,
 }) => {
   await recordFromTheStart(page)
@@ -113,6 +113,13 @@ test("the policy refuses an inline script and reports a Trusted Types sink", asy
     const script = document.createElement("script")
     script.textContent = "window.__inline = true"
     document.head.append(script)
+    const style = document.createElement("style")
+    style.textContent = "body { --inline-style: 1 }"
+    document.head.append(style)
+    const styled = document.createElement("div")
+    styled.id = "csp-inline-attr-probe"
+    styled.setAttribute("style", "--inline-attr: 1")
+    document.body.append(styled)
     document.createElement("div").innerHTML = "<b>x</b>"
   })
 
@@ -123,11 +130,26 @@ test("the policy refuses an inline script and reports a Trusted Types sink", asy
       ),
     )
     // The script's text and the `innerHTML` are each a Trusted Types sink, reported; the
-    // inline script is refused.
+    // inline script, `<style>` element and `style` attribute are refused.
     .toEqual([
       "require-trusted-types-for report",
       "script-src-elem enforce",
+      "style-src-elem enforce",
+      "style-src-attr enforce",
       "require-trusted-types-for report",
     ])
   expect(await page.evaluate(() => "__inline" in window)).toBe(false)
+  expect(
+    await page.evaluate(() => {
+      const probe = document.getElementById("csp-inline-attr-probe")
+      return {
+        inlineStyle: getComputedStyle(document.body)
+          .getPropertyValue("--inline-style")
+          .trim(),
+        inlineAttr: probe
+          ? getComputedStyle(probe).getPropertyValue("--inline-attr").trim()
+          : null,
+      }
+    }),
+  ).toEqual({ inlineStyle: "", inlineAttr: "" })
 })

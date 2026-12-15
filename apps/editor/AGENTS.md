@@ -105,8 +105,9 @@ apps share, and these, the editor's own:
   on `sendReplayingOnce`, and query retry policy once on
   `apps/editor/src/lib/query-client.ts` rather than per repository method.
 - Leave primitive styling checks to `apps/editor/build/design-token-lint.ts`,
-  `apps/editor/src/styles/tokens.test.ts` and `apps/editor/src/styles/contrast.test.ts`
-  rather than asserting Tailwind class names on UI primitives.
+  `apps/editor/build/primitive-restyle-lint.ts`, `apps/editor/src/styles/tokens.test.ts`
+  and `apps/editor/src/styles/contrast.test.ts` rather than asserting Tailwind class names
+  on UI primitives.
 - A rule the Sheets adapter and the in-memory repository must both honour keeps all its
   cases in the repository contract (ADR-002), whatever a domain test also holds;
   `ApiRoadmapRepository` keeps its method-mapping cases in stateless MSW tests and its

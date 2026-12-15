@@ -70,30 +70,9 @@ recorded in `docs/GLOSSARY.md`
 
 ## Open questions
 
-- **Q1**: Exact badge hierarchy on `RoadmapCard` and dot/count design in
-  `RoadmapNavigation` when a single roadmap has _both_ unpublished shared-draft changes
-  and the caller's own private scratch — to be settled by
-  `draft-and-scratch-navigation-cues-ux-analysis` before this story moves to `Proposed`.
-- **Q2**: What should the sidebar's summary count and narrowed filter (`UnpublishedTotal`,
-  `onlyChanged`) include in API mode?
-  - (a) Count and filter roadmaps with **your unsaved scratch** or **unpublished shared
-    draft changes** (for editors; **unpublished shared draft changes** only for Viewers),
-    labelled accurately in `draft-and-scratch-navigation-cues-ux-analysis` (recommended) —
-    keeps one compact top-of-sidebar filter for both leads returning to finish work and
-    Viewers finding drafts to review (`viewer.md` V1).
-  - (b) Keep the sidebar count/filter strictly for **your own unsaved scratch** (private
-    to editors), showing unpublished shared drafts only via card/row badges — matches
-    today's personal-edits meaning of the counter, but gives Viewers no sidebar filter for
-    drafts awaiting review.
-- **Q3**: Should `RoadmapCard` show a separate cue when a roadmap is published at an
-  **earlier** snapshot (publication reverted while newer draft exists) vs ordinary draft
-  ahead of published, or treat both as the same "Unpublished draft changes" state on the
-  list card?
-  - (a) Treat both as the same "Unpublished draft changes" state on `RoadmapCard` and
-    reserve exact snapshot revision details for `RoadmapDetailPage` (`STY-187`, `STY-188`)
-    (recommended) — keeps list cards scannable and uncluttered.
-  - (b) Show a distinct "Published earlier version" badge on `RoadmapCard` — adds card
-    badge complexity for a rare state.
+The [remaining wording questions](../../analysis/draft-and-scratch-navigation-cues-ux-analysis.md#decisions-needed)
+for story grilling concern the count, the accessible names of closed families and
+whether to distinguish tab-only edits from edits saved privately.
 
 ## Decisions
 
@@ -107,6 +86,50 @@ recorded in `docs/GLOSSARY.md`
   `RoadmapNavigation` (matching `STY-186` D3 / `STY-187` D3), and Pass 3 extends the
   shared DHCW sample world in
   [roadmap-drafting-and-publishing-ux-sample-world.md](../../analysis/roadmap-drafting-and-publishing-ux-sample-world.md).
+- **D3** (owner, 2026-12-15, Pass 3 scope #1–#3): settle Q2(a). Count and filter
+  distinct roadmaps with your private edits (including unsynced edits in this tab)
+  **or** unpublished shared draft changes, not just those with your edits. Count
+  both together once. Not published alone does not qualify. Viewers get shared
+  changes only. The sidebar, rail, phone menu and spoken total agree. Explore Q1
+  (three hierarchies) and both Q3 labels in the
+  [design review](../../analysis/draft-and-scratch-navigation-cues-ux-analysis.md);
+  Q1 and Q3 were subsequently settled in D5 and D6.
+- **D4** (owner, 2026-12-15, Pass 3 feedback): align change indicators in one
+  vertical column across roadmap and family rows, including the phone drawer.
+  Keep the column on the folded rail. Drop product-stage tags such as **Beta**
+  and **Live** from API-mode roadmap cards; they add little value here. Keep
+  the service banner and the underlying stage data. Explore alternatives to the
+  padlock for **Your private edits**: it suggests the roadmap cannot be edited.
+  D5 supersedes the single column and rail indicators and settles the icon.
+- **D5** (owner, 2026-12-15, Pass 3 selection): settle Q1 with
+  [**1C** and **2C**](../../analysis/draft-and-scratch-navigation-cues-ux-analysis.md#settled-design).
+  - **Cards (1C):** put changes on a separate line, shared first, then **Your
+    private edits** with the person and pen (`UserRoundPen`). Keep D4's removal
+    of product-stage tags.
+  - **Full sidebar and phone drawer (2C, alignment superseded by D6):** reserve two fixed columns across
+    roadmap and closed-family rows. Person and pen goes on the left, file and
+    pen on the right. Show both side by side, never stacked. Leave a missing
+    icon's place empty so neither column shifts.
+  - **Folded rail (2C2D):** no change icons on roadmap rows. Retain the count,
+    initials, family colour and change descriptions in tooltips and accessible names.
+  - **Narrowed navigation (2C3–2C5):** spell out the changes below the name.
+    Stretch the family colour bar beside the whole text block, including every
+    wrapped line in either language.
+- **D6** (owner, 2026-12-15, Pass 3 follow-up): settle Q3(a) and revise D5's
+  alignment in expanded navigation.
+  - **Cards:** use **Unpublished draft changes** both after saving a newer
+    shared draft and after publishing an earlier version while a newer draft
+    remains. Keep version details on the roadmap (`STY-187`, `STY-188`).
+    No publication still means **Not published**.
+  - **Full sidebar and phone drawer:** right-align the icons as a group on
+    roadmap and closed-family rows. A single icon occupies the same rightmost
+    position regardless of kind. When both are present, show the person and
+    pen first, then the file and pen, side by side. Leave no empty slot.
+    Keep D5's icon-free rail rows and full-height family bars.
+- **D7** (owner, 2026-12-15, Pass 3 navigation): use 2C5D's solid family
+  colour bars without outlines wherever they appear in the sidebar, folded
+  rail and phone drawer, in both themes. Give the active filter text more
+  space after its yellow bar (12 px in the prototype), including wrapped lines.
 
 ## Starting point
 

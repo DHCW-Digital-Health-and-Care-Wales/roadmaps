@@ -12,7 +12,8 @@
   ([`scratch-and-draft-save-ux-analysis`](../../analysis/scratch-and-draft-save-ux-analysis.md))
   is settled (`STY-186` D4, `STY-187` D4) and
   [UX Prototype 2](../../analysis/snapshots-and-publication-ux-analysis.md#settled-design)
-  is settled (`STY-188` D5–D7). UX Prototype 3 and remaining grilling for `STY-186`–`STY-189` follow
+  is settled (`STY-188` D5–D7). [UX Prototype 3](../../analysis/draft-and-scratch-navigation-cues-ux-analysis.md#settled-design)
+  is settled (`STY-189` D3–D7). Story grilling for `STY-186`–`STY-189` remains
 - **Spans**:
   [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
   [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)
@@ -91,10 +92,14 @@ owner, 2026-12-12, R2 #6a).
   panel), **2B** (read before publishing) and [**F** (framed paper)](../../analysis/snapshots-and-publication-ux-analysis/read-only-framed-paper-prototypes.html)
   for earlier versions on desktop and phone. F combines B's plum frame with C's
   **Read only** stamp and folded sheet.
-- **UX Prototype 3 (`draft-and-scratch-navigation-cues-ux-analysis`)**: `RoadmapsPage`
-  (`RoadmapCard`) and `RoadmapNavigation` (sidebar dots, counts, narrowed filter,
-  collapsed rail and phone drawer) distinguishing "Not published", "Unpublished draft
-  changes" (shared) and "Your private edits" (private). Prerequisite for `STY-189`.
+- **UX Prototype 3 ([Finding private edits and unpublished drafts](../../analysis/draft-and-scratch-navigation-cues-ux-analysis.md#settled-design))**:
+  The owner chose [desktop and phone designs](../../analysis/draft-and-scratch-navigation-cues-ux-analysis/draft-and-scratch-navigation-cues-ux-prototypes.html)
+  **1C** (separate card status line) and **2C** (right-aligned icons, private
+  edits first when both appear, solid family bars, no change icons on the rail). Use **Unpublished
+  draft changes** whether someone saves a newer draft or publishes an earlier version.
+  Count a roadmap with your private edits or unpublished shared draft changes
+  once, even with both (`STY-189` D3–D7). Not published alone stays separate.
+  Prerequisite for `STY-189`.
 
 API stories follow
 [EPC-024's](../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) and
@@ -163,9 +168,8 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 
 ## Points to settle when grilling
 
-- **Run Pass 3** (`draft-and-scratch-navigation-cues-ux-analysis`, `STY-189`) in a dedicated
-  thread with the [shared sample world](../../analysis/roadmap-drafting-and-publishing-ux-sample-world.md),
-  updating the [glossary](../../GLOSSARY.md) as terminology settles.
+- **Refine the remaining [Pass 3 wording](../../analysis/draft-and-scratch-navigation-cues-ux-analysis.md#decisions-needed)**
+  when grilling `STY-189`.
 - **Grill each remaining story separately** (`STY-186`–`STY-189`; `STY-183`–`STY-185` are
   `Proposed`) against its `Open questions` (applying `refine-sizing` where a story warrants
   splitting into smaller PRs).

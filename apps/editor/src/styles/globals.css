@@ -3,14 +3,9 @@
 /* Every subset, latin-ext included (Welsh ŵ and ŷ); each is fetched only when used. */
 @import "@fontsource-variable/roboto";
 
-@custom-variant dark (&:is(.dark *));
-/* A screen with room for a dialog to pin its header and footer and scroll only its body
-   (EPC-019): `sm` wide and 500px tall, the height `components/layout/pinning.ts` pins the
-   page's bars at. Narrower or shorter, a dialog scrolls as one piece. */
-@custom-variant pinned (@media (width >= 40rem) and (height >= 500px));
-
 /* State variants matching upstream `shadcn/tailwind.css` for Base UI primitives,
-   inlined here so the editor takes no runtime dependency on the `shadcn` CLI package. */
+   inlined here (before `dark` and `pinned`, preserving the original import's cascade and
+   Tailwind variant sort order) so the editor takes no runtime dependency on `shadcn`. */
 @custom-variant data-open {
   &:where([data-state="open"]),
   &:where([data-open]:not([data-open="false"])) {
@@ -62,6 +57,12 @@
     @slot;
   }
 }
+
+@custom-variant dark (&:is(.dark *));
+/* A screen with room for a dialog to pin its header and footer and scroll only its body
+   (EPC-019): `sm` wide and 500px tall, the height `components/layout/pinning.ts` pins the
+   page's bars at. Narrower or shorter, a dialog scrolls as one piece. */
+@custom-variant pinned (@media (width >= 40rem) and (height >= 500px));
 
 /*
  * Three tiers (ADR-010; src/styles/AGENTS.md):

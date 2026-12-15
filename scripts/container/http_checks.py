@@ -19,6 +19,7 @@ Checks:
 import http.client
 import json
 import os
+import re
 import socket
 import sys
 import time
@@ -26,7 +27,7 @@ from pathlib import Path
 
 from roadmaps_api import middleware
 from roadmaps_api.app import EDITOR_STATIC_DIR
-from roadmaps_api.editor_files import DOCUMENT_FILE, ROOT_FILES
+from roadmaps_api.editor_files import DOCUMENT_FILE, ROOT_FILES, extract_boot_script_hash
 
 EDITOR_HOST = "editor.example"
 PUBLIC_HOST = "public.example"
@@ -42,9 +43,9 @@ def lower(headers: object) -> dict[str, str]:
 SHARED_HEADERS = lower({**middleware.SHARED_HEADERS, **middleware.HSTS_HEADERS})
 API_HEADERS = lower(middleware.API_HEADERS)
 PUBLIC_REFUSAL_HEADERS = lower(middleware.PUBLIC_REFUSAL_HEADERS)
-DOCUMENT_HEADERS = lower(middleware.DOCUMENT_HEADERS)
 ROOT_FILE_HEADERS = lower(middleware.ROOT_FILE_HEADERS)
 ASSET_HEADERS = lower(middleware.ASSET_HEADERS)
+CSP_SHA256_TOKEN = re.compile(r"'sha256-[A-Za-z0-9+/]{43}='")
 EDITOR_DIR = str(EDITOR_STATIC_DIR)
 # The editor's files at its root, beside `assets/`, and the paths serving all but the
 # document, which `/` serves.
@@ -156,13 +157,21 @@ def check_editor() -> None:
     root = set(os.listdir(EDITOR_DIR)) - {"assets"}
     check(root == EDITOR_ROOT, f"the editor's root files are {sorted(root)}")
     print("ok: the editor's root files are the ones the API serves")
+    got_status, _got_headers, body = request(port, "/", host)
+    check(got_status == 200, f"GET /: status {got_status}, expected 200")
+    script_hash = extract_boot_script_hash(body.decode("utf-8"))
+    check(
+        script_hash is not None and bool(CSP_SHA256_TOKEN.fullmatch(script_hash)),
+        f"GET /: expected one valid SHA-256 inline script hash, got {script_hash!r}",
+    )
+    document_headers = lower(middleware.document_headers(script_hash))
     for method in ("GET", "HEAD"):
         expect(
             port,
             "/",
             host,
             status=200,
-            headers=DOCUMENT_HEADERS,
+            headers=document_headers,
             media_type="text/html; charset=utf-8",
             method=method,
         )

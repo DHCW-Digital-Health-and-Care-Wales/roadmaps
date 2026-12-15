@@ -6,6 +6,9 @@ _STY-118 amendments_). Each response's headers are chosen by the endpoint that
 answered, on a `200` or `304` alone; everything else gets the API's own.
 """
 
+import base64
+import hashlib
+import json
 import os
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -16,6 +19,8 @@ from httpx2 import Response
 
 from roadmaps_api import app as app_module
 from roadmaps_api.app import create_app, factory
+from roadmaps_api.editor_files import extract_boot_script_hash
+from roadmaps_api.middleware import document_headers
 from roadmaps_api.settings import Environment
 from tests.support import (
     PLANTED,
@@ -246,3 +251,128 @@ def test_the_factory_serves_no_editor_files_in_public_mode(
     with TestClient(factory(), base_url="https://localhost") as client:
         assert client.get("/").status_code == 404
         assert client.get("/health").status_code == 200
+
+
+# Precomputed independent SHA-256 of `boot()` so a shared helper bug cannot mask itself.
+BOOT_CALL_SHA256 = "'sha256-MeZS89WlF0u+o0hCvHTBt4q1WHU+U+sJKgbdRUc36mY='"
+
+ZERO_INLINE_SCRIPT_DOCUMENTS = {
+    "no scripts": '<!doctype html><html lang="en"><head><meta charset="utf-8" /></head></html>',
+    "external scripts only": (
+        '<!doctype html><script src="/theme-init.js"></script>'
+        '<script type="module" src="/assets/index-abc123.js"></script>'
+    ),
+    "external script with ignored body": '<script src="/theme-init.js">ignored()</script>',
+    "commented out script and style": (
+        "<!doctype html><!-- <script>alert(1)</script><style>body{}</style> -->"
+    ),
+    "script markup inside RCDATA title": "<title><script>notJs()</script></title>",
+}
+
+
+@pytest.mark.parametrize(
+    "html", ZERO_INLINE_SCRIPT_DOCUMENTS.values(), ids=ZERO_INLINE_SCRIPT_DOCUMENTS
+)
+def test_extract_boot_script_hash_returns_none_when_no_inline_script_exists(html: str) -> None:
+    assert extract_boot_script_hash(html) is None
+
+
+def test_extract_boot_script_hash_matches_known_sha256_and_preserves_raw_bytes() -> None:
+    assert extract_boot_script_hash("<script>boot()</script>") == BOOT_CALL_SHA256
+    # Character references (`&amp;`, `&lt;`), `<`, quotes, newlines and UTF-8 stay verbatim.
+    raw_body = (
+        "\n"
+        "  const check = a < b && c === \"&amp;\" && d === '&lt;cymraeg â&gt;';\n"
+        '  import("/assets/start.js").then((kit) => kit.start(check));\n'
+    )
+    digest = base64.b64encode(hashlib.sha256(raw_body.encode("utf-8")).digest()).decode("ascii")
+    html = (
+        '<!doctype html><head><script src="/theme-init.js"></script></head>'
+        f"<body><div id='root'><SCRIPT>{raw_body.replace('\n', '\r\n')}</SCRIPT ></div></body>"
+    )
+
+    assert extract_boot_script_hash(html) == f"'sha256-{digest}'"
+    assert extract_boot_script_hash('<script src="">boot()</script>') == BOOT_CALL_SHA256
+    assert extract_boot_script_hash("<script src>boot()</script>") == BOOT_CALL_SHA256
+
+
+FORBIDDEN_DOCUMENTS = {
+    "two inline scripts": ("<script>a()</script><script>b()</script>", "at most 1"),
+    "style tag": ("<style>body { color: red; }</style>", "<style>"),
+    "self-closing style tag": ("<style />", "<style>"),
+    "stray closing style tag": ("</style>", "</style>"),
+    "foreign svg rawtext hiding style": (
+        "<svg><xmp><style>body{color:red}</style></xmp></svg><script>boot()</script>",
+        "<svg>",
+    ),
+    "legacy xmp rawtext element": ("<xmp><script>a()</script></xmp>", "<xmp>"),
+    "NUL byte in script": ("<script>boot(); // \x00\n</script>", "NUL"),
+    "empty inline script": ("<script> \n\t </script>", "empty inline <script>"),
+    "unclosed inline script": ("<script>boot()", "unclosed <script>"),
+    "unclosed external script": ('<script src="/theme-init.js">', "unclosed <script>"),
+    "self-closing script": ("<script />", "unclosed <script>"),
+    "stray closing script tag": ("</script>", "stray </script>"),
+}
+
+
+@pytest.mark.parametrize(("html", "match"), FORBIDDEN_DOCUMENTS.values(), ids=FORBIDDEN_DOCUMENTS)
+def test_extract_boot_script_hash_fails_closed(html: str, match: str) -> None:
+    with pytest.raises(ValueError, match=match):
+        extract_boot_script_hash(html)
+
+
+def test_document_headers_extends_only_script_src() -> None:
+    baseline = {k.lower(): v for k, v in document_headers().items()}
+    assert baseline == DOCUMENT_HEADERS
+
+    pinned = {k.lower(): v for k, v in document_headers(BOOT_CALL_SHA256).items()}
+    expected = {
+        **DOCUMENT_HEADERS,
+        "content-security-policy": DOCUMENT_HEADERS["content-security-policy"].replace(
+            "script-src 'self'", f"script-src 'self' {BOOT_CALL_SHA256}"
+        ),
+    }
+    assert pinned == expected
+
+
+@pytest.mark.parametrize("method", ["GET", "HEAD"])
+def test_document_with_inline_boot_script_serves_pinned_sha256_csp(
+    tmp_path: Path, method: str
+) -> None:
+    directory = write_editor_files(tmp_path / "editor")
+    (directory / "index.html").write_text(
+        '<!doctype html><script src="/theme-init.js"></script>'
+        '<div id="root"><script>boot()</script></div>',
+        encoding="utf-8",
+    )
+    expected_headers = {
+        **DOCUMENT_HEADERS,
+        "content-security-policy": DOCUMENT_HEADERS["content-security-policy"].replace(
+            "script-src 'self'", f"script-src 'self' {BOOT_CALL_SHA256}"
+        ),
+    }
+
+    with TestClient(create_app(make_settings(), static_dir=directory)) as client:
+        document = client.request(method, "/")
+        asset = client.get("/assets/index-abc123.js")
+        theme = client.get("/theme-init.js")
+
+    assert document.status_code == 200
+    assert_headers(document, expected_headers)
+    assert_headers(asset, ASSET_HEADERS)
+    assert_headers(theme, ROOT_FILE_HEADERS)
+
+
+@pytest.mark.usefixtures("json_logging", "server_environment")
+def test_the_factory_refuses_to_start_when_index_html_violates_csp_rules(
+    image_dir: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write_editor_files(image_dir)
+    (image_dir / "index.html").write_text("<!doctype html><style>body{}</style>", encoding="utf-8")
+
+    with pytest.raises(SystemExit) as exited:
+        factory()
+
+    assert exited.value.code == 1
+    [line] = [json.loads(text) for text in capsys.readouterr().out.splitlines()]
+    assert (line["message"], line["exception_type"]) == ("app.failed", "builtins.ValueError")

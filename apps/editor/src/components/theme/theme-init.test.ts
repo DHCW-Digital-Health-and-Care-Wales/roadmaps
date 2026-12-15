@@ -8,7 +8,7 @@ import { applyTheme, THEME_STORAGE_KEY } from "./theme-preference"
 /**
  * `public/theme-init.js` applies the stored theme before first paint (no bundle has loaded
  * yet), so a Product Lead who chose dark never sees the page flash light. It is a file of
- * its own, not inline, so the editor's CSP allows no inline script (STY-118 D6). It cannot
+ * its own, not inline, so the editor's CSP allows no unhashed inline script (STY-118 D6). It cannot
  * import the key or the class the app uses, so it repeats them; a rename on one side fails
  * here, not in a browser nobody watches.
  */

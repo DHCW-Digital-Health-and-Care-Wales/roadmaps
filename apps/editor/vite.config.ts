@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 
+import adapterStatic from "@sveltejs/adapter-static"
 import { sveltekit } from "@sveltejs/kit/vite"
 import { svelte } from "@sveltejs/vite-plugin-svelte"
 import tailwindcss from "@tailwindcss/vite"
@@ -12,7 +13,6 @@ import { apiProxy } from "./build/api-proxy.ts"
 import { cspSafeAnnouncerPlugin } from "./build/csp-safe-announcer-plugin.ts"
 import { resolveBasePath } from "./build/resolve-base-path.ts"
 import { resolveBuildVersion } from "./build/resolve-build-version.ts"
-import { staticCspAdapter } from "./build/static-csp-adapter.ts"
 import {
   type DevPorts,
   EDITOR_PORTS,
@@ -63,8 +63,8 @@ export default defineConfig(({ command, mode, isPreview }) => {
   const { outDir, distDir } = resolveBuildDirs(process.env.EDITOR_BUILD_VARIANT)
 
   // Serve the adapted static output (`dist`, `dist-api`, `dist-full-stack`) directly rather
-  // than SvelteKit's unadapted `.svelte-kit/output` preview middleware, so preview and E2E
-  // suites exercise `static-csp-adapter`'s external ES module boot script.
+  // than SvelteKit's `.svelte-kit*/output` preview middleware, so preview and E2E suites
+  // exercise the exact static files `adapter-static` writes alongside Vite's `/api` proxy.
   if (isPreview) {
     return {
       base: basePath,
@@ -99,7 +99,7 @@ export default defineConfig(({ command, mode, isPreview }) => {
               files: { assets: "public" },
               paths: { base: kitBase, relative: false },
               router: { type: "hash" },
-              adapter: staticCspAdapter({ dir: distDir }),
+              adapter: adapterStatic({ pages: distDir, assets: distDir }),
             }),
           ]),
       tailwindcss(),

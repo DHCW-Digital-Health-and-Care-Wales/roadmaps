@@ -21,9 +21,9 @@ own `AGENTS.md`.
 - **SvelteKit 3 mode**: `apps/public-site/` prerenders every English and Welsh path
   statically (`trailingSlash = "always"` except `/404`) and works without JavaScript under
   `/product-roadmaps/`; `apps/editor/` runs as a client-only SPA (`ssr = false`,
-  `router: { type: "hash" }`) behind `apps/editor/build/static-csp-adapter.ts` because
-  GitHub Pages serves no path rewrites and data availability depends on client-side auth
-  state (ADR-022). Do not merge their modes.
+  `router: { type: "hash" }`) with `@sveltejs/adapter-static` because GitHub Pages serves
+  no path rewrites and data availability depends on client-side auth state (ADR-022). Do
+  not merge their modes.
 - **i18n**: the editor uses `i18next` through `apps/editor/src/i18n/svelte-i18n.svelte.ts`;
   the public site uses zero-dependency typed catalogues (`apps/public-site/src/i18n/`) to
   stay within its 100 KB script budget (ADR-008, ADR-016).

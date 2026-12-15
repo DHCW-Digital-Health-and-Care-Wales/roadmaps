@@ -20,12 +20,12 @@ from roadmaps_api.licence import LICENCE_NAME, LICENCE_URL
 from roadmaps_api.middleware import (
     API_HEADERS,
     ASSET_HEADERS,
-    DOCUMENT_HEADERS,
     PUBLIC_READ_HEADERS,
     PUBLIC_REFUSAL_HEADERS,
     ROOT_FILE_HEADERS,
     EndpointHeaders,
     RequestContext,
+    document_headers,
 )
 from roadmaps_api.migrations import latest_revision
 from roadmaps_api.openapi import shape_openapi_document
@@ -207,7 +207,7 @@ def _serve_editor(app: FastAPI, editor: _Editor, static_dir: Path | None) -> End
     files = editor_files(static_dir)
     app.router.routes.extend(files.routes)
     return (
-        (files.document, DOCUMENT_HEADERS),
+        (files.document, document_headers(files.boot_script_hash)),
         *((endpoint, ROOT_FILE_HEADERS) for endpoint in files.root_files),
         (files.assets, ASSET_HEADERS),
     )

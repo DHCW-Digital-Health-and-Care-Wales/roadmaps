@@ -1,11 +1,11 @@
 # ADR-020: The editor and the API share one origin, behind edge rate limits and strict response headers; the public read has its own host
 
 - Status: Accepted (owner, 2026-11-21, identity and authorisation grilling)
-- Date: 2026-11-21 (last amended 2026-12-14, ADR-022)
+- Date: 2026-11-21 (last amended 2026-12-15, ADR-022)
 
 ## Binding rules
 
-_Synced through: ADR-022 amendments; sections below are authoritative on conflict._
+_Synced through: ADR-022 amendments (2026-12-15); sections below are authoritative on conflict._
 
 - **One editor/API origin, separate public host**: Editor and API share one origin, one
   image, and no editor CORS (local Vite `/api` proxy; one `run.app` service pre-domain;
@@ -34,14 +34,17 @@ _Synced through: ADR-022 amendments; sections below are authoritative on conflic
 - **Endpoint-identity header tiers**: `RequestContext` selects non-API tiers by
   `scope["endpoint"]` identity (never path prefixes or `scope["route"]`); other statuses
   (`404`/`405`/`206`) and `APIRoute`s use strict API headers:
-  - _Editor (`200`/`304`)_: `/` sends `no-store`, strict CSP (no inline script or style,
-    `frame-ancestors 'none'`), COOP, Referrer-Policy, Permissions-Policy, Trusted Types
-    report-only (no report endpoint until `CHO-069`, which must allow-list Svelte 5's
-    internal `svelte-trusted-html` policy and handle or accept SvelteKit's untyped
-    last-resort `DOMParser.parseFromString` error fallback); `/assets/*` sends
-    `public, max-age=31536000, immutable` and root statics (`/favicon.svg`,
-    `/theme-init.js`) `public, no-cache` (`default-src 'none'` CSP) (_Decision_,
-    _STY-118_, _ADR-022_).
+  - _Editor (`200`/`304`)_: `/` sends `no-store`, strict CSP (`script-src 'self'` plus at
+    most one startup-computed `'sha256-…'` hash pinning SvelteKit's single untouched inline
+    boot `<script>`, failing closed on `<style>`, foreign-content/rawtext tags, NUL bytes,
+    unclosed/empty tags or >1 inline script; `style-src 'self'`; `frame-ancestors 'none'`),
+    COOP, Referrer-Policy,
+    Permissions-Policy, Trusted Types report-only (no report endpoint until `CHO-069`,
+    which must allow-list Svelte 5's internal `svelte-trusted-html` policy and handle or
+    accept SvelteKit's untyped last-resort `DOMParser.parseFromString` error fallback);
+    `/assets/*` sends `public, max-age=31536000, immutable` and root statics
+    (`/favicon.svg`, `/theme-init.js`) `public, no-cache` (`default-src 'none'` CSP)
+    (_Decision_, _STY-118_, _ADR-022_).
   - _Public (`200`)_: `public, max-age=300` (5-minute window after publish, unpublish,
     redaction or list rename), `Access-Control-Allow-Origin: *`,
     `Cross-Origin-Resource-Policy: cross-origin`, OGL v3 `Link`; no `Set-Cookie`,
@@ -291,9 +294,25 @@ a per-admin invitation creation rate cap remains deferred until invitations are 
 
 ### ADR-022 amendments
 
-From the Svelte 5 / SvelteKit 3 conversion (2026-12-14, ADR-022); the editor's strict CSP
-(`script-src 'self'; style-src 'self'`) and every other response header tier stand:
+From the Svelte 5 / SvelteKit 3 conversion (2026-12-14, ADR-022) and the owner's CSP-hash
+decision (2026-12-15, replacing the build-time `static-csp-adapter.ts` script rewriter);
+`style-src 'self'`, `frame-ancestors 'none'` and every other directive and response header
+tier stand:
 
+- **Startup-pinned SHA-256 CSP hash for SvelteKit's single inline boot `<script>` (owner
+  decision, 2026-12-15)**: refining _Decision_'s "no inline script" clause while upstream
+  SvelteKit's inline boot script issues (`sveltejs/kit#1776`, `#3555`) remain open,
+  `editor_files` (`apps/api/src/roadmaps_api/editor_files.py`) parses `index.html` once at
+  startup with Python's stdlib `html.parser.HTMLParser` (no regexes) and passes
+  `boot_script_hash` to `document_headers` (`apps/api/src/roadmaps_api/middleware.py`),
+  serving `script-src 'self' 'sha256-…'` (or `script-src 'self'` when none is present).
+  External `<script src="…">` tags (`theme-init.js` stays external) are ignored; startup
+  fails closed (`ValueError`) on NUL bytes, `<style>` or unsupported foreign-content/rawtext
+  elements, unclosed/stray `<script>`/`<style>` tags, empty inline `<script>` or >1 inline
+  `<script>`. Leaving SvelteKit's emitted HTML and boot JS untouched is safer across
+  framework upgrades than build-time rewriting, while keeping unhashed inline scripts
+  blocked (held by `apps/api/tests/test_editor_files.py`, `scripts/container/http_checks.py`
+  and `apps/editor/tests/e2e/container/csp.spec.ts`).
 - **Trusted Types policy for Svelte 5 (`svelte-trusted-html`)**: Svelte 5 creates its
   internal `svelte-trusted-html` Trusted Types policy for compiled template hydration,
   while editor code forbids `{@html}` (`svelte/no-at-html-tags`) and creates no custom

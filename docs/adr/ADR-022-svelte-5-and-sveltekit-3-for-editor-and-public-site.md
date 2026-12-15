@@ -2,7 +2,7 @@
 
 - Status: Accepted (owner, 2026-12-14); supersedes ADR-004 and ADR-005 (carries forward
   hash history, Tailwind CSS v4 with ADR-010 tokens, no-toast callouts and `theme-init.js`)
-- Date: 2026-12-14
+- Date: 2026-12-14 (last amended 2026-12-15)
 
 ## Binding rules
 
@@ -35,15 +35,16 @@ _Synced through: initial decision; sections below are authoritative on conflict.
   `apps/editor/src/app.html`, `hideModalBackground` (keeping active `[aria-live]` regions
   exposed while hiding `<header>`/`<main>`) and `restoreCloseFocusOnUnmount`. No Radix,
   no Base UI and no hand-rolled competing overlay primitives.
-- **Strict CSP and Trusted Types compliance**: the editor emits zero inline `<script>` or
-  `<style>` tags and zero `style="..."` attribute writes under `script-src 'self';
-style-src 'self'` (ADR-020), held by `apps/editor/build/static-csp-adapter.ts`
-  (external hashed boot ES module), `apps/editor/build/csp-safe-announcer-plugin.ts`
-  (`class="sr-only"` on `#svelte-announcer`), `apps/editor/src/components/ui/csp-style.ts`
-  (`stripStyleProp` + CSSOM `{@attach cssomStyle(...)}`), and omitting `name` on
-  `Checkbox`. Svelte 5 creates its internal `svelte-trusted-html` Trusted Types policy,
-  so enforcing Trusted Types (`CHO-069`) must allow-list `trusted-types
-svelte-trusted-html`.
+- **Strict CSP and Trusted Types compliance**: the editor uses `@sveltejs/adapter-static`
+  directly and leaves SvelteKit's single inline boot `<script>` untouched; at startup,
+  `apps/api/src/roadmaps_api/editor_files.py` pins its `'sha256-…'` hash in
+  `script-src 'self' 'sha256-…'` (`middleware.document_headers`, ADR-020) and fails closed
+  on policy violations (_Strict CSP and Trusted Types compliance_). Zero inline `<style>`
+  tags and zero `style="..."` attribute writes hold under `style-src 'self'` via
+  `apps/editor/build/csp-safe-announcer-plugin.ts` (`class="sr-only"` on
+  `#svelte-announcer`), `apps/editor/src/components/ui/csp-style.ts` (`stripStyleProp` +
+  CSSOM `{@attach cssomStyle(...)}`), and omitting `name` on `Checkbox`. Enforcing Trusted
+  Types (`CHO-069`) must allow-list `trusted-types svelte-trusted-html`.
 - **Layering, i18n and shared tooling**: ADR-002's pure layers (`domain/`,
   `infrastructure/`) forbid Svelte imports and `.svelte`/`.svelte.*` files
   (`layering/no-svelte-in-pure-layer` in `apps/editor/build/layering-lint.ts`). Editor
@@ -174,19 +175,26 @@ and the blocking external `theme-init.js` script.
   with `apps/editor/src/i18n/trans.svelte` (safe tokenising `<Trans>` over Svelte 5
   snippets, zero `{@html}`).
 
-### Strict CSP and Trusted Types workarounds
+### Strict CSP and Trusted Types compliance
 
-The API serves the editor under `script-src 'self'; style-src 'self'` with Trusted Types
-report-only (`apps/api/src/roadmaps_api/middleware.py`, ADR-020). Three narrow build and
-UI seams eliminate every inline script and `style="..."` attribute emitted by SvelteKit 3
-and `bits-ui`, held by unit tests and `pnpm editor:test:e2e:container`:
+The API serves the editor under `script-src 'self' 'sha256-…'; style-src 'self'` with
+Trusted Types report-only (`apps/api/src/roadmaps_api/middleware.py`, ADR-020). One
+fail-closed API startup seam pins SvelteKit's single inline boot script hash while two
+narrow editor build/UI seams eliminate every `style="..."` attribute emitted by SvelteKit 3
+and `bits-ui`, held by unit tests, `scripts/container/http_checks.py` and
+`pnpm editor:test:e2e:container`:
 
-- **`apps/editor/build/static-csp-adapter.ts`** (tested in
-  `apps/editor/build/static-csp-adapter.test.ts`): wraps `@sveltejs/adapter-static` to
-  extract SvelteKit's inline classic boot `<script>` (upstream `sveltejs/kit#1776`,
-  `#3555`) into a content-hashed external ES module under
-  `assets/immutable/entry/boot.<hash>.js` with static imports and top-level `await`,
-  failing the build if any inline `<script>` or `<style>` remains in `index.html`.
+- **FastAPI startup SHA-256 CSP hash (`apps/api/src/roadmaps_api/editor_files.py`,
+  `middleware.py`, `app.py`; owner decision 2026-12-15)** (tested in
+  `apps/api/tests/test_editor_files.py`): the editor uses `@sveltejs/adapter-static`
+  directly, leaving SvelteKit's emitted `index.html` and single inline boot `<script>`
+  (upstream `sveltejs/kit#1776`, `#3555`) completely untouched. At startup,
+  `extract_boot_script_hash()` parses `index.html` with Python's stdlib
+  `html.parser.HTMLParser` (no regexes) and passes `boot_script_hash` to
+  `document_headers()`, ignoring external `<script src="…">` tags (`theme-init.js` stays
+  external) and failing startup closed (`ValueError`) on NUL bytes, `<style>` or
+  unsupported foreign-content/rawtext elements, unclosed/stray `<script>`/`<style>` tags,
+  empty inline `<script>` or more than one inline `<script>`.
 - **`apps/editor/build/csp-safe-announcer-plugin.ts`** (tested in
   `apps/editor/build/csp-safe-announcer-plugin.test.ts`): pre-transforms SvelteKit's
   `@sveltejs/kit/src/runtime/components/root.svelte` to replace `#svelte-announcer`'s
@@ -229,9 +237,13 @@ and `bits-ui`, held by unit tests and `pnpm editor:test:e2e:container`:
 - **Svelte 5 with a custom prerender script instead of SvelteKit 3 on the public site**:
   duplicated routing, `404.html`, `sitemap.xml`, `roadmap.json` and `%lang%` handling that
   SvelteKit 3 + `@sveltejs/adapter-static` provides natively.
-- **Relaxing editor CSP (`'unsafe-inline'` or script hashes in Python)**: weakened ADR-020's
-  strict CSP or coupled the API image's response headers to each frontend build hash; the
-  three small build/UI seams keep `script-src 'self'; style-src 'self'` static and strict.
+- **Relaxing editor CSP with `'unsafe-inline'`, or build-time boot-script rewriting**:
+  `'unsafe-inline'` would weaken ADR-020's strict CSP; conversely, regex-rewriting
+  SvelteKit's inline boot `<script>` into an external module at build time (the initial
+  `static-csp-adapter.ts` approach, retired on 2026-12-15) coupled the build to SvelteKit's
+  private boot-script syntax and module loading order. Computing the exact `'sha256-…'`
+  hash at FastAPI startup keeps unhashed inline scripts blocked while leaving SvelteKit's
+  emitted HTML and JS completely untouched across upgrades.
 - **Using legacy Svelte 4 syntax (`svelte/store`, `<slot>`, `use:`)**: split idioms across
   the codebase on a fresh conversion; runes-only keeps one reactive model everywhere.
 - **Hand-rolling accessible dialogs/menus or adopting non-`bits-ui` primitives**: `bits-ui`
@@ -241,11 +253,16 @@ and `bits-ui`, held by unit tests and `pnpm editor:test:e2e:container`:
 ## Consequences
 
 - **Accepted costs**:
-  - `static-csp-adapter.ts` and `csp-safe-announcer-plugin.ts` inspect SvelteKit 3's
-    emitted boot script and `#svelte-announcer` markup; both fail fast at build time and
-    carry unit tests plus container CSP E2E coverage so a SvelteKit upgrade cannot silently
-    regress CSP. Remove either seam once upstream SvelteKit resolves `#1776`/`#3555` or
-    stops writing inline announcer styles.
+  - `apps/api/src/roadmaps_api/editor_files.py` computes and pins the SHA-256 CSP hash of
+    SvelteKit's single inline boot `<script>` at startup while upstream `sveltejs/kit#1776`
+    and `#3555` remain open (held by `apps/api/tests/test_editor_files.py`,
+    `scripts/container/http_checks.py` and `apps/editor/tests/e2e/container/csp.spec.ts`);
+    once upstream SvelteKit ships an external boot module, `extract_boot_script_hash`
+    returns `None` and `/` automatically tightens back to `script-src 'self'`.
+  - `apps/editor/build/csp-safe-announcer-plugin.ts` inspects SvelteKit 3's
+    `#svelte-announcer` markup, fails fast at build time and carries unit tests plus
+    container CSP E2E coverage so a SvelteKit upgrade cannot silently regress
+    `style-src 'self'`. Remove it once upstream stops writing inline announcer styles.
   - `pnpm-workspace.yaml` carries `peerDependencyRules.allowedVersions["runed>@sveltejs/kit"] = "3"`
     because `bits-ui` depends on `runed` whose unused `runed/kit` subpath pins SvelteKit 2;
     drop it once `bits-ui` upgrades past `runed` 0.38.

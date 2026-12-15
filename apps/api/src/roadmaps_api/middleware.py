@@ -47,19 +47,29 @@ API_HEADERS: Final[Headers] = {
     "Cache-Control": "no-store",
     "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
 }
-# The editor's document at `/` (STY-118 D6, D8, D9): no inline script or style, Trusted
-# Types trialled report-only with no report endpoint (CHO-069 enforces it).
-DOCUMENT_HEADERS: Final[Headers] = {
-    "Cache-Control": "no-store",
-    "Content-Security-Policy": (
-        "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
-        "font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; "
-        "object-src 'none'; frame-ancestors 'none'"
-    ),
-    "Content-Security-Policy-Report-Only": "require-trusted-types-for 'script'",
-    "Cross-Origin-Opener-Policy": "same-origin",
-    "Permissions-Policy": "camera=(), geolocation=(), microphone=(), payment=(), usb=()",
-}
+
+
+def document_headers(boot_script_hash: str | None = None) -> Headers:
+    """The editor document's header tier, optionally pinning one inline boot script hash.
+
+    Baseline (`boot_script_hash=None`): `script-src 'self'`. With SvelteKit's single
+    inline boot script hashed at startup (`editor_files.py`, ADR-020 _ADR-022 amendments_):
+    `script-src 'self' 'sha256-…'`.
+    """
+    script_src = f"'self' {boot_script_hash}" if boot_script_hash else "'self'"
+    return {
+        "Cache-Control": "no-store",
+        "Content-Security-Policy": (
+            f"default-src 'none'; script-src {script_src}; style-src 'self'; img-src 'self'; "
+            "font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; "
+            "object-src 'none'; frame-ancestors 'none'"
+        ),
+        "Content-Security-Policy-Report-Only": "require-trusted-types-for 'script'",
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Permissions-Policy": "camera=(), geolocation=(), microphone=(), payment=(), usb=()",
+    }
+
+
 # The content-hashed files under `/assets`: public code, never changed under its name.
 ASSET_HEADERS: Final[Headers] = {
     "Cache-Control": "public, max-age=31536000, immutable",

@@ -75,10 +75,12 @@ for (const theme of ["light", "dark"] as const) {
     )
 
     const served = await page.goto("./")
+    const csp = served?.headers()["content-security-policy"]
 
-    expect(served?.headers()["content-security-policy"]).toContain(
-      "script-src 'self'",
+    expect(csp).toMatch(
+      /(?:^|;\s*)script-src 'self' 'sha256-[A-Za-z0-9+/]{43}='(?:;|$)/,
     )
+    expect(csp).toMatch(/(?:^|;\s*)style-src 'self'(?:;|$)/)
     expect(served?.headers()["content-security-policy-report-only"]).toBe(
       "require-trusted-types-for 'script'",
     )
@@ -100,7 +102,7 @@ for (const theme of ["light", "dark"] as const) {
   })
 }
 
-test("the policy refuses an inline script and reports a Trusted Types sink", async ({
+test("the policy refuses an unhashed inline script and reports a Trusted Types sink", async ({
   page,
 }) => {
   await recordFromTheStart(page)

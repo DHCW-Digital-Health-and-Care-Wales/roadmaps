@@ -89,7 +89,8 @@ owner, 2026-12-12, R2 #6a).
   the latest or an earlier version and unpublishing. The list marks the latest draft and
   the published version. Prerequisite for `STY-188`. The owner chose **1B** (history
   panel) and **2B** (read before publishing) in `STY-188` D6. Compare the separate
-  [phone mock-ups for earlier versions](../../analysis/snapshots-and-publication-ux-analysis/read-only-versions-phone-prototypes.html).
+  [phone mock-ups for earlier versions](../../analysis/snapshots-and-publication-ux-analysis/read-only-versions-phone-prototypes.html)
+  and [F, combining B and C on desktop and phone](../../analysis/snapshots-and-publication-ux-analysis/read-only-framed-paper-prototypes.html).
 - **UX Prototype 3 (`draft-and-scratch-navigation-cues-ux-analysis`)**: `RoadmapsPage`
   (`RoadmapCard`) and `RoadmapNavigation` (sidebar dots, counts, narrowed filter,
   collapsed rail and phone drawer) distinguishing "Not published", "Unpublished draft

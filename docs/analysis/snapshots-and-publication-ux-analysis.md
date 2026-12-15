@@ -2,16 +2,17 @@
 
 **14 December 2026 · Pass 2 · Flows selected · Read-only view for review · Base `79c3898b`**
 
-[Compare five phone treatments for earlier versions](snapshots-and-publication-ux-analysis/read-only-versions-phone-prototypes.html)
+[Try F, framed paper, on desktop and phone](snapshots-and-publication-ux-analysis/read-only-framed-paper-prototypes.html),
+[compare the five original phone treatments](snapshots-and-publication-ux-analysis/read-only-versions-phone-prototypes.html)
 or [open the original desktop and phone frames](snapshots-and-publication-ux-analysis/snapshots-and-publication-ux-prototypes.html).
-Both pages have working review bars and zoom. The editor screens are static.
+All three pages have working review bars and zoom. The editor screens are static.
 On the original page each code identifies a pair of frames at 1280 and 375 px.
 **M** means phone and **D** means desktop.
 
 **How should a member find the exact roadmap discussed at a meeting, and how should
 a lead choose which version the public site will show?** This covers one active
 roadmap at a time in API mode for [STY-188](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md).
-Only the documentation and two self-contained prototype pages change.
+Only the documentation and three self-contained prototype pages change.
 
 In the [shared example](roadmap-drafting-and-publishing-ux-sample-world.md#pass-2--inspecting-and-publishing-saved-versions),
 Carys saved NHS Wales App at 09:35 on 14 December. Its nine items include new reminder
@@ -29,7 +30,8 @@ The owner chose **1B** and **2B** on 14 December 2026 ([STY-188 D5–D6](../back
   in **More** on the draft. Pass 1's shortcuts still apply.
 - Private edits stay private. Offer a route to save them to the shared draft first.
 - Make an earlier version easy to distinguish from the editable draft at a glance.
-  [The phone study](#recognising-an-earlier-version-on-a-phone) explores how.
+  The [phone study](#recognising-an-earlier-version-on-a-phone) and
+  [combined design](#f--framed-paper-on-desktop-and-phone) explore how.
 
 ## Readers and where they are
 
@@ -233,11 +235,30 @@ The label describes the content. Carys can still publish this version.
 | D · Filmstrip     | Frame the cards with navy perforated edges.                     | The pattern remains visible down the page.                                             | The pattern can distract from long text. Navy alone can look like a theme change. |
 | E · Bottom bar    | Pin the date, label and return action below a striped edge.     | The way back stays within thumb reach.                                                 | Readers who look only at the header may miss it.                                  |
 
-**Recommendation — B.** The frame marks the whole view even when a single card
+**Of the five phone designs, I recommend B.** The frame marks the whole view even when a single card
 fills the screen. Keep the label and date pinned with the section controls. Apply the
 cue to versions older than the latest draft, including an older publication.
 Keep **Published version** where applicable. A member's permission to edit the
 draft is independent of which version they are reading.
+
+### F · Framed paper on desktop and phone
+
+[See B and C combined](snapshots-and-publication-ux-analysis/read-only-framed-paper-prototypes.html) (15 December 2026,
+base `f2b94f5b`). Carys is looking at the same 18 November version. In light
+theme, compare opening it (`1F1`) with reading **Now** (`1F2`). In dark theme
+use `1F3` and `1F4`. Each pair shows desktop at 1280 px and phone at 375 px.
+
+B's frame surrounds only the saved roadmap. **Back to shared draft** and
+**Copy link** sit on its top edge. C's folded sheet carries the save time and
+a tilted **Read only** stamp with an eye icon. The frame, stamp and date stay
+visible as Carys reads. The save note and publication actions scroll away.
+On a phone the author's name scrolls away too.
+
+The border distinguishes the whole view. The stamp spells out what the border
+means even without colour. On the 375 × 794 px phone, F leaves 564 px below
+the pinned controls for reading, compared with 601 px in B. The full reminder
+item fits in both at the default 16 px text size and at 20 px. At 24 px,
+both require scrolling to finish reading it.
 
 ## Decisions needed
 
@@ -245,7 +266,7 @@ STY-188 D5 and D6 settle the scope and the two flows. The following details rema
 
 | Question                                      | Options                                                                                                                                            | Recommendation                                                                                                                                                          |
 | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Q1 · How should an earlier version stand out? | A blue wash, B plum frame, C stamped paper, D filmstrip or E bottom bar.                                                                           | **B** in the phone study. Check the selected treatment on desktop, in both themes and with Welsh labels.                                                                |
+| Q1 · How should an earlier version stand out? | A blue wash, B plum frame, C stamped paper, D filmstrip, E bottom bar or F framed paper (B + C).                                                   | **B** for a smaller header. Compare **F** for a more explicit read-only cue. Check Welsh labels and larger text.                                                        |
 | Q1 · How does a link survive sign-in?         | Put the snapshot ID in a child path or in a query. Offer **Copy link** or rely on the address bar.                                                 | **Child path and Copy link**. Keep panels and unconfirmed selections local.                                                                                             |
 | Q1 · What should the list be called?          | Use **Snapshots** for the list and **saved version** for an entry, or use **Saved versions** and **View version** throughout.                      | Keep **Snapshots** for the collection as in STY-188 D4 and use **version** in the actions.                                                                              |
 | Q1 · How much history at once?                | Two rows as in the pagination example, a longer batch, or the API default of 50.                                                                   | **Ten per request** in a panel, with Load older. Use the save time, author, note and text markers shown here, with extra time precision for ties.                       |
@@ -255,8 +276,8 @@ STY-188 D5 and D6 settle the scope and the two flows. The following details rema
 
 ## Not yet drawn
 
-- The additional phone study covers one earlier version in English and the light
-  theme. The currently published version, latest-draft review and other roles
+- A–E cover one earlier version in English and the light theme. F adds desktop
+  and dark theme for the same version. The published version, latest-draft review and other roles
   remain in the original frames. The selected treatment still needs checking in
   those contexts, distinguishing a published snapshot from the latest draft.
 - Two versions saved in the same minute, a full-length note, a clipboard failure, a linked row beyond the
@@ -296,4 +317,4 @@ Sheets keeps its existing publish flow.
 On 14 December 2026 the owner selected **1B** and **2B**.
 [STY-188 D6](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md#decisions)
 records those choices and the need for a stronger visual distinction on earlier
-versions. The five phone treatments remain alternatives.
+versions. The five phone treatments and F, the combined design, remain alternatives.

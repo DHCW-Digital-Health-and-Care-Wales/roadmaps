@@ -110,9 +110,11 @@ violations and complete English/Welsh copy, and `docs/GLOSSARY.md` reflects the 
 - **Q1**: How should an earlier snapshot stand out from the editable draft, both
   on opening it and while reading the items? D6 settles the panel and publication flow.
   [Compare the phone frames](../../analysis/snapshots-and-publication-ux-analysis/read-only-versions-phone-prototypes.html)
+  and [the combined design on desktop and phone](../../analysis/snapshots-and-publication-ux-analysis/read-only-framed-paper-prototypes.html)
   before this story moves to `Proposed`.
   - **Appearance** — A blue wash, **B plum frame (recommended)**, C stamped paper,
-    D filmstrip or E bottom bar. Check the chosen treatment on desktop and in both themes.
+    D filmstrip, E bottom bar or F framed paper (B + C). Check the chosen treatment
+    on desktop and phone in both themes.
   - **Link** — **a child route (recommended)** or a query parameter. The editor
     drops query parameters when returning from sign-in.
   - [Other details for grilling](../../analysis/snapshots-and-publication-ux-analysis.md#decisions-needed)

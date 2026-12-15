@@ -126,6 +126,10 @@ whether to distinguish tab-only edits from edits saved privately.
     position regardless of kind. When both are present, show the person and
     pen first, then the file and pen, side by side. Leave no empty slot.
     Keep D5's icon-free rail rows and full-height family bars.
+- **D7** (owner, 2026-12-15, Pass 3 navigation): use 2C5D's solid family
+  colour bars without outlines wherever they appear in the sidebar, folded
+  rail and phone drawer, in both themes. Give the active filter text more
+  space after its yellow bar (12 px in the prototype), including wrapped lines.
 
 ## Starting point
 

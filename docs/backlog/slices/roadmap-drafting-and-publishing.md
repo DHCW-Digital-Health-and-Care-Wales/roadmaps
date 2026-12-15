@@ -13,7 +13,7 @@
   is settled (`STY-186` D4, `STY-187` D4) and
   [UX Prototype 2](../../analysis/snapshots-and-publication-ux-analysis.md#settled-design)
   is settled (`STY-188` D5–D7). [UX Prototype 3](../../analysis/draft-and-scratch-navigation-cues-ux-analysis.md#settled-design)
-  is settled (`STY-189` D3–D6). Story grilling for `STY-186`–`STY-189` remains
+  is settled (`STY-189` D3–D7). Story grilling for `STY-186`–`STY-189` remains
 - **Spans**:
   [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
   [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)
@@ -95,10 +95,10 @@ owner, 2026-12-12, R2 #6a).
 - **UX Prototype 3 ([Finding private edits and unpublished drafts](../../analysis/draft-and-scratch-navigation-cues-ux-analysis.md#settled-design))**:
   The owner chose [desktop and phone designs](../../analysis/draft-and-scratch-navigation-cues-ux-analysis/draft-and-scratch-navigation-cues-ux-prototypes.html)
   **1C** (separate card status line) and **2C** (right-aligned icons, private
-  edits first when both appear, no change icons on the rail). Use **Unpublished
+  edits first when both appear, solid family bars, no change icons on the rail). Use **Unpublished
   draft changes** whether someone saves a newer draft or publishes an earlier version.
   Count a roadmap with your private edits or unpublished shared draft changes
-  once, even with both (`STY-189` D3–D6). Not published alone stays separate.
+  once, even with both (`STY-189` D3–D7). Not published alone stays separate.
   Prerequisite for `STY-189`.
 
 API stories follow

@@ -1349,6 +1349,7 @@
         background: var(--sidebar-accent);
         font-weight: bold;
         box-shadow: inset 4px 0 var(--focus);
+        padding-inline-start: 16px;
       }
       .frame .rail {
         width: 64px;
@@ -1382,6 +1383,22 @@
       }
       .frame .rowlink .swatch {
         align-self: stretch;
+        border: 0;
+      }
+      .frame .rowlink .g0 {
+        background: var(--nhsw-tag-pink-background);
+      }
+      .frame .rowlink .g1 {
+        background: var(--nhsw-tag-green-background);
+      }
+      .frame .rowlink .g2 {
+        background: var(--app-dark-link);
+      }
+      .frame .rowlink .g3 {
+        background: var(--app-dark-destructive);
+      }
+      .frame .rowlink .g4 {
+        background: var(--nhsw-tag-grey-background);
       }
       .frame .rowlink:has(.reason) {
         display: grid;

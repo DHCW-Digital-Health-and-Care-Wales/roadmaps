@@ -48,7 +48,7 @@ stays working until
     **2B** and **F**. Remaining implementation questions are in
     [STY-188](STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md#open-questions)
   - [Finding private edits and unpublished drafts](../../analysis/draft-and-scratch-navigation-cues-ux-analysis.md#settled-design)
-    (Pass 3 settled 2026-12-15 in `STY-189` D3–D6: **1C**, **2C**, the combined
+    (Pass 3 settled 2026-12-15 in `STY-189` D3–D7: **1C**, **2C**, the combined
     count and one label for unpublished draft changes). Remaining wording questions are in
     [STY-189](STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md#open-questions)
 - Persistent follow-on `Placeholder`s

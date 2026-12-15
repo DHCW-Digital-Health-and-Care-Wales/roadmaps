@@ -14,7 +14,7 @@ screen 2 on a phone (`D` for desktop).
 
 The owner chose [**1C**](draft-and-scratch-navigation-cues-ux-analysis/draft-and-scratch-navigation-cues-ux-prototypes.html#d3)
 and [**2C**](draft-and-scratch-navigation-cues-ux-analysis/draft-and-scratch-navigation-cues-ux-prototypes.html#d6)
-on 15 December 2026 ([STY-189 D3–D6](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md#decisions)).
+on 15 December 2026 ([STY-189 D3–D7](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md#decisions)).
 
 - **1C:** give changes their own line on the card, shared changes first, then
   **Your private edits** with the person and pen. Omit product-stage tags.
@@ -24,8 +24,11 @@ on 15 December 2026 ([STY-189 D3–D6](../backlog/EPC-027-editor-roadmap-editing
   and pen. Use the same layout on closed families.
 - **2C2D:** keep the count, family colours and initials on the folded rail, but
   no change icons. The tooltip and accessible name still describe the changes.
-- **2C3–2C5:** when narrowed, show the reasons below each name. The family
-  colour bar spans the name and all lines of the explanation.
+- **All navigation:** use solid family colour bars without outlines, as in
+  **2C5D**, in both themes. Keep the card colours separate.
+- **2C3–2C5:** leave 12 px between the active filter's yellow bar and its
+  text. Show the reasons below each name. The family colour bar spans the
+  name and all lines of the explanation.
 - **1C2 and 1C3:** use **Unpublished draft changes** after publishing an
   earlier version or saving a newer draft. Count each roadmap once, even
   with both kinds of change.
@@ -190,7 +193,9 @@ warnings about losing work when signing out or changing roles.
 
 ## Outcome
 
-[STY-189 D3–D6](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md#decisions)
+[STY-189 D3–D7](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md#decisions)
 record the combined count (Q2), the 1C and 2C layouts (Q1) and the shared
 **Unpublished draft changes** label (Q3a). D6 replaces D5's fixed icon
 columns with a right-aligned group. The folded rail still omits change icons.
+D7 applies 2C5D's solid bars throughout navigation and increases the gap
+between the active filter's yellow bar and its label.

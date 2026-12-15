@@ -69,6 +69,7 @@ Terminal slices are listed in [`_archive/README.md`](_archive/README.md#slices).
 | [CHO-082](chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md)            | A tenant's lists hold a bounded number of entries: whether to cap them against quadratic `'lists'` history (EPC-026)             | Needs grilling |
 | [CHO-096](chores/CHO-096-skill-scripts-drop-interfaces-only-their-deleted-tests-used.md) | Skill scripts drop the interfaces only their deleted tests used                                                                  | Proposed       |
 | [CHO-101](chores/CHO-101-guard-lists-writes-against-concurrent-access-changes.md)        | Tenant list writes guard against concurrent membership end and role change (EPC-026)                                             | Proposed       |
+| [CHO-107](chores/CHO-107-switch-editor-from-hash-to-path-routing.md)                     | The editor uses path routing on Cloud Run once GitHub Pages retires                                                              | Needs grilling |
 
 Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status token.
 

@@ -6,7 +6,7 @@
 - **Area**: Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E + Docs
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
 - **Depends on**: STY-184 (hard), STY-185 (hard), STY-187 (hard),
-  [Pass 2 read-only view](../../analysis/snapshots-and-publication-ux-analysis.md#decisions-needed) (UX prototype prerequisite)
+  [Pass 2 design](../../analysis/snapshots-and-publication-ux-analysis.md#settled-design) (UX prototype settled in D5–D7)
 - **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-010, ADR-015 §History, §Publication;
   ADR-019 §What members and assigned leads may do
 - **Suggested model**: Opus — read-only snapshot viewing state/routing, snapshot picker
@@ -107,14 +107,8 @@ violations and complete English/Welsh copy, and `docs/GLOSSARY.md` reflects the 
 
 ## Open questions
 
-- **Q1**: How should an earlier snapshot stand out from the editable draft, both
-  on opening it and while reading the items? D6 settles the panel and publication flow.
-  [Compare the phone frames](../../analysis/snapshots-and-publication-ux-analysis/read-only-versions-phone-prototypes.html)
-  and [the combined design on desktop and phone](../../analysis/snapshots-and-publication-ux-analysis/read-only-framed-paper-prototypes.html)
-  before this story moves to `Proposed`.
-  - **Appearance** — A blue wash, **B plum frame (recommended)**, C stamped paper,
-    D filmstrip, E bottom bar or F framed paper (B + C). Check the chosen treatment
-    on desktop and phone in both themes.
+- **Q1**: Which implementation details remain for the selected design? D5–D7
+  settle the flows and appearance.
   - **Link** — **a child route (recommended)** or a query parameter. The editor
     drops query parameters when returning from sign-in.
   - [Other details for grilling](../../analysis/snapshots-and-publication-ux-analysis.md#decisions-needed)
@@ -152,7 +146,7 @@ violations and complete English/Welsh copy, and `docs/GLOSSARY.md` reflects the 
   for this story's "View published version" / "Snapshots" / "Publish latest" controls.
 - **D5** (owner, 2026-12-14, [Pass 2 scope](../../analysis/snapshots-and-publication-ux-analysis.md)
   #1a, #2a, #3a):
-  - **Q1** was left for design review. D6 records the resulting choices.
+  - **Q1** was left for design review. D6 and D7 record the resulting choices.
   - **Q2a**: allow publishing any chosen saved snapshot while the lead has private edits,
     including edits still in this tab. Warn that they stay private and offer a route to
     save them first. Requiring a save or discard could delay an urgent correction.
@@ -165,8 +159,19 @@ violations and complete English/Welsh copy, and `docs/GLOSSARY.md` reflects the 
   - **2B**: review the chosen version before confirming publication. Keep Unpublish
     in More on the draft. Pass 1's immediate post-save and Save and publish paths remain.
   - An earlier version looks too similar to the editable draft at a glance in
-    `1B3`–`1B4`. Make that difference visible even after scrolling. Explore the
-    treatment on phones first. The exact appearance remains open in Q1.
+    `1B3`–`1B4`. Make that difference visible even after scrolling. The phone
+    study led to D7.
+- **D7** (owner, 2026-12-15, [F · Framed paper](../../analysis/snapshots-and-publication-ux-analysis/read-only-framed-paper-prototypes.html)):
+  - Use **F** on desktop and phone for snapshots older than the latest shared
+    draft, including an older published snapshot. Keep **Published version**
+    when applicable. The latest draft keeps its existing appearance.
+  - Combine **B**'s plum frame around the saved roadmap with **C**'s stacked
+    sheets, folded corner and tilted **Read only** stamp. Keep the stamp, save
+    time, **Back to shared draft** and **Copy link** visible while scrolling
+    (`1F1`–`1F2` in light theme, `1F3`–`1F4` in dark theme).
+  - F replaces the appearance of earlier versions in `1B3`–`1B4`. D6 still
+    governs navigation and publication. The stamp describes the saved content.
+    An authorised lead can still publish that version.
 
 ## Starting point
 

@@ -7,8 +7,8 @@
   `STY-186`–`STY-189` and `DEF-056` need grilling. `STY-191`, `STY-192` and `STY-195`
   are placeholders.
 - **Progress**: 20 of 27 terminal. None is selectable. `STY-186`–`STY-188` have settled
-  UX prototypes and await remaining story grilling. `STY-189` awaits its prototype
-  and grilling.
+  UX prototypes and await remaining story grilling. `STY-189` awaits the choice of
+  card and navigation cues and story grilling.
 - **Binding ADRs**: ADR-002, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -48,8 +48,10 @@ stays working until
     (Pass 2 settled 2026-12-15 in `STY-188` D5–D7). The owner chose **1B**,
     **2B** and **F**. Remaining implementation questions are in
     [STY-188](STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md#open-questions)
-  - `draft-and-scratch-navigation-cues-ux-analysis` before
+  - [Finding private edits and unpublished drafts](../../analysis/draft-and-scratch-navigation-cues-ux-analysis.md)
+    (Pass 3: combined count settled in D3; choose Q1 and Q3 in
     [STY-189](STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md#open-questions)
+    before implementation).
 - Persistent follow-on `Placeholder`s
   [STY-191](STY-191-background-polling-and-live-co-lead-draft-update-awareness.md) (live
   polling),
@@ -131,9 +133,10 @@ _Post-parity `EPC-027` drafting, snapshots and publishing stories opened (2026-1
   view ("View published version" and older snapshots), choosing the latest or an earlier
   snapshot to publish (revert publication) or unpublish, and full-stack E2E.
 - **`STY-189` (list & sidebar cues; `Needs grilling`,
-  `draft-and-scratch-navigation-cues-ux-analysis`)**: `RoadmapsPage` (`RoadmapCard`) and
-  `RoadmapNavigation` badges, counts and filter distinguishing private scratch,
-  unpublished shared drafts and Not published across reloads in API mode.
+  [Pass 3](../../analysis/draft-and-scratch-navigation-cues-ux-analysis.md))**:
+  `RoadmapCard` and `RoadmapNavigation` distinguish private edits from unpublished
+  shared changes across reloads in API mode. Navigation counts a roadmap with
+  either or both once. Not published alone does not count.
 - **Deferred `Placeholder`s**:
   [STY-191](STY-191-background-polling-and-live-co-lead-draft-update-awareness.md)
   (background polling while idle),
@@ -266,3 +269,4 @@ ahead.
 - [Private edits, Save to shared draft and draft status cue UX analysis](../../analysis/scratch-and-draft-save-ux-analysis.md)
   (and [shared drafting & publishing sample world](../../analysis/roadmap-drafting-and-publishing-ux-sample-world.md))
 - [Snapshots and publication UX analysis](../../analysis/snapshots-and-publication-ux-analysis.md)
+- [Finding private edits and unpublished drafts](../../analysis/draft-and-scratch-navigation-cues-ux-analysis.md)

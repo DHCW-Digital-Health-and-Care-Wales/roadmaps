@@ -74,17 +74,6 @@ recorded in `docs/GLOSSARY.md`
   `RoadmapNavigation` when a single roadmap has _both_ unpublished shared-draft changes
   and the caller's own private scratch — to be settled by
   `draft-and-scratch-navigation-cues-ux-analysis` before this story moves to `Proposed`.
-- **Q2**: What should the sidebar's summary count and narrowed filter (`UnpublishedTotal`,
-  `onlyChanged`) include in API mode?
-  - (a) Count and filter roadmaps with **your unsaved scratch** or **unpublished shared
-    draft changes** (for editors; **unpublished shared draft changes** only for Viewers),
-    labelled accurately in `draft-and-scratch-navigation-cues-ux-analysis` (recommended) —
-    keeps one compact top-of-sidebar filter for both leads returning to finish work and
-    Viewers finding drafts to review (`viewer.md` V1).
-  - (b) Keep the sidebar count/filter strictly for **your own unsaved scratch** (private
-    to editors), showing unpublished shared drafts only via card/row badges — matches
-    today's personal-edits meaning of the counter, but gives Viewers no sidebar filter for
-    drafts awaiting review.
 - **Q3**: Should `RoadmapCard` show a separate cue when a roadmap is published at an
   **earlier** snapshot (publication reverted while newer draft exists) vs ordinary draft
   ahead of published, or treat both as the same "Unpublished draft changes" state on the
@@ -107,6 +96,14 @@ recorded in `docs/GLOSSARY.md`
   `RoadmapNavigation` (matching `STY-186` D3 / `STY-187` D3), and Pass 3 extends the
   shared DHCW sample world in
   [roadmap-drafting-and-publishing-ux-sample-world.md](../../analysis/roadmap-drafting-and-publishing-ux-sample-world.md).
+- **D3** (owner, 2026-12-15, Pass 3 scope #1–#3): settle Q2(a). Count and filter
+  distinct roadmaps with your private edits (including unsynced edits in this tab)
+  **or** unpublished shared draft changes, not just those with your edits. Count
+  both together once. Not published alone does not qualify. Viewers get shared
+  changes only. The sidebar, rail, phone menu and spoken total agree. Explore Q1
+  (three hierarchies) and both Q3 labels in the
+  [design review](../../analysis/draft-and-scratch-navigation-cues-ux-analysis.md);
+  neither choice is settled.
 
 ## Starting point
 

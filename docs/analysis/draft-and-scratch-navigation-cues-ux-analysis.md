@@ -53,7 +53,13 @@ switch answer different questions. Neither changes when the navigation narrows.
 **Live** is a product stage, not a publication promise. **Updated** is the roadmap's
 own date, not the publication date.
 
-Cards keep one link named by the title. Its description gives each fact once.
+The count describes the filter, not a breakdown. Editors see both possible
+reasons even when none of the matches has private edits, as in Gareth's example.
+Viewers see just **roadmaps with unpublished draft changes**. The longer wording
+costs up to four lines in the sidebar but stays stable as edits are shared.
+
+Cards keep one link named by the title. Its description gives each fact once;
+keep the editor's separate `aria-describedby` references when building it.
 Navigation names include the changes; the rail starts with the visible initials,
 then the full name and states. A closed family summarises what is inside, not
 necessarily on the same roadmap. The phone Menu button carries a dot and speaks
@@ -87,8 +93,16 @@ returns to screen 1. Reload can recover saved private edits, not an unsynced tab
 
 **Recommendation: 1C with “Unpublished draft changes” (Q3a).** The public
 version differs in both cases. The list can tell that from the two snapshot IDs.
-It cannot tell whether someone deliberately went back to an earlier version or
-simply saved more work later. Leave the dates and versions on the roadmap.
+With the planned API, the list can also spot **a recent choice** of an older
+version. For NHS Wales App, roadmap revision 7 follows the latest draft (6)
+but publishes November (2). At 09:35, by contrast, the roadmap and latest draft
+were both at 6. Publishing changes the roadmap revision without saving a draft.
+
+That clue disappears on the next save. It also doesn't say which version was
+public before: publishing an older version for the first time is not a rollback.
+Screen 3 assumes knowledge of the previous publication for NHS Wales App, unlike
+an ordinary draft ahead of publication on National Data Resource. Keep version
+details on the roadmap rather than change the label again on the next save.
 
 ## 2. Which roadmaps should I open?
 
@@ -114,12 +128,14 @@ a search replaces the filter. Fewer than two matches ends it.
 
 ## Decisions needed
 
-| Question                         | Choice for the owner                                                                                  | Recommendation                                                                                                                                                                                                   |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| STY-189 Q1 · card                | Equal badges, private first or a separate line? Show matching published cards without an extra badge? | **1C**, no extra badge                                                                                                                                                                                           |
-| STY-189 Q1 · navigation          | Key, priority mark or both symbols with words when narrowed?                                          | **2C**, including closed families and the phone drawer                                                                                                                                                           |
-| STY-189 Q3 · earlier publication | Same label (screen 2) or **Published earlier version** (screen 3) specifically after going back?      | **Same label**. Q3b would need a reliable indication of the previous publication from the API. STY-184 D2 supplies only the current publication and latest snapshot; no story supplies that history on the list. |
-| STY-189 S1–S2 · private wording  | Use one presence label before and after sync, or distinguish tab-only work here too?                  | **Your private edits** for both. Keep sync failures and recovery on the roadmap (STY-186).                                                                                                                       |
+| Question                         | Choice for the owner                                                                                  | Recommendation                                                                                                                  |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| STY-189 Q1 · card                | Equal badges, private first or a separate line? Show matching published cards without an extra badge? | **1C**, no extra badge                                                                                                          |
+| STY-189 Q1 · navigation          | Key, priority mark or both symbols with words when narrowed?                                          | **2C**, including closed families and the phone drawer                                                                          |
+| STY-189 Q1 · count wording       | Name both possible reasons for editors, or only reasons present?                                      | **Both for editors**, shared only for Viewers.                                                                                  |
+| STY-189 Q1 · closed families     | Keep the short family names with states as drawn, or explicitly name the contents?                    | **Name the contents** in the accessible name, e.g. “Data & Analytics, contains roadmaps with unpublished draft changes”.        |
+| STY-189 Q3 · earlier publication | Same label (screen 2) or **Published earlier version** (screen 3) specifically after going back?      | **Same label**. For a lasting rollback distinction the list needs a previous-publication fact that STY-184 D2 does not provide. |
+| STY-189 S1–S2 · private wording  | Use one presence label before and after sync, or distinguish tab-only work here too?                  | **Your private edits** for both. Keep sync failures and recovery on the roadmap (STY-186).                                      |
 
 ## Not yet drawn
 
@@ -128,7 +144,9 @@ do not simulate search, zero or one result, resizing, focus movement, announceme
 or a change of role. Loading, empty lists, failed reads and retry, expired sessions
 and access loss keep their existing or Pass 1 paths. Do not present a failed read as
 zero changes. The editor build still needs keyboard, screen-reader, axe and both
-language and theme checks, including at the narrowest sidebar width.
+language and theme checks, including at the narrowest sidebar width. The Q3b
+label isn't drawn in Welsh. Record the chosen terms in the glossary when settled
+and add both catalogue translations with STY-189.
 
 ## What does not change
 

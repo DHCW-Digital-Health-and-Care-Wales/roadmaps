@@ -223,9 +223,9 @@ review asks about that choice and the proposed labels and actions.
 ## Pass 3 · Finding changes
 
 The [navigation frames](draft-and-scratch-navigation-cues-ux-analysis.md) use the
-same Monday and branches. Unlike the earlier passes' sidebar, this one counts
-**roadmaps**, not fields or versions, including private edits in other tabs once
-saved privately and read back. The list heading still counts all 12 and the two
+same Monday and branches. The sidebar still counts **roadmaps** once each. It now
+includes shared draft changes and private edits saved in another tab and read
+back, as well as edits in this tab. The list heading still counts all 12 and the two
 not published. Carys has three assignments, one not published.
 
 | Reader and moment                            | Unpublished draft changes | Own private edits | Both | Navigation total |
@@ -237,7 +237,7 @@ not published. Carys has three assignments, one not published.
 | Carys after Publish earlier                  | 4                         | 2                 | 2    | 4                |
 | Huw at 09:30 or Gareth after Publish latest  | 3                         | 0                 | 0    | 3                |
 
-The three shared rows are National Data Resource, Electronic prescribing and
+The three shared rows at 09:30 are National Data Resource, Electronic prescribing and
 Shared care record. Only the last has Carys's edits. The fourth row for Carys is
 NHS Wales App: private only, then shared only, then both on the November publication
 branch. The two label alternatives show that **same** branch. Rhys's private work
@@ -249,7 +249,7 @@ their appointment.” This field is in her tab only. Patient messaging stays at
 revision 2, not published. Sync keeps the count at five; discard returns it to four.
 
 For the list, Shared care record has the description “Health and care teams can
-see the same record when they care for someone.” Other than the NHS Wales App
-description above, other cards shown have no summary. Only NHS Wales App and
+see the same record when they care for someone.” Only this card and
+[NHS Wales App](#primary-focus-roadmap-nhs-wales-app-nhs-wales-app) show a summary. Only NHS Wales App and
 Patient messaging show a category. Where Welsh content is absent, use the English
 text. The service description and product stage are not publication indicators.

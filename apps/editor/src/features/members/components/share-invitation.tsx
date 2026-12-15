@@ -112,7 +112,7 @@ function LinkAndMessage({
             ref={fieldRef}
             readOnly
             value={link}
-            className="font-mono"
+            variant="mono"
             onFocus={(event) => {
               event.currentTarget.select()
             }}

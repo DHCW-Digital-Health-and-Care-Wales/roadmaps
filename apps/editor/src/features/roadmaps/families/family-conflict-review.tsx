@@ -35,7 +35,7 @@ export function FamilyConflictReview({
       variant="warning"
       Icon={TriangleAlertIcon}
       title={t("roadmaps.families.refused.title")}
-      className="max-w-2xl outline-none focus-visible:focus-ring"
+      className="max-w-2xl"
     >
       <p>{t("roadmaps.families.refused.description")}</p>
       <ul className="mb-4 flex flex-col gap-4">

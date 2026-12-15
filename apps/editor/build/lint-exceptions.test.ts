@@ -21,12 +21,13 @@ const ALLOWED = [
 
 /**
  * Rules a directive must not name, and directives that name none switch off all: the
- * design rules (`build/design-token-lint.ts`, ADR-010), the layering and its expressions
+ * design rules (`build/design-token-lint.ts`, ADR-010), primitive ownership
+ * (`build/primitive-restyle-lint.ts`, CHO-108), the layering and its expressions
  * (`build/layering-lint.ts`, ADR-002), the confined globals, the copy rule (ADR-008) and
  * the ban on fixed pauses. `no-restricted-syntax` is also the E2E rules' (`build/e2e-lint.ts`).
  */
 const GUARDED_RULES =
-  /\bno-restricted-(?:syntax|imports|globals)\b|\b(?:better-tailwindcss|layering)\/|\bi18next\/no-literal-string\b|\btests\/no-fixed-pause\b/
+  /\bno-restricted-(?:syntax|imports|globals)\b|\b(?:better-tailwindcss|layering|shadcn)\/|\bi18next\/no-literal-string\b|\btests\/no-fixed-pause\b/
 
 const EDITOR = join(import.meta.dirname, "..")
 
@@ -150,6 +151,7 @@ describe("lint rule exceptions", () => {
         "// eslint-disable-next-line layering/no-restricted-import-expressions",
         "// eslint-disable-next-line no-restricted-globals",
         "// eslint-disable-next-line i18next/no-literal-string",
+        "// eslint-disable-next-line shadcn/no-restyle",
         "// eslint-disable-next-line tests/no-fixed-pause",
         'const b = "/* eslint-disable */"',
         "const c = <p>// eslint-disable</p>",
@@ -167,6 +169,7 @@ describe("lint rule exceptions", () => {
       "eslint-disable-next-line layering/no-restricted-import-expressions",
       "eslint-disable-next-line no-restricted-globals",
       "eslint-disable-next-line i18next/no-literal-string",
+      "eslint-disable-next-line shadcn/no-restyle",
       "eslint-disable-next-line tests/no-fixed-pause",
     ])
   })

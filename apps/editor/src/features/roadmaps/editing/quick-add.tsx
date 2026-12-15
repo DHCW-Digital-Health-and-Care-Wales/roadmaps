@@ -243,43 +243,40 @@ export function QuickAdd({
       >
         <div className={cn("flex flex-col gap-1.5", !cards && "md:flex-1")}>
           {tooLong && <FieldError id={errorId}>{tooLongMessage}</FieldError>}
-          <div className="relative">
-            <Input
-              ref={fieldRef}
-              value={title}
-              aria-label={t("roadmaps.items.quickAdd.field", {
-                placement: placementName,
-              })}
-              aria-invalid={tooLong || undefined}
-              aria-describedby={tooLong ? errorId : undefined}
-              autoComplete="off"
-              enterKeyHint="enter"
-              // Room for "Add more details" inside its end.
-              className="pr-11"
-              onChange={(event) => {
-                setTitle(event.target.value)
-              }}
-            />
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={t("roadmaps.items.quickAdd.more")}
-                    className="absolute top-1 right-1 text-muted-foreground hover:text-foreground"
-                    onClick={expand}
-                  />
-                }
-              >
-                <Maximize2Icon aria-hidden="true" />
-              </TooltipTrigger>
-              <TooltipContent>
-                {t("roadmaps.items.quickAdd.more")}
-              </TooltipContent>
-            </Tooltip>
-          </div>
+          <Input
+            ref={fieldRef}
+            value={title}
+            aria-label={t("roadmaps.items.quickAdd.field", {
+              placement: placementName,
+            })}
+            aria-invalid={tooLong || undefined}
+            aria-describedby={tooLong ? errorId : undefined}
+            autoComplete="off"
+            enterKeyHint="enter"
+            endAdornment={
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={t("roadmaps.items.quickAdd.more")}
+                      onClick={expand}
+                    />
+                  }
+                >
+                  <Maximize2Icon aria-hidden="true" />
+                </TooltipTrigger>
+                <TooltipContent>
+                  {t("roadmaps.items.quickAdd.more")}
+                </TooltipContent>
+              </Tooltip>
+            }
+            onChange={(event) => {
+              setTitle(event.target.value)
+            }}
+          />
         </div>
         <div className="flex flex-wrap gap-2">
           <Button type="submit">{t("roadmaps.items.quickAdd.add")}</Button>

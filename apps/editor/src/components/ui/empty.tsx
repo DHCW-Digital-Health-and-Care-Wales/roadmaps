@@ -1,18 +1,40 @@
 // Deviates from upstream shadcn (ADR-010): imports cn from @/lib/utils;
 // text-body-xs for upstream's text-sm (no letter-spacing); a hovered link is --link-hover,
 // as --primary is a fill only; square corners, like DHCW's panels and the cards beside
-// it, for `rounded-xl` (DEF-007). `EmptyTitle`, which nothing uses, is left out (knip).
+// it, for `rounded-xl` (DEF-007). `Empty` owns its three surface variants (`default`
+// dashed outline, `card` page-standing filled panel, `inline` compact solid-bordered box),
+// `EmptyMedia`'s `icon` variant is a 48px bordered muted tile with a 20px icon, and
+// `EmptyDescription` sets `text-pretty` (CHO-108). `EmptyTitle`, which nothing uses, is
+// left out (knip).
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
-function Empty({ className, ...props }: React.ComponentProps<"div">) {
+const emptyVariants = cva(
+  "flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-4 border text-center text-balance",
+  {
+    variants: {
+      variant: {
+        default: "border-dashed p-6",
+        card: "min-h-72 border-solid bg-card px-6 py-12",
+        inline: "border-solid p-4",
+      },
+    },
+    defaultVariants: {
+      variant: "default",
+    },
+  },
+)
+
+function Empty({
+  className,
+  variant = "default",
+  ...props
+}: React.ComponentProps<"div"> & VariantProps<typeof emptyVariants>) {
   return (
     <div
       data-slot="empty"
-      className={cn(
-        "flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-4 border-dashed p-6 text-center text-balance",
-        className,
-      )}
+      data-variant={variant}
+      className={cn(emptyVariants({ variant }), className)}
       {...props}
     />
   )
@@ -34,7 +56,7 @@ const emptyMediaVariants = cva(
     variants: {
       variant: {
         default: "bg-transparent",
-        icon: "flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground [&_svg:not([class*='size-'])]:size-4",
+        icon: "size-12 rounded-lg border bg-muted text-muted-foreground [&_svg:not([class*='size-'])]:size-5",
       },
     },
     defaultVariants: {
@@ -52,7 +74,7 @@ function EmptyMedia({
     <div
       data-slot="empty-icon"
       data-variant={variant}
-      className={cn(emptyMediaVariants({ variant, className }))}
+      className={cn(emptyMediaVariants({ variant }), className)}
       {...props}
     />
   )
@@ -63,7 +85,7 @@ function EmptyDescription({ className, ...props }: React.ComponentProps<"p">) {
     <div
       data-slot="empty-description"
       className={cn(
-        "text-body-xs text-muted-foreground [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-link-hover",
+        "text-body-xs text-pretty text-muted-foreground [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-link-hover",
         className,
       )}
       {...props}

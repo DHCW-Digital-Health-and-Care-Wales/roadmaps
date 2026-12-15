@@ -7,7 +7,6 @@ import {
   EmptyHeader,
   EmptyMedia,
 } from "@/components/ui/empty"
-import { cn } from "@/lib/utils"
 
 export interface StatusPanelProps {
   /** Optional: the compact form passes none. */
@@ -35,25 +34,15 @@ export function StatusPanel({
   compact = false,
 }: StatusPanelProps) {
   return (
-    <Empty
-      className={cn(
-        "border",
-        !compact && "min-h-72 border-solid bg-card py-12",
-      )}
-    >
+    <Empty variant={compact ? "default" : "card"}>
       <EmptyHeader>
         {Boolean(icon) && (
-          <EmptyMedia
-            aria-hidden="true"
-            className="size-12 rounded-lg border bg-muted text-muted-foreground [&_svg]:size-5"
-          >
+          <EmptyMedia variant="icon" aria-hidden="true">
             {icon}
           </EmptyMedia>
         )}
         <Title className="text-heading-m">{title}</Title>
-        <EmptyDescription className="text-pretty">
-          {description}
-        </EmptyDescription>
+        <EmptyDescription>{description}</EmptyDescription>
       </EmptyHeader>
       {Boolean(action) && <EmptyContent>{action}</EmptyContent>}
     </Empty>

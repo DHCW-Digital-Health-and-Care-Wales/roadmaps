@@ -50,49 +50,42 @@ export function NavigationSearchBox({
     inputRef.current?.focus()
   }
   return (
-    <div className="relative min-w-0 flex-1">
-      <SearchIcon
-        aria-hidden="true"
-        className="pointer-events-none absolute top-2.5 left-2.5 size-5 text-muted-foreground"
-      />
-      <Input
-        ref={(element) => {
-          inputRef.current = element
-          if (element && search.takeFocusRequest("search")) element.focus()
-        }}
-        type="search"
-        autoComplete="off"
-        spellCheck={false}
-        aria-label={t("roadmaps.navigation.search.label")}
-        placeholder={t("roadmaps.navigation.search.placeholder")}
-        value={search.query}
-        onChange={(event) => {
-          search.type(event.currentTarget.value)
-        }}
-        onKeyDown={(event) => {
-          // With text, Escape empties the search; in an empty one it goes on, closing the
-          // drawer (S10).
-          if (event.key !== "Escape" || search.query === "") return
-          event.preventDefault()
-          event.stopPropagation()
-          clear()
-        }}
-        // As tall as the buttons beside it, its icon and clear button centred in it.
-        className="h-10 px-9 py-0 [&::-webkit-search-cancel-button]:appearance-none"
-      />
-      {search.query !== "" && (
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="absolute top-1 right-1"
-          onClick={clear}
-        >
-          <XIcon aria-hidden="true" />
-          <span className="sr-only">
-            {t("roadmaps.navigation.search.clear")}
-          </span>
-        </Button>
-      )}
-    </div>
+    <Input
+      ref={(element) => {
+        inputRef.current = element
+        if (element && search.takeFocusRequest("search")) element.focus()
+      }}
+      type="search"
+      size="compact"
+      autoComplete="off"
+      spellCheck={false}
+      aria-label={t("roadmaps.navigation.search.label")}
+      placeholder={t("roadmaps.navigation.search.placeholder")}
+      value={search.query}
+      // As tall as the buttons beside it, its icon and clear button centred in it.
+      className="flex-1"
+      startAdornment={<SearchIcon aria-hidden="true" />}
+      endAdornment={
+        search.query !== "" ? (
+          <Button variant="ghost" size="icon-sm" onClick={clear}>
+            <XIcon aria-hidden="true" />
+            <span className="sr-only">
+              {t("roadmaps.navigation.search.clear")}
+            </span>
+          </Button>
+        ) : undefined
+      }
+      onChange={(event) => {
+        search.type(event.currentTarget.value)
+      }}
+      onKeyDown={(event) => {
+        // With text, Escape empties the search; in an empty one it goes on, closing the
+        // drawer (S10).
+        if (event.key !== "Escape" || search.query === "") return
+        event.preventDefault()
+        event.stopPropagation()
+        clear()
+      }}
+    />
   )
 }

@@ -56,7 +56,7 @@ export function LeftRoadmapNotice({
         />
       }
       onDismiss={onDismiss}
-      className="max-w-2xl outline-none focus-visible:focus-ring"
+      className="max-w-2xl"
     >
       {body && <p>{body}</p>}
     </DismissibleNotice>

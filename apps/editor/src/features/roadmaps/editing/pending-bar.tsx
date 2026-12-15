@@ -6,9 +6,6 @@ import { Button } from "@/components/ui/button"
 
 import type { PublishAction } from "./pending-changes-store"
 
-/** On a phone, the buttons' padding trimmed to give the count room (STY-060 D5). */
-const phonePaddingClasses = "max-sm:px-3"
-
 export interface PendingBarProps {
   action: PublishAction
   /** How many changes are pending. */
@@ -55,11 +52,11 @@ export function PendingBar({
         {onPublish && (
           <Button
             ref={publishButton}
+            phone="compact"
             disabled={publishHeld}
             focusableWhenDisabled
             aria-busy={publishing}
             aria-label={t(`roadmaps.publish.action.${action}`)}
-            className={phonePaddingClasses}
             onClick={(event) => {
               onPublish(event.currentTarget)
             }}
@@ -75,10 +72,10 @@ export function PendingBar({
         <Button
           ref={discardButton}
           variant="secondary"
+          phone="compact"
           disabled={discardHeld}
           focusableWhenDisabled
           aria-label={t("roadmaps.publish.discardAll")}
-          className={phonePaddingClasses}
           onClick={onDiscard}
         >
           {t("roadmaps.publish.bar.discard")}

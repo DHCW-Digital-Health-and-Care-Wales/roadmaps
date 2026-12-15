@@ -127,7 +127,8 @@ export function RoadmapMoreMenu({
         render={
           <Button
             variant="secondary"
-            className={cn(compact && "gap-1", className)}
+            size={compact ? "icon-menu" : "default"}
+            className={className}
           />
         }
       >

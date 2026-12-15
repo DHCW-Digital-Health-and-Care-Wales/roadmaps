@@ -6,10 +6,13 @@
 // body text; buttons sit inline in their DOM order, wrapping on a phone. A dialog taller
 // than the screen, as one that lists what it changes can be, scrolls. Upstream's `size`
 // prop, `AlertDialogMedia`, backdrop blur and muted footer band are gone. `AlertDialogCancel`
-// is the secondary button (upstream's `outline` variant no longer exists).
+// is the secondary button (upstream's `outline` variant no longer exists). An optional
+// `closeLabel` on `AlertDialogContent` adds a corner close button (as `DialogContent`
+// does, without carrying copy in `components/ui`) and clears the header from it.
 // `AlertDialogTrigger` and `AlertDialogAction`, which nothing uses, are left out (knip).
 import * as React from "react"
 import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog"
+import { XIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 import { Button } from "@/components/ui/button"
@@ -42,8 +45,13 @@ function AlertDialogOverlay({
 
 function AlertDialogContent({
   className,
+  children,
+  closeLabel,
   ...props
-}: AlertDialogPrimitive.Popup.Props) {
+}: AlertDialogPrimitive.Popup.Props & {
+  /** When set, adds a corner close button named by this label and clears the header from it. */
+  closeLabel?: string
+}) {
   return (
     <AlertDialogPortal>
       <AlertDialogOverlay />
@@ -51,10 +59,23 @@ function AlertDialogContent({
         data-slot="alert-dialog-content"
         className={cn(
           "fixed inset-x-4 top-1/2 z-50 mx-auto flex max-h-[calc(100dvh-2rem)] max-w-100 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-lg border border-border bg-popover p-6 text-popover-foreground shadow-popup duration-100 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          closeLabel && "**:data-[slot=alert-dialog-header]:pr-8",
           className,
         )}
         {...props}
-      />
+      >
+        {children}
+        {closeLabel && (
+          <AlertDialogCancel
+            variant="ghost"
+            size="icon-sm"
+            className="absolute top-4 right-4"
+            aria-label={closeLabel}
+          >
+            <XIcon aria-hidden="true" />
+          </AlertDialogCancel>
+        )}
+      </AlertDialogPrimitive.Popup>
     </AlertDialogPortal>
   )
 }

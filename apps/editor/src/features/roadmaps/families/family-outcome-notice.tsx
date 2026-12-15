@@ -41,7 +41,7 @@ export function FamilyOutcomeNotice({
       variant={done ? "success" : "warning"}
       Icon={done ? CircleCheckIcon : TriangleAlertIcon}
       onDismiss={onDismiss}
-      className="max-w-2xl outline-none focus-visible:focus-ring"
+      className="max-w-2xl"
       {...dwell}
     >
       <p>

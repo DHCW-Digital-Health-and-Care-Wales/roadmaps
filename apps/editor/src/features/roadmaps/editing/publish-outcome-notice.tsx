@@ -110,7 +110,6 @@ export function PublishOutcomeNotice({
       Icon={content.Icon}
       title={content.title}
       onDismiss={onDismiss}
-      className="outline-none focus-visible:focus-ring"
       {...dwell}
     >
       {content.lines.map(({ key, content }) => (

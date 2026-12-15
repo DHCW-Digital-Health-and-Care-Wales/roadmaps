@@ -9,12 +9,14 @@
 // icon colour, so nothing forces `currentColor` on a feature's icon. `role` defaults to
 // `alert` and can be `note` for a notice that must not interrupt (the status badge has
 // already announced it). `data-variant` carries the variant, as the menu item's does.
+// Carries `outline-none focus-visible:focus-ring` so notices focused programmatically
+// (`tabIndex={-1}`) show DHCW's focus ring without call-site overrides.
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const alertVariants = cva(
-  "group/alert relative flex w-full items-start gap-3 border-4 px-4 py-3 text-left text-body-xs max-sm:flex-wrap [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:shrink-0",
+  "group/alert relative flex w-full items-start gap-3 border-4 px-4 py-3 text-left text-body-xs outline-none focus-visible:focus-ring max-sm:flex-wrap [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:shrink-0",
   {
     variants: {
       variant: {

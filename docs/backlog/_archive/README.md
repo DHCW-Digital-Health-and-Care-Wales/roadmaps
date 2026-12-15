@@ -135,6 +135,7 @@ work in the live tree, a Won't do epic included, is indexed in
 | [CHO-104](chores/CHO-104-a-pull-request-that-changes-only-agent-scripts-runs-no-apps-jobs.md)                                       | A pull request that changes only agent scripts runs no app's jobs                                                                                                         | Done     |
 | [CHO-105](chores/CHO-105-public-site-vite-config-loads-natively-without-warnings.md)                                                | The public site's Vite config loads natively without warnings                                                                                                             | Done     |
 | [CHO-106](chores/CHO-106-screenshot-capture-helper-usability-and-summary.md)                                                        | Screenshot capture helper documents idioms, accepts non-backlog IDs and summarises captures                                                                               | Done     |
+| [CHO-108](chores/CHO-108-editor-ui-primitives-own-their-styling-without-call-site-restyling.md)                                     | Editor UI primitives own their styling without call-site restyling (`shadcn/no-restyle`)                                                                                  | Done     |
 
 ## Defects
 

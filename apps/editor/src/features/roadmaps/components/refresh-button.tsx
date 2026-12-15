@@ -27,13 +27,10 @@ export function RefreshButton({
   return (
     <Button
       variant="secondary"
+      iconBelow="sm"
       disabled={fetching}
       focusableWhenDisabled
-      // The last class beats the size's padding for an icon at the start.
-      className={cn(
-        "max-sm:w-10 max-sm:gap-0 max-sm:px-0 max-sm:has-data-[icon=inline-start]:px-0",
-        className,
-      )}
+      className={className}
       aria-busy={fetching}
       onClick={(event) => {
         refresh(event.currentTarget)

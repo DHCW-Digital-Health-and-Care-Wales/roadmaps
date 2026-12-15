@@ -56,7 +56,7 @@ function SheetsAccountMenu() {
             variant="header"
             size="icon"
             // 32px below `sm`, as the header's other buttons, so the brand keeps its name.
-            className="max-sm:size-8"
+            phone="compact"
             aria-label={t("layout.account")}
           />
         }
@@ -130,12 +130,9 @@ function ApiAccountMenu() {
           <Button
             variant="header"
             size={session ? "default" : "icon"}
-            className={
-              session
-                ? // An icon alone below `lg`, 32px below `sm` as the header's other buttons.
-                  "max-lg:size-10 max-lg:px-0 max-sm:size-8"
-                : "max-sm:size-8"
-            }
+            // An icon alone below `lg`, 32px below `sm` as the header's other buttons.
+            iconBelow={session ? "lg" : "none"}
+            phone="compact"
             aria-label={
               session
                 ? t("layout.accountOf", { name: session.displayName })
@@ -188,18 +185,22 @@ function PersonLabel({ session }: { session: ApiSession }) {
   return (
     <>
       <DropdownMenuGroup>
-        <DropdownMenuLabel className="flex flex-col gap-0.5 text-foreground">
-          <span className="text-body font-bold wrap-anywhere">
-            {session.displayName}
-          </span>
-          {tenant && (
-            <>
-              <span>{roleName(tenant.role, t)}</span>
-              <span className="text-muted-foreground">
-                <ContentText value={tenant.name} />
-              </span>
-            </>
-          )}
+        <DropdownMenuLabel>
+          <div className="flex flex-col gap-0.5">
+            <span className="text-body font-bold wrap-anywhere text-foreground">
+              {session.displayName}
+            </span>
+            {tenant && (
+              <>
+                <span className="text-foreground">
+                  {roleName(tenant.role, t)}
+                </span>
+                <span>
+                  <ContentText value={tenant.name} />
+                </span>
+              </>
+            )}
+          </div>
         </DropdownMenuLabel>
       </DropdownMenuGroup>
       <DropdownMenuSeparator />

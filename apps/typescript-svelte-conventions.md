@@ -6,9 +6,9 @@ own `AGENTS.md`.
 - TypeScript strict: no `any`; a non-null assertion carries a comment justifying it.
 - Named exports in `.ts` and `.svelte.ts` modules, kebab-case file names, one concept per
   module.
-- Svelte 5 runes only (`$state`, `$derived`, `$effect`, `$props`, `$bindable`,
-  `{@render ...}`, `{@attach ...}`, `.svelte.ts` rune modules): no legacy Svelte 4 syntax
-  (`export let`, `$:`, `<slot>`, `createEventDispatcher`, `use:`, `svelte/store`) and no
+- Use Svelte 5 runes (`$state`, `$derived`, `$effect`, `$props`, `$bindable`,
+  `{@render ...}`, `{@attach ...}`, `.svelte.ts` rune modules); avoid Svelte 4 syntax
+  (`export let`, `$:`, `<slot>`, `createEventDispatcher`, `use:`, `svelte/store`) and
   `{@html}` (`svelte/no-at-html-tags`).
 - Tests sit beside the code as `*.test.ts` (with a sibling `*.test.harness.svelte` when a
   test needs a wrapper); a table-driven test is an `it.each`.

@@ -58,8 +58,8 @@ working order, and grade and report findings as it sets.
   the skip link focuses `<main>` because hash history owns the fragment), menu
   and dialog keyboard behavior, contrast in light and dark, and
   `prefers-reduced-motion`. Components under `apps/editor/src/components/ui/` wrap
-  `bits-ui` with DHCW semantic tokens (ADR-010, ADR-022; no Radix or Base UI);
-  hand-rolled competing overlay primitives are a finding.
+  `bits-ui` with DHCW semantic tokens (ADR-010, ADR-022); hand-rolled competing
+  overlay primitives are a finding.
 - **Responsive layout.** Check a changed screen at 375 px and 200% zoom, and a
   changed row of controls in Welsh at each changed layout's narrowest width
   (`apps/editor/tests/e2e/AGENTS.md`, _What earns an E2E test_; screenshots carry

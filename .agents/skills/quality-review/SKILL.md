@@ -146,7 +146,7 @@ report in the conversation only.
      recipe choices, in class helpers and variant strings as well as Svelte
      templates, checked against `apps/editor/src/components/ui/` (`bits-ui`
      primitives styled with DHCW tokens; never a hand-rolled competing overlay
-     primitive, never Radix or Base UI), ADR-022 and `apps/editor/AGENTS.md`: theme
+     primitive), ADR-022 and `apps/editor/AGENTS.md`: theme
      tokens (ADR-010) over raw colours, `cn(buttonVariants())` for links styled as
      buttons, existing layout pieces (`AppShell`, `StatusPanel`, `StickyHeader`)
      over near-copies, sentence-case copy. Verify a suggested token, variant or

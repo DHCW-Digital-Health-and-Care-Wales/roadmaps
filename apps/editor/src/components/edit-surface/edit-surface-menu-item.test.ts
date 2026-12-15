@@ -13,6 +13,9 @@ function renderMenu(language?: Language) {
 }
 
 async function openMenu(user: ReturnType<typeof userEvent.setup>) {
+  await waitFor(() => {
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument()
+  })
   await user.click(screen.getByRole("button", { name: "Menu" }))
 }
 
@@ -135,11 +138,11 @@ describe("EditSurfaceMenuItem (STY-083)", () => {
   it("names both ways in Welsh", async () => {
     const user = userEvent.setup()
     renderMenu("cy")
-    await user.click(screen.getByRole("button", { name: "Menu" }))
+    await openMenu(user)
     await user.click(
       await screen.findByRole("menuitem", { name: "Golygu mewn deialog" }),
     )
-    await user.click(screen.getByRole("button", { name: "Menu" }))
+    await openMenu(user)
 
     expect(
       await screen.findByRole("menuitem", { name: "Golygu mewn panel ochr" }),

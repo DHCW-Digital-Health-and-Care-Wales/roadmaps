@@ -1,7 +1,6 @@
 # `bits-ui` (Svelte 5)
 
-Primitives wrap `bits-ui` (ADR-022): there is no `asChild`, no Base UI `render` prop, no
-`@radix-ui/*` and no `@base-ui/*`. Where a local primitive in
+Primitives wrap `bits-ui` (ADR-022). Where a local primitive in
 `apps/editor/src/components/ui/` adds DHCW behaviour or CSP guards, that local primitive
 is the contract.
 

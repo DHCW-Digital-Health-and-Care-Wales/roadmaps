@@ -140,7 +140,7 @@ reader is looking.
 ## Edit form
 
 **Shape:** Edit's accessible name adds what is edited ("Edit Minimal card", the
-subject in a `sr-only` span after a `{" "}` text node). Labels are the glossary's
+subject in a `sr-only` span separated by template whitespace). Labels are the glossary's
 field names; in Welsh each says it is the English ("Teitl (Saesneg)"). The confirm
 button is **Done**, never "Save", which names the write on a roadmap that is not
 published; Cancel leaves the form. A required field's error is an instruction:

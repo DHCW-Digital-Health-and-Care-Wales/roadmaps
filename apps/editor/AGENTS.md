@@ -137,8 +137,7 @@ apps share, and these, the editor's own:
 - Build or extend UI primitives in `apps/editor/src/components/ui/` on `bits-ui` (read
   `.agents/skills/shadcn/SKILL.md`, ADR-022), applying dynamic positioning via
   `apps/editor/src/components/ui/csp-style.ts` (`{@attach cssomStyle(...)}`) to honour
-  strict CSP `style-src 'self'`; never Radix, Base UI or a hand-rolled competing overlay
-  primitive.
+  strict CSP `style-src 'self'`; never hand-roll a competing overlay primitive.
 - Route every user-facing string (text, aria-labels, notices, titles) through
   `useTranslation().t()` (or `<Trans>` in `apps/editor/src/i18n/trans.svelte`, never
   `{@html}`), in English and Welsh (ADR-008); invoke the `copywriter` skill before

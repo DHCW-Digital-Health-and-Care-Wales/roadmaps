@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/svelte"
+import { screen, waitFor } from "@testing-library/svelte"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it } from "vitest"
 
@@ -12,6 +12,9 @@ function renderMenu() {
 }
 
 async function openMenu(user: ReturnType<typeof userEvent.setup>) {
+  await waitFor(() => {
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument()
+  })
   await user.click(screen.getByRole("button", { name: "Menu" }))
 }
 

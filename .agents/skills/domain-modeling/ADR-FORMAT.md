@@ -111,4 +111,4 @@ three of these must be true:
 - **Technology choices that carry lock-in.** The router and its history mode, the UI primitive library, the auth flow, the deployment target. Not every library: just the ones that would take real work to swap out.
 - **Deliberate deviations from the obvious path.** "Hash history instead of path routing, because Pages cannot rewrite URLs." Anything where a reasonable reader would assume the opposite stops the next agent from "fixing" something that was deliberate.
 - **Constraints not visible in the code.** "The OAuth origin must be listed in Google Cloud." "Access tokens live in memory only."
-- **Rejected alternatives when the rejection is non-obvious.** If you considered Radix and picked Base UI, record why; otherwise someone will suggest Radix again in six months.
+- **Rejected alternatives when the rejection is non-obvious.** If you evaluated competing libraries or architectures and picked one, record why the others lost; otherwise someone will suggest them again in six months.

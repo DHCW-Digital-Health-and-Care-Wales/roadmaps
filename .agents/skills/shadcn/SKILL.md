@@ -8,7 +8,6 @@ description: Adding, composing or restyling editor UI components (forms, dialogs
 The Svelte 5 primitives in `apps/editor/src/components/ui/` define the contract: headless
 primitives from `bits-ui`, Tailwind CSS v4 with DHCW semantic tokens
 (`apps/editor/src/styles/globals.css`, ADR-010, ADR-022), and `@lucide/svelte` icons.
-There is no Radix, no Base UI, no `asChild` and no React shadcn CLI.
 
 - List `apps/editor/src/components/ui/` before building anything; each primitive lives in
   its own kebab-case folder with an `index.ts` barrel (`button/`, `dialog/`,

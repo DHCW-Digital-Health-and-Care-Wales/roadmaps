@@ -24,6 +24,6 @@ working order, and grade and report findings as it sets.
   (revocation also ends a newer grant for the same account).
 - **Popup and user gesture.** `connect()` (and so `requestAccessToken()`) must
   run synchronously inside the click or key handler: any `await`, timeout,
-  effect, `setState`-then-effect hop or prior async call before it gets the
+  `$effect`, state-then-`$effect` hop or prior async call before it gets the
   popup blocked. Trace the handler from the event, through wrappers such as
   `useAuth().connect`, `useConnectAction` and `AccountMenu`, to the GIS call.

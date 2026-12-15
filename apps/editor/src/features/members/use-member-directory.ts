@@ -10,7 +10,7 @@ import { useAuth } from "@/features/auth/use-auth"
 import { refusedRead, useSessionCheck } from "@/features/auth/use-session-check"
 import { useTenantPermission } from "@/features/auth/use-tenant-permission"
 
-import { forgetManagement, useMembersKeys } from "./members-queries"
+import { forgetManagement, membersKeysFor } from "./members-queries"
 import { useMembersRepository } from "./members-repository-context"
 
 export interface MemberDirectory {
@@ -42,10 +42,13 @@ function answeredManaged(members: readonly Member[] | undefined) {
  */
 export function useMemberDirectory(tenantSlug: string): MemberDirectory {
   const repository = useMembersRepository(tenantSlug)
-  const keys = useMembersKeys(tenantSlug)
   const connected = useAuth().state.status === "connected"
   const claims = useTenantPermission(tenantSlug, "members:manage")
   const queryClient = useQueryClient()
+  // Built after the preceding hooks (right before `keys.list()`) so `keys`' mutable range
+  // does not span a hook call; otherwise React Compiler leaves `keys` uncached and re-runs
+  // the purge effect on every render.
+  const keys = membersKeysFor(tenantSlug)
 
   const members = useQuery({
     queryKey: keys.list(),

@@ -68,92 +68,95 @@ export function usePublish(
     // The scope it is made in, for its answer, though the tab may move (STY-149 S3).
     const scope = startScope()
     const lists = cachedChoiceLists(queryClient, scope.keys)
-    let notice: PublishNotice | null
+    let publishedResult: Awaited<ReturnType<typeof publish>>
     try {
       // Settles once the roadmap and its items are read again, or have failed to be.
-      const { outcome, readBack } = await publish(
-        markedUpdated(sent, today),
-        scope,
+      publishedResult = await publish(markedUpdated(sent, today), scope)
+    } catch (error) {
+      store.finishPublish(
+        roadmap.id,
+        scope.letGo()
+          ? null
+          : { action, kind: "failed", error: toAppError(error).kind },
       )
-      if (scope.letGo()) {
-        store.finishPublish(roadmap.id, null)
-        return
-      }
-      // What it did, as the data source answered, when it says (STY-148 D1).
-      const did =
-        outcome.status === "published" && outcome.public !== undefined
-          ? actionWhile(outcome.public)
-          : action
-      const holding = holdAfterWrite(
-        scope.hold,
-        {
-          write: did,
-          reads: roadmapPageReads(roadmap.id),
-          since: scope.since,
-        },
-        writeAnswer(outcome.status, "published"),
-        readBack,
-      )
-      switch (outcome.status) {
-        case "published": {
-          const published: PublishNotice = { action: did, kind: "published" }
-          const settle = () => {
-            store.update(roadmap.id, (changes) =>
-              settleReadBack(
-                changes,
-                sent,
-                queryClient.getQueryData(scope.keys.items(roadmap.id)),
-              ),
-            )
-          }
-          if (!holding) {
-            settle()
-            notice = published
-            break
-          }
-          void holding.then(() => {
-            if (scope.letGo()) return
-            settle()
-            store.showNotice(roadmap.id, published)
-          })
-          notice = null
+      return
+    }
+    const { outcome, readBack } = publishedResult
+    if (scope.letGo()) {
+      store.finishPublish(roadmap.id, null)
+      return
+    }
+    // What it did, as the data source answered, when it says (STY-148 D1).
+    const did =
+      outcome.status === "published" && outcome.public !== undefined
+        ? actionWhile(outcome.public)
+        : action
+    const holding = holdAfterWrite(
+      scope.hold,
+      {
+        write: did,
+        reads: roadmapPageReads(roadmap.id),
+        since: scope.since,
+      },
+      writeAnswer(outcome.status, "published"),
+      readBack,
+    )
+    let notice: PublishNotice | null
+    switch (outcome.status) {
+      case "published": {
+        const published: PublishNotice = { action: did, kind: "published" }
+        const settle = () => {
+          store.update(roadmap.id, (changes) =>
+            settleReadBack(
+              changes,
+              sent,
+              queryClient.getQueryData(scope.keys.items(roadmap.id)),
+            ),
+          )
+        }
+        if (!holding) {
+          settle()
+          notice = published
           break
         }
-        case "unconfirmed":
-          // Held above, by `holdAfterWrite` (DEF-015).
-          notice = null
-          break
-        case "refused":
-          store.update(roadmap.id, (changes) =>
-            discardItems(changes, outcome.missingItems),
-          )
-          notice = {
-            action,
-            kind: "refused",
-            conflicts: outcome.conflicts,
-            removed: outcome.missingItems.map(({ item, position }) => ({
-              item,
-              position,
-            })),
-          }
-          break
-        case "not-listed":
-          notice = {
-            action,
-            kind: "not-listed",
-            unlisted: unlistedNames(outcome.unlisted, lists),
-          }
-          break
-        case "roadmap-not-found":
-          // Its page says so in place of the roadmap (S6).
-          store.removeRoadmap(roadmap.id)
-          notice = null
-          break
+        void holding.then(() => {
+          if (scope.letGo()) return
+          settle()
+          store.showNotice(roadmap.id, published)
+        })
+        notice = null
+        break
       }
-    } catch (error) {
-      notice = scope.letGo()
-        ? null
-        : { action, kind: "failed", error: toAppError(error).kind }
+      case "unconfirmed":
+        // Held above, by `holdAfterWrite` (DEF-015).
+        notice = null
+        break
+      case "refused":
+        store.update(roadmap.id, (changes) =>
+          discardItems(changes, outcome.missingItems),
+        )
+        notice = {
+          action,
+          kind: "refused",
+          conflicts: outcome.conflicts,
+          removed: outcome.missingItems.map(({ item, position }) => ({
+            item,
+            position,
+          })),
+        }
+        break
+      case "not-listed":
+        notice = {
+          action,
+          kind: "not-listed",
+          unlisted: unlistedNames(outcome.unlisted, lists),
+        }
+        break
+      case "roadmap-not-found":
+        // Its page says so in place of the roadmap (S6).
+        store.removeRoadmap(roadmap.id)
+        notice = null
+        break
     }
     store.finishPublish(roadmap.id, notice)
   }

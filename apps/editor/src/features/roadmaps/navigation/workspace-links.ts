@@ -1,5 +1,4 @@
 import { linkOptions, useParams } from "@tanstack/react-router"
-import { useMemo } from "react"
 
 import type { TenantMembership } from "@/domain/auth/api-session"
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
@@ -65,8 +64,5 @@ export type WorkspaceLinks = typeof sheetsLinks | ReturnType<typeof tenantLinks>
  */
 export function useWorkspaceLinks(): WorkspaceLinks {
   const tenantSlug = useWorkspaceTenant()?.tenantSlug
-  return useMemo(
-    () => (tenantSlug === undefined ? sheetsLinks : tenantLinks(tenantSlug)),
-    [tenantSlug],
-  )
+  return tenantSlug === undefined ? sheetsLinks : tenantLinks(tenantSlug)
 }

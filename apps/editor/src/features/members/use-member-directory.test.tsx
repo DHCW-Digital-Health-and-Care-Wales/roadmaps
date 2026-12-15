@@ -1,5 +1,5 @@
 import { act, waitFor } from "@testing-library/react"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import { apiConnected } from "@/domain/auth/testing/test-api-session"
 import type { AuthState } from "@/domain/auth/auth-client"
@@ -199,5 +199,22 @@ describe("useMemberDirectory (STY-178 S1, STY-113 D15)", () => {
     expect(result.current.manages).toBe(false)
     await act(() => Promise.resolve())
     expect(refreshSessionOf(rendered)).not.toHaveBeenCalled()
+  })
+
+  it("keeps the members cache purge to once per answer across re-renders", async () => {
+    const { result, rerender, queryClient } = renderDirectory(
+      apiConnected(LEAD_SESSION),
+      UNMANAGED,
+    )
+    await waitFor(() => {
+      expect(result.current.members.data).toEqual(UNMANAGED)
+    })
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries")
+
+    rerender()
+    rerender()
+    await act(() => Promise.resolve())
+
+    expect(invalidate).not.toHaveBeenCalled()
   })
 })

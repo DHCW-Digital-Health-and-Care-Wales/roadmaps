@@ -7,7 +7,7 @@ import type { Member } from "@/domain/members/member"
 import { assignmentKeysFor } from "@/features/assignments/assignment-queries"
 import { JOIN_READ } from "@/features/roadmaps/hooks/roadmap-queries"
 
-import { useMembersKeys } from "../members-queries"
+import { membersKeysFor } from "../members-queries"
 import type { MemberRoadmaps } from "../use-member-roadmaps"
 import {
   useMemberWrite,
@@ -61,7 +61,7 @@ export function useMemberChanges({
 }: Options) {
   const write = useMemberWrite(tenant, allowed)
   const client = useQueryClient()
-  const keys = useMembersKeys(tenant.tenantSlug)
+  const keys = membersKeysFor(tenant.tenantSlug)
   const [open, setOpen] = useState<Open | null>(null)
   const openerRef = useRef<HTMLElement | null>(null)
   const noticeRef = useRef<HTMLDivElement>(null)

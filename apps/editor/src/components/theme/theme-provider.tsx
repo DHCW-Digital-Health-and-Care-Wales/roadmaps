@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useState, type ReactNode } from "react"
+import { useLayoutEffect, useState, type ReactNode } from "react"
 
 import { ThemeContext } from "./theme-context"
 import {
@@ -19,16 +19,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     applyTheme(theme)
   }, [theme])
 
-  const value = useMemo(
-    () => ({
-      theme,
-      setTheme: (next: Theme) => {
-        storeThemePreference(next)
-        setTheme(next)
-      },
-    }),
-    [theme],
-  )
+  const value = {
+    theme,
+    setTheme: (next: Theme) => {
+      storeThemePreference(next)
+      setTheme(next)
+    },
+  }
 
   return <ThemeContext value={value}>{children}</ThemeContext>
 }

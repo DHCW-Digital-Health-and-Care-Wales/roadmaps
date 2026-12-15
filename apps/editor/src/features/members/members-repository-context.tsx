@@ -39,16 +39,20 @@ export function MembersRepositoryProvider({
   )
 }
 
-/** The members repository of `tenantSlug`, or `null` where there is none. */
-// eslint-disable-next-line react-refresh/only-export-components -- context and its hook belong together
-export function useMembersRepository(
-  tenantSlug: string | null,
-): MembersRepository | null {
+function useMembersRepositoryFor(): MembersRepositoryFor {
   const repositoryFor = use(MembersRepositoryContext)
   if (!repositoryFor) {
     throw new Error(
       "useMembersRepository must be used within a MembersRepositoryProvider",
     )
   }
-  return repositoryFor(tenantSlug)
+  return repositoryFor
+}
+
+/** The members repository of `tenantSlug`, or `null` where there is none. */
+// eslint-disable-next-line react-refresh/only-export-components -- context and its hook belong together
+export function useMembersRepository(
+  tenantSlug: string | null,
+): MembersRepository | null {
+  return useMembersRepositoryFor()(tenantSlug)
 }

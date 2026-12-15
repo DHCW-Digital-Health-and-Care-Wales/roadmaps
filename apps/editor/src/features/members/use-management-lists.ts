@@ -4,7 +4,7 @@ import { useEffect } from "react"
 import { useAuth } from "@/features/auth/use-auth"
 import { isAppError } from "@/lib/errors"
 
-import { useMembersKeys, useManagementRefusal } from "./members-queries"
+import { membersKeysFor, useManagementRefusal } from "./members-queries"
 import { useMembersRepository } from "./members-repository-context"
 
 /** Only observe an Admin list while the directory and session grant access.
@@ -12,8 +12,9 @@ import { useMembersRepository } from "./members-repository-context"
  */
 function useMemberRoles(tenantSlug: string, allowed: boolean) {
   const repository = useMembersRepository(tenantSlug)
-  const keys = useMembersKeys(tenantSlug)
   const enabled = useAuth().state.status === "connected"
+  // Declared right before `keys.roles()` so React Compiler folds it into `options`.
+  const keys = membersKeysFor(tenantSlug)
   const options = queryOptions({
     queryKey: keys.roles(),
     queryFn: ({ signal }) => {
@@ -28,8 +29,9 @@ function useMemberRoles(tenantSlug: string, allowed: boolean) {
 
 function useInvitations(tenantSlug: string, allowed: boolean) {
   const repository = useMembersRepository(tenantSlug)
-  const keys = useMembersKeys(tenantSlug)
   const enabled = useAuth().state.status === "connected"
+  // Declared right before `keys.invitations()` so React Compiler folds it into `options`.
+  const keys = membersKeysFor(tenantSlug)
   const options = queryOptions({
     queryKey: keys.invitations(),
     queryFn: ({ signal }) => {
@@ -51,7 +53,7 @@ export type ManagementLists = ReturnType<typeof useManagementLists>
 export function useManagementLists(tenantSlug: string, allowed: boolean) {
   const roles = useMemberRoles(tenantSlug, allowed)
   const invitations = useInvitations(tenantSlug, allowed)
-  const keys = useMembersKeys(tenantSlug)
+  const keys = membersKeysFor(tenantSlug)
   const refuse = useManagementRefusal()
   const refused = [roles?.error, invitations?.error].some(
     (error) => isAppError(error) && error.kind === "forbidden",

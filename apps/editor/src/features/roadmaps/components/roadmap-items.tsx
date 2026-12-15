@@ -3,7 +3,6 @@ import {
   type ReactElement,
   type ReactNode,
   type RefObject,
-  useMemo,
   useRef,
   useState,
 } from "react"
@@ -124,20 +123,17 @@ export function RoadmapItems({
   const [said, setSaid] = useState<{ serial: number; text: string }>()
   // A moved item is drawn anew, in another list, so focus is handed to it here.
   const [focus, setFocus] = useState<FocusRequest | null>(null)
-  const cardHandlers = useMemo(
-    () => ({
-      requestFocus: (position: number, control: ItemControl) => {
-        setFocus({ position, control })
-      },
-      focused: () => {
-        setFocus(null)
-      },
-      announce: (text: string) => {
-        setSaid((last) => ({ serial: (last?.serial ?? 0) + 1, text }))
-      },
-    }),
-    [],
-  )
+  const cardHandlers = {
+    requestFocus: (position: number, control: ItemControl) => {
+      setFocus({ position, control })
+    },
+    focused: () => {
+      setFocus(null)
+    },
+    announce: (text: string) => {
+      setSaid((last) => ({ serial: (last?.serial ?? 0) + 1, text }))
+    },
+  }
   const removalDialog = useRemovalDialog({
     roadmapId,
     action,
@@ -175,7 +171,7 @@ export function RoadmapItems({
     )
   }
   const panelAddButtonRef = useRef<HTMLButtonElement>(null)
-  const names = useMemo(() => travelNames(pageItems), [pageItems])
+  const names = travelNames(pageItems)
 
   const list = (
     placed: readonly Positioned<PageItem>[],

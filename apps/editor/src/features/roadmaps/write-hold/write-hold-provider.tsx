@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query"
+import { type QueryClient, useQueryClient } from "@tanstack/react-query"
 import { LoaderCircleIcon, RotateCwIcon, TriangleAlertIcon } from "lucide-react"
 import {
   useEffect,
@@ -31,7 +31,10 @@ import { useAuth } from "@/features/auth/use-auth"
 import { toAppError } from "@/lib/errors"
 
 import { useFailureMessages } from "../failure-messages"
-import { useRoadmapRepositoryFor } from "../roadmap-repository-context"
+import {
+  type RoadmapRepositoryFor,
+  useRoadmapRepositoryFor,
+} from "../roadmap-repository-context"
 import { readNow } from "./read-back"
 import { WriteHoldContext } from "./write-hold-context"
 import type { WriteHold, WriteHoldStore } from "./write-hold-store"
@@ -107,16 +110,7 @@ function WriteHoldContent({ held, store }: WriteHoldContentProps) {
   const read = async () => {
     store.setRefresh({ status: "reading" })
     try {
-      // A write held while this reads may have changed what it read: read again.
-      for (;;) {
-        const current = store.getSnapshot()
-        if (!current) return
-        if (!(await readNow(queryClient, repositoryFor, current.reads))) {
-          store.setRefresh({ status: "idle" })
-          return
-        }
-        if (store.release(current.writes)) return
-      }
+      await readUntilReleased(store, queryClient, repositoryFor)
     } catch (error) {
       store.setRefresh({ status: "failed", error: toAppError(error).kind })
     }
@@ -217,4 +211,26 @@ function useKeepFocus(target: RefObject<HTMLElement | null>) {
       document.removeEventListener("focusin", keep)
     }
   }, [target])
+}
+
+/**
+ * Reads the held queries until the hold releases: a write held while one read is in
+ * flight may have changed what it read, so the loop reads again until `release` clears.
+ */
+async function readUntilReleased(
+  store: WriteHoldStore,
+  queryClient: QueryClient,
+  repositoryFor: RoadmapRepositoryFor,
+): Promise<void> {
+  for (
+    let current = store.getSnapshot();
+    current !== null;
+    current = store.getSnapshot()
+  ) {
+    if (!(await readNow(queryClient, repositoryFor, current.reads))) {
+      store.setRefresh({ status: "idle" })
+      return
+    }
+    if (store.release(current.writes)) return
+  }
 }

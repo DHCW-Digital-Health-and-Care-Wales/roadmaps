@@ -1,5 +1,5 @@
 import { useLocation, useNavigate } from "@tanstack/react-router"
-import { useCallback, useEffect, useState } from "react"
+import { useEffect, useState } from "react"
 
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { useWorkspaceLinks } from "../navigation/workspace-links"
@@ -51,9 +51,9 @@ export function useAddedRoadmapNotice(roadmap: Roadmap): {
       state: (state) => ({ ...state, roadmapAdded: false }),
     })
   }, [told, navigate])
-  // Stable, as a notice's dwell starts again when it changes.
-  const dismiss = useCallback(() => {
+  // React Compiler keeps this stable so a notice's dwell does not restart.
+  const dismiss = () => {
     setShown(false)
-  }, [])
+  }
   return { shown, dismiss }
 }

@@ -31,16 +31,20 @@ export function AssignmentsRepositoryProvider({
   )
 }
 
-/** The assignments repository of `tenantSlug`, or `null` where there is none. */
-// eslint-disable-next-line react-refresh/only-export-components -- context and its hook belong together
-export function useAssignmentsRepository(
-  tenantSlug: string | null,
-): RoadmapAssignmentsRepository | null {
+function useAssignmentsRepositoryFor(): AssignmentsRepositoryFor {
   const repositoryFor = use(AssignmentsRepositoryContext)
   if (!repositoryFor) {
     throw new Error(
       "useAssignmentsRepository must be used within an AssignmentsRepositoryProvider",
     )
   }
-  return repositoryFor(tenantSlug)
+  return repositoryFor
+}
+
+/** The assignments repository of `tenantSlug`, or `null` where there is none. */
+// eslint-disable-next-line react-refresh/only-export-components -- context and its hook belong together
+export function useAssignmentsRepository(
+  tenantSlug: string | null,
+): RoadmapAssignmentsRepository | null {
+  return useAssignmentsRepositoryFor()(tenantSlug)
 }

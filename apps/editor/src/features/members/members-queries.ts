@@ -1,5 +1,5 @@
 import { useQueryClient, type QueryClient } from "@tanstack/react-query"
-import { useCallback, useEffect, useMemo, useRef } from "react"
+import { useEffect, useRef } from "react"
 
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
 import type { Member } from "@/domain/members/member"
@@ -27,11 +27,6 @@ export type MembersKeys = ReturnType<typeof membersKeysFor>
 /** The mutation key all of a tenant's member and invitation writes share (STY-113 D11). */
 export function membersWriteKey(tenantSlug: string) {
   return ["members-write", tenantSlug] as const
-}
-
-/** `membersKeysFor(tenantSlug)`, the same while the tenant stays the same. */
-export function useMembersKeys(tenantSlug: string): MembersKeys {
-  return useMemo(() => membersKeysFor(tenantSlug), [tenantSlug])
 }
 
 /** A session check can report a demotion or a removal after the Admin leaves Members. */
@@ -70,22 +65,19 @@ export function forgetManagement(client: QueryClient, keys: MembersKeys) {
 export function useManagementRefusal() {
   const client = useQueryClient()
   const { refreshSession } = useApiAuth()
-  return useCallback(
-    (keys: MembersKeys) => {
-      const queryKey = keys.list()
-      const members = client.getQueryData<Member[]>(queryKey)
-      const active = client.getQueryCache().find({ queryKey })?.isActive()
-      const redacting = members?.some((member) => member.management !== null)
-      if (members && redacting) {
-        void client.cancelQueries({ queryKey })
-        client.setQueryData(
-          queryKey,
-          members.map((member) => ({ ...member, management: null })),
-        )
-      }
-      forgetManagement(client, keys)
-      if (!active || !redacting) void refreshSession()
-    },
-    [client, refreshSession],
-  )
+  return (keys: MembersKeys) => {
+    const queryKey = keys.list()
+    const members = client.getQueryData<Member[]>(queryKey)
+    const active = client.getQueryCache().find({ queryKey })?.isActive()
+    const redacting = members?.some((member) => member.management !== null)
+    if (members && redacting) {
+      void client.cancelQueries({ queryKey })
+      client.setQueryData(
+        queryKey,
+        members.map((member) => ({ ...member, management: null })),
+      )
+    }
+    forgetManagement(client, keys)
+    if (!active || !redacting) void refreshSession()
+  }
 }

@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from "react"
+import { useId, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
@@ -54,16 +54,10 @@ export function AssignedRoadmapsChecklist({
   const language = useLanguage()
   const id = useId()
   const [query, setQuery] = useState("")
-  const groups = useMemo(
-    () => groupRoadmaps(roadmaps, language),
-    [roadmaps, language],
-  )
+  const groups = groupRoadmaps(roadmaps, language)
   const filters = roadmaps.length >= FILTER_FROM
   const key = filters ? searchKey(query) : ""
-  const shown = useMemo(
-    () => narrowGroups(groups, key, language),
-    [groups, key, language],
-  )
+  const shown = narrowGroups(groups, key, language)
   const shownCount = shown.reduce(
     (count, group) => count + group.roadmaps.length,
     0,

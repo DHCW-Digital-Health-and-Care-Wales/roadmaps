@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type RefObject } from "react"
+import { useRef, useState, type RefObject } from "react"
 
 import { addNewItem } from "@/domain/roadmap/new-item"
 import type { Organisation } from "@/domain/roadmap/organisation"
@@ -146,17 +146,14 @@ export function useItemDialog({
   if (opening?.form === "edit" && cardAt < 0) setOpening(null)
   const edited = opening?.form === "edit" ? pageItems[cardAt] : undefined
   // Tags stay English. The roadmap's other items' tags are counted only for the dialog.
-  const othersTags = useMemo(
-    () =>
-      opening === null
-        ? []
-        : tagsInUse(
-            pageItems
-              .filter((_, position) => position !== cardAt)
-              .map(({ shown }) => shown.tags.map(({ en }) => en)),
-          ),
-    [opening, pageItems, cardAt],
-  )
+  const othersTags =
+    opening === null
+      ? []
+      : tagsInUse(
+          pageItems
+            .filter((_, position) => position !== cardAt)
+            .map(({ shown }) => shown.tags.map(({ en }) => en)),
+        )
 
   const open = (target: Target) => {
     setOpening((last) => ({

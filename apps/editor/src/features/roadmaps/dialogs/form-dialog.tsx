@@ -24,11 +24,12 @@ export interface FormDialogProps {
    */
   onClose: () => void
   /**
-   * The control that opens it, where focus goes as it closes. Required: left to itself
-   * focus goes back to whatever held it as the dialog opened, which is not that control
-   * in a browser that leaves a clicked button unfocused, as Safari does (DEF-008).
+   * The control that opens it, or a function that reads that control when focus returns,
+   * where focus goes as the dialog closes. Required: left to itself focus goes back to
+   * whatever held it as the dialog opened, which is not that control in a browser that
+   * leaves a clicked button unfocused, as Safari does (DEF-008).
    */
-  opener: RefObject<HTMLElement | null>
+  opener: RefObject<HTMLElement | null> | (() => HTMLElement | null)
   /**
    * The form, given the heading's id to be named by, and drawn afresh each time the
    * dialog opens. Its Cancel is a `DialogClose`.

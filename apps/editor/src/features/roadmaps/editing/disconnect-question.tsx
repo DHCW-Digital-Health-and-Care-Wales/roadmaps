@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { MAIN_ID } from "@/components/layout/main-landmark"
@@ -46,13 +46,10 @@ function useChangedRoadmaps(open: boolean): {
   const count = useChangedRoadmapCountInTab()
   const { changes } = usePendingChanges()
   const { data: listed } = useRoadmaps()
-  const current = useMemo(
-    () => ({
-      count,
-      roadmaps: (listed ?? []).filter(({ id }) => changes.has(id)),
-    }),
-    [count, changes, listed],
-  )
+  const current = {
+    count,
+    roadmaps: (listed ?? []).filter(({ id }) => changes.has(id)),
+  }
   const [shown, setShown] = useState(current)
   if (open && shown !== current) setShown(current)
   return { shown, current }

@@ -1,5 +1,4 @@
 import { useIsMutating, useMutation } from "@tanstack/react-query"
-import { use } from "react"
 
 import type {
   FamilyEdit,
@@ -9,7 +8,7 @@ import type {
 
 import { repositoryInScope } from "../repository-in-scope"
 import { useRoadmapRepository } from "../roadmap-repository-context"
-import { RoadmapScopeContext } from "../roadmap-scope"
+import { useRoadmapScope } from "../roadmap-scope"
 import { useReadBackOrHold, writeAnswer } from "../write-hold/hold-after-write"
 import { useWriteStamp } from "../write-hold/write-hold-context"
 import type { WriteStamp } from "../write-hold/write-hold-store"
@@ -19,7 +18,7 @@ import type { WriteStamp } from "../write-hold/write-hold-store"
  * there, and a write in one tenant never locks another's families (STY-134 S3).
  */
 function useFamilyWriteKey() {
-  return ["family-write", use(RoadmapScopeContext)] as const
+  return ["family-write", useRoadmapScope()] as const
 }
 
 /** The scope a family write is made in, for its answer. */

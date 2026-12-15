@@ -1,11 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 
 import { usePinnedHeight } from "@/components/layout/pinning"
 import type { PlacementOrder } from "@/domain/roadmap/roadmap-changes"
@@ -60,14 +53,8 @@ export function usePlacementNavigation(
   groups: RoadmapItemGroups<PageItem>,
   orders: readonly PlacementOrder[] = NO_ORDERS,
 ): PlacementNavigation {
-  const summaries = useMemo(
-    () => summariseJumpTargets(groups, orders),
-    [groups, orders],
-  )
-  const targets = useMemo(
-    () => summaries.map(({ target }) => target),
-    [summaries],
-  )
+  const summaries = summariseJumpTargets(groups, orders)
+  const targets = summaries.map(({ target }) => target)
   const top = usePinnedHeight("top")
   const lastJumpRef = useRef<Jump | null>(null)
   const [current, setCurrent] = useState<JumpTarget | null>(null)
@@ -105,20 +92,14 @@ export function usePlacementNavigation(
     if (jump) lastJumpRef.current = alignHeading(jump.target, top)
   }, [top])
 
-  const align = useCallback(
-    (target: JumpTarget) => {
-      lastJumpRef.current = alignHeading(target, top)
-      if (lastJumpRef.current) setCurrent(target)
-    },
-    [top],
-  )
-  const jump = useCallback(
-    (target: JumpTarget) => {
-      align(target)
-      headingOf(target)?.focus({ preventScroll: true })
-    },
-    [align],
-  )
+  const align = (target: JumpTarget) => {
+    lastJumpRef.current = alignHeading(target, top)
+    if (lastJumpRef.current) setCurrent(target)
+  }
+  const jump = (target: JumpTarget) => {
+    align(target)
+    headingOf(target)?.focus({ preventScroll: true })
+  }
 
   return { summaries, current, jump, align }
 }

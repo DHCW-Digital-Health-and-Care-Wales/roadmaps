@@ -3,7 +3,6 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query"
-import { use } from "react"
 
 import type {
   PublishedStateChange,
@@ -13,7 +12,7 @@ import type { Roadmap } from "@/domain/roadmap/roadmap"
 
 import { repositoryInScope } from "../repository-in-scope"
 import { useRoadmapRepository } from "../roadmap-repository-context"
-import { RoadmapScopeContext } from "../roadmap-scope"
+import { useRoadmapScope } from "../roadmap-scope"
 import {
   type CurrentText,
   patchQueryData,
@@ -42,7 +41,7 @@ interface SetPublishedResult {
  * write in one tenant never locks a roadmap with the same id in another (STY-142 S2).
  */
 function useSetPublishedKey(roadmapId: string) {
-  return ["set-roadmap-published", use(RoadmapScopeContext), roadmapId] as const
+  return ["set-roadmap-published", useRoadmapScope(), roadmapId] as const
 }
 
 /**

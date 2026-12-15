@@ -1,4 +1,3 @@
-import { useCallback } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { RoadmapGroup } from "../group-roadmaps"
@@ -12,9 +11,6 @@ import { useContent } from "./use-content"
 export function useGroupName(): (group: RoadmapGroup) => ShownContent {
   const { t } = useTranslation()
   const content = useContent()
-  return useCallback(
-    ({ family }: RoadmapGroup) =>
-      family ? content(family) : unmarked(t("roadmaps.noFamily")),
-    [t, content],
-  )
+  return ({ family }: RoadmapGroup) =>
+    family ? content(family) : unmarked(t("roadmaps.noFamily"))
 }

@@ -13,6 +13,7 @@ import {
   sources,
   type PatternRestriction,
 } from "./build/layering-lint.ts"
+import { reactCompilerRules } from "./build/react-compiler-lint.ts"
 
 /** Forbid imports of the given `src/` layers, via the `@/` alias or relative paths. */
 function layers(...names: string[]): PatternRestriction[] {
@@ -203,4 +204,6 @@ export default reactAppConfig(
   ...primitiveRestyleRules,
   // A Playwright test never slows the machine: build/e2e-lint.ts.
   ...e2eRules,
+  // React Compiler compiles every non-test component and hook: build/react-compiler-lint.ts.
+  ...reactCompilerRules,
 )

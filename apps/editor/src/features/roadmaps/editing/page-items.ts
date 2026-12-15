@@ -1,5 +1,3 @@
-import { useMemo } from "react"
-
 import { editNewItem, removeNewItem } from "@/domain/roadmap/new-item"
 import type {
   ItemChanges,
@@ -80,10 +78,7 @@ export function usePageItems(
 ): readonly PageItem[] {
   const changes = useRoadmapChanges(roadmapId)
   const keys = useItemCardKeys(items)
-  return useMemo(
-    () => pageItemsOf(items, changes, (position) => keys[position]),
-    [items, changes, keys],
-  )
+  return pageItemsOf(items, changes, (position) => keys[position])
 }
 
 /**

@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query"
-import { useCallback } from "react"
 
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 
@@ -26,10 +25,7 @@ export function useRoadmaps() {
  * `data` is `null` once the list has loaded without a roadmap with this id.
  */
 export function useRoadmap(roadmapId: string) {
-  const select = useCallback(
-    (roadmaps: Roadmap[]) =>
-      roadmaps.find((roadmap) => roadmap.id === roadmapId) ?? null,
-    [roadmapId],
-  )
+  const select = (roadmaps: Roadmap[]) =>
+    roadmaps.find((roadmap) => roadmap.id === roadmapId) ?? null
   return useQuery({ ...useRoadmapListOptions(), select })
 }

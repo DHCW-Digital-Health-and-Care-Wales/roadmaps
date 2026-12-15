@@ -1,4 +1,4 @@
-import { type ReactNode, use, useMemo, useState } from "react"
+import { type ReactNode, use, useState } from "react"
 
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
 import { useAuth } from "@/features/auth/use-auth"
@@ -43,16 +43,13 @@ export function RoadmapListViewProvider({ children }: { children: ReactNode }) {
   }
 
   const view = chosen?.view ?? "all"
-  const state = useMemo<RoadmapListViewState>(
-    () => ({
-      offered,
-      view,
-      choose: (next) => {
-        setChosen({ tenantSlug, personId, view: next })
-      },
-    }),
-    [offered, view, tenantSlug, personId],
-  )
+  const state: RoadmapListViewState = {
+    offered,
+    view,
+    choose: (next) => {
+      setChosen({ tenantSlug, personId, view: next })
+    },
+  }
   return (
     <RoadmapListViewContext value={state}>{children}</RoadmapListViewContext>
   )

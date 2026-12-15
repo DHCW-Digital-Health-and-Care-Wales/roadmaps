@@ -77,7 +77,10 @@ export default defineConfig(({ command, mode }) => ({
     ),
     ...(mode === "test"
       ? [
-          svelte(),
+          svelte({
+            configFile: false,
+            compilerOptions: { runes: true },
+          }),
           // `resolveBrowser: false` keeps `"browser"` out of Vite's `ssr` environment so
           // `node` SSR tests compile and resolve Svelte's server runtime, while
           // `environments.client` below enables `"browser"` for `jsdom` component & hydration tests.
@@ -85,6 +88,7 @@ export default defineConfig(({ command, mode }) => ({
         ]
       : [
           sveltekit({
+            compilerOptions: { runes: true },
             appDir: "assets",
             adapter: adapterStatic({ pages: "dist", assets: "dist" }),
             paths: { base: "/product-roadmaps", relative: false },

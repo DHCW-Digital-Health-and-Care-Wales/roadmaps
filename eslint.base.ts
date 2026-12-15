@@ -74,6 +74,44 @@ export const noFixedPausesInTests: Linter.Config = {
   rules: { "tests/no-fixed-pause": "error" },
 }
 
+const SVELTE_STORE =
+  "Use Svelte 5 runes ($state/$derived in a .svelte.ts module) instead of svelte/store (apps/typescript-svelte-conventions.md)."
+
+const SVELTE_STORE_IMPORTS = [
+  "ImportDeclaration[source.value='svelte/store']",
+  "ExportNamedDeclaration[source.value='svelte/store']",
+  "ExportAllDeclaration[source.value='svelte/store']",
+  "ImportExpression[source.value='svelte/store']",
+]
+
+/**
+ * A rule of its own rather than `no-restricted-imports`, whose options the editor's
+ * per-layer import blocks replace for `src/**`.
+ */
+const noSvelteStoreRule: Rule.RuleModule = {
+  meta: { type: "problem", schema: [], messages: { store: SVELTE_STORE } },
+  create(context) {
+    const report = (node: Rule.Node) => {
+      context.report({ node, messageId: "store" })
+    }
+    return Object.fromEntries(
+      SVELTE_STORE_IMPORTS.map((selector) => [selector, report]),
+    )
+  },
+}
+
+/** Shared Svelte 5 runes-mode enforcement: forbid legacy `svelte/store` imports. */
+export const noSvelteStore: Linter.Config = {
+  files: ["**/*.{ts,svelte}"],
+  plugins: { runes: { rules: { "no-svelte-store": noSvelteStoreRule } } },
+  rules: { "runes/no-svelte-store": "error" },
+}
+
+/** Shared Svelte compiler config passed to `svelte-eslint-parser` so Runes mode is enforced in lint. */
+export const svelteRunesConfig = {
+  compilerOptions: { runes: true },
+} as const
+
 interface SvelteAppOptions {
   /** The app's directory, whose tsconfig files type-check its files. */
   tsconfigRootDir: string
@@ -118,6 +156,7 @@ export function svelteAppConfig(
           projectService: true,
           extraFileExtensions: [".svelte"],
           tsconfigRootDir,
+          svelteConfig: svelteRunesConfig,
         },
       },
       rules: {
@@ -137,6 +176,7 @@ export function svelteAppConfig(
       languageOptions: { globals: globals.browser },
     },
     noFixedPausesInTests,
+    noSvelteStore,
     ...appConfigs,
     ...svelte.configs.prettier,
     prettier,

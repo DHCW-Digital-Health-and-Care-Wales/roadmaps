@@ -83,7 +83,10 @@ export default defineConfig(({ command, mode, isPreview }) => {
     plugins: [
       ...(mode === "test"
         ? [
-            svelte(),
+            svelte({
+              configFile: false,
+              compilerOptions: { runes: true },
+            }),
             // `resolveBrowser: false` keeps `"browser"` out of Vite's `ssr` conditions (which
             // Vitest passes to Node workers as `--conditions`, breaking `msw/node`'s
             // `@mswjs/interceptors/ClientRequest` subpath). Instead, `environments.client` below
@@ -93,6 +96,7 @@ export default defineConfig(({ command, mode, isPreview }) => {
         : [
             cspSafeAnnouncerPlugin(),
             sveltekit({
+              compilerOptions: { runes: true },
               outDir,
               appDir: "assets",
               // eslint-disable-next-line @typescript-eslint/no-deprecated -- SvelteKit keeps files.assets; editor static files live in public/ (ADR-005, .dockerignore).

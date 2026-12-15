@@ -158,6 +158,10 @@ violations and complete English/Welsh copy, and `docs/GLOSSARY.md` reflects the 
   JSON body `{ note? }` (`{}` when no note), and pinning an earlier v2 snapshot naming
   still-stored retired list entries is permitted (unreadable/non-v2 snapshots answer
   `409 roadmap.snapshot_unreadable`).
+- **D4** (owner, 2026-12-14, `scratch-and-draft-save-ux-analysis` scope grilling #1a,
+  #5a): UI copy speaks plain English ("private edits", never "scratch") across all three
+  passes (matching `STY-186` D3 / `STY-187` D3), and Pass 1 reserves clean header headroom
+  for this story's "View published version" / "Snapshots" / "Publish latest" controls.
 
 ## Starting point
 

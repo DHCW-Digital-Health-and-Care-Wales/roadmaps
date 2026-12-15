@@ -20,7 +20,7 @@ marked _(API only)_ name what the API stores and the editor does not yet use.
 - [Connection](#connection): Connection, Session, Expired session, Renew, Access token
 - [Problems](#problems): Problem kind, Retryable problem, Forbidden
 - [Languages](#languages): Supported language, Catalogue, Endonym
-- [Delivery](#delivery): Record, Story, Defect, Chore, Epic, Owner
+- [Delivery](#delivery): Record, Story, Defect, Chore, Epic, Idea, Owner
 
 ## Language
 
@@ -170,10 +170,11 @@ roadmap a published roadmap ("Publish roadmap"), taking any pending edits with i
 _Avoid_: Save (for a published roadmap), sync, push, go live, enable
 
 **Save**:
-To write the pending edits of a roadmap that is not published: the same step as
-publishing, and nothing becomes public until the roadmap is published (ADR-012,
-STY-035).
-_Avoid_: Publish (for a roadmap that is not published), store
+In Sheets mode, to write the pending edits of a roadmap that is not published: the same
+step as publishing, and nothing becomes public until it is published (ADR-012, STY-035).
+_(planned)_ In API mode, to promote a person's private edits into the shared draft
+without changing the public site.
+_Avoid_: Publish (for an unpublished roadmap or an API-mode draft save), store
 
 **Conflict**:
 A field, or a placement's order, a co-lead changed in the data source, to a different
@@ -367,14 +368,15 @@ roadmap without being one (ADR-019).
 _Avoid_: Owner, maintainer, public product lead
 
 **Scratch** _(API only)_:
-A person's own unsaved edits to one roadmap, kept for them alone until they save or
-discard them, or until they expire. Never public, never history.
+A person's own unsaved edits to one roadmap, kept privately until they save or discard
+them, or until they expire; never public, never history. _(planned)_ Interface copy says
+"private edits" and "saved privately", never "scratch".
 _Avoid_: Pending edit (the browser-held edits of the spreadsheet era), draft
 
 **Draft**:
-A roadmap's saved content that is not yet published, shared by its assigned leads; each
-save adds to it.
-_Avoid_: Pending edit, working copy
+A roadmap's saved content, shared with every member of the tenant; each save adds to it,
+and it can stand ahead of the published version shown on the public site.
+_Avoid_: Pending edit, working copy, scratch
 
 **Change set**:
 One saved step by one person: a save, a publish, a restore, a list or access change.
@@ -505,6 +507,12 @@ A record with no user-facing change, such as a refactor, a dependency or a CI ch
 
 **Epic**:
 A group of related records with a shared assessment and sequencing.
+
+**Idea**:
+A plain-English product or UX spark (`IDA-<nnn>`) kept in `docs/ideas/` to seed a
+future conversation before it is shaped into a backlog record; never selected for
+delivery directly.
+_Avoid_: Feature request, proposal, specification
 
 **Owner**:
 The person who decides product behaviour, accepts ADRs, triages defects and merges PRs.

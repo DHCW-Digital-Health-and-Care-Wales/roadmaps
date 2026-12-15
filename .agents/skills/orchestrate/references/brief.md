@@ -149,7 +149,7 @@ with the item's ID, full title and a 2–3 sentence summary of the work:
 - every reviewer session: purpose, model actually run, duration and cost;
 - review findings by severity: fixed, excepted, and caught later by CI or
   bots;
-- every new record raised (defects, chores, `Needs grilling` ideas), each by
+- every new record raised (defects, chores, `Needs grilling` improvements), each by
   ID, title and a one-line summary;
 - the screenshot manifest: local paths, captions and published PR image URLs,
   or explicit publication blockers, per

@@ -8,8 +8,10 @@
   draft-vs-published and scratch cues for leads, Admins and Viewers across the editor).
 - **Status**: Active — path, 7-story MVP skeleton, 3 UX prototype passes, deferred
   placeholders and epic-order bypasses accepted (owner, 2026-12-12/13, grilling R1–R3);
-  `STY-183`–`STY-185` are `Proposed`, while `STY-186`–`STY-189` and the three UX prototype
-  passes remain to grill
+  `STY-183`–`STY-185` are `Proposed`, UX Prototype 1
+  ([`scratch-and-draft-save-ux-analysis`](../../analysis/scratch-and-draft-save-ux-analysis.md))
+  is settled (`STY-186` D4, `STY-187` D4), and remaining grilling for `STY-186`–`STY-187`
+  plus UX Prototypes 2–3 and `STY-188`–`STY-189` remain
 - **Spans**:
   [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
   [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)
@@ -64,19 +66,22 @@
 Land the three `EPC-026` backend stories first (`STY-183`–`STY-185`, keeping
 `ApiRoadmapRepository` and full-stack E2E green at every step), while running three linked
 `ux-prototypes` passes sharing one sample world
-(`docs/analysis/roadmap-drafting-and-publishing-ux-sample-world.md`, created by the first
-pass) as prerequisites for
+([`roadmap-drafting-and-publishing-ux-sample-world.md`](../../analysis/roadmap-drafting-and-publishing-ux-sample-world.md))
+as prerequisites for
 the `EPC-027` UI stories (`STY-186`–`STY-189`). Google Sheets mode stays unaffected
 throughout. Update [GLOSSARY.md](../../GLOSSARY.md) inline as each UX prototype and story
 settles (marking unshipped behaviour `_(planned)_` or `_(API only)_` until delivered;
 owner, 2026-12-12, R2 #6a).
 
-- **UX Prototype 1 (`scratch-and-draft-save-ux-analysis`)**: `RoadmapDetailPage` editing
-  and drafting — private scratch auto-sync status/failure/retry, returning to an existing
-  scratch, stale-tab conflict recovery, discard scratch, `STY-181` mid-edit access-loss
-  recovery, Save to shared draft (optional note, "Mark as updated today", co-lead conflict
-  framing, secondary "Save and publish") and the quiet draft-vs-published status cue on
-  the detail header. Prerequisite for `STY-186` and `STY-187`.
+- **UX Prototype 1 ([`scratch-and-draft-save-ux-analysis`](../../analysis/scratch-and-draft-save-ux-analysis.md))**:
+  `RoadmapDetailPage` editing and drafting — private scratch auto-sync
+  status/failure/retry, returning to an existing scratch, stale-tab conflict recovery,
+  discard scratch, `STY-181` mid-edit access-loss recovery, Save to shared draft (optional
+  note, "Mark as updated today", co-lead conflict framing, secondary "Save and publish")
+  and the quiet draft-vs-published status cue on the detail header. Prerequisite for
+  `STY-186` and `STY-187`. _(Settled 2026-12-14 in `STY-186` D4 / `STY-187` D4: `1A` +
+  `1A3`, `2A` + `2B` split button jumping to `2A2` + `2C2` post-save `Publish now…` +
+  `2B3` conflict warning, `3A`; UI speaks "private edits", keeping "scratch" internal.)_
 - **UX Prototype 2 (`snapshots-and-publication-ux-analysis`)**: snapshot list (revisions,
   author, timestamp, note, published/latest markers), read-only single-snapshot view
   ("View published version" and inspecting any older snapshot), and choosing the latest or
@@ -85,7 +90,7 @@ owner, 2026-12-12, R2 #6a).
 - **UX Prototype 3 (`draft-and-scratch-navigation-cues-ux-analysis`)**: `RoadmapsPage`
   (`RoadmapCard`) and `RoadmapNavigation` (sidebar dots, counts, narrowed filter,
   collapsed rail and phone drawer) distinguishing "Not published", "Unpublished draft
-  changes" (shared) and "Your unsaved scratch" (private). Prerequisite for `STY-189`.
+  changes" (shared) and "Your private edits" (private). Prerequisite for `STY-189`.
 
 API stories follow
 [EPC-024's](../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) and
@@ -154,10 +159,11 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 
 ## Points to settle when grilling
 
-- **Run the three UX prototype passes** (in dedicated threads, sharing one sample world):
-  `scratch-and-draft-save-ux-analysis` (`STY-186`, `STY-187`),
-  `snapshots-and-publication-ux-analysis` (`STY-188`), and
-  `draft-and-scratch-navigation-cues-ux-analysis` (`STY-189`), updating
+- **Run the remaining UX prototype passes** (in dedicated threads, sharing
+  [`roadmap-drafting-and-publishing-ux-sample-world.md`](../../analysis/roadmap-drafting-and-publishing-ux-sample-world.md)):
+  Pass 1 ([`scratch-and-draft-save-ux-analysis`](../../analysis/scratch-and-draft-save-ux-analysis.md),
+  `STY-186`, `STY-187`) is settled; next run `snapshots-and-publication-ux-analysis`
+  (`STY-188`) and `draft-and-scratch-navigation-cues-ux-analysis` (`STY-189`), updating
   [GLOSSARY.md](../../GLOSSARY.md) inline as terminology settles.
 - **Grill each remaining story separately** (`STY-186`–`STY-189`; `STY-183`–`STY-185` are
   `Proposed`) against its `Open questions` (applying `refine-sizing` where a story warrants

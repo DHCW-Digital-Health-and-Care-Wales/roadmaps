@@ -107,3 +107,7 @@ stateDiagram-v2
 ## ADRs
 
 `.agents/skills/domain-modeling/ADR-FORMAT.md` owns an ADR's lifecycle.
+
+## Ideas
+
+`docs/ideas/README.md` and `docs/ideas/_template.md` own an idea's lifecycle.

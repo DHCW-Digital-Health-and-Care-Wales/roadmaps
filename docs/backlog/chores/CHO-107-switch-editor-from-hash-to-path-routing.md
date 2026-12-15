@@ -17,29 +17,31 @@
 
 ## Summary
 
-The editor uses hash history (`/#/…`, ADR-004) because GitHub Pages cannot rewrite unknown
-paths to `index.html`. Once the hosted editor runs exclusively behind the API on Google
-Cloud Run (`EPC-028`), hash URLs are no longer required by the host, make shareable links
-clunkier (including stable version links such as `STY-188`'s), prevent native `#anchor`
-in-page links, and add hash-URL glue. However, hash routing currently gives two useful
-properties on Cloud Run: `apps/api/src/roadmaps_api/editor_files.py` serves only exact
-static routes with no catch-all, and `#` fragments (including single-use invitation tokens)
-never travel over HTTP into Cloud Load Balancer or Cloud Run access logs. Done is the
-editor moved to browser path routing with those two security properties preserved and
-ADR-004 updated.
+The editor uses TanStack Router hash history (`/#/…`, ADR-004) because GitHub Pages cannot
+rewrite unknown paths to `index.html`. Once the hosted editor runs exclusively behind the
+API on Google Cloud Run (`EPC-028`), hash URLs are no longer required by the host, make
+shareable links clunkier (including stable version links such as `STY-188`'s) and block
+native `#anchor` links. Hash routing currently provides two security properties on Cloud
+Run: exact static document routes with no catch-all, and URL `#` fragments (including
+single-use invitation tokens) never crossing HTTP into load-balancer or Cloud Run logs.
+Done is the React 19 editor switched to browser path routing with both properties
+preserved and the governing ADRs updated.
 
 ## Measurement
 
 At commit `2ced3968` (`origin/main`), before `EPC-028` retires Sheets mode:
 
-| Area                                                                  | Measurement                                                                                      | Verdict                          |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | -------------------------------- |
-| `apps/editor/src/app/router.tsx`, `main.tsx`                          | TanStack Router hash history (`createHashHistory`) and pre-router fragment stripping             | Switch to `createBrowserHistory` |
-| `apps/editor/src/features/auth/invitation-token.ts`, `return-path.ts` | Invitation links built as `#/invitations/accept?token=<token>` and OIDC return paths via `#/…`   | Keep token in `#fragment` only   |
-| `apps/api/src/roadmaps_api/editor_files.py`, `authz/routing.py`       | 66 lines serving exact `/`, `/favicon.svg`, `/theme-init.js` and `/assets` (`verify_app_routes`) | Add bounded SPA document serving |
-| `apps/editor/src/app/*.test.tsx`, `apps/editor/tests/e2e/`            | Unit and Playwright tests asserting `#/` URLs and hash-history navigation                        | Update to path URLs              |
+| Area                                                                                                                                | Measurement                                                                                                   | Verdict                          |
+| ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| `apps/editor/src/app/router.tsx`, `main.tsx`                                                                                        | TanStack Router hash history (`createHashHistory`) and pre-router fragment stripping                          | Switch to `createBrowserHistory` |
+| `apps/editor/src/features/auth/invitation-token.ts`, `return-path.ts`                                                               | Invitation links built as `#/invitations/accept?token=<token>`; return paths are bare pathnames (`#` refused) | Keep token in `#fragment` only   |
+| `apps/api/src/roadmaps_api/services/auth.py`                                                                                        | `build_success_redirect` (`/#/auth/callback?returnTo=…`) and `build_error_redirect` (`/#/sign-in?error=…`)    | Emit path redirect URLs          |
+| `apps/editor/src/infrastructure/roadmaps-api/api-auth-client.ts`, `apps/editor/src/features/auth/components/sign-in-again-link.tsx` | Hardcoded `#/sign-in` and `#/sign-in?returnTo=…` addresses outside the router                                 | Emit path URLs                   |
+| `apps/api/src/roadmaps_api/editor_files.py`, `authz/routing.py`                                                                     | 66 lines serving exact `/`, `/favicon.svg`, `/theme-init.js` and `/assets` (`verify_app_routes`)              | Add bounded SPA document serving |
+| `apps/editor/src/**/*.test.*`, `apps/editor/tests/e2e/`, `apps/api/tests/`                                                          | Editor unit/E2E tests and API auth/invitation integration tests asserting `#/` URLs and hash navigation       | Update to path URLs              |
 
-Re-measure when promoted after `EPC-028` closes.
+Re-measure when promoted after `EPC-028` closes with
+`rg -n '#/|createHashHistory|location\.hash' apps/editor apps/api`.
 
 ## Acceptance criteria
 
@@ -68,8 +70,9 @@ downstream route renders (ADR-018).
 through OIDC
 **When** the callback completes
 **Then** they return to the original path URL (subject to existing same-origin guards),
-native in-page `#anchor` links work without colliding with the router, and ADR-004 and
-ADR-020 record the decision.
+native in-page `#anchor` links work without colliding with the router, and ADR-004,
+ADR-019 and ADR-020 record the decision (plus ADR-018 where the invitation link or
+callback URL format changes).
 
 ## Open questions
 
@@ -94,6 +97,10 @@ ADR-020 record the decision.
   - (b) Another transport (specify when grilling).
 
 ## Decisions
+
+- **D1** (owner, 2026-12-15, PR #632 Svelte assessment): Keep React 19 and TanStack
+  Router; path routing switches TanStack Router from `createHashHistory` to
+  `createBrowserHistory` with no framework change.
 
 ## Out of scope
 

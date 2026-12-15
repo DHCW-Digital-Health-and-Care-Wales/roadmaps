@@ -85,6 +85,7 @@ export default defineConfig(({ command, mode }) => ({
         ]
       : [
           sveltekit({
+            appDir: "assets",
             adapter: adapterStatic({ pages: "dist", assets: "dist" }),
             paths: { base: "/product-roadmaps", relative: false },
             // eslint-disable-next-line @typescript-eslint/no-deprecated -- SvelteKit keeps files.assets; site static files live in public/.

@@ -3,8 +3,8 @@ import { CARYS, INVITATION_TOKEN } from "./fixtures/fake-api"
 import { expect, test } from "./fixtures/test"
 
 // Real SvelteKit hash-router behaviour in the built API bundle: route specificity,
-// open-redirect guards, sign-in query rules, cross-frame focus movement, in-app
-// invitation token stripping, and leaving a removed tenant.
+// open-redirect guards, sign-in query rules, cross-frame focus movement, first-load and
+// in-app invitation token stripping, and leaving a removed tenant.
 
 /** A tab coming back asks who is signed in at most this often (STY-109 D9). */
 const COMEBACK_COOLDOWN_MS = 3_000
@@ -120,21 +120,28 @@ test("moving from the gate frame to the workspace moves focus to main", async ({
   await expect(page.getByRole("main")).toBeFocused()
 })
 
-test("in-app hash changes to /invitations/accept strip the token and clear it on leaving", async ({
+test("first-load and in-app hash changes to /invitations/accept strip the token and clear it on leaving", async ({
   page,
   api,
 }) => {
   api.signIn()
   api.invite()
-  await page.goto("./#/dhcw/")
+
+  // Cold first load with a misspelt path: `initBrowserRuntime` strips and canonicalises before SvelteKit starts.
+  await page.goto(`./#/Invitations/%61ccept?token=${INVITATION_TOKEN}`)
   await expect(
-    page.getByRole("heading", { level: 1, name: "Roadmaps" }),
+    page.getByRole("heading", { level: 1, name: "You've been invited" }),
   ).toBeVisible()
+  await expect(page).toHaveURL(/#\/invitations\/accept$/)
+  expect(page.url()).not.toContain(INVITATION_TOKEN)
 
   for (const hash of [
     `#/invitations/accept?token=${INVITATION_TOKEN}`,
     `#/Invitations/Accept?token=${INVITATION_TOKEN}`,
     `#/invitations/accept/?token=${INVITATION_TOKEN}`,
+    `#/invitations/accept//?token=${INVITATION_TOKEN}`,
+    `#//invitations/accept?token=${INVITATION_TOKEN}`,
+    `#/Invitations/%61ccept?token=${INVITATION_TOKEN}`,
   ]) {
     await page.goto("./#/dhcw/")
     await expect(

@@ -11,7 +11,10 @@ describe("takeInvitationToken (STY-112 D5, D15)", () => {
   it.each([
     ["/invitations/accept?token=abc", "abc", "/invitations/accept"],
     ["/invitations/accept/?token=abc", "abc", "/invitations/accept/"],
+    ["/invitations/accept//?token=secret", "secret", "/invitations/accept//"],
+    ["//invitations/accept?token=secret", "secret", "//invitations/accept"],
     ["/Invitations/Accept?token=abc", "abc", "/Invitations/Accept"],
+    ["/Invitations/%61ccept?token=secret", "secret", "/Invitations/%61ccept"],
     ["/invitations/accept?token=", "", "/invitations/accept"],
     ["/invitations/accept?token=a%2Bb%20c", "a+b c", "/invitations/accept"],
     [
@@ -29,6 +32,8 @@ describe("takeInvitationToken (STY-112 D5, D15)", () => {
     "/sign-in?token=abc",
     "/dhcw/families?token=abc",
     "/invitations/accepted?token=abc",
+    "/invitations/%ZZ?token=secret",
+    "/invitations/accept%ZZ?token=secret",
     "",
   ])("takes nothing from %j", (address) => {
     expect(takeInvitationToken(address)).toBeNull()
@@ -37,8 +42,13 @@ describe("takeInvitationToken (STY-112 D5, D15)", () => {
   it.each([
     ["/invitations/accept", "/invitations/accept"],
     ["/invitations/accept/", "/invitations/accept"],
+    ["/invitations/accept//", "/invitations/accept"],
+    ["//invitations/accept", "/invitations/accept"],
     ["/Invitations/Accept", "/invitations/accept"],
+    ["/Invitations/%61ccept", "/invitations/accept"],
     ["/Invitations/Accept/?lang=cy&x=1", "/invitations/accept?lang=cy&x=1"],
+    ["//Invitations/%61ccept//?lang=cy&x=1", "/invitations/accept?lang=cy&x=1"],
+    ["/invitations/accept?", "/invitations/accept"],
   ])("canonicalises stripped address %j to %j", (rest, expected) => {
     expect(canonicalInvitationAddress(rest)).toBe(expected)
   })

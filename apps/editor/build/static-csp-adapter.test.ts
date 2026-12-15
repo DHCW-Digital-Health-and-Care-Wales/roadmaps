@@ -180,4 +180,55 @@ describe("staticCspAdapter", () => {
       staticCspAdapter({ dir }).adapt(makeFakeBuilder(html)),
     ).rejects.toThrow(/inline <style> tag found/i)
   })
+
+  it.each([
+    { label: "space in end tag", closeTag: "</script >" },
+    { label: "tab and newline in end tag", closeTag: "</script\t\n>" },
+  ])(
+    "extracts the inline boot script when its end tag has whitespace ($label)",
+    async ({ closeTag }) => {
+      const dir = makeTempDir()
+      const html = sampleHtml(`<script>${BOOT_BODY}${closeTag}`)
+
+      await staticCspAdapter({ dir }).adapt(makeFakeBuilder(html))
+
+      const writtenHtml = readFileSync(join(dir, "index.html"), "utf8")
+      expect(writtenHtml).toContain(
+        `<script type="module" src="/assets/immutable/entry/boot.${EXPECTED_HASH}.js"></script>`,
+      )
+      expect(writtenHtml).not.toContain("__sveltekit_abc123")
+    },
+  )
+
+  it("fails closed when an extra inline script or style uses end-tag whitespace", async () => {
+    const scriptDir = makeTempDir()
+    const extraScriptHtml = sampleHtml(
+      `<script>${BOOT_BODY}</script><script data-note="src=/not-src.js">window.__extra = 1</script >`,
+    )
+    await expect(
+      staticCspAdapter({ dir: scriptDir }).adapt(
+        makeFakeBuilder(extraScriptHtml),
+      ),
+    ).rejects.toThrow(/expected exactly 1 inline <script>.*found 2/i)
+
+    const styleDir = makeTempDir()
+    const styleWhitespaceHtml = sampleHtml(
+      `<script>${BOOT_BODY}</script>`,
+      "<style>body { color: red; }</style >",
+    )
+    await expect(
+      staticCspAdapter({ dir: styleDir }).adapt(
+        makeFakeBuilder(styleWhitespaceHtml),
+      ),
+    ).rejects.toThrow(/inline <style> tag found/i)
+  })
+
+  it("fails closed when an inline script is unclosed", async () => {
+    const dir = makeTempDir()
+    const html = sampleHtml(`<script>${BOOT_BODY}`)
+
+    await expect(
+      staticCspAdapter({ dir }).adapt(makeFakeBuilder(html)),
+    ).rejects.toThrow(/unclosed inline <script>/i)
+  })
 })

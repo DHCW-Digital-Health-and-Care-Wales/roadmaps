@@ -37,7 +37,8 @@ _Synced through: ADR-022 amendments; sections below are authoritative on conflic
   - _Editor (`200`/`304`)_: `/` sends `no-store`, strict CSP (no inline script or style,
     `frame-ancestors 'none'`), COOP, Referrer-Policy, Permissions-Policy, Trusted Types
     report-only (no report endpoint until `CHO-069`, which must allow-list Svelte 5's
-    internal `svelte-trusted-html` policy); `/assets/*` sends
+    internal `svelte-trusted-html` policy and handle or accept SvelteKit's untyped
+    last-resort `DOMParser.parseFromString` error fallback); `/assets/*` sends
     `public, max-age=31536000, immutable` and root statics (`/favicon.svg`,
     `/theme-init.js`) `public, no-cache` (`default-src 'none'` CSP) (_Decision_,
     _STY-118_, _ADR-022_).
@@ -297,7 +298,10 @@ From the Svelte 5 / SvelteKit 3 conversion (2026-12-14, ADR-022); the editor's s
   internal `svelte-trusted-html` Trusted Types policy for compiled template hydration,
   while editor code forbids `{@html}` (`svelte/no-at-html-tags`) and creates no custom
   policy. The report-only trial remains clean; when `CHO-069` enforces Trusted Types, it
-  must include `trusted-types svelte-trusted-html` in the editor document CSP.
+  must include `trusted-types svelte-trusted-html` in the editor document CSP. SvelteKit's
+  last-resort static-error fallback also calls `DOMParser.parseFromString` without a
+  Trusted Types policy, failing closed with no fallback page under enforcement unless
+  handled or accepted in `CHO-069`.
 
 ## Consequences
 

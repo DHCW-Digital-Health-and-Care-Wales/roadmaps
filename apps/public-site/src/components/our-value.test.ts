@@ -37,6 +37,7 @@ describe("OurValue", () => {
 
   it("renders nothing when the service description is blank", () => {
     const { container } = renderValue("")
-    expect(container.innerHTML.replace(/<!--[\s\S]*?-->/g, "")).toBe("")
+    expect(container.children).toHaveLength(0)
+    expect(container.textContent).toBe("")
   })
 })

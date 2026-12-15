@@ -10,27 +10,195 @@ export interface StaticCspAdapterOptions {
   readonly dir: string
 }
 
-const SCRIPT_TAG = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi
-const SRC_ATTR = /\bsrc\s*=/i
-const INLINE_SCRIPT_OPEN = /<script\b(?![^>]*\bsrc\s*=)/i
-const STYLE_TAG = /<style\b/i
 const SVELTEKIT_BOOT_SCRIPT =
   /\b(__sveltekit_[a-z0-9_]+)\s*=\s*(\{[\s\S]*?\});[\s\S]*?import\((["'])([^"']+)\3\)[\s\S]*?import\((["'])([^"']+)\5\)/
 
-interface InlineScriptMatch {
-  readonly fullMatch: string
+interface ScannedElement {
+  readonly start: number
+  readonly end: number
+  readonly attrs: string
   readonly body: string
+  readonly closed: boolean
 }
 
-function findInlineScripts(html: string): InlineScriptMatch[] {
-  const matches: InlineScriptMatch[] = []
-  for (const match of html.matchAll(SCRIPT_TAG)) {
-    const [fullMatch, attrs = "", body = ""] = match
-    if (!SRC_ATTR.test(attrs)) {
-      matches.push({ fullMatch, body })
+function isAsciiWhitespace(ch: string | undefined): boolean {
+  return ch === " " || ch === "\t" || ch === "\n" || ch === "\r" || ch === "\f"
+}
+
+function isTagNameDelimiter(ch: string | undefined): boolean {
+  return ch === ">" || ch === "/" || isAsciiWhitespace(ch)
+}
+
+function findTagOpenEnd(html: string, start: number): number {
+  let quote: '"' | "'" | null = null
+  for (let i = start; i < html.length; i += 1) {
+    const ch = html[i]
+    if (quote !== null) {
+      if (ch === quote) quote = null
+      continue
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch
+    } else if (ch === ">") {
+      return i
     }
   }
-  return matches
+  return -1
+}
+
+function hasSrcAttribute(attrs: string): boolean {
+  let i = 0
+  while (i < attrs.length) {
+    while (
+      i < attrs.length &&
+      (isAsciiWhitespace(attrs[i]) || attrs[i] === "/")
+    ) {
+      i += 1
+    }
+    if (i >= attrs.length) break
+
+    const nameStart = i
+    while (
+      i < attrs.length &&
+      !isAsciiWhitespace(attrs[i]) &&
+      attrs[i] !== "=" &&
+      attrs[i] !== "/"
+    ) {
+      i += 1
+    }
+    const name = attrs.slice(nameStart, i).toLowerCase()
+
+    while (i < attrs.length && isAsciiWhitespace(attrs[i])) {
+      i += 1
+    }
+
+    let hasValue = false
+    let value = ""
+    if (attrs[i] === "=") {
+      hasValue = true
+      i += 1
+      while (i < attrs.length && isAsciiWhitespace(attrs[i])) {
+        i += 1
+      }
+      const quote = attrs[i]
+      if (quote === '"' || quote === "'") {
+        i += 1
+        const valueStart = i
+        while (i < attrs.length && attrs[i] !== quote) {
+          i += 1
+        }
+        value = attrs.slice(valueStart, i)
+        if (i < attrs.length) i += 1
+      } else {
+        const valueStart = i
+        while (i < attrs.length && !isAsciiWhitespace(attrs[i])) {
+          i += 1
+        }
+        value = attrs.slice(valueStart, i)
+      }
+    }
+
+    if (name === "src" && hasValue && value.trim().length > 0) {
+      return true
+    }
+  }
+  return false
+}
+
+function findClosingTagEnd(
+  lower: string,
+  closeNeedle: string,
+  from: number,
+): { readonly closeStart: number; readonly end: number } | null {
+  let cursor = from
+  while (cursor < lower.length) {
+    const closeStart = lower.indexOf(closeNeedle, cursor)
+    if (closeStart === -1) return null
+
+    const afterNameIndex = closeStart + closeNeedle.length
+    const afterName = lower[afterNameIndex]
+    if (afterName !== undefined && !isTagNameDelimiter(afterName)) {
+      cursor = afterNameIndex
+      continue
+    }
+
+    const closeEnd = lower.indexOf(">", afterNameIndex)
+    if (closeEnd === -1) return null
+
+    return { closeStart, end: closeEnd + 1 }
+  }
+  return null
+}
+
+/**
+ * Scans HTML for `<script>` or `<style>` elements using case-insensitive tag
+ * boundaries, quoted opening attributes and HTML5 end tags (such as `</script >`
+ * or `</style\t\n>`), recording unclosed elements so callers fail closed.
+ */
+function scanElements(
+  html: string,
+  tagName: "script" | "style",
+): ScannedElement[] {
+  const elements: ScannedElement[] = []
+  const lower = html.toLowerCase()
+  const openNeedle = `<${tagName}`
+  const closeNeedle = `</${tagName}`
+
+  let cursor = 0
+  while (cursor < lower.length) {
+    const start = lower.indexOf(openNeedle, cursor)
+    if (start === -1) break
+
+    const afterNameIndex = start + openNeedle.length
+    const afterName = lower[afterNameIndex]
+    if (afterName !== undefined && !isTagNameDelimiter(afterName)) {
+      cursor = afterNameIndex
+      continue
+    }
+
+    const openEnd = findTagOpenEnd(html, afterNameIndex)
+    if (openEnd === -1) {
+      elements.push({
+        start,
+        end: html.length,
+        attrs: html.slice(afterNameIndex),
+        body: "",
+        closed: false,
+      })
+      break
+    }
+
+    const attrs = html.slice(afterNameIndex, openEnd)
+    const bodyStart = openEnd + 1
+    const closing = findClosingTagEnd(lower, closeNeedle, bodyStart)
+    if (!closing) {
+      elements.push({
+        start,
+        end: html.length,
+        attrs,
+        body: html.slice(bodyStart),
+        closed: false,
+      })
+      break
+    }
+
+    elements.push({
+      start,
+      end: closing.end,
+      attrs,
+      body: html.slice(bodyStart, closing.closeStart),
+      closed: true,
+    })
+    cursor = closing.end
+  }
+
+  return elements
+}
+
+function findInlineScripts(html: string): ScannedElement[] {
+  return scanElements(html, "script").filter(
+    (script) => !hasSrcAttribute(script.attrs),
+  )
 }
 
 /**
@@ -104,6 +272,11 @@ export function staticCspAdapter({ dir }: StaticCspAdapterOptions): Adapter {
           `static-csp-adapter: missing inline <script> match in ${indexPath}`,
         )
       }
+      if (!bootScript.closed) {
+        throw new Error(
+          `static-csp-adapter: unclosed inline <script> in ${indexPath}`,
+        )
+      }
 
       const bootModule = buildBootModule(bootScript.body, indexPath)
       const hash = createHash("sha256")
@@ -117,18 +290,19 @@ export function staticCspAdapter({ dir }: StaticCspAdapterOptions): Adapter {
 
       const base = builder.config.paths.base.replace(/\/+$/, "")
       const externalTag = `<script type="module" src="${base}/${relativeScriptPath}"></script>`
-      const rewritten = html.replace(bootScript.fullMatch, () => externalTag)
+      const rewritten = `${html.slice(0, bootScript.start)}${externalTag}${html.slice(bootScript.end)}`
 
       if (
-        findInlineScripts(rewritten).length > 0 ||
-        INLINE_SCRIPT_OPEN.test(rewritten)
+        scanElements(rewritten, "script").some(
+          (script) => !script.closed || !hasSrcAttribute(script.attrs),
+        )
       ) {
         throw new Error(
           `static-csp-adapter: inline <script> remained in ${indexPath}`,
         )
       }
 
-      if (STYLE_TAG.test(rewritten)) {
+      if (scanElements(rewritten, "style").length > 0) {
         throw new Error(
           `static-csp-adapter: inline <style> tag found in ${indexPath}`,
         )

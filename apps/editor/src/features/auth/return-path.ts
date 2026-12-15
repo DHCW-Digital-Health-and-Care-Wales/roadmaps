@@ -2,7 +2,7 @@
  * Where a tab goes back to once it is signed in: a path inside the editor, given to the
  * API at sign-in and read back from the callback's `returnTo` (STY-109 D7, D14). Both are
  * untrusted (any link can carry a `returnTo`), so both pass `safeReturnPath`, and the tab
- * goes there only through the router's `to`, never an `href`.
+ * goes there only through an in-app hash-router redirect, never an external URL.
  */
 
 /** The page a sign-in opened in a new tab lands on (STY-109 D11). */

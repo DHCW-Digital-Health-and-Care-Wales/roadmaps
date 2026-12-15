@@ -60,7 +60,7 @@
     "api-types:typecheck": "pnpm --filter @roadmaps/api-types typecheck",
     "api-types:lint": "pnpm --filter @roadmaps/api-types lint",
     "api-types:test": "pnpm --filter @roadmaps/api-types test",
-    "knip": "knip",
+    "knip": "pnpm -r --if-present sync:kit && knip",
     "repo:typecheck": "tsc -p tsconfig.json",
     "repo:lint": "eslint --max-warnings=0 .",
     "repo:test": "vitest run",

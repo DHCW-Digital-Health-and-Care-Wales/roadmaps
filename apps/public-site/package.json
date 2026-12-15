@@ -6,6 +6,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
+    "sync:kit": "svelte-kit sync",
     "dev": "vite",
     "build": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.app.json --fail-on-warnings && vite build",
     "preview": "vite preview",

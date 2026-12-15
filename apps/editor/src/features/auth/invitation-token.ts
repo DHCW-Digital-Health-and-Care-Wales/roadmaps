@@ -3,24 +3,24 @@ import { createExternalStore } from "@/lib/external-store"
 /**
  * An invitation link's single-use token (ADR-018 §Getting in, STY-112 D5, D15): it
  * arrives in the URL fragment, `/#/invitations/accept?token=<token>`, and is taken into
- * memory and out of the address as soon as the editor reads it, before the router parses
- * the address on first load and in the route's `beforeLoad` on an in-app hash change.
- * Nothing else ever holds it: no URL, router state, query key, cache, storage or log.
+ * memory and out of the address as soon as the editor reads it — before the router parses
+ * the address on first load (`initBrowserRuntime`), on an in-app hash change
+ * (`RootLayout`), and in the route's SvelteKit `load` (`invitationGate`). Nothing else
+ * ever holds it: no URL, router state, query key, cache, storage or log.
  */
 
 /** The invitation route's path. */
 export const INVITATION_PATH = "/invitations/accept"
 
 /**
- * Rewrites a stripped invitation address (`taken.rest`, possibly mixed-case or with a
- * trailing slash) to the canonical `/invitations/accept` route while preserving any
- * remaining query string.
+ * Rewrites a stripped invitation address (`taken.rest`, possibly mixed-case,
+ * percent-encoded, or with repeated or trailing slashes) to the canonical
+ * `/invitations/accept` route while preserving any remaining query string.
  */
 export function canonicalInvitationAddress(rest: string): string {
   const queryAt = rest.indexOf("?")
-  return queryAt === -1
-    ? INVITATION_PATH
-    : `${INVITATION_PATH}${rest.slice(queryAt)}`
+  const query = queryAt === -1 ? "" : rest.slice(queryAt + 1)
+  return query === "" ? INVITATION_PATH : `${INVITATION_PATH}?${query}`
 }
 
 /** Share the editor's base path, never its current query or route. */
@@ -38,28 +38,43 @@ export interface TakenInvitationToken {
   readonly rest: string
 }
 
+function safeDecodePath(rawPath: string): string {
+  try {
+    return decodeURIComponent(rawPath)
+  } catch {
+    return rawPath
+  }
+}
+
+function normaliseInvitationPath(rawPath: string): string {
+  return safeDecodePath(rawPath)
+    .replace(/\/+/g, "/")
+    .replace(/\/+$/, "")
+    .toLowerCase()
+}
+
 /**
  * The token a hash-history address (`/invitations/accept?token=…`, the fragment without
  * its `#`) carries, as `URLSearchParams` reads it, and the address without it; `null`
- * for any other route, or the invitation route with no `token`. Its path matches in any
- * case, as the router's does; any other spelling the router routes here is taken by the
- * route's own `beforeLoad` (`takeRoutedInvitationToken`). An empty token is still one
- * taken: it is no invitation's, and its page says so.
+ * for any other route, or the invitation route with no `token`. Its path normalises
+ * percent-encoding (ignoring malformed `%` sequences), repeated or trailing slashes and
+ * letter case before matching `INVITATION_PATH`, so misspelt links are still stripped
+ * before the router runs; any link that reaches the route directly is also stripped in
+ * its SvelteKit `load` (`takeRoutedInvitationToken`). An empty token is still one taken:
+ * it is no invitation's, and its page says so.
  */
 export function takeInvitationToken(
   address: string,
 ): TakenInvitationToken | null {
-  const path = address.split("?", 1)[0] ?? ""
-  const lowered = path.toLowerCase()
-  if (lowered !== INVITATION_PATH && lowered !== `${INVITATION_PATH}/`)
-    return null
+  const rawPath = address.split("?", 1)[0] ?? ""
+  if (normaliseInvitationPath(rawPath) !== INVITATION_PATH) return null
   return takeRoutedInvitationToken(address)
 }
 
 /**
- * The token in the query of an address the router has already matched to the invitation
- * route, in whatever spelling it routed (an encoded letter, a doubled slash), and the
- * address without it; `null` with no `token`.
+ * The token in the query of an address already matched to the invitation route (by
+ * `takeInvitationToken` or by SvelteKit's router in `invitationGate`), and the address
+ * without it; `null` with no `token`.
  */
 export function takeRoutedInvitationToken(
   address: string,

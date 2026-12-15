@@ -6,6 +6,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
+    "sync:kit": "svelte-kit sync",
     "dev": "vite",
     "dev:api": "VITE_DATA_SOURCE=api vite",
     "build": "svelte-kit sync && vite build",

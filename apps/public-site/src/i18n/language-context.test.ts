@@ -16,6 +16,25 @@ afterEach(() => {
   resetTestNavigation()
 })
 
+function htmlWithoutComments(root: HTMLElement): string {
+  const clone = root.cloneNode(true)
+  if (!(clone instanceof HTMLElement)) {
+    throw new Error("Expected cloned container to be an HTMLElement")
+  }
+  const walker = root.ownerDocument.createTreeWalker(
+    clone,
+    NodeFilter.SHOW_COMMENT,
+  )
+  const comments: Node[] = []
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    comments.push(node)
+  }
+  for (const comment of comments) {
+    comment.parentNode?.removeChild(comment)
+  }
+  return clone.innerHTML
+}
+
 describe("provideLanguage", () => {
   it("takes the language and slug from the URL path", () => {
     renderWithLanguage(LanguageProbe, { url: "/product-roadmaps/cy/a/" })
@@ -116,9 +135,7 @@ describe("ContentText", () => {
       props: { value: { en: "Board", cy: "" } },
       lang: "cy",
     })
-    expect(container.innerHTML.replace(/<!--[\s\S]*?-->/g, "")).toBe(
-      '<span lang="en">Board</span>',
-    )
+    expect(htmlWithoutComments(container)).toBe('<span lang="en">Board</span>')
   })
 })
 
@@ -128,7 +145,7 @@ describe("Sentence", () => {
       props: { parts: sentence("Plain", srOnly(": hidden")) },
       lang: "en",
     })
-    expect(container.innerHTML.replace(/<!--[\s\S]*?-->/g, "")).toBe(
+    expect(htmlWithoutComments(container)).toBe(
       'Plain<span class="sr-only">: hidden</span>',
     )
   })

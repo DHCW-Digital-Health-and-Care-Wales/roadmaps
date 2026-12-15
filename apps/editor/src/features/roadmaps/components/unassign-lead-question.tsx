@@ -70,41 +70,39 @@ export function UnassignLeadQuestion({
               components={components}
             />
           </AlertDialogTitle>
-          <AlertDialogDescription>
-            <span className="flex flex-col gap-2">
-              <span>
-                {t(
-                  self
-                    ? "roadmaps.assignedLeads.unassign.descriptionSelf"
-                    : "roadmaps.assignedLeads.unassign.description",
-                )}
-              </span>
-              {discards && (
-                <span>
-                  {t("roadmaps.assignedLeads.unassign.discards", {
-                    count: pendingCount,
-                  })}
-                </span>
-              )}
-              <span className="wrap-anywhere">
-                {others.length === 0
-                  ? t("roadmaps.assignedLeads.unassign.lastLead")
-                  : t("roadmaps.assignedLeads.unassign.remains", {
-                      count: others.length,
-                      // Every lead who stays, as the panel names them all.
-                      names: formatNameList(
-                        others.map((other) => other.displayName),
-                        t,
-                        { max: others.length },
-                      ),
-                    })}
-              </span>
-              {!self && (
-                <span className="wrap-anywhere">
-                  {t("roadmaps.assignedLeads.unassign.again", { name })}
-                </span>
+          <AlertDialogDescription layout="stack">
+            <span>
+              {t(
+                self
+                  ? "roadmaps.assignedLeads.unassign.descriptionSelf"
+                  : "roadmaps.assignedLeads.unassign.description",
               )}
             </span>
+            {discards && (
+              <span>
+                {t("roadmaps.assignedLeads.unassign.discards", {
+                  count: pendingCount,
+                })}
+              </span>
+            )}
+            <span className="wrap-anywhere">
+              {others.length === 0
+                ? t("roadmaps.assignedLeads.unassign.lastLead")
+                : t("roadmaps.assignedLeads.unassign.remains", {
+                    count: others.length,
+                    // Every lead who stays, as the panel names them all.
+                    names: formatNameList(
+                      others.map((other) => other.displayName),
+                      t,
+                      { max: others.length },
+                    ),
+                  })}
+            </span>
+            {!self && (
+              <span className="wrap-anywhere">
+                {t("roadmaps.assignedLeads.unassign.again", { name })}
+              </span>
+            )}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

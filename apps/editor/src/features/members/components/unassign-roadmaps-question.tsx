@@ -77,38 +77,34 @@ export function UnassignRoadmapsQuestion({
             />
           </AlertDialogTitle>
           {/* A list can't sit in a paragraph, so the description is a block of them. */}
-          <AlertDialogDescription render={<div />}>
-            <div className="flex flex-col gap-2">
-              {count > 1 && (
-                <div className="flex flex-col gap-1">
-                  <ul className="list-disc ps-6 wrap-anywhere">
-                    {roadmaps.slice(0, NAMED).map((roadmap) => (
-                      <li key={roadmap.id}>
-                        <ContentText value={roadmap.title} />
-                      </li>
-                    ))}
-                  </ul>
-                  {more > 0 && (
-                    <p>
-                      {t("members.manage.unassign.others", { count: more })}
-                    </p>
-                  )}
-                </div>
-              )}
-              <p>{t("members.manage.unassign.description", { count })}</p>
-              {firstLeaderless && (
-                <p className="wrap-anywhere">
-                  <Trans
-                    i18nKey="members.manage.unassign.lastLead"
-                    count={leaderless.length}
-                    values={{ count: leaderless.length }}
-                    components={{
-                      title: <ContentText value={firstLeaderless.title} />,
-                    }}
-                  />
-                </p>
-              )}
-            </div>
+          <AlertDialogDescription render={<div />} layout="stack">
+            {count > 1 && (
+              <div className="flex flex-col gap-1">
+                <ul className="list-disc ps-6 wrap-anywhere">
+                  {roadmaps.slice(0, NAMED).map((roadmap) => (
+                    <li key={roadmap.id}>
+                      <ContentText value={roadmap.title} />
+                    </li>
+                  ))}
+                </ul>
+                {more > 0 && (
+                  <p>{t("members.manage.unassign.others", { count: more })}</p>
+                )}
+              </div>
+            )}
+            <p>{t("members.manage.unassign.description", { count })}</p>
+            {firstLeaderless && (
+              <p className="wrap-anywhere">
+                <Trans
+                  i18nKey="members.manage.unassign.lastLead"
+                  count={leaderless.length}
+                  values={{ count: leaderless.length }}
+                  components={{
+                    title: <ContentText value={firstLeaderless.title} />,
+                  }}
+                />
+              </p>
+            )}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

@@ -8,8 +8,11 @@
 // shadow-popup, and a focused destructive item is the danger status. The upstream parts
 // nothing uses are left out (knip), the submenu's among them: when one is added, decide
 // its trigger's open-state `bg-accent`, which would sort after (and hide) the fill on a
-// focused open trigger.
+// focused open trigger. `DropdownMenuLabel` adds `variant="summary"` for multi-line
+// identity headers, and `DropdownMenuItem` adds `size="comfortable"` for roomier touch
+// rows such as Jump to (CHO-108).
 import { Menu as MenuPrimitive } from "@base-ui/react/menu"
+import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 import { CheckIcon } from "lucide-react"
 
@@ -59,44 +62,72 @@ function DropdownMenuGroup({ ...props }: MenuPrimitive.Group.Props) {
   return <MenuPrimitive.Group data-slot="dropdown-menu-group" {...props} />
 }
 
+const dropdownMenuLabelVariants = cva(
+  "px-1.5 py-1 text-body-xs font-medium data-inset:pl-7",
+  {
+    variants: {
+      variant: {
+        default: "text-muted-foreground",
+        summary: "flex flex-col gap-0.5 text-foreground",
+      },
+    },
+    defaultVariants: {
+      variant: "default",
+    },
+  },
+)
+
 function DropdownMenuLabel({
   className,
   inset,
+  variant = "default",
   ...props
-}: MenuPrimitive.GroupLabel.Props & {
-  inset?: boolean
-}) {
+}: MenuPrimitive.GroupLabel.Props &
+  VariantProps<typeof dropdownMenuLabelVariants> & {
+    inset?: boolean
+  }) {
   return (
     <MenuPrimitive.GroupLabel
       data-slot="dropdown-menu-label"
       data-inset={inset}
-      className={cn(
-        "px-1.5 py-1 text-body-xs font-medium text-muted-foreground data-inset:pl-7",
-        className,
-      )}
+      className={cn(dropdownMenuLabelVariants({ variant }), className)}
       {...props}
     />
   )
 }
 
+const dropdownMenuItemVariants = cva(
+  "group/dropdown-menu-item relative flex cursor-default items-center rounded-lg px-1.5 text-body-xs outline-hidden select-none focus:bg-accent focus:text-accent-foreground focus-visible:focus-fill data-inset:pl-7 data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-status-danger-bg data-[variant=destructive]:focus:text-status-danger-fg data-[variant=destructive]:focus-visible:focus-fill data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-[variant=destructive]:*:[svg]:text-destructive",
+  {
+    variants: {
+      size: {
+        default: "gap-1.5 py-1",
+        comfortable: "gap-2 py-1.5",
+      },
+    },
+    defaultVariants: {
+      size: "default",
+    },
+  },
+)
+
 function DropdownMenuItem({
   className,
   inset,
   variant = "default",
+  size = "default",
   ...props
-}: MenuPrimitive.Item.Props & {
-  inset?: boolean
-  variant?: "default" | "destructive"
-}) {
+}: MenuPrimitive.Item.Props &
+  VariantProps<typeof dropdownMenuItemVariants> & {
+    inset?: boolean
+    variant?: "default" | "destructive"
+  }) {
   return (
     <MenuPrimitive.Item
       data-slot="dropdown-menu-item"
       data-inset={inset}
       data-variant={variant}
-      className={cn(
-        "group/dropdown-menu-item relative flex cursor-default items-center gap-1.5 rounded-lg px-1.5 py-1 text-body-xs outline-hidden select-none focus:bg-accent focus:text-accent-foreground focus-visible:focus-fill data-inset:pl-7 data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-status-danger-bg data-[variant=destructive]:focus:text-status-danger-fg data-[variant=destructive]:focus-visible:focus-fill data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-[variant=destructive]:*:[svg]:text-destructive",
-        className,
-      )}
+      className={cn(dropdownMenuItemVariants({ size }), className)}
       {...props}
     />
   )

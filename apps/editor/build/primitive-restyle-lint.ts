@@ -32,11 +32,11 @@ export const primitiveRestyleRules: Linter.Config[] = [
               deny: [],
             },
             {
-              // Unstyled Base UI disclosure containers (`src/components/ui/collapsible.tsx`
-              // adds no classes of its own; ADR-010 token rules still apply).
+              // Disclosure containers (`src/components/ui/collapsible.tsx`) carry no
+              // layout or spacing of their own; visual variants (`details`) stay owned
+              // by the primitive, so callers may pass layout and spacing only.
               pattern: "^Collapsible(?:Content)?$",
-              allow: ["*"],
-              deny: [],
+              allow: ["layout", "spacing"],
             },
           ],
         },

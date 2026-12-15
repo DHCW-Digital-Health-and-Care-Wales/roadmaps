@@ -10,7 +10,12 @@ import {
 import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group"
 import {
   Tooltip,
   TooltipContent,
@@ -243,24 +248,27 @@ export function QuickAdd({
       >
         <div className={cn("flex flex-col gap-1.5", !cards && "md:flex-1")}>
           {tooLong && <FieldError id={errorId}>{tooLongMessage}</FieldError>}
-          <Input
-            ref={fieldRef}
-            value={title}
-            aria-label={t("roadmaps.items.quickAdd.field", {
-              placement: placementName,
-            })}
-            aria-invalid={tooLong || undefined}
-            aria-describedby={tooLong ? errorId : undefined}
-            autoComplete="off"
-            enterKeyHint="enter"
-            endAdornment={
+          <InputGroup>
+            <InputGroupInput
+              ref={fieldRef}
+              value={title}
+              aria-label={t("roadmaps.items.quickAdd.field", {
+                placement: placementName,
+              })}
+              aria-invalid={tooLong || undefined}
+              aria-describedby={tooLong ? errorId : undefined}
+              autoComplete="off"
+              enterKeyHint="enter"
+              onChange={(event) => {
+                setTitle(event.target.value)
+              }}
+            />
+            <InputGroupAddon align="inline-end">
               <Tooltip>
                 <TooltipTrigger
                   render={
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
+                    <InputGroupButton
+                      tone="muted"
                       aria-label={t("roadmaps.items.quickAdd.more")}
                       onClick={expand}
                     />
@@ -272,11 +280,8 @@ export function QuickAdd({
                   {t("roadmaps.items.quickAdd.more")}
                 </TooltipContent>
               </Tooltip>
-            }
-            onChange={(event) => {
-              setTitle(event.target.value)
-            }}
-          />
+            </InputGroupAddon>
+          </InputGroup>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button type="submit">{t("roadmaps.items.quickAdd.add")}</Button>

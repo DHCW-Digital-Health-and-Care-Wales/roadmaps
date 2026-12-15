@@ -32,6 +32,11 @@ function searchBox(page: Page): Locator {
   return navigation(page).getByRole("searchbox", { name: COPY.search })
 }
 
+/** The search input's bordered container, whose outer edge aligns with the row's button. */
+function searchGroup(page: Page): Locator {
+  return navigation(page).locator("[data-slot=input-group]")
+}
+
 /** The navigation's list, which scrolls under its top row. */
 function navigationList(page: Page): Locator {
   return navigation(page).locator("[data-slot=navigation-list]")
@@ -75,7 +80,7 @@ test.describe("on a desktop", () => {
     await expect(searchBox(page)).toBeInViewport()
     await expect(fold).toBeInViewport()
     // On one row, the fold button to the search's right.
-    const [search, button] = await boxesOf(searchBox(page), fold)
+    const [search, button] = await boxesOf(searchGroup(page), fold)
     expect(button.x).toBeGreaterThan(search.right)
     expect(Math.abs(button.y - search.y)).toBeLessThan(1)
   })
@@ -124,7 +129,7 @@ test.describe("on a phone", () => {
 
     const close = drawer.getByRole("button", { name: "Close menu" })
     await expect(close).toBeFocused()
-    const [search, button] = await boxesOf(searchBox(page), close)
+    const [search, button] = await boxesOf(searchGroup(page), close)
     expect(Math.abs(button.y - search.y)).toBeLessThan(1)
 
     await searchBox(page).fill("care")

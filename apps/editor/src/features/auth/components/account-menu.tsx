@@ -185,22 +185,18 @@ function PersonLabel({ session }: { session: ApiSession }) {
   return (
     <>
       <DropdownMenuGroup>
-        <DropdownMenuLabel>
-          <div className="flex flex-col gap-0.5">
-            <span className="text-body font-bold wrap-anywhere text-foreground">
-              {session.displayName}
-            </span>
-            {tenant && (
-              <>
-                <span className="text-foreground">
-                  {roleName(tenant.role, t)}
-                </span>
-                <span>
-                  <ContentText value={tenant.name} />
-                </span>
-              </>
-            )}
-          </div>
+        <DropdownMenuLabel variant="summary">
+          <span className="text-body font-bold wrap-anywhere">
+            {session.displayName}
+          </span>
+          {tenant && (
+            <>
+              <span>{roleName(tenant.role, t)}</span>
+              <span className="text-muted-foreground">
+                <ContentText value={tenant.name} />
+              </span>
+            </>
+          )}
         </DropdownMenuLabel>
       </DropdownMenuGroup>
       <DropdownMenuSeparator />

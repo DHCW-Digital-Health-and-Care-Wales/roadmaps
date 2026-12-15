@@ -25,6 +25,7 @@ import type { MemberProblem } from "../use-member-write"
 interface QuestionProps {
   title: ReactNode
   description: ReactNode
+  stackDescription?: boolean
   /** The destructive action's label. */
   confirm?: string
   busy?: boolean
@@ -41,6 +42,7 @@ interface QuestionProps {
 function Question({
   title,
   description,
+  stackDescription = false,
   confirm,
   busy = false,
   problem,
@@ -63,7 +65,11 @@ function Question({
       <AlertDialogContent initialFocus={cancelRef} finalFocus={finalFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle className="wrap-anywhere">{title}</AlertDialogTitle>
-          <AlertDialogDescription>{description}</AlertDialogDescription>
+          <AlertDialogDescription
+            layout={stackDescription ? "stack" : "default"}
+          >
+            {description}
+          </AlertDialogDescription>
         </AlertDialogHeader>
         {problem && (
           <Alert variant="destructive">
@@ -135,8 +141,9 @@ export function RemoveMemberQuestion({
           components={components}
         />
       }
+      stackDescription
       description={
-        <span className="flex flex-col gap-2">
+        <>
           <span>
             <Trans
               i18nKey={
@@ -150,7 +157,7 @@ export function RemoveMemberQuestion({
           {self && changed > 0 && (
             <span>{t("members.remove.discards", { count: changed })}</span>
           )}
-        </span>
+        </>
       }
       confirm={t(self ? "members.remove.confirmSelf" : "members.manage.remove")}
       problem={problemText(problem, "members.remove.failed", t)}

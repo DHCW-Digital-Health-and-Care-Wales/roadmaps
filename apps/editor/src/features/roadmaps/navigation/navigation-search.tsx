@@ -4,7 +4,12 @@ import { useTranslation } from "react-i18next"
 
 import type { NavigationForm } from "@/components/layout/app-shell"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group"
 
 import { useNavigationSearch } from "./navigation-search-context"
 
@@ -50,42 +55,47 @@ export function NavigationSearchBox({
     inputRef.current?.focus()
   }
   return (
-    <Input
-      ref={(element) => {
-        inputRef.current = element
-        if (element && search.takeFocusRequest("search")) element.focus()
-      }}
-      type="search"
-      size="compact"
-      autoComplete="off"
-      spellCheck={false}
-      aria-label={t("roadmaps.navigation.search.label")}
-      placeholder={t("roadmaps.navigation.search.placeholder")}
-      value={search.query}
+    <InputGroup
       // As tall as the buttons beside it, its icon and clear button centred in it.
+      size="compact"
       className="flex-1"
-      startAdornment={<SearchIcon aria-hidden="true" />}
-      endAdornment={
-        search.query !== "" ? (
-          <Button variant="ghost" size="icon-sm" onClick={clear}>
+    >
+      <InputGroupAddon align="inline-start">
+        <SearchIcon aria-hidden="true" />
+      </InputGroupAddon>
+      <InputGroupInput
+        ref={(element) => {
+          inputRef.current = element
+          if (element && search.takeFocusRequest("search")) element.focus()
+        }}
+        type="search"
+        autoComplete="off"
+        spellCheck={false}
+        aria-label={t("roadmaps.navigation.search.label")}
+        placeholder={t("roadmaps.navigation.search.placeholder")}
+        value={search.query}
+        onChange={(event) => {
+          search.type(event.currentTarget.value)
+        }}
+        onKeyDown={(event) => {
+          // With text, Escape empties the search; in an empty one it goes on, closing the
+          // drawer (S10).
+          if (event.key !== "Escape" || search.query === "") return
+          event.preventDefault()
+          event.stopPropagation()
+          clear()
+        }}
+      />
+      {search.query !== "" && (
+        <InputGroupAddon align="inline-end">
+          <InputGroupButton onClick={clear}>
             <XIcon aria-hidden="true" />
             <span className="sr-only">
               {t("roadmaps.navigation.search.clear")}
             </span>
-          </Button>
-        ) : undefined
-      }
-      onChange={(event) => {
-        search.type(event.currentTarget.value)
-      }}
-      onKeyDown={(event) => {
-        // With text, Escape empties the search; in an empty one it goes on, closing the
-        // drawer (S10).
-        if (event.key !== "Escape" || search.query === "") return
-        event.preventDefault()
-        event.stopPropagation()
-        clear()
-      }}
-    />
+          </InputGroupButton>
+        </InputGroupAddon>
+      )}
+    </InputGroup>
   )
 }

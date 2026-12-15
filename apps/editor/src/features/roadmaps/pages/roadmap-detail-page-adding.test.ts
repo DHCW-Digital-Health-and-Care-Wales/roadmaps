@@ -498,6 +498,44 @@ describe("“Add and start another” (STY-046 S4)", () => {
     expect(main().getByText("1 unpublished change")).toBeVisible()
   })
 
+  it("keeps focus on Description when organisations refetch after “Add and start another”", async () => {
+    const { user, repository, queryClient } = await renderPage()
+    await openAddItemDialog(user)
+
+    await fillAndAddItem(user, CLINIC, "Next", { another: true })
+
+    const form = addItemDialog()
+    const title = form.getByRole("textbox", { name: "Title" })
+    await waitFor(() => {
+      expect(title).toHaveFocus()
+    })
+
+    const description = form.getByRole("textbox", { name: "Description" })
+    await user.click(description)
+    expect(description).toHaveFocus()
+
+    const currentOrganisations = await repository.listOrganisations()
+    vi.spyOn(repository, "listOrganisations").mockResolvedValue([
+      ...currentOrganisations,
+      {
+        id: "org-refetched",
+        code: "REF",
+        shortName: "Refetched Health Board",
+        name: { en: "Refetched Health Board", cy: "" },
+        national: false,
+      },
+    ])
+
+    await queryClient.refetchQueries()
+    flushSync()
+
+    expect(description).toHaveFocus()
+    await user.click(form.getByRole("button", { name: "Add organisations" }))
+    expect(
+      form.getByRole("checkbox", { name: /^Refetched Health Board/ }),
+    ).toBeVisible()
+  })
+
   it("shows only when adding, never when editing", async () => {
     const { user } = await renderPage()
     await addItem(user, CLINIC, "Next")

@@ -83,3 +83,79 @@ test("browser Back and Forward keep pending edits across pages", async ({
     main.getByRole("heading", { level: 1, name: "Your roadmaps" }),
   ).toBeVisible()
 })
+
+test("external hash edits to a matched route preserve Back and Forward history", async ({
+  page,
+}) => {
+  await page.goto("./#/")
+  await connect(page)
+  const main = page.getByRole("main")
+  await expect(
+    main.getByRole("heading", { level: 1, name: "Your roadmaps" }),
+  ).toBeVisible()
+
+  await page.evaluate(() => {
+    window.location.hash = "#/families"
+  })
+  await expect(page).toHaveURL(/#\/families$/)
+  await expect(
+    main.getByRole("heading", {
+      level: 1,
+      name: "Families, categories and organisations",
+    }),
+  ).toBeVisible()
+
+  await page.goBack()
+  await expect(page).toHaveURL(/#\/$/)
+  await expect(
+    main.getByRole("heading", { level: 1, name: "Your roadmaps" }),
+  ).toBeVisible()
+
+  await page.goForward()
+  await expect(page).toHaveURL(/#\/families$/)
+  await expect(
+    main.getByRole("heading", {
+      level: 1,
+      name: "Families, categories and organisations",
+    }),
+  ).toBeVisible()
+})
+
+test("external hash edits to an unmatched route render 404 without losing connection or pending edits", async ({
+  page,
+}) => {
+  await page.goto("./#/roadmaps/producta")
+  await connect(page)
+  const main = page.getByRole("main")
+  const form = await openEditItemDialog(page, "Minimal card")
+  await form
+    .getByRole("textbox", { name: "Title" })
+    .fill("Minimal card, kept across 404")
+  await form.getByRole("button", { name: "Done" }).click()
+  await expect(form).toBeHidden()
+  await expect(main.getByText("1 unpublished change")).toBeVisible()
+
+  await page.evaluate(() => {
+    window.location.hash = "#/does-not-exist/extra"
+  })
+  await expect(page).toHaveURL(/#\/does-not-exist\/extra$/)
+  await expect(
+    main.getByRole("heading", { level: 1, name: "Page not found" }),
+  ).toBeVisible()
+
+  await page.goBack()
+  await expect(page).toHaveURL(/#\/roadmaps\/producta$/)
+  await expect(
+    main.getByRole("heading", {
+      level: 3,
+      name: "Minimal card, kept across 404",
+    }),
+  ).toBeVisible()
+  await expect(main.getByText("1 unpublished change")).toBeVisible()
+
+  await page.goForward()
+  await expect(page).toHaveURL(/#\/does-not-exist\/extra$/)
+  await expect(
+    main.getByRole("heading", { level: 1, name: "Page not found" }),
+  ).toBeVisible()
+})

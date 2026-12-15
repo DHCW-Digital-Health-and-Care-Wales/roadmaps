@@ -226,7 +226,7 @@ describe("Dialog dismissal, focus return and completion callbacks", () => {
   })
 })
 
-describe("Dialog opening focus tabbable detection (firstTabbableIn)", () => {
+describe("Dialog opening focus tabbable detection", () => {
   it("focuses the checked radio in a radio group instead of the first unchecked radio", async () => {
     render(DialogTestHarness, { mode: "focus-radio-checked" })
 

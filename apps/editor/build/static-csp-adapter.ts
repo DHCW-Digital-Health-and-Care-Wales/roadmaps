@@ -25,6 +25,15 @@ function isAsciiWhitespace(ch: string | undefined): boolean {
   return ch === " " || ch === "\t" || ch === "\n" || ch === "\r" || ch === "\f"
 }
 
+/**
+ * Lowercases ASCII letters only so every UTF-16 offset in the returned string matches
+ * `input` 1:1 (unlike `String.prototype.toLowerCase()`, which expands characters such as
+ * U+0130 `İ` to two code units and shifts subsequent tag indices).
+ */
+function asciiLower(input: string): string {
+  return input.replace(/[A-Z]/g, (ch) => ch.toLowerCase())
+}
+
 function isTagNameDelimiter(ch: string | undefined): boolean {
   return ch === ">" || ch === "/" || isAsciiWhitespace(ch)
 }
@@ -66,7 +75,7 @@ function hasSrcAttribute(attrs: string): boolean {
     ) {
       i += 1
     }
-    const name = attrs.slice(nameStart, i).toLowerCase()
+    const name = asciiLower(attrs.slice(nameStart, i))
 
     while (i < attrs.length && isAsciiWhitespace(attrs[i])) {
       i += 1
@@ -140,7 +149,7 @@ function scanElements(
   tagName: "script" | "style",
 ): ScannedElement[] {
   const elements: ScannedElement[] = []
-  const lower = html.toLowerCase()
+  const lower = asciiLower(html)
   const openNeedle = `<${tagName}`
   const closeNeedle = `</${tagName}`
 

@@ -55,7 +55,7 @@
   function handleOpenAutoFocus(event: Event) {
     onOpenAutoFocus?.(event)
     if (event.defaultPrevented) return
-    applyOpenAutoFocus(event, initialFocus, () => ref)
+    applyOpenAutoFocus(event, initialFocus)
   }
 
   function handleCloseAutoFocus(event: Event) {

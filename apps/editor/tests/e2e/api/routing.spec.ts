@@ -173,6 +173,93 @@ test("first-load and in-app hash changes to /invitations/accept strip the token 
   ).toBeVisible()
 })
 
+test("external hash edits support Back/Forward, unmatched 404s, and clearing held invitation tokens on Back", async ({
+  page,
+  api,
+}) => {
+  api.signIn()
+  api.invite()
+
+  await page.goto("./#/dhcw/")
+  const main = page.getByRole("main")
+  await expect(
+    main.getByRole("heading", { level: 1, name: "Roadmaps" }),
+  ).toBeVisible()
+
+  // Matched external hash edit -> Back -> Forward.
+  await page.evaluate(() => {
+    window.location.hash = "#/dhcw/families"
+  })
+  await expect(page).toHaveURL(/#\/dhcw\/families$/)
+  await expect(
+    main.getByRole("heading", {
+      level: 1,
+      name: "Families, categories and organisations",
+    }),
+  ).toBeVisible()
+
+  await page.goBack()
+  await expect(page).toHaveURL(/#\/dhcw\/?$/)
+  await expect(
+    main.getByRole("heading", { level: 1, name: "Roadmaps" }),
+  ).toBeVisible()
+
+  await page.goForward()
+  await expect(page).toHaveURL(/#\/dhcw\/families$/)
+  await expect(
+    main.getByRole("heading", {
+      level: 1,
+      name: "Families, categories and organisations",
+    }),
+  ).toBeVisible()
+
+  // Unmatched external hash edit renders 404 and Back returns cleanly.
+  await page.evaluate(() => {
+    window.location.hash = "#/does-not-exist/extra"
+  })
+  await expect(page).toHaveURL(/#\/does-not-exist\/extra$/)
+  await expect(
+    main.getByRole("heading", { level: 1, name: "Page not found" }),
+  ).toBeVisible()
+
+  await page.goBack()
+  await expect(page).toHaveURL(/#\/dhcw\/families$/)
+  await expect(
+    main.getByRole("heading", {
+      level: 1,
+      name: "Families, categories and organisations",
+    }),
+  ).toBeVisible()
+
+  // External invitation hash edit -> Back leaves invitation page & clears held token.
+  await page.evaluate((token) => {
+    window.location.hash = `#/invitations/accept?token=${token}`
+  }, INVITATION_TOKEN)
+  await expect(
+    main.getByRole("heading", { level: 1, name: "You've been invited" }),
+  ).toBeVisible()
+  await expect(page).toHaveURL(/#\/invitations\/accept$/)
+  expect(page.url()).not.toContain(INVITATION_TOKEN)
+
+  await page.goBack()
+  await expect(page).toHaveURL(/#\/dhcw\/families$/)
+  await expect(
+    main.getByRole("heading", {
+      level: 1,
+      name: "Families, categories and organisations",
+    }),
+  ).toBeVisible()
+
+  await page.goForward()
+  await expect(page).toHaveURL(/#\/invitations\/accept$/)
+  await expect(
+    main.getByRole("heading", {
+      level: 1,
+      name: "Open your invitation link again",
+    }),
+  ).toBeVisible()
+})
+
 test("losing membership in the open organisation leaves it, discards pending edits and alerts", async ({
   page,
   api,

@@ -12,6 +12,7 @@ import {
   setOrgFilter,
 } from "../lib/router.svelte"
 import { NO_ORG_FILTER, type Organisation } from "../lib/types"
+import { page } from "$app/state"
 import { gotoCalls } from "./kit-mocks.svelte"
 import LanguageProbe from "./language-probe.svelte"
 import { renderWithLanguage, resetTestNavigation } from "./render-with-language"
@@ -65,6 +66,8 @@ describe("router.svelte", () => {
     ])
     expect(window.location.search).toBe("?org=cavuhb&all=no")
     expect(window.location.hash).toBe("#roadmap")
+    expect(page.url.search).toBe("")
+    expect(page.shallow?.url.search).toBe("?org=cavuhb&all=no")
 
     // Clearing the filter restores an unfiltered URL.
     await setOrgFilter(NO_ORG_FILTER)

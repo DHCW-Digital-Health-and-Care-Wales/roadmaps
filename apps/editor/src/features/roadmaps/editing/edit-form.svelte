@@ -154,8 +154,9 @@
     controls[name] = control ?? undefined
   }
 
+  const firstField = $derived(fields[0]?.name)
+
   $effect(() => {
-    const firstField = fields[0]?.name
     if (takesFocus && firstField !== undefined) {
       controls[firstField]?.focus()
     }

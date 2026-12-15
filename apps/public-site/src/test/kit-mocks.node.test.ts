@@ -32,15 +32,21 @@ describe("public-site $app/* Vitest mocks (node)", () => {
 
     setTestUrl("http://localhost/product-roadmaps/cy/")
     expect(page.url.pathname).toBe("/product-roadmaps/cy/")
+    expect(page.shallow).toBeNull()
 
     await goto("/product-roadmaps/en/?view=list", {
       replace: true,
       reset: false,
       shallow: true,
     })
-    expect(page.url.pathname).toBe("/product-roadmaps/en/")
-    expect(page.url.searchParams.get("view")).toBe("list")
+    expect(page.url.pathname).toBe("/product-roadmaps/cy/")
+    expect(page.url.search).toBe("")
     expect(page.shallow?.url.pathname).toBe("/product-roadmaps/en/")
+    expect(page.shallow?.url.searchParams.get("view")).toBe("list")
     expect(gotoCalls).toHaveLength(1)
+
+    await goto("/product-roadmaps/en/privacy/")
+    expect(page.url.pathname).toBe("/product-roadmaps/en/privacy/")
+    expect(page.shallow).toBeNull()
   })
 })

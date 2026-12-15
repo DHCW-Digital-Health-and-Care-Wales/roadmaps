@@ -32,6 +32,10 @@ function toHashUrl(input: string | URL): SvelteURL {
 // `$app/paths` (hash router mode: `resolve()` returns `#/...`).
 export const asset = (file: string): string => `/${file.replace(/^\/+/, "")}`
 
+export function match(): Promise<null> {
+  return Promise.resolve(null)
+}
+
 export function resolve(
   route: string,
   params?: Record<string, string>,

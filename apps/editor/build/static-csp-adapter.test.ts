@@ -231,4 +231,27 @@ describe("staticCspAdapter", () => {
       staticCspAdapter({ dir }).adapt(makeFakeBuilder(html)),
     ).rejects.toThrow(/unclosed inline <script>/i)
   })
+
+  it("preserves UTF-16 offsets when HTML before the boot script contains characters whose toLowerCase expands (e.g. U+0130 İ)", async () => {
+    const dir = makeTempDir()
+    const html = sampleHtml(
+      `<script>${BOOT_BODY}</script>`,
+      "  <title>İstanbul</title>",
+    )
+
+    await staticCspAdapter({ dir }).adapt(makeFakeBuilder(html))
+
+    const writtenHtml = readFileSync(join(dir, "index.html"), "utf8")
+    const writtenScript = readFileSync(
+      join(dir, "assets", "immutable", "entry", `boot.${EXPECTED_HASH}.js`),
+      "utf8",
+    )
+
+    expect(writtenScript).toBe(EXPECTED_MODULE)
+    expect(writtenHtml).toContain("<title>İstanbul</title>")
+    expect(writtenHtml).toContain(
+      `<div id="root"><script type="module" src="/assets/immutable/entry/boot.${EXPECTED_HASH}.js"></script></div>`,
+    )
+    expect(writtenHtml).not.toContain("__sveltekit_abc123")
+  })
 })

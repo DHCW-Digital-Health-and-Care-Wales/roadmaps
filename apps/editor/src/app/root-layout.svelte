@@ -2,11 +2,13 @@
   import type { Snippet } from "svelte"
 
   import { beforeNavigate, goto, refreshAll } from "$app/navigation"
-  import { resolve } from "$app/paths"
+  import { match, resolve } from "$app/paths"
   import { page } from "$app/state"
+  import type { ResolvedPathname } from "$app/types"
   import HeaderOnlyShell from "@/components/layout/header-only-shell.svelte"
   import LanguageSwitcher from "@/components/layout/language-switcher.svelte"
   import { useFocusOnFrameChange } from "@/components/layout/main-focus.svelte.ts"
+  import NotFoundPage from "@/components/layout/not-found-page.svelte"
   import { sessionCheckFailed } from "@/domain/auth/auth-client"
   import AccountMenu from "@/features/auth/components/account-menu.svelte"
   import AuthNotice from "@/features/auth/components/auth-notice.svelte"
@@ -65,6 +67,7 @@
       auth.state.status === "initializing" &&
       page.status < 400,
   )
+  let unmatchedHash = $state(false)
 
   $effect(() =>
     runtime.subscribeRouteRefresh(() => {
@@ -115,19 +118,72 @@
   // SvelteKit 3's hash router calls `location.reload()` when a `popstate` arrives without
   // its history metadata (URL-bar edits or external hash navigation). In this editor,
   // Sheets tokens and pending edits live in memory only (ADR-003), so intercept every
-  // non-metadata hash `popstate` and route through the SPA router (or scroll/focus an
-  // in-page anchor) instead of reloading the tab. Only active when SvelteKit's real
-  // client router booted (i.e. not under unit-test kit mocks).
+  // non-metadata hash `popstate` and route through the SPA router (or render `NotFoundPage`
+  // in-app for unmatched paths, or scroll/focus an in-page anchor) instead of reloading the
+  // tab. Only active when SvelteKit's real client router booted (i.e. not under unit-test
+  // kit mocks).
   $effect(() => {
     if (!hasSvelteKitHistoryState(window.history.state)) return
 
+    let pendingTarget: ResolvedPathname | null = null
+    let navSeq = 0
+
+    const navigateExternalHash = (target: ResolvedPathname) => {
+      const seq = ++navSeq
+      void match(target)
+        .then((matched) => {
+          if (seq !== navSeq) return
+          if (!matched) {
+            runtime.invitationToken.clear()
+            unmatchedHash = true
+            return
+          }
+          // The browser already pushed a `state: null` history entry for the external hash
+          // edit. Rewinding onto the previous SvelteKit entry (ignored by SvelteKit because
+          // its `historyIndex` equals `current_history_index`) and calling `goto(target)`
+          // replaces that entry with a real SvelteKit entry carrying fresh `historyIndex` /
+          // `navigationIndex` and `history_info`, so subsequent Back / Forward work.
+          if (window.history.length > 1) {
+            pendingTarget = target
+            window.history.back()
+            return
+          }
+          unmatchedHash = false
+          void goto(target, { replace: true }).catch(() => {
+            if (seq === navSeq) unmatchedHash = true
+          })
+        })
+        .catch(() => {
+          if (seq !== navSeq) return
+          runtime.invitationToken.clear()
+          unmatchedHash = true
+        })
+    }
+
     const handleHashPopState = (event: PopStateEvent) => {
-      if (hasSvelteKitHistoryState(event.state)) return
+      if (pendingTarget !== null) {
+        const target = pendingTarget
+        pendingTarget = null
+        event.stopImmediatePropagation()
+        unmatchedHash = false
+        const seq = navSeq
+        void goto(target).catch(() => {
+          if (seq === navSeq) unmatchedHash = true
+        })
+        return
+      }
+
+      if (hasSvelteKitHistoryState(event.state)) {
+        navSeq += 1
+        unmatchedHash = false
+        return
+      }
+
       event.stopImmediatePropagation()
 
       const hash = window.location.hash
       if (hash === "" || hash === "#") {
-        void goto(resolve("/"), { replace: true }).catch(() => undefined)
+        navigateExternalHash(resolve("/"))
         return
       }
 
@@ -140,14 +196,10 @@
           if (runtime.services.authClient.mode === "api") {
             runtime.invitationToken.hold(taken.token)
           }
-          void goto(resolveHashAddress(canonical), {
-            replace: true,
-          }).catch(() => undefined)
+          navigateExternalHash(resolveHashAddress(canonical))
           return
         }
-        void goto(resolveHashAddress(address), { replace: true }).catch(
-          () => undefined,
-        )
+        navigateExternalHash(resolveHashAddress(address))
         return
       }
 
@@ -157,12 +209,12 @@
         scrollAndFocusFragment(target)
         return
       }
-      void goto(resolveHashAddress(hash.slice(1)), {
-        replace: true,
-      }).catch(() => undefined)
+      navigateExternalHash(resolveHashAddress(hash.slice(1)))
     }
     window.addEventListener("popstate", handleHashPopState, { capture: true })
     return () => {
+      navSeq += 1
+      pendingTarget = null
       window.removeEventListener("popstate", handleHashPopState, {
         capture: true,
       })
@@ -174,6 +226,7 @@
   // or when navigating to an unmatched 404 route where SPA mode sets `willUnload: true`).
   beforeNavigate((navigation) => {
     if (navigation.type === "leave") return
+    unmatchedHash = false
     const toPath = navigation.to?.url
       ? parseHashRouteUrl(navigation.to.url).pathname
       : null
@@ -190,7 +243,9 @@
 {/snippet}
 
 {#snippet pageContent()}
-  {#if waitingForSession}
+  {#if unmatchedHash}
+    <NotFoundPage />
+  {:else if waitingForSession}
     {#if currentPathname === "/auth/callback"}
       <SigningInPage />
     {:else}

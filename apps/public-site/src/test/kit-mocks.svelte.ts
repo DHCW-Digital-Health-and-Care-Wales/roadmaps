@@ -1,5 +1,4 @@
-import { onDestroy } from "svelte"
-import { SvelteSet, SvelteURL } from "svelte/reactivity"
+import { SvelteURL } from "svelte/reactivity"
 
 const BASE = "/product-roadmaps"
 const DEFAULT_URL = `http://localhost${BASE}/en/`
@@ -8,12 +7,6 @@ interface GotoOptions {
   replace?: boolean
   shallow?: boolean
   reset?: boolean
-}
-
-interface MockNavigation {
-  readonly type: "goto" | "popstate"
-  readonly from: { readonly url: URL } | null
-  readonly to: { readonly url: URL } | null
 }
 
 // `$app/env`
@@ -45,34 +38,6 @@ export const gotoCalls: {
   readonly options: GotoOptions | undefined
 }[] = []
 
-const hooks = {
-  before: new SvelteSet<(nav: MockNavigation & { cancel(): void }) => void>(),
-  on: new SvelteSet<(nav: MockNavigation) => void>(),
-  after: new SvelteSet<(nav: MockNavigation) => void>(),
-}
-
-const makeHook =
-  <T>(set: SvelteSet<T>) =>
-  (callback: T): void => {
-    set.add(callback)
-    const remove = () => {
-      set.delete(callback)
-    }
-    try {
-      onDestroy(remove)
-    } catch {
-      try {
-        $effect(() => remove)
-      } catch {
-        // Outside component or effect; cleared by `resetKitMocks()`.
-      }
-    }
-  }
-
-export const beforeNavigate = makeHook(hooks.before)
-export const onNavigate = makeHook(hooks.on)
-export const afterNavigate = makeHook(hooks.after)
-
 const toUrl = (url: string | URL, base: string | URL) =>
   url instanceof URL ? new SvelteURL(url.href) : new SvelteURL(url, base)
 
@@ -81,8 +46,12 @@ function applyUrl(
   shallow = false,
   history?: "push" | "replace",
 ): void {
-  page.url = nextUrl
-  page.shallow = shallow ? { url: nextUrl } : null
+  if (shallow) {
+    page.shallow = { url: nextUrl }
+  } else {
+    page.url = nextUrl
+    page.shallow = null
+  }
   if (!history || typeof window === "undefined") return
   const relative = `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`
   if (history === "replace") window.history.replaceState(null, "", relative)
@@ -90,26 +59,12 @@ function applyUrl(
 }
 
 export function goto(url: string | URL, opts?: GotoOptions): Promise<void> {
-  const nextUrl = toUrl(url, page.url)
-  const nav: MockNavigation = {
-    type: "goto",
-    from: { url: new SvelteURL(page.url.href) },
-    to: { url: nextUrl },
-  }
-  const guard = { cancelled: false }
-  const cancel = () => {
-    guard.cancelled = true
-  }
-  for (const cb of [...hooks.before]) cb({ ...nav, cancel })
-  if (guard.cancelled) return Promise.resolve()
-
-  for (const cb of [...hooks.on]) cb(nav)
+  const nextUrl = toUrl(url, page.shallow?.url ?? page.url)
   gotoCalls.push({
     url: typeof url === "string" ? url : url.href,
     options: opts,
   })
   applyUrl(nextUrl, opts?.shallow ?? false, opts?.replace ? "replace" : "push")
-  for (const cb of [...hooks.after]) cb(nav)
   return Promise.resolve()
 }
 
@@ -121,15 +76,10 @@ export const setTestUrl = (url: string | URL): void => {
 export function resetKitMocks(initialUrl = DEFAULT_URL): void {
   setTestUrl(initialUrl)
   gotoCalls.length = 0
-  for (const set of Object.values(hooks)) set.clear()
 }
 
 if (typeof window !== "undefined") {
   window.addEventListener("popstate", () => {
-    const from = { url: new SvelteURL(page.url.href) }
-    const nextUrl = new SvelteURL(window.location.href)
-    applyUrl(nextUrl)
-    const nav: MockNavigation = { type: "popstate", from, to: { url: nextUrl } }
-    for (const cb of [...hooks.after]) cb(nav)
+    applyUrl(new SvelteURL(window.location.href))
   })
 }

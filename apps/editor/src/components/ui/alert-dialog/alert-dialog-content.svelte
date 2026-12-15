@@ -1,4 +1,9 @@
 <script lang="ts">
+  // Overrides `bits-ui`'s `AlertDialogPrimitive.Content` default opening-focus policy
+  // (which focuses the outer `[role="alertdialog"]` container) so an alert dialog without
+  // an explicit `initialFocus` moves focus to its first enabled visible control, matching
+  // `DialogContent` / `SheetContent` and falling back to the container only when none
+  // exists (ADR-010).
   import { AlertDialog as AlertDialogPrimitive } from "bits-ui"
 
   import { cn } from "@/lib/utils"
@@ -35,10 +40,53 @@
     ...restProps
   }: AlertDialogContentProps = $props()
 
+  const TABBABLE_SELECTOR =
+    'button:not(:disabled), [href], input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
+
+  function isVisibleControl(element: HTMLElement, root: HTMLElement): boolean {
+    if (
+      element.tabIndex < 0 ||
+      element.matches(":disabled") ||
+      element.closest("[inert]") !== null
+    ) {
+      return false
+    }
+    let node: HTMLElement | null = element
+    while (node) {
+      if (node.hidden || getComputedStyle(node).display === "none") {
+        return false
+      }
+      if (node === root) break
+      node = node.parentElement
+    }
+    return true
+  }
+
+  function findFirstTabbable(root: HTMLElement): HTMLElement | null {
+    for (const candidate of root.querySelectorAll<HTMLElement>(
+      TABBABLE_SELECTOR,
+    )) {
+      if (isVisibleControl(candidate, root)) {
+        return candidate
+      }
+    }
+    return null
+  }
+
+  function applyDefaultOpenFocus(event: Event) {
+    if (event.defaultPrevented) return
+    event.preventDefault()
+    const target = ref ? (findFirstTabbable(ref) ?? ref) : null
+    if (target?.isConnected) {
+      target.focus({ preventScroll: true })
+    }
+  }
+
   function handleOpenAutoFocus(event: Event) {
     onOpenAutoFocus?.(event)
     if (event.defaultPrevented) return
     applyOpenAutoFocus(event, initialFocus)
+    applyDefaultOpenFocus(event)
   }
 
   function handleCloseAutoFocus(event: Event) {

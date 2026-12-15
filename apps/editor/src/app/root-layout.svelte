@@ -82,13 +82,45 @@
     return resolveHashPath(pathname, search)
   }
 
-  function hasSvelteKitHistoryState(state: unknown): boolean {
-    return (
-      typeof state === "object" &&
-      state !== null &&
-      "sveltekit:metadata" in state
-    )
+  const EXTERNAL_BRIDGE_KEY = "roadmaps:externalHashBridge"
+
+  function getKitHistoryIndex(state: unknown): number | null {
+    if (typeof state !== "object" || state === null) return null
+    if (!("sveltekit:metadata" in state)) return null
+    const metadata = (state as { "sveltekit:metadata"?: unknown })[
+      "sveltekit:metadata"
+    ]
+    if (typeof metadata !== "object" || metadata === null) return null
+    if (!("historyIndex" in metadata)) return null
+    const index = (metadata as { historyIndex?: unknown }).historyIndex
+    return typeof index === "number" ? index : null
   }
+
+  function getExternalBridgeIndex(state: unknown): number | null {
+    if (typeof state !== "object" || state === null) return null
+    if (!(EXTERNAL_BRIDGE_KEY in state)) return null
+    const index = (state as Record<string, unknown>)[EXTERNAL_BRIDGE_KEY]
+    return typeof index === "number" ? index : null
+  }
+
+  let lastKitIndex = 0
+
+  function syncKitHistoryIndex(state: unknown = window.history.state): void {
+    const index = getKitHistoryIndex(state)
+    if (index !== null) {
+      lastKitIndex = index
+    }
+  }
+
+  $effect(() => {
+    // Sync SvelteKit's latest `historyIndex` after full and shallow navigations without
+    // importing `afterNavigate` (which the jsdom kit mock does not stub): SvelteKit writes
+    // the new `sveltekit:metadata` to `window.history.state` before updating `page`.
+    const tracked: readonly unknown[] = [page.url, page.state]
+    if (tracked.length > 0) {
+      syncKitHistoryIndex()
+    }
+  })
 
   function safeDecodeFragment(raw: string): string {
     try {
@@ -120,13 +152,21 @@
   // Sheets tokens and pending edits live in memory only (ADR-003), so intercept every
   // non-metadata hash `popstate` and route through the SPA router (or render `NotFoundPage`
   // in-app for unmatched paths, or scroll/focus an in-page anchor) instead of reloading the
-  // tab. Only active when SvelteKit's real client router booted (i.e. not under unit-test
-  // kit mocks).
+  // tab. Matched external hash routes stamp the browser-pushed entry as a zero-rewind
+  // bridge instead of calling `history.back()`, so `window.location.hash` never rewinds
+  // transiently (which would race an immediate `reload()`), while Back and Forward hop over
+  // the bridge onto the surrounding SvelteKit entries. Only active when SvelteKit's real
+  // client router booted (i.e. not under unit-test kit mocks).
   $effect(() => {
-    if (!hasSvelteKitHistoryState(window.history.state)) return
+    const initialKitIndex = getKitHistoryIndex(window.history.state)
+    if (initialKitIndex === null) return
+    lastKitIndex = initialKitIndex
 
-    let pendingTarget: ResolvedPathname | null = null
     let navSeq = 0
+
+    const isCurrentRouteUrl = (target: ResolvedPathname): boolean =>
+      parseHashRouteUrl(new URL(target, window.location.href)).href ===
+      parseHashRouteUrl(page.url).href
 
     const navigateExternalHash = (target: ResolvedPathname) => {
       const seq = ++navSeq
@@ -138,20 +178,34 @@
             unmatchedHash = true
             return
           }
-          // The browser already pushed a `state: null` history entry for the external hash
-          // edit. Rewinding onto the previous SvelteKit entry (ignored by SvelteKit because
-          // its `historyIndex` equals `current_history_index`) and calling `goto(target)`
-          // replaces that entry with a real SvelteKit entry carrying fresh `historyIndex` /
-          // `navigationIndex` and `history_info`, so subsequent Back / Forward work.
-          if (window.history.length > 1) {
-            pendingTarget = target
-            window.history.back()
+          if (!unmatchedHash && isCurrentRouteUrl(target)) {
+            void goto(target, { replace: true })
+              .then(() => {
+                syncKitHistoryIndex()
+              })
+              .catch(() => {
+                if (seq === navSeq) unmatchedHash = true
+              })
             return
           }
+          // Stamp the browser-pushed `state: null` entry as a bridge carrying the last
+          // SvelteKit `historyIndex`, then let `goto(target)` push its own real SvelteKit
+          // entry with `historyIndex + 1`. `window.location.hash` stays on `target`
+          // continuously with zero rewind, and later Back / Forward traversals skip the
+          // bridge in the direction of travel.
+          window.history.replaceState(
+            { [EXTERNAL_BRIDGE_KEY]: lastKitIndex },
+            "",
+            window.location.href,
+          )
           unmatchedHash = false
-          void goto(target, { replace: true }).catch(() => {
-            if (seq === navSeq) unmatchedHash = true
-          })
+          void goto(target)
+            .then(() => {
+              syncKitHistoryIndex()
+            })
+            .catch(() => {
+              if (seq === navSeq) unmatchedHash = true
+            })
         })
         .catch(() => {
           if (seq !== navSeq) return
@@ -161,21 +215,24 @@
     }
 
     const handleHashPopState = (event: PopStateEvent) => {
-      if (pendingTarget !== null) {
-        const target = pendingTarget
-        pendingTarget = null
-        event.stopImmediatePropagation()
+      const kitIndex = getKitHistoryIndex(event.state)
+      if (kitIndex !== null) {
+        lastKitIndex = kitIndex
+        navSeq += 1
         unmatchedHash = false
-        const seq = navSeq
-        void goto(target).catch(() => {
-          if (seq === navSeq) unmatchedHash = true
-        })
         return
       }
 
-      if (hasSvelteKitHistoryState(event.state)) {
+      const bridgeFromIndex = getExternalBridgeIndex(event.state)
+      if (bridgeFromIndex !== null) {
+        event.stopImmediatePropagation()
         navSeq += 1
-        unmatchedHash = false
+        if (lastKitIndex > bridgeFromIndex) {
+          lastKitIndex = bridgeFromIndex
+          window.history.back()
+        } else {
+          window.history.forward()
+        }
         return
       }
 
@@ -214,7 +271,6 @@
     window.addEventListener("popstate", handleHashPopState, { capture: true })
     return () => {
       navSeq += 1
-      pendingTarget = null
       window.removeEventListener("popstate", handleHashPopState, {
         capture: true,
       })

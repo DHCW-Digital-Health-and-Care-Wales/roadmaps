@@ -5,10 +5,31 @@ import { describe, expect, it, vi } from "vitest"
 import AlertDialogTestHarness from "./alert-dialog-test-harness.svelte"
 
 describe("AlertDialogContent (STY-068 S8)", () => {
-  it("has no close button: it is left by its own answers", () => {
+  it("has no close button: it is left by its own answers", async () => {
     render(AlertDialogTestHarness, { mode: "empty" })
 
     expect(screen.queryByRole("button")).not.toBeInTheDocument()
+    const dialog = screen.getByRole("alertdialog")
+    await waitFor(() => {
+      expect(dialog).toHaveFocus()
+    })
+  })
+
+  it("focuses its first enabled visible button on open when initialFocus is omitted", async () => {
+    render(AlertDialogTestHarness, { mode: "default-focus" })
+
+    await userEvent.click(screen.getByRole("button", { name: "Ask" }))
+
+    const dialog = await screen.findByRole("alertdialog", {
+      name: "Discard changes?",
+    })
+    const discard = within(dialog).getByRole("button", {
+      name: "Discard all changes",
+    })
+    await waitFor(() => {
+      expect(discard).toHaveFocus()
+    })
+    expect(dialog).not.toHaveFocus()
   })
 
   it("supports initialFocus, block AlertDialogDescription, AlertDialogCancel and finalFocus", async () => {

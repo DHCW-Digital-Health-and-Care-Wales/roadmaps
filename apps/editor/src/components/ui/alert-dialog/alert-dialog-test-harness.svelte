@@ -16,7 +16,7 @@
     onOpenChange,
     onOpenChangeComplete,
   }: {
-    mode: "empty" | "full"
+    mode: "empty" | "full" | "default-focus"
     vetoClose?: boolean
     onOpenChange?: (open: boolean) => void
     onOpenChangeComplete?: (open: boolean) => void
@@ -31,6 +31,37 @@
   <AlertDialog open>
     <AlertDialogContent>
       <AlertDialogTitle>Question?</AlertDialogTitle>
+    </AlertDialogContent>
+  </AlertDialog>
+{:else if mode === "default-focus"}
+  <Button
+    bind:ref={openerEl}
+    onclick={() => {
+      open = true
+    }}
+  >
+    Ask
+  </Button>
+  <AlertDialog
+    {open}
+    onOpenChange={(next: boolean) => {
+      onOpenChange?.(next)
+      if (!next && !vetoClose) open = false
+    }}
+    {onOpenChangeComplete}
+  >
+    <AlertDialogContent finalFocus={openerEl}>
+      <AlertDialogHeader>
+        <AlertDialogTitle>Discard changes?</AlertDialogTitle>
+      </AlertDialogHeader>
+      <AlertDialogFooter>
+        <Button disabled>Unavailable</Button>
+        <div hidden>
+          <Button>Hidden</Button>
+        </div>
+        <Button variant="destructive">Discard all changes</Button>
+        <AlertDialogCancel>Cancel</AlertDialogCancel>
+      </AlertDialogFooter>
     </AlertDialogContent>
   </AlertDialog>
 {:else}

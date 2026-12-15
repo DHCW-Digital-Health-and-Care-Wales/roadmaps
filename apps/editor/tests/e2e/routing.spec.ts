@@ -121,6 +121,33 @@ test("external hash edits to a matched route preserve Back and Forward history",
   ).toBeVisible()
 })
 
+test("reloading immediately after an external hash goto stays on the destination route", async ({
+  page,
+}) => {
+  await page.goto("./#/")
+  const main = page.getByRole("main")
+  await expect(
+    main.getByRole("heading", { level: 1, name: "DHCW Roadmap Editor" }),
+  ).toBeVisible()
+
+  await page.goto("./#/families")
+  await page.reload()
+
+  await expect(page).toHaveURL(/#\/families$/)
+  await expect(
+    main.getByRole("heading", {
+      level: 1,
+      name: "Families, categories and organisations",
+    }),
+  ).toBeVisible()
+
+  await page.goBack()
+  await expect(page).toHaveURL(/#\/$/)
+  await expect(
+    main.getByRole("heading", { level: 1, name: "DHCW Roadmap Editor" }),
+  ).toBeVisible()
+})
+
 test("external hash edits to an unmatched route render 404 without losing connection or pending edits", async ({
   page,
 }) => {

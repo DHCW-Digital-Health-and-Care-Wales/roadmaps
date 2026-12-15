@@ -239,9 +239,9 @@ not published. Carys has three assignments, one not published.
 
 The three shared rows at 09:30 are National Data Resource, Electronic prescribing and
 Shared care record. Only the last has Carys's edits. The fourth row for Carys is
-NHS Wales App: private only, then shared only, then both on the November publication
-branch. The two label alternatives show that **same** branch. Rhys's private work
-does not affect any of these readers.
+NHS Wales App: private only, then shared only after the 09:35 save (card screen 3),
+then both on the November publication branch (card screen 2). Both screens show
+**Unpublished draft changes**. Rhys's private work does not affect any of these readers.
 
 In the independent local-edit example, start at 09:30. Carys changes the description
 of Clinic cancellation notices to “Tell patients straight away when a clinic cancels

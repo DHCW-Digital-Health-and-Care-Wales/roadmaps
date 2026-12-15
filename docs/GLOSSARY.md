@@ -392,6 +392,11 @@ The snapshot chosen for the public site to show once it reads from the API.
 An unpublished roadmap has no active publication.
 _Avoid_: Release, live version
 
+**Unpublished draft changes** _(API only)_:
+The shared draft is a different saved version from the one currently published,
+whether someone saved a newer draft or chose an earlier version to publish.
+_Avoid_: Not published (no version is public), private edits
+
 **Retired** _(API only)_:
 Of a roadmap or a list entry: taken out of use but kept, with its history and its name,
 and able to be reinstated. Nothing a roadmap shows is deleted.

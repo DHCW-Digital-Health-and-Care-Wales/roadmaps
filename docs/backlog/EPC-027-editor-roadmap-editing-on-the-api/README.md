@@ -6,9 +6,8 @@
   (`DEF-046`, `DEF-058`, `DEF-071` and standalone `DEF-044`).
   `STY-186`–`STY-189` and `DEF-056` need grilling. `STY-191`, `STY-192` and `STY-195`
   are placeholders.
-- **Progress**: 20 of 27 terminal. None is selectable. `STY-186`–`STY-188` have settled
-  UX prototypes and await remaining story grilling. `STY-189` has its card and
-  navigation layouts; the earlier-publication label and story grilling remain.
+- **Progress**: 20 of 27 terminal. None is selectable. `STY-186`–`STY-189` have settled
+  UX prototypes and await remaining story grilling.
 - **Binding ADRs**: ADR-002, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -49,9 +48,9 @@ stays working until
     **2B** and **F**. Remaining implementation questions are in
     [STY-188](STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md#open-questions)
   - [Finding private edits and unpublished drafts](../../analysis/draft-and-scratch-navigation-cues-ux-analysis.md#settled-design)
-    (Pass 3: **1C**, **2C** and the combined count in D3–D5; choose the label in Q3 of
+    (Pass 3 settled 2026-12-15 in `STY-189` D3–D6: **1C**, **2C**, the combined
+    count and one label for unpublished draft changes). Remaining wording questions are in
     [STY-189](STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md#open-questions)
-    before implementation).
 - Persistent follow-on `Placeholder`s
   [STY-191](STY-191-background-polling-and-live-co-lead-draft-update-awareness.md) (live
   polling),
@@ -133,7 +132,7 @@ _Post-parity `EPC-027` drafting, snapshots and publishing stories opened (2026-1
   view ("View published version" and older snapshots), choosing the latest or an earlier
   snapshot to publish (revert publication) or unpublish, and full-stack E2E.
 - **`STY-189` (list & sidebar cues; `Needs grilling`,
-  [Pass 3](../../analysis/draft-and-scratch-navigation-cues-ux-analysis.md))**:
+  [settled Pass 3 design](../../analysis/draft-and-scratch-navigation-cues-ux-analysis.md#settled-design))**:
   `RoadmapCard` and `RoadmapNavigation` distinguish private edits from unpublished
   shared changes across reloads in API mode. Navigation counts a roadmap with
   either or both once. Not published alone does not count.

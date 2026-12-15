@@ -43,8 +43,8 @@ working order, and grade and report findings as it sets.
   the key), `enabled` is tied to `connected`, `signal` is passed through to the
   repository, retries come only from `shouldRetryQuery` (retryable `AppError`s,
   at most 2; a per-query `retry` or a thrown non-`AppError` that gets retried
-  is a finding), `select` stability (React Compiler memoises plain functions
-  only when their captured values stay stable across renders) and what
+  is a finding), `select` stability (React Compiler keeps a plain function's
+  identity only while its captured values stay stable across renders) and what
   `data: null` means for "not found". On session end the auth-scoped queries
   are cancelled, then invalidated with `refetchType: "none"`; `QueryCache.onError` maps
   `unauthenticated` to `reportUnauthenticated()` once per query. Verify new

@@ -213,6 +213,7 @@ function RoadmapGroupLinks({
         <Button
           variant="navigation"
           size="sm"
+          wrap
           aria-expanded={!closed}
           aria-controls={closed ? undefined : listId}
           aria-label={
@@ -224,7 +225,7 @@ function RoadmapGroupLinks({
               : undefined
           }
           onClick={onToggle}
-          className="h-auto min-h-8 w-full justify-start gap-2 py-1 text-start font-bold whitespace-normal"
+          className="w-full justify-start text-start"
         >
           <span id={nameId} lang={name.lang} className="min-w-0 wrap-anywhere">
             {name.text}

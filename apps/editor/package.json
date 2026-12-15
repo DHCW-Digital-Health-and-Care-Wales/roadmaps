@@ -38,6 +38,7 @@
   "devDependencies": {
     "@axe-core/playwright": "catalog:",
     "@playwright/test": "catalog:",
+    "@shadcn/lint": "^0.2.5",
     "@tailwindcss/vite": "catalog:",
     "@tanstack/router-plugin": "^1.169.0",
     "@testing-library/dom": "^10.4.2",

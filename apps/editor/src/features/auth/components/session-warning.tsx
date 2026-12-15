@@ -1,10 +1,8 @@
-import { XIcon } from "lucide-react"
 import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import {
   AlertDialog,
-  AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
@@ -130,8 +128,12 @@ function SessionWarningContent({
   }
 
   return (
-    <AlertDialogContent initialFocus={stayRef} finalFocus={false}>
-      <AlertDialogHeader className="pr-8">
+    <AlertDialogContent
+      initialFocus={stayRef}
+      finalFocus={false}
+      closeLabel={t("common.close")}
+    >
+      <AlertDialogHeader>
         <AlertDialogTitle>{t("auth.sessionWarning.title")}</AlertDialogTitle>
         <AlertDialogDescription>
           {t(endsIn, { remaining: formatDuration(secondsLeft, t) })}{" "}
@@ -158,14 +160,6 @@ function SessionWarningContent({
           {t(kind === "sheets" ? "auth.disconnect" : "auth.api.signOut")}
         </Button>
       </AlertDialogFooter>
-      <AlertDialogCancel
-        variant="ghost"
-        size="icon-sm"
-        className="absolute top-4 right-4"
-        aria-label={t("common.close")}
-      >
-        <XIcon aria-hidden="true" />
-      </AlertDialogCancel>
     </AlertDialogContent>
   )
 }

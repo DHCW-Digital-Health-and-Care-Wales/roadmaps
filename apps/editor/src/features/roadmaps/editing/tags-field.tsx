@@ -395,7 +395,7 @@ function TagsEditor({
         </ul>
       )}
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor={addId} className="text-body-xs">
+        <Label htmlFor={addId} size="sm">
           {t("roadmaps.edit.tags.add")}
         </Label>
         <div className="flex gap-2">
@@ -483,9 +483,10 @@ function TagsEditor({
                     type="button"
                     variant="secondary"
                     size="sm"
+                    wrap
                     aria-label={t("roadmaps.edit.tags.offer", { tag, count })}
                     data-tag-control="offer"
-                    className="h-auto min-h-8 max-w-full py-1 text-left wrap-anywhere whitespace-normal"
+                    className="max-w-full text-left wrap-anywhere"
                     onClick={() => {
                       add(tag)
                       focusControl(offersRef, "offer", index)

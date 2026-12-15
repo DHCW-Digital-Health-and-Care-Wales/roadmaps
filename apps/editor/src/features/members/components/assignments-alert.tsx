@@ -38,7 +38,7 @@ export function AssignmentsAlert({
         {savedAny && (
           <AlertTitle>{t("members.manage.assignments.title")}</AlertTitle>
         )}
-        <AlertDescription className="flex flex-col gap-1 wrap-anywhere">
+        <AlertDescription className="wrap-anywhere">
           <p>
             <Trans
               i18nKey={`members.manage.assignments.${key}`}

@@ -36,8 +36,9 @@ export function LanguageSwitcher() {
         render={
           <Button
             variant="header"
-            // 32px below `sm`, as the header's other buttons, so the brand keeps its name.
-            className="max-md:w-10 max-md:px-0 max-sm:h-8 max-sm:w-8"
+            // Icon alone below `md`, 32px below `sm` as the header's other buttons.
+            iconBelow="md"
+            phone="compact"
           />
         }
       >

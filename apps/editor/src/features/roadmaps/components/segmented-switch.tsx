@@ -41,27 +41,20 @@ export const holderClasses =
  * Each part's squared corners and shared border, side by side or stacked: the first's
  * right or bottom corners, the second's left or top, their borders one.
  */
-const JOINED_CLASSES = {
+const JOINED_HOLDER_CLASSES = {
   row: [
-    {
-      holder: "rounded-r-none has-aria-pressed:after:rounded-r-none",
-      button: "rounded-r-none",
-    },
-    {
-      holder: "-ml-px rounded-l-none has-aria-pressed:after:rounded-l-none",
-      button: "rounded-l-none",
-    },
+    "rounded-r-none has-aria-pressed:after:rounded-r-none",
+    "-ml-px rounded-l-none has-aria-pressed:after:rounded-l-none",
   ],
   stacked: [
-    {
-      holder: "rounded-b-none has-aria-pressed:after:rounded-b-none",
-      button: "rounded-b-none",
-    },
-    {
-      holder: "-mt-px rounded-t-none has-aria-pressed:after:rounded-t-none",
-      button: "rounded-t-none",
-    },
+    "rounded-b-none has-aria-pressed:after:rounded-b-none",
+    "-mt-px rounded-t-none has-aria-pressed:after:rounded-t-none",
   ],
+} as const
+
+const JOINED_BUTTON_EDGE = {
+  row: ["right", "left"],
+  stacked: ["bottom", "top"],
 } as const
 
 /** Whether the second button has wrapped under the first. */
@@ -97,7 +90,9 @@ export function SegmentedSwitch<T extends string>({
     hasStacked,
     false,
   )
-  const joined = JOINED_CLASSES[stacked ? "stacked" : "row"]
+  const layout = stacked ? "stacked" : "row"
+  const holderJoinClasses = JOINED_HOLDER_CLASSES[layout]
+  const buttonJoin = JOINED_BUTTON_EDGE[layout]
   return (
     <div
       ref={groupRef}
@@ -109,15 +104,16 @@ export function SegmentedSwitch<T extends string>({
         <span
           key={choice.value}
           // Each grows to its line's width, which it fills only once the two stack.
-          className={cn(holderClasses, "grow", joined[index]?.holder)}
+          className={cn(holderClasses, "grow", holderJoinClasses[index])}
         >
           <Button
             ref={choice.ref}
             id={choice.id}
-            variant="secondary"
+            variant="toggle"
             size={size}
+            join={buttonJoin[index]}
             aria-pressed={value === choice.value}
-            className={cn("w-full bg-transparent", joined[index]?.button)}
+            className="w-full"
             onClick={() => {
               onChoose(choice.value)
             }}

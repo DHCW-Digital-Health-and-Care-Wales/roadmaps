@@ -99,7 +99,10 @@ export function ProductDetails({
           {!open && changed && <ChangedTag />}
         </li>
       </ul>
-      <CollapsibleContent className="mt-2 mb-1 flex max-w-prose flex-col gap-4 border-l-4 border-border py-1 pl-4">
+      <CollapsibleContent
+        variant="details"
+        className="mt-2 mb-1 flex max-w-prose flex-col gap-4"
+      >
         {fields.length === 0 ? (
           <p className="text-muted-foreground">
             {t("roadmaps.productDetails.empty")}

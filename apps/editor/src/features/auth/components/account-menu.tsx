@@ -56,7 +56,7 @@ function SheetsAccountMenu() {
             variant="header"
             size="icon"
             // 32px below `sm`, as the header's other buttons, so the brand keeps its name.
-            className="max-sm:size-8"
+            phone="compact"
             aria-label={t("layout.account")}
           />
         }
@@ -130,12 +130,9 @@ function ApiAccountMenu() {
           <Button
             variant="header"
             size={session ? "default" : "icon"}
-            className={
-              session
-                ? // An icon alone below `lg`, 32px below `sm` as the header's other buttons.
-                  "max-lg:size-10 max-lg:px-0 max-sm:size-8"
-                : "max-sm:size-8"
-            }
+            // An icon alone below `lg`, 32px below `sm` as the header's other buttons.
+            iconBelow={session ? "lg" : "none"}
+            phone="compact"
             aria-label={
               session
                 ? t("layout.accountOf", { name: session.displayName })
@@ -188,7 +185,7 @@ function PersonLabel({ session }: { session: ApiSession }) {
   return (
     <>
       <DropdownMenuGroup>
-        <DropdownMenuLabel className="flex flex-col gap-0.5 text-foreground">
+        <DropdownMenuLabel variant="summary">
           <span className="text-body font-bold wrap-anywhere">
             {session.displayName}
           </span>

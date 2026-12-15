@@ -24,7 +24,8 @@ export function ProviderButton({
 }: ProviderButtonProps) {
   return (
     <Button
-      className="h-auto min-h-10 w-full py-2 text-center text-balance whitespace-normal"
+      wrap="balance"
+      className="w-full text-center"
       disabled={disabled}
       focusableWhenDisabled
       aria-busy={busy}

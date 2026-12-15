@@ -94,7 +94,7 @@ export function AssignedRoadmapsChecklist({
         )}
       </div>
       {roadmaps.length === 0 ? (
-        <Empty className="border border-solid p-4">
+        <Empty variant="inline">
           <EmptyDescription>
             {t("members.manage.roadmaps.none")}
           </EmptyDescription>

@@ -134,7 +134,6 @@ export function NavigationDrawer({
       }}
     >
       <SheetContent
-        className="border-r border-sidebar-border bg-sidebar text-sidebar-foreground"
         onClick={(event) => {
           if (!isPlainLinkClick(event)) return
           chosenRef.current = true

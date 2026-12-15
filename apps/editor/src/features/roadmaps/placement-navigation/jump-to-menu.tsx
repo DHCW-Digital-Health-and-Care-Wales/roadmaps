@@ -60,8 +60,8 @@ export function JumpToMenu({
           return (
             <DropdownMenuItem
               key={summary.target}
+              size="comfortable"
               aria-current={isCurrent ? "location" : undefined}
-              className="gap-2 py-1.5"
               onClick={() => {
                 choose(summary.target)
               }}

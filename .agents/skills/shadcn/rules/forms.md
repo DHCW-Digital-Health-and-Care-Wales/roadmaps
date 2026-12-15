@@ -7,9 +7,9 @@ which it ties to the hint and error through `aria-describedby` and marks with
 `aria-invalid`. shadcn's `Field` parts are not installed; add them only with an
 owner decision to replace `FormField`.
 
-Installed controls: `Input`, `Textarea`, `Label`, `Checkbox`, `NativeSelect`.
-Add the rest (`Select`, `Combobox`, `Switch`, `RadioGroup`, `ToggleGroup`,
-`InputGroup`) before using them.
+Installed controls: `Input`, `InputGroup`, `Textarea`, `Label`, `Checkbox`,
+`NativeSelect`. Add the rest (`Select`, `Combobox`, `Switch`, `RadioGroup`,
+`ToggleGroup`) before using them.
 
 - Choose the control by the choice: `Input`, `Textarea`, `NativeSelect` (or
   `Select` when a custom popup is needed), `Combobox` for search, `Switch` or

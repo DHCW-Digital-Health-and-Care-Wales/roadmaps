@@ -70,7 +70,7 @@ export function UnassignLeadQuestion({
               components={components}
             />
           </AlertDialogTitle>
-          <AlertDialogDescription className="flex flex-col gap-2">
+          <AlertDialogDescription layout="stack">
             <span>
               {t(
                 self

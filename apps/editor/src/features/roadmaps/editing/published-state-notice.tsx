@@ -100,7 +100,6 @@ export function PublishedStateNotice({
       Icon={content.Icon}
       title={content.title}
       onDismiss={onDismiss}
-      className="outline-none focus-visible:focus-ring"
       {...(confirmed ? dwell : {})}
     >
       <p>{content.line}</p>

@@ -52,16 +52,15 @@ export function DismissibleNotice({
       </AlertContent>
       {Boolean(action) && <AlertAction>{action}</AlertAction>}
       {onDismiss && (
-        <AlertAction className="-my-1.5 -mr-2 self-start max-sm:w-auto max-sm:pl-0">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t("common.dismiss")}
-            onClick={onDismiss}
-          >
-            <XIcon aria-hidden="true" />
-          </Button>
-        </AlertAction>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="-my-1.5 -mr-2 self-start"
+          aria-label={t("common.dismiss")}
+          onClick={onDismiss}
+        >
+          <XIcon aria-hidden="true" />
+        </Button>
       )}
     </Alert>
   )

@@ -22,7 +22,7 @@ export function RoadmapGridSkeleton() {
             key={index}
             className="flex min-h-18 items-stretch gap-3.5 border bg-card p-4 shadow-card-bar"
           >
-            <Skeleton className="w-1.5 shrink-0 rounded-full" />
+            <Skeleton shape="pill" className="w-1.5 shrink-0" />
             <div className="flex flex-1 flex-col gap-2.5">
               <Skeleton className={`h-4 ${widthClasses}`} />
               <Skeleton className="h-3 w-1/3" />

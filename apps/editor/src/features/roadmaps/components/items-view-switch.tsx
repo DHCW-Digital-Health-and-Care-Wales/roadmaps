@@ -40,10 +40,9 @@ export function ItemsViewSwitch({
     return (
       <span className={holderClasses}>
         <Button
-          variant="secondary"
+          variant="toggle"
           size="icon"
           aria-pressed={compact}
-          className="bg-transparent"
           onClick={() => {
             onChoose(compact ? "cards" : "compact")
           }}

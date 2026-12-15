@@ -61,7 +61,6 @@ export function RefusalNotice({
         )
       }
       {...(deciding && onReview ? {} : { onDismiss })}
-      className="outline-none focus-visible:focus-ring"
     >
       <p>{t(`roadmaps.publish.notice.refused.nothing.${action}`)}</p>
       {!deciding && (

@@ -6,6 +6,7 @@ import { reactAppConfig } from "../../eslint.base.ts"
 import { apiTypesImport } from "./build/api-types-lint.ts"
 import { designTokenRules } from "./build/design-token-lint.ts"
 import { e2eRules } from "./build/e2e-lint.ts"
+import { primitiveRestyleRules } from "./build/primitive-restyle-lint.ts"
 import {
   forbidImports,
   layeringRules,
@@ -99,7 +100,7 @@ export default reactAppConfig(
     "playwright-report-container",
     "test-results-container",
     "src/routeTree.gen.ts",
-    // Deliberately off-brand: linted by build/design-token-lint.test.ts.
+    // Deliberately off-brand: linted by build/*-lint.test.ts.
     "build/fixtures",
   ]),
   {
@@ -198,6 +199,8 @@ export default reactAppConfig(
   },
   // Off-brand styling fails lint (ADR-010): build/design-token-lint.ts.
   ...designTokenRules,
+  // UI primitives own their styling (CHO-108): build/primitive-restyle-lint.ts.
+  ...primitiveRestyleRules,
   // A Playwright test never slows the machine: build/e2e-lint.ts.
   ...e2eRules,
 )

@@ -4,7 +4,12 @@ import { useTranslation } from "react-i18next"
 
 import type { NavigationForm } from "@/components/layout/app-shell"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group"
 
 import { useNavigationSearch } from "./navigation-search-context"
 
@@ -50,12 +55,15 @@ export function NavigationSearchBox({
     inputRef.current?.focus()
   }
   return (
-    <div className="relative min-w-0 flex-1">
-      <SearchIcon
-        aria-hidden="true"
-        className="pointer-events-none absolute top-2.5 left-2.5 size-5 text-muted-foreground"
-      />
-      <Input
+    <InputGroup
+      // As tall as the buttons beside it, its icon and clear button centred in it.
+      size="compact"
+      className="flex-1"
+    >
+      <InputGroupAddon align="inline-start">
+        <SearchIcon aria-hidden="true" />
+      </InputGroupAddon>
+      <InputGroupInput
         ref={(element) => {
           inputRef.current = element
           if (element && search.takeFocusRequest("search")) element.focus()
@@ -77,22 +85,17 @@ export function NavigationSearchBox({
           event.stopPropagation()
           clear()
         }}
-        // As tall as the buttons beside it, its icon and clear button centred in it.
-        className="h-10 px-9 py-0 [&::-webkit-search-cancel-button]:appearance-none"
       />
       {search.query !== "" && (
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="absolute top-1 right-1"
-          onClick={clear}
-        >
-          <XIcon aria-hidden="true" />
-          <span className="sr-only">
-            {t("roadmaps.navigation.search.clear")}
-          </span>
-        </Button>
+        <InputGroupAddon align="inline-end">
+          <InputGroupButton onClick={clear}>
+            <XIcon aria-hidden="true" />
+            <span className="sr-only">
+              {t("roadmaps.navigation.search.clear")}
+            </span>
+          </InputGroupButton>
+        </InputGroupAddon>
       )}
-    </div>
+    </InputGroup>
   )
 }

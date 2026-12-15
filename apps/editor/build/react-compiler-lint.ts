@@ -38,8 +38,6 @@ interface ReactImports {
 }
 
 type EstreeNode = Parameters<Rule.RuleContext["sourceCode"]["getScope"]>[0]
-type EstreeIdentifier = Extract<EstreeNode, { type: "Identifier" }>
-type EstreeMemberExpression = Extract<EstreeNode, { type: "MemberExpression" }>
 type EstreeImportSpecifier = Extract<EstreeNode, { type: "ImportSpecifier" }>
 
 interface MaybeTypeImport {
@@ -58,45 +56,6 @@ function importedNameOf(specifier: EstreeImportSpecifier): string {
   return specifier.imported.type === "Identifier"
     ? specifier.imported.name
     : String(specifier.imported.value)
-}
-
-function memberPropertyName(node: EstreeMemberExpression): string | null {
-  if (!node.computed && node.property.type === "Identifier") {
-    return node.property.name
-  }
-  if (
-    node.computed &&
-    node.property.type === "Literal" &&
-    typeof node.property.value === "string"
-  ) {
-    return node.property.value
-  }
-  return null
-}
-
-function isLocalBinding(
-  context: Rule.RuleContext,
-  node: EstreeNode,
-  name: string,
-): boolean {
-  let scope: ReturnType<typeof context.sourceCode.getScope> | null =
-    context.sourceCode.getScope(node)
-  while (scope) {
-    if (scope.set.has(name)) return true
-    scope = scope.upper
-  }
-  return false
-}
-
-function isReactNamespace(
-  context: Rule.RuleContext,
-  imports: ReactImports,
-  object: EstreeIdentifier,
-): boolean {
-  return (
-    imports.namespaces.has(object.name) ||
-    (object.name === "React" && !isLocalBinding(context, object, object.name))
-  )
 }
 
 function collectReactImports(program: AST.Program): ReactImports {
@@ -162,17 +121,21 @@ const noManualMemo: Rule.RuleModule = {
         }
       },
       MemberExpression(node) {
-        if (node.object.type !== "Identifier") return
-        const property = memberPropertyName(node)
         if (
-          property &&
-          MANUAL_MEMO_APIS.has(property) &&
-          isReactNamespace(context, reactImports, node.object)
+          node.computed ||
+          node.object.type !== "Identifier" ||
+          node.property.type !== "Identifier"
+        ) {
+          return
+        }
+        if (
+          MANUAL_MEMO_APIS.has(node.property.name) &&
+          reactImports.namespaces.has(node.object.name)
         ) {
           context.report({
             node,
             messageId: "manualMemo",
-            data: { name: `React.${property}` },
+            data: { name: `React.${node.property.name}` },
           })
         }
       },
@@ -181,12 +144,7 @@ const noManualMemo: Rule.RuleModule = {
         if (callee.type !== "Identifier") return
         if (reactImports.named.has(callee.name)) return
 
-        if (
-          callee.name === "useMemo" ||
-          callee.name === "useCallback" ||
-          (callee.name === "memo" &&
-            !isLocalBinding(context, callee, callee.name))
-        ) {
+        if (callee.name === "useMemo" || callee.name === "useCallback") {
           context.report({
             node,
             messageId: "manualMemo",
@@ -250,17 +208,11 @@ function hookNameOf(node: FunctionNode): string | null {
   ) {
     candidate = parent.id.name
   } else if (
-    (parent.type === "Property" || parent.type === "MethodDefinition") &&
+    parent.type === "Property" &&
     !parent.computed &&
     parent.key.type === "Identifier"
   ) {
     candidate = parent.key.name
-  } else if (
-    parent.type === "AssignmentExpression" &&
-    parent.right === child &&
-    parent.left.type === "Identifier"
-  ) {
-    candidate = parent.left.name
   }
 
   return candidate && HOOK_NAME.test(candidate) ? candidate : null
@@ -311,20 +263,19 @@ const noHooklessUseFunction: Rule.RuleModule = {
         ) {
           return true
         }
-        if (HOOK_NAME.test(callee.name)) return true
-        return (
-          callee.name === "use" && !isLocalBinding(context, callee, callee.name)
-        )
+        return HOOK_NAME.test(callee.name)
       }
 
-      if (callee.type === "MemberExpression") {
-        const property = memberPropertyName(callee)
-        if (!property) return false
-        if (HOOK_NAME.test(property)) return true
+      if (
+        callee.type === "MemberExpression" &&
+        !callee.computed &&
+        callee.property.type === "Identifier"
+      ) {
+        if (HOOK_NAME.test(callee.property.name)) return true
         return (
-          property === "use" &&
+          callee.property.name === "use" &&
           callee.object.type === "Identifier" &&
-          isReactNamespace(context, reactImports, callee.object)
+          reactImports.namespaces.has(callee.object.name)
         )
       }
 

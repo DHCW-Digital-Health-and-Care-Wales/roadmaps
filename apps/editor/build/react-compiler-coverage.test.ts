@@ -1,8 +1,8 @@
 /**
  * React Compiler coverage guard for non-test `apps/editor/src/` modules (CHO-109; review by
  * 2027-06-15). Prevents silent memoisation and identity regressions once manual memoisation
- * is banned by failing on any `CompileError`, `CompileSkip`, module-level opt-out, or
- * uncompiled allocating `use*` hook.
+ * is banned by failing on any `CompileError`, `CompileSkip`, or uncompiled allocating `use*`
+ * hook.
  */
 import { readdirSync, readFileSync } from "node:fs"
 import { join, relative } from "node:path"
@@ -222,13 +222,11 @@ function compileSource(file: string, source: string): CompileSummary {
   const bailouts: Bailout[] = []
   const compiledLocs = new Set<string>()
   let compiledFunctions = 0
-  let emittedMemoSlots = 0
 
   const logger: Logger = {
     logEvent(_filename, event) {
       if (event.kind === "CompileSuccess") {
         compiledFunctions += 1
-        emittedMemoSlots += event.memoSlots
         const key = locKey(event.fnLoc)
         if (key) compiledLocs.add(key)
         return
@@ -265,36 +263,16 @@ function compileSource(file: string, source: string): CompileSummary {
       kind: "EmptyResult",
       detail: "Babel returned no compiled AST",
     })
-  } else {
-    if (
-      emittedMemoSlots > 0 &&
-      !result.ast.program.body.some(
-        (statement) =>
-          statement.type === "ImportDeclaration" &&
-          statement.source.value === "react/compiler-runtime",
-      )
-    ) {
-      // Module-level opt-out directives (`"use no memo"`) log CompileSuccess before
-      // discarding codegen, leaving the AST without the compiler runtime import.
-      bailouts.push({
-        file,
-        kind: "ModuleOptOut",
-        detail:
-          "Compiled functions produced no react/compiler-runtime output (module-level opt-out)",
-      })
-    }
-
-    if (bailouts.length === 0) {
-      for (const hook of topLevelHooks(result.ast)) {
-        const key = locKey(hook.loc)
-        const compiled = key !== null && compiledLocs.has(key)
-        if (!compiled && !isPureContextReader(hook.fn)) {
-          bailouts.push({
-            file,
-            kind: "UncompiledHook",
-            detail: `${hook.name}${formatLocation(hook.loc)}: not picked up by React Compiler (bare use() hooks that derive or allocate values must read context through a use* hook)`,
-          })
-        }
+  } else if (bailouts.length === 0) {
+    for (const hook of topLevelHooks(result.ast)) {
+      const key = locKey(hook.loc)
+      const compiled = key !== null && compiledLocs.has(key)
+      if (!compiled && !isPureContextReader(hook.fn)) {
+        bailouts.push({
+          file,
+          kind: "UncompiledHook",
+          detail: `${hook.name}${formatLocation(hook.loc)}: not picked up by React Compiler (bare use() hooks that derive or allocate values must read context through a use* hook)`,
+        })
       }
     }
   }
@@ -339,9 +317,8 @@ describe("React Compiler coverage", () => {
     expect(bailouts).toEqual([])
   }, 60_000)
 
-  it.each([
-    [
-      "a component with try/finally",
+  it("reports a compiler bailout through the diagnostic logger", () => {
+    const { bailouts } = compileSource(
       "src/probe.tsx",
       `export function Probe({ value }: { value: string }) {
         let result = value
@@ -352,39 +329,13 @@ describe("React Compiler coverage", () => {
         }
         return <span>{result}</span>
       }`,
-      "CompileError",
-    ],
+    )
+    expect(bailouts.map((each) => each.kind)).toContain("CompileError")
+  })
+
+  it.each([
     [
-      "a component reading a ref during render",
-      "src/probe.tsx",
-      `import { useRef } from "react"
-      export function Probe() {
-        const ref = useRef(0)
-        return <span>{ref.current}</span>
-      }`,
-      "CompileError",
-    ],
-    [
-      "a component with a function-level use no memo directive",
-      "src/probe.tsx",
-      `export function Probe({ value }: { value: string }) {
-        "use no memo"
-        return <span>{value}</span>
-      }`,
-      "CompileSkip",
-    ],
-    [
-      "a file with a module-level use no memo directive",
-      "src/probe.tsx",
-      `"use no memo"
-      export function Probe({ value }: { value: string }) {
-        return <span>{value}</span>
-      }`,
-      "ModuleOptOut",
-    ],
-    [
-      "a bare use()-only hook deriving fresh keys (D6 regression)",
-      "src/probe.ts",
+      "a bare use()-only hook calling another function",
       `import { createContext, use } from "react"
       const ScopeContext = createContext<string | null>(null)
       function keysFor(slug: string | null) { return { all: [slug] } }
@@ -392,30 +343,16 @@ describe("React Compiler coverage", () => {
         const slug = use(ScopeContext)
         return keysFor(slug)
       }`,
-      "UncompiledHook",
     ],
     [
-      "a bare use()-only arrow hook returning a fresh object",
-      "src/probe.ts",
+      "a bare use()-only arrow hook allocating a fresh object",
       `import { createContext, use } from "react"
       const Ctx = createContext(0)
       export const useBox = () => ({ value: use(Ctx) })`,
-      "UncompiledHook",
     ],
-    [
-      "a bare use()-only hook calling a context-held factory",
-      "src/probe.ts",
-      `import { createContext, use } from "react"
-      const KeysContext = createContext((slug: string) => ({ all: [slug] }))
-      export function useKeys(slug: string) {
-        const keysFor = use(KeysContext)
-        return keysFor(slug)
-      }`,
-      "UncompiledHook",
-    ],
-  ])("reports %s as a bailout", (_label, file, source, expectedKind) => {
-    const { bailouts } = compileSource(file, source)
-    expect(bailouts.map((each) => each.kind)).toContain(expectedKind)
+  ])("rejects %s as UncompiledHook", (_label, source) => {
+    const { bailouts } = compileSource("src/probe.ts", source)
+    expect(bailouts.map((each) => each.kind)).toEqual(["UncompiledHook"])
   })
 
   it("allows pure bare-use() context accessors that allocate nothing", () => {

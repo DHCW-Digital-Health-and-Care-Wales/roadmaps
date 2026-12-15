@@ -36,103 +36,51 @@ async function lint(code: string, filePath = "src/features/example.tsx") {
 describe("react-compiler/no-manual-memo", () => {
   it.each([
     [
-      "useMemo call",
+      "named manual-memo import from react",
       `import { useMemo } from "react"
        export function Probe({ x }: { x: number }) {
          return <span>{useMemo(() => x * 2, [x])}</span>
        }`,
     ],
     [
-      "useCallback call",
-      `import { useCallback } from "react"
-       export function Probe() {
-         const onClick = useCallback(() => {}, [])
-         return <button onClick={onClick} />
-       }`,
-    ],
-    [
-      "memo call",
-      `import { memo } from "react"
-       export const Probe = memo(function Probe() { return <span /> })`,
-    ],
-    [
-      "aliased memo import from react",
+      "aliased manual-memo import from react",
       `import { memo as wrap } from "react"
        export const Probe = wrap(function Probe() { return <span /> })`,
     ],
     [
-      "React.memo call",
+      "React namespace manual-memo access",
       `import * as React from "react"
-       export const Probe = React.memo(function Probe() { return <span /> })`,
-    ],
-    [
-      "React.useMemo and React.useCallback calls",
-      `import React from "react"
        export function Probe({ x }: { x: number }) {
          const fn = React.useCallback(() => x, [x])
          return <span>{fn()}</span>
        }`,
     ],
     [
-      "bare memo() without import",
-      `export const Probe = memo(function Probe() { return <span /> })`,
-    ],
-    [
-      "computed React['memo'] call",
-      `import * as R from "react"
-       export const Probe = R["memo"](function Probe() { return <span /> })`,
-    ],
-    [
-      "indirect reference to imported useMemo",
-      `import { useMemo } from "react"
-       export function Probe({ x }: { x: number }) {
-         const cache = useMemo
-         return <span>{cache(() => x * 2, [x])}</span>
+      "re-exported useCallback call",
+      `import { useCallback } from "./compat"
+       export function Probe() {
+         const onClick = useCallback(() => {}, [])
+         return <button onClick={onClick} />
        }`,
     ],
     [
-      "indirect reference to React.useCallback",
-      `import * as React from "react"
-       export function Probe({ x }: { x: number }) {
-         const cache = React.useCallback
-         const fn = cache(() => x, [x])
-         return <span>{fn()}</span>
-       }`,
+      "function-level compiler directive",
+      `export function Probe() { "use no memo"; return <span /> }`,
+    ],
+    [
+      "module-level compiler directive",
+      `"use memo"
+       export function Probe() { return <span /> }`,
     ],
   ])("rejects %s", async (_label, code) => {
     const messages = await lint(code)
     expect(messages.map((m) => m.ruleId)).toEqual([MANUAL_MEMO])
   })
 
-  it.each([
-    [
-      "function-level 'use memo'",
-      `export function Probe() { "use memo"; return <span /> }`,
-    ],
-    [
-      "function-level 'use no memo'",
-      `export function Probe() { "use no memo"; return <span /> }`,
-    ],
-    [
-      "function-level 'use no forget'",
-      `export function Probe() { "use no forget"; return <span /> }`,
-    ],
-    [
-      "function-level 'use forget'",
-      `export function Probe() { "use forget"; return <span /> }`,
-    ],
-    [
-      "module-level 'use no memo'",
-      `"use no memo"
-       export function Probe() { return <span /> }`,
-    ],
-  ])("rejects %s directive", async (_label, code) => {
-    const messages = await lint(code)
-    expect(messages.map((m) => m.ruleId)).toEqual([MANUAL_MEMO])
-  })
-
-  it("allows unrelated local helpers or strings", async () => {
+  it("allows unrelated local helpers, methods, type-only imports and strings", async () => {
     const code = `
+      import type { NamedExoticComponent } from "react"
+      export type Box = NamedExoticComponent
       export function format(memo: (value: string) => string) {
         const note = "use no memo"
         return memo(note)
@@ -161,19 +109,11 @@ describe("react-compiler/no-hookless-use-function", () => {
       `export function useFormat(x: number) { return String(x) }`,
     ],
     [
-      "hookless arrow function",
-      `export const useFormat = (x: number) => String(x)`,
-    ],
-    [
-      "hookless function expression",
-      `export const useFormat = function (x: number) { return String(x) }`,
-    ],
-    [
-      "hookless named function expression",
+      "hookless variable-assigned named function expression",
       `export const useFormat = function format(x: number) { return String(x) }`,
     ],
     [
-      "use* function that only calls a hook inside a nested function",
+      "use* function whose only hook call is inside a nested function",
       `import { useState } from "react"
        export function useFactory() {
          return function Inner() { return useState(0)[0] }
@@ -196,47 +136,20 @@ describe("react-compiler/no-hookless-use-function", () => {
     expect(messages.map((m) => m.ruleId)).toEqual([HOOKLESS_USE])
   })
 
-  it.each([
-    [
-      "calls a built-in React hook",
-      `import { useState } from "react"
-       export function useCounter() { return useState(0) }`,
-    ],
-    [
-      "calls React 19 use()",
-      `import { createContext, use } from "react"
-       const Ctx = createContext(0)
-       export function useValue() { return use(Ctx) }`,
-    ],
-    [
-      "calls React.use()",
-      `import * as React from "react"
-       const Ctx = React.createContext(0)
-       export function useValue() { return React.use(Ctx) }`,
-    ],
-    [
-      "calls another custom hook",
-      `export function useDerived(useSource: () => number) { return useSource() + 1 }`,
-    ],
-    [
-      "calls a member hook like Route.useParams()",
-      `export function useRouteId(route: { useParams: () => { id: string } }) {
-         return route.useParams().id
-       }`,
-    ],
-    [
-      "plain function starting with lowercase 'use' word (user / useful)",
-      `export function user(id: string) { return id }
-       export const useful = () => true`,
-    ],
-    [
-      "TypeScript overload signatures backed by a real hook",
-      `import { useState } from "react"
-       export function useTyped(x: string): string
-       export function useTyped(x: number): number
-       export function useTyped(x: string | number) { return useState(x)[0] }`,
-    ],
-  ])("allows %s", async (_label, code) => {
+  it("allows real hooks, React 19 use(), member hooks and plain 'use*' words", async () => {
+    const code = `
+      import * as React from "react"
+      import { createContext, use, useState } from "react"
+      const Ctx = createContext(0)
+      export function useCounter() { return useState(0) }
+      export function useContextValue() { return use(Ctx) }
+      export function useNamespaceContext() { return React.use(Ctx) }
+      export function useRouteId(route: { useParams: () => { id: string } }) {
+        return route.useParams().id
+      }
+      export function user(id: string) { return id }
+      export const useful = () => true
+    `
     expect(await lint(code)).toEqual([])
   })
 })

@@ -138,7 +138,7 @@ describe("the shell", () => {
       const link = screen.getByRole("link", { name: new RegExp(c.feedback) })
       expect(link).toHaveAttribute("href", "https://example.org/feedback")
       expect(link).toHaveAttribute("target", "_blank")
-      expect(link).toHaveAttribute("rel", "noopener noreferrer")
+      expect(link).toHaveAttribute("rel", "external noopener noreferrer")
     })
   })
 
@@ -164,7 +164,7 @@ describe("the shell", () => {
       })
       expect(link).toHaveAttribute("href", "https://example.org/repo")
       expect(link).toHaveAttribute("target", "_blank")
-      expect(link).toHaveAttribute("rel", "noopener noreferrer")
+      expect(link).toHaveAttribute("rel", "external noopener noreferrer")
     })
 
     it("shows dev for a local build", () => {

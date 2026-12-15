@@ -34,14 +34,12 @@
       <p class="min-w-0 flex-1 text-pretty">
         {t("layout.phase.text")}
         {#if appInfo.feedbackUrl}
-          <!-- eslint-disable svelte/no-navigation-without-resolve -- external https URL from AppInfo -->
           <a
             href={appInfo.feedbackUrl}
             target="_blank"
-            rel="noopener noreferrer"
+            rel="external noopener noreferrer"
             class={textLinkClasses}
           >
-            <!-- eslint-enable svelte/no-navigation-without-resolve -->
             {t("layout.phase.feedback")}
             <span class="sr-only">{t("layout.opensInNewTab")}</span>
           </a>

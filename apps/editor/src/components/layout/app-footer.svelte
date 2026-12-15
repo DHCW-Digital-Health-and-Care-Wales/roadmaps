@@ -18,14 +18,12 @@
     <p>{t("layout.footer.copyright")}</p>
     <p class="flex flex-wrap items-center gap-x-6 gap-y-2">
       {#if appInfo.repositoryUrl}
-        <!-- eslint-disable svelte/no-navigation-without-resolve -- external https URL from AppInfo -->
         <a
           href={appInfo.repositoryUrl}
           target="_blank"
-          rel="noopener noreferrer"
+          rel="external noopener noreferrer"
           class={cn(textLinkClasses, "inline-flex items-center gap-2")}
         >
-          <!-- eslint-enable svelte/no-navigation-without-resolve -->
           <svg
             aria-hidden="true"
             viewBox="0 0 16 16"

@@ -7,8 +7,8 @@
   `STY-186`–`STY-189` and `DEF-056` need grilling. `STY-191`, `STY-192` and `STY-195`
   are placeholders.
 - **Progress**: 20 of 27 terminal. None is selectable. `STY-186`–`STY-188` have settled
-  UX prototypes and await remaining story grilling. `STY-189` awaits the choice of
-  card and navigation cues and story grilling.
+  UX prototypes and await remaining story grilling. `STY-189` has its card and
+  navigation layouts; the earlier-publication label and story grilling remain.
 - **Binding ADRs**: ADR-002, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -48,8 +48,8 @@ stays working until
     (Pass 2 settled 2026-12-15 in `STY-188` D5–D7). The owner chose **1B**,
     **2B** and **F**. Remaining implementation questions are in
     [STY-188](STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md#open-questions)
-  - [Finding private edits and unpublished drafts](../../analysis/draft-and-scratch-navigation-cues-ux-analysis.md)
-    (Pass 3: combined count settled in D3; choose Q1 and Q3 in
+  - [Finding private edits and unpublished drafts](../../analysis/draft-and-scratch-navigation-cues-ux-analysis.md#settled-design)
+    (Pass 3: **1C**, **2C** and the combined count in D3–D5; choose the label in Q3 of
     [STY-189](STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md#open-questions)
     before implementation).
 - Persistent follow-on `Placeholder`s

@@ -70,10 +70,6 @@ recorded in `docs/GLOSSARY.md`
 
 ## Open questions
 
-- **Q1**: Exact badge hierarchy on `RoadmapCard` and dot/count design in
-  `RoadmapNavigation` when a single roadmap has _both_ unpublished shared-draft changes
-  and the caller's own private scratch — to be settled by
-  `draft-and-scratch-navigation-cues-ux-analysis` before this story moves to `Proposed`.
 - **Q3**: Should `RoadmapCard` show a separate cue when a roadmap is published at an
   **earlier** snapshot (publication reverted while newer draft exists) vs ordinary draft
   ahead of published, or treat both as the same "Unpublished draft changes" state on the
@@ -103,14 +99,28 @@ recorded in `docs/GLOSSARY.md`
   changes only. The sidebar, rail, phone menu and spoken total agree. Explore Q1
   (three hierarchies) and both Q3 labels in the
   [design review](../../analysis/draft-and-scratch-navigation-cues-ux-analysis.md);
-  neither choice is settled.
+  Q1 was subsequently settled in D5.
 - **D4** (owner, 2026-12-15, Pass 3 feedback): align change indicators in one
   vertical column across roadmap and family rows, including the phone drawer.
   Keep the column on the folded rail. Drop product-stage tags such as **Beta**
   and **Live** from API-mode roadmap cards; they add little value here. Keep
   the service banner and the underlying stage data. Explore alternatives to the
   padlock for **Your private edits**: it suggests the roadmap cannot be edited.
-  The replacement icon and the rest of Q1 remain open.
+  D5 supersedes the single column and rail indicators and settles the icon.
+- **D5** (owner, 2026-12-15, Pass 3 selection): settle Q1 with
+  [**1C** and **2C**](../../analysis/draft-and-scratch-navigation-cues-ux-analysis.md#settled-design).
+  - **Cards (1C):** put changes on a separate line, shared first, then **Your
+    private edits** with the person and pen (`UserRoundPen`). Keep D4's removal
+    of product-stage tags.
+  - **Full sidebar and phone drawer (2C):** reserve two fixed columns across
+    roadmap and closed-family rows. Person and pen goes on the left, file and
+    pen on the right. Show both side by side, never stacked. Leave a missing
+    icon's place empty so neither column shifts.
+  - **Folded rail (2C2D):** no change icons on roadmap rows. Retain the count,
+    initials, family colour and change descriptions in tooltips and accessible names.
+  - **Narrowed navigation (2C3–2C5):** spell out the changes below the name.
+    Stretch the family colour bar beside the whole text block, including every
+    wrapped line in either language.
 
 ## Starting point
 

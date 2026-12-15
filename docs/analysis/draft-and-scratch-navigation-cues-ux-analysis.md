@@ -10,6 +10,25 @@ The [shared example](roadmap-drafting-and-publishing-ux-sample-world.md#pass-3--
 follows 12 roadmaps in one organisation. `1C2M` means journey 1, design C,
 screen 2 on a phone (`D` for desktop).
 
+## Settled design
+
+The owner chose [**1C**](draft-and-scratch-navigation-cues-ux-analysis/draft-and-scratch-navigation-cues-ux-prototypes.html#d3)
+and [**2C**](draft-and-scratch-navigation-cues-ux-analysis/draft-and-scratch-navigation-cues-ux-prototypes.html#d6)
+on 15 December 2026 ([STY-189 D3–D5](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md#decisions)).
+
+- **1C:** give changes their own line on the card, shared changes first, then
+  **Your private edits** with the person and pen. Omit product-stage tags.
+- **2C1 and 2C2M:** in the full sidebar and phone drawer, align the person and
+  pen in the first column and the shared draft's file and pen in the second.
+  A row with both shows them side by side. A lone icon stays in its own column,
+  even on a closed family.
+- **2C2D:** keep the count, family colours and initials on the folded rail, but
+  no change icons. The tooltip and accessible name still describe the changes.
+- **2C3–2C5:** when narrowed, show the reasons below each name. The family
+  colour bar spans the name and all lines of the explanation.
+- Count each roadmap once, even with both kinds of change. The label for an
+  earlier publication is still open (Q3, compare **1C2** and **1C3**).
+
 ## Readers and where they are
 
 - **Carys**, a [Product Lead](../backlog/personas/product-lead.md) with three assignments,
@@ -62,9 +81,8 @@ costs up to four lines in the sidebar but stays stable as edits are shared.
 
 Cards keep one link named by the title. Its description gives each fact once;
 keep the editor's separate `aria-describedby` references when building it.
-Change indicators line up in one right-hand column in the sidebar, folded rail
-and phone drawer. Family arrows sit to the left of the name. Where a row shows
-two indicators, the private one sits above the shared one.
+In full navigation, family arrows sit to the left of the name and change
+indicators occupy fixed columns on the right. The folded rail omits the icons.
 Navigation names include the changes; the rail starts with the visible initials,
 then the full name and states. A closed family summarises what is inside, not
 necessarily on the same roadmap. The phone Menu button carries a dot and speaks
@@ -96,7 +114,7 @@ editing controls. Screen 6 is a separate branch: editing Patient messaging makes
 it the fifth match **without** making it public. Sync leaves it at five. Discard
 returns to screen 1. Reload can recover saved private edits, not an unsynced tab.
 
-**Recommendation: 1C with “Unpublished draft changes” (Q3a).** The public
+**Selected: 1C. Recommended label: “Unpublished draft changes” (Q3a).** The public
 version differs in both cases. The list can tell that from the two snapshot IDs.
 With the planned API, the list can also spot **a recent choice** of an older
 version. For NHS Wales App, roadmap revision 7 follows the latest draft (6)
@@ -118,27 +136,16 @@ the reason each roadmap qualifies, including both reasons for Shared care record
 Cards stay at 1C. Screen 4 shows Huw **before** the save. In screen 5 Gareth checks
 after the latest version was published: NHS Wales App no longer qualifies for him.
 
-| Design                                                                                                                                      | Idea                                                                                                | Strengths                                                                                          | Risks                                                                                             |
-| ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| [2A. Paired marks and a key](draft-and-scratch-navigation-cues-ux-analysis/draft-and-scratch-navigation-cues-ux-prototypes.html#d4)         | Explain the circle and diamond once under the count. Repeat the shapes on rows and closed families. | Short rows, two shapes even on the rail.                                                           | The key scrolls away and is absent from the rail. Readers have to remember it.                    |
-| [2B. Private edits first](draft-and-scratch-navigation-cues-ux-analysis/draft-and-scratch-navigation-cues-ux-prototypes.html#d5)            | Spell out changes below each name. Use one symbol, giving private edits priority.                   | No key to learn. A phone user can read both reasons without filtering.                             | Tall rows. On the rail the second reason is only in the tooltip and accessible name.              |
-| [2C. Symbols that expand into words](draft-and-scratch-navigation-cues-ux-analysis/draft-and-scratch-navigation-cues-ux-prototypes.html#d6) | Stack the private and draft symbols. Show the words when the count narrows navigation.              | Both reasons survive folding. Narrowing explains the marks without lengthening every ordinary row. | Before narrowing, the file symbol may look like an edit action. It must not be a separate button. |
+| Design                                                                                                                                      | Idea                                                                                                | Strengths                                                                                          | Risks                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| [2A. Paired marks and a key](draft-and-scratch-navigation-cues-ux-analysis/draft-and-scratch-navigation-cues-ux-prototypes.html#d4)         | Explain the circle and diamond once under the count. Repeat the shapes on rows and closed families. | Short rows with distinct shapes.                                                                   | The key scrolls away. Readers have to remember it.                                   |
+| [2B. Private edits first](draft-and-scratch-navigation-cues-ux-analysis/draft-and-scratch-navigation-cues-ux-prototypes.html#d5)            | Spell out changes below each name. Use one symbol, giving private edits priority.                   | No key to learn. A phone user can read both reasons without filtering.                             | Tall rows. On the rail the second reason is only in the tooltip and accessible name. |
+| [2C. Symbols that expand into words](draft-and-scratch-navigation-cues-ux-analysis/draft-and-scratch-navigation-cues-ux-prototypes.html#d6) | Put the two symbols side by side. Show the words when the count narrows navigation.                 | Each symbol has a predictable position. Narrowing explains both without lengthening ordinary rows. | Long names may wrap. Neither icon should look like a separate button.                |
 
-### Which symbol says “your private edits”?
-
-The padlock suggested the roadmap was locked. Compare the **same** NHS Wales
-App card, **NW** rail entry and phone drawer in three [2C frames](draft-and-scratch-navigation-cues-ux-analysis/draft-and-scratch-navigation-cues-ux-prototypes.html#d6).
-On **Shared care record**, check how easily the two symbols can be told apart.
-
-- **2C2 · Person and pen** (`UserRoundPen`) connects the edit with a person.
-  Keep **Your private edits** in the label so it cannot be mistaken for assignment.
-- **2C6 · Pencil** (`Pencil`) is easiest to recognise at rail size but can
-  suggest an Edit button rather than work already in progress.
-- **2C7 · Notebook and pen** (`NotebookPen`) suggests personal notes but looks
-  similar to the shared draft's file and pen, especially on the rail.
-
-**Recommendation: 2C with the person and pen.** Keep both symbols, and give their names on hover and
-keyboard focus in the rail. Keep the full text when narrowed, including on touch.
+**Selected: 2C with the person and pen** (`UserRoundPen`). The padlock suggested
+the roadmap was locked, the pencil looked like an Edit button and the notebook
+resembled the shared draft. On the folded rail, give the roadmap name and
+changes on hover and keyboard focus. Keep the full text when narrowed, including on touch.
 Retain the existing count behaviour: hide zero, link to one unless already there,
 and toggle filtering for two or more. The rail opens narrowed with focus on the
 count. Narrowing clears search and reveals matches inside closed families. Typing
@@ -146,15 +153,12 @@ a search replaces the filter. Fewer than two matches ends it.
 
 ## Decisions needed
 
-| Question                         | Choice for the owner                                                                                  | Recommendation                                                                                                                  |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| STY-189 Q1 · card                | Equal badges, private first or a separate line? Show matching published cards without an extra badge? | **1C**, no extra badge                                                                                                          |
-| STY-189 Q1 · navigation          | Key, priority mark or both symbols with words when narrowed?                                          | **2C**, including closed families and the phone drawer                                                                          |
-| STY-189 Q1 · private icon        | Person and pen (2C2), pencil (2C6) or notebook and pen (2C7)?                                         | **Person and pen** on cards and in navigation wherever a pictogram is used.                                                     |
-| STY-189 Q1 · count wording       | Name both possible reasons for editors, or only reasons present?                                      | **Both for editors**, shared only for Viewers.                                                                                  |
-| STY-189 Q1 · closed families     | Keep the short family names with states as drawn, or explicitly name the contents?                    | **Name the contents** in the accessible name, e.g. “Data & Analytics, contains roadmaps with unpublished draft changes”.        |
-| STY-189 Q3 · earlier publication | Same label (screen 2) or **Published earlier version** (screen 3) specifically after going back?      | **Same label**. For a lasting rollback distinction the list needs a previous-publication fact that STY-184 D2 does not provide. |
-| STY-189 S1–S2 · private wording  | Use one presence label before and after sync, or distinguish tab-only work here too?                  | **Your private edits** for both. Keep sync failures and recovery on the roadmap (STY-186).                                      |
+| Question                         | Choice for the owner                                                                             | Recommendation                                                                                                                  |
+| -------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| STY-189 S2 · count wording       | Name both possible reasons for editors, or only reasons present?                                 | **Both for editors**, shared only for Viewers.                                                                                  |
+| STY-189 S3 · closed families     | Keep the short family names with states as drawn, or explicitly name the contents?               | **Name the contents** in the accessible name, e.g. “Data & Analytics, contains roadmaps with unpublished draft changes”.        |
+| STY-189 Q3 · earlier publication | Same label (screen 2) or **Published earlier version** (screen 3) specifically after going back? | **Same label**. For a lasting rollback distinction the list needs a previous-publication fact that STY-184 D2 does not provide. |
+| STY-189 S1–S2 · private wording  | Use one presence label before and after sync, or distinguish tab-only work here too?             | **Your private edits** for both. Keep sync failures and recovery on the roadmap (STY-186).                                      |
 
 ## Not yet drawn
 
@@ -184,3 +188,9 @@ warnings about losing work when signing out or changing roles.
 - [Private edits and saving](scratch-and-draft-save-ux-analysis.md#settled-design) and [Snapshots and publication](snapshots-and-publication-ux-analysis.md#settled-design)
 - [Assigned roadmaps](assigned-roadmaps-visibility-ux-analysis.md#settled-design) and [Navigation sidebar](navigation-sidebar-ux-analysis.md)
 - [Scratch presence](../backlog/EPC-026-roadmaps-lists-and-versioned-api/STY-183-private-server-scratch-read-discard-version-guard-and-presence-api.md#decisions) and [Publication status](../backlog/EPC-026-roadmaps-lists-and-versioned-api/STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md#decisions)
+
+## Outcome
+
+[STY-189 D3–D5](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md#decisions)
+record the combined count (Q2) and the selected 1C and 2C layouts (Q1).
+D5 replaces D4's single column and rail icons. Q3 remains open.

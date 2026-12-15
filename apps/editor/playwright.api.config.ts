@@ -55,7 +55,11 @@ export default defineConfig({
   webServer: {
     // `--bypass-lock`: Vite's command lock keys by project root, not port or outDir, so
     // this suite would collide with the Sheets suite's preview server.
-    command: `VITE_DATA_SOURCE=api pnpm build --bypass-lock --outDir dist-api && pnpm preview --bypass-lock --outDir dist-api --port ${String(PORT)} --strictPort`,
+    command: `pnpm build --bypass-lock && pnpm preview --bypass-lock --port ${String(PORT)} --strictPort`,
+    env: {
+      EDITOR_BUILD_VARIANT: "api",
+      VITE_DATA_SOURCE: "api",
+    },
     url: baseURL,
     reuseExistingServer: !ci,
     timeout: 180_000,

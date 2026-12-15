@@ -1,7 +1,7 @@
 # Authoring agent instructions
 
 This repository's policy for its **guide files**: each `AGENTS.md` (and the
-`CLAUDE.md` that only imports it), `apps/typescript-react-conventions.md`, the
+`CLAUDE.md` that only imports it), `apps/typescript-svelte-conventions.md`, the
 skills under `.agents/skills/`, the role briefs under `.agents/roles/`,
 `.agents/lanes.md` and the agent definitions under `.claude/agents/`. How to
 write any document an agent reads (pointers, the two loads, the information
@@ -62,7 +62,7 @@ belongs in a comment at that site, where the next agent to touch it reads it.
   the rule itself. A rule that makes sense only with the story open is not yet
   written well enough.
 - **Rules a check already enforces** with a clear message — the layer
-  restrictions in `apps/editor/eslint.config.ts`, the `i18next/no-literal-string` rule,
+  restrictions in `apps/editor/eslint.config.ts`, the `i18n/no-literal-string` rule,
   the type error for a catalogue key missing in `cy`. The failure teaches the
   rule at the moment it applies.
 - **Caches of the environment** (`writing-for-agents`, _Pruning_): directory

@@ -2,6 +2,8 @@
 node_modules
 
 # Build and test output
+.svelte-kit
+.svelte-kit-*
 dist
 # The editor's API mode builds, for its own E2E suites
 dist-api

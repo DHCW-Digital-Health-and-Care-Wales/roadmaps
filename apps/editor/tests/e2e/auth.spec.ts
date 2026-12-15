@@ -13,7 +13,7 @@ const [HEADER = [], , PRODUCT_B = []] = EXAMPLE_INDEX_ROWS
 /**
  * Two ways connecting fails, each from a different place to press Connect. A failure's
  * notice, role, header status and dismissal are held for every kind by
- * `auth-notice.test.tsx`, `connection-status.test.tsx` and `app.test.tsx`; what only a
+ * `auth-notice.test.ts`, `connection-status.test.ts` and `app.test.ts`; what only a
  * browser shows is the failure after a real click, and trying again working.
  */
 const failures: {

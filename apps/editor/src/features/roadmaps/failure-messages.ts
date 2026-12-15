@@ -1,8 +1,8 @@
 import type { TFunction } from "i18next"
-import { useTranslation } from "react-i18next"
 
 import type { AuthMode } from "@/domain/auth/auth-client"
-import { useAuth } from "@/features/auth/use-auth"
+import { useAuth } from "@/features/auth/use-auth.svelte.ts"
+import { useTranslation } from "@/i18n"
 import {
   SOURCE_WORDED_ERROR_KINDS,
   type AppErrorKind,
@@ -97,12 +97,12 @@ export interface FailureMessages {
 
 /** The failure messages, in the language shown and the words of the tab's data source. */
 export function useFailureMessages(): FailureMessages {
-  const { t } = useTranslation()
+  const translation = useTranslation()
   const { mode } = useAuth()
   return {
     write: (subject: WriteSubject, kind: AppErrorKind) =>
-      writeFailureMessage(t, mode, subject, kind),
+      writeFailureMessage(translation.t, mode, subject, kind),
     load: (subject: LoadSubject, kind: AppErrorKind) =>
-      loadFailureMessage(t, mode, subject, kind),
+      loadFailureMessage(translation.t, mode, subject, kind),
   }
 }

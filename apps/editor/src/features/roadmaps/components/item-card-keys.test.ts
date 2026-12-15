@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 
-import { assignItemCardKeys } from "./item-card-keys"
+import { assignItemCardKeys } from "./item-card-keys.svelte.ts"
 
 const one = createTestRoadmapItem("One")
 const two = createTestRoadmapItem("Two")

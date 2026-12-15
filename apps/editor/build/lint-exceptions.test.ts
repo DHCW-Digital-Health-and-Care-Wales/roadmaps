@@ -5,12 +5,14 @@ import { Linter } from "eslint"
 import tseslint from "typescript-eslint"
 import { describe, expect, it } from "vitest"
 
+import { svelteParser } from "../../../eslint.base.ts"
+
 /**
  * The rules that hold the editor's boundaries allow two exceptions, each listed with why
  * beside it. Any other inline directive that could switch one off is reported here, so it
  * fails `pnpm test` even though ESLint itself honours it.
  */
-const SWATCH = "/src/features/roadmaps/components/roadmap-swatch.tsx"
+const SWATCH = "/src/features/roadmaps/components/roadmap-swatch.svelte"
 const DIALOGS = "/tests/e2e/fixtures/dialogs.ts"
 const ALLOWED = [
   // ADR-010's data colour: a roadmap's own colour, set only by `RoadmapSwatch`.
@@ -26,14 +28,13 @@ const ALLOWED = [
  * the ban on fixed pauses. `no-restricted-syntax` is also the E2E rules' (`build/e2e-lint.ts`).
  */
 const GUARDED_RULES =
-  /\bno-restricted-(?:syntax|imports|globals)\b|\b(?:better-tailwindcss|layering)\/|\bi18next\/no-literal-string\b|\btests\/no-fixed-pause\b/
+  /\bno-restricted-(?:syntax|imports|globals)\b|\b(?:better-tailwindcss|layering)\/|\bi18n\/no-literal-string\b|\btests\/no-fixed-pause\b/
 
 const EDITOR = join(import.meta.dirname, "..")
 
-/** Every module of these folders is linted; `build/fixtures` is not, nor generated code. */
+/** Every module of these folders is linted; `build/fixtures` is not. */
 const LINTED = ["src", "tests", "build"]
-const UNLINTED = new Set(["/src/routeTree.gen.ts"])
-const MODULE = /\.(?:[cm]?[jt]s|[jt]sx)$/
+const MODULE = /\.(?:[cm]?[jt]s|svelte)$/
 
 /**
  * Every linted module, as text. Read from disk, not with `import.meta.glob`, which
@@ -49,9 +50,7 @@ const sources = LINTED.flatMap((folder) =>
     `/${relative(EDITOR, file)}`,
     readFileSync(file, "utf8"),
   ])
-  .filter(
-    ([path]) => !UNLINTED.has(path) && !path.startsWith("/build/fixtures/"),
-  )
+  .filter(([path]) => !path.startsWith("/build/fixtures/"))
 
 interface Directive {
   path: string
@@ -59,7 +58,7 @@ interface Directive {
   reason: string | undefined
 }
 
-/** ESLint's inline configuration comments, as ESLint reads them. */
+/** ESLint's inline configuration comments, as ESLint and `svelte/comment-directive` read them. */
 const DIRECTIVE =
   /^(eslint(?:-disable(?:-next-line|-line)?|-enable)?)(?:\s+([\s\S]*))?$/
 
@@ -67,37 +66,66 @@ const DIRECTIVE =
 const linter = new Linter({ configType: "flat" })
 const PARSE_ONLY: Linter.Config[] = [
   {
-    files: ["**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}"],
+    files: ["**/*.{ts,js,mjs,cjs,mts,cts}"],
+    languageOptions: { parser: tseslint.parser },
+  },
+  {
+    files: ["**/*.svelte"],
     languageOptions: {
-      parser: tseslint.parser,
-      parserOptions: { ecmaFeatures: { jsx: true } },
+      parser: svelteParser,
+      parserOptions: { parser: tseslint.parser },
     },
   },
 ]
 
+function htmlCommentValues(node: unknown, out: string[]): void {
+  if (!node || typeof node !== "object") return
+  const record = node as Record<string, unknown>
+  if (record.type === "SvelteHTMLComment" && typeof record.value === "string") {
+    out.push(record.value)
+  }
+  for (const [key, value] of Object.entries(record)) {
+    if (
+      key === "parent" ||
+      key === "loc" ||
+      key === "range" ||
+      key === "tokens" ||
+      key === "comments"
+    ) {
+      continue
+    }
+    if (Array.isArray(value)) {
+      for (const item of value) htmlCommentValues(item, out)
+    } else if (value && typeof value === "object" && "type" in value) {
+      htmlCommentValues(value, out)
+    }
+  }
+}
+
 /**
  * ESLint's inline configuration comments (`eslint-disable…`, `eslint-enable` and
- * `eslint`), found by parsing, so a comment's every line counts and a comment-like
- * string does not.
+ * `eslint`), found by parsing — including `SvelteHTMLComment` nodes in `.svelte`
+ * templates, which `svelte/comment-directive` honours alongside `<script>` JS comments —
+ * so a comment's every line counts and a comment-like string or template text does not.
  */
 function directives(path: string, text: string): Directive[] {
   linter.verify(text, PARSE_ONLY, path.replace(/^\//, ""))
-  return linter
-    .getSourceCode()
-    .getAllComments()
-    .flatMap(({ value }) => {
-      const [, kind, rest = ""] = DIRECTIVE.exec(value.trim()) ?? []
-      if (kind === undefined) return []
-      // ESLint ends the rule list at a ` -- reason`.
-      const [rules = "", reason] = rest.split(/\s-{2,}\s/)
-      return [
-        {
-          path,
-          directive: `${kind} ${rules.replace(/\s+/g, " ").trim()}`.trim(),
-          reason: reason?.trim(),
-        },
-      ]
-    })
+  const sourceCode = linter.getSourceCode()
+  const commentValues = sourceCode.getAllComments().map(({ value }) => value)
+  htmlCommentValues(sourceCode.ast, commentValues)
+  return commentValues.flatMap((value) => {
+    const [, kind, rest = ""] = DIRECTIVE.exec(value.trim()) ?? []
+    if (kind === undefined) return []
+    // ESLint ends the rule list at a ` -- reason`.
+    const [rules = "", reason] = rest.split(/\s-{2,}\s/)
+    return [
+      {
+        path,
+        directive: `${kind} ${rules.replace(/\s+/g, " ").trim()}`.trim(),
+        reason: reason?.trim(),
+      },
+    ]
+  })
 }
 
 /** Whether a directive can switch off a guarded rule. */
@@ -133,26 +161,33 @@ describe("lint rule exceptions", () => {
     expect(reasons[DIALOGS]).toMatch(/^Not a pause a test waits out/)
   })
 
-  it("recognises every way to switch a rule off", () => {
+  it("recognises every way to switch a rule off in TypeScript and Svelte", () => {
     const found = directives(
-      "x.tsx",
+      "x.svelte",
       [
+        '<script lang="ts">',
         "// eslint-disable-next-line no-restricted-syntax -- why",
         "/* eslint-disable better-tailwindcss/no-unknown-classes */",
         "/* eslint-disable */",
         "const a = 1 // eslint-disable-line",
         "/* eslint no-restricted-syntax: off */",
-        '/* eslint react-hooks/exhaustive-deps: "off",',
+        '/* eslint svelte/require-each-key: "off",',
         '   "better-tailwindcss/no-unknown-classes": "off" */',
-        "// eslint-disable-next-line react-refresh/only-export-components -- why",
+        "// eslint-disable-next-line svelte/no-at-html-tags -- why",
         "// eslint-disable-next-line no-restricted-imports -- why",
         "// eslint-disable-next-line @typescript-eslint/no-restricted-imports",
         "// eslint-disable-next-line layering/no-restricted-import-expressions",
         "// eslint-disable-next-line no-restricted-globals",
-        "// eslint-disable-next-line i18next/no-literal-string",
+        "// eslint-disable-next-line i18n/no-literal-string",
         "// eslint-disable-next-line tests/no-fixed-pause",
         'const b = "/* eslint-disable */"',
-        "const c = <p>// eslint-disable</p>",
+        "</script>",
+        "<!-- eslint-disable-next-line no-restricted-syntax -- html comment -->",
+        "<!-- eslint-disable i18n/no-literal-string -->",
+        "<!-- eslint-disable -->",
+        "<!-- eslint-disable-next-line svelte/button-has-type -- unguarded -->",
+        "<p>// eslint-disable</p>",
+        "<p><!-- not a directive --></p>",
       ].join("\n"),
     ).filter(touchesGuardedRules)
     expect(found.map((d) => d.directive)).toEqual([
@@ -161,13 +196,16 @@ describe("lint rule exceptions", () => {
       "eslint-disable",
       "eslint-disable-line",
       "eslint no-restricted-syntax: off",
-      'eslint react-hooks/exhaustive-deps: "off", "better-tailwindcss/no-unknown-classes": "off"',
+      'eslint svelte/require-each-key: "off", "better-tailwindcss/no-unknown-classes": "off"',
       "eslint-disable-next-line no-restricted-imports",
       "eslint-disable-next-line @typescript-eslint/no-restricted-imports",
       "eslint-disable-next-line layering/no-restricted-import-expressions",
       "eslint-disable-next-line no-restricted-globals",
-      "eslint-disable-next-line i18next/no-literal-string",
+      "eslint-disable-next-line i18n/no-literal-string",
       "eslint-disable-next-line tests/no-fixed-pause",
+      "eslint-disable-next-line no-restricted-syntax",
+      "eslint-disable i18n/no-literal-string",
+      "eslint-disable",
     ])
   })
 })

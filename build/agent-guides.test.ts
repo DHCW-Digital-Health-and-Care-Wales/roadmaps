@@ -29,7 +29,7 @@ const GUIDE_DIRECTORIES = [
   ".claude/agents/",
 ]
 const GUIDE_FILES = new Set([
-  "apps/typescript-react-conventions.md",
+  "apps/typescript-svelte-conventions.md",
   ".agents/lanes.md",
 ])
 const GUIDE_NAMES = new Set(["AGENTS.md", "CLAUDE.md"])
@@ -240,7 +240,7 @@ describe("agent guides", () => {
         "AGENTS.md",
         "apps/editor/AGENTS.md",
         "docs/CLAUDE.md",
-        "apps/typescript-react-conventions.md",
+        "apps/typescript-svelte-conventions.md",
         ".agents/lanes.md",
         ".agents/skills/threat-review/SKILL.md",
         ".agents/roles/code-reviewer.md",

@@ -48,8 +48,9 @@ export function safeReturnPath(raw: unknown): string {
     return HOME_PATH
   }
   const pathname = raw.split("?", 1)[0] ?? HOME_PATH
-  // In any case, as the router matches a path.
-  return REFUSED_PATHNAMES.has(pathname.toLowerCase()) ? HOME_PATH : pathname
+  // In any case, with or without trailing slashes, as the router matches a path.
+  const normalised = pathname.replace(/\/+$/, "").toLowerCase()
+  return REFUSED_PATHNAMES.has(normalised) ? HOME_PATH : pathname
 }
 
 /** Where a sign-in from `location` should return: its pathname alone (D14). */

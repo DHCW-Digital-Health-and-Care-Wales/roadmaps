@@ -1,25 +1,33 @@
-import { createElement, Fragment, type ReactNode } from "react"
-import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
 
 import { supportedLanguages, type Language } from "./languages"
 import type { Plural } from "./plural"
+import { srOnly, type Sentence, type SentencePart } from "./sentence"
 import { catalogues } from "./strings"
 
 /**
  * Every argument a catalogue function takes, as empty text, so what it renders is the
- * catalogue's own words; `hidden`, the screen-reader wrapper, returns its text.
+ * catalogue's own words; `hidden`, the screen-reader wrapper, preserves its parts.
  */
 const blankArguments = new Proxy(
   {},
-  { get: (_, key) => (key === "hidden" ? (text: ReactNode) => text : "") },
+  { get: (_, key) => (key === "hidden" ? srOnly : "") },
 )
 
 /** Counts that reach every plural form of both languages. */
 const sampleCounts = [0, 1, 2, 3, 6, 7]
 
-const text = (node: ReactNode) =>
-  renderToStaticMarkup(createElement(Fragment, null, node))
+function partText(part: SentencePart): string {
+  if (typeof part === "string") return part
+  if (part.kind === "marked") return part.text
+  if (part.kind === "sr-only") return part.parts.map(partText).join("")
+  return ""
+}
+
+const text = (value: SentencePart | Sentence): string =>
+  Array.isArray(value)
+    ? value.map(partText).join("")
+    : partText(value as SentencePart)
 
 const isPlural = (value: unknown): value is Plural<Language> =>
   typeof value === "function" && "language" in value
@@ -39,7 +47,7 @@ function entries(node: object, prefix = ""): [string, string][] {
       ])
     }
     if (typeof value === "function") {
-      const fill = value as (args: unknown) => ReactNode
+      const fill = value as (args: unknown) => SentencePart | Sentence
       return [[path, text(fill(blankArguments))]]
     }
     return entries(value as object, `${path}.`)

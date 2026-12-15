@@ -1,55 +1,35 @@
-import eslintReact from "@eslint-react/eslint-plugin"
 import js from "@eslint/js"
 import prettier from "eslint-config-prettier/flat"
-import jsxA11y from "eslint-plugin-jsx-a11y-x"
-import reactHooks from "eslint-plugin-react-hooks"
-import { reactRefresh } from "eslint-plugin-react-refresh"
 import type { Linter, Rule } from "eslint"
 import { defineConfig } from "eslint/config"
+import svelte from "eslint-plugin-svelte"
 import globals from "globals"
 import tseslint from "typescript-eslint"
 
-/**
- * A jsx-a11y interaction rule's own handlers without `onFocus` and `onBlur` (CHO-045):
- * an element no keyboard reaches is only ever told of focus bubbling up from a control
- * inside it, so observing focus makes no control of it; a `tabIndex` that would is
- * `no-noninteractive-tabindex`'s. Throws should the rule stop listing its handlers.
- */
-function withoutFocusHandlers(
-  rule:
-    "no-static-element-interactions" | "no-noninteractive-element-interactions",
-): string[] {
-  const { defaultOptions } =
-    jsxA11y.configs.strict.plugins["jsx-a11y-x"].rules[rule].meta
-  const handlers: unknown[] = defaultOptions[0]?.handlers ?? []
-  const kept = handlers.filter(
-    (handler): handler is string =>
-      typeof handler === "string" &&
-      handler !== "onFocus" &&
-      handler !== "onBlur",
+import { noLiteralStringsInSvelte } from "./build/i18n-lint.ts"
+
+export { noLiteralStringsInSvelte }
+
+function isParser(value: unknown): value is Linter.Parser {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    ("parseForESLint" in value || "parse" in value)
   )
-  if (kept.length === 0) throw new Error(`jsx-a11y-x/${rule} lists no handlers`)
-  return kept
 }
 
 /**
- * The rules react-hooks and `@eslint-react` both run, turned off in `@eslint-react`
- * (CHO-046): react-hooks, the React team's own, owns each, so a finding has one rule
- * name and React's own exemptions, such as a value measured from a ref.
+ * The Svelte parser bundled with `eslint-plugin-svelte`, shared with lint tests that
+ * parse `.svelte` fixtures without taking a separate parser dependency.
  */
-const eslintReactRules =
-  eslintReact.configs["recommended-type-checked"].rules ?? {}
-const ownedByReactHooks = Object.fromEntries(
-  Object.keys(reactHooks.configs.flat["recommended-latest"].rules)
-    .map((rule) => rule.replace(/^react-hooks\//, "@eslint-react/"))
-    .filter((rule) => Object.hasOwn(eslintReactRules, rule))
-    .map((rule) => [rule, "off" as const]),
-)
-if (Object.keys(ownedByReactHooks).length === 0) {
+const bundledSvelteParser: unknown =
+  svelte.configs.base[1]?.languageOptions?.parser
+if (!isParser(bundledSvelteParser)) {
   throw new Error(
-    "react-hooks and @eslint-react no longer share a rule to turn off",
+    "eslint-plugin-svelte base config no longer provides a parser",
   )
 }
+export const svelteParser: Linter.Parser = bundledSvelteParser
 
 const FIXED_PAUSE =
   "A fixed pause makes a test pass or fail by timing: await the state itself (waitFor, expect.poll), hold what the code waits for and release it, or move a faked clock (vi.useFakeTimers, page.clock)."
@@ -84,74 +64,81 @@ const noFixedPause: Rule.RuleModule = {
 /** Tests and the helpers they use wait on a state, never a fixed time. */
 export const noFixedPausesInTests: Linter.Config = {
   files: [
-    "**/*.test.{ts,tsx}",
+    "**/*.test.{ts,svelte}",
     "**/*.spec.ts",
     "**/e2e/**/*.ts",
-    "**/testing/**/*.{ts,tsx}",
-    "**/test/**/*.{ts,tsx}",
+    "**/testing/**/*.{ts,svelte}",
+    "**/test/**/*.{ts,svelte}",
   ],
   plugins: { tests: { rules: { "no-fixed-pause": noFixedPause } } },
   rules: { "tests/no-fixed-pause": "error" },
 }
 
-interface ReactAppOptions {
+interface SvelteAppOptions {
   /** The app's directory, whose tsconfig files type-check its files. */
   tsconfigRootDir: string
-  /** Functions besides React's own that wrap a component, such as a router's `createLink`. */
-  extraHOCs?: string[]
 }
 
 /**
- * The ESLint config both React apps share (ADR-016, _STY-095 amendments_), with the
- * app's own blocks between the shared ones and Prettier's, which comes last.
+ * The ESLint config both Svelte apps share (ADR-016), with the app's own blocks between
+ * the shared ones and Prettier's, which comes last.
  */
-export function reactAppConfig(
-  { tsconfigRootDir, extraHOCs = [] }: ReactAppOptions,
+export function svelteAppConfig(
+  { tsconfigRootDir }: SvelteAppOptions,
   ...appConfigs: Parameters<typeof defineConfig>
 ) {
   return defineConfig(
     {
-      files: ["**/*.{ts,tsx}"],
+      files: ["**/*.ts"],
       extends: [
         js.configs.recommended,
         tseslint.configs.strictTypeChecked,
         tseslint.configs.stylisticTypeChecked,
       ],
       languageOptions: {
-        parserOptions: { projectService: true, tsconfigRootDir },
+        parserOptions: {
+          projectService: true,
+          extraFileExtensions: [".svelte"],
+          tsconfigRootDir,
+        },
       },
     },
     {
-      files: ["src/**/*.{ts,tsx}"],
+      files: ["**/*.svelte", "**/*.svelte.ts"],
       extends: [
-        reactHooks.configs.flat["recommended-latest"],
-        reactRefresh.configs.vite({ extraHOCs }),
-        jsxA11y.configs.strict,
-        eslintReact.configs["recommended-type-checked"],
+        js.configs.recommended,
+        tseslint.configs.strictTypeChecked,
+        tseslint.configs.stylisticTypeChecked,
+        svelte.configs.recommended,
       ],
-      languageOptions: { globals: globals.browser },
-      rules: {
-        ...ownedByReactHooks,
-        "jsx-a11y-x/no-static-element-interactions": [
-          "error",
-          { handlers: withoutFocusHandlers("no-static-element-interactions") },
-        ],
-        "jsx-a11y-x/no-noninteractive-element-interactions": [
-          "error",
-          {
-            handlers: withoutFocusHandlers(
-              "no-noninteractive-element-interactions",
-            ),
-            // As strict: these load, so they may say when they have or could not.
-            body: ["onError", "onLoad"],
-            iframe: ["onError", "onLoad"],
-            img: ["onError", "onLoad"],
-          },
-        ],
+      languageOptions: {
+        globals: globals.browser,
+        parserOptions: {
+          parser: tseslint.parser,
+          projectService: true,
+          extraFileExtensions: [".svelte"],
+          tsconfigRootDir,
+        },
       },
+      rules: {
+        // `tseslint.configs.eslintRecommended` restricts itself to `.ts`/`.tsx`/`.mts`/`.cts`,
+        // so `.svelte` files apply its TypeScript overrides (including `no-undef: "off"`) directly.
+        ...tseslint.configs.eslintRecommended.rules,
+        // Svelte 5 `$props()` destructuring with `$bindable()` requires `let` alongside readonly props.
+        "prefer-const": ["error", { destructuring: "all" }],
+        // Enforce all Svelte 5 compiler warnings, including the built-in `a11y_*` checks.
+        "svelte/valid-compile": ["error", { ignoreWarnings: false }],
+        "svelte/button-has-type": "error",
+        "svelte/no-at-html-tags": "error",
+      },
+    },
+    {
+      files: ["src/**/*.ts"],
+      languageOptions: { globals: globals.browser },
     },
     noFixedPausesInTests,
     ...appConfigs,
+    ...svelte.configs.prettier,
     prettier,
   )
 }

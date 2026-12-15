@@ -1,7 +1,7 @@
 # ADR-006: Testing strategy
 
 - Status: Accepted
-- Date: 2026-11-10 (last amended 2026-12-11, STY-112)
+- Date: 2026-11-10 (last amended 2026-12-14, ADR-022)
 
 ## Decision
 
@@ -73,6 +73,23 @@ Refines the HTTP integration seam and API coverage floor (owner decisions, 2026-
 
 - `FakeApi` also stubs the public invitation lookup, a `POST` that changes nothing
   (`STY-112` D16), beside what _CHO-079 amendments_ lists. It still serves no write.
+
+### ADR-022 amendments
+
+With the move to Svelte 5 and SvelteKit 3 (ADR-022); the rest of the testing strategy
+(unit, MSW integration, `FakeApi`, full-stack E2E, API branch coverage floor and
+lowest-seam rules) stands:
+
+- **Component and page tests (Vitest + `@testing-library/svelte`, jsdom)**: replace React
+  Testing Library, continuing through `renderWithProviders` (editor) and
+  `renderWithLanguage` (public site) with minimal `$app/*` stubs
+  (`src/test/kit-mocks.svelte.ts` in each app). SvelteKit `+page.ts` / `+layout.ts`
+  `load()` functions are unit-tested directly, while real routing stays verified in
+  Playwright E2E.
+- **Public-site SSR and route tests**: `apps/public-site/src/routes/ssr.node.test.ts`
+  verifies prerendered HTML and head tags via `svelte/server`, and
+  `apps/public-site/src/routes/routes.test.ts` verifies prerender entries, loaders,
+  `roadmap.json` and `sitemap.xml`.
 
 ## Consequences
 

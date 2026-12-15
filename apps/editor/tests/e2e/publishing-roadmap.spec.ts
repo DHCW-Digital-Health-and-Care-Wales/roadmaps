@@ -6,7 +6,7 @@ import { connect, expect, roadmapCards, test } from "./fixtures/test"
 /**
  * A Product Lead publishes a roadmap from its page (STY-035), against the fake Sheets API:
  * one `batchUpdate` writing the roadmap's `Enabled` cell. Unpublishing, a refusal, Save
- * and publish and the no-items note are held by `roadmap-detail-page-publishing-roadmap.test.tsx`
+ * and publish and the no-items note are held by `roadmap-detail-page-publishing-roadmap.test.ts`
  * and the repository contract; the adapter reading what the public site's sync would
  * reject is held by the Sheets parsers' tests.
  */

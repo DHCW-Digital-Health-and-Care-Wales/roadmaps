@@ -11,7 +11,7 @@ import { connect, expect, test } from "./fixtures/test"
 /**
  * STY-029, STY-033: adding a family, and renaming or recolouring one with its roadmaps in
  * one write: the round trip through the fakes, the rows and cells written. What the page
- * lists and refuses is held by `families-page.test.tsx`, and a co-lead's change by it and
+ * lists and refuses is held by `families-page.test.ts`, and a co-lead's change by it and
  * the repository contract.
  */
 

@@ -1,11 +1,11 @@
 # ADR-016: One pnpm workspace holds the editor, the public site and the API
 
 - Status: Accepted (owner, 2026-11-21, EPC-022 monorepo grilling)
-- Date: 2026-11-21 (last amended 2026-12-08, STY-158)
+- Date: 2026-11-21 (last amended 2026-12-14, ADR-022)
 
 ## Binding rules
 
-_Synced through: STY-158 amendments; sections below are authoritative on conflict._
+_Synced through: ADR-022 amendments; sections below are authoritative on conflict._
 
 - **Workspace and toolchain**: one pnpm workspace (`roadmaps`) holding `apps/editor/`
   (`/roadmaps/`, no `/roadmaps-editor/` redirect), `apps/public-site/`
@@ -17,18 +17,21 @@ _Synced through: STY-158 amendments; sections below are authoritative on conflic
 - **Sharing boundaries**: lightest home — root config (`eslint.base.ts`,
   `tsconfig.base.json`, Prettier) extended per app, root data (`fixtures/sheets/`), and
   `packages/` only for multi-app code outliving Sheets (Sheets CSV code stays per-app).
-  One package per shared job (`@fontsource-variable/roboto`); public-site exceptions are
-  its static-prerendered router (incompatible with hash history) and lightweight EN/CY
-  catalogues without `i18next`/`react-i18next` (100 KB script budget) (_STY-089_,
-  _STY-095_, _STY-096_).
-- **Lint, hygiene and hooks**: `eslint.base.ts` takes each app's stricter setting
-  (including `@eslint-react`), excludes `onFocus`/`onBlur` from `jsx-a11y` interaction
-  rules, and gives overlapping React rules to `react-hooks` (`ownedByReactHooks`).
+  One package per shared job (`svelte`, `@sveltejs/kit`, `@sveltejs/adapter-static`,
+  `@lucide/svelte`, `@fontsource-variable/roboto`, `@testing-library/svelte` via
+  `catalog:`); the apps intentionally keep separate SvelteKit 3 modes (editor hash SPA vs
+  public-site static prerendering) and the public site keeps lightweight EN/CY catalogues
+  without `i18next` (100 KB script budget) (_STY-089_, _STY-095_, _STY-096_, _ADR-022_).
+- **Lint, hygiene and hooks**: `eslint.base.ts` (`svelteAppConfig`) enforces strict
+  type-checked TypeScript, `eslint-plugin-svelte` (`svelte/valid-compile` with
+  `ignoreWarnings: false`, `svelte/button-has-type`, `svelte/no-at-html-tags`),
+  `noFixedPausesInTests` and `build/i18n-lint.ts` (`i18n/no-literal-string`); Prettier
+  includes `prettier-plugin-svelte`; typecheck runs `svelte-check` alongside `tsc`.
   `knip` checks unused files, exports and dependencies workspace-wide (`apps/api`
   ignored; `packages/api-types/src/generated/**` exempt from unused-export checks).
-  `lefthook.yml` runs Prettier, touched-app ESLint and `ruff` on commit, TypeScript
-  typecheck and `ty` pre-push, without `knip` or drift checks (_Workspace tooling_,
-  _STY-095_, _CHO-045 and CHO-046_, _STY-092_).
+  `lefthook.yml` runs Prettier, touched-app ESLint and `ruff` on commit, TypeScript /
+  Svelte typecheck and `ty` pre-push, without `knip` or drift checks (_Workspace
+  tooling_, _STY-095_, _STY-092_, _ADR-022_).
 - **Public site deployment**: `product-roadmaps` builds `apps/public-site` from `main`
   head nightly and manually (no cross-repo trigger or secret), splitting build (no Pages
   permission) from deploy (no project code), keeping `check-sheet.yml`, a read-only
@@ -52,10 +55,10 @@ _Synced through: STY-158 amendments; sections below are authoritative on conflic
   on `main` and weekly outside _CI result_ (_CI_, _STY-087_, _CHO-031_, _STY-092_,
   _CHO-070_, _STY-158_).
 - **Guides and E2E**: root `AGENTS.md` holds cross-repo rules and area routing; shared
-  TypeScript/React rules live in `apps/typescript-react-conventions.md` (not an
+  TypeScript/Svelte rules live in `apps/typescript-svelte-conventions.md` (not an
   `AGENTS.md`, avoiding `apps/api/`); archived records are never rewritten. E2E stays
   per-app until a cross-app or real-API journey adds root `e2e/` (_CI_, _Agent guides_,
-  _STY-095_).
+  _STY-095_, _ADR-022_).
 - **Accepted risks and preconditions**: shared Pages origin cannot isolate the editor
   from the public site's third-party analytics or other org sites — tokens stay in
   memory only, and an editor custom domain is required before switching the deployed
@@ -311,6 +314,27 @@ review added; the rest of the STY-092 amendments stands.
   be affected: the site built from a local seeded API in public mode, checked without
   JavaScript, by axe and by Lighthouse, after checking the sheet's sync and the build
   run under `product-roadmaps`' narrower `--filter @roadmaps/public-site` install.
+
+### ADR-022 amendments
+
+From the Svelte 5 / SvelteKit 3 conversion (2026-12-14, ADR-022); the workspace layout,
+pnpm `catalog:`, sharing boundaries, branch governance, CI routing and audit rules stand:
+
+- **Shared Svelte 5 / SvelteKit 3 toolchain**: both frontend apps share `svelte`,
+  `@sveltejs/kit`, `@sveltejs/adapter-static`, `@sveltejs/vite-plugin-svelte`,
+  `svelte-check`, `@lucide/svelte` and `@testing-library/svelte` via
+  `pnpm-workspace.yaml` `catalog:`. Both apps now use SvelteKit 3 while intentionally
+  keeping separate modes (hash SPA for the editor vs static prerendering for the public
+  site) and the public site's zero-i18n-library budget exception.
+- **Root lint and format config**: `eslint.base.ts` exports `svelteAppConfig`
+  (strict type-checked TypeScript, `eslint-plugin-svelte` with `svelte/valid-compile`
+  `ignoreWarnings: false`, `svelte/button-has-type`, `svelte/no-at-html-tags`,
+  `noFixedPausesInTests` and `build/i18n-lint.ts`'s `i18n/no-literal-string`), retiring
+  `@eslint-react`, `jsx-a11y` and `react-hooks` (`CHO-045` / `CHO-046`). Prettier adds
+  `prettier-plugin-svelte`, and app typecheck runs `svelte-check` alongside `tsc`.
+- **Shared frontend conventions**: `apps/typescript-svelte-conventions.md` replaces
+  `apps/typescript-react-conventions.md` (still not an `AGENTS.md`, so `apps/api/` never
+  loads it).
 
 ## Consequences
 

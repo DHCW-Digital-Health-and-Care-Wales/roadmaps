@@ -4,7 +4,7 @@ import { expect, roadmapCards, test } from "./fixtures/test"
 
 // The DHCW staff-service shell (STY-016): navy header with the logo, footer and the skip
 // link. What the phase banner, the home link and the footer say, and the header's order of
-// controls, are held by `app-shell.test.tsx`; this holds what a browser alone shows.
+// controls, are held by `app-shell.test.ts`; this holds what a browser alone shows.
 
 const copy = {
   en: {
@@ -151,6 +151,7 @@ test("a DHCW skip link appears on the first Tab and moves focus to the content (
 }) => {
   await page.goto("./#/nowhere")
   const skip = page.getByRole("link", { name: "Skip to main content" })
+  await expect(skip).toBeAttached()
   await expect(skip).not.toBeInViewport()
 
   await page.keyboard.press("Tab")

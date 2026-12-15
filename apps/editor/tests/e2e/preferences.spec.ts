@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures/test"
 
 // The theme's and the language's choices, and their persistence across a reload, are held
-// by `theme-menu-item.test.tsx` and `language-preference.test.ts`, and the key the
+// by `theme-menu-item.test.ts` and `language-preference.test.ts`, and the key the
 // no-flash script `public/theme-init.js` reads by `theme-init.test.ts`. What
 // stays here is the browser's own language, which only a browser has.
 

@@ -1,7 +1,12 @@
-import { act, renderHook } from "@testing-library/react"
+import { flushSync } from "svelte"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { useMeasure } from "./use-measure"
+import {
+  testEffect,
+  testEffectRoot,
+  testState,
+} from "@/test/test-effect-root.svelte.ts"
+import { createMeasure, type MeasuredValue } from "./use-measure.svelte.ts"
 
 /** jsdom watches no sizes and loads no fonts: stand-ins the test drives. */
 function stubLayout() {
@@ -31,46 +36,93 @@ function stubLayout() {
   })
   return {
     resize: () => {
-      for (const callback of resized) callback()
+      flushSync(() => {
+        for (const callback of resized) callback()
+      })
     },
     fontsReady: async () => {
       fontsReady()
       await ready
+      flushSync()
     },
     disconnect,
   }
 }
 
-/** The hook over one element whose measurement the test sets, read through `measure`. */
-function renderMeasure() {
-  const element = document.createElement("div")
-  const elementRef = { current: element }
+/** Runs `createMeasure` attached to one element whose measurement the test controls. */
+function mountMeasure() {
+  const element = testState<HTMLElement | null>(document.createElement("div"))
+  const content = testState("a")
   let width = 1
   const measure = vi.fn(() => width)
-  const view = renderHook(
-    ({ content }) => useMeasure(elementRef, content, measure, 0),
-    { initialProps: { content: "a" } },
-  )
+  let measured: MeasuredValue<number> | undefined
+
+  const unmount = testEffectRoot(() => {
+    measured = createMeasure(() => content.value, measure, 0)
+    const active = measured
+    testEffect(() => {
+      const target = element.value
+      if (!target) return
+      return active.attach(target)
+    })
+  })
+
   return {
-    view,
+    get current() {
+      return measured?.current ?? 0
+    },
     measure,
+    setContent: (next: string) => {
+      flushSync(() => {
+        content.value = next
+      })
+    },
     setWidth: (next: number) => {
       width = next
     },
+    unmount,
   }
 }
 
-describe("useMeasure", () => {
+describe("createMeasure", () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     Reflect.deleteProperty(document, "fonts")
   })
 
   it("measures as it is first drawn, once where the browser cannot watch sizes", () => {
-    const { view, measure } = renderMeasure()
+    const view = mountMeasure()
 
-    expect(view.result.current).toBe(1)
+    expect(view.current).toBe(1)
+    expect(view.measure).toHaveBeenCalledOnce()
+    view.unmount()
+  })
+
+  it("returns unmeasured until the attachment mounts onto an element", () => {
+    const element = testState<HTMLElement | null>(null)
+    const measure = vi.fn(() => 42)
+    let measured: MeasuredValue<number> | undefined
+
+    const unmount = testEffectRoot(() => {
+      measured = createMeasure(() => "text", measure, 0)
+      const active = measured
+      testEffect(() => {
+        const target = element.value
+        if (!target) return
+        return active.attach(target)
+      })
+    })
+
+    expect(measured?.current).toBe(0)
+    expect(measure).not.toHaveBeenCalled()
+
+    flushSync(() => {
+      element.value = document.createElement("div")
+    })
+    expect(measured?.current).toBe(42)
     expect(measure).toHaveBeenCalledOnce()
+
+    unmount()
   })
 
   const triggers: {
@@ -80,7 +132,7 @@ describe("useMeasure", () => {
     {
       when: "the content changes",
       change: ({ view }) => {
-        view.rerender({ content: "b" })
+        view.setContent("b")
       },
     },
     {
@@ -97,31 +149,28 @@ describe("useMeasure", () => {
 
   it.each(triggers)("measures again when $when", async ({ change }) => {
     const layout = stubLayout()
-    const { view, setWidth } = renderMeasure()
-    setWidth(2)
+    const view = mountMeasure()
+    view.setWidth(2)
 
-    await act(async () => {
-      await change({ view, layout })
-    })
+    await change({ view, layout })
 
-    expect(view.result.current).toBe(2)
+    expect(view.current).toBe(2)
+    view.unmount()
   })
 
   it("stops watching once gone, a late font measuring nothing", async () => {
     const layout = stubLayout()
-    const { view, measure } = renderMeasure()
+    const view = mountMeasure()
 
     view.unmount()
-    await act(async () => {
-      await layout.fontsReady()
-    })
+    await layout.fontsReady()
 
     expect(layout.disconnect).toHaveBeenCalledOnce()
-    expect(measure).toHaveBeenCalledOnce()
+    expect(view.measure).toHaveBeenCalledOnce()
   })
 })
 
 interface Changes {
-  view: ReturnType<typeof renderMeasure>["view"]
+  view: ReturnType<typeof mountMeasure>
   layout: ReturnType<typeof stubLayout>
 }

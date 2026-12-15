@@ -8,11 +8,11 @@ import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import type { OrderConflict } from "@/domain/roadmap/roadmap-changes"
 
 import { groupRoadmapItems } from "../group-roadmap-items"
-import type { PageItem } from "./page-items"
+import type { PageItem } from "./pending-types"
 
 /** One item of an order the review shows. */
 export interface OrderLine {
-  /** Tells the items of one order apart, for React. */
+  /** Tells the items of one order apart for keyed rendering. */
   readonly key: string
   readonly title: LocalisedText
 }

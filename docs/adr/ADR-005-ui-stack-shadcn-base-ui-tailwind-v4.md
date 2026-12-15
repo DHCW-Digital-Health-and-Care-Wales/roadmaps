@@ -1,6 +1,6 @@
 # ADR-005: UI stack — shadcn/ui on Base UI with Tailwind CSS v4
 
-- Status: Accepted; _Visual direction_ superseded by ADR-010, the rest stands
+- Status: Superseded by ADR-022 (_Visual direction_ superseded by ADR-010; Tailwind CSS v4, no-toast callouts and `theme-init.js` carry forward in ADR-022)
 - Date: 2026-11-10 (last amended 2026-12-03, STY-118)
 
 ## Decision

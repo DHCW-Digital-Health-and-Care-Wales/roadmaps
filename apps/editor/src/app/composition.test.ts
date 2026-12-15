@@ -2,7 +2,6 @@ import { HttpResponse } from "msw"
 import { http } from "msw/http"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import type { AppServices } from "@/app/providers"
 import { apiSessionOf } from "@/domain/auth/auth-client"
 import { MOCK_PROVIDER } from "@/domain/auth/testing/test-api-session"
 import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
@@ -13,7 +12,7 @@ import { createTestMeResponse } from "@/infrastructure/roadmaps-api/testing/me-r
 import { createTestRoadmapResponse } from "@/infrastructure/roadmaps-api/testing/roadmap-response"
 import { server } from "@/test/msw-server"
 
-import { composeApp } from "./composition"
+import { composeApp, type AppServices } from "./composition"
 import { parseConfig } from "./config"
 
 const me = createTestMeResponse()

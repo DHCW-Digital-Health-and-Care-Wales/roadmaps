@@ -11,10 +11,9 @@ import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import type { RoadmapPlacement } from "@/domain/roadmap/roadmap-placement"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 
-import { groupPageItems } from "../editing/page-items"
 import { editItem } from "../editing/pending-changes"
 import { reorderItem } from "../editing/pending-orders"
-import { pageItemsOf } from "../testing/page-items"
+import { groupPageItems, pageItemsOf } from "../testing/page-items"
 import { summariseJumpTargets } from "./jump-targets"
 
 const item = (title: string, placement: RoadmapPlacement | null = "now") =>

@@ -1,14 +1,14 @@
-import { use } from "react"
-
 import {
-  EditSurfaceContext,
+  getEditSurfaceContext,
+  hasEditSurfaceContext,
   type EditSurfaceContextValue,
-} from "./edit-surface-context"
+} from "./edit-surface-context.svelte.ts"
 
 export function useEditSurface(): EditSurfaceContextValue {
-  const value = use(EditSurfaceContext)
-  if (!value) {
-    throw new Error("useEditSurface must be used within an EditSurfaceProvider")
+  if (!hasEditSurfaceContext()) {
+    throw new Error(
+      "useEditSurface requires provideEditSurface() in an ancestor component",
+    )
   }
-  return value
+  return getEditSurfaceContext()
 }

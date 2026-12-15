@@ -17,9 +17,9 @@ copy follows the same rules in the register _The public site_ sets.
 
 **Two things carry the rules, and this is only one of them.** The type system
 and the linter hold the mechanics: `pnpm typecheck` fails on a missing or extra
-key and a missing Welsh plural form, and `pnpm lint` rejects literal JSX text
-and configured user-facing attributes (`i18next/no-literal-string` in each app's
-`eslint.config.ts`). Nothing checks the voice. This file and the
+key and a missing Welsh plural form, and `pnpm lint` rejects literal `.svelte`
+template text and user-facing attributes (`i18n/no-literal-string` in
+`build/i18n-lint.ts`). Nothing checks the voice. This file and the
 reviewers (`quality-review`) are the only gate on it, so apply it deliberately.
 
 ## The voice, in four lines
@@ -143,8 +143,8 @@ from the shape rather than from a blank line.
    some numerals (_dau fap_, not _dau map_); `roadmaps.count_*` in `cy.ts` shows
    the pattern.
 4. `pnpm typecheck` (key parity and plural forms), `pnpm editor:test` (placeholder,
-   tag and `$t()` parity), then `pnpm lint` (no literal strings in JSX or attributes;
-   `.ts` files are not covered, so keep copy out of them).
+   tag and `$t()` parity), then `pnpm lint` (no literal strings in `.svelte`
+   templates or attributes; `.ts` files are not covered, so keep copy out of them).
 5. Update any Vitest test, Playwright spec or ARIA snapshot asserting a string
    you changed (`apps/editor/tests/e2e/AGENTS.md`, `apps/public-site/AGENTS.md`).
 6. **Welsh is machine-assisted**, and a fluent speaker reads all of `cy.ts`

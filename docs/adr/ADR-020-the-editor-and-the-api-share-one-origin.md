@@ -1,11 +1,11 @@
 # ADR-020: The editor and the API share one origin, behind edge rate limits and strict response headers; the public read has its own host
 
 - Status: Accepted (owner, 2026-11-21, identity and authorisation grilling)
-- Date: 2026-11-21 (last amended 2026-12-10, STY-110)
+- Date: 2026-11-21 (last amended 2026-12-14, ADR-022)
 
 ## Binding rules
 
-_Synced through: STY-110 amendments; sections below are authoritative on conflict._
+_Synced through: ADR-022 amendments; sections below are authoritative on conflict._
 
 - **One editor/API origin, separate public host**: Editor and API share one origin, one
   image, and no editor CORS (local Vite `/api` proxy; one `run.app` service pre-domain;
@@ -34,12 +34,13 @@ _Synced through: STY-110 amendments; sections below are authoritative on conflic
 - **Endpoint-identity header tiers**: `RequestContext` selects non-API tiers by
   `scope["endpoint"]` identity (never path prefixes or `scope["route"]`); other statuses
   (`404`/`405`/`206`) and `APIRoute`s use strict API headers:
-  - _Editor (`200`/`304`)_: `/` sends `no-store`, strict CSP (no inline script,
+  - _Editor (`200`/`304`)_: `/` sends `no-store`, strict CSP (no inline script or style,
     `frame-ancestors 'none'`), COOP, Referrer-Policy, Permissions-Policy, Trusted Types
-    report-only (no report endpoint until `CHO-069`); `/assets/*` sends
+    report-only (no report endpoint until `CHO-069`, which must allow-list Svelte 5's
+    internal `svelte-trusted-html` policy); `/assets/*` sends
     `public, max-age=31536000, immutable` and root statics (`/favicon.svg`,
     `/theme-init.js`) `public, no-cache` (`default-src 'none'` CSP) (_Decision_,
-    _STY-118_).
+    _STY-118_, _ADR-022_).
   - _Public (`200`)_: `public, max-age=300` (5-minute window after publish, unpublish,
     redaction or list rename), `Access-Control-Allow-Origin: *`,
     `Cross-Origin-Resource-Policy: cross-origin`, OGL v3 `Link`; no `Set-Cookie`,
@@ -286,6 +287,17 @@ a per-admin invitation creation rate cap remains deferred until invitations are 
   invitations per tenant under the `'access'` scope lock, refusing further creates with
   `409 invitation.pending_limit_reached`, while permitting a 1-for-1 `reissue` of an
   already-valid pending invitation at 100.
+
+### ADR-022 amendments
+
+From the Svelte 5 / SvelteKit 3 conversion (2026-12-14, ADR-022); the editor's strict CSP
+(`script-src 'self'; style-src 'self'`) and every other response header tier stand:
+
+- **Trusted Types policy for Svelte 5 (`svelte-trusted-html`)**: Svelte 5 creates its
+  internal `svelte-trusted-html` Trusted Types policy for compiled template hydration,
+  while editor code forbids `{@html}` (`svelte/no-at-html-tags`) and creates no custom
+  policy. The report-only trial remains clean; when `CHO-069` enforces Trusted Types, it
+  must include `trusted-types svelte-trusted-html` in the editor document CSP.
 
 ## Consequences
 

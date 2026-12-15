@@ -86,7 +86,7 @@ and invitations in EPC-025, then roadmaps in EPC-026 and EPC-027).
        made, such as a key the client chose, never by the short name or the values;
    - the stub `ApiRoadmapRepository`'s methods replaced, one by one, behind its export
      from the `index.ts` barrel. The existing ESLint rules already keep this folder
-     away from React, TanStack and features.
+     away from Svelte, TanStack and features.
 2. **Tests.** The shared contract (`describeRoadmapRepositoryContract`,
    `apps/editor/src/domain/roadmap/testing/roadmap-repository-contract.ts`) holds the
    Sheets adapter and the in-memory repository (ADR-002 _CHO-079 amendments_).

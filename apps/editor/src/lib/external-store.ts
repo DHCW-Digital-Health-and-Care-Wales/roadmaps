@@ -1,4 +1,4 @@
-/** A value that notifies subscribers on change, shaped for `useSyncExternalStore`. */
+/** A framework-free snapshot store that notifies subscribers on change (bridged via `fromExternalStore`). */
 export interface ExternalStore<T> {
   /** The current snapshot. Its identity only changes when `setSnapshot` changes it. */
   readonly getSnapshot: () => T

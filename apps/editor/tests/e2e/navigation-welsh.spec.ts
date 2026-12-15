@@ -14,8 +14,8 @@ import { connect, expect, test } from "./fixtures/test"
  * One test per width where the navigation changes shape: beside the page at the narrowest
  * desktop, and in the phone's drawer. Each fits with no sideways scroll. What each state
  * says, and every English run of it, is held by the unit tests
- * (`changed-roadmaps-only.test.tsx`, `unpublished-changes.test.tsx`,
- * `navigation-families.test.tsx`, `navigation-search.test.tsx`).
+ * (`changed-roadmaps-only.test.ts`, `unpublished-changes.test.ts`,
+ * `navigation-families.test.ts`, `navigation-search.test.ts`).
  */
 
 const NARROWEST_DESKTOP = { width: 1024, height: 768 }

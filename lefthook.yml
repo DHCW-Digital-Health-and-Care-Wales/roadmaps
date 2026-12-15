@@ -22,12 +22,12 @@ pre-commit:
     - name: eslint (editor)
       root: apps/editor/
       # Every extension the editor's layer rules read (eslint.config.ts's sources()).
-      glob: "*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}"
+      glob: "*.{ts,js,mjs,cjs,mts,cts,svelte}"
       run: node_modules/.bin/eslint --max-warnings=0 --no-warn-ignored {staged_files}
 
     - name: eslint (public site)
       root: apps/public-site/
-      glob: "*.{ts,tsx}"
+      glob: "*.{ts,svelte}"
       run: node_modules/.bin/eslint --max-warnings=0 --no-warn-ignored {staged_files}
 
     - name: eslint (api types)

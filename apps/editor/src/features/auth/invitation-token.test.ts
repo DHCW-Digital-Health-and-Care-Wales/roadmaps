@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
 
 import {
+  canonicalInvitationAddress,
   createInvitationTokenStore,
   invitationLink,
   takeInvitationToken,
@@ -31,6 +32,15 @@ describe("takeInvitationToken (STY-112 D5, D15)", () => {
     "",
   ])("takes nothing from %j", (address) => {
     expect(takeInvitationToken(address)).toBeNull()
+  })
+
+  it.each([
+    ["/invitations/accept", "/invitations/accept"],
+    ["/invitations/accept/", "/invitations/accept"],
+    ["/Invitations/Accept", "/invitations/accept"],
+    ["/Invitations/Accept/?lang=cy&x=1", "/invitations/accept?lang=cy&x=1"],
+  ])("canonicalises stripped address %j to %j", (rest, expected) => {
+    expect(canonicalInvitationAddress(rest)).toBe(expected)
   })
 })
 

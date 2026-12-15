@@ -1,4 +1,4 @@
-import type { QueryClient } from "@tanstack/react-query"
+import type { QueryClient } from "@tanstack/svelte-query"
 import { describe, expect, it, vi } from "vitest"
 
 import { AppError } from "./errors"

@@ -1,5 +1,5 @@
-import { act, waitFor } from "@testing-library/react"
-import { useMemo } from "react"
+import { waitFor } from "@testing-library/svelte"
+import { flushSync } from "svelte"
 import { describe, expect, it } from "vitest"
 
 import { removeItem, undoRemoval } from "@/domain/roadmap/item-removal"
@@ -10,24 +10,24 @@ import type { RoadmapPlacement } from "@/domain/roadmap/roadmap-placement"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import { connected } from "@/test/connected-state"
-import { renderHookWithProviders } from "@/test/render-with-providers"
 
-import { useRoadmapItems } from "../hooks/use-roadmap-items"
+import { useRoadmapItems } from "../hooks/use-roadmap-items.svelte.ts"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
-import { type ItemMove, useMovedMark } from "./moved-mark"
+import { renderRoadmapsHook } from "../testing/render-roadmaps-hook"
+import { type ItemMove, useMovedMark } from "./moved-mark.svelte.ts"
 import {
   dropPageItem,
   editPageItem,
   groupPageItems,
   usePageItems,
-} from "./page-items"
-import { usePendingChangesStore } from "./pending-changes-context"
+} from "./page-items.svelte.ts"
+import { usePendingChangesStore } from "./pending-changes-context.svelte.ts"
 import type { PublishNotice } from "./pending-changes-store"
 import { type OrderMove, reorderItem, undoOrder } from "./pending-orders"
 
 // `useMovedMark` (STY-071) over a roadmap's items as the page reads them, its pending
 // changes made as the page's controls make them. Which control makes each, and what the
-// mark looks like, is the page's (`roadmap-detail-page-moved-mark.test.tsx`).
+// mark looks like, is the page's (`roadmap-detail-page-moved-mark.test.ts`).
 
 const ROADMAP = "producta"
 
@@ -55,22 +55,23 @@ async function renderMovedMark() {
     [createTestRoadmap(ROADMAP, "Product A roadmap")],
     { [ROADMAP]: ITEMS },
   )
-  const { result } = renderHookWithProviders(
+  const { result } = renderRoadmapsHook(
     () => {
       const read = useRoadmapItems(ROADMAP)
-      const pageItems = usePageItems(ROADMAP, read.data)
-      const groups = useMemo(() => groupPageItems(pageItems), [pageItems])
-      const movedMark = useMovedMark({
+      const pageItems = usePageItems(ROADMAP, () => read.data)
+      const movedMark = useMovedMark(() => ({
         roadmapId: ROADMAP,
         items: read.data,
         readAt: read.dataUpdatedAt,
-        pageItems,
-        groups,
-      })
+        pageItems: pageItems.current,
+        groups: groupPageItems(pageItems.current),
+      }))
       return {
         read,
         pageItems,
-        groups,
+        get groups() {
+          return groupPageItems(pageItems.current)
+        },
         movedMark,
         store: usePendingChangesStore(),
       }
@@ -83,10 +84,10 @@ async function renderMovedMark() {
 
   /** The page's item shown titled `title`, and its position among them. */
   const find = (title: string) => {
-    const position = result.current.pageItems.findIndex(
+    const position = result.current.pageItems.current.findIndex(
       ({ shown }) => shown.title.en === title,
     )
-    const pageItem = result.current.pageItems[position]
+    const pageItem = result.current.pageItems.current[position]
     if (!pageItem) throw new Error(`No item ${title}`)
     return { pageItem, position }
   }
@@ -98,7 +99,7 @@ async function renderMovedMark() {
     ) => RoadmapChanges,
   ) => {
     const { store, read } = result.current
-    store.update(ROADMAP, (changes) => edit(changes, read.data ?? []))
+    store.current.update(ROADMAP, (changes) => edit(changes, read.data ?? []))
   }
   /** Changes the edits as `edit` does, then marks `title` moved, as a move does. */
   const move = (
@@ -107,10 +108,10 @@ async function renderMovedMark() {
     to: RoadmapPlacement,
     edit: Parameters<typeof change>[0],
   ) => {
-    act(() => {
-      change(edit)
-      result.current.movedMark.moved(find(title).pageItem, how, to)
-    })
+    const target = find(title).pageItem
+    change(edit)
+    result.current.movedMark.moved(target, how, to)
+    flushSync()
   }
 
   return {
@@ -119,7 +120,7 @@ async function renderMovedMark() {
     marked() {
       const { mark } = result.current.movedMark
       if (!mark) return null
-      const marked = result.current.pageItems.find(
+      const marked = result.current.pageItems.current.find(
         ({ key }) => key === mark.key,
       )
       return [marked?.shown.title.en, mark.move, mark.to]
@@ -153,68 +154,61 @@ async function renderMovedMark() {
     /** Edits `title`'s title, which moves it nowhere. */
     retitle(title: string, to: string) {
       const { pageItem, position } = find(title)
-      act(() => {
-        change((changes, items) =>
-          editPageItem(changes, items, pageItem, position, { title: to }),
-        )
-      })
+      change((changes, items) =>
+        editPageItem(changes, items, pageItem, position, { title: to }),
+      )
+      flushSync()
     },
     /** Adds a new item, as "Add an item" does. */
     add(title: string, placement: RoadmapPlacement) {
-      act(() => {
-        change((changes, items) =>
-          addNewItem(changes, { title, placement }, items, () =>
-            `${title.toLowerCase()}idxx`.padEnd(8, "x"),
-          ),
-        )
-      })
+      change((changes, items) =>
+        addNewItem(changes, { title, placement }, items, () =>
+          `${title.toLowerCase()}idxx`.padEnd(8, "x"),
+        ),
+      )
+      flushSync()
     },
     /** "Undo changes" on an item the roadmap holds, or Remove on a new item. */
     drop(title: string) {
       const { pageItem, position } = find(title)
-      act(() => {
-        change((changes, items) =>
-          dropPageItem(changes, items, pageItem, position),
-        )
-      })
+      change((changes, items) =>
+        dropPageItem(changes, items, pageItem, position),
+      )
+      flushSync()
     },
     /** Removes `title`, an item the roadmap holds, and its "Undo removal". */
     remove(title: string) {
       const { pageItem, position } = find(title)
       const target = { item: pageItem.item, position }
-      act(() => {
-        change((changes) => removeItem(changes, target.item, position))
-      })
+      change((changes) => removeItem(changes, target.item, position))
+      flushSync()
       return () => {
-        act(() => {
-          change((changes) => undoRemoval(changes, target))
-        })
+        change((changes) => undoRemoval(changes, target))
+        flushSync()
       }
     },
     /** "Undo order" on `placement`. */
     undoOrder(placement: RoadmapPlacement) {
-      act(() => {
-        change((changes) => undoOrder(changes, placement))
-        result.current.movedMark.orderUndone(placement)
-      })
+      change((changes) => undoOrder(changes, placement))
+      result.current.movedMark.orderUndone(placement)
+      flushSync()
     },
     /** "Discard all changes". */
     discard() {
-      act(() => {
-        result.current.store.discard(ROADMAP)
-      })
+      result.current.store.current.discard(ROADMAP)
+      flushSync()
     },
     /** A publish's end, saying what it came to. */
     published(notice: PublishNotice) {
-      act(() => {
-        result.current.store.startPublish(ROADMAP)
-        result.current.store.finishPublish(ROADMAP, notice)
-      })
+      result.current.store.current.startPublish(ROADMAP)
+      result.current.store.current.finishPublish(ROADMAP, notice)
+      flushSync()
     },
     /** Reads the roadmap's items again, as Refresh does. */
     async read() {
       const before = result.current.read.dataUpdatedAt
-      await act(() => result.current.read.refetch())
+      await result.current.read.refetch()
+      flushSync()
       await waitFor(() => {
         expect(result.current.read.dataUpdatedAt).not.toBe(before)
       })

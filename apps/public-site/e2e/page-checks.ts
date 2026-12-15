@@ -21,7 +21,7 @@ export async function axeViolations(page: Page): Promise<string[]> {
 }
 
 /**
- * Fails each test of the file that logs a console error or throws, React's hydration
+ * Fails each test of the file that logs a console error or throws, Svelte's hydration
  * mismatches included. Missing pages are served as 404.html with a 404 status, as on
  * GitHub Pages, so that page's own load is not an error.
  */

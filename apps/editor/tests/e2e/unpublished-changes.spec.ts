@@ -12,7 +12,7 @@ import { connect, expect, test } from "./fixtures/test"
  * yellow focus fill) and on the phone's menu button; the dot on the sticky strip's
  * button, by its name, is a test of its own. What each state says (the count, its lead,
  * the rail, the drawer and Disconnect's question) is held by
- * `unpublished-changes.test.tsx`; the Welsh fit by `navigation-welsh.spec.ts`.
+ * `unpublished-changes.test.ts`; the Welsh fit by `navigation-welsh.spec.ts`.
  */
 
 const DESKTOP = { width: 1280, height: 800 }

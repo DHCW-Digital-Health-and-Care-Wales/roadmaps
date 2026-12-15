@@ -2,13 +2,20 @@ import { ESLint } from "eslint"
 import tseslint from "typescript-eslint"
 import { describe, expect, it } from "vitest"
 
-import { noFixedPausesInTests } from "../eslint.base.ts"
+import { noFixedPausesInTests, svelteParser } from "../eslint.base.ts"
 
 const eslint = new ESLint({
   cwd: import.meta.dirname,
   overrideConfigFile: true,
   overrideConfig: [
-    { files: ["**/*.{ts,tsx}"], languageOptions: { parser: tseslint.parser } },
+    { files: ["**/*.ts"], languageOptions: { parser: tseslint.parser } },
+    {
+      files: ["**/*.svelte"],
+      languageOptions: {
+        parser: svelteParser,
+        parserOptions: { parser: tseslint.parser },
+      },
+    },
     noFixedPausesInTests,
   ],
 })
@@ -41,16 +48,22 @@ describe("tests/no-fixed-pause", () => {
   })
 
   it.each([
-    "apps/editor/src/features/x.test.tsx",
-    "apps/editor/tests/e2e/x.spec.ts",
-    "apps/editor/tests/e2e/fixtures/x.ts",
-    "apps/public-site/e2e/x.ts",
-    "apps/editor/src/features/roadmaps/testing/x.ts",
-    "apps/editor/src/test/x.ts",
-  ])("covers %s", async (filePath) => {
-    expect(await lint("setTimeout(done, 50)", filePath)).toEqual([
-      "tests/no-fixed-pause",
-    ])
+    ["apps/editor/src/features/x.test.ts", "setTimeout(done, 50)"],
+    [
+      "apps/editor/src/features/x.test.svelte",
+      "<script lang='ts'>setTimeout(done, 50)</script>",
+    ],
+    ["apps/editor/tests/e2e/x.spec.ts", "setTimeout(done, 50)"],
+    ["apps/editor/tests/e2e/fixtures/x.ts", "setTimeout(done, 50)"],
+    ["apps/public-site/e2e/x.ts", "setTimeout(done, 50)"],
+    ["apps/editor/src/features/roadmaps/testing/x.ts", "setTimeout(done, 50)"],
+    [
+      "apps/editor/src/test/x.svelte",
+      "<script lang='ts'>setTimeout(done, 50)</script>",
+    ],
+    ["apps/editor/src/test/x.ts", "setTimeout(done, 50)"],
+  ])("covers %s", async (filePath, code) => {
+    expect(await lint(code, filePath)).toEqual(["tests/no-fixed-pause"])
   })
 
   it("leaves the app's own code alone", async () => {

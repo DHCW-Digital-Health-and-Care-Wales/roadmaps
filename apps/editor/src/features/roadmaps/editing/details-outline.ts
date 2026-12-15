@@ -16,7 +16,7 @@ import {
   MAX_DETAIL_LEVEL,
 } from "@/domain/roadmap/item-details"
 
-/** A detail as the editor holds it: its text as typed, and an identity for React and focus. */
+/** A detail as the editor holds it: its text as typed, and an identity for keyed rendering and focus. */
 export interface EditorLine extends DetailLine {
   id: number
 }

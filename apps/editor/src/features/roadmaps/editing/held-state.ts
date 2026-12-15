@@ -5,7 +5,7 @@
  * only, like the pending-edit store, and never part of the auth state.
  */
 
-import type { QueryClient } from "@tanstack/react-query"
+import type { QueryClient } from "@tanstack/svelte-query"
 
 import type { AuthState } from "@/domain/auth/auth-client"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"

@@ -1,12 +1,13 @@
-import { act, renderHook } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
+
+import { testEffectRoot } from "@/test/test-effect-root.svelte.ts"
 
 import {
   ITEMS_VIEW_STORAGE_KEY,
   readItemsView,
   storeItemsView,
   useItemsView,
-} from "./use-items-view"
+} from "./use-items-view.svelte.ts"
 
 describe("the items' view, kept on the device (STY-067 S11)", () => {
   afterEach(() => {
@@ -38,21 +39,29 @@ describe("the items' view, kept on the device (STY-067 S11)", () => {
       throw new DOMException("blocked", "SecurityError")
     })
 
-    const { result } = renderHook(() => useItemsView())
-    expect(result.current[0]).toBe("cards")
-    act(() => {
-      result.current[1]("compact")
+    let view!: ReturnType<typeof useItemsView>
+    const cleanup = testEffectRoot(() => {
+      view = useItemsView()
     })
-    expect(result.current[0]).toBe("compact")
+    expect(view.current).toBe("cards")
+    view.choose("compact")
+    expect(view.current).toBe("compact")
+    cleanup()
   })
 
   it("is read again by the next page that opens", () => {
-    const first = renderHook(() => useItemsView())
-    act(() => {
-      first.result.current[1]("compact")
+    let first!: ReturnType<typeof useItemsView>
+    const cleanupFirst = testEffectRoot(() => {
+      first = useItemsView()
     })
-    first.unmount()
+    first.choose("compact")
+    cleanupFirst()
 
-    expect(renderHook(() => useItemsView()).result.current[0]).toBe("compact")
+    let second!: ReturnType<typeof useItemsView>
+    const cleanupSecond = testEffectRoot(() => {
+      second = useItemsView()
+    })
+    expect(second.current).toBe("compact")
+    cleanupSecond()
   })
 })

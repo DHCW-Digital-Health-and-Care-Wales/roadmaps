@@ -1,8 +1,8 @@
-import { flushSync } from "react-dom"
+import { flushSync } from "svelte"
 
-import { REDUCED_MOTION } from "@/lib/use-media-query"
+import { REDUCED_MOTION } from "@/lib/media-queries"
 
-import type { PageItem } from "./page-items"
+import type { PageItem } from "./pending-types"
 
 /**
  * How far a change takes the items it moves: within a placement, about 0.4 seconds, or
@@ -27,14 +27,12 @@ let current: ViewTransition | null = null
  * Makes a change to where items show, `update`, as a view transition: from the Move
  * menu, the moved item travels from where it was to where it lands, the items it passes
  * moving aside, then shows its mark (STY-072, D6); on "Undo order" (STY-073), each item
- * travels to where the undo puts it, none marked. The pending edits are read through
- * `useSyncExternalStore`, whose updates are sync, so React's own `ViewTransition`
- * never animates them: the browser's API runs `update` once it has drawn the page as it
- * was, and `flushSync` draws the move, focus and mark included, before it draws the
- * page as it is. A move made while another travels skips that one, which ends at once
- * where it lands, and plays from there (S3), as a press between the pinned bars does.
- * Where the system asks for reduced motion or the browser has no view transitions with
- * types, nothing travels: the move shows at once (S4).
+ * travels to where the undo puts it, none marked. The browser's API runs `update` once it
+ * has drawn the page as it was, and `flushSync` draws the move, focus and mark included,
+ * before it draws the page as it is. A move made while another travels skips that one,
+ * which ends at once where it lands, and plays from there (S3), as a press between the
+ * pinned bars does. Where the system asks for reduced motion or the browser has no view
+ * transitions with types, nothing travels: the move shows at once (S4).
  */
 export function travel(kind: TravelKind, update: () => void): void {
   if (!canTravel()) {
@@ -47,7 +45,6 @@ export function travel(kind: TravelKind, update: () => void): void {
   root.setAttribute(TRAVELLING, "")
   const transition = document.startViewTransition({
     update: () => {
-      // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- The view transition captures the new state, so the DOM must update synchronously.
       flushSync(update)
     },
     types: [TRAVEL_TYPES[kind]],

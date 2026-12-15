@@ -352,6 +352,10 @@ test.describe("organisation filter", () => {
     BOTH,
     async ({ page }) => {
       await page.goto(`en/${first.slug}/?org=cavuhb`)
+      const clear = page
+        .getByRole("banner")
+        .getByRole("button", { name: "Clear filter" })
+      await expect(clear).toBeVisible()
       await withoutScrollAnchoring(page)
       await page.locator("#roadmap").evaluate((element) => {
         element.scrollIntoView({ block: "start", behavior: "instant" })
@@ -364,9 +368,6 @@ test.describe("organisation filter", () => {
       })
       const before = await top(card)
 
-      const clear = page
-        .getByRole("banner")
-        .getByRole("button", { name: "Clear filter" })
       await clear.click()
       await expect(page).not.toHaveURL(/org=/)
       await expect(clear).toHaveCount(0)
@@ -382,6 +383,7 @@ test.describe("organisation filter", () => {
       await page.setViewportSize({ width: 320, height: 640 })
       for (const path of ["en/?org=cavuhb", `cy/${first.slug}/?org=cavuhb`]) {
         await page.goto(path)
+        await expect(page.locator("[data-filter-strip]")).toBeVisible()
         // The strip under the header doesn't cover the top of the page.
         expect(
           await page.evaluate(() => {
@@ -444,6 +446,7 @@ test.describe("short screens, such as 400% zoom", () => {
     await page.setViewportSize({ width: 320, height: 256 })
     // With the filter strip, whose taller-header offsets this overrides.
     await page.goto(`en/${first.slug}/?org=cavuhb`)
+    await expect(page.locator("[data-filter-strip]")).toBeVisible()
     const roadmapTop = await page.evaluate(() => {
       const roadmap = document.getElementById("roadmap")
       if (!roadmap) throw new Error("The page has no roadmap")

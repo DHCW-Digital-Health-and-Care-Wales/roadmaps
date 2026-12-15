@@ -1,7 +1,7 @@
 # ADR-008: Internationalisation — English and Welsh
 
 - Status: Accepted
-- Date: 2026-11-10 (last amended 2026-12-08, DEF-041 / DEF-042)
+- Date: 2026-11-10 (last amended 2026-12-14, ADR-022)
 
 ## Context
 
@@ -111,6 +111,28 @@ decision and the `STY-095` marking rule stand, with two accepted exceptions in t
   `dialogs/add-roadmap-form.tsx`, `families/family-form.tsx`): carry no control-level
   `lang="en"`, avoiding overriding Welsh `aria-label` names and inconsistent screen-reader
   behaviour on editable inputs.
+
+### ADR-022 amendments
+
+From the Svelte 5 / SvelteKit 3 conversion (2026-12-14, ADR-022); the bilingual catalogues,
+six Welsh CLDR plural forms, `i18next` in the editor, zero-library catalogues in the
+public site, SC 3.1.2 English-fallback marking and the DEF-041 / DEF-042 exceptions (on
+their `.svelte` counterparts) all stand:
+
+- **Editor i18n bridge**: `react-i18next` is replaced by
+  `apps/editor/src/i18n/svelte-i18n.svelte.ts` (`setI18nContext`, `useTranslation`,
+  `useI18n`, subscribing to `languageChanged` via `svelte/reactivity`'s `createSubscriber`)
+  and a tokenising `<Trans>` (`apps/editor/src/i18n/trans.svelte`, zero `{@html}`) taking
+  Svelte 5 snippets. `LanguageSwitcher` lives in
+  `apps/editor/src/components/layout/language-switcher.svelte` on `bits-ui`'s
+  `DropdownMenu`.
+- **Public-site sentences**: `useStrings()` (`apps/public-site/src/i18n/language-context.svelte.ts`)
+  and typed `SentencePart` / `sentence()` (`apps/public-site/src/i18n/sentence.ts`) render
+  through `<Sentence>` (`apps/public-site/src/components/sentence.svelte`) and
+  `<ContentText>` (`apps/public-site/src/components/content-text.svelte`).
+- **Literal-copy lint**: `eslint-plugin-i18next` is replaced by `i18n/no-literal-string`
+  (`build/i18n-lint.ts`), covering `.svelte` templates and user-facing attributes in both
+  apps (exempting tests and `apps/editor/src/components/ui/**`).
 
 ## Consequences
 

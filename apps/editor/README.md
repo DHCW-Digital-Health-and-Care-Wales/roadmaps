@@ -9,7 +9,7 @@ public site, reads the same data source and shows the published roadmaps. The
 (and [Public reader](../../docs/backlog/personas/public-reader.md) shapes what Product
 Leads publish).
 
-It is a static, frontend-only React app hosted on GitHub Pages:
+It is a static, frontend-only Svelte 5 / SvelteKit 3 app hosted on GitHub Pages:
 **<https://dhcw-digital-health-and-care-wales.github.io/roadmaps/>**. You connect a
 Google account; the app reads the **roadmap index** (the first tab) of one Google
 Spreadsheet and lists each roadmap as a card, published or not. A roadmap's page shows
@@ -69,7 +69,7 @@ rules. `app/` is the composition root and the only place that knows about Google
 ```mermaid
 flowchart TD
   subgraph browser["Browser: static SPA on GitHub Pages"]
-    ui["UI: routes/ and features/*/pages, components<br/>React 19 · shadcn/ui · i18next"]
+    ui["UI: routes/ and features/*/pages, components<br/>Svelte 5 · SvelteKit 3 · bits-ui · i18next"]
     hooks["Application hooks: features/*/hooks<br/>TanStack Query"]
     domain["domain/ (framework-free)<br/>Roadmap · RoadmapRepository · AuthClient · AppError"]
     app["app/ composition root<br/>picks the adapters"]
@@ -96,9 +96,9 @@ flowchart TD
 | `apps/editor/src/domain/`                                                      | `Roadmap`, `RoadmapRepository`, `MembersRepository`, `AuthClient`: plain TypeScript types/ports | `lib/` only                      |
 | `apps/editor/src/infrastructure/`                                              | Google Sheets and GIS adapters, the API's error mapping; Zod at the boundary                    | `domain/`, `lib/`, `api-types`   |
 | `apps/editor/src/features/<name>/`                                             | hooks (TanStack Query), components and pages for one feature                                    | `domain/`, `lib/`, `components/` |
-| `apps/editor/src/routes/`                                                      | thin TanStack Router file routes                                                                | features                         |
-| `apps/editor/src/app/`                                                         | config, composition root, providers, router                                                     | everything                       |
-| `apps/editor/src/components/`, `apps/editor/src/lib/`, `apps/editor/src/i18n/` | shadcn/ui, app shell, theme; small utilities; i18n setup and catalogues                         | —                                |
+| `apps/editor/src/routes/`                                                      | thin SvelteKit 3 file routes                                                                    | features                         |
+| `apps/editor/src/app/`                                                         | config, composition root, context providers, root layout                                        | everything                       |
+| `apps/editor/src/components/`, `apps/editor/src/lib/`, `apps/editor/src/i18n/` | bits-ui primitives, app shell, theme; small utilities; i18n setup and catalogues                | —                                |
 | `apps/editor/build/`                                                           | build-time helpers (the GitHub Pages base path, the footer version, lint rules)                 | —                                |
 
 **The repository abstraction.** The UI only ever sees `Roadmap` (its id, its title in
@@ -125,7 +125,7 @@ interface RoadmapRepository {
 
 `GoogleSheetsRoadmapRepository` implements it, and in API mode an `ApiRoadmapRepository`
 per tenant (EPC-027). `app/composition.ts` picks one by `VITE_DATA_SOURCE` and hands
-React, through `RoadmapRepositoryProvider`, the repository for each scope
+Svelte, through `provideRoadmapRepository` in `app/app-context.svelte`, the repository for each scope
 (`roadmapRepositoryFor`). The Sheets and in-memory implementations pass the shared
 contract test (`describeRoadmapRepositoryContract`); the API's is held by stateless MSW
 tests and against the real API by the full-stack E2E suite (ADR-002), so
@@ -134,8 +134,8 @@ the same way: the UI uses the `AuthClient` port, implemented by
 `infrastructure/google-identity/` (the only code that touches the `google` global) or
 `infrastructure/roadmaps-api/`.
 
-Routing uses hash history (`/roadmaps/#/roadmaps/producta`), so deep links survive a
-reload on GitHub Pages without a 404 fallback (ADR-004).
+Routing uses SvelteKit 3 hash history (`/roadmaps/#/roadmaps/producta`), so deep links survive a
+reload on GitHub Pages without a 404 fallback (ADR-022; carries forward ADR-004).
 
 ## Getting started
 
@@ -258,7 +258,7 @@ variables: they are compiled into the public JavaScript.
 From the repository root:
 
 ```sh
-pnpm editor:typecheck  # tsc -b over app, config and E2E projects
+pnpm editor:typecheck  # svelte-check + tsc -b over app, config and E2E projects
 pnpm editor:lint       # ESLint, zero warnings allowed (includes layering, i18n and design-token rules)
 pnpm format:check      # Prettier over the whole repository (pnpm format to fix)
 pnpm editor:test       # Vitest unit + component tests; no network, no Google

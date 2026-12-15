@@ -22,6 +22,7 @@ import os
 import socket
 import sys
 import time
+from pathlib import Path
 
 from roadmaps_api import middleware
 from roadmaps_api.app import EDITOR_STATIC_DIR
@@ -134,7 +135,12 @@ def listeners() -> set[tuple[str, int]]:
 
 
 def one_asset_per_type() -> dict[str, str]:
-    names = sorted(os.listdir(f"{EDITOR_DIR}/assets"))
+    assets_dir = f"{EDITOR_DIR}/assets"
+    names = sorted(
+        Path(root, name).relative_to(assets_dir).as_posix()
+        for root, _dirs, files in os.walk(assets_dir)
+        for name in files
+    )
     found = {}
     for extension in ASSET_TYPES:
         matching = [name for name in names if name.endswith(extension)]

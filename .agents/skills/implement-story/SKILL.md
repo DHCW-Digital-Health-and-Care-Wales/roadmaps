@@ -188,8 +188,7 @@ with the PR_). When this record closes the epic, sweep its `delivery-notes.md`
 as `docs/AGENTS.md` says before archiving the epic. A record delivered in part
 or handed back blocked returns to `Proposed` (or
 `Needs grilling`), with a Decisions entry naming what remains. Commit only intended files with a conventional commit
-message (`feat(scope): …`); preserve unrelated work and generated outputs
-(commit `apps/editor/src/routeTree.gen.ts` when routes change).
+message (`feat(scope): …`); preserve unrelated work and generated outputs.
 
 Completion: acceptance criteria covered, the head's full gate and each kind of
 change's evidence (`references/validation.md`, which says what a loaded host leaves

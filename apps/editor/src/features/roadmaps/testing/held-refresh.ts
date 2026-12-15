@@ -1,6 +1,7 @@
-import type { QueryClient } from "@tanstack/react-query"
-import { act, screen, waitFor } from "@testing-library/react"
+import type { QueryClient } from "@tanstack/svelte-query"
+import { screen, waitFor } from "@testing-library/dom"
 import type { UserEvent } from "@testing-library/user-event"
+import { tick } from "svelte"
 import { expect, vi } from "vitest"
 
 import type { RoadmapRepository } from "@/domain/roadmap/roadmap-repository"
@@ -27,10 +28,9 @@ export async function holdRefresh(
   await refreshRoadmap(user)
   expect(held).toHaveBeenCalled()
   return async () => {
-    await act(async () => {
-      release()
-      await released
-    })
+    release()
+    await released
+    await tick()
     await waitFor(() => {
       expect(
         screen.getByRole("button", { name: "More", hidden: true }),
@@ -43,6 +43,7 @@ export async function holdRefresh(
  * Reads everything on the page again, as the browser does when it comes back online:
  * a further read while the dialog is open, once `holdRefresh`'s has landed.
  */
-export function readAgain(queryClient: QueryClient): Promise<void> {
-  return act(() => queryClient.refetchQueries())
+export async function readAgain(queryClient: QueryClient): Promise<void> {
+  await queryClient.refetchQueries()
+  await tick()
 }

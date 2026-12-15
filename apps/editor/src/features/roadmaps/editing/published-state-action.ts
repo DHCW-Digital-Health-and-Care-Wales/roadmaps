@@ -1,4 +1,4 @@
-import type { PublishedState } from "./use-published-state"
+import type { PublishedState } from "./use-published-state.svelte.ts"
 
 /**
  * What the action offers now, "Publish roadmap" or "Unpublish roadmap": a button beside

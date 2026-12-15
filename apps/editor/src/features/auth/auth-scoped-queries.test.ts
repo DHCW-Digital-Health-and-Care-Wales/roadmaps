@@ -1,5 +1,4 @@
-import { QueryClient, QueryObserver } from "@tanstack/react-query"
-import { act } from "react"
+import { QueryClient, QueryObserver } from "@tanstack/svelte-query"
 import { describe, expect, it, vi } from "vitest"
 
 import type { AuthState } from "@/domain/auth/auth-client"
@@ -71,9 +70,7 @@ describe("invalidateAuthScopedQueriesOnSessionEnd", () => {
     const authClient = createFakeAuthClient(connected)
     invalidateAuthScopedQueriesOnSessionEnd(authClient, queryClient)
 
-    act(() => {
-      authClient.setState({ status: "expired" })
-    })
+    authClient.setState({ status: "expired" })
 
     await vi.waitFor(() => {
       expect(isInvalidated(scopedKey)).toBe(true)
@@ -101,9 +98,7 @@ describe("invalidateAuthScopedQueriesOnSessionEnd", () => {
     const unsubscribe = observer.subscribe(() => undefined)
     void observer.refetch()
 
-    act(() => {
-      authClient.setState({ status: "expired" })
-    })
+    authClient.setState({ status: "expired" })
     await vi.waitFor(() => {
       expect(isInvalidated(scopedKey)).toBe(true)
     })
@@ -127,14 +122,10 @@ describe("invalidateAuthScopedQueriesOnSessionEnd", () => {
       queryClient,
     )
 
-    act(() => {
-      authClient.setState({ status: "connecting" })
-    })
+    authClient.setState({ status: "connecting" })
     stop()
-    act(() => {
-      authClient.setState({ status: "connected", expiresAt: Date.now() })
-      authClient.setState({ status: "expired" })
-    })
+    authClient.setState({ status: "connected", expiresAt: Date.now() })
+    authClient.setState({ status: "expired" })
 
     expect(isInvalidated(scopedKey)).toBe(false)
   })

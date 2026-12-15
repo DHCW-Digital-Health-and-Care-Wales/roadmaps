@@ -17,8 +17,8 @@ import { connect, expect, test } from "./fixtures/test"
  * first; a confirmed removal stays in place, struck through, with "Undo removal"
  * focused, until the roadmap is published, which deletes its row. A co-lead's change
  * to it stops the publish for review. A new item's Remove, which asks the same question
- * and drops it at once, is held by `roadmap-detail-page-removing.test.tsx` and
- * `roadmap-detail-page-adding.test.tsx`.
+ * and drops it at once, is held by `roadmap-detail-page-removing.test.ts` and
+ * `roadmap-detail-page-adding.test.ts`.
  */
 
 const EXPLORED = "Card being explored"

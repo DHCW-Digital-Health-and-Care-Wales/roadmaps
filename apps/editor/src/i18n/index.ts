@@ -8,4 +8,10 @@ export {
   supportedLanguages,
   type Language,
 } from "./languages"
-export { useLanguage } from "./use-language"
+export {
+  setI18nContext,
+  useI18n,
+  useTranslation,
+} from "./svelte-i18n.svelte.ts"
+export { default as Trans } from "./trans.svelte"
+export { useLanguage } from "./use-language.svelte.ts"

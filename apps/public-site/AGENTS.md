@@ -6,12 +6,13 @@ repository root.
 ## What this is
 
 The public face of DHCW's product roadmaps, read by the public in English and Welsh: a
-static Vite and React site prerendered (`apps/public-site/scripts/prerender.ts`) from a
-snapshot that `pnpm site:sync` fetches from the spreadsheet or the API's public
-read (`apps/public-site/README.md`). It is published at `/product-roadmaps/` by
-the `product-roadmaps` repository's deploy, nightly and by hand, from `main` here
-(ADR-016, _The public site_), so a change merged here goes public at the next run.
-The spreadsheet format it reads is the root README's _Spreadsheet format_.
+static Svelte 5 and SvelteKit 3 site prerendered with `@sveltejs/adapter-static`
+(`apps/public-site/vite.config.ts`, ADR-022) from a snapshot that `pnpm site:sync`
+fetches from the spreadsheet or the API's public read (`apps/public-site/README.md`). It
+is published at `/product-roadmaps/` by the `product-roadmaps` repository's deploy,
+nightly and by hand, from `main` here (ADR-016, _The public site_), so a change merged
+here goes public at the next run. The spreadsheet format it reads is the root README's
+_Spreadsheet format_.
 
 ## Content and data
 
@@ -34,20 +35,21 @@ The spreadsheet format it reads is the root README's _Spreadsheet format_.
   budget (ADR-008's amendments). Roadmap content stays data, rendered with
   `<ContentText>`, which marks English shown in place of Welsh.
 - **Privacy**: add no cookies, analytics or calls to third-party services. The one
-  exception is the Simple Analytics script in `apps/public-site/index.html`, which the
+  exception is the Simple Analytics script in `apps/public-site/src/app.html`, which the
   privacy note (`infoPages.privacy` in the catalogues) describes; keep the two in step.
 - **Dependencies**: prefer none.
 
 ## Code conventions
 
-Follow `apps/typescript-react-conventions.md`, the TypeScript and React conventions both
+Follow `apps/typescript-svelte-conventions.md`, the TypeScript and Svelte conventions both
 apps share.
 
 ## Tests
 
 - The seams of the root guide's test rule, lowest first: a parsing or schema script in
   `apps/public-site/scripts/` or a helper in `apps/public-site/src/lib/`, a component, a
-  page, `App`, then `entry-server` for the prerendered HTML.
+  page, SvelteKit route entries and loaders (`apps/public-site/src/routes/routes.test.ts`),
+  then `svelte/server` prerendered HTML (`apps/public-site/src/routes/ssr.node.test.ts`).
 - A Playwright spec holds only what a built site in a browser shows: pages with
   JavaScript off, navigation and the base path, the fonts rendered, focus and its ring,
   what is in view and what stays in place as the page scrolls or filters, controls that
@@ -65,9 +67,8 @@ apps share.
 ## Commands and checks
 
 - Run `pnpm site:sync` before `pnpm site:dev` or `pnpm site:build` against live data.
-  The dev server renders in the browser only; to check the prerendered pages, build and
-  `pnpm site:preview` with JavaScript off. A parallel worktree has its own ports
-  (`pnpm worktree:info`).
+  To verify the static prerendered output with JavaScript off, run `pnpm site:build` and
+  `pnpm site:preview`. A parallel worktree has its own ports (`pnpm worktree:info`).
 - A change to page structure, links, headings or text fails the ARIA snapshots in
   `apps/public-site/e2e/__snapshots__/`. Regenerate them with
   `pnpm site:test:e2e e2e/structure.spec.ts --update-snapshots=changed`, or `=all` when

@@ -1,6 +1,6 @@
 # ADR-004: TanStack Router with file-based routes and hash history
 
-- Status: Accepted
+- Status: Superseded by ADR-022 (hash history for static deployment carries forward in ADR-022)
 - Date: 2026-11-10
 
 ## Context

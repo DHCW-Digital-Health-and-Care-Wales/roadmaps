@@ -1,12 +1,12 @@
-import i18next from "eslint-plugin-i18next"
 import { globalIgnores } from "eslint/config"
 import globals from "globals"
 
-import { reactAppConfig } from "../../eslint.base.ts"
+import { noLiteralStringsInSvelte, svelteAppConfig } from "../../eslint.base.ts"
 
-export default reactAppConfig(
+export default svelteAppConfig(
   { tsconfigRootDir: import.meta.dirname },
   globalIgnores([
+    ".svelte-kit*",
     "dist",
     "dist-ssr",
     "test-results",
@@ -16,7 +16,7 @@ export default reactAppConfig(
     ".lighthouseci",
   ]),
   {
-    files: ["**/*.{ts,tsx}"],
+    files: ["**/*.{ts,svelte}"],
     rules: {
       // `||` deliberately treats empty sheet and env strings as missing.
       "@typescript-eslint/prefer-nullish-coalescing": [
@@ -25,26 +25,9 @@ export default reactAppConfig(
       ],
     },
   },
-  {
-    // All interface text comes from the catalogues (ADR-008): no literal JSX text or
-    // literal user-facing attributes. Tests are exempt.
-    files: ["src/**/*.tsx"],
-    ignores: ["src/**/*.test.tsx"],
-    plugins: { i18next },
-    rules: {
-      "i18next/no-literal-string": [
-        "error",
-        {
-          mode: "jsx-only",
-          "jsx-attributes": {
-            include: [
-              "^(aria-label|aria-description|aria-roledescription|aria-valuetext|title|alt|placeholder|label)$",
-            ],
-          },
-        },
-      ],
-    },
-  },
+  // All interface text comes from the catalogues (ADR-008): no literal template text or
+  // literal user-facing attributes. Tests are exempt.
+  noLiteralStringsInSvelte({ ignores: ["src/**/*.test.*", "src/test/**"] }),
   {
     // The catalogues fill counts into their text unformatted, so the prerendered page
     // and the browser's render give the same text. Only numbers are allowed: the
@@ -63,11 +46,6 @@ export default reactAppConfig(
         },
       ],
     },
-  },
-  {
-    // Build-time entry, never hot-reloaded.
-    files: ["src/entry-server.tsx"],
-    rules: { "react-refresh/only-export-components": "off" },
   },
   {
     files: ["scripts/**/*.ts", "e2e/**/*.ts", "*.config.ts"],

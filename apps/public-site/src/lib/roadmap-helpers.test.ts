@@ -1,7 +1,5 @@
-import { createElement, Fragment, type ReactNode } from "react"
-import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
-import { catalogues } from "../i18n"
+import { catalogues, type Sentence, type SentencePart } from "../i18n"
 import {
   countInParentheses,
   countItems,
@@ -69,9 +67,23 @@ const englishOnly: OrgFilter = {
   },
   includeNational: false,
 }
-/** A sentence as the page renders it, any English in a Welsh one marked. */
-const html = (node: ReactNode) =>
-  renderToStaticMarkup(createElement(Fragment, null, node))
+/** A sentence as `<Sentence>` renders it, any English in a Welsh one marked. */
+function partHtml(part: SentencePart): string {
+  if (typeof part === "string") return part
+  if (part.kind === "marked") {
+    return part.lang
+      ? `<span lang="${part.lang}">${part.text}</span>`
+      : part.text
+  }
+  if (part.kind === "sr-only") {
+    return `<span class="sr-only">${part.parts.map(partHtml).join("")}</span>`
+  }
+  return ""
+}
+const html = (node: SentencePart | Sentence): string =>
+  Array.isArray(node)
+    ? node.map(partHtml).join("")
+    : partHtml(node as SentencePart)
 type ItemCount = Parameters<typeof itemsStatus>[0]
 type ItemsStatusOptions = NonNullable<Parameters<typeof itemsStatus>[4]>
 

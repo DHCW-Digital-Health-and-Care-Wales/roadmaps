@@ -80,7 +80,7 @@ report in the conversation only.
      `QueryCache.onError`, a token read outside `getAccessToken`. Fix: enforce it in
      one entry point, else document it in the owning module or an ADR.
    - **Repeated work.** The same fetch, parse or derivation twice on one path;
-     an effect that recomputes what `select` or `useMemo` should; two queries
+     an `$effect` that recomputes what `select` or `$derived` should; two queries
      for one answer.
    - **Clumsy shape.** A boolean prop that makes a component do two jobs; a
      component with a growing `variant` ladder where composition would do; one
@@ -135,23 +135,23 @@ report in the conversation only.
      and the PR, an epic-only rule in the epic's `delivery-notes.md`.
    - **Change shape.** Scope the story does not reflect (name it so the story
      is updated); a mechanical rename mixed into logic; unrelated refactors;
-     generated files (`routeTree.gen.ts`, lockfile) changed without their
-     cause; a deviation from an ADR that does not update or supersede it.
+     generated files (`packages/api-types/src/generated/`, lockfile) changed without
+     their cause; a deviation from an ADR that does not update or supersede it.
    - **Layout.** A file in the wrong place or grown past a natural split (one
      concept per module, kebab-case names, named exports, tests beside the
      code); new keys appended to a catalogue out of its feature grouping, or
      present in `cy.ts` in a different order from `en.ts`; new fields prepended
      rather than placed beside related ones.
    - **Design-system drift.** Component, slot, spacing, typography and
-     recipe choices, in class helpers and variant strings as well as JSX,
-     checked against `apps/editor/src/components/ui/` (stay close to upstream shadcn on
-     Base UI; added with the shadcn CLI, never a hand-rolled competing
-     primitive, never Radix), ADR-005 and `apps/editor/AGENTS.md`: theme tokens
-     (ADR-010) over raw colours, `cn(buttonVariants())` for
-     links styled as buttons, existing layout pieces (`AppShell`, `StatusPanel`,
-     `StickyHeader`) over near-copies, sentence-case copy. Verify a suggested
-     token, variant or hook exists before recommending it; demand no
-     speculative alias or hook.
+     recipe choices, in class helpers and variant strings as well as Svelte
+     templates, checked against `apps/editor/src/components/ui/` (`bits-ui`
+     primitives styled with DHCW tokens; never a hand-rolled competing overlay
+     primitive, never Radix or Base UI), ADR-022 and `apps/editor/AGENTS.md`: theme
+     tokens (ADR-010) over raw colours, `cn(buttonVariants())` for links styled as
+     buttons, existing layout pieces (`AppShell`, `StatusPanel`, `StickyHeader`)
+     over near-copies, sentence-case copy. Verify a suggested token, variant or
+     rune helper exists before recommending it; demand no speculative alias or
+     helper.
    - **Left in a touched file.** A violation the change's touched files
      already carry within reach of its edit: leave each touched file tidier,
      proportionally. Name the violation and the line, and do not demand a wider
@@ -186,7 +186,7 @@ Never grade up to look thorough: three accurate findings beat twelve padded ones
 - <specific patterns worth repeating>
 
 ### Findings
-1. 🔴 **<short title>** — `path/to/file.tsx:123`
+1. 🔴 **<short title>** — `path/to/file.svelte:123`
    <what is wrong, and the cost of leaving it>
    **Fix:** <the concrete change>
 

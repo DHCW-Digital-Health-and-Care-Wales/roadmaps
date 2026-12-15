@@ -1,4 +1,4 @@
-import { QueryClient, QueryObserver } from "@tanstack/react-query"
+import { QueryClient, QueryObserver } from "@tanstack/svelte-query"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { roadmapKeysFor } from "../hooks/roadmap-queries"

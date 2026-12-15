@@ -4,7 +4,7 @@ import { IWAN, expect, signInAs, test } from "./fixtures/test"
 // renaming and recolouring it, each kept across a reload, and a name another tab took,
 // refused by the API. In Cwm Aur, under names new to each attempt, so parallel specs and
 // CI's retries never meet them; the seed's families, which `adding-a-roadmap.spec.ts`
-// chooses, are never changed. The forms' rules are held by `families-page.test.tsx`.
+// chooses, are never changed. The forms' rules are held by `families-page.test.ts`.
 
 test("an Admin adds a family in Cwm Aur, renames and recolours it, and can't take another's name", async ({
   page,

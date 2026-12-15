@@ -3,7 +3,7 @@ import {
   type QueryClient,
   type QueryKey,
   type RefetchOptions,
-} from "@tanstack/react-query"
+} from "@tanstack/svelte-query"
 
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import type { RoadmapRepository } from "@/domain/roadmap/roadmap-repository"

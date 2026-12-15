@@ -3,11 +3,17 @@
  * text: its Welsh is optional, and an empty Welsh value falls back to English. In
  * development each English fallback is logged once, so the missing Welsh is easy to find.
  */
-import { createElement, type ReactNode } from "react"
 import type { Localised } from "../lib/types"
 import type { Language } from "./languages"
+import type { SentencePart } from "./sentence"
 
 const missingWelsh = new Set<string>()
+
+/** Text in a page's language, with `lang` set only when it fell back to another language. */
+export interface ResolvedText {
+  readonly text: string
+  readonly lang: Language | undefined
+}
 
 /** Content in `lang`, and the language it is actually in: English when the Welsh is empty. */
 export function resolve(
@@ -40,10 +46,7 @@ export const localise = (value: Localised, lang: Language): string =>
  * Content in `lang`, with the `lang` its element needs: set only when the text fell
  * back to English, so screen readers switch pronunciation (ADR-008, WCAG 2.2 SC 3.1.2).
  */
-export function resolveMarked(
-  value: Localised,
-  lang: Language,
-): { text: string; lang: Language | undefined } {
+export function resolveMarked(value: Localised, lang: Language): ResolvedText {
   const resolved = resolve(value, lang)
   return {
     text: resolved.text,
@@ -52,10 +55,11 @@ export function resolveMarked(
 }
 
 /**
- * Content in `lang` to render, in a sentence too: English shown in place of empty Welsh
- * is wrapped in a `lang="en"` span, and text in the page's language is left plain.
+ * Content in `lang` as a `SentencePart`: English shown in place of empty Welsh
+ * carries `{ kind: "marked", text, lang: "en" }`, and text in the page's
+ * language is left as a plain string.
  */
-export function localiseMarked(value: Localised, lang: Language): ReactNode {
+export function localiseMarked(value: Localised, lang: Language): SentencePart {
   const { text, lang: marked } = resolveMarked(value, lang)
-  return marked ? createElement("span", { lang: marked }, text) : text
+  return marked ? { kind: "marked", text, lang: marked } : text
 }

@@ -26,6 +26,8 @@ test("text is the self-hosted variable Roboto, with Welsh ŵ and ŷ", async ({
     if (request.resourceType() === "font") fontRequests.push(request.url())
   })
   await page.goto("cy/")
+  // Wait for client hydration before appending into <main>, so hydration does not remove the probe.
+  await expect(page.locator("#org-filter")).toBeVisible()
   // The example data has no ŵ or ŷ (U+0175, U+0177), which only the latin-ext subset
   // carries, so add them to the page.
   await page.evaluate(() => {

@@ -2,7 +2,7 @@
 
 - Status: Accepted (owner, 2026-11-10, analysis decisions 1–7); partly supersedes
   ADR-005 (_Visual direction_ only)
-- Date: 2026-11-10 (last amended 2026-11-18, STY-065)
+- Date: 2026-11-10 (last amended 2026-12-14, ADR-022)
 
 ## Context
 
@@ -126,6 +126,15 @@ families page and EPC-005's editor.
   stays. It is in the way on internal staff's second and later visits; it returns
   each time the app is loaded, and nothing is stored to remember the choice. The rest
   of the banner, and that it scrolls away, stand.
+
+### ADR-022 amendments
+
+- **Svelte 5 / `bits-ui` primitives:** the ported DHCW tokens, locked Tailwind v4 theme,
+  dark-mode contrast tests and dashboard shell stand unchanged, applied to the `bits-ui`
+  primitives in `apps/editor/src/components/ui/` (including the navigation drawer `Sheet`).
+  `apps/editor/build/design-token-lint.ts` enforces the locked theme across `.svelte` and
+  `.ts` modules (covering Svelte `class` attributes, `cn()`, and `style` attributes and
+  directives).
 
 ## Consequences
 

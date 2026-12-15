@@ -1,4 +1,3 @@
-import { act } from "react"
 import { describe, expect, it } from "vitest"
 
 import { settledAuthState } from "./route-context"
@@ -21,9 +20,7 @@ describe("settledAuthState (STY-109 D16)", () => {
 
     await Promise.resolve()
     expect(answered).toBe(false)
-    act(() => {
-      auth.setState({ status: "error", error: "session-check-failed" })
-    })
+    auth.setState({ status: "error", error: "session-check-failed" })
 
     await expect(settled).resolves.toEqual({
       status: "error",

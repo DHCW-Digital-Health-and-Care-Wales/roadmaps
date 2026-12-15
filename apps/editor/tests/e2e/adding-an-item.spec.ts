@@ -10,7 +10,7 @@ import { connect, expect, test } from "./fixtures/test"
  * on a card tagged "New", and nothing is written until the roadmap is published or
  * saved. What the dialog shows and keeps (its empty fields, a blank title or no horizon
  * refused, focus on the new card's Edit, Refresh and the list's mark), and the publish
- * dialog's list of new items, are held in `roadmap-detail-page-adding.test.tsx`; this
+ * dialog's list of new items, are held in `roadmap-detail-page-adding.test.ts`; this
  * spec holds the round trip of an appended row and what only a browser shows, a double
  * click racing the dialog's close. The journey runs once, at the default size and theme
  * (EPC-011's delivery notes): the accessibility spec and the focus tour open the dialog

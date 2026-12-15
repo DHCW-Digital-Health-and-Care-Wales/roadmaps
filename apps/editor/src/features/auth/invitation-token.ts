@@ -11,6 +11,18 @@ import { createExternalStore } from "@/lib/external-store"
 /** The invitation route's path. */
 export const INVITATION_PATH = "/invitations/accept"
 
+/**
+ * Rewrites a stripped invitation address (`taken.rest`, possibly mixed-case or with a
+ * trailing slash) to the canonical `/invitations/accept` route while preserving any
+ * remaining query string.
+ */
+export function canonicalInvitationAddress(rest: string): string {
+  const queryAt = rest.indexOf("?")
+  return queryAt === -1
+    ? INVITATION_PATH
+    : `${INVITATION_PATH}${rest.slice(queryAt)}`
+}
+
 /** Share the editor's base path, never its current query or route. */
 export function invitationLink(
   { origin, pathname }: Pick<Location, "origin" | "pathname">,

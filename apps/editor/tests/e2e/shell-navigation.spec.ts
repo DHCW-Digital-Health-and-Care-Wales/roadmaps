@@ -20,8 +20,8 @@ import { connect, expect, test } from "./fixtures/test"
  * column, and marks the page open in its colours; on a phone it is a drawer that keeps
  * focus in it, opened from the top bar or a roadmap's sticky strip. Its links, what it
  * offers before the roadmaps are read and a roadmap's pending changes across a switch
- * are held by `roadmap-navigation.test.tsx`, `app-shell-navigation.test.tsx` and
- * `roadmap-detail-page-editing.test.tsx`.
+ * are held by `roadmap-navigation.test.ts`, `app-shell-navigation.test.ts` and
+ * `roadmap-detail-page-editing.test.ts`.
  */
 
 const DESKTOP = { width: 1280, height: 800 }

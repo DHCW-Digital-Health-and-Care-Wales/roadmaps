@@ -1,4 +1,4 @@
-import type { QueryClient } from "@tanstack/react-query"
+import type { QueryClient } from "@tanstack/svelte-query"
 
 import { apiSessionOf, type AuthClient } from "@/domain/auth/auth-client"
 

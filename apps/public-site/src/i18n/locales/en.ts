@@ -1,6 +1,5 @@
-import type { ReactNode } from "react"
 import { plural } from "../plural"
-import { sentence } from "../sentence"
+import { sentence, type SentencePart } from "../sentence"
 
 /**
  * The public site's English text (ADR-008): its interface, and the fixed text it owns
@@ -50,7 +49,7 @@ export const en = {
     nav: "Footer links",
     roadmapData: "Roadmap data (JSON)",
     // The link to the Open Government Licence, distinct from the code's licence.
-    contentLicence: ({ licence }: { licence: ReactNode }) =>
+    contentLicence: ({ licence }: { licence: SentencePart }) =>
       sentence(
         "All content is available under the ",
         licence,
@@ -105,7 +104,7 @@ export const en = {
     }: {
       shown: number
       total: number
-      organisation: ReactNode
+      organisation: SentencePart
     }) => sentence(`Showing ${shown} of ${total} roadmaps for `, organisation),
     showingRoadmapsForWithNational: ({
       shown,
@@ -114,7 +113,7 @@ export const en = {
     }: {
       shown: number
       total: number
-      organisation: ReactNode
+      organisation: SentencePart
     }) =>
       sentence(
         `Showing ${shown} of ${total} roadmaps for `,
@@ -122,30 +121,33 @@ export const en = {
         ", including all-Wales work",
       ),
     noMatches: "No roadmaps match your search. Try a different word.",
-    noMatchesFor: ({ organisation }: { organisation: ReactNode }) =>
+    noMatchesFor: ({ organisation }: { organisation: SentencePart }) =>
       sentence(
         "No roadmaps match your search for ",
         organisation,
         ". Try a different word.",
       ),
     noRoadmaps: "No roadmaps have been published yet.",
-    noWorkFor: ({ organisation }: { organisation: ReactNode }) =>
+    noWorkFor: ({ organisation }: { organisation: SentencePart }) =>
       sentence("No roadmaps have work for ", organisation, " yet."),
     showAllOrganisations: "Show all organisations",
     // A product card's share of items, e.g. "5 of 9" then "items for Powys".
     countOf: ({ shown, total }: { shown: number; total: number }) =>
       `${shown} of ${total}`,
-    itemsFor: ({ organisation }: { organisation: ReactNode }) =>
+    itemsFor: ({ organisation }: { organisation: SentencePart }) =>
       sentence("items for ", organisation),
-    updated: ({ date }: { date: ReactNode }) => sentence("Updated ", date),
+    updated: ({ date }: { date: SentencePart }) => sentence("Updated ", date),
     viewRoadmap: "View roadmap",
   },
   filter: {
     // `organisation` is an organisation's short name, or its name where said so.
     byOrganisation: "Filter by organisation",
-    filteredByOrganisation: ({ organisation }: { organisation: ReactNode }) =>
-      sentence("Filtered by organisation: ", organisation),
-    filteredBy: ({ organisation }: { organisation: ReactNode }) =>
+    filteredByOrganisation: ({
+      organisation,
+    }: {
+      organisation: SentencePart
+    }) => sentence("Filtered by organisation: ", organisation),
+    filteredBy: ({ organisation }: { organisation: SentencePart }) =>
       sentence("Filtered by: ", organisation),
     organisation: "Organisation",
     organisationHint: "Show only roadmaps and work for this organisation",
@@ -164,8 +166,9 @@ export const en = {
   },
   roadmap: {
     allRoadmaps: "All roadmaps",
-    status: ({ status }: { status: ReactNode }) => sentence("Status: ", status),
-    lastUpdated: ({ date }: { date: ReactNode }) =>
+    status: ({ status }: { status: SentencePart }) =>
+      sentence("Status: ", status),
+    lastUpdated: ({ date }: { date: SentencePart }) =>
       sentence("Last updated: ", date),
     productLead: ({ name }: { name: string }) => `Product lead: ${name}`,
     vision: "Our vision",
@@ -184,16 +187,16 @@ export const en = {
       title,
       hidden,
     }: {
-      title: ReactNode
-      hidden: (text: ReactNode) => ReactNode
-    }) => sentence("What this covers", hidden(sentence(": ", title))),
+      title: SentencePart
+      hidden: (...parts: SentencePart[]) => SentencePart
+    }) => sentence("What this covers", hidden(": ", title)),
     outcome: "Outcome",
     tags: "Tags:",
     atAGlance: "At a glance",
     openAll: "Open all",
     closeAll: "Close all",
     nothingYet: "Nothing to show here yet.",
-    nothingFor: ({ organisation }: { organisation: ReactNode }) =>
+    nothingFor: ({ organisation }: { organisation: SentencePart }) =>
       sentence("Nothing for ", organisation, " here."),
     showHiddenItems: plural("en", {
       one: (count) => `Show ${count} hidden item`,
@@ -206,7 +209,7 @@ export const en = {
     }: {
       shown: number
       total: number
-      organisation: ReactNode
+      organisation: SentencePart
     }) => sentence(`Showing ${shown} of ${total} items for `, organisation),
     showingItemsForWithNational: ({
       shown,
@@ -215,7 +218,7 @@ export const en = {
     }: {
       shown: number
       total: number
-      organisation: ReactNode
+      organisation: SentencePart
     }) =>
       sentence(
         `Showing ${shown} of ${total} items for `,

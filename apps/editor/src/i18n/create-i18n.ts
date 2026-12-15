@@ -21,7 +21,7 @@ export function createI18n({
     fallbackLng: defaultLanguage,
     supportedLngs: supportedLanguages,
     resources: { en: { translation: en }, cy: { translation: cy } },
-    // React escapes rendered text already.
+    // Svelte escapes rendered text already.
     interpolation: { escapeValue: false },
     // Resources are bundled, so initialise synchronously and never suspend.
     initAsync: false,

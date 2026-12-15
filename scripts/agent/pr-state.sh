@@ -26,7 +26,7 @@ and mergeStateStatus, reviewDecision, checks (counted by bucket, each named with
 bucket), workflow runs for the head, reviews (counts by state, latest per author,
 and the first line of each body), review comments and issue comments (author and
 first line that is not an HTML comment), and changed guide files (AGENTS.md,
-CLAUDE.md, .agents/, .claude/agents/, apps/typescript-react-conventions.md),
+CLAUDE.md, .agents/, .claude/agents/, apps/typescript-svelte-conventions.md),
 including one renamed away (old -> new). No checks or no workflow runs for the head
 yet is called out as not green, and a guide list cut short by GitHub's file limit as
 incomplete.
@@ -146,7 +146,7 @@ const isGuidePath = (file) =>
   (/(^|\/)(AGENTS|CLAUDE)\.md$/.test(file) ||
     file.startsWith(".agents/") ||
     file.startsWith(".claude/agents/") ||
-    file === "apps/typescript-react-conventions.md")
+    file === "apps/typescript-svelte-conventions.md")
 // A guide renamed away is still a changed guide file.
 const isGuide = (file) => isGuidePath(file.filename) || isGuidePath(file.previous_filename)
 

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import { addingItems, NEW_CLINIC } from "@/domain/roadmap/testing/test-new-item"
-import { REDUCED_MOTION } from "@/lib/use-media-query"
+import { REDUCED_MOTION } from "@/lib/media-queries"
 import { matchMediaQueries } from "@/test/media-query"
 
 import { pageItemsOf } from "../testing/page-items"

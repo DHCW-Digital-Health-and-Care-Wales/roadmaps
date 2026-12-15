@@ -1,4 +1,4 @@
-import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query"
+import { MutationCache, QueryCache, QueryClient } from "@tanstack/svelte-query"
 
 import { isAppError, isUnauthenticated } from "./errors"
 

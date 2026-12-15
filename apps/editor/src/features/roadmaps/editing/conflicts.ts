@@ -47,7 +47,7 @@ import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import { ROADMAP_PLACEMENTS } from "@/domain/roadmap/roadmap-placement"
 
-import type { RoadmapLists } from "../hooks/use-roadmap-lists"
+import type { RoadmapLists } from "../hooks/roadmap-lists-types"
 import { shortNamesOf } from "../sort-organisations"
 import {
   applyItemChanges,
@@ -63,7 +63,7 @@ export interface OpenFieldConflict {
   readonly yours: string
   /** The edited item as it will read once published; `null` for the roadmap's text. */
   readonly item: RoadmapItem | null
-  /** Tells conflicts apart, for React. */
+  /** Tells conflicts apart for keyed rendering. */
   readonly key: string
 }
 

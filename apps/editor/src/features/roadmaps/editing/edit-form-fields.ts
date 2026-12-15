@@ -1,4 +1,4 @@
-import type { EditFormField, RequiredError } from "./edit-form"
+import type { EditFormField, RequiredError } from "./edit-form-types"
 
 /**
  * An edit form's text fields, in `names`' order, and their values as it opens: `text`

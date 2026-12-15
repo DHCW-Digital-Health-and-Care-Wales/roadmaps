@@ -11,6 +11,7 @@ const E2E_STATIC = "@typescript-eslint/no-restricted-imports"
 const EXPRESSION = "layering/no-restricted-import-expressions"
 const GLOBALS = "no-restricted-globals"
 const ROUTE_TEST = "layering/no-route-test"
+const PURE_LAYER_SVELTE = "layering/no-svelte-in-pure-layer"
 
 /**
  * The editor's own config, running the rules that hold its boundaries. None reads types,
@@ -20,7 +21,14 @@ const ROUTE_TEST = "layering/no-route-test"
 const eslint = new ESLint({
   cwd: EDITOR,
   ruleFilter: ({ ruleId }) =>
-    [STATIC, E2E_STATIC, EXPRESSION, GLOBALS, ROUTE_TEST].includes(ruleId),
+    [
+      STATIC,
+      E2E_STATIC,
+      EXPRESSION,
+      GLOBALS,
+      ROUTE_TEST,
+      PURE_LAYER_SVELTE,
+    ].includes(ruleId),
   overrideConfig: {
     languageOptions: { parserOptions: { projectService: false } },
   },
@@ -40,14 +48,27 @@ async function reports(code: string, filePath: string): Promise<string[]> {
   )
 }
 
+/** Wrap statements in `<script lang="ts">` when linting a `.svelte` module. */
+function moduleCode(code: string, filePath: string): string {
+  return filePath.endsWith(".svelte")
+    ? `<script lang="ts">\n${code}\n</script>`
+    : code
+}
+
 /** What reports a static import of `specifier` in `filePath`, then what an `import()`. */
 async function importReports(
   specifier: string,
   filePath: string,
 ): Promise<string[][]> {
   return [
-    await reports(`export * from "${specifier}"`, filePath),
-    await reports(`export const load = () => import("${specifier}")`, filePath),
+    await reports(
+      moduleCode(`export * from "${specifier}"`, filePath),
+      filePath,
+    ),
+    await reports(
+      moduleCode(`export const load = () => import("${specifier}")`, filePath),
+      filePath,
+    ),
   ]
 }
 
@@ -56,7 +77,8 @@ const LAYER_BLOCKS = [
   ["src/domain/roadmap/roadmap.ts", "@/features/auth"],
   ["src/infrastructure/google-sheets/probe.ts", "../../features/auth"],
   ["src/features/auth/probe.ts", "../../infrastructure/google-sheets"],
-  ["src/components/theme/probe.tsx", "@/features/auth"],
+  ["src/features/auth/probe.svelte.ts", "../../infrastructure/google-sheets"],
+  ["src/components/theme/probe.svelte", "@/features/auth"],
   ["src/i18n/index.ts", "../app/main"],
   ["src/lib/errors.ts", "../domain/roadmap/roadmap"],
 ] as const
@@ -114,6 +136,66 @@ describe("the editor's layering (ADR-002)", () => {
       EXPRESSION,
     ])
   })
+
+  it.each([
+    "svelte",
+    "svelte/reactivity",
+    "@sveltejs/kit",
+    "@sveltejs/kit/hooks",
+    "$app/state",
+    "$app/navigation",
+    "$app/paths",
+    "$app/env",
+    "$env/static/public",
+    "@tanstack/svelte-query",
+    "bits-ui",
+    "@lucide/svelte",
+    "i18next",
+  ])("forbids %s in domain and infrastructure modules", async (pkg) => {
+    expect(await importReports(pkg, "src/domain/roadmap/probe.ts")).toEqual([
+      [STATIC],
+      [EXPRESSION],
+    ])
+    expect(
+      await importReports(pkg, "src/infrastructure/roadmaps-api/probe.ts"),
+    ).toEqual([[STATIC], [EXPRESSION]])
+  })
+
+  it.each([
+    "src/domain/roadmap/probe.svelte",
+    "src/domain/roadmap/probe.svelte.ts",
+    "src/domain/roadmap/probe.svelte.js",
+    "src/domain/roadmap/probe.svelte.mts",
+    "src/domain/roadmap/probe.svelte.cts",
+    "src/infrastructure/roadmaps-api/probe.svelte",
+    "src/infrastructure/roadmaps-api/probe.svelte.ts",
+    "src/infrastructure/roadmaps-api/probe.svelte.js",
+    "src/infrastructure/roadmaps-api/probe.svelte.mts",
+    "src/infrastructure/roadmaps-api/probe.svelte.cts",
+  ])(
+    "forbids Svelte and rune-only modules in pure layers: %s",
+    async (file) => {
+      // Even with zero framework imports (e.g. compiler runes alone), `.svelte` / `.svelte.*` is rejected.
+      expect(
+        await reports(moduleCode("export const count = $state(0)", file), file),
+      ).toEqual([PURE_LAYER_SVELTE])
+    },
+  )
+
+  it.each([
+    "src/domain/roadmap/probe.ts",
+    "src/infrastructure/roadmaps-api/probe.ts",
+    "src/features/auth/probe.svelte.ts",
+    "src/components/layout/probe.svelte",
+    "src/lib/probe.svelte.ts",
+  ])(
+    "allows non-pure-layer Svelte modules and pure .ts modules: %s",
+    async (file) => {
+      expect(
+        await reports(moduleCode("export const probe = 1", file), file),
+      ).toEqual([])
+    },
+  )
 })
 
 /**
@@ -122,13 +204,13 @@ describe("the editor's layering (ADR-002)", () => {
  * of each folder under `src/` but `infrastructure/`, and one at its root.
  */
 const OUTSIDE_INFRASTRUCTURE = [
-  "src/app/main.tsx",
-  "src/components/theme/theme-preference.ts",
+  "src/app/main.ts",
+  "src/components/theme/theme-preference.svelte",
   "src/domain/roadmap/roadmap.ts",
-  "src/features/auth/use-session-warning.ts",
+  "src/features/auth/use-session-warning.svelte.ts",
   "src/i18n/index.ts",
   "src/lib/errors.ts",
-  "src/routes/__root.tsx",
+  "src/routes/index.ts",
   "src/styles/tokens.test.ts",
   "src/test/setup.ts",
   "src/vite-env.d.ts",
@@ -235,20 +317,20 @@ describe("the editor's globals", () => {
 
 describe("the editor's routes", () => {
   it.each([
-    "src/routes/account.test.tsx",
-    "src/routes/$tenantSlug/probe.spec.ts",
+    "src/routes/account.test.svelte",
+    "src/routes/[tenantSlug]/probe.spec.ts",
   ])(
-    "rejects a test in %s, since every file there becomes a route",
+    "rejects a test in %s, since src/routes/ is reserved for SvelteKit routes",
     async (file) => {
-      expect(await reports("export const probe = 1", file)).toEqual([
-        ROUTE_TEST,
-      ])
+      expect(
+        await reports(moduleCode("export const probe = 1", file), file),
+      ).toEqual([ROUTE_TEST])
     },
   )
 
   it("leaves a route alone", async () => {
     expect(
-      await reports("export const probe = 1", "src/routes/account.tsx"),
+      await reports("export const probe = 1", "src/routes/account.ts"),
     ).toEqual([])
   })
 })

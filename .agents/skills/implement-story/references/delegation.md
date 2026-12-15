@@ -75,7 +75,7 @@ fresh brief per the Worker contract that names
 A **generated file** (`apps/api/openapi.json`, `apps/api/openapi-public.json`,
 `packages/api-types/src/generated/**`,
 `packages/api-types/src/public/generated/**`, `pnpm-lock.yaml`,
-`apps/api/uv.lock`, `apps/editor/src/routeTree.gen.ts`) is read structurally,
+`apps/api/uv.lock`) is read structurally,
 not line by line, when its sources were reviewed in full and its generator's
 check passed on the head (`pnpm api:openapi:check`, `pnpm api-types:check`, a
 frozen or locked install, a clean regeneration); the brief states those

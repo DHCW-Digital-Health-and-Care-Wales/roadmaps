@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import indexHtml from "../../../index.html?raw"
+import indexHtml from "../../app.html?raw"
 import themeInit from "../../../public/theme-init.js?raw"
 
 import { applyTheme, THEME_STORAGE_KEY } from "./theme-preference"
@@ -69,7 +69,9 @@ describe("the no-flash theme script", () => {
   it("runs from the document's head, blocking, before the app's module", () => {
     const doc = new DOMParser().parseFromString(indexHtml, "text/html")
     const scripts = [...doc.querySelectorAll("script")]
-    const themeScript = doc.head.querySelector('script[src="/theme-init.js"]')
+    const themeScript = doc.head.querySelector(
+      'script[src="%sveltekit.assets%/theme-init.js"]',
+    )
 
     expect(themeScript).not.toBeNull()
     expect(themeScript?.hasAttribute("async")).toBe(false)

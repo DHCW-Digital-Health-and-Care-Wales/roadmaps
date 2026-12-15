@@ -1,4 +1,4 @@
-import { within } from "@testing-library/react"
+import { within } from "@testing-library/dom"
 
 /**
  * The label (`dt`) of a card's field, by the words it reads: found by its whole text,

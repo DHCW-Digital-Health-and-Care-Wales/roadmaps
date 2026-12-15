@@ -27,7 +27,7 @@ import { connect, expect, roadmapCards, test } from "./fixtures/test"
  * A Product Lead edits a roadmap's English and publishes it, or saves it when the roadmap
  * is not published (STY-025), against the fake Sheets API: one `batchUpdate` per publish.
  * What each field shows and keeps, a co-lead's change to it and the Welsh copy are held
- * in the page tests (`roadmap-detail-page-*.test.tsx`), and each cell's shape in the
+ * in the page tests (`roadmap-detail-page-*.test.ts`), and each cell's shape in the
  * Sheets adapter's; this spec holds one round trip of each kind of write: a cell, a new
  * column (STY-037), a moved row (STY-031, STY-050, STY-051), a family and category
  * chosen from their lists (STY-028), and a co-lead's change shown beside yours, never

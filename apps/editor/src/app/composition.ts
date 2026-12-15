@@ -1,19 +1,21 @@
-import type { QueryClient } from "@tanstack/react-query"
+import type { QueryClient } from "@tanstack/svelte-query"
+import type { i18n } from "i18next"
 
+import type { AppInfo } from "@/components/layout/app-info"
 import type { AuthClient } from "@/domain/auth/auth-client"
+import type { AssignmentsRepositoryFor } from "@/features/assignments/assignments-repository-context.svelte.ts"
 import {
   currentAuthSession,
   invalidateAuthScopedQueriesOnSessionEnd,
   removeAuthScopedQueries,
 } from "@/features/auth/auth-scoped-queries"
+import type { MembersRepositoryFor } from "@/features/members/members-repository-context.svelte.ts"
 import {
   createAppHeldState,
   discardOnSignOut,
   type HeldState,
 } from "@/features/roadmaps/editing/held-state"
-import type { AssignmentsRepositoryFor } from "@/features/assignments/assignments-repository-context"
-import type { MembersRepositoryFor } from "@/features/members/members-repository-context"
-import type { RoadmapRepositoryFor } from "@/features/roadmaps/roadmap-repository-context"
+import type { RoadmapRepositoryFor } from "@/features/roadmaps/roadmap-repository-context.svelte.ts"
 import { createI18n, resolveLanguage, syncDocumentLanguage } from "@/i18n"
 import { createGoogleAuthClient } from "@/infrastructure/google-identity"
 import {
@@ -32,7 +34,22 @@ import {
 import { createQueryClient } from "@/lib/query-client"
 
 import { config as defaultConfig, type AppConfig } from "./config"
-import type { AppServices } from "./providers"
+
+/** What the providers need: built by `composeApp()`, or by tests with fakes. */
+export interface AppServices {
+  readonly i18n: i18n
+  readonly queryClient: QueryClient
+  readonly authClient: AuthClient
+  /** The roadmap repository for the tab's scope: Sheets mode's, or a tenant's. */
+  readonly roadmapRepositoryFor: RoadmapRepositoryFor
+  /** A tenant's members repository; none in Sheets mode or outside a tenant (STY-113 D10). */
+  readonly membersRepositoryFor: MembersRepositoryFor
+  /** A tenant's roadmap assignments repository; none in Sheets mode or outside a tenant (STY-168 D5). */
+  readonly assignmentsRepositoryFor: AssignmentsRepositoryFor
+  /** The pending edits, the write hold and what else the tab holds for its session. */
+  readonly heldState: HeldState
+  readonly appInfo: AppInfo
+}
 
 type SheetsConfig = Extract<AppConfig, { dataSource: "sheets" }>
 

@@ -1,61 +1,64 @@
-import { act, renderHook } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
-import { useMenuChoice } from "./use-menu-choice"
+import { useMenuChoice } from "./use-menu-choice.svelte.ts"
 
-function renderChoice() {
+function createChoice() {
   const run = vi.fn<(choice: string) => void>()
-  const { result } = renderHook(() => useMenuChoice(run))
-  return { run, menu: () => result.current }
+  const menu = useMenuChoice(run)
+  return { run, menu }
 }
 
 describe("useMenuChoice", () => {
   it("runs the item chosen once the menu has closed, and only then", () => {
-    const { run, menu } = renderChoice()
+    const { run, menu } = createChoice()
 
-    act(() => {
-      menu().choose("refresh")
-    })
+    menu.choose("refresh")
     expect(run).not.toHaveBeenCalled()
-    act(() => {
-      menu().onOpenChangeComplete(false)
-    })
 
+    menu.onOpenChangeComplete(false)
     expect(run).toHaveBeenCalledExactlyOnceWith("refresh")
   })
 
   it("runs it once, not again as the menu next closes", () => {
-    const { run, menu } = renderChoice()
-    act(() => {
-      menu().choose("refresh")
-    })
-    act(() => {
-      menu().onOpenChangeComplete(false)
-    })
+    const { run, menu } = createChoice()
+    menu.choose("refresh")
+    menu.onOpenChangeComplete(false)
 
-    act(() => {
-      menu().onOpenChangeComplete(true)
-    })
-    act(() => {
-      menu().onOpenChangeComplete(false)
-    })
+    menu.onOpenChangeComplete(true)
+    menu.onOpenChangeComplete(false)
 
     expect(run).toHaveBeenCalledOnce()
   })
 
   it("runs nothing when the menu closes with nothing chosen, or as it opens", () => {
-    const { run, menu } = renderChoice()
+    const { run, menu } = createChoice()
 
-    act(() => {
-      menu().onOpenChangeComplete(false)
-    })
-    act(() => {
-      menu().choose("refresh")
-    })
-    act(() => {
-      menu().onOpenChangeComplete(true)
-    })
+    menu.onOpenChangeComplete(false)
+    menu.choose("refresh")
+    menu.onOpenChangeComplete(true)
 
     expect(run).not.toHaveBeenCalled()
+  })
+
+  it("preserves exact object identity of chosen values", () => {
+    const payload = { id: "item-1" }
+    const run = vi.fn<(choice: { id: string }) => void>()
+    const menu = useMenuChoice(run)
+
+    menu.choose(payload)
+    menu.onOpenChangeComplete(false)
+
+    expect(run).toHaveBeenCalledOnce()
+    expect(run.mock.calls[0]?.[0]).toBe(payload)
+  })
+
+  it("runs when the chosen value is undefined", () => {
+    const run = vi.fn<(choice: undefined) => void>()
+    const menu = useMenuChoice<undefined>(run)
+
+    menu.choose(undefined)
+    menu.onOpenChangeComplete(false)
+
+    expect(run).toHaveBeenCalledExactlyOnceWith(undefined)
   })
 })

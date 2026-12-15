@@ -55,8 +55,9 @@ at the next run of `product-roadmaps`' deploy, nightly at 02:00 UTC or by hand.
 ## Standards
 
 - **Accessibility**: both apps aim for WCAG 2.2 AA. Use semantic HTML, keep everything
-  usable with a keyboard, and don't rely on colour alone. Lint includes `jsx-a11y` rules
-  and the tests run axe, but automated checks find only some problems, so check UI
+  usable with a keyboard, and don't rely on colour alone. Lint includes
+  `eslint-plugin-svelte` a11y rules and the tests run axe, but automated checks find only
+  some problems, so check UI
   changes by hand too.
 - **Welsh**: every piece of interface text has English and Welsh, in each app's
   catalogues (`apps/editor/src/i18n/locales/`, `apps/public-site/src/i18n/locales/`);
@@ -65,5 +66,5 @@ at the next run of `product-roadmaps`' deploy, nightly at 02:00 UTC or by hand.
 - **Tests**: add or update tests for changed behaviour. Each app's README says where
   they live.
 - **Privacy**: the public site adds no cookies, analytics or third-party calls beyond the
-  Simple Analytics script in [its `index.html`](apps/public-site/index.html).
+  Simple Analytics script in [its `src/app.html`](apps/public-site/src/app.html).
 - **Dependencies**: prefer none. Dependabot keeps existing ones up to date.

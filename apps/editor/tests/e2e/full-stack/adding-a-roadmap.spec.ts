@@ -6,7 +6,7 @@ import { CARYS, expect, signInAs, test } from "./fixtures/test"
 // category, the write, and the new roadmap on its page, in the navigation and in its
 // group. In Cwm Aur, under a short name new to each attempt, so parallel specs and CI's
 // retries never meet it. The dialog's rules are held by
-// `roadmaps-page-adding.test.tsx`, and a Viewer offered no Add a roadmap by
+// `roadmaps-page-adding.test.ts`, and a Viewer offered no Add a roadmap by
 // `roadmap-rights.spec.ts`.
 
 /** The toolbar's "Add a roadmap", once the list has loaded. */

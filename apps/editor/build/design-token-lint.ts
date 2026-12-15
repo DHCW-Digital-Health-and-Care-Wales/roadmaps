@@ -9,8 +9,8 @@ import betterTailwindcss from "eslint-plugin-better-tailwindcss"
 import { getDefaultSelectors } from "eslint-plugin-better-tailwindcss/defaults"
 
 /** Application code: tests assert on class names and may break the rules on purpose. */
-const files = ["src/**/*.{ts,tsx}"]
-const ignores = ["src/**/*.test.{ts,tsx}", "src/test/**"]
+const files = ["src/**/*.{ts,svelte}"]
+const ignores = ["src/**/*.test.{ts,svelte}", "src/test/**"]
 
 /** Any variants before a utility, and its `!` and negative prefixes. */
 const VARIANTS = String.raw`^(?:.*:)?!?-?`
@@ -64,10 +64,10 @@ const DESIGN_PROPERTIES = [
   "box-shadow",
   "text-shadow",
 ]
-/** `background-color` as a style object key: `backgroundColor`. */
+/** `background-color` as a camelCase key: `backgroundColor`. */
 const camelCase = (property: string) =>
   property.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase())
-/** The design properties as regex alternatives, in CSS (kebab) and JavaScript case. */
+/** The design properties as regex alternatives, in CSS (kebab) and camelCase. */
 const CSS_PROPERTIES = [
   ...DESIGN_PROPERTIES,
   String.raw`font(?:-[a-z]+)+`,
@@ -178,12 +178,18 @@ const OWN_FOCUS_RESTRICTION: Restriction = {
 const CLASSES_VARIABLE = String.raw`^\w*(?:[cC]lasses|_CLASSES)$`
 
 /**
- * Class lists are linted where the plugin finds them by default (`className`, `cn()`,
- * `cva()` …), in the `className` a cva helper takes (`buttonVariants({ className })`),
- * and in variables named `…Classes` or `…_CLASSES`, e.g. a map from state to classes.
+ * Class lists are linted where the plugin finds them by default (`class`, `class:*`,
+ * `cn()`, `cva()` …), in Svelte 5's `class={{ ... }}` object syntax, in the `class` /
+ * `className` a cva helper takes (`buttonVariants({ class })`), and in variables named
+ * `…Classes` or `…_CLASSES`, e.g. a map from state to classes.
  */
 const selectors = [
   ...getDefaultSelectors(),
+  {
+    kind: "attribute",
+    name: "^class$",
+    match: [{ type: "objectKeys" }],
+  },
   {
     kind: "callee",
     name: String.raw`^\w+Variants$`,
@@ -196,45 +202,32 @@ const selectors = [
   },
 ]
 
-/** A design property as a style object key, in JavaScript or CSS case. */
-const STYLE_KEY = `/^(?:${JS_PROPERTIES})$/`
-const STYLE_CSS_KEY = `/^(?:${CSS_PROPERTIES})$/`
-/** Where an object is a style: a `style` attribute, or typed as `CSSProperties`. */
-const STYLE_OBJECT = [
-  'JSXAttribute[name.name="style"]',
-  ...["TSAsExpression", "TSSatisfiesExpression"].flatMap((node) => [
-    `${node}[typeAnnotation.typeName.name="CSSProperties"]`,
-    `${node}[typeAnnotation.typeName.right.name="CSSProperties"]`,
-  ]),
-  'VariableDeclarator[id.typeAnnotation.typeAnnotation.typeName.name="CSSProperties"]',
-  'VariableDeclarator[id.typeAnnotation.typeAnnotation.typeName.right.name="CSSProperties"]',
-].join(", ")
+/** A design property as a style directive key, in CSS or camelCase. */
+const STYLE_CSS_KEY = `/^(?:${CSS_PROPERTIES}|${JS_PROPERTIES})$/`
+/** A custom property directive (`style:--foo=...`), which may only map onto a semantic token. */
+const CUSTOM_PROP_DIRECTIVE = "SvelteStyleDirective[key.name.name=/^--/]"
+const TOKEN_REFERENCE = String.raw`/^var\(--[\w-]+\)$/`
 /** A value an SVG paint attribute may hold that is not a colour. */
 const PAINT_KEYWORD = String.raw`/^(?:none|currentColor|inherit|transparent|url\(.+\))$/`
 const PAINT_ATTRIBUTE = String.raw`/^(?:fill|stroke|color|stopColor|stop-color|floodColor|flood-color|lightingColor|lighting-color)$/`
 const PRIMITIVE = String.raw`/--(?:nhsw|app-dark)-/`
 
-/** A `style` attribute's value, and an object literal there, perhaps cast. */
-const STYLE_VALUE = 'JSXAttribute[name.name="style"] > JSXExpressionContainer'
-const STYLE_LITERAL = [
-  "ObjectExpression",
-  'TSAsExpression[expression.type="ObjectExpression"]',
-  'TSSatisfiesExpression[expression.type="ObjectExpression"]',
-].join(", ")
 /** A string an SVG paint attribute may not hold: a colour, not a keyword or `url(#…)`. */
 const PAINT_STRING = String.raw`:matches(Literal[raw=/^["']/]:not([value=${PAINT_KEYWORD}]), TemplateLiteral:not([quasis.0.value.raw=/^url\(#/]))`
-const PAINT_VALUE = `JSXAttribute[name.name=${PAINT_ATTRIBUTE}] > JSXExpressionContainer`
+const PAINT_VALUE = `SvelteAttribute[key.name=${PAINT_ATTRIBUTE}][value.length=1] > SvelteMustacheTag`
 const STYLE_MESSAGE =
   "Design property in an inline style: use a semantic utility class; inline styles are for layout only (ADR-010)."
-const STYLE_FORM_MESSAGE =
-  "Write an inline style as an object literal in its style attribute, without spreads, so lint can check its properties (ADR-010)."
+const STYLE_ATTR_MESSAGE =
+  "Use style:<property> directives instead of a style attribute, so styles stay CSP-safe and lint can check each property (ADR-010)."
+const CUSTOM_PROP_MESSAGE =
+  "A custom property in an inline style may only map onto a semantic token, as var(--token) (ADR-010)."
 const PAINT_MESSAGE =
   "Literal colour in an SVG attribute: use currentColor with a semantic text-* class (ADR-010)."
 
 /** A variable lint reads classes from: `CLASSES_VARIABLE`, or one of the plugin's default names. */
 const LINTED_VARIABLE = String.raw`${CLASSES_VARIABLE}|^classNames?$|^styles?$`
-/** Where a class list reaches an element: a `className` attribute's value, `cn()`'s arguments. */
-const CLASS_VALUE = String.raw`:matches(JSXAttribute[name.name="className"] > JSXExpressionContainer > .expression, CallExpression[callee.name="cn"] > .arguments)`
+/** Where a class list reaches an element: a `class`/`className` attribute's mustache, or `cn()`'s arguments. */
+const CLASS_VALUE = String.raw`:matches(SvelteAttribute[key.name=/^class(?:Name)?$/] > SvelteMustacheTag > .expression, CallExpression[callee.name="cn"] > .arguments)`
 /** A part of a value that is itself the value: a branch a condition chooses, not its test. */
 const VALUE_PART = String.raw`:matches(ConditionalExpression > .consequent, ConditionalExpression > .alternate, LogicalExpression > .right, LogicalExpression[operator!="&&"] > .left, TemplateLiteral > .expressions, ArrayExpression > .elements)`
 /** A class value, or a part of one, two levels deep (`a && (b ? ROWS : "")`). */
@@ -242,52 +235,57 @@ const CLASS_VALUES = `:matches(${CLASS_VALUE}, ${CLASS_VALUE} > ${VALUE_PART}, $
 /**
  * A name lint reads no classes from, alone or as a lookup's root (`INDENTS[level]`).
  * Only a `CLASSES_VARIABLE` is read as a map, one level down too; a forwarded
- * `props.className` was linted where it was written.
+ * `props.class` / `props.className` was linted where it was written.
  */
-const UNLINTED_NAME = String.raw`:matches(Identifier:not([name=/${LINTED_VARIABLE}|^undefined$/]), MemberExpression:not([object.name=/${CLASSES_VARIABLE}/], [object.object.name=/${CLASSES_VARIABLE}/], [property.name="className"]))`
+const UNLINTED_NAME = String.raw`:matches(Identifier:not([name=/${LINTED_VARIABLE}|^undefined$/]), MemberExpression:not([object.name=/${CLASSES_VARIABLE}/], [object.object.name=/${CLASSES_VARIABLE}/], [property.name=/^class(?:Name)?$/]))`
 
 /** `no-restricted-syntax`: design values that bypass classes (S4). */
 const backDoors = [
   {
-    selector: `:matches(${STYLE_OBJECT}) Property[key.name=${STYLE_KEY}]`,
-    message: STYLE_MESSAGE,
-  },
-  {
-    selector: `:matches(${STYLE_OBJECT}) Property[key.value=${STYLE_CSS_KEY}]`,
-    message: STYLE_MESSAGE,
-  },
-  // A style lint can read: an object literal, perhaps cast or chosen by a condition.
-  {
-    selector: `${STYLE_VALUE} > :not(ObjectExpression, ConditionalExpression, TSAsExpression, TSSatisfiesExpression)`,
-    message: STYLE_FORM_MESSAGE,
-  },
-  {
-    selector: `${STYLE_VALUE} > ConditionalExpression > :not(${STYLE_LITERAL}, Identifier[name="undefined"]).consequent`,
-    message: STYLE_FORM_MESSAGE,
-  },
-  {
-    selector: `${STYLE_VALUE} > ConditionalExpression > :not(${STYLE_LITERAL}, Identifier[name="undefined"]).alternate`,
-    message: STYLE_FORM_MESSAGE,
-  },
-  {
-    selector: `${STYLE_VALUE} > :matches(TSAsExpression, TSSatisfiesExpression) > :not(ObjectExpression).expression`,
-    message: STYLE_FORM_MESSAGE,
-  },
-  {
-    selector: `:matches(${STYLE_OBJECT}) SpreadElement`,
-    message: STYLE_FORM_MESSAGE,
-  },
-  {
-    selector: String.raw`:matches(${STYLE_OBJECT}) Property[key.value=/^--/]:not([value.value=/^var\(--[\w-]+\)$/])`,
+    selector: "SvelteStyleElement",
     message:
-      "A custom property in an inline style may only map onto a semantic token, as var(--token) (ADR-010).",
+      "Component <style> block bypasses the locked theme: keep all CSS in src/styles/globals.css and style with semantic utilities (ADR-010).",
   },
   {
-    selector: `JSXAttribute[name.name=${PAINT_ATTRIBUTE}] > Literal:not([value=${PAINT_KEYWORD}])`,
+    // Static `style="..."` also violates CSP `style-src 'self'`; `style:<prop>` sets via CSSOM.
+    selector:
+      ':matches(SvelteAttribute[key.name="style"], SvelteShorthandAttribute[key.name="style"])',
+    message: STYLE_ATTR_MESSAGE,
+  },
+  {
+    selector: `SvelteStyleDirective[key.name.name=${STYLE_CSS_KEY}]`,
+    message: STYLE_MESSAGE,
+  },
+  {
+    selector: `${CUSTOM_PROP_DIRECTIVE}[value.length=1] > SvelteLiteral:not([value=${TOKEN_REFERENCE}])`,
+    message: CUSTOM_PROP_MESSAGE,
+  },
+  {
+    selector: `${CUSTOM_PROP_DIRECTIVE}:matches([shorthand=true], [value.length>1])`,
+    message: CUSTOM_PROP_MESSAGE,
+  },
+  {
+    selector: `${CUSTOM_PROP_DIRECTIVE}[value.length=1] > SvelteMustacheTag > :not(Literal[value=${TOKEN_REFERENCE}], ConditionalExpression).expression`,
+    message: CUSTOM_PROP_MESSAGE,
+  },
+  {
+    selector: `${CUSTOM_PROP_DIRECTIVE}[value.length=1] > SvelteMustacheTag > ConditionalExpression > :not(Literal[value=${TOKEN_REFERENCE}], Identifier[name="undefined"]).consequent`,
+    message: CUSTOM_PROP_MESSAGE,
+  },
+  {
+    selector: `${CUSTOM_PROP_DIRECTIVE}[value.length=1] > SvelteMustacheTag > ConditionalExpression > :not(Literal[value=${TOKEN_REFERENCE}], Identifier[name="undefined"]).alternate`,
+    message: CUSTOM_PROP_MESSAGE,
+  },
+  {
+    selector: `SvelteAttribute[key.name=${PAINT_ATTRIBUTE}][value.length=1] > SvelteLiteral:not([value=${PAINT_KEYWORD}])`,
     message: PAINT_MESSAGE,
   },
   {
-    selector: `${PAINT_VALUE} > ${PAINT_STRING}`,
+    selector: `SvelteAttribute[key.name=${PAINT_ATTRIBUTE}][value.length>1]:not([value.0.type="SvelteLiteral"][value.0.value=/^url\\(#/])`,
+    message: PAINT_MESSAGE,
+  },
+  {
+    selector: `${PAINT_VALUE} > ${PAINT_STRING}.expression`,
     message: PAINT_MESSAGE,
   },
   {
@@ -296,14 +294,14 @@ const backDoors = [
     message: PAINT_MESSAGE,
   },
   {
-    selector: `:matches(Literal[value=${PRIMITIVE}], TemplateElement[value.raw=${PRIMITIVE}])`,
+    selector: `:matches(Literal[value=${PRIMITIVE}], TemplateElement[value.raw=${PRIMITIVE}], SvelteLiteral[value=${PRIMITIVE}], SvelteStyleDirective[key.name.name=${PRIMITIVE}])`,
     message:
       "A --nhsw-* or --app-dark-* primitive outside globals.css: use the semantic token built on it (ADR-010).",
   },
   {
     // Lint reads a variable's classes by its name alone, so a class list in any other
     // variable went unchecked: STY-052's `IN_FLOW` and STY-054's `ROADMAP_ROWS`. Not
-    // covered: a name passed to `cva()` or `…Variants({ className })`, a callback's
+    // covered: a name passed to `cva()` or `…Variants({ class })`, a callback's
     // parameter or a function named `…Classes`, a cast, a spread, and a third level of
     // nesting. Review by 2027-02-16 whether it has caught any since.
     selector: `${UNLINTED_NAME}${CLASS_VALUES}`,

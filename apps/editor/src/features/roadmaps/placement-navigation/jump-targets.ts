@@ -3,7 +3,7 @@ import type { TFunction } from "i18next"
 import type { PlacementOrder } from "@/domain/roadmap/roadmap-changes"
 import type { RoadmapPlacement } from "@/domain/roadmap/roadmap-placement"
 
-import type { PageItem } from "../editing/page-items"
+import type { PageItem } from "../editing/pending-types"
 import { hasPendingOrder } from "../editing/pending-orders"
 import type { Positioned, RoadmapItemGroups } from "../group-roadmap-items"
 

@@ -14,7 +14,7 @@ import { connect, expect, test } from "./fixtures/test"
  * it asks to reconnect in one dialog, then carries on. Publish changes is the journey's
  * action, run once through the fakes: Google's popup opening inside the Reconnect click,
  * the new token on the write that follows, and focus back on Publish as the dialog closes.
- * `reconnect-dialog.test.tsx` and the page tests hold the other actions, a refusal, Escape
+ * `reconnect-dialog.test.ts` and the page tests hold the other actions, a refusal, Escape
  * and Welsh.
  */
 

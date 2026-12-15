@@ -1,8 +1,7 @@
-import i18next from "eslint-plugin-i18next"
 import type { Linter } from "eslint"
 import { globalIgnores } from "eslint/config"
 
-import { reactAppConfig } from "../../eslint.base.ts"
+import { noLiteralStringsInSvelte, svelteAppConfig } from "../../eslint.base.ts"
 import { apiTypesImport } from "./build/api-types-lint.ts"
 import { designTokenRules } from "./build/design-token-lint.ts"
 import { e2eRules } from "./build/e2e-lint.ts"
@@ -10,6 +9,7 @@ import {
   forbidImports,
   layeringRules,
   sources,
+  svelteSources,
   type PatternRestriction,
 } from "./build/layering-lint.ts"
 
@@ -46,15 +46,23 @@ function restrictedImports(...patterns: PatternRestriction[]) {
 
 const frameworks: PatternRestriction[] = [
   {
-    regex: "^react(?:-dom)?(?:/|$)",
-    message: "Layering (ADR-002): no React here.",
+    regex: "^svelte(?:/|$)",
+    message: "Layering (ADR-002): no Svelte here.",
+  },
+  {
+    regex: "^@sveltejs/kit(?:/|$)",
+    message: "Layering (ADR-002): no SvelteKit here.",
+  },
+  {
+    regex: String.raw`^\$(?:app|env)(?:/|$)`,
+    message: "Layering (ADR-002): no SvelteKit virtual modules here.",
   },
   {
     regex: "^@tanstack/",
     message: "Layering (ADR-002): no TanStack here.",
   },
   {
-    regex: "^(?:i18next|react-i18next|lucide-react)(?:/|$)|^@base-ui/",
+    regex: "^(?:i18next|@lucide/svelte|bits-ui)(?:/|$)",
     message:
       "Layering (ADR-002, ADR-008): no UI or copy here; emit codes, not text.",
   },
@@ -79,13 +87,10 @@ function restrictedGlobals(
   return ["error", { checkGlobalObject: true, globals }]
 }
 
-export default reactAppConfig(
-  {
-    tsconfigRootDir: import.meta.dirname,
-    // TanStack Router's `createLink` makes a link component (`NavigationLink`).
-    extraHOCs: ["createLink"],
-  },
+export default svelteAppConfig(
+  { tsconfigRootDir: import.meta.dirname },
   globalIgnores([
+    ".svelte-kit*",
     "dist",
     "dist-api",
     "dist-full-stack",
@@ -98,36 +103,14 @@ export default reactAppConfig(
     "test-results-full-stack",
     "playwright-report-container",
     "test-results-container",
-    "src/routeTree.gen.ts",
     // Deliberately off-brand: linted by build/design-token-lint.test.ts.
     "build/fixtures",
   ]),
-  {
-    // All copy comes from the i18n catalogues (ADR-008): no literal JSX text or literal
-    // user-facing attributes. Tests and generated shadcn components are exempt.
-    files: ["src/**/*.{tsx,jsx}"],
-    ignores: ["src/**/*.test.{tsx,jsx}", "src/test/**", "src/components/ui/**"],
-    plugins: { i18next },
-    rules: {
-      "i18next/no-literal-string": [
-        "error",
-        {
-          mode: "jsx-only",
-          "jsx-attributes": {
-            include: [
-              "^(aria-label|aria-description|aria-roledescription|aria-valuetext|title|alt|placeholder|label)$",
-            ],
-          },
-        },
-      ],
-    },
-  },
-  {
-    // Route modules export `Route` (HMR is handled by TanStack Router's Vite plugin);
-    // shadcn/ui files export variant helpers alongside components.
-    files: ["src/routes/**/*.tsx", "src/components/ui/**/*.tsx"],
-    rules: { "react-refresh/only-export-components": "off" },
-  },
+  // All copy comes from the i18n catalogues (ADR-008): no literal template text or literal
+  // user-facing attributes. Tests and shared UI primitives are exempt.
+  noLiteralStringsInSvelte({
+    ignores: ["src/**/*.test.*", "src/test/**", "src/components/ui/**"],
+  }),
   // Every source extension, and the E2E suite's boundary: build/layering-lint.ts.
   ...layeringRules,
   {
@@ -156,6 +139,11 @@ export default reactAppConfig(
       ...frameworks,
       ...layers("features", "app", "routes", "components", "i18n"),
     ),
+  },
+  {
+    // Pure layers stay free of Svelte components and rune-only `.svelte.*` modules (ADR-002).
+    files: [svelteSources("domain"), svelteSources("infrastructure")],
+    rules: { "layering/no-svelte-in-pure-layer": "error" },
   },
   {
     files: [sources("features")],

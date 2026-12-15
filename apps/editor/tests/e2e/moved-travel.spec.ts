@@ -181,7 +181,7 @@ test.describe("a move within a placement travels (S1)", () => {
 test.describe("a long placement (S1, STY-071 S4)", () => {
   test.use({ reducedMotion: "no-preference" })
 
-  // A choice by pointer and by keyboard differ only in how Base UI closes the menu, so each
+  // A choice by pointer and by keyboard differ only in how Bits UI closes the menu, so each
   // view runs one of them: the cards' by keyboard, with the publish dialog closing late
   // (DEF-024 S1), since that is the run a late close could break.
   for (const [view, by, late] of [

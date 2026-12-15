@@ -14,8 +14,8 @@ import { connect, expect, roadmapCards, test } from "./fixtures/test"
  * press across 44px, and the dashed panel of a roadmap with no items, each in both
  * themes, whose borders they take their colours from; and the empty page in Welsh on a
  * phone. What the page shows, its pending changes and their Undo included, is held by
- * `roadmap-detail-page-items.test.tsx`, `roadmap-detail-page-editing.test.tsx` and
- * `roadmap-detail-page-adding.test.tsx`.
+ * `roadmap-detail-page-items.test.ts`, `roadmap-detail-page-editing.test.ts` and
+ * `roadmap-detail-page-adding.test.ts`.
  */
 
 const PRODUCT_DETAILS = "Product details"

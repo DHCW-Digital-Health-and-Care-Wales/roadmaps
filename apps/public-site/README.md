@@ -107,10 +107,9 @@ with `--filter @roadmaps/public-site...`, which adds the API types' own dependen
 CI's `site-api` job checks the deploy's sync and build under its install
 (`scripts/ci/deploy-install-check.sh`).
 
-The dev server renders everything in the browser, so it shows a blank page without
-JavaScript. To check the prerendered pages, run `pnpm site:build && pnpm site:preview`
-(with the same `ROADMAPS_DATA` to work offline), open
-<http://localhost:4174/product-roadmaps/> and turn off JavaScript in the browser (in
+To check the static prerendered pages without JavaScript, run
+`pnpm site:build && pnpm site:preview` (with the same `ROADMAPS_DATA` to work offline),
+open <http://localhost:4174/product-roadmaps/> and turn off JavaScript in the browser (in
 Chrome's DevTools, run the "Disable JavaScript" command).
 
 The workspace's checks (`pnpm typecheck`, `pnpm lint`, `pnpm format:check`,
@@ -136,10 +135,11 @@ against a seeded local database and API in public mode, and runs
 for any data) and `pnpm site:lighthouse:built` on that build, reaching no hosted
 environment.
 
-`pnpm site:build` runs `vite build`, then [scripts/prerender.ts](scripts/prerender.ts)
-writes `index.html` for the site root and for each language's landing page and
-products, `404.html` and `sitemap.xml`. Set `SITE_URL` to change the address used in
-canonical, `hreflang` and Open Graph URLs.
+`pnpm site:build` runs `svelte-kit sync`, `svelte-check` on `tsconfig.app.json`, and
+`vite build`, where SvelteKit's `@sveltejs/adapter-static` ([vite.config.ts](vite.config.ts))
+prerenders `index.html` for the site root and for each language's landing, info and
+product routes, `404.html`, `sitemap.xml` and each `<slug>/roadmap.json`. Set `SITE_URL`
+to change the address used in canonical, `hreflang` and Open Graph URLs.
 
 ## Text shared by every roadmap
 
@@ -160,7 +160,7 @@ has example CSVs for bootstrapping a spreadsheet.
 The site uses [Simple Analytics](https://www.simpleanalytics.com/), a privacy-first
 service that sets no cookies and collects no personal data, to count visits. The script
 is loaded from `scripts.simpleanalyticscdn.com` by the async `<script>` at the end of the
-`<body>` in [index.html](index.html), so it is on every prerendered page. It also needs a
+`<body>` in [src/app.html](src/app.html), so it is on every prerendered page. It also needs a
 Simple Analytics website entry for the deployed domain; visits from `localhost` are
 ignored. The privacy note (`infoPages.privacy` in [src/i18n/locales/](src/i18n/locales/en.ts))
 describes this, so keep the two in step. Nothing else is loaded from a third party.

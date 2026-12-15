@@ -91,7 +91,7 @@ for (const [device, size] of [
         .getByRole("link", { name: /^Later,/ })
         .click()
     } else {
-      // By keyboard, the one run that does: Base UI gives focus back to "Jump to" as
+      // By keyboard, the one run that does: Bits UI gives focus back to "Jump to" as
       // the menu closes, which the heading must take after (jsdom has no animation to
       // race it).
       await jumpTo(page).focus()

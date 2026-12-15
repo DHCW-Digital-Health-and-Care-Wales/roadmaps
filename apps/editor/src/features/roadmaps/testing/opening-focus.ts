@@ -1,4 +1,4 @@
-import { waitFor } from "@testing-library/react"
+import { waitFor } from "@testing-library/dom"
 import { expect } from "vitest"
 
 /**
@@ -7,7 +7,7 @@ import { expect } from "vitest"
  * comes back as a dialog closes renders a moment after the dialog has gone, and focus
  * lags the element, so a read right after finding it can still see the button that
  * opened it. Look the field up inside `find`: one found before the call is not found
- * again. Await it before pressing a key in what opened: a Base UI dialog or menu takes
+ * again. Await it before pressing a key in what opened: a Bits UI dialog or menu takes
  * its first focus a frame after it renders, and a key pressed before then reaches what
  * had focus.
  */

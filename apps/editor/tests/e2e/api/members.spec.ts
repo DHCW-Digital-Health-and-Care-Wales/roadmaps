@@ -15,7 +15,7 @@ import { expect, test } from "./fixtures/test"
 // The tenant's Members directory (STY-178): what jsdom cannot see, the folded rail's
 // tooltip and focus moving to the page, the table and the phone's cards reflowing in
 // Welsh, and the phone's navigation drawer. Its rows, states and copy are held by the
-// page tests (`members-page.test.tsx`).
+// page tests (`members-page.test.ts`).
 
 test.use({ reducedMotion: "reduce" })
 
@@ -307,7 +307,7 @@ test("the Welsh invitation list, confirmation and role cards reflow at 375px", a
 // change's warnings, and the Remove and Revoke questions, in both themes and in Welsh
 // at 375px. FakeApi serves no write, so each question is opened and left; the writes'
 // round trips run against the real API (`full-stack/members.spec.ts`), and their
-// outcomes are held by `members-page-changes.test.tsx`.
+// outcomes are held by `members-page-changes.test.ts`.
 
 for (const theme of THEMES) {
   test(`the Manage panel, its sole-Admin guard and warnings, and the Remove and Revoke questions pass axe in ${theme}`, async ({

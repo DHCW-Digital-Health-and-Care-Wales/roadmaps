@@ -12,7 +12,6 @@
 !packages/api-types/src/
 
 !apps/editor/package.json
-!apps/editor/index.html
 !apps/editor/vite.config.ts
 !apps/editor/tsconfig.json
 !apps/editor/tsconfig.app.json
@@ -32,5 +31,7 @@
 
 # Tests and caches inside what is let in.
 **/*.test.ts
-**/*.test.tsx
+**/*.test.svelte
+**/*.test.harness.svelte
+**/*-test-harness.svelte
 **/__pycache__

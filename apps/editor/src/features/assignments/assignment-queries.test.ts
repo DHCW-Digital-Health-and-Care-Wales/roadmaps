@@ -1,4 +1,4 @@
-import { QueryClient } from "@tanstack/react-query"
+import { QueryClient } from "@tanstack/svelte-query"
 import { describe, expect, it } from "vitest"
 
 import {
@@ -7,7 +7,7 @@ import {
 } from "@/features/auth/auth-scoped-queries"
 import { createAppHeldState } from "@/features/roadmaps/editing/held-state"
 
-import { assignmentKeysFor } from "./assignment-queries"
+import { assignmentKeysFor } from "./assignment-queries.svelte.ts"
 
 describe("assignmentKeysFor (STY-168 D7)", () => {
   it("puts a tenant's assignments under the tenant's root, apart from another tenant's", () => {

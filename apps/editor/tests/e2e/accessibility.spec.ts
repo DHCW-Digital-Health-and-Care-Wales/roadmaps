@@ -143,7 +143,7 @@ for (const theme of THEMES) {
       const main = page.getByRole("main")
 
       const menu = await openMenu(jumpTo(page))
-      await expectNoAxeViolations(page, theme, { menuOpen: true })
+      await expectNoAxeViolations(page, theme)
 
       await menu.getByRole("menuitem", { name: /^Later,/ }).click()
       await expect(
@@ -213,7 +213,7 @@ for (const theme of THEMES) {
       const more = async () => {
         await moreButton(page).click()
         await expect(page.getByRole("menu")).toBeVisible()
-        await expectNoAxeViolations(page, theme, { menuOpen: true })
+        await expectNoAxeViolations(page, theme)
         await escapeFrom(page.getByRole("menu"))
       }
       await expect(
@@ -616,7 +616,7 @@ for (const theme of THEMES) {
         .getByRole("button", { name: "Move Discovery card", exact: true })
         .click()
       await expect(page.getByRole("menu")).toBeVisible()
-      await expectNoAxeViolations(page, theme, { menuOpen: true })
+      await expectNoAxeViolations(page, theme)
 
       await page.getByRole("menuitem", { name: "Recently delivered" }).click()
       await expect(page.getByRole("menu")).toHaveCount(0)
@@ -640,7 +640,7 @@ for (const theme of THEMES) {
         })
         .click()
       await expect(page.getByRole("menu")).toContainText("In Now: 3 of 3")
-      await expectNoAxeViolations(page, theme, { menuOpen: true })
+      await expectNoAxeViolations(page, theme)
 
       await page.getByRole("menuitem", { name: "To the top" }).click()
       await expect(

@@ -14,11 +14,12 @@ describe who the editor ([Product Lead](docs/backlog/personas/product-lead.md),
 This repository is one pnpm workspace
 ([ADR-016](docs/adr/ADR-016-one-pnpm-workspace-for-the-editor-public-site-and-api.md)):
 
-- [`apps/editor/`](apps/editor/README.md): the Roadmap Editor, a static React app on
-  GitHub Pages at **<https://dhcw-digital-health-and-care-wales.github.io/roadmaps/>**.
+- [`apps/editor/`](apps/editor/README.md): the Roadmap Editor, a static Svelte 5 /
+  SvelteKit 3 app on GitHub Pages at
+  **<https://dhcw-digital-health-and-care-wales.github.io/roadmaps/>**.
   Its README covers its setup, architecture, testing and operations.
-- [`apps/public-site/`](apps/public-site/README.md): the public site, a static site
-  prerendered from a snapshot of the spreadsheet, at
+- [`apps/public-site/`](apps/public-site/README.md): the public site, a static Svelte 5 /
+  SvelteKit 3 site prerendered from a snapshot of the spreadsheet, at
   **<https://dhcw-digital-health-and-care-wales.github.io/product-roadmaps/>**. The
   [`product-roadmaps`](https://github.com/DHCW-Digital-Health-and-Care-Wales/product-roadmaps)
   repository publishes it from `main` here, nightly and by hand, and takes the public's
@@ -74,7 +75,7 @@ every package (`pnpm build` builds the public site from its last `pnpm site:sync
 from `ROADMAPS_DATA=e2e/fixtures/roadmaps.json`):
 
 ```sh
-pnpm typecheck      # TypeScript, every package, and ty for the API
+pnpm typecheck      # TypeScript and svelte-check, every package, and ty for the API
 pnpm lint           # ESLint, zero warnings allowed, and the API's checks
 pnpm format:check   # Prettier over the whole repository (pnpm format to fix)
 pnpm knip           # unused files, exports and dependencies across the pnpm workspace

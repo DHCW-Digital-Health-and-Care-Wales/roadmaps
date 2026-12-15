@@ -1,7 +1,9 @@
-import { renderHook } from "@testing-library/react"
-import { describe, expect, it, vi } from "vitest"
+import { flushSync } from "svelte"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { useFocusNoticeOnClose } from "./use-focus-notice-on-close"
+import { testEffectRoot, testState } from "@/test/test-effect-root.svelte.ts"
+
+import { useFocusNoticeOnClose } from "./use-focus-notice-on-close.svelte.ts"
 
 function makeNotice() {
   const element = document.createElement("div")
@@ -10,17 +12,28 @@ function makeNotice() {
   return { element, focus }
 }
 
+const cleanups: (() => void)[] = []
+
+afterEach(() => {
+  for (const cleanup of cleanups.splice(0)) cleanup()
+})
+
 function renderOutcome(notice: () => HTMLElement | null) {
   const opener = document.createElement("button")
-  const { result, rerender } = renderHook(
-    ({ open }: { open: boolean }) => useFocusNoticeOnClose(open, notice),
-    { initialProps: { open: true } },
+  const open = testState(true)
+  let outcome!: ReturnType<typeof useFocusNoticeOnClose>
+  cleanups.push(
+    testEffectRoot(() => {
+      outcome = useFocusNoticeOnClose(() => open.value, notice)
+    }),
   )
+  flushSync()
   return {
     opener,
-    outcome: () => result.current,
-    setOpen: (open: boolean) => {
-      rerender({ open })
+    outcome: () => outcome,
+    setOpen: (next: boolean) => {
+      open.value = next
+      flushSync()
     },
   }
 }

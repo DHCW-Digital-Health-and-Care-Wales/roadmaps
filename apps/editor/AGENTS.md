@@ -14,8 +14,8 @@ Design for the editor's personas in `docs/backlog/personas/` (`product-lead.md`,
 examples); the connection to the data source is plumbing that stays out of their
 way. The interface is in English and Welsh (ADR-008).
 
-It is a React SPA with two data sources behind the same ports (ADR-002), chosen per
-build by `VITE_DATA_SOURCE` (`apps/editor/src/app/config.ts`):
+It is a Svelte 5 / SvelteKit 3 SPA (ADR-022) with two data sources behind the same ports
+(ADR-002), chosen per build by `VITE_DATA_SOURCE` (`apps/editor/src/app/config.ts`):
 
 - **Sheets** (blank or `sheets`), the _temporary_ source: the static build on GitHub
   Pages connects a Google account (Google Identity Services, token model) and reads and
@@ -23,21 +23,25 @@ build by `VITE_DATA_SOURCE` (`apps/editor/src/app/config.ts`):
   root README's _Spreadsheet format_.
 - **API** (`api`): the PostgreSQL-backed HTTP API (`apps/api/`), reached on the editor's
   own origin (ADR-020) through `apps/editor/src/infrastructure/roadmaps-api/`, with a
-  server-side session (ADR-018), per-tenant data under `routes/$tenantSlug/` and
-  per-route permissions (ADR-019).
+  server-side session (ADR-018), per-tenant data under `apps/editor/src/routes/[tenantSlug]/`
+  and per-route permissions (ADR-019).
 
 ## Layering (ADR-002)
 
 Under `apps/editor/src/`:
 
-- `domain/` is framework-free: types and the `RoadmapRepository`, `MembersRepository`,
-  `RoadmapAssignmentsRepository` and `AuthClient` ports.
+- `domain/` is framework-free (no Svelte imports or `.svelte`/`.svelte.*` modules): types
+  and the `RoadmapRepository`, `MembersRepository`, `RoadmapAssignmentsRepository` and
+  `AuthClient` ports.
 - `infrastructure/` holds the adapters (Google Sheets and Google Identity Services, and
-  the API's in `roadmaps-api/`); it depends on `domain` and `lib` only.
-- `features/<name>/` holds one feature's hooks, components and pages; it never imports
-  `infrastructure`, `app` or `routes`.
+  the API's in `roadmaps-api/`); it stays framework-free and depends on `domain` and `lib`
+  only.
+- `features/<name>/` holds one feature's rune modules (`.svelte.ts`), components and
+  pages; it never imports `infrastructure`, `app` or `routes`.
 - `app/` is the composition root, the only place that wires concrete adapters to the
-  ports; `routes/` stay thin and delegate to feature pages.
+  ports (flat context wiring in `apps/editor/src/app/app-context.svelte` inside one
+  `<QueryClientProvider>` in `apps/editor/src/app/providers.svelte`); `routes/` stay thin
+  and delegate to feature pages.
 - Only `infrastructure/` imports `@roadmaps/api-types`, the types and `zod/mini`
   schemas generated from the API's contract (`packages/api-types/`, ADR-017); parse the
   API's answers with them rather than a hand-written schema.
@@ -53,11 +57,11 @@ Rules no lint catches:
   tab out on a mismatch.
 - Parse untrusted external data with Zod (`zod/mini`) at the infrastructure boundary.
 - Access tokens live in memory only: never in storage, URLs or logs.
-- Key everything held for a tenant by its tenant: React subtrees and forms, query and
-  mutation keys, write holds and adapter caches take `(tenantSlug, …)`, since a roadmap's
-  slug is unique only within its tenant. A write binds its tenant scope (keys, read-back,
-  hold) when it starts, in `onMutate` or its variables, never from the render that
-  settles it, so state, notices and caches never cross a tenant switch.
+- Key everything held for a tenant by its tenant: Svelte subtrees (`{#key ...}`) and
+  forms, query and mutation keys, write holds and adapter caches take `(tenantSlug, …)`,
+  since a roadmap's slug is unique only within its tenant. A write binds its tenant scope
+  (keys, read-back, hold) when it starts, in `onMutate` or its variables, never from the
+  render that settles it, so state, notices and caches never cross a tenant switch.
 - In API mode, let nothing a person holds reach the next person: a read's key extends
   `authScopedQueryKey` (through `useRoadmapKeys()`, `useMembersKeys()` or
   `assignmentKeysFor()`), a sign-out or a person mismatch lets held edits, notices and
@@ -91,18 +95,20 @@ Rules no lint catches:
 
 ## Conventions
 
-Follow `apps/typescript-react-conventions.md`, the TypeScript and React conventions both
+Follow `apps/typescript-svelte-conventions.md`, the TypeScript and Svelte conventions both
 apps share, and these, the editor's own:
 
-- E2E lives in `apps/editor/tests/e2e/`; commit the generated
-  `apps/editor/src/routeTree.gen.ts` when routes change.
-- The seams of the root guide's test rule, lowest first: a domain, editing-state or
-  pure helper/hook module, a component, a page, the app. Extract and unit-test pure
-  logic or stateful hooks directly rather than booting a full page per case; test
-  shared HTTP client headers, path guards and Zod boundary parsing once on
-  `createApiHttpClient` (and `sheets-client`), error/retryable mapping once on
-  `apps/editor/src/infrastructure/roadmaps-api/api-error.ts`, lost-answer replay once
-  on `sendReplayingOnce`, and query retry policy once on
+- E2E lives in `apps/editor/tests/e2e/`.
+- The seams of the root guide's test rule, lowest first: a domain, editing-state,
+  route-loader (`+page.ts`/`+layout.ts`) or pure helper/rune module, a component, a page,
+  the app. Extract and unit-test pure logic, `load()` functions or stateful `.svelte.ts`
+  modules directly rather than booting a full page per case; render components and pages
+  through `renderWithProviders` (`apps/editor/src/test/kit-mocks.svelte.ts` holds the
+  minimal `$app/*` stub) and leave real SvelteKit routing to Playwright E2E. Test shared
+  HTTP client headers, path guards and Zod boundary parsing once on `createApiHttpClient`
+  (and `sheets-client`), error/retryable mapping once on
+  `apps/editor/src/infrastructure/roadmaps-api/api-error.ts`, lost-answer replay once on
+  `sendReplayingOnce`, and query retry policy once on
   `apps/editor/src/lib/query-client.ts` rather than per repository method.
 - Leave primitive styling checks to `apps/editor/build/design-token-lint.ts`,
   `apps/editor/src/styles/tokens.test.ts` and `apps/editor/src/styles/contrast.test.ts`
@@ -114,36 +120,42 @@ apps share, and these, the editor's own:
   `apps/editor/tests/e2e/AGENTS.md` (_What earns an E2E test_).
 - In jsdom tests, await `expectOpeningFocus`
   (`apps/editor/src/features/roadmaps/testing/opening-focus.ts`) before pressing a key in
-  an opened dialog, menu or field (focus lands a frame later in Base UI popups).
+  an opened dialog, menu or field (focus lands a frame later in Bits UI popups).
 - Call `matchMediaQueries(DESKTOP_WIDTH)` (`apps/editor/src/test/media-query.ts`) in
   jsdom page tests that need desktop layout, since jsdom matches no media query.
 - Drive the header's account menu and reconnect dialog in jsdom tests through
   `apps/editor/src/features/auth/testing/account-menu.ts` and
   `apps/editor/src/features/auth/testing/reconnect-dialog.ts` (the header has no
   Disconnect button).
-- In API mode, a page outside any tenant sets `staticData: { shell: "gate" }` and a
-  tenant page lives under `apps/editor/src/routes/$tenantSlug/`; link into the workspace
-  with `useWorkspaceLinks()` and key roadmap reads with `useRoadmapKeys()`, never a flat
-  path or a module's own keys. The session warning, reconnect dialog and write hold
-  render above the router, so they use no router `Link` or hook.
-- Add shadcn components with the local CLI (read `.agents/skills/shadcn/SKILL.md`), Base
-  UI flavour; never Radix or a hand-rolled competing primitive.
-- Route every user-facing string (text, aria-labels, notices, titles) through `t()`, in
-  English and Welsh (ADR-008); invoke the `copywriter` skill before writing copy.
-  Domain and infrastructure emit codes, never copy.
+- In API mode, a page outside any tenant lives under `apps/editor/src/routes/(gate)/`
+  (whose `+layout.ts` returns `{ shell: "gate" }`) and a tenant page lives under
+  `apps/editor/src/routes/[tenantSlug]/`; link into the workspace with
+  `useWorkspaceLinks()` and key roadmap reads with `useRoadmapKeys()`, never a flat path
+  or a module's own keys. The session warning, reconnect dialog and write hold render
+  inside `apps/editor/src/app/app-context.svelte` above the routes, so they use no route
+  links.
+- Build or extend UI primitives in `apps/editor/src/components/ui/` on `bits-ui` (read
+  `.agents/skills/shadcn/SKILL.md`, ADR-022), applying dynamic positioning via
+  `apps/editor/src/components/ui/csp-style.ts` (`{@attach cssomStyle(...)}`) to honour
+  strict CSP `style-src 'self'`; never Radix, Base UI or a hand-rolled competing overlay
+  primitive.
+- Route every user-facing string (text, aria-labels, notices, titles) through
+  `useTranslation().t()` (or `<Trans>` in `apps/editor/src/i18n/trans.svelte`, never
+  `{@html}`), in English and Welsh (ADR-008); invoke the `copywriter` skill before
+  writing copy. Domain and infrastructure emit codes, never copy.
 - Mark English shown in place of Welsh (ADR-008): show roadmap content through
-  `<ContentText>` (`apps/editor/src/features/roadmaps/components/content-text.tsx`), or
+  `<ContentText>` (`apps/editor/src/features/roadmaps/components/content-text.svelte`), or
   put `useContent()`'s `lang` on an element the content fills whole, such as an option; a
-  catalogue sentence naming content places it as an element for `<Trans>`, and an
-  attribute, which can't mark a part of itself, takes `localise()` or reads that sentence
-  with `AS_PLAIN_WORDS`.
+  catalogue sentence naming content places it as a `<Trans>` snippet, and an attribute,
+  which can't mark a part of itself, takes `localise()` or reads that sentence with
+  `AS_PLAIN_WORDS`.
 - Style only with the semantic tokens of `apps/editor/src/styles/globals.css`
   (ADR-010), and read `apps/editor/src/styles/AGENTS.md` before adding a token. Apply
   focus utilities with a state variant (`focus-visible:` or `has-focus-visible:`): each
   is the style alone — `focus-visible:focus-fill` (buttons, button-styled links, menu
   items), `focus-visible:focus-ring` / `has-focus-visible:focus-ring` (cards, inputs) or
   `focus-visible:focus-link` (text links). Put an `aria-*:` background on a
-  non-focusable wrapper (`apps/editor/src/features/roadmaps/components/segmented-switch.tsx`'s
+  non-focusable wrapper (`apps/editor/src/features/roadmaps/components/segmented-switch.ts`'s
   `holderClasses`); on the focusable element itself it sorts after and hides `focus-fill`.
 - Call the auth client's `connect()` synchronously inside the click handler, with no
   `await` before it, or the browser blocks Google's popup (ADR-003).

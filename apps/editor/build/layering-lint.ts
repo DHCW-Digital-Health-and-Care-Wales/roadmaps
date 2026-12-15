@@ -14,13 +14,21 @@ import type { Linter, Rule } from "eslint"
 import tseslint from "typescript-eslint"
 
 /** Every extension a module under `src/` could take, so none crosses a layer unlinted. */
-const EXTENSIONS = "{ts,tsx,js,jsx,mjs,cjs,mts,cts}"
+const EXTENSIONS = "{ts,js,mjs,cjs,mts,cts,svelte}"
+
+/** Svelte component and rune-module extensions forbidden in pure layers (ADR-002). */
+const SVELTE_EXTENSIONS = "{svelte,svelte.ts,svelte.js,svelte.mts,svelte.cts}"
 
 /** The modules of `src/`, or of one folder of it, of every extension. */
 export function sources(folder?: string): string {
   return folder === undefined
     ? `src/**/*.${EXTENSIONS}`
     : `src/${folder}/**/*.${EXTENSIONS}`
+}
+
+/** Svelte components and rune modules under one `src/` folder. */
+export function svelteSources(folder: string): string {
+  return `src/${folder}/**/*.${SVELTE_EXTENSIONS}`
 }
 
 interface Restriction {
@@ -131,7 +139,7 @@ const noRouteTest: Rule.RuleModule = {
     schema: [],
     messages: {
       route:
-        "Every file in src/routes/ becomes a route: test the page in its feature folder, or the journey in tests/e2e/.",
+        "Keep tests out of src/routes/ (SvelteKit reserves it for route modules): test the page in its feature folder, or the journey in tests/e2e/.",
     },
   },
   create(context) {
@@ -143,10 +151,29 @@ const noRouteTest: Rule.RuleModule = {
   },
 }
 
+const noSvelteInPureLayer: Rule.RuleModule = {
+  meta: {
+    type: "problem",
+    schema: [],
+    messages: {
+      svelte:
+        "Layering (ADR-002): domain and infrastructure stay framework-free — no .svelte or .svelte.* rune modules here.",
+    },
+  },
+  create(context) {
+    return {
+      Program(node) {
+        context.report({ node, messageId: "svelte" })
+      },
+    }
+  },
+}
+
 const layering = {
   rules: {
     "no-restricted-import-expressions": noRestrictedImportExpressions,
     "no-route-test": noRouteTest,
+    "no-svelte-in-pure-layer": noSvelteInPureLayer,
   },
 }
 
@@ -200,11 +227,8 @@ export const layeringRules: Linter.Config[] = [
   { files: [sources(), E2E], plugins: { layering } },
   {
     // Parsed as TypeScript, so a JavaScript or `.mts` module holds the layers too.
-    files: ["src/**/*.{js,jsx,mjs,cjs,mts,cts}"],
-    languageOptions: {
-      parser: tseslint.parser,
-      parserOptions: { ecmaFeatures: { jsx: true } },
-    },
+    files: ["src/**/*.{js,mjs,cjs,mts,cts}"],
+    languageOptions: { parser: tseslint.parser },
   },
   {
     files: [`src/routes/**/*.{test,spec}.${EXTENSIONS}`],

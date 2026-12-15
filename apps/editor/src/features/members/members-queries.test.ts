@@ -1,4 +1,4 @@
-import { QueryClient } from "@tanstack/react-query"
+import { QueryClient } from "@tanstack/svelte-query"
 import { describe, expect, it } from "vitest"
 
 import {
@@ -7,7 +7,7 @@ import {
 } from "@/features/auth/auth-scoped-queries"
 import { createAppHeldState } from "@/features/roadmaps/editing/held-state"
 
-import { membersKeysFor } from "./members-queries"
+import { membersKeysFor } from "./members-queries.svelte.ts"
 
 describe("membersKeysFor (STY-113 D10)", () => {
   it("puts a tenant's members under the tenant's root, apart from another tenant's", () => {

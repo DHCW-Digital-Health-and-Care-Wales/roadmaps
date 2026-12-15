@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest"
 
-import indexHtml from "../../index.html?raw"
+import indexHtml from "../app.html?raw"
 
 /**
- * `index.html`'s page description, which link previews show (DEF-044). Vite writes it
- * into every build unchanged, so one sentence serves the Google Sheets and API builds.
+ * `src/app.html`'s page description, which link previews show (DEF-044). SvelteKit
+ * writes it into every build unchanged, so one sentence serves the Google Sheets and API
+ * builds.
  */
 describe("the page description", () => {
   const description = new DOMParser()

@@ -3,9 +3,9 @@
  * holding a card still on screen, and moving focus somewhere sensible when the
  * control they used goes away.
  */
-import { flushSync } from "react-dom"
+import { flushSync } from "svelte"
 
-/** The organisation filter's disclosure (OrgFilter) and its dropdown. */
+/** The organisation filter's disclosure (OrgFilterDisclosure) and its dropdown. */
 export const ORG_FILTER_ID = "org-filter"
 export const ORG_SELECT_ID = "org-filter-organisation"
 
@@ -19,7 +19,7 @@ export const ORG_SELECT_ID = "org-filter-organisation"
  */
 export function keepInPlace(element: Element | undefined, update: () => void) {
   const before = element?.getBoundingClientRect().top
-  // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- the new layout must be rendered before it can be measured.
+  // Flush the new layout synchronously so getBoundingClientRect() measures it.
   flushSync(update)
   if (!element?.isConnected || before === undefined) return
   const moved = element.getBoundingClientRect().top - before

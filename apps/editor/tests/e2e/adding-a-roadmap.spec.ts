@@ -21,7 +21,7 @@ import { connect, expect, roadmapCards, test } from "./fixtures/test"
 /**
  * The round trip of adding a roadmap through the fakes, with a first roadmap into an index
  * of only its header. Every rule of the dialog (the short name, a refusal, a failed
- * write, closing, an expired session, Welsh) is held by `roadmaps-page-adding.test.tsx`
+ * write, closing, an expired session, Welsh) is held by `roadmaps-page-adding.test.ts`
  * and the repository contract.
  */
 

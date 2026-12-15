@@ -1,8 +1,14 @@
 /**
  * Presentation helpers for the roadmap.
  */
-import type { ReactNode } from "react"
-import { localise, localiseMarked, type Language, type Strings } from "../i18n"
+import {
+  localise,
+  localiseMarked,
+  type Language,
+  type Sentence,
+  type SentencePart,
+  type Strings,
+} from "../i18n"
 import {
   isBuiltInCategoryKey,
   OTHER_CATEGORY,
@@ -177,7 +183,7 @@ export const emptyText = (
   total: number,
   strings: Strings,
   lang: Language,
-): ReactNode =>
+): SentencePart | Sentence =>
   filter.org && hiddenCount(filter, total) > 0
     ? strings.roadmap.nothingFor({
         organisation: localiseMarked(filter.org.shortName, lang),
@@ -210,7 +216,7 @@ export function itemsStatus(
   strings: Strings,
   lang: Language,
   { withAllWales = true } = {},
-): ReactNode {
+): SentencePart | Sentence {
   if (!filter.org) return strings.roadmap.showingAllItems({ total })
   const summary =
     withAllWales && includesAllWales(filter)
@@ -407,7 +413,7 @@ export function roadmapsStatus(
   filter: OrgFilter,
   strings: Strings,
   lang: Language,
-): ReactNode {
+): SentencePart | Sentence {
   if (filter.org) {
     const summary = includesAllWales(filter)
       ? strings.landing.showingRoadmapsForWithNational

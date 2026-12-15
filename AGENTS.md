@@ -19,8 +19,8 @@ writes_).
 
 | Area                                         | Its guide                                                                            |
 | -------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `apps/editor/`                               | `apps/editor/AGENTS.md`, with `apps/typescript-react-conventions.md`                 |
-| `apps/public-site/`                          | `apps/public-site/AGENTS.md`, with `apps/typescript-react-conventions.md`            |
+| `apps/editor/`                               | `apps/editor/AGENTS.md`, with `apps/typescript-svelte-conventions.md`                |
+| `apps/public-site/`                          | `apps/public-site/AGENTS.md`, with `apps/typescript-svelte-conventions.md`           |
 | `apps/api/`                                  | `apps/api/AGENTS.md`                                                                 |
 | `packages/api-types/`                        | `apps/api/AGENTS.md`, _The contract_                                                 |
 | `infra/`, `Dockerfile`, `scripts/container/` | `infra/AGENTS.md`                                                                    |

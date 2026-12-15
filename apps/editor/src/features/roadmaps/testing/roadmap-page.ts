@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/dom"
 import type userEvent from "@testing-library/user-event"
 import { expect } from "vitest"
 
@@ -42,15 +42,6 @@ export async function publish(user: User, action = "Publish changes") {
   await user.click(
     within(screen.getByRole("alertdialog")).getByRole("button", {
       name: action,
-    }),
-  )
-}
-
-/** Goes back to the roadmap list by the header's name, its home link (STY-059 D3). */
-export async function goToList(user: User) {
-  await user.click(
-    within(screen.getByRole("banner")).getByRole("link", {
-      name: /(home|hafan)$/,
     }),
   )
 }

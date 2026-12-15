@@ -164,7 +164,7 @@ export const cy = {
       "Mae pob cerdyn yn dangos newid rydym yn gweithio arno nawr, yn bwriadu ymgymryd ag ef nesaf, neu’n gweithio tuag ato yn ddiweddarach.",
     details: "Beth mae hyn yn ei gwmpasu",
     detailsFor: ({ title, hidden }) =>
-      sentence("Beth mae hyn yn ei gwmpasu", hidden(sentence(": ", title))),
+      sentence("Beth mae hyn yn ei gwmpasu", hidden(": ", title)),
     outcome: "Canlyniad",
     tags: "Tagiau:",
     atAGlance: "Cipolwg",

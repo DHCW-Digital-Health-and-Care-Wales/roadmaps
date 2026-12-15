@@ -10,7 +10,7 @@ import {
   PUBLISH_TIMING_KEYS,
   publishTimingKey,
   type PublishTimingKey,
-} from "./publish-timing-key"
+} from "./publish-timing-key.svelte.ts"
 
 const PROMISES_NIGHTLY = /nightly|dros nos/i
 const NEUTRAL_TIMING: Record<Language, RegExp> = {

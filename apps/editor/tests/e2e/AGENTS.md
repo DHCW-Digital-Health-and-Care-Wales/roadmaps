@@ -74,7 +74,7 @@ End-to-end tests of the production build, with Google faked (ADR-006).
 
 - Hold a journey's behaviour in a Vitest page test, and give it a spec here only for
   what jsdom cannot see (layout, reflow, computed styles, focus and its indicator,
-  Base UI's timing, the built bundle's routes, `beforeunload`, the clock, the popup
+  Bits UI's timing, the built bundle's routes, `beforeunload`, the clock, the popup
   gesture, and the axe scans and aria snapshots of _Look checks_) and for one round
   trip per kind of write (through the Google fakes in Sheets mode, against the real API
   in `full-stack/`), asserting no more than its page test cannot.

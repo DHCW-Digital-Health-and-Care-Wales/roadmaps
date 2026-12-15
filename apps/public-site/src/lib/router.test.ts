@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest"
+import { handle } from "../hooks.server"
+import { params } from "../params"
 import { findOrganisation } from "./roadmaps"
 import { NO_ORG_FILTER, type Organisation } from "./types"
 import {
   dataPathFor,
   orgFilterFromSearch,
   pathFor,
+  relativeDataPathFor,
+  relativePathFor,
   routeFromPath,
+  sameOrgFilter,
+  sameRoute,
+  stripBase,
   viewFromSearch,
   withOrgFilter,
 } from "./router"
@@ -109,5 +116,84 @@ describe("withOrgFilter", () => {
     const filter = { org: organisation("sbuhb"), includeNational: false }
     const href = withOrgFilter(page, filter)
     expect(orgFilterFromSearch(href.slice(href.indexOf("?")))).toEqual(filter)
+  })
+})
+
+describe("stripBase and relative paths", () => {
+  it.each([
+    ["/product-roadmaps/en/producta/", "en/producta/"],
+    ["/product-roadmaps/", ""],
+    ["/product-roadmaps", ""],
+    ["/elsewhere/en/", null],
+  ])("stripBase(%s) -> %s", (pathname, expected) => {
+    expect(stripBase(pathname)).toBe(expected)
+  })
+
+  it("builds app-relative paths for pages and JSON data", () => {
+    expect(relativePathFor("en", null)).toBe("en/")
+    expect(relativePathFor("cy", "producta")).toBe("cy/producta/")
+    expect(relativeDataPathFor("producta")).toBe("producta/roadmap.json")
+  })
+
+  it("compares filters and routes by value", () => {
+    expect(
+      sameOrgFilter(
+        { org: cardiff, includeNational: true },
+        { org: cardiff, includeNational: true },
+      ),
+    ).toBe(true)
+    expect(
+      sameOrgFilter(
+        { org: cardiff, includeNational: true },
+        { org: cardiff, includeNational: false },
+      ),
+    ).toBe(false)
+    expect(
+      sameRoute({ lang: "cy", slug: "a" }, { lang: "cy", slug: "a" }),
+    ).toBe(true)
+    expect(
+      sameRoute({ lang: "en", slug: "a" }, { lang: "cy", slug: "a" }),
+    ).toBe(false)
+  })
+})
+
+describe("SvelteKit 3 lang param matcher", () => {
+  it.each([
+    ["en", { value: "en" }],
+    ["cy", { value: "cy" }],
+  ] as const)("accepts %s", (value, expected) => {
+    expect(params.lang["~standard"].validate(value)).toEqual(expected)
+  })
+
+  it.each(["fr", "EN", "", "en-GB"])("rejects %s", (value) => {
+    const result = params.lang["~standard"].validate(value)
+    expect("issues" in result && Boolean(result.issues?.length)).toBe(true)
+  })
+})
+
+describe("hooks.server handle", () => {
+  it.each([
+    ["/product-roadmaps/cy/", '<html lang="cy">'],
+    ["/product-roadmaps/cy/producta/", '<html lang="cy">'],
+    ["/product-roadmaps/en/producta/", '<html lang="en">'],
+    ["/product-roadmaps/", '<html lang="en">'],
+    ["/product-roadmaps/404", '<html lang="en">'],
+  ])("sets html lang for %s", async (pathname, expected) => {
+    const event = {
+      url: new URL(`http://localhost${pathname}`),
+    } as Parameters<typeof handle>[0]["event"]
+
+    const response = await handle({
+      event,
+      resolve: async (_event, opts) => {
+        const html = await opts?.transformPageChunk?.({
+          html: '<html lang="%lang%">',
+          done: true,
+        })
+        return new Response(html ?? "")
+      },
+    })
+
+    expect(await response.text()).toBe(expected)
   })
 })

@@ -6,7 +6,7 @@ working order, and grade and report findings as it sets.
 - **Secrets and tokens (ADR-003).** The access token stays in memory: trace it
   from `getAccessToken()` to the request header and confirm it never reaches
   `localStorage`/`sessionStorage`/IndexedDB/cookies, a URL or hash, query keys
-  or cached data, React state or context, an `AppError.message`/`cause`, a log
+  or cached data, Svelte state or context, an `AppError.message`/`cause`, a log
   or a page notice. `AuthState` carries codes and `expiresAt`, not the token. Only
   non-sensitive preferences (language, theme) are stored. Check new
   `console.*`, error serialisation and `JSON.stringify` of anything holding a

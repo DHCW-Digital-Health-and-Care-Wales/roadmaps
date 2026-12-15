@@ -38,7 +38,7 @@ import {
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import { isRoadmapPlacement } from "@/domain/roadmap/roadmap-placement"
 
-import type { RoadmapLists } from "../hooks/use-roadmap-lists"
+import type { RoadmapLists } from "../hooks/roadmap-lists-types"
 
 /** The roadmap's own fields as a form gives them, as typed: kept trimmed. */
 export type RoadmapValues = Partial<Record<EditableRoadmapField, string>>

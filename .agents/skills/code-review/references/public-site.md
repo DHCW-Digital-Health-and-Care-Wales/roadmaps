@@ -4,10 +4,11 @@ Diff-inspection lenses for `apps/public-site/` (applied in `../SKILL.md`'s
 working order). Baseline rules live in `apps/public-site/AGENTS.md`; focus here
 on failure modes CI cannot catch.
 
-- **Prerender vs hydration drift.** Trace changed pages through
-  `apps/public-site/src/entry-server.tsx` and browser hydration: verify JS-off
-  rendering, identical Node-vs-browser formatted counts/dates, and
-  `/product-roadmaps/` base-path handling in `apps/public-site/src/lib/router.ts`.
+- **Prerender vs hydration drift.** Trace changed pages through SvelteKit 3
+  prerendering (`apps/public-site/src/routes/`, `apps/public-site/src/hooks.server.ts`,
+  `apps/public-site/src/routes/ssr.node.test.ts`) and browser hydration: verify JS-off
+  rendering, identical Node-vs-browser formatted counts/dates, and `/product-roadmaps/`
+  base-path handling in `apps/public-site/src/lib/router.ts`.
 - **Sheet-sync resilience.** Check parsers in `apps/public-site/scripts/` tolerate
   missing optional columns, extra columns and malformed cells without failing the
   nightly deploy, report sheet mistakes with row numbers, and keep live data in

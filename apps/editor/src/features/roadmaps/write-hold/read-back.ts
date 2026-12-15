@@ -1,9 +1,9 @@
-import type { QueryClient, QueryKey } from "@tanstack/react-query"
+import type { QueryClient, QueryKey } from "@tanstack/svelte-query"
 
 import type { RoadmapRepository } from "@/domain/roadmap/roadmap-repository"
 import { isAppError } from "@/lib/errors"
 
-import type { RoadmapRepositoryFor } from "../roadmap-repository-context"
+import type { RoadmapRepositoryFor } from "../roadmap-repository-context.svelte.ts"
 
 import {
   familyListQueryOptions,

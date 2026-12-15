@@ -237,7 +237,7 @@ test("focuses the publish outcome notice even when confirmed before the dialog f
   const main = page.getByRole("main")
 
   // Hold the dialog's opening animation until the write is in flight, then let it finish
-  // while the dialog is still open: Base UI fires `onOpenChangeComplete(true)` mid-publish,
+  // while the dialog is still open: Bits UI fires `onOpenChangeComplete(true)` mid-publish,
   // which must not clear the confirmed state before the dialog closes.
   const holdStyle = await page.addStyleTag({
     content:

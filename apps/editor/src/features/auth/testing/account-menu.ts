@@ -3,7 +3,7 @@ import {
   within,
   type BoundFunctions,
   type queries,
-} from "@testing-library/react"
+} from "@testing-library/dom"
 import type { UserEvent } from "@testing-library/user-event"
 
 /**

@@ -40,7 +40,7 @@ for (const theme of THEMES) {
       await page.goto("./#/dhcw/")
       await accountTrigger(page).click()
       await expect(page.getByRole("menu")).toBeVisible()
-      await expectNoAxeViolations(page, theme, { menuOpen: true })
+      await expectNoAxeViolations(page, theme)
     })
 
     test("the roadmap list to a Product Lead, every roadmap with theirs tagged and its leads, then only theirs (STY-196, STY-170)", async ({

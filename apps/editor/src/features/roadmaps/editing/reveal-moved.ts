@@ -1,4 +1,4 @@
-import { REDUCED_MOTION } from "@/lib/use-media-query"
+import { REDUCED_MOTION } from "@/lib/media-queries"
 
 /** How long a reveal follows the pinned bars as they settle after a move. */
 const SETTLING_MS = 1000

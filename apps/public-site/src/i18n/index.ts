@@ -1,16 +1,21 @@
 export {
-  LanguageContext,
+  provideLanguage,
   useLanguage,
-  useResolved,
   useStrings,
-} from "./language-context"
+} from "./language-context.svelte"
 export { resolveLanguage, storeLanguagePreference } from "./language-preference"
 export {
   defaultLanguage,
-  isLanguage,
   languageEndonyms,
   supportedLanguages,
   type Language,
 } from "./languages"
 export { localise, localiseMarked, resolve } from "./localised"
+export {
+  sentence,
+  slot,
+  srOnly,
+  type Sentence,
+  type SentencePart,
+} from "./sentence"
 export { catalogues, type Strings } from "./strings"

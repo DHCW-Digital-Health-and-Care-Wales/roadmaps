@@ -5,16 +5,15 @@
  * the catalogues (src/i18n/locales/), under `horizons`, `sections`, `categories`
  * and `otherCategory`.
  */
-import {
-  Ambulance,
-  Database,
-  FlaskConical,
-  Hospital,
-  House,
-  LayoutGrid,
-  ShieldPlus,
-  type LucideIcon,
-} from "lucide-react"
+import type { LucideProps } from "@lucide/svelte"
+import Ambulance from "@lucide/svelte/icons/ambulance"
+import Database from "@lucide/svelte/icons/database"
+import FlaskConical from "@lucide/svelte/icons/flask-conical"
+import Hospital from "@lucide/svelte/icons/hospital"
+import House from "@lucide/svelte/icons/house"
+import LayoutGrid from "@lucide/svelte/icons/layout-grid"
+import ShieldPlus from "@lucide/svelte/icons/shield-plus"
+import type { Component } from "svelte"
 import {
   BUILT_IN_CATEGORY_KEYS,
   SECTION_IDS,
@@ -43,7 +42,7 @@ export interface Category {
   name: Localised | null
   /** Icon background, at least 3:1 contrast against white. */
   colour: string
-  icon: LucideIcon
+  icon: Component<LucideProps>
 }
 
 type Look = Pick<Category, "colour" | "icon">

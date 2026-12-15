@@ -51,7 +51,7 @@ describe("classify-changes.sh", () => {
         "README.md",
         "apps/editor/AGENTS.md",
         "apps/public-site/README.md",
-        "apps/typescript-react-conventions.md",
+        "apps/typescript-svelte-conventions.md",
         "fixtures/sheets/README.md",
       ],
     ],
@@ -85,7 +85,7 @@ describe("classify-changes.sh", () => {
   })
 
   it.each([
-    ["the editor's code", ["apps/editor/src/main.tsx"]],
+    ["the editor's code", ["apps/editor/src/routes/+page.svelte"]],
     ["the editor's E2E snapshots", ["apps/editor/tests/e2e/a-snapshots/b.yml"]],
   ])(
     "runs only the editor's jobs and the full-stack E2E for %s",
@@ -95,7 +95,7 @@ describe("classify-changes.sh", () => {
   )
 
   it.each([
-    ["the public site's code", ["apps/public-site/src/main.tsx"]],
+    ["the public site's code", ["apps/public-site/src/routes/+layout.svelte"]],
     [
       "the public site's ARIA snapshots",
       ["apps/public-site/e2e/__snapshots__/structure.spec.ts/a.aria.yml"],
@@ -224,8 +224,8 @@ describe("classify-changes.sh", () => {
   it("runs every app's jobs, but not the images' scan, for every app's code", () => {
     expect(
       classify(
-        "apps/editor/src/main.tsx",
-        "apps/public-site/src/main.tsx",
+        "apps/editor/src/routes/+page.svelte",
+        "apps/public-site/src/routes/+layout.svelte",
         "apps/api/src/roadmaps_api/app.py",
       ),
     ).toBe(outputs(true, true, true, true))
@@ -258,7 +258,7 @@ describe("classify-changes.sh", () => {
 
   it("reads a last path with no newline after it", () => {
     const result = spawnSync(SCRIPT, {
-      input: "docs/a.md\napps/public-site/src/main.tsx",
+      input: "docs/a.md\napps/public-site/src/routes/+layout.svelte",
       encoding: "utf8",
     })
     expect(result.stdout).toBe(outputs(false, true, false, false))

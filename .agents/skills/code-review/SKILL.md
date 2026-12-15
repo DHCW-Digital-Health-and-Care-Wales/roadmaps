@@ -112,9 +112,10 @@ flag only evasions (`eslint-disable`,
 `# noqa` without reason, `@ts-expect-error`, casts, re-exports, moved files) and
 these blind spots:
 
-- **Literal copy**: `i18next/no-literal-string` checks JSX and configured
-  attributes in `src/**/*.tsx`, not `.ts` files, non-configured props or strings
-  built in hooks; catalogue parity checks keys, not Welsh translation accuracy.
+- **Literal copy**: `i18n/no-literal-string` (`build/i18n-lint.ts`) checks
+  `.svelte` templates and configured attributes in `src/**/*.svelte`, not `.ts` or
+  `.svelte.ts` files, non-configured props or strings built in modules; catalogue parity
+  checks keys, not Welsh translation accuracy.
 - **Design tokens**: `apps/editor/build/design-token-lint.ts` checks default
   class/style sites, not class strings stored outside configured variable names
   or style objects passed under non-`style` props.
@@ -161,16 +162,16 @@ General lenses:
 - **Async state and lifecycle.** Consider navigation A→B before A resolves,
   out-of-order responses, unmount, token expiry mid-request, reconnect during a
   fetch, retries with back-off (a 5xx or network error shows only after about
-  3 s), duplicate submission and React StrictMode double effects (dev aborts and
-  repeats the first fetch). Check effect dependencies, cleanup, and
-  `useSyncExternalStore` snapshots (identity changes only on change; a
-  selector returning a fresh object each call loops). A reaction keyed on an
-  event (focus arriving, a mount, a transition ending) is edge-triggered: check
-  it also runs when the state the event would signal already holds as it is
-  armed. Where a dialog, menu, open form or pending action outlives the read
-  that opened it, a refetch, expiry or route change must neither unmount it,
-  swap the record it acts on, nor leave what it shows stale or at odds with what
-  it will submit. Every value an open form can hold keeps an option naming it
+  3 s) and duplicate submission. Check `$effect` dependencies and cleanup,
+  `$derived` purity (no state writes inside `$derived`), reactive option getters
+  `() => ({ ... })` passed to `@tanstack/svelte-query` (so changing keys/params
+  re-subscribe), and `fromExternalStore` / `createSubscriber` subscription cleanup.
+  A reaction keyed on an event (focus arriving, a mount, a transition ending) is
+  edge-triggered: check it also runs when the state the event would signal already
+  holds as it is armed. Where a dialog, menu, open form or pending action outlives
+  the read that opened it, a refetch, expiry or route change must neither unmount
+  it, swap the record it acts on, nor leave what it shows stale or at odds with
+  what it will submit. Every value an open form can hold keeps an option naming it
   (options from the read its value came from, or one kept for a value its list
   has lost), since a native `<select>` shows its first enabled option for a
   value it lacks.
@@ -201,7 +202,7 @@ General lenses:
 Read each where the diff reaches it; this skill does not restate them.
 
 - `apps/editor/AGENTS.md`, `apps/public-site/AGENTS.md`, `apps/api/AGENTS.md`,
-  and `apps/typescript-react-conventions.md`: each app's layering and conventions.
+  and `apps/typescript-svelte-conventions.md`: each app's layering and conventions.
 - `apps/editor/tests/e2e/AGENTS.md` and `apps/editor/src/styles/AGENTS.md`:
   editor E2E fixture API, hermetic guard and design-token rules.
 - `docs/adr/` (index in its `README.md`): binding architecture decisions across

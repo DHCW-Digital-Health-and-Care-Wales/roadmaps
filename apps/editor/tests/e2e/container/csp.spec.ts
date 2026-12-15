@@ -75,10 +75,13 @@ for (const theme of ["light", "dark"] as const) {
     )
 
     const served = await page.goto("./")
-    const csp = served?.headers()["content-security-policy"]
+    const directives = served
+      ?.headers()
+      ["content-security-policy"]?.split(";")
+      .map((directive) => directive.trim())
 
-    expect(csp).toMatch(/(?:^|;\s*)script-src 'self'(?:;|$)/)
-    expect(csp).toMatch(/(?:^|;\s*)style-src 'self'(?:;|$)/)
+    expect(directives).toContain("script-src 'self'")
+    expect(directives).toContain("style-src 'self'")
     expect(served?.headers()["content-security-policy-report-only"]).toBe(
       "require-trusted-types-for 'script'",
     )

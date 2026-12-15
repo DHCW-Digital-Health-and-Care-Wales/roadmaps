@@ -3,9 +3,11 @@
 /* Every subset, latin-ext included (Welsh ŵ and ŷ); each is fetched only when used. */
 @import "@fontsource-variable/roboto";
 
-/* State variants matching upstream `shadcn/tailwind.css` for Base UI primitives,
-   inlined here (before `dark` and `pinned`, preserving the original import's cascade and
-   Tailwind variant sort order) so the editor takes no runtime dependency on `shadcn`. */
+/* Base UI state variants from upstream `shadcn/tailwind.css` (omitting its unused
+   accordion keyframes, `no-scrollbar`, `scroll-fade` and `shimmer` utilities; bring
+   those over by hand if a future `shadcn add` needs them). Kept above `dark` and
+   `pinned` so variant cascade and Tailwind sort order stay unchanged without a
+   `shadcn` dependency. */
 @custom-variant data-open {
   &:where([data-state="open"]),
   &:where([data-open]:not([data-open="false"])) {

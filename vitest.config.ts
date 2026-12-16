@@ -4,6 +4,10 @@ import { defineConfig } from "vitest/config"
 // the worktree script's. Each app under apps/ runs its own.
 export default defineConfig({
   test: {
-    include: ["build/**/*.test.ts", "scripts/**/*.test.ts"],
+    include: [
+      "build/**/*.test.ts",
+      "scripts/**/*.test.ts",
+      "packages/design-tokens/**/*.test.ts",
+    ],
   },
 })

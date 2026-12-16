@@ -32,6 +32,9 @@ This repository is one pnpm workspace
   (`apps/api/openapi.json`, and `apps/api/openapi-public.json` for the public read under
   `@roadmaps/api-types/public`) and committed, with no build step; of the editor, only
   `apps/editor/src/infrastructure/` imports it.
+- [`packages/design-tokens/`](packages/design-tokens/README.md): the DHCW source,
+  generated CSS and upgrade checks shared by both front ends. The apps still
+  use their existing styles until STY-201 and STY-099.
 
 Licensed under the [MIT License](LICENSE).
 

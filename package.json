@@ -60,6 +60,8 @@
     "api-types:typecheck": "pnpm --filter @roadmaps/api-types typecheck",
     "api-types:lint": "pnpm --filter @roadmaps/api-types lint",
     "api-types:test": "pnpm --filter @roadmaps/api-types test",
+    "design-tokens:generate": "pnpm --filter @roadmaps/design-tokens generate",
+    "design-tokens:check": "vitest run packages/design-tokens",
     "knip": "knip",
     "repo:typecheck": "tsc -p tsconfig.json",
     "repo:lint": "eslint --max-warnings=0 .",

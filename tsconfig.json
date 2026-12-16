@@ -14,6 +14,7 @@
     "eslint.base.ts",
     "vitest.config.ts",
     "build",
+    "packages/design-tokens",
     "scripts"
   ]
 }

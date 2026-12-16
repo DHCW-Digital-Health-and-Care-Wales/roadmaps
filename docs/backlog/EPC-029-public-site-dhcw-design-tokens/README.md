@@ -1,7 +1,7 @@
 # EPC-029: Public site DHCW design tokens — aligning the public site with the design system
 
 - **Status**: Active — prototype and adoption reviews agreed
-- **Progress**: 0 of 1 terminal; next selectable: none — STY-099 waits for STY-200 and STY-201
+- **Progress**: 0 of 1 terminal; next selectable: none — STY-099 waits for STY-201
 - **Binding ADRs**: ADR-005, ADR-010, ADR-016, ADR-022
 
 ## Summary
@@ -50,8 +50,8 @@ Lighthouse script budget carried from EPC-022.
 
 ## Sequencing
 
-Independent of EPC-023–EPC-028. STY-098 and STY-199 are Done.
-STY-200 generates shared CSS and STY-201 switches the editor without visual
+Independent of EPC-023–EPC-028. STY-098, STY-199 and STY-200 are Done.
+STY-200 supplies shared CSS and STY-201 switches the editor without visual
 changes. STY-099 then sets the approved baseline for the
 [EPC-031 public migration](../EPC-031-design-system-alignment/README.md#sequencing).
 

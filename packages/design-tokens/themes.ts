@@ -1,0 +1,52 @@
+import { parse } from "postcss"
+
+// The theme scopes in globals.css and index.css, not a general CSS cascade.
+export function resolvedRoles(shared: string, local: string, state: string) {
+  const values = new Map<string, string>()
+  for (const css of [shared, local]) {
+    parse(css).walkDecls(/^--/, (declaration) => {
+      const { parent, prop, value } = declaration
+      if (prop.endsWith("-*")) return // Tailwind's default scale resets
+      if (parent?.type === "rule") {
+        if (parent.selector === ".dark") {
+          if (state !== "dark") return
+        } else if (parent.selector === '[data-navigation="folded"]') {
+          if (state !== "folded") return
+        } else if (!["html", ":root"].includes(parent.selector)) {
+          throw declaration.error(`Unrecognised theme selector for ${prop}`)
+        }
+        if (
+          parent.parent?.type === "atrule" &&
+          parent.parent.name === "variant"
+        ) {
+          if (parent.parent.params !== "sm")
+            throw declaration.error(`Unrecognised variant for ${prop}`)
+          if (state !== "sm") return
+        }
+      } else if (parent?.type !== "atrule" || parent.name !== "theme") {
+        throw declaration.error(`Unrecognised theme scope for ${prop}`)
+      }
+      values.set(prop, value.replace(/\s+/g, " ").trim())
+    })
+  }
+
+  function resolve(name: string, path: string[]): string {
+    const value = values.get(name)
+    const chain = [...path, name]
+    if (path.includes(name))
+      throw new Error(`Circular reference: ${chain.join(" -> ")}`)
+    if (value === undefined)
+      throw new Error(`Unresolved reference: ${chain.join(" -> ")}`)
+    return value.replace(/var\(\s*(--[\w-]+)\s*\)/g, (_, target: string) =>
+      resolve(target, chain),
+    )
+  }
+
+  const roles: Record<string, string> = {}
+  for (const name of values.keys()) {
+    if (!/^--(?:dhcw-source|nhsw|app-dark)-/.test(name)) {
+      roles[name] = resolve(name, [])
+    }
+  }
+  return roles
+}

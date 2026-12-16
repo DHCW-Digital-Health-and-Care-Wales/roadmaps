@@ -29,8 +29,9 @@ changes ──┤                            │
 - `changes` classifies a pull request's files (`scripts/ci/classify-changes.sh`). An
   app's jobs skip only when every changed file is Markdown, `osv-scanner.toml`, a file
   under `docs/`, `.agents/`, `.claude/`, `build/` or `scripts/agent/`, in another app's
-  directory, or a shared fixture that app does not read; any other file, a push to `main`
-  or a manual run runs them.
+  directory, or a shared fixture or package that app does not read.
+  `packages/design-tokens/` selects both front ends, not `api-verify`.
+  Unrecognised paths, a push to `main` or a manual run select every app.
   `site-api` runs when the public site's or the API's would (the `site-api` output):
   it seeds PostgreSQL in Docker, serves the API in public mode on `127.0.0.1`, syncs
   with `ROADMAPS_SOURCE=api` and checks that build, with no credential and no hosted
@@ -52,8 +53,10 @@ changes ──┤                            │
   but blocks no merge or deploy. A finding accepted for a while goes in
   `osv-scanner.toml` or `.trivyignore.yaml`, with its reason and an expiry.
 - `pnpm install --frozen-lockfile` fails when the lockfile holds a version published
-  less than a week ago (`minimumReleaseAge` in `pnpm-workspace.yaml`), so a security
-  update younger than that needs its versions in `minimumReleaseAgeExclude` first.
+  less than a week ago (`minimumReleaseAge` in `pnpm-workspace.yaml`) unless
+  `minimumReleaseAgeExclude` lists that exact version. STY-200 D4 records the
+  one-off exception for the initial DHCW pin; younger security updates need
+  their own entries.
 - `ci-result` (_CI result_) runs after every other job, whatever they did, and fails if
   any failed or was cancelled; a job skipped by its paths or its event passes. It is the
   one check `main`'s ruleset requires ([protecting main](protecting-main.md)), so a new

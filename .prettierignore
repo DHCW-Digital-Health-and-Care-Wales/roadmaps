@@ -6,6 +6,8 @@ apps/api/openapi.json
 apps/api/openapi-public.json
 packages/api-types/src/generated
 packages/api-types/src/public/generated
+# Regeneration is checked byte for byte against the pinned DHCW release.
+packages/design-tokens/tokens.css
 apps/editor/build/fixtures
 # Playwright writes aria snapshots in its own format (apps/editor/tests/e2e/AGENTS.md)
 apps/editor/tests/e2e/*-snapshots

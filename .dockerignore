@@ -10,6 +10,8 @@
 
 !packages/api-types/package.json
 !packages/api-types/src/
+!packages/design-tokens/package.json
+!packages/design-tokens/tokens.css
 
 !apps/editor/package.json
 !apps/editor/index.html

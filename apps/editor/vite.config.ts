@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs"
+import { accessSync, readFileSync } from "node:fs"
 
 import babel from "@rolldown/plugin-babel"
 import tailwindcss from "@tailwindcss/vite"
@@ -15,6 +15,9 @@ import {
   EDITOR_PORTS,
   resolveDevPorts,
 } from "../../scripts/worktree/dev-ports.ts"
+
+// Until STY-201 imports the CSS, exercise the filtered install without styling the app.
+accessSync(new URL(import.meta.resolve("@roadmaps/design-tokens/tokens.css")))
 
 const { version } = JSON.parse(
   readFileSync(new URL("./package.json", import.meta.url), "utf8"),

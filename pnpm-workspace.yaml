@@ -77,6 +77,10 @@ overrides:
 # among them, list it in minimumReleaseAgeExclude as <name>@<version>, with each young
 # package it brings, and remove the entries once they are a week old.
 minimumReleaseAge: 10080 # minutes
+# STY-200 D4: one owner-approved exception for ADR-022's baseline. Remove after
+# 2026-12-18 23:11:44 UTC, when this version is seven days old.
+minimumReleaseAgeExclude:
+  - dhcw-design-system@1.8.0
 
 # Dependencies whose install scripts may run. lefthook's is denied: pnpm runs it only
 # when it first builds the package on a machine, so the root package's postinstall runs

@@ -102,3 +102,6 @@ including both editor themes and unchanged public Lighthouse budgets
   under one justification, accounting for every use. Explain the trade-offs;
   the owner reserves the right to decide which deviations to retain, without
   a fixed list of acceptable reasons.
+- **D13** (agent, 2026-12-16, review): if an approved choice changes a
+  binding rule such as ADR-010's compact type scale, update the affected
+  ADR in the S4 adoption PR so later migrations follow the approved design.

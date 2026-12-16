@@ -31,14 +31,17 @@ Audited at `2ea581eb` on 2026-12-16.
 
 ### F1 — The editor checks a copy of a source DHCW now publishes
 
-`rg 'dhcw-design-system|@source|\\.scss' apps/editor/package.json apps/editor/src/styles`
+`rg 'dhcw-design-system|@source|\.scss' apps/editor/package.json apps/editor/src/styles`
 shows the GitHub v0.1.113 pin and Sass drift checks. The
 [v1.8.0 package](https://www.npmjs.com/package/dhcw-design-system/v/1.8.0)
 ships [DTCG-style JSON](https://github.com/DHCW-Digital-Health-and-Care-Wales/dhcw-design-system/tree/v1.8.0/packages/web/src/tokens)
 for colours, spacing and typography. Compare the 19 hex values attributed to named
 Sass variables in `globals.css` with the same names in `colours.tokens.json`:
-18 match, `nhsw-dashboard-nav-active` has no direct match. Generation removes
-copying, not the need to account for missing values or inspect upgrades.
+18 match, `nhsw-dashboard-nav-active` has no direct match. The dashboard divider
+also lacks a namesake. Compare `nhsw-font-family-monospace` with
+`typography.tokens.json`: the same name now adds Menlo, Segoe UI Mono and
+Liberation Mono. STY-199 must classify changed values as well as absent ones;
+preserve the editor's current stack unless a separate visual change is agreed.
 
 ### F2 — Matching brands is different from sharing components
 
@@ -149,7 +152,7 @@ pixel baselines. Publish paired screenshots for visible changes.
 
 ## Sequencing
 
-STY-199 → STY-200. Then STY-201 can run alongside [EPC-029](../EPC-029-public-site-dhcw-design-tokens/README.md)'s
+For STY-199 Q1 (a), STY-199 → STY-200. Then STY-201 can run alongside [EPC-029](../EPC-029-public-site-dhcw-design-tokens/README.md)'s
 STY-099. Design review can start earlier. STY-099 → STY-202 → STY-203 and
 STY-204 in parallel → STY-205. STY-206 needs both apps on shared tokens and
 the public results. Only a recorded **proceed** opens STY-207–STY-216.

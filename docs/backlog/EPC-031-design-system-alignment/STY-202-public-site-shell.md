@@ -14,6 +14,12 @@ Readers keep the design agreed in STY-099. Move the shared frame, navigation,
 information and not-found views to CSS Modules first, so the approach can be
 judged before converting the roadmap pages.
 
+## Scope
+
+Introduce the public site's design checks in S3 for both CSS Modules and
+remaining utilities. Reuse any coverage delivered by STY-099; its placeholder
+does not guarantee that the editor's lint rules already apply here.
+
 ## Acceptance criteria
 
 ### S1: A fair comparison

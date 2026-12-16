@@ -5,7 +5,7 @@
 - **Type**: Refactor + Feature
 - **Area**: Features/UI
 - **Epic**: [EPC-029-public-site-dhcw-design-tokens](README.md)
-- **Depends on**: STY-098, STY-200 (hard)
+- **Depends on**: STY-098, STY-199 (hard), STY-200 (hard if STY-199 Q1 (a))
 - **Binding ADRs**: ADR-010
 - **Suggested model**: Opus — a visible change to the public site, designed first
 
@@ -42,6 +42,7 @@ _Not acceptance criteria._
   placeholder in EPC-022, after the alignment sequence, with the shared header, footer
   and toggle an open question in it rather than a record of its own.
 - **D2** (agent, 2026-12-16, [EPC-031](../EPC-031-design-system-alignment/README.md)
-  planning): use STY-200's shared primitives rather than copying the editor's values.
+  planning): recommend STY-200's shared primitives pending STY-199 Q1. Option (b)
+  keeps the manual port without waiting for STY-200.
   Keep the existing Tailwind theme as the consumer for this change so the owner can
   judge the design separately from STY-202's CSS migration. D1's choices stay open.

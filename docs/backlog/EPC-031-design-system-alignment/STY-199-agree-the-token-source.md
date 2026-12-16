@@ -41,4 +41,11 @@ identify the dependent work that needs replanning before selection.
   - (a) Generate shared CSS from an exact npm pin (recommended). Review a
     value diff on upgrades; retain explicit exceptions where DHCW has no match.
   - (b) Keep the manual port and drift checks. Avoid generation but maintain
-    the mappings by hand and revisit STY-200, STY-201 and STY-099's dependency.
+    the mappings by hand, replan STY-200 and STY-201 and let STY-099 proceed
+    without the generator.
+
+## Decisions
+
+- **D1** (agent, 2026-12-16, review): include ADR-010's dark-mode rationale in
+  S2. The assessed release has an experimental palette, not a supported substitute
+  for the editor's own tested values.

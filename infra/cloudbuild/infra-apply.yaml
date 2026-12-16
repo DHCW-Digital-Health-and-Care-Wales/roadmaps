@@ -6,7 +6,7 @@
 # (infra/envs/dev/commit-guard.tf, STY-119 D21). policy-check runs after it, whatever its
 # status. Every step image is pinned in step-images.compose.yaml.
 steps:
-  - name: hashicorp/terraform:1.17.2@sha256:6e9c1e647c31a960dc9b59e13272f9111d90010c10b717f77ffb324767660475
+  - name: hashicorp/terraform:1.17.3@sha256:6d6999dfef9c3b8c2e2b34bd13cd8c5f856b17565933d505c62add4893891a0f
     id: config
     entrypoint: sh
     args:
@@ -14,7 +14,7 @@ steps:
       - ${_CONFIG_BUCKET}
       - dev.tfvars.json
       - infra/envs/dev/private.auto.tfvars.json
-  - name: hashicorp/terraform:1.17.2@sha256:6e9c1e647c31a960dc9b59e13272f9111d90010c10b717f77ffb324767660475
+  - name: hashicorp/terraform:1.17.3@sha256:6d6999dfef9c3b8c2e2b34bd13cd8c5f856b17565933d505c62add4893891a0f
     id: init
     dir: infra/envs/dev
     args:
@@ -22,7 +22,7 @@ steps:
       - -input=false
       - -lockfile=readonly
       - -backend-config=bucket=${_STATE_BUCKET}
-  - name: hashicorp/terraform:1.17.2@sha256:6e9c1e647c31a960dc9b59e13272f9111d90010c10b717f77ffb324767660475
+  - name: hashicorp/terraform:1.17.3@sha256:6d6999dfef9c3b8c2e2b34bd13cd8c5f856b17565933d505c62add4893891a0f
     id: apply
     dir: infra/envs/dev
     args:

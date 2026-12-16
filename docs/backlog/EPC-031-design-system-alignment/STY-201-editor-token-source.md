@@ -1,6 +1,6 @@
 # STY-201: Switch the editor to shared tokens without changing its appearance
 
-- **Status**: Needs grilling — depends on the source choice in STY-199
+- **Status**: Proposed — switch sources after STY-200 without adopting visible changes
 - **Type**: Refactor
 - **Area**: Features/UI
 - **Epic**: [EPC-031-design-system-alignment](README.md)
@@ -50,7 +50,11 @@ with upstream, not from contrast checks.
 **And** the upgrade review also compares relevant component patterns such as
 button geometry and alert spacing, which scalar equality cannot establish.
 
-## Open questions
+## Decisions
 
-- [STY-199 Q1](STY-199-agree-the-token-source.md#open-questions) — option (a)
-  replaces the source; (b) keeps the existing drift checks.
+- **D1** (owner, 2026-12-16, [STY-199 D2–D5](STY-199-agree-the-token-source.md#decisions)):
+  use shared DHCW roles by default in S1–S3, including focus yellow. Preserve
+  the current monospace stack, staff density and dark theme. The dashboard
+  active colour and divider still match upstream Sass and need S4's checks.
+- **D2** (owner, 2026-12-16, STY-199 D6–D7): carry all deviations into the
+  initial cross-app adoption review in STY-099, not a visual change here.

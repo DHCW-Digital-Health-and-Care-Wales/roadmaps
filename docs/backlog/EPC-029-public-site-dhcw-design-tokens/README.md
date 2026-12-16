@@ -1,9 +1,7 @@
 # EPC-029: Public site DHCW design tokens — aligning the public site with the design system
 
-- **Status**: Needs grilling — split out of EPC-022 when EPC-022 closed (owner,
-  2026-11-25); waits for design input and the token source decision
-- **Progress**: 0 of 1 terminal; next selectable: none — STY-099 is a Placeholder awaiting
-  design input and STY-199 Q1; option (a) also requires STY-200
+- **Status**: Needs grilling — the first adoption round needs design input
+- **Progress**: 0 of 1 terminal; next selectable: none — STY-099 is a Placeholder awaiting design input and STY-199–STY-201
 - **Binding ADRs**: ADR-010, ADR-016
 
 ## Summary
@@ -12,16 +10,13 @@
 public site (`apps/public-site`) into the monorepo and aligned its code conventions,
 typed catalogues, dependencies and font with the editor. One visual task remained as a
 placeholder: moving the public site from its own flat Tailwind theme onto the DHCW design
-system's primitive and semantic tokens (ADR-010), which changes what the public sees. This
-one-story epic holds [STY-099](STY-099-the-public-site-takes-the-dhcw-design-tokens.md)
-independently of the backend API epics.
+system's primitive and semantic tokens, which changes what the public sees.
+[STY-099](STY-099-the-public-site-takes-the-dhcw-design-tokens.md) now also
+reviews editor deviations in the same adoption PR, independently of the backend API epics.
 
 ## Owner decisions waiting
 
-- [STY-199 Q1](../EPC-031-design-system-alignment/STY-199-agree-the-token-source.md#open-questions) — shared generated primitives or the existing manual port?
-- [STY-099](STY-099-the-public-site-takes-the-dhcw-design-tokens.md) — brand-correct
-  design token values where the public site and editor differ (e.g. focus ring), and
-  whether the header, footer and language toggle become shared components
+- [STY-099](STY-099-the-public-site-takes-the-dhcw-design-tokens.md) — which deviations to retain across both apps, the public focus treatment and whether to share the header, footer and language toggle.
 
 ## Findings
 
@@ -35,8 +30,9 @@ Carried from EPC-022 (STY-095 grilling, 2026-11-23):
 
 ## Design
 
-1. Prototype and settle brand-correct token values with before/after screenshots for the
-   owner before changing what the public sees (`STY-099`).
+1. Apply [STY-199's shared roles](../EPC-031-design-system-alignment/STY-199-agree-the-token-source.md#decisions)
+   by default, including focus yellow `#ffeb3b`. Prototype the remaining public
+   choices and show the owner before/after comparisons for both apps in STY-099.
 2. **Unchanged:** the public site stays functional without JavaScript after prerender and
    within its Lighthouse budgets.
 
@@ -47,16 +43,16 @@ Lighthouse script budget carried from EPC-022.
 
 ## Stories
 
-| ID      | Story                                                                                            | Area        | Depends on                          | State |
-| ------- | ------------------------------------------------------------------------------------------------ | ----------- | ----------------------------------- | ----- |
-| STY-099 | [The site takes the DHCW design tokens](STY-099-the-public-site-takes-the-dhcw-design-tokens.md) | Features/UI | STY-098, STY-199, STY-200 if Q1 (a) |       |
+| ID      | Story                                                                                            | Area        | Depends on                         | State |
+| ------- | ------------------------------------------------------------------------------------------------ | ----------- | ---------------------------------- | ----- |
+| STY-099 | [The site takes the DHCW design tokens](STY-099-the-public-site-takes-the-dhcw-design-tokens.md) | Features/UI | STY-098, STY-199, STY-200, STY-201 |       |
 
 ## Sequencing
 
 Independent of EPC-023–EPC-028. STY-098 is Done. Grill the public design whenever
-input is available. STY-199 decides the source: wait for STY-200 if generated
-primitives are chosen, otherwise use the manual port. STY-099 applies the
-approved brand choices before any [EPC-031 styling trial](../EPC-031-design-system-alignment/README.md#sequencing).
+input is available. STY-199 records the source, STY-200 generates shared CSS
+and STY-201 switches the editor without visual changes. STY-099 then covers
+both apps' deviations before any [EPC-031 styling trial](../EPC-031-design-system-alignment/README.md#sequencing).
 
 ## Out of scope
 

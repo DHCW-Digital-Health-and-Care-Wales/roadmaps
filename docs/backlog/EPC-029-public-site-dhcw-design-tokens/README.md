@@ -46,14 +46,16 @@ Lighthouse script budget carried from EPC-022.
 
 ## Stories
 
-| ID      | Story                                                                                            | Area        | Depends on | State |
-| ------- | ------------------------------------------------------------------------------------------------ | ----------- | ---------- | ----- |
-| STY-099 | [The site takes the DHCW design tokens](STY-099-the-public-site-takes-the-dhcw-design-tokens.md) | Features/UI | STY-098    |       |
+| ID      | Story                                                                                            | Area        | Depends on       | State |
+| ------- | ------------------------------------------------------------------------------------------------ | ----------- | ---------------- | ----- |
+| STY-099 | [The site takes the DHCW design tokens](STY-099-the-public-site-takes-the-dhcw-design-tokens.md) | Features/UI | STY-098, STY-200 |       |
 
 ## Sequencing
 
-Independent of EPC-023–EPC-028; its prerequisite (`STY-098`) is already Done. Ready to
-grill whenever design input is available.
+Independent of EPC-023–EPC-028. STY-098 is Done. Grill the public design whenever
+input is available. In the [EPC-031 sequence](../EPC-031-design-system-alignment/README.md#sequencing),
+STY-200 supplies the shared primitives, STY-099 applies the approved brand choices
+and STY-202 starts replacing utilities against that baseline.
 
 ## Out of scope
 

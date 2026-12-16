@@ -5,7 +5,7 @@
 - **Type**: Refactor + Feature
 - **Area**: Features/UI
 - **Epic**: [EPC-029-public-site-dhcw-design-tokens](README.md)
-- **Depends on**: STY-098 (hard; after the alignment sequence)
+- **Depends on**: STY-098, STY-200 (hard)
 - **Binding ADRs**: ADR-010
 - **Suggested model**: Opus — a visible change to the public site, designed first
 
@@ -41,3 +41,7 @@ _Not acceptance criteria._
 - **D1** (owner, 2026-11-23, STY-095 grilling round 5): record the token alignment as a
   placeholder in EPC-022, after the alignment sequence, with the shared header, footer
   and toggle an open question in it rather than a record of its own.
+- **D2** (agent, 2026-12-16, [EPC-031](../EPC-031-design-system-alignment/README.md)
+  planning): use STY-200's shared primitives rather than copying the editor's values.
+  Keep the existing Tailwind theme as the consumer for this change so the owner can
+  judge the design separately from STY-202's CSS migration. D1's choices stay open.

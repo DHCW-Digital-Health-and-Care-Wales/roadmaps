@@ -1,0 +1,57 @@
+# STY-206: Decide whether the public results justify migrating the editor
+
+- **Status**: Needs grilling — the owner decides using the completed public trial
+- **Type**: Docs
+- **Area**: Docs
+- **Epic**: [EPC-031-design-system-alignment](README.md)
+- **Depends on**: STY-201, STY-205 (hard)
+- **Binding ADRs**: ADR-005, ADR-010, ADR-016
+- **Suggested model**: Opus — weigh evidence against editor-only interaction risks
+
+## Summary
+
+Decide whether moving the editor to CSS Modules would simplify maintenance
+without weakening accessibility or styling checks. Both apps keep the shared
+tokens whichever way the decision goes.
+
+## Acceptance criteria
+
+### S1: Compare like with like
+
+**Given** STY-202's baseline and STY-205's results
+**When** the owner considers the migration
+**Then** show the before/after resource costs, accessibility and visual evidence,
+and effort for the same maintenance task, separating token benefits from CSS changes
+**And** explain how the proposed checks cover editor-only risks: dark mode,
+Base UI portals, focus precedence, compact controls and resizable layouts.
+
+### S2: Proceed only on a recorded decision
+
+**Given** the owner's answer
+**When** the outcome is recorded
+**Then** proceeding requires no unresolved parity or budget failures, a named
+maintenance benefit and accepted changes to ADR-005 and ADR-010 covering
+coexistence, enforcement and final removal
+**And** otherwise the editor retains Tailwind, STY-207–STY-216 stay unselectable
+and the record states what would reopen the decision or the owner's disposition.
+
+### S3: Price the work Tailwind and shadcn do today
+
+**Given** the [editor safeguards](README.md#editor-safeguards)
+**When** comparing CSS Modules with keeping the locked theme
+**Then** map each existing check to its proposed replacement or retained owner,
+including how new and updated shadcn components will be reviewed without
+overwriting local adaptations or importing utility defaults
+**And** identify any gaps that block proceeding. A smaller public stylesheet
+alone does not justify losing a check or taking over Base UI behaviour.
+
+## Open questions
+
+- **Q1**: Is the benefit worth moving staff screens? A simple public link may
+  need less CSS while an editor menu needs more state handling.
+  - (a) Proceed if S2 is met (recommended). Start with a button and its checks,
+    then migrate each surface through STY-216.
+  - (b) Defer. Name the missing evidence or remediation and reassess before
+    any editor styling change.
+  - (c) Keep the editor on Tailwind with the new tokens. Close the remaining
+    migration scope on the owner's instruction.

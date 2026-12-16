@@ -8,7 +8,8 @@
   `DEF-056` need grilling.
   `STY-191`, `STY-192` and `STY-195` are placeholders.
 - **Progress**: 20 of 29 terminal. `STY-186`, `STY-198`, `STY-187` and `STY-217` are
-  `Proposed` (waiting on `EPC-026` `STY-183`–`STY-185`). `STY-188`–`STY-189` have settled
+  `Proposed` (`STY-186` and `STY-187` wait on `EPC-026` `STY-183`–`STY-185`; `STY-198`
+  follows `STY-186` and `STY-217` follows `STY-187`). `STY-188`–`STY-189` have settled
   UX prototypes and await remaining story grilling.
 - **Binding ADRs**: ADR-002, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 

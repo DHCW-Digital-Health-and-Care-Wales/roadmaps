@@ -1,8 +1,7 @@
-# STY-187: Editor Save to shared draft, optional note, secondary Save-and-publish and draft status cue
+# STY-187: Editor Save to shared draft, optional note, conflict review and `Publish now…`
 
-- **Status**: Proposed — grilled with owner and Claude Opus 5.5 (2026-12-16, R1–R2);
-  Save to shared draft, note, conflict review, `Publish now…` and standalone publish
-  alignment; secondary `Save and publish` and `3A` header cue split to `STY-217`
+- **Status**: Proposed — grilled 2026-12-16; Save to shared draft, note, conflict review,
+  `Publish now…` and standalone publish; `Save and publish` and `3A` split to `STY-217`
 - **Type**: Feature
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
@@ -184,13 +183,14 @@ changes to the shared draft — Review the changes"`) holding Save until resolve
   draft."_) and `RemovalDialog` (`removal.when`: _"It leaves the shared draft when you
   save."_, keeping _"Move to Not doing"_ offered first), leaving Google Sheets mode
   unchanged.
-- **D6** (owner, 2026-12-16, grilling R1 #1a, after consulting Opus): settles Q3 → omit
-  `republishIfPublished` from editor `POST …/save` calls (relying on the API default
-  `False` so removing it later never causes `422 extra_forbidden` under `ApiRequestModel`),
-  keep `STY-187` strictly editor-side (`EPC-027`, zero API/OpenAPI churn), and file
+- **D6** (owner, 2026-12-16, grilling R1 #1a, after consulting Opus): settles Q3 and
+  refines S1 (and D1) → omit `republishIfPublished` from editor `POST …/save` calls
+  (relying on the API default `False` so removing it later never causes `422
+extra_forbidden` under `ApiRequestModel`), keep `STY-187` strictly editor-side (`EPC-027`,
+  zero API/OpenAPI churn), and file
   [CHO-111](../chores/CHO-111-remove-unused-republish-if-published-from-save-api.md)
   (`Proposed`) to remove `republishIfPublished` and `PublishMode.IF_PUBLISHED` from the
-  API once `STY-187` lands.
+  API in a release after `STY-187` deploys.
 - **D7** (owner, 2026-12-16, grilling R1 #2a, after consulting Opus): add one optional
   nested field on `Roadmap` (`draftStatus?: { latestSnapshotId: string; publication: {
 snapshotId: string; publishedAt: string } | null; hasUnpublishedChanges: boolean }`,
@@ -199,7 +199,7 @@ snapshotId: string; publishedAt: string } | null; hasUnpublishedChanges: boolean
   scratch/drafting port & single-writer controller with `saveDraft` and `publishSnapshot`
   returning the fresh `Roadmap` (leaving Sheets-shared `RoadmapRepository` untouched), add
   `"draft"` to `PublishAction` for API-mode catalogue keys (keeping `RoadmapCard` on
-  `actionWhile(roadmap.published)` until `STY-189`), and add a `HeldWrite` entry for draft
+  `publishAction(roadmap)` until `STY-189`), and add a `HeldWrite` entry for draft
   saves (reusing `"published"` for publish and save-and-publish).
 - **D8** (owner, 2026-12-16, grilling R1 #3a & R2 #2a, after consulting Opus): add S6 →
   implement API-mode standalone publishing through its own hook/dialog on the drafting port
@@ -213,49 +213,68 @@ to shared draft first…"` (opening `2A1` without carrying publish intent; Cance
   focus to `NotPublishedNotice`'s trigger; covered in full-stack E2E; replaced by `"Save
 and publish instead…"` in `STY-217`). `More` on a published roadmap keeps `"Unpublish
 roadmap"` only until `STY-188`.
-- **D9** (owner, 2026-12-16, grilling R1 #4a, after consulting Opus): refines `2C2` (S6) →
-  show `Publish now…` (`canPublish` only, absent — never disabled — without it) after
-  saving on both published and unpublished roadmaps whenever live cached
-  `publication?.snapshotId !== savedSnapshotId` (omitting it on a converged no-op or once
+- **D9** (owner, 2026-12-16, grilling R1 #4a, after consulting Opus; refined in PR review):
+  refines `2C2` (S6) → show `Publish now…` (`canPublish` only, absent — never disabled —
+  without it) after saving on both published and unpublished roadmaps whenever the save
+  was **not** answered by a lost-answer replay (`replayed === false` from D11, because
+  `_replayed` returns `roadmap_now(...)` whose `latestSnapshot.id` can belong to a
+  co-lead's later save; held by an adapter/controller test where a replay answers with a
+  newer `latestSnapshot.id`) AND live cached `publication?.snapshotId !== savedSnapshotId`
+  (covering saves that converge against an unpublished co-lead save — held by a
+  controller/component test — and omitting `Publish now…` once that snapshot is already
   published). Pin `{ snapshotId, expectedPublishedSnapshotId }` from the `POST …/save`
   response (never refreshing `expectedPublishedSnapshotId` from cache, preserving `STY-185`
   D8's conflict guard). Disable 8 s `useNoticeDwell` while `Publish now…` is shown
-  (clearing on Dismiss, publish completion, starting a new private edit, or leaving the
-  page; non-actionable confirmations keep 8 s dwell). Reuse the standalone publish
-  confirmation (roadmap title, neutral timing, zero-public-items warning if applicable,
-  clarifying it publishes _the version you saved_ if cached `latestSnapshotId` moved ahead,
-  no duplicate note or date box, handling `409 roadmap.publication_conflict` via refresh +
-  info notice).
-- **D10** (owner, 2026-12-16, grilling R1 #5a, after consulting Opus): build API-mode
-  `SaveDraftDialog` on `Dialog` + `DialogForm` (`disablePointerDismissal`, scrollable
-  `DialogBody`). Add `NOTE_MAX_LENGTH = 1000` in `field-length.ts`, validate with
-  `tooLong(note, NOTE_MAX_LENGTH)` (trimmed code points, no HTML `maxLength` clip,
+  (clearing on Dismiss, publish completion, starting a new private edit, leaving the page,
+  or any `STY-186` D15 controller reset/let-go; non-actionable confirmations keep 8 s
+  dwell). Reuse the standalone publish confirmation (roadmap title, neutral timing,
+  zero-public-items warning if applicable, always disclosing that publishing makes the
+  shared draft at that version public including any co-lead changes merged or saved
+  meanwhile, clarifying it publishes _that saved version_ rather than the newer shared
+  draft if cached `latestSnapshotId` moved ahead, no duplicate note or date box, handling
+  `409 roadmap.publication_conflict` via refresh + info notice).
+- **D10** (owner, 2026-12-16, grilling R1 #5a, after consulting Opus; refined in PR review):
+  build API-mode `SaveDraftDialog` on `Dialog` + `DialogForm` (`disablePointerDismissal`,
+  scrollable `DialogBody`). Add `NOTE_MAX_LENGTH = 1000` in `field-length.ts`, validate
+  with `tooLong(note, NOTE_MAX_LENGTH)` (trimmed code points, no HTML `maxLength` clip,
   blank-only normalised to omitted/`null`), link the `N / 1,000 characters` counter via
   `aria-describedby` (non-live; polite announcement + inline `FieldError` blocking submit
   only when over `1,000`), and name the tenant in the audience hint via
   `useWorkspaceTenant()` (`<ContentText>`, generic fallback). Keep `note` and `markUpdated`
   strictly in memory (never in `PUT …/scratch`, logs or error `params`, verified in E2E),
   preserved across conflicts, failures, `not-listed` and voluntary Cancel (deliberate
-  API-mode departure from Sheets' reset-on-Cancel), and cleared on save success, Discard,
-  leaving the roadmap, or any `STY-186` D15 controller reset/let-go so no note crosses a
-  session. From `ConflictReviewDialog` (`2C3`), `Save to shared draft` always reopens `2A1`
-  pre-filled.
-- **D11** (owner, 2026-12-16, grilling R1 #6a, after consulting Opus): retire
-  `ApiRoadmapRepository.#saveScratch`'s blind `PUT`-and-retry loop on `409
+  API-mode departure from Sheets' reset-on-Cancel), and cleared on save success, when an
+  `unconfirmed` save's post-Refresh `GET …/scratch` confirms the save landed (scratch
+  absent or reconciled to zero edits), on Discard, on leaving the roadmap, or on any
+  `STY-186` D15 controller reset/let-go so no note crosses a session or attaches to a
+  later save. From `ConflictReviewDialog` (`2C3`), `Save to shared draft` always reopens
+  `2A1` pre-filled.
+- **D11** (owner, 2026-12-16, grilling R1 #6a, after consulting Opus; refined in PR review):
+  retire `ApiRoadmapRepository.#saveScratch`'s blind `PUT`-and-retry loop on `409
 scratch.version_conflict`. Extend `sendReplayingOnce` so callers distinguish first-attempt
-  refusals from replay refusals: first-attempt `409 scratch.version_conflict` closes the
-  Save dialog and enters `STY-186`'s `1A3` stale-tab recovery (`GET …/scratch` +
-  `Load latest`); replay `409 scratch.version_conflict` (after a lost network answer, e.g.
-  a converged save whose scratch was deleted per `STY-148`) settles as `unconfirmed`
-  (`WriteHold` Refresh), running `STY-186` D12's `GET …/scratch` adopt-or-`1A3` check once
-  the hold's Refresh completes.
-- **D12** (owner, 2026-12-16, grilling R1 #8a, after consulting Opus): split S3 (secondary
-  atomic `Save and publish`, `2A2`/`2B1`) and S4 (`3A` quiet header draft status cue)
-  verbatim into
+  answers and refusals from replay answers and refusals (D9 withholds pinned
+  `Publish now…` when a save was answered by a replay): first-attempt `409
+scratch.version_conflict` closes the Save dialog and enters `STY-186`'s `1A3` stale-tab
+  recovery (`GET …/scratch` + `Load latest`); replay `409 scratch.version_conflict` (after
+  a lost network answer, e.g. a converged save whose scratch was deleted per `STY-148`)
+  settles as `unconfirmed` (`WriteHold` Refresh), running `STY-186` D12's `GET …/scratch`
+  adopt-or-`1A3` check **only** once the hold's Refresh completes and `!scope.letGo()`
+  (never firing after `WriteHoldStore.discardAll()` / `discardTenant()` settles a held
+  promise on `person-mismatch` or `tenant-removed`, held by a controller let-go test so a
+  new person's scratch is never adopted).
+- **D12** (owner, 2026-12-16, grilling R1 #8a, after consulting Opus; refined in PR review):
+  split S3 (secondary atomic `Save and publish`, `2A2`/`2B1`) and S4 (`3A` quiet header
+  draft status cue) verbatim into
   [STY-217](STY-217-editor-secondary-save-and-publish-and-draft-status-cue.md) (`Proposed`)
   so both PRs fit one delivery context window and full-diff review (`~1,600–2,100` lines
-  each) while every merged state can publish what it saved (`2C2` + `NotPublishedNotice`)
-  and nothing `PUT`s the scratch outside `STY-186`'s single-writer controller.
+  each) while nothing `PUT`s the scratch outside `STY-186`'s single-writer controller.
+  Interim cut between `STY-187` and `STY-188`: `STY-187` lets a lead publish an
+  unpublished roadmap via `NotPublishedNotice` / stuck `More` and publish a just-saved
+  draft immediately via `2C2` `Publish now…`, while once `2C2` is dismissed, cleared by
+  leaving/reloading, or withheld on a replayed/`unconfirmed` save, publishing a later
+  shared draft on an already-published roadmap waits for `STY-188`'s `"Publish latest"`
+  (the Pass 1 → Pass 2 cut settled in D3/D4; `STY-217` adds the `3A` cue and direct
+  `Save and publish` shortcuts ahead of `STY-188`).
 
 ## Starting point
 
@@ -267,15 +286,17 @@ scratch.version_conflict`. Extend `sendReplayingOnce` so callers distinguish fir
     included) through `#saveChanges`. `packages/api-types` `SaveRoadmapRequest` already
     declares `republishIfPublished?: boolean`, so omitting it typechecks cleanly (D6).
   - `apps/editor/src/infrastructure/roadmaps-api/send-replaying-once.ts:39-44` rethrows a
-    refused replay identically to a first-attempt refusal, so D11 extends it to distinguish
-    attempt 1 from replay; `write-hold-provider.tsx:113` (`readUntilReleased`) runs
+    refused replay identically to a first-attempt refusal and hides replay provenance on
+    successful answers, so D9/D11 extend it to distinguish attempt 1 from replay on both
+    answers and refusals; `write-hold-provider.tsx:113` (`readUntilReleased`) runs
     TanStack Query reads only, so an `unconfirmed` save must trigger `STY-186` D12's
-    `GET …/scratch` check when `holding` settles.
+    `GET …/scratch` check once the hold's Refresh completes and `!scope.letGo()` (matching
+    `use-publish.ts`).
   - `apps/editor/src/features/roadmaps/editing/pending-changes-store.ts:24-35` derives
     `PublishAction = "publish" | "save"` from `roadmap.published`; adding `"draft"` (D7)
     routes `ItemDialog`, `RemovalDialog`, `ConflictReviewDialog`, `RefusalNotice` and
     `PublishOutcomeNotice` via catalogue keys while `RoadmapCard:183` keeps
-    `actionWhile(roadmap.published)` until `STY-189`.
+    `publishAction(roadmap)` until `STY-189`.
   - `apps/editor/src/features/roadmaps/pages/roadmap-detail-page.tsx:100` keys
     `RoadmapView` by `${tenantSlug ?? ""}/${roadmap.id}` only, so binding `note` and
     `markUpdated` to the controller's generation/reset counter (`STY-186` D15) prevents

@@ -205,9 +205,10 @@ snapshot_id)` and `uq_publications_tenant_id_roadmap_id_active` on `ended_at IS 
     `roadmaps.last_updated` (so "Mark as updated today" belongs exclusively on `'save'`
     and `'save-and-publish'`, never standalone `POST …/publish`).
   - `apps/api/src/roadmaps_api/routes/roadmaps.py:149`: keep `republishIfPublished`
-    supported on `POST …/save` until `STY-187` stops sending `true` from the editor (ahead
-    of `STY-188`'s earlier-snapshot rollback picker; `STY-187` S3's secondary
-    "Save and publish" explicitly confirms publishing the merged shared draft).
+    supported on `POST …/save` until `STY-187` stops sending `true` from the editor (and
+    remove it in `CHO-111` in a release after `STY-187` deploys; ahead of `STY-188`'s
+    earlier-snapshot rollback picker, `STY-217` S1's secondary "Save and publish" — split
+    from `STY-187` S3 — explicitly confirms publishing the merged shared draft).
   - `apps/editor/src/app/composition.ts:97-103` memoises one `ApiRoadmapRepository` per
     tenant, so every `Roadmap` loaded in the editor will populate `#snapshots` once D9 adds
     the cache; standalone publish tests in `api-roadmap-repository.test.ts:1712` currently

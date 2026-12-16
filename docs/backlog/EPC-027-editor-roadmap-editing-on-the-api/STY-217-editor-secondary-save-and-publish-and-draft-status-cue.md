@@ -83,12 +83,14 @@ violations, and Google Sheets mode stays completely unchanged
 
 ## Decisions
 
-- **D1** (owner, 2026-12-16, `STY-187` grilling R1 #8a, after consulting Opus): split
-  `STY-187` S3 (`2A2`/`2B1` atomic `Save and publish`) and S4 (`3A` header draft status
-  cue) verbatim into this story so `STY-187` and `STY-217` each fit one delivery context
-  window and full-diff review (`~1,600–2,100` lines each), with `STY-187` already able to
-  publish every saved draft (`2C2` `Publish now…` + `NotPublishedNotice`) before this
-  story adds the direct shortcuts and persistent `3A` header cue.
+- **D1** (owner, 2026-12-16, `STY-187` grilling R1 #8a, after consulting Opus; refined in
+  PR review): split `STY-187` S3 (`2A2`/`2B1` atomic `Save and publish`) and S4 (`3A`
+  header draft status cue) verbatim into this story so `STY-187` and `STY-217` each fit
+  one delivery context window and full-diff review (`~1,600–2,100` lines each), with
+  `STY-187` providing immediate post-save `2C2` `Publish now…` and `NotPublishedNotice`
+  publishing before this story adds the direct `Save and publish` shortcuts and persistent
+  `3A` header cue (leaving standalone `"Publish latest"` after `2C2` clears to `STY-188`
+  per `STY-187` D3/D4/D12).
 - **D2** (owner, 2026-12-16, `STY-187` grilling R1 #5a, #6a & R2 #2a, after consulting
   Opus): extend `STY-187`'s `SaveDraftDialog` (`Dialog` + `DialogForm`) with in-place Step
   2 `2A2` (`Save and publish <Title>?`, warning that the published version includes the

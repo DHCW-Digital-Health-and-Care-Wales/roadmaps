@@ -238,7 +238,7 @@ Follow-up chores:
   `Proposed`, depends on `STY-175`).
 - [CHO-111](../chores/CHO-111-remove-unused-republish-if-published-from-save-api.md)
   (remove unused `republishIfPublished` and `PublishMode.IF_PUBLISHED` from `POST …/save`
-  once `STY-187` stops sending it; `Proposed`, depends on `STY-187`).
+  in a release after `STY-187` deploys; `Proposed`, depends on `STY-187`).
 
 ## Sequencing
 

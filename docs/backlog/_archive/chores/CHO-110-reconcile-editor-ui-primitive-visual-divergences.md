@@ -75,7 +75,7 @@ Fresh scan method: inspect every `cva(...)` block and custom style prop in `apps
 ### Departures
 
 - Extracted `apps/editor/src/components/ui/dialog-corner-close.tsx` (`DialogCornerClose`) as an internal shared component used by both `DialogContent` and `AlertDialogContent`, moving corner-X clearance from `AlertDialogHeader` (`pr-8`) to `AlertDialogTitle` (`group-data-closable/alert-dialog-content:pe-10`) so alert-dialog descriptions keep full width as form dialogs do.
-- Extracted `apps/editor/src/components/search-field.tsx` (`SearchField`) so `NavigationSearchBox` and `AssignedRoadmapsChecklist` share one search/filter construction (`InputGroup` with leading search icon, inline clear button returning focus, and Escape clearing non-empty text without closing a containing drawer or panel), updating `members-page-assignments.test.tsx` and `tests/e2e/api/members.spec.ts` to cover both clear controls.
+- Extracted `apps/editor/src/components/search-field.tsx` (`SearchField`) so `NavigationSearchBox` and `AssignedRoadmapsChecklist` share one search/filter construction (`InputGroup` with leading search icon, inline clear button returning focus, and Escape clearing non-empty text without closing a containing drawer or panel); `members-page-assignments.test.tsx` covers both clear controls and Escape handling, and `tests/e2e/api/members.spec.ts` scopes its empty-state click to `[data-slot=empty]`.
 - Updated compact `More` SVG-count assertions in `tests/e2e/roadmap-header.spec.ts` and `tests/e2e/roadmap-controls.spec.ts` from `2` (`… ⌄`) to `1` (`…`) per D2 (Q1c).
 
 ### Scenario evidence

@@ -162,8 +162,9 @@ and this story settle)
   is captured as a future backlog idea in
   [IDA-001](../../ideas/IDA-001-private-edits-tray-and-save-history.md).
 - **D5** (owner, 2026-12-16, grilling R1 #1a, after consulting Opus): settles Q3 →
-  auto-delete via `DELETE …/scratch?expectedVersion=<V>` when net edits drop to zero, and
-  apply one write-back rule to every reconcile: if hydration or `More → Refresh`
+  auto-delete via `DELETE …/scratch?expectedVersion=<V>` when net edits drop to zero
+  (scoped to user undo, confirmed Discard and reconcile — never lifecycle let-go paths,
+  D15), and apply one write-back rule to every reconcile: if hydration or `More → Refresh`
   reconciliation changes the payload, write it back once (`PUT` if edits remain, `DELETE`
   if none do) so dropped-edit notices never recur on reload. Clear tracked `version` to
   `null` _before_ emptying the store on Save success so Save never fires a redundant
@@ -198,9 +199,11 @@ and this story settle)
   copy until `STY-187`.
 - **D10** (owner, 2026-12-16, grilling R1 #6a, after consulting Opus): on network/`5xx`,
   pause in `1A2` until explicit `Retry` (literal S2). On `401`, hold local edits and
-  auto-resume only when the _same_ person returns `expired → connected` (`person-mismatch`
-  stops the queue via `HeldState.discard` and ignores in-flight responses via
-  `useWriteStamp`; resumed `409` enters `1A3`). Deduplicate `newTags` by lower-cased,
+  auto-resume scratch `PUT`/`DELETE` only when the _same_ person returns
+  `expired → connected` (never replaying an interrupted Save/Publish, which must be
+  confirmed again; `HeldState.discard` stops the queue and `WriteHoldStore.stamp`/`isLetGo`
+  ignores late read/write answers across `"sign-out"`, `"tenant-removed"` and
+  `"person-mismatch"`; resumed `409` enters `1A3`). Deduplicate `newTags` by lower-cased,
   whitespace-collapsed English name and treat `400`/`422` as a distinct non-retryable
   "couldn't save privately" state rather than a looping `Retry`.
 - **D11** (owner, 2026-12-16, grilling R1 #7a, after consulting Opus): track
@@ -220,9 +223,12 @@ and this story settle)
   warning/notice alignment (`AccountPage`, `InvitationAcceptPage`, `AuthNotice`,
   `useLeadWrite` Admin fix, `AssignedLeadsPanel`/`Members` copy) into
   [STY-198](STY-198-unsynced-leave-warnings-and-cross-screen-private-edits-alignment.md)
-  (`Proposed`). Interim cut between `STY-186` and `STY-198` is safe: leave/sign-out/discard
-  notices over-warn on synced edits (cautious direction, zero data loss). Even split,
-  `STY-186` sits near `STY-168`/`STY-169` scale (expect 1–3 compactions).
+  (`Proposed`). Interim cut between `STY-186` and `STY-198`: leave/sign-out/discard
+  notices over-warn on synced edits (cautious direction), saved server scratches survive
+  every let-go path (D15), and the pre-existing `useLeadWrite` local-discard bug on
+  stale-list Admin self-unassignment waits for `STY-198` (without deleting the retained
+  server scratch). Even split, `STY-186` sits near `STY-168`/`STY-169` scale (expect 1–3
+  compactions).
 - **D14** (owner, 2026-12-16, grilling R1 engineering invariants, after consulting Opus):
   (1) run scratch sync as an external store per `(tenant, roadmap)` alongside
   `HeldState`/registry — never drive `PUT`s from a `useEffect` (StrictMode
@@ -232,6 +238,17 @@ and this story settle)
   (4) call `reconcileItems` and `reconcileRoadmap` explicitly after hydration; (5) handle
   mid-session `canEdit` flips (`false → true` hydrates; `true → false` enters `403`
   tab-only path; `!canEdit` never calls `GET …/scratch`).
+- **D15** (agent, 2026-12-16, PR review hardening): zero-edit auto-`DELETE` (D5) fires
+  **only** from an explicit user edit/undo reaching zero net edits, a confirmed Discard, or
+  a hydration/Refresh reconcile reaching zero net edits — never from a lifecycle let-go
+  (`HeldState.discard` for `"sign-out"`, `"tenant-removed"` or `"person-mismatch"`,
+  including `InvitationAcceptPage`'s `redeemInvitation`, or `useLeadWrite`'s
+  `store.discard(id)` on self-unassignment). Every let-go path detaches and resets the
+  controller _first_ (stopping the queue, clearing `version`, `lastSyncedChanges` and
+  pending tag map) before emptying the store, guarding all in-flight `GET`/`PUT`/`DELETE`
+  answers with `HeldState.writeHold` (`stamp` / `isLetGo`), held by a controller unit test
+  covering each let-go reason and stale-list Admin self-unassignment asserting no `DELETE`
+  is sent.
 
 ## Starting point
 

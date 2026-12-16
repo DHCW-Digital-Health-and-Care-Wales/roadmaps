@@ -92,11 +92,13 @@ checks report zero violations
 
 - **D1** (owner, 2026-12-16, `STY-186` grilling R1 #9a, #10a, after consulting Opus):
   split from `STY-186` so `STY-186` stays focused on `RoadmapDetailPage` live scratch sync
-  while `STY-198` delivers unsynced-only leave/sign-out warnings (moving the leave/sign-out
-  clause of `STY-186` S4 verbatim) and aligns all secondary screens and notices with server
-  scratch. Interim behaviour between `STY-186` and `STY-198` is safe: `beforeunload`,
-  `DisconnectQuestion` and `AuthNotice` over-warn on synced edits (cautious direction, zero
-  data loss).
+  while `STY-198` delivers unsynced-only leave/sign-out warnings (carrying `STY-186` S4's
+  leave/sign-out clause together with `STY-186` D4's `403` tab-only and Account "Sign out
+  everywhere" cases) and aligns all secondary screens and notices with server scratch.
+  Between `STY-186` and `STY-198`, `beforeunload`, `DisconnectQuestion` and `AuthNotice`
+  over-warn on synced edits (cautious direction), `STY-186` D15 keeps saved server
+  scratches intact across all let-go paths, and the pre-existing `useLeadWrite`
+  local-discard bug on stale-list Admin self-unassignment is fixed here.
 - **D2** (owner, 2026-12-16, `STY-186` grilling R1 #9a, after consulting Opus): fix
   `useLeadWrite`'s self-unassignment path so Tenant Admins (`bound.editsAny === true`) keep
   their local and server edits (guarding both `store.discard(id)` / `clearNotice(id)` and
@@ -109,14 +111,17 @@ checks report zero violations
 - Audited at `7bb7113e` (2026-12-16):
   - `apps/editor/src/features/roadmaps/editing/pending-changes-provider.tsx` currently
     drives `useLeaveWarning` (`beforeunload`) and `DisconnectQuestionContext`
-    (`DisconnectQuestion` in `editing/disconnect-question.tsx:70`) whenever
+    (`DisconnectQuestion` in `editing/disconnect-question.tsx:67`) whenever
     `registry.changedRoadmapCount() > 0`; API mode should consult `STY-186`'s unsynced-edits
     state (in-flight, failed, non-retryable, or `403` tab-only) while leaving Sheets mode on
     `changedRoadmapCount() > 0`.
   - `apps/editor/src/features/assignments/use-lead-write.ts:171-178` currently calls
     `bound.store.discard(id)` and sets `discarded` unconditionally on self-unassign, even
     though `apps/api/src/roadmaps_api/services/roadmap_assignments.py:104-109` keeps an
-    Admin's scratch when they hold `ROADMAPS_EDIT_ANY`.
+    Admin's scratch when they hold `ROADMAPS_EDIT_ANY`. Under `ADR-019`, only
+    `roadmaps:edit` holders are assignable and promotion to Admin ends assignments, so an
+    Admin hits this path when acting on a stale cached `Assigned leads` list after
+    promotion.
   - `apps/editor/src/features/roadmaps/editing/held-state.ts:130-149` calls
     `forgetTenantData(tenantSlug)` at `:136` after checking only
     `store.getSnapshot().changes.size > 0` at `:132`; reading `hasScratch` from the cached

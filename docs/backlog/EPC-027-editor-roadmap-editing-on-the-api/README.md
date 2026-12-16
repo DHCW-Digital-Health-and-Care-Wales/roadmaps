@@ -118,7 +118,7 @@ _Post-parity `EPC-027` stories opened for roadmap assignments (2026-12-09):_
 
 _Post-parity `EPC-027` drafting, snapshots and publishing stories opened (2026-12-12/13):_
 
-- **`STY-186` (live server scratch; `Proposed`, 2026-12-16, D1–D14)**:
+- **`STY-186` (live server scratch; `Proposed`, 2026-12-16, D1–D15)**:
   API-mode scratch port/adapter (`ApiHttpClient` `query` option), reload hydration with
   lossless base and dormant-edit reconstruction, external-store single-writer sync/Save
   controller (`expectedVersion`, private typed tag names, uniform reconcile write-back,

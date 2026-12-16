@@ -17,7 +17,24 @@ export function contrast(a: string, b: string): number {
 }
 
 export function isLocalPrimitive(name: string): boolean {
-  return /^--(?:nhsw|app-dark|app-held)-/.test(name)
+  return /^--(?:nhsw|app-dark|app-held|app-category)-/.test(name)
+}
+
+const COLOUR_LITERAL =
+  /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\(|\b(?:white|black|red|green|blue|yellow|grey|gray)\b/i
+
+export function colourLiteralsOutsidePrimitives(css: string): string[] {
+  const literals: string[] = []
+  parse(css).walkDecls(({ prop, value, source }) => {
+    // Custom property names such as --dhcw-nhsw-colour-tag-grey-text aren't colours.
+    if (
+      !isLocalPrimitive(prop) &&
+      COLOUR_LITERAL.test(value.replace(/--[\w-]+/g, ""))
+    ) {
+      literals.push(`${String(source?.start?.line)}: ${prop}: ${value}`)
+    }
+  })
+  return literals
 }
 
 // The theme scopes in globals.css and index.css, not a general CSS cascade.

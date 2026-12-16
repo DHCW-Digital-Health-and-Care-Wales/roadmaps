@@ -1,15 +1,14 @@
-import { isLocalPrimitive } from "@roadmaps/design-tokens/testing"
+import {
+  colourLiteralsOutsidePrimitives,
+  isLocalPrimitive,
+} from "@roadmaps/design-tokens/testing"
 import shared from "@roadmaps/design-tokens/tokens.css?raw"
 import { describe, expect, it } from "vitest"
 
 import { FOCUS_UTILITIES, SHADOW_TOKENS, TEXT_TOKENS } from "@/lib/utils"
 
 import css from "./globals.css?raw"
-import {
-  hasColourLiteral,
-  readStylesheet,
-  references,
-} from "./testing/stylesheet"
+import { readStylesheet, references } from "./testing/stylesheet"
 
 const { declarations, properties } = readStylesheet(css)
 
@@ -23,13 +22,7 @@ describe("token tiers (ADR-010)", () => {
   })
 
   it("holds colour literals only in primitives", () => {
-    const literals = [
-      ...declarations.filter((d) => !isLocalPrimitive(d.name)),
-      ...properties,
-    ]
-      .filter((d) => hasColourLiteral(d.value))
-      .map((d) => `${String(d.line)}: ${d.name}: ${d.value}`)
-    expect(literals).toEqual([])
+    expect(colourLiteralsOutsidePrimitives(css)).toEqual([])
   })
 
   it("makes every semantic token a var() reference", () => {

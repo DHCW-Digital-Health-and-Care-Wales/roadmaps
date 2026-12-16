@@ -41,7 +41,7 @@ export function CategorySection({
           ) : null}
         </div>
       </div>
-      <ul className="mt-6 card-gap grid sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="mt-6 grid gap-card sm:grid-cols-2 lg:grid-cols-3">
         {roadmaps.map((roadmap) => (
           <ProductCard key={roadmap.slug} roadmap={roadmap} filter={filter} />
         ))}

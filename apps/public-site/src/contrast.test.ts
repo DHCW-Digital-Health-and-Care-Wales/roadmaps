@@ -1,10 +1,18 @@
-import { contrast, resolvedRoles } from "@roadmaps/design-tokens/testing"
+import {
+  colourLiteralsOutsidePrimitives,
+  contrast,
+  resolvedRoles,
+} from "@roadmaps/design-tokens/testing"
 import shared from "@roadmaps/design-tokens/tokens.css?raw"
 import { describe, expect, it } from "vitest"
 import css from "./index.css?raw"
 
 const pages = ["surface", "surface-subtle"]
 const darkFills = ["header", "primary", "primary-hover"]
+
+it("keeps public colour literals in primitives", () => {
+  expect(colourLiteralsOutsidePrimitives(css)).toEqual([])
+})
 
 describe.each(["light", "sm"])("public contrast (%s)", (state) => {
   const roles = resolvedRoles(shared, css, state)

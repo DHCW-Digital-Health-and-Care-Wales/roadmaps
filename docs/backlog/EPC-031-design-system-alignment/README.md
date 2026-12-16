@@ -114,7 +114,7 @@ pixel baselines. Publish paired screenshots for visible changes.
   enhanced interactions with it, check axe and `pnpm site:lighthouse` against
   unchanged budgets (100,000 script, 30,000 stylesheet, 250,000 total bytes).
   Record and explain every regression, even within budget. Apply
-  [EPC-029's owner review](../_archive/EPC-029-public-site-dhcw-design-tokens/delivery-notes.md)
+  [the owner review](delivery-notes.md)
   for any change to what readers see.
 - **Editor:** preserve light and dark first paint and focus treatments. Keep
   automated contrast calculations on resolved values in both themes: text

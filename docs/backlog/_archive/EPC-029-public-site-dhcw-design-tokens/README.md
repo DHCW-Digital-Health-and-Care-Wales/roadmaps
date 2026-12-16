@@ -16,14 +16,14 @@ reviews editor deviations in the same adoption PR, independently of the backend 
 
 ## Owner decisions waiting
 
-None beyond the [adoption PR's approval gate](STY-099-the-public-site-takes-the-dhcw-design-tokens.md#exception-register).
+None.
 
 ## Findings
 
 Carried from EPC-022 (STY-095 grilling, 2026-11-23):
 
 - The public site's flat palette was replaced by semantic DHCW roles checked by lint.
-- The public site works without JavaScript after prerender and has about 1.5 KB to spare
+- The public site works without JavaScript after prerender and has about 1.4 KB to spare
   against its 100 KB script budget (`apps/public-site/lighthouserc.json`), so any shared
   UI package or dependency change must run `pnpm site:lighthouse`.
 

@@ -75,17 +75,6 @@ export function readStylesheet(css: string): {
   return { declarations, properties }
 }
 
-const COLOUR_LITERAL =
-  /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\(|\b(?:white|black|red|green|blue|yellow|grey|gray)\b/i
-
-/**
- * Whether a value holds a colour literal: hex, a colour function or a common named
- * colour. Custom property names (`--dhcw-nhsw-colour-tag-grey-text`) don't count.
- */
-export function hasColourLiteral(value: string): boolean {
-  return COLOUR_LITERAL.test(value.replace(/--[\w-]+/g, ""))
-}
-
 /** The names a value refers to through `var(--name)`, fallbacks included. */
 export function references(value: string): string[] {
   return [...value.matchAll(/var\((--[\w-]+)/g)].map((match) => match[1] ?? "")

@@ -2,13 +2,11 @@ import type { Linter } from "eslint"
 import betterTailwindcss from "eslint-plugin-better-tailwindcss"
 import { getDefaultSelectors } from "eslint-plugin-better-tailwindcss/defaults"
 
-const classList = String.raw`^\w*(?:[cC]lasses|_CLASSES)$`
-const paint = String.raw`(?:bg|text|border(?:-[xytrblse]|-[bi][se])?|divide|outline|ring(?:-offset)?|inset-ring|(?:inset-|drop-|text-)?shadow|fill|stroke|from|via|to|decoration|caret|accent|placeholder)`
-const attribute = 'JSXAttribute[name.name="className"] > JSXExpressionContainer'
-const classValue = `:matches(${attribute}, ${attribute} > TemplateLiteral)`
-const unlintedName = `Identifier:not([name=/${classList}|^className$|^undefined$/])`
-const unlintedMap = `MemberExpression:not([object.name=/${classList}/], [object.object.name=/${classList}/], [property.name="className"])`
-const unread = `:matches(${unlintedName}, ${unlintedMap})`
+import {
+  classListSelector,
+  COLOUR,
+  unlintedClassValue,
+} from "../../../eslint.design-tokens.ts"
 
 // The three decorative roadmap accents take their colour from the snapshot.
 const property = "value.expression.properties.0"
@@ -28,14 +26,7 @@ export const designTokenRules: Linter.Config = {
   settings: {
     "better-tailwindcss": {
       entryPoint: "src/index.css",
-      selectors: [
-        ...getDefaultSelectors(),
-        {
-          kind: "variable",
-          name: classList,
-          match: [{ type: "strings" }, { type: "objectValues" }],
-        },
-      ],
+      selectors: [...getDefaultSelectors(), classListSelector],
     },
   },
   rules: {
@@ -49,7 +40,7 @@ export const designTokenRules: Linter.Config = {
             message: "Focus is styled centrally in index.css.",
           },
           {
-            pattern: String.raw`(?:^|:)!?${paint}-(?:[\[(]|[^\s/]+/)|(?:^|:)!?\[(?!clip-path:)[\w-]+:|(?:^|:)!?opacity-|--dhcw-`,
+            pattern: String.raw`(?:^|:)!?${COLOUR}-(?:[\[(]|[^\s/]+/)|(?:^|:)!?\[(?!clip-path:)[\w-]+:|(?:^|:)!?opacity-|--(?:dhcw|app-category)-`,
             message:
               "Use a semantic public theme role, without opacity modifiers.",
           },
@@ -63,7 +54,7 @@ export const designTokenRules: Linter.Config = {
         message: "Only a roadmap's decorative data colour is set inline.",
       },
       {
-        selector: `${classValue} > ${unread}, ${classValue} > ConditionalExpression > ${unread}:not(.test)`,
+        selector: unlintedClassValue,
         message:
           "Name class lists …Classes or …_CLASSES so Tailwind lint reads them.",
       },

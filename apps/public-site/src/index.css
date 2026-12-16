@@ -9,6 +9,16 @@
 @source not "../e2e";
 @source not "./**/*.test.{ts,tsx}";
 
+/* Public category identities have no DHCW equivalents. */
+:root {
+  --app-category-health: #0b7a5a;
+  --app-category-community: #325083;
+  --app-category-tests: #0e7189;
+  --app-category-urgent: #b3261e;
+  --app-category-hospital: #6b3fa0;
+  --app-category-data: #7a4a00;
+}
+
 /* Only application roles generate colour and type utilities (ADR-022). */
 @theme {
   --color-*: initial;
@@ -35,13 +45,12 @@
      colours. The footer uses the same surface and link roles as the page. */
   --color-header: var(--dhcw-nhswales-page-background-blue);
 
-  /* Public category identities have no DHCW equivalents. */
-  --color-category-health: #0b7a5a;
-  --color-category-community: #325083;
-  --color-category-tests: #0e7189;
-  --color-category-urgent: #b3261e;
-  --color-category-hospital: #6b3fa0;
-  --color-category-data: #7a4a00;
+  --color-category-health: var(--app-category-health);
+  --color-category-community: var(--app-category-community);
+  --color-category-tests: var(--app-category-tests);
+  --color-category-urgent: var(--app-category-urgent);
+  --color-category-hospital: var(--app-category-hospital);
+  --color-category-data: var(--app-category-data);
   --color-category-neutral: var(--dhcw-nhswales-secondary-text-colour);
 
   --font-*: initial;
@@ -105,13 +114,8 @@
 }
 
 @utility page-body {
-  /* The last band before the footer, with extra space below. */
+  /* The last band before the footer. */
   @apply px-page py-section;
-}
-
-@utility card-gap {
-  /* The gap between cards and tiles in every grid. */
-  @apply gap-card;
 }
 
 @utility card-focus-ring {
@@ -122,7 +126,7 @@
 @utility card-grid {
   /* Roadmap cards, in the Now/Next/Later phases and the other sections, so
      they always show the same number of columns. */
-  @apply grid card-gap sm:grid-cols-2 xl:grid-cols-3;
+  @apply grid gap-card sm:grid-cols-2 xl:grid-cols-3;
 }
 
 @layer base {

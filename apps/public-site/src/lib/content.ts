@@ -48,6 +48,7 @@ export interface Category {
 
 type Look = Pick<Category, "iconClasses" | "icon">
 
+// Keep the _CLASSES suffix on both looks so Tailwind lint checks the icon backgrounds.
 const CATEGORY_CLASSES: Record<BuiltInCategoryKey, Look> = {
   "public-health-apps": { iconClasses: "bg-category-health", icon: ShieldPlus },
   "gp-community-services": {

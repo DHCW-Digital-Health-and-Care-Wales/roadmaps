@@ -26,7 +26,7 @@ export function CategoryTiles({ tiles }: { tiles: CategoryTile[] }) {
       <h2 id={`${NAV_ID}-heading`} className="sr-only">
         {strings.landing.browseCategories}
       </h2>
-      <ul className="card-gap grid sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid gap-card sm:grid-cols-2 lg:grid-cols-3">
         {tiles.map(({ category, count }) => {
           const description = categoryDescription(category, strings)
           const content = (

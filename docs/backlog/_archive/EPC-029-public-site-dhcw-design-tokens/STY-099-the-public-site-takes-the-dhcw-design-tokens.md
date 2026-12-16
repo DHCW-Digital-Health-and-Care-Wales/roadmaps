@@ -1,6 +1,6 @@
 # STY-099: The public site takes the DHCW design tokens
 
-- **Status**: Done — shared public theme and cross-app adoption review; S4 gates merge
+- **Status**: Done — shared public theme and cross-app adoption review
 - **Type**: Refactor + Feature
 - **Area**: Features/UI
 - **Epic**: [EPC-029-public-site-dhcw-design-tokens](README.md)
@@ -202,17 +202,20 @@ ADR-022 comparison, alongside the resolved values in
   role restored a short Welsh tag from three lines to one at 375px.
 - **S3:** `scripts/design-token-lint.test.ts` exercises forbidden palette,
   opacity, focus, inline and indirect class uses alongside allowed roles
-  and decorative data. Public `src/contrast.test.ts` resolves both sizes,
+  and decorative data. The shared selectors caught a previously missed
+  class name in a nested conditional. The shared literal check failed on
+  all six public category colours before they moved to `:root` primitives.
+  Public `src/contrast.test.ts` resolves both sizes,
   checking text at 4.5:1 and controls, focus and icons at 3:1; editor
   `src/styles/contrast.test.ts` uses the same calculation in both themes.
   The package tests detect drift even if a changed colour still passes.
 - **S4:** the PR pairs the same public and staff fixtures before and after.
   Lighthouse on the English landing page and Welsh product page peaked at
-  98,624 script, 10,176 stylesheet and 181,813 total bytes (limits 100,000,
+  98,623 script, 10,239 stylesheet and 181,874 total bytes (limits 100,000,
   30,000 and 250,000). Compared with about 98.7 KB script, 8.4 KB CSS
   and 178 KB total on the original landing page, script is slightly smaller;
   shared properties, responsive roles and focus rules add about 1.8 KB CSS
-  and take the landing page to 179,757 bytes. No budget was raised.
+  and take the landing page to 179,817 bytes. No budget was raised.
 
 ### Exception register
 
@@ -249,17 +252,25 @@ by the owner's approval of this release.
   (**deviation** from 400/700/800 to distinguish labels from headings).
 - **Density — derivations.** D6 uses the smaller type and preview inset
   on tiles, products, horizon and section cards, list rows, details and
-  filters. Item titles use 19/27 rather than 16–20px, body 16/24, metadata,
-  hints, phase labels and pills 14/20 rather than 12–14px. Product padding
-  falls from 24 to 16px. **Deviations:** tag leading is 20px rather than
-  1.2; retain dotted card topics, filled list tags, rounded organisation
-  toggles and the persistent public phase badge to distinguish topics,
-  status and actions. See D6's long-name comparison.
+  filters. Item titles (previously 16–20px) and at-a-glance counts
+  (previously 30px) use 19/27 to keep repeated content compact. Body
+  uses 16/24; metadata, hints, phase labels and pills use 14/20 rather
+  than 12–14px. Product padding falls from 24 to 16px. Both landing
+  empty states keep 20px to set a single message apart from the grid.
+  **Deviations:** tag leading is 20px rather than 1.2. The list phase
+  changes from a navy outline to a filled blue tag, distinct from grey
+  topics. Retain dotted card topics, rounded organisation toggles and
+  the persistent public phase badge to distinguish topics, status and
+  actions. See D6's long-name comparison.
 - **Layout — matches** for page inset (16/24 → 16/40), section spacing
   (32/40 → 40/48) and 16/24 rhythm. **Deviations:** Tailwind `sm` at
   40rem rather than 40.0625em, 80rem content rather than 960/1200px,
   16px card gaps rather than the old 16/24 or DHCW 16/20. Keep three
   readable columns, stacked horizon bars and local control/anchor offsets.
+  Allow long unbroken text to wrap anywhere across the page to avoid
+  horizontal scrolling. Keep the native organisation select: on phones
+  its closed value can still clip long names in both languages, but the
+  filter summary shows the short name and the options retain full names.
   **Derivations:** keep 8px card corners, pill shapes and light elevation
   (card `xs`, hover/header `md`, floating link `lg`) instead of a universal
   clickable-card bar; hover and section boundaries remain distinct.
@@ -282,8 +293,10 @@ by the owner's approval of this release.
 - **Focus — matches** D8 for links, buttons and fields, replacing the
   `#f8ca4d`/`#1b294a` halo with `#ffeb3b` and `#212b32`. **Derivations:**
   summaries use the 2px button bar; inset the active language link's
-  4px bar against white. Keep an outer 3px yellow/2px dark ring around
-  the full linked tile or product, reversed logo and native checkbox:
+  4px bar against white. Square the focus fill on pills, Back to top and
+  language links to meet the straight bar, unlike DHCW's 4px button
+  corners. Keep an outer 3px yellow/2px dark ring around the full linked
+  tile, product or at-a-glance count, reversed logo and native checkbox:
   a title-only fill misses the target or obscures its contents.
 
 #### Editor — retained in light and dark

@@ -433,9 +433,7 @@ describe("groupByCategory", () => {
       name: loc("Name of dentistry"),
       iconClasses: "bg-category-neutral",
     })
-    expect(groups[0]?.category.iconClasses).not.toBe(
-      groups[1]?.category.iconClasses,
-    )
+    expect(groups[0]?.category.iconClasses).toBe("bg-category-health")
   })
 
   it("puts roadmaps with no category in a last Other group", () => {

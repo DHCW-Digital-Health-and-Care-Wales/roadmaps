@@ -16,15 +16,20 @@ export const moduleStyleRules: Config = {
       ["color"],
       { ignoreValues: [/^(?:currentcolor|transparent)$/i] },
     ],
-    // Type checking a resolved var() skips its unused fallback.
+    // Check literals too: resolving a var() leaves its unused fallback unchecked.
     "color-no-hex": true,
     "color-named": "never",
     "function-disallowed-list": [
-      /^(?:rgba?|hsla?|hwb|(?:ok)?(?:lab|lch)|color|color-mix|light-dark|device-cmyk|opacity)$/i,
+      /^(?:rgba?|hsla?|hwb|(?:ok)?(?:lab|lch)|color|color-mix|light-dark|device-cmyk)$/i,
+      /^(?:brightness|contrast|grayscale|hue-rotate|invert|opacity|saturate|sepia)$/i,
     ],
     "declaration-property-custom-property-allowed-list": { "/.*/": roles },
     // Contrast assumes unmodified roles and opacity; global focus owns outlines.
-    "property-disallowed-list": [...roles, /^outline(?:-|$)/i, "opacity"],
+    "property-disallowed-list": [
+      ...roles,
+      /^outline(?:-|$)/i,
+      /^(?:opacity|mix-blend-mode|background-blend-mode)$/i,
+    ],
     "declaration-no-important": true,
     "selector-pseudo-class-disallowed-list": [/^focus(?:-visible|-within)?$/i],
   },

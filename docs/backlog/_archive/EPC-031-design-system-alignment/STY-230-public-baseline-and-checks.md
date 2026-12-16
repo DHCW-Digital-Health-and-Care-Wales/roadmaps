@@ -57,8 +57,10 @@ exceptions and checks STY-205 needs for comparison
 ### Departures
 
 S3 proves direct focus overrides on fixtures, not the cascade across
-stylesheets. STY-202 checks that on real pages. The host used Node 22.24.0 for capture, the
-exercises and Lighthouse. A clean frozen install on the workspace's Node
+stylesheets. STY-202 checks that on real pages.
+
+The host used Node 22.24.0 for capture, the exercises and Lighthouse.
+A clean frozen install on the workspace's Node
 26.15.0 reproduced all 28 production files byte for byte. Full E2E stays
 with CI at the owner's request.
 
@@ -144,8 +146,9 @@ continuing; the final build matched S1 by SHA-256.
 both paths and resolved contrast at both sizes. The existing
 Tailwind fixture caught palette and focus variants but missed `!shadow-none`
 and `hover:bg-surface!` before the new restriction. The approved hover still
-passes. Both systems now reject opacity filters too. No production
-component changed systems.
+passes. Both systems initially missed effects such as hover brightness
+and blending that alter the rendered colours; the fixtures now catch them.
+No production component changed systems.
 
 For STY-206: one site-only development dependency, Stylelint 18.2.0, no
 custom CSS parser or plugin. Its configuration takes variable names from

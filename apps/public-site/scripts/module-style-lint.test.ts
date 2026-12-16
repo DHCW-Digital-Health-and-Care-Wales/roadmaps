@@ -54,6 +54,8 @@ it.each([
   [".card { --color-focus: var(--color-surface) }", "property-disallowed-list"],
   [".card { opacity: .5 }", "property-disallowed-list"],
   [".card { filter: opacity(.5) }", "function-disallowed-list"],
+  [".card:hover { filter: brightness(.9) }", "function-disallowed-list"],
+  [".card { mix-blend-mode: multiply }", "property-disallowed-list"],
   [".card { outline: none }", "property-disallowed-list"],
   [".card { box-shadow: none !important }", "declaration-no-important"],
   [".card { @apply focus:ring-0 }", "at-rule-disallowed-list"],

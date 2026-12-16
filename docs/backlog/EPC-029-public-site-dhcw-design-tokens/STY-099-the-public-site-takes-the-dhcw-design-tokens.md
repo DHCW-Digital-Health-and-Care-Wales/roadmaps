@@ -5,7 +5,7 @@
 - **Area**: Features/UI
 - **Epic**: [EPC-029-public-site-dhcw-design-tokens](README.md)
 - **Depends on**: STY-098, STY-199, STY-200, STY-201 (hard)
-- **Binding ADRs**: ADR-005, ADR-010, ADR-016
+- **Binding ADRs**: ADR-005, ADR-010, ADR-016, ADR-022
 - **Suggested model**: Opus — review deviations across both apps and a visible public change
 
 ## Summary
@@ -66,7 +66,7 @@ including both editor themes and unchanged public Lighthouse budgets
   keeps the manual port without waiting for STY-200.
   Keep the existing Tailwind theme as the consumer for this change so the owner can
   judge the design separately from STY-202's CSS migration. D1's choices stay open.
-- **D3** (owner, 2026-12-16, [STY-199 D2–D4](../EPC-031-design-system-alignment/STY-199-agree-the-token-source.md#decisions)):
+- **D3** (owner, 2026-12-16, [STY-199 D2–D4](../_archive/EPC-031-design-system-alignment/STY-199-agree-the-token-source.md#decisions)):
   replaces D2's conditional source. Use shared DHCW colour, typography and
   spacing roles by default, including `nhswales-focus-colour` (`#ffeb3b`).
   Sharing these roles does not decide D1's component question.

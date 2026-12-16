@@ -1,7 +1,9 @@
 # ADR-010: Align the UI with the DHCW design system by porting its tokens
 
-- Status: Accepted (owner, 2026-11-10, analysis decisions 1–7); partly supersedes
-  ADR-005 (_Visual direction_ only)
+- Status: Accepted (owner, 2026-11-10, analysis decisions 1–7); supersedes ADR-005's
+  _Visual direction_. [ADR-022](ADR-022-share-dhcw-design-tokens.md) supersedes the
+  manual source, tier locations, upgrade rule and dark-mode premise only. The
+  editor's theme safeguards, visual rules and amendments stand.
 - Date: 2026-11-10 (last amended 2026-11-18, STY-065)
 
 ## Context

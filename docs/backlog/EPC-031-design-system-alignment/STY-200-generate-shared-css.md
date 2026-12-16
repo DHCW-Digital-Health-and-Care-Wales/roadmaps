@@ -5,7 +5,7 @@
 - **Area**: Infrastructure + CI/CD
 - **Epic**: [EPC-031-design-system-alignment](README.md)
 - **Depends on**: STY-199 (hard)
-- **Binding ADRs**: ADR-010, ADR-016
+- **Binding ADRs**: ADR-010, ADR-016, ADR-022
 - **Suggested model**: Opus — shared build inputs affect filtered installs and deployment
 
 ## Summary
@@ -51,7 +51,7 @@ count as proof of agreement.
 
 ## Decisions
 
-- **D1** (owner, 2026-12-16, [STY-199 D2–D4](STY-199-agree-the-token-source.md#decisions)):
+- **D1** (owner, 2026-12-16, [STY-199 D2–D4](../_archive/EPC-031-design-system-alignment/STY-199-agree-the-token-source.md#decisions)):
   S1 and S4 cover the shared semantic mappings as well as primitives from npm
   `dhcw-design-system` 1.8.0. Focus yellow is a required shared role.
 - **D2** (owner, 2026-12-16, STY-199 D5–D7): S2 and S3's upgrade procedure

@@ -5,7 +5,7 @@
 - **Area**: Features/UI
 - **Epic**: [EPC-031-design-system-alignment](README.md)
 - **Depends on**: STY-200 (hard)
-- **Binding ADRs**: ADR-005, ADR-010, ADR-016
+- **Binding ADRs**: ADR-005, ADR-010, ADR-016, ADR-022
 - **Suggested model**: Opus — preserve two themes while replacing the drift checks
 
 ## Summary
@@ -52,7 +52,7 @@ button geometry and alert spacing, which scalar equality cannot establish.
 
 ## Decisions
 
-- **D1** (owner, 2026-12-16, [STY-199 D2–D5](STY-199-agree-the-token-source.md#decisions)):
+- **D1** (owner, 2026-12-16, [STY-199 D2–D5](../_archive/EPC-031-design-system-alignment/STY-199-agree-the-token-source.md#decisions)):
   use shared DHCW roles by default in S1–S3, including focus yellow. Preserve
   the current monospace stack, staff density and dark theme. The dashboard
   active colour and divider still match upstream Sass and need S4's checks.

@@ -6,7 +6,7 @@
 - **Area**: Features/UI
 - **Epic**: [EPC-029-public-site-dhcw-design-tokens](README.md)
 - **Depends on**: STY-098, STY-199, STY-200, STY-201 (hard)
-- **Binding ADRs**: ADR-010
+- **Binding ADRs**: ADR-005, ADR-010, ADR-016
 - **Suggested model**: Opus — review deviations across both apps and a visible public change
 
 ## Summary

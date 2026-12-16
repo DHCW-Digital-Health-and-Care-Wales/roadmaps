@@ -2,7 +2,7 @@
 
 - **Status**: Needs grilling — the first adoption round needs design input
 - **Progress**: 0 of 1 terminal; next selectable: none — STY-099 is a Placeholder awaiting design input and STY-199–STY-201
-- **Binding ADRs**: ADR-010, ADR-016
+- **Binding ADRs**: ADR-005, ADR-010, ADR-016
 
 ## Summary
 
@@ -65,6 +65,7 @@ None.
 
 ## Related
 
-- [ADR-010](../../adr/ADR-010-align-the-ui-with-the-dhcw-design-system.md),
+- [ADR-005](../../adr/ADR-005-ui-stack-shadcn-base-ui-tailwind-v4.md),
+  [ADR-010](../../adr/ADR-010-align-the-ui-with-the-dhcw-design-system.md),
   [ADR-016](../../adr/ADR-016-one-pnpm-workspace-for-the-editor-public-site-and-api.md)
 - [EPC-022](../_archive/EPC-022-monorepo-and-backend-foundation/README.md)

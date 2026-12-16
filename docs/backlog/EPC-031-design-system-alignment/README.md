@@ -106,9 +106,11 @@ old utilities in the same change. Keep checks on unmigrated code.
   primitives. The editor owns its typed shadcn wrappers, variants and documented
   deviations, not a fork of keyboard, focus, positioning or dismissal logic.
   Keep labels and announcements in React's typed English and Welsh catalogues.
-- Preserve the staff adaptations: 16/24 body type, 32px main headings, 40px
-  and 32px buttons, multi-field forms, page notices rather than toasts and the
-  resizable navigation. STY-099's public choices do not redefine staff density.
+- Preserve the staff adaptations through STY-201: 16/24 body type, 32px main
+  headings, 40px and 32px buttons, multi-field forms, page notices rather than
+  toasts and the resizable navigation. STY-099 reviews these deviations,
+  including staff density, for explicit owner approval. Later migrations
+  preserve the approved baseline.
 - Treat each existing design check as a requirement, not a Tailwind dependency.
   Before retiring it, demonstrate the equivalent failure on the new path or
   show why the invalid state can no longer be expressed. A passing axe scan or

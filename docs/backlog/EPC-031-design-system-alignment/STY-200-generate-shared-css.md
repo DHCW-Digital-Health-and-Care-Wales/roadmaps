@@ -57,3 +57,8 @@ count as proof of agreement.
 - **D2** (owner, 2026-12-16, STY-199 D5–D7): S2 and S3's upgrade procedure
   includes the affected uses and the monthly and per-upgrade deviation review.
   Keep visible changes out of the version bump and in the separate adoption PR.
+- **D3** (agent, 2026-12-16, review): for S2, check resolved roles against the
+  last approved values, not just the new pin. A bump alone, including one in
+  Dependabot's monthly group, must fail if a consumed value changes, naming
+  the role and affected apps. Keep the approved value as a temporary deviation
+  until adoption; S4 still checks the generated primitive against the new pin.

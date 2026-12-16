@@ -1,4 +1,4 @@
-# STY-211: Sign in and manage membership on the converted editor
+# STY-211: Sign in and recover an editor session on CSS Modules
 
 - **Status**: Needs grilling — requires a proceed decision in STY-206
 - **Type**: Refactor
@@ -6,13 +6,13 @@
 - **Epic**: [EPC-031-design-system-alignment](README.md)
 - **Depends on**: STY-210 (hard)
 - **Binding ADRs**: ADR-005, ADR-008, ADR-010
-- **Suggested model**: Opus — different shells and member roles expose different actions
+- **Suggested model**: Sonnet — connection and session states differ between data modes
 
 ## Summary
 
-Convert the home, sign-in, Account, invitation and member screens to CSS
-Modules. Staff retain the same access and can tell when a session is ending
-or an invitation cannot be used.
+Convert the home, sign-in and session recovery screens to CSS Modules.
+Staff retain the same access and can tell when a session is ending or
+they need to reconnect.
 
 ## Acceptance criteria
 
@@ -30,15 +30,14 @@ without a layout shift that obscures the next action.
 **Then** the warning, time information, available actions and subsequent
 notice retain their existing prominence, focus and announcement behaviour.
 
-### S3: Roles still determine available actions
-
-**Given** an invitee, a read-only member and a Tenant Admin
-**When** each uses the invitation, Account or directory views available to them
-**Then** long names and addresses wrap, expired invitations and failed writes
-show their recovery paths and management and assignment controls appear only
-where already permitted, including on a narrow display.
-
 ## Open questions
 
 - [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions) — only
-  (a) moves access and membership screens.
+  (a) moves sign-in and session screens.
+
+## Decisions
+
+- **D1** (owner, 2026-12-16, EPC-031 sizing): share S3 verbatim between
+  [STY-235](STY-235-editor-account-and-invitations.md) (Account and accepting
+  invitations) and [STY-236](STY-236-editor-members.md) (Members and issuing
+  invitations). Keep shared sign-in, connection and recovery controls here.

@@ -4,7 +4,7 @@
 - **Type**: Refactor + Docs
 - **Area**: Infrastructure + Features/UI
 - **Epic**: [EPC-031-design-system-alignment](README.md)
-- **Depends on**: STY-211, STY-214, STY-215 (hard)
+- **Depends on**: STY-239 (hard)
 - **Binding ADRs**: ADR-005, ADR-008, ADR-010, ADR-016
 - **Suggested model**: Opus — removal affects both apps, tooling and component authoring
 
@@ -56,3 +56,10 @@ of adding or updating a shadcn wrapper with its local variants intact
 
 - [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions) — only
   (a) retires Tailwind from the workspace.
+
+## Decisions
+
+- **D1** (owner, 2026-12-16, EPC-031 sizing): [STY-239](STY-239-tailwind-removal-readiness.md)
+  prepares S1's inventory and S4's replacement evidence and wrapper exercise.
+  Reconcile any changes since that proof here. Remove the last reset and
+  tooling together, verify S1–S4 without them and finish the guides here.

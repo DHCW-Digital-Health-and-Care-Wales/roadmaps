@@ -1,4 +1,4 @@
-# STY-209: Move editor menus, dialogs and panels to CSS Modules
+# STY-209: Move editor dialogs, confirmations and panels to CSS Modules
 
 - **Status**: Needs grilling — requires a proceed decision in STY-206
 - **Type**: Refactor
@@ -10,18 +10,11 @@
 
 ## Summary
 
-Move shared overlays and disclosures to native selectors for Base UI states.
-Keep the active control and the actions for a long form within reach. This
-does not choose between a dialog and a side panel.
+Move dialogs, confirmations and sheets to native selectors for Base UI
+states. Keep the active control and the actions for a long form within
+reach. This does not choose between a dialog and a side panel.
 
 ## Acceptance criteria
-
-### S1: Menus and hints follow the active control
-
-**Given** a keyboard user in a menu, tooltip or disclosure
-**When** they open, navigate and dismiss it
-**Then** open, checked, highlighted and disabled states remain distinguishable,
-the popup uses the active theme and focus returns as before.
 
 ### S2: The whole form stays reachable
 
@@ -43,3 +36,9 @@ at the expected control, without a stranded backdrop or scroll lock
 - [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions) — only
   (a) moves overlays. [EPC-019](../EPC-019-edit-panels-that-keep-their-buttons-in-view/README.md)
   retains the choice of editing surface.
+
+## Decisions
+
+- **D1** (owner, 2026-12-16, EPC-031 sizing): move S1 verbatim to
+  [STY-233](STY-233-editor-menus-and-disclosures.md). Keep sheets, dialog
+  scrolling, shared close controls and nested confirmations together here.

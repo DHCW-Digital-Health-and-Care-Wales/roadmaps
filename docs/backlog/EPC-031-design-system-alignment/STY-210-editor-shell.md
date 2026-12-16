@@ -1,34 +1,20 @@
-# STY-210: Navigate the editor with the shared layout on native CSS
+# STY-210: Use the editor's shared page controls and notices on native CSS
 
 - **Status**: Needs grilling — requires a proceed decision in STY-206
 - **Type**: Refactor
 - **Area**: Features/UI
 - **Epic**: [EPC-031-design-system-alignment](README.md)
-- **Depends on**: STY-208, STY-209 (hard)
+- **Depends on**: STY-234 (hard)
 - **Binding ADRs**: ADR-005, ADR-008, ADR-010
-- **Suggested model**: Opus — navigation width affects pinned bars and focus destinations
+- **Suggested model**: Sonnet — shared controls span full and header-only layouts
 
 ## Summary
 
-Move the editor frame, navigation, page containers and shared notices to
-CSS Modules. Product Leads retain their preferred navigation width and can
-still reach every page on a phone.
+Move the shared header, account menu, banner, page containers, notices and
+footer to CSS Modules. Staff can still skip to content and change language
+or theme on the routes where those controls appear.
 
 ## Acceptance criteria
-
-### S1: Content follows the navigation edge
-
-**Given** a desktop user with the navigation open
-**When** they resize it, fold it and reload
-**Then** the saved preference is respected, the rail, sticky header and pinned
-foot align and content uses the remaining width without overlaying navigation.
-
-### S2: Narrow layouts keep navigation reachable
-
-**Given** the drawer layout and a long list of roadmaps
-**When** a user searches, follows a link or dismisses the drawer
-**Then** current-page and unpublished indicators, scrolling, route focus and
-return focus match the previous behaviour.
 
 ### S3: Shared page chrome works on every route
 
@@ -41,3 +27,9 @@ remain legible and reachable without relying on shell utilities.
 
 - [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions) — only
   (a) moves the shell.
+
+## Decisions
+
+- **D1** (owner, 2026-12-16, EPC-031 sizing): move S1 and S2 verbatim to
+  [STY-234](STY-234-editor-navigation.md). Use its frame and offsets here;
+  check S3 on all shells, including the not-found route and shared text links.

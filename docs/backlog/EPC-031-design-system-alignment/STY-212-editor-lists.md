@@ -1,4 +1,4 @@
-# STY-212: Find roadmaps and manage shared lists with CSS Modules
+# STY-212: Find roadmaps on the editor's list with CSS Modules
 
 - **Status**: Needs grilling — requires a proceed decision in STY-206
 - **Type**: Refactor
@@ -10,9 +10,8 @@
 
 ## Summary
 
-Convert the roadmap list, shared card layouts and administration of families,
-categories and organisations. Staff keep their existing grouping, filters,
-assignments and shortcuts.
+Convert the roadmap list, shared card layouts and list feedback. Staff keep
+their existing grouping, filters, assignments and shortcuts.
 
 ## Acceptance criteria
 
@@ -31,14 +30,18 @@ remain visible. Data colours stay confined to the swatch.
 **Then** status, recovery controls and permitted add actions remain reachable
 without changing group order or filter behaviour.
 
-### S3: Shared lists retain their states
-
-**Given** a user viewing the lists available to their role
-**When** they expand a section or use an available family edit action
-**Then** counts, names, form errors, conflicts and outcomes fit the converted
-layout, and a read-only view gains no editing affordance.
-
 ## Open questions
 
 - [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions) — only
   (a) moves the list and card layouts.
+
+## Decisions
+
+- **D1** (owner, 2026-12-16, EPC-031 sizing): move S3 verbatim to
+  [STY-237](STY-237-editor-shared-lists.md). Keep the shared grid,
+  roadmap swatch, refresh, error and status treatments here for reuse
+  by later screens, including STY-235–STY-237.
+- **D2** (agent, 2026-12-16, sizing review): move the shared assigned-roadmap
+  links (`RoadmapLinkList`) here alongside `RoadmapsErrorState`. Check long
+  titles, expanding and collapsing the links, and retry feedback in Account
+  and Members so neither screen has to migrate the other's shared controls.

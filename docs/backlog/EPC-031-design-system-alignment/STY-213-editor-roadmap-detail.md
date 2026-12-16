@@ -1,4 +1,4 @@
-# STY-213: Read a roadmap in the editor with CSS Modules
+# STY-213: Navigate roadmap details and see assigned leads on CSS Modules
 
 - **Status**: Needs grilling — requires a proceed decision in STY-206
 - **Type**: Refactor
@@ -6,13 +6,13 @@
 - **Epic**: [EPC-031-design-system-alignment](README.md)
 - **Depends on**: STY-212 (hard)
 - **Binding ADRs**: ADR-005, ADR-008, ADR-010
-- **Suggested model**: Sonnet — shared presentation across read-only and editable views
+- **Suggested model**: Opus — sticky destinations and assignment actions vary by role
 
 ## Summary
 
-Move the roadmap header, details, placement navigation, item cards and compact
-rows to native CSS. Viewers and Product Leads can still identify a roadmap's
-state and read the same items without losing their place.
+Move the roadmap header, placement navigation, product details and assigned
+leads panel to native CSS. Viewers and Product Leads can still identify a
+roadmap's state and reach the right section without losing their place.
 
 ## Acceptance criteria
 
@@ -22,13 +22,6 @@ state and read the same items without losing their place.
 **When** the user jumps to a section from the sticky strip or narrow-screen menu
 **Then** the heading and keyboard focus are in view and the header's available
 actions match the user's role.
-
-### S2: Switching views preserves information
-
-**Given** item cards with long titles, tags, nested details and English fallback text
-**When** a user switches between cards and compact rows and opens an item
-**Then** the selected view is apparent, order and language marking are unchanged
-and text wraps without hiding tags or actions.
 
 ### S3: Reading does not depend on editing styles
 
@@ -41,3 +34,10 @@ and expose only existing actions, including assignment actions for authorised us
 
 - [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions) — only
   (a) moves roadmap detail.
+
+## Decisions
+
+- **D1** (owner, 2026-12-16, EPC-031 sizing): move S2 verbatim to
+  [STY-238](STY-238-editor-item-views.md). Keep the sticky strip and jump
+  targets here. STY-238 owns the view switch inside the strip and checks
+  both item layouts against those targets.

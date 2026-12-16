@@ -4,7 +4,7 @@
 - **Type**: Refactor
 - **Area**: Features/UI
 - **Epic**: [EPC-031-design-system-alignment](README.md)
-- **Depends on**: STY-213 (hard)
+- **Depends on**: STY-238 (hard)
 - **Binding ADRs**: ADR-005, ADR-008, ADR-010
 - **Suggested model**: Opus — validation, nested fields and scrolling share focus rules
 
@@ -41,3 +41,9 @@ section and the same pending or saved state results as before.
 
 - [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions) — only
   (a) moves authoring forms.
+
+## Decisions
+
+- **D1** (owner, 2026-12-16, EPC-031 sizing): wait for both item views
+  in STY-238, split from STY-213, so quick add and focus return can be
+  checked in their converted sections.

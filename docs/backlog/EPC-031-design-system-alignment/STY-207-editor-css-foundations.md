@@ -4,9 +4,9 @@
 - **Type**: Refactor
 - **Area**: Features/UI + Infrastructure
 - **Epic**: [EPC-031-design-system-alignment](README.md)
-- **Depends on**: STY-206 (hard)
+- **Depends on**: STY-232 (hard)
 - **Binding ADRs**: ADR-005, ADR-010
-- **Suggested model**: Opus — first mixed cascade and replacement design checks
+- **Suggested model**: Opus — first mixed cascade and button state precedence
 
 ## Summary
 
@@ -32,15 +32,6 @@ cascade precedence, styles reach portals and no wrong-theme flash appears
 width and both disabled and focusable-but-unavailable variants retain their behaviour
 **And** callers use the same props, without knowing the module's class names.
 
-### S3: Off-token styling fails in the new path
-
-**Given** a direct primitive, literal design value, ad hoc focus style or caller
-restyling a shared control
-**When** the editor runs its design checks
-**Then** they reject the violation in module CSS as well as existing code
-**And** legitimate layout, semantic values and the roadmap data-colour exception
-pass. Cover repository-owned rules and their wiring with positive and negative cases.
-
 ### S4: The first module cannot open an unchecked styling path
 
 **Given** the current single-stylesheet test and STY-206's check inventory
@@ -57,3 +48,10 @@ If equivalent enforcement is missing, stop before converting more components.
 
 - [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions) — only
   (a) authorises the mixed styling period.
+
+## Decisions
+
+- **D1** (owner, 2026-12-16, EPC-031 sizing): move S3 verbatim and proof
+  of S4's rules to [STY-232](STY-232-editor-style-checks.md). Replace the
+  single-file assertion only here, with the first button module, and prove
+  that the checks cover production styles and callers before proceeding.

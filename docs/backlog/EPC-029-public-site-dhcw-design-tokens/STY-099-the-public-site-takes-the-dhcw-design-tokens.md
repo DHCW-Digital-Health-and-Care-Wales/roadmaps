@@ -105,3 +105,7 @@ including both editor themes and unchanged public Lighthouse budgets
 - **D13** (agent, 2026-12-16, review): if an approved choice changes a
   binding rule such as ADR-010's compact type scale, update the affected
   ADR in the S4 adoption PR so later migrations follow the approved design.
+- **D14** (owner, 2026-12-16, EPC-031 sizing): after both approvals,
+  STY-230 measures the approved site and proves D10's module checks on
+  fixtures. STY-202 still applies them to the first converted surface.
+  Neither step moves the Tailwind checks or approvals out of this story.

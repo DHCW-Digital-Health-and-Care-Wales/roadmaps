@@ -62,4 +62,4 @@ affected Playwright E2E specs pass
 ## Out of scope
 
 - Replacing `SplitButton` or changing `STY-217`'s `ButtonGroup` seam styling.
-- Editor-wide CSS Modules migration (`EPC-031` `STY-206`–`STY-216`).
+- Editor-wide CSS Modules migration ([EPC-031 sequencing](../EPC-031-design-system-alignment/README.md#sequencing)).

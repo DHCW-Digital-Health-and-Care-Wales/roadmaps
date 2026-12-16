@@ -49,8 +49,8 @@ alone does not justify losing a check or taking over Base UI behaviour.
 
 - **Q1**: Is the benefit worth moving staff screens? A simple public link may
   need less CSS while an editor menu needs more state handling.
-  - (a) Proceed if S2 is met (recommended). Start with a button and its checks,
-    then migrate each surface through STY-216.
+  - (a) Proceed if S2 is met (recommended). Prove the checks in STY-232
+    before converting buttons in STY-207, then migrate through STY-216.
   - (b) Defer. Name the missing evidence or remediation and reassess before
     any editor styling change.
   - (c) Keep the editor on Tailwind with the new tokens. Close the remaining
@@ -62,3 +62,6 @@ alone does not justify losing a check or taking over Base UI behaviour.
   S1 compares both maintenance exercises before and after public Tailwind
   removal, including custom check upkeep and any justified resource increases.
   The public migration supplies evidence, not approval to migrate the editor.
+- **D2** (owner, 2026-12-16, EPC-031 sizing): S1 uses the STY-230 baseline
+  confirmed in STY-202. S2's proceed requirement covers STY-232–STY-239
+  as well as STY-207–STY-216, including preparation and removal checks.

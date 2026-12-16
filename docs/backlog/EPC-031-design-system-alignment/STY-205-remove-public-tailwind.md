@@ -49,3 +49,6 @@ including any costs shifted to custom CSS rules, for STY-206.
   exercises: responsive filter disclosure spacing and product card layout
   for long Welsh names. Report each separately, including the cost of
   maintaining custom checks. Keep both experiments out of the shipped site.
+- **D3** (owner, 2026-12-16, EPC-031 sizing): for S2 and S3 use the
+  pre-conversion baseline and exercises captured in STY-230 and confirmed
+  by STY-202, not the partially converted frame.

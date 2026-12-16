@@ -1,27 +1,27 @@
 # STY-202: Style the public site's shared frame with CSS Modules
 
-- **Status**: Proposed — start the staged public migration after STY-099
+- **Status**: Proposed — migrate the first public surface after STY-230
 - **Type**: Refactor
 - **Area**: Features/UI
 - **Epic**: [EPC-031-design-system-alignment](README.md)
-- **Depends on**: STY-099 (hard)
+- **Depends on**: STY-230 (hard)
 - **Binding ADRs**: ADR-008, ADR-010, ADR-016, ADR-022
 - **Suggested model**: Opus — establishes the public styling boundary during coexistence
 
 ## Summary
 
 Readers keep the design agreed in STY-099. Move the shared frame, navigation,
-information and not-found views to CSS Modules first. Record what it costs
-to load and maintain the site before converting the roadmap pages.
+information and not-found views to CSS Modules first. Compare them with
+the approved site measured in STY-230.
 
 ## Scope
 
-Extend STY-099's public palette and focus checks to CSS Modules in S3.
-Keep the checks on remaining utilities and the resolved-colour contrast tests.
+Apply STY-230's palette and focus checks to the first production modules
+in S3. Keep the utility checks and resolved-colour contrast tests.
 
-Move the shared filter disclosure with the frame, not separately in discovery
-and reading. Document D8 in the public site's README alongside the first
-modules so contributors outside this epic can follow it once STY-202 lands.
+Move the shared filter disclosure and family label with the frame, not
+separately in discovery and reading. Document D8 in the public site's README
+alongside the first modules so contributors can follow it once STY-202 lands.
 
 ## Acceptance criteria
 
@@ -79,3 +79,7 @@ the landing page and an individual roadmap.
   in their current system until their owning surface moves.
 - **D9** (owner, 2026-12-16, [STY-099 D10](../EPC-029-public-site-dhcw-design-tokens/STY-099-the-public-site-takes-the-dhcw-design-tokens.md#decisions)):
   S3 extends existing Tailwind safeguards rather than introducing them here.
+- **D10** (owner, 2026-12-16, EPC-031 sizing): [STY-230](STY-230-public-baseline-and-checks.md)
+  captures S1's baseline, runs both D4/D6 exercises and proves D5/D7 on
+  fixtures. Cite that evidence and confirm its inputs and token parity here.
+  S3 and D8 start with the frame. Move the family label once for both branches.

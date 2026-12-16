@@ -6,7 +6,7 @@
 - **Epic**: [EPC-031-design-system-alignment](README.md)
 - **Depends on**: STY-231 (hard)
 - **Binding ADRs**: ADR-008, ADR-010, ADR-016, ADR-022
-- **Suggested model**: Sonnet — two presentations share content and filtering
+- **Suggested model**: Sonnet — compare item order and reflow across two layouts
 
 ## Summary
 

@@ -149,7 +149,7 @@ pixel baselines. Publish paired screenshots for visible changes.
 | STY-210 | [Use shared page controls and notices](STY-210-editor-shell.md)                                                    | Features/UI                  | STY-234                                     |       |
 | STY-211 | [Sign in and recover a session](STY-211-editor-access.md)                                                          | Features/UI                  | STY-210                                     |       |
 | STY-212 | [Find roadmaps in the editor](STY-212-editor-lists.md)                                                             | Features/UI                  | STY-210                                     |       |
-| STY-235 | [Accept invitations and use Account](STY-235-editor-account-and-invitations.md)                                    | Features/UI                  | STY-211                                     |       |
+| STY-235 | [Accept invitations and use Account](STY-235-editor-account-and-invitations.md)                                    | Features/UI                  | STY-211, STY-212                            |       |
 | STY-236 | [Manage members, invitations and assignments](STY-236-editor-members.md)                                           | Features/UI                  | STY-211, STY-212                            |       |
 | STY-237 | [Manage families and read shared lists](STY-237-editor-shared-lists.md)                                            | Features/UI                  | STY-212                                     |       |
 | STY-213 | [Navigate roadmap details and see assigned leads](STY-213-editor-roadmap-detail.md)                                | Features/UI                  | STY-212                                     |       |
@@ -177,8 +177,7 @@ flowchart TB
   STY-207 --> STY-208 & STY-209 & STY-233
   STY-208 & STY-209 & STY-233 --> STY-234 --> STY-210
   STY-210 --> STY-211 & STY-212
-  STY-211 --> STY-235
-  STY-211 & STY-212 --> STY-236
+  STY-211 & STY-212 --> STY-235 & STY-236
   STY-212 --> STY-237 & STY-213
   STY-213 --> STY-238 --> STY-214 & STY-215
   STY-214 & STY-215 & STY-235 & STY-236 & STY-237 --> STY-239 --> STY-216

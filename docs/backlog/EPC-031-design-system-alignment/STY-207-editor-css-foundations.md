@@ -1,4 +1,4 @@
-# STY-207: Protect editor styles and move buttons to CSS Modules
+# STY-207: Admit the editor's first CSS Module and migrate buttons
 
 - **Status**: Needs grilling — requires a proceed decision in STY-206
 - **Type**: Refactor

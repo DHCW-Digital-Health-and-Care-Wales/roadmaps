@@ -40,4 +40,8 @@ without changing group order or filter behaviour.
 - **D1** (owner, 2026-12-16, EPC-031 sizing): move S3 verbatim to
   [STY-237](STY-237-editor-shared-lists.md). Keep the shared grid,
   roadmap swatch, refresh, error and status treatments here for reuse
-  by later screens, including STY-236 and STY-237.
+  by later screens, including STY-235–STY-237.
+- **D2** (agent, 2026-12-16, sizing review): move the shared assigned-roadmap
+  links (`RoadmapLinkList`) here alongside `RoadmapsErrorState`. Check long
+  titles, expanding and collapsing the links, and retry feedback in Account
+  and Members so neither screen has to migrate the other's shared controls.

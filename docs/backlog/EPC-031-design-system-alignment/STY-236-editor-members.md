@@ -35,5 +35,5 @@ where already permitted, including on a narrow display.
   share S3 verbatim with STY-235. Cover the directory, sending and managing
   invitations, role changes and assignments here, not Account or acceptance.
 - **D2** (agent, 2026-12-16): reuse STY-211's connection controls and
-  STY-212's shared refresh, error and status treatments rather than moving
-  them again for Members.
+  STY-212's assigned-roadmap links, refresh, error and status treatments
+  rather than moving them again for Members.

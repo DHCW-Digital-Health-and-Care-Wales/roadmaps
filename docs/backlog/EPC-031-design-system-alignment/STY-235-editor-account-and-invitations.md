@@ -4,7 +4,7 @@
 - **Type**: Refactor
 - **Area**: Features/UI
 - **Epic**: [EPC-031-design-system-alignment](README.md)
-- **Depends on**: STY-211 (hard)
+- **Depends on**: STY-211, STY-212 (hard)
 - **Binding ADRs**: ADR-005, ADR-008, ADR-010
 - **Suggested model**: Sonnet — invitation recovery and Account share sign-in controls
 
@@ -35,3 +35,5 @@ where already permitted, including on a narrow display.
   share S3 verbatim with STY-236. Cover the recipient's invitation states,
   including those shown at sign-in, and Account here using STY-211's controls.
   The directory and invitation management belong to STY-236.
+- **D2** (agent, 2026-12-16, sizing review): wait for STY-212's assigned-roadmap
+  links and error state. Account and Members can then move in either order.

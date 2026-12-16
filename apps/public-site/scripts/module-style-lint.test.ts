@@ -18,8 +18,9 @@ it("allows public roles, inherited icon colour and responsive layout", async () 
         color: var(--color-heading);
         background: var(--color-surface);
         border: 1px solid var(--color-border);
+        box-shadow: 0 2px 0 var(--color-border), 0 0 2px var(--color-heading);
         padding: var(--spacing-card);
-        &:hover { color: var(--color-action); }
+        &:hover { color: var(--color-action); border-color: transparent; }
         & svg { fill: none; stroke: currentColor; }
         @media (width >= 40rem) { padding: var(--spacing-rhythm); }
       }
@@ -39,6 +40,10 @@ it.each([
 
 it.each([
   [".card { color: CanvasText }", "value-type-custom-property-required-list"],
+  [
+    ".card { box-shadow: 0 2px 0 var(--color-border), 0 0 2px CanvasText }",
+    "value-type-custom-property-required-list",
+  ],
   [".card { color: #1b365d }", "color-no-hex"],
   [".card { border: 1px solid var(--color-border, navy) }", "color-named"],
   [".card { background: rgb(0 0 0 / 60%) }", "function-disallowed-list"],
@@ -48,6 +53,7 @@ it.each([
   ],
   [".card { --color-focus: var(--color-surface) }", "property-disallowed-list"],
   [".card { opacity: .5 }", "property-disallowed-list"],
+  [".card { filter: opacity(.5) }", "function-disallowed-list"],
   [".card { outline: none }", "property-disallowed-list"],
   [".card { box-shadow: none !important }", "declaration-no-important"],
   [".card { @apply focus:ring-0 }", "at-rule-disallowed-list"],

@@ -3,7 +3,7 @@ import tseslint from "typescript-eslint"
 import { expect, it } from "vitest"
 import { designTokenRules } from "./design-token-lint.ts"
 
-it("rejects palette and focus bypasses, including class lists and inline styles", async () => {
+it("allows semantic hover styles but rejects palette and focus bypasses, including important utilities", async () => {
   const eslint = new ESLint({
     overrideConfigFile: true,
     overrideConfig: [
@@ -28,10 +28,11 @@ it("rejects palette and focus bypasses, including class lists and inline styles"
      const category = <div className="bg-(--app-category-health)" />
      const hover = <a className="hover:bg-surface!" />
      const shadow = <button className="!shadow-none" />
-     const approved = <button className="bg-primary text-inverse hover:bg-primary-hover" />`,
+     const approved = <button className="bg-primary text-inverse hover:bg-primary-hover" />
+     const translucent = <button className="filter-[opacity(.5)]" />`,
     { filePath: "src/components/product-card.tsx" },
   )
   expect(result?.messages.map(({ line }) => line)).toEqual([
-    1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 15, 16,
+    1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 15, 16, 18,
   ])
 })

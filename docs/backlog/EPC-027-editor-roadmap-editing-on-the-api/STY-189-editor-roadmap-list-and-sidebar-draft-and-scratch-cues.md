@@ -5,7 +5,7 @@
 - **Type**: Feature
 - **Area**: Features/UI + i18n (en + cy) + E2E + Docs
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: STY-183 (hard), STY-184 (hard), STY-187 (hard),
+- **Depends on**: STY-183 (hard), STY-184 (hard), STY-187 (hard), STY-217 (preferred),
   `draft-and-scratch-navigation-cues-ux-analysis` (UX prototype prerequisite)
 - **Binding ADRs**: ADR-008, ADR-010, ADR-015 §Editing, §Publication; ADR-019 §What
   members and assigned leads may do

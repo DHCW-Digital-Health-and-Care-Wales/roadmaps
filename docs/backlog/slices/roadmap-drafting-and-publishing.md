@@ -6,15 +6,16 @@
   snapshot list or any single snapshot read-only, and choose the latest or an earlier
   snapshot to become the published version shown on the public site (with clear
   draft-vs-published and scratch cues for leads, Admins and Viewers across the editor).
-- **Status**: Active — path, MVP skeleton (8 stories after `STY-186` split into
-  `STY-186` + `STY-198` on 2026-12-16), 3 UX prototype passes, deferred placeholders and
-  epic-order bypasses accepted (owner, 2026-12-12/13, grilling R1–R3); `STY-183`–`STY-186`
-  and `STY-198` are `Proposed`, UX Prototype 1
+- **Status**: Active — path, MVP skeleton (9 stories after `STY-186` split into
+  `STY-186` + `STY-198` and `STY-187` split into `STY-187` + `STY-217` on 2026-12-16), 3
+  UX prototype passes, deferred placeholders and epic-order bypasses accepted (owner,
+  2026-12-12/13, grilling R1–R3); `STY-183`–`STY-187`, `STY-198` and `STY-217` are
+  `Proposed`, UX Prototype 1
   ([`scratch-and-draft-save-ux-analysis`](../../analysis/scratch-and-draft-save-ux-analysis.md))
   is settled (`STY-186` D4, `STY-187` D4) and
   [UX Prototype 2](../../analysis/snapshots-and-publication-ux-analysis.md#settled-design)
   is settled (`STY-188` D5–D7). [UX Prototype 3](../../analysis/draft-and-scratch-navigation-cues-ux-analysis.md#settled-design)
-  is settled (`STY-189` D3–D7). Story grilling for `STY-187`–`STY-189` remains
+  is settled (`STY-189` D3–D7). Story grilling for `STY-188`–`STY-189` remains
 - **Spans**:
   [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
   [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)
@@ -71,7 +72,7 @@ Land the three `EPC-026` backend stories first (`STY-183`–`STY-185`, keeping
 `ux-prototypes` passes sharing one sample world
 ([`roadmap-drafting-and-publishing-ux-sample-world.md`](../../analysis/roadmap-drafting-and-publishing-ux-sample-world.md))
 as prerequisites for
-the `EPC-027` UI stories (`STY-186`, `STY-198`, `STY-187`–`STY-189`). Google Sheets mode stays unaffected
+the `EPC-027` UI stories (`STY-186`, `STY-198`, `STY-187`, `STY-217`, `STY-188`–`STY-189`). Google Sheets mode stays unaffected
 throughout. Update [GLOSSARY.md](../../GLOSSARY.md) inline as each UX prototype and story
 settles (marking unshipped behaviour `_(planned)_` or `_(API only)_` until delivered;
 owner, 2026-12-12, R2 #6a).
@@ -82,7 +83,7 @@ owner, 2026-12-12, R2 #6a).
   discard scratch, `STY-181` mid-edit access-loss recovery, Save to shared draft (optional
   note, "Mark as updated today", co-lead conflict framing, secondary "Save and publish")
   and the quiet draft-vs-published status cue on the detail header. Prerequisite for
-  `STY-186` and `STY-187`. _(Settled 2026-12-14 in `STY-186` D4 / `STY-187` D4: `1A` +
+  `STY-186`, `STY-198`, `STY-187` and `STY-217`. _(Settled 2026-12-14 in `STY-186` D4 / `STY-187` D4: `1A` +
   `1A3`, `2A` + `2B` split button jumping to `2A2` + `2C2` post-save `Publish now…` +
   `2B3` conflict warning, `3A`; UI speaks "private edits", keeping "scratch" internal.)_
 - **UX Prototype 2 ([Snapshots and publication](../../analysis/snapshots-and-publication-ux-analysis.md))**:
@@ -116,9 +117,10 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 | 3    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-185](../EPC-026-roadmaps-lists-and-versioned-api/STY-185-snapshot-pinned-publishing-and-optional-save-notes-api.md)                | `POST …/publish` requiring `{ snapshotId, expectedPublishedSnapshotId, note? }`, required `{ note? }` on `POST …/unpublish`, optional `note` on save routes, and adapter wiring               |
 | 4    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-186](../EPC-027-editor-roadmap-editing-on-the-api/STY-186-editor-live-server-scratch-sync-hydration-and-discard.md)                | API-mode scratch port/adapter, hydration on open, single-writer auto background sync/Save, stale-tab conflict, discard & `403` recovery                                                       |
 | 5    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-198](../EPC-027-editor-roadmap-editing-on-the-api/STY-198-unsynced-leave-warnings-and-cross-screen-private-edits-alignment.md)     | Unsynced-only leave/sign-out warnings (`beforeunload`, `DisconnectQuestion`), cross-screen `Account`/`Invitation`/`AuthNotice`/`Members` copy alignment & Admin self-unassign fix             |
-| 6    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-187](../EPC-027-editor-roadmap-editing-on-the-api/STY-187-editor-save-to-shared-draft-and-draft-status-cue.md)                     | Decoupled Save to shared draft (`republishIfPublished: false`), optional note, secondary Save-and-publish, conflict review & detail draft cue                                                 |
-| 7    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-188](../EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md)  | Snapshot list, read-only single-snapshot view ("View published version"), choosing latest or earlier snapshot to publish/unpublish & full-stack E2E                                           |
-| 8    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-189](../EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md)               | `RoadmapsPage` (`RoadmapCard`) and `RoadmapNavigation` cues and filter for private scratch and unpublished shared drafts across reloads (API mode)                                            |
+| 6    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-187](../EPC-027-editor-roadmap-editing-on-the-api/STY-187-editor-save-to-shared-draft-and-draft-status-cue.md)                     | Decoupled Save to shared draft (`republishIfPublished` omitted; `CHO-111` API cleanup), optional note, conflict review, `2C2` `Publish now…` & standalone publish alignment                   |
+| 7    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-217](../EPC-027-editor-roadmap-editing-on-the-api/STY-217-editor-secondary-save-and-publish-and-draft-status-cue.md)               | Secondary atomic `Save and publish` (`2A2`/`2B1`), reusable `SplitButton`, two-row phone bar & `3A` quiet header draft status cue for all roles                                               |
+| 8    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-188](../EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md)  | Snapshot list, read-only single-snapshot view ("View published version"), choosing latest or earlier snapshot to publish/unpublish & full-stack E2E                                           |
+| 9    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-189](../EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md)               | `RoadmapsPage` (`RoadmapCard`) and `RoadmapNavigation` cues and filter for private scratch and unpublished shared drafts across reloads (API mode)                                            |
 
 ## Bypassed by this slice
 
@@ -172,6 +174,6 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 
 - **Refine the remaining [Pass 3 wording](../../analysis/draft-and-scratch-navigation-cues-ux-analysis.md#decisions-needed)**
   when grilling `STY-189`.
-- **Grill each remaining story separately** (`STY-187`–`STY-189`; `STY-183`–`STY-186` and
-  `STY-198` are `Proposed`) against its `Open questions` (applying `refine-sizing` where a
-  story warrants splitting into smaller PRs).
+- **Grill each remaining story separately** (`STY-188`–`STY-189`; `STY-183`–`STY-187`,
+  `STY-198` and `STY-217` are `Proposed`) against its `Open questions` (applying
+  `refine-sizing` where a story warrants splitting into smaller PRs).

@@ -5,7 +5,7 @@
 - **Type**: Feature
 - **Area**: Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E + Docs
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: STY-184 (hard), STY-185 (hard), STY-187 (hard),
+- **Depends on**: STY-184 (hard), STY-185 (hard), STY-187 (hard), STY-217 (hard),
   [Pass 2 design](../../analysis/snapshots-and-publication-ux-analysis.md#settled-design) (UX prototype settled in D5–D7)
 - **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-010, ADR-015 §History, §Publication;
   ADR-019 §What members and assigned leads may do

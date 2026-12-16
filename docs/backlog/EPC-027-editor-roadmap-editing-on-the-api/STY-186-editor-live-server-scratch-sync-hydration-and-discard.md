@@ -256,6 +256,15 @@ and this story settle)
   let-go), held by a controller unit test covering each let-go reason and stale-list Admin
   self-unassignment asserting no `DELETE` is sent and a late `PUT` answer leaves `version`
   as `null`.
+- **D16** (owner, 2026-12-16, `STY-187` grilling R1 #3a, after consulting Opus): close the
+  `PublishedStateDialog` / `setRoadmapPublished` scratch race in `STY-186` as well —
+  whenever `"Publish roadmap"` sends pending edits (or `"Mark as updated today"` builds a
+  date change via `markedUpdated(NO_CHANGES, today)`), route the write through `STY-186`'s
+  single-writer sync/Save controller rather than letting
+  `ApiRoadmapRepository.setRoadmapPublished` call `#saveChanges → PUT …/scratch` directly
+  and bump `version` out from under the controller into a false `1A3` stale-tab conflict.
+  (`STY-187` D8 subsequently replaces API-mode `"Publish roadmap"` with standalone
+  `POST …/publish` without `"Mark as updated today"`.)
 
 ## Starting point
 

@@ -1,16 +1,10 @@
-import { SearchIcon, XIcon } from "lucide-react"
 import { useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import { SearchField } from "@/components/search-field"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Empty, EmptyContent, EmptyDescription } from "@/components/ui/empty"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@/components/ui/input-group"
 import { Label } from "@/components/ui/label"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import {
@@ -115,39 +109,13 @@ export function AssignedRoadmapsChecklist({
                 {t("members.manage.roadmaps.count", { count: roadmaps.length })}
               </span>
             </div>
-            <InputGroup>
-              <InputGroupAddon align="inline-start">
-                <SearchIcon aria-hidden="true" />
-              </InputGroupAddon>
-              <InputGroupInput
-                ref={filterRef}
-                id={`${id}-filter`}
-                type="search"
-                autoComplete="off"
-                spellCheck={false}
-                value={query}
-                onChange={(event) => {
-                  setQuery(event.target.value)
-                }}
-                onKeyDown={(event) => {
-                  // With text, Escape empties the filter; in an empty one it closes the panel.
-                  if (event.key !== "Escape" || query === "") return
-                  event.preventDefault()
-                  event.stopPropagation()
-                  clear()
-                }}
-              />
-              {query !== "" && (
-                <InputGroupAddon align="inline-end">
-                  <InputGroupButton onClick={clear}>
-                    <XIcon aria-hidden="true" />
-                    <span className="sr-only">
-                      {t("members.manage.roadmaps.clearFilter")}
-                    </span>
-                  </InputGroupButton>
-                </InputGroupAddon>
-              )}
-            </InputGroup>
+            <SearchField
+              ref={filterRef}
+              id={`${id}-filter`}
+              value={query}
+              onValueChange={setQuery}
+              clearLabel={t("members.manage.roadmaps.clearFilter")}
+            />
           </div>
           <p role="status" className="text-body-xs text-muted-foreground">
             {key !== "" &&

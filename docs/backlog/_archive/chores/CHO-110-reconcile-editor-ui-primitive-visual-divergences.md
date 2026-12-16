@@ -53,18 +53,6 @@ Fresh scan method: inspect every `cva(...)` block and custom style prop in `apps
 - [x] **Then** before/after screenshots for every visibly changed screen are captured and attached to the PR per `.agents/skills/implement-story/references/screenshots.md`
 - [x] **And** WCAG 2.2 AA contrast, DHCW focus indicators and the full editor gate (`typecheck`, `lint`, `test`, `build`, `test:e2e`, `test:e2e:api`, plus `knip`, `format:check` and `test:docs`) pass.
 
-## Open questions
-
-Resolved in `## Decisions` (D2–D9) during S1 grilling.
-
-- **Q1 (`Button` responsive axes & `icon-menu` / `wrap="balance"`):** Keep per-button breakpoints (`sm`/`md`/`lg`) and `phone="compact"`, or unify header/toolbar button collapsing and simplify `wrap` to a boolean?
-- **Q2 (`Empty` surfaces):** Keep `variant="inline"` (solid border, `p-4`) for `assigned-roadmaps-checklist.tsx`, or unify all embedded empty states on dashed `default`?
-- **Q3 (`DropdownMenuItem` density):** Keep `size="comfortable"` only on `Jump to`, or adopt one consistent menu-item density across all dropdown menus?
-- **Q4 (`InputGroup` geometry & button tone):** Keep `compact` vs `default` padding and `tone="muted"` differences between `navigation-search` and `quick-add`, or unify both single-line input groups?
-- **Q5 (`AlertDialog` close button & description spacing):** Fold in [CHO-024](CHO-024-the-session-warning-draws-its-x-as-a-dialog-does.md) (aligning the corner X with `DialogContent`) and unify multi-paragraph spacing in `AlertDialogDescription` without `layout="stack"`?
-- **Q6 (`Label size="sm"`):** Keep `text-body-xs` for nested sub-labels (`tags-field.tsx`), or align with standard form labels?
-- Plus fresh-scan questions **Q7** (`Button variant="subtle"`) and **Q8** (`Checkbox size="sm"` vs `default`).
-
 ## Decisions
 
 - **D1** (owner, 2026-12-15, chat): Create this chore to follow `CHO-108` (`PR #636`); the agent picking it up runs a fresh scan and shows side-by-side visual comparisons directly in the chat thread with questions and recommendations so the owner can decide each divergence before implementation.
@@ -87,7 +75,7 @@ Resolved in `## Decisions` (D2–D9) during S1 grilling.
 ### Departures
 
 - Extracted `apps/editor/src/components/ui/dialog-corner-close.tsx` (`DialogCornerClose`) as an internal shared component used by both `DialogContent` and `AlertDialogContent`, moving corner-X clearance from `AlertDialogHeader` (`pr-8`) to `AlertDialogTitle` (`group-data-closable/alert-dialog-content:pe-10`) so alert-dialog descriptions keep full width as form dialogs do.
-- Added Escape-clears-filter handling (matching `NavigationSearchBox`) and focus return to the filter input when clearing `Filter roadmaps` via either the inline clear button or the empty-state `Clear filter` button in `AssignedRoadmapsChecklist`, updating `members-page-assignments.test.tsx` and `tests/e2e/api/members.spec.ts` to cover both controls.
+- Extracted `apps/editor/src/components/search-field.tsx` (`SearchField`) so `NavigationSearchBox` and `AssignedRoadmapsChecklist` share one search/filter construction (`InputGroup` with leading search icon, inline clear button returning focus, and Escape clearing non-empty text without closing a containing drawer or panel), updating `members-page-assignments.test.tsx` and `tests/e2e/api/members.spec.ts` to cover both clear controls.
 - Updated compact `More` SVG-count assertions in `tests/e2e/roadmap-header.spec.ts` and `tests/e2e/roadmap-controls.spec.ts` from `2` (`… ⌄`) to `1` (`…`) per D2 (Q1c).
 
 ### Scenario evidence

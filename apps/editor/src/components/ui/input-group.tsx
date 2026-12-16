@@ -74,21 +74,12 @@ function InputGroupAddon({
 }
 
 function InputGroupButton({
-  className,
   type = "button",
   variant = "ghost",
   size = "icon-sm",
   ...props
 }: React.ComponentProps<typeof Button>) {
-  return (
-    <Button
-      type={type}
-      variant={variant}
-      size={size}
-      className={className}
-      {...props}
-    />
-  )
+  return <Button type={type} variant={variant} size={size} {...props} />
 }
 
 function InputGroupInput({

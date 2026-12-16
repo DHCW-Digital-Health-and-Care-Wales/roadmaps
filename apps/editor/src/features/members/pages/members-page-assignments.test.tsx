@@ -419,23 +419,51 @@ describe("Manage member's roadmaps (STY-169 S2)", () => {
     )
     expect(await checklistHeading(panel)).toHaveTextContent("(2 selected)")
 
-    // Inline clear button clears the filter and returns focus to the searchbox.
-    await user.click(panel.getByRole("button", { name: "Clear filter" }))
     const filter = panel.getByRole("searchbox", { name: "Filter roadmaps" })
-    expect(filter).toHaveValue("")
-    expect(filter).toHaveFocus()
-
-    // Escape with text clears the filter without closing the Manage panel.
+    await user.clear(filter)
     await user.type(filter, "dental")
     expect(panel.getByText("No roadmaps match “dental”")).toBeVisible()
     expect(panel.getByRole("status")).toHaveTextContent(
       "Showing 0 of 8 roadmaps",
     )
+    const emptyState = panel
+      .getByText("No roadmaps match “dental”")
+      .closest("[data-slot=empty]")
+    expect(emptyState).not.toBeNull()
+    await user.click(
+      within(emptyState as HTMLElement).getByRole("button", {
+        name: "Clear filter",
+      }),
+    )
+    expect(panel.getByRole("checkbox", { name: "NHS Wales App" })).toBeChecked()
+
+    await user.click(saveButton(panel))
+    await main().findByText("Saved Nia Williams's roadmap assignments.")
+    expect(leads.assignLead.mock.calls.map(([each]) => each)).toEqual([
+      many[6],
+      APP,
+    ])
+  })
+
+  it("clears the filter by either button or Escape, keeping the panel open", async () => {
+    const many = Array.from({ length: 7 }, (_, index) =>
+      roadmap(`s${String(index)}`, `Clinical service ${String(index + 1)}`),
+    )
+    const { user } = await renderMembers({ roadmaps: [APP, ...many] })
+    const panel = await openManage(user, "Nia Williams")
+    const filter = panel.getByRole("searchbox", { name: "Filter roadmaps" })
+
+    await user.type(filter, "service 7")
+    await user.click(panel.getByRole("button", { name: "Clear filter" }))
+    expect(filter).toHaveValue("")
+    expect(filter).toHaveFocus()
+
+    await user.type(filter, "dental")
     await user.keyboard("{Escape}")
     expect(filter).toHaveValue("")
+    expect(filter).toHaveFocus()
     expect(screen.getByRole("dialog", { name: "Nia Williams" })).toBeVisible()
 
-    // Empty-state Clear filter also resets the filter and returns focus.
     await user.type(filter, "dental")
     const emptyState = panel
       .getByText("No roadmaps match “dental”")
@@ -446,15 +474,8 @@ describe("Manage member's roadmaps (STY-169 S2)", () => {
         name: "Clear filter",
       }),
     )
+    expect(filter).toHaveValue("")
     expect(filter).toHaveFocus()
-    expect(panel.getByRole("checkbox", { name: "NHS Wales App" })).toBeChecked()
-
-    await user.click(saveButton(panel))
-    await main().findByText("Saved Nia Williams's roadmap assignments.")
-    expect(leads.assignLead.mock.calls.map(([each]) => each)).toEqual([
-      many[6],
-      APP,
-    ])
   })
 
   it("lists seven roadmaps whole, with no filter (D9)", async () => {

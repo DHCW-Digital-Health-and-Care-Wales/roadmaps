@@ -1,15 +1,9 @@
-import { SearchIcon, XIcon } from "lucide-react"
-import { useRef } from "react"
+import { SearchIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import type { NavigationForm } from "@/components/layout/app-shell"
+import { SearchField } from "@/components/search-field"
 import { Button } from "@/components/ui/button"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@/components/ui/input-group"
 
 import { useNavigationSearch } from "./navigation-search-context"
 
@@ -30,7 +24,6 @@ export function NavigationSearchBox({
 }: NavigationSearchBoxProps) {
   const { t } = useTranslation()
   const search = useNavigationSearch()
-  const inputRef = useRef<HTMLInputElement>(null)
   if (search.groups === null) return null
 
   if (form === "rail") {
@@ -50,48 +43,18 @@ export function NavigationSearchBox({
     )
   }
 
-  const clear = () => {
-    search.clear()
-    inputRef.current?.focus()
-  }
   return (
-    <InputGroup className="flex-1">
-      <InputGroupAddon align="inline-start">
-        <SearchIcon aria-hidden="true" />
-      </InputGroupAddon>
-      <InputGroupInput
-        ref={(element) => {
-          inputRef.current = element
-          if (element && search.takeFocusRequest("search")) element.focus()
-        }}
-        type="search"
-        autoComplete="off"
-        spellCheck={false}
-        aria-label={t("roadmaps.navigation.search.label")}
-        placeholder={t("roadmaps.navigation.search.placeholder")}
-        value={search.query}
-        onChange={(event) => {
-          search.type(event.currentTarget.value)
-        }}
-        onKeyDown={(event) => {
-          // With text, Escape empties the search; in an empty one it goes on, closing the
-          // drawer (S10).
-          if (event.key !== "Escape" || search.query === "") return
-          event.preventDefault()
-          event.stopPropagation()
-          clear()
-        }}
-      />
-      {search.query !== "" && (
-        <InputGroupAddon align="inline-end">
-          <InputGroupButton onClick={clear}>
-            <XIcon aria-hidden="true" />
-            <span className="sr-only">
-              {t("roadmaps.navigation.search.clear")}
-            </span>
-          </InputGroupButton>
-        </InputGroupAddon>
-      )}
-    </InputGroup>
+    <SearchField
+      className="flex-1"
+      ref={(element) => {
+        if (element && search.takeFocusRequest("search")) element.focus()
+      }}
+      aria-label={t("roadmaps.navigation.search.label")}
+      placeholder={t("roadmaps.navigation.search.placeholder")}
+      clearLabel={t("roadmaps.navigation.search.clear")}
+      value={search.query}
+      onValueChange={search.type}
+      onClear={search.clear}
+    />
   )
 }

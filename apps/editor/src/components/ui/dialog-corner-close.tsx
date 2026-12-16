@@ -18,21 +18,19 @@ export function DialogCornerClose({
   as: Close,
   label,
   disabled,
-  slot,
+  dataSlot,
 }: {
   as: ComponentType<ClosePrimitiveProps>
   label: string
   disabled?: boolean | undefined
-  slot: string
+  dataSlot: string
 }) {
   return (
     <Close
-      data-slot={slot}
+      data-slot={dataSlot}
       disabled={disabled}
-      // Its 32px square ends 16px from the edge, so its icon ends where the popup's
-      // content does (`p-6`); `top-5.5` centres it on the title's row, and `pe-10` on the
-      // title leaves it room. It sits on the popup, not in the header, so it scrolls with
-      // the popup on a phone and stays put once pinned.
+      // It sits on the popup, not in the header, so it scrolls with the popup on a phone
+      // and stays put once pinned.
       render={
         <Button
           variant="ghost"

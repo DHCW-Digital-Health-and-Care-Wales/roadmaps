@@ -5,11 +5,12 @@
 // 32rem, and never taller than the screen. On a phone it fills the width from the foot of
 // the screen (EPC-011, _The dialogs_). The header and footer are left-aligned, the title
 // is DHCW's `text-heading-m` and the description body text; buttons sit inline in their
-// DOM order, wrapping on a phone. Upstream's corner close button is kept, with one
-// departure: its hidden "Close" is the caller's `closeLabel`, since `components/ui`
-// carries no copy. The title keeps clear of it (`pe-10`). Upstream's footer "Close",
-// backdrop blur and muted footer band are gone. `DialogClose` is the secondary button.
-// `DialogTrigger`, which nothing uses, is left out (knip).
+// DOM order, wrapping on a phone. The corner close button is shared with
+// `AlertDialogContent` via `DialogCornerClose` (CHO-024, CHO-110): its hidden label is
+// the caller's `closeLabel`, since `components/ui` carries no copy, and `DialogTitle`
+// keeps clear of it (`pe-10`). Upstream's footer "Close", backdrop blur and muted footer
+// band are gone. `DialogClose` is the secondary button. `DialogTrigger`, which nothing
+// uses, is left out (knip).
 //
 // A dialog is a header, a body and a footer (EPC-019). On a screen with room for it (the
 // `pinned` variant in globals.css) the header and footer stay put, each set apart by a
@@ -120,7 +121,7 @@ function DialogContent({
         {showCloseButton && (
           <DialogCornerClose
             as={DialogPrimitive.Close}
-            slot="dialog-close-button"
+            dataSlot="dialog-close-button"
             label={closeLabel}
             disabled={closeDisabled}
           />

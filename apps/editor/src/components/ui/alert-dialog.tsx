@@ -8,9 +8,10 @@
 // prop, `AlertDialogMedia`, backdrop blur and muted footer band are gone. `AlertDialogCancel`
 // is the secondary button (upstream's `outline` variant no longer exists). An optional
 // `closeLabel` on `AlertDialogContent` adds the corner close button shared with
-// `DialogContent` (`DialogCornerClose`, CHO-024, CHO-110, without carrying copy in
-// `components/ui`) and marks `data-closable` so `AlertDialogTitle` clears it (`pe-10`).
-// `AlertDialogDescription` spaces direct block children automatically (`mb-2`, CHO-110).
+// `DialogContent` (`DialogCornerClose`, CHO-024, CHO-110) without carrying copy in
+// `components/ui`, and marks `data-closable` so `AlertDialogTitle` clears it (`pe-10`).
+// `AlertDialogDescription` spaces direct `<p>` and `<div>` children automatically
+// (`mb-2`, CHO-110); callers with block children pass `render={<div />}`.
 // `AlertDialogTrigger` and `AlertDialogAction`, which nothing uses, are left out (knip).
 import * as React from "react"
 import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog"
@@ -70,7 +71,7 @@ function AlertDialogContent({
         {closeLabel && (
           <DialogCornerClose
             as={AlertDialogPrimitive.Close}
-            slot="alert-dialog-close-button"
+            dataSlot="alert-dialog-close-button"
             label={closeLabel}
           />
         )}

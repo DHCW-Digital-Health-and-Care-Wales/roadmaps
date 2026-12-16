@@ -25,8 +25,8 @@ import type { MemberProblem } from "../use-member-write"
 interface QuestionProps {
   title: ReactNode
   description: ReactNode
-  /** Render the description as a `<div>` when it holds multiple `<p>` blocks. */
-  multiParagraph?: boolean
+  /** Render the description as a `<div>` when it holds block children (`<p>`, `<div>`). */
+  blockDescription?: boolean
   /** The destructive action's label. */
   confirm?: string
   busy?: boolean
@@ -43,7 +43,7 @@ interface QuestionProps {
 function Question({
   title,
   description,
-  multiParagraph = false,
+  blockDescription = false,
   confirm,
   busy = false,
   problem,
@@ -66,7 +66,9 @@ function Question({
       <AlertDialogContent initialFocus={cancelRef} finalFocus={finalFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle className="wrap-anywhere">{title}</AlertDialogTitle>
-          <AlertDialogDescription render={multiParagraph ? <div /> : undefined}>
+          <AlertDialogDescription
+            render={blockDescription ? <div /> : undefined}
+          >
             {description}
           </AlertDialogDescription>
         </AlertDialogHeader>
@@ -140,7 +142,7 @@ export function RemoveMemberQuestion({
           components={components}
         />
       }
-      multiParagraph
+      blockDescription
       description={
         <>
           <p>

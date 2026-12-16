@@ -37,7 +37,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "catalog:",
-    "@babel/core": "^8.1.5",
+    "@babel/core": "^7.29.17",
     "@playwright/test": "catalog:",
     "@roadmaps/design-tokens": "workspace:*",
     "@rolldown/plugin-babel": "^0.3.2",

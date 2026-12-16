@@ -37,8 +37,13 @@ updates:
           - dhcw-design-system
     # typescript-eslint 8.x does not support TypeScript 7 yet (PR #290).
     # Remove this ignore once a typescript-eslint release supports TS 7 (CHO-052).
+    # babel-plugin-react-compiler 1.x still depends on @babel/types ^7.26.0, whose
+    # SourceLocation clashes with @babel/core 8's @babel/types 8 in the compiler
+    # coverage test (PR #657). Remove once babel-plugin-react-compiler supports Babel 8.
     ignore:
       - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@babel/core"
         update-types: ["version-update:semver-major"]
 
   # The API's uv project; ruff and ty are pinned exactly there, so their bumps come here

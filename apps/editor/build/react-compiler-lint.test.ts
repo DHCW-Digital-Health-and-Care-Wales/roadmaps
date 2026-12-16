@@ -1,6 +1,6 @@
 import { join } from "node:path"
 
-import { ESLint, type Linter } from "eslint"
+import { ESLint } from "eslint"
 import tseslint from "typescript-eslint"
 import { describe, expect, it } from "vitest"
 
@@ -157,16 +157,17 @@ describe("react-compiler/no-hookless-use-function", () => {
 describe("the editor's lint config", () => {
   it("enables both react-compiler rules on non-test src/ files only", async () => {
     const editorEslint = new ESLint({ cwd: EDITOR })
-    const srcConfig = (await editorEslint.calculateConfigForFile(
+    const srcConfig = await editorEslint.calculateConfigForFile(
       "src/lib/use-media-query.ts",
-    )) as Linter.Config
-    const testConfig = (await editorEslint.calculateConfigForFile(
+    )
+    const testConfig = await editorEslint.calculateConfigForFile(
       "src/lib/errors.test.ts",
-    )) as Linter.Config
+    )
 
-    expect(srcConfig.rules?.[MANUAL_MEMO]).toEqual([2])
-    expect(srcConfig.rules?.[HOOKLESS_USE]).toEqual([2])
-    expect(testConfig.rules?.[MANUAL_MEMO]).toBeUndefined()
-    expect(testConfig.rules?.[HOOKLESS_USE]).toBeUndefined()
+    expect(srcConfig?.rules?.[MANUAL_MEMO]).toEqual([2])
+    expect(srcConfig?.rules?.[HOOKLESS_USE]).toEqual([2])
+    expect(testConfig).toBeDefined()
+    expect(testConfig?.rules?.[MANUAL_MEMO]).toBeUndefined()
+    expect(testConfig?.rules?.[HOOKLESS_USE]).toBeUndefined()
   })
 })

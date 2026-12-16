@@ -32,7 +32,7 @@ export interface ReadLimits {
   maxBytes: number
 }
 
-export const API_LIMITS: ReadLimits = {
+const API_LIMITS: ReadLimits = {
   timeoutMs: 15_000,
   maxBytes: 10 * 1024 * 1024,
 }

@@ -35,10 +35,17 @@ updates:
           - "@playwright/test"
           - "@hey-api/openapi-ts"
           - dhcw-design-system
-    # typescript-eslint 8.x does not support TypeScript 7 yet (PR #290).
-    # Remove this ignore once a typescript-eslint release supports TS 7 (CHO-052).
     ignore:
+      # typescript-eslint 8.x does not support TypeScript 7 yet (PR #290).
+      # Remove this ignore once a typescript-eslint release supports TS 7 (CHO-052).
       - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      # Babel 8 alters AssignmentPattern LVal handling, causing
+      # babel-plugin-react-compiler@1.0.0 (built on @babel/types@7) to silently bail out
+      # on ~40 components with destructured default props (CHO-109 D4), and Babel 8's
+      # @babel/types 8 SourceLocation clashes with the compiler coverage test (PR #657).
+      # Remove this ignore once babel-plugin-react-compiler supports Babel 8.
+      - dependency-name: "@babel/core"
         update-types: ["version-update:semver-major"]
 
   # The API's uv project; ruff and ty are pinned exactly there, so their bumps come here

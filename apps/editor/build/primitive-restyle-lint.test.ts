@@ -1,6 +1,6 @@
 import { join } from "node:path"
 
-import { ESLint, type Linter } from "eslint"
+import { ESLint } from "eslint"
 import { describe, expect, it } from "vitest"
 
 import {
@@ -29,12 +29,12 @@ describe("primitive restyle lint rules (CHO-108)", () => {
   })
 
   it("enables only shadcn/no-restyle in the editor lint config, leaving token rules to design-token-lint", async () => {
-    const config = (await new ESLint({
+    const config = await new ESLint({
       cwd: EDITOR_ROOT,
     }).calculateConfigForFile(
       "src/features/roadmaps/components/refresh-button.tsx",
-    )) as Linter.Config
-    const shadcnRules = Object.entries(config.rules ?? {})
+    )
+    const shadcnRules = Object.entries(config?.rules ?? {})
       .filter(([id]) => id.startsWith("shadcn/"))
       .map(([id, entry]) => [id, Array.isArray(entry) ? entry[0] : entry])
 

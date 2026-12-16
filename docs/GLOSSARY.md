@@ -15,8 +15,8 @@ marked _(API only)_ name what the API stores and the editor does not yet use.
 - [Data source](#data-source): Data source, Roadmap repository, Connected spreadsheet,
   Roadmap index, Worksheet, Item ID
 - [Tenancy and history](#tenancy-and-history): Tenant, Membership, Sign-in identity,
-  Admin, Viewer, Assignment, Assigned lead, Scratch, Draft, Change set, Snapshot,
-  Publication, Published versions, Retired
+  Admin, Viewer, Assignment, Assigned lead, Scratch, Your private edits, Draft,
+  Change set, Snapshot, Publication, Published versions, Unpublished draft changes, Retired
 - [Connection](#connection): Connection, Session, Expired session, Renew, Access token
 - [Problems](#problems): Problem kind, Retryable problem, Forbidden
 - [Languages](#languages): Supported language, Catalogue, Endonym
@@ -369,9 +369,13 @@ _Avoid_: Owner, maintainer, public product lead
 
 **Scratch** _(API only)_:
 A person's own unsaved edits to one roadmap, kept privately until they save or discard
-them, or until they expire; never public, never history. _(planned)_ Interface copy says
-"private edits" and "saved privately", never "scratch".
+them, or until they expire; never public, never history.
 _Avoid_: Pending edit (the browser-held edits of the spreadsheet era), draft
+
+**Your private edits** _(planned)_:
+Your changes not yet shared with colleagues, whether held only in this tab or
+saved privately. **Saved privately** means you can return to them after reloading.
+_Avoid_: Scratch, unpublished draft changes
 
 **Draft**:
 A roadmap's saved content, shared with every member of the tenant; each save adds to it,

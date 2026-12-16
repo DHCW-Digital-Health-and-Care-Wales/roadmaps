@@ -6,9 +6,8 @@
   snapshot list or any single snapshot read-only, and choose the latest or an earlier
   snapshot to become the published version shown on the public site (with clear
   draft-vs-published and scratch cues for leads, Admins and Viewers across the editor).
-- **Status**: Active — all three UX passes settled. After splitting `STY-186`,
-  `STY-187` and `STY-188` on 2026-12-16, the first nine of ten stories are `Proposed`.
-  Only `STY-189` needs grilling.
+- **Status**: Active — all three UX passes settled and all eleven stories
+  `Proposed` as of 2026-12-16. Implementation has not started.
 - **Spans**:
   [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
   [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)
@@ -66,7 +65,7 @@ Land the three `EPC-026` backend stories first (`STY-183`–`STY-185`, keeping
 `ux-prototypes` passes sharing one sample world
 ([`roadmap-drafting-and-publishing-ux-sample-world.md`](../../analysis/roadmap-drafting-and-publishing-ux-sample-world.md))
 as prerequisites for
-the `EPC-027` UI stories (`STY-186`, `STY-198`, `STY-187`, `STY-217`, `STY-188`, `STY-218`, `STY-189`). Google Sheets mode stays unaffected
+the `EPC-027` UI stories (`STY-186`, `STY-198`, `STY-187`, `STY-217`, `STY-188`, `STY-218`, `STY-189`, `STY-219`). Google Sheets mode stays unaffected
 throughout. Update [GLOSSARY.md](../../GLOSSARY.md) inline as each UX prototype and story
 settles (marking unshipped behaviour `_(planned)_` or `_(API only)_` until delivered;
 owner, 2026-12-12, R2 #6a).
@@ -97,7 +96,8 @@ owner, 2026-12-12, R2 #6a).
   draft changes** whether someone saves a newer draft or publishes an earlier version.
   Count a roadmap with your private edits or unpublished shared draft changes
   once, even with both (`STY-189` D3–D7). Not published alone stays separate.
-  Prerequisite for `STY-189`.
+  `STY-189` follows both `STY-198` and `STY-218`. `STY-219` then uses the same
+  calculation in navigation; until then the sidebar keeps its tab-only count.
 
 API stories follow
 [EPC-024's](../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) and
@@ -117,7 +117,8 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 | 7    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-217](../EPC-027-editor-roadmap-editing-on-the-api/STY-217-editor-secondary-save-and-publish-and-draft-status-cue.md)               | Secondary atomic `Save and publish` (`2A2`/`2B1`), reusable `SplitButton`, two-row phone bar & `3A` quiet header draft status cue for all roles                                               |
 | 8    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-188](../EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md)  | Filtered snapshot history, shareable read-only versions and View published version                                                                                                            |
 | 9    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-218](../EPC-027-editor-roadmap-editing-on-the-api/STY-218-choose-the-published-roadmap-version.md)                                 | Review and publish the latest or an earlier snapshot, unpublish the roadmap and prove rollback in full-stack E2E                                                                              |
-| 10   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-189](../EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md)               | `RoadmapsPage` (`RoadmapCard`) and `RoadmapNavigation` cues and filter for private scratch and unpublished shared drafts across reloads (API mode)                                            |
+| 10   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-189](../EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md)               | Reconcile local and server state and show private edits and unpublished draft changes on roadmap cards                                                                                        |
+| 11   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-219](../EPC-027-editor-roadmap-editing-on-the-api/STY-219-find-private-edits-and-unpublished-drafts-in-navigation.md)              | Use the same cues, count and filter across the sidebar, folded rail, phone menu and spoken announcements                                                                                      |
 
 ## Bypassed by this slice
 
@@ -166,9 +167,3 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
   - Roadmap retirement and reinstatement:
     [STY-048](../EPC-011-adding-roadmaps-and-items/STY-048-remove-a-roadmap.md) (existing
     live record).
-
-## Points to settle when grilling
-
-- **Refine the remaining [Pass 3 wording](../../analysis/draft-and-scratch-navigation-cues-ux-analysis.md#decisions-needed)**
-  when grilling `STY-189`.
-- Check `STY-189` against its `Open questions` and apply `refine-sizing` if needed.

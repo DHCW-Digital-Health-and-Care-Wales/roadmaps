@@ -1,36 +1,27 @@
-# STY-189: Editor Roadmap list and sidebar cues for private scratch and unpublished shared drafts
+# STY-189: See private edits and unpublished draft changes on roadmap cards
 
-- **Status**: Needs grilling — updates API-mode `RoadmapCard` and `RoadmapNavigation` to
-  show private server scratch and unpublished shared draft status across reloads
+- **Status**: Proposed — agreed 2026-12-16; STY-219 adds the same cues to navigation.
 - **Type**: Feature
-- **Area**: Features/UI + i18n (en + cy) + E2E + Docs
+- **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: STY-183 (hard), STY-184 (hard), STY-187 (hard), STY-217 (preferred),
-  `draft-and-scratch-navigation-cues-ux-analysis` (UX prototype prerequisite)
-- **Binding ADRs**: ADR-008, ADR-010, ADR-015 §Editing, §Publication; ADR-019 §What
-  members and assigned leads may do
-- **Suggested model**: Sonnet — builds on settled `RoadmapCard`, `RoadmapNavigation`,
-  `NavigationSearchProvider` and `GET /roadmaps` fields without new backend routes
+- **Depends on**: STY-198 (hard), STY-218 (hard), [Pass 3 design](../../analysis/draft-and-scratch-navigation-cues-ux-analysis.md#settled-design) (settled)
+- **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015 §Editing, §Publication; ADR-019 §What members and assigned leads may do
+- **Suggested model**: Opus — reconcile local edits, private saves and publication changes across tabs.
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
-Makes the separation between private scratch, unpublished shared drafts and published
-roadmaps visible across `RoadmapsPage` (`RoadmapCard`) and the navigation sidebar
-(`RoadmapNavigation`) in API mode so Product Leads, Tenant Admins and Viewers can spot
-their roadmaps' state across page reloads without opening each one. Distinguishes "Not
-published", "Unpublished draft changes" (shared, visible to all members) and "Your
-private edits" (private to the signed-in editor, only where they hold a scratch), while
-leaving Google Sheets mode completely unchanged.
+In API mode, members can spot which shared drafts differ from the published
+version without opening each roadmap. Editors can also find their own private
+edits after reloading. Both cues can appear on one card. A roadmap with no
+public version still says **Not published**. Google Sheets mode stays unchanged.
 
 ## Scope
 
-API-mode status badges/descriptions on `RoadmapCard`, sidebar indicators, summary count
-and narrowed filter in `RoadmapNavigation` and `NavigationSearchProvider` under
-`apps/editor/src/features/roadmaps/`, cache synchronisation when scratch sync/discard or
-save/publish completes, English and Welsh copy (`en.ts`, `cy.ts`), `docs/GLOSSARY.md`
-updates if terminology shifts during `draft-and-scratch-navigation-cues-ux-analysis`, and
-component plus E2E tests. Google Sheets mode stays unchanged.
+Reconcile the roadmap list with local edits once for cards and, later,
+[navigation](STY-219-find-private-edits-and-unpublished-drafts-in-navigation.md).
+Apply Pass 3 design **1C** to both list views. No new API calls, writes or
+changes to the public site.
 
 ## Acceptance criteria
 
@@ -47,17 +38,6 @@ including Viewers), and the caller's own private scratch (visible to that editor
 never to a Viewer or another person)
 **And** Google Sheets mode keeps its exact existing `RoadmapCard` badges
 
-### S2: `RoadmapNavigation` shows accurate indicators, counts and narrowed filter across reloads, rail and phone drawer
-
-**Given** the same tenant roadmaps in API mode
-**When** viewed in the full sidebar, collapsed rail and phone navigation drawer (including
-with family groups collapsed)
-**Then** `RoadmapNavigation` reflects both server-backed state (caller scratch presence
-and/or unpublished shared drafts, per Q1–Q2) and live in-tab unsynced edits, updates
-immediately when a scratch syncs, discards, saves or publishes, and keeps the narrowed
-filter working cleanly on desktop and phone
-**And** Google Sheets mode keeps its exact existing sidebar dots, count and filter
-
 ### S3: Accessibility, responsive layout, Welsh and glossary states hold
 
 **Given** desktop (1280 px), collapsed rail and phone (375 px) viewports in light/dark
@@ -68,11 +48,19 @@ descriptions announce each state clearly without duplication, zero axe violation
 and any terminology settled in `draft-and-scratch-navigation-cues-ux-analysis` is
 recorded in `docs/GLOSSARY.md`
 
-## Open questions
+### S4: Save and publication change different cues (R1 #9a, R2 #16a)
 
-The [remaining wording questions](../../analysis/draft-and-scratch-navigation-cues-ux-analysis.md#decisions-needed)
-for story grilling concern the count, the accessible names of closed families and
-whether to distinguish tab-only edits from edits saved privately.
+**Given** Carys saves a new shared draft of a published roadmap and makes another edit during Save
+**When** the save succeeds
+**Then** she sees both cues immediately, even before the next private sync; Huw sees only the draft change on refresh
+**And** publishing the latest removes only the shared cue, publishing an earlier version brings it back, and unpublishing replaces it with **Not published**, keeping Carys's private cue throughout.
+
+### S5: A refresh distinguishes a stale copy from new work (R1 #7a, #10a, R2 #17a)
+
+**Given** Tab B loaded Carys's private edits before she saved them to the shared draft in Tab A
+**When** she refreshes the list in Tab B
+**Then** the old synchronised copy no longer qualifies; genuinely unsynchronised edits still do while she can edit
+**And** a failed refresh retains the last confirmed state with the existing error. Losing edit access removes the private cue, not the tab's recovery options.
 
 ## Decisions
 
@@ -135,19 +123,36 @@ whether to distinguish tab-only edits from edits saved privately.
   from `STY-187` D12) ahead of list/sidebar cues so `RoadmapDetailPage` already shows the
   matching `3A` header draft status cue when cards link into it.
 
-## Starting point
-
-- Audited at `666ec8a9` (2026-12-13):
-  - `apps/editor/src/features/roadmaps/components/roadmap-card.tsx:42,109-117` reads
-    `useRoadmapChanges(roadmap.id)` and `!roadmap.published` for its `ChangedTag` and
-    `NotPublishedBadge` and builds `aria-describedby` from its `has` flags.
-  - `apps/editor/src/features/roadmaps/navigation/roadmap-navigation.tsx:83-84,110-115`
-    and `navigation-search-provider.tsx` currently derive `changed` exclusively from
-    `usePendingChanges().changes.keys()`; in API mode this needs to combine in-tab
-    unsynced edits with server-backed `hasScratch` / `hasUnpublishedChanges` from the
-    cached roadmaps query.
-  - Keep `RoadmapCard` header badges compact enough for the "Assigned to you"
-    tag (`STY-196`). Assigned lead names go in the footer (`STY-170`).
+- **D9** (owner, 2026-12-16, R1 #12a, R2 #13a–#14a): split for review after
+  STY-198 and STY-218 (both hard, superseding D8). Keep the calculation and S1
+  here. Move S2 and D3–D7's navigation work to STY-219. S3 applies to each
+  story's surfaces. Until STY-219, navigation keeps its tab-only count and wording.
+- **D10** (owner, 2026-12-16, R1 #3a, #11a): use **Your private edits** before
+  and after sync. Keep sync and recovery on the roadmap. In All and Assigned,
+  keep the title as the one draft link and describe each fact once. Leave page
+  totals, assignment filtering, assignment tags and lead names alone.
+- **D11** (owner, 2026-12-16, R1 #7a, #11a, R2 #17a): use the existing person-
+  and tenant-scoped list, not per-card reads. For an editable roadmap combine
+  STY-183's caller-only `hasScratch` with STY-186's unsynced delta, not every
+  edit held in memory. A fresh list supersedes previously synced presence;
+  STY-186 still owns reconciliation of the edits themselves.
+- **D12** (owner, 2026-12-16, R1 #7a–#8a, R2 #15a): show confirmed private
+  presence even if unreadable. Keep the cue through undo or discard until
+  deletion is confirmed. Loss of edit access overrides presence immediately;
+  leave STY-181/186 recovery and STY-198 warnings intact.
+- **D13** (owner, 2026-12-16, R1 #9a, R2 #16a): reflect confirmed sync and
+  discard in the list. Use the latest confirmed roadmap, including STY-187's
+  `draftStatus.hasUnpublishedChanges`, on Save, Save and publish, Publish now,
+  selected-version publication, Unpublish, conflict refresh and lost-answer
+  recovery. Never infer status from an action or clear edits made during Save.
+- **D14** (owner, 2026-12-16, R1 #9a–#11a): keep cards, draft header and later
+  navigation consistent without a full refetch per operation. Keep the last
+  successful list on refresh failure or session expiry for the same person and
+  tenant; without one, use the existing loading, retry or reconnect path, not
+  an empty result. A successful empty list remains empty.
+- **D15** (owner, 2026-12-16, R1 #11a): keep Families and its confirmation,
+  Account and Members links, assignments and detail/snapshot behaviour unchanged.
+  Never use this combined set for sign-out, invitation or access-change warnings.
 
 ## Out of scope
 

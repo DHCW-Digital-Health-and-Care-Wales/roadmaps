@@ -190,4 +190,4 @@ version"`, `"Snapshots"` and `"Publish latest"` controls inside `STY-217`'s `3A`
 - Side-by-side comparison of snapshots or draft vs published and `change_summaries`
   history drill-down (`STY-192`, `Placeholder`).
 - Discarding the shared draft back to the published version (`STY-193`, `Placeholder`).
-- Roadmap list and sidebar draft/scratch indicators (`STY-189`).
+- Roadmap cards (`STY-189`) and navigation (`STY-219`) for private edits and shared drafts.

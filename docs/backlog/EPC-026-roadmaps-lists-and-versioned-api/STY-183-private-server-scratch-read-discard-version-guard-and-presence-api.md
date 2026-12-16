@@ -32,7 +32,7 @@ OpenAPI and `packages/api-types` regeneration, minimal editor `api-error.ts`
 (`scratch.unreadable`), `ApiRoadmapRepository.#saveScratch` parity shim and
 `createTestRoadmapResponse` updates, and real-PostgreSQL integration, RLS isolation,
 concurrency, cross-tenant sweep and role-by-route matrix tests. No editor live-sync UI
-(`STY-186`, `STY-189`).
+(`STY-186`, `STY-189`, `STY-219`).
 
 ## Acceptance criteria
 
@@ -214,7 +214,7 @@ kept passing
 ## Out of scope
 
 - Editor live-scratch hydration, auto-sync, multi-tab UI and discard controls (`STY-186`).
-- Editor list and sidebar cues consuming caller scratch presence (`STY-189`).
+- Editor cards (`STY-189`) and navigation (`STY-219`) consuming caller scratch presence.
 - Cross-person scratch deletion on access loss (already delivered in `STY-166`).
 - 30-day scratch expiry scheduled CLI job and 23-day warning (`STY-194`, `Placeholder`).
 - Deleting or reaching scratches of a retired roadmap (owner-only RLS and `list_active`

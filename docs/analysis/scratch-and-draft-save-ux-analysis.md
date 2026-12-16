@@ -84,7 +84,7 @@ _Settled 2026-12-14 in `STY-186` D3–D4 and `STY-187` D3–D4 (story grilling c
   slot below `Assigned leads` — quiet green inline line when up to date (`3A1`), blue
   strip when draft changes exist (`3A2`/`3A3`/`3A5`/`3A6`), and `NotPublishedNotice` when
   unpublished (`3A4`). Reserve room for `STY-188` history and `STY-218` publication review.
-  Keep shipped sidebar and card markers until `STY-189`.
+  Keep shipped card markers until `STY-189` and sidebar markers until `STY-219`.
 
 ## Readers and where they are
 
@@ -121,9 +121,10 @@ _Settled 2026-12-14 in `STY-186` D3–D4 and `STY-187` D3–D4 (story grilling c
   and [STY-218](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-218-choose-the-published-roadmap-version.md)).
 - **`RoadmapsPage` (`RoadmapCard`) and `RoadmapNavigation` server-backed cues, counts and
   narrowed filter**: Pass 3 (`draft-and-scratch-navigation-cues-ux-analysis`,
-  [STY-189](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md)).
+  [STY-189](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md)
+  and [STY-219](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-219-find-private-edits-and-unpublished-drafts-in-navigation.md)).
   Pass 1 frames therefore keep the shipped `RoadmapNavigation` sidebar unchanged (all 12
-  active roadmaps across 5 groups). While `STY-187` ships ahead of `STY-189`, the
+  active roadmaps across 5 groups). While `STY-187` ships ahead of `STY-219`, the
   unchanged sidebar says _"1 roadmap has unpublished changes"_ for local private edits
   while the page header says _"Unpublished draft changes"_ for the shared draft — tracked
   in Decision #6.
@@ -308,7 +309,7 @@ D4 (see [Outcome](#outcome)).
 | 3   | **Initial `GET …/scratch` retryable network/5xx failure on open**          | **(a) Hold editing with a retryable foot alert until `GET …/scratch` succeeds, preventing a fresh tab from overwriting an unloaded server scratch (settled `STY-186` D4)** · (b) Allow editing optimistically and rely on `409 scratch.version_conflict` on first `PUT` | `STY-186` S6 → **D4**          |
 | 4   | **Journey 2 — Save to shared draft & secondary "Save and publish" design** | **(a) `2A` + `2B` split button jumping straight to `2A2` Step 2 + `2C2` post-save `Publish now…` + `2B3` conflict warning (settled hybrid `STY-187` D4)** · (b) `2B` Foot-bar split button alone · (c) `2C` Save-first alone                                            | `STY-187` Q1 / S3 → **D4**     |
 | 5   | **Journey 3 — `RoadmapDetailPage` draft-vs-published header cue design**   | **(a) `3A` Unified quiet status slot under `Assigned leads` (settled `STY-187` D4)** · (b) `3B` Inline title badge _(departs from `STY-059`/`STY-065` `NotPublishedNotice`)_ · (c) `3C` Permanent two-version overview bar                                              | `STY-187` Q1 / S4 → **D4**     |
-| 6   | **Interim sidebar wording while `STY-187` ships ahead of `STY-189`**       | **(a) Keep shipped sidebar text (_"1 roadmap has unpublished changes"_) briefly until `STY-189` replaces it in Pass 3 (settled `STY-187` D4)** · (b) Change API-mode `layout.navigation.unpublished` in `STY-187` to _"1 roadmap has unsaved private edits"_            | `STY-187` / `STY-189` → **D4** |
+| 6   | **Interim sidebar wording while `STY-187` ships ahead of `STY-219`**       | **(a) Keep shipped sidebar text (_"1 roadmap has unpublished changes"_) briefly until `STY-219` replaces it in Pass 3** · (b) Change API-mode `layout.navigation.unpublished` in `STY-187` to _"1 roadmap has unsaved private edits"_                                   | `STY-187` D4/D14, `STY-219` D2 |
 
 `STY-186` Q3 (auto-deleting an empty scratch on last undo) and Q4 (immediate serialised
 `PUT` vs debounce) were settled on 2026-12-16 in `STY-186` D5–D6 (with cross-screen
@@ -394,7 +395,7 @@ header status cue split into `STY-217` (`STY-187` D12).
 - **Assigned leads & Members**: `AssignedLeads`, `AssignedLeadsPanel` and `Members` keep
   their settled layouts (`STY-168`, `STY-169`), taking only the scratch-deletion note in
   their unassign/removal copy.
-- **Navigation sidebar and Roadmap list cards**: stay as shipped until Pass 3 (`STY-189`).
+- **Roadmap list cards and navigation sidebar**: stay as shipped until Pass 3 (`STY-189` and `STY-219` respectively).
 - **The public site (`apps/public-site/`)**: separate app; unaffected except that saving to
   the shared draft no longer changes what it serves until a publisher explicitly publishes.
 
@@ -425,7 +426,7 @@ draft?` dialog with inline editable note), `2C2`'s non-dwelling post-save `Publi
   caret jumping straight to `2A2` (`STY-217`).
 - **Journey 3 (`STY-187` D4 & `STY-217` D5)**: Design `3A` (unified quiet status slot
   under `Assigned leads`, reserving Pass 2 `STY-188` headroom, delivered in `STY-217`)
-  while keeping shipped sidebar and card markers briefly until `STY-189` lands in Pass 3.
+  while keeping shipped card markers until `STY-189` and sidebar markers until `STY-219`.
 
 ## Related
 

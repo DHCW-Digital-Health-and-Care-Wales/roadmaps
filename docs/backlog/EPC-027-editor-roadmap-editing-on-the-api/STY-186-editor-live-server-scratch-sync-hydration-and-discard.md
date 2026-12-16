@@ -1,7 +1,7 @@
 # STY-186: Editor live server scratch — hydration, auto-sync, stale-tab recovery and discard
 
-- **Status**: Needs grilling — wires API-mode private server scratch with auto-sync,
-  reload hydration, stale-tab conflict recovery, explicit discard and unsynced-only leave warnings
+- **Status**: Proposed — core RoadmapDetailPage live server scratch sync, hydration,
+  stale-tab recovery and discard; cross-screen warnings split to `STY-198`
 - **Type**: Feature
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
@@ -23,18 +23,22 @@ existing server scratch over the shared draft so work survives closing a laptop 
 switching devices. Every confirmed edit syncs quietly in the background to the server
 scratch (carrying newly typed tag names privately without touching tenant tags), with a
 calm sync indicator, retry on failure, stale second-tab conflict recovery, explicit
-"Discard your private edits", unsynced-only tab-close/sign-out warnings, and mid-edit
-access-loss recovery.
+"Discard your private edits", and mid-edit access-loss recovery. Narrowing leave/sign-out
+warnings and aligning cross-screen notices is split into `STY-198` (over-warning safely in
+the interim); Save/Publish decoupling waits for `STY-187`.
 
 ## Scope
 
-Dedicated API-mode scratch port under `apps/editor/src/domain/` and adapter under
-`apps/editor/src/infrastructure/roadmaps-api/` (leaving Sheets-shared `RoadmapRepository`
-untouched), API-mode scratch hydration and background sync controller under
-`apps/editor/src/features/roadmaps/editing/`, leave/sign-out warning split in
-`PendingChangesProvider`, English and Welsh copy catalogues (`en.ts`, `cy.ts`),
-`docs/GLOSSARY.md` updates settled during prototyping/grilling, and component plus
-full-stack E2E tests. No decoupling of Save from Publish yet (`STY-187`).
+Dedicated API-mode scratch port under `apps/editor/src/domain/` (plus a pure domain
+unsynced-delta helper), adapter under `apps/editor/src/infrastructure/roadmaps-api/` (plus
+structured `query` support on `ApiHttpClient` and retiring `STY-183` D4's Save parity
+shim, leaving Sheets-shared `RoadmapRepository` untouched), external-store scratch
+hydration, single-writer sync/Save controller and `editingHeld` context under
+`apps/editor/src/features/roadmaps/editing/`, `1A`–`1A6` `PinnedFoot`/dialog recovery UI
+and `More → Refresh` scratch check on `RoadmapDetailPage`, English and Welsh copy
+catalogues (`en.ts`, `cy.ts`), `docs/GLOSSARY.md` updates, and unit, component plus
+full-stack E2E tests. Leave/sign-out narrowing and cross-screen notice alignment live in
+`STY-198`; no decoupling of Save from Publish yet (`STY-187`).
 
 ## Acceptance criteria
 
@@ -110,25 +114,6 @@ violations and complete English/Welsh copy, and `docs/GLOSSARY.md` reflects the 
 `Scratch` / `Pending edit` terminology (updated as `scratch-and-draft-save-ux-analysis`
 and this story settle)
 
-## Open questions
-
-- **Q3**: If a user makes an edit and then reverts that field back to the shared draft's
-  value (so zero net edits remain in their scratch), should the editor call
-  `DELETE …/scratch` automatically rather than storing an empty scratch row?
-  - (a) Yes — automatically call `DELETE …/scratch` when the last edit is undone so no
-    empty phantom scratch keeps `hasScratch: true` on the list/sidebar (recommended).
-  - (b) Store an empty scratch row until explicit Discard — simpler sync loop, but shows
-    false "unsaved scratch" indicators for a roadmap with zero changes.
-- **Q4**: Should `PUT …/scratch` fire immediately on each confirmed edit (serialised one
-  request in flight at a time, coalescing edits made while a request is in flight) or wait
-  behind a short debounce (e.g. 500 ms)?
-  - (a) Fire immediately on each confirmed edit, serialised with in-flight coalescing
-    (recommended) — edits in this app are already discrete confirmed actions (Done, Quick
-    add, Move, Reorder, Remove), not keystroke-by-keystroke typing, so immediate
-    serialised sync minimises the window where closing the laptop leaves unsynced edits.
-  - (b) Debounce 500–1000 ms after each confirmed edit — batches rapid Quick adds into
-    fewer `PUT` requests, at a tiny window of unsynced state.
-
 ## Decisions
 
 - **D1** (owner, 2026-12-12, drafting and publishing planning R1 #2a, #3a, #6a; R2 #2a,
@@ -176,33 +161,109 @@ and this story settle)
   (4) **Deferred**: the `1C`-inspired expandable private-edits tray and save-history view
   is captured as a future backlog idea in
   [IDA-001](../../ideas/IDA-001-private-edits-tray-and-save-history.md).
+- **D5** (owner, 2026-12-16, grilling R1 #1a, after consulting Opus): settles Q3 →
+  auto-delete via `DELETE …/scratch?expectedVersion=<V>` when net edits drop to zero, and
+  apply one write-back rule to every reconcile: if hydration or `More → Refresh`
+  reconciliation changes the payload, write it back once (`PUT` if edits remain, `DELETE`
+  if none do) so dropped-edit notices never recur on reload. Clear tracked `version` to
+  `null` _before_ emptying the store on Save success so Save never fires a redundant
+  `DELETE`.
+- **D6** (owner, 2026-12-16, grilling R1 #2a, after consulting Opus): settles Q4 → fire
+  `PUT …/scratch` immediately on each confirmed edit, serialised one request in flight at a
+  time with in-flight coalescing (each `PUT` hands its returned `version` to the next). If
+  Discard is confirmed while a `PUT` is in flight, wait for the `PUT` to settle, then send
+  `DELETE ?expectedVersion=<returned version>`.
+- **D7** (owner, 2026-12-16, grilling R1 #3a, after consulting Opus): resolves tag UUIDs on
+  hydration by amending `STY-183` (D8) so `GET …/scratch` returns
+  `tags: list[RoadmapTagResponse]` inside `scratch` (all active and retired tenant `tags`
+  rows referenced by any UUID in `payload`, read in the same `begin_one_snapshot`
+  transaction and explicitly filtered on `tenant_id` in addition to tenant RLS).
+- **D8** (owner, 2026-12-16, grilling R1 #4a, after consulting Opus): on hydration, drop
+  orphaned `items` entries (and any matching removal/dormant edits) whose item a co-lead
+  deleted while closed, show a calm dismissible foot notice with a generic count (no title
+  is stored in `items`), and write the reconciled payload back once (D5). Reconstruct each
+  edited item's `ItemTarget.item` by overlaying each edited field's scratch base onto the
+  current item, and each `ItemRemoval.item` wholly from `removal.baseline` (keeping
+  hydrated `baseRevision`), held by a serialize → hydrate → re-`PUT` base-preservation
+  regression test.
+- **D9** (owner, 2026-12-16, grilling R1 #5a, after consulting Opus): retire `STY-183` D4's
+  `DELETE`-then-`PUT(null)` parity shim in `STY-186` and make the sync controller the
+  single writer of `version`. Save routes through the controller's queue (resolving
+  `newTags` via `POST /tags` and using the synced version); edits made during Save wait
+  behind it and sync with `expectedVersion: null` after success. Keep one stable
+  case-folded, whitespace-collapsed pending-tag UUIDv7 map per roadmap seeded from hydrated
+  `payload.newTags`, and rely on last-synced-state comparison so a refused/failed Save
+  carrying `lastUpdated: { overwrite: true }` automatically re-syncs cleanly. Keep
+  `republishIfPublished: true`, `Publish`/`Save` labels and `ItemDialog`/`RemovalDialog`
+  copy until `STY-187`.
+- **D10** (owner, 2026-12-16, grilling R1 #6a, after consulting Opus): on network/`5xx`,
+  pause in `1A2` until explicit `Retry` (literal S2). On `401`, hold local edits and
+  auto-resume only when the _same_ person returns `expired → connected` (`person-mismatch`
+  stops the queue via `HeldState.discard` and ignores in-flight responses via
+  `useWriteStamp`; resumed `409` enters `1A3`). Deduplicate `newTags` by lower-cased,
+  whitespace-collapsed English name and treat `400`/`422` as a distinct non-retryable
+  "couldn't save privately" state rather than a looping `Retry`.
+- **D11** (owner, 2026-12-16, grilling R1 #7a, after consulting Opus): track
+  `lastSyncedChanges` in the controller and compute the unsynced delta via a pure,
+  unit-tested domain helper (defining edits undone since last sync cleanly) so `1A2`/`1A3`
+  count only unsynced local edits. On `409 scratch.unreadable` (`1A6`), confirm before
+  unconditional `DELETE …/scratch` by reusing `DiscardDialog` with `1A6`-specific copy.
+- **D12** (owner, 2026-12-16, grilling R1 #8a, after consulting Opus): hold editing via a
+  small React context provided by `RoadmapView` (no prop drilling) during initial
+  `GET …/scratch` load, initial-load failure, `1A3` stale-tab `409` and `1A6` unreadable
+  `409`. Keep an already-open `ItemDialog`/`RoadmapDialog`/`RemovalDialog` open on a
+  background `409` with `Done` held (`aria-disabled`) and the reason shown (keeping
+  close-on-`!canEdit` for `403`). On `More → Refresh`, also check `GET …/scratch`: adopt
+  server scratch if clean and `version` changed, or enter `1A3` if unsynced edits exist.
+- **D13** (owner, 2026-12-16, grilling R1 #10a, after consulting Opus): split S4's
+  leave/sign-out clause (`beforeunload`, `DisconnectQuestion`) and cross-screen
+  warning/notice alignment (`AccountPage`, `InvitationAcceptPage`, `AuthNotice`,
+  `useLeadWrite` Admin fix, `AssignedLeadsPanel`/`Members` copy) into
+  [STY-198](STY-198-unsynced-leave-warnings-and-cross-screen-private-edits-alignment.md)
+  (`Proposed`). Interim cut between `STY-186` and `STY-198` is safe: leave/sign-out/discard
+  notices over-warn on synced edits (cautious direction, zero data loss). Even split,
+  `STY-186` sits near `STY-168`/`STY-169` scale (expect 1–3 compactions).
+- **D14** (owner, 2026-12-16, grilling R1 engineering invariants, after consulting Opus):
+  (1) run scratch sync as an external store per `(tenant, roadmap)` alongside
+  `HeldState`/registry — never drive `PUT`s from a `useEffect` (StrictMode
+  double-invocation would send duplicate `PUT`s / self-`409`); (2) hydrate once per tab
+  (only when store holds no edits and no tracked version; on remount compare versions);
+  (3) keep `GET …/scratch` controller-owned (no window-focus TanStack Query refetch);
+  (4) call `reconcileItems` and `reconcileRoadmap` explicitly after hydration; (5) handle
+  mid-session `canEdit` flips (`false → true` hydrates; `true → false` enters `403`
+  tab-only path; `!canEdit` never calls `GET …/scratch`).
 
 ## Starting point
 
-- Audited at `666ec8a9` (2026-12-13):
+- Audited at `7bb7113e` (2026-12-16):
   - `apps/editor/src/features/roadmaps/editing/pending-changes-store.ts` holds browser
     edits in memory per tenant (`HeldState.pendingChanges.storeFor(tenantSlug)`); Sheets
-    mode relies on this store directly, so API-mode scratch sync should layer over or adapt
-    this store cleanly without altering Sheets mode.
-  - `apps/editor/src/features/roadmaps/editing/pending-changes-provider.tsx` runs
-    `useLeaveWarning` (`beforeunload`) and `DisconnectQuestionContext`
-    (`DisconnectQuestion` in `editing/disconnect-question.tsx:70`) whenever
-    `registry.changedRoadmapCount() > 0`, and `reconcileOnRead` drops edits that the
-    shared draft already holds on query refetch.
-  - `apps/editor/src/infrastructure/roadmaps-api/roadmap-scratch.ts` maps
-    `RoadmapChanges` → `PutRoadmapScratchRequest`, but its `sentEdits` helper (`:50`,
-    asserted by `api-roadmap-repository-publish.test.ts:481`) currently strips edits
-    beneath removals — so it is **not** lossless/invertible as written. Live scratch sync
-    must preserve dormant edits beneath removals (which `roadmap_merge.py` already ignores
-    on Save) and rebind targets and baselines accurately on hydration, covered by a
-    serialize → hydrate → Undo regression test while keeping Save's suppression of removed
-    items' edits intact.
-  - `apps/editor/src/domain/roadmap/roadmap-repository.ts` is shared with Sheets mode;
-    follow `RoadmapAssignmentsRepository` (`STY-180`) by adding a dedicated API-mode
-    scratch port rather than widening `RoadmapRepository`.
+    mode relies on this store directly, so API-mode scratch sync should layer an external
+    per-`(tenant, roadmap)` controller alongside `HeldState` without altering Sheets mode.
+  - `apps/editor/src/infrastructure/roadmaps-api/roadmap-scratch.ts` has three hydration /
+    sync traps: (a) `sentEdits` (`:50`, asserted by
+    `api-roadmap-repository-publish.test.ts:481`) strips edits beneath removals, so live
+    scratch sync must preserve dormant edits beneath removals while Save keeps suppressing
+    them; (b) `itemChange` (`:252-255`) reads `tagIds.base` from `item.tags` (not
+    `FieldChange.base`) and `baseline()` (`:307-328`) rebuilds from `removal.item`, so
+    hydration must rebuild `ItemTarget.item` with scratch bases overlaid and
+    `ItemRemoval.item` wholly from `removal.baseline` (D8); and (c) `typedTagNames` (`:70`)
+    deduplicates by exact `Set` string only, so pending tag IDs must key on lower-cased,
+    whitespace-collapsed English name to satisfy `STY-183` D6 (D10).
+  - `ApiRoadmapRepository` holds `#itemsRevisions` privately and `listRoadmapItems` does
+    not return `revision`; `composeApi()` should share a per-tenant revision reader/map
+    between `ApiRoadmapRepository` and the new scratch adapter without widening shared
+    `RoadmapRepository` (follow `RoadmapAssignmentsRepository`, `STY-180`).
+  - `reconcileOnRead` in `pending-changes-provider.tsx` fires only on TanStack Query
+    `success` events, so hydration must invoke `reconcileItems` and `reconcileRoadmap`
+    explicitly (D14).
 
 ## Out of scope
 
+- Narrowing `beforeunload` / `DisconnectQuestion` warnings to unsynced edits only and
+  aligning cross-screen notices/dialogs (`AccountPage`, `InvitationAcceptPage`,
+  `AuthNotice`, `useLeadWrite` Admin self-unassign, `AssignedLeadsPanel`, `Members`)
+  (`STY-198`).
 - Decoupling Save from Publish and adding optional save notes (`STY-187`).
 - Snapshot list, read-only snapshot viewing and choosing a snapshot to publish (`STY-188`).
 - Roadmap list and sidebar cues for server scratch and shared drafts (`STY-189`).

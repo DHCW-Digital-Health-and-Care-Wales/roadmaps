@@ -1,7 +1,7 @@
 # STY-183: Private server scratch read, discard, version guard and presence API
 
-- **Status**: Proposed — grilled with owner and Claude Opus 5.5 (2026-12-13, R1–R2);
-  ready to deliver
+- **Status**: Proposed — grilled with owner and Claude Opus 5.5 (2026-12-13, R1–R2; D8
+  amended 2026-12-16); ready to deliver
 - **Type**: Feature
 - **Area**: API + Infrastructure
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
@@ -167,6 +167,15 @@ kept passing
   split `roll_back_unchanged` in `roadmap_save._converged` so `session.rollback()` runs
   before `scratches.delete(version)`, then `can_edit_roadmap` + `roadmap_now`, then
   `session.commit()`.
+- **D8** (owner, 2026-12-16, `STY-186` grilling R1 #3a, after consulting Opus): amends
+  D2 / S1 → `GET …/scratch` returns `tags: list[RoadmapTagResponse]` inside `scratch` (all
+  tenant `tags` rows — active and retired — referenced by any UUID in `payload`:
+  `tagIds.base`, `tagIds.value`, `newItems[].tagIds` and `removals[].baseline.tagIds`,
+  excluding `payload.newTags` IDs), read in the same `begin_one_snapshot` transaction so
+  `STY-186` can reconstruct base and pending tag names losslessly. Because `PUT …/scratch`
+  validates `tagIds` only as UUIDs, the lookup must filter explicitly on `tenant_id` in
+  addition to tenant RLS, and S6's cross-tenant sweep must prove a foreign tenant's tag
+  UUID in a scratch never resolves its name.
 
 ## Starting point
 

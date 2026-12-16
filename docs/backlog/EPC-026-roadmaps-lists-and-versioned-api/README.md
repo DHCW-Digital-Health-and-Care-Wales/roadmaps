@@ -118,9 +118,11 @@ _Post-parity `EPC-026` stories opened for access and assignments (`STY-166` open
 
 _Post-parity `EPC-026` drafting and snapshot stories opened (2026-12-12):_
 
-- **`STY-183` (private scratch lifecycle; `Proposed`, 2026-12-13, D2–D7)**:
-  `GET …/scratch` (`200 { scratch: null }` when absent, typed `ApiResponseModel` payload,
-  shared reader answering `409 scratch.unreadable` on corrupt/unsupported rows),
+- **`STY-183` (private scratch lifecycle; `Proposed`, 2026-12-13, D2–D8)**:
+  `GET …/scratch` (`200 { scratch: null }` when absent, typed `ApiResponseModel` payload
+  with snapshot-consistent tenant `tags` lookup explicitly filtered on `tenant_id` for
+  active and retired referenced tag UUIDs, shared reader answering `409 scratch.unreadable`
+  on corrupt/unsupported rows),
   `DELETE …/scratch` (optional `?expectedVersion=<uuid>`, convergent when absent; rolls
   back an in-flight writing Save if committed before Save's conditional delete), required
   `PUT …/scratch` `expectedVersion: UUID | null` (plus thin parity shim in

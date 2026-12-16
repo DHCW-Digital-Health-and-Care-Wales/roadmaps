@@ -163,6 +163,13 @@ changes to the shared draft — Review the changes"`) holding Save until resolve
   published, reserving Pass 2 `STY-188` headroom). (3) **Interim sidebar wording**: keep
   shipped sidebar text (`"1 roadmap has unpublished changes"`) briefly while `STY-187`
   ships ahead of `STY-189` in Pass 3.
+- **D5** (owner, 2026-12-16, `STY-186` grilling R1 #5a &
+  `scratch-and-draft-save-ux-analysis`): align API-mode secondary dialog copy when Save
+  decouples from Publish (held unchanged in `STY-186` D9 while `republishIfPublished: true`
+  remains) — `ItemDialog` (`addItem.note`: _"It stays private until you save to the shared
+  draft."_) and `RemovalDialog` (`removal.when`: _"It leaves the shared draft when you
+  save."_, keeping _"Move to Not doing"_ offered first), leaving Google Sheets mode
+  unchanged.
 
 ## Starting point
 

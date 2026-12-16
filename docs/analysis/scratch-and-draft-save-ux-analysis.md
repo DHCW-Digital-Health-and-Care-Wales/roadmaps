@@ -127,7 +127,7 @@ _Settled 2026-12-14 in `STY-186` D3–D4 and `STY-187` D3–D4; see [Outcome](#o
   `InvitationAcceptPage` discard warning, `AssignedLeadsPanel` self-unassign and `Members`
   role/removal warnings): their layouts and interaction models are already settled
   (`STY-046`, `STY-049`, `STY-109`, `STY-112`, `STY-168`, `STY-169`). They require only
-  copy and trigger-condition alignment during `STY-186` / `STY-187` delivery (specified in
+  copy and trigger-condition alignment during `STY-198` / `STY-187` delivery (specified in
   _What every design shares_ below) — **no 4th UX prototype pass is needed**.
 - **Deferred MVP `Placeholder` stories**: restoring a snapshot into the shared draft
   (`STY-190`), idle background polling (`STY-191`), side-by-side diffs (`STY-192`),
@@ -191,20 +191,24 @@ _Settled 2026-12-14 in `STY-186` D3–D4 and `STY-187` D3–D4; see [Outcome](#o
 - **Calm read-only states (`viewer.md` V3, `product-lead.md` A15)**: Viewers and
   unassigned Product Leads never request `GET …/scratch`, see zero scratch or edit
   controls, and keep the shipped `Assigned leads` / `View only` line and `Refresh` button.
-- **Secondary-dialog copy and trigger rules (aligned during `STY-186` / `STY-187`, no
+- **Secondary-dialog copy and trigger rules (aligned during `STY-198` / `STY-187`, no
   separate prototype)**:
-  - `ItemDialog` (`addItem.note`) in API mode: _"It stays private until you save to the
-    shared draft."_ (replacing _"until you choose 'Publish changes'"_).
-  - `RemovalDialog` (`removal.when`) in API mode: _"It leaves the shared draft when you
-    save."_ (keeping _"Move to Not doing"_ offered first).
-  - `DisconnectQuestion` (Sign out), `AccountPage` (`Sign out everywhere`),
-    `InvitationAcceptPage` (`discardQuestion`) and tab close (`beforeunload`): in API mode,
-    warn **only** while local edits are still syncing, failed to sync, or stranded in-tab
-    after `403` access loss (`STY-186` S4), worded around _"unsaved edits in this tab"_;
-    already-synced private edits survive sign-out on the server silently.
-  - `AssignedLeadsPanel` (self-unassign) and `Members` role/removal warnings: note that
-    ending edit access also deletes saved private edits on that roadmap (`STY-166`), not
-    just edits "in this tab".
+  - `ItemDialog` (`addItem.note`) in API mode (`STY-187`): _"It stays private until you
+    save to the shared draft."_ (replacing _"until you choose 'Publish changes'"_).
+  - `RemovalDialog` (`removal.when`) in API mode (`STY-187`): _"It leaves the shared draft
+    when you save."_ (keeping _"Move to Not doing"_ offered first).
+  - `DisconnectQuestion` (Sign out), `AccountPage` (`Sign out everywhere` & `Leave
+organisation`), `InvitationAcceptPage` (`discardQuestion`), `AuthNotice` and tab close
+    (`beforeunload`) (`STY-198`, split from `STY-186` D13): in API mode, leave/sign-out
+    warns **only** while local edits are still syncing, failed to sync, or stranded in-tab
+    after `403` access loss (`STY-198` S1), worded around _"unsaved edits in this tab"_;
+    already-synced private edits survive sign-out on the server silently, while leaving an
+    organisation deletes both unsynced local edits and saved private edits in that
+    organisation (`STY-198` S2).
+  - `AssignedLeadsPanel` (self-unassign) and `Members` role/removal warnings (`STY-198`
+    S3): note that ending edit access also deletes saved private edits on that roadmap
+    (`STY-166`), not just edits "in this tab" (while Tenant Admins keep theirs when
+    unassigned via `ROADMAPS_EDIT_ANY`).
 - **Visual language (`ADR-010`)**: DHCW semantic tokens from
   `apps/editor/src/styles/globals.css`, verified against live 1280 px and 375 px API-mode
   captures; zero colour literals.
@@ -301,17 +305,18 @@ D4 (see [Outcome](#outcome)).
 | 5   | **Journey 3 — `RoadmapDetailPage` draft-vs-published header cue design**   | **(a) `3A` Unified quiet status slot under `Assigned leads` (settled `STY-187` D4)** · (b) `3B` Inline title badge _(departs from `STY-059`/`STY-065` `NotPublishedNotice`)_ · (c) `3C` Permanent two-version overview bar                                              | `STY-187` Q1 / S4 → **D4**     |
 | 6   | **Interim sidebar wording while `STY-187` ships ahead of `STY-189`**       | **(a) Keep shipped sidebar text (_"1 roadmap has unpublished changes"_) briefly until `STY-189` replaces it in Pass 3 (settled `STY-187` D4)** · (b) Change API-mode `layout.navigation.unpublished` in `STY-187` to _"1 roadmap has unsaved private edits"_            | `STY-187` / `STY-189` → **D4** |
 
-Remaining implementation-level open questions stay in their stories for story grilling:
-`STY-186` Q3 (auto-deleting an empty scratch on last undo), `STY-186` Q4 (immediate
-serialised `PUT` vs debounce) and `STY-187` Q3 (`republishIfPublished` flag cleanup).
+`STY-186` Q3 (auto-deleting an empty scratch on last undo) and Q4 (immediate serialised
+`PUT` vs debounce) were settled on 2026-12-16 in `STY-186` D5–D6 (with cross-screen
+warning alignment split into `STY-198`). `STY-187` Q3 (`republishIfPublished` flag cleanup)
+stays in `STY-187` for story grilling.
 
 ## Not yet drawn
 
 - **Initial `GET …/scratch` loading state & retryable network failure**: while
-  `GET …/scratch` loads on an editable roadmap, the shared draft renders immediately and
-  overlaid private edits appear once hydrated; on a retryable `GET …/scratch` network/5xx
-  error, the foot notice follows `1A2`'s error + `Retry` pattern with edit actions held
-  (Decision #3).
+  `GET …/scratch` loads on an editable roadmap, the shared draft renders immediately with
+  edit controls held (`STY-186` D12) and overlaid private edits appear once hydrated; on a
+  retryable `GET …/scratch` network/5xx error, the foot notice follows `1A2`'s error +
+  `Retry` pattern with edit actions held (Decision #3).
 - **Momentary in-flight `"Saving privately…"` sync state**: replaces `"Saved privately ·
 09:32"` in `1A1`'s sub-line with a subtle spinner and `"Saving privately…"` while a
   `PUT …/scratch` is in flight.
@@ -423,6 +428,7 @@ leads`, reserving Pass 2 `STY-188` headroom) while keeping shipped sidebar text 
   [EPC-027](../backlog/EPC-027-editor-roadmap-editing-on-the-api/README.md),
   [EPC-026](../backlog/EPC-026-roadmaps-lists-and-versioned-api/README.md),
   [STY-186](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-186-editor-live-server-scratch-sync-hydration-and-discard.md),
+  [STY-198](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-198-unsynced-leave-warnings-and-cross-screen-private-edits-alignment.md),
   [STY-187](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-187-editor-save-to-shared-draft-and-draft-status-cue.md),
   [STY-188](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md),
   [STY-189](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md),

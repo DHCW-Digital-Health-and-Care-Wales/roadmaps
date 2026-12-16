@@ -144,7 +144,7 @@ Placement counts: **Recently delivered** `1`, **Now** `3`, **Next** `2`, **Later
 ## Rules settled for drawing (asked in `_Decisions needed_` where still open)
 
 1. **Private edit count**: uses shipped `countChanges()` (`apps/editor/src/features/roadmaps/editing/pending-changes.ts`) without changing Sheets mode — counting each edited field on each item, each roadmap field, each new item, each reordered placement and each removal. Carys's edits to 2 items (Description + Tags on `Hospital appointment reminders`; Phase + Expected outcome on `Repeat prescription status updates`) therefore count as **`4 private edits`** (and **`5 private edits`** on Tab B in the stale-tab branch).
-2. **Zero-edit cleanup**: undoing the last private edit automatically deletes the server scratch and hides the foot bar (`STY-186` Q3a assumed; remains open for `STY-186` story grilling).
+2. **Zero-edit cleanup**: undoing the last private edit automatically deletes the server scratch and hides the foot bar (settled in `STY-186` D5).
 3. **Private-edit phrasing**: UI copy speaks plain English (`private edits`, `saved privately`, `Discard your private edits`), keeping **Scratch** as the internal domain/API glossary term (`STY-186` D3, `STY-187` D3).
 4. **Initial scratch-load network failure**: if `GET …/scratch` fails with a retryable network/5xx error (not `409 scratch.unreadable`), edits are held with a retryable alert until `GET …/scratch` succeeds, preventing a fresh tab from clobbering an existing server scratch.
 5. **Welsh width checks**: reuse `apps/editor/src/i18n/locales/cy.ts` strings verbatim and mark every new Pass 1 Welsh string clearly as **draft Welsh** (listed below).

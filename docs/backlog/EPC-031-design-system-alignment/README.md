@@ -100,8 +100,8 @@ one owner for each migrated rule, including during coexistence with Tailwind's
 reset. A migrated surface must also work after that reset disappears. Retire its
 old utilities in the same change. Keep checks on unmigrated code.
 
-From STY-202, new standalone public components use CSS Modules. When changing
-an existing component, keep its current styling system until its surface moves.
+Once STY-202 is on the default branch, new standalone public components use
+CSS Modules. Keep an existing component's styling system until its surface moves.
 Check both systems automatically throughout the transition. Keep deliberate
 visual improvements separate from the migration.
 

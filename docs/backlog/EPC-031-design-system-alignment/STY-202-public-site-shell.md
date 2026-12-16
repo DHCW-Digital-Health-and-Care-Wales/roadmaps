@@ -20,6 +20,10 @@ Introduce the public site's design checks in S3 for both CSS Modules and
 remaining utilities. Reuse any coverage delivered by STY-099; its placeholder
 does not guarantee that the editor's lint rules already apply here.
 
+Move the shared filter disclosure with the frame, not separately in discovery
+and reading. Document D8 in the public site's README alongside the first
+modules so contributors outside this epic can follow it once STY-202 lands.
+
 ## Acceptance criteria
 
 ### S1: A fair comparison

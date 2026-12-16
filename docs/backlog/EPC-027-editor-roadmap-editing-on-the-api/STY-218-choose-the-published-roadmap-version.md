@@ -122,3 +122,7 @@ Retry and still allow publication of the reviewed snapshot.
   After `401` recheck access and publication before reconfirming; never auto-submit.
   On `403` recheck rights and apply STY-181 recovery only to lost edit access.
   For an unreadable snapshot offer another version, not repeated submission.
+- **D8** (agent, 2026-12-16): S4's Q2 is [STY-188 D5 Q2a](STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md#decisions).
+  **Save and publish instead…** retires with the notice dialog (`STY-217` D6).
+  **Return to draft to save** leads back to the draft's split button for either
+  **Save to shared draft** or **Save and publish…**, never an edit of the reviewed version.

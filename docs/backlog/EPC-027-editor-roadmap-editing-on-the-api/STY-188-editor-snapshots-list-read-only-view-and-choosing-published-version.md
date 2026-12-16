@@ -175,8 +175,16 @@ version"`, `"Snapshots"` and `"Publish latest"` controls inside `STY-217`'s `3A`
   another version for `roadmap.snapshot_unreadable`; unavailable links disclose no
   other tenant or roadmap. Announce copy success or direct readers to the address bar.
 
+## Starting point
+
+- `apps/editor/src/features/roadmaps/components/roadmap-items.tsx` already renders
+  items read-only with `canEdit={false}`.
+- After adding the child route under `apps/editor/src/routes/`, run `pnpm editor:build`
+  and commit the regenerated `apps/editor/src/routeTree.gen.ts`.
+
 ## Out of scope
 
+- Choosing a version to publish, unpublishing and the full rollback journey (`STY-218`).
 - Restoring/reverting the working shared draft to a previous snapshot (`STY-190`,
   `Placeholder`).
 - Side-by-side comparison of snapshots or draft vs published and `change_summaries`

@@ -149,7 +149,7 @@ members without `roadmap.canPublish` see neither `Publish now…` nor `"Publish 
   models for the secondary "Save and publish" shortcut while keeping the foot bar's
   primary action strictly Save to shared draft; and (4) Pass 1 draws `STY-187`'s
   draft-vs-published header status states only, reserving clean structural room for Pass 2
-  (`STY-188`, `STY-218`) to add "View published version" / "Snapshots" / "Publish latest".
+  (`STY-188`) to add "View published version" / "Snapshots" / "Publish latest".
 - **D4** (owner, 2026-12-14, `scratch-and-draft-save-ux-analysis` design selection #4a
   hybrid, #5a, #6a): settles Q1 → (1) **Journey 2 (Save to shared draft & secondary
   Save-and-publish)** combines Design `2A` with three add-ons from `2B` and `2C`:
@@ -212,7 +212,7 @@ updated today"` checkbox (`0011_publications.sql`, closing the rogue `PUT …/sc
 to shared draft first…"` (opening `2A1` without carrying publish intent; Cancel returns
   focus to `NotPublishedNotice`'s trigger; covered in full-stack E2E; replaced by `"Save
 and publish instead…"` in `STY-217`). `More` on a published roadmap keeps `"Unpublish
-roadmap"` (see D13 for the Pass 2 transition).
+roadmap"` only until `STY-188`.
 - **D9** (owner, 2026-12-16, grilling R1 #4a, after consulting Opus; refined in PR review):
   refines `2C2` (S6) → show `Publish now…` (`canPublish` only, absent — never disabled —
   without it) after saving on both published and unpublished roadmaps whenever the save
@@ -268,17 +268,20 @@ scratch.version_conflict` closes the Save dialog and enters `STY-186`'s `1A3` st
   [STY-217](STY-217-editor-secondary-save-and-publish-and-draft-status-cue.md) (`Proposed`)
   so both PRs fit one delivery context window and full-diff review (`~1,600–2,100` lines
   each) while nothing `PUT`s the scratch outside `STY-186`'s single-writer controller.
-  Interim cut between `STY-187` and `STY-218`: `STY-187` lets a lead publish an
+  Interim cut between `STY-187` and `STY-188`: `STY-187` lets a lead publish an
   unpublished roadmap via `NotPublishedNotice` / stuck `More` and publish a just-saved
   draft immediately via `2C2` `Publish now…`, while once `2C2` is dismissed, cleared by
   leaving/reloading, or withheld on a replayed/`unconfirmed` save, publishing a later
-  shared draft on an already-published roadmap waits for `STY-218`'s `"Publish latest"`
+  shared draft on an already-published roadmap waits for `STY-188`'s `"Publish latest"`
   (the Pass 1 → Pass 2 cut settled in D3/D4; `STY-217` adds the `3A` cue and direct
   `Save and publish` shortcuts ahead of `STY-188`).
-- **D13** (owner, 2026-12-16, `STY-188` R1 #1a, #4a, #8a): refine D8–D10. A visit
+- **D13** (owner, 2026-12-16, `STY-188` R1 #1a, #4a, #8a): refine D3, D8–D10 and D12.
+  `STY-188` adds **View published version** and **Snapshots**; **Publish latest**
+  waits for `STY-218`, extending D12's interim period. A visit
   to the same roadmap's snapshot clears **Publish now…** but keeps the note and date.
   Direct confirmation for first publication lasts through `STY-188`; `STY-218` routes
-  both entry points through review. **Unpublish roadmap** stays in **More** on the draft.
+  both entry points through review. Superseding D8's cutoff, **Unpublish roadmap**
+  stays in **More** on the draft.
 
 ## Starting point
 

@@ -59,7 +59,9 @@ version, not Carys's private work or the newly published version.
 - **D2** (owner, 2026-12-16, sizing approval): prove S2 via View published
   version and direct links, and S8's link and return behaviour. STY-188 adds
   list selection, filter and reopen cases. Preserve existing publication
-  controls and isolate detail reads from the draft and Sheets mode.
+  controls and isolate detail reads from the draft and Sheets mode. Keep
+  STY-188 D8–D9's Pass 1 prerequisite: STY-228 supplies the slot and STY-217
+  completes the draft controls that must still work on return.
 
 ## Starting point
 

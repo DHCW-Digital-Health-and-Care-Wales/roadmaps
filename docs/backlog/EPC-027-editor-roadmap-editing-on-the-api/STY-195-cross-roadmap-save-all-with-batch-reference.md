@@ -1,7 +1,7 @@
 # STY-195: Cross-roadmap "Save all" sharing a batch reference
 
 - **Status**: Placeholder — follow-on multi-roadmap saving convenience after per-roadmap
-  scratch and shared-draft saving ships (`STY-183`–`STY-189`; owner, 2026-12-12)
+  scratch and shared-draft saving ship (`STY-183`, `STY-186`, `STY-187`; owner, 2026-12-12)
 - **Type**: Feature
 - **Area**: API + Infrastructure + Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)

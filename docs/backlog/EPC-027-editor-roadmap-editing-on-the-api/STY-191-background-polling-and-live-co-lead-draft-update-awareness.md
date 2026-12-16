@@ -1,7 +1,7 @@
 # STY-191: Background polling and live co-lead draft-update awareness
 
 - **Status**: Placeholder — follow-on multi-user drafting enhancement after core
-  conflict-safe saving and version guards (`STY-183`–`STY-188`; owner, 2026-12-12)
+  conflict-safe saving and version guards (`STY-186`, `STY-187`; owner, 2026-12-12)
 - **Type**: Feature
 - **Area**: Features/UI + Infrastructure + API + i18n (en + cy)
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
@@ -20,7 +20,7 @@ only when saving or refreshing manually.
 
 ## Why this is a placeholder
 
-The initial API-mode drafting and publishing rollout (`STY-183`–`STY-189`; owner,
+The initial API-mode drafting and publishing rollout (owner,
 2026-12-12, R1 #3a & #7a) prevents multi-user errors natively through field-level
 three-way merge + `ConflictReviewDialog` on Save, `expectedVersion` on `PUT …/scratch`,
 explicit `snapshotId` on `POST …/publish` and manual Refresh (`createQueryClient` keeps

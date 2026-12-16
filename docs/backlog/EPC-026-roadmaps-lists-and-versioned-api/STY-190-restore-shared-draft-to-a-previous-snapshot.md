@@ -21,7 +21,7 @@ publishing, and surfacing the restore flow cleanly in the editor's snapshot view
 
 ## Why this is a placeholder
 
-During the initial API-mode drafting and publishing rollout (`STY-183`–`STY-189`; owner,
+During the initial API-mode drafting and publishing rollout (owner,
 2026-12-12, R1 #1a & #7a), leads can already revert what the public site shows by
 choosing an earlier snapshot on `POST …/publish` (`STY-185`, `STY-218`) without touching
 the shared draft. Restoring a past snapshot _into_ the working shared draft adds schema

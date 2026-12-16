@@ -1,4 +1,4 @@
-# STY-183: Show the caller’s private scratch presence on roadmap reads
+# STY-183: Show the caller's private scratch presence on roadmap reads
 
 - **Status**: Proposed — Caller presence completes the scratch API after STY-220 and STY-221.
 - **Type**: Feature

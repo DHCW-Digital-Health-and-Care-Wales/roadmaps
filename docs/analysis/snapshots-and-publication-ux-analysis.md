@@ -337,5 +337,5 @@ records the settled design. The original phone study shows how B and C led to F.
 On 16 December the owner split reading (`STY-188` D9–D15) from
 [publication](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-218-choose-the-published-roadmap-version.md#decisions)
 (`STY-218`). [STY-184 D9–D10](../backlog/EPC-026-roadmaps-lists-and-versioned-api/STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md#decisions)
-define STY-223’s published-only filter and last publication time. Full publication periods
+define STY-223's published-only filter and last publication time. Full publication periods
 and notes remain with `STY-192`.

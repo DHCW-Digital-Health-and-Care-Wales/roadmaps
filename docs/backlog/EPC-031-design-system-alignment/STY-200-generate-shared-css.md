@@ -1,6 +1,6 @@
 # STY-200: Generate shared CSS from the published DHCW tokens
 
-- **Status**: Needs grilling — depends on the source choice in STY-199
+- **Status**: Proposed — generate shared primitives and semantic roles after STY-199
 - **Type**: Refactor
 - **Area**: Infrastructure + CI/CD
 - **Epic**: [EPC-031-design-system-alignment](README.md)
@@ -49,7 +49,16 @@ Document the upgrade and regeneration procedure with the package.
 upstream reference. Repeating a deterministic but wrong transformation cannot
 count as proof of agreement.
 
-## Open questions
+## Decisions
 
-- [STY-199 Q1](STY-199-agree-the-token-source.md#open-questions) — option (a)
-  supplies this package; (b) retains the hand-maintained source.
+- **D1** (owner, 2026-12-16, [STY-199 D2–D4](STY-199-agree-the-token-source.md#decisions)):
+  S1 and S4 cover the shared semantic mappings as well as primitives from npm
+  `dhcw-design-system` 1.8.0. Focus yellow is a required shared role.
+- **D2** (owner, 2026-12-16, STY-199 D5–D7): S2 and S3's upgrade procedure
+  includes the affected uses and the monthly and per-upgrade deviation review.
+  Keep visible changes out of the version bump and in the separate adoption PR.
+- **D3** (agent, 2026-12-16, review): for S2, check every shared and app-local
+  role in each theme against its last approved value. Fail a bump that changes
+  one, naming the app, theme and role. The maintainer handling the upgrade,
+  including a grouped Dependabot PR, keeps the approved value as a temporary
+  deviation until adoption. S4 still checks generated primitives against the pin.

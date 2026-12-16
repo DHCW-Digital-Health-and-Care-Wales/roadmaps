@@ -1,7 +1,7 @@
 # EPC-031: Design system alignment — share DHCW tokens without tying either app to Tailwind
 
-- **Status**: Needs grilling — agree the token source and the public-site trial first
-- **Progress**: 0 of 18 terminal; next selectable: none — blocked on STY-199 Q1
+- **Status**: Active — token source agreed; the styling trials have separate decisions
+- **Progress**: 0 of 18 terminal; next selectable: STY-199
 - **Binding ADRs**: ADR-005, ADR-008, ADR-010, ADR-016
 
 ## Summary
@@ -15,8 +15,7 @@ The stories cover that migration through removal of Tailwind, not just a trial.
 
 ## Owner decisions waiting
 
-- [STY-199 Q1](STY-199-agree-the-token-source.md#open-questions) — generate shared primitives from a pinned npm release or retain the manual port?
-- [STY-099](../EPC-029-public-site-dhcw-design-tokens/STY-099-the-public-site-takes-the-dhcw-design-tokens.md) — public brand differences, focus and any shared shell components.
+- [STY-099](../EPC-029-public-site-dhcw-design-tokens/STY-099-the-public-site-takes-the-dhcw-design-tokens.md) — review deviations across both apps, public focus treatment and any shared shell components. Focus yellow is settled.
 - [STY-202 Q1](STY-202-public-site-shell.md#open-questions) — take the public site off Tailwind or stop at shared tokens?
 - [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions) — after the public trial, proceed with the editor, address gaps first or keep Tailwind?
 
@@ -38,7 +37,8 @@ ships [DTCG-style JSON](https://github.com/DHCW-Digital-Health-and-Care-Wales/dh
 for colours, spacing and typography. Compare the 19 hex values attributed to named
 Sass variables in `globals.css` with the same names in `colours.tokens.json`:
 18 match, `nhsw-dashboard-nav-active` has no direct match. The dashboard divider
-also lacks a namesake. Compare `nhsw-font-family-monospace` with
+also lacks a namesake. Both values still match `src/components/site/_dashboard.scss`
+in the npm release. Compare `nhsw-font-family-monospace` with
 `typography.tokens.json`: the same name now adds Menlo, Segoe UI Mono and
 Liberation Mono. STY-199 must classify changed values as well as absent ones;
 preserve the editor's current stack unless a separate visual change is agreed.
@@ -60,11 +60,11 @@ component states but local names alone cannot enforce design tokens or focus.
 
 ## Design
 
-1. Generate plain CSS custom properties at build time. Keep each app's semantic
-   names and map only reviewed values; switch the editor without changing its
-   rendered styles or requiring a decision on Tailwind (F1).
-2. Let EPC-029 settle the visible public design, then replace the site's styling
-   one surface at a time. Compare against that approved baseline (F2).
+1. Generate shared CSS custom properties and semantic mappings at build time.
+   Switch the editor without changing its rendered styles or requiring a
+   decision on Tailwind (F1).
+2. Review all deviations in both apps in EPC-029's first adoption round. If the
+   public trial goes ahead, compare each surface against that approved baseline (F2).
 3. Decide on the editor separately. If approved, establish equivalent checks
    before converting controls, layouts and features, then remove the tooling (F3).
 4. **Unchanged:** React and Base UI behaviour, component APIs, content, navigation,
@@ -74,10 +74,11 @@ component states but local names alone cannot enforce design tokens or focus.
 
 ### Decision boundaries
 
-These are proposals. ADR-010 still governs the token port and ADR-005 still
-requires Tailwind in the editor until the owner accepts the corresponding changes.
-STY-199 covers the source only. STY-206 covers editor styling only. Each decision
-unblocks its own stories; a later refusal leaves the earlier work usable.
+[STY-199 D2–D7](STY-199-agree-the-token-source.md#decisions) settle the source
+and review process. ADR-010 still governs the port until STY-199 records the
+change. ADR-005 still requires Tailwind in the editor. STY-202 and STY-206
+decide the public and editor migrations separately; either can stop without
+undoing the token work.
 
 ### Styles during migration
 
@@ -87,8 +88,13 @@ a compatible standalone token stylesheet, assess it before maintaining a local
 generator. Keep DHCW's Sass, global stylesheet, scripts and macros out of both
 runtime bundles.
 
-Shared CSS supplies primitives, not resets or components. App themes own semantic
-tokens. Component styles use those tokens, native layout and selectors in CSS
+Shared CSS supplies primitives and DHCW's semantic roles for colours, type and
+spacing, not resets or components. Both apps use those roles by default,
+including `nhswales-focus-colour`. App themes may add their own roles;
+deviations need a reason and owner approval. Review all deviations monthly and
+on each upgrade, separately from adopting visible changes (STY-199 D5–D7).
+
+Component styles use semantic tokens, native layout and selectors in CSS
 Modules; global CSS owns document defaults and shared accessibility rules. Keep
 one owner for each migrated rule, including during coexistence with Tailwind's
 reset. A migrated surface must also work after that reset disappears. Retire its
@@ -100,9 +106,11 @@ old utilities in the same change. Keep checks on unmigrated code.
   primitives. The editor owns its typed shadcn wrappers, variants and documented
   deviations, not a fork of keyboard, focus, positioning or dismissal logic.
   Keep labels and announcements in React's typed English and Welsh catalogues.
-- Preserve the staff adaptations: 16/24 body type, 32px main headings, 40px
-  and 32px buttons, multi-field forms, page notices rather than toasts and the
-  resizable navigation. STY-099's public choices do not redefine staff density.
+- Preserve the staff adaptations through STY-201: 16/24 body type, 32px main
+  headings, 40px and 32px buttons, multi-field forms, page notices rather than
+  toasts and the resizable navigation. STY-099 reviews these deviations,
+  including staff density, for explicit owner approval. Later migrations
+  preserve the approved baseline.
 - Treat each existing design check as a requirement, not a Tailwind dependency.
   Before retiring it, demonstrate the equivalent failure on the new path or
   show why the invalid state can no longer be expressed. A passing axe scan or
@@ -152,8 +160,9 @@ pixel baselines. Publish paired screenshots for visible changes.
 
 ## Sequencing
 
-For STY-199 Q1 (a), STY-199 → STY-200. Then STY-201 can run alongside [EPC-029](../EPC-029-public-site-dhcw-design-tokens/README.md)'s
-STY-099. Design review can start earlier. STY-099 → STY-202 → STY-203 and
+STY-199 → STY-200 → STY-201 → [EPC-029](../EPC-029-public-site-dhcw-design-tokens/README.md)'s
+STY-099. Design review can start earlier, but the first adoption PR follows
+the unchanged editor baseline. STY-099 → STY-202 (if approved) → STY-203 and
 STY-204 in parallel → STY-205. STY-206 needs both apps on shared tokens and
 the public results. Only a recorded **proceed** opens STY-207–STY-216.
 

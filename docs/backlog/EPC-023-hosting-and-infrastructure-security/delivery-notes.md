@@ -12,11 +12,12 @@ need beyond it.
   waived is private (`infra/AGENTS.md`): include the draft commit message in round 1's
   security brief.
 - **A manual run of `build-prod` can hold `dev` where it is**: `deploy-dev` targets the
-  newest `build-prod` run of any status, so a run that is not a successful build of
-  `main`, such as one by SHA or one that failed, holds `dev` until a newer valid run,
-  normally the next push's. Images are tagged by commit under immutable tags: a manual
-  run of a commit already built fails at its push, and one of a commit not yet built
-  takes that commit's tag for good.
+  newest `build-prod` run of any status, so a run that is not a successful push-triggered
+  build of `main` — such as one by SHA, a manual `--branch=main` run (whose signed SLSA
+  v1.0 provenance carries an empty `ref` rather than `refs/heads/main`), or one that
+  failed — holds `dev` until a newer valid push run on a new commit. Images are tagged by
+  commit under immutable tags: a manual run of a commit already built fails at its push,
+  and one of a commit not yet built takes that commit's tag for good.
 - **A manual run of `deploy-dev` was answered with an error** once, by Cloud Build (while
   `policy-check`'s trigger was deleted), though manual runs of `build-prod` and
   `policy-check-schedule` work. To wake `deploy-dev` outside a push, publish to its wake

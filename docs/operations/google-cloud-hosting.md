@@ -81,7 +81,14 @@ Terraform cannot make these; each project needs them first:
 - An account that can enable APIs and grant IAM in the project, to run the bootstrap. In
   `pre-prod` and `prod` that account is a person's that no agent session can reach, as
   for the promotion approver (STY-121 D2): only `dev`'s bootstrap may run from an agent
-  session.
+  session. For `dev`, the owner rejected an impersonated bootstrap service account
+  (`STY-126` D4; `STY-121` decides `pre-prod` and `prod`). A new `dev` project may grant
+  operators `roles/resourcemanager.projectIamAdmin` alone rather than `roles/owner`:
+  prefer temporary, time-bound scoped roles on that human account (_Temporary operator
+  roles_ below) over granting `roles/owner` or creating a throwaway bootstrap service
+  account (which still requires SA-admin and impersonation grants on the operator, adds
+  an indirection to audit logs, risks failing `policy-check` if left behind, and cannot
+  complete step 6's browser flow).
 - The organisation's policies, already enforced, which shape every step below (EPC-023,
   _Findings_): among them `iam.allowedPolicyMemberDomains`,
   `iam.automaticIamGrantsForDefaultServiceAccounts`,
@@ -91,14 +98,62 @@ Terraform cannot make these; each project needs them first:
   a managed constraint (`run.managed.*`) needs `gcloud org-policies describe` instead,
   which needs the Organization Policy API (`orgpolicy.googleapis.com`) enabled.
 
+### Temporary operator roles (without `roles/owner`)
+
+When the operator account on `dev` holds `roles/resourcemanager.projectIamAdmin` rather
+than `roles/owner`, grant only these predefined roles to the operator for the session,
+each with an expiry condition of at most two hours (`request.time < timestamp("…")`) as a
+fail-safe, and explicitly remove every temporary binding once the session finishes:
+
+- **Bootstrap apply**: `roles/serviceusage.serviceUsageAdmin`, `roles/storage.admin`,
+  `roles/iam.serviceAccountAdmin`, `roles/iam.roleAdmin`, `roles/iam.serviceAccountUser`,
+  `roles/iap.settingsAdmin`, `roles/secretmanager.admin`, `roles/cloudbuild.builds.editor`,
+  `roles/cloudbuild.connectionAdmin`, `roles/pubsub.admin`, `roles/workflows.admin`,
+  `roles/eventarc.admin`, `roles/cloudscheduler.admin`,
+  `roles/monitoring.alertPolicyEditor`, `roles/monitoring.notificationChannelEditor`, and
+  `roles/logging.configWriter` (needed for log-based guard alerts'
+  `logging.notificationRules.create`). Using `roles/cloudbuild.builds.editor` and
+  `roles/cloudbuild.connectionAdmin` instead of `roles/cloudbuild.admin` avoids granting
+  `cloudbuild.repositories.access*Token`.
+- **Verification checks**: `roles/orgpolicy.policyViewer`,
+  `roles/logging.privateLogViewer` (needed to read `cloudaudit.googleapis.com/data_access`
+  entries such as `UpdateIapSettings`, which `roles/logging.viewer` alone cannot read;
+  Cloud Logging's view cache can take about a minute to reflect a new grant), and
+  `roles/run.viewer`.
+
+**When to remove `roles/iam.serviceAccountUser`**: of these 19 roles, only
+`roles/iam.serviceAccountUser` (`iam.serviceAccounts.actAs`) holds a permission
+`policy-check` watches. Remove it before any `policy-check` runs — right after step 6.4 if
+letting a push to `main` start `infra-apply`, or immediately after queueing any manual
+`gcloud builds triggers run` (including step 8's `infra-apply` and _Re-apply the
+bootstrap_ step 6's `policy-check-schedule`, each of which checks `actAs` on the trigger's
+service account when invoked). When the project holds no other standing grant of a watched
+role (verified with `gcloud projects get-iam-policy $PROJECT_ID`), `operator_bindings`
+stays empty (`[]`), and step 8's later apply that sets `dev_applied` updates Cloud
+Scheduler alone and needs no `actAs`. On an already-bootstrapped project, if the
+six-hourly `policy-check` fires while `roles/iam.serviceAccountUser` is temporarily
+granted during a re-apply, it fails closed and alerts as expected until the role is
+removed and `policy-check` passes again.
+
+**Confirm clean-up**: `policy-check` does not watch the other 18 roles, so a passing check
+does not prove they were removed. After removing every temporary binding, verify only the
+operator's standing grant remains:
+
+```sh
+gcloud projects get-iam-policy $PROJECT_ID --flatten='bindings[].members' \
+  --filter='bindings.members:<operator-member>' \
+  --format='table(bindings.role,bindings.condition.title)'
+```
+
 ## Bootstrap a project
 
-1. **Enable Cloud Run, Eventarc and Workflows** (every project), and IAP in `dev` alone,
-   which IAP fronts. Eventarc and Workflows carry the relay of Cloud Build's notifications
-   (`DEF-047`), whose service agents step 2 creates:
+1. **Enable Cloud Run, Eventarc, Workflows and Organization Policy** (every project), and
+   IAP in `dev` alone, which IAP fronts. Eventarc and Workflows carry the relay of Cloud
+   Build's notifications (`DEF-047`), whose service agents step 2 creates, and
+   `orgpolicy.googleapis.com` lets step 3 read managed organisation policies:
 
    ```sh
-   gcloud services enable run.googleapis.com eventarc.googleapis.com workflows.googleapis.com --project=$PROJECT_ID
+   gcloud services enable run.googleapis.com eventarc.googleapis.com workflows.googleapis.com orgpolicy.googleapis.com --project=$PROJECT_ID
    gcloud services enable iap.googleapis.com --project=$PROJECT_ID   # dev only
    ```
 
@@ -151,11 +206,15 @@ Terraform cannot make these; each project needs them first:
 
 5. **Apply `infra/bootstrap/`** from an authenticated `gcloud` session in a clean checkout
    of `main` (`gcloud auth login` and `gcloud auth application-default login`: the apply
-   sets IAP's project settings with `gcloud` itself). Write its variables in a private
+   sets IAP's project settings with `gcloud` itself; see _Temporary operator roles_ if not
+   using `roles/owner`). Run _Re-apply the bootstrap_ steps 1
+   and 2 first (checking IAP's project settings are clean and the four `iap.*.getSettings`
+   permissions' custom-role support level). Write its variables in a private
    temporary directory, never the checkout, with `project_id`, `project_number`,
-   `config_writers`, `operator_bindings` (the project's own grants of a watched role, such
-   as its owners', which `policy-check` would otherwise refuse; each member's primary
-   address in lowercase, as IAM stores it, `DEF-049`), `alert_email` and any
+   `config_writers`, `operator_bindings` (the project's own standing grants of a watched
+   role, verified from `gcloud projects get-iam-policy $PROJECT_ID`, which `policy-check`
+   would otherwise refuse — `[]` when no standing watched-role grant exists; each member's
+   primary address in lowercase, as IAM stores it, `DEF-049`), `alert_email` and any
    `waived_org_policies` (step 3), then:
 
    ```sh
@@ -192,36 +251,87 @@ Terraform cannot make these; each project needs them first:
    1. A GitHub organisation owner installs the **Google Cloud Build** GitHub App on
       `DHCW-Digital-Health-and-Care-Wales/roadmaps` alone, never organisation-wide, and
       passes its installation ID (in the installation's settings URL) out of band.
-   2. The robot GitHub account that authorises the connection holds at most `Read` on
-      this repository: first test whether it works with no explicit collaborator role
-      once the App is installed (linking, push triggers and trigger edits), and keep that
-      if so (`STY-119` D15). It is never a ruleset bypass actor and is on no other
-      repository; DHCW's private governance record names who holds its password, 2FA and
-      recovery. Anything above `Read` returns to the owner as a named residual risk.
-   3. The token (`STY-119` D14): test the console's browser flow once, as the robot
-      account, naming the connection `github`, as `infra/bootstrap/` does. Adopt it only
-      if the token it stores is narrower than a classic `repo` token, expires and
-      refreshes itself, and still works after Cloud Build's service agent's project-wide
-      `secretmanager.admin` is revoked down to this stack's grant on the one secret (set
-      `secret_version_adder` only if its refresh needs it); a token that never expires
-      returns to the owner. Otherwise create a classic personal access token as the robot
-      account (`repo`, `read:user`, `read:org`; Cloud Build takes no fine-grained token)
-      with an expiry, and add it without it reaching the terminal's history, a file or
-      Terraform's state:
+   2. **Robot GitHub account permissions**: the robot GitHub account that authorises the
+      connection holds at most `Read` on this repository **after linking** (`STY-119`
+      D15). Cloud Build 2nd gen requires the authorising account to have access to the
+      organisation's GitHub App installation and **`Admin`** permission on this repository
+      **while linking it** (`google_cloudbuildv2_repository`, `repositories.create`).
+      An `Admin` can edit `main`'s ruleset even without being a ruleset bypass actor, so
+      keep this window as short as possible:
+      - Grant `Admin` on `DHCW-Digital-Health-and-Care-Wales/roadmaps` alone immediately
+        before sub-step 4's apply links the repository.
+      - **Immediately once sub-step 4's apply ends** — whether it succeeded or failed —
+        revoke `Admin` to no explicit collaborator role (re-granting it only for a retry),
+        verify the account's repository permission via GitHub and confirm `main`'s ruleset
+        and bypass list are unchanged.
+      - Test that step 8's first `infra-apply`, push triggers, builds and trigger edits
+        still work with no explicit collaborator role; only if they do not, grant `Read`
+        and test again. If Google refuses trigger creation or edits at `Read`, stop and
+        return to the owner before granting anything above `Read` (`STY-119` D15); if the
+        owner approves a temporary grant, revoke it immediately afterwards and repeat the
+        permission and ruleset checks.
+      - Never grant the robot account a ruleset bypass or add it to any other repository;
+        DHCW's private governance record names who holds its password, 2FA and recovery.
+        Anything kept above `Read` returns to the owner as a named residual risk.
+   3. **The token** (`STY-119` D14). The browser-flow test below is for **`dev` alone**
+      (in `pre-prod` and `prod`, Cloud Build's service agent never holds
+      `roles/secretmanager.admin`; `STY-121`):
+      - **Grant and connect**: grant Cloud Build's service agent
+        (`serviceAccount:service-$PROJECT_NUMBER@gcp-sa-cloudbuild.iam.gserviceaccount.com`)
+        a temporary 1-hour time-bound `roles/secretmanager.admin` on the project and start
+        the pending connection:
 
-      ```sh
-      read -rs token
-      printf '%s' "$token" | gcloud secrets versions add github-token \
-        --project=$PROJECT_ID --data-file=-
-      unset token
-      ```
+        ```sh
+        gcloud builds connections create github github --region=$REGION --project=$PROJECT_ID
+        ```
 
-      Record its scopes and expiry in DHCW's private governance record. Before it
-      expires, add a new version the same way, re-apply, then disable the old version.
+        Open the printed `actionUri` in a browser signed into GitHub as the robot account
+        alone. The browser flow stores its OAuth token in a regional Secret Manager secret
+        (`projects/$PROJECT_ID/locations/$REGION/secrets/github-github-oauthtoken-…`) and
+        may install the GitHub App on the robot account's personal namespace.
 
-   4. Set `github_app_installation_id` in `bootstrap.tfvars.json`. Sub-step 3's test made
-      the connection by hand, so import it rather than create a second (written from the
-      resource's address, not run):
+      - **Evaluate and populate `github-token`**: adopt the browser-flow token only if it
+        is narrower than a classic `repo` token, expires and refreshes itself, and still
+        works in sub-step 4 once Cloud Build's service agent's temporary
+        `roles/secretmanager.admin` has been removed below (set `secret_version_adder`
+        only if its refresh needs it); a token that never expires returns to the owner.
+        - _Adopt browser-flow token_: pipe its latest version directly from the regional
+          Secret Manager secret into `github-token` (never writing it to disk, stdout or
+          Terraform's state; this one-time read fires _The GitHub token read outside Cloud
+          Build_ once, expected and recorded privately):
+
+          ```sh
+          TEMP_SECRET="github-github-oauthtoken-…"   # the secret the browser flow created
+          gcloud secrets versions access latest --secret="$TEMP_SECRET" \
+            --location=$REGION --project=$PROJECT_ID \
+            | gcloud secrets versions add github-token --project=$PROJECT_ID --data-file=-
+          ```
+
+        - _Reject browser-flow token (classic PAT)_: revoke the Google Cloud Build OAuth
+          authorisation in the robot account's GitHub settings (deleting the Google secret
+          alone does not invalidate the token), then create a classic personal access token
+          as the robot account (`repo`, `read:user`, `read:org`; Cloud Build takes no
+          fine-grained token) with an expiry and add it without it reaching the terminal's
+          history, a file or Terraform's state:
+
+          ```sh
+          read -rs token
+          printf '%s' "$token" | gcloud secrets versions add github-token \
+            --project=$PROJECT_ID --data-file=-
+          unset token
+          ```
+
+          Before a classic token expires, add a new version the same way, re-apply, then
+          disable the old version.
+      - **Unconditional clean-up** (on both branches, and before returning an inconclusive
+        test to the owner): immediately remove Cloud Build's service agent's temporary
+        `roles/secretmanager.admin` binding (do not leave an expired conditional binding
+        in project IAM), and uninstall any personal GitHub App installation created on the
+        robot account's GitHub settings. Record the token's scopes and expiry in DHCW's
+        private governance record.
+
+   4. Set `github_app_installation_id` in `bootstrap.tfvars.json`. Sub-step 3's browser
+      flow made the `github` connection by hand, so import it rather than create a second:
 
       ```sh
       terraform -chdir=infra/bootstrap import -var-file="$vars" \
@@ -229,9 +339,15 @@ Terraform cannot make these; each project needs them first:
         "projects/$PROJECT_ID/locations/$REGION/connections/github"
       ```
 
-      Then apply again: it sets the connection's installation and credential, links this
-      repository and creates `infra-apply`. Only then delete any other connection or
-      secret the test made that `infra/bootstrap/` does not declare.
+      Then apply again: it sets the connection's `app_installation_id` and repoints its
+      credential to `github-token/versions/latest`, links this repository and creates
+      `infra-apply`. As soon as that apply ends (whether it succeeded or failed), revoke
+      the robot account's temporary `Admin` permission (sub-step 2). Once it succeeds,
+      delete the temporary regional secret (and any other connection or secret the test
+      made that `infra/bootstrap/` does not declare), and upload the updated
+      `bootstrap.tfvars.json` to the config bucket. If using temporary operator roles and
+      letting a push to `main` start step 8's `infra-apply`, remove
+      `roles/iam.serviceAccountUser` now (_Temporary operator roles_).
 
 7. **Ask DHCW's organisation administrators for the out-of-band controls** (`STY-119`
    D17, D32), recorded in DHCW's private governance record, not here:
@@ -255,13 +371,23 @@ Terraform cannot make these; each project needs them first:
    accounts, each by its primary address in lowercase, as IAM stores it; `STY-119` D12,
    `DEF-049`) and the same `waived_org_policies` as the bootstrap's, if any, to
    `gs://$PROJECT_ID-config/dev.tfvars.json`. The next push
-   to `main` runs `infra-apply`, which creates the repositories, `dev` on the
+   to `main` — or a one-time manual run
+   `gcloud builds triggers run infra-apply --branch=main --region=$REGION --project=$PROJECT_ID`
+   (remove `roles/iam.serviceAccountUser` immediately after queueing: _Temporary operator
+   roles_) — runs `infra-apply`, which creates the repositories, `dev` on the
    [placeholder](../../infra/envs/dev/README.md) and its triggers; `policy-check` follows
-   it. Once it has, set `dev_applied` in `bootstrap.tfvars.json` and apply the bootstrap
-   again, which starts `policy-check`'s schedule: until `dev` exists every scheduled
-   check would fail and alert. Check it runs: `gcloud scheduler jobs describe policy-check
+   it. Once `policy-check` passes, set `dev_applied` in `bootstrap.tfvars.json` and apply
+   the bootstrap again, which starts `policy-check`'s schedule: until `dev` exists every
+   scheduled check would fail and alert. Check it runs: `gcloud scheduler jobs describe policy-check
 --location=$REGION --project=$PROJECT_ID --format='value(state)'` prints `ENABLED`.
-   Merge no bump of a service's `containers/<service>.json` placeholder digest before
+   **Do not run `build-prod` or `build-dev-tools` by hand for the first deploy**: even
+   `gcloud builds triggers run build-prod --branch=main --region=$REGION --project=$PROJECT_ID`
+   writes an empty `ref` (`''`) in its signed SLSA v1.0 provenance rather than
+   `'refs/heads/main'`, which `deploy-dev` refuses closed. Under immutable tags, a manual
+   run also takes that commit's image tag for good and holds `dev` on the placeholder
+   until a newer commit is pushed to `main` (`deploy-dev` targets the newest `build-prod`
+   run of any status). Let a real push to `main` drive the first deploy off the
+   placeholder. Merge no bump of a service's `containers/<service>.json` placeholder digest before
    that service's first deploy, which knows a never-deployed service by it. `deploy-dev` verifies each image's SLSA v1.0
    provenance against the key pinned in
    [`infra/cloudbuild/provenance-key.json`](../../infra/cloudbuild/provenance-key.json):
@@ -370,10 +496,12 @@ service it left on the new commit unchecked; a failing run's last line, `REFUSED
 
 ## Re-apply the bootstrap
 
-From a clean checkout of `main`, logged in as step 5 says, apply as step 5 does but
-without its one-time import: copy `bootstrap.tfvars.json` back from the config bucket
-into a private temporary directory, read the plan, apply, run the checks below, then
-remove the directory and revoke both credentials:
+From a clean checkout of `main`, logged in as step 5 says (granting the session's
+temporary roles from _Temporary operator roles_ first when not using `roles/owner`), apply
+as step 5 does but without its one-time import: copy `bootstrap.tfvars.json` back from the
+config bucket into a private temporary directory, read the plan, apply, run the checks
+below, remove the temporary directory, remove and verify every temporary operator role
+gone, and only then revoke both credentials:
 
 ```sh
 vars="$(umask 077; mktemp -d)/bootstrap.tfvars.json"
@@ -435,7 +563,9 @@ the same apply, so a check that runs between the two fails its hash check and al
    ```
 
 4. **When the apply set IAP's settings**, as the first one with `STY-162` does, check
-   that the guard alert saw it. The apply sets them only after IAP's audit configuration
+   that the guard alert saw it (this and step 5 read `cloudaudit.googleapis.com/data_access`,
+   which needs `roles/logging.privateLogViewer`, not `roles/logging.viewer` alone). The
+   apply sets them only after IAP's audit configuration
    and the alerts exist:
 
    ```sh
@@ -459,7 +589,9 @@ the same apply, so a check that runs between the two fails its hash check and al
    ```
 
 6. **Run `policy-check`** (`gcloud builds triggers run policy-check-schedule
---region=$REGION --project=$PROJECT_ID`) and see it pass: its log shows the evaluator's
+--region=$REGION --project=$PROJECT_ID`; if using temporary operator roles, grant
+   `roles/iam.serviceAccountUser` only to queue this command and remove it immediately
+   before the check runs — _Temporary operator roles_) and see it pass: its log shows the evaluator's
    hash check (`/workspace/policy_check.py: OK`), `policy-check: PASS` and no
    `cannot read IAP's settings at …` line for any level (proving the four `TESTING`
    `getSettings` permissions work live; if any appears, stop and return to the owner).
@@ -499,7 +631,27 @@ cannot read, including a list that names a region Google could not reach or lack
 Each email names the alert; the build or audit log entry it links to says which
 principal and resource. An alert on an audit log entry matches it whatever its outcome,
 so an attempt Google refused alerts too, where Google logs it, as it did a refused
-secret read. The response:
+secret read.
+
+When operators hold `roles/resourcemanager.projectIamAdmin` without standing
+`roles/owner`, grant only the temporary roles needed for the response (see _Temporary
+operator roles_ for a bootstrap re-apply, log reads or queueing `policy-check-schedule`):
+
+- **Remove a bad IAM grant** (beside standing `roles/resourcemanager.projectIamAdmin`):
+  `roles/run.admin` (Cloud Run service grants), `roles/iap.admin` (IAP grants) and
+  `roles/iam.serviceAccountAdmin` (service-account grants).
+- **Emergency `--scaling=0`**: `roles/run.developer` (or `roles/run.admin`),
+  `roles/iam.serviceAccountUser` and `roles/artifactregistry.reader` (`DEF-050`).
+- **Delete a service account key**: `roles/iam.serviceAccountKeyAdmin`.
+- **Clear lower-level IAP settings**: `roles/iap.settingsAdmin`.
+- **Disable secret versions**: `roles/secretmanager.secretVersionManager`.
+
+Remove every watched temporary role (`roles/run.admin`, `roles/run.developer`,
+`roles/iam.serviceAccountKeyAdmin`, and `roles/iam.serviceAccountUser` — immediately after
+queueing `policy-check-schedule`, per _Temporary operator roles_) so `policy-check`
+passes, then remove and verify every remaining temporary role gone once resolved.
+
+The response:
 
 - **`policy-check` failed**: read the build's log, whose `FAIL` lines name each grant or
   setting. A `FAIL` that says it cannot list or read something is usually Google not
@@ -688,6 +840,27 @@ enabling an API, or a resource Terraform will adopt or remove. Strike an entry t
 once Terraform has. An IAM grant made by hand in any project, a policy change or a
 break-glass use goes in DHCW's private governance record while it stands; a line here
 saying that one was made, if any, waits until it has been removed.
+
+- **2026-12-16, `dev`**, the owner and an agent, bootstrapping a replacement `dev`
+  project cleanly from `main`:
+  - Granted temporary time-bound least-privilege roles to the operator account (no
+    `roles/owner`), removing `roles/iam.serviceAccountUser` before `policy-check` ran and
+    all remaining temporary roles once verified.
+  - ~~Enabled the initial APIs~~ (adopted by `infra/bootstrap/`), created the four service
+    agents and the bootstrap state bucket, and ran a one-time targeted apply of
+    `google_project_service.this` and `google_pubsub_topic.wake` before fixing
+    `infra/bootstrap/relay.tf`'s `for_each` over the wake-topic resource map.
+  - Created the GitHub connection by hand as step 6 describes (with a temporary 1-hour
+    grant of `roles/secretmanager.admin` to Cloud Build's service agent, then removed),
+    imported it into `infra/bootstrap/` and deleted the temporary secret the flow created.
+    The token outcome and robot-account details stay in DHCW's private governance record.
+  - Temporarily granted the robot GitHub account repository `Admin` during repository
+    linking and the first `infra-apply`, then revoked it once `infra-apply` finished.
+  - Ran `build-prod` and `build-dev-tools` once by hand with `--branch=main` (with a
+    brief `roles/iam.serviceAccountUser` grant immediately revoked); both built and pushed
+    tagged images without repository `Admin`, and `deploy-dev` refused their empty-`ref`
+    SLSA provenance, leaving both services on the placeholder for the next push to `main`.
+    Both tagged images stay under tag immutability; `deploy-dev` deploys neither.
 
 - **2026-12-04, `dev`**, an agent at the owner's request (`STY-126` D14), for Stage 3's
   proofs, each undone the same evening:

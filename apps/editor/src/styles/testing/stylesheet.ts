@@ -3,39 +3,25 @@
  * Prettier formats it. Test-only.
  */
 
-/** One custom property declaration. */
-export interface Declaration {
+/** A custom property or plain declaration. */
+interface Declaration {
   /** The enclosing top-level block: `:root`, `.dark`, `@theme inline`, … */
   block: string
   name: string
   value: string
-  /** The comment on the same line, if any: a primitive's source reference. */
-  reference: string | undefined
-  /** The last `@source` comment above it in its block. */
-  source: string | undefined
   line: number
 }
 
-/** A plain declaration (`outline: …`), for the literal-colour scan. */
-export interface Property {
-  block: string
-  name: string
-  value: string
-  line: number
-}
-
-const CUSTOM_PROPERTY = /^(--[\w-]+):\s*(.+?);\s*(?:\/\*\s*(.*?)\s*\*\/)?$/
+const CUSTOM_PROPERTY = /^(--[\w-]+):\s*(.+?);\s*(?:\/\*.*?\*\/)?$/
 const PROPERTY = /^([a-z-]+):\s*(.+?);$/
-const SOURCE = /^\/\*\s*@source\s+(\S+)\s*\*\/$/
 
 export function readStylesheet(css: string): {
   declarations: Declaration[]
-  properties: Property[]
+  properties: Declaration[]
 } {
   const declarations: Declaration[] = []
-  const properties: Property[] = []
+  const properties: Declaration[] = []
   const blocks: string[] = []
-  let source: string | undefined
   let inComment = false
   // A declaration Prettier wrapped over several lines, joined until its `;`.
   let pending: { text: string; line: number } | undefined
@@ -60,18 +46,12 @@ export function readStylesheet(css: string): {
       if (text.includes("*/")) inComment = false
       return
     }
-    const sourceMatch = SOURCE.exec(text)
-    if (sourceMatch) {
-      source = sourceMatch[1]
-      return
-    }
     if (text.startsWith("/*")) {
       if (!text.includes("*/")) inComment = true
       return
     }
     if (text.endsWith("{")) {
       blocks.push(text.slice(0, -1).trim())
-      if (blocks.length === 1) source = undefined
       return
     }
     if (text === "}") {
@@ -81,8 +61,8 @@ export function readStylesheet(css: string): {
     const block = blocks[0] ?? ""
     const custom = CUSTOM_PROPERTY.exec(text)
     if (custom) {
-      const [, name = "", value = "", reference] = custom
-      declarations.push({ block, name, value, reference, source, line })
+      const [, name = "", value = ""] = custom
+      declarations.push({ block, name, value, line })
       return
     }
     const property = PROPERTY.exec(text)
@@ -100,7 +80,7 @@ const COLOUR_LITERAL =
 
 /**
  * Whether a value holds a colour literal: hex, a colour function or a common named
- * colour. Custom property names (`--nhsw-tag-grey-ink`) don't count.
+ * colour. Custom property names (`--dhcw-nhsw-colour-tag-grey-text`) don't count.
  */
 export function hasColourLiteral(value: string): boolean {
   return COLOUR_LITERAL.test(value.replace(/--[\w-]+/g, ""))

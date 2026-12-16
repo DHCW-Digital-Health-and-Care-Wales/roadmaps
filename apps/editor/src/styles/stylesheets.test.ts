@@ -16,7 +16,7 @@ const GLOBALS = "/src/styles/globals.css"
 const css = stylesheets[GLOBALS] ?? ""
 
 describe("stylesheet discipline (ADR-010)", () => {
-  it("keeps the whole theme in globals.css, the only stylesheet", () => {
+  it("keeps globals.css the only editor stylesheet", () => {
     expect(Object.keys(stylesheets)).toEqual([GLOBALS])
   })
 

@@ -44,9 +44,9 @@ export function resolvedRoles(shared: string, local: string, state: string) {
     const value = values.get(name)
     const chain = [...path, name]
     if (path.includes(name))
-      throw new Error(`Circular reference: ${chain.join(" -> ")}`)
+      throw new Error(`${state}: Circular reference: ${chain.join(" -> ")}`)
     if (value === undefined)
-      throw new Error(`Unresolved reference: ${chain.join(" -> ")}`)
+      throw new Error(`${state}: Unresolved reference: ${chain.join(" -> ")}`)
     return value.replace(/var\(\s*(--[\w-]+)\s*\)/g, (_, target: string) =>
       resolve(target, chain),
     )

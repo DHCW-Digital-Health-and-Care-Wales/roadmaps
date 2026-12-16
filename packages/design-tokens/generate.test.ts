@@ -142,6 +142,20 @@ it("does not let an unmodelled condition hide a changed base role", () => {
   )
 })
 
+it.each([
+  ["--dhcw-source-missing", "Unresolved reference"],
+  ["--link", "Circular reference"],
+])("identifies the theme and broken reference through %s", (target, reason) => {
+  const local = `
+    :root { --link: var(--ink); --ink: #123456; }
+    .dark { --ink: var(${target}); }
+  `
+  expect(resolvedRoles("", local, "light")["--link"]).toBe("#123456")
+  expect(() => resolvedRoles("", local, "dark")).toThrow(
+    `dark: ${reason}: --link -> --ink -> ${target}`,
+  )
+})
+
 const approved = createRequire(import.meta.url)("./approved.json") as {
   shared: Record<string, string>
   editor: Record<string, string>

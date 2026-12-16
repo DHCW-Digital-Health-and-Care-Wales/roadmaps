@@ -1,4 +1,4 @@
-import { accessSync, readFileSync } from "node:fs"
+import { readFileSync } from "node:fs"
 
 import babel from "@rolldown/plugin-babel"
 import tailwindcss from "@tailwindcss/vite"
@@ -15,9 +15,6 @@ import {
   EDITOR_PORTS,
   resolveDevPorts,
 } from "../../scripts/worktree/dev-ports.ts"
-
-// Until STY-201 imports the CSS, exercise the filtered install without styling the app.
-accessSync(new URL(import.meta.resolve("@roadmaps/design-tokens/tokens.css")))
 
 const { version } = JSON.parse(
   readFileSync(new URL("./package.json", import.meta.url), "utf8"),
@@ -99,12 +96,11 @@ export default defineConfig(({ command, mode }) => ({
     // (DEF-022); Testing Library's waits are set in the setup file.
     testTimeout: 15_000,
     // Vitest empties the stylesheets it doesn't process, `?raw` imports included; the
-    // token tests read the text of every stylesheet in src/ and of the pinned DHCW
-    // release's Sass.
+    // token tests read every stylesheet in src/ and the shared token export.
     css: {
       include: [
         /\/src\/.+\.(?:css|scss|sass|less|styl|stylus|pcss|postcss)(?:\?|$)/,
-        /node_modules\/dhcw-design-system\/src\/.+\.scss/,
+        /\/design-tokens\/tokens\.css/,
       ],
     },
     // Hermetic placeholder config so modules importing `@/app/config` load in tests.

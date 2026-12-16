@@ -55,7 +55,6 @@
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "babel-plugin-react-compiler": "^1.0.0",
-    "dhcw-design-system": "github:DHCW-Digital-Health-and-Care-Wales/dhcw-design-system#v0.1.113",
     "eslint": "catalog:",
     "eslint-plugin-better-tailwindcss": "4.12.0",
     "eslint-plugin-i18next": "catalog:",

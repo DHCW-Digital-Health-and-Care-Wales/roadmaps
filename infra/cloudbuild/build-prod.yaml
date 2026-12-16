@@ -4,14 +4,14 @@
 # provenance's allow-list is empty. Every step image is pinned in
 # step-images.compose.yaml.
 steps:
-  - name: gcr.io/cloud-builders/docker:29@sha256:7ba597a11d6949079edc340293a228c604aaec837f718189328d3c9fdf9cbca7
+  - name: gcr.io/cloud-builders/docker:29@sha256:f27ecd085cc274ea02f5407f37f414bae212a8cb038f50758aff57b3d6ebdc99
     id: build
     args:
       - build
       - --build-arg=GITHUB_SHA=$COMMIT_SHA
       - --tag=$LOCATION-docker.pkg.dev/$PROJECT_ID/roadmaps/roadmaps:$COMMIT_SHA
       - .
-  - name: gcr.io/cloud-builders/docker:29@sha256:7ba597a11d6949079edc340293a228c604aaec837f718189328d3c9fdf9cbca7
+  - name: gcr.io/cloud-builders/docker:29@sha256:f27ecd085cc274ea02f5407f37f414bae212a8cb038f50758aff57b3d6ebdc99
     id: prove
     entrypoint: bash
     args:

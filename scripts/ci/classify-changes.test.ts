@@ -53,6 +53,7 @@ describe("classify-changes.sh", () => {
         "apps/public-site/README.md",
         "apps/typescript-react-conventions.md",
         "fixtures/sheets/README.md",
+        "packages/design-tokens/README.md",
       ],
     ],
     [
@@ -154,6 +155,9 @@ describe("classify-changes.sh", () => {
 
   it.each([
     ["the lockfile", ["pnpm-lock.yaml"]],
+    ["the shared stylesheet", ["packages/design-tokens/tokens.css"]],
+    ["the token generator", ["packages/design-tokens/generate.ts"]],
+    ["the token manifest", ["packages/design-tokens/package.json"]],
     ["any other package", ["packages/other/src/index.ts"]],
     ["a package whose name starts as api-types", ["packages/api-types-x/a.ts"]],
     [

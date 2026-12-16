@@ -16,7 +16,7 @@ pre-commit:
       glob: "*.{ts,mjs,js}"
       exclude:
         - "apps/**"
-        - "packages/**"
+        - "packages/api-types/**"
       run: node_modules/.bin/eslint --max-warnings=0 --no-warn-ignored {staged_files}
 
     - name: eslint (editor)

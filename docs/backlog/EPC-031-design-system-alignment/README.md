@@ -1,7 +1,7 @@
 # EPC-031: Design system alignment — share DHCW tokens without tying either app to Tailwind
 
 - **Status**: Active — token source and public migration agreed; the editor decision awaits public results
-- **Progress**: 1 of 18 terminal; next selectable: STY-200
+- **Progress**: 2 of 18 terminal; next selectable: STY-201
 - **Binding ADRs**: ADR-005, ADR-008, ADR-010, ADR-016, ADR-022
 
 ## Summary
@@ -128,26 +128,26 @@ pixel baselines. Publish paired screenshots for visible changes.
 
 ## Stories
 
-| ID      | Story                                                                                                   | Area                         | Depends on                | State |
-| ------- | ------------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------------- | ----- |
-| STY-199 | [Agree the token source](../_archive/EPC-031-design-system-alignment/STY-199-agree-the-token-source.md) | Docs                         | —                         | ✅    |
-| STY-200 | [Generate shared CSS from DHCW tokens](STY-200-generate-shared-css.md)                                  | Infrastructure + CI/CD       | STY-199                   |       |
-| STY-201 | [Switch the editor's token source](STY-201-editor-token-source.md)                                      | Features/UI                  | STY-200                   |       |
-| STY-202 | [Style the public shell with CSS Modules](STY-202-public-site-shell.md)                                 | Features/UI                  | STY-099                   |       |
-| STY-203 | [Find a public roadmap](STY-203-public-roadmap-discovery.md)                                            | Features/UI                  | STY-202                   |       |
-| STY-204 | [Read a public roadmap](STY-204-public-roadmap-reading.md)                                              | Features/UI                  | STY-202                   |       |
-| STY-205 | [Build the public site without Tailwind](STY-205-remove-public-tailwind.md)                             | Infrastructure + Features/UI | STY-203, STY-204          |       |
-| STY-206 | [Decide on the editor migration](STY-206-decide-on-editor-migration.md)                                 | Docs                         | STY-201, STY-205          |       |
-| STY-207 | [Protect editor styles and migrate buttons](STY-207-editor-css-foundations.md)                          | Features/UI + Infrastructure | STY-206                   |       |
-| STY-208 | [Migrate fields and feedback](STY-208-editor-fields-and-feedback.md)                                    | Features/UI                  | STY-207                   |       |
-| STY-209 | [Migrate menus, dialogs and panels](STY-209-editor-overlays.md)                                         | Features/UI                  | STY-207                   |       |
-| STY-210 | [Navigate the editor](STY-210-editor-shell.md)                                                          | Features/UI                  | STY-208, STY-209          |       |
-| STY-211 | [Sign in and manage membership](STY-211-editor-access.md)                                               | Features/UI                  | STY-210                   |       |
-| STY-212 | [Find roadmaps and manage shared lists](STY-212-editor-lists.md)                                        | Features/UI                  | STY-210                   |       |
-| STY-213 | [Read a roadmap in the editor](STY-213-editor-roadmap-detail.md)                                        | Features/UI                  | STY-212                   |       |
-| STY-214 | [Edit roadmaps and items](STY-214-editor-forms.md)                                                      | Features/UI                  | STY-213                   |       |
-| STY-215 | [Move items and review changes before publishing](STY-215-editor-review-and-publishing.md)              | Features/UI                  | STY-213                   |       |
-| STY-216 | [Retire Tailwind from the workspace](STY-216-retire-tailwind.md)                                        | Infrastructure + Features/UI | STY-211, STY-214, STY-215 |       |
+| ID      | Story                                                                                                              | Area                         | Depends on                | State |
+| ------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------- | ------------------------- | ----- |
+| STY-199 | [Agree the token source](../_archive/EPC-031-design-system-alignment/STY-199-agree-the-token-source.md)            | Docs                         | —                         | ✅    |
+| STY-200 | [Generate shared CSS from DHCW tokens](../_archive/EPC-031-design-system-alignment/STY-200-generate-shared-css.md) | Infrastructure + CI/CD       | STY-199                   | ✅    |
+| STY-201 | [Switch the editor's token source](STY-201-editor-token-source.md)                                                 | Features/UI                  | STY-200                   |       |
+| STY-202 | [Style the public shell with CSS Modules](STY-202-public-site-shell.md)                                            | Features/UI                  | STY-099                   |       |
+| STY-203 | [Find a public roadmap](STY-203-public-roadmap-discovery.md)                                                       | Features/UI                  | STY-202                   |       |
+| STY-204 | [Read a public roadmap](STY-204-public-roadmap-reading.md)                                                         | Features/UI                  | STY-202                   |       |
+| STY-205 | [Build the public site without Tailwind](STY-205-remove-public-tailwind.md)                                        | Infrastructure + Features/UI | STY-203, STY-204          |       |
+| STY-206 | [Decide on the editor migration](STY-206-decide-on-editor-migration.md)                                            | Docs                         | STY-201, STY-205          |       |
+| STY-207 | [Protect editor styles and migrate buttons](STY-207-editor-css-foundations.md)                                     | Features/UI + Infrastructure | STY-206                   |       |
+| STY-208 | [Migrate fields and feedback](STY-208-editor-fields-and-feedback.md)                                               | Features/UI                  | STY-207                   |       |
+| STY-209 | [Migrate menus, dialogs and panels](STY-209-editor-overlays.md)                                                    | Features/UI                  | STY-207                   |       |
+| STY-210 | [Navigate the editor](STY-210-editor-shell.md)                                                                     | Features/UI                  | STY-208, STY-209          |       |
+| STY-211 | [Sign in and manage membership](STY-211-editor-access.md)                                                          | Features/UI                  | STY-210                   |       |
+| STY-212 | [Find roadmaps and manage shared lists](STY-212-editor-lists.md)                                                   | Features/UI                  | STY-210                   |       |
+| STY-213 | [Read a roadmap in the editor](STY-213-editor-roadmap-detail.md)                                                   | Features/UI                  | STY-212                   |       |
+| STY-214 | [Edit roadmaps and items](STY-214-editor-forms.md)                                                                 | Features/UI                  | STY-213                   |       |
+| STY-215 | [Move items and review changes before publishing](STY-215-editor-review-and-publishing.md)                         | Features/UI                  | STY-213                   |       |
+| STY-216 | [Retire Tailwind from the workspace](STY-216-retire-tailwind.md)                                                   | Infrastructure + Features/UI | STY-211, STY-214, STY-215 |       |
 
 ## Sequencing
 

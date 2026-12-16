@@ -6,11 +6,10 @@ import tseslint from "typescript-eslint"
 
 import { noFixedPausesInTests } from "./eslint.base.ts"
 
-// The root package's own TypeScript, and the agent skills' scripts, which Node runs as
-// they are, with no type information. Each app under apps/ and each package under
-// packages/ is linted by its own config.
+// Repository tooling (including the design token generator) and agent skills.
+// Each app and the API types package have their own config.
 export default defineConfig(
-  globalIgnores(["apps", "packages"]),
+  globalIgnores(["apps", "packages/api-types"]),
   {
     files: ["**/*.ts"],
     extends: [

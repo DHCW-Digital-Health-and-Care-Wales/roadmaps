@@ -30,10 +30,12 @@ WORKDIR /build
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/editor/package.json apps/editor/
 COPY packages/api-types/package.json packages/api-types/
+COPY packages/design-tokens/package.json packages/design-tokens/
 RUN pnpm install --frozen-lockfile --filter "@roadmaps/editor..."
 COPY tsconfig.base.json ./
 COPY scripts/worktree/dev-ports.ts scripts/worktree/
 COPY packages/api-types/src packages/api-types/src
+COPY packages/design-tokens/tokens.css packages/design-tokens/
 COPY apps/editor apps/editor
 # The commit the footer names; a build without it says "dev".
 ARG GITHUB_SHA

@@ -1,0 +1,20 @@
+{
+  "name": "@roadmaps/design-tokens",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Shared DHCW design values for the Roadmap Editor and public site.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./tokens.css": "./tokens.css"
+  },
+  "scripts": {
+    "build": "node generate.ts --check",
+    "generate": "node generate.ts"
+  },
+  "devDependencies": {
+    "dhcw-design-system": "1.8.0",
+    "postcss": "^8.5.33",
+    "vitest": "catalog:"
+  }
+}

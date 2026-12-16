@@ -1,6 +1,5 @@
-// The root package's own TypeScript: the repository's checks, the worktree script's
-// tests, their configs and the ESLint base the apps extend. Each app under apps/ has
-// its own.
+// Repository checks, design token tooling, worktree tests and shared ESLint config.
+// Each app under apps/ has its own TypeScript config.
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
@@ -14,6 +13,7 @@
     "eslint.base.ts",
     "vitest.config.ts",
     "build",
+    "packages/design-tokens",
     "scripts"
   ]
 }

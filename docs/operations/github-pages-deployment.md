@@ -52,8 +52,9 @@ changes ──┤                            │
   but blocks no merge or deploy. A finding accepted for a while goes in
   `osv-scanner.toml` or `.trivyignore.yaml`, with its reason and an expiry.
 - `pnpm install --frozen-lockfile` fails when the lockfile holds a version published
-  less than a week ago (`minimumReleaseAge` in `pnpm-workspace.yaml`), so a security
-  update younger than that needs its versions in `minimumReleaseAgeExclude` first.
+  less than a week ago (`minimumReleaseAge` in `pnpm-workspace.yaml`) unless
+  `minimumReleaseAgeExclude` lists that exact version. Younger security updates
+  need their own entries.
 - `ci-result` (_CI result_) runs after every other job, whatever they did, and fails if
   any failed or was cancelled; a job skipped by its paths or its event passes. It is the
   one check `main`'s ruleset requires ([protecting main](protecting-main.md)), so a new

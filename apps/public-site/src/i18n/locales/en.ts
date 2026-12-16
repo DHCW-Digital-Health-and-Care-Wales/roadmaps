@@ -16,7 +16,6 @@ export const en = {
     skipLink: "Skip to content",
     backToTop: "Back to top",
     organisation: "Digital Health and Care Wales",
-    organisationFooter: "Digital Health and Care Wales",
     homeLink: "Digital Health and Care Wales roadmaps home",
     phaseBadge: "Beta",
     phaseBanner:
@@ -47,6 +46,7 @@ export const en = {
     closeMenu: "Close menu",
   },
   footer: {
+    copyright: "© Digital Health and Care Wales",
     nav: "Footer links",
     roadmapData: "Roadmap data (JSON)",
     // The link to the Open Government Licence, distinct from the code's licence.

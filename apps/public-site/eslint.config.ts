@@ -3,9 +3,11 @@ import { globalIgnores } from "eslint/config"
 import globals from "globals"
 
 import { reactAppConfig } from "../../eslint.base.ts"
+import { designTokenRules } from "./scripts/design-token-lint.ts"
 
 export default reactAppConfig(
   { tsconfigRootDir: import.meta.dirname },
+  designTokenRules,
   globalIgnores([
     "dist",
     "dist-ssr",

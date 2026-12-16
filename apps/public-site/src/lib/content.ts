@@ -42,23 +42,38 @@ export interface Category {
   /** Its snapshot name, or null for "Other roadmaps", named in the catalogues. */
   name: Localised | null
   /** Icon background, at least 3:1 contrast against white. */
-  colour: string
+  iconClasses: string
   icon: LucideIcon
 }
 
-type Look = Pick<Category, "colour" | "icon">
+type Look = Pick<Category, "iconClasses" | "icon">
 
-const CATEGORY_LOOKS: Record<BuiltInCategoryKey, Look> = {
-  "public-health-apps": { colour: "#0b7a5a", icon: ShieldPlus },
-  "gp-community-services": { colour: "#325083", icon: House },
-  "tests-scans-results": { colour: "#0e7189", icon: FlaskConical },
-  "urgent-emergency-care": { colour: "#b3261e", icon: Ambulance },
-  "hospital-specialist-care": { colour: "#6b3fa0", icon: Hospital },
-  "national-systems-data": { colour: "#7a4a00", icon: Database },
+const CATEGORY_CLASSES: Record<BuiltInCategoryKey, Look> = {
+  "public-health-apps": { iconClasses: "bg-category-health", icon: ShieldPlus },
+  "gp-community-services": {
+    iconClasses: "bg-category-community",
+    icon: House,
+  },
+  "tests-scans-results": {
+    iconClasses: "bg-category-tests",
+    icon: FlaskConical,
+  },
+  "urgent-emergency-care": {
+    iconClasses: "bg-category-urgent",
+    icon: Ambulance,
+  },
+  "hospital-specialist-care": {
+    iconClasses: "bg-category-hospital",
+    icon: Hospital,
+  },
+  "national-systems-data": { iconClasses: "bg-category-data", icon: Database },
 }
 
 /** The look of "Other roadmaps" and of any category not built in. */
-const NEUTRAL_LOOK: Look = { colour: "#5a6675", icon: LayoutGrid }
+const NEUTRAL_CLASSES: Look = {
+  iconClasses: "bg-category-neutral",
+  icon: LayoutGrid,
+}
 
 /** Whether a key is one of DHCW's built-in categories, with its own look and description. */
 export const isBuiltInCategoryKey = (
@@ -70,12 +85,12 @@ export const isBuiltInCategoryKey = (
 export const toCategory = ({ key, name }: CategoryRef): Category => ({
   key,
   name,
-  ...(isBuiltInCategoryKey(key) ? CATEGORY_LOOKS[key] : NEUTRAL_LOOK),
+  ...(isBuiltInCategoryKey(key) ? CATEGORY_CLASSES[key] : NEUTRAL_CLASSES),
 })
 
 /** The last landing page group, for roadmaps with no Category. */
 export const OTHER_CATEGORY: Category = {
   key: null,
   name: null,
-  ...NEUTRAL_LOOK,
+  ...NEUTRAL_CLASSES,
 }

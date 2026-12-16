@@ -38,12 +38,12 @@ export function SearchBar({
     <div
       role="search"
       aria-label={strings.landing.search}
-      className="border-b border-border pb-6"
+      className="border-b border-border pb-6 text-compact"
     >
       <label htmlFor={id} className="block font-medium text-heading">
         {strings.landing.findProduct}
       </label>
-      <p id={`${id}-hint`} className="mt-0.5 text-sm text-ink-700">
+      <p id={`${id}-hint`} className="mt-0.5 text-meta text-secondary">
         {strings.landing.findProductHint}
       </p>
       <input
@@ -55,10 +55,10 @@ export function SearchBar({
         onChange={(event) => {
           onQueryChange(event.target.value)
         }}
-        className="mt-1 w-full max-w-sm rounded-sm border-2 border-ink-700 bg-surface px-3 py-2 text-base sm:w-96"
+        className="mt-1 w-full max-w-sm rounded-sm border-2 border-input bg-surface px-3 py-2 text-compact sm:w-96"
       />
       {children}
-      <p role="status" className="mt-4 text-sm text-ink-700">
+      <p role="status" className="mt-4 text-meta text-secondary">
         {status(announcedQuery)}
       </p>
     </div>

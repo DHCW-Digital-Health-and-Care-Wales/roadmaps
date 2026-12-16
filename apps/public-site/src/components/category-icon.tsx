@@ -1,6 +1,6 @@
 import type { Category } from "../lib/content"
 
-const SIZES = {
+const SIZE_CLASSES = {
   small: { circle: "h-10 w-10", icon: "h-5 w-5" },
   large: { circle: "h-12 w-12", icon: "h-6 w-6" },
 }
@@ -11,16 +11,15 @@ export function CategoryIcon({
   size,
 }: {
   category: Category
-  size: keyof typeof SIZES
+  size: keyof typeof SIZE_CLASSES
 }) {
-  const { icon: Icon, colour } = category
+  const { icon: Icon, iconClasses } = category
   return (
     <span
       aria-hidden="true"
-      className={`grid shrink-0 place-items-center rounded-full text-white ${SIZES[size].circle}`}
-      style={{ backgroundColor: colour }}
+      className={`grid shrink-0 place-items-center rounded-full text-inverse ${iconClasses} ${SIZE_CLASSES[size].circle}`}
     >
-      <Icon className={SIZES[size].icon} />
+      <Icon className={SIZE_CLASSES[size].icon} />
     </span>
   )
 }

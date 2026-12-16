@@ -28,16 +28,16 @@ export function CategorySection({
       id={id}
       aria-labelledby={headingId}
       // The margin keeps the gap above the heading when a tile jumps here.
-      className="scroll-mt-(--block-gap)"
+      className="scroll-mt-section"
     >
       <div className="flex items-center gap-3.5">
         <CategoryIcon category={category} size="large" />
         <div>
-          <h2 id={headingId} className="text-2xl font-bold text-heading">
+          <h2 id={headingId} className="text-section font-bold text-heading">
             <CategoryName category={category} />
           </h2>
           {description ? (
-            <p className="mt-0.5 text-ink-700">{description}</p>
+            <p className="mt-0.5 text-secondary">{description}</p>
           ) : null}
         </div>
       </div>

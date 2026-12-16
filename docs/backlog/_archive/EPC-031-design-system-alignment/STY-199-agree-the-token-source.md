@@ -70,7 +70,7 @@ evidence and the approval needed to retain each exception.
   against upstream monthly and on every deliberate upgrade. Show old and new
   values and affected uses. A version bump alone must not change either UI.
 - **D7** (owner, 2026-12-16, round 3 Q7a–Q8a): start with 1.8.0. After the
-  source switch, [STY-099](../../EPC-029-public-site-dhcw-design-tokens/STY-099-the-public-site-takes-the-dhcw-design-tokens.md)
+  source switch, [STY-099](../EPC-029-public-site-dhcw-design-tokens/STY-099-the-public-site-takes-the-dhcw-design-tokens.md)
   is the first adoption round. For each review with actionable differences,
   one separate PR covers both apps with before/after comparisons and adopts
   or explicitly justifies retaining every deviation for owner approval.

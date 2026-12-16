@@ -9,8 +9,8 @@ import { CategoryName } from "./category-name"
 
 const NAV_ID = "categories"
 
-const tileClass =
-  "flex h-full gap-3.5 rounded-card border border-border bg-surface px-5 py-4 text-ink-900 no-underline"
+const tileClasses =
+  "flex h-full gap-3.5 rounded-card border border-border p-card text-compact text-foreground no-underline"
 
 /**
  * Jump links to each category's section, with the number of matches. A
@@ -34,16 +34,16 @@ export function CategoryTiles({ tiles }: { tiles: CategoryTile[] }) {
               <CategoryIcon category={category} size="small" />
               <span>
                 <span
-                  className={`block text-lg font-bold text-heading ${count ? "group-hover:underline" : ""}`}
+                  className={`block text-item font-bold text-heading ${count ? "group-hover:underline" : ""}`}
                 >
                   <CategoryName category={category} />
                 </span>
                 {description ? (
-                  <span className="mt-0.5 block text-sm text-ink-700">
+                  <span className="mt-0.5 block text-meta text-secondary">
                     {description}
                   </span>
                 ) : null}
-                <span className="mt-1.5 block text-sm text-ink-700">
+                <span className="mt-1.5 block text-meta text-secondary">
                   {strings.landing.roadmapCount(count)}
                 </span>
               </span>
@@ -54,12 +54,12 @@ export function CategoryTiles({ tiles }: { tiles: CategoryTile[] }) {
               {count ? (
                 <a
                   href={`#${categorySectionId(category)}`}
-                  className={`group ${tileClass} transition-shadow hover:border-border-strong hover:shadow-md`}
+                  className={`group card-focus-ring ${tileClasses} bg-surface transition-shadow hover:border-border-strong hover:shadow-md`}
                 >
                   {content}
                 </a>
               ) : (
-                <div className={`${tileClass} bg-surface-subtle`}>
+                <div className={`${tileClasses} bg-surface-subtle`}>
                   {content}
                 </div>
               )}

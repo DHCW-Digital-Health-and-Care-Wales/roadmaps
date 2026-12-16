@@ -20,14 +20,14 @@ export function InfoPage({ page }: { page: InfoPageId }) {
       <div className="page-intro">
         <h1
           tabIndex={-1}
-          className="mx-auto max-w-content text-3xl font-bold text-heading"
+          className="mx-auto max-w-content text-title font-bold text-heading"
         >
           {heading}
         </h1>
       </div>
       <div className="page-body">
         <div className="mx-auto max-w-content">
-          <div className="max-w-3xl space-y-4 leading-relaxed text-ink-900">
+          <div className="max-w-3xl space-y-rhythm text-foreground">
             {paragraphs.map((paragraph) => (
               <p key={paragraph}>{paragraph}</p>
             ))}

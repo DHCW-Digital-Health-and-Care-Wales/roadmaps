@@ -12,7 +12,8 @@ import {
 import { EmptyItems } from "./empty-items"
 import { RoadmapListItem } from "./roadmap-list-item"
 
-const linkButton = "text-action underline underline-offset-4 hover:decoration-2"
+const linkButtonClasses =
+  "text-action underline underline-offset-4 hover:decoration-2"
 
 /**
  * The roadmap as a compact, text-first list: counts at a glance, then each
@@ -49,13 +50,10 @@ export function RoadmapList({
   }
 
   return (
-    <div
-      id="roadmap"
-      className="page-section scroll-mt-28 short:scroll-mt-0 bg-surface"
-    >
+    <div id="roadmap" className="page-section scroll-mt-28 short:scroll-mt-0">
       <div className="mx-auto max-w-content">
         <div className="max-w-3xl">
-          <nav aria-label={strings.roadmap.atAGlance}>
+          <nav aria-label={strings.roadmap.atAGlance} className="text-compact">
             <ul className="grid grid-cols-2 gap-2 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none">
               {groups
                 .filter((g) => g.glance)
@@ -63,18 +61,18 @@ export function RoadmapList({
                   <li key={g.id}>
                     <a
                       href={`#${placementHeadingId(g.id)}`}
-                      className="block h-full rounded-card border border-border px-4 py-3 text-ink-900 hover:border-action"
+                      className="card-focus-ring block h-full rounded-card border border-border px-4 py-3 text-foreground hover:border-action"
                     >
-                      <span className="block text-3xl leading-tight font-bold text-heading">
+                      <span className="block text-item font-bold text-heading">
                         {g.items.length}
                         {g.items.length < g.total ? (
-                          <span className="text-base font-normal text-ink-700">
+                          <span className="text-compact font-normal text-secondary">
                             {" "}
                             {strings.roadmap.ofTotal({ total: g.total })}
                           </span>
                         ) : null}
                       </span>
-                      <span className="text-sm text-ink-700">
+                      <span className="text-meta text-secondary">
                         {placementHeading(g.id, strings)}
                       </span>
                     </a>
@@ -84,10 +82,10 @@ export function RoadmapList({
           </nav>
 
           {expandable.length > 0 ? (
-            <div className="mt-6 flex gap-4 text-sm">
+            <div className="mt-6 flex gap-4 text-meta">
               <button
                 type="button"
-                className={linkButton}
+                className={linkButtonClasses}
                 onClick={() => {
                   setOpen(new Set(expandable))
                 }}
@@ -96,7 +94,7 @@ export function RoadmapList({
               </button>
               <button
                 type="button"
-                className={linkButton}
+                className={linkButtonClasses}
                 onClick={() => {
                   setOpen(new Set())
                 }}
@@ -114,13 +112,13 @@ export function RoadmapList({
             >
               <h2
                 id={placementHeadingId(g.id)}
-                className="border-b-2 border-heading pb-2 text-2xl font-bold text-heading"
+                className="border-b-2 border-heading pb-2 text-section font-bold text-heading"
               >
                 {placementHeading(g.id, strings)}
                 {filter.org ? (
                   <>
                     {" "}
-                    <span className="text-lg font-normal text-ink-700">
+                    <span className="text-item font-normal text-secondary">
                       {countInParentheses(
                         { shown: g.items.length, total: g.total },
                         strings,

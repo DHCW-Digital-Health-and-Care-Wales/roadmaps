@@ -12,7 +12,7 @@ import {
   type OrgFilter,
 } from "../lib/types"
 
-const linkText = "underline underline-offset-4 hover:decoration-2"
+const linkTextClasses = "underline underline-offset-4 hover:decoration-2"
 
 /**
  * "Filter by organisation": a quiet disclosure with a dropdown of the
@@ -62,15 +62,15 @@ export function OrgFilterDisclosure({
       onToggle={(event) => {
         setOpen(event.currentTarget.open)
       }}
-      className={`group ${className}`}
+      className={`group text-compact ${className}`}
     >
       {/* Icons sit on the first line of text (mt-0.5 centres a 16px icon in
           the 20px line), so they stay beside it when the label wraps. */}
       <summary
-        className={`${end ? "ml-auto flex w-fit" : "inline-flex"} cursor-pointer list-none items-start gap-1.5 rounded-sm text-sm font-medium text-action [&::-webkit-details-marker]:hidden`}
+        className={`${end ? "ml-auto flex w-fit" : "inline-flex"} cursor-pointer list-none items-start gap-1.5 rounded-sm text-meta font-medium text-action [&::-webkit-details-marker]:hidden`}
       >
         <ListFilter aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-        <span className={linkText}>
+        <span className={linkTextClasses}>
           {org
             ? strings.filter.filteredByOrganisation({
                 organisation: <ContentText value={org.shortName} />,
@@ -92,7 +92,7 @@ export function OrgFilterDisclosure({
         >
           {strings.filter.organisation}
         </label>
-        <p id={`${id}-org-hint`} className="mt-0.5 text-sm text-ink-700">
+        <p id={`${id}-org-hint`} className="mt-0.5 text-meta text-secondary">
           {strings.filter.organisationHint}
         </p>
         <select
@@ -107,7 +107,7 @@ export function OrgFilterDisclosure({
               includeNational,
             })
           }}
-          className="mt-1 w-full rounded-sm border-2 border-ink-700 bg-surface px-3 py-2 text-base"
+          className="mt-1 w-full rounded-sm border-2 border-input bg-surface px-3 py-2 text-compact"
         >
           <option value="">{strings.filter.allOrganisations}</option>
           {ORGANISATION_GROUP_IDS.map((group) => {
@@ -141,13 +141,13 @@ export function OrgFilterDisclosure({
                 setOrgFilter({ org, includeNational: event.target.checked })
               }}
               aria-describedby={`${id}-all-hint`}
-              className="mt-0.5 h-5 w-5 shrink-0 accent-heading"
+              className="mt-0.5 h-5 w-5 shrink-0 accent-primary"
             />
             <div>
               <label htmlFor={`${id}-all`} className="font-medium text-heading">
                 {strings.filter.includeAllWales}
               </label>
-              <p id={`${id}-all-hint`} className="text-sm text-ink-700">
+              <p id={`${id}-all-hint`} className="text-meta text-secondary">
                 {strings.filter.includeAllWalesHint}
               </p>
             </div>
@@ -163,7 +163,7 @@ export function OrgFilterDisclosure({
                 // The button goes, so move focus to the dropdown.
                 selectRef.current?.focus()
               }}
-              className={`text-sm font-medium text-action ${linkText}`}
+              className={`text-meta font-medium text-action ${linkTextClasses}`}
             >
               {strings.filter.clearFilter}
             </button>

@@ -56,7 +56,7 @@
     "@vitejs/plugin-react": "catalog:",
     "babel-plugin-react-compiler": "^1.0.0",
     "eslint": "catalog:",
-    "eslint-plugin-better-tailwindcss": "4.12.0",
+    "eslint-plugin-better-tailwindcss": "catalog:",
     "eslint-plugin-i18next": "catalog:",
     "jsdom": "catalog:",
     "msw": "^3.0.10",

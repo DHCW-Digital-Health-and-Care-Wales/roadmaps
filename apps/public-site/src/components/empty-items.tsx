@@ -27,7 +27,7 @@ export function EmptyItems({
   const hidden = hiddenCount(filter, total)
 
   return (
-    <div className={`text-ink-700 ${className}`.trim()}>
+    <div className={`text-secondary ${className}`}>
       <p>{emptyText(filter, total, strings, lang)}</p>
       {hidden > 0 ? (
         <button
@@ -41,7 +41,7 @@ export function EmptyItems({
             })
             focusCard(section?.querySelector("[data-filter-card]") ?? undefined)
           }}
-          className="mt-2 text-sm font-medium text-action underline underline-offset-4 hover:decoration-2"
+          className="mt-2 text-meta font-medium text-action underline underline-offset-4 hover:decoration-2"
         >
           {strings.roadmap.showHiddenItems(hidden)}
         </button>

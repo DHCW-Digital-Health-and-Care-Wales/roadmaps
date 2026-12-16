@@ -8,7 +8,7 @@ import { FilterChip, FilterStrip } from "./header-filter"
 import { LanguageToggle } from "./language-toggle"
 
 /**
- * Brand header: NHS Wales Blue bar with the DHCW logo (linking to all
+ * Brand header: navy bar with the DHCW logo (linking to all
  * roadmaps), in-page navigation on product pages, the organisation filter
  * while one is set, and the language toggle. Below `lg` the section links
  * move into a menu button, so the filter chip and language toggle fit on one
@@ -36,22 +36,32 @@ export function SiteHeader({
   const home = withOrgFilter(pathFor(lang, null), filter)
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 bg-nhs-wales-blue text-white shadow-md short:absolute">
-      <div className="mx-auto flex max-w-content items-center justify-between gap-4 px-4 py-3 sm:px-6">
+    <header
+      className="fixed inset-x-0 top-0 z-50 bg-header text-compact text-inverse shadow-md short:absolute"
+      onBlur={(event) => {
+        if (
+          event.relatedTarget &&
+          !event.currentTarget.contains(event.relatedTarget)
+        ) {
+          setMobileMenuOpen(false)
+        }
+      }}
+    >
+      <div className="mx-auto flex h-18 max-w-content items-center justify-between gap-2 px-page py-3 sm:h-22 sm:gap-4">
         <a
           href={home}
           onClick={onNavigate(home)}
-          className="flex items-center"
+          className="flex min-w-0 items-center"
           aria-label={strings.site.homeLink}
         >
           <img
             src={logoImage}
             alt={strings.site.organisation}
-            className="h-12 w-auto object-contain sm:h-16"
+            className="max-h-12 w-35 object-contain sm:max-h-16 sm:w-46"
           />
         </a>
 
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
           {navLinks.length > 0 ? (
             <nav
               aria-label={strings.header.sectionsNav}
@@ -62,7 +72,7 @@ export function SiteHeader({
                   <li key={link.href}>
                     <a
                       href={link.href}
-                      className="rounded-sm px-3 py-2 text-sm font-medium transition-colors hover:bg-white hover:text-nhs-wales-blue"
+                      className="rounded-sm px-3 py-2 text-meta font-medium transition-colors hover:bg-surface hover:text-header"
                     >
                       {link.label}
                     </a>
@@ -83,7 +93,7 @@ export function SiteHeader({
               }}
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav"
-              className="rounded-sm p-2 transition-colors hover:bg-white/15 lg:hidden"
+              className="rounded-sm p-2 transition-colors hover:bg-primary-hover lg:hidden"
             >
               <span className="sr-only">
                 {mobileMenuOpen
@@ -106,7 +116,7 @@ export function SiteHeader({
         <nav
           id="mobile-nav"
           aria-label={strings.header.sectionsNav}
-          className="border-t border-white/20 px-4 pb-4 lg:hidden"
+          className="border-t border-inverse px-4 pb-4 lg:hidden"
         >
           <ul className="flex flex-col gap-1 pt-2">
             {navLinks.map((link) => (
@@ -116,7 +126,7 @@ export function SiteHeader({
                   onClick={() => {
                     setMobileMenuOpen(false)
                   }}
-                  className="block rounded-sm px-3 py-2 font-medium transition-colors hover:bg-white hover:text-nhs-wales-blue"
+                  className="block rounded-sm px-3 py-2 font-medium transition-colors hover:bg-surface hover:text-header"
                 >
                   {link.label}
                 </a>

@@ -1,21 +1,19 @@
 # EPC-031: Design system alignment — share DHCW tokens without tying either app to Tailwind
 
 - **Status**: Active — token source and public migration agreed; the editor decision awaits public results
-- **Progress**: 3 of 28 terminal; next selectable: none — STY-230 waits for STY-099 in EPC-029
+- **Progress**: 3 of 28 terminal; next selectable: STY-230
 - **Binding ADRs**: ADR-005, ADR-008, ADR-010, ADR-016, ADR-022
 
 ## Summary
 
-The editor uses shared DHCW tokens; the public site keeps its own palette.
-Use the same published values for both apps while
-keeping staff editing compact and public reading accessible without JavaScript.
+Both apps use shared DHCW tokens while keeping staff editing compact and
+public reading accessible without JavaScript.
 Separate the public design choices from the move to native CSS and CSS Modules.
 Use the public site's results to decide whether to proceed with the editor.
 The stories cover that migration through removal of Tailwind, not just a trial.
 
 ## Owner decisions waiting
 
-- [STY-099](../EPC-029-public-site-dhcw-design-tokens/STY-099-the-public-site-takes-the-dhcw-design-tokens.md#acceptance-criteria) — after STY-201, choose density and focus treatments from prototypes, then approve both apps' visuals and exceptions. Shell components stay separate.
 - [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions) — after the public trial, proceed with the editor, address gaps first or keep Tailwind?
 
 ## Findings
@@ -98,9 +96,8 @@ visual improvements separate from the migration.
   Keep labels and announcements in React's typed English and Welsh catalogues.
 - Preserve the staff adaptations through STY-201: 16/24 body type, 32px main
   headings, 40px and 32px buttons, multi-field forms, page notices rather than
-  toasts and the resizable navigation. STY-099 reviews these deviations,
-  including staff density, for explicit owner approval. Later migrations
-  preserve the approved baseline.
+  toasts and the resizable navigation. Later migrations preserve
+  [STY-099's exceptions](../_archive/EPC-029-public-site-dhcw-design-tokens/STY-099-the-public-site-takes-the-dhcw-design-tokens.md#exception-register).
 - Treat each existing design check as a requirement, not a Tailwind dependency.
   Before retiring it, demonstrate the equivalent failure on the new path or
   show why the invalid state can no longer be expressed. A passing axe scan or
@@ -117,7 +114,7 @@ pixel baselines. Publish paired screenshots for visible changes.
   enhanced interactions with it, check axe and `pnpm site:lighthouse` against
   unchanged budgets (100,000 script, 30,000 stylesheet, 250,000 total bytes).
   Record and explain every regression, even within budget. Apply
-  [EPC-029's owner review](../EPC-029-public-site-dhcw-design-tokens/delivery-notes.md)
+  [EPC-029's owner review](../_archive/EPC-029-public-site-dhcw-design-tokens/delivery-notes.md)
   for any change to what readers see.
 - **Editor:** preserve light and dark first paint and focus treatments. Keep
   automated contrast calculations on resolved values in both themes: text
@@ -161,7 +158,7 @@ pixel baselines. Publish paired screenshots for visible changes.
 
 ## Sequencing
 
-STY-199 → STY-200 → STY-201 → [EPC-029](../EPC-029-public-site-dhcw-design-tokens/README.md)'s
+STY-199 → STY-200 → STY-201 → [EPC-029](../_archive/EPC-029-public-site-dhcw-design-tokens/README.md)'s
 STY-099. Interactive prototypes follow the unchanged editor baseline; owner
 approval precedes full adoption. STY-230 measures the approved public site
 and proves the checks before STY-202 moves the frame. Discovery (STY-203) can run

@@ -43,11 +43,11 @@ export function LandingPage({
           <h1
             id="landing-title"
             tabIndex={-1}
-            className="text-3xl font-bold text-heading sm:text-4xl"
+            className="text-title font-bold text-heading"
           >
             {strings.landing.title}
           </h1>
-          <p className="mt-4 max-w-3xl text-lg leading-relaxed text-ink-900">
+          <p className="mt-rhythm max-w-3xl text-foreground">
             {strings.landing.intro}
           </p>
           <CategoryTiles tiles={categoryTiles(roadmaps, groups)} />
@@ -55,7 +55,7 @@ export function LandingPage({
       </section>
 
       <div className="page-body">
-        <div className="mx-auto flex max-w-content flex-col gap-(--block-gap)">
+        <div className="mx-auto flex max-w-content flex-col gap-section">
           {roadmaps.length > 0 ? (
             <>
               <SearchBar
@@ -89,7 +89,7 @@ export function LandingPage({
               {shown === 0 ? <NoMatches query={query} filter={filter} /> : null}
             </>
           ) : (
-            <p className="rounded-card border border-border bg-surface-subtle p-5 font-medium text-ink-700">
+            <p className="rounded-card border border-border bg-surface p-5 font-medium text-secondary">
               {strings.landing.noRoadmaps}
             </p>
           )}
@@ -99,11 +99,11 @@ export function LandingPage({
           >
             <h2
               id="about-roadmaps-heading"
-              className="text-2xl font-bold text-heading"
+              className="text-section font-bold text-heading"
             >
               {strings.landing.aboutHeading}
             </h2>
-            <div className="mt-4 space-y-4 leading-relaxed text-ink-900">
+            <div className="mt-rhythm space-y-rhythm text-foreground">
               <p>{strings.landing.aboutOpen}</p>
               <p>{strings.landing.aboutBeta}</p>
               <p>{strings.landing.aboutFeedback}</p>
@@ -121,17 +121,17 @@ export function LandingPage({
 /** Says nothing matches, offering to clear the filter if there is one. */
 function NoMatches({ query, filter }: { query: string; filter: OrgFilter }) {
   const strings = useStrings()
-  const box =
-    "rounded-card border border-border bg-surface-subtle p-5 font-medium text-ink-700"
+  const boxClasses =
+    "rounded-card border border-border bg-surface p-5 font-medium text-secondary"
   if (!filter.org) {
-    return <p className={box}>{strings.landing.noMatches}</p>
+    return <p className={boxClasses}>{strings.landing.noMatches}</p>
   }
   const organisation = <ContentText value={filter.org.shortName} />
   const message = query.trim()
     ? strings.landing.noMatchesFor
     : strings.landing.noWorkFor
   return (
-    <div className={box}>
+    <div className={boxClasses}>
       <p>{message({ organisation })}</p>
       <button
         type="button"

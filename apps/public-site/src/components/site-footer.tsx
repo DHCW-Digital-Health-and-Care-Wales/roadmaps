@@ -1,4 +1,3 @@
-import logoImage from "../assets/dhcw-logo.png"
 import { useLanguage, useStrings } from "../i18n"
 import { CONTENT_LICENCE, FEEDBACK_URL, REPO_URL } from "../lib/links"
 import {
@@ -103,15 +102,10 @@ export function SiteFooter({
   ]
 
   return (
-    <footer className="bg-nhs-wales-blue px-4 py-10 text-white sm:px-6">
+    <footer className="bg-surface px-page pt-8 pb-20 text-compact text-secondary">
       <div className="mx-auto max-w-content">
-        <img
-          src={logoImage}
-          alt={strings.site.organisation}
-          className="h-12 w-auto object-contain"
-        />
-        <nav aria-label={strings.footer.nav} className="mt-6">
-          <ul className="flex flex-wrap gap-x-6 gap-y-2">
+        <nav aria-label={strings.footer.nav}>
+          <ul className="flex flex-wrap gap-x-8 gap-y-4">
             {links.map((link) => (
               <li key={link.key}>
                 <a
@@ -123,7 +117,7 @@ export function SiteFooter({
                         ? onNavigate(link.href)
                         : undefined
                   }
-                  className="text-sm underline underline-offset-4 hover:no-underline"
+                  className="text-action underline underline-offset-4 hover:no-underline"
                   {...(link.kind === "external" ? opensInNewTab : {})}
                 >
                   {link.label}
@@ -132,23 +126,21 @@ export function SiteFooter({
             ))}
           </ul>
         </nav>
-        <p className="mt-6 text-sm">
+        <p className="mt-6">
           {strings.footer.contentLicence({
             licence: (
               <a
                 href={CONTENT_LICENCE.url[lang]}
                 {...opensInNewTab}
                 rel="license noreferrer"
-                className="underline underline-offset-4 hover:no-underline"
+                className="text-action underline underline-offset-4 hover:no-underline"
               >
                 {strings.footer.contentLicenceName}
               </a>
             ),
           })}
         </p>
-        <p className="mt-2 text-sm text-white/80">
-          {strings.site.organisationFooter}
-        </p>
+        <p className="mt-2">{strings.footer.copyright}</p>
       </div>
     </footer>
   )

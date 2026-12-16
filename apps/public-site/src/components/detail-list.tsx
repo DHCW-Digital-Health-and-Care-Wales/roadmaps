@@ -22,7 +22,7 @@ export function DetailList({
   return (
     <ul
       lang={own.length > 0 ? undefined : "en"}
-      className={`list-disc space-y-1 pl-5 text-ink-900 ${className}`}
+      className={`list-disc space-y-1 pl-5 text-foreground ${className}`}
     >
       {nest(lines, 0, 0)[0]}
     </ul>

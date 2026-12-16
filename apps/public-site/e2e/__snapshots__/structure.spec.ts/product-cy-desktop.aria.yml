@@ -143,7 +143,6 @@
       - heading "Something we are not doing" [level=3]
       - paragraph: Explain why this is out of scope for now.
 - contentinfo:
-  - img "Iechyd a Gofal Digidol Cymru"
   - navigation "Dolenni troedyn":
     - list:
       - listitem:
@@ -172,4 +171,4 @@
     - link "Drwydded Llywodraeth Agored v3.0":
       - /url: https://www.nationalarchives.gov.uk/doc/open-government-licence-cymraeg/version/3/
     - text: ", oni nodir yn wahanol"
-  - paragraph: Digital Health and Care Wales / Iechyd a Gofal Digidol Cymru
+  - paragraph: © Digital Health and Care Wales / Iechyd a Gofal Digidol Cymru

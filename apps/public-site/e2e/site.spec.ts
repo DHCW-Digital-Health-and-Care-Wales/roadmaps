@@ -170,36 +170,85 @@ test.describe("language", () => {
 })
 
 test.describe("keyboard", () => {
-  test("both language links have an unclipped focus ring", async ({ page }) => {
-    await page.goto("en/")
-    const group = page.getByRole("group", {
-      name: "Dewis iaith / Choose language",
-    })
-    await expect(group).toHaveCSS("overflow", "visible")
+  test(
+    "both language links show the focus fill above their neighbour",
+    BOTH,
+    async ({ page }) => {
+      await page.goto("en/")
+      const group = page.getByRole("group", {
+        name: "Dewis iaith / Choose language",
+      })
+      await expect(group).toHaveCSS("overflow", "visible")
 
-    for (const language of ["Cymraeg", "English"]) {
-      const link = group.getByRole("link", { name: language })
-      await tabTo(page, link)
-      await expect(link).toBeFocused()
-      await expect(link).toHaveCSS("outline-style", "solid")
-      expect(
-        await link.evaluate((element) => {
-          const sibling = Array.from(
-            element.parentElement?.children ?? [],
-          ).find((child) => child !== element)
-          if (!sibling) throw new Error("The link has no sibling")
-          return (
-            getComputedStyle(element).position === "relative" &&
-            Number(getComputedStyle(element).zIndex) >
-              (Number(getComputedStyle(sibling).zIndex) || 0)
-          )
-        }),
-      ).toBe(true)
+      for (const language of ["Cymraeg", "English"]) {
+        const link = group.getByRole("link", { name: language })
+        await tabTo(page, link)
+        await expect(link).toBeFocused()
+        await expect(link).toHaveCSS("background-color", "rgb(255, 235, 59)")
+        await expect(link).toHaveCSS("color", "rgb(33, 43, 50)")
+        await expect(link).toHaveCSS(
+          "box-shadow",
+          "rgb(33, 43, 50) 0px 4px 0px 0px",
+        )
+        expect(
+          await link.evaluate((element) => {
+            const sibling = Array.from(
+              element.parentElement?.children ?? [],
+            ).find((child) => child !== element)
+            if (!sibling) throw new Error("The link has no sibling")
+            return (
+              getComputedStyle(element).position === "relative" &&
+              Number(getComputedStyle(element).zIndex) >
+                (Number(getComputedStyle(sibling).zIndex) || 0)
+            )
+          }),
+        ).toBe(true)
 
-      await page.keyboard.press("Enter")
-      await expect(link).toHaveAttribute("aria-current", "page")
-      await expect(link).toBeFocused()
-    }
+        await page.keyboard.press("Enter")
+        await expect(link).toHaveAttribute("aria-current", "page")
+        await expect(link).toBeFocused()
+        await expect(link).toHaveCSS(
+          "box-shadow",
+          "rgb(33, 43, 50) 0px -4px 0px 0px inset",
+        )
+      }
+    },
+  )
+
+  test("focus follows the search field, whole product card and list button", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    await page.goto("cy/")
+    const search = page.getByRole("searchbox")
+    await tabTo(page, search)
+    await expect(search).toHaveCSS("outline-color", "rgb(255, 235, 59)")
+    await expect(search).toHaveCSS(
+      "box-shadow",
+      /rgb\(33, 43, 50\).*2px.*inset/,
+    )
+    const product = page.getByRole("link", { name: title })
+    await tabTo(page, product)
+    const card = page.getByRole("listitem").filter({ has: product }).last()
+    await expect(card).toHaveCSS("outline-color", "rgb(255, 235, 59)")
+    await expect(card).toHaveCSS("box-shadow", /rgb\(33, 43, 50\).*2px/)
+    expect(
+      await card.evaluate((el) => el.getBoundingClientRect().top),
+    ).toBeGreaterThan(
+      await page
+        .locator("header")
+        .evaluate((el) => el.getBoundingClientRect().bottom),
+    )
+    await page.goto(`en/${first.slug}/?view=list`)
+    const button = page.locator("#roadmap button[aria-expanded]").first()
+    await tabTo(page, button)
+    await expect(button).toHaveCSS("background-color", "rgb(255, 235, 59)")
+    await expect(button).toHaveCSS(
+      "box-shadow",
+      "rgb(33, 43, 50) 0px 2px 0px 0px",
+    )
+    await page.keyboard.press("Enter")
+    await expect(button).toHaveAttribute("aria-expanded", "true")
   })
 
   test("the skip link jumps past the header", async ({ page }) => {
@@ -414,6 +463,31 @@ test.describe("organisation filter", () => {
 })
 
 test.describe("mobile menu", () => {
+  test(
+    "tabbing out closes the menu above the next link",
+    MOBILE_ONLY,
+    async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 640 })
+      await page.goto(`en/${first.slug}/`)
+      const button = page.getByRole("button", { name: "Open menu" })
+      await tabTo(page, button)
+      await page.keyboard.press("Enter")
+      const menu = page.locator("#mobile-nav")
+      await tabTo(page, menu.getByRole("link").last())
+      await page.keyboard.press("Tab")
+      await expect(menu).toBeHidden()
+      const link = page.locator("main a:focus")
+      await expect(link).toBeInViewport()
+      expect(
+        await link.evaluate((el) => el.getBoundingClientRect().top),
+      ).toBeGreaterThan(
+        await page
+          .locator("header")
+          .evaluate((el) => el.getBoundingClientRect().bottom),
+      )
+    },
+  )
+
   test(
     "opens, lists the sections and closes after choosing one",
     MOBILE_ONLY,

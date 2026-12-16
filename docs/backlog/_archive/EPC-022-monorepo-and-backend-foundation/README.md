@@ -281,7 +281,7 @@ builtins (`Field(max_length=…)` on `list`; `FailFast()` with `Field(max_length
 | STY-096 | [The site's interface text in typed catalogues](STY-096-the-public-sites-interface-text-moves-to-typed-catalogues.md)                             | Features/UI + i18n           | CHO-044          | ✅         |
 | STY-097 | [One version per shared dependency, one font](STY-097-one-version-per-shared-dependency-and-one-font.md)                                          | Features/UI + CI/CD          | STY-096          | ✅         |
 | STY-098 | [The editor marks English in place of Welsh](STY-098-the-editor-marks-english-shown-in-place-of-welsh.md)                                         | Domain + Features/UI         | STY-097          | ✅         |
-| STY-099 | [The site takes the DHCW design tokens](../../EPC-029-public-site-dhcw-design-tokens/STY-099-the-public-site-takes-the-dhcw-design-tokens.md)     | Features/UI                  | STY-098          | → EPC-029  |
+| STY-099 | [The site takes the DHCW design tokens](../EPC-029-public-site-dhcw-design-tokens/STY-099-the-public-site-takes-the-dhcw-design-tokens.md)        | Features/UI                  | STY-098          | → EPC-029  |
 | STY-100 | [The API traces its requests](STY-100-the-api-traces-requests-locally.md)                                                                         | API                          | STY-101          | ✅         |
 | STY-101 | [The skeleton leans on its framework](STY-101-the-api-skeleton-leans-on-its-framework.md)                                                         | API + CI/CD + Docs           | CHO-048          | ✅         |
 | CHO-047 | [A 422 never names a key the caller chose](../chores/CHO-047-a-422-never-names-a-key-the-caller-chose.md)                                         | API                          | —                | ✅         |
@@ -295,7 +295,7 @@ remaining backend, editor API and public-site token work into dedicated epics so
 could close cleanly as the foundation epic: `STY-093` and `CHO-049` moved to
 [EPC-024](../../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md), `STY-094` to
 [EPC-025](../../EPC-025-tenant-members-and-invitations/README.md), `STY-099` to
-[EPC-029](../../EPC-029-public-site-dhcw-design-tokens/README.md), and the roadmap API,
+[EPC-029](../EPC-029-public-site-dhcw-design-tokens/README.md), and the roadmap API,
 editor editing and switch-over work to
 [EPC-026](../../EPC-026-roadmaps-lists-and-versioned-api/README.md),
 [EPC-027](../../EPC-027-editor-roadmap-editing-on-the-api/README.md) and
@@ -373,7 +373,7 @@ API and public-site token sequencing now lives in EPC-024–EPC-029.
   editing on the API
 - [EPC-028](../../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md) —
   public read API, Sheets migration, Entra and switch-over
-- [EPC-029](../../EPC-029-public-site-dhcw-design-tokens/README.md) — public site DHCW
+- [EPC-029](../EPC-029-public-site-dhcw-design-tokens/README.md) — public site DHCW
   design tokens
 - [Replacing Google Sheets](../../../operations/replacing-google-sheets.md)
 - [STY-048](../../EPC-011-adding-roadmaps-and-items/STY-048-remove-a-roadmap.md) —

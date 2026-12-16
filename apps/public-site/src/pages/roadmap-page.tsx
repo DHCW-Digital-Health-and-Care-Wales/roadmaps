@@ -73,7 +73,7 @@ export function RoadmapPage({
 
           <div
             id="roadmap"
-            className="page-section scroll-mt-28 short:scroll-mt-0 bg-surface"
+            className="page-section scroll-mt-28 short:scroll-mt-0"
           >
             <div className="mx-auto max-w-content">
               <RoadmapHorizons roadmap={roadmap} filter={filter} />

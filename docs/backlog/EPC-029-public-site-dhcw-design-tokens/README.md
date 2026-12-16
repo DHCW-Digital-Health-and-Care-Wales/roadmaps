@@ -1,9 +1,9 @@
 # EPC-029: Public site DHCW design tokens — aligning the public site with the design system
 
 - **Status**: Needs grilling — split out of EPC-022 when EPC-022 closed (owner,
-  2026-11-25); waits for design input on what the public sees
+  2026-11-25); waits for design input and the token source decision
 - **Progress**: 0 of 1 terminal; next selectable: none — STY-099 is a Placeholder awaiting
-  design input
+  design input and STY-199 Q1; option (a) also requires STY-200
 - **Binding ADRs**: ADR-010, ADR-016
 
 ## Summary
@@ -18,6 +18,7 @@ independently of the backend API epics.
 
 ## Owner decisions waiting
 
+- [STY-199 Q1](../EPC-031-design-system-alignment/STY-199-agree-the-token-source.md#open-questions) — shared generated primitives or the existing manual port?
 - [STY-099](STY-099-the-public-site-takes-the-dhcw-design-tokens.md) — brand-correct
   design token values where the public site and editor differ (e.g. focus ring), and
   whether the header, footer and language toggle become shared components
@@ -46,14 +47,16 @@ Lighthouse script budget carried from EPC-022.
 
 ## Stories
 
-| ID      | Story                                                                                            | Area        | Depends on | State |
-| ------- | ------------------------------------------------------------------------------------------------ | ----------- | ---------- | ----- |
-| STY-099 | [The site takes the DHCW design tokens](STY-099-the-public-site-takes-the-dhcw-design-tokens.md) | Features/UI | STY-098    |       |
+| ID      | Story                                                                                            | Area        | Depends on                          | State |
+| ------- | ------------------------------------------------------------------------------------------------ | ----------- | ----------------------------------- | ----- |
+| STY-099 | [The site takes the DHCW design tokens](STY-099-the-public-site-takes-the-dhcw-design-tokens.md) | Features/UI | STY-098, STY-199, STY-200 if Q1 (a) |       |
 
 ## Sequencing
 
-Independent of EPC-023–EPC-028; its prerequisite (`STY-098`) is already Done. Ready to
-grill whenever design input is available.
+Independent of EPC-023–EPC-028. STY-098 is Done. Grill the public design whenever
+input is available. STY-199 decides the source: wait for STY-200 if generated
+primitives are chosen, otherwise use the manual port. STY-099 applies the
+approved brand choices before any [EPC-031 styling trial](../EPC-031-design-system-alignment/README.md#sequencing).
 
 ## Out of scope
 

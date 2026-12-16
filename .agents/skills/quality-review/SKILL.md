@@ -80,8 +80,8 @@ report in the conversation only.
      `QueryCache.onError`, a token read outside `getAccessToken`. Fix: enforce it in
      one entry point, else document it in the owning module or an ADR.
    - **Repeated work.** The same fetch, parse or derivation twice on one path;
-     an effect that recomputes what `select` or `useMemo` should; two queries
-     for one answer.
+     an effect that recomputes what `select` or a render-time derivation should;
+     two queries for one answer.
    - **Clumsy shape.** A boolean prop that makes a component do two jobs; a
      component with a growing `variant` ladder where composition would do; one
      construction written out at every call site; props drilled through layers

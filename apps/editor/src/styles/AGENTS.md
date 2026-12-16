@@ -20,9 +20,12 @@ hold them.
 - Add any new type, shadow or focus name to `apps/editor/src/lib/utils.ts`, so `cn`
   merges it as a size rather than a colour. Never name a shadow after a colour token:
   `shadow-popover` already sets the shadow's colour.
-- The design lint rules live in `apps/editor/build/design-token-lint.ts`; a changed rule
-  changes a line of `apps/editor/build/fixtures/design-token-lint/`, whose test proves
-  each message. Their one exception is `RoadmapSwatch`'s data colour, which
+- The design lint rules live in `apps/editor/build/design-token-lint.ts` (tokens, focus
+  and inline styles) and `apps/editor/build/primitive-restyle-lint.ts` (primitive
+  ownership); a changed rule changes a line under
+  `apps/editor/build/fixtures/design-token-lint/` or
+  `apps/editor/build/fixtures/primitive-restyle-lint/`, whose test proves each message.
+  Their one exception is `RoadmapSwatch`'s data colour, which
   `apps/editor/build/lint-exceptions.test.ts` lists.
 
 ## Upgrading the DHCW pin

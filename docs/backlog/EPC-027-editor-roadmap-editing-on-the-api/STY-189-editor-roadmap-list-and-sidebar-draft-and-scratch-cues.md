@@ -5,7 +5,7 @@
 - **Type**: Feature
 - **Area**: Features/UI + i18n (en + cy) + E2E + Docs
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: STY-183 (hard), STY-184 (hard), STY-187 (hard),
+- **Depends on**: STY-183 (hard), STY-184 (hard), STY-187 (hard), STY-217 (preferred),
   `draft-and-scratch-navigation-cues-ux-analysis` (UX prototype prerequisite)
 - **Binding ADRs**: ADR-008, ADR-010, ADR-015 §Editing, §Publication; ADR-019 §What
   members and assigned leads may do
@@ -130,6 +130,10 @@ whether to distinguish tab-only edits from edits saved privately.
   colour bars without outlines wherever they appear in the sidebar, folded
   rail and phone drawer, in both themes. Give the active filter text more
   space after its yellow bar (12 px in the prototype), including wrapped lines.
+- **D8** (owner, 2026-12-16, `STY-187` grilling R1 #8a, after consulting Opus): prefers
+  [STY-217](STY-217-editor-secondary-save-and-publish-and-draft-status-cue.md) (split
+  from `STY-187` D12) ahead of list/sidebar cues so `RoadmapDetailPage` already shows the
+  matching `3A` header draft status cue when cards link into it.
 
 ## Starting point
 

@@ -8,8 +8,10 @@
   co-lead conflict review) from a secondary **"Save and publish"** shortcut, and give
   Product Leads, Tenant Admins and Viewers a calm, unmistakable draft-versus-published
   status cue in the header?
-- **Scope**: [STY-186](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-186-editor-live-server-scratch-sync-hydration-and-discard.md)
-  and [STY-187](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-187-editor-save-to-shared-draft-and-draft-status-cue.md)
+- **Scope**: [STY-186](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-186-editor-live-server-scratch-sync-hydration-and-discard.md),
+  [STY-198](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-198-unsynced-leave-warnings-and-cross-screen-private-edits-alignment.md),
+  [STY-187](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-187-editor-save-to-shared-draft-and-draft-status-cue.md)
+  and [STY-217](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-217-editor-secondary-save-and-publish-and-draft-status-cue.md)
   ([EPC-027](../backlog/EPC-027-editor-roadmap-editing-on-the-api/README.md)), grounded in
   [STY-183](../backlog/EPC-026-roadmaps-lists-and-versioned-api/STY-183-private-server-scratch-read-discard-version-guard-and-presence-api.md)–[STY-185](../backlog/EPC-026-roadmaps-lists-and-versioned-api/STY-185-snapshot-pinned-publishing-and-optional-save-notes-api.md),
   `ADR-002`, `ADR-008`, `ADR-010`, `ADR-012`, `ADR-015`, `ADR-017`, `ADR-018`, `ADR-019`,
@@ -50,7 +52,8 @@ Cymru`, 12 active roadmaps extending the established DHCW cast). Focus roadmaps:
 
 ## Settled design
 
-_Settled 2026-12-14 in `STY-186` D3–D4 and `STY-187` D3–D4; see [Outcome](#outcome)._
+_Settled 2026-12-14 in `STY-186` D3–D4 and `STY-187` D3–D4 (story grilling completed
+2026-12-16 across `STY-186`/`STY-198` and `STY-187`/`STY-217`); see [Outcome](#outcome)._
 
 - **Vocabulary & counting (`STY-186` D3, `STY-187` D3)**: UI speaks plain English
   (`private edits`, `saved privately`, `Discard your private edits`), keeping **Scratch**
@@ -69,18 +72,19 @@ _Settled 2026-12-14 in `STY-186` D3–D4 and `STY-187` D3–D4; see [Outcome](#o
   offer `Discard private edits`. Design `1C`'s tray/save-history concept is deferred to
   [IDA-001](../ideas/IDA-001-private-edits-tray-and-save-history.md).
 - **Journey 2 — Save to shared draft & Save and publish (`2A` + `2B`/`2C` hybrid,
-  `STY-187` D4)**: `2A1` dialog (`What changes`, editable inline note `<= 1,000` chars
-  with counter and audience hint, `Mark as updated today`, primary `Save to shared draft`,
-  and `canPublish`-only `Save and publish…` → Step 2 `2A2`). Add `2B1`'s foot-bar split
-  caret `▾` (`canPublish` only) jumping straight to `2A2` (atomic
-  `POST …/save-and-publish`), `2C2`'s post-save `Publish now…` (`canPublish` only,
-  snapshot-pinned `POST …/publish`), and `2B3`'s foot-bar warning on actual overlapping
-  `409 roadmap.conflict` before `ConflictReviewDialog` (`2A4`/`2C3`).
-- **Journey 3 — Header status cue & sidebar (`3A`, `STY-187` D4)**: one slot below
-  `Assigned leads` — quiet green inline line when up to date (`3A1`), blue strip when
-  draft changes exist (`3A2`/`3A3`/`3A5`/`3A6`), and `NotPublishedNotice` when unpublished
-  (`3A4`), preserving Pass 2 (`STY-188`) headroom. Keep shipped sidebar text until
-  `STY-189`.
+  `STY-187` D4/D6–D12 & `STY-217` D1–D4)**: `2A1` dialog (`What changes`, editable inline
+  note `<= 1,000` chars with counter and audience hint, `Mark as updated today`, primary
+  `Save to shared draft`), `2C2`'s non-dwelling post-save `Publish now…` (`canPublish`
+  only, snapshot-pinned `POST …/publish`, shared with `NotPublishedNotice`), and `2B3`'s
+  foot-bar warning on actual overlapping `409 roadmap.conflict` before
+  `ConflictReviewDialog` (`2A4`/`2C3`, reopening `2A1` pre-filled) land in `STY-187`;
+  `2A1`'s `canPublish`-only `Save and publish…` → Step 2 `2A2` and `2B1`'s reusable
+  `SplitButton` caret `▾` (atomic `POST …/save-and-publish`) land in `STY-217`.
+- **Journey 3 — Header status cue & sidebar (`3A`, `STY-187` D4 & `STY-217` D5)**: one
+  slot below `Assigned leads` — quiet green inline line when up to date (`3A1`), blue
+  strip when draft changes exist (`3A2`/`3A3`/`3A5`/`3A6`), and `NotPublishedNotice` when
+  unpublished (`3A4`), preserving Pass 2 (`STY-188`) headroom — delivered in `STY-217`.
+  Keep shipped sidebar and card markers until `STY-189`.
 
 ## Readers and where they are
 
@@ -307,8 +311,10 @@ D4 (see [Outcome](#outcome)).
 
 `STY-186` Q3 (auto-deleting an empty scratch on last undo) and Q4 (immediate serialised
 `PUT` vs debounce) were settled on 2026-12-16 in `STY-186` D5–D6 (with cross-screen
-warning alignment split into `STY-198`). `STY-187` Q3 (`republishIfPublished` flag cleanup)
-stays in `STY-187` for story grilling.
+warning alignment split into `STY-198`). `STY-187` Q3 (`republishIfPublished` flag
+cleanup) was settled on 2026-12-16 in `STY-187` D6 (omitting the flag in the editor and
+filing `CHO-111` for API removal), with `2A2`/`2B1` secondary `Save and publish` and `3A`
+header status cue split into `STY-217` (`STY-187` D12).
 
 ## Not yet drawn
 
@@ -350,7 +356,8 @@ stays in `STY-187` for story grilling.
 - **Note and `Mark as updated today` survival through `ConflictReviewDialog`** (`2A4`,
   `2B3`, `2C3`): the typed optional note and `Mark as updated today` tick stay preserved in
   memory across conflict resolution so clicking `Save to shared draft` in `2C3` (or after
-  resolving `2A4`) submits them with the resolved save without retyping.
+  resolving `2A4`) reopens `2A1` pre-filled with them so the lead reviews `What changes`
+  before confirming without retyping (`STY-187` D10).
 - **Design `2C` follow-on publish confirmation & `409 roadmap.publication_conflict`**
   (`STY-185` D8): if the owner selects `2C`, clicking `Publish now…` in `2C2` opens a
   publish confirmation pinned to `{ snapshotId: rev 6, expectedPublishedSnapshotId: rev 4 }`;
@@ -408,14 +415,16 @@ All owner scope and design decisions (2026-12-14) are recorded in
   alert on initial `GET …/scratch` network/5xx failure. The `1C`-inspired private-edits
   tray and save-history concept is deferred to
   [IDA-001](../ideas/IDA-001-private-edits-tray-and-save-history.md).
-- **Journey 2 (`STY-187` D4)**: Design `2A` (`Save to shared draft?` dialog with inline
-  editable note and secondary `Save and publish…` → Step 2 `2A2`) plus `2B1`'s foot-bar
-  split button jumping straight to `2A2`, `2C2`'s post-save `Publish now…` follow-on
-  (`POST …/publish` pinned to `{ snapshotId, expectedPublishedSnapshotId }`) and `2B3`'s
-  conflict warning notice on actual overlapping `409 roadmap.conflict`.
-- **Journey 3 (`STY-187` D4)**: Design `3A` (unified quiet status slot under `Assigned
-leads`, reserving Pass 2 `STY-188` headroom) while keeping shipped sidebar text briefly
-  until `STY-189` lands in Pass 3.
+- **Journey 2 (`STY-187` D4, D6–D12 & `STY-217` D1–D4)**: Design `2A` (`Save to shared
+draft?` dialog with inline editable note), `2C2`'s non-dwelling post-save `Publish now…`
+  follow-on (`POST …/publish` pinned to `{ snapshotId, expectedPublishedSnapshotId }`,
+  sharing its standalone publish confirmation with `NotPublishedNotice`), and `2B3`'s
+  conflict warning notice on actual overlapping `409 roadmap.conflict` (`STY-187`), plus
+  `2A1`'s secondary `Save and publish…` → Step 2 `2A2` and `2B1`'s reusable `SplitButton`
+  caret jumping straight to `2A2` (`STY-217`).
+- **Journey 3 (`STY-187` D4 & `STY-217` D5)**: Design `3A` (unified quiet status slot
+  under `Assigned leads`, reserving Pass 2 `STY-188` headroom, delivered in `STY-217`)
+  while keeping shipped sidebar and card markers briefly until `STY-189` lands in Pass 3.
 
 ## Related
 
@@ -430,6 +439,7 @@ leads`, reserving Pass 2 `STY-188` headroom) while keeping shipped sidebar text 
   [STY-186](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-186-editor-live-server-scratch-sync-hydration-and-discard.md),
   [STY-198](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-198-unsynced-leave-warnings-and-cross-screen-private-edits-alignment.md),
   [STY-187](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-187-editor-save-to-shared-draft-and-draft-status-cue.md),
+  [STY-217](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-217-editor-secondary-save-and-publish-and-draft-status-cue.md),
   [STY-188](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md),
   [STY-189](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md),
   [STY-183](../backlog/EPC-026-roadmaps-lists-and-versioned-api/STY-183-private-server-scratch-read-discard-version-guard-and-presence-api.md),

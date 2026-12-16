@@ -1,0 +1,65 @@
+# CHO-112: Reconcile `ButtonGroup` and `Button join` edge-joining mechanisms in the editor
+
+- **Status**: Needs grilling — whether to consolidate `SegmentedSwitch`'s `Button join`
+  axis onto `ButtonGroup` once `STY-217` adds it, or keep both mechanisms
+- **Type**: Chore + Refactor
+- **Area**: Features/UI
+- **Epic**: standalone
+- **Depends on**: STY-217 (hard)
+- **Binding ADRs**: ADR-010
+- **Suggested model**: Sonnet — small two-caller UI primitive check once the owner
+  decides whether to unify edge joining or keep `Button join` for segmented controls
+- **Delivered**: _(PR link in merge history)_
+
+## Summary
+
+Once `STY-217` installs upstream shadcn `ButtonGroup` (`components/ui/button-group.tsx`)
+for `SplitButton`, the editor will have two ways to square joined button edges:
+`ButtonGroup` (direct-child selectors) for split buttons, and `Button`'s `join` variant
+axis (`left` / `right` / `top` / `bottom`) for `SegmentedSwitch`. `SegmentedSwitch` could
+not move onto `ButtonGroup` in `STY-217` because each of its buttons sits inside a
+pressed-state holder `<span>` (`holderClasses`) that keeps `aria-pressed` shading from
+hiding `focus-fill`, blocking `ButtonGroup`'s direct-child selectors. Done decides
+whether to unify both on one primitive (or wait for `EPC-031`'s `STY-206` editor CSS
+decision) and executes the chosen option cleanly with zero visual regression.
+
+## Measurement
+
+At commit `d289adfe` (before `STY-217` lands):
+
+| Area                                                                  | Measurement                                                                                                                                              | Verdict                                                                        |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `apps/editor/src/components/ui/button.tsx`                            | `join` variant axis (`:69-75`: `none`, `left`, `right`, `top`, `bottom`), used only by `SegmentedSwitch`                                                 | Keep until reconciled, or remove if `SegmentedSwitch` moves onto `ButtonGroup` |
+| `apps/editor/src/features/roadmaps/components/segmented-switch.tsx`   | Two callers (roadmap items view `STY-067`, roadmap list `STY-196`); wraps each `<Button variant="toggle" join={…}>` in a holder `<span>` (`:37-58, 104`) | Cannot use upstream `ButtonGroup`'s direct-child selectors without adaptation  |
+| `apps/editor/src/components/ui/button-group.tsx` (planned, `STY-217`) | Upstream shadcn `ButtonGroup` + `ButtonGroupSeparator` used by `components/layout/split-button.tsx`                                                      | Document both mechanisms in its header comment until this chore resolves them  |
+
+## Open questions
+
+- **Q1**: Should `SegmentedSwitch` move onto `ButtonGroup` (supporting wrapped pressed-state
+  holders and responsive row/stacked wrapping) and retire `Button`'s `join` axis, or
+  should `ButtonGroup` (split buttons) and `Button join` (`SegmentedSwitch`) stay separate
+  (or defer to `EPC-031`'s `STY-206` editor CSS migration decision)?
+
+## Acceptance criteria
+
+### S1: Edge-joining primitives in `apps/editor/src/components/ui/` follow one settled rule
+
+**Given** `STY-217` has delivered `components/ui/button-group.tsx` and `SplitButton`
+**When** Q1 is settled and any resulting consolidation is implemented
+**Then** `SegmentedSwitch` (desktop row and 320 px Welsh stacked layouts, light and dark
+themes, pressed + focused states) and `SplitButton` keep their exact DHCW appearance and
+accessible focus fill with zero lint exemptions
+**And** `pnpm editor:typecheck`, `pnpm editor:lint`, `pnpm editor:test`, `pnpm knip` and
+affected Playwright E2E specs pass
+
+## Decisions
+
+- **D1** (owner, 2026-12-16, `STY-187` grilling R2 #1a, after consulting Opus): keep
+  `SegmentedSwitch` on `Button join` during `STY-217` and record the `ButtonGroup` vs
+  `Button join` overlap in the backlog for a separate decision (filed here after
+  `CHO-110` archived in `#642`).
+
+## Out of scope
+
+- Replacing `SplitButton` or changing `STY-217`'s `ButtonGroup` seam styling.
+- Editor-wide CSS Modules migration (`EPC-031` `STY-206`–`STY-216`).

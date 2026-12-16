@@ -4,7 +4,7 @@
   `STY-135`–`STY-137`, `STY-140`–`STY-141`, `STY-143`–`STY-148`, `STY-153`, `STY-154`,
   `STY-166`, `STY-167`, `STY-175`, `STY-177`, `CHO-076` and `CHO-077` done;
   `STY-183`–`STY-185` Proposed; `STY-190`, `STY-193` and `STY-194` Placeholder; `CHO-101`
-  Proposed and `CHO-074` Placeholder.
+  and `CHO-111` Proposed; `CHO-074` Placeholder.
 - **Progress**: 24 of 30 terminal. `CHO-101`, `STY-183` and `STY-184` are selectable, and
   `STY-185` is `Proposed` (waits on `STY-184`).
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
@@ -236,6 +236,9 @@ Follow-up chores:
 - [CHO-101](../chores/CHO-101-guard-lists-writes-against-concurrent-access-changes.md)
   (reuse `STY-175`'s `memberships` `FOR SHARE` helper on `'lists'` write routes;
   `Proposed`, depends on `STY-175`).
+- [CHO-111](../chores/CHO-111-remove-unused-republish-if-published-from-save-api.md)
+  (remove unused `republishIfPublished` and `PublishMode.IF_PUBLISHED` from `POST …/save`
+  in a release after `STY-187` deploys; `Proposed`, depends on `STY-187`).
 
 ## Sequencing
 
@@ -267,8 +270,9 @@ drafting and snapshots: `STY-183` (private server scratch lifecycle; `Proposed`)
 (snapshot-pinned publishing & save notes; `Proposed`) are all grilled — deliver `STY-183`
 before `STY-184` (both touch `RoadmapResponse`), then `STY-185` so `POST …/publish` can
 require `{ snapshotId, expectedPublishedSnapshotId }` and wire `ApiRoadmapRepository`
-using `STY-184`'s `latestSnapshot.id` and `publication` in one green PR.
-Follow-on `Placeholder`s `STY-190` (restore to draft), `STY-193` (discard shared draft)
+using `STY-184`'s `latestSnapshot.id` and `publication` in one green PR. `CHO-111`
+removes `republishIfPublished` and `PublishMode.IF_PUBLISHED` in a release after
+`EPC-027`'s `STY-187` deploys. Follow-on `Placeholder`s `STY-190` (restore to draft), `STY-193` (discard shared draft)
 and `STY-194` (scratch expiry) follow the core drafting and publishing stories.
 Remaining `EPC-026` stories follow
 [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) and

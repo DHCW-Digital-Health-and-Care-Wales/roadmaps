@@ -5,7 +5,7 @@
 - **Type**: Feature
 - **Area**: Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E + Docs
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: STY-184 (hard), STY-185 (hard), STY-187 (hard),
+- **Depends on**: STY-184 (hard), STY-185 (hard), STY-187 (hard), STY-217 (hard),
   [Pass 2 design](../../analysis/snapshots-and-publication-ux-analysis.md#settled-design) (UX prototype settled in D5–D7)
 - **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-010, ADR-015 §History, §Publication;
   ADR-019 §What members and assigned leads may do
@@ -172,6 +172,11 @@ violations and complete English/Welsh copy, and `docs/GLOSSARY.md` reflects the 
   - F replaces the appearance of earlier versions in `1B3`–`1B4`. D6 still
     governs navigation and publication. The stamp describes the saved content.
     An authorised lead can still publish that version.
+- **D8** (owner, 2026-12-16, `STY-187` grilling R1 #8a, after consulting Opus): depends
+  hard on [STY-217](STY-217-editor-secondary-save-and-publish-and-draft-status-cue.md)
+  (split from `STY-187` D12) because this story mounts its Pass 2 `"View published
+version"`, `"Snapshots"` and `"Publish latest"` controls inside `STY-217`'s `3A` header
+  status slot.
 
 ## Starting point
 

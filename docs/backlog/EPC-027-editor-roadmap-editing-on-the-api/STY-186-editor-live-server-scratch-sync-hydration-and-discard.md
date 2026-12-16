@@ -33,7 +33,8 @@ Dedicated API-mode scratch port under `apps/editor/src/domain/` (plus a pure dom
 unsynced-delta helper), adapter under `apps/editor/src/infrastructure/roadmaps-api/` (plus
 structured `query` support on `ApiHttpClient` and retiring `STY-183` D4's Save parity
 shim, leaving Sheets-shared `RoadmapRepository` untouched), external-store scratch
-hydration, single-writer sync/Save controller and `editingHeld` context under
+hydration, single-writer sync/Save controller (including detaching on `HeldState.discard`
+and `useLeadWrite` let-go paths) and `editingHeld` context under
 `apps/editor/src/features/roadmaps/editing/`, `1A`–`1A6` `PinnedFoot`/dialog recovery UI
 and `More → Refresh` scratch check on `RoadmapDetailPage`, English and Welsh copy
 catalogues (`en.ts`, `cy.ts`), `docs/GLOSSARY.md` updates, and unit, component plus
@@ -224,10 +225,12 @@ and this story settle)
   `useLeadWrite` Admin fix, `AssignedLeadsPanel`/`Members` copy) into
   [STY-198](STY-198-unsynced-leave-warnings-and-cross-screen-private-edits-alignment.md)
   (`Proposed`). Interim cut between `STY-186` and `STY-198`: leave/sign-out/discard
-  notices over-warn on synced edits (cautious direction), saved server scratches survive
-  every let-go path (D15), and the pre-existing `useLeadWrite` local-discard bug on
-  stale-list Admin self-unassignment waits for `STY-198` (without deleting the retained
-  server scratch). Even split, `STY-186` sits near `STY-168`/`STY-169` scale (expect 1–3
+  notices over-warn on synced edits (cautious direction), the editor never sends
+  `DELETE …/scratch` on any let-go path (D15; the API still deletes scratches the person
+  can no longer edit on tenant removal or Product Lead self-unassignment per `STY-166` /
+  `STY-198` S2–S3), and the pre-existing `useLeadWrite` local-discard bug on stale-list
+  Admin self-unassignment waits for `STY-198` (without deleting the retained server
+  scratch). Even split, `STY-186` sits near `STY-168`/`STY-169` scale (expect 1–3
   compactions).
 - **D14** (owner, 2026-12-16, grilling R1 engineering invariants, after consulting Opus):
   (1) run scratch sync as an external store per `(tenant, roadmap)` alongside

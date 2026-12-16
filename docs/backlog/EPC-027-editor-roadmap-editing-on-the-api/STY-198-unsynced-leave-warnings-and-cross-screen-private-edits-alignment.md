@@ -96,8 +96,9 @@ checks report zero violations
   leave/sign-out clause together with `STY-186` D4's `403` tab-only and Account "Sign out
   everywhere" cases) and aligns all secondary screens and notices with server scratch.
   Between `STY-186` and `STY-198`, `beforeunload`, `DisconnectQuestion` and `AuthNotice`
-  over-warn on synced edits (cautious direction), `STY-186` D15 keeps saved server
-  scratches intact across all let-go paths, and the pre-existing `useLeadWrite`
+  over-warn on synced edits (cautious direction), `STY-186` D15 ensures the editor never
+  sends `DELETE …/scratch` on any let-go path (while the API still deletes scratches the
+  person can no longer edit per `STY-166` / S2–S3), and the pre-existing `useLeadWrite`
   local-discard bug on stale-list Admin self-unassignment is fixed here.
 - **D2** (owner, 2026-12-16, `STY-186` grilling R1 #9a, after consulting Opus): fix
   `useLeadWrite`'s self-unassignment path so Tenant Admins (`bound.editsAny === true`) keep

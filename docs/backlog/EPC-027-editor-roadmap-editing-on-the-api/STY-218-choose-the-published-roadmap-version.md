@@ -4,7 +4,7 @@
 - **Type**: Feature
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: STY-185 (hard), STY-187 (hard), STY-217 (hard), STY-188 (hard)
+- **Depends on**: STY-185 (hard), STY-187 (hard), STY-217 (hard), STY-229 (hard), STY-188 (hard)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015 §Publication, ADR-017, ADR-018, ADR-019
 - **Suggested model**: Opus — exact-version confirmation, concurrent publication and recovery across the full drafting journey
 - **Delivered**: _(PR link in merge history)_
@@ -18,8 +18,8 @@ the choice on its next successful update. This does not restore old content into
 
 ## Scope
 
-Add publication actions to [STY-188](STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md)'s
-read-only page and the draft header in API mode. Reuse STY-187's drafting port and
+Add publication actions to [STY-229](STY-229-open-a-shareable-read-only-roadmap-snapshot.md)'s
+read-only page and the draft header in API mode. Reuse STY-227's drafting port and
 publication handling, not the Sheets toggle. Follow
 [Pass 2, design 2B and recovery frames](../../analysis/snapshots-and-publication-ux-analysis.md#settled-design).
 
@@ -126,3 +126,6 @@ Retry and still allow publication of the reviewed snapshot.
   **Save and publish instead…** retires with the notice dialog (`STY-217` D6).
   **Return to draft to save** leads back to the draft's split button for either
   **Save to shared draft** or **Save and publish…**, never an edit of the reviewed version.
+- **D9** (owner, 2026-12-16, sizing approval): D1's reading prerequisite
+  is STY-229's saved page and STY-188's history panel. Keep the full rollback
+  proof here, including refreshing both histories after a publication change.

@@ -1,45 +1,21 @@
-# STY-217: Editor secondary Save-and-publish shortcut, SplitButton and draft status cue
+# STY-217: Save and publish atomically from the dialog or split button
 
-- **Status**: Proposed — grilled with owner and Claude Opus 5.5 (2026-12-16, R1–R2, split
-  from `STY-187`); adds atomic `Save and publish` (`2A2`/`2B1`), reusable `SplitButton`
-  and `3A` header draft status cue
+- **Status**: Proposed — Atomic shortcut and responsive controls follow the header cue.
 - **Type**: Feature
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: STY-187 (hard),
-  [scratch-and-draft-save-ux-analysis](../../analysis/scratch-and-draft-save-ux-analysis.md)
-  (UX prototype prerequisite)
+- **Depends on**: STY-187 (hard), STY-228 (hard), [Pass 1 design](../../analysis/scratch-and-draft-save-ux-analysis.md#settled-design) (settled)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-012, ADR-015 §Editing, §History,
   §Publication; ADR-019 §What members and assigned leads may do
-- **Suggested model**: Opus — atomic save-and-publish two-step dialog transitions, shadcn
-  `ButtonGroup` + reusable `SplitButton` styling under DHCW tokens and role-aware header
-  status cue
+- **Suggested model**: Opus — atomic confirmation, keyboard transitions and responsive split controls
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
-Completes Pass 1 drafting and publishing on `RoadmapDetailPage` in API mode (split from
-`STY-187`). Adds the clearly distinguished secondary atomic **"Save and publish"**
-shortcut (`POST …/save-and-publish` with optional note and "Mark as updated today") —
-reachable from inside `SaveDraftDialog` (`2A1` → Step 2 `2A2`), from a reusable
-`SplitButton` caret on the API-mode foot bar (`2B1`), and from `NotPublishedNotice`'s
-private-edits warning (`Save and publish instead…`) — together with the calm `3A`
-draft-versus-published status cue under `Assigned leads` for Product Leads, Tenant Admins
-and Viewers. Google Sheets mode stays untouched.
-
-## Scope
-
-API-mode `saveAndPublish` method on `STY-186`/`STY-187`'s drafting port & single-writer
-controller (`POST …/save-and-publish` with optional `note`, returning the fresh `Roadmap`,
-leaving Sheets-shared `RoadmapRepository` untouched), upstream shadcn `button-group` +
-`separator` in `apps/editor/src/components/ui/` and copy-free reusable `SplitButton`
-composite in `apps/editor/src/components/layout/split-button.tsx`, separate API-mode
-two-row phone foot-bar component (`2B1`), in-place Step 2 `2A2` inside `SaveDraftDialog`
-and replacing `NotPublishedNotice`'s `"Save to shared draft first…"` with `"Save and
-publish instead…"`, `3A` header draft-vs-published status cue in `RoadmapHeader` plus
-`contrast.test.ts` pair, English and Welsh copy (`en.ts`, `cy.ts`), and unit, component
-plus full-stack E2E tests. Snapshot list, read-only viewing and Pass 2 header actions
-live in `STY-188` and `STY-218`; cards follow in `STY-189` and navigation in `STY-219`.
+Authorised publishers can save and publish together from the draft
+dialog, the foot bar's split button or the first-publication warning.
+Preserve the note and date, make the effect on co-lead changes explicit
+and keep Save to shared draft primary. Reuse STY-228's header.
 
 ## Acceptance criteria
 
@@ -55,19 +31,6 @@ in the meantime) and make the resulting shared draft the published version on th
 site, and confirming calls `POST …/save-and-publish` atomically
 **And** a member without `roadmap.canPublish` sees no "Save and publish" shortcut, and
 an unpublished roadmap's primary save still saves to the shared draft without publishing
-
-### S2: `RoadmapDetailPage` shows a calm, unmistakable draft-vs-published status cue for all roles (split from `STY-187` S4, owner 2026-12-16, grilling R1 #8a)
-
-**Given** a roadmap in API mode that is unpublished, published and up to date with its
-shared draft, or published with unpublished shared-draft changes ahead of the published
-version
-**When** an assigned Product Lead, Tenant Admin, unassigned Product Lead or Viewer opens
-`RoadmapDetailPage`
-**Then** the header shows calmly and unambiguously whether they are reading an unpublished
-roadmap, a published roadmap matching the published version, or a shared draft ahead of
-the published version (`viewer.md` V3), with no disabled edit clutter for read-only roles
-**And** after a Product Lead saves to the shared draft on a published roadmap, the status
-cue updates immediately to reflect unpublished draft changes waiting to be published
 
 ### S3: Reusable `SplitButton`, two-row phone foot bar, Welsh, contrast and Sheets-mode isolation hold (owner 2026-12-16, `STY-187` grilling R1 #7a, #8a; R2 #1a)
 
@@ -148,6 +111,14 @@ text-status-info-fg`, with a right-hand `action` slot reserved for `STY-188` Pas
   **Snapshots** and **View published version** in `STY-188`, then **Publish latest**
   in `STY-218`. At that point first publication also opens the saved page, replacing
   D2's direct notice dialog. Keep the atomic shortcuts on the draft.
+- **D7** (owner, 2026-12-16, sizing approval): [STY-228](STY-228-show-draft-and-publication-status-in-the-header.md)
+  takes S2 and D5's header and contrast work. Share S3 by surface and
+  complete it here with S1 and D2–D4, including the atomic port/controller
+  method, all entry points, both languages and full-stack proof.
+  This supersedes D1's sizing assumption.
+- **D8** (owner, 2026-12-16, sizing approval): D6's header actions arrive in
+  STY-229 (View published version), STY-188 (Snapshots) and STY-218
+  (Publish latest and first-publication review). CHO-112 stays separate.
 
 ## Starting point
 
@@ -174,7 +145,7 @@ text-status-info-fg`, with a right-hand `action` slot reserved for `STY-188` Pas
 - Decoupled `Save to shared draft` (`2A1`), `2C2` `Publish now…`, standalone publish
   confirmation and shared-draft conflict review (`STY-187`).
 - Pass 2 header actions (`View published version`, `Snapshots`, `Publish latest`),
-  snapshot list and read-only snapshot viewing (`STY-188`, `STY-218`).
+  snapshot list and read-only snapshot viewing (`STY-229`, `STY-188`, `STY-218`).
 - Roadmap list (`RoadmapCard`) and sidebar (`RoadmapNavigation`) draft and scratch cues
   (`STY-189` and `STY-219` respectively).
 - Reconciling `ButtonGroup` with `SegmentedSwitch`'s `Button join` axis (`CHO-112`).

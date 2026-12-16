@@ -20,7 +20,7 @@
 The editor uses TanStack Router hash history (`/#/…`, ADR-004) because GitHub Pages cannot
 rewrite unknown paths to `index.html`. Once the hosted editor runs exclusively behind the
 API on Google Cloud Run (`EPC-028`), hash URLs are no longer needed, make shareable links
-clunkier (including `STY-188` version links) and block native `#anchor` links. Hash
+clunkier (including `STY-229` version links) and block native `#anchor` links. Hash
 routing currently provides two Cloud Run security properties: exact static document routes
 with no catch-all, and URL `#` fragments (including single-use invitation tokens) never
 crossing HTTP into load-balancer or Cloud Run logs. Done is the React 19 editor switched

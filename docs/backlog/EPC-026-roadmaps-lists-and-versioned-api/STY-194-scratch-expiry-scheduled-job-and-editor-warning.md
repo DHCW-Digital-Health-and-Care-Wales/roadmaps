@@ -22,7 +22,7 @@ any warned scratch so a Product Lead can save or discard it before expiry.
 ## Why this is a placeholder
 
 The owner deferred the scheduled expiry job and 23-day warning banner from the initial
-API-mode drafting and publishing rollout (`STY-183`–`STY-189`; owner, 2026-12-12, R1 #7a
+API-mode drafting and publishing rollout (owner, 2026-12-12, R1 #7a
 & R2 #5a) so MVP delivery focuses on the core edit → scratch → shared draft → publish
 workflow. `roadmap_scratches.warned_at` (`STY-143`, cleared on every `PUT …/scratch`) and
 `roadmaps_scratch_definer` (`STY-166`) already leave clean room for this work. Promote to

@@ -55,7 +55,7 @@ on 15 December 2026 ([STY-189 D3–D7](../backlog/EPC-027-editor-roadmap-editing
 | 1. Scan cards     | Assigned after reload, All after publishing an earlier version, Welsh in dark mode, a Viewer's list and a change in this tab only | [STY-189](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md) S1, S3, Q1, Q3 |
 | 2. Find a roadmap | Closed families, folded rail, phone drawer and narrowing after a save, as a Viewer and as an Admin                                | [STY-219](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-219-find-private-edits-and-unpublished-drafts-in-navigation.md) S2–S6         |
 
-The first two passes cover editing, recovery and publication (STY-186–188, STY-198, STY-217–218).
+The first two passes cover editing, recovery and publication (STY-186–188, STY-198, STY-217–218, STY-225–229).
 Assignment management and Account have their own journeys (STY-168, 169, 197).
 No polling, comparisons, expiry or Save all (STY-191, 192, 194, 195), restoring
 or discarding a shared draft (STY-190, 193), or retirement (STY-048).
@@ -182,9 +182,9 @@ and Welsh copy with each story.
 ## What does not change
 
 No new save action, access rule, data write, Google Sheets behaviour or public
-site change. STY-183 D7 supplies caller-only `hasScratch`; STY-184 D2–D3 supplies
-`hasUnpublishedChanges`, false without a publication. STY-189 must make both
-available through the editor's repository boundary and combine them with local
+site change. STY-183 D7 supplies caller-only `hasScratch`; STY-222 (STY-184 D2–D3) supplies
+`hasUnpublishedChanges`, false without a publication. STY-183 and STY-227
+respectively map these into the editor. STY-189 combines them with local
 edits for this person and tenant. Update the same set on confirmed sync, discard,
 save, publish and unpublish. Use the returned state, not the action's name:
 publishing can leave private edits intact. Do not use this combined total for

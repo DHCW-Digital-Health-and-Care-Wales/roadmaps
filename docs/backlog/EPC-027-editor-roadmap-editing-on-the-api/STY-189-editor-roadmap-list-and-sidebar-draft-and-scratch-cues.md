@@ -153,6 +153,10 @@ recorded in `docs/GLOSSARY.md`
 - **D15** (owner, 2026-12-16, R1 #11a): keep Families and its confirmation,
   Account and Members links, assignments and detail/snapshot behaviour unchanged.
   Never use this combined set for sign-out, invitation or access-change warnings.
+- **D16** (owner, 2026-12-16, sizing approval): D11–D13 consume cached
+  `hasScratch` from STY-183, STY-226's delta activated by STY-186 and
+  `draftStatus` mapped by STY-227 from STY-222. Only the combined calculation
+  and card presentation start here.
 
 ## Out of scope
 

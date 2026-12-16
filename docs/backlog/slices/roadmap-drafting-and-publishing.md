@@ -6,8 +6,7 @@
   snapshot list or any single snapshot read-only, and choose the latest or an earlier
   snapshot to become the published version shown on the public site (with clear
   draft-vs-published and scratch cues for leads, Admins and Viewers across the editor).
-- **Status**: Active — all three UX passes settled and all eleven stories
-  `Proposed` as of 2026-12-16. Implementation has not started.
+- **Status**: Active — all three UX passes agreed; 21 Proposed stories after owner-approved sizing on 2026-12-16.
 - **Spans**:
   [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
   [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)
@@ -60,44 +59,21 @@
 
 ## Path
 
-Land the three `EPC-026` backend stories first (`STY-183`–`STY-185`, keeping
-`ApiRoadmapRepository` and full-stack E2E green at every step), while running three linked
-`ux-prototypes` passes sharing one sample world
-([`roadmap-drafting-and-publishing-ux-sample-world.md`](../../analysis/roadmap-drafting-and-publishing-ux-sample-world.md))
-as prerequisites for
-the `EPC-027` UI stories (`STY-186`, `STY-198`, `STY-187`, `STY-217`, `STY-188`, `STY-218`, `STY-189`, `STY-219`). Google Sheets mode stays unaffected
-throughout. Update [GLOSSARY.md](../../GLOSSARY.md) inline as each UX prototype and story
-settles (marking unshipped behaviour `_(planned)_` or `_(API only)_` until delivered;
-owner, 2026-12-12, R2 #6a).
+Deliver the eight API stories before the thirteen editor stories. Keep the editor
+adapter and full-stack journeys working at every step. Google Sheets mode stays
+unchanged. Update [GLOSSARY.md](../../GLOSSARY.md) with each delivery, marking
+unshipped behaviour `_(planned)_` or `_(API only)_` until delivered (owner,
+2026-12-12, R2 #6a).
 
-- **UX Prototype 1 ([`scratch-and-draft-save-ux-analysis`](../../analysis/scratch-and-draft-save-ux-analysis.md))**:
-  `RoadmapDetailPage` editing and drafting — private scratch auto-sync
-  status/failure/retry, returning to an existing scratch, stale-tab conflict recovery,
-  discard scratch, `STY-181` mid-edit access-loss recovery, Save to shared draft (optional
-  note, "Mark as updated today", co-lead conflict framing, secondary "Save and publish")
-  and the quiet draft-vs-published status cue on the detail header. Prerequisite for
-  `STY-186`, `STY-198`, `STY-187` and `STY-217`. _(Settled 2026-12-14 in `STY-186` D4 / `STY-187` D4: `1A` +
-  `1A3`, `2A` + `2B` split button jumping to `2A2` + `2C2` post-save `Publish now…` +
-  `2B3` conflict warning, `3A`; UI speaks "private edits", keeping "scratch" internal.)_
-- **UX Prototype 2 ([Snapshots and publication](../../analysis/snapshots-and-publication-ux-analysis.md))**:
-  [Desktop and phone designs](../../analysis/snapshots-and-publication-ux-analysis/snapshots-and-publication-ux-prototypes.html)
-  for browsing saved versions by date, author and note, opening one read-only, publishing
-  the latest or an earlier version and unpublishing. The list marks the latest draft and
-  the published version. `STY-188` adds **All snapshots** and **Published versions**
-  (ten distinct versions per page, most recently published first in the latter).
-  `STY-218` adds the publication controls. Use **1B** (history
-  panel), **2B** (read before publishing) and [**F** (framed paper)](../../analysis/snapshots-and-publication-ux-analysis/read-only-framed-paper-prototypes.html)
-  for earlier versions on desktop and phone. F combines B's plum frame with C's
-  **Read only** stamp and folded sheet.
-- **UX Prototype 3 ([Finding private edits and unpublished drafts](../../analysis/draft-and-scratch-navigation-cues-ux-analysis.md#settled-design))**:
-  The owner chose [desktop and phone designs](../../analysis/draft-and-scratch-navigation-cues-ux-analysis/draft-and-scratch-navigation-cues-ux-prototypes.html)
-  **1C** (separate card status line) and **2C** (right-aligned icons, private
-  edits first when both appear, solid family bars, no change icons on the rail). Use **Unpublished
-  draft changes** whether someone saves a newer draft or publishes an earlier version.
-  Count a roadmap with your private edits or unpublished shared draft changes
-  once, even with both (`STY-189` D3–D7). Not published alone stays separate.
-  `STY-189` follows both `STY-198` and `STY-218`. `STY-219` then uses the same
-  calculation in navigation; until then the sidebar keeps its tab-only count.
+The three agreed designs share [one sample world](../../analysis/roadmap-drafting-and-publishing-ux-sample-world.md):
+
+- [Private edits, draft Save and header status](../../analysis/scratch-and-draft-save-ux-analysis.md#settled-design)
+  (steps 9–16). Only step 11 enables live sync. Remove the temporary Save
+  shim at the same time, never leaving two scratch writers.
+- [Snapshots and publication](../../analysis/snapshots-and-publication-ux-analysis.md#settled-design)
+  (steps 17–19). Deliver the saved page before the panel links to it.
+- [Cards and navigation](../../analysis/draft-and-scratch-navigation-cues-ux-analysis.md#settled-design)
+  (steps 20–21). Keep navigation's tab-only count until the last step.
 
 API stories follow
 [EPC-024's](../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) and
@@ -106,19 +82,29 @@ editor stories follow
 [EPC-027's delivery notes](../EPC-027-editor-roadmap-editing-on-the-api/delivery-notes.md)
 and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 
-| Step | Epic                                                              | Story                                                                                                                                   | Scope to cover                                                                                                                                                                                |
-| ---- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-183](../EPC-026-roadmaps-lists-and-versioned-api/STY-183-private-server-scratch-read-discard-version-guard-and-presence-api.md)    | `GET`/`DELETE …/scratch` (with tenant `tags` resolution on read), required `PUT …/scratch` `expectedVersion`, top-level private `newTags` in scratch payload and caller `hasScratch` presence |
-| 2    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-184](../EPC-026-roadmaps-lists-and-versioned-api/STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md) | Draft status, snapshot list with `publishedOnly` filter, `lastPublishedAt` and single-snapshot read                                                                                           |
-| 3    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-185](../EPC-026-roadmaps-lists-and-versioned-api/STY-185-snapshot-pinned-publishing-and-optional-save-notes-api.md)                | `POST …/publish` requiring `{ snapshotId, expectedPublishedSnapshotId, note? }`, required `{ note? }` on `POST …/unpublish`, optional `note` on save routes, and adapter wiring               |
-| 4    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-186](../EPC-027-editor-roadmap-editing-on-the-api/STY-186-editor-live-server-scratch-sync-hydration-and-discard.md)                | API-mode scratch port/adapter, hydration on open, single-writer auto background sync/Save, stale-tab conflict, discard & `403` recovery                                                       |
-| 5    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-198](../EPC-027-editor-roadmap-editing-on-the-api/STY-198-unsynced-leave-warnings-and-cross-screen-private-edits-alignment.md)     | Unsynced-only leave/sign-out warnings (`beforeunload`, `DisconnectQuestion`), cross-screen `Account`/`Invitation`/`AuthNotice`/`Members` copy alignment & Admin self-unassign fix             |
-| 6    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-187](../EPC-027-editor-roadmap-editing-on-the-api/STY-187-editor-save-to-shared-draft-and-draft-status-cue.md)                     | Decoupled Save to shared draft (`republishIfPublished` omitted; `CHO-111` API cleanup), optional note, conflict review, `2C2` `Publish now…` & standalone publish alignment                   |
-| 7    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-217](../EPC-027-editor-roadmap-editing-on-the-api/STY-217-editor-secondary-save-and-publish-and-draft-status-cue.md)               | Secondary atomic `Save and publish` (`2A2`/`2B1`), reusable `SplitButton`, two-row phone bar & `3A` quiet header draft status cue for all roles                                               |
-| 8    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-188](../EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md)  | Filtered snapshot history, shareable read-only versions and View published version                                                                                                            |
-| 9    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-218](../EPC-027-editor-roadmap-editing-on-the-api/STY-218-choose-the-published-roadmap-version.md)                                 | Review and publish the latest or an earlier snapshot, unpublish the roadmap and prove rollback in full-stack E2E                                                                              |
-| 10   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-189](../EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md)               | Reconcile local and server state and show private edits and unpublished draft changes on roadmap cards                                                                                        |
-| 11   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-219](../EPC-027-editor-roadmap-editing-on-the-api/STY-219-find-private-edits-and-unpublished-drafts-in-navigation.md)              | Use the same cues, count and filter across the sidebar, folded rail, phone menu and spoken announcements                                                                                      |
+| Step | Epic                                                              | Story                                                                                                                                   | Scope to cover                                                                                    |
+| ---- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| 1    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-220](../EPC-026-roadmaps-lists-and-versioned-api/STY-220-guard-private-scratch-writes-and-discard.md)                              | Guard scratch PUT and DELETE by version; keep parity Save working.                                |
+| 2    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-221](../EPC-026-roadmaps-lists-and-versioned-api/STY-221-read-and-round-trip-private-scratch.md)                                   | Read private edits with pending and referenced tags, including dormant edits.                     |
+| 3    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-183](../EPC-026-roadmaps-lists-and-versioned-api/STY-183-private-server-scratch-read-discard-version-guard-and-presence-api.md)    | Expose caller-only `hasScratch` in roadmap responses and the editor cache.                        |
+| 4    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-222](../EPC-026-roadmaps-lists-and-versioned-api/STY-222-show-roadmap-draft-and-publication-status.md)                             | Return latest draft and active publication status on every roadmap response.                      |
+| 5    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-223](../EPC-026-roadmaps-lists-and-versioned-api/STY-223-list-roadmap-snapshots-and-published-versions.md)                         | Page all saves or distinct published versions by last publication.                                |
+| 6    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-184](../EPC-026-roadmaps-lists-and-versioned-api/STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md) | Preview one snapshot with current lists; share validation with the public read.                   |
+| 7    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-224](../EPC-026-roadmaps-lists-and-versioned-api/STY-224-accept-notes-on-roadmap-saves.md)                                         | Accept notes on both Save routes, including convergence, replay and redaction scope.              |
+| 8    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-185](../EPC-026-roadmaps-lists-and-versioned-api/STY-185-snapshot-pinned-publishing-and-optional-save-notes-api.md)                | Pin the reviewed snapshot, guard the publication and update both standalone requests and callers. |
+| 9    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-225](../EPC-027-editor-roadmap-editing-on-the-api/STY-225-round-trip-editor-private-edits.md)                                      | Round-trip private edits and their bases through the API adapter without activating sync.         |
+| 10   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-226](../EPC-027-editor-roadmap-editing-on-the-api/STY-226-serialise-editor-scratch-sync-and-save.md)                               | Prove the single-writer queue, reconciliation, recovery and unsynced delta in isolation.          |
+| 11   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-186](../EPC-027-editor-roadmap-editing-on-the-api/STY-186-editor-live-server-scratch-sync-hydration-and-discard.md)                | Activate sync and both existing write paths together; add hydration, recovery and discard.        |
+| 12   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-198](../EPC-027-editor-roadmap-editing-on-the-api/STY-198-unsynced-leave-warnings-and-cross-screen-private-edits-alignment.md)     | Narrow leave warnings, align cross-screen notices and preserve Admin edits on self-unassignment.  |
+| 13   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-227](../EPC-027-editor-roadmap-editing-on-the-api/STY-227-prepare-editor-drafting-and-replay-outcomes.md)                          | Return draft status and distinguish first answers from replays without changing the UI.           |
+| 14   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-187](../EPC-027-editor-roadmap-editing-on-the-api/STY-187-editor-save-to-shared-draft-and-draft-status-cue.md)                     | Activate shared draft Save, note, conflict review, Publish now and standalone publication.        |
+| 15   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-228](../EPC-027-editor-roadmap-editing-on-the-api/STY-228-show-draft-and-publication-status-in-the-header.md)                      | Show all roles the draft and publication status in the header.                                    |
+| 16   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-217](../EPC-027-editor-roadmap-editing-on-the-api/STY-217-editor-secondary-save-and-publish-and-draft-status-cue.md)               | Add the atomic Save and publish shortcut, split button and phone bar.                             |
+| 17   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-229](../EPC-027-editor-roadmap-editing-on-the-api/STY-229-open-a-shareable-read-only-roadmap-snapshot.md)                          | Open, share and return from a read-only saved version, including the current publication.         |
+| 18   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-188](../EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md)  | Browse both history filters and reopen the panel without losing position.                         |
+| 19   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-218](../EPC-027-editor-roadmap-editing-on-the-api/STY-218-choose-the-published-roadmap-version.md)                                 | Review and publish a chosen snapshot or unpublish; prove rollback against the public read.        |
+| 20   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-189](../EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md)               | Reconcile private and shared changes and show them on cards.                                      |
+| 21   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-219](../EPC-027-editor-roadmap-editing-on-the-api/STY-219-find-private-edits-and-unpublished-drafts-in-navigation.md)              | Reuse the calculation for navigation, filtering, counts and announcements.                        |
 
 ## Bypassed by this slice
 

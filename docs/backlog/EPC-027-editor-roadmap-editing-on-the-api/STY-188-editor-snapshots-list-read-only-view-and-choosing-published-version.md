@@ -1,28 +1,21 @@
-# STY-188: Browse all snapshots or published versions and open a saved roadmap read-only
+# STY-188: Browse all snapshots or published versions in the history panel
 
-- **Status**: Proposed — agreed 2026-12-16; choosing the published version moves to STY-218.
+- **Status**: Proposed — History and filtered pagination follow the shareable page.
 - **Type**: Feature
-- **Area**: Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E + Docs
+- **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: STY-184 (hard), STY-185 (hard), STY-187 (hard), STY-217 (hard),
-  [Pass 2 design](../../analysis/snapshots-and-publication-ux-analysis.md#settled-design) (UX prototype settled in D5–D7)
+- **Depends on**: STY-184 (hard), STY-185 (hard), STY-187 (hard), STY-217 (hard), STY-229 (hard), [Pass 2 design](../../analysis/snapshots-and-publication-ux-analysis.md#settled-design) (settled)
 - **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-010, ADR-015 §History, §Publication;
   ADR-019 §What members and assigned leads may do
-- **Suggested model**: Opus — snapshot routing, filtered pagination and preserving private edits across navigation
+- **Suggested model**: Opus — two cursor streams, reconciliation and retained selection
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
-Every tenant member can browse all saved versions of a roadmap or just those chosen
-for publication. They can open the currently published version or follow a meeting link
-to an earlier one, then return to the shared draft without losing private work.
-[STY-218](STY-218-choose-the-published-roadmap-version.md) adds publishing from this view.
-
-## Scope
-
-API-only snapshot read port and adapter, tenant route, history panel, read-only
-page, English and Welsh copy, glossary and tests. Leave the Sheets-shared
-`RoadmapRepository` and existing publishing paths untouched.
+Members can browse all saved versions or just distinct published
+versions, ten at a time. Open history from the draft or a saved page.
+Selecting a date opens STY-229's read-only view. Reopening history keeps
+the filter, selection and reading position. STY-218 adds publication review.
 
 ## Acceptance criteria
 
@@ -36,19 +29,6 @@ author display name (or system label), timestamp, optional save note, and clear 
 for which snapshot is currently published (if any) and which is the latest shared draft
 **And** pagination ("Load older snapshots" if paginated per `STY-184` Q1) works cleanly,
 and Google Sheets mode shows no snapshot UI
-
-### S2: Every tenant member inspects any single snapshot read-only, including the currently published version
-
-**Given** a roadmap in API mode whose shared draft is ahead of its published version (or
-with earlier snapshots in the list)
-**When** a Product Lead, Tenant Admin or Viewer opens "View published version" or selects
-any snapshot from the list
-**Then** the editor loads `GET …/snapshots/{snapshotId}` and renders that snapshot's
-roadmap details and items in a calm read-only view with an unmistakable banner naming the
-snapshot (published / older revision, date, author) and a clear action to return to the
-shared draft
-**And** while viewing a snapshot, zero edit controls, scratch bars or item mutation
-actions appear — and returning to the shared draft preserves any existing private scratch
 
 ### S6: Loading, empty, error, expired-session, accessibility, Welsh and glossary states hold
 
@@ -174,13 +154,14 @@ version"`, `"Snapshots"` and `"Publish latest"` controls inside `STY-217`'s `3A`
   Retry only failed reads, keep loaded rows and focus the first appended date. Offer
   another version for `roadmap.snapshot_unreadable`; unavailable links disclose no
   other tenant or roadmap. Announce copy success or direct readers to the address bar.
-
-## Starting point
-
-- `apps/editor/src/features/roadmaps/components/roadmap-items.tsx` already renders
-  items read-only with `canEdit={false}`.
-- After adding the child route under `apps/editor/src/routes/`, run `pnpm editor:build`
-  and commit the regenerated `apps/editor/src/routeTree.gen.ts`.
+- **D16** (owner, 2026-12-16, sizing approval): [STY-229](STY-229-open-a-shareable-read-only-roadmap-snapshot.md) takes S2
+  and D10–D11's route and draft-return behaviour, including View published
+  version. Share S6 and S8 by surface. Keep S1, S7, selection from the list
+  and S8's history/refresh cases here. D9's publication split stands.
+- **D17** (owner, 2026-12-16, sizing approval): extend the API-only detail port
+  with STY-223's history reads (D2, D12–D15). Add Snapshots to STY-228's
+  slot and reopen history from STY-229. Keep the separate query scopes,
+  error handling and glossary coverage in both deliveries.
 
 ## Out of scope
 

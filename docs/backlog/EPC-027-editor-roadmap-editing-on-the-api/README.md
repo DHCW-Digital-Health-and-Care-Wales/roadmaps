@@ -4,11 +4,11 @@
   `STY-139`, `STY-142`, `STY-155`, `STY-149`, `STY-150`, `STY-156`, `STY-180`, `STY-181`,
   `STY-168`, `STY-182`, `STY-169`, `STY-196`, `STY-197` and `STY-170` done, with defects
   (`DEF-046`, `DEF-058`, `DEF-071` and standalone `DEF-044`).
-  `STY-186`, `STY-198`, `STY-187`, `STY-217`, `STY-188`, `STY-218`, `STY-189`
-  and `STY-219` are `Proposed`. `DEF-056` needs grilling.
+  `STY-186`, `STY-198`, `STY-187`, `STY-217`, `STY-188`, `STY-218`, `STY-189`,
+  `STY-219` and `STY-225`–`STY-229` are `Proposed`. `DEF-056` needs grilling.
   `STY-191`, `STY-192` and `STY-195` are placeholders.
-- **Progress**: 20 of 31 terminal. All three UX passes are agreed.
-  Drafting waits on `EPC-026` `STY-183`–`STY-185`.
+- **Progress**: 20 of 36 terminal. All three UX passes are agreed.
+  Start with `STY-225` after `STY-183`, preferably after `STY-185`.
 - **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -41,7 +41,7 @@ stays working until
   [STY-192](STY-192-side-by-side-snapshot-comparison-and-change-summary-history.md)
   (side-by-side diff & change-summary history) and
   [STY-195](STY-195-cross-roadmap-save-all-with-batch-reference.md) ("Save all") wait on
-  core drafting and publishing (`STY-186`–`STY-189`, `STY-198`, `STY-217`–`STY-219`).
+  core drafting and publishing (`STY-186`–`STY-189`, `STY-198`, `STY-217`–`STY-219`, `STY-225`–`STY-229`).
 - [DEF-056](../defects/DEF-056-the-editing-forms-say-a-length-bound-only-once-it-is-passed.md)
   — Needs grilling.
 - Remaining unrecorded post-parity UX prototypes and story split for Admin
@@ -103,34 +103,27 @@ _Post-parity `EPC-027` stories opened for roadmap assignments (2026-12-09):_
 
 _Post-parity `EPC-027` drafting, snapshots and publishing stories opened (2026-12-12/13):_
 
-- **`STY-186` (live server scratch; `Proposed`, 2026-12-16, D1–D16)**:
-  API-mode scratch port/adapter (`ApiHttpClient` `query` option), reload hydration with
-  lossless base and dormant-edit reconstruction, external-store single-writer sync/Save
-  controller (`expectedVersion`, private typed tag names, uniform reconcile write-back,
-  zero-edit auto-delete), stale-tab conflict recovery, explicit discard, `editingHeld`
-  context, `More → Refresh` scratch check and `STY-181` `403` sync recovery.
+- **Live private edits** (`STY-186` D1–D18): `STY-225` converts private
+  edits losslessly through a dedicated API adapter. `STY-226` serialises
+  sync, Save and Discard in a controller. Only `STY-186` activates this
+  writer, switching both Save and publication, recovery and let-go together.
 - **`STY-198` (unsynced leave warnings & cross-screen alignment; `Proposed`, 2026-12-16,
   split from `STY-186`)**: narrows API-mode `beforeunload` and `DisconnectQuestion`
   warnings to unsynced edits only, aligns `AccountPage`, `InvitationAcceptPage`,
   `AuthNotice` (reading `hasScratch` before `forgetTenantData`), `AssignedLeadsPanel` and
   `Members` copy, and fixes `useLeadWrite` so Tenant Admins (`editsAny`) keep edits on
   self-unassignment.
-- **`STY-187` (Save to shared draft; `Proposed`, 2026-12-16, D1–D12)**:
-  optional `Roadmap.draftStatus`, API-mode `saveDraft` (omitting `republishIfPublished`,
-  optional `note`, `CHO-111` for API cleanup) and `publishSnapshot`, `PublishAction`
-  `"draft"`, `SaveDraftDialog` (`2A1`), live-cache-aware non-dwelling `2C2` `Publish now…`
-  sharing a dedicated standalone `PublishSnapshotDialog` with `NotPublishedNotice` / stuck
-  `More`, `2B3`/`2A4`/`2C3` shared-draft conflict review (note/date survival), D5
-  `ItemDialog`/`RemovalDialog` copy and `GLOSSARY.md` updates.
-- **`STY-217` (secondary `Save and publish`, `SplitButton` & `3A` header cue; `Proposed`,
-  2026-12-16, split from `STY-187`)**: upstream shadcn `ButtonGroup` + reusable copy-free
-  `components/layout/split-button.tsx`, separate two-row API-mode phone foot bar (`2B1`),
-  in-place Step 2 `2A2` atomic `POST …/save-and-publish` (from `2A1`, `2B1` and
-  `NotPublishedNotice`'s `"Save and publish instead…"`), and `3A` quiet header
-  draft-vs-published status cue for all roles (`3A1`–`3A4` + `contrast.test.ts`).
-- **`STY-188` (snapshot browsing; `Proposed`)**: [Pass 2](../../analysis/snapshots-and-publication-ux-analysis.md#settled-design)
-  history panel, ten saved or distinct published versions per page, shareable read-only
-  version links and **View published version**.
+- **Save to shared draft** (`STY-187` D1–D16): `STY-227` provides draft
+  status, replay-aware outcomes and write holds. `STY-187` switches Save,
+  conflict review, notes, **Publish now…** and standalone publication
+  together. Only that deployment permits the later `CHO-111` cleanup.
+- **Header and shortcut** (`STY-217` D1–D8): `STY-228` adds the all-role
+  status slot. `STY-217` adds atomic **Save and publish**, the split button,
+  confirmation and two-row phone bar.
+- **Snapshot browsing** ([Pass 2](../../analysis/snapshots-and-publication-ux-analysis.md#settled-design)):
+  `STY-229` adds the shareable read-only page and **View published version**.
+  `STY-188` adds the history panel with ten saves or distinct published
+  versions per page.
 - **`STY-218` (choosing the published version; `Proposed`)**: review the latest or an
   earlier snapshot before publication, unpublish from the draft and prove the full
   journey including rollback against the real API.
@@ -188,12 +181,17 @@ keeping the Sheets adapter unaffected until
 | [STY-196](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-196-find-assigned-roadmaps-on-the-roadmap-list.md)                               | Find assigned roadmaps on the Roadmap list                                                               | Features/UI + Routing + i18n (en + cy) + E2E + Docs                           | `STY-167`, `STY-168`, `STY-182`                                                                         | ✅    |
 | [STY-197](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-197-see-assigned-roadmaps-on-account.md)                                         | See assigned roadmaps on Account                                                                         | Features/UI + Routing + i18n (en + cy) + E2E                                  | `STY-167`, `STY-168`, `STY-182`                                                                         | ✅    |
 | [STY-170](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-170-assigned-roadmaps-visibility-on-roadmap-list-and-account-page.md)            | See assigned leads on roadmap cards                                                                      | Domain + Features/UI + i18n (en + cy) + E2E                                   | `STY-167`, `STY-168`, `STY-182`, `STY-196`, `STY-197`                                                   | ✅    |
-| [STY-186](STY-186-editor-live-server-scratch-sync-hydration-and-discard.md)                                                                          | Editor live server scratch — hydration, auto-sync, stale-tab recovery and discard                        | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs           | `STY-183`, `STY-181`, `scratch-and-draft-save-ux-analysis`                                              |       |
-| [STY-198](STY-198-unsynced-leave-warnings-and-cross-screen-private-edits-alignment.md)                                                               | Unsynced-only leave warnings and cross-screen private-edits alignment                                    | Features/UI + i18n (en + cy) + E2E                                            | `STY-186`                                                                                               |       |
-| [STY-187](STY-187-editor-save-to-shared-draft-and-draft-status-cue.md)                                                                               | Editor Save to shared draft, optional note, conflict review and `Publish now…`                           | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs           | `STY-184`, `STY-185`, `STY-186`, `scratch-and-draft-save-ux-analysis`                                   |       |
-| [STY-217](STY-217-editor-secondary-save-and-publish-and-draft-status-cue.md)                                                                         | Editor secondary Save-and-publish shortcut, `SplitButton` and draft status cue                           | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E                  | `STY-187`, `scratch-and-draft-save-ux-analysis`                                                         |       |
-| [STY-188](STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md)                                                            | Browse all snapshots or published versions and open a saved roadmap read-only                            | Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E + Docs | `STY-184`, `STY-185`, `STY-187`, `STY-217`, `snapshots-and-publication-ux-analysis`                     |       |
-| [STY-218](STY-218-choose-the-published-roadmap-version.md)                                                                                           | Choose the published roadmap version or unpublish the roadmap                                            | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs           | `STY-185`, `STY-187`, `STY-217`, `STY-188`                                                              |       |
+| [STY-225](STY-225-round-trip-editor-private-edits.md)                                                                                                | Round-trip editor private edits without losing their original values                                     | Domain + Infrastructure                                                       | `STY-183`                                                                                               |       |
+| [STY-226](STY-226-serialise-editor-scratch-sync-and-save.md)                                                                                         | Serialise private edits, Save and Discard in one controller                                              | Domain + Features/UI                                                          | `STY-225`, `STY-181`                                                                                    |       |
+| [STY-186](STY-186-editor-live-server-scratch-sync-hydration-and-discard.md)                                                                          | Activate live private edits, recovery and discard in the editor                                          | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs           | `STY-183`, `STY-181`, `STY-226`, `scratch-and-draft-save-ux-analysis`                                   |       |
+| [STY-198](STY-198-unsynced-leave-warnings-and-cross-screen-private-edits-alignment.md)                                                               | Unsynced-only leave warnings and cross-screen private-edits alignment                                    | Features/UI + i18n (en + cy) + E2E                                            | `STY-186`, `STY-183`                                                                                    |       |
+| [STY-227](STY-227-prepare-editor-drafting-and-replay-outcomes.md)                                                                                    | Distinguish draft saves, pinned publication and replay outcomes                                          | Domain + Infrastructure + Features/UI                                         | `STY-184`, `STY-185`, `STY-186`                                                                         |       |
+| [STY-187](STY-187-editor-save-to-shared-draft-and-draft-status-cue.md)                                                                               | Save to shared draft, review conflicts and publish the saved version                                     | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs           | `STY-184`, `STY-185`, `STY-186`, `STY-227`, `scratch-and-draft-save-ux-analysis`                        |       |
+| [STY-228](STY-228-show-draft-and-publication-status-in-the-header.md)                                                                                | See draft and publication status in the roadmap header                                                   | Features/UI + i18n (en + cy) + E2E                                            | `STY-187`, `scratch-and-draft-save-ux-analysis`                                                         |       |
+| [STY-217](STY-217-editor-secondary-save-and-publish-and-draft-status-cue.md)                                                                         | Save and publish atomically from the dialog or split button                                              | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E                  | `STY-187`, `STY-228`, `scratch-and-draft-save-ux-analysis`                                              |       |
+| [STY-229](STY-229-open-a-shareable-read-only-roadmap-snapshot.md)                                                                                    | Open and share a saved roadmap read-only                                                                 | Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E + Docs | `STY-184`, `STY-185`, `STY-187`, `STY-217`, `snapshots-and-publication-ux-analysis`                     |       |
+| [STY-188](STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md)                                                            | Browse all snapshots or published versions in the history panel                                          | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs           | `STY-184`, `STY-185`, `STY-187`, `STY-217`, `STY-229`, `snapshots-and-publication-ux-analysis`          |       |
+| [STY-218](STY-218-choose-the-published-roadmap-version.md)                                                                                           | Choose the published roadmap version or unpublish the roadmap                                            | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs           | `STY-185`, `STY-187`, `STY-217`, `STY-229`, `STY-188`                                                   |       |
 | [STY-189](STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md)                                                                         | See private edits and unpublished draft changes on roadmap cards                                         | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs           | `STY-198` (hard), `STY-218` (hard), `draft-and-scratch-navigation-cues-ux-analysis` (settled design 1C) |       |
 | [STY-219](STY-219-find-private-edits-and-unpublished-drafts-in-navigation.md)                                                                        | Find private edits and unpublished drafts in navigation                                                  | Features/UI + Routing + i18n (en + cy) + E2E + Docs                           | `STY-189`                                                                                               |       |
 | [STY-191](STY-191-background-polling-and-live-co-lead-draft-update-awareness.md)                                                                     | Background polling and live co-lead draft-update awareness (`Placeholder`)                               | Features/UI + Infrastructure + API + i18n (en + cy)                           | `STY-186`, `STY-187`                                                                                    |       |
@@ -222,13 +220,14 @@ check filtering when the assignments read fails and complete S9 across both page
 
 For API-mode drafting and publishing, the prerequisites `STY-181`, `STY-168`,
 `STY-182` and `STY-169` have landed.
-`STY-186` follows `STY-183` and `scratch-and-draft-save-ux-analysis`; `STY-198` follows
-`STY-186` (and may run before or alongside `STY-187`); `STY-187` follows
-`STY-184`, `STY-185`, `STY-186` and `scratch-and-draft-save-ux-analysis`; `STY-217`
-follows `STY-187` and `scratch-and-draft-save-ux-analysis`; `STY-188`
-follows `STY-184`, `STY-185`, `STY-187`, `STY-217` and
-`snapshots-and-publication-ux-analysis`. `STY-218` follows `STY-185`, `STY-187`,
-`STY-217` and `STY-188`. `STY-189` follows both `STY-198` and `STY-218` and
+After `STY-183`, prefer to finish `STY-185` before starting `STY-225` →
+`STY-226` → `STY-186`. Do not start background sync before the coordinated
+switch in `STY-186`. Then `STY-198` needs the cached presence from `STY-183`.
+Prefer it before `STY-227`, which depends on `STY-184`, `STY-185` and `STY-186`.
+With the agreed Pass 1 design, follow `STY-227` → `STY-187` → `STY-228` →
+`STY-217`. For Pass 2, `STY-229` supplies the destination before `STY-188`
+links from history. `STY-218` needs both and the earlier publication controls.
+`STY-189` follows both `STY-198` and `STY-218` and
 the settled `draft-and-scratch-navigation-cues-ux-analysis`. `STY-219` follows
 `STY-189`. Follow-on `Placeholder`s `STY-191`, `STY-192` and `STY-195`
 follow the core drafting and publishing stories.

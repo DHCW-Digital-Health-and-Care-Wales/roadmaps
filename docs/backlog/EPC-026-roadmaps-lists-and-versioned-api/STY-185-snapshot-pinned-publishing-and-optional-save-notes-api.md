@@ -1,49 +1,24 @@
-# STY-185: Snapshot-pinned publishing and optional save notes API
+# STY-185: Pin the reviewed snapshot when publishing a roadmap
 
-- **Status**: Proposed — grilled with owner and Claude Opus 5.5 (2026-12-13, R1); ready to
-  deliver once `STY-184` lands
+- **Status**: Proposed — Standalone publication follows single-snapshot reads and Save notes.
 - **Type**: Feature
-- **Area**: API + Infrastructure
+- **Area**: API + Infrastructure + Docs
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: STY-141 (hard, Done), STY-148 (hard, Done), STY-154 (hard, Done),
-  STY-175 (hard, Done), STY-184 (hard)
+- **Depends on**: STY-141 (hard, Done), STY-148 (hard, Done), STY-154 (hard, Done), STY-175 (hard, Done), STY-184 (hard), STY-224 (hard)
 - **Binding ADRs**: ADR-015 §Editing, §History, §Publication, §STY-130 and STY-132
   amendments, §STY-140 amendments, §STY-166 amendments; ADR-017 §Errors, §The contract
   with the editor; ADR-019 §What members and assigned leads may do, §Enforcement;
   ADR-020 §Validation
-- **Suggested model**: Opus — publication snapshot validation, idempotency hash evolution,
-  concurrency/access locking and keeping the editor adapter and full-stack E2E green
+- **Suggested model**: Opus — publication preconditions, snapshot validation and lost-answer replay
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
-Replaces blind "publish whatever is latest" on `POST …/publish` with explicit snapshot
-selection and an optimistic publication precondition
-(`{ snapshotId, expectedPublishedSnapshotId }`), so a Product Lead or Admin can publish
-the exact shared-draft snapshot they reviewed — without accidentally publishing a
-co-lead's unseen save or silently rolling back a co-lead's newer publication — or choose
-an earlier snapshot to revert what the public site shows without altering the shared
-draft. Also exposes optional change-set `note` on `POST …/save`,
-`POST …/save-and-publish`, `POST …/publish` and `POST …/unpublish`, and keeps the parity
-editor adapter and full-stack E2E green ahead of the new editor UI.
-
-## Scope
-
-API route/service/repository updates (`wire.py` `ChangeSetNote`, `errors.py`
-`roadmap.publication_conflict`, `routes/roadmaps.py`, `services/roadmaps.py`,
-`services/roadmap_save.py`, `services/edit_rights.py`, `repositories/publications.py`,
-reusing `STY-184`'s shared `roadmap_snapshot.py` parser, list-entries-by-ID resolver,
-`409 roadmap.snapshot_unreadable` and `logs.py` `roadmap_id`) under
-`apps/api/src/roadmaps_api/`, `ADR-015` amendments (_History_ and Binding rules for
-`change_sets.note` redaction plus `docs/analysis/identity-threat-model.md`, and
-_STY-130 and STY-132 amendments_ for snapshot-pinned publish convergence and
-`expectedPublishedSnapshotId`), OpenAPI and `packages/api-types` regeneration, minimal
-editor `api-error.ts` (`roadmap.publication_conflict`) and `ApiRoadmapRepository`
-(`#snapshots` cache, `setRoadmapPublished` and `asAsked`) updates under
-`apps/editor/src/infrastructure/`, and real-PostgreSQL integration, concurrency,
-idempotency, public-read verification and authorisation tests (`CALL_SPECS` with
-`SAME_ORIGIN_JSON_HEADERS`). Zero DB migration. No new editor dialogs or snapshot picker
-UI (`STY-187`, `STY-188`, `STY-218`).
+Publish the exact snapshot a lead reviewed, including an earlier version,
+without changing the shared draft or silently replacing a co-lead's newer
+publication. Require JSON bodies on Publish and Unpublish, accept optional
+notes on both and update the editor adapter in the same delivery. No new
+editor controls or database migration.
 
 ## Acceptance criteria
 
@@ -77,18 +52,6 @@ amendments_), so a no-op's `Idempotency-Key` is not persisted and is judged afre
 later call (`test_publish_roadmap.py:338`), whereas for a **committed** `'publish'` write,
 an exact retry with the same `Idempotency-Key` and `snapshotId` replays `200 OK` and
 reusing that key with a different `snapshotId` answers `409 request.idempotency_conflict`
-
-### S3: `POST …/save` and `POST …/save-and-publish` accept an optional bounded `note`
-
-**Given** an authorised editor saving a scratch via `POST …/save` or
-`POST …/save-and-publish`
-**When** they send an optional `note` (trimmed via `wire.REQUEST_TEXT`, 1..1000 code
-points, or `null`/omitted)
-**Then** the API stores the trimmed `note` on the `'save'` change set (and hashes `note`
-into the idempotency `request_hash`), rejects blank-only or over-length notes with `422`,
-and `GET …/snapshots` returns that `note` on the resulting snapshot
-**And** on a convergent no-op save that keeps no `'save'` change set, no empty change set
-is written
 
 ### S4: Existing access guards, editor adapter and full-stack E2E stay green
 
@@ -178,6 +141,10 @@ latestSnapshotId, publishedSnapshotId }`) populated from every `RoadmapResponse`
   to `{ status: "changed", roadmap }` (or `roadmap-not-found` if absent), and tightens
   `asAsked` on publish to `answered.publication?.snapshotId === snapshotId`
   (`answered.publication === null` on unpublish).
+- **D10** (owner, 2026-12-16, sizing approval): [STY-224](STY-224-accept-notes-on-roadmap-saves.md) takes S3,
+  the Save side of D4 and D6–D7, superseding D7's PR timing. Keep S1,
+  S2 and S4 here. Apply D3–D5 and D8–D9 to standalone publication and
+  D5's validation to every publish path. STY-222 provides D2's status shape.
 
 ## Starting point
 
@@ -220,6 +187,6 @@ snapshot_id)` and `uq_publications_tenant_id_roadmap_id_active` on `ended_at IS 
 ## Out of scope
 
 - Editor Save-to-shared-draft UI with optional note (`STY-187`).
-- Editor snapshot browsing (`STY-188`) and publication rollback UI (`STY-218`).
+- Editor snapshot browsing (`STY-229`, `STY-188`) and publication rollback UI (`STY-218`).
 - Restoring an earlier snapshot into the shared draft (`STY-190`, `Placeholder`).
 - Discarding the shared draft back to the published version (`STY-193`, `Placeholder`).

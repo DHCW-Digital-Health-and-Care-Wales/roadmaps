@@ -1,7 +1,7 @@
 # STY-192: Side-by-side snapshot comparison and change-summary history
 
 - **Status**: Placeholder — follow-on history and diff capability after MVP snapshot
-  listing and single-snapshot viewing (`STY-184`, `STY-188`; owner, 2026-12-12)
+  listing and single-snapshot viewing (`STY-223`, `STY-184`, `STY-229`, `STY-188`; owner, 2026-12-12)
 - **Type**: Feature
 - **Area**: API + Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
@@ -23,7 +23,7 @@ this field" (`ADR-015` _History_).
 
 The owner deliberately deferred detailed side-by-side snapshot/change comparisons and
 `change_summaries` drill-down from the initial API-mode drafting and publishing rollout
-(`STY-183`–`STY-189`; owner, 2026-12-12, R1 #4a, #7a & R2 #5a) so MVP delivery lands the
+(owner, 2026-12-12, R1 #4a, #7a & R2 #5a) so MVP delivery lands the
 core edit → scratch → shared draft → publish workflow first. Promote to `Needs grilling`
 (with dedicated `ux-prototypes` and split into `EPC-026` API + `EPC-027` Editor stories)
 once `STY-188` has landed.
@@ -56,3 +56,6 @@ _Not acceptance criteria._
   each publication period and its notes, including the editor inputs deferred from
   `STY-218`. The distinct published versions filter and each snapshot's last
   publication time move into `STY-184` and `STY-188`.
+- **D4** (owner, 2026-12-16, sizing approval): STY-223 supplies D3's list
+  and filter, STY-184 the single read, STY-229 the saved page and STY-188
+  the history panel. Publication periods and notes stay here.

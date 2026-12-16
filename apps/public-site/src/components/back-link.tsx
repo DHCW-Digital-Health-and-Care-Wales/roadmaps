@@ -20,7 +20,7 @@ export function BackLink({
     <a
       href={href}
       onClick={onNavigate(href)}
-      className={`inline-flex items-center gap-2 text-sm font-medium text-action underline underline-offset-4 hover:no-underline ${className}`}
+      className={`inline-flex items-center gap-2 text-meta font-medium text-action underline underline-offset-4 hover:no-underline ${className}`}
     >
       <svg
         viewBox="0 0 7 12"

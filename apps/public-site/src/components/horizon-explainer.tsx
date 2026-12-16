@@ -3,7 +3,7 @@ import type { View } from "../lib/router"
 import { placementHeadingId } from "../lib/roadmap-helpers"
 import { HORIZON_IDS } from "../lib/types"
 
-const horizonLink =
+const horizonLinkClasses =
   "text-action underline underline-offset-4 hover:decoration-2"
 
 /**
@@ -19,32 +19,27 @@ export function HorizonExplainer({ view }: { view: View }) {
   const note = strings.roadmap.horizonNote
 
   return (
-    <section
-      aria-labelledby={headingId}
-      className={`page-section ${
-        view === "list" ? "bg-surface" : "bg-surface-subtle"
-      }`}
-    >
+    <section aria-labelledby={headingId} className="page-section">
       <div className="mx-auto max-w-content">
-        <h2 id={headingId} className="text-2xl font-bold text-heading">
+        <h2 id={headingId} className="text-section font-bold text-heading">
           {strings.roadmap.horizonsHeading}
         </h2>
 
         {view === "list" ? (
           <div className="max-w-3xl">
-            <p className="mt-4 leading-relaxed text-ink-700">{note}</p>
+            <p className="mt-rhythm text-secondary">{note}</p>
             <dl className="mt-6 divide-y divide-border border-y border-border">
               {HORIZON_IDS.map((id) => (
                 <div key={id} className="py-3">
-                  <dt className="text-lg font-bold">
+                  <dt className="text-item font-bold">
                     <a
                       href={`#${placementHeadingId(id)}`}
-                      className={horizonLink}
+                      className={horizonLinkClasses}
                     >
                       {strings.horizons[id].label}
                     </a>
                   </dt>
-                  <dd className="mt-1 leading-relaxed text-ink-900">
+                  <dd className="mt-1 text-foreground">
                     {strings.horizons[id].definition}
                   </dd>
                 </div>
@@ -59,21 +54,19 @@ export function HorizonExplainer({ view }: { view: View }) {
                   <dt className="font-bold">
                     <a
                       href={`#${placementHeadingId(id)}`}
-                      className={horizonLink}
+                      className={horizonLinkClasses}
                     >
                       {strings.horizons[id].label}
                     </a>
                   </dt>
-                  <dd className="mt-1 leading-relaxed text-ink-700">
+                  <dd className="mt-1 text-secondary">
                     {strings.horizons[id].definition}
                   </dd>
                 </div>
               ))}
             </dl>
 
-            <p className="mt-4 max-w-3xl leading-relaxed text-ink-700">
-              {note}
-            </p>
+            <p className="mt-rhythm max-w-3xl text-secondary">{note}</p>
           </>
         )}
       </div>

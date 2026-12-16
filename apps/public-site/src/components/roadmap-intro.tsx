@@ -92,7 +92,7 @@ export function RoadmapIntro({
           <h1
             id="roadmap-title"
             tabIndex={-1}
-            className="mt-6 text-3xl font-bold text-heading sm:text-4xl"
+            className="mt-6 text-title font-bold text-heading"
           >
             {meta.family.en ? (
               <>
@@ -109,7 +109,7 @@ export function RoadmapIntro({
             // Stacked on small screens. From sm it's one line, where
             // overflow-hidden clips a separator if its item wraps to the start
             // of a line, so dots only show between items.
-            <p className="mt-3 flex flex-col items-start gap-x-6 gap-y-2 overflow-hidden text-sm text-ink-700 sm:flex-row sm:flex-wrap sm:items-center">
+            <p className="mt-3 flex flex-col items-start gap-x-6 gap-y-2 overflow-hidden text-meta text-secondary sm:flex-row sm:flex-wrap sm:items-center">
               {metaItems.map(({ key, content }, index) => (
                 <span key={key} className="relative">
                   {index > 0 ? (
@@ -117,7 +117,7 @@ export function RoadmapIntro({
                     // dot in the gap; change the two together.
                     <span
                       aria-hidden="true"
-                      className="absolute -left-3 hidden -translate-x-1/2 text-ink-500 sm:inline"
+                      className="absolute -left-3 hidden -translate-x-1/2 text-secondary sm:inline"
                     >
                       ·
                     </span>
@@ -130,15 +130,15 @@ export function RoadmapIntro({
 
           {meta.vision.en ? (
             <div id="vision" className="mt-8 max-w-3xl">
-              <h2 className="text-2xl font-bold text-heading">
+              <h2 className="text-section font-bold text-heading">
                 {strings.roadmap.vision}
               </h2>
-              <p className="mt-4 whitespace-pre-line text-lg leading-relaxed text-ink-900">
+              <p className="mt-rhythm whitespace-pre-line text-foreground">
                 <ContentText value={meta.vision} />
               </p>
             </div>
           ) : (
-            <p className="mt-6 max-w-3xl text-lg leading-relaxed text-ink-900">
+            <p className="mt-rhythm max-w-3xl text-foreground">
               {strings.roadmap.intro}
             </p>
           )}

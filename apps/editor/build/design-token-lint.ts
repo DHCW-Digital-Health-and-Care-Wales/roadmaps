@@ -8,14 +8,18 @@ import type { Linter } from "eslint"
 import betterTailwindcss from "eslint-plugin-better-tailwindcss"
 import { getDefaultSelectors } from "eslint-plugin-better-tailwindcss/defaults"
 
+import {
+  classListSelector,
+  COLOUR,
+  unlintedClassValue,
+} from "../../../eslint.design-tokens.ts"
+
 /** Application code: tests assert on class names and may break the rules on purpose. */
 const files = ["src/**/*.{ts,tsx}"]
 const ignores = ["src/**/*.test.{ts,tsx}", "src/test/**"]
 
 /** Any variants before a utility, and its `!` and negative prefixes. */
 const VARIANTS = String.raw`^(?:.*:)?!?-?`
-/** Utilities that take a colour (and, for `text`, a type size). */
-const COLOUR = String.raw`(?:bg|text|border(?:-[xytrblse]|-[bi][se])?|divide|outline|ring(?:-offset)?|inset-ring|(?:inset-|drop-|text-)?shadow|fill|stroke|from|via|to|decoration|caret|accent|placeholder)`
 /** A variant on the element's own focus state, or on a group's, peer's or child's. */
 const FOCUS_VARIANT = String.raw`(?:[\w-]*-)?focus(?:-visible|-within)?(?:/[\w-]+)?:`
 /** An arbitrary variant whose selector holds a focus state: `[&:focus-visible]:`. */
@@ -174,9 +178,6 @@ const OWN_FOCUS_RESTRICTION: Restriction = {
   message: `Only a focus utility styles focus here: ${FOCUS_HINT}`,
 }
 
-/** A variable whose strings lint reads as classes: `rowClasses`, or a constant `ROW_CLASSES`. */
-const CLASSES_VARIABLE = String.raw`^\w*(?:[cC]lasses|_CLASSES)$`
-
 /**
  * Class lists are linted where the plugin finds them by default (`className`, `cn()`,
  * `cva()` …), in the `className` a cva helper takes (`buttonVariants({ className })`),
@@ -189,11 +190,7 @@ const selectors = [
     name: String.raw`^\w+Variants$`,
     match: [{ type: "objectValues", path: "^(?:class|className)$" }],
   },
-  {
-    kind: "variable",
-    name: CLASSES_VARIABLE,
-    match: [{ type: "strings" }, { type: "objectValues" }],
-  },
+  classListSelector,
 ]
 
 /** A design property as a style object key, in JavaScript or CSS case. */
@@ -230,21 +227,6 @@ const STYLE_FORM_MESSAGE =
   "Write an inline style as an object literal in its style attribute, without spreads, so lint can check its properties (ADR-010)."
 const PAINT_MESSAGE =
   "Literal colour in an SVG attribute: use currentColor with a semantic text-* class (ADR-010)."
-
-/** A variable lint reads classes from: `CLASSES_VARIABLE`, or one of the plugin's default names. */
-const LINTED_VARIABLE = String.raw`${CLASSES_VARIABLE}|^classNames?$|^styles?$`
-/** Where a class list reaches an element: a `className` attribute's value, `cn()`'s arguments. */
-const CLASS_VALUE = String.raw`:matches(JSXAttribute[name.name="className"] > JSXExpressionContainer > .expression, CallExpression[callee.name="cn"] > .arguments)`
-/** A part of a value that is itself the value: a branch a condition chooses, not its test. */
-const VALUE_PART = String.raw`:matches(ConditionalExpression > .consequent, ConditionalExpression > .alternate, LogicalExpression > .right, LogicalExpression[operator!="&&"] > .left, TemplateLiteral > .expressions, ArrayExpression > .elements)`
-/** A class value, or a part of one, two levels deep (`a && (b ? ROWS : "")`). */
-const CLASS_VALUES = `:matches(${CLASS_VALUE}, ${CLASS_VALUE} > ${VALUE_PART}, ${CLASS_VALUE} > ${VALUE_PART} > ${VALUE_PART})`
-/**
- * A name lint reads no classes from, alone or as a lookup's root (`INDENTS[level]`).
- * Only a `CLASSES_VARIABLE` is read as a map, one level down too; a forwarded
- * `props.className` was linted where it was written.
- */
-const UNLINTED_NAME = String.raw`:matches(Identifier:not([name=/${LINTED_VARIABLE}|^undefined$/]), MemberExpression:not([object.name=/${CLASSES_VARIABLE}/], [object.object.name=/${CLASSES_VARIABLE}/], [property.name="className"]))`
 
 /** `no-restricted-syntax`: design values that bypass classes (S4). */
 const backDoors = [
@@ -306,7 +288,7 @@ const backDoors = [
     // covered: a name passed to `cva()` or `…Variants({ className })`, a callback's
     // parameter or a function named `…Classes`, a cast, a spread, and a third level of
     // nesting. Review by 2027-02-16 whether it has caught any since.
-    selector: `${UNLINTED_NAME}${CLASS_VALUES}`,
+    selector: unlintedClassValue,
     message:
       "Class list in a variable lint cannot read: name the variable …Classes or …_CLASSES, so lint checks its classes (ADR-010).",
   },

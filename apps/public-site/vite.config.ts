@@ -1,5 +1,5 @@
 /// <reference types="vitest/config" />
-import { accessSync, existsSync, readFileSync, statSync } from "node:fs"
+import { existsSync, readFileSync, statSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { defineConfig, type Plugin, type UserConfig } from "vite"
 import react from "@vitejs/plugin-react"
@@ -12,9 +12,6 @@ import {
   PUBLIC_SITE_PORTS,
   resolveDevPorts,
 } from "../../scripts/worktree/dev-ports.ts"
-
-// Until STY-099 imports the CSS, exercise the filtered install without styling the app.
-accessSync(new URL(import.meta.resolve("@roadmaps/design-tokens/tokens.css")))
 
 // The live data is made by `pnpm site:sync` and never committed. ROADMAPS_DATA
 // swaps in other data, so unit, end-to-end and visual tests use fixed example

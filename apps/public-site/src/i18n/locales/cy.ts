@@ -14,8 +14,6 @@ export const cy = {
     skipLink: "Neidio i’r prif gynnwys",
     backToTop: "Nôl i’r brig",
     organisation: "Iechyd a Gofal Digidol Cymru",
-    organisationFooter:
-      "Digital Health and Care Wales / Iechyd a Gofal Digidol Cymru",
     homeLink: "Hafan trywyddion Iechyd a Gofal Digidol Cymru",
     phaseBadge: "Beta",
     phaseBanner:
@@ -46,6 +44,7 @@ export const cy = {
     closeMenu: "Cau’r ddewislen",
   },
   footer: {
+    copyright: "© Digital Health and Care Wales / Iechyd a Gofal Digidol Cymru",
     nav: "Dolenni troedyn",
     roadmapData: "Data’r trywydd (JSON)",
     contentLicence: ({ licence }) =>

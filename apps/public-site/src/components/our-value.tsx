@@ -15,16 +15,16 @@ export function OurValue({ meta }: { meta: RoadmapMeta }) {
     <section
       id="service-description"
       aria-labelledby="service-description-heading"
-      className="page-section bg-surface"
+      className="page-section"
     >
       <div className="mx-auto max-w-content">
         <h2
           id="service-description-heading"
-          className="text-2xl font-bold text-heading"
+          className="text-section font-bold text-heading"
         >
           {strings.roadmap.value}
         </h2>
-        <p className="mt-4 max-w-3xl whitespace-pre-line text-lg leading-relaxed text-ink-900">
+        <p className="mt-rhythm max-w-3xl whitespace-pre-line text-foreground">
           <ContentText value={meta.serviceDescription} />
         </p>
       </div>

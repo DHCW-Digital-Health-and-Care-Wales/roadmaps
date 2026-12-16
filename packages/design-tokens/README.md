@@ -1,9 +1,8 @@
 # Shared DHCW design tokens
 
 `@roadmaps/design-tokens/tokens.css` exports only `:root` custom properties.
-The editor imports it in `apps/editor/src/styles/globals.css`. In STY-099,
-replace the public site's `accessSync` check in `vite.config.ts` with
-`@import "@roadmaps/design-tokens/tokens.css";` before local theme rules.
+Both apps import it before their local theme rules in `apps/editor/src/styles/globals.css`
+and `apps/public-site/src/index.css`.
 Use `--dhcw-<upstream name>` in theme mappings, not `--dhcw-source-*` in
 components. For example, `--dhcw-nhsw-colour-input-border` follows
 `--dhcw-nhswales-secondary-border-colour`, not the decorative grey border.
@@ -40,7 +39,8 @@ any DHCW exclusion whose seven-day wait has ended.
    `package/dist/assets/` or, if absent, the matching GitHub tag's `preview/assets/`.
    Review any replacement separately from the pin change.
 2. Start with [STY-199's comparison](../../docs/backlog/_archive/EPC-031-design-system-alignment/STY-199-agree-the-token-source.md#source-comparison)
-   and the last adoption's exceptions. For each role follow references through
+   and [STY-099's exceptions](../../docs/backlog/_archive/EPC-029-public-site-dhcw-design-tokens/STY-099-the-public-site-takes-the-dhcw-design-tokens.md#exception-register).
+   For each role follow references through
    `tokens.css`, `apps/editor/src/styles/globals.css` and
    `apps/public-site/src/index.css` to utilities, components and responsive
    states in both themes where supported. Search both apps for each alias and

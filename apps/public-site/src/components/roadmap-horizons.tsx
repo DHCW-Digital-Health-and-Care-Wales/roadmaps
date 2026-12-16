@@ -24,11 +24,11 @@ export function RoadmapHorizons({
 
   return (
     <section aria-labelledby={headingId}>
-      <h2 id={headingId} className="text-2xl font-bold text-heading">
+      <h2 id={headingId} className="text-section font-bold text-heading">
         {strings.roadmap.heading}
       </h2>
 
-      <p className="mt-4 max-w-3xl leading-relaxed text-ink-900">
+      <p className="mt-rhythm max-w-3xl text-foreground">
         {strings.roadmap.description}
       </p>
 
@@ -45,7 +45,7 @@ export function RoadmapHorizons({
             {index < lastIndex ? (
               <div
                 aria-hidden="true"
-                className="flex flex-col items-center pt-3 text-ink-300"
+                className="flex flex-col items-center pt-3 text-secondary"
               >
                 <ChevronDown className="h-6 w-6" strokeWidth={2.5} />
               </div>

@@ -21,7 +21,7 @@ export function LanguageToggle() {
     <div
       role="group"
       aria-label={strings.site.chooseLanguage}
-      className="inline-flex rounded-sm border border-white/40"
+      className="inline-flex rounded-sm border border-inverse"
     >
       {supportedLanguages.map((option) => {
         const isActive = lang === option
@@ -40,10 +40,10 @@ export function LanguageToggle() {
               onNavigate(`${path}${search}${hash}`, { scroll: false })(event)
             }}
             aria-current={isActive ? "page" : undefined}
-            className={`relative px-3 py-1.5 text-sm font-medium transition-colors first:rounded-l-sm last:rounded-r-sm focus-visible:z-10 ${
+            className={`relative px-2 py-1.5 text-meta font-medium transition-colors first:rounded-l-sm last:rounded-r-sm max-[22rem]:px-1 sm:px-3 ${
               isActive
-                ? "bg-white text-nhs-wales-blue"
-                : "bg-transparent text-white hover:bg-white/15"
+                ? "bg-surface text-header"
+                : "text-inverse hover:bg-primary-hover"
             }`}
           >
             {languageEndonyms[option]}

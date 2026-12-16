@@ -1,38 +1,82 @@
 @import "tailwindcss";
+@import "@roadmaps/design-tokens/tokens.css";
 
 /* Tailwind builds utilities from every word it finds in the app's files. Markdown
    is documentation, and a pull request that changes only Markdown skips the
    site's CI jobs, so it must not change the stylesheet. */
 @source not "../**/*.md";
+@source not "../scripts";
+@source not "../e2e";
+@source not "./**/*.test.{ts,tsx}";
 
-/* The only copy of the design tokens. Tailwind builds utilities from them and
-   also exposes them as CSS variables, for example var(--color-yellow). */
+/* Public category identities have no DHCW equivalents. */
+:root {
+  --app-category-health: #0b7a5a;
+  --app-category-community: #325083;
+  --app-category-tests: #0e7189;
+  --app-category-urgent: #b3261e;
+  --app-category-hospital: #6b3fa0;
+  --app-category-data: #7a4a00;
+}
+
+/* Only application roles generate colour and type utilities (ADR-022). */
 @theme {
-  /* DHCW brand palette. */
-  --color-navy: #1b294a;
-  --color-dhcw-blue: #12a3c9;
-  --color-nhs-wales-blue: #325083;
-  --color-yellow: #f8ca4d;
-  /* UI tokens from the Figma Make design reference. */
-  --color-heading: #1b365d;
-  --color-action: #005aa8;
+  --color-*: initial;
+  --color-foreground: var(--dhcw-nhswales-primary-text-colour);
+  --color-secondary: var(--dhcw-nhswales-secondary-text-colour);
+  --color-inverse: var(--dhcw-nhswales-exceptional-text-colour);
+  --color-heading: var(--dhcw-nhswales-blue-text-colour);
+  --color-action: var(--dhcw-nhswales-link-colour);
+  --color-surface: var(--dhcw-nhswales-page-background-white);
+  --color-surface-subtle: var(--dhcw-nhswales-page-background-grey);
+  --color-border: var(--dhcw-nhswales-grey-border-colour);
+  --color-border-strong: var(--dhcw-nhswales-secondary-border-colour);
+  --color-input: var(--dhcw-nhsw-colour-input-border);
+  --color-primary: var(--dhcw-nhswales-primary-button);
+  --color-primary-hover: var(--dhcw-nhsw-colour-button-primary-hover);
+  --color-tag: var(--dhcw-nhsw-colour-tag-grey-background);
+  --color-tag-text: var(--dhcw-nhsw-colour-tag-grey-text);
+  --color-tag-blue: var(--dhcw-nhsw-colour-tag-blue-background);
+  --color-tag-blue-text: var(--dhcw-nhsw-colour-tag-blue-text);
+  --color-focus: var(--dhcw-nhswales-focus-colour);
+  --color-focus-foreground: var(--dhcw-nhswales-focus-text-colour);
 
-  --color-ink-300: #9aa4b2;
-  --color-ink-500: #5a6675;
-  --color-ink-700: #3a4453;
-  --color-ink-900: #212b32;
+  /* The published shell uses page blue and white, not the named shell
+     colours. The footer uses the same surface and link roles as the page. */
+  --color-header: var(--dhcw-nhswales-page-background-blue);
 
-  --color-surface: #ffffff;
-  --color-surface-subtle: #f0f4f5;
-  --color-surface-muted: #e8edf3;
+  --color-category-health: var(--app-category-health);
+  --color-category-community: var(--app-category-community);
+  --color-category-tests: var(--app-category-tests);
+  --color-category-urgent: var(--app-category-urgent);
+  --color-category-hospital: var(--app-category-hospital);
+  --color-category-data: var(--app-category-data);
+  --color-category-neutral: var(--dhcw-nhswales-secondary-text-colour);
 
-  --color-border: #d8dde0;
-  --color-border-strong: #b6c0cd;
+  --font-*: initial;
+  --font-sans: "Roboto Variable", var(--dhcw-nhsw-font-family-base);
+  --font-weight-normal: var(--dhcw-nhsw-font-weight-regular);
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: var(--dhcw-nhsw-font-weight-bold);
+  --text-*: initial;
+  --text-title: var(--dhcw-nhsw-font-size-h1-mobile);
+  --text-title--line-height: var(--dhcw-nhsw-line-height-h1-mobile);
+  --text-section: var(--dhcw-nhsw-font-size-h2-mobile);
+  --text-section--line-height: var(--dhcw-nhsw-line-height-h2-mobile);
+  --text-reading: var(--dhcw-nhsw-font-size-body-mobile);
+  --text-reading--line-height: var(--dhcw-nhsw-line-height-body-mobile);
+  --text-item: var(--dhcw-nhsw-font-size-h4-mobile);
+  --text-item--line-height: var(--dhcw-nhsw-line-height-h4-mobile);
+  --text-compact: var(--dhcw-nhsw-font-size-body-small);
+  --text-compact--line-height: var(--dhcw-nhsw-line-height-body-small);
+  --text-meta: var(--dhcw-nhsw-font-size-body-extra-small);
+  --text-meta--line-height: var(--dhcw-nhsw-line-height-body-extra-small);
 
-  /* The variable Roboto is self-hosted via @fontsource-variable. */
-  --font-sans:
-    "Roboto Variable", Roboto, system-ui, -apple-system, "Segoe UI",
-    "Helvetica Neue", Arial, sans-serif;
+  --spacing-page: var(--dhcw-nhsw-container-margin-mobile);
+  --spacing-rhythm: var(--dhcw-nhsw-space-16);
+  --spacing-section: var(--dhcw-nhsw-section-gap);
+  --spacing-card: var(--dhcw-nhsw-space-16);
 
   --radius-card: 0.5rem;
 
@@ -54,61 +98,40 @@
 
 @utility skip-link {
   /* Skip-to-content link: visually hidden until focused (Section 7). */
-  @apply absolute top-4 left-4 z-100 -translate-y-24 rounded-sm bg-heading px-4 py-2 text-surface transition-transform;
+  @apply absolute top-4 left-4 z-100 -translate-y-24 rounded-sm bg-primary px-4 py-2 text-inverse transition-transform;
   &:focus {
     @apply translate-y-0;
   }
 }
 
-@utility card-focus-ring {
-  /* Cards with a full-card link show the focus indicator on the whole card. */
-  &:has(:focus-visible) {
-    outline: 3px solid var(--color-yellow);
-    box-shadow: 0 0 0 6px var(--color-navy);
-  }
-}
-
-/* Vertical rhythm. Pages are full-width bands: a grey page-intro with the
-   heading, then page-section bands (roadmaps) or a final page-body band. Each
-   band's padding is the same 32px (40px from sm), so a change of background
-   needs less space than --block-gap, which separates blocks within a band. */
 @utility page-intro {
-  @apply bg-surface-subtle px-4 pt-6 pb-8 sm:px-6 sm:pb-10;
+  @apply px-page pt-rhythm pb-section;
 }
 
 @utility page-section {
   /* A full-width section of a roadmap page, so they all share one rhythm. */
-  @apply border-b border-border px-4 py-8 sm:px-6 sm:py-10;
+  @apply border-b border-border px-page py-section;
 }
 
 @utility page-body {
-  /* The last band before the footer, with extra space below. */
-  @apply px-4 pt-8 pb-12 sm:px-6 sm:pt-10 sm:pb-16;
+  /* The last band before the footer. */
+  @apply px-page py-section;
 }
 
-@utility card-gap {
-  /* The gap between cards and tiles in every grid. */
-  @apply gap-4 sm:gap-6;
+@utility card-focus-ring {
+  /* Allow the outer ring room above a scrolled-to product. */
+  scroll-margin-block: 6px;
 }
 
 @utility card-grid {
   /* Roadmap cards, in the Now/Next/Later phases and the other sections, so
      they always show the same number of columns. */
-  @apply grid card-gap sm:grid-cols-2 xl:grid-cols-3;
+  @apply grid gap-card sm:grid-cols-2 xl:grid-cols-3;
 }
 
 @layer base {
   body {
-    @apply bg-surface text-ink-900 font-sans antialiased;
-  }
-
-  /* Two-tone focus indicator: the yellow ring contrasts with the dark header
-     and the navy halo with light backgrounds (WCAG 1.4.11). */
-  :focus-visible {
-    outline: 3px solid var(--color-yellow);
-    outline-offset: 0;
-    box-shadow: 0 0 0 6px var(--color-navy);
-    border-radius: 2px;
+    @apply bg-surface-subtle text-reading text-foreground font-sans antialiased wrap-anywhere;
   }
 
   /* Headings focused by script after navigation don't need a visible ring. */
@@ -123,19 +146,26 @@
   html {
     scroll-behavior: smooth;
     scroll-padding-top: 7rem;
+    /* Keep the last line and keyboard targets clear of Back to top. */
+    scroll-padding-bottom: 5rem;
   }
 
   /* On narrow screens the organisation filter's strip (FilterStrip) makes the
      fixed header taller, so the page moves down to match. */
   :root {
     --filter-strip-height: 2.5rem;
-    /* The space between blocks within a band, such as the landing page's
-       search, categories and about section. */
-    --block-gap: 2.5rem;
   }
   @variant sm {
     :root {
-      --block-gap: 3rem;
+      --text-title: var(--dhcw-nhsw-font-size-h1);
+      --text-title--line-height: var(--dhcw-nhsw-line-height-h1);
+      --text-section: var(--dhcw-nhsw-font-size-h2);
+      --text-section--line-height: var(--dhcw-nhsw-line-height-h2);
+      --text-reading: var(--dhcw-nhsw-font-size-body);
+      --text-reading--line-height: var(--dhcw-nhsw-line-height-body);
+      --spacing-page: var(--dhcw-nhsw-container-margin-desktop);
+      --spacing-rhythm: var(--dhcw-nhsw-space-24);
+      --spacing-section: var(--dhcw-nhsw-section-gap-tablet);
     }
   }
   @variant max-sm {
@@ -147,16 +177,64 @@
     }
   }
 
-  /* On short screens the header isn't fixed (SiteHeader), so nothing covers
-     the top of the page; sections drop their scroll-mt-28 with
-     short:scroll-mt-0 to match. Matches the filter strip rule above to
-     override it. */
+  /* On short screens the header scrolls away. */
   @variant short {
     html,
     html:has([data-filter-strip]) {
       scroll-padding-top: 1rem;
+      scroll-padding-bottom: 3rem;
     }
   }
+}
+
+/* Outside the utility layers so hover and selected fills never mask focus. */
+:is(a, button, summary):not(
+    .card-focus-ring,
+    .card-focus-ring a,
+    :has(img)
+  ):focus-visible {
+  background-color: var(--color-focus);
+  color: var(--color-focus-foreground);
+  border-color: transparent;
+  border-radius: 0;
+  outline: 2px solid transparent;
+  box-shadow: 0 2px 0 var(--color-focus-foreground);
+  box-decoration-break: clone;
+  text-decoration: none;
+  transition: none;
+  &:is(a) {
+    box-shadow: 0 4px 0 var(--color-focus-foreground);
+  }
+  &[hreflang] {
+    z-index: 10;
+    /* Put the bar inside the current language's white fill, not on navy. */
+    &[aria-current] {
+      box-shadow: inset 0 -4px 0 var(--color-focus-foreground);
+    }
+  }
+}
+
+:is(input:not([type="checkbox"]), select):focus-visible {
+  border-color: var(--color-focus-foreground);
+  box-shadow: inset 0 0 0 2px var(--color-focus-foreground);
+  outline: 3px solid var(--color-focus);
+  outline-offset: 0;
+}
+
+/* The product link stretches over its parent. Direct tile links, the
+   reversed logo and native checkbox also need their contents left intact. */
+.card-focus-ring:has(a:focus-visible),
+a.card-focus-ring:focus-visible,
+a:has(img):focus-visible,
+input[type="checkbox"]:focus-visible {
+  border-color: var(--color-focus-foreground);
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--color-focus-foreground);
+  transition: none;
+}
+.card-focus-ring a:focus-visible {
+  outline: none;
 }
 
 /* Keep motion minimal and never essential. */

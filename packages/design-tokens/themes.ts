@@ -1,7 +1,40 @@
 import { parse } from "postcss"
 
+function luminance(hex: string): number {
+  const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex)
+  if (!match) throw new Error(`Not a #rrggbb colour: ${hex}`)
+  const [r = 0, g = 0, b = 0] = match.slice(1).map((channel) => {
+    const value = parseInt(channel, 16) / 255
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/** The WCAG 2 contrast ratio of two `#rrggbb` colours. */
+export function contrast(a: string, b: string): number {
+  const [lighter, darker] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+  return ((lighter ?? 0) + 0.05) / ((darker ?? 0) + 0.05)
+}
+
 export function isLocalPrimitive(name: string): boolean {
-  return /^--(?:nhsw|app-dark|app-held)-/.test(name)
+  return /^--(?:nhsw|app-dark|app-held|app-category)-/.test(name)
+}
+
+const COLOUR_LITERAL =
+  /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\(|\b(?:white|black|red|green|blue|yellow|grey|gray)\b/i
+
+export function colourLiteralsOutsidePrimitives(css: string): string[] {
+  const literals: string[] = []
+  parse(css).walkDecls(({ prop, value, source }) => {
+    // Custom property names such as --dhcw-nhsw-colour-tag-grey-text aren't colours.
+    if (
+      !isLocalPrimitive(prop) &&
+      COLOUR_LITERAL.test(value.replace(/--[\w-]+/g, ""))
+    ) {
+      literals.push(`${String(source?.start?.line)}: ${prop}: ${value}`)
+    }
+  })
+  return literals
 }
 
 // The theme scopes in globals.css and index.css, not a general CSS cascade.

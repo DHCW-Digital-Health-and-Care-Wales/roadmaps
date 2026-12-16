@@ -1,12 +1,12 @@
 # EPC-029: Public site DHCW design tokens — aligning the public site with the design system
 
-- **Status**: Active — prototype and adoption reviews agreed
-- **Progress**: 0 of 1 terminal; next selectable: STY-099
+- **Status**: Done — shared roles on both front ends
+- **Progress**: 1 of 1 terminal
 - **Binding ADRs**: ADR-005, ADR-010, ADR-016, ADR-022
 
 ## Summary
 
-[EPC-022](../_archive/EPC-022-monorepo-and-backend-foundation/README.md) brought the
+[EPC-022](../EPC-022-monorepo-and-backend-foundation/README.md) brought the
 public site (`apps/public-site`) into the monorepo and aligned its code conventions,
 typed catalogues, dependencies and font with the editor. One visual task remained as a
 placeholder: moving the public site from its own flat Tailwind theme onto the DHCW design
@@ -16,21 +16,20 @@ reviews editor deviations in the same adoption PR, independently of the backend 
 
 ## Owner decisions waiting
 
-- [STY-099](STY-099-the-public-site-takes-the-dhcw-design-tokens.md#acceptance-criteria) — after STY-201, choose density and focus treatments from prototypes, then approve the finished visuals and exceptions across both apps.
+None.
 
 ## Findings
 
 Carried from EPC-022 (STY-095 grilling, 2026-11-23):
 
-- The public site draws colours from its own flat theme in `apps/public-site/src/index.css`
-  rather than semantic DHCW tokens checked by lint.
-- The public site works without JavaScript after prerender and has about 1.5 KB to spare
+- The public site's flat palette was replaced by semantic DHCW roles checked by lint.
+- The public site works without JavaScript after prerender and has about 1.4 KB to spare
   against its 100 KB script budget (`apps/public-site/lighthouserc.json`), so any shared
   UI package or dependency change must run `pnpm site:lighthouse`.
 
 ## Design
 
-1. Apply [ADR-022's shared roles](../../adr/ADR-022-share-dhcw-design-tokens.md)
+1. Apply [ADR-022's shared roles](../../../adr/ADR-022-share-dhcw-design-tokens.md)
    by default, including focus yellow `#ffeb3b`. Keep Tailwind and separate
    headers, footers and language controls. Review interactive prototypes before
    adopting the design in one PR for both apps.
@@ -46,18 +45,18 @@ Lighthouse script budget carried from EPC-022.
 
 | ID      | Story                                                                                            | Area        | Depends on                         | State |
 | ------- | ------------------------------------------------------------------------------------------------ | ----------- | ---------------------------------- | ----- |
-| STY-099 | [The site takes the DHCW design tokens](STY-099-the-public-site-takes-the-dhcw-design-tokens.md) | Features/UI | STY-098, STY-199, STY-200, STY-201 |       |
+| STY-099 | [The site takes the DHCW design tokens](STY-099-the-public-site-takes-the-dhcw-design-tokens.md) | Features/UI | STY-098, STY-199, STY-200, STY-201 | ✅    |
 
 ## Sequencing
 
 Independent of EPC-023–EPC-028. STY-098, STY-199, STY-200 and STY-201 are Done.
 The editor uses the shared CSS without visual changes. STY-099 sets the approved baseline for the
-[EPC-031 public migration](../EPC-031-design-system-alignment/README.md#sequencing).
+[EPC-031 public migration](../../EPC-031-design-system-alignment/README.md#sequencing).
 
 ## Out of scope
 
 - Backend API integration for the public site:
-  [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md).
+  [EPC-028](../../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md).
 
 ## Defects
 
@@ -65,7 +64,7 @@ None.
 
 ## Related
 
-- [ADR-005](../../adr/ADR-005-ui-stack-shadcn-base-ui-tailwind-v4.md),
-  [ADR-010](../../adr/ADR-010-align-the-ui-with-the-dhcw-design-system.md),
-  [ADR-016](../../adr/ADR-016-one-pnpm-workspace-for-the-editor-public-site-and-api.md)
-- [EPC-022](../_archive/EPC-022-monorepo-and-backend-foundation/README.md)
+- [ADR-005](../../../adr/ADR-005-ui-stack-shadcn-base-ui-tailwind-v4.md),
+  [ADR-010](../../../adr/ADR-010-align-the-ui-with-the-dhcw-design-system.md),
+  [ADR-016](../../../adr/ADR-016-one-pnpm-workspace-for-the-editor-public-site-and-api.md)
+- [EPC-022](../EPC-022-monorepo-and-backend-foundation/README.md)

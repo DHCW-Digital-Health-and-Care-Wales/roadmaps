@@ -24,13 +24,13 @@ export function FilterBanner({
   if (!filter.org) return null
 
   return (
-    <div className="mt-6 max-w-3xl rounded-card border border-l-4 border-border border-l-action bg-surface p-4">
+    <div className="mt-6 max-w-3xl rounded-card border border-l-4 border-border border-l-action bg-surface p-card text-compact">
       <p className="font-bold text-heading">
         {itemsStatus(countItems(roadmap, filter), filter, strings, lang, {
           withAllWales: false,
         })}
       </p>
-      <p className="mt-1 text-sm text-ink-700">
+      <p className="mt-1 text-meta text-secondary">
         {includesAllWales(filter) ? (
           <>{strings.roadmap.includesAllWales} </>
         ) : null}
@@ -43,7 +43,7 @@ export function FilterBanner({
           // The banner goes, so move focus to the page heading.
           document.getElementById("roadmap-title")?.focus()
         }}
-        className="mt-3 text-sm font-medium text-action underline underline-offset-4 hover:decoration-2"
+        className="mt-3 text-meta font-medium text-action underline underline-offset-4 hover:decoration-2"
       >
         {strings.roadmap.showAllItems}
       </button>

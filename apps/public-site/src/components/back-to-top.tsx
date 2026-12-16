@@ -41,7 +41,7 @@ export function BackToTop() {
     <a
       href="#top"
       onClick={scrollToTop}
-      className="fixed bottom-6 right-6 z-50 inline-flex items-center gap-2 rounded-full bg-heading px-4 py-3 text-sm font-medium text-white shadow-lg transition-colors hover:bg-action short:bottom-2 short:right-2 short:p-2"
+      className="fixed bottom-6 right-6 z-50 inline-flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-meta font-medium text-inverse shadow-lg transition-colors hover:bg-primary-hover short:bottom-2 short:right-2 short:p-2"
     >
       <ChevronUp className="h-5 w-5" aria-hidden="true" />
       <span className="short:sr-only">{strings.site.backToTop}</span>

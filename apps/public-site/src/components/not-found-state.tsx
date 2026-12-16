@@ -17,9 +17,9 @@ export function NotFoundState({ slug }: { slug: string }) {
   const strings = useStrings()
 
   return (
-    <section className="bg-surface-subtle px-4 pb-16 pt-6 sm:px-6">
+    <section className="page-intro">
       <div className="mx-auto max-w-content">
-        <h1 tabIndex={-1} className="text-3xl font-bold text-heading">
+        <h1 tabIndex={-1} className="text-title font-bold text-heading">
           {slug ? (
             strings.notFound.heading
           ) : (
@@ -31,7 +31,7 @@ export function NotFoundState({ slug }: { slug: string }) {
         </h1>
         {slug ? (
           <>
-            <p className="mt-4 max-w-3xl text-lg leading-relaxed text-ink-900">
+            <p className="mt-rhythm max-w-3xl text-foreground">
               {strings.notFound.body({ slug })}
             </p>
             <ArrowLink href={pathFor(lang, null)} className="mt-6">
@@ -41,7 +41,7 @@ export function NotFoundState({ slug }: { slug: string }) {
         ) : (
           supportedLanguages.map((value) => (
             <div key={value} lang={value} className="mt-8">
-              <p className="max-w-3xl text-lg leading-relaxed text-ink-900">
+              <p className="max-w-3xl text-foreground">
                 {catalogues[value].notFound.generic}
               </p>
               <ArrowLink

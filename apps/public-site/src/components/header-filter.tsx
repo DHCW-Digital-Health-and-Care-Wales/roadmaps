@@ -40,11 +40,11 @@ export function FilterChip({ org }: { org: Organisation }) {
 
   return (
     <div className="hidden sm:block">
-      <div className="inline-flex items-center rounded-full border border-white/40 text-sm">
+      <div className="inline-flex items-center rounded-full border border-inverse text-meta">
         <button
           type="button"
           onClick={openFilter}
-          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-l-full py-1 pl-3 pr-2 font-medium hover:bg-white/15"
+          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-l-full py-1 pl-3 pr-2 font-medium hover:bg-primary-hover"
         >
           <ListFilter aria-hidden="true" className="h-4 w-4 shrink-0" />
           <span className="sr-only">
@@ -57,7 +57,7 @@ export function FilterChip({ org }: { org: Organisation }) {
           onClick={clearFilter}
           aria-label={strings.filter.clearFilter}
           title={strings.filter.clearFilter}
-          className="rounded-r-full border-l border-white/40 py-1.5 pl-1.5 pr-2 hover:bg-white/15"
+          className="rounded-r-full border-l border-inverse py-1.5 pl-1.5 pr-2 hover:bg-primary-hover"
         >
           <X aria-hidden="true" className="h-4 w-4" />
         </button>
@@ -76,7 +76,7 @@ export function FilterStrip({ org }: { org: Organisation }) {
   return (
     <div
       data-filter-strip=""
-      className="flex h-(--filter-strip-height) items-center justify-between gap-3 border-t border-white/20 px-4 text-sm sm:hidden"
+      className="flex h-(--filter-strip-height) items-center justify-between gap-3 border-t border-inverse px-4 text-meta sm:hidden"
     >
       <button
         type="button"
@@ -94,7 +94,7 @@ export function FilterStrip({ org }: { org: Organisation }) {
         type="button"
         onClick={clearFilter}
         aria-label={strings.filter.clearFilter}
-        className="inline-flex shrink-0 items-center gap-1 rounded-sm px-2 py-1 font-medium hover:bg-white/15"
+        className="inline-flex shrink-0 items-center gap-1 rounded-sm px-2 py-1 font-medium hover:bg-primary-hover"
       >
         <X aria-hidden="true" className="h-4 w-4" />
         {strings.filter.clear}

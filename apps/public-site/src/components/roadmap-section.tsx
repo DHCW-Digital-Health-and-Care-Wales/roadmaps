@@ -30,16 +30,16 @@ export function RoadmapSection({
   const headingId = placementHeadingId(section.id)
 
   return (
-    <section aria-labelledby={headingId} className="page-section bg-surface">
+    <section aria-labelledby={headingId} className="page-section">
       <div className="mx-auto max-w-content">
-        <h2 id={headingId} className="text-2xl font-bold text-heading">
+        <h2 id={headingId} className="text-section font-bold text-heading">
           {strings.sections[section.id].heading}{" "}
-          <span className="text-lg font-normal text-ink-700">
+          <span className="text-item font-normal text-secondary">
             {countInParentheses({ shown: items.length, total }, strings)}
           </span>
         </h2>
 
-        <p className="mt-4 max-w-3xl leading-relaxed text-ink-900">
+        <p className="mt-rhythm max-w-3xl text-foreground">
           {strings.sections[section.id].description}
         </p>
 

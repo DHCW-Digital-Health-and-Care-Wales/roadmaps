@@ -39,10 +39,10 @@ export function HorizonPhase({
     >
       <h3
         id={headingId}
-        className="rounded-card bg-heading px-4 py-3 text-lg font-bold text-white sm:rounded-none"
+        className="rounded-card bg-primary px-4 py-3 text-item font-bold text-inverse sm:rounded-none"
       >
         <span>{label}</span>{" "}
-        <span className="text-base font-normal text-white/80">
+        <span className="text-compact font-normal text-inverse">
           {countInParentheses({ shown: items.length, total }, strings)}
         </span>
       </h3>

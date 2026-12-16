@@ -7,16 +7,15 @@ import { setOrgFilter, useHasJs, useOrgFilter } from "../lib/router"
 import { type Organisation, NO_ORG_FILTER } from "../lib/types"
 import { ContentText } from "./content-text"
 
-const pill =
-  "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium"
+const pillClasses =
+  "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-meta font-medium"
 
-const looks = {
+const lookClasses = {
   plain:
-    "border-border-strong bg-surface text-ink-700 hover:border-action hover:text-action",
-  pressed: "border-heading bg-heading text-white hover:bg-navy",
+    "border-border-strong bg-surface text-secondary hover:border-action hover:text-action",
+  pressed: "border-primary bg-primary text-inverse hover:bg-primary-hover",
   // All of Wales while a filter takes all-Wales work in.
-  included:
-    "border-heading bg-surface-muted text-heading hover:border-action hover:text-action",
+  included: "border-primary bg-tag-blue text-tag-blue-text hover:border-action",
 }
 
 /**
@@ -61,7 +60,7 @@ export function OrgPills({
           return (
             <span
               key={id}
-              className={`${pill} border-border-strong bg-surface text-ink-700`}
+              className={`${pillClasses} border-border-strong bg-surface text-secondary`}
             >
               <Icon aria-hidden="true" className="h-3 w-3 shrink-0" />
               {short}
@@ -69,10 +68,10 @@ export function OrgPills({
           )
         }
         const pressed = id === filter.org?.id
-        let look = looks.plain
-        if (pressed) look = looks.pressed
+        let stateClasses = lookClasses.plain
+        if (pressed) stateClasses = lookClasses.pressed
         else if (national && includesAllWales(filter)) {
-          look = looks.included
+          stateClasses = lookClasses.included
         }
         return (
           <button
@@ -87,7 +86,7 @@ export function OrgPills({
                   })
             }
             onClick={toggle(organisation)}
-            className={`${pill} ${look} underline-offset-2 hover:underline`}
+            className={`${pillClasses} ${stateClasses} underline-offset-2 hover:underline`}
           >
             {pressed ? (
               <Check aria-hidden="true" className="h-3 w-3 shrink-0" />

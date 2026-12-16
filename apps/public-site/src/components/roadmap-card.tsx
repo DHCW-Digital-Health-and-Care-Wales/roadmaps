@@ -33,10 +33,10 @@ export function RoadmapCard({
   return (
     <article
       data-filter-card=""
-      className="flex flex-col rounded-card border border-border bg-surface p-5 shadow-xs"
+      className="flex flex-col rounded-card border border-border bg-surface p-card text-compact shadow-xs"
     >
       {item.phase ? (
-        <p className="mb-2.5 flex items-center gap-1.5 text-sm font-semibold text-nhs-wales-blue">
+        <p className="mb-2.5 flex items-center gap-1.5 text-meta font-semibold text-heading">
           <Layers
             aria-hidden="true"
             className="h-4 w-4 shrink-0"
@@ -48,24 +48,24 @@ export function RoadmapCard({
       <Heading
         data-filter-focus=""
         tabIndex={-1}
-        className="text-lg leading-snug font-bold text-heading"
+        className="text-item font-bold text-heading"
       >
         <ContentText value={item.title} />
       </Heading>
       {item.description.en ? (
         <RichText
           value={item.description}
-          className="mt-2 text-base leading-relaxed text-ink-900"
+          className="mt-2 text-compact text-foreground"
         />
       ) : null}
       {item.outcome ? (
         <div className="mt-4 rounded-card bg-surface-subtle p-3">
-          <p className="text-sm font-semibold text-heading">
+          <p className="text-meta font-semibold text-heading">
             {strings.roadmap.outcome}
           </p>
           <RichText
             value={item.outcome}
-            className="mt-1 text-base leading-relaxed text-ink-900"
+            className="mt-1 text-compact text-foreground"
           />
         </div>
       ) : null}
@@ -76,7 +76,7 @@ export function RoadmapCard({
             // mb-0 overrides the margin space-y adds, so the 44px row sits
             // evenly against the rule below it.
             <details className="group mb-0 border-t border-border">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold text-action underline-offset-4 hover:underline [&::-webkit-details-marker]:hidden">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-meta font-semibold text-action underline-offset-4 hover:underline [&::-webkit-details-marker]:hidden">
                 <span>
                   {strings.roadmap.detailsFor({
                     title: <ContentText value={item.title} />,
@@ -89,15 +89,18 @@ export function RoadmapCard({
                   strokeWidth={2.5}
                 />
               </summary>
-              <DetailList details={item.details} className="pb-3 text-base" />
+              <DetailList
+                details={item.details}
+                className="pb-3 text-compact"
+              />
             </details>
           ) : null}
 
           {tags.length ? (
-            <p className="flex gap-1.5 border-t border-border pt-3 text-sm text-ink-700">
+            <p className="flex gap-1.5 border-t border-border pt-3 text-meta text-secondary">
               <Tag
                 aria-hidden="true"
-                className="mt-[3px] h-3.5 w-3.5 shrink-0 text-ink-500"
+                className="mt-[3px] h-3.5 w-3.5 shrink-0 text-secondary"
                 strokeWidth={2.25}
               />
               <span>
@@ -113,7 +116,7 @@ export function RoadmapCard({
                           <span className="sr-only">,</span>
                           <span
                             aria-hidden="true"
-                            className="ml-1 text-ink-300"
+                            className="ml-1 text-secondary"
                           >
                             •
                           </span>

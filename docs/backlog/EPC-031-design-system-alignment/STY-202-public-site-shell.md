@@ -77,7 +77,7 @@ the landing page and an individual roadmap.
 - **D8** (owner, 2026-12-16, round 3 Q8a): during migration, use CSS Modules
   for new standalone public components. Keep changes to existing components
   in their current system until their owning surface moves.
-- **D9** (owner, 2026-12-16, [STY-099 D10](../EPC-029-public-site-dhcw-design-tokens/STY-099-the-public-site-takes-the-dhcw-design-tokens.md#decisions)):
+- **D9** (owner, 2026-12-16, [STY-099 D10](../_archive/EPC-029-public-site-dhcw-design-tokens/STY-099-the-public-site-takes-the-dhcw-design-tokens.md#decisions)):
   S3 extends existing Tailwind safeguards rather than introducing them here.
 - **D10** (owner, 2026-12-16, EPC-031 sizing): [STY-230](STY-230-public-baseline-and-checks.md)
   captures S1's baseline, runs both D4/D6 exercises and proves D5/D7 on

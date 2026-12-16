@@ -69,7 +69,6 @@
       - link "Rhoi adborth":
         - /url: https://github.com/DHCW-Digital-Health-and-Care-Wales/product-roadmaps/issues/new?template=roadmap-feedback.md
 - contentinfo:
-  - img "Iechyd a Gofal Digidol Cymru"
   - navigation "Dolenni troedyn":
     - list:
       - listitem:
@@ -92,4 +91,4 @@
     - link "Drwydded Llywodraeth Agored v3.0":
       - /url: https://www.nationalarchives.gov.uk/doc/open-government-licence-cymraeg/version/3/
     - text: ", oni nodir yn wahanol"
-  - paragraph: Digital Health and Care Wales / Iechyd a Gofal Digidol Cymru
+  - paragraph: © Digital Health and Care Wales / Iechyd a Gofal Digidol Cymru

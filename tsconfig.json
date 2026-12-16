@@ -11,6 +11,7 @@
   "include": [
     "eslint.config.ts",
     "eslint.base.ts",
+    "eslint.design-tokens.ts",
     "vitest.config.ts",
     "build",
     "packages/design-tokens",

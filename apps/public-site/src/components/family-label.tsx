@@ -20,11 +20,11 @@ export function FamilyLabel({
 }) {
   return (
     <Tag
-      className={`flex items-center gap-2 text-sm font-medium text-ink-700 ${className}`}
+      className={`flex items-center gap-2 text-meta font-medium text-secondary ${className}`}
     >
       <span
         aria-hidden="true"
-        className="h-3 w-3 shrink-0 rounded-xs border border-black/10"
+        className="h-3 w-3 shrink-0 rounded-xs border border-border-strong"
         style={{ backgroundColor: meta.colour }}
       />
       <span>

@@ -143,7 +143,6 @@
       - heading "Something we are not doing" [level=3]
       - paragraph: Explain why this is out of scope for now.
 - contentinfo:
-  - img "Digital Health and Care Wales"
   - navigation "Footer links":
     - list:
       - listitem:
@@ -172,4 +171,4 @@
     - link "Open Government Licence v3.0":
       - /url: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
     - text: ", except where otherwise stated"
-  - paragraph: Digital Health and Care Wales
+  - paragraph: © Digital Health and Care Wales

@@ -26,13 +26,16 @@ export function RoadmapListItem({
   const panelId = useId()
   const expandable = isExpandable(item)
   const title = (
-    <span className="text-lg font-bold">
+    <span className="text-item font-bold">
       <ContentText value={item.title} />
     </span>
   )
 
   return (
-    <li data-filter-card="" className="border-b border-border py-4">
+    <li
+      data-filter-card=""
+      className="border-b border-border py-card text-compact"
+    >
       <h3 data-filter-focus="" tabIndex={-1} className="text-heading">
         {expandable ? (
           <button
@@ -57,17 +60,14 @@ export function RoadmapListItem({
       </h3>
 
       {item.description.en ? (
-        <RichText
-          value={item.description}
-          className="mt-1 leading-relaxed text-ink-700"
-        />
+        <RichText value={item.description} className="mt-1 text-secondary" />
       ) : null}
 
       {expandable ? (
         <div
           id={panelId}
           hidden={!open}
-          className="mt-3 space-y-3 leading-relaxed text-ink-900"
+          className="mt-3 space-y-3 text-foreground"
         >
           {item.outcome ? (
             <div>
@@ -85,16 +85,16 @@ export function RoadmapListItem({
       ) : null}
 
       {item.phase || item.tags ? (
-        <p className="mt-2 flex flex-wrap gap-1.5 text-xs">
+        <p className="mt-2 flex flex-wrap gap-1.5 text-meta">
           {item.phase ? (
-            <span className="rounded-sm border border-nhs-wales-blue px-2 py-0.5 font-bold text-nhs-wales-blue">
+            <span className="rounded-sm bg-tag-blue px-2 py-0.5 font-bold text-tag-blue-text">
               <ContentText value={item.phase} />
             </span>
           ) : null}
           {item.tags?.map((tag) => (
             <span
               key={tag.en}
-              className="rounded-sm bg-surface-muted px-2 py-0.5 font-medium text-ink-700"
+              className="rounded-sm bg-tag px-2 py-0.5 font-medium text-tag-text"
             >
               <ContentText value={tag} />
             </span>

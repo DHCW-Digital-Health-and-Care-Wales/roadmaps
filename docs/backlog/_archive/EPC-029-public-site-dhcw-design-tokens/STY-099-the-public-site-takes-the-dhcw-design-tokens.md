@@ -202,8 +202,9 @@ ADR-022 comparison, alongside the resolved values in
   role restored a short Welsh tag from three lines to one at 375px.
 - **S3:** `scripts/design-token-lint.test.ts` exercises forbidden palette,
   opacity, focus, inline and indirect class uses alongside allowed roles
-  and decorative data. The shared selectors caught a previously missed
-  class name in a nested conditional. The shared literal check failed on
+  and decorative data. The shared selector rejects an unread name in the
+  test's nested conditional, which the public selector missed. The shared
+  literal check failed on
   all six public category colours before they moved to `:root` primitives.
   Public `src/contrast.test.ts` resolves both sizes,
   checking text at 4.5:1 and controls, focus and icons at 3:1; editor

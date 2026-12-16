@@ -11,48 +11,18 @@
 # the same way in a pull request of its own. STY-121 adds a blocking scan at promotion
 # to pre-prod and prod.
 vulnerabilities:
-  - id: CVE-2026-124851
+  - id: CVE-2026-150246
     purls:
-      - pkg:deb/debian/libzstd1
+      - pkg:deb/debian/login.defs
+      - pkg:deb/debian/passwd
     statement: >-
-      libzstd1 1.5.7+dfsg-1 in python:3.15-slim, fixed by Debian in +deb13u1 after the
-      pinned digest's build. The API reads zstd only in a response from a service it calls
-      itself (a sign-in provider, a trace collector), never from a caller; the next base
-      image digest carries the fix.
-    expired_at: 2027-01-15
-  - id: CVE-2026-107494
-    purls:
-      - pkg:deb/debian/libssl3t64
-      - pkg:deb/debian/openssl
-      - pkg:deb/debian/openssl-provider-legacy
-    statement: >-
-      OpenSSL 3.5.9-1~deb13u1 in python:3.15-slim, fixed by Debian in 3.5.10-1~deb13u1
-      after the pinned digest's build. A denial of service in OpenSSL's QUIC stack, which
-      nothing in either image uses: Python's ssl module offers TLS over TCP alone, the
-      API's lockfile holds no QUIC or HTTP/3 library, and the API serves plain HTTP behind
-      Cloud Run's front end. The next base image digest carries the fix.
-    expired_at: 2027-01-15
-  - id: CVE-2026-124709
-    purls:
-      - pkg:deb/debian/libssl3t64
-      - pkg:deb/debian/openssl
-      - pkg:deb/debian/openssl-provider-legacy
-    statement: >-
-      OpenSSL 3.5.9-1~deb13u1 in python:3.15-slim, fixed by Debian in 3.5.10-1~deb13u1
-      after the pinned digest's build. A memory leak in OpenSSL's QUIC stream handling,
-      which nothing in either image uses, as CVE-2026-107494's entry sets out. The next
-      base image digest carries the fix.
-    expired_at: 2027-01-15
-  - id: CVE-2026-136270
-    purls:
-      - pkg:deb/debian/libc-bin
-      - pkg:deb/debian/libc6
-    statement: >-
-      glibc 2.41-12+deb13u5 in python:3.15-slim, fixed by Debian in 2.41-12+deb13u6
-      (DSA-6693-1) after the pinned digest's build. Local privilege escalation via
-      OUTPUT_CHARSET passed to AT_SECURE (setuid) programs, requiring code execution
-      inside the container to control the environment and invoke a setuid binary. Neither
-      image spawns subprocesses from request handling (dev's startup script only execs
-      Python itself once at startup), Cloud Run isolates each instance in a sandbox, and
-      only dev is hosted. The next base image digest carries the fix.
+      shadow (login.defs and passwd) 1:4.17.4-2 in python:3.15-slim, fixed by Debian in
+      1:4.17.5-0+deb13u1 after the pinned digest's build (2026-12-08). Local privilege
+      escalation via --prefix option parsing confusion and a symlink race when a
+      privileged service (such as AccountsService) passes attacker-controlled arguments to
+      shadow-utils. Neither image installs AccountsService or runs any privileged service
+      that invokes shadow-utils, neither spawns subprocesses from request handling (dev's
+      startup script only execs Python itself once at startup), both run as unprivileged
+      uid 10001 inside Cloud Run's sandbox, and only dev is hosted. The next base image
+      digest carries the fix.
     expired_at: 2027-01-15

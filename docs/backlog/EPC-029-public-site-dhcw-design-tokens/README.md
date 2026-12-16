@@ -1,8 +1,8 @@
 # EPC-029: Public site DHCW design tokens — aligning the public site with the design system
 
 - **Status**: Active — prototype and adoption reviews agreed
-- **Progress**: 0 of 1 terminal; next selectable: none — STY-099 waits for STY-199–STY-201
-- **Binding ADRs**: ADR-005, ADR-010, ADR-016
+- **Progress**: 0 of 1 terminal; next selectable: none — STY-099 waits for STY-200 and STY-201
+- **Binding ADRs**: ADR-005, ADR-010, ADR-016, ADR-022
 
 ## Summary
 
@@ -30,7 +30,7 @@ Carried from EPC-022 (STY-095 grilling, 2026-11-23):
 
 ## Design
 
-1. Apply [STY-199's shared roles](../EPC-031-design-system-alignment/STY-199-agree-the-token-source.md#decisions)
+1. Apply [ADR-022's shared roles](../../adr/ADR-022-share-dhcw-design-tokens.md)
    by default, including focus yellow `#ffeb3b`. Keep Tailwind and separate
    headers, footers and language controls. Review interactive prototypes before
    adopting the design in one PR for both apps.
@@ -50,7 +50,7 @@ Lighthouse script budget carried from EPC-022.
 
 ## Sequencing
 
-Independent of EPC-023–EPC-028. STY-098 is Done. STY-199 records the source,
+Independent of EPC-023–EPC-028. STY-098 and STY-199 are Done.
 STY-200 generates shared CSS and STY-201 switches the editor without visual
 changes. STY-099 then sets the approved baseline for the
 [EPC-031 public migration](../EPC-031-design-system-alignment/README.md#sequencing).

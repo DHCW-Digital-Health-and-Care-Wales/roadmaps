@@ -36,11 +36,7 @@ export function StatusPanel({
   return (
     <Empty variant={compact ? "default" : "card"}>
       <EmptyHeader>
-        {Boolean(icon) && (
-          <EmptyMedia variant="icon" aria-hidden="true">
-            {icon}
-          </EmptyMedia>
-        )}
+        {Boolean(icon) && <EmptyMedia aria-hidden="true">{icon}</EmptyMedia>}
         <Title className="text-heading-m">{title}</Title>
         <EmptyDescription>{description}</EmptyDescription>
       </EmptyHeader>

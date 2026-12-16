@@ -409,8 +409,8 @@ test("moves Publish roadmap into More once the row sticks, at every width, where
 
   expect(await namesShownInStuckRow(page)).not.toContain("Publish roadmap")
   await expect(addItem).toBeInViewport()
-  // Add an item a plus, and More an ellipsis and a chevron, their labels hidden
-  // (STY-060 D2, D5).
+  // Add an item a plus, and More an ellipsis, their labels hidden
+  // (STY-060 D2, D5; CHO-110).
   expect((await boxOf(addItem)).width).toBeLessThan(70)
   expect((await boxOf(more)).width).toBeLessThan(70)
   await more.click()
@@ -682,14 +682,14 @@ test("shapes a phone's stuck strip as two rows: the menu button and the title cu
   expect(lines.cut).toBe(true)
   expect(Math.round(lines.lines)).toBe(2)
 
-  // Row two, in order: +, … with its chevron, "Jump to: Next", then Compact view.
+  // Row two, in order: +, …, "Jump to: Next", then Compact view.
   expect(add.y).toBeGreaterThanOrEqual(
     Math.max(title.bottom, menuButton.bottom),
   )
   for (const box of [more, jump, toggle]) expect(box.y).toBe(add.y)
-  // Icons alone: no visible label, a plus, then an ellipsis and a chevron.
+  // Icons alone: no visible label, a plus, then an ellipsis (CHO-110).
   expect(add.width).toBeLessThan(70)
-  await expect(moreButton.locator("svg")).toHaveCount(2)
+  await expect(moreButton.locator("svg")).toHaveCount(1)
   expect(more.x).toBeGreaterThan(add.right)
   expect(jump.x).toBeGreaterThan(more.right)
   expect(toggle.x).toBeGreaterThan(jump.right)

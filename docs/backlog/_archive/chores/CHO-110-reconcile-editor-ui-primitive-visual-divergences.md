@@ -1,6 +1,6 @@
 # CHO-110: Reconcile visual divergences exposed across editor UI primitives
 
-- **Status**: Needs grilling — run a fresh scan of editor UI primitive divergences, show side-by-side visual comparisons in chat with questions and recommendations, and record the owner's decisions before unifying them
+- **Status**: Done — fresh scan presented in chat with side-by-side rendered comparisons, owner approved all recommendations (Q1–Q8, including Q4b and CHO-024), and editor UI primitives and callers are unified with zero lint exemptions
 - **Type**: Chore + Refactor
 - **Area**: Features/UI
 - **Epic**: standalone
@@ -32,30 +32,30 @@ Fresh scan method: inspect every `cva(...)` block and custom style prop in `apps
 
 ### S1: Fresh scan and side-by-side visual comparisons are shown in chat for owner decisions
 
-**Given** the current `origin/main` build of `apps/editor`
-**When** the agent picks up this chore to grill the divergences
-**Then** it performs a fresh scan of `apps/editor/src/components/ui/` and its callers for visual divergences and single-caller variants
-**And** for each divergence, it captures real rendered states from the editor (using fake data, across light/dark and desktop/phone viewports where the divergence appears) and displays side-by-side visual comparisons directly in the chat thread (using inline visual rendering such as `html_preview` + `html_render` or embedded local image views, never text descriptions alone)
-**And** each comparison is paired with a concise numbered question, concrete options (current divergence vs proposed unification), and a clear recommendation so the owner can decide what to keep and what to unify before any implementation edit.
+- [x] **Given** the current `origin/main` build of `apps/editor`
+- [x] **When** the agent picks up this chore to grill the divergences
+- [x] **Then** it performs a fresh scan of `apps/editor/src/components/ui/` and its callers for visual divergences and single-caller variants
+- [x] **And** for each divergence, it captures real rendered states from the editor (using fake data, across light/dark and desktop/phone viewports where the divergence appears) and displays side-by-side visual comparisons directly in the chat thread (using inline visual rendering such as `html_preview` + `html_render` or embedded local image views, never text descriptions alone)
+- [x] **And** each comparison is paired with a concise numbered question, concrete options (current divergence vs proposed unification), and a clear recommendation so the owner can decide what to keep and what to unify before any implementation edit.
 
 ### S2: Agreed unifications simplify primitives and call sites without weakening lint guards
 
-**Given** the owner's answers recorded in `## Decisions` (promoting this chore from `Needs grilling` to `Proposed`)
-**When** the agreed unifications are implemented
-**Then** superfluous variants and axes are removed from `apps/editor/src/components/ui/`, affected callers are updated cleanly, and every modified primitive's ADR-010 header comment stays accurate
-**And** `shadcn/no-restyle` (`apps/editor/build/primitive-restyle-lint.ts`) and `apps/editor/build/design-token-lint.ts` pass with zero new exemptions or inline disables
-**And** if `CHO-024` is folded into the owner's decisions, `CHO-024` is closed as `Superseded` or delivered alongside this chore per `docs/backlog/_templates/status-lifecycle.md`.
+- [x] **Given** the owner's answers recorded in `## Decisions` (promoting this chore from `Needs grilling` to `Proposed`)
+- [x] **When** the agreed unifications are implemented
+- [x] **Then** superfluous variants and axes are removed from `apps/editor/src/components/ui/`, affected callers are updated cleanly, and every modified primitive's ADR-010 header comment stays accurate
+- [x] **And** `shadcn/no-restyle` (`apps/editor/build/primitive-restyle-lint.ts`) and `apps/editor/build/design-token-lint.ts` pass with zero new exemptions or inline disables
+- [x] **And** if `CHO-024` is folded into the owner's decisions, `CHO-024` is closed as `Superseded` or delivered alongside this chore per `docs/backlog/_templates/status-lifecycle.md`.
 
 ### S3: Visual evidence, accessibility and the full editor gate pass
 
-**Given** the unified UI primitives and updated call sites
-**When** verification runs across the workspace
-**Then** before/after screenshots for every visibly changed screen are captured and attached to the PR per `.agents/skills/implement-story/references/screenshots.md`
-**And** WCAG 2.2 AA contrast, DHCW focus indicators and the full editor gate (`typecheck`, `lint`, `test`, `build`, `test:e2e`, `test:e2e:api`, plus `knip`, `format:check` and `test:docs`) pass.
+- [x] **Given** the unified UI primitives and updated call sites
+- [x] **When** verification runs across the workspace
+- [x] **Then** before/after screenshots for every visibly changed screen are captured and attached to the PR per `.agents/skills/implement-story/references/screenshots.md`
+- [x] **And** WCAG 2.2 AA contrast, DHCW focus indicators and the full editor gate (`typecheck`, `lint`, `test`, `build`, `test:e2e`, `test:e2e:api`, plus `knip`, `format:check` and `test:docs`) pass.
 
 ## Open questions
 
-Concrete per-divergence questions (Q1, Q2, …) are presented during S1 alongside live side-by-side visual comparisons from the fresh scan, covering at least:
+Resolved in `## Decisions` (D2–D9) during S1 grilling.
 
 - **Q1 (`Button` responsive axes & `icon-menu` / `wrap="balance"`):** Keep per-button breakpoints (`sm`/`md`/`lg`) and `phone="compact"`, or unify header/toolbar button collapsing and simplify `wrap` to a boolean?
 - **Q2 (`Empty` surfaces):** Keep `variant="inline"` (solid border, `p-4`) for `assigned-roadmaps-checklist.tsx`, or unify all embedded empty states on dashed `default`?
@@ -63,13 +63,37 @@ Concrete per-divergence questions (Q1, Q2, …) are presented during S1 alongsid
 - **Q4 (`InputGroup` geometry & button tone):** Keep `compact` vs `default` padding and `tone="muted"` differences between `navigation-search` and `quick-add`, or unify both single-line input groups?
 - **Q5 (`AlertDialog` close button & description spacing):** Fold in [CHO-024](CHO-024-the-session-warning-draws-its-x-as-a-dialog-does.md) (aligning the corner X with `DialogContent`) and unify multi-paragraph spacing in `AlertDialogDescription` without `layout="stack"`?
 - **Q6 (`Label size="sm"`):** Keep `text-body-xs` for nested sub-labels (`tags-field.tsx`), or align with standard form labels?
-- Plus any additional divergences surfaced by the fresh scan.
+- Plus fresh-scan questions **Q7** (`Button variant="subtle"`) and **Q8** (`Checkbox size="sm"` vs `default`).
 
 ## Decisions
 
 - **D1** (owner, 2026-12-15, chat): Create this chore to follow `CHO-108` (`PR #636`); the agent picking it up runs a fresh scan and shows side-by-side visual comparisons directly in the chat thread with questions and recommendations so the owner can decide each divergence before implementation.
+- **D2** (owner, 2026-12-16, chat — Q1a–1d): "Implement all recommendations including Q4b and raise a PR." Fix the tablet header Menu button height mismatch by setting `NavigationMenuButton` (`variant="header"`) to `size="icon" phone="compact"` (32px phones, 40px tablets) while keeping `iconBelow` breakpoints (`sm`/`md`/`lg`) and `phone="compact"`; remove `size="icon-menu"` and render compact `RoadmapMoreMenu` as `size="icon"` (ellipsis only, no chevron); simplify `Button`'s `wrap` to boolean `wrap?: boolean` (dropping `"balance"`).
+- **D3** (owner, 2026-12-16, chat — Q2): Remove `Empty` `variant="inline"`, unify both `AssignedRoadmapsChecklist` empty states (no roadmaps and filter no-match) on dashed `Empty` (`variant="default"`), and remove `EmptyMedia`'s unused `default` branch.
+- **D4** (owner, 2026-12-16, chat — Q3): Unify all `DropdownMenuItem` and `DropdownMenuRadioItem` rows on `gap-2 py-1.5` (~32px touch rows) and remove the `size` prop from `DropdownMenuItem`.
+- **D5** (owner, 2026-12-16, chat — Q4 & Q4b): Unify `InputGroup` on `h-10` (40px flush beside 40px buttons), `pr-1` trailing addon padding, and default foreground button ink (removing `size` and `tone` axes); switch `AssignedRoadmapsChecklist`'s `Filter roadmaps` from plain `<Input type="search">` to `<InputGroup>` with leading search icon and DHCW clear button.
+- **D6** (owner, 2026-12-16, chat — Q5 & CHO-024): Fold in [CHO-024](CHO-024-the-session-warning-draws-its-x-as-a-dialog-does.md) (share one corner close button definition at `top-5.5 right-4` with `pe-10` on the title, closing `CHO-024` as Done alongside `CHO-110`), and remove `AlertDialogDescription`'s `layout="stack"` prop in favour of automatic direct-block child spacing (`mb-2`) with semantic `render={<div />}` and `<p>` children.
+- **D7** (owner, 2026-12-16, chat — Q6): Keep `Label size="sm"` (`text-body-xs`, 14px bold) for nested sub-labels and adopt `size="sm"` on `"Filter roadmaps"` in `AssignedRoadmapsChecklist`.
+- **D8** (owner, 2026-12-16, chat — Q7): Keep `Button variant="subtle"` for `RoadmapLinkList`'s `"Show all"` / `"Show fewer"` toggle so it stays visually quieter than sibling `"Manage"` buttons.
+- **D9** (owner, 2026-12-16, chat — Q8): Keep both `Checkbox` sizes (`default` 40px for DHCW standard form choices and `sm` 24px for dense scrollable checklists and secondary toggles).
 
 ## Out of scope
 
 - `apps/public-site/`: has no shadcn UI primitives; DHCW design-token alignment is tracked separately in `EPC-029`.
 - Weakening `shadcn/no-restyle` (`apps/editor/build/primitive-restyle-lint.ts`) or `apps/editor/build/design-token-lint.ts`.
+
+## Delivery
+
+### Departures
+
+- Extracted `apps/editor/src/components/ui/dialog-corner-close.tsx` (`DialogCornerClose`) as an internal shared component used by both `DialogContent` and `AlertDialogContent`, moving corner-X clearance from `AlertDialogHeader` (`pr-8`) to `AlertDialogTitle` (`group-data-closable/alert-dialog-content:pe-10`) so alert-dialog descriptions keep full width as form dialogs do.
+- Added Escape-clears-filter handling (matching `NavigationSearchBox`) and focus return to the filter input when clearing `Filter roadmaps` via either the inline clear button or the empty-state `Clear filter` button in `AssignedRoadmapsChecklist`, updating `members-page-assignments.test.tsx` and `tests/e2e/api/members.spec.ts` to cover both controls.
+- Updated compact `More` SVG-count assertions in `tests/e2e/roadmap-header.spec.ts` and `tests/e2e/roadmap-controls.spec.ts` from `2` (`… ⌄`) to `1` (`…`) per D2 (Q1c).
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                            |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | Fresh AST + manual scan of all 17 files under `apps/editor/src/components/ui/` and their callers; 40 rendered screenshots captured on base `7bb7113e` and displayed side by side inline via `html_preview` + `html_render` with Q1–Q8 options and recommendations; owner replied D2–D9                                                             |
+| S2       | `pnpm editor:typecheck`, `pnpm editor:lint` (`0` errors / `0` warnings, zero new exemptions or disables in `primitive-restyle-lint.ts` or `design-token-lint.ts`), `pnpm knip` (0 issues), `dialog.test.tsx` (shared corner close button), and `CHO-024` closed as Done alongside                                                                  |
+| S3       | `pnpm editor:test` (235 files, 4,594 tests), `pnpm editor:build`, `pnpm editor:test:e2e` (322/322), `pnpm editor:test:e2e:api` (86/86), `pnpm editor:test:e2e:full-stack` (28/28 against verified container images), `pnpm repo:test` (19 files, 636 tests), `pnpm format:check`, `pnpm test:docs` (5 files, 407 tests), and before/after PR pairs |

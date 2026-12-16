@@ -60,7 +60,6 @@ export function JumpToMenu({
           return (
             <DropdownMenuItem
               key={summary.target}
-              size="comfortable"
               aria-current={isCurrent ? "location" : undefined}
               onClick={() => {
                 choose(summary.target)

@@ -1,10 +1,16 @@
-import { useId, useState } from "react"
+import { SearchIcon, XIcon } from "lucide-react"
+import { useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Empty, EmptyDescription } from "@/components/ui/empty"
-import { Input } from "@/components/ui/input"
+import { Empty, EmptyContent, EmptyDescription } from "@/components/ui/empty"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group"
 import { Label } from "@/components/ui/label"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import {
@@ -53,7 +59,12 @@ export function AssignedRoadmapsChecklist({
   const { t } = useTranslation()
   const language = useLanguage()
   const id = useId()
+  const filterRef = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState("")
+  const clear = () => {
+    setQuery("")
+    filterRef.current?.focus()
+  }
   const groups = groupRoadmaps(roadmaps, language)
   const filters = roadmaps.length >= FILTER_FROM
   const key = filters ? searchKey(query) : ""
@@ -88,7 +99,7 @@ export function AssignedRoadmapsChecklist({
         )}
       </div>
       {roadmaps.length === 0 ? (
-        <Empty variant="inline">
+        <Empty>
           <EmptyDescription>
             {t("members.manage.roadmaps.none")}
           </EmptyDescription>
@@ -97,22 +108,46 @@ export function AssignedRoadmapsChecklist({
         <>
           <div className="flex flex-col gap-1.5">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-              <Label htmlFor={`${id}-filter`}>
+              <Label htmlFor={`${id}-filter`} size="sm">
                 {t("members.manage.roadmaps.filter")}
               </Label>
               <span className="text-body-xs text-muted-foreground">
                 {t("members.manage.roadmaps.count", { count: roadmaps.length })}
               </span>
             </div>
-            <Input
-              id={`${id}-filter`}
-              type="search"
-              autoComplete="off"
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value)
-              }}
-            />
+            <InputGroup>
+              <InputGroupAddon align="inline-start">
+                <SearchIcon aria-hidden="true" />
+              </InputGroupAddon>
+              <InputGroupInput
+                ref={filterRef}
+                id={`${id}-filter`}
+                type="search"
+                autoComplete="off"
+                spellCheck={false}
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value)
+                }}
+                onKeyDown={(event) => {
+                  // With text, Escape empties the filter; in an empty one it closes the panel.
+                  if (event.key !== "Escape" || query === "") return
+                  event.preventDefault()
+                  event.stopPropagation()
+                  clear()
+                }}
+              />
+              {query !== "" && (
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton onClick={clear}>
+                    <XIcon aria-hidden="true" />
+                    <span className="sr-only">
+                      {t("members.manage.roadmaps.clearFilter")}
+                    </span>
+                  </InputGroupButton>
+                </InputGroupAddon>
+              )}
+            </InputGroup>
           </div>
           <p role="status" className="text-body-xs text-muted-foreground">
             {key !== "" &&
@@ -122,21 +157,21 @@ export function AssignedRoadmapsChecklist({
               })}
           </p>
           {shownCount === 0 ? (
-            <div className="flex flex-col items-start gap-2 border p-4">
-              <p className="wrap-anywhere">
+            <Empty>
+              <EmptyDescription className="wrap-anywhere">
                 {t("members.manage.roadmaps.noMatch", { query: query.trim() })}
-              </p>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  setQuery("")
-                }}
-              >
-                {t("members.manage.roadmaps.clearFilter")}
-              </Button>
-            </div>
+              </EmptyDescription>
+              <EmptyContent>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={clear}
+                >
+                  {t("members.manage.roadmaps.clearFilter")}
+                </Button>
+              </EmptyContent>
+            </Empty>
           ) : (
             <div className="max-h-72 overflow-y-auto border p-3">{list}</div>
           )}

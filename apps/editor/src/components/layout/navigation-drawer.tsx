@@ -51,7 +51,8 @@ export function NavigationMenuButton({ variant }: NavigationMenuButtonProps) {
       render={
         <Button
           variant={variant}
-          size={variant === "header" ? "icon-sm" : "icon"}
+          size="icon"
+          phone={variant === "header" ? "compact" : "default"}
           className="relative"
         />
       }

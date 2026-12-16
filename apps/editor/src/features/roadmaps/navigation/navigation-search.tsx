@@ -55,11 +55,7 @@ export function NavigationSearchBox({
     inputRef.current?.focus()
   }
   return (
-    <InputGroup
-      // As tall as the buttons beside it, its icon and clear button centred in it.
-      size="compact"
-      className="flex-1"
-    >
+    <InputGroup className="flex-1">
       <InputGroupAddon align="inline-start">
         <SearchIcon aria-hidden="true" />
       </InputGroupAddon>

@@ -7,18 +7,17 @@
 // than the screen, as one that lists what it changes can be, scrolls. Upstream's `size`
 // prop, `AlertDialogMedia`, backdrop blur and muted footer band are gone. `AlertDialogCancel`
 // is the secondary button (upstream's `outline` variant no longer exists). An optional
-// `closeLabel` on `AlertDialogContent` adds a corner close button (as `DialogContent`
-// does, without carrying copy in `components/ui`) and marks `data-closable` so
-// `AlertDialogHeader` clears it. `AlertDialogDescription` adds `layout="stack"` for
-// multi-paragraph dialog copy without wrapper elements (CHO-108).
+// `closeLabel` on `AlertDialogContent` adds the corner close button shared with
+// `DialogContent` (`DialogCornerClose`, CHO-024, CHO-110, without carrying copy in
+// `components/ui`) and marks `data-closable` so `AlertDialogTitle` clears it (`pe-10`).
+// `AlertDialogDescription` spaces direct block children automatically (`mb-2`, CHO-110).
 // `AlertDialogTrigger` and `AlertDialogAction`, which nothing uses, are left out (knip).
 import * as React from "react"
 import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog"
-import { cva, type VariantProps } from "class-variance-authority"
-import { XIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 import { Button } from "@/components/ui/button"
+import { DialogCornerClose } from "@/components/ui/dialog-corner-close"
 
 function AlertDialog({ ...props }: AlertDialogPrimitive.Root.Props) {
   return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />
@@ -52,7 +51,7 @@ function AlertDialogContent({
   closeLabel,
   ...props
 }: AlertDialogPrimitive.Popup.Props & {
-  /** When set, adds a corner close button named by this label and clears the header from it. */
+  /** When set, adds a corner close button named by this label and clears the title from it. */
   closeLabel?: string
 }) {
   return (
@@ -69,14 +68,11 @@ function AlertDialogContent({
       >
         {children}
         {closeLabel && (
-          <AlertDialogCancel
-            variant="ghost"
-            size="icon-sm"
-            className="absolute top-4 right-4"
-            aria-label={closeLabel}
-          >
-            <XIcon aria-hidden="true" />
-          </AlertDialogCancel>
+          <DialogCornerClose
+            as={AlertDialogPrimitive.Close}
+            slot="alert-dialog-close-button"
+            label={closeLabel}
+          />
         )}
       </AlertDialogPrimitive.Popup>
     </AlertDialogPortal>
@@ -90,10 +86,7 @@ function AlertDialogHeader({
   return (
     <div
       data-slot="alert-dialog-header"
-      className={cn(
-        "flex flex-col gap-2 text-left group-data-closable/alert-dialog-content:pr-8",
-        className,
-      )}
+      className={cn("flex flex-col gap-2 text-left", className)}
       {...props}
     />
   )
@@ -119,37 +112,26 @@ function AlertDialogTitle({
   return (
     <AlertDialogPrimitive.Title
       data-slot="alert-dialog-title"
-      className={cn("text-heading-m text-pretty", className)}
+      className={cn(
+        "text-heading-m text-pretty group-data-closable/alert-dialog-content:pe-10",
+        className,
+      )}
       {...props}
     />
   )
 }
 
-const alertDialogDescriptionVariants = cva(
-  "text-body text-pretty *:[a]:underline *:[a]:underline-offset-3",
-  {
-    variants: {
-      layout: {
-        default: "",
-        stack: "flex flex-col gap-2",
-      },
-    },
-    defaultVariants: {
-      layout: "default",
-    },
-  },
-)
-
 function AlertDialogDescription({
   className,
-  layout = "default",
   ...props
-}: React.ComponentProps<typeof AlertDialogPrimitive.Description> &
-  VariantProps<typeof alertDialogDescriptionVariants>) {
+}: React.ComponentProps<typeof AlertDialogPrimitive.Description>) {
   return (
     <AlertDialogPrimitive.Description
       data-slot="alert-dialog-description"
-      className={cn(alertDialogDescriptionVariants({ layout }), className)}
+      className={cn(
+        "text-body text-pretty *:[a]:underline *:[a]:underline-offset-3 [&>div:not(:last-child)]:mb-2 [&>p:not(:last-child)]:mb-2",
+        className,
+      )}
       {...props}
     />
   )

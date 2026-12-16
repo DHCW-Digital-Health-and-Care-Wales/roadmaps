@@ -188,8 +188,8 @@ describe("a dialog's header that scrolls (CHO-026)", () => {
   })
 })
 
-describe("AlertDialogContent (STY-068 S8)", () => {
-  it("has no close button: it is left by its own answers", () => {
+describe("AlertDialogContent (STY-068 S8, CHO-024)", () => {
+  it("has no close button by default: it is left by its own answers", () => {
     render(
       <AlertDialog open>
         <AlertDialogContent>
@@ -199,5 +199,21 @@ describe("AlertDialogContent (STY-068 S8)", () => {
     )
 
     expect(screen.queryByRole("button")).not.toBeInTheDocument()
+  })
+
+  it("draws the shared corner close button when `closeLabel` is set and closes the dialog", async () => {
+    const onOpenChange = vi.fn()
+    render(
+      <AlertDialog open onOpenChange={onOpenChange}>
+        <AlertDialogContent closeLabel="Cau">
+          <AlertDialogTitle>Warning</AlertDialogTitle>
+        </AlertDialogContent>
+      </AlertDialog>,
+    )
+
+    const close = screen.getByRole("button", { name: "Cau" })
+    expect(close.querySelector("svg")).toHaveAttribute("aria-hidden", "true")
+    await userEvent.click(close)
+    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
   })
 })

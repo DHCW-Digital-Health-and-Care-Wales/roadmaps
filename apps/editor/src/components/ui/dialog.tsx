@@ -28,10 +28,10 @@
 // `sm` it is the dialog's bottom sheet either way, so a phone is unchanged.
 import * as React from "react"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
-import { XIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 import { Button } from "@/components/ui/button"
+import { DialogCornerClose } from "@/components/ui/dialog-corner-close"
 import { useScrollableRegionFocus } from "@/components/ui/use-scrollable-region-focus"
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
@@ -118,25 +118,12 @@ function DialogContent({
       >
         {children}
         {showCloseButton && (
-          <DialogPrimitive.Close
-            data-slot="dialog-close-button"
+          <DialogCornerClose
+            as={DialogPrimitive.Close}
+            slot="dialog-close-button"
+            label={closeLabel}
             disabled={closeDisabled}
-            // Its 32px square ends 16px from the edge, so its icon ends where the form's
-            // content does (the popup's `p-6`); `top-5.5` centres it on the title's row,
-            // and `DialogTitle`'s `pe-10` leaves it room. It sits on the popup, not in the
-            // header, so it scrolls with the popup on a phone and stays put once pinned.
-            render={
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                className="absolute top-5.5 right-4"
-              />
-            }
-          >
-            <XIcon aria-hidden="true" />
-            {/* The label continues no visible name: it is the whole of the button's. */}
-            <span className="sr-only">{closeLabel}</span>
-          </DialogPrimitive.Close>
+          />
         )}
       </DialogPrimitive.Popup>
     </DialogPortal>

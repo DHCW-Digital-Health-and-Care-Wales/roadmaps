@@ -152,8 +152,8 @@ for (const [device, width] of WIDTHS) {
       expect((await boxOf(links)).y).toBeGreaterThanOrEqual(facts.bottom)
       await expect(links.getByRole("link")).toHaveCount(6)
     } else {
-      // "…" with its chevron, named More, at the end of the title's row.
-      await expect(button(copy.more).locator("svg")).toHaveCount(2)
+      // "…" icon alone, named More, at the end of the title's row (CHO-110).
+      await expect(button(copy.more).locator("svg")).toHaveCount(1)
       // Add an item, Jump to and Compact view share a row under the facts, Compact
       // view at its end (STY-067 S2).
       const jump = await boxOf(jumpTo(page))

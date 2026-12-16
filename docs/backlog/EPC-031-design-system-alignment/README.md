@@ -15,7 +15,7 @@ The stories cover that migration through removal of Tailwind, not just a trial.
 
 ## Owner decisions waiting
 
-- [STY-099](../EPC-029-public-site-dhcw-design-tokens/STY-099-the-public-site-takes-the-dhcw-design-tokens.md) — review deviations across both apps, public focus treatment and any shared shell components. Focus yellow is settled.
+- [STY-099](../EPC-029-public-site-dhcw-design-tokens/STY-099-the-public-site-takes-the-dhcw-design-tokens.md#acceptance-criteria) — after STY-201, choose density and focus treatments from prototypes, then approve both apps' visuals and exceptions. Shell components stay separate.
 - [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions) — after the public trial, proceed with the editor, address gaps first or keep Tailwind?
 
 ## Findings
@@ -167,8 +167,8 @@ pixel baselines. Publish paired screenshots for visible changes.
 ## Sequencing
 
 STY-199 → STY-200 → STY-201 → [EPC-029](../EPC-029-public-site-dhcw-design-tokens/README.md)'s
-STY-099. Design review can start earlier, but the first adoption PR follows
-the unchanged editor baseline. STY-099 → STY-202 → STY-203 and
+STY-099. Interactive prototypes follow the unchanged editor baseline; owner
+approval precedes full adoption. STY-099 → STY-202 → STY-203 and
 STY-204 in parallel → STY-205. STY-206 needs both apps on shared tokens and
 the public results. Only a recorded **proceed** opens STY-207–STY-216.
 

@@ -1,6 +1,6 @@
 # EPC-031: Design system alignment — share DHCW tokens without tying either app to Tailwind
 
-- **Status**: Active — token source agreed; the styling trials have separate decisions
+- **Status**: Active — token source and public migration agreed; the editor decision awaits public results
 - **Progress**: 0 of 18 terminal; next selectable: STY-199
 - **Binding ADRs**: ADR-005, ADR-008, ADR-010, ADR-016
 
@@ -16,7 +16,6 @@ The stories cover that migration through removal of Tailwind, not just a trial.
 ## Owner decisions waiting
 
 - [STY-099](../EPC-029-public-site-dhcw-design-tokens/STY-099-the-public-site-takes-the-dhcw-design-tokens.md) — review deviations across both apps, public focus treatment and any shared shell components. Focus yellow is settled.
-- [STY-202 Q1](STY-202-public-site-shell.md#open-questions) — take the public site off Tailwind or stop at shared tokens?
 - [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions) — after the public trial, proceed with the editor, address gaps first or keep Tailwind?
 
 ## Findings
@@ -63,8 +62,9 @@ component states but local names alone cannot enforce design tokens or focus.
 1. Generate shared CSS custom properties and semantic mappings at build time.
    Switch the editor without changing its rendered styles or requiring a
    decision on Tailwind (F1).
-2. Review all deviations in both apps in EPC-029's first adoption round. If the
-   public trial goes ahead, compare each surface against that approved baseline (F2).
+2. Review all deviations in both apps in EPC-029's first adoption round. Move
+   the public site to CSS Modules in stages, comparing each surface against
+   the approved design (F2).
 3. Decide on the editor separately. If approved, establish equivalent checks
    before converting controls, layouts and features, then remove the tooling (F3).
 4. **Unchanged:** React and Base UI behaviour, component APIs, content, navigation,
@@ -76,9 +76,9 @@ component states but local names alone cannot enforce design tokens or focus.
 
 [STY-199 D2–D7](STY-199-agree-the-token-source.md#decisions) settle the source
 and review process. ADR-010 still governs the port until STY-199 records the
-change. ADR-005 still requires Tailwind in the editor. STY-202 and STY-206
-decide the public and editor migrations separately; either can stop without
-undoing the token work.
+change. [STY-202](STY-202-public-site-shell.md#decisions) commits the public
+site to removing Tailwind after STY-099. ADR-005 still requires Tailwind in
+the editor. STY-206 decides the editor migration separately.
 
 ### Styles during migration
 
@@ -99,6 +99,11 @@ Modules; global CSS owns document defaults and shared accessibility rules. Keep
 one owner for each migrated rule, including during coexistence with Tailwind's
 reset. A migrated surface must also work after that reset disappears. Retire its
 old utilities in the same change. Keep checks on unmigrated code.
+
+Once STY-202 is on the default branch, new standalone public components use
+CSS Modules. Keep an existing component's styling system until its surface moves.
+Check both systems automatically throughout the transition. Keep deliberate
+visual improvements separate from the migration.
 
 ### Editor safeguards
 
@@ -126,7 +131,8 @@ pixel baselines. Publish paired screenshots for visible changes.
 - **Public:** keep prerendered content and links usable without JavaScript, exercise
   enhanced interactions with it, check axe and `pnpm site:lighthouse` against
   unchanged budgets (100,000 script, 30,000 stylesheet, 250,000 total bytes).
-  Apply [EPC-029's owner review](../EPC-029-public-site-dhcw-design-tokens/delivery-notes.md)
+  Record and explain every regression, even within budget. Apply
+  [EPC-029's owner review](../EPC-029-public-site-dhcw-design-tokens/delivery-notes.md)
   for any change to what readers see.
 - **Editor:** preserve light and dark first paint and focus treatments. Keep
   automated contrast calculations on resolved values in both themes: text
@@ -162,7 +168,7 @@ pixel baselines. Publish paired screenshots for visible changes.
 
 STY-199 → STY-200 → STY-201 → [EPC-029](../EPC-029-public-site-dhcw-design-tokens/README.md)'s
 STY-099. Design review can start earlier, but the first adoption PR follows
-the unchanged editor baseline. STY-099 → STY-202 (if approved) → STY-203 and
+the unchanged editor baseline. STY-099 → STY-202 → STY-203 and
 STY-204 in parallel → STY-205. STY-206 needs both apps on shared tokens and
 the public results. Only a recorded **proceed** opens STY-207–STY-216.
 

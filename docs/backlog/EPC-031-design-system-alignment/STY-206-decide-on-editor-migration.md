@@ -55,3 +55,10 @@ alone does not justify losing a check or taking over Base UI behaviour.
     any editor styling change.
   - (c) Keep the editor on Tailwind with the new tokens. Close the remaining
     migration scope on the owner's instruction.
+
+## Decisions
+
+- **D1** (owner, 2026-12-16, [STY-202 D1–D7](STY-202-public-site-shell.md#decisions)):
+  S1 compares both maintenance exercises before and after public Tailwind
+  removal, including custom check upkeep and any justified resource increases.
+  The public migration supplies evidence, not approval to migrate the editor.

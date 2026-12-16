@@ -69,8 +69,9 @@
 
 /*
  * Editor tokens (ADR-010, ADR-022): map the shared --dhcw-* roles to the editor's
- * semantic utilities. Only component values missing from the JSON (--nhsw-*) and
- * our own dark colours (--app-dark-*) need local primitives.
+ * semantic utilities. Local primitives cover component values missing from the
+ * JSON (--nhsw-*), our dark colours (--app-dark-*) and approved values held
+ * during upgrades (--app-held-*).
  */
 
 /* DHCW component copies. `@source` names the file; each line's comment names the

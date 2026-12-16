@@ -84,6 +84,12 @@ for pin changes. No change to data read, written or published.
 
 ### Scenario evidence
 
+The UX prototype generators also consume the editor theme. Reading only
+`globals.css` left 46 shared names undefined. After including the shared CSS,
+Chromium resolved all 208 referenced names in pages from `component-page.mjs`
+and `assemble.mjs`. All 148 editor roles emitted on each stage and artboard
+matched `approved.json` in both themes.
+
 | Scenario | Held by                                                                                                                                                                                                                                                                                                                                                  |
 | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | S1       | `pnpm design-tokens:check` resolves the 34 unchanged and 11 moved entries through shared roles and checks all approved values. The editor's GitHub dependency and lock entry are gone; a clean frozen install passed.                                                                                                                                    |

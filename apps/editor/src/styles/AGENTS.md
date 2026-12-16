@@ -11,7 +11,9 @@ tokens (ADR-010, ADR-022). `apps/editor/src/styles/tokens.test.ts` and
   (`packages/design-tokens/node_modules/dhcw-design-system`) into the `@source` group of its file,
   with its reference as the trailing comment: the Sass variable
   (`$nhsw-dashboard-nav-active`) or the block and property
-  (`@mixin nhsw-button-base border-radius`). The drift test reads the value from there.
+  (`@mixin nhsw-button-base border-radius`). The drift test in
+  `packages/design-tokens/editor-components.test.ts` (`pnpm design-tokens:check`)
+  reads the value from there.
 - Give a new semantic token, a tint or hover included (lint rejects opacity modifiers), a
   `var()` of a shared role or primitive, in `:root` and, where it differs, `.dark`, and add its text
   (4.5:1) or control and focus (3:1) pairs to `apps/editor/src/styles/contrast.test.ts`.

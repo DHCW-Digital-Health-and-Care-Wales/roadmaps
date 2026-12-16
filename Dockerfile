@@ -42,7 +42,7 @@ RUN VITE_DATA_SOURCE=api VITE_BASE_PATH=/ GITHUB_SHA="${GITHUB_SHA}" \
 
 # The API's runtime dependencies and its package, compiled, into a virtual environment;
 # never its dev dependency group, and never its tools, which its package does not hold.
-FROM python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e AS api
+FROM python:3.15-slim@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d AS api
 COPY --from=uv /uv /usr/local/bin/uv
 ENV UV_PYTHON_DOWNLOADS=never \
     UV_LINK_MODE=copy \
@@ -56,7 +56,7 @@ COPY apps/api/src src
 RUN uv sync --locked --offline --no-dev --no-editable --compile-bytecode \
     && rm -f /opt/roadmaps/venv/.lock
 
-FROM python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
+FROM python:3.15-slim@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d
 ENV PATH=/opt/roadmaps/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1

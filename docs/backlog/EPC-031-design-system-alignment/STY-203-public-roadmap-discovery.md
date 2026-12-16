@@ -1,6 +1,6 @@
 # STY-203: Find a public roadmap with the landing page on CSS Modules
 
-- **Status**: Needs grilling — part of the public migration in STY-202 Q1
+- **Status**: Proposed — migrate discovery after the shared frame
 - **Type**: Refactor
 - **Area**: Features/UI
 - **Epic**: [EPC-031-design-system-alignment](README.md)
@@ -37,7 +37,9 @@ full grid returns in order without horizontal scrolling.
 **Then** native styles own the page, category tiles, results and feedback link
 without Tailwind classes or `@apply`.
 
-## Open questions
+## Decisions
 
-- [STY-202 Q1](STY-202-public-site-shell.md#open-questions) — (a) includes
-  discovery; (b) keeps the current landing page utilities.
+- **D1** (owner, 2026-12-16, [STY-202 D1–D8](STY-202-public-site-shell.md#decisions)):
+  migrate discovery under the public parity, budget and styling rules.
+  Preserve the approved product card layout; the long Welsh name exercise
+  is for comparison only.

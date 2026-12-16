@@ -1,6 +1,6 @@
 # STY-204: Read a public roadmap with its detail views on CSS Modules
 
-- **Status**: Needs grilling — part of the public migration in STY-202 Q1
+- **Status**: Proposed — migrate both reading views after the shared frame
 - **Type**: Refactor
 - **Area**: Features/UI
 - **Epic**: [EPC-031-design-system-alignment](README.md)
@@ -38,7 +38,8 @@ behaviour and fallback text keeps its language marking.
 **Then** targets remain visible and the page and its components use native styles
 without Tailwind classes or `@apply`.
 
-## Open questions
+## Decisions
 
-- [STY-202 Q1](STY-202-public-site-shell.md#open-questions) — (a) includes
-  reading views; (b) leaves them on Tailwind.
+- **D1** (owner, 2026-12-16, [STY-202 D1–D3, D5, D7–D8](STY-202-public-site-shell.md#decisions)):
+  migrate both reading views under the same parity, budget and styling rules
+  as the shared frame. Keep the shared filter disclosure's approved spacing.

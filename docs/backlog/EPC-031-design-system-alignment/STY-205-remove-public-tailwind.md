@@ -1,6 +1,6 @@
 # STY-205: Build and serve the public site without Tailwind
 
-- **Status**: Needs grilling — completes the public migration in STY-202 Q1
+- **Status**: Proposed — remove public Tailwind after discovery and reading move
 - **Type**: Refactor
 - **Area**: Infrastructure + Features/UI
 - **Epic**: [EPC-031-design-system-alignment](README.md)
@@ -40,7 +40,12 @@ list, link and control defaults
 **Then** record which files, tooling, exceptions and checks each version needs,
 including any costs shifted to custom CSS rules, for STY-206.
 
-## Open questions
+## Decisions
 
-- [STY-202 Q1](STY-202-public-site-shell.md#open-questions) — (a) removes
-  Tailwind from this app; (b) retains it.
+- **D1** (owner, 2026-12-16, [STY-202 D1–D3](STY-202-public-site-shell.md#decisions)):
+  remove Tailwind from the public site only. Compare S2 against the approved
+  baseline, explaining any regressions within the unchanged budgets.
+- **D2** (owner, 2026-12-16, STY-202 D4–D7): apply S3 to both temporary
+  exercises: responsive filter disclosure spacing and product card layout
+  for long Welsh names. Report each separately, including the cost of
+  maintaining custom checks. Keep both experiments out of the shipped site.

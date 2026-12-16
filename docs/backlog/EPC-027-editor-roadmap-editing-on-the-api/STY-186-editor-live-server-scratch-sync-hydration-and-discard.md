@@ -200,13 +200,14 @@ and this story settle)
   copy until `STY-187`.
 - **D10** (owner, 2026-12-16, grilling R1 #6a, after consulting Opus): on network/`5xx`,
   pause in `1A2` until explicit `Retry` (literal S2). On `401`, hold local edits and
-  auto-resume scratch `PUT`/`DELETE` only when the _same_ person returns
-  `expired → connected` (never replaying an interrupted Save/Publish, which must be
-  confirmed again; `HeldState.discard` stops the queue and `WriteHoldStore.stamp`/`isLetGo`
-  ignores late read/write answers across `"sign-out"`, `"tenant-removed"` and
-  `"person-mismatch"`; resumed `409` enters `1A3`). Deduplicate `newTags` by lower-cased,
-  whitespace-collapsed English name and treat `400`/`422` as a distinct non-retryable
-  "couldn't save privately" state rather than a looping `Retry`.
+  auto-resume versioned scratch `PUT`/`DELETE` only when the _same_ person returns
+  `expired → connected` (never replaying an interrupted Save/Publish or an unconditional
+  `1A6` `DELETE`, both of which must be confirmed again; `HeldState.discard` stops the
+  queue and `WriteHoldStore.stamp`/`isLetGo` ignores late read/write answers across
+  `"sign-out"`, `"tenant-removed"` and `"person-mismatch"`; resumed `409` enters `1A3`).
+  Deduplicate `newTags` by lower-cased, whitespace-collapsed English name and treat
+  `400`/`422` as a distinct non-retryable "couldn't save privately" state rather than a
+  looping `Retry`.
 - **D11** (owner, 2026-12-16, grilling R1 #7a, after consulting Opus): track
   `lastSyncedChanges` in the controller and compute the unsynced delta via a pure,
   unit-tested domain helper (defining edits undone since last sync cleanly) so `1A2`/`1A3`
@@ -224,14 +225,15 @@ and this story settle)
   warning/notice alignment (`AccountPage`, `InvitationAcceptPage`, `AuthNotice`,
   `useLeadWrite` Admin fix, `AssignedLeadsPanel`/`Members` copy) into
   [STY-198](STY-198-unsynced-leave-warnings-and-cross-screen-private-edits-alignment.md)
-  (`Proposed`). Interim cut between `STY-186` and `STY-198`: leave/sign-out/discard
-  notices over-warn on synced edits (cautious direction), the editor never sends
-  `DELETE …/scratch` on any let-go path (D15; the API still deletes scratches the person
-  can no longer edit on tenant removal or Product Lead self-unassignment per `STY-166` /
-  `STY-198` S2–S3), and the pre-existing `useLeadWrite` local-discard bug on stale-list
-  Admin self-unassignment waits for `STY-198` (without deleting the retained server
-  scratch). Even split, `STY-186` sits near `STY-168`/`STY-169` scale (expect 1–3
-  compactions).
+  (`Proposed`). Interim cut between `STY-186` and `STY-198`: for edits loaded in the tab,
+  leave/sign-out/discard notices over-warn on synced edits (cautious direction; a server
+  scratch not opened in this tab is not yet noted on leaving/losing an organisation until
+  `STY-198` ships), the editor never sends `DELETE …/scratch` on any let-go path (D15; the
+  API still deletes scratches the person can no longer edit on tenant removal or Product
+  Lead self-unassignment per `STY-166` / `STY-198` S2–S3), and the pre-existing
+  `useLeadWrite` local-discard bug on stale-list Admin self-unassignment waits for
+  `STY-198` (without deleting the retained server scratch). Even split, `STY-186` sits near
+  `STY-168`/`STY-169` scale (expect 1–3 compactions).
 - **D14** (owner, 2026-12-16, grilling R1 engineering invariants, after consulting Opus):
   (1) run scratch sync as an external store per `(tenant, roadmap)` alongside
   `HeldState`/registry — never drive `PUT`s from a `useEffect` (StrictMode
@@ -248,10 +250,12 @@ and this story settle)
   including `InvitationAcceptPage`'s `redeemInvitation`, or `useLeadWrite`'s
   `store.discard(id)` on self-unassignment). Every let-go path detaches and resets the
   controller _first_ (stopping the queue, clearing `version`, `lastSyncedChanges` and
-  pending tag map) before emptying the store, guarding all in-flight `GET`/`PUT`/`DELETE`
-  answers with `HeldState.writeHold` (`stamp` / `isLetGo`), held by a controller unit test
-  covering each let-go reason and stale-list Admin self-unassignment asserting no `DELETE`
-  is sent.
+  pending tag map) before emptying the store; each reset advances a per-controller
+  generation counter so late `GET`/`PUT`/`DELETE` answers from an earlier generation are
+  ignored (alongside `HeldState.writeHold`'s `stamp` / `isLetGo` for session and tenant
+  let-go), held by a controller unit test covering each let-go reason and stale-list Admin
+  self-unassignment asserting no `DELETE` is sent and a late `PUT` answer leaves `version`
+  as `null`.
 
 ## Starting point
 

@@ -77,7 +77,7 @@ export function UnassignRoadmapsQuestion({
             />
           </AlertDialogTitle>
           {/* A list can't sit in a paragraph, so the description is a block of them. */}
-          <AlertDialogDescription render={<div />} layout="stack">
+          <AlertDialogDescription render={<div />}>
             {count > 1 && (
               <div className="flex flex-col gap-1">
                 <ul className="list-disc ps-6 wrap-anywhere">

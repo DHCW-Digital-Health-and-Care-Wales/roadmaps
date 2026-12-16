@@ -9,14 +9,13 @@
 // warning button), `ghost`, `header` (white on the navy header band, with DHCW's grey
 // border and a lighter hover) and `navigation` (white on the navy navigation with no
 // border, DHCW's active blue on hover, as its links are); upstream's `outline`, `link` and
-// the xs/lg sizes are gone, so a group is always 40px (`default`, `icon`, `icon-menu` for
-// a tight icon+chevron trigger) or 32px (`sm`, `icon-sm`). Extra variant axes keep call
-// sites free of restyling (CHO-108): `iconBelow` (for `size="default"`) collapses a
-// button's padding and width to a 40px icon square below a breakpoint (callers hide the
-// label text); `phone="compact"` shrinks 40px buttons (`icon`, `iconBelow`, and `default`
-// padding) below `sm` (no effect on `sm`/`icon-sm`); `wrap` (for labelled `default`/`sm`
-// buttons) lets long labels wrap (`true` or `"balance"` for balanced multi-line labels);
-// `join` squares one edge for a segmented control.
+// the xs/lg sizes are gone, so a group is always 40px (`default`, `icon`) or 32px (`sm`,
+// `icon-sm`). Extra variant axes keep call sites free of restyling (CHO-108, CHO-110):
+// `iconBelow` (for `size="default"`) collapses a button's padding and width to a 40px icon
+// square below a breakpoint (callers hide the label text); `phone="compact"` shrinks 40px
+// buttons (`icon`, `iconBelow`, and `default` padding) below `sm` (no effect on
+// `sm`/`icon-sm`); `wrap` (boolean, for labelled `default`/`sm` buttons) lets long labels
+// wrap; `join` squares one edge for a segmented control.
 // focus-visible:focus-fill for upstream's ring, and no `dark:` overrides, which would beat
 // the focus fill in the dark theme. Hovers are --primary-hover, --secondary-hover, --muted
 // and --destructive-hover (the fill is --destructive-fill, as --destructive is the text red);
@@ -52,7 +51,6 @@ const buttonVariants = cva(
         sm: "h-8 gap-1.5 px-3 text-body-xs has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 [&_svg:not([class*='size-'])]:size-3.5",
         icon: "size-10",
         "icon-sm": "size-8",
-        "icon-menu": "h-10 gap-1 px-3 text-body",
       },
       iconBelow: {
         none: "",
@@ -67,7 +65,6 @@ const buttonVariants = cva(
       wrap: {
         false: "whitespace-nowrap",
         true: "h-auto whitespace-normal",
-        balance: "h-auto text-balance whitespace-normal",
       },
       join: {
         none: "",
@@ -78,8 +75,8 @@ const buttonVariants = cva(
       },
     },
     compoundVariants: [
-      { size: "default", wrap: [true, "balance"], className: "min-h-10 py-2" },
-      { size: "sm", wrap: [true, "balance"], className: "min-h-8 py-1" },
+      { size: "default", wrap: true, className: "min-h-10 py-2" },
+      { size: "sm", wrap: true, className: "min-h-8 py-1" },
       { size: "default", iconBelow: "sm", className: "max-sm:w-10" },
       { size: "default", iconBelow: "md", className: "max-md:w-10" },
       { size: "default", iconBelow: "lg", className: "max-lg:w-10" },

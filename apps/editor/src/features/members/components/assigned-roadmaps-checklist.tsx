@@ -1,10 +1,10 @@
-import { useId, useState } from "react"
+import { useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import { SearchField } from "@/components/search-field"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Empty, EmptyDescription } from "@/components/ui/empty"
-import { Input } from "@/components/ui/input"
+import { Empty, EmptyContent, EmptyDescription } from "@/components/ui/empty"
 import { Label } from "@/components/ui/label"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import {
@@ -53,7 +53,12 @@ export function AssignedRoadmapsChecklist({
   const { t } = useTranslation()
   const language = useLanguage()
   const id = useId()
+  const filterRef = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState("")
+  const clear = () => {
+    setQuery("")
+    filterRef.current?.focus()
+  }
   const groups = groupRoadmaps(roadmaps, language)
   const filters = roadmaps.length >= FILTER_FROM
   const key = filters ? searchKey(query) : ""
@@ -88,7 +93,7 @@ export function AssignedRoadmapsChecklist({
         )}
       </div>
       {roadmaps.length === 0 ? (
-        <Empty variant="inline">
+        <Empty>
           <EmptyDescription>
             {t("members.manage.roadmaps.none")}
           </EmptyDescription>
@@ -97,21 +102,19 @@ export function AssignedRoadmapsChecklist({
         <>
           <div className="flex flex-col gap-1.5">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-              <Label htmlFor={`${id}-filter`}>
+              <Label htmlFor={`${id}-filter`} size="sm">
                 {t("members.manage.roadmaps.filter")}
               </Label>
               <span className="text-body-xs text-muted-foreground">
                 {t("members.manage.roadmaps.count", { count: roadmaps.length })}
               </span>
             </div>
-            <Input
+            <SearchField
+              ref={filterRef}
               id={`${id}-filter`}
-              type="search"
-              autoComplete="off"
               value={query}
-              onChange={(event) => {
-                setQuery(event.target.value)
-              }}
+              onValueChange={setQuery}
+              clearLabel={t("members.manage.roadmaps.clearFilter")}
             />
           </div>
           <p role="status" className="text-body-xs text-muted-foreground">
@@ -122,21 +125,21 @@ export function AssignedRoadmapsChecklist({
               })}
           </p>
           {shownCount === 0 ? (
-            <div className="flex flex-col items-start gap-2 border p-4">
-              <p className="wrap-anywhere">
+            <Empty>
+              <EmptyDescription className="wrap-anywhere">
                 {t("members.manage.roadmaps.noMatch", { query: query.trim() })}
-              </p>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  setQuery("")
-                }}
-              >
-                {t("members.manage.roadmaps.clearFilter")}
-              </Button>
-            </div>
+              </EmptyDescription>
+              <EmptyContent>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={clear}
+                >
+                  {t("members.manage.roadmaps.clearFilter")}
+                </Button>
+              </EmptyContent>
+            </Empty>
           ) : (
             <div className="max-h-72 overflow-y-auto border p-3">{list}</div>
           )}

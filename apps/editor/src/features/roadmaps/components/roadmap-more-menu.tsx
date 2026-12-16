@@ -60,8 +60,8 @@ export interface RoadmapMoreMenuProps {
   /** "Assigned leads", when More offers it. */
   assignedLeads?: AssignedLeadsEntry | undefined
   /**
-   * An ellipsis and its chevron, still named "More", as in a phone's stuck header
-   * (STY-060 D2, D5).
+   * An ellipsis alone, still named "More", as in a phone's header and stuck strip
+   * (STY-060 D2, D5; CHO-110).
    */
   compact?: boolean
   className?: string | undefined
@@ -127,24 +127,24 @@ export function RoadmapMoreMenu({
         render={
           <Button
             variant="secondary"
-            size={compact ? "icon-menu" : "default"}
+            size={compact ? "icon" : "default"}
             className={className}
           />
         }
       >
         {fetching ? (
           <RefreshCwIcon
-            data-icon="inline-start"
+            data-icon={compact ? undefined : "inline-start"}
             aria-hidden="true"
             className="animate-spin"
           />
         ) : (
-          compact && (
-            <EllipsisIcon data-icon="inline-start" aria-hidden="true" />
-          )
+          compact && <EllipsisIcon aria-hidden="true" />
         )}
         <span className={cn(compact && "sr-only")}>{t("roadmaps.more")}</span>
-        <ChevronDownIcon data-icon="inline-end" aria-hidden="true" />
+        {!compact && (
+          <ChevronDownIcon data-icon="inline-end" aria-hidden="true" />
+        )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-auto">
         {onEdit && (

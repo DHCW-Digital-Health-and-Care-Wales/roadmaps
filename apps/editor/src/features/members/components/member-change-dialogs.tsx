@@ -25,7 +25,8 @@ import type { MemberProblem } from "../use-member-write"
 interface QuestionProps {
   title: ReactNode
   description: ReactNode
-  descriptionLayout?: "default" | "stack"
+  /** Render the description as a `<div>` when it holds block children (`<p>`, `<div>`). */
+  blockDescription?: boolean
   /** The destructive action's label. */
   confirm?: string
   busy?: boolean
@@ -42,7 +43,7 @@ interface QuestionProps {
 function Question({
   title,
   description,
-  descriptionLayout = "default",
+  blockDescription = false,
   confirm,
   busy = false,
   problem,
@@ -65,7 +66,9 @@ function Question({
       <AlertDialogContent initialFocus={cancelRef} finalFocus={finalFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle className="wrap-anywhere">{title}</AlertDialogTitle>
-          <AlertDialogDescription layout={descriptionLayout}>
+          <AlertDialogDescription
+            render={blockDescription ? <div /> : undefined}
+          >
             {description}
           </AlertDialogDescription>
         </AlertDialogHeader>
@@ -139,10 +142,10 @@ export function RemoveMemberQuestion({
           components={components}
         />
       }
-      descriptionLayout="stack"
+      blockDescription
       description={
         <>
-          <span>
+          <p>
             <Trans
               i18nKey={
                 self
@@ -151,9 +154,9 @@ export function RemoveMemberQuestion({
               }
               components={components}
             />
-          </span>
+          </p>
           {self && changed > 0 && (
-            <span>{t("members.remove.discards", { count: changed })}</span>
+            <p>{t("members.remove.discards", { count: changed })}</p>
           )}
         </>
       }

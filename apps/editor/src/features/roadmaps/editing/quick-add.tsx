@@ -268,7 +268,6 @@ export function QuickAdd({
                 <TooltipTrigger
                   render={
                     <InputGroupButton
-                      tone="muted"
                       aria-label={t("roadmaps.items.quickAdd.more")}
                       onClick={expand}
                     />

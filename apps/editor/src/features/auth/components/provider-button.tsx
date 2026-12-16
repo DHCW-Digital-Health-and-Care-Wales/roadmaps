@@ -24,7 +24,7 @@ export function ProviderButton({
 }: ProviderButtonProps) {
   return (
     <Button
-      wrap="balance"
+      wrap
       className="w-full text-center"
       disabled={disabled}
       focusableWhenDisabled

@@ -419,13 +419,22 @@ describe("Manage member's roadmaps (STY-169 S2)", () => {
     )
     expect(await checklistHeading(panel)).toHaveTextContent("(2 selected)")
 
-    await user.clear(panel.getByRole("searchbox"))
-    await user.type(panel.getByRole("searchbox"), "dental")
+    const filter = panel.getByRole("searchbox", { name: "Filter roadmaps" })
+    await user.clear(filter)
+    await user.type(filter, "dental")
     expect(panel.getByText("No roadmaps match “dental”")).toBeVisible()
     expect(panel.getByRole("status")).toHaveTextContent(
       "Showing 0 of 8 roadmaps",
     )
-    await user.click(panel.getByRole("button", { name: "Clear filter" }))
+    const emptyState = panel
+      .getByText("No roadmaps match “dental”")
+      .closest("[data-slot=empty]")
+    expect(emptyState).not.toBeNull()
+    await user.click(
+      within(emptyState as HTMLElement).getByRole("button", {
+        name: "Clear filter",
+      }),
+    )
     expect(panel.getByRole("checkbox", { name: "NHS Wales App" })).toBeChecked()
 
     await user.click(saveButton(panel))
@@ -434,6 +443,39 @@ describe("Manage member's roadmaps (STY-169 S2)", () => {
       many[6],
       APP,
     ])
+  })
+
+  it("clears the filter by either button or Escape, keeping the panel open", async () => {
+    const many = Array.from({ length: 7 }, (_, index) =>
+      roadmap(`s${String(index)}`, `Clinical service ${String(index + 1)}`),
+    )
+    const { user } = await renderMembers({ roadmaps: [APP, ...many] })
+    const panel = await openManage(user, "Nia Williams")
+    const filter = panel.getByRole("searchbox", { name: "Filter roadmaps" })
+
+    await user.type(filter, "service 7")
+    await user.click(panel.getByRole("button", { name: "Clear filter" }))
+    expect(filter).toHaveValue("")
+    expect(filter).toHaveFocus()
+
+    await user.type(filter, "dental")
+    await user.keyboard("{Escape}")
+    expect(filter).toHaveValue("")
+    expect(filter).toHaveFocus()
+    expect(screen.getByRole("dialog", { name: "Nia Williams" })).toBeVisible()
+
+    await user.type(filter, "dental")
+    const emptyState = panel
+      .getByText("No roadmaps match “dental”")
+      .closest("[data-slot=empty]")
+    expect(emptyState).not.toBeNull()
+    await user.click(
+      within(emptyState as HTMLElement).getByRole("button", {
+        name: "Clear filter",
+      }),
+    )
+    expect(filter).toHaveValue("")
+    expect(filter).toHaveFocus()
   })
 
   it("lists seven roadmaps whole, with no filter (D9)", async () => {

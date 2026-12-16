@@ -1,6 +1,7 @@
 // Deviates from upstream shadcn (ADR-010): imports cn from @/lib/utils. The look is
 // DHCW's label (src/components/forms/_label.scss at the pinned release): bold body text
-// above its field, with a `sm` size (`text-body-xs`) for nested sub-labels (CHO-108).
+// above its field, with a `sm` size (`text-body-xs`) for nested sub-labels inside
+// form sections (CHO-108, CHO-110).
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"

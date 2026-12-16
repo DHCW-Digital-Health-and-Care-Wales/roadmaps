@@ -70,22 +70,22 @@ export function UnassignLeadQuestion({
               components={components}
             />
           </AlertDialogTitle>
-          <AlertDialogDescription layout="stack">
-            <span>
+          <AlertDialogDescription render={<div />}>
+            <p>
               {t(
                 self
                   ? "roadmaps.assignedLeads.unassign.descriptionSelf"
                   : "roadmaps.assignedLeads.unassign.description",
               )}
-            </span>
+            </p>
             {discards && (
-              <span>
+              <p>
                 {t("roadmaps.assignedLeads.unassign.discards", {
                   count: pendingCount,
                 })}
-              </span>
+              </p>
             )}
-            <span className="wrap-anywhere">
+            <p className="wrap-anywhere">
               {others.length === 0
                 ? t("roadmaps.assignedLeads.unassign.lastLead")
                 : t("roadmaps.assignedLeads.unassign.remains", {
@@ -97,11 +97,11 @@ export function UnassignLeadQuestion({
                       { max: others.length },
                     ),
                   })}
-            </span>
+            </p>
             {!self && (
-              <span className="wrap-anywhere">
+              <p className="wrap-anywhere">
                 {t("roadmaps.assignedLeads.unassign.again", { name })}
-              </span>
+              </p>
             )}
           </AlertDialogDescription>
         </AlertDialogHeader>

@@ -413,7 +413,10 @@ for (const theme of THEMES) {
       checklist.getByText("No roadmaps match “Dental”"),
     ).toBeVisible()
     await expectNoAxeViolations(page, theme)
-    await checklist.getByRole("button", { name: "Clear filter" }).click()
+    await checklist
+      .locator("[data-slot=empty]")
+      .getByRole("button", { name: "Clear filter" })
+      .click()
 
     await checklist
       .getByRole("checkbox", { name: "National Data Resource" })

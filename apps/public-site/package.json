@@ -43,6 +43,7 @@
     "eslint-plugin-i18next": "catalog:",
     "globals": "catalog:",
     "jsdom": "catalog:",
+    "stylelint": "^18.2.0",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",

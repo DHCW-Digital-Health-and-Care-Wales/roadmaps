@@ -79,7 +79,7 @@ the landing page and an individual roadmap.
   in their current system until their owning surface moves.
 - **D9** (owner, 2026-12-16, [STY-099 D10](../_archive/EPC-029-public-site-dhcw-design-tokens/STY-099-the-public-site-takes-the-dhcw-design-tokens.md#decisions)):
   S3 extends existing Tailwind safeguards rather than introducing them here.
-- **D10** (owner, 2026-12-16, EPC-031 sizing): [STY-230](STY-230-public-baseline-and-checks.md)
+- **D10** (owner, 2026-12-16, EPC-031 sizing): [STY-230](../_archive/EPC-031-design-system-alignment/STY-230-public-baseline-and-checks.md#delivery)
   captures S1's baseline, runs both D4/D6 exercises and proves D5/D7 on
   fixtures. Cite that evidence and confirm its inputs and token parity here.
   S3 and D8 start with the frame. Move the family label once for both branches.

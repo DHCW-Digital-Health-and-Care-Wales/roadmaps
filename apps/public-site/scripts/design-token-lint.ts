@@ -36,6 +36,10 @@ export const designTokenRules: Linter.Config = {
       {
         restrict: [
           {
+            pattern: String.raw`(?:^|:)!|!$`,
+            message: "Important utilities can override the shared focus style.",
+          },
+          {
             pattern: String.raw`(?:^|[-:\[])focus(?:-visible|-within)?(?:/[\w-]+)?[:\]]|(?:^|:)!?(?:ring|inset-ring|outline)(?:-|!?$)`,
             message: "Focus is styled centrally in index.css.",
           },

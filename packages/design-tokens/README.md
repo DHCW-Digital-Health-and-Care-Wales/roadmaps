@@ -31,11 +31,14 @@ any DHCW exclusion whose seven-day wait has ended.
 1. Compare the exact pin with `npm view dhcw-design-system version` or the
    version proposed by Dependabot. In separate scratch
    directories run `npm pack --ignore-scripts dhcw-design-system@<version>`
-   and unpack each archive. Diff `tokens`, `foundations` and `components`
+   and unpack each archive. Diff `tokens`, `foundations`, `utilities` and `components`
    under `package/src`. Include added, renamed and removed values,
    previously missing component values, the experimental dark theme and
    patterns such as button geometry and alert spacing. Check for a standalone
-   token stylesheet before extending this adapter.
+   token stylesheet before extending this adapter. Compare the
+   [editor logo and icon](../../apps/editor/src/assets/dhcw/README.md) with
+   `package/dist/assets/` or, if absent, the matching GitHub tag's `preview/assets/`.
+   Review any replacement separately from the pin change.
 2. Start with [STY-199's comparison](../../docs/backlog/_archive/EPC-031-design-system-alignment/STY-199-agree-the-token-source.md#source-comparison)
    and the last adoption's exceptions. For each role follow references through
    `tokens.css`, `apps/editor/src/styles/globals.css` and
@@ -80,10 +83,11 @@ any DHCW exclusion whose seven-day wait has ended.
    `_warning-callout.scss`; equality of individual values cannot check these.
 5. A bump must not change the baseline. If a role moves, keep the new
    upstream value in generated CSS and explicitly override the affected
-   role in each app's theme with the last approved value, using a local
-   primitive in the editor. For a changed component copy, keep `--nhsw-*`
-   tracking the new source and point its editor role at a separate local
-   primitive for the approved value. Record this temporary deviation and
+   role in each app's theme with the last approved value. In the editor put
+   that value in an `--app-held-*` primitive on `:root`. For a changed
+   component copy, keep `--nhsw-*` tracking the new source and point the
+   editor role at the held value, e.g. `--sidebar-accent: var(--app-held-sidebar-accent)`.
+   Record this temporary deviation, remove it on adoption, and
    check aliases, both focus colours, and contrast again. Include the editor's
    local dark colours, monospace stack, compact type and spacing in the review.
 

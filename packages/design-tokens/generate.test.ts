@@ -130,6 +130,17 @@ it.each([
   }).toThrow(name)
 })
 
+it("keeps the approved role while a component copy follows a new pin", () => {
+  const local = `:root {
+    --nhsw-dashboard-nav-active: #123456;
+    --app-held-sidebar-accent: #0056b3;
+    --sidebar-accent: var(--app-held-sidebar-accent);
+  }`
+  expect(resolvedRoles("", local, "light")).toEqual({
+    "--sidebar-accent": "#0056b3",
+  })
+})
+
 it("does not let an unmodelled condition hide a changed base role", () => {
   const local = `
     :root { --block-gap: 9rem; }

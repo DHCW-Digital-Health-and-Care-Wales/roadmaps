@@ -366,7 +366,8 @@ The look follows the
 to the editor's Tailwind utilities. Component values missing from DHCW's JSON,
 such as the button radius, are checked against the same npm release. We keep
 the compact type scale, invitation font stack and our own dark theme, derived
-from DHCW's navies. We don't load DHCW's stylesheet or templates.
+from DHCW's navies. We don't load DHCW's stylesheet or templates. Tailwind's
+default colours, sizes, radii and shadows are removed; lint rejects off-theme styles.
 [Upgrading the pin](../../packages/design-tokens/README.md#review-monthly-and-on-each-upgrade)
 is separate from adopting visual changes ([ADR-022](../../docs/adr/ADR-022-share-dhcw-design-tokens.md)).
 

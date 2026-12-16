@@ -1,5 +1,9 @@
 import { parse } from "postcss"
 
+export function isLocalPrimitive(name: string): boolean {
+  return /^--(?:nhsw|app-dark|app-held)-/.test(name)
+}
+
 // The theme scopes in globals.css and index.css, not a general CSS cascade.
 export function resolvedRoles(shared: string, local: string, state: string) {
   const values = new Map<string, string>()
@@ -54,7 +58,7 @@ export function resolvedRoles(shared: string, local: string, state: string) {
 
   const roles: Record<string, string> = {}
   for (const name of values.keys()) {
-    if (!/^--(?:dhcw-source|nhsw|app-dark)-/.test(name)) {
+    if (!name.startsWith("--dhcw-source-") && !isLocalPrimitive(name)) {
       roles[name] = resolve(name, [])
     }
   }

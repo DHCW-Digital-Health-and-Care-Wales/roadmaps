@@ -110,6 +110,7 @@ export const s4BackDoors = [
   <div className="bg-(--nhsw-link-colour)" />, // ✗ primitive outside globals.css
   <div className="bg-(--dhcw-source-nhswales-link-colour)" />, // ✗ primitive outside globals.css
   <div className="bg-(--dhcw-nhswales-link-colour)" />, // ✗ primitive outside globals.css
+  <div className="bg-(--app-held-sidebar-accent)" />, // ✗ primitive outside globals.css
   <span style={{ "--x": "var(--app-dark-link)" } as React.CSSProperties} />, // ✗ primitive outside globals.css
 ]
 

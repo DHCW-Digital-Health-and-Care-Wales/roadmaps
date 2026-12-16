@@ -1,3 +1,4 @@
+import { isLocalPrimitive } from "@roadmaps/design-tokens/testing"
 import shared from "@roadmaps/design-tokens/tokens.css?raw"
 import { describe, expect, it } from "vitest"
 
@@ -14,9 +15,7 @@ const { declarations, properties } = readStylesheet(css)
 
 describe("token tiers (ADR-010)", () => {
   const primitiveBlocks = new Set(
-    declarations
-      .filter((d) => /^--(nhsw|app-dark)-/.test(d.name))
-      .map((d) => d.block),
+    declarations.filter((d) => isLocalPrimitive(d.name)).map((d) => d.block),
   )
 
   it("declares primitives only on :root, never per theme", () => {
@@ -25,7 +24,7 @@ describe("token tiers (ADR-010)", () => {
 
   it("holds colour literals only in primitives", () => {
     const literals = [
-      ...declarations.filter((d) => !/^--(nhsw|app-dark)-/.test(d.name)),
+      ...declarations.filter((d) => !isLocalPrimitive(d.name)),
       ...properties,
     ]
       .filter((d) => hasColourLiteral(d.value))
@@ -37,7 +36,7 @@ describe("token tiers (ADR-010)", () => {
     const semantic = declarations.filter(
       (d) =>
         (d.block === ":root" || d.block === ".dark") &&
-        !/^--(nhsw|app-dark)-/.test(d.name),
+        !isLocalPrimitive(d.name),
     )
     expect(semantic.length).toBeGreaterThan(40)
     const literal = semantic

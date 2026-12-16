@@ -1,3 +1,4 @@
+import { isLocalPrimitive } from "@roadmaps/design-tokens/testing"
 import { describe, expect, it } from "vitest"
 
 import { readStylesheet } from "./testing/stylesheet"
@@ -32,7 +33,7 @@ describe("stylesheet discipline (ADR-010)", () => {
     const semantic = new Set(
       declarations
         .filter((d) => d.block === ":root" || d.block === ".dark")
-        .filter((d) => !/^--(nhsw|app-dark)-/.test(d.name))
+        .filter((d) => !isLocalPrimitive(d.name))
         .map((d) => d.name),
     )
     const colours = declarations.filter(

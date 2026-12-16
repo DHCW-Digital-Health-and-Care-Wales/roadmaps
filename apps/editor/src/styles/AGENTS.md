@@ -1,15 +1,20 @@
 # apps/editor/src/styles — design tokens
 
-- Map `--dhcw-*` roles by purpose, not matching value, in
-  `apps/editor/src/styles/globals.css` (ADR-022). Components use only the editor's
-  semantic utilities (ADR-010).
-- For a component value absent from DHCW's JSON, copy it as `--nhsw-*` under
-  `@source` with its path in the npm release. Give the Sass variable or the block
-  and property as a trailing comment, as `packages/design-tokens/editor-components.test.ts`
-  reads both references.
-- Give a new semantic token, a tint or hover included, a `var()` of a shared role
-  or local primitive in `:root` and, where it differs, `.dark`. Add its text (4.5:1)
-  or control and focus (3:1) pairs to `apps/editor/src/styles/contrast.test.ts`.
+`apps/editor/src/styles/globals.css` holds the editor's theme over the shared DHCW
+tokens (ADR-010, ADR-022). `apps/editor/src/styles/tokens.test.ts` and
+`apps/editor/src/styles/contrast.test.ts` check its tiers and contrast.
+
+- Use a `--dhcw-*` role or a `--nhsw-*`, `--app-dark-*` or `--app-held-*` primitive only inside
+  `apps/editor/src/styles/globals.css`; everything else uses semantic tokens and the
+  utilities the theme generates from them.
+- Copy a new `--nhsw-*` component value absent from JSON from the pinned release
+  (`packages/design-tokens/node_modules/dhcw-design-system`) into the `@source` group of its file,
+  with its reference as the trailing comment: the Sass variable
+  (`$nhsw-dashboard-nav-active`) or the block and property
+  (`@mixin nhsw-button-base border-radius`). The drift test reads the value from there.
+- Give a new semantic token, a tint or hover included (lint rejects opacity modifiers), a
+  `var()` of a shared role or primitive, in `:root` and, where it differs, `.dark`, and add its text
+  (4.5:1) or control and focus (3:1) pairs to `apps/editor/src/styles/contrast.test.ts`.
   Add an `--app-dark-*` primitive only when no DHCW colour passes on navy.
 - Add any new type, shadow or focus name to `apps/editor/src/lib/utils.ts`, so `cn`
   merges it as a size rather than a colour. Never name a shadow after a colour token:

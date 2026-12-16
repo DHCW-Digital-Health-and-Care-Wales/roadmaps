@@ -298,7 +298,7 @@ and this story settle)
   `AuthNotice`, `useLeadWrite` Admin self-unassign, `AssignedLeadsPanel`, `Members`)
   (`STY-198`).
 - Decoupling Save from Publish and adding optional save notes (`STY-187`).
-- Snapshot list, read-only snapshot viewing and choosing a snapshot to publish (`STY-188`).
+- Snapshot browsing (`STY-188`) and choosing a snapshot to publish (`STY-218`).
 - Roadmap list and sidebar cues for server scratch and shared drafts (`STY-189`).
 - 23-day scratch expiry warning banner (`STY-194`, `Placeholder`).
 - Cross-roadmap "Save all" (`STY-195`, `Placeholder`).

@@ -43,7 +43,7 @@ editor `api-error.ts` (`roadmap.publication_conflict`) and `ApiRoadmapRepository
 `apps/editor/src/infrastructure/`, and real-PostgreSQL integration, concurrency,
 idempotency, public-read verification and authorisation tests (`CALL_SPECS` with
 `SAME_ORIGIN_JSON_HEADERS`). Zero DB migration. No new editor dialogs or snapshot picker
-UI (`STY-187`, `STY-188`).
+UI (`STY-187`, `STY-188`, `STY-218`).
 
 ## Acceptance criteria
 
@@ -206,7 +206,7 @@ snapshot_id)` and `uq_publications_tenant_id_roadmap_id_active` on `ended_at IS 
     and `'save-and-publish'`, never standalone `POST …/publish`).
   - `apps/api/src/roadmaps_api/routes/roadmaps.py:149`: keep `republishIfPublished`
     supported on `POST …/save` until `STY-187` stops sending `true` from the editor (and
-    remove it in `CHO-111` in a release after `STY-187` deploys; ahead of `STY-188`'s
+    remove it in `CHO-111` in a release after `STY-187` deploys; ahead of `STY-218`'s
     earlier-snapshot rollback picker, `STY-217` S1's secondary "Save and publish" — split
     from `STY-187` S3 — explicitly confirms publishing the merged shared draft).
   - `apps/editor/src/app/composition.ts:97-103` memoises one `ApiRoadmapRepository` per
@@ -220,6 +220,6 @@ snapshot_id)` and `uq_publications_tenant_id_roadmap_id_active` on `ended_at IS 
 ## Out of scope
 
 - Editor Save-to-shared-draft UI with optional note (`STY-187`).
-- Editor snapshot picker and publication rollback UI (`STY-188`).
+- Editor snapshot browsing (`STY-188`) and publication rollback UI (`STY-218`).
 - Restoring an earlier snapshot into the shared draft (`STY-190`, `Placeholder`).
 - Discarding the shared draft back to the published version (`STY-193`, `Placeholder`).

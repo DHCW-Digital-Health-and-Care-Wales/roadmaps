@@ -28,7 +28,7 @@ scratch-expiry scheduled job. Editor screens that consume these endpoints live i
   [STY-190](STY-190-restore-shared-draft-to-a-previous-snapshot.md) (`POST …/restore`),
   [STY-193](STY-193-discard-shared-draft-back-to-published-version.md) (`POST …/discard`)
   and [STY-194](STY-194-scratch-expiry-scheduled-job-and-editor-warning.md) (30-day
-  scratch expiry job) wait on core drafting and snapshot publishing (`STY-183`–`STY-188`).
+  scratch expiry job) wait on core drafting and snapshot publishing (through `STY-218`).
 - Story split and order for remaining unrecorded `EPC-026` scope (scratch deletion on
   roadmap retirement, category/organisation writes and list retire/reinstate, roadmap
   retire/reinstate `STY-048`, and audited redaction), plus grilling
@@ -129,12 +129,13 @@ _Post-parity `EPC-026` drafting and snapshot stories opened (2026-12-12):_
   `ApiRoadmapRepository`), top-level private `newTags` at `SCRATCH_SCHEMA_VERSION = 1`
   (refused on Save via existing `409 roadmap.choice_not_listed`), and caller `hasScratch`
   on `RoadmapResponse` via `RoadmapScratchesRepository` under owner-only forced RLS.
-- **`STY-184` (publication status & snapshot reads; `Proposed`, 2026-12-13, D2–D8)**:
+- **`STY-184` (publication status & snapshot reads; `Proposed`, D2–D10)**:
   replaces flat `published` on `RoadmapResponse` with paired `latestSnapshot`
   (`{ id, revision }`), `publication` (`{ snapshotId, revision, publishedAt } | null`) and
   `hasUnpublishedChanges` (`false` when unpublished; `published` derived in
   `ApiRoadmapRepository`), adds keyset-paginated `GET …/snapshots` (`limit`,
-  `beforeRevision`, `nextBeforeRevision`, structured `author: { kind, displayName }` via
+  `beforeRevision`, `nextBeforeRevision`, `publishedOnly` for distinct snapshots by
+  last publication, nullable `lastPublishedAt`, structured `author: { kind, displayName }` via
   `LEFT OUTER JOIN people`, retired-roadmap check before lookup) and live-list
   `GET …/snapshots/{snapshotId}` (shared v2 parser and list-entries-by-ID repository,
   nested `roadmap` + ordered `items` with resolved `tags` and `organisations`,

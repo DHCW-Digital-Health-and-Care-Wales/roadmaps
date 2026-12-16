@@ -1,11 +1,11 @@
 # STY-190: Restore or revert the working shared draft to a previous snapshot
 
 - **Status**: Placeholder — follow-on version-management work after core drafting and
-  snapshot publishing (`STY-183`–`STY-188`; owner, 2026-12-12)
+  snapshot publishing (through `STY-218`; owner, 2026-12-12)
 - **Type**: Feature
 - **Area**: API + Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: STY-184 (hard), STY-185 (hard), STY-188 (preferred order)
+- **Depends on**: STY-184 (hard), STY-185 (hard), STY-218 (preferred order)
 - **Binding ADRs**: ADR-008, ADR-010, ADR-015 §History, §STY-147 amendments; ADR-017;
   ADR-019 §What members and assigned leads may do
 - **Suggested model**: Opus — cross-version snapshot upgrade, retired list-entry
@@ -23,11 +23,11 @@ publishing, and surfacing the restore flow cleanly in the editor's snapshot view
 
 During the initial API-mode drafting and publishing rollout (`STY-183`–`STY-189`; owner,
 2026-12-12, R1 #1a & #7a), leads can already revert what the public site shows by
-choosing an earlier snapshot on `POST …/publish` (`STY-185`, `STY-188`) without touching
+choosing an earlier snapshot on `POST …/publish` (`STY-185`, `STY-218`) without touching
 the shared draft. Restoring a past snapshot _into_ the working shared draft adds schema
 upgrade paths, retired list-entry handling and `ADR-015` _STY-147 amendments_ item-ID
 remapping. Promote to `Needs grilling` (and split into `EPC-026` API and `EPC-027` Editor
-stories with UX prototyping) once `STY-183`–`STY-188` have landed.
+stories with UX prototyping) once `STY-218` has landed.
 
 ## Rough shape of the work
 
@@ -52,3 +52,5 @@ _Not acceptance criteria._
   record reverting/restoring the working shared draft to a previous snapshot as a
   persistent `Placeholder` outside the initial MVP drafting and publishing rollout, to be
   split into API and Editor stories when promoted.
+- **D2** (owner, 2026-12-16, `STY-188` R1 #1a): the preferred predecessor for
+  publication rollback moves to `STY-218`; `STY-188` now delivers reading only.

@@ -1,7 +1,6 @@
 # STY-184: Roadmap publication status, snapshot list and single-snapshot read API
 
-- **Status**: Proposed — grilled with owner and Claude Opus 5.5 (2026-12-13, R1–R2);
-  ready to deliver
+- **Status**: Proposed — includes the published versions filter agreed during STY-188 grilling (2026-12-16).
 - **Type**: Feature
 - **Area**: API + Infrastructure
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
@@ -17,9 +16,8 @@
 
 Exposes each roadmap's draft-versus-published status and stored immutable snapshots through
 read-only API endpoints so Product Leads, Tenant Admins and Viewers can tell at a glance
-whether a roadmap's shared draft matches its published version, browse the roadmap's
-snapshots (with revision, author, timestamp, optional save note and published/latest
-markers), and inspect any single snapshot read-only — including the currently published
+whether a roadmap's shared draft matches its published version, browse all snapshots
+or just those ever published, and inspect any snapshot read-only — including the current
 version or an earlier snapshot before choosing to publish it.
 
 ## Scope
@@ -90,6 +88,18 @@ and tenants
 **Then** every active member of the tenant reads current roadmaps' snapshots (`tenant_member`
 policy, `ADR-019` Option 1), non-members and ended members receive `404`, anonymous callers
 receive `401`, and `packages/api-types` plus `ApiRoadmapRepository` stay aligned and green
+
+### S5: Page distinct published versions by last publication (STY-188 R1 #13a, R2 #15a–#17a)
+
+**Given** more than ten published snapshots interspersed with never-published saves,
+including November's version published again after December's
+**When** a member requests `GET …/snapshots?publishedOnly=true&limit=10` and follows the cursor
+**Then** the first page contains ten distinct versions, November before December, and
+subsequent pages continue in last-publication order without duplicates or interim saves
+**And** unpublishing clears the active marker but removes no version from this history;
+a roadmap never published returns an empty page with a null cursor
+**And** both lists and the single read agree on each snapshot's last publication time
+and current markers, with the same visibility rules as S2–S4.
 
 ## Decisions
 
@@ -173,6 +183,16 @@ receive `401`, and `packages/api-types` plus `ApiRoadmapRepository` stay aligned
   future `retired` flag belongs on snapshot-specific types). `'publish'`/`'unpublish'`
   change-set notes (`STY-185` D4) store no snapshot, and both those notes and soft-ended
   `publications` history belong to `STY-192`.
+- **D9** (owner, 2026-12-16, `STY-188` R1 #13a, R2 #15a–#17a): refine S2–S3 and
+  D4/D8, add S5. `publishedOnly` defaults to false (save revision order). True includes
+  active and ended publications, once per snapshot, most recently published first.
+  Add required nullable `lastPublishedAt` to shared metadata (null if never published).
+  `isPublished` still means active. Publication periods and notes remain in `STY-192`.
+- **D10** (agent, 2026-12-16): keep D4's cursor fields. In published-only mode select
+  each snapshot's latest publication by its **publish change set's** roadmap revision,
+  then apply `beforeRevision` and `limit + 1` to those revisions. Return the last emitted
+  publish revision as `nextBeforeRevision` only if more exist. Filtering before grouping
+  would let a republished snapshot recur. Keep the snapshot's own `revision` unchanged.
 
 ## Starting point
 
@@ -212,7 +232,7 @@ receive `401`, and `packages/api-types` plus `ApiRoadmapRepository` stay aligned
 ## Out of scope
 
 - Pinning a chosen snapshot via `POST …/publish { snapshotId }` (`STY-185`).
-- Editor snapshot list, read-only snapshot view and publication picker (`STY-188`).
+- Editor history and read-only views (`STY-188`), publication controls (`STY-218`).
 - Side-by-side snapshot comparison and `change_summaries` history API/UI (`STY-192`,
   `Placeholder`).
 - Restoring a previous snapshot forward into the shared draft (`STY-190`, `Placeholder`).

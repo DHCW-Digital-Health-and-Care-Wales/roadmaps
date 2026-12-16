@@ -52,3 +52,7 @@ _Not acceptance criteria._
   `publications` history (which snapshots were live from when to when) and any
   `'publish'`/`'unpublish'` change-set notes (`STY-185` D4; those change sets store no
   snapshot) belong here rather than in `STY-184`'s `GET …/snapshots`.
+- **D3** (owner, 2026-12-16, `STY-188` R1 #10a, #13a, R2 #15a–#17a): D2 retains
+  each publication period and its notes, including the editor inputs deferred from
+  `STY-218`. The distinct published versions filter and each snapshot's last
+  publication time move into `STY-184` and `STY-188`.

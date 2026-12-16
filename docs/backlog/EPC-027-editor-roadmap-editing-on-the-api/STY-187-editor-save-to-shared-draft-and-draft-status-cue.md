@@ -42,7 +42,7 @@ conflict review, `ItemDialog`/`RemovalDialog` D5 copy, English and Welsh copy (`
 `cy.ts`), `docs/GLOSSARY.md` updates, and unit, component plus full-stack E2E tests.
 Google Sheets mode stays unchanged. Secondary atomic `Save and publish` (`2A2`/`2B1`) and
 the `3A` header draft status cue live in `STY-217`; snapshot list, read-only snapshot
-viewing and choosing any snapshot to publish live in `STY-188`.
+viewing and choosing any snapshot to publish live in `STY-188` and `STY-218`.
 
 ## Acceptance criteria
 
@@ -275,6 +275,13 @@ scratch.version_conflict` closes the Save dialog and enters `STY-186`'s `1A3` st
   shared draft on an already-published roadmap waits for `STY-188`'s `"Publish latest"`
   (the Pass 1 → Pass 2 cut settled in D3/D4; `STY-217` adds the `3A` cue and direct
   `Save and publish` shortcuts ahead of `STY-188`).
+- **D13** (owner, 2026-12-16, `STY-188` R1 #1a, #4a, #8a): refine D3, D8–D10 and D12.
+  `STY-188` adds **View published version** and **Snapshots**; **Publish latest**
+  waits for `STY-218`, extending D12's interim period. A visit
+  to the same roadmap's snapshot clears **Publish now…** but keeps the note and date.
+  Direct confirmation for first publication lasts through `STY-188`; `STY-218` routes
+  both entry points through review. Superseding D8's cutoff, **Unpublish roadmap**
+  stays in **More** on the draft.
 
 ## Starting point
 
@@ -313,7 +320,7 @@ scratch.version_conflict` closes the Save dialog and enters `STY-186`'s `1A3` st
 - Removing unused `republishIfPublished` / `PublishMode.IF_PUBLISHED` from `apps/api/`
   (`CHO-111`).
 - Snapshot list, read-only single-snapshot view and choosing any snapshot to publish or
-  revert publication (`STY-188`).
+  revert publication (`STY-188`, `STY-218`).
 - Roadmap list (`RoadmapCard`) and sidebar (`RoadmapNavigation`) draft and scratch cues
   (`STY-189`).
 - Discarding the shared draft back to the published version (`STY-193`, `Placeholder`).

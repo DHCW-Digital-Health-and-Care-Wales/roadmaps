@@ -1,11 +1,11 @@
 # STY-193: Discard shared draft back to the published version
 
 - **Status**: Placeholder — follow-on shared-draft reset capability after MVP drafting and
-  publishing (`STY-183`–`STY-188`; owner, 2026-12-12)
+  publishing (through `STY-218`; owner, 2026-12-12)
 - **Type**: Feature
 - **Area**: API + Infrastructure + Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: STY-184 (hard), STY-187 (preferred order), STY-188 (preferred order)
+- **Depends on**: STY-184 (hard), STY-187 (preferred order), STY-218 (preferred order)
 - **Binding ADRs**: ADR-008, ADR-010, ADR-015 §Editing, §History, §STY-147 amendments;
   ADR-017; ADR-019 §What members and assigned leads may do
 - **Suggested model**: Opus — new `'discard'` roadmap change-set kind in PostgreSQL,
@@ -27,7 +27,7 @@ was explicitly deferred (owner, 2026-12-12, R1 #7a & R2 #5a) because it requires
 migration widening roadmap change-set routines to `'discard'`, item-ID remapping rules if
 re-materialising removed items (`ADR-015` _STY-147 amendments_) and co-lead impact UX.
 Promote to `Needs grilling` (splitting into `EPC-026` API and `EPC-027` Editor stories)
-once `STY-187` and `STY-188` have landed.
+once `STY-187` and `STY-218` have landed.
 
 ## Rough shape of the work
 
@@ -54,3 +54,5 @@ _Not acceptance criteria._
 - **D1** (owner, 2026-12-12, drafting and publishing planning R1 #7a & R2 #5a): record
   discarding the shared draft back to the published version (`POST …/discard`) as a
   persistent `Placeholder` outside the initial MVP rollout.
+- **D2** (owner, 2026-12-16, `STY-188` R1 #1a): keep publication selection ahead
+  of discard by following `STY-218` after the split.

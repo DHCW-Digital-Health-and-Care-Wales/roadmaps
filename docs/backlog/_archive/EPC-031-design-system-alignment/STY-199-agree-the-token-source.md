@@ -74,6 +74,9 @@ evidence and the approval needed to retain each exception.
   is the first adoption round. For each review with actionable differences,
   one separate PR covers both apps with before/after comparisons and adopts
   or explicitly justifies retaining every deviation for owner approval.
+- **D8** (agent, 2026-12-16, review): keep the old editor pin until STY-201.
+  Its drift test requires copied values to equal that tag, so accepting a
+  changed stack in a grouped upgrade would defeat D5–D6 before the switch.
 
 ## Delivery
 

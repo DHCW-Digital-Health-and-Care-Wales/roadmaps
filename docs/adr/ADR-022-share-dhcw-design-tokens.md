@@ -1,6 +1,6 @@
 # ADR-022: Share DHCW design tokens at build time and review visual changes separately
 
-- Status: Accepted (owner, STY-199 D2–D7, STY-099 D9); supersedes ADR-010's
+- Status: Accepted (owner, STY-199 D2–D7, STY-099 D9 and D11–D12); supersedes ADR-010's
   manual source, tier locations, upgrade rule and dark-mode premise only.
   Its editor theme safeguards, visual rules and amendments stand.
 - Date: 2026-12-16
@@ -60,7 +60,8 @@ material, not a supported substitute.
    each app's approved baseline. Reject broken references or unexpected changes.
    If upstream moves, track its new value and preserve the approved rendering
    as an explicit temporary exception, still under contrast checks. A pin
-   change cannot approve a new baseline.
+   change cannot approve a new baseline. STY-200 D3 and STY-201 D3 describe
+   the checks for generated roles and component copies respectively.
 3. **Adopt separately.** For each review with actionable differences, open
    one separate PR covering both apps. Show old and proposed values, affected
    uses and paired before/after screenshots on the same data in English and
@@ -73,8 +74,13 @@ material, not a supported substitute.
 ## Consequences
 
 STY-200 supplies generation, drift checks and the upgrade procedure. Until
-STY-201 switches the editor without changing its appearance, keep checking
-the existing port. STY-099 is the first adoption round against 1.8.0: the
+STY-201 switches the editor without changing its appearance, keep the GitHub
+pin and its Sass checks in place. Review proposed updates but leave that bump
+out of grouped dependency PRs rather than updating copied values to pass the
+drift test. This takes precedence over the old upgrade steps in
+`apps/editor/src/styles/AGENTS.md`, which STY-201 replaces.
+
+STY-099 is the first adoption round against 1.8.0: the
 owner tries and chooses density and focus treatments **before** full adoption,
 then reviews the cross-app PR. Neither step shares a React shell.
 

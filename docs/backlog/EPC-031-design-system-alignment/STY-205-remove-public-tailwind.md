@@ -5,7 +5,7 @@
 - **Area**: Infrastructure + Features/UI
 - **Epic**: [EPC-031-design-system-alignment](README.md)
 - **Depends on**: STY-203, STY-204 (hard)
-- **Binding ADRs**: ADR-008, ADR-010, ADR-016
+- **Binding ADRs**: ADR-008, ADR-010, ADR-016, ADR-022
 - **Suggested model**: Opus — filtered builds, prerender and the cascade change together
 
 ## Summary

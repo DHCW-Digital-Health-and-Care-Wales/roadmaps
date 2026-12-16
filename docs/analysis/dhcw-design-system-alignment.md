@@ -154,3 +154,6 @@ These are the recommendations as presented to the owner, which decision 7 approv
 
 Decided in [ADR-010](../adr/ADR-010-align-the-ui-with-the-dhcw-design-system.md) and
 planned as [EPC-003](../backlog/_archive/EPC-003-dhcw-design-alignment/README.md).
+Since DHCW began publishing tokens on npm,
+[ADR-022](../adr/ADR-022-share-dhcw-design-tokens.md) has replaced the manual
+source and upgrade process, not the editor's visual rules.

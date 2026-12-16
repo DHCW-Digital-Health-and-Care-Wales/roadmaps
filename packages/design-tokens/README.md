@@ -2,7 +2,8 @@
 
 `@roadmaps/design-tokens/tokens.css` exports only `:root` custom properties.
 Both apps resolve it from Vite without loading it yet. In STY-201 (editor)
-and STY-099 (public site), replace the corresponding Vite preflight with
+and STY-099 (public site), remove the `accessSync` check in that app's
+`vite.config.ts` and add
 `@import "@roadmaps/design-tokens/tokens.css";` before local theme rules.
 Use `--dhcw-<upstream name>` in theme mappings, not `--dhcw-source-*` in
 components. For example, `--dhcw-nhsw-colour-input-border` follows
@@ -17,6 +18,11 @@ use it without installing this package's tools. For the editor use
 `pnpm install --frozen-lockfile --filter '@roadmaps/editor...'` as in Docker:
 the ellipsis includes `@roadmaps/api-types`' `zod` dependency. `pnpm build`
 regenerates in memory and rejects stale CSS; neither app has to build first.
+
+When deliberately adding or changing an app-local role, update just its
+entries in `approved.json` in the same PR and run `pnpm design-tokens:check`.
+Overriding a DHCW role needs a reason and owner approval (ADR-022).
+Do not change the baseline in a pin upgrade.
 
 ## Review monthly and on each upgrade
 
@@ -46,7 +52,10 @@ regenerates in memory and rejects stale CSS; neither app has to build first.
    pnpm editor:test src/styles
    ```
 
-   Use a concrete version, not a range. Keep the editor's separate GitHub
+   Use a concrete version, not a range. Wait seven days after publication:
+   the owner's exception for 1.8.0 does not authorise another exclusion.
+   Dependabot proposes DHCW updates separately so regeneration does not
+   hold up other packages. Keep the editor's separate GitHub
    pin and Sass checks unchanged until STY-201, even in grouped updates.
    Resolve missing names, collisions, unsupported shapes or broken aliases
    against the release; never patch the generated file or substitute defaults.

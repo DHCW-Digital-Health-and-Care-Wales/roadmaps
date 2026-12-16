@@ -130,6 +130,18 @@ it.each([
   }).toThrow(name)
 })
 
+it("does not let an unmodelled condition hide a changed base role", () => {
+  const local = `
+    :root { --block-gap: 9rem; }
+    @media (min-width: 40rem) {
+      @layer base { :root { --block-gap: 2.5rem; } }
+    }
+  `
+  expect(() => resolvedRoles("", local, "light")).toThrow(
+    /Unrecognised.*@media.*--block-gap/,
+  )
+})
+
 const approved = createRequire(import.meta.url)("./approved.json") as {
   shared: Record<string, string>
   editor: Record<string, string>
@@ -159,8 +171,9 @@ it.each([
       ...approved[app],
       ...(theme === "light" ? {} : approved[theme]),
     }
-    expect(resolvedRoles(css, local, theme), `${app} ${theme}`).toEqual(
-      expected,
-    )
+    expect(
+      resolvedRoles(css, local, theme),
+      `${app} ${theme}: update packages/design-tokens/approved.json with intentional theme changes, never with a pin bump (ADR-022).`,
+    ).toEqual(expected)
   },
 )

@@ -1,7 +1,6 @@
 import { defineConfig } from "vitest/config"
 
-// The root package's own tests: the repository's checks, which scan the whole tree, and
-// the worktree script's. Each app under apps/ runs its own.
+// Repository checks, worktree scripts and shared design tokens. Each app runs its own tests.
 export default defineConfig({
   test: {
     include: [

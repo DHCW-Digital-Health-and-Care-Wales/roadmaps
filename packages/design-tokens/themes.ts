@@ -15,16 +15,26 @@ export function resolvedRoles(shared: string, local: string, state: string) {
         } else if (!["html", ":root"].includes(parent.selector)) {
           throw declaration.error(`Unrecognised theme selector for ${prop}`)
         }
-        if (
-          parent.parent?.type === "atrule" &&
-          parent.parent.name === "variant"
-        ) {
-          if (parent.parent.params !== "sm")
-            throw declaration.error(`Unrecognised variant for ${prop}`)
-          if (state !== "sm") return
-        }
       } else if (parent?.type !== "atrule" || parent.name !== "theme") {
         throw declaration.error(`Unrecognised theme scope for ${prop}`)
+      }
+      for (
+        let scope = parent.parent;
+        scope && scope.type !== "root";
+        scope = scope.parent
+      ) {
+        if (scope.type === "atrule" && scope.name === "layer") continue
+        if (
+          scope.type === "atrule" &&
+          scope.name === "variant" &&
+          scope.params === "sm"
+        ) {
+          if (state !== "sm") return
+          continue
+        }
+        const condition =
+          scope.type === "atrule" ? `@${scope.name}` : scope.type
+        throw declaration.error(`Unrecognised ${condition} around ${prop}`)
       }
       values.set(prop, value.replace(/\s+/g, " ").trim())
     })

@@ -75,6 +75,10 @@ the editor. STY-206 decides the editor migration separately.
 
 ### Styles during migration
 
+The first maintainer working on the tokens after 2026-12-18 23:11:44 UTC
+removes the now redundant `dhcw-design-system@1.8.0` exclusion from
+`pnpm-workspace.yaml` and this reminder (STY-200 D4).
+
 If DHCW publishes a compatible standalone token stylesheet, assess it before
 maintaining a local generator. Apply [ADR-022's review process](../../adr/ADR-022-share-dhcw-design-tokens.md#review-and-adoption)
 monthly and on each upgrade, separately from adopting visible changes.

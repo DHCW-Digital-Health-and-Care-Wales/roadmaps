@@ -53,6 +53,7 @@ describe("classify-changes.sh", () => {
         "apps/public-site/README.md",
         "apps/typescript-react-conventions.md",
         "fixtures/sheets/README.md",
+        "packages/design-tokens/README.md",
       ],
     ],
     [
@@ -154,6 +155,9 @@ describe("classify-changes.sh", () => {
 
   it.each([
     ["the lockfile", ["pnpm-lock.yaml"]],
+    ["the shared stylesheet", ["packages/design-tokens/tokens.css"]],
+    ["the token generator", ["packages/design-tokens/generate.ts"]],
+    ["the token manifest", ["packages/design-tokens/package.json"]],
     ["any other package", ["packages/other/src/index.ts"]],
     ["a package whose name starts as api-types", ["packages/api-types-x/a.ts"]],
     [
@@ -203,17 +207,9 @@ describe("classify-changes.sh", () => {
     )
   })
 
-  it.each([
-    "fixtures/sheets/ProductA.csv",
-    "packages/design-tokens/tokens.css",
-    "packages/design-tokens/generate.ts",
-  ])("runs both front ends and their integration jobs for %s", (path) => {
-    expect(classify(path)).toBe(outputs(true, true, false, true))
-  })
-
-  it("also scans the images for a change to the design tokens manifest", () => {
-    expect(classify("packages/design-tokens/package.json")).toBe(
-      outputs(true, true, false, true, true),
+  it("runs the editor's and the public site's jobs and the full-stack E2E for the example sheets", () => {
+    expect(classify("fixtures/sheets/ProductA.csv")).toBe(
+      outputs(true, true, false, true),
     )
   })
 

@@ -16,9 +16,8 @@ to load and maintain the site before converting the roadmap pages.
 
 ## Scope
 
-Introduce the public site's design checks in S3 for both CSS Modules and
-remaining utilities. Reuse any coverage delivered by STY-099; its placeholder
-does not guarantee that the editor's lint rules already apply here.
+Extend STY-099's public palette and focus checks to CSS Modules in S3.
+Keep the checks on remaining utilities and the resolved-colour contrast tests.
 
 Move the shared filter disclosure with the frame, not separately in discovery
 and reading. Document D8 in the public site's README alongside the first
@@ -78,3 +77,5 @@ the landing page and an individual roadmap.
 - **D8** (owner, 2026-12-16, round 3 Q8a): during migration, use CSS Modules
   for new standalone public components. Keep changes to existing components
   in their current system until their owning surface moves.
+- **D9** (owner, 2026-12-16, [STY-099 D10](../EPC-029-public-site-dhcw-design-tokens/STY-099-the-public-site-takes-the-dhcw-design-tokens.md#decisions)):
+  S3 extends existing Tailwind safeguards rather than introducing them here.

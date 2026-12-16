@@ -1,7 +1,6 @@
 # STY-099: The public site takes the DHCW design tokens
 
-- **Status**: Placeholder — recorded in the owner's STY-095 grilling (2026-11-23, D1);
-  promoted once design input settles what the public sees
+- **Status**: Proposed — after STY-201, pause for owner approval of the prototypes before full adoption
 - **Type**: Refactor + Feature
 - **Area**: Features/UI
 - **Epic**: [EPC-029-public-site-dhcw-design-tokens](README.md)
@@ -11,33 +10,51 @@
 
 ## Summary
 
-The public site draws its colours from one flat Tailwind theme of its own; the editor
-draws them from the DHCW design system's primitives through semantic tokens, checked by
-lint. Some values agree, others do not: the site's focus ring is yellow `#f8ca4d` with
-navy, the editor's `#ffeb3b`. This story brings the site onto the shared DHCW roles,
-including the editor's focus yellow. The same adoption PR reviews every deviation
-in both apps against DHCW 1.8.0.
+Public readers get DHCW colours, type and spacing, including the same focus
+yellow as staff. Both apps keep Tailwind and their own headers, footers and
+language controls. The owner first tries the alternatives for reading, editing
+and keyboard focus, then reviews the finished changes and every exception
+across both apps in one adoption PR. The approved site is the baseline for
+STY-202, not a decision to migrate the editor.
 
-## Why this is a placeholder
+## Acceptance criteria
 
-The change is visible to the public, so its acceptance criteria wait for design input:
-which deviations to retain, how the public focus indicator pairs the agreed
-yellow with a contrasting dark part, and whether to share shell components.
-Show the owner prototypes and before/after screenshots.
+### S1: Compare the alternatives before adoption (owner, Q1–Q3, Q6, Q8–Q10, Q12–Q14, Q17)
 
-## Rough shape of the work
+**Given** STY-201's unchanged editor and the generated DHCW 1.8.0 roles
+**When** the owner tries interactive English and Welsh prototypes on desktop and phone
+**Then** they can compare public reading density, keyboard focus and a busy
+editor form against the current screens using the same data and paired screenshots
+**And** full adoption waits for their explicit choices on the alternatives in D6–D8.
 
-_Not acceptance criteria._
+### S2: Readers can navigate and read in either language (owner, Q4, Q6–Q7, Q9)
 
-- The site's theme rebuilt on the design system's primitives and semantic tokens, with
-  the editor's token lint, within the site's Lighthouse budgets.
-- Adopt DHCW focus yellow on public cards and other keyboard targets. Compare
-  the treatment on light surfaces and the navy header.
-- **Open question**: whether the header, footer and language toggle become shared
-  components. The editor's are shadcn and Base UI; the site's are plain React that work
-  without JavaScript after prerender, within a 100 KB script budget. Sharing them needs
-  these tokens first and a UI package, and the no-JavaScript and budget constraints may
-  rule it out.
+**Given** the approved public treatments on the shared roles
+**When** readers follow prerendered links without JavaScript or use enhanced
+controls with it, including on short screens and with long Welsh names
+**Then** language links and navigation still work, text reflows at 320 CSS px
+and 400% zoom, and keyboard focus stays visible clear of the header
+**And** the chosen indicator combines `#ffeb3b` with a contrasting dark part
+on light surfaces and in the header, including whole-card focus for linked cards.
+
+### S3: Catch public design regressions on Tailwind (owner, Q5, Q16)
+
+**Given** the public theme and approved focus treatments
+**When** a change bypasses the semantic palette, overrides focus locally or
+breaks contrast
+**Then** automated checks reject it, testing resolved colours for text (4.5:1),
+required control boundaries and focus (3:1), including changed fills and the header
+**And** keyboard and axe checks complement the colour calculations.
+
+### S4: Approve the baseline for both apps (owner, Q7–Q8, Q10–Q11, Q15, Q17)
+
+**Given** the prototype decisions and every difference from DHCW 1.8.0
+**When** the owner reviews the single adoption PR
+**Then** it shows affected uses, before/after values and paired screenshots
+for both apps, with adoption or a reason to retain each deviation
+**And** it meets [EPC-031's evidence requirements](../EPC-031-design-system-alignment/README.md#evidence-for-each-surface),
+including both editor themes and unchanged public Lighthouse budgets
+**And** merge waits for the owner's approval of the finished visuals and exceptions.
 
 ## Decisions
 
@@ -60,3 +77,28 @@ _Not acceptance criteria._
 - **D5** (agent, 2026-12-16, review): apply STY-200 D3 to the public site's
   shared and local roles so a later pin change alone cannot alter the
   approved design.
+- **D6** (owner, 2026-12-16, rounds 1–2 Q1a, Q6a–Q7a): adopt corresponding
+  DHCW colours by default. Use responsive type and spacing for headings,
+  introductions and explanatory text. Compare the standard scale with compact
+  alternatives for cards, lists, tags, other metadata and filters.
+- **D7** (owner, 2026-12-16, rounds 1–2 Q2a, Q8a): compare the editor's 16/24
+  body, 32px headings and 40/32px controls with DHCW's scale on one busy form.
+  Start by proposing to retain staff density, multi-field forms, resizable
+  navigation, page notices and the dismissible phase banner. None is pre-approved.
+- **D8** (owner, 2026-12-16, rounds 1–2 Q3a, Q9a): compare the public ring
+  updated to D3's yellow with the preferred editor convention: yellow fill,
+  dark text and bottom bar for links and buttons, two-colour rings for fields
+  and cards. Try both on light surfaces and the blue header before deciding.
+- **D9** (owner, 2026-12-16, round 1 Q4a): settle D1 by sharing tokens only.
+  Keep each app's header, footer and language control separate: direct public
+  links work without JavaScript; staff keep their remembered menu choice.
+- **D10** (owner, 2026-12-16, rounds 1 and 3 Q5a, Q16a): enforce S3 here.
+  STY-202 extends the checks to CSS Modules while retaining utility coverage.
+- **D11** (owner, 2026-12-16, rounds 2–3 Q10a, Q12a–Q14a, Q17a): keep both
+  approvals in this story. Prototype only after STY-201. Include the landing
+  page with long Welsh product names, a roadmap in card and list views, an
+  information page, the header, filters and footer, and D7's staff form.
+- **D12** (owner, 2026-12-16, rounds 2–3 Q11a, Q15): group identical cases
+  under one justification, accounting for every use. Explain the trade-offs;
+  the owner reserves the right to decide which deviations to retain, without
+  a fixed list of acceptable reasons.

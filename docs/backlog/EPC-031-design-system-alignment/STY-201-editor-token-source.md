@@ -58,3 +58,8 @@ button geometry and alert spacing, which scalar equality cannot establish.
   active colour and divider still match upstream Sass and need S4's checks.
 - **D2** (owner, 2026-12-16, STY-199 D6–D7): carry all deviations into the
   initial cross-app adoption review in STY-099, not a visual change here.
+- **D3** (agent, 2026-12-16, review): apply STY-200 D3 to both editor themes,
+  including local roles that reference generated primitives directly. If S4
+  flags a changed component value, record the approved value as a temporary
+  local deviation for adoption review. Keep tracking the upstream value and
+  testing contrast until the deviation is resolved.

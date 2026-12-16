@@ -57,3 +57,6 @@ _Not acceptance criteria._
   first adoption PR. Compare all deviations in both apps against 1.8.0 with
   before/after evidence. Adopt each difference or justify its retention for
   owner approval, including editor-specific adaptations. Keep Tailwind.
+- **D5** (agent, 2026-12-16, review): apply STY-200 D3 to the public site's
+  shared and local roles so a later pin change alone cannot alter the
+  approved design.

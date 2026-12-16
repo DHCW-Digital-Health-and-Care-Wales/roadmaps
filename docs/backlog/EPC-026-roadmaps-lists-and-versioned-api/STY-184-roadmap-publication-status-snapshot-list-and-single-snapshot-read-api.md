@@ -1,69 +1,24 @@
-# STY-184: Roadmap publication status, snapshot list and single-snapshot read API
+# STY-184: Preview a single saved roadmap snapshot through the API
 
-- **Status**: Proposed — includes the published versions filter agreed during STY-188 grilling (2026-12-16).
+- **Status**: Proposed — Single-snapshot preview follows status and history.
 - **Type**: Feature
 - **Area**: API + Infrastructure
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: STY-137 (hard, Done), STY-140 (hard, Done), STY-141 (hard, Done)
+- **Depends on**: STY-223 (hard)
 - **Binding ADRs**: ADR-015 §History, §Publication, §STY-135 to STY-138 amendments,
   §STY-140 amendments, §STY-147 amendments; ADR-017 §Errors, §The contract with the
   editor; ADR-019 §What members and assigned leads may do, §Enforcement
-- **Suggested model**: Opus — snapshot schema parsing, single-snapshot transactional read
-  consistency, retired-roadmap non-disclosure and live-vs-historical list resolution
+- **Suggested model**: Opus — shared v2 parsing and consistent resolution of current list entries
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
-Exposes each roadmap's draft-versus-published status and stored immutable snapshots through
-read-only API endpoints so Product Leads, Tenant Admins and Viewers can tell at a glance
-whether a roadmap's shared draft matches its published version, browse all snapshots
-or just those ever published, and inspect any snapshot read-only — including the current
-version or an earlier snapshot before choosing to publish it.
-
-## Scope
-
-API routes, services, shared v2 snapshot parser (`roadmap_snapshot.py`), shared
-list-entries-by-ID repository/resolver, `RoadmapsRepository`, `PublicationsRepository`
-and new `SnapshotsRepository` (plus `logs.py` `roadmap_id` if not already landed by
-`STY-183`) under `apps/api/src/roadmaps_api/`, `ADR-015` _History_ and _Publication_
-amendment for live-list publication-preview reads, OpenAPI and `packages/api-types`
-regeneration, minimal editor `api-error.ts` (`roadmap.snapshot_unreadable`),
-`ApiRoadmapRepository` derivation of `published = roadmap.publication !== null` plus
-`createTestRoadmapResponse` and `fake-api.ts` updates, and real-PostgreSQL integration,
-snapshot-consistency, cross-tenant sweep and role-by-route matrix tests. Zero DB
-migration. No editor snapshot UI (`STY-188`, `STY-218`), draft cues (`STY-217`,
-`STY-189`, `STY-219`) or side-by-side diff (`STY-192`).
+Every member can inspect the saved roadmap and its ordered items with
+the same current list names a publication would show. Share parsing and list
+resolution with the public read without changing its output. Reject unreadable
+snapshots and keep retired-roadmap visibility consistent with history.
 
 ## Acceptance criteria
-
-### S1: Roadmap reads expose accurate draft-vs-published snapshot status
-
-**Given** a tenant with an unpublished roadmap, a published roadmap whose active
-publication pins its latest snapshot, a published roadmap whose shared draft was saved
-after publishing, and a published roadmap pinned to an earlier snapshot
-**When** any active tenant member reads the roadmap (via `GET /roadmaps` or any route
-returning `RoadmapResponse`)
-**Then** the response includes the roadmap's `latestSnapshotId`, active
-`publishedSnapshotId` (and `publishedRevision`, `null` when unpublished) and
-`hasUnpublishedChanges` derived from comparing `latestSnapshotId` with
-`publishedSnapshotId` (never from `roadmaps.revision`, which `'publish'` and `'unpublish'`
-also increment)
-
-### S2: Every tenant member lists a roadmap's stored snapshots without leaking retired roadmaps or member emails
-
-**Given** an active roadmap with multiple stored snapshots (`create`/`import`/`save`
-change sets, some with `note`s and one currently pinned by an active `publications` row)
-and a retired roadmap
-**When** an Admin, Product Lead (assigned or unassigned) or Viewer calls
-`GET /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/snapshots`
-**Then** the API returns the roadmap's snapshots ordered newest revision first (bounded /
-paginated per Q1), each carrying `id`, `revision`, `kind`, `createdAt`, author attribution
-(`displayName` for a person — never an email address — or a fixed label per `actor_kind`
-for system/platform actors, never raw `actor_ref`), optional `note`, `isPublished` and
-`isLatestDraft`
-**And** a retired roadmap answers `404 request.not_found` to Viewers and unassigned
-Product Leads (`ADR-015` Option 33, `STY-137` D4), while an unknown or other-tenant
-roadmap answers `404` to every caller
 
 ### S3: Every tenant member reads a single snapshot's full read-only roadmap and items content
 
@@ -88,18 +43,6 @@ and tenants
 **Then** every active member of the tenant reads current roadmaps' snapshots (`tenant_member`
 policy, `ADR-019` Option 1), non-members and ended members receive `404`, anonymous callers
 receive `401`, and `packages/api-types` plus `ApiRoadmapRepository` stay aligned and green
-
-### S5: Page distinct published versions by last publication (STY-188 R1 #13a, R2 #15a–#17a)
-
-**Given** more than ten published snapshots interspersed with never-published saves,
-including November's version published again after December's
-**When** a member requests `GET …/snapshots?publishedOnly=true&limit=10` and follows the cursor
-**Then** the first page contains ten distinct versions, November before December, and
-subsequent pages continue in last-publication order without duplicates or interim saves
-**And** unpublishing clears the active marker but removes no version from this history;
-a roadmap never published returns an empty page with a null cursor
-**And** both lists and the single read agree on each snapshot's last publication time
-and current markers, with the same visibility rules as S2–S4.
 
 ## Decisions
 
@@ -193,6 +136,14 @@ and current markers, with the same visibility rules as S2–S4.
   then apply `beforeRevision` and `limit + 1` to those revisions. Return the last emitted
   publish revision as `nextBeforeRevision` only if more exist. Filtering before grouping
   would let a republished snapshot recur. Keep the snapshot's own `revision` unchanged.
+- **D11** (owner, 2026-12-16, sizing approval): [STY-222](STY-222-show-roadmap-draft-and-publication-status.md) takes
+  S1 and D2–D3; [STY-223](STY-223-list-roadmap-snapshots-and-published-versions.md) takes
+  S2, S5 and the list and metadata work in D4–D5/D7–D10. S4 applies to
+  each changed contract. Earlier scenario numbers still refer to those claims.
+- **D12** (owner, 2026-12-16, sizing approval): keep S3 and complete S4 here.
+  Use STY-223 S2's visibility and verify its S5 metadata agreement. Apply
+  D6–D9 to detail, including ADR-015, error logging and editor error mapping.
+  Share the parser and resolver with STY-185. No migration.
 
 ## Starting point
 
@@ -232,7 +183,7 @@ and current markers, with the same visibility rules as S2–S4.
 ## Out of scope
 
 - Pinning a chosen snapshot via `POST …/publish { snapshotId }` (`STY-185`).
-- Editor history and read-only views (`STY-188`), publication controls (`STY-218`).
+- Editor history and read-only views (`STY-229`, `STY-188`), publication controls (`STY-218`).
 - Side-by-side snapshot comparison and `change_summaries` history API/UI (`STY-192`,
   `Placeholder`).
 - Restoring a previous snapshot forward into the shared draft (`STY-190`, `Placeholder`).

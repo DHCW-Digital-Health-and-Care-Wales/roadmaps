@@ -3,8 +3,8 @@
 Shared sample data for the three linked API-mode drafting and publishing UX prototype
 passes ([`docs/backlog/slices/roadmap-drafting-and-publishing.md`](../backlog/slices/roadmap-drafting-and-publishing.md)):
 
-1. **Pass 1 — [`scratch-and-draft-save-ux-analysis`](scratch-and-draft-save-ux-analysis.md)** (`STY-186`, `STY-198`, `STY-187`, `STY-217`): `RoadmapDetailPage` live private server scratch, Save to shared draft, secondary Save-and-publish, co-lead conflict review and quiet detail header status cue.
-2. **Pass 2 — `snapshots-and-publication-ux-analysis`** (`STY-188`, `STY-218`): browse all snapshots or published versions, read a saved version, publish it or unpublish the roadmap.
+1. **Pass 1 — [`scratch-and-draft-save-ux-analysis`](scratch-and-draft-save-ux-analysis.md)** (`STY-186`, `STY-198`, `STY-187`, `STY-228`, `STY-217`): `RoadmapDetailPage` live private server scratch, Save to shared draft, secondary Save-and-publish, co-lead conflict review and quiet detail header status cue.
+2. **Pass 2 — `snapshots-and-publication-ux-analysis`** (`STY-229`, `STY-188`, `STY-218`): browse all snapshots or published versions, read a saved version, publish it or unpublish the roadmap.
 3. **Pass 3 — `draft-and-scratch-navigation-cues-ux-analysis`**: roadmap cards (`STY-189`), then navigation cues, count and filter (`STY-219`) across reloads.
 
 Every later pass only adds to this sheet; every state, revision and count below stays true

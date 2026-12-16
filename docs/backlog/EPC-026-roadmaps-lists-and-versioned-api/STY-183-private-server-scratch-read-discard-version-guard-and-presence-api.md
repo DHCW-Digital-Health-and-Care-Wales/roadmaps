@@ -1,93 +1,24 @@
-# STY-183: Private server scratch read, discard, version guard and presence API
+# STY-183: Show the caller’s private scratch presence on roadmap reads
 
-- **Status**: Proposed — grilled with owner and Claude Opus 5.5 (2026-12-13, R1–R2; D8
-  amended 2026-12-16); ready to deliver
+- **Status**: Proposed — Caller presence completes the scratch API after STY-220 and STY-221.
 - **Type**: Feature
-- **Area**: API + Infrastructure
+- **Area**: API + Domain + Infrastructure
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: STY-143 (hard, Done), STY-153 (hard, Done), STY-175 (hard, Done)
+- **Depends on**: STY-221 (hard)
 - **Binding ADRs**: ADR-015 §Editing, §Tenancy, §STY-143 to STY-150 amendments, §STY-166
   amendments; ADR-017 §Errors, §The contract with the editor; ADR-019 §What members and
   assigned leads may do, §Enforcement; ADR-020 §Validation
-- **Suggested model**: Opus — owner-only RLS privacy boundary, optimistic multi-tab
-  version locking, bounded JSONB payload evolution and `FOR SHARE` access race guards
+- **Suggested model**: Opus — caller-scoped presence on reads, writes and converged saves
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
-Completes the API lifecycle for a signed-in editor's private server scratch so the editor
-can hydrate saved edits across reloads and devices, sync confirmed edits automatically in
-the background without a stale second tab silently overwriting newer work, discard a
-scratch explicitly, keep newly typed tag names strictly private inside the scratch until
-Save, and show which roadmaps the signed-in editor currently holds a scratch on. Every
-read and write stays strictly under owner-only forced RLS, so no other member — a Tenant
-Admin included — can ever read, detect or mutate another person's scratch.
-
-## Scope
-
-API routes, services, `RoadmapScratchesRepository`, `RoadmapScratchPayload` (plus typed
-`ApiResponseModel` read mirror and shared stored-scratch reader), `RoadmapsService`
-caller-scratch presence and `logs.py` (`roadmap_id`) under `apps/api/src/roadmaps_api/`,
-OpenAPI and `packages/api-types` regeneration, minimal editor `api-error.ts`
-(`scratch.unreadable`), `ApiRoadmapRepository.#saveScratch` parity shim and
-`createTestRoadmapResponse` updates, and real-PostgreSQL integration, RLS isolation,
-concurrency, cross-tenant sweep and role-by-route matrix tests. No editor live-sync UI
-(`STY-186`, `STY-189`, `STY-219`).
+The editor can tell which roadmaps hold the signed-in member's private
+edits, including after a Save with nothing new to write. Return `hasScratch`
+on every roadmap response and carry it into the editor's cached roadmap for
+STY-198. Do not change cards, navigation or Google Sheets behaviour here.
 
 ## Acceptance criteria
-
-### S1: A member reads their own private scratch of an editable active roadmap
-
-**Given** an active roadmap the signed-in member may edit (Admin holding
-`roadmaps:edit-any`, or assigned Product Lead holding `roadmaps:edit`)
-**When** they call `GET /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/scratch`
-**Then** in a strictly read-only transaction (`postgresql_readonly`, taking no row lock per
-`ADR-015` _STY-166 amendments_), if they hold a scratch, the API returns its `version`,
-`baseRevision`, `updatedAt` and normalised `payload` (schema version validated, never
-another person's scratch)
-**And** if they hold no scratch, the API returns the settled empty response (Q1); an
-unknown or retired roadmap answers `404 request.not_found` before a roadmap they may not
-edit answers `403 authz.forbidden`
-
-### S2: `PUT …/scratch` enforces `expectedVersion` against a stale second tab or device
-
-**Given** an editor with the same roadmap open in two tabs or devices
-**When** Tab A writes a scratch (receiving `version = V1`) and Tab B subsequently calls
-`PUT …/scratch` with an older `expectedVersion` (or expecting no scratch when one now
-exists, per Q2)
-**Then** the API refuses Tab B's write with `409 scratch.version_conflict` without
-overwriting Tab A's newer scratch
-**And** a write matching the current `version` succeeds, rotates `version` to a fresh
-`uuidv7()`, clears `warned_at` and holds the caller's edit right `FOR SHARE` until commit
-(`STY-175`)
-
-### S3: A member explicitly discards their own private scratch
-
-**Given** an active roadmap the signed-in member may edit
-**When** they call `DELETE /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/scratch`
-**Then** their own scratch for that roadmap is deleted under owner-only RLS and
-`hold_edit_right` (never touching another person's scratch, opening no change set and
-moving no revision; adding `DELETE …/scratch` to the `FOR SHARE` write paths amends
-`ADR-015` _STY-166 amendments_'s write-path list on delivery)
-**And** discarding when no scratch exists or with a mismatched version follows Q3; an
-unknown or retired roadmap answers `404`, and one they may not edit answers `403`
-
-### S4: Newly typed tag names stay private and dormant edits beneath removals survive scratch round-trips
-
-**Given** an editor typing a tag name not yet in the tenant's `tags` list during an edit,
-or editing an item before removing it (`ADR-012` preserves edits waiting beneath a removal
-until Undo)
-**When** `PUT …/scratch` stores that pending tag name or keeps an `items` entry alongside
-a `removals` entry for the same `itemId`
-**Then** the API validates each pending tag name against the tenant tag rules (collapsed
-whitespace, non-blank, max length, no comma/CR/LF, deduplicated, within the scratch's
-2 MiB `jsonb::text` bound) without writing to `tags` or opening a `'lists'` change set,
-and preserves dormant `items` edits beneath `removals` losslessly
-**And** `GET …/scratch` returns both pending tag names and dormant edits to the owner
-alone, while `POST …/save` and `POST …/save-and-publish` still ignore `items` edits
-beneath an active removal (`roadmap_merge.py`) and refuse unresolved pending tag names
-only on non-removed `items` and `newItems` (Q4) so the editor resolves active new tags via
-`POST /tags` at Save time
 
 ### S5: The caller can tell which active roadmaps hold their own private scratch
 
@@ -176,6 +107,14 @@ kept passing
   validates `tagIds` only as UUIDs, the lookup must filter explicitly on `tenant_id` in
   addition to tenant RLS, and S6's cross-tenant sweep must prove a foreign tenant's tag
   UUID in a scratch never resolves its name.
+- **D9** (owner, 2026-12-16, sizing approval): split D1 for review. [STY-220](STY-220-guard-private-scratch-writes-and-discard.md)
+  takes S2–S3 and D4–D5; [STY-221](STY-221-read-and-round-trip-private-scratch.md)
+  takes S1, S4 and D2–D3/D6/D8. Both share S6 for their routes.
+  Keep S5 and complete S6 here, checking presence across all six responses.
+- **D10** (owner, 2026-12-16, sizing approval): D7 includes mapping caller-only
+  `hasScratch` through the editor repository into the cached roadmap before
+  STY-198, including test responses and the list fake. STY-189 combines
+  presence with local edits; do not wait for it to expose this field.
 
 ## Starting point
 

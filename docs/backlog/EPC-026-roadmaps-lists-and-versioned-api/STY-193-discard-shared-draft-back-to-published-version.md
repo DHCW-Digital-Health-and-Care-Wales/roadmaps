@@ -22,7 +22,7 @@ history.
 ## Why this is a placeholder
 
 Discarding a person's own _private scratch_ (`DELETE …/scratch`) is covered in the initial
-MVP rollout (`STY-183`, `STY-186`), while discarding the _shared draft_ (`POST …/discard`)
+MVP rollout (`STY-220`, `STY-186`), while discarding the _shared draft_ (`POST …/discard`)
 was explicitly deferred (owner, 2026-12-12, R1 #7a & R2 #5a) because it requires a new DB
 migration widening roadmap change-set routines to `'discard'`, item-ID remapping rules if
 re-materialising removed items (`ADR-015` _STY-147 amendments_) and co-lead impact UX.
@@ -40,7 +40,7 @@ _Not acceptance criteria._
   so a lead does not accidentally wipe a newer co-lead save), resetting working tables to
   the active publication's snapshot (or clearing items if never published) and remapping
   any item ID now held by another roadmap's live item. Note when grilling: because
-  `STY-184` D3 derives `hasUnpublishedChanges` from comparing `publication.snapshotId` with
+  `STY-222` (STY-184 D3) derives `hasUnpublishedChanges` from comparing `publication.snapshotId` with
   `latestSnapshot.id`, a `'discard'` that stores a new snapshot leaves
   `hasUnpublishedChanges: true` unless it re-pins the active publication or the UI accepts
   that state.

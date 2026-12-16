@@ -1,45 +1,23 @@
-# STY-186: Editor live server scratch — hydration, auto-sync, stale-tab recovery and discard
+# STY-186: Activate live private edits, recovery and discard in the editor
 
-- **Status**: Proposed — core RoadmapDetailPage live server scratch sync, hydration,
-  stale-tab recovery and discard; cross-screen warnings split to `STY-198`
+- **Status**: Proposed — Activate all production writers together after STY-225 and STY-226.
 - **Type**: Feature
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: STY-183 (hard), STY-181 (hard, Done),
-  [scratch-and-draft-save-ux-analysis](../../analysis/scratch-and-draft-save-ux-analysis.md)
-  (UX prototype prerequisite)
+- **Depends on**: STY-183 (hard), STY-181 (hard, Done), STY-226 (hard), [Pass 1 design](../../analysis/scratch-and-draft-save-ux-analysis.md#settled-design) (settled)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-012, ADR-015 §Editing, §STY-143 to
   STY-150 amendments, §STY-166 amendments; ADR-018 §The editor; ADR-019 §What members and
   assigned leads may do
-- **Suggested model**: Opus — async background sync queue with version preconditions,
-  hydration/reconciliation over shared draft, multi-tab conflict and access-loss recovery
+- **Suggested model**: Opus — coordinated activation of all writers and accessible recovery
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
-Separates local in-tab edits from the signed-in editor's private server scratch in API
-mode while leaving Google Sheets mode untouched. Opening an editable roadmap hydrates any
-existing server scratch over the shared draft so work survives closing a laptop or
-switching devices. Every confirmed edit syncs quietly in the background to the server
-scratch (carrying newly typed tag names privately without touching tenant tags), with a
-calm sync indicator, retry on failure, stale second-tab conflict recovery, explicit
-"Discard your private edits", and mid-edit access-loss recovery. Narrowing leave/sign-out
-warnings and aligning cross-screen notices is split into `STY-198` (over-warning safely in
-the interim); Save/Publish decoupling waits for `STY-187`.
-
-## Scope
-
-Dedicated API-mode scratch port under `apps/editor/src/domain/` (plus a pure domain
-unsynced-delta helper), adapter under `apps/editor/src/infrastructure/roadmaps-api/` (plus
-structured `query` support on `ApiHttpClient` and retiring `STY-183` D4's Save parity
-shim, leaving Sheets-shared `RoadmapRepository` untouched), external-store scratch
-hydration, single-writer sync/Save controller (including detaching on `HeldState.discard`
-and `useLeadWrite` let-go paths) and `editingHeld` context under
-`apps/editor/src/features/roadmaps/editing/`, `1A`–`1A6` `PinnedFoot`/dialog recovery UI
-and `More → Refresh` scratch check on `RoadmapDetailPage`, English and Welsh copy
-catalogues (`en.ts`, `cy.ts`), `docs/GLOSSARY.md` updates, and unit, component plus
-full-stack E2E tests. Leave/sign-out narrowing and cross-screen notice alignment live in
-`STY-198`; no decoupling of Save from Publish yet (`STY-187`).
+When a lead opens an editable roadmap, recover private edits and sync
+each confirmed change. Show progress, Retry, Load latest, Discard and
+access-loss recovery. Connect both existing Save and publish paths to the
+same controller before enabling background writes. Keep the current Save
+semantics until STY-187 and conservative leave warnings until STY-198.
 
 ## Acceptance criteria
 
@@ -265,6 +243,16 @@ and this story settle)
   and bump `version` out from under the controller into a false `1A3` stale-tab conflict.
   (`STY-187` D8 subsequently replaces API-mode `"Publish roadmap"` with standalone
   `POST …/publish` without `"Mark as updated today"`.)
+- **D17** (owner, 2026-12-16, sizing approval): [STY-225](STY-225-round-trip-editor-private-edits.md) supplies
+  the port, adapter, structured queries and lossless conversion.
+  [STY-226](STY-226-serialise-editor-scratch-sync-and-save.md) supplies the tested external store, unsynced delta,
+  reconciliation and queue. This supersedes D13's size estimate, not its
+  split of leave warnings to STY-198.
+- **D18** (owner, 2026-12-16, sizing approval): keep S1–S6 here for activation,
+  including D12's editing holds, D15's actual let-go paths, bilingual UI,
+  glossary and full-stack proofs. Remove STY-220's parity shim and blind
+  retry when connecting **both** D9 and D16 writers. No competing writers,
+  even temporarily. STY-227 later distinguishes replay outcomes for drafting.
 
 ## Starting point
 
@@ -298,7 +286,7 @@ and this story settle)
   `AuthNotice`, `useLeadWrite` Admin self-unassign, `AssignedLeadsPanel`, `Members`)
   (`STY-198`).
 - Decoupling Save from Publish and adding optional save notes (`STY-187`).
-- Snapshot browsing (`STY-188`) and choosing a snapshot to publish (`STY-218`).
+- Snapshot browsing (`STY-229`, `STY-188`) and choosing a snapshot to publish (`STY-218`).
 - Roadmap cards (`STY-189`) and navigation (`STY-219`) for private edits and shared drafts.
 - 23-day scratch expiry warning banner (`STY-194`, `Placeholder`).
 - Cross-roadmap "Save all" (`STY-195`, `Placeholder`).

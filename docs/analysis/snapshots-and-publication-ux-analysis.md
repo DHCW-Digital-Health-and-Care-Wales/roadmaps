@@ -11,7 +11,8 @@ On the original page each code identifies a pair of frames at 1280 and 375 px.
 
 **How should a member find the exact roadmap discussed at a meeting, and how should
 a lead choose which version the public site will show?** This covers one active
-roadmap at a time in API mode for [STY-188](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md)
+roadmap at a time in API mode for [STY-229](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-229-open-a-shareable-read-only-roadmap-snapshot.md),
+[STY-188](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md)
 and [STY-218](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-218-choose-the-published-roadmap-version.md).
 Only the documentation and three self-contained prototype pages change.
 
@@ -26,6 +27,8 @@ point. The different outcomes are separate examples.
 The owner chose **1B** and **2B** on 14 December 2026 and **F** on 15 December
 ([STY-188 D5–D7](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md#decisions)).
 
+- STY-229 adds the shareable page and **View published version** first.
+  STY-188 adds the panel and both filters; STY-218 adds publication review.
 - Browse saved versions in a side panel on desktop or a bottom sheet on a phone.
   Select a date to open its read-only page. Each version has a shareable editor link.
 - The 16 December decisions add a filter to **Snapshots** beyond the drawings:
@@ -59,11 +62,11 @@ The owner chose **1B** and **2B** on 14 December 2026 and **F** on 15 December
 
 ## Journeys covered
 
-| Group                      | Journey                                                                                                                                    | Story                                             |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
-| 1. Find a saved version    | Browse earlier versions, follow a published or shared link, inspect details and items, return to work.                                     | STY-188 S1–S2, S6–S8. STY-184 supplies the reads. |
-| 2. Choose what goes public | Publish for the first time, replace a publication with the latest or an earlier version, keep private edits or save them first, unpublish. | STY-218 S3–S8. STY-185 supplies the writes.       |
-| 3. Recovery in all designs | Recover from a failed read, a stale choice, a lost response, session expiry or a change of access. These examples apply to A, B and C.     | STY-188, STY-218, STY-109, STY-181 and STY-186.   |
+| Group                      | Journey                                                                                                                                    | Story                                                                           |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| 1. Find a saved version    | Browse earlier versions, follow a published or shared link, inspect details and items, return to work.                                     | STY-229 S2, S6, S8 and STY-188 S1, S6–S8. STY-223 and STY-184 supply the reads. |
+| 2. Choose what goes public | Publish for the first time, replace a publication with the latest or an earlier version, keep private edits or save them first, unpublish. | STY-218 S3–S8. STY-185 supplies the writes.                                     |
+| 3. Recovery in all designs | Recover from a failed read, a stale choice, a lost response, session expiry or a change of access. These examples apply to A, B and C.     | STY-229, STY-188, STY-218, STY-109, STY-181 and STY-186.                        |
 
 [Pass 1](scratch-and-draft-save-ux-analysis.md#settled-design) owns editing, private
 saves, discard, conflict review and Save and publish. Pass 3 owns list and sidebar
@@ -234,7 +237,7 @@ page. With 1A the action expands the list in place. With 1B it opens the sheet.
 
 ## Recognising an earlier version on a phone
 
-[Open the separate phone study](snapshots-and-publication-ux-analysis/read-only-versions-phone-prototypes.html) (base `b26a57d2`, STY-188 S2).
+[Open the separate phone study](snapshots-and-publication-ux-analysis/read-only-versions-phone-prototypes.html) (base `b26a57d2`, now STY-229 S2).
 Compare **R** first. In the original `1B4M` the date and the small **View only** badge
 are easy to miss while reading **Hospital appointment reminders**. Each alternative
 shows Carys opening Rhys's 18 November version (**M1**), then reading **Now** (**M2**)
@@ -308,7 +311,7 @@ The owner accepted the recommendations below on 16 December (see [Outcome](#outc
 
 Publication chooses a snapshot. It never restores that content into the draft.
 This review changes no API, schema, permissions, public data, editor routes or
-production UI. It relies on STY-184 and STY-185 as planned, including their ADR-015
+production UI. It relies on STY-222–224, STY-184 and STY-185 as planned, including their ADR-015
 amendments. The API-only adapter stays behind the domain boundary (ADR-002).
 Sheets keeps its existing publish flow.
 
@@ -334,5 +337,5 @@ records the settled design. The original phone study shows how B and C led to F.
 On 16 December the owner split reading (`STY-188` D9–D15) from
 [publication](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-218-choose-the-published-roadmap-version.md#decisions)
 (`STY-218`). [STY-184 D9–D10](../backlog/EPC-026-roadmaps-lists-and-versioned-api/STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md#decisions)
-provide the published-only filter and last publication time. Full publication periods
+define STY-223’s published-only filter and last publication time. Full publication periods
 and notes remain with `STY-192`.

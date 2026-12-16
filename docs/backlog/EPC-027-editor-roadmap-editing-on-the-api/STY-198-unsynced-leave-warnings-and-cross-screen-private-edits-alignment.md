@@ -5,7 +5,7 @@
 - **Type**: Feature + Copy
 - **Area**: Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: STY-186 (hard)
+- **Depends on**: STY-186 (hard), STY-183 (hard)
 - **Binding ADRs**: ADR-008, ADR-010, ADR-012, ADR-015 §STY-166 amendments, ADR-018 §The
   editor, ADR-019 §What members and assigned leads may do
 - **Suggested model**: Sonnet — focused cross-screen warning/notice alignment and one
@@ -108,6 +108,9 @@ checks report zero violations
   `discarded` on `!bound.editsAny`), and read cached roadmaps' `hasScratch` in
   `HeldState.discard("tenant-removed")` _before_ `forgetTenantData(tenantSlug)` removes
   tenant queries.
+- **D3** (owner, 2026-12-16, sizing approval): D2 uses STY-183's cached
+  `hasScratch` and STY-226's unsynced delta activated by STY-186.
+  Neither warning waits for STY-189 or uses its combined count.
 
 ## Starting point
 

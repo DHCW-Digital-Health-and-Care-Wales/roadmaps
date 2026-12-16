@@ -11,6 +11,7 @@
 - **Scope**: [STY-186](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-186-editor-live-server-scratch-sync-hydration-and-discard.md),
   [STY-198](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-198-unsynced-leave-warnings-and-cross-screen-private-edits-alignment.md),
   [STY-187](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-187-editor-save-to-shared-draft-and-draft-status-cue.md)
+  with [STY-228](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-228-show-draft-and-publication-status-in-the-header.md)
   and [STY-217](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-217-editor-secondary-save-and-publish-and-draft-status-cue.md)
   ([EPC-027](../backlog/EPC-027-editor-roadmap-editing-on-the-api/README.md)), grounded in
   [STY-183](../backlog/EPC-026-roadmaps-lists-and-versioned-api/STY-183-private-server-scratch-read-discard-version-guard-and-presence-api.md)–[STY-185](../backlog/EPC-026-roadmaps-lists-and-versioned-api/STY-185-snapshot-pinned-publishing-and-optional-save-notes-api.md),
@@ -21,7 +22,7 @@
   recovery (`Load latest`), an always-visible optional inline save note (`1,000`-character
   limit/counter and tenant-visibility hint), three interaction models for secondary
   `"Save and publish"` with the foot bar's primary action strictly `Save to shared draft`,
-  `STY-187` header states only with reserved headroom for Pass 2 (`STY-188`), and Pass 1
+  `STY-228` header states only with reserved headroom for Pass 2 (`STY-188`), and Pass 1
   artboards kept on `RoadmapDetailPage` with copy alignment rules for secondary dialogs.
   Base `1dad9779`. Only documents and one prototype page were added; no application code
   and no correction to the `ux-prototypes` skill's `mock.css` or starter were needed
@@ -80,7 +81,7 @@ _Settled 2026-12-14 in `STY-186` D3–D4 and `STY-187` D3–D4 (story grilling c
   `ConflictReviewDialog` (`2A4`/`2C3`, reopening `2A1` pre-filled) land in `STY-187`;
   `2A1`'s `canPublish`-only `Save and publish…` → Step 2 `2A2` and `2B1`'s reusable
   `SplitButton` caret `▾` (atomic `POST …/save-and-publish`) land in `STY-217`.
-- **Journey 3 — Header status cue & sidebar (`3A`, `STY-187` D4 & `STY-217` D5)**: one
+- **Journey 3 — Header status cue & sidebar (`3A`, `STY-187` D4 & `STY-217` D5)**: `STY-228` adds one
   slot below `Assigned leads` — quiet green inline line when up to date (`3A1`), blue
   strip when draft changes exist (`3A2`/`3A3`/`3A5`/`3A6`), and `NotPublishedNotice` when
   unpublished (`3A4`). Reserve room for `STY-188` history and `STY-218` publication review.
@@ -107,17 +108,18 @@ _Settled 2026-12-14 in `STY-186` D3–D4 and `STY-187` D3–D4 (story grilling c
 
 ## Journeys covered
 
-| Group                                                                         | Journeys                                                                                                                                                                                                                                                                                                                                                    | Stories                 |
-| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| 1. Live private edits, background sync status and recovery                    | Hydrate existing server scratch on open (including private new tags); quiet auto-sync status; network failure + Retry; stale second tab (`409`, refresh-only `Load latest`); mid-edit access loss (`403`, `STY-181`); explicit Discard across devices; unreadable private edits (`409 scratch.unreadable`); dark theme                                      | `STY-186` S1–S6, Q1     |
-| 2. Save to shared draft, optional note, Save and publish and co-lead conflict | Primary Save to shared draft (`republishIfPublished: false`); inline optional note (`<= 1,000` chars, tenant-visibility hint) + `Mark as updated today`; clearly distinguished secondary `Save and publish` (`canPublish` only); post-save confirmation; co-lead three-way merge conflict (`409 roadmap.conflict`) in shared-draft terms; Welsh width check | `STY-187` S1–S3, S5, Q1 |
-| 3. Quiet draft-vs-published status cue on `RoadmapDetailPage`                 | Published & up to date (`!hasUnpublishedChanges`, proving owner-only RLS); published with unpublished shared-draft changes (`hasUnpublishedChanges`); Not published (`publication === null`); Editor vs Viewer (`canEdit: false`) with zero edit clutter; reserved Pass 2 (`STY-188`) slot; Welsh width & dark theme checks                                 | `STY-187` S4, S5, Q1    |
+| Group                                                                         | Journeys                                                                                                                                                                                                                                                                                                                                                  | Stories                              |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| 1. Live private edits, background sync status and recovery                    | Hydrate existing server scratch on open (including private new tags); quiet auto-sync status; network failure + Retry; stale second tab (`409`, refresh-only `Load latest`); mid-edit access loss (`403`, `STY-181`); explicit Discard across devices; unreadable private edits (`409 scratch.unreadable`); dark theme                                    | `STY-186` S1–S6, Q1                  |
+| 2. Save to shared draft, optional note, Save and publish and co-lead conflict | Primary Save to shared draft (omit `republishIfPublished`); inline optional note (`<= 1,000` chars, tenant-visibility hint) + `Mark as updated today`; clearly distinguished secondary `Save and publish` (`canPublish` only); post-save confirmation; co-lead three-way merge conflict (`409 roadmap.conflict`) in shared-draft terms; Welsh width check | `STY-187` S1–S2, S5–S6; `STY-217` S1 |
+| 3. Quiet draft-vs-published status cue on `RoadmapDetailPage`                 | Published & up to date (`!hasUnpublishedChanges`, proving owner-only RLS); published with unpublished shared-draft changes (`hasUnpublishedChanges`); Not published (`publication === null`); Editor vs Viewer (`canEdit: false`) with zero edit clutter; reserved Pass 2 (`STY-188`) slot; Welsh width & dark theme checks                               | `STY-228` S2–S3                      |
 
 **Excluded (and where each lives)**:
 
 - **Snapshot list, read-only single-snapshot view ("View published version") and choosing
   the latest or an earlier snapshot to publish/unpublish**: Pass 2
-  (`snapshots-and-publication-ux-analysis`, [STY-188](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md)
+  (`snapshots-and-publication-ux-analysis`, [STY-229](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-229-open-a-shareable-read-only-roadmap-snapshot.md),
+  [STY-188](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md)
   and [STY-218](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-218-choose-the-published-roadmap-version.md)).
 - **`RoadmapsPage` (`RoadmapCard`) and `RoadmapNavigation` server-backed cues, counts and
   narrowed filter**: Pass 3 (`draft-and-scratch-navigation-cues-ux-analysis`,
@@ -280,8 +282,8 @@ opens a roadmap in one of three states: **Published & up to date** (`NHS Wales A
 `09:30`, drawn as co-lead Rhys Pritchard so Carys's private scratch is visibly hidden by
 owner-only RLS), **Published with unpublished draft changes** (`NHS Wales App` at `09:35`
 after Carys saves `rev 6`, public site still showing `rev 4` from `10 December 2026`), or
-**Not published** (`Patient messaging` at `09:45`). All three designs cover `STY-187`'s
-header states cleanly while considering how Pass 2 (`STY-188`, `STY-218`) will add `"View published
+**Not published** (`Patient messaging` at `09:45`). All three designs cover `STY-228`'s
+header states cleanly while considering how Pass 2 (`STY-229`, `STY-188`, `STY-218`) will add `"View published
 version"`, `"Snapshots"` and `"Publish latest"`.
 
 | Design                                                                            | Idea                                                                                                                                                                                                                                                                                                                                                                                                                                 | Strengths                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Risks                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -294,7 +296,7 @@ version"`, `"Snapshots"` and `"Publish latest"`.
 under `Assigned leads`)**. It keeps routine published roadmaps effortless to scan (`3A1`),
 makes unpublished shared drafts unmistakable for Viewers (`3A3`), preserves
 `NotPublishedNotice` (`3A4`), passes Welsh (`3A5`) and dark-mode (`3A6`) checks with zero
-overflow, and gives Pass 2 (`STY-188`, `STY-218`) a right-hand action slot inside the draft-ahead
+overflow, and gives Pass 2 (`STY-229`, `STY-188`, `STY-218`) a right-hand action slot inside the draft-ahead
 strip (`3A2`) without permanently boxing up-to-date roadmaps (`3A1`).
 
 ## Decisions needed
@@ -316,7 +318,7 @@ D4 (see [Outcome](#outcome)).
 warning alignment split into `STY-198`). `STY-187` Q3 (`republishIfPublished` flag
 cleanup) was settled on 2026-12-16 in `STY-187` D6 (omitting the flag in the editor and
 filing `CHO-111` for API removal), with `2A2`/`2B1` secondary `Save and publish` and `3A`
-header status cue split into `STY-217` (`STY-187` D12).
+header status cue split into `STY-217` (`STY-187` D12), then the cue into `STY-228`.
 
 ## Not yet drawn
 
@@ -367,7 +369,7 @@ header status cue split into `STY-217` (`STY-187` D12).
   refreshing the roadmap and asking the publisher to review and confirm again rather than
   silently overwriting the co-lead's publish.
 - **Tenant Admin (`Gareth Davies`) & unassigned Product Lead (`Nia Williams`) views**
-  (`STY-187` S4): Gareth (`roadmaps:edit-any`) sees the exact editor header cue (`3A2`)
+  (`STY-228` S2): Gareth (`roadmaps:edit-any`) sees the exact editor header cue (`3A2`)
   with `Add an item` / `More ▾`; Nia (`canEdit: false`) sees the exact read-only header cue
   (`3A3`) with `View only — led by Carys Evans and Rhys Pritchard…` and `Refresh` alone.
 - **Editor without `roadmap.canPublish`** (`STY-187` S3, future two-person approval rule
@@ -380,7 +382,7 @@ header status cue split into `STY-217` (`STY-187` D12).
   `DisconnectQuestion`, `AccountPage`, `InvitationAcceptPage`, `AssignedLeadsPanel`,
   `Members`): copy and trigger rules are settled in _What every design shares_ above; no
   new layout artboards are needed.
-- **Pass 2 (`STY-188`, `STY-218`) header actions** (`View published version`, `Snapshots`,
+- **Pass 2 (`STY-229`, `STY-188`, `STY-218`) header actions** (`View published version`, `Snapshots`,
   `Publish latest`): intentionally omitted here per `STY-187` D3; drawn in
   `snapshots-and-publication-ux-analysis`.
 
@@ -425,8 +427,13 @@ draft?` dialog with inline editable note), `2C2`'s non-dwelling post-save `Publi
   `2A1`'s secondary `Save and publish…` → Step 2 `2A2` and `2B1`'s reusable `SplitButton`
   caret jumping straight to `2A2` (`STY-217`).
 - **Journey 3 (`STY-187` D4 & `STY-217` D5)**: Design `3A` (unified quiet status slot
-  under `Assigned leads`, reserving Pass 2 `STY-188` headroom, delivered in `STY-217`)
+  under `Assigned leads`, reserving Pass 2 `STY-188` headroom, delivered in `STY-228`)
   while keeping shipped card markers until `STY-189` and sidebar markers until `STY-219`.
+
+The 16 December sizing split places adapter and controller work in STY-225
+and STY-226 before STY-186 activates private edits. STY-227 supplies replay-aware
+drafting before STY-187 changes Save. STY-228 delivers the header before STY-217
+adds the shortcut. STY-229 supplies the first Pass 2 link.
 
 ## Related
 

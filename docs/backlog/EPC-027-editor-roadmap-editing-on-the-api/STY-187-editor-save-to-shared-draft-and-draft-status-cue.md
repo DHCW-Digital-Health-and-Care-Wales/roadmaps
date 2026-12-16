@@ -1,48 +1,22 @@
-# STY-187: Editor Save to shared draft, optional note, conflict review and `Publish now…`
+# STY-187: Save to shared draft, review conflicts and publish the saved version
 
-- **Status**: Proposed — grilled 2026-12-16; Save to shared draft, note, conflict review,
-  `Publish now…` and standalone publish; `Save and publish` and `3A` split to `STY-217`
+- **Status**: Proposed — Activate draft Save and standalone publication together after STY-227.
 - **Type**: Feature
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: STY-184 (hard), STY-185 (hard), STY-186 (hard),
-  [scratch-and-draft-save-ux-analysis](../../analysis/scratch-and-draft-save-ux-analysis.md)
-  (UX prototype prerequisite)
+- **Depends on**: STY-184 (hard), STY-185 (hard), STY-186 (hard), STY-227 (hard), [Pass 1 design](../../analysis/scratch-and-draft-save-ux-analysis.md#settled-design) (settled)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-012, ADR-015 §Editing, §History,
   §Publication; ADR-019 §What members and assigned leads may do
-- **Suggested model**: Opus — separates the editing/publishing state machine cleanly in
-  API mode while keeping Sheets mode, three-way conflict review and lost-answer replay intact
+- **Suggested model**: Opus — note lifecycle, conflict review and exact-version confirmation
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
-Separates promoting private edits into the shared draft from publishing to the public
-site in API mode. Saving private edits becomes the primary edit action — calling
-`POST …/save` without `republishIfPublished` (creating a new immutable snapshot without
-changing what public readers see), resolving pending private tags via `POST /tags`,
-supporting an optional 1,000-character save note, "Mark as updated today", co-lead
-three-way conflict review and a post-save `Publish now…` follow-on — alongside aligning
-`NotPublishedNotice`'s standalone `"Publish roadmap"` so nothing writes the scratch
-outside `STY-186`'s controller. Secondary atomic `Save and publish` (`2A2`/`2B1`) and
-the `3A` header status cue split into `STY-217`.
-
-## Scope
-
-Optional nested `draftStatus` on `Roadmap` (`domain/roadmap/roadmap.ts`) and
-`NOTE_MAX_LENGTH = 1000` (`domain/roadmap/field-length.ts`), API-mode drafting port &
-single-writer controller extensions (`saveDraft`, `publishSnapshot` returning the fresh
-`Roadmap`, retiring `STY-185` D9's `#snapshots` map and extending `sendReplayingOnce` to
-distinguish replay refusals) under `apps/editor/src/domain/` and
-`apps/editor/src/infrastructure/roadmaps-api/` (leaving Sheets-shared `RoadmapRepository`
-untouched), `PublishAction` `"draft"` and `HeldWrite` `"draft"`, API-mode
-`SaveDraftDialog` (`2A1` on `Dialog` + `DialogForm`), live-cache-aware non-dwelling `2C2`
-`Publish now…` notice, dedicated API-mode standalone `PublishSnapshotDialog` / hook
-(shared by `2C2` and `NotPublishedNotice` / stuck `More`), `2B3`/`2A4`/`2C3` shared-draft
-conflict review, `ItemDialog`/`RemovalDialog` D5 copy, English and Welsh copy (`en.ts`,
-`cy.ts`), `docs/GLOSSARY.md` updates, and unit, component plus full-stack E2E tests.
-Google Sheets mode stays unchanged. Secondary atomic `Save and publish` (`2A2`/`2B1`) and
-the `3A` header draft status cue live in `STY-217`; snapshot list, read-only snapshot
-viewing and choosing any snapshot to publish live in `STY-188` and `STY-218`.
+Make Save to shared draft the primary API-mode action. Keep the note
+and date choice through conflict review. Offer Publish now for a confirmed
+save and align standalone publishing so it never includes private edits.
+Sheets mode is unchanged. Header status and the atomic shortcut follow in
+STY-228 and STY-217 respectively.
 
 ## Acceptance criteria
 
@@ -284,6 +258,15 @@ scratch.version_conflict` closes the Save dialog and enters `STY-186`'s `1A3` st
   stays in **More** on the draft.
 - **D14** (owner, 2026-12-16, STY-189 R1 #12a, R2 #13a): D4's interim
   sidebar wording lasts until STY-219. D7's card markers still change in STY-189.
+- **D15** (owner, 2026-12-16, sizing approval): [STY-227](STY-227-prepare-editor-drafting-and-replay-outcomes.md) supplies
+  D7's status, drafting methods and write holds, plus D9/D11 replay outcomes.
+  STY-186 removes the blind retry. Keep S1–S2 and S5–S6 here, including D5
+  copy, `PublishAction`, D10 note/date lifecycle, glossary and full-stack proof.
+- **D16** (owner, 2026-12-16, sizing approval): superseding D12's size estimate,
+  S3 remains with STY-217 S1; S4 moves via STY-217 S2 to STY-228 S2.
+  S3 and S4 remain here for traceability only, not as delivery gates.
+  D13's same-roadmap visit rule applies from STY-229; the history panel
+  follows in STY-188. Keep D6's deployment boundary for CHO-111.
 
 ## Starting point
 
@@ -318,11 +301,11 @@ scratch.version_conflict` closes the Save dialog and enters `STY-186`'s `1A3` st
 ## Out of scope
 
 - Secondary atomic `Save and publish` shortcut (`2A2`, `2B1` reusable `SplitButton`, two-row
-  API-mode phone foot bar) and `3A` quiet header draft status cue (`STY-217`).
+  API-mode phone foot bar) in `STY-217` and `3A` header status cue in `STY-228`.
 - Removing unused `republishIfPublished` / `PublishMode.IF_PUBLISHED` from `apps/api/`
   (`CHO-111`).
 - Snapshot list, read-only single-snapshot view and choosing any snapshot to publish or
-  revert publication (`STY-188`, `STY-218`).
+  revert publication (`STY-229`, `STY-188`, `STY-218`).
 - Roadmap list (`RoadmapCard`) and sidebar (`RoadmapNavigation`) draft and scratch cues
   (`STY-189` and `STY-219` respectively).
 - Discarding the shared draft back to the published version (`STY-193`, `Placeholder`).

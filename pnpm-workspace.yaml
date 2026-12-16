@@ -37,10 +37,6 @@ catalog:
 # upstream release clears the advisory (and the 7-day cooldown below). Each entry states
 # its advisories and when to drop it.
 overrides:
-  # minimatch below 11.0.1 has a denial of service through glob patterns
-  # (GHSA-g3hv-75wg-m249). Drop when a release of eslint-plugin-jsx-a11y-x after 0.2.0
-  # takes minimatch 11.
-  "eslint-plugin-jsx-a11y-x>minimatch": ^11.0.1
   # basic-ftp below 6.2.4 has denials of service in its directory-listing parsers
   # (GHSA-c475-qrg2-pj4r, GHSA-5pm8-86m8-9m6r, GHSA-r4jh-29pc-gfqr). get-uri 8.0.1, under
   # @lhci/cli's proxy-agent, takes basic-ftp 5; get-uri 8.0.2 takes the fix. Lighthouse

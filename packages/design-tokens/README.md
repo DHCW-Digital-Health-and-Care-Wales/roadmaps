@@ -26,8 +26,11 @@ Do not change the baseline in a pin upgrade.
 
 ## Review monthly and on each upgrade
 
+First, check `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` and remove
+any DHCW exclusion whose seven-day wait has ended.
+
 1. Compare the exact pin with `npm view dhcw-design-system version` or the
-   proposed version, including grouped Dependabot PRs. In separate scratch
+   version proposed by Dependabot. In separate scratch
    directories run `npm pack --ignore-scripts dhcw-design-system@<version>`
    and unpack each archive. Diff `tokens`, `foundations` and `components`
    under `package/src`. Include added, renamed and removed values,
@@ -55,8 +58,8 @@ Do not change the baseline in a pin upgrade.
    Use a concrete version, not a range. Wait seven days after publication:
    the owner's exception for 1.8.0 does not authorise another exclusion.
    Dependabot proposes DHCW updates separately so regeneration does not
-   hold up other packages. Keep the editor's separate GitHub
-   pin and Sass checks unchanged until STY-201, even in grouped updates.
+   hold up other packages. Keep the editor's GitHub pin and Sass checks
+   unchanged until STY-201, even if Dependabot proposes moving the pin.
    Resolve missing names, collisions, unsupported shapes or broken aliases
    against the release; never patch the generated file or substitute defaults.
    Commit the manifest, lockfile and regenerated CSS together.

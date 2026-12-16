@@ -1,12 +1,16 @@
+import { readFileSync } from "node:fs"
 import {
   colourLiteralsOutsidePrimitives,
   contrast,
   resolvedRoles,
 } from "@roadmaps/design-tokens/testing"
-import shared from "@roadmaps/design-tokens/tokens.css?raw"
 import { describe, expect, it } from "vitest"
-import css from "./index.css?raw"
 
+const shared = readFileSync(
+  new URL(import.meta.resolve("@roadmaps/design-tokens/tokens.css")),
+  "utf8",
+)
+const css = readFileSync(new URL("../src/index.css", import.meta.url), "utf8")
 const pages = ["surface", "surface-subtle"]
 const darkFills = ["header", "primary", "primary-hover"]
 

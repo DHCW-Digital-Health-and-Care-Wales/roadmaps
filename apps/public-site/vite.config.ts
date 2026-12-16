@@ -124,8 +124,6 @@ export default defineConfig(({ command, mode }) => ({
     ),
   ],
   test: {
-    // Vitest stubs even ?raw stylesheets unless they are included.
-    css: { include: [/\/src\/index\.css/, /\/design-tokens\/tokens\.css/] },
     // Vitest resets the base to '/'; keep the deployed paths in tests.
     env: { BASE_URL: "/product-roadmaps/" },
     exclude: ["**/node_modules/**", "e2e/**"],

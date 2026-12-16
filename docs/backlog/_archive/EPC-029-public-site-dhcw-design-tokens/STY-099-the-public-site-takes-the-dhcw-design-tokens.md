@@ -204,12 +204,14 @@ ADR-022 comparison, alongside the resolved values in
   opacity, focus, inline and indirect class uses alongside allowed roles
   and decorative data. The shared selector rejects an unread name in the
   test's nested conditional, which the public selector missed. The shared
-  literal check failed on
-  all six public category colours before they moved to `:root` primitives.
-  Public `src/contrast.test.ts` resolves both sizes,
+  literal check failed on all six public category colours before they moved
+  to `:root` primitives. Public `scripts/contrast.test.ts` resolves both sizes,
   checking text at 4.5:1 and controls, focus and icons at 3:1; editor
   `src/styles/contrast.test.ts` uses the same calculation in both themes.
   The package tests detect drift even if a changed colour still passes.
+  `scripts/ci/deploy-install-check.sh` exposed the contrast test pulling
+  PostCSS into the app type-check. Keeping the test with the Node scripts
+  lets the filtered deploy build use the shared CSS without its test tools.
 - **S4:** the PR pairs the same public and staff fixtures before and after.
   Lighthouse on the English landing page and Welsh product page peaked at
   98,623 script, 10,239 stylesheet and 181,874 total bytes (limits 100,000,

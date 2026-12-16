@@ -130,6 +130,17 @@ it.each([
   }).toThrow(name)
 })
 
+it("keeps the approved role while a component copy follows a new pin", () => {
+  const local = `:root {
+    --nhsw-dashboard-nav-active: #123456;
+    --app-held-sidebar-accent: #0056b3;
+    --sidebar-accent: var(--app-held-sidebar-accent);
+  }`
+  expect(resolvedRoles("", local, "light")).toEqual({
+    "--sidebar-accent": "#0056b3",
+  })
+})
+
 it("does not let an unmodelled condition hide a changed base role", () => {
   const local = `
     :root { --block-gap: 9rem; }
@@ -139,6 +150,20 @@ it("does not let an unmodelled condition hide a changed base role", () => {
   `
   expect(() => resolvedRoles("", local, "light")).toThrow(
     /Unrecognised.*@media.*--block-gap/,
+  )
+})
+
+it.each([
+  ["--dhcw-source-missing", "Unresolved reference"],
+  ["--link", "Circular reference"],
+])("identifies the theme and broken reference through %s", (target, reason) => {
+  const local = `
+    :root { --link: var(--ink); --ink: #123456; }
+    .dark { --ink: var(${target}); }
+  `
+  expect(resolvedRoles("", local, "light")["--link"]).toBe("#123456")
+  expect(() => resolvedRoles("", local, "dark")).toThrow(
+    `dark: ${reason}: --link -> --ink -> ${target}`,
   )
 })
 

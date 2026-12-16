@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "@roadmaps/design-tokens/tokens.css";
 /* Every subset, latin-ext included (Welsh ŵ and ŷ); each is fetched only when used. */
 @import "@fontsource-variable/roboto";
 
@@ -67,52 +68,15 @@
 @custom-variant pinned (@media (width >= 40rem) and (height >= 500px));
 
 /*
- * Three tiers (ADR-010; src/styles/AGENTS.md):
- *   1. `--nhsw-*` primitives, copied from the DHCW design system at the pinned release
- *      (package.json `dhcw-design-system`). Each cites its source; tokens.test.ts holds
- *      every value equal to it.
- *   2. `--app-dark-*` primitives: our own dark-theme values, where DHCW has none.
- *   3. Semantic tokens: shadcn's names plus our own. Each is a `var()` of a primitive or
- *      another token, never a literal colour (tested). Components use only these, and
- *      contrast.test.ts checks their pairs in both themes.
+ * Editor tokens (ADR-010, ADR-022): map the shared --dhcw-* roles to the editor's
+ * semantic utilities. Local primitives cover component values missing from the
+ * JSON (--nhsw-*), our dark colours (--app-dark-*) and approved values held
+ * during upgrades (--app-held-*).
  */
 
-/* Tier 1: DHCW primitives. `@source` names the file; each line's comment names the
+/* DHCW component copies. `@source` names the file; each line's comment names the
    Sass variable (`$name`) or the block and property the value is copied from. */
 :root {
-  /* @source src/tokens/_colours.scss */
-  --nhsw-primary-text-colour: #212b32; /* $nhswales-primary-text-colour */
-  --nhsw-secondary-text-colour: #4c6272; /* $nhswales-secondary-text-colour */
-  --nhsw-exceptional-text-colour: #ffffff; /* $nhswales-exceptional-text-colour */
-  --nhsw-link-colour: #005aa8; /* $nhswales-link-colour */
-  --nhsw-link-hover-colour: #7c2855; /* $nhswales-link-hover-colour */
-  --nhsw-primary-button: #1b365d; /* $nhswales-primary-button */
-  --nhsw-primary-button-shadow: #0e1b2f; /* $nhswales-primary-button-shadow */
-  --nhsw-colour-button-primary-hover: #32598a; /* $nhsw-colour-button-primary-hover */
-  --nhsw-delete-button: #d5281b; /* $nhswales-delete-button */
-  --nhsw-colour-button-delete-hover: #902419; /* $nhsw-colour-button-delete-hover */
-  --nhsw-page-background-white: #ffffff; /* $nhswales-page-background-white */
-  --nhsw-page-background-grey: #f0f4f5; /* $nhswales-page-background-grey */
-  --nhsw-page-background-blue: #1b365d; /* $nhswales-page-background-blue */
-  --nhsw-secondary-border-colour: #4c6272; /* $nhswales-secondary-border-colour */
-  --nhsw-grey-border-colour: #d8dde0; /* $nhswales-grey-border-colour */
-  --nhsw-colour-choice-hover-ring: #afb8bf; /* $nhsw-colour-choice-hover-ring */
-  --nhsw-focus-colour: #ffeb3b; /* $nhswales-focus-colour */
-  --nhsw-focus-text-colour: #212b32; /* $nhswales-focus-text-colour */
-
-  /* @source src/components/content/_tag.scss */
-  --nhsw-tag-grey-background: #dbe0e3; /* &--grey background-color */
-  --nhsw-tag-grey-ink: #354550; /* &--grey color */
-  --nhsw-tag-blue-background: #ccdff1; /* &--blue background-color */
-  --nhsw-tag-blue-ink: #004281; /* &--blue color */
-  --nhsw-tag-green-background: #cce5d8; /* &--green background-color */
-  --nhsw-tag-green-ink: #004c23; /* &--green color */
-  --nhsw-tag-yellow-background: #fff59d; /* &--yellow background-color */
-  --nhsw-tag-yellow-ink: #4d4712; /* &--yellow color */
-  --nhsw-tag-red-background: #f7d4d1; /* &--red background-color */
-  --nhsw-tag-red-ink: #6b140e; /* &--red color */
-  --nhsw-tag-pink-background: #efd3e3; /* &--pink background-color */
-
   /* @source src/components/site/_dashboard.scss */
   --nhsw-dashboard-nav-active: #0056b3; /* $nhsw-dashboard-nav-active */
   --nhsw-dashboard-nav-divider: rgba(
@@ -133,32 +97,11 @@
     0.6
   ); /* &::backdrop background-color */
 
-  /* @source src/tokens/_typography.scss */
-  --nhsw-font-family-base:
-    Roboto, Arial, sans-serif; /* $nhsw-font-family-base */
-  --nhsw-font-family-monospace:
-    "Fira Code", "Cascadia Mono", Consolas, "Courier New", monospace; /* $nhsw-font-family-monospace */
-  --nhsw-font-weight-bold: 700; /* $nhsw-font-weight-bold */
-  --nhsw-font-size-h1-mobile: 2rem; /* $nhsw-font-size-h1-mobile */
-  --nhsw-line-height-h1-mobile: 2.375rem; /* $nhsw-line-height-h1-mobile */
-  --nhsw-font-size-h2-mobile: 1.6875rem; /* $nhsw-font-size-h2-mobile */
-  --nhsw-line-height-h2-mobile: 2.0625rem; /* $nhsw-line-height-h2-mobile */
-  --nhsw-font-size-h3-mobile: 1.375rem; /* $nhsw-font-size-h3-mobile */
-  --nhsw-line-height-h3-mobile: 1.8125rem; /* $nhsw-line-height-h3-mobile */
-  --nhsw-font-size-h4-mobile: 1.1875rem; /* $nhsw-font-size-h4-mobile */
-  --nhsw-line-height-h4-mobile: 1.6875rem; /* $nhsw-line-height-h4-mobile */
-  --nhsw-font-size-h5-mobile: 1rem; /* $nhsw-font-size-h5-mobile */
-  --nhsw-line-height-h5-mobile: 1.5rem; /* $nhsw-line-height-h5-mobile */
-  --nhsw-font-size-body-mobile: 1rem; /* $nhsw-font-size-body-mobile */
-  --nhsw-line-height-body-mobile: 1.5rem; /* $nhsw-line-height-body-mobile */
-  --nhsw-font-size-body-extra-small: 0.875rem; /* $nhsw-font-size-body-extra-small */
-  --nhsw-line-height-body-extra-small: 1.25rem; /* $nhsw-line-height-body-extra-small */
-
   /* @source src/foundations/_button-base.scss */
   --nhsw-border-radius: 4px; /* @mixin nhsw-button-base border-radius */
 }
 
-/* Tier 2: our dark-theme values, where no DHCW colour passes contrast on the dark page. */
+/* Our dark-theme values, where no DHCW colour passes contrast on the dark page. */
 :root {
   /* Cards and menus, a step above the page (DHCW's darkest navy). */
   --app-dark-surface: #13233c;
@@ -168,45 +111,45 @@
   --app-dark-destructive: #f0857a;
 }
 
-/* Tier 3: semantic tokens, light theme (the default; ADR-005). */
+/* Semantic tokens, light theme (the default; ADR-005). */
 :root {
   color-scheme: light;
-  --background: var(--nhsw-page-background-white);
-  --foreground: var(--nhsw-primary-text-colour);
-  --card: var(--nhsw-page-background-white);
-  --card-foreground: var(--nhsw-primary-text-colour);
-  --popover: var(--nhsw-page-background-white);
-  --popover-foreground: var(--nhsw-primary-text-colour);
-  --primary: var(--nhsw-primary-button);
-  --primary-foreground: var(--nhsw-exceptional-text-colour);
-  --primary-hover: var(--nhsw-colour-button-primary-hover);
-  --secondary: var(--nhsw-page-background-grey);
-  --secondary-foreground: var(--nhsw-primary-text-colour);
-  --secondary-hover: var(--nhsw-tag-grey-background);
-  --muted: var(--nhsw-page-background-grey);
-  --muted-foreground: var(--nhsw-secondary-text-colour);
-  --accent: var(--nhsw-page-background-grey);
-  --accent-foreground: var(--nhsw-primary-text-colour);
-  --destructive: var(--nhsw-delete-button);
+  --background: var(--dhcw-nhswales-page-background-white);
+  --foreground: var(--dhcw-nhswales-primary-text-colour);
+  --card: var(--dhcw-nhswales-page-background-white);
+  --card-foreground: var(--dhcw-nhswales-primary-text-colour);
+  --popover: var(--dhcw-nhswales-page-background-white);
+  --popover-foreground: var(--dhcw-nhswales-primary-text-colour);
+  --primary: var(--dhcw-nhswales-primary-button);
+  --primary-foreground: var(--dhcw-nhswales-exceptional-text-colour);
+  --primary-hover: var(--dhcw-nhsw-colour-button-primary-hover);
+  --secondary: var(--dhcw-nhswales-page-background-grey);
+  --secondary-foreground: var(--dhcw-nhswales-primary-text-colour);
+  --secondary-hover: var(--dhcw-nhsw-colour-tag-grey-background);
+  --muted: var(--dhcw-nhswales-page-background-grey);
+  --muted-foreground: var(--dhcw-nhswales-secondary-text-colour);
+  --accent: var(--dhcw-nhswales-page-background-grey);
+  --accent-foreground: var(--dhcw-nhswales-primary-text-colour);
+  --destructive: var(--dhcw-nhswales-delete-button);
   /* The solid red button: DHCW's warning button, the same in both themes. `--destructive`
      is text and icons; in dark it is lightened to read on navy, which would barely
      change when the button turns yellow on focus. */
-  --destructive-fill: var(--nhsw-delete-button);
-  --destructive-foreground: var(--nhsw-exceptional-text-colour);
-  --destructive-hover: var(--nhsw-colour-button-delete-hover);
+  --destructive-fill: var(--dhcw-nhswales-delete-button);
+  --destructive-foreground: var(--dhcw-nhswales-exceptional-text-colour);
+  --destructive-hover: var(--dhcw-nhsw-colour-button-delete-hover);
   /* Decorative separators, exempt from 3:1 (ADR-010). A boundary someone needs to find
      a control is `--input`. */
-  --border: var(--nhsw-grey-border-colour);
-  --input: var(--nhsw-secondary-border-colour);
+  --border: var(--dhcw-nhswales-grey-border-colour);
+  --input: var(--dhcw-nhsw-colour-input-border);
   --ring: var(--focus);
   --radius: var(--nhsw-border-radius);
 
-  --link: var(--nhsw-link-colour);
-  --link-hover: var(--nhsw-link-hover-colour);
-  --focus: var(--nhsw-focus-colour);
-  --focus-foreground: var(--nhsw-focus-text-colour);
+  --link: var(--dhcw-nhswales-link-colour);
+  --link-hover: var(--dhcw-nhswales-link-hover-colour);
+  --focus: var(--dhcw-nhswales-focus-colour);
+  --focus-foreground: var(--dhcw-nhswales-focus-text-colour);
   /* The 2px bar under a DHCW button. */
-  --control-shadow: var(--nhsw-primary-button-shadow);
+  --control-shadow: var(--dhcw-nhswales-primary-button-shadow);
   /* Lifts a menu or other popup off the page, as DHCW's date picker dialog. */
   --popup-shadow: var(--nhsw-date-picker-dialog-shadow);
   /* Dims the page behind a modal dialog, as DHCW's timeout dialog; the same in both
@@ -214,88 +157,88 @@
   --overlay: var(--nhsw-timeout-modal-backdrop);
 
   /* DHCW's tag tints and inks. */
-  --status-neutral-bg: var(--nhsw-tag-grey-background);
-  --status-neutral-fg: var(--nhsw-tag-grey-ink);
-  --status-neutral-border: var(--nhsw-tag-grey-ink);
-  --status-info-bg: var(--nhsw-tag-blue-background);
-  --status-info-fg: var(--nhsw-tag-blue-ink);
-  --status-info-border: var(--nhsw-tag-blue-ink);
-  --status-success-bg: var(--nhsw-tag-green-background);
-  --status-success-fg: var(--nhsw-tag-green-ink);
-  --status-success-border: var(--nhsw-tag-green-ink);
-  --status-warning-bg: var(--nhsw-tag-yellow-background);
-  --status-warning-fg: var(--nhsw-tag-yellow-ink);
-  --status-warning-border: var(--nhsw-tag-yellow-ink);
-  --status-danger-bg: var(--nhsw-tag-red-background);
-  --status-danger-fg: var(--nhsw-tag-red-ink);
-  --status-danger-border: var(--nhsw-tag-red-ink);
+  --status-neutral-bg: var(--dhcw-nhsw-colour-tag-grey-background);
+  --status-neutral-fg: var(--dhcw-nhsw-colour-tag-grey-text);
+  --status-neutral-border: var(--dhcw-nhsw-colour-tag-grey-text);
+  --status-info-bg: var(--dhcw-nhsw-colour-tag-blue-background);
+  --status-info-fg: var(--dhcw-nhsw-colour-tag-blue-text);
+  --status-info-border: var(--dhcw-nhsw-colour-tag-blue-text);
+  --status-success-bg: var(--dhcw-nhsw-colour-tag-green-background);
+  --status-success-fg: var(--dhcw-nhsw-colour-tag-green-text);
+  --status-success-border: var(--dhcw-nhsw-colour-tag-green-text);
+  --status-warning-bg: var(--dhcw-nhsw-colour-tag-yellow-background);
+  --status-warning-fg: var(--dhcw-nhsw-colour-tag-yellow-text);
+  --status-warning-border: var(--dhcw-nhsw-colour-tag-yellow-text);
+  --status-danger-bg: var(--dhcw-nhsw-colour-tag-red-background);
+  --status-danger-fg: var(--dhcw-nhsw-colour-tag-red-text);
+  --status-danger-border: var(--dhcw-nhsw-colour-tag-red-text);
 
   /* The navy header band, the same in both themes (STY-016 D4): DHCW's page-background
      blue, with white text and DHCW's grey border. Its controls hover a step lighter. */
-  --header: var(--nhsw-page-background-blue);
-  --header-foreground: var(--nhsw-exceptional-text-colour);
-  --header-hover: var(--nhsw-colour-button-primary-hover);
-  --header-border: var(--nhsw-grey-border-colour);
+  --header: var(--dhcw-nhswales-page-background-blue);
+  --header-foreground: var(--dhcw-nhswales-exceptional-text-colour);
+  --header-hover: var(--dhcw-nhsw-colour-button-primary-hover);
+  --header-border: var(--dhcw-nhswales-grey-border-colour);
 
   /* The dashboard shell's navy navigation (STY-054), the same in both themes: DHCW's
      page-background blue, its current page DHCW's active blue. */
-  --sidebar: var(--nhsw-page-background-blue);
-  --sidebar-foreground: var(--nhsw-exceptional-text-colour);
-  --sidebar-primary: var(--nhsw-exceptional-text-colour);
-  --sidebar-primary-foreground: var(--nhsw-page-background-blue);
+  --sidebar: var(--dhcw-nhswales-page-background-blue);
+  --sidebar-foreground: var(--dhcw-nhswales-exceptional-text-colour);
+  --sidebar-primary: var(--dhcw-nhswales-exceptional-text-colour);
+  --sidebar-primary-foreground: var(--dhcw-nhswales-page-background-blue);
   --sidebar-accent: var(--nhsw-dashboard-nav-active);
-  --sidebar-accent-foreground: var(--nhsw-exceptional-text-colour);
+  --sidebar-accent-foreground: var(--dhcw-nhswales-exceptional-text-colour);
   --sidebar-border: var(--nhsw-dashboard-nav-divider);
   --sidebar-ring: var(--focus);
 }
 
-/* Tier 3, dark theme: our extension (DHCW has none), derived from DHCW's navies. */
+/* Our dark theme uses DHCW's navies, not its experimental dark palette. */
 .dark {
   color-scheme: dark;
-  --background: var(--nhsw-primary-button-shadow);
-  --foreground: var(--nhsw-page-background-grey);
+  --background: var(--dhcw-nhswales-primary-button-shadow);
+  --foreground: var(--dhcw-nhswales-page-background-grey);
   --card: var(--app-dark-surface);
-  --card-foreground: var(--nhsw-page-background-grey);
+  --card-foreground: var(--dhcw-nhswales-page-background-grey);
   --popover: var(--app-dark-surface);
-  --popover-foreground: var(--nhsw-page-background-grey);
+  --popover-foreground: var(--dhcw-nhswales-page-background-grey);
   /* A mid blue, not a pale one: a pale fill turning yellow on focus barely changes. */
-  --primary: var(--nhsw-colour-button-primary-hover);
-  --primary-foreground: var(--nhsw-exceptional-text-colour);
+  --primary: var(--dhcw-nhsw-colour-button-primary-hover);
+  --primary-foreground: var(--dhcw-nhswales-exceptional-text-colour);
   /* Hover darkens, as the light theme's lightens: the two blues swap. */
-  --primary-hover: var(--nhsw-primary-button);
-  --secondary: var(--nhsw-page-background-blue);
-  --secondary-foreground: var(--nhsw-page-background-grey);
-  --secondary-hover: var(--nhsw-colour-button-primary-hover);
-  --muted: var(--nhsw-page-background-blue);
-  --muted-foreground: var(--nhsw-colour-choice-hover-ring);
-  --accent: var(--nhsw-page-background-blue);
-  --accent-foreground: var(--nhsw-page-background-grey);
+  --primary-hover: var(--dhcw-nhswales-primary-button);
+  --secondary: var(--dhcw-nhswales-page-background-blue);
+  --secondary-foreground: var(--dhcw-nhswales-page-background-grey);
+  --secondary-hover: var(--dhcw-nhsw-colour-button-primary-hover);
+  --muted: var(--dhcw-nhswales-page-background-blue);
+  --muted-foreground: var(--dhcw-nhsw-colour-choice-hover-ring);
+  --accent: var(--dhcw-nhswales-page-background-blue);
+  --accent-foreground: var(--dhcw-nhswales-page-background-grey);
   --destructive: var(--app-dark-destructive);
-  --border: var(--nhsw-secondary-border-colour);
-  --input: var(--nhsw-colour-choice-hover-ring);
+  --border: var(--dhcw-nhswales-secondary-border-colour);
+  --input: var(--dhcw-nhsw-colour-choice-hover-ring);
 
   --link: var(--app-dark-link);
-  --link-hover: var(--nhsw-tag-pink-background);
+  --link-hover: var(--dhcw-nhsw-colour-tag-pink-background);
   /* `--focus` and `--focus-foreground` keep their light values: on navy, the yellow
      part of the indicator is the one that contrasts. */
-  --control-shadow: var(--nhsw-secondary-border-colour);
+  --control-shadow: var(--dhcw-nhswales-secondary-border-colour);
 
   /* The tag palette inverted: tints on inks. */
-  --status-neutral-bg: var(--nhsw-tag-grey-ink);
-  --status-neutral-fg: var(--nhsw-tag-grey-background);
-  --status-neutral-border: var(--nhsw-tag-grey-background);
-  --status-info-bg: var(--nhsw-tag-blue-ink);
-  --status-info-fg: var(--nhsw-tag-blue-background);
-  --status-info-border: var(--nhsw-tag-blue-background);
-  --status-success-bg: var(--nhsw-tag-green-ink);
-  --status-success-fg: var(--nhsw-tag-green-background);
-  --status-success-border: var(--nhsw-tag-green-background);
-  --status-warning-bg: var(--nhsw-tag-yellow-ink);
-  --status-warning-fg: var(--nhsw-tag-yellow-background);
-  --status-warning-border: var(--nhsw-tag-yellow-background);
-  --status-danger-bg: var(--nhsw-tag-red-ink);
-  --status-danger-fg: var(--nhsw-tag-red-background);
-  --status-danger-border: var(--nhsw-tag-red-background);
+  --status-neutral-bg: var(--dhcw-nhsw-colour-tag-grey-text);
+  --status-neutral-fg: var(--dhcw-nhsw-colour-tag-grey-background);
+  --status-neutral-border: var(--dhcw-nhsw-colour-tag-grey-background);
+  --status-info-bg: var(--dhcw-nhsw-colour-tag-blue-text);
+  --status-info-fg: var(--dhcw-nhsw-colour-tag-blue-background);
+  --status-info-border: var(--dhcw-nhsw-colour-tag-blue-background);
+  --status-success-bg: var(--dhcw-nhsw-colour-tag-green-text);
+  --status-success-fg: var(--dhcw-nhsw-colour-tag-green-background);
+  --status-success-border: var(--dhcw-nhsw-colour-tag-green-background);
+  --status-warning-bg: var(--dhcw-nhsw-colour-tag-yellow-text);
+  --status-warning-fg: var(--dhcw-nhsw-colour-tag-yellow-background);
+  --status-warning-border: var(--dhcw-nhsw-colour-tag-yellow-background);
+  --status-danger-bg: var(--dhcw-nhsw-colour-tag-red-text);
+  --status-danger-fg: var(--dhcw-nhsw-colour-tag-red-background);
+  --status-danger-border: var(--dhcw-nhsw-colour-tag-red-background);
 }
 
 /*
@@ -317,30 +260,31 @@
 }
 
 @theme inline {
-  --font-sans: "Roboto Variable", var(--nhsw-font-family-base);
+  --font-sans: "Roboto Variable", var(--dhcw-nhsw-font-family-base);
   --font-heading: var(--font-sans);
-  --font-mono: var(--nhsw-font-family-monospace);
+  /* Preserve invitation field metrics rather than taking DHCW's longer stack. */
+  --font-mono: "Fira Code", "Cascadia Mono", Consolas, "Courier New", monospace;
 
   /* DHCW's mobile type scale at every width (ADR-010). Headings are bold. */
-  --text-heading-xl: var(--nhsw-font-size-h1-mobile);
-  --text-heading-xl--line-height: var(--nhsw-line-height-h1-mobile);
-  --text-heading-xl--font-weight: var(--nhsw-font-weight-bold);
-  --text-heading-l: var(--nhsw-font-size-h2-mobile);
-  --text-heading-l--line-height: var(--nhsw-line-height-h2-mobile);
-  --text-heading-l--font-weight: var(--nhsw-font-weight-bold);
-  --text-heading-m: var(--nhsw-font-size-h3-mobile);
-  --text-heading-m--line-height: var(--nhsw-line-height-h3-mobile);
-  --text-heading-m--font-weight: var(--nhsw-font-weight-bold);
-  --text-heading-s: var(--nhsw-font-size-h4-mobile);
-  --text-heading-s--line-height: var(--nhsw-line-height-h4-mobile);
-  --text-heading-s--font-weight: var(--nhsw-font-weight-bold);
-  --text-heading-xs: var(--nhsw-font-size-h5-mobile);
-  --text-heading-xs--line-height: var(--nhsw-line-height-h5-mobile);
-  --text-heading-xs--font-weight: var(--nhsw-font-weight-bold);
-  --text-body: var(--nhsw-font-size-body-mobile);
-  --text-body--line-height: var(--nhsw-line-height-body-mobile);
-  --text-body-xs: var(--nhsw-font-size-body-extra-small);
-  --text-body-xs--line-height: var(--nhsw-line-height-body-extra-small);
+  --text-heading-xl: var(--dhcw-nhsw-font-size-h1-mobile);
+  --text-heading-xl--line-height: var(--dhcw-nhsw-line-height-h1-mobile);
+  --text-heading-xl--font-weight: var(--dhcw-nhsw-font-weight-bold);
+  --text-heading-l: var(--dhcw-nhsw-font-size-h2-mobile);
+  --text-heading-l--line-height: var(--dhcw-nhsw-line-height-h2-mobile);
+  --text-heading-l--font-weight: var(--dhcw-nhsw-font-weight-bold);
+  --text-heading-m: var(--dhcw-nhsw-font-size-h3-mobile);
+  --text-heading-m--line-height: var(--dhcw-nhsw-line-height-h3-mobile);
+  --text-heading-m--font-weight: var(--dhcw-nhsw-font-weight-bold);
+  --text-heading-s: var(--dhcw-nhsw-font-size-h4-mobile);
+  --text-heading-s--line-height: var(--dhcw-nhsw-line-height-h4-mobile);
+  --text-heading-s--font-weight: var(--dhcw-nhsw-font-weight-bold);
+  --text-heading-xs: var(--dhcw-nhsw-font-size-h5-mobile);
+  --text-heading-xs--line-height: var(--dhcw-nhsw-line-height-h5-mobile);
+  --text-heading-xs--font-weight: var(--dhcw-nhsw-font-weight-bold);
+  --text-body: var(--dhcw-nhsw-font-size-body-mobile);
+  --text-body--line-height: var(--dhcw-nhsw-line-height-body-mobile);
+  --text-body-xs: var(--dhcw-nhsw-font-size-body-extra-small);
+  --text-body-xs--line-height: var(--dhcw-nhsw-line-height-body-extra-small);
 
   --shadow-control: 0 2px 0 var(--control-shadow);
   /* The bar under a secondary button: its own border colour (DHCW's secondary). */

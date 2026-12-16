@@ -361,14 +361,15 @@ in [ADR-008](../../docs/adr/ADR-008-internationalisation-english-and-welsh.md) a
 
 The look follows the
 [Digital Health and Care Wales design system](https://github.com/DHCW-Digital-Health-and-Care-Wales/dhcw-design-system)
-(© Digital Health and Care Wales; code MIT, guidance OGL v3.0). Its colours, type scale,
-corner radius and yellow focus indicator are copied into `apps/editor/src/styles/globals.css` from the
-release pinned in `apps/editor/package.json` (`dhcw-design-system`), and a test keeps them
-equal to it. Its stylesheet and templates are not loaded
-([ADR-010](../../docs/adr/ADR-010-align-the-ui-with-the-dhcw-design-system.md)). The dark theme
-is ours, derived from DHCW's navies. Tailwind's default colours, sizes, radii and shadows
-are removed, so `pnpm lint` fails on any style that isn't one of these tokens. Upgrading
-the pin is described in [`apps/editor/src/styles/AGENTS.md`](src/styles/AGENTS.md).
+(© Digital Health and Care Wales; code MIT, guidance OGL v3.0).
+`apps/editor/src/styles/globals.css` maps the [shared tokens](../../packages/design-tokens/README.md)
+to the editor's Tailwind utilities. Component values missing from DHCW's JSON,
+such as the button radius, are checked against the same npm release. We keep
+the compact type scale, invitation font stack and our own dark theme, derived
+from DHCW's navies. We don't load DHCW's stylesheet or templates. Tailwind's
+default colours, sizes, radii and shadows are removed; lint rejects off-theme styles.
+[Upgrading the pin](../../packages/design-tokens/README.md#review-monthly-and-on-each-upgrade)
+is separate from adopting visual changes ([ADR-022](../../docs/adr/ADR-022-share-dhcw-design-tokens.md)).
 
 **The DHCW logo and icon** (`apps/editor/src/assets/dhcw/`, and the favicon derived from the icon) are
 not covered by DHCW's MIT or OGL licences. They are used with DHCW's permission, given by

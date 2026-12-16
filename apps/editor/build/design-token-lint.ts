@@ -212,7 +212,7 @@ const STYLE_OBJECT = [
 /** A value an SVG paint attribute may hold that is not a colour. */
 const PAINT_KEYWORD = String.raw`/^(?:none|currentColor|inherit|transparent|url\(.+\))$/`
 const PAINT_ATTRIBUTE = String.raw`/^(?:fill|stroke|color|stopColor|stop-color|floodColor|flood-color|lightingColor|lighting-color)$/`
-const PRIMITIVE = String.raw`/--(?:nhsw|app-dark)-/`
+const PRIMITIVE = String.raw`/--(?:dhcw|nhsw|app-dark|app-held)-/`
 
 /** A `style` attribute's value, and an object literal there, perhaps cast. */
 const STYLE_VALUE = 'JSXAttribute[name.name="style"] > JSXExpressionContainer'
@@ -298,7 +298,7 @@ const backDoors = [
   {
     selector: `:matches(Literal[value=${PRIMITIVE}], TemplateElement[value.raw=${PRIMITIVE}])`,
     message:
-      "A --nhsw-* or --app-dark-* primitive outside globals.css: use the semantic token built on it (ADR-010).",
+      "A --dhcw-*, --nhsw-*, --app-dark-* or --app-held-* primitive outside globals.css: use the editor semantic token built on it (ADR-010).",
   },
   {
     // Lint reads a variable's classes by its name alone, so a class list in any other

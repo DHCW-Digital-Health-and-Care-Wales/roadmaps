@@ -22,9 +22,9 @@ The sample world is what the host shows, and whatever else the control reads.
 node .agents/skills/ux-prototypes/scripts/component-page.mjs docs/analysis/{topic}-ux-analysis/{topic}-ux-prototypes.html
 ```
 
-This writes the starter page, with the app's theme tokens copied from
-`apps/editor/src/styles/globals.css` onto every `.stage` under their own names, light and
-dark. Style the host and the designs with those tokens alone, as the app's
+This writes the starter page, with tokens from `packages/design-tokens/tokens.css`
+and `apps/editor/src/styles/globals.css` on every `.stage` under their own names,
+light and dark. Style the host and the designs with those tokens alone, as the app's
 components do, so a design looks as it will when built.
 
 The starter holds one of each part the page needs; keep them all:

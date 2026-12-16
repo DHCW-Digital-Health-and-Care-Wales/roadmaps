@@ -1,3 +1,4 @@
+import { isLocalPrimitive } from "@roadmaps/design-tokens/testing"
 import { describe, expect, it } from "vitest"
 
 import { readStylesheet } from "./testing/stylesheet"
@@ -16,7 +17,7 @@ const GLOBALS = "/src/styles/globals.css"
 const css = stylesheets[GLOBALS] ?? ""
 
 describe("stylesheet discipline (ADR-010)", () => {
-  it("keeps the whole theme in globals.css, the only stylesheet", () => {
+  it("keeps globals.css the only editor stylesheet", () => {
     expect(Object.keys(stylesheets)).toEqual([GLOBALS])
   })
 
@@ -32,7 +33,7 @@ describe("stylesheet discipline (ADR-010)", () => {
     const semantic = new Set(
       declarations
         .filter((d) => d.block === ":root" || d.block === ".dark")
-        .filter((d) => !/^--(nhsw|app-dark)-/.test(d.name))
+        .filter((d) => !isLocalPrimitive(d.name))
         .map((d) => d.name),
     )
     const colours = declarations.filter(

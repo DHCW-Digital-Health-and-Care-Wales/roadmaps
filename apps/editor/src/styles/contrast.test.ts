@@ -1,7 +1,8 @@
+import { resolvedRoles } from "@roadmaps/design-tokens/testing"
+import shared from "@roadmaps/design-tokens/tokens.css?raw"
 import { describe, expect, it } from "vitest"
 
 import css from "./globals.css?raw"
-import { readStylesheet } from "./testing/stylesheet"
 
 /**
  * WCAG contrast of the semantic tokens, in both themes (ADR-010): every text pair 4.5:1
@@ -72,29 +73,6 @@ const FILLS = [
 const TEXT_MINIMUM = 4.5
 const NON_TEXT_MINIMUM = 3
 
-const { declarations } = readStylesheet(css)
-
-/** The literal each token resolves to in a theme; `.dark` overrides `:root`. */
-function theme(...blocks: string[]): (token: string) => string {
-  const values = new Map<string, string>()
-  for (const block of blocks) {
-    for (const d of declarations.filter((d) => d.block === block)) {
-      values.set(d.name, d.value)
-    }
-  }
-  return function resolve(token: string): string {
-    const value = values.get(`--${token.replace(/^--/, "")}`)
-    if (value === undefined) throw new Error(`--${token} is not declared`)
-    const reference = /^var\(--([\w-]+)\)$/.exec(value)?.[1]
-    return reference ? resolve(reference) : value
-  }
-}
-
-const themes = {
-  light: theme(":root"),
-  dark: theme(":root", ".dark"),
-}
-
 function luminance(hex: string): number {
   const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex)
   if (!match) throw new Error(`Not a #rrggbb colour: ${hex}`)
@@ -117,7 +95,14 @@ describe("contrast", () => {
     expect(contrast("#212b32", "#ffffff")).toBeCloseTo(14.42, 1)
   })
 
-  describe.each(Object.entries(themes))("%s theme", (_, resolve) => {
+  describe.each(["light", "dark"])("%s theme", (theme) => {
+    const roles = resolvedRoles(shared, css, theme)
+    function resolve(token: string) {
+      const value = roles[`--${token}`]
+      if (value === undefined)
+        throw new Error(`${theme}: --${token} is not declared`)
+      return value
+    }
     const ratio = (a: string, b: string) => contrast(resolve(a), resolve(b))
 
     it.each(TEXT_PAIRS)("text %s on %s is at least 4.5:1", (fg, bg) => {

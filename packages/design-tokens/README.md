@@ -1,9 +1,8 @@
 # Shared DHCW design tokens
 
 `@roadmaps/design-tokens/tokens.css` exports only `:root` custom properties.
-Both apps resolve it from Vite without loading it yet. In STY-201 (editor)
-and STY-099 (public site), remove the `accessSync` check in that app's
-`vite.config.ts` and add
+The editor imports it in `apps/editor/src/styles/globals.css`. In STY-099,
+replace the public site's `accessSync` check in `vite.config.ts` with
 `@import "@roadmaps/design-tokens/tokens.css";` before local theme rules.
 Use `--dhcw-<upstream name>` in theme mappings, not `--dhcw-source-*` in
 components. For example, `--dhcw-nhsw-colour-input-border` follows
@@ -32,11 +31,14 @@ any DHCW exclusion whose seven-day wait has ended.
 1. Compare the exact pin with `npm view dhcw-design-system version` or the
    version proposed by Dependabot. In separate scratch
    directories run `npm pack --ignore-scripts dhcw-design-system@<version>`
-   and unpack each archive. Diff `tokens`, `foundations` and `components`
+   and unpack each archive. Diff `tokens`, `foundations`, `utilities` and `components`
    under `package/src`. Include added, renamed and removed values,
    previously missing component values, the experimental dark theme and
    patterns such as button geometry and alert spacing. Check for a standalone
-   token stylesheet before extending this adapter.
+   token stylesheet before extending this adapter. Compare the
+   [editor logo and icon](../../apps/editor/src/assets/dhcw/README.md) with
+   `package/dist/assets/` or, if absent, the matching GitHub tag's `preview/assets/`.
+   Review any replacement separately from the pin change.
 2. Start with [STY-199's comparison](../../docs/backlog/_archive/EPC-031-design-system-alignment/STY-199-agree-the-token-source.md#source-comparison)
    and the last adoption's exceptions. For each role follow references through
    `tokens.css`, `apps/editor/src/styles/globals.css` and
@@ -58,8 +60,7 @@ any DHCW exclusion whose seven-day wait has ended.
    Use a concrete version, not a range. Wait seven days after publication:
    the owner's exception for 1.8.0 does not authorise another exclusion.
    Dependabot proposes DHCW updates separately so regeneration does not
-   hold up other packages. Keep the editor's GitHub pin and Sass checks
-   unchanged until STY-201, even if Dependabot proposes moving the pin.
+   hold up other packages.
    Resolve missing names, collisions, unsupported shapes or broken aliases
    against the release; never patch the generated file or substitute defaults.
    Commit the manifest, lockfile and regenerated CSS together.
@@ -73,12 +74,22 @@ any DHCW exclusion whose seven-day wait has ended.
    follows `var()` references, including in composite values; it does not
    evaluate layout calculations or replace browser and contrast checks.
    Extend the checked scopes when adding a theme or responsive override.
+   `editor-components.test.ts` also compares each `--nhsw-*` copy with the
+   Sass file and declaration named in `globals.css`. Check the dashboard
+   active colour and divider, popup shadow, backdrop and radius against
+   the JSON again before updating a moved reference. Compare button height,
+   gaps and pressed states with `_button-base.scss` and `_button.scss`, and
+   notice borders and padding with `_notification-banner.scss` and
+   `_warning-callout.scss`; equality of individual values cannot check these.
 5. A bump must not change the baseline. If a role moves, keep the new
    upstream value in generated CSS and explicitly override the affected
-   role in each app's theme with the last approved value, using a local
-   primitive in the editor. Record this temporary deviation and check aliases,
-   both focus colours, and contrast again. Before either app imports the CSS,
-   the override still belongs in its theme, not the generator.
+   role in each app's theme with the last approved value. In the editor put
+   that value in an `--app-held-*` primitive on `:root`. For a changed
+   component copy, keep `--nhsw-*` tracking the new source and point the
+   editor role at the held value, e.g. `--sidebar-accent: var(--app-held-sidebar-accent)`.
+   Record this temporary deviation, remove it on adoption, and
+   check aliases, both focus colours, and contrast again. Include the editor's
+   local dark colours, monospace stack, compact type and spacing in the review.
 
 For actionable differences open **one separate adoption PR for both apps**.
 Follow [ADR-022](../../docs/adr/ADR-022-share-dhcw-design-tokens.md#review-and-adoption):

@@ -10,7 +10,7 @@ import {
 // The DHCW look's anchors, in both themes (STY-018): each computed style is compared
 // with the token it should come from, read from the stylesheet, so a component that
 // reaches for another colour fails, and a retuned token does not. Token values
-// themselves are held by src/styles/tokens.test.ts and contrast.test.ts.
+// themselves are held by the shared package's baseline and the editor's contrast tests.
 
 for (const theme of THEMES) {
   test.describe(`${theme} theme`, () => {
@@ -43,7 +43,7 @@ for (const theme of THEMES) {
       )
       await expect(body).toHaveCSS(
         "font-family",
-        `"Roboto Variable", ${await tokenValue(page, "--nhsw-font-family-base")}`,
+        `"Roboto Variable", ${await tokenValue(page, "--dhcw-nhsw-font-family-base")}`,
       )
 
       const primary = page

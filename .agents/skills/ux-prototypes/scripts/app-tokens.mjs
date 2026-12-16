@@ -1,16 +1,17 @@
-// The app's theme tokens, read from apps/editor/src/styles/globals.css as CSS for a
-// prototype page: every token under its own name, on `lightSelector`, with
-// the dark theme's values on `darkSelector`.
+// Scope the editor's shared and local tokens to each prototype, not the page.
 import { readFile } from "node:fs/promises"
-import path from "node:path"
-import { fileURLToPath } from "node:url"
 
-const GLOBALS = path.join(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "../../../../apps/editor/src/styles/globals.css",
-)
-// The blocks of globals.css that hold tokens.
+const root = new URL("../../../../", import.meta.url)
 const BLOCK = /^(:root|@theme inline|\.dark) \{\n([\s\S]*?)^\}/gm
+
+async function tokenBlocks(file, required) {
+  const css = await readFile(new URL(file, root), "utf8")
+  const blocks = [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(BLOCK)]
+  for (const selector of required)
+    if (!blocks.some(([, blockSelector]) => blockSelector === selector))
+      throw new Error(`no ${selector} block of tokens found in ${file}`)
+  return blocks
+}
 
 export async function appTokens({ lightSelector, darkSelector }, indent = "") {
   const scopes = {
@@ -18,12 +19,14 @@ export async function appTokens({ lightSelector, darkSelector }, indent = "") {
     "@theme inline": lightSelector,
     ".dark": darkSelector,
   }
-  const css = await readFile(GLOBALS, "utf8")
-  const blocks = [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(BLOCK)]
-  for (const selector of Object.keys(scopes))
-    if (!blocks.some(([, blockSelector]) => blockSelector === selector))
-      throw new Error(`no ${selector} block of tokens found in globals.css`)
-  return blocks
+  const shared = await tokenBlocks("packages/design-tokens/tokens.css", [
+    ":root",
+  ])
+  const editor = await tokenBlocks(
+    "apps/editor/src/styles/globals.css",
+    Object.keys(scopes),
+  )
+  return [...shared, ...editor]
     .map(([, selector, body]) => {
       const declarations = body
         .replace(/\s*\n\s*/g, " ")

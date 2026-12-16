@@ -1,13 +1,13 @@
 # EPC-031: Design system alignment — share DHCW tokens without tying either app to Tailwind
 
 - **Status**: Active — token source and public migration agreed; the editor decision awaits public results
-- **Progress**: 2 of 28 terminal; next selectable: STY-201
+- **Progress**: 3 of 28 terminal; next selectable: none — STY-230 waits for STY-099 in EPC-029
 - **Binding ADRs**: ADR-005, ADR-008, ADR-010, ADR-016, ADR-022
 
 ## Summary
 
-The editor copies design values from DHCW; the public site keeps its own palette.
-DHCW now publishes machine-readable values. Use them once for both apps while
+The editor uses shared DHCW tokens; the public site keeps its own palette.
+Use the same published values for both apps while
 keeping staff editing compact and public reading accessible without JavaScript.
 Separate the public design choices from the move to native CSS and CSS Modules.
 Use the public site's results to decide whether to proceed with the editor.
@@ -132,7 +132,7 @@ pixel baselines. Publish paired screenshots for visible changes.
 | ------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------- | ------------------------------------------- | ----- |
 | STY-199 | [Agree the token source](../_archive/EPC-031-design-system-alignment/STY-199-agree-the-token-source.md)            | Docs                         | —                                           | ✅    |
 | STY-200 | [Generate shared CSS from DHCW tokens](../_archive/EPC-031-design-system-alignment/STY-200-generate-shared-css.md) | Infrastructure + CI/CD       | STY-199                                     | ✅    |
-| STY-201 | [Switch the editor's token source](STY-201-editor-token-source.md)                                                 | Features/UI                  | STY-200                                     |       |
+| STY-201 | [Switch the editor's token source](../_archive/EPC-031-design-system-alignment/STY-201-editor-token-source.md)     | Features/UI                  | STY-200                                     | ✅    |
 | STY-230 | [Measure the public baseline and prove the checks](STY-230-public-baseline-and-checks.md)                          | Infrastructure + Features/UI | STY-099                                     |       |
 | STY-202 | [Style the public shell with CSS Modules](STY-202-public-site-shell.md)                                            | Features/UI                  | STY-230                                     |       |
 | STY-203 | [Find a public roadmap](STY-203-public-roadmap-discovery.md)                                                       | Features/UI                  | STY-202                                     |       |

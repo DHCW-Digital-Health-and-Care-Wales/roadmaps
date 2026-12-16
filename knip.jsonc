@@ -29,8 +29,6 @@
     "apps/editor": {
       // Read as input by build/*-lint.test.ts, never imported.
       "ignore": ["build/fixtures/**"],
-      // Its Sass is read from node_modules by path, in the tokens tests.
-      "ignoreDependencies": ["dhcw-design-system"],
     },
   },
 }

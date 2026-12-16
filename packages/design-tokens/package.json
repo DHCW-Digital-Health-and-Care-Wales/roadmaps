@@ -6,7 +6,8 @@
   "license": "MIT",
   "type": "module",
   "exports": {
-    "./tokens.css": "./tokens.css"
+    "./tokens.css": "./tokens.css",
+    "./testing": "./themes.ts"
   },
   "scripts": {
     "build": "node generate.ts --check",

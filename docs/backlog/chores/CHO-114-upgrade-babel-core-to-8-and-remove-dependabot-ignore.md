@@ -29,7 +29,7 @@ At commit `bafd8e3d` (and PR #657 initial Dependabot CI run 49839971729):
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
 | `Editor: verify` (`tsc -b`)            | `apps/editor/build/react-compiler-coverage.test.ts:184`: `TS2322` — `@babel/types@8.1.6` `SourceLocation` (`filename?: string`) is not assignable to `babel-plugin-react-compiler@1.0.0`'s `@babel/types@7.29.11` `SourceLocation` (`filename: string`) | Blocked                               |
 | React Compiler coverage (`CHO-109` D4) | Under `@babel/core@8.1.5`, altered `AssignmentPattern` LVal handling causes `babel-plugin-react-compiler@1.0.0` to bail out silently on ~40 editor components with destructured default props                                                           | Blocked                               |
-| `.github/dependabot.yml:42-48`         | `version-update:semver-major` ignore on `@babel/core` has no expiry                                                                                                                                                                                     | Remove once upstream supports Babel 8 |
+| `.github/dependabot.yml:43-49`         | `version-update:semver-major` ignore on `@babel/core` has no expiry                                                                                                                                                                                     | Remove once upstream supports Babel 8 |
 
 ## Acceptance criteria
 

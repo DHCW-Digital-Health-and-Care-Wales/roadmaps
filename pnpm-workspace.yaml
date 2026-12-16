@@ -64,6 +64,11 @@ overrides:
   # ^7.1.2 takes the latest 7.x release past cooldown. Drop when @hey-api/openapi-ts's
   # tree takes cross-spawn 7.1.1 or later.
   "@hey-api/shared>cross-spawn": ^7.1.2
+  # semver 7.x below 7.8.6 has a ReDoS advisory in range parsing (GHSA-rfgr-cjwv-66j6).
+  # @hey-api/shared 0.5.0, under @hey-api/openapi-ts, pins 7.8.4 exact; ^7.8.6 aligns it
+  # with the patched 7.8.6 already in the lockfile (and past cooldown). Drop when
+  # @hey-api/openapi-ts's tree takes semver 7.8.6 or later.
+  "@hey-api/shared>semver": ^7.8.6
 
 # A version published less than a week ago is neither resolved nor installed from the
 # lockfile, CI's frozen install included, as Dependabot's cooldown holds back its

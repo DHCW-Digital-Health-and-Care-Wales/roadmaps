@@ -39,7 +39,7 @@ and replacing `NotPublishedNotice`'s `"Save to shared draft first…"` with `"Sa
 publish instead…"`, `3A` header draft-vs-published status cue in `RoadmapHeader` plus
 `contrast.test.ts` pair, English and Welsh copy (`en.ts`, `cy.ts`), and unit, component
 plus full-stack E2E tests. Snapshot list, read-only viewing and Pass 2 header actions
-live in `STY-188` and `STY-218`; list and sidebar cues live in `STY-189`.
+live in `STY-188` and `STY-218`; cards follow in `STY-189` and navigation in `STY-219`.
 
 ## Acceptance criteria
 
@@ -176,5 +176,5 @@ text-status-info-fg`, with a right-hand `action` slot reserved for `STY-188` Pas
 - Pass 2 header actions (`View published version`, `Snapshots`, `Publish latest`),
   snapshot list and read-only snapshot viewing (`STY-188`, `STY-218`).
 - Roadmap list (`RoadmapCard`) and sidebar (`RoadmapNavigation`) draft and scratch cues
-  (`STY-189`).
+  (`STY-189` and `STY-219` respectively).
 - Reconciling `ButtonGroup` with `SegmentedSwitch`'s `Button join` axis (`CHO-112`).

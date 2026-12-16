@@ -299,6 +299,6 @@ and this story settle)
   (`STY-198`).
 - Decoupling Save from Publish and adding optional save notes (`STY-187`).
 - Snapshot browsing (`STY-188`) and choosing a snapshot to publish (`STY-218`).
-- Roadmap list and sidebar cues for server scratch and shared drafts (`STY-189`).
+- Roadmap cards (`STY-189`) and navigation (`STY-219`) for private edits and shared drafts.
 - 23-day scratch expiry warning banner (`STY-194`, `Placeholder`).
 - Cross-roadmap "Save all" (`STY-195`, `Placeholder`).

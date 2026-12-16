@@ -31,8 +31,8 @@ regeneration, minimal editor `api-error.ts` (`roadmap.snapshot_unreadable`),
 `ApiRoadmapRepository` derivation of `published = roadmap.publication !== null` plus
 `createTestRoadmapResponse` and `fake-api.ts` updates, and real-PostgreSQL integration,
 snapshot-consistency, cross-tenant sweep and role-by-route matrix tests. Zero DB
-migration. No editor snapshot UI (`STY-187`, `STY-188`, `STY-189`) and no side-by-side
-diff (`STY-192`).
+migration. No editor snapshot UI (`STY-188`, `STY-218`), draft cues (`STY-217`,
+`STY-189`, `STY-219`) or side-by-side diff (`STY-192`).
 
 ## Acceptance criteria
 

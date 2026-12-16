@@ -138,4 +138,4 @@ checks report zero violations
 - Core `RoadmapDetailPage` live server scratch sync, hydration, stale-tab recovery and
   discard (`STY-186`).
 - Decoupling Save from Publish and `ItemDialog`/`RemovalDialog` Save wording (`STY-187`).
-- Roadmap list and sidebar cues for server scratch and shared drafts (`STY-189`).
+- Roadmap cards (`STY-189`) and navigation (`STY-219`) for private edits and shared drafts.

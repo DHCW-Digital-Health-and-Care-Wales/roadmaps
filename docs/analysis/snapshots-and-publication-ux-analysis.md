@@ -67,7 +67,7 @@ The owner chose **1B** and **2B** on 14 December 2026 and **F** on 15 December
 
 [Pass 1](scratch-and-draft-save-ux-analysis.md#settled-design) owns editing, private
 saves, discard, conflict review and Save and publish. Pass 3 owns list and sidebar
-changes (STY-189). The existing sidebar still counts only this tab's pending work.
+changes (STY-189 and STY-219 respectively). The existing sidebar still counts only this tab's pending work.
 The public site, Sheets, sign-in setup, retired roadmaps, restoring content into the
 draft, live updates, comparisons, change history, resetting the draft, expiry and
 bulk actions are outside this pass.

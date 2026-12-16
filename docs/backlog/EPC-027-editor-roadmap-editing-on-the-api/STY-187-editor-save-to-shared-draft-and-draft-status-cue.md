@@ -282,6 +282,8 @@ scratch.version_conflict` closes the Save dialog and enters `STY-186`'s `1A3` st
   Direct confirmation for first publication lasts through `STY-188`; `STY-218` routes
   both entry points through review. Superseding D8's cutoff, **Unpublish roadmap**
   stays in **More** on the draft.
+- **D14** (owner, 2026-12-16, STY-189 R1 #12a, R2 #13a): D4's interim
+  sidebar wording lasts until STY-219. D7's card markers still change in STY-189.
 
 ## Starting point
 
@@ -322,7 +324,7 @@ scratch.version_conflict` closes the Save dialog and enters `STY-186`'s `1A3` st
 - Snapshot list, read-only single-snapshot view and choosing any snapshot to publish or
   revert publication (`STY-188`, `STY-218`).
 - Roadmap list (`RoadmapCard`) and sidebar (`RoadmapNavigation`) draft and scratch cues
-  (`STY-189`).
+  (`STY-189` and `STY-219` respectively).
 - Discarding the shared draft back to the published version (`STY-193`, `Placeholder`).
 - Background polling / live co-lead draft-update banner (`STY-191`, `Placeholder`).
 - Cross-roadmap "Save all" (`STY-195`, `Placeholder`).

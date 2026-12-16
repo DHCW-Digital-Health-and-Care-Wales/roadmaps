@@ -32,6 +32,10 @@ on 15 December 2026 ([STY-189 D3–D7](../backlog/EPC-027-editor-roadmap-editing
 - **1C2 and 1C3:** use **Unpublished draft changes** after publishing an
   earlier version or saving a newer draft. Count each roadmap once, even
   with both kinds of change.
+- **Wording agreed 16 December:** use **Your private edits** before and after
+  sync. Name both possible reasons in the editor count, only shared changes
+  for Viewers. A closed family's accessible name describes what it contains.
+  Text search keeps icons; only the changes filter spells out the reasons.
 
 ## Readers and where they are
 
@@ -49,9 +53,9 @@ on 15 December 2026 ([STY-189 D3–D7](../backlog/EPC-027-editor-roadmap-editing
 | Group             | What to compare                                                                                                                   | Story                                                                                                                                            |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 1. Scan cards     | Assigned after reload, All after publishing an earlier version, Welsh in dark mode, a Viewer's list and a change in this tab only | [STY-189](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md) S1, S3, Q1, Q3 |
-| 2. Find a roadmap | Closed families, folded rail, phone drawer and narrowing after a save, as a Viewer and as an Admin                                | STY-189 S2, S3, Q1, D3                                                                                                                           |
+| 2. Find a roadmap | Closed families, folded rail, phone drawer and narrowing after a save, as a Viewer and as an Admin                                | [STY-219](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-219-find-private-edits-and-unpublished-drafts-in-navigation.md) S2–S6         |
 
-The first two passes cover editing, recovery and publication (STY-186–188).
+The first two passes cover editing, recovery and publication (STY-186–188, STY-198, STY-217–218).
 Assignment management and Account have their own journeys (STY-168, 169, 197).
 No polling, comparisons, expiry or Save all (STY-191, 192, 194, 195), restoring
 or discarding a shared draft (STY-190, 193), or retirement (STY-048).
@@ -150,18 +154,20 @@ after the latest version was published: NHS Wales App no longer qualifies for hi
 the roadmap was locked, the pencil looked like an Edit button and the notebook
 resembled the shared draft. On the folded rail, give the roadmap name and
 changes on hover and keyboard focus. Keep the full text when narrowed, including on touch.
-Retain the existing count behaviour: hide zero, link to one unless already there,
+Retain the existing count behaviour: hide zero, link to one unless already on its draft,
 and toggle filtering for two or more. The rail opens narrowed with focus on the
 count. Narrowing clears search and reveals matches inside closed families. Typing
 a search replaces the filter. Fewer than two matches ends it.
 
 ## Decisions needed
 
-| Question                        | Choice for the owner                                                                 | Recommendation                                                                                                           |
-| ------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| STY-189 S2 · count wording      | Name both possible reasons for editors, or only reasons present?                     | **Both for editors**, shared only for Viewers.                                                                           |
-| STY-189 S3 · closed families    | Keep the short family names with states as drawn, or explicitly name the contents?   | **Name the contents** in the accessible name, e.g. “Data & Analytics, contains roadmaps with unpublished draft changes”. |
-| STY-189 S1–S2 · private wording | Use one presence label before and after sync, or distinguish tab-only work here too? | **Your private edits** for both. Keep sync failures and recovery on the roadmap (STY-186).                               |
+The owner accepted all three recommendations on 16 December (see [Outcome](#outcome)).
+
+| Question                                 | Choice for the owner                                                                 | Recommendation                                                                                                           |
+| ---------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| STY-219 S2 · count wording               | Name both possible reasons for editors, or only reasons present?                     | **Both for editors**, shared only for Viewers.                                                                           |
+| STY-219 S3 · closed families             | Keep the short family names with states as drawn, or explicitly name the contents?   | **Name the contents** in the accessible name, e.g. “Data & Analytics, contains roadmaps with unpublished draft changes”. |
+| STY-189 S1, STY-219 S2 · private wording | Use one presence label before and after sync, or distinguish tab-only work here too? | **Your private edits** for both. Keep sync failures and recovery on the roadmap (STY-186).                               |
 
 ## Not yet drawn
 
@@ -170,8 +176,8 @@ do not simulate search, zero or one result, resizing, focus movement, announceme
 or a change of role. Loading, empty lists, failed reads and retry, expired sessions
 and access loss keep their existing or Pass 1 paths. Do not present a failed read as
 zero changes. The editor build still needs keyboard, screen-reader, axe and both
-language and theme checks, including at the narrowest sidebar width. Add both
-catalogue translations with STY-189.
+language and theme checks, including at the narrowest sidebar width. Add English
+and Welsh copy with each story.
 
 ## What does not change
 
@@ -199,3 +205,8 @@ record the combined count (Q2), the 1C and 2C layouts (Q1) and the shared
 columns with a right-aligned group. The folded rail still omits change icons.
 D7 applies 2C5D's solid bars throughout navigation and increases the gap
 between the active filter's yellow bar and its label.
+
+On 16 December the owner split Pass 3. STY-189 D9–D15 cover the shared
+calculation, card wording and recovery boundaries.
+[STY-219 D1–D7](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-219-find-private-edits-and-unpublished-drafts-in-navigation.md#decisions)
+cover navigation wording, filtering, focus and announcements.

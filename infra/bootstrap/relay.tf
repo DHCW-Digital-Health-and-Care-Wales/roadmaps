@@ -22,10 +22,12 @@ resource "google_pubsub_topic" "wake" {
   depends_on = [google_project_service.this]
 }
 
+# Keyed on the static local map rather than google_pubsub_topic.wake so `terraform import`
+# into an empty state knows every key before the wake topics exist in state.
 resource "google_pubsub_topic_iam_member" "relay_publishes" {
-  for_each = google_pubsub_topic.wake
+  for_each = local.pipeline.wakes
 
-  topic  = each.value.id
+  topic  = google_pubsub_topic.wake[each.key].id
   role   = "roles/pubsub.publisher"
   member = local.sa_member["dev-build-relay"]
 

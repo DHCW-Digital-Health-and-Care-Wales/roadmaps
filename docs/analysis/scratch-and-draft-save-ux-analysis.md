@@ -83,7 +83,7 @@ _Settled 2026-12-14 in `STY-186` D3–D4 and `STY-187` D3–D4 (story grilling c
 - **Journey 3 — Header status cue & sidebar (`3A`, `STY-187` D4 & `STY-217` D5)**: one
   slot below `Assigned leads` — quiet green inline line when up to date (`3A1`), blue
   strip when draft changes exist (`3A2`/`3A3`/`3A5`/`3A6`), and `NotPublishedNotice` when
-  unpublished (`3A4`), preserving Pass 2 (`STY-188`) headroom — delivered in `STY-217`.
+  unpublished (`3A4`). Reserve room for `STY-188` history and `STY-218` publication review.
   Keep shipped sidebar and card markers until `STY-189`.
 
 ## Readers and where they are
@@ -117,7 +117,8 @@ _Settled 2026-12-14 in `STY-186` D3–D4 and `STY-187` D3–D4 (story grilling c
 
 - **Snapshot list, read-only single-snapshot view ("View published version") and choosing
   the latest or an earlier snapshot to publish/unpublish**: Pass 2
-  (`snapshots-and-publication-ux-analysis`, [STY-188](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md)).
+  (`snapshots-and-publication-ux-analysis`, [STY-188](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md)
+  and [STY-218](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-218-choose-the-published-roadmap-version.md)).
 - **`RoadmapsPage` (`RoadmapCard`) and `RoadmapNavigation` server-backed cues, counts and
   narrowed filter**: Pass 3 (`draft-and-scratch-navigation-cues-ux-analysis`,
   [STY-189](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md)).
@@ -279,7 +280,7 @@ opens a roadmap in one of three states: **Published & up to date** (`NHS Wales A
 owner-only RLS), **Published with unpublished draft changes** (`NHS Wales App` at `09:35`
 after Carys saves `rev 6`, public site still showing `rev 4` from `10 December 2026`), or
 **Not published** (`Patient messaging` at `09:45`). All three designs cover `STY-187`'s
-header states cleanly while considering how Pass 2 (`STY-188`) will add `"View published
+header states cleanly while considering how Pass 2 (`STY-188`, `STY-218`) will add `"View published
 version"`, `"Snapshots"` and `"Publish latest"`.
 
 | Design                                                                            | Idea                                                                                                                                                                                                                                                                                                                                                                                                                                 | Strengths                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Risks                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -292,7 +293,7 @@ version"`, `"Snapshots"` and `"Publish latest"`.
 under `Assigned leads`)**. It keeps routine published roadmaps effortless to scan (`3A1`),
 makes unpublished shared drafts unmistakable for Viewers (`3A3`), preserves
 `NotPublishedNotice` (`3A4`), passes Welsh (`3A5`) and dark-mode (`3A6`) checks with zero
-overflow, and gives Pass 2 (`STY-188`) a right-hand action slot inside the draft-ahead
+overflow, and gives Pass 2 (`STY-188`, `STY-218`) a right-hand action slot inside the draft-ahead
 strip (`3A2`) without permanently boxing up-to-date roadmaps (`3A1`).
 
 ## Decisions needed
@@ -378,7 +379,7 @@ header status cue split into `STY-217` (`STY-187` D12).
   `DisconnectQuestion`, `AccountPage`, `InvitationAcceptPage`, `AssignedLeadsPanel`,
   `Members`): copy and trigger rules are settled in _What every design shares_ above; no
   new layout artboards are needed.
-- **Pass 2 (`STY-188`) header actions** (`View published version`, `Snapshots`,
+- **Pass 2 (`STY-188`, `STY-218`) header actions** (`View published version`, `Snapshots`,
   `Publish latest`): intentionally omitted here per `STY-187` D3; drawn in
   `snapshots-and-publication-ux-analysis`.
 

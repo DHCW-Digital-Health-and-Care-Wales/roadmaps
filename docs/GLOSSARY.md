@@ -16,7 +16,7 @@ marked _(API only)_ name what the API stores and the editor does not yet use.
   Roadmap index, Worksheet, Item ID
 - [Tenancy and history](#tenancy-and-history): Tenant, Membership, Sign-in identity,
   Admin, Viewer, Assignment, Assigned lead, Scratch, Draft, Change set, Snapshot,
-  Publication, Retired
+  Publication, Published versions, Retired
 - [Connection](#connection): Connection, Session, Expired session, Renew, Access token
 - [Problems](#problems): Problem kind, Retryable problem, Forbidden
 - [Languages](#languages): Supported language, Catalogue, Endonym
@@ -388,9 +388,13 @@ A saved version of a roadmap or a tenant's lists, fixed at the point of a change
 _Avoid_: Backup, copy
 
 **Publication**:
-The snapshot chosen for the public site to show once it reads from the API.
-An unpublished roadmap has no active publication.
+The choice of one snapshot for the public site to show. Unpublishing ends that
+choice without deleting the roadmap or its saved versions.
 _Avoid_: Release, live version
+
+**Published versions** _(planned)_:
+The distinct snapshots ever chosen for publication, including the current one
+if any. This records what was chosen, not when the public site showed it.
 
 **Unpublished draft changes** _(API only)_:
 The shared draft is a different saved version from the one currently published,

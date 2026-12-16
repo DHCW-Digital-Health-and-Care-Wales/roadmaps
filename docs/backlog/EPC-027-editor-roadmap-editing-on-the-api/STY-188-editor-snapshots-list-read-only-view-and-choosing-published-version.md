@@ -1,7 +1,6 @@
-# STY-188: Editor snapshots list, read-only snapshot view and choosing the published version
+# STY-188: Browse all snapshots or published versions and open a saved roadmap read-only
 
-- **Status**: Needs grilling — adds API-mode snapshot list, read-only single-snapshot view
-  (including published version) and choosing any snapshot to publish or revert publication
+- **Status**: Proposed — agreed 2026-12-16; choosing the published version moves to STY-218.
 - **Type**: Feature
 - **Area**: Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E + Docs
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
@@ -9,31 +8,21 @@
   [Pass 2 design](../../analysis/snapshots-and-publication-ux-analysis.md#settled-design) (UX prototype settled in D5–D7)
 - **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-010, ADR-015 §History, §Publication;
   ADR-019 §What members and assigned leads may do
-- **Suggested model**: Opus — read-only snapshot viewing state/routing, snapshot picker
-  and publication rollback UX, role gating for Viewers vs publishers and full-stack E2E
+- **Suggested model**: Opus — snapshot routing, filtered pagination and preserving private edits across navigation
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
-Completes the API-mode publication workflow by letting every tenant member browse a
-roadmap's immutable snapshots and view any single snapshot read-only — including comparing
-mentally against the currently published version ("View published version") or inspecting
-an older snapshot — and letting authorised publishers (`roadmap.canPublish`) choose either
-the latest shared-draft snapshot or any earlier snapshot to become the published version
-served on the public site (effectively reverting what public readers see without changing
-the shared draft), or unpublish the roadmap.
+Every tenant member can browse all saved versions of a roadmap or just those chosen
+for publication. They can open the currently published version or follow a meeting link
+to an earlier one, then return to the shared draft without losing private work.
+[STY-218](STY-218-choose-the-published-roadmap-version.md) adds publishing from this view.
 
 ## Scope
 
-Dedicated API-mode snapshots/publications port under `apps/editor/src/domain/` and
-adapter under `apps/editor/src/infrastructure/roadmaps-api/` (leaving Sheets-shared
-`RoadmapRepository` untouched), snapshot list, read-only single-snapshot view mode (and
-route/search param if chosen by prototype), snapshot-pinned Publish/Revert and Unpublish
-dialogs under `apps/editor/src/features/roadmaps/`, English and Welsh copy (`en.ts`,
-`cy.ts`), `docs/GLOSSARY.md` updates settled with `snapshots-and-publication-ux-analysis`
-and this story, and component plus full-stack E2E tests covering the entire
-edit → scratch → draft → publish → revert-publication lifecycle. No side-by-side diff
-(`STY-192`) and no restore-into-draft (`STY-190`).
+API-only snapshot read port and adapter, tenant route, history panel, read-only
+page, English and Welsh copy, glossary and tests. Leave the Sheets-shared
+`RoadmapRepository` and existing publishing paths untouched.
 
 ## Acceptance criteria
 
@@ -61,41 +50,6 @@ shared draft
 **And** while viewing a snapshot, zero edit controls, scratch bars or item mutation
 actions appear — and returning to the shared draft preserves any existing private scratch
 
-### S3: Authorised publishers choose the latest or any earlier snapshot to become the published version (or unpublish)
-
-**Given** an editor holding `roadmap.canPublish` on a roadmap in API mode with multiple
-snapshots (e.g. published at rev 3, shared draft at rev 4, earlier snapshot at rev 2)
-**When** they choose to publish the latest snapshot (rev 4), or choose an earlier
-snapshot (rev 2) to revert what the public site shows, or unpublish the roadmap
-**Then** the confirmation states plainly which snapshot will become the published version
-on the public site (explicitly noting when reverting to an earlier snapshot that the
-shared draft stays unchanged, and warning if the chosen snapshot has zero public items)
-**And** confirming calls `POST …/publish` with `{ snapshotId }` (or `POST …/unpublish`)
-under single-replay idempotency, updates the roadmap's publication status immediately,
-and announces the outcome accessibly; members without `roadmap.canPublish` (Viewers,
-unassigned Product Leads) see no publish/unpublish controls
-
-### S4: Publishing while holding unsynced or unsaved scratch edits is unambiguous
-
-**Given** an editor who has unsaved private scratch edits on a roadmap and clicks
-"Publish" for the shared draft's latest snapshot (or another snapshot)
-**When** the publish confirmation opens
-**Then** the dialog makes it unmistakable that publishing pins the chosen saved snapshot
-and does **not** include unsaved private scratch edits (settled in Q2, offering the clear
-path to Save to shared draft first or Save and publish if they meant to include them)
-
-### S5: Full-stack E2E proves the end-to-end drafting, publishing and publication-rollback journey
-
-**Given** the real API, PostgreSQL 18 and API-mode editor in `pnpm editor:test:e2e:full-stack`
-**When** an assigned Product Lead edits an item (auto-syncing private scratch), reloads
-the page (verifying scratch hydration), saves to the shared draft with a note, publishes
-that snapshot, makes and saves a second draft change (verifying the published snapshot
-stays unchanged and a Viewer sees both the draft-ahead status and the published snapshot
-read-only), and then publishes the earlier snapshot to revert the public version
-**Then** every step succeeds cleanly, mid-edit `403` access loss on publish recovers
-cleanly (`STY-181`), and `GET /api/v1/public/{tenantSlug}/roadmaps` (or active
-publication state) reflects the chosen snapshot at every stage
-
 ### S6: Loading, empty, error, expired-session, accessibility, Welsh and glossary states hold
 
 **Given** snapshot list/detail loading, network/API failure with Retry, expired session
@@ -105,15 +59,27 @@ publication state) reflects the chosen snapshot at every stage
 violations and complete English/Welsh copy, and `docs/GLOSSARY.md` reflects the settled
 `Snapshot` / `Publication` terminology
 
-## Open questions
+### S7: Find published versions without interim saves (R1 #7a, #13a; R2 #15a–#19a)
 
-- **Q1**: Which implementation details remain for the selected design? D5–D7
-  settle the flows and appearance.
-  - **Link** — **a child route (recommended)** or a query parameter. The editor
-    drops query parameters when returning from sign-in.
-  - [Other details for grilling](../../analysis/snapshots-and-publication-ux-analysis.md#decisions-needed)
-    include labels, page size, confirmation content and what happens if publication
-    changes during unpublishing.
+**Given** November's snapshot was published again after December's, with interim drafts
+**When** a member switches from **All snapshots** to **Published versions**
+**Then** November appears once, ahead of December, with up to ten matching versions per
+page and **Load older snapshots** while more remain
+**And** both views show the save details and **Last published** date where applicable;
+only the current publication carries **Published**
+**And** a never-published selection stays open behind the panel. Explain its absence
+and offer **Show all snapshots**. If nothing has ever been published, explain that
+instead and offer the same action.
+
+### S8: Revisit a saved version without losing the draft (R1 #2a–#5a; R2 #16a, #21a)
+
+**Given** Carys has private edits, a save note and a date choice in this tab
+**When** she visits a snapshot, opens history again after a co-lead republishes,
+then returns to the draft
+**Then** history reflects the new publication without changing the selected snapshot,
+filter or reading position, and Carys returns to her work with focus restored
+**And** a colleague following her copied link through sign-in sees the same saved
+version, not Carys's private work or the newly published version.
 
 ## Decisions
 
@@ -177,20 +143,37 @@ violations and complete English/Welsh copy, and `docs/GLOSSARY.md` reflects the 
   (split from `STY-187` D12) because this story mounts its Pass 2 `"View published
 version"`, `"Snapshots"` and `"Publish latest"` controls inside `STY-217`'s `3A` header
   status slot.
-
-## Starting point
-
-- Audited at `666ec8a9` (2026-12-13):
-  - `apps/editor/src/features/roadmaps/editing/use-published-state.ts` and
-    `published-state-dialog.tsx` currently model publishing as a binary toggle
-    (`publishing = !roadmap.published`); once `STY-187` decouples Save from Publish, a
-    published roadmap whose shared draft is ahead (or any roadmap with multiple snapshots)
-    needs Publish/Republish/Revert-to-snapshot alongside Unpublish.
-  - `apps/editor/src/features/roadmaps/components/roadmap-items.tsx` already renders a
-    clean read-only view when `canEdit={false}` (`STY-139`), which the read-only
-    single-snapshot view can reuse directly.
-  - `apps/editor/src/routes/` uses TanStack Router hash history (`ADR-004`); any new route
-    regenerates `apps/editor/src/routeTree.gen.ts` via `pnpm editor:build`.
+- **D9** (owner, 2026-12-16, R1 #1a): split for review. Keep S1–S2 here; move S3–S5
+  verbatim to [STY-218](STY-218-choose-the-published-roadmap-version.md), including
+  D3's writes, D5–D7's publication actions and D8's **Publish latest**. S6 applies
+  to both. Until then STY-187/STY-217's draft publication controls continue unchanged.
+- **D10** (owner, 2026-12-16, #2a confirmed R2, R1 #3a): use the child path
+  `#/$tenantSlug/roadmaps/$roadmapId/snapshots/$snapshotId` (roadmap slug). Sign-in
+  drops queries. Keep panel and filter local. Highlight the parent roadmap; ordinary
+  links from cards, sidebar, rail, drawer, Account and Members always open the draft.
+  **View published version** links to the active snapshot only when one exists.
+- **D11** (owner, 2026-12-16, R1 #4a): a same-roadmap visit keeps sync running,
+  private edits, note, date choice, scroll and return focus in this tab. Clear
+  **Publish now…** on leaving the draft. A cold visit uses the banner for focus and
+  normal private-edit recovery on return. Existing sign-out and access-loss rules apply.
+- **D12** (owner, 2026-12-16, R1 #6a, #7a, #13a; R2 #15a–#17a): **Snapshots** names
+  the panel, **version** the actions. Request ten per page in either filter. Default to
+  **All snapshots** in save order. **Published versions** uses STY-184 D9–D10, not
+  client-side filtering or evidence of site deployment. Show local save times with extra
+  precision for ties, original notes and distinct last-publication dates in both views.
+- **D13** (owner, 2026-12-16, R2 #16a, #18a–#19a): preserve the filter within the
+  roadmap only. Keep never-published rows out of the filtered results (S7). For a
+  matching linked version beyond the loaded pages, show its date in the heading and
+  mark **Viewing** when reached; do not fetch intervening pages just to locate it.
+- **D14** (owner, 2026-12-16, R1 #5a, R2 #21a): separate snapshot detail and each
+  filter's pages from draft list/item queries, scoped to person, tenant and roadmap.
+  Reconcile current status, selection and loaded history on Refresh, panel reopen and
+  successful publication changes. Preserve position and filter; never mix cursors or
+  overwrite draft content. No idle polling (`STY-191`).
+- **D15** (agent, 2026-12-16): apply [Pass 2 recovery](../../analysis/snapshots-and-publication-ux-analysis.md#3-recovery-in-all-designs).
+  Retry only failed reads, keep loaded rows and focus the first appended date. Offer
+  another version for `roadmap.snapshot_unreadable`; unavailable links disclose no
+  other tenant or roadmap. Announce copy success or direct readers to the address bar.
 
 ## Out of scope
 

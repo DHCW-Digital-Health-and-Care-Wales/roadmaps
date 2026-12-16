@@ -11,7 +11,8 @@ On the original page each code identifies a pair of frames at 1280 and 375 px.
 
 **How should a member find the exact roadmap discussed at a meeting, and how should
 a lead choose which version the public site will show?** This covers one active
-roadmap at a time in API mode for [STY-188](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md).
+roadmap at a time in API mode for [STY-188](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md)
+and [STY-218](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-218-choose-the-published-roadmap-version.md).
 Only the documentation and three self-contained prototype pages change.
 
 In the [shared example](roadmap-drafting-and-publishing-ux-sample-world.md#pass-2--inspecting-and-publishing-saved-versions),
@@ -27,8 +28,12 @@ The owner chose **1B** and **2B** on 14 December 2026 and **F** on 15 December
 
 - Browse saved versions in a side panel on desktop or a bottom sheet on a phone.
   Select a date to open its read-only page. Each version has a shareable editor link.
-- Review the version before confirming publication. Keep **Unpublish roadmap**
-  in **More** on the draft. Pass 1's shortcuts still apply.
+- The 16 December decisions add a filter to **Snapshots** beyond the drawings:
+  **All snapshots** by save order or **Published versions** by most recent publication,
+  ten distinct versions per page. Keep the filter while on the same roadmap.
+- Review the version before confirming publication, including first publication.
+  Keep **Unpublish roadmap** in **More** on the draft. Pass 1's post-save
+  **Publish now…** and atomic **Save and publish** shortcuts still apply.
 - Private edits stay private. Offer a route to save them to the shared draft first.
 - Use [F · Framed paper](#f--framed-paper-on-desktop-and-phone) for versions
   older than the latest shared draft, including an older publication. Keep the
@@ -54,11 +59,11 @@ The owner chose **1B** and **2B** on 14 December 2026 and **F** on 15 December
 
 ## Journeys covered
 
-| Group                      | Journey                                                                                                                                    | Story                                                            |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
-| 1. Find a saved version    | Browse earlier versions, follow a published or shared link, inspect details and items, return to work.                                     | STY-188 S1–S2, S5–S6, Q1, D2 and D5. STY-184 supplies the reads. |
-| 2. Choose what goes public | Publish for the first time, replace a publication with the latest or an earlier version, keep private edits or save them first, unpublish. | STY-188 S3–S6, Q1, D3–D5. STY-185 supplies the writes.           |
-| 3. Recovery in all designs | Recover from a failed read, a stale choice, a lost response, session expiry or a change of access. These examples apply to A, B and C.     | STY-188 S1–S6, STY-109, STY-181 and STY-186.                     |
+| Group                      | Journey                                                                                                                                    | Story                                             |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
+| 1. Find a saved version    | Browse earlier versions, follow a published or shared link, inspect details and items, return to work.                                     | STY-188 S1–S2, S6–S8. STY-184 supplies the reads. |
+| 2. Choose what goes public | Publish for the first time, replace a publication with the latest or an earlier version, keep private edits or save them first, unpublish. | STY-218 S3–S8. STY-185 supplies the writes.       |
+| 3. Recovery in all designs | Recover from a failed read, a stale choice, a lost response, session expiry or a change of access. These examples apply to A, B and C.     | STY-188, STY-218, STY-109, STY-181 and STY-186.   |
 
 [Pass 1](scratch-and-draft-save-ux-analysis.md#settled-design) owns editing, private
 saves, discard, conflict review and Save and publish. Pass 3 owns list and sidebar
@@ -77,7 +82,7 @@ own snapshot. Both arrive at a full read-only roadmap with a dated banner, a
 **Copy link** action and **Back to shared draft**. In `1C2` and `1C3` the link still
 opens 10 December. Only the status and available routes have changed.
 
-The proposed route under the existing hash router (ADR-004) is
+The chosen route under the existing hash router (ADR-004) is
 `#/$tenantSlug/roadmaps/$roadmapId/snapshots/$snapshotId`. The editor uses the
 roadmap slug and resolves it to its UUID for the API. A child path survives the
 [sign-in return path](../../apps/editor/src/features/auth/return-path.ts), which
@@ -93,11 +98,15 @@ A local-only change cannot be recovered from a different tab or a reload.
 
 ### What the dates and labels mean
 
-- The list reads `GET …/snapshots` in descending revision order. A publish consumes
+- **All snapshots** reads `GET …/snapshots` in descending revision order. A publish consumes
   a revision without adding a snapshot. Use the local save time, author and optional
   note, never a made-up sequence number. Increase time precision for collisions.
   Show **System**, **Platform job** or **Name unavailable** as appropriate. Wrap
   notes and keep their original language. Every member can read them.
+- **Published versions** includes a republished snapshot once. For example, if Carys
+  publishes November again after December, November comes first. Both filters show
+  **Last published** from `lastPublishedAt` where present. Only the active choice is
+  **Published**. Selection for publication does not prove the site deployed it.
 - **Load older snapshots** appends using `beforeRevision = nextBeforeRevision`
   until the cursor is null. In `1A2` the example requests two rows to exercise the
   boundary. The other complete lists show the same four versions after loading.
@@ -142,7 +151,8 @@ Announce the outcome immediately. A later change takes precedence over a stale s
 `POST …/unpublish` takes `{}` without a note. It ends the active publication and
 keeps every version. **There is no expected version check on unpublish.** Refresh before
 asking. If a co-lead publishes between that check and confirmation, their version
-can be taken down too. The question below covers how to communicate this.
+can be taken down too. Warn that the action removes whichever version is published
+when processed. No separate warning for the tenant's last published roadmap.
 
 ### Focus
 
@@ -265,7 +275,7 @@ both require scrolling to finish reading it.
 
 ## Decisions needed
 
-STY-188 D5–D7 settle the prototype. The remaining questions concern implementation.
+The owner accepted the recommendations below on 16 December (see [Outcome](#outcome)).
 
 | Question                                | Options                                                                                                                                            | Recommendation                                                                                                                                                          |
 | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -287,8 +297,8 @@ STY-188 D5–D7 settle the prototype. The remaining questions concern implementa
   needs a scrollable body with the actions in reach.
 - `2C10` checks Welsh widths. New interface wording there is **draft Welsh**.
   The notes remain as entered. Full bilingual copy, keyboard behaviour, screen-reader
-  announcements, contrast and zero axe violations belong to STY-188 S6.
-- S5 is a full-stack test. Exercise private save, reload, draft save with note,
+  announcements, contrast and zero axe violations belong to S6 in both stories.
+- STY-218 S5 is a full-stack test. Exercise private save, reload, draft save with note,
   publication, another save, Huw's view and the 403 path. For a real rollback,
   choose an earlier snapshot that differs from the current publication.
   Selecting the current one again would exercise the no-op. Verify the public read after each
@@ -320,3 +330,9 @@ The owner selected **1B** for browsing and **2B** for publication on 14 December
 2026, then **F** for viewing older snapshots on 15 December.
 [STY-188 D6–D7](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md#decisions)
 records the settled design. The original phone study shows how B and C led to F.
+
+On 16 December the owner split reading (`STY-188` D9–D15) from
+[publication](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-218-choose-the-published-roadmap-version.md#decisions)
+(`STY-218`). [STY-184 D9–D10](../backlog/EPC-026-roadmaps-lists-and-versioned-api/STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md#decisions)
+provide the published-only filter and last publication time. Full publication periods
+and notes remain with `STY-192`.

@@ -39,7 +39,7 @@ and replacing `NotPublishedNotice`'s `"Save to shared draft first…"` with `"Sa
 publish instead…"`, `3A` header draft-vs-published status cue in `RoadmapHeader` plus
 `contrast.test.ts` pair, English and Welsh copy (`en.ts`, `cy.ts`), and unit, component
 plus full-stack E2E tests. Snapshot list, read-only viewing and Pass 2 header actions
-live in `STY-188`; list and sidebar cues live in `STY-189`.
+live in `STY-188` and `STY-218`; list and sidebar cues live in `STY-189`.
 
 ## Acceptance criteria
 
@@ -89,7 +89,7 @@ violations, and Google Sheets mode stays completely unchanged
   one delivery context window and full-diff review (`~1,600–2,100` lines each), with
   `STY-187` providing immediate post-save `2C2` `Publish now…` and `NotPublishedNotice`
   publishing before this story adds the direct `Save and publish` shortcuts and persistent
-  `3A` header cue (leaving standalone `"Publish latest"` after `2C2` clears to `STY-188`
+  `3A` header cue (leaving standalone `"Publish latest"` after `2C2` clears to `STY-218`
   per `STY-187` D3/D4/D12).
 - **D2** (owner, 2026-12-16, `STY-187` grilling R1 #5a, #6a & R2 #2a, after consulting
   Opus): extend `STY-187`'s `SaveDraftDialog` (`Dialog` + `DialogForm`) with in-place Step
@@ -144,6 +144,10 @@ text-status-info-fg`, with a right-hand `action` slot reserved for `STY-188` Pas
   publish clutter for Viewers and unassigned leads, and add
   `["status-success-fg", "background"]` to `apps/editor/src/styles/contrast.test.ts` (zero
   new colour tokens).
+- **D6** (owner, 2026-12-16, `STY-188` R1 #1a, #8a): D5's action slot takes
+  **Snapshots** and **View published version** in `STY-188`, then **Publish latest**
+  in `STY-218`. At that point first publication also opens the saved page, replacing
+  D2's direct notice dialog. Keep the atomic shortcuts on the draft.
 
 ## Starting point
 
@@ -170,7 +174,7 @@ text-status-info-fg`, with a right-hand `action` slot reserved for `STY-188` Pas
 - Decoupled `Save to shared draft` (`2A1`), `2C2` `Publish now…`, standalone publish
   confirmation and shared-draft conflict review (`STY-187`).
 - Pass 2 header actions (`View published version`, `Snapshots`, `Publish latest`),
-  snapshot list and read-only snapshot viewing (`STY-188`).
+  snapshot list and read-only snapshot viewing (`STY-188`, `STY-218`).
 - Roadmap list (`RoadmapCard`) and sidebar (`RoadmapNavigation`) draft and scratch cues
   (`STY-189`).
 - Reconciling `ButtonGroup` with `SegmentedSwitch`'s `Button join` axis (`CHO-112`).

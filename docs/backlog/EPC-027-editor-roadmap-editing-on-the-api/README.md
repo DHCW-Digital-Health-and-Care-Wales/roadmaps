@@ -4,14 +4,12 @@
   `STY-139`, `STY-142`, `STY-155`, `STY-149`, `STY-150`, `STY-156`, `STY-180`, `STY-181`,
   `STY-168`, `STY-182`, `STY-169`, `STY-196`, `STY-197` and `STY-170` done, with defects
   (`DEF-046`, `DEF-058`, `DEF-071` and standalone `DEF-044`).
-  `STY-186`, `STY-198`, `STY-187` and `STY-217` are `Proposed`. `STY-188`, `STY-189` and
-  `DEF-056` need grilling.
+  `STY-186`, `STY-198`, `STY-187`, `STY-217`, `STY-188` and `STY-218` are `Proposed`.
+  `STY-189` and `DEF-056` need grilling.
   `STY-191`, `STY-192` and `STY-195` are placeholders.
-- **Progress**: 20 of 29 terminal. `STY-186`, `STY-198`, `STY-187` and `STY-217` are
-  `Proposed` (`STY-186` and `STY-187` wait on `EPC-026` `STY-183`–`STY-185`; `STY-198`
-  follows `STY-186` and `STY-217` follows `STY-187`). `STY-188`–`STY-189` have settled
-  UX prototypes and await remaining story grilling.
-- **Binding ADRs**: ADR-002, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
+- **Progress**: 20 of 30 terminal. Drafting waits on `EPC-026` `STY-183`–`STY-185`.
+  Only `STY-189` still needs story grilling for the three UX passes.
+- **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
 
@@ -37,27 +35,15 @@ stays working until
 
 ## Owner decisions waiting
 
-- Prerequisite `ux-prototypes` passes (sharing one sample world,
-  [roadmap-drafting-and-publishing-ux-sample-world.md](../../analysis/roadmap-drafting-and-publishing-ux-sample-world.md))
-  and story grilling for API-mode drafting and publishing:
-  - [scratch-and-draft-save-ux-analysis](../../analysis/scratch-and-draft-save-ux-analysis.md)
-    (Pass 1 settled 2026-12-14 in `STY-186` D4 / `STY-187` D4; `STY-186`/`STY-198` and
-    `STY-187`/`STY-217` grilled and `Proposed` on 2026-12-16)
-  - [Snapshots and publication](../../analysis/snapshots-and-publication-ux-analysis.md#settled-design)
-    (Pass 2 settled 2026-12-15 in `STY-188` D5–D7). The owner chose **1B**,
-    **2B** and **F**. Remaining implementation questions are in
-    [STY-188](STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md#open-questions)
-  - [Finding private edits and unpublished drafts](../../analysis/draft-and-scratch-navigation-cues-ux-analysis.md#settled-design)
-    (Pass 3 settled 2026-12-15 in `STY-189` D3–D7: **1C**, **2C**, the combined
-    count and one label for unpublished draft changes). Remaining wording questions are in
-    [STY-189](STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md#open-questions)
+- [STY-189](STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md#open-questions)
+  — remaining wording for [finding private edits and unpublished drafts](../../analysis/draft-and-scratch-navigation-cues-ux-analysis.md#settled-design).
 - Persistent follow-on `Placeholder`s
   [STY-191](STY-191-background-polling-and-live-co-lead-draft-update-awareness.md) (live
   polling),
   [STY-192](STY-192-side-by-side-snapshot-comparison-and-change-summary-history.md)
   (side-by-side diff & change-summary history) and
   [STY-195](STY-195-cross-roadmap-save-all-with-batch-reference.md) ("Save all") wait on
-  `STY-186`–`STY-189`.
+  core drafting and publishing (`STY-186`–`STY-189`, `STY-198`, `STY-217`, `STY-218`).
 - [DEF-056](../defects/DEF-056-the-editing-forms-say-a-length-bound-only-once-it-is-passed.md)
   — Needs grilling.
 - Remaining unrecorded post-parity UX prototypes and story split for Admin
@@ -144,10 +130,12 @@ _Post-parity `EPC-027` drafting, snapshots and publishing stories opened (2026-1
   in-place Step 2 `2A2` atomic `POST …/save-and-publish` (from `2A1`, `2B1` and
   `NotPublishedNotice`'s `"Save and publish instead…"`), and `3A` quiet header
   draft-vs-published status cue for all roles (`3A1`–`3A4` + `contrast.test.ts`).
-- **`STY-188` (snapshots & choosing published version; `Needs grilling`,
-  [settled Pass 2 design](../../analysis/snapshots-and-publication-ux-analysis.md#settled-design))**: snapshot list, read-only single-snapshot
-  view ("View published version" and older snapshots), choosing the latest or an earlier
-  snapshot to publish (revert publication) or unpublish, and full-stack E2E.
+- **`STY-188` (snapshot browsing; `Proposed`)**: [Pass 2](../../analysis/snapshots-and-publication-ux-analysis.md#settled-design)
+  history panel, ten saved or distinct published versions per page, shareable read-only
+  version links and **View published version**.
+- **`STY-218` (choosing the published version; `Proposed`)**: review the latest or an
+  earlier snapshot before publication, unpublish from the draft and prove the full
+  journey including rollback against the real API.
 - **`STY-189` (list & sidebar cues; `Needs grilling`,
   [settled Pass 3 design](../../analysis/draft-and-scratch-navigation-cues-ux-analysis.md#settled-design))**:
   `RoadmapCard` and `RoadmapNavigation` distinguish private edits from unpublished
@@ -205,7 +193,8 @@ keeping the Sheets adapter unaffected until
 | [STY-198](STY-198-unsynced-leave-warnings-and-cross-screen-private-edits-alignment.md)                                                               | Unsynced-only leave warnings and cross-screen private-edits alignment                                    | Features/UI + i18n (en + cy) + E2E                                            | `STY-186`                                                                                               |       |
 | [STY-187](STY-187-editor-save-to-shared-draft-and-draft-status-cue.md)                                                                               | Editor Save to shared draft, optional note, conflict review and `Publish now…`                           | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs           | `STY-184`, `STY-185`, `STY-186`, `scratch-and-draft-save-ux-analysis`                                   |       |
 | [STY-217](STY-217-editor-secondary-save-and-publish-and-draft-status-cue.md)                                                                         | Editor secondary Save-and-publish shortcut, `SplitButton` and draft status cue                           | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E                  | `STY-187`, `scratch-and-draft-save-ux-analysis`                                                         |       |
-| [STY-188](STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md)                                                            | Editor snapshots list, read-only snapshot view and choosing the published version                        | Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E + Docs | `STY-184`, `STY-185`, `STY-187`, `STY-217`, `snapshots-and-publication-ux-analysis`                     |       |
+| [STY-188](STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md)                                                            | Browse all snapshots or published versions and open a saved roadmap read-only                            | Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E + Docs | `STY-184`, `STY-185`, `STY-187`, `STY-217`, `snapshots-and-publication-ux-analysis`                     |       |
+| [STY-218](STY-218-choose-the-published-roadmap-version.md)                                                                                           | Choose the published roadmap version or unpublish the roadmap                                            | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs           | `STY-185`, `STY-187`, `STY-217`, `STY-188`                                                              |       |
 | [STY-189](STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md)                                                                         | Editor Roadmap list and sidebar cues for private scratch and unpublished shared drafts                   | Features/UI + i18n (en + cy) + E2E + Docs                                     | `STY-183`, `STY-184`, `STY-187`, `STY-217` (preferred), `draft-and-scratch-navigation-cues-ux-analysis` |       |
 | [STY-191](STY-191-background-polling-and-live-co-lead-draft-update-awareness.md)                                                                     | Background polling and live co-lead draft-update awareness (`Placeholder`)                               | Features/UI + Infrastructure + API + i18n (en + cy)                           | `STY-186`, `STY-187`                                                                                    |       |
 | [STY-192](STY-192-side-by-side-snapshot-comparison-and-change-summary-history.md)                                                                    | Side-by-side snapshot comparison and change-summary history (`Placeholder`)                              | API + Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E            | `STY-184`, `STY-188`                                                                                    |       |
@@ -238,7 +227,8 @@ For API-mode drafting and publishing, the prerequisites `STY-181`, `STY-168`,
 `STY-184`, `STY-185`, `STY-186` and `scratch-and-draft-save-ux-analysis`; `STY-217`
 follows `STY-187` and `scratch-and-draft-save-ux-analysis`; `STY-188`
 follows `STY-184`, `STY-185`, `STY-187`, `STY-217` and
-`snapshots-and-publication-ux-analysis`; and `STY-189` follows `STY-183`, `STY-184`,
+`snapshots-and-publication-ux-analysis`. `STY-218` follows `STY-185`, `STY-187`,
+`STY-217` and `STY-188`. `STY-189` follows `STY-183`, `STY-184`,
 `STY-187` (preferring `STY-217`) and
 `draft-and-scratch-navigation-cues-ux-analysis` (`STY-188` and `STY-189` can run in either
 order once `STY-217` lands). Follow-on `Placeholder`s `STY-191`, `STY-192` and `STY-195`

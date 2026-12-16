@@ -270,8 +270,9 @@ drafting and snapshots: `STY-183` (private server scratch lifecycle; `Proposed`)
 (snapshot-pinned publishing & save notes; `Proposed`) are all grilled — deliver `STY-183`
 before `STY-184` (both touch `RoadmapResponse`), then `STY-185` so `POST …/publish` can
 require `{ snapshotId, expectedPublishedSnapshotId }` and wire `ApiRoadmapRepository`
-using `STY-184`'s `latestSnapshot.id` and `publication` in one green PR.
-Follow-on `Placeholder`s `STY-190` (restore to draft), `STY-193` (discard shared draft)
+using `STY-184`'s `latestSnapshot.id` and `publication` in one green PR. `CHO-111`
+removes `republishIfPublished` and `PublishMode.IF_PUBLISHED` in a release after
+`EPC-027`'s `STY-187` deploys. Follow-on `Placeholder`s `STY-190` (restore to draft), `STY-193` (discard shared draft)
 and `STY-194` (scratch expiry) follow the core drafting and publishing stories.
 Remaining `EPC-026` stories follow
 [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) and

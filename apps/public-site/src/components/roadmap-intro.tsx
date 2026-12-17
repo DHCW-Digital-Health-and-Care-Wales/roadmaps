@@ -6,17 +6,15 @@ import { pathFor, withOrgFilter } from "../lib/router"
 import { BackLink } from "./back-link"
 import { FamilyLabel } from "./family-label"
 import { ContentText } from "./content-text"
+import pageClasses from "./page.module.css"
+import readingClasses from "./reading.module.css"
+import introClasses from "./roadmap-intro.module.css"
 
 /**
- * Title section, rendered as the page's primary heading. A link back to all
- * roadmaps sits on the left of the top row and `controls` (the organisation
- * filter) on the right, in a column of its own from `xl`; the back link keeps
- * the organisation filter. Below them come the title, with the family as a
- * caption inside the h1, then the status, "last updated" date and product
- * lead, each shown only if set: stacked on small screens, on one line with
- * dots between from `sm`. The roadmap's "Our vision" follows, or the generic
- * intro if it has none, then `children`. A 4px edge in the roadmap's colour
- * closes the section; the colour is decorative and never used for text.
+ * The link back to all roadmaps keeps the organisation filter. The family
+ * is a caption inside the h1, followed by the title. Below it come the
+ * available metadata, the roadmap's vision (or a generic introduction)
+ * and `children`. The roadmap colour is decorative and never used for text.
  */
 export function RoadmapIntro({
   meta,
@@ -64,41 +62,31 @@ export function RoadmapIntro({
     <section
       id="about"
       aria-labelledby="roadmap-title"
-      className="page-intro scroll-mt-28 short:scroll-mt-0 border-b-4"
+      data-roadmap-anchor=""
+      className={[pageClasses.intro, introClasses.band].join(" ")}
       style={{ borderBottomColor: meta.colour }}
     >
-      {/* From xl the filter gets its own column, so opening it doesn't push the
-          title down. The column has a fixed width so the text doesn't reflow,
-          and the 1fr row takes any extra height when the panel is taller. */}
-      <div className="mx-auto max-w-content xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:grid-rows-[auto_1fr] xl:gap-x-12">
-        {/* Below xl the back link floats left, so the filter link sits beside
-            it and its panel opens underneath at full width without moving
-            the link. */}
-        <div className="flow-root xl:contents">
-          <BackLink
-            href={back}
-            className="float-left mr-8 xl:col-start-1 xl:row-start-1 xl:justify-self-start"
-          >
+      <div className={[pageClasses.content, introClasses.layout].join(" ")}>
+        <div className={introClasses.navigation}>
+          <BackLink href={back} className={introClasses.backLink}>
             {strings.roadmap.allRoadmaps}
           </BackLink>
           {controls ? (
-            <div className="min-w-0 xl:col-start-2 xl:row-span-2 xl:row-start-1">
-              {controls}
-            </div>
+            <div className={introClasses.controls}>{controls}</div>
           ) : null}
         </div>
 
-        <div className="xl:col-start-1 xl:row-start-2">
-          <h1
-            id="roadmap-title"
-            tabIndex={-1}
-            className="mt-6 text-title font-bold text-heading"
-          >
+        <div className={introClasses.summary}>
+          <h1 id="roadmap-title" tabIndex={-1} className={pageClasses.title}>
             {meta.family.en ? (
               <>
-                <FamilyLabel meta={meta} as="span" className="mb-1">
-                  {/* Not sr-only: its absolute position adds a space before the colon in the name. */}
-                  <span className="[clip-path:inset(50%)]">:</span>
+                <FamilyLabel
+                  meta={meta}
+                  as="span"
+                  className={introClasses.family}
+                >
+                  {/* Absolute positioning would add a space before the colon in the name. */}
+                  <span className={introClasses.colon}>:</span>
                 </FamilyLabel>{" "}
               </>
             ) : null}
@@ -106,19 +94,11 @@ export function RoadmapIntro({
           </h1>
 
           {metaItems.length > 0 ? (
-            // Stacked on small screens. From sm it's one line, where
-            // overflow-hidden clips a separator if its item wraps to the start
-            // of a line, so dots only show between items.
-            <p className="mt-3 flex flex-col items-start gap-x-6 gap-y-2 overflow-hidden text-meta text-secondary sm:flex-row sm:flex-wrap sm:items-center">
+            <p className={introClasses.metadata}>
               {metaItems.map(({ key, content }, index) => (
-                <span key={key} className="relative">
+                <span key={key}>
                   {index > 0 ? (
-                    // -left-3 is half the parent's gap-x-6, which centres the
-                    // dot in the gap; change the two together.
-                    <span
-                      aria-hidden="true"
-                      className="absolute -left-3 hidden -translate-x-1/2 text-secondary sm:inline"
-                    >
+                    <span aria-hidden="true" className={introClasses.separator}>
                       ·
                     </span>
                   ) : null}
@@ -129,16 +109,16 @@ export function RoadmapIntro({
           ) : null}
 
           {meta.vision.en ? (
-            <div id="vision" className="mt-8 max-w-3xl">
-              <h2 className="text-section font-bold text-heading">
+            <div id="vision" className={introClasses.vision}>
+              <h2 className={pageClasses.sectionHeading}>
                 {strings.roadmap.vision}
               </h2>
-              <p className="mt-rhythm whitespace-pre-line text-foreground">
+              <p className={readingClasses.statement}>
                 <ContentText value={meta.vision} />
               </p>
             </div>
           ) : (
-            <p className="mt-rhythm max-w-3xl text-foreground">
+            <p className={readingClasses.introduction}>
               {strings.roadmap.intro}
             </p>
           )}

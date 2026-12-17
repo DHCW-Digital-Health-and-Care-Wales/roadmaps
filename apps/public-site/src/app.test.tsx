@@ -381,10 +381,8 @@ describe("organisation filter", () => {
 
   it("toggles the filter from a pill, keeping focus on it and announcing it", () => {
     renderAt(productPage)
-    const announcer = screen
-      .getAllByRole("status")
-      .find((region) => region.classList.contains("sr-only"))
-    expect(announcer?.textContent).toBe("")
+    const announcer = within(screen.getByRole("main")).getByRole("status")
+    expect(announcer.textContent).toBe("")
 
     const [pill] = screen.getAllByRole("button", {
       name: "Filter by Swansea Bay",
@@ -395,7 +393,7 @@ describe("organisation filter", () => {
     expect(window.location.search).toBe("?org=sbuhb")
     expect(pill.getAttribute("aria-pressed")).toBe("true")
     expect(document.activeElement).toBe(pill)
-    expect(announcer?.textContent).toContain(
+    expect(announcer.textContent).toContain(
       "Swansea Bay University Health Board, including all-Wales work",
     )
     expect(
@@ -407,7 +405,7 @@ describe("organisation filter", () => {
     fireEvent.click(pill)
     expect(window.location.search).toBe("")
     expect(pill.getAttribute("aria-pressed")).toBe("false")
-    expect(announcer?.textContent).toContain("all 9 items")
+    expect(announcer.textContent).toContain("all 9 items")
   })
 
   it("shows the filter in the header, opening or clearing it", () => {

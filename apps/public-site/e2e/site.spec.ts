@@ -419,6 +419,25 @@ test.describe("organisation filter", () => {
     await expect(pill).toBeFocused()
   })
 
+  test("keyboard focus wins over a selected pill's hover fill in Welsh", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    await page.goto(`cy/${first.slug}/`)
+    const pill = page
+      .getByRole("button", { name: /Hidlo yn ôl Caerdydd/ })
+      .first()
+    await tabTo(page, pill)
+    await page.keyboard.press("Space")
+    await pill.hover()
+    await expect(pill).toBeFocused()
+    await expect(pill).toHaveCSS("background-color", "rgb(255, 235, 59)")
+    await expect(pill).toHaveCSS("color", "rgb(33, 43, 50)")
+    // Only when focus leaves should the selected pill's blue hover fill show.
+    await page.keyboard.press("Tab")
+    await expect(pill).toHaveCSS("background-color", "rgb(50, 89, 138)")
+  })
+
   test("an empty section shows its hidden items in place", async ({ page }) => {
     await page.goto(`en/${first.slug}/?org=cavuhb`)
     await withoutScrollAnchoring(page)

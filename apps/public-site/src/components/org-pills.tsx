@@ -6,17 +6,8 @@ import { includesAllWales } from "../lib/roadmap-helpers"
 import { setOrgFilter, useHasJs, useOrgFilter } from "../lib/router"
 import { type Organisation, NO_ORG_FILTER } from "../lib/types"
 import { ContentText } from "./content-text"
-
-const pillClasses =
-  "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-meta font-medium"
-
-const lookClasses = {
-  plain:
-    "border-border-strong bg-surface text-secondary hover:border-action hover:text-action",
-  pressed: "border-primary bg-primary text-inverse hover:bg-primary-hover",
-  // All of Wales while a filter takes all-Wales work in.
-  included: "border-primary bg-tag-blue text-tag-blue-text hover:border-action",
-}
+import pillClasses from "./org-pills.module.css"
+import hiddenClasses from "./visually-hidden.module.css"
 
 /**
  * The organisations a roadmap item is for. Each is a toggle button: pressing
@@ -29,7 +20,7 @@ export function OrgPills({
   className = "",
 }: {
   organisations: readonly Organisation[]
-  className?: string
+  className?: string | undefined
 }) {
   const strings = useStrings()
   const { lang } = useLanguage()
@@ -50,29 +41,24 @@ export function OrgPills({
     }
 
   return (
-    <p className={`flex flex-wrap items-center gap-1.5 ${className}`}>
-      <span className="sr-only">{strings.filter.organisations} </span>
+    <p className={[pillClasses.organisations, className].join(" ")}>
+      <span className={hiddenClasses.visuallyHidden}>
+        {strings.filter.organisations}{" "}
+      </span>
       {organisations.map((organisation) => {
         const { id, national } = organisation
         const short = <ContentText value={organisation.shortName} />
         const Icon = national ? MapIcon : Building2
         if (!hasJs) {
           return (
-            <span
-              key={id}
-              className={`${pillClasses} border-border-strong bg-surface text-secondary`}
-            >
-              <Icon aria-hidden="true" className="h-3 w-3 shrink-0" />
+            <span key={id} className={pillClasses.pill}>
+              <Icon aria-hidden="true" />
               {short}
             </span>
           )
         }
         const pressed = id === filter.org?.id
-        let stateClasses = lookClasses.plain
-        if (pressed) stateClasses = lookClasses.pressed
-        else if (national && includesAllWales(filter)) {
-          stateClasses = lookClasses.included
-        }
+        const included = !pressed && national && includesAllWales(filter)
         return (
           <button
             key={id}
@@ -86,14 +72,18 @@ export function OrgPills({
                   })
             }
             onClick={toggle(organisation)}
-            className={`${pillClasses} ${stateClasses} underline-offset-2 hover:underline`}
+            className={pillClasses.pill}
+            data-included={included || undefined}
           >
             {pressed ? (
-              <Check aria-hidden="true" className="h-3 w-3 shrink-0" />
+              <Check aria-hidden="true" />
             ) : (
-              <Icon aria-hidden="true" className="h-3 w-3 shrink-0" />
+              <Icon aria-hidden="true" />
             )}
-            <span className="sr-only">{strings.filter.byPill}</span> {short}
+            <span className={hiddenClasses.visuallyHidden}>
+              {strings.filter.byPill}
+            </span>{" "}
+            {short}
           </button>
         )
       })}

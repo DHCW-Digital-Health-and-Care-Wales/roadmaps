@@ -7,6 +7,10 @@ import {
 } from "../lib/roadmap-helpers"
 import { setOrgFilter } from "../lib/router"
 import { type Roadmap, NO_ORG_FILTER, type OrgFilter } from "../lib/types"
+import linkClasses from "./links.module.css"
+import readingClasses from "./reading.module.css"
+import statusClasses from "./roadmap-filter-status.module.css"
+import hiddenClasses from "./visually-hidden.module.css"
 
 /**
  * Under a filtered roadmap's intro: how many items are shown, and a button to
@@ -24,13 +28,13 @@ export function FilterBanner({
   if (!filter.org) return null
 
   return (
-    <div className="mt-6 max-w-3xl rounded-card border border-l-4 border-border border-l-action bg-surface p-card text-compact">
-      <p className="font-bold text-heading">
+    <div className={statusClasses.banner}>
+      <p className={statusClasses.count}>
         {itemsStatus(countItems(roadmap, filter), filter, strings, lang, {
           withAllWales: false,
         })}
       </p>
-      <p className="mt-1 text-meta text-secondary">
+      <p className={statusClasses.help}>
         {includesAllWales(filter) ? (
           <>{strings.roadmap.includesAllWales} </>
         ) : null}
@@ -43,7 +47,7 @@ export function FilterBanner({
           // The banner goes, so move focus to the page heading.
           document.getElementById("roadmap-title")?.focus()
         }}
-        className="mt-3 text-meta font-medium text-action underline underline-offset-4 hover:decoration-2"
+        className={[linkClasses.action, readingClasses.reset].join(" ")}
       >
         {strings.roadmap.showAllItems}
       </button>
@@ -70,7 +74,7 @@ export function FilterAnnouncer({
   if (!changed && filter !== initial) setChanged(true)
 
   return (
-    <p role="status" className="sr-only">
+    <p role="status" className={hiddenClasses.visuallyHidden}>
       {changed
         ? itemsStatus(countItems(roadmap, filter), filter, strings, lang)
         : null}

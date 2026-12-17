@@ -3,6 +3,8 @@ import { focusCard, keepInPlace } from "../lib/focus"
 import { emptyText, hiddenCount } from "../lib/roadmap-helpers"
 import { setOrgFilter } from "../lib/router"
 import { NO_ORG_FILTER, type OrgFilter } from "../lib/types"
+import linkClasses from "./links.module.css"
+import readingClasses from "./reading.module.css"
 
 /**
  * What a section or horizon with no items to show says. When the filter hides
@@ -20,14 +22,14 @@ export function EmptyItems({
   total: number
   /** The heading that labels the section (`aria-labelledby`). */
   headingId: string
-  className?: string
+  className?: string | undefined
 }) {
   const strings = useStrings()
   const { lang } = useLanguage()
   const hidden = hiddenCount(filter, total)
 
   return (
-    <div className={`text-secondary ${className}`}>
+    <div className={[readingClasses.empty, className].join(" ")}>
       <p>{emptyText(filter, total, strings, lang)}</p>
       {hidden > 0 ? (
         <button
@@ -41,7 +43,7 @@ export function EmptyItems({
             })
             focusCard(section?.querySelector("[data-filter-card]") ?? undefined)
           }}
-          className="mt-2 text-meta font-medium text-action underline underline-offset-4 hover:decoration-2"
+          className={[linkClasses.action, readingClasses.reset].join(" ")}
         >
           {strings.roadmap.showHiddenItems(hidden)}
         </button>

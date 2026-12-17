@@ -14,6 +14,21 @@
     font-weight: var(--font-weight-medium);
   }
 
+  .back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font: var(--type-meta);
+    font-weight: var(--font-weight-medium);
+
+    svg {
+      width: 7px;
+      height: 0.75rem;
+      flex-shrink: 0;
+      fill: currentColor;
+    }
+  }
+
   @media (hover: hover) {
     .link:hover {
       text-decoration: none;

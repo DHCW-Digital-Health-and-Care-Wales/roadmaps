@@ -1,6 +1,8 @@
 import { useStrings } from "../i18n"
 import type { RoadmapMeta } from "../lib/types"
 import { ContentText } from "./content-text"
+import pageClasses from "./page.module.css"
+import readingClasses from "./reading.module.css"
 
 /**
  * "Our value" section, placed directly beneath the intro (which holds "Our
@@ -15,16 +17,16 @@ export function OurValue({ meta }: { meta: RoadmapMeta }) {
     <section
       id="service-description"
       aria-labelledby="service-description-heading"
-      className="page-section"
+      className={[pageClasses.body, readingClasses.sectionDivider].join(" ")}
     >
-      <div className="mx-auto max-w-content">
+      <div className={pageClasses.content}>
         <h2
           id="service-description-heading"
-          className="text-section font-bold text-heading"
+          className={pageClasses.sectionHeading}
         >
           {strings.roadmap.value}
         </h2>
-        <p className="mt-rhythm max-w-3xl whitespace-pre-line text-foreground">
+        <p className={readingClasses.statement}>
           <ContentText value={meta.serviceDescription} />
         </p>
       </div>

@@ -35,6 +35,9 @@
     }
 
     &[data-align="end"] {
+      min-width: 0;
+      max-width: 100%;
+
       summary {
         display: flex;
         width: fit-content;

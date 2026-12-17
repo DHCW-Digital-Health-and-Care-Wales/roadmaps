@@ -1,7 +1,7 @@
 # EPC-031: Design system alignment — share DHCW tokens without tying either app to Tailwind
 
 - **Status**: Active — public migration complete; editor migration paused at STY-206
-- **Progress**: 10 of 29 terminal; next selectable: none (editor migration paused at STY-206 for team review and pilot)
+- **Progress**: 10 of 29 terminal; next selectable: none (STY-206 needs grilling after team review)
 - **Binding ADRs**: ADR-005, ADR-008, ADR-010, ADR-016, ADR-022
 
 ## Summary
@@ -17,7 +17,7 @@ during the pause.
 
 ## Owner decisions waiting
 
-- [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions) — following the [STY-241 assessment](../../analysis/design-system-consolidation-assessment.md), review with the design system team, run the three-component pilot, then decide whether to proceed with editor CSS Modules, address gaps first or keep Tailwind?
+- [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions) — after reviewing the [STY-241 assessment](../../analysis/design-system-consolidation-assessment.md) with the design system team, proceed with the editor, defer pending upstream decisions and the recommended pilot, or keep Tailwind?
 
 ## Findings
 
@@ -173,11 +173,13 @@ alongside reading (STY-231 → STY-204). Both finish before STY-205.
    [three-repository consolidation assessment](../../analysis/design-system-consolidation-assessment.md).
    Keep normal editor work and ADR-022 token reviews going.
    STY-207–STY-216 and STY-232–STY-239 stay blocked, including preparatory checks.
-2. **Reopen the decision, not the migration**, once the assessment is reviewed
-   with the design system team and the missing upstream commitments and
-   three-component pilot evidence named in [STY-206](STY-206-decide-on-editor-migration.md#starting-point)
-   are in hand, then recommend an option to the owner for
-   [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions).
+2. **Reopen the decision, not the migration**, now that STY-241 is delivered.
+   Review the assessment with the design system team, then recommend an option
+   to the owner for [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions)
+   (the assessment recommends deferring `Q1a` until upstream settles `T1–T9` and a
+   three-component pilot passes, named in
+   [STY-206](STY-206-decide-on-editor-migration.md#starting-point), as owner
+   decisions `O1–O2`).
    If evidence or an upstream commitment is missing, record the gap and
    trigger for reassessment in STY-206. If retaining Tailwind, follow the
    owner's disposition of the remaining stories.

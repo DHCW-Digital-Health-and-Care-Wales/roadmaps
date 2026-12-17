@@ -1,6 +1,6 @@
 # STY-206: Decide whether the public results justify migrating the editor
 
-- **Status**: Needs grilling — STY-241 assessment complete; review with design system team and run upstream pilot before answering Q1
+- **Status**: Needs grilling — STY-241 assessment complete; review with design system team before grilling Q1
 - **Type**: Docs
 - **Area**: Docs
 - **Epic**: [EPC-031-design-system-alignment](README.md)
@@ -89,27 +89,32 @@ patterns in a separate clinical tier and keeping Roadmaps workflows and the zero
 site local (`apps/public-site` consuming standalone token CSS only). It answers neither Q1
 nor S2.
 
-### Evidence still needed before answering Q1 or proceeding
+### Evidence still needed before proceeding with upstream adoption or editor migration
 
-1. **Upstream commitment (assessment decisions T1–T9):** acceptance of DHCW's Level 3
+These are the assessment's **recommended** prerequisites (`O1–O2`, not yet owner-decided);
+all three `Q1` options — proceed (`a`), defer (`b`) or keep Tailwind (`c`) — remain open
+for the owner when `STY-206` is grilled:
+
+1. **Upstream commitment (assessment decisions `T1–T9`):** acceptance of DHCW's Level 3
    `use-one-canonical-design-system.md` ADR, direct DHCW org authoring (retiring Single
    Record's single-writer personal mirror), and agreed rules for architecture (Option C),
    headless behaviour library, focus indicator (including forced-colours), dark-mode
    semantic taxonomy and root theme hook, staff density (40px/32px) and caller-supplied
    bilingual strings with zero bundled i18n runtime.
 2. **Three-component upstream pilot (assessment _Upstream pilot in Roadmaps_):**
-   observed pass results from swapping `ui/button`, `ui/input` + `FormField`/`FieldError`,
+   observed pass results from swapping `ui/button`, `ui/input` and `FormField`/`FieldError`,
    and `ui/dropdown-menu` internals behind existing props on a spike branch across
-   light/dark, EN/CY, desktop/phone, 320px/400% zoom, forced-colours, strict `style-src
-'self'` CSP, dual-theme contrast, no-Preflight coexistence, an `ADR-022` upgrade
-   rehearsal and full Sheets + API E2E, plus standalone `@dhcw/tokens` CSS verified against
-   the public site's unchanged Lighthouse budgets, and owner acceptance of an `ADR-022`
-   successor (`O5`).
+   light/dark, EN/CY, desktop/phone, 320px/400% zoom, forced-colours, strict
+   `style-src 'self'` CSP, dual-theme contrast, no-Preflight coexistence, an `ADR-022`
+   upgrade rehearsal and full Sheets and API E2E, plus standalone `@dhcw/tokens` CSS
+   verified against the public site's unchanged Lighthouse budgets, and owner acceptance
+   of an `ADR-022` successor (`O5`).
 3. **Editor-only CSS Modules comparison (S1 and S3, per D3–D4):** using
    [STY-205's D4 maintainability audit](../_archive/EPC-031-design-system-alignment/STY-205-remove-public-tailwind.md#s3---maintenance-comparison),
    compare keeping the locked Tailwind theme for the editor's remaining local shells,
    layouts and workflows beside `@dhcw/react` primitives (Q1c hybrid) against migrating
    all 160 editor files to CSS Modules (Q1a), including replacement checks for dark mode,
    portals, focus precedence and resizable layouts.
-4. **Proposed reassessment trigger if Q1 is deferred:** accepted upstream decisions on
-   T1, T2 and T4, or a published three-component pilot prerelease, whichever comes first.
+4. **Proposed early reassessment trigger if the owner chooses Q1(b) (defer):** accepted
+   upstream decisions on `T1`, `T2` and `T4` (a subset of the full `T1–T9` adoption bar),
+   or a published three-component pilot prerelease, whichever comes first.

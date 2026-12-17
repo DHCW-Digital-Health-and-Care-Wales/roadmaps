@@ -9,7 +9,7 @@
   [STY-125](../_archive/EPC-023-hosting-and-infrastructure-security/STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md) (hard),
   [STY-126](../_archive/EPC-023-hosting-and-infrastructure-security/STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md)
   (hard),
-  [STY-240](STY-240-delegated-cloud-dns-zones-for-prod-and-pre-prod.md) (hard — delegated
+  [STY-240](../_archive/EPC-023-hosting-and-infrastructure-security/STY-240-delegated-cloud-dns-zones-for-prod-and-pre-prod.md) (hard — delegated
   Cloud DNS zones provisioned and external `NS` delegation submitted)
 - **Binding ADRs**: ADR-021, ADR-018 §EPC-023 amendments, ADR-015 Option 2, ADR-016,
   ADR-017 §CHO-049 amendments, ADR-020
@@ -34,7 +34,7 @@ balancer. Split into code, Terraform/CI and live-proof stories once grilling fin
 Two external inputs remain to settle before splitting into `Proposed` stories (D3):
 
 1. ~~**Custom domain & DNS ownership**~~ — settled in D4 and split to
-   [STY-240](STY-240-delegated-cloud-dns-zones-for-prod-and-pre-prod.md): a single
+   [STY-240](../_archive/EPC-023-hosting-and-infrastructure-security/STY-240-delegated-cloud-dns-zones-for-prod-and-pre-prod.md): a single
    delegated Cloud DNS zone in `prod` delegating a child zone to `pre-prod`, three-origin
    subdomain model (public site apex, dedicated editor+API host, dedicated public-read API
    host), Certificate Manager DNS-01 TLS certificates, and HSTS kept at `max-age=31536000`
@@ -115,7 +115,7 @@ _Not acceptance criteria — candidate scope to grill once the inputs above sett
   delegated root zone and delegates a child zone to `pre-prod` Cloud DNS; TLS via
   Certificate Manager DNS-01; HSTS remains `max-age=31536000` without `includeSubDomains`
   or `preload`, amending `ADR-020`). Initial Cloud DNS zone provisioning split out to
-  [STY-240](STY-240-delegated-cloud-dns-zones-for-prod-and-pre-prod.md); `STY-120` owns
+  [STY-240](../_archive/EPC-023-hosting-and-infrastructure-security/STY-240-delegated-cloud-dns-zones-for-prod-and-pre-prod.md); `STY-120` owns
   verifying external `NS` publication (`dig +trace`) before its live `pre-prod` proof and
   provisioning `pre-prod`'s DNS-01 authorisation `CNAME` and `A` records in `STY-240`'s
   `pre-prod` zone.

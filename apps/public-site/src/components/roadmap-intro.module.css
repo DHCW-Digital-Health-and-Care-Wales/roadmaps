@@ -8,21 +8,17 @@
   }
 
   /* The filter summary sits beside the float; its panel clears it. */
-  .back {
+  .backLink {
     float: left;
     margin-right: 2rem;
   }
 
   .controls {
     min-width: 0;
-
-    details {
-      min-width: 0;
-      max-width: 100%;
-    }
   }
 
-  /* Give the panel its own column so opening it doesn't move the title. */
+  /* The fixed column prevents text reflow when the filter opens.
+     The second row absorbs any extra height from the panel. */
   @media (--wide) {
     .layout {
       display: grid;
@@ -35,7 +31,7 @@
       display: contents;
     }
 
-    .back {
+    .backLink {
       grid-area: 1 / 1;
       justify-self: start;
     }
@@ -88,6 +84,7 @@
     @media (--tablet) {
       display: inline;
       position: absolute;
+      /* Centre the dot in the metadata gap. */
       left: calc(var(--spacing-group) / -2);
       translate: -50%;
     }
@@ -96,15 +93,5 @@
   .vision {
     margin-top: 2rem;
     max-width: var(--container-prose);
-  }
-
-  .introduction,
-  .statement {
-    margin-top: var(--spacing-rhythm);
-    max-width: var(--container-prose);
-  }
-
-  .statement {
-    white-space: pre-line;
   }
 }

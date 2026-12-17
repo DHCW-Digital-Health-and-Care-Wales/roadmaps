@@ -5,7 +5,6 @@ import { setOrgFilter } from "../lib/router"
 import { NO_ORG_FILTER, type OrgFilter } from "../lib/types"
 import linkClasses from "./links.module.css"
 import readingClasses from "./reading.module.css"
-import statusClasses from "./roadmap-filter-status.module.css"
 
 /**
  * What a section or horizon with no items to show says. When the filter hides
@@ -44,7 +43,7 @@ export function EmptyItems({
             })
             focusCard(section?.querySelector("[data-filter-card]") ?? undefined)
           }}
-          className={[linkClasses.action, statusClasses.reset].join(" ")}
+          className={[linkClasses.action, readingClasses.reset].join(" ")}
         >
           {strings.roadmap.showHiddenItems(hidden)}
         </button>

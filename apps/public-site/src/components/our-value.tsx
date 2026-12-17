@@ -2,7 +2,6 @@ import { useStrings } from "../i18n"
 import type { RoadmapMeta } from "../lib/types"
 import { ContentText } from "./content-text"
 import pageClasses from "./page.module.css"
-import introClasses from "./roadmap-intro.module.css"
 import readingClasses from "./reading.module.css"
 
 /**
@@ -18,7 +17,7 @@ export function OurValue({ meta }: { meta: RoadmapMeta }) {
     <section
       id="service-description"
       aria-labelledby="service-description-heading"
-      className={[pageClasses.body, readingClasses.section].join(" ")}
+      className={[pageClasses.body, readingClasses.sectionDivider].join(" ")}
     >
       <div className={pageClasses.content}>
         <h2
@@ -27,7 +26,7 @@ export function OurValue({ meta }: { meta: RoadmapMeta }) {
         >
           {strings.roadmap.value}
         </h2>
-        <p className={introClasses.statement}>
+        <p className={readingClasses.statement}>
           <ContentText value={meta.serviceDescription} />
         </p>
       </div>

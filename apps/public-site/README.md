@@ -155,6 +155,11 @@ Share page bands, content width and text blocks through
 on a linked tile or the card containing a stretched link, so the global
 ring surrounds the whole target.
 
+Both roadmap layouts use [`reading.module.css`](src/components/reading.module.css)
+for shared content. Keep `data-roadmap-anchor` on the introduction, roadmap
+and phase or list sections: their extra scroll margin follows the header
+offset and disappears when the header scrolls away.
+
 In [`links.module.css`](src/components/links.module.css), `.link` loses its
 underline on hover and `.action` thickens it. Use `.action` on a button or
 on the text inside a disclosure summary. The button takes the action colour

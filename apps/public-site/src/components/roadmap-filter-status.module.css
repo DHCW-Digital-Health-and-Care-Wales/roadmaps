@@ -1,10 +1,4 @@
 @layer components {
-  .reset {
-    margin-top: 0.5rem;
-    font: var(--type-meta);
-    font-weight: var(--font-weight-medium);
-  }
-
   .banner {
     margin-top: var(--spacing-group);
     max-width: var(--container-prose);
@@ -15,7 +9,7 @@
     background-color: var(--color-surface);
     font: var(--type-compact);
 
-    .reset {
+    > button {
       margin-top: var(--spacing-detail);
     }
   }

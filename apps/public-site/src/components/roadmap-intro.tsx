@@ -7,18 +7,14 @@ import { BackLink } from "./back-link"
 import { FamilyLabel } from "./family-label"
 import { ContentText } from "./content-text"
 import pageClasses from "./page.module.css"
+import readingClasses from "./reading.module.css"
 import introClasses from "./roadmap-intro.module.css"
 
 /**
- * Title section, rendered as the page's primary heading. A link back to all
- * roadmaps sits on the left of the top row and `controls` (the organisation
- * filter) on the right, in a column of its own on wide screens; the back link keeps
- * the organisation filter. Below them come the title, with the family as a
- * caption inside the h1, then the status, "last updated" date and product
- * lead, each shown only if set: stacked on small screens, on one line with
- * dots between from tablet width. The roadmap's "Our vision" follows, or the generic
- * intro if it has none, then `children`. A 4px edge in the roadmap's colour
- * closes the section; the colour is decorative and never used for text.
+ * The link back to all roadmaps keeps the organisation filter. The family
+ * is a caption inside the h1, followed by the title. Below it come the
+ * available metadata, the roadmap's vision (or a generic introduction)
+ * and `children`. The roadmap colour is decorative and never used for text.
  */
 export function RoadmapIntro({
   meta,
@@ -72,7 +68,7 @@ export function RoadmapIntro({
     >
       <div className={[pageClasses.content, introClasses.layout].join(" ")}>
         <div className={introClasses.navigation}>
-          <BackLink href={back} className={introClasses.back}>
+          <BackLink href={back} className={introClasses.backLink}>
             {strings.roadmap.allRoadmaps}
           </BackLink>
           {controls ? (
@@ -117,12 +113,14 @@ export function RoadmapIntro({
               <h2 className={pageClasses.sectionHeading}>
                 {strings.roadmap.vision}
               </h2>
-              <p className={introClasses.statement}>
+              <p className={readingClasses.statement}>
                 <ContentText value={meta.vision} />
               </p>
             </div>
           ) : (
-            <p className={introClasses.introduction}>{strings.roadmap.intro}</p>
+            <p className={readingClasses.introduction}>
+              {strings.roadmap.intro}
+            </p>
           )}
           {children}
         </div>

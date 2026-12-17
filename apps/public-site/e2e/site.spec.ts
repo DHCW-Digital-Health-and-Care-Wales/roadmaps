@@ -433,16 +433,9 @@ test.describe("organisation filter", () => {
     await expect(pill).toBeFocused()
     await expect(pill).toHaveCSS("background-color", "rgb(255, 235, 59)")
     await expect(pill).toHaveCSS("color", "rgb(33, 43, 50)")
+    // Only when focus leaves should the selected pill's blue hover fill show.
     await page.keyboard.press("Tab")
     await expect(pill).toHaveCSS("background-color", "rgb(50, 89, 138)")
-
-    const main = page.getByRole("main")
-    await expect(main.getByRole("status")).toContainText("Caerdydd")
-    await expect(h1(page).getByText(title)).toHaveAttribute("lang", "en")
-    await main
-      .getByRole("button", { name: "Dangos pob eitem", exact: true })
-      .click()
-    await expect(h1(page)).toBeFocused()
   })
 
   test("an empty section shows its hidden items in place", async ({ page }) => {

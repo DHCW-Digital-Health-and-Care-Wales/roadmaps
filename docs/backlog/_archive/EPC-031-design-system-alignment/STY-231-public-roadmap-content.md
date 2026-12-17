@@ -89,17 +89,17 @@ to published data, copy or component behaviour.
 
 `pnpm site:lighthouse` (13.6.0, Node 22.24.0, same fixture SHA-256 as
 [STY-230 S1](STY-230-public-baseline-and-checks.md#s1--production-baseline)):
-100 in every gated category across six runs. Transfers in bytes:
+100 in every gated category across six runs. Peak transfers in bytes:
 
 | Path           | CSS    | Script  | Total   |
 | -------------- | ------ | ------- | ------- |
-| `en/`          | 12,380 | 98,544  | 181,241 |
-| `cy/producta/` | 12,380 | 98,544  | 183,552 |
+| `en/`          | 12,378 | 98,554  | 181,252 |
+| `cy/producta/` | 12,378 | 98,553  | 183,563 |
 | Limit          | 30,000 | 100,000 | 250,000 |
 
-Against STY-203, native rules alongside remaining utilities add 182 CSS
+Against STY-203, native rules alongside remaining utilities add 180 CSS
 bytes. Shorter class lists offset the module mappings: local script fell
-45 bytes to 92,553 plus 5,991 analytics. With shorter roadmap HTML, total
-transfer fell 44 bytes on the roadmap and rose 136 on the landing page.
-Against STY-230, CSS grew 2,141 bytes and peak totals grew 1,423 and
-1,678 bytes respectively for landing and roadmap.
+36 bytes to 92,562 plus 5,991–5,992 analytics. With shorter roadmap HTML,
+peak transfer fell 33 bytes on the roadmap and rose 147 on the landing page.
+Against STY-230, CSS grew 2,139 bytes and peak totals grew 1,434 and
+1,689 bytes respectively for landing and roadmap.

@@ -48,8 +48,7 @@ export function OrgPills({
       {organisations.map((organisation) => {
         const { id, national } = organisation
         const short = <ContentText value={organisation.shortName} />
-        const pressed = id === filter.org?.id
-        const Icon = hasJs && pressed ? Check : national ? MapIcon : Building2
+        const Icon = national ? MapIcon : Building2
         if (!hasJs) {
           return (
             <span key={id} className={pillClasses.pill}>
@@ -58,6 +57,7 @@ export function OrgPills({
             </span>
           )
         }
+        const pressed = id === filter.org?.id
         const included = !pressed && national && includesAllWales(filter)
         return (
           <button
@@ -75,7 +75,11 @@ export function OrgPills({
             className={pillClasses.pill}
             data-included={included || undefined}
           >
-            <Icon aria-hidden="true" />
+            {pressed ? (
+              <Check aria-hidden="true" />
+            ) : (
+              <Icon aria-hidden="true" />
+            )}
             <span className={hiddenClasses.visuallyHidden}>
               {strings.filter.byPill}
             </span>{" "}

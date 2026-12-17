@@ -8,6 +8,7 @@ import {
 import { setOrgFilter } from "../lib/router"
 import { type Roadmap, NO_ORG_FILTER, type OrgFilter } from "../lib/types"
 import linkClasses from "./links.module.css"
+import readingClasses from "./reading.module.css"
 import statusClasses from "./roadmap-filter-status.module.css"
 import hiddenClasses from "./visually-hidden.module.css"
 
@@ -46,7 +47,7 @@ export function FilterBanner({
           // The banner goes, so move focus to the page heading.
           document.getElementById("roadmap-title")?.focus()
         }}
-        className={[linkClasses.action, statusClasses.reset].join(" ")}
+        className={[linkClasses.action, readingClasses.reset].join(" ")}
       >
         {strings.roadmap.showAllItems}
       </button>

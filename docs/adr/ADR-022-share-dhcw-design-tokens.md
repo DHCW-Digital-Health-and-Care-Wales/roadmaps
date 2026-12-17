@@ -88,4 +88,5 @@ This buys one source at the cost of maintaining the adapter and reviewing
 exceptions. It does not decide CSS tooling. Both apps keep Tailwind through
 STY-099. STY-202–STY-205 move only the public site, preserving that baseline.
 [ADR-005](ADR-005-ui-stack-shadcn-base-ui-tailwind-v4.md) still requires Tailwind
-in the editor; STY-206 waits for STY-201 and STY-205.
+in the editor. See [EPC-031's sequencing](../backlog/EPC-031-design-system-alignment/README.md#sequencing)
+for the prerequisites to STY-206.

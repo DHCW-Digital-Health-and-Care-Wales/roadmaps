@@ -9,9 +9,10 @@
 Both apps use shared DHCW tokens while keeping staff editing compact and
 public reading accessible without JavaScript.
 The public site now uses CSS Modules. DHCW plans to provide reusable React
-components in its main design system, drawing on Single Record. Before we
-convert editor controls that Roadmaps may instead import, assess what each
-repository should own. The editor keeps Tailwind during the pause.
+components in its main design system, drawing on the Single Record design
+system. Before we convert editor controls that Roadmaps may instead import,
+assess what each repository should own. The editor keeps Tailwind during
+the pause.
 
 ## Owner decisions waiting
 
@@ -171,8 +172,8 @@ alongside reading (STY-231 → STY-204). Both finish before STY-205.
    public results. Keep normal editor work and ADR-022 token reviews going.
    STY-207–STY-216 and STY-232–STY-239 stay blocked, including preparatory checks.
 2. **Reopen the decision, not the migration**, once STY-241 is on the default
-   branch. Review its recommendation with the design system team and take
-   [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions) to the owner.
+   branch. Review the assessment with the design system team, then recommend
+   an option to the owner for [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions).
    If evidence or an upstream commitment is missing, record the gap and
    trigger for reassessment in STY-206. If retaining Tailwind, follow the
    owner's disposition of the remaining stories.

@@ -11,8 +11,8 @@
 ## Summary
 
 Give the design system team and Roadmaps owner a proposed architecture for
-reusable React components. Compare the main DHCW design system, Single Record
-and Roadmaps so we can contribute useful work upstream and test it in a real
+reusable React components. Compare the DHCW and Single Record design systems
+with Roadmaps so we can contribute useful work upstream and test it in a real
 application without maintaining a third library. Recommend what to share,
 what to keep local and how to prove the choices. This is an assessment, not
 approval to change either app.

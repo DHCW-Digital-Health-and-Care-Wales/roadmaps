@@ -67,14 +67,11 @@
     color: var(--color-foreground);
   }
 
-  .cardDescription,
-  .rowOrganisations {
+  .cardDescription {
     margin-top: 0.5rem;
   }
 
-  .cardOutcome,
-  .rowDescription,
-  .rowDetail {
+  .cardOutcome {
     margin-top: 0.25rem;
   }
 
@@ -87,7 +84,19 @@
     padding-top: var(--spacing-detail);
   }
 
-  .rowDescription,
+  .rowDescription {
+    margin-top: 0.25rem;
+    color: var(--color-secondary);
+  }
+
+  .rowDetail {
+    margin-top: 0.25rem;
+  }
+
+  .rowOrganisations {
+    margin-top: 0.5rem;
+  }
+
   .empty {
     color: var(--color-secondary);
   }

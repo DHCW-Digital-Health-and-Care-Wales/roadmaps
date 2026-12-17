@@ -1,6 +1,5 @@
 @layer components {
-  .note,
-  .strip dd {
+  .note {
     color: var(--color-secondary);
   }
 
@@ -18,6 +17,7 @@
 
     dt {
       font: var(--type-item);
+      font-weight: var(--font-weight-bold);
     }
   }
 
@@ -26,19 +26,21 @@
     display: grid;
     gap: var(--spacing-detail) 2rem;
 
-    @media (--medium) {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-  }
-
-  .list,
-  .strip {
     dt {
       font-weight: var(--font-weight-bold);
     }
 
     dd {
-      margin: 0.25rem 0 0;
+      color: var(--color-secondary);
     }
+
+    @media (--medium) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  .list dd,
+  .strip dd {
+    margin: 0.25rem 0 0;
   }
 }

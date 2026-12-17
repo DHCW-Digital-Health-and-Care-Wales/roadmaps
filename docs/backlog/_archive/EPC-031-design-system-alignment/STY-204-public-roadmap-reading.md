@@ -55,7 +55,7 @@ without Tailwind classes or `@apply`.
 
 ### Departures
 
-None. As in STY-231, without JavaScript both URLs serve the published cards.
+None.
 
 ### Contract for dependents
 
@@ -69,7 +69,8 @@ not discovery's `--desktop`.
 `page-section`, `card-grid` and the last `@apply` are gone. STY-205 still
 owns the Tailwind import, theme, tooling and `sm` variant used for responsive
 roles, including the token checks that recognise it. No change to published
-data, copy or navigation.
+data, copy or navigation. As in STY-231, without JavaScript both URLs
+serve the published cards.
 
 ### Scenario evidence
 
@@ -97,12 +98,12 @@ data, copy or navigation.
 
 | Path           | CSS    | Script  | Total   |
 | -------------- | ------ | ------- | ------- |
-| `en/`          | 11,703 | 98,060  | 180,077 |
-| `cy/producta/` | 11,703 | 98,069  | 181,969 |
+| `en/`          | 11,708 | 98,067  | 180,090 |
+| `cy/producta/` | 11,708 | 98,067  | 181,973 |
 | Limit          | 30,000 | 100,000 | 250,000 |
 
-Removing generated utilities and shortening class lists saved 675 CSS
-bytes and 493 local script bytes against STY-231 (92,069 local plus
-5,990–6,000 analytics). Against STY-230, the module rules alongside the
-remaining Tailwind base cost 1,464 CSS bytes. Smaller scripts and HTML
-limited the total increases to 259 and 95 bytes respectively.
+Removing generated utilities and shortening class lists saved 670 CSS
+bytes and 486 local script bytes against STY-231 (92,076 local plus
+5,991 analytics). Against STY-230, the module rules alongside the
+remaining Tailwind base cost 1,469 CSS bytes. Smaller scripts and HTML
+limited the total increases to 272 and 99 bytes respectively.

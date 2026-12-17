@@ -161,10 +161,10 @@ and phase or list sections: their extra scroll margin follows the header
 offset and disappears when the header scrolls away.
 
 In [`links.module.css`](src/components/links.module.css), `.link` loses its
-underline on hover and `.action` thickens it. Horizon links and buttons
-take the action colour directly. Text inside the filter disclosure inherits
-it from the summary so the text and icons change colour together on keyboard
-focus.
+underline on hover and `.action` thickens it. On an `a` or `button`,
+`.action` takes the action colour directly. On text inside a disclosure
+summary it inherits the colour so text and icons change together on
+keyboard focus.
 
 Import `*.module.css` as a name ending in `Classes` (for example `filterClasses`),
 so the existing class-list lint rule still rejects unchecked lookups. Put rules

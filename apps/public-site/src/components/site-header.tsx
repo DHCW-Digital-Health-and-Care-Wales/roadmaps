@@ -12,9 +12,9 @@ import a11yClasses from "./visually-hidden.module.css"
 /**
  * Brand header: navy bar with the DHCW logo (linking to all
  * roadmaps), in-page navigation on product pages, the organisation filter
- * while one is set, and the language toggle. Below `lg` the section links
+ * while one is set, and the language toggle. Below `--desktop` the section links
  * move into a menu button, so the filter chip and language toggle fit on one
- * line; below `sm` the filter goes on a line of its own. It's fixed to the
+ * line; on `--narrow` screens the filter gets its own line. It's fixed to the
  * top, except on short screens (such as 400% zoom), where it scrolls away
  * with the page instead of covering it. It stays out of the flow either way,
  * so the space below it still lines up.

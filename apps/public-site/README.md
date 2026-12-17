@@ -160,7 +160,8 @@ both roadmap layouts.
 `@layer base`. Use those roles rather than primitives. For example,
 `font: var(--type-meta)` keeps size, line height and family together.
 Set `font-weight: var(--font-weight-medium)` **after** the shorthand,
-which resets weight. Define viewport thresholds in
+which resets weight. Reuse `--radius-control`, `--motion-*` and `--z-*`
+for matching controls, transitions and layers. Define viewport thresholds in
 [`breakpoints.css`](src/breakpoints.css); Vite expands queries such as
 `@media (--tablet)` and its inverse `@media (--narrow)` at build time.
 

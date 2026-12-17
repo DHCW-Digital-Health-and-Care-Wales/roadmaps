@@ -24,10 +24,16 @@ it("keeps styles in modules apart from decorative roadmap colours", async () => 
      const other = <div className={show ? unread : cardClasses.card} />
      const map = <div className={looks.active} />
      const nested = <div className={active && (busy ? unknown : cardClasses.card)} />
-     const template = <div className={\`card-\${cardClasses.size}\`} />`,
+     const template = <div className={\`card-\${cardClasses.size}\`} />
+     const choice = <div className={show ? "raw" : cardClasses.card} />
+     const joined = <div className={[cardClasses.card, "raw"].join(" ")} />
+     const extra = <div className={show && "raw"} />
+     const call = <div className={clsx("raw")} />
+     const variant = <div className={view === "list" ? cardClasses.list : cardClasses.card} />
+     const combined = <div className={[cardClasses.card, className].join(" ")} />`,
     { filePath: "src/components/product-card.tsx" },
   )
   expect(result?.messages.map(({ line }) => line)).toEqual([
-    3, 4, 5, 6, 9, 10, 11, 12, 13,
+    3, 4, 5, 6, 9, 10, 11, 12, 13, 14, 15, 16, 17,
   ])
 })

@@ -111,19 +111,19 @@ Chromium 159 and Lighthouse 13.6.0. Peak mobile transfers in bytes:
 
 | Path           | CSS    | Script  | Total   | Total vs STY-230 |
 | -------------- | ------ | ------- | ------- | ---------------- |
-| `en/`          | 10,212 | 98,074  | 178,620 | −1,198           |
-| `cy/producta/` | 10,212 | 98,074  | 180,471 | −1,403           |
+| `en/`          | 10,224 | 98,074  | 178,633 | −1,185           |
+| `cy/producta/` | 10,224 | 98,075  | 180,486 | −1,388           |
 | Limit          | 30,000 | 100,000 | 250,000 |                  |
 
-Removing the reset and generated styles saved 1,517 CSS bytes against
-STY-204, leaving CSS 27 bytes below STY-230. Sharing field styles added
+Removing the reset and generated styles saved 1,505 CSS bytes against
+STY-204, leaving CSS 15 bytes below STY-230. Sharing field styles added
 31 local script bytes against STY-204 (module references), still 549
-below STY-230 at 92,083 plus up to 5,991 for analytics. Shorter class
+below STY-230 at 92,083 plus up to 5,992 for analytics. Shorter class
 lists in the prerendered HTML account for the rest of the savings.
-With other tests running, `pnpm site:lighthouse` scored 96–100 for
-performance instead of 100 (90–220ms blocking time); the other gated
-scores stayed 100. Repeating on the same build alone gave 20–80ms and
-100 in all four categories in all six runs. No exemptions.
+An initial run alongside other tests scored 96–100 for performance
+(90–220ms blocking time); repeating alone on that build gave 100.
+On the final build `pnpm site:lighthouse` scored 100 in all four gated
+categories in all six runs (14.5–21ms blocking time). No exemptions.
 
 Compared `d19dc664` and the finished site in English and Welsh, with
 reduced motion and script on and off, at all seven STY-230 sizes including
@@ -132,7 +132,8 @@ accessibility, privacy, missing page, open filter and scrolled footer:
 210 geometry samples and 48 desktop/phone accessibility trees matched.
 Checked heading, list, link and field defaults, hovered keyboard focus,
 Back to top clearance and focus return. Removing the reset exposed a
-browser serif default on `html`; setting the compact role restored it.
+browser serif default on `html`. Restoring the family and unitless line
+height leaves the root size (and every `rem`) under browser control.
 The earlier module conversions moved the family label's 4px gap to its
 bottom margin and use an equivalent pill radius; neither changed layout.
 All 60 public Playwright cases passed, including axe and unchanged ARIA.
@@ -176,7 +177,7 @@ roles and their consumers; the native query replaces the variant mapping.
   `@csstools/postcss-global-data` and `postcss-custom-media`. No runtime
   dependency, custom parser or CSS plugin added. Stylelint checks layers,
   named queries, role references, type, colours, effects and focus. ESLint
-  checks direct literal classes, lookup naming, inline styles and SVG
+  checks literal classes in JSX, lookup naming, inline styles and SVG
   colour. A class string cannot generate styles any more. Review still
   checks module export spelling, semantic role choice, local layout values
   and the cascade in a browser.
@@ -184,8 +185,9 @@ roles and their consumers; the native query replaces the variant mapping.
   reader, contrast pairs and lint fixtures current. Both public role tests
   failed on the new query before the resolver recognised `(--tablet)`;
   unmodelled conditions still fail. Removing the literal-class and unknown
-  at-rule checks failed both fixtures. Restored: 30 token checks and
-  444 site tests passed.
+  at-rule checks failed both fixtures. The direct-only class check missed
+  all four new cases (conditional, array join, logical and call). With
+  the checks in place, 30 token checks and 444 site tests passed.
 
 #### S4 ✓ — Maintainer guidance
 

@@ -33,7 +33,7 @@
     --color-focus-foreground: var(--dhcw-nhswales-focus-text-colour);
 
     /* The published shell uses page blue and white, not the named shell
-     colours. The footer uses the same surface and link roles as the page. */
+       colours. The footer uses the same surface and link roles as the page. */
     --color-header: var(--dhcw-nhswales-page-background-blue);
 
     --color-category-health: var(--app-category-health);
@@ -224,7 +224,8 @@
      keeps focused and linked elements clear of the fixed header (WCAG 2.4.11),
      except on short screens (below). */
   html {
-    font: var(--type-compact);
+    font-family: var(--font-sans);
+    line-height: 1.5;
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
     scroll-behavior: smooth;
@@ -265,7 +266,7 @@
     scroll-margin-top: var(--header-scroll-offset);
   }
 
-  /* On short screens the header scrolls away. */
+  /* On short screens the header scrolls away and Back to top is icon-only. */
   @media (--short) {
     [data-roadmap-anchor] {
       scroll-margin-top: 0;

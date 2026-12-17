@@ -173,7 +173,7 @@ const approved = createRequire(import.meta.url)("./approved.json") as {
   dark: Record<string, string>
   folded: Record<string, string>
   "public-site": Record<string, string>
-  sm: Record<string, string>
+  tablet: Record<string, string>
 }
 
 it.each([
@@ -181,7 +181,7 @@ it.each([
   ["editor", "src/styles/globals.css", "dark"],
   ["editor", "src/styles/globals.css", "folded"],
   ["public-site", "src/index.css", "light"],
-  ["public-site", "src/index.css", "sm"],
+  ["public-site", "src/index.css", "tablet"],
 ] as const)(
   "%s %s (%s) keeps approved shared and local roles",
   (app, file, theme) => {

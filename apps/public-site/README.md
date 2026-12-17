@@ -141,58 +141,40 @@ writes `index.html` for the site root and for each language's landing page and
 products, `404.html` and `sitemap.xml`. Set `SITE_URL` to change the address used in
 canonical, `hreflang` and Open Graph URLs.
 
-## Styling during the migration
+<a id="styling-during-the-migration"></a>
 
-Use a CSS Module for a new standalone component. Keep changes to an existing
-component in its current system until its surface moves. For example, the
-organisation disclosure owns its panel in
-[`org-filter-disclosure.module.css`](src/components/org-filter-disclosure.module.css);
-[`search-bar.module.css`](src/components/search-bar.module.css) places the
-disclosure between the search field and the result count.
+## Styling
 
-Share page bands, content width and text blocks through
-[`page.module.css`](src/components/page.module.css). Put `data-card-focus`
-on a linked tile or the card containing a stretched link, so the global
-ring surrounds the whole target.
+Put component styles beside the component in `*.module.css`, in
+`@layer components`. Import the module as a name ending in `Classes`, for
+example `fieldClasses`. The component owns its appearance; its caller owns
+where it sits. Share rules that should change together, not just matching
+values. For example, search and organisation selection use
+[`field.module.css`](src/components/field.module.css) for labels, hints and
+controls, but only search limits the input to 24rem. Reuse
+[`page.module.css`](src/components/page.module.css) for page bands and
+[`reading.module.css`](src/components/reading.module.css) for content in
+both roadmap layouts.
 
-Both roadmap layouts use [`reading.module.css`](src/components/reading.module.css)
-for shared content. Keep `data-roadmap-anchor` on the introduction, roadmap
-and phase or list sections: their extra scroll margin follows the header
-offset and disappears when the header scrolls away.
+[`index.css`](src/index.css) sets document defaults and public roles in
+`@layer base`. Use those roles rather than primitives. For example,
+`font: var(--type-meta)` keeps size, line height and family together.
+Set `font-weight: var(--font-weight-medium)` **after** the shorthand,
+which resets weight. Reuse `--radius-control`, `--motion-*` and `--z-*`
+for matching controls, transitions and layers. Define viewport thresholds in
+[`breakpoints.css`](src/breakpoints.css); Vite expands queries such as
+`@media (--tablet)` and its inverse `@media (--narrow)` at build time.
 
-In [`links.module.css`](src/components/links.module.css), `.link` loses its
-underline on hover and `.action` thickens it. On an `a` or `button`,
-`.action` takes the action colour directly. On text inside a disclosure
-summary it inherits the colour so text and icons change together on
-keyboard focus.
+Leave focus and reduced motion outside the layers in `index.css` so they
+win over hover and selected states. Put `data-card-focus` on a linked tile
+or the card containing a stretched link to ring the whole target. Use
+`data-roadmap-anchor` for targets that need extra clearance below the header.
 
-Import `*.module.css` as a name ending in `Classes` (for example `filterClasses`),
-so the existing class-list lint rule still rejects unchecked lookups. Put rules
-in `@layer components` and use the public roles in [`index.css`](src/index.css).
-That file sets document defaults in `@layer base`. Its unlayered focus and
-reduced-motion rules take precedence over both systems.
-Don't rely on Tailwind's reset or use `@apply` in modules.
-
-Define viewport thresholds once in [`breakpoints.css`](src/breakpoints.css).
-Use `@media (--tablet)` or its inverse `@media (--narrow)` for the same
-boundary. Vite expands the names in each module at build time. The `sm`
-variant in `index.css` uses `--tablet` for the responsive roles.
-
-Use `font: var(--type-meta)` (or the appropriate `--type-*` role) to keep
-size, line height and family together. The shorthand resets weight, so put
-`font-weight: var(--font-weight-medium)` or another role **after** it.
-Stylelint rejects separate sizes, line heights and families in modules.
-
-Change the bar's `--header-height` in `index.css`; the phase banner and
-scroll clearance follow it. The filter strip adds its own height on narrow
-screens. Reuse `--radius-control`, `--motion-duration`, `--motion-easing`
-and the `--z-*` levels for matching controls and navigation. Keep one-off
-layout details local.
-
-`pnpm site:lint` checks utilities with ESLint and CSS with Stylelint. It rejects
-raw width and height queries, unknown breakpoint names and local definitions.
-`pnpm design-tokens:check` checks the resolved roles and `pnpm site:test`
-checks contrast and both sets of lint fixtures.
+Run `pnpm site:lint` for JSX and CSS, `pnpm design-tokens:check` for resolved
+roles and `pnpm site:test` for contrast and lint fixtures. Check the built
+pages with `pnpm site:test:e2e` and `pnpm site:lighthouse`. Inspect both
+languages with and without JavaScript, including keyboard focus while
+hovering, reduced motion and reflow at 320 CSS pixels and 400% zoom.
 
 ## Text shared by every roadmap
 

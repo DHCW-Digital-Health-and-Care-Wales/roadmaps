@@ -33,7 +33,7 @@ function clearFilter() {
 }
 
 /**
- * In the header from `sm` up while filtered: the organisation's short name,
+ * In the header at `--tablet` and above: the filtered organisation's short name,
  * which opens the filter, and a button to clear it.
  */
 export function FilterChip({ org }: { org: Organisation }) {
@@ -69,7 +69,7 @@ export function FilterChip({ org }: { org: Organisation }) {
 }
 
 /**
- * Under the header below `sm` while filtered, in place of FilterChip. One line
+ * Under the header on `--narrow` screens, in place of FilterChip. One line
  * of height `--filter-strip-height`, which index.css moves the page down by.
  */
 export function FilterStrip({ org }: { org: Organisation }) {

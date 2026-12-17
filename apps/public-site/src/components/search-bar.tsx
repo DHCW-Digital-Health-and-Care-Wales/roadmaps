@@ -1,5 +1,6 @@
 import { useStrings } from "../i18n"
 import { useEffect, useId, useState, type ReactNode } from "react"
+import fieldClasses from "./field.module.css"
 import searchClasses from "./search-bar.module.css"
 
 /** How long typing must pause before the result count is announced. */
@@ -39,10 +40,12 @@ export function SearchBar({
     <div
       role="search"
       aria-label={strings.landing.search}
-      className={searchClasses.search}
+      className={[fieldClasses.field, searchClasses.search].join(" ")}
     >
       <label htmlFor={id}>{strings.landing.findProduct}</label>
-      <p id={`${id}-hint`}>{strings.landing.findProductHint}</p>
+      <p id={`${id}-hint`} className={fieldClasses.hint}>
+        {strings.landing.findProductHint}
+      </p>
       <input
         id={id}
         aria-describedby={`${id}-hint`}

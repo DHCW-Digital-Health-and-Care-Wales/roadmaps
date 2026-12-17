@@ -33,8 +33,8 @@ This repository is one pnpm workspace
   `@roadmaps/api-types/public`) and committed, with no build step; of the editor, only
   `apps/editor/src/infrastructure/` imports it.
 - [`packages/design-tokens/`](packages/design-tokens/README.md): the DHCW source,
-  generated CSS and upgrade checks shared by both front ends. Each app maps
-  the shared roles to its own Tailwind theme.
+  generated CSS and upgrade checks shared by both front ends. The editor maps
+  the roles to its Tailwind theme and the public site to CSS custom properties.
 
 Licensed under the [MIT License](LICENSE).
 

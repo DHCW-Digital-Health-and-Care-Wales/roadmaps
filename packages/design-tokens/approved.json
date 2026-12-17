@@ -408,9 +408,10 @@
     "--header-height": "4.5rem",
     "--header-scroll-gap": "2.5rem",
     "--header-scroll-offset": "calc( 4.5rem + 2.5rem )",
-    "--filter-strip-height": "2.5rem"
+    "--filter-strip-height": "2.5rem",
+    "--back-to-top-clearance": "5rem"
   },
-  "sm": {
+  "tablet": {
     "--header-height": "5.5rem",
     "--header-scroll-gap": "1.5rem",
     "--header-scroll-offset": "calc( 5.5rem + 1.5rem )",

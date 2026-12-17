@@ -63,10 +63,10 @@ export function resolvedRoles(shared: string, local: string, state: string) {
         if (scope.type === "atrule" && scope.name === "layer") continue
         if (
           scope.type === "atrule" &&
-          scope.name === "variant" &&
-          scope.params === "sm"
+          scope.name === "media" &&
+          scope.params === "(--tablet)"
         ) {
-          if (state !== "sm") return
+          if (state !== "tablet") return
           continue
         }
         const condition =

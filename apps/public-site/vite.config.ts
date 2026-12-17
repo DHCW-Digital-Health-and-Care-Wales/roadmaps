@@ -5,7 +5,6 @@ import { defineConfig, type Plugin, type UserConfig } from "vite"
 import globalData from "@csstools/postcss-global-data"
 import customMedia from "postcss-custom-media"
 import react from "@vitejs/plugin-react"
-import tailwindcss from "@tailwindcss/vite"
 import { validateSnapshot } from "./scripts/roadmap-schema.ts"
 import { roadmapJson } from "./src/lib/roadmap-data.ts"
 import type { Roadmap } from "./src/lib/types.ts"
@@ -128,7 +127,6 @@ export default defineConfig(({ command, mode }) => ({
     serverPorts(resolveDevPorts(PUBLIC_SITE_PORTS))),
   plugins: [
     react(),
-    tailwindcss(),
     pagesNotFound(),
     roadmapsData(
       process.env.ROADMAPS_DATA ??

@@ -18,7 +18,7 @@ it("keeps public colour literals in primitives", () => {
   expect(colourLiteralsOutsidePrimitives(css)).toEqual([])
 })
 
-describe.each(["light", "sm"])("public contrast (%s)", (state) => {
+describe.each(["light", "tablet"])("public contrast (%s)", (state) => {
   const roles = resolvedRoles(shared, css, state)
   function colour(name: string) {
     const value = roles[`--color-${name}`]

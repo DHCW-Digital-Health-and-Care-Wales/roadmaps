@@ -39,7 +39,7 @@
   }
 
   .footer {
-    padding-block: 2rem 5rem;
+    padding-block: 2rem var(--back-to-top-clearance);
     background-color: var(--color-surface);
     color: var(--color-secondary);
 

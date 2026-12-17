@@ -42,9 +42,9 @@ any DHCW exclusion whose seven-day wait has ended.
    and [STY-099's exceptions](../../docs/backlog/_archive/EPC-029-public-site-dhcw-design-tokens/STY-099-the-public-site-takes-the-dhcw-design-tokens.md#exception-register).
    For each role follow references through
    `tokens.css`, `apps/editor/src/styles/globals.css` and
-   `apps/public-site/src/index.css` to utilities, components and responsive
-   states in both themes where supported. Search both apps for each alias and
-   utility, not just hex values. Record both versions, old and new references
+   `apps/public-site/src/index.css` to editor utilities, public CSS Modules,
+   components and responsive states in both themes where supported. Search for
+   each alias, not just hex values. Record both versions, old and new references
    and values, every affected use, local value, responsible app and rationale
    for each difference, even if retained.
 3. For an upgrade, from the workspace root:
@@ -70,7 +70,7 @@ any DHCW exclusion whose seven-day wait has ended.
    independently of regeneration, then resolve shared and local roles against
    `approved.json`. That file is **test evidence, not generator input**.
    `shared` applies to both apps, with the app's light values and then its
-   dark, folded navigation or `sm` differences layered on top. The check
+   dark, folded navigation or `tablet` differences layered on top. The check
    follows `var()` references, including in composite values; it does not
    evaluate layout calculations or replace browser and contrast checks.
    Extend the checked scopes when adding a theme or responsive override.

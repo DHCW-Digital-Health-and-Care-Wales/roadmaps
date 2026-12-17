@@ -10,7 +10,7 @@
   [STY-125](../_archive/EPC-023-hosting-and-infrastructure-security/STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md) (hard),
   [STY-126](../_archive/EPC-023-hosting-and-infrastructure-security/STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md)
   (hard),
-  [STY-240](STY-240-delegated-cloud-dns-zones-for-prod-and-pre-prod.md) (hard),
+  [STY-240](../_archive/EPC-023-hosting-and-infrastructure-security/STY-240-delegated-cloud-dns-zones-for-prod-and-pre-prod.md) (hard),
   [STY-120](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md) (hard)
 - **Binding ADRs**: ADR-021, ADR-015, ADR-017, ADR-018 §The API runs the sign-in, §EPC-024
   amendments & §EPC-023 amendments, ADR-019 §Platform operators, ADR-020
@@ -153,3 +153,8 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   that the operator/approver account holds no live `gcloud` or browser credential on any
   agent host (re-qualifying under D2) and that the post-`STY-240` full project/bucket/zone
   IAM and service-account key diff recorded no lingering grants.
+- **D9** (agent, 2026-12-17, from `STY-240` S4/D7 review): in addition to D8's
+  post-`STY-240` diff check, review standing IAM-administration grants and inherited
+  folder/organisation and group bindings outright in both `pre-prod` and `prod` before any
+  real data enters, since project-level before/after diffs do not surface baseline standing
+  grants or ancestor/group inheritance.

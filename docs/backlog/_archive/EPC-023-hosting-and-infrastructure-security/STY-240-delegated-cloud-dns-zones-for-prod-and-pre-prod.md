@@ -1,11 +1,11 @@
 # STY-240: Delegated Cloud DNS zones and CAA records for `prod` and `pre-prod`
 
-- **Status**: Proposed — S1–S3 delivered; S4 awaits the owner-led apply from `main`
+- **Status**: Done — delegated `prod` and `pre-prod` zones applied from `main`, verified on all assigned nameservers, cleaned up and handed to DHCW DNS
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**:
-  [STY-125](../_archive/EPC-023-hosting-and-infrastructure-security/STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md)
+  [STY-125](STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md)
   (hard)
 - **Binding ADRs**: ADR-021, ADR-018, ADR-016, ADR-020
 - **Suggested model**: Sonnet — bounded Terraform Cloud DNS module, standalone
@@ -181,6 +181,12 @@ and `prod`'s four nameservers are recorded privately and handed to DHCW's DNS te
   `gcloud` credentials (plus any browser session on an agent host).
 - **D6** (agent, 2026-12-17): keep this record live until the owner confirms S4's
   checks, clean-up and external delegation request; record only public-safe evidence.
+- **D7** (owner, 2026-12-17, S4 delivery session): keep `gcloud` and ADC credentials
+  signed in across the `pre-prod` and `prod` applies during this single empty-zone session
+  rather than revoking between projects (bounded by empty projects with zero real data or
+  traffic and step-by-step owner confirmation of each phase and saved plan), then revoke
+  both ADC and all `gcloud` credentials (`gcloud auth application-default revoke` and
+  `gcloud auth revoke --all`) and sign out the host browser session before closing S4.
 
 ## Starting point
 
@@ -217,22 +223,54 @@ and `prod`'s four nameservers are recorded privately and handed to DHCW's DNS te
 
 ### Departures
 
-None for S1–S3. S4 remains required here: the owner's clean `main` rule (D5)
-requires the stack to land before the operator applies it. No live plan, apply,
-IAM change or DNS handoff has taken place.
+- **Temporary read-only roles and operator-managed grants** (S4): the operator account
+  lacked the read permissions the baseline and post-apply comparisons need, and managed the
+  temporary project grants directly rather than through a separate platform-team account.
+  For both baseline and post-apply inventories (`services.list`, `serviceAccounts.list`,
+  `serviceAccountKeys.list`, bucket/zone `getIamPolicy`, and baseline
+  `orgpolicy.policy.get`), the untouched project IAM policy was saved first, brief
+  time-bound (`<= 2h`) `roles/iam.securityReviewer` (plus `roles/orgpolicy.policyViewer`
+  at baseline) was granted and immediately removed, and project IAM was re-read and
+  verified to match the initial baseline across every binding, member, condition and audit
+  configuration (ignoring policy `etag`). Standing access details stay in DHCW's
+  private governance record; the ordered read-only fallback is now documented in the
+  hosting runbook.
+- **Single end-of-session credential revocation** (S4, D7): per D7, `gcloud` and ADC
+  credentials stayed signed in between the `pre-prod` and `prod` applies (bounded by empty
+  projects, step-by-step owner confirmation of each phase and saved plan, and zero real
+  data or traffic), then ADC and all `gcloud` credentials were revoked (`0` accounts, no
+  ADC file) and the host browser session signed out once both applies, diffs and private
+  handoff completed.
+- **Operator-confirmed agent command execution under D5** (S4): under D5's one-time
+  empty-zone exception (now ended), the agent ran the grouped operator commands step by
+  step on explicit owner confirmation after the owner reviewed each saved `terraform show`
+  plan privately on disk, keeping all private inputs, raw outputs, plans and assigned
+  nameservers in `0700`/`0600` local files outside the checkout and out of chat and Git.
+- **`--raw` bucket describe and ADC quota project** (S4): `gcloud storage buckets describe --raw --format=json`
+  was needed to include `projectNumber` in JSON output, and
+  `gcloud auth application-default set-quota-project "$PROJECT_ID"` repointed ADC's quota
+  project to each environment in turn; both are now noted in the hosting runbook.
 
 ### Contract for dependents
 
-`STY-120` and `STY-121` still depend on S4. Import the existing bootstrap bucket
-under `bootstrap`, leaving the `dns` state alone. Use `zone_name` and `dns_name` for
-edge records; the DNS stack owns the zone, apex CAA and child NS sets. `STY-120`
-checks public propagation; `STY-121` bounds subsequent applies before real data.
+`STY-120` and `STY-121` are unblocked on Cloud DNS provisioning (`$PROJECT_ID-bootstrap-state`
+exists in both `pre-prod` and `prod` with `infra/dns/` state under prefix `dns`). Both skip
+bootstrap step 4's bucket creation and import the existing bucket under prefix `bootstrap`,
+leaving prefix `dns` untouched. Use `zone_name` (`roadmaps`) and `dns_name` for edge
+records; `infra/dns/` owns the managed zone, apex `CAA` and `prod`→`pre-prod` child `NS`
+sets. D5's one-time host-isolation exception ended on 2026-12-17, so `STY-121` D2 now
+applies in full to `STY-120`, `STY-121` and any later `infra/dns/` re-apply. `STY-120`
+verifies public DNS propagation (`dig +trace`) once the external parent `NS` delegation
+publishes; before any real data enters either project, `STY-121` bounds subsequent
+`infra/dns/` re-applies, verifies D2/D8 host isolation and reviews standing
+IAM-administration grants as well as inherited folder/organisation and group bindings
+(not only project-level diffs).
 
 ### Scenario evidence
 
-| Scenario | Held by                                                                                                                                                                                                                                                                                                         |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1 ✅    | `infra/modules/dns-zone/tests/dns_zone.tftest.hcl`: `only_the_two_issuers_at_the_apex_and_no_wildcards`, `each_child_has_its_own_referral_in_the_parent_zone` and input refusals. Red with weakened validation or changed CAA or NS data.                                                                       |
-| S2 ✅    | `infra/dns/tests/dns.tftest.hcl`: `parent_delegates_to_the_servers_returned_by_the_child` (red without the handoff). `infra/ci/verify.sh` discovered both directories; `build/infra-step-images.test.ts` checks Dependabot coverage. `build/public-identifiers.test.ts` and manual review cover public hygiene. |
-| S3 ✅    | [Google Cloud hosting](../../operations/google-cloud-hosting.md), _Delegate Cloud DNS_ and _Bootstrap a project_ steps 4–5.                                                                                                                                                                                     |
-| S4       | Pending owner-led live proof and delegation request (D6).                                                                                                                                                                                                                                                       |
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S1 ✅    | `infra/modules/dns-zone/tests/dns_zone.tftest.hcl`: `only_the_two_issuers_at_the_apex_and_no_wildcards`, `each_child_has_its_own_referral_in_the_parent_zone` and input refusals. Red with weakened validation or changed CAA or NS data.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| S2 ✅    | `infra/dns/tests/dns.tftest.hcl`: `parent_delegates_to_the_servers_returned_by_the_child` (red without the handoff). `infra/ci/verify.sh` discovered both directories; `build/infra-step-images.test.ts` checks Dependabot coverage. `build/public-identifiers.test.ts` and manual review cover public hygiene.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| S3 ✅    | [Google Cloud hosting](../../../operations/google-cloud-hosting.md), _Delegate Cloud DNS_ and _Bootstrap a project_ steps 4–5.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| S4 ✅    | Observed live on 2026-12-17 from clean `main` (`942c4c3c`), `pre-prod` then `prod` (`3` creates in `pre-prod`, `4` including child `NS` in `prod`; `0` updates/destroys/IAM changes; both Terraform temp dirs deleted immediately). Direct `dig +norecurse` passed on all 4 `pre-prod` and all 4 `prod` nameservers (`NOERROR` + `aa`, `SOA`, exact 4-server `NS`, exact 3 apex `CAA`), plus non-authoritative child `NS` referral on all 4 `prod` servers naming `pre-prod`'s 4 servers. Owner confirmed baseline project history (no pre-existing zones) and inherited/group access; final before/after project, bucket and zone policy comparisons (retained privately) confirmed only `dns.googleapis.com` added, zero Cloud Run services/API code, `0` SAs/`0` user-managed keys, default project-only bucket IAM, `0` zone IAM bindings, zero `pre-prod` rights in `prod`'s project/bucket/zone policies, and baseline IAM restoration across every binding, member, condition and audit configuration (ignoring `etag`; `0` temporary/conditional bindings). Both `gcloud` and ADC credentials revoked (`0` accounts, no ADC file), browser signed out, private governance artifacts archived, and owner confirmed S4 checks, clean-up and submission of only `prod`'s four `NS` records to DHCW's DNS team (D6). |

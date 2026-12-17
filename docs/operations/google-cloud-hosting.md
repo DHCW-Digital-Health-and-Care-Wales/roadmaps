@@ -159,22 +159,26 @@ An operator runs [`infra/dns/`](../../infra/dns/) **from a clean checkout of `ma
 after review and merge, not from a PR or `infra-apply`. This enables Cloud DNS and
 creates public zones only: no API code, Cloud Run service, real data or live traffic.
 Use an operator account with no live `gcloud` or browser credential on any agent host
-(`STY-121` D2). The owner's one-time exception to host isolation (`STY-240` D5) ends
-with this initial empty-zone apply. It covers neither bootstrap nor a later re-apply.
+(`STY-121` D2). The owner's one-time exception to host isolation (`STY-240` D5) ended on
+2026-12-17 with that initial empty-zone apply; `STY-121` D2 now applies in full to every
+bootstrap and any later re-apply.
 
-1. **Take the baseline in both projects** before granting anything. Have the platform
-   team use its existing access for the [access comparison](#compare-access-before-and-after-dns)
-   below. Confirm Cloud DNS is permitted and the intended zones are new. Stop on a
+1. **Take the baseline in both projects** before granting any apply role. Have the
+   platform team use its existing access — or follow the read-only fallback under
+   [access comparison](#compare-access-before-and-after-dns) below — to record the baseline
+   inventories. Confirm Cloud DNS is permitted and the intended zones are new. Stop on a
    conflicting zone, an incomplete inventory or any unexpected access.
-2. **Apply to `pre-prod` first.** For this project alone, have the platform team grant
-   the operator `roles/serviceusage.serviceUsageAdmin`, `roles/storage.admin` and
-   `roles/dns.admin`, each with a `request.time` expiry within two hours, never
-   `roles/owner`. Use `gcloud auth login` and `gcloud auth application-default login`
-   for that same operator. Set `$PROJECT_ID` to the intended project and `$REGION` to
-   `europe-west2`. Create `gs://$PROJECT_ID-bootstrap-state` with **only step 4** of
-   [Bootstrap a project](#bootstrap-a-project). Check the bucket's project number,
-   location, uniform bucket-level access, public access prevention and versioning with
-   `gcloud storage buckets describe "gs://$PROJECT_ID-bootstrap-state"` before use.
+2. **Apply to `pre-prod` first.** Set `$PROJECT_ID` to the intended project and `$REGION`
+   to `europe-west2`. For this project alone, grant the operator
+   `roles/serviceusage.serviceUsageAdmin`, `roles/storage.admin` and `roles/dns.admin`,
+   each with a `request.time` expiry within two hours, never `roles/owner`. Use
+   `gcloud auth login` and `gcloud auth application-default login` for that same operator
+   (and `gcloud auth application-default set-quota-project "$PROJECT_ID"` if ADC holds a
+   quota project from another environment). Create `gs://$PROJECT_ID-bootstrap-state` with
+   **only step 4** of [Bootstrap a project](#bootstrap-a-project). Check the bucket's
+   project number, location, uniform bucket-level access, public access prevention and
+   versioning with `gcloud storage buckets describe --raw "gs://$PROJECT_ID-bootstrap-state"`
+   before use.
    Log creation for each environment under [Changes made by hand](#changes-made-by-hand)
    without identifiers; strike the entry once bootstrap imports the bucket.
    The `dns` state prefix is separate from `bootstrap`; never migrate state between
@@ -215,13 +219,16 @@ with this initial empty-zone apply. It covers neither bootstrap nor a later re-a
    before retrying. Record the `zone_name`, `dns_name` and four distinct
    `name_servers` from the apply privately.
 
-4. **Close access even on failure.** Have the platform team explicitly remove every
-   temporary binding in the project, including expired ones. Run
-   `gcloud auth application-default revoke && gcloud auth revoke` and sign out of the
-   browser, including any session on an agent host. Confirm both revocations; if one
-   fails, still run the other and resolve the failure before proceeding. Complete the
-   access comparison and the [direct checks](#check-the-assigned-nameservers) below
-   before moving on. On failure, clean up first and stop.
+4. **Close access even on failure.** Explicitly remove every temporary binding in the
+   project, including expired ones. If using the read-only fallback below under the same
+   account, complete the [access comparison](#compare-access-before-and-after-dns) and
+   remove its temporary read-only bindings first; otherwise run
+   `gcloud auth application-default revoke && gcloud auth revoke` now. Either way, revoke
+   both credentials, sign out of the browser (including any session on an agent host) and
+   confirm both revocations; if one fails, still run the other and resolve the failure
+   before proceeding. Complete the access comparison and the
+   [direct checks](#check-the-assigned-nameservers) below before moving on. On failure,
+   clean up first and stop.
 5. **Repeat steps 2–4 for `prod`** with its own project, bucket and apex. Set
    `child_delegations` to a JSON object whose single key is the `pre-prod` child
    label (not the full name) and whose value is the array of four assigned `pre-prod`
@@ -242,6 +249,20 @@ temporary roles. Repeat the final comparison for **both** projects after `prod`.
 Include every member and condition, not just the operator. Run the keys command for
 **every** service account returned, including disabled ones. Read resource policies
 only for existing resources. Record confirmed absence, not an empty policy.
+
+If the account running the comparison lacks read permissions for enabled services,
+organisation policies, service accounts, keys or resource policies (for example, without
+separate platform-team read access), use this ordered read-only fallback:
+
+1. Save `gcloud projects get-iam-policy "$PROJECT_ID" --format=json` first using existing
+   access, before any temporary binding.
+2. Grant `roles/iam.securityReviewer` (and `roles/orgpolicy.policyViewer` for the baseline
+   organisation-policy check), each with a `request.time` expiry within two hours.
+3. Run the enabled-services check and remaining inventories below.
+4. Explicitly remove each temporary read-only binding.
+5. Re-read `gcloud projects get-iam-policy "$PROJECT_ID" --format=json` and verify every
+   binding, member, condition and audit configuration matches the pre-grant snapshot
+   (ignoring policy `etag`, which IAM updates on each write) before revoking credentials.
 
 First check `gcloud services list --enabled --project="$PROJECT_ID"`. If Cloud DNS
 is disabled, record that fact and have the platform team confirm from project
@@ -985,6 +1006,20 @@ enabling an API, or a resource Terraform will adopt or remove. Strike an entry t
 once Terraform has. An IAM grant made by hand in any project, a policy change or a
 break-glass use goes in DHCW's private governance record while it stands; a line here
 saying that one was made, if any, waits until it has been removed.
+
+- **2026-12-17, `pre-prod` and `prod`**, the owner and an agent (`STY-240` D5):
+  - Created `$PROJECT_ID-bootstrap-state` in `europe-west2` (uniform bucket-level access,
+    public access prevention and versioning verified) in both `pre-prod` and `prod` for
+    `infra/dns/` state under prefix `dns`; strike once `infra/bootstrap/` imports each
+    bucket (`STY-120` and `STY-121`).
+  - Granted temporary time-bound least-privilege roles to the operator account on each
+    project in turn (never `roles/owner`): read-only `roles/iam.securityReviewer` and
+    `roles/orgpolicy.policyViewer` for the before/after access comparisons, and
+    `roles/serviceusage.serviceUsageAdmin`, `roles/storage.admin` and `roles/dns.admin`
+    for the reviewed saved-plan applies of `infra/dns/` from `main`, then explicitly
+    removed every temporary binding, verified both projects' IAM matched their initial
+    baselines with zero unexpected grants or user-managed keys, and revoked all `gcloud`
+    and application-default credentials on the host.
 
 - **2026-12-16, `dev`**, the owner and an agent, bootstrapping a replacement `dev`
   project cleanly from `main`:

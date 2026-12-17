@@ -45,7 +45,7 @@ export function RoadmapListItem({
             className={rowClasses.toggle}
           >
             <span>{title}</span>
-            <ChevronDown aria-hidden="true" strokeWidth={2.5} />
+            <ChevronDown aria-hidden="true" />
           </button>
         ) : (
           title

@@ -82,7 +82,9 @@ serve the published cards.
   expanded details, filtered empty groups, long Welsh text inserted in the
   browser, 320px reflow and the 320 × 256 layout at 400% equivalent.
   The explainer's `dl` kept only its 16px (cards) or 24px (list) top
-  margin and `dd` only its 4px top margin. All ten PNG pairs matched.
+  margin and `dd` only its 4px top margin. After moving the five icon stroke widths
+  into their modules, the chevrons still computed to 2.5px and the phase
+  and tag icons to 2.25px. All ten PNG pairs matched.
 - **S3 ✓** Followed the explainer and at-a-glance links and returned to
   the top with reduced motion. Checked visible destinations, focus on
   `#top`, the hovered keyboard ring on list links and fills on summaries,
@@ -98,12 +100,12 @@ serve the published cards.
 
 | Path           | CSS    | Script  | Total   |
 | -------------- | ------ | ------- | ------- |
-| `en/`          | 11,708 | 98,067  | 180,090 |
-| `cy/producta/` | 11,708 | 98,067  | 181,973 |
+| `en/`          | 11,729 | 98,043  | 180,087 |
+| `cy/producta/` | 11,729 | 98,043  | 181,960 |
 | Limit          | 30,000 | 100,000 | 250,000 |
 
-Removing generated utilities and shortening class lists saved 670 CSS
-bytes and 486 local script bytes against STY-231 (92,076 local plus
+Removing generated utilities and shortening class lists saved 649 CSS
+bytes and 510 local script bytes against STY-231 (92,052 local plus
 5,991 analytics). Against STY-230, the module rules alongside the
-remaining Tailwind base cost 1,469 CSS bytes. Smaller scripts and HTML
-limited the total increases to 272 and 99 bytes respectively.
+remaining Tailwind base cost 1,490 CSS bytes. Smaller scripts and HTML
+limited the total increases to 269 and 86 bytes respectively.

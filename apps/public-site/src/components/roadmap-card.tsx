@@ -37,7 +37,7 @@ export function RoadmapCard({
     <article data-filter-card="" className={cardClasses.card}>
       {item.phase ? (
         <p className={cardClasses.phase}>
-          <Layers aria-hidden="true" strokeWidth={2.25} />
+          <Layers aria-hidden="true" />
           <ContentText value={item.phase} />
         </p>
       ) : null}
@@ -75,7 +75,7 @@ export function RoadmapCard({
                     ),
                   })}
                 </span>
-                <ChevronRight aria-hidden="true" strokeWidth={2.5} />
+                <ChevronRight aria-hidden="true" />
               </summary>
               <DetailList
                 details={item.details}
@@ -86,7 +86,7 @@ export function RoadmapCard({
 
           {tags.length ? (
             <p className={cardClasses.tags}>
-              <Tag aria-hidden="true" strokeWidth={2.25} />
+              <Tag aria-hidden="true" />
               <span>
                 <span className={hiddenClasses.visuallyHidden}>
                   {strings.roadmap.tags}{" "}

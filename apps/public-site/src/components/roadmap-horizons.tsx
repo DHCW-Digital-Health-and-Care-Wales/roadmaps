@@ -44,7 +44,7 @@ export function RoadmapHorizons({
             />
             {index < lastIndex ? (
               <div aria-hidden="true" className={horizonClasses.connector}>
-                <ChevronDown strokeWidth={2.5} />
+                <ChevronDown />
               </div>
             ) : null}
           </li>

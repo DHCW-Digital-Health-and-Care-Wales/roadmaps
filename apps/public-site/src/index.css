@@ -106,11 +106,6 @@
 @custom-variant md (@media (--medium));
 @custom-variant lg (@media (--desktop));
 @custom-variant xl (@media (--wide));
-@custom-variant short (@media (--short));
-
-@utility page-intro {
-  @apply px-page pt-rhythm pb-section;
-}
 
 @utility page-section {
   /* A full-width section of a roadmap page, so they all share one rhythm. */
@@ -298,8 +293,18 @@
     }
   }
 
+  /* Roadmap targets have an additional margin. Only page padding includes
+     the narrow filter strip and the short-screen gap. */
+  [data-roadmap-anchor] {
+    scroll-margin-top: var(--header-scroll-offset);
+  }
+
   /* On short screens the header scrolls away. */
   @media (--short) {
+    [data-roadmap-anchor] {
+      scroll-margin-top: 0;
+    }
+
     html,
     html:has([data-filter-strip]) {
       scroll-padding-top: 1rem;

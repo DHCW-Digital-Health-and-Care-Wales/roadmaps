@@ -3,6 +3,7 @@ import type { OrgFilter } from "../lib/types"
 import { countInParentheses, type ShownItem } from "../lib/roadmap-helpers"
 import { EmptyItems } from "./empty-items"
 import { RoadmapCard } from "./roadmap-card"
+import readingClasses from "./reading.module.css"
 
 interface HorizonPhaseProps {
   label: string
@@ -35,7 +36,8 @@ export function HorizonPhase({
   return (
     <section
       aria-labelledby={headingId}
-      className="scroll-mt-28 short:scroll-mt-0 sm:overflow-hidden sm:rounded-card sm:border sm:border-border sm:bg-surface"
+      data-roadmap-anchor=""
+      className="sm:overflow-hidden sm:rounded-card sm:border sm:border-border sm:bg-surface"
     >
       <h3
         id={headingId}
@@ -60,7 +62,7 @@ export function HorizonPhase({
             filter={filter}
             total={total}
             headingId={headingId}
-            className="px-4 sm:px-0"
+            className={readingClasses.emptyPhase}
           />
         )}
       </div>

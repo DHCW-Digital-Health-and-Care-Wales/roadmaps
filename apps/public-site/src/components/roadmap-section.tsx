@@ -8,6 +8,7 @@ import {
 } from "../lib/roadmap-helpers"
 import { EmptyItems } from "./empty-items"
 import { RoadmapCard } from "./roadmap-card"
+import readingClasses from "./reading.module.css"
 
 /**
  * One of the fixed sections around the horizons: "Recently delivered", "Other
@@ -56,7 +57,7 @@ export function RoadmapSection({
             filter={filter}
             total={total}
             headingId={headingId}
-            className="mt-6"
+            className={readingClasses.emptySection}
           />
         )}
       </div>

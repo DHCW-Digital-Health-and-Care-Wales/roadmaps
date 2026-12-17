@@ -7,6 +7,7 @@ import { DetailList } from "./detail-list"
 import { OrgPills } from "./org-pills"
 import { RichText } from "./rich-text"
 import { ContentText } from "./content-text"
+import readingClasses from "./reading.module.css"
 
 /**
  * One row in the list view. The title opens the outcome and details when the
@@ -60,7 +61,10 @@ export function RoadmapListItem({
       </h3>
 
       {item.description.en ? (
-        <RichText value={item.description} className="mt-1 text-secondary" />
+        <RichText
+          value={item.description}
+          className={readingClasses.rowDescription}
+        />
       ) : null}
 
       {expandable ? (
@@ -72,13 +76,19 @@ export function RoadmapListItem({
           {item.outcome ? (
             <div>
               <p className="font-bold">{strings.roadmap.outcome}</p>
-              <RichText value={item.outcome} className="mt-1" />
+              <RichText
+                value={item.outcome}
+                className={readingClasses.rowDetail}
+              />
             </div>
           ) : null}
           {item.details ? (
             <div>
               <p className="font-bold">{strings.roadmap.details}</p>
-              <DetailList details={item.details} className="mt-1" />
+              <DetailList
+                details={item.details}
+                className={readingClasses.rowDetail}
+              />
             </div>
           ) : null}
         </div>
@@ -103,7 +113,10 @@ export function RoadmapListItem({
       ) : null}
 
       {item.organisations ? (
-        <OrgPills organisations={itemOrganisations(item)} className="mt-2" />
+        <OrgPills
+          organisations={itemOrganisations(item)}
+          className={readingClasses.rowOrganisations}
+        />
       ) : null}
     </li>
   )

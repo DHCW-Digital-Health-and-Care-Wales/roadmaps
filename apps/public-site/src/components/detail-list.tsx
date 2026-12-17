@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import { useLanguage } from "../i18n"
 import type { OutlineLine, Outlines } from "../lib/types"
+import readingClasses from "./reading.module.css"
 
 /**
  * An item's details in the page's language, as nested lists: each line with a
@@ -13,7 +14,7 @@ export function DetailList({
   className = "",
 }: {
   details: Outlines
-  className?: string
+  className?: string | undefined
 }) {
   const { lang } = useLanguage()
   const own = details[lang]
@@ -22,7 +23,7 @@ export function DetailList({
   return (
     <ul
       lang={own.length > 0 ? undefined : "en"}
-      className={`list-disc space-y-1 pl-5 text-foreground ${className}`}
+      className={[readingClasses.details, className].join(" ")}
     >
       {nest(lines, 0, 0)[0]}
     </ul>
@@ -48,7 +49,7 @@ function nest(
     const next = lines[i]
     if (next && next.level > line.level) {
       const [nested, after] = nest(lines, i, next.level)
-      children = <ul className="mt-1 list-disc space-y-1 pl-5">{nested}</ul>
+      children = <ul>{nested}</ul>
       i = after
     }
     nodes.push(

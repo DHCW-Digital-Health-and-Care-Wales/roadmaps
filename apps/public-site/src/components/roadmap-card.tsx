@@ -6,6 +6,7 @@ import { DetailList } from "./detail-list"
 import { OrgPills } from "./org-pills"
 import { RichText } from "./rich-text"
 import { ContentText } from "./content-text"
+import readingClasses from "./reading.module.css"
 
 /**
  * A single roadmap item. Shows the phase, title, description and outcome, then
@@ -55,7 +56,7 @@ export function RoadmapCard({
       {item.description.en ? (
         <RichText
           value={item.description}
-          className="mt-2 text-compact text-foreground"
+          className={readingClasses.cardDescription}
         />
       ) : null}
       {item.outcome ? (
@@ -65,7 +66,7 @@ export function RoadmapCard({
           </p>
           <RichText
             value={item.outcome}
-            className="mt-1 text-compact text-foreground"
+            className={readingClasses.cardOutcome}
           />
         </div>
       ) : null}
@@ -91,7 +92,7 @@ export function RoadmapCard({
               </summary>
               <DetailList
                 details={item.details}
-                className="pb-3 text-compact"
+                className={readingClasses.cardDetails}
               />
             </details>
           ) : null}
@@ -132,7 +133,7 @@ export function RoadmapCard({
           {item.organisations ? (
             <OrgPills
               organisations={itemOrganisations(item)}
-              className="border-t border-border pt-3"
+              className={readingClasses.cardOrganisations}
             />
           ) : null}
         </div>

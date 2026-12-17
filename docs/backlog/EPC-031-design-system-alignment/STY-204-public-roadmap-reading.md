@@ -37,7 +37,7 @@ without Tailwind classes or `@apply`.
   migrate both reading views under the same parity, budget and styling rules
   as the shared frame. Keep the shared filter disclosure's approved spacing.
 - **D2** (owner, 2026-12-16, EPC-031 sizing): move S2 verbatim, the introduction
-  and shared content rendering to [STY-231](STY-231-public-roadmap-content.md).
+  and shared content rendering to [STY-231](../_archive/EPC-031-design-system-alignment/STY-231-public-roadmap-content.md).
   Check S1 and S3 across the complete page, including that earlier work.
 - **D3** (owner, 2026-12-17, STY-202 review): reuse STY-231's anchor rule
   for both views. Keep the roadmap card grid shared across phases and

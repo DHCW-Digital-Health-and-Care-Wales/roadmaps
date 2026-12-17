@@ -1,0 +1,61 @@
+@layer components {
+  .organisations {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.25rem 0.625rem;
+    border: 1px solid var(--color-border-strong);
+    border-radius: 9999px;
+    background-color: var(--color-surface);
+    color: var(--color-secondary);
+    font: var(--type-meta);
+    font-weight: var(--font-weight-medium);
+
+    svg {
+      width: 0.75rem;
+      height: 0.75rem;
+      flex-shrink: 0;
+    }
+
+    &[aria-pressed="true"] {
+      border-color: var(--color-primary);
+      background-color: var(--color-primary);
+      color: var(--color-inverse);
+    }
+
+    &[data-included] {
+      border-color: var(--color-primary);
+      background-color: var(--color-tag-blue);
+      color: var(--color-tag-blue-text);
+    }
+  }
+
+  button.pill {
+    text-underline-offset: 2px;
+
+    @media (hover: hover) {
+      &:hover {
+        text-decoration: underline;
+      }
+
+      &[aria-pressed="true"]:hover {
+        background-color: var(--color-primary-hover);
+      }
+
+      &[aria-pressed="false"]:hover {
+        border-color: var(--color-action);
+
+        &:not([data-included]) {
+          color: var(--color-action);
+        }
+      }
+    }
+  }
+}

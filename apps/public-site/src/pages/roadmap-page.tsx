@@ -56,7 +56,6 @@ export function RoadmapPage({
             filter={filter}
             organisations={organisations}
             align="end"
-            className="min-w-0 max-w-full"
           />
         }
       >
@@ -71,10 +70,7 @@ export function RoadmapPage({
         <>
           {sections("before")}
 
-          <div
-            id="roadmap"
-            className="page-section scroll-mt-28 short:scroll-mt-0"
-          >
+          <div id="roadmap" data-roadmap-anchor="" className="page-section">
             <div className="mx-auto max-w-content">
               <RoadmapHorizons roadmap={roadmap} filter={filter} />
             </div>

@@ -1,0 +1,110 @@
+@layer components {
+  .band {
+    border-bottom: 4px solid;
+  }
+
+  .navigation {
+    display: flow-root;
+  }
+
+  /* The filter summary sits beside the float; its panel clears it. */
+  .back {
+    float: left;
+    margin-right: 2rem;
+  }
+
+  .controls {
+    min-width: 0;
+
+    details {
+      min-width: 0;
+      max-width: 100%;
+    }
+  }
+
+  /* Give the panel its own column so opening it doesn't move the title. */
+  @media (--wide) {
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 22rem;
+      grid-template-rows: auto 1fr;
+      column-gap: 3rem;
+    }
+
+    .navigation {
+      display: contents;
+    }
+
+    .back {
+      grid-area: 1 / 1;
+      justify-self: start;
+    }
+
+    .controls {
+      grid-area: 1 / 2 / span 2;
+    }
+
+    .summary {
+      grid-area: 2 / 1;
+    }
+  }
+
+  .summary h1 {
+    margin-top: var(--spacing-group);
+  }
+
+  .family {
+    margin-bottom: 0.25rem;
+  }
+
+  .colon {
+    clip-path: inset(50%);
+  }
+
+  .metadata {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem var(--spacing-group);
+    margin-top: var(--spacing-detail);
+    font: var(--type-meta);
+    color: var(--color-secondary);
+    /* Clip the separator before the first item on each wrapped line. */
+    overflow: hidden;
+
+    > span {
+      position: relative;
+    }
+
+    @media (--tablet) {
+      flex-flow: row wrap;
+      align-items: center;
+    }
+  }
+
+  .separator {
+    display: none;
+
+    @media (--tablet) {
+      display: inline;
+      position: absolute;
+      left: calc(var(--spacing-group) / -2);
+      translate: -50%;
+    }
+  }
+
+  .vision {
+    margin-top: 2rem;
+    max-width: var(--container-prose);
+  }
+
+  .introduction,
+  .statement {
+    margin-top: var(--spacing-rhythm);
+    max-width: var(--container-prose);
+  }
+
+  .statement {
+    white-space: pre-line;
+  }
+}

@@ -1,6 +1,7 @@
 import { useResolved } from "../i18n"
 import { parseTextBlocks } from "../lib/text"
 import type { Localised } from "../lib/types"
+import readingClasses from "./reading.module.css"
 
 /**
  * Sheet text as paragraphs and bullet lists (see `parseTextBlocks`), marking
@@ -11,15 +12,15 @@ export function RichText({
   className = "",
 }: {
   value: Localised
-  className?: string
+  className?: string | undefined
 }) {
   const { text, lang } = useResolved(value)
   return (
-    <div lang={lang} className={`space-y-2 ${className}`}>
+    <div lang={lang} className={[readingClasses.richText, className].join(" ")}>
       {parseTextBlocks(text).map((block, i) =>
         block.type === "list" ? (
           // eslint-disable-next-line @eslint-react/no-array-index-key -- static text that never reorders, and items can repeat
-          <ul key={i} className="list-disc space-y-0.5 pl-5">
+          <ul key={i}>
             {block.items.map((item, j) => (
               // eslint-disable-next-line @eslint-react/no-array-index-key -- as above
               <li key={j}>{item}</li>

@@ -4,7 +4,7 @@
   screenshots in the PR for changes to text, marks, fonts, icons or styling.
   Wait for the owner to see and approve them before merging, even in a run
   authorised to merge (owner, 2026-11-23, STY-095 grilling).
-- **The public script has about 1.4 KB to spare.** Lighthouse measured 98,589
+- **The public script has about 1.5 KB to spare.** Lighthouse measured 98,544
   of the 100,000 bytes allowed by `apps/public-site/lighthouserc.json`,
   including Simple Analytics' 6 KB. Its `latest.js` can grow independently.
   Run `pnpm site:lighthouse` before choosing a version when adding or updating
@@ -17,3 +17,5 @@
   then import `tailwindcss/theme.css` into `layer(theme)` and
   `tailwindcss/utilities.css` into `layer(utilities)`. Compare only migrated
   surfaces; restore the import afterwards.
+- **STY-204:** check the horizon explainer's `dl` and `dd` margins without
+  Preflight. Browser defaults there shift everything below the explainer.

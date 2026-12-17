@@ -11,6 +11,7 @@ import {
 } from "../lib/roadmap-helpers"
 import { EmptyItems } from "./empty-items"
 import { RoadmapListItem } from "./roadmap-list-item"
+import readingClasses from "./reading.module.css"
 
 const linkButtonClasses =
   "text-action underline underline-offset-4 hover:decoration-2"
@@ -50,7 +51,7 @@ export function RoadmapList({
   }
 
   return (
-    <div id="roadmap" className="page-section scroll-mt-28 short:scroll-mt-0">
+    <div id="roadmap" data-roadmap-anchor="" className="page-section">
       <div className="mx-auto max-w-content">
         <div className="max-w-3xl">
           <nav aria-label={strings.roadmap.atAGlance} className="text-compact">
@@ -109,7 +110,8 @@ export function RoadmapList({
             <section
               key={g.id}
               aria-labelledby={placementHeadingId(g.id)}
-              className="mt-10 scroll-mt-28 short:scroll-mt-0"
+              data-roadmap-anchor=""
+              className="mt-10"
             >
               <h2
                 id={placementHeadingId(g.id)}
@@ -149,7 +151,7 @@ export function RoadmapList({
                   filter={filter}
                   total={g.total}
                   headingId={placementHeadingId(g.id)}
-                  className="py-4"
+                  className={readingClasses.emptyList}
                 />
               )}
             </section>

@@ -1,20 +1,21 @@
 # EPC-031: Design system alignment — share DHCW tokens without tying either app to Tailwind
 
-- **Status**: Active — public migration complete; the editor decision awaits the owner
-- **Progress**: 9 of 28 terminal; no selectable story until STY-206 is grilled
+- **Status**: Active — public migration complete; editor migration paused at STY-206
+- **Progress**: 9 of 29 terminal; next selectable: STY-241
 - **Binding ADRs**: ADR-005, ADR-008, ADR-010, ADR-016, ADR-022
 
 ## Summary
 
 Both apps use shared DHCW tokens while keeping staff editing compact and
 public reading accessible without JavaScript.
-Separate the public design choices from the move to native CSS and CSS Modules.
-Use the public site's results to decide whether to proceed with the editor.
-The stories cover that migration through removal of Tailwind, not just a trial.
+The public site now uses CSS Modules. DHCW plans to provide reusable React
+components in its main design system, drawing on Single Record. Before we
+convert editor controls that Roadmaps may instead import, assess what each
+repository should own. The editor keeps Tailwind during the pause.
 
 ## Owner decisions waiting
 
-- [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions) — after the public trial, proceed with the editor, address gaps first or keep Tailwind?
+- [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions) — after [STY-241](STY-241-assess-design-system-consolidation.md), proceed with the editor, address gaps first or keep Tailwind?
 
 ## Findings
 
@@ -56,8 +57,9 @@ component states but local names alone cannot enforce design tokens or focus.
 2. Review all deviations in both apps in EPC-029's first adoption round. Move
    the public site to CSS Modules in stages, comparing each surface against
    the approved design (F2).
-3. Decide on the editor separately. If approved, establish equivalent checks
-   before converting controls, layouts and features, then remove the tooling (F3).
+3. Assess which controls DHCW could supply and what stays in Roadmaps (F2).
+   If the owner approves migration, establish equivalent checks before
+   converting the remaining local styles and removing tooling (F3).
 4. **Unchanged:** React and Base UI behaviour, component APIs, content, navigation,
    permissions, data sources and what the editor writes or publishes.
 
@@ -134,7 +136,8 @@ pixel baselines. Publish paired screenshots for visible changes.
 | STY-231 | [Read and filter roadmap content](../_archive/EPC-031-design-system-alignment/STY-231-public-roadmap-content.md)   | Features/UI                  | STY-202                                     | ✅    |
 | STY-204 | [Read the horizon and list views](../_archive/EPC-031-design-system-alignment/STY-204-public-roadmap-reading.md)   | Features/UI                  | STY-231                                     | ✅    |
 | STY-205 | [Public build without Tailwind](../_archive/EPC-031-design-system-alignment/STY-205-remove-public-tailwind.md)     | Infrastructure + Features/UI | STY-203, STY-204                            | ✅    |
-| STY-206 | [Decide on the editor migration](STY-206-decide-on-editor-migration.md)                                            | Docs                         | STY-201, STY-205                            |       |
+| STY-241 | [Assess design system consolidation](STY-241-assess-design-system-consolidation.md)                                | Docs                         | STY-201, STY-205                            |       |
+| STY-206 | [Decide on the editor migration](STY-206-decide-on-editor-migration.md)                                            | Docs                         | STY-201, STY-205, STY-241                   |       |
 | STY-232 | [Prove editor style checks on fixtures](STY-232-editor-style-checks.md)                                            | Infrastructure + Features/UI | STY-206                                     |       |
 | STY-207 | [Admit the first module and migrate buttons](STY-207-editor-css-foundations.md)                                    | Features/UI + Infrastructure | STY-232                                     |       |
 | STY-208 | [Migrate fields and feedback](STY-208-editor-fields-and-feedback.md)                                               | Features/UI                  | STY-207                                     |       |
@@ -162,13 +165,26 @@ approval precedes full adoption. STY-230 measures the approved public site
 and proves the checks before STY-202 moves the frame. Discovery (STY-203) can run
 alongside reading (STY-231 → STY-204). Both finish before STY-205.
 
-STY-206 needs both apps on shared tokens and the public results. Only a
-recorded **proceed** opens STY-207–STY-216 and STY-232–STY-239. Prove the
-checks in STY-232 before admitting the first module in STY-207.
+### Editor pause and resume
+
+1. **While paused**, run STY-241 against the shared-token baseline and
+   public results. Keep normal editor work and ADR-022 token reviews going.
+   STY-207–STY-216 and STY-232–STY-239 stay blocked, including preparatory checks.
+2. **Reopen the decision, not the migration**, once STY-241 is on the default
+   branch. Review its recommendation with the design system team and take
+   [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions) to the owner.
+   If evidence or an upstream commitment is missing, record the gap and
+   trigger for reassessment in STY-206. If retaining Tailwind, follow the
+   owner's disposition of the remaining stories.
+3. **Resume only on a recorded proceed** meeting STY-206 S2. First reconcile
+   the affected stories and dependencies with agreed component ownership
+   and obtain acceptance for any changes to ADR-022's token-only boundary.
+   For the local migration, prove checks in STY-232 before STY-207.
 
 ```mermaid
 flowchart TB
-  STY-206 --> STY-232 --> STY-207
+  STY-201 & STY-205 --> STY-241 --> STY-206
+  STY-206 -->|Owner proceeds| STY-232 --> STY-207
   STY-207 --> STY-208 & STY-209 & STY-233
   STY-208 & STY-209 & STY-233 --> STY-234 --> STY-210
   STY-210 --> STY-211 & STY-212
@@ -184,7 +200,9 @@ STY-239 checks readiness. STY-216 removes the last reset and tooling together.
 
 ## Out of scope
 
-- A redesign, new copy, a shared React library or adopting DHCW's full stylesheet,
+- Building or adopting a shared React library. STY-241 assesses that work;
+  implementation needs separately agreed scope.
+- A redesign, new copy or adopting DHCW's full stylesheet,
   scripts or experimental dark palette. STY-099 owns the public design questions.
 - Changes to data formats, sign-in, editing or publishing behaviour.
 

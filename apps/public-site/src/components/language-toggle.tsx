@@ -6,6 +6,7 @@ import {
   useStrings,
 } from "../i18n"
 import { onNavigate, pathFor, useOrgFilter, withOrgFilter } from "../lib/router"
+import headerClasses from "./site-header.module.css"
 
 /**
  * Language toggle: links to this page in each language, so it works without
@@ -21,7 +22,7 @@ export function LanguageToggle() {
     <div
       role="group"
       aria-label={strings.site.chooseLanguage}
-      className="inline-flex rounded-sm border border-inverse"
+      className={headerClasses.languages}
     >
       {supportedLanguages.map((option) => {
         const isActive = lang === option
@@ -40,11 +41,6 @@ export function LanguageToggle() {
               onNavigate(`${path}${search}${hash}`, { scroll: false })(event)
             }}
             aria-current={isActive ? "page" : undefined}
-            className={`relative px-2 py-1.5 text-meta font-medium transition-colors first:rounded-l-sm last:rounded-r-sm max-[22rem]:px-1 sm:px-3 ${
-              isActive
-                ? "bg-surface text-header"
-                : "text-inverse hover:bg-primary-hover"
-            }`}
           >
             {languageEndonyms[option]}
           </a>

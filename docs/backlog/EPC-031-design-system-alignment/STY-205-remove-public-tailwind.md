@@ -42,7 +42,7 @@ including any costs shifted to custom CSS rules, for STY-206.
 
 ## Decisions
 
-- **D1** (owner, 2026-12-16, [STY-202 D1–D3](STY-202-public-site-shell.md#decisions)):
+- **D1** (owner, 2026-12-16, [STY-202 D1–D3](../_archive/EPC-031-design-system-alignment/STY-202-public-site-shell.md#decisions)):
   remove Tailwind from the public site only. Compare S2 against the approved
   baseline, explaining any regressions within the unchanged budgets.
 - **D2** (owner, 2026-12-16, STY-202 D4–D7): apply S3 to both temporary

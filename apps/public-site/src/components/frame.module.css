@@ -1,0 +1,123 @@
+@layer components {
+  .content {
+    max-width: var(--container-content);
+    margin-inline: auto;
+  }
+
+  .phase,
+  .footer {
+    padding-inline: var(--spacing-page);
+    font-size: var(--text-compact);
+    line-height: var(--text-compact--line-height);
+  }
+
+  .phase {
+    padding-top: 5.5rem;
+
+    @media (width >= 40rem) {
+      padding-top: 6.5rem;
+    }
+
+    p {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding-bottom: 0.75rem;
+      border: solid var(--color-border);
+      border-width: 0 0 1px;
+    }
+
+    strong {
+      display: inline-flex;
+      flex-shrink: 0;
+      align-items: center;
+      padding: 0.25rem 0.75rem;
+    }
+
+    span[lang] {
+      display: block;
+    }
+  }
+
+  .phase strong,
+  .backToTop {
+    border-radius: calc(infinity * 1px);
+    background-color: var(--color-primary);
+    color: var(--color-inverse);
+    font-size: var(--text-meta);
+    line-height: var(--text-meta--line-height);
+    font-weight: var(--font-weight-medium);
+  }
+
+  .footer {
+    padding-block: 2rem 5rem;
+    background-color: var(--color-surface);
+    color: var(--color-secondary);
+
+    ul {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem 2rem;
+    }
+
+    nav + p {
+      margin-top: 1.5rem;
+    }
+
+    p + p {
+      margin-top: 0.5rem;
+    }
+
+    a {
+      color: var(--color-action);
+      text-decoration: underline;
+      text-underline-offset: 4px;
+
+      @media (hover: hover) {
+        &:hover {
+          text-decoration: none;
+        }
+      }
+    }
+  }
+
+  .backToTop {
+    position: fixed;
+    bottom: 1.5rem;
+    right: 1.5rem;
+    z-index: 50;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+    box-shadow: var(--shadow-lg);
+    transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+
+    svg {
+      width: 1.25rem;
+      height: 1.25rem;
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: var(--color-primary-hover);
+      }
+    }
+
+    @media (max-height: 30em) {
+      bottom: 0.5rem;
+      right: 0.5rem;
+      padding: 0.5rem;
+
+      span {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+    }
+  }
+}

@@ -58,7 +58,7 @@ alone does not justify losing a check or taking over Base UI behaviour.
 
 ## Decisions
 
-- **D1** (owner, 2026-12-16, [STY-202 D1–D7](STY-202-public-site-shell.md#decisions)):
+- **D1** (owner, 2026-12-16, [STY-202 D1–D7](../_archive/EPC-031-design-system-alignment/STY-202-public-site-shell.md#decisions)):
   S1 compares both maintenance exercises before and after public Tailwind
   removal, including custom check upkeep and any justified resource increases.
   The public migration supplies evidence, not approval to migrate the editor.

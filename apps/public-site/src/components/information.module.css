@@ -1,0 +1,67 @@
+@layer components {
+  .intro {
+    padding: var(--spacing-rhythm) var(--spacing-page) var(--spacing-section);
+
+    h1 {
+      font-size: var(--text-title);
+      line-height: var(--text-title--line-height);
+      font-weight: var(--font-weight-bold);
+      color: var(--color-heading);
+    }
+
+    h1 + p {
+      margin-top: var(--spacing-rhythm);
+    }
+
+    p {
+      max-width: 48rem;
+    }
+
+    .arrowLink {
+      margin-top: 1.5rem;
+    }
+  }
+
+  .content {
+    margin-inline: auto;
+    max-width: var(--container-content);
+  }
+
+  .body {
+    padding: var(--spacing-section) var(--spacing-page);
+  }
+
+  .paragraphs {
+    max-width: 48rem;
+
+    p:not(:last-child) {
+      margin-bottom: var(--spacing-rhythm);
+    }
+  }
+
+  .recovery,
+  .body .arrowLink {
+    margin-top: 2rem;
+  }
+
+  .arrowLink {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: var(--font-weight-medium);
+    color: var(--color-action);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+
+    svg {
+      width: 1rem;
+      height: 1rem;
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        text-decoration: none;
+      }
+    }
+  }
+}

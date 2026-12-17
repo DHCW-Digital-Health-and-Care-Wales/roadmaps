@@ -4,13 +4,16 @@ import approved from "../../../packages/design-tokens/approved.json" with { type
 
 const roles = Object.keys(approved["public-site"])
 
-export const moduleStyleRules: Config = {
+const moduleStyleRules: Config = {
   // Resolve aliases so a var() in one shadow doesn't hide a literal in another.
   referenceFiles: [
     fileURLToPath(import.meta.resolve("@roadmaps/design-tokens/tokens.css")),
     fileURLToPath(new URL("../src/index.css", import.meta.url)),
   ],
   rules: {
+    // Unlayered hover and selected styles could outrank global keyboard focus.
+    "rule-nesting-at-rule-required-list": ["layer"],
+    "layer-name-pattern": "^components$",
     "at-rule-disallowed-list": ["apply"],
     "value-type-custom-property-required-list": [
       ["color"],
@@ -34,3 +37,5 @@ export const moduleStyleRules: Config = {
     "selector-pseudo-class-disallowed-list": [/^focus(?:-visible|-within)?$/i],
   },
 }
+
+export default moduleStyleRules

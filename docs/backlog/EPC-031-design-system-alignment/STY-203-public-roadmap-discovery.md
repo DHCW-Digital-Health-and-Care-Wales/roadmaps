@@ -39,7 +39,7 @@ without Tailwind classes or `@apply`.
 
 ## Decisions
 
-- **D1** (owner, 2026-12-16, [STY-202 D1–D8](STY-202-public-site-shell.md#decisions)):
+- **D1** (owner, 2026-12-16, [STY-202 D1–D8](../_archive/EPC-031-design-system-alignment/STY-202-public-site-shell.md#decisions)):
   migrate discovery under the public parity, budget and styling rules.
   Preserve the approved product card layout; the long Welsh name exercise
   is for comparison only.

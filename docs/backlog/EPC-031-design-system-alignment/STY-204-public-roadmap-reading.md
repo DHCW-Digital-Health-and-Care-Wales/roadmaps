@@ -33,7 +33,7 @@ without Tailwind classes or `@apply`.
 
 ## Decisions
 
-- **D1** (owner, 2026-12-16, [STY-202 D1–D3, D5, D7–D8](STY-202-public-site-shell.md#decisions)):
+- **D1** (owner, 2026-12-16, [STY-202 D1–D3, D5, D7–D8](../_archive/EPC-031-design-system-alignment/STY-202-public-site-shell.md#decisions)):
   migrate both reading views under the same parity, budget and styling rules
   as the shared frame. Keep the shared filter disclosure's approved spacing.
 - **D2** (owner, 2026-12-16, EPC-031 sizing): move S2 verbatim, the introduction

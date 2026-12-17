@@ -11,7 +11,7 @@
     "prerender": "vite build --ssr src/entry-server.tsx --outDir dist-ssr && node scripts/prerender.ts",
     "preview": "vite preview",
     "typecheck": "tsc -b",
-    "lint": "eslint . --max-warnings 0",
+    "lint": "eslint . --max-warnings 0 && stylelint --config scripts/module-style-lint.ts \"src/**/*.module.css\"",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",

@@ -184,6 +184,8 @@ test.describe("keyboard", () => {
         const link = group.getByRole("link", { name: language })
         await tabTo(page, link)
         await expect(link).toBeFocused()
+        // The inactive link also has a hover fill. Focus must win both states.
+        await link.hover()
         await expect(link).toHaveCSS("background-color", "rgb(255, 235, 59)")
         await expect(link).toHaveCSS("color", "rgb(33, 43, 50)")
         await expect(link).toHaveCSS(

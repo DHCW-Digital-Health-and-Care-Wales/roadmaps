@@ -1,6 +1,7 @@
 import { useStrings } from "../i18n"
 import { useEffect, useState, type MouseEvent } from "react"
 import { ChevronUp } from "lucide-react"
+import frameClasses from "./frame.module.css"
 
 /**
  * Back-to-top button (from the Figma design). Appears after scrolling and
@@ -38,13 +39,9 @@ export function BackToTop() {
   }
 
   return (
-    <a
-      href="#top"
-      onClick={scrollToTop}
-      className="fixed bottom-6 right-6 z-50 inline-flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-meta font-medium text-inverse shadow-lg transition-colors hover:bg-primary-hover short:bottom-2 short:right-2 short:p-2"
-    >
-      <ChevronUp className="h-5 w-5" aria-hidden="true" />
-      <span className="short:sr-only">{strings.site.backToTop}</span>
+    <a href="#top" onClick={scrollToTop} className={frameClasses.backToTop}>
+      <ChevronUp aria-hidden="true" />
+      <span>{strings.site.backToTop}</span>
     </a>
   )
 }

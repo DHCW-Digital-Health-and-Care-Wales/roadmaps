@@ -11,8 +11,7 @@ import {
   NO_ORG_FILTER,
   type OrgFilter,
 } from "../lib/types"
-
-const linkTextClasses = "underline underline-offset-4 hover:decoration-2"
+import filterClasses from "./org-filter-disclosure.module.css"
 
 /**
  * "Filter by organisation": a quiet disclosure with a dropdown of the
@@ -53,7 +52,6 @@ export function OrgFilterDisclosure({
     (o) => organisations.some((w) => w.id === o.id) || o.id === org?.id,
   )
   if (!hasJs || options.length === 0) return null
-  const end = align === "end"
 
   return (
     <details
@@ -62,37 +60,24 @@ export function OrgFilterDisclosure({
       onToggle={(event) => {
         setOpen(event.currentTarget.open)
       }}
-      className={`group text-compact ${className}`}
+      className={[filterClasses.disclosure, className].join(" ")}
+      data-align={align}
     >
-      {/* Icons sit on the first line of text (mt-0.5 centres a 16px icon in
-          the 20px line), so they stay beside it when the label wraps. */}
-      <summary
-        className={`${end ? "ml-auto flex w-fit" : "inline-flex"} cursor-pointer list-none items-start gap-1.5 rounded-sm text-meta font-medium text-action [&::-webkit-details-marker]:hidden`}
-      >
-        <ListFilter aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-        <span className={linkTextClasses}>
+      <summary>
+        <ListFilter aria-hidden="true" />
+        <span className={filterClasses.linkText}>
           {org
             ? strings.filter.filteredByOrganisation({
                 organisation: <ContentText value={org.shortName} />,
               })
             : strings.filter.byOrganisation}
         </span>
-        <ChevronDown
-          aria-hidden="true"
-          className="mt-0.5 h-4 w-4 shrink-0 transition-transform group-open:rotate-180"
-        />
+        <ChevronDown aria-hidden="true" className={filterClasses.chevron} />
       </summary>
 
-      <div
-        className={`mt-3 max-w-xl rounded-card border border-border bg-surface p-4 ${end ? "clear-both ml-auto" : ""}`}
-      >
-        <label
-          htmlFor={ORG_SELECT_ID}
-          className="block font-medium text-heading"
-        >
-          {strings.filter.organisation}
-        </label>
-        <p id={`${id}-org-hint`} className="mt-0.5 text-meta text-secondary">
+      <div className={filterClasses.panel}>
+        <label htmlFor={ORG_SELECT_ID}>{strings.filter.organisation}</label>
+        <p id={`${id}-org-hint`} className={filterClasses.hint}>
           {strings.filter.organisationHint}
         </p>
         <select
@@ -107,7 +92,6 @@ export function OrgFilterDisclosure({
               includeNational,
             })
           }}
-          className="mt-1 w-full rounded-sm border-2 border-input bg-surface px-3 py-2 text-compact"
         >
           <option value="">{strings.filter.allOrganisations}</option>
           {ORGANISATION_GROUP_IDS.map((group) => {
@@ -132,7 +116,7 @@ export function OrgFilterDisclosure({
         </select>
 
         {org && !org.national ? (
-          <div className="mt-4 flex items-start gap-3">
+          <div className={filterClasses.national}>
             <input
               id={`${id}-all`}
               type="checkbox"
@@ -141,13 +125,12 @@ export function OrgFilterDisclosure({
                 setOrgFilter({ org, includeNational: event.target.checked })
               }}
               aria-describedby={`${id}-all-hint`}
-              className="mt-0.5 h-5 w-5 shrink-0 accent-primary"
             />
             <div>
-              <label htmlFor={`${id}-all`} className="font-medium text-heading">
+              <label htmlFor={`${id}-all`}>
                 {strings.filter.includeAllWales}
               </label>
-              <p id={`${id}-all-hint`} className="text-meta text-secondary">
+              <p id={`${id}-all-hint`} className={filterClasses.hint}>
                 {strings.filter.includeAllWalesHint}
               </p>
             </div>
@@ -155,7 +138,7 @@ export function OrgFilterDisclosure({
         ) : null}
 
         {org ? (
-          <p className="mt-4">
+          <p className={filterClasses.clear}>
             <button
               type="button"
               onClick={() => {
@@ -163,7 +146,7 @@ export function OrgFilterDisclosure({
                 // The button goes, so move focus to the dropdown.
                 selectRef.current?.focus()
               }}
-              className={`text-meta font-medium text-action ${linkTextClasses}`}
+              className={filterClasses.linkText}
             >
               {strings.filter.clearFilter}
             </button>

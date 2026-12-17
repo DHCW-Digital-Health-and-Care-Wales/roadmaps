@@ -141,6 +141,24 @@ writes `index.html` for the site root and for each language's landing page and
 products, `404.html` and `sitemap.xml`. Set `SITE_URL` to change the address used in
 canonical, `hreflang` and Open Graph URLs.
 
+## Styling during the migration
+
+Use a CSS Module for a new standalone component. Keep changes to an existing
+component in its current system until its surface moves. For example, the
+organisation disclosure owns its panel in
+[`org-filter-disclosure.module.css`](src/components/org-filter-disclosure.module.css);
+the landing page still supplies its outer margin with a utility.
+
+Import `*.module.css` as a name ending in `Classes` (for example `filterClasses`),
+so the existing class-list lint rule still rejects unchecked lookups. Put rules
+in `@layer components` and use the public roles in [`index.css`](src/index.css).
+That file owns document defaults, reduced motion and focus above both systems.
+Don't rely on Tailwind's reset or use `@apply` in modules.
+
+`pnpm site:lint` checks utilities with ESLint and modules with Stylelint.
+`pnpm design-tokens:check` checks the resolved roles and `pnpm site:test`
+checks contrast and both sets of lint fixtures.
+
 ## Text shared by every roadmap
 
 Interface text (headings, links and accessible names) and the text shared by every

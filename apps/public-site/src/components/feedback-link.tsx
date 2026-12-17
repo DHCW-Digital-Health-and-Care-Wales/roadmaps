@@ -1,5 +1,6 @@
 import { useStrings } from "../i18n"
 import { FEEDBACK_URL } from "../lib/links"
+import linkClasses from "./links.module.css"
 
 /** "Give feedback" in body text, opening the feedback issue form. */
 export function FeedbackLink() {
@@ -9,7 +10,7 @@ export function FeedbackLink() {
       href={FEEDBACK_URL}
       target="_blank"
       rel="noreferrer"
-      className="font-medium text-action underline underline-offset-4 hover:no-underline"
+      className={[linkClasses.link, linkClasses.feedback].join(" ")}
     >
       {strings.site.giveFeedback}
     </a>

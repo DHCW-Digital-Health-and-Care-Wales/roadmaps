@@ -6,7 +6,8 @@ import {
 } from "../i18n"
 import { pathFor } from "../lib/router"
 import { ArrowLink } from "./arrow-link"
-import pageClasses from "./information.module.css"
+import infoClasses from "./information.module.css"
+import pageClasses from "./page.module.css"
 
 /**
  * An empty `slug` gives the generic message for the prerendered 404.html, in
@@ -19,8 +20,8 @@ export function NotFoundState({ slug }: { slug: string }) {
 
   return (
     <section className={pageClasses.intro}>
-      <div className={pageClasses.content}>
-        <h1 tabIndex={-1}>
+      <div className={[pageClasses.content, infoClasses.message].join(" ")}>
+        <h1 tabIndex={-1} className={pageClasses.title}>
           {slug ? (
             strings.notFound.heading
           ) : (
@@ -39,7 +40,7 @@ export function NotFoundState({ slug }: { slug: string }) {
           </>
         ) : (
           supportedLanguages.map((value) => (
-            <div key={value} lang={value} className={pageClasses.recovery}>
+            <div key={value} lang={value} className={infoClasses.recovery}>
               <p>{catalogues[value].notFound.generic}</p>
               <ArrowLink href={pathFor(value, null)} clientSide={false}>
                 {catalogues[value].site.viewAllRoadmaps}

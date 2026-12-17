@@ -4,6 +4,7 @@
 
     summary {
       display: inline-flex;
+      color: var(--color-action);
       cursor: pointer;
       list-style: none;
       align-items: flex-start;
@@ -25,7 +26,6 @@
 
     summary,
     button {
-      color: var(--color-action);
       font: var(--type-meta);
       font-weight: var(--font-weight-medium);
     }
@@ -52,21 +52,10 @@
     transition: rotate var(--motion-duration) var(--motion-easing);
   }
 
-  .linkText {
-    text-decoration: underline;
-    text-underline-offset: 4px;
-
-    @media (hover: hover) {
-      &:hover {
-        text-decoration-thickness: 2px;
-      }
-    }
-  }
-
   .panel {
-    margin-top: 0.75rem;
+    margin-top: var(--spacing-detail);
     max-width: 36rem;
-    padding: 1rem;
+    padding: var(--spacing-field);
     border-radius: var(--radius-card);
     border: 1px solid var(--color-border);
     background-color: var(--color-surface);
@@ -102,8 +91,8 @@
   .national {
     display: flex;
     align-items: flex-start;
-    margin-top: 1rem;
-    gap: 0.75rem;
+    margin-top: var(--spacing-field);
+    gap: var(--spacing-detail);
 
     input {
       margin-top: 0.125rem;
@@ -115,6 +104,6 @@
   }
 
   .clear {
-    margin-top: 1rem;
+    margin-top: var(--spacing-field);
   }
 }

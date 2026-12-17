@@ -1,7 +1,8 @@
 import type { ReactNode } from "react"
 import { ArrowRight } from "lucide-react"
 import { onNavigate } from "../lib/router"
-import pageClasses from "./information.module.css"
+import infoClasses from "./information.module.css"
+import linkClasses from "./links.module.css"
 
 /**
  * A link onward to another page in the site, ending with a right arrow.
@@ -21,7 +22,7 @@ export function ArrowLink({
     <a
       href={href}
       onClick={clientSide ? onNavigate(href) : undefined}
-      className={pageClasses.arrowLink}
+      className={[linkClasses.link, infoClasses.arrowLink].join(" ")}
     >
       {children}
       <ArrowRight aria-hidden="true" />

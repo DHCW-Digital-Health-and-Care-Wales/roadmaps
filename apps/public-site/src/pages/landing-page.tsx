@@ -17,6 +17,9 @@ import { CategoryTiles } from "../components/category-tiles"
 import { FeedbackLink } from "../components/feedback-link"
 import { OrgFilterDisclosure } from "../components/org-filter-disclosure"
 import { SearchBar } from "../components/search-bar"
+import linkClasses from "../components/links.module.css"
+import pageClasses from "../components/page.module.css"
+import landingClasses from "./landing-page.module.css"
 
 /**
  * Landing page: a short introduction, jump links to each category, a search
@@ -38,24 +41,20 @@ export function LandingPage({
 
   return (
     <>
-      <section aria-labelledby="landing-title" className="page-intro">
-        <div className="mx-auto max-w-content">
-          <h1
-            id="landing-title"
-            tabIndex={-1}
-            className="text-title font-bold text-heading"
-          >
+      <section aria-labelledby="landing-title" className={pageClasses.intro}>
+        <div className={pageClasses.content}>
+          <h1 id="landing-title" tabIndex={-1} className={pageClasses.title}>
             {strings.landing.title}
           </h1>
-          <p className="mt-rhythm max-w-3xl text-foreground">
-            {strings.landing.intro}
-          </p>
+          <p className={landingClasses.introduction}>{strings.landing.intro}</p>
           <CategoryTiles tiles={categoryTiles(roadmaps, groups)} />
         </div>
       </section>
 
-      <div className="page-body">
-        <div className="mx-auto flex max-w-content flex-col gap-section">
+      <div className={pageClasses.body}>
+        <div
+          className={[pageClasses.content, landingClasses.sections].join(" ")}
+        >
           {roadmaps.length > 0 ? (
             <>
               <SearchBar
@@ -76,7 +75,6 @@ export function LandingPage({
                   filter={filter}
                   organisations={organisationsWithWork(roadmaps)}
                   defaultOpen={Boolean(filter.org)}
-                  className="mt-4"
                 />
               </SearchBar>
               {groups.map((group) => (
@@ -89,21 +87,21 @@ export function LandingPage({
               {shown === 0 ? <NoMatches query={query} filter={filter} /> : null}
             </>
           ) : (
-            <p className="rounded-card border border-border bg-surface p-5 font-medium text-secondary">
+            <p className={landingClasses.notice}>
               {strings.landing.noRoadmaps}
             </p>
           )}
           <section
             aria-labelledby="about-roadmaps-heading"
-            className="max-w-3xl"
+            className={landingClasses.about}
           >
             <h2
               id="about-roadmaps-heading"
-              className="text-section font-bold text-heading"
+              className={pageClasses.sectionHeading}
             >
               {strings.landing.aboutHeading}
             </h2>
-            <div className="mt-rhythm space-y-rhythm text-foreground">
+            <div className={pageClasses.paragraphs}>
               <p>{strings.landing.aboutOpen}</p>
               <p>{strings.landing.aboutBeta}</p>
               <p>{strings.landing.aboutFeedback}</p>
@@ -121,17 +119,15 @@ export function LandingPage({
 /** Says nothing matches, offering to clear the filter if there is one. */
 function NoMatches({ query, filter }: { query: string; filter: OrgFilter }) {
   const strings = useStrings()
-  const boxClasses =
-    "rounded-card border border-border bg-surface p-5 font-medium text-secondary"
   if (!filter.org) {
-    return <p className={boxClasses}>{strings.landing.noMatches}</p>
+    return <p className={landingClasses.notice}>{strings.landing.noMatches}</p>
   }
   const organisation = <ContentText value={filter.org.shortName} />
   const message = query.trim()
     ? strings.landing.noMatchesFor
     : strings.landing.noWorkFor
   return (
-    <div className={boxClasses}>
+    <div className={landingClasses.notice}>
       <p>{message({ organisation })}</p>
       <button
         type="button"
@@ -140,7 +136,7 @@ function NoMatches({ query, filter }: { query: string; filter: OrgFilter }) {
           // The button goes, so move focus to the filter.
           openOrgFilter()
         }}
-        className="mt-3 text-action underline underline-offset-4 hover:decoration-2"
+        className={linkClasses.action}
       >
         {strings.landing.showAllOrganisations}
       </button>

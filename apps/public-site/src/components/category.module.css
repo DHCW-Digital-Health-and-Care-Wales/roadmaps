@@ -1,0 +1,85 @@
+@layer components {
+  .grid {
+    display: grid;
+    gap: var(--spacing-card);
+
+    @media (--tablet) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    @media (--desktop) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  .tiles {
+    margin-top: 2rem;
+  }
+
+  .tile,
+  .heading {
+    display: flex;
+    gap: 0.875rem;
+  }
+
+  .tile {
+    height: 100%;
+    padding: var(--spacing-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background-color: var(--color-surface-subtle);
+    font: var(--type-compact);
+
+    .description,
+    .count {
+      display: block;
+      font: var(--type-meta);
+    }
+  }
+
+  a.tile {
+    background-color: var(--color-surface);
+    transition: box-shadow var(--motion-duration) var(--motion-easing);
+
+    @media (hover: hover) {
+      &:hover {
+        border-color: var(--color-border-strong);
+        box-shadow: var(--shadow-md);
+
+        .name {
+          text-decoration: underline;
+        }
+      }
+    }
+  }
+
+  .name {
+    display: block;
+    font: var(--type-item);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-heading);
+  }
+
+  .description {
+    margin-top: 0.125rem;
+    color: var(--color-secondary);
+  }
+
+  .count {
+    margin-top: 0.375rem;
+    color: var(--color-secondary);
+  }
+
+  .section {
+    /* Keep the gap above the heading when a tile jumps here. */
+    scroll-margin-top: var(--spacing-section);
+
+    .grid {
+      margin-top: var(--spacing-group);
+    }
+  }
+
+  .heading {
+    align-items: center;
+  }
+}

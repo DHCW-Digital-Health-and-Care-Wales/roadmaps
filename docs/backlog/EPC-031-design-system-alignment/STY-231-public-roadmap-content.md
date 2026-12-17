@@ -39,7 +39,7 @@ behaviour and fallback text keeps its language marking.
   disclosure and family label. Leave the horizon explainer, sections, cards
   and list rows to STY-204, which checks the whole page without utilities.
 - **D2** (owner, 2026-12-17, STY-202 review): apply the shared spacing,
-  layout and link decisions in [STY-203 D3](STY-203-public-roadmap-discovery.md#decisions)
+  layout and link decisions in [STY-203 D3](../_archive/EPC-031-design-system-alignment/STY-203-public-roadmap-discovery.md#decisions)
   in either delivery order. Give the intro and later reading sections one
   anchor rule coordinated with the header's scroll offset. Preserve the
   short-screen exception and distinguish target margins from page padding.

@@ -12,6 +12,7 @@ import {
   type OrgFilter,
 } from "../lib/types"
 import filterClasses from "./org-filter-disclosure.module.css"
+import linkClasses from "./links.module.css"
 
 /**
  * "Filter by organisation": a quiet disclosure with a dropdown of the
@@ -65,7 +66,7 @@ export function OrgFilterDisclosure({
     >
       <summary>
         <ListFilter aria-hidden="true" />
-        <span className={filterClasses.linkText}>
+        <span className={linkClasses.action}>
           {org
             ? strings.filter.filteredByOrganisation({
                 organisation: <ContentText value={org.shortName} />,
@@ -146,7 +147,7 @@ export function OrgFilterDisclosure({
                 // The button goes, so move focus to the dropdown.
                 selectRef.current?.focus()
               }}
-              className={filterClasses.linkText}
+              className={linkClasses.action}
             >
               {strings.filter.clearFilter}
             </button>

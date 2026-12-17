@@ -148,9 +148,11 @@ updates:
   - package-ecosystem: terraform
     directories:
       - /infra/bootstrap
+      - /infra/dns
       - /infra/envs/dev
       - /infra/modules/artifact-registry
       - /infra/modules/cloud-run-service
+      - /infra/modules/dns-zone
     schedule:
       interval: monthly
     cooldown:

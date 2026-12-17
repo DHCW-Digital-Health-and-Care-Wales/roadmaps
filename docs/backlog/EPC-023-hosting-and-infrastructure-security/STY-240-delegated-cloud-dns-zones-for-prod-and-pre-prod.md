@@ -1,7 +1,6 @@
 # STY-240: Delegated Cloud DNS zones and CAA records for `prod` and `pre-prod`
 
-- **Status**: Proposed — grilled with the owner (2026-12-17); ready to deliver ahead of
-  `STY-120` so the external parent-domain `NS` delegation request starts immediately
+- **Status**: Proposed — S1–S3 delivered; S4 awaits the owner-led apply from `main`
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -180,6 +179,8 @@ and `prod`'s four nameservers are recorded privately and handed to DHCW's DNS te
   verifies before/after diffs of full project IAM (all members), service accounts and
   user-managed keys, and state-bucket and DNS-zone IAM in both projects, and revokes
   `gcloud` credentials (plus any browser session on an agent host).
+- **D6** (agent, 2026-12-17): keep this record live until the owner confirms S4's
+  checks, clean-up and external delegation request; record only public-safe evidence.
 
 ## Starting point
 
@@ -211,3 +212,27 @@ and `prod`'s four nameservers are recorded privately and handed to DHCW's DNS te
   real data: handed off to `STY-121` (and `STY-122` for full security alert routing).
 - Enabling Cloud DNSSEC signing and publishing a parent `DS` record: deferred until a
   parent chain of trust is available (D4).
+
+## Delivery
+
+### Departures
+
+None for S1–S3. S4 remains required here: the owner's clean `main` rule (D5)
+requires the stack to land before the operator applies it. No live plan, apply,
+IAM change or DNS handoff has taken place.
+
+### Contract for dependents
+
+`STY-120` and `STY-121` still depend on S4. Import the existing bootstrap bucket
+under `bootstrap`, leaving the `dns` state alone. Use `zone_name` and `dns_name` for
+edge records; the DNS stack owns the zone, apex CAA and child NS sets. `STY-120`
+checks public propagation; `STY-121` bounds subsequent applies before real data.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                         |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1 ✅    | `infra/modules/dns-zone/tests/dns_zone.tftest.hcl`: `only_the_two_issuers_at_the_apex_and_no_wildcards`, `each_child_has_its_own_referral_in_the_parent_zone` and input refusals. Red with weakened validation or changed CAA or NS data.                                                                       |
+| S2 ✅    | `infra/dns/tests/dns.tftest.hcl`: `parent_delegates_to_the_servers_returned_by_the_child` (red without the handoff). `infra/ci/verify.sh` discovered both directories; `build/infra-step-images.test.ts` checks Dependabot coverage. `build/public-identifiers.test.ts` and manual review cover public hygiene. |
+| S3 ✅    | [Google Cloud hosting](../../operations/google-cloud-hosting.md), _Delegate Cloud DNS_ and _Bootstrap a project_ steps 4–5.                                                                                                                                                                                     |
+| S4       | Pending owner-led live proof and delegation request (D6).                                                                                                                                                                                                                                                       |

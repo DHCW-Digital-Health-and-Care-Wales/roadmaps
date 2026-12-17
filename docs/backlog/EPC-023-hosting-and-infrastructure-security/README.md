@@ -8,7 +8,7 @@
   stories `STY-120`–`STY-122` stay open below
 - **Progress**: 9 of 15 terminal (`STY-123`, `STY-118`, `STY-124`, `STY-125`, `STY-126`,
   `STY-162`, `STY-163`, `STY-159` Done; `STY-119` Superseded by `STY-124`–`STY-126`;
-  `STY-240` Proposed, next selectable; `CHO-069` Proposed; `CHO-115` Needs grilling;
+  `STY-240` Proposed, operator apply outstanding; `CHO-069` Proposed; `CHO-115` Needs grilling;
   `STY-120`–`STY-122` Placeholder). Owner-recorded DHCW cyber
   security Phase 1 sign-off in [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md)
   §7 gates any hosted API deployment or Google Workspace client, except isolated

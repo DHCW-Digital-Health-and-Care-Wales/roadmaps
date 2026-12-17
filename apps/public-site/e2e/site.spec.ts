@@ -30,6 +30,34 @@ failOnConsoleErrors()
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false })
 
+  test("a category jump leaves the heading clear and the next Tab reaches its first card", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    await page.goto("en/")
+    const tile = page
+      .getByRole("navigation", { name: "Browse by category" })
+      .getByRole("link")
+      .first()
+    await tabTo(page, tile)
+    await tile.hover()
+    await expect(tile).toHaveCSS("outline-color", "rgb(255, 235, 59)")
+    await expect(tile).toHaveCSS("box-shadow", /rgb\(33, 43, 50\).*2px/)
+    await page.keyboard.press("Enter")
+    const section = page.locator("section:target")
+    const heading = section.getByRole("heading", { level: 2 })
+    await expect(heading).toBeInViewport()
+    expect(
+      await heading.evaluate((el) => el.getBoundingClientRect().top),
+    ).toBeGreaterThan(
+      await page
+        .locator("header")
+        .evaluate((el) => el.getBoundingClientRect().bottom),
+    )
+    await page.keyboard.press("Tab")
+    await expect(section.getByRole("link").first()).toBeFocused()
+  })
+
   test("the site root goes to the English landing page", async ({ page }) => {
     await page.goto("./")
     await expect(page).toHaveURL(/\/product-roadmaps\/en\/$/)
@@ -232,6 +260,7 @@ test.describe("keyboard", () => {
     const product = page.getByRole("link", { name: title })
     await tabTo(page, product)
     const card = page.getByRole("listitem").filter({ has: product }).last()
+    await card.hover()
     await expect(card).toHaveCSS("outline-color", "rgb(255, 235, 59)")
     await expect(card).toHaveCSS("box-shadow", /rgb\(33, 43, 50\).*2px/)
     expect(
@@ -268,6 +297,36 @@ test.describe("keyboard", () => {
 })
 
 test.describe("landing page", () => {
+  test(
+    "the no-match action restores filter focus and results reflow",
+    MOBILE_ONLY,
+    async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 640 })
+      await page.goto("en/?org=cavuhb")
+      const search = page.getByRole("searchbox")
+      await search.fill("zzzzz")
+      await expect(page.getByRole("search").getByRole("status")).toContainText(
+        "Showing 0",
+      )
+      const clear = page.getByRole("button", { name: "Show all organisations" })
+      await expect(clear).toBeVisible()
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(320)
+      await clear.click()
+      await expect(
+        page.getByRole("combobox", { name: "Organisation" }),
+      ).toBeFocused()
+      await search.clear()
+      await expect(page.getByRole("heading", { level: 3 })).toHaveCount(
+        roadmaps.length,
+      )
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(320)
+    },
+  )
+
   test("jumps to a category", async ({ page }) => {
     const category = roadmaps.find((r) => r.meta.category)?.meta.category
     if (!category) throw new Error("The fixture needs a categorised roadmap")

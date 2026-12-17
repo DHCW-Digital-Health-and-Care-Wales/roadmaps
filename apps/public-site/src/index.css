@@ -81,6 +81,9 @@
   --spacing-rhythm: var(--dhcw-nhsw-space-16);
   --spacing-section: var(--dhcw-nhsw-section-gap);
   --spacing-card: var(--dhcw-nhsw-space-16);
+  --spacing-detail: 0.75rem;
+  --spacing-field: 1rem;
+  --spacing-group: 1.5rem;
 
   --radius-card: 0.5rem;
   --radius-control: 0.25rem;
@@ -95,6 +98,7 @@
     0 4px 6px -4px var(--app-held-shadow-dark);
 
   --container-content: 80rem;
+  --container-prose: 48rem;
 }
 
 /* Keep the remaining utilities on the same breakpoints as the modules. */
@@ -113,16 +117,6 @@
   @apply border-b border-border px-page py-section;
 }
 
-@utility page-body {
-  /* The last band before the footer. */
-  @apply px-page py-section;
-}
-
-@utility card-focus-ring {
-  /* Allow the outer ring room above a scrolled-to product. */
-  scroll-margin-block: 6px;
-}
-
 @utility card-grid {
   /* Roadmap cards, in the Now/Next/Later phases and the other sections, so
      they always show the same number of columns. */
@@ -133,6 +127,10 @@
   :root {
     /* Keep each size with its leading, including the responsive overrides. */
     --type-title: var(--text-title) / var(--text-title--line-height)
+      var(--font-sans);
+    --type-section: var(--text-section) / var(--text-section--line-height)
+      var(--font-sans);
+    --type-item: var(--text-item) / var(--text-item--line-height)
       var(--font-sans);
     --type-reading: var(--text-reading) / var(--text-reading--line-height)
       var(--font-sans);
@@ -157,7 +155,7 @@
     --filter-strip-height: 2.5rem;
   }
 
-  /* The frame must not depend on Preflight while utility pages still use it. */
+  /* Migrated pages must not depend on Preflight while utility pages still use it. */
   *,
   *::before,
   *::after {
@@ -183,6 +181,13 @@
   ul,
   ol {
     list-style: none;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font: inherit;
   }
 
   img,
@@ -250,6 +255,11 @@
     box-shadow: none;
   }
 
+  /* Leave room for the outer ring above a scrolled-to card. */
+  [data-card-focus] {
+    scroll-margin-block: 6px;
+  }
+
   /* Smooth in-page scrolling, disabled under reduced-motion below. The padding
      keeps focused and linked elements clear of the fixed header (WCAG 2.4.11),
      except on short screens (below). */
@@ -300,8 +310,8 @@
 
 /* Outside the utility layers so hover and selected fills never mask focus. */
 :is(a, button, summary):not(
-    .card-focus-ring,
-    .card-focus-ring a,
+    [data-card-focus],
+    [data-card-focus] a,
     :has(img)
   ):focus-visible {
   background-color: var(--color-focus);
@@ -334,8 +344,8 @@
 
 /* The product link stretches over its parent. Direct tile links, the
    reversed logo and native checkbox also need their contents left intact. */
-.card-focus-ring:has(a:focus-visible),
-a.card-focus-ring:focus-visible,
+[data-card-focus]:has(a:focus-visible),
+a[data-card-focus]:focus-visible,
 a:has(img):focus-visible,
 input[type="checkbox"]:focus-visible {
   border-color: var(--color-focus-foreground);
@@ -344,7 +354,7 @@ input[type="checkbox"]:focus-visible {
   box-shadow: 0 0 0 2px var(--color-focus-foreground);
   transition: none;
 }
-.card-focus-ring a:focus-visible {
+[data-card-focus] a:focus-visible {
   outline: none;
 }
 

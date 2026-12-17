@@ -1,9 +1,4 @@
 @layer components {
-  .content {
-    max-width: var(--container-content);
-    margin-inline: auto;
-  }
-
   .phase,
   .footer {
     padding-inline: var(--spacing-page);
@@ -60,18 +55,6 @@
 
     p + p {
       margin-top: 0.5rem;
-    }
-
-    a {
-      color: var(--color-action);
-      text-decoration: underline;
-      text-underline-offset: 4px;
-
-      @media (hover: hover) {
-        &:hover {
-          text-decoration: none;
-        }
-      }
     }
   }
 

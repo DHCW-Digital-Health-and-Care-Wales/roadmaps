@@ -1,0 +1,36 @@
+@layer components {
+  .intro {
+    padding: var(--spacing-rhythm) var(--spacing-page) var(--spacing-section);
+  }
+
+  .body {
+    padding: var(--spacing-section) var(--spacing-page);
+  }
+
+  .content {
+    margin-inline: auto;
+    max-width: var(--container-content);
+  }
+
+  .title {
+    font: var(--type-title);
+  }
+
+  .sectionHeading {
+    font: var(--type-section);
+  }
+
+  .title,
+  .sectionHeading {
+    font-weight: var(--font-weight-bold);
+    color: var(--color-heading);
+  }
+
+  .paragraphs {
+    max-width: var(--container-prose);
+
+    p:not(:last-child) {
+      margin-bottom: var(--spacing-rhythm);
+    }
+  }
+}

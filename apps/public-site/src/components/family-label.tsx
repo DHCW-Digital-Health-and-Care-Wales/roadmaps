@@ -16,7 +16,7 @@ export function FamilyLabel({
 }: {
   meta: Pick<RoadmapMeta, "family" | "colour">
   as?: "p" | "span"
-  className?: string
+  className?: string | undefined
   children?: ReactNode
 }) {
   return (

@@ -1,0 +1,153 @@
+@layer components {
+  .card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-xs);
+    transition: box-shadow var(--motion-duration) var(--motion-easing);
+
+    h3 {
+      margin-top: var(--spacing-detail);
+      font: var(--type-item);
+      font-weight: var(--font-weight-bold);
+      color: var(--color-heading);
+    }
+
+    /* Stretch the heading link over the whole card. */
+    a::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+    }
+
+    svg {
+      width: 1rem;
+      height: 1rem;
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        box-shadow: var(--shadow-md);
+
+        a {
+          text-decoration: underline;
+        }
+
+        .viewRoadmap svg {
+          translate: 0.25rem;
+        }
+      }
+    }
+  }
+
+  .band {
+    height: 0.375rem;
+  }
+
+  .content {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    padding: var(--spacing-card);
+    font: var(--type-compact);
+  }
+
+  .metadata {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem var(--spacing-detail);
+    /* Clip the separator when the date wraps to a new line. */
+    overflow: hidden;
+    font: var(--type-meta);
+    color: var(--color-secondary);
+  }
+
+  .updated {
+    position: relative;
+  }
+
+  .dot {
+    position: absolute;
+    left: calc(var(--spacing-detail) / -2);
+    translate: -50%;
+  }
+
+  .family {
+    margin-top: var(--spacing-detail);
+
+    & + h3 {
+      margin-top: 0.25rem;
+    }
+  }
+
+  .summary {
+    margin-top: var(--spacing-detail);
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    overflow: hidden;
+  }
+
+  .counts {
+    /* Align the counts and link across each row. */
+    margin-top: auto;
+    padding-top: 1.25rem;
+
+    strong,
+    .total {
+      font-weight: var(--font-weight-semibold);
+      color: var(--color-heading);
+    }
+
+    ul {
+      display: flex;
+      flex-wrap: wrap;
+      row-gap: 0.25rem;
+    }
+
+    li {
+      display: flex;
+      align-items: baseline;
+      gap: 0.25rem;
+
+      span:not(.total) {
+        color: var(--color-secondary);
+      }
+    }
+  }
+
+  .organisation {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    margin-bottom: var(--spacing-detail);
+    font: var(--type-meta);
+    color: var(--color-secondary);
+
+    svg {
+      flex-shrink: 0;
+    }
+  }
+
+  .separator {
+    margin-inline: 0.5rem;
+  }
+
+  .viewRoadmap {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding-top: var(--spacing-group);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-action);
+
+    svg {
+      transition: translate var(--motion-duration) var(--motion-easing);
+    }
+  }
+}

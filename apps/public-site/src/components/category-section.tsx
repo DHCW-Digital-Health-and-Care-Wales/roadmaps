@@ -9,6 +9,8 @@ import type { OrgFilter } from "../lib/types"
 import { CategoryIcon } from "./category-icon"
 import { CategoryName } from "./category-name"
 import { ProductCard } from "./product-card"
+import categoryClasses from "./category.module.css"
+import pageClasses from "./page.module.css"
 
 /** One category's heading and roadmap cards. */
 export function CategorySection({
@@ -27,21 +29,20 @@ export function CategorySection({
     <section
       id={id}
       aria-labelledby={headingId}
-      // The margin keeps the gap above the heading when a tile jumps here.
-      className="scroll-mt-section"
+      className={categoryClasses.section}
     >
-      <div className="flex items-center gap-3.5">
+      <div className={categoryClasses.heading}>
         <CategoryIcon category={category} size="large" />
         <div>
-          <h2 id={headingId} className="text-section font-bold text-heading">
+          <h2 id={headingId} className={pageClasses.sectionHeading}>
             <CategoryName category={category} />
           </h2>
           {description ? (
-            <p className="mt-0.5 text-secondary">{description}</p>
+            <p className={categoryClasses.description}>{description}</p>
           ) : null}
         </div>
       </div>
-      <ul className="mt-6 grid gap-card sm:grid-cols-2 lg:grid-cols-3">
+      <ul className={categoryClasses.grid}>
         {roadmaps.map((roadmap) => (
           <ProductCard key={roadmap.slug} roadmap={roadmap} filter={filter} />
         ))}

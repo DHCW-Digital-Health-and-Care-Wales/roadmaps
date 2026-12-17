@@ -1,5 +1,6 @@
 import { catalogues, supportedLanguages, useStrings } from "../i18n"
 import frameClasses from "./frame.module.css"
+import pageClasses from "./page.module.css"
 
 /**
  * GOV.UK-style phase banner at the top of every page: the beta tag with a line
@@ -12,7 +13,7 @@ export function PhaseBanner({ bilingual = false }: { bilingual?: boolean }) {
   const strings = useStrings()
   return (
     <div className={frameClasses.phase}>
-      <p className={frameClasses.content}>
+      <p className={pageClasses.content}>
         <strong>{strings.site.phaseBadge}</strong>
         <span>
           {bilingual

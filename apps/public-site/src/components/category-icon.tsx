@@ -1,9 +1,5 @@
 import type { Category } from "../lib/content"
-
-const SIZE_CLASSES = {
-  small: { circle: "h-10 w-10", icon: "h-5 w-5" },
-  large: { circle: "h-12 w-12", icon: "h-6 w-6" },
-}
+import iconClasses from "./category-icon.module.css"
 
 /** A category's icon, white on its colour. Decorative. */
 export function CategoryIcon({
@@ -11,15 +7,16 @@ export function CategoryIcon({
   size,
 }: {
   category: Category
-  size: keyof typeof SIZE_CLASSES
+  size: "small" | "large"
 }) {
-  const { icon: Icon, iconClasses } = category
+  const { icon: Icon, iconTone } = category
   return (
     <span
       aria-hidden="true"
-      className={`grid shrink-0 place-items-center rounded-full text-inverse ${iconClasses} ${SIZE_CLASSES[size].circle}`}
+      className={[iconClasses.circle, iconClasses[iconTone]].join(" ")}
+      data-size={size}
     >
-      <Icon className={SIZE_CLASSES[size].icon} />
+      <Icon />
     </span>
   )
 }

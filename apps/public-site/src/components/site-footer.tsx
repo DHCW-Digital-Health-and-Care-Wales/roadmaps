@@ -10,6 +10,8 @@ import {
 } from "../lib/router"
 import type { OrgFilter } from "../lib/types"
 import frameClasses from "./frame.module.css"
+import linkClasses from "./links.module.css"
+import pageClasses from "./page.module.css"
 
 const opensInNewTab = { target: "_blank", rel: "noreferrer" }
 
@@ -104,12 +106,13 @@ export function SiteFooter({
 
   return (
     <footer className={frameClasses.footer}>
-      <div className={frameClasses.content}>
+      <div className={pageClasses.content}>
         <nav aria-label={strings.footer.nav}>
           <ul>
             {links.map((link) => (
               <li key={link.key}>
                 <a
+                  className={linkClasses.link}
                   href={link.href}
                   onClick={
                     link.kind === "app"
@@ -130,6 +133,7 @@ export function SiteFooter({
           {strings.footer.contentLicence({
             licence: (
               <a
+                className={linkClasses.link}
                 href={CONTENT_LICENCE.url[lang]}
                 {...opensInNewTab}
                 rel="license noreferrer"

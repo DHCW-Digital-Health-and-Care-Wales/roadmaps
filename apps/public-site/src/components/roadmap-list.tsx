@@ -61,7 +61,8 @@ export function RoadmapList({
                   <li key={g.id}>
                     <a
                       href={`#${placementHeadingId(g.id)}`}
-                      className="card-focus-ring block h-full rounded-card border border-border px-4 py-3 text-foreground hover:border-action"
+                      data-card-focus=""
+                      className="block h-full rounded-card border border-border px-4 py-3 text-foreground hover:border-action"
                     >
                       <span className="block text-item font-bold text-heading">
                         {g.items.length}

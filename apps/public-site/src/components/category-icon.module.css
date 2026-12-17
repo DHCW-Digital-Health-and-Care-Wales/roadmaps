@@ -1,0 +1,43 @@
+@layer components {
+  .circle {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: calc(infinity * 1px);
+    color: var(--color-inverse);
+
+    &[data-size="large"] {
+      width: 3rem;
+      height: 3rem;
+    }
+
+    svg {
+      width: 50%;
+      height: 50%;
+    }
+  }
+
+  .health {
+    background-color: var(--color-category-health);
+  }
+  .community {
+    background-color: var(--color-category-community);
+  }
+  .tests {
+    background-color: var(--color-category-tests);
+  }
+  .urgent {
+    background-color: var(--color-category-urgent);
+  }
+  .hospital {
+    background-color: var(--color-category-hospital);
+  }
+  .data {
+    background-color: var(--color-category-data);
+  }
+  .neutral {
+    background-color: var(--color-category-neutral);
+  }
+}

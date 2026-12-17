@@ -1,0 +1,26 @@
+@layer components {
+  .link,
+  button.action {
+    color: var(--color-action);
+  }
+
+  .link,
+  .action {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  .feedback {
+    font-weight: var(--font-weight-medium);
+  }
+
+  @media (hover: hover) {
+    .link:hover {
+      text-decoration: none;
+    }
+
+    .action:hover {
+      text-decoration-thickness: 2px;
+    }
+  }
+}

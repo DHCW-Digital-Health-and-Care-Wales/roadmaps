@@ -10,6 +10,7 @@ import {
 import { onNavigate, pathFor, withOrgFilter } from "../lib/router"
 import { FamilyLabel } from "./family-label"
 import { ContentText } from "./content-text"
+import cardClasses from "./product-card.module.css"
 
 /**
  * A landing page card linking to a roadmap. While filtered, it says how many
@@ -30,33 +31,23 @@ export function ProductCard({
   const headingId = `product-${roadmap.slug}`
 
   return (
-    <li
-      data-filter-card=""
-      className="group relative flex flex-col overflow-hidden rounded-card border border-border bg-surface shadow-xs transition-shadow hover:shadow-md card-focus-ring"
-    >
+    <li data-filter-card="" data-card-focus="" className={cardClasses.card}>
       <div
         aria-hidden="true"
-        className="h-1.5"
+        className={cardClasses.band}
         style={{ backgroundColor: meta.colour }}
       />
-      <div className="flex flex-1 flex-col p-card text-compact">
-        {/* overflow-hidden clips the dot if the date wraps to the start of a
-            line, so it only shows between the status and the date. */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 overflow-hidden text-meta text-secondary">
+      <div className={cardClasses.content}>
+        <div className={cardClasses.metadata}>
           {meta.statusLabel.en ? (
             <span>
               <ContentText value={meta.statusLabel} />
             </span>
           ) : null}
           {meta.lastUpdated ? (
-            <span className="relative">
+            <span className={cardClasses.updated}>
               {meta.statusLabel.en ? (
-                // -left-1.5 is half the parent's gap-x-3, which centres the
-                // dot in the gap; change the two together.
-                <span
-                  aria-hidden="true"
-                  className="absolute -left-1.5 -translate-x-1/2 text-secondary"
-                >
+                <span aria-hidden="true" className={cardClasses.dot}>
                   ·
                 </span>
               ) : null}
@@ -73,33 +64,24 @@ export function ProductCard({
 
         {meta.family.en ? (
           // The swatch matches the colour band, linking a family across categories.
-          <FamilyLabel meta={meta} className="mt-3" />
+          <FamilyLabel meta={meta} className={cardClasses.family} />
         ) : null}
-        <h3
-          id={headingId}
-          className={`${meta.family.en ? "mt-1" : "mt-3"} text-item font-bold text-heading`}
-        >
-          <a
-            data-filter-focus=""
-            href={href}
-            onClick={onNavigate(href)}
-            className="after:absolute after:inset-0 after:content-[''] group-hover:underline"
-          >
+        <h3 id={headingId}>
+          <a data-filter-focus="" href={href} onClick={onNavigate(href)}>
             <ContentText value={meta.title} />
           </a>
         </h3>
 
-        <p className="mt-3 line-clamp-4 text-foreground">
+        <p className={cardClasses.summary}>
           {summary ? <ContentText value={summary} /> : strings.roadmap.intro}
         </p>
 
-        {/* mt-auto pins the counts and link to the bottom, so they line up across a row. */}
-        <div className="mt-auto pt-5">
+        <div className={cardClasses.counts}>
           {filter.org ? (
-            <p className="mb-3 flex items-center gap-1.5 text-meta text-secondary">
-              <Building2 aria-hidden="true" className="h-4 w-4 shrink-0" />
+            <p className={cardClasses.organisation}>
+              <Building2 aria-hidden="true" />
               <span>
-                <strong className="font-semibold text-heading">
+                <strong>
                   {strings.landing.countOf(countItems(roadmap, filter))}
                 </strong>{" "}
                 {strings.landing.itemsFor({
@@ -108,17 +90,15 @@ export function ProductCard({
               </span>
             </p>
           ) : null}
-          <ul className="flex flex-wrap gap-y-1 text-compact">
+          <ul>
             {HORIZON_IDS.map((id, i) => (
-              <li key={id} className="flex items-baseline gap-1">
-                <span className="font-semibold text-heading">
+              <li key={id}>
+                <span className={cardClasses.total}>
                   {filterItems(roadmap.items[id], filter).length}
                 </span>
-                <span className="text-secondary">
-                  {strings.horizons[id].label}
-                </span>
+                <span>{strings.horizons[id].label}</span>
                 {i < HORIZON_IDS.length - 1 ? (
-                  <span aria-hidden="true" className="mx-2 text-secondary">
+                  <span aria-hidden="true" className={cardClasses.separator}>
                     ·
                   </span>
                 ) : null}
@@ -127,12 +107,9 @@ export function ProductCard({
           </ul>
         </div>
 
-        <p
-          aria-hidden="true"
-          className="inline-flex items-center gap-1 pt-6 font-medium text-action"
-        >
+        <p aria-hidden="true" className={cardClasses.viewRoadmap}>
           {strings.landing.viewRoadmap}
-          <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+          <ArrowRight />
         </p>
       </div>
     </li>

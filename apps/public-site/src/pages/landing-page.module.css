@@ -1,0 +1,30 @@
+@layer components {
+  .introduction,
+  .about {
+    max-width: var(--container-prose);
+  }
+
+  .introduction,
+  .about h2 + div {
+    margin-top: var(--spacing-rhythm);
+  }
+
+  .sections {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-section);
+  }
+
+  .notice {
+    padding: 1.25rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background-color: var(--color-surface);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-secondary);
+
+    button {
+      margin-top: var(--spacing-detail);
+    }
+  }
+}

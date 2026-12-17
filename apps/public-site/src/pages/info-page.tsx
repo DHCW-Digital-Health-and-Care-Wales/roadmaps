@@ -2,7 +2,7 @@ import { useLanguage, useStrings } from "../i18n"
 import { INFO_PAGES } from "../lib/info-pages"
 import { pathFor, type InfoPageId } from "../lib/router"
 import { ArrowLink } from "../components/arrow-link"
-import pageClasses from "../components/information.module.css"
+import pageClasses from "../components/page.module.css"
 
 /**
  * The accessibility statement or privacy note, on a page of its own: the
@@ -19,7 +19,10 @@ export function InfoPage({ page }: { page: InfoPageId }) {
   return (
     <>
       <div className={pageClasses.intro}>
-        <h1 tabIndex={-1} className={pageClasses.content}>
+        <h1
+          tabIndex={-1}
+          className={[pageClasses.content, pageClasses.title].join(" ")}
+        >
           {heading}
         </h1>
       </div>

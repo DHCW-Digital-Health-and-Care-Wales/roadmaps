@@ -1,5 +1,6 @@
 import { useStrings } from "../i18n"
 import { useEffect, useId, useState, type ReactNode } from "react"
+import searchClasses from "./search-bar.module.css"
 
 /** How long typing must pause before the result count is announced. */
 export const ANNOUNCE_DELAY_MS = 500
@@ -38,14 +39,10 @@ export function SearchBar({
     <div
       role="search"
       aria-label={strings.landing.search}
-      className="border-b border-border pb-6 text-compact"
+      className={searchClasses.search}
     >
-      <label htmlFor={id} className="block font-medium text-heading">
-        {strings.landing.findProduct}
-      </label>
-      <p id={`${id}-hint`} className="mt-0.5 text-meta text-secondary">
-        {strings.landing.findProductHint}
-      </p>
+      <label htmlFor={id}>{strings.landing.findProduct}</label>
+      <p id={`${id}-hint`}>{strings.landing.findProductHint}</p>
       <input
         id={id}
         aria-describedby={`${id}-hint`}
@@ -55,12 +52,9 @@ export function SearchBar({
         onChange={(event) => {
           onQueryChange(event.target.value)
         }}
-        className="mt-1 w-full max-w-sm rounded-sm border-2 border-input bg-surface px-3 py-2 text-compact sm:w-96"
       />
       {children}
-      <p role="status" className="mt-4 text-meta text-secondary">
-        {status(announcedQuery)}
-      </p>
+      <p role="status">{status(announcedQuery)}</p>
     </div>
   )
 }

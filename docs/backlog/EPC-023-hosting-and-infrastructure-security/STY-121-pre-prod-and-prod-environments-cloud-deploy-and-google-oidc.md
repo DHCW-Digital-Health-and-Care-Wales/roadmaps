@@ -1,8 +1,8 @@
 # STY-121: Pre-prod and prod environments with Cloud Deploy promotion and Google Workspace OIDC
 
-- **Status**: Placeholder — waits on `STY-120` (which creates
-  `pre-prod`), provisioning of the `prod` GCP project, and owner-recorded Phase 1 cyber
-  security sign-off in `docs/analysis/identity-threat-model.md` §7
+- **Status**: Placeholder — waits on `STY-120` (which provisions `pre-prod`'s stack) and
+  owner-recorded Phase 1 cyber security sign-off in `docs/analysis/identity-threat-model.md`
+  §7
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -10,6 +10,7 @@
   [STY-125](../_archive/EPC-023-hosting-and-infrastructure-security/STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md) (hard),
   [STY-126](../_archive/EPC-023-hosting-and-infrastructure-security/STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md)
   (hard),
+  [STY-240](STY-240-delegated-cloud-dns-zones-for-prod-and-pre-prod.md) (hard),
   [STY-120](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md) (hard)
 - **Binding ADRs**: ADR-021, ADR-015, ADR-017, ADR-018 §The API runs the sign-in, §EPC-024
   amendments & §EPC-023 amendments, ADR-019 §Platform operators, ADR-020
@@ -18,8 +19,9 @@
 
 ## Summary
 
-Extends `STY-125`'s reusable Terraform modules to the **`pre-prod`** project `STY-120`
-creates and a separate **`prod`** Google Cloud project, introduces controlled promotion of immutable, provenance-verified
+Extends `STY-125`'s reusable Terraform modules to the **`pre-prod`** environment stack
+`STY-120` provisions and the separate **`prod`** Google Cloud project, introduces
+controlled promotion of immutable, provenance-verified
 container image digests across `dev` → `pre-prod` → `prod` with a mandatory GCP-side IAM
 approval gate, independent of GitHub, before every environment holding real data, wires
 the DHCW Internal Google Workspace OAuth client
@@ -61,16 +63,21 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
 
 - `infra/envs/prod/`, and `infra/envs/pre-prod/` extended from `STY-120`, instantiating the
   shared Terraform modules (including `STY-120`'s custom domain, Load Balancer, Cloud Armor
-  and CDN) with separate
+  and CDN, provisioning `prod`'s Certificate Manager DNS-01 authorisation `CNAME` and `A`
+  records in `STY-240`'s delegated `prod` Cloud DNS zone, and skipping `prod` bootstrap
+  step 4's bucket creation where `STY-240` already created `$PROJECT_ID-bootstrap-state`) with separate
   remote state buckets, no auto-`apply` in `pre-prod` or `prod`, and project-local
   user-managed service accounts whose `roles/iam.serviceAccountUser` and Cloud Run deploy
   roles stay scoped per target resource/SA (excluding ADR-019 platform operator jobs and
   the platform and purge SAs).
 - Bounded `terraform apply`: a dedicated infra-apply SA reached only by a just-in-time or
   two-person grant, applying a reviewed saved plan from a commit on `main` (or in Cloud
-  Build behind the promotion approval gate), never a local working tree under a standing
-  personal credential; who can read and write each state bucket named, no secret value in
-  state, and an alert on IAM policy changes — or the residual risk recorded as
+  Build behind the promotion approval gate) — covering re-applies of `STY-240`'s
+  `infra/dns/` in both `pre-prod` and `prod` before either holds real data — never a local
+  working tree under a standing personal credential; who can read and write each state
+  bucket named, no secret value in state, and guard alerts on project IAM policy changes
+  and Cloud DNS zone/record-set changes before any real data enters `pre-prod` or `prod`
+  (routed to DHCW security monitoring in `STY-122`), or the residual risk recorded as
   owner-accepted in `TM-63`.
 - The promotion step and both stacks refuse `ROADMAPS_ENV` other than `production` or
   unset, `ROADMAPS_LOCAL_MOCK_OIDC_URL`, and more than one container in `pre-prod` and
@@ -139,3 +146,10 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   `roadmapsIapPolicyReader` does not carry over to `pre-prod` or `prod` (Google documents
   `TESTING` permissions as not recommended for production use); any `pre-prod` or `prod`
   bootstrap that needs IAP settings checks returns to the owner before applying.
+- **D8** (owner, 2026-12-17, from `STY-240` D5): one-time exception to D2 strictly for
+  `STY-240`'s initial empty-zone `infra/dns/` apply (zero API code, zero real data, zero
+  live traffic); the exception ends when `STY-240`'s apply finishes (`STY-120` and
+  `STY-121` follow D2 in full). Before any real data enters `pre-prod` or `prod`, verify
+  that the operator/approver account holds no live `gcloud` or browser credential on any
+  agent host (re-qualifying under D2) and that the post-`STY-240` full project/bucket/zone
+  IAM and service-account key diff recorded no lingering grants.

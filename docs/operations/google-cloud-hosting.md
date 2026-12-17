@@ -32,7 +32,10 @@ The private values live in two places (owner, 2026-12-02, CHO-068 D1):
   private config bucket (`STY-119` D17, D26): `bootstrap.tfvars.json` (the project's ID
   and number, who writes the config bucket, the operators' own grants, where alerts go,
   the GitHub App's installation) and `dev.tfvars.json` (the project's ID and number, and
-  the people IAP admits). Operators write it; `dev-infra-apply` and `dev-policy-checker`
+  the people IAP admits). For `pre-prod` and `prod`, keep `dns.tfvars.json` in DHCW's
+  private governance record until bootstrap creates that project's config bucket, then
+  transfer it there with operator-only access. Operators write the config bucket;
+  `dev-infra-apply` and `dev-policy-checker`
   hold read-only `objectViewer` on `dev.tfvars.json` alone, and `dev-policy-checker` on
   `policy-check`'s evaluator too, which the bootstrap uploads beside them; the state
   buckets are separate, and GCS Data Access audit logs are on. It is never a committed file and never posted in a
@@ -145,6 +148,132 @@ gcloud projects get-iam-policy $PROJECT_ID --flatten='bindings[].members' \
   --format='table(bindings.role,bindings.condition.title)'
 ```
 
+## Delegate Cloud DNS for `pre-prod` and `prod` (`STY-240`)
+
+An operator runs [`infra/dns/`](../../infra/dns/) **from a clean checkout of `main`**
+after review and merge, not from a PR or `infra-apply`. This enables Cloud DNS and
+creates public zones only: no API code, Cloud Run service, real data or live traffic.
+Use an operator account with no live `gcloud` or browser credential on any agent host
+(`STY-121` D2). The owner's one-time exception to host isolation (`STY-240` D5) ends
+with this initial empty-zone apply. It covers neither bootstrap nor a later re-apply.
+
+1. **Take the baseline in both projects** before granting anything. Have the platform
+   team use its existing access for the [access comparison](#compare-access-before-and-after-dns)
+   below. Confirm Cloud DNS is permitted and the intended zones are new. Stop on a
+   conflicting zone, an incomplete inventory or any unexpected access.
+2. **Apply to `pre-prod` first.** For this project alone, have the platform team grant
+   the operator `roles/serviceusage.serviceUsageAdmin`, `roles/storage.admin` and
+   `roles/dns.admin`, each with a `request.time` expiry within two hours, never
+   `roles/owner`. Use `gcloud auth login` and `gcloud auth application-default login`
+   for that same operator. Set `$PROJECT_ID` to the intended project and `$REGION` to
+   `europe-west2`. Create `gs://$PROJECT_ID-bootstrap-state` with **only step 4** of
+   [Bootstrap a project](#bootstrap-a-project). Check the bucket's project number,
+   location, uniform bucket-level access, public access prevention and versioning with
+   `gcloud storage buckets describe "gs://$PROJECT_ID-bootstrap-state"` before use.
+   The `dns` state prefix is separate from `bootstrap`; never migrate state between
+   projects or import the bucket into `dns`.
+3. **Review and apply one saved plan.** Prepare the private `dns.tfvars.json` in the
+   private store above. Set `project_id` to the same `$PROJECT_ID`, `dns_name` to the
+   lowercase fully qualified apex including the trailing dot and `child_delegations`
+   to `{}` for `pre-prod`. Use a fresh private directory outside the checkout for
+   each project. In this Bash session, copy the file directly from the store to the
+   displayed path when prompted. Keep plans and output private.
+
+   ```bash
+   (
+     set -eu
+     umask 077
+     work=$(mktemp -d)
+     trap 'rm -r -- "$work"' EXIT
+     export TF_DATA_DIR="$work/data"
+     printf 'Copy the private variables to %s/dns.tfvars.json, then press Enter.\n' "$work"
+     read -r
+     terraform -chdir=infra/dns init -input=false -lockfile=readonly \
+       -backend-config="bucket=$PROJECT_ID-bootstrap-state"
+     terraform -chdir=infra/dns plan -input=false -var-file="$work/dns.tfvars.json" \
+       -out="$work/dns.tfplan"
+     terraform -chdir=infra/dns show "$work/dns.tfplan"
+     read -r -p 'Type apply only after reviewing this plan: ' decision
+     test "$decision" = apply
+     terraform -chdir=infra/dns apply "$work/dns.tfplan"
+   )
+   ```
+
+   Before typing `apply`, check the project against the bucket, the apex, and the
+   exact changes: Cloud DNS API, one public zone, its apex `CAA` and, **only in
+   `prod`**, the child `NS` set below. Refuse deletes, replacements, IAM or any other
+   change. The subshell deletes the variables, plan and backend metadata immediately
+   on exit. Confirm deletion, including after interruption. If a backend write fails,
+   secure any local recovery state outside the checkout and reconcile it privately
+   before retrying. Record the `zone_name`, `dns_name` and four distinct
+   `name_servers` from the apply privately.
+
+4. **Close access even on failure.** Have the platform team explicitly remove every
+   temporary binding in the project, including expired ones. Run
+   `gcloud auth application-default revoke && gcloud auth revoke` and sign out of the
+   browser, including any session on an agent host. Confirm both revocations; if one
+   fails, still run the other and resolve the failure before proceeding. Complete the
+   access comparison and the [direct checks](#check-the-assigned-nameservers) below
+   before moving on. On failure, clean up first and stop.
+5. **Repeat steps 2–4 for `prod`** with its own project, bucket and apex. Set
+   `child_delegations` to a JSON object whose single key is the `pre-prod` child
+   label (not the full name) and whose value is the array of four assigned `pre-prod`
+   nameservers, each with its trailing dot. Check that joining the label and `prod`
+   apex gives exactly the verified `pre-prod` apex. Pass names only, never access to
+   either project's state or zone.
+6. **Hand off only after both projects pass.** Give DHCW's DNS team just the four
+   `NS` records at the `prod` apex pointing to its four assigned servers for the
+   external parent delegation. No glue, `CAA` or `DS` at the parent. DNSSEC signing
+   stays off until a parent chain of trust is available (`STY-240` D4). Record the
+   request privately; `STY-120` verifies public propagation with `dig +trace` once
+   the parent publishes.
+
+### Compare access before and after DNS
+
+Save full JSON privately for each project before step 2 and again after removing
+temporary roles. Repeat the final comparison for **both** projects after `prod`.
+Include every member and condition, not just the operator. Run the keys command for
+**every** service account returned, including disabled ones. Use `$ZONE` for the
+managed zone name (`roadmaps`). Record a confirmed absent bucket or zone as absent,
+not as an empty policy; a failed or denied read is not proof of absence.
+
+```sh
+gcloud projects get-iam-policy "$PROJECT_ID" --format=json
+gcloud iam service-accounts list --project="$PROJECT_ID" --format=json
+gcloud iam service-accounts keys list --project="$PROJECT_ID" --iam-account="$SA" --managed-by=user --format=json
+gcloud storage buckets get-iam-policy "gs://$PROJECT_ID-bootstrap-state" --format=json
+gcloud dns managed-zones get-iam-policy "$ZONE" --project="$PROJECT_ID" --format=json
+```
+
+Diff the complete inventories and policies, reviewing each new resource's entire
+policy. Have the platform team check inherited and group access too. Require no
+unexplained grants, accounts or keys, no temporary bindings and no `pre-prod`
+principal with rights on the `prod` zone. Resolve every discrepancy and retain the
+comparison and clean-up evidence privately.
+
+### Check the assigned nameservers
+
+For each zone, query **each** of its four servers (`$NS`) directly, using its
+`$APEX` from `dns_name`. Require `NOERROR`, the authoritative `aa` flag, the zone's
+`SOA`, exactly its assigned `NS` set and only `0 issue "pki.goog"`,
+`0 issue "letsencrypt.org"` and `0 issuewild ";"` for `CAA`.
+
+```sh
+for type in SOA NS CAA; do dig +norecurse @"$NS" "$APEX" "$type"; done
+# On each prod server only, with the verified pre-prod apex:
+dig +norecurse @"$NS" "$CHILD_APEX" NS
+```
+
+The last query must return a referral: the authority section names exactly the four
+assigned `pre-prod` servers at the child apex, not an authoritative parent answer.
+
+**Teardown:** before deleting a zone or its project, remove its parent `NS` set
+(`prod`'s child delegation for `pre-prod`, the external delegation for `prod`).
+Confirm removal on every parent server and wait out the full previous `NS` TTL.
+Retire the child first if removing both. Only then review a change to lift
+`prevent_destroy` for the retiring zone. Treat a recreated zone as a new delegation:
+verify and submit its newly assigned nameservers, never reuse the old set on trust.
+
 ## Bootstrap a project
 
 1. **Enable Cloud Run, Eventarc, Workflows and Organization Policy** (every project), and
@@ -196,7 +325,9 @@ gcloud projects get-iam-policy $PROJECT_ID --flatten='bindings[].members' \
    never here. Both then leave it unread and unjudged. `pre-prod` and `prod` waive none.
 
 4. **Create the bootstrap stack's state bucket by hand**, the one resource Terraform
-   cannot make before it has state, then let Terraform adopt it:
+   cannot make before it has state, then let Terraform adopt it. **Skip creation in
+   step 4** if delegated DNS already created and verified the bucket; still import
+   it in step 5 under the `bootstrap` prefix:
 
    ```sh
    gcloud storage buckets create "gs://$PROJECT_ID-bootstrap-state" --project=$PROJECT_ID \

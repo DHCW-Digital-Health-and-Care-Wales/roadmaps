@@ -1,3 +1,5 @@
 # Staging files written by envs/dev/scripts/fetch-config.sh before atomic rename to
 # private.auto.tfvars.json (ignored here so an interrupted local run cannot stage them).
 .fetch-config.*
+# Saved Terraform plans contain private variables and state.
+*.tfplan

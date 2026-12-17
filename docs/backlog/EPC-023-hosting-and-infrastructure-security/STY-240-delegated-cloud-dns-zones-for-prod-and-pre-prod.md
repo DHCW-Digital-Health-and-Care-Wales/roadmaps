@@ -1,7 +1,6 @@
 # STY-240: Delegated Cloud DNS zones and CAA records for `prod` and `pre-prod`
 
-- **Status**: Proposed — grilled with the owner (2026-12-17); ready to deliver ahead of
-  `STY-120` so the external parent-domain `NS` delegation request starts immediately
+- **Status**: Proposed — S1–S3 delivered; S4 awaits the owner-led apply from `main`
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -180,6 +179,9 @@ and `prod`'s four nameservers are recorded privately and handed to DHCW's DNS te
   verifies before/after diffs of full project IAM (all members), service accounts and
   user-managed keys, and state-bucket and DNS-zone IAM in both projects, and revokes
   `gcloud` credentials (plus any browser session on an agent host).
+- **D6** (agent, 2026-12-17): deliver S1–S3 first so the operator can run S4 from
+  clean `main` under D5. Keep this record live until the owner confirms both projects'
+  checks, clean-up and external delegation request; record only public-safe evidence.
 
 ## Starting point
 
@@ -211,3 +213,33 @@ and `prod`'s four nameservers are recorded privately and handed to DHCW's DNS te
   real data: handed off to `STY-121` (and `STY-122` for full security alert routing).
 - Enabling Cloud DNSSEC signing and publishing a parent `DS` record: deferred until a
   parent chain of trust is available (D4).
+
+## Delivery
+
+### Departures
+
+S4 remains outstanding (D6). No live plan, apply, IAM change or DNS handoff in S1–S3.
+
+### Contract for dependents
+
+`STY-120` and `STY-121` still depend on S4. Import the existing bootstrap bucket
+under `bootstrap`, leaving the `dns` state alone. Use `zone_name` and `dns_name` for
+edge records; the DNS stack owns the zone, apex CAA and child NS sets. `STY-120`
+checks public propagation; `STY-121` bounds subsequent applies before real data.
+
+### Scenario evidence
+
+- [x] S1 — `infra/modules/dns-zone/tests/dns_zone.tftest.hcl` checks the apex issuer
+      restrictions, independent referrals and invalid inputs. Weakening validation or
+      changing CAA or NS data in a scratch copy made the corresponding cases fail.
+      The zone lifecycle blocks replacement; D4 is scoped to that resource.
+- [x] S2 — `infra/dns/tests/dns.tftest.hcl` passes the mocked child outputs into a
+      separate parent state; dropping the output or delegation failed the handoff.
+      `infra/ci/verify.sh` discovered both directories by `versions.tf`.
+      `build/infra-step-images.test.ts` failed until both joined Dependabot's Terraform
+      group. The identifier check and manual read cover the public files; Git ignores
+      both variables and plans.
+- [x] S3 — [Google Cloud hosting](../../operations/google-cloud-hosting.md) covers
+      both projects, saved-plan review, private comparisons, direct checks, clean-up,
+      handoff and teardown. Bootstrap step 4 skips the existing bucket, not its import.
+- [ ] S4 — owner-led live proof and delegation request pending.

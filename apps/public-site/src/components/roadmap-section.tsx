@@ -8,6 +8,7 @@ import {
 } from "../lib/roadmap-helpers"
 import { EmptyItems } from "./empty-items"
 import { RoadmapCard } from "./roadmap-card"
+import pageClasses from "./page.module.css"
 import readingClasses from "./reading.module.css"
 
 /**
@@ -31,21 +32,26 @@ export function RoadmapSection({
   const headingId = placementHeadingId(section.id)
 
   return (
-    <section aria-labelledby={headingId} className="page-section">
-      <div className="mx-auto max-w-content">
-        <h2 id={headingId} className="text-section font-bold text-heading">
+    <section aria-labelledby={headingId} className={pageClasses.section}>
+      <div className={pageClasses.content}>
+        <h2 id={headingId} className={pageClasses.sectionHeading}>
           {strings.sections[section.id].heading}{" "}
-          <span className="text-item font-normal text-secondary">
+          <span className={readingClasses.sectionCount}>
             {countInParentheses({ shown: items.length, total }, strings)}
           </span>
         </h2>
 
-        <p className="mt-rhythm max-w-3xl text-foreground">
+        <p className={pageClasses.introduction}>
           {strings.sections[section.id].description}
         </p>
 
         {items.length > 0 ? (
-          <div className="card-grid mt-6">
+          <div
+            className={[
+              readingClasses.cardGrid,
+              readingClasses.sectionItems,
+            ].join(" ")}
+          >
             {items.map(({ item, index }) => (
               // The place in the unfiltered list, so a card keeps its element
               // as the filter changes.
@@ -57,7 +63,7 @@ export function RoadmapSection({
             filter={filter}
             total={total}
             headingId={headingId}
-            className={readingClasses.emptySection}
+            className={readingClasses.sectionItems}
           />
         )}
       </div>

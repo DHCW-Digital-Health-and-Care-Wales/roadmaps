@@ -1,12 +1,10 @@
 @layer components {
-  .introduction,
   .about {
     max-width: var(--container-prose);
-  }
 
-  .introduction,
-  .about h2 + div {
-    margin-top: var(--spacing-rhythm);
+    h2 + div {
+      margin-top: var(--spacing-rhythm);
+    }
   }
 
   .sections {

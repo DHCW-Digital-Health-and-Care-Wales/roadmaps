@@ -17,5 +17,6 @@
   then import `tailwindcss/theme.css` into `layer(theme)` and
   `tailwindcss/utilities.css` into `layer(utilities)`. Compare only migrated
   surfaces; restore the import afterwards.
-- **STY-204:** check the horizon explainer's `dl` and `dd` margins without
-  Preflight. Browser defaults there shift everything below the explainer.
+- **STY-205 duplication audit:** compare the form field styles and the
+  clearance for Back to top. Share rules for the same purpose, not for
+  matching values.

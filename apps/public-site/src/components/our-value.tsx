@@ -17,7 +17,7 @@ export function OurValue({ meta }: { meta: RoadmapMeta }) {
     <section
       id="service-description"
       aria-labelledby="service-description-heading"
-      className={[pageClasses.body, readingClasses.sectionDivider].join(" ")}
+      className={pageClasses.section}
     >
       <div className={pageClasses.content}>
         <h2
@@ -26,7 +26,11 @@ export function OurValue({ meta }: { meta: RoadmapMeta }) {
         >
           {strings.roadmap.value}
         </h2>
-        <p className={readingClasses.statement}>
+        <p
+          className={[pageClasses.introduction, readingClasses.statement].join(
+            " ",
+          )}
+        >
           <ContentText value={meta.serviceDescription} />
         </p>
       </div>

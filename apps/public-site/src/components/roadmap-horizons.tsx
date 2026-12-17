@@ -3,6 +3,8 @@ import { useStrings } from "../i18n"
 import { HORIZON_IDS, type Roadmap, type OrgFilter } from "../lib/types"
 import { filterItems, placementHeadingId } from "../lib/roadmap-helpers"
 import { HorizonPhase } from "./horizon-phase"
+import pageClasses from "./page.module.css"
+import horizonClasses from "./roadmap-horizons.module.css"
 
 /**
  * The roadmap itself: a heading, followed by the three horizons stacked as a
@@ -24,15 +26,13 @@ export function RoadmapHorizons({
 
   return (
     <section aria-labelledby={headingId}>
-      <h2 id={headingId} className="text-section font-bold text-heading">
+      <h2 id={headingId} className={pageClasses.sectionHeading}>
         {strings.roadmap.heading}
       </h2>
 
-      <p className="mt-rhythm max-w-3xl text-foreground">
-        {strings.roadmap.description}
-      </p>
+      <p className={pageClasses.introduction}>{strings.roadmap.description}</p>
 
-      <ol className="mt-8 space-y-3">
+      <ol className={horizonClasses.phases}>
         {HORIZON_IDS.map((id, index) => (
           <li key={id}>
             <HorizonPhase
@@ -43,11 +43,8 @@ export function RoadmapHorizons({
               headingId={placementHeadingId(id)}
             />
             {index < lastIndex ? (
-              <div
-                aria-hidden="true"
-                className="flex flex-col items-center pt-3 text-secondary"
-              >
-                <ChevronDown className="h-6 w-6" strokeWidth={2.5} />
+              <div aria-hidden="true" className={horizonClasses.connector}>
+                <ChevronDown strokeWidth={2.5} />
               </div>
             ) : null}
           </li>

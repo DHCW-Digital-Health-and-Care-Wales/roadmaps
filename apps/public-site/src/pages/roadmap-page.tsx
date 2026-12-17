@@ -13,6 +13,7 @@ import { HorizonExplainer } from "../components/horizon-explainer"
 import { RoadmapSection } from "../components/roadmap-section"
 import { RoadmapHorizons } from "../components/roadmap-horizons"
 import { RoadmapList } from "../components/roadmap-list"
+import pageClasses from "../components/page.module.css"
 
 /**
  * A single product roadmap, built from one tab of the Google Sheet, showing
@@ -70,8 +71,12 @@ export function RoadmapPage({
         <>
           {sections("before")}
 
-          <div id="roadmap" data-roadmap-anchor="" className="page-section">
-            <div className="mx-auto max-w-content">
+          <div
+            id="roadmap"
+            data-roadmap-anchor=""
+            className={pageClasses.section}
+          >
+            <div className={pageClasses.content}>
               <RoadmapHorizons roadmap={roadmap} filter={filter} />
             </div>
           </div>

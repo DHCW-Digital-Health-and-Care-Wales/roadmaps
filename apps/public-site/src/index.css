@@ -101,22 +101,7 @@
   --container-prose: 48rem;
 }
 
-/* Keep the remaining utilities on the same breakpoints as the modules. */
 @custom-variant sm (@media (--tablet));
-@custom-variant md (@media (--medium));
-@custom-variant lg (@media (--desktop));
-@custom-variant xl (@media (--wide));
-
-@utility page-section {
-  /* A full-width section of a roadmap page, so they all share one rhythm. */
-  @apply border-b border-border px-page py-section;
-}
-
-@utility card-grid {
-  /* Roadmap cards, in the Now/Next/Later phases and the other sections, so
-     they always show the same number of columns. */
-  @apply grid gap-card sm:grid-cols-2 xl:grid-cols-3;
-}
 
 @layer base {
   :root {

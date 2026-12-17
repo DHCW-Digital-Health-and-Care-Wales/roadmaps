@@ -1,0 +1,44 @@
+@layer components {
+  .note,
+  .strip dd {
+    color: var(--color-secondary);
+  }
+
+  .list {
+    margin: var(--spacing-group) 0 0;
+    border-block: 1px solid var(--color-border);
+
+    > div {
+      padding-block: var(--spacing-detail);
+
+      &:not(:last-child) {
+        border-bottom: 1px solid var(--color-border);
+      }
+    }
+
+    dt {
+      font: var(--type-item);
+    }
+  }
+
+  .strip {
+    margin: 1rem 0 0;
+    display: grid;
+    gap: var(--spacing-detail) 2rem;
+
+    @media (--medium) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  .list,
+  .strip {
+    dt {
+      font-weight: var(--font-weight-bold);
+    }
+
+    dd {
+      margin: 0.25rem 0 0;
+    }
+  }
+}

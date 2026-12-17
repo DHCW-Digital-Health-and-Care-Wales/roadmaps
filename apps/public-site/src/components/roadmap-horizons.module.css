@@ -1,0 +1,56 @@
+@layer components {
+  .phases {
+    margin-top: 2rem;
+
+    > li:not(:last-child) {
+      margin-bottom: var(--spacing-detail);
+    }
+  }
+
+  .connector {
+    display: flex;
+    justify-content: center;
+    padding-top: var(--spacing-detail);
+    color: var(--color-secondary);
+
+    svg {
+      width: 1.5rem;
+      height: 1.5rem;
+    }
+  }
+
+  .heading {
+    padding: var(--spacing-detail) var(--spacing-card);
+    background-color: var(--color-primary);
+    font: var(--type-item);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-inverse);
+  }
+
+  .count {
+    font: var(--type-compact);
+  }
+
+  @media (--narrow) {
+    .heading {
+      border-radius: var(--radius-card);
+    }
+
+    .items {
+      margin-top: var(--spacing-card);
+    }
+  }
+
+  @media (--tablet) {
+    .phase {
+      overflow: hidden;
+      border-radius: var(--radius-card);
+      border: 1px solid var(--color-border);
+      background-color: var(--color-surface);
+    }
+
+    .items {
+      padding: var(--spacing-card);
+    }
+  }
+}

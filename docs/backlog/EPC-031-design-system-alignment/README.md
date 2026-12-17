@@ -1,7 +1,7 @@
 # EPC-031: Design system alignment — share DHCW tokens without tying either app to Tailwind
 
 - **Status**: Active — token source and public migration agreed; the editor decision awaits public results
-- **Progress**: 7 of 28 terminal; next selectable: STY-204
+- **Progress**: 8 of 28 terminal; next selectable: STY-205
 - **Binding ADRs**: ADR-005, ADR-008, ADR-010, ADR-016, ADR-022
 
 ## Summary
@@ -134,7 +134,7 @@ pixel baselines. Publish paired screenshots for visible changes.
 | STY-202 | [Public shell with CSS Modules](../_archive/EPC-031-design-system-alignment/STY-202-public-site-shell.md)          | Features/UI                  | STY-230                                     | ✅    |
 | STY-203 | [Find a public roadmap](../_archive/EPC-031-design-system-alignment/STY-203-public-roadmap-discovery.md)           | Features/UI                  | STY-202                                     | ✅    |
 | STY-231 | [Read and filter roadmap content](../_archive/EPC-031-design-system-alignment/STY-231-public-roadmap-content.md)   | Features/UI                  | STY-202                                     | ✅    |
-| STY-204 | [Read the horizon and list views](STY-204-public-roadmap-reading.md)                                               | Features/UI                  | STY-231                                     |       |
+| STY-204 | [Read the horizon and list views](../_archive/EPC-031-design-system-alignment/STY-204-public-roadmap-reading.md)   | Features/UI                  | STY-231                                     | ✅    |
 | STY-205 | [Build the public site without Tailwind](STY-205-remove-public-tailwind.md)                                        | Infrastructure + Features/UI | STY-203, STY-204                            |       |
 | STY-206 | [Decide on the editor migration](STY-206-decide-on-editor-migration.md)                                            | Docs                         | STY-201, STY-205                            |       |
 | STY-232 | [Prove editor style checks on fixtures](STY-232-editor-style-checks.md)                                            | Infrastructure + Features/UI | STY-206                                     |       |

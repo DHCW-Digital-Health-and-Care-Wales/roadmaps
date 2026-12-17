@@ -1,0 +1,116 @@
+@layer components {
+  .card {
+    display: flex;
+    flex-direction: column;
+    padding: var(--spacing-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-xs);
+    font: var(--type-compact);
+  }
+
+  .phase,
+  .outcomeLabel {
+    font: var(--type-meta);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-heading);
+  }
+
+  .phase {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    margin-bottom: 0.625rem;
+  }
+
+  .title {
+    font: var(--type-item);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-heading);
+  }
+
+  .outcome {
+    margin-top: var(--spacing-card);
+    padding: var(--spacing-detail);
+    border-radius: var(--radius-card);
+    background-color: var(--color-surface-subtle);
+  }
+
+  .footer {
+    margin-top: auto;
+    padding-top: var(--spacing-card);
+
+    details {
+      border-top: 1px solid var(--color-border);
+    }
+
+    summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      min-height: 2.75rem;
+      cursor: pointer;
+      list-style: none;
+      font: var(--type-meta);
+      font-weight: var(--font-weight-semibold);
+      color: var(--color-action);
+      text-underline-offset: 4px;
+
+      &::-webkit-details-marker {
+        display: none;
+      }
+
+      @media (hover: hover) {
+        &:hover {
+          text-decoration: underline;
+        }
+      }
+
+      svg {
+        transition: rotate var(--motion-duration) var(--motion-easing);
+      }
+    }
+
+    details[open] summary svg {
+      rotate: 90deg;
+    }
+  }
+
+  .phase svg,
+  .footer summary svg {
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+  }
+
+  .tags {
+    display: flex;
+    gap: 0.375rem;
+    border-top: 1px solid var(--color-border);
+    padding-top: var(--spacing-detail);
+    font: var(--type-meta);
+    color: var(--color-secondary);
+
+    &:not(:last-child) {
+      margin-bottom: var(--spacing-detail);
+    }
+
+    svg {
+      margin-top: 3px;
+      width: 0.875rem;
+      height: 0.875rem;
+      flex-shrink: 0;
+    }
+  }
+
+  .tag {
+    display: inline-block;
+    max-width: 100%;
+  }
+
+  .dot {
+    margin-left: 0.25rem;
+  }
+}

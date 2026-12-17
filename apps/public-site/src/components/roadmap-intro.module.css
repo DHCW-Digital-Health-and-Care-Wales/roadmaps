@@ -49,45 +49,8 @@
     margin-top: var(--spacing-group);
   }
 
-  .family {
-    margin-bottom: 0.25rem;
-  }
-
   .colon {
     clip-path: inset(50%);
-  }
-
-  .metadata {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.5rem var(--spacing-group);
-    margin-top: var(--spacing-detail);
-    font: var(--type-meta);
-    color: var(--color-secondary);
-    /* Clip the separator before the first item on each wrapped line. */
-    overflow: hidden;
-
-    > span {
-      position: relative;
-    }
-
-    @media (--tablet) {
-      flex-flow: row wrap;
-      align-items: center;
-    }
-  }
-
-  .separator {
-    display: none;
-
-    @media (--tablet) {
-      display: inline;
-      position: absolute;
-      /* Centre the dot in the metadata gap. */
-      left: calc(var(--spacing-group) / -2);
-      translate: -50%;
-    }
   }
 
   .vision {

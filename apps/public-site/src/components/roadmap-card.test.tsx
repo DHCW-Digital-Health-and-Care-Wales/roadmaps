@@ -95,18 +95,18 @@ describe("RoadmapCard", () => {
     expect(dots).toHaveLength(2)
   })
 
-  it("names each details summary after the card title", () => {
-    const { container } = renderCard({
+  it("keeps the short details label and names the card in the summary", () => {
+    renderCard({
       title: loc("Search tool"),
       description: loc(""),
       details: { en: [{ text: "One", level: 0 }], cy: [] },
     })
-    expect(container.querySelector("summary")?.textContent).toBe(
-      "What this covers: Search tool",
-    )
-    expect(container.querySelector("summary .sr-only")?.textContent).toBe(
-      ": Search tool",
-    )
+    const label = screen.getByText("What this covers")
+    const summary = label.closest("summary")
+    expect(summary?.textContent).toBe("What this covers: Search tool")
+    expect(
+      within(label).getByText(": Search tool").closest('[aria-hidden="true"]'),
+    ).toBeNull()
   })
 
   it("marks only the English title in the Welsh details summary", () => {

@@ -11,6 +11,7 @@ import { onNavigate, pathFor, withOrgFilter } from "../lib/router"
 import { FamilyLabel } from "./family-label"
 import { ContentText } from "./content-text"
 import cardClasses from "./product-card.module.css"
+import metadataClasses from "./roadmap-metadata.module.css"
 
 /**
  * A landing page card linking to a roadmap. While filtered, it says how many
@@ -38,16 +39,16 @@ export function ProductCard({
         style={{ backgroundColor: meta.colour }}
       />
       <div className={cardClasses.content}>
-        <div className={cardClasses.metadata}>
+        <div className={metadataClasses.card}>
           {meta.statusLabel.en ? (
             <span>
               <ContentText value={meta.statusLabel} />
             </span>
           ) : null}
           {meta.lastUpdated ? (
-            <span className={cardClasses.updated}>
+            <span>
               {meta.statusLabel.en ? (
-                <span aria-hidden="true" className={cardClasses.dot}>
+                <span aria-hidden="true" className={metadataClasses.separator}>
                   ·
                 </span>
               ) : null}

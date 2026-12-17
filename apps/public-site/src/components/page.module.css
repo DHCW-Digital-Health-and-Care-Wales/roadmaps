@@ -3,8 +3,13 @@
     padding: var(--spacing-rhythm) var(--spacing-page) var(--spacing-section);
   }
 
-  .body {
+  .body,
+  .section {
     padding: var(--spacing-section) var(--spacing-page);
+  }
+
+  .section {
+    border-bottom: 1px solid var(--color-border);
   }
 
   .content {
@@ -24,6 +29,11 @@
   .sectionHeading {
     font-weight: var(--font-weight-bold);
     color: var(--color-heading);
+  }
+
+  .introduction {
+    margin-top: var(--spacing-rhythm);
+    max-width: var(--container-prose);
   }
 
   .paragraphs {

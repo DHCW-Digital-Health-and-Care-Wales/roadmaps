@@ -36,7 +36,7 @@ behaviour and fallback text keeps its language marking.
 ## Decisions
 
 - **D1** (owner, 2026-12-16, EPC-031 sizing): take S2 verbatim from
-  [STY-204](../../EPC-031-design-system-alignment/STY-204-public-roadmap-reading.md#decisions). Reuse STY-202's
+  [STY-204](STY-204-public-roadmap-reading.md#decisions). Reuse STY-202's
   disclosure and family label. Leave the horizon explainer, sections, cards
   and list rows to STY-204, which checks the whole page without utilities.
 - **D2** (owner, 2026-12-17, STY-202 review): apply the shared spacing,

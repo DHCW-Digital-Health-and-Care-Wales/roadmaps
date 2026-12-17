@@ -11,10 +11,10 @@ import {
 } from "../lib/roadmap-helpers"
 import { EmptyItems } from "./empty-items"
 import { RoadmapListItem } from "./roadmap-list-item"
+import linkClasses from "./links.module.css"
+import pageClasses from "./page.module.css"
 import readingClasses from "./reading.module.css"
-
-const linkButtonClasses =
-  "text-action underline underline-offset-4 hover:decoration-2"
+import listClasses from "./roadmap-list.module.css"
 
 /**
  * The roadmap as a compact, text-first list: counts at a glance, then each
@@ -51,30 +51,29 @@ export function RoadmapList({
   }
 
   return (
-    <div id="roadmap" data-roadmap-anchor="" className="page-section">
-      <div className="mx-auto max-w-content">
-        <div className="max-w-3xl">
-          <nav aria-label={strings.roadmap.atAGlance} className="text-compact">
-            <ul className="grid grid-cols-2 gap-2 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none">
+    <div id="roadmap" data-roadmap-anchor="" className={pageClasses.section}>
+      <div className={pageClasses.content}>
+        <div className={readingClasses.listColumn}>
+          <nav
+            aria-label={strings.roadmap.atAGlance}
+            className={listClasses.glance}
+          >
+            <ul>
               {groups
                 .filter((g) => g.glance)
                 .map((g) => (
                   <li key={g.id}>
-                    <a
-                      href={`#${placementHeadingId(g.id)}`}
-                      data-card-focus=""
-                      className="block h-full rounded-card border border-border px-4 py-3 text-foreground hover:border-action"
-                    >
-                      <span className="block text-item font-bold text-heading">
+                    <a href={`#${placementHeadingId(g.id)}`} data-card-focus="">
+                      <span className={listClasses.count}>
                         {g.items.length}
                         {g.items.length < g.total ? (
-                          <span className="text-compact font-normal text-secondary">
+                          <span className={listClasses.total}>
                             {" "}
                             {strings.roadmap.ofTotal({ total: g.total })}
                           </span>
                         ) : null}
                       </span>
-                      <span className="text-meta text-secondary">
+                      <span className={listClasses.label}>
                         {placementHeading(g.id, strings)}
                       </span>
                     </a>
@@ -84,10 +83,10 @@ export function RoadmapList({
           </nav>
 
           {expandable.length > 0 ? (
-            <div className="mt-6 flex gap-4 text-meta">
+            <div className={listClasses.actions}>
               <button
                 type="button"
-                className={linkButtonClasses}
+                className={linkClasses.action}
                 onClick={() => {
                   setOpen(new Set(expandable))
                 }}
@@ -96,7 +95,7 @@ export function RoadmapList({
               </button>
               <button
                 type="button"
-                className={linkButtonClasses}
+                className={linkClasses.action}
                 onClick={() => {
                   setOpen(new Set())
                 }}
@@ -111,17 +110,17 @@ export function RoadmapList({
               key={g.id}
               aria-labelledby={placementHeadingId(g.id)}
               data-roadmap-anchor=""
-              className="mt-10"
+              className={listClasses.section}
             >
               <h2
                 id={placementHeadingId(g.id)}
-                className="border-b-2 border-heading pb-2 text-section font-bold text-heading"
+                className={pageClasses.sectionHeading}
               >
                 {placementHeading(g.id, strings)}
                 {filter.org ? (
                   <>
                     {" "}
-                    <span className="text-item font-normal text-secondary">
+                    <span className={readingClasses.sectionCount}>
                       {countInParentheses(
                         { shown: g.items.length, total: g.total },
                         strings,

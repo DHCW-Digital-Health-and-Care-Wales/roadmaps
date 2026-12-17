@@ -46,7 +46,7 @@ export function LandingPage({
           <h1 id="landing-title" tabIndex={-1} className={pageClasses.title}>
             {strings.landing.title}
           </h1>
-          <p className={landingClasses.introduction}>{strings.landing.intro}</p>
+          <p className={pageClasses.introduction}>{strings.landing.intro}</p>
           <CategoryTiles tiles={categoryTiles(roadmaps, groups)} />
         </div>
       </section>

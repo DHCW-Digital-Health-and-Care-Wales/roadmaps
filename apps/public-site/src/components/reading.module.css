@@ -1,12 +1,24 @@
 @layer components {
-  .sectionDivider {
-    border-bottom: 1px solid var(--color-border);
+  .listColumn {
+    max-width: var(--container-prose);
   }
 
-  .introduction,
-  .statement {
-    margin-top: var(--spacing-rhythm);
-    max-width: var(--container-prose);
+  .sectionCount {
+    font: var(--type-item);
+    color: var(--color-secondary);
+  }
+
+  .cardGrid {
+    display: grid;
+    gap: var(--spacing-card);
+
+    @media (--tablet) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    @media (--wide) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
   }
 
   .statement {
@@ -80,7 +92,7 @@
     color: var(--color-secondary);
   }
 
-  .emptySection {
+  .sectionItems {
     margin-top: var(--spacing-group);
   }
 

@@ -6,6 +6,8 @@ import type { OrgFilter } from "../lib/types"
 import { onNavigate, pathFor, withOrgFilter } from "../lib/router"
 import { FilterChip, FilterStrip } from "./header-filter"
 import { LanguageToggle } from "./language-toggle"
+import headerClasses from "./site-header.module.css"
+import a11yClasses from "./visually-hidden.module.css"
 
 /**
  * Brand header: navy bar with the DHCW logo (linking to all
@@ -37,7 +39,7 @@ export function SiteHeader({
 
   return (
     <header
-      className="fixed inset-x-0 top-0 z-50 bg-header text-compact text-inverse shadow-md short:absolute"
+      className={headerClasses.header}
       onBlur={(event) => {
         if (
           event.relatedTarget &&
@@ -47,35 +49,26 @@ export function SiteHeader({
         }
       }}
     >
-      <div className="mx-auto flex h-18 max-w-content items-center justify-between gap-2 px-page py-3 sm:h-22 sm:gap-4">
+      <div className={headerClasses.bar}>
         <a
           href={home}
           onClick={onNavigate(home)}
-          className="flex min-w-0 items-center"
+          className={headerClasses.home}
           aria-label={strings.site.homeLink}
         >
-          <img
-            src={logoImage}
-            alt={strings.site.organisation}
-            className="max-h-12 w-35 object-contain sm:max-h-16 sm:w-46"
-          />
+          <img src={logoImage} alt={strings.site.organisation} />
         </a>
 
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+        <div className={headerClasses.controls}>
           {navLinks.length > 0 ? (
             <nav
               aria-label={strings.header.sectionsNav}
-              className="hidden lg:block"
+              className={headerClasses.sections}
             >
-              <ul className="flex items-center gap-2">
+              <ul>
                 {navLinks.map((link) => (
                   <li key={link.href}>
-                    <a
-                      href={link.href}
-                      className="rounded-sm px-3 py-2 text-meta font-medium transition-colors hover:bg-surface hover:text-header"
-                    >
-                      {link.label}
-                    </a>
+                    <a href={link.href}>{link.label}</a>
                   </li>
                 ))}
               </ul>
@@ -93,17 +86,17 @@ export function SiteHeader({
               }}
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav"
-              className="rounded-sm p-2 transition-colors hover:bg-primary-hover lg:hidden"
+              className={headerClasses.menuButton}
             >
-              <span className="sr-only">
+              <span className={a11yClasses.visuallyHidden}>
                 {mobileMenuOpen
                   ? strings.header.closeMenu
                   : strings.header.openMenu}
               </span>
               {mobileMenuOpen ? (
-                <X className="h-6 w-6" aria-hidden="true" />
+                <X aria-hidden="true" />
               ) : (
-                <Menu className="h-6 w-6" aria-hidden="true" />
+                <Menu aria-hidden="true" />
               )}
             </button>
           ) : null}
@@ -116,9 +109,9 @@ export function SiteHeader({
         <nav
           id="mobile-nav"
           aria-label={strings.header.sectionsNav}
-          className="border-t border-inverse px-4 pb-4 lg:hidden"
+          className={headerClasses.menu}
         >
-          <ul className="flex flex-col gap-1 pt-2">
+          <ul>
             {navLinks.map((link) => (
               <li key={link.href}>
                 <a
@@ -126,7 +119,6 @@ export function SiteHeader({
                   onClick={() => {
                     setMobileMenuOpen(false)
                   }}
-                  className="block rounded-sm px-3 py-2 font-medium transition-colors hover:bg-surface hover:text-header"
                 >
                   {link.label}
                 </a>

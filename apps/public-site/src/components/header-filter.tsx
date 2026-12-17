@@ -10,6 +10,8 @@ import {
 import { setOrgFilter } from "../lib/router"
 import { type Organisation, NO_ORG_FILTER } from "../lib/types"
 import { ContentText } from "./content-text"
+import filterClasses from "./header-filter.module.css"
+import a11yClasses from "./visually-hidden.module.css"
 
 /** Opens the filter panel, scrolling to it. */
 const openFilter = () => {
@@ -39,15 +41,15 @@ export function FilterChip({ org }: { org: Organisation }) {
   const short = <ContentText value={org.shortName} />
 
   return (
-    <div className="hidden sm:block">
-      <div className="inline-flex items-center rounded-full border border-inverse text-meta">
+    <div className={filterClasses.chip}>
+      <div className={filterClasses.pill}>
         <button
           type="button"
           onClick={openFilter}
-          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-l-full py-1 pl-3 pr-2 font-medium hover:bg-primary-hover"
+          className={filterClasses.open}
         >
-          <ListFilter aria-hidden="true" className="h-4 w-4 shrink-0" />
-          <span className="sr-only">
+          <ListFilter aria-hidden="true" />
+          <span className={a11yClasses.visuallyHidden}>
             {strings.filter.filteredByOrganisation({ organisation: short })}
           </span>
           <span aria-hidden="true">{short}</span>
@@ -57,9 +59,9 @@ export function FilterChip({ org }: { org: Organisation }) {
           onClick={clearFilter}
           aria-label={strings.filter.clearFilter}
           title={strings.filter.clearFilter}
-          className="rounded-r-full border-l border-inverse py-1.5 pl-1.5 pr-2 hover:bg-primary-hover"
+          className={filterClasses.clear}
         >
-          <X aria-hidden="true" className="h-4 w-4" />
+          <X aria-hidden="true" />
         </button>
       </div>
     </div>
@@ -74,17 +76,10 @@ export function FilterStrip({ org }: { org: Organisation }) {
   const strings = useStrings()
 
   return (
-    <div
-      data-filter-strip=""
-      className="flex h-(--filter-strip-height) items-center justify-between gap-3 border-t border-inverse px-4 text-meta sm:hidden"
-    >
-      <button
-        type="button"
-        onClick={openFilter}
-        className="inline-flex min-w-0 items-center gap-1.5 rounded-sm py-1 text-left font-medium underline underline-offset-4"
-      >
-        <ListFilter aria-hidden="true" className="h-4 w-4 shrink-0" />
-        <span className="truncate">
+    <div data-filter-strip="" className={filterClasses.strip}>
+      <button type="button" onClick={openFilter} className={filterClasses.open}>
+        <ListFilter aria-hidden="true" />
+        <span>
           {strings.filter.filteredBy({
             organisation: <ContentText value={org.shortName} />,
           })}
@@ -94,9 +89,9 @@ export function FilterStrip({ org }: { org: Organisation }) {
         type="button"
         onClick={clearFilter}
         aria-label={strings.filter.clearFilter}
-        className="inline-flex shrink-0 items-center gap-1 rounded-sm px-2 py-1 font-medium hover:bg-primary-hover"
+        className={filterClasses.clear}
       >
-        <X aria-hidden="true" className="h-4 w-4" />
+        <X aria-hidden="true" />
         {strings.filter.clear}
       </button>
     </div>

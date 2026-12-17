@@ -39,7 +39,16 @@ without Tailwind classes or `@apply`.
 
 ## Decisions
 
-- **D1** (owner, 2026-12-16, [STY-202 D1–D8](STY-202-public-site-shell.md#decisions)):
+- **D1** (owner, 2026-12-16, [STY-202 D1–D8](../_archive/EPC-031-design-system-alignment/STY-202-public-site-shell.md#decisions)):
   migrate discovery under the public parity, budget and styling rules.
   Preserve the approved product card layout; the long Welsh name exercise
   is for comparison only.
+- **D2** (owner, 2026-12-17, STY-202 review): share the discovery grid
+  between category tiles and product results. Preserve the common card focus
+  ring, including stretched links, and keep it available to the list view.
+  Reuse the visually hidden style for the category heading.
+- **D3** (owner, 2026-12-17, STY-202 review): whichever of discovery and
+  STY-231 moves first, reuse the site's spacing roles, content widths, page
+  bands and link treatments where the design matches. Add spacing roles for
+  shared purposes, not a utility for every distance. Preserve distinct hover
+  treatments.

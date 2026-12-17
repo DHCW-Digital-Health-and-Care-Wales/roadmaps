@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import type { RoadmapMeta } from "../lib/types"
 import { ContentText } from "./content-text"
+import familyClasses from "./family-label.module.css"
 
 /**
  * A roadmap's family name beside a swatch in the roadmap's colour, shared by
@@ -19,12 +20,10 @@ export function FamilyLabel({
   children?: ReactNode
 }) {
   return (
-    <Tag
-      className={`flex items-center gap-2 text-meta font-medium text-secondary ${className}`}
-    >
+    <Tag className={[familyClasses.label, className].join(" ")}>
       <span
         aria-hidden="true"
-        className="h-3 w-3 shrink-0 rounded-xs border border-border-strong"
+        className={familyClasses.swatch}
         style={{ backgroundColor: meta.colour }}
       />
       <span>

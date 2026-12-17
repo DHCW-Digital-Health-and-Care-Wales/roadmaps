@@ -1,0 +1,9 @@
+@custom-media --very-narrow (width < 22rem);
+@custom-media --tablet (width >= 40rem);
+@custom-media --narrow not (--tablet);
+@custom-media --medium (width >= 48rem);
+@custom-media --desktop (width >= 64rem);
+@custom-media --wide (width >= 80rem);
+
+/* At high zoom or on a landscape phone the header needs to scroll away. */
+@custom-media --short (max-height: 30em);

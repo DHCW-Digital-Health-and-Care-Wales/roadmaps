@@ -141,6 +141,42 @@ writes `index.html` for the site root and for each language's landing page and
 products, `404.html` and `sitemap.xml`. Set `SITE_URL` to change the address used in
 canonical, `hreflang` and Open Graph URLs.
 
+## Styling during the migration
+
+Use a CSS Module for a new standalone component. Keep changes to an existing
+component in its current system until its surface moves. For example, the
+organisation disclosure owns its panel in
+[`org-filter-disclosure.module.css`](src/components/org-filter-disclosure.module.css);
+the landing page still supplies its outer margin with a utility.
+
+Import `*.module.css` as a name ending in `Classes` (for example `filterClasses`),
+so the existing class-list lint rule still rejects unchecked lookups. Put rules
+in `@layer components` and use the public roles in [`index.css`](src/index.css).
+That file sets document defaults in `@layer base`. Its unlayered focus and
+reduced-motion rules take precedence over both systems.
+Don't rely on Tailwind's reset or use `@apply` in modules.
+
+Define viewport thresholds once in [`breakpoints.css`](src/breakpoints.css).
+Use `@media (--tablet)` or its inverse `@media (--narrow)` for the same
+boundary. Vite expands the names in each module at build time. The remaining
+Tailwind variants in `index.css` use those same names.
+
+Use `font: var(--type-meta)` (or the appropriate `--type-*` role) to keep
+size, line height and family together. The shorthand resets weight, so put
+`font-weight: var(--font-weight-medium)` or another role **after** it.
+Stylelint rejects separate sizes, line heights and families in modules.
+
+Change the bar's `--header-height` in `index.css`; the phase banner and
+scroll clearance follow it. The filter strip adds its own height on narrow
+screens. Reuse `--radius-control`, `--motion-duration`, `--motion-easing`
+and the `--z-*` levels for matching controls and navigation. Keep one-off
+layout details local.
+
+`pnpm site:lint` checks utilities with ESLint and CSS with Stylelint. It rejects
+raw width and height queries, unknown breakpoint names and local definitions.
+`pnpm design-tokens:check` checks the resolved roles and `pnpm site:test`
+checks contrast and both sets of lint fixtures.
+
 ## Text shared by every roadmap
 
 Interface text (headings, links and accessible names) and the text shared by every

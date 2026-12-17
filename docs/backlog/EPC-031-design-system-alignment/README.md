@@ -1,7 +1,7 @@
 # EPC-031: Design system alignment — share DHCW tokens without tying either app to Tailwind
 
 - **Status**: Active — token source and public migration agreed; the editor decision awaits public results
-- **Progress**: 4 of 28 terminal; next selectable: STY-202
+- **Progress**: 5 of 28 terminal; next selectable: STY-203 and STY-231
 - **Binding ADRs**: ADR-005, ADR-008, ADR-010, ADR-016, ADR-022
 
 ## Summary
@@ -67,7 +67,7 @@ component states but local names alone cannot enforce design tokens or focus.
 
 [ADR-022](../../adr/ADR-022-share-dhcw-design-tokens.md) governs the source
 and adoption process across this epic. ADR-010's editor safeguards stand.
-[STY-202](STY-202-public-site-shell.md#decisions) commits the public
+[STY-202](../_archive/EPC-031-design-system-alignment/STY-202-public-site-shell.md#decisions) commits the public
 site to removing Tailwind after STY-099. ADR-005 still requires Tailwind in
 the editor. STY-206 decides the editor migration separately.
 
@@ -131,7 +131,7 @@ pixel baselines. Publish paired screenshots for visible changes.
 | STY-200 | [Generate shared CSS from DHCW tokens](../_archive/EPC-031-design-system-alignment/STY-200-generate-shared-css.md) | Infrastructure + CI/CD       | STY-199                                     | ✅    |
 | STY-201 | [Switch the editor's token source](../_archive/EPC-031-design-system-alignment/STY-201-editor-token-source.md)     | Features/UI                  | STY-200                                     | ✅    |
 | STY-230 | [Public baseline and checks](../_archive/EPC-031-design-system-alignment/STY-230-public-baseline-and-checks.md)    | Infrastructure + Features/UI | STY-099                                     | ✅    |
-| STY-202 | [Style the public shell with CSS Modules](STY-202-public-site-shell.md)                                            | Features/UI                  | STY-230                                     |       |
+| STY-202 | [Public shell with CSS Modules](../_archive/EPC-031-design-system-alignment/STY-202-public-site-shell.md)          | Features/UI                  | STY-230                                     | ✅    |
 | STY-203 | [Find a public roadmap](STY-203-public-roadmap-discovery.md)                                                       | Features/UI                  | STY-202                                     |       |
 | STY-231 | [Read and filter shared roadmap content](STY-231-public-roadmap-content.md)                                        | Features/UI                  | STY-202                                     |       |
 | STY-204 | [Read the horizon and list views](STY-204-public-roadmap-reading.md)                                               | Features/UI                  | STY-231                                     |       |

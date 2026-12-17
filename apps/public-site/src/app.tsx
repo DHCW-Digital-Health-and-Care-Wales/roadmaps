@@ -71,7 +71,7 @@ export function App() {
 
   return (
     <>
-      <a href="#main-content" className="skip-link">
+      <a data-skip-link href="#main-content">
         {strings.site.skipLink}
       </a>
 

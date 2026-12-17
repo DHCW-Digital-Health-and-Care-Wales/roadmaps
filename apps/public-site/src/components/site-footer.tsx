@@ -9,6 +9,7 @@ import {
   type View,
 } from "../lib/router"
 import type { OrgFilter } from "../lib/types"
+import frameClasses from "./frame.module.css"
 
 const opensInNewTab = { target: "_blank", rel: "noreferrer" }
 
@@ -102,10 +103,10 @@ export function SiteFooter({
   ]
 
   return (
-    <footer className="bg-surface px-page pt-8 pb-20 text-compact text-secondary">
-      <div className="mx-auto max-w-content">
+    <footer className={frameClasses.footer}>
+      <div className={frameClasses.content}>
         <nav aria-label={strings.footer.nav}>
-          <ul className="flex flex-wrap gap-x-8 gap-y-4">
+          <ul>
             {links.map((link) => (
               <li key={link.key}>
                 <a
@@ -117,7 +118,6 @@ export function SiteFooter({
                         ? onNavigate(link.href)
                         : undefined
                   }
-                  className="text-action underline underline-offset-4 hover:no-underline"
                   {...(link.kind === "external" ? opensInNewTab : {})}
                 >
                   {link.label}
@@ -126,21 +126,20 @@ export function SiteFooter({
             ))}
           </ul>
         </nav>
-        <p className="mt-6">
+        <p>
           {strings.footer.contentLicence({
             licence: (
               <a
                 href={CONTENT_LICENCE.url[lang]}
                 {...opensInNewTab}
                 rel="license noreferrer"
-                className="text-action underline underline-offset-4 hover:no-underline"
               >
                 {strings.footer.contentLicenceName}
               </a>
             ),
           })}
         </p>
-        <p className="mt-2">{strings.footer.copyright}</p>
+        <p>{strings.footer.copyright}</p>
       </div>
     </footer>
   )

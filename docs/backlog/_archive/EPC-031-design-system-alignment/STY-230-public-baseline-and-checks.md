@@ -44,7 +44,7 @@ exceptions and checks STY-205 needs for comparison
 
 ## Decisions
 
-- **D1** (owner, 2026-12-16, [STY-202 D10](../../EPC-031-design-system-alignment/STY-202-public-site-shell.md#decisions)):
+- **D1** (owner, 2026-12-16, [STY-202 D10](STY-202-public-site-shell.md#decisions)):
   capture the baseline before conversion. STY-202 confirms it still applies
   and proves parity on real pages; STY-205 repeats S2 against the finished
   migration.

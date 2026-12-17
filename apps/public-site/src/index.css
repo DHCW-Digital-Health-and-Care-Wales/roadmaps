@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @import "@roadmaps/design-tokens/tokens.css";
+/* Tailwind optimises its variants before Vite runs PostCSS on each module. */
+@import "./breakpoints.css";
 
 /* Tailwind builds utilities from every word it finds in the app's files. Markdown
    is documentation, and a pull request that changes only Markdown skips the
@@ -9,7 +11,7 @@
 @source not "../e2e";
 @source not "./**/*.test.{ts,tsx}";
 
-/* Public category identities have no DHCW equivalents. */
+/* Public category identities and STY-099 elevations have no DHCW equivalents. */
 :root {
   --app-category-health: #0b7a5a;
   --app-category-community: #325083;
@@ -17,10 +19,12 @@
   --app-category-urgent: #b3261e;
   --app-category-hospital: #6b3fa0;
   --app-category-data: #7a4a00;
+  --app-held-shadow-light: rgb(0 0 0 / 5%);
+  --app-held-shadow-dark: rgb(0 0 0 / 10%);
 }
 
-/* Only application roles generate colour and type utilities (ADR-022). */
-@theme {
+/* Keep roles used only by CSS Modules in the output too. */
+@theme static {
   --color-*: initial;
   --color-foreground: var(--dhcw-nhswales-primary-text-colour);
   --color-secondary: var(--dhcw-nhswales-secondary-text-colour);
@@ -79,30 +83,26 @@
   --spacing-card: var(--dhcw-nhsw-space-16);
 
   --radius-card: 0.5rem;
+  --radius-control: 0.25rem;
+
+  /* Cards, raised cards/header and floating navigation respectively. */
+  --shadow-xs: 0 1px 2px 0 var(--app-held-shadow-light);
+  --shadow-md:
+    0 4px 6px -1px var(--app-held-shadow-dark),
+    0 2px 4px -2px var(--app-held-shadow-dark);
+  --shadow-lg:
+    0 10px 15px -3px var(--app-held-shadow-dark),
+    0 4px 6px -4px var(--app-held-shadow-dark);
 
   --container-content: 80rem;
 }
 
-/* Short viewports, such as 400% zoom or a phone held sideways, where fixed
-   elements would cover much of the screen. In em, so it also responds to a
-   larger browser text size. */
-@custom-variant short (@media (max-height: 30em));
-
-@layer base {
-  /* Tailwind 4 dropped the pointer cursor on buttons. */
-  button:not(:disabled),
-  [role="button"]:not(:disabled) {
-    cursor: pointer;
-  }
-}
-
-@utility skip-link {
-  /* Skip-to-content link: visually hidden until focused (Section 7). */
-  @apply absolute top-4 left-4 z-100 -translate-y-24 rounded-sm bg-primary px-4 py-2 text-inverse transition-transform;
-  &:focus {
-    @apply translate-y-0;
-  }
-}
+/* Keep the remaining utilities on the same breakpoints as the modules. */
+@custom-variant sm (@media (--tablet));
+@custom-variant md (@media (--medium));
+@custom-variant lg (@media (--desktop));
+@custom-variant xl (@media (--wide));
+@custom-variant short (@media (--short));
 
 @utility page-intro {
   @apply px-page pt-rhythm pb-section;
@@ -130,8 +130,118 @@
 }
 
 @layer base {
+  :root {
+    /* Keep each size with its leading, including the responsive overrides. */
+    --type-title: var(--text-title) / var(--text-title--line-height)
+      var(--font-sans);
+    --type-reading: var(--text-reading) / var(--text-reading--line-height)
+      var(--font-sans);
+    --type-compact: var(--text-compact) / var(--text-compact--line-height)
+      var(--font-sans);
+    --type-meta: var(--text-meta) / var(--text-meta--line-height)
+      var(--font-sans);
+
+    --motion-duration: 150ms;
+    --motion-easing: cubic-bezier(0.4, 0, 0.2, 1);
+    --z-local-focus: 10;
+    --z-fixed-navigation: 50;
+    --z-skip-link: 100;
+
+    /* Preserve the same scroll offset at both bar heights. The filter
+       strip adds its own clearance only when it's visible. */
+    --header-height: 4.5rem;
+    --header-scroll-gap: 2.5rem;
+    --header-scroll-offset: calc(
+      var(--header-height) + var(--header-scroll-gap)
+    );
+    --filter-strip-height: 2.5rem;
+  }
+
+  /* The frame must not depend on Preflight while utility pages still use it. */
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  body,
+  h1,
+  h2,
+  h3,
+  h4,
+  p,
+  ul,
+  ol,
+  button,
+  input,
+  select,
+  option {
+    margin: 0;
+    padding: 0;
+  }
+
+  ul,
+  ol {
+    list-style: none;
+  }
+
+  img,
+  svg {
+    display: block;
+    vertical-align: middle;
+  }
+
+  img {
+    max-width: 100%;
+    height: auto;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: inherit;
+  }
+
+  button,
+  input,
+  select,
+  optgroup {
+    font: inherit;
+    color: inherit;
+    background-color: transparent;
+    border: 0 solid;
+    border-radius: 0;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+
   body {
-    @apply bg-surface-subtle text-reading text-foreground font-sans antialiased wrap-anywhere;
+    background-color: var(--color-surface-subtle);
+    color: var(--color-foreground);
+    font: var(--type-reading);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-wrap: anywhere;
+  }
+
+  /* Keep the skip link off screen until it receives focus. */
+  [data-skip-link] {
+    position: absolute;
+    top: 1rem;
+    left: 1rem;
+    z-index: var(--z-skip-link);
+    translate: 0 -6rem;
+    padding: 0.5rem 1rem;
+    border-radius: var(--radius-control);
+    color: var(--color-inverse);
+    background-color: var(--color-primary);
+    transition: translate var(--motion-duration) var(--motion-easing);
+
+    &:focus {
+      translate: 0;
+    }
   }
 
   /* Headings focused by script after navigation don't need a visible ring. */
@@ -144,19 +254,18 @@
      keeps focused and linked elements clear of the fixed header (WCAG 2.4.11),
      except on short screens (below). */
   html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
     scroll-behavior: smooth;
-    scroll-padding-top: 7rem;
+    scroll-padding-top: var(--header-scroll-offset);
     /* Keep the last line and keyboard targets clear of Back to top. */
     scroll-padding-bottom: 5rem;
   }
 
-  /* On narrow screens the organisation filter's strip (FilterStrip) makes the
-     fixed header taller, so the page moves down to match. */
-  :root {
-    --filter-strip-height: 2.5rem;
-  }
   @variant sm {
     :root {
+      --header-height: 5.5rem;
+      --header-scroll-gap: 1.5rem;
       --text-title: var(--dhcw-nhsw-font-size-h1);
       --text-title--line-height: var(--dhcw-nhsw-line-height-h1);
       --text-section: var(--dhcw-nhsw-font-size-h2);
@@ -168,9 +277,11 @@
       --spacing-section: var(--dhcw-nhsw-section-gap-tablet);
     }
   }
-  @variant max-sm {
+  @media (--narrow) {
     html:has([data-filter-strip]) {
-      scroll-padding-top: calc(7rem + var(--filter-strip-height));
+      scroll-padding-top: calc(
+        var(--header-scroll-offset) + var(--filter-strip-height)
+      );
     }
     header:has([data-filter-strip]) ~ main {
       padding-top: var(--filter-strip-height);
@@ -178,7 +289,7 @@
   }
 
   /* On short screens the header scrolls away. */
-  @variant short {
+  @media (--short) {
     html,
     html:has([data-filter-strip]) {
       scroll-padding-top: 1rem;
@@ -206,7 +317,7 @@
     box-shadow: 0 4px 0 var(--color-focus-foreground);
   }
   &[hreflang] {
-    z-index: 10;
+    z-index: var(--z-local-focus);
     /* Put the bar inside the current language's white fill, not on navy. */
     &[aria-current] {
       box-shadow: inset 0 -4px 0 var(--color-focus-foreground);

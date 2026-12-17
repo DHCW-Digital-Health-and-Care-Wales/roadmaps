@@ -56,32 +56,11 @@
     font: var(--type-compact);
   }
 
-  .metadata {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.25rem var(--spacing-detail);
-    /* Clip the separator when the date wraps to a new line. */
-    overflow: hidden;
-    font: var(--type-meta);
-    color: var(--color-secondary);
-  }
-
-  .updated {
-    position: relative;
-  }
-
-  .dot {
-    position: absolute;
-    left: calc(var(--spacing-detail) / -2);
-    translate: -50%;
-  }
-
   .family {
     margin-top: var(--spacing-detail);
 
     & + h3 {
-      margin-top: 0.25rem;
+      margin-top: 0;
     }
   }
 

@@ -1,0 +1,47 @@
+@layer components {
+  .card,
+  .intro {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    font: var(--type-meta);
+    color: var(--color-secondary);
+    /* Clip the separator before the first item on each wrapped line. */
+    overflow: hidden;
+
+    > span {
+      position: relative;
+    }
+  }
+
+  .separator {
+    position: absolute;
+    translate: -50%;
+  }
+
+  .card {
+    gap: 0.25rem var(--spacing-detail);
+
+    .separator {
+      left: calc(var(--spacing-detail) / -2);
+    }
+  }
+
+  .intro {
+    margin-top: var(--spacing-detail);
+    gap: 0.5rem var(--spacing-group);
+
+    .separator {
+      left: calc(var(--spacing-group) / -2);
+    }
+
+    @media (--narrow) {
+      flex-flow: column;
+      align-items: flex-start;
+
+      .separator {
+        display: none;
+      }
+    }
+  }
+}

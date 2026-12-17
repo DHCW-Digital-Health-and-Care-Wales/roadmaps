@@ -9,6 +9,7 @@ import { ContentText } from "./content-text"
 import pageClasses from "./page.module.css"
 import readingClasses from "./reading.module.css"
 import introClasses from "./roadmap-intro.module.css"
+import metadataClasses from "./roadmap-metadata.module.css"
 
 /**
  * The link back to all roadmaps keeps the organisation filter. The family
@@ -80,11 +81,7 @@ export function RoadmapIntro({
           <h1 id="roadmap-title" tabIndex={-1} className={pageClasses.title}>
             {meta.family.en ? (
               <>
-                <FamilyLabel
-                  meta={meta}
-                  as="span"
-                  className={introClasses.family}
-                >
+                <FamilyLabel meta={meta} as="span">
                   {/* Absolute positioning would add a space before the colon in the name. */}
                   <span className={introClasses.colon}>:</span>
                 </FamilyLabel>{" "}
@@ -94,11 +91,14 @@ export function RoadmapIntro({
           </h1>
 
           {metaItems.length > 0 ? (
-            <p className={introClasses.metadata}>
+            <p className={metadataClasses.intro}>
               {metaItems.map(({ key, content }, index) => (
                 <span key={key}>
                   {index > 0 ? (
-                    <span aria-hidden="true" className={introClasses.separator}>
+                    <span
+                      aria-hidden="true"
+                      className={metadataClasses.separator}
+                    >
                       ·
                     </span>
                   ) : null}
@@ -113,14 +113,17 @@ export function RoadmapIntro({
               <h2 className={pageClasses.sectionHeading}>
                 {strings.roadmap.vision}
               </h2>
-              <p className={readingClasses.statement}>
+              <p
+                className={[
+                  pageClasses.introduction,
+                  readingClasses.statement,
+                ].join(" ")}
+              >
                 <ContentText value={meta.vision} />
               </p>
             </div>
           ) : (
-            <p className={readingClasses.introduction}>
-              {strings.roadmap.intro}
-            </p>
+            <p className={pageClasses.introduction}>{strings.roadmap.intro}</p>
           )}
           {children}
         </div>

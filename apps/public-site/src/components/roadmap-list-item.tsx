@@ -8,6 +8,7 @@ import { OrgPills } from "./org-pills"
 import { RichText } from "./rich-text"
 import { ContentText } from "./content-text"
 import readingClasses from "./reading.module.css"
+import rowClasses from "./roadmap-list-item.module.css"
 
 /**
  * One row in the list view. The title opens the outcome and details when the
@@ -27,33 +28,24 @@ export function RoadmapListItem({
   const panelId = useId()
   const expandable = isExpandable(item)
   const title = (
-    <span className="text-item font-bold">
+    <span className={rowClasses.title}>
       <ContentText value={item.title} />
     </span>
   )
 
   return (
-    <li
-      data-filter-card=""
-      className="border-b border-border py-card text-compact"
-    >
-      <h3 data-filter-focus="" tabIndex={-1} className="text-heading">
+    <li data-filter-card="" className={rowClasses.row}>
+      <h3 data-filter-focus="" tabIndex={-1}>
         {expandable ? (
           <button
             type="button"
             aria-expanded={open}
             aria-controls={panelId}
             onClick={onToggle}
-            className="group flex w-full items-start justify-between gap-4 text-left text-action"
+            className={rowClasses.toggle}
           >
-            <span className="underline-offset-4 group-hover:underline">
-              {title}
-            </span>
-            <ChevronDown
-              aria-hidden="true"
-              className={`mt-1 h-5 w-5 shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
-              strokeWidth={2.5}
-            />
+            <span>{title}</span>
+            <ChevronDown aria-hidden="true" />
           </button>
         ) : (
           title
@@ -68,14 +60,10 @@ export function RoadmapListItem({
       ) : null}
 
       {expandable ? (
-        <div
-          id={panelId}
-          hidden={!open}
-          className="mt-3 space-y-3 text-foreground"
-        >
+        <div id={panelId} hidden={!open} className={rowClasses.panel}>
           {item.outcome ? (
             <div>
-              <p className="font-bold">{strings.roadmap.outcome}</p>
+              <p>{strings.roadmap.outcome}</p>
               <RichText
                 value={item.outcome}
                 className={readingClasses.rowDetail}
@@ -84,7 +72,7 @@ export function RoadmapListItem({
           ) : null}
           {item.details ? (
             <div>
-              <p className="font-bold">{strings.roadmap.details}</p>
+              <p>{strings.roadmap.details}</p>
               <DetailList
                 details={item.details}
                 className={readingClasses.rowDetail}
@@ -95,17 +83,14 @@ export function RoadmapListItem({
       ) : null}
 
       {item.phase || item.tags ? (
-        <p className="mt-2 flex flex-wrap gap-1.5 text-meta">
+        <p className={rowClasses.tags}>
           {item.phase ? (
-            <span className="rounded-sm bg-tag-blue px-2 py-0.5 font-bold text-tag-blue-text">
+            <span className={rowClasses.phase}>
               <ContentText value={item.phase} />
             </span>
           ) : null}
           {item.tags?.map((tag) => (
-            <span
-              key={tag.en}
-              className="rounded-sm bg-tag px-2 py-0.5 font-medium text-tag-text"
-            >
+            <span key={tag.en} className={rowClasses.tag}>
               <ContentText value={tag} />
             </span>
           ))}

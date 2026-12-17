@@ -1,7 +1,7 @@
 # STY-205: Build and serve the public site without Tailwind
 
 - **Status**: Proposed — remove public Tailwind after discovery and reading move
-- **Type**: Refactor
+- **Type**: Refactor + Docs
 - **Area**: Infrastructure + Features/UI
 - **Epic**: [EPC-031-design-system-alignment](README.md)
 - **Depends on**: STY-203, STY-204 (hard)
@@ -40,6 +40,15 @@ list, link and control defaults
 **Then** record which files, tooling, exceptions and checks each version needs,
 including any costs shifted to custom CSS rules, for STY-206.
 
+### S4: The public-site README describes the finished styling system (D5)
+
+**Given** the public site no longer uses Tailwind
+**When** a maintainer consults the [public-site README](../../../apps/public-site/README.md)
+**Then** one styling section explains where styles belong, how to reuse shared
+rules and which checks to run, with examples that illustrate those conventions
+**And** it omits duplicate advice, migration steps, obsolete Tailwind references
+and details specific to individual components that do not illustrate a shared rule.
+
 ## Decisions
 
 - **D1** (owner, 2026-12-16, [STY-202 D1–D3](../_archive/EPC-031-design-system-alignment/STY-202-public-site-shell.md#decisions)):
@@ -59,3 +68,6 @@ including any costs shifted to custom CSS rules, for STY-206.
   rules or a growing replacement utility library. Report what remains
   after removal alongside both S3 exercises, including build plugins,
   reset rules, lint configuration and tests the team now owns.
+- **D5** (owner, 2026-12-17, STY-204 review): adds S4. Consolidate the
+  guidance accumulated across the public-site stories here, regardless of
+  whether the editor migration goes ahead.

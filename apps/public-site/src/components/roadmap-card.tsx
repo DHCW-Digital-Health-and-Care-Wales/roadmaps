@@ -7,6 +7,8 @@ import { OrgPills } from "./org-pills"
 import { RichText } from "./rich-text"
 import { ContentText } from "./content-text"
 import readingClasses from "./reading.module.css"
+import cardClasses from "./roadmap-card.module.css"
+import hiddenClasses from "./visually-hidden.module.css"
 
 /**
  * A single roadmap item. Shows the phase, title, description and outcome, then
@@ -32,25 +34,14 @@ export function RoadmapCard({
     item.organisations !== undefined
 
   return (
-    <article
-      data-filter-card=""
-      className="flex flex-col rounded-card border border-border bg-surface p-card text-compact shadow-xs"
-    >
+    <article data-filter-card="" className={cardClasses.card}>
       {item.phase ? (
-        <p className="mb-2.5 flex items-center gap-1.5 text-meta font-semibold text-heading">
-          <Layers
-            aria-hidden="true"
-            className="h-4 w-4 shrink-0"
-            strokeWidth={2.25}
-          />
+        <p className={cardClasses.phase}>
+          <Layers aria-hidden="true" />
           <ContentText value={item.phase} />
         </p>
       ) : null}
-      <Heading
-        data-filter-focus=""
-        tabIndex={-1}
-        className="text-item font-bold text-heading"
-      >
+      <Heading data-filter-focus="" tabIndex={-1} className={cardClasses.title}>
         <ContentText value={item.title} />
       </Heading>
       {item.description.en ? (
@@ -60,10 +51,8 @@ export function RoadmapCard({
         />
       ) : null}
       {item.outcome ? (
-        <div className="mt-4 rounded-card bg-surface-subtle p-3">
-          <p className="text-meta font-semibold text-heading">
-            {strings.roadmap.outcome}
-          </p>
+        <div className={cardClasses.outcome}>
+          <p className={cardClasses.outcomeLabel}>{strings.roadmap.outcome}</p>
           <RichText
             value={item.outcome}
             className={readingClasses.cardOutcome}
@@ -72,23 +61,21 @@ export function RoadmapCard({
       ) : null}
 
       {hasFooter ? (
-        <div className="mt-auto space-y-3 pt-4">
+        <div className={cardClasses.footer}>
           {item.details ? (
-            // mb-0 overrides the margin space-y adds, so the 44px row sits
-            // evenly against the rule below it.
-            <details className="group mb-0 border-t border-border">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-meta font-semibold text-action underline-offset-4 hover:underline [&::-webkit-details-marker]:hidden">
+            <details>
+              <summary>
                 <span>
                   {strings.roadmap.detailsFor({
                     title: <ContentText value={item.title} />,
-                    hidden: (text) => <span className="sr-only">{text}</span>,
+                    hidden: (text) => (
+                      <span className={hiddenClasses.visuallyHidden}>
+                        {text}
+                      </span>
+                    ),
                   })}
                 </span>
-                <ChevronRight
-                  aria-hidden="true"
-                  className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90"
-                  strokeWidth={2.5}
-                />
+                <ChevronRight aria-hidden="true" />
               </summary>
               <DetailList
                 details={item.details}
@@ -98,27 +85,24 @@ export function RoadmapCard({
           ) : null}
 
           {tags.length ? (
-            <p className="flex gap-1.5 border-t border-border pt-3 text-meta text-secondary">
-              <Tag
-                aria-hidden="true"
-                className="mt-[3px] h-3.5 w-3.5 shrink-0 text-secondary"
-                strokeWidth={2.25}
-              />
+            <p className={cardClasses.tags}>
+              <Tag aria-hidden="true" />
               <span>
-                <span className="sr-only">{strings.roadmap.tags} </span>
+                <span className={hiddenClasses.visuallyHidden}>
+                  {strings.roadmap.tags}{" "}
+                </span>
                 {tags.map((tag, i) => (
                   // Each dot ends the topic before it, so a wrapped line never
                   // starts with one; screen readers hear a comma instead.
                   <span key={tag.en}>
-                    <span className="inline-block max-w-full">
+                    <span className={cardClasses.tag}>
                       <ContentText value={tag} />
                       {i < tags.length - 1 ? (
                         <>
-                          <span className="sr-only">,</span>
-                          <span
-                            aria-hidden="true"
-                            className="ml-1 text-secondary"
-                          >
+                          <span className={hiddenClasses.visuallyHidden}>
+                            ,
+                          </span>
+                          <span aria-hidden="true" className={cardClasses.dot}>
                             •
                           </span>
                         </>

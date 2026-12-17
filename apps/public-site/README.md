@@ -161,10 +161,10 @@ and phase or list sections: their extra scroll margin follows the header
 offset and disappears when the header scrolls away.
 
 In [`links.module.css`](src/components/links.module.css), `.link` loses its
-underline on hover and `.action` thickens it. Use `.action` on a button or
-on the text inside a disclosure summary. The button takes the action colour
-directly; the text inherits it from the summary so the text and icons change
-colour together on keyboard focus.
+underline on hover and `.action` thickens it. On an `a` or `button`,
+`.action` takes the action colour directly. On text inside a disclosure
+summary it inherits the colour so text and icons change together on
+keyboard focus.
 
 Import `*.module.css` as a name ending in `Classes` (for example `filterClasses`),
 so the existing class-list lint rule still rejects unchecked lookups. Put rules
@@ -175,8 +175,8 @@ Don't rely on Tailwind's reset or use `@apply` in modules.
 
 Define viewport thresholds once in [`breakpoints.css`](src/breakpoints.css).
 Use `@media (--tablet)` or its inverse `@media (--narrow)` for the same
-boundary. Vite expands the names in each module at build time. The remaining
-Tailwind variants in `index.css` use those same names.
+boundary. Vite expands the names in each module at build time. The `sm`
+variant in `index.css` uses `--tablet` for the responsive roles.
 
 Use `font: var(--type-meta)` (or the appropriate `--type-*` role) to keep
 size, line height and family together. The shorthand resets weight, so put

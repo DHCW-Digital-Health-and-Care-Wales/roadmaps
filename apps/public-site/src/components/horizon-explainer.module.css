@@ -1,0 +1,46 @@
+@layer components {
+  .note {
+    color: var(--color-secondary);
+  }
+
+  .list {
+    margin: var(--spacing-group) 0 0;
+    border-block: 1px solid var(--color-border);
+
+    > div {
+      padding-block: var(--spacing-detail);
+
+      &:not(:last-child) {
+        border-bottom: 1px solid var(--color-border);
+      }
+    }
+
+    dt {
+      font: var(--type-item);
+      font-weight: var(--font-weight-bold);
+    }
+  }
+
+  .strip {
+    margin: 1rem 0 0;
+    display: grid;
+    gap: var(--spacing-detail) 2rem;
+
+    dt {
+      font-weight: var(--font-weight-bold);
+    }
+
+    dd {
+      color: var(--color-secondary);
+    }
+
+    @media (--medium) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  .list dd,
+  .strip dd {
+    margin: 0.25rem 0 0;
+  }
+}

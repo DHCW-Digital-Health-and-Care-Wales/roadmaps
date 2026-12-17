@@ -1,5 +1,6 @@
 @layer components {
   .link,
+  a.action,
   button.action {
     color: var(--color-action);
   }

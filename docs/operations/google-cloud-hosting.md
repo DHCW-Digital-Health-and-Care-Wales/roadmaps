@@ -3,8 +3,9 @@
 How the API and the editor's Google Cloud projects, `dev`, `pre-prod` and `prod` (EPC-023,
 ADR-021), are set up by hand before Terraform manages them, and what has been changed in
 them by hand. `STY-125` wrote the steps for `dev` and the Terraform under
-[`infra/`](../../infra/README.md) they run; `STY-126` ran them live in `dev`. `STY-120`
-and `STY-121` complete it for `pre-prod` and `prod`. Where it says what a story builds,
+[`infra/`](../../infra/README.md) they run; `STY-126` ran them live in `dev`. `STY-240`
+adds delegated DNS before `STY-120` and `STY-121` complete `pre-prod` and `prod`.
+Where it says what a story builds,
 that control does not exist until the story is delivered. The Sheets OAuth client the
 editor uses today is a separate project, set up in [Google Cloud setup and
 troubleshooting](google-cloud-setup.md).
@@ -75,6 +76,10 @@ too.
 | `$SERVICE`        | A Cloud Run service's name, in `dev` `roadmaps` (the editor) or `roadmaps-public` (the public read) |
 | `$SERVICE_URL`    | The service's URL, `https://…` with no trailing slash                                               |
 | `$SA`             | A service account's email address                                                                   |
+| `$ZONE`           | The managed zone name (`roadmaps`) within the current project                                       |
+| `$APEX`           | The current zone's fully qualified `dns_name`                                                       |
+| `$CHILD_APEX`     | The verified `pre-prod` apex for the referral check on `prod`                                       |
+| `$NS`             | One of the current zone's four assigned nameservers                                                 |
 
 ## What DHCW's platform team provides
 
@@ -170,6 +175,8 @@ with this initial empty-zone apply. It covers neither bootstrap nor a later re-a
    [Bootstrap a project](#bootstrap-a-project). Check the bucket's project number,
    location, uniform bucket-level access, public access prevention and versioning with
    `gcloud storage buckets describe "gs://$PROJECT_ID-bootstrap-state"` before use.
+   Log creation for each environment under [Changes made by hand](#changes-made-by-hand)
+   without identifiers; strike the entry once bootstrap imports the bucket.
    The `dns` state prefix is separate from `bootstrap`; never migrate state between
    projects or import the bucket into `dns`.
 3. **Review and apply one saved plan.** Prepare the private `dns.tfvars.json` in the
@@ -233,9 +240,16 @@ with this initial empty-zone apply. It covers neither bootstrap nor a later re-a
 Save full JSON privately for each project before step 2 and again after removing
 temporary roles. Repeat the final comparison for **both** projects after `prod`.
 Include every member and condition, not just the operator. Run the keys command for
-**every** service account returned, including disabled ones. Use `$ZONE` for the
-managed zone name (`roadmaps`). Record a confirmed absent bucket or zone as absent,
-not as an empty policy; a failed or denied read is not proof of absence.
+**every** service account returned, including disabled ones. Read resource policies
+only for existing resources. Record confirmed absence, not an empty policy.
+
+First check `gcloud services list --enabled --project="$PROJECT_ID"`. If Cloud DNS
+is disabled, record that fact and have the platform team confirm from project
+history that no zone exists before skipping the baseline zone read. Decline prompts
+to enable services: the reviewed plan enables Cloud DNS. A disabled API or failed
+read alone never proves absence. Stop if the team cannot establish a complete
+baseline, including the account and key inventory. After apply, require successful
+reads of both the bucket and zone policies.
 
 ```sh
 gcloud projects get-iam-policy "$PROJECT_ID" --format=json
@@ -253,8 +267,8 @@ comparison and clean-up evidence privately.
 
 ### Check the assigned nameservers
 
-For each zone, query **each** of its four servers (`$NS`) directly, using its
-`$APEX` from `dns_name`. Require `NOERROR`, the authoritative `aa` flag, the zone's
+For each zone, query **each** of its four servers directly. Require `NOERROR`,
+the authoritative `aa` flag, the zone's
 `SOA`, exactly its assigned `NS` set and only `0 issue "pki.goog"`,
 `0 issue "letsencrypt.org"` and `0 issuewild ";"` for `CAA`.
 

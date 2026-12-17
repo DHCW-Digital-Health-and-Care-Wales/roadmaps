@@ -1,11 +1,11 @@
 # ADR-020: The editor and the API share one origin, behind edge rate limits and strict response headers; the public read has its own host
 
 - Status: Accepted (owner, 2026-11-21, identity and authorisation grilling)
-- Date: 2026-11-21 (last amended 2026-12-10, STY-110)
+- Date: 2026-11-21 (last amended 2026-12-17, STY-120)
 
 ## Binding rules
 
-_Synced through: STY-110 amendments; sections below are authoritative on conflict._
+_Synced through: STY-120 amendments; sections below are authoritative on conflict._
 
 - **One editor/API origin, separate public host**: Editor and API share one origin, one
   image, and no editor CORS (local Vite `/api` proxy; one `run.app` service pre-domain;
@@ -29,8 +29,8 @@ _Synced through: STY-110 amendments; sections below are authoritative on conflic
   `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`,
   `Cross-Origin-Resource-Policy: same-origin`. Responses send
   `Strict-Transport-Security: max-age=31536000` when `Settings.sends_hsts` holds (except
-  plain-HTTP loopback), without `includeSubDomains`/`preload` until `STY-120`. No `/docs`
-  or live OpenAPI in production (_Decision_, _STY-118_).
+  plain-HTTP loopback), without `includeSubDomains`/`preload` (`STY-120` D4). No `/docs`
+  or live OpenAPI in production (_Decision_, _STY-118_, _STY-120_).
 - **Endpoint-identity header tiers**: `RequestContext` selects non-API tiers by
   `scope["endpoint"]` identity (never path prefixes or `scope["route"]`); other statuses
   (`404`/`405`/`206`) and `APIRoute`s use strict API headers:
@@ -286,6 +286,18 @@ a per-admin invitation creation rate cap remains deferred until invitations are 
   invitations per tenant under the `'access'` scope lock, refusing further creates with
   `409 invitation.pending_limit_reached`, while permitting a 1-for-1 `reissue` of an
   already-valid pending invitation at 100.
+
+### STY-120 amendments
+
+From the owner's `STY-120` grilling (2026-12-17, Q2; `STY-120` D4, `STY-240` D2). Where
+this retires _STY-118 amendments_'s pending DNS-boundary condition for HSTS, it holds; the
+rest stands.
+
+- **HSTS stays `max-age=31536000` without `includeSubDomains` or `preload`**: the editor
+  and public-read hosts live as separate subdomains under a delegated subdomain of a
+  shared parent registrable domain (`STY-240`), so HSTS `preload` cannot apply and every
+  HTTPS response keeps `Strict-Transport-Security: max-age=31536000` permanently (already
+  emitted by `apps/api/src/roadmaps_api/middleware.py`).
 
 ## Consequences
 

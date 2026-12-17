@@ -3,12 +3,13 @@
 - **Status**: Active — Cloud Build + Cloud Deploy + Terraform chosen over GitHub Actions
   WIF after GCP organisation-policy audit (owner, 2026-12-01; ADR-021); `STY-123`,
   `STY-118`, `STY-124`, `STY-125`, `STY-126`, `STY-162`, `STY-163` and `STY-159` are Done
-  (`STY-124`–`STY-126` superseding `STY-119`), `CHO-069` is `Proposed`, `CHO-115` is
-  `Needs grilling`, and story-level decisions for placeholder stories `STY-120`–`STY-122`
-  stay open below
-- **Progress**: 9 of 14 terminal (`STY-123`, `STY-118`, `STY-124`, `STY-125`, `STY-126`,
+  (`STY-124`–`STY-126` superseding `STY-119`), `STY-240` and `CHO-069` are `Proposed`,
+  `CHO-115` is `Needs grilling`, and remaining story-level decisions for placeholder
+  stories `STY-120`–`STY-122` stay open below
+- **Progress**: 9 of 15 terminal (`STY-123`, `STY-118`, `STY-124`, `STY-125`, `STY-126`,
   `STY-162`, `STY-163`, `STY-159` Done; `STY-119` Superseded by `STY-124`–`STY-126`;
-  `CHO-069` Proposed; `CHO-115` Needs grilling; `STY-120`–`STY-122` Placeholder). Owner-recorded DHCW cyber
+  `STY-240` Proposed, next selectable; `CHO-069` Proposed; `CHO-115` Needs grilling;
+  `STY-120`–`STY-122` Placeholder). Owner-recorded DHCW cyber
   security Phase 1 sign-off in [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md)
   §7 gates any hosted API deployment or Google Workspace client, except isolated
   fake-data `dev` (ADR-018 _EPC-023 amendments_), and Phase 2 sign-off gates any hosted
@@ -40,9 +41,10 @@ address for the editor.
 
 ## Owner decisions waiting
 
-- [STY-120](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md) — The
-  editor's custom domain, who owns its DNS, and DHCW's pattern for public/unauthenticated
-  Cloud Run backends under `constraints/iam.allowedPolicyMemberDomains`
+- [STY-120](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md) — DHCW's
+  pattern for public/unauthenticated Cloud Run backends under
+  `constraints/iam.allowedPolicyMemberDomains` (custom-domain delegation topology settled
+  in [STY-240](STY-240-delegated-cloud-dns-zones-for-prod-and-pre-prod.md))
 - [STY-120](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md) — Whether
   Cloud Armor includes preconfigured WAF rules or Adaptive Protection beside per-address
   rate limits
@@ -351,20 +353,24 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
      ADR-019's `verify_app_routes` invariant; runtime provider discovery via
      `GET /api/v1/auth/providers` (`STY-123`); four-tier endpoint-identity headers and caching (strict
      document CSP, report-only Trusted Types tracked to enforcement by `CHO-069`,
-     `frame-ancestors 'none'`, HSTS without `includeSubDomains`/`preload` until `STY-120`,
+     `frame-ancestors 'none'`, HSTS kept at `max-age=31536000` without
+     `includeSubDomains`/`preload` (`STY-120` D4, `ADR-020`),
      COOP, Referrer-Policy, Permissions-Policy); pinned `uvicorn` (`h11`, `ws="none"`,
      `workers=1`) relying on GFE/LB for malformed HTTP `400` with explicit `httpHeaders`
      `Host` on Cloud Run probes (`STY-090` S5) and allow-listed JSON logging (`STY-090` S7).
 
 ### The edge (`STY-120`)
 
-- **First proven on `pre-prod`** (ADR-021, `STY-120` D1): `STY-120` creates the `pre-prod`
-  project, holding no real data, and its edge; `STY-121` adds `prod`, promotion and
-  sign-in. `dev` keeps no load balancer.
+- **First proven on `pre-prod`** (ADR-021, `STY-120` D1): `STY-120` provisions the
+  `pre-prod` environment stack, holding no real data, and its edge; `STY-121` adds `prod`,
+  promotion and sign-in. `dev` keeps no load balancer.
 
-- **The editor's custom domain**, with a Google-managed certificate, TLS 1.2 or later under
-  a modern SSL policy, HTTP redirected to HTTPS, and HSTS; preload only if the domain is a
-  registrable one of the editor's own. DNS ownership named, with CAA records and DNSSEC.
+- **The editor's custom domain**, with a Google-managed certificate (Certificate Manager
+  DNS-01), TLS 1.2 or later under a modern SSL policy, HTTP redirected to HTTPS, and HSTS
+  (`max-age=31536000`, omitting `includeSubDomains` and `preload` on the shared parent
+  registrable domain; `STY-120` D4, `ADR-020`). Delegated Cloud DNS zones with explicit
+  CAA records (`STY-240` D1, D2); DNSSEC signing deferred until a parent `DS` chain of
+  trust is available (`STY-240` D4, owner-accepted).
 - **The services and the load balancer** ADR-020 describes: one Cloud Run service per
   environment for the editor and the API, and a public-only service for the public read
   until the load balancer exists; then the load balancer fronts them, names its hosts with
@@ -504,8 +510,9 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
 | STY-162 | [Bootstrap GCS-pinned `policy-check`, multi-level IAP guard and audit alert](../_archive/EPC-023-hosting-and-infrastructure-security/STY-162-bootstrap-gcs-policy-check-multi-level-iap-guard-and-audit-alert.md)         | Infrastructure + CI/CD + Docs            | `STY-125`, `STY-126`                                  | ✅           |
 | STY-163 | [Public-mode `dev-seed` sidecar, cookie-stripping `dev_ingress` and Docker stack proof](../_archive/EPC-023-hosting-and-infrastructure-security/STY-163-public-mode-dev-tools-seed-sidecar-and-docker-stack-proof.md)     | API + CI/CD                              | `STY-124`, `STY-161`                                  | ✅           |
 | STY-159 | [Scale-to-zero `dev` public-read service (`roadmaps-public`)](../_archive/EPC-023-hosting-and-infrastructure-security/STY-159-dev-scale-to-zero-public-read-service-and-public-site-hosting.md)                           | Infrastructure + CI/CD + Docs            | `STY-125`, `STY-126`, `STY-161`, `STY-162`, `STY-163` | ✅           |
-| STY-120 | [Custom domain, HTTPS load balancer, Cloud Armor rate limits and public-read CDN](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md)                                                                      | Infrastructure                           | `STY-125`, `STY-126`                                  |              |
-| STY-121 | [Pre-prod and prod environments with Cloud Deploy promotion and Google Workspace OIDC](STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md)                                                            | Infrastructure + CI/CD                   | `STY-125`, `STY-126`, `STY-120`                       |              |
+| STY-240 | [Delegated Cloud DNS zones and CAA records for `prod` and `pre-prod`](STY-240-delegated-cloud-dns-zones-for-prod-and-pre-prod.md)                                                                                         | Infrastructure + CI/CD + Docs            | `STY-125`                                             |              |
+| STY-120 | [Custom domain, HTTPS load balancer, Cloud Armor rate limits and public-read CDN](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md)                                                                      | Infrastructure                           | `STY-125`, `STY-126`, `STY-240`                       |              |
+| STY-121 | [Pre-prod and prod environments with Cloud Deploy promotion and Google Workspace OIDC](STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md)                                                            | Infrastructure + CI/CD                   | `STY-125`, `STY-126`, `STY-240`, `STY-120`            |              |
 | STY-122 | [Platform operator Cloud Run Jobs, scheduled purge jobs, audit log export and security alerting](STY-122-platform-operator-jobs-scheduled-purges-audit-export-and-alerting.md)                                            | Infrastructure + API                     | `STY-104`, `STY-125`, `STY-126`, `STY-121`            |              |
 | CHO-069 | [Enforce Trusted Types on the editor document once signed-in trials run clean](../chores/CHO-069-enforce-trusted-types-after-pre-prod-trial.md)                                                                           | API + E2E                                | `STY-118`, `STY-126`, `STY-122`, `CHO-070`            |              |
 | CHO-115 | [`policy-check` allow-lists all non-service-account project IAM bindings in `pre-prod` and `prod`](../chores/CHO-115-policy-check-allow-lists-all-human-project-iam-bindings.md)                                          | Infrastructure + Docs                    | `STY-121`                                             |              |
@@ -523,7 +530,10 @@ flowchart LR
   S124 --> S163["STY-163: Public dev-seed, dev_ingress & Docker proof"]
   S162 --> S159["STY-159: dev public-read service (roadmaps-public)"]
   S163 --> S159
+  S125 --> S240["STY-240: Delegated Cloud DNS zones (prod & pre-prod)"]
   S126 --> S120["STY-120: Custom domain, LB, Cloud Armor & CDN"]
+  S240 --> S120
+  S240 --> S121
   S126 --> S121["STY-121: pre-prod & prod, Cloud Deploy & Google OIDC"]
   S120 --> S121
   S121 --> S122["STY-122: Operator jobs, purges, audit export & alerting"]
@@ -564,7 +574,12 @@ flowchart LR
     `["roadmaps", "roadmaps-public"]` and updates `deploy-dev` for both services (no static
     public site in `dev`; CI proves the API-built site in `STY-158`); holds fake data only, so
     it does not wait on `STY-120` or Phase 1 cyber sign-off.
-- **`STY-120` creates `pre-prod`**, holding no real data, with the first hosted Cloud SQL,
+- **`STY-240` ahead of `STY-120`**: provisions the delegated `prod` root Cloud DNS zone,
+  its apex `CAA` records, and the child `NS` delegation to `pre-prod`'s Cloud DNS zone in a
+  standalone `infra/dns/` stack (running zero API code) so `prod`'s four Google-assigned
+  nameservers can be handed to DHCW's DNS team immediately while the rest of `STY-120` is
+  grilled and built.
+- **`STY-120` provisions `pre-prod`'s stack**, holding no real data, with the first hosted Cloud SQL,
   private network and migration job, and proves the edge there.
 - **`STY-120`, `STY-121` and `STY-122` before any real data**: real data and DHCW Google
   Workspace sign-in in any environment require the custom domain, HTTPS Load Balancer and
@@ -591,8 +606,8 @@ flowchart LR
   reusing [CHO-070](../_archive/chores/CHO-070-run-full-stack-e2e-against-the-production-image.md)'s
   containerised `ROADMAPS_ENV=test` full-stack harness (`CHO-069` D2).
 - Can run alongside [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)–[EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md);
-  DNS ownership, the DHCW `allowedPolicyMemberDomains` edge pattern, the Entra registration
-  request and Phase 1 cyber review of `STY-102` can start in parallel because approvals
+  the external `NS` delegation request (`STY-240`), the DHCW `allowedPolicyMemberDomains`
+  edge pattern and the Entra registration request can run in parallel because approvals
   carry their own lead time.
 
 ## Out of scope

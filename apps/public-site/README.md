@@ -156,7 +156,13 @@ That file sets document defaults in `@layer base`. Its unlayered focus and
 reduced-motion rules take precedence over both systems.
 Don't rely on Tailwind's reset or use `@apply` in modules.
 
-`pnpm site:lint` checks utilities with ESLint and modules with Stylelint.
+Define viewport thresholds once in [`breakpoints.css`](src/breakpoints.css).
+Use `@media (--tablet)` or its inverse `@media (--narrow)` for the same
+boundary. Vite expands the names in each module at build time. The remaining
+Tailwind variants in `index.css` use those same names.
+
+`pnpm site:lint` checks utilities with ESLint and CSS with Stylelint. It rejects
+raw width and height queries, unknown breakpoint names and local definitions.
 `pnpm design-tokens:check` checks the resolved roles and `pnpm site:test`
 checks contrast and both sets of lint fixtures.
 

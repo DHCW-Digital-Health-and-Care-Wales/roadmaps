@@ -14,7 +14,7 @@
   .phase {
     padding-top: 5.5rem;
 
-    @media (width >= 40rem) {
+    @media (--tablet) {
       padding-top: 6.5rem;
     }
 
@@ -104,7 +104,7 @@
       }
     }
 
-    @media (max-height: 30em) {
+    @media (--short) {
       bottom: 0.5rem;
       right: 0.5rem;
       padding: 0.5rem;

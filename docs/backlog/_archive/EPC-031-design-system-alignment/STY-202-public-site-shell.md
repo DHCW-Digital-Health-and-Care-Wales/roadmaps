@@ -84,6 +84,9 @@ the landing page and an individual roadmap.
   captures S1's baseline, runs both D4/D6 exercises and proves D5/D7 on
   fixtures. Cite that evidence and confirm its inputs and token parity here.
   S3 and D8 start with the frame. Move the family label once for both branches.
+- **D11** (owner, 2026-12-17, PR review): keep responsive thresholds named
+  and editable in one place. Use CSS Custom Media expanded at build time and
+  enforce named viewport queries with Stylelint.
 
 ## Delivery
 
@@ -108,8 +111,11 @@ STY-205 repeats [both disposable edits](STY-230-public-baseline-and-checks.md#s2
 against the completed migration, not this intermediate build. Change the
 disclosure panel's padding in `org-filter-disclosure.module.css` and balance
 the product card heading separately. Neither edit ships. For STY-206 count
-three checked elevation roles and two built-in Stylelint layer rules, no
-new plugin, parser or class-list exemption.
+three checked elevation roles, the built-in Stylelint layer and breakpoint
+checks and two build-only PostCSS plugins (`@csstools/postcss-global-data`
+and `postcss-custom-media`). No custom parser or class-list exemption.
+Keep `breakpoints.css` and its PostCSS processing when removing Tailwind's
+variant mappings from `index.css`.
 
 ### Scenario evidence
 
@@ -126,14 +132,14 @@ new plugin, parser or class-list exemption.
 
   | Path           | CSS    | Script        | Total           |
   | -------------- | ------ | ------------- | --------------- |
-  | `en/`          | 11,404 | 98,462–98,463 | 180,569–180,570 |
-  | `cy/producta/` | 11,404 | 98,462        | 182,653         |
+  | `en/`          | 11,401 | 98,461–98,462 | 180,564–180,565 |
+  | `cy/producta/` | 11,401 | 98,461–98,470 | 182,648–182,657 |
   | Limit          | 30,000 | 100,000       | 250,000         |
 
-  CSS grew 1,165 bytes: modules and native defaults coexist with Preflight
+  CSS grew 1,162 bytes: modules and native defaults coexist with Preflight
   and utilities still used elsewhere. Shorter class lists in HTML and the
-  bundle offset part of that cost. Local script fell 161 bytes to 92,471
-  plus 5,991–5,992 for analytics. Totals rose 752 and 779 bytes respectively.
+  bundle offset part of that cost. Local script fell 162 bytes to 92,470
+  plus 5,991–6,000 for analytics. Totals rose 747 and 774–783 bytes respectively.
 
 - **S2 ✓** All 21 screenshot pairs matched byte for byte. Compared direct
   English and Welsh loads of landing, product, accessibility, privacy and
@@ -156,3 +162,10 @@ new plugin, parser or class-list exemption.
   and open disclosure matched across 60
   loads (five pages, two languages, three sizes, script on/off; the
   disclosure appears only with script on landing and product).
+  The D11 fixtures first passed raw queries through both global and module
+  CSS. Stylelint now rejects them, unknown names and local definitions.
+  Moving all six thresholds by one unit in `breakpoints.css` alone moved
+  every compiled viewport query, including the inverse and utility rules.
+  After restoring the values, the filtered English product and Welsh
+  landing page matched the previous layout at widths 351/352, 639/640,
+  1023/1024 and 1279/1280px and heights 480/481px.

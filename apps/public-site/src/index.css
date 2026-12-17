@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @import "@roadmaps/design-tokens/tokens.css";
+/* Tailwind optimises its variants before Vite runs PostCSS on each module. */
+@import "./breakpoints.css";
 
 /* Tailwind builds utilities from every word it finds in the app's files. Markdown
    is documentation, and a pull request that changes only Markdown skips the
@@ -94,10 +96,12 @@
   --container-content: 80rem;
 }
 
-/* Short viewports, such as 400% zoom or a phone held sideways, where fixed
-   elements would cover much of the screen. In em, so it also responds to a
-   larger browser text size. */
-@custom-variant short (@media (max-height: 30em));
+/* Keep the remaining utilities on the same breakpoints as the modules. */
+@custom-variant sm (@media (--tablet));
+@custom-variant md (@media (--medium));
+@custom-variant lg (@media (--desktop));
+@custom-variant xl (@media (--wide));
+@custom-variant short (@media (--short));
 
 @utility page-intro {
   @apply px-page pt-rhythm pb-section;
@@ -250,7 +254,7 @@
       --spacing-section: var(--dhcw-nhsw-section-gap-tablet);
     }
   }
-  @media (width < 40rem) {
+  @media (--narrow) {
     html:has([data-filter-strip]) {
       scroll-padding-top: calc(7rem + var(--filter-strip-height));
     }
@@ -260,7 +264,7 @@
   }
 
   /* On short screens the header scrolls away. */
-  @media (max-height: 30em) {
+  @media (--short) {
     html,
     html:has([data-filter-strip]) {
       scroll-padding-top: 1rem;

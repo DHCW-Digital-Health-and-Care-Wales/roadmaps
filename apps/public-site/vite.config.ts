@@ -2,6 +2,8 @@
 import { existsSync, readFileSync, statSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { defineConfig, type Plugin, type UserConfig } from "vite"
+import globalData from "@csstools/postcss-global-data"
+import customMedia from "postcss-custom-media"
 import react from "@vitejs/plugin-react"
 import tailwindcss from "@tailwindcss/vite"
 import { validateSnapshot } from "./scripts/roadmap-schema.ts"
@@ -107,6 +109,16 @@ function pagesNotFound(): Plugin {
 // deep link, because ./assets/... then resolves one directory too high.
 export default defineConfig(({ command, mode }) => ({
   base: "/product-roadmaps/",
+  css: {
+    postcss: {
+      plugins: [
+        globalData({
+          files: [resolve(import.meta.dirname, "src/breakpoints.css")],
+        }),
+        customMedia(),
+      ],
+    },
+  },
   // A worktree's own ports (scripts/worktree/dev-ports.ts), read only to start
   // the dev server or `vite preview`, so a build or a test run needs no ports;
   // strict, so a port in use fails rather than moving where the E2E suite and

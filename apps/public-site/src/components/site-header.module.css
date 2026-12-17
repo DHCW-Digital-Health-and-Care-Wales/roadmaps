@@ -9,7 +9,7 @@
     line-height: var(--text-compact--line-height);
     box-shadow: var(--shadow-md);
 
-    @media (max-height: 30em) {
+    @media (--short) {
       position: absolute;
     }
   }
@@ -24,7 +24,7 @@
     margin-inline: auto;
     padding: 0.75rem var(--spacing-page);
 
-    @media (width >= 40rem) {
+    @media (--tablet) {
       height: 5.5rem;
       gap: 1rem;
     }
@@ -40,7 +40,7 @@
       max-height: 3rem;
       object-fit: contain;
 
-      @media (width >= 40rem) {
+      @media (--tablet) {
         width: 11.5rem;
         max-height: 4rem;
       }
@@ -53,7 +53,7 @@
     align-items: center;
     gap: 0.375rem;
 
-    @media (width >= 40rem) {
+    @media (--tablet) {
       gap: 0.75rem;
     }
   }
@@ -82,7 +82,7 @@
   }
 
   .sections {
-    @media (width < 64rem) {
+    @media not (--desktop) {
       display: none;
     }
 
@@ -124,7 +124,7 @@
     }
   }
 
-  @media (width >= 64rem) {
+  @media (--desktop) {
     .menuButton,
     .menu {
       display: none;
@@ -156,11 +156,11 @@
         background-color: var(--color-surface);
       }
 
-      @media (width < 22rem) {
+      @media (--very-narrow) {
         padding-inline: 0.25rem;
       }
 
-      @media (width >= 40rem) {
+      @media (--tablet) {
         padding-inline: 0.75rem;
       }
     }

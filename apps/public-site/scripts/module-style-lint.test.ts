@@ -1,12 +1,15 @@
 import stylelint from "stylelint"
 import { expect, it } from "vitest"
-import moduleStyleRules from "./module-style-lint.ts"
+import siteStyles from "./module-style-lint.ts"
 
-async function lint(code: string) {
+async function lint(
+  code: string,
+  codeFilename = "src/product-card.module.css",
+) {
   const { results } = await stylelint.lint({
     code,
-    codeFilename: "product-card.module.css",
-    config: moduleStyleRules,
+    codeFilename,
+    config: siteStyles,
   })
   return results.flatMap((result) => result.warnings.map(({ rule }) => rule))
 }
@@ -16,6 +19,28 @@ it("keeps even a specific hover below the shared focus rules", async () => {
   expect(await lint(hover)).toContain("rule-nesting-at-rule-required-list")
   expect(await lint(`@layer components { ${hover} }`)).toEqual([])
 })
+
+it.each(["src/product-card.module.css", "src/index.css"])(
+  "requires shared viewport queries in %s",
+  async (file) => {
+    const media = (query: string) =>
+      lint(
+        `@layer components { @media ${query} { .card { display: grid } } }`,
+        file,
+      )
+    expect(await media("(width < 40rem)")).toContain(
+      "media-feature-name-disallowed-list",
+    )
+    expect(await media("(max-height: 30em)")).toContain(
+      "media-feature-name-disallowed-list",
+    )
+    expect(await media("(--typo)")).toContain("no-unknown-custom-media")
+    expect(await media("(--narrow) and (hover: hover)")).toEqual([])
+    expect(
+      await lint("@custom-media --local (min-width: 600px);", file),
+    ).toContain("at-rule-disallowed-list")
+  },
+)
 
 it("allows public roles, inherited icon colour and responsive layout", async () => {
   expect(
@@ -29,7 +54,7 @@ it("allows public roles, inherited icon colour and responsive layout", async () 
           padding: var(--spacing-card);
           &:hover { color: var(--color-action); border-color: transparent; }
           & svg { fill: none; stroke: currentColor; }
-          @media (width >= 40rem) { padding: var(--spacing-rhythm); }
+          @media (--tablet) { padding: var(--spacing-rhythm); }
         }
       }
     `),

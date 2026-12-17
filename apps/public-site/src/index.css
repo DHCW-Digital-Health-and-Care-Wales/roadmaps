@@ -83,6 +83,7 @@
   --spacing-card: var(--dhcw-nhsw-space-16);
 
   --radius-card: 0.5rem;
+  --radius-control: 0.25rem;
 
   /* Cards, raised cards/header and floating navigation respectively. */
   --shadow-xs: 0 1px 2px 0 var(--app-held-shadow-light);
@@ -129,6 +130,33 @@
 }
 
 @layer base {
+  :root {
+    /* Keep each size with its leading, including the responsive overrides. */
+    --type-title: var(--text-title) / var(--text-title--line-height)
+      var(--font-sans);
+    --type-reading: var(--text-reading) / var(--text-reading--line-height)
+      var(--font-sans);
+    --type-compact: var(--text-compact) / var(--text-compact--line-height)
+      var(--font-sans);
+    --type-meta: var(--text-meta) / var(--text-meta--line-height)
+      var(--font-sans);
+
+    --motion-duration: 150ms;
+    --motion-easing: cubic-bezier(0.4, 0, 0.2, 1);
+    --z-local-focus: 10;
+    --z-fixed-navigation: 50;
+    --z-skip-link: 100;
+
+    /* Preserve the same scroll offset at both bar heights. The filter
+       strip adds its own clearance only when it's visible. */
+    --header-height: 4.5rem;
+    --header-scroll-gap: 2.5rem;
+    --header-scroll-offset: calc(
+      var(--header-height) + var(--header-scroll-gap)
+    );
+    --filter-strip-height: 2.5rem;
+  }
+
   /* The frame must not depend on Preflight while utility pages still use it. */
   *,
   *::before,
@@ -192,9 +220,7 @@
   body {
     background-color: var(--color-surface-subtle);
     color: var(--color-foreground);
-    font-family: var(--font-sans);
-    font-size: var(--text-reading);
-    line-height: var(--text-reading--line-height);
+    font: var(--type-reading);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overflow-wrap: anywhere;
@@ -205,13 +231,13 @@
     position: absolute;
     top: 1rem;
     left: 1rem;
-    z-index: 100;
+    z-index: var(--z-skip-link);
     translate: 0 -6rem;
     padding: 0.5rem 1rem;
-    border-radius: 0.25rem;
+    border-radius: var(--radius-control);
     color: var(--color-inverse);
     background-color: var(--color-primary);
-    transition: translate 150ms cubic-bezier(0.4, 0, 0.2, 1);
+    transition: translate var(--motion-duration) var(--motion-easing);
 
     &:focus {
       translate: 0;
@@ -231,18 +257,15 @@
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
     scroll-behavior: smooth;
-    scroll-padding-top: 7rem;
+    scroll-padding-top: var(--header-scroll-offset);
     /* Keep the last line and keyboard targets clear of Back to top. */
     scroll-padding-bottom: 5rem;
   }
 
-  /* On narrow screens the organisation filter's strip (FilterStrip) makes the
-     fixed header taller, so the page moves down to match. */
-  :root {
-    --filter-strip-height: 2.5rem;
-  }
   @variant sm {
     :root {
+      --header-height: 5.5rem;
+      --header-scroll-gap: 1.5rem;
       --text-title: var(--dhcw-nhsw-font-size-h1);
       --text-title--line-height: var(--dhcw-nhsw-line-height-h1);
       --text-section: var(--dhcw-nhsw-font-size-h2);
@@ -256,7 +279,9 @@
   }
   @media (--narrow) {
     html:has([data-filter-strip]) {
-      scroll-padding-top: calc(7rem + var(--filter-strip-height));
+      scroll-padding-top: calc(
+        var(--header-scroll-offset) + var(--filter-strip-height)
+      );
     }
     header:has([data-filter-strip]) ~ main {
       padding-top: var(--filter-strip-height);
@@ -292,7 +317,7 @@
     box-shadow: 0 4px 0 var(--color-focus-foreground);
   }
   &[hreflang] {
-    z-index: 10;
+    z-index: var(--z-local-focus);
     /* Put the bar inside the current language's white fill, not on navy. */
     &[aria-current] {
       box-shadow: inset 0 -4px 0 var(--color-focus-foreground);

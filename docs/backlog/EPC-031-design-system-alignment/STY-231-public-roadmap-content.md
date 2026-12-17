@@ -38,3 +38,11 @@ behaviour and fallback text keeps its language marking.
   [STY-204](STY-204-public-roadmap-reading.md#decisions). Reuse STY-202's
   disclosure and family label. Leave the horizon explainer, sections, cards
   and list rows to STY-204, which checks the whole page without utilities.
+- **D2** (owner, 2026-12-17, STY-202 review): apply the shared spacing,
+  layout and link decisions in [STY-203 D3](STY-203-public-roadmap-discovery.md#decisions)
+  in either delivery order. Give the intro and later reading sections one
+  anchor rule coordinated with the header's scroll offset. Preserve the
+  short-screen exception and distinguish target margins from page padding.
+- **D3** (owner, 2026-12-17, STY-202 review): use the shared visually hidden
+  style for filter announcements and organisation labels. In `app.test.tsx`
+  check the status update without locating the region by `sr-only`.

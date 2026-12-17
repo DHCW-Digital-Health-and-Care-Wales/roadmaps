@@ -3,8 +3,8 @@ import frameClasses from "./frame.module.css"
 
 /**
  * GOV.UK-style phase banner at the top of every page: the beta tag with a line
- * about the service. Its top padding clears the SiteHeader (72px, 88px
- * from sm) by 16px, so pages start below it without their own clearance;
+ * about the service. Its top padding follows the responsive header height,
+ * so pages start below it without their own clearance;
  * index.css moves <main> down further while the mobile filter strip shows.
  * `bilingual` shows the line in every language for the generic 404.html.
  */

@@ -3,8 +3,7 @@
     padding: var(--spacing-rhythm) var(--spacing-page) var(--spacing-section);
 
     h1 {
-      font-size: var(--text-title);
-      line-height: var(--text-title--line-height);
+      font: var(--type-title);
       font-weight: var(--font-weight-bold);
       color: var(--color-heading);
     }

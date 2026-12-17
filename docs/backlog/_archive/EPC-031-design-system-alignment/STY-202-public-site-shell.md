@@ -87,6 +87,10 @@ the landing page and an individual roadmap.
 - **D11** (owner, 2026-12-17, PR review): keep responsive thresholds named
   and editable in one place. Use CSS Custom Media expanded at build time and
   enforce named viewport queries with Stylelint.
+- **D12** (owner, 2026-12-17, PR review): share header sizing and clearance,
+  paired typography, control radius, motion timing and stacking levels.
+  Enforce type roles in modules. Record the remaining shared patterns with
+  their owning surfaces and assess their upkeep in STY-205 and STY-206.
 
 ## Delivery
 
@@ -126,20 +130,21 @@ variant mappings from `index.css`.
   with Stylelint added for development. Same pnpm 12.18.0, Vite 8.4.2,
   Tailwind 4.3.5, DHCW 1.8.0 and Chromium 159. The eight downloaded
   captures matched the fresh baseline byte for byte. `pnpm design-tokens:check`
-  confirmed existing roles in both sizes; only the three STY-099 elevations
-  were added. All six `pnpm site:lighthouse` runs scored 100 in each gated
-  category. Transfers in bytes (Lighthouse 13.6.0):
+  confirmed existing roles at both sizes, the three STY-099 elevations
+  and D12's frame roles. All six `pnpm site:lighthouse` runs scored 100 in
+  each gated category. Transfers in bytes (Lighthouse 13.6.0):
 
   | Path           | CSS    | Script        | Total           |
   | -------------- | ------ | ------------- | --------------- |
-  | `en/`          | 11,401 | 98,461–98,462 | 180,564–180,565 |
-  | `cy/producta/` | 11,401 | 98,461–98,470 | 182,648–182,657 |
+  | `en/`          | 11,557 | 98,464–98,474 | 180,724–180,734 |
+  | `cy/producta/` | 11,557 | 98,464–98,465 | 182,810–182,811 |
   | Limit          | 30,000 | 100,000       | 250,000         |
 
-  CSS grew 1,162 bytes: modules and native defaults coexist with Preflight
-  and utilities still used elsewhere. Shorter class lists in HTML and the
-  bundle offset part of that cost. Local script fell 162 bytes to 92,470
-  plus 5,991–6,000 for analytics. Totals rose 747 and 774–783 bytes respectively.
+  CSS grew 1,318 bytes: modules and native defaults coexist with Preflight
+  and utilities still used elsewhere. D12 accounts for 156 of those bytes.
+  Shorter class lists in HTML and the bundle offset part of that cost.
+  Local script fell 158 bytes to 92,474 plus 5,990–6,000 for analytics.
+  Peak totals rose 916 and 937 bytes respectively.
 
 - **S2 ✓** All 21 screenshot pairs matched byte for byte. Compared direct
   English and Welsh loads of landing, product, accessibility, privacy and
@@ -169,3 +174,10 @@ variant mappings from `index.css`.
   After restoring the values, the filtered English product and Welsh
   landing page matched the previous layout at widths 351/352, 639/640,
   1023/1024 and 1279/1280px and heights 480/481px.
+  D12's negative fixtures first exposed unchecked typography. Built-in
+  Stylelint rules now reject literal fonts and weights and separate sizes,
+  families or line heights in modules. Increasing only `--header-height`
+  by 8px in the browser kept the banner gap at 16px and moved scroll
+  padding by 8px except on short screens, where it stayed at 16px.
+  Checked with and without a filter at 639/640px, 1280px and 375px wide
+  (480/481px high), also checking control radius, motion and stacking.

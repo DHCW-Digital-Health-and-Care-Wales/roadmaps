@@ -47,6 +47,8 @@ it("allows public roles, inherited icon colour and responsive layout", async () 
     await lint(`
       @layer components {
         .card {
+          font: var(--type-meta);
+          font-weight: var(--font-weight-medium);
           color: var(--color-heading);
           background: var(--color-surface);
           border: 1px solid var(--color-border);
@@ -72,6 +74,16 @@ it.each([
 })
 
 it.each([
+  [
+    ".card { font: 14px/20px sans-serif }",
+    "declaration-property-value-allowed-list",
+  ],
+  [".card { font-weight: 500 }", "declaration-property-value-allowed-list"],
+  [".card { font-size: 14px }", "property-disallowed-list"],
+  [
+    ".card { font: var(--type-meta); line-height: var(--text-title--line-height) }",
+    "property-disallowed-list",
+  ],
   [".card { color: CanvasText }", "value-type-custom-property-required-list"],
   [
     ".card { box-shadow: 0 2px 0 var(--color-border), 0 0 2px CanvasText }",

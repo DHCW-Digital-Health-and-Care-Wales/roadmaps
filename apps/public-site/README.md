@@ -161,6 +161,17 @@ Use `@media (--tablet)` or its inverse `@media (--narrow)` for the same
 boundary. Vite expands the names in each module at build time. The remaining
 Tailwind variants in `index.css` use those same names.
 
+Use `font: var(--type-meta)` (or the appropriate `--type-*` role) to keep
+size, line height and family together. The shorthand resets weight, so put
+`font-weight: var(--font-weight-medium)` or another role **after** it.
+Stylelint rejects separate sizes, line heights and families in modules.
+
+Change the bar's `--header-height` in `index.css`; the phase banner and
+scroll clearance follow it. The filter strip adds its own height on narrow
+screens. Reuse `--radius-control`, `--motion-duration`, `--motion-easing`
+and the `--z-*` levels for matching controls and navigation. Keep one-off
+layout details local.
+
 `pnpm site:lint` checks utilities with ESLint and CSS with Stylelint. It rejects
 raw width and height queries, unknown breakpoint names and local definitions.
 `pnpm design-tokens:check` checks the resolved roles and `pnpm site:test`

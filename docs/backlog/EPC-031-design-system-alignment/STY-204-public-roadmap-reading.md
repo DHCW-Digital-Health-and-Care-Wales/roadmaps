@@ -39,3 +39,10 @@ without Tailwind classes or `@apply`.
 - **D2** (owner, 2026-12-16, EPC-031 sizing): move S2 verbatim, the introduction
   and shared content rendering to [STY-231](STY-231-public-roadmap-content.md).
   Check S1 and S3 across the complete page, including that earlier work.
+- **D3** (owner, 2026-12-17, STY-202 review): reuse STY-231's anchor rule
+  for both views. Keep the roadmap card grid shared across phases and
+  sections, with its later third column than discovery. Preserve the shared
+  card focus ring on list links whichever surface moves last.
+- **D4** (owner, 2026-12-17, STY-202 review): reuse the visually hidden
+  module for card details and tags. Check the summary's accessible name
+  and visible label without selecting `.sr-only` in `roadmap-card.test.tsx`.

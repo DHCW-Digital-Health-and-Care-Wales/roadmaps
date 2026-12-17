@@ -65,3 +65,10 @@ alone does not justify losing a check or taking over Base UI behaviour.
 - **D2** (owner, 2026-12-16, EPC-031 sizing): S1 uses the STY-230 baseline
   confirmed in STY-202. S2's proceed requirement covers STY-232–STY-239
   as well as STY-207–STY-216, including preparation and removal checks.
+- **D3** (owner, 2026-12-17, STY-202 review): use the
+  [STY-205 D4 maintainability assessment](STY-205-remove-public-tailwind.md#decisions)
+  in S1 and S3. Compare ongoing upkeep with keeping the locked Tailwind
+  theme, excluding temporary work needed only while both systems coexist.
+  Name what became simpler specifically because of CSS Modules, not shared
+  tokens. If the evidence shows no net maintenance benefit, recommend
+  deferring or keeping Tailwind in the editor.

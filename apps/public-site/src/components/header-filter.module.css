@@ -2,8 +2,7 @@
   .pill,
   .strip {
     align-items: center;
-    font-size: var(--text-meta);
-    line-height: var(--text-meta--line-height);
+    font: var(--type-meta);
 
     svg {
       width: 1rem;
@@ -71,7 +70,7 @@
 
     .open {
       min-width: 0;
-      border-radius: 0.25rem;
+      border-radius: var(--radius-control);
       padding-block: 0.25rem;
       text-align: left;
       text-decoration: underline;
@@ -90,7 +89,7 @@
       align-items: center;
       gap: 0.25rem;
       padding: 0.25rem 0.5rem;
-      border-radius: 0.25rem;
+      border-radius: var(--radius-control);
       font-weight: var(--font-weight-medium);
     }
   }

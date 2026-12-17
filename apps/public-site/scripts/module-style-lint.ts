@@ -21,9 +21,15 @@ const moduleRules: Config["rules"] = {
     /^(?:brightness|contrast|grayscale|hue-rotate|invert|opacity|saturate|sepia)$/i,
   ],
   "declaration-property-custom-property-allowed-list": { "/.*/": roles },
+  // A single font role supplies the size, line height and family together.
+  "declaration-property-value-allowed-list": {
+    font: [/^var\(--type-[\w-]+\)$/],
+    "font-weight": [/^var\(--font-weight-[\w-]+\)$/],
+  },
   // Contrast assumes unmodified roles and opacity; global focus owns outlines.
   "property-disallowed-list": [
     ...roles,
+    /^(?:font-size|font-family|line-height)$/i,
     /^outline(?:-|$)/i,
     /^(?:opacity|mix-blend-mode|background-blend-mode)$/i,
   ],

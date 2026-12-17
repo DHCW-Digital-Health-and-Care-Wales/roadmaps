@@ -52,3 +52,10 @@ including any costs shifted to custom CSS rules, for STY-206.
 - **D3** (owner, 2026-12-16, EPC-031 sizing): for S2 and S3 use the
   pre-conversion baseline and exercises captured in STY-230 and confirmed
   by STY-202, not the partially converted frame.
+- **D4** (owner, 2026-12-17, STY-202 review): before removal, trace a
+  shared decision from its definition to its uses. Check whether it can
+  change in one place, which patterns are reused, which conventions are
+  enforced and which now depend on manual review. Identify duplicated
+  rules or a growing replacement utility library. Report what remains
+  after removal alongside both S3 exercises, including build plugins,
+  reset rules, lint configuration and tests the team now owns.

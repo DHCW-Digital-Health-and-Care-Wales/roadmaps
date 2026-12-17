@@ -99,6 +99,11 @@ STY-203 and STY-231 own the placement utilities their callers pass to the
 shared disclosure and family label. The landing feedback link and roadmap
 intro's back link stay with those surfaces. No change to published data.
 
+The landing page and roadmap intro still use `page-intro`, and the landing
+page uses `page-body`. As STY-203 and STY-231 move those callers, share the
+band padding from `information.module.css` without its page-specific text
+styles. Remove each utility when its last caller moves.
+
 STY-205 repeats [both disposable edits](STY-230-public-baseline-and-checks.md#s2--two-disposable-edits)
 against the completed migration, not this intermediate build. Change the
 disclosure panel's padding in `org-filter-disclosure.module.css` and balance
@@ -119,16 +124,16 @@ new plugin, parser or class-list exemption.
   were added. All six `pnpm site:lighthouse` runs scored 100 in each gated
   category. Transfers in bytes (Lighthouse 13.6.0):
 
-  | Path           | CSS    | Script  | Total   |
-  | -------------- | ------ | ------- | ------- |
-  | `en/`          | 11,405 | 98,434  | 180,533 |
-  | `cy/producta/` | 11,405 | 98,434  | 182,613 |
-  | Limit          | 30,000 | 100,000 | 250,000 |
+  | Path           | CSS    | Script        | Total           |
+  | -------------- | ------ | ------------- | --------------- |
+  | `en/`          | 11,404 | 98,462–98,463 | 180,569–180,570 |
+  | `cy/producta/` | 11,404 | 98,462        | 182,653         |
+  | Limit          | 30,000 | 100,000       | 250,000         |
 
-  CSS grew 1,166 bytes: modules and native defaults coexist with Preflight
+  CSS grew 1,165 bytes: modules and native defaults coexist with Preflight
   and utilities still used elsewhere. Shorter class lists in HTML and the
-  bundle offset part of that cost. Local script fell 189 bytes to 92,443
-  plus 5,991 for analytics. Totals rose 715–716 and 739 bytes respectively.
+  bundle offset part of that cost. Local script fell 161 bytes to 92,471
+  plus 5,991–5,992 for analytics. Totals rose 752 and 779 bytes respectively.
 
 - **S2 ✓** All 21 screenshot pairs matched byte for byte. Compared direct
   English and Welsh loads of landing, product, accessibility, privacy and
@@ -145,8 +150,9 @@ new plugin, parser or class-list exemption.
   outside the layer on the real language link turned keyboard focus blue
   instead of yellow and failed the browser check. Both checks passed
   after removal. Both disclosure alignments retained 16px panel padding.
-  A [build without Preflight](../../EPC-031-design-system-alignment/delivery-notes.md)
-  exposed browser option padding. With that reset explicit, sizes, padding,
-  type and colours of the frame and open disclosure matched across 60
+  A disposable build importing only Tailwind's theme and utilities in
+  their original layers, without Preflight, exposed browser option padding.
+  With that reset explicit, sizes, padding, type and colours of the frame
+  and open disclosure matched across 60
   loads (five pages, two languages, three sizes, script on/off; the
   disclosure appears only with script on landing and product).

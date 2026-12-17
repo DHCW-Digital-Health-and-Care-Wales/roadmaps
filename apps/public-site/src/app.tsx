@@ -71,7 +71,9 @@ export function App() {
 
   return (
     <>
-      <a href="#main-content">{strings.site.skipLink}</a>
+      <a data-skip-link href="#main-content">
+        {strings.site.skipLink}
+      </a>
 
       <span id="top" tabIndex={-1} />
       <SiteHeader

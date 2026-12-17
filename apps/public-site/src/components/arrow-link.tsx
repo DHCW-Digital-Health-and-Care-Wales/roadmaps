@@ -11,19 +11,17 @@ import pageClasses from "./information.module.css"
 export function ArrowLink({
   href,
   clientSide = true,
-  className = "",
   children,
 }: {
   href: string
   clientSide?: boolean
-  className?: string
   children: ReactNode
 }) {
   return (
     <a
       href={href}
       onClick={clientSide ? onNavigate(href) : undefined}
-      className={[pageClasses.arrowLink, className].join(" ")}
+      className={pageClasses.arrowLink}
     >
       {children}
       <ArrowRight aria-hidden="true" />

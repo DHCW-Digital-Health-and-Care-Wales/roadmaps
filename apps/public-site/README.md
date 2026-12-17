@@ -152,7 +152,8 @@ the landing page still supplies its outer margin with a utility.
 Import `*.module.css` as a name ending in `Classes` (for example `filterClasses`),
 so the existing class-list lint rule still rejects unchecked lookups. Put rules
 in `@layer components` and use the public roles in [`index.css`](src/index.css).
-That file owns document defaults, reduced motion and focus above both systems.
+That file sets document defaults in `@layer base`. Its unlayered focus and
+reduced-motion rules take precedence over both systems.
 Don't rely on Tailwind's reset or use `@apply` in modules.
 
 `pnpm site:lint` checks utilities with ESLint and modules with Stylelint.

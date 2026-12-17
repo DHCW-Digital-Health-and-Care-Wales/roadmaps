@@ -109,6 +109,7 @@
       right: 0.5rem;
       padding: 0.5rem;
 
+      /* As in visually-hidden.module.css, but only on short screens. */
       span {
         position: absolute;
         width: 1px;

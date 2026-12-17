@@ -7,6 +7,7 @@ import { onNavigate, pathFor, withOrgFilter } from "../lib/router"
 import { FilterChip, FilterStrip } from "./header-filter"
 import { LanguageToggle } from "./language-toggle"
 import headerClasses from "./site-header.module.css"
+import a11yClasses from "./visually-hidden.module.css"
 
 /**
  * Brand header: navy bar with the DHCW logo (linking to all
@@ -87,7 +88,7 @@ export function SiteHeader({
               aria-controls="mobile-nav"
               className={headerClasses.menuButton}
             >
-              <span className={headerClasses.visuallyHidden}>
+              <span className={a11yClasses.visuallyHidden}>
                 {mobileMenuOpen
                   ? strings.header.closeMenu
                   : strings.header.openMenu}

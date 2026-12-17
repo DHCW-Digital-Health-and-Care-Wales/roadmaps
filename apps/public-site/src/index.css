@@ -196,7 +196,8 @@
     overflow-wrap: anywhere;
   }
 
-  a[href="#main-content"] {
+  /* Keep the skip link off screen until it receives focus. */
+  [data-skip-link] {
     position: absolute;
     top: 1rem;
     left: 1rem;

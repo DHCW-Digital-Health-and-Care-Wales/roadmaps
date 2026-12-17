@@ -11,7 +11,7 @@ import { setOrgFilter } from "../lib/router"
 import { type Organisation, NO_ORG_FILTER } from "../lib/types"
 import { ContentText } from "./content-text"
 import filterClasses from "./header-filter.module.css"
-import headerClasses from "./site-header.module.css"
+import a11yClasses from "./visually-hidden.module.css"
 
 /** Opens the filter panel, scrolling to it. */
 const openFilter = () => {
@@ -49,7 +49,7 @@ export function FilterChip({ org }: { org: Organisation }) {
           className={filterClasses.open}
         >
           <ListFilter aria-hidden="true" />
-          <span className={headerClasses.visuallyHidden}>
+          <span className={a11yClasses.visuallyHidden}>
             {strings.filter.filteredByOrganisation({ organisation: short })}
           </span>
           <span aria-hidden="true">{short}</span>

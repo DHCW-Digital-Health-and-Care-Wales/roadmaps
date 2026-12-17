@@ -2,33 +2,19 @@
   .search {
     padding-bottom: var(--spacing-group);
     border-bottom: 1px solid var(--color-border);
-    font: var(--type-compact);
-
-    & > label {
-      display: block;
-      font-weight: var(--font-weight-medium);
-      color: var(--color-heading);
-    }
-
-    & > p {
-      margin-top: 0.125rem;
-      font: var(--type-meta);
-      color: var(--color-secondary);
-    }
 
     & > details,
     & > [role="status"] {
       margin-top: var(--spacing-field);
     }
 
+    & > [role="status"] {
+      font: var(--type-meta);
+      color: var(--color-secondary);
+    }
+
     & > input {
-      margin-top: 0.25rem;
-      width: 100%;
       max-width: 24rem;
-      padding: 0.5rem 0.75rem;
-      border: 2px solid var(--color-input);
-      border-radius: var(--radius-control);
-      background-color: var(--color-surface);
 
       &::-webkit-search-decoration {
         -webkit-appearance: none;

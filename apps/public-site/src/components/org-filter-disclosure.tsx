@@ -11,6 +11,7 @@ import {
   NO_ORG_FILTER,
   type OrgFilter,
 } from "../lib/types"
+import fieldClasses from "./field.module.css"
 import filterClasses from "./org-filter-disclosure.module.css"
 import linkClasses from "./links.module.css"
 
@@ -76,9 +77,9 @@ export function OrgFilterDisclosure({
         <ChevronDown aria-hidden="true" className={filterClasses.chevron} />
       </summary>
 
-      <div className={filterClasses.panel}>
+      <div className={[fieldClasses.field, filterClasses.panel].join(" ")}>
         <label htmlFor={ORG_SELECT_ID}>{strings.filter.organisation}</label>
-        <p id={`${id}-org-hint`} className={filterClasses.hint}>
+        <p id={`${id}-org-hint`} className={fieldClasses.hint}>
           {strings.filter.organisationHint}
         </p>
         <select
@@ -131,7 +132,7 @@ export function OrgFilterDisclosure({
               <label htmlFor={`${id}-all`}>
                 {strings.filter.includeAllWales}
               </label>
-              <p id={`${id}-all-hint`} className={filterClasses.hint}>
+              <p id={`${id}-all-hint`} className={fieldClasses.hint}>
                 {strings.filter.includeAllWalesHint}
               </p>
             </div>

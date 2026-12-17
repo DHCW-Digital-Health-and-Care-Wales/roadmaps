@@ -8,7 +8,6 @@ const moduleRules: Config["rules"] = {
   // Unlayered hover and selected styles could outrank global keyboard focus.
   "rule-nesting-at-rule-required-list": ["layer"],
   "layer-name-pattern": "^components$",
-  "at-rule-disallowed-list": ["apply", "custom-media"],
   "value-type-custom-property-required-list": [
     ["color"],
     { ignoreValues: [/^(?:currentcolor|transparent)$/i] },
@@ -52,6 +51,7 @@ const siteStyles: Config = {
       /^(?:(?:min|max)-)?(?:width|height)$/i,
     ],
     "no-unknown-custom-media": true,
+    "at-rule-no-unknown": true,
     "at-rule-disallowed-list": ["custom-media"],
   },
   overrides: [

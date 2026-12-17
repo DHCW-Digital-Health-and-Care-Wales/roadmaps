@@ -9,14 +9,4 @@
   including Simple Analytics' 6 KB. Its `latest.js` can grow independently.
   Run `pnpm site:lighthouse` before choosing a version when adding or updating
   a package in the site's script, including React, React DOM or Lucide React.
-- **Public modules:** follow the [site styling rules](../../../apps/public-site/README.md#styling-during-the-migration).
-  Check computed focus while hovering too.
-- **Reset independence:** when a surface moves, check it without Preflight.
-  For a disposable build, replace
-  `@import "tailwindcss";` with `@layer theme, base, components, utilities;`
-  then import `tailwindcss/theme.css` into `layer(theme)` and
-  `tailwindcss/utilities.css` into `layer(utilities)`. Compare only migrated
-  surfaces; restore the import afterwards.
-- **STY-205 duplication audit:** compare the form field styles and the
-  clearance for Back to top. Share rules for the same purpose, not for
-  matching values.
+- **Public modules:** follow the [site styling rules](../../../apps/public-site/README.md#styling).

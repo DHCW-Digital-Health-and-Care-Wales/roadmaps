@@ -103,7 +103,7 @@ it.each([
   [".card { mix-blend-mode: multiply }", "property-disallowed-list"],
   [".card { outline: none }", "property-disallowed-list"],
   [".card { box-shadow: none !important }", "declaration-no-important"],
-  [".card { @apply focus:ring-0 }", "at-rule-disallowed-list"],
+  [".card { @unknown effect }", "at-rule-no-unknown"],
   [".card:focus { box-shadow: none }", "selector-pseudo-class-disallowed-list"],
   [
     ".card { &:has(a:focus-visible) { background: var(--color-surface) } }",

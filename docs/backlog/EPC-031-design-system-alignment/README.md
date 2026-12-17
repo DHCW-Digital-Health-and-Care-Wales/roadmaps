@@ -1,7 +1,7 @@
 # EPC-031: Design system alignment — share DHCW tokens without tying either app to Tailwind
 
-- **Status**: Active — token source and public migration agreed; the editor decision awaits public results
-- **Progress**: 8 of 28 terminal; next selectable: STY-205
+- **Status**: Active — public migration complete; the editor decision awaits the owner
+- **Progress**: 9 of 28 terminal; no selectable story until STY-206 is grilled
 - **Binding ADRs**: ADR-005, ADR-008, ADR-010, ADR-016, ADR-022
 
 ## Summary
@@ -83,10 +83,8 @@ one owner for each migrated rule, including during coexistence with Tailwind's
 reset. A migrated surface must also work after that reset disappears. Retire its
 old utilities in the same change. Keep checks on unmigrated code.
 
-Once STY-202 is on the default branch, new standalone public components use
-CSS Modules. Keep an existing component's styling system until its surface moves.
-Check both systems automatically throughout the transition. Keep deliberate
-visual improvements separate from the migration.
+The public site uses [CSS Modules](../../../apps/public-site/README.md#styling).
+Keep deliberate visual improvements separate from the migration.
 
 ### Editor safeguards
 
@@ -135,7 +133,7 @@ pixel baselines. Publish paired screenshots for visible changes.
 | STY-203 | [Find a public roadmap](../_archive/EPC-031-design-system-alignment/STY-203-public-roadmap-discovery.md)           | Features/UI                  | STY-202                                     | ✅    |
 | STY-231 | [Read and filter roadmap content](../_archive/EPC-031-design-system-alignment/STY-231-public-roadmap-content.md)   | Features/UI                  | STY-202                                     | ✅    |
 | STY-204 | [Read the horizon and list views](../_archive/EPC-031-design-system-alignment/STY-204-public-roadmap-reading.md)   | Features/UI                  | STY-231                                     | ✅    |
-| STY-205 | [Build the public site without Tailwind](STY-205-remove-public-tailwind.md)                                        | Infrastructure + Features/UI | STY-203, STY-204                            |       |
+| STY-205 | [Public build without Tailwind](../_archive/EPC-031-design-system-alignment/STY-205-remove-public-tailwind.md)     | Infrastructure + Features/UI | STY-203, STY-204                            | ✅    |
 | STY-206 | [Decide on the editor migration](STY-206-decide-on-editor-migration.md)                                            | Docs                         | STY-201, STY-205                            |       |
 | STY-232 | [Prove editor style checks on fixtures](STY-232-editor-style-checks.md)                                            | Infrastructure + Features/UI | STY-206                                     |       |
 | STY-207 | [Admit the first module and migrate buttons](STY-207-editor-css-foundations.md)                                    | Features/UI + Infrastructure | STY-232                                     |       |

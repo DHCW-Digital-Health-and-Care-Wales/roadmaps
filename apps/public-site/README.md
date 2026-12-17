@@ -147,15 +147,19 @@ Use a CSS Module for a new standalone component. Keep changes to an existing
 component in its current system until its surface moves. For example, the
 organisation disclosure owns its panel in
 [`org-filter-disclosure.module.css`](src/components/org-filter-disclosure.module.css);
-[`search-bar.module.css`](src/components/search-bar.module.css) spaces it
-between the search field and the result count.
+[`search-bar.module.css`](src/components/search-bar.module.css) places the
+disclosure between the search field and the result count.
 
 Share page bands, content width and text blocks through
-[`page.module.css`](src/components/page.module.css). In
-[`links.module.css`](src/components/links.module.css), links lose their
-underline on hover; actions thicken it. Put `data-card-focus` on a linked
-tile or the card containing a stretched link, so the global ring surrounds
-the whole target.
+[`page.module.css`](src/components/page.module.css). Put `data-card-focus`
+on a linked tile or the card containing a stretched link, so the global
+ring surrounds the whole target.
+
+In [`links.module.css`](src/components/links.module.css), `.link` loses its
+underline on hover and `.action` thickens it. Use `.action` on a button or
+on the text inside a disclosure summary. The button takes the action colour
+directly; the text inherits it from the summary so the text and icons change
+colour together on keyboard focus.
 
 Import `*.module.css` as a name ending in `Classes` (for example `filterClasses`),
 so the existing class-list lint rule still rejects unchecked lookups. Put rules

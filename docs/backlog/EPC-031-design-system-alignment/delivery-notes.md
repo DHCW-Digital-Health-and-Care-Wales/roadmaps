@@ -4,7 +4,7 @@
   screenshots in the PR for changes to text, marks, fonts, icons or styling.
   Wait for the owner to see and approve them before merging, even in a run
   authorised to merge (owner, 2026-11-23, STY-095 grilling).
-- **The public script has about 1.5 KB to spare.** Lighthouse measured 98,474
+- **The public script has about 1.4 KB to spare.** Lighthouse measured 98,589
   of the 100,000 bytes allowed by `apps/public-site/lighthouserc.json`,
   including Simple Analytics' 6 KB. Its `latest.js` can grow independently.
   Run `pnpm site:lighthouse` before choosing a version when adding or updating

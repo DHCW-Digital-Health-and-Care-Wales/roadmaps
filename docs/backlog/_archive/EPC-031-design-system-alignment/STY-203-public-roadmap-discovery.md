@@ -65,7 +65,7 @@ is exercised at the component seam, not by weakening the production build.
 
 Use the [shared page and link styles](../../../../apps/public-site/README.md#styling-during-the-migration).
 STY-231 removes `page-intro` when it moves the roadmap introduction.
-`page-body` has no utility callers left. The list's direct links already use
+The `page-body` utility is removed. The list's direct links already use
 `data-card-focus`; STY-204 keeps that marker and its own later third column.
 Discovery's two grids share one rule in `category.module.css`.
 

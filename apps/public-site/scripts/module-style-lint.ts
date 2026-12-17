@@ -1,0 +1,36 @@
+import { fileURLToPath } from "node:url"
+import type { Config } from "stylelint"
+import approved from "../../../packages/design-tokens/approved.json" with { type: "json" }
+
+const roles = Object.keys(approved["public-site"])
+
+export const moduleStyleRules: Config = {
+  // Resolve aliases so a var() in one shadow doesn't hide a literal in another.
+  referenceFiles: [
+    fileURLToPath(import.meta.resolve("@roadmaps/design-tokens/tokens.css")),
+    fileURLToPath(new URL("../src/index.css", import.meta.url)),
+  ],
+  rules: {
+    "at-rule-disallowed-list": ["apply"],
+    "value-type-custom-property-required-list": [
+      ["color"],
+      { ignoreValues: [/^(?:currentcolor|transparent)$/i] },
+    ],
+    // Check literals too: resolving a var() leaves its unused fallback unchecked.
+    "color-no-hex": true,
+    "color-named": "never",
+    "function-disallowed-list": [
+      /^(?:rgba?|hsla?|hwb|(?:ok)?(?:lab|lch)|color|color-mix|light-dark|device-cmyk)$/i,
+      /^(?:brightness|contrast|grayscale|hue-rotate|invert|opacity|saturate|sepia)$/i,
+    ],
+    "declaration-property-custom-property-allowed-list": { "/.*/": roles },
+    // Contrast assumes unmodified roles and opacity; global focus owns outlines.
+    "property-disallowed-list": [
+      ...roles,
+      /^outline(?:-|$)/i,
+      /^(?:opacity|mix-blend-mode|background-blend-mode)$/i,
+    ],
+    "declaration-no-important": true,
+    "selector-pseudo-class-disallowed-list": [/^focus(?:-visible|-within)?$/i],
+  },
+}

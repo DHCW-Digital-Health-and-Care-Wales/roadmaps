@@ -36,13 +36,21 @@ export const designTokenRules: Linter.Config = {
       {
         restrict: [
           {
+            pattern: String.raw`(?:^|:)!|!$`,
+            message: "Important utilities can override the shared focus style.",
+          },
+          {
             pattern: String.raw`(?:^|[-:\[])focus(?:-visible|-within)?(?:/[\w-]+)?[:\]]|(?:^|:)!?(?:ring|inset-ring|outline)(?:-|!?$)`,
             message: "Focus is styled centrally in index.css.",
           },
           {
-            pattern: String.raw`(?:^|:)!?${COLOUR}-(?:[\[(]|[^\s/]+/)|(?:^|:)!?\[(?!clip-path:)[\w-]+:|(?:^|:)!?opacity-|--(?:dhcw|app-category)-`,
+            pattern: String.raw`(?:^|:)!?${COLOUR}-(?:[\[(]|[^\s/]+/)|(?:^|:)!?\[(?!clip-path:)[\w-]+:|--(?:dhcw|app-category)-`,
             message:
               "Use a semantic public theme role, without opacity modifiers.",
+          },
+          {
+            pattern: String.raw`(?:^|:)-?(?:backdrop-)?(?:filter-[\[(]|(?:brightness|contrast|grayscale|hue-rotate|invert|opacity|saturate|sepia|mix-blend|bg-blend)(?:-[^:]+)?$)`,
+            message: "Filters and blending can change the checked colours.",
           },
         ],
       },

@@ -1,0 +1,73 @@
+import stylelint from "stylelint"
+import { expect, it } from "vitest"
+import { moduleStyleRules } from "./module-style-lint.ts"
+
+async function lint(code: string) {
+  const { results } = await stylelint.lint({
+    code,
+    codeFilename: "product-card.module.css",
+    config: moduleStyleRules,
+  })
+  return results.flatMap((result) => result.warnings.map(({ rule }) => rule))
+}
+
+it("allows public roles, inherited icon colour and responsive layout", async () => {
+  expect(
+    await lint(`
+      .card {
+        color: var(--color-heading);
+        background: var(--color-surface);
+        border: 1px solid var(--color-border);
+        box-shadow: 0 2px 0 var(--color-border), 0 0 2px var(--color-heading);
+        padding: var(--spacing-card);
+        &:hover { color: var(--color-action); border-color: transparent; }
+        & svg { fill: none; stroke: currentColor; }
+        @media (width >= 40rem) { padding: var(--spacing-rhythm); }
+      }
+    `),
+  ).toEqual([])
+})
+
+it.each([
+  "--dhcw-source-nhswales-blue-text-colour",
+  "--app-category-health",
+  "--color-unapproved",
+])("rejects non-role %s", async (name) => {
+  expect(await lint(`.card { background: var(${name}) }`)).toContain(
+    "declaration-property-custom-property-allowed-list",
+  )
+})
+
+it.each([
+  [".card { color: CanvasText }", "value-type-custom-property-required-list"],
+  [
+    ".card { box-shadow: 0 2px 0 var(--color-border), 0 0 2px CanvasText }",
+    "value-type-custom-property-required-list",
+  ],
+  [".card { color: #1b365d }", "color-no-hex"],
+  [".card { border: 1px solid var(--color-border, navy) }", "color-named"],
+  [".card { background: rgb(0 0 0 / 60%) }", "function-disallowed-list"],
+  [
+    ".card { color: color-mix(in srgb, var(--color-heading), transparent) }",
+    "function-disallowed-list",
+  ],
+  [".card { --color-focus: var(--color-surface) }", "property-disallowed-list"],
+  [".card { opacity: .5 }", "property-disallowed-list"],
+  [".card { filter: opacity(.5) }", "function-disallowed-list"],
+  [".card:hover { filter: brightness(.9) }", "function-disallowed-list"],
+  [".card { mix-blend-mode: multiply }", "property-disallowed-list"],
+  [".card { outline: none }", "property-disallowed-list"],
+  [".card { box-shadow: none !important }", "declaration-no-important"],
+  [".card { @apply focus:ring-0 }", "at-rule-disallowed-list"],
+  [".card:focus { box-shadow: none }", "selector-pseudo-class-disallowed-list"],
+  [
+    ".card { &:has(a:focus-visible) { background: var(--color-surface) } }",
+    "selector-pseudo-class-disallowed-list",
+  ],
+  [
+    ".card:focus-within { color: var(--color-heading) }",
+    "selector-pseudo-class-disallowed-list",
+  ],
+])("rejects %s", async (css, rule) => {
+  expect(await lint(css)).toContain(rule)
+})

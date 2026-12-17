@@ -179,15 +179,16 @@ roles and their consumers; the native query replaces the variant mapping.
   named queries, role references, type, colours, effects and focus. ESLint
   checks literal classes in JSX, lookup naming, inline styles and SVG
   colour. A class string cannot generate styles any more. Review still
-  checks module export spelling, semantic role choice, local layout values
-  and the cascade in a browser.
+  checks class strings stored in variables, module export spelling, semantic
+  role choice, local layout values and the cascade in a browser.
 - Keep the role baseline (including three elevations), PostCSS scope
   reader, contrast pairs and lint fixtures current. Both public role tests
   failed on the new query before the resolver recognised `(--tablet)`;
   unmodelled conditions still fail. Removing the literal-class and unknown
   at-rule checks failed both fixtures. The direct-only class check missed
-  all four new cases (conditional, array join, logical and call). With
-  the checks in place, 30 token checks and 444 site tests passed.
+  all four new cases (conditional, array join, logical and call). Its first
+  revision flagged computed keys and missed concatenation in the extended
+  fixture. With the fixes, 30 token checks and 444 site tests passed.
 
 #### S4 ✓ — Maintainer guidance
 

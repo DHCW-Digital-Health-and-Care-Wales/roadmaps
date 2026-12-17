@@ -12,8 +12,15 @@ const dataStyle = [
   `[${property}.value.property.name="colour"]`,
 ].join("")
 
-// Match class values, not the comparison choosing a branch or the space in join(" ").
-const literalClass = String.raw`JSXAttribute[name.name="className"] :matches(Literal[value=/\S/], TemplateLiteral)`
+// Match class values, not module keys, comparisons or the space in join(" ").
+const literalClass = [
+  'JSXAttribute[name.name="className"] ',
+  String.raw`:matches(Literal[value=/\S/], TemplateLiteral)`,
+  ":not(MemberExpression[computed=true] *)",
+  ":matches(.value, .expression, .consequent, .alternate, ",
+  'LogicalExpression > .right, LogicalExpression[operator!="&&"] > .left, ',
+  'BinaryExpression[operator="+"] > *, ArrayExpression > .elements, CallExpression > .arguments)',
+].join("")
 
 export const designTokenRules: Linter.Config = {
   files: ["src/**/*.{ts,tsx}"],
@@ -26,7 +33,7 @@ export const designTokenRules: Linter.Config = {
         message: "Only a roadmap's decorative data colour is set inline.",
       },
       {
-        selector: `${literalClass}:matches(.value, .expression, .consequent, .alternate, LogicalExpression > .right, ArrayExpression > .elements, CallExpression > .arguments)`,
+        selector: literalClass,
         message: "Use a CSS Module instead of a literal class name.",
       },
       {

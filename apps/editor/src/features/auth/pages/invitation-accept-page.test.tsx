@@ -16,10 +16,21 @@ import {
   MOCK_PROVIDER,
 } from "@/domain/auth/testing/test-api-session"
 import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
+import type { RoadmapScratchRepositoryFor } from "@/domain/roadmap/roadmap-scratch-repository"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
+import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import { editRoadmap } from "@/features/roadmaps/editing/pending-changes"
+import {
+  createControlledScratchRepository,
+  hydrateControllerAbsent,
+  SCRATCH_TEST_TIME_1,
+  SCRATCH_TEST_VERSION_1,
+  syncRoadmapEdit,
+  written,
+} from "@/features/roadmaps/editing/testing/controlled-scratch-repository"
 import type { Language } from "@/i18n"
 import { AppError } from "@/lib/errors"
+import { flushMicrotasks } from "@/test/deferred"
 import { renderWithProviders } from "@/test/render-with-providers"
 
 import { createInvitationTokenStore } from "../invitation-token"
@@ -45,6 +56,7 @@ interface RenderOptions {
   authState?: AuthState
   /** Listed, so a read of the tenant's roadmaps keeps changes made to them. */
   roadmaps?: readonly Roadmap[]
+  scratchRepositoryFor?: RoadmapScratchRepositoryFor
   language?: Language
   providers?: SignInProviders
   /** What the lookup answers: a preview, or a failure. */
@@ -58,6 +70,7 @@ interface RenderOptions {
 async function renderInvitation({
   authState = { status: "ready" },
   roadmaps = [],
+  scratchRepositoryFor,
   language = "en",
   providers,
   lookup = INVITATION,
@@ -67,6 +80,7 @@ async function renderInvitation({
     authMode: "api",
     authState,
     roadmaps,
+    ...(scratchRepositoryFor ? { scratchRepositoryFor } : {}),
     signInProviders: providers,
     language,
     path: "/invitations/accept",
@@ -445,10 +459,10 @@ describe("accepting an invitation (STY-112 S2, D9, D12, D14)", () => {
       const { authClient } = await renderWithChanges()
 
       const dialog = await screen.findByRole("alertdialog", {
-        name: "Discard unpublished changes?",
+        name: "Discard unsynced edits?",
       })
       expect(dialog).toHaveTextContent(
-        "Accepting this invitation signs you in again in this browser. 1 roadmap has unpublished changes in this tab. They'll be discarded, and this can't be undone.",
+        "Accepting signs you in again in this browser, while edits saved privately stay safe. Unsynced edits to 1 roadmap in this tab will be discarded, and this can't be undone.",
       )
       expect(authClient.redeemInvitation).not.toHaveBeenCalled()
     })
@@ -471,7 +485,7 @@ describe("accepting an invitation (STY-112 S2, D9, D12, D14)", () => {
 
       await user.click(
         within(await screen.findByRole("alertdialog")).getByRole("button", {
-          name: "Discard changes and accept",
+          name: "Discard edits and accept",
         }),
       )
 
@@ -483,6 +497,91 @@ describe("accepting an invitation (STY-112 S2, D9, D12, D14)", () => {
         beforeLeave?.()
       })
       expect(heldState.pendingChanges.changedRoadmapCount()).toBe(0)
+    })
+
+    it("skips the discard prompt once private edits are already synced to the server, sending zero DELETE (STY-198 S2)", async () => {
+      const editable = createTestRoadmap("producta", "Product A", {
+        canEdit: true,
+      })
+      const items = [
+        createTestRoadmapItem("Online booking", {
+          id: "0190f1c2-0000-7000-8000-0000000000a1",
+        }),
+      ]
+      const scratch = createControlledScratchRepository()
+      const { authClient, heldState, user } = await renderInvitation({
+        authState: apiConnected(),
+        roadmaps: [editable],
+        scratchRepositoryFor: (tenant) =>
+          tenant === "dhcw" ? scratch.repository : null,
+      })
+      const controller = heldState.scratchSync.controllerFor("dhcw", "producta")
+      await act(async () => {
+        await syncRoadmapEdit(
+          controller,
+          scratch,
+          heldState.pendingChanges.storeFor("dhcw"),
+          editable,
+          () => editRoadmap(NO_CHANGES, editable, { title: "Synced edit" }),
+          { items },
+        )
+      })
+      await findPreview()
+
+      await user.click(main().getByRole("button", { name: /^Accept/ }))
+
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
+      expect(authClient.redeemInvitation).toHaveBeenCalledTimes(1)
+      expect(scratch.discards).toHaveLength(0)
+    })
+
+    it("closes the discard prompt and proceeds automatically once the last in-flight edit finishes syncing (STY-198 S2)", async () => {
+      const editable = createTestRoadmap("producta", "Product A", {
+        canEdit: true,
+      })
+      const scratch = createControlledScratchRepository()
+      const { authClient, heldState, user } = await renderInvitation({
+        authState: apiConnected(),
+        roadmaps: [editable],
+        scratchRepositoryFor: (tenant) =>
+          tenant === "dhcw" ? scratch.repository : null,
+      })
+      const controller = heldState.scratchSync.controllerFor("dhcw", "producta")
+      await act(async () => {
+        await hydrateControllerAbsent(controller, scratch, editable, [])
+        heldState.pendingChanges
+          .storeFor("dhcw")
+          .update("producta", () =>
+            editRoadmap(NO_CHANGES, editable, { title: "In-flight edit" }),
+          )
+        await flushMicrotasks()
+      })
+      await findPreview()
+
+      await user.click(main().getByRole("button", { name: /^Accept/ }))
+      expect(
+        await screen.findByRole("alertdialog", {
+          name: "Discard unsynced edits?",
+        }),
+      ).toBeInTheDocument()
+      expect(authClient.redeemInvitation).not.toHaveBeenCalled()
+
+      // The in-flight PUT settles while the dialog is open: dialog closes and accept proceeds.
+      await act(async () => {
+        scratch.writes[0]?.control.resolve(
+          written(SCRATCH_TEST_VERSION_1, SCRATCH_TEST_TIME_1),
+        )
+        await flushMicrotasks()
+      })
+
+      await waitFor(() => {
+        expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
+      })
+      expect(authClient.redeemInvitation).toHaveBeenCalledTimes(1)
+      expect(
+        vi.mocked(authClient.redeemInvitation).mock.calls[0]?.[0]?.beforeLeave,
+      ).toBeUndefined()
+      expect(scratch.discards).toHaveLength(0)
     })
   })
 })

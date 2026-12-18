@@ -341,3 +341,48 @@ describe("ScratchSyncRegistry and HeldState D15 integration (STY-226 S1, S3)", (
     },
   )
 })
+
+describe("ScratchSyncRegistry — unsynced count and per-tenant IDs (STY-198 S1)", () => {
+  it("counts unattached local store edits as unsynced and stops counting once an attached controller syncs", async () => {
+    const ctx = setupTwoTenants()
+    const notified = vi.fn()
+    ctx.scratchSync.subscribe(notified)
+
+    // Direct store edit without an attached controller is treated as unsynced (fail-safe).
+    ctx.pendingChanges
+      .storeFor("dhcw")
+      .update("producta", () =>
+        editRoadmap(NO_CHANGES, roadmap, { title: "Unattached local edit" }),
+      )
+    expect(ctx.scratchSync.unsyncedRoadmapCount()).toBe(1)
+    expect([...ctx.scratchSync.unsyncedRoadmapIdsFor("dhcw")]).toEqual([
+      "producta",
+    ])
+    expect(ctx.scratchSync.unsyncedRoadmapIdsFor(null).size).toBe(0)
+    expect(notified).toHaveBeenCalled()
+
+    // Once discarded, count returns to 0.
+    ctx.pendingChanges.storeFor("dhcw").discard("producta")
+    expect(ctx.scratchSync.unsyncedRoadmapCount()).toBe(0)
+    expect(ctx.scratchSync.unsyncedRoadmapIdsFor("dhcw").size).toBe(0)
+
+    // With an attached controller, aggregation follows `hasUnsyncedWork` per tenant.
+    await hydrateBothAbsent(ctx)
+    ctx.pendingChanges
+      .storeFor("dhcw")
+      .update("producta", () =>
+        editRoadmap(NO_CHANGES, roadmap, { title: "Live edit" }),
+      )
+    await flushMicrotasks()
+    expect(ctx.scratchSync.unsyncedRoadmapCount()).toBe(1)
+    expect([...ctx.scratchSync.unsyncedRoadmapIdsFor("dhcw")]).toEqual([
+      "producta",
+    ])
+    expect(ctx.scratchSync.unsyncedRoadmapIdsFor("velindre").size).toBe(0)
+
+    ctx.dhcw.writes[0]?.control.resolve(written(VERSION_1, T1))
+    await flushMicrotasks()
+    expect(ctx.scratchSync.unsyncedRoadmapCount()).toBe(0)
+    expect(ctx.scratchSync.unsyncedRoadmapIdsFor("dhcw").size).toBe(0)
+  })
+})

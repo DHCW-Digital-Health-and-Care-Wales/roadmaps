@@ -202,7 +202,7 @@ and this story settle)
   leave/sign-out clause (`beforeunload`, `DisconnectQuestion`) and cross-screen
   warning/notice alignment (`AccountPage`, `InvitationAcceptPage`, `AuthNotice`,
   `useLeadWrite` Admin fix, `AssignedLeadsPanel`/`Members` copy) into
-  [STY-198](../../EPC-027-editor-roadmap-editing-on-the-api/STY-198-unsynced-leave-warnings-and-cross-screen-private-edits-alignment.md)
+  [STY-198](STY-198-unsynced-leave-warnings-and-cross-screen-private-edits-alignment.md)
   (`Proposed`). Interim cut between `STY-186` and `STY-198`: for edits loaded in the tab,
   leave/sign-out/discard notices over-warn on synced edits (cautious direction; a server
   scratch not opened in this tab is not yet noted on leaving/losing an organisation until

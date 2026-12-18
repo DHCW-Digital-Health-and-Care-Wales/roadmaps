@@ -25,8 +25,12 @@ export function RoleChangeWarnings({
 }) {
   const { t } = useTranslation()
   const changed = useChangedRoadmapCount()
-  const { endsAssignments, unpublishable, revokesInvitations } =
-    roleChangeWarnings(from.permissions, to.permissions)
+  const {
+    endsAssignments,
+    deletesPrivateEdits,
+    keepsPrivateEdits,
+    revokesInvitations,
+  } = roleChangeWarnings(from.permissions, to.permissions)
   const lines: string[] = []
   if (endsAssignments && assignments === undefined)
     lines.push(
@@ -46,13 +50,22 @@ export function RoleChangeWarnings({
         { name, count: assignments },
       ),
     )
-  if (unpublishable && !self)
-    lines.push(t("members.manage.warnings.unpublishable"))
-  if (unpublishable && self)
+  if (keepsPrivateEdits && (assignments === undefined || assignments > 0))
+    lines.push(
+      t(
+        self
+          ? "members.manage.warnings.keepsPrivateEditsSelf"
+          : "members.manage.warnings.keepsPrivateEdits",
+        { name },
+      ),
+    )
+  if (deletesPrivateEdits && !self)
+    lines.push(t("members.manage.warnings.deletesPrivateEdits"))
+  if (deletesPrivateEdits && self)
     lines.push(
       changed > 0
-        ? `${t("members.manage.warnings.unpublishableSelf")} ${t("members.manage.warnings.unpublishableTab")}`
-        : t("members.manage.warnings.unpublishableSelf"),
+        ? `${t("members.manage.warnings.deletesPrivateEditsSelf")} ${t("members.manage.warnings.deletesPrivateEditsTab")}`
+        : t("members.manage.warnings.deletesPrivateEditsSelf"),
     )
   if (revokesInvitations)
     lines.push(

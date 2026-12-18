@@ -77,9 +77,10 @@ export interface ScratchSyncSnapshot {
   /** User-visible unsynced edit count vs `lastSyncedChanges` (including undo, D11). */
   readonly unsyncedCount: number
   /**
-   * Whether the tab holds unsynced or in-flight work for this roadmap (including
-   * dormant diffs, pending tag rewrites, failed syncs, in-flight requests or `403`
-   * tab-only edits; STY-198 S1).
+   * Whether the tab holds unsynced or in-flight write work for this roadmap (including
+   * dormant diffs, pending tag rewrites, failed syncs, in-flight writes or `403`
+   * tab-only edits; excludes initial `GET` `loading` and already-synced phases;
+   * STY-198 S1).
    */
   readonly hasUnsyncedWork: boolean
   /**
@@ -170,8 +171,7 @@ interface UncertainSaveState extends TrackedSave {
   readonly mode: SaveScratchMode
 }
 
-const IN_FLIGHT_PHASES: ReadonlySet<ScratchSyncPhase> = new Set([
-  "loading",
+const IN_FLIGHT_WRITE_PHASES: ReadonlySet<ScratchSyncPhase> = new Set([
   "syncing",
   "saving",
   "discarding",
@@ -301,10 +301,9 @@ export function createScratchSyncController({
         : delta.hasChanges ||
           needsReconcileWriteBack ||
           needsTagRewrite ||
-          IN_FLIGHT_PHASES.has(phase) ||
+          IN_FLIGHT_WRITE_PHASES.has(phase) ||
           phase === "sync-failed" ||
-          phase === "sync-invalid" ||
-          (phase === "unauthenticated" && countChanges(current) > 0)
+          phase === "sync-invalid"
     return {
       phase,
       version,

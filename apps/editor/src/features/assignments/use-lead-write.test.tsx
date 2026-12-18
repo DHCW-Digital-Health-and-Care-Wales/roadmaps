@@ -13,6 +13,10 @@ import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { editRoadmap } from "@/features/roadmaps/editing/pending-changes"
 import {
   createControlledScratchRepository,
+  hydrateControllerAbsent,
+  SCRATCH_TEST_TIME_1,
+  SCRATCH_TEST_VERSION_1,
+  SCRATCH_TEST_VERSION_2,
   written,
 } from "@/features/roadmaps/editing/testing/controlled-scratch-repository"
 import { roadmapKeysFor } from "@/features/roadmaps/hooks/roadmap-queries"
@@ -488,4 +492,262 @@ it("detaches the roadmap's scratch controller before local discard on self-unass
   await Promise.resolve()
   expect(controller?.getSnapshot().version).toBeNull()
   expect(scratchDouble.discards).toHaveLength(0)
+})
+
+it("keeps a Tenant Admin's local edits, notices, cached edit access and live scratch sync intact on self-unassignment (STY-198 S3)", async () => {
+  const scratchDouble = createControlledScratchRepository()
+  const adminSession = createTestApiSession({
+    memberships: SESSION.memberships.map((membership) => ({
+      ...membership,
+      permissions: ["roadmaps:edit", "roadmaps:edit-any"],
+    })),
+  })
+  const { repository } = createTestAssignmentsRepository([
+    assignmentsOf(roadmap, [ME, RHYS]),
+  ])
+  const rendered = renderHookWithProviders(
+    () => useLeadWrite("dhcw", roadmap),
+    {
+      scope: () => "dhcw",
+      authMode: "api",
+      authState: apiConnected(adminSession),
+      assignmentsRepositoryFor: () => repository,
+      scratchRepositoryFor: (tenant) =>
+        tenant === "dhcw" ? scratchDouble.repository : null,
+    },
+  )
+  const { queryClient, heldState } = rendered
+  const adminRoadmap = { ...roadmap, hasScratch: true }
+  queryClient.setQueryData(roadmaps.list(), [adminRoadmap])
+  queryClient.setQueryData(roadmaps.items("producta"), [])
+  queryClient.setQueryData(assignments, assignmentsOf(roadmap, [ME, RHYS]))
+  vi.spyOn(queryClient, "invalidateQueries").mockResolvedValue()
+
+  const controller = heldState.scratchSync.controllerFor("dhcw", "producta")
+  await hydrateControllerAbsent(controller, scratchDouble, adminRoadmap, [])
+
+  const detachSpy = vi.spyOn(heldState.scratchSync, "detachRoadmap")
+  const store = heldState.pendingChanges.storeFor("dhcw")
+  act(() => {
+    store.update("producta", () =>
+      editRoadmap(NO_CHANGES, adminRoadmap, { title: "Admin private edit" }),
+    )
+    store.showNotice("producta", { action: "publish", kind: "published" })
+  })
+  await waitFor(() => {
+    expect(scratchDouble.writes).toHaveLength(1)
+  })
+
+  const results: LeadResult[] = []
+  act(() => {
+    rendered.result.current.submit({ kind: "unassign", lead: ME }, (result) => {
+      results.push(result)
+    })
+  })
+  await waitFor(() => {
+    expect(results).toEqual([{ kind: "left", discarded: false }])
+  })
+
+  expect(detachSpy).not.toHaveBeenCalled()
+  expect(store.getSnapshot().changes.has("producta")).toBe(true)
+  expect(store.getSnapshot().notices.has("producta")).toBe(true)
+  expect(queryClient.getQueryData(roadmaps.list())).toEqual([adminRoadmap])
+  expect(scratchDouble.discards).toHaveLength(0)
+
+  // The Admin's in-flight scratch PUT settles cleanly after self-unassignment.
+  scratchDouble.writes[0]?.control.resolve(
+    written(SCRATCH_TEST_VERSION_2, SCRATCH_TEST_TIME_1),
+  )
+  await waitFor(() => {
+    expect(controller?.getSnapshot()).toMatchObject({
+      phase: "synced",
+      version: SCRATCH_TEST_VERSION_2,
+      hasUnsyncedWork: false,
+    })
+  })
+})
+
+it("follows the re-read roadmap list when a stale Admin session was demoted before self-unassignment (STY-198 S3)", async () => {
+  const scratchDouble = createControlledScratchRepository()
+  const staleAdminSession = createTestApiSession({
+    memberships: SESSION.memberships.map((membership) => ({
+      ...membership,
+      permissions: ["roadmaps:edit", "roadmaps:edit-any"],
+    })),
+  })
+  const { repository } = createTestAssignmentsRepository([
+    assignmentsOf(roadmap, [ME, RHYS]),
+  ])
+  const rendered = renderHookWithProviders(
+    () => useLeadWrite("dhcw", roadmap),
+    {
+      scope: () => "dhcw",
+      authMode: "api",
+      authState: apiConnected(staleAdminSession),
+      assignmentsRepositoryFor: () => repository,
+      scratchRepositoryFor: (tenant) =>
+        tenant === "dhcw" ? scratchDouble.repository : null,
+    },
+  )
+  const { queryClient, heldState } = rendered
+  queryClient.setQueryData(roadmaps.list(), [{ ...roadmap, hasScratch: true }])
+  queryClient.setQueryData(roadmaps.items("producta"), [])
+  queryClient.setQueryData(assignments, assignmentsOf(roadmap, [ME, RHYS]))
+
+  // Server re-read reports edit access ended after demotion + self-unassign.
+  vi.spyOn(queryClient, "invalidateQueries").mockImplementation(
+    ({ queryKey } = {}) => {
+      if (queryKey?.includes("list")) {
+        queryClient.setQueryData(
+          roadmaps.list(),
+          [
+            {
+              ...roadmap,
+              canEdit: false,
+              canPublish: false,
+              hasScratch: false,
+            },
+          ],
+          { updatedAt: Date.now() + 10 },
+        )
+      }
+      return Promise.resolve()
+    },
+  )
+
+  const controller = heldState.scratchSync.controllerFor("dhcw", "producta")
+  await hydrateControllerAbsent(controller, scratchDouble, roadmap, [])
+  const store = heldState.pendingChanges.storeFor("dhcw")
+  act(() => {
+    store.update("producta", () =>
+      editRoadmap(NO_CHANGES, roadmap, { title: "Lost on demotion" }),
+    )
+    store.showNotice("producta", { action: "publish", kind: "published" })
+  })
+  await waitFor(() => {
+    expect(scratchDouble.writes).toHaveLength(1)
+  })
+  scratchDouble.writes[0]?.control.resolve(
+    written(SCRATCH_TEST_VERSION_1, SCRATCH_TEST_TIME_1),
+  )
+
+  const results: LeadResult[] = []
+  act(() => {
+    rendered.result.current.submit({ kind: "unassign", lead: ME }, (result) => {
+      results.push(result)
+    })
+  })
+  await waitFor(() => {
+    expect(results).toEqual([{ kind: "left", discarded: true }])
+  })
+  expect(store.getSnapshot().changes.has("producta")).toBe(false)
+  expect(store.getSnapshot().notices.has("producta")).toBe(false)
+  expect(controller?.getSnapshot().phase).toBe("idle")
+  expect(scratchDouble.discards).toHaveLength(0)
+})
+
+it("follows the re-read roadmap list when a stale Product Lead session was promoted to Admin before self-unassignment (STY-198 S3)", async () => {
+  const scratchDouble = createControlledScratchRepository()
+  const { repository } = createTestAssignmentsRepository([
+    assignmentsOf(roadmap, [ME, RHYS]),
+  ])
+  const rendered = renderHookWithProviders(
+    () => useLeadWrite("dhcw", roadmap),
+    {
+      scope: () => "dhcw",
+      authMode: "api",
+      authState: apiConnected(SESSION),
+      assignmentsRepositoryFor: () => repository,
+      scratchRepositoryFor: (tenant) =>
+        tenant === "dhcw" ? scratchDouble.repository : null,
+    },
+  )
+  const { queryClient, heldState } = rendered
+  const kept = { ...roadmap, canEdit: true, canPublish: true, hasScratch: true }
+  queryClient.setQueryData(roadmaps.list(), [kept])
+  queryClient.setQueryData(roadmaps.items("producta"), [])
+  queryClient.setQueryData(assignments, assignmentsOf(roadmap, [ME, RHYS]))
+
+  // Server re-read reports the promoted person still holds edit access and scratch.
+  vi.spyOn(queryClient, "invalidateQueries").mockImplementation(
+    ({ queryKey } = {}) => {
+      if (queryKey?.includes("list")) {
+        queryClient.setQueryData(roadmaps.list(), [kept], {
+          updatedAt: Date.now() + 10,
+        })
+      }
+      return Promise.resolve()
+    },
+  )
+
+  const controller = heldState.scratchSync.controllerFor("dhcw", "producta")
+  await hydrateControllerAbsent(controller, scratchDouble, kept, [])
+  const store = heldState.pendingChanges.storeFor("dhcw")
+  act(() => {
+    store.update("producta", () =>
+      editRoadmap(NO_CHANGES, kept, { title: "Kept after promotion" }),
+    )
+  })
+  await waitFor(() => {
+    expect(scratchDouble.writes).toHaveLength(1)
+  })
+
+  const results: LeadResult[] = []
+  act(() => {
+    rendered.result.current.submit({ kind: "unassign", lead: ME }, (result) => {
+      results.push(result)
+    })
+  })
+  await waitFor(() => {
+    expect(results).toEqual([{ kind: "left", discarded: false }])
+  })
+  expect(store.getSnapshot().changes.has("producta")).toBe(true)
+  expect(controller?.getSnapshot().phase).toBe("syncing")
+  expect(scratchDouble.discards).toHaveLength(0)
+})
+
+it("keeps a promoted member's fresh canEdit on an unconfirmed self-unassignment whose re-read says they left (STY-198 S3)", async () => {
+  const { repository } = createTestAssignmentsRepository(
+    [assignmentsOf(roadmap, [ME, RHYS])],
+    { unassignLead: () => Promise.resolve({ status: "unconfirmed" }) },
+  )
+  const rendered = renderHookWithProviders(
+    () => useLeadWrite("dhcw", roadmap),
+    {
+      scope: () => "dhcw",
+      authMode: "api",
+      authState: apiConnected(SESSION),
+      assignmentsRepositoryFor: () => repository,
+    },
+  )
+  const { queryClient } = rendered
+  const kept = { ...roadmap, canEdit: true, canPublish: true, hasScratch: true }
+  queryClient.setQueryData(roadmaps.list(), [kept])
+  queryClient.setQueryData(assignments, assignmentsOf(roadmap, [ME, RHYS]))
+
+  vi.spyOn(queryClient, "invalidateQueries").mockImplementation(
+    ({ queryKey } = {}) => {
+      const updatedAt = Date.now() + 10
+      if (queryKey?.includes("roadmap-assignments")) {
+        queryClient.setQueryData(assignments, assignmentsOf(roadmap, [RHYS]), {
+          updatedAt,
+        })
+      }
+      if (queryKey?.includes("list")) {
+        queryClient.setQueryData(roadmaps.list(), [kept], { updatedAt })
+      }
+      return Promise.resolve()
+    },
+  )
+
+  const results: LeadResult[] = []
+  act(() => {
+    rendered.result.current.submit({ kind: "unassign", lead: ME }, (result) => {
+      results.push(result)
+    })
+  })
+  await waitFor(() => {
+    expect(results).toEqual([{ kind: "left", discarded: false }])
+  })
+  expect(queryClient.getQueryData(roadmaps.list())).toEqual([kept])
 })

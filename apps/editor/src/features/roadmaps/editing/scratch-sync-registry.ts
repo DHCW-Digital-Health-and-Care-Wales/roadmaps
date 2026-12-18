@@ -30,10 +30,21 @@ export interface ScratchSyncRegistry {
     tenantSlug: string | null,
     roadmapId: string,
   ) => ScratchSyncController | null
-  /** Notifies `listener` whenever any controller's snapshot changes. */
+  /** Notifies `listener` whenever any controller's snapshot or unattached local edits change. */
   readonly subscribe: (listener: () => void) => () => void
-  /** How many roadmaps across every tenant hold unsynced or in-flight scratch work (STY-198). */
+  /**
+   * How many roadmaps across every tenant hold unsynced or in-flight scratch work
+   * (STY-198 S1). Counts attached non-idle controllers by `hasUnsyncedWork`, plus any
+   * unattached API-tenant local store edits as unsynced (fail-safe).
+   */
   readonly unsyncedRoadmapCount: () => number
+  /**
+   * The roadmap IDs in `tenantSlug` that hold unsynced or in-flight scratch work
+   * (referentially stable between notifications for `useSyncExternalStore`, STY-198 S1).
+   */
+  readonly unsyncedRoadmapIdsFor: (
+    tenantSlug: string | null,
+  ) => ReadonlySet<string>
   /**
    * Tracks auth transitions (`expired → connected`, including across intermediate
    * `connecting` states) so paused versioned scratch `PUT`/`DELETE` calls resume only
@@ -64,6 +75,8 @@ export interface ScratchSyncRegistryOptions {
   readonly onUnauthenticated?: (() => void) | undefined
 }
 
+const EMPTY_UNSYNCED_IDS: ReadonlySet<string> = new Set()
+
 export function createScratchSyncRegistry({
   pendingChanges,
   writeHold,
@@ -74,12 +87,16 @@ export function createScratchSyncRegistry({
 }: ScratchSyncRegistryOptions): ScratchSyncRegistry {
   const byTenant = new Map<string, Map<string, ScratchSyncController>>()
   const listeners = new Set<() => void>()
+  let cachedUnsyncedByTenant = new Map<string, ReadonlySet<string>>()
   let awaitingReconnect = false
   let lastPersonId: string | null = null
 
   const notify = () => {
+    cachedUnsyncedByTenant = new Map()
     for (const listener of [...listeners]) listener()
   }
+
+  pendingChanges.subscribe(notify)
 
   const detachTenant = (tenantSlug: string): void => {
     const roadmaps = byTenant.get(tenantSlug)
@@ -93,6 +110,29 @@ export function createScratchSyncRegistry({
     for (const roadmaps of byTenant.values()) {
       for (const controller of roadmaps.values()) controller.detach()
     }
+  }
+
+  const unsyncedIdsIn = (tenantSlug: string): ReadonlySet<string> => {
+    const cached = cachedUnsyncedByTenant.get(tenantSlug)
+    if (cached) return cached
+    const ids = new Set<string>()
+    const tracked = new Set<string>()
+    const roadmaps = byTenant.get(tenantSlug)
+    if (roadmaps) {
+      for (const [roadmapId, controller] of roadmaps) {
+        const snapshot = controller.getSnapshot()
+        if (snapshot.phase === "idle") continue
+        tracked.add(roadmapId)
+        if (snapshot.hasUnsyncedWork) ids.add(roadmapId)
+      }
+    }
+    pendingChanges.forEachChanged((scope, roadmapId) => {
+      if (scope !== tenantSlug || tracked.has(roadmapId)) return
+      ids.add(roadmapId)
+    })
+    const result = ids.size === 0 ? EMPTY_UNSYNCED_IDS : ids
+    cachedUnsyncedByTenant.set(tenantSlug, result)
+    return result
   }
 
   return {
@@ -134,13 +174,21 @@ export function createScratchSyncRegistry({
     },
 
     unsyncedRoadmapCount() {
+      const tenants = new Set<string>(byTenant.keys())
+      pendingChanges.forEachChanged((tenantSlug) => {
+        if (tenantSlug !== null) tenants.add(tenantSlug)
+      })
       let count = 0
-      for (const roadmaps of byTenant.values()) {
-        for (const controller of roadmaps.values()) {
-          if (controller.getSnapshot().hasUnsyncedWork) count += 1
-        }
+      for (const tenantSlug of tenants) {
+        count += unsyncedIdsIn(tenantSlug).size
       }
       return count
+    },
+
+    unsyncedRoadmapIdsFor(tenantSlug) {
+      return tenantSlug === null
+        ? EMPTY_UNSYNCED_IDS
+        : unsyncedIdsIn(tenantSlug)
     },
 
     handleAuthState(state) {

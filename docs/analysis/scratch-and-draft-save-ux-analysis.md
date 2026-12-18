@@ -9,7 +9,7 @@
   Product Leads, Tenant Admins and Viewers a calm, unmistakable draft-versus-published
   status cue in the header?
 - **Scope**: [STY-186](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-186-editor-live-server-scratch-sync-hydration-and-discard.md),
-  [STY-198](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-198-unsynced-leave-warnings-and-cross-screen-private-edits-alignment.md),
+  [STY-198](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-198-unsynced-leave-warnings-and-cross-screen-private-edits-alignment.md),
   [STY-187](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-187-editor-save-to-shared-draft-and-draft-status-cue.md)
   with [STY-228](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-228-show-draft-and-publication-status-in-the-header.md)
   and [STY-217](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-217-editor-secondary-save-and-publish-and-draft-status-cue.md)
@@ -205,14 +205,14 @@ _Settled 2026-12-14 in `STY-186` D3–D4 and `STY-187` D3–D4 (story grilling c
     save to the shared draft."_ (replacing _"until you choose 'Publish changes'"_).
   - `RemovalDialog` (`removal.when`) in API mode (`STY-187`): _"It leaves the shared draft
     when you save."_ (keeping _"Move to Not doing"_ offered first).
-  - `DisconnectQuestion` (Sign out), `AccountPage` (`Sign out everywhere` & `Leave
-organisation`), `InvitationAcceptPage` (`discardQuestion`), `AuthNotice` and tab close
-    (`beforeunload`) (`STY-198`, split from `STY-186` D13): in API mode, leave/sign-out
-    warns **only** while local edits are still syncing, failed to sync, or stranded in-tab
-    after `403` access loss (`STY-198` S1), worded around _"unsaved edits in this tab"_;
-    already-synced private edits survive sign-out on the server silently, while leaving an
-    organisation deletes both unsynced local edits and saved private edits in that
-    organisation (`STY-198` S2).
+  - `DisconnectQuestion` (Sign out), `AccountPage` (`Sign out everywhere`),
+    `RemoveMemberQuestion` (`Leave organisation` on `Members`), `InvitationAcceptPage`
+    (`discardQuestion`), `AuthNotice` and tab close (`beforeunload`) (`STY-198`, split
+    from `STY-186` D13): in API mode, leave/sign-out warns **only** while local edits are
+    still syncing, failed to sync, or stranded in-tab after `403` access loss (`STY-198`
+    S1), worded around _"unsynced edits in this tab"_; edits saved privately survive
+    sign-out on the server silently, while leaving an organisation deletes both unsynced
+    local edits and edits saved privately in that organisation (`STY-198` S2).
   - `AssignedLeadsPanel` (self-unassign) and `Members` role/removal warnings (`STY-198`
     S3): note that ending edit access also deletes saved private edits on that roadmap
     (`STY-166`), not just edits "in this tab" (while Tenant Admins keep theirs when
@@ -446,7 +446,7 @@ adds the shortcut. STY-229 supplies the first Pass 2 link.
   [EPC-027](../backlog/EPC-027-editor-roadmap-editing-on-the-api/README.md),
   [EPC-026](../backlog/EPC-026-roadmaps-lists-and-versioned-api/README.md),
   [STY-186](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-186-editor-live-server-scratch-sync-hydration-and-discard.md),
-  [STY-198](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-198-unsynced-leave-warnings-and-cross-screen-private-edits-alignment.md),
+  [STY-198](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-198-unsynced-leave-warnings-and-cross-screen-private-edits-alignment.md),
   [STY-187](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-187-editor-save-to-shared-draft-and-draft-status-cue.md),
   [STY-217](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-217-editor-secondary-save-and-publish-and-draft-status-cue.md),
   [STY-188](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md),

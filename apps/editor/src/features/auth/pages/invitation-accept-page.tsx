@@ -27,9 +27,10 @@ import { apiSessionOf } from "@/domain/auth/auth-client"
 import type { InvitationPreview } from "@/domain/auth/invitation"
 import { ContentText } from "@/features/roadmaps/components/content-text"
 import { useHeldState } from "@/features/roadmaps/editing/held-state-context"
-import { useChangedRoadmapCountInTab } from "@/features/roadmaps/editing/pending-changes-context"
+import { useUnsyncedRoadmapCountInTab } from "@/features/roadmaps/editing/use-scratch-sync"
 import { formatDateAndTime } from "@/i18n"
 import { AppError, isAppError } from "@/lib/errors"
+import { useShownWhileOpen } from "@/lib/use-shown-while-open"
 
 import { BackToRoadmaps } from "../components/back-to-roadmaps"
 import { GateCard } from "../components/gate-card"
@@ -141,8 +142,8 @@ interface InvitationPreviewCardProps {
 /**
  * The invitation's preview (STY-112 Design 1B, D5–D7, D12–D14): who is already signed in
  * in this browser, if anyone, then what is offered and Accept and sign in. Accepting
- * leaves the session as it is until the provider's callback; with unpublished changes in
- * the tab it asks first, and lets them go only as the tab leaves.
+ * leaves the session as it is until the provider's callback; with unsynced local edits
+ * in the tab it asks first, and lets them go only as the tab leaves (STY-198 S2).
  */
 function InvitationPreviewCard({
   invitation,
@@ -153,7 +154,7 @@ function InvitationPreviewCard({
   const { state } = useAuth()
   const { redeemInvitation } = useApiAuth()
   const heldState = useHeldState()
-  const changed = useChangedRoadmapCountInTab()
+  const unsynced = useUnsyncedRoadmapCountInTab()
   const session = apiSessionOf(state)
   const titleId = useId()
   const [accepting, setAccepting] = useState(false)
@@ -243,7 +244,7 @@ function InvitationPreviewCard({
         disabled={accepting}
         busy={accepting}
         onClick={() => {
-          if (changed > 0) setAsking(true)
+          if (unsynced > 0) setAsking(true)
           else accept(false)
         }}
       />
@@ -252,9 +253,13 @@ function InvitationPreviewCard({
       </p>
       <DiscardQuestion
         open={asking}
-        count={changed}
+        count={unsynced}
         onClose={() => {
           setAsking(false)
+        }}
+        onSettled={() => {
+          setAsking(false)
+          accept(false)
         }}
         onDiscard={() => {
           setAsking(false)
@@ -317,23 +322,33 @@ function SummaryRow({
 
 interface DiscardQuestionProps {
   open: boolean
-  /** Roadmaps with unpublished changes in the tab, every tenant's. */
+  /** Roadmaps with unsynced local edits in the tab, every tenant's (STY-198 S2). */
   count: number
   onClose: () => void
+  /** All unsynced edits finished syncing while the dialog was open (STY-198 S2). */
+  onSettled: () => void
   onDiscard: () => void
 }
 
 /**
- * "Discard unpublished changes?" (STY-112 D12, as Sign out everywhere asks, STY-109 D10):
- * accepting signs in again, so the tab's changes can't be kept.
+ * "Discard unsynced edits?" (STY-112 D12, STY-198 S2): accepting signs in again, so
+ * unsynced local edits in this tab can't be kept, while edits saved privately stay safe
+ * on the server. If the last in-flight edit finishes syncing while open, proceeds cleanly
+ * as `DisconnectQuestion` does.
  */
 function DiscardQuestion({
   open,
   count,
   onClose,
+  onSettled,
   onDiscard,
 }: DiscardQuestionProps) {
   const { t } = useTranslation()
+  const shownCount = useShownWhileOpen(open && count > 0, count)
+  const nothingToDiscard = open && count === 0
+  useEffect(() => {
+    if (nothingToDiscard) onSettled()
+  }, [nothingToDiscard, onSettled])
   return (
     <AlertDialog
       open={open}
@@ -348,7 +363,7 @@ function DiscardQuestion({
           </AlertDialogTitle>
           <AlertDialogDescription>
             {t("invitation.discardQuestion.description")}{" "}
-            {t("invitation.discardQuestion.discards", { count })}
+            {t("invitation.discardQuestion.discards", { count: shownCount })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

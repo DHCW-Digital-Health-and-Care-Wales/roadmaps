@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react"
 
 import { useRoadmapScope } from "../roadmap-scope"
+import { atRiskSource } from "./at-risk-source"
 import { useHeldState } from "./held-state-context"
 import type {
   ScratchSyncController,
@@ -33,4 +34,13 @@ export function useScratchSyncSnapshot(
     controller ? controller.subscribe : NOOP_SUBSCRIBE,
     () => (controller ? controller.getSnapshot() : null),
   )
+}
+
+/**
+ * How many roadmaps across every API tenant currently hold unsynced or in-flight local
+ * edits in this tab (STY-198 S1). Re-renders only when that count changes.
+ */
+export function useUnsyncedRoadmapCountInTab(): number {
+  const atRisk = atRiskSource("api", useHeldState())
+  return useSyncExternalStore(atRisk.subscribe, atRisk.count)
 }

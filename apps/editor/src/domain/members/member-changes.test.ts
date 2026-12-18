@@ -27,37 +27,56 @@ const VIEWER: readonly Permission[] = []
 
 describe("roleChangeWarnings", () => {
   it.each([
-    ["Product Lead → Admin", PRODUCT_LEAD, ADMIN, [true, false, false]],
-    ["Product Lead → Viewer", PRODUCT_LEAD, VIEWER, [true, true, false]],
-    ["Admin → Product Lead", ADMIN, PRODUCT_LEAD, [false, true, true]],
-    ["Admin → Viewer", ADMIN, VIEWER, [false, true, true]],
-    ["Viewer → Product Lead", VIEWER, PRODUCT_LEAD, [false, false, false]],
-    ["Viewer → Admin", VIEWER, ADMIN, [false, false, false]],
+    ["Product Lead → Admin", PRODUCT_LEAD, ADMIN, [true, false, true, false]],
+    ["Product Lead → Viewer", PRODUCT_LEAD, VIEWER, [true, true, false, false]],
+    ["Admin → Product Lead", ADMIN, PRODUCT_LEAD, [false, true, false, true]],
+    ["Admin → Viewer", ADMIN, VIEWER, [false, true, false, true]],
+    [
+      "Viewer → Product Lead",
+      VIEWER,
+      PRODUCT_LEAD,
+      [false, false, false, false],
+    ],
+    ["Viewer → Admin", VIEWER, ADMIN, [false, false, false, false]],
     [
       "Product Lead → Product Lead",
       PRODUCT_LEAD,
       PRODUCT_LEAD,
-      [false, false, false],
+      [false, false, false, false],
     ],
-  ] as const)("%s", (_, from, to, [ends, unpublishable, revokes]) => {
-    expect(roleChangeWarnings(from, to)).toEqual({
-      endsAssignments: ends,
-      unpublishable,
-      revokesInvitations: revokes,
-    })
-  })
+  ] as const)(
+    "%s",
+    (_, from, to, [ends, deletesPrivateEdits, keepsPrivateEdits, revokes]) => {
+      expect(roleChangeWarnings(from, to)).toEqual({
+        endsAssignments: ends,
+        deletesPrivateEdits,
+        keepsPrivateEdits,
+        revokesInvitations: revokes,
+      })
+    },
+  )
 
   it("reads each rule from the permissions alone, whatever the roles are called", () => {
     expect(
       roleChangeWarnings(["roadmaps:edit-any"], ["roadmaps:edit"]),
     ).toEqual({
       endsAssignments: false,
-      unpublishable: true,
+      deletesPrivateEdits: true,
+      keepsPrivateEdits: false,
+      revokesInvitations: false,
+    })
+    expect(
+      roleChangeWarnings(["roadmaps:edit"], ["roadmaps:edit-any"]),
+    ).toEqual({
+      endsAssignments: true,
+      deletesPrivateEdits: false,
+      keepsPrivateEdits: true,
       revokesInvitations: false,
     })
     expect(roleChangeWarnings(["members:manage"], [])).toEqual({
       endsAssignments: false,
-      unpublishable: false,
+      deletesPrivateEdits: false,
+      keepsPrivateEdits: false,
       revokesInvitations: true,
     })
   })

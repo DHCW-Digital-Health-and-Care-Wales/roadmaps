@@ -17,6 +17,10 @@ export interface PendingChangesRegistry {
   readonly subscribe: (listener: () => void) => () => void
   /** How many roadmaps have pending changes, in every store: what the tab holds. */
   readonly changedRoadmapCount: () => number
+  /** Visits every `(tenantSlug, roadmapId)` pair that currently holds pending changes. */
+  readonly forEachChanged: (
+    visit: (tenantSlug: string | null, roadmapId: string) => void,
+  ) => void
   /** Forgets every store's changes. */
   readonly discardAll: () => void
   /** Forgets every store's notices. */
@@ -57,6 +61,13 @@ export function createPendingChangesRegistry(
         count += store.getSnapshot().changes.size
       }
       return count
+    },
+    forEachChanged(visit) {
+      for (const [tenantSlug, store] of stores) {
+        for (const roadmapId of store.getSnapshot().changes.keys()) {
+          visit(tenantSlug, roadmapId)
+        }
+      }
     },
     discardAll() {
       for (const store of stores.values()) store.discardAll()

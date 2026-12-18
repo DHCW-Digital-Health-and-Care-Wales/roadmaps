@@ -26,6 +26,7 @@ import { ContentText } from "./content-text"
 export function UnassignLeadQuestion({
   lead,
   self,
+  editsAny,
   title,
   others,
   pendingCount,
@@ -36,6 +37,8 @@ export function UnassignLeadQuestion({
 }: {
   lead: Lead
   self: boolean
+  /** Whether the signed-in person may edit every roadmap in the tenant (`roadmaps:edit-any`). */
+  editsAny: boolean
   title: LocalisedText
   /** The leads who stay. */
   others: readonly Lead[]
@@ -49,7 +52,19 @@ export function UnassignLeadQuestion({
   const cancelRef = useRef<HTMLButtonElement>(null)
   const name = lead.displayName
   const components = { title: <ContentText value={title} /> }
-  const discards = self && pendingCount > 0
+  const discards = self && !editsAny && pendingCount > 0
+  let description: string
+  if (discards) {
+    description = t("roadmaps.assignedLeads.unassign.discards", {
+      count: pendingCount,
+    })
+  } else if (self && editsAny) {
+    description = t("roadmaps.assignedLeads.unassign.descriptionSelfAdmin")
+  } else if (self) {
+    description = t("roadmaps.assignedLeads.unassign.descriptionSelf")
+  } else {
+    description = t("roadmaps.assignedLeads.unassign.description")
+  }
   return (
     <AlertDialog
       open
@@ -71,20 +86,7 @@ export function UnassignLeadQuestion({
             />
           </AlertDialogTitle>
           <AlertDialogDescription render={<div />}>
-            <p>
-              {t(
-                self
-                  ? "roadmaps.assignedLeads.unassign.descriptionSelf"
-                  : "roadmaps.assignedLeads.unassign.description",
-              )}
-            </p>
-            {discards && (
-              <p>
-                {t("roadmaps.assignedLeads.unassign.discards", {
-                  count: pendingCount,
-                })}
-              </p>
-            )}
+            <p>{description}</p>
             <p className="wrap-anywhere">
               {others.length === 0
                 ? t("roadmaps.assignedLeads.unassign.lastLead")

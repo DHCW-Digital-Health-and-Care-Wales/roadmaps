@@ -85,8 +85,9 @@ interface Variables {
  * settles through the adapter's replay, off the write hold (D6, DEF-015). Once answered,
  * unless its session or tenant was let go meanwhile, it reads the tenant's assignments and
  * roadmaps again (so `canEdit` follows), leaving the items' caches as they are. The person
- * unassigning themselves loses the roadmap's pending edits, only once the API says they
- * are unassigned, and hears so once both reads are back, or have failed (D2, D7). A
+ * unassigning themselves loses the roadmap's pending edits only once the API says they
+ * are unassigned and the re-read (or `editsAny` as fallback) shows their edit access
+ * ended, and hears so once both reads are back, or have failed (D2, D7, STY-198 S3). A
  * refusal for permission, or one finding nothing, checks the session too, as the
  * person's role or membership may have changed (D6). A 401 rejects to the query client,
  * which ends the session (ADR-018).
@@ -115,9 +116,8 @@ export function useLeadWrite(tenantSlug: string, roadmap: Roadmap) {
   }
 
   /**
-   * Takes the roadmap's editing and scratch presence away in the read roadmaps, as the
-   * API has just ended the assignment it came from and deleted the person's scratch, so
-   * the page turns view only even if the read after fails. A read that succeeds replaces it.
+   * Fallback when the read after a self-unassignment brought no fresh roadmap list: takes
+   * editing and scratch presence away in the cached list so the page turns view only.
    */
   function withdrawEditing({ tenantSlug, roadmap }: Bound) {
     client.setQueryData<Roadmap[]>(roadmapKeysFor(tenantSlug).list(), (read) =>
@@ -161,6 +161,35 @@ export function useLeadWrite(tenantSlug: string, roadmap: Roadmap) {
     }
   }
 
+  /**
+   * Re-reads the tenant's assignments and roadmaps and returns only data updated by this
+   * read (never stale pre-read cache entries, STY-198 S3).
+   */
+  async function readAgainFresh(bound: Bound) {
+    const assignmentsKey = assignmentKeysFor(bound.tenantSlug)
+    const listKey = roadmapKeysFor(bound.tenantSlug).list()
+    const beforeAssignments =
+      client.getQueryState(assignmentsKey)?.dataUpdatedAt ?? 0
+    const beforeList = client.getQueryState(listKey)?.dataUpdatedAt ?? 0
+    await readAgain(bound)
+    if (bound.scope.letGo()) return { letGo: true as const }
+    const assignmentsState =
+      client.getQueryState<RoadmapAssignments>(assignmentsKey)
+    const listState = client.getQueryState<readonly Roadmap[]>(listKey)
+    return {
+      letGo: false as const,
+      assignments:
+        assignmentsState?.data !== undefined &&
+        assignmentsState.dataUpdatedAt > beforeAssignments
+          ? assignmentsState.data
+          : undefined,
+      roadmap:
+        listState?.data !== undefined && listState.dataUpdatedAt > beforeList
+          ? listState.data.find((each) => each.id === bound.roadmap.id)
+          : undefined,
+    }
+  }
+
   async function unassigned(
     lead: Lead,
     { status }: UnassignOutcome,
@@ -172,49 +201,54 @@ export function useLeadWrite(tenantSlug: string, roadmap: Roadmap) {
           void readAgain(bound)
           return { kind: "unassigned", name: lead.displayName }
         }
-        const { id } = bound.roadmap
-        const discarded =
-          countChanges(bound.store.getSnapshot().changes.get(id)) > 0
-        // Detach before local discard so zero DELETE .../scratch is sent (the server
-        // already deleted the person's scratch if access ended, STY-186 D15).
-        bound.scratchSync.detachRoadmap(bound.tenantSlug, id)
-        bound.store.discard(id)
-        bound.store.clearNotice(id)
-        if (!bound.editsAny) withdrawEditing(bound)
-        await readAgain(bound)
+        const fresh = await readAgainFresh(bound)
+        if (fresh.letGo) return { kind: "left", discarded: false }
+        // Prefer the server's fresh `canEdit` answer over session-cached `editsAny`, so
+        // mid-session promotions and demotions stay truthful (STY-198 S3); fall back to
+        // `bound.editsAny` only when the re-read fails or has no active observer.
+        const keepsEditing = fresh.roadmap?.canEdit ?? bound.editsAny
+        let discarded = false
+        if (!keepsEditing) {
+          const { id } = bound.roadmap
+          discarded =
+            countChanges(bound.store.getSnapshot().changes.get(id)) > 0
+          // Detach before local discard so zero DELETE .../scratch is sent (the server
+          // already deleted the person's scratch when access ended, STY-186 D15).
+          bound.scratchSync.detachRoadmap(bound.tenantSlug, id)
+          bound.store.discard(id)
+          bound.store.clearNotice(id)
+          if (fresh.roadmap === undefined) withdrawEditing(bound)
+        }
         return { kind: "left", discarded }
       }
       case "not-found":
         await recheck(bound)
         return { kind: "problem", problem: { kind: "notFound" } }
-      case "unconfirmed":
+      case "unconfirmed": {
         if (!bound.self) {
           void readAgain(bound)
           return { kind: "problem", problem: { kind: "unconfirmed" } }
         }
         // The person's own: if the read after it no longer names them, it landed, and
         // they left, keeping their pending edits as it wasn't confirmed (D6).
-        if (!(await readAfterSaysLeft(lead, bound)))
+        const fresh = await readAgainFresh(bound)
+        if (
+          fresh.letGo ||
+          fresh.assignments === undefined ||
+          leadsForRoadmap(fresh.assignments, bound.roadmap).some(
+            (each) => each.personId === lead.personId,
+          )
+        ) {
           return { kind: "problem", problem: { kind: "unconfirmed" } }
-        if (!bound.editsAny) withdrawEditing(bound)
+        }
+        // If a fresh roadmap list arrived it already carries the server's `canEdit`;
+        // fall back to `withdrawEditing` only when no fresh list arrived and `!editsAny`.
+        if (fresh.roadmap === undefined && !bound.editsAny) {
+          withdrawEditing(bound)
+        }
         return { kind: "left", discarded: false }
+      }
     }
-  }
-
-  /** Whether the assignments, read again now, no longer name `lead` on the roadmap. */
-  async function readAfterSaysLeft(lead: Lead, bound: Bound) {
-    const key = assignmentKeysFor(bound.tenantSlug)
-    const before = client.getQueryState(key)?.dataUpdatedAt ?? 0
-    await readAgain(bound)
-    const after = client.getQueryState<RoadmapAssignments>(key)
-    return (
-      !bound.scope.letGo() &&
-      after?.data !== undefined &&
-      after.dataUpdatedAt > before &&
-      !leadsForRoadmap(after.data, bound.roadmap).some(
-        (each) => each.personId === lead.personId,
-      )
-    )
   }
 
   /** Sends `change`, returning how to handle its answer. */

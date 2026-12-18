@@ -17,7 +17,7 @@ import type { RoadmapScratchRepositoryFor } from "@/domain/roadmap/roadmap-scrat
 import { tenantQueryKey } from "@/features/auth/auth-scoped-queries"
 import { createExternalStore } from "@/lib/external-store"
 
-import { cachedRoadmapItems } from "../hooks/roadmap-queries"
+import { cachedRoadmapItems, cachedRoadmaps } from "../hooks/roadmap-queries"
 import {
   createWriteHoldStore,
   type WriteHoldStore,
@@ -97,6 +97,11 @@ export interface HeldStateOptions {
   readonly pendingChanges: PendingChangesRegistry
   readonly writeHold: WriteHoldStore
   readonly scratchSync?: ScratchSyncRegistry | undefined
+  /**
+   * Whether the tenant's cached roadmap list holds any server private edits
+   * (`hasScratch`, STY-198 D2–D3). Read before `forgetTenantData` clears the cache.
+   */
+  readonly hasCachedScratch?: ((tenantSlug: string) => boolean) | undefined
   /** Drops the data cached for one tenant. */
   readonly forgetTenantData: (tenantSlug: string) => void
 }
@@ -110,6 +115,7 @@ export function createHeldState({
     scratchRepositoryFor: () => null,
     getPersonId: () => null,
   }),
+  hasCachedScratch,
   forgetTenantData,
 }: HeldStateOptions): HeldState {
   const held = createExternalStore<HeldStateSnapshot>({
@@ -147,11 +153,14 @@ export function createHeldState({
       const left = leaving
       leaving = null
       if (reason === "tenant-removed" && tenantSlug !== undefined) {
-        // Detach and reset the tenant's scratch controllers before local discard so
-        // zero DELETE is sent and late answers are ignored (STY-186 D15).
+        // Read cached server scratch presence before detaching or clearing tenant queries
+        // (STY-198 S2, D2–D3), then detach controllers before local discard so zero
+        // DELETE is sent and late answers are ignored (STY-186 D15).
+        const hadCachedScratch = hasCachedScratch?.(tenantSlug) ?? false
         scratchSync.detachTenant(tenantSlug)
         const store = pendingChanges.storeFor(tenantSlug)
-        const changesDiscarded = store.getSnapshot().changes.size > 0
+        const changesDiscarded =
+          store.getSnapshot().changes.size > 0 || hadCachedScratch
         store.discardAll()
         store.clearNotices()
         writeHold.discardTenant(tenantSlug)
@@ -169,17 +178,21 @@ export function createHeldState({
         update({ notice, tenants })
         return
       }
-      // Detach and reset every scratch controller before local discard (STY-186 D15).
+      // Measure unsynced local edits before detaching controllers so person-mismatch only
+      // claims edits were lost when unsynced local work existed (STY-198 S2), then detach
+      // every controller before local discard so zero DELETE is sent (STY-186 D15).
+      const notice: DiscardNotice | null =
+        reason === "person-mismatch"
+          ? {
+              reason,
+              changesDiscarded: scratchSync.unsyncedRoadmapCount() > 0,
+            }
+          : null
       scratchSync.detachAll()
-      const changesDiscarded = pendingChanges.changedRoadmapCount() > 0
       pendingChanges.discardAll()
       pendingChanges.clearNotices()
       writeHold.discardAll()
-      update({
-        notice:
-          reason === "person-mismatch" ? { reason, changesDiscarded } : null,
-        tenants: new Set(),
-      })
+      update({ notice, tenants: new Set() })
     },
     dismissNotice() {
       update({ notice: null })
@@ -229,6 +242,10 @@ export function createAppHeldState(
     pendingChanges,
     writeHold,
     scratchSync,
+    hasCachedScratch: (tenantSlug) =>
+      cachedRoadmaps(queryClient, tenantSlug)?.some(
+        (roadmap) => roadmap.hasScratch,
+      ) ?? false,
     forgetTenantData: (tenantSlug) => {
       queryClient.removeQueries({ queryKey: tenantQueryKey(tenantSlug) })
     },

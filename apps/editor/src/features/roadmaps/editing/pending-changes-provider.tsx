@@ -16,41 +16,44 @@ import { DisconnectRequestContext } from "@/features/auth/disconnect-request"
 import { useAuth } from "@/features/auth/use-auth"
 
 import { isKey, roadmapKeyScope } from "../hooks/roadmap-queries"
+import { atRiskSource, type AtRiskSource } from "./at-risk-source"
 import { DisconnectQuestionContext } from "./disconnect-question-context"
+import { useHeldState } from "./held-state-context"
 import { reconcileItems, reconcileRoadmap } from "./pending-changes"
 import { PendingChangesContext } from "./pending-changes-context"
 import type { PendingChangesRegistry } from "./pending-changes-registry"
 
 export interface PendingChangesProviderProps {
-  /** The app's stores, one per scope, from `createAppHeldState`. */
-  registry: PendingChangesRegistry
   children: ReactNode
 }
 
 /**
  * Holds every roadmap's pending edits for the life of the tab (ADR-012), outside the
  * query cache so Disconnect does not drop them. It drops, after each fresh read, every
- * change the data source already holds; asks before the tab is closed while any change
- * is pending; and holds the question Disconnect asks, whether to keep them, which
- * `DisconnectQuestion` puts to the Product Lead from inside the router. In API mode, Sign
- * out asks only whether to discard them (STY-109 D10): another person may sign in next,
- * so they can't be kept, and they go once the sign-out is confirmed, not before. Each
+ * change the data source already holds; asks before the tab is closed while unsaved work
+ * is at risk; and holds the question Disconnect asks, whether to keep them, which
+ * `DisconnectQuestion` puts to the Product Lead from inside the router. In API mode,
+ * closing the tab and Sign out warn only while local edits are still unsynced or
+ * stranded in this tab (STY-198 S1), and Sign out offers no Keep (STY-109 D10): another
+ * person may sign in next, so local state clears once sign-out is confirmed. Each
  * tenant's roadmaps have a store of their own (STY-129 S3); what Disconnect and leaving
  * the tab ask about is every store's.
  */
 export function PendingChangesProvider({
-  registry,
   children,
 }: PendingChangesProviderProps) {
   const queryClient = useQueryClient()
   const [asking, setAsking] = useState(false)
   const { mode, disconnect } = useAuth()
+  const held = useHeldState()
+  const registry = held.pendingChanges
+  const atRisk = atRiskSource(mode, held)
 
   useEffect(
     () => reconcileOnRead(queryClient, registry),
     [queryClient, registry],
   )
-  useLeaveWarning(registry)
+  useLeaveWarning(atRisk)
 
   const leave = () => {
     setAsking(false)
@@ -60,7 +63,7 @@ export function PendingChangesProvider({
     disconnect()
   }
   const requestDisconnect = () => {
-    if (registry.changedRoadmapCount() === 0) {
+    if (atRisk.count() === 0) {
       leave()
       return
     }
@@ -139,23 +142,24 @@ function reconcileOnRead(
 }
 
 /**
- * The browser's "Leave site?" question, only while any change is pending (S8). It asks
- * the registry again as the tab leaves: changes discarded just before leaving, as
- * accepting an invitation does (STY-112 D12), are gone before this listener is removed.
+ * The browser's "Leave site?" question: while any pending edit exists in Sheets mode
+ * (S8), or while any local edit is still unsynced, failing or stranded in API mode
+ * (STY-198 S1). Re-checks as the tab leaves so changes discarded just before leaving, as
+ * accepting an invitation does (STY-112 D12), never trigger a stale prompt.
  */
-function useLeaveWarning(registry: PendingChangesRegistry) {
+function useLeaveWarning(atRisk: Pick<AtRiskSource, "subscribe" | "count">) {
   const pending = useSyncExternalStore(
-    registry.subscribe,
-    () => registry.changedRoadmapCount() > 0,
+    atRisk.subscribe,
+    () => atRisk.count() > 0,
   )
   useEffect(() => {
     if (!pending) return
     const ask = (event: BeforeUnloadEvent) => {
-      if (registry.changedRoadmapCount() > 0) event.preventDefault()
+      if (atRisk.count() > 0) event.preventDefault()
     }
     window.addEventListener("beforeunload", ask)
     return () => {
       window.removeEventListener("beforeunload", ask)
     }
-  }, [pending, registry])
+  }, [pending, atRisk])
 }

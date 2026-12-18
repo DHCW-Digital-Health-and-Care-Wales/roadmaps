@@ -149,7 +149,7 @@ describe("An Admin managing a roadmap's leads", () => {
       "Unassign Rhys Pritchard from Product A roadmap?",
     )
     expect(question).toHaveTextContent(
-      "They'll lose edit access to this roadmap straight away, and any unpublished changes they have on it can no longer be published.",
+      "They'll lose edit access to this roadmap straight away, and any edits they saved privately on it will be permanently deleted.",
     )
     expect(question).toHaveTextContent(
       "Carys Evans will remain an assigned lead.",
@@ -461,6 +461,44 @@ describe("An Admin managing a roadmap's leads", () => {
       expect(moreButton()).toHaveFocus()
     })
   })
+
+  it("keeps an Admin's private edits when they unassign themselves from a stale lead list (STY-198 S3)", async () => {
+    const { user, unassignLead } = await renderLeadsPage({
+      permissions: ADMIN,
+      answers: [
+        assignmentsOf([YOU, CARYS], [YOU, CARYS]),
+        assignmentsOf([YOU, CARYS], [YOU, CARYS]),
+        assignmentsOf([CARYS], [CARYS]),
+      ],
+    })
+    await main().findByRole("heading", { level: 3, name: "First now" })
+    await editItemText(user, "First now", "Title", "Admin edit kept")
+
+    const panel = await openPanel(user)
+    await user.click(
+      within(panel).getByRole("button", { name: "Unassign myself" }),
+    )
+    const question = await confirmQuestion()
+    expect(question).toHaveTextContent(
+      "You'll still be able to edit this roadmap as an admin, and your edits saved privately won't be deleted.",
+    )
+    expect(question).not.toHaveTextContent(/permanently deleted|discards/)
+
+    await user.click(
+      within(question).getByRole("button", { name: "Unassign myself" }),
+    )
+
+    expect(unassignLead).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "producta" }),
+      YOU.personId,
+    )
+    const notice = await findLeftNotice()
+    expect(notice).toHaveTextContent(
+      "You're no longer assigned to Product A roadmap",
+    )
+    expect(notice).not.toHaveTextContent(/deleted|discarded|view only/i)
+    expect(main().getAllByText("Admin edit kept")).not.toHaveLength(0)
+  })
 })
 
 describe("A lead managing the roadmap they lead", () => {
@@ -510,7 +548,7 @@ describe("A lead managing the roadmap they lead", () => {
       "Unassign yourself from Product A roadmap?",
     )
     expect(question).toHaveTextContent(
-      "You have 1 unpublished change in this tab. Unassigning yourself discards it, and this can't be undone.",
+      "You'll lose edit access straight away, and your 1 private edit on this roadmap will be permanently deleted. This can't be undone.",
     )
     expect(question).toHaveTextContent(
       "No product leads will be assigned — only admins will be able to edit this roadmap until a lead is assigned.",
@@ -521,7 +559,7 @@ describe("A lead managing the roadmap they lead", () => {
 
     await user.click(
       within(question).getByRole("button", {
-        name: "Discard and unassign myself",
+        name: "Delete edits and unassign myself",
       }),
     )
 
@@ -537,7 +575,7 @@ describe("A lead managing the roadmap they lead", () => {
       "You're no longer assigned to Product A roadmap",
     )
     expect(notice).toHaveTextContent(
-      "Your unpublished changes were discarded and this page is now view only.",
+      "Your private edits were permanently deleted and this page is now view only.",
     )
     expect(screen.queryByRole("dialog")).toBeNull()
     expect(screen.queryByRole("alertdialog")).toBeNull()
@@ -599,7 +637,7 @@ describe("A lead managing the roadmap they lead", () => {
     )
     await user.click(
       within(await confirmQuestion()).getByRole("button", {
-        name: "Discard and unassign myself",
+        name: "Delete edits and unassign myself",
       }),
     )
 
@@ -633,7 +671,7 @@ describe("A lead managing the roadmap they lead", () => {
     )
     await user.click(
       within(await confirmQuestion()).getByRole("button", {
-        name: "Discard and unassign myself",
+        name: "Delete edits and unassign myself",
       }),
     )
 

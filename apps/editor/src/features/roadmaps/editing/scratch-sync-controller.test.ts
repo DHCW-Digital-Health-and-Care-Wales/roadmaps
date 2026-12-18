@@ -2486,3 +2486,103 @@ describe("ScratchSyncController — S3: Late answers cannot restart a discarded 
     })
   })
 })
+
+describe("ScratchSyncController — unsynced-only work signal (STY-198 S1)", () => {
+  it("reports hasUnsyncedWork false during initial GET loading and after 401 when edits are already synced", async () => {
+    const ctx = setup()
+
+    // Initial GET .../scratch read on a clean roadmap is not unsynced work.
+    const hydrating = ctx.controller.hydrate(roadmap, items)
+    expect(ctx.controller.getSnapshot()).toMatchObject({
+      phase: "loading",
+      hasUnsyncedWork: false,
+    })
+    ctx.double.reads[0]?.control.resolve({ status: "absent" })
+    await hydrating
+
+    // Sync an edit to the server scratch.
+    await syncTitle(ctx, "Already synced", VERSION_1, T1)
+    expect(ctx.controller.getSnapshot()).toMatchObject({
+      phase: "synced",
+      hasUnsyncedWork: false,
+    })
+
+    // A 401 on Refresh when edits are already synced does not mark them unsynced.
+    const refreshing = ctx.controller.refresh(roadmap, items)
+    await flushMicrotasks()
+    ctx.double.reads[1]?.control.reject(
+      new AppError("unauthenticated", { status: 401 }),
+    )
+    await refreshing
+    expect(ctx.controller.getSnapshot()).toMatchObject({
+      phase: "unauthenticated",
+      unsyncedCount: 0,
+      hasUnsyncedWork: false,
+    })
+
+    // Making a further local edit while expired DOES mark unsynced work.
+    ctx.store.update(roadmap.id, (c) =>
+      editRoadmap(c, roadmap, { title: "Edited while expired" }),
+    )
+    expect(ctx.controller.getSnapshot()).toMatchObject({
+      phase: "unauthenticated",
+      unsyncedCount: 1,
+      hasUnsyncedWork: true,
+    })
+  })
+
+  it("reports hasUnsyncedWork false on stale-conflict when no unsynced local edits exist", async () => {
+    const ctx = setup()
+    await hydrateAbsent(ctx)
+    await syncTitle(ctx, "Synced V1", VERSION_1, T1)
+
+    // Save on already-synced V1 hits 409 from another tab: no unsynced local edits.
+    const saving = ctx.controller.save()
+    await flushMicrotasks()
+    ctx.double.saves[0]?.control.resolve({ status: "version-conflict" })
+    await flushMicrotasks()
+    ctx.double.reads[1]?.control.resolve(
+      loaded({
+        version: VERSION_2,
+        updatedAt: T2,
+        changes: {
+          ...NO_CHANGES,
+          roadmap: { title: { base: "NHS Wales App", value: "Other tab V2" } },
+        },
+      }),
+    )
+    await saving
+    expect(ctx.controller.getSnapshot()).toMatchObject({
+      phase: "stale-conflict",
+      unsyncedCount: 0,
+      hasUnsyncedWork: false,
+    })
+  })
+
+  it("reports hasUnsyncedWork true on stale-conflict when unsynced local edits exist", async () => {
+    const ctx = setup()
+    await hydrateAbsent(ctx)
+    ctx.store.update(roadmap.id, (c) =>
+      editRoadmap(c, roadmap, { title: "Unsynced Tab B" }),
+    )
+    await flushMicrotasks()
+    ctx.double.writes[0]?.control.resolve({ status: "version-conflict" })
+    await flushMicrotasks()
+    ctx.double.reads[1]?.control.resolve(
+      loaded({
+        version: VERSION_2,
+        updatedAt: T2,
+        changes: {
+          ...NO_CHANGES,
+          roadmap: { title: { base: "NHS Wales App", value: "Tab A V2" } },
+        },
+      }),
+    )
+    await flushMicrotasks()
+    expect(ctx.controller.getSnapshot()).toMatchObject({
+      phase: "stale-conflict",
+      unsyncedCount: 1,
+      hasUnsyncedWork: true,
+    })
+  })
+})

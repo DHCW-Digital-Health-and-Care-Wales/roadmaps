@@ -97,14 +97,14 @@ test("the last lead unassigns themselves, losing their pending edit, and the pag
   await expect(page.getByRole("alertdialog")).toContainText(
     "No product leads will be assigned — only admins will be able to edit this roadmap until a lead is assigned.",
   )
-  await confirmUnassign(page, "Discard and unassign myself")
+  await confirmUnassign(page, "Delete edits and unassign myself")
 
   const notice = main(page)
     .getByRole("status")
     .filter({ hasText: "You're no longer assigned to" })
   await expect(notice).toBeFocused()
   await expect(notice).toContainText(
-    "Your unpublished changes were discarded and this page is now view only.",
+    "Your private edits were permanently deleted and this page is now view only.",
   )
   await expect(page.getByRole("dialog")).toHaveCount(0)
   await expect(main(page).getByRole("heading", { name: item })).toHaveCount(0)

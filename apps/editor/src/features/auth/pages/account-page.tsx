@@ -17,12 +17,13 @@ import { Button } from "@/components/ui/button"
 import type { ApiSession, TenantMembership } from "@/domain/auth/api-session"
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
 import { ContentText } from "@/features/roadmaps/components/content-text"
-import { useChangedRoadmapCountInTab } from "@/features/roadmaps/editing/pending-changes-context"
+import { useUnsyncedRoadmapCountInTab } from "@/features/roadmaps/editing/use-scratch-sync"
 import {
   useWorkspaceLinks,
   useWorkspaceTenant,
 } from "@/features/roadmaps/navigation/workspace-links"
 import { formatDateAndTime } from "@/i18n"
+import { useShownWhileOpen } from "@/lib/use-shown-while-open"
 import { cn } from "@/lib/utils"
 
 import { MembershipRoadmaps } from "../components/membership-roadmaps"
@@ -255,8 +256,8 @@ interface SignOutEverywhereQuestionProps {
 }
 
 /**
- * "Sign out everywhere?" (STY-109 D10): what it ends, and, while changes are pending in
- * this tab, that they go too, once the sign-out is confirmed.
+ * "Sign out everywhere?" (STY-109 D10, STY-198 S1): what it ends, and, while unsynced
+ * local edits remain in this tab, that they go too, once the sign-out is confirmed.
  */
 function SignOutEverywhereQuestion({
   open,
@@ -264,8 +265,9 @@ function SignOutEverywhereQuestion({
 }: SignOutEverywhereQuestionProps) {
   const { t } = useTranslation()
   const { signOutAll } = useApiAuth()
-  // Every tenant's, as signing out discards them all (STY-129 S3).
-  const count = useChangedRoadmapCountInTab()
+  // Every tenant's unsynced local edits, as signing out drops what hasn't synced yet
+  // while leaving edits saved privately on the server (STY-129 S3, STY-198 S1).
+  const count = useShownWhileOpen(open, useUnsyncedRoadmapCountInTab())
   return (
     <AlertDialog
       open={open}

@@ -10,12 +10,22 @@ import {
 import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { editRoadmap } from "@/features/roadmaps/editing/pending-changes"
+import {
+  createControlledScratchRepository,
+  syncRoadmapEdit,
+} from "@/features/roadmaps/editing/testing/controlled-scratch-repository"
 import type { Language } from "@/i18n"
 import { renderWithProviders } from "@/test/render-with-providers"
 
 const roadmaps = [
-  createTestRoadmap("producta", "Product A"),
-  createTestRoadmap("productb", "Product B"),
+  createTestRoadmap("producta", "Product A", {
+    itemsLocation: "0190f1c2-0000-7000-8000-000000000010",
+    canEdit: true,
+  }),
+  createTestRoadmap("productb", "Product B", {
+    itemsLocation: "0190f1c2-0000-7000-8000-000000000011",
+    canEdit: true,
+  }),
 ]
 
 /** A local time, so the page's own local formatting reads the same on any host. */
@@ -177,7 +187,8 @@ describe("signing out everywhere (STY-109 D10)", () => {
     expect(dialog).toHaveAccessibleDescription(
       "This ends your Roadmap Editor sessions on every browser and device, including this tab.",
     )
-    expect(dialog).not.toHaveTextContent("unpublished changes")
+    expect(dialog).not.toHaveTextContent("unsynced edits")
+    expect(dialog).not.toHaveTextContent("saved privately")
     expect(signOutAll).not.toHaveBeenCalled()
 
     await user.click(
@@ -208,11 +219,11 @@ describe("signing out everywhere (STY-109 D10)", () => {
   it.each([
     [
       ["producta"],
-      "1 roadmap has unpublished changes in this tab. They'll be discarded, and this can't be undone.",
+      "Unsynced edits to 1 roadmap in this tab will be discarded and can't be undone — edits saved privately stay safe.",
     ],
     [
       ["producta", "productb"],
-      "2 roadmaps have unpublished changes in this tab. They'll be discarded, and this can't be undone.",
+      "Unsynced edits to 2 roadmaps in this tab will be discarded and can't be undone — edits saved privately stay safe.",
     ],
   ])(
     "says how many roadmaps' changes it discards, for %j",
@@ -237,6 +248,45 @@ describe("signing out everywhere (STY-109 D10)", () => {
       expect(await screen.findByRole("alertdialog")).toHaveTextContent(sentence)
     },
   )
+
+  it("omits the discard warning once private edits are synced to the server (STY-198 S1)", async () => {
+    const scratchDouble = createControlledScratchRepository()
+    const rendered = await renderWithProviders({
+      authMode: "api",
+      authState: apiConnected(createTestApiSession()),
+      path: "/account",
+      roadmaps,
+      scratchRepositoryFor: (tenant) =>
+        tenant === "dhcw" ? scratchDouble.repository : null,
+    })
+    const [first] = roadmaps
+    if (!first) throw new Error("Expected roadmap")
+    const controller = rendered.heldState.scratchSync.controllerFor(
+      "dhcw",
+      first.id,
+    )
+    await act(async () => {
+      await syncRoadmapEdit(
+        controller,
+        scratchDouble,
+        rendered.heldState.pendingChanges.storeFor("dhcw"),
+        first,
+        () => editRoadmap(NO_CHANGES, first, { title: "Synced on server" }),
+      )
+    })
+
+    const user = userEvent.setup()
+    await user.click(
+      main().getByRole("button", { name: "Sign out everywhere" }),
+    )
+    const dialog = await screen.findByRole("alertdialog", {
+      name: "Sign out everywhere?",
+    })
+    expect(dialog).toHaveAccessibleDescription(
+      "This ends your Roadmap Editor sessions on every browser and device, including this tab.",
+    )
+    expect(dialog).not.toHaveTextContent("unsynced edits")
+  })
 })
 
 describe("the Account page in Welsh", () => {

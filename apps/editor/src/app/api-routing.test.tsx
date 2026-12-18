@@ -9,7 +9,14 @@ import {
 } from "@/domain/auth/testing/test-api-session"
 import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
+import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import { editRoadmap } from "@/features/roadmaps/editing/pending-changes"
+import {
+  createControlledScratchRepository,
+  hydrateControllerAbsent,
+  syncRoadmapEdit,
+} from "@/features/roadmaps/editing/testing/controlled-scratch-repository"
+import { roadmapKeysFor } from "@/features/roadmaps/hooks/roadmap-queries"
 import { createInMemoryRoadmapRepository } from "@/features/roadmaps/testing/in-memory-roadmap-repository"
 import { renderWithProviders } from "@/test/render-with-providers"
 
@@ -344,7 +351,9 @@ describe("API mode, when the session moves the tab (STY-109 D10, D14, D17)", () 
     expect(alert).toHaveTextContent(
       "You're no longer a member of that organisation",
     )
-    expect(alert).toHaveTextContent("Your changes in this tab were discarded.")
+    expect(alert).toHaveTextContent(
+      "Your private edits to its roadmaps were permanently deleted.",
+    )
     expect(alert).toHaveAttribute("data-variant", "destructive")
   })
 
@@ -438,8 +447,16 @@ describe("API mode, when the session moves the tab (STY-109 D10, D14, D17)", () 
   })
 
   it.each([
-    [false, "warning", "Someone else signed in to the editor in this browser"],
-    [true, "destructive", "Your changes in this tab were discarded"],
+    [
+      false,
+      "warning",
+      "Someone else signed in to the editor in this browser, so this tab signed you out.",
+    ],
+    [
+      true,
+      "destructive",
+      "Unsynced edits in this tab were discarded and this tab signed out, while edits saved privately stay safe. Sign in with your account to carry on.",
+    ],
   ])(
     "says another person signed in, in red only when changes went (changes held: %s, D17)",
     async (changed, variant, text) => {
@@ -468,6 +485,137 @@ describe("API mode, when the session moves the tab (STY-109 D10, D14, D17)", () 
       expect(alert).toHaveAttribute("data-variant", variant)
     },
   )
+
+  it("reports lost private edits in red on tenant-removed when an unopened roadmap has cached hasScratch (STY-198 S2, D2–D3)", async () => {
+    const roadmapWithScratch = createTestRoadmap("productb", "Product B", {
+      canEdit: true,
+      hasScratch: true,
+    })
+    const { authClient, heldState, router } = await renderWithProviders({
+      authMode: "api",
+      authState: connected,
+      path: "/dhcw/",
+      roadmaps: [roadmapWithScratch],
+    })
+    // Wait for the roadmap list query to populate the tenant's cache (never opening productb).
+    await main().findByRole("link", { name: "Product B" })
+    expect(heldState.pendingChanges.changedRoadmapCount()).toBe(0)
+
+    act(() => {
+      authClient.setState(
+        apiConnected(
+          createTestApiSession({
+            memberships: [],
+            idleExpiresAt: Date.now() + 3_600_000,
+          }),
+        ),
+      )
+    })
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/")
+    })
+    const alert = main().getByRole("alert")
+    expect(alert).toHaveAttribute("data-variant", "destructive")
+    expect(alert).toHaveTextContent(
+      "You're no longer a member of that organisation",
+    )
+  })
+
+  it("does not let an earlier clean controller hide a fresher cached hasScratch from another tab on tenant-removed (STY-198 S2)", async () => {
+    const cleanRoadmap = createTestRoadmap("producta", "Product A", {
+      canEdit: true,
+      hasScratch: false,
+    })
+    const scratch = createControlledScratchRepository()
+    const { authClient, heldState, queryClient, router } =
+      await renderWithProviders({
+        authMode: "api",
+        authState: connected,
+        path: "/dhcw/",
+        roadmaps: [cleanRoadmap],
+        scratchRepositoryFor: (tenant) =>
+          tenant === "dhcw" ? scratch.repository : null,
+      })
+    await main().findByRole("link", { name: "Product A" })
+
+    // Open clean roadmap in this tab so its controller records synced with no version.
+    const controller = heldState.scratchSync.controllerFor("dhcw", "producta")
+    await act(async () => {
+      await hydrateControllerAbsent(controller, scratch, cleanRoadmap, [])
+    })
+
+    // Another tab creates private edits and this tab refreshes the roadmap list.
+    act(() => {
+      queryClient.setQueryData(roadmapKeysFor("dhcw").list(), [
+        { ...cleanRoadmap, hasScratch: true },
+      ])
+    })
+
+    act(() => {
+      authClient.setState(
+        apiConnected(
+          createTestApiSession({
+            memberships: [],
+            idleExpiresAt: Date.now() + 3_600_000,
+          }),
+        ),
+      )
+    })
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/")
+    })
+    const alert = main().getByRole("alert")
+    expect(alert).toHaveAttribute("data-variant", "destructive")
+    expect(alert).toHaveTextContent(
+      "Your private edits to its roadmaps were permanently deleted.",
+    )
+  })
+
+  it("keeps person-mismatch as a warning when all private edits in this tab were already synced (STY-198 S2)", async () => {
+    const editable = createTestRoadmap("producta", "Product A", {
+      canEdit: true,
+    })
+    const items = [
+      createTestRoadmapItem("Online booking", {
+        id: "0190f1c2-0000-7000-8000-0000000000a1",
+      }),
+    ]
+    const scratch = createControlledScratchRepository()
+    const { authClient, heldState, router } = await renderWithProviders({
+      authMode: "api",
+      authState: connected,
+      path: "/dhcw/families",
+      roadmaps: [editable],
+      scratchRepositoryFor: (tenant) =>
+        tenant === "dhcw" ? scratch.repository : null,
+    })
+
+    const controller = heldState.scratchSync.controllerFor("dhcw", "producta")
+    await act(async () => {
+      await syncRoadmapEdit(
+        controller,
+        scratch,
+        heldState.pendingChanges.storeFor("dhcw"),
+        editable,
+        () => editRoadmap(NO_CHANGES, editable, { title: "Synced Product A" }),
+        { items },
+      )
+    })
+
+    act(() => {
+      authClient.setState({ status: "ready", lastError: "person-mismatch" })
+      heldState.discard("person-mismatch")
+    })
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/sign-in")
+    })
+    const alert = main().getByRole("alert")
+    expect(alert).toHaveAttribute("data-variant", "warning")
+    expect(scratch.discards).toHaveLength(0)
+  })
 })
 
 describe("API mode's invitation page (STY-112 D5, D15, D16)", () => {

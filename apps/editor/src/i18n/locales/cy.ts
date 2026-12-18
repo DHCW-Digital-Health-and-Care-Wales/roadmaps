@@ -200,33 +200,45 @@ export const cy = {
       personMismatchDiscarded: {
         title: "Mewngofnododd rhywun arall ar y porwr hwn",
         description:
-          "Cafodd eich newidiadau yn y tab hwn eu taflu, a chafodd y tab hwn ei allgofnodi. Mewngofnodwch gyda'ch cyfrif i barhau.",
+          "Cafodd golygiadau heb eu cysoni yn y tab hwn eu taflu a chafodd y tab hwn ei allgofnodi, tra bod golygiadau a gadwyd yn breifat yn aros yn ddiogel. Mewngofnodwch gyda'ch cyfrif i barhau.",
       },
       signOutAllIncomplete: "Doedd dim modd eich allgofnodi ym mhobman",
       tenantRemoved:
         "Dydych chi ddim yn aelod o'r sefydliad hwnnw mwyach, felly mae'r tab hwn wedi'i adael.",
       tenantRemovedDiscarded: {
         title: "Dydych chi ddim yn aelod o'r sefydliad hwnnw mwyach",
-        description: "Cafodd eich newidiadau yn y tab hwn eu taflu.",
+        description:
+          "Cafodd eich golygiadau preifat i'w fapiau trywydd eu dileu'n barhaol.",
       },
       left: "Rydych chi wedi gadael <organisation />.",
       leftDiscarded:
-        "Rydych chi wedi gadael <organisation />. Cafodd eich newidiadau i'w fapiau trywydd yn y tab hwn eu taflu.",
+        "Rydych chi wedi gadael <organisation />. Cafodd eich golygiadau preifat i'w fapiau trywydd eu dileu'n barhaol.",
       signOutQuestion: {
-        title: "Taflu eich newidiadau ac allgofnodi?",
+        title: "Taflu golygiadau heb eu cysoni ac allgofnodi?",
         description_zero:
-          "Does dim mapiau trywydd â newidiadau heb eu cyhoeddi yn y tab hwn.",
+          "Does dim mapiau trywydd â golygiadau heb eu cysoni yn y tab hwn.",
         description_one:
-          "Mae gan {{count, number}} map trywydd newidiadau heb eu cyhoeddi yn y tab hwn. Bydd allgofnodi'n eu taflu, ac mae hyn yn derfynol.",
+          "Mae gan {{count, number}} map trywydd olygiadau heb eu cysoni yn y tab hwn y bydd allgofnodi'n eu taflu, ac mae hyn yn derfynol. Mae golygiadau a gadwyd yn breifat yn aros yn ddiogel ar eich cyfrif.",
         description_two:
-          "Mae gan {{count, number}} fap trywydd newidiadau heb eu cyhoeddi yn y tab hwn. Bydd allgofnodi'n eu taflu, ac mae hyn yn derfynol.",
+          "Mae gan {{count, number}} fap trywydd olygiadau heb eu cysoni yn y tab hwn y bydd allgofnodi'n eu taflu, ac mae hyn yn derfynol. Mae golygiadau a gadwyd yn breifat yn aros yn ddiogel ar eich cyfrif.",
         description_few:
-          "Mae gan {{count, number}} map trywydd newidiadau heb eu cyhoeddi yn y tab hwn. Bydd allgofnodi'n eu taflu, ac mae hyn yn derfynol.",
+          "Mae gan {{count, number}} map trywydd olygiadau heb eu cysoni yn y tab hwn y bydd allgofnodi'n eu taflu, ac mae hyn yn derfynol. Mae golygiadau a gadwyd yn breifat yn aros yn ddiogel ar eich cyfrif.",
         description_many:
-          "Mae gan {{count, number}} map trywydd newidiadau heb eu cyhoeddi yn y tab hwn. Bydd allgofnodi'n eu taflu, ac mae hyn yn derfynol.",
+          "Mae gan {{count, number}} map trywydd olygiadau heb eu cysoni yn y tab hwn y bydd allgofnodi'n eu taflu, ac mae hyn yn derfynol. Mae golygiadau a gadwyd yn breifat yn aros yn ddiogel ar eich cyfrif.",
         description_other:
-          "Mae gan {{count, number}} o fapiau trywydd newidiadau heb eu cyhoeddi yn y tab hwn. Bydd allgofnodi'n eu taflu, ac mae hyn yn derfynol.",
-        confirm: "Taflu newidiadau ac allgofnodi",
+          "Mae gan {{count, number}} o fapiau trywydd olygiadau heb eu cysoni yn y tab hwn y bydd allgofnodi'n eu taflu, ac mae hyn yn derfynol. Mae golygiadau a gadwyd yn breifat yn aros yn ddiogel ar eich cyfrif.",
+        listLabel_zero: "Dim mapiau trywydd â golygiadau heb eu cysoni",
+        listLabel_one:
+          "{{count, number}} map trywydd â golygiadau heb eu cysoni",
+        listLabel_two:
+          "{{count, number}} fap trywydd â golygiadau heb eu cysoni",
+        listLabel_few:
+          "{{count, number}} map trywydd â golygiadau heb eu cysoni",
+        listLabel_many:
+          "{{count, number}} map trywydd â golygiadau heb eu cysoni",
+        listLabel_other:
+          "{{count, number}} o fapiau trywydd â golygiadau heb eu cysoni",
+        confirm: "Taflu golygiadau ac allgofnodi",
       },
     },
   },
@@ -312,22 +324,22 @@ export const cy = {
         "Gwiriwch eich cysylltiad â'r rhyngrwyd a rhowch gynnig arall arni.",
     },
     discardQuestion: {
-      title: "Taflu newidiadau heb eu cyhoeddi?",
+      title: "Taflu golygiadau heb eu cysoni?",
       description:
-        "Mae derbyn y gwahoddiad hwn yn eich mewngofnodi eto yn y porwr hwn.",
+        "Mae derbyn yn eich mewngofnodi eto yn y porwr hwn, tra bod golygiadau a gadwyd yn breifat yn aros yn ddiogel.",
       discards_zero:
-        "Does dim mapiau trywydd â newidiadau heb eu cyhoeddi yn y tab hwn.",
+        "Does dim mapiau trywydd â golygiadau heb eu cysoni yn y tab hwn.",
       discards_one:
-        "Mae gan {{count, number}} map trywydd newidiadau heb eu cyhoeddi yn y tab hwn. Byddan nhw'n cael eu taflu, ac mae hyn yn derfynol.",
+        "Bydd golygiadau heb eu cysoni i {{count, number}} map trywydd yn y tab hwn yn cael eu taflu, ac mae hyn yn derfynol.",
       discards_two:
-        "Mae gan {{count, number}} fap trywydd newidiadau heb eu cyhoeddi yn y tab hwn. Byddan nhw'n cael eu taflu, ac mae hyn yn derfynol.",
+        "Bydd golygiadau heb eu cysoni i {{count, number}} fap trywydd yn y tab hwn yn cael eu taflu, ac mae hyn yn derfynol.",
       discards_few:
-        "Mae gan {{count, number}} map trywydd newidiadau heb eu cyhoeddi yn y tab hwn. Byddan nhw'n cael eu taflu, ac mae hyn yn derfynol.",
+        "Bydd golygiadau heb eu cysoni i {{count, number}} map trywydd yn y tab hwn yn cael eu taflu, ac mae hyn yn derfynol.",
       discards_many:
-        "Mae gan {{count, number}} map trywydd newidiadau heb eu cyhoeddi yn y tab hwn. Byddan nhw'n cael eu taflu, ac mae hyn yn derfynol.",
+        "Bydd golygiadau heb eu cysoni i {{count, number}} map trywydd yn y tab hwn yn cael eu taflu, ac mae hyn yn derfynol.",
       discards_other:
-        "Mae gan {{count, number}} o fapiau trywydd newidiadau heb eu cyhoeddi yn y tab hwn. Byddan nhw'n cael eu taflu, ac mae hyn yn derfynol.",
-      confirm: "Taflu newidiadau a derbyn",
+        "Bydd golygiadau heb eu cysoni i {{count, number}} o fapiau trywydd yn y tab hwn yn cael eu taflu, ac mae hyn yn derfynol.",
+      confirm: "Taflu golygiadau a derbyn",
     },
     unavailable: {
       title: "Does dim modd defnyddio'r ddolen wahoddiad hon",
@@ -410,17 +422,17 @@ export const cy = {
       description:
         "Mae hyn yn dod â'ch sesiynau yn y Golygydd Mapiau Trywydd i ben ar bob porwr a dyfais, gan gynnwys y tab hwn.",
       discards_zero:
-        "Does dim mapiau trywydd â newidiadau heb eu cyhoeddi yn y tab hwn.",
+        "Does dim mapiau trywydd â golygiadau heb eu cysoni yn y tab hwn.",
       discards_one:
-        "Mae gan {{count, number}} map trywydd newidiadau heb eu cyhoeddi yn y tab hwn. Byddan nhw'n cael eu taflu, ac mae hyn yn derfynol.",
+        "Bydd golygiadau heb eu cysoni i {{count, number}} map trywydd yn y tab hwn yn cael eu taflu ac mae hyn yn derfynol — mae golygiadau a gadwyd yn breifat yn aros yn ddiogel.",
       discards_two:
-        "Mae gan {{count, number}} fap trywydd newidiadau heb eu cyhoeddi yn y tab hwn. Byddan nhw'n cael eu taflu, ac mae hyn yn derfynol.",
+        "Bydd golygiadau heb eu cysoni i {{count, number}} fap trywydd yn y tab hwn yn cael eu taflu ac mae hyn yn derfynol — mae golygiadau a gadwyd yn breifat yn aros yn ddiogel.",
       discards_few:
-        "Mae gan {{count, number}} map trywydd newidiadau heb eu cyhoeddi yn y tab hwn. Byddan nhw'n cael eu taflu, ac mae hyn yn derfynol.",
+        "Bydd golygiadau heb eu cysoni i {{count, number}} map trywydd yn y tab hwn yn cael eu taflu ac mae hyn yn derfynol — mae golygiadau a gadwyd yn breifat yn aros yn ddiogel.",
       discards_many:
-        "Mae gan {{count, number}} map trywydd newidiadau heb eu cyhoeddi yn y tab hwn. Byddan nhw'n cael eu taflu, ac mae hyn yn derfynol.",
+        "Bydd golygiadau heb eu cysoni i {{count, number}} map trywydd yn y tab hwn yn cael eu taflu ac mae hyn yn derfynol — mae golygiadau a gadwyd yn breifat yn aros yn ddiogel.",
       discards_other:
-        "Mae gan {{count, number}} o fapiau trywydd newidiadau heb eu cyhoeddi yn y tab hwn. Byddan nhw'n cael eu taflu, ac mae hyn yn derfynol.",
+        "Bydd golygiadau heb eu cysoni i {{count, number}} o fapiau trywydd yn y tab hwn yn cael eu taflu ac mae hyn yn derfynol — mae golygiadau a gadwyd yn breifat yn aros yn ddiogel.",
     },
   },
   /** API mode's tenant directory, `/$tenantSlug/members` (STY-178). */
@@ -587,11 +599,16 @@ export const cy = {
           "Bydd neilltuo {{name}} i fapiau trywydd yn dod i ben ar unwaith.",
         endsAssignmentsSelf:
           "Bydd eich neilltuo i fapiau trywydd yn dod i ben ar unwaith.",
-        unpublishable:
-          "Fydd dim modd cyhoeddi unrhyw newidiadau heb eu cyhoeddi sydd ganddyn nhw ar fapiau trywydd na allan nhw eu golygu mwyach.",
-        unpublishableSelf:
-          "Fydd dim modd cyhoeddi unrhyw newidiadau heb eu cyhoeddi sydd gennych chi ar fapiau trywydd na allwch chi eu golygu mwyach.",
-        unpublishableTab: "Mae hynny'n cynnwys eich newidiadau yn y tab hwn.",
+        deletesPrivateEdits:
+          "Bydd unrhyw olygiadau a gadwon nhw'n breifat ar fapiau trywydd na allan nhw eu golygu mwyach yn cael eu dileu'n barhaol.",
+        deletesPrivateEditsSelf:
+          "Bydd unrhyw olygiadau a gadwoch chi'n breifat ar fapiau trywydd na allwch chi eu golygu mwyach yn cael eu dileu'n barhaol.",
+        deletesPrivateEditsTab:
+          "Mae hynny'n cynnwys eich golygiadau yn y tab hwn.",
+        keepsPrivateEdits:
+          "Bydd {{name}} yn dal i allu golygu pob map trywydd, a fydd eu golygiadau a gadwyd yn breifat ddim yn cael eu dileu.",
+        keepsPrivateEditsSelf:
+          "Byddwch chi'n dal i allu golygu pob map trywydd, a fydd eich golygiadau a gadwyd yn breifat ddim yn cael eu dileu.",
         revokesInvitations:
           "Bydd y gwahoddiadau yn aros a anfonon nhw'n cael eu dirymu ar unwaith.",
         revokesInvitationsSelf:
@@ -677,17 +694,17 @@ export const cy = {
         title_other:
           "Dad-neilltuo {{name}} o {{count, number}} o fapiau trywydd?",
         description_zero:
-          "Byddan nhw'n colli mynediad golygu i'r mapiau trywydd hyn ar unwaith, a fydd dim modd cyhoeddi unrhyw newidiadau heb eu cyhoeddi sydd ganddyn nhw arnyn nhw.",
+          "Byddan nhw'n colli mynediad golygu i'r mapiau trywydd hyn ar unwaith, a bydd unrhyw olygiadau a gadwon nhw'n breifat arnyn nhw yn cael eu dileu'n barhaol.",
         description_one:
-          "Byddan nhw'n colli mynediad golygu i'r map trywydd hwn ar unwaith, a fydd dim modd cyhoeddi unrhyw newidiadau heb eu cyhoeddi sydd ganddyn nhw arno.",
+          "Byddan nhw'n colli mynediad golygu i'r map trywydd hwn ar unwaith, a bydd unrhyw olygiadau a gadwon nhw'n breifat arno yn cael eu dileu'n barhaol.",
         description_two:
-          "Byddan nhw'n colli mynediad golygu i'r mapiau trywydd hyn ar unwaith, a fydd dim modd cyhoeddi unrhyw newidiadau heb eu cyhoeddi sydd ganddyn nhw arnyn nhw.",
+          "Byddan nhw'n colli mynediad golygu i'r mapiau trywydd hyn ar unwaith, a bydd unrhyw olygiadau a gadwon nhw'n breifat arnyn nhw yn cael eu dileu'n barhaol.",
         description_few:
-          "Byddan nhw'n colli mynediad golygu i'r mapiau trywydd hyn ar unwaith, a fydd dim modd cyhoeddi unrhyw newidiadau heb eu cyhoeddi sydd ganddyn nhw arnyn nhw.",
+          "Byddan nhw'n colli mynediad golygu i'r mapiau trywydd hyn ar unwaith, a bydd unrhyw olygiadau a gadwon nhw'n breifat arnyn nhw yn cael eu dileu'n barhaol.",
         description_many:
-          "Byddan nhw'n colli mynediad golygu i'r mapiau trywydd hyn ar unwaith, a fydd dim modd cyhoeddi unrhyw newidiadau heb eu cyhoeddi sydd ganddyn nhw arnyn nhw.",
+          "Byddan nhw'n colli mynediad golygu i'r mapiau trywydd hyn ar unwaith, a bydd unrhyw olygiadau a gadwon nhw'n breifat arnyn nhw yn cael eu dileu'n barhaol.",
         description_other:
-          "Byddan nhw'n colli mynediad golygu i'r mapiau trywydd hyn ar unwaith, a fydd dim modd cyhoeddi unrhyw newidiadau heb eu cyhoeddi sydd ganddyn nhw arnyn nhw.",
+          "Byddan nhw'n colli mynediad golygu i'r mapiau trywydd hyn ar unwaith, a bydd unrhyw olygiadau a gadwon nhw'n breifat arnyn nhw yn cael eu dileu'n barhaol.",
         others_zero: "a {{count, number}} arall",
         others_one: "ac un arall",
         others_two: "a {{count, number}} arall",
@@ -719,22 +736,22 @@ export const cy = {
     remove: {
       title: "Tynnu {{name}} o <organisation />?",
       description:
-        "Daw eu mynediad i <organisation /> i ben ar unwaith, a fydd dim modd cyhoeddi unrhyw newidiadau heb eu cyhoeddi sydd ganddyn nhw ar fapiau trywydd. Fydd hyn ddim yn effeithio ar hanes eu mapiau trywydd, a bydd eu mynediad i unrhyw sefydliadau eraill yn aros yr un fath.",
+        "Daw eu mynediad i <organisation /> i ben ar unwaith, a bydd unrhyw olygiadau a gadwon nhw'n breifat yn y sefydliad hwn yn cael eu dileu'n barhaol. Fydd hyn ddim yn effeithio ar hanes eu mapiau trywydd, a bydd eu mynediad i unrhyw sefydliadau eraill yn aros yr un fath.",
       titleSelf: "Gadael <organisation />?",
       descriptionSelf:
-        "Daw eich mynediad i <organisation /> i ben ar unwaith. Fydd hyn ddim yn effeithio ar hanes eich mapiau trywydd, a bydd eich mynediad i unrhyw sefydliadau eraill yn aros yr un fath.",
+        "Daw eich mynediad i <organisation /> i ben ar unwaith, a bydd unrhyw olygiadau heb eu cysoni neu a gadwyd yn breifat yn y sefydliad hwn yn cael eu dileu'n barhaol. Fydd hyn ddim yn effeithio ar hanes eich mapiau trywydd, a bydd eich mynediad i unrhyw sefydliadau eraill yn aros yr un fath.",
       discards_zero:
-        "Bydd eich newidiadau heb eu cyhoeddi i {{count, number}} map trywydd yn y tab hwn yn cael eu taflu.",
+        "Mae hynny'n cynnwys eich golygiadau preifat i {{count, number}} map trywydd yn y tab hwn.",
       discards_one:
-        "Bydd eich newidiadau heb eu cyhoeddi i {{count, number}} map trywydd yn y tab hwn yn cael eu taflu.",
+        "Mae hynny'n cynnwys eich golygiadau preifat i {{count, number}} map trywydd yn y tab hwn.",
       discards_two:
-        "Bydd eich newidiadau heb eu cyhoeddi i {{count, number}} fap trywydd yn y tab hwn yn cael eu taflu.",
+        "Mae hynny'n cynnwys eich golygiadau preifat i {{count, number}} fap trywydd yn y tab hwn.",
       discards_few:
-        "Bydd eich newidiadau heb eu cyhoeddi i {{count, number}} map trywydd yn y tab hwn yn cael eu taflu.",
+        "Mae hynny'n cynnwys eich golygiadau preifat i {{count, number}} map trywydd yn y tab hwn.",
       discards_many:
-        "Bydd eich newidiadau heb eu cyhoeddi i {{count, number}} map trywydd yn y tab hwn yn cael eu taflu.",
+        "Mae hynny'n cynnwys eich golygiadau preifat i {{count, number}} map trywydd yn y tab hwn.",
       discards_other:
-        "Bydd eich newidiadau heb eu cyhoeddi i {{count, number}} o fapiau trywydd yn y tab hwn yn cael eu taflu.",
+        "Mae hynny'n cynnwys eich golygiadau preifat i {{count, number}} o fapiau trywydd yn y tab hwn.",
       confirmSelf: "Gadael y sefydliad",
       failed: "Doedd dim modd tynnu'r aelod. Rhowch gynnig arall arni.",
     },
@@ -997,26 +1014,28 @@ export const cy = {
       unassign: {
         title: "Dad-neilltuo {{name}} o <title />?",
         description:
-          "Byddan nhw'n colli mynediad golygu i'r map trywydd hwn ar unwaith, a fydd dim modd cyhoeddi unrhyw newidiadau heb eu cyhoeddi sydd ganddyn nhw arno.",
+          "Byddan nhw'n colli mynediad golygu i'r map trywydd hwn ar unwaith, a bydd unrhyw olygiadau a gadwon nhw'n breifat arno yn cael eu dileu'n barhaol.",
         again: "Gallwch chi neilltuo {{name}} eto unrhyw bryd.",
         confirm: "Dad-neilltuo {{name}}",
         titleSelf: "Dad-neilltuo eich hun o <title />?",
         descriptionSelf:
-          "Byddwch chi'n colli mynediad golygu i'r map trywydd hwn ar unwaith.",
+          "Byddwch chi'n colli mynediad golygu i'r map trywydd hwn ar unwaith, a bydd unrhyw olygiadau a gadwoch chi'n breifat arno yn cael eu dileu'n barhaol.",
+        descriptionSelfAdmin:
+          "Byddwch chi'n dal i allu golygu'r map trywydd hwn fel gweinyddwr, a fydd eich golygiadau a gadwyd yn breifat ddim yn cael eu dileu.",
         discards_zero:
-          "Mae gennych chi {{count, number}} newid heb eu cyhoeddi yn y tab hwn. Mae dad-neilltuo eich hun yn eu taflu, a does dim modd dadwneud hyn.",
+          "Byddwch chi'n colli mynediad golygu ar unwaith, a bydd eich {{count, number}} golygiad preifat ar y map trywydd hwn yn cael eu dileu'n barhaol. Mae hyn yn derfynol.",
         discards_one:
-          "Mae gennych chi {{count, number}} newid heb ei gyhoeddi yn y tab hwn. Mae dad-neilltuo eich hun yn ei daflu, a does dim modd dadwneud hyn.",
+          "Byddwch chi'n colli mynediad golygu ar unwaith, a bydd eich {{count, number}} golygiad preifat ar y map trywydd hwn yn cael ei ddileu'n barhaol. Mae hyn yn derfynol.",
         discards_two:
-          "Mae gennych chi {{count, number}} newid heb eu cyhoeddi yn y tab hwn. Mae dad-neilltuo eich hun yn eu taflu, a does dim modd dadwneud hyn.",
+          "Byddwch chi'n colli mynediad golygu ar unwaith, a bydd eich {{count, number}} olygiad preifat ar y map trywydd hwn yn cael eu dileu'n barhaol. Mae hyn yn derfynol.",
         discards_few:
-          "Mae gennych chi {{count, number}} newid heb eu cyhoeddi yn y tab hwn. Mae dad-neilltuo eich hun yn eu taflu, a does dim modd dadwneud hyn.",
+          "Byddwch chi'n colli mynediad golygu ar unwaith, a bydd eich {{count, number}} golygiad preifat ar y map trywydd hwn yn cael eu dileu'n barhaol. Mae hyn yn derfynol.",
         discards_many:
-          "Mae gennych chi {{count, number}} newid heb eu cyhoeddi yn y tab hwn. Mae dad-neilltuo eich hun yn eu taflu, a does dim modd dadwneud hyn.",
+          "Byddwch chi'n colli mynediad golygu ar unwaith, a bydd eich {{count, number}} golygiad preifat ar y map trywydd hwn yn cael eu dileu'n barhaol. Mae hyn yn derfynol.",
         discards_other:
-          "Mae gennych chi {{count, number}} o newidiadau heb eu cyhoeddi yn y tab hwn. Mae dad-neilltuo eich hun yn eu taflu, a does dim modd dadwneud hyn.",
+          "Byddwch chi'n colli mynediad golygu ar unwaith, a bydd eich {{count, number}} o olygiadau preifat ar y map trywydd hwn yn cael eu dileu'n barhaol. Mae hyn yn derfynol.",
         confirmSelf: "Dad-neilltuo fy hun",
-        confirmSelfDiscarding: "Taflu a dad-neilltuo fy hun",
+        confirmSelfDiscarding: "Dileu golygiadau a dad-neilltuo fy hun",
         remains_zero: "Bydd {{names}} yn aros yn arweinwyr penodedig.",
         remains_one: "Bydd {{names}} yn aros yn arweinydd penodedig.",
         remains_two: "Bydd {{names}} yn aros yn arweinwyr penodedig.",
@@ -1029,9 +1048,9 @@ export const cy = {
       left: {
         title: "Dydych chi ddim wedi'ch neilltuo i <title /> mwyach",
         discarded:
-          "Mae eich newidiadau heb eu cyhoeddi wedi'u taflu, a dim ond gweld y dudalen hon y gallwch chi nawr.",
+          "Cafodd eich golygiadau preifat eu dileu'n barhaol, a dim ond gweld y dudalen hon y gallwch chi nawr.",
         viewOnly: "Dim ond gweld y dudalen hon y gallwch chi nawr.",
-        discardedOnly: "Mae eich newidiadau heb eu cyhoeddi wedi'u taflu.",
+        discardedOnly: "Cafodd eich golygiadau preifat eu dileu'n barhaol.",
       },
     },
     empty: {

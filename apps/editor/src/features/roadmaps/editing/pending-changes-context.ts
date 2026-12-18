@@ -57,12 +57,3 @@ export function useChangedRoadmapCount(): number {
     () => store.getSnapshot().changes.size,
   )
 }
-
-/**
- * How many roadmaps have pending changes in the tab, every tenant's: what signing out
- * discards (STY-129 S3). Re-renders only when that number changes.
- */
-export function useChangedRoadmapCountInTab(): number {
-  const registry = usePendingChangesRegistry()
-  return useSyncExternalStore(registry.subscribe, registry.changedRoadmapCount)
-}

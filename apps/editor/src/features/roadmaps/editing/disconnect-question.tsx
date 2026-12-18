@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useSyncExternalStore } from "react"
 import { useTranslation } from "react-i18next"
 
 import { MAIN_ID } from "@/components/layout/main-landmark"
@@ -14,18 +14,19 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
+import type { AuthMode } from "@/domain/auth/auth-client"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { useAuth } from "@/features/auth/use-auth"
 import { isPlainClick } from "@/lib/plain-click"
+import { useShownWhileOpen } from "@/lib/use-shown-while-open"
 
 import { ContentText } from "../components/content-text"
 import { useRoadmaps } from "../hooks/use-roadmaps"
-import { useDisconnectQuestion } from "./disconnect-question-context"
-import {
-  useChangedRoadmapCountInTab,
-  usePendingChanges,
-} from "./pending-changes-context"
 import { useWorkspaceLinks } from "../navigation/workspace-links"
+import { useRoadmapScope } from "../roadmap-scope"
+import { atRiskSource } from "./at-risk-source"
+import { useDisconnectQuestion } from "./disconnect-question-context"
+import { useHeldState } from "./held-state-context"
 
 /** The roadmaps with changes, and how many there are. */
 interface ChangedRoadmaps {
@@ -35,23 +36,47 @@ interface ChangedRoadmaps {
   roadmaps: readonly Roadmap[]
 }
 
+function sameChangedRoadmaps(
+  left: ChangedRoadmaps,
+  right: ChangedRoadmaps,
+): boolean {
+  return (
+    left.count === right.count &&
+    left.roadmaps.length === right.roadmaps.length &&
+    left.roadmaps.every((roadmap, index) => roadmap === right.roadmaps[index])
+  )
+}
+
 /**
- * The roadmaps with changes while the question `open`, following them as a read drops
- * one; once it closes, what it showed, so its text does not change as it fades.
+ * The roadmaps with changes while the question `open` (pending in Sheets mode; unsynced
+ * local edits in API mode, STY-198 S1), following them as a read or sync settles one;
+ * once it closes (or drops to zero before auto-closing), what it last showed, so its
+ * text does not flash as it fades.
  */
-function useChangedRoadmaps(open: boolean): {
+function useChangedRoadmaps(
+  open: boolean,
+  mode: AuthMode,
+): {
   shown: ChangedRoadmaps
   current: ChangedRoadmaps
 } {
-  const count = useChangedRoadmapCountInTab()
-  const { changes } = usePendingChanges()
+  const held = useHeldState()
+  const tenantSlug = useRoadmapScope()
+  const atRisk = atRiskSource(mode, held)
+  const count = useSyncExternalStore(atRisk.subscribe, atRisk.count)
+  const ids = useSyncExternalStore(atRisk.subscribe, () =>
+    atRisk.idsFor(tenantSlug),
+  )
   const { data: listed } = useRoadmaps()
-  const current = {
+  const current: ChangedRoadmaps = {
     count,
-    roadmaps: (listed ?? []).filter(({ id }) => changes.has(id)),
+    roadmaps: (listed ?? []).filter(({ id }) => ids.has(id)),
   }
-  const [shown, setShown] = useState(current)
-  if (open && shown !== current) setShown(current)
+  const shown = useShownWhileOpen(
+    open && current.count > 0,
+    current,
+    sameChangedRoadmaps,
+  )
   return { shown, current }
 }
 
@@ -60,16 +85,16 @@ function useChangedRoadmaps(open: boolean): {
  * counts every tenant's in the tab, and names each roadmap with changes in the
  * workspace open, as a link to it (STY-055 D2, STY-129 S3); choosing one closes the
  * question, leaving the changes and the connection as they are, and moves focus to the
- * page it opens. Should a read leave nothing to keep while it is open, it disconnects, as
- * Disconnect does at once with nothing pending. In API mode, Sign out offers no Keep: the
- * next person to sign in may be someone else (STY-109 D10).
+ * page it opens. Should a read or sync leave nothing at risk while it is open, it
+ * disconnects, as Disconnect does at once with nothing pending. In API mode, Sign out
+ * offers no Keep: the next person to sign in may be someone else (STY-109 D10).
  */
 export function DisconnectQuestion() {
   const { t } = useTranslation()
   const { mode } = useAuth()
   const links = useWorkspaceLinks()
   const { open, onKeep, onDiscard, onCancel } = useDisconnectQuestion()
-  const { shown, current } = useChangedRoadmaps(open)
+  const { shown, current } = useChangedRoadmaps(open, mode)
   const chosenRef = useRef(false)
   useEffect(() => {
     if (open) chosenRef.current = false
@@ -115,7 +140,12 @@ export function DisconnectQuestion() {
           </AlertDialogDescription>
           {roadmaps.length > 0 && (
             <ul
-              aria-label={t("layout.navigation.unpublished", { count })}
+              aria-label={t(
+                mode === "api"
+                  ? "auth.api.signOutQuestion.listLabel"
+                  : "layout.navigation.unpublished",
+                { count },
+              )}
               className="list-disc ps-5 text-body"
             >
               {roadmaps.map((roadmap) => (

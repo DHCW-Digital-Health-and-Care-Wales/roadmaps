@@ -69,6 +69,7 @@ from roadmaps_api.short_name import check_short_name
 from roadmaps_api.wire import (
     ApiRequestModel,
     ApiResponseModel,
+    ChangeSetNote,
     IdempotencyKey,
     LocalisedTextRequest,
     LocalisedTextResponse,
@@ -196,17 +197,23 @@ class SaveRoadmapRequest(ApiRequestModel):
     """The scratch to save, named by the version its last write answered (STY-147 D4).
 
     `republishIfPublished` also republishes the roadmap if it is published once the save
-    holds its lock, so a co-lead's unpublish is never undone (STY-148 D1).
+    holds its lock, so a co-lead's unpublish is never undone (STY-148 D1). `note` is an
+    optional explanation stored on the committed change set (STY-224).
     """
 
     scratch_version: UUID
     republish_if_published: StrictBool = False
+    note: ChangeSetNote | None = None
 
 
 class SaveAndPublishRoadmapRequest(ApiRequestModel):
-    """The scratch to save before publishing, named as a save names it (STY-148 D3)."""
+    """The scratch to save before publishing, named as a save names it (STY-148 D3).
+
+    `note` is an optional explanation stored on the committed change set (STY-224).
+    """
 
     scratch_version: UUID
+    note: ChangeSetNote | None = None
 
 
 def _short_name(typed: str) -> str:
@@ -605,7 +612,8 @@ def save_roadmap(
 
     With `republishIfPublished`, a roadmap published when the save holds its lock is
     republished in the same transaction, and one a caller may not publish answers `403`,
-    nothing saved (STY-148 S1).
+    nothing saved (STY-148 S1). An optional `note` is stored with the save, or with the
+    publication when only publication happens, and dropped when nothing changes (STY-224).
     """
     publish = PublishMode.IF_PUBLISHED if body.republish_if_published else PublishMode.NONE
     with _answering_save_refusals():
@@ -615,6 +623,7 @@ def save_roadmap(
             roadmap_id=roadmap_id,
             scratch_version=body.scratch_version,
             publish=publish,
+            note=body.note,
         )
     return _roadmap(saved)
 
@@ -633,7 +642,9 @@ def save_and_publish_roadmap(
     """Saves the caller's scratch and publishes the roadmap, in one transaction (STY-148 S1).
 
     Answers as `POST …/save` does, and refuses as it does, nothing saved or published; the
-    roadmap is published at its latest snapshot whether or not the save changed it.
+    roadmap is published at its latest snapshot whether or not the save changed it. An
+    optional `note` follows the same ownership and idempotency rules as `POST …/save`
+    (STY-224).
     """
     with _answering_save_refusals():
         saved = saves.save_roadmap(
@@ -642,5 +653,6 @@ def save_and_publish_roadmap(
             roadmap_id=roadmap_id,
             scratch_version=body.scratch_version,
             publish=PublishMode.ALWAYS,
+            note=body.note,
         )
     return _roadmap(saved)

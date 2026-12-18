@@ -1197,8 +1197,14 @@ export type RolesResponse = {
  * SaveAndPublishRoadmapRequest
  *
  * The scratch to save before publishing, named as a save names it (STY-148 D3).
+ *
+ * `note` is an optional explanation stored on the committed change set (STY-224).
  */
 export type SaveAndPublishRoadmapRequest = {
+    /**
+     * Note
+     */
+    note?: string | null;
     /**
      * Scratchversion
      */
@@ -1211,9 +1217,14 @@ export type SaveAndPublishRoadmapRequest = {
  * The scratch to save, named by the version its last write answered (STY-147 D4).
  *
  * `republishIfPublished` also republishes the roadmap if it is published once the save
- * holds its lock, so a co-lead's unpublish is never undone (STY-148 D1).
+ * holds its lock, so a co-lead's unpublish is never undone (STY-148 D1). `note` is an
+ * optional explanation stored on the committed change set (STY-224).
  */
 export type SaveRoadmapRequest = {
+    /**
+     * Note
+     */
+    note?: string | null;
     /**
      * Republishifpublished
      */

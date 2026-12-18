@@ -479,7 +479,7 @@ def test_an_access_change_queued_behind_a_scratch_discard_waits_and_finds_none( 
 type PreparedWrite = Callable[[TenantContext, RaceFixture], Callable[[], object]]
 
 
-def _save(publish: PublishMode) -> PreparedWrite:
+def _save(publish: PublishMode, *, note: str | None = None) -> PreparedWrite:
     def prepare(caller: TenantContext, env: RaceFixture) -> Callable[[], object]:
         version = _put_scratch(caller, env.draft)
         return lambda: RoadmapSaveService().save_roadmap(
@@ -488,6 +488,7 @@ def _save(publish: PublishMode) -> PreparedWrite:
             roadmap_id=env.draft,
             scratch_version=version,
             publish=publish,
+            note=note,
         )
 
     return prepare
@@ -516,7 +517,9 @@ def _roadmaps(worker_database: str) -> list[tuple[uuid.UUID, int]]:
     ("write", "person", "change"),
     [
         (_save(PublishMode.NONE), "lead", "membership ended"),
-        (_save(PublishMode.ALWAYS), "lead", "unassigned"),
+        (_save(PublishMode.NONE, note="Saved with note"), "lead", "role demoted"),
+        (_save(PublishMode.IF_PUBLISHED, note="Republish note"), "lead", "unassigned"),
+        (_save(PublishMode.ALWAYS, note="Save and publish note"), "lead", "unassigned"),
         (_publish, "lead", "role demoted"),
         (_publish, "admin", "membership ended"),
         (_unpublish, "lead", "role demoted"),
@@ -524,7 +527,9 @@ def _roadmaps(worker_database: str) -> list[tuple[uuid.UUID, int]]:
     ],
     ids=[
         "save, membership ended",
-        "save and publish, unassigned",
+        "save with note, role demoted",
+        "save republishIfPublished with note, unassigned",
+        "save and publish with note, unassigned",
         "publish, role demoted",
         "publish, admin's membership ended",
         "unpublish, role demoted",
@@ -807,3 +812,62 @@ def test_unassign_and_a_roadmap_write_queue_without_leaving_a_scratch(  # noqa: 
     assert _person_change_sets(worker_database, env, "lead") == int(
         opens_change_set and not unassign_first
     )
+
+
+@pytest.mark.parametrize(
+    ("publish", "person", "change"),
+    [
+        (PublishMode.NONE, "lead", "membership ended"),
+        (PublishMode.NONE, "lead", "unassigned"),
+        (PublishMode.ALWAYS, "lead", "role demoted"),
+        (PublishMode.ALWAYS, "admin", "membership ended"),
+    ],
+    ids=[
+        "save replay, membership ended",
+        "save replay, unassigned",
+        "save-and-publish replay, role demoted",
+        "save-and-publish replay, admin membership ended",
+    ],
+)
+def test_a_save_replay_with_note_queued_behind_an_access_change_is_refused(  # noqa: PLR0913, PLR0917
+    sessions: sessionmaker[Session],
+    env: RaceFixture,
+    worker_database: str,
+    publish: PublishMode,
+    person: str,
+    change: str,
+) -> None:
+    """STY-224 D1 (`STY-185` S4): `FOR SHARE` guards still refuse replays after revocation."""
+    access_change, refusal = CHANGES[change]
+    caller = _caller(sessions, env, person)
+    version = _put_scratch(caller, env.draft)
+    key = uuid.uuid4()
+    note = "Saved before access ended"
+    RoadmapSaveService().save_roadmap(
+        caller,
+        idempotency_key=key,
+        roadmap_id=env.draft,
+        scratch_version=version,
+        publish=publish,
+        note=note,
+    )
+    expected_change_sets = 2 if publish is PublishMode.ALWAYS else 1
+    assert _person_change_sets(worker_database, env, person) == expected_change_sets
+
+    replayed = _access_change_first(
+        sessions,
+        env,
+        worker_database,
+        (access_change, person),
+        lambda: RoadmapSaveService().save_roadmap(
+            caller,
+            idempotency_key=key,
+            roadmap_id=env.draft,
+            scratch_version=version,
+            publish=publish,
+            note=note,
+        ),
+    )
+
+    assert _refusal(replayed) is refusal
+    assert _person_change_sets(worker_database, env, person) == expected_change_sets

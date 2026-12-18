@@ -16,7 +16,8 @@ marked _(API only)_ name what the API stores and the editor does not yet use.
   Roadmap index, Worksheet, Item ID
 - [Tenancy and history](#tenancy-and-history): Tenant, Membership, Sign-in identity,
   Admin, Viewer, Assignment, Assigned lead, Scratch, Your private edits, Draft,
-  Change set, Snapshot, Publication, Published versions, Unpublished draft changes, Retired
+  Change set, Save note, Snapshot, Publication, Published versions, Unpublished draft
+  changes, Retired
 - [Connection](#connection): Connection, Session, Expired session, Renew, Access token
 - [Problems](#problems): Problem kind, Retryable problem, Forbidden
 - [Languages](#languages): Supported language, Catalogue, Endonym
@@ -386,6 +387,11 @@ _Avoid_: Pending edit, working copy, scratch
 One saved step by one person: a save, a publish, a restore, a list or access change.
 History is the list of a roadmap's change sets, each saying who, when and what changed.
 _Avoid_: Commit, revision (its number), audit entry
+
+**Save note** _(API only)_:
+An optional explanation a Product Lead or Admin attaches when saving a roadmap, shown in
+version history to every member of the tenant and never on the public site.
+_Avoid_: Commit message, comment, summary
 
 **Snapshot**:
 A saved version of a roadmap or a tenant's lists, fixed at the point of a change set.

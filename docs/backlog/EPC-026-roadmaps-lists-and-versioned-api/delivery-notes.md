@@ -236,3 +236,8 @@ What agents delivering or reviewing this epic's stories need, beside
 - **A test that writes while a save holds its lock needs a second connection**
   (`STY-147`): the shared `engine` fixture pools one, so `test_roadmap_save.py` defines its
   own of three for `before_first` writes and co-leads' threads.
+- **Optional change-set notes share wire validation and pass-through** (`STY-224`,
+  `STY-185` D4/D6/D7): reuse `wire.ChangeSetNote` (nullable `= None`) on request models
+  and `edit_rights.open_editable_change(..., note=...)` for standalone write routes,
+  hashing normalised `note` into `request_hash`; ownership, redaction scope and
+  non-leakage follow `ADR-015` _STY-224 amendments_.

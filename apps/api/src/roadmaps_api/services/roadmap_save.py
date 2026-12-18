@@ -358,11 +358,18 @@ class PublishMode(Enum):
     ALWAYS = auto()
 
 
-def _request_hash(roadmap_id: UUID, scratch_version: UUID, publish: PublishMode) -> bytes:
-    """The request's hash, naming its route and mode, so a key replays only its own call."""
+def _request_hash(
+    roadmap_id: UUID,
+    scratch_version: UUID,
+    publish: PublishMode,
+    *,
+    note: str | None,
+) -> bytes:
+    """The request's hash, naming its route, mode and note, so a key replays only its own call."""
     request: dict[str, object] = {
         "roadmapId": str(roadmap_id),
         "scratchVersion": str(scratch_version),
+        "note": note,
     }
     if publish is PublishMode.ALWAYS:
         return request_hash({"op": "roadmap.save_and_publish", **request})
@@ -377,13 +384,14 @@ def _request_hash(roadmap_id: UUID, scratch_version: UUID, publish: PublishMode)
 
 @dataclass(frozen=True)
 class _SaveCall:
-    """One call to save: who saves which scratch of which roadmap, under which key."""
+    """One call to save: who saves which scratch of which roadmap, under which key and note."""
 
     tenant: TenantContext
     roadmap_id: UUID
     scratch_version: UUID
     key: str
     hashed: bytes
+    note: str | None
 
     @property
     def may_publish(self) -> bool:
@@ -401,19 +409,28 @@ class _SaveCall:
 
 
 def _publish(
-    session: Session, call: _SaveCall, *, idempotency_key: str, batch_ref: UUID | None
+    session: Session,
+    call: _SaveCall,
+    *,
+    idempotency_key: str,
+    batch_ref: UUID | None,
+    note: str | None,
 ) -> bool:
     """Publishes the roadmap's latest snapshot in a signed-off `'publish'` change set.
 
-    Under the call's request hash, in `batch_ref`'s batch if given. False, keeping the
-    change set open to be rolled back, when the roadmap is published at its latest
-    snapshot already, which only a call whose save wrote nothing meets.
+    Under the call's request hash, in `batch_ref`'s batch if given, carrying `note` (the
+    caller passes `None` when a `'save'` in the batch owns it; STY-224, STY-185 D6). False,
+    keeping the change set open to be rolled back, when the roadmap is published at its
+    latest snapshot already, which only a call whose save wrote nothing meets.
     """
     change_sets = RoadmapChangeSetRepository(
         session, call.tenant.tenant_id, roadmap_id=call.roadmap_id, kind="publish"
     )
     opened = change_sets.open(
-        idempotency_key=idempotency_key, request_hash=call.hashed, batch_ref=batch_ref
+        idempotency_key=idempotency_key,
+        request_hash=call.hashed,
+        note=note,
+        batch_ref=batch_ref,
     )
     publications = PublicationsRepository(session, call.tenant.tenant_id, call.roadmap_id)
     if not publish_latest(publications, change_set_id=opened.change_set_id):
@@ -437,7 +454,7 @@ class RoadmapSaveService:
     And publishes it in the same transaction when asked (STY-148).
     """
 
-    def save_roadmap(
+    def save_roadmap(  # noqa: PLR0913 - the caller, key, roadmap, scratch, publish mode and note
         self,
         tenant: TenantContext,
         *,
@@ -445,6 +462,7 @@ class RoadmapSaveService:
         roadmap_id: UUID,
         scratch_version: UUID,
         publish: PublishMode = PublishMode.NONE,
+        note: str | None = None,
     ) -> RoadmapSummary:
         """Saves the caller's scratch, at `scratch_version`, or replays the call that did.
 
@@ -463,14 +481,19 @@ class RoadmapSaveService:
         When `publish` asks for it, the roadmap's latest snapshot is then published in a
         `'publish'` change set of the same batch and transaction, both kept or neither
         (STY-148 S1); a caller without `roadmaps:publish` is refused that with nothing
-        written.
+        written. `note`, when supplied, is hashed into idempotency across every mode,
+        stored on `'save'` when `'save'` commits (keeping any paired `'publish'` note
+        `None`), stored on `'publish'` when `'save'` converges and only `'publish'`
+        commits, and dropped cleanly when the call converges to a no-op (STY-224,
+        STY-185 D4, D6).
         """
         call = _SaveCall(
             tenant=tenant,
             roadmap_id=roadmap_id,
             scratch_version=scratch_version,
             key=str(idempotency_key),
-            hashed=_request_hash(roadmap_id, scratch_version, publish),
+            hashed=_request_hash(roadmap_id, scratch_version, publish, note=note),
+            note=note,
         )
         with answering_conflicts(SAVE_CONFLICTS), tenant.open_session() as session:
             # Locked first, so a replay of a call still saving waits for it, and the key
@@ -507,7 +530,10 @@ class RoadmapSaveService:
         batch_ref = uuid7() if publishes else None
         savepoint = session.begin_nested()
         opened = change_sets.open(
-            idempotency_key=call.key, request_hash=call.hashed, batch_ref=batch_ref
+            idempotency_key=call.key,
+            request_hash=call.hashed,
+            note=call.note,
+            batch_ref=batch_ref,
         )
 
         scratches = RoadmapScratchesRepository(session, tenant.tenant_id, tenant.person_id)
@@ -546,7 +572,11 @@ class RoadmapSaveService:
         savepoint.commit()
         if publishes:
             # Always published: the save just stored a snapshot newer than any pinned.
-            _publish(session, call, idempotency_key=f"{call.key}:publish", batch_ref=batch_ref)
+            # Paired `'publish'` keeps `note=None` so history avoids duplicating the save's
+            # note (STY-224, STY-185 D6).
+            _publish(
+                session, call, idempotency_key=f"{call.key}:publish", batch_ref=batch_ref, note=None
+            )
         # A `PUT …/scratch` landing since the read gave the scratch a new version: that
         # scratch is newer than this save, so the save is refused and it stays.
         if not scratches.delete(roadmap_id, version=call.scratch_version):
@@ -589,7 +619,9 @@ class RoadmapSaveService:
         saved before reading the roadmap and caller scratch presence so `hasScratch` reflects
         the deletion (STY-183 D7). A scratch written since stays and answers `hasScratch: true`.
         """
-        if publishes and _publish(session, call, idempotency_key=call.key, batch_ref=None):
+        if publishes and _publish(
+            session, call, idempotency_key=call.key, batch_ref=None, note=call.note
+        ):
             scratches.delete(call.roadmap_id, version=call.scratch_version)
             return _commit_and_answer(session, call)
         session.rollback()

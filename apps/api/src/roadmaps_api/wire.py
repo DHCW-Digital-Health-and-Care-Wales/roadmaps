@@ -21,6 +21,7 @@ from pydantic_core import PydanticCustomError
 from roadmaps_api.localised_text import LocalisedText
 from roadmaps_api.models import (
     LIST_NAME_MAX_LENGTH,
+    NOTE_MAX_LENGTH,
     ROADMAP_PRODUCT_LEAD_MAX_LENGTH,
     TAG_NAME_FORBIDDEN_PATTERN,
     TAG_NAME_MAX_LENGTH,
@@ -191,6 +192,8 @@ LocalisedTextValue = Annotated[
 ProductLeadValue = Annotated[
     str, REQUEST_TEXT, Field(min_length=1, max_length=ROADMAP_PRODUCT_LEAD_MAX_LENGTH)
 ]
+# A human note recorded on a change set, as `change_sets.note` holds it (STY-224, STY-185 D4).
+ChangeSetNote = Annotated[str, REQUEST_TEXT, Field(min_length=1, max_length=NOTE_MAX_LENGTH)]
 
 
 class LocalisedTextRequest(ApiRequestModel):

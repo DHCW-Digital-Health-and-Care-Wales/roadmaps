@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from roadmaps_api.authz import SHIPPED_ROLES, Permission, ShippedRoleKey, TenantContext
 from roadmaps_api.errors import ApiError, ErrorCode
-from roadmaps_api.models import RoadmapAssignment
+from roadmaps_api.models import ChangeSet, RoadmapAssignment
 from roadmaps_api.services.edit_rights import (
     can_edit_roadmap,
     edit_rights,
@@ -359,3 +359,29 @@ def _table(statement: str) -> str:
     found = re.search(r"\bFROM (\w+)", statement)
     assert found is not None
     return found[1]
+
+
+@pytest.mark.parametrize("note", ["Published after clinical review", None], ids=["note", "none"])
+def test_open_editable_change_forwards_optional_note(
+    sessions: sessionmaker[Session],
+    rights_env: RightsFixture,
+    note: str | None,
+) -> None:
+    """STY-224 D2 (`STY-185` Starting point): `open_editable_change` passes `note` through."""
+    tenant = _as(sessions, rights_env, "assigned", LEAD)
+
+    with tenant.open_session() as session:
+        _, opened = open_editable_change(
+            session,
+            tenant,
+            rights_env.roadmap,
+            "save",
+            idempotency_key=uuid.uuid4(),
+            request_hash=bytes(32),
+            note=note,
+        )
+        stored = session.scalars(
+            select(ChangeSet.note).where(ChangeSet.id == opened.change_set_id)
+        ).one()
+
+    assert stored == note

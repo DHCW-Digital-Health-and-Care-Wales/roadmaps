@@ -108,13 +108,14 @@ def save_env(
     return seed_save_fixture(worker_database)
 
 
-def _save(
+def _save(  # noqa: PLR0913 - mirrors RoadmapSaveService.save_roadmap
     caller: TenantContext,
     roadmap_id: uuid.UUID,
     version: uuid.UUID,
     key: uuid.UUID | None = None,
     *,
     publish: PublishMode = PublishMode.NONE,
+    note: str | None = None,
 ) -> RoadmapSummary:
     return RoadmapSaveService().save_roadmap(
         caller,
@@ -122,6 +123,7 @@ def _save(
         roadmap_id=roadmap_id,
         scratch_version=version,
         publish=publish,
+        note=note,
     )
 
 
@@ -1481,3 +1483,65 @@ def test_a_save_holds_every_entry_it_newly_chooses_against_retirement(
 
     assert triggered
     assert held == ["families", "categories", "tags", "organisations"]
+
+
+# STY-224 S3: optional save note storage, convergence and idempotency hash (`PublishMode.NONE`).
+
+
+def test_a_save_stores_note_and_hashes_it_into_idempotency(
+    sessions: sessionmaker[Session], save_env: SaveFixture, worker_database: str
+) -> None:
+    env = save_env
+    lead = as_caller(sessions, env, "lead")
+    version = put_scratch(
+        lead, env.roadmap, {"roadmap": {"title": edit("Roadmap roadmap", "Noted title")}}
+    )
+    key = uuid.uuid4()
+
+    saved = _save(lead, env.roadmap, version, key, note="Explained Q1 horizon change")
+
+    with harness.admin_session(worker_database) as session:
+        [change_set] = _save_change_sets(session, env.roadmap)
+        assert change_set.note == "Explained Q1 horizon change"
+
+    # Exact retry with the same key and note replays.
+    assert _save(lead, env.roadmap, version, key, note="Explained Q1 horizon change") == saved
+    # Reusing the key with a different note or without a note is another request.
+    for other_note in ("Different note", None):
+        with pytest.raises(ApiError) as reused:
+            _save(lead, env.roadmap, version, key, note=other_note)
+        assert reused.value.code is ErrorCode.IDEMPOTENCY_CONFLICT
+
+    # Saving without a note stores `None` and refuses a retry carrying a note.
+    version_two = put_scratch(
+        lead, env.roadmap, {"roadmap": {"title": edit("Noted title", "Unnoted title")}}
+    )
+    key_two = uuid.uuid4()
+    saved_two = _save(lead, env.roadmap, version_two, key_two)
+    with harness.admin_session(worker_database) as session:
+        assert _save_change_sets(session, env.roadmap)[-1].note is None
+    assert _save(lead, env.roadmap, version_two, key_two, note=None) == saved_two
+    with pytest.raises(ApiError) as added_note:
+        _save(lead, env.roadmap, version_two, key_two, note="Added on retry")
+    assert added_note.value.code is ErrorCode.IDEMPOTENCY_CONFLICT
+
+
+def test_a_converged_save_with_a_note_keeps_no_change_set_and_drops_the_note(
+    sessions: sessionmaker[Session], save_env: SaveFixture, worker_database: str
+) -> None:
+    env = save_env
+    lead = as_caller(sessions, env, "lead")
+    version = put_scratch(
+        lead, env.roadmap, {"roadmap": {"title": edit("Older title", "Roadmap roadmap")}}
+    )
+    before = _written(worker_database, env.roadmap)
+    key = uuid.uuid4()
+
+    current = _save(lead, env.roadmap, version, key, note="Would be empty")
+
+    assert current.revision == before.revision
+    assert _written(worker_database, env.roadmap) == before
+    assert _scratch_version(worker_database, env, "lead") is None
+    # No change set kept, so the key is not persisted and is judged afresh.
+    with pytest.raises(ScratchVersionConflictError):
+        _save(lead, env.roadmap, version, key, note="Would be empty")

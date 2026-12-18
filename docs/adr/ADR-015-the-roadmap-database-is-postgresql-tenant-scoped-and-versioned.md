@@ -1,11 +1,11 @@
 # ADR-015: The roadmap database is PostgreSQL 18, scoped by tenant and keeping every version
 
 - Status: Accepted (owner, 2026-11-20, three reviews and grilling rounds 1–7)
-- Date: 2026-11-20 (last amended 2026-12-18, STY-184)
+- Date: 2026-11-20 (last amended 2026-12-18, STY-224)
 
 ## Binding rules
 
-_Synced through: STY-184 amendments; sections below are authoritative on conflict._
+_Synced through: STY-224 amendments; sections below are authoritative on conflict._
 
 - **Engine**: PostgreSQL 18 (`europe-west2`, UK backups/PITR), `uuidv7()` keys;
   personal data once in `people` (pseudonymisable); tests use real PostgreSQL as
@@ -50,9 +50,13 @@ _Synced through: STY-184 amendments; sections below are authoritative on conflic
 - **History**: Draft/list/access writes open one attributed, idempotent change set
   raising scope revision (triggers guard scope/sign-off; invitation purge exempt).
   Invitation replays omit raw tokens; `POST /roadmaps` replays return current rows
-  (`ADR-019` visibility); convergent no-op `PATCH`/`publish`/`unpublish` keep no change
-  set. `change_sets`, `snapshots`, non-secret/non-PII `change_summaries` are append-only
-  (`TRUNCATE` revoked; DB-checked redaction sole rewrite).
+  (`ADR-019` visibility); convergent no-ops (`PATCH`, `publish`/`unpublish`, saves) keep
+  no change set (dropping any save `note`). A save's `note` sits on `'save'` when it
+  commits (paired `'publish'` `NULL`), else on the `'publish'` it alone commits.
+  `change_sets` (including `note` of every kind), `snapshots`, non-secret/non-PII
+  `change_summaries` are append-only (`TRUNCATE` revoked; DB-checked `content:redact` sole
+  rewrite, `request_hash` handled alongside other hashed inputs); `note` never enters logs
+  or error `params`.
 - **Snapshots**: Commit routines build JSONB snapshots by list key (`'lists'` v3,
   readers handle v1–v3; `publish`/`unpublish`/`access` store none). Live-only item-ID
   checks (open `'save'`) let removed IDs recur (accepted residual): history uses
@@ -982,6 +986,46 @@ shows the names of its recorded list revision") above, it holds; the rest stands
   removing text saved in error from a stored snapshot is an owner data fix under a
   `'migration'` change set; shipping `content:redact` (or confirming acceptance of the
   manual procedure) belongs before production cut-over (`EPC-028`).
+
+### STY-224 amendments
+
+From the owner's `STY-185` grilling and `STY-224` sizing split (2026-12-13 and 2026-12-16,
+`STY-224` D1–D2, `STY-185` D4, D6, D7, D10). Where these bullets refine _History_ and
+_STY-130 and STY-132 amendments_ above, they hold; the rest stands.
+
+- **`change_sets.note` across every change-set kind is within `content:redact` scope**
+  (_History_; `STY-224` D2, `STY-185` D7): optional caller-supplied notes stored in
+  `change_sets.note` are validated at the wire by `wire.ChangeSetNote` (trimmed via
+  `wire.REQUEST_TEXT`, bounded by `NOTE_MAX_LENGTH` in `apps/api/src/roadmaps_api/models.py`,
+  held by `apps/api/tests/test_save_roadmap_request.py`) and guarded in PostgreSQL by
+  `ck_change_sets_note_max_length` and `ck_change_sets_note_non_blank`. Notes on
+  snapshot-storing roadmap change sets are visible to every active tenant member through
+  `GET …/snapshots`; notes on snapshot-less change sets (including publish-only convergence
+  `'publish'` change sets and future standalone `'publish'`/`'unpublish'` notes in
+  `STY-185`) are stored and unread by any HTTP route until `STY-192` ships history reads.
+  Every change-set kind's `note` (every kind `ChangeSet`'s `kind` check in `models.py`
+  admits) sits explicitly within `content:redact` (`roadmaps_redaction_definer`) scope alongside
+  snapshots, summaries, the shared draft, scratches and publications. Because append-only
+  `change_sets.request_hash` hashes user-typed inputs (including `note`), redaction design
+  handles `request_hash` alongside other hashed user-typed inputs (such as titles and names)
+  rather than treating `note` as an unredacted exception. Because `change_sets` is protected
+  by `forbid_immutable_history_mutation` with no `UPDATE` grant or policy, removing a stored
+  note before `content:redact` ships requires an owner-level database fix outside the
+  application roles; shipping `content:redact` (or owner acceptance of that manual
+  procedure) belongs before production cut-over (`EPC-028`, as _STY-184 amendments_ notes).
+- **Save-note ownership across publish modes and non-leakage** (_History_, _STY-130 and
+  STY-132 amendments_; `STY-224` D1–D2, `STY-185` D4, D6, D7): `POST …/save`
+  (`PublishMode.NONE` and `PublishMode.IF_PUBLISHED`) and `POST …/save-and-publish`
+  (`PublishMode.ALWAYS`) accept optional `note` (`null` or omitted normalised to `None`)
+  and hash it into `request_hash` across every mode (`services/roadmap_save.py`, held by
+  `test_roadmap_save.py`, `test_save_and_publish.py` and `test_roadmap_save_api.py`). When
+  `'save'` commits, `note` is stored on `'save'` and any paired `'publish'` in the same
+  `batch_ref` keeps `note = NULL` (avoiding duplicate notes in history); when `'save'`
+  converges and only `'publish'` commits, `note` is stored on `'publish'` with no empty
+  `'save'` change set written; when the whole call converges to a no-op, no change set is
+  kept and `note` is dropped cleanly. `note` never enters structured logs
+  (`apps/api/src/roadmaps_api/logs.py`) or error `params` (`422` validation refusals,
+  `409` conflicts, `403`/`404` or any other error response).
 
 ## Consequences
 

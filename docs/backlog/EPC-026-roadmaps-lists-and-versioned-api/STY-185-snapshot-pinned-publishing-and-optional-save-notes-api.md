@@ -4,7 +4,7 @@
 - **Type**: Feature
 - **Area**: API + Infrastructure + Docs
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: STY-141 (hard, Done), STY-148 (hard, Done), STY-154 (hard, Done), STY-175 (hard, Done), STY-184 (hard), STY-224 (hard)
+- **Depends on**: STY-141 (hard, Done), STY-148 (hard, Done), STY-154 (hard, Done), STY-175 (hard, Done), STY-184 (hard, Done), STY-224 (hard, Done)
 - **Binding ADRs**: ADR-015 §Editing, §History, §Publication, §STY-130 and STY-132
   amendments, §STY-140 amendments, §STY-166 amendments; ADR-017 §Errors, §The contract
   with the editor; ADR-019 §What members and assigned leads may do, §Enforcement;
@@ -141,14 +141,20 @@ latestSnapshotId, publishedSnapshotId }`) populated from every `RoadmapResponse`
   to `{ status: "changed", roadmap }` (or `roadmap-not-found` if absent), and tightens
   `asAsked` on publish to `answered.publication?.snapshotId === snapshotId`
   (`answered.publication === null` on unpublish).
-- **D10** (owner, 2026-12-16, sizing approval): [STY-224](STY-224-accept-notes-on-roadmap-saves.md) takes S3,
+- **D10** (owner, 2026-12-16, sizing approval): [STY-224](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-224-accept-notes-on-roadmap-saves.md) takes S3,
   the Save side of D4 and D6–D7, superseding D7's PR timing. Keep S1,
   S2 and S4 here. Apply D3–D5 and D8–D9 to standalone publication and
   D5's validation to every publish path. STY-222 provides D2's status shape.
 
 ## Starting point
 
-- Audited at `edd15b8a` (2026-12-13):
+- Audited at `edd15b8a` (2026-12-13);
+  [STY-224](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-224-accept-notes-on-roadmap-saves.md)
+  and
+  [STY-184](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md)
+  have since delivered the save-side note pieces (`wire.ChangeSetNote`,
+  `open_editable_change(..., note=...)`, save `request_hash` note hashing) and shared v2
+  snapshot validation:
   - `apps/api/src/roadmaps_api/repositories/publications.py` already separates
     `latest_snapshot_id()` from `publish(snapshot_id, change_set_id=...)`; `publications`
     enforces `fk_publications_tenant_id_snapshot_id_snapshots` on `(tenant_id, roadmap_id,
@@ -163,9 +169,8 @@ snapshot_id)` and `uq_publications_tenant_id_roadmap_id_active` on `ended_at IS 
     `CALL_SPECS` in `test_authorisation.py` to `SAME_ORIGIN_JSON_HEADERS`).
   - `apps/api/src/roadmaps_api/services/roadmaps.py:423` currently hashes
     `{"op": "roadmap.publish", "roadmapId": str(roadmap_id)}`; include `snapshotId`,
-    `expectedPublishedSnapshotId` and `note` (and `note` in `roadmap.unpublish` and all
-    three `PublishMode`s of `services/roadmap_save.py:392`). `open_editable_change`
-    (`services/edit_rights.py:149`) needs an optional `note: str | None = None` pass-through.
+    `expectedPublishedSnapshotId` and `note` (and `note` in `roadmap.unpublish`). Reuse
+    `wire.ChangeSetNote` and `open_editable_change(..., note=...)` from `STY-224`.
   - `apps/api/src/roadmaps_api/logs.py:37-64` already allow-lists `snapshot_id` and
     `reason`, and `STY-184` (hard dependency, or `STY-183` ahead of it) adds `roadmap_id`.
   - `0011_publications.sql:299-307` forbids `'publish'` change sets from modifying

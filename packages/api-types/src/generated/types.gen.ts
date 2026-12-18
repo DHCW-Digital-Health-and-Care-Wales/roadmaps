@@ -147,7 +147,7 @@ export type CreateRoadmapRequest = {
 /**
  * ErrorCode
  */
-export type ErrorCode = 'auth.unauthenticated' | 'auth.person_mismatch' | 'auth.provider_not_enabled' | 'auth.provider_unavailable' | 'authz.forbidden' | 'request.origin_not_allowed' | 'request.unsupported_media_type' | 'request.not_found' | 'request.method_not_allowed' | 'request.invalid' | 'request.idempotency_conflict' | 'roadmap.short_name_taken' | 'roadmap.choice_not_listed' | 'roadmap.conflict' | 'scratch.version_conflict' | 'scratch.unreadable' | 'family.name_taken' | 'family.conflict' | 'tag.retired' | 'invitation.already_pending' | 'invitation.not_pending' | 'invitation.role_not_found' | 'invitation.email_domain_not_allowed' | 'invitation.pending_limit_reached' | 'invitation.unavailable' | 'member.last_admin' | 'member.role_not_found' | 'assignment.not_eligible' | 'service.not_ready' | 'service.unavailable' | 'server.internal_error';
+export type ErrorCode = 'auth.unauthenticated' | 'auth.person_mismatch' | 'auth.provider_not_enabled' | 'auth.provider_unavailable' | 'authz.forbidden' | 'request.origin_not_allowed' | 'request.unsupported_media_type' | 'request.not_found' | 'request.method_not_allowed' | 'request.invalid' | 'request.idempotency_conflict' | 'roadmap.short_name_taken' | 'roadmap.choice_not_listed' | 'roadmap.conflict' | 'roadmap.snapshot_unreadable' | 'scratch.version_conflict' | 'scratch.unreadable' | 'family.name_taken' | 'family.conflict' | 'tag.retired' | 'invitation.already_pending' | 'invitation.not_pending' | 'invitation.role_not_found' | 'invitation.email_domain_not_allowed' | 'invitation.pending_limit_reached' | 'invitation.unavailable' | 'member.last_admin' | 'member.role_not_found' | 'assignment.not_eligible' | 'service.not_ready' | 'service.unavailable' | 'server.internal_error';
 
 /**
  * ErrorResponse
@@ -1020,6 +1020,49 @@ export type RoadmapScratchResponse = {
 };
 
 /**
+ * RoadmapSnapshotDetailResponse
+ *
+ * Single saved roadmap snapshot with shared metadata, roadmap fields and ordered items.
+ */
+export type RoadmapSnapshotDetailResponse = {
+    author: SnapshotAuthorResponse;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Islatestdraft
+     */
+    isLatestDraft: boolean;
+    /**
+     * Ispublished
+     */
+    isPublished: boolean;
+    /**
+     * Items
+     */
+    items: Array<SnapshotRoadmapItemResponse>;
+    kind: SnapshotKind;
+    /**
+     * Lastpublishedat
+     */
+    lastPublishedAt: string | null;
+    /**
+     * Note
+     */
+    note: string | null;
+    /**
+     * Revision
+     */
+    revision: number;
+    roadmap: SnapshotRoadmapResponse;
+};
+
+/**
  * RoadmapSnapshotResponse
  *
  * Shared metadata for one stored roadmap snapshot (`STY-184` D5, D8, D9).
@@ -1862,6 +1905,66 @@ export type SnapshotAuthorResponse = {
 };
 
 export type SnapshotKind = 'create' | 'import' | 'save' | 'discard' | 'restore' | 'retire' | 'reinstate' | 'migration' | 'redaction';
+
+/**
+ * SnapshotRoadmapItemResponse
+ *
+ * One ordered item in a single-snapshot preview with current tenant lists resolved.
+ */
+export type SnapshotRoadmapItemResponse = {
+    description: LocalisedTextResponse | null;
+    details: LocalisedTextResponse | null;
+    expectedOutcome: LocalisedTextResponse | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Organisations
+     */
+    organisations: Array<RoadmapOrganisationResponse>;
+    phase: LocalisedTextResponse | null;
+    placement: RoadmapItemPlacement;
+    /**
+     * Position
+     */
+    position: number;
+    /**
+     * Tags
+     */
+    tags: Array<RoadmapTagResponse>;
+    title: LocalisedTextResponse;
+};
+
+/**
+ * SnapshotRoadmapResponse
+ *
+ * Saved roadmap fields in a single-snapshot preview (omitting `retired_at`; STY-184 D8).
+ */
+export type SnapshotRoadmapResponse = {
+    category: RoadmapCategoryResponse | null;
+    family: RoadmapFamilyResponse | null;
+    /**
+     * Lastupdated
+     */
+    lastUpdated: string | null;
+    /**
+     * Productlead
+     */
+    productLead: string | null;
+    serviceDescription: LocalisedTextResponse | null;
+    /**
+     * Shortname
+     */
+    shortName: string;
+    /**
+     * Slug
+     */
+    slug: string;
+    statusLabel: LocalisedTextResponse | null;
+    title: LocalisedTextResponse;
+    vision: LocalisedTextResponse | null;
+};
 
 /**
  * StoredRoadmapScratchResponse
@@ -2843,6 +2946,41 @@ export type ListRoadmapSnapshotsApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshots
 };
 
 export type ListRoadmapSnapshotsApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsGetResponse = ListRoadmapSnapshotsApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsGetResponses[keyof ListRoadmapSnapshotsApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsGetResponses];
+
+export type GetRoadmapSnapshotApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdGetData = {
+    body?: never;
+    path: {
+        tenantSlug: string;
+        /**
+         * Roadmapid
+         */
+        roadmapId: string;
+        /**
+         * Snapshotid
+         */
+        snapshotId: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/snapshots/{snapshotId}';
+};
+
+export type GetRoadmapSnapshotApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type GetRoadmapSnapshotApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdGetError = GetRoadmapSnapshotApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdGetErrors[keyof GetRoadmapSnapshotApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdGetErrors];
+
+export type GetRoadmapSnapshotApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: RoadmapSnapshotDetailResponse;
+};
+
+export type GetRoadmapSnapshotApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdGetResponse = GetRoadmapSnapshotApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdGetResponses[keyof GetRoadmapSnapshotApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdGetResponses];
 
 export type UnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostData = {
     body?: never;

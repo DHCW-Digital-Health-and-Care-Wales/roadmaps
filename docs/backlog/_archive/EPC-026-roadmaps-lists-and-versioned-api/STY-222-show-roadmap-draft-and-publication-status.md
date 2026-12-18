@@ -43,7 +43,7 @@ receive `401`, and `packages/api-types` plus `ApiRoadmapRepository` stay aligned
 
 ## Decisions
 
-- **D1** (owner, 2026-12-16, sizing approval): take S1 verbatim from [STY-184](../../EPC-026-roadmaps-lists-and-versioned-api/STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md).
+- **D1** (owner, 2026-12-16, sizing approval): take S1 verbatim from [STY-184](STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md).
   Its D2–D3 supersede S1's flat fields: use `latestSnapshot`, nullable
   `publication` and `hasUnpublishedChanges` on all six routes. Preserve
   caller presence if present and update parity consumers, fixtures and fakes.

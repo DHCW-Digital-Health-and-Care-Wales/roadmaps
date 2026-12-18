@@ -11,7 +11,7 @@ a snapshot, and never touch `identities`. Never ends a transaction (ADR-017 _Lay
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Final, Literal, cast, get_args
+from typing import Any, Final, Literal, cast, get_args
 from uuid import UUID
 
 from sqlalchemy import ColumnElement, Row, Select, Subquery, label, select
@@ -53,8 +53,12 @@ type _SnapshotColumns = tuple[
     datetime | None,
     int,
 ]
+# Matches `len(_SnapshotColumns)`; `_read_snapshot` slices this prefix from stored-snapshot rows.
+_SNAPSHOT_COLUMN_COUNT: Final = 9
 type _SnapshotRow = Row[*_SnapshotColumns]
 type _SnapshotSelect = Select[*_SnapshotColumns]
+type _StoredSnapshotColumns = tuple[*_SnapshotColumns, int, dict[str, Any]]
+type _StoredSnapshotRow = Row[*_StoredSnapshotColumns]
 
 
 @dataclass(frozen=True)
@@ -86,6 +90,15 @@ class ReadSnapshotsPage:
     next_before_revision: int | None
 
 
+@dataclass(frozen=True)
+class ReadStoredSnapshot:
+    """One stored roadmap snapshot's metadata together with its raw schema version and JSONB."""
+
+    snapshot: ReadSnapshot
+    schema_version: int
+    content: dict[str, Any]
+
+
 def _outer[T](column: SQLCoreOperations[T]) -> ColumnElement[T | None]:
     """Marks an outer-joined `NOT NULL` column nullable for static typing."""
     return cast("ColumnElement[T | None]", column)
@@ -108,21 +121,25 @@ def _author_kind(raw: str) -> SnapshotAuthorKind:
 def latest_publications_select(
     tenant_id: UUID,
     roadmap_id: UUID,
+    *,
+    snapshot_id: UUID | None = None,
 ) -> Select[UUID, datetime, int]:
     """Each published snapshot's latest publication by its publish change set's roadmap revision.
 
     Deduplicates per `snapshot_id` (`DISTINCT ON`) before any cursor or limit predicate so a
     republished snapshot appears once at its latest publish revision and never recurs on a
-    later page (`STY-184` D9, D10). Because each `'publish'` change set on a roadmap has a
-    strictly unique revision (`uq_change_sets_roadmap_revision`) and inserts at most one
-    publication (`uq_publications_tenant_id_roadmap_id_active` and
+    later page (`STY-184` D9, D10). Passing `snapshot_id` narrows the subquery for a single
+    snapshot read while keeping the exact same `DISTINCT ON` ordering (`STY-184` S5).
+    Because each `'publish'` change set on a roadmap has a strictly unique revision
+    (`uq_change_sets_roadmap_revision`) and inserts at most one publication
+    (`uq_publications_tenant_id_roadmap_id_active` and
     `ck_publications_ended_by_another_change_set`), the ordering has no ties and matches the
     active publication's `published_at` whenever that snapshot is currently published.
 
     Callers executing a statement containing this query must pass
     `.execution_options(include_ended=True)` so `SoftEndMixin` retains ended publications.
     """
-    return (
+    statement = (
         select(
             Publication.snapshot_id.label("snapshot_id"),
             Publication.published_at.label("last_published_at"),
@@ -144,6 +161,9 @@ def latest_publications_select(
         )
         .order_by(Publication.snapshot_id, _PUBLISH_CHANGE_SET.revision.desc())
     )
+    if snapshot_id is not None:
+        statement = statement.where(Publication.snapshot_id == snapshot_id)
+    return statement
 
 
 def _snapshot_select(
@@ -164,6 +184,27 @@ def _snapshot_select(
     ).execution_options(include_ended=True)
 
 
+def _join_author[*Ts](statement: Select[*Ts]) -> Select[*Ts]:
+    """Outer-joins `people` on person-authored change sets so unseen rows never drop a snapshot."""
+    return statement.outerjoin(
+        Person,
+        (ChangeSet.actor_kind == "person") & (Person.id == ChangeSet.actor_person_id),
+    )
+
+
+def _join_change_set_and_author[*Ts](statement: Select[*Ts]) -> Select[*Ts]:
+    """Joins a roadmap `Snapshot` to its `ChangeSet` and outer-joined `Person` author."""
+    return _join_author(
+        statement.join(
+            ChangeSet,
+            (ChangeSet.tenant_id == Snapshot.tenant_id)
+            & (ChangeSet.id == Snapshot.change_set_id)
+            & (ChangeSet.scope == "roadmap")
+            & (ChangeSet.scope_id == Snapshot.scope_id),
+        )
+    )
+
+
 def _list_all_select(
     tenant_id: UUID,
     roadmap_id: UUID,
@@ -173,19 +214,19 @@ def _list_all_select(
 ) -> _SnapshotSelect:
     """All saved snapshots of one roadmap, newest `change_sets.revision` first, `limit + 1`."""
     latest_pubs = latest_publications_select(tenant_id, roadmap_id).subquery("latest_publications")
+    # Starts from `ChangeSet` so readers (and the EXPLAIN index-walk test) see the
+    # `uq_change_sets_roadmap_revision` backwards scan directly.
     statement = (
-        _snapshot_select(latest_pubs, ChangeSet.revision)
-        .select_from(ChangeSet)
-        .join(
-            Snapshot,
-            (Snapshot.tenant_id == ChangeSet.tenant_id)
-            & (Snapshot.change_set_id == ChangeSet.id)
-            & (Snapshot.scope == "roadmap")
-            & (Snapshot.scope_id == ChangeSet.scope_id),
-        )
-        .outerjoin(
-            Person,
-            (ChangeSet.actor_kind == "person") & (Person.id == ChangeSet.actor_person_id),
+        _join_author(
+            _snapshot_select(latest_pubs, ChangeSet.revision)
+            .select_from(ChangeSet)
+            .join(
+                Snapshot,
+                (Snapshot.tenant_id == ChangeSet.tenant_id)
+                & (Snapshot.change_set_id == ChangeSet.id)
+                & (Snapshot.scope == "roadmap")
+                & (Snapshot.scope_id == ChangeSet.scope_id),
+            )
         )
         .outerjoin(latest_pubs, latest_pubs.c.snapshot_id == Snapshot.id)
         .where(
@@ -211,25 +252,16 @@ def _list_published_select(
     """Distinct published snapshots of one roadmap, latest publish revision first, `limit + 1`."""
     latest_pubs = latest_publications_select(tenant_id, roadmap_id).subquery("latest_publications")
     statement = (
-        _snapshot_select(latest_pubs, latest_pubs.c.last_publish_revision)
-        .select_from(latest_pubs)
-        .join(
-            Snapshot,
-            (Snapshot.tenant_id == tenant_id)
-            & (Snapshot.scope == "roadmap")
-            & (Snapshot.scope_id == roadmap_id)
-            & (Snapshot.id == latest_pubs.c.snapshot_id),
-        )
-        .join(
-            ChangeSet,
-            (ChangeSet.tenant_id == Snapshot.tenant_id)
-            & (ChangeSet.id == Snapshot.change_set_id)
-            & (ChangeSet.scope == "roadmap")
-            & (ChangeSet.scope_id == Snapshot.scope_id),
-        )
-        .outerjoin(
-            Person,
-            (ChangeSet.actor_kind == "person") & (Person.id == ChangeSet.actor_person_id),
+        _join_change_set_and_author(
+            _snapshot_select(latest_pubs, latest_pubs.c.last_publish_revision)
+            .select_from(latest_pubs)
+            .join(
+                Snapshot,
+                (Snapshot.tenant_id == tenant_id)
+                & (Snapshot.scope == "roadmap")
+                & (Snapshot.scope_id == roadmap_id)
+                & (Snapshot.id == latest_pubs.c.snapshot_id),
+            )
         )
         .order_by(latest_pubs.c.last_publish_revision.desc())
         .limit(limit + 1)
@@ -239,7 +271,7 @@ def _list_published_select(
     return statement
 
 
-def _read_snapshot(row: _SnapshotRow) -> ReadSnapshot:
+def _read_snapshot(row: _SnapshotRow | _StoredSnapshotRow) -> ReadSnapshot:
     (
         snapshot_id,
         revision,
@@ -250,7 +282,7 @@ def _read_snapshot(row: _SnapshotRow) -> ReadSnapshot:
         note,
         last_published_at,
         _cursor_revision,
-    ) = row
+    ) = row[:_SNAPSHOT_COLUMN_COUNT]
     return ReadSnapshot(
         id=snapshot_id,
         revision=revision,
@@ -263,11 +295,48 @@ def _read_snapshot(row: _SnapshotRow) -> ReadSnapshot:
 
 
 class RoadmapSnapshotsRepository:
-    """One tenant's stored roadmap snapshots, paged in either keyset order."""
+    """One tenant's stored roadmap snapshots, paged or read individually."""
 
     def __init__(self, session: Session, tenant_id: UUID) -> None:
         self._session = session
         self._tenant_id = tenant_id
+
+    def get_snapshot(self, roadmap_id: UUID, snapshot_id: UUID) -> ReadStoredSnapshot | None:
+        """One stored roadmap snapshot's metadata and raw payload, or `None` if absent.
+
+        Matches `(tenant_id, scope='roadmap', scope_id=roadmap_id, id=snapshot_id)` so a
+        snapshot of another roadmap, another tenant, or scope `'lists'` returns `None`.
+        Unfiltered by `schema_version` so callers can refuse non-v2 snapshots with `409`
+        (`STY-184` S3, D7).
+        """
+        latest_pubs = latest_publications_select(
+            self._tenant_id, roadmap_id, snapshot_id=snapshot_id
+        ).subquery("latest_publications")
+        statement = (
+            _join_change_set_and_author(
+                _snapshot_select(latest_pubs, ChangeSet.revision)
+                .add_columns(
+                    Snapshot.schema_version.label("schema_version"),
+                    Snapshot.content.label("content"),
+                )
+                .select_from(Snapshot)
+            )
+            .outerjoin(latest_pubs, latest_pubs.c.snapshot_id == Snapshot.id)
+            .where(
+                Snapshot.tenant_id == self._tenant_id,
+                Snapshot.scope == "roadmap",
+                Snapshot.scope_id == roadmap_id,
+                Snapshot.id == snapshot_id,
+            )
+        )
+        row = self._session.execute(statement).one_or_none()
+        if row is None:
+            return None
+        return ReadStoredSnapshot(
+            snapshot=_read_snapshot(row),
+            schema_version=row.schema_version,
+            content=row.content,
+        )
 
     def list_snapshots(
         self,

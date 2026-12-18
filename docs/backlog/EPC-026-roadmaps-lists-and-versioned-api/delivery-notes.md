@@ -149,11 +149,21 @@ What agents delivering or reviewing this epic's stories need, beside
   tests, `seeding.roadmap(..., published=True)`, `seeding.publish`,
   `seeding.publish_snapshot` or `seeding.unpublish` write publications over the admin
   session.
-- **Snapshot reads share latest-publication metadata and retired visibility** (`STY-223`):
-  share `repositories/roadmap_snapshots.py:latest_publications_select` (executed with
-  `include_ended=True` per `SoftEndMixin`) for per-snapshot `last_published_at` and
-  `services/edit_rights.py:readable_roadmap` for retired-roadmap visibility (`404` before
-  any snapshot lookup).
+- **Snapshot reads and publish validation share v2 parsing, list resolution and visibility**
+  (`STY-223`, `STY-184`): share `repositories/roadmap_snapshots.py:latest_publications_select`
+  (accepting optional `snapshot_id`, executed with `include_ended=True` per `SoftEndMixin`)
+  for per-snapshot `last_published_at`, `services/edit_rights.py:readable_roadmap` for
+  retired-roadmap visibility (`404` before any snapshot lookup), `roadmaps_api/roadmap_snapshot.py`
+  (`ROADMAP_SNAPSHOT_VERSION = 2`, `Unreadable`, `UnreadableSnapshotError`,
+  `parse_roadmap_snapshot`, `ResolvedSnapshotLists`, `resolve_roadmap_snapshot`) and
+  `repositories/snapshot_lists.py:SnapshotListsRepository` (separate from
+  `PublicReadRepository`, reading active and retired tenant lists by ID in `COLLATE "C"`
+  public-read order) across `PublicReadService`, `GET …/snapshots/{snapshotId}` and
+  publish-time validation (`STY-185` D5). Authenticated callers validate stored snapshots
+  through `services/roadmap_snapshots.py:resolve_stored_snapshot(session, *, tenant_id, roadmap_id, stored)`
+  (taking `ReadStoredSnapshot` from `RoadmapSnapshotsRepository.get_snapshot`), which logs
+  `roadmap_snapshot.unreadable` (`tenant_id`, `roadmap_id`, `snapshot_id`, `reason`, `code`
+  — parsed UUIDs only, never payload text) and raises `409 roadmap.snapshot_unreadable`.
 - **A read that pairs a roadmap's revision with its rows takes one snapshot** (`STY-137`
   S2): its service begins the session with `REPEATABLE READ` and `postgresql_readonly`
   before the first statement, calling `begin_one_snapshot` (`apps/api/src/roadmaps_api/database.py`),

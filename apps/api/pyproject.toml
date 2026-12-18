@@ -157,6 +157,17 @@ type = "forbidden"
 source_modules = ["roadmaps_api.scratch_payload"]
 forbidden_modules = ["roadmaps_api.routes"]
 
+[[tool.importlinter.contracts]]
+name = "Shared roadmap snapshot parsing stays independent of routes, services, authz and repositories (STY-184 D6)"
+type = "forbidden"
+source_modules = ["roadmaps_api.roadmap_snapshot"]
+forbidden_modules = [
+  "roadmaps_api.routes",
+  "roadmaps_api.services",
+  "roadmaps_api.authz",
+  "roadmaps_api.repositories",
+]
+
 [tool.alembic]
 # For Alembic's own command line, run from apps/api to draft a revision by autogenerate
 # (`uv run --locked alembic revision --autogenerate --rev-id NNNN_<slug> -m "<slug>"`,

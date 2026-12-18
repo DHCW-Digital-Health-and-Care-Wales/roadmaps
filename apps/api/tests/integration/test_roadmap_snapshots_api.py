@@ -14,8 +14,8 @@ strict query parameter validation.
 import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import timedelta
-from typing import Any, Final
+from datetime import date, timedelta
+from typing import Any, Final, LiteralString
 
 import httpx2
 import pytest
@@ -26,13 +26,14 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from roadmaps_api.app import create_app
 from roadmaps_api.authz import ShippedRoleKey, get_current_principal
-from roadmaps_api.models import ChangeSet
+from roadmaps_api.models import Category, ChangeSet, Family, Organisation, Roadmap, Snapshot, Tag
 from tests import harness, seeding
 from tests.seeding import SEED_TIME, TEST_SEED
 from tests.support import (
     PLANTED,
     RESPONSE_HEADERS,
     ROW_LOCK,
+    Lines,
     before_first,
     iso_utc,
     make_principal,
@@ -237,6 +238,35 @@ def _get(
     return client.get(f"/api/v1/tenants/alpha/roadmaps/{roadmap_id}/snapshots{suffix}")
 
 
+def _get_snapshot(
+    app: FastAPI,
+    client: TestClient,
+    person_id: uuid.UUID,
+    roadmap_id: uuid.UUID,
+    snapshot_id: uuid.UUID,
+) -> httpx2.Response:
+    principal = make_principal(person_id)
+    app.dependency_overrides[get_current_principal] = lambda: principal
+    return client.get(f"/api/v1/tenants/alpha/roadmaps/{roadmap_id}/snapshots/{snapshot_id}")
+
+
+def _snapshot_metadata_fields(detail: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in detail.items() if k not in {"roadmap", "items"}}
+
+
+def _assert_detail_metadata_agrees(
+    app: FastAPI,
+    client: TestClient,
+    caller: uuid.UUID,
+    roadmap_id: uuid.UUID,
+    expected_items: list[dict[str, Any]],
+) -> None:
+    for list_item in expected_items:
+        detail = _get_snapshot(app, client, caller, roadmap_id, uuid.UUID(list_item["id"]))
+        assert detail.status_code == 200, detail.text
+        assert _snapshot_metadata_fields(detail.json()) == list_item
+
+
 def test_every_member_lists_snapshots_in_wire_contract_without_leaking_emails_or_actor_ref(
     app: FastAPI, client: TestClient, env: SnapshotsApiFixture
 ) -> None:
@@ -424,6 +454,11 @@ def test_published_only_markers_unpublish_and_roadmaps_agreement(
     assert [item["isPublished"] for item in after_items] == [False, False]
     assert [item["isLatestDraft"] for item in after_items] == [False, True]
 
+    # STY-184 S5: single-snapshot read agrees with both list modes after unpublish too.
+    _assert_detail_metadata_agrees(
+        app, client, env.viewer, roadmap_id, [*after_items, all_by_id[str(interim)]]
+    )
+
 
 def test_list_snapshots_reads_markers_and_rows_from_one_read_only_snapshot(
     database_url: str,
@@ -536,3 +571,497 @@ def test_valid_query_boundary_values_are_accepted(
 
     assert response.status_code == 200, response.text
     assert len(response.json()["snapshots"]) == expected_count
+
+
+@dataclass(frozen=True)
+class _PreviewSeed:
+    roadmap_id: uuid.UUID
+    s1: uuid.UUID
+    s2: uuid.UUID
+    s3: uuid.UUID
+    expected_s2: dict[str, Any]
+
+
+def _seed_preview_roadmap(worker_database: str, env: SnapshotsApiFixture) -> _PreviewSeed:
+    with harness.admin_session(worker_database) as session:
+        with seeding.lists_change_set(session, env.alpha, "preview-lists-1"):
+            digital = seeding.family(session, env.alpha, "Digital", name_cy="Digidol")
+            community = seeding.category(session, env.alpha, "Community", position=2)
+            active_tag = seeding.tag(session, env.alpha, "Alpha", name_cy="Alpha cy")
+            legacy_tag = seeding.tag(session, env.alpha, "Legacy", name_cy="Legacy cy")
+            national_org = seeding.organisation(session, env.alpha, "z9", national=True)
+            retired_org = seeding.organisation(session, env.alpha, "old")
+            digital_id, community_id = digital.id, community.id
+            active_tag_id, legacy_tag_id = active_tag.id, legacy_tag.id
+            national_org_id, retired_org_id = national_org.id, retired_org.id
+
+        roadmap_id = uuid.uuid7()
+        with person_roadmap_change_set(
+            session,
+            env.alpha,
+            env.lead,
+            roadmap_id,
+            ChangeSetRequest.seeded(TEST_SEED, "preview-create", note="Initial preview"),
+            kind="create",
+        ):
+            create_roadmap(
+                session,
+                RoadmapInput(
+                    tenant_id=env.alpha,
+                    roadmap_id=roadmap_id,
+                    short_name="NHS App",
+                    slug="nhs-app",
+                    title_en="NHS App",
+                    family_id=digital_id,
+                    category_id=community_id,
+                    created_at=SEED_TIME,
+                ),
+            )
+        s1 = seeding.snapshot_at(session, roadmap_id, 1)
+
+        with person_roadmap_change_set(
+            session,
+            env.alpha,
+            env.lead,
+            roadmap_id,
+            ChangeSetRequest.seeded(TEST_SEED, "preview-save", note="Filled items"),
+            kind="save",
+        ):
+            rm = session.get_one(Roadmap, roadmap_id)
+            rm.title_cy = "Ap GIG"
+            rm.status_label_en, rm.status_label_cy = "Live", "Byw"
+            rm.product_lead = "A Product Lead"
+            rm.last_updated = date(2026, 11, 1)
+            rm.vision_en = "A vision"
+            rm.service_description_en, rm.service_description_cy = "A service", "Gwasanaeth"
+            session.flush()
+            later_1 = seeding.roadmap_item(session, env.alpha, roadmap_id, "later", 1).id
+            now_2 = seeding.roadmap_item(
+                session, env.alpha, roadmap_id, "now", 2, details_en="Outline\n- Nested"
+            ).id
+            now_1 = seeding.roadmap_item(
+                session,
+                env.alpha,
+                roadmap_id,
+                "now",
+                1,
+                title_cy="Nawr 1",
+                description_en="Described",
+                expected_outcome_en="Outcome",
+                expected_outcome_cy="Canlyniad",
+                phase_en="Beta",
+                tag_ids=[legacy_tag_id, active_tag_id],
+                organisation_ids=[retired_org_id, national_org_id],
+            ).id
+            recent_1 = seeding.roadmap_item(
+                session,
+                env.alpha,
+                roadmap_id,
+                "recently-delivered",
+                1,
+            ).id
+        s2 = seeding.snapshot_at(session, roadmap_id, 2)
+        pub_at = SEED_TIME + timedelta(days=1)
+        seeding.publish_snapshot(
+            session, env.alpha, roadmap_id, s2, "preview-pub", published_at=pub_at
+        )
+
+        s3, rev3 = seeding.save_as(
+            session,
+            env.alpha,
+            roadmap_id,
+            "preview-latest",
+            actor_kind="platform_job",
+            actor_ref=JOB_ACTOR_REF,
+            note="Draft ahead",
+        )
+        assert rev3 == 4
+
+        # Live renames and retirements after snapshot capture must appear on preview (D6).
+        with seeding.lists_change_set(session, env.alpha, "preview-lists-2"):
+            session.get_one(Family, digital_id).name_en = "Digital services"
+            cat_row = session.get_one(Category, community_id)
+            cat_row.name_en = "Community care"
+            cat_row.retired_at = SEED_TIME
+            session.get_one(Tag, active_tag_id).name_cy = "Alpha newydd"
+            session.get_one(Tag, legacy_tag_id).retired_at = SEED_TIME
+            session.get_one(Organisation, national_org_id).name_en = "All Wales renamed"
+            session.get_one(Organisation, retired_org_id).retired_at = SEED_TIME
+            session.flush()
+
+        s2_created = iso_utc(seeding.snapshot_created_at(session, s2))
+        session.commit()
+
+    expected_s2 = {
+        "id": str(s2),
+        "revision": 2,
+        "kind": "save",
+        "createdAt": s2_created,
+        "author": {"kind": "person", "displayName": "Assigned Lead"},
+        "note": "Filled items",
+        "lastPublishedAt": iso_utc(pub_at),
+        "isPublished": True,
+        "isLatestDraft": False,
+        "roadmap": {
+            "shortName": "NHS App",
+            "slug": "nhs-app",
+            "title": {"en": "NHS App", "cy": "Ap GIG"},
+            "family": {
+                "id": str(digital_id),
+                "name": {"en": "Digital services", "cy": "Digidol"},
+                "colour": "#12a3c9",
+            },
+            "category": {
+                "id": str(community_id),
+                "name": {"en": "Community care", "cy": None},
+            },
+            "statusLabel": {"en": "Live", "cy": "Byw"},
+            "productLead": "A Product Lead",
+            "lastUpdated": "2026-11-01",
+            "vision": {"en": "A vision", "cy": None},
+            "serviceDescription": {"en": "A service", "cy": "Gwasanaeth"},
+        },
+        "items": [
+            {
+                "id": str(recent_1),
+                "placement": "recently-delivered",
+                "position": 1,
+                "title": {"en": "recently-delivered 1", "cy": None},
+                "description": None,
+                "expectedOutcome": None,
+                "phase": None,
+                "details": None,
+                "tags": [],
+                "organisations": [],
+            },
+            {
+                "id": str(now_1),
+                "placement": "now",
+                "position": 1,
+                "title": {"en": "now 1", "cy": "Nawr 1"},
+                "description": {"en": "Described", "cy": None},
+                "expectedOutcome": {"en": "Outcome", "cy": "Canlyniad"},
+                "phase": {"en": "Beta", "cy": None},
+                "details": None,
+                "tags": [
+                    {"id": str(active_tag_id), "name": {"en": "Alpha", "cy": "Alpha newydd"}},
+                    {"id": str(legacy_tag_id), "name": {"en": "Legacy", "cy": "Legacy cy"}},
+                ],
+                "organisations": [
+                    {
+                        "id": str(national_org_id),
+                        "code": "z9",
+                        "shortName": "z9 short",
+                        "name": {"en": "All Wales renamed", "cy": None},
+                        "national": True,
+                    },
+                    {
+                        "id": str(retired_org_id),
+                        "code": "old",
+                        "shortName": "old short",
+                        "name": {"en": "old organisation", "cy": None},
+                        "national": False,
+                    },
+                ],
+            },
+            {
+                "id": str(now_2),
+                "placement": "now",
+                "position": 2,
+                "title": {"en": "now 2", "cy": None},
+                "description": None,
+                "expectedOutcome": None,
+                "phase": None,
+                "details": {"en": "Outline\n- Nested", "cy": None},
+                "tags": [],
+                "organisations": [],
+            },
+            {
+                "id": str(later_1),
+                "placement": "later",
+                "position": 1,
+                "title": {"en": "later 1", "cy": None},
+                "description": None,
+                "expectedOutcome": None,
+                "phase": None,
+                "details": None,
+                "tags": [],
+                "organisations": [],
+            },
+        ],
+    }
+    return _PreviewSeed(roadmap_id=roadmap_id, s1=s1, s2=s2, s3=s3, expected_s2=expected_s2)
+
+
+def test_every_member_reads_single_snapshot_with_resolved_current_lists_and_ordered_items(
+    app: FastAPI,
+    client: TestClient,
+    env: SnapshotsApiFixture,
+    worker_database: str,
+) -> None:
+    """STY-184 S3/S5 (D5, D6, D8, D9): exact detail contract, live/retired lists, page order."""
+    seeded = _seed_preview_roadmap(worker_database, env)
+
+    for caller in (env.admin, env.lead, env.other_lead, env.viewer):
+        with statements_run(app.state.engine) as statements:
+            res = _get_snapshot(app, client, caller, seeded.roadmap_id, seeded.s2)
+        assert res.status_code == 200, res.text
+        for name, value in RESPONSE_HEADERS.items():
+            assert res.headers.get(name) == value
+        assert not [name for name in res.headers if name.startswith("access-control-")]
+        assert res.json() == seeded.expected_s2
+        for email in env.member_emails:
+            assert email not in res.text
+        assert JOB_ACTOR_REF not in res.text
+        assert "personId" not in res.text
+        assert "retired" not in res.text.lower()
+        assert not [stmt for stmt in statements if "identities" in stmt]
+        assert not [stmt for stmt in statements if ROW_LOCK.search(stmt)]
+
+    # Agreement with `GET …/snapshots` across published, latest-draft and earlier snapshots (S5).
+    list_all = {
+        item["id"]: item
+        for item in _get(app, client, env.viewer, seeded.roadmap_id).json()["snapshots"]
+    }
+    list_pub = {
+        item["id"]: item
+        for item in _get(
+            app, client, env.viewer, seeded.roadmap_id, query="publishedOnly=true"
+        ).json()["snapshots"]
+    }
+    for snap_id in (seeded.s1, seeded.s2, seeded.s3):
+        detail_res = _get_snapshot(app, client, env.viewer, seeded.roadmap_id, snap_id)
+        assert detail_res.status_code == 200, detail_res.text
+        assert JOB_ACTOR_REF not in detail_res.text
+        meta = _snapshot_metadata_fields(detail_res.json())
+        assert meta == list_all[str(snap_id)]
+        if str(snap_id) in list_pub:
+            assert meta == list_pub[str(snap_id)]
+
+
+def test_single_snapshot_checks_retired_visibility_before_lookup_and_isolates_foreign_snapshots(
+    app: FastAPI,
+    client: TestClient,
+    env: SnapshotsApiFixture,
+    worker_database: str,
+) -> None:
+    """STY-184 S3 (D4): retired visibility runs pre-lookup; foreign/lists snapshots answer 404."""
+    with harness.admin_session(worker_database) as session:
+        with seeding.lists_change_set(session, env.alpha, "alpha-lists-for-404"):
+            seeding.family(session, env.alpha, "Lists Scope Family")
+        lists_snapshot_id = session.scalars(
+            select(Snapshot.id).where(Snapshot.tenant_id == env.alpha, Snapshot.scope == "lists")
+        ).one()
+        retired_retire_snap = seeding.snapshot_at(session, env.retired, 3)
+        retired_initial_snap = seeding.snapshot_at(session, env.retired, 1)
+        unpublished_snap = seeding.snapshot_at(session, env.unpublished, 1)
+        other_tenant_snap = seeding.snapshot_at(session, env.other_tenant_roadmap, 1)
+        session.commit()
+
+    # Admin and assigned Lead read retired roadmap's snapshots (omitting `retired_at`, D8).
+    for caller in (env.admin, env.lead):
+        retire_res = _get_snapshot(app, client, caller, env.retired, retired_retire_snap)
+        assert retire_res.status_code == 200, retire_res.text
+        retire_body = retire_res.json()
+        assert (
+            retire_body["kind"],
+            retire_body["isPublished"],
+            retire_body["isLatestDraft"],
+        ) == ("retire", False, True)
+        assert "retiredAt" not in retire_body["roadmap"]
+        assert "retired_at" not in retire_body["roadmap"]
+
+        initial_res = _get_snapshot(app, client, caller, env.retired, retired_initial_snap)
+        assert initial_res.status_code == 200, initial_res.text
+        assert initial_res.json()["lastPublishedAt"] is not None
+        assert initial_res.json()["isPublished"] is False
+
+    # Viewer and unassigned Lead receive 404 on retired roadmap BEFORE any snapshot detail query.
+    for caller in (env.other_lead, env.viewer):
+        with statements_run(app.state.engine) as statements:
+            refused = _get_snapshot(app, client, caller, env.retired, retired_retire_snap)
+        assert (refused.status_code, refused.json()) == (404, NOT_FOUND)
+        assert not [stmt for stmt in statements if "latest_publications" in stmt]
+        assert not [stmt for stmt in statements if "snapshots.content" in stmt]
+
+    # Foreign/unknown roadmaps also stop before any snapshot detail query.
+    for caller, roadmap_id, snap_id in (
+        (env.admin, env.other_tenant_roadmap, other_tenant_snap),
+        (env.multi_ab, env.other_tenant_roadmap, other_tenant_snap),
+        (env.admin, uuid.uuid7(), retired_initial_snap),
+    ):
+        with statements_run(app.state.engine) as statements:
+            refused = _get_snapshot(app, client, caller, roadmap_id, snap_id)
+        assert (refused.status_code, refused.json()) == (404, NOT_FOUND)
+        assert not [stmt for stmt in statements if "latest_publications" in stmt]
+        assert not [stmt for stmt in statements if "snapshots.content" in stmt]
+
+    # Unknown, other-roadmap, and `'lists'` snapshot IDs answer 404 on an active roadmap
+    # (cross-tenant isolation is held in `test_authorisation.py`).
+    for bad_snapshot in (uuid.uuid7(), unpublished_snap, lists_snapshot_id):
+        res = _get_snapshot(app, client, env.admin, env.active, bad_snapshot)
+        assert (res.status_code, res.json()) == (404, NOT_FOUND)
+
+
+# One DB corruption case per `Unreadable` reason; all schema/field variants are in
+# `tests/test_roadmap_snapshot.py`.
+UNREADABLE_SNAPSHOTS: Final[dict[str, tuple[LiteralString, str]]] = {
+    "non-v2 schema_version": (
+        "UPDATE public.snapshots SET schema_version = 1 WHERE id = %s",
+        "schema_version",
+    ),
+    "corrupt JSONB": (
+        "UPDATE public.snapshots SET content = content - 'short_name' WHERE id = %s",
+        "content",
+    ),
+    "missing list entry": (
+        (
+            "UPDATE public.snapshots"
+            " SET content = jsonb_set(content, '{family_id}', to_jsonb(uuidv7()::text))"
+            " WHERE id = %s"
+        ),
+        "list_entry",
+    ),
+}
+
+
+@pytest.mark.parametrize("case", UNREADABLE_SNAPSHOTS.values(), ids=UNREADABLE_SNAPSHOTS)
+def test_unreadable_snapshot_answers_409_and_logs_ids_and_reason_without_payload_text(  # noqa: PLR0913, PLR0917
+    app: FastAPI,
+    client: TestClient,
+    env: SnapshotsApiFixture,
+    worker_database: str,
+    lines: Lines,
+    case: tuple[LiteralString, str],
+) -> None:
+    """STY-184 S3 (D7): non-v2, corrupt JSONB and missing list entries -> 409 + clean error log."""
+    sql, expected_reason = case
+    with harness.admin_session(worker_database) as session:
+        roadmap_id = seeding.roadmap(session, env.alpha, "unreadable-case").id
+        with seeding.roadmap_change_set(session, env.alpha, roadmap_id, "add-item", kind="save"):
+            session.get_one(Roadmap, roadmap_id).title_en = PLANTED
+            session.flush()
+            seeding.roadmap_item(session, env.alpha, roadmap_id, "now", 1, title_en=PLANTED)
+        snapshot_id = seeding.snapshot_at(session, roadmap_id, 2)
+        session.commit()
+
+    with harness.admin(worker_database) as connection:
+        # The snapshot's immutability trigger refuses writes: a replica session runs no triggers.
+        connection.execute("SET session_replication_role = replica")
+        connection.execute(sql, (snapshot_id,))
+
+    res = _get_snapshot(app, client, env.viewer, roadmap_id, snapshot_id)
+
+    assert (res.status_code, res.json()) == (
+        409,
+        {
+            "detail": "This saved snapshot could not be read.",
+            "code": "roadmap.snapshot_unreadable",
+            "params": {},
+        },
+    )
+    assert PLANTED not in res.text
+    logged = lines.read()
+    [event] = [line for line in logged if line.get("message") == "roadmap_snapshot.unreadable"]
+    assert event["level"] == "error"
+    assert event["tenant_id"] == str(env.alpha)
+    assert event["roadmap_id"] == str(roadmap_id)
+    assert event["snapshot_id"] == str(snapshot_id)
+    assert event["reason"] == expected_reason
+    assert event["code"] == "roadmap.snapshot_unreadable"
+    assert all(PLANTED not in str(line) for line in logged)
+
+
+def test_cross_tenant_list_uuid_in_snapshot_refuses_with_409_and_never_leaks_foreign_name(
+    app: FastAPI,
+    client: TestClient,
+    env: SnapshotsApiFixture,
+    worker_database: str,
+    lines: Lines,
+) -> None:
+    """STY-184 D6/D7: a foreign tenant's list UUID in snapshot JSONB fails closed with 409."""
+    with harness.admin_session(worker_database) as session:
+        with seeding.lists_change_set(session, env.beta, "beta-secret-list"):
+            foreign_tag_id = seeding.tag(session, env.beta, PLANTED).id
+        roadmap_id = seeding.roadmap(session, env.alpha, "foreign-list-case").id
+        with seeding.roadmap_change_set(session, env.alpha, roadmap_id, "add-item", kind="save"):
+            seeding.roadmap_item(session, env.alpha, roadmap_id, "now", 1)
+        snapshot_id = seeding.snapshot_at(session, roadmap_id, 2)
+        session.commit()
+
+    with harness.admin(worker_database) as connection:
+        connection.execute("SET session_replication_role = replica")
+        connection.execute(
+            "UPDATE public.snapshots"
+            " SET content = jsonb_set(content, '{items,0,tag_ids}', jsonb_build_array(%s::text))"
+            " WHERE id = %s",
+            (str(foreign_tag_id), snapshot_id),
+        )
+
+    res = _get_snapshot(app, client, env.multi_ab, roadmap_id, snapshot_id)
+
+    assert (res.status_code, res.json()["code"]) == (409, "roadmap.snapshot_unreadable")
+    assert PLANTED not in res.text
+    logged = lines.read()
+    [event] = [line for line in logged if line.get("message") == "roadmap_snapshot.unreadable"]
+    assert event["reason"] == "list_entry"
+    assert all(PLANTED not in str(line) for line in logged)
+
+
+def test_get_snapshot_reads_markers_content_and_lists_from_one_read_only_snapshot(
+    database_url: str,
+    engine: Engine,
+    sessions: sessionmaker[Session],
+    env: SnapshotsApiFixture,
+    worker_database: str,
+) -> None:
+    """STY-184 S3: `begin_one_snapshot` (`REPEATABLE READ READ ONLY`), no half-seen write."""
+    with harness.admin_session(worker_database) as session:
+        with seeding.lists_change_set(session, env.alpha, "iso-lists"):
+            family_id = seeding.family(session, env.alpha, "Before Rename").id
+        roadmap_id = seeding.roadmap(session, env.alpha, "iso-roadmap", family_id=family_id).id
+        snapshot_id = seeding.snapshot_at(session, roadmap_id, 1)
+        session.commit()
+
+    app = create_app(make_settings(database_url))
+    app.state.engine.dispose()
+    app.state.engine = engine
+    app.state.sessions = sessions
+
+    modes: list[tuple[str, str]] = []
+    mutated: list[bool] = []
+
+    def mutate_between_reads(connection: Connection) -> None:
+        modes.append(transaction_mode(connection))
+        with harness.admin_session(worker_database) as session:
+            with seeding.lists_change_set(session, env.alpha, "iso-lists-rename"):
+                session.get_one(Family, family_id).name_en = "After Rename"
+                session.flush()
+            seeding.save(session, env.alpha, roadmap_id, "iso-save")
+            seeding.publish(session, env.alpha, roadmap_id, "iso-publish")
+            session.commit()
+        mutated.append(True)
+
+    with TestClient(app) as test_client:
+        with (
+            statements_run(engine) as statements,
+            before_first(engine, "FROM families", mutate_between_reads),
+        ):
+            during = _get_snapshot(app, test_client, env.viewer, roadmap_id, snapshot_id)
+        after = _get_snapshot(app, test_client, env.viewer, roadmap_id, snapshot_id)
+
+    assert mutated == [True]
+    assert modes == [("repeatable read", "on")]
+    assert not [stmt for stmt in statements if ROW_LOCK.search(stmt)]
+    # Pre-commit snapshot: original family name AND original markers (latest draft, unpublished).
+    assert during.status_code == 200, during.text
+    during_body = during.json()
+    assert during_body["roadmap"]["family"]["name"]["en"] == "Before Rename"
+    assert (during_body["isPublished"], during_body["isLatestDraft"]) == (False, True)
+    # Post-commit snapshot: renamed family and updated marker (no longer latest draft).
+    assert after.status_code == 200, after.text
+    after_body = after.json()
+    assert after_body["roadmap"]["family"]["name"]["en"] == "After Rename"
+    assert (after_body["isPublished"], after_body["isLatestDraft"]) == (False, False)
+    with engine.connect() as connection:
+        assert transaction_mode(connection) == ("read committed", "off")

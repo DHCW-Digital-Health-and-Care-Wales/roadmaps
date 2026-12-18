@@ -2,11 +2,11 @@
 
 - **Status**: Active — `STY-115`–`STY-116`, `STY-127`–`STY-128`, `STY-130`–`STY-132`,
   `STY-135`–`STY-137`, `STY-140`–`STY-141`, `STY-143`–`STY-148`, `STY-153`, `STY-154`,
-  `STY-166`, `STY-167`, `STY-175`, `STY-177`, `STY-183`, `STY-220`–`STY-223`, `CHO-076` and `CHO-077` done;
-  `STY-184`–`STY-185` and `STY-224` Proposed; `STY-190`, `STY-193` and `STY-194` Placeholder; `CHO-101`
+  `STY-166`, `STY-167`, `STY-175`, `STY-177`, `STY-183`–`STY-184`, `STY-220`–`STY-223`, `CHO-076` and `CHO-077` done;
+  `STY-185` and `STY-224` Proposed; `STY-190`, `STY-193` and `STY-194` Placeholder; `CHO-101`
   and `CHO-111` Proposed; `CHO-074` Placeholder.
-- **Progress**: 29 of 35 terminal. `CHO-101`, `STY-184` and `STY-224` are selectable.
-  Continue drafting with `STY-184`.
+- **Progress**: 30 of 35 terminal. `CHO-101` and `STY-224` are selectable.
+  Continue drafting with `STY-224`.
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -149,7 +149,9 @@ _Reserved for later `EPC-026` stories:_
   batched cross-roadmap `batch_ref` support (paired with `STY-195` `Placeholder`).
 - Audited `content:redact` procedure (`roadmaps_redaction_definer`; covering
   `change_sets.note` across every change-set kind alongside snapshots, summaries, draft,
-  scratch and publication per `STY-185` D7).
+  scratch and publication per `STY-185` D7); must land before `EPC-028` production
+  cut-over unless the owner accepts the manual `'migration'` data fix (`ADR-015`
+  _STY-184 amendments_).
 
 ## Shared assumptions and contracts
 
@@ -196,7 +198,7 @@ authorisation and error-envelope contracts of
 | [STY-183](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-183-private-server-scratch-read-discard-version-guard-and-presence-api.md)             | Show the caller's private scratch presence on roadmap reads                              | API + Domain + Infrastructure                                      | STY-221                                              | ✅    |
 | [STY-222](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-222-show-roadmap-draft-and-publication-status.md)                                      | Distinguish the latest draft from the published snapshot                                 | API + Infrastructure                                               | STY-137, STY-140, STY-141                            | ✅    |
 | [STY-223](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-223-list-roadmap-snapshots-and-published-versions.md)                                  | List all saved snapshots or distinct published versions                                  | API + Infrastructure                                               | STY-222                                              | ✅    |
-| [STY-184](STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md)                                                               | Preview a single saved roadmap snapshot through the API                                  | API + Infrastructure                                               | STY-223                                              |       |
+| [STY-184](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md)          | Preview a single saved roadmap snapshot through the API                                  | API + Infrastructure                                               | STY-223                                              | ✅    |
 | [STY-224](STY-224-accept-notes-on-roadmap-saves.md)                                                                                                       | Attach an optional note to a shared draft save                                           | API + Infrastructure + Docs                                        | STY-148, STY-154, STY-175, STY-223                   |       |
 | [STY-185](STY-185-snapshot-pinned-publishing-and-optional-save-notes-api.md)                                                                              | Pin the reviewed snapshot when publishing a roadmap                                      | API + Infrastructure + Docs                                        | STY-141, STY-148, STY-154, STY-175, STY-184, STY-224 |       |
 | [STY-190](STY-190-restore-shared-draft-to-a-previous-snapshot.md)                                                                                         | Restore or revert the working shared draft to a previous snapshot (`Placeholder`)        | API + Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E | STY-184, STY-185                                     |       |

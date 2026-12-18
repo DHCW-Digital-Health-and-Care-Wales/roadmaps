@@ -44,6 +44,7 @@ export const zErrorCode = z.enum([
     'roadmap.short_name_taken',
     'roadmap.choice_not_listed',
     'roadmap.conflict',
+    'roadmap.snapshot_unreadable',
     'scratch.version_conflict',
     'scratch.unreadable',
     'family.name_taken',
@@ -1190,6 +1191,61 @@ export const zRoadmapSnapshotsResponse = z.object({
 });
 
 /**
+ * SnapshotRoadmapItemResponse
+ *
+ * One ordered item in a single-snapshot preview with current tenant lists resolved.
+ */
+export const zSnapshotRoadmapItemResponse = z.object({
+    description: z.nullable(zLocalisedTextResponse),
+    details: z.nullable(zLocalisedTextResponse),
+    expectedOutcome: z.nullable(zLocalisedTextResponse),
+    id: z.uuid(),
+    organisations: z.array(zRoadmapOrganisationResponse),
+    phase: z.nullable(zLocalisedTextResponse),
+    placement: zRoadmapItemPlacement,
+    position: z.int(),
+    tags: z.array(zRoadmapTagResponse),
+    title: zLocalisedTextResponse
+});
+
+/**
+ * SnapshotRoadmapResponse
+ *
+ * Saved roadmap fields in a single-snapshot preview (omitting `retired_at`; STY-184 D8).
+ */
+export const zSnapshotRoadmapResponse = z.object({
+    category: z.nullable(zRoadmapCategoryResponse),
+    family: z.nullable(zRoadmapFamilyResponse),
+    lastUpdated: z.nullable(z.iso.date()),
+    productLead: z.nullable(z.string()),
+    serviceDescription: z.nullable(zLocalisedTextResponse),
+    shortName: z.string(),
+    slug: z.string(),
+    statusLabel: z.nullable(zLocalisedTextResponse),
+    title: zLocalisedTextResponse,
+    vision: z.nullable(zLocalisedTextResponse)
+});
+
+/**
+ * RoadmapSnapshotDetailResponse
+ *
+ * Single saved roadmap snapshot with shared metadata, roadmap fields and ordered items.
+ */
+export const zRoadmapSnapshotDetailResponse = z.object({
+    author: zSnapshotAuthorResponse,
+    createdAt: z.iso.datetime(),
+    id: z.uuid(),
+    isLatestDraft: z.boolean(),
+    isPublished: z.boolean(),
+    items: z.array(zSnapshotRoadmapItemResponse),
+    kind: zSnapshotKind,
+    lastPublishedAt: z.nullable(z.iso.datetime()),
+    note: z.nullable(z.string()),
+    revision: z.int(),
+    roadmap: zSnapshotRoadmapResponse
+});
+
+/**
  * StoredRoadmapScratchResponse
  *
  * The caller's stored scratch and the tenant tags its payload references (STY-183 D2, D8).
@@ -1634,6 +1690,17 @@ export const zListRoadmapSnapshotsApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapsho
  * Successful Response
  */
 export const zListRoadmapSnapshotsApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsGetResponse = zRoadmapSnapshotsResponse;
+
+export const zGetRoadmapSnapshotApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdGetPath = z.object({
+    tenantSlug: z.string(),
+    roadmapId: z.uuid(),
+    snapshotId: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetRoadmapSnapshotApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdGetResponse = zRoadmapSnapshotDetailResponse;
 
 export const zUnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostHeaders = z.object({
     'Idempotency-Key': z.uuid()

@@ -21,12 +21,14 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from roadmaps_api.authz import ShippedRoleKey
 from roadmaps_api.database import session_info
-from roadmaps_api.models import ChangeSet, Roadmap
+from roadmaps_api.models import ChangeSet, Roadmap, Snapshot
 from roadmaps_api.repositories.roadmap_snapshots import (
     ReadSnapshot,
+    ReadStoredSnapshot,
     RoadmapSnapshotsRepository,
     SnapshotAuthor,
 )
+from roadmaps_api.repositories.snapshot_lists import SnapshotListsRepository
 from tests import harness, seeding
 from tests.seeding import SEED_TIME, TEST_SEED
 from tests.support import statements_run
@@ -441,3 +443,159 @@ def test_repository_enforces_tenant_isolation_and_fails_closed_without_rls_tenan
         for published_only in (False, True):
             unset = repo.list_snapshots(env.roadmap_a, limit=50, published_only=published_only)
             assert (unset.snapshots, unset.next_before_revision) == ((), None)
+
+
+def test_get_snapshot_returns_matching_metadata_and_refuses_foreign_or_lists_snapshots(
+    database_url: str,  # noqa: ARG001 - requests teardown emptying
+    engine: Engine,
+    sessions: sessionmaker[Session],
+    worker_database: str,
+) -> None:
+    """STY-184 S3/S5: `get_snapshot` agrees with `list_snapshots`, keeps non-v2, isolates scope."""
+    env = _seed_authors_and_history(worker_database)
+    with harness.admin_session(worker_database) as session:
+        with seeding.lists_change_set(session, env.tenant_a, "lists-a"):
+            seeding.family(session, env.tenant_a, "Alpha Family")
+        lists_snapshot_id = session.scalars(
+            select(Snapshot.id).where(Snapshot.tenant_id == env.tenant_a, Snapshot.scope == "lists")
+        ).one()
+        other_roadmap_snapshot = seeding.snapshot_at(session, env.never_published, 1)
+        other_tenant_snapshot = seeding.snapshot_at(session, env.roadmap_b, 1)
+        session.commit()
+
+    with (
+        sessions(info=session_info(tenant_id=env.tenant_a, person_id=env.caller)) as session,
+        statements_run(engine) as statements,
+    ):
+        repo = RoadmapSnapshotsRepository(session, env.tenant_a)
+        for expected in env.expected_all:
+            stored = repo.get_snapshot(env.roadmap_a, expected.id)
+            assert isinstance(stored, ReadStoredSnapshot)
+            assert stored.snapshot == expected
+            assert stored.schema_version == 2
+            assert stored.content["short_name"] == "Alpha"
+            assert stored.content["items"] == []
+
+        # Unknown, another roadmap's, another tenant's, and a `'lists'` snapshot all return None.
+        for rejected in (
+            uuid.uuid7(),
+            other_roadmap_snapshot,
+            other_tenant_snapshot,
+            lists_snapshot_id,
+        ):
+            assert repo.get_snapshot(env.roadmap_a, rejected) is None
+        assert repo.get_snapshot(env.roadmap_b, other_tenant_snapshot) is None
+
+    assert not [stmt for stmt in statements if "identities" in stmt]
+
+    # Unpublishing preserves `last_published_at` on `get_snapshot` (S5 agreement).
+    with harness.admin_session(worker_database) as session:
+        seeding.unpublish(
+            session,
+            env.tenant_a,
+            env.roadmap_a,
+            "unpub-single",
+            ended_at=SEED_TIME + timedelta(days=4),
+        )
+        session.commit()
+
+    # Non-v2 `schema_version` stays visible to the repo so the service answers `409`, not `404`.
+    s1 = env.expected_all[-1]
+    with harness.admin(worker_database) as connection:
+        connection.execute("SET session_replication_role = replica")
+        connection.execute("UPDATE public.snapshots SET schema_version = 1 WHERE id = %s", (s1.id,))
+
+    with sessions(info=session_info(tenant_id=env.tenant_a, person_id=env.caller)) as session:
+        stored_s1 = RoadmapSnapshotsRepository(session, env.tenant_a).get_snapshot(
+            env.roadmap_a, s1.id
+        )
+        assert stored_s1 is not None
+        assert stored_s1.snapshot == s1
+        assert stored_s1.schema_version == 1
+
+    # Unset `app.tenant_id` fails closed under forced RLS.
+    with sessions(info=session_info(person_id=env.caller)) as session:
+        assert (
+            RoadmapSnapshotsRepository(session, env.tenant_a).get_snapshot(env.roadmap_a, s1.id)
+            is None
+        )
+
+
+def test_snapshot_lists_repository_resolves_active_and_retired_entries_in_public_order(
+    database_url: str,  # noqa: ARG001 - requests teardown emptying
+    engine: Engine,
+    sessions: sessionmaker[Session],
+    worker_database: str,
+) -> None:
+    """STY-184 D6: shared list-by-ID lookup includes retired rows, isolates tenants and orders."""
+    with harness.admin_session(worker_database) as session:
+        tenant_a = seeding.tenant(session, "alpha").id
+        tenant_b = seeding.tenant(session, "beta").id
+        caller = seeding.person(session, "Member")[0].id
+        with seeding.access_change_set(session, tenant_a, "members-a"):
+            roles = seeding.shipped_roles(session, tenant_a)
+            seeding.membership(session, tenant_a, caller, roles[ShippedRoleKey.VIEWER].id)
+        with seeding.lists_change_set(session, tenant_a, "lists-a"):
+            fam_active_id = seeding.family(session, tenant_a, "Active Family").id
+            fam_retired = seeding.family(session, tenant_a, "Retired Family")
+            fam_retired.retired_at = SEED_TIME
+            fam_retired_id = fam_retired.id
+            cat_active_id = seeding.category(session, tenant_a, "Active Cat", position=1).id
+            cat_retired = seeding.category(session, tenant_a, "Retired Cat", position=2)
+            cat_retired.retired_at = SEED_TIME
+            cat_retired_id = cat_retired.id
+            tag_ids_a = {
+                name: seeding.tag(
+                    session,
+                    tenant_a,
+                    name,
+                    retired_at=SEED_TIME if name == "Legacy" else None,
+                ).id
+                for name in ("zeta", "Éclair", "Ehealth", "e-health", "Alpha", "Legacy")
+            }
+            org_ids_a = {
+                code: seeding.organisation(
+                    session,
+                    tenant_a,
+                    code,
+                    national=code == "z9",
+                    retired_at=SEED_TIME if code == "old" else None,
+                ).id
+                for code in ("b2", "B1", "a3", "z9", "old")
+            }
+            session.flush()
+        with seeding.lists_change_set(session, tenant_b, "lists-b"):
+            fam_b_id = seeding.family(session, tenant_b, "Beta Family").id
+            cat_b_id = seeding.category(session, tenant_b, "Beta Cat").id
+            tag_b_id = seeding.tag(session, tenant_b, "Beta Tag").id
+            org_b_id = seeding.organisation(session, tenant_b, "b9").id
+        session.commit()
+
+    with sessions(info=session_info(tenant_id=tenant_a, person_id=caller)) as session:
+        repo = SnapshotListsRepository(session, tenant_a)
+        with statements_run(engine) as empty_stmts:
+            assert (
+                repo.families(()),
+                repo.categories(()),
+                repo.tags(()),
+                repo.organisations(()),
+            ) == ((), (), (), ())
+        assert empty_stmts == []
+
+        family_ids = {f.id for f in repo.families({fam_active_id, fam_retired_id, fam_b_id})}
+        category_ids = {c.id for c in repo.categories({cat_active_id, cat_retired_id, cat_b_id})}
+        tag_names = [t.name_en for t in repo.tags({*tag_ids_a.values(), tag_b_id})]
+        org_codes = [o.code for o in repo.organisations({*org_ids_a.values(), org_b_id})]
+
+    assert family_ids == {fam_active_id, fam_retired_id}
+    assert category_ids == {cat_active_id, cat_retired_id}
+    assert tag_names == ["Alpha", "e-health", "Ehealth", "Legacy", "zeta", "Éclair"]
+    assert org_codes == ["z9", "B1", "a3", "b2", "old"]
+
+    # Unset `app.tenant_id` fails closed under forced RLS.
+    with sessions(info=session_info(person_id=caller)) as session:
+        repo = SnapshotListsRepository(session, tenant_a)
+        assert list(repo.families({fam_active_id})) == []
+        assert list(repo.categories({cat_active_id})) == []
+        assert list(repo.tags({tag_ids_a["Alpha"]})) == []
+        assert list(repo.organisations({org_ids_a["z9"]})) == []

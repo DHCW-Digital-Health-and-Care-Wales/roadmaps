@@ -261,6 +261,7 @@
           "roadmap.short_name_taken",
           "roadmap.choice_not_listed",
           "roadmap.conflict",
+          "roadmap.snapshot_unreadable",
           "scratch.version_conflict",
           "scratch.unreadable",
           "family.name_taken",
@@ -1772,6 +1773,87 @@
           "updatedAt"
         ],
         "title": "RoadmapScratchResponse",
+        "type": "object"
+      },
+      "RoadmapSnapshotDetailResponse": {
+        "description": "Single saved roadmap snapshot with shared metadata, roadmap fields and ordered items.",
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/SnapshotAuthorResponse"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "isLatestDraft": {
+            "title": "Islatestdraft",
+            "type": "boolean"
+          },
+          "isPublished": {
+            "title": "Ispublished",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SnapshotRoadmapItemResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SnapshotKind"
+          },
+          "lastPublishedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastpublishedat"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "roadmap": {
+            "$ref": "#/components/schemas/SnapshotRoadmapResponse"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "kind",
+          "createdAt",
+          "author",
+          "note",
+          "lastPublishedAt",
+          "isPublished",
+          "isLatestDraft",
+          "roadmap",
+          "items"
+        ],
+        "title": "RoadmapSnapshotDetailResponse",
         "type": "object"
       },
       "RoadmapSnapshotResponse": {
@@ -3688,6 +3770,197 @@
         ],
         "type": "string"
       },
+      "SnapshotRoadmapItemResponse": {
+        "description": "One ordered item in a single-snapshot preview with current tenant lists resolved.",
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocalisedTextResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocalisedTextResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expectedOutcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocalisedTextResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "organisations": {
+            "items": {
+              "$ref": "#/components/schemas/RoadmapOrganisationResponse"
+            },
+            "title": "Organisations",
+            "type": "array"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocalisedTextResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "placement": {
+            "$ref": "#/components/schemas/RoadmapItemPlacement"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "tags": {
+            "items": {
+              "$ref": "#/components/schemas/RoadmapTagResponse"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "title": {
+            "$ref": "#/components/schemas/LocalisedTextResponse"
+          }
+        },
+        "required": [
+          "id",
+          "placement",
+          "position",
+          "title",
+          "description",
+          "expectedOutcome",
+          "phase",
+          "details",
+          "tags",
+          "organisations"
+        ],
+        "title": "SnapshotRoadmapItemResponse",
+        "type": "object"
+      },
+      "SnapshotRoadmapResponse": {
+        "description": "Saved roadmap fields in a single-snapshot preview (omitting `retired_at`; STY-184 D8).",
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoadmapCategoryResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "family": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoadmapFamilyResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lastUpdated": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastupdated"
+          },
+          "productLead": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Productlead"
+          },
+          "serviceDescription": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocalisedTextResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shortName": {
+            "title": "Shortname",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "statusLabel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocalisedTextResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "$ref": "#/components/schemas/LocalisedTextResponse"
+          },
+          "vision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocalisedTextResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "shortName",
+          "slug",
+          "title",
+          "family",
+          "category",
+          "statusLabel",
+          "productLead",
+          "lastUpdated",
+          "vision",
+          "serviceDescription"
+        ],
+        "title": "SnapshotRoadmapResponse",
+        "type": "object"
+      },
       "StoredRoadmapScratchResponse": {
         "description": "The caller's stored scratch and the tenant tags its payload references (STY-183 D2, D8).",
         "properties": {
@@ -5344,6 +5617,65 @@
           }
         },
         "summary": "List Roadmap Snapshots"
+      }
+    },
+    "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/snapshots/{snapshotId}": {
+      "get": {
+        "description": "Previews one saved v2 roadmap snapshot with current tenant lists resolved (STY-184 S3).\n\nRuns in one `REPEATABLE READ READ ONLY` transaction and resolves the tenant's current\nlist names (active and retired) through the parser and resolver shared with the public\nread (`STY-184` D6). A retired roadmap answers `404` to all but who may edit it before\nany snapshot lookup (D4); a snapshot belonging to another roadmap, another tenant or\nscope `'lists'` answers `404`; and a non-v2, corrupt-JSONB or missing-list-entry\nsnapshot answers `409 roadmap.snapshot_unreadable` (D7).",
+        "operationId": "get_roadmap_snapshot_api_v1_tenants__tenantSlug__roadmaps__roadmapId__snapshots__snapshotId__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "roadmapId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Roadmapid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "snapshotId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Snapshotid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadmapSnapshotDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Roadmap Snapshot"
       }
     },
     "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/unpublish": {

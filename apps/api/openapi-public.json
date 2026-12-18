@@ -17,6 +17,7 @@
           "roadmap.short_name_taken",
           "roadmap.choice_not_listed",
           "roadmap.conflict",
+          "roadmap.snapshot_unreadable",
           "scratch.version_conflict",
           "scratch.unreadable",
           "family.name_taken",

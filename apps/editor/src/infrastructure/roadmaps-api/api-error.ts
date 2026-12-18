@@ -29,6 +29,7 @@ const BY_CODE: Record<ErrorCode, Mapping> = {
   "roadmap.short_name_taken": { kind: "unknown", retryable: false },
   "roadmap.choice_not_listed": { kind: "unknown", retryable: false },
   "roadmap.conflict": { kind: "unknown", retryable: false },
+  "roadmap.snapshot_unreadable": { kind: "unknown", retryable: false },
   "scratch.version_conflict": { kind: "unknown", retryable: false },
   "scratch.unreadable": { kind: "unknown", retryable: false },
   "family.name_taken": { kind: "unknown", retryable: false },

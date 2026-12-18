@@ -23,7 +23,7 @@ from sqlalchemy import func, select
 
 from roadmaps_api.app import create_app
 from roadmaps_api.authz import PERSON_ASSERTION_HEADER, get_current_principal
-from roadmaps_api.models import ChangeSet, Publication, RoadmapScratch
+from roadmaps_api.models import NOTE_MAX_LENGTH, ChangeSet, Publication, RoadmapScratch
 from roadmaps_api.repositories.publications import latest_roadmap_snapshot_select
 from tests import harness
 from tests.roadmap_saves import (
@@ -36,12 +36,15 @@ from tests.roadmap_saves import (
     seed_save_fixture,
 )
 from tests.support import (
+    PLANTED,
     RESPONSE_HEADERS,
     SAME_ORIGIN_HEADERS,
     Lines,
     make_principal,
     make_settings,
 )
+
+_OMIT: Final = object()
 
 SCRATCH_VERSION_CONFLICT: Final = {
     "detail": "The pending edits are not at the expected version.",
@@ -103,7 +106,7 @@ class Api:
         assert response.status_code == 200, response.text
         return uuid.UUID(response.json()["version"])
 
-    def save(  # noqa: PLR0913 - a route, its roadmap, key and republish flag
+    def save(  # noqa: PLR0913 - a route, its roadmap, key, republish flag and note
         self,
         person: str,
         version: uuid.UUID,
@@ -112,14 +115,25 @@ class Api:
         roadmap_id: uuid.UUID | None = None,
         route: str = "save",
         republish: bool | None = None,
+        note: object = _OMIT,
     ) -> httpx2.Response:
         """Saves the scratch at `version`, through `route`: `save` or `save-and-publish`."""
         republishing = {} if republish is None else {"republishIfPublished": republish}
+        noted = {} if note is _OMIT else {"note": note}
         return self.client.post(
             f"/api/v1/tenants/alpha/roadmaps/{roadmap_id or self.env.roadmap}/{route}",
             headers=self.sign_in_as(person) | {"Idempotency-Key": str(key or uuid.uuid4())},
-            json={"scratchVersion": str(version), **republishing},
+            json={"scratchVersion": str(version), **republishing, **noted},
         )
+
+    def snapshots(self, person: str) -> list[dict[str, Any]]:
+        """The roadmap's snapshots as `GET …/snapshots` answers them."""
+        response = self.client.get(
+            f"/api/v1/tenants/alpha/roadmaps/{self.env.roadmap}/snapshots",
+            headers=self.sign_in_as(person),
+        )
+        assert response.status_code == 200, response.text
+        return list(response.json()["snapshots"])
 
     def roadmap(self, person: str) -> dict[str, Any]:
         """The roadmap as the list answers it."""
@@ -621,3 +635,302 @@ def test_save_routes_report_caller_scratch_presence_on_write_converged_and_repla
         200,
         True,
     )
+
+
+# STY-224 S3, D1, D2 (`STY-185` D4, D6, D7): optional save notes on the wire, in
+# `GET …/snapshots`, across convergence and replay, and kept out of logs and error `params`.
+
+
+def _person_change_sets(database: str, env: SaveFixture) -> list[tuple[str, str | None]]:
+    with harness.admin_session(database) as session:
+        rows = session.execute(
+            select(ChangeSet.kind, ChangeSet.note)
+            .where(ChangeSet.scope_id == env.roadmap, ChangeSet.actor_kind == "person")
+            .order_by(ChangeSet.revision)
+        )
+        return [(kind, note) for kind, note in rows]
+
+
+@pytest.mark.parametrize(
+    ("route", "republish", "publishes"),
+    [("save", None, False), ("save", True, True), ("save-and-publish", None, True)],
+    ids=["save", "save with republishIfPublished", "save-and-publish"],
+)
+def test_save_routes_trim_note_show_it_in_snapshots_and_hash_it_for_replay(  # noqa: PLR0913, PLR0917
+    api: Api,
+    env: SaveFixture,
+    worker_database: str,
+    lines: Lines,
+    route: str,
+    republish: bool | None,  # noqa: FBT001 - a parameter
+    publishes: bool,  # noqa: FBT001 - a parameter
+) -> None:
+    if republish:
+        published = api.client.post(
+            f"/api/v1/tenants/alpha/roadmaps/{env.roadmap}/publish",
+            headers=api.sign_in_as("admin") | {"Idempotency-Key": str(uuid.uuid4())},
+        )
+        assert published.status_code == 200, published.text
+    version = api.put_scratch("lead", {"roadmap": {"title": edit("Roadmap roadmap", "Saved")}})
+    key = uuid.uuid4()
+    raw_note = f" \t{PLANTED} — clinical review\n "
+    trimmed_note = f"{PLANTED} — clinical review"
+
+    response = api.save("lead", version, key=key, route=route, republish=republish, note=raw_note)
+
+    assert response.status_code == 200, response.text
+    saved = response.json()
+    latest_snapshot = api.snapshots("viewer")[0]
+    assert latest_snapshot["id"] == saved["latestSnapshot"]["id"]
+    assert latest_snapshot["note"] == trimmed_note
+    assert latest_snapshot["isPublished"] is publishes
+
+    expected_tail = (
+        [("save", trimmed_note), ("publish", None)] if publishes else [("save", trimmed_note)]
+    )
+    assert _person_change_sets(worker_database, env)[-len(expected_tail) :] == expected_tail
+
+    # Replaying with equivalent trimmed text succeeds; changing or dropping the note conflicts.
+    replayed = api.save(
+        "lead", version, key=key, route=route, republish=republish, note=trimmed_note
+    )
+    assert (replayed.status_code, replayed.json()) == (200, saved)
+    for other_note in ("Another note", None, _OMIT):
+        reused = api.save(
+            "lead", version, key=key, route=route, republish=republish, note=other_note
+        )
+        assert (reused.status_code, reused.json()) == (409, IDEMPOTENCY_CONFLICT)
+
+    # Note never enters structured logs.
+    assert PLANTED not in str(lines.read())
+
+
+@pytest.mark.parametrize("route", ["save", "save-and-publish"])
+@pytest.mark.parametrize(
+    ("first_note", "replay_note"),
+    [(_OMIT, None), (None, _OMIT)],
+    ids=["omitted then null", "null then omitted"],
+)
+def test_omitted_and_null_notes_store_none_and_hash_identically(
+    api: Api,
+    route: str,
+    first_note: object,
+    replay_note: object,
+) -> None:
+    version = api.put_scratch("lead", {"roadmap": {"title": edit("Roadmap roadmap", "Saved")}})
+    key = uuid.uuid4()
+
+    first = api.save("lead", version, key=key, route=route, note=first_note)
+    assert first.status_code == 200, first.text
+    assert api.snapshots("viewer")[0]["note"] is None
+
+    replayed = api.save("lead", version, key=key, route=route, note=replay_note)
+    assert (replayed.status_code, replayed.json()) == (200, first.json())
+
+    with_note = api.save("lead", version, key=key, route=route, note="Added on retry")
+    assert (with_note.status_code, with_note.json()) == (409, IDEMPOTENCY_CONFLICT)
+
+
+@pytest.mark.parametrize(
+    ("route", "republish", "published_older"),
+    [
+        ("save-and-publish", None, False),
+        ("save", True, True),
+    ],
+    ids=["save-and-publish unpublished", "save republishIfPublished published at older snapshot"],
+)
+def test_publish_only_convergence_keeps_note_on_publish_without_creating_snapshot(  # noqa: PLR0913, PLR0917
+    api: Api,
+    env: SaveFixture,
+    worker_database: str,
+    route: str,
+    republish: bool | None,  # noqa: FBT001 - a parameter
+    published_older: bool,  # noqa: FBT001 - a parameter
+) -> None:
+    if published_older:
+        published = api.client.post(
+            f"/api/v1/tenants/alpha/roadmaps/{env.roadmap}/publish",
+            headers=api.sign_in_as("admin") | {"Idempotency-Key": str(uuid.uuid4())},
+        )
+        assert published.status_code == 200, published.text
+        vision = {"roadmap": {"vision": edit("Vision", "Ahead vision")}}
+        co_saved = api.save("co_lead", api.put_scratch("co_lead", vision))
+        assert co_saved.status_code == 200, co_saved.text
+        version = api.put_scratch("lead", vision)
+    else:
+        version = api.put_scratch(
+            "lead", {"roadmap": {"title": edit("Older title", "Roadmap roadmap")}}
+        )
+    before_snapshots = api.snapshots("viewer")
+    before_count = _change_sets(worker_database)
+    key = uuid.uuid4()
+
+    response = api.save(
+        "lead",
+        version,
+        key=key,
+        route=route,
+        republish=republish,
+        note="  Publishing converged draft  ",
+    )
+
+    assert response.status_code == 200, response.text
+    assert _change_sets(worker_database) == before_count + 1
+    assert _person_change_sets(worker_database, env)[-1] == (
+        "publish",
+        "Publishing converged draft",
+    )
+    after_snapshots = api.snapshots("viewer")
+    assert [snap["id"] for snap in after_snapshots] == [snap["id"] for snap in before_snapshots]
+    assert after_snapshots[0]["note"] == before_snapshots[0]["note"]
+    assert after_snapshots[0]["isPublished"] is True
+
+    replayed = api.save(
+        "lead",
+        version,
+        key=key,
+        route=route,
+        republish=republish,
+        note="Publishing converged draft",
+    )
+    assert (replayed.status_code, replayed.json()) == (200, response.json())
+    conflicted = api.save(
+        "lead", version, key=key, route=route, republish=republish, note="Other note"
+    )
+    assert (conflicted.status_code, conflicted.json()) == (409, IDEMPOTENCY_CONFLICT)
+
+
+@pytest.mark.parametrize("route", ["save", "save-and-publish"])
+def test_full_convergent_noop_with_note_creates_no_snapshot_or_change_set(
+    api: Api,
+    env: SaveFixture,
+    worker_database: str,
+    route: str,
+) -> None:
+    if route == "save-and-publish":
+        published = api.client.post(
+            f"/api/v1/tenants/alpha/roadmaps/{env.roadmap}/publish",
+            headers=api.sign_in_as("admin") | {"Idempotency-Key": str(uuid.uuid4())},
+        )
+        assert published.status_code == 200, published.text
+    version = api.put_scratch(
+        "lead", {"roadmap": {"title": edit("Older title", "Roadmap roadmap")}}
+    )
+    before_snapshots = api.snapshots("viewer")
+    before_count = _change_sets(worker_database)
+    key = uuid.uuid4()
+
+    response = api.save("lead", version, key=key, route=route, note="Should not persist")
+
+    assert response.status_code == 200, response.text
+    assert _change_sets(worker_database) == before_count
+    assert api.snapshots("viewer") == before_snapshots
+    # Key was not persisted; retry meets the deleted scratch as a fresh call.
+    retried = api.save("lead", version, key=key, route=route, note="Should not persist")
+    assert (retried.status_code, retried.json()) == (409, SCRATCH_VERSION_CONFLICT)
+
+
+@pytest.mark.parametrize("route", ["save", "save-and-publish"])
+@pytest.mark.parametrize(
+    ("note", "error_type"),
+    [
+        (" \t\n\u3000 ", "too_short"),
+        (f"{PLANTED}{'x' * NOTE_MAX_LENGTH}", "too_long"),
+        (f"{PLANTED}\u0000", "text_not_storable"),
+    ],
+    ids=["blank-only", "over-length", "nul"],
+)
+def test_invalid_note_answers_422_without_echoing_or_logging_note(  # noqa: PLR0913, PLR0917
+    api: Api,
+    worker_database: str,
+    lines: Lines,
+    route: str,
+    note: str,
+    error_type: str,
+) -> None:
+    before_count = _change_sets(worker_database)
+
+    response = api.save("lead", uuid.uuid7(), route=route, note=note)
+
+    assert (response.status_code, response.json()["code"]) == (422, "request.invalid")
+    assert response.json()["params"] == {"errors": [{"loc": ["body", "note"], "type": error_type}]}
+    assert PLANTED not in response.text
+    assert PLANTED not in str(lines.read())
+    assert _change_sets(worker_database) == before_count
+
+
+@pytest.mark.parametrize("route", ["save", "save-and-publish"])
+def test_note_never_leaks_into_conflict_errors_or_logs(
+    api: Api,
+    env: SaveFixture,
+    worker_database: str,
+    lines: Lines,
+    route: str,
+) -> None:
+    """STY-224 D2 (`STY-185` D7): `note` stays out of error `params` and structured logs."""
+    # 1. `409 scratch.version_conflict`
+    version_conflict = api.save("lead", uuid.uuid7(), route=route, note=PLANTED)
+    assert (version_conflict.status_code, version_conflict.json()) == (
+        409,
+        SCRATCH_VERSION_CONFLICT,
+    )
+    assert PLANTED not in version_conflict.text
+
+    # 2. `409 roadmap.conflict`
+    lead_version = api.put_scratch(
+        "lead", {"roadmap": {"title": edit("Roadmap roadmap", "Lead title")}}
+    )
+    co_saved = api.save(
+        "co_lead",
+        api.put_scratch("co_lead", {"roadmap": {"title": edit("Roadmap roadmap", "Co title")}}),
+    )
+    assert co_saved.status_code == 200
+    save_conflict = api.save("lead", lead_version, route=route, note=PLANTED)
+    assert (save_conflict.status_code, save_conflict.json()["code"]) == (409, "roadmap.conflict")
+    assert PLANTED not in save_conflict.text
+
+    # 3. `409 request.idempotency_conflict` when reusing a key with a planted note
+    key = uuid.uuid4()
+    clean_version = api.put_scratch(
+        "lead",
+        {"roadmap": {"vision": edit("Vision", "Updated vision")}},
+        expected_version=lead_version,
+    )
+    first = api.save("lead", clean_version, key=key, route=route, note="Initial note")
+    assert first.status_code == 200
+    key_conflict = api.save("lead", clean_version, key=key, route=route, note=PLANTED)
+    assert (key_conflict.status_code, key_conflict.json()) == (409, IDEMPOTENCY_CONFLICT)
+    assert PLANTED not in key_conflict.text
+
+    # 4. `409 roadmap.choice_not_listed`
+    unlisted_version = api.put_scratch(
+        "lead",
+        {"roadmap": {"familyId": edit(str(env.entry("family")), str(env.entry("retired_family")))}},
+    )
+    choice_conflict = api.save("lead", unlisted_version, route=route, note=PLANTED)
+    assert (choice_conflict.status_code, choice_conflict.json()["code"]) == (
+        409,
+        "roadmap.choice_not_listed",
+    )
+    assert PLANTED not in choice_conflict.text
+
+    # 5. `409 scratch.unreadable`
+    corrupt_version = api.put_scratch(
+        "lead",
+        {"roadmap": {"vision": edit("Updated vision", "Corrupt")}},
+        expected_version=unlisted_version,
+    )
+    with harness.admin_session(worker_database) as session:
+        scratch = session.scalars(
+            select(RoadmapScratch).where(
+                RoadmapScratch.roadmap_id == env.roadmap,
+                RoadmapScratch.person_id == env.people["lead"],
+            )
+        ).one()
+        scratch.schema_version = 99
+        session.commit()
+    unreadable = api.save("lead", corrupt_version, route=route, note=PLANTED)
+    assert (unreadable.status_code, unreadable.json()) == (409, SCRATCH_UNREADABLE)
+    assert PLANTED not in unreadable.text
+
+    assert PLANTED not in str(lines.read())

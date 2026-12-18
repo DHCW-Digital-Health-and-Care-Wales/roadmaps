@@ -163,7 +163,7 @@ def lock_editable(session: Session, tenant: TenantContext, roadmap_id: UUID) -> 
     hold_edit_right(session, tenant, roadmap_id)
 
 
-def open_editable_change(  # noqa: PLR0913 - the change set's roadmap, kind and request
+def open_editable_change(  # noqa: PLR0913 - the change set's roadmap, kind, request and note
     session: Session,
     tenant: TenantContext,
     roadmap_id: UUID,
@@ -171,6 +171,7 @@ def open_editable_change(  # noqa: PLR0913 - the change set's roadmap, kind and 
     *,
     idempotency_key: UUID,
     request_hash: bytes,
+    note: str | None = None,
 ) -> tuple[RoadmapChangeSetRepository, ChangeSetOpenResult]:
     """Opens (or replays) a change set on an active roadmap the caller may edit.
 
@@ -178,12 +179,14 @@ def open_editable_change(  # noqa: PLR0913 - the change set's roadmap, kind and 
     and a caller who may not edit the roadmap neither takes its lock nor probes its keys;
     and again once the open holds the roadmap, holding the right, for a retirement or an
     access change committed meanwhile, which also refuses a replay (STY-141 S3, D3;
-    STY-175).
+    STY-175). `note`, when given, is stored on the opened change set (STY-224, STY-185 D4).
     """
     refuse_unless_editable(session, tenant, roadmap_id)
     change_sets = RoadmapChangeSetRepository(
         session, tenant.tenant_id, roadmap_id=roadmap_id, kind=kind
     )
-    opened = change_sets.open(idempotency_key=str(idempotency_key), request_hash=request_hash)
+    opened = change_sets.open(
+        idempotency_key=str(idempotency_key), request_hash=request_hash, note=note
+    )
     hold_edit_right(session, tenant, roadmap_id)
     return change_sets, opened

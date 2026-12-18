@@ -2079,8 +2079,21 @@
       },
       "SaveAndPublishRoadmapRequest": {
         "additionalProperties": false,
-        "description": "The scratch to save before publishing, named as a save names it (STY-148 D3).",
+        "description": "The scratch to save before publishing, named as a save names it (STY-148 D3).\n\n`note` is an optional explanation stored on the committed change set (STY-224).",
         "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
           "scratchVersion": {
             "format": "uuid",
             "title": "Scratchversion",
@@ -2095,8 +2108,21 @@
       },
       "SaveRoadmapRequest": {
         "additionalProperties": false,
-        "description": "The scratch to save, named by the version its last write answered (STY-147 D4).\n\n`republishIfPublished` also republishes the roadmap if it is published once the save\nholds its lock, so a co-lead's unpublish is never undone (STY-148 D1).",
+        "description": "The scratch to save, named by the version its last write answered (STY-147 D4).\n\n`republishIfPublished` also republishes the roadmap if it is published once the save\nholds its lock, so a co-lead's unpublish is never undone (STY-148 D1). `note` is an\noptional explanation stored on the committed change set (STY-224).",
         "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
           "republishIfPublished": {
             "default": false,
             "title": "Republishifpublished",
@@ -5224,7 +5250,7 @@
     },
     "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/save": {
       "post": {
-        "description": "Saves the caller's scratch into the roadmap's draft, whole or not at all (STY-154 S1).\n\nAnswers the roadmap saved, the same on an exact retry, whose save deleted the scratch,\nand as it is when the draft held every edit already. A scratch missing or not at\n`scratchVersion` answers `409 scratch.version_conflict`; an unreadable stored scratch\nanswers `409 scratch.unreadable` (STY-183 D3); edits in conflict with the\ndraft `409 roadmap.conflict`, with its values; an entry newly chosen but not listed\n`409 roadmap.choice_not_listed`; and a new item's id held elsewhere, in any tenant,\n`409 request.idempotency_conflict`. A retired or unknown roadmap answers `404`, and one\nthe caller may not edit `403`.\n\nWith `republishIfPublished`, a roadmap published when the save holds its lock is\nrepublished in the same transaction, and one a caller may not publish answers `403`,\nnothing saved (STY-148 S1).",
+        "description": "Saves the caller's scratch into the roadmap's draft, whole or not at all (STY-154 S1).\n\nAnswers the roadmap saved, the same on an exact retry, whose save deleted the scratch,\nand as it is when the draft held every edit already. A scratch missing or not at\n`scratchVersion` answers `409 scratch.version_conflict`; an unreadable stored scratch\nanswers `409 scratch.unreadable` (STY-183 D3); edits in conflict with the\ndraft `409 roadmap.conflict`, with its values; an entry newly chosen but not listed\n`409 roadmap.choice_not_listed`; and a new item's id held elsewhere, in any tenant,\n`409 request.idempotency_conflict`. A retired or unknown roadmap answers `404`, and one\nthe caller may not edit `403`.\n\nWith `republishIfPublished`, a roadmap published when the save holds its lock is\nrepublished in the same transaction, and one a caller may not publish answers `403`,\nnothing saved (STY-148 S1). An optional `note` is trimmed and stored on `'save'` when\nit commits (leaving any paired `'publish'` note `null`), on `'publish'` when `'save'`\nconverges and only `'publish'` commits, and dropped on a full no-op (STY-224).",
         "operationId": "save_roadmap_api_v1_tenants__tenantSlug__roadmaps__roadmapId__save_post",
         "parameters": [
           {
@@ -5293,7 +5319,7 @@
     },
     "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/save-and-publish": {
       "post": {
-        "description": "Saves the caller's scratch and publishes the roadmap, in one transaction (STY-148 S1).\n\nAnswers as `POST …/save` does, and refuses as it does, nothing saved or published; the\nroadmap is published at its latest snapshot whether or not the save changed it.",
+        "description": "Saves the caller's scratch and publishes the roadmap, in one transaction (STY-148 S1).\n\nAnswers as `POST …/save` does, and refuses as it does, nothing saved or published; the\nroadmap is published at its latest snapshot whether or not the save changed it. An\noptional `note` follows the same ownership and idempotency rules as `POST …/save`\n(STY-224).",
         "operationId": "save_and_publish_roadmap_api_v1_tenants__tenantSlug__roadmaps__roadmapId__save_and_publish_post",
         "parameters": [
           {

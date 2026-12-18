@@ -679,8 +679,11 @@ export const zRolesResponse = z.object({
  * SaveAndPublishRoadmapRequest
  *
  * The scratch to save before publishing, named as a save names it (STY-148 D3).
+ *
+ * `note` is an optional explanation stored on the committed change set (STY-224).
  */
 export const zSaveAndPublishRoadmapRequest = z.object({
+    note: z.nullish(z.string().check(z.minLength(1), z.maxLength(1000))),
     scratchVersion: z.uuid()
 });
 
@@ -690,9 +693,11 @@ export const zSaveAndPublishRoadmapRequest = z.object({
  * The scratch to save, named by the version its last write answered (STY-147 D4).
  *
  * `republishIfPublished` also republishes the roadmap if it is published once the save
- * holds its lock, so a co-lead's unpublish is never undone (STY-148 D1).
+ * holds its lock, so a co-lead's unpublish is never undone (STY-148 D1). `note` is an
+ * optional explanation stored on the committed change set (STY-224).
  */
 export const zSaveRoadmapRequest = z.object({
+    note: z.nullish(z.string().check(z.minLength(1), z.maxLength(1000))),
     republishIfPublished: z._default(z.optional(z.boolean()), false),
     scratchVersion: z.uuid()
 });

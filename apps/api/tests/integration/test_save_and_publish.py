@@ -81,12 +81,14 @@ def env(
     return seed_save_fixture(worker_database)
 
 
-def _save(
+def _save(  # noqa: PLR0913 - mirrors RoadmapSaveService.save_roadmap
     caller: TenantContext,
     roadmap_id: uuid.UUID,
     version: uuid.UUID,
     key: uuid.UUID,
     publish: PublishMode = PublishMode.ALWAYS,
+    *,
+    note: str | None = None,
 ) -> RoadmapSummary:
     return RoadmapSaveService().save_roadmap(
         caller,
@@ -94,6 +96,7 @@ def _save(
         roadmap_id=roadmap_id,
         scratch_version=version,
         publish=publish,
+        note=note,
     )
 
 
@@ -102,6 +105,7 @@ class KeptChangeSet:
     kind: str
     key: str
     request_hash: bytes
+    note: str | None
     batch_ref: uuid.UUID | None
     revision: int
     id: uuid.UUID
@@ -144,6 +148,7 @@ def _kept(database: str, env: SaveFixture) -> Kept:
                     kind=c.kind,
                     key=c.idempotency_key,
                     request_hash=c.request_hash,
+                    note=c.note,
                     batch_ref=c.batch_ref,
                     revision=c.revision,
                     id=c.id,
@@ -771,3 +776,162 @@ def test_a_list_write_and_a_save_and_publish_on_its_entries_complete_without_dea
         family = session.get_one(Family, env.entry("new_family"))
         roadmap = session.get_one(Roadmap, env.roadmap)
         assert (family.name_en, roadmap.family_id) == ("Renamed family", family.id)
+
+
+# STY-224 S3 (`STY-185` D4, D6): note ownership, convergence and replay across publish modes.
+
+
+@pytest.mark.parametrize(
+    ("mode", "published", "expected_notes"),
+    [
+        (PublishMode.ALWAYS, False, [("save", "Draft and publish note"), ("publish", None)]),
+        (PublishMode.ALWAYS, True, [("save", "Draft and publish note"), ("publish", None)]),
+        (PublishMode.IF_PUBLISHED, True, [("save", "Draft and publish note"), ("publish", None)]),
+        (PublishMode.IF_PUBLISHED, False, [("save", "Draft and publish note")]),
+    ],
+    ids=[
+        "always, unpublished",
+        "always, published",
+        "if_published, published",
+        "if_published, unpublished",
+    ],
+)
+def test_a_committing_save_stores_note_on_save_and_leaves_paired_publish_note_none(  # noqa: PLR0913, PLR0917
+    sessions: sessionmaker[Session],
+    env: SaveFixture,
+    worker_database: str,
+    mode: PublishMode,
+    published: bool,  # noqa: FBT001 - a parameter
+    expected_notes: list[tuple[str, str | None]],
+) -> None:
+    if published:
+        _in_admin_session(
+            worker_database, lambda s: seeding.publish(s, env.alpha, env.roadmap, "published")
+        )
+    lead = as_caller(sessions, env, "lead")
+    version = put_scratch(lead, env.roadmap, TITLE_SAVED)
+    before = _kept(worker_database, env)
+    key = uuid.uuid4()
+
+    saved = _save(lead, env.roadmap, version, key, mode, note="Draft and publish note")
+
+    after = _kept(worker_database, env)
+    added = after.change_sets[len(before.change_sets) :]
+    assert [(cs.kind, cs.note) for cs in added] == expected_notes
+    if len(added) == 2:
+        assert added[0].batch_ref is not None
+        assert added[1].batch_ref == added[0].batch_ref
+
+    # Exact replay with the same note succeeds; a changed or omitted note conflicts.
+    assert _save(lead, env.roadmap, version, key, mode, note="Draft and publish note") == saved
+    for other_note in ("Other note", None):
+        with pytest.raises(ApiError) as reused:
+            _save(lead, env.roadmap, version, key, mode, note=other_note)
+        assert reused.value.code is ErrorCode.IDEMPOTENCY_CONFLICT
+    assert _kept(worker_database, env) == after
+
+
+@pytest.mark.parametrize(
+    ("mode", "published_older"),
+    [
+        (PublishMode.ALWAYS, False),
+        (PublishMode.ALWAYS, True),
+        (PublishMode.IF_PUBLISHED, True),
+    ],
+    ids=[
+        "always, unpublished",
+        "always, published at older snapshot",
+        "if_published, published at older snapshot",
+    ],
+)
+def test_publish_only_convergence_stores_note_on_publish_with_no_empty_save(
+    sessions: sessionmaker[Session],
+    env: SaveFixture,
+    worker_database: str,
+    mode: PublishMode,
+    published_older: bool,  # noqa: FBT001 - a parameter
+) -> None:
+    """STY-185 D6: when `'save'` converges and `'publish'` commits, `'publish'` owns `note`."""
+    if published_older:
+        _in_admin_session(
+            worker_database, lambda s: seeding.publish(s, env.alpha, env.roadmap, "published")
+        )
+    lead = as_caller(sessions, env, "lead")
+    if published_older:
+        vision = {"roadmap": {"vision": edit("Vision", "New vision")}}
+        co_lead = as_caller(sessions, env, "co_lead")
+        _save(
+            co_lead,
+            env.roadmap,
+            put_scratch(co_lead, env.roadmap, vision),
+            uuid.uuid4(),
+            PublishMode.NONE,
+        )
+        version = put_scratch(lead, env.roadmap, vision)
+    else:
+        version = put_scratch(lead, env.roadmap, TITLE_HELD)
+    before = _kept(worker_database, env)
+    key = uuid.uuid4()
+
+    published_now = _save(lead, env.roadmap, version, key, mode, note="Publishing converged draft")
+
+    after = _kept(worker_database, env)
+    [publish_cs] = after.change_sets[len(before.change_sets) :]
+    assert (publish_cs.kind, publish_cs.key, publish_cs.note, publish_cs.batch_ref) == (
+        "publish",
+        str(key),
+        "Publishing converged draft",
+        None,
+    )
+    assert after.snapshots == before.snapshots
+    assert after.active is not None
+    assert after.active == (_latest_snapshot(worker_database, env), publish_cs.id, True)
+
+    # Exact replay with the same note answers 200; differing note answers 409.
+    assert (
+        _save(lead, env.roadmap, version, key, mode, note="Publishing converged draft")
+        == published_now
+    )
+    for other_note in ("Different publish note", None):
+        with pytest.raises(ApiError) as reused:
+            _save(lead, env.roadmap, version, key, mode, note=other_note)
+        assert reused.value.code is ErrorCode.IDEMPOTENCY_CONFLICT
+    assert _kept(worker_database, env) == after
+
+
+@pytest.mark.parametrize(
+    ("mode", "published"),
+    [
+        (PublishMode.ALWAYS, True),
+        (PublishMode.IF_PUBLISHED, True),
+        (PublishMode.IF_PUBLISHED, False),
+    ],
+    ids=[
+        "always, already published at latest",
+        "if_published, already published at latest",
+        "if_published, unpublished",
+    ],
+)
+def test_full_convergent_noop_with_note_keeps_no_change_set_and_judges_key_afresh(
+    sessions: sessionmaker[Session],
+    env: SaveFixture,
+    worker_database: str,
+    mode: PublishMode,
+    published: bool,  # noqa: FBT001 - a parameter
+) -> None:
+    if published:
+        _in_admin_session(
+            worker_database, lambda s: seeding.publish(s, env.alpha, env.roadmap, "published")
+        )
+    lead = as_caller(sessions, env, "lead")
+    version = put_scratch(lead, env.roadmap, TITLE_HELD)
+    before = _kept(worker_database, env)
+    key = uuid.uuid4()
+
+    current = _save(lead, env.roadmap, version, key, mode, note="Dropped no-op note")
+
+    assert current.revision == before.revision
+    assert _kept(worker_database, env) == replace(before, scratches=frozenset())
+    # Key was never persisted, so reusing it later is judged afresh.
+    with pytest.raises(ScratchVersionConflictError):
+        _save(lead, env.roadmap, version, key, mode, note="Dropped no-op note")

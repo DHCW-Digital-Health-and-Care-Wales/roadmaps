@@ -4,7 +4,7 @@
 - **Type**: Feature
 - **Area**: API + Infrastructure + Docs
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: STY-141 (hard, Done), STY-148 (hard, Done), STY-154 (hard, Done), STY-175 (hard, Done), STY-184 (hard), STY-224 (hard)
+- **Depends on**: STY-141 (hard, Done), STY-148 (hard, Done), STY-154 (hard, Done), STY-175 (hard, Done), STY-184 (hard, Done), STY-224 (hard, Done)
 - **Binding ADRs**: ADR-015 §Editing, §History, §Publication, §STY-130 and STY-132
   amendments, §STY-140 amendments, §STY-166 amendments; ADR-017 §Errors, §The contract
   with the editor; ADR-019 §What members and assigned leads may do, §Enforcement;
@@ -141,7 +141,7 @@ latestSnapshotId, publishedSnapshotId }`) populated from every `RoadmapResponse`
   to `{ status: "changed", roadmap }` (or `roadmap-not-found` if absent), and tightens
   `asAsked` on publish to `answered.publication?.snapshotId === snapshotId`
   (`answered.publication === null` on unpublish).
-- **D10** (owner, 2026-12-16, sizing approval): [STY-224](STY-224-accept-notes-on-roadmap-saves.md) takes S3,
+- **D10** (owner, 2026-12-16, sizing approval): [STY-224](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-224-accept-notes-on-roadmap-saves.md) takes S3,
   the Save side of D4 and D6–D7, superseding D7's PR timing. Keep S1,
   S2 and S4 here. Apply D3–D5 and D8–D9 to standalone publication and
   D5's validation to every publish path. STY-222 provides D2's status shape.

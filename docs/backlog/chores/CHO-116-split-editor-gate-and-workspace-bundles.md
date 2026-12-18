@@ -67,8 +67,8 @@ rg -n 'codeSplitting|GateLayout|WorkspaceLayout|staticData' apps/editor/vite.con
 ### S4: Lazy workspace frame handles loading, failure and focus on frame change (when Q1 chooses (a))
 
 **Given** `WorkspaceLayout` is loaded lazily under Q1(a)
-**When** a user enters the workspace frame (including a gate-to-workspace transition such as accepting an invitation) while the workspace chunk is still loading or rejects (offline or across a deploy)
-**Then** the pending state renders an accessible loading state and moves keyboard focus to `#main` once the workspace frame actually mounts (rather than firing `useFocusOnFrameChange` against a missing landmark)
+**When** a user enters the workspace frame (either on initial load or on a gate-to-workspace transition such as accepting an invitation) while the workspace chunk is still loading or rejects (offline or across a deploy)
+**Then** the pending state renders an accessible loading state, and on a gate-to-workspace frame change keyboard focus moves to `#main` once the lazy workspace frame actually mounts (rather than firing `useFocusOnFrameChange` against a missing landmark), while an initial cold load leaves focus untouched as today
 **And** a rejected chunk import renders a translated, retryable error recovery state instead of TanStack Router's default untranslated error page.
 
 ## Open questions

@@ -396,7 +396,7 @@ The choice of one snapshot for the public site to show. Unpublishing ends that
 choice without deleting the roadmap or its saved versions.
 _Avoid_: Release, live version
 
-**Published versions** _(planned)_:
+**Published versions** _(API only)_:
 The distinct snapshots ever chosen for publication, including the current one
 if any. This records what was chosen, not when the public site showed it.
 

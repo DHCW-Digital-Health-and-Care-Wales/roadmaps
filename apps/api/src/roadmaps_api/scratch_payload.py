@@ -63,6 +63,7 @@ from roadmaps_api.roadmap_merge import (
 )
 from roadmaps_api.text import collapse_white_space, trim
 from roadmaps_api.wire import (
+    MAX_REVISION,
     REQUEST_TEXT,
     STORED_TEXT,
     ApiRequestModel,
@@ -85,8 +86,6 @@ SCRATCH_SCHEMA_VERSION: Final = 1
 SCRATCH_MAX_ITEMS: Final = 500
 SCRATCH_MAX_LINKS: Final = 100
 SCRATCH_MAX_ORDERS: Final = len(ROADMAP_ITEM_PLACEMENTS)
-# A revision both `roadmaps.revision`, a `bigint`, and a JSON number hold exactly.
-_MAX_REVISION: Final = 2**53 - 1
 # `CHO-005`: any honest client's local today is at most UTC+14's.
 _LATEST_OFFSET: Final = timedelta(hours=14)
 
@@ -599,7 +598,7 @@ class PutRoadmapScratchRequest(RoadmapScratchPayload):
     2 MiB bound are refused whole (`payload_too_large`).
     """
 
-    base_revision: Annotated[int, Field(ge=1, le=_MAX_REVISION)]
+    base_revision: Annotated[int, Field(ge=1, le=MAX_REVISION)]
     expected_version: UUID | None
 
 

@@ -1020,6 +1020,60 @@ export type RoadmapScratchResponse = {
 };
 
 /**
+ * RoadmapSnapshotResponse
+ *
+ * Shared metadata for one stored roadmap snapshot (`STY-184` D5, D8, D9).
+ */
+export type RoadmapSnapshotResponse = {
+    author: SnapshotAuthorResponse;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Islatestdraft
+     */
+    isLatestDraft: boolean;
+    /**
+     * Ispublished
+     */
+    isPublished: boolean;
+    kind: SnapshotKind;
+    /**
+     * Lastpublishedat
+     */
+    lastPublishedAt: string | null;
+    /**
+     * Note
+     */
+    note: string | null;
+    /**
+     * Revision
+     */
+    revision: number;
+};
+
+/**
+ * RoadmapSnapshotsResponse
+ *
+ * Keyset-paginated snapshot list (`STY-184` D4, D9, D10).
+ */
+export type RoadmapSnapshotsResponse = {
+    /**
+     * Nextbeforerevision
+     */
+    nextBeforeRevision: number | null;
+    /**
+     * Snapshots
+     */
+    snapshots: Array<RoadmapSnapshotResponse>;
+};
+
+/**
  * RoadmapTagResponse
  */
 export type RoadmapTagResponse = {
@@ -1791,6 +1845,23 @@ export type SignOutResponse = {
      */
     status?: 'ok';
 };
+
+export type SnapshotAuthorKind = 'person' | 'platform_job' | 'system';
+
+/**
+ * SnapshotAuthorResponse
+ *
+ * Who authored a snapshot: kind and nullable display name, never email or raw `actor_ref`.
+ */
+export type SnapshotAuthorResponse = {
+    /**
+     * Displayname
+     */
+    displayName: string | null;
+    kind: SnapshotAuthorKind;
+};
+
+export type SnapshotKind = 'create' | 'import' | 'save' | 'discard' | 'restore' | 'retire' | 'reinstate' | 'migration' | 'redaction';
 
 /**
  * StoredRoadmapScratchResponse
@@ -2728,6 +2799,50 @@ export type PutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutRe
 };
 
 export type PutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutResponse = PutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutResponses[keyof PutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutResponses];
+
+export type ListRoadmapSnapshotsApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsGetData = {
+    body?: never;
+    path: {
+        tenantSlug: string;
+        /**
+         * Roadmapid
+         */
+        roadmapId: string;
+    };
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Beforerevision
+         */
+        beforeRevision?: number | null;
+        /**
+         * Publishedonly
+         */
+        publishedOnly?: boolean;
+    };
+    url: '/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/snapshots';
+};
+
+export type ListRoadmapSnapshotsApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type ListRoadmapSnapshotsApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsGetError = ListRoadmapSnapshotsApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsGetErrors[keyof ListRoadmapSnapshotsApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsGetErrors];
+
+export type ListRoadmapSnapshotsApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: RoadmapSnapshotsResponse;
+};
+
+export type ListRoadmapSnapshotsApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsGetResponse = ListRoadmapSnapshotsApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsGetResponses[keyof ListRoadmapSnapshotsApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsGetResponses];
 
 export type UnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostData = {
     body?: never;

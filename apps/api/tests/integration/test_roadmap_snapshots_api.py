@@ -1,0 +1,538 @@
+"""STY-223 S2/S4/S5 (`STY-184` D4, D5, D7, D8, D9, D10): `GET …/roadmaps/{roadmapId}/snapshots`.
+
+Through the real FastAPI app over real PostgreSQL 18 as `roadmaps_app`, with the caller's
+principal injected. Role matrix, read-only GET sweep and cross-tenant slug sweeps live in
+`test_authorisation.py`; full author attribution (ended/unseen person under `people` RLS)
+and S5's 12-version deduplicating cursor live at the repository seam in
+`test_roadmap_snapshots_repository.py`. Here we prove the HTTP wire contract and headers,
+non-disclosure of emails and raw `actor_ref`, retired-roadmap visibility checked before any
+snapshot query, `isPublished`/`isLatestDraft` markers across pages (including unpublishing
+and agreement with `GET …/roadmaps`), `begin_one_snapshot` single-snapshot consistency, and
+strict query parameter validation.
+"""
+
+import uuid
+from collections.abc import Iterator
+from dataclasses import dataclass
+from datetime import timedelta
+from typing import Any, Final
+
+import httpx2
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy import Connection, Engine, select
+from sqlalchemy.orm import Session, sessionmaker
+
+from roadmaps_api.app import create_app
+from roadmaps_api.authz import ShippedRoleKey, get_current_principal
+from roadmaps_api.models import ChangeSet
+from tests import harness, seeding
+from tests.seeding import SEED_TIME, TEST_SEED
+from tests.support import (
+    PLANTED,
+    RESPONSE_HEADERS,
+    ROW_LOCK,
+    before_first,
+    iso_utc,
+    make_principal,
+    make_settings,
+    statements_run,
+    transaction_mode,
+)
+from tools.seed.factories import (
+    ChangeSetRequest,
+    RoadmapInput,
+    create_roadmap,
+    person_roadmap_change_set,
+)
+
+NOT_FOUND: Final = {
+    "detail": "Nothing is found at this path.",
+    "code": "request.not_found",
+    "params": {},
+}
+JOB_ACTOR_REF: Final = "platform-job-exec-771"
+
+
+@dataclass(frozen=True)
+class SnapshotsApiFixture:
+    alpha: uuid.UUID
+    beta: uuid.UUID
+    admin: uuid.UUID
+    lead: uuid.UUID
+    other_lead: uuid.UUID
+    viewer: uuid.UUID
+    multi_ab: uuid.UUID
+    active: uuid.UUID
+    unpublished: uuid.UUID
+    retired: uuid.UUID
+    other_tenant_roadmap: uuid.UUID
+    expected_active: list[dict[str, Any]]
+    member_emails: tuple[str, ...]
+
+
+@pytest.fixture
+def env(
+    database_url: str,  # noqa: ARG001 - requests teardown emptying
+    worker_database: str,
+) -> SnapshotsApiFixture:
+    with harness.admin_session(worker_database) as session:
+        alpha = seeding.tenant(session, "alpha").id
+        beta = seeding.tenant(session, "beta").id
+        people = [
+            seeding.person(session, name)
+            for name in (
+                "Admin Person",
+                "Assigned Lead",
+                "Unassigned Lead",
+                "Viewer Person",
+                "Multi Tenant",
+            )
+        ]
+        admin, lead, other_lead, viewer, multi_ab = (p.id for p, _ident in people)
+        member_emails = tuple(ident.email for _p, ident in people)
+
+        with seeding.access_change_set(session, alpha, "members-a"):
+            roles_a = seeding.shipped_roles(session, alpha)
+            for person_id, role_key in (
+                (admin, ShippedRoleKey.ADMIN),
+                (lead, ShippedRoleKey.PRODUCT_LEAD),
+                (other_lead, ShippedRoleKey.PRODUCT_LEAD),
+                (viewer, ShippedRoleKey.VIEWER),
+                (multi_ab, ShippedRoleKey.ADMIN),
+            ):
+                seeding.membership(session, alpha, person_id, roles_a[role_key].id)
+        with seeding.access_change_set(session, beta, "members-b"):
+            roles_b = seeding.shipped_roles(session, beta)
+            seeding.membership(session, beta, multi_ab, roles_b[ShippedRoleKey.VIEWER].id)
+
+        # Active roadmap covering person/platform_job/system wire shapes, notes, and draft-ahead.
+        active = uuid.uuid7()
+        with person_roadmap_change_set(
+            session,
+            alpha,
+            lead,
+            active,
+            ChangeSetRequest.seeded(TEST_SEED, "create-active", note="Created roadmap"),
+            kind="create",
+        ):
+            create_roadmap(
+                session,
+                RoadmapInput(
+                    tenant_id=alpha,
+                    roadmap_id=active,
+                    short_name="Active",
+                    slug="active",
+                    title_en="Active roadmap",
+                    created_at=SEED_TIME,
+                ),
+            )
+        s1 = seeding.snapshot_at(session, active, 1)
+
+        pub1_at = SEED_TIME + timedelta(days=1)
+        seeding.publish_snapshot(session, alpha, active, s1, "pub-active-1", published_at=pub1_at)
+
+        s2, rev2 = seeding.save_as(
+            session,
+            alpha,
+            active,
+            "save-job",
+            actor_kind="platform_job",
+            actor_ref=JOB_ACTOR_REF,
+            note="Automated migration note",
+        )
+        assert rev2 == 3
+        pub2_at = SEED_TIME + timedelta(days=2)
+        seeding.publish_snapshot(session, alpha, active, s2, "pub-active-2", published_at=pub2_at)
+
+        s3, rev3 = seeding.save(session, alpha, active, "save-system")
+        assert rev3 == 5
+
+        unpublished = seeding.roadmap(session, alpha, "never-published").id
+        retired = seeding.roadmap(session, alpha, "retired-rm", published=True).id
+        seeding.retire(session, alpha, retired, "retire-rm")
+        other_tenant_roadmap = seeding.roadmap(session, beta, "beta-rm", published=True).id
+
+        with seeding.access_change_set(session, alpha, "assignments-a"):
+            seeding.roadmap_assignment(session, alpha, active, lead)
+            seeding.roadmap_assignment(session, alpha, retired, lead)
+
+        expected_active = [
+            {
+                "id": str(s3),
+                "revision": 5,
+                "kind": "save",
+                "createdAt": iso_utc(seeding.snapshot_created_at(session, s3)),
+                "author": {"kind": "system", "displayName": None},
+                "note": None,
+                "lastPublishedAt": None,
+                "isPublished": False,
+                "isLatestDraft": True,
+            },
+            {
+                "id": str(s2),
+                "revision": 3,
+                "kind": "save",
+                "createdAt": iso_utc(seeding.snapshot_created_at(session, s2)),
+                "author": {"kind": "platform_job", "displayName": None},
+                "note": "Automated migration note",
+                "lastPublishedAt": iso_utc(pub2_at),
+                "isPublished": True,
+                "isLatestDraft": False,
+            },
+            {
+                "id": str(s1),
+                "revision": 1,
+                "kind": "create",
+                "createdAt": iso_utc(seeding.snapshot_created_at(session, s1)),
+                "author": {"kind": "person", "displayName": "Assigned Lead"},
+                "note": "Created roadmap",
+                "lastPublishedAt": iso_utc(pub1_at),
+                "isPublished": False,
+                "isLatestDraft": False,
+            },
+        ]
+        session.commit()
+
+    return SnapshotsApiFixture(
+        alpha=alpha,
+        beta=beta,
+        admin=admin,
+        lead=lead,
+        other_lead=other_lead,
+        viewer=viewer,
+        multi_ab=multi_ab,
+        active=active,
+        unpublished=unpublished,
+        retired=retired,
+        other_tenant_roadmap=other_tenant_roadmap,
+        expected_active=expected_active,
+        member_emails=member_emails,
+    )
+
+
+@pytest.fixture
+def app(database_url: str) -> FastAPI:
+    return create_app(make_settings(database_url))
+
+
+@pytest.fixture
+def client(app: FastAPI) -> Iterator[TestClient]:
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def _get(
+    app: FastAPI,
+    client: TestClient,
+    person_id: uuid.UUID,
+    roadmap_id: uuid.UUID,
+    *,
+    query: str = "",
+) -> httpx2.Response:
+    principal = make_principal(person_id)
+    app.dependency_overrides[get_current_principal] = lambda: principal
+    suffix = f"?{query}" if query else ""
+    return client.get(f"/api/v1/tenants/alpha/roadmaps/{roadmap_id}/snapshots{suffix}")
+
+
+def test_every_member_lists_snapshots_in_wire_contract_without_leaking_emails_or_actor_ref(
+    app: FastAPI, client: TestClient, env: SnapshotsApiFixture
+) -> None:
+    """STY-223 S2 (`STY-184` D4, D5, D8, D9): exact wire shape, headers, no emails or actor_ref."""
+    for caller in (env.admin, env.lead, env.other_lead, env.viewer):
+        with statements_run(app.state.engine) as statements:
+            response = _get(app, client, caller, env.active)
+        assert response.status_code == 200, response.text
+        for name, value in RESPONSE_HEADERS.items():
+            assert response.headers.get(name) == value
+        assert not [name for name in response.headers if name.startswith("access-control-")]
+        assert response.json() == {"snapshots": env.expected_active, "nextBeforeRevision": None}
+        # Never leaks member emails, raw `actor_ref`, `personId`, or touches `identities`.
+        for email in env.member_emails:
+            assert email not in response.text
+        assert JOB_ACTOR_REF not in response.text
+        assert "personId" not in response.text
+        assert not [stmt for stmt in statements if "identities" in stmt]
+        assert not [stmt for stmt in statements if ROW_LOCK.search(stmt)]
+
+    # Page 2+ keeps `isLatestDraft` and `isPublished` accurate from roadmap-level state.
+    page_1 = _get(app, client, env.viewer, env.active, query="limit=2")
+    assert page_1.status_code == 200
+    assert page_1.json() == {"snapshots": env.expected_active[:2], "nextBeforeRevision": 3}
+    page_2 = _get(app, client, env.viewer, env.active, query="limit=2&beforeRevision=3")
+    assert page_2.status_code == 200
+    assert page_2.json() == {"snapshots": env.expected_active[2:], "nextBeforeRevision": None}
+
+
+@pytest.mark.parametrize("query", ["", "publishedOnly=true"])
+@pytest.mark.parametrize(
+    ("caller", "roadmap", "expected"),
+    [
+        ("admin", "retired", 200),
+        ("lead", "retired", 200),
+        ("other_lead", "retired", 404),
+        ("viewer", "retired", 404),
+        ("admin", "other_tenant_roadmap", 404),
+        ("multi_ab", "other_tenant_roadmap", 404),
+        ("admin", "unknown", 404),
+    ],
+)
+def test_retired_unknown_and_other_tenant_visibility_checked_before_snapshot_lookup(  # noqa: PLR0913, PLR0917
+    app: FastAPI,
+    client: TestClient,
+    env: SnapshotsApiFixture,
+    caller: str,
+    roadmap: str,
+    expected: int,
+    query: str,
+) -> None:
+    """STY-223 S2 (`STY-184` D4): retired visibility runs before any snapshot list query."""
+    roadmap_id = uuid.uuid7() if roadmap == "unknown" else getattr(env, roadmap)
+
+    with statements_run(app.state.engine) as statements:
+        response = _get(app, client, getattr(env, caller), roadmap_id, query=query)
+
+    assert response.status_code == expected, response.text
+    if expected == 404:
+        assert response.json() == NOT_FOUND
+        # Must not run `RoadmapSnapshotsRepository.list_snapshots` when refused (`STY-184` D4).
+        assert not [stmt for stmt in statements if "latest_publications" in stmt]
+    else:
+        body = response.json()
+        assert body["nextBeforeRevision"] is None
+        if query == "publishedOnly=true":
+            # Retired roadmap had one ended publication of rev 1; `isPublished` is False.
+            assert len(body["snapshots"]) == 1
+            assert body["snapshots"][0]["revision"] == 1
+            assert body["snapshots"][0]["isPublished"] is False
+            assert body["snapshots"][0]["isLatestDraft"] is False
+            assert body["snapshots"][0]["lastPublishedAt"] is not None
+        else:
+            # Includes the `'retire'` snapshot as latest draft and rev 1 with `lastPublishedAt`.
+            assert [s["kind"] for s in body["snapshots"]] == ["retire", "import"]
+            assert body["snapshots"][0]["isLatestDraft"] is True
+            assert body["snapshots"][0]["isPublished"] is False
+
+
+def test_published_only_markers_unpublish_and_roadmaps_agreement(
+    app: FastAPI, client: TestClient, env: SnapshotsApiFixture, worker_database: str
+) -> None:
+    """STY-223 S5 (`STY-184` D9, D10): HTTP markers across pages, unpublish, and RoadmapResponse."""
+    empty = _get(app, client, env.viewer, env.unpublished, query="publishedOnly=true&limit=10")
+    assert (empty.status_code, empty.json()) == (
+        200,
+        {"snapshots": [], "nextBeforeRevision": None},
+    )
+
+    with harness.admin_session(worker_database) as session:
+        roadmap_id = seeding.roadmap(session, env.alpha, "published-markers").id
+        november = seeding.snapshot_at(session, roadmap_id, 1)
+        seeding.publish_snapshot(
+            session, env.alpha, roadmap_id, november, "pub-nov-1", published_at=SEED_TIME
+        )
+        interim, _ = seeding.save(session, env.alpha, roadmap_id, "interim")
+        december, dec_rev = seeding.save(session, env.alpha, roadmap_id, "december")
+        dec_at = SEED_TIME + timedelta(days=1)
+        seeding.publish_snapshot(
+            session, env.alpha, roadmap_id, december, "pub-dec", published_at=dec_at
+        )
+        nov_repub_at = SEED_TIME + timedelta(days=2)
+        nov_repub = seeding.publish_snapshot(
+            session, env.alpha, roadmap_id, november, "pub-nov-2", published_at=nov_repub_at
+        )
+        nov_repub_rev = session.scalars(
+            select(ChangeSet.revision).where(ChangeSet.id == nov_repub.published_by_change_set_id)
+        ).one()
+        session.commit()
+
+    # Page 1: republished November is active publication; page 2: December is latest draft.
+    p1 = _get(app, client, env.viewer, roadmap_id, query="publishedOnly=true&limit=1")
+    assert p1.status_code == 200, p1.text
+    p1_body = p1.json()
+    assert len(p1_body["snapshots"]) == 1
+    p1_item = p1_body["snapshots"][0]
+    assert (
+        p1_item["id"],
+        p1_item["revision"],
+        p1_item["lastPublishedAt"],
+        p1_item["isPublished"],
+        p1_item["isLatestDraft"],
+    ) == (str(november), 1, iso_utc(nov_repub_at), True, False)
+    assert p1_body["nextBeforeRevision"] == nov_repub_rev
+    assert nov_repub_rev != 1
+
+    p2 = _get(
+        app,
+        client,
+        env.viewer,
+        roadmap_id,
+        query=f"publishedOnly=true&limit=1&beforeRevision={p1_body['nextBeforeRevision']}",
+    )
+    assert p2.status_code == 200, p2.text
+    p2_body = p2.json()
+    assert len(p2_body["snapshots"]) == 1
+    p2_item = p2_body["snapshots"][0]
+    assert (
+        p2_item["id"],
+        p2_item["revision"],
+        p2_item["lastPublishedAt"],
+        p2_item["isPublished"],
+        p2_item["isLatestDraft"],
+        p2_body["nextBeforeRevision"],
+    ) == (str(december), dec_rev, iso_utc(dec_at), False, True, None)
+
+    # Agreement with `publishedOnly=false` and `GET …/roadmaps` (`RoadmapResponse`).
+    all_items = _get(app, client, env.viewer, roadmap_id, query="limit=10").json()["snapshots"]
+    all_by_id = {item["id"]: item for item in all_items}
+    assert (all_by_id[str(november)], all_by_id[str(december)]) == (p1_item, p2_item)
+    assert (all_by_id[str(interim)]["lastPublishedAt"], all_by_id[str(interim)]["isPublished"]) == (
+        None,
+        False,
+    )
+
+    roadmaps_res = client.get("/api/v1/tenants/alpha/roadmaps")
+    assert roadmaps_res.status_code == 200
+    rm = next(r for r in roadmaps_res.json()["roadmaps"] if r["id"] == str(roadmap_id))
+    assert rm["latestSnapshot"] == {"id": str(december), "revision": dec_rev}
+    assert rm["publication"] == {
+        "snapshotId": str(november),
+        "revision": 1,
+        "publishedAt": iso_utc(nov_repub_at),
+    }
+
+    # Unpublish clears `isPublished` while keeping distinct versions, `lastPublishedAt`, and order.
+    with harness.admin_session(worker_database) as session:
+        seeding.unpublish(
+            session,
+            env.alpha,
+            roadmap_id,
+            "unpub-markers",
+            ended_at=SEED_TIME + timedelta(days=3),
+        )
+        session.commit()
+
+    after_unpub = _get(app, client, env.viewer, roadmap_id, query="publishedOnly=true&limit=10")
+    assert after_unpub.status_code == 200
+    after_items = after_unpub.json()["snapshots"]
+    assert [item["id"] for item in after_items] == [str(november), str(december)]
+    assert [item["lastPublishedAt"] for item in after_items] == [
+        iso_utc(nov_repub_at),
+        iso_utc(dec_at),
+    ]
+    assert [item["isPublished"] for item in after_items] == [False, False]
+    assert [item["isLatestDraft"] for item in after_items] == [False, True]
+
+
+def test_list_snapshots_reads_markers_and_rows_from_one_read_only_snapshot(
+    database_url: str,
+    engine: Engine,
+    sessions: sessionmaker[Session],
+    env: SnapshotsApiFixture,
+    worker_database: str,
+) -> None:
+    """`STY-184` D4: `begin_one_snapshot` (`REPEATABLE READ READ ONLY`), no locks, clean pool."""
+    app = create_app(make_settings(database_url))
+    app.state.engine.dispose()
+    app.state.engine = engine
+    app.state.sessions = sessions
+
+    modes: list[tuple[str, str]] = []
+    mutated: list[bool] = []
+
+    def save_and_publish_between_reads(connection: Connection) -> None:
+        modes.append(transaction_mode(connection))
+        with harness.admin_session(worker_database) as session:
+            seeding.save(session, env.alpha, env.active, "concurrent-save")
+            seeding.publish(session, env.alpha, env.active, "concurrent-publish")
+            session.commit()
+        mutated.append(True)
+
+    with TestClient(app) as test_client:
+        with (
+            statements_run(engine) as statements,
+            before_first(engine, "latest_publications", save_and_publish_between_reads),
+        ):
+            during = _get(app, test_client, env.viewer, env.active)
+        after = _get(app, test_client, env.viewer, env.active)
+
+    assert mutated == [True]
+    assert modes == [("repeatable read", "on")]
+    assert not [stmt for stmt in statements if ROW_LOCK.search(stmt)]
+    # Pre-commit snapshot: still 3 rows with original markers, no half-seen save/publish.
+    assert during.status_code == 200
+    assert during.json() == {"snapshots": env.expected_active, "nextBeforeRevision": None}
+    # Post-commit snapshot: 4 rows, new rev 6 is both latest draft and actively published.
+    assert after.status_code == 200
+    after_snaps = after.json()["snapshots"]
+    assert len(after_snaps) == 4
+    assert (
+        after_snaps[0]["revision"],
+        after_snaps[0]["isPublished"],
+        after_snaps[0]["isLatestDraft"],
+    ) == (6, True, True)
+    assert all(not s["isPublished"] and not s["isLatestDraft"] for s in after_snaps[1:])
+    # Pooled connection returns to default read-write READ COMMITTED.
+    with engine.connect() as connection:
+        assert transaction_mode(connection) == ("read committed", "off")
+
+
+@pytest.mark.parametrize(
+    ("query", "expected_error_type"),
+    [
+        ("limit=0", "greater_than_equal"),
+        ("limit=-1", "greater_than_equal"),
+        ("limit=101", "less_than_equal"),
+        ("limit=abc", "int_parsing"),
+        ("limit=1.5", "int_parsing"),
+        ("beforeRevision=0", "greater_than_equal"),
+        ("beforeRevision=-5", "greater_than_equal"),
+        (f"beforeRevision={2**53}", "less_than_equal"),
+        ("beforeRevision=notanint", "int_parsing"),
+        ("publishedOnly=maybe", "bool_parsing"),
+        ("before_revision=5", "extra_forbidden"),
+        ("published_only=true", "extra_forbidden"),
+        (f"unexpectedKey={PLANTED}", "extra_forbidden"),
+    ],
+)
+def test_strict_query_validation_refuses_out_of_bounds_snake_case_and_unknown_params(
+    app: FastAPI,
+    client: TestClient,
+    env: SnapshotsApiFixture,
+    query: str,
+    expected_error_type: str,
+) -> None:
+    """`STY-184` D4, D9: strict `ApiRequestModel` `Query()` bounds and `extra_forbidden`."""
+    response = _get(app, client, env.viewer, env.active, query=query)
+
+    assert response.status_code == 422, response.text
+    body = response.json()
+    assert body["code"] == "request.invalid"
+    assert any(err["type"] == expected_error_type for err in body["params"]["errors"]), body
+    assert PLANTED not in response.text
+    assert "unexpectedKey" not in response.text
+
+
+@pytest.mark.parametrize(
+    ("query", "expected_count"),
+    [
+        ("limit=1", 1),
+        ("limit=100", 3),
+        ("beforeRevision=1", 0),
+        (f"beforeRevision={2**53 - 1}", 3),
+        ("publishedOnly=false", 3),
+        ("publishedOnly=true", 2),
+    ],
+)
+def test_valid_query_boundary_values_are_accepted(
+    app: FastAPI,
+    client: TestClient,
+    env: SnapshotsApiFixture,
+    query: str,
+    expected_count: int,
+) -> None:
+    response = _get(app, client, env.viewer, env.active, query=query)
+
+    assert response.status_code == 200, response.text
+    assert len(response.json()["snapshots"]) == expected_count

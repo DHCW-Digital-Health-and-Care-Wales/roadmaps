@@ -44,6 +44,7 @@ from roadmaps_api.services.edit_rights import (
     can_edit_roadmap,
     edit_rights,
     open_editable_change,
+    readable_roadmap,
 )
 from roadmaps_api.services.idempotency import request_hash
 from roadmaps_api.services.lists import (
@@ -350,12 +351,7 @@ class RoadmapsService:
         """
         with tenant.open_session() as session:
             begin_one_snapshot(session)
-            read = RoadmapsRepository(session, tenant.tenant_id).get_or_none(roadmap_id)
-            if read is None or (
-                read.roadmap.retired_at is not None
-                and not can_edit_roadmap(session, tenant, roadmap_id)
-            ):
-                raise ApiError(ErrorCode.NOT_FOUND)
+            read = readable_roadmap(session, tenant, roadmap_id)
             return RoadmapItems(
                 revision=read.roadmap.revision,
                 items=item_entries(session, tenant, roadmap_id),

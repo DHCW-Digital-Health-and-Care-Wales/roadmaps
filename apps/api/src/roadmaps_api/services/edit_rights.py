@@ -17,7 +17,9 @@ change committed first is refused and one made after waits for the write, then s
 it wrote (STY-175, STY-166 D4 to D6). A change to a roadmap opens its change set through
 `open_editable_change`, or locks the roadmap first through `lock_editable`: each asks
 `refuse_unless_editable`, which only reads, before the lock, and holds the right under it.
-Every other question here only reads, holding nothing.
+Every other question here only reads, holding nothing. `readable_roadmap` is the read-side
+counterpart of `refuse_unless_editable`: any tenant member reads an active roadmap, while a
+retired roadmap is returned only to callers who may edit it and otherwise answers `404`.
 """
 
 from dataclasses import dataclass
@@ -34,7 +36,7 @@ from roadmaps_api.repositories.change_set import (
     RoadmapChangeSetRepository,
 )
 from roadmaps_api.repositories.roadmap_assignments import RoadmapAssignmentRepository
-from roadmaps_api.repositories.roadmaps import RoadmapsRepository
+from roadmaps_api.repositories.roadmaps import ReadRoadmap, RoadmapsRepository
 from roadmaps_api.services.caller_membership import hold_caller_membership
 
 # The changes opened on a roadmap the caller may edit: a save, a publication and an
@@ -99,6 +101,21 @@ def edit_rights(session: Session, tenant: TenantContext) -> EditRights:
         person_id=tenant.person_id
     )
     return EditRights(every=False, assigned=assigned)
+
+
+def readable_roadmap(session: Session, tenant: TenantContext, roadmap_id: UUID) -> ReadRoadmap:
+    """Returns the roadmap if the caller may read it, else raises `404 request.not_found`.
+
+    Every tenant member reads active roadmaps; a retired roadmap is seen only by who may
+    edit it, and is otherwise answered as one that does not exist (ADR-015 Option 33,
+    STY-137 D4, STY-184 D4).
+    """
+    read = RoadmapsRepository(session, tenant.tenant_id).get_or_none(roadmap_id)
+    if read is None or (
+        read.roadmap.retired_at is not None and not can_edit_roadmap(session, tenant, roadmap_id)
+    ):
+        raise ApiError(ErrorCode.NOT_FOUND)
+    return read
 
 
 def refuse_unless_editable(session: Session, tenant: TenantContext, roadmap_id: UUID) -> None:

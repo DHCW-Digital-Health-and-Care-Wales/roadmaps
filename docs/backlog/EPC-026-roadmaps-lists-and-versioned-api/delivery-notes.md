@@ -146,8 +146,14 @@ What agents delivering or reviewing this epic's stories need, beside
   change set inserts a publication pinning a snapshot, ending any active one first in the
   same change set; `'unpublish'` ends it. Neither writes the roadmap or its items, and
   sign-off stores no snapshot for either but refuses one that leaves nothing changed. In
-  tests, `seeding.roadmap(..., published=True)`, `seeding.publish` or
-  `seeding.publish_snapshot` publish over the admin session.
+  tests, `seeding.roadmap(..., published=True)`, `seeding.publish`,
+  `seeding.publish_snapshot` or `seeding.unpublish` write publications over the admin
+  session.
+- **Snapshot reads share latest-publication metadata and retired visibility** (`STY-223`):
+  share `repositories/roadmap_snapshots.py:latest_publications_select` (executed with
+  `include_ended=True` per `SoftEndMixin`) for per-snapshot `last_published_at` and
+  `services/edit_rights.py:readable_roadmap` for retired-roadmap visibility (`404` before
+  any snapshot lookup).
 - **A read that pairs a roadmap's revision with its rows takes one snapshot** (`STY-137`
   S2): its service begins the session with `REPEATABLE READ` and `postgresql_readonly`
   before the first statement, calling `begin_one_snapshot` (`apps/api/src/roadmaps_api/database.py`),

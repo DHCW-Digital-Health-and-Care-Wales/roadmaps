@@ -41,6 +41,10 @@ InvitationToken = Annotated[str, Field(min_length=1, max_length=256)]
 # The key a write replays under (ADR-017 _STY-128 amendments_).
 IdempotencyKey = Annotated[UUID, Header(alias="Idempotency-Key")]
 
+# A revision both PostgreSQL `bigint` columns and a JSON number hold exactly
+# (STY-153, STY-184 D4).
+MAX_REVISION: Final = 2**53 - 1
+
 
 class ApiRequestModel(BaseModel):
     """Binds camelCase names alone, and refuses any key it does not declare.

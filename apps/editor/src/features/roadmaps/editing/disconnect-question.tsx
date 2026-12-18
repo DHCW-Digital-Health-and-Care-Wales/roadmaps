@@ -24,9 +24,9 @@ import { ContentText } from "../components/content-text"
 import { useRoadmaps } from "../hooks/use-roadmaps"
 import { useWorkspaceLinks } from "../navigation/workspace-links"
 import { useRoadmapScope } from "../roadmap-scope"
+import { atRiskSource } from "./at-risk-source"
 import { useDisconnectQuestion } from "./disconnect-question-context"
 import { useHeldState } from "./held-state-context"
-import { atRiskSource } from "./use-scratch-sync"
 
 /** The roadmaps with changes, and how many there are. */
 interface ChangedRoadmaps {
@@ -85,9 +85,9 @@ function useChangedRoadmaps(
  * counts every tenant's in the tab, and names each roadmap with changes in the
  * workspace open, as a link to it (STY-055 D2, STY-129 S3); choosing one closes the
  * question, leaving the changes and the connection as they are, and moves focus to the
- * page it opens. Should a read leave nothing to keep while it is open, it disconnects, as
- * Disconnect does at once with nothing pending. In API mode, Sign out offers no Keep: the
- * next person to sign in may be someone else (STY-109 D10).
+ * page it opens. Should a read or sync leave nothing at risk while it is open, it
+ * disconnects, as Disconnect does at once with nothing pending. In API mode, Sign out
+ * offers no Keep: the next person to sign in may be someone else (STY-109 D10).
  */
 export function DisconnectQuestion() {
   const { t } = useTranslation()

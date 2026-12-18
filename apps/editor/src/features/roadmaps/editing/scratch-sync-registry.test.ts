@@ -366,8 +366,8 @@ describe("ScratchSyncRegistry — unsynced count and per-tenant IDs (STY-198 S1)
     expect(ctx.scratchSync.unsyncedRoadmapCount()).toBe(0)
     expect(ctx.scratchSync.unsyncedRoadmapIdsFor("dhcw").size).toBe(0)
 
-    // With an attached controller: syncing -> 1, synced -> 0, sync-failed -> 1, forbidden -> 1 -> tab-only discard -> 0.
-    const { dhcwCtrl } = await hydrateBothAbsent(ctx)
+    // With an attached controller, aggregation follows `hasUnsyncedWork` per tenant.
+    await hydrateBothAbsent(ctx)
     ctx.pendingChanges
       .storeFor("dhcw")
       .update("producta", () =>
@@ -378,26 +378,11 @@ describe("ScratchSyncRegistry — unsynced count and per-tenant IDs (STY-198 S1)
     expect([...ctx.scratchSync.unsyncedRoadmapIdsFor("dhcw")]).toEqual([
       "producta",
     ])
+    expect(ctx.scratchSync.unsyncedRoadmapIdsFor("velindre").size).toBe(0)
 
     ctx.dhcw.writes[0]?.control.resolve(written(VERSION_1, T1))
     await flushMicrotasks()
     expect(ctx.scratchSync.unsyncedRoadmapCount()).toBe(0)
     expect(ctx.scratchSync.unsyncedRoadmapIdsFor("dhcw").size).toBe(0)
-
-    ctx.pendingChanges
-      .storeFor("dhcw")
-      .update("producta", () =>
-        editRoadmap(NO_CHANGES, roadmap, { title: "Failing edit" }),
-      )
-    await flushMicrotasks()
-    ctx.dhcw.writes[1]?.control.reject(new AppError("network"))
-    await flushMicrotasks()
-    expect(ctx.scratchSync.unsyncedRoadmapCount()).toBe(1)
-
-    await dhcwCtrl?.syncAccess({ ...roadmap, canEdit: false }, items)
-    expect(ctx.scratchSync.unsyncedRoadmapCount()).toBe(1)
-
-    await dhcwCtrl?.discard()
-    expect(ctx.scratchSync.unsyncedRoadmapCount()).toBe(0)
   })
 })

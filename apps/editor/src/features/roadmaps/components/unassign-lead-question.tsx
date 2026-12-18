@@ -53,6 +53,18 @@ export function UnassignLeadQuestion({
   const name = lead.displayName
   const components = { title: <ContentText value={title} /> }
   const discards = self && !editsAny && pendingCount > 0
+  let description: string
+  if (discards) {
+    description = t("roadmaps.assignedLeads.unassign.discards", {
+      count: pendingCount,
+    })
+  } else if (self && editsAny) {
+    description = t("roadmaps.assignedLeads.unassign.descriptionSelfAdmin")
+  } else if (self) {
+    description = t("roadmaps.assignedLeads.unassign.descriptionSelf")
+  } else {
+    description = t("roadmaps.assignedLeads.unassign.description")
+  }
   return (
     <AlertDialog
       open
@@ -74,19 +86,7 @@ export function UnassignLeadQuestion({
             />
           </AlertDialogTitle>
           <AlertDialogDescription render={<div />}>
-            <p>
-              {discards
-                ? t("roadmaps.assignedLeads.unassign.discards", {
-                    count: pendingCount,
-                  })
-                : t(
-                    self
-                      ? editsAny
-                        ? "roadmaps.assignedLeads.unassign.descriptionSelfAdmin"
-                        : "roadmaps.assignedLeads.unassign.descriptionSelf"
-                      : "roadmaps.assignedLeads.unassign.description",
-                  )}
-            </p>
+            <p>{description}</p>
             <p className="wrap-anywhere">
               {others.length === 0
                 ? t("roadmaps.assignedLeads.unassign.lastLead")

@@ -28,7 +28,7 @@ export function RoleChangeWarnings({
   const {
     endsAssignments,
     deletesPrivateEdits,
-    keepsEdits,
+    keepsPrivateEdits,
     revokesInvitations,
   } = roleChangeWarnings(from.permissions, to.permissions)
   const lines: string[] = []
@@ -50,12 +50,12 @@ export function RoleChangeWarnings({
         { name, count: assignments },
       ),
     )
-  if (keepsEdits && (assignments === undefined || assignments > 0))
+  if (keepsPrivateEdits && (assignments === undefined || assignments > 0))
     lines.push(
       t(
         self
-          ? "members.manage.warnings.keepsEditsSelf"
-          : "members.manage.warnings.keepsEdits",
+          ? "members.manage.warnings.keepsPrivateEditsSelf"
+          : "members.manage.warnings.keepsPrivateEdits",
         { name },
       ),
     )

@@ -297,7 +297,7 @@ it("asks in the second person before the person leaves, then confirms it calmly 
     name: "Leave Digital Health and Care Wales?",
   })
   expect(question).toHaveTextContent(
-    "Your access to Digital Health and Care Wales ends straight away, and any edits saved privately or unsynced edits you have in this organisation will be permanently deleted.",
+    "Your access to Digital Health and Care Wales ends straight away, and any unsynced edits or edits saved privately in this organisation will be permanently deleted.",
   )
   await user.click(
     within(question).getByRole("button", { name: "Leave organisation" }),

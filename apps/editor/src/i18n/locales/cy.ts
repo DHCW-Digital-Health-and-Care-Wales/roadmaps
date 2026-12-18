@@ -142,7 +142,7 @@ export const cy = {
       "sign-out-failed":
         "Rydych wedi mewngofnodi o hyd. Rhowch gynnig arall arni mewn munud.",
       "person-mismatch":
-        "Mewngofnododd rhywun arall i'r golygydd yn y porwr hwn, felly mae'r tab hwn wedi'ch allgofnodi — mae golygiadau a gadwyd yn breifat yn aros yn ddiogel.",
+        "Mewngofnododd rhywun arall i'r golygydd yn y porwr hwn, felly mae'r tab hwn wedi'ch allgofnodi.",
       "sign-out-all-incomplete":
         "Roedd y sesiwn hon wedi dod i ben yn barod, felly mae eich sesiynau eraill wedi mewngofnodi o hyd. Mewngofnodwch, yna dewiswch Allgofnodi ym mhobman eto.",
     },
@@ -605,9 +605,9 @@ export const cy = {
           "Bydd unrhyw olygiadau a gadwoch chi'n breifat ar fapiau trywydd na allwch chi eu golygu mwyach yn cael eu dileu'n barhaol.",
         deletesPrivateEditsTab:
           "Mae hynny'n cynnwys eich golygiadau yn y tab hwn.",
-        keepsEdits:
+        keepsPrivateEdits:
           "Bydd {{name}} yn dal i allu golygu pob map trywydd, a fydd eu golygiadau a gadwyd yn breifat ddim yn cael eu dileu.",
-        keepsEditsSelf:
+        keepsPrivateEditsSelf:
           "Byddwch chi'n dal i allu golygu pob map trywydd, a fydd eich golygiadau a gadwyd yn breifat ddim yn cael eu dileu.",
         revokesInvitations:
           "Bydd y gwahoddiadau yn aros a anfonon nhw'n cael eu dirymu ar unwaith.",
@@ -739,19 +739,19 @@ export const cy = {
         "Daw eu mynediad i <organisation /> i ben ar unwaith, a bydd unrhyw olygiadau a gadwon nhw'n breifat yn y sefydliad hwn yn cael eu dileu'n barhaol. Fydd hyn ddim yn effeithio ar hanes eu mapiau trywydd, a bydd eu mynediad i unrhyw sefydliadau eraill yn aros yr un fath.",
       titleSelf: "Gadael <organisation />?",
       descriptionSelf:
-        "Daw eich mynediad i <organisation /> i ben ar unwaith, a bydd unrhyw olygiadau a gadwyd yn breifat neu olygiadau heb eu cysoni sydd gennych chi yn y sefydliad hwn yn cael eu dileu'n barhaol. Fydd hyn ddim yn effeithio ar hanes eich mapiau trywydd, a bydd eich mynediad i unrhyw sefydliadau eraill yn aros yr un fath.",
+        "Daw eich mynediad i <organisation /> i ben ar unwaith, a bydd unrhyw olygiadau heb eu cysoni neu a gadwyd yn breifat yn y sefydliad hwn yn cael eu dileu'n barhaol. Fydd hyn ddim yn effeithio ar hanes eich mapiau trywydd, a bydd eich mynediad i unrhyw sefydliadau eraill yn aros yr un fath.",
       discards_zero:
-        "Mae hynny'n cynnwys eich golygiadau preifat i {{count, number}} map trywydd yn y tab hwn, ac mae hyn yn derfynol.",
+        "Mae hynny'n cynnwys eich golygiadau preifat i {{count, number}} map trywydd yn y tab hwn.",
       discards_one:
-        "Mae hynny'n cynnwys eich golygiadau preifat i {{count, number}} map trywydd yn y tab hwn, ac mae hyn yn derfynol.",
+        "Mae hynny'n cynnwys eich golygiadau preifat i {{count, number}} map trywydd yn y tab hwn.",
       discards_two:
-        "Mae hynny'n cynnwys eich golygiadau preifat i {{count, number}} fap trywydd yn y tab hwn, ac mae hyn yn derfynol.",
+        "Mae hynny'n cynnwys eich golygiadau preifat i {{count, number}} fap trywydd yn y tab hwn.",
       discards_few:
-        "Mae hynny'n cynnwys eich golygiadau preifat i {{count, number}} map trywydd yn y tab hwn, ac mae hyn yn derfynol.",
+        "Mae hynny'n cynnwys eich golygiadau preifat i {{count, number}} map trywydd yn y tab hwn.",
       discards_many:
-        "Mae hynny'n cynnwys eich golygiadau preifat i {{count, number}} map trywydd yn y tab hwn, ac mae hyn yn derfynol.",
+        "Mae hynny'n cynnwys eich golygiadau preifat i {{count, number}} map trywydd yn y tab hwn.",
       discards_other:
-        "Mae hynny'n cynnwys eich golygiadau preifat i {{count, number}} o fapiau trywydd yn y tab hwn, ac mae hyn yn derfynol.",
+        "Mae hynny'n cynnwys eich golygiadau preifat i {{count, number}} o fapiau trywydd yn y tab hwn.",
       confirmSelf: "Gadael y sefydliad",
       failed: "Doedd dim modd tynnu'r aelod. Rhowch gynnig arall arni.",
     },
@@ -1035,7 +1035,7 @@ export const cy = {
         discards_other:
           "Byddwch chi'n colli mynediad golygu ar unwaith, a bydd eich {{count, number}} o olygiadau preifat ar y map trywydd hwn yn cael eu dileu'n barhaol. Mae hyn yn derfynol.",
         confirmSelf: "Dad-neilltuo fy hun",
-        confirmSelfDiscarding: "Dileu a dad-neilltuo fy hun",
+        confirmSelfDiscarding: "Dileu golygiadau a dad-neilltuo fy hun",
         remains_zero: "Bydd {{names}} yn aros yn arweinwyr penodedig.",
         remains_one: "Bydd {{names}} yn aros yn arweinydd penodedig.",
         remains_two: "Bydd {{names}} yn aros yn arweinwyr penodedig.",

@@ -524,9 +524,7 @@ it("keeps a Tenant Admin's local edits, notices, cached edit access and live scr
   vi.spyOn(queryClient, "invalidateQueries").mockResolvedValue()
 
   const controller = heldState.scratchSync.controllerFor("dhcw", "producta")
-  const hydrating = controller?.hydrate(adminRoadmap, [])
-  scratchDouble.reads[0]?.control.resolve({ status: "absent" })
-  await hydrating
+  await hydrateControllerAbsent(controller, scratchDouble, adminRoadmap, [])
 
   const detachSpy = vi.spyOn(heldState.scratchSync, "detachRoadmap")
   const store = heldState.pendingChanges.storeFor("dhcw")
@@ -706,4 +704,50 @@ it("follows the re-read roadmap list when a stale Product Lead session was promo
   expect(store.getSnapshot().changes.has("producta")).toBe(true)
   expect(controller?.getSnapshot().phase).toBe("syncing")
   expect(scratchDouble.discards).toHaveLength(0)
+})
+
+it("keeps a promoted member's fresh canEdit on an unconfirmed self-unassignment whose re-read says they left (STY-198 S3)", async () => {
+  const { repository } = createTestAssignmentsRepository(
+    [assignmentsOf(roadmap, [ME, RHYS])],
+    { unassignLead: () => Promise.resolve({ status: "unconfirmed" }) },
+  )
+  const rendered = renderHookWithProviders(
+    () => useLeadWrite("dhcw", roadmap),
+    {
+      scope: () => "dhcw",
+      authMode: "api",
+      authState: apiConnected(SESSION),
+      assignmentsRepositoryFor: () => repository,
+    },
+  )
+  const { queryClient } = rendered
+  const kept = { ...roadmap, canEdit: true, canPublish: true, hasScratch: true }
+  queryClient.setQueryData(roadmaps.list(), [kept])
+  queryClient.setQueryData(assignments, assignmentsOf(roadmap, [ME, RHYS]))
+
+  vi.spyOn(queryClient, "invalidateQueries").mockImplementation(
+    ({ queryKey } = {}) => {
+      const updatedAt = Date.now() + 10
+      if (queryKey?.includes("roadmap-assignments")) {
+        queryClient.setQueryData(assignments, assignmentsOf(roadmap, [RHYS]), {
+          updatedAt,
+        })
+      }
+      if (queryKey?.includes("list")) {
+        queryClient.setQueryData(roadmaps.list(), [kept], { updatedAt })
+      }
+      return Promise.resolve()
+    },
+  )
+
+  const results: LeadResult[] = []
+  act(() => {
+    rendered.result.current.submit({ kind: "unassign", lead: ME }, (result) => {
+      results.push(result)
+    })
+  })
+  await waitFor(() => {
+    expect(results).toEqual([{ kind: "left", discarded: false }])
+  })
+  expect(queryClient.getQueryData(roadmaps.list())).toEqual([kept])
 })

@@ -266,7 +266,6 @@ describe("signing out everywhere (STY-109 D10)", () => {
       first.id,
     )
     await act(async () => {
-      if (!controller) throw new Error("Expected scratch sync controller")
       await syncRoadmapEdit(
         controller,
         scratchDouble,

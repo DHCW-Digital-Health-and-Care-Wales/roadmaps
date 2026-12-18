@@ -46,11 +46,11 @@ describe("roleChangeWarnings", () => {
     ],
   ] as const)(
     "%s",
-    (_, from, to, [ends, deletesPrivateEdits, keepsEdits, revokes]) => {
+    (_, from, to, [ends, deletesPrivateEdits, keepsPrivateEdits, revokes]) => {
       expect(roleChangeWarnings(from, to)).toEqual({
         endsAssignments: ends,
         deletesPrivateEdits,
-        keepsEdits,
+        keepsPrivateEdits,
         revokesInvitations: revokes,
       })
     },
@@ -62,7 +62,7 @@ describe("roleChangeWarnings", () => {
     ).toEqual({
       endsAssignments: false,
       deletesPrivateEdits: true,
-      keepsEdits: false,
+      keepsPrivateEdits: false,
       revokesInvitations: false,
     })
     expect(
@@ -70,13 +70,13 @@ describe("roleChangeWarnings", () => {
     ).toEqual({
       endsAssignments: true,
       deletesPrivateEdits: false,
-      keepsEdits: true,
+      keepsPrivateEdits: true,
       revokesInvitations: false,
     })
     expect(roleChangeWarnings(["members:manage"], [])).toEqual({
       endsAssignments: false,
       deletesPrivateEdits: false,
-      keepsEdits: false,
+      keepsPrivateEdits: false,
       revokesInvitations: true,
     })
   })

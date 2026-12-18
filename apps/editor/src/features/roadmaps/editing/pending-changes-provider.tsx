@@ -16,12 +16,12 @@ import { DisconnectRequestContext } from "@/features/auth/disconnect-request"
 import { useAuth } from "@/features/auth/use-auth"
 
 import { isKey, roadmapKeyScope } from "../hooks/roadmap-queries"
+import { atRiskSource, type AtRiskSource } from "./at-risk-source"
 import { DisconnectQuestionContext } from "./disconnect-question-context"
 import { useHeldState } from "./held-state-context"
 import { reconcileItems, reconcileRoadmap } from "./pending-changes"
 import { PendingChangesContext } from "./pending-changes-context"
 import type { PendingChangesRegistry } from "./pending-changes-registry"
-import { atRiskSource } from "./use-scratch-sync"
 
 export interface PendingChangesProviderProps {
   children: ReactNode
@@ -147,9 +147,7 @@ function reconcileOnRead(
  * (STY-198 S1). Re-checks as the tab leaves so changes discarded just before leaving, as
  * accepting an invitation does (STY-112 D12), never trigger a stale prompt.
  */
-function useLeaveWarning(
-  atRisk: Pick<ReturnType<typeof atRiskSource>, "subscribe" | "count">,
-) {
+function useLeaveWarning(atRisk: Pick<AtRiskSource, "subscribe" | "count">) {
   const pending = useSyncExternalStore(
     atRisk.subscribe,
     () => atRisk.count() > 0,

@@ -159,7 +159,7 @@ export const en = {
       /** Under `auth.signOutFailed`. */
       "sign-out-failed": "You're still signed in. Try again in a moment.",
       "person-mismatch":
-        "Someone else signed in to the editor in this browser, so this tab signed you out — edits saved privately stay safe.",
+        "Someone else signed in to the editor in this browser, so this tab signed you out.",
       /** Under `auth.api.signOutAllIncomplete`. */
       "sign-out-all-incomplete":
         "This session had already ended, so your other sessions are still signed in. Sign in, then choose Sign out everywhere again.",
@@ -637,9 +637,9 @@ export const en = {
         deletesPrivateEditsSelf:
           "Any edits you saved privately on roadmaps you can no longer edit will be permanently deleted.",
         deletesPrivateEditsTab: "That includes your edits in this tab.",
-        keepsEdits:
+        keepsPrivateEdits:
           "{{name}} will still be able to edit every roadmap, and their edits saved privately won't be deleted.",
-        keepsEditsSelf:
+        keepsPrivateEditsSelf:
           "You'll still be able to edit every roadmap, and your edits saved privately won't be deleted.",
         revokesInvitations:
           "Pending invitations they sent will be revoked straight away.",
@@ -729,11 +729,11 @@ export const en = {
         "Their access to <organisation /> ends straight away, and any edits they saved privately in this organisation will be permanently deleted. Their past roadmap history isn't affected, and their access to any other organisations stays unchanged.",
       titleSelf: "Leave <organisation />?",
       descriptionSelf:
-        "Your access to <organisation /> ends straight away, and any edits saved privately or unsynced edits you have in this organisation will be permanently deleted. Your past roadmap history isn't affected, and your access to any other organisations stays unchanged.",
+        "Your access to <organisation /> ends straight away, and any unsynced edits or edits saved privately in this organisation will be permanently deleted. Your past roadmap history isn't affected, and your access to any other organisations stays unchanged.",
       discards_one:
-        "That includes your private edits to {{count, number}} roadmap in this tab, and this can't be undone.",
+        "That includes your private edits to {{count, number}} roadmap in this tab.",
       discards_other:
-        "That includes your private edits to {{count, number}} roadmaps in this tab, and this can't be undone.",
+        "That includes your private edits to {{count, number}} roadmaps in this tab.",
       confirmSelf: "Leave organisation",
       failed: "We couldn't remove the member. Try again.",
     },
@@ -1043,7 +1043,7 @@ export const en = {
         discards_other:
           "You'll lose edit access straight away, and your {{count, number}} private edits on this roadmap will be permanently deleted. This can't be undone.",
         confirmSelf: "Unassign myself",
-        confirmSelfDiscarding: "Delete and unassign myself",
+        confirmSelfDiscarding: "Delete edits and unassign myself",
         /** `names` is the leads who stay, `count` how many. */
         remains_one: "{{names}} will remain an assigned lead.",
         remains_other: "{{names}} will remain assigned leads.",

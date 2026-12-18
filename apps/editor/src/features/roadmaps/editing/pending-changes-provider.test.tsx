@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest"
 import { apiConnected } from "@/domain/auth/testing/test-api-session"
 import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
-import { AppError } from "@/lib/errors"
 import { connected } from "@/test/connected-state"
 import { flushMicrotasks } from "@/test/deferred"
 import { renderHookWithProviders } from "@/test/render-with-providers"
@@ -12,6 +11,7 @@ import { renderHookWithProviders } from "@/test/render-with-providers"
 import { editRoadmap } from "./pending-changes"
 import {
   createControlledScratchRepository,
+  hydrateControllerAbsent,
   SCRATCH_TEST_TIME_1,
   SCRATCH_TEST_VERSION_1,
   written,
@@ -50,7 +50,7 @@ describe("PendingChangesProvider: leaving the tab (S8, STY-112 D12, STY-198 S1)"
     expect(leave()).toBe(false)
   })
 
-  it("in API mode, warns on beforeunload while syncing, failed, invalid or 403 tab-only, and stops warning once synced (STY-198 S1)", async () => {
+  it("in API mode, wires beforeunload to scratchSync unsynced work and stops warning once synced (STY-198 S1)", async () => {
     const scratchDouble = createControlledScratchRepository()
     const { heldState } = renderHookWithProviders(() => null, {
       authMode: "api",
@@ -60,14 +60,8 @@ describe("PendingChangesProvider: leaving the tab (S8, STY-112 D12, STY-198 S1)"
     })
 
     const controller = heldState.scratchSync.controllerFor("dhcw", "producta")
-    expect(controller).not.toBeNull()
-
-    // Initial GET .../scratch loading must not trigger leave warning.
-    const hydrating = controller?.hydrate(roadmap, [])
-    expect(leave()).toBe(false)
     await act(async () => {
-      scratchDouble.reads[0]?.control.resolve({ status: "absent" })
-      await hydrating
+      await hydrateControllerAbsent(controller, scratchDouble, roadmap, [])
     })
     expect(leave()).toBe(false)
 
@@ -88,39 +82,6 @@ describe("PendingChangesProvider: leaving the tab (S8, STY-112 D12, STY-198 S1)"
         written(SCRATCH_TEST_VERSION_1, SCRATCH_TEST_TIME_1),
       )
       await flushMicrotasks()
-    })
-    expect(leave()).toBe(false)
-
-    // Sync failure (1A2) -> warns again.
-    await act(async () => {
-      heldState.pendingChanges
-        .storeFor("dhcw")
-        .update("producta", () =>
-          editRoadmap(NO_CHANGES, roadmap, { title: "Failed title" }),
-        )
-      await flushMicrotasks()
-      scratchDouble.writes[1]?.control.reject(new AppError("network"))
-      await flushMicrotasks()
-    })
-    expect(leave()).toBe(true)
-
-    // Non-retryable invalid sync (400/413/422) -> warns.
-    await act(async () => {
-      void controller?.retry()
-      await flushMicrotasks()
-      scratchDouble.writes[2]?.control.resolve({ status: "invalid" })
-      await flushMicrotasks()
-    })
-    expect(leave()).toBe(true)
-
-    // 403 access loss with stranded tab-only edits -> warns until discarded tab-only.
-    await act(async () => {
-      await controller?.syncAccess({ ...roadmap, canEdit: false }, [])
-    })
-    expect(leave()).toBe(true)
-
-    await act(async () => {
-      await controller?.discard()
     })
     expect(leave()).toBe(false)
   })

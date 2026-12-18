@@ -169,8 +169,9 @@ export async function hydrateControllerAbsent(
   roadmap: Roadmap,
   items: readonly RoadmapItem[] = [],
 ): Promise<void> {
+  if (!controller) throw new Error("Expected scratch sync controller")
   const readIndex = double.reads.length
-  const hydrating = controller?.hydrate(roadmap, items)
+  const hydrating = controller.hydrate(roadmap, items)
   double.reads[readIndex]?.control.resolve({ status: "absent" })
   await hydrating
 }

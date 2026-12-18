@@ -11,8 +11,8 @@ import type { Member } from "./member"
  *   `roadmaps:edit-any`, permanently deletes their saved private edits on roadmaps they
  *   can no longer edit (STY-166, STY-198 S3); keeping `roadmaps:edit` keeps their
  *   assigned roadmaps;
- * - `keepsEdits`: ending assignments while gaining `roadmaps:edit-any` keeps edit access
- *   and saved private edits on every roadmap (STY-198 S3);
+ * - `keepsPrivateEdits`: ending assignments while gaining `roadmaps:edit-any` keeps edit
+ *   access and saved private edits on every roadmap (STY-198 S3);
  * - `revokesInvitations`: losing `members:manage` revokes the pending invitations they
  *   sent (STY-111 D10).
  */
@@ -28,7 +28,7 @@ export function roleChangeWarnings(
     endsAssignments,
     deletesPrivateEdits:
       !editsAny && (loses("roadmaps:edit-any") || endsAssignments),
-    keepsEdits: endsAssignments && editsAny,
+    keepsPrivateEdits: endsAssignments && editsAny,
     revokesInvitations: loses("members:manage"),
   }
 }

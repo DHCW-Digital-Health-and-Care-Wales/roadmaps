@@ -108,9 +108,10 @@ What agents delivering or reviewing this epic's stories need, beside
   `republishIfPublished: true` and existing Publish/Save labels until `STY-187`; see
   archived `STY-186` _Contract for dependents_ for props, policy predicates and keys.
 - **Ask `HeldState.scratchSync` for unsynced work in API mode, not `changedRoadmapCount`**
-  (`STY-198`): use `atRiskSource(mode, held)` or `useUnsyncedRoadmapCountInTab()`
-  (`use-scratch-sync.ts`) for leave, sign-out and invitation prompts so synced private
-  edits do not over-warn while Sheets mode stays on `PendingChangesRegistry`; read cached
-  `hasScratch` (`cachedRoadmaps`) before `forgetTenantData` on tenant removal, and check
-  the fresh re-read `canEdit` in `useLeadWrite` so Tenant Admins keep edits on
-  self-unassignment. See archived `STY-198` _Contract for dependents_.
+  (`STY-198`): use `atRiskSource(mode, held)` (`at-risk-source.ts`) or
+  `useUnsyncedRoadmapCountInTab()` (`use-scratch-sync.ts`) for leave, sign-out and
+  invitation prompts so synced private edits do not over-warn while Sheets mode stays on
+  `PendingChangesRegistry`; read cached `hasScratch` (`cachedRoadmaps`) before
+  `forgetTenantData` on tenant removal, and check the fresh re-read `canEdit` in
+  `useLeadWrite` so Tenant Admins keep edits on self-unassignment. See archived `STY-198`
+  _Contract for dependents_.

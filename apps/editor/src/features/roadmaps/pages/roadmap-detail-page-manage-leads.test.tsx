@@ -559,7 +559,7 @@ describe("A lead managing the roadmap they lead", () => {
 
     await user.click(
       within(question).getByRole("button", {
-        name: "Delete and unassign myself",
+        name: "Delete edits and unassign myself",
       }),
     )
 
@@ -637,7 +637,7 @@ describe("A lead managing the roadmap they lead", () => {
     )
     await user.click(
       within(await confirmQuestion()).getByRole("button", {
-        name: "Delete and unassign myself",
+        name: "Delete edits and unassign myself",
       }),
     )
 
@@ -671,7 +671,7 @@ describe("A lead managing the roadmap they lead", () => {
     )
     await user.click(
       within(await confirmQuestion()).getByRole("button", {
-        name: "Delete and unassign myself",
+        name: "Delete edits and unassign myself",
       }),
     )
 

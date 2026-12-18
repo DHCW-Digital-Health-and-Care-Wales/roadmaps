@@ -441,7 +441,7 @@ describe("the page notice, API mode (STY-107 D8, D9)", () => {
     [
       "another person's sign-in",
       { status: "ready", lastError: "person-mismatch" },
-      "Someone else signed in to the editor in this browser, so this tab signed you out — edits saved privately stay safe.",
+      "Someone else signed in to the editor in this browser, so this tab signed you out.",
     ],
     [
       "a sign out everywhere that found this session already ended (STY-109 S3)",
@@ -528,7 +528,7 @@ describe("the page notice, API mode (STY-107 D8, D9)", () => {
     })
 
     expect(main().getByRole("alert")).toHaveTextContent(
-      "Mewngofnododd rhywun arall i'r golygydd yn y porwr hwn, felly mae'r tab hwn wedi'ch allgofnodi — mae golygiadau a gadwyd yn breifat yn aros yn ddiogel.",
+      "Mewngofnododd rhywun arall i'r golygydd yn y porwr hwn, felly mae'r tab hwn wedi'ch allgofnodi.",
     )
   })
 })

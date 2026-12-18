@@ -450,7 +450,7 @@ describe("API mode, when the session moves the tab (STY-109 D10, D14, D17)", () 
     [
       false,
       "warning",
-      "Someone else signed in to the editor in this browser, so this tab signed you out — edits saved privately stay safe.",
+      "Someone else signed in to the editor in this browser, so this tab signed you out.",
     ],
     [
       true,

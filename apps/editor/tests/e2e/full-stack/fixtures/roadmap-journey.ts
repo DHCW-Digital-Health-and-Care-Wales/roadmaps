@@ -105,6 +105,64 @@ export async function saveDraft(
   return status
 }
 
+/**
+ * Saves and publishes pending private edits atomically through `2A2` (`SaveDraftDialog`
+ * Step 2, STY-217), entering either via `2A1` (`via: "dialog"`) or directly via `2B1`'s
+ * `SplitButton` caret (`via: "split-button"`). Returns the focused `2B4` status notice.
+ */
+export async function saveAndPublish(
+  page: Page,
+  title: string,
+  {
+    via = "dialog",
+    markUpdated = false,
+    note,
+  }: {
+    readonly via?: "dialog" | "split-button"
+    readonly markUpdated?: boolean
+    readonly note?: string
+  } = {},
+): Promise<Locator> {
+  if (via === "dialog") {
+    await main(page)
+      .getByRole("button", { name: "Save to shared draft" })
+      .click()
+    const step1 = page.getByRole("dialog", { name: "Save to shared draft?" })
+    if (note !== undefined) {
+      await step1
+        .getByRole("textbox", { name: "Note for version history (optional)" })
+        .fill(note)
+    }
+    if (markUpdated) await markUpdatedToday(step1)
+    await step1.getByRole("button", { name: "Save and publish…" }).click()
+  } else {
+    await main(page).getByRole("button", { name: "More save options" }).click()
+    await page.getByRole("menuitem", { name: "Save and publish…" }).click()
+  }
+
+  const step2 = page.getByRole("dialog", { name: `Save and publish ${title}?` })
+  await expect(step2).toBeVisible()
+  if (via === "split-button") {
+    if (note !== undefined) {
+      await step2
+        .getByRole("textbox", { name: "Note for version history (optional)" })
+        .fill(note)
+    }
+    if (markUpdated) await markUpdatedToday(step2)
+  }
+  await step2.getByRole("button", { name: "Save and publish" }).click()
+  await expect(step2).toBeHidden()
+  const status = main(page).getByRole("status").filter({
+    hasText:
+      "Changes saved and published. The public site shows them after its next update.",
+  })
+  await expect(status).toBeFocused()
+  await expect(
+    main(page).getByText(/unpublished change|to save|private edit/),
+  ).toHaveCount(0)
+  return status
+}
+
 function publishedNoticeText(title: string): string {
   return `${title} is published. The public site shows it after its next update.`
 }

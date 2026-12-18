@@ -84,6 +84,8 @@ export type PublishNotice = { action: PublishAction } & (
   | {
       kind: "published"
       readonly pinnedPublish?: PinnedDraftPublish | undefined
+      /** True for API-mode atomic `POST …/save-and-publish` (`2B4`, STY-217). */
+      readonly savedAndPublished?: true | undefined
     }
   /**
    * Nothing was written: a co-lead changed what was edited or reordered (`conflicts`,
@@ -101,7 +103,14 @@ export type PublishNotice = { action: PublishAction } & (
    * named them when it began (STY-149 S3). The changes stay pending, to be changed.
    */
   | { kind: "not-listed"; unlisted: readonly UnlistedNames[] }
-  | { kind: "failed"; error: AppErrorKind }
+  /** Stored snapshot could not be read on atomic `POST …/save-and-publish` (`409 roadmap.snapshot_unreadable`). */
+  | { kind: "snapshot-unreadable" }
+  | {
+      kind: "failed"
+      error: AppErrorKind
+      /** True when an API-mode atomic `POST …/save-and-publish` failed (`STY-217`). */
+      readonly savedAndPublished?: true | undefined
+    }
 )
 
 export interface PendingChangesSnapshot {

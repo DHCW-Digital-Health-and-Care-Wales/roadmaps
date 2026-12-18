@@ -108,7 +108,8 @@ async function renderSaveHarness(initialRoadmap = roadmap) {
         controller,
         mode: "save-draft",
         removeStoreOnNotFound: true,
-        writeLabel: () => "draft",
+        writeLabel: (saveMode) =>
+          saveMode === "save-and-publish" ? "published" : "draft",
         onDeferredSettled: vi.fn(),
         ...overrides,
       })
@@ -196,6 +197,7 @@ describe("useControllerSave — saveDraft, replay provenance and post-Refresh le
       await Promise.resolve()
     })
     expect(onDeferredSettled).toHaveBeenCalledWith({
+      mode: "save-draft",
       public: true,
       roadmap: savedRoadmap,
       replayed: true,
@@ -349,7 +351,7 @@ describe("useControllerSave — saveDraft, replay provenance and post-Refresh le
     })
   })
 
-  it("treats an earlier consumed save-draft as fulfilling save-draft", async () => {
+  it("reports already-saved with the earlier consumed save's mode", async () => {
     const { scratchDouble, startSave } = await renderSaveHarness()
 
     const first = startSave()
@@ -361,8 +363,7 @@ describe("useControllerSave — saveDraft, replay provenance and post-Refresh le
       await first
     })
 
-    const beforeReadBack = vi.fn()
-    const second = startSave({ beforeReadBack })
+    const second = startSave({ mode: "save-and-publish" })
     await waitFor(() => {
       expect(scratchDouble.reads).toHaveLength(2)
     })
@@ -373,16 +374,15 @@ describe("useControllerSave — saveDraft, replay provenance and post-Refresh le
       outcome = await second
     })
 
-    expect(outcome).toMatchObject({
+    expect(outcome).toEqual({
       kind: "already-saved",
       mode: "save-draft",
       public: false,
       deferred: false,
     })
-    expect(beforeReadBack).toHaveBeenCalledTimes(1)
   })
 
-  it("does not treat an earlier consumed save-draft as fulfilling save-and-publish", async () => {
+  it("opens WriteHold with write='published' on unconfirmed save-and-publish even for an unpublished roadmap (STY-217)", async () => {
     const unpublished = createTestRoadmap("producta", "Product A roadmap", {
       itemsLocation: roadmap.itemsLocation,
       published: false,
@@ -394,39 +394,89 @@ describe("useControllerSave — saveDraft, replay provenance and post-Refresh le
         hasUnpublishedChanges: true,
       },
     })
-    const { scratchDouble, startSave } = await renderSaveHarness(unpublished)
+    const { scratchDouble, heldState, startSave } =
+      await renderSaveHarness(unpublished)
 
-    const first = startSave()
+    const saving = startSave({ mode: "save-and-publish" })
     await waitFor(() => {
-      expect(scratchDouble.draftSaves).toHaveLength(1)
+      expect(scratchDouble.saveAndPublishes).toHaveLength(1)
     })
+
     await act(async () => {
-      scratchDouble.draftSaves[0]?.control.resolve({ status: "unconfirmed" })
-      await first
+      scratchDouble.saveAndPublishes[0]?.control.resolve({
+        status: "unconfirmed",
+      })
+      await saving
     })
 
-    const beforeReadBack = vi.fn()
-    const second = startSave({
-      mode: "save-and-publish",
-      beforeReadBack,
-      writeLabel: () => "published",
+    expect(heldState.writeHold.getSnapshot()?.request).toMatchObject({
+      write: "published",
+      landed: false,
     })
+  })
+
+  it("returns snapshot-unreadable on save-and-publish without opening WriteHold (STY-217)", async () => {
+    const { scratchDouble, heldState, startSave } = await renderSaveHarness()
+
+    const saving = startSave({ mode: "save-and-publish" })
     await waitFor(() => {
-      expect(scratchDouble.reads).toHaveLength(2)
+      expect(scratchDouble.saveAndPublishes).toHaveLength(1)
     })
 
     let outcome: ControllerSaveResult | undefined
     await act(async () => {
-      scratchDouble.reads[1]?.control.resolve({ status: "absent" })
-      outcome = await second
+      scratchDouble.saveAndPublishes[0]?.control.resolve({
+        status: "snapshot-unreadable",
+      })
+      outcome = await saving
     })
 
-    expect(outcome).toMatchObject({
-      kind: "already-saved",
-      mode: "save-draft",
-      public: false,
-      deferred: false,
+    expect(outcome).toEqual({ kind: "snapshot-unreadable" })
+    expect(heldState.writeHold.getSnapshot()).toBeNull()
+  })
+
+  it("returns failed(forbidden) on save-and-publish 403 when canEdit still holds, and handled-by-controller when edit access also ended (STY-217)", async () => {
+    const { base, scratchDouble, startSave } = await renderSaveHarness()
+
+    // Publish-only revocation: refreshed roadmap still has canEdit=true, canPublish=false.
+    base.coLead((roadmaps) => {
+      const target = roadmaps.find((each) => each.id === roadmap.id)
+      if (target) target.canPublish = false
     })
-    expect(beforeReadBack).not.toHaveBeenCalled()
+
+    const first = startSave({ mode: "save-and-publish" })
+    await waitFor(() => {
+      expect(scratchDouble.saveAndPublishes).toHaveLength(1)
+    })
+    let firstOutcome: ControllerSaveResult | undefined
+    await act(async () => {
+      scratchDouble.saveAndPublishes[0]?.control.reject(
+        new AppError("forbidden", { status: 403 }),
+      )
+      firstOutcome = await first
+    })
+    expect(firstOutcome).toEqual({ kind: "failed", error: "forbidden" })
+
+    // Full edit-access revocation: refreshed roadmap has canEdit=false.
+    base.coLead((roadmaps) => {
+      const target = roadmaps.find((each) => each.id === roadmap.id)
+      if (target) {
+        target.canEdit = false
+        target.canPublish = false
+      }
+    })
+
+    const second = startSave({ mode: "save-and-publish" })
+    await waitFor(() => {
+      expect(scratchDouble.saveAndPublishes).toHaveLength(2)
+    })
+    let secondOutcome: ControllerSaveResult | undefined
+    await act(async () => {
+      scratchDouble.saveAndPublishes[1]?.control.reject(
+        new AppError("forbidden", { status: 403 }),
+      )
+      secondOutcome = await second
+    })
+    expect(secondOutcome).toEqual({ kind: "handled-by-controller" })
   })
 })

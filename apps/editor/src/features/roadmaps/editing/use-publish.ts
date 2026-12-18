@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query"
 
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { markedUpdated } from "@/domain/roadmap/roadmap-changes"
+import type { SaveScratchMode } from "@/domain/roadmap/roadmap-scratch-repository"
 import { toAppError } from "@/lib/errors"
 
 import { usePublishRoadmapChanges } from "../hooks/use-publish-roadmap-changes"
@@ -48,6 +49,11 @@ function draftSavedNotice(
   }
 }
 
+/** Builds the `2B4` post-save-and-publish notice (STY-217 S1, D2). */
+function savedAndPublishedNotice(): PublishNotice {
+  return { action: "draft", kind: "published", savedAndPublished: true }
+}
+
 /**
  * Publishes (or saves) the roadmap's pending changes, once: never while a publish of the
  * roadmap is under way, never retried (S13). Given `today`, its date, the roadmap's
@@ -67,15 +73,20 @@ function draftSavedNotice(
  * "published" or "saved" as the data source answered, when it says (STY-148 D1).
  * Works through the store alone, so leaving the page does not lose the outcome.
  *
- * In API mode, routes exclusively through `ScratchSyncController.saveDraft` via
- * `useControllerSave` (`mode: "save-draft"`, omitting `republishIfPublished`, STY-187 S1,
- * D6–D10) so every write shares one per-roadmap version owner and never auto-publishes;
- * in Google Sheets mode (no scratch controller), uses `usePublishRoadmapChanges`.
+ * In API mode, routes exclusively through `ScratchSyncController` via `useControllerSave`:
+ * `"save-draft"` (the default) writes to the shared draft (`POST …/save`, STY-187), and
+ * `"save-and-publish"` writes and publishes atomically (`POST …/save-and-publish`, gated
+ * on `roadmap.canPublish`, STY-217). In Google Sheets mode (no scratch controller), uses
+ * `usePublishRoadmapChanges`.
  */
 export function usePublish(
   roadmap: Roadmap,
   options?: { readonly onSaved?: (() => void) | undefined },
-): (today?: string, note?: string | null) => Promise<void> {
+): (
+  today?: string,
+  note?: string | null,
+  mode?: SaveScratchMode,
+) => Promise<void> {
   const store = usePendingChangesStore()
   const queryClient = useQueryClient()
   const startScope = useRoadmapWriteScope()
@@ -86,24 +97,34 @@ export function usePublish(
   })
   const action = publishAction(roadmap)
 
-  return async (today, note) => {
+  return async (today, note, mode = "save-draft") => {
     const sent = store.getSnapshot().changes.get(roadmap.id)
     if (!sent || countChanges(sent) === 0) return
+    if (
+      controller !== null &&
+      mode === "save-and-publish" &&
+      !roadmap.canPublish
+    ) {
+      return
+    }
     if (!store.startPublish(roadmap.id)) return
 
     if (controller !== null) {
       const result = await runControllerSave({
         controller,
-        mode: "save-draft",
+        mode,
         today,
         note,
         removeStoreOnNotFound: true,
-        writeLabel: () => "draft",
+        writeLabel: (saveMode) =>
+          saveMode === "save-and-publish" ? "published" : "draft",
         onDeferredSettled: (settled) => {
           options?.onSaved?.()
           store.showNotice(
             roadmap.id,
-            draftSavedNotice(settled.roadmap, settled.replayed),
+            settled.mode === "save-and-publish"
+              ? savedAndPublishedNotice()
+              : draftSavedNotice(settled.roadmap, settled.replayed),
           )
         },
       })
@@ -113,11 +134,17 @@ export function usePublish(
           if (!result.deferred) options?.onSaved?.()
           notice = result.deferred
             ? null
-            : draftSavedNotice(result.roadmap, result.replayed)
+            : mode === "save-and-publish"
+              ? savedAndPublishedNotice()
+              : draftSavedNotice(result.roadmap, result.replayed)
           break
         case "already-saved":
           if (!result.deferred) options?.onSaved?.()
-          notice = result.deferred ? null : draftSavedNotice()
+          notice = result.deferred
+            ? null
+            : result.mode === "save-and-publish"
+              ? savedAndPublishedNotice()
+              : draftSavedNotice()
           break
         case "refused":
           notice = {
@@ -134,8 +161,16 @@ export function usePublish(
             unlisted: result.unlisted,
           }
           break
+        case "snapshot-unreadable":
+          notice = { action: "draft", kind: "snapshot-unreadable" }
+          break
         case "failed":
-          notice = { action: "draft", kind: "failed", error: result.error }
+          notice = {
+            action: "draft",
+            kind: "failed",
+            error: result.error,
+            ...(mode === "save-and-publish" ? { savedAndPublished: true } : {}),
+          }
           break
         case "unconfirmed":
         case "roadmap-not-found":

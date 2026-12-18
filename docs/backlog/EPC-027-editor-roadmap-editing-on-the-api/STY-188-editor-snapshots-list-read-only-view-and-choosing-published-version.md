@@ -119,7 +119,7 @@ version, not Carys's private work or the newly published version.
     governs navigation and publication. The stamp describes the saved content.
     An authorised lead can still publish that version.
 - **D8** (owner, 2026-12-16, `STY-187` grilling R1 #8a, after consulting Opus): depends
-  hard on [STY-217](STY-217-editor-secondary-save-and-publish-and-draft-status-cue.md)
+  hard on [STY-217](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-217-editor-secondary-save-and-publish-and-draft-status-cue.md)
   (split from `STY-187` D12) because this story mounts its Pass 2 `"View published
 version"`, `"Snapshots"` and `"Publish latest"` controls inside `STY-217`'s `3A` header
   status slot.

@@ -3374,4 +3374,79 @@ describe("ScratchSyncController — recheckUnconfirmedSave and let-go isolation 
     ctx.controller.detach()
     expect(ctx.controller.getSnapshot().generation).toBe(beforeDetach + 2)
   })
+
+  it("blocks publishWithChanges with zero HTTP requests when roadmap.canPublish is false (ADR-019, STY-217)", async () => {
+    const ctx = setup()
+    const editorOnly = createTestRoadmap("producta", "NHS Wales App", {
+      itemsLocation: roadmap.itemsLocation,
+      canEdit: true,
+      canPublish: false,
+    })
+    const hydrating = ctx.controller.hydrate(editorOnly, items)
+    ctx.double.reads[0]?.control.resolve({ status: "absent" })
+    await hydrating
+    await syncTitle(ctx, "Editor-only draft change", VERSION_1, T1)
+
+    await expect(ctx.controller.publishWithChanges()).resolves.toEqual({
+      status: "blocked",
+    })
+    expect(ctx.double.saveAndPublishes).toHaveLength(0)
+    expect(ctx.double.writes).toHaveLength(1)
+    expect(ctx.controller.getSnapshot().phase).toBe("synced")
+  })
+
+  it("keeps phase synced and preserves scratch on snapshot-unreadable from save-and-publish (STY-217)", async () => {
+    const ctx = setup()
+    await hydrateAbsent(ctx)
+    await syncTitle(ctx, "Atomic edit", VERSION_1, T1)
+
+    const saving = ctx.controller.publishWithChanges({ note: "Release note" })
+    await flushMicrotasks()
+    expect(ctx.double.saveAndPublishes).toHaveLength(1)
+
+    ctx.double.saveAndPublishes[0]?.control.resolve({
+      status: "snapshot-unreadable",
+    })
+    await expect(saving).resolves.toEqual({ status: "snapshot-unreadable" })
+    expect(ctx.controller.getSnapshot()).toMatchObject({
+      phase: "synced",
+      version: VERSION_1,
+    })
+    expect(ctx.store.getSnapshot().changes.has(roadmap.id)).toBe(true)
+  })
+
+  it("keeps phase synced and does not enter forbidden or record uncertainSave when save-and-publish rejects 403 (STY-217)", async () => {
+    const ctx = setup()
+    await hydrateAbsent(ctx)
+    await syncTitle(ctx, "Atomic edit", VERSION_1, T1)
+
+    const saving = ctx.controller.publishWithChanges({
+      today: "2026-12-18",
+      note: "Release note",
+    })
+    await flushMicrotasks()
+    // Transient lastUpdated PUT precedes save-and-publish.
+    expect(ctx.double.writes).toHaveLength(2)
+    ctx.double.writes[1]?.control.resolve(written(VERSION_2, T2))
+    await flushMicrotasks()
+
+    expect(ctx.double.saveAndPublishes).toHaveLength(1)
+    ctx.double.saveAndPublishes[0]?.control.reject(
+      new AppError("forbidden", { status: 403 }),
+    )
+    await expect(saving).rejects.toMatchObject({ kind: "forbidden" })
+    await flushMicrotasks()
+
+    // Phase stays synced (not 1A4 forbidden); transient lastUpdated strips cleanly via PUT without GET uncertainSave check.
+    expect(ctx.controller.getSnapshot().phase).toBe("syncing")
+    expect(ctx.double.reads).toHaveLength(1)
+    expect(ctx.double.writes).toHaveLength(3)
+    expect(
+      ctx.double.writes[2]?.input.changes.roadmap.lastUpdated,
+    ).toBeUndefined()
+    ctx.double.writes[2]?.control.resolve(written(VERSION_2, T2))
+    await flushMicrotasks()
+    expect(ctx.controller.getSnapshot().phase).toBe("synced")
+    expect(ctx.store.getSnapshot().changes.has(roadmap.id)).toBe(true)
+  })
 })

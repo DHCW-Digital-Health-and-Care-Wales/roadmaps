@@ -267,6 +267,7 @@ export function roadmapFootTone({
   if (base !== "info" || !draftMode) return base
   if (
     outcomeKind === "failed" ||
+    outcomeKind === "snapshot-unreadable" ||
     publishSnapshotKind === "failed" ||
     publishSnapshotKind === "snapshot-unreadable"
   ) {
@@ -322,15 +323,18 @@ export function blockedDiscardOutcome(
   }
 }
 
-/** Single phase-to-outcome mapping for `save()` / `publishWithChanges()`. */
+/** Single phase-to-outcome mapping for `saveDraft()` / `publishWithChanges()`. */
 export function blockedSaveOutcome(
   state: {
     readonly phase: ScratchSyncPhase
     readonly error: AppErrorKind | null
     readonly canEdit: boolean
+    readonly canPublish: boolean
   },
+  mode: SaveScratchMode,
   at: "enqueue" | "run",
 ): BlockedResult<SaveActionOutcome> | null {
+  const publishBlocked = mode === "save-and-publish" && !state.canPublish
   switch (state.phase) {
     case "stale-conflict":
       return { kind: "resolve", outcome: { status: "version-conflict" } }
@@ -345,6 +349,9 @@ export function blockedSaveOutcome(
     case "unauthenticated":
       return { kind: "reject", error: unauthenticatedError() }
     case "sync-failed":
+      if (publishBlocked) {
+        return { kind: "resolve", outcome: { status: "blocked" } }
+      }
       if (at === "run") {
         return { kind: "reject", error: new AppError(state.error ?? "network") }
       }
@@ -357,7 +364,7 @@ export function blockedSaveOutcome(
       return { kind: "resolve", outcome: { status: "blocked" } }
     case "synced":
     case "syncing":
-      if (!state.canEdit) {
+      if (!state.canEdit || publishBlocked) {
         return { kind: "resolve", outcome: { status: "blocked" } }
       }
       return null

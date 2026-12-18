@@ -175,6 +175,8 @@ export type SaveScratchOutcome =
   | { readonly status: "unconfirmed" }
   | { readonly status: "version-conflict" }
   | { readonly status: "unreadable" }
+  /** Stored snapshot could not be read on `POST …/save-and-publish` (`409 roadmap.snapshot_unreadable`). */
+  | { readonly status: "snapshot-unreadable" }
   | { readonly status: "roadmap-not-found" }
   | Extract<PublishOutcome, { status: "refused" | "not-listed" }>
 

@@ -29,39 +29,40 @@ export interface PublishSnapshotDialogProps {
   /** Where focus returns if the trigger is gone. */
   returnTo: () => HTMLElement | null
   /**
-   * Opens `SaveDraftDialog` (`2A1`) without carrying publish intent after closing this
-   * dialog, handing through the original trigger so Cancel returns focus there (S6, D8).
+   * Opens `SaveDraftDialog` Step 2 (`2A2`, no `Back`) after closing this dialog, handing
+   * through the original trigger so Cancel returns focus there (STY-217 D2).
    */
-  onSaveDraftFirst: (trigger: HTMLElement | null) => void
+  onSaveAndPublishInstead: (trigger: HTMLElement | null) => void
 }
 
 /**
  * Standalone API-mode publication confirmation dialog shared by post-save `2C2`
  * `Publish now…` and unpublished `"Publish roadmap"` (`NotPublishedNotice` and stuck
- * `More`, STY-187 S6, D4, D8–D9, D13): names the roadmap, gives neutral public-site
- * timing, always discloses co-lead changes merged or saved in the shared draft at that
- * version, clarifies it publishes _that saved version_ when cached `latestSnapshotId`
- * moved ahead, warns about zero public items on saved items alone, and warns when
- * private edits are held (keeping `"Publish roadmap"` primary and offering secondary
- * `"Save to shared draft first…"`). Never offers "Mark as updated today" or a note.
+ * `More`, STY-187 S6, D4, D8–D9, D13; STY-217 D2): names the roadmap, gives neutral
+ * public-site timing, always discloses co-lead changes merged or saved in the shared
+ * draft at that version, clarifies it publishes _that saved version_ when cached
+ * `latestSnapshotId` moved ahead, warns about zero public items on saved items alone,
+ * and warns when private edits are held (keeping `"Publish roadmap"` primary and
+ * offering secondary `"Save and publish instead…"`). Never offers "Mark as updated
+ * today" or a note.
  */
 export function PublishSnapshotDialog({
   state,
   title,
   notice,
   returnTo,
-  onSaveDraftFirst,
+  onSaveAndPublishInstead,
 }: PublishSnapshotDialogProps) {
   const { t } = useTranslation()
   const { pending, asked } = state
   const outcome = useFocusNoticeOnClose(state.open, notice)
-  const handOffToDraftRef = useRef(false)
+  const handOffToSaveAndPublishRef = useRef(false)
   const confirm = useSessionAction(() => {
     outcome.confirmed()
     state.confirm()
   })
-  const saveDraftFirst = useSessionAction(() => {
-    handOffToDraftRef.current = true
+  const saveAndPublishInstead = useSessionAction(() => {
+    handOffToSaveAndPublishRef.current = true
     state.cancel()
   })
 
@@ -85,17 +86,19 @@ export function PublishSnapshotDialog({
       onOpenChangeComplete={(next) => {
         outcome.onOpenChangeComplete(next)
         if (next) {
-          handOffToDraftRef.current = false
+          handOffToSaveAndPublishRef.current = false
           return
         }
-        if (handOffToDraftRef.current) {
-          onSaveDraftFirst(state.trigger)
+        if (handOffToSaveAndPublishRef.current) {
+          onSaveAndPublishInstead(state.trigger)
         }
       }}
     >
       <AlertDialogContent
         finalFocus={() =>
-          handOffToDraftRef.current ? false : outcome.finalFocus(returnTo())
+          handOffToSaveAndPublishRef.current
+            ? false
+            : outcome.finalFocus(returnTo())
         }
       >
         <AlertDialogHeader>
@@ -134,16 +137,16 @@ export function PublishSnapshotDialog({
           >
             {t("roadmaps.publishRoadmap.action.publish")}
           </Button>
-          {asked?.canSaveDraftFirst && (
+          {asked?.canSaveAndPublishInstead && (
             <Button
               variant="secondary"
               disabled={pending}
               focusableWhenDisabled
               onClick={(event) => {
-                saveDraftFirst(event.currentTarget)
+                saveAndPublishInstead(event.currentTarget)
               }}
             >
-              {t("roadmaps.publishSnapshot.saveDraftFirst")}
+              {t("roadmaps.publishSnapshot.saveAndPublishInstead")}
             </Button>
           )}
           <AlertDialogCancel disabled={pending}>

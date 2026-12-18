@@ -327,6 +327,9 @@ export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
       if (error.code === "scratch.unreadable") {
         return { status: "unreadable" }
       }
+      if (error.code === "roadmap.snapshot_unreadable") {
+        return { status: "snapshot-unreadable" }
+      }
       if (error.code === "request.not_found") {
         return { status: "roadmap-not-found" }
       }

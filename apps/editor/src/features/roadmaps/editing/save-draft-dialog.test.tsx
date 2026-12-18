@@ -10,23 +10,44 @@ import {
 import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
 import { renderInScope } from "@/test/render-with-providers"
 
-import { SaveDraftDialog } from "./save-draft-dialog"
+import { SaveDraftDialog, type SaveDraftStep } from "./save-draft-dialog"
 
 const ONE_CHANGE = {
   ...NO_CHANGES,
   roadmap: { title: { base: "Old", value: "New" } },
 }
 
+const TITLE = { en: "NHS Wales App", cy: "Ap GIG Cymru" }
+
 function ControlledSaveDraftDialog({
+  initialStep = "draft",
+  initialEnteredFromDraft = false,
+  canPublish = true,
+  noItems = false,
   onConfirm,
+  onCancel = vi.fn(),
 }: {
-  readonly onConfirm: () => void
+  readonly initialStep?: SaveDraftStep
+  readonly initialEnteredFromDraft?: boolean
+  readonly canPublish?: boolean
+  readonly noItems?: boolean
+  readonly onConfirm: (step: SaveDraftStep) => void
+  readonly onCancel?: () => void
 }) {
+  const [step, setStep] = useState<SaveDraftStep>(initialStep)
+  const [enteredFromDraft, setEnteredFromDraft] = useState(
+    initialEnteredFromDraft,
+  )
   const [note, setNote] = useState("")
   const [markUpdated, setMarkUpdated] = useState(false)
   return (
     <SaveDraftDialog
       open
+      step={step}
+      enteredFromDraft={enteredFromDraft}
+      title={TITLE}
+      canPublish={canPublish}
+      noItems={noItems}
       changes={ONE_CHANGE}
       roadmapPublished
       publishedAt="2026-12-10T09:00:00Z"
@@ -37,13 +58,17 @@ function ControlledSaveDraftDialog({
       onMarkUpdatedChange={setMarkUpdated}
       notice={() => null}
       returnTo={() => null}
+      onStepChange={(next) => {
+        setStep(next)
+        setEnteredFromDraft(next === "publish")
+      }}
       onConfirm={onConfirm}
-      onCancel={vi.fn()}
+      onCancel={onCancel}
     />
   )
 }
 
-describe("SaveDraftDialog (STY-187 D10)", () => {
+describe("SaveDraftDialog (STY-187 D10, STY-217 S1 & D2)", () => {
   it("names the workspace tenant via ContentText, counts trimmed code points without maxLength clipping, blocks over-limit submit and focuses the textarea", async () => {
     const user = userEvent.setup()
     const onConfirm = vi.fn()
@@ -100,13 +125,18 @@ describe("SaveDraftDialog (STY-187 D10)", () => {
     // Bringing the note back to 1,000 characters allows submit.
     fireEvent.change(noteField, { target: { value: "a".repeat(1000) } })
     await user.click(submitButton)
-    expect(onConfirm).toHaveBeenCalledTimes(1)
+    expect(onConfirm).toHaveBeenCalledWith("draft")
   })
 
   it("falls back to generic organisation wording when no workspace tenant is active", async () => {
     await renderInScope(
       <SaveDraftDialog
         open
+        step="draft"
+        enteredFromDraft={false}
+        title={TITLE}
+        canPublish={false}
+        noItems={false}
         changes={ONE_CHANGE}
         roadmapPublished={false}
         publishing={false}
@@ -116,6 +146,7 @@ describe("SaveDraftDialog (STY-187 D10)", () => {
         onMarkUpdatedChange={vi.fn()}
         notice={() => null}
         returnTo={() => null}
+        onStepChange={vi.fn()}
         onConfirm={vi.fn()}
         onCancel={vi.fn()}
       />,
@@ -128,5 +159,124 @@ describe("SaveDraftDialog (STY-187 D10)", () => {
     expect(dialog).toHaveTextContent(
       "Everyone in your organisation, including Viewers, can read this note.",
     )
+    expect(
+      within(dialog).queryByRole("button", { name: "Save and publish…" }),
+    ).not.toBeInTheDocument()
+  })
+
+  it("transitions 2A1 -> 2A2 in place, preserves note & tick, moves focus to Step 2 title and returns to Save and publish… on Back", async () => {
+    const user = userEvent.setup()
+    const onConfirm = vi.fn()
+    await renderInScope(
+      <ControlledSaveDraftDialog noItems onConfirm={onConfirm} />,
+      {
+        scope: "dhcw",
+        authMode: "api",
+        authState: apiConnected(createTestApiSession()),
+      },
+    )
+
+    const step1 = await screen.findByRole("dialog", {
+      name: "Save to shared draft?",
+    })
+    await user.type(
+      within(step1).getByLabelText("Note for version history (optional)"),
+      "Q1 board sign-off",
+    )
+    await user.click(
+      within(step1).getByRole("checkbox", { name: "Mark as updated today" }),
+    )
+
+    await user.click(
+      within(step1).getByRole("button", { name: "Save and publish…" }),
+    )
+
+    const step2 = await screen.findByRole("dialog", {
+      name: "Save and publish NHS Wales App?",
+    })
+    const step2Title = within(step2).getByRole("heading", {
+      name: "Save and publish NHS Wales App?",
+    })
+    expect(step2Title).toHaveFocus()
+    expect(step2).toHaveTextContent(
+      /merges your private edits with the current shared draft, including any non-overlapping changes co-leads saved in the meantime/i,
+    )
+    expect(step2).toHaveTextContent(
+      "The public site will show it with no items.",
+    )
+    expect(
+      within(step2).getByLabelText("Note for version history (optional)"),
+    ).toHaveValue("Q1 board sign-off")
+    expect(
+      within(step2).getByRole("checkbox", { name: "Mark as updated today" }),
+    ).toBeChecked()
+
+    // Back returns to 2A1 with focus on "Save and publish…" and inputs preserved.
+    await user.click(within(step2).getByRole("button", { name: "Back" }))
+    const backToStep1 = await screen.findByRole("dialog", {
+      name: "Save to shared draft?",
+    })
+    expect(
+      within(backToStep1).getByRole("button", { name: "Save and publish…" }),
+    ).toHaveFocus()
+    expect(
+      within(backToStep1).getByLabelText("Note for version history (optional)"),
+    ).toHaveValue("Q1 board sign-off")
+
+    // Re-enter Step 2 and confirm atomic save-and-publish.
+    await user.click(
+      within(backToStep1).getByRole("button", { name: "Save and publish…" }),
+    )
+    await user.click(
+      within(step2).getByRole("button", { name: "Save and publish" }),
+    )
+    expect(onConfirm).toHaveBeenCalledWith("publish")
+  })
+
+  it("omits Back when opened directly in Step 2 (2A2) and lets Escape close the whole dialog", async () => {
+    const user = userEvent.setup()
+    const onCancel = vi.fn()
+    await renderInScope(
+      <ControlledSaveDraftDialog
+        initialStep="publish"
+        initialEnteredFromDraft={false}
+        onConfirm={vi.fn()}
+        onCancel={onCancel}
+      />,
+      {
+        scope: "dhcw",
+        authMode: "api",
+        authState: apiConnected(createTestApiSession()),
+      },
+    )
+
+    const dialog = await screen.findByRole("dialog", {
+      name: "Save and publish NHS Wales App?",
+    })
+    expect(
+      within(dialog).queryByRole("button", { name: "Back" }),
+    ).not.toBeInTheDocument()
+
+    await user.keyboard("{Escape}")
+    expect(onCancel).toHaveBeenCalledTimes(1)
+  })
+
+  it("hides the Save and publish… shortcut completely when canPublish is false (ADR-019)", async () => {
+    await renderInScope(
+      <ControlledSaveDraftDialog canPublish={false} onConfirm={vi.fn()} />,
+      {
+        scope: "dhcw",
+        authMode: "api",
+        authState: apiConnected(createTestApiSession()),
+      },
+    )
+
+    const dialog = await screen.findByRole("dialog", {
+      name: "Save to shared draft?",
+    })
+    expect(
+      within(dialog).queryByRole("button", { name: /Save and publish/i }),
+    ).not.toBeInTheDocument()
+    expect(dialog).not.toHaveTextContent(/Ready to update the public site/i)
   })
 })

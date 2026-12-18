@@ -371,6 +371,7 @@ function RoadmapView({
             pins to the foot (STY-052 S6). */}
           <RoadmapPublishing
             roadmap={roadmap}
+            items={items.data}
             pageItems={pageItems}
             heading={headingRef}
             publishedState={publishedState}

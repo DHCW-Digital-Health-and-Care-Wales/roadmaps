@@ -130,7 +130,7 @@ describe("usePublishSnapshot (STY-187 S6, D4, D8–D9)", () => {
       draftMovedAhead: false,
       noItems: false,
       privateEditCount: 1,
-      canSaveDraftFirst: true,
+      canSaveAndPublishInstead: true,
     })
 
     act(() => {

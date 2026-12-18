@@ -626,9 +626,15 @@ export function createScratchSyncController({
   const currentBlockedDiscard = (at: "enqueue" | "run") =>
     blockedDiscardOutcome({ phase, failedOperation, error }, at)
 
-  const currentBlockedSave = (at: "enqueue" | "run") =>
+  const currentBlockedSave = (mode: SaveScratchMode, at: "enqueue" | "run") =>
     blockedSaveOutcome(
-      { phase, error, canEdit: Boolean(latestRoadmap?.canEdit) },
+      {
+        phase,
+        error,
+        canEdit: Boolean(latestRoadmap?.canEdit),
+        canPublish: Boolean(latestRoadmap?.canPublish),
+      },
+      mode,
       at,
     )
 
@@ -1352,7 +1358,7 @@ export function createScratchSyncController({
     runGen: number,
     stamp: WriteStamp,
   ): Promise<void> => {
-    const blocked = currentBlockedSave("run")
+    const blocked = currentBlockedSave(req.mode, "run")
     if (blocked) {
       applyBlocked(req, blocked, { status: "blocked" })
       return
@@ -1363,14 +1369,19 @@ export function createScratchSyncController({
       const earlierMode = uncertainSave.mode
       const result = await reconcileUncertainSave(runGen, stamp)
       if (result === "stopped") {
-        applyBlocked(req, currentBlockedSave("run"), { status: "blocked" })
+        applyBlocked(req, currentBlockedSave(req.mode, "run"), {
+          status: "blocked",
+        })
         return
       }
       if (result === "consumed") consumedEarlierSave = earlierMode
     }
 
     const roadmap = latestRoadmap
-    if (!roadmap?.canEdit) {
+    if (
+      !roadmap?.canEdit ||
+      (req.mode === "save-and-publish" && !roadmap.canPublish)
+    ) {
       finishOutcome(req, { status: "blocked" })
       return
     }
@@ -1570,6 +1581,7 @@ export function createScratchSyncController({
         case "roadmap-not-found":
           enterNotFound()
           return
+        case "snapshot-unreadable":
         case "refused":
         case "not-listed":
           inFlightSave = null
@@ -1583,6 +1595,22 @@ export function createScratchSyncController({
       // from an earlier generation never clears a newer Save's tracking.
       if (!stillCurrentOrDetach(runGen, stamp)) return
       inFlightSave = null
+      const caughtError = toAppError(caught)
+      // On POST …/save-and-publish, 403 may reflect publish-only permission loss while
+      // edit access still holds (ADR-019, STY-217): a 403 never lands on the server, so
+      // keep phase synced (letting the caller's read-back drive 1A4 via syncAccess if
+      // canEdit also ended) and let auto-sync strip any transient lastUpdated overwrite.
+      if (
+        reachedSaveCall &&
+        req.mode === "save-and-publish" &&
+        caughtError.kind === "forbidden"
+      ) {
+        phase = "synced"
+        publish()
+        if (canAutoSync() && hasAutoSyncWork()) schedulePump()
+        failAction(req, caughtError)
+        return
+      }
       // Record uncertainSave before triageCaught so a 401 on a Save replay still checks
       // GET .../scratch once the same person reconnects.
       if (reachedSaveCall && version !== null) {
@@ -1797,7 +1825,7 @@ export function createScratchSyncController({
     mode: SaveScratchMode,
     options: SaveActionOptions,
   ): Promise<SaveActionOutcome> => {
-    const blocked = currentBlockedSave("enqueue")
+    const blocked = currentBlockedSave(mode, "enqueue")
     if (blocked) {
       return blocked.kind === "resolve"
         ? Promise.resolve(blocked.outcome)

@@ -44,7 +44,7 @@ violations, and Google Sheets mode stays completely unchanged
 
 ## Decisions
 
-- **D1** (owner, 2026-12-16, sizing approval): take S2 verbatim from [STY-217](../../EPC-027-editor-roadmap-editing-on-the-api/STY-217-editor-secondary-save-and-publish-and-draft-status-cue.md)
+- **D1** (owner, 2026-12-16, sizing approval): take S2 verbatim from [STY-217](STY-217-editor-secondary-save-and-publish-and-draft-status-cue.md)
   (originally STY-187 S4). Apply STY-217 D5–D6 to the `3A` header, including
   sticky behaviour, a `contrast.test.ts` pair and no duplicate announcements.
 - **D2** (owner, 2026-12-16, sizing approval): S3 applies to the header here;

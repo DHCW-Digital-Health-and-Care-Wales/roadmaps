@@ -103,6 +103,19 @@ export function PublishOutcomeNotice({
     switch (notice.kind) {
       case "published": {
         if (action === "draft") {
+          if (notice.savedAndPublished) {
+            return {
+              variant: "success",
+              Icon: CircleCheckIcon,
+              title: null,
+              lines: [
+                textLine(
+                  "published",
+                  t("roadmaps.draftSave.saveAndPublish.notice.published"),
+                ),
+              ],
+            } as const
+          }
           const publishedDate = roadmapPublished
             ? formatPublishedDate(publishedAt, t)
             : undefined
@@ -155,16 +168,37 @@ export function PublishOutcomeNotice({
             kept,
           ],
         } as const
-      case "failed":
+      case "snapshot-unreadable":
         return {
           variant: "destructive",
           Icon: CircleAlertIcon,
-          title: t(`roadmaps.publish.notice.failed.${action}`),
+          title: t("roadmaps.draftSave.saveAndPublish.notice.failed"),
           lines: [
-            textLine("error", failures.write("publish", notice.error)),
+            textLine(
+              "error",
+              t("roadmaps.draftSave.saveAndPublish.notice.snapshotUnreadable"),
+            ),
             kept,
           ],
         } as const
+      case "failed": {
+        const failedTitle =
+          action === "draft" && notice.savedAndPublished
+            ? t("roadmaps.draftSave.saveAndPublish.notice.failed")
+            : t(`roadmaps.publish.notice.failed.${action}`)
+        const failedReason =
+          action === "draft" &&
+          notice.savedAndPublished &&
+          notice.error === "forbidden"
+            ? t("roadmaps.publishSnapshot.notice.forbidden")
+            : failures.write("publish", notice.error)
+        return {
+          variant: "destructive",
+          Icon: CircleAlertIcon,
+          title: failedTitle,
+          lines: [textLine("error", failedReason), kept],
+        } as const
+      }
     }
   })()
 

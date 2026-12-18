@@ -58,7 +58,7 @@ kept passing
 ## Decisions
 
 - **D1** (owner, 2026-12-16, sizing approval): take S2–S3 verbatim from
-  [STY-183](../../EPC-026-roadmaps-lists-and-versioned-api/STY-183-private-server-scratch-read-discard-version-guard-and-presence-api.md).
+  [STY-183](STY-183-private-server-scratch-read-discard-version-guard-and-presence-api.md).
   Apply its D4–D5 (Q2–Q3), including both race orders, ADR-015 amendments
   and the temporary editor Save shim. Ship the required PUT field, DELETE,
   regenerated contract and callers together.

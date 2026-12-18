@@ -14,7 +14,7 @@
   with [STY-228](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-228-show-draft-and-publication-status-in-the-header.md)
   and [STY-217](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-217-editor-secondary-save-and-publish-and-draft-status-cue.md)
   ([EPC-027](../backlog/EPC-027-editor-roadmap-editing-on-the-api/README.md)), grounded in
-  [STY-183](../backlog/EPC-026-roadmaps-lists-and-versioned-api/STY-183-private-server-scratch-read-discard-version-guard-and-presence-api.md)–[STY-185](../backlog/EPC-026-roadmaps-lists-and-versioned-api/STY-185-snapshot-pinned-publishing-and-optional-save-notes-api.md),
+  [STY-183](../backlog/_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-183-private-server-scratch-read-discard-version-guard-and-presence-api.md)–[STY-185](../backlog/EPC-026-roadmaps-lists-and-versioned-api/STY-185-snapshot-pinned-publishing-and-optional-save-notes-api.md),
   `ADR-002`, `ADR-008`, `ADR-010`, `ADR-012`, `ADR-015`, `ADR-017`, `ADR-018`, `ADR-019`,
   `ADR-020`, and the owner's Step 1 scope decisions (`STY-186` D3, `STY-187` D3,
   2026-12-14): plain-English UI wording (`private edits` / `saved privately` /
@@ -451,7 +451,7 @@ adds the shortcut. STY-229 supplies the first Pass 2 link.
   [STY-217](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-217-editor-secondary-save-and-publish-and-draft-status-cue.md),
   [STY-188](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md),
   [STY-189](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md),
-  [STY-183](../backlog/EPC-026-roadmaps-lists-and-versioned-api/STY-183-private-server-scratch-read-discard-version-guard-and-presence-api.md),
+  [STY-183](../backlog/_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-183-private-server-scratch-read-discard-version-guard-and-presence-api.md),
   [STY-184](../backlog/EPC-026-roadmaps-lists-and-versioned-api/STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md),
   [STY-185](../backlog/EPC-026-roadmaps-lists-and-versioned-api/STY-185-snapshot-pinned-publishing-and-optional-save-notes-api.md)
 - **Personas**:

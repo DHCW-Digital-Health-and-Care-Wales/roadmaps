@@ -138,6 +138,14 @@ class RoadmapScratchesRepository:
             is not None
         )
 
+    def roadmap_ids(self) -> frozenset[UUID]:
+        """The tenant's roadmaps the person holds a scratch of (reads no `payload`, STY-183 D7)."""
+        statement = select(RoadmapScratch.roadmap_id).where(
+            RoadmapScratch.tenant_id == self._tenant_id,
+            RoadmapScratch.person_id == self._person_id,
+        )
+        return frozenset(self._session.scalars(statement))
+
     def delete(self, roadmap_id: UUID, *, version: UUID | None) -> bool:
         """Deletes the person's scratch at `version`, or unconditionally when `version` is `None`.
 

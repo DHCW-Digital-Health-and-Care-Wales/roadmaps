@@ -129,11 +129,14 @@ What agents delivering or reviewing this epic's stories need, beside
   person's real membership `role_id`, as `tests/roadmap_saves.as_caller` does, and a test
   hook that ends or changes that membership or assignment after the hold waits on its own
   transaction; a race against an access change follows `test_access_change_races.py`.
-- **A roadmap write already made rolls back, then reads the roadmap again** (`STY-141`):
-  the no-op is checked under the lock, after `open_roadmap_change_set` moved
+- **A roadmap write already made rolls back, then reads the roadmap again** (`STY-141`,
+  `STY-183`): the no-op is checked under the lock, after `open_roadmap_change_set` moved
   `roadmaps.revision`, so a roadmap read in that transaction holds the moved revision;
-  answer from a read after `session.rollback()`, as `services/roadmaps.roll_back_unchanged`
-  does.
+  answer from a read after `session.rollback()` in one snapshot, as
+  `services/roadmaps.roll_back_unchanged` does (`publish`/`unpublish`). A converged save
+  (`roadmap_save._converged`) splits that sequence so `scratches.delete(version)` runs
+  after `session.rollback()` and before `can_edit_roadmap` + `roadmap_now` + `session.commit()`,
+  so `hasScratch` reflects the deletion instead of reading stale `true`.
 - **A roadmap's published state is its active publication** (`STY-140`): read it from
   `RoadmapsRepository`'s `ReadRoadmap.published`; `Roadmap.published` is the frozen
   interim column, and loading it raises. A `'publish'` change set inserts a publication
@@ -148,11 +151,16 @@ What agents delivering or reviewing this epic's stories need, beside
   since a save may commit between two `READ COMMITTED` statements; a test can commit a
   save from a `before_cursor_execute` hook to prove it
   (`test_a_save_between_the_reads_is_not_half_seen`).
-- **A scratch is its session's person's alone** (`STY-143`): build
+- **A scratch is its session's person's alone** (`STY-143`, `STY-183`): build
   `RoadmapScratchesRepository` with the caller's tenant and person, in a session whose
   `session_info` carries both; owner-only row-level security answers any other with
   `42501`, and no policy lets `roadmaps_app` reach another person's scratch, a Tenant
-  Admin's session included. Only `roadmaps_scratch_definer`'s routines delete another
+  Admin's session included. Keep `RoadmapsRepository` strictly tenant-scoped: caller
+  scratch presence (`RoadmapResponse.hasScratch`) comes from
+  `RoadmapScratchesRepository.roadmap_ids()` (for `list_roadmaps`, inside
+  `begin_one_snapshot`) and `.exists()` (for single-roadmap reads, never reading
+  `payload`), with explicit `(tenant_id, person_id)` filters alongside RLS and gated by
+  `can_edit`. Only `roadmaps_scratch_definer`'s routines delete another
   person's scratches (`STY-166`), and its policies on `roadmap_scratches` match
   `app.tenant_id`, so a routine running without a tenant, as an expiry job would, needs a
   policy of its own.

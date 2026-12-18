@@ -64,7 +64,7 @@ kept passing
 
 ## Decisions
 
-- **D1** (owner, 2026-12-16, sizing approval): take S1 and S4 verbatim from [STY-183](../../EPC-026-roadmaps-lists-and-versioned-api/STY-183-private-server-scratch-read-discard-version-guard-and-presence-api.md).
+- **D1** (owner, 2026-12-16, sizing approval): take S1 and S4 verbatim from [STY-183](STY-183-private-server-scratch-read-discard-version-guard-and-presence-api.md).
   Its D2–D3, D6 and D8 settle Q1 and Q4, including the typed response, shared
   stored reader, safe logging, error mapping and ADR-015/017 amendments.
   Keep schema version 1; prove old payloads and private tags round-trip.

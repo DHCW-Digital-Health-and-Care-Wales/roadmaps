@@ -107,6 +107,7 @@ describe("parseRoadmapIndex", () => {
         },
         canEdit: true,
         canPublish: true,
+        hasScratch: false,
       })
     })
 
@@ -144,6 +145,7 @@ describe("parseRoadmapIndex", () => {
         },
         canEdit: true,
         canPublish: true,
+        hasScratch: false,
       })
     })
 
@@ -175,6 +177,7 @@ describe("parseRoadmapIndex", () => {
         },
         canEdit: true,
         canPublish: true,
+        hasScratch: false,
       })
     })
   })

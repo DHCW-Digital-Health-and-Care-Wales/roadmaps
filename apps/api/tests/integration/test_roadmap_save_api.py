@@ -186,6 +186,7 @@ def test_a_save_answers_the_roadmap_saved_and_a_replay_answers_it_again(
     saved = response.json()
     assert saved == api.roadmap(caller)
     assert saved["title"] == {"en": "Saved title", "cy": "Map"}
+    assert saved["hasScratch"] is False
     # `RoadmapResponse` unchanged: no publication state beside the draft (R1 Q6a).
     assert {"publishedRevision", "hasUnpublishedChanges"}.isdisjoint(saved)
     assert _scratch_versions(worker_database, env) == {}
@@ -212,7 +213,11 @@ def test_save_and_publish_answers_the_roadmap_published_and_a_replay_answers_it_
     assert RESPONSE_HEADERS.items() <= response.headers.items()
     published = response.json()
     assert published == api.roadmap("lead")
-    assert (published["title"]["en"], published["published"]) == ("Saved", True)
+    assert (published["title"]["en"], published["published"], published["hasScratch"]) == (
+        "Saved",
+        True,
+        False,
+    )
     # `RoadmapResponse` unchanged (D3).
     assert {"publishedRevision", "hasUnpublishedChanges"}.isdisjoint(published)
     assert _active_snapshot(worker_database, env) is not None
@@ -527,3 +532,36 @@ def test_both_save_routes_answer_409_scratch_unreadable_and_log_safe_ids(  # noq
         event_line["reason"],
     ) == (str(env.alpha), str(env.people["lead"]), str(env.roadmap), reason)
     assert "PLANTED-UNREADABLE" not in str(logged)
+
+
+@pytest.mark.parametrize("route", ["save", "save-and-publish"])
+def test_save_routes_report_caller_scratch_presence_on_write_converged_and_replay(
+    api: Api, route: str
+) -> None:
+    """STY-183 S5/D7: write, converged save and replay report only the caller's own scratch."""
+    # Co-lead holds a scratch throughout; it must never mark lead's responses.
+    api.put_scratch("co_lead", {"roadmap": {"vision": edit("Vision", "Co vision")}})
+
+    # Converged save (nothing new to write): deletes lead's scratch before reading presence.
+    converged_version = api.put_scratch(
+        "lead", {"roadmap": {"title": edit("Older title", "Roadmap roadmap")}}
+    )
+    converged = api.save("lead", converged_version, route=route)
+    assert (converged.status_code, converged.json()["hasScratch"]) == (200, False)
+
+    # Writing save deletes lead's scratch -> False; replaying after a new scratch -> True.
+    write_version = api.put_scratch(
+        "lead", {"roadmap": {"title": edit("Roadmap roadmap", "Saved title")}}
+    )
+    key = uuid.uuid4()
+    saved = api.save("lead", write_version, key=key, route=route)
+    assert (saved.status_code, saved.json()["hasScratch"]) == (200, False)
+    replay_clean = api.save("lead", write_version, key=key, route=route)
+    assert (replay_clean.status_code, replay_clean.json()["hasScratch"]) == (200, False)
+
+    api.put_scratch("lead", {"roadmap": {"title": edit("Saved title", "Next draft")}})
+    replay_with_scratch = api.save("lead", write_version, key=key, route=route)
+    assert (replay_with_scratch.status_code, replay_with_scratch.json()["hasScratch"]) == (
+        200,
+        True,
+    )

@@ -187,8 +187,9 @@ it("still says the person left when the reads after it fail (D7)", async () => {
   expect(results).toEqual([{ kind: "left", discarded: false }])
 })
 
-it("takes the roadmap's editing away once the person leaves it, even when the reads after fail (S2)", async () => {
+it("takes the roadmap's editing and scratch presence away once the person leaves it, even when the reads after fail (S2, STY-183 D10)", async () => {
   const { submit, queryClient } = setup()
+  queryClient.setQueryData(roadmaps.list(), [{ ...roadmap, hasScratch: true }])
   vi.spyOn(queryClient, "invalidateQueries").mockRejectedValue(
     new AppError("network"),
   )
@@ -196,7 +197,7 @@ it("takes the roadmap's editing away once the person leaves it, even when the re
   await submit({ kind: "unassign", lead: ME })
 
   expect(queryClient.getQueryData(roadmaps.list())).toEqual([
-    { ...roadmap, canEdit: false, canPublish: false },
+    { ...roadmap, canEdit: false, canPublish: false, hasScratch: false },
   ])
 })
 
@@ -223,6 +224,7 @@ it("says the person left, keeping their pending edits and taking editing away, w
   const { submit, results, store, editTitle, queryClient } = setup({
     unassignLead: () => Promise.resolve({ status: "unconfirmed" }),
   })
+  queryClient.setQueryData(roadmaps.list(), [{ ...roadmap, hasScratch: true }])
   editTitle()
   // The leads are read again without the person; the roadmaps' read fails.
   vi.spyOn(queryClient, "invalidateQueries").mockImplementation(
@@ -240,7 +242,7 @@ it("says the person left, keeping their pending edits and taking editing away, w
   expect(results).toEqual([{ kind: "left", discarded: false }])
   expect(store.getSnapshot().changes.has("producta")).toBe(true)
   expect(queryClient.getQueryData(roadmaps.list())).toEqual([
-    { ...roadmap, canEdit: false, canPublish: false },
+    { ...roadmap, canEdit: false, canPublish: false, hasScratch: false },
   ])
 })
 

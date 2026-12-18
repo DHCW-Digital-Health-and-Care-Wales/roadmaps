@@ -1,10 +1,10 @@
 # STY-183: Show the caller's private scratch presence on roadmap reads
 
-- **Status**: Proposed — Caller presence completes the scratch API after STY-220 and STY-221.
+- **Status**: Done — Caller-scoped `hasScratch` returned across all six roadmap responses in consistent snapshots and mapped into the editor's cached `Roadmap`
 - **Type**: Feature
 - **Area**: API + Domain + Infrastructure
-- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: STY-221 (hard)
+- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../../EPC-026-roadmaps-lists-and-versioned-api/README.md)
+- **Depends on**: STY-221 (hard, Done)
 - **Binding ADRs**: ADR-015 §Editing, §Tenancy, §STY-143 to STY-150 amendments, §STY-166
   amendments; ADR-017 §Errors, §The contract with the editor; ADR-019 §What members and
   assigned leads may do, §Enforcement; ADR-020 §Validation
@@ -107,8 +107,8 @@ kept passing
   validates `tagIds` only as UUIDs, the lookup must filter explicitly on `tenant_id` in
   addition to tenant RLS, and S6's cross-tenant sweep must prove a foreign tenant's tag
   UUID in a scratch never resolves its name.
-- **D9** (owner, 2026-12-16, sizing approval): split D1 for review. [STY-220](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-220-guard-private-scratch-writes-and-discard.md)
-  takes S2–S3 and D4–D5; [STY-221](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-221-read-and-round-trip-private-scratch.md)
+- **D9** (owner, 2026-12-16, sizing approval): split D1 for review. [STY-220](STY-220-guard-private-scratch-writes-and-discard.md)
+  takes S2–S3 and D4–D5; [STY-221](STY-221-read-and-round-trip-private-scratch.md)
   takes S1, S4 and D2–D3/D6/D8. Both share S6 for their routes.
   Keep S5 and complete S6 here, checking presence across all six responses.
 - **D10** (owner, 2026-12-16, sizing approval): D7 includes mapping caller-only
@@ -159,3 +159,61 @@ kept passing
 - Deleting or reaching scratches of a retired roadmap (owner-only RLS and `list_active`
   keep them private and hidden from `hasScratch`, and `GET`/`DELETE` answer `404`;
   cleanup on retirement belongs to `STY-048`, and expiry to `STY-194`).
+
+## Delivery
+
+### Departures
+
+- **None.** Caller-scoped `hasScratch: bool` across all six `_roadmap()` routes via
+  `RoadmapScratchesRepository.roadmap_ids()` / `.exists()` (explicit `(tenant_id, person_id)`
+  filters + owner-only RLS; `RoadmapsRepository` strictly tenant-scoped), `can_edit` gating,
+  `begin_one_snapshot` on `list_roadmaps` (and `roll_back_unchanged`), the split
+  `session.rollback()` → `scratches.delete(version)` → `can_edit_roadmap` + `roadmap_now` →
+  `session.commit()` sequence in `roadmap_save._converged`, OpenAPI + `@roadmaps/api-types`
+  regeneration, editor `Roadmap.hasScratch` + `ApiRoadmapRepository` + test-response /
+  `FakeApi` mapping (plus clearing `hasScratch: false` in `useLeadWrite.withdrawEditing` so
+  the cached `Roadmap` never holds `canEdit: false, hasScratch: true` if a post-unassign
+  refetch fails), and the S6 PostgreSQL proofs match `STY-183` D7, D9 and D10.
+
+### Contract for dependents
+
+- **`RoadmapResponse.hasScratch` (`STY-222`, `STY-186`, `STY-198`, `STY-189`).** Required
+  `bool` on every route returning `RoadmapResponse` (`GET …/roadmaps`, `POST …/roadmaps`,
+  `POST …/publish`, `POST …/unpublish`, `POST …/save`, `POST …/save-and-publish`). Reports
+  whether the signed-in caller holds their own private scratch of the roadmap, gated by
+  `canEdit` (`False` for Viewers, unassigned leads and retired roadmaps; never another
+  person's scratch, even for a Tenant Admin). `list_roadmaps` reads active roadmaps,
+  assignments and `RoadmapScratchesRepository.roadmap_ids()` in one
+  `REPEATABLE READ READ ONLY` snapshot (`begin_one_snapshot`, taking no row locks, skipping
+  the scratch query when the caller edits no listed roadmap). Single-roadmap responses read
+  `RoadmapScratchesRepository.exists(roadmap_id)` (never `payload`); fresh `POST …/roadmaps`
+  sets `has_scratch=False` directly, and converged `POST …/save` / `POST …/save-and-publish`
+  rolls back and deletes the scratch at `scratch_version` before reading presence (answering
+  `False` after deletion, or `True` if a second tab rotated to a newer version meanwhile).
+- **Editor cached `Roadmap.hasScratch` (`STY-198`, `STY-189`, `STY-186`).** Required
+  `hasScratch: boolean` on `apps/editor/src/domain/roadmap/roadmap.ts`. `ApiRoadmapRepository`
+  maps `RoadmapResponse.hasScratch` through `toRoadmap` (`listRoadmaps` and `addRoadmap`);
+  Google Sheets (`parseRoadmapIndex`, `planNewRoadmap`), `createTestRoadmap`,
+  `createTestRoadmapResponse` and `FakeApi.listed()` default to `hasScratch: false`;
+  `FakeApi.readOnly()` and `useLeadWrite.withdrawEditing()` clear `hasScratch: false`
+  beside `canEdit: false, canPublish: false`.
+
+### Scenario evidence
+
+| Scenario                                                               | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S5 `RoadmapScratchesRepository.roadmap_ids()` & `.exists()` isolation  | `test_roadmap_scratches.py` (`test_roadmap_ids_and_exists_enforce_explicit_tenant_and_person_filters_without_payload` defense-in-depth proof as `roadmaps_app` without reading `payload`, owner-only RLS against Tenant Admin, cross-tenant RLS, and all five unset/empty session-setting cases).                                                                                                                                                                                                                                                                                    |
+| S5 `GET /roadmaps` caller presence, `canEdit` gating & single snapshot | `test_roadmaps_list.py` (exact wire contract, Person A / Person B / Tenant Admin / Viewer / unassigned Lead isolation including orphaned scratch rows on unassigned and Viewer roadmaps, retired roadmap omitted, bounded to 1 scratch query for editable callers and 0 for Viewers/unassigned leads, `REPEATABLE READ READ ONLY` snapshot with concurrent save+unassign+delete between reads, zero row locks, clean pool).                                                                                                                                                          |
+| S5 single-roadmap `hasScratch` across all five write routes            | `test_create_roadmap.py` (fresh create, replay with own/other scratch, replay after unassign and after retirement with scratch); `test_publish_roadmap.py` (write, replay and convergent no-op `roll_back_unchanged` with own/other scratch + clean pool); `test_roadmap_save.py`, `test_save_and_publish.py` & `test_roadmap_save_api.py` (write, converged rollback-then-delete, concurrent second-tab `PUT` & discard, replays).                                                                                                                                                  |
+| S6 role matrix, cross-tenant isolation, races & editor cache mapping   | `test_authorisation.py` (all routes in `CALL_SPECS` across all 7 principals, cross-tenant sweep, read-only GET write-tracker sweep, and `test_roadmaps_list_isolates_scratch_presence_across_callers_and_tenants` across Tenant A & B including multi-tenant `multi_ab`); `test_access_change_races.py`; `test_edit_rights.py`; `test_roadmap_scratches_api.py`; `test_wire_contract.py`; `pnpm api:contract`, `pnpm api:openapi:check`, `pnpm api-types:check`; `api-roadmap-repository.test.ts`, `new-roadmap.test.ts`, `roadmap-index-parser.test.ts`, `use-lead-write.test.tsx`. |
+
+Test-first: written in three red-green slices before production edits. Slice 1
+(`test_roadmap_scratches.py`) failed 7 of 14 tests (`AttributeError` on missing
+`roadmap_ids`) before repository edits, then passed 14/14. Slice 2 (`test_roadmaps_list.py`,
+`test_create_roadmap.py`, `test_publish_roadmap.py`, `test_roadmap_save.py`,
+`test_save_and_publish.py`, `test_roadmap_save_api.py`, `test_authorisation.py`) failed 30
+of 161 tests (`KeyError: 'hasScratch'`, missing `has_scratch`, missing scratch read) before
+service and route edits, then passed 317/317 focused PostgreSQL 18 tests. Slice 3
+(`pnpm editor:typecheck` after `pnpm api:contract` and 4 editor test files) failed 2 TS2322
+type errors and 39 of 239 Vitest assertions before domain, repository, fake and hook edits,
+then passed typecheck and 111/111 related Vitest files (2,890 tests).

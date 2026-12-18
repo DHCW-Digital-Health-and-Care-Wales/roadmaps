@@ -1491,7 +1491,7 @@
         "type": "object"
       },
       "RoadmapResponse": {
-        "description": "A roadmap in a list; it has no colour of its own, its family's is used (D3).\n\n`canEdit` and `canPublish` say what the caller may do to it, for the editor's\ncontrols; every write route checks for itself (ADR-019, STY-137 S1).",
+        "description": "A roadmap in a list; it has no colour of its own, its family's is used (D3).\n\n`canEdit` and `canPublish` say what the caller may do to it, for the editor's\ncontrols; every write route checks for itself (ADR-019, STY-137 S1). `hasScratch`\nsays whether the caller holds their own private scratch of it, gated by `canEdit`\n(STY-183 S5, D7).",
         "properties": {
           "canEdit": {
             "title": "Canedit",
@@ -1520,6 +1520,10 @@
                 "type": "null"
               }
             ]
+          },
+          "hasScratch": {
+            "title": "Hasscratch",
+            "type": "boolean"
           },
           "id": {
             "format": "uuid",
@@ -1614,7 +1618,8 @@
           "serviceDescription",
           "revision",
           "canEdit",
-          "canPublish"
+          "canPublish",
+          "hasScratch"
         ],
         "title": "RoadmapResponse",
         "type": "object"

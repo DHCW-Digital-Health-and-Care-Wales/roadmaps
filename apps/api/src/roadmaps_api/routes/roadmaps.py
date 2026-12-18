@@ -85,7 +85,9 @@ class RoadmapResponse(ApiResponseModel):
     """A roadmap in a list; it has no colour of its own, its family's is used (D3).
 
     `canEdit` and `canPublish` say what the caller may do to it, for the editor's
-    controls; every write route checks for itself (ADR-019, STY-137 S1).
+    controls; every write route checks for itself (ADR-019, STY-137 S1). `hasScratch`
+    says whether the caller holds their own private scratch of it, gated by `canEdit`
+    (STY-183 S5, D7).
     """
 
     id: UUID
@@ -103,6 +105,7 @@ class RoadmapResponse(ApiResponseModel):
     revision: int
     can_edit: bool
     can_publish: bool
+    has_scratch: bool
 
 
 class RoadmapsResponse(ApiResponseModel):
@@ -228,6 +231,7 @@ def _roadmap(roadmap: RoadmapSummary) -> RoadmapResponse:
         revision=roadmap.revision,
         can_edit=roadmap.can_edit,
         can_publish=roadmap.can_publish,
+        has_scratch=roadmap.has_scratch,
     )
 
 

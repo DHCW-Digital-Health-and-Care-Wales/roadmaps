@@ -1222,6 +1222,67 @@ def test_cross_tenant_tag_uuid_in_scratch_never_resolves_on_get_scratch(
     assert "Secret Tenant B Tag" not in get_res.text
 
 
+def test_roadmaps_list_isolates_scratch_presence_across_callers_and_tenants(
+    authz_app: FastAPI, authz_data: AuthzFixture, worker_database: str
+) -> None:
+    """STY-183 S5/S6: caller scratch presence never leaks across people, roles or tenants."""
+    with harness.admin_session(worker_database) as session:
+        roadmap_b_id = seeding.roadmap(session, authz_data.tenant_b_id, "roadmap-b").id
+        session.add_all(
+            [
+                _empty_scratch(
+                    authz_data.tenant_a_id,
+                    ROADMAP_A_SCRATCH_ID,
+                    authz_data.multi_ab,
+                    uuid.uuid7(),
+                ),
+                # Orphaned scratches for Viewers (Tenant A Viewer and multi_ab as Tenant B Viewer).
+                _empty_scratch(
+                    authz_data.tenant_a_id, ROADMAP_A_ID, authz_data.viewer_a, uuid.uuid7()
+                ),
+                _empty_scratch(
+                    authz_data.tenant_b_id, roadmap_b_id, authz_data.admin_b, uuid.uuid7()
+                ),
+                _empty_scratch(
+                    authz_data.tenant_b_id, roadmap_b_id, authz_data.multi_ab, uuid.uuid7()
+                ),
+            ]
+        )
+        session.commit()
+
+    def presence(person_id: uuid.UUID, slug: str) -> dict[str, bool]:
+        _set_principal(authz_app, person_id)
+        response = client.get(f"/api/v1/tenants/{slug}/roadmaps")
+        assert response.status_code == 200, response.text
+        return {r["id"]: r["hasScratch"] for r in response.json()["roadmaps"]}
+
+    with TestClient(authz_app) as client:
+        # Tenant A: Admin and Lead each see only their own two seeded scratches; multi_ab sees
+        # only its own on ROADMAP_A_SCRATCH_ID; Viewer and demoted Viewer see none.
+        expected_a = {
+            str(ROADMAP_A_ID): True,
+            str(ROADMAP_A_PUBLISHING_ID): True,
+            str(ROADMAP_A_SCRATCH_ID): False,
+            str(UNASSIGNED_A_ID): False,
+        }
+        assert presence(authz_data.admin_a, authz_data.tenant_a_slug) == expected_a
+        assert presence(authz_data.lead_a, authz_data.tenant_a_slug) == expected_a
+        assert presence(authz_data.multi_ab, authz_data.tenant_a_slug) == {
+            str(ROADMAP_A_ID): False,
+            str(ROADMAP_A_PUBLISHING_ID): False,
+            str(ROADMAP_A_SCRATCH_ID): True,
+            str(UNASSIGNED_A_ID): False,
+        }
+        all_false_a = dict.fromkeys(expected_a, False)
+        assert presence(authz_data.viewer_a, authz_data.tenant_a_slug) == all_false_a
+        assert presence(authz_data.demoted_a, authz_data.tenant_a_slug) == all_false_a
+
+        # Tenant B: admin_b sees own scratch; multi_ab (Viewer in Tenant B) sees False despite
+        # holding an orphaned row in Tenant B and Admin rights in Tenant A.
+        assert presence(authz_data.admin_b, authz_data.tenant_b_slug) == {str(roadmap_b_id): True}
+        assert presence(authz_data.multi_ab, authz_data.tenant_b_slug) == {str(roadmap_b_id): False}
+
+
 # ---------------------------------------------------------------------------
 # S4: standing read-only GET guarantee (D4, D15)
 # ---------------------------------------------------------------------------

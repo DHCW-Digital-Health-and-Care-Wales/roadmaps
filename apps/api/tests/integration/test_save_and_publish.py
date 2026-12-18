@@ -228,7 +228,12 @@ def test_save_and_publish_saves_then_publishes_the_new_snapshot_in_one_batch(
     assert after.active == (_snapshot_of(worker_database, save.id), publish.id, True)
     assert len(after.publications) == len(before.publications) + 1
     assert after.scratches == frozenset()
-    assert (saved.title.en, saved.published, saved.revision) == ("Saved", True, publish.revision)
+    assert (saved.title.en, saved.published, saved.revision, saved.has_scratch) == (
+        "Saved",
+        True,
+        publish.revision,
+        False,
+    )
 
 
 @pytest.mark.parametrize(
@@ -271,7 +276,11 @@ def test_a_converged_save_and_publish_publishes_under_its_own_key(
     [publish] = after.change_sets[len(before.change_sets) :]
     assert after.active == (_latest_snapshot(worker_database, env), publish.id, True)
     assert after.snapshots == before.snapshots
-    assert (published_now.published, published_now.revision) == (True, publish.revision)
+    assert (published_now.published, published_now.revision, published_now.has_scratch) == (
+        True,
+        publish.revision,
+        False,
+    )
     assert lead.person_id not in {person for person, _ in after.scratches}
 
     # An exact replay answers the roadmap as it is now, the scratch long gone.
@@ -359,12 +368,41 @@ def test_a_converged_save_and_publish_of_a_roadmap_published_at_its_latest_keeps
 
     current = _save(lead, env.roadmap, version, key)
 
-    assert (current.published, current.revision) == (True, before.revision)
+    assert (current.published, current.revision, current.has_scratch) == (
+        True,
+        before.revision,
+        False,
+    )
     after = _kept(worker_database, env)
     assert after == replace(before, scratches=frozenset())
     # No change set kept, so its key is judged afresh: the scratch is gone.
     with pytest.raises(ScratchVersionConflictError):
         _save(lead, env.roadmap, version, key)
+
+
+def test_a_converged_save_and_publish_reports_has_scratch_true_if_a_newer_scratch_landed(
+    sessions: sessionmaker[Session],
+    engine: Engine,
+    env: SaveFixture,
+    worker_database: str,
+) -> None:
+    """STY-183 D7: when a second tab rotates the scratch before delete, `has_scratch` is True."""
+    lead = as_caller(sessions, env, "lead")
+    version = put_scratch(lead, env.roadmap, TITLE_HELD)
+    rewritten: list[uuid.UUID] = []
+
+    with before_first(
+        engine,
+        "DELETE FROM roadmap_scratches",
+        lambda _connection: rewritten.append(
+            put_scratch(lead, env.roadmap, TITLE_SAVED, expected_version=version)
+        ),
+    ) as triggered:
+        published_now = _save(lead, env.roadmap, version, uuid.uuid4())
+
+    assert triggered
+    assert (published_now.published, published_now.has_scratch) == (True, True)
+    assert (lead.person_id, rewritten[0]) in _kept(worker_database, env).scratches
 
 
 # S1: `IF_PUBLISHED` decides under the roadmap's lock.
@@ -398,7 +436,7 @@ def test_republishing_if_published_republishes_only_a_published_roadmap(
     else:
         assert after.since(before) == [("save", str(key))]
         assert (save.batch_ref, after.publications) == (None, before.publications)
-    assert (saved.title.en, saved.published) == ("Saved", published)
+    assert (saved.title.en, saved.published, saved.has_scratch) == ("Saved", published, False)
 
 
 def test_republishing_if_published_saves_alone_a_roadmap_unpublished_before_the_lock(

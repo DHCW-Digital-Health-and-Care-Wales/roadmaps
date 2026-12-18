@@ -869,7 +869,9 @@ export type RoadmapOrganisationResponse = {
  * A roadmap in a list; it has no colour of its own, its family's is used (D3).
  *
  * `canEdit` and `canPublish` say what the caller may do to it, for the editor's
- * controls; every write route checks for itself (ADR-019, STY-137 S1).
+ * controls; every write route checks for itself (ADR-019, STY-137 S1). `hasScratch`
+ * says whether the caller holds their own private scratch of it, gated by `canEdit`
+ * (STY-183 S5, D7).
  */
 export type RoadmapResponse = {
     /**
@@ -882,6 +884,10 @@ export type RoadmapResponse = {
     canPublish: boolean;
     category: RoadmapCategoryResponse | null;
     family: RoadmapFamilyResponse | null;
+    /**
+     * Hasscratch
+     */
+    hasScratch: boolean;
     /**
      * Id
      */

@@ -30,6 +30,7 @@ export function createTestRoadmap(
     copied: { family: null, colour: null, category: "" },
     canEdit: true,
     canPublish: true,
+    hasScratch: false,
     ...overrides,
   }
   // In step unless `overrides` says otherwise: the row copies what is shown.

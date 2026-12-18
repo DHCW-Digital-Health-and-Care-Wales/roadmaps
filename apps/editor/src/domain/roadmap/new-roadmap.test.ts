@@ -115,6 +115,7 @@ describe("planNewRoadmap (STY-040)", () => {
         serviceDescription: null,
         canEdit: true,
         canPublish: true,
+        hasScratch: false,
       },
     })
   })

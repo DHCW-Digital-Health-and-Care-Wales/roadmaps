@@ -9,7 +9,6 @@ import {
   type ChangeFamilyRequest,
   type CreateFamilyRequest,
   type CreateRoadmapRequest,
-  type PublishRoadmapRequest,
   type RoadmapFamilyResponse,
   type RoadmapResponse,
   type UnpublishRoadmapRequest,
@@ -54,64 +53,17 @@ import { AppError, isAppError } from "@/lib/errors"
 
 import { ApiError } from "./api-error"
 import type { ApiHttpClient } from "./api-http-client"
+import { isRoadmapGone, sendPinnedPublish } from "./publish-snapshot"
 import {
   createRoadmapItemsRevisionStore,
   type RoadmapItemsRevisionStore,
 } from "./roadmap-items-revisions"
 import { zChoiceNotListedParams } from "./save-refusals"
 import { sendReplayingOnce } from "./send-replaying-once"
-import { toLocalisedText, toOptionalText } from "./to-localised-text"
+import { toLocalisedText } from "./to-localised-text"
+import { toRoadmap } from "./to-roadmap"
 import { toRoadmapItem } from "./to-roadmap-item"
 import { createUuid7 } from "./uuid7"
-
-/** A family's colour as the domain's, else none: the interface's default. */
-function toColour(colour: string | undefined): string | null {
-  return colour !== undefined && isHexColour(colour) ? colour : null
-}
-
-/** Whether the roadmap has an active publication (STY-222, STY-184 D2). */
-function isPublic(roadmap: RoadmapResponse): boolean {
-  return roadmap.publication !== null
-}
-
-/**
- * A listed roadmap as the domain's (S2): known by its slug, with its UUID only to find it
- * again. Its family and category are the tenant's lists' own, so it is always in step
- * with them, and its copied cells (ADR-013) are what it shows. What the caller may do
- * with it (ADR-019, STY-139 S1) and whether they hold a private server scratch of it
- * (STY-183 D7, D10) are the API's answers.
- */
-function toRoadmap(roadmap: RoadmapResponse): Roadmap {
-  const family = roadmap.family && toLocalisedText(roadmap.family.name)
-  const colour = toColour(roadmap.family?.colour)
-  const category = roadmap.category && toLocalisedText(roadmap.category.name)
-  return {
-    id: roadmap.slug,
-    itemsLocation: roadmap.id,
-    title: toLocalisedText(roadmap.title),
-    published: isPublic(roadmap),
-    familyId: roadmap.family?.id ?? null,
-    family,
-    colour,
-    categoryId: roadmap.category?.id ?? null,
-    category,
-    copied: {
-      family,
-      colour,
-      category: category?.en ?? "",
-    },
-    outOfStep: false,
-    familyNotListed: false,
-    statusLabel: toOptionalText(roadmap.statusLabel),
-    productLead: roadmap.productLead,
-    lastUpdated: roadmap.lastUpdated,
-    vision: toOptionalText(roadmap.vision),
-    serviceDescription: toOptionalText(roadmap.serviceDescription),
-    canEdit: roadmap.canEdit,
-    canPublish: roadmap.canPublish,
-    hasScratch: roadmap.hasScratch,
-  }
-}
 
 /**
  * What a refused create came to, when it was one of the outcomes the domain names: its
@@ -217,46 +169,6 @@ function refusedFamilyChange(
   }
 }
 
-/**
- * Whether `error` finds the roadmap gone: the API's `request.not_found`, or the tenant's
- * list holding no roadmap by that id. Unknown or retired alike, to every caller
- * (STY-141 S3), whichever call found it.
- */
-function isRoadmapGone(error: unknown): boolean {
-  if (error instanceof ApiError) return error.code === "request.not_found"
-  return isAppError(error) && error.kind === "not-found"
-}
-
-/**
- * `set` when the roadmap answered matches the state asked — pinning `snapshotId` (for
- * standalone `publish`, STY-185 D9), or unpublished; otherwise `unconfirmed`, as only a
- * replay answers it otherwise, the roadmap as it now is (STY-148), and whether the write
- * was applied before a co-lead's is not known.
- */
-function asAsked(
-  answered: RoadmapResponse,
-  expected:
-    | { readonly published: true; readonly snapshotId?: string }
-    | { readonly published: false },
-): PublishedStateOutcome {
-  const matched =
-    isPublic(answered) === expected.published &&
-    (!expected.published ||
-      expected.snapshotId === undefined ||
-      answered.publication?.snapshotId === expected.snapshotId)
-  return matched ? { status: "set" } : { status: "unconfirmed" }
-}
-
-/**
- * Snapshot IDs kept privately per roadmap UUID so standalone `POST …/publish` can pin the
- * last-seen latest snapshot and send its publication precondition without changing the
- * domain `Roadmap` model before STY-187 (STY-185 D9).
- */
-interface CachedSnapshots {
-  readonly latestSnapshotId: string
-  readonly publishedSnapshotId: string | null
-}
-
 interface ApiRoadmapRepositoryOptions {
   http: ApiHttpClient
   /** The tenant whose roadmaps it reads and writes, as its address names it. */
@@ -285,11 +197,6 @@ export class ApiRoadmapRepository implements RoadmapRepository {
   readonly #roadmapUuids = new Map<string, string>()
   /** The revision each roadmap's items were last read at, by its UUID (STY-138 S2). */
   readonly #itemsRevisions: RoadmapItemsRevisionStore
-  /**
-   * The latest and active-published snapshot IDs last answered for each roadmap, by its
-   * UUID (STY-185 D9), cleared alongside `#roadmapUuids` when the tenant list is re-read.
-   */
-  readonly #snapshots = new Map<string, CachedSnapshots>()
 
   constructor({
     http,
@@ -310,33 +217,14 @@ export class ApiRoadmapRepository implements RoadmapRepository {
     )
     // The list is the tenant's roadmaps not retired: one it no longer holds is not found.
     this.#roadmapUuids.clear()
-    this.#snapshots.clear()
     return roadmaps.map((roadmap) => this.#rememberRoadmap(roadmap))
   }
 
-  /** Maps `response` and remembers its UUID (for items) and snapshot IDs (STY-185 D9). */
+  /** Maps `response` (including `draftStatus`) and remembers its UUID for item reads. */
   #rememberRoadmap(response: RoadmapResponse): Roadmap {
-    this.rememberSnapshots(response)
     const mapped = toRoadmap(response)
     this.#roadmapUuids.set(mapped.id, mapped.itemsLocation)
     return mapped
-  }
-
-  /**
-   * Keeps `response`'s latest and published snapshot IDs by its roadmap UUID (STY-185
-   * D9), shared with `ApiRoadmapScratchRepository.saveScratch` so a scratch save updates
-   * what a following standalone `POST …/publish` pins.
-   */
-  rememberSnapshots(response: RoadmapResponse): void {
-    this.#snapshots.set(response.id, {
-      latestSnapshotId: response.latestSnapshot.id,
-      publishedSnapshotId: response.publication?.snapshotId ?? null,
-    })
-  }
-
-  /** Drops every cached snapshot ID (e.g. on sign-out or person mismatch, ADR-018). */
-  clearSnapshots(): void {
-    this.#snapshots.clear()
   }
 
   /**
@@ -670,12 +558,13 @@ export class ApiRoadmapRepository implements RoadmapRepository {
 
   /**
    * Publishes or unpublishes the roadmap standalone (STY-142 S1, D2; STY-185 D9; STY-186
-   * D16, D18). Publishing with pending edits or `Last updated` marked today goes solely
-   * through `ScratchSyncController.publishWithChanges` and fails closed here with zero
-   * HTTP calls. A standalone publish sends `{ snapshotId, expectedPublishedSnapshotId }`
-   * from the repository's `#snapshots` cache (failing closed without reading roadmaps if
-   * uncached), and maps `409 roadmap.publication_conflict` via one `listRoadmaps()` read
-   * to `changed` (or `roadmap-not-found` if absent). An unpublish sends `{}`.
+   * D16, D18; STY-227 S1). Publishing with pending edits or `Last updated` marked today
+   * goes solely through `ScratchSyncController.publishWithChanges` and fails closed here
+   * with zero HTTP calls. A standalone publish sends `{ snapshotId,
+   * expectedPublishedSnapshotId }` straight from `loaded.draftStatus` (failing closed
+   * without reading roadmaps if absent), and maps `409 roadmap.publication_conflict` via
+   * one `listRoadmaps()` read to `changed` (or `roadmap-not-found` if absent). An
+   * unpublish sends `{}`.
    */
   async setRoadmapPublished(
     loaded: Roadmap,
@@ -695,77 +584,57 @@ export class ApiRoadmapRepository implements RoadmapRepository {
       : this.#unpublish(loaded)
   }
 
-  /** Pins the roadmap's cached latest snapshot under its active-publication precondition. */
+  /** Pins the roadmap's confirmed latest snapshot under its active-publication precondition. */
   async #publishSnapshot(loaded: Roadmap): Promise<PublishedStateOutcome> {
-    const cached = this.#snapshots.get(loaded.itemsLocation)
-    if (cached === undefined) {
+    const status = loaded.draftStatus
+    if (status === undefined || status.latestSnapshotId.trim() === "") {
       throw new AppError("unknown", {
         message:
           "The roadmap's latest snapshot is not known; reload roadmaps before publishing",
       })
     }
-    const body: PublishRoadmapRequest = {
-      snapshotId: cached.latestSnapshotId,
-      expectedPublishedSnapshotId: cached.publishedSnapshotId,
-    }
-    try {
-      const answered = await this.#postState(loaded, "publish", body)
-      return answered === null
-        ? { status: "unconfirmed" }
-        : asAsked(answered, { published: true, snapshotId: body.snapshotId })
-    } catch (error) {
-      if (isRoadmapGone(error)) return { status: "roadmap-not-found" }
-      if (
-        error instanceof ApiError &&
-        error.code === "roadmap.publication_conflict"
-      ) {
-        return this.#readChangedRoadmap(loaded.itemsLocation)
-      }
-      throw error
+    const outcome = await sendPinnedPublish({
+      http: this.#http,
+      tenantPath: this.#tenantPath,
+      roadmapUuid: loaded.itemsLocation,
+      input: {
+        snapshotId: status.latestSnapshotId,
+        expectedPublishedSnapshotId: status.publication?.snapshotId ?? null,
+      },
+      readRoadmaps: () => this.listRoadmaps(),
+    })
+    switch (outcome.status) {
+      case "published":
+        return { status: "set" }
+      case "changed":
+        return { status: "changed", roadmap: outcome.roadmap }
+      case "unconfirmed":
+      case "roadmap-not-found":
+        return outcome
+      case "snapshot-unreadable":
+        throw outcome.error
     }
   }
 
   /** Ends the roadmap's active publication with an empty JSON body (`{}`). */
   async #unpublish(loaded: Roadmap): Promise<PublishedStateOutcome> {
     const body: UnpublishRoadmapRequest = {}
-    try {
-      const answered = await this.#postState(loaded, "unpublish", body)
-      return answered === null
-        ? { status: "unconfirmed" }
-        : asAsked(answered, { published: false })
-    } catch (error) {
-      if (isRoadmapGone(error)) return { status: "roadmap-not-found" }
-      throw error
-    }
-  }
-
-  /** Sends a standalone publish or unpublish write, replaying once on a lost answer. */
-  async #postState(
-    loaded: Roadmap,
-    action: "publish" | "unpublish",
-    body: PublishRoadmapRequest | UnpublishRoadmapRequest,
-  ): Promise<RoadmapResponse | null> {
     const sent = await sendReplayingOnce((idempotencyKey) =>
       this.#http.post(
-        `${this.#tenantPath}/roadmaps/${encodeURIComponent(loaded.itemsLocation)}/${action}`,
+        `${this.#tenantPath}/roadmaps/${encodeURIComponent(loaded.itemsLocation)}/unpublish`,
         zRoadmapResponse,
         { body, idempotencyKey },
       ),
     )
-    if (!sent.answered) return null
-    this.rememberSnapshots(sent.answer)
-    return sent.answer
-  }
-
-  /** Reads the tenant's roadmaps once after `409 roadmap.publication_conflict` (STY-185 D9). */
-  async #readChangedRoadmap(
-    roadmapUuid: string,
-  ): Promise<PublishedStateOutcome> {
-    const current = (await this.listRoadmaps()).find(
-      ({ itemsLocation }) => itemsLocation === roadmapUuid,
-    )
-    return current === undefined
-      ? { status: "roadmap-not-found" }
-      : { status: "changed", roadmap: current }
+    if (sent.status === "unconfirmed") return { status: "unconfirmed" }
+    if (sent.status === "answered") {
+      // Only a lost-answer replay returns `publication !== null` (`roadmap_now`, STY-148),
+      // meaning a co-lead may have republished after our write; treat as unconfirmed.
+      return sent.answer.publication === null
+        ? { status: "set" }
+        : { status: "unconfirmed" }
+    }
+    if (isRoadmapGone(sent.error)) return { status: "roadmap-not-found" }
+    throw sent.error
   }
 }

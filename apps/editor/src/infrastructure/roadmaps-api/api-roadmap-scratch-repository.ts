@@ -1,10 +1,10 @@
 import {
   type MatchOrAddTagRequest,
-  type RoadmapResponse,
   type SaveAndPublishRoadmapRequest,
   type SaveRoadmapRequest,
   zGetRoadmapScratchResponse,
   zRoadmapResponse,
+  zRoadmapsResponse,
   zRoadmapScratchDeletedResponse,
   zRoadmapScratchResponse,
   zRoadmapTagResponse,
@@ -18,11 +18,15 @@ import type { RepositoryReadOptions } from "@/domain/roadmap/roadmap-repository"
 import type {
   DiscardScratchGuard,
   DiscardScratchOutcome,
+  PublishSnapshotInput,
+  PublishSnapshotOutcome,
   ReadScratchOutcome,
   ResolvedTagMatch,
   ResolveTagsOutcome,
   RoadmapScratchRepository,
+  SaveDraftInput,
   SaveScratchInput,
+  SaveScratchMode,
   SaveScratchOutcome,
   TagResolutionRequest,
   WriteScratchInput,
@@ -32,11 +36,13 @@ import { AppError } from "@/lib/errors"
 
 import { ApiError } from "./api-error"
 import type { ApiHttpClient } from "./api-http-client"
+import { sendPinnedPublish } from "./publish-snapshot"
 import type { RoadmapItemsRevisionReader } from "./roadmap-items-revisions"
 import { privateScratchWrite, saveRefusalWrite } from "./roadmap-scratch"
 import { hydrateScratch } from "./roadmap-scratch-hydration"
 import { refusedSave } from "./save-refusals"
 import { sendReplayingOnce } from "./send-replaying-once"
+import { toRoadmap } from "./to-roadmap"
 import { createUuid7 } from "./uuid7"
 
 interface ApiRoadmapScratchRepositoryOptions {
@@ -45,8 +51,6 @@ interface ApiRoadmapScratchRepositoryOptions {
   tenantSlug: string
   /** Per-tenant reader of revisions recorded by `ApiRoadmapRepository.listRoadmapItems`. */
   itemsRevisions: RoadmapItemsRevisionReader
-  /** Notified with each answered `RoadmapResponse` from `saveScratch` (STY-185 D9). */
-  onRoadmapResponse?: ((response: RoadmapResponse) => void) | undefined
 }
 
 /** Whether `error` is a non-retryable validation or payload-size refusal (`400`/`413`/`422`). */
@@ -59,13 +63,23 @@ function isInvalidScratchWrite(error: unknown): boolean {
   )
 }
 
+/** Trims a save note and drops blank-only values so the API never receives an empty note (STY-187 D10). */
+function normaliseSaveNote(
+  note: string | null | undefined,
+): string | undefined {
+  const trimmed = note?.trim()
+  return trimmed !== undefined && trimmed !== "" ? trimmed : undefined
+}
+
 /**
- * One tenant's private server scratches and scratch-backed saves on the API (STY-225,
- * STY-226, STY-220, STY-221, STY-186 D2, D9, D16): reads (`GET …/scratch`), private
- * writes (`PUT …/scratch` with `expectedVersion` and private `newTags`, never calling
- * `POST /tags` or replaying on network failure), discards (`DELETE …/scratch`, versioned
- * query or explicit unconditional recovery), active pending-tag resolution (`POST /tags`,
- * Save time only) and single-replay saves (`POST …/save` and `POST …/save-and-publish`).
+ * One tenant's private server scratches, draft saves and snapshot-pinned publication on
+ * the API (STY-225, STY-226, STY-220, STY-221, STY-186 D2, D9, D16, STY-227 S1–S2):
+ * reads (`GET …/scratch`), private writes (`PUT …/scratch` with `expectedVersion` and
+ * private `newTags`, never calling `POST /tags` or replaying on network failure),
+ * discards (`DELETE …/scratch`, versioned query or explicit unconditional recovery),
+ * active pending-tag resolution (`POST /tags`, Save time only), single-replay saves
+ * (`POST …/save` and `POST …/save-and-publish`), and snapshot-pinned publication
+ * (`POST …/publish`, with one `GET …/roadmaps` re-read on publication conflict).
  * Each roadmap is named by the API's UUID (`Roadmap.itemsLocation`).
  */
 export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
@@ -73,18 +87,15 @@ export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
   /** The tenant's own path, its slug one encoded segment. */
   readonly #tenantPath: string
   readonly #itemsRevisions: RoadmapItemsRevisionReader
-  readonly #onRoadmapResponse: ((response: RoadmapResponse) => void) | undefined
 
   constructor({
     http,
     tenantSlug,
     itemsRevisions,
-    onRoadmapResponse,
   }: ApiRoadmapScratchRepositoryOptions) {
     this.#http = http
     this.#tenantPath = `/tenants/${encodeURIComponent(tenantSlug)}`
     this.#itemsRevisions = itemsRevisions
-    this.#onRoadmapResponse = onRoadmapResponse
   }
 
   itemsRevision(roadmap: Pick<Roadmap, "itemsLocation">): number | undefined {
@@ -257,58 +268,116 @@ export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
     roadmap: Pick<Roadmap, "itemsLocation">,
     input: SaveScratchInput,
   ): Promise<SaveScratchOutcome> {
+    return this.#postSave(roadmap, input.mode, input)
+  }
+
+  async saveDraft(
+    roadmap: Pick<Roadmap, "itemsLocation">,
+    input: SaveDraftInput,
+  ): Promise<SaveScratchOutcome> {
+    return this.#postSave(roadmap, "save-draft", input)
+  }
+
+  async #postSave(
+    roadmap: Pick<Roadmap, "itemsLocation">,
+    mode: SaveScratchMode,
+    input: SaveDraftInput,
+  ): Promise<SaveScratchOutcome> {
     if (input.scratchVersion.trim() === "") {
       throw new AppError("unknown", {
         message: "Saving a scratch requires a non-blank scratchVersion",
       })
     }
+    const note = normaliseSaveNote(input.note)
+    const route = mode === "save-and-publish" ? "save-and-publish" : "save"
+    // STY-187 D6: draft saves omit `republishIfPublished`, relying on the API default `False`.
     const body: SaveRoadmapRequest | SaveAndPublishRoadmapRequest =
-      input.mode === "save"
-        ? { scratchVersion: input.scratchVersion, republishIfPublished: true }
-        : { scratchVersion: input.scratchVersion }
-    try {
-      const saved = await sendReplayingOnce((idempotencyKey) =>
-        this.#http.post(
-          `${this.#roadmapPath(roadmap)}/${input.mode}`,
-          zRoadmapResponse,
-          { body, idempotencyKey },
-        ),
-      )
-      if (!saved.answered) return { status: "unconfirmed" }
-      this.#onRoadmapResponse?.(saved.answer)
-      const isPublished = saved.answer.publication !== null
-      if (input.mode === "save-and-publish" && !isPublished) {
+      mode === "save"
+        ? {
+            scratchVersion: input.scratchVersion,
+            republishIfPublished: true,
+            ...(note !== undefined ? { note } : {}),
+          }
+        : {
+            scratchVersion: input.scratchVersion,
+            ...(note !== undefined ? { note } : {}),
+          }
+
+    const saved = await sendReplayingOnce((idempotencyKey) =>
+      this.#http.post(
+        `${this.#roadmapPath(roadmap)}/${route}`,
+        zRoadmapResponse,
+        { body, idempotencyKey },
+      ),
+    )
+    if (saved.status === "unconfirmed") return { status: "unconfirmed" }
+    if (saved.status === "answered") {
+      const fresh = toRoadmap(saved.answer)
+      if (mode === "save-and-publish" && !fresh.published) {
         return { status: "unconfirmed" }
       }
-      return { status: "saved", public: isPublished }
-    } catch (error) {
-      if (error instanceof ApiError) {
-        if (error.code === "scratch.version_conflict") {
-          return { status: "version-conflict" }
-        }
-        if (error.code === "scratch.unreadable") {
-          return { status: "unreadable" }
-        }
-        if (error.code === "request.not_found") {
-          return { status: "roadmap-not-found" }
-        }
-        if (
-          error.code === "roadmap.conflict" ||
-          error.code === "roadmap.choice_not_listed"
-        ) {
-          const refused = refusedSave(
-            error,
-            input.changes,
-            saveRefusalWrite(
-              input.changes,
-              input.pendingTags,
-              input.resolvedTags,
-            ),
-          )
-          if (refused) return refused
-        }
+      return {
+        status: "saved",
+        public: fresh.published,
+        roadmap: fresh,
+        replayed: saved.replayed,
       }
-      throw error
     }
+
+    const { error, replayed } = saved
+    if (error instanceof ApiError) {
+      if (error.code === "scratch.version_conflict") {
+        // STY-187 D11 / STY-227 S2: a first-attempt 409 enters stale-tab recovery; a
+        // replayed 409 after a lost answer may mean the first send landed and deleted
+        // the scratch (STY-148), so settle as unconfirmed until Refresh.
+        return replayed
+          ? { status: "unconfirmed" }
+          : { status: "version-conflict" }
+      }
+      if (error.code === "scratch.unreadable") {
+        return { status: "unreadable" }
+      }
+      if (error.code === "request.not_found") {
+        return { status: "roadmap-not-found" }
+      }
+      if (
+        error.code === "roadmap.conflict" ||
+        error.code === "roadmap.choice_not_listed"
+      ) {
+        const refused = refusedSave(
+          error,
+          input.changes,
+          saveRefusalWrite(
+            input.changes,
+            input.pendingTags,
+            input.resolvedTags,
+          ),
+        )
+        if (refused) return refused
+      }
+    }
+    throw error
+  }
+
+  async publishSnapshot(
+    roadmap: Pick<Roadmap, "itemsLocation">,
+    input: PublishSnapshotInput,
+  ): Promise<PublishSnapshotOutcome> {
+    const outcome = await sendPinnedPublish({
+      http: this.#http,
+      tenantPath: this.#tenantPath,
+      roadmapUuid: roadmap.itemsLocation,
+      input,
+      readRoadmaps: async () => {
+        const { roadmaps } = await this.#http.get(
+          `${this.#tenantPath}/roadmaps`,
+          zRoadmapsResponse,
+        )
+        return roadmaps.map(toRoadmap)
+      },
+    })
+    return outcome.status === "snapshot-unreadable"
+      ? { status: "snapshot-unreadable" }
+      : outcome
   }
 }

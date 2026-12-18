@@ -1940,6 +1940,7 @@ export const cy = {
         landed: {
           publish: "Cafodd eich newidiadau eu cyhoeddi",
           save: "Cafodd eich newidiadau eu cadw",
+          draft: "Cafodd eich newidiadau eu cadw i'r drafft a rennir",
           published: "Cafodd y map trywydd hwn ei gyhoeddi",
           unpublished: "Cafodd y map trywydd hwn ei ddad-gyhoeddi",
           added: "Cafodd y map trywydd ei ychwanegu",
@@ -1950,6 +1951,7 @@ export const cy = {
         lost: {
           publish: "Efallai bod eich newidiadau wedi'u cyhoeddi",
           save: "Efallai bod eich newidiadau wedi'u cadw",
+          draft: "Efallai bod eich newidiadau wedi'u cadw i'r drafft a rennir",
           published: "Efallai bod y map trywydd hwn wedi'i gyhoeddi",
           unpublished: "Efallai bod y map trywydd hwn wedi'i ddad-gyhoeddi",
           added: "Efallai bod y map trywydd wedi'i ychwanegu",

@@ -103,7 +103,7 @@ function perTenant<Repository>(
 /**
  * Each tenant's roadmap and private scratch repositories paired over one per-tenant
  * items-revision store (`perTenant`, STY-225 S2, ADR-018), with `clearSessionCaches` to
- * drop every tenant's cached items revisions and snapshot IDs when the tab's session ends.
+ * drop every tenant's cached items revisions when the tab's session ends.
  */
 export function apiTenantRoadmapsFor(http: ApiHttpClient): {
   readonly roadmapRepositoryFor: RoadmapRepositoryFor
@@ -111,25 +111,19 @@ export function apiTenantRoadmapsFor(http: ApiHttpClient): {
   readonly clearSessionCaches: () => void
 } {
   const revisionStores: RoadmapItemsRevisionStore[] = []
-  const roadmapRepositories: ApiRoadmapRepository[] = []
   const tenantRoadmaps = perTenant((tenantSlug) => {
     const itemsRevisions = createRoadmapItemsRevisionStore()
     revisionStores.push(itemsRevisions)
-    const roadmap = new ApiRoadmapRepository({
-      http,
-      tenantSlug,
-      itemsRevisions,
-    })
-    roadmapRepositories.push(roadmap)
     return {
-      roadmap,
+      roadmap: new ApiRoadmapRepository({
+        http,
+        tenantSlug,
+        itemsRevisions,
+      }),
       scratch: new ApiRoadmapScratchRepository({
         http,
         tenantSlug,
         itemsRevisions,
-        onRoadmapResponse: (response) => {
-          roadmap.rememberSnapshots(response)
-        },
       }),
     }
   })
@@ -140,7 +134,6 @@ export function apiTenantRoadmapsFor(http: ApiHttpClient): {
       tenantRoadmaps(tenantSlug)?.scratch ?? null,
     clearSessionCaches: () => {
       for (const revisions of revisionStores) revisions.clear()
-      for (const roadmap of roadmapRepositories) roadmap.clearSnapshots()
     },
   }
 }

@@ -115,3 +115,9 @@ What agents delivering or reviewing this epic's stories need, beside
   `forgetTenantData` on tenant removal, and check the fresh re-read `canEdit` in
   `useLeadWrite` so Tenant Admins keep edits on self-unassignment. See archived `STY-198`
   _Contract for dependents_.
+- **A replayed save is not a fresh confirmation (`STY-227`)**: read `Roadmap.draftStatus`
+  directly (there is no `#snapshots` cache), withhold pinned `Publish now…` whenever
+  `replayed === true`, treat a replayed `409 scratch.version_conflict` as an `unconfirmed`
+  write hold (not `1A3`) with a `!scope.letGo()` post-Refresh check, and send save `note`
+  only on `POST …/save` / `…/save-and-publish`. See archived `STY-227` _Contract for
+  dependents_.

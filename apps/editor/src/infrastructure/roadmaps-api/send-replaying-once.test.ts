@@ -19,18 +19,26 @@ function sendAnswering(...answers: (string | AppError)[]) {
   })
 }
 
-describe("sendReplayingOnce (STY-149 S2, D5)", () => {
+describe("sendReplayingOnce (STY-149 S2, D5; STY-227 S2)", () => {
   it.each([
-    ["answered", ["saved"], { answered: true, answer: "saved" }],
     [
-      "lost, then answered",
-      [LOST, "saved"],
-      { answered: true, answer: "saved" },
+      "answered on the first send",
+      ["saved"],
+      { status: "answered", answer: "saved", replayed: false },
     ],
-    ["lost twice", [LOST, LOST], { answered: false }],
-    ["lost, then failed on the server", [LOST, ON_SERVER], { answered: false }],
+    [
+      "lost, then answered on replay",
+      [LOST, "saved"],
+      { status: "answered", answer: "saved", replayed: true },
+    ],
+    ["lost twice", [LOST, LOST], { status: "unconfirmed" }],
+    [
+      "lost, then failed on the server",
+      [LOST, ON_SERVER],
+      { status: "unconfirmed" },
+    ],
   ] as const)(
-    "comes to its answer, or none confirmed, once %s",
+    "comes to its answer with replay provenance, or unconfirmed, once %s",
     async (_name, answers, came) => {
       const send = sendAnswering(...answers)
 
@@ -40,15 +48,19 @@ describe("sendReplayingOnce (STY-149 S2, D5)", () => {
   )
 
   it.each([
-    ["refused", [REFUSED], REFUSED],
-    ["failed on the server", [ON_SERVER], ON_SERVER],
-    ["lost, then refused", [LOST, REFUSED], REFUSED],
+    ["refused on the first send", [REFUSED], REFUSED, false],
+    ["failed on the server on the first send", [ON_SERVER], ON_SERVER, false],
+    ["lost, then refused on replay", [LOST, REFUSED], REFUSED, true],
   ] as const)(
-    "rejects as it is, sending no more, once %s",
-    async (_name, answers, error) => {
+    "returns a refused outcome with replay provenance, sending no more, once %s",
+    async (_name, answers, error, replayed) => {
       const send = sendAnswering(...answers)
 
-      await expect(sendReplayingOnce(send)).rejects.toBe(error)
+      const result = await sendReplayingOnce(send)
+      expect(result).toEqual({ status: "refused", error, replayed })
+      if (result.status === "refused") {
+        expect(result.error).toBe(error)
+      }
       expect(send).toHaveBeenCalledTimes(answers.length)
     },
   )

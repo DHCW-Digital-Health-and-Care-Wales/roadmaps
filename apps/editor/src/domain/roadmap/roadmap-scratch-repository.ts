@@ -139,15 +139,15 @@ export type ResolveTagsOutcome =
     }
 
 /**
- * Which API save route commits the caller's scratch:
- * - `"save"`: `POST …/save` with `republishIfPublished: true` (STY-186 D9 parity until STY-187).
- * - `"save-and-publish"`: `POST …/save-and-publish` (STY-186 D16).
+ * Save mode tracked by the scratch controller and save hooks:
+ * - `"save"`: parity `POST …/save` with `republishIfPublished: true` (`saveScratch`, STY-186 D9 until STY-187).
+ * - `"save-draft"`: shared-draft `POST …/save` omitting `republishIfPublished` (`saveDraft`, STY-187 D6).
+ * - `"save-and-publish"`: atomic `POST …/save-and-publish` (`saveScratch`, STY-186 D16, STY-217).
  */
-export type SaveScratchMode = "save" | "save-and-publish"
+export type SaveScratchMode = "save" | "save-draft" | "save-and-publish"
 
-/** What saving a synced scratch sends (STY-226 S1, STY-186 D9, D16). */
-export interface SaveScratchInput {
-  readonly mode: SaveScratchMode
+/** Shared payload fields for committing a synced scratch via `saveDraft` or `saveScratch`. */
+interface SaveScratchPayload {
   /** The exact stored scratch version (`scratchVersion`) to save. */
   readonly scratchVersion: string
   /** The changes held in that scratch, for mapping conflict and choice refusals. */
@@ -156,25 +156,70 @@ export interface SaveScratchInput {
   readonly pendingTags?: readonly ScratchTag[]
   /** Resolved tenant tags known to the controller, for refusal tag naming. */
   readonly resolvedTags?: readonly ScratchTag[]
+  /** Optional save note sent only on Save; blank-only values are omitted (STY-187 D8, D10). */
+  readonly note?: string | null | undefined
 }
 
-/** What saving a synced scratch came to (STY-226 S1–S2, STY-186 D9, D16). */
+/** What saving a synced scratch to the shared draft sends (STY-227 S1, STY-187 D6–D8). */
+export type SaveDraftInput = SaveScratchPayload
+
+/** What saving a synced scratch via `saveScratch` sends (STY-226 S1, STY-186 D9, D16, STY-227 S1). */
+export interface SaveScratchInput extends SaveScratchPayload {
+  readonly mode: "save" | "save-and-publish"
+}
+
+/** What saving a synced scratch came to (STY-226 S1–S2, STY-186 D9, D16, STY-227 S1–S2). */
 export type SaveScratchOutcome =
-  | { readonly status: "saved"; readonly public: boolean }
+  | {
+      readonly status: "saved"
+      readonly public: boolean
+      /** Fresh roadmap returned by the API, including `draftStatus` (STY-227 S1). */
+      readonly roadmap: Roadmap
+      /**
+       * `true` when answered by a lost-answer replay (`roadmap_now(...)`), whose
+       * `latestSnapshotId` may belong to a co-lead's later save (STY-187 D9, STY-227 S2).
+       */
+      readonly replayed: boolean
+    }
   | { readonly status: "unconfirmed" }
   | { readonly status: "version-conflict" }
   | { readonly status: "unreadable" }
   | { readonly status: "roadmap-not-found" }
   | Extract<PublishOutcome, { status: "refused" | "not-listed" }>
 
+/** What snapshot-pinned publication (`POST …/publish`) sends without writing the scratch (STY-227 S1, STY-187 D7–D8). */
+export interface PublishSnapshotInput {
+  /** The confirmed snapshot UUID to publish. */
+  readonly snapshotId: string
+  /** The confirmed currently published snapshot UUID, or `null` when unpublished. */
+  readonly expectedPublishedSnapshotId: string | null
+}
+
+/** What snapshot-pinned publication came to (STY-227 S1, STY-187 D7–D9, STY-218 D7). */
+export type PublishSnapshotOutcome =
+  | {
+      readonly status: "published"
+      /** Fresh roadmap returned by the API, including `draftStatus`. */
+      readonly roadmap: Roadmap
+      /** `true` when answered by a lost-answer replay. */
+      readonly replayed: boolean
+    }
+  /** Active publication changed before this write (`409 roadmap.publication_conflict`). */
+  | { readonly status: "changed"; readonly roadmap: Roadmap }
+  | { readonly status: "unconfirmed" }
+  /** Stored snapshot could not be read (`409 roadmap.snapshot_unreadable`). */
+  | { readonly status: "snapshot-unreadable" }
+  | { readonly status: "roadmap-not-found" }
+
 /**
- * API-only port for a tenant's private server scratches (ADR-002, STY-225 S2, STY-186 D2),
- * bound to one tenant so the shared `RoadmapRepository` and Google Sheets adapter stay
- * unchanged. Rejects with an `AppError` for auth (`unauthenticated`), permission
- * (`forbidden`) and transport/server failures, and with the signal's abort reason on
- * read cancellation. Writes, discards and tag resolutions are never replayed on network
- * failure; `saveScratch` replays once under one idempotency key and never retries a
- * version conflict blindly.
+ * API-only port for a tenant's private server scratches, draft saves and pinned
+ * publication (ADR-002, STY-225 S2, STY-186 D2, STY-227 S1), bound to one tenant so the
+ * shared `RoadmapRepository` and Google Sheets adapter stay unchanged. Rejects with an
+ * `AppError` for auth (`unauthenticated`), permission (`forbidden`) and transport/server
+ * failures, and with the signal's abort reason on read cancellation. Writes, discards
+ * and tag resolutions are never replayed on network failure; `saveScratch`, `saveDraft`
+ * and `publishSnapshot` replay once under one idempotency key and never retry a version
+ * conflict blindly.
  */
 export interface RoadmapScratchRepository {
   /**
@@ -207,6 +252,16 @@ export interface RoadmapScratchRepository {
     roadmap: Pick<Roadmap, "itemsLocation">,
     input: SaveScratchInput,
   ): Promise<SaveScratchOutcome>
+  /** Saves the synced scratch to the shared draft, omitting `republishIfPublished` (STY-187 D6). */
+  saveDraft(
+    roadmap: Pick<Roadmap, "itemsLocation">,
+    input: SaveDraftInput,
+  ): Promise<SaveScratchOutcome>
+  /** Publishes a confirmed snapshot under its active-publication precondition without writing the scratch (STY-187 D8). */
+  publishSnapshot(
+    roadmap: Pick<Roadmap, "itemsLocation">,
+    input: PublishSnapshotInput,
+  ): Promise<PublishSnapshotOutcome>
 }
 
 /**

@@ -28,6 +28,8 @@ import {
 /** One publish or unpublish, as the mutation runs it. */
 interface SetPublishedCall extends RoadmapWriteCall {
   change: PublishedStateChange
+  /** Freshly read roadmap overriding the closure's `loaded` (e.g. after uncertain save). */
+  target?: Roadmap | undefined
 }
 
 /** What a publish or unpublish came to, and whether the reads once it settled did. */
@@ -66,8 +68,11 @@ export function useSetRoadmapPublished(
   const mutationKey = useSetPublishedKey(roadmapId)
   const mutation = useMutation({
     mutationKey,
-    mutationFn: ({ change }: SetPublishedCall) =>
-      repositoryInScope(repository).setRoadmapPublished(loaded, change),
+    mutationFn: ({ change, target }: SetPublishedCall) =>
+      repositoryInScope(repository).setRoadmapPublished(
+        target ?? loaded,
+        change,
+      ),
     retry: false,
     onMutate: ({ scope }) => readBefore(queryClient, scope.keys, roadmapId),
     // Nothing of a session or tenant let go of since it began, as its cache may be the
@@ -116,8 +121,9 @@ export function useSetRoadmapPublished(
     setPublished: async (
       change: PublishedStateChange,
       scope: RoadmapWriteScope,
+      target?: Roadmap,
     ): Promise<SetPublishedResult> => {
-      const call: SetPublishedCall = { change, scope, readBack: false }
+      const call: SetPublishedCall = { change, scope, target, readBack: false }
       const outcome = await mutateAsync(call)
       return { outcome, readBack: call.readBack }
     },

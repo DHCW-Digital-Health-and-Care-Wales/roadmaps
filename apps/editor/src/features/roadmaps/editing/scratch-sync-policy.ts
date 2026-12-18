@@ -15,6 +15,8 @@ import {
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import type {
+  PublishSnapshotInput,
+  PublishSnapshotOutcome,
   ResolvedTagMatch,
   SaveScratchMode,
   SaveScratchOutcome,
@@ -65,16 +67,27 @@ export type SaveActionOutcome =
   | { readonly status: "blocked" }
   | { readonly status: "let-go" }
 
+export type PublishSnapshotActionOutcome =
+  | PublishSnapshotOutcome
+  | { readonly status: "blocked" }
+  | { readonly status: "let-go" }
+
 export interface SaveActionOptions {
   /** Optional local calendar date (`YYYY-MM-DD`) for "Mark as updated today" (D9, D16). */
   readonly today?: string | undefined
+  /** Optional save note sent only on Save; never written to `PUT …/scratch` (STY-187 D8, D10). */
+  readonly note?: string | null | undefined
   /**
    * Optional hook invoked after `version` is cleared to `null` on Save success and
    * before sent edits settle in `PendingChangesStore`. Must not throw (callers catch
    * read-back errors inside the hook and return `{ settleNow: false }` when `WriteHold`
    * defers settlement).
    */
-  readonly afterSaved?: (result: { readonly public: boolean }) => Promise<
+  readonly afterSaved?: (result: {
+    readonly public: boolean
+    readonly roadmap: Roadmap
+    readonly replayed: boolean
+  }) => Promise<
     | {
         readonly settleNow: true
         readonly items?: readonly RoadmapItem[] | undefined
@@ -119,6 +132,14 @@ export type QueuedAction =
       readonly mode: SaveScratchMode
       readonly options: SaveActionOptions
       readonly resolve: (outcome: SaveActionOutcome) => void
+      readonly reject: (reason: unknown) => void
+      settled: boolean
+    }
+  | {
+      readonly kind: "publish-snapshot"
+      readonly roadmap: Pick<Roadmap, "id" | "itemsLocation" | "canPublish">
+      readonly input: PublishSnapshotInput
+      readonly resolve: (outcome: PublishSnapshotActionOutcome) => void
       readonly reject: (reason: unknown) => void
       settled: boolean
     }
@@ -438,6 +459,30 @@ export function applyBlocked<T>(
   else finishOutcome(action, blocked ? blocked.outcome : fallback)
 }
 
+function settleWriteAction(
+  action: {
+    settled: boolean
+    readonly resolve: (
+      outcome:
+        | { readonly status: "let-go" }
+        | { readonly status: "roadmap-not-found" },
+    ) => void
+    readonly reject: (reason: unknown) => void
+  },
+  reason: QueueSettleReason,
+): void {
+  if (reason === "let-go") {
+    finishOutcome(action, { status: "let-go" })
+  } else if (reason === "not-found") {
+    finishOutcome(action, { status: "roadmap-not-found" })
+  } else if (reason === "forbidden") {
+    // Save and Publish reject on 403 to trigger STY-181 refetch.
+    failAction(action, forbiddenError())
+  } else {
+    failAction(action, unauthenticatedError())
+  }
+}
+
 export function settleAction(
   action: QueuedAction,
   reason: QueueSettleReason,
@@ -458,16 +503,8 @@ export function settleAction(
       }
       return
     case "save":
-      if (reason === "let-go") {
-        finishOutcome(action, { status: "let-go" })
-      } else if (reason === "not-found") {
-        finishOutcome(action, { status: "roadmap-not-found" })
-      } else if (reason === "forbidden") {
-        // Save rejects on 403 to match `usePublish` and trigger STY-181 refetch.
-        failAction(action, forbiddenError())
-      } else {
-        failAction(action, unauthenticatedError())
-      }
+    case "publish-snapshot":
+      settleWriteAction(action, reason)
       return
   }
 }

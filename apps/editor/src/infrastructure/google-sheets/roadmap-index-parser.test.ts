@@ -240,7 +240,7 @@ describe("parseRoadmapIndex", () => {
         ["ProductA", "Yes", "Product A roadmap", ...blanks(8), "Internal"],
       ])
 
-      expect(index.entries[0]?.roadmap).toEqual(
+      expect(index.entries[0]?.roadmap).toStrictEqual(
         createTestRoadmap("producta", "Product A roadmap", {
           itemsLocation: "ProductA",
         }),

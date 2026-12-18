@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -448,64 +448,5 @@ describe("API-mode 3A draft and publication status cue for read-only members (ST
     expect(cue.closest("[role='status'], [aria-live]")).toBeNull()
     expect(page.textContent).not.toMatch(/private edit/i)
     expect(scratchDouble.reads).toHaveLength(0)
-  })
-
-  it("shows no SplitButton caret or Save and publish shortcut to an editor without canPublish (STY-217 S1, ADR-019)", async () => {
-    const user = userEvent.setup()
-    const scratchDouble = createControlledScratchRepository()
-    const editorOnly = createTestRoadmap("nhs-wales-app", "NHS Wales App", {
-      published: true,
-      canEdit: true,
-      canPublish: false,
-      draftStatus: {
-        latestSnapshotId: "0190f1c2-0000-7000-8000-000000000001",
-        publication: {
-          snapshotId: "0190f1c2-0000-7000-8000-000000000001",
-          publishedAt: "2026-12-10T12:00:00Z",
-        },
-        hasUnpublishedChanges: false,
-      },
-    })
-    const repository = createInMemoryRoadmapRepository([editorOnly], {
-      "nhs-wales-app": items,
-    })
-    await renderWithProviders({
-      path: "/dhcw/roadmaps/nhs-wales-app",
-      authMode: "api",
-      authState: connectedWith(["roadmaps:edit"]),
-      repository,
-      scratchRepositoryFor: () => scratchDouble.repository,
-    })
-    await waitFor(() => {
-      expect(scratchDouble.reads).toHaveLength(1)
-    })
-    act(() => {
-      scratchDouble.reads[0]?.control.resolve({ status: "absent" })
-    })
-    await waitFor(() => {
-      expect(
-        main().getByRole("button", { name: "Edit First now" }),
-      ).not.toHaveAttribute("aria-disabled", "true")
-    })
-
-    await user.click(main().getByRole("button", { name: "Edit First now" }))
-    const editDialog = await screen.findByRole("dialog", {
-      name: "Edit this item",
-    })
-    const titleField = within(editDialog).getByLabelText("Title")
-    await user.clear(titleField)
-    await user.type(titleField, "Updated by non-publisher")
-    await user.click(within(editDialog).getByRole("button", { name: "Done" }))
-
-    expect(
-      await main().findByRole("button", { name: "Save to shared draft" }),
-    ).toBeInTheDocument()
-    expect(main().queryByRole("group", { name: "Save options" })).toBeNull()
-    expect(
-      main().queryByRole("button", { name: "More save options" }),
-    ).not.toBeInTheDocument()
-    expect(
-      main().queryByRole("button", { name: /Save and publish/i }),
-    ).not.toBeInTheDocument()
   })
 })

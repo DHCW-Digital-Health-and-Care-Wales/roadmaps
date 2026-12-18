@@ -1874,6 +1874,9 @@ export const en = {
         notice: {
           published:
             "Changes saved and published. The public site shows them after its next update.",
+          alreadySavedTitle: "Already saved to shared draft — not published",
+          alreadySavedBody:
+            "An earlier save had already added your edits to the shared draft, so nothing was published.",
           failed: "Couldn't save and publish your changes",
           snapshotUnreadable:
             "This roadmap couldn't be read for publishing. Refresh the page and try again.",

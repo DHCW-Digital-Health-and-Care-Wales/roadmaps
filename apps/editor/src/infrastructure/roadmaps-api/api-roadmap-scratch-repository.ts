@@ -316,6 +316,12 @@ export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
 
     const { error, replayed } = saved
     if (error instanceof ApiError) {
+      if (replayed && error.kind === "forbidden") {
+        // The first send may have landed before permissions changed and the API re-checked
+        // rights on replay; settle as unconfirmed until Refresh rather than claiming
+        // nothing landed (STY-217 security review).
+        return { status: "unconfirmed" }
+      }
       if (error.code === "scratch.version_conflict") {
         // STY-187 D11 / STY-227 S2: a first-attempt 409 enters stale-tab recovery; a
         // replayed 409 after a lost answer may mean the first send landed and deleted

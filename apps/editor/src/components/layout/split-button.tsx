@@ -99,10 +99,8 @@ export function SplitButton({
         disabled={disabled}
       />
       <DropdownMenu
-        open={!disabled && menuOpen}
-        onOpenChange={(next) => {
-          setMenuOpen(!disabled && next)
-        }}
+        open={menuOpen}
+        onOpenChange={setMenuOpen}
         onOpenChangeComplete={onMenuOpenChangeComplete}
       >
         <DropdownMenuTrigger

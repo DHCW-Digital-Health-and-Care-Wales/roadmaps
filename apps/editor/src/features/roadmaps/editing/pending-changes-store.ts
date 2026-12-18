@@ -86,6 +86,11 @@ export type PublishNotice = { action: PublishAction } & (
       readonly pinnedPublish?: PinnedDraftPublish | undefined
       /** True for API-mode atomic `POST …/save-and-publish` (`2B4`, STY-217). */
       readonly savedAndPublished?: true | undefined
+      /**
+       * True when `Save and publish` discovered an earlier draft save had already landed,
+       * so nothing was published yet (`Publish now…` offers guarded confirmation, STY-217).
+       */
+      readonly notPublished?: true | undefined
     }
   /**
    * Nothing was written: a co-lead changed what was edited or reordered (`conflicts`,

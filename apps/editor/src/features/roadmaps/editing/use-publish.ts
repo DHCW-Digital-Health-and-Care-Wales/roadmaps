@@ -54,6 +54,52 @@ function savedAndPublishedNotice(): PublishNotice {
   return { action: "draft", kind: "published", savedAndPublished: true }
 }
 
+function savedNotice(
+  mode: SaveScratchMode,
+  savedRoadmap?: Roadmap,
+  replayed?: boolean,
+): PublishNotice {
+  return mode === "save-and-publish"
+    ? savedAndPublishedNotice()
+    : draftSavedNotice(savedRoadmap, replayed)
+}
+
+/**
+ * Builds the notice when an uncertain earlier save had already consumed the scratch.
+ * If the lead explicitly asked for `Save and publish` while only an earlier `save-draft`
+ * landed, never silently publish an unwitnessed snapshot — explicitly warn that nothing
+ * was published yet and pin `Publish now…` to the freshly read shared draft so the lead
+ * can confirm publication through `PublishSnapshotDialog` (STY-217).
+ */
+function alreadySavedNotice(
+  requestedMode: SaveScratchMode,
+  earlierMode: SaveScratchMode,
+  freshRoadmap?: Roadmap,
+): PublishNotice {
+  if (earlierMode === "save-and-publish") return savedAndPublishedNotice()
+  if (requestedMode !== "save-and-publish") return draftSavedNotice()
+  const status = freshRoadmap?.draftStatus
+  if (
+    status !== undefined &&
+    status.publication?.snapshotId === status.latestSnapshotId
+  ) {
+    return draftSavedNotice()
+  }
+  const pinnedPublish: PinnedDraftPublish | undefined =
+    status !== undefined
+      ? {
+          snapshotId: status.latestSnapshotId,
+          expectedPublishedSnapshotId: status.publication?.snapshotId ?? null,
+        }
+      : undefined
+  return {
+    action: "draft",
+    kind: "published",
+    notPublished: true,
+    ...(pinnedPublish !== undefined ? { pinnedPublish } : {}),
+  }
+}
+
 /**
  * Publishes (or saves) the roadmap's pending changes, once: never while a publish of the
  * roadmap is under way, never retried (S13). Given `today`, its date, the roadmap's
@@ -115,16 +161,13 @@ export function usePublish(
         mode,
         today,
         note,
-        removeStoreOnNotFound: true,
-        writeLabel: (saveMode) =>
-          saveMode === "save-and-publish" ? "published" : "draft",
         onDeferredSettled: (settled) => {
           options?.onSaved?.()
           store.showNotice(
             roadmap.id,
-            settled.mode === "save-and-publish"
-              ? savedAndPublishedNotice()
-              : draftSavedNotice(settled.roadmap, settled.replayed),
+            settled.kind === "saved"
+              ? savedNotice(settled.mode, settled.roadmap, settled.replayed)
+              : alreadySavedNotice(mode, settled.mode, settled.roadmap),
           )
         },
       })
@@ -134,17 +177,13 @@ export function usePublish(
           if (!result.deferred) options?.onSaved?.()
           notice = result.deferred
             ? null
-            : mode === "save-and-publish"
-              ? savedAndPublishedNotice()
-              : draftSavedNotice(result.roadmap, result.replayed)
+            : savedNotice(mode, result.roadmap, result.replayed)
           break
         case "already-saved":
           if (!result.deferred) options?.onSaved?.()
           notice = result.deferred
             ? null
-            : result.mode === "save-and-publish"
-              ? savedAndPublishedNotice()
-              : draftSavedNotice()
+            : alreadySavedNotice(mode, result.mode, result.roadmap)
           break
         case "refused":
           notice = {

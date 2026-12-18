@@ -121,6 +121,8 @@ export function SaveDraftDialog({
   const pendingFocusRef = useRef<"title" | "shortcut" | null>(null)
   const outcome = useFocusNoticeOnClose(open, notice)
 
+  // Keep Step 2 mounted while a confirmed save-and-publish is in flight even if read-back
+  // flips `canPublish` to false right before the dialog closes.
   const isPublishStep = step === "publish" && (canPublish || publishing)
 
   useEffect(() => {

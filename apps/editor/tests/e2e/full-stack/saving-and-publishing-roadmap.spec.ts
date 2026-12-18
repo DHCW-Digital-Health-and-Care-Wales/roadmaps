@@ -327,7 +327,6 @@ test("saves and publishes atomically from 2A1 -> 2A2, 2B1 SplitButton and NotPub
 
   await addItem(page, splitItem, "Later")
   const splitB4 = await saveAndPublish(page, title, {
-    via: "split-button",
     note: `Split publish ${suffix}`,
   })
   await expect(splitB4).toBeVisible()

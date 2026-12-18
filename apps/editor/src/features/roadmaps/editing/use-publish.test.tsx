@@ -23,6 +23,7 @@ import { renderHookWithProviders } from "@/test/render-with-providers"
 
 import { roadmapKeysFor } from "../hooks/roadmap-queries"
 import { useRoadmapItems } from "../hooks/use-roadmap-items"
+import { useRoadmaps } from "../hooks/use-roadmaps"
 import { holdCall } from "../testing/held-call"
 import { LET_GO } from "../testing/let-go"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
@@ -390,18 +391,33 @@ describe("usePublish via ScratchSyncController in API mode (STY-186 D9, D18)", (
 
   async function renderControllerPublish(
     published = true,
-    options?: { readonly onSaved?: (() => void) | undefined },
+    options?: {
+      readonly onSaved?: (() => void) | undefined
+      readonly observeList?: boolean | undefined
+    },
   ) {
     const scratchDouble = createControlledScratchRepository()
     const repository = createInMemoryRoadmapRepository([
       { ...roadmap, published },
     ])
     const repoPublishSpy = vi.spyOn(repository, "publishRoadmapChanges")
+    interface SubjectResult {
+      readonly roadmaps: ReturnType<typeof useRoadmaps> | undefined
+      readonly publish: ReturnType<typeof usePublish>
+      readonly store: ReturnType<typeof usePendingChangesStore>
+    }
+    const useWithList = (): SubjectResult => ({
+      roadmaps: useRoadmaps(),
+      publish: usePublish({ ...roadmap, published }, options),
+      store: usePendingChangesStore(),
+    })
+    const useWithoutList = (): SubjectResult => ({
+      roadmaps: undefined,
+      publish: usePublish({ ...roadmap, published }, options),
+      store: usePendingChangesStore(),
+    })
     const rendered = renderHookWithProviders(
-      () => ({
-        publish: usePublish({ ...roadmap, published }, options),
-        store: usePendingChangesStore(),
-      }),
+      options?.observeList ? useWithList : useWithoutList,
       {
         authMode: "api",
         authState: apiConnected(both),
@@ -411,6 +427,11 @@ describe("usePublish via ScratchSyncController in API mode (STY-186 D9, D18)", (
         scope: () => "dhcw",
       },
     )
+    if (options?.observeList) {
+      await waitFor(() => {
+        expect(rendered.result.current.roadmaps?.data).toBeDefined()
+      })
+    }
     const controller = rendered.heldState.scratchSync.controllerFor(
       "dhcw",
       roadmap.id,
@@ -1005,5 +1026,83 @@ describe("usePublish via ScratchSyncController in API mode (STY-186 D9, D18)", (
       error: "forbidden",
       savedAndPublished: true,
     })
+  })
+
+  it("warns that nothing was published and pins Publish now… when save-and-publish recovers an earlier 502 save-draft (STY-217)", async () => {
+    const onSaved = vi.fn()
+    const { result, scratchDouble, repository } = await renderControllerPublish(
+      true,
+      { onSaved, observeList: true },
+    )
+
+    // 1. Initial save-draft commits on the server, returns 502, and read-back also fails so
+    //    the pending edits stay visible for retry.
+    const listSpy = vi
+      .spyOn(repository, "listRoadmaps")
+      .mockRejectedValue(new AppError("network", { status: 502 }))
+    let first: Promise<void> = Promise.resolve()
+    act(() => {
+      first = result.current.publish(undefined, "Draft note", "save-draft")
+    })
+    await waitFor(() => {
+      expect(scratchDouble.draftSaves).toHaveLength(1)
+    })
+    await act(async () => {
+      scratchDouble.draftSaves[0]?.control.reject(
+        new AppError("network", { status: 502 }),
+      )
+      await first
+    })
+    expect(result.current.store.getSnapshot().changes.has(roadmap.id)).toBe(
+      true,
+    )
+
+    // 2. Connectivity returns; server now holds the saved unpublished draft snapshot.
+    const savedUnpublished = createTestRoadmap("producta", "Updated", {
+      itemsLocation: roadmap.itemsLocation,
+      published: true,
+      canEdit: true,
+      canPublish: true,
+      draftStatus: {
+        latestSnapshotId: SNAP_SAVED,
+        publication: {
+          snapshotId: SNAP_PUBLISHED,
+          publishedAt: "2026-12-17T09:00:00Z",
+        },
+        hasUnpublishedChanges: true,
+      },
+    })
+    listSpy.mockResolvedValue([savedUnpublished])
+
+    // 3. Lead retries through Save and publish: controller discovers scratch is absent
+    //    (consumed by earlier save-draft), settles edits, and returns already-saved.
+    let second: Promise<void> = Promise.resolve()
+    act(() => {
+      second = result.current.publish(
+        undefined,
+        "Draft note",
+        "save-and-publish",
+      )
+    })
+    await waitFor(() => {
+      expect(scratchDouble.reads).toHaveLength(2)
+    })
+    await act(async () => {
+      scratchDouble.reads[1]?.control.resolve({ status: "absent" })
+      await second
+    })
+
+    expect(scratchDouble.saveAndPublishes).toHaveLength(0)
+    expect(onSaved).toHaveBeenCalledOnce()
+    expect(result.current.store.getSnapshot().notices.get(roadmap.id)).toEqual({
+      action: "draft",
+      kind: "published",
+      notPublished: true,
+      pinnedPublish: {
+        snapshotId: SNAP_SAVED,
+        expectedPublishedSnapshotId: SNAP_PUBLISHED,
+      },
+    })
+    listSpy.mockRestore()
   })
 })

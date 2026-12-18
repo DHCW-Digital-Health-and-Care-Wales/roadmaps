@@ -107,9 +107,6 @@ async function renderSaveHarness(initialRoadmap = roadmap) {
       saving = rendered.result.current.runSave({
         controller,
         mode: "save-draft",
-        removeStoreOnNotFound: true,
-        writeLabel: (saveMode) =>
-          saveMode === "save-and-publish" ? "published" : "draft",
         onDeferredSettled: vi.fn(),
         ...overrides,
       })
@@ -172,7 +169,6 @@ describe("useControllerSave — saveDraft, replay provenance and post-Refresh le
 
     expect(outcome).toEqual({
       kind: "saved",
-      public: true,
       roadmap: savedRoadmap,
       replayed: true,
       deferred: true,
@@ -197,8 +193,8 @@ describe("useControllerSave — saveDraft, replay provenance and post-Refresh le
       await Promise.resolve()
     })
     expect(onDeferredSettled).toHaveBeenCalledWith({
+      kind: "saved",
       mode: "save-draft",
-      public: true,
       roadmap: savedRoadmap,
       replayed: true,
     })
@@ -377,7 +373,7 @@ describe("useControllerSave — saveDraft, replay provenance and post-Refresh le
     expect(outcome).toEqual({
       kind: "already-saved",
       mode: "save-draft",
-      public: false,
+      roadmap,
       deferred: false,
     })
   })

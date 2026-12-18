@@ -140,18 +140,12 @@ What agents delivering or reviewing this epic's stories need, beside
   `useSetRoadmapPublished` uses `withPublished` (`domain/roadmap/roadmap.ts`) so
   unpublishing clears `draftStatus.publication` and `hasUnpublishedChanges` immediately.
   See archived `STY-228` _Contract for dependents_.
-- **Reusable `SplitButton`, separate API-mode foot bar and atomic `Save and publish` (`STY-217`)**:
-  upstream shadcn `ButtonGroup` + `ButtonGroupSeparator` (`components/ui/button-group.tsx`,
-  `separator.tsx`) own DHCW's 2 px bottom-bar continuity and seam colour (`--header-border`
-  on primary, `--input` on secondary) while `SegmentedSwitch` stays on `Button join`
-  (`CHO-112`); reusable copy-free `SplitButton` (`components/layout/split-button.tsx`)
-  collapses to a plain `Button` with no `role="group"` when `menu` is omitted. API mode
-  renders `PrivateEditsBar` (`features/roadmaps/editing/private-edits-bar.tsx`, two rows
-  below `sm`) while Google Sheets keeps single-row `PendingBar` untouched. `SaveDraftDialog`
-  handles `2A1` and in-place Step 2 `2A2` (`Save and publish <Title>?`), and `usePublish`
-  owns both `mode: "save-draft"` and atomic `mode: "save-and-publish"` via
-  `useControllerSave` and `ScratchSyncController` (with `canPublish` fail-closed at UI, hook
-  and controller layers, `409 roadmap.snapshot_unreadable` mapped to `snapshot-unreadable`,
-  and `403` on `POST …/save-and-publish` preserving `synced` private edits when `canEdit`
-  still holds). `usePublishedState` no longer carries an API-mode `publishWithChanges`
-  branch. See archived `STY-217` _Contract for dependents_.
+- **API-mode foot bar and atomic `Save and publish` (`STY-217`)**: API mode renders
+  `PrivateEditsBar` (`SplitButton` over upstream `ButtonGroup`), not `PendingBar` (Sheets
+  only); `SegmentedSwitch` stays on `Button join` (`CHO-112`). `usePublish` owns both
+  `"save-draft"` and atomic `"save-and-publish"` with `canPublish` fail-closed at the UI,
+  hook and controller layers: a first-send publish-only `403` keeps edits `synced` (while
+  a replayed `403` settles as `unconfirmed`), `409 roadmap.snapshot_unreadable` returns
+  `snapshot-unreadable`, and an `already-saved` recovery of an earlier `save-draft` during
+  `save-and-publish` warns that nothing was published yet and pins `Publish now…`. See
+  archived `STY-217` _Contract for dependents_.

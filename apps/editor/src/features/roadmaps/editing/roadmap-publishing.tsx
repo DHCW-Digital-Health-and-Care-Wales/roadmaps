@@ -149,6 +149,7 @@ export function RoadmapPublishing({
   const { publishHeld: scratchHoldsPublish, discardHeld: scratchHoldsDiscard } =
     scratchSync
 
+  const canSaveAndPublish = roadmap.canEdit && roadmap.canPublish
   const pinnedPublish = pinnedDraftPublish(outcome)
   const pinnedAlreadyPublished =
     pinnedPublish !== undefined &&
@@ -288,48 +289,32 @@ export function RoadmapPublishing({
     })
   }
 
-  const ask = useSessionAction(() => {
-    if (!roadmap.canEdit || scratchHoldsPublish) return
-    draftReturnToRef.current = null
-    setDraftStep("draft")
+  const openDraftDialog = (
+    step: SaveDraftStep,
+    returnTo: HTMLElement | null,
+  ) => {
+    draftReturnToRef.current = returnTo
+    setDraftStep(step)
     setEnteredPublishFromDraft(false)
     // Sheets mode resets "Mark as updated today" on open; API mode keeps note & tick across Cancel (D10).
     if (!draftMode) setSheetsMarkUpdated(false)
     setConfirmed(null)
     setConfirming(true)
-  })
+  }
 
-  const askSaveAndPublish = useSessionAction(() => {
-    if (
-      !roadmap.canEdit ||
-      !roadmap.canPublish ||
-      scratchHoldsPublish ||
-      count === 0
-    ) {
-      return
-    }
-    draftReturnToRef.current = moreButtonRef.current
-    setDraftStep("publish")
-    setEnteredPublishFromDraft(false)
-    setConfirmed(null)
-    setConfirming(true)
+  const ask = useSessionAction(() => {
+    if (!roadmap.canEdit || scratchHoldsPublish) return
+    openDraftDialog("draft", null)
   })
 
   const openSaveAndPublishInstead = (trigger: HTMLElement | null) => {
-    if (
-      !roadmap.canEdit ||
-      !roadmap.canPublish ||
-      scratchHoldsPublish ||
-      count === 0
-    ) {
-      return
-    }
-    draftReturnToRef.current = trigger
-    setDraftStep("publish")
-    setEnteredPublishFromDraft(false)
-    setConfirmed(null)
-    setConfirming(true)
+    if (!canSaveAndPublish || scratchHoldsPublish || count === 0) return
+    openDraftDialog("publish", trigger)
   }
+
+  const askSaveAndPublish = useSessionAction(() => {
+    openSaveAndPublishInstead(moreButtonRef.current)
+  })
 
   const openOrdinaryDiscard = () => {
     if (!canDiscard || scratchHoldsDiscard) return
@@ -433,6 +418,16 @@ export function RoadmapPublishing({
     publishSnapshotKind: publishSnapshot.notice?.kind,
   })
 
+  const outcomeVariantTag =
+    outcome?.kind === "published" && outcome.notPublished
+      ? "not-pub"
+      : outcome && "savedAndPublished" in outcome && outcome.savedAndPublished
+        ? "pub"
+        : ""
+  const outcomeNoticeKey = outcome
+    ? `${outcome.kind}-${String(publishing)}-${pinnedPublish?.snapshotId ?? ""}-${outcomeVariantTag}`
+    : ""
+
   return (
     <>
       {controller !== null && (
@@ -508,7 +503,7 @@ export function RoadmapPublishing({
             {outcome && outcome.kind !== "refused" && (
               <PublishOutcomeNotice
                 // Each publish's notice is new: announced again, with a dwell of its own.
-                key={`${outcome.kind}-${String(publishing)}-${pinnedPublish?.snapshotId ?? ""}-${"savedAndPublished" in outcome && outcome.savedAndPublished ? "pub" : ""}`}
+                key={outcomeNoticeKey}
                 ref={outcomeNoticeRef}
                 notice={outcome}
                 roadmapPublished={roadmap.published}
@@ -538,9 +533,7 @@ export function RoadmapPublishing({
               saving={publishing}
               discardHeld={!canDiscard || scratchHoldsDiscard}
               onSave={roadmap.canEdit ? ask : null}
-              onSaveAndPublish={
-                roadmap.canEdit && roadmap.canPublish ? askSaveAndPublish : null
-              }
+              onSaveAndPublish={canSaveAndPublish ? askSaveAndPublish : null}
               onDiscard={openOrdinaryDiscard}
             />
           ) : (

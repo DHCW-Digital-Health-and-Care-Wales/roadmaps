@@ -133,4 +133,42 @@ describe("PublishOutcomeNotice 2C2 dwell behaviour (STY-187 D9)", () => {
       /Couldn't save and publish your changes.*You can't publish this roadmap\..*Your private edits are kept\./,
     )
   })
+
+  it("renders a persistent warning alert with Publish now… when save-and-publish recovers an earlier draft save (STY-217)", async () => {
+    vi.useFakeTimers()
+    const onDismiss = vi.fn()
+    const onPublishNow = vi.fn()
+    const pinned = {
+      snapshotId: "0190f1c2-0000-7000-8000-000000000091",
+      expectedPublishedSnapshotId: "0190f1c2-0000-7000-8000-000000000090",
+    }
+    await renderInScope(
+      <PublishOutcomeNotice
+        ref={{ current: null }}
+        notice={{
+          kind: "published",
+          action: "draft",
+          notPublished: true,
+          pinnedPublish: pinned,
+        }}
+        roadmapPublished
+        canPublishNow
+        onPublishNow={onPublishNow}
+        onDismiss={onDismiss}
+      />,
+    )
+
+    const alert = screen.getByRole("alert")
+    expect(alert).toHaveTextContent(
+      /Already saved to shared draft — not published.*An earlier save had already added your edits to the shared draft, so nothing was published\./,
+    )
+    expect(
+      screen.getByRole("button", { name: "Publish now…" }),
+    ).toBeInTheDocument()
+
+    act(() => {
+      vi.advanceTimersByTime(10_000)
+    })
+    expect(onDismiss).not.toHaveBeenCalled()
+  })
 })

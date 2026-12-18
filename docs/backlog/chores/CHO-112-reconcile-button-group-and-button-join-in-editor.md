@@ -1,7 +1,7 @@
 # CHO-112: Reconcile `ButtonGroup` and `Button join` edge-joining mechanisms in the editor
 
 - **Status**: Needs grilling — whether to consolidate `SegmentedSwitch`'s `Button join`
-  axis onto `ButtonGroup` once `STY-217` adds it, or keep both mechanisms
+  axis onto `ButtonGroup`, or keep both mechanisms
 - **Type**: Chore + Refactor
 - **Area**: Features/UI
 - **Epic**: standalone
@@ -13,8 +13,8 @@
 
 ## Summary
 
-Once `STY-217` installs upstream shadcn `ButtonGroup` (`components/ui/button-group.tsx`)
-for `SplitButton`, the editor will have two ways to square joined button edges:
+`STY-217` installed upstream shadcn `ButtonGroup` (`components/ui/button-group.tsx`)
+for `SplitButton`, so the editor now has two ways to square joined button edges:
 `ButtonGroup` (direct-child selectors) for split buttons, and `Button`'s `join` variant
 axis (`left` / `right` / `top` / `bottom`) for `SegmentedSwitch`. `SegmentedSwitch` could
 not move onto `ButtonGroup` in `STY-217` because each of its buttons sits inside a

@@ -52,6 +52,8 @@ function ButtonGroup({
   )
 }
 
+// `default` caps both vertical (horizontal group) and horizontal (vertical group) seams
+// with 1px `border-primary` so the 1px divider never touches the outer edge.
 const buttonGroupSeparatorVariants = cva(
   "relative self-stretch data-disabled:opacity-50 data-horizontal:w-auto data-vertical:h-auto",
   {

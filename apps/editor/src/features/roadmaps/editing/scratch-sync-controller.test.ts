@@ -3415,7 +3415,7 @@ describe("ScratchSyncController — recheckUnconfirmedSave and let-go isolation 
     expect(ctx.store.getSnapshot().changes.has(roadmap.id)).toBe(true)
   })
 
-  it("keeps phase synced and does not enter forbidden or record uncertainSave when save-and-publish rejects 403 (STY-217)", async () => {
+  it("returns to synced after stripping transient lastUpdated on a 403 from save-and-publish (STY-217)", async () => {
     const ctx = setup()
     await hydrateAbsent(ctx)
     await syncTitle(ctx, "Atomic edit", VERSION_1, T1)
@@ -3437,7 +3437,8 @@ describe("ScratchSyncController — recheckUnconfirmedSave and let-go isolation 
     await expect(saving).rejects.toMatchObject({ kind: "forbidden" })
     await flushMicrotasks()
 
-    // Phase stays synced (not 1A4 forbidden); transient lastUpdated strips cleanly via PUT without GET uncertainSave check.
+    // Does not enter 1A4 forbidden or record uncertainSave; auto-sync immediately strips
+    // the transient lastUpdated via PUT and returns to synced.
     expect(ctx.controller.getSnapshot().phase).toBe("syncing")
     expect(ctx.double.reads).toHaveLength(1)
     expect(ctx.double.writes).toHaveLength(3)

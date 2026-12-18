@@ -158,23 +158,29 @@ text-status-info-fg`, with a right-hand `action` slot reserved for `STY-188` Pas
   (D2–D4, D7–D8), reusing `STY-228`'s `3A` header slot and `useControllerSave`'s
   authoritative list cache patch so atomic `Save and publish` updates the header to `3A1`
   immediately.
-- **Controller `canPublish` enforcement, `409 roadmap.snapshot_unreadable` and publish-only `403` handling**
+- **Controller `canPublish` enforcement, `409 roadmap.snapshot_unreadable`, `403` handling and incomplete-publication recovery**
   (agent, security & correctness hardening): gated `mode: "save-and-publish"` on
   `roadmap.canPublish` in `blockedSaveOutcome`, `ScratchSyncController`, and `usePublish`
   so non-publishers fail closed with zero HTTP calls; added `{ status: "snapshot-unreadable" }`
   to `SaveScratchOutcome` and mapped `409 roadmap.snapshot_unreadable` in
   `ApiRoadmapScratchRepository.#postSave` (preserving private edits without entering `1A6`);
-  kept `ScratchSyncController` `"synced"` on `403` from `POST …/save-and-publish` so
-  publish-only revocation shows a targeted failure alert while retaining private edits and
-  `Save to shared draft` (while full edit-access loss still enters `1A4` via `syncAccess`);
-  changed `useControllerSave.writeLabel` to take `SaveScratchMode` so unconfirmed
-  `save-and-publish` on an unpublished roadmap opens `WriteHold` with `"published"`.
+  returned `{ status: "unconfirmed" }` from `#postSave` on a replayed `403` after a lost
+  answer (so `WriteHold` Refresh checks whether the first send landed) while keeping
+  `ScratchSyncController` `"synced"` on a first-send `403` from `POST …/save-and-publish`
+  so publish-only revocation shows a targeted failure alert while retaining private edits
+  (full edit-access loss still enters `1A4` via `syncAccess`); derived the `WriteHold`
+  label directly from `mode` in `useControllerSave` so unconfirmed `save-and-publish` on
+  an unpublished roadmap holds `"published"`; and when `save-and-publish` recovers an
+  earlier uncertain `save-draft` (`already-saved`), explicitly warned that nothing was
+  published yet (`notPublished: true`) and pinned `Publish now…` to the freshly read
+  shared draft so the lead can confirm publication safely.
 - **Retired temporary `usePublishedState` API-mode `publishWithChanges` bridge** (agent,
   structural cleanup): now that `usePublish` owns both `"save-draft"` and atomic
   `"save-and-publish"` via `useControllerSave`, removed the superseded API-mode
-  `publishWithChanges` branch from `usePublishedState` and `beforeReadBack` from
-  `useControllerSave`, keeping Google Sheets Publish/Unpublish and API-mode Unpublish
-  (including active-save `pending` coordination) intact.
+  `publishWithChanges` branch from `usePublishedState` and unused `beforeReadBack`,
+  `writeLabel`, `removeStoreOnNotFound` and `public` plumbing from `useControllerSave`,
+  keeping Google Sheets Publish/Unpublish and API-mode Unpublish (including active-save
+  `pending` coordination) intact.
 - **Non-text contrast pair for primary split-button seam** (agent, ADR-010): added
   `>= 3:1` assertions for `--header-border` on `primary` and `primary-hover` in both
   light and dark themes to `apps/editor/src/styles/contrast.test.ts` (zero new tokens).
@@ -210,9 +216,10 @@ text-status-info-fg`, with a right-hand `action` slot reserved for `STY-188` Pas
 - **Atomic `usePublish` & `PublishNotice`** (`use-publish.ts`, `use-controller-save.ts`,
   `pending-changes-store.ts`, `publish-outcome-notice.tsx`): `usePublish` accepts
   `(today?, note?, mode = "save-draft")`; `PublishNotice` adds `savedAndPublished?: true`
-  on `"published"` (`2B4`, 8 s dwell, zero `Publish now…`) and `"failed"`, plus
-  `kind: "snapshot-unreadable"`. `roadmapFootTone` maps `"snapshot-unreadable"` to
-  `"destructive"`.
+  on `"published"` (`2B4`, 8 s dwell, zero `Publish now…`) and `"failed"`,
+  `notPublished?: true` on `"published"` (persistent warning alert with `Publish now…` when
+  `save-and-publish` recovers an earlier `save-draft`), and `kind: "snapshot-unreadable"`.
+  `roadmapFootTone` maps `"snapshot-unreadable"` to `"destructive"`.
 - **i18n keys** (`apps/editor/src/i18n/locales/{en,cy}.ts`): `roadmaps.draftSave.splitButton.*`,
   `roadmaps.draftSave.saveAndPublish.*` and `roadmaps.publishSnapshot.saveAndPublishInstead`
   (replacing `saveDraftFirst`; zero user-facing `"scratch"`).
@@ -221,19 +228,22 @@ text-status-info-fg`, with a right-hand `action` slot reserved for `STY-188` Pas
 
 - **S1 — Secondary atomic "Save and publish" shortcut, warning, `canPublish` gating & conflict/replay safety**:
   - Proven test-first (observed red check, then green) in
-    `api-roadmap-scratch-repository.test.ts` (`409 roadmap.snapshot_unreadable`),
-    `scratch-sync-policy.test.ts` (`blockedSaveOutcome` `!canPublish` guard, `roadmapFootTone`),
-    `scratch-sync-controller.test.ts` (`!canPublish` zero-HTTP block, `snapshot-unreadable`,
-    publish-only `403` preserving synced scratch), `use-controller-save.test.tsx` (`WriteHold`
-    `"published"` on unpublished `unconfirmed`, `snapshot-unreadable`, publish-only vs full
-    `403`), and `use-publish.test.tsx` (atomic `POST …/save-and-publish`, immediate `3A1`
-    cache patch, `2B4` notice, `!canPublish` fail-closed, `WriteHold` `"published"`).
+    `api-roadmap-scratch-repository.test.ts` (`409 roadmap.snapshot_unreadable`, replayed
+    `403` returning `unconfirmed`), `scratch-sync-policy.test.ts` (`blockedSaveOutcome`
+    `!canPublish` guard, `roadmapFootTone`), `scratch-sync-controller.test.ts` (`!canPublish`
+    zero-HTTP block, `snapshot-unreadable`, first-send publish-only `403` preserving
+    synced scratch), `use-controller-save.test.tsx` (`WriteHold` `"published"` on
+    unpublished `unconfirmed`, `snapshot-unreadable`, publish-only vs full `403`,
+    `already-saved` returning refreshed `roadmap`), and `use-publish.test.tsx` (atomic
+    `POST …/save-and-publish`, immediate `3A1` cache patch, `2B4` notice, `!canPublish`
+    fail-closed, `WriteHold` `"published"`, and incomplete-publication warning +
+    `Publish now…` when recovering an earlier `502` `save-draft`).
   - Proven in `save-draft-dialog.test.tsx`, `publish-outcome-notice.test.tsx`,
-    `roadmap-detail-page-draft-save.test.tsx`, `roadmap-detail-page-read-only.test.tsx`, and
-    full-stack Playwright `saving-and-publishing-roadmap.spec.ts` (all three entry points
-    `2A1` → `2A2`, `2B1` `▾` → `2A2`, `NotPublishedNotice` `"Save and publish instead…"` →
-    `2A2`; co-lead non-overlapping merge & `409 roadmap.conflict` → `2C3` → `2A1` preserving
-    note & date tick; `Idempotency-Key` lost-answer replay; `!canPublish` zero controls and
+    `roadmap-detail-page-draft-save.test.tsx`, and full-stack Playwright
+    `saving-and-publishing-roadmap.spec.ts` (all three entry points `2A1` → `2A2`, `2B1`
+    `▾` → `2A2`, `NotPublishedNotice` `"Save and publish instead…"` → `2A2`; co-lead
+    non-overlapping merge & `409 roadmap.conflict` → `2C3` → `2A1` preserving note & date
+    tick; `Idempotency-Key` lost-answer replay; `!canPublish` zero controls and
     unpublished primary `Save to shared draft` staying unpublished).
 - **S3 — Reusable `SplitButton`, two-row phone foot bar, Welsh, contrast & Sheets-mode isolation**:
   - Proven in `button-group.test.tsx`, `split-button.test.tsx`, `private-edits-bar.test.tsx`,

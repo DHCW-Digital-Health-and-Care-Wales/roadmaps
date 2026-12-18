@@ -4,8 +4,9 @@ One transaction under the roadmap's lock, in one `'save'` change set: the caller
 at the `scratchVersion` they last wrote, merged three ways with the draft
 (`roadmap_merge.py`), written whole or not at all, and deleted once saved. `STY-154`'s
 route answers each refusal raised here: a scratch not at that version, a merge in
-conflict and a list entry not listed each as its own error, beside the `ApiError`s for a
-roadmap missing, retired or not the caller's to edit and for a reused key or an item id
+conflict and a list entry not listed each as its own error, beside the `ApiError`s for an
+unreadable stored scratch (`409 scratch.unreadable`, via `read_stored_scratch`, STY-183
+D3), a roadmap missing, retired or not the caller's to edit and a reused key or an item id
 held elsewhere (TM-40). A save may also publish the roadmap, in a `'publish'` change set of
 the same batch and transaction (STY-148, ADR-015 Option 26): always, or only if it is
 published under the lock (`PublishMode`).
@@ -455,9 +456,10 @@ class RoadmapSaveService:
         other call answers `409 request.idempotency_conflict`. Otherwise the scratch at that
         version is saved whole, or refused writing nothing and kept: see
         `ScratchVersionConflictError`, `RoadmapSaveConflictError` and
-        `ChoicesNotListedError`, and `409 request.idempotency_conflict` for a new item's id
-        another roadmap holds, in any tenant (TM-40, S2). A save that writes nothing keeps
-        no `'save'` change set (S1).
+        `ChoicesNotListedError`, `409 scratch.unreadable` (via `read_stored_scratch`,
+        STY-183 D3) for an unreadable stored scratch, and `409 request.idempotency_conflict`
+        for a new item's id another roadmap holds, in any tenant (TM-40, S2). A save that
+        writes nothing keeps no `'save'` change set (S1).
 
         When `publish` asks for it, the roadmap's latest snapshot is then published in a
         `'publish'` change set of the same batch and transaction, both kept or neither

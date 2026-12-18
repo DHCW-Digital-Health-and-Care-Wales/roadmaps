@@ -1,17 +1,16 @@
-"""STY-153 S1/S2, STY-220 S2/S3/S6: `PUT` and `DELETE …/roadmaps/{roadmapId}/scratch`.
+"""STY-153 S1/S2, STY-220 S2/S3/S6, STY-221 S1/S4/S6: `GET`, `PUT` and `DELETE …/scratch`.
 
 Through the real app over real PostgreSQL 18 as `roadmaps_app`, with the caller's
 principal injected. Which roles reach each route, its same-origin and person guards and
 the cross-tenant sweep are `test_authorisation.py`'s; every caller against every missing,
 retired and other tenant's roadmap is `test_edit_rights.py`'s, and the refusals here prove
-each route asks it and writes nothing. What the PUT wire model refuses is
-`tests/test_scratch_payload.py`'s; one refusal here proves the route answers it. What the
-table and its owner-only row-level security hold is `test_roadmap_scratches.py`'s.
+each route asks it and writes nothing. What the PUT wire model refuses and the GET mirror
+returns is `tests/test_scratch_payload.py`'s; one refusal here proves the route answers it.
+What the table and its owner-only row-level security hold is `test_roadmap_scratches.py`'s.
 """
 
 import dataclasses
 import json
-import re
 import uuid
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -47,6 +46,7 @@ from roadmaps_api.settings import MAX_BODY_BYTES
 from tests import harness, seeding
 from tests.support import (
     RESPONSE_HEADERS,
+    ROW_LOCK,
     SAME_ORIGIN_HEADERS,
     Lines,
     before_first,
@@ -71,7 +71,6 @@ SCRATCH_UNREADABLE: Final = {
     "code": "scratch.unreadable",
     "params": {},
 }
-ROW_LOCK: Final = re.compile(r"\bFOR (?:NO KEY UPDATE|UPDATE|KEY SHARE|SHARE)\b")
 FORBIDDEN_CODE: Final = "authz.forbidden"
 SUBMITTED: Final = "SUBMITTED-VALUE"
 WARNED_AT: Final = datetime(2026, 12, 6, 9, 0, tzinfo=UTC)
@@ -483,6 +482,7 @@ def test_cross_tenant_roadmap_id_answers_404_and_never_touches_foreign_scratch(
     ids=["a lead not assigned", "a retired roadmap"],
 )
 def test_a_refused_caller_or_roadmap_writes_and_deletes_nothing(  # noqa: PLR0913, PLR0917
+    get: Get,
     put: Put,
     discard: Discard,
     env: ScratchApiFixture,
@@ -492,13 +492,15 @@ def test_a_refused_caller_or_roadmap_writes_and_deletes_nothing(  # noqa: PLR091
     status: int,
     code: str,
 ) -> None:
-    """S2/S3 refusals: every caller against every roadmap is `test_edit_rights.py`'s."""
+    """S1/S2/S3 refusals: every caller against every roadmap is `test_edit_rights.py`'s."""
     roadmap_id = env.named(roadmap)
     lead_version = put(env.active, person_id=env.lead).json()["version"]
 
+    get_response = get(roadmap_id, person_id=env.named(caller))
     put_response = put(roadmap_id, person_id=env.named(caller))
     delete_response = discard(roadmap_id, person_id=env.named(caller))
 
+    assert (get_response.status_code, get_response.json()["code"]) == (status, code)
     assert (put_response.status_code, put_response.json()["code"]) == (status, code)
     assert (delete_response.status_code, delete_response.json()["code"]) == (status, code)
     [kept] = _scratches(worker_database)
@@ -827,40 +829,6 @@ def test_get_scratch_answers_409_unreadable_logs_safe_ids_and_delete_recovers(  
     assert discard(env.active, person_id=env.lead).status_code == 200
     recovered = get(env.active, person_id=env.lead)
     assert (recovered.status_code, recovered.json()) == (200, {"scratch": None})
-
-
-@pytest.mark.parametrize(
-    ("caller", "roadmap", "status", "code"),
-    [
-        # 404 before 403: unassigned lead on unknown/retired still sees 404.
-        ("unassigned_lead", "unknown", 404, NOT_FOUND["code"]),
-        ("unassigned_lead", "retired", 404, NOT_FOUND["code"]),
-        ("lead", "retired", 404, NOT_FOUND["code"]),
-        ("admin", "retired", 404, NOT_FOUND["code"]),
-        ("unassigned_lead", "active", 403, FORBIDDEN_CODE),
-    ],
-    ids=[
-        "unknown roadmap for unassigned lead",
-        "retired roadmap for unassigned lead",
-        "retired roadmap for assigned lead",
-        "retired roadmap for admin",
-        "active roadmap for unassigned lead",
-    ],
-)
-def test_get_scratch_refuses_unknown_or_retired_404_before_uneditable_403(  # noqa: PLR0913, PLR0917
-    get: Get,
-    env: ScratchApiFixture,
-    caller: str,
-    roadmap: str,
-    status: int,
-    code: str,
-) -> None:
-    """STY-221 S1: unknown/retired roadmaps answer 404 before uneditable roadmaps answer 403."""
-    roadmap_id = uuid.uuid7() if roadmap == "unknown" else env.named(roadmap)
-
-    response = get(roadmap_id, person_id=env.named(caller))
-
-    assert (response.status_code, response.json()["code"]) == (status, code)
 
 
 def test_get_scratch_reads_in_one_read_only_snapshot_with_no_row_locks(

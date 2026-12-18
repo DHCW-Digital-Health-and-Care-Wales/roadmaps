@@ -32,10 +32,8 @@ from roadmaps_api.services.edit_rights import (
 )
 from tests import harness, seeding
 from tests.seeding import SEED_TIME, UNKNOWN_ROADMAP
-from tests.support import statements_run
+from tests.support import ROW_LOCK, statements_run
 
-# A row lock a statement takes, of any strength.
-ROW_LOCK: Final = re.compile(r"\bFOR (?:NO KEY UPDATE|UPDATE|KEY SHARE|SHARE)\b")
 # The statements that first hold a roadmap: `lock_editable`'s queue and the open.
 ROADMAP_QUEUE: Final = "pg_advisory_xact_lock"
 ROADMAP_OPEN: Final = "open_roadmap_change_set"

@@ -1,4 +1,4 @@
-"""STY-154 S1, STY-148 S1: `POST …/save` and `…/save-and-publish`, and each refusal's wire.
+"""STY-154, STY-148, STY-221: `POST …/save` and `…/save-and-publish`, and each refusal's wire.
 
 Through the real app over real PostgreSQL 18 as `roadmaps_app`, with the caller's
 principal injected, each scratch written by `PUT …/scratch`. What the save decides for
@@ -22,11 +22,9 @@ from sqlalchemy import func, select
 
 from roadmaps_api.app import create_app
 from roadmaps_api.authz import PERSON_ASSERTION_HEADER, get_current_principal
-from roadmaps_api.models import ChangeSet, Publication, RoadmapScratch, Tag
+from roadmaps_api.models import ChangeSet, Publication, RoadmapScratch
 from tests import harness
 from tests.roadmap_saves import (
-    DETAILS,
-    DETAILS_CY,
     LAST_UPDATED,
     SaveFixture,
     co_lead_edits,
@@ -529,133 +527,3 @@ def test_both_save_routes_answer_409_scratch_unreadable_and_log_safe_ids(  # noq
         event_line["reason"],
     ) == (str(env.alpha), str(env.people["lead"]), str(env.roadmap), reason)
     assert "PLANTED-UNREADABLE" not in str(logged)
-
-
-@pytest.mark.parametrize("route", ["save", "save-and-publish"])
-def test_both_save_routes_suppress_dormant_edits_and_pending_tags_beneath_a_removal(
-    api: Api, env: SaveFixture, worker_database: str, route: str
-) -> None:
-    """STY-221 S4/D2: both Save routes apply removals and ignore dormant edits/pending tags."""
-    pending_tag = uuid.uuid7()
-    with harness.admin_session(worker_database) as session:
-        tags_before = list(session.scalars(select(Tag.id).order_by(Tag.id)))
-        lists_before = list(session.scalars(select(ChangeSet.id).where(ChangeSet.scope == "lists")))
-    version = api.put_scratch(
-        "lead",
-        {
-            "items": [
-                {
-                    "itemId": str(env.item("first")),
-                    "fields": {
-                        "title": edit("First", "Dormant edit"),
-                        "tagIds": edit(ids(env.entry("tag")), ids(env.entry("tag"), pending_tag)),
-                    },
-                }
-            ],
-            "removals": [
-                {
-                    "itemId": str(env.item("first")),
-                    "baseline": {
-                        "placement": "now",
-                        "title": {"en": "First", "cy": "Cyntaf"},
-                        "description": {"en": "Description", "cy": "Disgrifiad"},
-                        "expectedOutcome": {"en": "Outcome", "cy": "Canlyniad"},
-                        "phase": {"en": "Alpha", "cy": "Alffa"},
-                        "details": {"en": DETAILS, "cy": DETAILS_CY},
-                        "tagIds": ids(env.entry("tag")),
-                        "organisationIds": ids(env.entry("organisation")),
-                    },
-                }
-            ],
-            "newTags": [{"id": str(pending_tag), "name": {"en": "Dormant pending tag"}}],
-        },
-    )
-
-    response = api.save("lead", version, route=route)
-
-    assert response.status_code == 200, response.text
-    assert str(env.item("first")) not in api.items("lead")
-    assert _scratch_versions(worker_database, env) == {}
-    assert (_active_snapshot(worker_database, env) is not None) is (route == "save-and-publish")
-    with harness.admin_session(worker_database) as session:
-        assert list(session.scalars(select(Tag.id).order_by(Tag.id))) == tags_before
-        assert list(session.scalars(select(ChangeSet.id).where(ChangeSet.scope == "lists"))) == (
-            lists_before
-        )
-
-
-@pytest.mark.parametrize("route", ["save", "save-and-publish"])
-def test_both_save_routes_refuse_unresolved_pending_tags_with_uuids_only(
-    api: Api, env: SaveFixture, worker_database: str, route: str
-) -> None:
-    """STY-221 S4/D2: pending tags on active/new items refuse `choice_not_listed` (UUIDs only)."""
-    pending_active = uuid.uuid7()
-    pending_new = uuid.uuid7()
-    pending_removed = uuid.uuid7()
-    new_item = uuid.uuid7()
-    version = api.put_scratch(
-        "lead",
-        {
-            "items": [
-                {
-                    "itemId": str(env.item("first")),
-                    "fields": {
-                        "tagIds": edit(ids(env.entry("tag")), ids(env.entry("tag"), pending_active))
-                    },
-                },
-                {
-                    "itemId": str(env.item("second")),
-                    "fields": {"tagIds": edit([], ids(pending_removed))},
-                },
-            ],
-            "newItems": [
-                {
-                    "id": str(new_item),
-                    "title": "New",
-                    "placement": "later",
-                    "tagIds": ids(pending_new),
-                }
-            ],
-            "removals": [
-                {
-                    "itemId": str(env.item("second")),
-                    "baseline": {"placement": "now", "title": {"en": "Second", "cy": None}},
-                }
-            ],
-            "newTags": [
-                {"id": str(pending_active), "name": {"en": "SECRET-PENDING-ACTIVE"}},
-                {"id": str(pending_new), "name": {"en": "SECRET-PENDING-NEW"}},
-                {"id": str(pending_removed), "name": {"en": "SECRET-PENDING-REMOVED"}},
-            ],
-        },
-    )
-    change_sets = _change_sets(worker_database)
-
-    response = api.save("lead", version, route=route)
-
-    assert (response.status_code, response.json()) == (
-        409,
-        {
-            "detail": "A chosen family, category, tag or organisation is no longer listed.",
-            "code": "roadmap.choice_not_listed",
-            "params": {
-                "fields": [],
-                "items": [
-                    {
-                        "itemId": str(env.item("first")),
-                        "tagIds": ids(pending_active),
-                        "organisationIds": [],
-                    },
-                    {
-                        "itemId": str(new_item),
-                        "tagIds": ids(pending_new),
-                        "organisationIds": [],
-                    },
-                ],
-            },
-        },
-    )
-    assert "SECRET-PENDING" not in response.text
-    assert _change_sets(worker_database) == change_sets
-    assert _active_snapshot(worker_database, env) is None
-    assert _scratch_versions(worker_database, env) == {"lead": version}

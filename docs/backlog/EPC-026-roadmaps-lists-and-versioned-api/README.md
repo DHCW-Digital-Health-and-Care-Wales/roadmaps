@@ -6,7 +6,7 @@
   `STY-183`–`STY-185` and `STY-222`–`STY-224` Proposed; `STY-190`, `STY-193` and `STY-194` Placeholder; `CHO-101`
   and `CHO-111` Proposed; `CHO-074` Placeholder.
 - **Progress**: 26 of 35 terminal. `CHO-101`, `STY-183` and `STY-222` are selectable.
-  Continue drafting with `STY-183`; prefer `STY-183` before `STY-222`.
+  Continue drafting with `STY-183` (before `STY-222`).
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary

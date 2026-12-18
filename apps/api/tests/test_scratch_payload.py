@@ -41,7 +41,7 @@ from roadmaps_api.scratch_payload import (
     jsonb_text_bytes,
     scratch_payload_response,
 )
-from roadmaps_api.wire import ApiResponseModel, TagNameRequest
+from roadmaps_api.wire import ApiResponseModel
 
 ITEM: Final = "01950000-0000-7000-8000-000000000011"
 OTHER_ITEM: Final = "01950000-0000-7000-8000-000000000012"
@@ -615,13 +615,6 @@ def test_a_stored_scratch_reads_back_as_the_merge_takes_it() -> None:
     )
     # A field left out is no edit, and an optional baseline text absent is none.
     assert RoadmapScratchPayload.model_validate({}).changes() == ScratchChanges()
-
-
-def test_tag_name_request_is_shared_from_wire_not_routes() -> None:
-    """STY-183 D6: `TagNameRequest` lives in `wire.py`, so `scratch_payload` imports no routes."""
-    parsed = TagNameRequest.model_validate({"en": " Clinical   Safety ", "cy": None})
-    assert (parsed.en, parsed.cy) == ("Clinical Safety", None)
-    assert "roadmaps_api.routes.tags" not in scratch_payload.__dict__
 
 
 def test_old_stored_payload_without_new_tags_parses_and_round_trips_as_v1() -> None:

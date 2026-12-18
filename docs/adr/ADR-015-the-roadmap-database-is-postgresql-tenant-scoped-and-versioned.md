@@ -35,18 +35,18 @@ _Synced through: STY-221 amendments; sections below are authoritative on conflic
   order `tenant_scopes('access')`, `roadmap`, `memberships`, `roadmap_assignments`,
   lists, `roadmap_scratches` (bounded by timeouts, rate ceiling, `disable-person`).
 - **Scratch**: Owner-only JSONB scratch per person/roadmap (no change set, schema v1);
-  `'save'` reads it (`'create'` precedes it). `GET /scratch` runs in one `REPEATABLE READ
-READ ONLY` snapshot (no row lock), returning `null` or typed payload (including optional
-  private `newTags` and dormant edits beneath removals) plus referenced active/retired
-  tenant `tags` (explicit `tenant_id` filter + RLS, excluding `newTags` IDs). `PUT
-/scratch` requires `expectedVersion` (`null` create-only, UUID update-only; mismatch
-  `409`) and rotates `uuidv7()` `version`; `DELETE /scratch` (optional `?expectedVersion`)
-  discards the caller's scratch under `FOR SHARE` edit-right holds; saves check
-  `scratchVersion` and three-way merge carried bases. One shared reader refuses unreadable
-  stored scratches with `409 scratch.unreadable` (`roadmap_scratch.unreadable` log, parsed
-  UUIDs only). `roadmaps_scratch_definer` deletes uneditable scratches
-  (revocation/demotion/unassignment; later retirement/expiry) in open `'access'` change
-  sets under tenant `SELECT`/`DELETE` RLS (no `payload`).
+  `'save'` reads it (`'create'` precedes it). `GET /scratch` runs in one
+  `REPEATABLE READ READ ONLY` snapshot (no row lock), returning `null` or typed payload
+  (including optional private `newTags` and dormant edits beneath removals) plus
+  referenced active/retired tenant `tags` (explicit `tenant_id` filter + RLS, excluding
+  `newTags` IDs). `PUT /scratch` requires `expectedVersion` (`null` create-only, UUID
+  update-only; mismatch `409`) and rotates `uuidv7()` `version`; `DELETE /scratch`
+  (optional `?expectedVersion`) discards the caller's scratch under `FOR SHARE` edit-right
+  holds; saves check `scratchVersion` and three-way merge carried bases. One shared reader
+  refuses unreadable stored scratches with `409 scratch.unreadable`
+  (`roadmap_scratch.unreadable` log, parsed UUIDs only). `roadmaps_scratch_definer`
+  deletes uneditable scratches (revocation/demotion/unassignment; later retirement/expiry)
+  in open `'access'` change sets under tenant `SELECT`/`DELETE` RLS (no `payload`).
 - **History**: Draft/list/access writes open one attributed, idempotent change set
   raising scope revision (triggers guard scope/sign-off; invitation purge exempt).
   Invitation replays omit raw tokens; `POST /roadmaps` replays return current rows

@@ -8,6 +8,7 @@ route of their own, and the body limit a route that reads no body. The server te
 import contextlib
 import json
 import logging
+import re
 import socket
 import threading
 import time
@@ -158,6 +159,8 @@ def free_port() -> int:
 
 
 DEFAULT_TEST_SESSION_ID: Final = UUID("01950000-0000-7000-8000-000000000099")
+# A row lock a statement takes, of any strength.
+ROW_LOCK: Final = re.compile(r"\bFOR (?:NO KEY UPDATE|UPDATE|KEY SHARE|SHARE)\b")
 
 
 @contextmanager

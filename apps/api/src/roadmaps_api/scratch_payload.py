@@ -71,13 +71,17 @@ from roadmaps_api.wire import (
     LocalisedTextValue,
     ProductLeadValue,
     TagNameRequest,
+    localised,
+    localised_text,
+    optional_localised,
 )
 
 # The payload's shape as `roadmap_scratches.schema_version` names it.
 SCRATCH_SCHEMA_VERSION: Final = 1
 # How many entries a list holds at most: the items a scratch names in each of `items`,
 # `newItems`, `removals` and one placement's order, far past the tens a roadmap shows; the
-# tags or organisations of one item; and every placement once.
+# tags or organisations of one item, and a scratch's pending `newTags`; and every
+# placement once.
 SCRATCH_MAX_ITEMS: Final = 500
 SCRATCH_MAX_LINKS: Final = 100
 SCRATCH_MAX_ORDERS: Final = len(ROADMAP_ITEM_PLACEMENTS)
@@ -770,10 +774,6 @@ def _id_set_change_response(
     )
 
 
-def _baseline_text_response(text: _BaselineText | None) -> LocalisedTextResponse | None:
-    return None if text is None else LocalisedTextResponse(en=text.en, cy=text.cy)
-
-
 def _roadmap_changes_response(
     fields: ScratchRoadmapFieldChanges,
 ) -> ScratchRoadmapFieldChangesResponse:
@@ -819,11 +819,11 @@ def _new_item_response(item: ScratchNewItem) -> ScratchNewItemResponse:
 def _baseline_response(baseline: ScratchItemBaseline) -> ScratchItemBaselineResponse:
     return ScratchItemBaselineResponse(
         placement=baseline.placement,
-        title=LocalisedTextResponse(en=baseline.title.en, cy=baseline.title.cy),
-        description=_baseline_text_response(baseline.description),
-        expected_outcome=_baseline_text_response(baseline.expected_outcome),
-        phase=_baseline_text_response(baseline.phase),
-        details=_baseline_text_response(baseline.details),
+        title=localised(LocalisedText(en=baseline.title.en, cy=baseline.title.cy)),
+        description=optional_localised(_text(baseline.description)),
+        expected_outcome=optional_localised(_text(baseline.expected_outcome)),
+        phase=optional_localised(_text(baseline.phase)),
+        details=optional_localised(_text(baseline.details)),
         tag_ids=list(baseline.tag_ids),
         organisation_ids=list(baseline.organisation_ids),
     )
@@ -853,9 +853,7 @@ def scratch_payload_response(payload: RoadmapScratchPayload) -> RoadmapScratchPa
             for removal in payload.removals
         ],
         new_tags=[
-            ScratchNewTagResponse(
-                id=tag.id, name=LocalisedTextResponse(en=tag.name.en, cy=tag.name.cy)
-            )
+            ScratchNewTagResponse(id=tag.id, name=localised(localised_text(tag.name)))
             for tag in payload.new_tags
         ],
     )

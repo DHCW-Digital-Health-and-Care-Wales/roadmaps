@@ -36,6 +36,7 @@ from roadmaps_api.models import (
     ItemOrganisation,
     ItemTag,
     Organisation,
+    Publication,
     Roadmap,
     RoadmapItem,
     RoadmapScratch,
@@ -53,6 +54,7 @@ from roadmaps_api.scratch_payload import (
 )
 from roadmaps_api.services.lists import RoadmapTag
 from roadmaps_api.services.roadmap_save import (
+    PublishMode,
     RoadmapSaveConflictError,
     RoadmapSaveService,
     SaveConflicts,
@@ -80,6 +82,7 @@ from tests.roadmap_saves import (
     as_caller,
     co_lead_edits,
     edit,
+    first_removal,
     ids,
     lead_edits,
     put_scratch,
@@ -110,12 +113,15 @@ def _save(
     roadmap_id: uuid.UUID,
     version: uuid.UUID,
     key: uuid.UUID | None = None,
+    *,
+    publish: PublishMode = PublishMode.NONE,
 ) -> RoadmapSummary:
     return RoadmapSaveService().save_roadmap(
         caller,
         idempotency_key=key or uuid.uuid4(),
         roadmap_id=roadmap_id,
         scratch_version=version,
+        publish=publish,
     )
 
 
@@ -859,8 +865,16 @@ def test_a_scratch_the_save_cannot_read_answers_scratch_unreadable_and_logs_safe
     assert "x" * 100 not in raw
 
 
+@pytest.mark.parametrize(
+    "publish",
+    [PublishMode.NONE, PublishMode.ALWAYS],
+    ids=["save", "save_and_publish"],
+)
 def test_save_ignores_dormant_edits_and_pending_tags_beneath_a_removal_and_writes_no_tags(
-    sessions: sessionmaker[Session], save_env: SaveFixture, worker_database: str
+    sessions: sessionmaker[Session],
+    save_env: SaveFixture,
+    worker_database: str,
+    publish: PublishMode,
 ) -> None:
     """STY-221 S4 / STY-183 D6: removed items suppress dormant edits and pending tags."""
     env = save_env
@@ -888,21 +902,7 @@ def test_save_ignores_dormant_edits_and_pending_tags_beneath_a_removal_and_write
                     },
                 }
             ],
-            "removals": [
-                {
-                    "itemId": str(env.item("first")),
-                    "baseline": {
-                        "placement": "now",
-                        "title": {"en": "First", "cy": "Cyntaf"},
-                        "description": {"en": "Description", "cy": "Disgrifiad"},
-                        "expectedOutcome": {"en": "Outcome", "cy": "Canlyniad"},
-                        "phase": {"en": "Alpha", "cy": "Alffa"},
-                        "details": {"en": DETAILS, "cy": DETAILS_CY},
-                        "tagIds": ids(env.entry("tag")),
-                        "organisationIds": ids(env.entry("organisation")),
-                    },
-                }
-            ],
+            "removals": [first_removal(env)],
             "newTags": [
                 {"id": str(pending_removed), "name": {"en": "Only on removed item"}},
                 {"id": str(pending_unused), "name": {"en": "Unused pending tag"}},
@@ -910,20 +910,36 @@ def test_save_ignores_dormant_edits_and_pending_tags_beneath_a_removal_and_write
         },
     )
 
-    _save(lead, env.roadmap, version)
+    saved = _save(lead, env.roadmap, version, publish=publish)
 
     assert env.item("first") not in _entries(sessions, env)
     assert _scratch_version(worker_database, env, "lead") is None
+    assert saved.published is (publish is PublishMode.ALWAYS)
     with harness.admin_session(worker_database) as session:
         assert list(session.scalars(select(Tag.id).order_by(Tag.id))) == tags_before
         assert (
             list(session.scalars(select(ChangeSet.id).where(ChangeSet.scope == "lists")))
             == lists_cs_before
         )
+        active_pub = session.scalars(
+            select(Publication.id).where(
+                Publication.roadmap_id == env.roadmap,
+                Publication.ended_at.is_(None),
+            )
+        ).one_or_none()
+        assert (active_pub is not None) is (publish is PublishMode.ALWAYS)
 
 
+@pytest.mark.parametrize(
+    "publish",
+    [PublishMode.NONE, PublishMode.ALWAYS],
+    ids=["save", "save_and_publish"],
+)
 def test_save_refuses_unresolved_pending_tags_only_on_non_removed_items_and_new_items(
-    sessions: sessionmaker[Session], save_env: SaveFixture, worker_database: str
+    sessions: sessionmaker[Session],
+    save_env: SaveFixture,
+    worker_database: str,
+    publish: PublishMode,
 ) -> None:
     """STY-221 S4 / STY-183 D6: pending tags on active/new items refuse `choice_not_listed`."""
     env = save_env
@@ -976,7 +992,7 @@ def test_save_refuses_unresolved_pending_tags_only_on_non_removed_items_and_new_
     before = _written(worker_database, env.roadmap)
 
     with pytest.raises(ChoicesNotListedError) as refused:
-        _save(lead, env.roadmap, version)
+        _save(lead, env.roadmap, version, publish=publish)
 
     assert refused.value.unlisted == UnlistedChoices(
         fields=(),
@@ -987,6 +1003,16 @@ def test_save_refuses_unresolved_pending_tags_only_on_non_removed_items_and_new_
     )
     assert _written(worker_database, env.roadmap) == before
     assert _scratch_version(worker_database, env, "lead") == version
+    with harness.admin_session(worker_database) as session:
+        assert (
+            session.scalars(
+                select(Publication.id).where(
+                    Publication.roadmap_id == env.roadmap,
+                    Publication.ended_at.is_(None),
+                )
+            ).one_or_none()
+            is None
+        )
 
 
 # S2: list entries a save newly chooses, and those it keeps.

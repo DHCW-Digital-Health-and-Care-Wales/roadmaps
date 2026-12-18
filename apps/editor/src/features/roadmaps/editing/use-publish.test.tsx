@@ -1096,7 +1096,7 @@ describe("usePublish via ScratchSyncController in API mode (STY-186 D9, D18)", (
     expect(onSaved).toHaveBeenCalledOnce()
     expect(result.current.store.getSnapshot().notices.get(roadmap.id)).toEqual({
       action: "draft",
-      kind: "not-published",
+      kind: "saved-not-published",
       pinnedPublish: {
         snapshotId: SNAP_SAVED,
         expectedPublishedSnapshotId: SNAP_PUBLISHED,

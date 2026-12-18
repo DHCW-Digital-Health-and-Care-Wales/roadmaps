@@ -276,7 +276,7 @@ export function roadmapFootTone({
   if (
     outcomeKind === "refused" ||
     outcomeKind === "not-listed" ||
-    outcomeKind === "not-published"
+    outcomeKind === "saved-not-published"
   ) {
     return "warning"
   }

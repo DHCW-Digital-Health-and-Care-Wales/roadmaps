@@ -151,17 +151,19 @@ export function PublishOutcomeNotice({
           ],
         } as const
       }
-      case "not-published":
+      case "saved-not-published":
         return {
           variant: "warning",
           Icon: TriangleAlertIcon,
           title: t(
-            "roadmaps.draftSave.saveAndPublish.notice.notPublishedTitle",
+            "roadmaps.draftSave.saveAndPublish.notice.savedNotPublishedTitle",
           ),
           lines: [
             textLine(
-              "not-published",
-              t("roadmaps.draftSave.saveAndPublish.notice.notPublishedBody"),
+              "saved-not-published",
+              t(
+                "roadmaps.draftSave.saveAndPublish.notice.savedNotPublishedBody",
+              ),
             ),
           ],
         } as const

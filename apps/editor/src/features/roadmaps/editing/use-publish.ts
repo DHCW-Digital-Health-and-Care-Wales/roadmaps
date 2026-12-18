@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query"
 
-import type { Roadmap } from "@/domain/roadmap/roadmap"
+import type { Roadmap, RoadmapDraftStatus } from "@/domain/roadmap/roadmap"
 import { markedUpdated } from "@/domain/roadmap/roadmap-changes"
 import type { SaveScratchMode } from "@/domain/roadmap/roadmap-scratch-repository"
 import { toAppError } from "@/lib/errors"
@@ -22,6 +22,22 @@ import { cachedChoiceLists, unlistedNames } from "./unlisted-names"
 import { CURRENT_TEXT, useControllerSave } from "./use-controller-save"
 import { useScratchSyncController } from "./use-scratch-sync"
 
+/** Returns the pinned target when `status` holds an unpublished latest snapshot. */
+function unpublishedDraftPin(
+  status: RoadmapDraftStatus | undefined,
+): PinnedDraftPublish | undefined {
+  if (
+    status === undefined ||
+    status.publication?.snapshotId === status.latestSnapshotId
+  ) {
+    return undefined
+  }
+  return {
+    snapshotId: status.latestSnapshotId,
+    expectedPublishedSnapshotId: status.publication?.snapshotId ?? null,
+  }
+}
+
 /**
  * Builds the `2C2` post-save notice for an API-mode Save to shared draft (STY-187 D8, D9):
  * pins `{ snapshotId, expectedPublishedSnapshotId }` from the `POST …/save` response only
@@ -32,15 +48,9 @@ function draftSavedNotice(
   savedRoadmap?: Roadmap,
   replayed?: boolean,
 ): PublishNotice {
-  const status = savedRoadmap?.draftStatus
-  const pinnedPublish: PinnedDraftPublish | undefined =
-    replayed === false &&
-    status !== undefined &&
-    status.publication?.snapshotId !== status.latestSnapshotId
-      ? {
-          snapshotId: status.latestSnapshotId,
-          expectedPublishedSnapshotId: status.publication?.snapshotId ?? null,
-        }
+  const pinnedPublish =
+    replayed === false
+      ? unpublishedDraftPin(savedRoadmap?.draftStatus)
       : undefined
   return {
     action: "draft",
@@ -68,43 +78,24 @@ function savedNotice(
  * Builds the notice when an uncertain earlier save had already consumed the scratch.
  * If the lead explicitly asked for `Save and publish` while only an earlier `save-draft`
  * landed, never silently publish an unwitnessed snapshot — explicitly warn that nothing
- * was published yet and pin `Publish now…` to the freshly read shared draft so the lead
- * can confirm publication through `PublishSnapshotDialog` (STY-217).
+ * was published yet (`saved-not-published`) and pin `Publish now…` to the freshly read
+ * shared draft so the lead can confirm publication through `PublishSnapshotDialog` (STY-217).
  */
 function alreadySavedNotice(
   requestedMode: SaveScratchMode,
   earlierMode: SaveScratchMode,
   freshRoadmap?: Roadmap,
 ): PublishNotice {
-  const status = freshRoadmap?.draftStatus
-  const matchesPublished =
-    status !== undefined &&
-    status.publication?.snapshotId === status.latestSnapshotId
-  if (earlierMode === "save-and-publish") {
-    if (status === undefined || matchesPublished) {
-      return savedAndPublishedNotice()
-    }
-    return {
-      action: "draft",
-      kind: "not-published",
-      pinnedPublish: {
-        snapshotId: status.latestSnapshotId,
-        expectedPublishedSnapshotId: status.publication?.snapshotId ?? null,
-      },
-    }
-  }
+  if (earlierMode === "save-and-publish") return savedAndPublishedNotice()
   if (requestedMode !== "save-and-publish") return draftSavedNotice()
-  if (matchesPublished) return draftSavedNotice()
-  const pinnedPublish: PinnedDraftPublish | undefined =
-    status !== undefined
-      ? {
-          snapshotId: status.latestSnapshotId,
-          expectedPublishedSnapshotId: status.publication?.snapshotId ?? null,
-        }
-      : undefined
+  const status = freshRoadmap?.draftStatus
+  const pinnedPublish = unpublishedDraftPin(status)
+  if (status !== undefined && pinnedPublish === undefined) {
+    return draftSavedNotice()
+  }
   return {
     action: "draft",
-    kind: "not-published",
+    kind: "saved-not-published",
     ...(pinnedPublish !== undefined ? { pinnedPublish } : {}),
   }
 }

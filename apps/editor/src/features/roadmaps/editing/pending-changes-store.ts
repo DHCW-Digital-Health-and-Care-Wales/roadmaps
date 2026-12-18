@@ -66,16 +66,16 @@ function isDraftSavedNotice(
   notice: PublishNotice | undefined,
 ): notice is
   | (Extract<PublishNotice, { kind: "published" }> & { action: "draft" })
-  | Extract<PublishNotice, { kind: "not-published" }> {
+  | Extract<PublishNotice, { kind: "saved-not-published" }> {
   return (
-    notice?.kind === "not-published" ||
+    notice?.kind === "saved-not-published" ||
     (notice?.kind === "published" &&
       notice.action === "draft" &&
       !notice.savedAndPublished)
   )
 }
 
-/** Returns the pinned publish target of a `2C2` draft confirmation, or `undefined`. */
+/** Returns the pinned publish target of a draft-save notice (`2C2` or `saved-not-published`), or `undefined`. */
 export function pinnedDraftPublish(
   notice: PublishNotice | undefined,
 ): PinnedDraftPublish | undefined {
@@ -99,7 +99,7 @@ export type PublishNotice = { action: PublishAction } & (
    * published yet (`Publish now…` offers guarded confirmation when pinned, STY-217).
    */
   | {
-      kind: "not-published"
+      kind: "saved-not-published"
       readonly pinnedPublish?: PinnedDraftPublish | undefined
     }
   /**

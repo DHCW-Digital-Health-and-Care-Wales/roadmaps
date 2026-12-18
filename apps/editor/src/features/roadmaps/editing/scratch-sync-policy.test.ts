@@ -482,7 +482,7 @@ describe("UI phase predicates (STY-186)", () => {
     ],
     [
       "API-mode incomplete-publication recovery notice uses warning tone",
-      { phase: "synced", draftMode: true, outcomeKind: "not-published" },
+      { phase: "synced", draftMode: true, outcomeKind: "saved-not-published" },
       "warning",
     ],
     [

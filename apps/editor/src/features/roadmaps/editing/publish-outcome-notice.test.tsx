@@ -146,7 +146,7 @@ describe("PublishOutcomeNotice 2C2 dwell behaviour (STY-187 D9)", () => {
       <PublishOutcomeNotice
         ref={{ current: null }}
         notice={{
-          kind: "not-published",
+          kind: "saved-not-published",
           action: "draft",
           pinnedPublish: pinned,
         }}

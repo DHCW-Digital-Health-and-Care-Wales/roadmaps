@@ -328,28 +328,28 @@ export function useRoadmapScratchSync({
     if (needsFreshRead) setNeedsFreshRead(false)
 
     setRefreshing(true)
-    try {
-      await syncWithController(
-        controller,
-        fresh.roadmap,
-        fresh.items,
-        "refresh",
-      )
-    } finally {
+    await syncWithController(
+      controller,
+      fresh.roadmap,
+      fresh.items,
+      "refresh",
+    ).finally(() => {
       setRefreshing(false)
-    }
+    })
   }
 
   const loadLatest = async () => {
     if (controller === null || loadingLatest) return
     setLoadingLatest(true)
-    try {
-      const fresh = await readFreshRoadmap(refetchList, refetchItems)
-      if (fresh === null) return
-      await controller.loadLatest(fresh.roadmap, fresh.items)
-    } finally {
-      setLoadingLatest(false)
-    }
+    await readFreshRoadmap(refetchList, refetchItems)
+      .then((fresh) =>
+        fresh === null
+          ? undefined
+          : controller.loadLatest(fresh.roadmap, fresh.items),
+      )
+      .finally(() => {
+        setLoadingLatest(false)
+      })
   }
 
   const editingHold = deriveEditingHold(

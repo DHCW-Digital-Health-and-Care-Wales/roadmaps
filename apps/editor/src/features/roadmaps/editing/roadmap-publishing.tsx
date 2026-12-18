@@ -234,43 +234,48 @@ export function RoadmapPublishing({
 
     const mode = discardMode
     setDiscardBusy(true)
-    try {
-      const result =
-        mode === "unreadable"
-          ? await controller.discardUnreadable()
-          : await controller.discard()
+    const request =
+      mode === "unreadable"
+        ? controller.discardUnreadable()
+        : controller.discard()
 
-      switch (result.status) {
-        case "discarded":
-          if (mode === "tab-only" || !roadmap.canEdit) {
-            store.clearNotice(roadmap.id)
-            publishedState.dismissNotice()
-            setForbiddenDismissed(true)
-            announce(t("roadmaps.privateEdits.announcements.discardedTabOnly"))
-          } else {
-            announce(t("roadmaps.privateEdits.announcements.discarded"))
-          }
-          discardFocusRef.current = () => heading.current
-          break
-        case "already-saved":
-          announce(t("roadmaps.privateEdits.announcements.alreadySaved"))
-          discardFocusRef.current = () => heading.current
-          break
-        case "version-conflict":
-          discardFocusRef.current = () =>
-            scratchNoticeRef.current ?? footFocusTarget()
-          break
-        default:
-          discardFocusRef.current = () => footFocusTarget()
-          break
-      }
-    } catch {
-      discardFocusRef.current = () =>
-        scratchNoticeRef.current ?? footFocusTarget()
-    } finally {
-      setDiscardBusy(false)
-      setDiscardMode(null)
-    }
+    await request
+      .then((result) => {
+        switch (result.status) {
+          case "discarded":
+            if (mode === "tab-only" || !roadmap.canEdit) {
+              store.clearNotice(roadmap.id)
+              publishedState.dismissNotice()
+              setForbiddenDismissed(true)
+              announce(
+                t("roadmaps.privateEdits.announcements.discardedTabOnly"),
+              )
+            } else {
+              announce(t("roadmaps.privateEdits.announcements.discarded"))
+            }
+            discardFocusRef.current = () => heading.current
+            break
+          case "already-saved":
+            announce(t("roadmaps.privateEdits.announcements.alreadySaved"))
+            discardFocusRef.current = () => heading.current
+            break
+          case "version-conflict":
+            discardFocusRef.current = () =>
+              scratchNoticeRef.current ?? footFocusTarget()
+            break
+          default:
+            discardFocusRef.current = () => footFocusTarget()
+            break
+        }
+      })
+      .catch(() => {
+        discardFocusRef.current = () =>
+          scratchNoticeRef.current ?? footFocusTarget()
+      })
+      .finally(() => {
+        setDiscardBusy(false)
+        setDiscardMode(null)
+      })
   }
 
   const handleLoadLatest = () => {

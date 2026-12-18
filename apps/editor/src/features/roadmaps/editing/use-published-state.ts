@@ -309,31 +309,28 @@ export function usePublishedState(
       setSavingWithController(true)
       const kept = sent !== undefined
       const action = publishAction(roadmap)
-      let result: Awaited<ReturnType<typeof runControllerSave>>
-      try {
-        result = await runControllerSave({
-          controller,
-          mode: "save-and-publish",
-          today,
-          removeStoreOnNotFound: sent !== undefined,
-          beforeReadBack: (scope) => {
-            patchQueryData<readonly Roadmap[]>(
-              queryClient,
-              scope.keys.list(),
-              (roadmaps) =>
-                roadmaps.map((each) =>
-                  each.id === roadmap.id ? { ...each, published: true } : each,
-                ),
-            )
-          },
-          writeLabel: () => "published",
-          onDeferredSettled: () => {
-            setNotice({ kind: "set", published: true, withChanges: kept })
-          },
-        })
-      } finally {
+      const result = await runControllerSave({
+        controller,
+        mode: "save-and-publish",
+        today,
+        removeStoreOnNotFound: sent !== undefined,
+        beforeReadBack: (scope) => {
+          patchQueryData<readonly Roadmap[]>(
+            queryClient,
+            scope.keys.list(),
+            (roadmaps) =>
+              roadmaps.map((each) =>
+                each.id === roadmap.id ? { ...each, published: true } : each,
+              ),
+          )
+        },
+        writeLabel: () => "published",
+        onDeferredSettled: () => {
+          setNotice({ kind: "set", published: true, withChanges: kept })
+        },
+      }).finally(() => {
         setSavingWithController(false)
-      }
+      })
 
       let stored: PublishNotice | null = null
       let shown: PublishedStateOutcomeNotice | null = null

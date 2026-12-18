@@ -41,7 +41,7 @@ const LISTED = {
       id: "5b0f1c2a-1d2e-4f30-8a41-000000000013",
       slug: "national-data-resource",
       title: { en: "National Data Resource", cy: null },
-      published: false,
+      publication: null,
       family: null,
       category: null,
     }),

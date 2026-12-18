@@ -12,6 +12,7 @@ sweep are `test_authorisation.py`'s.
 import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Final
 
 import httpx2
@@ -23,6 +24,7 @@ from sqlalchemy import func, select
 from roadmaps_api.app import create_app
 from roadmaps_api.authz import PERSON_ASSERTION_HEADER, get_current_principal
 from roadmaps_api.models import ChangeSet, Publication, RoadmapScratch
+from roadmaps_api.repositories.publications import latest_roadmap_snapshot_select
 from tests import harness
 from tests.roadmap_saves import (
     LAST_UPDATED,
@@ -160,14 +162,32 @@ def _change_sets(database: str) -> int:
         return session.scalar(select(func.count()).select_from(ChangeSet)) or 0
 
 
-def _active_snapshot(database: str, env: SaveFixture) -> uuid.UUID | None:
-    """The snapshot the roadmap's active publication pins, if it is published."""
+def _active_publication(database: str, env: SaveFixture) -> Publication | None:
+    """The roadmap's active publication row, if it is published."""
     with harness.admin_session(database) as session:
-        return session.scalars(
-            select(Publication.snapshot_id).where(
+        pub = session.scalars(
+            select(Publication).where(
                 Publication.roadmap_id == env.roadmap, Publication.ended_at.is_(None)
             )
         ).one_or_none()
+        if pub is not None:
+            session.expunge(pub)
+        return pub
+
+
+def _active_snapshot(database: str, env: SaveFixture) -> uuid.UUID | None:
+    """The snapshot the roadmap's active publication pins, if it is published."""
+    pub = _active_publication(database, env)
+    return None if pub is None else pub.snapshot_id
+
+
+def _latest_snapshot(database: str, env: SaveFixture) -> tuple[uuid.UUID, int]:
+    """The roadmap's latest saved snapshot id and its change-set revision."""
+    with harness.admin_session(database) as session:
+        snapshot_id, revision = session.execute(
+            latest_roadmap_snapshot_select(env.alpha, env.roadmap)
+        ).one()
+        return snapshot_id, revision
 
 
 @pytest.mark.parametrize("caller", ["admin", "lead"])
@@ -187,8 +207,10 @@ def test_a_save_answers_the_roadmap_saved_and_a_replay_answers_it_again(
     assert saved == api.roadmap(caller)
     assert saved["title"] == {"en": "Saved title", "cy": "Map"}
     assert saved["hasScratch"] is False
-    # `RoadmapResponse` unchanged: no publication state beside the draft (R1 Q6a).
-    assert {"publishedRevision", "hasUnpublishedChanges"}.isdisjoint(saved)
+    latest_id, latest_rev = _latest_snapshot(worker_database, env)
+    assert saved["latestSnapshot"] == {"id": str(latest_id), "revision": latest_rev}
+    assert saved["publication"] is None
+    assert saved["hasUnpublishedChanges"] is False
     assert _scratch_versions(worker_database, env) == {}
     change_sets = _change_sets(worker_database)
 
@@ -213,14 +235,27 @@ def test_save_and_publish_answers_the_roadmap_published_and_a_replay_answers_it_
     assert RESPONSE_HEADERS.items() <= response.headers.items()
     published = response.json()
     assert published == api.roadmap("lead")
-    assert (published["title"]["en"], published["published"], published["hasScratch"]) == (
+    latest_id, latest_rev = _latest_snapshot(worker_database, env)
+    active_pub = _active_publication(worker_database, env)
+    assert active_pub is not None
+    assert (
+        published["title"]["en"],
+        published["latestSnapshot"],
+        published["hasUnpublishedChanges"],
+        published["hasScratch"],
+    ) == (
         "Saved",
-        True,
+        {"id": str(latest_id), "revision": latest_rev},
+        False,
         False,
     )
-    # `RoadmapResponse` unchanged (D3).
-    assert {"publishedRevision", "hasUnpublishedChanges"}.isdisjoint(published)
-    assert _active_snapshot(worker_database, env) is not None
+    assert published["publication"] is not None
+    assert (
+        published["publication"]["snapshotId"],
+        published["publication"]["revision"],
+        datetime.fromisoformat(published["publication"]["publishedAt"]),
+    ) == (str(active_pub.snapshot_id), latest_rev, active_pub.published_at)
+    assert published["revision"] > latest_rev
     change_sets = _change_sets(worker_database)
 
     replayed = api.save("lead", version, key=key, route="save-and-publish")
@@ -249,8 +284,24 @@ def test_a_save_republishes_a_published_roadmap_only_when_asked(
 
     response = api.save("lead", version, republish=republish)
 
-    assert (response.status_code, response.json()["published"]) == (200, True)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["publication"] is not None
+    assert body["hasUnpublishedChanges"] is (not republished)
     assert (_active_snapshot(worker_database, env) != pinned) is republished
+    if republished:
+        assert body["publication"]["snapshotId"] == body["latestSnapshot"]["id"]
+        assert body["publication"]["revision"] == body["latestSnapshot"]["revision"]
+        assert body["revision"] > body["latestSnapshot"]["revision"]
+    else:
+        assert body["publication"]["snapshotId"] == str(pinned)
+        assert body["latestSnapshot"]["id"] != str(pinned)
+        assert body["latestSnapshot"]["revision"] > body["publication"]["revision"]
+        # A converged no-op save on the same draft keeps `hasUnpublishedChanges: True`.
+        noop_version = api.put_scratch("lead", {"roadmap": {"title": edit("Older title", "Saved")}})
+        converged = api.save("lead", noop_version)
+        assert converged.status_code == 200, converged.text
+        assert converged.json() == body
 
 
 def test_save_and_publish_answers_a_save_s_refusals_as_a_save_does(
@@ -547,7 +598,12 @@ def test_save_routes_report_caller_scratch_presence_on_write_converged_and_repla
         "lead", {"roadmap": {"title": edit("Older title", "Roadmap roadmap")}}
     )
     converged = api.save("lead", converged_version, route=route)
-    assert (converged.status_code, converged.json()["hasScratch"]) == (200, False)
+    assert (
+        converged.status_code,
+        converged.json()["hasScratch"],
+        converged.json()["publication"] is not None,
+        converged.json()["hasUnpublishedChanges"],
+    ) == (200, False, route == "save-and-publish", False)
 
     # Writing save deletes lead's scratch -> False; replaying after a new scratch -> True.
     write_version = api.put_scratch(

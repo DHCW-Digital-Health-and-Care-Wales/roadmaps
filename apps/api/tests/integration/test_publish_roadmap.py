@@ -10,6 +10,7 @@ once here; what the database holds a publication to is `test_publications.py`'s.
 import uuid
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Final, Literal
 
 import httpx2
@@ -21,8 +22,18 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from roadmaps_api.app import create_app
 from roadmaps_api.authz import PERSON_ASSERTION_HEADER, ShippedRoleKey, get_current_principal
-from roadmaps_api.models import ChangeSet, ChangeSetSignoff, Publication, Roadmap, RoadmapScratch
-from roadmaps_api.repositories.publications import PublicationsRepository
+from roadmaps_api.models import (
+    ChangeSet,
+    ChangeSetSignoff,
+    Publication,
+    Roadmap,
+    RoadmapScratch,
+    Snapshot,
+)
+from roadmaps_api.repositories.publications import (
+    PublicationsRepository,
+    latest_roadmap_snapshot_select,
+)
 from tests import harness, seeding
 from tests.support import (
     RESPONSE_HEADERS,
@@ -32,7 +43,6 @@ from tests.support import (
     make_settings,
     transaction_mode,
 )
-from tools.seed.factories import latest_roadmap_snapshot_id
 
 ROADMAPS: Final = "/api/v1/tenants/alpha/roadmaps"
 NOT_FOUND: Final = {
@@ -193,9 +203,46 @@ def _revision(worker_database: str, roadmap_id: uuid.UUID) -> int:
 
 def _latest_snapshot(
     worker_database: str, tenant_id: uuid.UUID, roadmap_id: uuid.UUID
-) -> uuid.UUID:
+) -> tuple[uuid.UUID, int]:
     with harness.admin_session(worker_database) as session:
-        return latest_roadmap_snapshot_id(session, tenant_id, roadmap_id)
+        snapshot_id, revision = session.execute(
+            latest_roadmap_snapshot_select(tenant_id, roadmap_id)
+        ).one()
+        return snapshot_id, revision
+
+
+def _snapshot_revision(worker_database: str, snapshot_id: uuid.UUID) -> int:
+    with harness.admin_session(worker_database) as session:
+        return session.scalars(
+            select(ChangeSet.revision)
+            .join(Snapshot, Snapshot.change_set_id == ChangeSet.id)
+            .where(Snapshot.id == snapshot_id)
+        ).one()
+
+
+def _assert_status(
+    response: httpx2.Response,
+    worker_database: str,
+    tenant_id: uuid.UUID,
+    *,
+    published: bool,
+    has_unpublished_changes: bool = False,
+) -> None:
+    body = response.json()
+    roadmap_id = uuid.UUID(body["id"])
+    latest_id, latest_revision = _latest_snapshot(worker_database, tenant_id, roadmap_id)
+    assert body["latestSnapshot"] == {"id": str(latest_id), "revision": latest_revision}
+    assert body["hasUnpublishedChanges"] is has_unpublished_changes
+    if not published:
+        assert body["publication"] is None
+        return
+    active = next(p for p in _publications(worker_database, roadmap_id) if p.ended_at is None)
+    assert body["publication"] is not None
+    assert body["publication"]["snapshotId"] == str(active.snapshot_id)
+    assert body["publication"]["revision"] == _snapshot_revision(
+        worker_database, active.snapshot_id
+    )
+    assert datetime.fromisoformat(body["publication"]["publishedAt"]) == active.published_at
 
 
 def _signed_off(worker_database: str, change_set_id: uuid.UUID) -> bool:
@@ -229,19 +276,22 @@ def _assert_answers(response: httpx2.Response, roadmap_id: uuid.UUID, **fields: 
 def test_an_admin_publishes_a_roadmap_s_latest_snapshot_in_a_publish_change_set(
     post: Post, env: PublishFixture, worker_database: str
 ) -> None:
-    latest = _latest_snapshot(worker_database, env.alpha, env.draft)
+    latest, _ = _latest_snapshot(worker_database, env.alpha, env.draft)
 
     response = post("publish", env.draft)
 
     _assert_answers(
         response,
         env.draft,
-        published=True,
         revision=3,
         canEdit=True,
         canPublish=True,
         hasScratch=False,
     )
+    # `roadmaps.revision` (3) > `latestSnapshot.revision` (2), yet `hasUnpublishedChanges` is False.
+    _assert_status(response, worker_database, env.alpha, published=True)
+    assert response.json()["latestSnapshot"] == {"id": str(latest), "revision": 2}
+    assert response.json()["publication"]["revision"] == 2
     [change_set] = _change_sets(worker_database)
     assert (change_set.scope_id, change_set.kind, change_set.actor_person_id) == (
         env.draft,
@@ -263,11 +313,12 @@ def test_publishing_after_a_newer_save_ends_the_older_publication_before_adding_
     post: Post, env: PublishFixture, worker_database: str
 ) -> None:
     _in_admin_session(worker_database, lambda s: seeding.save(s, env.alpha, env.published, "newer"))
-    latest = _latest_snapshot(worker_database, env.alpha, env.published)
+    latest, _ = _latest_snapshot(worker_database, env.alpha, env.published)
 
     response = post("publish", env.published, person_id=env.lead)
 
-    _assert_answers(response, env.published, published=True, revision=4, canEdit=True)
+    _assert_answers(response, env.published, revision=4, canEdit=True)
+    _assert_status(response, worker_database, env.alpha, published=True)
     [change_set] = _change_sets(worker_database)
     older, newer = _publications(worker_database, env.published)
     assert older.snapshot_id != latest
@@ -291,12 +342,12 @@ def test_an_assigned_lead_unpublishes_a_roadmap_ending_its_publication(
     _assert_answers(
         response,
         env.published,
-        published=False,
         revision=3,
         canEdit=True,
         canPublish=True,
         hasScratch=False,
     )
+    _assert_status(response, worker_database, env.alpha, published=False)
     [change_set] = _change_sets(worker_database)
     assert (change_set.kind, change_set.actor_person_id) == ("unpublish", env.lead)
     assert _signed_off(worker_database, change_set.id)
@@ -330,7 +381,8 @@ def test_a_publication_committed_after_the_request_began_is_ended_and_superseded
         response = post(action, env.draft)
 
     assert len(ran) == 1
-    _assert_answers(response, env.draft, published=action == "publish")
+    _assert_answers(response, env.draft)
+    _assert_status(response, worker_database, env.alpha, published=action == "publish")
     [change_set] = _change_sets(worker_database)
     publications = _publications(worker_database, env.draft)
     if action == "publish":
@@ -360,7 +412,8 @@ def test_a_call_already_made_keeps_no_change_set_and_its_key_is_judged_afresh(
 
     response = post(action, roadmap_id, key=key)
 
-    _assert_answers(response, roadmap_id, published=published, revision=before[0], canEdit=True)
+    _assert_answers(response, roadmap_id, revision=before[0], canEdit=True)
+    _assert_status(response, worker_database, env.alpha, published=published)
     assert _change_sets(worker_database) == []
     after = (_revision(worker_database, roadmap_id), _publications(worker_database, roadmap_id))
     assert [(p.id, p.ended_at) for p in after[1]] == [(p.id, p.ended_at) for p in before[1]]
@@ -373,7 +426,8 @@ def test_a_call_already_made_keeps_no_change_set_and_its_key_is_judged_afresh(
         _in_admin_session(worker_database, lambda s: _publish_now(s, env.alpha, roadmap_id, "s"))
     again = post(action, roadmap_id, key=key)
 
-    _assert_answers(again, roadmap_id, published=published)
+    _assert_answers(again, roadmap_id)
+    _assert_status(again, worker_database, env.alpha, published=published)
     [change_set] = _change_sets(worker_database)
     assert (change_set.kind, change_set.idempotency_key) == (action, str(key))
 
@@ -402,9 +456,18 @@ def test_an_exact_replay_writes_nothing_and_answers_the_roadmap_as_it_is_now(
     _assert_answers(
         replay,
         roadmap_id,
-        published=True,
         revision=first.json()["revision"] + 1,
         canEdit=True,
+    )
+    # After `publish` + newer `save`, the draft runs ahead of the active publication
+    # (`hasUnpublishedChanges: True`); after `unpublish` + newer `publish`, the active
+    # publication pins the latest snapshot (`hasUnpublishedChanges: False`).
+    _assert_status(
+        replay,
+        worker_database,
+        env.alpha,
+        published=True,
+        has_unpublished_changes=action == "publish",
     )
     assert len(_change_sets(worker_database)) == 1
     assert [(p.id, p.ended_at) for p in _publications(worker_database, roadmap_id)] == publications

@@ -1,34 +1,46 @@
-"""STY-140 S3, STY-148: `RoadmapsRepository`'s reads of `published`, and its roadmap lock.
+"""STY-140 S3, STY-148, STY-222: `RoadmapsRepository`'s snapshot/publication reads and lock.
 
-Over real PostgreSQL 18 as `roadmaps_app`: each read says a roadmap is published when it
-has an active publication, in the one statement that reads the roadmaps, and no read or
-insert names the frozen `roadmaps.published` column, whose grant the app has lost for
-`UPDATE` and which reading on a loaded `Roadmap` refuses (D5).
+Over real PostgreSQL 18 as `roadmaps_app`: each read loads the roadmap's latest saved
+snapshot (`latest_snapshot`) and active publication (`publication`, with the pinned
+snapshot's revision) in the one statement that reads the roadmaps, and no read or insert
+names the frozen `roadmaps.published` column, whose grant the app has lost for `UPDATE`
+and which reading on a loaded `Roadmap` refuses (STY-140 D5, STY-184 D2-D3).
 """
 
 import re
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from datetime import timedelta
 
 import pytest
-from sqlalchemy import Engine, create_engine, select
+from sqlalchemy import Engine, create_engine
 from sqlalchemy.exc import InvalidRequestError
 from sqlalchemy.orm import Session, sessionmaker
 
 from roadmaps_api.database import create_sessions, session_info
 from roadmaps_api.localised_text import LocalisedText
-from roadmaps_api.models import Publication
 from roadmaps_api.repositories.change_set import RoadmapChangeSetRepository
-from roadmaps_api.repositories.roadmaps import RoadmapsRepository
+from roadmaps_api.repositories.roadmaps import (
+    LatestSnapshot,
+    ReadRoadmap,
+    RoadmapPublication,
+    RoadmapsRepository,
+)
 from tests import harness, seeding
 from tests.support import poll_until, statements_run
-from tools.seed.factories import end_publication
 
 # The frozen column by its name: a select list, an insert's columns or a RETURNING clause.
-# `publications` and its label are other words.
+# `publications`, `published_at`, `published_snapshot` and `published_revision` are other words.
 PUBLISHED_COLUMN = re.compile(r"\bpublished\b")
 HASH = bytes(32)
+
+
+@dataclass(frozen=True)
+class ExpectedStatus:
+    revision: int
+    latest_snapshot: LatestSnapshot
+    publication: RoadmapPublication | None
 
 
 @dataclass(frozen=True)
@@ -37,9 +49,12 @@ class ReadFixture:
     person: uuid.UUID
     published: uuid.UUID
     unpublished: uuid.UUID
+    draft_ahead: uuid.UUID
+    pinned_earlier: uuid.UUID
     republished: uuid.UUID
     retired: uuid.UUID
     other_tenant: uuid.UUID
+    expected: dict[uuid.UUID, ExpectedStatus]
 
 
 @pytest.fixture
@@ -50,37 +65,107 @@ def read_env(
     with harness.admin_session(worker_database) as session:
         tenant = seeding.tenant(session, "alpha").id
         person = seeding.person(session, "Lead")[0].id
-        published = seeding.roadmap(session, tenant, "published", published=True).id
+
+        # 1. Unpublished: rev 1 snapshot, no publication.
         unpublished = seeding.roadmap(session, tenant, "unpublished").id
-        # Published, then published again: one ended publication and one active.
+        unpublished_s1 = seeding.snapshot_at(session, unpublished, 1)
+
+        # 2. Published pinning latest snapshot: rev 1 snapshot, rev 2 publish (no snapshot).
+        published = seeding.roadmap(session, tenant, "published").id
+        published_s1 = seeding.snapshot_at(session, published, 1)
+        published_at = seeding.publish(session, tenant, published, "publish-latest").published_at
+
+        # 3. Published, then draft saved after publishing: pub pins S1 (rev 1), latest S2 (rev 3).
+        draft_ahead = seeding.roadmap(session, tenant, "draft-ahead").id
+        draft_ahead_s1 = seeding.snapshot_at(session, draft_ahead, 1)
+        draft_ahead_at = seeding.publish(
+            session, tenant, draft_ahead, "publish-draft-ahead"
+        ).published_at
+        seeding.save(session, tenant, draft_ahead, "save-after-publish")
+        draft_ahead_s2 = seeding.snapshot_at(session, draft_ahead, 3)
+
+        # 4. Published pinning an earlier snapshot: S1 (rev 1), save S2 (rev 2), publish pins S1.
+        pinned_earlier = seeding.roadmap(session, tenant, "pinned-earlier").id
+        pinned_earlier_s1 = seeding.snapshot_at(session, pinned_earlier, 1)
+        seeding.save(session, tenant, pinned_earlier, "save-before-pin")
+        pinned_earlier_s2 = seeding.snapshot_at(session, pinned_earlier, 2)
+        pinned_earlier_at = seeding.SEED_TIME + timedelta(hours=1)
+        seeding.publish_snapshot(
+            session,
+            tenant,
+            pinned_earlier,
+            pinned_earlier_s1,
+            "pin-earlier",
+            published_at=pinned_earlier_at,
+        )
+
+        # 5. Republished after a save: one ended publication and one active, must return one row.
         republished = seeding.roadmap(session, tenant, "republished", published=True).id
-        seeding.publish(session, tenant, republished, "publish-again")
-        retired = seeding.roadmap(session, tenant, "retired", published=True)
-        retired_id = retired.id
-        with seeding.roadmap_change_set(
-            session, tenant, retired.id, "retire", kind="retire"
-        ) as retire:
-            retired.retired_at = seeding.SEED_TIME
-            active = session.scalars(
-                select(Publication).where(
-                    Publication.roadmap_id == retired.id, Publication.ended_at.is_(None)
-                )
-            ).one()
-            end_publication(
-                session, active, ended_by_change_set_id=retire, ended_at=seeding.SEED_TIME
-            )
-        # Another tenant's published roadmap.
+        seeding.save(session, tenant, republished, "republished-save")
+        republished_s2 = seeding.snapshot_at(session, republished, 3)
+        republished_at = seeding.publish(session, tenant, republished, "publish-again").published_at
+
+        # 6. Retired after being published: publication ended, latest snapshot is the retire one.
+        retired_id = seeding.roadmap(session, tenant, "retired", published=True).id
+        seeding.retire(session, tenant, retired_id, "retire")
+        retired_s_retire = seeding.snapshot_at(session, retired_id, 3)
+
+        # Another tenant's published roadmap, which must never leak.
         other = seeding.tenant(session, "beta").id
         other_tenant = seeding.roadmap(session, other, "other", published=True).id
         session.commit()
+
+    expected = {
+        unpublished: ExpectedStatus(
+            revision=1,
+            latest_snapshot=LatestSnapshot(id=unpublished_s1, revision=1),
+            publication=None,
+        ),
+        published: ExpectedStatus(
+            revision=2,
+            latest_snapshot=LatestSnapshot(id=published_s1, revision=1),
+            publication=RoadmapPublication(
+                snapshot_id=published_s1, revision=1, published_at=published_at
+            ),
+        ),
+        draft_ahead: ExpectedStatus(
+            revision=3,
+            latest_snapshot=LatestSnapshot(id=draft_ahead_s2, revision=3),
+            publication=RoadmapPublication(
+                snapshot_id=draft_ahead_s1, revision=1, published_at=draft_ahead_at
+            ),
+        ),
+        pinned_earlier: ExpectedStatus(
+            revision=3,
+            latest_snapshot=LatestSnapshot(id=pinned_earlier_s2, revision=2),
+            publication=RoadmapPublication(
+                snapshot_id=pinned_earlier_s1, revision=1, published_at=pinned_earlier_at
+            ),
+        ),
+        republished: ExpectedStatus(
+            revision=4,
+            latest_snapshot=LatestSnapshot(id=republished_s2, revision=3),
+            publication=RoadmapPublication(
+                snapshot_id=republished_s2, revision=3, published_at=republished_at
+            ),
+        ),
+        retired_id: ExpectedStatus(
+            revision=3,
+            latest_snapshot=LatestSnapshot(id=retired_s_retire, revision=3),
+            publication=None,
+        ),
+    }
     return ReadFixture(
         tenant=tenant,
         person=person,
         published=published,
         unpublished=unpublished,
+        draft_ahead=draft_ahead,
+        pinned_earlier=pinned_earlier,
         republished=republished,
         retired=retired_id,
         other_tenant=other_tenant,
+        expected=expected,
     )
 
 
@@ -88,37 +173,58 @@ def _session(sessions: sessionmaker[Session], env: ReadFixture) -> Session:
     return sessions(info=session_info(tenant_id=env.tenant, person_id=env.person))
 
 
-def _reads_of(statements: list[str], table: str) -> list[str]:
-    return [each for each in statements if f"FROM {table}" in each]
+def _status_of(read: ReadRoadmap) -> ExpectedStatus:
+    return ExpectedStatus(
+        revision=read.roadmap.revision,
+        latest_snapshot=read.latest_snapshot,
+        publication=read.publication,
+    )
 
 
-def test_each_read_says_published_from_active_publications_in_one_statement(
+def test_each_read_loads_latest_snapshot_and_active_publication_in_one_statement(
     engine: Engine, sessions: sessionmaker[Session], read_env: ReadFixture
 ) -> None:
     with _session(sessions, read_env) as session, statements_run(engine) as statements:
         roadmaps = RoadmapsRepository(session, read_env.tenant)
-        listed = {row.roadmap.id: row.published for row in roadmaps.list_active()}
-        listed_reads = len(_reads_of(statements, "roadmaps"))
+        listed_rows = roadmaps.list_active()
+        listed_statements = list(statements)
         got = {
-            roadmap_id: roadmaps.get(roadmap_id).published
-            for roadmap_id in (read_env.published, read_env.unpublished, read_env.retired)
+            roadmap_id: _status_of(roadmaps.get(roadmap_id))
+            for roadmap_id in (
+                read_env.published,
+                read_env.unpublished,
+                read_env.draft_ahead,
+                read_env.pinned_earlier,
+                read_env.retired,
+            )
         }
         found = roadmaps.get_or_none(read_env.republished)
+        other_tenant = roadmaps.get_or_none(read_env.other_tenant)
         missing = roadmaps.get_or_none(uuid.uuid7())
 
-    assert listed == {
-        read_env.published: True,
-        read_env.unpublished: False,
-        read_env.republished: True,
+    active_ids = (
+        read_env.unpublished,
+        read_env.published,
+        read_env.draft_ahead,
+        read_env.pinned_earlier,
+        read_env.republished,
+    )
+    assert len(listed_rows) == len(active_ids)
+    assert {row.roadmap.id: _status_of(row) for row in listed_rows} == {
+        roadmap_id: read_env.expected[roadmap_id] for roadmap_id in active_ids
     }
-    assert got == {read_env.published: True, read_env.unpublished: False, read_env.retired: False}
+    assert got == {roadmap_id: read_env.expected[roadmap_id] for roadmap_id in got}
     assert found is not None
-    assert (found.roadmap.id, found.published) == (read_env.republished, True)
+    assert (found.roadmap.id, _status_of(found)) == (
+        read_env.republished,
+        read_env.expected[read_env.republished],
+    )
+    assert other_tenant is None
     assert missing is None
-    # No query per roadmap: each read reads publications inside its one statement.
-    assert listed_reads == 1
-    assert all("FROM roadmaps" in each for each in _reads_of(statements, "publications"))
-    assert len(_reads_of(statements, "publications")) == len(_reads_of(statements, "roadmaps"))
+
+    # No query per roadmap: `list_active` runs one SELECT and never touches `roadmaps.published`.
+    roadmap_reads = [stmt for stmt in listed_statements if "FROM roadmaps" in stmt]
+    assert len(roadmap_reads) == 1
     assert [each for each in statements if PUBLISHED_COLUMN.search(each)] == []
 
 
@@ -167,7 +273,8 @@ def test_creating_names_no_published_column_and_a_loaded_roadmap_refuses_reading
 
         assert [each for each in statements if "INSERT INTO roadmaps" in each] != []
         assert [each for each in statements if PUBLISHED_COLUMN.search(each)] == []
-        assert created.published is False
+        assert created.publication is None
+        assert created.latest_snapshot.revision == 1
         with pytest.raises(InvalidRequestError):
             _ = created.roadmap.published
 

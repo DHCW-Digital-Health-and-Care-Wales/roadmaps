@@ -136,7 +136,7 @@ receive `401`, and `packages/api-types` plus `ApiRoadmapRepository` stay aligned
   then apply `beforeRevision` and `limit + 1` to those revisions. Return the last emitted
   publish revision as `nextBeforeRevision` only if more exist. Filtering before grouping
   would let a republished snapshot recur. Keep the snapshot's own `revision` unchanged.
-- **D11** (owner, 2026-12-16, sizing approval): [STY-222](STY-222-show-roadmap-draft-and-publication-status.md) takes
+- **D11** (owner, 2026-12-16, sizing approval): [STY-222](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-222-show-roadmap-draft-and-publication-status.md) takes
   S1 and D2–D3; [STY-223](STY-223-list-roadmap-snapshots-and-published-versions.md) takes
   S2, S5 and the list and metadata work in D4–D5/D7–D10. S4 applies to
   each changed contract. Earlier scenario numbers still refer to those claims.
@@ -147,19 +147,13 @@ receive `401`, and `packages/api-types` plus `ApiRoadmapRepository` stay aligned
 
 ## Starting point
 
-- Audited at `f46e38c2` (2026-12-13):
-  - `apps/api/src/roadmaps_api/repositories/roadmaps.py` computes `published` in
-    `_select_roadmaps()` via `_HAS_ACTIVE_PUBLICATION`; replacing that with an outer join
-    to active `publications` + pinned snapshot's `change_sets.revision` and a correlated
-    latest-snapshot subquery (filtering `ChangeSet.scope == 'roadmap'` and
-    `ChangeSet.scope_id == Roadmap.id` to walk `uq_change_sets_roadmap_revision`, shared
-    with `PublicationsRepository.latest_snapshot_id`) avoids N+1 queries on `GET /roadmaps`
-    with zero DB migration.
+- Audited at `f46e38c2` (2026-12-13); draft-vs-published status (`D2`–`D3`) delivered by
+  [STY-222](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-222-show-roadmap-draft-and-publication-status.md)
+  (see its _Contract for dependents_ for `ReadRoadmap`, `RoadmapResponse` and the shared
+  `latest_roadmap_snapshot_select` helper):
   - `0011_publications.sql:734-738`: `'publish'` and `'unpublish'` change sets increment
     `roadmaps.revision` without inserting a `snapshots` row, so `roadmaps.revision` is
-    higher than `latestSnapshot.revision` after a publish; draft-vs-published comparison
-    compares `latestSnapshot.id` with `publication.snapshotId`, and both snapshot revisions
-    come from their own snapshot's `change_sets.revision` (D2).
+    higher than `latestSnapshot.revision` after a publish.
   - `apps/api/src/roadmaps_api/services/public_read.py` already defines the v2 snapshot
     Pydantic parser (`ROADMAP_SNAPSHOT_VERSION = 2` at `:38`, `_RoadmapSnapshot` at `:67`),
     live list resolution (`_Lists` at `:170`) and pinned schema-version check (`_parsed`
@@ -172,13 +166,6 @@ receive `401`, and `packages/api-types` plus `ApiRoadmapRepository` stay aligned
     both active and ended members of `app.tenant_id`, so historical snapshot authors'
     `display_name` values remain readable even after a former lead leaves the tenant; use
     `LEFT OUTER JOIN people` so an unseen person row never drops a snapshot (D5).
-  - `apps/editor/src/infrastructure/roadmaps-api/api-roadmap-repository.ts`: reads
-    `RoadmapResponse.published` at `:91`, `:244` and `:425` only; update those three sites
-    to derive `publication !== null`, plus `testing/roadmap-response.ts`,
-    `api-roadmap-repository*.test.ts`, `apps/editor/src/app/api-mode.test.tsx:44` and
-    `apps/editor/tests/e2e/api/fixtures/fake-api.ts` (`listed()`). Update
-    `docs/backlog/EPC-026-roadmaps-lists-and-versioned-api/delivery-notes.md:137-138`
-    (`ReadRoadmap.published`) on delivery.
 
 ## Out of scope
 

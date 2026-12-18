@@ -1136,7 +1136,10 @@ describe("ApiRoadmapRepository.setRoadmapPublished with changes, once the save's
       save: (_sent, call) =>
         call === 1
           ? HttpResponse.error()
-          : HttpResponse.json({ ...response, published: false }),
+          : HttpResponse.json({
+              ...response,
+              publication: null,
+            }),
     })
 
     await expect(send(SAVE_AND_PUBLISH)).resolves.toEqual({
@@ -1149,7 +1152,11 @@ describe("ApiRoadmapRepository.setRoadmapPublished with changes, once the save's
 describe("ApiRoadmapRepository.publishRoadmapChanges, as the save answers (STY-149 S2)", () => {
   it("says the roadmap isn't public when the save didn't republish it, a co-lead having unpublished it (STY-148 D1)", async () => {
     serve({
-      save: () => HttpResponse.json({ ...response, published: false }),
+      save: () =>
+        HttpResponse.json({
+          ...response,
+          publication: null,
+        }),
     })
 
     await expect(send(PUBLISH_CHANGES)).resolves.toEqual({

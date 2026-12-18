@@ -1,34 +1,34 @@
 """The tenant's roadmaps, under tenant-scoped row-level security (STY-116 S4, STY-128 S2).
 
-A roadmap is published when it has an active publication (STY-140 S3); no statement here
-names the frozen `roadmaps.published` column. Never ends a transaction (ADR-017
-_Layering_).
+A roadmap's publication status comes from its active publication and latest saved snapshot
+(STY-140 S3, STY-222, STY-184 D2); no statement here names the frozen `roadmaps.published`
+column. Never ends a transaction (ADR-017 _Layering_).
 """
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from typing import Final
+from datetime import datetime
+from typing import Final, cast
 from uuid import UUID
 
-from sqlalchemy import Row, Select, func, insert, select, text, update
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy import ColumnElement, Row, Select, func, insert, select, text, true, update
+from sqlalchemy.orm import Session, aliased, joinedload
+from sqlalchemy.sql.elements import SQLCoreOperations
 
 from roadmaps_api.localised_text import LocalisedText
-from roadmaps_api.models import Publication, Roadmap
+from roadmaps_api.models import ChangeSet, Publication, Roadmap, Snapshot
 from roadmaps_api.repositories.field_columns import FieldColumns, columns_written
+from roadmaps_api.repositories.publications import latest_roadmap_snapshot_select
 from roadmaps_api.roadmap_merge import RoadmapField, RoadmapFieldWrite
 
-# Read in the statement that reads the roadmap, so a listing makes no query per roadmap.
-_HAS_ACTIVE_PUBLICATION: Final = (
-    select(Publication.id)
-    .where(
-        Publication.tenant_id == Roadmap.tenant_id,
-        Publication.roadmap_id == Roadmap.id,
-        Publication.ended_at.is_(None),
-    )
-    .exists()
-    .label("has_active_publication")
+# Read in the statement that reads the roadmap, so a listing makes no query per roadmap
+# (STY-222, STY-184 D2). Every join keeps explicit tenant-scoped predicates alongside
+# forced RLS; the lateral subquery walks `uq_change_sets_roadmap_revision` backwards.
+_LATEST_SNAPSHOT: Final = latest_roadmap_snapshot_select(Roadmap.tenant_id, Roadmap.id).lateral(
+    "latest_snapshot"
 )
+_PUBLISHED_SNAPSHOT: Final = aliased(Snapshot, name="published_snapshot")
+_PUBLISHED_CHANGE_SET: Final = aliased(ChangeSet, name="published_change_set")
 
 # The queue an open of a change set on the roadmap waits on before its row (STY-116 D11),
 # keyed as `open_roadmap_change_set_internal` keys it.
@@ -51,20 +51,102 @@ _FIELD_COLUMNS: Final[FieldColumns[RoadmapField]] = {
 
 
 @dataclass(frozen=True)
+class LatestSnapshot:
+    """The roadmap's latest saved snapshot: its id and the change-set revision that stored it."""
+
+    id: UUID
+    revision: int
+
+
+@dataclass(frozen=True)
+class RoadmapPublication:
+    """The roadmap's active publication: pinned snapshot id, its revision and publication time."""
+
+    snapshot_id: UUID
+    revision: int
+    published_at: datetime
+
+
+@dataclass(frozen=True)
 class ReadRoadmap:
-    """A roadmap as read, and whether it is published."""
+    """A roadmap as read, with its latest saved snapshot and active publication if any."""
 
     roadmap: Roadmap
-    published: bool
+    latest_snapshot: LatestSnapshot
+    publication: RoadmapPublication | None
 
 
-def _select_roadmaps() -> Select[Roadmap, bool]:
-    return select(Roadmap, _HAS_ACTIVE_PUBLICATION)
+def _outer[T](column: SQLCoreOperations[T]) -> ColumnElement[T | None]:
+    """Marks an outer-joined `NOT NULL` column nullable for static typing."""
+    return cast("ColumnElement[T | None]", column)
 
 
-def _read(row: Row[Roadmap, bool]) -> ReadRoadmap:
-    roadmap, published = row
-    return ReadRoadmap(roadmap=roadmap, published=published)
+def _select_roadmaps() -> Select[Roadmap, UUID, int, UUID | None, int | None, datetime | None]:
+    return (
+        select(
+            Roadmap,
+            _LATEST_SNAPSHOT.c.id.label("latest_snapshot_id"),
+            _LATEST_SNAPSHOT.c.revision.label("latest_snapshot_revision"),
+            _outer(Publication.snapshot_id).label("published_snapshot_id"),
+            _outer(_PUBLISHED_CHANGE_SET.revision).label("published_revision"),
+            _outer(Publication.published_at).label("published_at"),
+        )
+        .select_from(Roadmap)
+        .join(_LATEST_SNAPSHOT, true())
+        .outerjoin(
+            Publication,
+            (Publication.tenant_id == Roadmap.tenant_id)
+            & (Publication.roadmap_id == Roadmap.id)
+            & Publication.ended_at.is_(None),
+        )
+        .outerjoin(
+            _PUBLISHED_SNAPSHOT,
+            (_PUBLISHED_SNAPSHOT.tenant_id == Publication.tenant_id)
+            & (_PUBLISHED_SNAPSHOT.scope == "roadmap")
+            & (_PUBLISHED_SNAPSHOT.scope_id == Publication.roadmap_id)
+            & (_PUBLISHED_SNAPSHOT.id == Publication.snapshot_id),
+        )
+        .outerjoin(
+            _PUBLISHED_CHANGE_SET,
+            (_PUBLISHED_CHANGE_SET.tenant_id == _PUBLISHED_SNAPSHOT.tenant_id)
+            & (_PUBLISHED_CHANGE_SET.id == _PUBLISHED_SNAPSHOT.change_set_id)
+            & (_PUBLISHED_CHANGE_SET.scope == "roadmap")
+            & (_PUBLISHED_CHANGE_SET.scope_id == _PUBLISHED_SNAPSHOT.scope_id),
+        )
+    )
+
+
+def _read(
+    row: Row[Roadmap, UUID, int, UUID | None, int | None, datetime | None],
+) -> ReadRoadmap:
+    (
+        roadmap,
+        latest_snapshot_id,
+        latest_snapshot_revision,
+        published_snapshot_id,
+        published_revision,
+        published_at,
+    ) = row
+    publication: RoadmapPublication | None = None
+    if published_snapshot_id is not None:
+        if (
+            published_revision is None or published_at is None
+        ):  # pragma: no cover - FK/CHECK and sign-off invariants guarantee both
+            msg = "Active publication is missing its pinned snapshot's revision or timestamp."
+            raise RuntimeError(msg)
+        publication = RoadmapPublication(
+            snapshot_id=published_snapshot_id,
+            revision=published_revision,
+            published_at=published_at,
+        )
+    return ReadRoadmap(
+        roadmap=roadmap,
+        latest_snapshot=LatestSnapshot(
+            id=latest_snapshot_id,
+            revision=latest_snapshot_revision,
+        ),
+        publication=publication,
+    )
 
 
 class RoadmapsRepository:

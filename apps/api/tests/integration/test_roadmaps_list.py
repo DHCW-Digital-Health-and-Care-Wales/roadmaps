@@ -1,17 +1,18 @@
-"""STY-116 S4, STY-137 S1, STY-183 S5/S6: `GET /api/v1/tenants/{tenantSlug}/roadmaps`.
+"""STY-116 S4, STY-137 S1, STY-183 S5/S6, STY-222 S1: `GET /api/v1/tenants/{tenantSlug}/roadmaps`.
 
 Through the real app over real PostgreSQL 18 as `roadmaps_app`, with the caller's
 principal injected: the body is the settled wire contract, ordered by slug, holding
-neither retired roadmaps nor another tenant's, each with what the caller may do to it
-(STY-137 S1) and whether the caller holds their own private scratch on it, read from
-one read-only snapshot (STY-183 S5, D7). Which members and non-members reach the route
-is `test_authorisation.py`'s matrix and cross-tenant sweep (S5/S6); an unknown tenant,
-which neither sweeps, has one wiring check here.
+neither retired roadmaps nor another tenant's, each with its latest saved snapshot,
+active publication and draft-vs-published status (STY-222, STY-184 D2-D3), what the
+caller may do to it (STY-137 S1) and whether the caller holds their own private scratch
+on it, read from one read-only snapshot (STY-183 S5, D7). Which members and non-members
+reach the route is `test_authorisation.py`'s matrix and cross-tenant sweep (S4/S5/S6); an
+unknown tenant, which neither sweeps, has one wiring check here.
 """
 
 import uuid
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -27,6 +28,7 @@ from tests.support import (
     ROW_LOCK,
     app_as,
     before_first,
+    iso_utc,
     statements_run,
     transaction_mode,
 )
@@ -45,7 +47,10 @@ class ListFixture:
     family_a: uuid.UUID
     category_a: uuid.UUID
     full_roadmap: uuid.UUID
+    full_snapshot_1: uuid.UUID
+    full_published_at: datetime
     bare_roadmap: uuid.UUID
+    bare_snapshot_1: uuid.UUID
     retired_roadmap: uuid.UUID
 
 
@@ -101,7 +106,9 @@ def list_env(
                     created_at=SEED_TIME,
                 ),
             )
-        seeding.publish(session, tenant_a, full_roadmap, "publish-full")
+        full_pub = seeding.publish(session, tenant_a, full_roadmap, "publish-full")
+        full_snapshot_1 = seeding.snapshot_at(session, full_roadmap, 1)
+        full_published_at = full_pub.published_at
         # English only, with no family, category or optional field.
         with seeding.roadmap_change_set(session, tenant_a, bare_roadmap, "bare"):
             create_roadmap(
@@ -115,6 +122,7 @@ def list_env(
                     created_at=SEED_TIME,
                 ),
             )
+        bare_snapshot_1 = seeding.snapshot_at(session, bare_roadmap, 1)
         retired = seeding.roadmap(session, tenant_a, "aaa-retired")
         retired_roadmap = retired.id
         with seeding.roadmap_change_set(
@@ -141,7 +149,10 @@ def list_env(
         family_a=family_a,
         category_a=category_a,
         full_roadmap=full_roadmap,
+        full_snapshot_1=full_snapshot_1,
+        full_published_at=full_published_at,
         bare_roadmap=bare_roadmap,
+        bare_snapshot_1=bare_snapshot_1,
         retired_roadmap=retired_roadmap,
     )
 
@@ -163,7 +174,9 @@ def test_a_member_lists_the_tenant_s_active_roadmaps_in_the_wire_contract(
                 "slug": "data-platform",
                 "shortName": "Data",
                 "title": {"en": "Data platform roadmap", "cy": None},
-                "published": False,
+                "latestSnapshot": {"id": str(list_env.bare_snapshot_1), "revision": 1},
+                "publication": None,
+                "hasUnpublishedChanges": False,
                 "family": None,
                 "category": None,
                 "statusLabel": None,
@@ -181,7 +194,13 @@ def test_a_member_lists_the_tenant_s_active_roadmaps_in_the_wire_contract(
                 "slug": "nhs-wales-app",
                 "shortName": "NHS Wales App",
                 "title": {"en": "NHS Wales App roadmap", "cy": "Map ffordd Ap GIG Cymru"},
-                "published": True,
+                "latestSnapshot": {"id": str(list_env.full_snapshot_1), "revision": 1},
+                "publication": {
+                    "snapshotId": str(list_env.full_snapshot_1),
+                    "revision": 1,
+                    "publishedAt": iso_utc(list_env.full_published_at),
+                },
+                "hasUnpublishedChanges": False,
                 "family": {
                     "id": str(list_env.family_a),
                     "name": {"en": "Single Record", "cy": "Cofnod Sengl"},
@@ -202,6 +221,88 @@ def test_a_member_lists_the_tenant_s_active_roadmaps_in_the_wire_contract(
                 "hasScratch": False,
             },
         ]
+    }
+
+
+def test_list_roadmaps_exposes_draft_vs_published_status_across_all_four_states(
+    database_url: str, list_env: ListFixture, worker_database: str
+) -> None:
+    """STY-222 S1, STY-184 D2-D3: `hasUnpublishedChanges` derives from snapshot identity alone."""
+    with harness.admin_session(worker_database) as session:
+        # State 3: published, then shared draft saved after publishing.
+        draft_ahead = seeding.roadmap(session, list_env.tenant_a, "draft-ahead").id
+        draft_ahead_s1 = seeding.snapshot_at(session, draft_ahead, 1)
+        draft_ahead_at = seeding.publish(
+            session, list_env.tenant_a, draft_ahead, "publish-draft-ahead"
+        ).published_at
+        seeding.save(session, list_env.tenant_a, draft_ahead, "after-publish")
+        draft_ahead_s2 = seeding.snapshot_at(session, draft_ahead, 3)
+
+        # State 4: published pinning an earlier snapshot (S1 pinned at rev 3 while S2 is rev 2).
+        pinned_earlier = seeding.roadmap(session, list_env.tenant_a, "pinned-earlier").id
+        pinned_earlier_s1 = seeding.snapshot_at(session, pinned_earlier, 1)
+        seeding.save(session, list_env.tenant_a, pinned_earlier, "before-pin")
+        pinned_earlier_s2 = seeding.snapshot_at(session, pinned_earlier, 2)
+        pinned_earlier_at = SEED_TIME + timedelta(hours=2)
+        seeding.publish_snapshot(
+            session,
+            list_env.tenant_a,
+            pinned_earlier,
+            pinned_earlier_s1,
+            "pin-s1",
+            published_at=pinned_earlier_at,
+        )
+        session.commit()
+
+    with TestClient(app_as(database_url, list_env.member_a)) as client:
+        response = client.get("/api/v1/tenants/alpha/roadmaps")
+
+    assert response.status_code == 200, response.text
+    assert {
+        r["slug"]: {
+            "revision": r["revision"],
+            "latestSnapshot": r["latestSnapshot"],
+            "publication": r["publication"],
+            "hasUnpublishedChanges": r["hasUnpublishedChanges"],
+        }
+        for r in response.json()["roadmaps"]
+    } == {
+        "data-platform": {
+            "revision": 1,
+            "latestSnapshot": {"id": str(list_env.bare_snapshot_1), "revision": 1},
+            "publication": None,
+            "hasUnpublishedChanges": False,
+        },
+        "nhs-wales-app": {
+            "revision": 2,
+            "latestSnapshot": {"id": str(list_env.full_snapshot_1), "revision": 1},
+            "publication": {
+                "snapshotId": str(list_env.full_snapshot_1),
+                "revision": 1,
+                "publishedAt": iso_utc(list_env.full_published_at),
+            },
+            "hasUnpublishedChanges": False,
+        },
+        "draft-ahead": {
+            "revision": 3,
+            "latestSnapshot": {"id": str(draft_ahead_s2), "revision": 3},
+            "publication": {
+                "snapshotId": str(draft_ahead_s1),
+                "revision": 1,
+                "publishedAt": iso_utc(draft_ahead_at),
+            },
+            "hasUnpublishedChanges": True,
+        },
+        "pinned-earlier": {
+            "revision": 3,
+            "latestSnapshot": {"id": str(pinned_earlier_s2), "revision": 2},
+            "publication": {
+                "snapshotId": str(pinned_earlier_s1),
+                "revision": 1,
+                "publishedAt": iso_utc(pinned_earlier_at),
+            },
+            "hasUnpublishedChanges": True,
+        },
     }
 
 
@@ -346,13 +447,33 @@ def test_list_roadmaps_reads_editability_and_scratch_presence_in_one_read_only_s
     assert not [stmt for stmt in statements if ROW_LOCK.search(stmt)]
     during_full = next(r for r in during.json()["roadmaps"] if r["slug"] == "nhs-wales-app")
     after_full = next(r for r in after.json()["roadmaps"] if r["slug"] == "nhs-wales-app")
-    assert (during_full["revision"], during_full["canEdit"], during_full["hasScratch"]) == (
+    assert (
+        during_full["revision"],
+        during_full["latestSnapshot"]["revision"],
+        during_full["publication"]["revision"],
+        during_full["hasUnpublishedChanges"],
+        during_full["canEdit"],
+        during_full["hasScratch"],
+    ) == (
         2,
+        1,
+        1,
+        False,
         True,
         True,
     )
-    assert (after_full["revision"], after_full["canEdit"], after_full["hasScratch"]) == (
+    assert (
+        after_full["revision"],
+        after_full["latestSnapshot"]["revision"],
+        after_full["publication"]["revision"],
+        after_full["hasUnpublishedChanges"],
+        after_full["canEdit"],
+        after_full["hasScratch"],
+    ) == (
         3,
+        3,
+        1,
+        True,
         False,
         False,
     )

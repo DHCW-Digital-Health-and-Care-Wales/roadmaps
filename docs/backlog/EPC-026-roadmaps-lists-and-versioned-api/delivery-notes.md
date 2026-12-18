@@ -137,14 +137,17 @@ What agents delivering or reviewing this epic's stories need, beside
   (`roadmap_save._converged`) splits that sequence so `scratches.delete(version)` runs
   after `session.rollback()` and before `can_edit_roadmap` + `roadmap_now` + `session.commit()`,
   so `hasScratch` reflects the deletion instead of reading stale `true`.
-- **A roadmap's published state is its active publication** (`STY-140`): read it from
-  `RoadmapsRepository`'s `ReadRoadmap.published`; `Roadmap.published` is the frozen
-  interim column, and loading it raises. A `'publish'` change set inserts a publication
-  pinning the roadmap's latest snapshot, ending any active one first in the same change
-  set; `'unpublish'` ends it. Neither writes the roadmap or its items, and sign-off stores
-  no snapshot for either but refuses one that leaves nothing changed. In tests,
-  `seeding.roadmap(..., published=True)` or `seeding.publish` publish over the admin
-  session.
+- **A roadmap's draft-vs-published status comes from its latest snapshot and active publication**
+  (`STY-140`, `STY-222`): read it from `RoadmapsRepository`'s `ReadRoadmap.latest_snapshot`
+  and `ReadRoadmap.publication` (never from `roadmaps.revision`, which `'publish'` and
+  `'unpublish'` also increment without storing a snapshot), and share
+  `repositories/publications.py:latest_roadmap_snapshot_select` for the latest snapshot.
+  `Roadmap.published` is the frozen interim column, and loading it raises. A `'publish'`
+  change set inserts a publication pinning a snapshot, ending any active one first in the
+  same change set; `'unpublish'` ends it. Neither writes the roadmap or its items, and
+  sign-off stores no snapshot for either but refuses one that leaves nothing changed. In
+  tests, `seeding.roadmap(..., published=True)`, `seeding.publish` or
+  `seeding.publish_snapshot` publish over the admin session.
 - **A read that pairs a roadmap's revision with its rows takes one snapshot** (`STY-137`
   S2): its service begins the session with `REPEATABLE READ` and `postgresql_readonly`
   before the first statement, calling `begin_one_snapshot` (`apps/api/src/roadmaps_api/database.py`),

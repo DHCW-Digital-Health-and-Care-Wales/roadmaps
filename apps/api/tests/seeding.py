@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 from roadmaps_api.authz import Permission, ShippedRoleKey
 from roadmaps_api.models import (
     Category,
+    ChangeSet,
     Family,
     Identity,
     Invitation,
@@ -39,6 +40,7 @@ from roadmaps_api.models import (
     RoadmapItem,
     RoadmapScratch,
     Role,
+    Snapshot,
     Tag,
     Tenant,
 )
@@ -487,15 +489,36 @@ def roadmap(  # noqa: PLR0913 - one keyword per field a test sets
     return row
 
 
-def publish(session: Session, tenant_id: UUID, roadmap_id: UUID, key: str) -> Publication:
-    """The roadmap's latest snapshot published in a `'system'` `'publish'` change set.
+def snapshot_at(session: Session, roadmap_id: UUID, revision: int) -> UUID:
+    """The snapshot id stored by `roadmap_id`'s change set at `revision`."""
+    return session.scalars(
+        select(Snapshot.id)
+        .join(ChangeSet, ChangeSet.id == Snapshot.change_set_id)
+        .where(
+            ChangeSet.scope == "roadmap",
+            ChangeSet.scope_id == roadmap_id,
+            ChangeSet.revision == revision,
+        )
+    ).one()
 
-    Ends the roadmap's active publication first, as publishing again does, at `SEED_TIME`
-    or, for one published later (by the app, at its time), at that time.
+
+def publish_snapshot(  # noqa: PLR0913 - one parameter per publication input
+    session: Session,
+    tenant_id: UUID,
+    roadmap_id: UUID,
+    snapshot_id: UUID,
+    key: str,
+    *,
+    published_at: datetime | None = None,
+) -> Publication:
+    """Publishes `snapshot_id` of `roadmap_id` in a `'system'` `'publish'` change set.
+
+    Ends the roadmap's active publication first, as publishing again does, at `published_at`
+    (or `SEED_TIME`) or, for one published later (by the app, at its time), at that time.
     """
     with roadmap_change_set(session, tenant_id, roadmap_id, key, kind="publish") as change_set_id:
         active = _active_publication(session, tenant_id, roadmap_id)
-        at = SEED_TIME
+        at = SEED_TIME if published_at is None else published_at
         if active is not None:
             at = max(at, active.published_at)
             end_publication(session, active, ended_by_change_set_id=change_set_id, ended_at=at)
@@ -504,11 +527,26 @@ def publish(session: Session, tenant_id: UUID, roadmap_id: UUID, key: str) -> Pu
             PublicationInput(
                 tenant_id=tenant_id,
                 roadmap_id=roadmap_id,
-                snapshot_id=latest_roadmap_snapshot_id(session, tenant_id, roadmap_id),
+                snapshot_id=snapshot_id,
                 published_by_change_set_id=change_set_id,
                 published_at=at,
             ),
         )
+
+
+def publish(session: Session, tenant_id: UUID, roadmap_id: UUID, key: str) -> Publication:
+    """The roadmap's latest snapshot published in a `'system'` `'publish'` change set.
+
+    Ends the roadmap's active publication first, as publishing again does, at `SEED_TIME`
+    or, for one published later (by the app, at its time), at that time.
+    """
+    return publish_snapshot(
+        session,
+        tenant_id,
+        roadmap_id,
+        latest_roadmap_snapshot_id(session, tenant_id, roadmap_id),
+        key,
+    )
 
 
 def _active_publication(session: Session, tenant_id: UUID, roadmap_id: UUID) -> Publication | None:

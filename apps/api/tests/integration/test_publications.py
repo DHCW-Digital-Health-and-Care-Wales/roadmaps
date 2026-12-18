@@ -36,7 +36,10 @@ from roadmaps_api.repositories.change_set import (
     PersonRoadmapChangeKind,
     RoadmapChangeSetRepository,
 )
-from roadmaps_api.repositories.publications import PublicationsRepository
+from roadmaps_api.repositories.publications import (
+    PublicationsRepository,
+    latest_roadmap_snapshot_select,
+)
 from tests import harness, seeding
 from tools.seed.factories import latest_roadmap_snapshot_id
 
@@ -647,3 +650,28 @@ def test_row_level_security_keeps_each_tenant_s_publications_its_own(
     assert ended == 0
     with harness.admin_session(worker_database) as session:
         assert session.get_one(Publication, publication_id).ended_at is None
+
+
+def test_latest_snapshot_id_walks_roadmap_revision_index_and_skips_non_snapshot_change_sets(
+    sessions: sessionmaker[Session], worker_database: str, env: PublicationsFixture
+) -> None:
+    """STY-222 / STY-184 D2: `latest_snapshot_id` shares the indexed roadmap-snapshot query."""
+    # Publish then unpublish: revisions 3 and 4 store no snapshots; latest snapshot stays rev 2's.
+    _published_by, publication_id = _publish(sessions, env, env.roadmap)
+    with _session(sessions, env) as session:
+        with _change_set(session, env, env.roadmap, "unpublish") as unpublish_cs:
+            assert _end(session, publication_id, unpublish_cs) == 1
+        session.commit()
+
+    with harness.admin_session(worker_database) as session:
+        expected_snapshot = seeding.snapshot_at(session, env.roadmap, 2)
+
+    with _session(sessions, env) as session:
+        publications = PublicationsRepository(session, env.tenant_a, env.roadmap)
+        assert publications.latest_snapshot_id() == expected_snapshot
+        # Verify the shared query can walk `uq_change_sets_roadmap_revision`; seqscan is
+        # disabled because the seeded test table fits on a single heap page.
+        session.execute(text("SET LOCAL enable_seqscan = off"))
+        compiled = latest_roadmap_snapshot_select(env.tenant_a, env.roadmap).compile()
+        plan = "\n".join(session.scalars(text(f"EXPLAIN {compiled}"), compiled.params).all())
+    assert "uq_change_sets_roadmap_revision" in plan

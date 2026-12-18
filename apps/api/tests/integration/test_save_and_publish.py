@@ -225,14 +225,29 @@ def test_save_and_publish_saves_then_publishes_the_new_snapshot_in_one_batch(
     assert save.batch_ref is not None
     assert (publish.batch_ref, publish.request_hash) == (save.batch_ref, save.request_hash)
     # The new snapshot pinned; any older publication ended by the same change set.
-    assert after.active == (_snapshot_of(worker_database, save.id), publish.id, True)
+    save_snapshot = _snapshot_of(worker_database, save.id)
+    assert after.active == (save_snapshot, publish.id, True)
     assert len(after.publications) == len(before.publications) + 1
     assert after.scratches == frozenset()
-    assert (saved.title.en, saved.published, saved.revision, saved.has_scratch) == (
+    assert (
+        saved.title.en,
+        saved.revision,
+        saved.latest_snapshot.id,
+        saved.latest_snapshot.revision,
+        saved.has_unpublished_changes,
+        saved.has_scratch,
+    ) == (
         "Saved",
-        True,
         publish.revision,
+        save_snapshot,
+        save.revision,
         False,
+        False,
+    )
+    assert saved.publication is not None
+    assert (saved.publication.snapshot_id, saved.publication.revision) == (
+        save_snapshot,
+        save.revision,
     )
 
 
@@ -274,10 +289,20 @@ def test_a_converged_save_and_publish_publishes_under_its_own_key(
     after = _kept(worker_database, env)
     assert after.since(before) == [("publish", str(key))]
     [publish] = after.change_sets[len(before.change_sets) :]
-    assert after.active == (_latest_snapshot(worker_database, env), publish.id, True)
+    latest_snapshot = _latest_snapshot(worker_database, env)
+    assert after.active == (latest_snapshot, publish.id, True)
     assert after.snapshots == before.snapshots
-    assert (published_now.published, published_now.revision, published_now.has_scratch) == (
-        True,
+    assert published_now.publication is not None
+    assert (
+        published_now.publication.snapshot_id,
+        published_now.latest_snapshot.id,
+        published_now.has_unpublished_changes,
+        published_now.revision,
+        published_now.has_scratch,
+    ) == (
+        latest_snapshot,
+        latest_snapshot,
+        False,
         publish.revision,
         False,
     )
@@ -325,7 +350,8 @@ def test_a_converged_save_and_publish_holds_the_roadmap_until_it_has_published(
     finally:
         event.remove(engine, "before_cursor_execute", probe)
 
-    assert published.published
+    assert published.publication is not None
+    assert published.has_unpublished_changes is False
     assert locked == [True, True]
 
 
@@ -368,8 +394,15 @@ def test_a_converged_save_and_publish_of_a_roadmap_published_at_its_latest_keeps
 
     current = _save(lead, env.roadmap, version, key)
 
-    assert (current.published, current.revision, current.has_scratch) == (
+    assert current.publication is not None
+    assert (
+        current.publication.snapshot_id == current.latest_snapshot.id,
+        current.has_unpublished_changes,
+        current.revision,
+        current.has_scratch,
+    ) == (
         True,
+        False,
         before.revision,
         False,
     )
@@ -401,7 +434,11 @@ def test_a_converged_save_and_publish_reports_has_scratch_true_if_a_newer_scratc
         published_now = _save(lead, env.roadmap, version, uuid.uuid4())
 
     assert triggered
-    assert (published_now.published, published_now.has_scratch) == (True, True)
+    assert (
+        published_now.publication is not None,
+        published_now.has_unpublished_changes,
+        published_now.has_scratch,
+    ) == (True, False, True)
     assert (lead.person_id, rewritten[0]) in _kept(worker_database, env).scratches
 
 
@@ -436,7 +473,12 @@ def test_republishing_if_published_republishes_only_a_published_roadmap(
     else:
         assert after.since(before) == [("save", str(key))]
         assert (save.batch_ref, after.publications) == (None, before.publications)
-    assert (saved.title.en, saved.published, saved.has_scratch) == ("Saved", published, False)
+    assert (
+        saved.title.en,
+        saved.publication is not None,
+        saved.has_unpublished_changes,
+        saved.has_scratch,
+    ) == ("Saved", published, False, False)
 
 
 def test_republishing_if_published_saves_alone_a_roadmap_unpublished_before_the_lock(
@@ -464,7 +506,7 @@ def test_republishing_if_published_saves_alone_a_roadmap_unpublished_before_the_
     assert triggered
     after = _kept(worker_database, env)
     assert [kind for kind, _key in after.since(before)] == ["unpublish", "save"]
-    assert (after.active, saved.published) == (None, False)
+    assert (after.active, saved.publication, saved.has_unpublished_changes) == (None, None, False)
 
 
 @pytest.mark.parametrize("published", [True, False], ids=["published", "unpublished"])
@@ -490,7 +532,11 @@ def test_republishing_if_published_without_the_right_to_publish_writes_nothing(
         assert _kept(worker_database, env) == before
     else:
         saved = _save(caller, env.roadmap, version, uuid.uuid4(), PublishMode.IF_PUBLISHED)
-        assert (saved.published, saved.can_publish) == (False, False)
+        assert (saved.publication, saved.has_unpublished_changes, saved.can_publish) == (
+            None,
+            False,
+            False,
+        )
         assert [kind for kind, _key in _kept(worker_database, env).since(before)] == ["save"]
 
 
@@ -643,7 +689,11 @@ def test_a_replay_of_a_save_that_did_not_republish_needs_no_right_to_publish(
 
     replayed = _save(caller, env.roadmap, version, key, PublishMode.IF_PUBLISHED)
 
-    assert (replayed.revision, replayed.published) == (saved.revision + 1, True)
+    assert (
+        replayed.revision,
+        replayed.publication is not None,
+        replayed.has_unpublished_changes,
+    ) == (saved.revision + 1, True, False)
 
 
 # S2: a list write beside a save that publishes completes without deadlock.

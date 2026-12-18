@@ -8,10 +8,42 @@ _Layering_).
 from dataclasses import dataclass
 from uuid import UUID
 
-from sqlalchemy import func, insert, select, update
+from sqlalchemy import Select, func, insert, select, update
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.elements import SQLCoreOperations
 
 from roadmaps_api.models import ChangeSet, Publication, Snapshot
+
+
+def latest_roadmap_snapshot_select(
+    tenant_id: SQLCoreOperations[UUID] | UUID,
+    roadmap_id: SQLCoreOperations[UUID] | UUID,
+) -> Select[UUID, int]:
+    """The roadmap's latest snapshot-storing change set's `(snapshot_id, revision)`.
+
+    Filters `ChangeSet.scope == 'roadmap'` and `ChangeSet.scope_id == roadmap_id` so
+    PostgreSQL walks `uq_change_sets_roadmap_revision` backwards with no sort, skipping
+    non-snapshot change sets (`'publish'`, `'unpublish'`) via `snapshots`, with explicit
+    tenant-scoped predicates alongside forced RLS (STY-222, STY-184 D2).
+    """
+    return (
+        select(Snapshot.id.label("id"), ChangeSet.revision.label("revision"))
+        .select_from(ChangeSet)
+        .join(
+            Snapshot,
+            (Snapshot.tenant_id == ChangeSet.tenant_id)
+            & (Snapshot.change_set_id == ChangeSet.id)
+            & (Snapshot.scope == "roadmap")
+            & (Snapshot.scope_id == ChangeSet.scope_id),
+        )
+        .where(
+            ChangeSet.tenant_id == tenant_id,
+            ChangeSet.scope == "roadmap",
+            ChangeSet.scope_id == roadmap_id,
+        )
+        .order_by(ChangeSet.revision.desc())
+        .limit(1)
+    )
 
 
 @dataclass(frozen=True)
@@ -47,19 +79,7 @@ class PublicationsRepository:
         Every roadmap has one: the change set that created or imported it stored its first.
         """
         return self._session.scalars(
-            select(Snapshot.id)
-            .join(
-                ChangeSet,
-                (ChangeSet.tenant_id == Snapshot.tenant_id)
-                & (ChangeSet.id == Snapshot.change_set_id),
-            )
-            .where(
-                Snapshot.tenant_id == self._tenant_id,
-                Snapshot.scope == "roadmap",
-                Snapshot.scope_id == self._roadmap_id,
-            )
-            .order_by(ChangeSet.revision.desc())
-            .limit(1)
+            latest_roadmap_snapshot_select(self._tenant_id, self._roadmap_id)
         ).one()
 
     def end(self, publication_id: UUID, *, change_set_id: UUID) -> None:

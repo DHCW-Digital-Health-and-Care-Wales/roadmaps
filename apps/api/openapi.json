@@ -663,6 +663,26 @@
         "title": "IssuedInvitationResponse",
         "type": "object"
       },
+      "LatestSnapshotResponse": {
+        "description": "The roadmap's latest saved snapshot (STY-222, STY-184 D2).",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "revision"
+        ],
+        "title": "LatestSnapshotResponse",
+        "type": "object"
+      },
       "ListNameRequest": {
         "additionalProperties": false,
         "description": "A tenant list's name: English always, Welsh optional (absent or `null`).\n\nEach trimmed with each inner run of white space one space, as the editor keeps a\nname, non-blank and at most 300 code points once collapsed.",
@@ -1490,8 +1510,34 @@
         "title": "RoadmapOrganisationResponse",
         "type": "object"
       },
+      "RoadmapPublicationResponse": {
+        "description": "The roadmap's active publication, pinning one saved snapshot (STY-222, STY-184 D2).",
+        "properties": {
+          "publishedAt": {
+            "format": "date-time",
+            "title": "Publishedat",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "snapshotId": {
+            "format": "uuid",
+            "title": "Snapshotid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "snapshotId",
+          "revision",
+          "publishedAt"
+        ],
+        "title": "RoadmapPublicationResponse",
+        "type": "object"
+      },
       "RoadmapResponse": {
-        "description": "A roadmap in a list; it has no colour of its own, its family's is used (D3).\n\n`canEdit` and `canPublish` say what the caller may do to it, for the editor's\ncontrols; every write route checks for itself (ADR-019, STY-137 S1). `hasScratch`\nsays whether the caller holds their own private scratch of it, gated by `canEdit`\n(STY-183 S5, D7).",
+        "description": "A roadmap in a list; it has no colour of its own, its family's is used (D3).\n\n`latestSnapshot`, `publication` and `hasUnpublishedChanges` distinguish the shared\ndraft from what is currently published by snapshot identity rather than\n`roadmaps.revision` (STY-222, STY-184 D2-D3). `canEdit` and `canPublish` say what\nthe caller may do to it, for the editor's controls; every write route checks for\nitself (ADR-019, STY-137 S1). `hasScratch` says whether the caller holds their own\nprivate scratch of it, gated by `canEdit` (STY-183 S5, D7).",
         "properties": {
           "canEdit": {
             "title": "Canedit",
@@ -1525,6 +1571,10 @@
             "title": "Hasscratch",
             "type": "boolean"
           },
+          "hasUnpublishedChanges": {
+            "title": "Hasunpublishedchanges",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -1542,6 +1592,9 @@
             ],
             "title": "Lastupdated"
           },
+          "latestSnapshot": {
+            "$ref": "#/components/schemas/LatestSnapshotResponse"
+          },
           "productLead": {
             "anyOf": [
               {
@@ -1553,9 +1606,15 @@
             ],
             "title": "Productlead"
           },
-          "published": {
-            "title": "Published",
-            "type": "boolean"
+          "publication": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoadmapPublicationResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "revision": {
             "title": "Revision",
@@ -1608,7 +1667,9 @@
           "slug",
           "shortName",
           "title",
-          "published",
+          "latestSnapshot",
+          "publication",
+          "hasUnpublishedChanges",
           "family",
           "category",
           "statusLabel",

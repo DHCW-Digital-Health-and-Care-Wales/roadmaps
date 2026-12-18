@@ -195,6 +195,16 @@ export const zIssuedInvitationResponse = z.object({
 });
 
 /**
+ * LatestSnapshotResponse
+ *
+ * The roadmap's latest saved snapshot (STY-222, STY-184 D2).
+ */
+export const zLatestSnapshotResponse = z.object({
+    id: z.uuid(),
+    revision: z.int()
+});
+
+/**
  * ListNameRequest
  *
  * A tenant list's name: English always, Welsh optional (absent or `null`).
@@ -481,14 +491,27 @@ export const zOrganisationsResponse = z.object({
 });
 
 /**
+ * RoadmapPublicationResponse
+ *
+ * The roadmap's active publication, pinning one saved snapshot (STY-222, STY-184 D2).
+ */
+export const zRoadmapPublicationResponse = z.object({
+    publishedAt: z.iso.datetime(),
+    revision: z.int(),
+    snapshotId: z.uuid()
+});
+
+/**
  * RoadmapResponse
  *
  * A roadmap in a list; it has no colour of its own, its family's is used (D3).
  *
- * `canEdit` and `canPublish` say what the caller may do to it, for the editor's
- * controls; every write route checks for itself (ADR-019, STY-137 S1). `hasScratch`
- * says whether the caller holds their own private scratch of it, gated by `canEdit`
- * (STY-183 S5, D7).
+ * `latestSnapshot`, `publication` and `hasUnpublishedChanges` distinguish the shared
+ * draft from what is currently published by snapshot identity rather than
+ * `roadmaps.revision` (STY-222, STY-184 D2-D3). `canEdit` and `canPublish` say what
+ * the caller may do to it, for the editor's controls; every write route checks for
+ * itself (ADR-019, STY-137 S1). `hasScratch` says whether the caller holds their own
+ * private scratch of it, gated by `canEdit` (STY-183 S5, D7).
  */
 export const zRoadmapResponse = z.object({
     canEdit: z.boolean(),
@@ -496,10 +519,12 @@ export const zRoadmapResponse = z.object({
     category: z.nullable(zRoadmapCategoryResponse),
     family: z.nullable(zRoadmapFamilyResponse),
     hasScratch: z.boolean(),
+    hasUnpublishedChanges: z.boolean(),
     id: z.uuid(),
     lastUpdated: z.nullable(z.iso.date()),
+    latestSnapshot: zLatestSnapshotResponse,
     productLead: z.nullable(z.string()),
-    published: z.boolean(),
+    publication: z.nullable(zRoadmapPublicationResponse),
     revision: z.int(),
     serviceDescription: z.nullable(zLocalisedTextResponse),
     shortName: z.string(),

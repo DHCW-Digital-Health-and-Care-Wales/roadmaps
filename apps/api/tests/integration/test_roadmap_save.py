@@ -920,7 +920,10 @@ def test_save_ignores_dormant_edits_and_pending_tags_beneath_a_removal_and_write
 
     assert env.item("first") not in _entries(sessions, env)
     assert _scratch_version(worker_database, env, "lead") is None
-    assert saved.published is (publish is PublishMode.ALWAYS)
+    assert (saved.publication is not None) is (publish is PublishMode.ALWAYS)
+    assert saved.has_unpublished_changes is False
+    if saved.publication is not None:
+        assert saved.publication.snapshot_id == saved.latest_snapshot.id
     with harness.admin_session(worker_database) as session:
         assert list(session.scalars(select(Tag.id).order_by(Tag.id))) == tags_before
         assert (

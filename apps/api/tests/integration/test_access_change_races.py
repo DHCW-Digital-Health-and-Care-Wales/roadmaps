@@ -313,7 +313,7 @@ def _put_scratch(
 
 
 def _delete_scratch(
-    caller: TenantContext, roadmap_id: uuid.UUID, *, expected_version: uuid.UUID | None = None
+    caller: TenantContext, roadmap_id: uuid.UUID, *, expected_version: uuid.UUID | None
 ) -> None:
     RoadmapScratchesService().delete_scratch(caller, roadmap_id, expected_version=expected_version)
 

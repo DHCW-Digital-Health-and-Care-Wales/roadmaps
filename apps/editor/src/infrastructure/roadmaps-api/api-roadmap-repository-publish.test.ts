@@ -323,22 +323,15 @@ function serve({
     http.post(`${ROADMAP_PATH}/save`, record(save)),
     http.post(`${ROADMAP_PATH}/save-and-publish`, record(save)),
   )
-  const scratchMethods: Partial<Record<"discard" | "scratch", string>> = {
-    discard: "DELETE",
-    scratch: "PUT",
-  }
-  const sentTo = (target: "tags" | "discard" | "scratch" | SaveRoute) => {
-    const scratchMethod =
-      target === "discard" || target === "scratch"
-        ? scratchMethods[target]
-        : undefined
-    return scratchMethod
+  const scratchMethod = { discard: "DELETE", scratch: "PUT" } as const
+  const sentTo = (target: "tags" | "discard" | "scratch" | SaveRoute) =>
+    target === "discard" || target === "scratch"
       ? writes.filter(
           (each) =>
-            each.method === scratchMethod && each.path.endsWith("/scratch"),
+            each.method === scratchMethod[target] &&
+            each.path.endsWith("/scratch"),
         )
       : writes.filter((each) => each.path.endsWith(`/${target}`))
-  }
   return { writes, reads, sentTo }
 }
 

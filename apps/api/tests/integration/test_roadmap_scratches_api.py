@@ -42,12 +42,7 @@ from roadmaps_api.scratch_payload import (
 )
 from roadmaps_api.settings import MAX_BODY_BYTES
 from tests import harness, seeding
-from tests.support import (
-    RESPONSE_HEADERS,
-    SAME_ORIGIN_HEADERS,
-    make_principal,
-    make_settings,
-)
+from tests.support import RESPONSE_HEADERS, SAME_ORIGIN_HEADERS, make_principal, make_settings
 
 NOT_FOUND: Final = {
     "detail": "Nothing is found at this path.",

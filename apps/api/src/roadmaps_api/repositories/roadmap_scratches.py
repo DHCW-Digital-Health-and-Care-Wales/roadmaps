@@ -139,11 +139,12 @@ class RoadmapScratchesRepository:
         )
 
     def delete(self, roadmap_id: UUID, *, version: UUID | None) -> bool:
-        """Deletes the person's scratch of the roadmap, optionally only at `version`.
+        """Deletes the person's scratch at `version`, or unconditionally when `version` is `None`.
 
-        Whether it deleted one: with `version`, a write that landed since (STY-143 D4)
-        gave the scratch a new version, and that scratch stays; without `version`, any
-        scratch the person holds on the roadmap is deleted (STY-220 S3, STY-183 D5).
+        Returns whether a row was deleted: with a UUID `version`, a write that landed
+        since (STY-143 D4) gave the scratch a new version and stays untouched; with
+        `version=None`, any scratch the person holds on the roadmap is deleted (STY-220
+        S3, STY-183 D5).
         """
         criteria = [
             RoadmapScratch.tenant_id == self._tenant_id,

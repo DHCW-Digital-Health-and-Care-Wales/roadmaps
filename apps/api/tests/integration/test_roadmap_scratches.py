@@ -5,7 +5,9 @@ as the superuser, that only the app and the scratch definer (STY-166) are grante
 table, which has no trigger, that the repository's conditional `create` and `update`
 enforce `expected_version`, rotate a fresh `uuidv7()` `version`, clear `warned_at` and
 open no change set, that `exists` and `delete` (unconditional or version-guarded) respect
-the owner's row alone, and that owner-only forced row-level security hides a scratch from
+the owner's row alone, that two `PUT`s racing through the service queue on PostgreSQL's
+lock with the second answering `409`, and that owner-only forced row-level security hides
+a scratch from
 every other person, a Tenant Admin included, and from a transaction whose tenant or
 person is unset or empty (ADR-015 _Editing_, _STY-143 to STY-150 amendments_, _STY-220
 amendments_).

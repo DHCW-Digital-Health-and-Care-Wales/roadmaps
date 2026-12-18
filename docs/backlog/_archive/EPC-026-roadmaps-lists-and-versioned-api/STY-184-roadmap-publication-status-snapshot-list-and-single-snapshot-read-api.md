@@ -1,10 +1,10 @@
 # STY-184: Preview a single saved roadmap snapshot through the API
 
-- **Status**: Proposed — Single-snapshot preview follows status and history.
+- **Status**: Done — `GET /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/snapshots/{snapshotId}` previews a single v2 snapshot with current tenant lists via the shared parser and resolver
 - **Type**: Feature
 - **Area**: API + Infrastructure
-- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: STY-223 (hard)
+- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../../EPC-026-roadmaps-lists-and-versioned-api/README.md)
+- **Depends on**: STY-223 (hard, Done)
 - **Binding ADRs**: ADR-015 §History, §Publication, §STY-135 to STY-138 amendments,
   §STY-140 amendments, §STY-147 amendments; ADR-017 §Errors, §The contract with the
   editor; ADR-019 §What members and assigned leads may do, §Enforcement
@@ -136,8 +136,8 @@ receive `401`, and `packages/api-types` plus `ApiRoadmapRepository` stay aligned
   then apply `beforeRevision` and `limit + 1` to those revisions. Return the last emitted
   publish revision as `nextBeforeRevision` only if more exist. Filtering before grouping
   would let a republished snapshot recur. Keep the snapshot's own `revision` unchanged.
-- **D11** (owner, 2026-12-16, sizing approval): [STY-222](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-222-show-roadmap-draft-and-publication-status.md) takes
-  S1 and D2–D3; [STY-223](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-223-list-roadmap-snapshots-and-published-versions.md) takes
+- **D11** (owner, 2026-12-16, sizing approval): [STY-222](STY-222-show-roadmap-draft-and-publication-status.md) takes
+  S1 and D2–D3; [STY-223](STY-223-list-roadmap-snapshots-and-published-versions.md) takes
   S2, S5 and the list and metadata work in D4–D5/D7–D10. S4 applies to
   each changed contract. Earlier scenario numbers still refer to those claims.
 - **D12** (owner, 2026-12-16, sizing approval): keep S3 and complete S4 here.
@@ -148,9 +148,9 @@ receive `401`, and `packages/api-types` plus `ApiRoadmapRepository` stay aligned
 ## Starting point
 
 - Audited at `f46e38c2` (2026-12-13); draft-vs-published status (`D2`–`D3`) delivered by
-  [STY-222](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-222-show-roadmap-draft-and-publication-status.md)
+  [STY-222](STY-222-show-roadmap-draft-and-publication-status.md)
   and snapshot list / shared metadata (`D4`–`D5`, `D7`–`D10`) delivered by
-  [STY-223](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-223-list-roadmap-snapshots-and-published-versions.md)
+  [STY-223](STY-223-list-roadmap-snapshots-and-published-versions.md)
   (see their _Contract for dependents_ for `ReadRoadmap`, `RoadmapResponse`,
   `latest_roadmap_snapshot_select`, `latest_publications_select`, `readable_roadmap`,
   `RoadmapSnapshotMetadata` and `RoadmapSnapshotResponse`):
@@ -177,3 +177,84 @@ receive `401`, and `packages/api-types` plus `ApiRoadmapRepository` stay aligned
 - Side-by-side snapshot comparison and `change_summaries` history API/UI (`STY-192`,
   `Placeholder`).
 - Restoring a previous snapshot forward into the shared draft (`STY-190`, `Placeholder`).
+
+## Delivery
+
+### Departures
+
+- **None from S3, S4, D4–D9 or D12.** Added
+  `GET /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/snapshots/{snapshotId}`
+  (`tenant_member` policy, zero DB migration). Extracted the v2 snapshot parser and closed
+  `Unreadable` reason enum into `apps/api/src/roadmaps_api/roadmap_snapshot.py` (with an
+  import-linter `forbidden` contract keeping it off `routes`, `services`, `authz` and
+  `repositories`, requiring `short_name` and `items[].id` and `StrictInt >= 1` for
+  `position`, while `PublicReadService` keeps omitting internal IDs and `short_name`) and
+  the tenant-scoped list-entries-by-ID lookup into
+  `apps/api/src/roadmaps_api/repositories/snapshot_lists.py` (`SnapshotListsRepository`,
+  separate from `PublicReadRepository`, short-circuiting empty ID collections). Added
+  `ErrorCode.ROADMAP_SNAPSHOT_UNREADABLE` (`409 roadmap.snapshot_unreadable`, exhaustively
+  mapped in `apps/editor/src/infrastructure/roadmaps-api/api-error.ts`; also added to
+  `openapi-public.json`'s shared `ErrorCode` enum with zero changes to any public route or
+  response model). Amended `ADR-015` (_History_, _Publication_, `## Binding rules` and
+  `### STY-184 amendments`) and updated `docs/analysis/identity-threat-model.md` (`TM-45`).
+
+### Contract for dependents
+
+- **Single-snapshot preview endpoint (`STY-229`, `STY-188`).**
+  `GET /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/snapshots/{snapshotId}`
+  (`tenant_member`):
+  - Returns `RoadmapSnapshotDetailResponse` (subclassing `RoadmapSnapshotResponse`): shared
+    top-level metadata (`id`, `revision`, `kind`, `createdAt`, `author`, `note`,
+    `lastPublishedAt`, `isPublished`, `isLatestDraft` — agreeing with both
+    `GET …/snapshots` modes across republish and unpublish) alongside nested `roadmap`
+    (`shortName`, `slug`, `title`, `family`, `category`, `statusLabel`, `productLead`,
+    `lastUpdated`, `vision`, `serviceDescription`, omitting `retired_at`) and page-ordered
+    `items` (`id`, `placement`, `position`, `title`, `description`, `expectedOutcome`,
+    `phase`, `details`, resolved `tags`, resolved `organisations` ordered
+    `national DESC, code COLLATE "C", id`). Reuses `RoadmapFamilyResponse`,
+    `RoadmapCategoryResponse`, `RoadmapTagResponse` and `RoadmapOrganisationResponse`
+    without a `retired` flag yet.
+  - Checks retired-roadmap visibility (`readable_roadmap`) before any snapshot lookup
+    (`404 request.not_found` for Viewers and unassigned Product Leads); unknown,
+    other-roadmap, other-tenant and `'lists'` snapshot IDs answer `404 request.not_found`;
+    any non-v2, corrupt-JSONB or missing/foreign list entry answers
+    `409 roadmap.snapshot_unreadable` (mapped in `api-error.ts` as
+    `{ kind: "unknown", retryable: false }`, non-retryable).
+- **Shared v2 parser, list-by-ID repository and publish-time validator (`STY-185`).**
+  - `apps/api/src/roadmaps_api/roadmap_snapshot.py`: `ROADMAP_SNAPSHOT_VERSION = 2`,
+    `Unreadable`, `UnreadableSnapshotError`, `RoadmapSnapshot`, `SnapshotItem`,
+    `SnapshotListReader`, `ResolvedSnapshotLists`, `ResolvedRoadmapSnapshot`,
+    `ResolvedSnapshotItem`, `parse_roadmap_snapshot`, `resolve_roadmap_snapshot`.
+  - `apps/api/src/roadmaps_api/repositories/snapshot_lists.py`: `SnapshotListsRepository`
+    (`families`, `categories`, `tags`, `organisations` — active and retired, explicit
+    `tenant_id` filter beside forced RLS, bytewise `COLLATE "C"` ordering).
+  - `apps/api/src/roadmaps_api/repositories/roadmap_snapshots.py`: `ReadStoredSnapshot`,
+    `latest_publications_select(tenant_id, roadmap_id, *, snapshot_id=None)` and
+    `RoadmapSnapshotsRepository.get_snapshot(roadmap_id, snapshot_id)`.
+  - `apps/api/src/roadmaps_api/services/roadmap_snapshots.py`: `resolve_stored_snapshot`
+    (parses, resolves current tenant lists, logs `roadmap_snapshot.unreadable` at `error`
+    level with parsed DB row UUIDs `tenant_id`, `roadmap_id`, `snapshot_id`, closed
+    `reason` and `code` only, and raises `409 roadmap.snapshot_unreadable`).
+
+### Scenario evidence
+
+| Scenario                                                                                             | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S3 single-snapshot read, live/retired lists, ordering, S5 agreement, retired/foreign 404, 409 + logs | `test_roadmap_snapshot.py` (20 pure unit tests for v2 parsing, item ordering, list rank/dedup, all 3 `Unreadable` reasons); `test_roadmap_snapshots_repository.py` (`get_snapshot` metadata agreement across all author kinds/unpublish/non-v2, scope/tenant isolation, `SnapshotListsRepository` active+retired bytewise order & RLS fail-closed); `test_roadmap_snapshots_api.py` (exact wire shape, S5 agreement, pre-lookup retired visibility, foreign/lists `404`, `409 roadmap.snapshot_unreadable` + clean `roadmap_snapshot.unreadable` logs without payload text, cross-tenant list UUID `409`, `begin_one_snapshot` isolation); `test_public_read.py` (11 tests proving shared parser/resolver preserve public read without leaking `short_name` or internal IDs). |
+| S4 role matrix, cross-tenant isolation, read-only GET, OpenAPI, `packages/api-types` & editor error  | `test_authorisation.py` (`CALL_SPECS` entry across all 7 principals, cross-tenant sweep, read-only GET `_WriteTracker` sweep, and `test_roadmap_snapshots_are_isolated_across_tenants`); `test_wire_contract.py`; `test_openapi.py`; `test_export_openapi.py`; `test_logs.py`; `pnpm api:openapi:check`; `pnpm api-types:check`; `api-error.test.ts` + `pnpm editor:typecheck`, `pnpm editor:lint`, `pnpm editor:build`, and focused editor Vitest suites.                                                                                                                                                                                                                                                                                                                    |
+
+Test-first: delivered in three red-green slices before production edits. Slice 1
+(`test_roadmap_snapshot.py`) failed collection with `ModuleNotFoundError` for
+`roadmaps_api.roadmap_snapshot`, then passed 20/20 (100% coverage). Slice 2
+(`test_roadmap_snapshots_repository.py`) failed collection with `ImportError` for
+`ReadStoredSnapshot` / `SnapshotListsRepository`, then passed 36/36 alongside
+`test_public_read.py` (100% coverage on all five new/touched modules). Slice 3
+(`test_roadmap_snapshots_api.py`, `test_authorisation.py`) failed 16/62 before adding
+the service and route, then passed 62/62 (100% coverage). `pnpm editor:typecheck` failed
+on unmapped `"roadmap.snapshot_unreadable"` in `api-error.ts` and `api-error.test.ts`
+until mapped. Focused verification passed 340/340 API tests (100% line and branch coverage
+across all new and modified snapshot modules), 12/12 `@roadmaps/api-types` tests, 386/386
+related editor Vitest tests (9 files), `pnpm api:lint`, `pnpm api:typecheck`,
+`pnpm api:openapi:check`, `pnpm api-types:check`, `pnpm editor:typecheck`,
+`pnpm editor:lint`, `pnpm editor:build`, `pnpm site:typecheck`, `pnpm format:check`,
+`pnpm test:docs` (420/420) and `pnpm knip`.

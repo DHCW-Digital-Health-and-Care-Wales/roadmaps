@@ -195,7 +195,7 @@ warnings about losing work when signing out or changing roles.
 - [STY-189 and owner decisions](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md#decisions)
 - [Private edits and saving](scratch-and-draft-save-ux-analysis.md#settled-design) and [Snapshots and publication](snapshots-and-publication-ux-analysis.md#settled-design)
 - [Assigned roadmaps](assigned-roadmaps-visibility-ux-analysis.md#settled-design) and [Navigation sidebar](navigation-sidebar-ux-analysis.md)
-- [Scratch presence](../backlog/_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-183-private-server-scratch-read-discard-version-guard-and-presence-api.md#decisions) and [Publication status](../backlog/EPC-026-roadmaps-lists-and-versioned-api/STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md#decisions)
+- [Scratch presence](../backlog/_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-183-private-server-scratch-read-discard-version-guard-and-presence-api.md#decisions) and [Publication status](../backlog/_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md#decisions)
 
 ## Outcome
 

@@ -3,82 +3,48 @@
 Resolves the tenant by its exact slug in a short lookup transaction, then reads its
 current publications, the `schema_version = 2` snapshot each pins and the list entries
 those name in one `REPEATABLE READ READ ONLY` transaction, as `roadmaps_site_reader`
-(ADR-017 _STY-157 amendments_). What it answers is identified by natural keys alone: no
-internal id leaves it. A list entry is named by its live name, retired or not, and only
-when a published snapshot names it; a snapshot it cannot read fails the read loudly.
+(ADR-017 _STY-157 amendments_). Parses and resolves snapshots via the shared
+`roadmap_snapshot` and `SnapshotListsRepository` modules (STY-184 D6) while projecting
+only natural keys so no internal id or `short_name` leaves the public read. A list entry
+is named by its live name, retired or not, and only when a published snapshot names it;
+a snapshot it cannot read fails the read loudly.
 """
 
 import logging
-from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
-from enum import StrEnum
 from typing import Annotated, Final, NoReturn
 from uuid import UUID
 
 from fastapi import Depends
-from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy.orm import Session
 
 from roadmaps_api.authz import is_tenant_slug
 from roadmaps_api.database import Sessions, begin_one_snapshot, session_info
 from roadmaps_api.errors import ApiError, ErrorCode
-from roadmaps_api.item_placements import ROADMAP_ITEM_PLACEMENTS, RoadmapItemPlacement
-from roadmaps_api.localised_text import LocalisedText, optional_text
+from roadmaps_api.item_placements import RoadmapItemPlacement
+from roadmaps_api.localised_text import LocalisedText
 from roadmaps_api.models import Category, Family, Organisation, Tag
 from roadmaps_api.repositories.public_read import (
     PinnedSnapshot,
     PublicReadRepository,
     PublicTenantRepository,
 )
+from roadmaps_api.repositories.snapshot_lists import SnapshotListsRepository
+from roadmaps_api.roadmap_snapshot import (
+    ResolvedRoadmapSnapshot,
+    ResolvedSnapshotItem,
+    ResolvedSnapshotLists,
+    UnreadableSnapshotError,
+    parse_roadmap_snapshot,
+    resolve_roadmap_snapshot,
+)
 
 logger = logging.getLogger(__name__)
 
-# The roadmap snapshot's shape this read maps (`sign_off_roadmap_change_set_internal`).
-ROADMAP_SNAPSHOT_VERSION: Final = 2
 # The tenant's lookup reads, never writes; the read itself is one snapshot
 # (`begin_one_snapshot`).
 LOOKUP: Final = {"postgresql_readonly": True}
-
-
-class _SnapshotModel(BaseModel):
-    """A part of a stored snapshot: what it holds beyond the fields read is left alone."""
-
-    model_config = ConfigDict(extra="ignore", frozen=True)
-
-
-class _SnapshotItem(_SnapshotModel):
-    placement: RoadmapItemPlacement
-    position: int
-    title_en: str
-    title_cy: str | None
-    description_en: str | None
-    description_cy: str | None
-    expected_outcome_en: str | None
-    expected_outcome_cy: str | None
-    phase_en: str | None
-    phase_cy: str | None
-    details_en: str | None
-    details_cy: str | None
-    tag_ids: list[UUID]
-    organisation_ids: list[UUID]
-
-
-class _RoadmapSnapshot(_SnapshotModel):
-    slug: str
-    title_en: str
-    title_cy: str | None
-    family_id: UUID | None
-    category_id: UUID | None
-    status_label_en: str | None
-    status_label_cy: str | None
-    product_lead: str | None
-    last_updated: date | None
-    vision_en: str | None
-    vision_cy: str | None
-    service_description_en: str | None
-    service_description_cy: str | None
-    items: list[_SnapshotItem]
 
 
 @dataclass(frozen=True)
@@ -148,156 +114,68 @@ class PublishedRoadmaps:
     roadmaps: tuple[PublishedRoadmap, ...]
 
 
-class Unreadable(StrEnum):
-    """Why a pinned snapshot cannot be mapped, in the refusal's log line."""
-
-    SCHEMA_VERSION = "schema_version"
-    CONTENT = "content"
-    # A list entry it names that the tenant does not hold.
-    LIST_ENTRY = "list_entry"
-
-
-class UnreadableSnapshotError(Exception):
-    """A pinned snapshot this read cannot map: refused rather than passed through."""
-
-    def __init__(self, reason: Unreadable, snapshot_id: UUID | None = None) -> None:
-        super().__init__(reason)
-        self.reason = reason
-        self.snapshot_id = snapshot_id
+def _public_family(family: Family | None) -> PublicFamily | None:
+    if family is None:
+        return None
+    return PublicFamily(
+        name=LocalisedText(en=family.name_en, cy=family.name_cy), colour=family.colour
+    )
 
 
-@dataclass(frozen=True)
-class _Lists:
-    """The list entries the published snapshots name, by id; tags and organisations ranked."""
-
-    families: Mapping[UUID, Family]
-    categories: Mapping[UUID, Category]
-    tags: Mapping[UUID, tuple[int, Tag]]
-    organisations: Mapping[UUID, tuple[int, Organisation]]
-
-    @classmethod
-    def read(
-        cls, repository: PublicReadRepository, snapshots: Iterable[_RoadmapSnapshot]
-    ) -> _Lists:
-        family_ids: set[UUID] = set()
-        category_ids: set[UUID] = set()
-        tag_ids: set[UUID] = set()
-        organisation_ids: set[UUID] = set()
-        for snapshot in snapshots:
-            if snapshot.family_id is not None:
-                family_ids.add(snapshot.family_id)
-            if snapshot.category_id is not None:
-                category_ids.add(snapshot.category_id)
-            for item in snapshot.items:
-                tag_ids.update(item.tag_ids)
-                organisation_ids.update(item.organisation_ids)
-        return cls(
-            families={family.id: family for family in repository.families(family_ids)},
-            categories={entry.id: entry for entry in repository.categories(category_ids)},
-            tags={tag.id: (rank, tag) for rank, tag in enumerate(repository.tags(tag_ids))},
-            organisations={
-                entry.id: (rank, entry)
-                for rank, entry in enumerate(repository.organisations(organisation_ids))
-            },
-        )
-
-    def family(self, family_id: UUID | None) -> PublicFamily | None:
-        if family_id is None:
-            return None
-        family = _named(self.families, family_id)
-        return PublicFamily(
-            name=LocalisedText(en=family.name_en, cy=family.name_cy), colour=family.colour
-        )
-
-    def category(self, category_id: UUID | None) -> PublicCategory | None:
-        if category_id is None:
-            return None
-        category = _named(self.categories, category_id)
-        return PublicCategory(
-            key=category.key,
-            name=LocalisedText(en=category.name_en, cy=category.name_cy),
-            position=category.position,
-        )
-
-    def item_tags(self, tag_ids: Iterable[UUID]) -> tuple[PublicTag, ...]:
-        ranked = sorted(_named(self.tags, tag_id) for tag_id in set(tag_ids))
-        return tuple(
-            PublicTag(name=LocalisedText(en=tag.name_en, cy=tag.name_cy)) for _, tag in ranked
-        )
-
-    def item_organisations(
-        self, organisation_ids: Iterable[UUID]
-    ) -> tuple[PublicOrganisation, ...]:
-        ranked = sorted(_named(self.organisations, entry_id) for entry_id in set(organisation_ids))
-        return tuple(
-            PublicOrganisation(
-                code=entry.code,
-                short_name=entry.short_name,
-                name=LocalisedText(en=entry.name_en, cy=entry.name_cy),
-                national=entry.national,
-            )
-            for _, entry in ranked
-        )
+def _public_category(category: Category | None) -> PublicCategory | None:
+    if category is None:
+        return None
+    return PublicCategory(
+        key=category.key,
+        name=LocalisedText(en=category.name_en, cy=category.name_cy),
+        position=category.position,
+    )
 
 
-def _named[Entry](entries: Mapping[UUID, Entry], entry_id: UUID) -> Entry:
-    """The entry a snapshot names: list entries are retired, never deleted."""
-    entry = entries.get(entry_id)
-    if entry is None:
-        raise UnreadableSnapshotError(Unreadable.LIST_ENTRY)
-    return entry
+def _public_tag(tag: Tag) -> PublicTag:
+    return PublicTag(name=LocalisedText(en=tag.name_en, cy=tag.name_cy))
 
 
-def _item_order(item: _SnapshotItem) -> tuple[int, int]:
-    """Its page's order: by placement as the page shows them, then by position."""
-    return ROADMAP_ITEM_PLACEMENTS.index(item.placement), item.position
+def _public_organisation(entry: Organisation) -> PublicOrganisation:
+    return PublicOrganisation(
+        code=entry.code,
+        short_name=entry.short_name,
+        name=LocalisedText(en=entry.name_en, cy=entry.name_cy),
+        national=entry.national,
+    )
 
 
-def _published_item(item: _SnapshotItem, lists: _Lists) -> PublishedItem:
+def _published_item(item: ResolvedSnapshotItem) -> PublishedItem:
+    # Intentionally omits `item.id` and `item.position` so no internal ID leaves the public API.
     return PublishedItem(
         placement=item.placement,
-        title=LocalisedText(en=item.title_en, cy=item.title_cy),
-        description=optional_text(item.description_en, item.description_cy),
-        expected_outcome=optional_text(item.expected_outcome_en, item.expected_outcome_cy),
-        phase=optional_text(item.phase_en, item.phase_cy),
-        details=optional_text(item.details_en, item.details_cy),
-        tags=lists.item_tags(item.tag_ids),
-        organisations=lists.item_organisations(item.organisation_ids),
+        title=item.title,
+        description=item.description,
+        expected_outcome=item.expected_outcome,
+        phase=item.phase,
+        details=item.details,
+        tags=tuple(_public_tag(tag) for tag in item.tags),
+        organisations=tuple(_public_organisation(entry) for entry in item.organisations),
     )
 
 
 def _published_roadmap(
-    pinned: PinnedSnapshot, snapshot: _RoadmapSnapshot, lists: _Lists
+    pinned: PinnedSnapshot, resolved: ResolvedRoadmapSnapshot
 ) -> PublishedRoadmap:
-    try:
-        return PublishedRoadmap(
-            slug=snapshot.slug,
-            title=LocalisedText(en=snapshot.title_en, cy=snapshot.title_cy),
-            family=lists.family(snapshot.family_id),
-            category=lists.category(snapshot.category_id),
-            status_label=optional_text(snapshot.status_label_en, snapshot.status_label_cy),
-            product_lead=snapshot.product_lead,
-            last_updated=snapshot.last_updated,
-            vision=optional_text(snapshot.vision_en, snapshot.vision_cy),
-            service_description=optional_text(
-                snapshot.service_description_en, snapshot.service_description_cy
-            ),
-            published_at=pinned.published_at,
-            items=tuple(
-                _published_item(item, lists) for item in sorted(snapshot.items, key=_item_order)
-            ),
-        )
-    except UnreadableSnapshotError as error:
-        raise UnreadableSnapshotError(error.reason, pinned.snapshot_id) from None
-
-
-def _parsed(pinned: PinnedSnapshot) -> _RoadmapSnapshot:
-    if pinned.schema_version != ROADMAP_SNAPSHOT_VERSION:
-        raise UnreadableSnapshotError(Unreadable.SCHEMA_VERSION, pinned.snapshot_id)
-    try:
-        return _RoadmapSnapshot.model_validate(pinned.content)
-    except ValidationError:
-        raise UnreadableSnapshotError(Unreadable.CONTENT, pinned.snapshot_id) from None
+    # Intentionally omits `resolved.short_name`: the public contract identifies by `slug` alone.
+    return PublishedRoadmap(
+        slug=resolved.slug,
+        title=resolved.title,
+        family=_public_family(resolved.family),
+        category=_public_category(resolved.category),
+        status_label=resolved.status_label,
+        product_lead=resolved.product_lead,
+        last_updated=resolved.last_updated,
+        vision=resolved.vision,
+        service_description=resolved.service_description,
+        published_at=pinned.published_at,
+        items=tuple(_published_item(item) for item in resolved.items),
+    )
 
 
 class PublicReadService:
@@ -331,11 +209,24 @@ class PublicReadService:
     def _read_roadmaps(self, session: Session, tenant_id: UUID) -> tuple[PublishedRoadmap, ...]:
         begin_one_snapshot(session)
         repository = PublicReadRepository(session, tenant_id)
+        list_reader = SnapshotListsRepository(session, tenant_id)
         try:
-            snapshots = [(pinned, _parsed(pinned)) for pinned in repository.pinned_snapshots()]
-            lists = _Lists.read(repository, (snapshot for _, snapshot in snapshots))
+            snapshots = [
+                (
+                    pinned,
+                    parse_roadmap_snapshot(
+                        pinned.schema_version, pinned.content, snapshot_id=pinned.snapshot_id
+                    ),
+                )
+                for pinned in repository.pinned_snapshots()
+            ]
+            lists = ResolvedSnapshotLists.read(list_reader, (snapshot for _, snapshot in snapshots))
             return tuple(
-                _published_roadmap(pinned, snapshot, lists) for pinned, snapshot in snapshots
+                _published_roadmap(
+                    pinned,
+                    resolve_roadmap_snapshot(snapshot, lists, snapshot_id=pinned.snapshot_id),
+                )
+                for pinned, snapshot in snapshots
             )
         except UnreadableSnapshotError as error:
             _refuse(tenant_id, error)

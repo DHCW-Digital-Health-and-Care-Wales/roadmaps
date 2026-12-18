@@ -1,35 +1,24 @@
 """What the public read finds, as the site reader (ADR-017 _STY-157 amendments_).
 
 A tenant by its exact slug, then the tenant's active publications with the snapshot each
-pins, and the list entries those snapshots name, retired ones included. Row-level
-security shows `roadmaps_site_reader` only active publications and their snapshots, but
-the four lists whole within the tenant (ADR-015 _STY-157 amendments_), so every list read
-here takes the ids a published snapshot names; the reads name the tenant too. Never ends
-a transaction (ADR-017 _Layering_).
+pins. Row-level security shows `roadmaps_site_reader` only active publications and their
+snapshots (ADR-015 _STY-157 amendments_); the reads name the tenant too. List-entry
+resolution by ID lives in `repositories/snapshot_lists.py` so `PublicReadService` and
+authenticated snapshot reads share one lookup (STY-184 D6). Never ends a transaction
+(ADR-017 _Layering_).
 """
 
-from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, select, text
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from roadmaps_api.database import PUBLIC_TENANT_SLUG_SETTING
-from roadmaps_api.models import (
-    Category,
-    Family,
-    Organisation,
-    Publication,
-    Snapshot,
-    Tag,
-    Tenant,
-)
-
-# Byte by byte, whatever the database's own collation: every reader sees one order.
-BYTEWISE = "C"
+from roadmaps_api.models import Publication, Snapshot, Tenant
+from roadmaps_api.repositories.snapshot_lists import BYTEWISE
 
 
 @dataclass(frozen=True)
@@ -73,7 +62,7 @@ class PublicTenantRepository:
 
 
 class PublicReadRepository:
-    """One tenant's published roadmaps and the list entries they name."""
+    """One tenant's published roadmaps."""
 
     def __init__(self, session: Session, tenant_id: UUID) -> None:
         self._session = session
@@ -105,35 +94,3 @@ class PublicReadRepository:
             )
             for row in rows
         ]
-
-    def families(self, ids: Collection[UUID]) -> Sequence[Family]:
-        """The families of the ids, active or retired."""
-        return self._session.scalars(
-            select(Family).where(Family.tenant_id == self._tenant_id, Family.id.in_(ids))
-        ).all()
-
-    def categories(self, ids: Collection[UUID]) -> Sequence[Category]:
-        """The categories of the ids, active or retired."""
-        return self._session.scalars(
-            select(Category).where(Category.tenant_id == self._tenant_id, Category.id.in_(ids))
-        ).all()
-
-    def tags(self, ids: Collection[UUID]) -> Sequence[Tag]:
-        """The tags of the ids, active or retired, by lower-cased English name, then by it."""
-        return self._session.scalars(
-            select(Tag)
-            .where(Tag.tenant_id == self._tenant_id, Tag.id.in_(ids))
-            .order_by(
-                func.lower(Tag.name_en).collate(BYTEWISE), Tag.name_en.collate(BYTEWISE), Tag.id
-            )
-        ).all()
-
-    def organisations(self, ids: Collection[UUID]) -> Sequence[Organisation]:
-        """The organisations of the ids, active or retired, national first, then by code."""
-        return self._session.scalars(
-            select(Organisation)
-            .where(Organisation.tenant_id == self._tenant_id, Organisation.id.in_(ids))
-            .order_by(
-                Organisation.national.desc(), Organisation.code.collate(BYTEWISE), Organisation.id
-            )
-        ).all()

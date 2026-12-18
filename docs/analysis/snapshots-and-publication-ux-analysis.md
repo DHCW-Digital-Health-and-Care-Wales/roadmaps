@@ -319,7 +319,7 @@ Sheets keeps its existing publish flow.
 
 - [Editor roadmap editing on the API](../backlog/EPC-027-editor-roadmap-editing-on-the-api/README.md)
   and [STY-188 decisions](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md#decisions)
-- [Snapshot reads](../backlog/EPC-026-roadmaps-lists-and-versioned-api/STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md#decisions)
+- [Snapshot reads](../backlog/_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md#decisions)
   and [publication writes](../backlog/EPC-026-roadmaps-lists-and-versioned-api/STY-185-snapshot-pinned-publishing-and-optional-save-notes-api.md#decisions)
 - [Pass 1 decisions](scratch-and-draft-save-ux-analysis.md#settled-design),
   [shared sample world](roadmap-drafting-and-publishing-ux-sample-world.md)
@@ -336,6 +336,6 @@ records the settled design. The original phone study shows how B and C led to F.
 
 On 16 December the owner split reading (`STY-188` D9–D15) from
 [publication](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-218-choose-the-published-roadmap-version.md#decisions)
-(`STY-218`). [STY-184 D9–D10](../backlog/EPC-026-roadmaps-lists-and-versioned-api/STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md#decisions)
+(`STY-218`). [STY-184 D9–D10](../backlog/_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md#decisions)
 define STY-223's published-only filter and last publication time. Full publication periods
 and notes remain with `STY-192`.

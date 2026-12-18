@@ -57,7 +57,7 @@ and current markers, with the same visibility rules as S2–S4.
 
 ## Decisions
 
-- **D1** (owner, 2026-12-16, sizing approval): take S2 and S5 verbatim from [STY-184](../../EPC-026-roadmaps-lists-and-versioned-api/STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md).
+- **D1** (owner, 2026-12-16, sizing approval): take S2 and S5 verbatim from [STY-184](STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md).
   Its D4–D5 and D7–D10 settle cursors, visibility, author and shared metadata.
   Group before applying the publication cursor. Keep the snapshot revision
   distinct from the publish revision, including after unpublish.

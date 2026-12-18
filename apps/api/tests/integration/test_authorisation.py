@@ -22,7 +22,7 @@ import pytest
 from fastapi import APIRouter, FastAPI
 from fastapi.routing import iter_route_contexts
 from fastapi.testclient import TestClient
-from sqlalchemy import Connection, Engine, event, text
+from sqlalchemy import Connection, Engine, event, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from roadmaps_api.app import create_app
@@ -39,7 +39,7 @@ from roadmaps_api.authz import (
     signed_in,
     tenant_member,
 )
-from roadmaps_api.models import RoadmapScratch, RolePermission
+from roadmaps_api.models import RoadmapScratch, RolePermission, Snapshot
 from roadmaps_api.repositories.change_set import AccessChangeSetRepository
 from roadmaps_api.scratch_payload import SCRATCH_SCHEMA_VERSION, RoadmapScratchPayload
 from tests import harness, seeding
@@ -156,6 +156,7 @@ class AuthzFixture:
     tenant_b_id: uuid.UUID
     tenant_b_slug: str
     tag_b_id: uuid.UUID
+    snapshot_a_id: uuid.UUID
     roles_a: dict[ShippedRoleKey, uuid.UUID]
     roles_b: dict[ShippedRoleKey, uuid.UUID]
     admin_a: uuid.UUID
@@ -277,6 +278,7 @@ def authz_data(
         with seeding.lists_change_set(session, tenant_b_id, "lists-b"):
             tag_b_id = seeding.tag(session, tenant_b_id, "Secret Tenant B Tag").id
         seeding.roadmap(session, tenant_a_id, "roadmap-a", roadmap_id=ROADMAP_A_ID)
+        snapshot_a_id = seeding.snapshot_at(session, ROADMAP_A_ID, 1)
         seeding.roadmap(
             session, tenant_a_id, "roadmap-a-publishing", roadmap_id=ROADMAP_A_PUBLISHING_ID
         )
@@ -304,6 +306,7 @@ def authz_data(
         tenant_b_id=tenant_b_id,
         tenant_b_slug="tenant-b",
         tag_b_id=tag_b_id,
+        snapshot_a_id=snapshot_a_id,
         roles_a=roles_a,
         roles_b=roles_b,
         admin_a=admin_a,
@@ -420,7 +423,7 @@ class CallSpec:
     """
 
     policy: RoutePolicy
-    path_for: Callable[[str], str]
+    path_for: Callable[[AuthzFixture], str]
     json_body: dict[str, Any] | None = None
     success_status: int = 200
     needs_live_session: bool = False
@@ -509,14 +512,14 @@ def _assignment_path(slug: str, roadmap: uuid.UUID, target: uuid.UUID) -> str:
 
 
 CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
-    ("GET", "/health"): CallSpec(RoutePolicy(PolicyKind.PUBLIC), lambda _slug: "/health"),
-    ("GET", "/ready"): CallSpec(RoutePolicy(PolicyKind.PUBLIC), lambda _slug: "/ready"),
+    ("GET", "/health"): CallSpec(RoutePolicy(PolicyKind.PUBLIC), lambda _data: "/health"),
+    ("GET", "/ready"): CallSpec(RoutePolicy(PolicyKind.PUBLIC), lambda _data: "/ready"),
     ("GET", "/api/v1/auth/providers"): CallSpec(
-        RoutePolicy(PolicyKind.PUBLIC), lambda _slug: "/api/v1/auth/providers"
+        RoutePolicy(PolicyKind.PUBLIC), lambda _data: "/api/v1/auth/providers"
     ),
     ("POST", "/api/v1/auth/sign-in"): CallSpec(
         RoutePolicy(PolicyKind.PUBLIC),
-        lambda _slug: "/api/v1/auth/sign-in",
+        lambda _data: "/api/v1/auth/sign-in",
         json_body={
             "provider": "local_mock",
             "purpose": "redeem",
@@ -525,72 +528,72 @@ CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
     ),
     ("GET", "/api/v1/auth/callback/{provider}"): CallSpec(
         RoutePolicy(PolicyKind.PUBLIC),
-        lambda _slug: "/api/v1/auth/callback/local_mock",
+        lambda _data: "/api/v1/auth/callback/local_mock",
         success_status=302,
     ),
     ("POST", "/api/v1/invitations/lookup"): CallSpec(
         RoutePolicy(PolicyKind.PUBLIC),
-        lambda _slug: "/api/v1/invitations/lookup",
+        lambda _data: "/api/v1/invitations/lookup",
         json_body={"token": INVITATION_A_LOOKUP_TOKEN},
     ),
-    ("GET", "/api/v1/me"): CallSpec(RoutePolicy(PolicyKind.SIGNED_IN), lambda _slug: "/api/v1/me"),
+    ("GET", "/api/v1/me"): CallSpec(RoutePolicy(PolicyKind.SIGNED_IN), lambda _data: "/api/v1/me"),
     ("POST", "/api/v1/auth/extend"): CallSpec(
         RoutePolicy(PolicyKind.SIGNED_IN),
-        lambda _slug: "/api/v1/auth/extend",
+        lambda _data: "/api/v1/auth/extend",
         needs_live_session=True,
     ),
     ("POST", "/api/v1/auth/sign-out"): CallSpec(
         RoutePolicy(PolicyKind.SIGNED_IN),
-        lambda _slug: "/api/v1/auth/sign-out",
+        lambda _data: "/api/v1/auth/sign-out",
         needs_live_session=True,
     ),
     ("POST", "/api/v1/auth/sign-out-all"): CallSpec(
         RoutePolicy(PolicyKind.SIGNED_IN),
-        lambda _slug: "/api/v1/auth/sign-out-all",
+        lambda _data: "/api/v1/auth/sign-out-all",
         needs_live_session=True,
     ),
     ("GET", "/api/v1/tenants/{tenantSlug}/families"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_MEMBER),
-        lambda slug: f"/api/v1/tenants/{slug}/families",
+        lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/families",
     ),
     ("POST", "/api/v1/tenants/{tenantSlug}/families"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.LISTS_EDIT),
-        lambda slug: f"/api/v1/tenants/{slug}/families",
+        lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/families",
         success_status=201,
         new_request=_new_family,
     ),
     ("PATCH", "/api/v1/tenants/{tenantSlug}/families/{familyId}"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.LISTS_EDIT),
-        lambda slug: f"/api/v1/tenants/{slug}/families/{FAMILY_A_ID}",
+        lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/families/{FAMILY_A_ID}",
         new_request=_family_change,
     ),
     ("POST", "/api/v1/tenants/{tenantSlug}/tags"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.TAGS_EDIT),
-        lambda slug: f"/api/v1/tenants/{slug}/tags",
+        lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/tags",
         success_status=201,
         new_request=_new_tag,
     ),
     ("GET", "/api/v1/tenants/{tenantSlug}/categories"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_MEMBER),
-        lambda slug: f"/api/v1/tenants/{slug}/categories",
+        lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/categories",
     ),
     ("GET", "/api/v1/tenants/{tenantSlug}/organisations"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_MEMBER),
-        lambda slug: f"/api/v1/tenants/{slug}/organisations",
+        lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/organisations",
     ),
     ("GET", "/api/v1/tenants/{tenantSlug}/roadmap-assignments"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_MEMBER),
-        lambda slug: f"/api/v1/tenants/{slug}/roadmap-assignments",
+        lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/roadmap-assignments",
     ),
     ("PUT", ASSIGNMENT_PATH): CallSpec(
         RoutePolicy(PolicyKind.TENANT_MEMBER),
-        lambda slug: _assignment_path(slug, ROADMAP_A_ID, LEAD_A_ID),
+        lambda data: _assignment_path(data.tenant_a_slug, ROADMAP_A_ID, LEAD_A_ID),
         new_request=_new_key,
         member_allowed=_may_assign,
     ),
     ("DELETE", ASSIGNMENT_PATH): CallSpec(
         RoutePolicy(PolicyKind.TENANT_MEMBER),
-        lambda slug: _assignment_path(slug, UNASSIGNED_A_ID, LEAD_A_ID),
+        lambda data: _assignment_path(data.tenant_a_slug, UNASSIGNED_A_ID, LEAD_A_ID),
         new_request=_new_key,
         member_allowed=lambda held, caller: (
             Permission.ASSIGNMENTS_MANAGE in held
@@ -599,100 +602,120 @@ CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
     ),
     ("GET", "/api/v1/tenants/{tenantSlug}/roadmaps"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_MEMBER),
-        lambda slug: f"/api/v1/tenants/{slug}/roadmaps",
+        lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/roadmaps",
     ),
     ("POST", "/api/v1/tenants/{tenantSlug}/roadmaps"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.ROADMAPS_CREATE),
-        lambda slug: f"/api/v1/tenants/{slug}/roadmaps",
+        lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/roadmaps",
         success_status=201,
         new_request=_new_roadmap,
     ),
     ("GET", "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/items"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_MEMBER),
-        lambda slug: f"/api/v1/tenants/{slug}/roadmaps/{ROADMAP_A_ID}/items",
+        lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/roadmaps/{ROADMAP_A_ID}/items",
     ),
     ("GET", "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/snapshots"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_MEMBER),
-        lambda slug: f"/api/v1/tenants/{slug}/roadmaps/{ROADMAP_A_ID}/snapshots",
+        lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/roadmaps/{ROADMAP_A_ID}/snapshots",
+    ),
+    ("GET", "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/snapshots/{snapshotId}"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_MEMBER),
+        lambda data: (
+            f"/api/v1/tenants/{data.tenant_a_slug}"
+            f"/roadmaps/{ROADMAP_A_ID}/snapshots/{data.snapshot_a_id}"
+        ),
     ),
     ("POST", "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/publish"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.ROADMAPS_PUBLISH),
-        lambda slug: f"/api/v1/tenants/{slug}/roadmaps/{ROADMAP_A_ID}/publish",
+        lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/roadmaps/{ROADMAP_A_ID}/publish",
         new_request=_new_key,
     ),
     ("POST", "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/unpublish"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.ROADMAPS_PUBLISH),
-        lambda slug: f"/api/v1/tenants/{slug}/roadmaps/{ROADMAP_A_ID}/unpublish",
+        lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/roadmaps/{ROADMAP_A_ID}/unpublish",
         new_request=_new_key,
     ),
     ("POST", "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/save"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_MEMBER),
-        lambda slug: f"/api/v1/tenants/{slug}/roadmaps/{ROADMAP_A_ID}/save",
+        lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/roadmaps/{ROADMAP_A_ID}/save",
         new_request=_save_scratch,
         member_allowed=_may_edit,
     ),
     ("POST", "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/save-and-publish"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.ROADMAPS_PUBLISH),
-        lambda slug: f"/api/v1/tenants/{slug}/roadmaps/{ROADMAP_A_PUBLISHING_ID}/save-and-publish",
+        lambda data: (
+            f"/api/v1/tenants/{data.tenant_a_slug}"
+            f"/roadmaps/{ROADMAP_A_PUBLISHING_ID}/save-and-publish"
+        ),
         new_request=_save_and_publish_scratch,
         member_allowed=_may_edit,
     ),
     ("GET", "/api/v1/tenants/{tenantSlug}/invitations"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.MEMBERS_MANAGE),
-        lambda slug: f"/api/v1/tenants/{slug}/invitations",
+        lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/invitations",
     ),
     ("POST", "/api/v1/tenants/{tenantSlug}/invitations"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.MEMBERS_MANAGE),
-        lambda slug: f"/api/v1/tenants/{slug}/invitations",
+        lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/invitations",
         success_status=201,
         new_request=_new_invitation,
     ),
     ("POST", "/api/v1/tenants/{tenantSlug}/invitations/{invitationId}/revoke"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.MEMBERS_MANAGE),
-        lambda slug: f"/api/v1/tenants/{slug}/invitations/{INVITATION_A_REVOKED_ID}/revoke",
+        lambda data: (
+            f"/api/v1/tenants/{data.tenant_a_slug}/invitations/{INVITATION_A_REVOKED_ID}/revoke"
+        ),
         new_request=_new_key,
     ),
     ("POST", "/api/v1/tenants/{tenantSlug}/invitations/{invitationId}/reissue"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.MEMBERS_MANAGE),
-        lambda slug: f"/api/v1/tenants/{slug}/invitations/{INVITATION_A_REISSUED_ID}/reissue",
+        lambda data: (
+            f"/api/v1/tenants/{data.tenant_a_slug}/invitations/{INVITATION_A_REISSUED_ID}/reissue"
+        ),
         success_status=201,
         new_request=_new_key,
     ),
     ("GET", "/api/v1/tenants/{tenantSlug}/members"): CallSpec(
-        RoutePolicy(PolicyKind.TENANT_MEMBER), lambda slug: f"/api/v1/tenants/{slug}/members"
+        RoutePolicy(PolicyKind.TENANT_MEMBER),
+        lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/members",
     ),
     ("GET", "/api/v1/tenants/{tenantSlug}/roles"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.MEMBERS_MANAGE),
-        lambda slug: f"/api/v1/tenants/{slug}/roles",
+        lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/roles",
     ),
     ("PATCH", "/api/v1/tenants/{tenantSlug}/members/{personId}"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.MEMBERS_MANAGE),
-        lambda slug: f"/api/v1/tenants/{slug}/members/{PROMOTED_A_ID}",
+        lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/members/{PROMOTED_A_ID}",
         new_request=_role_change,
     ),
     ("DELETE", "/api/v1/tenants/{tenantSlug}/members/{personId}"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.MEMBERS_MANAGE),
-        lambda slug: f"/api/v1/tenants/{slug}/members/{REMOVED_A_ID}",
+        lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/members/{REMOVED_A_ID}",
         new_request=_new_key,
     ),
     # Public mode's alone (STY-161): the public-mode app serves it (`served`).
     ("GET", "/api/v1/public/{tenantSlug}/roadmaps"): CallSpec(
-        RoutePolicy(PolicyKind.PUBLIC), lambda slug: f"/api/v1/public/{slug}/roadmaps"
+        RoutePolicy(PolicyKind.PUBLIC),
+        lambda data: f"/api/v1/public/{data.tenant_a_slug}/roadmaps",
     ),
     ("GET", "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/scratch"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_MEMBER),
-        lambda slug: f"/api/v1/tenants/{slug}/roadmaps/{ROADMAP_A_ID}/scratch",
+        lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/roadmaps/{ROADMAP_A_ID}/scratch",
         member_allowed=_may_edit,
     ),
     ("PUT", "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/scratch"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_MEMBER),
-        lambda slug: f"/api/v1/tenants/{slug}/roadmaps/{ROADMAP_A_SCRATCH_ID}/scratch",
+        lambda data: (
+            f"/api/v1/tenants/{data.tenant_a_slug}/roadmaps/{ROADMAP_A_SCRATCH_ID}/scratch"
+        ),
         json_body={"baseRevision": 1, "expectedVersion": None},
         member_allowed=_may_edit,
     ),
     ("DELETE", "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/scratch"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_MEMBER),
-        lambda slug: f"/api/v1/tenants/{slug}/roadmaps/{ROADMAP_A_SCRATCH_ID}/scratch",
+        lambda data: (
+            f"/api/v1/tenants/{data.tenant_a_slug}/roadmaps/{ROADMAP_A_SCRATCH_ID}/scratch"
+        ),
         member_allowed=_may_edit,
     ),
 }
@@ -1031,7 +1054,7 @@ def test_generated_role_by_route_matrix_exercises_every_route_and_principal(
         for (method, template), (app, _policy) in sorted(served.items()):
             client = editor if app is authz_app else public
             spec = CALL_SPECS[(method, template)]
-            path = spec.path_for(authz_data.tenant_a_slug)
+            path = spec.path_for(authz_data)
             for label, person_id, role_key in principals:
                 sid = (
                     _seed_live_session(worker_database, authz_data, person_id)
@@ -1080,7 +1103,7 @@ def test_every_non_get_route_refuses_missing_same_origin_proof(
             body, headers = spec.request()
             response = client.request(
                 method,
-                spec.path_for(authz_data.tenant_a_slug),
+                spec.path_for(authz_data),
                 headers={PERSON_ASSERTION_HEADER: str(authz_data.admin_a)} | headers,
                 json=body,
             )
@@ -1112,7 +1135,7 @@ def test_every_signed_in_non_get_route_refuses_a_missing_or_other_person(
                 person = {} if asserted is None else {PERSON_ASSERTION_HEADER: asserted}
                 response = client.request(
                     method,
-                    spec.path_for(authz_data.tenant_a_slug),
+                    spec.path_for(authz_data),
                     headers=SAME_ORIGIN_HEADERS | person | headers,
                     json=body,
                 )
@@ -1148,7 +1171,7 @@ def test_cross_tenant_sweep_returns_404_and_changes_nothing(
             body, headers = spec.request()
             response = client.request(
                 method,
-                spec.path_for(authz_data.tenant_a_slug),
+                spec.path_for(authz_data),
                 headers=_headers_for(method, authz_data.admin_b) | headers,
                 json=body,
             )
@@ -1342,12 +1365,19 @@ def test_roadmap_draft_and_publication_status_is_isolated_across_tenants(
 def test_roadmap_snapshots_are_isolated_across_tenants(
     authz_app: FastAPI, authz_data: AuthzFixture, worker_database: str
 ) -> None:
-    """STY-223 S4: snapshot history and published versions never leak across tenants."""
+    """STY-223 S4 & STY-184 S4: snapshot list and single-snapshot reads stay tenant-isolated."""
     with harness.admin_session(worker_database) as session:
         seeding.publish(session, authz_data.tenant_a_id, ROADMAP_A_ID, "authz-snap-pub-a")
         roadmap_b_id = seeding.roadmap(
             session, authz_data.tenant_b_id, "roadmap-b-snaps", published=True
         ).id
+        snapshot_b_id = seeding.snapshot_at(session, roadmap_b_id, 1)
+        other_a_snapshot_id = seeding.snapshot_at(session, UNASSIGNED_A_ID, 1)
+        lists_a_snapshot_id = session.scalars(
+            select(Snapshot.id).where(
+                Snapshot.tenant_id == authz_data.tenant_a_id, Snapshot.scope == "lists"
+            )
+        ).one()
         session.commit()
 
     with TestClient(authz_app) as client:
@@ -1358,6 +1388,17 @@ def test_roadmap_snapshots_are_isolated_across_tenants(
                     f"/api/v1/tenants/{authz_data.tenant_a_slug}/roadmaps/{roadmap_b_id}/snapshots{query}"
                 )
                 assert (cross.status_code, cross.json()["code"]) == (404, "request.not_found")
+            for forbidden_path in (
+                f"/api/v1/tenants/{authz_data.tenant_a_slug}/roadmaps/{roadmap_b_id}/snapshots/{snapshot_b_id}",
+                f"/api/v1/tenants/{authz_data.tenant_a_slug}/roadmaps/{ROADMAP_A_ID}/snapshots/{snapshot_b_id}",
+                f"/api/v1/tenants/{authz_data.tenant_a_slug}/roadmaps/{ROADMAP_A_ID}/snapshots/{other_a_snapshot_id}",
+                f"/api/v1/tenants/{authz_data.tenant_a_slug}/roadmaps/{ROADMAP_A_ID}/snapshots/{lists_a_snapshot_id}",
+            ):
+                cross_detail = client.get(forbidden_path)
+                assert (cross_detail.status_code, cross_detail.json()["code"]) == (
+                    404,
+                    "request.not_found",
+                )
 
         _set_principal(authz_app, authz_data.admin_a)
         snaps_a = {
@@ -1366,6 +1407,12 @@ def test_roadmap_snapshots_are_isolated_across_tenants(
                 f"/api/v1/tenants/{authz_data.tenant_a_slug}/roadmaps/{ROADMAP_A_ID}/snapshots"
             ).json()["snapshots"]
         }
+        detail_a = client.get(
+            f"/api/v1/tenants/{authz_data.tenant_a_slug}/roadmaps/{ROADMAP_A_ID}/snapshots/{authz_data.snapshot_a_id}"
+        )
+        assert detail_a.status_code == 200
+        assert detail_a.json()["id"] == str(authz_data.snapshot_a_id)
+
         _set_principal(authz_app, authz_data.admin_b)
         snaps_b = {
             s["id"]
@@ -1373,6 +1420,11 @@ def test_roadmap_snapshots_are_isolated_across_tenants(
                 f"/api/v1/tenants/{authz_data.tenant_b_slug}/roadmaps/{roadmap_b_id}/snapshots"
             ).json()["snapshots"]
         }
+        detail_b = client.get(
+            f"/api/v1/tenants/{authz_data.tenant_b_slug}/roadmaps/{roadmap_b_id}/snapshots/{snapshot_b_id}"
+        )
+        assert detail_b.status_code == 200
+        assert detail_b.json()["id"] == str(snapshot_b_id)
         assert snaps_a
         assert snaps_b
         assert snaps_a.isdisjoint(snaps_b)
@@ -1487,7 +1539,7 @@ def test_every_non_exempt_get_route_makes_no_domain_write_and_cross_site_writes_
                 if app is not serving:
                     continue
                 _set_principal(authz_app, _authorised_person_for(policy, authz_data))
-                path = CALL_SPECS[("GET", template)].path_for(authz_data.tenant_a_slug)
+                path = CALL_SPECS[("GET", template)].path_for(authz_data)
 
                 for site_header in ("same-origin", None, "same-site", "cross-site"):
                     tracker.clear()

@@ -1,11 +1,11 @@
 # ADR-015: The roadmap database is PostgreSQL 18, scoped by tenant and keeping every version
 
 - Status: Accepted (owner, 2026-11-20, three reviews and grilling rounds 1–7)
-- Date: 2026-11-20 (last amended 2026-12-18, STY-221)
+- Date: 2026-11-20 (last amended 2026-12-18, STY-184)
 
 ## Binding rules
 
-_Synced through: STY-221 amendments; sections below are authoritative on conflict._
+_Synced through: STY-184 amendments; sections below are authoritative on conflict._
 
 - **Engine**: PostgreSQL 18 (`europe-west2`, UK backups/PITR), `uuidv7()` keys;
   personal data once in `people` (pseudonymisable); tests use real PostgreSQL as
@@ -60,7 +60,12 @@ _Synced through: STY-221 amendments; sections below are authoritative on conflic
 - **Publication**: `publications` pins `snapshot_id`, soft-ends (never deletes),
   refuses retired roadmaps; `roadmaps.published` frozen until `CHO-074`. Public site
   reads only via API under `roadmaps_site_reader` (restrictive published-only RLS, live
-  list names, exact-slug `tenants` GUC). Until `EPC-028` item 4,
+  list names, exact-slug `tenants` GUC). `GET …/snapshots/{snapshotId}` is a
+  publication-preview read resolving current tenant lists (active and retired) through
+  the v2 parser and list-by-ID resolver shared with `PublicReadService` (which omits
+  internal IDs and `short_name`) and `STY-185` (`409 roadmap.snapshot_unreadable` on
+  non-v2/corrupt/missing list entries; `lists_revision` history stays in `STY-192`).
+  Until `EPC-028` item 4,
   `roadmaps-import-sheets` runs as `migrator`→`owner` (forced RLS/triggers, owner
   `EXECUTE`/slug policy) into an existing empty tenant (lists/roadmaps/publications,
   never access).
@@ -943,6 +948,33 @@ to STY-150 amendments_ and _STY-166 amendments_ above, they hold; the rest stand
   `POST …/save-and-publish` suppress dormant `items` edits beneath `removals` and refuse
   unresolved pending tag IDs only on non-removed `items` and `newItems` with
   `409 roadmap.choice_not_listed` (UUIDs only).
+
+### STY-184 amendments
+
+From the owner's `STY-184` grilling and sizing approval (2026-12-13 and 2026-12-16,
+`STY-184` D6, D7 and D12). Where this bullet refines _History_ ("with names resolved
+through the list snapshot of exactly that revision") and _Publication_ ("A past version
+shows the names of its recorded list revision") above, it holds; the rest stands.
+
+- **Publication-preview snapshot reads resolve current tenant lists** (_History_,
+  _Publication_; `STY-184` D6, D7, D12): `GET /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/snapshots/{snapshotId}`
+  is a publication-preview read, so it joins the tenant's **current** list rows (active
+  and retired, ordering tags by `lower(name_en) COLLATE "C", name_en COLLATE "C", id`
+  and organisations by `national DESC, code COLLATE "C", id`) in one
+  `REPEATABLE READ READ ONLY` transaction via the shared v2 roadmap snapshot parser
+  (`apps/api/src/roadmaps_api/roadmap_snapshot.py`, requiring `short_name` and
+  `items[].id`, omitting `retired_at`) and shared list-entries-by-ID repository
+  (`apps/api/src/roadmaps_api/repositories/snapshot_lists.py`, separate from
+  `PublicReadRepository`). `PublicReadService` shares the same parser and repository
+  while continuing to omit internal IDs and `short_name` on the public wire, and
+  `STY-185` reuses them for publish-time validation. Historical list-name reconstruction
+  from `snapshots.lists_revision` across `schema_version` 1–3 `'lists'` snapshots is
+  reserved for side-by-side comparison and audit history (`STY-192`). Any non-v2
+  (`schema_version != 2`), corrupt-JSONB or missing-list-entry snapshot is refused on
+  preview with `409 roadmap.snapshot_unreadable` (logged at `error` level as
+  `roadmap_snapshot.unreadable` with parsed DB row UUIDs `tenant_id`, `roadmap_id`,
+  `snapshot_id`, closed `reason` and `code` alone, never payload text), while
+  `GET …/snapshots` stays unfiltered by `schema_version`.
 
 ## Consequences
 

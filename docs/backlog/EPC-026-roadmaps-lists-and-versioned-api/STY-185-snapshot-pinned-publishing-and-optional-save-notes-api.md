@@ -4,7 +4,7 @@
 - **Type**: Feature
 - **Area**: API + Infrastructure + Docs
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: STY-141 (hard, Done), STY-148 (hard, Done), STY-154 (hard, Done), STY-175 (hard, Done), STY-184 (hard), STY-224 (hard)
+- **Depends on**: STY-141 (hard, Done), STY-148 (hard, Done), STY-154 (hard, Done), STY-175 (hard, Done), STY-184 (hard, Done), STY-224 (hard)
 - **Binding ADRs**: ADR-015 §Editing, §History, §Publication, §STY-130 and STY-132
   amendments, §STY-140 amendments, §STY-166 amendments; ADR-017 §Errors, §The contract
   with the editor; ADR-019 §What members and assigned leads may do, §Enforcement;

@@ -1,10 +1,7 @@
 import { type RefObject, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import {
-  PinnedFoot,
-  type PinnedFootTone,
-} from "@/components/layout/pinned-foot"
+import { PinnedFoot } from "@/components/layout/pinned-foot"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import {
@@ -28,7 +25,7 @@ import {
 import {
   discardable,
   editAction,
-  type PinnedDraftPublish,
+  pinnedDraftPublish,
   publishAction,
 } from "./pending-changes-store"
 import { PublishDialog } from "./publish-dialog"
@@ -40,7 +37,8 @@ import { PublishedStateNotice } from "./published-state-notice"
 import { RefusalNotice } from "./refusal-notice"
 import { SaveDraftDialog } from "./save-draft-dialog"
 import { ScratchSyncNotice } from "./scratch-sync-notice"
-import { scratchFootTone, type ScratchSyncPhase } from "./scratch-sync-policy"
+import { roadmapFootTone, type ScratchSyncPhase } from "./scratch-sync-policy"
+import { useDraftSaveInputs } from "./use-draft-save-inputs"
 import { usePublish } from "./use-publish"
 import type { PublishSnapshotState } from "./use-publish-snapshot"
 import type { PublishedState } from "./use-published-state"
@@ -87,14 +85,17 @@ export function RoadmapPublishing({
   const [confirming, setConfirming] = useState(false)
   // What the dialog listed when it was confirmed: set then, dropped when it is next asked.
   const [confirmed, setConfirmed] = useState<RoadmapChanges | null>(null)
-  const [note, setNote] = useState("")
-  const [markUpdated, setMarkUpdated] = useState(false)
-  const clearDraftInputs = () => {
-    setNote("")
-    setMarkUpdated(false)
-  }
+  const changes = snapshot.changes.get(roadmap.id)
+  const count = countChanges(changes)
+  const publishing = snapshot.publishing.has(roadmap.id)
+  const draftInputs = useDraftSaveInputs(
+    controller,
+    scratchSnapshot,
+    count,
+    publishing,
+  )
   const publish = usePublish(roadmap, {
-    onSaved: draftMode ? clearDraftInputs : undefined,
+    onSaved: draftMode ? draftInputs.clear : undefined,
   })
   const [discardMode, setDiscardMode] = useState<DiscardDialogVariant | null>(
     null,
@@ -111,10 +112,6 @@ export function RoadmapPublishing({
   const publishAfterReviewRef = useRef(false)
   // Original trigger when `SaveDraftDialog` opens from `"Save to shared draft first…"`.
   const draftReturnToRef = useRef<HTMLElement | null>(null)
-  const pendingPublishNowRef = useRef<{
-    readonly pinned: PinnedDraftPublish
-    readonly from: HTMLButtonElement
-  } | null>(null)
   const outcomeNoticeRef = useRef<HTMLDivElement>(null)
   const publishedStateNoticeRef = useRef<HTMLDivElement>(null)
   const publishSnapshotNoticeRef = useRef<HTMLDivElement>(null)
@@ -127,9 +124,6 @@ export function RoadmapPublishing({
   )
   const wasLoadingLatestRef = useRef(false)
 
-  const changes = snapshot.changes.get(roadmap.id)
-  const count = countChanges(changes)
-  const publishing = snapshot.publishing.has(roadmap.id)
   const outcome = snapshot.notices.get(roadmap.id)
   const action = editAction(roadmap, draftMode)
   const sheetsAction = publishAction(roadmap)
@@ -141,33 +135,10 @@ export function RoadmapPublishing({
 
   const scratchPhase = scratchSnapshot?.phase ?? null
   const generation = scratchSnapshot?.generation ?? 0
-  const consumedUncertainSaves = scratchSnapshot?.consumedUncertainSaves ?? 0
   const { publishHeld: scratchHoldsPublish, discardHeld: scratchHoldsDiscard } =
     scratchSync
 
-  // STY-187 D10: clear in-memory note and date tick on controller reset/let-go,
-  // confirmed post-Refresh unconfirmed save landing, or when zero private edits remain.
-  const [seenDraftReset, setSeenDraftReset] = useState({
-    controller,
-    generation,
-    consumedUncertainSaves,
-  })
-  if (
-    seenDraftReset.controller !== controller ||
-    seenDraftReset.generation !== generation ||
-    seenDraftReset.consumedUncertainSaves !== consumedUncertainSaves
-  ) {
-    setSeenDraftReset({ controller, generation, consumedUncertainSaves })
-    if (note !== "" || markUpdated) clearDraftInputs()
-  }
-  if (draftMode && count === 0 && !publishing && (note !== "" || markUpdated)) {
-    clearDraftInputs()
-  }
-
-  const pinnedPublish =
-    outcome?.kind === "published" && outcome.action === "draft"
-      ? outcome.pinnedPublish
-      : undefined
+  const pinnedPublish = pinnedDraftPublish(outcome)
   const pinnedAlreadyPublished =
     pinnedPublish !== undefined &&
     roadmap.draftStatus?.publication?.snapshotId === pinnedPublish.snapshotId
@@ -177,10 +148,8 @@ export function RoadmapPublishing({
     pinnedPublish !== undefined &&
     !pinnedAlreadyPublished
   const alreadyMatchesPublished =
-    roadmap.published &&
-    roadmap.draftStatus !== undefined &&
-    roadmap.draftStatus.publication?.snapshotId ===
-      roadmap.draftStatus.latestSnapshotId
+    roadmap.draftStatus?.publication != null &&
+    !roadmap.draftStatus.hasUnpublishedChanges
 
   // Reset dismissed state when leaving `forbidden` so a future access loss always shows 1A4.
   if (forbiddenDismissed && scratchPhase !== "forbidden") {
@@ -199,30 +168,28 @@ export function RoadmapPublishing({
   }
   if (reviewing && !roadmap.canEdit) setReviewing(false)
 
-  // STY-187 D9: clear stale `2C2` post-save notice when live cache publishes the saved
-  // snapshot or when the controller resets/lets go.
+  // STY-187 D9: clear stale `2C2` post-save notice when the controller resets/lets go or
+  // live cache shows the saved snapshot is already published (kept in an effect so store
+  // subscribers are never mutated during render).
   const prevGenerationRef = useRef({ controller, generation })
   useEffect(() => {
     const prev = prevGenerationRef.current
     prevGenerationRef.current = { controller, generation }
-    if (prev.controller === controller && prev.generation === generation) return
-    const current = store.getSnapshot().notices.get(roadmap.id)
-    if (current?.kind === "published" && current.action === "draft") {
-      store.clearNotice(roadmap.id)
+    if (prev.controller !== controller || prev.generation !== generation) {
+      store.clearDraftNotice(roadmap.id)
+      return
     }
-  }, [controller, generation, roadmap.id, store])
-
-  useEffect(() => {
-    if (!pinnedAlreadyPublished) return
-    const current = store.getSnapshot().notices.get(roadmap.id)
-    if (
-      current?.kind === "published" &&
-      current.action === "draft" &&
-      current.pinnedPublish?.snapshotId === pinnedPublish.snapshotId
-    ) {
-      store.clearNotice(roadmap.id)
+    if (pinnedAlreadyPublished) {
+      store.clearDraftNotice(roadmap.id, pinnedPublish.snapshotId)
     }
-  }, [pinnedAlreadyPublished, pinnedPublish, roadmap.id, store])
+  }, [
+    controller,
+    generation,
+    pinnedAlreadyPublished,
+    pinnedPublish,
+    roadmap.id,
+    store,
+  ])
 
   const announce = (text: string) => {
     setAnnouncement((last) => ({ serial: (last?.serial ?? 0) + 1, text }))
@@ -290,8 +257,8 @@ export function RoadmapPublishing({
     if (!roadmap.canEdit || scratchHoldsPublish) return
     setConfirmed(changes ?? NO_CHANGES)
     void publish(
-      markUpdated ? localToday() : undefined,
-      draftMode ? note : undefined,
+      draftInputs.markUpdated ? localToday() : undefined,
+      draftMode ? draftInputs.note : undefined,
     ).finally(() => {
       setConfirming(false)
     })
@@ -301,7 +268,7 @@ export function RoadmapPublishing({
     if (!roadmap.canEdit || scratchHoldsPublish) return
     draftReturnToRef.current = null
     // Sheets mode resets "Mark as updated today" on open; API mode keeps note & tick across Cancel (D10).
-    if (!draftMode) setMarkUpdated(false)
+    if (!draftMode) draftInputs.setMarkUpdated(false)
     setConfirmed(null)
     setConfirming(true)
   })
@@ -311,20 +278,6 @@ export function RoadmapPublishing({
     draftReturnToRef.current = trigger
     setConfirmed(null)
     setConfirming(true)
-  }
-
-  const runPublishNow = useSessionAction(() => {
-    const request = pendingPublishNowRef.current
-    pendingPublishNowRef.current = null
-    if (!request) return
-    publishSnapshot.askPinned(request.pinned, request.from)
-  })
-  const handlePublishNow = (
-    pinned: PinnedDraftPublish,
-    from: HTMLButtonElement,
-  ) => {
-    pendingPublishNowRef.current = { pinned, from }
-    runPublishNow(from)
   }
 
   const openOrdinaryDiscard = () => {
@@ -370,7 +323,7 @@ export function RoadmapPublishing({
       .then((result) => {
         switch (result.status) {
           case "discarded":
-            clearDraftInputs()
+            draftInputs.clear()
             if (mode === "tab-only" || !roadmap.canEdit) {
               store.clearNotice(roadmap.id)
               publishedState.dismissNotice()
@@ -385,7 +338,7 @@ export function RoadmapPublishing({
             discardFocusRef.current = () => heading.current
             break
           case "already-saved":
-            clearDraftInputs()
+            draftInputs.clear()
             announce(t("roadmaps.privateEdits.announcements.alreadySaved"))
             discardFocusRef.current = () => heading.current
             break
@@ -422,17 +375,14 @@ export function RoadmapPublishing({
     void controller.retry()
   })
 
-  const baseFootTone = scratchFootTone(scratchPhase)
-  const footTone: PinnedFootTone =
-    baseFootTone !== "info" || !draftMode
-      ? baseFootTone
-      : outcome?.kind === "failed" ||
-          publishSnapshot.notice?.kind === "failed" ||
-          publishSnapshot.notice?.kind === "snapshot-unreadable"
-        ? "destructive"
-        : refused !== null || outcome?.kind === "not-listed"
-          ? "warning"
-          : "info"
+  const footTone = roadmapFootTone({
+    phase: scratchPhase,
+    draftMode,
+    ...(outcome !== undefined ? { outcomeKind: outcome.kind } : {}),
+    ...(publishSnapshot.notice !== null
+      ? { publishSnapshotKind: publishSnapshot.notice.kind }
+      : {}),
+  })
 
   return (
     <>
@@ -516,7 +466,7 @@ export function RoadmapPublishing({
                 publishedAt={roadmap.draftStatus?.publication?.publishedAt}
                 alreadyMatchesPublished={alreadyMatchesPublished}
                 canPublishNow={canPublishNow}
-                onPublishNow={handlePublishNow}
+                onPublishNow={publishSnapshot.askPinned}
                 onDismiss={dismissOutcome}
               />
             )}
@@ -607,10 +557,10 @@ export function RoadmapPublishing({
           roadmapPublished={roadmap.published}
           publishedAt={roadmap.draftStatus?.publication?.publishedAt}
           publishing={publishing}
-          note={note}
-          onNoteChange={setNote}
-          markUpdated={markUpdated}
-          onMarkUpdatedChange={setMarkUpdated}
+          note={draftInputs.note}
+          onNoteChange={draftInputs.setNote}
+          markUpdated={draftInputs.markUpdated}
+          onMarkUpdatedChange={draftInputs.setMarkUpdated}
           notice={() => outcomeNoticeRef.current ?? scratchNoticeRef.current}
           returnTo={() =>
             draftReturnToRef.current?.isConnected
@@ -628,8 +578,8 @@ export function RoadmapPublishing({
           action={sheetsAction}
           changes={confirmed ?? changes ?? NO_CHANGES}
           publishing={publishing}
-          markUpdated={markUpdated}
-          onMarkUpdatedChange={setMarkUpdated}
+          markUpdated={draftInputs.markUpdated}
+          onMarkUpdatedChange={draftInputs.setMarkUpdated}
           notice={() => outcomeNoticeRef.current ?? scratchNoticeRef.current}
           returnTo={() => publishButtonRef.current ?? footFocusTarget()}
           onConfirm={confirm}

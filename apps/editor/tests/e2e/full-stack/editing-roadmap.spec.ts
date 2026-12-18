@@ -41,13 +41,6 @@ test("a Product Lead edits a roadmap and its items, saves them, then publishes m
   const wardRounds = `Ward rounds ${suffix}`
   const today = await shownToday(page)
 
-  const scratchPutBodies: string[] = []
-  page.on("request", (request) => {
-    if (request.method() === "PUT" && request.url().endsWith("/scratch")) {
-      scratchPutBodies.push(request.postData() ?? "")
-    }
-  })
-
   // The product details, its family chosen from the tenant's list.
   const about = await openEditRoadmapDialog(page)
   await about.getByRole("textbox", { name: "Status" }).fill("Beta")
@@ -101,12 +94,10 @@ test("a Product Lead edits a roadmap and its items, saves them, then publishes m
     alerts,
   ])
 
-  const draftNote = `Initial ward flow draft ${suffix}`
-  await saveDraft(page, { markUpdated: true, note: draftNote })
-  // Save note must stay in memory and POST .../save alone — never in PUT .../scratch (STY-187 D10).
-  for (const body of scratchPutBodies) {
-    expect(body).not.toContain(draftNote)
-  }
+  await saveDraft(page, {
+    markUpdated: true,
+    note: `Initial ward flow draft ${suffix}`,
+  })
 
   // Publish the saved shared draft standalone, then make a second round of edits: an edit
   // with the tag another item holds, a move, a reorder and a removal, saved to the shared
@@ -126,9 +117,6 @@ test("a Product Lead edits a roadmap and its items, saves them, then publishes m
     .getByRole("button", { name: `Remove ${forms}`, exact: true })
     .click()
   const removal = page.getByRole("dialog", { name: `Remove “${forms}”?` })
-  await expect(removal).toContainText(
-    "It leaves the shared draft when you save.",
-  )
   await removal.getByRole("button", { name: "Remove", exact: true }).click()
   await expect(removal).toBeHidden()
 

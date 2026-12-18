@@ -424,41 +424,4 @@ describe("useControllerSave — saveDraft, replay provenance and post-Refresh le
     })
     expect(beforeReadBack).not.toHaveBeenCalled()
   })
-
-  it("does not treat an earlier consumed save-draft on a published roadmap as fulfilling parity save (republishIfPublished)", async () => {
-    const { scratchDouble, startSave } = await renderSaveHarness(roadmap)
-
-    const first = startSave({ mode: "save-draft" })
-    await waitFor(() => {
-      expect(scratchDouble.draftSaves).toHaveLength(1)
-    })
-    await act(async () => {
-      scratchDouble.draftSaves[0]?.control.resolve({ status: "unconfirmed" })
-      await first
-    })
-
-    const beforeReadBack = vi.fn()
-    const second = startSave({
-      mode: "save",
-      beforeReadBack,
-      writeLabel: () => "publish",
-    })
-    await waitFor(() => {
-      expect(scratchDouble.reads).toHaveLength(2)
-    })
-
-    let outcome: ControllerSaveResult | undefined
-    await act(async () => {
-      scratchDouble.reads[1]?.control.resolve({ status: "absent" })
-      outcome = await second
-    })
-
-    expect(outcome).toMatchObject({
-      kind: "already-saved",
-      mode: "save-draft",
-      public: false,
-      deferred: false,
-    })
-    expect(beforeReadBack).not.toHaveBeenCalled()
-  })
 })

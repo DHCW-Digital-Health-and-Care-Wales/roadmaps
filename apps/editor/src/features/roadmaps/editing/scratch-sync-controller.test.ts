@@ -432,7 +432,7 @@ describe("ScratchSyncController — S1: Only one operation owns the version", ()
     await flushMicrotasks()
     expect(ctx.double.writes).toHaveLength(1)
 
-    const savePromise = ctx.controller.save()
+    const savePromise = ctx.controller.saveDraft()
     const discardPromise = ctx.controller.discard()
     await flushMicrotasks()
 
@@ -440,11 +440,11 @@ describe("ScratchSyncController — S1: Only one operation owns the version", ()
     await flushMicrotasks()
 
     // Save runs first in submission order, not overtaken by Discard.
-    expect(ctx.double.saves).toHaveLength(1)
+    expect(ctx.double.draftSaves).toHaveLength(1)
     expect(ctx.double.discards).toHaveLength(0)
 
     const savedRoadmap = saved(roadmap)
-    ctx.double.saves[0]?.control.resolve(savedRoadmap)
+    ctx.double.draftSaves[0]?.control.resolve(savedRoadmap)
     await expect(savePromise).resolves.toEqual(savedRoadmap)
     await expect(discardPromise).resolves.toEqual({ status: "discarded" })
     await flushMicrotasks()
@@ -465,7 +465,7 @@ describe("ScratchSyncController — S1: Only one operation owns the version", ()
     expect(ctx.double.writes).toHaveLength(1)
 
     const discardPromise = ctx.controller.discard()
-    const savePromise = ctx.controller.save()
+    const savePromise = ctx.controller.saveDraft()
     await flushMicrotasks()
 
     ctx.double.writes[0]?.control.resolve(written(VERSION_1, T1))
@@ -480,7 +480,7 @@ describe("ScratchSyncController — S1: Only one operation owns the version", ()
     await expect(savePromise).resolves.toEqual({ status: "blocked" })
     await flushMicrotasks()
     expect(ctx.double.writes).toHaveLength(1)
-    expect(ctx.double.saves).toHaveLength(0)
+    expect(ctx.double.draftSaves).toHaveLength(0)
   })
 
   it("routes Save through the queue: resolves active pending tags (skipping dormant), skips redundant PUT on same UUID, clears version before settling, and syncs edits made during Save with expectedVersion: null (D2, D5, D9)", async () => {
@@ -511,7 +511,7 @@ describe("ScratchSyncController — S1: Only one operation owns the version", ()
     )
     await flushMicrotasks()
 
-    const saving = ctx.controller.save()
+    const saving = ctx.controller.saveDraft()
     await flushMicrotasks()
 
     expect(ctx.double.tagResolutions).toHaveLength(1)
@@ -533,9 +533,8 @@ describe("ScratchSyncController — S1: Only one operation owns the version", ()
     await flushMicrotasks()
 
     expect(ctx.double.writes).toHaveLength(1)
-    expect(ctx.double.saves).toHaveLength(1)
-    expect(ctx.double.saves[0]?.input).toMatchObject({
-      mode: "save",
+    expect(ctx.double.draftSaves).toHaveLength(1)
+    expect(ctx.double.draftSaves[0]?.input).toMatchObject({
       scratchVersion: VERSION_1,
     })
 
@@ -547,7 +546,7 @@ describe("ScratchSyncController — S1: Only one operation owns the version", ()
     expect(ctx.double.writes).toHaveLength(1)
 
     const savedRoadmap = saved(roadmap)
-    ctx.double.saves[0]?.control.resolve(savedRoadmap)
+    ctx.double.draftSaves[0]?.control.resolve(savedRoadmap)
     await expect(saving).resolves.toEqual(savedRoadmap)
     await flushMicrotasks()
 
@@ -581,9 +580,9 @@ describe("ScratchSyncController — S1: Only one operation owns the version", ()
     ctx.double.writes[0]?.control.resolve(written(VERSION_1, T1))
     await flushMicrotasks()
 
-    const saving = ctx.controller.save()
+    const saving = ctx.controller.saveDraft()
     await flushMicrotasks()
-    expect(ctx.double.saves).toHaveLength(1)
+    expect(ctx.double.draftSaves).toHaveLength(1)
 
     // While Save is in flight, user undoes all three edits back to their original values.
     ctx.store.update(roadmap.id, (c) => {
@@ -596,7 +595,7 @@ describe("ScratchSyncController — S1: Only one operation owns the version", ()
     await flushMicrotasks()
 
     const savedRoadmap = saved(roadmap)
-    ctx.double.saves[0]?.control.resolve(savedRoadmap)
+    ctx.double.draftSaves[0]?.control.resolve(savedRoadmap)
     await expect(saving).resolves.toEqual(savedRoadmap)
     await flushMicrotasks()
 
@@ -619,7 +618,7 @@ describe("ScratchSyncController — S1: Only one operation owns the version", ()
     await hydrateAbsent(ctx)
     await syncTitle(ctx, "Saved Title", VERSION_1, T1)
 
-    const saving = ctx.controller.save({
+    const saving = ctx.controller.saveDraft({
       afterSaved: () => {
         // Simulate reconcileOnRead converging the store before settlement.
         ctx.store.update(roadmap.id, () => NO_CHANGES, { source: "reconcile" })
@@ -628,7 +627,7 @@ describe("ScratchSyncController — S1: Only one operation owns the version", ()
     })
     await flushMicrotasks()
     const savedRoadmap = saved(roadmap)
-    ctx.double.saves[0]?.control.resolve(savedRoadmap)
+    ctx.double.draftSaves[0]?.control.resolve(savedRoadmap)
     await expect(saving).resolves.toEqual(savedRoadmap)
     await flushMicrotasks()
 
@@ -648,12 +647,12 @@ describe("ScratchSyncController — S1: Only one operation owns the version", ()
     await flushMicrotasks()
 
     const readBack = deferred<{ readonly settleNow: true }>()
-    const saving = ctx.controller.save({
+    const saving = ctx.controller.saveDraft({
       afterSaved: () => readBack.promise,
     })
     await flushMicrotasks()
     const savedRoadmap = saved(roadmap)
-    ctx.double.saves[0]?.control.resolve(savedRoadmap)
+    ctx.double.draftSaves[0]?.control.resolve(savedRoadmap)
     await flushMicrotasks()
 
     // User undoes title while afterSaved is still awaiting read-back; read-back then converges vision.
@@ -689,9 +688,9 @@ describe("ScratchSyncController — S1: Only one operation owns the version", ()
     ctx.double.writes[0]?.control.resolve(written(VERSION_1, T1))
     await flushMicrotasks()
 
-    const saving = ctx.controller.save()
+    const saving = ctx.controller.saveDraft()
     await flushMicrotasks()
-    ctx.double.saves[0]?.control.resolve({ status: "unconfirmed" })
+    ctx.double.draftSaves[0]?.control.resolve({ status: "unconfirmed" })
     await expect(saving).resolves.toEqual({ status: "unconfirmed" })
 
     // User undoes title after unconfirmed Save -> GET .../scratch answers absent.
@@ -722,19 +721,19 @@ describe("ScratchSyncController — S1: Only one operation owns the version", ()
     await hydrateAbsent(ctx)
     await syncTitle(ctx, "Saved once", VERSION_1, T1)
 
-    const first = ctx.controller.save()
+    const first = ctx.controller.saveDraft()
     await flushMicrotasks()
-    ctx.double.saves[0]?.control.resolve({ status: "unconfirmed" })
+    ctx.double.draftSaves[0]?.control.resolve({ status: "unconfirmed" })
     await expect(first).resolves.toEqual({ status: "unconfirmed" })
 
-    const retrySave = ctx.controller.save()
+    const retrySave = ctx.controller.saveDraft()
     await flushMicrotasks()
     expect(ctx.double.reads).toHaveLength(2)
     ctx.double.reads[1]?.control.resolve({ status: "absent" })
 
     await expect(retrySave).resolves.toEqual({
       status: "already-saved",
-      mode: "save",
+      mode: "save-draft",
     })
     expect(ctx.store.getSnapshot().changes.has(roadmap.id)).toBe(false)
     expect(ctx.controller.getSnapshot()).toMatchObject({
@@ -816,7 +815,7 @@ describe("ScratchSyncController — S1: Only one operation owns the version", ()
 
     await expect(queuedPublish).resolves.toEqual({ status: "version-conflict" })
     await expect(queuedDiscard).resolves.toEqual({ status: "version-conflict" })
-    expect(ctx.double.saves).toHaveLength(0)
+    expect(ctx.double.draftSaves).toHaveLength(0)
     expect(ctx.double.discards).toHaveLength(0)
   })
 
@@ -841,7 +840,7 @@ describe("ScratchSyncController — S1: Only one operation owns the version", ()
     await flushMicrotasks()
 
     // First Save: retired tag returns not-listed without PUT or POST .../save.
-    const retiredSave = ctx.controller.save()
+    const retiredSave = ctx.controller.saveDraft()
     await flushMicrotasks()
     ctx.double.tagResolutions[0]?.control.resolve({
       status: "retired",
@@ -860,7 +859,7 @@ describe("ScratchSyncController — S1: Only one operation owns the version", ()
 
     // Second Save: POST /tags matches an existing tenant tag with a different UUID,
     // and the required replacement PUT fails on the network.
-    const failingSave = ctx.controller.save()
+    const failingSave = ctx.controller.saveDraft()
     await flushMicrotasks()
     ctx.double.tagResolutions[1]?.control.resolve({
       status: "resolved",
@@ -891,7 +890,7 @@ describe("ScratchSyncController — S1: Only one operation owns the version", ()
     })
 
     // Third Save still remembers the unconfirmed tag rewrite and sends PUT before Save.
-    const nextSave = ctx.controller.save()
+    const nextSave = ctx.controller.saveDraft()
     await flushMicrotasks()
     expect(ctx.double.tagResolutions).toHaveLength(2)
     expect(ctx.double.writes).toHaveLength(3)
@@ -899,7 +898,7 @@ describe("ScratchSyncController — S1: Only one operation owns the version", ()
       expectedVersion: VERSION_1,
       resolvedTags: [{ id: EXISTING_TAG_ID, en: "Existing Tag", cy: "Tag" }],
     })
-    expect(ctx.double.saves).toHaveLength(0)
+    expect(ctx.double.draftSaves).toHaveLength(0)
 
     ctx.double.writes[2]?.control.resolve(
       written(VERSION_2, T2, {
@@ -908,10 +907,10 @@ describe("ScratchSyncController — S1: Only one operation owns the version", ()
     )
     await flushMicrotasks()
 
-    expect(ctx.double.saves).toHaveLength(1)
-    expect(ctx.double.saves[0]?.input.scratchVersion).toBe(VERSION_2)
+    expect(ctx.double.draftSaves).toHaveLength(1)
+    expect(ctx.double.draftSaves[0]?.input.scratchVersion).toBe(VERSION_2)
     const savedDraft = saved({ ...roadmap, published: false })
-    ctx.double.saves[0]?.control.resolve(savedDraft)
+    ctx.double.draftSaves[0]?.control.resolve(savedDraft)
     await expect(nextSave).resolves.toEqual(savedDraft)
     expect(ctx.double.discards).toHaveLength(0)
     expect(ctx.controller.getSnapshot().version).toBeNull()
@@ -922,7 +921,7 @@ describe("ScratchSyncController — S1: Only one operation owns the version", ()
     await hydrateAbsent(ctx)
     await syncTitle(ctx, "NHS App", VERSION_1, T1)
 
-    const refusedSave = ctx.controller.save({ today: "2026-12-18" })
+    const refusedSave = ctx.controller.saveDraft({ today: "2026-12-18" })
     await flushMicrotasks()
 
     expect(ctx.double.writes).toHaveLength(2)
@@ -934,7 +933,7 @@ describe("ScratchSyncController — S1: Only one operation owns the version", ()
     ctx.double.writes[1]?.control.resolve(written(VERSION_2, T2))
     await flushMicrotasks()
 
-    ctx.double.saves[0]?.control.resolve({
+    ctx.double.draftSaves[0]?.control.resolve({
       status: "refused",
       conflicts: [
         {
@@ -1036,9 +1035,9 @@ describe("ScratchSyncController — S1: Only one operation owns the version", ()
     await hydrateAbsent(ctx)
     await syncTitle(ctx, "Saved edit", VERSION_1, T1)
 
-    const saving = ctx.controller.save()
+    const saving = ctx.controller.saveDraft()
     await flushMicrotasks()
-    ctx.double.saves[0]?.control.resolve({ status: "unconfirmed" })
+    ctx.double.draftSaves[0]?.control.resolve({ status: "unconfirmed" })
     await expect(saving).resolves.toEqual({ status: "unconfirmed" })
     await flushMicrotasks()
 
@@ -1083,9 +1082,9 @@ describe("ScratchSyncController — S1: Only one operation owns the version", ()
     await hydrateAbsent(ctx)
     await syncTitle(ctx, "Unsaved edit", VERSION_1, T1)
 
-    const saving = ctx.controller.save()
+    const saving = ctx.controller.saveDraft()
     await flushMicrotasks()
-    ctx.double.saves[0]?.control.resolve({ status: "unconfirmed" })
+    ctx.double.draftSaves[0]?.control.resolve({ status: "unconfirmed" })
     await expect(saving).resolves.toEqual({ status: "unconfirmed" })
 
     ctx.store.update(roadmap.id, (c) =>
@@ -1115,9 +1114,9 @@ describe("ScratchSyncController — S1: Only one operation owns the version", ()
     await hydrateAbsent(ctx)
     await syncTitle(ctx, "Committed before 500", VERSION_1, T1)
 
-    const saving = ctx.controller.save()
+    const saving = ctx.controller.saveDraft()
     await flushMicrotasks()
-    ctx.double.saves[0]?.control.reject(
+    ctx.double.draftSaves[0]?.control.reject(
       new AppError("unknown", { status: 500, retryable: true }),
     )
     await expect(saving).rejects.toMatchObject({ status: 500 })
@@ -1446,7 +1445,9 @@ describe("ScratchSyncController — S2: Recovery never overwrites another tab", 
     })
 
     // Save in sync-invalid returns invalid consistently at call time.
-    await expect(ctx.controller.save()).resolves.toEqual({ status: "invalid" })
+    await expect(ctx.controller.saveDraft()).resolves.toEqual({
+      status: "invalid",
+    })
 
     await ctx.controller.retry()
     expect(ctx.double.writes).toHaveLength(1)
@@ -1495,7 +1496,7 @@ describe("ScratchSyncController — S2: Recovery never overwrites another tab", 
     ).toBe("Tab B unsynced")
 
     // Both Save and Discard report version-conflict consistently while in stale-conflict.
-    await expect(ctx.controller.save()).resolves.toEqual({
+    await expect(ctx.controller.saveDraft()).resolves.toEqual({
       status: "version-conflict",
     })
     await expect(ctx.controller.discard()).resolves.toEqual({
@@ -1557,13 +1558,13 @@ describe("ScratchSyncController — S2: Recovery never overwrites another tab", 
     await hydrateAbsent(ctx)
     await syncTitle(ctx, "Save conflict", VERSION_1, T1)
 
-    const saving = ctx.controller.save()
+    const saving = ctx.controller.saveDraft()
     await flushMicrotasks()
-    expect(ctx.double.saves).toHaveLength(1)
-    ctx.double.saves[0]?.control.resolve({ status: "version-conflict" })
+    expect(ctx.double.draftSaves).toHaveLength(1)
+    ctx.double.draftSaves[0]?.control.resolve({ status: "version-conflict" })
     await flushMicrotasks()
 
-    expect(ctx.double.saves).toHaveLength(1)
+    expect(ctx.double.draftSaves).toHaveLength(1)
     expect(ctx.double.writes).toHaveLength(1)
     expect(ctx.double.reads).toHaveLength(2)
     ctx.double.reads[1]?.control.resolve({ status: "absent" })
@@ -1592,7 +1593,7 @@ describe("ScratchSyncController — S2: Recovery never overwrites another tab", 
       editingHeld: true,
     })
 
-    await expect(ctx.controller.save()).resolves.toEqual({
+    await expect(ctx.controller.saveDraft()).resolves.toEqual({
       status: "unreadable",
     })
     await expect(ctx.controller.discard()).resolves.toEqual({
@@ -1634,7 +1635,7 @@ describe("ScratchSyncController — S2: Recovery never overwrites another tab", 
       unsyncedCount: 1,
       hasUnsyncedWork: true,
     })
-    await expect(ctx.controller.save()).rejects.toMatchObject({
+    await expect(ctx.controller.saveDraft()).rejects.toMatchObject({
       kind: "forbidden",
     })
 
@@ -1686,7 +1687,7 @@ describe("ScratchSyncController — S2: Recovery never overwrites another tab", 
     await flushMicrotasks()
 
     expect(ctx.controller.getSnapshot().phase).toBe("not-found")
-    await expect(ctx.controller.save()).resolves.toEqual({
+    await expect(ctx.controller.saveDraft()).resolves.toEqual({
       status: "roadmap-not-found",
     })
     await expect(ctx.controller.discard()).resolves.toEqual({
@@ -1828,9 +1829,9 @@ describe("ScratchSyncController — S3: Late answers cannot restart a discarded 
     await hydrateAbsent(ctx)
     await syncTitle(ctx, "Saved edit", VERSION_1, T1)
 
-    const saveAttempt = ctx.controller.save()
+    const saveAttempt = ctx.controller.saveDraft()
     await flushMicrotasks()
-    ctx.double.saves[0]?.control.reject(
+    ctx.double.draftSaves[0]?.control.reject(
       new AppError("unauthenticated", { status: 401 }),
     )
     await expect(saveAttempt).rejects.toMatchObject({ kind: "unauthenticated" })
@@ -1838,7 +1839,7 @@ describe("ScratchSyncController — S3: Late answers cannot restart a discarded 
 
     ctx.controller.resumeForPerson(PERSON_1)
     await flushMicrotasks()
-    expect(ctx.double.saves).toHaveLength(1)
+    expect(ctx.double.draftSaves).toHaveLength(1)
     expect(ctx.double.writes).toHaveLength(1)
     expect(ctx.controller.getSnapshot().phase).toBe("synced")
 
@@ -1999,6 +2000,7 @@ describe("ScratchSyncController — S3: Late answers cannot restart a discarded 
 
     expect(ctx.double.writes).toHaveLength(0)
     expect(ctx.double.saves).toHaveLength(0)
+    expect(ctx.double.draftSaves).toHaveLength(0)
   })
 
   it("detaches before local discard on lifecycle let-go, sends zero DELETE, and ignores late PUT answers (D15)", async () => {
@@ -2099,9 +2101,9 @@ describe("ScratchSyncController — S3: Late answers cannot restart a discarded 
     await hydrateAbsent(ctx)
     await syncTitle(ctx, "Gen 1 edit", VERSION_1, T1)
 
-    const gen1Save = ctx.controller.save()
+    const gen1Save = ctx.controller.saveDraft()
     await flushMicrotasks()
-    expect(ctx.double.saves).toHaveLength(1)
+    expect(ctx.double.draftSaves).toHaveLength(1)
 
     // Access is lost (settling gen 1 Save) and restored in a new generation.
     await ctx.controller.syncAccess({ ...roadmap, canEdit: false }, items)
@@ -2118,16 +2120,16 @@ describe("ScratchSyncController — S3: Late answers cannot restart a discarded 
     ctx.double.writes[1]?.control.resolve(written(VERSION_2, T2))
     await flushMicrotasks()
 
-    const gen2Save = ctx.controller.save()
+    const gen2Save = ctx.controller.saveDraft()
     await flushMicrotasks()
-    expect(ctx.double.saves).toHaveLength(2)
+    expect(ctx.double.draftSaves).toHaveLength(2)
 
     // Late rejection from gen 1 Save arrives while gen 2 Save is still in flight.
-    ctx.double.saves[0]?.control.reject(new AppError("network"))
+    ctx.double.draftSaves[0]?.control.reject(new AppError("network"))
     await flushMicrotasks()
 
     const savedRoadmap = saved(roadmap)
-    ctx.double.saves[1]?.control.resolve(savedRoadmap)
+    ctx.double.draftSaves[1]?.control.resolve(savedRoadmap)
     await expect(gen2Save).resolves.toEqual(savedRoadmap)
   })
 
@@ -2139,7 +2141,7 @@ describe("ScratchSyncController — S3: Late answers cannot restart a discarded 
       editRoadmap(c, roadmap, { title: "Before detach" }),
     )
     await flushMicrotasks()
-    const savePromise = ctx.controller.save()
+    const savePromise = ctx.controller.saveDraft()
     await flushMicrotasks()
 
     ctx.controller.detach()
@@ -2291,7 +2293,7 @@ describe("ScratchSyncController — S3: Late answers cannot restart a discarded 
     // In stale-conflict, loadLatest starts and Save while loading resolves blocked.
     const loading = ctx.controller.loadLatest(roadmap, items)
     await flushMicrotasks()
-    const saveWhileLoading = ctx.controller.save()
+    const saveWhileLoading = ctx.controller.saveDraft()
     await expect(saveWhileLoading).resolves.toEqual({ status: "blocked" })
     ctx.double.reads[2]?.control.resolve(
       loaded({
@@ -2304,7 +2306,7 @@ describe("ScratchSyncController — S3: Late answers cannot restart a discarded 
       }),
     )
     await loading
-    expect(ctx.double.saves).toHaveLength(0)
+    expect(ctx.double.draftSaves).toHaveLength(0)
   })
 
   it("settles discard() immediately on a detached controller without emptying the store on re-attach", async () => {
@@ -2371,9 +2373,9 @@ describe("ScratchSyncController — S3: Late answers cannot restart a discarded 
     await hydrateAbsent(ctx)
     await syncTitle(ctx, "Saved edit", VERSION_1, T1)
 
-    const saving = ctx.controller.save()
+    const saving = ctx.controller.saveDraft()
     await flushMicrotasks()
-    ctx.double.saves[0]?.control.resolve({ status: "unconfirmed" })
+    ctx.double.draftSaves[0]?.control.resolve({ status: "unconfirmed" })
     await expect(saving).resolves.toEqual({ status: "unconfirmed" })
 
     const discarding = ctx.controller.discard()
@@ -2442,9 +2444,9 @@ describe("ScratchSyncController — S3: Late answers cannot restart a discarded 
     await hydrateAbsent(ctx)
     await syncTitle(ctx, "Saved unpublished", VERSION_1, T1)
 
-    const failedSave = ctx.controller.save()
+    const failedSave = ctx.controller.saveDraft()
     await flushMicrotasks()
-    ctx.double.saves[0]?.control.reject(
+    ctx.double.draftSaves[0]?.control.reject(
       new AppError("unknown", { status: 502 }),
     )
     await expect(failedSave).rejects.toMatchObject({ status: 502 })
@@ -2454,7 +2456,7 @@ describe("ScratchSyncController — S3: Late answers cannot restart a discarded 
     ctx.double.reads[1]?.control.resolve({ status: "absent" })
     await expect(retryPublish).resolves.toEqual({
       status: "already-saved",
-      mode: "save",
+      mode: "save-draft",
     })
   })
 
@@ -2463,7 +2465,7 @@ describe("ScratchSyncController — S3: Late answers cannot restart a discarded 
     await hydrateAbsent(ctx)
     await syncTitle(ctx, "Original edit", VERSION_1, T1)
 
-    const savePromise = ctx.controller.save({
+    const savePromise = ctx.controller.saveDraft({
       afterSaved: () => Promise.resolve({ settleNow: false }),
     })
     await flushMicrotasks()
@@ -2473,7 +2475,7 @@ describe("ScratchSyncController — S3: Late answers cannot restart a discarded 
       editRoadmap(c, roadmap, { statusLabel: "Beta" }),
     )
     const savedRoadmap = saved(roadmap)
-    ctx.double.saves[0]?.control.resolve(savedRoadmap)
+    ctx.double.draftSaves[0]?.control.resolve(savedRoadmap)
     await expect(savePromise).resolves.toEqual(savedRoadmap)
     // Auto-sync stays paused while WriteHold holds deferred settlement.
     expect(ctx.double.writes).toHaveLength(1)
@@ -2540,9 +2542,9 @@ describe("ScratchSyncController — unsynced-only work signal (STY-198 S1)", () 
     await syncTitle(ctx, "Synced V1", VERSION_1, T1)
 
     // Save on already-synced V1 hits 409 from another tab: no unsynced local edits.
-    const saving = ctx.controller.save()
+    const saving = ctx.controller.saveDraft()
     await flushMicrotasks()
-    ctx.double.saves[0]?.control.resolve({ status: "version-conflict" })
+    ctx.double.draftSaves[0]?.control.resolve({ status: "version-conflict" })
     await flushMicrotasks()
     ctx.double.reads[1]?.control.resolve(
       loaded({

@@ -11,6 +11,7 @@ import {
   editingHoldReason,
   holdsDiscard,
   holdsPublish,
+  roadmapFootTone,
   scratchFootTone,
   type ScratchSyncPhase,
   showsOrphanNotice,
@@ -380,5 +381,59 @@ describe("UI phase predicates (STY-186)", () => {
       false,
     )
     expect(scratchFootTone(null)).toBe("info")
+  })
+
+  it.each([
+    [
+      "scratch destructive phase wins over outcomes",
+      { phase: "sync-failed", draftMode: true, outcomeKind: "refused" },
+      "destructive",
+    ],
+    [
+      "scratch warning phase wins over outcomes",
+      { phase: "stale-conflict", draftMode: true, outcomeKind: "failed" },
+      "warning",
+    ],
+    [
+      "Sheets mode ignores draft outcome tones",
+      { phase: null, draftMode: false, outcomeKind: "refused" },
+      "info",
+    ],
+    [
+      "API-mode save failure uses destructive tone",
+      { phase: "synced", draftMode: true, outcomeKind: "failed" },
+      "destructive",
+    ],
+    [
+      "API-mode snapshot publish failure uses destructive tone",
+      { phase: "synced", draftMode: true, publishSnapshotKind: "failed" },
+      "destructive",
+    ],
+    [
+      "API-mode snapshot unreadable uses destructive tone",
+      {
+        phase: "synced",
+        draftMode: true,
+        publishSnapshotKind: "snapshot-unreadable",
+      },
+      "destructive",
+    ],
+    [
+      "API-mode co-lead conflict refusal (2B3) uses warning tone",
+      { phase: "synced", draftMode: true, outcomeKind: "refused" },
+      "warning",
+    ],
+    [
+      "API-mode not-listed refusal uses warning tone",
+      { phase: "synced", draftMode: true, outcomeKind: "not-listed" },
+      "warning",
+    ],
+    [
+      "API-mode publication conflict info notice keeps info tone",
+      { phase: "synced", draftMode: true, publishSnapshotKind: "changed" },
+      "info",
+    ],
+  ] as const)("roadmapFootTone: %s", (_label, input, expected) => {
+    expect(roadmapFootTone(input)).toBe(expected)
   })
 })

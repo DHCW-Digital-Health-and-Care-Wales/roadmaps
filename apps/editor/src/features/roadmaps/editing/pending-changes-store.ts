@@ -56,6 +56,25 @@ export interface PinnedDraftPublish {
   readonly expectedPublishedSnapshotId: string | null
 }
 
+/**
+ * Whether `notice` is a post-save `2C2` draft confirmation (`kind: "published"`,
+ * `action: "draft"`), and its pinned publish target if any (STY-187 D9).
+ */
+function isDraftPublishedNotice(
+  notice: PublishNotice | undefined,
+): notice is Extract<PublishNotice, { kind: "published" }> & {
+  action: "draft"
+} {
+  return notice?.kind === "published" && notice.action === "draft"
+}
+
+/** Returns the pinned publish target of a `2C2` draft confirmation, or `undefined`. */
+export function pinnedDraftPublish(
+  notice: PublishNotice | undefined,
+): PinnedDraftPublish | undefined {
+  return isDraftPublishedNotice(notice) ? notice.pinnedPublish : undefined
+}
+
 /** What the last publish or draft save of a roadmap came to, as its page says it. */
 export type PublishNotice = { action: PublishAction } & (
   | {
@@ -157,6 +176,11 @@ export interface PendingChangesStore {
   /** Records what a publish came to, once it is read back after a hold (DEF-015). */
   readonly showNotice: (roadmapId: string, notice: PublishNotice) => void
   readonly clearNotice: (roadmapId: string) => void
+  /**
+   * Clears a post-save `2C2` draft confirmation for `roadmapId` (optionally only when it
+   * pins `snapshotId`), leaving non-draft and error/refusal notices untouched (STY-187 D9).
+   */
+  readonly clearDraftNotice: (roadmapId: string, snapshotId?: string) => void
   /** Forgets every roadmap's notice, as Disconnect does. */
   readonly clearNotices: () => void
   /** Discards the changes of a roadmap gone from the list, and remembers it gone. */
@@ -245,9 +269,7 @@ export function createPendingChangesStore(
       else updated.set(roadmapId, next)
       const notice = notices.get(roadmapId)
       const clearDraftNotice =
-        source === "user" &&
-        notice?.kind === "published" &&
-        notice.action === "draft"
+        source === "user" && isDraftPublishedNotice(notice)
       if (clearDraftNotice) {
         const remainingNotices = new Map(notices)
         remainingNotices.delete(roadmapId)
@@ -297,6 +319,20 @@ export function createPendingChangesStore(
     clearNotice(roadmapId) {
       const { notices } = store.getSnapshot()
       if (!notices.has(roadmapId)) return
+      const remaining = new Map(notices)
+      remaining.delete(roadmapId)
+      patch({ notices: remaining })
+    },
+    clearDraftNotice(roadmapId, snapshotId) {
+      const { notices } = store.getSnapshot()
+      const current = notices.get(roadmapId)
+      if (!isDraftPublishedNotice(current)) return
+      if (
+        snapshotId !== undefined &&
+        current.pinnedPublish?.snapshotId !== snapshotId
+      ) {
+        return
+      }
       const remaining = new Map(notices)
       remaining.delete(roadmapId)
       patch({ notices: remaining })

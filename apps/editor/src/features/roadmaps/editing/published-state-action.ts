@@ -1,6 +1,7 @@
 /**
- * Narrow header trigger contract shared by Google Sheets' `PublishedState` and API-mode
- * standalone `usePublishSnapshot` (STY-187 S6, D8): `NotPublishedNotice` and stuck `More`
+ * Narrow header trigger contract shared by `PublishedState` (Google Sheets publish and
+ * unpublish, and API-mode unpublish) and API-mode standalone `usePublishSnapshot`
+ * (unpublished `"Publish roadmap"`, STY-187 S6, D8): `NotPublishedNotice` and stuck `More`
  * hand their button to `ask(from)` so `"Save to shared draft first…"` → Cancel can return
  * focus directly to the trigger.
  */

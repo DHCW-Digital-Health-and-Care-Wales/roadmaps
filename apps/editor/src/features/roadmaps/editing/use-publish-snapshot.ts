@@ -20,7 +20,8 @@ import {
   usePendingChanges,
   usePendingChangesStore,
 } from "./pending-changes-context"
-import type { PinnedDraftPublish } from "./pending-changes-store"
+import { type PinnedDraftPublish } from "./pending-changes-store"
+import type { PublishedStateTrigger } from "./published-state-action"
 import type { PublishSnapshotActionOutcome } from "./scratch-sync-policy"
 import {
   useScratchSyncController,
@@ -28,7 +29,7 @@ import {
 } from "./use-scratch-sync"
 
 /** Outcome notice for standalone API-mode snapshot publication (STY-187 S6, D8–D9). */
-export type PublishSnapshotNotice =
+export type PublishSnapshotOutcome =
   | { readonly kind: "published" }
   /** `409 roadmap.publication_conflict`: someone else changed what is published; refreshed. */
   | { readonly kind: "changed" }
@@ -62,6 +63,8 @@ export interface PublishSnapshotState {
   readonly available: boolean
   /** Whether a snapshot publish (or competing Save) is under way. */
   readonly pending: boolean
+  /** Header trigger for `"Publish roadmap"` in `NotPublishedNotice` and stuck `More`. */
+  readonly headerTrigger: PublishedStateTrigger
   /** Whether the standalone confirmation dialog is open. */
   readonly open: boolean
   /** What the dialog asks, fixed while the write runs and the dialog closes. */
@@ -77,7 +80,7 @@ export interface PublishSnapshotState {
   ) => void
   readonly cancel: () => void
   readonly confirm: () => void
-  readonly notice: PublishSnapshotNotice | null
+  readonly notice: PublishSnapshotOutcome | null
   readonly dismissNotice: () => void
 }
 
@@ -112,7 +115,7 @@ export function usePublishSnapshot(
   )
   const [trigger, setTrigger] = useState<HTMLElement | null>(null)
   const [noticeState, setNoticeState] = useState<{
-    readonly notice: PublishSnapshotNotice
+    readonly notice: PublishSnapshotOutcome
     readonly scope: RoadmapWriteScope
   } | null>(null)
 
@@ -183,13 +186,6 @@ export function usePublishSnapshot(
     setOpen(false)
   }
 
-  const clearDraftPostSaveNotice = () => {
-    const current = store.getSnapshot().notices.get(roadmap.id)
-    if (current?.kind === "published" && current.action === "draft") {
-      store.clearNotice(roadmap.id)
-    }
-  }
-
   const write = async (question: PublishSnapshotQuestion) => {
     if (controller === null) return
     const scope = startScope()
@@ -201,6 +197,25 @@ export function usePublishSnapshot(
       await settleWrite(result, error, call)
       return { readBack: call.readBack, letGo: scope.letGo() }
     }
+    const replaceListed = (fresh: Roadmap) => {
+      patchQueryData<readonly Roadmap[]>(
+        queryClient,
+        scope.keys.list(),
+        (roadmaps) =>
+          roadmaps.map((each) => (each.id === roadmap.id ? fresh : each)),
+      )
+    }
+    const hold = (answer: "landed" | "lost", readBack: boolean) =>
+      holdAfterWrite(
+        scope.hold,
+        {
+          write: "published",
+          reads: roadmapPageReads(roadmap.id),
+          since: scope.since,
+        },
+        answer,
+        readBack,
+      )
 
     let result: PublishSnapshotActionOutcome
     try {
@@ -215,7 +230,7 @@ export function usePublishSnapshot(
       }
       if (scope.letGo() || appError.kind === "unauthenticated") return
       if (appError.kind === "forbidden") {
-        clearDraftPostSaveNotice()
+        store.clearDraftNotice(roadmap.id)
       }
       setNoticeState({
         notice: { kind: "failed", error: appError.kind },
@@ -224,31 +239,22 @@ export function usePublishSnapshot(
       return
     }
 
-    if (scope.letGo()) return
+    if (
+      scope.letGo() ||
+      result.status === "blocked" ||
+      result.status === "let-go"
+    ) {
+      return
+    }
+
+    store.clearDraftNotice(roadmap.id)
 
     switch (result.status) {
       case "published": {
-        clearDraftPostSaveNotice()
-        patchQueryData<readonly Roadmap[]>(
-          queryClient,
-          scope.keys.list(),
-          (roadmaps) =>
-            roadmaps.map((each) =>
-              each.id === roadmap.id ? result.roadmap : each,
-            ),
-        )
+        replaceListed(result.roadmap)
         const { readBack, letGo } = await settle(result, null)
         if (letGo) return
-        const holding = holdAfterWrite(
-          scope.hold,
-          {
-            write: "published",
-            reads: roadmapPageReads(roadmap.id),
-            since: scope.since,
-          },
-          "landed",
-          readBack,
-        )
+        const holding = hold("landed", readBack)
         if (!holding) {
           setNoticeState({ notice: { kind: "published" }, scope })
           return
@@ -260,88 +266,66 @@ export function usePublishSnapshot(
         return
       }
       case "changed": {
-        clearDraftPostSaveNotice()
-        patchQueryData<readonly Roadmap[]>(
-          queryClient,
-          scope.keys.list(),
-          (roadmaps) =>
-            roadmaps.map((each) =>
-              each.id === roadmap.id ? result.roadmap : each,
-            ),
-        )
+        replaceListed(result.roadmap)
         const { letGo } = await settle(result, null)
         if (letGo) return
         setNoticeState({ notice: { kind: "changed" }, scope })
         return
       }
       case "snapshot-unreadable": {
-        clearDraftPostSaveNotice()
         const { letGo } = await settle(result, null)
         if (letGo) return
         setNoticeState({ notice: { kind: "snapshot-unreadable" }, scope })
         return
       }
       case "unconfirmed": {
-        clearDraftPostSaveNotice()
         const { readBack, letGo } = await settle(result, null)
         if (letGo) return
-        void holdAfterWrite(
-          scope.hold,
-          {
-            write: "published",
-            reads: roadmapPageReads(roadmap.id),
-            since: scope.since,
-          },
-          "lost",
-          readBack,
-        )
+        void hold("lost", readBack)
         return
       }
       case "roadmap-not-found": {
-        clearDraftPostSaveNotice()
         const { letGo } = await settle(result, null)
         if (letGo) return
         store.removeRoadmap(roadmap.id)
         return
       }
-      case "blocked":
-      case "let-go":
-        return
     }
   }
 
   const latestSnapshotId = roadmap.draftStatus?.latestSnapshotId
   const available =
     !pending &&
+    !roadmap.published &&
     roadmap.canPublish &&
     controller !== null &&
     latestSnapshotId !== undefined
 
+  const askUnpublished = (from?: HTMLElement | null) => {
+    if (!available) return
+    setTarget({
+      source: "unpublished",
+      snapshotId: latestSnapshotId,
+      expectedPublishedSnapshotId: null,
+    })
+    setConfirmed(null)
+    setTrigger(from ?? null)
+    setOpen(true)
+  }
+
   return {
     available,
     pending,
+    headerTrigger: {
+      publishing: true,
+      available,
+      pending,
+      ask: askUnpublished,
+    },
     open,
     asked,
     trigger,
-    askUnpublished: (from) => {
-      if (
-        pending ||
-        roadmap.published ||
-        !roadmap.canPublish ||
-        controller === null ||
-        latestSnapshotId === undefined
-      ) {
-        return
-      }
-      setTarget({
-        source: "unpublished",
-        snapshotId: latestSnapshotId,
-        expectedPublishedSnapshotId: null,
-      })
-      setConfirmed(null)
-      setTrigger(from ?? null)
-      setOpen(true)
-    },
+    askUnpublished,
     askPinned: (pinned, from) => {
       if (pending || !roadmap.canPublish || controller === null) return
       setTarget({

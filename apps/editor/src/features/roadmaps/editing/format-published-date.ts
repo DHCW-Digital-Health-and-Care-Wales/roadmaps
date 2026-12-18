@@ -5,7 +5,7 @@ import { formatDateAndTime } from "@/i18n/format-date-time"
 /**
  * Formats an ISO-8601 publication timestamp (`publishedAt`) as a localised calendar date
  * ("10 December 2026" / "10 Rhagfyr 2026") in the reader's time zone, or `undefined` when
- * absent or unparseable so callers fall back to date-free wording (STY-187 D10).
+ * absent or unparseable so callers fall back to date-free wording.
  */
 export function formatPublishedDate(
   publishedAt: string | undefined,

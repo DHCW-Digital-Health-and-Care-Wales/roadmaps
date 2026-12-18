@@ -147,8 +147,8 @@ export function PendingBar({
       )}
       <div
         className={cn(
-          "flex shrink-0 gap-3",
-          privateEdits && "flex-wrap max-sm:gap-2",
+          "flex gap-3",
+          privateEdits ? "flex-wrap max-sm:gap-2" : "shrink-0",
         )}
       >
         {onPublish && (

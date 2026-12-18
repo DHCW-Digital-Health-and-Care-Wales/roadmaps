@@ -3,18 +3,23 @@ import {
   CircleCheckIcon,
   TriangleAlertIcon,
 } from "lucide-react"
-import { Fragment, type ReactNode, type RefObject } from "react"
+import { Fragment, type ReactNode, type RefObject, useRef } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
 import { DismissibleNotice } from "@/components/layout/dismissible-notice"
 import { Button } from "@/components/ui/button"
+import { useSessionAction } from "@/features/auth/session-action"
 import { useNoticeDwell } from "@/features/auth/use-notice-dwell"
 
 import { ContentText } from "../components/content-text"
 import { useFailureMessages } from "../failure-messages"
 import { usePublishTimingKey } from "../publish-timing-key"
 import { formatPublishedDate } from "./format-published-date"
-import type { PinnedDraftPublish, PublishNotice } from "./pending-changes-store"
+import {
+  type PinnedDraftPublish,
+  pinnedDraftPublish,
+  type PublishNotice,
+} from "./pending-changes-store"
 import type { UnlistedNames } from "./unlisted-names"
 
 export interface PublishOutcomeNoticeProps {
@@ -35,7 +40,8 @@ export interface PublishOutcomeNoticeProps {
   canPublishNow?: boolean | undefined
   /** Opens standalone snapshot publication for the pinned save response. */
   onPublishNow?:
-    ((pinned: PinnedDraftPublish, from: HTMLButtonElement) => void) | undefined
+    | ((pinned: PinnedDraftPublish, from?: HTMLElement | null) => void)
+    | undefined
   onDismiss: () => void
 }
 
@@ -72,13 +78,17 @@ export function PublishOutcomeNotice({
   const timingKey = usePublishTimingKey()
   const { action } = notice
   const published = notice.kind === "published"
-  const pinnedPublish =
-    notice.kind === "published" && action === "draft"
-      ? notice.pinnedPublish
-      : undefined
+  const pinnedPublish = pinnedDraftPublish(notice)
+  const publishNowButtonRef = useRef<HTMLButtonElement>(null)
+  const runPublishNow = useSessionAction(() => {
+    if (pinnedPublish) {
+      onPublishNow?.(pinnedPublish, publishNowButtonRef.current)
+    }
+  })
   const offersPublishNow =
     canPublishNow && pinnedPublish !== undefined && onPublishNow !== undefined
-  // STY-187 D9: disable 8s auto-dismiss dwell while actionable `Publish now…` is offered.
+  // STY-187 D9: disable 8s auto-dismiss dwell while actionable `Publish now…` is offered,
+  // still spreading `dwell` handlers so focus/pointer stay tracked if `canPublishNow` flips.
   const dwell = useNoticeDwell(published && !offersPublishNow, onDismiss)
 
   const kept = textLine(
@@ -169,10 +179,11 @@ export function PublishOutcomeNotice({
       action={
         offersPublishNow && (
           <Button
+            ref={publishNowButtonRef}
             size="sm"
             variant="secondary"
             onClick={(event) => {
-              onPublishNow(pinnedPublish, event.currentTarget)
+              runPublishNow(event.currentTarget)
             }}
           >
             {t("roadmaps.draftSave.postSave.publishNow")}
@@ -180,7 +191,7 @@ export function PublishOutcomeNotice({
         )
       }
       onDismiss={onDismiss}
-      {...(published && !offersPublishNow ? dwell : {})}
+      {...(published ? dwell : {})}
     >
       {content.lines.map(({ key, content }) => (
         <p key={key}>{content}</p>

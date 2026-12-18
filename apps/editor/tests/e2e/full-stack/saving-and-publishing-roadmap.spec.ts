@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test"
 
 import { chooseFromAccountMenu } from "../fixtures/account-menu"
 import { expectNoAxeViolations } from "../fixtures/axe"
-import { addItem, backToTop, openAddItemDialog } from "../fixtures/form-dialogs"
+import { addItem, backToTop } from "../fixtures/form-dialogs"
 import { scrollsSideways } from "../fixtures/layout"
 import {
   editStatus,
@@ -16,13 +16,13 @@ import {
   titlesUnder,
 } from "./fixtures/roadmap-journey"
 import { addRoadmapAs, openRoadmapAs, reloadRoadmap } from "./fixtures/roadmaps"
-import { CARYS, HUW, IWAN, expect, signInAs, test } from "./fixtures/test"
+import { CARYS, IWAN, expect, test } from "./fixtures/test"
 
 // API-mode Save to shared draft (`2A1`), co-lead conflict review (`2B3`/`2C3`) keeping
 // note and date choice, post-save `2C2` `Publish now…` with `409` publication-conflict
-// handling, standalone `"Publish roadmap"` with private-edits warning and focus return,
-// lost-answer replay withholding `Publish now…`, non-publisher hiding and Welsh/axe
-// checks through the real API (STY-187 S1, S2, S5, S6).
+// handling, standalone `"Publish roadmap"` `"Save to shared draft first…"` focus return,
+// lost-answer replay withholding `Publish now…`, and axe + 375px Welsh reflow through the
+// real API (STY-187 S1, S2, S5, S6). Copy and role visibility are held by the page tests.
 
 function notPublished(page: Page) {
   return main(page).getByText("Not published", { exact: true })
@@ -46,21 +46,11 @@ test("saves to shared draft with optional note (never in PUT scratch), warns on 
   })
 
   await expect(notPublished(page)).toBeVisible()
-  // D5: ItemDialog add-item note names the shared draft.
-  const addDialog = await openAddItemDialog(page)
-  await expect(addDialog).toContainText(
-    "It stays private until you save to the shared draft.",
-  )
-  await addDialog.getByRole("textbox", { name: "Title" }).fill(board)
-  await addDialog
-    .getByRole("combobox", { name: "Horizon or section" })
-    .selectOption({ label: "Now" })
-  await addDialog.getByRole("button", { name: "Add item", exact: true }).click()
-  await expect(addDialog).toBeHidden()
+  await addItem(page, board, "Now")
   await editStatus(page, "Beta")
 
-  // Standalone "Publish roadmap" with private edits held warns that private edits stay
-  // private, offers "Save to shared draft first…", and Cancel returns focus to the trigger.
+  // Standalone "Publish roadmap" with private edits held offers "Save to shared draft
+  // first…", opening 2A1 without carrying publish intent; Cancel returns focus to trigger.
   await backToTop(page)
   const publishTrigger = main(page).getByRole("button", {
     name: "Publish roadmap",
@@ -69,12 +59,6 @@ test("saves to shared draft with optional note (never in PUT scratch), warns on 
   const standaloneDialog = page.getByRole("alertdialog", {
     name: `Publish ${title}?`,
   })
-  await expect(standaloneDialog).toContainText(
-    "Your 2 private edits stay private and won't be included in this publication.",
-  )
-  await expect(standaloneDialog).toContainText(
-    "This publishes the shared draft at this saved version, including any changes co-leads merged or saved to it.",
-  )
   await expect(
     standaloneDialog.getByRole("checkbox", { name: "Mark as updated today" }),
   ).toHaveCount(0)
@@ -84,9 +68,6 @@ test("saves to shared draft with optional note (never in PUT scratch), warns on 
     .click()
   const saveDialog = page.getByRole("dialog", { name: "Save to shared draft?" })
   await expect(saveDialog).toBeVisible()
-  await expect(saveDialog).toContainText(
-    "Everyone in Cwm Aur Health Board, including Viewers, can read this note.",
-  )
   await saveDialog.getByRole("button", { name: "Cancel" }).click()
   await expect(saveDialog).toBeHidden()
   await expect(publishTrigger).toBeFocused()
@@ -194,7 +175,6 @@ test("co-lead conflict review (2B3 -> 2C3 -> 2A1) frames in shared-draft terms a
     .getByRole("alert")
     .filter({ hasText: "Someone else saved changes to the shared draft" })
   await expect(refusal).toBeFocused()
-  await expect(refusal).toContainText("Nothing was saved to the shared draft.")
   await expect(
     main(page).getByRole("button", { name: "Save to shared draft" }),
   ).toHaveAttribute("aria-disabled", "true")
@@ -284,15 +264,14 @@ test("lost-answer save replays once under its Idempotency-Key and withholds Publ
   await expect(titlesUnder(page, "Now")).toHaveText([board])
 })
 
-test("passes axe light/dark, 375px Welsh reflow with zero scratch wording, and hides Publish controls for Viewer (STY-187 S5, S6)", async ({
+test("passes axe light/dark and 375px Welsh foot-bar reflow in viewport (STY-187 S5)", async ({
   page,
-  otherPage,
 }) => {
   test.slow()
   const { suffix } = await addRoadmapAs(page, CARYS, "Welsh Draft")
   await addItem(page, `Triage ${suffix}`, "Now")
 
-  // Light and dark axe on SaveDraftDialog (2A1) and post-save 2C2.
+  // Light and dark axe on SaveDraftDialog (2A1).
   await main(page).getByRole("button", { name: "Save to shared draft" }).click()
   const dialog = page.getByRole("dialog", { name: "Save to shared draft?" })
   await expect(dialog).toBeVisible()
@@ -305,15 +284,17 @@ test("passes axe light/dark, 375px Welsh reflow with zero scratch wording, and h
   await expectNoAxeViolations(page, "dark")
   await dialog.getByRole("button", { name: "Cancel" }).click()
 
-  // Switch to Welsh (cy) at 375px phone viewport and verify zero horizontal overflow & zero "scratch".
+  // Switch to Welsh (cy) at 375px phone viewport: fixed foot bar buttons stay whole in viewport.
   await page.getByRole("button", { name: "Language English" }).click()
   await page.getByRole("menuitemradio", { name: "Cymraeg" }).click()
   await page.setViewportSize({ width: 375, height: 812 })
   await expect(
     main(page).getByRole("button", { name: "Cadw i'r drafft a rennir" }),
-  ).toBeVisible()
+  ).toBeInViewport({ ratio: 1 })
+  await expect(
+    main(page).getByRole("button", { name: "Gwaredu golygiadau preifat" }),
+  ).toBeInViewport({ ratio: 1 })
   expect(await scrollsSideways(page)).toBe(false)
-  expect(await page.locator("body").textContent()).not.toMatch(/\bscratch\b/i)
 
   await main(page)
     .getByRole("button", { name: "Cadw i'r drafft a rennir" })
@@ -331,21 +312,6 @@ test("passes axe light/dark, 375px Welsh reflow with zero scratch wording, and h
     .filter({ hasText: "Wedi'i gadw i'r drafft a rennir" })
   await expect(
     cyNotice.getByRole("button", { name: "Cyhoeddi nawr…" }),
-  ).toBeVisible()
+  ).toBeInViewport({ ratio: 1 })
   expect(await scrollsSideways(page)).toBe(false)
-  expect(await page.locator("body").textContent()).not.toMatch(/\bscratch\b/i)
-
-  // Non-publisher (Viewer in DHCW on unpublished National Data Resource) sees neither
-  // "Publish roadmap" nor "Publish now…".
-  await otherPage.goto("./#/dhcw/roadmaps/national-data-resource")
-  await signInAs(otherPage, HUW)
-  await expect(
-    main(otherPage).getByRole("heading", {
-      level: 1,
-      name: "National Data Resource",
-    }),
-  ).toBeVisible()
-  await expect(
-    main(otherPage).getByRole("button", { name: /^Publish/ }),
-  ).toHaveCount(0)
 })

@@ -3,7 +3,6 @@ import type {
   PublishRoadmapRequest,
   PutRoadmapScratchRequest,
   SaveAndPublishRoadmapRequest,
-  SaveRoadmapRequest,
   StoredRoadmapScratchResponse,
 } from "@roadmaps/api-types"
 import { HttpResponse } from "msw"
@@ -688,40 +687,7 @@ describe("ApiRoadmapScratchRepository.resolveTags (STY-226 S1, STY-186 D2, D9)",
   })
 })
 
-describe("ApiRoadmapScratchRepository.saveScratch (STY-226 S1–S2, STY-186 D9, D16, STY-227 S1–S2)", () => {
-  it("posts POST .../save with scratchVersion and republishIfPublished: true (D9 parity) and returns the fresh roadmap with draftStatus", async () => {
-    const bodies: SaveRoadmapRequest[] = []
-    const response = createTestRoadmapResponse({
-      latestSnapshot: { id: scratchTestId("c1"), revision: 5 },
-      publication: null,
-      hasUnpublishedChanges: true,
-    })
-    server.use(
-      http.post(`${ROADMAP_PATH}/save`, async ({ request }) => {
-        bodies.push((await request.json()) as SaveRoadmapRequest)
-        return HttpResponse.json(response)
-      }),
-    )
-
-    const { scratch } = makeRepositories()
-    await expect(
-      scratch.saveScratch(ROADMAP, {
-        mode: "save",
-        scratchVersion: VERSION_1,
-        changes: SAMPLE_CHANGES,
-      }),
-    ).resolves.toEqual({
-      status: "saved",
-      public: false,
-      roadmap: toRoadmap(response),
-      replayed: false,
-    })
-
-    expect(bodies).toEqual([
-      { scratchVersion: VERSION_1, republishIfPublished: true },
-    ])
-  })
-
+describe("ApiRoadmapScratchRepository.saveScratch & saveDraft (STY-226 S1–S2, STY-186 D16, STY-227 S1–S2, STY-187 D6)", () => {
   it("posts POST .../save-and-publish with scratchVersion and optional trimmed note (D16) and treats an unpublished answer as unconfirmed", async () => {
     const bodies: SaveAndPublishRoadmapRequest[] = []
     const publishedResponse = createTestRoadmapResponse()
@@ -772,8 +738,7 @@ describe("ApiRoadmapScratchRepository.saveScratch (STY-226 S1–S2, STY-186 D9, 
 
     const { scratch } = makeRepositories()
     await expect(
-      scratch.saveScratch(ROADMAP, {
-        mode: "save",
+      scratch.saveDraft(ROADMAP, {
         scratchVersion: VERSION_1,
         changes: SAMPLE_CHANGES,
       }),
@@ -789,8 +754,7 @@ describe("ApiRoadmapScratchRepository.saveScratch (STY-226 S1–S2, STY-186 D9, 
     const { scratch } = makeRepositories()
 
     await expect(
-      scratch.saveScratch(ROADMAP, {
-        mode: "save",
+      scratch.saveDraft(ROADMAP, {
         scratchVersion: VERSION_1,
         changes: SAMPLE_CHANGES,
       }),
@@ -808,8 +772,7 @@ describe("ApiRoadmapScratchRepository.saveScratch (STY-226 S1–S2, STY-186 D9, 
 
     const { scratch } = makeRepositories()
     await expect(
-      scratch.saveScratch(ROADMAP, {
-        mode: "save",
+      scratch.saveDraft(ROADMAP, {
         scratchVersion: VERSION_1,
         changes: SAMPLE_CHANGES,
       }),
@@ -829,8 +792,7 @@ describe("ApiRoadmapScratchRepository.saveScratch (STY-226 S1–S2, STY-186 D9, 
 
     const { scratch } = makeRepositories()
     await expect(
-      scratch.saveScratch(ROADMAP, {
-        mode: "save",
+      scratch.saveDraft(ROADMAP, {
         scratchVersion: VERSION_1,
         changes: SAMPLE_CHANGES,
       }),
@@ -846,8 +808,7 @@ describe("ApiRoadmapScratchRepository.saveScratch (STY-226 S1–S2, STY-186 D9, 
     )
     const { scratch } = makeRepositories()
     await expect(
-      scratch.saveScratch(ROADMAP, {
-        mode: "save",
+      scratch.saveDraft(ROADMAP, {
         scratchVersion: VERSION_1,
         changes: SAMPLE_CHANGES,
       }),
@@ -859,8 +820,7 @@ describe("ApiRoadmapScratchRepository.saveScratch (STY-226 S1–S2, STY-186 D9, 
       ),
     )
     await expect(
-      scratch.saveScratch(ROADMAP, {
-        mode: "save",
+      scratch.saveDraft(ROADMAP, {
         scratchVersion: VERSION_1,
         changes: SAMPLE_CHANGES,
       }),
@@ -893,8 +853,7 @@ describe("ApiRoadmapScratchRepository.saveScratch (STY-226 S1–S2, STY-186 D9, 
 
     const { scratch } = makeRepositories()
     await expect(
-      scratch.saveScratch(ROADMAP, {
-        mode: "save",
+      scratch.saveDraft(ROADMAP, {
         scratchVersion: VERSION_1,
         changes: SAMPLE_CHANGES,
         resolvedTags: [RESOLVED_CARERS, resolvedWheelchair, resolvedHomeVisits],
@@ -928,8 +887,7 @@ describe("ApiRoadmapScratchRepository.saveScratch (STY-226 S1–S2, STY-186 D9, 
       ),
     )
     await expect(
-      scratch.saveScratch(ROADMAP, {
-        mode: "save",
+      scratch.saveDraft(ROADMAP, {
         scratchVersion: VERSION_1,
         changes: SAMPLE_CHANGES,
         resolvedTags: [RESOLVED_CARERS, resolvedWheelchair, resolvedHomeVisits],
@@ -945,11 +903,11 @@ describe("ApiRoadmapScratchRepository.saveScratch (STY-226 S1–S2, STY-186 D9, 
   })
 
   it.each([
-    ["save", null],
-    ["save-and-publish", scratchTestId("cc")],
+    ["save-draft", "save", null],
+    ["save-and-publish", "save-and-publish", scratchTestId("cc")],
   ] as const)(
     "returns the fresh roadmap with draftStatus from %s so standalone publish pins the saved snapshot without a second cache (STY-227 S1)",
-    async (mode, publishedSnapshotId) => {
+    async (mode, route, publishedSnapshotId) => {
       const savedSnapshotId = scratchTestId("cc")
       const savedResponse = createTestRoadmapResponse({
         latestSnapshot: { id: savedSnapshotId, revision: 8 },
@@ -965,7 +923,7 @@ describe("ApiRoadmapScratchRepository.saveScratch (STY-226 S1–S2, STY-186 D9, 
       })
       const publishedBodies: unknown[] = []
       server.use(
-        http.post(`${ROADMAP_PATH}/${mode}`, () =>
+        http.post(`${ROADMAP_PATH}/${route}`, () =>
           HttpResponse.json(savedResponse),
         ),
         http.post(`${ROADMAP_PATH}/publish`, async ({ request }) => {
@@ -984,11 +942,17 @@ describe("ApiRoadmapScratchRepository.saveScratch (STY-226 S1–S2, STY-186 D9, 
       )
       const { roadmaps, scratch } = makeRepositories()
 
-      const saved = await scratch.saveScratch(ROADMAP, {
-        mode,
-        scratchVersion: VERSION_1,
-        changes: SAMPLE_CHANGES,
-      })
+      const saved =
+        mode === "save-draft"
+          ? await scratch.saveDraft(ROADMAP, {
+              scratchVersion: VERSION_1,
+              changes: SAMPLE_CHANGES,
+            })
+          : await scratch.saveScratch(ROADMAP, {
+              mode,
+              scratchVersion: VERSION_1,
+              changes: SAMPLE_CHANGES,
+            })
       expect(saved.status).toBe("saved")
       if (saved.status !== "saved") return
 
@@ -1005,22 +969,30 @@ describe("ApiRoadmapScratchRepository.saveScratch (STY-226 S1–S2, STY-186 D9, 
     },
   )
 
-  it.each(["save", "save-and-publish"] as const)(
+  it.each([
+    ["save-draft", "save"],
+    ["save-and-publish", "save-and-publish"],
+  ] as const)(
     "rejects %s with AppError('forbidden') on 403 authz.forbidden",
-    async (mode) => {
+    async (mode, route) => {
       server.use(
-        http.post(`${ROADMAP_PATH}/${mode}`, () =>
+        http.post(`${ROADMAP_PATH}/${route}`, () =>
           errorEnvelope(403, "authz.forbidden"),
         ),
       )
 
       const { scratch } = makeRepositories()
       await expect(
-        scratch.saveScratch(ROADMAP, {
-          mode,
-          scratchVersion: VERSION_1,
-          changes: SAMPLE_CHANGES,
-        }),
+        mode === "save-draft"
+          ? scratch.saveDraft(ROADMAP, {
+              scratchVersion: VERSION_1,
+              changes: SAMPLE_CHANGES,
+            })
+          : scratch.saveScratch(ROADMAP, {
+              mode,
+              scratchVersion: VERSION_1,
+              changes: SAMPLE_CHANGES,
+            }),
       ).rejects.toMatchObject({ kind: "forbidden" })
     },
   )

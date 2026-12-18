@@ -42,7 +42,6 @@ import {
   useRoadmapChanges,
 } from "../editing/pending-changes-context"
 import { editAction } from "../editing/pending-changes-store"
-import type { PublishedStateTrigger } from "../editing/published-state-action"
 import { RoadmapPublishing } from "../editing/roadmap-publishing"
 import { useItemDialog } from "../editing/use-item-dialog"
 import { usePublishSnapshot } from "../editing/use-publish-snapshot"
@@ -236,14 +235,9 @@ function RoadmapView({
   const publishSnapshot = usePublishSnapshot(roadmap, items.data, {
     scratchPublishHeld: scratchSync.publishHeld,
   })
-  const headerPublishedState: PublishedStateTrigger =
+  const headerPublishedState =
     draftMode && !roadmap.published
-      ? {
-          publishing: true,
-          available: publishSnapshot.available,
-          pending: publishSnapshot.pending,
-          ask: publishSnapshot.askUnpublished,
-        }
+      ? publishSnapshot.headerTrigger
       : publishedState
   const pageItems = usePageItems(roadmap.id, items.data)
   const groups = groupPageItems(pageItems)

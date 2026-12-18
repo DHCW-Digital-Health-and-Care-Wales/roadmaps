@@ -8,11 +8,11 @@ import { useNoticeDwell } from "@/features/auth/use-notice-dwell"
 
 import { ContentText } from "../components/content-text"
 import { useFailureMessages } from "../failure-messages"
-import type { PublishSnapshotNotice as PublishSnapshotOutcomeNotice } from "./use-publish-snapshot"
+import type { PublishSnapshotOutcome } from "./use-publish-snapshot"
 
 export interface PublishSnapshotNoticeProps {
   ref: RefObject<HTMLDivElement | null>
-  notice: PublishSnapshotOutcomeNotice
+  notice: PublishSnapshotOutcome
   /** The roadmap's title, as shown in the interface's language. */
   title: LocalisedText
   onDismiss: () => void

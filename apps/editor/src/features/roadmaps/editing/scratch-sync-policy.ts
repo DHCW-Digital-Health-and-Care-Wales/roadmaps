@@ -245,6 +245,37 @@ export function scratchFootTone(
   }
 }
 
+/**
+ * `PinnedFoot` top-border tone combining scratch sync phase with API-mode save and
+ * standalone publish outcomes (STY-186 Design `1A`, STY-187 `2B3`).
+ */
+export function roadmapFootTone({
+  phase,
+  draftMode,
+  outcomeKind,
+  publishSnapshotKind,
+}: {
+  readonly phase: ScratchSyncPhase | null
+  readonly draftMode: boolean
+  readonly outcomeKind?: "published" | "refused" | "not-listed" | "failed"
+  readonly publishSnapshotKind?:
+    "published" | "changed" | "snapshot-unreadable" | "failed"
+}): PinnedFootTone {
+  const base = scratchFootTone(phase)
+  if (base !== "info" || !draftMode) return base
+  if (
+    outcomeKind === "failed" ||
+    publishSnapshotKind === "failed" ||
+    publishSnapshotKind === "snapshot-unreadable"
+  ) {
+    return "destructive"
+  }
+  if (outcomeKind === "refused" || outcomeKind === "not-listed") {
+    return "warning"
+  }
+  return "info"
+}
+
 function unauthenticatedError(): AppError {
   return new AppError("unauthenticated", { status: 401 })
 }

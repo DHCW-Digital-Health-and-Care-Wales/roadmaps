@@ -13,6 +13,7 @@ import {
   createPendingChangesStore,
   discardable,
   editAction,
+  pinnedDraftPublish,
   publishAction,
 } from "./pending-changes-store"
 import { reorderItem } from "./pending-orders"
@@ -361,6 +362,44 @@ describe("createPendingChangesStore", () => {
     expect(store.getSnapshot().notices.get("productb")).toEqual({
       kind: "published",
       action: "publish",
+    })
+  })
+
+  it("extracts pinnedDraftPublish and clears draft notices selectively via clearDraftNotice (STY-187 D9)", () => {
+    const store = createPendingChangesStore()
+    const pinned = { snapshotId: "snap-1", expectedPublishedSnapshotId: null }
+    const draftNotice = {
+      kind: "published" as const,
+      action: "draft" as const,
+      pinnedPublish: pinned,
+    }
+    expect(pinnedDraftPublish(draftNotice)).toEqual(pinned)
+    expect(
+      pinnedDraftPublish({ kind: "published", action: "publish" }),
+    ).toBeUndefined()
+    expect(
+      pinnedDraftPublish({ kind: "failed", action: "draft", error: "network" }),
+    ).toBeUndefined()
+
+    store.showNotice("producta", draftNotice)
+    store.showNotice("productb", {
+      kind: "failed",
+      action: "draft",
+      error: "network",
+    })
+
+    // Mismatched snapshotId leaves the notice intact; matching snapshotId clears it.
+    store.clearDraftNotice("producta", "snap-other")
+    expect(store.getSnapshot().notices.has("producta")).toBe(true)
+    store.clearDraftNotice("producta", "snap-1")
+    expect(store.getSnapshot().notices.has("producta")).toBe(false)
+
+    // Non-confirmation draft notices (errors, refusals) are untouched by clearDraftNotice.
+    store.clearDraftNotice("productb")
+    expect(store.getSnapshot().notices.get("productb")).toEqual({
+      kind: "failed",
+      action: "draft",
+      error: "network",
     })
   })
 })

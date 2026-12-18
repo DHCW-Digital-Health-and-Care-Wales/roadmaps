@@ -104,9 +104,8 @@ What agents delivering or reviewing this epic's stories need, beside
   parity shim is retired (fail-closed with zero HTTP calls); `usePublish` and
   `usePublishedState` share `useControllerSave`, and `RoadmapView` mounts
   `useRoadmapScratchSync` (awaiting fresh reads on remount before hydrating) plus
-  `EditingHoldContext` (`EditingHoldAlert` inside open edit forms). Keep
-  `republishIfPublished: true` and existing Publish/Save labels until `STY-187`; see
-  archived `STY-186` _Contract for dependents_ for props, policy predicates and keys.
+  `EditingHoldContext` (`EditingHoldAlert` inside open edit forms). See archived `STY-186`
+  _Contract for dependents_ for props, policy predicates and keys.
 - **Ask `HeldState.scratchSync` for unsynced work in API mode, not `changedRoadmapCount`**
   (`STY-198`): use `atRiskSource(mode, held)` (`at-risk-source.ts`) or
   `useUnsyncedRoadmapCountInTab()` (`use-scratch-sync.ts`) for leave, sign-out and
@@ -121,14 +120,12 @@ What agents delivering or reviewing this epic's stories need, beside
   write hold (not `1A3`) with a `!scope.letGo()` post-Refresh check, and send save `note`
   only on `POST …/save` / `…/save-and-publish`. See archived `STY-227` _Contract for
   dependents_.
-- **API-mode shared-draft save and standalone snapshot publishing seams (`STY-187`)**:
-  `editAction(roadmap, draftMode)` (`pending-changes-store.ts`) returns `"draft"` when
-  `scratchSync.controller !== null` while `RoadmapCard` keeps `publishAction(roadmap)`
-  until `STY-189`. `SaveDraftDialog` (`save-draft-dialog.tsx`, `2A1`) uses
-  `NOTE_MAX_LENGTH = 1000` (`field-length.ts`) and holds `note`/`markUpdated` strictly in
-  `RoadmapPublishing` state bound to `ScratchSyncSnapshot.generation` and
-  `consumedUncertainSaves`. Standalone API-mode publication runs through
-  `usePublishSnapshot` + `PublishSnapshotDialog` + `PublishSnapshotNotice` (shared by
-  `2C2` `Publish now…` and `PublishedStateTrigger` in `RoadmapHeader`/`RoadmapMoreMenu`
-  for unpublished `"Publish roadmap"`), never touching `usePublishedState`, scratch or
-  `last_updated`. See archived `STY-187` _Contract for dependents_.
+- **Shared-draft action and draft-state reset gotchas (`STY-187`)**: use
+  `editAction(roadmap, draftMode)` for API-mode editing (`"draft"` when
+  `scratchSync.controller !== null`) while `RoadmapCard` stays on `publishAction(roadmap)`
+  until `STY-189`; bind any roadmap-local draft inputs or `2C2` notices to
+  `ScratchSyncSnapshot.generation` and `consumedUncertainSaves` (via `useDraftSaveInputs`
+  and `store.clearDraftNotice`) so nothing crosses `person-mismatch`, `tenant-removed` or
+  `403`; and route standalone API-mode snapshot publishing through `usePublishSnapshot`
+  (`headerTrigger` / `askPinned`), never `usePublishedState`. See archived `STY-187`
+  _Contract for dependents_.

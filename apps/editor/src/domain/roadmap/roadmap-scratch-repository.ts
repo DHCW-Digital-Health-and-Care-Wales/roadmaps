@@ -140,11 +140,10 @@ export type ResolveTagsOutcome =
 
 /**
  * Save mode tracked by the scratch controller and save hooks:
- * - `"save"`: parity `POST …/save` with `republishIfPublished: true` (`saveScratch`, STY-186 D9 until STY-187).
  * - `"save-draft"`: shared-draft `POST …/save` omitting `republishIfPublished` (`saveDraft`, STY-187 D6).
  * - `"save-and-publish"`: atomic `POST …/save-and-publish` (`saveScratch`, STY-186 D16, STY-217).
  */
-export type SaveScratchMode = "save" | "save-draft" | "save-and-publish"
+export type SaveScratchMode = "save-draft" | "save-and-publish"
 
 /** Shared payload fields for committing a synced scratch via `saveDraft` or `saveScratch`. */
 interface SaveScratchPayload {
@@ -163,9 +162,9 @@ interface SaveScratchPayload {
 /** What saving a synced scratch to the shared draft sends (STY-227 S1, STY-187 D6–D8). */
 export type SaveDraftInput = SaveScratchPayload
 
-/** What saving a synced scratch via `saveScratch` sends (STY-226 S1, STY-186 D9, D16, STY-227 S1). */
+/** What saving and publishing a synced scratch via `saveScratch` sends (STY-226 S1, STY-186 D16, STY-217). */
 export interface SaveScratchInput extends SaveScratchPayload {
-  readonly mode: "save" | "save-and-publish"
+  readonly mode: "save-and-publish"
 }
 
 /** What saving a synced scratch came to (STY-226 S1–S2, STY-186 D9, D16, STY-227 S1–S2). */

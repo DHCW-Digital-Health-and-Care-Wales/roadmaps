@@ -291,17 +291,10 @@ export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
     const note = normaliseSaveNote(input.note)
     const route = mode === "save-and-publish" ? "save-and-publish" : "save"
     // STY-187 D6: draft saves omit `republishIfPublished`, relying on the API default `False`.
-    const body: SaveRoadmapRequest | SaveAndPublishRoadmapRequest =
-      mode === "save"
-        ? {
-            scratchVersion: input.scratchVersion,
-            republishIfPublished: true,
-            ...(note !== undefined ? { note } : {}),
-          }
-        : {
-            scratchVersion: input.scratchVersion,
-            ...(note !== undefined ? { note } : {}),
-          }
+    const body: SaveRoadmapRequest | SaveAndPublishRoadmapRequest = {
+      scratchVersion: input.scratchVersion,
+      ...(note !== undefined ? { note } : {}),
+    }
 
     const saved = await sendReplayingOnce((idempotencyKey) =>
       this.#http.post(

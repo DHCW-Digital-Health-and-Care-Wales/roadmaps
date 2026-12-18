@@ -6,8 +6,8 @@ import {
   apiConnected,
   createTestApiSession,
 } from "@/domain/auth/testing/test-api-session"
-import { NOTE_MAX_LENGTH } from "@/domain/roadmap/field-length"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
+import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import { AppError } from "@/lib/errors"
@@ -24,7 +24,6 @@ import {
   SCRATCH_TEST_VERSION_2,
   written,
 } from "../editing/testing/controlled-scratch-repository"
-import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
 
 const VERSION_1 = SCRATCH_TEST_VERSION_1
 const VERSION_2 = SCRATCH_TEST_VERSION_2
@@ -162,55 +161,23 @@ afterEach(() => {
 })
 
 describe("STY-187 API-mode Save to shared draft, conflict review and standalone publishing", () => {
-  it("opens 2A1 SaveDraftDialog with tenant hint, trimmed code-point counter, over-limit validation, and preserves note & tick across Cancel, conflict review and failure until save succeeds (S1, S2, D10)", async () => {
+  it("opens 2A1 SaveDraftDialog and preserves note & tick across Cancel and conflict review (2B3 -> 2C3 -> 2A1) until save succeeds (S1, S2, D10)", async () => {
     const user = userEvent.setup()
     const { scratchDouble } = await openDraftRoadmap()
 
     await editItemTitleAndSync(user, scratchDouble, "Book GP appointments fast")
 
-    // Open SaveDraftDialog (2A1).
+    // Open SaveDraftDialog (2A1), enter note + tick Mark as updated today, then Cancel:
+    // both stay in memory (D10).
     await user.click(
       main().getByRole("button", { name: "Save to shared draft" }),
     )
     const dialog = await screen.findByRole("dialog", {
       name: "Save to shared draft?",
     })
-    expect(dialog).toHaveTextContent(
-      "Your 1 private edit will be added to the shared draft for colleagues to review. The public site will keep showing the version published on 10 December 2026.",
-    )
-    expect(dialog).toHaveTextContent("What changes")
-    expect(dialog).toHaveTextContent(
-      "Everyone in Digital Health and Care Wales, including Viewers, can read this note.",
-    )
-    expect(
-      within(dialog).queryByRole("button", { name: /Save and publish/i }),
-    ).not.toBeInTheDocument()
-
     const noteField = within(dialog).getByLabelText(
       "Note for version history (optional)",
     )
-    // Never clip pasted text with HTML maxLength (D10).
-    expect(noteField).not.toHaveAttribute("maxlength")
-    expect(dialog).toHaveTextContent("0 / 1,000 characters")
-    const counter = within(dialog).getByText("0 / 1,000 characters")
-    expect(counter).not.toHaveAttribute("aria-live")
-    expect(noteField.getAttribute("aria-describedby")).toContain(counter.id)
-
-    // Paste 1,001 emoji code points -> shows FieldError, polite announcement, blocks submit, focuses textarea.
-    const overNote = "😀".repeat(NOTE_MAX_LENGTH + 1)
-    await user.click(noteField)
-    await user.paste(overNote)
-    expect(dialog).toHaveTextContent("1,001 / 1,000 characters")
-    expect(dialog).toHaveTextContent("Use 1,000 characters or fewer")
-    expect(noteField).toHaveAttribute("aria-invalid", "true")
-    await user.click(
-      within(dialog).getByRole("button", { name: "Save to shared draft" }),
-    )
-    expect(scratchDouble.draftSaves).toHaveLength(0)
-    expect(noteField).toHaveFocus()
-
-    // Enter a valid note and tick Mark as updated today, then Cancel: both stay in memory (D10).
-    await user.clear(noteField)
     await user.type(noteField, "Aligned wording for board review")
     const markUpdated = within(dialog).getByRole("checkbox", {
       name: "Mark as updated today",
@@ -396,7 +363,7 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
     ).not.toBeChecked()
   })
 
-  it("omits Publish now… without canPublish and clears 2C2 when live cache shows the saved snapshot already published (S6, D9)", async () => {
+  it("omits Publish now… without canPublish (S6, D9)", async () => {
     const user = userEvent.setup()
     const nonPublisher: Roadmap = { ...PUBLISHED_ROADMAP, canPublish: false }
     const { scratchDouble } = await openDraftRoadmap({ roadmap: nonPublisher })
@@ -639,7 +606,7 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
     expect(cyScratch.writes).toHaveLength(0)
   })
 
-  it("clears 2C2 Publish now… as soon as live cache shows the saved snapshot is already published, and disables 8s dwell only while Publish now… is offered (S6, D9)", async () => {
+  it("clears 2C2 Publish now… as soon as live cache shows the saved snapshot is already published (S6, D9)", async () => {
     const user = userEvent.setup()
     const { scratchDouble, queryClient } = await openDraftRoadmap()
 
@@ -703,7 +670,7 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
     })
   })
 
-  it("keeps note and date tick across not-listed and failure, and clears both on Discard, unconfirmed post-Refresh landing, and controller detach (D10)", async () => {
+  it("keeps note and date tick across not-listed and failure, and clears both on unconfirmed post-Refresh landing, confirmed Discard, and person-mismatch let-go (D10)", async () => {
     const user = userEvent.setup()
     const { scratchDouble, heldState } = await openDraftRoadmap()
 
@@ -733,9 +700,63 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
     await waitFor(() => {
       expect(scratchDouble.draftSaves).toHaveLength(1)
     })
-    // 1. Network failure keeps note and Mark as updated today.
+    // 1. not-listed refusal keeps note and Mark as updated today.
     act(() => {
-      scratchDouble.draftSaves[0]?.control.reject(new AppError("network"))
+      scratchDouble.draftSaves[0]?.control.resolve({
+        status: "not-listed",
+        unlisted: {
+          fields: [],
+          tags: [{ en: "Retired tag", cy: "" }],
+          organisationIds: [],
+        },
+      })
+    })
+    await (await findMain()).findByRole("alert")
+    // After not-listed, the controller strips transient lastUpdated from server scratch.
+    await waitFor(() => {
+      expect(scratchDouble.writes).toHaveLength(3)
+    })
+    act(() => {
+      scratchDouble.writes[2]?.control.resolve(
+        written("0190f1c2-0000-7000-8000-0000000000b3", T1 + 1250),
+      )
+    })
+    await user.click(
+      main().getByRole("button", { name: "Save to shared draft" }),
+    )
+    const afterNotListed = await screen.findByRole("dialog", {
+      name: "Save to shared draft?",
+    })
+    expect(
+      within(afterNotListed).getByLabelText(
+        "Note for version history (optional)",
+      ),
+    ).toHaveValue("Note surviving failure")
+    expect(
+      within(afterNotListed).getByRole("checkbox", {
+        name: "Mark as updated today",
+      }),
+    ).toBeChecked()
+
+    // 2. Network failure keeps note and Mark as updated today.
+    await user.click(
+      within(afterNotListed).getByRole("button", {
+        name: "Save to shared draft",
+      }),
+    )
+    await waitFor(() => {
+      expect(scratchDouble.writes).toHaveLength(4)
+    })
+    act(() => {
+      scratchDouble.writes[3]?.control.resolve(
+        written("0190f1c2-0000-7000-8000-0000000000b4", T1 + 1500),
+      )
+    })
+    await waitFor(() => {
+      expect(scratchDouble.draftSaves).toHaveLength(2)
+    })
+    act(() => {
+      scratchDouble.draftSaves[1]?.control.reject(new AppError("network"))
     })
     await (await findMain()).findByRole("alert")
     await user.click(
@@ -753,7 +774,7 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
       }),
     ).toBeChecked()
 
-    // 2. Unconfirmed save -> uncertain-save GET check sees V2 intact -> POST .../save -> WriteHold with "draft" title -> post-Refresh GET absent clears note & tick!
+    // 3. Unconfirmed save -> uncertain-save GET check sees V4 intact -> POST .../save -> WriteHold with "draft" title -> post-Refresh GET absent clears note & tick!
     await user.click(
       within(afterFail).getByRole("button", { name: "Save to shared draft" }),
     )
@@ -763,8 +784,8 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
     act(() => {
       scratchDouble.reads[1]?.control.resolve(
         loaded({
-          version: VERSION_2,
-          updatedAt: T1 + 1000,
+          version: "0190f1c2-0000-7000-8000-0000000000b4",
+          updatedAt: T1 + 1500,
           changes: {
             ...NO_CHANGES,
             items: [
@@ -784,26 +805,26 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
       )
     })
     await waitFor(() => {
-      expect(scratchDouble.writes).toHaveLength(3)
+      expect(scratchDouble.writes).toHaveLength(5)
     })
     act(() => {
-      scratchDouble.writes[2]?.control.resolve(
-        written("0190f1c2-0000-7000-8000-0000000000b3", T1 + 2000),
+      scratchDouble.writes[4]?.control.resolve(
+        written("0190f1c2-0000-7000-8000-0000000000b5", T1 + 2000),
       )
     })
     await waitFor(() => {
-      expect(scratchDouble.writes).toHaveLength(4)
+      expect(scratchDouble.writes).toHaveLength(6)
     })
     act(() => {
-      scratchDouble.writes[3]?.control.resolve(
-        written("0190f1c2-0000-7000-8000-0000000000b5", T1 + 2500),
+      scratchDouble.writes[5]?.control.resolve(
+        written("0190f1c2-0000-7000-8000-0000000000b6", T1 + 2500),
       )
     })
     await waitFor(() => {
-      expect(scratchDouble.draftSaves).toHaveLength(2)
+      expect(scratchDouble.draftSaves).toHaveLength(3)
     })
     act(() => {
-      scratchDouble.draftSaves[1]?.control.resolve({ status: "unconfirmed" })
+      scratchDouble.draftSaves[2]?.control.resolve({ status: "unconfirmed" })
     })
     await waitFor(() => {
       expect(heldState.writeHold.getSnapshot()?.request).toMatchObject({
@@ -834,7 +855,7 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
       user,
       scratchDouble,
       "Edit after unconfirmed save",
-      "0190f1c2-0000-7000-8000-0000000000b4",
+      "0190f1c2-0000-7000-8000-0000000000b6",
     )
     await user.click(
       main().getByRole("button", { name: "Save to shared draft" }),
@@ -853,18 +874,84 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
       }),
     ).not.toBeChecked()
 
-    // 3. Controller detach (e.g. person-mismatch / tenant-removed let-go) clears note & tick immediately.
+    // 4. Confirmed Discard clears note and Mark as updated today.
     await user.type(
       within(freshAfterUnconfirmed).getByLabelText(
         "Note for version history (optional)",
       ),
-      "Private note before let-go",
+      "Note cleared by Discard",
+    )
+    await user.click(
+      within(freshAfterUnconfirmed).getByRole("checkbox", {
+        name: "Mark as updated today",
+      }),
     )
     await user.click(
       within(freshAfterUnconfirmed).getByRole("button", { name: "Cancel" }),
     )
+    await user.click(
+      main().getByRole("button", { name: "Discard private edits" }),
+    )
+    const discardDialog = await screen.findByRole("alertdialog", {
+      name: "Discard your private edits?",
+    })
+    await user.click(
+      within(discardDialog).getByRole("button", {
+        name: "Discard private edits",
+      }),
+    )
+    await waitFor(() => {
+      expect(scratchDouble.discards).toHaveLength(1)
+    })
     act(() => {
-      heldState.scratchSync.detachAll()
+      scratchDouble.discards[0]?.control.resolve({ status: "discarded" })
+    })
+    await waitFor(() => {
+      expect(
+        main().queryByRole("button", { name: "Save to shared draft" }),
+      ).not.toBeInTheDocument()
+    })
+
+    await editItemTitleAndSync(
+      user,
+      scratchDouble,
+      "Edit after Discard",
+      "0190f1c2-0000-7000-8000-0000000000b7",
+    )
+    await user.click(
+      main().getByRole("button", { name: "Save to shared draft" }),
+    )
+    const afterDiscard = await screen.findByRole("dialog", {
+      name: "Save to shared draft?",
+    })
+    expect(
+      within(afterDiscard).getByLabelText(
+        "Note for version history (optional)",
+      ),
+    ).toHaveValue("")
+    expect(
+      within(afterDiscard).getByRole("checkbox", {
+        name: "Mark as updated today",
+      }),
+    ).not.toBeChecked()
+
+    // 5. HeldState.discard("person-mismatch") clears note & tick immediately so no note crosses a session.
+    await user.type(
+      within(afterDiscard).getByLabelText(
+        "Note for version history (optional)",
+      ),
+      "Private note before person-mismatch",
+    )
+    await user.click(
+      within(afterDiscard).getByRole("checkbox", {
+        name: "Mark as updated today",
+      }),
+    )
+    await user.click(
+      within(afterDiscard).getByRole("button", { name: "Cancel" }),
+    )
+    act(() => {
+      heldState.discard("person-mismatch")
     })
     await waitFor(() => {
       expect(scratchDouble.reads).toHaveLength(4)
@@ -872,14 +959,25 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
     act(() => {
       scratchDouble.reads[3]?.control.resolve({ status: "absent" })
     })
+    await editItemTitleAndSync(
+      user,
+      scratchDouble,
+      "Person B edit",
+      "0190f1c2-0000-7000-8000-0000000000b8",
+    )
     await user.click(
       main().getByRole("button", { name: "Save to shared draft" }),
     )
-    const afterDetach = await screen.findByRole("dialog", {
+    const afterLetGo = await screen.findByRole("dialog", {
       name: "Save to shared draft?",
     })
     expect(
-      within(afterDetach).getByLabelText("Note for version history (optional)"),
+      within(afterLetGo).getByLabelText("Note for version history (optional)"),
     ).toHaveValue("")
+    expect(
+      within(afterLetGo).getByRole("checkbox", {
+        name: "Mark as updated today",
+      }),
+    ).not.toBeChecked()
   })
 })

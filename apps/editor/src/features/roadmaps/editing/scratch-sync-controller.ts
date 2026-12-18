@@ -149,7 +149,6 @@ export interface ScratchSyncController {
   ) => Promise<void>
   readonly discard: () => Promise<DiscardActionOutcome>
   readonly discardUnreadable: () => Promise<DiscardActionOutcome>
-  readonly save: (options?: SaveActionOptions) => Promise<SaveActionOutcome>
   /** Saves synced private edits to the shared draft, omitting `republishIfPublished` (STY-187 D6–D9). */
   readonly saveDraft: (
     options?: SaveActionOptions,
@@ -1957,9 +1956,6 @@ export function createScratchSyncController({
     })
   }
 
-  const save = (options: SaveActionOptions = {}): Promise<SaveActionOutcome> =>
-    enqueueSave("save", options)
-
   const saveDraft = (
     options: SaveActionOptions = {},
   ): Promise<SaveActionOutcome> => enqueueSave("save-draft", options)
@@ -2084,7 +2080,6 @@ export function createScratchSyncController({
     loadLatest,
     discard,
     discardUnreadable,
-    save,
     saveDraft,
     publishWithChanges,
     publishSnapshot,

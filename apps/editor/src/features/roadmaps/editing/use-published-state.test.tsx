@@ -526,8 +526,8 @@ describe("usePublishedState via ScratchSyncController in API mode (STY-186 D16, 
       repoSetPublishedSpy,
     } = await renderControllerPublishedState(CHANGES)
 
-    // Simulate an earlier `save` (not `save-and-publish`) that committed on the server
-    // (advancing latestSnapshotId) but returned 502, leaving `uncertainSave` with `mode: "save"`.
+    // Simulate an earlier `save-draft` (not `save-and-publish`) that committed on the server
+    // (advancing latestSnapshotId) but returned 502, leaving `uncertainSave` with `mode: "save-draft"`.
     repository.coLead((roadmaps) => {
       const target = roadmaps.find((each) => each.id === roadmap.id)
       if (target) {
@@ -538,12 +538,12 @@ describe("usePublishedState via ScratchSyncController in API mode (STY-186 D16, 
         }
       }
     })
-    const failedSave = controller.save()
+    const failedSave = controller.saveDraft()
     await waitFor(() => {
-      expect(scratchDouble.saves).toHaveLength(1)
+      expect(scratchDouble.draftSaves).toHaveLength(1)
     })
     act(() => {
-      scratchDouble.saves[0]?.control.reject(
+      scratchDouble.draftSaves[0]?.control.reject(
         new AppError("unknown", { status: 502 }),
       )
     })

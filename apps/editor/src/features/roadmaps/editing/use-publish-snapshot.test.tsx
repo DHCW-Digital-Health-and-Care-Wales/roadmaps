@@ -378,11 +378,20 @@ describe("usePublishSnapshot (STY-187 S6, D4, D8–D9)", () => {
     expect(result.current.publishSnapshot.notice).toBeNull()
   })
 
-  it("never opens without canPublish", () => {
+  it("marks headerTrigger unavailable when published or without canPublish, and never opens without canPublish", () => {
+    const published = setup({
+      roadmap: { ...unpublishedRoadmap, published: true },
+    })
+    expect(published.result.current.publishSnapshot.available).toBe(false)
+    expect(
+      published.result.current.publishSnapshot.headerTrigger.available,
+    ).toBe(false)
+
     const { result } = setup({
       roadmap: { ...unpublishedRoadmap, canPublish: false },
     })
     expect(result.current.publishSnapshot.available).toBe(false)
+    expect(result.current.publishSnapshot.headerTrigger.available).toBe(false)
     act(() => {
       result.current.publishSnapshot.askUnpublished()
       result.current.publishSnapshot.askPinned({

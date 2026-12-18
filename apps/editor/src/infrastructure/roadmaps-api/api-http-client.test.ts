@@ -10,14 +10,11 @@ import {
   createApiHttpClient,
   type ApiHttpClientOptions,
 } from "./api-http-client"
+import { errorEnvelope as envelope } from "./testing/error-envelope"
 
 const PERSON_ID = "6f1c3a52-8a8e-4c1e-9d55-0b6a3c1e2f40"
 const PERSON_HEADER = "X-Roadmaps-Person-Id"
 const zThing = z.object({ name: z.string() })
-
-function envelope(status: number, code: string): Response {
-  return HttpResponse.json({ detail: "d", code, params: {} }, { status })
-}
 
 function clientWith(options: Partial<ApiHttpClientOptions> = {}) {
   const callbacks = {

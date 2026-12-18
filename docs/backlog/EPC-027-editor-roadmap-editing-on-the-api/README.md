@@ -220,8 +220,8 @@ check filtering when the assignments read fails and complete S9 across both page
 
 For API-mode drafting and publishing, the prerequisites `STY-181`, `STY-168`,
 `STY-182` and `STY-169` have landed.
-After `STY-183`, prefer to finish `STY-185` before starting `STY-225` →
-`STY-226` → `STY-186`. Do not start background sync before the coordinated
+After `STY-183` and `STY-185`, `STY-225` is done; continue with `STY-226` →
+`STY-186`. Do not start background sync before the coordinated
 switch in `STY-186`. Then `STY-198` needs the cached presence from `STY-183`.
 Prefer it before `STY-227`, which depends on `STY-184`, `STY-185` and `STY-186`.
 With the agreed Pass 1 design, follow `STY-227` → `STY-187` → `STY-228` →

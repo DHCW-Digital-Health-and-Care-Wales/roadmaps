@@ -86,8 +86,10 @@ What agents delivering or reviewing this epic's stories need, beside
   (`useLeadWrite.withdrawEditing`, `FakeApi.readOnly`) clears `hasScratch: false` beside
   it so `!canEdit => !hasScratch` holds even before a refetch settles.
 - **Private scratch adapter shares per-tenant `itemsRevisions` with `ApiRoadmapRepository`**
-  (`STY-225`): `composeApi()` pairs both per tenant over one `RoadmapItemsRevisionStore`
-  (cleared on `onSignOut`) and exposes `AppServices.scratchRepositoryFor` (`null` in
-  Sheets mode and outside a tenant); `discardScratch` requires an explicit
-  `DiscardScratchGuard` (`versioned` or `unconditional`), and neither `writeScratch` nor
-  `discardScratch` replays on network failure or calls `POST /tags`.
+  (`STY-225`): `apiTenantRoadmapsFor` pairs both per tenant over one
+  `RoadmapItemsRevisionStore` (cleared on `onSignOut` in `composeApi()`) and exposes
+  `AppServices.scratchRepositoryFor` (`null` in Sheets mode and outside a tenant);
+  `discardScratch` requires an explicit `DiscardScratchGuard` (`versioned` or
+  `unconditional`), neither `writeScratch` nor `discardScratch` replays on network
+  failure or calls `POST /tags`, and callers carry both `pendingTags` and `resolvedTags`
+  across `readScratch`/`writeScratch` calls so value-only tenant tag UUIDs survive sync.

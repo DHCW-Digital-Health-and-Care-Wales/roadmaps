@@ -19,7 +19,7 @@ import { server } from "@/test/msw-server"
 import { NAMES_THE_SPREADSHEET } from "@/test/names-the-spreadsheet"
 import { renderWithProviders } from "@/test/render-with-providers"
 
-import { apiMembersRepositoryFor, apiRoadmapRepositoryFor } from "./composition"
+import { apiMembersRepositoryFor, apiTenantRoadmapsFor } from "./composition"
 
 const singleRecord = {
   id: "5b0f1c2a-1d2e-4f30-8a41-000000000011",
@@ -147,8 +147,11 @@ function apiRepositories() {
     onPersonMismatch: () => undefined,
     onActivity: () => undefined,
   })
+  const { roadmapRepositoryFor, scratchRepositoryFor } =
+    apiTenantRoadmapsFor(client)
   return {
-    repositoryFor: apiRoadmapRepositoryFor(client),
+    repositoryFor: roadmapRepositoryFor,
+    scratchRepositoryFor,
     membersRepositoryFor: apiMembersRepositoryFor(client),
   }
 }

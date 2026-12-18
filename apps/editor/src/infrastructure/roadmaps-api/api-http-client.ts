@@ -33,7 +33,11 @@ interface ApiRequestOptions {
    * call's; the auth client's own session calls set the expiry themselves, or end it.
    */
   activity?: boolean | undefined
-  /** Structured query parameters, safely encoded onto the URL without putting `?` in `path`. */
+  /**
+   * Structured query parameters, safely encoded onto the URL without putting `?` in
+   * `path`. Values must be identifiers or enums an ADR or contract places in the URL —
+   * never tokens, emails or free text.
+   */
   query?: ApiQueryParams | undefined
   /** Cancels the request; the promise then rejects with the abort reason. */
   signal?: AbortSignal | undefined

@@ -19,13 +19,13 @@ import { createApiHttpClient } from "./api-http-client"
 import { ApiRoadmapRepository } from "./api-roadmap-repository"
 import { ApiRoadmapScratchRepository } from "./api-roadmap-scratch-repository"
 import { createRoadmapItemsRevisionStore } from "./roadmap-items-revisions"
+import { errorEnvelope } from "./testing/error-envelope"
 import { createTestRoadmapItemResponse } from "./testing/roadmap-item-response"
 import { createTestRoadmapResponse } from "./testing/roadmap-response"
 import { createTestStoredScratchResponse } from "./testing/roadmap-scratch-response"
 import { toRoadmapItem } from "./to-roadmap-item"
 
 const PERSON_ID = "6f1c3a52-8a8e-4c1e-9d55-0b6a3c1e2f40"
-const PERSON_HEADER = "X-Roadmaps-Person-Id"
 
 const id = (suffix: string) => `0190f1c2-0000-7000-8000-0000000000${suffix}`
 const ROADMAP_RESPONSE = createTestRoadmapResponse()
@@ -35,6 +35,7 @@ const SCRATCH_PATH = `/api/v1/tenants/dhcw/roadmaps/${ROADMAP_UUID}/scratch`
 
 const PATIENTS = id("01")
 const PAPER_FORMS = id("02")
+const CARERS = id("03")
 const ORG_1 = id("11")
 const BOOKING_ID = id("a1")
 const WEARABLES_ID = id("a2")
@@ -120,17 +121,11 @@ const SAMPLE_CHANGES: RoadmapChanges = {
   removals: [WEARABLES_REMOVAL],
 }
 
-function envelope(status: number, code: string): Response {
-  return HttpResponse.json({ detail: "d", code, params: {} }, { status })
-}
-
 function makeRepositories(tenantSlug = "dhcw") {
-  const onPersonMismatch = vi.fn()
-  const onActivity = vi.fn()
   const httpClient = createApiHttpClient({
     personId: () => PERSON_ID,
-    onPersonMismatch,
-    onActivity,
+    onPersonMismatch: vi.fn(),
+    onActivity: vi.fn(),
   })
   const itemsRevisions = createRoadmapItemsRevisionStore()
   const roadmaps = new ApiRoadmapRepository({
@@ -143,8 +138,13 @@ function makeRepositories(tenantSlug = "dhcw") {
     tenantSlug,
     itemsRevisions,
   })
-  return { scratch, roadmaps, itemsRevisions, onPersonMismatch, onActivity }
+  return { scratch, roadmaps }
 }
+
+// Shared HTTP client headers, person-mismatch callbacks, path guards, Zod boundary
+// parsing and error/retryable mappings are tested once on `createApiHttpClient` and
+// `api-error.ts`; these tests cover this adapter's own outcomes, queries and no-replay
+// choices.
 
 describe("ApiRoadmapScratchRepository.itemsRevision (STY-225 S2)", () => {
   it("reads the per-tenant revision recorded by ApiRoadmapRepository.listRoadmapItems", async () => {
@@ -172,26 +172,20 @@ describe("ApiRoadmapScratchRepository.itemsRevision (STY-225 S2)", () => {
 })
 
 describe("ApiRoadmapScratchRepository.readScratch (STY-225 S2, STY-221 S1)", () => {
-  it("returns absent on 200 { scratch: null } with no person header on GET", async () => {
-    const requests: Request[] = []
+  it("returns absent on 200 { scratch: null }", async () => {
     server.use(
-      http.get(SCRATCH_PATH, ({ request }) => {
-        requests.push(request)
-        return HttpResponse.json({ scratch: null })
-      }),
+      http.get(SCRATCH_PATH, () => HttpResponse.json({ scratch: null })),
     )
 
     const { scratch } = makeRepositories()
     await expect(scratch.readScratch(ROADMAP, [BOOKING])).resolves.toEqual({
       status: "absent",
     })
-    expect(requests).toHaveLength(1)
-    expect(requests[0]?.headers.has(PERSON_HEADER)).toBe(false)
   })
 
   it("returns unreadable on 409 scratch.unreadable", async () => {
     server.use(
-      http.get(SCRATCH_PATH, () => envelope(409, "scratch.unreadable")),
+      http.get(SCRATCH_PATH, () => errorEnvelope(409, "scratch.unreadable")),
     )
 
     const { scratch } = makeRepositories()
@@ -243,7 +237,9 @@ describe("ApiRoadmapScratchRepository.readScratch (STY-225 S2, STY-221 S1)", () 
   })
 
   it("returns not-found on 404 request.not_found", async () => {
-    server.use(http.get(SCRATCH_PATH, () => envelope(404, "request.not_found")))
+    server.use(
+      http.get(SCRATCH_PATH, () => errorEnvelope(404, "request.not_found")),
+    )
 
     const { scratch } = makeRepositories()
     await expect(scratch.readScratch(ROADMAP, [BOOKING])).resolves.toEqual({
@@ -251,39 +247,7 @@ describe("ApiRoadmapScratchRepository.readScratch (STY-225 S2, STY-221 S1)", () 
     })
   })
 
-  it.each([
-    [403, "authz.forbidden", "forbidden", false],
-    [401, "auth.unauthenticated", "unauthenticated", false],
-    [500, "server.internal_error", "unknown", true],
-  ] as const)(
-    "rejects %i %s as %s (retryable=%s)",
-    async (status, code, kind, retryable) => {
-      server.use(http.get(SCRATCH_PATH, () => envelope(status, code)))
-
-      const { scratch } = makeRepositories()
-      await expect(
-        scratch.readScratch(ROADMAP, [BOOKING]),
-      ).rejects.toMatchObject({ kind, retryable, status })
-    },
-  )
-
-  it("rejects network failure as retryable network error without retrying", async () => {
-    let calls = 0
-    server.use(
-      http.get(SCRATCH_PATH, () => {
-        calls += 1
-        return HttpResponse.error()
-      }),
-    )
-
-    const { scratch } = makeRepositories()
-    await expect(scratch.readScratch(ROADMAP, [BOOKING])).rejects.toMatchObject(
-      { kind: "network", retryable: true },
-    )
-    expect(calls).toBe(1)
-  })
-
-  it("rejects with the abort reason when cancelled", async () => {
+  it("forwards the abort signal on read cancellation", async () => {
     const reason = new DOMException("Cancelled", "AbortError")
     const { scratch } = makeRepositories()
 
@@ -318,7 +282,7 @@ describe("ApiRoadmapScratchRepository.readScratch (STY-225 S2, STY-221 S1)", () 
 describe("ApiRoadmapScratchRepository.writeScratch and HTTP round-trip (STY-225 S1–S2)", () => {
   it("round-trips write -> read over changed shared data -> write with zero POST /tags requests", async () => {
     const tagPosts: Request[] = []
-    const puts: { request: Request; body: PutRoadmapScratchRequest }[] = []
+    const puts: PutRoadmapScratchRequest[] = []
     let stored: StoredRoadmapScratchResponse | null = null
 
     server.use(
@@ -328,7 +292,7 @@ describe("ApiRoadmapScratchRepository.writeScratch and HTTP round-trip (STY-225 
       }),
       http.put(SCRATCH_PATH, async ({ request }) => {
         const body = (await request.json()) as PutRoadmapScratchRequest
-        puts.push({ request, body })
+        puts.push(body)
         const version = puts.length === 1 ? VERSION_1 : VERSION_2
         const updatedAt = puts.length === 1 ? UPDATED_AT_1 : UPDATED_AT_2
         stored = createTestStoredScratchResponse(body, {
@@ -362,11 +326,7 @@ describe("ApiRoadmapScratchRepository.writeScratch and HTTP round-trip (STY-225 
       "Wheelchair users",
       "Dormant tag",
     ])
-    expect(puts[0]?.request.headers.get(PERSON_HEADER)).toBe(PERSON_ID)
-    expect(puts[0]?.request.headers.get("Content-Type")).toBe(
-      "application/json",
-    )
-    expect(puts[0]?.request.headers.has("Idempotency-Key")).toBe(false)
+    expect(created.resolvedTags).toEqual([])
 
     // Co-lead modified both items while the tab was closed.
     const changedItems = [
@@ -406,6 +366,7 @@ describe("ApiRoadmapScratchRepository.writeScratch and HTTP round-trip (STY-225 
       baseRevision: loaded.scratch.baseRevision,
       expectedVersion: loaded.scratch.version,
       pendingTags: loaded.scratch.pendingTags,
+      resolvedTags: loaded.scratch.resolvedTags,
     })
     expect(updated.status).toBe("written")
     if (updated.status !== "written") return
@@ -413,8 +374,84 @@ describe("ApiRoadmapScratchRepository.writeScratch and HTTP round-trip (STY-225 
     expect(updated.pendingTags).toEqual(created.pendingTags)
 
     // Second PUT preserves the exact original bases, baseline, dormant edit and pending tag IDs.
-    expect(puts[1]?.body).toEqual({
-      ...puts[0]?.body,
+    expect(puts[1]).toEqual({
+      ...puts[0],
+      expectedVersion: VERSION_1,
+    })
+    expect(tagPosts).toEqual([])
+  })
+
+  it("round-trips a stored scratch holding resolved tenant tag IDs only in pending values without calling POST /tags", async () => {
+    const tagPosts: Request[] = []
+    const puts: PutRoadmapScratchRequest[] = []
+    const initialBody: PutRoadmapScratchRequest = {
+      baseRevision: 7,
+      expectedVersion: null,
+      roadmap: {},
+      items: [
+        {
+          itemId: BOOKING_ID,
+          fields: { tagIds: { base: [PATIENTS], value: [PATIENTS, CARERS] } },
+        },
+      ],
+      newItems: [
+        {
+          id: NEW_ITEM_ID,
+          title: "Video calls",
+          placement: "next",
+          description: null,
+          expectedOutcome: null,
+          phase: null,
+          details: null,
+          tagIds: [CARERS],
+          organisationIds: [],
+        },
+      ],
+      orders: [],
+      removals: [],
+      newTags: [],
+    }
+    const stored = createTestStoredScratchResponse(initialBody, {
+      tenantTags: [
+        { id: PATIENTS, name: { en: "Patients", cy: "Cleifion" } },
+        { id: CARERS, name: { en: "Carers", cy: "Gofalwyr" } },
+      ],
+      version: VERSION_1,
+      updatedAt: UPDATED_AT_1,
+    })
+
+    server.use(
+      http.post("/api/v1/tenants/dhcw/tags", ({ request }) => {
+        tagPosts.push(request)
+        return HttpResponse.json({ id: id("ff"), name: { en: "x", cy: null } })
+      }),
+      http.get(SCRATCH_PATH, () => HttpResponse.json({ scratch: stored })),
+      http.put(SCRATCH_PATH, async ({ request }) => {
+        puts.push((await request.json()) as PutRoadmapScratchRequest)
+        return HttpResponse.json({
+          version: VERSION_2,
+          updatedAt: UPDATED_AT_2,
+        })
+      }),
+    )
+
+    const { scratch } = makeRepositories()
+    const loaded = await scratch.readScratch(ROADMAP, [BOOKING])
+    expect(loaded.status).toBe("loaded")
+    if (loaded.status !== "loaded") return
+
+    const written = await scratch.writeScratch(ROADMAP, {
+      changes: loaded.scratch.changes,
+      baseRevision: loaded.scratch.baseRevision,
+      expectedVersion: loaded.scratch.version,
+      pendingTags: loaded.scratch.pendingTags,
+      resolvedTags: loaded.scratch.resolvedTags,
+    })
+    expect(written.status).toBe("written")
+    if (written.status !== "written") return
+    expect(written.resolvedTags).toEqual(loaded.scratch.resolvedTags)
+    expect(puts[0]).toEqual({
+      ...initialBody,
       expectedVersion: VERSION_1,
     })
     expect(tagPosts).toEqual([])
@@ -422,7 +459,9 @@ describe("ApiRoadmapScratchRepository.writeScratch and HTTP round-trip (STY-225 
 
   it("returns version-conflict on 409 scratch.version_conflict", async () => {
     server.use(
-      http.put(SCRATCH_PATH, () => envelope(409, "scratch.version_conflict")),
+      http.put(SCRATCH_PATH, () =>
+        errorEnvelope(409, "scratch.version_conflict"),
+      ),
     )
 
     const { scratch } = makeRepositories()
@@ -436,7 +475,7 @@ describe("ApiRoadmapScratchRepository.writeScratch and HTTP round-trip (STY-225 
   })
 
   it.each([
-    ["422 request.invalid", () => envelope(422, "request.invalid")],
+    ["422 request.invalid", () => errorEnvelope(422, "request.invalid")],
     ["plain-text 400", () => new Response("Bad request", { status: 400 })],
     ["plain-text 413", () => new Response("Too large", { status: 413 })],
     ["envelope-less 422", () => new Response("Unprocessable", { status: 422 })],
@@ -454,7 +493,9 @@ describe("ApiRoadmapScratchRepository.writeScratch and HTTP round-trip (STY-225 
   })
 
   it("returns not-found on 404 request.not_found", async () => {
-    server.use(http.put(SCRATCH_PATH, () => envelope(404, "request.not_found")))
+    server.use(
+      http.put(SCRATCH_PATH, () => errorEnvelope(404, "request.not_found")),
+    )
 
     const { scratch } = makeRepositories()
     await expect(
@@ -465,49 +506,6 @@ describe("ApiRoadmapScratchRepository.writeScratch and HTTP round-trip (STY-225 
       }),
     ).resolves.toEqual({ status: "not-found" })
   })
-
-  it("triggers onPersonMismatch and rejects as unauthenticated on 409 auth.person_mismatch", async () => {
-    server.use(
-      http.put(SCRATCH_PATH, () => envelope(409, "auth.person_mismatch")),
-    )
-
-    const { scratch, onPersonMismatch } = makeRepositories()
-    await expect(
-      scratch.writeScratch(ROADMAP, {
-        changes: SAMPLE_CHANGES,
-        baseRevision: 7,
-        expectedVersion: null,
-      }),
-    ).rejects.toMatchObject({ kind: "unauthenticated", retryable: false })
-    expect(onPersonMismatch).toHaveBeenCalledOnce()
-  })
-
-  it.each([
-    [403, "authz.forbidden", "forbidden", false],
-    [401, "auth.unauthenticated", "unauthenticated", false],
-    [500, "server.internal_error", "unknown", true],
-  ] as const)(
-    "rejects %i %s as %s (retryable=%s) without replaying",
-    async (status, code, kind, retryable) => {
-      let calls = 0
-      server.use(
-        http.put(SCRATCH_PATH, () => {
-          calls += 1
-          return envelope(status, code)
-        }),
-      )
-
-      const { scratch } = makeRepositories()
-      await expect(
-        scratch.writeScratch(ROADMAP, {
-          changes: SAMPLE_CHANGES,
-          baseRevision: 7,
-          expectedVersion: null,
-        }),
-      ).rejects.toMatchObject({ kind, retryable, status })
-      expect(calls).toBe(1)
-    },
-  )
 
   it("never replays PUT on network failure (EPC-027 delivery-notes)", async () => {
     let calls = 0
@@ -531,11 +529,11 @@ describe("ApiRoadmapScratchRepository.writeScratch and HTTP round-trip (STY-225 
 })
 
 describe("ApiRoadmapScratchRepository.discardScratch (STY-225 S2, STY-220 S3)", () => {
-  it("sends structured ?expectedVersion query for versioned discard, bodyless with no Content-Type or Idempotency-Key", async () => {
-    const requests: Request[] = []
+  it("sends structured ?expectedVersion query for versioned discard", async () => {
+    const urls: URL[] = []
     server.use(
       http.delete(SCRATCH_PATH, ({ request }) => {
-        requests.push(request)
+        urls.push(new URL(request.url))
         return HttpResponse.json({ status: "ok" })
       }),
     )
@@ -548,22 +546,15 @@ describe("ApiRoadmapScratchRepository.discardScratch (STY-225 S2, STY-220 S3)", 
       }),
     ).resolves.toEqual({ status: "discarded" })
 
-    const [sent] = requests
-    expect(new URL(sent?.url ?? "").pathname).toBe(SCRATCH_PATH)
-    expect(new URL(sent?.url ?? "").search).toBe(
-      `?expectedVersion=${VERSION_1}`,
-    )
-    expect(sent?.headers.get(PERSON_HEADER)).toBe(PERSON_ID)
-    expect(sent?.headers.has("Content-Type")).toBe(false)
-    expect(sent?.headers.has("Idempotency-Key")).toBe(false)
-    expect(await sent?.text()).toBe("")
+    expect(urls[0]?.pathname).toBe(SCRATCH_PATH)
+    expect(urls[0]?.search).toBe(`?expectedVersion=${VERSION_1}`)
   })
 
   it("omits the query string for explicit unconditional recovery (409 scratch.unreadable)", async () => {
-    const requests: Request[] = []
+    const rawUrls: string[] = []
     server.use(
       http.delete(SCRATCH_PATH, ({ request }) => {
-        requests.push(request)
+        rawUrls.push(request.url)
         return HttpResponse.json({ status: "ok" })
       }),
     )
@@ -573,19 +564,14 @@ describe("ApiRoadmapScratchRepository.discardScratch (STY-225 S2, STY-220 S3)", 
       scratch.discardScratch(ROADMAP, { mode: "unconditional" }),
     ).resolves.toEqual({ status: "discarded" })
 
-    const [sent] = requests
-    expect(new URL(sent?.url ?? "").pathname).toBe(SCRATCH_PATH)
-    expect(new URL(sent?.url ?? "").search).toBe("")
-    expect(sent?.url.includes("?")).toBe(false)
-    expect(sent?.headers.get(PERSON_HEADER)).toBe(PERSON_ID)
-    expect(sent?.headers.has("Content-Type")).toBe(false)
-    expect(sent?.headers.has("Idempotency-Key")).toBe(false)
+    expect(new URL(rawUrls[0] ?? "").pathname).toBe(SCRATCH_PATH)
+    expect(rawUrls[0]?.includes("?")).toBe(false)
   })
 
   it("returns version-conflict on 409 scratch.version_conflict", async () => {
     server.use(
       http.delete(SCRATCH_PATH, () =>
-        envelope(409, "scratch.version_conflict"),
+        errorEnvelope(409, "scratch.version_conflict"),
       ),
     )
 
@@ -600,7 +586,7 @@ describe("ApiRoadmapScratchRepository.discardScratch (STY-225 S2, STY-220 S3)", 
 
   it("returns not-found on 404 request.not_found", async () => {
     server.use(
-      http.delete(SCRATCH_PATH, () => envelope(404, "request.not_found")),
+      http.delete(SCRATCH_PATH, () => errorEnvelope(404, "request.not_found")),
     )
 
     const { scratch } = makeRepositories()
@@ -608,32 +594,6 @@ describe("ApiRoadmapScratchRepository.discardScratch (STY-225 S2, STY-220 S3)", 
       scratch.discardScratch(ROADMAP, { mode: "unconditional" }),
     ).resolves.toEqual({ status: "not-found" })
   })
-
-  it.each([
-    [403, "authz.forbidden", "forbidden", false],
-    [401, "auth.unauthenticated", "unauthenticated", false],
-    [500, "server.internal_error", "unknown", true],
-  ] as const)(
-    "rejects %i %s as %s (retryable=%s) without replaying",
-    async (status, code, kind, retryable) => {
-      let calls = 0
-      server.use(
-        http.delete(SCRATCH_PATH, () => {
-          calls += 1
-          return envelope(status, code)
-        }),
-      )
-
-      const { scratch } = makeRepositories()
-      await expect(
-        scratch.discardScratch(ROADMAP, {
-          mode: "versioned",
-          expectedVersion: VERSION_1,
-        }),
-      ).rejects.toMatchObject({ kind, retryable, status })
-      expect(calls).toBe(1)
-    },
-  )
 
   it("never replays DELETE on network failure", async () => {
     let calls = 0
@@ -669,4 +629,51 @@ describe("ApiRoadmapScratchRepository.discardScratch (STY-225 S2, STY-220 S3)", 
     ).rejects.toBeInstanceOf(AppError)
     expect(calls).toBe(0)
   })
+})
+
+describe("ApiRoadmapScratchRepository non-outcome refusals (STY-225 S2)", () => {
+  it.each([
+    [
+      "readScratch",
+      "get" as const,
+      403,
+      "authz.forbidden",
+      "forbidden",
+      (scratch: ApiRoadmapScratchRepository) =>
+        scratch.readScratch(ROADMAP, [BOOKING]),
+    ],
+    [
+      "writeScratch",
+      "put" as const,
+      401,
+      "auth.unauthenticated",
+      "unauthenticated",
+      (scratch: ApiRoadmapScratchRepository) =>
+        scratch.writeScratch(ROADMAP, {
+          changes: SAMPLE_CHANGES,
+          baseRevision: 7,
+          expectedVersion: null,
+        }),
+    ],
+    [
+      "discardScratch",
+      "delete" as const,
+      403,
+      "authz.forbidden",
+      "forbidden",
+      (scratch: ApiRoadmapScratchRepository) =>
+        scratch.discardScratch(ROADMAP, {
+          mode: "versioned",
+          expectedVersion: VERSION_1,
+        }),
+    ],
+  ])(
+    "rethrows %s %i refusal for the caller instead of swallowing it as an outcome",
+    async (_name, method, status, code, kind, call) => {
+      server.use(http[method](SCRATCH_PATH, () => errorEnvelope(status, code)))
+
+      const { scratch } = makeRepositories()
+      await expect(call(scratch)).rejects.toMatchObject({ kind })
+    },
+  )
 })

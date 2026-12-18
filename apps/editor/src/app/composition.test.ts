@@ -248,6 +248,49 @@ describe("composeApp, API mode (S1, D8, D13)", () => {
     ).toBeUndefined()
   })
 
+  it("clears cached items revisions on auth.person_mismatch (STY-225 S2, ADR-018)", async () => {
+    const dhcwRoadmap = createTestRoadmapResponse({
+      id: "c0ffee00-0000-4000-8000-000000000032",
+      slug: "dhcw-roadmap-mismatch",
+    })
+    server.use(
+      http.get("/api/v1/tenants/dhcw/roadmaps", () =>
+        HttpResponse.json({ roadmaps: [dhcwRoadmap] }),
+      ),
+      http.get(`/api/v1/tenants/dhcw/roadmaps/${dhcwRoadmap.id}/items`, () =>
+        HttpResponse.json({ items: [], revision: 12 }),
+      ),
+      http.post("/api/v1/auth/extend", () =>
+        HttpResponse.json(
+          { detail: "d", code: "auth.person_mismatch", params: {} },
+          { status: 409 },
+        ),
+      ),
+    )
+    const composed = await composeSignedIn()
+    await composed
+      .roadmapRepositoryFor("dhcw")
+      ?.listRoadmapItems("dhcw-roadmap-mismatch")
+    expect(
+      composed
+        .scratchRepositoryFor("dhcw")
+        ?.itemsRevision({ itemsLocation: dhcwRoadmap.id }),
+    ).toBe(12)
+
+    composed.authClient.connect()
+    await vi.waitFor(() => {
+      expect(composed.authClient.getSnapshot()).toEqual({
+        status: "ready",
+        lastError: "person-mismatch",
+      })
+    })
+    expect(
+      composed
+        .scratchRepositoryFor("dhcw")
+        ?.itemsRevision({ itemsLocation: dhcwRoadmap.id }),
+    ).toBeUndefined()
+  })
+
   /** Something the tab holds for its session: a pending change and a write hold. */
   function holdWork({ heldState }: AppServices) {
     heldState.pendingChanges.storeFor("dhcw").update("producta", () =>

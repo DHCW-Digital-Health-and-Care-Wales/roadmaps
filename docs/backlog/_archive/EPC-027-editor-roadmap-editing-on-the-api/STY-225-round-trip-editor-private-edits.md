@@ -58,33 +58,39 @@ or explicit unconditional recovery without widening the Sheets repository.
 
 - **API-only domain port (`STY-226`, `STY-186`)**:
   `apps/editor/src/domain/roadmap/roadmap-scratch-repository.ts` defines
-  `RoadmapScratchRepository`, `RoadmapScratchRepositoryFor`, `PendingTag`,
-  `HydratedScratch`, `ReadScratchOutcome`, `WriteScratchInput`,
-  `WriteScratchOutcome`, `DiscardScratchGuard`, `DiscardScratchOutcome`,
-  `collapseTagName` and `pendingTagKey`. Timestamps (`updatedAt`) are epoch
-  milliseconds (`Date.parse`), matching `Member` and `ApiSession`.
+  `RoadmapScratchRepository`, `RoadmapScratchRepositoryFor`, `ScratchTag`,
+  `ReadScratchOutcome`, `WriteScratchInput`,
+  `WriteScratchOutcome`, `DiscardScratchGuard` and `DiscardScratchOutcome`.
+  `collapseTagName` and `pendingTagKey` live beside `tagsOf`/`pendingTags` in
+  `apps/editor/src/domain/roadmap/roadmap-changes.ts`. Timestamps (`updatedAt`)
+  are epoch milliseconds (`Date.parse`), matching `Member` and `ApiSession`.
   - `itemsRevision(roadmap)`: returns the last `listRoadmapItems` revision
     recorded for `roadmap.itemsLocation` in that tenant, or `undefined` before a
     read or after sign-out.
   - `readScratch(roadmap, items, { signal }?)`: resolves to
     `{ status: "loaded", scratch }`, `{ status: "absent" }`,
     `{ status: "unreadable" }` (on `409 scratch.unreadable`, an unresolvable tag
-    UUID, a non-tenant tag UUID in a base/baseline, duplicate `newTags` IDs, or a
+    UUID, a non-tenant tag UUID in a base/baseline, duplicate tag IDs, or a
     blank required title) or `{ status: "not-found" }` (on `404 request.not_found`).
     Rejects with `AppError` for `401` (`unauthenticated`), `403` (`forbidden`),
     `5xx`/network (`retryable: true`) and invalid `baseRevision < 1`
     (`invalid-response`), or with the signal's abort reason on cancellation.
+    `scratch.pendingTags` carries pruned private tags from `payload.newTags`, and
+    `scratch.resolvedTags` carries pruned tenant tags referenced only in pending
+    values (`tagIds.value` outside an item's `tagIds.base`, or `newItems[].tagIds`)
+    without altering `tagIds.base`.
     `scratch.reconciliation` carries `droppedOrphanCount` (active item edits
     whose item a co-lead deleted — converged removals and their dormant edits are
     dropped without incrementing it) and `changed` (whether any orphan, converged
     removal, empty item edit or unused/duplicate pending tag was dropped/pruned,
     signalling one write-back per `STY-186` D5/D8).
-  - `writeScratch(roadmap, { changes, baseRevision, expectedVersion, pendingTags? })`:
+  - `writeScratch(roadmap, { changes, baseRevision, expectedVersion, pendingTags?, resolvedTags? })`:
     sends one `PUT …/scratch` (no `POST /tags`, no `Idempotency-Key`, never
     replayed on network failure), preserving dormant item edits beneath active
-    removals and pruning `payload.newTags` to referenced pending tags with stable
-    UUIDv7s keyed by `pendingTagKey`. Resolves to
-    `{ status: "written", version, updatedAt, pendingTags }`,
+    removals, preserving seeded `resolvedTags` tenant UUIDs in pending values,
+    and pruning `payload.newTags` to referenced pending tags with stable UUIDv7s
+    keyed by `pendingTagKey`. Resolves to
+    `{ status: "written", version, updatedAt, pendingTags, resolvedTags }`,
     `{ status: "version-conflict" }` (`409 scratch.version_conflict`),
     `{ status: "invalid" }` (`422 request.invalid` or envelope-less `400`/`413`/`422`,
     non-retryable per `STY-186` D10) or `{ status: "not-found" }`. Rejects with
@@ -103,32 +109,34 @@ or explicit unconditional recovery without widening the Sheets repository.
   encodes defined parameters via `URLSearchParams`, omits `undefined` entries
   with no trailing `?`, keeps `?`/`#` forbidden in `path`, refuses empty
   parameter names with `TypeError`, and never includes query values in error
-  diagnostics.
+  diagnostics. Values are restricted to identifiers or enums placed in the URL
+  by an ADR or contract — never tokens, emails or free text.
 - **Shared per-tenant revision store & composition (`STY-226`, `STY-186`)**:
   `createRoadmapItemsRevisionStore()`
   (`apps/editor/src/infrastructure/roadmaps-api/roadmap-items-revisions.ts`) is
-  shared per tenant between `ApiRoadmapRepository` and
-  `ApiRoadmapScratchRepository` in `composeApi()`, isolated across tenants, and
-  cleared on `onSignOut` (covering both sign-out and `auth.person_mismatch`,
-  `ADR-018`). `AppServices.scratchRepositoryFor` exposes it (`() => null` in
-  Sheets mode, outside any tenant, and by default in `renderWithProviders`).
+  paired per tenant between `ApiRoadmapRepository` and
+  `ApiRoadmapScratchRepository` by `apiTenantRoadmapsFor(http)` in
+  `apps/editor/src/app/composition.ts` (used by both `composeApi()` and
+  `api-mode.test.tsx`), isolated across tenants, and cleared on `onSignOut`
+  (covering both sign-out and `auth.person_mismatch`, `ADR-018`).
+  `AppServices.scratchRepositoryFor` exposes it (`() => null` in Sheets mode,
+  outside any tenant, and by default in `renderWithProviders`).
   `createTestStoredScratchResponse`
   (`apps/editor/src/infrastructure/roadmaps-api/testing/roadmap-scratch-response.ts`)
-  builds `GET …/scratch` fixtures from `PutRoadmapScratchRequest` bodies.
+  builds `GET …/scratch` fixtures from `PutRoadmapScratchRequest` bodies, and
+  `errorEnvelope` (`testing/error-envelope.ts`) builds MSW error envelopes.
 
 ### Scenario evidence
 
-| Scenario                                                                         | Held by                                                                                                                                                                                                                                                                                                                                                                                                 |
-| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1 lossless round-trip, bases, removal baseline, dormant edits & pending tag IDs | `apps/editor/src/domain/roadmap/roadmap-scratch-repository.test.ts` (`collapseTagName`, `pendingTagKey`); `apps/editor/src/infrastructure/roadmaps-api/roadmap-scratch.test.ts` (`privateScratchWrite` → `hydrateScratch` over co-lead-changed shared data → `privateScratchWrite`, `undoRemoval` recovery, tenant tag rename, Save suppression).                                                       |
-| S1 orphan reconciliation, private tag pruning & zero `POST /tags` writes         | `roadmap-scratch.test.ts` (active orphan edits, converged removals + dormant edits, unreferenced `newTags` pruning, untag pruning, unreadable tag UUIDs); `api-roadmap-scratch-repository.test.ts` (HTTP-boundary write → read over changed items → write asserting empty `POST /tags` log).                                                                                                            |
-| S2 structured `query`, shared per-tenant revision reader & API-only scratch port | `api-http-client.test.ts` (structured `query` encoding, `undefined` omission, special chars, `?`/`#` path guard, empty key refusal, safe diagnostics); `api-roadmap-scratch-repository.test.ts` (`itemsRevision`, all `GET`/`PUT`/`DELETE` outcomes, versioned vs unconditional discard, no replay); `composition.test.ts` (Sheets `null`, per-tenant sharing, cross-tenant isolation, sign-out clear). |
+| Scenario                                                                         | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1 lossless round-trip, bases, removal baseline, dormant edits & tag identities  | `apps/editor/src/domain/roadmap/roadmap-changes.test.ts` (`collapseTagName`, `pendingTagKey`); `apps/editor/src/infrastructure/roadmaps-api/roadmap-scratch.test.ts` (dormant-edit preservation vs Save suppression, pending-tag deduplication, resolved-tag preference & pruning, unsendable state); `roadmap-scratch-hydration.test.ts` (`privateScratchWrite` → `hydrateScratch` over co-lead-changed shared data → `privateScratchWrite`, `undoRemoval` recovery, tenant tag rename, conflicted-Save value-only & new-item tenant tag UUIDs). |
+| S1 orphan reconciliation, private tag pruning & zero `POST /tags` writes         | `roadmap-scratch-hydration.test.ts` (active orphan edits, converged removals + dormant edits, unreferenced `newTags` pruning, unreadable tag UUIDs, duplicate `newTags` IDs, blank required titles); `api-roadmap-scratch-repository.test.ts` (HTTP-boundary write → read over changed items → write and conflicted-Save `resolvedTags` round-trip asserting empty `POST /tags` log).                                                                                                                                                             |
+| S2 structured `query`, shared per-tenant revision reader & API-only scratch port | `api-http-client.test.ts` (structured `query` encoding, `undefined` omission, special chars, `?`/`#` path guard, empty key refusal, safe diagnostics); `api-roadmap-scratch-repository.test.ts` (`itemsRevision`, `GET`/`PUT`/`DELETE` outcomes, versioned vs unconditional discard, no replay, non-outcome refusal pass-through); `composition.test.ts` (Sheets `null`, per-tenant sharing, cross-tenant isolation, sign-out & `auth.person_mismatch` clear); `api-mode.test.tsx` (`apiTenantRoadmapsFor`).                                      |
 
-Test-first: implemented in three red-green TDD slices before production edits.
-Slice 1 (`api-http-client.test.ts`) failed on missing `query` encoding and empty-key
-refusal before `api-http-client.ts` edits. Slice 2
-(`roadmap-scratch-repository.test.ts`, `roadmap-scratch.test.ts`) failed on the
-missing domain module and unimplemented `privateScratchWrite`/`hydrateScratch`
-before implementation. Slice 3 (`api-roadmap-scratch-repository.test.ts`,
-`composition.test.ts`) failed on the missing adapter module and missing
-`services.scratchRepositoryFor` before implementation.
+Test-first: implemented in three red-green TDD slices before production edits
+(`api-http-client.test.ts`, `roadmap-changes.test.ts` / `roadmap-scratch.test.ts`
+/ `roadmap-scratch-hydration.test.ts`, and
+`api-roadmap-scratch-repository.test.ts` / `composition.test.ts`), followed by a
+red-green TDD regression test for value-only and new-item tenant tag UUID
+preservation (`resolvedTags`) before fixing it after Round 1 review.

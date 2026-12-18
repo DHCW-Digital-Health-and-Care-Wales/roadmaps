@@ -20,7 +20,8 @@ import { AppError } from "@/lib/errors"
 import { ApiError } from "./api-error"
 import type { ApiHttpClient } from "./api-http-client"
 import type { RoadmapItemsRevisionReader } from "./roadmap-items-revisions"
-import { hydrateScratch, privateScratchWrite } from "./roadmap-scratch"
+import { privateScratchWrite } from "./roadmap-scratch"
+import { hydrateScratch } from "./roadmap-scratch-hydration"
 
 interface ApiRoadmapScratchRepositoryOptions {
   http: ApiHttpClient
@@ -118,6 +119,7 @@ export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
         version,
         updatedAt: Date.parse(updatedAt),
         pendingTags: write.pendingTags,
+        resolvedTags: write.resolvedTags,
       }
     } catch (error) {
       if (error instanceof ApiError) {

@@ -5,27 +5,15 @@ import type { RoadmapItem } from "./roadmap-item"
 import type { RepositoryReadOptions } from "./roadmap-repository"
 
 /**
- * A tag name typed during private editing that stays private in the scratch until Save
- * resolves it against the tenant's tag list (`POST /tags`, STY-186 D2, D9). Its `id` is
- * a stable UUIDv7 keyed by {@link pendingTagKey}.
+ * A tag identity carried beside hydrated or written scratch changes (STY-186 D2, D7,
+ * D9): either a private pending tag (`payload.newTags`, stable UUIDv7 keyed by
+ * `pendingTagKey`) or a resolved tenant tag referenced only in pending values
+ * (`tagIds.value` outside an item's `tagIds.base`, or `newItems[].tagIds`), kept so
+ * re-serialisation preserves its tenant UUID without minting a private tag.
  */
-export interface PendingTag {
+export interface ScratchTag {
   readonly id: string
   readonly name: LocalisedText
-}
-
-/** A tag name as the API stores it: inner runs of white space collapsed and trimmed. */
-export function collapseTagName(name: string): string {
-  return name.replace(/\s+/g, " ").trim()
-}
-
-/**
- * Case-folded, whitespace-collapsed key for deduplicating private pending tags and
- * keeping one UUIDv7 per tag across syncs (STY-186 D9, D10; matches the API's
- * `name.en.lower()` uniqueness check).
- */
-export function pendingTagKey(name: string): string {
-  return collapseTagName(name).toLowerCase()
 }
 
 /**
@@ -48,7 +36,7 @@ interface ScratchReconciliation {
 }
 
 /** The caller's stored scratch hydrated onto the roadmap's current shared items. */
-export interface HydratedScratch {
+interface HydratedScratch {
   readonly version: string
   /**
    * The items revision the scratch's bases were read at: preserved across re-syncs so
@@ -59,7 +47,13 @@ export interface HydratedScratch {
   readonly updatedAt: number
   readonly changes: RoadmapChanges
   /** Pruned, deduplicated private pending tags referenced by `changes`. */
-  readonly pendingTags: readonly PendingTag[]
+  readonly pendingTags: readonly ScratchTag[]
+  /**
+   * Pruned, deduplicated tenant tags referenced only in pending values (`tagIds.value`
+   * outside an item's `tagIds.base`, or `newItems[].tagIds`), so subsequent private
+   * writes preserve their tenant UUIDs instead of minting private tags.
+   */
+  readonly resolvedTags: readonly ScratchTag[]
   readonly reconciliation: ScratchReconciliation
 }
 
@@ -77,7 +71,9 @@ export interface WriteScratchInput {
   /** `null` creates only when absent; a UUID replaces only that stored version. */
   readonly expectedVersion: string | null
   /** Previously assigned private pending tags for this roadmap, for stable UUIDv7s. */
-  readonly pendingTags?: readonly PendingTag[]
+  readonly pendingTags?: readonly ScratchTag[]
+  /** Previously hydrated tenant tags referenced only in pending values, for stable UUIDs. */
+  readonly resolvedTags?: readonly ScratchTag[]
 }
 
 /** What writing a roadmap's private scratch came to (STY-220 S2, STY-186 D2, D10). */
@@ -88,7 +84,9 @@ export type WriteScratchOutcome =
       /** When the scratch was written, as epoch milliseconds. */
       readonly updatedAt: number
       /** Pruned, deduplicated private pending tags written in `payload.newTags`. */
-      readonly pendingTags: readonly PendingTag[]
+      readonly pendingTags: readonly ScratchTag[]
+      /** Pruned, deduplicated tenant tags preserved in pending values. */
+      readonly resolvedTags: readonly ScratchTag[]
     }
   | { readonly status: "version-conflict" }
   /** The server refused the payload as invalid (`400`, `413`, `422`): never retry blindly. */

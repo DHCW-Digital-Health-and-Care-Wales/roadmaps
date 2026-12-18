@@ -53,6 +53,8 @@ type _SnapshotColumns = tuple[
     datetime | None,
     int,
 ]
+# Matches `len(_SnapshotColumns)`; `_read_snapshot` slices this prefix from stored-snapshot rows.
+_SNAPSHOT_COLUMN_COUNT: Final = 9
 type _SnapshotRow = Row[*_SnapshotColumns]
 type _SnapshotSelect = Select[*_SnapshotColumns]
 type _StoredSnapshotColumns = tuple[*_SnapshotColumns, int, dict[str, Any]]
@@ -212,6 +214,8 @@ def _list_all_select(
 ) -> _SnapshotSelect:
     """All saved snapshots of one roadmap, newest `change_sets.revision` first, `limit + 1`."""
     latest_pubs = latest_publications_select(tenant_id, roadmap_id).subquery("latest_publications")
+    # Starts from `ChangeSet` so readers (and the EXPLAIN index-walk test) see the
+    # `uq_change_sets_roadmap_revision` backwards scan directly.
     statement = (
         _join_author(
             _snapshot_select(latest_pubs, ChangeSet.revision)
@@ -278,7 +282,7 @@ def _read_snapshot(row: _SnapshotRow | _StoredSnapshotRow) -> ReadSnapshot:
         note,
         last_published_at,
         _cursor_revision,
-    ) = row[:9]
+    ) = row[:_SNAPSHOT_COLUMN_COUNT]
     return ReadSnapshot(
         id=snapshot_id,
         revision=revision,

@@ -227,8 +227,9 @@ None.
   `GET …/snapshots/{snapshotId}` exposes earlier saved snapshot content to every active
   tenant member (`ADR-019` Option 1). Until the audited `content:redact` procedure
   (`roadmaps_redaction_definer`, reserved in `EPC-026`) ships, removing text saved in
-  error from a stored snapshot is an owner data fix under a `'migration'` change set
-  (`ADR-015` _STY-184 amendments_).
+  error from a stored snapshot is an owner data fix under a `'migration'` change set;
+  shipping `content:redact` (or owner acceptance of the manual procedure) belongs before
+  `EPC-028` production cut-over (`ADR-015` _STY-184 amendments_).
 
 ### Scenario evidence
 

@@ -149,7 +149,9 @@ _Reserved for later `EPC-026` stories:_
   batched cross-roadmap `batch_ref` support (paired with `STY-195` `Placeholder`).
 - Audited `content:redact` procedure (`roadmaps_redaction_definer`; covering
   `change_sets.note` across every change-set kind alongside snapshots, summaries, draft,
-  scratch and publication per `STY-185` D7).
+  scratch and publication per `STY-185` D7); must land before `EPC-028` production
+  cut-over unless the owner accepts the manual `'migration'` data fix (`ADR-015`
+  _STY-184 amendments_).
 
 ## Shared assumptions and contracts
 

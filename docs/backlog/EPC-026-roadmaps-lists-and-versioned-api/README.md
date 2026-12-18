@@ -2,11 +2,11 @@
 
 - **Status**: Active — `STY-115`–`STY-116`, `STY-127`–`STY-128`, `STY-130`–`STY-132`,
   `STY-135`–`STY-137`, `STY-140`–`STY-141`, `STY-143`–`STY-148`, `STY-153`, `STY-154`,
-  `STY-166`, `STY-167`, `STY-175`, `STY-177`, `CHO-076` and `CHO-077` done;
-  `STY-183`–`STY-185` and `STY-220`–`STY-224` Proposed; `STY-190`, `STY-193` and `STY-194` Placeholder; `CHO-101`
+  `STY-166`, `STY-167`, `STY-175`, `STY-177`, `STY-220`, `CHO-076` and `CHO-077` done;
+  `STY-183`–`STY-185` and `STY-221`–`STY-224` Proposed; `STY-190`, `STY-193` and `STY-194` Placeholder; `CHO-101`
   and `CHO-111` Proposed; `CHO-074` Placeholder.
-- **Progress**: 24 of 35 terminal. `CHO-101`, `STY-220` and `STY-222` are selectable.
-  Start drafting with `STY-220`; prefer `STY-183` before `STY-222`.
+- **Progress**: 25 of 35 terminal. `CHO-101`, `STY-221` and `STY-222` are selectable.
+  Continue drafting with `STY-221`; prefer `STY-183` before `STY-222`.
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -191,7 +191,7 @@ authorisation and error-envelope contracts of
 | [STY-175](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-175-guard-roadmap-writes-against-access-changes.md)                                    | Guard roadmap writes against concurrent access changes                                   | API                                                                | STY-166                                              | ✅    |
 | [STY-177](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-177-roadmap-assignments-and-candidates-read.md)                                        | Read roadmap assignments and eligible leads                                              | API + Infrastructure                                               | STY-127, STY-137                                     | ✅    |
 | [STY-167](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-167-roadmap-assignments-api.md)                                                        | Assign and unassign roadmap leads                                                        | API + Infrastructure                                               | STY-110, STY-166, STY-175, STY-177                   | ✅    |
-| [STY-220](STY-220-guard-private-scratch-writes-and-discard.md)                                                                                            | Guard private scratch writes and discard against stale versions                          | API + Infrastructure                                               | STY-143, STY-153, STY-175                            |       |
+| [STY-220](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-220-guard-private-scratch-writes-and-discard.md)                                       | Guard private scratch writes and discard against stale versions                          | API + Infrastructure                                               | STY-143, STY-153, STY-175                            | ✅    |
 | [STY-221](STY-221-read-and-round-trip-private-scratch.md)                                                                                                 | Read private edits with their original bases and pending tags                            | API + Infrastructure                                               | STY-220                                              |       |
 | [STY-183](STY-183-private-server-scratch-read-discard-version-guard-and-presence-api.md)                                                                  | Show the caller's private scratch presence on roadmap reads                              | API + Domain + Infrastructure                                      | STY-221                                              |       |
 | [STY-222](STY-222-show-roadmap-draft-and-publication-status.md)                                                                                           | Distinguish the latest draft from the published snapshot                                 | API + Infrastructure                                               | STY-137, STY-140, STY-141                            |       |

@@ -1,10 +1,10 @@
-"""STY-153 S1, S2: `PUT …/roadmaps/{roadmapId}/scratch`.
+"""STY-153 S1/S2, STY-220 S2/S3/S6: `PUT` and `DELETE …/roadmaps/{roadmapId}/scratch`.
 
 Through the real app over real PostgreSQL 18 as `roadmaps_app`, with the caller's
-principal injected. Which roles reach the route, its same-origin and person guards and
+principal injected. Which roles reach each route, its same-origin and person guards and
 the cross-tenant sweep are `test_authorisation.py`'s; every caller against every missing,
-retired and other tenant's roadmap is `test_edit_rights.py`'s, and the refusals S2 names
-here prove the route asks it and writes nothing. What the wire model refuses is
+retired and other tenant's roadmap is `test_edit_rights.py`'s, and the refusals here prove
+each route asks it and writes nothing. What the PUT wire model refuses is
 `tests/test_scratch_payload.py`'s; one refusal here proves the route answers it. What the
 table and its owner-only row-level security hold is `test_roadmap_scratches.py`'s.
 """
@@ -14,7 +14,7 @@ import json
 import uuid
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any, Final
 
 import httpx2
@@ -22,7 +22,7 @@ import psycopg
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import Text, cast, func, select
+from sqlalchemy import Text, cast, func, select, update
 
 from roadmaps_api.app import create_app
 from roadmaps_api.authz import PERSON_ASSERTION_HEADER, ShippedRoleKey, get_current_principal
@@ -49,11 +49,18 @@ NOT_FOUND: Final = {
     "code": "request.not_found",
     "params": {},
 }
+SCRATCH_VERSION_CONFLICT: Final = {
+    "detail": "The pending edits are not at the expected version.",
+    "code": "scratch.version_conflict",
+    "params": {},
+}
 FORBIDDEN_CODE: Final = "authz.forbidden"
 SUBMITTED: Final = "SUBMITTED-VALUE"
+WARNED_AT: Final = datetime(2026, 12, 6, 9, 0, tzinfo=UTC)
 NEW_ITEM: Final = "01950000-0000-7000-8000-0000000000b1"
 BODY: Final[dict[str, Any]] = {
     "baseRevision": 1,
+    "expectedVersion": None,
     "roadmap": {"title": {"base": "Roadmap ", "value": "  Renamed  "}},
     "newItems": [{"id": NEW_ITEM, "title": "New item", "placement": "now"}],
 }
@@ -62,11 +69,13 @@ BODY: Final[dict[str, Any]] = {
 @dataclass(frozen=True)
 class ScratchApiFixture:
     alpha: uuid.UUID
+    beta: uuid.UUID
     admin: uuid.UUID
     lead: uuid.UUID
     unassigned_lead: uuid.UUID
     active: uuid.UUID
     retired: uuid.UUID
+    beta_roadmap: uuid.UUID
 
     def named(self, name: str) -> uuid.UUID:
         return getattr(self, name)
@@ -77,14 +86,16 @@ def env(
     database_url: str,  # noqa: ARG001 - requests teardown emptying
     worker_database: str,
 ) -> ScratchApiFixture:
-    """Tenant alpha's Admin and leads: one assigned, one never."""
+    """Tenant alpha's Admin and leads, plus tenant beta where the Admin also belongs."""
     with harness.admin_session(worker_database) as session:
         alpha = seeding.tenant(session, "alpha").id
+        beta = seeding.tenant(session, "beta").id
         admin, lead, unassigned_lead = (
             seeding.person(session, name)[0].id for name in ("Admin", "Lead", "Unassigned Lead")
         )
         active = seeding.roadmap(session, alpha, "active").id
         retired = seeding.roadmap(session, alpha, "retired").id
+        beta_roadmap = seeding.roadmap(session, beta, "beta-roadmap").id
         seeding.retire(session, alpha, retired, "retire")
         with seeding.access_change_set(session, alpha, "members"):
             roles = seeding.shipped_roles(session, alpha)
@@ -96,14 +107,19 @@ def env(
                 seeding.membership(session, alpha, person_id, roles[role_key].id)
             for roadmap_id in (active, retired):
                 seeding.roadmap_assignment(session, alpha, roadmap_id, lead)
+        with seeding.access_change_set(session, beta, "members-beta"):
+            beta_roles = seeding.shipped_roles(session, beta)
+            seeding.membership(session, beta, admin, beta_roles[ShippedRoleKey.ADMIN].id)
         session.commit()
         return ScratchApiFixture(
             alpha=alpha,
+            beta=beta,
             admin=admin,
             lead=lead,
             unassigned_lead=unassigned_lead,
             active=active,
             retired=retired,
+            beta_roadmap=beta_roadmap,
         )
 
 
@@ -125,11 +141,12 @@ def _as(app: FastAPI, person_id: uuid.UUID) -> dict[str, str]:
     return {**SAME_ORIGIN_HEADERS, PERSON_ASSERTION_HEADER: str(person_id)}
 
 
-def _path(roadmap_id: uuid.UUID) -> str:
-    return f"/api/v1/tenants/alpha/roadmaps/{roadmap_id}/scratch"
+def _path(roadmap_id: uuid.UUID, *, tenant: str = "alpha") -> str:
+    return f"/api/v1/tenants/{tenant}/roadmaps/{roadmap_id}/scratch"
 
 
 type Put = Callable[..., httpx2.Response]
+type Discard = Callable[..., httpx2.Response]
 
 
 def _putter(app: FastAPI, client: TestClient, env: ScratchApiFixture) -> Put:
@@ -139,20 +156,49 @@ def _putter(app: FastAPI, client: TestClient, env: ScratchApiFixture) -> Put:
         *,
         person_id: uuid.UUID | None = None,
         content: bytes | None = None,
+        tenant: str = "alpha",
     ) -> httpx2.Response:
         headers = _as(app, person_id or env.admin)
         if content is not None:
             headers["Content-Type"] = "application/json"
-            return client.put(_path(roadmap_id), headers=headers, content=content)
-        return client.put(_path(roadmap_id), headers=headers, json=BODY if body is None else body)
+            return client.put(_path(roadmap_id, tenant=tenant), headers=headers, content=content)
+        return client.put(
+            _path(roadmap_id, tenant=tenant), headers=headers, json=BODY if body is None else body
+        )
 
     return _put
+
+
+def _discarder(app: FastAPI, client: TestClient, env: ScratchApiFixture) -> Discard:
+    def _discard(
+        roadmap_id: uuid.UUID,
+        *,
+        person_id: uuid.UUID | None = None,
+        expected_version: str | uuid.UUID | None = None,
+        query: str | None = None,
+        tenant: str = "alpha",
+    ) -> httpx2.Response:
+        headers = _as(app, person_id or env.admin)
+        url = _path(roadmap_id, tenant=tenant)
+        if query is not None:
+            url = f"{url}?{query}"
+        elif expected_version is not None:
+            url = f"{url}?expectedVersion={expected_version}"
+        return client.delete(url, headers=headers)
+
+    return _discard
 
 
 @pytest.fixture
 def put(app: FastAPI, client: TestClient, env: ScratchApiFixture) -> Put:
     """PUTs a scratch of the roadmap, `BODY` and as the Admin unless others are given."""
     return _putter(app, client, env)
+
+
+@pytest.fixture
+def discard(app: FastAPI, client: TestClient, env: ScratchApiFixture) -> Discard:
+    """DELETEs the caller's scratch of the roadmap, as the Admin unless another is given."""
+    return _discarder(app, client, env)
 
 
 def _scratches(worker_database: str) -> list[RoadmapScratch]:
@@ -199,7 +245,192 @@ def test_an_editor_s_put_keeps_the_normalised_scratch_and_answers_its_version(
     assert scratch.payload["roadmap"]["title"] == {"base": "Roadmap ", "value": "Renamed"}
     assert scratch.payload["newItems"][0]["tagIds"] == []
     assert "baseRevision" not in scratch.payload
+    assert "expectedVersion" not in scratch.payload
     assert _history_counts(worker_database) == history
+
+
+def test_an_editors_put_rotates_the_version_and_clears_warned_at_when_expected_version_matches(
+    put: Put, env: ScratchApiFixture, worker_database: str
+) -> None:
+    """STY-220 S2 / STY-183 D4: matching `expectedVersion` rotates to a new UUIDv7."""
+    tab_a = put(env.active, person_id=env.lead)
+    assert tab_a.status_code == 200
+    v1 = tab_a.json()["version"]
+
+    with harness.admin_session(worker_database) as session:
+        session.execute(update(RoadmapScratch).values(warned_at=WARNED_AT))
+        session.commit()
+    tab_a_next = put(
+        env.active,
+        {
+            "baseRevision": 2,
+            "expectedVersion": v1,
+            "roadmap": {"title": {"base": "Roadmap ", "value": "Updated"}},
+        },
+        person_id=env.lead,
+    )
+    assert tab_a_next.status_code == 200, tab_a_next.text
+    v2 = tab_a_next.json()["version"]
+    assert v2 != v1
+    [updated] = _scratches(worker_database)
+    assert (str(updated.version), updated.version.version, updated.warned_at) == (v2, 7, None)
+    assert updated.payload["roadmap"]["title"] == {"base": "Roadmap ", "value": "Updated"}
+
+
+def test_a_stale_put_answers_409_without_overwriting_or_recreating(
+    put: Put, discard: Discard, env: ScratchApiFixture, worker_database: str
+) -> None:
+    """STY-220 S2 / STY-183 D4: stale null, stale UUID, or update after discard answers 409."""
+    v1 = put(env.active, person_id=env.lead).json()["version"]
+
+    tab_b_create = put(
+        env.active,
+        {"baseRevision": 2, "expectedVersion": None, "roadmap": {}},
+        person_id=env.lead,
+    )
+    tab_b_stale = put(
+        env.active,
+        {"baseRevision": 2, "expectedVersion": str(uuid.uuid7()), "roadmap": {}},
+        person_id=env.lead,
+    )
+    assert (tab_b_create.status_code, tab_b_create.json()) == (409, SCRATCH_VERSION_CONFLICT)
+    assert (tab_b_stale.status_code, tab_b_stale.json()) == (409, SCRATCH_VERSION_CONFLICT)
+    [kept] = _scratches(worker_database)
+    assert (str(kept.version), kept.base_revision) == (v1, 1)
+
+    v2 = put(
+        env.active,
+        {"baseRevision": 2, "expectedVersion": v1, "roadmap": {}},
+        person_id=env.lead,
+    ).json()["version"]
+    tab_b_old = put(
+        env.active,
+        {"baseRevision": 2, "expectedVersion": v1, "roadmap": {}},
+        person_id=env.lead,
+    )
+    assert (tab_b_old.status_code, tab_b_old.json()) == (409, SCRATCH_VERSION_CONFLICT)
+    assert str(_scratches(worker_database)[0].version) == v2
+
+    assert discard(env.active, person_id=env.lead).status_code == 200
+    recreate_attempt = put(
+        env.active,
+        {"baseRevision": 2, "expectedVersion": v2, "roadmap": {}},
+        person_id=env.lead,
+    )
+    assert (recreate_attempt.status_code, recreate_attempt.json()) == (
+        409,
+        SCRATCH_VERSION_CONFLICT,
+    )
+    assert _scratches(worker_database) == []
+
+
+@pytest.mark.parametrize("caller", ["lead", "admin"])
+def test_an_editor_discards_only_their_own_scratch_with_no_history_change(
+    put: Put, discard: Discard, env: ScratchApiFixture, worker_database: str, caller: str
+) -> None:
+    """STY-220 S3: unconditional DELETE deletes caller's scratch, converges on absence."""
+    other = "lead" if caller == "admin" else "admin"
+    assert put(env.active, person_id=env.named(caller)).status_code == 200
+    other_version = put(env.active, person_id=env.named(other)).json()["version"]
+    history = _history_counts(worker_database)
+
+    response = discard(env.active, person_id=env.named(caller))
+    again = discard(env.active, person_id=env.named(caller))
+
+    assert (response.status_code, response.json()) == (200, {"status": "ok"})
+    assert RESPONSE_HEADERS.items() <= response.headers.items()
+    assert (again.status_code, again.json()) == (200, {"status": "ok"})
+    [remaining] = _scratches(worker_database)
+    assert (remaining.person_id, str(remaining.version)) == (env.named(other), other_version)
+    assert _history_counts(worker_database) == history
+
+
+def test_unconditional_delete_discards_an_unreadable_scratch(
+    put: Put, discard: Discard, env: ScratchApiFixture, worker_database: str
+) -> None:
+    """STY-183 D3/D5 escape hatch: unconditional DELETE removes an unreadable stored row."""
+    assert put(env.active, person_id=env.lead).status_code == 200
+    with harness.admin_session(worker_database) as session:
+        session.execute(
+            update(RoadmapScratch)
+            .where(RoadmapScratch.person_id == env.lead)
+            .values(schema_version=99, payload={"corrupt": True})
+        )
+        session.commit()
+
+    response = discard(env.active, person_id=env.lead)
+
+    assert (response.status_code, response.json()) == (200, {"status": "ok"})
+    assert _scratches(worker_database) == []
+
+
+def test_conditional_delete_deletes_on_match_converges_when_absent_and_refuses_mismatch(
+    put: Put, discard: Discard, env: ScratchApiFixture, worker_database: str
+) -> None:
+    """STY-220 S3 / STY-183 D5: optional `?expectedVersion=<uuid>` rules."""
+    absent = discard(env.active, person_id=env.lead, expected_version=uuid.uuid7())
+    assert (absent.status_code, absent.json()) == (200, {"status": "ok"})
+
+    v1 = put(env.active, person_id=env.lead).json()["version"]
+    mismatch = discard(env.active, person_id=env.lead, expected_version=uuid.uuid7())
+    assert (mismatch.status_code, mismatch.json()) == (409, SCRATCH_VERSION_CONFLICT)
+    assert [str(row.version) for row in _scratches(worker_database)] == [v1]
+
+    matched = discard(env.active, person_id=env.lead, expected_version=v1)
+    assert (matched.status_code, matched.json()) == (200, {"status": "ok"})
+    assert _scratches(worker_database) == []
+
+    converged = discard(env.active, person_id=env.lead, expected_version=v1)
+    assert (converged.status_code, converged.json()) == (200, {"status": "ok"})
+
+
+@pytest.mark.parametrize(
+    ("query", "expected_loc", "expected_type"),
+    [
+        (f"expectedVersion={SUBMITTED}", ["query", "expectedVersion"], "uuid_parsing"),
+        ("expectedVersion=", ["query", "expectedVersion"], "uuid_parsing"),
+        (f"expected_version={uuid.uuid7()}", ["query"], "extra_forbidden"),
+        (f"{SUBMITTED}=1", ["query"], "extra_forbidden"),
+    ],
+    ids=["invalid uuid", "empty expectedVersion", "snake_case", "unknown parameter"],
+)
+def test_delete_refuses_bad_or_unknown_query_parameters_without_echoing_input(  # noqa: PLR0913, PLR0917
+    put: Put,
+    discard: Discard,
+    env: ScratchApiFixture,
+    worker_database: str,
+    query: str,
+    expected_loc: list[str],
+    expected_type: str,
+) -> None:
+    """Strict `ApiRequestModel` (`Query()`): bad UUIDs and unknown keys answer 422 safely."""
+    v1 = put(env.active, person_id=env.lead).json()["version"]
+
+    response = discard(env.active, person_id=env.lead, query=query)
+
+    assert (response.status_code, response.json()["code"]) == (422, "request.invalid")
+    assert response.json()["params"]["errors"] == [{"loc": expected_loc, "type": expected_type}]
+    assert SUBMITTED not in response.text
+    assert [str(row.version) for row in _scratches(worker_database)] == [v1]
+
+
+def test_cross_tenant_roadmap_id_answers_404_and_never_touches_foreign_scratch(
+    put: Put, discard: Discard, env: ScratchApiFixture, worker_database: str
+) -> None:
+    """STY-220 S6: a multi-tenant Admin cannot reach beta's scratch through alpha's route."""
+    beta_version = put(env.beta_roadmap, person_id=env.admin, tenant="beta").json()["version"]
+
+    put_foreign = put(env.beta_roadmap, person_id=env.admin, tenant="alpha")
+    delete_foreign = discard(env.beta_roadmap, person_id=env.admin, tenant="alpha")
+
+    assert (put_foreign.status_code, put_foreign.json()) == (404, NOT_FOUND)
+    assert (delete_foreign.status_code, delete_foreign.json()) == (404, NOT_FOUND)
+    [kept] = _scratches(worker_database)
+    assert (kept.tenant_id, kept.roadmap_id, str(kept.version)) == (
+        env.beta,
+        env.beta_roadmap,
+        beta_version,
+    )
 
 
 @pytest.mark.parametrize(
@@ -208,10 +439,11 @@ def test_an_editor_s_put_keeps_the_normalised_scratch_and_answers_its_version(
         ("unassigned_lead", "active", 403, FORBIDDEN_CODE),
         ("lead", "retired", 404, NOT_FOUND["code"]),
     ],
-    ids=["a lead not assigned", "a roadmap retired"],
+    ids=["a lead not assigned", "a retired roadmap"],
 )
-def test_a_refused_caller_or_roadmap_writes_nothing(  # noqa: PLR0913, PLR0917
+def test_a_refused_caller_or_roadmap_writes_and_deletes_nothing(  # noqa: PLR0913, PLR0917
     put: Put,
+    discard: Discard,
     env: ScratchApiFixture,
     worker_database: str,
     caller: str,
@@ -219,11 +451,17 @@ def test_a_refused_caller_or_roadmap_writes_nothing(  # noqa: PLR0913, PLR0917
     status: int,
     code: str,
 ) -> None:
-    """S2's refusals, one of each: every caller against every roadmap is `test_edit_rights.py`'s."""
-    response = put(env.named(roadmap), person_id=env.named(caller))
+    """S2/S3 refusals: every caller against every roadmap is `test_edit_rights.py`'s."""
+    roadmap_id = env.named(roadmap)
+    lead_version = put(env.active, person_id=env.lead).json()["version"]
 
-    assert (response.status_code, response.json()["code"]) == (status, code)
-    assert _scratches(worker_database) == []
+    put_response = put(roadmap_id, person_id=env.named(caller))
+    delete_response = discard(roadmap_id, person_id=env.named(caller))
+
+    assert (put_response.status_code, put_response.json()["code"]) == (status, code)
+    assert (delete_response.status_code, delete_response.json()["code"]) == (status, code)
+    [kept] = _scratches(worker_database)
+    assert (kept.person_id, str(kept.version)) == (env.lead, lead_version)
 
 
 def test_a_refused_body_answers_422_without_its_values_and_keeps_nothing(
@@ -259,6 +497,7 @@ def _near_limit_body() -> bytes:
     ]
     body: dict[str, Any] = {
         "baseRevision": 1,
+        "expectedVersion": None,
         "items": [{"itemId": new_id(), "fields": {}} for _ in range(SCRATCH_MAX_ITEMS)],
         "newItems": new_items,
         "orders": [

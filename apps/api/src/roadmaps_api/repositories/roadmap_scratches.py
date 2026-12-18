@@ -11,7 +11,7 @@ from datetime import datetime
 from typing import Any, Final
 from uuid import UUID
 
-from sqlalchemy import delete, func, select, text
+from sqlalchemy import Row, delete, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -31,6 +31,10 @@ class ScratchVersion:
     updated_at: datetime
 
 
+def _written(row: Row[UUID, datetime] | None) -> ScratchVersion | None:
+    return None if row is None else ScratchVersion(version=row.version, updated_at=row.updated_at)
+
+
 class RoadmapScratchesRepository:
     """One person's scratches in one tenant."""
 
@@ -39,45 +43,77 @@ class RoadmapScratchesRepository:
         self._tenant_id = tenant_id
         self._person_id = person_id
 
-    def upsert(
+    def create(
         self,
         roadmap_id: UUID,
         *,
         schema_version: int,
         base_revision: int,
         payload: dict[str, Any],
-    ) -> ScratchVersion:
-        """Writes the person's scratch of the roadmap, replacing any they had.
+    ) -> ScratchVersion | None:
+        """Inserts the person's scratch of the roadmap only when none exists (STY-220 S2).
 
-        Every write takes a fresh `uuidv7()` `version`, the insert's by its default, and
-        clears `warned_at` (STY-143 D4). Row-level security refuses a tenant or person
-        other than the session's with `InsufficientPrivilege`.
+        Takes a fresh `uuidv7()` `version` by its default and leaves `warned_at` unset
+        (STY-143 D4, STY-183 D4). Returns `None` without overwriting when a scratch
+        already exists. Row-level security refuses a tenant or person other than the
+        session's with `InsufficientPrivilege`.
         """
-        statement = insert(RoadmapScratch).values(
-            tenant_id=self._tenant_id,
-            roadmap_id=roadmap_id,
-            person_id=self._person_id,
-            schema_version=schema_version,
-            base_revision=base_revision,
-            payload=payload,
+        statement = (
+            insert(RoadmapScratch)
+            .values(
+                tenant_id=self._tenant_id,
+                roadmap_id=roadmap_id,
+                person_id=self._person_id,
+                schema_version=schema_version,
+                base_revision=base_revision,
+                payload=payload,
+            )
+            .on_conflict_do_nothing(
+                index_elements=[
+                    RoadmapScratch.tenant_id,
+                    RoadmapScratch.roadmap_id,
+                    RoadmapScratch.person_id,
+                ]
+            )
+            .returning(RoadmapScratch.version, RoadmapScratch.updated_at)
         )
-        statement = statement.on_conflict_do_update(
-            index_elements=[
-                RoadmapScratch.tenant_id,
-                RoadmapScratch.roadmap_id,
-                RoadmapScratch.person_id,
-            ],
-            set_={
-                RoadmapScratch.schema_version: statement.excluded.schema_version,
-                RoadmapScratch.base_revision: statement.excluded.base_revision,
-                RoadmapScratch.payload: statement.excluded.payload,
-                RoadmapScratch.version: func.uuidv7(),
-                RoadmapScratch.warned_at: None,
-                RoadmapScratch.updated_at: func.now(),
-            },
-        ).returning(RoadmapScratch.version, RoadmapScratch.updated_at)
-        row = self._session.execute(statement).one()
-        return ScratchVersion(version=row.version, updated_at=row.updated_at)
+        return _written(self._session.execute(statement).one_or_none())
+
+    def update(
+        self,
+        roadmap_id: UUID,
+        *,
+        expected_version: UUID,
+        schema_version: int,
+        base_revision: int,
+        payload: dict[str, Any],
+    ) -> ScratchVersion | None:
+        """Replaces the person's scratch only if it is still at `expected_version` (STY-220 S2).
+
+        Rotates `version` to a fresh `uuidv7()` and clears `warned_at` (STY-143 D4,
+        STY-183 D4). Returns `None` without writing when no scratch exists or its version
+        differs.
+        """
+        statement = (
+            update(RoadmapScratch)
+            .where(
+                RoadmapScratch.tenant_id == self._tenant_id,
+                RoadmapScratch.roadmap_id == roadmap_id,
+                RoadmapScratch.person_id == self._person_id,
+                RoadmapScratch.version == expected_version,
+            )
+            .values(
+                schema_version=schema_version,
+                base_revision=base_revision,
+                payload=payload,
+                version=func.uuidv7(),
+                warned_at=None,
+                updated_at=func.now(),
+            )
+            .returning(RoadmapScratch.version, RoadmapScratch.updated_at)
+            .execution_options(synchronize_session=False)
+        )
+        return _written(self._session.execute(statement).one_or_none())
 
     def get(self, roadmap_id: UUID) -> RoadmapScratch | None:
         """The person's scratch of the roadmap, if they have one."""
@@ -89,20 +125,37 @@ class RoadmapScratchesRepository:
             )
         )
 
-    def delete(self, roadmap_id: UUID, *, version: UUID) -> bool:
-        """Deletes the person's scratch of the roadmap if it is still at `version`.
+    def exists(self, roadmap_id: UUID) -> bool:
+        """Whether the person holds a scratch of the roadmap (reads no `payload`)."""
+        return (
+            self._session.scalar(
+                select(RoadmapScratch.version).where(
+                    RoadmapScratch.tenant_id == self._tenant_id,
+                    RoadmapScratch.roadmap_id == roadmap_id,
+                    RoadmapScratch.person_id == self._person_id,
+                )
+            )
+            is not None
+        )
 
-        Whether it did: a write that landed since (STY-143 D4) gave the scratch a new
-        version, and that scratch stays.
+    def delete(self, roadmap_id: UUID, *, version: UUID | None) -> bool:
+        """Deletes the person's scratch at `version`, or unconditionally when `version` is `None`.
+
+        Returns whether a row was deleted: with a UUID `version`, a write that landed
+        since (STY-143 D4) gave the scratch a new version and stays untouched; with
+        `version=None`, any scratch the person holds on the roadmap is deleted (STY-220
+        S3, STY-183 D5).
         """
+        criteria = [
+            RoadmapScratch.tenant_id == self._tenant_id,
+            RoadmapScratch.roadmap_id == roadmap_id,
+            RoadmapScratch.person_id == self._person_id,
+        ]
+        if version is not None:
+            criteria.append(RoadmapScratch.version == version)
         deleted = self._session.scalar(
             delete(RoadmapScratch)
-            .where(
-                RoadmapScratch.tenant_id == self._tenant_id,
-                RoadmapScratch.roadmap_id == roadmap_id,
-                RoadmapScratch.person_id == self._person_id,
-                RoadmapScratch.version == version,
-            )
+            .where(*criteria)
             .returning(RoadmapScratch.version)
             .execution_options(synchronize_session=False)
         )

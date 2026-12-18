@@ -508,7 +508,7 @@ def test_a_scratch_written_while_saving_and_publishing_refuses_both(
     before = _kept(worker_database, env)
 
     def put_again(_connection: Connection) -> None:
-        rewritten.append(put_scratch(lead, env.roadmap, TITLE_SAVED))
+        rewritten.append(put_scratch(lead, env.roadmap, TITLE_SAVED, expected_version=version))
 
     with (
         before_first(engine, "DELETE FROM roadmap_scratches", put_again) as triggered,

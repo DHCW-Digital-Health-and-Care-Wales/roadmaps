@@ -5,6 +5,7 @@ import {
   zRoadmapFamilyResponse,
   zRoadmapItemsResponse,
   zRoadmapResponse,
+  zRoadmapScratchDeletedResponse,
   zRoadmapScratchResponse,
   zRoadmapsResponse,
   zRoadmapTagResponse,
@@ -520,14 +521,16 @@ export class ApiRoadmapRepository implements RoadmapRepository {
   }
 
   /**
-   * Writes `write` as the caller's scratch of the roadmap and saves it by `route`
-   * (STY-148), sent once more under its key when its answer is lost
-   * (`sendReplayingOnce`) and `unconfirmed` once that is lost too or fails on the server.
-   * A save that finds the scratch replaced (`scratch.version_conflict`) is written and
-   * saved once more under a new key, as a replay finds it after a save that converged
-   * and kept nothing (STY-148 _Contract for dependents_); found replaced again, it
-   * rejects as `unknown`. The PUT takes no key and is never replayed: a lost answer
-   * rejects as `network`, before anything is saved.
+   * Temporary parity shim (STY-220 D1, STY-183 D4) until STY-186 activates live scratch
+   * sync: discards any prior scratch (`DELETE …/scratch`, unconditional), writes `write`
+   * with `expectedVersion: null` (`PUT …/scratch`), and saves it by `route` (STY-148),
+   * sent once more under its key when its answer is lost (`sendReplayingOnce`) and
+   * `unconfirmed` once that is lost too or fails on the server. When either the guarded
+   * `PUT` or the save meets `scratch.version_conflict`, the shim retries `DELETE` + `PUT`
+   * + save once more under a new key (as a replay also meets after a save that converged
+   * and kept nothing, STY-148 _Contract for dependents_); found replaced again, it
+   * rejects as `unknown`. Neither `DELETE` nor `PUT` takes an idempotency key or replays:
+   * a lost answer rejects as `network`, before anything is saved.
    */
   async #saveScratch(
     uuid: string,
@@ -537,16 +540,20 @@ export class ApiRoadmapRepository implements RoadmapRepository {
   ): Promise<SavedChanges> {
     const roadmapPath = `${this.#tenantPath}/roadmaps/${encodeURIComponent(uuid)}`
     for (let attempt = 1; ; attempt += 1) {
-      const { version } = await this.#http.put(
-        `${roadmapPath}/scratch`,
-        zRoadmapScratchResponse,
-        { body: write.request },
-      )
-      const body: SaveRoadmapRequest | SaveAndPublishRoadmapRequest =
-        route === "save"
-          ? { scratchVersion: version, republishIfPublished: true }
-          : { scratchVersion: version }
       try {
+        await this.#http.delete(
+          `${roadmapPath}/scratch`,
+          zRoadmapScratchDeletedResponse,
+        )
+        const { version } = await this.#http.put(
+          `${roadmapPath}/scratch`,
+          zRoadmapScratchResponse,
+          { body: write.request },
+        )
+        const body: SaveRoadmapRequest | SaveAndPublishRoadmapRequest =
+          route === "save"
+            ? { scratchVersion: version, republishIfPublished: true }
+            : { scratchVersion: version }
         const saved = await sendReplayingOnce((idempotencyKey) =>
           this.#http.post(`${roadmapPath}/${route}`, zRoadmapResponse, {
             body,

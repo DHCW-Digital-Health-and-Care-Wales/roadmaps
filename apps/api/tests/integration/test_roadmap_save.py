@@ -12,7 +12,7 @@ import logging
 import threading
 import uuid
 from collections.abc import Iterator
-from concurrent.futures import ThreadPoolExecutor, wait
+from concurrent.futures import Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from datetime import date
 from typing import Any
@@ -61,6 +61,7 @@ from roadmaps_api.services.roadmap_save import (
     SaveRemovalConflict,
     ScratchVersionConflictError,
 )
+from roadmaps_api.services.roadmap_scratches import RoadmapScratchesService
 from roadmaps_api.services.roadmaps import (
     ChoicesNotListedError,
     RoadmapItemEntry,
@@ -86,7 +87,7 @@ from tests.roadmap_saves import (
     seed_save_fixture,
 )
 from tests.seeding import SEED_TIME, UNKNOWN_ROADMAP
-from tests.support import before_first
+from tests.support import after_first, before_first, until_a_lock_waits
 
 
 @pytest.fixture
@@ -582,7 +583,12 @@ def test_a_stale_tab_s_version_is_refused_after_another_tab_saved_and_wrote_anew
     env = save_env
     lead = as_caller(sessions, env, "lead")
     tab_a = put_scratch(lead, env.roadmap, {"roadmap": {"title": edit("Roadmap roadmap", "A")}})
-    tab_b = put_scratch(lead, env.roadmap, {"roadmap": {"title": edit("Roadmap roadmap", "B")}})
+    tab_b = put_scratch(
+        lead,
+        env.roadmap,
+        {"roadmap": {"title": edit("Roadmap roadmap", "B")}},
+        expected_version=tab_a,
+    )
     _save(lead, env.roadmap, tab_b)
     fresh = put_scratch(lead, env.roadmap, {"roadmap": {"vision": edit("Vision", "Later")}})
     saved = _written(worker_database, env.roadmap)
@@ -611,7 +617,7 @@ def test_a_scratch_written_while_saving_stays_and_refuses_the_save(
 
     def put_again(_connection: Connection) -> None:
         edits = {"roadmap": {"title": edit("Roadmap roadmap", "Newer")}}
-        rewritten.append(put_scratch(lead, env.roadmap, edits))
+        rewritten.append(put_scratch(lead, env.roadmap, edits, expected_version=version))
 
     with (
         before_first(engine, "DELETE FROM roadmap_scratches", put_again) as triggered,
@@ -664,12 +670,122 @@ def test_a_converged_save_leaves_a_scratch_written_meanwhile(
     with before_first(
         engine,
         "DELETE FROM roadmap_scratches",
-        lambda _connection: rewritten.append(put_scratch(lead, env.roadmap, edits)),
+        lambda _connection: rewritten.append(
+            put_scratch(lead, env.roadmap, edits, expected_version=version)
+        ),
     ) as triggered:
         _save(lead, env.roadmap, version)
 
     assert triggered
     assert _scratch_version(worker_database, env, "lead") == rewritten[0]
+
+
+@pytest.mark.parametrize("conditional", [False, True], ids=["unconditional", "expectedVersion"])
+def test_a_discard_committing_before_a_writing_save_deletes_rolls_the_save_back(
+    sessions: sessionmaker[Session],
+    engine: Engine,
+    save_env: SaveFixture,
+    worker_database: str,
+    *,
+    conditional: bool,
+) -> None:
+    """STY-220 S3 / STY-183 D5 race order 1: DELETE commits after Save's read."""
+    env = save_env
+    lead = as_caller(sessions, env, "lead")
+    version = put_scratch(
+        lead, env.roadmap, {"roadmap": {"title": edit("Roadmap roadmap", "Saved")}}
+    )
+    before = _written(worker_database, env.roadmap)
+
+    def discard(_connection: Connection) -> None:
+        RoadmapScratchesService().delete_scratch(
+            lead, env.roadmap, expected_version=version if conditional else None
+        )
+
+    with (
+        before_first(engine, "DELETE FROM roadmap_scratches", discard) as triggered,
+        pytest.raises(ScratchVersionConflictError),
+    ):
+        _save(lead, env.roadmap, version)
+
+    assert triggered
+    assert _written(worker_database, env.roadmap) == before
+    assert _scratch_version(worker_database, env, "lead") is None
+
+
+@pytest.mark.parametrize("conditional", [False, True], ids=["unconditional", "expectedVersion"])
+def test_a_writing_save_deleting_first_commits_and_a_concurrent_discard_converges(
+    sessions: sessionmaker[Session],
+    engine: Engine,
+    save_env: SaveFixture,
+    worker_database: str,
+    *,
+    conditional: bool,
+) -> None:
+    """STY-220 S3 / STY-183 D5 race order 2: Save's delete holds the row lock until commit."""
+    env = save_env
+    lead = as_caller(sessions, env, "lead")
+    version = put_scratch(
+        lead, env.roadmap, {"roadmap": {"title": edit("Roadmap roadmap", "Saved")}}
+    )
+    before = _written(worker_database, env.roadmap)
+    queued: list[Future[object]] = []
+
+    def run_discard() -> object:
+        RoadmapScratchesService().delete_scratch(
+            lead,
+            env.roadmap,
+            expected_version=version if conditional else None,
+        )
+        return None
+
+    def start_discard(_connection: Connection) -> None:
+        queued.append(pool.submit(run_discard))
+        until_a_lock_waits(
+            worker_database,
+            queued[0],
+            failure="DELETE …/scratch never waited for Save's scratch row lock",
+        )
+
+    with (
+        ThreadPoolExecutor(max_workers=1) as pool,
+        after_first(engine, "DELETE FROM roadmap_scratches", start_discard) as triggered,
+    ):
+        saved = _save(lead, env.roadmap, version)
+        assert triggered
+        assert queued[0].result(timeout=20.0) is None
+
+    assert (saved.title.en, saved.revision) == ("Saved", before.revision + 1)
+    assert _written(worker_database, env.roadmap).save_change_sets == before.save_change_sets + 1
+    assert _scratch_version(worker_database, env, "lead") is None
+
+
+def test_a_converging_save_still_succeeds_when_a_concurrent_discard_commits_first(
+    sessions: sessionmaker[Session],
+    engine: Engine,
+    save_env: SaveFixture,
+    worker_database: str,
+) -> None:
+    """STY-183 D5: a converging Save's scratch delete stays best-effort `200`."""
+    env = save_env
+    lead = as_caller(sessions, env, "lead")
+    edits = {"roadmap": {"title": edit("Older title", "Roadmap roadmap")}}
+    version = put_scratch(lead, env.roadmap, edits)
+    before = _written(worker_database, env.roadmap)
+
+    with before_first(
+        engine,
+        "DELETE FROM roadmap_scratches",
+        lambda _connection: RoadmapScratchesService().delete_scratch(
+            lead, env.roadmap, expected_version=version
+        ),
+    ) as triggered:
+        current = _save(lead, env.roadmap, version)
+
+    assert triggered
+    assert (current.title.en, current.revision) == ("Roadmap roadmap", before.revision)
+    assert _written(worker_database, env.roadmap) == before
+    assert _scratch_version(worker_database, env, "lead") is None
 
 
 @pytest.mark.parametrize(
@@ -869,8 +985,11 @@ def test_a_new_item_id_held_elsewhere_answers_alike_in_either_tenant_before_any_
     lead = as_caller(sessions, env, "lead")
     before = _written(worker_database, env.roadmap)
     answers = []
+    version: uuid.UUID | None = None
     for holder in ("other", "beta"):
-        version = put_scratch(lead, env.roadmap, _new_item_scratch(env, env.item(holder)))
+        version = put_scratch(
+            lead, env.roadmap, _new_item_scratch(env, env.item(holder)), expected_version=version
+        )
         with pytest.raises(ApiError) as refused:
             _save(lead, env.roadmap, version)
         answers.append((refused.value.code, refused.value.params, str(refused.value)))

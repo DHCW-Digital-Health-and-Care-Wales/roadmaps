@@ -97,6 +97,7 @@ export function scratchWrite(
   ]
   const request: PutRoadmapScratchRequest = {
     baseRevision,
+    expectedVersion: null,
     roadmap: roadmapFields(changes.roadmap),
     items: sentEdits(changes).flatMap((entry) => itemChange(entry, tagIdsOf)),
     newItems: changes.newItems.map((newItem) =>

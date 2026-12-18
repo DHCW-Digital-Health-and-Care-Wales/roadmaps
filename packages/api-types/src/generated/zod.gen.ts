@@ -506,6 +506,15 @@ export const zRoadmapResponse = z.object({
 });
 
 /**
+ * RoadmapScratchDeletedResponse
+ *
+ * A scratch discarded, or already absent (STY-220 S3, STY-183 D5).
+ */
+export const zRoadmapScratchDeletedResponse = z.object({
+    status: z.literal('ok')
+});
+
+/**
  * RoadmapScratchResponse
  *
  * The scratch as written: its new version, fresh on every write, which a save names.
@@ -922,9 +931,11 @@ export const zScratchRoadmapFieldChanges = z.object({
 /**
  * PutRoadmapScratchRequest
  *
- * The caller's pending edits to a roadmap, and the draft revision their bases were read at.
+ * The caller's pending edits, the revision their bases were read at and the version guard.
  *
- * A text `value` is trimmed, and bounded and checked once trimmed, so one of white space
+ * `expectedVersion` is required: `null` creates only when no scratch exists, and a UUID
+ * updates only when the stored scratch holds that version (STY-220 S2, STY-183 D4). A
+ * text `value` is trimmed, and bounded and checked once trimmed, so one of white space
  * alone is refused; a `base` or `baseline` is kept as sent, for a save to compare with
  * the stored value exactly. A list left out is empty, and `roadmap` left out edits none
  * of its fields. No list names an item, a new item's id or a placement twice
@@ -933,6 +944,7 @@ export const zScratchRoadmapFieldChanges = z.object({
  */
 export const zPutRoadmapScratchRequest = z.object({
     baseRevision: z.int().check(z.gte(1), z.lte(9007199254740991)),
+    expectedVersion: z.nullable(z.uuid()),
     items: z.optional(z.array(zScratchItemChange).check(z.maxLength(500))),
     newItems: z.optional(z.array(zScratchNewItem).check(z.maxLength(500))),
     orders: z.optional(z.array(zScratchPlacementOrder).check(z.maxLength(6))),
@@ -1300,6 +1312,20 @@ export const zSaveAndPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSaveAn
  * Successful Response
  */
 export const zSaveAndPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSaveAndPublishPostResponse = zRoadmapResponse;
+
+export const zDeleteRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchDeletePath = z.object({
+    tenantSlug: z.string(),
+    roadmapId: z.uuid()
+});
+
+export const zDeleteRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchDeleteQuery = z.object({
+    expectedVersion: z.nullish(z.uuid())
+});
+
+/**
+ * Successful Response
+ */
+export const zDeleteRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchDeleteResponse = zRoadmapScratchDeletedResponse;
 
 export const zPutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutBody = zPutRoadmapScratchRequest;
 

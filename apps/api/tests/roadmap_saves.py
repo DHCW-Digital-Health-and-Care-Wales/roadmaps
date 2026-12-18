@@ -215,13 +215,20 @@ def as_caller(
     )
 
 
-def put_scratch(caller: TenantContext, roadmap_id: uuid.UUID, edits: dict[str, Any]) -> uuid.UUID:
+def put_scratch(
+    caller: TenantContext,
+    roadmap_id: uuid.UUID,
+    edits: dict[str, Any],
+    *,
+    expected_version: uuid.UUID | None = None,
+) -> uuid.UUID:
     """Writes the caller's scratch as `PUT …/scratch` does; its new version."""
     return (
         RoadmapScratchesService()
         .put_scratch(
             caller,
             roadmap_id,
+            expected_version=expected_version,
             base_revision=1,
             scratch=RoadmapScratchPayload.model_validate(edits),
         )

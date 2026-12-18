@@ -296,17 +296,26 @@ SCRATCH_RACES: Final = [
 SCRATCH_RACE_IDS: Final = [f"{person}, {change}" for person, change in SCRATCH_RACES]
 
 
-def _put_scratch(caller: TenantContext, roadmap_id: uuid.UUID) -> uuid.UUID:
+def _put_scratch(
+    caller: TenantContext, roadmap_id: uuid.UUID, *, expected_version: uuid.UUID | None = None
+) -> uuid.UUID:
     return (
         RoadmapScratchesService()
         .put_scratch(
             caller,
             roadmap_id,
+            expected_version=expected_version,
             base_revision=1,
             scratch=RoadmapScratchPayload.model_validate(TITLE_EDIT),
         )
         .version
     )
+
+
+def _delete_scratch(
+    caller: TenantContext, roadmap_id: uuid.UUID, *, expected_version: uuid.UUID | None
+) -> None:
+    RoadmapScratchesService().delete_scratch(caller, roadmap_id, expected_version=expected_version)
 
 
 @pytest.mark.parametrize(("person", "change"), SCRATCH_RACES, ids=SCRATCH_RACE_IDS)
@@ -355,6 +364,112 @@ def test_an_access_change_queued_behind_a_scratch_write_deletes_the_scratch(  # 
     )
 
     assert deleted == 1
+    assert _scratches(worker_database, env, person) == 0
+
+
+@pytest.mark.parametrize(("person", "change"), SCRATCH_RACES, ids=SCRATCH_RACE_IDS)
+def test_a_scratch_update_queued_behind_an_access_change_is_refused(
+    sessions: sessionmaker[Session],
+    env: RaceFixture,
+    worker_database: str,
+    person: str,
+    change: str,
+) -> None:
+    """The `UPDATE … WHERE version =` path of `PUT …/scratch` also queues on `hold_edit_right`."""
+    access_change, refusal = CHANGES[change]
+    caller = _caller(sessions, env, person)
+    version = _put_scratch(caller, env.draft)
+
+    written = _access_change_first(
+        sessions,
+        env,
+        worker_database,
+        (access_change, person),
+        lambda: _put_scratch(caller, env.draft, expected_version=version),
+    )
+
+    assert _refusal(written) is refusal
+    assert _scratches(worker_database, env, person) == 0
+
+
+@pytest.mark.parametrize(("person", "change"), SCRATCH_RACES, ids=SCRATCH_RACE_IDS)
+def test_an_access_change_queued_behind_a_scratch_update_deletes_the_scratch(  # noqa: PLR0913, PLR0917
+    sessions: sessionmaker[Session],
+    engine: Engine,
+    env: RaceFixture,
+    worker_database: str,
+    person: str,
+    change: str,
+) -> None:
+    access_change, _refusal_code = CHANGES[change]
+    caller = _caller(sessions, env, person)
+    version = _put_scratch(caller, env.draft)
+
+    _updated, deleted = _write_first(
+        sessions,
+        engine,
+        env,
+        worker_database,
+        "UPDATE roadmap_scratches",
+        (access_change, person),
+        lambda: _put_scratch(caller, env.draft, expected_version=version),
+    )
+
+    assert deleted == 1
+    assert _scratches(worker_database, env, person) == 0
+
+
+# `DELETE …/scratch`: holds the edit right `FOR SHARE` until commit (STY-220 S3, S6).
+
+
+@pytest.mark.parametrize(("person", "change"), SCRATCH_RACES, ids=SCRATCH_RACE_IDS)
+def test_a_scratch_discard_queued_behind_an_access_change_is_refused(
+    sessions: sessionmaker[Session],
+    env: RaceFixture,
+    worker_database: str,
+    person: str,
+    change: str,
+) -> None:
+    access_change, refusal = CHANGES[change]
+    caller = _caller(sessions, env, person)
+    version = _put_scratch(caller, env.draft)
+
+    discarded = _access_change_first(
+        sessions,
+        env,
+        worker_database,
+        (access_change, person),
+        lambda: _delete_scratch(caller, env.draft, expected_version=version),
+    )
+
+    assert _refusal(discarded) is refusal
+    assert _scratches(worker_database, env, person) == 0
+
+
+@pytest.mark.parametrize(("person", "change"), SCRATCH_RACES, ids=SCRATCH_RACE_IDS)
+def test_an_access_change_queued_behind_a_scratch_discard_waits_and_finds_none(  # noqa: PLR0913, PLR0917
+    sessions: sessionmaker[Session],
+    engine: Engine,
+    env: RaceFixture,
+    worker_database: str,
+    person: str,
+    change: str,
+) -> None:
+    access_change, _refusal_code = CHANGES[change]
+    caller = _caller(sessions, env, person)
+    version = _put_scratch(caller, env.draft)
+
+    _discarded, deleted = _write_first(
+        sessions,
+        engine,
+        env,
+        worker_database,
+        "DELETE FROM roadmap_scratches",
+        (access_change, person),
+        lambda: _delete_scratch(caller, env.draft, expected_version=version),
+    )
+
+    assert deleted == 0
     assert _scratches(worker_database, env, person) == 0
 
 
@@ -636,6 +751,11 @@ def _scratch_write(caller: TenantContext, env: RaceFixture) -> Callable[[], obje
     return lambda: _put_scratch(caller, env.draft)
 
 
+def _scratch_discard(caller: TenantContext, env: RaceFixture) -> Callable[[], object]:
+    version = _put_scratch(caller, env.draft)
+    return lambda: _delete_scratch(caller, env.draft, expected_version=version)
+
+
 def _publish_over_a_scratch(caller: TenantContext, env: RaceFixture) -> Callable[[], object]:
     _put_scratch(caller, env.draft)
     return _publish(caller, env)
@@ -646,10 +766,11 @@ def _publish_over_a_scratch(caller: TenantContext, env: RaceFixture) -> Callable
     ("prepare", "holding", "opens_change_set"),
     [
         (_scratch_write, "INSERT INTO roadmap_scratches", False),
+        (_scratch_discard, "DELETE FROM roadmap_scratches", False),
         (_save(PublishMode.NONE), "sign_off_roadmap_change_set", True),
         (_publish_over_a_scratch, "sign_off_roadmap_change_set", True),
     ],
-    ids=["scratch", "save", "publish"],
+    ids=["scratch", "discard", "save", "publish"],
 )
 def test_unassign_and_a_roadmap_write_queue_without_leaving_a_scratch(  # noqa: PLR0913, PLR0917
     sessions: sessionmaker[Session],

@@ -8,10 +8,10 @@ unpublishing one (STY-141), keeping the caller's scratch of one (STY-153) and sa
 from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import date, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Path
+from fastapi import APIRouter, Path, Query
 from pydantic import UUID7, AfterValidator, Field, StrictBool
 from pydantic_core import PydanticCustomError
 
@@ -136,6 +136,18 @@ class RoadmapScratchResponse(ApiResponseModel):
 
     version: UUID
     updated_at: datetime
+
+
+class DeleteRoadmapScratchQuery(ApiRequestModel):
+    """Optional version guard for discarding a scratch (STY-220 S3, STY-183 D5)."""
+
+    expected_version: UUID | None = None
+
+
+class RoadmapScratchDeletedResponse(ApiResponseModel):
+    """A scratch discarded, or already absent (STY-220 S3, STY-183 D5)."""
+
+    status: Literal["ok"]
 
 
 class SaveRoadmapRequest(ApiRequestModel):
@@ -318,16 +330,42 @@ def put_roadmap_scratch(
     roadmap_id: Annotated[UUID, Path(alias="roadmapId")],
     body: PutRoadmapScratchRequest,
 ) -> RoadmapScratchResponse:
-    """Keeps the caller's pending edits to the roadmap, replacing any they kept (STY-153 S1).
+    """Keeps the caller's pending edits when the version guard matches (STY-153, STY-220 S2).
 
-    An unconditional upsert, opening no change set: it takes no `Idempotency-Key` and no
-    version to match, and each write answers a fresh `version`. A retired or unknown
-    roadmap answers `404`, and one the caller may not edit `403`.
+    Opens no change set and takes no `Idempotency-Key`. `expectedVersion` is required:
+    `null` creates only when no scratch exists, a UUID updates only when the stored
+    scratch holds that version, and any mismatch answers `409 scratch.version_conflict`
+    without overwriting (STY-183 D4). Each accepted write answers a fresh `uuidv7()`
+    `version`. A retired or unknown roadmap answers `404`, and one the caller may not edit
+    `403`.
     """
     written = scratches.put_scratch(
-        tenant, roadmap_id, base_revision=body.base_revision, scratch=body
+        tenant,
+        roadmap_id,
+        expected_version=body.expected_version,
+        base_revision=body.base_revision,
+        scratch=body,
     )
     return RoadmapScratchResponse(version=written.version, updated_at=written.updated_at)
+
+
+@router.delete("/roadmaps/{roadmapId}/scratch", dependencies=[tenant_member()])
+def delete_roadmap_scratch(
+    tenant: CurrentTenant,
+    scratches: RoadmapScratchesSvc,
+    roadmap_id: Annotated[UUID, Path(alias="roadmapId")],
+    query: Annotated[DeleteRoadmapScratchQuery, Query()],
+) -> RoadmapScratchDeletedResponse:
+    """Discards the caller's own scratch of the roadmap (STY-220 S3, STY-183 D5).
+
+    Opens no change set and takes no `Idempotency-Key`. Without `expectedVersion`, any
+    scratch is deleted unconditionally and absence converges `200`. With
+    `expectedVersion`, a matching scratch is deleted, absence converges `200`, and a
+    mismatched version answers `409 scratch.version_conflict` without deleting. A retired
+    or unknown roadmap answers `404`, and one the caller may not edit `403`.
+    """
+    scratches.delete_scratch(tenant, roadmap_id, expected_version=query.expected_version)
+    return RoadmapScratchDeletedResponse(status="ok")
 
 
 # A conflicting field's value now, as the draft holds it: English text or a placement, a

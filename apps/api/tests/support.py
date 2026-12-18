@@ -194,15 +194,12 @@ def transaction_mode(connection: Connection) -> tuple[str, str]:
 
 
 @contextmanager
-def before_first(
-    engine: Engine, sql: str, act: Callable[[Connection], None]
+def _on_first(
+    engine: Engine,
+    event_name: str,
+    sql: str,
+    act: Callable[[Connection], None],
 ) -> Generator[list[str]]:
-    """Runs `act` once, just before the engine first sends a statement holding `sql`.
-
-    `act` is given the connection about to send it. Yields a list that holds that one
-    statement once `act` has run, so a test can assert it did: a commit from `act` on
-    another connection lands between this transaction's statements.
-    """
     triggered_by: list[str] = []
 
     def act_once(
@@ -218,11 +215,38 @@ def before_first(
         triggered_by.append(statement)
         act(connection)
 
-    event.listen(engine, "before_cursor_execute", act_once)
+    event.listen(engine, event_name, act_once)
     try:
         yield triggered_by
     finally:
-        event.remove(engine, "before_cursor_execute", act_once)
+        event.remove(engine, event_name, act_once)
+
+
+@contextmanager
+def before_first(
+    engine: Engine, sql: str, act: Callable[[Connection], None]
+) -> Generator[list[str]]:
+    """Runs `act` once, just before the engine first sends a statement holding `sql`.
+
+    `act` is given the connection about to send it. Yields a list that holds that one
+    statement once `act` has run, so a test can assert it did: a commit from `act` on
+    another connection lands between this transaction's statements.
+    """
+    with _on_first(engine, "before_cursor_execute", sql, act) as triggered_by:
+        yield triggered_by
+
+
+@contextmanager
+def after_first(
+    engine: Engine, sql: str, act: Callable[[Connection], None]
+) -> Generator[list[str]]:
+    """Runs `act` once, right after the engine first runs a statement holding `sql`.
+
+    `act` is given the connection that just ran it, while the transaction is still open
+    and holds whatever locks that statement took. Yields the one triggering statement.
+    """
+    with _on_first(engine, "after_cursor_execute", sql, act) as triggered_by:
+        yield triggered_by
 
 
 def make_principal(

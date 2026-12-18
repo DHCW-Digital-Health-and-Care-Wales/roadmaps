@@ -74,6 +74,7 @@ Terminal slices are listed in [`_archive/README.md`](_archive/README.md#slices).
 | [CHO-113](chores/CHO-113-document-docker-image-cooldown-limit-and-add-manual-age-check.md) | Document Dependabot's container-image cooldown limit and add a manual image-age check                                                 | Proposed       |
 | [CHO-114](chores/CHO-114-upgrade-babel-core-to-8-and-remove-dependabot-ignore.md)          | Upgrade `@babel/core` to 8 and remove the Dependabot major-version ignore                                                             | Proposed       |
 | [CHO-115](chores/CHO-115-policy-check-allow-lists-all-human-project-iam-bindings.md)       | `policy-check` allow-lists all non-service-account project IAM bindings in `pre-prod` and `prod` (EPC-023)                            | Needs grilling |
+| [CHO-116](chores/CHO-116-decompose-scratch-sync-controller-and-tests.md)                   | Decompose the scratch-sync state machine (`scratch-sync-controller.ts`) and its test suite without changing behaviour (EPC-027)       | Proposed       |
 
 Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status token.
 

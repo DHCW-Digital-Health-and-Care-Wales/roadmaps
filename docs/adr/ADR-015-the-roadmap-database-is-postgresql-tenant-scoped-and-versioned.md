@@ -886,14 +886,15 @@ STY-150 amendments_ and _STY-166 amendments_ above, they hold; the rest stands.
 
 - **`PUT …/scratch` requires `expectedVersion` (`UUID | null`)** (_Editing_, _STY-143 to
   STY-150 amendments_; `STY-183` D4): ends parity's unconditional upsert on
-  `PUT …/scratch`. `expectedVersion: null` creates only when absent (`INSERT … ON CONFLICT
-DO NOTHING`), and a UUID updates only when matched (`UPDATE … WHERE version =
-:expected_version`); an omitted field answers `422`, and either mismatch answers
-  `409 scratch.version_conflict` (`params: {}`, version-generic detail) without
-  overwriting. Every accepted write still rotates `version` to a fresh `uuidv7()` and
-  clears `warned_at`. Until `STY-186` activates live server-scratch sync, the parity
-  editor Save path stays green with a temporary unconditional `DELETE …/scratch` then
-  `PUT …/scratch` (`expectedVersion: null`) shim inside its `409` retry block.
+  `PUT …/scratch`. `expectedVersion: null` creates only when absent
+  (`INSERT … ON CONFLICT DO NOTHING`), and a UUID updates only when matched
+  (`UPDATE … WHERE version = :expected_version`); an omitted field answers `422`, and
+  either mismatch answers `409 scratch.version_conflict` (`params: {}`, version-generic
+  detail) without overwriting. Every accepted write still rotates `version` to a fresh
+  `uuidv7()` and clears `warned_at`. Until `STY-186` activates live server-scratch sync,
+  the parity editor Save path stays green with a temporary unconditional
+  `DELETE …/scratch` then `PUT …/scratch` (`expectedVersion: null`) shim inside its `409`
+  retry block.
 - **`DELETE …/scratch` joins the `FOR SHARE` write-path list** (_Editing_, _STY-166
   amendments_; `STY-183` D5): `DELETE /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/scratch`
   takes no `Idempotency-Key`, returns `200 { "status": "ok" }`, opens no change set, and

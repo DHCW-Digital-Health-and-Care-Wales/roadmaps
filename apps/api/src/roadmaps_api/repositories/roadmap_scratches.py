@@ -11,7 +11,7 @@ from datetime import datetime
 from typing import Any, Final
 from uuid import UUID
 
-from sqlalchemy import delete, func, select, text, update
+from sqlalchemy import Row, delete, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -29,6 +29,10 @@ class ScratchVersion:
 
     version: UUID
     updated_at: datetime
+
+
+def _written(row: Row[UUID, datetime] | None) -> ScratchVersion | None:
+    return None if row is None else ScratchVersion(version=row.version, updated_at=row.updated_at)
 
 
 class RoadmapScratchesRepository:
@@ -73,10 +77,7 @@ class RoadmapScratchesRepository:
             )
             .returning(RoadmapScratch.version, RoadmapScratch.updated_at)
         )
-        row = self._session.execute(statement).one_or_none()
-        return (
-            None if row is None else ScratchVersion(version=row.version, updated_at=row.updated_at)
-        )
+        return _written(self._session.execute(statement).one_or_none())
 
     def update(
         self,
@@ -112,10 +113,7 @@ class RoadmapScratchesRepository:
             .returning(RoadmapScratch.version, RoadmapScratch.updated_at)
             .execution_options(synchronize_session=False)
         )
-        row = self._session.execute(statement).one_or_none()
-        return (
-            None if row is None else ScratchVersion(version=row.version, updated_at=row.updated_at)
-        )
+        return _written(self._session.execute(statement).one_or_none())
 
     def get(self, roadmap_id: UUID) -> RoadmapScratch | None:
         """The person's scratch of the roadmap, if they have one."""
@@ -140,7 +138,7 @@ class RoadmapScratchesRepository:
             is not None
         )
 
-    def delete(self, roadmap_id: UUID, *, version: UUID | None = None) -> bool:
+    def delete(self, roadmap_id: UUID, *, version: UUID | None) -> bool:
         """Deletes the person's scratch of the roadmap, optionally only at `version`.
 
         Whether it deleted one: with `version`, a write that landed since (STY-143 D4)

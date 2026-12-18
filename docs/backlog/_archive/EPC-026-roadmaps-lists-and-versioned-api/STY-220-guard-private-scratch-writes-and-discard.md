@@ -80,7 +80,7 @@ kept passing
 - **`PUT /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/scratch` (`STY-221`, `STY-186`).**
   Requires `expectedVersion: UUID | null` in the JSON body (`null` = create-only via
   `INSERT … ON CONFLICT DO NOTHING`; UUID = update-only via `UPDATE … WHERE version = :v`;
-  omitted = `422 request.invalid_input`). `expectedVersion` is stripped before storing
+  omitted = `422 request.invalid`). `expectedVersion` is stripped before storing
   `roadmap_scratches.payload`. A mismatch answers `409 scratch.version_conflict` with
   `params: {}` and version-generic detail `"The pending edits are not at the expected version."`,
   leaving the stored row unchanged. A matching write rotates `version` to a fresh `uuidv7()`,
@@ -94,9 +94,11 @@ kept passing
   converges `200` if no row exists, and refuses a mismatched row with `409 scratch.version_conflict`
   (`params: {}`). Holds `hold_edit_right` `FOR SHARE` under owner-only RLS, opens no change set,
   and moves no revision; unknown/retired roadmap answers `404` and uneditable roadmap `403`.
-- **Repository surface (`STY-221`).** `RoadmapScratchesRepository` exposes `create`, `update`,
-  `exists` (selects `version` only, never `payload`), `delete(roadmap_id, *, version=None)`,
-  and `lock_for_save` (replacing `upsert`).
+- **Repository and service surface (`STY-221`).** `RoadmapScratchesRepository` exposes
+  `create` and `update` (replacing `upsert`), `get`, `exists` (selects `version` only,
+  never `payload`), and `delete(roadmap_id, *, version)` where `version: UUID | None` is
+  a required keyword argument (`None` for unconditional discard), matching
+  `RoadmapScratchesService.delete_scratch(..., *, expected_version)`.
 - **Temporary editor parity Save shim (`STY-186`).** `ApiRoadmapRepository.#saveScratch`
   sends unconditional `DELETE …/scratch` then `PUT …/scratch` (`expectedVersion: null`) inside
   its retry `try` block, retrying once on `409 scratch.version_conflict` alongside `POST …/save`
@@ -109,13 +111,13 @@ kept passing
 
 ### Scenario evidence
 
-| Scenario                                                        | Held by                                                                                                                                                                                                                                                                                                                                                                                |
-| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S2 `PUT …/scratch` `expectedVersion` create/update/conflict     | `test_scratch_payload.py` (74 unit tests for `expectedVersion` parsing, `stored_payload()` exclusion, missing/malformed/snake_case refusals); `test_roadmap_scratches.py` (repository `create`/`update`/`exists`/versioned `delete` + owner-only RLS); `test_roadmap_scratches_api.py` (create `null`, rotate UUID, clear `warned_at`, stale-tab `409`, 2-tab concurrent `PUT` races). |
-| S3 `DELETE …/scratch` unconditional, conditional & escape hatch | `test_roadmap_scratches_api.py` (unconditional delete + idempotent absent `200`, unreadable-payload escape hatch, conditional `?expectedVersion=` match/absent `200` and mismatch `409`, strict `422` query checks with no input echo, unknown/retired `404`, uneditable `403`, other person's scratch untouched, no change set or revision move).                                     |
-| S3 both Save/delete concurrency race orders                     | `test_roadmap_save.py` (`test_a_discard_committing_before_a_writing_save_deletes_rolls_the_save_back[unconditional\|expectedVersion]`, `test_a_writing_save_deleting_first_commits_and_a_concurrent_discard_converges[unconditional\|expectedVersion]`, `test_a_converging_save_still_succeeds_when_a_concurrent_discard_commits_first`).                                              |
-| S6 role-by-route matrix, cross-tenant & access-change races     | `test_authorisation.py` (every route in `CALL_SPECS` across Admin, assigned/unassigned Product Lead, Viewer, ended member, non-member, anonymous); `test_roadmap_scratches_api.py` (cross-tenant `roadmapId` `404` leaving beta scratch intact); `test_access_change_races.py` (`PUT` create/update and `DELETE …/scratch` in both race orders across all 5 access changes).           |
-| Contract regeneration & temporary editor parity Save shim       | `pnpm api:contract`, `pnpm api:openapi:check`, `pnpm api-types:check`; `apps/editor/src/infrastructure/roadmaps-api/api-roadmap-repository-publish.test.ts` (DELETE-then-PUT ordering, bodyless DELETE headers, `404`/`403`/network failure propagation, `409 scratch.version_conflict` retry and double-conflict rejection).                                                          |
+| Scenario                                                        | Held by                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S2 `PUT …/scratch` `expectedVersion` create/update/conflict     | `test_scratch_payload.py` (74 unit tests, including `expectedVersion` parsing, `stored_payload()` exclusion, and missing/malformed/snake_case refusals); `test_roadmap_scratches.py` (repository `create`/`update`/`exists`/versioned `delete`, owner-only RLS, and deterministic 2-tab concurrent `PUT` lock-wait races); `test_roadmap_scratches_api.py` (create `null`, rotate UUID, clear `warned_at`, stale-tab `409`). |
+| S3 `DELETE …/scratch` unconditional, conditional & escape hatch | `test_roadmap_scratches_api.py` (unconditional delete + idempotent absent `200`, unreadable-payload escape hatch, conditional `?expectedVersion=` match/absent `200` and mismatch `409`, strict `422` query checks with no input echo, unknown/retired `404`, uneditable `403`, other person's scratch untouched, no change set or revision move).                                                                           |
+| S3 both Save/delete concurrency race orders                     | `test_roadmap_save.py` (`test_a_discard_committing_before_a_writing_save_deletes_rolls_the_save_back[unconditional\|expectedVersion]`, `test_a_writing_save_deleting_first_commits_and_a_concurrent_discard_converges[unconditional\|expectedVersion]`, `test_a_converging_save_still_succeeds_when_a_concurrent_discard_commits_first`).                                                                                    |
+| S6 role-by-route matrix, cross-tenant & access-change races     | `test_authorisation.py` (every route in `CALL_SPECS` across Admin, assigned/unassigned Product Lead, Viewer, ended member, non-member, anonymous); `test_roadmap_scratches_api.py` (cross-tenant `roadmapId` `404` leaving beta scratch intact); `test_access_change_races.py` (`PUT` create/update and `DELETE …/scratch` in both race orders across all 5 access changes).                                                 |
+| Contract regeneration & temporary editor parity Save shim       | `pnpm api:contract`, `pnpm api:openapi:check`, `pnpm api-types:check`; `apps/editor/src/infrastructure/roadmaps-api/api-roadmap-repository-publish.test.ts` (DELETE-then-PUT ordering, bodyless DELETE headers, `404`/`403`/network failure propagation, `409 scratch.version_conflict` retry and double-conflict rejection).                                                                                                |
 
 Test-first: written in three red-green slices before production edits. Slice 1
 (`test_scratch_payload.py`) failed 72 of 74 tests on missing/extra `expectedVersion`;

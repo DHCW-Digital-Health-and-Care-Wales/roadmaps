@@ -20,7 +20,7 @@ from typing import Any
 import psycopg
 import pytest
 from psycopg import sql
-from sqlalchemy import Connection, Engine, create_engine, event, select, text
+from sqlalchemy import Connection, Engine, create_engine, select, text
 from sqlalchemy.exc import DataError, ProgrammingError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -87,7 +87,7 @@ from tests.roadmap_saves import (
     seed_save_fixture,
 )
 from tests.seeding import SEED_TIME, UNKNOWN_ROADMAP
-from tests.support import before_first, until_a_lock_waits
+from tests.support import after_first, before_first, until_a_lock_waits
 
 
 @pytest.fixture
@@ -739,16 +739,7 @@ def test_a_writing_save_deleting_first_commits_and_a_concurrent_discard_converge
         )
         return None
 
-    def start_discard(
-        _connection: Connection,
-        _cursor: object,
-        statement: str,
-        _parameters: object,
-        _context: object,
-        _executemany: bool,  # noqa: FBT001 - SQLAlchemy's event signature
-    ) -> None:
-        if queued or "DELETE FROM roadmap_scratches" not in statement:
-            return
+    def start_discard(_connection: Connection) -> None:
         queued.append(pool.submit(run_discard))
         until_a_lock_waits(
             worker_database,
@@ -756,13 +747,12 @@ def test_a_writing_save_deleting_first_commits_and_a_concurrent_discard_converge
             failure="DELETE …/scratch never waited for Save's scratch row lock",
         )
 
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        event.listen(engine, "after_cursor_execute", start_discard)
-        try:
-            saved = _save(lead, env.roadmap, version)
-        finally:
-            event.remove(engine, "after_cursor_execute", start_discard)
-        assert queued
+    with (
+        ThreadPoolExecutor(max_workers=1) as pool,
+        after_first(engine, "DELETE FROM roadmap_scratches", start_discard) as triggered,
+    ):
+        saved = _save(lead, env.roadmap, version)
+        assert triggered
         assert queued[0].result(timeout=20.0) is None
 
     assert (saved.title.en, saved.revision) == ("Saved", before.revision + 1)

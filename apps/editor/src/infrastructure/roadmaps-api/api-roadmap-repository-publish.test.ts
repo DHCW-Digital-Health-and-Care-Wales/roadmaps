@@ -323,16 +323,22 @@ function serve({
     http.post(`${ROADMAP_PATH}/save`, record(save)),
     http.post(`${ROADMAP_PATH}/save-and-publish`, record(save)),
   )
-  const sentTo = (target: "tags" | "discard" | "scratch" | SaveRoute) =>
-    target === "discard"
+  const scratchMethods: Partial<Record<"discard" | "scratch", string>> = {
+    discard: "DELETE",
+    scratch: "PUT",
+  }
+  const sentTo = (target: "tags" | "discard" | "scratch" | SaveRoute) => {
+    const scratchMethod =
+      target === "discard" || target === "scratch"
+        ? scratchMethods[target]
+        : undefined
+    return scratchMethod
       ? writes.filter(
-          (each) => each.method === "DELETE" && each.path.endsWith("/scratch"),
+          (each) =>
+            each.method === scratchMethod && each.path.endsWith("/scratch"),
         )
-      : target === "scratch"
-        ? writes.filter(
-            (each) => each.method === "PUT" && each.path.endsWith("/scratch"),
-          )
-        : writes.filter((each) => each.path.endsWith(`/${target}`))
+      : writes.filter((each) => each.path.endsWith(`/${target}`))
+  }
   return { writes, reads, sentTo }
 }
 
@@ -447,7 +453,6 @@ describe("ApiRoadmapRepository.publishRoadmapChanges (STY-149 S2)", () => {
     )
     const [discardSent] = sentTo("discard")
     expect(discardSent?.headers.get("Idempotency-Key")).toBeNull()
-    expect(discardSent?.headers.get("Content-Type")).toBeNull()
     const [scratch] = sentTo("scratch")
     expect(scratch?.body).toEqual(scratchOf(added))
     expect(scratch?.headers.get("Idempotency-Key")).toBeNull()

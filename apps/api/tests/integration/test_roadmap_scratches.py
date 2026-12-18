@@ -12,18 +12,20 @@ amendments_).
 """
 
 import uuid
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
 import psycopg
 import pytest
-from sqlalchemy import Text, cast, delete, func, select, text, update
+from sqlalchemy import Connection, Text, cast, create_engine, delete, func, select, text, update
 from sqlalchemy.exc import IntegrityError, ProgrammingError
 from sqlalchemy.orm import Session, sessionmaker
 
 from roadmaps_api.authz import ShippedRoleKey
-from roadmaps_api.database import PERSON_SETTING, TENANT_SETTING, session_info
+from roadmaps_api.database import PERSON_SETTING, TENANT_SETTING, create_sessions, session_info
+from roadmaps_api.errors import ApiError, ErrorCode
 from roadmaps_api.models import (
     ROADMAP_SCRATCH_PAYLOAD_MAX_BYTES,
     ChangeSet,
@@ -32,7 +34,10 @@ from roadmaps_api.models import (
 )
 from roadmaps_api.repositories.roadmap_scratches import RoadmapScratchesRepository, ScratchVersion
 from roadmaps_api.roles import APP_ROLE, OWNER_ROLE, SCRATCH_DEFINER_ROLE
+from roadmaps_api.scratch_payload import RoadmapScratchPayload
+from roadmaps_api.services.roadmap_scratches import RoadmapScratchesService
 from tests import harness, seeding
+from tests.support import after_first, resolved_as, until_a_lock_waits
 
 PAYLOAD: dict[str, Any] = {"roadmap": {"titleEn": {"base": "Old", "value": "New"}}}
 WARNED_AT = datetime(2026, 12, 6, 9, 0, tzinfo=UTC)
@@ -45,6 +50,7 @@ class ScratchesFixture:
     tenant_a: uuid.UUID
     tenant_b: uuid.UUID
     lead: uuid.UUID
+    lead_role: uuid.UUID
     admin: uuid.UUID
     roadmap: uuid.UUID
 
@@ -63,7 +69,8 @@ def scratches_env(
         roadmap = seeding.roadmap(session, tenant_a, "nhs-app").id
         with seeding.access_change_set(session, tenant_a, "members-a"):
             roles = seeding.shipped_roles(session, tenant_a)
-            seeding.membership(session, tenant_a, lead, roles[ShippedRoleKey.PRODUCT_LEAD].id)
+            lead_role = roles[ShippedRoleKey.PRODUCT_LEAD].id
+            seeding.membership(session, tenant_a, lead, lead_role)
             seeding.membership(session, tenant_a, admin, roles[ShippedRoleKey.ADMIN].id)
             seeding.roadmap_assignment(session, tenant_a, roadmap, lead)
         with seeding.access_change_set(session, tenant_b, "members-b"):
@@ -71,7 +78,12 @@ def scratches_env(
             seeding.membership(session, tenant_b, lead, roles_b[ShippedRoleKey.ADMIN].id)
         session.commit()
     return ScratchesFixture(
-        tenant_a=tenant_a, tenant_b=tenant_b, lead=lead, admin=admin, roadmap=roadmap
+        tenant_a=tenant_a,
+        tenant_b=tenant_b,
+        lead=lead,
+        lead_role=lead_role,
+        admin=admin,
+        roadmap=roadmap,
     )
 
 
@@ -230,19 +242,6 @@ def test_guarded_writes_rotate_the_version_clear_the_warning_and_open_no_change_
         assert updated is not None
         session.commit()
     second = _stored(worker_database, env)
-    with _session(sessions, env.tenant_a, env.lead) as session:
-        repo = RoadmapScratchesRepository(session, env.tenant_a, env.lead)
-        assert not repo.delete(env.roadmap, version=inserted.version)
-        assert repo.delete(env.roadmap, version=updated.version)
-        assert not repo.exists(env.roadmap)
-        assert not repo.delete(env.roadmap)
-        session.commit()
-    reinserted = _lead_creates(sessions, env)
-    with _session(sessions, env.tenant_a, env.lead) as session:
-        repo = RoadmapScratchesRepository(session, env.tenant_a, env.lead)
-        assert repo.delete(env.roadmap)
-        assert not repo.exists(env.roadmap)
-        session.commit()
 
     assert first is not None
     assert second is not None
@@ -251,11 +250,124 @@ def test_guarded_writes_rotate_the_version_clear_the_warning_and_open_no_change_
     assert (second.base_revision, second.payload, second.warned_at) == (2, {"roadmap": {}}, None)
     assert second.created_at == first.created_at
     assert second.updated_at > first.updated_at
-    versions = [inserted.version, updated.version, reinserted.version]
-    assert len(set(versions)) == 3
-    assert all(version.version == 7 for version in versions)
+    assert inserted.version != updated.version
+    assert all(version.version == 7 for version in (inserted.version, updated.version))
     assert harness.count_rows(worker_database, ChangeSet) == change_sets
     assert harness.count_rows(worker_database, ChangeSummary) == summaries
+
+
+def test_a_delete_removes_the_owners_scratch_at_its_version_or_unconditionally(
+    sessions: sessionmaker[Session],
+    scratches_env: ScratchesFixture,
+    worker_database: str,
+) -> None:
+    env = scratches_env
+    inserted = _lead_creates(sessions, env)
+
+    with _session(sessions, env.tenant_a, env.lead) as session:
+        repo = RoadmapScratchesRepository(session, env.tenant_a, env.lead)
+        assert not repo.delete(env.roadmap, version=uuid.uuid7())
+        assert repo.exists(env.roadmap)
+        assert repo.delete(env.roadmap, version=inserted.version)
+        assert not repo.exists(env.roadmap)
+        assert not repo.delete(env.roadmap, version=None)
+        session.commit()
+
+    reinserted = _lead_creates(sessions, env)
+    assert reinserted.version != inserted.version
+    assert reinserted.version.version == 7
+    with _session(sessions, env.tenant_a, env.lead) as session:
+        repo = RoadmapScratchesRepository(session, env.tenant_a, env.lead)
+        assert repo.delete(env.roadmap, version=None)
+        assert not repo.exists(env.roadmap)
+        session.commit()
+    assert _stored(worker_database, env) is None
+
+
+@pytest.mark.parametrize(
+    ("mode", "statement"),
+    [
+        ("create", "INSERT INTO roadmap_scratches"),
+        ("update", "UPDATE roadmap_scratches"),
+    ],
+)
+def test_concurrent_put_scratches_wait_on_the_lock_and_admit_one_winner(
+    database_url: str,
+    scratches_env: ScratchesFixture,
+    worker_database: str,
+    mode: str,
+    statement: str,
+) -> None:
+    """Two tabs racing on `null` or `V1` against PostgreSQL 18: the second blocks, then gets 409."""
+    env = scratches_env
+    pool_engine = create_engine(database_url, pool_size=2, max_overflow=0)
+    try:
+        pool_sessions = create_sessions(pool_engine)
+        lead = resolved_as(
+            pool_sessions,
+            tenant_id=env.tenant_a,
+            person_id=env.lead,
+            role_id=env.lead_role,
+            role=ShippedRoleKey.PRODUCT_LEAD,
+        )
+        service = RoadmapScratchesService()
+        expected: uuid.UUID | None = None
+        if mode == "update":
+            expected = service.put_scratch(
+                lead,
+                env.roadmap,
+                expected_version=None,
+                base_revision=1,
+                scratch=RoadmapScratchPayload.model_validate(
+                    {"roadmap": {"title": {"base": "Old", "value": "Seed"}}}
+                ),
+            ).version
+
+        queued: list[Future[object]] = []
+
+        def run_tab_b() -> object:
+            return service.put_scratch(
+                lead,
+                env.roadmap,
+                expected_version=expected,
+                base_revision=2,
+                scratch=RoadmapScratchPayload.model_validate(
+                    {"roadmap": {"title": {"base": "Old", "value": "Tab B"}}}
+                ),
+            )
+
+        def start_tab_b(_connection: Connection) -> None:
+            queued.append(pool.submit(run_tab_b))
+            until_a_lock_waits(
+                worker_database,
+                queued[0],
+                failure=f"second PUT ({mode}) never waited on PostgreSQL's lock",
+            )
+
+        with (
+            ThreadPoolExecutor(max_workers=1) as pool,
+            after_first(pool_engine, statement, start_tab_b) as triggered,
+        ):
+            winner = service.put_scratch(
+                lead,
+                env.roadmap,
+                expected_version=expected,
+                base_revision=2,
+                scratch=RoadmapScratchPayload.model_validate(
+                    {"roadmap": {"title": {"base": "Old", "value": "Tab A"}}}
+                ),
+            )
+            assert triggered
+            with pytest.raises(ApiError) as refused:
+                queued[0].result(timeout=20.0)
+
+        assert refused.value.code is ErrorCode.SCRATCH_VERSION_CONFLICT
+        kept = _stored(worker_database, env)
+        assert kept is not None
+        assert kept.version == winner.version
+        assert kept.payload["roadmap"]["title"] == {"base": "Old", "value": "Tab A"}
+    finally:
+        pool_engine.dispose()
 
 
 def test_a_payload_is_bounded_at_two_mebibytes_as_jsonb_text_spells_it(
@@ -304,7 +416,7 @@ def test_no_other_person_not_even_a_tenant_admin_reads_changes_or_deletes_a_scra
             payload={},
         )
         repo_exists = repo.exists(env.roadmap)
-        repo_deleted = repo.delete(env.roadmap)
+        repo_deleted = repo.delete(env.roadmap, version=None)
         repo_deleted_version = repo.delete(env.roadmap, version=written.version)
         session.commit()
     # The admin creating a scratch through the lead's key is refused by `WITH CHECK`.
@@ -389,7 +501,7 @@ def test_an_unset_or_empty_tenant_or_person_reads_and_writes_no_scratch(
             payload={},
         )
         repo_exists = repo.exists(env.roadmap)
-        repo_deleted = repo.delete(env.roadmap)
+        repo_deleted = repo.delete(env.roadmap, version=None)
         session.commit()
     with _session(sessions, tenant_id, person_id) as session:
         _begin(session)

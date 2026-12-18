@@ -70,7 +70,7 @@ class RoadmapScratchesService:
         tenant: TenantContext,
         roadmap_id: UUID,
         *,
-        expected_version: UUID | None = None,
+        expected_version: UUID | None,
     ) -> None:
         """Discards the caller's own scratch of the roadmap (STY-220 S3, STY-183 D5).
 

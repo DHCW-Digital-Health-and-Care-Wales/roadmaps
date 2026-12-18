@@ -30,8 +30,9 @@
   ([STY-127](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-127-snapshots-create-kind-roadmap-assignments-and-seeder.md),
   [STY-135](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-135-roadmap-items-item-tags-and-item-organisations-schema-triggers-and-snapshot-v2.md))
 - Soft-ended `publications` pinning any `snapshot_id` of its roadmap via composite FK,
-  bodyless `POST …/publish` and `POST …/unpublish`, and public-read API serving whichever
-  v2 snapshot is pinned
+  `POST …/publish` and `POST …/unpublish` (required JSON bodies and snapshot pinning since
+  [STY-185](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-185-snapshot-pinned-publishing-and-optional-save-notes-api.md)),
+  and public-read API serving whichever v2 snapshot is pinned
   ([STY-140](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-140-publications-schema-publish-unpublish-routines-seeder-and-read-switch.md),
   [STY-141](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-141-publish-and-unpublish-roadmap-api.md),
   [STY-161](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-161-bulk-public-read-api-headers-split-openapi-and-local-startup.md))

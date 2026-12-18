@@ -255,11 +255,11 @@ function asAsked(
     | { readonly published: true; readonly snapshotId?: string }
     | { readonly published: false },
 ): PublishedStateOutcome {
-  const matched = expected.published
-    ? expected.snapshotId === undefined
-      ? isPublic(answered)
-      : answered.publication?.snapshotId === expected.snapshotId
-    : answered.publication === null
+  const matched =
+    isPublic(answered) === expected.published &&
+    (!expected.published ||
+      expected.snapshotId === undefined ||
+      answered.publication?.snapshotId === expected.snapshotId)
   return matched ? { status: "set" } : { status: "unconfirmed" }
 }
 
@@ -898,19 +898,10 @@ export class ApiRoadmapRepository implements RoadmapRepository {
       expectedPublishedSnapshotId: cached.publishedSnapshotId,
     }
     try {
-      const sent = await sendReplayingOnce((idempotencyKey) =>
-        this.#http.post(
-          `${this.#tenantPath}/roadmaps/${encodeURIComponent(loaded.itemsLocation)}/publish`,
-          zRoadmapResponse,
-          { body, idempotencyKey },
-        ),
-      )
-      if (!sent.answered) return { status: "unconfirmed" }
-      this.#rememberSnapshots(sent.answer)
-      return asAsked(sent.answer, {
-        published: true,
-        snapshotId: body.snapshotId,
-      })
+      const answered = await this.#postState(loaded, "publish", body)
+      return answered === null
+        ? { status: "unconfirmed" }
+        : asAsked(answered, { published: true, snapshotId: body.snapshotId })
     } catch (error) {
       if (isRoadmapGone(error)) return { status: "roadmap-not-found" }
       if (
@@ -927,20 +918,32 @@ export class ApiRoadmapRepository implements RoadmapRepository {
   async #unpublish(loaded: Roadmap): Promise<PublishedStateOutcome> {
     const body: UnpublishRoadmapRequest = {}
     try {
-      const sent = await sendReplayingOnce((idempotencyKey) =>
-        this.#http.post(
-          `${this.#tenantPath}/roadmaps/${encodeURIComponent(loaded.itemsLocation)}/unpublish`,
-          zRoadmapResponse,
-          { body, idempotencyKey },
-        ),
-      )
-      if (!sent.answered) return { status: "unconfirmed" }
-      this.#rememberSnapshots(sent.answer)
-      return asAsked(sent.answer, { published: false })
+      const answered = await this.#postState(loaded, "unpublish", body)
+      return answered === null
+        ? { status: "unconfirmed" }
+        : asAsked(answered, { published: false })
     } catch (error) {
       if (isRoadmapGone(error)) return { status: "roadmap-not-found" }
       throw error
     }
+  }
+
+  /** Sends a standalone publish or unpublish write, replaying once on a lost answer. */
+  async #postState(
+    loaded: Roadmap,
+    action: "publish" | "unpublish",
+    body: PublishRoadmapRequest | UnpublishRoadmapRequest,
+  ): Promise<RoadmapResponse | null> {
+    const sent = await sendReplayingOnce((idempotencyKey) =>
+      this.#http.post(
+        `${this.#tenantPath}/roadmaps/${encodeURIComponent(loaded.itemsLocation)}/${action}`,
+        zRoadmapResponse,
+        { body, idempotencyKey },
+      ),
+    )
+    if (!sent.answered) return null
+    this.#rememberSnapshots(sent.answer)
+    return sent.answer
   }
 
   /** Reads the tenant's roadmaps once after `409 roadmap.publication_conflict` (STY-185 D9). */

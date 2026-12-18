@@ -109,6 +109,10 @@ def test_unpublish_request_refuses_unknown_keys() -> None:
     assert _refusals(UnpublishRoadmapRequest, {"extra": 1}) == [(("extra",), "extra_forbidden")]
 
 
+# Exhaustive `wire.ChangeSetNote` whitespace/astral boundary tests live once in
+# `tests/test_save_roadmap_request.py`; these prove both publication models wire `ChangeSetNote`.
+
+
 @pytest.mark.parametrize(
     "model",
     [PublishRoadmapRequest, UnpublishRoadmapRequest],
@@ -119,24 +123,11 @@ def test_unpublish_request_refuses_unknown_keys() -> None:
     [
         ({}, None),
         ({"note": None}, None),
-        ({"note": "a"}, "a"),
-        (
-            {"note": "  \t\u00a0\u3000Reviewed for public release\nLine 2\u2003  "},
-            "Reviewed for public release\nLine 2",
-        ),
-        ({"note": "n" * NOTE_MAX_LENGTH}, "n" * NOTE_MAX_LENGTH),
-        ({"note": "\U0001d400" * NOTE_MAX_LENGTH}, "\U0001d400" * NOTE_MAX_LENGTH),
+        ({"note": "  Reviewed for public release  "}, "Reviewed for public release"),
     ],
-    ids=[
-        "omitted",
-        "null",
-        "one code point",
-        "ecmascript whitespace trimmed, inner line break kept",
-        "max length",
-        "max length astral code points",
-    ],
+    ids=["omitted", "null", "trimmed"],
 )
-def test_both_publication_requests_accept_and_normalise_optional_note(
+def test_both_publication_requests_wire_optional_note(
     model: PublicationRequestModel, fields: dict[str, Any], expected: str | None
 ) -> None:
     parsed = model.model_validate({**BASE_BODIES[model], **fields})
@@ -152,29 +143,16 @@ def test_both_publication_requests_accept_and_normalise_optional_note(
 @pytest.mark.parametrize(
     ("note", "error_type"),
     [
-        ("", "too_short"),
-        (" \t\n\v\f\r\u00a0\u3000\ufeff ", "too_short"),
+        ("   ", "too_short"),
         ("n" * (NOTE_MAX_LENGTH + 1), "too_long"),
-        ("\U0001d400" * (NOTE_MAX_LENGTH + 1), "too_long"),
         ("Publish\u0000note", "text_not_storable"),
         ("Publish\ud800", "text_not_storable"),
-        ("\udfffPublish", "text_not_storable"),
-        (123, "string_type"),
     ],
-    ids=[
-        "empty",
-        "ecmascript whitespace only",
-        "one past max length",
-        "one past max length astral",
-        "nul character",
-        "unpaired high surrogate",
-        "unpaired low surrogate",
-        "non-string",
-    ],
+    ids=["blank-only", "over max length", "nul character", "unpaired surrogate"],
 )
 def test_both_publication_requests_refuse_invalid_note(
     model: PublicationRequestModel,
-    note: Any,  # noqa: ANN401 - invalid wire inputs
+    note: str,
     error_type: str,
 ) -> None:
     assert _refusals(model, {**BASE_BODIES[model], "note": note}) == [(("note",), error_type)]

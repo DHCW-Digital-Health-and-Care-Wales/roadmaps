@@ -1068,7 +1068,7 @@ they hold; the rest stands.
   publication (`POST …/save-and-publish` and `POST …/save` with
   `republishIfPublished: true`) share one publish-time validation helper
   (`services/roadmaps.py:pin_snapshot` delegating to
-  `services/roadmap_snapshots.py:resolve_stored_snapshot`, held by
+  `services/roadmap_snapshots.py:load_resolved_snapshot`, held by
   `test_publish_roadmap.py`, `test_save_and_publish.py` and `test_roadmap_save_api.py`).
   Every publish path refuses non-v2, corrupt-JSONB or missing/foreign list-entry
   snapshots with `409 roadmap.snapshot_unreadable` (logging
@@ -1077,6 +1077,14 @@ they hold; the rest stands.
   retired tenant list entries. When save-backed publication refuses an unreadable
   snapshot, the entire transaction rolls back and the caller's private scratch is
   preserved (including on a converging `save-and-publish`).
+- **Interim redaction residual for publishable earlier snapshots** (_History_,
+  _Publication_, _STY-184 amendments_; `STY-185`): because `POST …/publish` lets any
+  caller who may publish a roadmap pin an earlier v2 snapshot, un-redacted text in past
+  snapshots is reachable on the public read as well as by tenant members. Until
+  `content:redact` (`roadmaps_redaction_definer`) ships, the manual owner data fix under a
+  `'migration'` change set must rewrite every stored snapshot holding the withdrawn text
+  and verify the active publication; accepting this manual procedure or shipping
+  `content:redact` belongs before `EPC-028` production cut-over.
 
 ## Consequences
 

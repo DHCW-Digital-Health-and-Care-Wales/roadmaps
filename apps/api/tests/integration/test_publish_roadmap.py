@@ -49,6 +49,7 @@ from tests.support import (
     SAME_ORIGIN_HEADERS,
     SAME_ORIGIN_JSON_HEADERS,
     Lines,
+    assert_unreadable_snapshot_logged,
     before_first,
     make_principal,
     make_public_settings,
@@ -76,12 +77,11 @@ SNAPSHOT_UNREADABLE: Final = {
 SUBMITTED: Final = "SUBMITTED-VALUE"
 
 
-class _Auto(Enum):
-    AUTO = auto()
+class _Omit(Enum):
+    OMIT = auto()
 
 
-_OMIT: Final = object()
-_AUTO: Final = _Auto.AUTO
+_OMIT: Final = _Omit.OMIT
 type Action = Literal["publish", "unpublish"]
 ACTIONS: Final[tuple[Action, ...]] = ("publish", "unpublish")
 
@@ -218,41 +218,28 @@ def _as(app: FastAPI, person_id: uuid.UUID, *, json_headers: bool = True) -> dic
 type Post = Callable[..., httpx2.Response]
 
 
-def _default_publish_body(
-    worker_database: str,
-    tenant_id: uuid.UUID,
-    roadmap_id: uuid.UUID | str,
+def _publish_body(
+    snapshot_id: uuid.UUID | str,
+    expected: uuid.UUID | str | None,
     *,
-    snapshot_id: uuid.UUID | str | None,
-    expected: uuid.UUID | str | _Auto | None,
+    note: str | _Omit | None = _OMIT,
 ) -> dict[str, Any]:
-    resolved_snapshot: uuid.UUID | str = uuid.uuid7() if snapshot_id is None else snapshot_id
-    resolved_expected: uuid.UUID | str | None = None if expected is _AUTO else expected
-    if isinstance(roadmap_id, uuid.UUID) and (snapshot_id is None or expected is _AUTO):
-        with harness.admin_session(worker_database) as session:
-            row = session.get(Roadmap, roadmap_id)
-            if row is not None and row.tenant_id == tenant_id:
-                pubs = PublicationsRepository(session, tenant_id, roadmap_id)
-                if snapshot_id is None:
-                    resolved_snapshot = pubs.latest_snapshot_id()
-                if expected is _AUTO:
-                    active = pubs.active()
-                    resolved_expected = None if active is None else active.snapshot_id
-    return {
-        "snapshotId": str(resolved_snapshot),
-        "expectedPublishedSnapshotId": (
-            None if resolved_expected is None else str(resolved_expected)
-        ),
+    body: dict[str, Any] = {
+        "snapshotId": str(snapshot_id),
+        "expectedPublishedSnapshotId": None if expected is None else str(expected),
     }
+    if note is not _OMIT:
+        body["note"] = note
+    return body
 
 
 @pytest.fixture
-def post(app: FastAPI, client: TestClient, env: PublishFixture, worker_database: str) -> Post:
+def post(app: FastAPI, client: TestClient, env: PublishFixture) -> Post:
     """POSTs the action on the roadmap with a JSON body, as the Admin unless another is given.
 
     Each call takes a new idempotency key unless one is given. On `publish`, omitting
-    `snapshot_id` or `expected_published_snapshot_id` fills the roadmap's current latest
-    and active publication snapshot IDs so non-body-focused tests stay concise.
+    `snapshot_id` defaults statically to `env.draft_s2` with `expectedPublishedSnapshotId:
+    None` (no hidden DB query) so refusal/wire tests stay concise without hiding inputs.
     """
 
     def _post(  # noqa: PLR0913 - test helper mirroring route parameters
@@ -261,24 +248,17 @@ def post(app: FastAPI, client: TestClient, env: PublishFixture, worker_database:
         *,
         person_id: uuid.UUID | None = None,
         key: uuid.UUID | None = None,
-        snapshot_id: uuid.UUID | str | None = None,
-        expected_published_snapshot_id: uuid.UUID | str | _Auto | None = _AUTO,
-        note: object = _OMIT,
+        snapshot_id: uuid.UUID | str | _Omit = _OMIT,
+        expected_published_snapshot_id: uuid.UUID | str | None = None,
+        note: str | _Omit | None = _OMIT,
         body: dict[str, Any] | None = None,
     ) -> httpx2.Response:
         headers = _as(app, person_id or env.admin) | {"Idempotency-Key": str(key or uuid.uuid4())}
         if body is not None:
             payload = body
         elif action == "publish":
-            payload = _default_publish_body(
-                worker_database,
-                env.alpha,
-                roadmap_id,
-                snapshot_id=snapshot_id,
-                expected=expected_published_snapshot_id,
-            )
-            if note is not _OMIT:
-                payload["note"] = note
+            target = env.draft_s2 if snapshot_id is _OMIT else snapshot_id
+            payload = _publish_body(target, expected_published_snapshot_id, note=note)
         else:
             payload = {} if note is _OMIT else {"note": note}
         return client.post(f"{ROADMAPS}/{roadmap_id}/{action}", headers=headers, json=payload)
@@ -388,13 +368,6 @@ def _assert_answers(response: httpx2.Response, roadmap_id: uuid.UUID, **fields: 
     body = response.json()
     assert body["id"] == str(roadmap_id)
     assert {name: body[name] for name in fields} == fields
-
-
-def _corrupt_snapshot(worker_database: str, sql: LiteralString, params: tuple[object, ...]) -> None:
-    """Mutates a stored snapshot directly, bypassing `forbid_immutable_history_mutation`."""
-    with harness.admin(worker_database) as connection:
-        connection.execute("SET session_replication_role = replica")
-        connection.execute(sql, params)
 
 
 # S1: publishing pins any valid v2 snapshot of the roadmap, including an earlier one.
@@ -831,7 +804,7 @@ def test_publish_refuses_unreadable_snapshot_with_409_logs_cleanly_and_keeps_pub
         bad_s2 = seeding.snapshot_at(session, roadmap_id, 3)
         session.commit()
 
-    _corrupt_snapshot(worker_database, sql, (bad_s2,))
+    harness.corrupt_snapshot(worker_database, sql, (bad_s2,))
     before_rev = _revision(worker_database, roadmap_id)
     key = uuid.uuid4()
 
@@ -851,24 +824,13 @@ def test_publish_refuses_unreadable_snapshot_with_409_logs_cleanly_and_keeps_pub
     [active] = _publications(worker_database, roadmap_id)
     assert (active.snapshot_id, active.ended_at) == (valid_s1, None)
 
-    logged = lines.read()
-    [event] = [line for line in logged if line.get("message") == "roadmap_snapshot.unreadable"]
-    assert (
-        event["level"],
-        event["tenant_id"],
-        event["roadmap_id"],
-        event["snapshot_id"],
-        event["reason"],
-        event["code"],
-    ) == (
-        "error",
-        str(env.alpha),
-        str(roadmap_id),
-        str(bad_s2),
-        expected_reason,
-        "roadmap.snapshot_unreadable",
+    assert_unreadable_snapshot_logged(
+        lines,
+        tenant_id=env.alpha,
+        roadmap_id=roadmap_id,
+        snapshot_id=bad_s2,
+        reason=expected_reason,
     )
-    assert all(PLANTED not in str(line) for line in logged)
 
     # Public read stays 200 serving the valid S1 publication (no tenant-wide 500).
     pub = public_client.get(PUBLIC_ROADMAPS)
@@ -889,7 +851,7 @@ def test_publish_refuses_foreign_tenant_list_uuid_in_snapshot_with_409(
         bad_snap = seeding.snapshot_at(session, roadmap_id, 2)
         session.commit()
 
-    _corrupt_snapshot(
+    harness.corrupt_snapshot(
         worker_database,
         "UPDATE public.snapshots"
         " SET content = jsonb_set(content, '{items,0,tag_ids}', jsonb_build_array(%s::text))"
@@ -907,10 +869,13 @@ def test_publish_refuses_foreign_tenant_list_uuid_in_snapshot_with_409(
 
     assert (response.status_code, response.json()) == (409, SNAPSHOT_UNREADABLE)
     assert PLANTED not in response.text
-    logged = lines.read()
-    [event] = [line for line in logged if line.get("message") == "roadmap_snapshot.unreadable"]
-    assert event["reason"] == "list_entry"
-    assert all(PLANTED not in str(line) for line in logged)
+    assert_unreadable_snapshot_logged(
+        lines,
+        tenant_id=env.alpha,
+        roadmap_id=roadmap_id,
+        snapshot_id=bad_snap,
+        reason="list_entry",
+    )
     assert _change_sets(worker_database) == []
 
 
@@ -918,7 +883,7 @@ def test_publish_validates_before_convergent_noop(
     post: Post, env: PublishFixture, worker_database: str
 ) -> None:
     """STY-185 D5: even if `active.snapshot_id == snapshot_id`, unreadable snapshot answers 409."""
-    _corrupt_snapshot(
+    harness.corrupt_snapshot(
         worker_database,
         "UPDATE public.snapshots SET schema_version = 1 WHERE id = %s",
         (env.published_s1,),
@@ -1559,11 +1524,7 @@ def test_invalid_note_answers_422_without_echoing_or_logging_note(  # noqa: PLR0
 def test_unknown_body_key_is_refused_without_echoing_the_key(
     post: Post, env: PublishFixture, worker_database: str, action: Action
 ) -> None:
-    base = (
-        {"snapshotId": str(env.draft_s2), "expectedPublishedSnapshotId": None}
-        if action == "publish"
-        else {}
-    )
+    base = _publish_body(env.draft_s2, None) if action == "publish" else {}
     response = post(action, env.draft, body={**base, SUBMITTED: 1})
 
     assert (response.status_code, response.json()["code"]) == (422, "request.invalid")
@@ -1588,11 +1549,7 @@ def test_a_missing_or_malformed_idempotency_key_is_refused(  # noqa: PLR0913, PL
     headers = _as(app, env.admin)
     if key is not None:
         headers["Idempotency-Key"] = key
-    body = (
-        {"snapshotId": str(env.draft_s2), "expectedPublishedSnapshotId": None}
-        if action == "publish"
-        else {}
-    )
+    body = _publish_body(env.draft_s2, None) if action == "publish" else {}
 
     response = client.post(f"{ROADMAPS}/{env.draft}/{action}", headers=headers, json=body)
 
@@ -1626,6 +1583,7 @@ def test_publish_and_unpublish_report_only_the_callers_scratch_across_writes_no_
 ) -> None:
     """STY-183 S5/D7: write, replay and convergent no-op report only the caller's own scratch."""
     roadmap_id = env.named(roadmap)
+    target_snapshot = env.draft_s2 if roadmap == "draft" else env.published_s1
     app = create_app(make_settings(database_url))
     app.state.engine.dispose()
     app.state.engine = engine
@@ -1639,14 +1597,7 @@ def test_publish_and_unpublish_report_only_the_callers_scratch_across_writes_no_
         expected: uuid.UUID | None = None,
     ) -> httpx2.Response:
         headers = _as(app, person_id) | {"Idempotency-Key": str(key or uuid.uuid4())}
-        if call_action == "publish":
-            latest, _ = _latest_snapshot(worker_database, env.alpha, roadmap_id)
-            payload: dict[str, Any] = {
-                "snapshotId": str(latest),
-                "expectedPublishedSnapshotId": None if expected is None else str(expected),
-            }
-        else:
-            payload = {}
+        payload = _publish_body(target_snapshot, expected) if call_action == "publish" else {}
         return client.post(f"{ROADMAPS}/{roadmap_id}/{call_action}", headers=headers, json=payload)
 
     # Admin holds a scratch; Lead does not.

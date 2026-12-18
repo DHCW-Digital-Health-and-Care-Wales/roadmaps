@@ -954,12 +954,11 @@ def test_publish_paths_refuse_unreadable_snapshot_with_409_preserving_scratch(  
     if published:
         api.publish()
     latest_id = uuid.UUID(api.roadmap("lead")["latestSnapshot"]["id"])
-    with harness.admin(worker_database) as connection:
-        connection.execute("SET session_replication_role = replica")
-        connection.execute(
-            "UPDATE public.snapshots SET schema_version = 1 WHERE id = %s",
-            (latest_id,),
-        )
+    harness.corrupt_snapshot(
+        worker_database,
+        "UPDATE public.snapshots SET schema_version = 1 WHERE id = %s",
+        (latest_id,),
+    )
     version = api.put_scratch(
         "lead", {"roadmap": {"title": edit("Older title", "Roadmap roadmap")}}
     )

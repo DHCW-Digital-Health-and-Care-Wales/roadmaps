@@ -13,7 +13,6 @@ STY-185).
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date
-from enum import Enum, auto
 from typing import Annotated, Final, Literal
 from uuid import UUID, uuid7
 
@@ -35,7 +34,6 @@ from roadmaps_api.repositories.publications import PublicationsRepository
 from roadmaps_api.repositories.roadmap_assignments import RoadmapAssignmentRepository
 from roadmaps_api.repositories.roadmap_items import RoadmapItemsRepository
 from roadmaps_api.repositories.roadmap_scratches import RoadmapScratchesRepository
-from roadmaps_api.repositories.roadmap_snapshots import RoadmapSnapshotsRepository
 from roadmaps_api.repositories.roadmaps import (
     LatestSnapshot,
     ReadRoadmap,
@@ -58,7 +56,7 @@ from roadmaps_api.services.lists import (
     family_entry,
     tag_entry,
 )
-from roadmaps_api.services.roadmap_snapshots import resolve_stored_snapshot
+from roadmaps_api.services.roadmap_snapshots import load_resolved_snapshot
 from roadmaps_api.services.unique_violations import (
     IDEMPOTENCY_CONFLICTS,
     ConflictCodes,
@@ -275,11 +273,11 @@ ROADMAP_CONFLICTS: Final[ConflictCodes] = {
 }
 
 
-class _Unchecked(Enum):
-    UNCHECKED = auto()
+@dataclass(frozen=True)
+class PublicationPrecondition:
+    """Active publication snapshot expected before pinning another (`None` = unpublished)."""
 
-
-_UNCHECKED: Final = _Unchecked.UNCHECKED
+    snapshot_id: UUID | None
 
 
 def roadmap_now(
@@ -310,29 +308,15 @@ def roll_back_unchanged(
     )
 
 
-def _load_valid_snapshot(
-    session: Session, *, tenant_id: UUID, roadmap_id: UUID, snapshot_id: UUID
-) -> None:
-    """Loads `snapshot_id` for `(tenant_id, roadmap_id)` and validates it for publication.
-
-    Unknown, foreign-roadmap, foreign-tenant and `'lists'` snapshots answer `404`; non-v2,
-    corrupt-JSONB or missing/foreign list-entry snapshots log `roadmap_snapshot.unreadable`
-    and answer `409 roadmap.snapshot_unreadable` (STY-185 D5).
-    """
-    stored = RoadmapSnapshotsRepository(session, tenant_id).get_snapshot(roadmap_id, snapshot_id)
-    if stored is None:
-        raise ApiError(ErrorCode.NOT_FOUND)
-    resolve_stored_snapshot(session, tenant_id=tenant_id, roadmap_id=roadmap_id, stored=stored)
-
-
-def pin_snapshot(  # noqa: PLR0913 - session, scope, target snapshot, change set and optional precondition
+def pin_snapshot(  # noqa: PLR0913 - session, scope, snapshot, change set, precondition, repo
     session: Session,
     *,
     tenant_id: UUID,
     roadmap_id: UUID,
     snapshot_id: UUID,
     change_set_id: UUID,
-    expected_published_snapshot_id: UUID | _Unchecked | None = _UNCHECKED,
+    precondition: PublicationPrecondition | None = None,
+    publications: PublicationsRepository | None = None,
 ) -> bool:
     """Validates and pins `snapshot_id` in the open `'publish'` change set (STY-185 D5, D8).
 
@@ -340,20 +324,20 @@ def pin_snapshot(  # noqa: PLR0913 - session, scope, target snapshot, change set
     insert active`. Returns `False`, writing nothing, when the active publication already
     pins `snapshot_id`.
     """
-    _load_valid_snapshot(
+    load_resolved_snapshot(
         session, tenant_id=tenant_id, roadmap_id=roadmap_id, snapshot_id=snapshot_id
     )
-    publications = PublicationsRepository(session, tenant_id, roadmap_id)
-    active = publications.active()
+    repo = publications or PublicationsRepository(session, tenant_id, roadmap_id)
+    active = repo.active()
     if active is not None and active.snapshot_id == snapshot_id:
         return False
-    if expected_published_snapshot_id is not _UNCHECKED:
+    if precondition is not None:
         active_snapshot_id = None if active is None else active.snapshot_id
-        if active_snapshot_id != expected_published_snapshot_id:
+        if active_snapshot_id != precondition.snapshot_id:
             raise ApiError(ErrorCode.ROADMAP_PUBLICATION_CONFLICT)
     if active is not None:
-        publications.end(active.id, change_set_id=change_set_id)
-    publications.publish(snapshot_id, change_set_id=change_set_id)
+        repo.end(active.id, change_set_id=change_set_id)
+    repo.publish(snapshot_id, change_set_id=change_set_id)
     return True
 
 
@@ -507,7 +491,7 @@ class RoadmapsService:
                 roadmap_id=roadmap_id,
                 snapshot_id=snapshot_id,
                 change_set_id=opened.change_set_id,
-                expected_published_snapshot_id=expected_published_snapshot_id,
+                precondition=PublicationPrecondition(expected_published_snapshot_id),
             ):
                 return roll_back_unchanged(session, tenant, roadmap_id)
             return self._sign_off_and_commit(session, tenant, roadmap_id, change_sets, opened)

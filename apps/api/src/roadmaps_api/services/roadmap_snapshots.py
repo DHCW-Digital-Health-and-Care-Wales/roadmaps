@@ -200,6 +200,25 @@ def _snapshot_roadmap_content(resolved: ResolvedRoadmapSnapshot) -> SnapshotRoad
     )
 
 
+def load_resolved_snapshot(
+    session: Session, *, tenant_id: UUID, roadmap_id: UUID, snapshot_id: UUID
+) -> tuple[ReadStoredSnapshot, ResolvedRoadmapSnapshot]:
+    """Loads one roadmap snapshot by `(tenant_id, roadmap_id, snapshot_id)` and resolves it.
+
+    Unknown, foreign-roadmap, foreign-tenant and `'lists'` snapshots answer `404`; non-v2,
+    corrupt-JSONB or missing/foreign list-entry snapshots log `roadmap_snapshot.unreadable`
+    and answer `409 roadmap.snapshot_unreadable` (STY-184 D7, STY-185 D5). Shared by
+    snapshot preview and every publish path.
+    """
+    stored = RoadmapSnapshotsRepository(session, tenant_id).get_snapshot(roadmap_id, snapshot_id)
+    if stored is None:
+        raise ApiError(ErrorCode.NOT_FOUND)
+    resolved = resolve_stored_snapshot(
+        session, tenant_id=tenant_id, roadmap_id=roadmap_id, stored=stored
+    )
+    return stored, resolved
+
+
 def _snapshot_roadmap_item(item: ResolvedSnapshotItem) -> SnapshotRoadmapItem:
     return SnapshotRoadmapItem(
         id=item.id,
@@ -272,16 +291,11 @@ class RoadmapSnapshotsService:
         with tenant.open_session() as session:
             begin_one_snapshot(session)
             roadmap = readable_roadmap(session, tenant, roadmap_id)
-            stored = RoadmapSnapshotsRepository(session, tenant.tenant_id).get_snapshot(
-                roadmap_id, snapshot_id
-            )
-            if stored is None:
-                raise ApiError(ErrorCode.NOT_FOUND)
-            resolved = resolve_stored_snapshot(
+            stored, resolved = load_resolved_snapshot(
                 session,
                 tenant_id=tenant.tenant_id,
                 roadmap_id=roadmap.roadmap.id,
-                stored=stored,
+                snapshot_id=snapshot_id,
             )
             latest_id = roadmap.latest_snapshot.id
             published_id = None if roadmap.publication is None else roadmap.publication.snapshot_id

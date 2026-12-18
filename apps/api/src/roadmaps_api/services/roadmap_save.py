@@ -443,6 +443,7 @@ def _publish(
         roadmap_id=call.roadmap_id,
         snapshot_id=latest,
         change_set_id=opened.change_set_id,
+        publications=publications,
     ):
         return False
     change_sets.sign_off(opened.change_set_id)

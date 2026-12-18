@@ -14,7 +14,7 @@ import uuid
 from collections.abc import Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, replace
-from typing import Any, Final, LiteralString
+from typing import Any, Final
 
 import psycopg
 import pytest
@@ -57,7 +57,13 @@ from tests.roadmap_saves import (
     put_scratch,
     seed_save_fixture,
 )
-from tests.support import PLANTED, Lines, before_first, until_a_lock_waits
+from tests.support import (
+    PLANTED,
+    Lines,
+    assert_unreadable_snapshot_logged,
+    before_first,
+    until_a_lock_waits,
+)
 
 # A Product Lead's role without `roadmaps:publish`: no shipped role is one (ADR-019), so
 # only this test's `TenantContext` holds it (STY-148 D4).
@@ -942,44 +948,22 @@ def test_full_convergent_noop_with_note_keeps_no_change_set_and_judges_key_afres
 
 
 # STY-185 D5: publish-time snapshot validation in `roadmap_save._publish`.
-
-
-def _corrupt_snapshot(database: str, sql: LiteralString, snapshot_id: uuid.UUID) -> None:
-    with harness.admin(database) as connection:
-        connection.execute("SET session_replication_role = replica")
-        connection.execute(sql, (snapshot_id,))
+# Full `Unreadable` reason coverage lives in `test_roadmap_snapshots_api.py` and
+# `test_publish_roadmap.py`; here we prove wiring, full rollback and scratch preservation
+# across every save-backed publish mode.
 
 
 @pytest.mark.parametrize(
-    ("mode", "published", "sql", "expected_reason"),
+    ("mode", "published"),
     [
-        (
-            PublishMode.ALWAYS,
-            False,
-            "UPDATE public.snapshots SET schema_version = 1 WHERE id = %s",
-            "schema_version",
-        ),
-        (
-            PublishMode.ALWAYS,
-            True,
-            "UPDATE public.snapshots SET content = content - 'short_name' WHERE id = %s",
-            "content",
-        ),
-        (
-            PublishMode.IF_PUBLISHED,
-            True,
-            (
-                "UPDATE public.snapshots"
-                " SET content = jsonb_set(content, '{family_id}', to_jsonb(uuidv7()::text))"
-                " WHERE id = %s"
-            ),
-            "list_entry",
-        ),
+        (PublishMode.ALWAYS, False),
+        (PublishMode.ALWAYS, True),
+        (PublishMode.IF_PUBLISHED, True),
     ],
     ids=[
-        "always unpublished non-v2",
-        "always already-pinned corrupt JSONB",
-        "if_published missing list entry",
+        "always unpublished",
+        "always already-pinned",
+        "if_published published",
     ],
 )
 def test_converging_publish_refuses_unreadable_snapshot_rolling_back_and_keeping_scratch(  # noqa: PLR0913, PLR0917
@@ -989,8 +973,6 @@ def test_converging_publish_refuses_unreadable_snapshot_rolling_back_and_keeping
     lines: Lines,
     mode: PublishMode,
     published: bool,  # noqa: FBT001 - a parameter
-    sql: LiteralString,
-    expected_reason: str,
 ) -> None:
     """STY-185 D5: `_publish` validates before no-op, rolls back the tx, and keeps scratch."""
     if published:
@@ -998,7 +980,11 @@ def test_converging_publish_refuses_unreadable_snapshot_rolling_back_and_keeping
             worker_database, lambda s: seeding.publish(s, env.alpha, env.roadmap, "published")
         )
     latest = _latest_snapshot(worker_database, env)
-    _corrupt_snapshot(worker_database, sql, latest)
+    harness.corrupt_snapshot(
+        worker_database,
+        "UPDATE public.snapshots SET schema_version = 1 WHERE id = %s",
+        (latest,),
+    )
     lead = as_caller(sessions, env, "lead")
     version = put_scratch(lead, env.roadmap, TITLE_HELD)
     before = _kept(worker_database, env)
@@ -1013,24 +999,13 @@ def test_converging_publish_refuses_unreadable_snapshot_rolling_back_and_keeping
     # Entire transaction rolled back and caller's private scratch is preserved.
     assert _kept(worker_database, env) == before
     assert (lead.person_id, version) in before.scratches
-    logged = lines.read()
-    [event] = [line for line in logged if line.get("message") == "roadmap_snapshot.unreadable"]
-    assert (
-        event["level"],
-        event["tenant_id"],
-        event["roadmap_id"],
-        event["snapshot_id"],
-        event["reason"],
-        event["code"],
-    ) == (
-        "error",
-        str(env.alpha),
-        str(env.roadmap),
-        str(latest),
-        expected_reason,
-        "roadmap.snapshot_unreadable",
+    assert_unreadable_snapshot_logged(
+        lines,
+        tenant_id=env.alpha,
+        roadmap_id=env.roadmap,
+        snapshot_id=latest,
+        reason="schema_version",
     )
-    assert all(PLANTED not in str(line) for line in logged)
 
 
 @pytest.mark.parametrize("mode", [PublishMode.ALWAYS, PublishMode.IF_PUBLISHED])

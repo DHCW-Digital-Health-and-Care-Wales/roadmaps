@@ -657,9 +657,11 @@ export type Permission = 'roadmaps:create' | 'roadmaps:edit' | 'roadmaps:edit-an
 /**
  * PutRoadmapScratchRequest
  *
- * The caller's pending edits to a roadmap, and the draft revision their bases were read at.
+ * The caller's pending edits, the revision their bases were read at and the version guard.
  *
- * A text `value` is trimmed, and bounded and checked once trimmed, so one of white space
+ * `expectedVersion` is required: `null` creates only when no scratch exists, and a UUID
+ * updates only when the stored scratch holds that version (STY-220 S2, STY-183 D4). A
+ * text `value` is trimmed, and bounded and checked once trimmed, so one of white space
  * alone is refused; a `base` or `baseline` is kept as sent, for a save to compare with
  * the stored value exactly. A list left out is empty, and `roadmap` left out edits none
  * of its fields. No list names an item, a new item's id or a placement twice
@@ -671,6 +673,10 @@ export type PutRoadmapScratchRequest = {
      * Baserevision
      */
     baseRevision: number;
+    /**
+     * Expectedversion
+     */
+    expectedVersion: string | null;
     /**
      * Items
      */
@@ -895,6 +901,18 @@ export type RoadmapResponse = {
     statusLabel: LocalisedTextResponse | null;
     title: LocalisedTextResponse;
     vision: LocalisedTextResponse | null;
+};
+
+/**
+ * RoadmapScratchDeletedResponse
+ *
+ * A scratch discarded, or already absent (STY-220 S3, STY-183 D5).
+ */
+export type RoadmapScratchDeletedResponse = {
+    /**
+     * Status
+     */
+    status: 'ok';
 };
 
 /**
@@ -2267,6 +2285,42 @@ export type SaveAndPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSaveAndP
 };
 
 export type SaveAndPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSaveAndPublishPostResponse = SaveAndPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSaveAndPublishPostResponses[keyof SaveAndPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSaveAndPublishPostResponses];
+
+export type DeleteRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchDeleteData = {
+    body?: never;
+    path: {
+        tenantSlug: string;
+        /**
+         * Roadmapid
+         */
+        roadmapId: string;
+    };
+    query?: {
+        /**
+         * Expectedversion
+         */
+        expectedVersion?: string | null;
+    };
+    url: '/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/scratch';
+};
+
+export type DeleteRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchDeleteErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type DeleteRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchDeleteError = DeleteRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchDeleteErrors[keyof DeleteRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchDeleteErrors];
+
+export type DeleteRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    200: RoadmapScratchDeletedResponse;
+};
+
+export type DeleteRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchDeleteResponse = DeleteRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchDeleteResponses[keyof DeleteRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchDeleteResponses];
 
 export type PutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutData = {
     body: PutRoadmapScratchRequest;

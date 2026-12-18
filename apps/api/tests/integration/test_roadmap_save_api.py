@@ -36,7 +36,7 @@ from tests.roadmap_saves import (
 from tests.support import RESPONSE_HEADERS, SAME_ORIGIN_HEADERS, make_principal, make_settings
 
 SCRATCH_VERSION_CONFLICT: Final = {
-    "detail": "The pending edits are not at the version saved.",
+    "detail": "The pending edits are not at the expected version.",
     "code": "scratch.version_conflict",
     "params": {},
 }
@@ -70,12 +70,22 @@ class Api:
         self.app.dependency_overrides[get_current_principal] = lambda: principal
         return {**SAME_ORIGIN_HEADERS, PERSON_ASSERTION_HEADER: str(person_id)}
 
-    def put_scratch(self, person: str, edits: dict[str, Any]) -> uuid.UUID:
+    def put_scratch(
+        self,
+        person: str,
+        edits: dict[str, Any],
+        *,
+        expected_version: uuid.UUID | None = None,
+    ) -> uuid.UUID:
         """Writes the person's scratch of the roadmap; its version."""
         response = self.client.put(
             f"/api/v1/tenants/alpha/roadmaps/{self.env.roadmap}/scratch",
             headers=self.sign_in_as(person),
-            json={"baseRevision": 1, **edits},
+            json={
+                "baseRevision": 1,
+                "expectedVersion": None if expected_version is None else str(expected_version),
+                **edits,
+            },
         )
         assert response.status_code == 200, response.text
         return uuid.UUID(response.json()["version"])

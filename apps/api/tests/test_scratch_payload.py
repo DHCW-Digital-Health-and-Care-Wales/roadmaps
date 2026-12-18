@@ -63,6 +63,7 @@ def _full() -> dict[str, Any]:
     """A request using every field the model holds."""
     return {
         "baseRevision": 3,
+        "expectedVersion": ITEM,
         "roadmap": {
             "title": {"base": " Roadmap ", "value": "  Renamed  "},
             "statusLabel": {"base": None, "value": "Beta"},
@@ -136,9 +137,12 @@ BASELINE: Final = ("removals", 0, "baseline")
 
 
 def test_a_scratch_is_stored_normalised_with_every_key_written_out() -> None:
-    stored = _parse(_full()).stored_payload()
+    parsed = _parse(_full())
+    stored = parsed.stored_payload()
 
+    assert parsed.expected_version == uuid.UUID(ITEM)
     assert set(stored) == {"roadmap", "items", "newItems", "orders", "removals"}
+    assert "expectedVersion" not in stored
     # A value trimmed as the editor trims it; a base and a baseline kept as sent.
     assert stored["roadmap"]["title"] == {"base": " Roadmap ", "value": "Renamed"}
     assert stored["roadmap"]["lastUpdated"]["overwrite"] is True
@@ -199,11 +203,14 @@ def test_a_details_value_is_canonicalised_line_by_line_as_the_editor_keeps_it(
     assert stored["newItems"][0]["details"] == canonical
 
 
-def test_an_empty_scratch_needs_only_its_base_revision() -> None:
-    stored = _parse({"baseRevision": 1}).stored_payload()
+def test_an_empty_scratch_needs_only_its_base_revision_and_expected_version() -> None:
+    parsed = _parse({"baseRevision": 1, "expectedVersion": None})
+    stored = parsed.stored_payload()
 
+    assert parsed.expected_version is None
     assert stored["items"] == stored["newItems"] == stored["orders"] == stored["removals"] == []
     assert set(stored["roadmap"].values()) == {None}
+    assert "expectedVersion" not in stored
 
 
 REFUSALS: Final[list[tuple[str, tuple[str | int, ...], Any, tuple[str | int, ...], str]]] = [
@@ -333,7 +340,16 @@ REFUSALS: Final[list[tuple[str, tuple[str | int, ...], Any, tuple[str | int, ...
     ("unknown field", (*FIELDS, "position"), 1, (), "extra_forbidden"),
     ("unknown baseline key", (*BASELINE, "position"), 1, (), "extra_forbidden"),
     ("snake case", ("new_items",), [], ("new_items",), "extra_forbidden"),
+    (
+        "snake case expected version",
+        ("expected_version",),
+        None,
+        ("expected_version",),
+        "extra_forbidden",
+    ),
     ("missing base revision", ("baseRevision",), _REMOVE, (), "missing"),
+    ("missing expected version", ("expectedVersion",), _REMOVE, (), "missing"),
+    ("bad expected version", ("expectedVersion",), "not-a-uuid", (), "uuid_parsing"),
 ]
 
 
@@ -379,6 +395,7 @@ def test_every_list_admits_its_cap() -> None:
 
     body: dict[str, Any] = {
         "baseRevision": 1,
+        "expectedVersion": None,
         "items": [{"itemId": item, "fields": {}} for item in ids(SCRATCH_MAX_ITEMS)],
         "newItems": [
             {"id": item, "title": "x", "placement": "now"} for item in ids(SCRATCH_MAX_ITEMS)
@@ -414,6 +431,7 @@ def _every_entry_invalid(entries: int, links: int) -> dict[str, Any]:
     fields = {"tagIds": {"base": bad, "value": bad}, "organisationIds": {"base": bad, "value": bad}}
     return {
         "baseRevision": 1,
+        "expectedVersion": None,
         "items": [{"itemId": "x", "fields": fields}] * entries,
         "newItems": [
             {"id": "x", "title": "x", "placement": "x", "tagIds": bad, "organisationIds": bad}

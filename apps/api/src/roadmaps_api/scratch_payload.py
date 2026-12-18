@@ -1,10 +1,13 @@
-"""A roadmap scratch's payload on the wire and as stored (ADR-015 _EPC-026 amendments_, STY-153).
+"""A roadmap scratch's wire and stored payload (ADR-015 _EPC-026 amendments_, STY-153, STY-220).
 
-`PUT …/roadmaps/{roadmapId}/scratch` takes a `PutRoadmapScratchRequest`: `baseRevision` and
-the caller's pending edits, each edited field carrying the `base` it was edited from (D2),
-each reordered placement its `base` order and each removal its item's full bilingual
-`baseline` (D3). The scratch stores `RoadmapScratchPayload.stored_payload()`, the edits
-normalised (values trimmed, every defaulted key written out), never the request's JSON.
+`PUT …/roadmaps/{roadmapId}/scratch` takes a `PutRoadmapScratchRequest`: `baseRevision`,
+`expectedVersion` (`null` to create only when absent, a UUID to update only when matched;
+STY-220 S2, STY-183 D4) and the caller's pending edits, each edited field carrying the
+`base` it was edited from (D2), each reordered placement its `base` order and each removal
+its item's full bilingual `baseline` (D3). The scratch stores
+`RoadmapScratchPayload.stored_payload()`, the edits normalised (values trimmed, every
+defaulted key written out, without `baseRevision` or `expectedVersion`), never the
+request's JSON.
 
 Every string and collection is bounded natively (ADR-020 _DEF-043 amendments_), by the
 `char_length` bounds of the columns its value is written to (`models.py`), so a save
@@ -544,9 +547,11 @@ class RoadmapScratchPayload(ApiRequestModel):
 
 
 class PutRoadmapScratchRequest(RoadmapScratchPayload):
-    """The caller's pending edits to a roadmap, and the draft revision their bases were read at.
+    """The caller's pending edits, the revision their bases were read at and the version guard.
 
-    A text `value` is trimmed, and bounded and checked once trimmed, so one of white space
+    `expectedVersion` is required: `null` creates only when no scratch exists, and a UUID
+    updates only when the stored scratch holds that version (STY-220 S2, STY-183 D4). A
+    text `value` is trimmed, and bounded and checked once trimmed, so one of white space
     alone is refused; a `base` or `baseline` is kept as sent, for a save to compare with
     the stored value exactly. A list left out is empty, and `roadmap` left out edits none
     of its fields. No list names an item, a new item's id or a placement twice
@@ -555,3 +560,4 @@ class PutRoadmapScratchRequest(RoadmapScratchPayload):
     """
 
     base_revision: Annotated[int, Field(ge=1, le=_MAX_REVISION)]
+    expected_version: UUID | None

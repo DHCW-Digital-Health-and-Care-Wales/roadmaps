@@ -1,12 +1,14 @@
-"""STY-143 S1: `roadmap_scratches`, a private scratch per person per roadmap.
+"""STY-143 S1, STY-220 S2/S3/S6: `roadmap_scratches`, a private scratch per person per roadmap.
 
 Proves against real PostgreSQL 18, as `roadmaps_app` unless a case reads what it checks
 as the superuser, that only the app and the scratch definer (STY-166) are granted the
-table, which has no trigger, that the repository's upsert rotates a fresh `uuidv7()`
-`version`, clears `warned_at` and opens no change set, and that owner-only forced
-row-level security hides a scratch from every other person, a Tenant Admin included,
-and from a transaction whose tenant or person is unset or empty (ADR-015 _Editing_,
-_STY-143 to STY-150 amendments_).
+table, which has no trigger, that the repository's conditional `create` and `update`
+enforce `expected_version`, rotate a fresh `uuidv7()` `version`, clear `warned_at` and
+open no change set, that `exists` and `delete` (unconditional or version-guarded) respect
+the owner's row alone, and that owner-only forced row-level security hides a scratch from
+every other person, a Tenant Admin included, and from a transaction whose tenant or
+person is unset or empty (ADR-015 _Editing_, _STY-143 to STY-150 amendments_, _STY-220
+amendments_).
 """
 
 import uuid
@@ -79,21 +81,40 @@ def _session(
     return sessions(info=session_info(tenant_id=tenant_id, person_id=person_id))
 
 
-def _upsert(
+def _create(
     session: Session,
     env: ScratchesFixture,
     *,
     base_revision: int = 1,
     payload: dict[str, Any] = PAYLOAD,
-) -> ScratchVersion:
-    """The lead's scratch written in the session, whoever the session's person is."""
+) -> ScratchVersion | None:
+    """Attempts to create the lead's scratch in the session, whoever the session's person is."""
     repository = RoadmapScratchesRepository(session, env.tenant_a, env.lead)
-    return repository.upsert(
+    return repository.create(
         env.roadmap, schema_version=1, base_revision=base_revision, payload=payload
     )
 
 
-def _lead_upserts(
+def _update(
+    session: Session,
+    env: ScratchesFixture,
+    *,
+    expected_version: uuid.UUID,
+    base_revision: int = 1,
+    payload: dict[str, Any] = PAYLOAD,
+) -> ScratchVersion | None:
+    """Attempts to update the lead's scratch at `expected_version` in the session."""
+    repository = RoadmapScratchesRepository(session, env.tenant_a, env.lead)
+    return repository.update(
+        env.roadmap,
+        expected_version=expected_version,
+        schema_version=1,
+        base_revision=base_revision,
+        payload=payload,
+    )
+
+
+def _lead_creates(
     sessions: sessionmaker[Session],
     env: ScratchesFixture,
     *,
@@ -101,7 +122,8 @@ def _lead_upserts(
     payload: dict[str, Any] = PAYLOAD,
 ) -> ScratchVersion:
     with _session(sessions, env.tenant_a, env.lead) as session:
-        written = _upsert(session, env, base_revision=base_revision, payload=payload)
+        written = _create(session, env, base_revision=base_revision, payload=payload)
+        assert written is not None
         session.commit()
     return written
 
@@ -161,7 +183,7 @@ def test_only_the_app_and_the_scratch_definer_are_policed_and_no_trigger_guards_
     assert triggers == []
 
 
-def test_an_upsert_rotates_the_version_clears_the_warning_and_opens_no_change_set(
+def test_guarded_writes_rotate_the_version_clear_the_warning_and_open_no_change_set(
     sessions: sessionmaker[Session],
     scratches_env: ScratchesFixture,
     worker_database: str,
@@ -170,18 +192,57 @@ def test_an_upsert_rotates_the_version_clears_the_warning_and_opens_no_change_se
     change_sets = harness.count_rows(worker_database, ChangeSet)
     summaries = harness.count_rows(worker_database, ChangeSummary)
 
-    inserted = _lead_upserts(sessions, env)
+    # Updating when no scratch exists does not create one.
+    with _session(sessions, env.tenant_a, env.lead) as session:
+        assert _update(session, env, expected_version=uuid.uuid7()) is None
+        assert not RoadmapScratchesRepository(session, env.tenant_a, env.lead).exists(env.roadmap)
+
+    inserted = _lead_creates(sessions, env)
     first = _stored(worker_database, env)
+    # Creating again when one exists does not overwrite it; updating with a stale version either.
+    with _session(sessions, env.tenant_a, env.lead) as session:
+        assert _create(session, env, base_revision=9, payload={"roadmap": {}}) is None
+        assert (
+            _update(
+                session,
+                env,
+                expected_version=uuid.uuid7(),
+                base_revision=9,
+                payload={"roadmap": {}},
+            )
+            is None
+        )
+        assert RoadmapScratchesRepository(session, env.tenant_a, env.lead).exists(env.roadmap)
+        session.commit()
+
     # The superuser stands in for the expiry job's warning, which no story writes yet.
     with harness.admin_session(worker_database) as session:
         session.execute(update(RoadmapScratch).values(warned_at=WARNED_AT))
         session.commit()
-    updated = _lead_upserts(sessions, env, base_revision=2, payload={"roadmap": {}})
+    with _session(sessions, env.tenant_a, env.lead) as session:
+        updated = _update(
+            session,
+            env,
+            expected_version=inserted.version,
+            base_revision=2,
+            payload={"roadmap": {}},
+        )
+        assert updated is not None
+        session.commit()
     second = _stored(worker_database, env)
     with _session(sessions, env.tenant_a, env.lead) as session:
-        deleted = session.connection().execute(delete(RoadmapScratch)).rowcount
+        repo = RoadmapScratchesRepository(session, env.tenant_a, env.lead)
+        assert not repo.delete(env.roadmap, version=inserted.version)
+        assert repo.delete(env.roadmap, version=updated.version)
+        assert not repo.exists(env.roadmap)
+        assert not repo.delete(env.roadmap)
         session.commit()
-    reinserted = _lead_upserts(sessions, env)
+    reinserted = _lead_creates(sessions, env)
+    with _session(sessions, env.tenant_a, env.lead) as session:
+        repo = RoadmapScratchesRepository(session, env.tenant_a, env.lead)
+        assert repo.delete(env.roadmap)
+        assert not repo.exists(env.roadmap)
+        session.commit()
 
     assert first is not None
     assert second is not None
@@ -190,7 +251,6 @@ def test_an_upsert_rotates_the_version_clears_the_warning_and_opens_no_change_se
     assert (second.base_revision, second.payload, second.warned_at) == (2, {"roadmap": {}}, None)
     assert second.created_at == first.created_at
     assert second.updated_at > first.updated_at
-    assert deleted == 1
     versions = [inserted.version, updated.version, reinserted.version]
     assert len(set(versions)) == 3
     assert all(version.version == 7 for version in versions)
@@ -208,12 +268,12 @@ def test_a_payload_is_bounded_at_two_mebibytes_as_jsonb_text_spells_it(
     at_ceiling = {"a": "x" * (ROADMAP_SCRATCH_PAYLOAD_MAX_BYTES - JSON_TEXT_OVERHEAD)}
     over = {"a": "x" * (ROADMAP_SCRATCH_PAYLOAD_MAX_BYTES - JSON_TEXT_OVERHEAD + 1)}
 
-    _lead_upserts(sessions, env, payload=at_ceiling)
+    written = _lead_creates(sessions, env, payload=at_ceiling)
     with (
         _session(sessions, env.tenant_a, env.lead) as session,
         pytest.raises(IntegrityError) as refused,
     ):
-        _upsert(session, env, payload=over)
+        _update(session, env, expected_version=written.version, payload=over)
 
     with harness.admin_session(worker_database) as session:
         stored_bytes = session.scalar(select(func.octet_length(cast(RoadmapScratch.payload, Text))))
@@ -229,24 +289,45 @@ def test_no_other_person_not_even_a_tenant_admin_reads_changes_or_deletes_a_scra
     worker_database: str,
 ) -> None:
     env = scratches_env
-    written = _lead_upserts(sessions, env)
+    written = _lead_creates(sessions, env)
 
     with _session(sessions, env.tenant_a, env.admin) as session:
+        repo = RoadmapScratchesRepository(session, env.tenant_a, env.lead)
         read = session.scalars(select(RoadmapScratch)).all()
         changed = session.connection().execute(update(RoadmapScratch).values(payload={})).rowcount
         removed = session.connection().execute(delete(RoadmapScratch)).rowcount
+        repo_updated = repo.update(
+            env.roadmap,
+            expected_version=written.version,
+            schema_version=1,
+            base_revision=1,
+            payload={},
+        )
+        repo_exists = repo.exists(env.roadmap)
+        repo_deleted = repo.delete(env.roadmap)
+        repo_deleted_version = repo.delete(env.roadmap, version=written.version)
         session.commit()
-    # The admin overwriting the lead's scratch through the lead's key.
+    # The admin creating a scratch through the lead's key is refused by `WITH CHECK`.
     with (
         _session(sessions, env.tenant_a, env.admin) as session,
         pytest.raises(ProgrammingError) as overwritten,
     ):
-        _upsert(session, env, payload={})
+        _create(session, env, payload={})
     # The lead, as a member of another tenant, does not reach tenant A's scratch.
     with _session(sessions, env.tenant_b, env.lead) as session:
         elsewhere = session.scalars(select(RoadmapScratch)).all()
+        elsewhere_exists = RoadmapScratchesRepository(session, env.tenant_a, env.lead).exists(
+            env.roadmap
+        )
 
     assert (read, changed, removed, elsewhere) == ([], 0, 0, [])
+    assert (repo_updated, repo_exists, repo_deleted, repo_deleted_version, elsewhere_exists) == (
+        None,
+        False,
+        False,
+        False,
+        False,
+    )
     assert harness.sqlstate(overwritten.value) == "42501"
     stored = _stored(worker_database, env)
     assert stored is not None
@@ -281,12 +362,12 @@ def test_an_unset_or_empty_tenant_or_person_reads_and_writes_no_scratch(
     """Fails closed on `USING` and `WITH CHECK`, after a committed owner's transaction.
 
     The pool holds one connection, so each transaction here meets the one the lead's
-    upsert used (`tests/integration/AGENTS.md`).
+    create used (`tests/integration/AGENTS.md`).
     """
     env = scratches_env
     tenant_id = env.tenant_a if settings.gives_tenant else None
     person_id = env.lead if settings.gives_person else None
-    written = _lead_upserts(sessions, env)
+    written = _lead_creates(sessions, env)
 
     def _begin(session: Session) -> None:
         if settings.emptied is not None:
@@ -296,16 +377,27 @@ def test_an_unset_or_empty_tenant_or_person_reads_and_writes_no_scratch(
 
     with _session(sessions, tenant_id, person_id) as session:
         _begin(session)
+        repo = RoadmapScratchesRepository(session, env.tenant_a, env.lead)
         read = session.scalars(select(RoadmapScratch)).all()
         changed = session.connection().execute(update(RoadmapScratch).values(payload={})).rowcount
         removed = session.connection().execute(delete(RoadmapScratch)).rowcount
+        repo_updated = repo.update(
+            env.roadmap,
+            expected_version=written.version,
+            schema_version=1,
+            base_revision=1,
+            payload={},
+        )
+        repo_exists = repo.exists(env.roadmap)
+        repo_deleted = repo.delete(env.roadmap)
         session.commit()
     with _session(sessions, tenant_id, person_id) as session:
         _begin(session)
         with pytest.raises(ProgrammingError) as inserted:
-            _upsert(session, env, payload={})
+            _create(session, env, payload={})
 
     assert (read, changed, removed) == ([], 0, 0)
+    assert (repo_updated, repo_exists, repo_deleted) == (None, False, False)
     assert harness.sqlstate(inserted.value) == "42501"
     stored = _stored(worker_database, env)
     assert stored is not None

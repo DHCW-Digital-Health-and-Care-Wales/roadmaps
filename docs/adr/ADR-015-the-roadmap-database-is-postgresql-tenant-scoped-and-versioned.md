@@ -1,11 +1,11 @@
 # ADR-015: The roadmap database is PostgreSQL 18, scoped by tenant and keeping every version
 
 - Status: Accepted (owner, 2026-11-20, three reviews and grilling rounds 1–7)
-- Date: 2026-11-20 (last amended 2026-12-10, STY-166)
+- Date: 2026-11-20 (last amended 2026-12-18, STY-220)
 
 ## Binding rules
 
-_Synced through: STY-166 amendments; sections below are authoritative on conflict._
+_Synced through: STY-220 amendments; sections below are authoritative on conflict._
 
 - **Engine**: PostgreSQL 18 (`europe-west2`, UK backups/PITR), `uuidv7()` keys;
   personal data once in `people` (pseudonymisable); tests use real PostgreSQL as
@@ -35,8 +35,10 @@ _Synced through: STY-166 amendments; sections below are authoritative on conflic
   order `tenant_scopes('access')`, `roadmap`, `memberships`, `roadmap_assignments`,
   lists, `roadmap_scratches` (bounded by timeouts, rate ceiling, `disable-person`).
 - **Scratch**: Owner-only JSONB scratch per person/roadmap (no change set); `'save'`
-  reads it (`'create'` precedes it). Parity `PUT /scratch` rotates `uuidv7()` `version`
-  (no `expectedVersion`); saves check `scratchVersion` and three-way merge carried
+  reads it (`'create'` precedes it). `PUT /scratch` requires `expectedVersion` (`null`
+  create-only, UUID update-only; mismatch `409`) and rotates `uuidv7()` `version`;
+  `DELETE /scratch` (optional `?expectedVersion`) discards the caller's scratch under
+  `FOR SHARE` edit-right holds; saves check `scratchVersion` and three-way merge carried
   bases. `roadmaps_scratch_definer` deletes uneditable scratches
   (revocation/demotion/unassignment; later retirement/expiry) in open `'access'` change
   sets under tenant `SELECT`/`DELETE` RLS (no `payload`).
@@ -875,6 +877,33 @@ rest stands.
   (`STY-120`), and platform `disable-person` (`STY-104`, which revokes sessions without
   touching `memberships`). Any future custom-role permission editor must lock `roles` or
   sweep affected members' scratches.
+
+### STY-220 amendments
+
+From the owner's `STY-183` grilling and `STY-220` split (2026-12-13 and 2026-12-16,
+`STY-220` D1–D2, `STY-183` D4–D5). Where these bullets refine _Editing_, _STY-143 to
+STY-150 amendments_ and _STY-166 amendments_ above, they hold; the rest stands.
+
+- **`PUT …/scratch` requires `expectedVersion` (`UUID | null`)** (_Editing_, _STY-143 to
+  STY-150 amendments_; `STY-183` D4): ends parity's unconditional upsert on
+  `PUT …/scratch`. `expectedVersion: null` creates only when absent (`INSERT … ON CONFLICT
+DO NOTHING`), and a UUID updates only when matched (`UPDATE … WHERE version =
+:expected_version`); an omitted field answers `422`, and either mismatch answers
+  `409 scratch.version_conflict` (`params: {}`, version-generic detail) without
+  overwriting. Every accepted write still rotates `version` to a fresh `uuidv7()` and
+  clears `warned_at`. Until `STY-186` activates live server-scratch sync, the parity
+  editor Save path stays green with a temporary unconditional `DELETE …/scratch` then
+  `PUT …/scratch` (`expectedVersion: null`) shim inside its `409` retry block.
+- **`DELETE …/scratch` joins the `FOR SHARE` write-path list** (_Editing_, _STY-166
+  amendments_; `STY-183` D5): `DELETE /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/scratch`
+  takes no `Idempotency-Key`, returns `200 { "status": "ok" }`, opens no change set, and
+  holds the caller's edit right (`memberships` and, for `roadmaps:edit` without
+  `roadmaps:edit-any`, `roadmap_assignments`) `FOR SHARE` via `hold_edit_right` before
+  touching `roadmap_scratches` under owner-only RLS (in ADR-015's lock order). Optional
+  `?expectedVersion=<uuid>` (strict `ApiRequestModel` `Query()`) deletes on match (`200`),
+  converges `200` when absent, and refuses a mismatch with `409 scratch.version_conflict`
+  without deleting; omitting it deletes unconditionally and converges `200` (escape hatch
+  for unreadable scratches).
 
 ## Consequences
 

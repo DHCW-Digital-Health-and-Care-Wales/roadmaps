@@ -120,7 +120,7 @@ _ERRORS: Final[dict[ErrorCode, tuple[HTTPStatus, str]]] = {
     ),
     ErrorCode.SCRATCH_VERSION_CONFLICT: (
         HTTPStatus.CONFLICT,
-        "The pending edits are not at the version saved.",
+        "The pending edits are not at the expected version.",
     ),
     ErrorCode.FAMILY_NAME_TAKEN: (
         HTTPStatus.CONFLICT,

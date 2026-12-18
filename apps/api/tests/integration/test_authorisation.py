@@ -76,6 +76,10 @@ SCRATCH_A_VERSION: Final = uuid.UUID("01950000-0000-7000-8000-0000000000a5")
 # second finds it published at its latest snapshot already: each answers 200.
 ROADMAP_A_PUBLISHING_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000a2")
 SCRATCH_A_PUBLISHING_VERSION: Final = uuid.UUID("01950000-0000-7000-8000-0000000000a6")
+# Tenant A's third assigned roadmap, with no seeded scratch, so `DELETE …/scratch` and
+# `PUT …/scratch` (`expectedVersion: null`) both succeed `200` in either order without
+# interfering with `POST …/save`'s seeded scratches on `ROADMAP_A_ID` (STY-220 S6).
+ROADMAP_A_SCRATCH_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000a7")
 # PUT names the existing assignment. DELETE names the same lead on an unassigned
 # roadmap, so neither call takes away the access the matrix needs for other routes.
 LEAD_A_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000a3")
@@ -273,10 +277,12 @@ def authz_data(
         seeding.roadmap(
             session, tenant_a_id, "roadmap-a-publishing", roadmap_id=ROADMAP_A_PUBLISHING_ID
         )
+        seeding.roadmap(session, tenant_a_id, "roadmap-a-scratch", roadmap_id=ROADMAP_A_SCRATCH_ID)
         seeding.roadmap(session, tenant_a_id, "unassigned", roadmap_id=UNASSIGNED_A_ID)
-        # So the Product Lead, whose role publishes, may publish these (STY-141, STY-148).
+        # So the Product Lead, whose role publishes, may publish and edit these
+        # (STY-141, STY-148, STY-220).
         with seeding.access_change_set(session, tenant_a_id, "assignments-a"):
-            for roadmap_id in (ROADMAP_A_ID, ROADMAP_A_PUBLISHING_ID):
+            for roadmap_id in (ROADMAP_A_ID, ROADMAP_A_PUBLISHING_ID, ROADMAP_A_SCRATCH_ID):
                 seeding.roadmap_assignment(session, tenant_a_id, roadmap_id, lead_a)
         session.add_all(
             _empty_scratch(tenant_a_id, roadmap_id, person_id, version)
@@ -667,8 +673,13 @@ CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
     ),
     ("PUT", "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/scratch"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_MEMBER),
-        lambda slug: f"/api/v1/tenants/{slug}/roadmaps/{ROADMAP_A_ID}/scratch",
-        json_body={"baseRevision": 1},
+        lambda slug: f"/api/v1/tenants/{slug}/roadmaps/{ROADMAP_A_SCRATCH_ID}/scratch",
+        json_body={"baseRevision": 1, "expectedVersion": None},
+        member_allowed=_may_edit,
+    ),
+    ("DELETE", "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/scratch"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_MEMBER),
+        lambda slug: f"/api/v1/tenants/{slug}/roadmaps/{ROADMAP_A_SCRATCH_ID}/scratch",
         member_allowed=_may_edit,
     ),
 }

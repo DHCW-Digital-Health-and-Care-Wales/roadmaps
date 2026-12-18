@@ -166,6 +166,7 @@ const CHANGES: RoadmapChanges = markedUpdated(
 function scratchOf(wheelchairUsers: string): PutRoadmapScratchRequest {
   return {
     baseRevision: 7,
+    expectedVersion: null,
     roadmap: {
       title: { base: "NHS Wales App", value: "NHS App" },
       statusLabel: { base: "Live", value: null },
@@ -261,6 +262,8 @@ const matchOrAdd: Answer = ({ body }) => {
       )
 }
 
+const discarded: Answer = () => HttpResponse.json({ status: "ok" })
+
 const written: Answer = () =>
   HttpResponse.json({
     version: crypto.randomUUID(),
@@ -271,14 +274,20 @@ const saved: Answer = () => HttpResponse.json(response)
 
 /**
  * Serves the tenant's roadmaps and the roadmap's items at revision 7, and answers each
- * tag, scratch and save write as given, either save alike, recording every write in the
- * order sent.
+ * tag, scratch discard/write and save write as given, either save alike, recording every
+ * write in the order sent.
  */
 function serve({
   tags = matchOrAdd,
+  discard = discarded,
   scratch = written,
   save = saved,
-}: { tags?: Answer; scratch?: Answer; save?: Answer } = {}) {
+}: {
+  tags?: Answer
+  discard?: Answer
+  scratch?: Answer
+  save?: Answer
+} = {}) {
   const writes: Sent[] = []
   const reads: string[] = []
   const record =
@@ -288,10 +297,12 @@ function serve({
         method: request.method,
         path: new URL(request.url).pathname,
         headers: request.headers,
-        body: await request.json(),
+        body: request.method === "DELETE" ? undefined : await request.json(),
       }
       writes.push(sent)
-      const call = writes.filter(({ path }) => path === sent.path).length
+      const call = writes.filter(
+        ({ method, path }) => method === sent.method && path === sent.path,
+      ).length
       return answer(sent, call)
     }
   server.use(
@@ -307,12 +318,21 @@ function serve({
       })
     }),
     http.post("/api/v1/tenants/dhcw/tags", record(tags)),
+    http.delete(`${ROADMAP_PATH}/scratch`, record(discard)),
     http.put(`${ROADMAP_PATH}/scratch`, record(scratch)),
     http.post(`${ROADMAP_PATH}/save`, record(save)),
     http.post(`${ROADMAP_PATH}/save-and-publish`, record(save)),
   )
-  const sentTo = (path: "tags" | "scratch" | SaveRoute) =>
-    writes.filter((each) => each.path.endsWith(`/${path}`))
+  const sentTo = (target: "tags" | "discard" | "scratch" | SaveRoute) =>
+    target === "discard"
+      ? writes.filter(
+          (each) => each.method === "DELETE" && each.path.endsWith("/scratch"),
+        )
+      : target === "scratch"
+        ? writes.filter(
+            (each) => each.method === "PUT" && each.path.endsWith("/scratch"),
+          )
+        : writes.filter((each) => each.path.endsWith(`/${target}`))
   return { writes, reads, sentTo }
 }
 
@@ -405,6 +425,7 @@ describe("ApiRoadmapRepository.publishRoadmapChanges (STY-149 S2)", () => {
     expect(writes.map(({ method, path }) => `${method} ${path}`)).toEqual([
       "POST /api/v1/tenants/dhcw/tags",
       "POST /api/v1/tenants/dhcw/tags",
+      `DELETE ${ROADMAP_PATH}/scratch`,
       `PUT ${ROADMAP_PATH}/scratch`,
       `POST ${ROADMAP_PATH}/${save.route}`,
     ])
@@ -424,6 +445,9 @@ describe("ApiRoadmapRepository.publishRoadmapChanges (STY-149 S2)", () => {
     expect(keyOf(wheelchairUsers ?? expect.fail())).not.toBe(
       keyOf(carers ?? expect.fail()),
     )
+    const [discardSent] = sentTo("discard")
+    expect(discardSent?.headers.get("Idempotency-Key")).toBeNull()
+    expect(discardSent?.headers.get("Content-Type")).toBeNull()
     const [scratch] = sentTo("scratch")
     expect(scratch?.body).toEqual(scratchOf(added))
     expect(scratch?.headers.get("Idempotency-Key")).toBeNull()
@@ -506,6 +530,7 @@ describe("ApiRoadmapRepository.publishRoadmapChanges (STY-149 S2)", () => {
     expect(sentTo("tags")).toEqual([])
     expect(sentTo("scratch")[0]?.body).toEqual({
       baseRevision: 7,
+      expectedVersion: null,
       roadmap: {
         lastUpdated: { base: null, value: "2026-12-07", overwrite: true },
       },
@@ -527,6 +552,7 @@ describe("ApiRoadmapRepository.publishRoadmapChanges (STY-149 S2)", () => {
   })
 
   it.each([
+    ["its discard", { discard: () => refusal(404, "request.not_found") }],
     ["its scratch", { scratch: () => refusal(404, "request.not_found") }],
     ["its save", { save: () => refusal(404, "request.not_found") }],
   ])(
@@ -572,6 +598,19 @@ describe("ApiRoadmapRepository.publishRoadmapChanges (STY-149 S2)", () => {
     ).resolves.toEqual(save.done)
   })
 
+  it("rejects the discard's refusal of the caller's right as forbidden, writing no scratch", async () => {
+    const { sentTo } = serve({
+      discard: () => refusal(403, "authz.forbidden"),
+    })
+
+    const error = await rejectionOf(send(save))
+
+    expect(error).toMatchObject({ kind: "forbidden", retryable: false })
+    expect(sentTo("discard")).toHaveLength(1)
+    expect(sentTo("scratch")).toEqual([])
+    expect(sentTo(save.route)).toEqual([])
+  })
+
   it("rejects the save's refusal of the caller's right as forbidden, which keeps the changes (D4)", async () => {
     serve({ save: () => refusal(403, "authz.forbidden") })
 
@@ -613,6 +652,17 @@ describe("ApiRoadmapRepository.publishRoadmapChanges, a tag typed new (STY-149 S
     expect(error).toMatchObject({ kind: "network" })
     expect(sentTo("tags")).toHaveLength(1)
     expect(sentTo("scratch")).toEqual([])
+  })
+
+  it("rejects a discard whose answer is lost as a network failure, writing no scratch", async () => {
+    const { sentTo } = serve({ discard: () => HttpResponse.error() })
+
+    const error = await rejectionOf(send(save))
+
+    expect(error).toMatchObject({ kind: "network" })
+    expect(sentTo("discard")).toHaveLength(1)
+    expect(sentTo("scratch")).toEqual([])
+    expect(sentTo(save.route)).toEqual([])
   })
 
   it("rejects a scratch whose answer is lost as a network failure, saving nothing", async () => {
@@ -936,12 +986,42 @@ describe("ApiRoadmapRepository.publishRoadmapChanges, a scratch replaced as it i
 
     await expect(send(save)).resolves.toEqual(save.done)
 
+    expect(sentTo("discard")).toHaveLength(2)
     expect(sentTo("scratch")).toHaveLength(2)
     const [first, second] = sentTo(save.route)
     expect(keyOf(second ?? expect.fail())).toMatch(UUID)
     expect(keyOf(second ?? expect.fail())).not.toBe(
       keyOf(first ?? expect.fail()),
     )
+  })
+
+  it("retries discard, scratch write and save once when PUT meets scratch.version_conflict (STY-220 D1)", async () => {
+    const { sentTo } = serve({
+      scratch: (sent, call) =>
+        call === 1
+          ? refusal(409, "scratch.version_conflict")
+          : written(sent, call),
+    })
+
+    await expect(send(save)).resolves.toEqual(save.done)
+
+    expect(sentTo("discard")).toHaveLength(2)
+    expect(sentTo("scratch")).toHaveLength(2)
+    expect(sentTo(save.route)).toHaveLength(1)
+  })
+
+  it("rejects when PUT meets scratch.version_conflict twice, saving nothing (STY-220 D1)", async () => {
+    const { sentTo } = serve({
+      scratch: () => refusal(409, "scratch.version_conflict"),
+    })
+
+    const error = await rejectionOf(send(save))
+
+    expect(error).toBeInstanceOf(AppError)
+    expect(error).toMatchObject({ kind: "unknown", retryable: false })
+    expect(sentTo("discard")).toHaveLength(2)
+    expect(sentTo("scratch")).toHaveLength(2)
+    expect(sentTo(save.route)).toEqual([])
   })
 
   it("rejects, keeping the changes, when the scratch is replaced again", async () => {
@@ -969,6 +1049,7 @@ describe("ApiRoadmapRepository.setRoadmapPublished with changes, by save-and-pub
     expect(writes.map(({ method, path }) => `${method} ${path}`)).toEqual([
       "POST /api/v1/tenants/dhcw/tags",
       "POST /api/v1/tenants/dhcw/tags",
+      `DELETE ${ROADMAP_PATH}/scratch`,
       `PUT ${ROADMAP_PATH}/scratch`,
       `POST ${ROADMAP_PATH}/${save.route}`,
     ])

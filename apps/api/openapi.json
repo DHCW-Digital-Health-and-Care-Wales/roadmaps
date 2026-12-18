@@ -1124,13 +1124,25 @@
       },
       "PutRoadmapScratchRequest": {
         "additionalProperties": false,
-        "description": "The caller's pending edits to a roadmap, and the draft revision their bases were read at.\n\nA text `value` is trimmed, and bounded and checked once trimmed, so one of white space\nalone is refused; a `base` or `baseline` is kept as sent, for a save to compare with\nthe stored value exactly. A list left out is empty, and `roadmap` left out edits none\nof its fields. No list names an item, a new item's id or a placement twice\n(`duplicate_id`, `duplicate_placement`). Edits whose stored form passes the scratch's\n2 MiB bound are refused whole (`payload_too_large`).",
+        "description": "The caller's pending edits, the revision their bases were read at and the version guard.\n\n`expectedVersion` is required: `null` creates only when no scratch exists, and a UUID\nupdates only when the stored scratch holds that version (STY-220 S2, STY-183 D4). A\ntext `value` is trimmed, and bounded and checked once trimmed, so one of white space\nalone is refused; a `base` or `baseline` is kept as sent, for a save to compare with\nthe stored value exactly. A list left out is empty, and `roadmap` left out edits none\nof its fields. No list names an item, a new item's id or a placement twice\n(`duplicate_id`, `duplicate_placement`). Edits whose stored form passes the scratch's\n2 MiB bound are refused whole (`payload_too_large`).",
         "properties": {
           "baseRevision": {
             "maximum": 9007199254740991.0,
             "minimum": 1.0,
             "title": "Baserevision",
             "type": "integer"
+          },
+          "expectedVersion": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expectedversion"
           },
           "items": {
             "items": {
@@ -1169,7 +1181,8 @@
           }
         },
         "required": [
-          "baseRevision"
+          "baseRevision",
+          "expectedVersion"
         ],
         "title": "PutRoadmapScratchRequest",
         "type": "object"
@@ -1575,6 +1588,21 @@
           "canPublish"
         ],
         "title": "RoadmapResponse",
+        "type": "object"
+      },
+      "RoadmapScratchDeletedResponse": {
+        "description": "A scratch discarded, or already absent (STY-220 S3, STY-183 D5).",
+        "properties": {
+          "status": {
+            "const": "ok",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "RoadmapScratchDeletedResponse",
         "type": "object"
       },
       "RoadmapScratchResponse": {
@@ -4100,8 +4128,72 @@
       }
     },
     "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/scratch": {
+      "delete": {
+        "description": "Discards the caller's own scratch of the roadmap (STY-220 S3, STY-183 D5).\n\nOpens no change set and takes no `Idempotency-Key`. Without `expectedVersion`, any\nscratch is deleted unconditionally and absence converges `200`. With\n`expectedVersion`, a matching scratch is deleted, absence converges `200`, and a\nmismatched version answers `409 scratch.version_conflict` without deleting. A retired\nor unknown roadmap answers `404`, and one the caller may not edit `403`.",
+        "operationId": "delete_roadmap_scratch_api_v1_tenants__tenantSlug__roadmaps__roadmapId__scratch_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "roadmapId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Roadmapid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expectedVersion",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expectedversion"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadmapScratchDeletedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Roadmap Scratch"
+      },
       "put": {
-        "description": "Keeps the caller's pending edits to the roadmap, replacing any they kept (STY-153 S1).\n\nAn unconditional upsert, opening no change set: it takes no `Idempotency-Key` and no\nversion to match, and each write answers a fresh `version`. A retired or unknown\nroadmap answers `404`, and one the caller may not edit `403`.",
+        "description": "Keeps the caller's pending edits when the version guard matches (STY-153, STY-220 S2).\n\nOpens no change set and takes no `Idempotency-Key`. `expectedVersion` is required:\n`null` creates only when no scratch exists, a UUID updates only when the stored\nscratch holds that version, and any mismatch answers `409 scratch.version_conflict`\nwithout overwriting (STY-183 D4). Each accepted write answers a fresh `uuidv7()`\n`version`. A retired or unknown roadmap answers `404`, and one the caller may not edit\n`403`.",
         "operationId": "put_roadmap_scratch_api_v1_tenants__tenantSlug__roadmaps__roadmapId__scratch_put",
         "parameters": [
           {

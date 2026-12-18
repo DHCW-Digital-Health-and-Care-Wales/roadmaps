@@ -67,4 +67,10 @@ export interface Roadmap {
   canEdit: boolean
   /** Whether they may publish or unpublish it (ADR-019), as `canEdit` is given. */
   canPublish: boolean
+  /**
+   * Whether the signed-in person holds their own private scratch of this roadmap on the
+   * server (STY-183 D7, D10). Always `false` when they may not edit it, or in a data
+   * source with no server scratches.
+   */
+  hasScratch: boolean
 }

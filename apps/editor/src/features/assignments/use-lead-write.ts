@@ -111,15 +111,15 @@ export function useLeadWrite(tenantSlug: string, roadmap: Roadmap) {
   }
 
   /**
-   * Takes the roadmap's editing away in the read roadmaps, as the API has just ended the
-   * assignment it came from, so the page turns view only even if the read after fails.
-   * A read that succeeds replaces it.
+   * Takes the roadmap's editing and scratch presence away in the read roadmaps, as the
+   * API has just ended the assignment it came from and deleted the person's scratch, so
+   * the page turns view only even if the read after fails. A read that succeeds replaces it.
    */
   function withdrawEditing({ tenantSlug, roadmap }: Bound) {
     client.setQueryData<Roadmap[]>(roadmapKeysFor(tenantSlug).list(), (read) =>
       read?.map((each) =>
         each.id === roadmap.id
-          ? { ...each, canEdit: false, canPublish: false }
+          ? { ...each, canEdit: false, canPublish: false, hasScratch: false }
           : each,
       ),
     )

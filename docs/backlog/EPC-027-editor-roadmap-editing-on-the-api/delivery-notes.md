@@ -79,3 +79,9 @@ What agents delivering or reviewing this epic's stories need, beside
   re-reads both with `useLeadsCheck`, as Roadmap detail (`useRoadmapLeads`) and the
   roadmap list's cards (`useRoadmapsWithLeads`) do; never name the reader on a roadmap
   they may not change.
+- **Cached `Roadmap.hasScratch` is caller-only and cleared with `canEdit`** (`STY-183`
+  D10): `ApiRoadmapRepository` maps `RoadmapResponse.hasScratch` into every cached
+  `Roadmap` (`false` in Sheets mode, `createTestRoadmap`, `createTestRoadmapResponse` and
+  `FakeApi.listed()`). Anything that withdraws `canEdit` in cached roadmaps or fakes
+  (`useLeadWrite.withdrawEditing`, `FakeApi.readOnly`) clears `hasScratch: false` beside
+  it so `!canEdit => !hasScratch` holds even before a refetch settles.

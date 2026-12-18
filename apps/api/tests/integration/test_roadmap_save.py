@@ -648,10 +648,11 @@ def test_a_save_the_draft_holds_already_keeps_no_change_set_and_deletes_the_scra
 
     current = _save(lead, env.roadmap, version, key)
 
-    assert (current.title.en, current.revision, current.can_edit) == (
+    assert (current.title.en, current.revision, current.can_edit, current.has_scratch) == (
         "Roadmap roadmap",
         before.revision,
         True,
+        False,
     )
     assert _written(worker_database, env.roadmap) == before
     assert _scratch_version(worker_database, env, "lead") is None
@@ -679,9 +680,10 @@ def test_a_converged_save_leaves_a_scratch_written_meanwhile(
             put_scratch(lead, env.roadmap, edits, expected_version=version)
         ),
     ) as triggered:
-        _save(lead, env.roadmap, version)
+        current = _save(lead, env.roadmap, version)
 
     assert triggered
+    assert current.has_scratch is True
     assert _scratch_version(worker_database, env, "lead") == rewritten[0]
 
 
@@ -788,7 +790,11 @@ def test_a_converging_save_still_succeeds_when_a_concurrent_discard_commits_firs
         current = _save(lead, env.roadmap, version)
 
     assert triggered
-    assert (current.title.en, current.revision) == ("Roadmap roadmap", before.revision)
+    assert (current.title.en, current.revision, current.has_scratch) == (
+        "Roadmap roadmap",
+        before.revision,
+        False,
+    )
     assert _written(worker_database, env.roadmap) == before
     assert _scratch_version(worker_database, env, "lead") is None
 

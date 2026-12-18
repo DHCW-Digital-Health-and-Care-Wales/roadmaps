@@ -178,3 +178,8 @@ What agents delivering or reviewing this epic's stories need; see `docs/AGENTS.m
 - **A test that adds an item by title and placement alone** (`addItem`, quick add)
   expects its line in the publish dialog to read "New item, title only" (STY-082); one
   with any other field, an expected outcome or a phase among them, reads "New item".
+- **When `STY-048` adds an API retirement route**, post-rollback read-backs
+  (`roll_back_unchanged` in `apps/api/src/roadmaps_api/services/roadmaps.py` and
+  `roadmap_save._converged`) will also need the retired-and-not-editable `404` guard
+  that `POST /roadmaps` replays (`RoadmapsService._replayed`) already apply (noted in
+  `STY-183` review).

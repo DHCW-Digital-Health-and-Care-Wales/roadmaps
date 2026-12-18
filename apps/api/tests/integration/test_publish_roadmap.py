@@ -16,12 +16,12 @@ import httpx2
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import Connection, select
-from sqlalchemy.orm import Session
+from sqlalchemy import Connection, Engine, delete, select
+from sqlalchemy.orm import Session, sessionmaker
 
 from roadmaps_api.app import create_app
 from roadmaps_api.authz import PERSON_ASSERTION_HEADER, ShippedRoleKey, get_current_principal
-from roadmaps_api.models import ChangeSet, ChangeSetSignoff, Publication, Roadmap
+from roadmaps_api.models import ChangeSet, ChangeSetSignoff, Publication, Roadmap, RoadmapScratch
 from roadmaps_api.repositories.publications import PublicationsRepository
 from tests import harness, seeding
 from tests.support import (
@@ -30,6 +30,7 @@ from tests.support import (
     before_first,
     make_principal,
     make_settings,
+    transaction_mode,
 )
 from tools.seed.factories import latest_roadmap_snapshot_id
 
@@ -232,7 +233,15 @@ def test_an_admin_publishes_a_roadmap_s_latest_snapshot_in_a_publish_change_set(
 
     response = post("publish", env.draft)
 
-    _assert_answers(response, env.draft, published=True, revision=3, canEdit=True, canPublish=True)
+    _assert_answers(
+        response,
+        env.draft,
+        published=True,
+        revision=3,
+        canEdit=True,
+        canPublish=True,
+        hasScratch=False,
+    )
     [change_set] = _change_sets(worker_database)
     assert (change_set.scope_id, change_set.kind, change_set.actor_person_id) == (
         env.draft,
@@ -280,7 +289,13 @@ def test_an_assigned_lead_unpublishes_a_roadmap_ending_its_publication(
     response = post("unpublish", env.published, person_id=env.lead)
 
     _assert_answers(
-        response, env.published, published=False, revision=3, canEdit=True, canPublish=True
+        response,
+        env.published,
+        published=False,
+        revision=3,
+        canEdit=True,
+        canPublish=True,
+        hasScratch=False,
     )
     [change_set] = _change_sets(worker_database)
     assert (change_set.kind, change_set.actor_person_id) == ("unpublish", env.lead)
@@ -582,3 +597,86 @@ def test_a_malformed_roadmap_id_is_refused(post: Post) -> None:
         [{"loc": ["path", "roadmapId"], "type": "uuid_parsing"}],
     )
     assert SUBMITTED not in response.text
+
+
+@pytest.mark.parametrize(("action", "roadmap"), [("publish", "draft"), ("unpublish", "published")])
+def test_publish_and_unpublish_report_only_the_callers_scratch_across_writes_no_ops_and_replays(  # noqa: PLR0913, PLR0917
+    database_url: str,
+    engine: Engine,
+    sessions: sessionmaker[Session],
+    env: PublishFixture,
+    worker_database: str,
+    action: Action,
+    roadmap: str,
+) -> None:
+    """STY-183 S5/D7: write, replay and convergent no-op report only the caller's own scratch."""
+    roadmap_id = env.named(roadmap)
+    app = create_app(make_settings(database_url))
+    app.state.engine.dispose()
+    app.state.engine = engine
+    app.state.sessions = sessions
+
+    def call(person_id: uuid.UUID, key: uuid.UUID | None = None) -> httpx2.Response:
+        headers = _as(app, person_id) | {"Idempotency-Key": str(key or uuid.uuid4())}
+        return client.post(f"{ROADMAPS}/{roadmap_id}/{action}", headers=headers)
+
+    # Admin holds a scratch; Lead does not.
+    with harness.admin_session(worker_database) as session:
+        session.add(seeding.scratch(env.alpha, roadmap_id, env.admin))
+        session.commit()
+    key = uuid.uuid4()
+    no_op_modes: list[tuple[str, str]] = []
+    with TestClient(app) as client:
+        # Normal write without caller's own scratch (despite Admin's scratch) -> False.
+        written = call(env.lead, key=key)
+        _assert_answers(written, roadmap_id, hasScratch=False)
+
+        # Lead creates their own scratch: replay and convergent no-op both report True.
+        with harness.admin_session(worker_database) as session:
+            session.add(seeding.scratch(env.alpha, roadmap_id, env.lead))
+            session.commit()
+        replayed = call(env.lead, key=key)
+        _assert_answers(replayed, roadmap_id, hasScratch=True)
+        with before_first(
+            engine,
+            "FROM roadmap_scratches",
+            lambda connection: no_op_modes.append(transaction_mode(connection)),
+        ):
+            no_op_with_scratch = call(env.lead)
+        _assert_answers(no_op_with_scratch, roadmap_id, hasScratch=True)
+        assert no_op_modes == [("repeatable read", "on")]
+
+        # Pooled connection returns to default mode after `roll_back_unchanged`'s snapshot.
+        with engine.connect() as connection:
+            assert transaction_mode(connection) == ("read committed", "off")
+
+        # Removing Lead's scratch leaves Admin's intact: Lead's no-op now reports False,
+        # while Admin's normal/no-op call reports True.
+        with harness.admin_session(worker_database) as session:
+            session.execute(
+                delete(RoadmapScratch).where(
+                    RoadmapScratch.roadmap_id == roadmap_id,
+                    RoadmapScratch.person_id == env.lead,
+                )
+            )
+            session.commit()
+        no_op_without_scratch = call(env.lead)
+        _assert_answers(no_op_without_scratch, roadmap_id, hasScratch=False)
+        admin_no_op = call(env.admin)
+        _assert_answers(admin_no_op, roadmap_id, hasScratch=True)
+
+    # Normal write path WITH the caller's own scratch also reports True without deleting it.
+    other_action: Action = "unpublish" if action == "publish" else "publish"
+    with TestClient(app) as client:
+        headers = _as(app, env.admin) | {"Idempotency-Key": str(uuid.uuid4())}
+        flipped = client.post(f"{ROADMAPS}/{roadmap_id}/{other_action}", headers=headers)
+        _assert_answers(flipped, roadmap_id, hasScratch=True)
+    assert (
+        harness.count_rows(
+            worker_database,
+            RoadmapScratch,
+            RoadmapScratch.roadmap_id == roadmap_id,
+            RoadmapScratch.person_id == env.admin,
+        )
+        == 1
+    )

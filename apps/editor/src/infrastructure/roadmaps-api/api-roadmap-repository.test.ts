@@ -111,6 +111,7 @@ describe("ApiRoadmapRepository.listRoadmaps (S2)", () => {
         },
         canEdit: true,
         canPublish: true,
+        hasScratch: false,
       } satisfies Roadmap,
     ])
   })
@@ -129,6 +130,21 @@ describe("ApiRoadmapRepository.listRoadmaps (S2)", () => {
       const [listed] = await repositoryFor().listRoadmaps()
 
       expect(listed).toMatchObject(rights)
+    },
+  )
+
+  it.each([false, true])(
+    "carries the caller's server scratch presence into the cached roadmap: hasScratch=%s (STY-183 D10)",
+    async (hasScratch) => {
+      answerRoadmaps(() =>
+        HttpResponse.json({
+          roadmaps: [createTestRoadmapResponse({ hasScratch })],
+        }),
+      )
+
+      const [listed] = await repositoryFor().listRoadmaps()
+
+      expect(listed?.hasScratch).toBe(hasScratch)
     },
   )
 
@@ -558,6 +574,7 @@ describe("ApiRoadmapRepository.addRoadmap (STY-129 S1)", () => {
         published: false,
         familyId: FAMILIES[0]?.id,
         colour: "#12a3c9",
+        hasScratch: false,
       }) as unknown,
     })
   })

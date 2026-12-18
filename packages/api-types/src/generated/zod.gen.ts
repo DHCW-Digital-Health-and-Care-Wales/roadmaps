@@ -486,13 +486,16 @@ export const zOrganisationsResponse = z.object({
  * A roadmap in a list; it has no colour of its own, its family's is used (D3).
  *
  * `canEdit` and `canPublish` say what the caller may do to it, for the editor's
- * controls; every write route checks for itself (ADR-019, STY-137 S1).
+ * controls; every write route checks for itself (ADR-019, STY-137 S1). `hasScratch`
+ * says whether the caller holds their own private scratch of it, gated by `canEdit`
+ * (STY-183 S5, D7).
  */
 export const zRoadmapResponse = z.object({
     canEdit: z.boolean(),
     canPublish: z.boolean(),
     category: z.nullable(zRoadmapCategoryResponse),
     family: z.nullable(zRoadmapFamilyResponse),
+    hasScratch: z.boolean(),
     id: z.uuid(),
     lastUpdated: z.nullable(z.iso.date()),
     productLead: z.nullable(z.string()),

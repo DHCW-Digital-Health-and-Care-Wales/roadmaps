@@ -305,6 +305,7 @@ function listed(
     serviceDescription: null,
     canEdit: true,
     canPublish: true,
+    hasScratch: false,
     ...roadmap,
   }
 }
@@ -604,7 +605,7 @@ export class FakeApi {
   readOnly(slug: string): void {
     this.roadmaps = this.roadmaps.map((roadmap) =>
       roadmap.slug === slug
-        ? { ...roadmap, canEdit: false, canPublish: false }
+        ? { ...roadmap, canEdit: false, canPublish: false, hasScratch: false }
         : roadmap,
     )
   }

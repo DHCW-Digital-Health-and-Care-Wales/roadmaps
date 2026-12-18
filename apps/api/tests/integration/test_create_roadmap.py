@@ -239,6 +239,7 @@ def test_a_product_lead_creates_an_unpublished_roadmap_and_is_assigned_to_it(
         "revision": 1,
         "canEdit": True,
         "canPublish": True,
+        "hasScratch": False,
     }
 
     create, access = _change_sets(worker_database, create_env.alpha)
@@ -325,6 +326,7 @@ def test_an_admin_creates_a_roadmap_unassigned_with_only_what_is_given(
         "revision": 1,
         "canEdit": True,
         "canPublish": True,
+        "hasScratch": False,
     }
     [create] = _change_sets(worker_database, create_env.alpha)
     assert (create.kind, create.actor_person_id, create.batch_ref) == (
@@ -464,6 +466,7 @@ def test_a_replay_of_a_roadmap_since_retired_answers_only_who_may_see_it(  # noq
     roadmap_id = uuid.UUID(body["id"])
     assert post(person_id, body, key).status_code == 201
     with harness.admin_session(worker_database) as session:
+        session.add(seeding.scratch(create_env.alpha, roadmap_id, person_id))
         with seeding.roadmap_change_set(
             session, create_env.alpha, roadmap_id, "retire-new", kind="retire"
         ):
@@ -486,9 +489,15 @@ def test_a_replay_of_a_roadmap_since_retired_answers_only_who_may_see_it(  # noq
             "params": {},
         }
     else:
-        # Seen, but neither edited nor published until reinstated (STY-137 D4).
-        assert (replay.json()["id"], replay.json()["canEdit"], replay.json()["canPublish"]) == (
+        # Seen, but neither edited nor published until reinstated; retired hides `hasScratch`.
+        assert (
+            replay.json()["id"],
+            replay.json()["canEdit"],
+            replay.json()["canPublish"],
+            replay.json()["hasScratch"],
+        ) == (
             str(roadmap_id),
+            False,
             False,
             False,
         )
@@ -497,12 +506,18 @@ def test_a_replay_of_a_roadmap_since_retired_answers_only_who_may_see_it(  # noq
 def test_a_replay_answers_what_the_creator_may_do_now(
     post: Post, create_env: CreateFixture, worker_database: str
 ) -> None:
-    """STY-137 S1: from the caller's edit right at the replay, not at the create."""
+    """STY-137 S1, STY-183 D7: from the caller's edit right at the replay, not at the create."""
     key = uuid.uuid4()
     body = _body(create_env)
+    roadmap_id = uuid.UUID(body["id"])
     first = post(create_env.lead, body, key)
-    assert (first.json()["canEdit"], first.json()["canPublish"]) == (True, True)
+    assert (first.json()["canEdit"], first.json()["canPublish"], first.json()["hasScratch"]) == (
+        True,
+        True,
+        False,
+    )
     with harness.admin_session(worker_database) as session:
+        session.add(seeding.scratch(create_env.alpha, roadmap_id, create_env.lead))
         with seeding.access_change_set(session, create_env.alpha, "unassign"):
             session.scalars(select(RoadmapAssignment)).one().ended_at = SEED_TIME
             session.flush()
@@ -511,7 +526,36 @@ def test_a_replay_answers_what_the_creator_may_do_now(
     replay = post(create_env.lead, body, key)
 
     assert replay.status_code == 201, replay.text
-    assert (replay.json()["canEdit"], replay.json()["canPublish"]) == (False, False)
+    assert (replay.json()["canEdit"], replay.json()["canPublish"], replay.json()["hasScratch"]) == (
+        False,
+        False,
+        False,
+    )
+
+
+def test_an_exact_replay_reports_only_the_creators_own_scratch_presence(
+    post: Post, create_env: CreateFixture, worker_database: str
+) -> None:
+    """STY-183 S5/D7: `POST /roadmaps` replay reflects only the caller's own scratch."""
+    key = uuid.uuid4()
+    body = _body(create_env)
+    roadmap_id = uuid.UUID(body["id"])
+    first = post(create_env.lead, body, key)
+    assert (first.status_code, first.json()["hasScratch"]) == (201, False)
+
+    # Another person's scratch never marks the creator's replay.
+    with harness.admin_session(worker_database) as session:
+        session.add(seeding.scratch(create_env.alpha, roadmap_id, create_env.admin))
+        session.commit()
+    with_other_scratch = post(create_env.lead, body, key)
+    assert (with_other_scratch.status_code, with_other_scratch.json()["hasScratch"]) == (201, False)
+
+    # The creator's own scratch does mark their replay.
+    with harness.admin_session(worker_database) as session:
+        session.add(seeding.scratch(create_env.alpha, roadmap_id, create_env.lead))
+        session.commit()
+    with_own_scratch = post(create_env.lead, body, key)
+    assert (with_own_scratch.status_code, with_own_scratch.json()["hasScratch"]) == (201, True)
 
 
 def test_a_replay_answers_an_assigned_lead_again_after_another_assignment(

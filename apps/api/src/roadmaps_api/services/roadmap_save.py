@@ -50,7 +50,7 @@ from roadmaps_api.roadmap_merge import (
     ScratchChanges,
     merge_scratch,
 )
-from roadmaps_api.services.edit_rights import lock_editable
+from roadmaps_api.services.edit_rights import can_edit_roadmap, lock_editable
 from roadmaps_api.services.idempotency import request_hash
 from roadmaps_api.services.lists import RoadmapTag
 from roadmaps_api.services.roadmap_scratches import read_stored_scratch
@@ -64,7 +64,6 @@ from roadmaps_api.services.roadmaps import (
     item_entries,
     publish_latest,
     roadmap_now,
-    roll_back_unchanged,
 )
 from roadmaps_api.services.unique_violations import (
     IDEMPOTENCY_CONFLICTS,
@@ -585,15 +584,18 @@ class RoadmapSaveService:
 
         Its `'save'` already rolled back to its savepoint, the roadmap's lock still held. A
         call that publishes a roadmap not yet published at its latest snapshot publishes it
-        under the key itself (D4); any other keeps no change set, as `roll_back_unchanged`,
-        so a retry with the key is judged afresh, and finds no scratch (STY-147 S1). Either
-        way the scratch is deleted, only at the version saved: one written since stays.
+        under the key itself (D4); any other rolls back so no change set is kept and a retry
+        with the key is judged afresh (STY-147 S1), then deletes the scratch at the version
+        saved before reading the roadmap and caller scratch presence so `hasScratch` reflects
+        the deletion (STY-183 D7). A scratch written since stays and answers `hasScratch: true`.
         """
         if publishes and _publish(session, call, idempotency_key=call.key, batch_ref=None):
             scratches.delete(call.roadmap_id, version=call.scratch_version)
             return _commit_and_answer(session, call)
-        current = roll_back_unchanged(session, call.tenant, call.roadmap_id)
+        session.rollback()
         scratches.delete(call.roadmap_id, version=call.scratch_version)
+        editable = can_edit_roadmap(session, call.tenant, call.roadmap_id)
+        current = roadmap_now(session, call.tenant, call.roadmap_id, editable=editable)
         session.commit()
         return current
 

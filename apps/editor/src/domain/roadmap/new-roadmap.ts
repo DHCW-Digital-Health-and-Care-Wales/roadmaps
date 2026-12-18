@@ -165,6 +165,8 @@ export function planNewRoadmap(
       // A data source with no roles, such as a spreadsheet, lets everyone (STY-139 S1).
       canEdit: true,
       canPublish: true,
+      // A newly planned roadmap has no server scratch (STY-183 D10).
+      hasScratch: false,
     },
   }
 }

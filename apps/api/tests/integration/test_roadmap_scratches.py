@@ -1,13 +1,14 @@
-"""STY-143 S1, STY-220 S2/S3/S6: `roadmap_scratches`, a private scratch per person per roadmap.
+"""STY-143 S1, STY-220 S2/S3/S6, STY-183 S5/S6: `roadmap_scratches`, private per person.
 
 Proves against real PostgreSQL 18, as `roadmaps_app` unless a case reads what it checks
 as the superuser, that only the app and the scratch definer (STY-166) are granted the
 table, which has no trigger, that the repository's conditional `create` and `update`
 enforce `expected_version`, rotate a fresh `uuidv7()` `version`, clear `warned_at` and
-open no change set, that `exists` and `delete` (unconditional or version-guarded) respect
-the owner's row alone, that two `PUT`s racing through the service queue on PostgreSQL's
-lock with the second answering `409`, and that owner-only forced row-level security hides
-a scratch from
+open no change set, that `exists`, `roadmap_ids` and `delete` (unconditional or
+version-guarded) respect the owner's row alone with explicit `(tenant_id, person_id)`
+filters alongside owner-only RLS, that two `PUT`s racing through the service queue on
+PostgreSQL's lock with the second answering `409`, and that owner-only forced row-level
+security hides a scratch from
 every other person, a Tenant Admin included, and from a transaction whose tenant or
 person is unset or empty (ADR-015 _Editing_, _STY-143 to STY-150 amendments_, _STY-220
 amendments_).
@@ -21,7 +22,18 @@ from typing import Any
 
 import psycopg
 import pytest
-from sqlalchemy import Connection, Text, cast, create_engine, delete, func, select, text, update
+from sqlalchemy import (
+    Connection,
+    Engine,
+    Text,
+    cast,
+    create_engine,
+    delete,
+    func,
+    select,
+    text,
+    update,
+)
 from sqlalchemy.exc import IntegrityError, ProgrammingError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -40,7 +52,7 @@ from roadmaps_api.roles import APP_ROLE, OWNER_ROLE, SCRATCH_DEFINER_ROLE
 from roadmaps_api.scratch_payload import RoadmapScratchPayload
 from roadmaps_api.services.roadmap_scratches import RoadmapScratchesService
 from tests import harness, seeding
-from tests.support import after_first, resolved_as, until_a_lock_waits
+from tests.support import after_first, resolved_as, statements_run, until_a_lock_waits
 
 PAYLOAD: dict[str, Any] = {"roadmap": {"titleEn": {"base": "Old", "value": "New"}}}
 WARNED_AT = datetime(2026, 12, 6, 9, 0, tzinfo=UTC)
@@ -419,6 +431,7 @@ def test_no_other_person_not_even_a_tenant_admin_reads_changes_or_deletes_a_scra
             payload={},
         )
         repo_exists = repo.exists(env.roadmap)
+        repo_ids = repo.roadmap_ids()
         repo_deleted = repo.delete(env.roadmap, version=None)
         repo_deleted_version = repo.delete(env.roadmap, version=written.version)
         session.commit()
@@ -431,17 +444,27 @@ def test_no_other_person_not_even_a_tenant_admin_reads_changes_or_deletes_a_scra
     # The lead, as a member of another tenant, does not reach tenant A's scratch.
     with _session(sessions, env.tenant_b, env.lead) as session:
         elsewhere = session.scalars(select(RoadmapScratch)).all()
-        elsewhere_exists = RoadmapScratchesRepository(session, env.tenant_a, env.lead).exists(
-            env.roadmap
-        )
+        elsewhere_repo = RoadmapScratchesRepository(session, env.tenant_a, env.lead)
+        elsewhere_exists = elsewhere_repo.exists(env.roadmap)
+        elsewhere_ids = elsewhere_repo.roadmap_ids()
 
     assert (read, changed, removed, elsewhere) == ([], 0, 0, [])
-    assert (repo_updated, repo_exists, repo_deleted, repo_deleted_version, elsewhere_exists) == (
+    assert (
+        repo_updated,
+        repo_exists,
+        repo_ids,
+        repo_deleted,
+        repo_deleted_version,
+        elsewhere_exists,
+        elsewhere_ids,
+    ) == (
         None,
         False,
+        frozenset(),
         False,
         False,
         False,
+        frozenset(),
     )
     assert harness.sqlstate(overwritten.value) == "42501"
     stored = _stored(worker_database, env)
@@ -504,6 +527,7 @@ def test_an_unset_or_empty_tenant_or_person_reads_and_writes_no_scratch(
             payload={},
         )
         repo_exists = repo.exists(env.roadmap)
+        repo_ids = repo.roadmap_ids()
         repo_deleted = repo.delete(env.roadmap, version=None)
         session.commit()
     with _session(sessions, tenant_id, person_id) as session:
@@ -512,7 +536,12 @@ def test_an_unset_or_empty_tenant_or_person_reads_and_writes_no_scratch(
             _create(session, env, payload={})
 
     assert (read, changed, removed) == ([], 0, 0)
-    assert (repo_updated, repo_exists, repo_deleted) == (None, False, False)
+    assert (repo_updated, repo_exists, repo_ids, repo_deleted) == (
+        None,
+        False,
+        frozenset(),
+        False,
+    )
     assert harness.sqlstate(inserted.value) == "42501"
     stored = _stored(worker_database, env)
     assert stored is not None
@@ -554,3 +583,76 @@ def test_tenant_lists_tags_reads_active_and_retired_tags_with_explicit_tenant_fi
         assert [
             tag.id for tag in TenantListsRepository(session, env.tenant_b).tags((beta_tag,))
         ] == [beta_tag]
+
+
+def test_roadmap_ids_and_exists_enforce_explicit_tenant_and_person_filters_without_payload(
+    engine: Engine,
+    sessions: sessionmaker[Session],
+    scratches_env: ScratchesFixture,
+    worker_database: str,
+) -> None:
+    """STY-183 D7/S6: `roadmap_ids()` and `exists()` filter explicitly on tenant and person."""
+    env = scratches_env
+    with harness.admin_session(worker_database) as session:
+        second_roadmap = seeding.roadmap(session, env.tenant_a, "second-roadmap").id
+        seeding.roadmap(session, env.tenant_a, "unscratched-roadmap")
+        beta_roadmap = seeding.roadmap(session, env.tenant_b, "beta-roadmap").id
+        session.commit()
+
+    with _session(sessions, env.tenant_a, env.lead) as session:
+        assert RoadmapScratchesRepository(session, env.tenant_a, env.lead).roadmap_ids() == (
+            frozenset()
+        )
+
+    _lead_creates(sessions, env)
+    with _session(sessions, env.tenant_a, env.lead) as session:
+        assert (
+            RoadmapScratchesRepository(session, env.tenant_a, env.lead).create(
+                second_roadmap, schema_version=1, base_revision=1, payload=PAYLOAD
+            )
+            is not None
+        )
+        session.commit()
+    with _session(sessions, env.tenant_a, env.admin) as session:
+        assert (
+            RoadmapScratchesRepository(session, env.tenant_a, env.admin).create(
+                second_roadmap, schema_version=1, base_revision=1, payload=PAYLOAD
+            )
+            is not None
+        )
+        session.commit()
+    with _session(sessions, env.tenant_b, env.lead) as session:
+        assert (
+            RoadmapScratchesRepository(session, env.tenant_b, env.lead).create(
+                beta_roadmap, schema_version=1, base_revision=1, payload=PAYLOAD
+            )
+            is not None
+        )
+        session.commit()
+
+    # Defense-in-depth proof (as `roadmaps_app`, never superuser): under `(tenant_a, lead)` RLS,
+    # PostgreSQL RLS admits `lead`'s tenant A rows, so only the explicit `tenant_id` and
+    # `person_id` filters keep wrong-tenant and wrong-person repository queries empty.
+    with _session(sessions, env.tenant_a, env.lead) as session, statements_run(engine) as stmts:
+        own = RoadmapScratchesRepository(session, env.tenant_a, env.lead)
+        wrong_tenant = RoadmapScratchesRepository(session, env.tenant_b, env.lead)
+        wrong_person = RoadmapScratchesRepository(session, env.tenant_a, env.admin)
+        assert own.roadmap_ids() == frozenset({env.roadmap, second_roadmap})
+        assert wrong_tenant.roadmap_ids() == frozenset()
+        assert wrong_person.roadmap_ids() == frozenset()
+        assert own.exists(env.roadmap) is True
+        assert wrong_tenant.exists(env.roadmap) is False
+        assert wrong_person.exists(env.roadmap) is False
+
+    scratch_queries = [stmt for stmt in stmts if "roadmap_scratches" in stmt]
+    assert scratch_queries
+    assert all("payload" not in stmt for stmt in scratch_queries)
+
+    with _session(sessions, env.tenant_a, env.admin) as session:
+        assert RoadmapScratchesRepository(session, env.tenant_a, env.admin).roadmap_ids() == (
+            frozenset({second_roadmap})
+        )
+    with _session(sessions, env.tenant_b, env.lead) as session:
+        assert RoadmapScratchesRepository(session, env.tenant_b, env.lead).roadmap_ids() == (
+            frozenset({beta_roadmap})
+        )

@@ -8,11 +8,12 @@ A folder beside a UX analysis holds its mock-ups or prototype.
 
 ## Security, architecture and design
 
-| Analysis                                                        | What it covers                                                                                                                               |
-| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Identity and authorisation](identity-and-authorisation.md)     | Sign-in, sessions, tenancy and permissions for the API; decided in ADR-018 and ADR-019                                                       |
-| [Identity threat model](identity-threat-model.md)               | STRIDE threat model of sign-in, sessions, invitations, linking and tenant isolation, with its residual risks and the cyber security sign-off |
-| [DHCW design system alignment](dhcw-design-system-alignment.md) | Porting the DHCW design system's tokens to the editor; decided in ADR-010                                                                    |
+| Analysis                                                                            | What it covers                                                                                                                                |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Identity and authorisation](identity-and-authorisation.md)                         | Sign-in, sessions, tenancy and permissions for the API; decided in ADR-018 and ADR-019                                                        |
+| [Identity threat model](identity-threat-model.md)                                   | STRIDE threat model of sign-in, sessions, invitations, linking and tenant isolation, with its residual risks and the cyber security sign-off  |
+| [DHCW design system alignment](dhcw-design-system-alignment.md)                     | Porting the DHCW design system's tokens to the editor; decided in ADR-010                                                                     |
+| [Design system consolidation assessment](design-system-consolidation-assessment.md) | Comparing DHCW, Single Record and Roadmaps to propose a shared React architecture, ownership boundaries and a three-component pilot (STY-241) |
 
 ## Data formats
 

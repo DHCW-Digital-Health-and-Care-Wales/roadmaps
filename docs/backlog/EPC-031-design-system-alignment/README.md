@@ -1,7 +1,7 @@
 # EPC-031: Design system alignment — share DHCW tokens without tying either app to Tailwind
 
 - **Status**: Active — public migration complete; editor migration paused at STY-206
-- **Progress**: 9 of 29 terminal; next selectable: STY-241
+- **Progress**: 10 of 29 terminal; next selectable: none (STY-206 needs grilling after team review)
 - **Binding ADRs**: ADR-005, ADR-008, ADR-010, ADR-016, ADR-022
 
 ## Summary
@@ -10,13 +10,14 @@ Both apps use shared DHCW tokens while keeping staff editing compact and
 public reading accessible without JavaScript.
 The public site now uses CSS Modules. DHCW plans to provide reusable React
 components in its main design system, drawing on the Single Record design
-system. Before we convert editor controls that Roadmaps may instead import,
-assess what each repository should own. The editor keeps Tailwind during
-the pause.
+system. [STY-241's assessment](../../analysis/design-system-consolidation-assessment.md)
+proposes what each repository should own and a three-component pilot to review
+with the design system team before reopening STY-206. The editor keeps Tailwind
+during the pause.
 
 ## Owner decisions waiting
 
-- [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions) — after [STY-241](STY-241-assess-design-system-consolidation.md), proceed with the editor, address gaps first or keep Tailwind?
+- [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions) — after reviewing the [STY-241 assessment](../../analysis/design-system-consolidation-assessment.md) with the design system team, proceed with the editor, defer pending upstream decisions and the recommended pilot, or keep Tailwind?
 
 ## Findings
 
@@ -126,37 +127,37 @@ pixel baselines. Publish paired screenshots for visible changes.
 
 ## Stories
 
-| ID      | Story                                                                                                              | Area                         | Depends on                                  | State |
-| ------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------- | ------------------------------------------- | ----- |
-| STY-199 | [Agree the token source](../_archive/EPC-031-design-system-alignment/STY-199-agree-the-token-source.md)            | Docs                         | —                                           | ✅    |
-| STY-200 | [Generate shared CSS from DHCW tokens](../_archive/EPC-031-design-system-alignment/STY-200-generate-shared-css.md) | Infrastructure + CI/CD       | STY-199                                     | ✅    |
-| STY-201 | [Switch the editor's token source](../_archive/EPC-031-design-system-alignment/STY-201-editor-token-source.md)     | Features/UI                  | STY-200                                     | ✅    |
-| STY-230 | [Public baseline and checks](../_archive/EPC-031-design-system-alignment/STY-230-public-baseline-and-checks.md)    | Infrastructure + Features/UI | STY-099                                     | ✅    |
-| STY-202 | [Public shell with CSS Modules](../_archive/EPC-031-design-system-alignment/STY-202-public-site-shell.md)          | Features/UI                  | STY-230                                     | ✅    |
-| STY-203 | [Find a public roadmap](../_archive/EPC-031-design-system-alignment/STY-203-public-roadmap-discovery.md)           | Features/UI                  | STY-202                                     | ✅    |
-| STY-231 | [Read and filter roadmap content](../_archive/EPC-031-design-system-alignment/STY-231-public-roadmap-content.md)   | Features/UI                  | STY-202                                     | ✅    |
-| STY-204 | [Read the horizon and list views](../_archive/EPC-031-design-system-alignment/STY-204-public-roadmap-reading.md)   | Features/UI                  | STY-231                                     | ✅    |
-| STY-205 | [Public build without Tailwind](../_archive/EPC-031-design-system-alignment/STY-205-remove-public-tailwind.md)     | Infrastructure + Features/UI | STY-203, STY-204                            | ✅    |
-| STY-241 | [Assess design system consolidation](STY-241-assess-design-system-consolidation.md)                                | Docs                         | STY-201, STY-205                            |       |
-| STY-206 | [Decide on the editor migration](STY-206-decide-on-editor-migration.md)                                            | Docs                         | STY-201, STY-205, STY-241                   |       |
-| STY-232 | [Prove editor style checks on fixtures](STY-232-editor-style-checks.md)                                            | Infrastructure + Features/UI | STY-206                                     |       |
-| STY-207 | [Admit the first module and migrate buttons](STY-207-editor-css-foundations.md)                                    | Features/UI + Infrastructure | STY-232                                     |       |
-| STY-208 | [Migrate fields and feedback](STY-208-editor-fields-and-feedback.md)                                               | Features/UI                  | STY-207                                     |       |
-| STY-209 | [Migrate dialogs, confirmations and panels](STY-209-editor-overlays.md)                                            | Features/UI                  | STY-207                                     |       |
-| STY-233 | [Migrate menus, hints and disclosures](STY-233-editor-menus-and-disclosures.md)                                    | Features/UI                  | STY-207                                     |       |
-| STY-234 | [Navigate and resize the editor](STY-234-editor-navigation.md)                                                     | Features/UI                  | STY-208, STY-209, STY-233                   |       |
-| STY-210 | [Use shared page controls and notices](STY-210-editor-shell.md)                                                    | Features/UI                  | STY-234                                     |       |
-| STY-211 | [Sign in and recover a session](STY-211-editor-access.md)                                                          | Features/UI                  | STY-210                                     |       |
-| STY-212 | [Find roadmaps in the editor](STY-212-editor-lists.md)                                                             | Features/UI                  | STY-210                                     |       |
-| STY-235 | [Accept invitations and use Account](STY-235-editor-account-and-invitations.md)                                    | Features/UI                  | STY-211, STY-212                            |       |
-| STY-236 | [Manage members, invitations and assignments](STY-236-editor-members.md)                                           | Features/UI                  | STY-211, STY-212                            |       |
-| STY-237 | [Manage families and read shared lists](STY-237-editor-shared-lists.md)                                            | Features/UI                  | STY-212                                     |       |
-| STY-213 | [Navigate roadmap details and see assigned leads](STY-213-editor-roadmap-detail.md)                                | Features/UI                  | STY-212                                     |       |
-| STY-238 | [Switch between item cards and compact rows](STY-238-editor-item-views.md)                                         | Features/UI                  | STY-213                                     |       |
-| STY-214 | [Edit roadmaps and items](STY-214-editor-forms.md)                                                                 | Features/UI                  | STY-238                                     |       |
-| STY-215 | [Move items and review changes before publishing](STY-215-editor-review-and-publishing.md)                         | Features/UI                  | STY-238                                     |       |
-| STY-239 | [Prove both apps are ready to lose Tailwind](STY-239-tailwind-removal-readiness.md)                                | Infrastructure + Features/UI | STY-214, STY-215, STY-235, STY-236, STY-237 |       |
-| STY-216 | [Retire Tailwind from the workspace](STY-216-retire-tailwind.md)                                                   | Infrastructure + Features/UI | STY-239                                     |       |
+| ID      | Story                                                                                                                           | Area                         | Depends on                                  | State |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------- | ----- |
+| STY-199 | [Agree the token source](../_archive/EPC-031-design-system-alignment/STY-199-agree-the-token-source.md)                         | Docs                         | —                                           | ✅    |
+| STY-200 | [Generate shared CSS from DHCW tokens](../_archive/EPC-031-design-system-alignment/STY-200-generate-shared-css.md)              | Infrastructure + CI/CD       | STY-199                                     | ✅    |
+| STY-201 | [Switch the editor's token source](../_archive/EPC-031-design-system-alignment/STY-201-editor-token-source.md)                  | Features/UI                  | STY-200                                     | ✅    |
+| STY-230 | [Public baseline and checks](../_archive/EPC-031-design-system-alignment/STY-230-public-baseline-and-checks.md)                 | Infrastructure + Features/UI | STY-099                                     | ✅    |
+| STY-202 | [Public shell with CSS Modules](../_archive/EPC-031-design-system-alignment/STY-202-public-site-shell.md)                       | Features/UI                  | STY-230                                     | ✅    |
+| STY-203 | [Find a public roadmap](../_archive/EPC-031-design-system-alignment/STY-203-public-roadmap-discovery.md)                        | Features/UI                  | STY-202                                     | ✅    |
+| STY-231 | [Read and filter roadmap content](../_archive/EPC-031-design-system-alignment/STY-231-public-roadmap-content.md)                | Features/UI                  | STY-202                                     | ✅    |
+| STY-204 | [Read the horizon and list views](../_archive/EPC-031-design-system-alignment/STY-204-public-roadmap-reading.md)                | Features/UI                  | STY-231                                     | ✅    |
+| STY-205 | [Public build without Tailwind](../_archive/EPC-031-design-system-alignment/STY-205-remove-public-tailwind.md)                  | Infrastructure + Features/UI | STY-203, STY-204                            | ✅    |
+| STY-241 | [Assess design system consolidation](../_archive/EPC-031-design-system-alignment/STY-241-assess-design-system-consolidation.md) | Docs                         | STY-201, STY-205                            | ✅    |
+| STY-206 | [Decide on the editor migration](STY-206-decide-on-editor-migration.md)                                                         | Docs                         | STY-201, STY-205, STY-241                   |       |
+| STY-232 | [Prove editor style checks on fixtures](STY-232-editor-style-checks.md)                                                         | Infrastructure + Features/UI | STY-206                                     |       |
+| STY-207 | [Admit the first module and migrate buttons](STY-207-editor-css-foundations.md)                                                 | Features/UI + Infrastructure | STY-232                                     |       |
+| STY-208 | [Migrate fields and feedback](STY-208-editor-fields-and-feedback.md)                                                            | Features/UI                  | STY-207                                     |       |
+| STY-209 | [Migrate dialogs, confirmations and panels](STY-209-editor-overlays.md)                                                         | Features/UI                  | STY-207                                     |       |
+| STY-233 | [Migrate menus, hints and disclosures](STY-233-editor-menus-and-disclosures.md)                                                 | Features/UI                  | STY-207                                     |       |
+| STY-234 | [Navigate and resize the editor](STY-234-editor-navigation.md)                                                                  | Features/UI                  | STY-208, STY-209, STY-233                   |       |
+| STY-210 | [Use shared page controls and notices](STY-210-editor-shell.md)                                                                 | Features/UI                  | STY-234                                     |       |
+| STY-211 | [Sign in and recover a session](STY-211-editor-access.md)                                                                       | Features/UI                  | STY-210                                     |       |
+| STY-212 | [Find roadmaps in the editor](STY-212-editor-lists.md)                                                                          | Features/UI                  | STY-210                                     |       |
+| STY-235 | [Accept invitations and use Account](STY-235-editor-account-and-invitations.md)                                                 | Features/UI                  | STY-211, STY-212                            |       |
+| STY-236 | [Manage members, invitations and assignments](STY-236-editor-members.md)                                                        | Features/UI                  | STY-211, STY-212                            |       |
+| STY-237 | [Manage families and read shared lists](STY-237-editor-shared-lists.md)                                                         | Features/UI                  | STY-212                                     |       |
+| STY-213 | [Navigate roadmap details and see assigned leads](STY-213-editor-roadmap-detail.md)                                             | Features/UI                  | STY-212                                     |       |
+| STY-238 | [Switch between item cards and compact rows](STY-238-editor-item-views.md)                                                      | Features/UI                  | STY-213                                     |       |
+| STY-214 | [Edit roadmaps and items](STY-214-editor-forms.md)                                                                              | Features/UI                  | STY-238                                     |       |
+| STY-215 | [Move items and review changes before publishing](STY-215-editor-review-and-publishing.md)                                      | Features/UI                  | STY-238                                     |       |
+| STY-239 | [Prove both apps are ready to lose Tailwind](STY-239-tailwind-removal-readiness.md)                                             | Infrastructure + Features/UI | STY-214, STY-215, STY-235, STY-236, STY-237 |       |
+| STY-216 | [Retire Tailwind from the workspace](STY-216-retire-tailwind.md)                                                                | Infrastructure + Features/UI | STY-239                                     |       |
 
 ## Sequencing
 
@@ -168,12 +169,17 @@ alongside reading (STY-231 → STY-204). Both finish before STY-205.
 
 ### Editor pause and resume
 
-1. **While paused**, run STY-241 against the shared-token baseline and
-   public results. Keep normal editor work and ADR-022 token reviews going.
+1. **While paused**, STY-241 has delivered the
+   [three-repository consolidation assessment](../../analysis/design-system-consolidation-assessment.md).
+   Keep normal editor work and ADR-022 token reviews going.
    STY-207–STY-216 and STY-232–STY-239 stay blocked, including preparatory checks.
-2. **Reopen the decision, not the migration**, once STY-241 is on the default
-   branch. Review the assessment with the design system team, then recommend
-   an option to the owner for [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions).
+2. **Reopen the decision, not the migration**, now that STY-241 is delivered.
+   Review the assessment with the design system team, then recommend an option
+   to the owner for [STY-206 Q1](STY-206-decide-on-editor-migration.md#open-questions)
+   (the assessment recommends deferring `Q1a` until upstream settles `T1–T9` and a
+   three-component pilot passes, named in
+   [STY-206](STY-206-decide-on-editor-migration.md#starting-point), as owner
+   decisions `O1–O2`).
    If evidence or an upstream commitment is missing, record the gap and
    trigger for reassessment in STY-206. If retaining Tailwind, follow the
    owner's disposition of the remaining stories.
@@ -213,6 +219,7 @@ None.
 
 ## Related
 
+- [Design system consolidation assessment](../../analysis/design-system-consolidation-assessment.md) (STY-241)
 - [Original alignment analysis and outcome](../../analysis/dhcw-design-system-alignment.md#outcome),
   [EPC-003](../_archive/EPC-003-dhcw-design-alignment/README.md)
 - [ADR-005](../../adr/ADR-005-ui-stack-shadcn-base-ui-tailwind-v4.md),

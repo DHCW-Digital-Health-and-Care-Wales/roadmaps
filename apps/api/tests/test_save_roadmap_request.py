@@ -11,11 +11,10 @@ non-logging are proved in `tests/integration/test_roadmap_save_api.py`.
 from typing import Any, Final
 
 import pytest
-from pydantic import TypeAdapter, ValidationError
+from pydantic import ValidationError
 
 from roadmaps_api.models import NOTE_MAX_LENGTH
 from roadmaps_api.routes.roadmaps import SaveAndPublishRoadmapRequest, SaveRoadmapRequest
-from roadmaps_api.wire import ChangeSetNote
 
 SCRATCH_VERSION: Final = "01950000-0000-7000-8000-000000000061"
 type SaveRequestModel = type[SaveRoadmapRequest | SaveAndPublishRoadmapRequest]
@@ -32,20 +31,6 @@ def _refusals(
     with pytest.raises(ValidationError) as refused:
         model.model_validate(body)
     return [(tuple(error["loc"]), error["type"]) for error in refused.value.errors()]
-
-
-def test_change_set_note_alias_trims_and_bounds_directly() -> None:
-    adapter = TypeAdapter(ChangeSetNote)
-
-    assert adapter.validate_python("  Reviewed with clinical leads  ") == (
-        "Reviewed with clinical leads"
-    )
-    assert adapter.validate_python("a" * NOTE_MAX_LENGTH) == "a" * NOTE_MAX_LENGTH
-    with pytest.raises(ValidationError) as refused:
-        adapter.validate_python("a" * (NOTE_MAX_LENGTH + 1))
-    assert [(tuple(error["loc"]), error["type"]) for error in refused.value.errors()] == [
-        ((), "too_long")
-    ]
 
 
 @pytest.mark.parametrize("model", SAVE_MODELS, ids=["save", "save-and-publish"])

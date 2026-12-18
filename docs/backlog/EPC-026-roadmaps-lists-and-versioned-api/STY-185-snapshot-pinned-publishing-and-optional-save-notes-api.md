@@ -148,7 +148,13 @@ latestSnapshotId, publishedSnapshotId }`) populated from every `RoadmapResponse`
 
 ## Starting point
 
-- Audited at `edd15b8a` (2026-12-13):
+- Audited at `edd15b8a` (2026-12-13); save-side notes, `wire.ChangeSetNote`,
+  `open_editable_change(..., note=...)`, save `request_hash` note hashing across all
+  three `PublishMode`s, and the `ADR-015` / threat-model redaction amendments were
+  delivered by
+  [STY-224](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-224-accept-notes-on-roadmap-saves.md)
+  (and shared v2 snapshot validation by
+  [STY-184](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md)):
   - `apps/api/src/roadmaps_api/repositories/publications.py` already separates
     `latest_snapshot_id()` from `publish(snapshot_id, change_set_id=...)`; `publications`
     enforces `fk_publications_tenant_id_snapshot_id_snapshots` on `(tenant_id, roadmap_id,

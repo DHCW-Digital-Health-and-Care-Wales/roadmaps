@@ -16,7 +16,8 @@ marked _(API only)_ name what the API stores and the editor does not yet use.
   Roadmap index, Worksheet, Item ID
 - [Tenancy and history](#tenancy-and-history): Tenant, Membership, Sign-in identity,
   Admin, Viewer, Assignment, Assigned lead, Scratch, Your private edits, Draft,
-  Change set, Save note, Snapshot, Publication, Published versions, Unpublished draft changes, Retired
+  Change set, Save note, Snapshot, Publication, Published versions, Unpublished draft
+  changes, Retired
 - [Connection](#connection): Connection, Session, Expired session, Renew, Access token
 - [Problems](#problems): Problem kind, Retryable problem, Forbidden
 - [Languages](#languages): Supported language, Catalogue, Endonym

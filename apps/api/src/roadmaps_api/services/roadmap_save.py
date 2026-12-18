@@ -363,7 +363,7 @@ def _request_hash(
     scratch_version: UUID,
     publish: PublishMode,
     *,
-    note: str | None = None,
+    note: str | None,
 ) -> bytes:
     """The request's hash, naming its route, mode and note, so a key replays only its own call."""
     request: dict[str, object] = {
@@ -418,10 +418,10 @@ def _publish(
 ) -> bool:
     """Publishes the roadmap's latest snapshot in a signed-off `'publish'` change set.
 
-    Under the call's request hash, in `batch_ref`'s batch if given, carrying `note` only
-    when `'publish'` is the sole committed change set (STY-224, STY-185 D6). False, keeping
-    the change set open to be rolled back, when the roadmap is published at its latest
-    snapshot already, which only a call whose save wrote nothing meets.
+    Under the call's request hash, in `batch_ref`'s batch if given, carrying `note` (the
+    caller passes `None` when a `'save'` in the batch owns it; STY-224, STY-185 D6). False,
+    keeping the change set open to be rolled back, when the roadmap is published at its
+    latest snapshot already, which only a call whose save wrote nothing meets.
     """
     change_sets = RoadmapChangeSetRepository(
         session, call.tenant.tenant_id, roadmap_id=call.roadmap_id, kind="publish"

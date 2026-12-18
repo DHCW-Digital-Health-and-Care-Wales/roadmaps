@@ -192,8 +192,7 @@ LocalisedTextValue = Annotated[
 ProductLeadValue = Annotated[
     str, REQUEST_TEXT, Field(min_length=1, max_length=ROADMAP_PRODUCT_LEAD_MAX_LENGTH)
 ]
-# An optional human note recorded on a change set, as `change_sets.note` holds it
-# (STY-224, STY-185 D4).
+# A human note recorded on a change set, as `change_sets.note` holds it (STY-224, STY-185 D4).
 ChangeSetNote = Annotated[str, REQUEST_TEXT, Field(min_length=1, max_length=NOTE_MAX_LENGTH)]
 
 

@@ -126,6 +126,14 @@ class Api:
             json={"scratchVersion": str(version), **republishing, **noted},
         )
 
+    def publish(self, person: str = "admin") -> None:
+        """Publishes the roadmap's latest snapshot through `POST …/publish`."""
+        response = self.client.post(
+            f"/api/v1/tenants/alpha/roadmaps/{self.env.roadmap}/publish",
+            headers=self.sign_in_as(person) | {"Idempotency-Key": str(uuid.uuid4())},
+        )
+        assert response.status_code == 200, response.text
+
     def snapshots(self, person: str) -> list[dict[str, Any]]:
         """The roadmap's snapshots as `GET …/snapshots` answers them."""
         response = self.client.get(
@@ -288,11 +296,7 @@ def test_a_save_republishes_a_published_roadmap_only_when_asked(
     republish: bool | None,  # noqa: FBT001 - a parameter
     republished: bool,  # noqa: FBT001 - a parameter
 ) -> None:
-    published = api.client.post(
-        f"/api/v1/tenants/alpha/roadmaps/{env.roadmap}/publish",
-        headers=api.sign_in_as("admin") | {"Idempotency-Key": str(uuid.uuid4())},
-    )
-    assert published.status_code == 200, published.text
+    api.publish()
     pinned = _active_snapshot(worker_database, env)
     version = api.put_scratch("lead", {"roadmap": {"title": edit("Roadmap roadmap", "Saved")}})
 
@@ -486,6 +490,7 @@ def test_a_caller_who_may_not_save_or_a_roadmap_not_there_is_refused(  # noqa: P
     api: Api,
     env: SaveFixture,
     worker_database: str,
+    lines: Lines,
     caller: str,
     roadmap: str,
     status: int,
@@ -494,9 +499,11 @@ def test_a_caller_who_may_not_save_or_a_roadmap_not_there_is_refused(  # noqa: P
     roadmap_id = {"roadmap": env.roadmap, "retired": env.retired}
     change_sets = _change_sets(worker_database)
 
-    response = api.save(caller, uuid.uuid7(), roadmap_id=roadmap_id[roadmap])
+    response = api.save(caller, uuid.uuid7(), roadmap_id=roadmap_id[roadmap], note=PLANTED)
 
     assert (response.status_code, response.json()["code"]) == (status, code)
+    assert PLANTED not in response.text
+    assert PLANTED not in str(lines.read())
     assert _change_sets(worker_database) == change_sets
 
 
@@ -666,11 +673,7 @@ def test_save_routes_trim_note_show_it_in_snapshots_and_hash_it_for_replay(  # n
     publishes: bool,  # noqa: FBT001 - a parameter
 ) -> None:
     if republish:
-        published = api.client.post(
-            f"/api/v1/tenants/alpha/roadmaps/{env.roadmap}/publish",
-            headers=api.sign_in_as("admin") | {"Idempotency-Key": str(uuid.uuid4())},
-        )
-        assert published.status_code == 200, published.text
+        api.publish()
     version = api.put_scratch("lead", {"roadmap": {"title": edit("Roadmap roadmap", "Saved")}})
     key = uuid.uuid4()
     raw_note = f" \t{PLANTED} — clinical review\n "
@@ -748,11 +751,7 @@ def test_publish_only_convergence_keeps_note_on_publish_without_creating_snapsho
     published_older: bool,  # noqa: FBT001 - a parameter
 ) -> None:
     if published_older:
-        published = api.client.post(
-            f"/api/v1/tenants/alpha/roadmaps/{env.roadmap}/publish",
-            headers=api.sign_in_as("admin") | {"Idempotency-Key": str(uuid.uuid4())},
-        )
-        assert published.status_code == 200, published.text
+        api.publish()
         vision = {"roadmap": {"vision": edit("Vision", "Ahead vision")}}
         co_saved = api.save("co_lead", api.put_scratch("co_lead", vision))
         assert co_saved.status_code == 200, co_saved.text
@@ -803,16 +802,11 @@ def test_publish_only_convergence_keeps_note_on_publish_without_creating_snapsho
 @pytest.mark.parametrize("route", ["save", "save-and-publish"])
 def test_full_convergent_noop_with_note_creates_no_snapshot_or_change_set(
     api: Api,
-    env: SaveFixture,
     worker_database: str,
     route: str,
 ) -> None:
     if route == "save-and-publish":
-        published = api.client.post(
-            f"/api/v1/tenants/alpha/roadmaps/{env.roadmap}/publish",
-            headers=api.sign_in_as("admin") | {"Idempotency-Key": str(uuid.uuid4())},
-        )
-        assert published.status_code == 200, published.text
+        api.publish()
     version = api.put_scratch(
         "lead", {"roadmap": {"title": edit("Older title", "Roadmap roadmap")}}
     )

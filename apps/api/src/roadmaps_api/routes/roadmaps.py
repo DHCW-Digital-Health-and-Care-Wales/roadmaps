@@ -612,9 +612,8 @@ def save_roadmap(
 
     With `republishIfPublished`, a roadmap published when the save holds its lock is
     republished in the same transaction, and one a caller may not publish answers `403`,
-    nothing saved (STY-148 S1). An optional `note` is trimmed and stored on `'save'` when
-    it commits (leaving any paired `'publish'` note `null`), on `'publish'` when `'save'`
-    converges and only `'publish'` commits, and dropped on a full no-op (STY-224).
+    nothing saved (STY-148 S1). An optional `note` is stored with the save, or with the
+    publication when only publication happens, and dropped when nothing changes (STY-224).
     """
     publish = PublishMode.IF_PUBLISHED if body.republish_if_published else PublishMode.NONE
     with _answering_save_refusals():

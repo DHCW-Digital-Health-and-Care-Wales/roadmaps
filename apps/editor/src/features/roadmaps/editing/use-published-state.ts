@@ -31,7 +31,6 @@ import {
   usePendingChangesStore,
 } from "./pending-changes-context"
 import { publishAction, type PublishNotice } from "./pending-changes-store"
-import { editingHoldReason, holdsPublish } from "./scratch-sync-policy"
 import { cachedChoiceLists, unlistedNames } from "./unlisted-names"
 import { CURRENT_TEXT, useControllerSave } from "./use-controller-save"
 import {
@@ -115,7 +114,7 @@ export interface PublishedState {
 export function usePublishedState(
   roadmap: Roadmap,
   items: readonly RoadmapItem[] | undefined,
-  options?: { readonly scratchPublishHeld?: boolean | undefined },
+  options: { readonly scratchPublishHeld: boolean },
 ): PublishedState {
   const store = usePendingChangesStore()
   const queryClient = useQueryClient()
@@ -153,14 +152,7 @@ export function usePublishedState(
   const reviewing =
     outcome?.kind === "refused" &&
     openConflicts(outcome.conflicts, changes).length > 0
-  const scratchBlocksPublish =
-    publishing &&
-    (options?.scratchPublishHeld ??
-      holdsPublish(
-        scratchSnapshot,
-        scratchSnapshot !== null &&
-          editingHoldReason(scratchSnapshot.phase, roadmap.canEdit) !== null,
-      ))
+  const scratchBlocksPublish = publishing && options.scratchPublishHeld
   const pending =
     writing ||
     savingWithController ||

@@ -67,7 +67,7 @@ function renderHeldPublish(
   const scope = { current: "dhcw" }
   const rendered = renderHookWithProviders(
     () => ({
-      ...usePublishedState(roadmap, []),
+      ...usePublishedState(roadmap, [], { scratchPublishHeld: false }),
       store: usePendingChangesStore(),
     }),
     {
@@ -314,7 +314,7 @@ describe("usePublishedState's publish, bound to the tenant it was made in (STY-1
     const { result, heldState } = renderHookWithProviders(
       () => ({
         roadmaps: useRoadmaps(),
-        state: usePublishedState(roadmap, []),
+        state: usePublishedState(roadmap, [], { scratchPublishHeld: false }),
       }),
       {
         authMode: "api",
@@ -367,7 +367,7 @@ describe("usePublishedState via ScratchSyncController in API mode (STY-186 D16, 
     const repoSetPublishedSpy = vi.spyOn(repository, "setRoadmapPublished")
     const rendered = renderHookWithProviders(
       () => ({
-        ...usePublishedState(roadmap, []),
+        ...usePublishedState(roadmap, [], { scratchPublishHeld: false }),
         store: usePendingChangesStore(),
       }),
       {

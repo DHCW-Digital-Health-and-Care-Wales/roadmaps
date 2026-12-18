@@ -83,8 +83,10 @@ export interface ScratchSyncSnapshot {
    */
   readonly hasUnsyncedWork: boolean
   /**
-   * Whether page edit controls must be held (`aria-disabled`, D12): `true` during
-   * initial `GET`, initial-load failure, `1A3` stale-tab `409` and `1A6` unreadable.
+   * Controller-only phase hold (`EDITING_HELD_PHASES`): `true` during initial `GET`,
+   * initial-load failure, `1A3` stale-tab `409` and `1A6` unreadable. Page UI combines
+   * this with pre-hydration `idle` and the remount fresh-read wait through
+   * `editingHoldReason` and `useRoadmapScratchSync`.
    */
   readonly editingHeld: boolean
   /** Active error kind for `load-failed`, `sync-failed` (`1A2`) or `unreadable` discard failure. */

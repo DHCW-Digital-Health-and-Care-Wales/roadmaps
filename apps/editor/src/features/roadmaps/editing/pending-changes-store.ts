@@ -77,17 +77,47 @@ export function discardable(
   return !snapshot.publishing.has(roadmapId)
 }
 
+/**
+ * Whether a `store.update` came from a user edit/undo (`"user"`, the default) or from
+ * non-user reconciliation/settlement (`"reconcile"`). Every write that is not a user's
+ * edit or undo must pass `{ source: "reconcile" }`.
+ */
+export type PendingUpdateSource = "user" | "reconcile"
+
+interface RoadmapChangeHandlers {
+  readonly onUpdate: (
+    changes: RoadmapChanges | undefined,
+    previous: RoadmapChanges | undefined,
+    source: PendingUpdateSource,
+  ) => void
+  readonly onDiscard: () => void
+}
+
 export interface PendingChangesStore {
   readonly getSnapshot: () => PendingChangesSnapshot
   readonly subscribe: (listener: () => void) => () => void
   /**
+   * Subscribes to per-roadmap edit updates and lifecycle discards: `onUpdate` fires on
+   * `update(roadmapId, ...)` (including when an edit or undo leaves none), while
+   * `onDiscard` fires on `discard`, `discardAll` and `removeRoadmap` so an attached
+   * scratch controller detaches synchronously without sending a zero-edit delete
+   * (STY-186 D15).
+   */
+  readonly subscribeChanges: (
+    roadmapId: string,
+    handlers: RoadmapChangeHandlers,
+  ) => () => void
+  /**
    * Replaces a roadmap's changes with `edit`'s result, its pending orders settled
    * against the roadmap's items as last read (`settleOrders`); none left removes the
-   * entry.
+   * entry. Defaults to `source: "user"`; every write that is not a user edit or undo
+   * (read reconciliation, publish settlement, refusal clean-up) must pass
+   * `{ source: "reconcile" }`.
    */
   readonly update: (
     roadmapId: string,
     edit: (changes: RoadmapChanges) => RoadmapChanges,
+    options?: { readonly source?: PendingUpdateSource | undefined },
   ) => void
   /** Forgets a roadmap's changes. */
   readonly discard: (roadmapId: string) => void
@@ -128,6 +158,29 @@ export function createPendingChangesStore(
     undefined,
 ): PendingChangesStore {
   const store = createExternalStore(EMPTY)
+  const changeListeners = new Map<string, Set<RoadmapChangeHandlers>>()
+  const notifyUpdate = (
+    roadmapId: string,
+    changes: RoadmapChanges | undefined,
+    previous: RoadmapChanges | undefined,
+    source: PendingUpdateSource,
+  ) => {
+    const listeners = changeListeners.get(roadmapId)
+    if (!listeners) return
+    for (const listener of [...listeners]) {
+      listener.onUpdate(changes, previous, source)
+    }
+  }
+  const notifyDiscard = (roadmapId: string) => {
+    const listeners = changeListeners.get(roadmapId)
+    if (!listeners) return
+    for (const listener of [...listeners]) listener.onDiscard()
+  }
+  const notifyDiscardAll = () => {
+    for (const roadmapId of [...changeListeners.keys()]) {
+      notifyDiscard(roadmapId)
+    }
+  }
   const patch = (next: Partial<PendingChangesSnapshot>) => {
     const snapshot = { ...store.getSnapshot(), ...next }
     store.setSnapshot({
@@ -139,7 +192,21 @@ export function createPendingChangesStore(
   return {
     getSnapshot: store.getSnapshot,
     subscribe: store.subscribe,
-    update(roadmapId, edit) {
+    subscribeChanges(roadmapId, handlers) {
+      let listeners = changeListeners.get(roadmapId)
+      if (!listeners) {
+        listeners = new Set()
+        changeListeners.set(roadmapId, listeners)
+      }
+      listeners.add(handlers)
+      return () => {
+        const current = changeListeners.get(roadmapId)
+        if (!current) return
+        current.delete(handlers)
+        if (current.size === 0) changeListeners.delete(roadmapId)
+      }
+    },
+    update(roadmapId, edit, options) {
       const { changes } = store.getSnapshot()
       const current = changes.get(roadmapId)
       const edited = edit(current ?? NO_CHANGES)
@@ -151,16 +218,25 @@ export function createPendingChangesStore(
       if (emptied) updated.delete(roadmapId)
       else updated.set(roadmapId, next)
       patch({ changes: updated })
+      notifyUpdate(
+        roadmapId,
+        emptied ? undefined : next,
+        current,
+        options?.source ?? "user",
+      )
     },
     discard(roadmapId) {
       const { changes } = store.getSnapshot()
-      if (!changes.has(roadmapId)) return
-      const remaining = new Map(changes)
-      remaining.delete(roadmapId)
-      patch({ changes: remaining })
+      if (changes.has(roadmapId)) {
+        const remaining = new Map(changes)
+        remaining.delete(roadmapId)
+        patch({ changes: remaining })
+      }
+      notifyDiscard(roadmapId)
     },
     discardAll() {
       if (store.getSnapshot().changes.size > 0) patch({ changes: new Map() })
+      notifyDiscardAll()
     },
     startPublish(roadmapId) {
       const { publishing, notices } = store.getSnapshot()
@@ -198,16 +274,18 @@ export function createPendingChangesStore(
     },
     removeRoadmap(roadmapId) {
       const { changes, notices, removed } = store.getSnapshot()
-      if (!changes.has(roadmapId)) return
-      const remaining = new Map(changes)
-      remaining.delete(roadmapId)
-      const otherNotices = new Map(notices)
-      otherNotices.delete(roadmapId)
-      patch({
-        changes: remaining,
-        notices: otherNotices,
-        removed: new Set([...removed, roadmapId]),
-      })
+      if (changes.has(roadmapId)) {
+        const remaining = new Map(changes)
+        remaining.delete(roadmapId)
+        const otherNotices = new Map(notices)
+        otherNotices.delete(roadmapId)
+        patch({
+          changes: remaining,
+          notices: otherNotices,
+          removed: new Set([...removed, roadmapId]),
+        })
+      }
+      notifyDiscard(roadmapId)
     },
     restoreRoadmaps(roadmapIds) {
       const { removed } = store.getSnapshot()

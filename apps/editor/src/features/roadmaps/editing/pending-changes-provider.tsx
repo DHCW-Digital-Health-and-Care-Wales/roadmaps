@@ -118,7 +118,9 @@ function reconcileOnRead(
       for (const id of [...store.getSnapshot().changes.keys()]) {
         const roadmap = roadmaps.find((each) => each.id === id)
         if (roadmap) {
-          store.update(id, (changes) => reconcileRoadmap(changes, roadmap))
+          store.update(id, (changes) => reconcileRoadmap(changes, roadmap), {
+            source: "reconcile",
+          })
         } else {
           store.removeRoadmap(id)
         }
@@ -129,7 +131,9 @@ function reconcileOnRead(
       tail.length === 3 && tail[1] === "items" ? tail[2] : undefined
     if (typeof roadmapId === "string") {
       const items = event.action.data as unknown as readonly RoadmapItem[]
-      store.update(roadmapId, (changes) => reconcileItems(changes, items))
+      store.update(roadmapId, (changes) => reconcileItems(changes, items), {
+        source: "reconcile",
+      })
     }
   })
 }

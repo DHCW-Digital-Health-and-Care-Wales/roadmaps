@@ -127,7 +127,10 @@ function createTestServices({
     },
     currentSession: () => currentAuthSession(authClient),
   })
-  const heldState = createAppHeldState(queryClient)
+  const heldState = createAppHeldState(queryClient, {
+    scratchRepositoryFor,
+    getAuthClient: () => authClient,
+  })
   const authClient = createFakeAuthClient(authState, {
     mode: authMode,
     providers: signInProviders,

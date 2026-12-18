@@ -6,7 +6,7 @@
   `STY-190`, `STY-193` and `STY-194` Placeholder; `CHO-101`
   and `CHO-111` Proposed; `CHO-074` Placeholder.
 - **Progress**: 32 of 35 terminal. `CHO-101` is selectable (`CHO-111` waits on `STY-187`).
-  Drafting API stories are done; continue drafting in `EPC-027` (`STY-226`).
+  Drafting API stories are done; continue drafting in `EPC-027` (`STY-186`).
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary

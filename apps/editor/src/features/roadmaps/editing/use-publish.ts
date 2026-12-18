@@ -106,12 +106,15 @@ export function usePublish(
       case "published": {
         const published: PublishNotice = { action: did, kind: "published" }
         const settle = () => {
-          store.update(roadmap.id, (changes) =>
-            settleReadBack(
-              changes,
-              sent,
-              queryClient.getQueryData(scope.keys.items(roadmap.id)),
-            ),
+          store.update(
+            roadmap.id,
+            (changes) =>
+              settleReadBack(
+                changes,
+                sent,
+                queryClient.getQueryData(scope.keys.items(roadmap.id)),
+              ),
+            { source: "reconcile" },
           )
         }
         if (!holding) {
@@ -132,8 +135,10 @@ export function usePublish(
         notice = null
         break
       case "refused":
-        store.update(roadmap.id, (changes) =>
-          discardItems(changes, outcome.missingItems),
+        store.update(
+          roadmap.id,
+          (changes) => discardItems(changes, outcome.missingItems),
+          { source: "reconcile" },
         )
         notice = {
           action,

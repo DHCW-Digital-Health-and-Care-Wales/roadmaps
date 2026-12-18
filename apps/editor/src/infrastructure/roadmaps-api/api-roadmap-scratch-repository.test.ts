@@ -1,5 +1,8 @@
 import type {
+  MatchOrAddTagRequest,
   PutRoadmapScratchRequest,
+  SaveAndPublishRoadmapRequest,
+  SaveRoadmapRequest,
   StoredRoadmapScratchResponse,
 } from "@roadmaps/api-types"
 import { HttpResponse } from "msw"
@@ -45,7 +48,9 @@ const PERSON_ID = "6f1c3a52-8a8e-4c1e-9d55-0b6a3c1e2f40"
 const ROADMAP_RESPONSE = createTestRoadmapResponse()
 const ROADMAP_UUID = ROADMAP_RESPONSE.id
 const ROADMAP = { itemsLocation: ROADMAP_UUID }
-const SCRATCH_PATH = `/api/v1/tenants/dhcw/roadmaps/${ROADMAP_UUID}/scratch`
+const ROADMAP_PATH = `/api/v1/tenants/dhcw/roadmaps/${ROADMAP_UUID}`
+const SCRATCH_PATH = `${ROADMAP_PATH}/scratch`
+const TAGS_PATH = "/api/v1/tenants/dhcw/tags"
 
 const RESOLVED_CARERS: ScratchTag = {
   id: CARERS,
@@ -550,4 +555,348 @@ describe("ApiRoadmapScratchRepository non-outcome refusals (STY-225 S2)", () => 
       await expect(call(scratch)).rejects.toMatchObject({ kind })
     },
   )
+})
+
+describe("ApiRoadmapScratchRepository.resolveTags (STY-226 S1, STY-186 D2, D9)", () => {
+  it("resolves pending tags via POST /tags with their stable UUIDv7 and flags swapped existing tenant IDs", async () => {
+    const posted: { body: MatchOrAddTagRequest; key: string | null }[] = []
+    const existingTenantId = scratchTestId("77")
+    const pendingNewId = scratchTestId("81")
+    const pendingMatchedId = scratchTestId("82")
+
+    server.use(
+      http.post(TAGS_PATH, async ({ request }) => {
+        const body = (await request.json()) as MatchOrAddTagRequest
+        posted.push({ body, key: request.headers.get("Idempotency-Key") })
+        if (body.name.en === "Matched tag") {
+          return HttpResponse.json({
+            id: existingTenantId,
+            name: { en: "Matched tag", cy: "Tag wedi'i baru" },
+          })
+        }
+        return HttpResponse.json({
+          id: body.id,
+          name: { en: body.name.en, cy: null },
+        })
+      }),
+    )
+
+    const { scratch } = makeRepositories()
+    const outcome = await scratch.resolveTags([
+      { id: pendingNewId, en: "  Outpatients  " },
+      { id: pendingMatchedId, en: "Matched   tag" },
+      { id: null, en: "Fresh tag" },
+    ])
+
+    expect(outcome.status).toBe("resolved")
+    if (outcome.status !== "resolved") return
+    expect(outcome.tags).toHaveLength(3)
+    expect(outcome.tags[0]).toEqual({
+      requestedId: pendingNewId,
+      requestedEn: "Outpatients",
+      tag: { id: pendingNewId, en: "Outpatients", cy: "" },
+    })
+    expect(outcome.tags[1]).toEqual({
+      requestedId: pendingMatchedId,
+      requestedEn: "Matched tag",
+      tag: { id: existingTenantId, en: "Matched tag", cy: "Tag wedi'i baru" },
+    })
+    expect(outcome.tags[2]?.requestedId).toBe(outcome.tags[2]?.tag.id)
+    expect(outcome.tags[2]?.requestedEn).toBe("Fresh tag")
+    expect(outcome.tags[2]?.tag.en).toBe("Fresh tag")
+    expect(posted.map(({ body }) => body.name.en)).toEqual([
+      "Outpatients",
+      "Matched tag",
+      "Fresh tag",
+    ])
+    expect(posted.every(({ key }) => key !== null && key.length > 0)).toBe(true)
+  })
+
+  it("returns retired tag names alongside any tags already resolved on 409 tag.retired", async () => {
+    const activeId = scratchTestId("83")
+    const retiredId = scratchTestId("84")
+    server.use(
+      http.post(TAGS_PATH, async ({ request }) => {
+        const body = (await request.json()) as MatchOrAddTagRequest
+        if (body.name.en === "Retired tag") {
+          return errorEnvelope(409, "tag.retired")
+        }
+        return HttpResponse.json({
+          id: body.id,
+          name: { en: body.name.en, cy: null },
+        })
+      }),
+    )
+
+    const { scratch } = makeRepositories()
+    await expect(
+      scratch.resolveTags([
+        { id: activeId, en: "Active tag" },
+        { id: retiredId, en: "Retired tag" },
+      ]),
+    ).resolves.toEqual({
+      status: "retired",
+      retired: [{ en: "Retired tag", cy: "" }],
+      resolved: [
+        {
+          requestedId: activeId,
+          requestedEn: "Active tag",
+          tag: { id: activeId, en: "Active tag", cy: "" },
+        },
+      ],
+    })
+  })
+
+  it("rejects a blank tag name before sending any POST /tags request", async () => {
+    let calls = 0
+    server.use(
+      http.post(TAGS_PATH, () => {
+        calls += 1
+        return HttpResponse.json({
+          id: scratchTestId("86"),
+          name: { en: "Valid", cy: null },
+        })
+      }),
+    )
+
+    const { scratch } = makeRepositories()
+    await expect(
+      scratch.resolveTags([
+        { id: scratchTestId("86"), en: "Valid" },
+        { id: scratchTestId("87"), en: "   " },
+      ]),
+    ).rejects.toThrow()
+    expect(calls).toBe(0)
+  })
+
+  it("never replays POST /tags on network failure", async () => {
+    let calls = 0
+    server.use(
+      http.post(TAGS_PATH, () => {
+        calls += 1
+        return HttpResponse.error()
+      }),
+    )
+
+    const { scratch } = makeRepositories()
+    await expect(
+      scratch.resolveTags([{ id: scratchTestId("85"), en: "Flaky" }]),
+    ).rejects.toThrow()
+    expect(calls).toBe(1)
+  })
+})
+
+describe("ApiRoadmapScratchRepository.saveScratch (STY-226 S1–S2, STY-186 D9, D16)", () => {
+  it("posts POST .../save with scratchVersion and republishIfPublished: true (D9 parity)", async () => {
+    const bodies: SaveRoadmapRequest[] = []
+    server.use(
+      http.post(`${ROADMAP_PATH}/save`, async ({ request }) => {
+        bodies.push((await request.json()) as SaveRoadmapRequest)
+        return HttpResponse.json(
+          createTestRoadmapResponse({ publication: null }),
+        )
+      }),
+    )
+
+    const { scratch } = makeRepositories()
+    await expect(
+      scratch.saveScratch(ROADMAP, {
+        mode: "save",
+        scratchVersion: VERSION_1,
+        changes: SAMPLE_CHANGES,
+      }),
+    ).resolves.toEqual({ status: "saved", public: false })
+
+    expect(bodies).toEqual([
+      { scratchVersion: VERSION_1, republishIfPublished: true },
+    ])
+  })
+
+  it("posts POST .../save-and-publish with scratchVersion (D16) and treats an unpublished answer as unconfirmed", async () => {
+    const bodies: SaveAndPublishRoadmapRequest[] = []
+    let published = true
+    server.use(
+      http.post(`${ROADMAP_PATH}/save-and-publish`, async ({ request }) => {
+        bodies.push((await request.json()) as SaveAndPublishRoadmapRequest)
+        return HttpResponse.json(
+          createTestRoadmapResponse(published ? {} : { publication: null }),
+        )
+      }),
+    )
+
+    const { scratch } = makeRepositories()
+    await expect(
+      scratch.saveScratch(ROADMAP, {
+        mode: "save-and-publish",
+        scratchVersion: VERSION_1,
+        changes: SAMPLE_CHANGES,
+      }),
+    ).resolves.toEqual({ status: "saved", public: true })
+    expect(bodies).toEqual([{ scratchVersion: VERSION_1 }])
+
+    published = false
+    await expect(
+      scratch.saveScratch(ROADMAP, {
+        mode: "save-and-publish",
+        scratchVersion: VERSION_2,
+        changes: SAMPLE_CHANGES,
+      }),
+    ).resolves.toEqual({ status: "unconfirmed" })
+  })
+
+  it("returns unconfirmed when every save answer is lost on the network", async () => {
+    server.use(http.post(`${ROADMAP_PATH}/save`, () => HttpResponse.error()))
+
+    const { scratch } = makeRepositories()
+    await expect(
+      scratch.saveScratch(ROADMAP, {
+        mode: "save",
+        scratchVersion: VERSION_1,
+        changes: SAMPLE_CHANGES,
+      }),
+    ).resolves.toEqual({ status: "unconfirmed" })
+  })
+
+  it("rethrows a 500 error with its status intact", async () => {
+    server.use(
+      http.post(`${ROADMAP_PATH}/save`, () =>
+        errorEnvelope(500, "request.internal_error"),
+      ),
+    )
+    const { scratch } = makeRepositories()
+
+    await expect(
+      scratch.saveScratch(ROADMAP, {
+        mode: "save",
+        scratchVersion: VERSION_1,
+        changes: SAMPLE_CHANGES,
+      }),
+    ).rejects.toMatchObject({ status: 500 })
+  })
+
+  it("returns version-conflict on 409 scratch.version_conflict without retrying", async () => {
+    let calls = 0
+    server.use(
+      http.post(`${ROADMAP_PATH}/save`, () => {
+        calls += 1
+        return errorEnvelope(409, "scratch.version_conflict")
+      }),
+    )
+
+    const { scratch } = makeRepositories()
+    await expect(
+      scratch.saveScratch(ROADMAP, {
+        mode: "save",
+        scratchVersion: VERSION_1,
+        changes: SAMPLE_CHANGES,
+      }),
+    ).resolves.toEqual({ status: "version-conflict" })
+    expect(calls).toBe(1)
+  })
+
+  it("returns unreadable on 409 scratch.unreadable and roadmap-not-found on 404", async () => {
+    server.use(
+      http.post(`${ROADMAP_PATH}/save`, () =>
+        errorEnvelope(409, "scratch.unreadable"),
+      ),
+    )
+    const { scratch } = makeRepositories()
+    await expect(
+      scratch.saveScratch(ROADMAP, {
+        mode: "save",
+        scratchVersion: VERSION_1,
+        changes: SAMPLE_CHANGES,
+      }),
+    ).resolves.toEqual({ status: "unreadable" })
+
+    server.use(
+      http.post(`${ROADMAP_PATH}/save`, () =>
+        errorEnvelope(404, "request.not_found"),
+      ),
+    )
+    await expect(
+      scratch.saveScratch(ROADMAP, {
+        mode: "save",
+        scratchVersion: VERSION_1,
+        changes: SAMPLE_CHANGES,
+      }),
+    ).resolves.toEqual({ status: "roadmap-not-found" })
+  })
+
+  it("maps 409 roadmap.conflict and 409 roadmap.choice_not_listed using resolved and pending tag names", async () => {
+    const resolvedWheelchair: ScratchTag = {
+      id: scratchTestId("88"),
+      en: "Wheelchair users",
+      cy: "",
+    }
+    const resolvedHomeVisits: ScratchTag = {
+      id: scratchTestId("89"),
+      en: "Home Visits",
+      cy: "",
+    }
+
+    server.use(
+      http.post(`${ROADMAP_PATH}/save`, () =>
+        errorEnvelope(409, "roadmap.conflict", {
+          roadmapConflicts: [{ field: "title", current: "Co-lead title" }],
+          itemConflicts: [],
+          orderConflicts: [],
+          removalConflicts: [],
+          missingItemIds: [],
+        }),
+      ),
+    )
+
+    const { scratch } = makeRepositories()
+    await expect(
+      scratch.saveScratch(ROADMAP, {
+        mode: "save",
+        scratchVersion: VERSION_1,
+        changes: SAMPLE_CHANGES,
+        resolvedTags: [RESOLVED_CARERS, resolvedWheelchair, resolvedHomeVisits],
+      }),
+    ).resolves.toMatchObject({
+      status: "refused",
+      conflicts: [
+        {
+          subject: "roadmap",
+          field: "title",
+          base: "NHS Wales App",
+          pending: "NHS App",
+          current: "Co-lead title",
+        },
+      ],
+      missingItems: [],
+    })
+
+    server.use(
+      http.post(`${ROADMAP_PATH}/save`, () =>
+        errorEnvelope(409, "roadmap.choice_not_listed", {
+          fields: [],
+          items: [
+            {
+              itemId: BOOKING_ID,
+              tagIds: [resolvedWheelchair.id],
+              organisationIds: [],
+            },
+          ],
+        }),
+      ),
+    )
+    await expect(
+      scratch.saveScratch(ROADMAP, {
+        mode: "save",
+        scratchVersion: VERSION_1,
+        changes: SAMPLE_CHANGES,
+        resolvedTags: [RESOLVED_CARERS, resolvedWheelchair, resolvedHomeVisits],
+      }),
+    ).resolves.toEqual({
+      status: "not-listed",
+      unlisted: {
+        fields: [],
+        tags: [{ en: "Wheelchair users", cy: "" }],
+        organisationIds: [],
+      },
+    })
+  })
 })

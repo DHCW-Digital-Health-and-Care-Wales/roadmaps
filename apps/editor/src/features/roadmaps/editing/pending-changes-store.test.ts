@@ -258,4 +258,52 @@ describe("createPendingChangesStore", () => {
     store.finishPublish("producta", null)
     expect(discardable(store.getSnapshot(), "producta")).toBe(true)
   })
+
+  it("notifies onUpdate with previous changes and source, and onDiscard on discard, discardAll and removeRoadmap (STY-186 D15)", () => {
+    const store = createPendingChangesStore()
+    const updates: {
+      readonly next: typeof retitled | undefined
+      readonly previous: typeof retitled | undefined
+      readonly source: string
+    }[] = []
+    let discards = 0
+    const unsubscribe = store.subscribeChanges("producta", {
+      onUpdate: (next, previous, source) => {
+        updates.push({ next, previous, source })
+      },
+      onDiscard: () => {
+        discards += 1
+      },
+    })
+
+    store.update("producta", () => retitled)
+    store.update("productb", () => retitled)
+    store.update(
+      "producta",
+      (changes) => editRoadmap(changes, roadmap, { title: "Product A" }),
+      { source: "reconcile" },
+    )
+    expect(updates).toEqual([
+      { next: retitled, previous: undefined, source: "user" },
+      { next: undefined, previous: retitled, source: "reconcile" },
+    ])
+    expect(discards).toBe(0)
+
+    store.update("producta", () => retitled)
+    store.discard("producta")
+    store.update("producta", () => retitled)
+    store.discardAll()
+    store.update("producta", () => retitled)
+    store.removeRoadmap("producta")
+    // Even when no local edits remain, discard still notifies so a controller detaches.
+    store.discard("producta")
+    expect(updates).toHaveLength(5)
+    expect(discards).toBe(4)
+
+    unsubscribe()
+    store.update("producta", () => retitled)
+    store.discard("producta")
+    expect(updates).toHaveLength(5)
+    expect(discards).toBe(4)
+  })
 })

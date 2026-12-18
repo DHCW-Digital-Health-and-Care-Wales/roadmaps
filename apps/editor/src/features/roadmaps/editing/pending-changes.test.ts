@@ -13,6 +13,7 @@ import {
 import { addingItems, NEW_CLINIC } from "@/domain/roadmap/testing/test-new-item"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
+import { unsyncedChanges } from "@/domain/roadmap/unsynced-changes"
 
 import {
   applyItemChanges,
@@ -22,9 +23,12 @@ import {
   editItem,
   editRoadmap,
   matchItemChanges,
+  pruneOrphanItemEdits,
   publishesNoItems,
   reconcileItems,
   reconcileRoadmap,
+  recordUserSaveUndos,
+  settleAfterSave,
   settlePublished,
   settleReadBack,
   shownNewItem,
@@ -1449,5 +1453,181 @@ describe("a removed item (STY-070)", () => {
     expect(publishesNoItems([unplaced], removeItem(placed, unplaced, 0))).toBe(
       true,
     )
+  })
+})
+
+describe("countChanges and unsyncedChanges parity (STY-226)", () => {
+  const edited = editItem(NO_CHANGES, undefined, first, 0, {
+    title: "Renamed",
+    phase: "Beta",
+  })
+  const removedWithDormant = removeItem(edited, first, 0)
+  const combined: RoadmapChanges = {
+    ...removedWithDormant,
+    roadmap: editRoadmap(NO_CHANGES, roadmap, {
+      title: "Renamed roadmap",
+      vision: "Updated",
+    }).roadmap,
+    items: [
+      ...removedWithDormant.items,
+      ...editItem(NO_CHANGES, undefined, second, 1, { phase: "Live" }).items,
+    ],
+    newItems: [NEW_CLINIC],
+    orders: [
+      {
+        placement: "now",
+        base: [{ id: "firstidx" }],
+        items: [{ id: null, item: second, position: 1 }],
+      },
+    ],
+  }
+
+  it.each<[string, RoadmapChanges]>([
+    ["empty changes", NO_CHANGES],
+    [
+      "roadmap field edits",
+      editRoadmap(NO_CHANGES, roadmap, { title: "Renamed", vision: "Updated" }),
+    ],
+    ["active item field edits", edited],
+    ["removal with dormant edits beneath it", removedWithDormant],
+    ["new item", addingItems(NEW_CLINIC)],
+    [
+      "combined roadmap, active, dormant, new item, order and removal",
+      combined,
+    ],
+  ])("agrees on %s", (_label, changes) => {
+    expect(unsyncedChanges(changes, NO_CHANGES).count).toBe(
+      countChanges(changes),
+    )
+  })
+})
+
+describe("recordUserSaveUndos and settleAfterSave (STY-226)", () => {
+  const sent = addNewItem(
+    editItem(
+      editRoadmap(NO_CHANGES, roadmap, { title: "Saved Title", vision: "V1" }),
+      undefined,
+      first,
+      0,
+      { title: "Saved First", phase: "Beta" },
+    ),
+    { title: "Saved Card", placement: "now" },
+    [first],
+    () => "newcard1",
+  )
+
+  it("rebases an undone roadmap field, item field and withdrawn new item while dropping untouched sent edits", () => {
+    const afterUserUndo: RoadmapChanges = {
+      ...editItem(
+        editRoadmap(sent, roadmap, { title: roadmap.title.en }),
+        sent.items[0],
+        first,
+        0,
+        { title: first.title.en },
+      ),
+      newItems: [],
+    }
+    const undos = recordUserSaveUndos(null, sent, afterUserUndo, sent)
+    const settled = settleAfterSave(afterUserUndo, sent, undos)
+
+    expect(settled.roadmap).toEqual({
+      title: { base: "Saved Title", value: roadmap.title.en },
+    })
+    expect(settled.items).toHaveLength(1)
+    expect(settled.items[0]?.fields).toEqual({
+      title: { base: "Saved First", value: first.title.en },
+    })
+    expect(settled.items[0]?.item.title.en).toBe("Saved First")
+    expect(settled.removals.map(({ item }) => item.id)).toEqual(["newcard1"])
+  })
+
+  it("clears a recorded reverse edit when a later user edit restores the field", () => {
+    const undone = editRoadmap(sent, roadmap, { title: roadmap.title.en })
+    const afterUndo = recordUserSaveUndos(null, sent, undone, sent)
+    const reEdited = editRoadmap(undone, roadmap, { title: "Saved Title" })
+    const afterReEdit = recordUserSaveUndos(afterUndo, undone, reEdited, sent)
+
+    expect(afterReEdit).toBeNull()
+    expect(settleAfterSave(reEdited, sent, afterReEdit)).toEqual(NO_CHANGES)
+  })
+
+  it("does not turn a removal beneath or during Save into a reverse field edit", () => {
+    const removedFirst = removeItem(sent, first, 0)
+    const undos = recordUserSaveUndos(null, sent, removedFirst, sent)
+    const settled = settleAfterSave(removedFirst, sent, undos)
+
+    expect(undos).toBeNull()
+    expect(settled.removals).toEqual([{ item: first, position: 0 }])
+  })
+
+  it("reconciles reversed item edits against read-back items without reverting converged fields", () => {
+    const undone = editItem(sent, sent.items[0], first, 0, {
+      title: first.title.en,
+    })
+    const undos = recordUserSaveUndos(null, sent, undone, sent)
+    const readBackFirst = {
+      ...first,
+      title: { en: "Saved First", cy: "" },
+      phase: { en: "Beta", cy: "" },
+    }
+    const readBackNew = createTestRoadmapItem("Saved Card", {
+      id: "newcard1",
+      placement: "now",
+    })
+    const converged = reconcileRoadmap(undone, {
+      ...roadmap,
+      title: { en: "Saved Title", cy: "" },
+      vision: { en: "V1", cy: "" },
+    })
+
+    const settled = settleAfterSave(converged, sent, undos, [
+      readBackFirst,
+      readBackNew,
+    ])
+
+    expect(settled.roadmap).toEqual({})
+    expect(settled.items).toEqual([
+      {
+        item: readBackFirst,
+        position: 0,
+        fields: { title: { base: "Saved First", value: first.title.en } },
+      },
+    ])
+  })
+})
+
+describe("pruneOrphanItemEdits (STY-226, STY-186 D8)", () => {
+  it("drops active edits to deleted API items while keeping surviving items, Sheets-style null-ID items and dormant edits beneath removals", () => {
+    const sheetsItem = createTestRoadmapItem("Sheets row", {
+      id: null,
+      placement: "now",
+    })
+    const removedItem = createTestRoadmapItem("Deleted under removal", {
+      id: "removed-id",
+      placement: "later",
+    })
+    let changes = editItem(NO_CHANGES, undefined, first, 0, {
+      title: "Orphan edit",
+    })
+    changes = editItem(changes, undefined, second, 1, {
+      title: "Surviving edit",
+    })
+    changes = editItem(changes, undefined, sheetsItem, 2, {
+      title: "Sheets edit",
+    })
+    changes = editItem(changes, undefined, removedItem, 3, {
+      title: "Dormant edit",
+    })
+    changes = removeItem(changes, removedItem, 3)
+
+    const result = pruneOrphanItemEdits(changes, [second])
+
+    expect(result.droppedCount).toBe(1)
+    expect(result.changes.items.map(({ item }) => item.id)).toEqual([
+      second.id,
+      null,
+      removedItem.id,
+    ])
+    expect(result.changes.removals).toEqual(changes.removals)
   })
 })

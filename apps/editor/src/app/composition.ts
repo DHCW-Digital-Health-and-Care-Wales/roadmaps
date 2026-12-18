@@ -214,7 +214,12 @@ export function composeApp(config: AppConfig = defaultConfig): AppServices {
     },
     currentSession: () => currentAuthSession(authClient),
   })
-  const heldState = createAppHeldState(queryClient)
+  const heldState = createAppHeldState(queryClient, {
+    // Both callbacks read `scratchRepositoryFor` and `authClient` assigned immediately
+    // below, before any controller is created or any request starts (STY-226).
+    scratchRepositoryFor: (tenantSlug) => scratchRepositoryFor(tenantSlug),
+    getAuthClient: () => authClient,
+  })
   const {
     authClient,
     roadmapRepositoryFor,

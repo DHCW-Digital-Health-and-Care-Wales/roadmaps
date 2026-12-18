@@ -71,6 +71,7 @@ describe("composeApp, Google Sheets mode (S1, S2)", () => {
     expect(services.assignmentsRepositoryFor(null)).toBeNull()
     expect(services.scratchRepositoryFor("dhcw")).toBeNull()
     expect(services.scratchRepositoryFor(null)).toBeNull()
+    expect(services.heldState.scratchSync.controllerFor("dhcw", "a")).toBeNull()
   })
 })
 
@@ -247,6 +248,12 @@ describe("composeApp, API mode (S1, D8, D13)", () => {
     expect(
       dhcwScratch?.itemsRevision({ itemsLocation: dhcwRoadmap.id }),
     ).toBeUndefined()
+    expect(
+      composed.heldState.scratchSync.controllerFor("dhcw", "dhcw-roadmap"),
+    ).not.toBeNull()
+    expect(
+      composed.heldState.scratchSync.controllerFor(null, "dhcw-roadmap"),
+    ).toBeNull()
   })
 
   it("clears cached items revisions on auth.person_mismatch (STY-225 S2, ADR-018)", async () => {

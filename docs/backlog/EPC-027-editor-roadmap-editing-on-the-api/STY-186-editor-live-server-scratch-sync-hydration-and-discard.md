@@ -245,7 +245,7 @@ and this story settle)
   `POST …/publish` without `"Mark as updated today"`.)
 - **D17** (owner, 2026-12-16, sizing approval): [STY-225](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-225-round-trip-editor-private-edits.md) supplies
   the port, adapter, structured queries and lossless conversion.
-  [STY-226](STY-226-serialise-editor-scratch-sync-and-save.md) supplies the tested external store, unsynced delta,
+  [STY-226](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-226-serialise-editor-scratch-sync-and-save.md) supplies the tested external store, unsynced delta,
   reconciliation and queue. This supersedes D13's size estimate, not its
   split of leave warnings to STY-198.
 - **D18** (owner, 2026-12-16, sizing approval): keep S1–S6 here for activation,

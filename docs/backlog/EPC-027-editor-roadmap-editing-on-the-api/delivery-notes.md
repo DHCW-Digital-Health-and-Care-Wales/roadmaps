@@ -93,3 +93,11 @@ What agents delivering or reviewing this epic's stories need, beside
   `unconditional`), neither `writeScratch` nor `discardScratch` replays on network
   failure or calls `POST /tags`, and callers carry both `pendingTags` and `resolvedTags`
   across `readScratch`/`writeScratch` calls so value-only tenant tag UUIDs survive sync.
+- **External local discards auto-detach the scratch controller with zero `DELETE`**
+  (`STY-226`): `HeldState.scratchSync` holds one `ScratchSyncController` per
+  `(tenantSlug, roadmapId)` in API mode (`null` in Sheets mode). Any `store.discard`,
+  `discardAll` or `removeRoadmap` fires `subscribeChanges.onDiscard` and detaches the
+  controller synchronously (`STY-186` D15), and `HeldState.discard` detaches before
+  clearing stores. Once sync is live, `DiscardDialog` must call `controller.discard()`
+  rather than `store.discard()` directly, and every non-user `store.update` must pass
+  `{ source: "reconcile" }`.

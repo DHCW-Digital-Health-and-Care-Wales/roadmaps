@@ -12,8 +12,8 @@
 ## Summary
 
 The editor currently bundles both English and Welsh translation catalogues
-synchronously into the initial script, shipping roughly 90 KB of raw Welsh
-strings on every English visit and vice versa. Keeping `i18next` and
+synchronously into the initial script, shipping roughly 90 KB of Welsh
+catalogue source (~18 KB gzipped) on every English visit and vice versa. Keeping `i18next` and
 `react-i18next` with compile-time catalogue parity (D1), this chore loads only
 the active language on startup and fetches the other language on demand when a
 staff member switches languages. Replacing `i18next` with code-generated message
@@ -24,17 +24,20 @@ language-switch failures need owner answers and an `ADR-008` amendment.
 
 At commit `24b713db`:
 
-| Area                                                            | Measurement                                                                                                                                                | Verdict                                                                        |
-| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `apps/editor/src/i18n/locales/en.ts`                            | 2,040 lines, 96,872 B raw (24,037 B gzipped source); `roadmaps` (`:777-1989`, 1,213 lines) and `members` (`:465-776`, 312 lines) are ~75% of the catalogue | Load only when English is active (and split by namespace only if Q1 picks (b)) |
-| `apps/editor/src/i18n/locales/cy.ts`                            | 1,860 lines, 89,992 B raw (17,793 B gzipped source); typed with `satisfies Catalogue<typeof en, …>`                                                        | Load on demand when Welsh is active or selected; keep compile-time type parity |
-| `apps/editor/src/i18n/create-i18n.ts`                           | 50 lines; statically imports both `en` and `cy` (`:4-5`) and initialises synchronously (`initAsync: false`, `:27`)                                         | Replace eager dual-locale import in app boot with dynamic `import()`           |
-| `apps/editor/src/app/composition.ts:206` & test helpers         | 1 production caller (`composition.ts:206`); 11 test and helper files (`render-with-providers.tsx`, `render-with-i18n.tsx` and 9 unit/component tests)      | Keep synchronous test factory so unit/component tests stay fast and isolated   |
-| `apps/editor/src/components/layout/language-switcher.tsx:28-31` | Calls `storeLanguagePreference(language)` then `void i18n.changeLanguage(language)` with no async loading state or failure handling                        | Load target bundle before switching; handle rejected imports per Q2            |
+| Area                                                            | Measurement                                                                                                                                           | Verdict                                                                        |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `apps/editor/src/i18n/locales/en.ts`                            | 2,040 lines, 96,872 B raw (24,043 B `gzip -9`); `roadmaps` (`:777-1989`, 1,213 lines) and `members` (`:465-776`, 312 lines) are ~75% of the catalogue | Load only when English is active (and split by namespace only if Q1 picks (b)) |
+| `apps/editor/src/i18n/locales/cy.ts`                            | 1,860 lines, 89,992 B raw (17,753 B `gzip -9`); typed with `satisfies Catalogue<typeof en, …>`                                                        | Load on demand when Welsh is active or selected; keep compile-time type parity |
+| `apps/editor/src/i18n/create-i18n.ts`                           | 50 lines; statically imports both `en` and `cy` (`:4-5`) and initialises synchronously (`initAsync: false`, `:27`)                                    | Replace eager dual-locale import in app boot with dynamic `import()`           |
+| `apps/editor/src/app/composition.ts:206` & test helpers         | 1 production caller (`composition.ts:206`); 11 test and helper files (`render-with-providers.tsx`, `render-with-i18n.tsx` and 9 unit/component tests) | Keep synchronous test factory so unit/component tests stay fast and isolated   |
+| `apps/editor/src/components/layout/language-switcher.tsx:28-31` | Calls `storeLanguagePreference(language)` then `void i18n.changeLanguage(language)` with no async loading state or failure handling                   | Load target bundle before switching; handle rejected imports per Q2            |
 
 Re-measure at promotion with:
 
 ```sh
+wc -l -c apps/editor/src/i18n/locales/en.ts apps/editor/src/i18n/locales/cy.ts
+gzip -9 -c apps/editor/src/i18n/locales/en.ts | wc -c
+gzip -9 -c apps/editor/src/i18n/locales/cy.ts | wc -c
 rg -n 'createI18n|locales/(en|cy)|changeLanguage' apps/editor/src
 ```
 

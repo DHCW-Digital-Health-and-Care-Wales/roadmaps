@@ -287,6 +287,10 @@ const NHS_WALES_APP = "c0ffee00-0000-4000-8000-000000000023"
 /** The header a signed-in write asserts its person by (STY-107 D8). */
 const PERSON_HEADER = "x-roadmaps-person-id"
 
+/** The default snapshot id and publication time `listed()` assigns unless overridden. */
+const DEFAULT_SNAPSHOT_ID = "c0ffee00-0000-4000-8000-000000000091"
+const DEFAULT_PUBLISHED_AT = "2024-12-02T09:00:00Z"
+
 /** A roadmap as the API lists it, with nothing optional unless `roadmap` gives it. */
 function listed(
   roadmap: Pick<RoadmapResponse, "id" | "slug" | "title"> &
@@ -295,7 +299,13 @@ function listed(
   return {
     shortName: roadmap.title.en,
     revision: 1,
-    published: true,
+    latestSnapshot: { id: DEFAULT_SNAPSHOT_ID, revision: 1 },
+    publication: {
+      snapshotId: DEFAULT_SNAPSHOT_ID,
+      revision: 1,
+      publishedAt: DEFAULT_PUBLISHED_AT,
+    },
+    hasUnpublishedChanges: false,
     family: null,
     category: null,
     statusLabel: null,
@@ -335,7 +345,8 @@ const DHCW_ROADMAPS: readonly RoadmapResponse[] = [
     id: "c0ffee00-0000-4000-8000-000000000022",
     slug: "national-data-resource",
     title: { en: "National Data Resource", cy: null },
-    published: false,
+    publication: null,
+    hasUnpublishedChanges: false,
   }),
   listed({
     id: NHS_WALES_APP,

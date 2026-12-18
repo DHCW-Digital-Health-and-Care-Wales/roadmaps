@@ -33,7 +33,12 @@ from roadmaps_api.repositories.publications import PublicationsRepository
 from roadmaps_api.repositories.roadmap_assignments import RoadmapAssignmentRepository
 from roadmaps_api.repositories.roadmap_items import RoadmapItemsRepository
 from roadmaps_api.repositories.roadmap_scratches import RoadmapScratchesRepository
-from roadmaps_api.repositories.roadmaps import ReadRoadmap, RoadmapsRepository
+from roadmaps_api.repositories.roadmaps import (
+    LatestSnapshot,
+    ReadRoadmap,
+    RoadmapPublication,
+    RoadmapsRepository,
+)
 from roadmaps_api.services.caller_membership import hold_caller_membership
 from roadmaps_api.services.edit_rights import (
     can_edit_roadmap,
@@ -93,7 +98,9 @@ class RoadmapSummary:
     slug: str
     short_name: str
     title: LocalisedText
-    published: bool
+    latest_snapshot: LatestSnapshot
+    publication: RoadmapPublication | None
+    has_unpublished_changes: bool
     family: RoadmapFamily | None
     category: RoadmapCategory | None
     status_label: LocalisedText | None
@@ -175,16 +182,23 @@ def _summary(
     """The roadmap, with what the caller may do to it given their right to edit it.
 
     A retired roadmap is neither edited nor published until it is reinstated (ADR-015,
-    STY-137 D4). Caller scratch presence is gated by `can_edit` (STY-183 D7).
+    STY-137 D4). `has_unpublished_changes` compares the active publication's pinned
+    snapshot against the latest saved snapshot (`False` when unpublished or retired,
+    STY-222, STY-184 D3). Caller scratch presence is gated by `can_edit` (STY-183 D7).
     """
     roadmap = read.roadmap
     can_edit = _can_edit(read, editable=editable)
+    has_unpublished_changes = (
+        read.publication is not None and read.publication.snapshot_id != read.latest_snapshot.id
+    )
     return RoadmapSummary(
         id=roadmap.id,
         slug=roadmap.slug,
         short_name=roadmap.short_name,
         title=LocalisedText(en=roadmap.title_en, cy=roadmap.title_cy),
-        published=read.published,
+        latest_snapshot=read.latest_snapshot,
+        publication=read.publication,
+        has_unpublished_changes=has_unpublished_changes,
         family=None if roadmap.family is None else family_entry(roadmap.family),
         category=None if roadmap.category is None else category_entry(roadmap.category),
         status_label=optional_text(roadmap.status_label_en, roadmap.status_label_cy),

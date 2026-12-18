@@ -219,12 +219,26 @@ def test_a_product_lead_creates_an_unpublished_roadmap_and_is_assigned_to_it(
     assert "location" not in response.headers
     for name, value in RESPONSE_HEADERS.items():
         assert response.headers.get(name) == value
+    create, access = _change_sets(worker_database, create_env.alpha)
+    with harness.admin_session(worker_database) as session:
+        roadmap = session.get_one(Roadmap, roadmap_id)
+        publications = session.scalars(select(func.count()).select_from(Publication)).one()
+        assignments = list(session.scalars(select(RoadmapAssignment)))
+        snapshot = session.scalars(
+            select(Snapshot).where(Snapshot.change_set_id == create.id)
+        ).one()
+        summaries = {
+            (summary.change_set_id, summary.entity_type)
+            for summary in session.scalars(select(ChangeSummary))
+        }
     assert response.json() == {
         "id": str(roadmap_id),
         "slug": "district-nursing-mon",
         "shortName": "District Nursing Môn",
         "title": {"en": "District Nursing roadmap", "cy": "Map ffordd Nyrsio Ardal"},
-        "published": False,
+        "latestSnapshot": {"id": str(snapshot.id), "revision": 1},
+        "publication": None,
+        "hasUnpublishedChanges": False,
         "family": {
             "id": str(create_env.family),
             "name": {"en": "Nursing", "cy": "Nyrsio"},
@@ -242,7 +256,6 @@ def test_a_product_lead_creates_an_unpublished_roadmap_and_is_assigned_to_it(
         "hasScratch": False,
     }
 
-    create, access = _change_sets(worker_database, create_env.alpha)
     request_hash = _request_hash(
         {
             "id": str(roadmap_id),
@@ -265,17 +278,6 @@ def test_a_product_lead_creates_an_unpublished_roadmap_and_is_assigned_to_it(
     assert create.request_hash == access.request_hash == request_hash
     assert create.batch_ref is not None
     assert access.batch_ref == create.batch_ref
-    with harness.admin_session(worker_database) as session:
-        roadmap = session.get_one(Roadmap, roadmap_id)
-        publications = session.scalars(select(func.count()).select_from(Publication)).one()
-        assignments = list(session.scalars(select(RoadmapAssignment)))
-        snapshot = session.scalars(
-            select(Snapshot).where(Snapshot.change_set_id == create.id)
-        ).one()
-        summaries = {
-            (summary.change_set_id, summary.entity_type)
-            for summary in session.scalars(select(ChangeSummary))
-        }
     # Unpublished: it has no publication (STY-140 S3).
     assert (roadmap.tenant_id, publications, roadmap.revision, roadmap.retired_at) == (
         create_env.alpha,
@@ -310,12 +312,19 @@ def test_an_admin_creates_a_roadmap_unassigned_with_only_what_is_given(
     response = post(create_env.admin, body)
 
     assert response.status_code == 201, response.text
+    [create] = _change_sets(worker_database, create_env.alpha)
+    with harness.admin_session(worker_database) as session:
+        snapshot_id = session.scalars(
+            select(Snapshot.id).where(Snapshot.change_set_id == create.id)
+        ).one()
     assert response.json() | {"id": None} == {
         "id": None,
         "slug": "theatre-scheduling",
         "shortName": "Theatre Scheduling",
         "title": {"en": "Theatre Scheduling roadmap", "cy": None},
-        "published": False,
+        "latestSnapshot": {"id": str(snapshot_id), "revision": 1},
+        "publication": None,
+        "hasUnpublishedChanges": False,
         "family": None,
         "category": None,
         "statusLabel": None,
@@ -328,7 +337,6 @@ def test_an_admin_creates_a_roadmap_unassigned_with_only_what_is_given(
         "canPublish": True,
         "hasScratch": False,
     }
-    [create] = _change_sets(worker_database, create_env.alpha)
     assert (create.kind, create.actor_person_id, create.batch_ref) == (
         "create",
         create_env.admin,
@@ -427,9 +435,12 @@ def test_an_exact_replay_writes_nothing_and_answers_the_current_roadmap(
             session.flush()
         with seeding.roadmap_change_set(
             session, create_env.alpha, roadmap_id, "rename", kind="save"
-        ):
+        ) as save_cs:
             session.get_one(Roadmap, roadmap_id).title_en = "Renamed roadmap"
             session.flush()
+        saved_snapshot = session.scalars(
+            select(Snapshot.id).where(Snapshot.change_set_id == save_cs)
+        ).one()
         session.commit()
     before = _counts(worker_database)
 
@@ -438,6 +449,7 @@ def test_an_exact_replay_writes_nothing_and_answers_the_current_roadmap(
     assert replay.status_code == 201, replay.text
     assert replay.json() == first.json() | {
         "title": {"en": "Renamed roadmap", "cy": None},
+        "latestSnapshot": {"id": str(saved_snapshot), "revision": 2},
         "revision": 2,
     }
     assert _counts(worker_database) == before
@@ -467,11 +479,17 @@ def test_a_replay_of_a_roadmap_since_retired_answers_only_who_may_see_it(  # noq
     assert post(person_id, body, key).status_code == 201
     with harness.admin_session(worker_database) as session:
         session.add(seeding.scratch(create_env.alpha, roadmap_id, person_id))
-        with seeding.roadmap_change_set(
-            session, create_env.alpha, roadmap_id, "retire-new", kind="retire"
-        ):
-            session.get_one(Roadmap, roadmap_id).retired_at = SEED_TIME
-            session.flush()
+        seeding.publish(session, create_env.alpha, roadmap_id, "publish-before-retire")
+        seeding.retire(session, create_env.alpha, roadmap_id, "retire-new")
+        retire_snapshot = session.scalars(
+            select(Snapshot.id)
+            .join(ChangeSet, ChangeSet.id == Snapshot.change_set_id)
+            .where(
+                ChangeSet.scope == "roadmap",
+                ChangeSet.scope_id == roadmap_id,
+                ChangeSet.revision == 3,
+            )
+        ).one()
         if assignment_ended:
             with seeding.access_change_set(session, create_env.alpha, "unassign"):
                 for assignment in session.scalars(select(RoadmapAssignment)):
@@ -489,14 +507,21 @@ def test_a_replay_of_a_roadmap_since_retired_answers_only_who_may_see_it(  # noq
             "params": {},
         }
     else:
-        # Seen, but neither edited nor published until reinstated; retired hides `hasScratch`.
+        # Seen, but neither edited nor published until reinstated; retired has no active
+        # publication (`hasUnpublishedChanges: False`) and hides `hasScratch` (STY-184 D3).
         assert (
             replay.json()["id"],
+            replay.json()["latestSnapshot"],
+            replay.json()["publication"],
+            replay.json()["hasUnpublishedChanges"],
             replay.json()["canEdit"],
             replay.json()["canPublish"],
             replay.json()["hasScratch"],
         ) == (
             str(roadmap_id),
+            {"id": str(retire_snapshot), "revision": 3},
+            None,
+            False,
             False,
             False,
             False,

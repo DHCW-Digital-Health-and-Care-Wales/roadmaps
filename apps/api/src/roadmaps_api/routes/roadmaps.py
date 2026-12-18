@@ -81,20 +81,39 @@ from roadmaps_api.wire import (
 router = APIRouter(route_class=PolicyAPIRoute)
 
 
+class LatestSnapshotResponse(ApiResponseModel):
+    """The roadmap's latest saved snapshot (STY-222, STY-184 D2)."""
+
+    id: UUID
+    revision: int
+
+
+class RoadmapPublicationResponse(ApiResponseModel):
+    """The roadmap's active publication, pinning one saved snapshot (STY-222, STY-184 D2)."""
+
+    snapshot_id: UUID
+    revision: int
+    published_at: datetime
+
+
 class RoadmapResponse(ApiResponseModel):
     """A roadmap in a list; it has no colour of its own, its family's is used (D3).
 
-    `canEdit` and `canPublish` say what the caller may do to it, for the editor's
-    controls; every write route checks for itself (ADR-019, STY-137 S1). `hasScratch`
-    says whether the caller holds their own private scratch of it, gated by `canEdit`
-    (STY-183 S5, D7).
+    `latestSnapshot`, `publication` and `hasUnpublishedChanges` distinguish the shared
+    draft from what is currently published by snapshot identity rather than
+    `roadmaps.revision` (STY-222, STY-184 D2-D3). `canEdit` and `canPublish` say what
+    the caller may do to it, for the editor's controls; every write route checks for
+    itself (ADR-019, STY-137 S1). `hasScratch` says whether the caller holds their own
+    private scratch of it, gated by `canEdit` (STY-183 S5, D7).
     """
 
     id: UUID
     slug: str
     short_name: str
     title: LocalisedTextResponse
-    published: bool
+    latest_snapshot: LatestSnapshotResponse
+    publication: RoadmapPublicationResponse | None
+    has_unpublished_changes: bool
     family: RoadmapFamilyResponse | None
     category: RoadmapCategoryResponse | None
     status_label: LocalisedTextResponse | None
@@ -220,7 +239,20 @@ def _roadmap(roadmap: RoadmapSummary) -> RoadmapResponse:
         slug=roadmap.slug,
         short_name=roadmap.short_name,
         title=localised(roadmap.title),
-        published=roadmap.published,
+        latest_snapshot=LatestSnapshotResponse(
+            id=roadmap.latest_snapshot.id,
+            revision=roadmap.latest_snapshot.revision,
+        ),
+        publication=(
+            None
+            if roadmap.publication is None
+            else RoadmapPublicationResponse(
+                snapshot_id=roadmap.publication.snapshot_id,
+                revision=roadmap.publication.revision,
+                published_at=roadmap.publication.published_at,
+            )
+        ),
+        has_unpublished_changes=roadmap.has_unpublished_changes,
         family=None if roadmap.family is None else family_response(roadmap.family),
         category=None if roadmap.category is None else category_response(roadmap.category),
         status_label=optional_localised(roadmap.status_label),

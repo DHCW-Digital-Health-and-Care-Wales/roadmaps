@@ -136,7 +136,7 @@ receive `401`, and `packages/api-types` plus `ApiRoadmapRepository` stay aligned
   then apply `beforeRevision` and `limit + 1` to those revisions. Return the last emitted
   publish revision as `nextBeforeRevision` only if more exist. Filtering before grouping
   would let a republished snapshot recur. Keep the snapshot's own `revision` unchanged.
-- **D11** (owner, 2026-12-16, sizing approval): [STY-222](STY-222-show-roadmap-draft-and-publication-status.md) takes
+- **D11** (owner, 2026-12-16, sizing approval): [STY-222](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-222-show-roadmap-draft-and-publication-status.md) takes
   S1 and D2–D3; [STY-223](STY-223-list-roadmap-snapshots-and-published-versions.md) takes
   S2, S5 and the list and metadata work in D4–D5/D7–D10. S4 applies to
   each changed contract. Earlier scenario numbers still refer to those claims.

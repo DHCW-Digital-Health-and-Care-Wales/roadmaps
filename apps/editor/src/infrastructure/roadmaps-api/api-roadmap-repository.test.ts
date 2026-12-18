@@ -148,6 +148,43 @@ describe("ApiRoadmapRepository.listRoadmaps (S2)", () => {
     },
   )
 
+  it.each([
+    {
+      label: "published at latest snapshot",
+      overrides: { hasUnpublishedChanges: false },
+      expectedPublished: true,
+    },
+    {
+      label: "published with unpublished draft changes",
+      overrides: {
+        latestSnapshot: {
+          id: "5b0f1c2a-1d2e-4f30-8a41-000000000099",
+          revision: 4,
+        },
+        hasUnpublishedChanges: true,
+      },
+      expectedPublished: true,
+    },
+    {
+      label: "unpublished",
+      overrides: { publication: null, hasUnpublishedChanges: false },
+      expectedPublished: false,
+    },
+  ])(
+    "derives domain published from publication !== null when $label (STY-222, STY-184 D2)",
+    async ({ overrides, expectedPublished }) => {
+      answerRoadmaps(() =>
+        HttpResponse.json({
+          roadmaps: [createTestRoadmapResponse(overrides)],
+        }),
+      )
+
+      const [listed] = await repositoryFor().listRoadmaps()
+
+      expect(listed?.published).toBe(expectedPublished)
+    },
+  )
+
   it("maps a roadmap with no family, category or optional text to nulls, in English alone", async () => {
     answerRoadmaps(() =>
       HttpResponse.json({
@@ -155,7 +192,8 @@ describe("ApiRoadmapRepository.listRoadmaps (S2)", () => {
           createTestRoadmapResponse({
             slug: "national-data-resource",
             title: { en: "National Data Resource", cy: null },
-            published: false,
+            publication: null,
+            hasUnpublishedChanges: false,
             family: null,
             category: null,
             statusLabel: null,
@@ -499,7 +537,12 @@ function created({ body }: Sent, overrides: Partial<RoadmapResponse> = {}) {
     shortName: "Community Nursing",
     revision: 1,
     title: { en: "Community Nursing roadmap", cy: null },
-    published: false,
+    latestSnapshot: {
+      id: "5b0f1c2a-1d2e-4f30-8a41-000000000090",
+      revision: 1,
+    },
+    publication: null,
+    hasUnpublishedChanges: false,
     family: FAMILIES[0] ?? null,
     category: null,
     statusLabel: null,
@@ -1713,7 +1756,11 @@ function answerStateWrite(
 /** The roadmap as the API answers a state write with: in the state asked. */
 function stateAnswer({ path }: SentState): Response {
   return HttpResponse.json(
-    createTestRoadmapResponse({ published: path.endsWith("/publish") }),
+    createTestRoadmapResponse(
+      path.endsWith("/publish")
+        ? {}
+        : { publication: null, hasUnpublishedChanges: false },
+    ),
   )
 }
 
@@ -1867,7 +1914,11 @@ describe("ApiRoadmapRepository.setRoadmapPublished, its state alone, once its an
     async (_name, change) => {
       const { sent, reads } = loseFirstAnswer(() =>
         HttpResponse.json(
-          createTestRoadmapResponse({ published: !change.published }),
+          createTestRoadmapResponse(
+            change.published
+              ? { publication: null, hasUnpublishedChanges: false }
+              : {},
+          ),
         ),
       )
 

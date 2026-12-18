@@ -90,7 +90,7 @@ function toRoadmap(roadmap: RoadmapResponse): Roadmap {
     id: roadmap.slug,
     itemsLocation: roadmap.id,
     title: toLocalisedText(roadmap.title),
-    published: roadmap.published,
+    published: roadmap.publication !== null,
     familyId: roadmap.family?.id ?? null,
     family,
     colour,
@@ -244,7 +244,7 @@ function asAsked(
   answered: RoadmapResponse,
   published: boolean,
 ): PublishedStateOutcome {
-  return answered.published === published
+  return (answered.publication !== null) === published
     ? { status: "set" }
     : { status: "unconfirmed" }
 }
@@ -425,7 +425,7 @@ export class ApiRoadmapRepository implements RoadmapRepository {
   ): Promise<PublishOutcome> {
     const saved = await this.#saveChanges(roadmapId, changes, "save", signal)
     return saved.status === "saved"
-      ? { status: "published", public: saved.roadmap.published }
+      ? { status: "published", public: saved.roadmap.publication !== null }
       : saved
   }
 

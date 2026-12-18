@@ -137,12 +137,22 @@ What agents delivering or reviewing this epic's stories need, beside
   (`roadmap_save._converged`) splits that sequence so `scratches.delete(version)` runs
   after `session.rollback()` and before `can_edit_roadmap` + `roadmap_now` + `session.commit()`,
   so `hasScratch` reflects the deletion instead of reading stale `true`.
-- **A roadmap's published state is its active publication** (`STY-140`): read it from
-  `RoadmapsRepository`'s `ReadRoadmap.published`; `Roadmap.published` is the frozen
-  interim column, and loading it raises. A `'publish'` change set inserts a publication
-  pinning the roadmap's latest snapshot, ending any active one first in the same change
-  set; `'unpublish'` ends it. Neither writes the roadmap or its items, and sign-off stores
-  no snapshot for either but refuses one that leaves nothing changed. In tests,
+- **A roadmap's draft-vs-published status comes from its latest snapshot and active publication**
+  (`STY-140`, `STY-222`, `STY-184` D2–D3): `RoadmapsRepository` loads `ReadRoadmap.latest_snapshot`
+  (`LatestSnapshot(id, revision)`) via a lateral join sharing
+  `repositories/publications.py:latest_roadmap_snapshot_select` (filtering
+  `ChangeSet.scope == 'roadmap'` and `ChangeSet.scope_id == roadmap_id` to walk
+  `uq_change_sets_roadmap_revision` backwards, shared with
+  `PublicationsRepository.latest_snapshot_id`) and `ReadRoadmap.publication`
+  (`RoadmapPublication(snapshot_id, revision, published_at) | None`, with `revision` from
+  the pinned snapshot's `change_sets.revision`) via tenant-scoped outer joins in one
+  statement. `RoadmapResponse` exposes `latestSnapshot`, `publication` and
+  `hasUnpublishedChanges` (`publication is not None and publication.snapshot_id !=
+latest_snapshot.id`, never derived from `roadmaps.revision`). `Roadmap.published` is the
+  frozen interim column, and loading it raises. A `'publish'` change set inserts a
+  publication pinning a snapshot, ending any active one first in the same change set;
+  `'unpublish'` ends it. Neither writes the roadmap or its items, and sign-off stores no
+  snapshot for either but refuses one that leaves nothing changed. In tests,
   `seeding.roadmap(..., published=True)` or `seeding.publish` publish over the admin
   session.
 - **A read that pairs a roadmap's revision with its rows takes one snapshot** (`STY-137`

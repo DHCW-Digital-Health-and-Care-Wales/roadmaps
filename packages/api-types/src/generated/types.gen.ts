@@ -376,6 +376,22 @@ export type IssuedInvitationResponse = {
 };
 
 /**
+ * LatestSnapshotResponse
+ *
+ * The roadmap's latest saved snapshot (STY-222, STY-184 D2).
+ */
+export type LatestSnapshotResponse = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Revision
+     */
+    revision: number;
+};
+
+/**
  * ListNameRequest
  *
  * A tenant list's name: English always, Welsh optional (absent or `null`).
@@ -864,14 +880,36 @@ export type RoadmapOrganisationResponse = {
 };
 
 /**
+ * RoadmapPublicationResponse
+ *
+ * The roadmap's active publication, pinning one saved snapshot (STY-222, STY-184 D2).
+ */
+export type RoadmapPublicationResponse = {
+    /**
+     * Publishedat
+     */
+    publishedAt: string;
+    /**
+     * Revision
+     */
+    revision: number;
+    /**
+     * Snapshotid
+     */
+    snapshotId: string;
+};
+
+/**
  * RoadmapResponse
  *
  * A roadmap in a list; it has no colour of its own, its family's is used (D3).
  *
- * `canEdit` and `canPublish` say what the caller may do to it, for the editor's
- * controls; every write route checks for itself (ADR-019, STY-137 S1). `hasScratch`
- * says whether the caller holds their own private scratch of it, gated by `canEdit`
- * (STY-183 S5, D7).
+ * `latestSnapshot`, `publication` and `hasUnpublishedChanges` distinguish the shared
+ * draft from what is currently published by snapshot identity rather than
+ * `roadmaps.revision` (STY-222, STY-184 D2-D3). `canEdit` and `canPublish` say what
+ * the caller may do to it, for the editor's controls; every write route checks for
+ * itself (ADR-019, STY-137 S1). `hasScratch` says whether the caller holds their own
+ * private scratch of it, gated by `canEdit` (STY-183 S5, D7).
  */
 export type RoadmapResponse = {
     /**
@@ -889,6 +927,10 @@ export type RoadmapResponse = {
      */
     hasScratch: boolean;
     /**
+     * Hasunpublishedchanges
+     */
+    hasUnpublishedChanges: boolean;
+    /**
      * Id
      */
     id: string;
@@ -896,14 +938,12 @@ export type RoadmapResponse = {
      * Lastupdated
      */
     lastUpdated: string | null;
+    latestSnapshot: LatestSnapshotResponse;
     /**
      * Productlead
      */
     productLead: string | null;
-    /**
-     * Published
-     */
-    published: boolean;
+    publication: RoadmapPublicationResponse | null;
     /**
      * Revision
      */

@@ -2,6 +2,7 @@ import type { QueryClient } from "@tanstack/react-query"
 
 import type { AuthClient } from "@/domain/auth/auth-client"
 import type { RoadmapScratchRepositoryFor } from "@/domain/roadmap/roadmap-scratch-repository"
+import type { RoadmapSnapshotsRepositoryFor } from "@/domain/roadmap/roadmap-snapshots-repository"
 import {
   currentAuthSession,
   invalidateAuthScopedQueriesOnSessionEnd,
@@ -28,6 +29,7 @@ import {
   ApiRoadmapAssignmentsRepository,
   ApiRoadmapRepository,
   ApiRoadmapScratchRepository,
+  ApiRoadmapSnapshotsRepository,
   createApiAuthClient,
   createApiHttpClient,
   createRoadmapItemsRevisionStore,
@@ -45,6 +47,7 @@ interface DataSource {
   readonly authClient: AuthClient & { readonly dispose: () => void }
   readonly roadmapRepositoryFor: RoadmapRepositoryFor
   readonly scratchRepositoryFor: RoadmapScratchRepositoryFor
+  readonly snapshotsRepositoryFor: RoadmapSnapshotsRepositoryFor
   readonly membersRepositoryFor: MembersRepositoryFor
   readonly assignmentsRepositoryFor: AssignmentsRepositoryFor
 }
@@ -75,6 +78,7 @@ function composeSheets(
     authClient,
     roadmapRepositoryFor: () => roadmapRepository,
     scratchRepositoryFor: () => null,
+    snapshotsRepositoryFor: () => null,
     membersRepositoryFor: () => null,
     assignmentsRepositoryFor: () => null,
   }
@@ -138,6 +142,15 @@ export function apiTenantRoadmapsFor(http: ApiHttpClient): {
   }
 }
 
+/** Each tenant's roadmap snapshots repository (`perTenant`, STY-229 D1, STY-188 D17). */
+function apiSnapshotsRepositoryFor(
+  http: ApiHttpClient,
+): RoadmapSnapshotsRepositoryFor {
+  return perTenant(
+    (tenantSlug) => new ApiRoadmapSnapshotsRepository({ http, tenantSlug }),
+  )
+}
+
 /** Each tenant's members repository (`perTenant`, STY-113 D10). */
 export function apiMembersRepositoryFor(
   http: ApiHttpClient,
@@ -197,6 +210,7 @@ function composeApi(
     authClient,
     roadmapRepositoryFor,
     scratchRepositoryFor,
+    snapshotsRepositoryFor: apiSnapshotsRepositoryFor(http),
     membersRepositoryFor: apiMembersRepositoryFor(http),
     assignmentsRepositoryFor: apiAssignmentsRepositoryFor(http),
   }
@@ -229,6 +243,7 @@ export function composeApp(config: AppConfig = defaultConfig): AppServices {
     authClient,
     roadmapRepositoryFor,
     scratchRepositoryFor,
+    snapshotsRepositoryFor,
     membersRepositoryFor,
     assignmentsRepositoryFor,
   } =
@@ -254,6 +269,7 @@ export function composeApp(config: AppConfig = defaultConfig): AppServices {
     authClient,
     roadmapRepositoryFor,
     scratchRepositoryFor,
+    snapshotsRepositoryFor,
     membersRepositoryFor,
     assignmentsRepositoryFor,
     heldState,

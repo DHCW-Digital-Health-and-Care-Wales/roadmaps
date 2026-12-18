@@ -3,12 +3,15 @@ import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it } from "vitest"
 
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
+import { apiConnected } from "@/domain/auth/testing/test-api-session"
+import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
 import { DESKTOP_WIDTH } from "@/lib/use-media-query"
 import { AppError } from "@/lib/errors"
 import { connected } from "@/test/connected-state"
 import { matchMediaQueries } from "@/test/media-query"
 import { renderWithProviders } from "@/test/render-with-providers"
 
+import { editRoadmap } from "../editing/pending-changes"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 
 // What the shell's navigation lists (STY-054); the shell's drawer and fold are held in
@@ -239,5 +242,38 @@ describe("the shell's navigation", () => {
         }),
       ).toBeInTheDocument()
     })
+  })
+
+  it("highlights the parent roadmap and keeps the sole-changed link active while viewing one of its snapshots (STY-229 D1)", async () => {
+    const snapId = "019b0000-0000-7000-8000-000000001001"
+    const rendered = await renderNavigation({
+      authMode: "api",
+      authState: apiConnected(),
+      path: `/dhcw/roadmaps/beds/snapshots/${snapId}`,
+      snapshotsRepositoryFor: () => ({
+        getSnapshot: () => Promise.resolve({ status: "not-found" }),
+      }),
+    })
+    const bedRoadmap = ROADMAPS.find((r) => r.id === "beds")
+    if (!bedRoadmap) throw new Error("Expected beds roadmap")
+    rendered.heldState.pendingChanges
+      .storeFor("dhcw")
+      .update("beds", () =>
+        editRoadmap(NO_CHANGES, bedRoadmap, { title: "Bed Management 2" }),
+      )
+
+    const nav = within(navigation())
+    const parentLink = await nav.findByRole("link", {
+      name: /Bed Management/,
+    })
+    expect(parentLink).toHaveAttribute("aria-current", "page")
+    // Ordinary sidebar links open the shared draft, never the snapshot route.
+    expect(parentLink).toHaveAttribute("href", "/dhcw/roadmaps/beds")
+    // Sole-changed link stays clickable while viewing a snapshot so it can return to the draft.
+    expect(
+      await nav.findByRole("link", {
+        name: "1 roadmap has unpublished changes",
+      }),
+    ).toHaveAttribute("href", "/dhcw/roadmaps/beds")
   })
 })

@@ -1,6 +1,5 @@
 import { type ReactNode, type RefObject, useRef } from "react"
 
-import { NavigationMenuButton } from "@/components/layout/navigation-drawer"
 import { LEFT_OUT } from "@/components/layout/left-out"
 import { StickyHeader } from "@/components/layout/sticky-header"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
@@ -20,9 +19,9 @@ import { PlacementLinks } from "../placement-navigation/placement-links"
 import type { PlacementNavigation } from "../placement-navigation/use-placement-navigation"
 import type { ItemsView } from "../hooks/use-items-view"
 import { AddItemButton } from "./add-item-button"
-import { ContentText } from "./content-text"
 import { ItemsViewSwitch } from "./items-view-switch"
 import { ListMismatchBadges } from "./list-mismatch-badges"
+import { PinnedRoadmapTitle } from "./pinned-roadmap-title"
 import { PublicationStatus } from "./publication-status"
 import { RefreshButton } from "./refresh-button"
 import { type AssignedLeadsEntry, RoadmapMoreMenu } from "./roadmap-more-menu"
@@ -41,6 +40,13 @@ export interface RoadmapHeaderProps {
   details: ReactNode
   /** Under the facts, who may edit the roadmap, or why the member may not (STY-180). */
   access: ReactNode
+  /**
+   * Trailing action(s) in `PublicationStatus` when published in API mode (STY-229
+   * `View published version`; extended by STY-188 `Snapshots` and STY-218 `Publish
+   * latest`). Ignored when unpublished (`NotPublishedNotice` keeps `Publish roadmap`)
+   * and in Google Sheets mode.
+   */
+  publicationActions?: ReactNode
   /**
    * More's "Assigned leads", for a member who may manage the roadmap's leads (STY-168
    * D9); none for anyone else. It brings More, even to a member who may neither change
@@ -173,6 +179,7 @@ export function RoadmapHeader({
   publishedState,
   details,
   access,
+  publicationActions,
   assignedLeads,
   fetching,
   onRefresh,
@@ -284,42 +291,32 @@ export function RoadmapHeader({
             <PublicationStatus
               status={publication}
               action={
-                notPublished && canPublish ? (
-                  <PublishRoadmapButton state={publishedState} />
-                ) : undefined
+                notPublished ? (
+                  canPublish ? (
+                    <PublishRoadmapButton state={publishedState} />
+                  ) : undefined
+                ) : (
+                  publicationActions
+                )
               }
             />
           </div>
         )
         return (
           <div className={cn("grid", layoutClasses.block)}>
-            <div
-              className={cn(
-                "flex min-w-0 items-center gap-x-3 gap-y-2",
-                layoutClasses.title,
-              )}
-            >
-              {stuck && <NavigationMenuButton variant="secondary" />}
-              <h1
-                ref={heading}
-                tabIndex={-1}
-                className={cn(
-                  "outline-none focus-visible:focus-ring",
-                  stuck
-                    ? // Two lines on a phone, one from 640px, cut with an ellipsis.
-                      "line-clamp-2 min-w-0 text-heading-xs wrap-break-word sm:line-clamp-1 sm:text-heading-s"
-                    : "text-heading-l text-pretty wrap-break-word sm:text-heading-xl",
-                )}
-              >
-                <ContentText value={title} />
-              </h1>
-              {!stuck && (
+            <PinnedRoadmapTitle
+              title={title}
+              stuck={stuck}
+              headingRef={heading}
+              focusable
+              className={layoutClasses.title}
+              after={
                 <>
                   <ListMismatchBadges roadmap={roadmap} />
                   {titleChanged && <ChangedTag />}
                 </>
-              )}
-            </div>
+              }
+            />
             {/* In the order they are drawn, as far as one order can be (D8). React
                 puts focus back on a control the change of order moves. */}
             {tablet ? [controls, detailsBlock] : [detailsBlock, controls]}

@@ -1,6 +1,13 @@
 import { expectNoAxeViolations } from "../fixtures/axe"
 import { THEMES, useTheme } from "../fixtures/look"
-import { BETHAN, CARYS, INVITATION_TOKEN } from "./fixtures/fake-api"
+import {
+  BETHAN,
+  CARYS,
+  INVITATION_TOKEN,
+  NHS_WALES_APP_EARLIER_SNAPSHOT,
+  NHS_WALES_APP_PUBLISHED_SNAPSHOT,
+  NHS_WALES_APP_UNREADABLE_SNAPSHOT,
+} from "./fixtures/fake-api"
 import { accountTrigger, expect, test } from "./fixtures/test"
 
 // API mode's new screens, in both themes (STY-109): axe's WCAG 2.2 A and AA rules on
@@ -356,6 +363,75 @@ for (const theme of THEMES) {
       await page.goto("./#/auth/signed-in")
       await expect(
         page.getByRole("heading", { name: "You're signed in" }),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+    })
+
+    test("read-only framed-paper snapshot on arrival and scrolled (STY-229)", async ({
+      page,
+      api,
+    }) => {
+      api.signIn()
+      api.draftAhead("nhs-wales-app")
+      await page.goto(
+        `./#/dhcw/roadmaps/nhs-wales-app/snapshots/${NHS_WALES_APP_PUBLISHED_SNAPSHOT}`,
+      )
+      await expect(
+        page
+          .getByRole("main")
+          .getByRole("region", { name: "Published version" }),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+
+      await page.evaluate(() => {
+        window.scrollTo(0, 700)
+      })
+      await expect(
+        page.locator('[data-slot="snapshot-sticky-header"][data-stuck="true"]'),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+    })
+
+    test("read-only latest-draft snapshot and earlier/unavailable/unreadable recovery states (STY-229)", async ({
+      page,
+      api,
+    }) => {
+      api.signIn()
+      await page.goto(
+        `./#/dhcw/roadmaps/nhs-wales-app/snapshots/${NHS_WALES_APP_PUBLISHED_SNAPSHOT}`,
+      )
+      await expect(
+        page.getByRole("main").getByRole("region", { name: "Latest draft" }),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+
+      await page.goto(
+        `./#/dhcw/roadmaps/nhs-wales-app/snapshots/${NHS_WALES_APP_EARLIER_SNAPSHOT}`,
+      )
+      await expect(
+        page.getByRole("main").getByRole("region", { name: "Earlier version" }),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+
+      await page.goto(
+        "./#/dhcw/roadmaps/nhs-wales-app/snapshots/019b0000-0000-7000-8000-000000009999",
+      )
+      await expect(
+        page.getByRole("heading", {
+          level: 1,
+          name: "Saved version not available",
+        }),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+
+      await page.goto(
+        `./#/dhcw/roadmaps/nhs-wales-app/snapshots/${NHS_WALES_APP_UNREADABLE_SNAPSHOT}`,
+      )
+      await expect(
+        page.getByRole("heading", {
+          level: 1,
+          name: "This saved version can't be read",
+        }),
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
     })

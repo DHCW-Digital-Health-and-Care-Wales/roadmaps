@@ -20,8 +20,18 @@ type ProductDetailsField =
   "vision" | "serviceDescription" | "family" | "category"
 
 export interface ProductDetailsProps {
-  /** The roadmap as shown, pending edits applied. */
-  roadmap: Roadmap
+  /** The roadmap or saved snapshot fields as shown. */
+  roadmap: Pick<
+    Roadmap,
+    | "statusLabel"
+    | "productLead"
+    | "lastUpdated"
+    | "vision"
+    | "serviceDescription"
+    | "family"
+    | "colour"
+    | "category"
+  >
   /** The details have a pending change, tagged "Changed" while they are closed. */
   changed?: boolean
   /** Controls at the foot of the open details, such as Edit. */

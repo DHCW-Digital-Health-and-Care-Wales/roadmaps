@@ -86,6 +86,11 @@ export function RoadmapNavigation({
     strict: false,
     select: (params) => params.roadmapId,
   })
+  const viewingSnapshot =
+    useParams({
+      strict: false,
+      select: (params) => params.snapshotId,
+    }) !== undefined
   // Where the count leads while one roadmap has changes, and it is not the page open.
   const soleChangedId =
     changed.size === 1
@@ -109,7 +114,11 @@ export function RoadmapNavigation({
         </ul>
         <UnpublishedTotal
           count={changed.size}
-          leadsTo={soleChangedId === currentId ? undefined : soleChangedId}
+          leadsTo={
+            !viewingSnapshot && soleChangedId === currentId
+              ? undefined
+              : soleChangedId
+          }
           rail={rail}
           onOpenNavigation={onOpenNavigation}
         />

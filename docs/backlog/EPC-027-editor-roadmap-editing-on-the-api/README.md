@@ -3,13 +3,13 @@
 - **Status**: Active — `STY-117`, `STY-129`, `STY-133`, `STY-134`, `STY-151`, `STY-138`,
   `STY-139`, `STY-142`, `STY-155`, `STY-149`, `STY-150`, `STY-156`, `STY-180`, `STY-181`,
   `STY-168`, `STY-182`, `STY-169`, `STY-196`, `STY-197`, `STY-170`, `STY-225`, `STY-226`,
-  `STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-228` and `STY-217` done, with defects
+  `STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-228`, `STY-217` and `STY-229` done, with defects
   (`DEF-046`, `DEF-058`, `DEF-071` and standalone `DEF-044`).
-  `STY-229`, `STY-188`, `STY-218`, `STY-189` and
+  `STY-188`, `STY-218`, `STY-189` and
   `STY-219` are `Proposed`. `STY-245`–`STY-248` and `DEF-056` need grilling.
   `STY-191`, `STY-192` and `STY-195` are placeholders.
-- **Progress**: 28 of 40 terminal. All three drafting UX passes are agreed.
-  `STY-225`, `STY-226`, `STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-228` and `STY-217` are done; continue drafting with `STY-229`, and run the shared-lists UX prototype ahead of grilling `STY-245`–`STY-248`.
+- **Progress**: 29 of 40 terminal. All three drafting UX passes are agreed.
+  `STY-225`, `STY-226`, `STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-228`, `STY-217` and `STY-229` are done; continue drafting with `STY-188`, and run the shared-lists UX prototype ahead of grilling `STY-245`–`STY-248`.
 - **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -223,7 +223,7 @@ keeping the Sheets adapter unaffected until
 | [STY-187](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-187-editor-save-to-shared-draft-and-draft-status-cue.md)                         | Save to shared draft, review conflicts and publish the saved version                                     | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs           | `STY-184`, `STY-185`, `STY-186`, `STY-227`, `scratch-and-draft-save-ux-analysis`                        | ✅    |
 | [STY-228](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-228-show-draft-and-publication-status-in-the-header.md)                          | See draft and publication status in the roadmap header                                                   | Features/UI + i18n (en + cy) + E2E                                            | `STY-187`, `scratch-and-draft-save-ux-analysis`                                                         | ✅    |
 | [STY-217](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-217-editor-secondary-save-and-publish-and-draft-status-cue.md)                   | Save and publish atomically from the dialog or split button                                              | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E                  | `STY-187`, `STY-228`, `scratch-and-draft-save-ux-analysis`                                              | ✅    |
-| [STY-229](STY-229-open-a-shareable-read-only-roadmap-snapshot.md)                                                                                    | Open and share a saved roadmap read-only                                                                 | Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E + Docs | `STY-184`, `STY-185`, `STY-187`, `STY-217`, `snapshots-and-publication-ux-analysis`                     |       |
+| [STY-229](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-229-open-a-shareable-read-only-roadmap-snapshot.md)                              | Open and share a saved roadmap read-only                                                                 | Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E + Docs | `STY-184`, `STY-185`, `STY-187`, `STY-217`, `snapshots-and-publication-ux-analysis`                     | ✅    |
 | [STY-188](STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md)                                                            | Browse all snapshots or published versions in the history panel                                          | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs           | `STY-184`, `STY-185`, `STY-187`, `STY-217`, `STY-229`, `snapshots-and-publication-ux-analysis`          |       |
 | [STY-218](STY-218-choose-the-published-roadmap-version.md)                                                                                           | Choose the published roadmap version or unpublish the roadmap                                            | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs           | `STY-185`, `STY-187`, `STY-217`, `STY-229`, `STY-188`                                                   |       |
 | [STY-189](STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md)                                                                         | See private edits and unpublished draft changes on roadmap cards                                         | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs           | `STY-198` (hard), `STY-218` (hard), `draft-and-scratch-navigation-cues-ux-analysis` (settled design 1C) |       |

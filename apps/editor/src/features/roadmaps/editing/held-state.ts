@@ -23,6 +23,10 @@ import {
   type WriteHoldStore,
 } from "../write-hold/write-hold-store"
 import {
+  createDraftSessionStore,
+  type DraftSessionStore,
+} from "./draft-session-store"
+import {
   createPendingChangesRegistry,
   type PendingChangesRegistry,
 } from "./pending-changes-registry"
@@ -67,6 +71,8 @@ export interface HeldState {
   readonly writeHold: WriteHoldStore
   /** API-mode private scratch sync controllers, one per `(tenant, roadmap)` (STY-226). */
   readonly scratchSync: ScratchSyncRegistry
+  /** Per-tab draft inputs and same-roadmap snapshot return state (STY-188 D11, STY-229 S8). */
+  readonly draftSession: DraftSessionStore
   readonly getSnapshot: () => HeldStateSnapshot
   readonly subscribe: (listener: () => void) => () => void
   /** Notes that the tab holds `tenantSlug` in its URL, as one of the person's tenants. */
@@ -97,6 +103,7 @@ export interface HeldStateOptions {
   readonly pendingChanges: PendingChangesRegistry
   readonly writeHold: WriteHoldStore
   readonly scratchSync?: ScratchSyncRegistry | undefined
+  readonly draftSession?: DraftSessionStore | undefined
   /**
    * Whether the tenant's cached roadmap list holds any server private edits
    * (`hasScratch`, STY-198 D2–D3). Read before `forgetTenantData` clears the cache.
@@ -115,6 +122,7 @@ export function createHeldState({
     scratchRepositoryFor: () => null,
     getPersonId: () => null,
   }),
+  draftSession = createDraftSessionStore(),
   hasCachedScratch,
   forgetTenantData,
 }: HeldStateOptions): HeldState {
@@ -134,6 +142,7 @@ export function createHeldState({
     pendingChanges,
     writeHold,
     scratchSync,
+    draftSession,
     getSnapshot: held.getSnapshot,
     subscribe: held.subscribe,
     holdTenant(tenantSlug) {
@@ -158,6 +167,7 @@ export function createHeldState({
         // DELETE is sent and late answers are ignored (STY-186 D15).
         const hadCachedScratch = hasCachedScratch?.(tenantSlug) ?? false
         scratchSync.detachTenant(tenantSlug)
+        draftSession.discardTenant(tenantSlug)
         const store = pendingChanges.storeFor(tenantSlug)
         const changesDiscarded =
           store.getSnapshot().changes.size > 0 || hadCachedScratch
@@ -189,6 +199,7 @@ export function createHeldState({
             }
           : null
       scratchSync.detachAll()
+      draftSession.discardAll()
       pendingChanges.discardAll()
       pendingChanges.clearNotices()
       writeHold.discardAll()

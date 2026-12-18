@@ -57,6 +57,11 @@ const TEXT_PAIRS: readonly (readonly [
   ["sidebar-foreground", "sidebar"],
   ["sidebar-primary-foreground", "sidebar-primary"],
   ["sidebar-accent-foreground", "sidebar-accent"],
+  ["snapshot-frame-foreground", "snapshot-frame"],
+  ["snapshot-frame-foreground", "snapshot-frame-hover"],
+  ["snapshot-frame", "card"],
+  ["snapshot-frame", "background"],
+  ["link-hover", "status-info-bg"],
 ]
 
 /** Where controls and their focus indicators sit. */
@@ -153,6 +158,22 @@ describe("contrast", () => {
         NON_TEXT_MINIMUM,
       )
       expect(ratio("focus", "header")).toBeGreaterThanOrEqual(NON_TEXT_MINIMUM)
+    })
+
+    // Framed-paper read-only snapshot chrome (STY-188 D7, STY-229 S2): frame border on
+    // the paper sheet, button border on the frame bar, and focus indicator on the frame.
+    it("the snapshot frame's stamp, button border and focus indicator are at least 3:1", () => {
+      expect(ratio("snapshot-frame", "card")).toBeGreaterThanOrEqual(
+        NON_TEXT_MINIMUM,
+      )
+      expect(
+        ratio("snapshot-frame-foreground", "snapshot-frame"),
+      ).toBeGreaterThanOrEqual(NON_TEXT_MINIMUM)
+      const bestFocus = Math.max(
+        ratio("focus", "snapshot-frame"),
+        ratio("focus-foreground", "snapshot-frame"),
+      )
+      expect(bestFocus).toBeGreaterThanOrEqual(NON_TEXT_MINIMUM)
     })
 
     // Primary split buttons use `--header-border` as the 1px vertical seam between

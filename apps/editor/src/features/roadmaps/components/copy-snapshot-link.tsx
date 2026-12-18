@@ -1,0 +1,62 @@
+import { CheckIcon, Link2Icon } from "lucide-react"
+import { useTranslation } from "react-i18next"
+
+import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
+
+import type { CopyLinkFeedback } from "../hooks/use-copy-snapshot-link"
+
+export interface CopySnapshotLinkButtonProps {
+  variant: "frame" | "secondary"
+  copied: boolean
+  onCopy: () => void
+}
+
+/**
+ * Copy link button for a saved snapshot. Keeps its visible label `"Copy link"` unchanged
+ * while its accessible name starts with it (WCAG 2.5.3).
+ */
+export function CopySnapshotLinkButton({
+  variant,
+  copied,
+  onCopy,
+}: CopySnapshotLinkButtonProps) {
+  const { t } = useTranslation()
+  const Icon = copied ? CheckIcon : Link2Icon
+  return (
+    <Button
+      type="button"
+      variant={variant}
+      size="sm"
+      aria-label={t("roadmaps.snapshots.copyLinkName")}
+      onClick={onCopy}
+    >
+      <Icon data-icon="inline-start" aria-hidden="true" />
+      {t("roadmaps.snapshots.copyLink")}
+    </Button>
+  )
+}
+
+export interface CopySnapshotLinkStatusProps {
+  feedback: CopyLinkFeedback | null
+  message: string
+  className?: string | undefined
+}
+
+/** Polite status line announcing clipboard copy success or the address-bar fallback. */
+export function CopySnapshotLinkStatus({
+  feedback,
+  message,
+  className,
+}: CopySnapshotLinkStatusProps) {
+  return (
+    <p
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      className={cn("text-body-xs", feedback === null ? "sr-only" : className)}
+    >
+      <span key={feedback?.serial}>{message}</span>
+    </p>
+  )
+}

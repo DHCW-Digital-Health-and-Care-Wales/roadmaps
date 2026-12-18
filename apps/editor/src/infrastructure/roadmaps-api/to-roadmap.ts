@@ -6,7 +6,7 @@ import type { Roadmap, RoadmapDraftStatus } from "@/domain/roadmap/roadmap"
 import { toLocalisedText, toOptionalText } from "./to-localised-text"
 
 /** A family's colour as the domain's, else none: the interface's default. */
-function toColour(colour: string | undefined): string | null {
+export function toColour(colour: string | undefined): string | null {
   return colour !== undefined && isHexColour(colour) ? colour : null
 }
 

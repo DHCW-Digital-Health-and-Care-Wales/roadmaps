@@ -11,7 +11,7 @@ On the original page each code identifies a pair of frames at 1280 and 375 px.
 
 **How should a member find the exact roadmap discussed at a meeting, and how should
 a lead choose which version the public site will show?** This covers one active
-roadmap at a time in API mode for [STY-229](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-229-open-a-shareable-read-only-roadmap-snapshot.md),
+roadmap at a time in API mode for [STY-229](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-229-open-a-shareable-read-only-roadmap-snapshot.md),
 [STY-188](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md)
 and [STY-218](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-218-choose-the-published-roadmap-version.md).
 Only the documentation and three self-contained prototype pages change.

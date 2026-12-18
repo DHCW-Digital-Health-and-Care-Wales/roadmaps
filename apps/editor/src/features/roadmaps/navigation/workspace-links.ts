@@ -53,6 +53,11 @@ export function tenantLinks(tenantSlug: string) {
         to: "/$tenantSlug/roadmaps/$roadmapId",
         params: { tenantSlug, roadmapId },
       }),
+    snapshot: (roadmapId: string, snapshotId: string) =>
+      linkOptions({
+        to: "/$tenantSlug/roadmaps/$roadmapId/snapshots/$snapshotId",
+        params: { tenantSlug, roadmapId, snapshotId },
+      }),
   }
 }
 

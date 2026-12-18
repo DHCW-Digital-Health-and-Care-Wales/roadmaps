@@ -7,6 +7,15 @@ describe("safeReturnPath (STY-109 D7, D14)", () => {
     ["/", "/"],
     ["/dhcw/", "/dhcw/"],
     ["/dhcw/roadmaps/producta", "/dhcw/roadmaps/producta"],
+    // Shareable snapshot deep links survive sign-in with queries stripped (STY-188 D5, STY-229 S8).
+    [
+      "/dhcw/roadmaps/producta/snapshots/019b0000-0000-7000-8000-000000001001",
+      "/dhcw/roadmaps/producta/snapshots/019b0000-0000-7000-8000-000000001001",
+    ],
+    [
+      "/dhcw/roadmaps/producta/snapshots/019b0000-0000-7000-8000-000000001001?from=meeting",
+      "/dhcw/roadmaps/producta/snapshots/019b0000-0000-7000-8000-000000001001",
+    ],
     ["/account", "/account"],
     [SIGNED_IN_PATH, SIGNED_IN_PATH],
     // A query is no part of where the tab goes back to (D14).

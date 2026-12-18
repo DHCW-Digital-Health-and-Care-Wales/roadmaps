@@ -154,7 +154,7 @@ version"`, `"Snapshots"` and `"Publish latest"` controls inside `STY-217`'s `3A`
   Retry only failed reads, keep loaded rows and focus the first appended date. Offer
   another version for `roadmap.snapshot_unreadable`; unavailable links disclose no
   other tenant or roadmap. Announce copy success or direct readers to the address bar.
-- **D16** (owner, 2026-12-16, sizing approval): [STY-229](STY-229-open-a-shareable-read-only-roadmap-snapshot.md) takes S2
+- **D16** (owner, 2026-12-16, sizing approval): [STY-229](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-229-open-a-shareable-read-only-roadmap-snapshot.md) takes S2
   and D10–D11's route and draft-return behaviour, including View published
   version. Share S6 and S8 by surface. Keep S1, S7, selection from the list
   and S8's history/refresh cases here. D9's publication split stands.

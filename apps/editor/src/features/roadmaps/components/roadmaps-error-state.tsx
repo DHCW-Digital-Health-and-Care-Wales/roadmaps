@@ -76,6 +76,10 @@ const titleKeys = {
     panel: "roadmaps.items.loadFailed",
     alert: "roadmaps.items.refreshFailed",
   },
+  snapshot: {
+    panel: "roadmaps.snapshots.loadFailed",
+    alert: "roadmaps.snapshots.refreshFailed",
+  },
   families: {
     panel: "roadmaps.families.loadFailed",
     alert: "roadmaps.families.refreshFailed",
@@ -206,6 +210,11 @@ function ExpiredDescription({ subject }: { subject: LoadSubject }) {
   const { mode } = useAuth()
   if (subject === "members") {
     return <AlertDescription>{t("members.expired")}</AlertDescription>
+  }
+  if (subject === "snapshot") {
+    return (
+      <AlertDescription>{t("roadmaps.snapshots.expired")}</AlertDescription>
+    )
   }
   return (
     <AlertDescription>

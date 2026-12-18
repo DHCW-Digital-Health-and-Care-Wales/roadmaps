@@ -1,0 +1,863 @@
+import { act, screen, waitFor, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { afterEach, describe, expect, it, vi } from "vitest"
+
+import {
+  apiConnected,
+  createTestApiSession,
+} from "@/domain/auth/testing/test-api-session"
+import type { Roadmap } from "@/domain/roadmap/roadmap"
+import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
+import type { RoadmapSnapshotDetail } from "@/domain/roadmap/roadmap-snapshot"
+import type {
+  ReadSnapshotOutcome,
+  RoadmapSnapshotsRepository,
+} from "@/domain/roadmap/roadmap-snapshots-repository"
+import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
+import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
+import { AppError } from "@/lib/errors"
+import { deferred } from "@/test/deferred"
+import { renderWithProviders } from "@/test/render-with-providers"
+
+import { editRoadmap } from "../editing/pending-changes"
+import {
+  createControlledScratchRepository,
+  saved,
+  SCRATCH_TEST_TIME_1,
+  SCRATCH_TEST_VERSION_1,
+  written,
+} from "../editing/testing/controlled-scratch-repository"
+import { roadmapKeysFor } from "../hooks/roadmap-queries"
+import { snapshotKeysFor } from "../hooks/snapshot-queries"
+import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
+
+const SNAP_V1 = "019b0000-0000-7000-8000-000000001001"
+const SNAP_V2 = "019b0000-0000-7000-8000-000000001002"
+const ROADMAP_UUID = "c0ffee00-0000-4000-8000-000000000010"
+
+const SAVED_ITEM = createTestRoadmapItem("Old reminder wording", {
+  id: "019b0000-0000-7000-8000-000000002001",
+  placement: "now",
+  phase: { en: "Beta", cy: "Beta" },
+  organisationIds: ["019b0000-0000-7000-8000-000000004099"],
+  tags: [
+    {
+      id: "019b0000-0000-7000-8000-000000003099",
+      en: "Retired Tag",
+      cy: "",
+    },
+  ],
+})
+
+const DRAFT_ITEM = createTestRoadmapItem("New reminder wording in draft", {
+  id: "019b0000-0000-7000-8000-000000002001",
+  placement: "now",
+  phase: { en: "Live", cy: "Byw" },
+})
+
+const ROADMAP = createTestRoadmap("nhs-wales-app", "NHS Wales App", {
+  itemsLocation: ROADMAP_UUID,
+  published: true,
+  canEdit: true,
+  canPublish: true,
+  productLead: "Current Draft Lead",
+  lastUpdated: "2026-12-14",
+  draftStatus: {
+    latestSnapshotId: SNAP_V2,
+    publication: {
+      snapshotId: SNAP_V1,
+      publishedAt: "2026-12-10T09:00:00Z",
+    },
+    hasUnpublishedChanges: true,
+  },
+})
+
+function makeSnapshotDetail(
+  overrides: Partial<RoadmapSnapshotDetail> = {},
+): RoadmapSnapshotDetail {
+  return {
+    id: SNAP_V1,
+    revision: 2,
+    kind: "save",
+    createdAt: new Date(2026, 10, 18, 14, 20, 0).toISOString(),
+    author: { kind: "person", displayName: "Rhys Pritchard" },
+    note: "Added autumn prescription tracking items",
+    isPublished: true,
+    isLatestDraft: false,
+    lastPublishedAt: "2026-12-10T09:00:00Z",
+    roadmap: {
+      id: "nhs-wales-app",
+      shortName: "NHS Wales App",
+      title: { en: "NHS Wales App", cy: "Ap GIG Cymru" },
+      statusLabel: { en: "Beta", cy: "Beta" },
+      productLead: "Saved Citizen Services team",
+      lastUpdated: "2026-11-18",
+      vision: { en: "Saved vision text", cy: "" },
+      serviceDescription: null,
+      family: { en: "Citizen Services", cy: "Gwasanaethau Dinasyddion" },
+      familyId: "019b0000-0000-7000-8000-000000000101",
+      colour: "#7c2855",
+      category: { en: "Public facing", cy: "Ar gyfer y cyhoedd" },
+      categoryId: "019b0000-0000-7000-8000-000000000201",
+    },
+    items: [SAVED_ITEM],
+    organisations: [
+      {
+        id: "019b0000-0000-7000-8000-000000004099",
+        code: "OLDHB",
+        shortName: "Retired Board",
+        name: { en: "Retired Health Board", cy: "Bwrdd Iechyd wedi Ymddeol" },
+        national: false,
+      },
+    ],
+    ...overrides,
+  }
+}
+
+function makeSnapshotsRepo(
+  handler: (snapshotId: string) => Promise<ReadSnapshotOutcome>,
+): RoadmapSnapshotsRepository {
+  return {
+    getSnapshot: (_roadmap, snapshotId) => handler(snapshotId),
+  }
+}
+
+function main() {
+  return within(screen.getByRole("main"))
+}
+
+async function findMain() {
+  return within(await screen.findByRole("main"))
+}
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe("RoadmapSnapshotPage (STY-229 S2, S6, S8)", () => {
+  it("renders F · Framed paper for an older published snapshot with zero edit or scratch controls even for an assigned lead with pending edits", async () => {
+    const snap = makeSnapshotDetail()
+    const repo = makeSnapshotsRepo(() =>
+      Promise.resolve({ status: "loaded", snapshot: snap }),
+    )
+    const rendered = await renderWithProviders({
+      path: `/dhcw/roadmaps/${ROADMAP.id}/snapshots/${SNAP_V1}`,
+      authMode: "api",
+      authState: apiConnected(createTestApiSession()),
+      roadmaps: [ROADMAP],
+      roadmapItems: { [ROADMAP.id]: [DRAFT_ITEM] },
+      snapshotsRepositoryFor: () => repo,
+    })
+
+    // Seed pending draft edits and pending placement order to confirm zero pending overlays appear on the snapshot.
+    act(() => {
+      rendered.heldState.pendingChanges
+        .storeFor("dhcw")
+        .update(ROADMAP.id, () => ({
+          ...editRoadmap(NO_CHANGES, ROADMAP, { title: "Private draft title" }),
+          orders: [
+            {
+              placement: "now",
+              base: [{ id: "item-draft" }],
+              items: [{ id: "item-draft" }],
+            },
+          ],
+        }))
+    })
+
+    const banner = await main().findByRole("region", {
+      name: "Published version",
+    })
+    expect(banner).toBeInTheDocument()
+    await waitFor(() => {
+      expect(banner).toHaveFocus()
+    })
+
+    expect(
+      screen
+        .getByRole("main")
+        .querySelector('[data-slot="framed-paper-snapshot"]'),
+    ).not.toBeNull()
+    expect(
+      screen.getByRole("main").querySelector('[data-slot="read-only-stamp"]'),
+    ).toHaveTextContent("Read only")
+    expect(main().getByText("18 November 2026, 14:20")).toBeInTheDocument()
+    expect(
+      main().getAllByText("Saved by Rhys Pritchard").length,
+    ).toBeGreaterThan(0)
+    expect(
+      main().getByText("Added autumn prescription tracking items"),
+    ).toBeInTheDocument()
+    expect(
+      main().getByText("Last published 10 December 2026"),
+    ).toBeInTheDocument()
+    expect(
+      main().getByText("Public product lead: Saved Citizen Services team"),
+    ).toBeInTheDocument()
+    expect(main().getByText("Updated 18 November 2026")).toBeInTheDocument()
+    expect(main().getByText("Old reminder wording")).toBeInTheDocument()
+    expect(main().getByText("Retired Board")).toBeInTheDocument()
+    expect(main().getByText("Retired Tag")).toBeInTheDocument()
+
+    // Strictly read-only: zero draft content, zero edit/publish/scratch controls, zero pending overlays.
+    expect(main().queryByText("New reminder wording in draft")).toBeNull()
+    expect(main().queryByText("Private draft title")).toBeNull()
+    expect(main().queryByText("Order changed")).toBeNull()
+    expect(main().queryByRole("button", { name: "Add an item" })).toBeNull()
+    expect(main().queryByRole("button", { name: /Edit / })).toBeNull()
+    expect(main().queryByRole("button", { name: /Move / })).toBeNull()
+    expect(main().queryByRole("button", { name: /Remove / })).toBeNull()
+    expect(
+      main().queryByRole("button", { name: "Save to shared draft" }),
+    ).toBeNull()
+    expect(main().queryByRole("button", { name: "Publish roadmap" })).toBeNull()
+    expect(
+      main().getByRole("link", { name: "Back to shared draft" }),
+    ).toBeInTheDocument()
+    expect(
+      main().getByRole("button", { name: "Copy link to this saved version" }),
+    ).toBeInTheDocument()
+  })
+
+  it("renders plain read-only appearance without framed paper when viewing the latest shared draft (both Latest draft and Published version markers)", async () => {
+    const snap = makeSnapshotDetail({
+      id: SNAP_V2,
+      isLatestDraft: true,
+      isPublished: true,
+      note: null,
+      author: { kind: "system", displayName: null },
+    })
+    const latestPublishedRoadmap: Roadmap = {
+      ...ROADMAP,
+      draftStatus: {
+        latestSnapshotId: SNAP_V2,
+        publication: {
+          snapshotId: SNAP_V2,
+          publishedAt: "2026-12-14T09:00:00Z",
+        },
+        hasUnpublishedChanges: false,
+      },
+    }
+    await renderWithProviders({
+      path: `/dhcw/roadmaps/${ROADMAP.id}/snapshots/${SNAP_V2}`,
+      authMode: "api",
+      authState: apiConnected(createTestApiSession()),
+      roadmaps: [latestPublishedRoadmap],
+      snapshotsRepositoryFor: () =>
+        makeSnapshotsRepo(() =>
+          Promise.resolve({ status: "loaded", snapshot: snap }),
+        ),
+    })
+
+    const banner = await main().findByRole("region", { name: "Latest draft" })
+    expect(banner).toBeInTheDocument()
+    expect(
+      screen
+        .getByRole("main")
+        .querySelector('[data-slot="framed-paper-snapshot"]'),
+    ).toBeNull()
+    expect(
+      screen.getByRole("main").querySelector('[data-slot="read-only-stamp"]'),
+    ).toBeNull()
+    expect(within(banner).getByText("View only")).toBeInTheDocument()
+    expect(within(banner).getByText("Latest draft")).toBeInTheDocument()
+    expect(within(banner).getByText("Published version")).toBeInTheDocument()
+    expect(within(banner).getByText("Saved by System")).toBeInTheDocument()
+  })
+
+  it.each([
+    {
+      author: { kind: "platform_job" as const, displayName: null },
+      expected: "Saved by Platform job",
+    },
+    {
+      author: { kind: "person" as const, displayName: null },
+      expected: "Saved by Name unavailable",
+    },
+  ])(
+    "formats author fallback $expected and supports legal 0-item empty snapshots",
+    async ({ author, expected }) => {
+      const snap = makeSnapshotDetail({
+        author,
+        isPublished: false,
+        items: [],
+        organisations: [],
+      })
+      await renderWithProviders({
+        path: `/dhcw/roadmaps/${ROADMAP.id}/snapshots/${SNAP_V1}`,
+        authMode: "api",
+        authState: apiConnected(createTestApiSession()),
+        roadmaps: [ROADMAP],
+        snapshotsRepositoryFor: () =>
+          makeSnapshotsRepo(() =>
+            Promise.resolve({ status: "loaded", snapshot: snap }),
+          ),
+      })
+
+      await main().findByRole("region", { name: "Earlier version" })
+      expect(main().getAllByText(expected).length).toBeGreaterThan(0)
+      expect(
+        main().getByText("No items in this saved version"),
+      ).toBeInTheDocument()
+      expect(
+        main().getByText("This saved version had no roadmap items."),
+      ).toBeInTheDocument()
+    },
+  )
+
+  it("copies the canonical shareable URL and announces success, or falls back to address-bar guidance on clipboard failure", async () => {
+    const user = userEvent.setup()
+    const writeText = vi
+      .fn<(text: string) => Promise<void>>()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error("clipboard denied"))
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    })
+
+    await renderWithProviders({
+      path: `/dhcw/roadmaps/${ROADMAP.id}/snapshots/${SNAP_V1}`,
+      authMode: "api",
+      authState: apiConnected(createTestApiSession()),
+      roadmaps: [ROADMAP],
+      snapshotsRepositoryFor: () =>
+        makeSnapshotsRepo(() =>
+          Promise.resolve({ status: "loaded", snapshot: makeSnapshotDetail() }),
+        ),
+    })
+
+    await main().findByRole("region", { name: "Published version" })
+    const copyButton = main().getByRole("button", {
+      name: "Copy link to this saved version",
+    })
+    await user.click(copyButton)
+
+    expect(writeText).toHaveBeenCalledWith(
+      `${window.location.origin}${window.location.pathname}#/dhcw/roadmaps/${ROADMAP.id}/snapshots/${SNAP_V1}`,
+    )
+    expect(
+      await main().findByText("Link copied to clipboard."),
+    ).toBeInTheDocument()
+
+    await user.click(copyButton)
+    expect(
+      await main().findByText(
+        "Couldn't copy the link automatically. Copy it from your browser's address bar instead.",
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it("announces 3L1 loading while the snapshot read is in flight and focuses the banner on async arrival", async () => {
+    const pending = deferred<ReadSnapshotOutcome>()
+    await renderWithProviders({
+      path: `/dhcw/roadmaps/${ROADMAP.id}/snapshots/${SNAP_V1}`,
+      authMode: "api",
+      authState: apiConnected(createTestApiSession()),
+      roadmaps: [ROADMAP],
+      snapshotsRepositoryFor: () => makeSnapshotsRepo(() => pending.promise),
+    })
+
+    expect(
+      await main().findByText("Loading saved version…"),
+    ).toBeInTheDocument()
+
+    act(() => {
+      pending.resolve({ status: "loaded", snapshot: makeSnapshotDetail() })
+    })
+    const banner = await main().findByRole("region", {
+      name: "Published version",
+    })
+    await waitFor(() => {
+      expect(banner).toHaveFocus()
+    })
+  })
+
+  it.each([
+    {
+      label: "3R1 non-disclosing unavailable link",
+      snapshotId: SNAP_V1,
+      read: () => Promise.resolve<ReadSnapshotOutcome>({ status: "not-found" }),
+      heading: "Saved version not available",
+      offersPublishedAlternative: false,
+    },
+    {
+      label:
+        "3R2 unreadable published snapshot (no Retry, no duplicate published link)",
+      snapshotId: SNAP_V1,
+      read: () =>
+        Promise.resolve<ReadSnapshotOutcome>({ status: "unreadable" }),
+      heading: "This saved version can't be read",
+      offersPublishedAlternative: false,
+    },
+    {
+      label: "3R2 unreadable earlier snapshot offering View published version",
+      snapshotId: "019b0000-0000-7000-8000-000000001000",
+      read: () =>
+        Promise.resolve<ReadSnapshotOutcome>({ status: "unreadable" }),
+      heading: "This saved version can't be read",
+      offersPublishedAlternative: true,
+    },
+    {
+      label: "3L5 non-retryable load error",
+      snapshotId: SNAP_V1,
+      read: () =>
+        Promise.reject<ReadSnapshotOutcome>(
+          new AppError("network", { retryable: false }),
+        ),
+      heading: "Couldn't load this saved version",
+      offersPublishedAlternative: false,
+    },
+  ])(
+    "renders recovery panel for $label",
+    async ({ snapshotId, read, heading, offersPublishedAlternative }) => {
+      await renderWithProviders({
+        path: `/dhcw/roadmaps/${ROADMAP.id}/snapshots/${snapshotId}`,
+        authMode: "api",
+        authState: apiConnected(createTestApiSession()),
+        roadmaps: [ROADMAP],
+        snapshotsRepositoryFor: () => makeSnapshotsRepo(read),
+      })
+
+      expect(
+        await main().findByRole("heading", { level: 1, name: heading }),
+      ).toBeInTheDocument()
+      expect(
+        main().getByRole("link", { name: "Back to shared draft" }),
+      ).toBeInTheDocument()
+      expect(main().queryByRole("button", { name: "Retry" })).toBeNull()
+      if (offersPublishedAlternative) {
+        expect(
+          main().getByRole("link", { name: "View published version" }),
+        ).toBeInTheDocument()
+      } else {
+        expect(
+          main().queryByRole("link", { name: "View published version" }),
+        ).toBeNull()
+      }
+    },
+  )
+
+  it("retries only the failed snapshot read on 3L5 Retry", async () => {
+    const user = userEvent.setup()
+    let retryCalls = 0
+    const retryRepo = makeSnapshotsRepo(() => {
+      retryCalls += 1
+      if (retryCalls <= 3) {
+        return Promise.reject(new AppError("network", { retryable: true }))
+      }
+      return Promise.resolve({
+        status: "loaded",
+        snapshot: makeSnapshotDetail(),
+      })
+    })
+    await renderWithProviders({
+      path: `/dhcw/roadmaps/${ROADMAP.id}/snapshots/${SNAP_V1}`,
+      authMode: "api",
+      authState: apiConnected(createTestApiSession()),
+      roadmaps: [ROADMAP],
+      snapshotsRepositoryFor: () => retryRepo,
+    })
+    const retryButton = await main().findByRole("button", { name: "Retry" })
+    await user.click(retryButton)
+    expect(await main().findByText("Old reminder wording")).toBeInTheDocument()
+  })
+
+  it("keeps a loaded snapshot on screen on 3R3 session expiry, and prompts to sign in for an uncached snapshot while expired", async () => {
+    const user = userEvent.setup()
+    const earlierId = "019b0000-0000-7000-8000-000000001000"
+    const rendered = await renderWithProviders({
+      path: `/dhcw/roadmaps/${ROADMAP.id}/snapshots/${earlierId}`,
+      authMode: "api",
+      authState: apiConnected(createTestApiSession()),
+      roadmaps: [ROADMAP],
+      snapshotsRepositoryFor: () =>
+        makeSnapshotsRepo(() =>
+          Promise.resolve({
+            status: "loaded",
+            snapshot: makeSnapshotDetail({
+              id: earlierId,
+              isPublished: false,
+              isLatestDraft: false,
+            }),
+          }),
+        ),
+    })
+
+    expect(await main().findByText("Old reminder wording")).toBeInTheDocument()
+
+    act(() => {
+      rendered.authClient.reportUnauthenticated()
+    })
+    await waitFor(() => {
+      expect(rendered.authClient.getSnapshot().status).toBe("expired")
+    })
+    // Loaded snapshot stays visible with the expired-session alert.
+    expect(main().getByText("Old reminder wording")).toBeInTheDocument()
+
+    // Following a link to an uncached snapshot while expired shows 3R3 re-auth instead of spinning on 3L1.
+    await user.click(
+      main().getByRole("link", { name: "View published version" }),
+    )
+    expect(
+      await main().findByRole("heading", {
+        level: 1,
+        name: "Your session has expired",
+      }),
+    ).toBeInTheDocument()
+    expect(
+      main().getByRole("link", { name: /Sign in again/ }),
+    ).toBeInTheDocument()
+    expect(
+      main().getByRole("link", { name: "Back to shared draft" }),
+    ).toBeInTheDocument()
+    expect(main().queryByText("Loading saved version")).toBeNull()
+  })
+
+  it("renders natural Welsh (cy) copy on framed paper", async () => {
+    await renderWithProviders({
+      path: `/dhcw/roadmaps/${ROADMAP.id}/snapshots/${SNAP_V1}`,
+      authMode: "api",
+      authState: apiConnected(createTestApiSession()),
+      roadmaps: [ROADMAP],
+      language: "cy",
+      snapshotsRepositoryFor: () =>
+        makeSnapshotsRepo(() =>
+          Promise.resolve({ status: "loaded", snapshot: makeSnapshotDetail() }),
+        ),
+    })
+
+    expect(
+      await main().findByRole("region", { name: "Fersiwn a gyhoeddwyd" }),
+    ).toBeInTheDocument()
+    expect(main().getByText("Darllen yn unig")).toBeInTheDocument()
+    expect(
+      main().getByRole("link", { name: "Yn ôl at y drafft a rennir" }),
+    ).toBeInTheDocument()
+    expect(
+      main().getByRole("button", {
+        name: "Copïo'r ddolen i'r fersiwn hon a gadwyd",
+      }),
+    ).toBeInTheDocument()
+    expect(main().getByText("18 Tachwedd 2026, 14:20")).toBeInTheDocument()
+  })
+
+  it("waits for deferred draft items before restoring scroll position after returning from a snapshot", async () => {
+    const user = userEvent.setup()
+    const scrollToSpy = vi
+      .spyOn(window, "scrollTo")
+      .mockImplementation(() => undefined)
+    Object.defineProperty(window, "scrollY", {
+      value: 310,
+      configurable: true,
+    })
+
+    const deferredItems = deferred<readonly (typeof DRAFT_ITEM)[]>()
+    const baseRepository = createInMemoryRoadmapRepository([ROADMAP], {
+      [ROADMAP.id]: [DRAFT_ITEM],
+    })
+    let deferItems = false
+    const repository = {
+      ...baseRepository,
+      listRoadmapItems: (id: string) =>
+        deferItems
+          ? deferredItems.promise.then((items) => [...items])
+          : baseRepository.listRoadmapItems(id),
+    }
+
+    const { queryClient } = await renderWithProviders({
+      path: `/dhcw/roadmaps/${ROADMAP.id}`,
+      authMode: "api",
+      authState: apiConnected(createTestApiSession()),
+      repository,
+      snapshotsRepositoryFor: () =>
+        makeSnapshotsRepo(() =>
+          Promise.resolve({ status: "loaded", snapshot: makeSnapshotDetail() }),
+        ),
+    })
+
+    await main().findByRole("heading", {
+      level: 3,
+      name: "New reminder wording in draft",
+    })
+    await user.click(
+      main().getByRole("link", { name: "View published version" }),
+    )
+    await main().findByRole("region", { name: "Published version" })
+
+    // Simulate the draft items query being garbage-collected during a long snapshot review.
+    deferItems = true
+    queryClient.removeQueries({
+      queryKey: roadmapKeysFor("dhcw").items(ROADMAP.id),
+    })
+    scrollToSpy.mockClear()
+
+    await user.click(main().getByRole("link", { name: "Back to shared draft" }))
+    await (
+      await findMain()
+    ).findByRole("link", {
+      name: "View published version",
+    })
+    // Do not restore saved scroll prematurely while items are still loading
+    // (TanStack Router's own scroll restoration may scroll to top 0 on navigation).
+    expect(scrollToSpy).not.toHaveBeenCalledWith({
+      top: 310,
+      behavior: "instant",
+    })
+
+    act(() => {
+      deferredItems.resolve([DRAFT_ITEM])
+    })
+    await main().findByRole("heading", {
+      level: 3,
+      name: "New reminder wording in draft",
+    })
+    expect(scrollToSpy).toHaveBeenCalledWith({
+      top: 310,
+      behavior: "instant",
+    })
+  })
+
+  it("preserves private edits, save note, date choice, scroll position and return focus across draft -> View published version -> Back to shared draft while clearing 2C2 Publish now… and isolating caches (STY-229 S8)", async () => {
+    const user = userEvent.setup()
+    const scrollToSpy = vi
+      .spyOn(window, "scrollTo")
+      .mockImplementation(() => undefined)
+    Object.defineProperty(window, "scrollY", {
+      value: 240,
+      configurable: true,
+    })
+
+    const scratchDouble = createControlledScratchRepository()
+    const repository = createInMemoryRoadmapRepository([ROADMAP], {
+      [ROADMAP.id]: [DRAFT_ITEM],
+    })
+    const session = createTestApiSession()
+    const { queryClient } = await renderWithProviders({
+      path: `/dhcw/roadmaps/${ROADMAP.id}`,
+      authMode: "api",
+      authState: apiConnected(session),
+      repository,
+      scratchRepositoryFor: () => scratchDouble.repository,
+      snapshotsRepositoryFor: () =>
+        makeSnapshotsRepo(() =>
+          Promise.resolve({ status: "loaded", snapshot: makeSnapshotDetail() }),
+        ),
+    })
+
+    await waitFor(() => {
+      expect(scratchDouble.reads).toHaveLength(1)
+    })
+    act(() => {
+      scratchDouble.reads[0]?.control.resolve({ status: "absent" })
+    })
+
+    // First make an edit and save to draft so 2C2 `Publish now…` is visible, then make a
+    // second edit and type a save note + tick Mark as updated today before cancelling.
+    await user.click(main().getByRole("button", { name: /Edit / }))
+    const editDialog = await screen.findByRole("dialog")
+    const titleInput = within(editDialog).getByRole("textbox", {
+      name: /Title/i,
+    })
+    await user.clear(titleInput)
+    await user.type(titleInput, "Draft v2 title")
+    await user.click(within(editDialog).getByRole("button", { name: "Done" }))
+
+    await waitFor(() => {
+      expect(scratchDouble.writes).toHaveLength(1)
+    })
+    act(() => {
+      scratchDouble.writes[0]?.control.resolve(
+        written(SCRATCH_TEST_VERSION_1, SCRATCH_TEST_TIME_1),
+      )
+    })
+    await waitFor(() => {
+      expect(
+        main().getByText(/Saved privately · \d{2}:\d{2}/),
+      ).toBeInTheDocument()
+    })
+
+    await user.click(
+      main().getByRole("button", { name: "Save to shared draft" }),
+    )
+    const saveDialog = await screen.findByRole("dialog", {
+      name: "Save to shared draft?",
+    })
+    await user.click(
+      within(saveDialog).getByRole("button", { name: "Save to shared draft" }),
+    )
+    await waitFor(() => {
+      expect(scratchDouble.draftSaves).toHaveLength(1)
+    })
+    act(() => {
+      scratchDouble.draftSaves[0]?.control.resolve(saved(ROADMAP))
+    })
+    expect(
+      await (await findMain()).findByRole("button", { name: "Publish now…" }),
+    ).toBeInTheDocument()
+
+    // Leaving the draft for a snapshot clears 2C2 Publish now… even without a new edit (STY-229 D1).
+    await user.click(
+      main().getByRole("link", { name: "View published version" }),
+    )
+    await main().findByRole("region", { name: "Published version" })
+    await user.click(main().getByRole("link", { name: "Back to shared draft" }))
+    await (
+      await findMain()
+    ).findByRole("link", {
+      name: "View published version",
+    })
+    expect(main().queryByRole("button", { name: "Publish now…" })).toBeNull()
+    // Returning to the draft queues a background scratch refresh; settle it before the next edit.
+    await waitFor(() => {
+      expect(scratchDouble.reads).toHaveLength(2)
+    })
+    act(() => {
+      scratchDouble.reads[1]?.control.resolve({ status: "absent" })
+    })
+
+    // Now make a private edit, open Save to shared draft, type a note + tick date, then Cancel.
+    scrollToSpy.mockClear()
+    await user.click(main().getByRole("button", { name: /Edit / }))
+    const editDialog2 = await screen.findByRole("dialog")
+    const titleInput2 = within(editDialog2).getByRole("textbox", {
+      name: /Title/i,
+    })
+    await user.clear(titleInput2)
+    await user.type(titleInput2, "Carys unfinished private edit")
+    await user.click(within(editDialog2).getByRole("button", { name: "Done" }))
+
+    await waitFor(() => {
+      expect(scratchDouble.writes).toHaveLength(2)
+    })
+    act(() => {
+      scratchDouble.writes[1]?.control.resolve(
+        written(SCRATCH_TEST_VERSION_1, SCRATCH_TEST_TIME_1),
+      )
+    })
+    await waitFor(() => {
+      expect(
+        main().getByText(/Saved privately · \d{2}:\d{2}/),
+      ).toBeInTheDocument()
+    })
+
+    await user.click(
+      main().getByRole("button", { name: "Save to shared draft" }),
+    )
+    const saveDialog2 = await screen.findByRole("dialog", {
+      name: "Save to shared draft?",
+    })
+    await user.type(
+      within(saveDialog2).getByRole("textbox", {
+        name: "Note for version history (optional)",
+      }),
+      "Carys in-progress note",
+    )
+    await user.click(
+      within(saveDialog2).getByRole("checkbox", {
+        name: "Mark as updated today",
+      }),
+    )
+    await user.click(
+      within(saveDialog2).getByRole("button", { name: "Cancel" }),
+    )
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("dialog", { name: "Save to shared draft?" }),
+      ).toBeNull()
+    })
+
+    // Open View published version from the draft header.
+    const viewPublished = (await findMain()).getByRole("link", {
+      name: "View published version",
+    })
+    await user.click(viewPublished)
+
+    const banner = await main().findByRole("region", {
+      name: "Published version",
+    })
+    expect(banner).toBeInTheDocument()
+    expect(main().getByText("Old reminder wording")).toBeInTheDocument()
+    expect(main().queryByText("Carys unfinished private edit")).toBeNull()
+
+    // Snapshot cache is isolated from draft queries.
+    expect(
+      queryClient.getQueryData(
+        snapshotKeysFor(session.personId, "dhcw").detail(ROADMAP.id, SNAP_V1),
+      ),
+    ).toMatchObject({ status: "loaded" })
+    expect(
+      queryClient.getQueryData(roadmapKeysFor("dhcw").items(ROADMAP.id)),
+    ).toEqual([DRAFT_ITEM])
+
+    // Return to shared draft.
+    await user.click(main().getByRole("link", { name: "Back to shared draft" }))
+
+    // Private edit is still shown, scroll & focus restored.
+    expect(
+      await (
+        await findMain()
+      ).findByRole("heading", {
+        level: 3,
+        name: "Carys unfinished private edit",
+      }),
+    ).toBeInTheDocument()
+    expect(scrollToSpy).toHaveBeenCalledWith({
+      top: 240,
+      behavior: "instant",
+    })
+    await waitFor(() => {
+      expect(
+        main().getByRole("link", { name: "View published version" }),
+      ).toHaveFocus()
+    })
+
+    // Reopening Save to shared draft restores BOTH note and Mark as updated today tick!
+    await user.click(
+      main().getByRole("button", { name: "Save to shared draft" }),
+    )
+    const reopenedDialog = await screen.findByRole("dialog", {
+      name: "Save to shared draft?",
+    })
+    expect(
+      within(reopenedDialog).getByRole("textbox", {
+        name: "Note for version history (optional)",
+      }),
+    ).toHaveValue("Carys in-progress note")
+    expect(
+      within(reopenedDialog).getByRole("checkbox", {
+        name: "Mark as updated today",
+      }),
+    ).toBeChecked()
+    await user.click(
+      within(reopenedDialog).getByRole("button", { name: "Cancel" }),
+    )
+
+    // Leaving the draft for another section clears persisted save inputs (STY-188 D11).
+    await user.click(screen.getByRole("button", { name: /^Menu\b/ }))
+    await user.click(await screen.findByRole("link", { name: "All roadmaps" }))
+    await (
+      await findMain()
+    ).findByRole("heading", { level: 1, name: "Roadmaps" })
+    await user.click(main().getByRole("link", { name: /NHS Wales App/ }))
+    await (
+      await findMain()
+    ).findByRole("button", { name: "Save to shared draft" })
+    await user.click(
+      main().getByRole("button", { name: "Save to shared draft" }),
+    )
+    const freshDialog = await screen.findByRole("dialog", {
+      name: "Save to shared draft?",
+    })
+    expect(
+      within(freshDialog).getByRole("textbox", {
+        name: "Note for version history (optional)",
+      }),
+    ).toHaveValue("")
+    expect(
+      within(freshDialog).getByRole("checkbox", {
+        name: "Mark as updated today",
+      }),
+    ).not.toBeChecked()
+  })
+})

@@ -233,23 +233,9 @@ export function RoadmapItems({
             <span key={said?.serial}>{said?.text}</span>
           </p>
           {unplaced.length > 0 && (
-            <div className="flex flex-col gap-3 border-l-8 border-status-warning-border pl-4 sm:pl-6">
-              <SectionHeadingRow end={viewSwitch}>
-                <h2
-                  id={unplacedId}
-                  // Where the placement navigation moves focus (STY-053 S4).
-                  tabIndex={-1}
-                  className="flex items-center gap-2 text-heading-m outline-none focus-visible:focus-ring [&>svg]:size-6 [&>svg]:shrink-0"
-                >
-                  <TriangleAlertIcon aria-hidden="true" />
-                  {t("roadmaps.items.unplaced.title")}
-                </h2>
-              </SectionHeadingRow>
-              <p className="text-pretty">
-                {t("roadmaps.items.unplaced.description")}
-              </p>
+            <UnplacedItemsSection id={unplacedId} viewSwitch={viewSwitch}>
               {list(unplaced, unplacedId, false)}
-            </div>
+            </UnplacedItemsSection>
           )}
           {placements.map(({ placement, items: placed }, index) => {
             const id = jumpTargetHeadingId(placement)
@@ -413,6 +399,36 @@ function ItemList({
       ))}
       {end}
     </List>
+  )
+}
+
+/** Shared warning-framed section for unplaced items in both editable and read-only views. */
+export function UnplacedItemsSection({
+  id,
+  viewSwitch,
+  children,
+}: {
+  id: string
+  viewSwitch?: ReactElement | undefined
+  children: ReactNode
+}) {
+  const { t } = useTranslation()
+  return (
+    <div className="flex flex-col gap-3 border-l-8 border-status-warning-border pl-4 sm:pl-6">
+      <SectionHeadingRow end={viewSwitch}>
+        <h2
+          id={id}
+          // Where the placement navigation moves focus (STY-053 S4).
+          tabIndex={-1}
+          className="flex items-center gap-2 text-heading-m outline-none focus-visible:focus-ring [&>svg]:size-6 [&>svg]:shrink-0"
+        >
+          <TriangleAlertIcon aria-hidden="true" />
+          {t("roadmaps.items.unplaced.title")}
+        </h2>
+      </SectionHeadingRow>
+      <p className="text-pretty">{t("roadmaps.items.unplaced.description")}</p>
+      {children}
+    </div>
   )
 }
 

@@ -7,8 +7,9 @@
 // `aria-pressed` shading never hides `focus-fill`), `subtle` (neutral grey fill with no
 // border or bar, for inline disclosures beside links), `destructive` (DHCW's solid red
 // warning button), `ghost`, `header` (white on the navy header band, with DHCW's grey
-// border and a lighter hover) and `navigation` (white on the navy navigation with no
-// border, DHCW's active blue on hover, as its links are); upstream's `outline`, `link` and
+// border and a lighter hover), `navigation` (white on the navy navigation with no
+// border, DHCW's active blue on hover, as its links are), and `frame` (contrasting
+// outline button on the framed-paper snapshot bar, STY-229); upstream's `outline`, `link` and
 // the xs/lg sizes are gone, so a group is always 40px (`default`, `icon`) or 32px (`sm`,
 // `icon-sm`). Extra variant axes keep call sites free of restyling (CHO-108, CHO-110):
 // `iconBelow` (for `size="default"`) collapses a button's padding and width to a 40px icon
@@ -44,6 +45,8 @@ const buttonVariants = cva(
         header:
           "border-header-border text-header-foreground hover:bg-header-hover aria-expanded:bg-header-hover",
         navigation: "text-sidebar-foreground hover:bg-sidebar-accent",
+        frame:
+          "border-snapshot-frame-foreground text-snapshot-frame-foreground hover:bg-snapshot-frame-hover",
       },
       size: {
         default:

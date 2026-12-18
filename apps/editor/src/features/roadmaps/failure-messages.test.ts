@@ -36,6 +36,7 @@ const WRITE_SUBJECTS = Object.keys({
 const LOAD_SUBJECTS = Object.keys({
   roadmaps: true,
   items: true,
+  snapshot: true,
   families: true,
   members: true,
   assignments: true,

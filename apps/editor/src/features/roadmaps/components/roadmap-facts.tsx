@@ -6,8 +6,8 @@ import { formatCalendarDate } from "@/i18n"
 import { useContent } from "../hooks/use-content"
 
 export interface RoadmapFactsProps {
-  /** The roadmap as shown, pending edits applied. */
-  roadmap: Roadmap
+  /** The roadmap or saved snapshot fields as shown. */
+  roadmap: Pick<Roadmap, "statusLabel" | "productLead" | "lastUpdated">
 }
 
 /**

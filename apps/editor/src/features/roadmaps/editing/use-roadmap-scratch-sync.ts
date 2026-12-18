@@ -15,7 +15,11 @@ import type {
   ScratchSyncController,
   ScratchSyncSnapshot,
 } from "./scratch-sync-controller"
-import { editingHoldReason } from "./scratch-sync-policy"
+import {
+  editingHoldReason,
+  holdsDiscard,
+  holdsPublish,
+} from "./scratch-sync-policy"
 import {
   useScratchSyncController,
   useScratchSyncSnapshot,
@@ -25,6 +29,10 @@ export interface RoadmapScratchSync {
   readonly controller: ScratchSyncController | null
   readonly snapshot: ScratchSyncSnapshot | null
   readonly editingHold: EditingHold
+  /** Single source of truth for whether scratch sync holds Publish / Save / Publish roadmap. */
+  readonly publishHeld: boolean
+  /** Single source of truth for whether scratch sync holds ordinary Discard. */
+  readonly discardHeld: boolean
   readonly refreshing: boolean
   readonly loadingLatest: boolean
   /** Checks `GET …/scratch` after `refetchList` and `refetchItems` settle (`More → Refresh`, D12). */
@@ -53,29 +61,53 @@ export interface UseRoadmapScratchSyncOptions {
   ) => Promise<RefetchResult<RoadmapItem[]>>
 }
 
-function runMountSync(
+async function readFreshRoadmap(
+  refetchList: UseRoadmapScratchSyncOptions["refetchList"],
+  refetchItems: UseRoadmapScratchSyncOptions["refetchItems"],
+): Promise<{
+  readonly roadmap: Roadmap
+  readonly items: readonly RoadmapItem[]
+} | null> {
+  const [listResult, itemsResult] = await Promise.all([
+    refetchList(JOIN_READ),
+    refetchItems(JOIN_READ),
+  ])
+  if (listResult.isError || itemsResult.isError) return null
+  const freshRoadmap = listResult.data
+  const freshItems = itemsResult.data
+  if (!freshRoadmap || !freshItems) return null
+  return { roadmap: freshRoadmap, items: freshItems }
+}
+
+function syncWithController(
   controller: ScratchSyncController,
   roadmap: Roadmap,
   items: readonly RoadmapItem[],
-): void {
-  if (!roadmap.canEdit || controller.getSnapshot().phase === "forbidden") {
-    void controller.syncAccess(roadmap, items)
-  } else {
-    void controller.hydrate(roadmap, items)
+  step: "hydrate" | "refresh" | "access",
+): Promise<void> {
+  if (
+    step === "access" ||
+    !roadmap.canEdit ||
+    controller.getSnapshot().phase === "forbidden"
+  ) {
+    return controller.syncAccess(roadmap, items)
   }
+  return step === "refresh"
+    ? controller.refresh(roadmap, items)
+    : controller.hydrate(roadmap, items)
 }
 
 function deriveEditingHold(
   controller: ScratchSyncController | null,
   snapshot: ScratchSyncSnapshot | null,
   canEdit: boolean,
-  awaitingFreshReads: boolean,
+  needsFreshRead: boolean,
   readFailed: boolean,
 ): EditingHold {
   if (controller === null || snapshot === null || !canEdit) {
     return NO_EDITING_HOLD
   }
-  if (awaitingFreshReads) {
+  if (needsFreshRead) {
     return { held: true, reason: readFailed ? "load-failed" : "loading" }
   }
   const reason = editingHoldReason(snapshot.phase, canEdit)
@@ -85,10 +117,11 @@ function deriveEditingHold(
 /**
  * Connects `RoadmapView` to the roadmap's per-`(tenant, roadmap)` `ScratchSyncController`
  * in API mode (STY-186 S1, D4, D5, D8, D12, D14): awaits fresh roadmap and items reads
- * before destructive hydration/reconciliation on mount or remount, never reads
- * `GET …/scratch` when `!canEdit`, reacts to mid-session `canEdit` flips and detach
- * re-hydration (e.g. Tenant Admin self-unassignment), refetches access/list on `403`/`404`
- * and `staleCacheAfterUnconfirmedSave`, and coordinates `More → Refresh` and `1A3`
+ * before destructive hydration/reconciliation on remount (or access restoration after a
+ * cached read-only remount), never reads `GET …/scratch` when `!canEdit`, reacts to
+ * mid-session `canEdit` flips and detach re-hydration (e.g. Tenant Admin
+ * self-unassignment), refetches access/list on `403`/`404` and
+ * `staleCacheAfterUnconfirmedSave`, and coordinates `More → Refresh` and `1A3`
  * `Load latest`. No-op in Google Sheets mode (`controller === null`).
  */
 export function useRoadmapScratchSync({
@@ -111,12 +144,18 @@ export function useRoadmapScratchSync({
 
   const [refreshing, setRefreshing] = useState(false)
   const [loadingLatest, setLoadingLatest] = useState(false)
-  // Remember whether items were already cached when this view mounted: if so, await fresh
-  // roadmap + items reads before hydrating/reconciling so edits to newly saved items are
-  // never misclassified as orphans against stale cache (S1, D8).
-  const [hadCachedItemsOnMount] = useState(() => items !== undefined)
-  const [remountReady, setRemountReady] = useState(false)
+  // Remember whether items were already cached when this view mounted: if so, await one
+  // fresh roadmap + items read before hydrating/reconciling so edits to newly saved items
+  // are never misclassified as orphans against stale cache (S1, D8).
+  const [needsFreshRead, setNeedsFreshRead] = useState(
+    () => items !== undefined,
+  )
+  const [freshReadFailed, setFreshReadFailed] = useState(false)
 
+  const mountedRef = useRef(true)
+  const connectedRef = useRef(connected)
+  const controllerRef = useRef(controller)
+  const freshReadControllerRef = useRef<ScratchSyncController | null>(null)
   const startedRef = useRef(false)
   const prevCanEditRef = useRef<boolean | null>(null)
   const prevPhaseRef = useRef(snapshot?.phase ?? null)
@@ -124,14 +163,52 @@ export function useRoadmapScratchSync({
     snapshot?.staleCacheAfterUnconfirmedSave ?? false,
   )
 
-  const awaitingFreshReads = hadCachedItemsOnMount && !remountReady
-  const readFailed = listError || itemsError
+  useEffect(() => {
+    controllerRef.current = controller
+    connectedRef.current = connected
+  }, [controller, connected])
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+
+  const readFailed = listError || itemsError || freshReadFailed
 
   // Mount hydration / remount version check (only against fresh reads), mid-session
   // `canEdit` flips, and re-hydration after a detach while edit access still holds.
   useEffect(() => {
     if (!controller || !connected || items === undefined) return
-    let cancelled = false
+
+    const ensureFreshAndSync = (step: "hydrate" | "access") => {
+      if (freshReadControllerRef.current === controller) return
+      freshReadControllerRef.current = controller
+      void readFreshRoadmap(refetchList, refetchItems)
+        .then((fresh) => {
+          if (
+            !mountedRef.current ||
+            !connectedRef.current ||
+            controllerRef.current !== controller
+          ) {
+            return
+          }
+          if (!fresh) {
+            setFreshReadFailed(true)
+            return
+          }
+          startedRef.current = true
+          setFreshReadFailed(false)
+          setNeedsFreshRead(false)
+          void syncWithController(controller, fresh.roadmap, fresh.items, step)
+        })
+        .finally(() => {
+          if (freshReadControllerRef.current === controller) {
+            freshReadControllerRef.current = null
+          }
+        })
+    }
 
     if (!startedRef.current) {
       if (!roadmap.canEdit) {
@@ -141,36 +218,32 @@ export function useRoadmapScratchSync({
         void controller.syncAccess(roadmap, items)
         return
       }
-      if (hadCachedItemsOnMount && !remountReady) {
+      if (needsFreshRead) {
         if (readFailed && !listFetching && !itemsFetching) return
-        void Promise.all([
-          refetchList(JOIN_READ),
-          refetchItems(JOIN_READ),
-        ]).then(([listResult, itemsResult]) => {
-          if (cancelled) return
-          if (listResult.isError || itemsResult.isError) return
-          const freshRoadmap = listResult.data
-          const freshItems = itemsResult.data
-          if (!freshRoadmap || !freshItems) return
-          startedRef.current = true
-          prevCanEditRef.current = roadmap.canEdit
-          if (freshRoadmap.canEdit) setRemountReady(true)
-          runMountSync(controller, freshRoadmap, freshItems)
-        })
-        return () => {
-          cancelled = true
-        }
+        prevCanEditRef.current = roadmap.canEdit
+        ensureFreshAndSync("hydrate")
+        return
       }
       if (listFetching || itemsFetching || readFailed) return
       startedRef.current = true
       prevCanEditRef.current = roadmap.canEdit
-      runMountSync(controller, roadmap, items)
+      void syncWithController(controller, roadmap, items, "hydrate")
       return
     }
 
     if (prevCanEditRef.current !== roadmap.canEdit) {
       prevCanEditRef.current = roadmap.canEdit
-      void controller.syncAccess(roadmap, items)
+      if (roadmap.canEdit && needsFreshRead) {
+        ensureFreshAndSync("access")
+      } else {
+        void controller.syncAccess(roadmap, items)
+      }
+      return
+    }
+
+    if (needsFreshRead && roadmap.canEdit) {
+      if (readFailed && !listFetching && !itemsFetching) return
+      ensureFreshAndSync("access")
       return
     }
 
@@ -179,13 +252,13 @@ export function useRoadmapScratchSync({
     if (
       snapshot?.phase === "idle" &&
       roadmap.canEdit &&
+      !needsFreshRead &&
       !listFetching &&
       !itemsFetching &&
       !readFailed
     ) {
       void controller.hydrate(roadmap, items)
     }
-    return undefined
   }, [
     controller,
     connected,
@@ -194,8 +267,7 @@ export function useRoadmapScratchSync({
     listFetching,
     itemsFetching,
     readFailed,
-    hadCachedItemsOnMount,
-    remountReady,
+    needsFreshRead,
     snapshot?.phase,
     refetchList,
     refetchItems,
@@ -246,29 +318,23 @@ export function useRoadmapScratchSync({
   ])
 
   const refresh = async () => {
-    const [listResult, itemsResult] = await Promise.all([
-      refetchList(JOIN_READ),
-      refetchItems(JOIN_READ),
-    ])
-    if (controller === null) return
-    if (listResult.isError || itemsResult.isError) return
-    const freshRoadmap = listResult.data
-    const freshItems = itemsResult.data
-    if (!freshRoadmap || !freshItems) return
-
+    setFreshReadFailed(false)
+    const fresh = await readFreshRoadmap(refetchList, refetchItems)
+    if (controller === null || fresh === null) {
+      if (needsFreshRead) setFreshReadFailed(true)
+      return
+    }
     startedRef.current = true
-    if (hadCachedItemsOnMount && !remountReady) setRemountReady(true)
+    if (needsFreshRead) setNeedsFreshRead(false)
 
     setRefreshing(true)
     try {
-      if (
-        !freshRoadmap.canEdit ||
-        controller.getSnapshot().phase === "forbidden"
-      ) {
-        await controller.syncAccess(freshRoadmap, freshItems)
-      } else {
-        await controller.refresh(freshRoadmap, freshItems)
-      }
+      await syncWithController(
+        controller,
+        fresh.roadmap,
+        fresh.items,
+        "refresh",
+      )
     } finally {
       setRefreshing(false)
     }
@@ -278,30 +344,28 @@ export function useRoadmapScratchSync({
     if (controller === null || loadingLatest) return
     setLoadingLatest(true)
     try {
-      const [listResult, itemsResult] = await Promise.all([
-        refetchList(JOIN_READ),
-        refetchItems(JOIN_READ),
-      ])
-      if (listResult.isError || itemsResult.isError) return
-      const freshRoadmap = listResult.data
-      const freshItems = itemsResult.data
-      if (!freshRoadmap || !freshItems) return
-      await controller.loadLatest(freshRoadmap, freshItems)
+      const fresh = await readFreshRoadmap(refetchList, refetchItems)
+      if (fresh === null) return
+      await controller.loadLatest(fresh.roadmap, fresh.items)
     } finally {
       setLoadingLatest(false)
     }
   }
 
+  const editingHold = deriveEditingHold(
+    controller,
+    snapshot,
+    roadmap.canEdit,
+    needsFreshRead,
+    readFailed,
+  )
+
   return {
     controller,
     snapshot,
-    editingHold: deriveEditingHold(
-      controller,
-      snapshot,
-      roadmap.canEdit,
-      awaitingFreshReads,
-      readFailed,
-    ),
+    editingHold,
+    publishHeld: holdsPublish(snapshot, editingHold.held),
+    discardHeld: holdsDiscard(snapshot, editingHold.held),
     refreshing,
     loadingLatest,
     refresh,

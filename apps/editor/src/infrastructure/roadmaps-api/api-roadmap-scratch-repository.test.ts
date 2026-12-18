@@ -982,4 +982,24 @@ describe("ApiRoadmapScratchRepository.saveScratch (STY-226 S1–S2, STY-186 D9, 
       ])
     },
   )
+
+  it.each(["save", "save-and-publish"] as const)(
+    "rejects %s with AppError('forbidden') on 403 authz.forbidden",
+    async (mode) => {
+      server.use(
+        http.post(`${ROADMAP_PATH}/${mode}`, () =>
+          errorEnvelope(403, "authz.forbidden"),
+        ),
+      )
+
+      const { scratch } = makeRepositories()
+      await expect(
+        scratch.saveScratch(ROADMAP, {
+          mode,
+          scratchVersion: VERSION_1,
+          changes: SAMPLE_CHANGES,
+        }),
+      ).rejects.toMatchObject({ kind: "forbidden" })
+    },
+  )
 })

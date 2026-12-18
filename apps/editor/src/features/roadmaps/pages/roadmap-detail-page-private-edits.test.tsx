@@ -812,4 +812,175 @@ describe("RoadmapDetailPage live private edits, recovery and discard (STY-186)",
     const alert = await main().findByRole("alert")
     expect(within(alert).getByRole("button", { name: "Retry" })).toBeVisible()
   })
+
+  it("issues bounded fresh reads and completes hydration when list and items resolve staggered on cached remount (S1, D14)", async () => {
+    const scratchDouble = createControlledScratchRepository()
+    const repository = createInMemoryRoadmapRepository([ROADMAP], {
+      [ROADMAP.id]: [ITEM],
+    })
+
+    // First visit populates TanStack Query's cache for both list and items.
+    const rendered = await renderWithProviders({
+      path: "/dhcw/roadmaps/producta",
+      authMode: "api",
+      authState: apiConnected(SESSION),
+      repository,
+      scratchRepositoryFor: (tenant) =>
+        tenant === "dhcw" ? scratchDouble.repository : null,
+    })
+    await main().findByRole("heading", {
+      level: 3,
+      name: "Book GP appointments",
+    })
+    await waitFor(() => {
+      expect(scratchDouble.reads).toHaveLength(1)
+    })
+    act(() => {
+      scratchDouble.reads[0]?.control.resolve({ status: "absent" })
+    })
+    await waitFor(() => {
+      expect(
+        main().getByRole("button", { name: "Add an item" }),
+      ).not.toHaveAttribute("aria-disabled", "true")
+    })
+
+    // Navigate away, then instrument list and items to resolve in staggered order.
+    await act(async () => {
+      await rendered.router.navigate({
+        to: "/$tenantSlug",
+        params: { tenantSlug: "dhcw" },
+      })
+    })
+
+    let listCalls = 0
+    let itemsCalls = 0
+    let releaseList!: () => void
+    let releaseItems!: () => void
+    const heldList = new Promise<void>((resolve) => {
+      releaseList = resolve
+    })
+    const heldItems = new Promise<void>((resolve) => {
+      releaseItems = resolve
+    })
+    const originalListRoadmaps = repository.listRoadmaps.bind(repository)
+    const originalListItems = repository.listRoadmapItems.bind(repository)
+    repository.listRoadmaps = async (options) => {
+      listCalls += 1
+      await heldList
+      return originalListRoadmaps(options)
+    }
+    repository.listRoadmapItems = async (id, options) => {
+      itemsCalls += 1
+      await heldItems
+      return originalListItems(id, options)
+    }
+
+    await act(async () => {
+      await rendered.router.navigate({
+        to: "/$tenantSlug/roadmaps/$roadmapId",
+        params: { tenantSlug: "dhcw", roadmapId: "producta" },
+      })
+    })
+    await waitFor(() => {
+      expect(listCalls).toBe(1)
+      expect(itemsCalls).toBe(1)
+    })
+
+    // Resolve list first while items is still pending; list must NOT be restarted.
+    await act(async () => {
+      releaseList()
+      await Promise.resolve()
+    })
+    expect(listCalls).toBe(1)
+    expect(itemsCalls).toBe(1)
+    expect(scratchDouble.reads).toHaveLength(1)
+
+    // Now resolve items; hydration runs once and unlocks editing.
+    act(() => {
+      releaseItems()
+    })
+    await waitFor(() => {
+      expect(scratchDouble.reads).toHaveLength(2)
+    })
+    expect(listCalls).toBe(1)
+    expect(itemsCalls).toBe(1)
+    act(() => {
+      scratchDouble.reads[1]?.control.resolve({ status: "absent" })
+    })
+    await waitFor(() => {
+      expect(
+        main().getByRole("button", { name: "Add an item" }),
+      ).not.toHaveAttribute("aria-disabled", "true")
+    })
+  })
+
+  it("releases the remount hold and hydrates when edit access is granted after revisiting a cached read-only roadmap (D14)", async () => {
+    const scratchDouble = createControlledScratchRepository()
+    const readOnlyRoadmap = { ...ROADMAP, canEdit: false }
+    const repository = createInMemoryRoadmapRepository([readOnlyRoadmap], {
+      [readOnlyRoadmap.id]: [ITEM],
+    })
+
+    const rendered = await renderWithProviders({
+      path: "/dhcw/roadmaps/producta",
+      authMode: "api",
+      authState: apiConnected(SESSION),
+      repository,
+      scratchRepositoryFor: (tenant) =>
+        tenant === "dhcw" ? scratchDouble.repository : null,
+    })
+    await main().findByRole("heading", {
+      level: 3,
+      name: "Book GP appointments",
+    })
+    expect(scratchDouble.reads).toHaveLength(0)
+
+    // Navigate away and return while still read-only so `items` is cached on remount.
+    await act(async () => {
+      await rendered.router.navigate({
+        to: "/$tenantSlug",
+        params: { tenantSlug: "dhcw" },
+      })
+    })
+    await act(async () => {
+      await rendered.router.navigate({
+        to: "/$tenantSlug/roadmaps/$roadmapId",
+        params: { tenantSlug: "dhcw", roadmapId: "producta" },
+      })
+    })
+    await main().findByRole("heading", {
+      level: 3,
+      name: "Book GP appointments",
+    })
+    expect(scratchDouble.reads).toHaveLength(0)
+
+    // Grant edit access via a list update without calling More -> Refresh.
+    repository.coLead((roadmaps) => {
+      const target = roadmaps.find((each) => each.id === readOnlyRoadmap.id)
+      if (target) {
+        roadmaps.splice(roadmaps.indexOf(target), 1, {
+          ...target,
+          canEdit: true,
+        })
+      }
+    })
+    await act(async () => {
+      await rendered.queryClient.invalidateQueries({
+        queryKey: roadmapKeysFor("dhcw").list(),
+      })
+    })
+
+    await waitFor(() => {
+      expect(scratchDouble.reads).toHaveLength(1)
+    })
+    act(() => {
+      scratchDouble.reads[0]?.control.resolve({ status: "absent" })
+    })
+
+    await waitFor(() => {
+      expect(
+        main().getByRole("button", { name: "Add an item" }),
+      ).not.toHaveAttribute("aria-disabled", "true")
+    })
+  })
 })

@@ -163,19 +163,17 @@ export function editingHoldReason(
 
 /**
  * Whether API-mode scratch sync holds Publish / Save / Publish roadmap (STY-186 D4, D10,
- * D12, D16): shared by `RoadmapPublishing` and `usePublishedState` so both follow one rule.
+ * D12, D16). Takes the derived `editingHeld` boolean (which already covers initial load,
+ * remount fresh-read waits, `load-failed`, `stale-conflict` and `unreadable`) so every
+ * caller shares one rule.
  */
 export function holdsPublish(
-  snapshot: {
-    readonly phase: ScratchSyncPhase
-    readonly editingHeld: boolean
-  } | null,
-  canEdit: boolean,
+  snapshot: { readonly phase: ScratchSyncPhase } | null,
+  editingHeld: boolean,
 ): boolean {
+  if (editingHeld) return true
   if (snapshot === null) return false
   return (
-    snapshot.editingHeld ||
-    (snapshot.phase === "idle" && canEdit) ||
     snapshot.phase === "sync-failed" ||
     snapshot.phase === "sync-invalid" ||
     snapshot.phase === "discarding" ||
@@ -186,17 +184,12 @@ export function holdsPublish(
 
 /** Whether API-mode scratch sync holds ordinary Discard (`1A3`, `1A6`, in-flight writes). */
 export function holdsDiscard(
-  snapshot: {
-    readonly phase: ScratchSyncPhase
-    readonly editingHeld: boolean
-  } | null,
+  snapshot: { readonly phase: ScratchSyncPhase } | null,
+  editingHeld: boolean,
 ): boolean {
+  if (editingHeld) return true
   if (snapshot === null) return false
-  return (
-    snapshot.editingHeld ||
-    snapshot.phase === "saving" ||
-    snapshot.phase === "discarding"
-  )
+  return snapshot.phase === "saving" || snapshot.phase === "discarding"
 }
 
 /** Whether the calm dismissible dropped-orphans note (`D8`) should show beside the current phase. */

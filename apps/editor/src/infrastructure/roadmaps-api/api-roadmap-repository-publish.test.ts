@@ -25,7 +25,27 @@ function repositoryFor(): RoadmapRepository {
 }
 
 describe("ApiRoadmapRepository retired parity shim (STY-186 D18)", () => {
-  it("fails closed on publishRoadmapChanges with zero HTTP requests", async () => {
+  const loaded = {
+    ...createTestRoadmap("nhs-wales-app", "NHS Wales App"),
+    itemsLocation: response.id,
+    published: false,
+  }
+
+  it.each<[string, (repository: RoadmapRepository) => Promise<unknown>]>([
+    [
+      "publishRoadmapChanges",
+      (repository) =>
+        repository.publishRoadmapChanges("nhs-wales-app", NO_CHANGES),
+    ],
+    [
+      "setRoadmapPublished with changes",
+      (repository) =>
+        repository.setRoadmapPublished(loaded, {
+          published: true,
+          changes: NO_CHANGES,
+        }),
+    ],
+  ])("fails closed on %s with zero HTTP requests", async (_label, invoke) => {
     const requests: string[] = []
     server.use(
       http.all("/api/v1/*", ({ request }) => {
@@ -34,34 +54,11 @@ describe("ApiRoadmapRepository retired parity shim (STY-186 D18)", () => {
       }),
     )
 
-    const repository = repositoryFor()
-    await expect(
-      repository.publishRoadmapChanges("nhs-wales-app", NO_CHANGES),
-    ).rejects.toMatchObject({ kind: "unknown", retryable: false })
-    expect(requests).toEqual([])
-  })
-
-  it("fails closed on setRoadmapPublished with changes and sends zero HTTP requests", async () => {
-    const requests: string[] = []
-    server.use(
-      http.all("/api/v1/*", ({ request }) => {
-        requests.push(`${request.method} ${new URL(request.url).pathname}`)
-        return HttpResponse.json({})
-      }),
+    const error: unknown = await invoke(repositoryFor()).catch(
+      (reason: unknown) => reason,
     )
-
-    const loaded = {
-      ...createTestRoadmap("nhs-wales-app", "NHS Wales App"),
-      itemsLocation: response.id,
-      published: false,
-    }
-    const repository = repositoryFor()
-    await expect(
-      repository.setRoadmapPublished(loaded, {
-        published: true,
-        changes: NO_CHANGES,
-      }),
-    ).rejects.toBeInstanceOf(AppError)
+    expect(error).toBeInstanceOf(AppError)
+    expect(error).toMatchObject({ kind: "unknown", retryable: false })
     expect(requests).toEqual([])
   })
 })

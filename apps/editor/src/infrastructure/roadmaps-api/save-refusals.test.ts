@@ -19,9 +19,6 @@ import {
   BOOKING_EDIT as BASE_BOOKING_EDIT,
   BOOKING_RESPONSE,
   CARERS,
-  CO_LEAD_TAG as WHEELCHAIR_USERS,
-  FAMILY_NEW as OTHER_FAMILY,
-  FAMILY_OLD as NEW_FAMILY,
   NEW_ITEM_ID as NEW_ITEM,
   ORG_1,
   ORG_2,
@@ -39,6 +36,9 @@ import {
 
 const response = createTestRoadmapResponse()
 const FAMILY_ID = response.family?.id ?? ""
+const NEW_FAMILY = id("f1")
+const OTHER_FAMILY = id("f2")
+const WHEELCHAIR_USERS = id("04")
 
 const BOOKING_EDIT: ItemChanges = {
   ...BASE_BOOKING_EDIT,

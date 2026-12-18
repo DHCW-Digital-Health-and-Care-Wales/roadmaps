@@ -1674,7 +1674,7 @@ export const cy = {
       syncInvalid: {
         title: "Doedd dim modd cadw eich golygiad preifat diweddaraf",
         description:
-          "Doedd dim modd cadw eich newid diweddaraf yn breifat. Dadwnewch neu byrhewch ef, neu gwaredwch eich golygiadau preifat i ddechrau eto.",
+          "Dadwnewch neu byrhewch eich newid diwethaf, neu gwaredwch eich golygiadau preifat i ddechrau eto.",
       },
       staleConflict: {
         title: "Fe wnaethoch chi newid eich golygiadau preifat mewn tab arall",
@@ -1725,7 +1725,7 @@ export const cy = {
       forbidden: {
         title: "Allwch chi ddim golygu'r map trywydd hwn mwyach",
         description:
-          "Cafodd eich golygiadau preifat a oedd wedi'u cadw eu dileu pan ddaeth eich mynediad golygu i ben. Dim ond yn y tab hwn y mae'r golygiadau sy'n dal i gael eu dangos yma yn bodoli — copïwch unrhyw beth sydd ei angen arnoch, yna gwaredwch nhw. Gofynnwch i arweinydd penodedig neu weinyddwr am fynediad.",
+          "Cafodd eich golygiadau preifat a oedd wedi'u cadw eu dileu pan ddaeth eich mynediad golygu i ben. Copïwch unrhyw beth sydd ei angen arnoch o'r tab hwn cyn eu gwaredu, a gofynnwch i arweinydd penodedig neu weinyddwr am fynediad.",
         descriptionCleared:
           "Mae eich mynediad golygu i'r map trywydd hwn wedi dod i ben, a chafodd eich golygiadau preifat a oedd wedi'u cadw eu dileu. Gofynnwch i arweinydd penodedig neu weinyddwr am fynediad.",
       },
@@ -1750,7 +1750,7 @@ export const cy = {
         confirm: "Gwaredu golygiadau preifat",
         tabOnlyTitle: "Gwaredu golygiadau o'r tab hwn?",
         tabOnlyDescription:
-          "Cafodd eich golygiadau preifat a oedd wedi'u cadw eu dileu eisoes pan ddaeth eich mynediad golygu i ben. Mae gwaredu yn tynnu'r golygiadau sy'n weddill o'r tab hwn.",
+          "Cafodd eich golygiadau preifat a oedd wedi'u cadw eu dileu eisoes pan ddaeth eich mynediad golygu i ben. Mae gwaredu yn tynnu'r golygiadau sy'n weddill o'r tab hwn. Does dim modd dadwneud hyn.",
         tabOnlyConfirm: "Gwaredu golygiadau",
         unreadableTitle: "Gwaredu golygiadau preifat annarllenadwy?",
         unreadableDescription:

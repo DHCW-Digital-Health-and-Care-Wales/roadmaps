@@ -29,12 +29,7 @@ import { PublishedStateDialog } from "./published-state-dialog"
 import { PublishedStateNotice } from "./published-state-notice"
 import { RefusalNotice } from "./refusal-notice"
 import { ScratchSyncNotice } from "./scratch-sync-notice"
-import {
-  holdsDiscard,
-  holdsPublish,
-  scratchFootTone,
-  type ScratchSyncPhase,
-} from "./scratch-sync-policy"
+import { scratchFootTone, type ScratchSyncPhase } from "./scratch-sync-policy"
 import { usePublish } from "./use-publish"
 import type { PublishedState } from "./use-published-state"
 import type { RoadmapScratchSync } from "./use-roadmap-scratch-sync"
@@ -114,11 +109,8 @@ export function RoadmapPublishing({
   const deciding = open.length > 0
 
   const scratchPhase = scratchSnapshot?.phase ?? null
-  const scratchHoldsPublish =
-    holdsPublish(scratchSnapshot, roadmap.canEdit) ||
-    scratchSync.editingHold.held
-  const scratchHoldsDiscard =
-    holdsDiscard(scratchSnapshot) || scratchSync.editingHold.held
+  const { publishHeld: scratchHoldsPublish, discardHeld: scratchHoldsDiscard } =
+    scratchSync
 
   // Reset dismissed state when leaving `forbidden` so a future access loss always shows 1A4.
   if (forbiddenDismissed && scratchPhase !== "forbidden") {

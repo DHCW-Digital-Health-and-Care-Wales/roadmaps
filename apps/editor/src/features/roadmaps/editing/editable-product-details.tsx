@@ -54,13 +54,11 @@ export function EditableProductDetails({
             align="start"
             pending={changed ? "changed" : undefined}
             editable={!held}
-            droppable={!held}
             editButton={editButtonRef}
             onEdit={() => {
-              if (!held) onEdit(editButtonRef.current)
+              onEdit(editButtonRef.current)
             }}
             onDrop={() => {
-              if (held) return
               store.update(roadmap.id, undoRoadmap)
               // "Undo changes" goes with the changes.
               editButtonRef.current?.focus()

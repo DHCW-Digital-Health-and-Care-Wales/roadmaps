@@ -67,6 +67,7 @@ export type ControllerSaveResult =
   | {
       readonly kind: "already-saved"
       readonly mode: SaveScratchMode
+      readonly public: boolean
       readonly scope: RoadmapWriteScope
       readonly readBack: boolean
       readonly deferred: boolean
@@ -193,17 +194,18 @@ export function useControllerSave(
         if (fulfilledMode) beforeReadBack?.(scope)
         const { readBack, letGo } = await readBackFor(outcome, null)
         if (letGo) return { kind: "let-go" }
+        const didPublic =
+          outcome.mode === "save-and-publish" ? true : roadmap.published
         if (!fulfilledMode) {
           return {
             kind: "already-saved",
             mode: outcome.mode,
+            public: didPublic,
             scope,
             readBack,
             deferred: false,
           }
         }
-        const didPublic =
-          outcome.mode === "save-and-publish" ? true : roadmap.published
         const holding = holdAfterWrite(
           scope.hold,
           {
@@ -223,6 +225,7 @@ export function useControllerSave(
         return {
           kind: "already-saved",
           mode: outcome.mode,
+          public: didPublic,
           scope,
           readBack,
           deferred: holding !== null,

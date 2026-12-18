@@ -226,11 +226,9 @@ function RoadmapView({
     refetchList,
     refetchItems: items.refetch,
   })
-  const publishedState = usePublishedState(
-    roadmap,
-    items.data,
-    scratchSync.editingHold.held,
-  )
+  const publishedState = usePublishedState(roadmap, items.data, {
+    scratchPublishHeld: scratchSync.publishHeld,
+  })
   const pageItems = usePageItems(roadmap.id, items.data)
   const groups = groupPageItems(pageItems)
   const navigation = usePlacementNavigation(groups, changes?.orders)

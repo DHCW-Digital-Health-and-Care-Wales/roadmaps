@@ -18,20 +18,16 @@ function holdMessageKey(reason: EditingHoldReason) {
   }
 }
 
-export interface EditingHoldAlertProps {
-  className?: string | undefined
-}
-
 /**
  * Inline warning shown inside an open edit dialog, removal dialog or Quick add form when
  * API-mode private-edit sync is holding edits (STY-186 D12). Renders nothing when unheld.
  */
-export function EditingHoldAlert({ className }: EditingHoldAlertProps) {
+export function EditingHoldAlert() {
   const { t } = useTranslation()
   const hold = useEditingHold()
   if (!hold.held) return null
   return (
-    <Alert variant="warning" className={className}>
+    <Alert variant="warning">
       <TriangleAlertIcon aria-hidden="true" />
       <AlertContent>
         <AlertDescription>{t(holdMessageKey(hold.reason))}</AlertDescription>

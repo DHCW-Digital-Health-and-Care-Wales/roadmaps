@@ -78,20 +78,10 @@ export function usePublish(
       let notice: PublishNotice | null = null
       switch (result.kind) {
         case "saved":
-          notice = result.deferred
-            ? null
-            : { action: actionWhile(result.public), kind: "published" }
-          break
         case "already-saved":
           notice = result.deferred
             ? null
-            : {
-                action:
-                  result.mode === "save-and-publish"
-                    ? actionWhile(true)
-                    : action,
-                kind: "published",
-              }
+            : { action: actionWhile(result.public), kind: "published" }
           break
         case "refused":
           notice = {

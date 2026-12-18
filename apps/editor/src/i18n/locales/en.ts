@@ -1822,7 +1822,7 @@ export const en = {
       syncInvalid: {
         title: "Your latest private edit couldn't be saved",
         description:
-          "Your latest change couldn't be saved privately. Undo or shorten it, or discard your private edits to start again.",
+          "Undo or shorten your last change, or discard your private edits to start again.",
       },
       staleConflict: {
         title: "You changed your private edits in another tab",
@@ -1849,7 +1849,7 @@ export const en = {
       forbidden: {
         title: "You can no longer edit this roadmap",
         description:
-          "Your saved private edits were deleted when your editing access ended. The edits still shown here exist only in this tab — copy anything you need, then discard them. Ask an assigned lead or an admin for access.",
+          "Your saved private edits were deleted when your editing access ended. Copy anything you need from this tab before discarding, and ask an assigned lead or an admin for access.",
         descriptionCleared:
           "Your editing access to this roadmap has ended, and your saved private edits were deleted. Ask an assigned lead or an admin for access.",
       },
@@ -1873,7 +1873,7 @@ export const en = {
         confirm: "Discard private edits",
         tabOnlyTitle: "Discard edits from this tab?",
         tabOnlyDescription:
-          "Your saved private edits were already deleted when your editing access ended. Discarding removes the remaining edits from this tab.",
+          "Your saved private edits were already deleted when your editing access ended. Discarding removes the remaining edits from this tab. This can't be undone.",
         tabOnlyConfirm: "Discard edits",
         unreadableTitle: "Discard unreadable private edits?",
         unreadableDescription:

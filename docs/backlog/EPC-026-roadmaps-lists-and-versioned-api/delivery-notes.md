@@ -160,9 +160,7 @@ What agents delivering or reviewing this epic's stories need, beside
   `RoadmapScratchesRepository.roadmap_ids()` (for `list_roadmaps`, inside
   `begin_one_snapshot`) and `.exists()` (for single-roadmap reads, never reading
   `payload`), with explicit `(tenant_id, person_id)` filters alongside RLS and gated by
-  `can_edit`. When `STY-048` adds a retirement route, post-rollback read-backs
-  (`roll_back_unchanged`, `roadmap_save._converged`) will also need the retired-and-not-editable
-  `404` check that create replays already apply. Only `roadmaps_scratch_definer`'s routines delete another
+  `can_edit`. Only `roadmaps_scratch_definer`'s routines delete another
   person's scratches (`STY-166`), and its policies on `roadmap_scratches` match
   `app.tenant_id`, so a routine running without a tenant, as an expiry job would, needs a
   policy of its own.

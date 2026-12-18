@@ -175,9 +175,9 @@ kept passing
 - **Agent additions (within scope):** `roll_back_unchanged` (publish/unpublish convergent
   no-ops) also reads inside `begin_one_snapshot` so `canEdit`, roadmap state and
   `hasScratch` come from one read-only snapshot after rollback; and
-  `useLeadWrite.withdrawEditing` clears `hasScratch: false` beside `canEdit: false,
-canPublish: false` so the cached `Roadmap` never holds `canEdit: false, hasScratch: true`
-  if a post-unassign refetch fails.
+  `useLeadWrite.withdrawEditing` clears `hasScratch: false` beside
+  `canEdit: false, canPublish: false` so the cached `Roadmap` never holds
+  `canEdit: false, hasScratch: true` if a post-unassign refetch fails.
 
 ### Contract for dependents
 

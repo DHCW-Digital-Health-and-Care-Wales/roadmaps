@@ -20,7 +20,6 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from roadmaps_api.authz import Permission, ShippedRoleKey
 from roadmaps_api.models import RoadmapScratch
-from roadmaps_api.scratch_payload import SCRATCH_SCHEMA_VERSION, RoadmapScratchPayload
 from tests import harness, seeding
 from tests.seeding import SEED_TIME
 from tests.support import (
@@ -246,23 +245,6 @@ def test_each_roadmap_says_what_the_caller_may_do_to_it(  # noqa: PLR0913, PLR09
     assert sum("roadmap_assignments" in each for each in statements) == assignment_reads
 
 
-def _seed_scratch(
-    worker_database: str, tenant_id: uuid.UUID, roadmap_id: uuid.UUID, person_id: uuid.UUID
-) -> None:
-    with harness.admin_session(worker_database) as session:
-        session.add(
-            RoadmapScratch(
-                tenant_id=tenant_id,
-                roadmap_id=roadmap_id,
-                person_id=person_id,
-                schema_version=SCRATCH_SCHEMA_VERSION,
-                base_revision=1,
-                payload=RoadmapScratchPayload().stored_payload(),
-            )
-        )
-        session.commit()
-
-
 def test_each_roadmap_reports_only_the_callers_own_editable_scratch_presence(
     database_url: str, list_env: ListFixture, worker_database: str
 ) -> None:
@@ -270,13 +252,19 @@ def test_each_roadmap_reports_only_the_callers_own_editable_scratch_presence(
     # Person A (`lead`, assigned to `full_roadmap` only) holds a scratch on `full_roadmap`,
     # an orphaned scratch on unassigned `bare_roadmap` (proves `can_edit` gating when
     # `roadmap_ids()` runs) and a scratch on `retired_roadmap` (stays unlisted).
-    _seed_scratch(worker_database, list_env.tenant_a, list_env.full_roadmap, list_env.lead)
-    _seed_scratch(worker_database, list_env.tenant_a, list_env.bare_roadmap, list_env.lead)
-    _seed_scratch(worker_database, list_env.tenant_a, list_env.retired_roadmap, list_env.lead)
     # Person B (`other_lead`, assigned to `bare_roadmap`) holds a scratch on `bare_roadmap`.
-    _seed_scratch(worker_database, list_env.tenant_a, list_env.bare_roadmap, list_env.other_lead)
     # Viewer (`member_a`) holds an orphaned scratch row; must still see no scratches.
-    _seed_scratch(worker_database, list_env.tenant_a, list_env.full_roadmap, list_env.member_a)
+    with harness.admin_session(worker_database) as session:
+        session.add_all(
+            [
+                seeding.scratch(list_env.tenant_a, list_env.full_roadmap, list_env.lead),
+                seeding.scratch(list_env.tenant_a, list_env.bare_roadmap, list_env.lead),
+                seeding.scratch(list_env.tenant_a, list_env.retired_roadmap, list_env.lead),
+                seeding.scratch(list_env.tenant_a, list_env.bare_roadmap, list_env.other_lead),
+                seeding.scratch(list_env.tenant_a, list_env.full_roadmap, list_env.member_a),
+            ]
+        )
+        session.commit()
 
     def read_presence(person_id: uuid.UUID) -> tuple[dict[str, bool], int]:
         app = app_as(database_url, person_id)
@@ -295,7 +283,9 @@ def test_each_roadmap_reports_only_the_callers_own_editable_scratch_presence(
     # Tenant Admin sees neither Person A's nor Person B's scratch.
     assert read_presence(list_env.admin) == ({"nhs-wales-app": False, "data-platform": False}, 1)
     # Once Admin creates their own scratch on `bare_roadmap`, Admin sees only their own.
-    _seed_scratch(worker_database, list_env.tenant_a, list_env.bare_roadmap, list_env.admin)
+    with harness.admin_session(worker_database) as session:
+        session.add(seeding.scratch(list_env.tenant_a, list_env.bare_roadmap, list_env.admin))
+        session.commit()
     assert read_presence(list_env.admin) == ({"nhs-wales-app": False, "data-platform": True}, 1)
     # Viewer and unassigned Product Lead see no scratches and run zero scratch queries.
     assert read_presence(list_env.member_a) == (
@@ -316,7 +306,9 @@ def test_list_roadmaps_reads_editability_and_scratch_presence_in_one_read_only_s
     worker_database: str,
 ) -> None:
     """STY-183 D7/S6: `begin_one_snapshot` (`REPEATABLE READ READ ONLY`), no locks, clean pool."""
-    _seed_scratch(worker_database, list_env.tenant_a, list_env.full_roadmap, list_env.lead)
+    with harness.admin_session(worker_database) as session:
+        session.add(seeding.scratch(list_env.tenant_a, list_env.full_roadmap, list_env.lead))
+        session.commit()
 
     app = app_as(database_url, list_env.lead)
     app.state.engine.dispose()

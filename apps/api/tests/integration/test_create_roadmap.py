@@ -36,11 +36,9 @@ from roadmaps_api.models import (
     Publication,
     Roadmap,
     RoadmapAssignment,
-    RoadmapScratch,
     Snapshot,
 )
 from roadmaps_api.repositories.roadmaps import RoadmapsRepository
-from roadmaps_api.scratch_payload import SCRATCH_SCHEMA_VERSION, RoadmapScratchPayload
 from tests import harness, seeding
 from tests.seeding import SEED_TIME
 from tests.support import (
@@ -468,16 +466,7 @@ def test_a_replay_of_a_roadmap_since_retired_answers_only_who_may_see_it(  # noq
     roadmap_id = uuid.UUID(body["id"])
     assert post(person_id, body, key).status_code == 201
     with harness.admin_session(worker_database) as session:
-        session.add(
-            RoadmapScratch(
-                tenant_id=create_env.alpha,
-                roadmap_id=roadmap_id,
-                person_id=person_id,
-                schema_version=SCRATCH_SCHEMA_VERSION,
-                base_revision=1,
-                payload=RoadmapScratchPayload().stored_payload(),
-            )
-        )
+        session.add(seeding.scratch(create_env.alpha, roadmap_id, person_id))
         with seeding.roadmap_change_set(
             session, create_env.alpha, roadmap_id, "retire-new", kind="retire"
         ):
@@ -528,16 +517,7 @@ def test_a_replay_answers_what_the_creator_may_do_now(
         False,
     )
     with harness.admin_session(worker_database) as session:
-        session.add(
-            RoadmapScratch(
-                tenant_id=create_env.alpha,
-                roadmap_id=roadmap_id,
-                person_id=create_env.lead,
-                schema_version=SCRATCH_SCHEMA_VERSION,
-                base_revision=1,
-                payload=RoadmapScratchPayload().stored_payload(),
-            )
-        )
+        session.add(seeding.scratch(create_env.alpha, roadmap_id, create_env.lead))
         with seeding.access_change_set(session, create_env.alpha, "unassign"):
             session.scalars(select(RoadmapAssignment)).one().ended_at = SEED_TIME
             session.flush()
@@ -565,32 +545,14 @@ def test_an_exact_replay_reports_only_the_creators_own_scratch_presence(
 
     # Another person's scratch never marks the creator's replay.
     with harness.admin_session(worker_database) as session:
-        session.add(
-            RoadmapScratch(
-                tenant_id=create_env.alpha,
-                roadmap_id=roadmap_id,
-                person_id=create_env.admin,
-                schema_version=SCRATCH_SCHEMA_VERSION,
-                base_revision=1,
-                payload=RoadmapScratchPayload().stored_payload(),
-            )
-        )
+        session.add(seeding.scratch(create_env.alpha, roadmap_id, create_env.admin))
         session.commit()
     with_other_scratch = post(create_env.lead, body, key)
     assert (with_other_scratch.status_code, with_other_scratch.json()["hasScratch"]) == (201, False)
 
     # The creator's own scratch does mark their replay.
     with harness.admin_session(worker_database) as session:
-        session.add(
-            RoadmapScratch(
-                tenant_id=create_env.alpha,
-                roadmap_id=roadmap_id,
-                person_id=create_env.lead,
-                schema_version=SCRATCH_SCHEMA_VERSION,
-                base_revision=1,
-                payload=RoadmapScratchPayload().stored_payload(),
-            )
-        )
+        session.add(seeding.scratch(create_env.alpha, roadmap_id, create_env.lead))
         session.commit()
     with_own_scratch = post(create_env.lead, body, key)
     assert (with_own_scratch.status_code, with_own_scratch.json()["hasScratch"]) == (201, True)

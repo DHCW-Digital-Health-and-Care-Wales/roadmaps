@@ -1,6 +1,6 @@
 # STY-183: Show the caller's private scratch presence on roadmap reads
 
-- **Status**: Done — Caller-scoped `hasScratch` returned across all six roadmap responses in consistent snapshots and mapped into the editor's cached `Roadmap`
+- **Status**: Done — Caller-scoped `hasScratch` returned across all six roadmap responses and mapped into the editor's cached `Roadmap`
 - **Type**: Feature
 - **Area**: API + Domain + Infrastructure
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../../EPC-026-roadmaps-lists-and-versioned-api/README.md)
@@ -164,16 +164,20 @@ kept passing
 
 ### Departures
 
-- **None.** Caller-scoped `hasScratch: bool` across all six `_roadmap()` routes via
-  `RoadmapScratchesRepository.roadmap_ids()` / `.exists()` (explicit `(tenant_id, person_id)`
-  filters + owner-only RLS; `RoadmapsRepository` strictly tenant-scoped), `can_edit` gating,
-  `begin_one_snapshot` on `list_roadmaps` (and `roll_back_unchanged`), the split
+- **None from D7, D9 or D10.** Caller-scoped `hasScratch: bool` across all six `_roadmap()`
+  routes via `RoadmapScratchesRepository.roadmap_ids()` / `.exists()` (explicit
+  `(tenant_id, person_id)` filters + owner-only RLS; `RoadmapsRepository` strictly
+  tenant-scoped), `can_edit` gating, `begin_one_snapshot` on `list_roadmaps`, the split
   `session.rollback()` → `scratches.delete(version)` → `can_edit_roadmap` + `roadmap_now` →
   `session.commit()` sequence in `roadmap_save._converged`, OpenAPI + `@roadmaps/api-types`
   regeneration, editor `Roadmap.hasScratch` + `ApiRoadmapRepository` + test-response /
-  `FakeApi` mapping (plus clearing `hasScratch: false` in `useLeadWrite.withdrawEditing` so
-  the cached `Roadmap` never holds `canEdit: false, hasScratch: true` if a post-unassign
-  refetch fails), and the S6 PostgreSQL proofs match `STY-183` D7, D9 and D10.
+  `FakeApi` mapping, and the S6 PostgreSQL proofs match `STY-183` D7, D9 and D10.
+- **Agent additions (within scope):** `roll_back_unchanged` (publish/unpublish convergent
+  no-ops) also reads inside `begin_one_snapshot` so `canEdit`, roadmap state and
+  `hasScratch` come from one read-only snapshot after rollback; and
+  `useLeadWrite.withdrawEditing` clears `hasScratch: false` beside `canEdit: false,
+canPublish: false` so the cached `Roadmap` never holds `canEdit: false, hasScratch: true`
+  if a post-unassign refetch fails.
 
 ### Contract for dependents
 

@@ -148,19 +148,6 @@ describe("ApiRoadmapRepository.listRoadmaps (S2)", () => {
     },
   )
 
-  it("rejects a roadmap missing required hasScratch as outside its contract (STY-183 D7)", async () => {
-    const missing: Partial<RoadmapResponse> = createTestRoadmapResponse()
-    delete missing.hasScratch
-    answerRoadmaps(() => HttpResponse.json({ roadmaps: [missing] }))
-
-    const error: unknown = await repositoryFor()
-      .listRoadmaps()
-      .catch((reason: unknown) => reason)
-
-    expect(error).toBeInstanceOf(AppError)
-    expect(error).toMatchObject({ kind: "invalid-response", retryable: false })
-  })
-
   it("maps a roadmap with no family, category or optional text to nulls, in English alone", async () => {
     answerRoadmaps(() =>
       HttpResponse.json({

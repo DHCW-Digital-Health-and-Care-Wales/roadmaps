@@ -23,7 +23,6 @@ from roadmaps_api.app import create_app
 from roadmaps_api.authz import PERSON_ASSERTION_HEADER, ShippedRoleKey, get_current_principal
 from roadmaps_api.models import ChangeSet, ChangeSetSignoff, Publication, Roadmap, RoadmapScratch
 from roadmaps_api.repositories.publications import PublicationsRepository
-from roadmaps_api.scratch_payload import SCRATCH_SCHEMA_VERSION, RoadmapScratchPayload
 from tests import harness, seeding
 from tests.support import (
     RESPONSE_HEADERS,
@@ -600,23 +599,6 @@ def test_a_malformed_roadmap_id_is_refused(post: Post) -> None:
     assert SUBMITTED not in response.text
 
 
-def _seed_scratch(
-    worker_database: str, tenant_id: uuid.UUID, roadmap_id: uuid.UUID, person_id: uuid.UUID
-) -> None:
-    with harness.admin_session(worker_database) as session:
-        session.add(
-            RoadmapScratch(
-                tenant_id=tenant_id,
-                roadmap_id=roadmap_id,
-                person_id=person_id,
-                schema_version=SCRATCH_SCHEMA_VERSION,
-                base_revision=1,
-                payload=RoadmapScratchPayload().stored_payload(),
-            )
-        )
-        session.commit()
-
-
 @pytest.mark.parametrize(("action", "roadmap"), [("publish", "draft"), ("unpublish", "published")])
 def test_publish_and_unpublish_report_only_the_callers_scratch_across_writes_no_ops_and_replays(  # noqa: PLR0913, PLR0917
     database_url: str,
@@ -639,19 +621,30 @@ def test_publish_and_unpublish_report_only_the_callers_scratch_across_writes_no_
         return client.post(f"{ROADMAPS}/{roadmap_id}/{action}", headers=headers)
 
     # Admin holds a scratch; Lead does not.
-    _seed_scratch(worker_database, env.alpha, roadmap_id, env.admin)
+    with harness.admin_session(worker_database) as session:
+        session.add(seeding.scratch(env.alpha, roadmap_id, env.admin))
+        session.commit()
     key = uuid.uuid4()
+    no_op_modes: list[tuple[str, str]] = []
     with TestClient(app) as client:
         # Normal write without caller's own scratch (despite Admin's scratch) -> False.
         written = call(env.lead, key=key)
         _assert_answers(written, roadmap_id, hasScratch=False)
 
         # Lead creates their own scratch: replay and convergent no-op both report True.
-        _seed_scratch(worker_database, env.alpha, roadmap_id, env.lead)
+        with harness.admin_session(worker_database) as session:
+            session.add(seeding.scratch(env.alpha, roadmap_id, env.lead))
+            session.commit()
         replayed = call(env.lead, key=key)
         _assert_answers(replayed, roadmap_id, hasScratch=True)
-        no_op_with_scratch = call(env.lead)
+        with before_first(
+            engine,
+            "FROM roadmap_scratches",
+            lambda connection: no_op_modes.append(transaction_mode(connection)),
+        ):
+            no_op_with_scratch = call(env.lead)
         _assert_answers(no_op_with_scratch, roadmap_id, hasScratch=True)
+        assert no_op_modes == [("repeatable read", "on")]
 
         # Pooled connection returns to default mode after `roll_back_unchanged`'s snapshot.
         with engine.connect() as connection:

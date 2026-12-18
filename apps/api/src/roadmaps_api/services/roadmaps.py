@@ -160,6 +160,11 @@ def _optional_id(value: UUID | None) -> str | None:
     return None if value is None else str(value)
 
 
+def _can_edit(read: ReadRoadmap, *, editable: bool) -> bool:
+    """Whether the caller may edit `read` now (retired roadmaps cannot be edited)."""
+    return editable and read.roadmap.retired_at is None
+
+
 def _summary(
     read: ReadRoadmap,
     tenant: TenantContext,
@@ -173,7 +178,7 @@ def _summary(
     STY-137 D4). Caller scratch presence is gated by `can_edit` (STY-183 D7).
     """
     roadmap = read.roadmap
-    can_edit = editable and roadmap.retired_at is None
+    can_edit = _can_edit(read, editable=editable)
     return RoadmapSummary(
         id=roadmap.id,
         slug=roadmap.slug,
@@ -200,13 +205,9 @@ def _summary_with_scratch(
     session: Session, tenant: TenantContext, read: ReadRoadmap, *, editable: bool
 ) -> RoadmapSummary:
     """`_summary` with the caller's own scratch presence, read only when they may edit it."""
-    has_scratch = (
-        editable
-        and read.roadmap.retired_at is None
-        and RoadmapScratchesRepository(session, tenant.tenant_id, tenant.person_id).exists(
-            read.roadmap.id
-        )
-    )
+    has_scratch = _can_edit(read, editable=editable) and RoadmapScratchesRepository(
+        session, tenant.tenant_id, tenant.person_id
+    ).exists(read.roadmap.id)
     return _summary(read, tenant, editable=editable, has_scratch=has_scratch)
 
 
@@ -309,18 +310,19 @@ class RoadmapsService:
             begin_one_snapshot(session)
             rights = edit_rights(session, tenant)
             roadmaps = RoadmapsRepository(session, tenant.tenant_id).list_active()
+            editable_ids = {read.roadmap.id for read in roadmaps if rights.covers(read.roadmap.id)}
             scratch_ids = (
                 RoadmapScratchesRepository(
                     session, tenant.tenant_id, tenant.person_id
                 ).roadmap_ids()
-                if any(rights.covers(read.roadmap.id) for read in roadmaps)
+                if editable_ids
                 else frozenset()
             )
             return tuple(
                 _summary(
                     read,
                     tenant,
-                    editable=rights.covers(read.roadmap.id),
+                    editable=read.roadmap.id in editable_ids,
                     has_scratch=read.roadmap.id in scratch_ids,
                 )
                 for read in roadmaps

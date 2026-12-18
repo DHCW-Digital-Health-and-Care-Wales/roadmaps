@@ -1,4 +1,5 @@
 import type {
+  RoadmapTagResponse,
   ScratchItemBaselineResponse,
   ScratchItemFieldChangesResponse,
   ScratchRoadmapFieldChangesResponse,
@@ -13,9 +14,9 @@ import {
   type ItemRemoval,
   type NewItem,
   organisationIdsValue,
-  pendingTagKey,
   type PlacementOrder,
   type RoadmapChanges,
+  tagNameKey,
   tagsValue,
 } from "@/domain/roadmap/roadmap-changes"
 import type { RoadmapItem, RoadmapTag } from "@/domain/roadmap/roadmap-item"
@@ -31,8 +32,6 @@ type HydratedScratchResult = Extract<
   { status: "loaded" | "unreadable" }
 >
 
-type TenantTag = RoadmapTag & { readonly id: string }
-
 const NO_BASE_TAG_IDS: ReadonlySet<string> = new Set()
 
 const OPTIONAL_ROADMAP_FIELDS = [
@@ -43,6 +42,29 @@ const OPTIONAL_ROADMAP_FIELDS = [
   "familyId",
   "categoryId",
 ] as const
+
+const OPTIONAL_ITEM_TEXT_FIELDS = [
+  "description",
+  "expectedOutcome",
+  "phase",
+] as const
+
+/** Indexes wire tag entries by ID, returning `null` on a blank English name or duplicate ID. */
+function indexTagsById(
+  tags: readonly RoadmapTagResponse[],
+): Map<string, ScratchTag> | null {
+  const byId = new Map<string, ScratchTag>()
+  for (const { id, name } of tags) {
+    const en = collapseTagName(name.en)
+    if (en === "" || byId.has(id)) return null
+    byId.set(id, {
+      id,
+      en,
+      cy: name.cy === null ? "" : collapseTagName(name.cy),
+    })
+  }
+  return byId
+}
 
 /**
  * Hydrates a stored scratch returned by `GET …/scratch` onto the roadmap's current
@@ -61,34 +83,17 @@ const OPTIONAL_ROADMAP_FIELDS = [
  *   pruning any pending tags no surviving edit references.
  * - Returns `{ status: "unreadable" }` if any surviving entry references a tag UUID that
  *   resolves to neither `stored.tags` nor `stored.payload.newTags` (or a non-tenant tag
- *   in a base/baseline), duplicates a tag ID, or holds a blank required title.
+ *   in a base/baseline), duplicates a tag ID, collides two tenant tag IDs on one name
+ *   key, or holds a blank required title.
  */
 export function hydrateScratch(
   stored: StoredRoadmapScratchResponse,
   currentItems: readonly RoadmapItem[],
 ): HydratedScratchResult {
-  const tenantTagsById = new Map<string, TenantTag>()
-  for (const { id, name } of stored.tags) {
-    const en = collapseTagName(name.en)
-    if (en === "" || tenantTagsById.has(id)) return { status: "unreadable" }
-    tenantTagsById.set(id, {
-      id,
-      en,
-      cy: name.cy === null ? "" : collapseTagName(name.cy),
-    })
-  }
-
-  const pendingTagsById = new Map<string, ScratchTag>()
-  for (const { id, name } of stored.payload.newTags) {
-    const en = collapseTagName(name.en)
-    if (en === "" || pendingTagsById.has(id)) return { status: "unreadable" }
-    pendingTagsById.set(id, {
-      id,
-      name: {
-        en,
-        cy: name.cy === null ? "" : collapseTagName(name.cy),
-      },
-    })
+  const tenantTagsById = indexTagsById(stored.tags)
+  const pendingTagsById = indexTagsById(stored.payload.newTags)
+  if (tenantTagsById === null || pendingTagsById === null) {
+    return { status: "unreadable" }
   }
 
   const currentById = new Map<
@@ -108,8 +113,8 @@ export function hydrateScratch(
   const usedResolvedByKey = new Map<string, ScratchTag>()
   const usedPendingByKey = new Map<string, ScratchTag>()
 
-  const resolveTenantTags = (ids: readonly string[]): TenantTag[] | null => {
-    const resolved: TenantTag[] = []
+  const resolveTenantTags = (ids: readonly string[]): ScratchTag[] | null => {
+    const resolved: ScratchTag[] = []
     for (const id of ids) {
       const tag = tenantTagsById.get(id)
       if (tag === undefined) return null
@@ -127,13 +132,10 @@ export function hydrateScratch(
       const tenantTag = tenantTagsById.get(id)
       if (tenantTag !== undefined) {
         if (!baseTagIds.has(tenantTag.id)) {
-          const key = pendingTagKey(tenantTag.en)
+          const key = tagNameKey(tenantTag.en)
           const existing = usedResolvedByKey.get(key)
           if (existing === undefined) {
-            usedResolvedByKey.set(key, {
-              id: tenantTag.id,
-              name: { en: tenantTag.en, cy: tenantTag.cy },
-            })
+            usedResolvedByKey.set(key, tenantTag)
           } else if (existing.id !== tenantTag.id) {
             return null
           }
@@ -143,14 +145,14 @@ export function hydrateScratch(
       }
       const pending = pendingTagsById.get(id)
       if (pending === undefined) return null
-      const key = pendingTagKey(pending.name.en)
+      const key = tagNameKey(pending.en)
       const canonical = usedPendingByKey.get(key)
       if (canonical === undefined) {
         usedPendingByKey.set(key, pending)
-        resolved.push({ id: null, ...pending.name })
+        resolved.push({ id: null, en: pending.en, cy: pending.cy })
       } else {
         if (canonical.id !== pending.id) changed = true
-        resolved.push({ id: null, ...canonical.name })
+        resolved.push({ id: null, en: canonical.en, cy: canonical.cy })
       }
     }
     return resolved
@@ -295,7 +297,7 @@ function hydrateItemChange(
   currentItem: RoadmapItem,
   position: number,
   fields: ScratchItemFieldChangesResponse,
-  resolveTenantTags: (ids: readonly string[]) => TenantTag[] | null,
+  resolveTenantTags: (ids: readonly string[]) => ScratchTag[] | null,
   resolveValueTags: (
     ids: readonly string[],
     baseTagIds: ReadonlySet<string>,
@@ -314,40 +316,17 @@ function hydrateItemChange(
       title: { en: fields.title.base, cy: baseItem.title.cy },
     }
   }
-  if (fields.description !== null) {
-    itemFields.description = {
-      base: fields.description.base ?? "",
-      value: fields.description.value ?? "",
-    }
-    baseItem = {
-      ...baseItem,
-      description: overlayOptionalText(
-        baseItem.description,
-        fields.description.base,
-      ),
-    }
-  }
-  if (fields.expectedOutcome !== null) {
-    itemFields.expectedOutcome = {
-      base: fields.expectedOutcome.base ?? "",
-      value: fields.expectedOutcome.value ?? "",
-    }
-    baseItem = {
-      ...baseItem,
-      expectedOutcome: overlayOptionalText(
-        baseItem.expectedOutcome,
-        fields.expectedOutcome.base,
-      ),
-    }
-  }
-  if (fields.phase !== null) {
-    itemFields.phase = {
-      base: fields.phase.base ?? "",
-      value: fields.phase.value ?? "",
-    }
-    baseItem = {
-      ...baseItem,
-      phase: overlayOptionalText(baseItem.phase, fields.phase.base),
+  for (const field of OPTIONAL_ITEM_TEXT_FIELDS) {
+    const change = fields[field]
+    if (change !== null) {
+      itemFields[field] = {
+        base: change.base ?? "",
+        value: change.value ?? "",
+      }
+      baseItem = {
+        ...baseItem,
+        [field]: overlayOptionalText(baseItem[field], change.base),
+      }
     }
   }
   if (fields.placement !== null) {
@@ -409,7 +388,7 @@ function hydrateItemChange(
 function hydrateRemovalBaseline(
   itemId: string,
   storedBaseline: ScratchItemBaselineResponse,
-  resolveTenantTags: (ids: readonly string[]) => TenantTag[] | null,
+  resolveTenantTags: (ids: readonly string[]) => ScratchTag[] | null,
 ): RoadmapItem | null {
   if (storedBaseline.title.en.trim() === "") return null
   const resolvedTags = resolveTenantTags(storedBaseline.tagIds)

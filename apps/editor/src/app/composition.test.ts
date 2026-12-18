@@ -9,6 +9,7 @@ import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { authScopedQueryKey } from "@/features/auth/auth-scoped-queries"
 import { editRoadmap } from "@/features/roadmaps/editing/pending-changes"
+import { errorEnvelope } from "@/infrastructure/roadmaps-api/testing/error-envelope"
 import { createTestMeResponse } from "@/infrastructure/roadmaps-api/testing/me-response"
 import { createTestRoadmapResponse } from "@/infrastructure/roadmaps-api/testing/roadmap-response"
 import { server } from "@/test/msw-server"
@@ -261,10 +262,7 @@ describe("composeApp, API mode (S1, D8, D13)", () => {
         HttpResponse.json({ items: [], revision: 12 }),
       ),
       http.post("/api/v1/auth/extend", () =>
-        HttpResponse.json(
-          { detail: "d", code: "auth.person_mismatch", params: {} },
-          { status: 409 },
-        ),
+        errorEnvelope(409, "auth.person_mismatch"),
       ),
     )
     const composed = await composeSignedIn()

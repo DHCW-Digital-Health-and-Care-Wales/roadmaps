@@ -290,7 +290,7 @@ interface ApiRoadmapRepositoryOptions {
   /** The tenant whose roadmaps it reads and writes, as its address names it. */
   tenantSlug: string
   /** Per-tenant revision store shared with `ApiRoadmapScratchRepository` (STY-225 S2). */
-  itemsRevisions?: RoadmapItemsRevisionStore
+  itemsRevisions?: RoadmapItemsRevisionStore | undefined
 }
 
 /**
@@ -408,8 +408,8 @@ export class ApiRoadmapRepository implements RoadmapRepository {
    * roadmaps listed last or added since, or else by one read of them. A roadmap the
    * tenant's list doesn't hold, retired or unknown, is `not-found`, and its items are not
    * read; one retired since the last list is found until the next, and then read as the
-   * API allows the caller (STY-137 D4). Keeps the revision they were read at
-   * (`itemsRevision`).
+   * API allows the caller (STY-137 D4). Keeps the revision they were read at in the
+   * shared `RoadmapItemsRevisionStore`.
    */
   async listRoadmapItems(
     roadmapId: string,
@@ -424,17 +424,6 @@ export class ApiRoadmapRepository implements RoadmapRepository {
     const mapped = items.map(toRoadmapItem)
     this.#itemsRevisions.set(uuid, revision)
     return mapped
-  }
-
-  /**
-   * The revision of the roadmap's items at their last successful read by
-   * `listRoadmapItems`, from the same read as the items, never the roadmap list's;
-   * `undefined` before one, or while the list no longer holds the roadmap. A later read,
-   * a background refetch included, moves it on.
-   */
-  itemsRevision(roadmapId: string): number | undefined {
-    const uuid = this.#roadmapUuids.get(roadmapId)
-    return uuid === undefined ? undefined : this.#itemsRevisions.get(uuid)
   }
 
   /** The UUID of the roadmap with the slug `roadmapId`, read once if not yet found. */

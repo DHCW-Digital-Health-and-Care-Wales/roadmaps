@@ -6,12 +6,8 @@ import { HttpResponse } from "msw"
 import { http } from "msw/http"
 import { describe, expect, it, vi } from "vitest"
 
-import {
-  type ItemChanges,
-  type ItemRemoval,
-  type NewItem,
-  type RoadmapChanges,
-} from "@/domain/roadmap/roadmap-changes"
+import type { RoadmapChanges } from "@/domain/roadmap/roadmap-changes"
+import type { ScratchTag } from "@/domain/roadmap/roadmap-scratch-repository"
 import { AppError } from "@/lib/errors"
 import { server } from "@/test/msw-server"
 
@@ -23,94 +19,49 @@ import { errorEnvelope } from "./testing/error-envelope"
 import { createTestRoadmapItemResponse } from "./testing/roadmap-item-response"
 import { createTestRoadmapResponse } from "./testing/roadmap-response"
 import { createTestStoredScratchResponse } from "./testing/roadmap-scratch-response"
+import {
+  BOOKING,
+  BOOKING_EDIT,
+  BOOKING_ID,
+  BOOKING_RESPONSE,
+  CARERS,
+  NEW_ITEM_ID,
+  scratchTestId,
+  simulateServerStore,
+  TENANT_TAGS,
+  UPDATED_AT_1,
+  UPDATED_AT_2,
+  VERSION_1,
+  VERSION_2,
+  VIDEO_CALLS,
+  WEARABLES_DORMANT_EDIT,
+  WEARABLES_ID,
+  WEARABLES_REMOVAL,
+} from "./testing/scratch-fixtures"
 import { toRoadmapItem } from "./to-roadmap-item"
 
 const PERSON_ID = "6f1c3a52-8a8e-4c1e-9d55-0b6a3c1e2f40"
 
-const id = (suffix: string) => `0190f1c2-0000-7000-8000-0000000000${suffix}`
 const ROADMAP_RESPONSE = createTestRoadmapResponse()
 const ROADMAP_UUID = ROADMAP_RESPONSE.id
 const ROADMAP = { itemsLocation: ROADMAP_UUID }
 const SCRATCH_PATH = `/api/v1/tenants/dhcw/roadmaps/${ROADMAP_UUID}/scratch`
 
-const PATIENTS = id("01")
-const PAPER_FORMS = id("02")
-const CARERS = id("03")
-const ORG_1 = id("11")
-const BOOKING_ID = id("a1")
-const WEARABLES_ID = id("a2")
-const NEW_ITEM_ID = id("99")
-const VERSION_1 = id("b1")
-const VERSION_2 = id("b2")
-const UPDATED_AT_1 = "2026-12-18T09:00:00Z"
-const UPDATED_AT_2 = "2026-12-18T09:05:00Z"
-
-const BOOKING_RESPONSE = createTestRoadmapItemResponse({
-  id: BOOKING_ID,
-  placement: "now",
-  position: 0,
-  title: { en: "Book GP appointments", cy: "Trefnu apwyntiadau" },
-  tags: [
-    { id: PATIENTS, name: { en: "Patients", cy: "Cleifion" } },
-    { id: PAPER_FORMS, name: { en: "Paper forms", cy: "Ffurflenni papur" } },
-  ],
-  organisationIds: [ORG_1],
-  details: { en: "Choose a time\n- Morning", cy: null },
-})
-
-const WEARABLES_RESPONSE = createTestRoadmapItemResponse({
-  id: WEARABLES_ID,
-  placement: "later",
-  position: 1,
-  title: { en: "Wearables", cy: "Dyfeisiau gwisgadwy" },
-  phase: { en: "Alpha", cy: "Alffa" },
-  details: { en: "Steps", cy: "Camau" },
-})
-
-const BOOKING = toRoadmapItem(BOOKING_RESPONSE)
-const WEARABLES = toRoadmapItem(WEARABLES_RESPONSE)
-
-const BOOKING_EDIT: ItemChanges = {
-  item: BOOKING,
-  position: 0,
-  fields: {
-    title: { base: "Book GP appointments", value: "Book appointments" },
-    tags: {
-      base: "Patients, Paper forms",
-      value: "Paper forms, Wheelchair users",
-    },
-  },
-}
-
-const WEARABLES_DORMANT_EDIT: ItemChanges = {
-  item: WEARABLES,
-  position: 1,
-  fields: {
-    title: { base: "Wearables", value: "Wearable devices" },
-    tags: { base: "", value: "Dormant tag" },
-  },
-}
-
-const WEARABLES_REMOVAL: ItemRemoval = { item: WEARABLES, position: 1 }
-
-const NEW_ITEM: NewItem = {
-  id: NEW_ITEM_ID,
-  values: {
-    title: "Video calls",
-    description: "",
-    expectedOutcome: "",
-    phase: "",
-    placement: "next",
-    tags: "Wheelchair users",
-    organisationIds: "",
-    details: "",
-  },
+const RESOLVED_CARERS: ScratchTag = {
+  id: CARERS,
+  en: "Carers",
+  cy: "Gofalwyr",
 }
 
 const SAMPLE_CHANGES: RoadmapChanges = {
   roadmap: { title: { base: "NHS Wales App", value: "NHS App" } },
   items: [BOOKING_EDIT, WEARABLES_DORMANT_EDIT],
-  newItems: [NEW_ITEM],
+  newItems: [
+    {
+      ...VIDEO_CALLS,
+      values: { ...VIDEO_CALLS.values, tags: "Carers, Wheelchair users" },
+    },
+  ],
   orders: [
     {
       placement: "next",
@@ -167,7 +118,9 @@ describe("ApiRoadmapScratchRepository.itemsRevision (STY-225 S2)", () => {
     revision = 11
     await roadmaps.listRoadmapItems("nhs-wales-app")
     expect(scratch.itemsRevision(ROADMAP)).toBe(11)
-    expect(scratch.itemsRevision({ itemsLocation: id("ff") })).toBeUndefined()
+    expect(
+      scratch.itemsRevision({ itemsLocation: scratchTestId("ff") }),
+    ).toBeUndefined()
   })
 })
 
@@ -204,7 +157,7 @@ describe("ApiRoadmapScratchRepository.readScratch (STY-225 S2, STY-221 S1)", () 
             items: [
               {
                 itemId: BOOKING_ID,
-                fields: { tagIds: { base: [id("ee")], value: [] } },
+                fields: { tagIds: { base: [scratchTestId("ee")], value: [] } },
               },
             ],
           }),
@@ -280,7 +233,7 @@ describe("ApiRoadmapScratchRepository.readScratch (STY-225 S2, STY-221 S1)", () 
 })
 
 describe("ApiRoadmapScratchRepository.writeScratch and HTTP round-trip (STY-225 S1–S2)", () => {
-  it("round-trips write -> read over changed shared data -> write with zero POST /tags requests", async () => {
+  it("round-trips write -> read over changed shared data -> write (including pending and resolved tags) with zero POST /tags requests", async () => {
     const tagPosts: Request[] = []
     const puts: PutRoadmapScratchRequest[] = []
     let stored: StoredRoadmapScratchResponse | null = null
@@ -288,24 +241,17 @@ describe("ApiRoadmapScratchRepository.writeScratch and HTTP round-trip (STY-225 
     server.use(
       http.post("/api/v1/tenants/dhcw/tags", ({ request }) => {
         tagPosts.push(request)
-        return HttpResponse.json({ id: id("ff"), name: { en: "x", cy: null } })
+        return HttpResponse.json({
+          id: scratchTestId("ff"),
+          name: { en: "x", cy: null },
+        })
       }),
       http.put(SCRATCH_PATH, async ({ request }) => {
         const body = (await request.json()) as PutRoadmapScratchRequest
         puts.push(body)
         const version = puts.length === 1 ? VERSION_1 : VERSION_2
         const updatedAt = puts.length === 1 ? UPDATED_AT_1 : UPDATED_AT_2
-        stored = createTestStoredScratchResponse(body, {
-          tenantTags: [
-            { id: PATIENTS, name: { en: "Patients", cy: "Cleifion" } },
-            {
-              id: PAPER_FORMS,
-              name: { en: "Paper forms", cy: "Ffurflenni papur" },
-            },
-          ],
-          version,
-          updatedAt,
-        })
+        stored = simulateServerStore(body, TENANT_TAGS, version, updatedAt)
         return HttpResponse.json({ version, updatedAt })
       }),
       http.get(SCRATCH_PATH, () => HttpResponse.json({ scratch: stored })),
@@ -317,16 +263,18 @@ describe("ApiRoadmapScratchRepository.writeScratch and HTTP round-trip (STY-225 
       changes: SAMPLE_CHANGES,
       baseRevision: 7,
       expectedVersion: null,
+      resolvedTags: [RESOLVED_CARERS],
     })
     expect(created.status).toBe("written")
     if (created.status !== "written") return
     expect(created.version).toBe(VERSION_1)
     expect(created.updatedAt).toBe(Date.parse(UPDATED_AT_1))
-    expect(created.pendingTags.map(({ name }) => name.en)).toEqual([
+    expect(created.pendingTags.map(({ en }) => en)).toEqual([
       "Wheelchair users",
-      "Dormant tag",
+      "Home Visits",
+      "Dormant only",
     ])
-    expect(created.resolvedTags).toEqual([])
+    expect(created.resolvedTags).toEqual([RESOLVED_CARERS])
 
     // Co-lead modified both items while the tab was closed.
     const changedItems = [
@@ -356,6 +304,7 @@ describe("ApiRoadmapScratchRepository.writeScratch and HTTP round-trip (STY-225 
     if (loaded.status !== "loaded") return
     expect(loaded.scratch.baseRevision).toBe(7)
     expect(loaded.scratch.version).toBe(VERSION_1)
+    expect(loaded.scratch.resolvedTags).toEqual([RESOLVED_CARERS])
     expect(loaded.scratch.reconciliation).toEqual({
       droppedOrphanCount: 0,
       changed: false,
@@ -372,86 +321,11 @@ describe("ApiRoadmapScratchRepository.writeScratch and HTTP round-trip (STY-225 
     if (updated.status !== "written") return
     expect(updated.version).toBe(VERSION_2)
     expect(updated.pendingTags).toEqual(created.pendingTags)
+    expect(updated.resolvedTags).toEqual([RESOLVED_CARERS])
 
-    // Second PUT preserves the exact original bases, baseline, dormant edit and pending tag IDs.
+    // Second PUT preserves the exact original bases, baseline, dormant edit and tag IDs.
     expect(puts[1]).toEqual({
       ...puts[0],
-      expectedVersion: VERSION_1,
-    })
-    expect(tagPosts).toEqual([])
-  })
-
-  it("round-trips a stored scratch holding resolved tenant tag IDs only in pending values without calling POST /tags", async () => {
-    const tagPosts: Request[] = []
-    const puts: PutRoadmapScratchRequest[] = []
-    const initialBody: PutRoadmapScratchRequest = {
-      baseRevision: 7,
-      expectedVersion: null,
-      roadmap: {},
-      items: [
-        {
-          itemId: BOOKING_ID,
-          fields: { tagIds: { base: [PATIENTS], value: [PATIENTS, CARERS] } },
-        },
-      ],
-      newItems: [
-        {
-          id: NEW_ITEM_ID,
-          title: "Video calls",
-          placement: "next",
-          description: null,
-          expectedOutcome: null,
-          phase: null,
-          details: null,
-          tagIds: [CARERS],
-          organisationIds: [],
-        },
-      ],
-      orders: [],
-      removals: [],
-      newTags: [],
-    }
-    const stored = createTestStoredScratchResponse(initialBody, {
-      tenantTags: [
-        { id: PATIENTS, name: { en: "Patients", cy: "Cleifion" } },
-        { id: CARERS, name: { en: "Carers", cy: "Gofalwyr" } },
-      ],
-      version: VERSION_1,
-      updatedAt: UPDATED_AT_1,
-    })
-
-    server.use(
-      http.post("/api/v1/tenants/dhcw/tags", ({ request }) => {
-        tagPosts.push(request)
-        return HttpResponse.json({ id: id("ff"), name: { en: "x", cy: null } })
-      }),
-      http.get(SCRATCH_PATH, () => HttpResponse.json({ scratch: stored })),
-      http.put(SCRATCH_PATH, async ({ request }) => {
-        puts.push((await request.json()) as PutRoadmapScratchRequest)
-        return HttpResponse.json({
-          version: VERSION_2,
-          updatedAt: UPDATED_AT_2,
-        })
-      }),
-    )
-
-    const { scratch } = makeRepositories()
-    const loaded = await scratch.readScratch(ROADMAP, [BOOKING])
-    expect(loaded.status).toBe("loaded")
-    if (loaded.status !== "loaded") return
-
-    const written = await scratch.writeScratch(ROADMAP, {
-      changes: loaded.scratch.changes,
-      baseRevision: loaded.scratch.baseRevision,
-      expectedVersion: loaded.scratch.version,
-      pendingTags: loaded.scratch.pendingTags,
-      resolvedTags: loaded.scratch.resolvedTags,
-    })
-    expect(written.status).toBe("written")
-    if (written.status !== "written") return
-    expect(written.resolvedTags).toEqual(loaded.scratch.resolvedTags)
-    expect(puts[0]).toEqual({
-      ...initialBody,
       expectedVersion: VERSION_1,
     })
     expect(tagPosts).toEqual([])

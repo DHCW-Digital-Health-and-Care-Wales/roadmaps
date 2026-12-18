@@ -30,7 +30,8 @@ build by `VITE_DATA_SOURCE` (`apps/editor/src/app/config.ts`):
 
 Under `apps/editor/src/`:
 
-- `domain/` is framework-free: types and the `RoadmapRepository`, `MembersRepository`,
+- `domain/` is framework-free: types and the `RoadmapRepository`,
+  `RoadmapScratchRepository` (API only), `MembersRepository`,
   `RoadmapAssignmentsRepository` and `AuthClient` ports.
 - `infrastructure/` holds the adapters (Google Sheets and Google Identity Services, and
   the API's in `roadmaps-api/`); it depends on `domain` and `lib` only.

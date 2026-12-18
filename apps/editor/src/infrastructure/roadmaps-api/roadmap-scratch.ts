@@ -24,10 +24,10 @@ import {
   type OrderedItem,
   organisationIdsOf,
   organisationIdsValue,
-  pendingTagKey,
   pendingTags,
   type RoadmapChanges,
   sameTarget,
+  tagNameKey,
   tagsOf,
   tagsValue,
 } from "@/domain/roadmap/roadmap-changes"
@@ -169,7 +169,7 @@ export function scratchWrite(
   return { request, tagNames }
 }
 
-/** Indexes seeded scratch tags by `pendingTagKey`, refusing blank names and duplicate IDs. */
+/** Indexes seeded scratch tags by `tagNameKey`, refusing blank names and duplicate IDs. */
 function indexSeededTags(
   tags: readonly ScratchTag[],
   usedIds: Set<string>,
@@ -177,17 +177,14 @@ function indexSeededTags(
 ): Map<string, ScratchTag> {
   const byKey = new Map<string, ScratchTag>()
   for (const tag of tags) {
-    const en = collapseTagName(tag.name.en)
+    const en = collapseTagName(tag.en)
     if (en === "") throw unsendable("A scratch tag's English name is blank")
-    const key = pendingTagKey(en)
+    const key = tagNameKey(en)
     if (skipKeys?.has(key) || byKey.has(key)) continue
     if (usedIds.has(tag.id)) {
       throw unsendable("Two scratch tags share the same ID")
     }
-    byKey.set(key, {
-      id: tag.id,
-      name: { en, cy: collapseTagName(tag.name.cy) },
-    })
+    byKey.set(key, { id: tag.id, en, cy: collapseTagName(tag.cy) })
     usedIds.add(tag.id)
   }
   return byKey
@@ -237,7 +234,7 @@ export function privateScratchWrite({
         if (id !== null) return id
         const collapsed = collapseTagName(en)
         if (collapsed === "") throw unsendable("A tag's name is blank")
-        const key = pendingTagKey(collapsed)
+        const key = tagNameKey(collapsed)
         const resolved = resolvedByKey.get(key)
         if (resolved !== undefined) {
           if (!usedResolvedByKey.has(key)) {
@@ -249,7 +246,7 @@ export function privateScratchWrite({
         if (pending === undefined) {
           const minted = createUnusedId(usedIds, createUuid7)
           usedIds.add(minted)
-          pending = { id: minted, name: { en: collapsed, cy: "" } }
+          pending = { id: minted, en: collapsed, cy: "" }
           pendingByKey.set(key, pending)
         }
         if (!usedPendingByKey.has(key)) {
@@ -268,9 +265,9 @@ export function privateScratchWrite({
     { baseTagIdsOf, valueTagIdsOf },
   )
   const usedPending = [...usedPendingByKey.values()]
-  const newTags: ScratchNewTag[] = usedPending.map(({ id, name }) => ({
+  const newTags: ScratchNewTag[] = usedPending.map(({ id, en, cy }) => ({
     id,
-    name: { en: name.en, cy: orNull(name.cy) },
+    name: { en, cy: orNull(cy) },
   }))
   return {
     request: { ...draft, newTags },

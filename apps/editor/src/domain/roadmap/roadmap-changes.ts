@@ -207,7 +207,7 @@ export function collapseTagName(name: string): string {
  * Case-folded, whitespace-collapsed key for deduplicating scratch tag identities
  * across syncs (STY-186 D9, D10; matches the API's `name.en.lower()` uniqueness check).
  */
-export function pendingTagKey(name: string): string {
+export function tagNameKey(name: string): string {
   return collapseTagName(name).toLowerCase()
 }
 

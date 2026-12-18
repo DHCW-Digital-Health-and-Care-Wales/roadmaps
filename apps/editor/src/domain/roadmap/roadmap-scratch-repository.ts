@@ -1,20 +1,16 @@
-import type { LocalisedText } from "./localised-text"
 import type { Roadmap } from "./roadmap"
 import type { RoadmapChanges } from "./roadmap-changes"
-import type { RoadmapItem } from "./roadmap-item"
+import type { RoadmapItem, RoadmapTag } from "./roadmap-item"
 import type { RepositoryReadOptions } from "./roadmap-repository"
 
 /**
  * A tag identity carried beside hydrated or written scratch changes (STY-186 D2, D7,
  * D9): either a private pending tag (`payload.newTags`, stable UUIDv7 keyed by
- * `pendingTagKey`) or a resolved tenant tag referenced only in pending values
+ * `tagNameKey`) or a resolved tenant tag referenced only in pending values
  * (`tagIds.value` outside an item's `tagIds.base`, or `newItems[].tagIds`), kept so
  * re-serialisation preserves its tenant UUID without minting a private tag.
  */
-export interface ScratchTag {
-  readonly id: string
-  readonly name: LocalisedText
-}
+export type ScratchTag = RoadmapTag & { readonly id: string }
 
 /**
  * What hydrating a stored scratch over the current shared roadmap items had to drop or

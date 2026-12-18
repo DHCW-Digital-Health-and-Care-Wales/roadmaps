@@ -6,8 +6,8 @@ import {
   itemValue,
   markedUpdated,
   NO_CHANGES,
-  pendingTagKey,
   type RoadmapChanges,
+  tagNameKey,
   tagsOf,
   tagsValue,
 } from "./roadmap-changes"
@@ -116,8 +116,8 @@ describe("scratch tag name normalisation (STY-225 S1, STY-186 D9–D10)", () => 
   })
 
   it("keys scratch tags by lower-cased, whitespace-collapsed English name", () => {
-    expect(pendingTagKey("  Home   Visits  ")).toBe("home visits")
-    expect(pendingTagKey("HOME visits")).toBe(pendingTagKey("home  visits"))
-    expect(pendingTagKey("  Cymraeg Ŵ  ")).toBe("cymraeg ŵ")
+    expect(tagNameKey("  Home   Visits  ")).toBe("home visits")
+    expect(tagNameKey("HOME visits")).toBe(tagNameKey("home  visits"))
+    expect(tagNameKey("  Cymraeg Ŵ  ")).toBe("cymraeg ŵ")
   })
 })

@@ -10,7 +10,7 @@ import {
   createApiHttpClient,
   type ApiHttpClientOptions,
 } from "./api-http-client"
-import { errorEnvelope as envelope } from "./testing/error-envelope"
+import { errorEnvelope } from "./testing/error-envelope"
 
 const PERSON_ID = "6f1c3a52-8a8e-4c1e-9d55-0b6a3c1e2f40"
 const PERSON_HEADER = "X-Roadmaps-Person-Id"
@@ -126,7 +126,7 @@ describe("createApiHttpClient: requests (S3)", () => {
         idempotencyKey: key,
       }),
     ).resolves.toEqual({ name: "changed" })
-    answer = () => envelope(409, "auth.person_mismatch")
+    answer = () => errorEnvelope(409, "auth.person_mismatch")
     const error = await rejectionOf(client.patch("/things", zThing))
 
     const [request] = requests
@@ -148,9 +148,9 @@ describe("createApiHttpClient: requests (S3)", () => {
     await expect(
       client.put("/things", zThing, { body: { name: "put" } }),
     ).resolves.toEqual({ name: "put" })
-    answer = () => envelope(409, "auth.person_mismatch")
+    answer = () => errorEnvelope(409, "auth.person_mismatch")
     const mismatch = await rejectionOf(client.put("/things", zThing))
-    answer = () => envelope(404, "request.not_found")
+    answer = () => errorEnvelope(404, "request.not_found")
     const missing = await rejectionOf(client.put("/things", zThing))
 
     const [request] = requests
@@ -173,9 +173,9 @@ describe("createApiHttpClient: requests (S3)", () => {
     await expect(
       client.delete("/things", zThing, { idempotencyKey: "key-1" }),
     ).resolves.toEqual({ name: "gone" })
-    answer = () => envelope(409, "auth.person_mismatch")
+    answer = () => errorEnvelope(409, "auth.person_mismatch")
     const mismatch = await rejectionOf(client.delete("/things", zThing))
-    answer = () => envelope(409, "member.last_admin")
+    answer = () => errorEnvelope(409, "member.last_admin")
     const refused = await rejectionOf(client.delete("/things", zThing))
 
     const [request] = requests
@@ -219,7 +219,7 @@ describe("createApiHttpClient: failures (S3)", () => {
   })
 
   it("maps a refusal through the API's error envelope, 401 as unauthenticated", async () => {
-    recordThings(() => envelope(401, "auth.unauthenticated"))
+    recordThings(() => errorEnvelope(401, "auth.unauthenticated"))
 
     const error = await rejectionOf(clientWith().client.get("/things", zThing))
 
@@ -239,7 +239,7 @@ describe("createApiHttpClient: failures (S3)", () => {
   })
 
   it("calls onPersonMismatch before rejecting a person mismatch (D8)", async () => {
-    recordThings(() => envelope(409, "auth.person_mismatch"))
+    recordThings(() => errorEnvelope(409, "auth.person_mismatch"))
     const { client, onPersonMismatch } = clientWith()
 
     const error = await rejectionOf(client.post("/things", zThing))
@@ -249,9 +249,9 @@ describe("createApiHttpClient: failures (S3)", () => {
   })
 
   it.each([
-    ["a 409 with another code", () => envelope(409, "request.invalid")],
+    ["a 409 with another code", () => errorEnvelope(409, "request.invalid")],
     ["a 409 that is no envelope", () => HttpResponse.text("", { status: 409 })],
-    ["a 401", () => envelope(401, "auth.unauthenticated")],
+    ["a 401", () => errorEnvelope(401, "auth.unauthenticated")],
   ])("treats %s as no person mismatch (D8)", async (_name, answer) => {
     recordThings(answer)
     const { client, onPersonMismatch } = clientWith()
@@ -334,7 +334,7 @@ describe("createApiHttpClient: activity (D10)", () => {
       "a refusal",
       (client: ReturnType<typeof clientWith>["client"]) =>
         client.get("/things", zThing),
-      () => envelope(401, "auth.unauthenticated"),
+      () => errorEnvelope(401, "auth.unauthenticated"),
     ],
     [
       "a success that breaks the contract",

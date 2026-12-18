@@ -7,11 +7,8 @@ import { describe, expect, it } from "vitest"
 
 import { undoRemoval } from "@/domain/roadmap/item-removal"
 import {
-  type ItemChanges,
-  type ItemRemoval,
   markedUpdated,
   NO_CHANGES,
-  type NewItem,
   type PlacementOrder,
   type RoadmapChanges,
 } from "@/domain/roadmap/roadmap-changes"
@@ -20,159 +17,36 @@ import type { ScratchTag } from "@/domain/roadmap/roadmap-scratch-repository"
 import { privateScratchWrite } from "./roadmap-scratch"
 import { hydrateScratch } from "./roadmap-scratch-hydration"
 import { createTestRoadmapItemResponse } from "./testing/roadmap-item-response"
-import { createTestStoredScratchResponse } from "./testing/roadmap-scratch-response"
+import {
+  BOOKING,
+  BOOKING_EDIT,
+  BOOKING_ID,
+  CARERS,
+  CATEGORY_NEW,
+  CATEGORY_OLD,
+  CO_LEAD_TAG,
+  DELETED_BY_CO_LEAD_ID,
+  FAMILY_NEW,
+  FAMILY_OLD,
+  NEW_ITEM_ID,
+  ORG_3,
+  PAPER_FORMS,
+  PATIENTS,
+  PROXY,
+  PROXY_EDIT,
+  PROXY_ID,
+  scratchTestId,
+  simulateServerStore,
+  TENANT_TAGS,
+  UPDATED_AT_1,
+  VERSION_1,
+  VIDEO_CALLS,
+  WEARABLES,
+  WEARABLES_DORMANT_EDIT,
+  WEARABLES_ID,
+  WEARABLES_REMOVAL,
+} from "./testing/scratch-fixtures"
 import { toRoadmapItem } from "./to-roadmap-item"
-
-const id = (suffix: string) => `0190f1c2-0000-7000-8000-0000000000${suffix}`
-
-const FAMILY_OLD = id("f1")
-const FAMILY_NEW = id("f2")
-const CATEGORY_OLD = id("c1")
-const CATEGORY_NEW = id("c2")
-
-const PATIENTS = id("01")
-/** A retired tenant tag that an item already holds. */
-const PAPER_FORMS = id("02")
-const CARERS = id("03")
-const CO_LEAD_TAG = id("04")
-
-const ORG_1 = id("11")
-const ORG_2 = id("12")
-const ORG_3 = id("13")
-
-const BOOKING_ID = id("a1")
-const PROXY_ID = id("a2")
-const WEARABLES_ID = id("a3")
-const DELETED_BY_CO_LEAD_ID = id("a4")
-const NEW_ITEM_ID = id("99")
-
-const VERSION_1 = id("b1")
-const UPDATED_AT = "2026-12-18T09:30:00Z"
-
-const TENANT_TAGS: readonly RoadmapTagResponse[] = [
-  { id: PATIENTS, name: { en: "Patients", cy: "Cleifion" } },
-  { id: PAPER_FORMS, name: { en: "Paper forms", cy: "Ffurflenni papur" } },
-  { id: CARERS, name: { en: "Carers", cy: "Gofalwyr" } },
-  { id: CO_LEAD_TAG, name: { en: "Urgent", cy: null } },
-]
-
-const BOOKING = toRoadmapItem(
-  createTestRoadmapItemResponse({
-    id: BOOKING_ID,
-    placement: "now",
-    position: 0,
-    title: { en: "Book GP appointments", cy: "Trefnu apwyntiadau" },
-    description: { en: "See and book", cy: "Gweld a threfnu" },
-    expectedOutcome: { en: "Fewer calls", cy: "Llai o alwadau" },
-    phase: { en: "Beta", cy: null },
-    tags: [
-      { id: PATIENTS, name: { en: "Patients", cy: "Cleifion" } },
-      { id: PAPER_FORMS, name: { en: "Paper forms", cy: "Ffurflenni papur" } },
-    ],
-    organisationIds: [ORG_1],
-    details: { en: "Choose a time\n- Morning", cy: "Dewiswch amser" },
-  }),
-)
-
-const PROXY = toRoadmapItem(
-  createTestRoadmapItemResponse({
-    id: PROXY_ID,
-    placement: "next",
-    position: 1,
-    title: { en: "Proxy access", cy: null },
-    description: { en: "Act for someone", cy: null },
-    tags: [{ id: CARERS, name: { en: "Carers", cy: "Gofalwyr" } }],
-    organisationIds: [ORG_1, ORG_2],
-  }),
-)
-
-const WEARABLES = toRoadmapItem(
-  createTestRoadmapItemResponse({
-    id: WEARABLES_ID,
-    placement: "later",
-    position: 2,
-    title: { en: "Wearables", cy: "Dyfeisiau gwisgadwy" },
-    description: { en: "Track vitals", cy: "Olrhain arwyddion" },
-    expectedOutcome: { en: "Remote care", cy: "Gofal o bell" },
-    phase: { en: "Alpha", cy: "Alffa" },
-    tags: [
-      { id: PAPER_FORMS, name: { en: "Paper forms", cy: "Ffurflenni papur" } },
-    ],
-    organisationIds: [ORG_2],
-    details: { en: "Steps\n- Heart rate", cy: "Camau\n- Cyfradd y galon" },
-  }),
-)
-
-function simulateServerStore(
-  request: PutRoadmapScratchRequest,
-  tenantTags: readonly RoadmapTagResponse[] = TENANT_TAGS,
-  version = VERSION_1,
-): StoredRoadmapScratchResponse {
-  return createTestStoredScratchResponse(request, {
-    tenantTags,
-    version,
-    updatedAt: UPDATED_AT,
-  })
-}
-
-const BOOKING_EDIT: ItemChanges = {
-  item: BOOKING,
-  position: 0,
-  fields: {
-    title: { base: "Book GP appointments", value: " Book appointments " },
-    description: { base: "See and book", value: "" },
-    expectedOutcome: { base: "Fewer calls", value: "Faster booking" },
-    phase: { base: "Beta", value: "Live" },
-    placement: { base: "now", value: "next" },
-    // Keeps retired Paper forms, adds two private tags (one with irregular spacing).
-    tags: {
-      base: "Patients, Paper forms",
-      value: "Paper forms, Wheelchair users,  Home   Visits ",
-    },
-    organisationIds: { base: ORG_1, value: [ORG_2, ORG_1].join(",") },
-    details: {
-      base: "Choose a time\n- Morning",
-      value: "Choose a time\n- Morning\n-- Early",
-    },
-  },
-}
-
-const PROXY_EDIT: ItemChanges = {
-  item: PROXY,
-  position: 1,
-  fields: {
-    description: { base: "Act for someone", value: "" },
-    // References "home visits" in lower case: must deduplicate with "Home Visits".
-    tags: { base: "Carers", value: "home visits" },
-  },
-}
-
-/** Dormant edit beneath WEARABLES_REMOVAL, referencing its own private tag. */
-const WEARABLES_DORMANT_EDIT: ItemChanges = {
-  item: WEARABLES,
-  position: 2,
-  fields: {
-    title: { base: "Wearables", value: "Wearable devices" },
-    tags: { base: "Paper forms", value: "Paper forms, Dormant only" },
-  },
-}
-
-const WEARABLES_REMOVAL: ItemRemoval = { item: WEARABLES, position: 2 }
-
-const VIDEO_CALLS: NewItem = {
-  id: NEW_ITEM_ID,
-  values: {
-    title: "Video calls",
-    description: "Remote consultations",
-    expectedOutcome: "Less travel",
-    phase: "Discovery",
-    placement: "next",
-    // Shares "Wheelchair users" with BOOKING_EDIT and adds one tag of its own.
-    tags: "wheelchair users, New item tag",
-    organisationIds: [ORG_2, ORG_1].join(","),
-    details: "Clinics\n- Outpatients",
-  },
-}
 
 const NEXT_ORDER: PlacementOrder = {
   placement: "next",
@@ -257,7 +131,7 @@ describe("hydrateScratch round-trip over changed shared data (STY-225 S1, STY-18
 
     expect(hydrated.scratch.version).toBe(VERSION_1)
     expect(hydrated.scratch.baseRevision).toBe(7)
-    expect(hydrated.scratch.updatedAt).toBe(Date.parse(UPDATED_AT))
+    expect(hydrated.scratch.updatedAt).toBe(Date.parse(UPDATED_AT_1))
     expect(hydrated.scratch.reconciliation).toEqual({
       droppedOrphanCount: 0,
       changed: false,
@@ -317,8 +191,9 @@ describe("hydrateScratch round-trip over changed shared data (STY-225 S1, STY-18
 
   it("preserves non-overwrite lastUpdated, untrimmed bases, and Welsh names on hydrated newTags", () => {
     const pendingTag: ScratchTag = {
-      id: id("e1"),
-      name: { en: "Clinic staff", cy: "Staff clinig" },
+      id: scratchTestId("e1"),
+      en: "Clinic staff",
+      cy: "Staff clinig",
     }
     const changes: RoadmapChanges = {
       ...NO_CHANGES,
@@ -490,7 +365,7 @@ describe("hydrateScratch round-trip over changed shared data (STY-225 S1, STY-18
     )
     expect(hydrated.scratch.pendingTags).toEqual([])
     expect(hydrated.scratch.resolvedTags).toEqual([
-      { id: CARERS, name: { en: "Unpaid carers", cy: "Gofalwyr di-dâl" } },
+      { id: CARERS, en: "Unpaid carers", cy: "Gofalwyr di-dâl" },
     ])
     expect(hydrated.scratch.reconciliation).toEqual({
       droppedOrphanCount: 0,
@@ -539,7 +414,7 @@ describe("hydrateScratch orphan reconciliation and unreadable stored data (STY-2
     expect(hydrated.scratch.changes.items.map(({ item }) => item.id)).toEqual([
       PROXY_ID,
     ])
-    expect(hydrated.scratch.pendingTags.map(({ name }) => name.en)).toEqual([
+    expect(hydrated.scratch.pendingTags.map(({ en }) => en)).toEqual([
       "Home Visits",
     ])
   })
@@ -570,7 +445,7 @@ describe("hydrateScratch orphan reconciliation and unreadable stored data (STY-2
     expect(hydrated.scratch.changes.items.map(({ item }) => item.id)).toEqual([
       PROXY_ID,
     ])
-    expect(hydrated.scratch.pendingTags.map(({ name }) => name.en)).toEqual([
+    expect(hydrated.scratch.pendingTags.map(({ en }) => en)).toEqual([
       "home visits",
     ])
   })
@@ -584,7 +459,9 @@ describe("hydrateScratch orphan reconciliation and unreadable stored data (STY-2
       newItems: [],
       orders: [],
       removals: [],
-      newTags: [{ id: id("e9"), name: { en: "Unused tag", cy: null } }],
+      newTags: [
+        { id: scratchTestId("e9"), name: { en: "Unused tag", cy: null } },
+      ],
     })
 
     const hydrated = hydrateScratch(stored, [BOOKING])
@@ -600,14 +477,14 @@ describe("hydrateScratch orphan reconciliation and unreadable stored data (STY-2
 
   it.each([
     [
-      "item tagIds.base",
+      "missing tenant tag for item tagIds.base",
       (base: StoredRoadmapScratchResponse): StoredRoadmapScratchResponse => ({
         ...base,
         tags: [],
       }),
     ],
     [
-      "item tagIds.value",
+      "missing newTag for item tagIds.value",
       (base: StoredRoadmapScratchResponse): StoredRoadmapScratchResponse => ({
         ...base,
         payload: {
@@ -616,132 +493,7 @@ describe("hydrateScratch orphan reconciliation and unreadable stored data (STY-2
         },
       }),
     ],
-    [
-      "newItem tagIds",
-      (): StoredRoadmapScratchResponse =>
-        simulateServerStore(
-          {
-            baseRevision: 7,
-            expectedVersion: null,
-            newItems: [
-              {
-                id: NEW_ITEM_ID,
-                title: "Video",
-                placement: "now",
-                tagIds: [id("de")],
-              },
-            ],
-          },
-          [],
-        ),
-    ],
-    [
-      "removal baseline tagIds",
-      (): StoredRoadmapScratchResponse =>
-        simulateServerStore(
-          {
-            baseRevision: 7,
-            expectedVersion: null,
-            removals: [
-              {
-                itemId: WEARABLES_ID,
-                baseline: {
-                  placement: "later",
-                  title: { en: "Wearables", cy: null },
-                  tagIds: [id("df")],
-                },
-              },
-            ],
-          },
-          [],
-        ),
-    ],
-    [
-      "item tagIds.base pointing at a pending newTag ID",
-      (): StoredRoadmapScratchResponse =>
-        simulateServerStore(
-          {
-            baseRevision: 7,
-            expectedVersion: null,
-            items: [
-              {
-                itemId: BOOKING_ID,
-                fields: { tagIds: { base: [id("e8")], value: [] } },
-              },
-            ],
-            newTags: [{ id: id("e8"), name: { en: "Pending only", cy: null } }],
-          },
-          TENANT_TAGS,
-        ),
-    ],
-    [
-      "duplicate newTags ID",
-      (): StoredRoadmapScratchResponse =>
-        simulateServerStore({
-          baseRevision: 7,
-          expectedVersion: null,
-          newTags: [
-            { id: id("e7"), name: { en: "One", cy: null } },
-            { id: id("e7"), name: { en: "Two", cy: null } },
-          ],
-        }),
-    ],
-    [
-      "blank roadmap title",
-      (): StoredRoadmapScratchResponse =>
-        simulateServerStore({
-          baseRevision: 7,
-          expectedVersion: null,
-          roadmap: { title: { base: "NHS Wales App", value: "   " } },
-        }),
-    ],
-    [
-      "blank item title",
-      (): StoredRoadmapScratchResponse =>
-        simulateServerStore({
-          baseRevision: 7,
-          expectedVersion: null,
-          items: [
-            {
-              itemId: BOOKING_ID,
-              fields: { title: { base: "Book GP appointments", value: " " } },
-            },
-          ],
-        }),
-    ],
-    [
-      "blank new item title",
-      (): StoredRoadmapScratchResponse =>
-        simulateServerStore({
-          baseRevision: 7,
-          expectedVersion: null,
-          newItems: [
-            {
-              id: NEW_ITEM_ID,
-              title: "  ",
-              placement: "now",
-            },
-          ],
-        }),
-    ],
-    [
-      "blank removal baseline title",
-      (): StoredRoadmapScratchResponse =>
-        simulateServerStore({
-          baseRevision: 7,
-          expectedVersion: null,
-          removals: [
-            {
-              itemId: WEARABLES_ID,
-              baseline: {
-                placement: "later",
-                title: { en: "  ", cy: null },
-              },
-            },
-          ],
-        }),
-    ],
-  ])("returns unreadable for malformed %s", (_where, build) => {
+  ])("returns unreadable when a written scratch loses %s", (_where, mutate) => {
     const written = privateScratchWrite({
       changes: {
         ...NO_CHANGES,
@@ -758,10 +510,189 @@ describe("hydrateScratch orphan reconciliation and unreadable stored data (STY-2
       baseRevision: 7,
       expectedVersion: null,
     })
-    const broken = build(simulateServerStore(written.request))
 
-    expect(hydrateScratch(broken, [BOOKING, WEARABLES])).toEqual({
-      status: "unreadable",
-    })
+    expect(
+      hydrateScratch(mutate(simulateServerStore(written.request)), [
+        BOOKING,
+        WEARABLES,
+      ]),
+    ).toEqual({ status: "unreadable" })
   })
+
+  it.each([
+    [
+      "unresolvable newItem tagIds",
+      () =>
+        simulateServerStore(
+          {
+            baseRevision: 7,
+            expectedVersion: null,
+            newItems: [
+              {
+                id: NEW_ITEM_ID,
+                title: "Video",
+                placement: "now",
+                tagIds: [scratchTestId("de")],
+              },
+            ],
+          },
+          [],
+        ),
+    ],
+    [
+      "unresolvable removal baseline tagIds",
+      () =>
+        simulateServerStore(
+          {
+            baseRevision: 7,
+            expectedVersion: null,
+            removals: [
+              {
+                itemId: WEARABLES_ID,
+                baseline: {
+                  placement: "later",
+                  title: { en: "Wearables", cy: null },
+                  tagIds: [scratchTestId("df")],
+                },
+              },
+            ],
+          },
+          [],
+        ),
+    ],
+    [
+      "item tagIds.base pointing at a pending newTag ID",
+      () =>
+        simulateServerStore(
+          {
+            baseRevision: 7,
+            expectedVersion: null,
+            items: [
+              {
+                itemId: BOOKING_ID,
+                fields: { tagIds: { base: [scratchTestId("e8")], value: [] } },
+              },
+            ],
+            newTags: [
+              {
+                id: scratchTestId("e8"),
+                name: { en: "Pending only", cy: null },
+              },
+            ],
+          },
+          TENANT_TAGS,
+        ),
+    ],
+    [
+      "duplicate stored.tags ID",
+      (): StoredRoadmapScratchResponse => ({
+        ...simulateServerStore({ baseRevision: 7, expectedVersion: null }, []),
+        tags: [
+          { id: PATIENTS, name: { en: "Patients", cy: null } },
+          { id: PATIENTS, name: { en: "Patients duplicate", cy: null } },
+        ],
+      }),
+    ],
+    [
+      "blank stored.tags English name",
+      (): StoredRoadmapScratchResponse => ({
+        ...simulateServerStore({ baseRevision: 7, expectedVersion: null }, []),
+        tags: [{ id: PATIENTS, name: { en: "   ", cy: null } }],
+      }),
+    ],
+    [
+      "two tenant tag IDs sharing one normalised name key in tagIds.value",
+      () =>
+        simulateServerStore(
+          {
+            baseRevision: 7,
+            expectedVersion: null,
+            items: [
+              {
+                itemId: BOOKING_ID,
+                fields: { tagIds: { base: [], value: [CARERS, CO_LEAD_TAG] } },
+              },
+            ],
+          },
+          [
+            { id: CARERS, name: { en: "Home Visits", cy: null } },
+            { id: CO_LEAD_TAG, name: { en: "home   visits", cy: null } },
+          ],
+        ),
+    ],
+    [
+      "duplicate newTags ID",
+      () =>
+        simulateServerStore({
+          baseRevision: 7,
+          expectedVersion: null,
+          newTags: [
+            { id: scratchTestId("e7"), name: { en: "One", cy: null } },
+            { id: scratchTestId("e7"), name: { en: "Two", cy: null } },
+          ],
+        }),
+    ],
+    [
+      "blank roadmap title",
+      () =>
+        simulateServerStore({
+          baseRevision: 7,
+          expectedVersion: null,
+          roadmap: { title: { base: "NHS Wales App", value: "   " } },
+        }),
+    ],
+    [
+      "blank item title",
+      () =>
+        simulateServerStore({
+          baseRevision: 7,
+          expectedVersion: null,
+          items: [
+            {
+              itemId: BOOKING_ID,
+              fields: { title: { base: "Book GP appointments", value: " " } },
+            },
+          ],
+        }),
+    ],
+    [
+      "blank new item title",
+      () =>
+        simulateServerStore({
+          baseRevision: 7,
+          expectedVersion: null,
+          newItems: [
+            {
+              id: NEW_ITEM_ID,
+              title: "  ",
+              placement: "now",
+            },
+          ],
+        }),
+    ],
+    [
+      "blank removal baseline title",
+      () =>
+        simulateServerStore({
+          baseRevision: 7,
+          expectedVersion: null,
+          removals: [
+            {
+              itemId: WEARABLES_ID,
+              baseline: {
+                placement: "later",
+                title: { en: "  ", cy: null },
+              },
+            },
+          ],
+        }),
+    ],
+  ])(
+    "returns unreadable for malformed stored payload (%s)",
+    (_where, build) => {
+      expect(hydrateScratch(build(), [BOOKING, WEARABLES])).toEqual({
+        status: "unreadable",
+      })
+    },
+  )
 })

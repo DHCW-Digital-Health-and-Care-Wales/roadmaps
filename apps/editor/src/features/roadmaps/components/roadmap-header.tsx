@@ -4,7 +4,7 @@ import { NavigationMenuButton } from "@/components/layout/navigation-drawer"
 import { LEFT_OUT } from "@/components/layout/left-out"
 import { StickyHeader } from "@/components/layout/sticky-header"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
-import type { Roadmap } from "@/domain/roadmap/roadmap"
+import { publicationState, type Roadmap } from "@/domain/roadmap/roadmap"
 import {
   TABLET_WIDTH,
   useMediaQuery,
@@ -23,7 +23,7 @@ import { AddItemButton } from "./add-item-button"
 import { ContentText } from "./content-text"
 import { ItemsViewSwitch } from "./items-view-switch"
 import { ListMismatchBadges } from "./list-mismatch-badges"
-import { NotPublishedNotice } from "./not-published-notice"
+import { PublicationStatus } from "./publication-status"
 import { RefreshButton } from "./refresh-button"
 import { type AssignedLeadsEntry, RoadmapMoreMenu } from "./roadmap-more-menu"
 
@@ -121,8 +121,10 @@ const LAYOUT_CLASSES = {
 /**
  * The top of a roadmap's page (STY-065 S1): its title, with a badge when it is out of
  * step with the family or category list (STY-027 S4, S8) and a Changed tag; its
- * actions, "Add an item" (STY-046 S1) and More (STY-052 D6); `details`, one line; for
- * a roadmap not published, the Not published notice with "Publish roadmap" (S4); then
+ * actions, "Add an item" (STY-046 S1) and More (STY-052 D6); `details`, one line; the
+ * publication status slot under `access` (in Sheets mode, `NotPublishedNotice` with
+ * "Publish roadmap" while unpublished, S4; in API mode, Design `3A` — quiet published
+ * line, blue unpublished-draft-changes strip or `NotPublishedNotice`, STY-228); then
  * the jump control.
  *
  * From a tablet's width the actions sit at the end of the title's row, where they stay
@@ -184,7 +186,8 @@ export function RoadmapHeader({
 }: RoadmapHeaderProps) {
   const phone = !useMediaQuery(WIDER_THAN_A_PHONE)
   const tablet = useMediaQuery(TABLET_WIDTH)
-  const notPublished = !roadmap.published
+  const publication = publicationState(roadmap)
+  const notPublished = publication?.kind === "not-published"
   const { canEdit, canPublish } = roadmap
   const handOffFocus = useFocusHandOff()
   return (
@@ -278,13 +281,14 @@ export function RoadmapHeader({
           >
             {details}
             {access}
-            {notPublished && (
-              <NotPublishedNotice
-                action={
-                  canPublish && <PublishRoadmapButton state={publishedState} />
-                }
-              />
-            )}
+            <PublicationStatus
+              status={publication}
+              action={
+                notPublished && canPublish ? (
+                  <PublishRoadmapButton state={publishedState} />
+                ) : undefined
+              }
+            />
           </div>
         )
         return (

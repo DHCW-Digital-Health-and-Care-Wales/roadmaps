@@ -96,3 +96,59 @@ export interface Roadmap {
    */
   draftStatus?: RoadmapDraftStatus | undefined
 }
+
+/**
+ * The read-only publication status shown in the roadmap header and checked by
+ * `roadmap-publishing.tsx` (`STY-228`; distinct from `PublishedState`, the publish /
+ * unpublish trigger).
+ *
+ * - `"not-published"`: not on the public site (`!roadmap.published`, Design `3A4`).
+ * - `"up-to-date"`: published in API mode and matching the shared draft (`3A1`).
+ * - `"draft-ahead"`: published in API mode with unpublished shared-draft changes
+ *   ahead of the active publication (`3A2` / `3A3`).
+ */
+export type RoadmapPublicationState =
+  | { readonly kind: "not-published" }
+  | { readonly kind: "up-to-date"; readonly publishedAt: string }
+  | { readonly kind: "draft-ahead"; readonly publishedAt: string }
+
+/**
+ * Classifies a roadmap's publication status for `RoadmapHeader` and
+ * `roadmap-publishing.tsx` (`STY-228`; distinct from `PublishedState`, the action
+ * trigger). Trusts `roadmap.published` for `"not-published"` so the header and publish
+ * controls always agree, and returns `undefined` when published without snapshot
+ * publication metadata (Google Sheets mode, where `draftStatus` is omitted).
+ */
+export function publicationState(
+  roadmap: Pick<Roadmap, "published" | "draftStatus">,
+): RoadmapPublicationState | undefined {
+  if (!roadmap.published) return { kind: "not-published" }
+  const { draftStatus } = roadmap
+  if (draftStatus === undefined || draftStatus.publication === null) {
+    return undefined
+  }
+  const { publication, hasUnpublishedChanges } = draftStatus
+  return hasUnpublishedChanges
+    ? { kind: "draft-ahead", publishedAt: publication.publishedAt }
+    : { kind: "up-to-date", publishedAt: publication.publishedAt }
+}
+
+/**
+ * Returns `roadmap` with `published` set to `published`, clearing API-mode
+ * `draftStatus.publication` and `hasUnpublishedChanges` when unpublishing so the cached
+ * list stays coherent before read-back settles or under `WriteHold` (STY-228).
+ */
+export function withPublished(roadmap: Roadmap, published: boolean): Roadmap {
+  if (roadmap.draftStatus === undefined || published) {
+    return { ...roadmap, published }
+  }
+  return {
+    ...roadmap,
+    published,
+    draftStatus: {
+      ...roadmap.draftStatus,
+      publication: null,
+      hasUnpublishedChanges: false,
+    },
+  }
+}

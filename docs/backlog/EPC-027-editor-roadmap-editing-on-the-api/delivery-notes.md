@@ -129,3 +129,14 @@ What agents delivering or reviewing this epic's stories need, beside
   `403`; and route standalone API-mode snapshot publishing through `usePublishSnapshot`
   (`headerTrigger` / `askPinned`), never `usePublishedState`. See archived `STY-187`
   _Contract for dependents_.
+- **Unified `3A` header status slot and `draftStatus` cache invariant (`STY-228`)**:
+  `publicationState(roadmap)` (`domain/roadmap/roadmap.ts`) classifies the roadmap for
+  `RoadmapHeader` and `roadmap-publishing.tsx` (`alreadyMatchesPublished`), trusting
+  `roadmap.published` for `"not-published"` so the header and publish triggers stay in
+  step; Pass 2 header controls (`STY-229`/`STY-188`/`STY-218`) plug into
+  `PublicationStatus`'s `action` slot (shared strip layout in `StatusStrip`).
+  `useControllerSave` patches the cached roadmap list with the authoritative
+  `savedRoadmap` before read-back on both `save-draft` and `save-and-publish`, and
+  `useSetRoadmapPublished` uses `withPublished` (`domain/roadmap/roadmap.ts`) so
+  unpublishing clears `draftStatus.publication` and `hasUnpublishedChanges` immediately.
+  See archived `STY-228` _Contract for dependents_.

@@ -954,6 +954,21 @@ export const en = {
     /** Under "Not published" in its page's notice, beside "Publish roadmap" (STY-065 S4). */
     notPublishedNote: "The public site doesn't show this roadmap.",
     /**
+     * API-mode shared-draft and active-publication status cue under Assigned leads in the
+     * roadmap header (STY-228, Design 3A).
+     */
+    draftStatus: {
+      published:
+        "<strong>Published</strong> · {{date}} · No unpublished draft changes.",
+      publishedFallback:
+        "<strong>Published</strong> · No unpublished draft changes.",
+      unpublishedChanges: "Unpublished draft changes",
+      unpublishedChangesNote:
+        "You're viewing the shared draft. The public site shows the version published on {{date}}.",
+      unpublishedChangesNoteFallback:
+        "You're viewing the shared draft. The public site shows the version currently published.",
+    },
+    /**
      * Under a roadmap's facts, to a member who may not change it: a Viewer, or a
      * Product Lead not assigned to it (STY-139 S3).
      */

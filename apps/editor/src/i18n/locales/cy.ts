@@ -956,6 +956,17 @@ export const cy = {
     },
     notPublishedNote:
       "Dydy'r wefan gyhoeddus ddim yn dangos y map trywydd hwn.",
+    draftStatus: {
+      published:
+        "<strong>Cyhoeddwyd</strong> · {{date}} · Dim newidiadau drafft heb eu cyhoeddi.",
+      publishedFallback:
+        "<strong>Cyhoeddwyd</strong> · Dim newidiadau drafft heb eu cyhoeddi.",
+      unpublishedChanges: "Newidiadau drafft heb eu cyhoeddi",
+      unpublishedChangesNote:
+        "Rydych chi'n gweld y drafft a rennir. Mae'r wefan gyhoeddus yn dangos y fersiwn a gyhoeddwyd ar {{date}}.",
+      unpublishedChangesNoteFallback:
+        "Rydych chi'n gweld y drafft a rennir. Mae'r wefan gyhoeddus yn dangos y fersiwn sydd wedi'i chyhoeddi ar hyn o bryd.",
+    },
     readOnly:
       "Dim ond gweinyddwyr ac arweinwyr cynnyrch penodedig sy'n gallu newid y map trywydd hwn.",
     assignedLeads: {

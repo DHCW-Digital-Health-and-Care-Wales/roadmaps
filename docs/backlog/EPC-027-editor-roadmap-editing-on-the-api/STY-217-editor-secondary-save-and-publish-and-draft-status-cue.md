@@ -111,7 +111,7 @@ text-status-info-fg`, with a right-hand `action` slot reserved for `STY-188` Pas
   **Snapshots** and **View published version** in `STY-188`, then **Publish latest**
   in `STY-218`. At that point first publication also opens the saved page, replacing
   D2's direct notice dialog. Keep the atomic shortcuts on the draft.
-- **D7** (owner, 2026-12-16, sizing approval): [STY-228](STY-228-show-draft-and-publication-status-in-the-header.md)
+- **D7** (owner, 2026-12-16, sizing approval): [STY-228](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-228-show-draft-and-publication-status-in-the-header.md)
   takes S2 and D5's header and contrast work. Share S3 by surface and
   complete it here with S1 and D2–D4, including the atomic port/controller
   method, all entry points, both languages and full-stack proof.

@@ -84,6 +84,9 @@ test("a Viewer reads roadmaps, full, partly filled and empty, with nothing to ch
   await expect(
     main(page).getByRole("heading", { level: 3, name: "Book GP appointments" }),
   ).toBeVisible()
+  await expect(
+    main(page).getByText(/Published · .+ · No unpublished draft changes\./),
+  ).toBeVisible()
   await expectReadOnly(page, VIEW_ONLY.viewer)
   await expect(noItems(page)).toHaveCount(0)
 
@@ -202,6 +205,9 @@ test("a Product Lead may change and publish the roadmaps they lead, and only rea
       level: 3,
       name: "Wound care assessments",
     }),
+  ).toBeVisible()
+  await expect(
+    main(page).getByText(/Published · .+ · No unpublished draft changes\./),
   ).toBeVisible()
   await expectReadOnly(page, VIEW_ONLY.noLeads)
   await expect(noItems(page)).toHaveCount(4)

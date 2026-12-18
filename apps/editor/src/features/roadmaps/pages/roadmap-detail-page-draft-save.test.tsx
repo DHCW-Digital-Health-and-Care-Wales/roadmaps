@@ -983,4 +983,235 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
       }),
     ).not.toBeChecked()
   })
+
+  it("updates the 3A header status cue immediately across publish, save to shared draft, Publish now… and unpublish (STY-228 S2)", async () => {
+    const user = userEvent.setup()
+    const { scratchDouble, repository } = await openDraftRoadmap({
+      roadmap: UNPUBLISHED_ROADMAP,
+    })
+
+    // 1. Starts unpublished (3A4) with Publish roadmap button.
+    expect(main().getByText("Not published")).toBeInTheDocument()
+    await user.click(main().getByRole("button", { name: "Publish roadmap" }))
+    const publishDialog = await screen.findByRole("alertdialog", {
+      name: "Publish National Data Resource?",
+    })
+    await user.click(
+      within(publishDialog).getByRole("button", { name: "Publish roadmap" }),
+    )
+    await waitFor(() => {
+      expect(scratchDouble.publishSnapshots).toHaveLength(1)
+    })
+
+    const publishedV1: Roadmap = {
+      ...UNPUBLISHED_ROADMAP,
+      published: true,
+      draftStatus: {
+        latestSnapshotId: SNAP_PUBLISHED,
+        publication: {
+          snapshotId: SNAP_PUBLISHED,
+          publishedAt: "2026-12-10T12:00:00Z",
+        },
+        hasUnpublishedChanges: false,
+      },
+    }
+    repository.coLead((list) => {
+      Object.assign(list[0] ?? {}, publishedV1)
+    })
+    act(() => {
+      scratchDouble.publishSnapshots[0]?.control.resolve({
+        status: "published",
+        roadmap: publishedV1,
+        replayed: false,
+      })
+    })
+
+    // Immediately transitions to 3A1 quiet published line.
+    await waitFor(() => {
+      expect(screen.getByRole("main")).toHaveTextContent(
+        "Published · 10 December 2026 · No unpublished draft changes.",
+      )
+    })
+    expect(main().queryByText("Not published")).toBeNull()
+
+    // 2. Edit and save to shared draft -> immediately updates to 3A2 blue strip.
+    await editItemTitleAndSync(user, scratchDouble, "Draft-ahead title")
+    await user.click(
+      main().getByRole("button", { name: "Save to shared draft" }),
+    )
+    const saveDialog = await screen.findByRole("dialog", {
+      name: "Save to shared draft?",
+    })
+    await user.click(
+      within(saveDialog).getByRole("button", { name: "Save to shared draft" }),
+    )
+    await waitFor(() => {
+      expect(scratchDouble.draftSaves).toHaveLength(1)
+    })
+
+    const draftAheadV2: Roadmap = {
+      ...publishedV1,
+      draftStatus: {
+        latestSnapshotId: SNAP_SAVED,
+        publication: {
+          snapshotId: SNAP_PUBLISHED,
+          publishedAt: "2026-12-10T12:00:00Z",
+        },
+        hasUnpublishedChanges: true,
+      },
+    }
+    repository.coLead((list) => {
+      Object.assign(list[0] ?? {}, draftAheadV2)
+    })
+    act(() => {
+      scratchDouble.draftSaves[0]?.control.resolve(saved(draftAheadV2))
+    })
+
+    await waitFor(() => {
+      expect(main().getByText("Unpublished draft changes")).toBeInTheDocument()
+    })
+    expect(
+      main().getByText(
+        "You're viewing the shared draft. The public site shows the version published on 10 December 2026.",
+      ),
+    ).toBeInTheDocument()
+
+    // 3. Publish via 2C2 Publish now… -> immediately returns to 3A1 with new date.
+    const postSave = await findSavedNotice()
+    await user.click(
+      within(postSave).getByRole("button", { name: "Publish now…" }),
+    )
+    const publishNowDialog = await screen.findByRole("alertdialog", {
+      name: "Publish National Data Resource?",
+    })
+    await user.click(
+      within(publishNowDialog).getByRole("button", { name: "Publish roadmap" }),
+    )
+    await waitFor(() => {
+      expect(scratchDouble.publishSnapshots).toHaveLength(2)
+    })
+
+    const republishedV2: Roadmap = {
+      ...draftAheadV2,
+      draftStatus: {
+        latestSnapshotId: SNAP_SAVED,
+        publication: {
+          snapshotId: SNAP_SAVED,
+          publishedAt: "2026-12-14T12:00:00Z",
+        },
+        hasUnpublishedChanges: false,
+      },
+    }
+    repository.coLead((list) => {
+      Object.assign(list[0] ?? {}, republishedV2)
+    })
+    act(() => {
+      scratchDouble.publishSnapshots[1]?.control.resolve({
+        status: "published",
+        roadmap: republishedV2,
+        replayed: false,
+      })
+    })
+
+    await waitFor(() => {
+      expect(screen.getByRole("main")).toHaveTextContent(
+        "Published · 14 December 2026 · No unpublished draft changes.",
+      )
+    })
+    expect(main().queryByText("Unpublished draft changes")).toBeNull()
+
+    // 4. Unpublish via More -> immediately returns to 3A4 Not published.
+    await user.click(main().getByRole("button", { name: "More" }))
+    await user.click(
+      within(await screen.findByRole("menu")).getByRole("menuitem", {
+        name: "Unpublish roadmap",
+      }),
+    )
+    const unpublishDialog = await screen.findByRole("alertdialog", {
+      name: "Unpublish National Data Resource?",
+    })
+    await user.click(
+      within(unpublishDialog).getByRole("button", {
+        name: "Unpublish roadmap",
+      }),
+    )
+
+    await waitFor(() => {
+      expect(main().getByText("Not published")).toBeInTheDocument()
+    })
+    expect(main().queryByText(/No unpublished draft changes/)).toBeNull()
+  })
+
+  it("updates the 3A header status cue immediately from the save response while list read-back is still pending (STY-228 S2)", async () => {
+    const user = userEvent.setup()
+    const { scratchDouble, repository } = await openDraftRoadmap()
+
+    expect(screen.getByRole("main")).toHaveTextContent(
+      "Published · 10 December 2026 · No unpublished draft changes.",
+    )
+
+    await editItemTitleAndSync(user, scratchDouble, "Slow read-back title")
+    await user.click(
+      main().getByRole("button", { name: "Save to shared draft" }),
+    )
+    const saveDialog = await screen.findByRole("dialog", {
+      name: "Save to shared draft?",
+    })
+    await user.click(
+      within(saveDialog).getByRole("button", { name: "Save to shared draft" }),
+    )
+    await waitFor(() => {
+      expect(scratchDouble.draftSaves).toHaveLength(1)
+    })
+
+    // Hold the post-save listRoadmaps refetch pending so only the save response's cache
+    // patch can update the header.
+    let finishListRead: (() => void) | undefined
+    const listSpy = vi.spyOn(repository, "listRoadmaps").mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishListRead = () => {
+            resolve([draftAheadV2])
+          }
+        }),
+    )
+
+    const draftAheadV2: Roadmap = {
+      ...PUBLISHED_ROADMAP,
+      draftStatus: {
+        latestSnapshotId: SNAP_SAVED,
+        publication: {
+          snapshotId: SNAP_PUBLISHED,
+          publishedAt: "2026-12-10T12:00:00Z",
+        },
+        hasUnpublishedChanges: true,
+      },
+    }
+    act(() => {
+      scratchDouble.draftSaves[0]?.control.resolve(saved(draftAheadV2))
+    })
+
+    // Query <main> directly because the modal SaveDraftDialog keeps it aria-hidden while
+    // read-back is still in flight; the visible header behind the backdrop must already
+    // reflect the saved draft status before listRoadmaps resolves.
+    const pageMain = document.querySelector("main")
+    if (!pageMain) throw new Error("Expected <main> element")
+    await waitFor(() => {
+      expect(
+        within(pageMain).getByText("Unpublished draft changes"),
+      ).toBeInTheDocument()
+    })
+    expect(
+      within(pageMain).getByText(
+        "You're viewing the shared draft. The public site shows the version published on 10 December 2026.",
+      ),
+    ).toBeInTheDocument()
+    expect(listSpy).toHaveBeenCalled()
+
+    act(() => {
+      finishListRead?.()
+    })
+    await findSavedNotice()
+    listSpy.mockRestore()
+  })
 })

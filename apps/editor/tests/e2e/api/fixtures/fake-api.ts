@@ -621,6 +621,26 @@ export class FakeApi {
     )
   }
 
+  /**
+   * Lists the published roadmap at `slug` with unpublished shared-draft changes ahead of
+   * its active publication (STY-228 `3A2`/`3A3`). Read-only stub: nothing is written.
+   */
+  draftAhead(slug: string): void {
+    this.roadmaps = this.roadmaps.map((roadmap) =>
+      roadmap.slug === slug && roadmap.publication !== null
+        ? {
+            ...roadmap,
+            revision: roadmap.revision + 1,
+            latestSnapshot: {
+              id: "c0ffee00-0000-4000-8000-000000000092",
+              revision: roadmap.revision + 1,
+            },
+            hasUnpublishedChanges: true,
+          }
+        : roadmap,
+    )
+  }
+
   /** `/me`'s answer for `person`, as the API would give it now. */
   me(person: FakePerson): MeResponse {
     const now = Date.now()

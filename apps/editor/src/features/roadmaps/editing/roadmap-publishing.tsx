@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next"
 
 import { PinnedFoot } from "@/components/layout/pinned-foot"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
-import type { Roadmap } from "@/domain/roadmap/roadmap"
+import { publicationState, type Roadmap } from "@/domain/roadmap/roadmap"
 import {
   type Conflict,
   NO_CHANGES,
@@ -150,8 +150,7 @@ export function RoadmapPublishing({
     pinnedPublish !== undefined &&
     !pinnedAlreadyPublished
   const alreadyMatchesPublished =
-    roadmap.draftStatus?.publication != null &&
-    !roadmap.draftStatus.hasUnpublishedChanges
+    publicationState(roadmap)?.kind === "up-to-date"
 
   // Reset dismissed state when leaving `forbidden` so a future access loss always shows 1A4.
   if (forbiddenDismissed && scratchPhase !== "forbidden") {

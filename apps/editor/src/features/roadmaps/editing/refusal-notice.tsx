@@ -7,8 +7,8 @@ import { Button } from "@/components/ui/button"
 import type { ItemTarget } from "@/domain/roadmap/roadmap-changes"
 
 import { ContentText } from "../components/content-text"
-import { refusedKey } from "./conflicts"
 import type { PublishAction } from "./pending-changes-store"
+import { refusedKey } from "./refusal-keys"
 
 export interface RefusalNoticeProps {
   ref: RefObject<HTMLDivElement | null>

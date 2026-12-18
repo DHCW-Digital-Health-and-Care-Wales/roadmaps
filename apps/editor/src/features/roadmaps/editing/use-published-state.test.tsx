@@ -426,15 +426,14 @@ describe("usePublishedState via ScratchSyncController in API mode (STY-186 D16, 
       result.current.confirm()
     })
     await waitFor(() => {
-      expect(scratchDouble.saves).toHaveLength(1)
+      expect(scratchDouble.saveAndPublishes).toHaveLength(1)
     })
-    expect(scratchDouble.saves[0]?.input).toMatchObject({
-      mode: "save-and-publish",
+    expect(scratchDouble.saveAndPublishes[0]?.input).toMatchObject({
       scratchVersion: VERSION_1,
     })
 
     act(() => {
-      scratchDouble.saves[0]?.control.resolve(
+      scratchDouble.saveAndPublishes[0]?.control.resolve(
         saved({ ...roadmap, published: true }),
       )
     })
@@ -477,12 +476,11 @@ describe("usePublishedState via ScratchSyncController in API mode (STY-186 D16, 
     scratchDouble.writes[0]?.control.resolve(written(VERSION_1, T1))
 
     await waitFor(() => {
-      expect(scratchDouble.saves).toHaveLength(1)
+      expect(scratchDouble.saveAndPublishes).toHaveLength(1)
     })
-    expect(scratchDouble.saves[0]?.input.mode).toBe("save-and-publish")
 
     act(() => {
-      scratchDouble.saves[0]?.control.resolve(
+      scratchDouble.saveAndPublishes[0]?.control.resolve(
         saved({ ...roadmap, published: true }),
       )
     })
@@ -512,7 +510,7 @@ describe("usePublishedState via ScratchSyncController in API mode (STY-186 D16, 
     await waitFor(() => {
       expect(repoSetPublishedSpy).toHaveBeenCalledOnce()
     })
-    expect(scratchDouble.saves).toHaveLength(0)
+    expect(scratchDouble.saveAndPublishes).toHaveLength(0)
     expect(scratchDouble.writes).toHaveLength(0)
   })
 

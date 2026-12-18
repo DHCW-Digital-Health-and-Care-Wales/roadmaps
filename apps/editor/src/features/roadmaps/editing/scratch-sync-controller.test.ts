@@ -987,14 +987,13 @@ describe("ScratchSyncController — S1: Only one operation owns the version", ()
     ctx.double.writes[0]?.control.resolve(written(VERSION_1, T1))
     await flushMicrotasks()
 
-    expect(ctx.double.saves).toHaveLength(1)
-    expect(ctx.double.saves[0]?.input).toMatchObject({
-      mode: "save-and-publish",
+    expect(ctx.double.saveAndPublishes).toHaveLength(1)
+    expect(ctx.double.saveAndPublishes[0]?.input).toMatchObject({
       scratchVersion: VERSION_1,
     })
 
     // Save-and-publish fails with 500 -> checks GET .../scratch first to confirm V1 remains.
-    ctx.double.saves[0]?.control.reject(
+    ctx.double.saveAndPublishes[0]?.control.reject(
       new AppError("unknown", { status: 500, retryable: true }),
     )
     await expect(failingPublish).rejects.toMatchObject({ status: 500 })
@@ -1866,14 +1865,14 @@ describe("ScratchSyncController — S3: Late answers cannot restart a discarded 
     await flushMicrotasks()
     ctx.double.writes[0]?.control.resolve(written(VERSION_1, T1))
     await flushMicrotasks()
-    ctx.double.saves[0]?.control.reject(
+    ctx.double.saveAndPublishes[0]?.control.reject(
       new AppError("unauthenticated", { status: 401 }),
     )
     await expect(pubAttempt).rejects.toMatchObject({ kind: "unauthenticated" })
 
     ctx.controller.resumeForPerson(PERSON_1)
     await flushMicrotasks()
-    expect(ctx.double.saves).toHaveLength(1)
+    expect(ctx.double.saveAndPublishes).toHaveLength(1)
     expect(ctx.double.reads).toHaveLength(2)
     ctx.double.reads[1]?.control.resolve(
       loaded({
@@ -1999,7 +1998,7 @@ describe("ScratchSyncController — S3: Late answers cannot restart a discarded 
     await flushMicrotasks()
 
     expect(ctx.double.writes).toHaveLength(0)
-    expect(ctx.double.saves).toHaveLength(0)
+    expect(ctx.double.saveAndPublishes).toHaveLength(0)
     expect(ctx.double.draftSaves).toHaveLength(0)
   })
 
@@ -2684,7 +2683,7 @@ describe("ScratchSyncController — saveDraft and replay provenance (STY-227 S1�
     )
     await flushMicrotasks()
 
-    expect(ctx.double.saves).toHaveLength(0)
+    expect(ctx.double.saveAndPublishes).toHaveLength(0)
     expect(ctx.double.draftSaves).toHaveLength(1)
     expect(ctx.double.draftSaves[0]?.input).toMatchObject({
       scratchVersion: VERSION_2,

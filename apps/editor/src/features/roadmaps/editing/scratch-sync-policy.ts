@@ -26,6 +26,8 @@ import type {
 import { AppError, type AppErrorKind } from "@/lib/errors"
 
 import type { EditingHoldReason } from "./editing-hold-context"
+import type { PublishNotice } from "./pending-changes-store"
+import type { PublishSnapshotOutcome as PublishSnapshotNoticeOutcome } from "./publish-snapshot-notice"
 
 export type ScratchSyncPhase =
   | "idle"
@@ -257,9 +259,9 @@ export function roadmapFootTone({
 }: {
   readonly phase: ScratchSyncPhase | null
   readonly draftMode: boolean
-  readonly outcomeKind?: "published" | "refused" | "not-listed" | "failed"
+  readonly outcomeKind?: PublishNotice["kind"] | undefined
   readonly publishSnapshotKind?:
-    "published" | "changed" | "snapshot-unreadable" | "failed"
+    PublishSnapshotNoticeOutcome["kind"] | undefined
 }): PinnedFootTone {
   const base = scratchFootTone(phase)
   if (base !== "info" || !draftMode) return base

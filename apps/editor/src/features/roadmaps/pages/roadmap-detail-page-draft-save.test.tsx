@@ -583,9 +583,12 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
     expect(removeDialog).toHaveTextContent(
       "It leaves the shared draft when you save.",
     )
-    const footerButtons = within(removeDialog).getAllByRole("button")
-    expect(footerButtons.map((b) => b.textContent)).toContain(
-      "Move to Not doing",
+    const buttonNames = within(removeDialog)
+      .getAllByRole("button")
+      .map((b) => b.textContent)
+    expect(buttonNames.indexOf("Move to Not doing")).toBeGreaterThanOrEqual(0)
+    expect(buttonNames.indexOf("Move to Not doing")).toBeLessThan(
+      buttonNames.indexOf("Remove"),
     )
     await user.click(
       within(removeDialog).getByRole("button", { name: "Cancel" }),

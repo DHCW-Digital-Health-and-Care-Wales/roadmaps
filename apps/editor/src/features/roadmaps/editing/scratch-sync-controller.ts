@@ -1498,10 +1498,7 @@ export function createScratchSyncController({
       const saveOutcome =
         req.mode === "save-draft"
           ? await repository.saveDraft(roadmap, saveInput)
-          : await repository.saveScratch(roadmap, {
-              ...saveInput,
-              mode: req.mode,
-            })
+          : await repository.saveAndPublish(roadmap, saveInput)
       if (!stillCurrentOrDetach(runGen, stamp)) return
 
       switch (saveOutcome.status) {

@@ -455,7 +455,7 @@ describe("usePublish via ScratchSyncController in API mode (STY-186 D9, D18)", (
       scratchVersion: VERSION_1,
       note: "Clarified outpatient copy",
     })
-    expect(scratchDouble.saves).toHaveLength(0)
+    expect(scratchDouble.saveAndPublishes).toHaveLength(0)
 
     const savedRoadmap = {
       ...roadmap,

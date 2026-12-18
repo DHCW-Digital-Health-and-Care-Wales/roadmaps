@@ -40,11 +40,18 @@ export const CURRENT_TEXT: CurrentText = {
   items: withCurrentItemText,
 }
 
-interface DeferredSaveSettlement {
-  readonly public: boolean
-  readonly roadmap?: Roadmap | undefined
-  readonly replayed?: boolean | undefined
-}
+type DeferredSaveSettlement =
+  | {
+      readonly public: boolean
+      readonly roadmap: Roadmap
+      /** Required whenever `roadmap` is present so replay withholding fails closed (STY-187 D9). */
+      readonly replayed: boolean
+    }
+  | {
+      readonly public: boolean
+      readonly roadmap?: undefined
+      readonly replayed?: undefined
+    }
 
 export interface ControllerSaveRequest {
   readonly controller: ScratchSyncController

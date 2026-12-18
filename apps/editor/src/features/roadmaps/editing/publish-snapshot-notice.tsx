@@ -5,10 +5,19 @@ import { Trans, useTranslation } from "react-i18next"
 import { DismissibleNotice } from "@/components/layout/dismissible-notice"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import { useNoticeDwell } from "@/features/auth/use-notice-dwell"
+import type { AppErrorKind } from "@/lib/errors"
 
 import { ContentText } from "../components/content-text"
 import { useFailureMessages } from "../failure-messages"
-import type { PublishSnapshotOutcome } from "./use-publish-snapshot"
+
+/** Outcome notice for standalone API-mode snapshot publication (STY-187 S6, D8–D9). */
+export type PublishSnapshotOutcome =
+  | { readonly kind: "published" }
+  /** `409 roadmap.publication_conflict`: someone else changed what is published; refreshed. */
+  | { readonly kind: "changed" }
+  /** `409 roadmap.snapshot_unreadable`: the saved snapshot could not be read for publishing. */
+  | { readonly kind: "snapshot-unreadable" }
+  | { readonly kind: "failed"; readonly error: AppErrorKind }
 
 export interface PublishSnapshotNoticeProps {
   ref: RefObject<HTMLDivElement | null>

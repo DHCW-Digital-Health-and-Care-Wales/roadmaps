@@ -3,7 +3,7 @@ import { useState } from "react"
 
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
-import { type AppErrorKind, toAppError } from "@/lib/errors"
+import { toAppError } from "@/lib/errors"
 
 import { patchQueryData } from "../hooks/use-publish-roadmap-changes"
 import {
@@ -21,6 +21,7 @@ import {
   usePendingChangesStore,
 } from "./pending-changes-context"
 import { type PinnedDraftPublish } from "./pending-changes-store"
+import type { PublishSnapshotOutcome } from "./publish-snapshot-notice"
 import type { PublishedStateTrigger } from "./published-state-action"
 import type { PublishSnapshotActionOutcome } from "./scratch-sync-policy"
 import {
@@ -28,17 +29,7 @@ import {
   useScratchSyncSnapshot,
 } from "./use-scratch-sync"
 
-/** Outcome notice for standalone API-mode snapshot publication (STY-187 S6, D8–D9). */
-export type PublishSnapshotOutcome =
-  | { readonly kind: "published" }
-  /** `409 roadmap.publication_conflict`: someone else changed what is published; refreshed. */
-  | { readonly kind: "changed" }
-  /** `409 roadmap.snapshot_unreadable`: the saved snapshot could not be read for publishing. */
-  | { readonly kind: "snapshot-unreadable" }
-  | { readonly kind: "failed"; readonly error: AppErrorKind }
-
 interface PinnedTarget {
-  readonly source: "unpublished" | "post-save"
   readonly snapshotId: string
   readonly expectedPublishedSnapshotId: string | null
 }
@@ -59,8 +50,6 @@ interface PublishSnapshotQuestion extends PinnedTarget {
 }
 
 export interface PublishSnapshotState {
-  /** Whether standalone `"Publish roadmap"` on an unpublished roadmap can run right now. */
-  readonly available: boolean
   /** Whether a snapshot publish (or competing Save) is under way. */
   readonly pending: boolean
   /** Header trigger for `"Publish roadmap"` in `NotPublishedNotice` and stuck `More`. */
@@ -71,8 +60,6 @@ export interface PublishSnapshotState {
   readonly asked: PublishSnapshotQuestion | null
   /** Element that opened the dialog, for focus return after `"Save to shared draft first…"`. */
   readonly trigger: HTMLElement | null
-  /** Opens confirmation to publish an unpublished roadmap's latest saved shared draft. */
-  readonly askUnpublished: (from?: HTMLElement | null) => void
   /** Opens confirmation for a `POST …/save`-pinned snapshot (`2C2` `Publish now…`). */
   readonly askPinned: (
     pinned: PinnedDraftPublish,
@@ -230,6 +217,8 @@ export function usePublishSnapshot(
       }
       if (scope.letGo() || appError.kind === "unauthenticated") return
       if (appError.kind === "forbidden") {
+        // Clear any prior `2C2` post-save notice before settling this standalone publish so
+        // it never stacks beside `PublishSnapshotNotice` or stays stale under a `WriteHold`.
         store.clearDraftNotice(roadmap.id)
       }
       setNoticeState({
@@ -247,6 +236,8 @@ export function usePublishSnapshot(
       return
     }
 
+    // Clear any prior `2C2` post-save notice before settling this standalone publish so
+    // it never stacks beside `PublishSnapshotNotice` or stays stale under a `WriteHold`.
     store.clearDraftNotice(roadmap.id)
 
     switch (result.status) {
@@ -304,7 +295,6 @@ export function usePublishSnapshot(
   const askUnpublished = (from?: HTMLElement | null) => {
     if (!available) return
     setTarget({
-      source: "unpublished",
       snapshotId: latestSnapshotId,
       expectedPublishedSnapshotId: null,
     })
@@ -314,7 +304,6 @@ export function usePublishSnapshot(
   }
 
   return {
-    available,
     pending,
     headerTrigger: {
       publishing: true,
@@ -325,11 +314,9 @@ export function usePublishSnapshot(
     open,
     asked,
     trigger,
-    askUnpublished,
     askPinned: (pinned, from) => {
       if (pending || !roadmap.canPublish || controller === null) return
       setTarget({
-        source: "post-save",
         snapshotId: pinned.snapshotId,
         expectedPublishedSnapshotId: pinned.expectedPublishedSnapshotId,
       })

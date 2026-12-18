@@ -14,7 +14,6 @@ import type {
   ResolveTagsOutcome,
   RoadmapScratchRepository,
   SaveDraftInput,
-  SaveScratchInput,
   SaveScratchOutcome,
   ScratchTag,
   TagResolutionRequest,
@@ -49,8 +48,8 @@ export interface ControlledScratchDouble {
     readonly tags: readonly TagResolutionRequest[]
     readonly control: Deferred<ResolveTagsOutcome>
   }[]
-  readonly saves: {
-    readonly input: SaveScratchInput
+  readonly saveAndPublishes: {
+    readonly input: SaveDraftInput
     readonly control: Deferred<SaveScratchOutcome>
   }[]
   readonly draftSaves: {
@@ -88,7 +87,7 @@ export function createControlledScratchRepository(
   const writes: ControlledScratchDouble["writes"] = []
   const discards: ControlledScratchDouble["discards"] = []
   const tagResolutions: ControlledScratchDouble["tagResolutions"] = []
-  const saves: ControlledScratchDouble["saves"] = []
+  const saveAndPublishes: ControlledScratchDouble["saveAndPublishes"] = []
   const draftSaves: ControlledScratchDouble["draftSaves"] = []
   const publishSnapshots: ControlledScratchDouble["publishSnapshots"] = []
 
@@ -114,9 +113,9 @@ export function createControlledScratchRepository(
       tagResolutions.push({ tags, control })
       return track(control)
     },
-    saveScratch(_roadmap, input) {
+    saveAndPublish(_roadmap, input) {
       const control = deferred<SaveScratchOutcome>()
-      saves.push({ input, control })
+      saveAndPublishes.push({ input, control })
       return track(control)
     },
     saveDraft(_roadmap, input) {
@@ -137,7 +136,7 @@ export function createControlledScratchRepository(
     writes,
     discards,
     tagResolutions,
-    saves,
+    saveAndPublishes,
     draftSaves,
     publishSnapshots,
     inFlightCount: () => inFlight,

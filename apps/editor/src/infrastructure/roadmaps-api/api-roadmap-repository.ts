@@ -323,8 +323,8 @@ export class ApiRoadmapRepository implements RoadmapRepository {
 
   /**
    * Retired in STY-186 (D18): API-mode saves go solely through `ScratchSyncController`
-   * and `ApiRoadmapScratchRepository.saveScratch` so no second writer can bump scratch
-   * versions out from under the controller. Fails closed with zero HTTP calls.
+   * and `ApiRoadmapScratchRepository` (`saveDraft` / `saveAndPublish`) so no second
+   * writer can bump scratch versions out from under the controller. Fails closed with zero HTTP calls.
    */
   publishRoadmapChanges(): Promise<PublishOutcome> {
     return Promise.reject(

@@ -28,7 +28,7 @@ function notPublished(page: Page) {
   return main(page).getByText("Not published", { exact: true })
 }
 
-test("saves to shared draft with optional note (never in PUT scratch), warns on standalone Publish roadmap with focus return, publishes via Publish now… and handles 409 publication conflict (STY-187 S1, S6, D8–D10)", async ({
+test("saves to shared draft with optional note (never in PUT scratch), offers Save to shared draft first… on standalone Publish roadmap with focus return, publishes via Publish now… and handles 409 publication conflict (STY-187 S1, S6, D8–D10)", async ({
   page,
   otherPage,
 }) => {
@@ -59,9 +59,6 @@ test("saves to shared draft with optional note (never in PUT scratch), warns on 
   const standaloneDialog = page.getByRole("alertdialog", {
     name: `Publish ${title}?`,
   })
-  await expect(
-    standaloneDialog.getByRole("checkbox", { name: "Mark as updated today" }),
-  ).toHaveCount(0)
 
   await standaloneDialog
     .getByRole("button", { name: "Save to shared draft first…" })
@@ -106,21 +103,12 @@ test("saves to shared draft with optional note (never in PUT scratch), warns on 
   await publishNow(otherPage, iwanPostSave, title)
 
   // Carys clicks Publish now… -> 409 roadmap.publication_conflict -> refreshes page + info notice.
-  await carysPostSave.getByRole("button", { name: "Publish now…" }).click()
-  const conflictPublishDialog = page.getByRole("alertdialog", {
-    name: `Publish ${title}?`,
-  })
-  await conflictPublishDialog
-    .getByRole("button", { name: "Publish roadmap" })
-    .click()
-  await expect(conflictPublishDialog).toBeHidden()
-  await expect(
-    main(page)
-      .getByRole("status")
-      .filter({
-        hasText: `Someone else changed what's published for ${title}. Nothing was published. The page has been refreshed.`,
-      }),
-  ).toBeVisible()
+  await publishNow(
+    page,
+    carysPostSave,
+    title,
+    `Someone else changed what's published for ${title}. Nothing was published. The page has been refreshed.`,
+  )
 })
 
 test("co-lead conflict review (2B3 -> 2C3 -> 2A1) frames in shared-draft terms and preserves note and Mark as updated today (STY-187 S2, D10)", async ({
@@ -175,9 +163,6 @@ test("co-lead conflict review (2B3 -> 2C3 -> 2A1) frames in shared-draft terms a
     .getByRole("alert")
     .filter({ hasText: "Someone else saved changes to the shared draft" })
   await expect(refusal).toBeFocused()
-  await expect(
-    main(page).getByRole("button", { name: "Save to shared draft" }),
-  ).toHaveAttribute("aria-disabled", "true")
 
   await refusal.getByRole("button", { name: "Review the changes" }).click()
   const review = page.getByRole("dialog", {

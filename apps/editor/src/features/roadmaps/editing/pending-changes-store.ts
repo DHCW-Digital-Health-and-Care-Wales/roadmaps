@@ -57,10 +57,10 @@ export interface PinnedDraftPublish {
 }
 
 /**
- * Whether `notice` is a post-save `2C2` draft confirmation (`kind: "published"`,
- * `action: "draft"`), and its pinned publish target if any (STY-187 D9).
+ * Whether `notice` is a post-save `2C2` confirmation from an API-mode Save to shared
+ * draft (`kind: "published"`, `action: "draft"`, STY-187 D9).
  */
-function isDraftPublishedNotice(
+function isDraftSavedNotice(
   notice: PublishNotice | undefined,
 ): notice is Extract<PublishNotice, { kind: "published" }> & {
   action: "draft"
@@ -72,10 +72,14 @@ function isDraftPublishedNotice(
 export function pinnedDraftPublish(
   notice: PublishNotice | undefined,
 ): PinnedDraftPublish | undefined {
-  return isDraftPublishedNotice(notice) ? notice.pinnedPublish : undefined
+  return isDraftSavedNotice(notice) ? notice.pinnedPublish : undefined
 }
 
-/** What the last publish or draft save of a roadmap came to, as its page says it. */
+/**
+ * What the last publish or draft save of a roadmap came to, as its page says it.
+ * Note: `kind: "published"` means the write succeeded — published, saved, or saved to
+ * the shared draft according to `action` (`"draft"` never makes anything public).
+ */
 export type PublishNotice = { action: PublishAction } & (
   | {
       kind: "published"
@@ -268,8 +272,7 @@ export function createPendingChangesStore(
       if (emptied) updated.delete(roadmapId)
       else updated.set(roadmapId, next)
       const notice = notices.get(roadmapId)
-      const clearDraftNotice =
-        source === "user" && isDraftPublishedNotice(notice)
+      const clearDraftNotice = source === "user" && isDraftSavedNotice(notice)
       if (clearDraftNotice) {
         const remainingNotices = new Map(notices)
         remainingNotices.delete(roadmapId)
@@ -326,7 +329,7 @@ export function createPendingChangesStore(
     clearDraftNotice(roadmapId, snapshotId) {
       const { notices } = store.getSnapshot()
       const current = notices.get(roadmapId)
-      if (!isDraftPublishedNotice(current)) return
+      if (!isDraftSavedNotice(current)) return
       if (
         snapshotId !== undefined &&
         current.pinnedPublish?.snapshotId !== snapshotId

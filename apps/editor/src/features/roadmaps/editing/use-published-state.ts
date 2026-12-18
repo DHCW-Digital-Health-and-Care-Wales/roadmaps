@@ -350,7 +350,7 @@ export function usePublishedState(
               : { kind: "set", published: true, withChanges: kept }
             break
           }
-          // An earlier uncertain `save` committed the edits without publishing: release
+          // An earlier uncertain `save-draft` committed the edits without publishing: release
           // the pending-changes slot and follow with standalone `POST …/publish`.
           if (sent) store.finishPublish(roadmap.id, null)
           if (!result.readBack) {

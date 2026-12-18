@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test"
 
 import { backToTop, openEditRoadmapDialog } from "../../fixtures/form-dialogs"
 import { roadmapFacts } from "../../fixtures/product-details"
+import { choosePublishedState } from "../../fixtures/published-state"
 import { expect } from "./test"
 
 // What the full-stack specs do on a roadmap's page beside the shared helpers in
@@ -104,6 +105,27 @@ export async function saveDraft(
   return status
 }
 
+function publishedNoticeText(title: string): string {
+  return `${title} is published. The public site shows it after its next update.`
+}
+
+async function expectStatusNotice(page: Page, text: string): Promise<void> {
+  await expect(
+    main(page).getByRole("status").filter({ hasText: text }),
+  ).toBeVisible()
+}
+
+async function confirmSnapshotPublish(
+  page: Page,
+  title: string,
+  expectedNotice = publishedNoticeText(title),
+): Promise<void> {
+  const dialog = page.getByRole("alertdialog", { name: `Publish ${title}?` })
+  await dialog.getByRole("button", { name: "Publish roadmap" }).click()
+  await expect(dialog).toBeHidden()
+  await expectStatusNotice(page, expectedNotice)
+}
+
 /**
  * Publishes the just-saved version via `2C2`'s `Publish now…` action and confirms the
  * standalone snapshot publish dialog (STY-187 S6).
@@ -112,37 +134,20 @@ export async function publishNow(
   page: Page,
   postSaveNotice: Locator,
   title: string,
+  expectedNotice?: string,
 ): Promise<void> {
   await postSaveNotice.getByRole("button", { name: "Publish now…" }).click()
-  const dialog = page.getByRole("alertdialog", { name: `Publish ${title}?` })
-  await dialog.getByRole("button", { name: "Publish roadmap" }).click()
-  await expect(dialog).toBeHidden()
-  await expect(
-    main(page)
-      .getByRole("status")
-      .filter({
-        hasText: `${title} is published. The public site shows it after its next update.`,
-      }),
-  ).toBeVisible()
+  await confirmSnapshotPublish(page, title, expectedNotice)
 }
 
 /**
  * Chooses standalone "Publish roadmap" from `NotPublishedNotice` on an unpublished
- * roadmap and confirms (STY-187 S6).
+ * roadmap via the shared `choosePublishedState` helper and checks the status notice (STY-187 S6).
  */
 export async function publishRoadmap(page: Page, title: string): Promise<void> {
   await backToTop(page)
-  await main(page).getByRole("button", { name: "Publish roadmap" }).click()
-  const dialog = page.getByRole("alertdialog", { name: `Publish ${title}?` })
-  await dialog.getByRole("button", { name: "Publish roadmap" }).click()
-  await expect(dialog).toBeHidden()
-  await expect(
-    main(page)
-      .getByRole("status")
-      .filter({
-        hasText: `${title} is published. The public site shows it after its next update.`,
-      }),
-  ).toBeVisible()
+  await choosePublishedState(page, "Publish roadmap", "page")
+  await expectStatusNotice(page, publishedNoticeText(title))
 }
 
 /** Types `tag` into the item dialog's open Tags field, and adds it. */

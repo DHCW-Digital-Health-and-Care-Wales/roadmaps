@@ -85,6 +85,8 @@ export function RoadmapPublishing({
   const [confirming, setConfirming] = useState(false)
   // What the dialog listed when it was confirmed: set then, dropped when it is next asked.
   const [confirmed, setConfirmed] = useState<RoadmapChanges | null>(null)
+  // Google Sheets "Mark as updated today" choice (reset on every dialog open).
+  const [sheetsMarkUpdated, setSheetsMarkUpdated] = useState(false)
   const changes = snapshot.changes.get(roadmap.id)
   const count = countChanges(changes)
   const publishing = snapshot.publishing.has(roadmap.id)
@@ -256,8 +258,11 @@ export function RoadmapPublishing({
   const confirm = () => {
     if (!roadmap.canEdit || scratchHoldsPublish) return
     setConfirmed(changes ?? NO_CHANGES)
+    const shouldMarkUpdated = draftMode
+      ? draftInputs.markUpdated
+      : sheetsMarkUpdated
     void publish(
-      draftInputs.markUpdated ? localToday() : undefined,
+      shouldMarkUpdated ? localToday() : undefined,
       draftMode ? draftInputs.note : undefined,
     ).finally(() => {
       setConfirming(false)
@@ -268,7 +273,7 @@ export function RoadmapPublishing({
     if (!roadmap.canEdit || scratchHoldsPublish) return
     draftReturnToRef.current = null
     // Sheets mode resets "Mark as updated today" on open; API mode keeps note & tick across Cancel (D10).
-    if (!draftMode) draftInputs.setMarkUpdated(false)
+    if (!draftMode) setSheetsMarkUpdated(false)
     setConfirmed(null)
     setConfirming(true)
   })
@@ -378,10 +383,8 @@ export function RoadmapPublishing({
   const footTone = roadmapFootTone({
     phase: scratchPhase,
     draftMode,
-    ...(outcome !== undefined ? { outcomeKind: outcome.kind } : {}),
-    ...(publishSnapshot.notice !== null
-      ? { publishSnapshotKind: publishSnapshot.notice.kind }
-      : {}),
+    outcomeKind: outcome?.kind,
+    publishSnapshotKind: publishSnapshot.notice?.kind,
   })
 
   return (
@@ -578,8 +581,8 @@ export function RoadmapPublishing({
           action={sheetsAction}
           changes={confirmed ?? changes ?? NO_CHANGES}
           publishing={publishing}
-          markUpdated={draftInputs.markUpdated}
-          onMarkUpdatedChange={draftInputs.setMarkUpdated}
+          markUpdated={sheetsMarkUpdated}
+          onMarkUpdatedChange={setSheetsMarkUpdated}
           notice={() => outcomeNoticeRef.current ?? scratchNoticeRef.current}
           returnTo={() => publishButtonRef.current ?? footFocusTarget()}
           onConfirm={confirm}

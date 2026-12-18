@@ -155,7 +155,7 @@ describe("useControllerSave — saveDraft, replay provenance and post-Refresh le
     await waitFor(() => {
       expect(scratchDouble.draftSaves).toHaveLength(1)
     })
-    expect(scratchDouble.saves).toHaveLength(0)
+    expect(scratchDouble.saveAndPublishes).toHaveLength(0)
     expect(scratchDouble.draftSaves[0]?.input).toMatchObject({
       scratchVersion: SCRATCH_TEST_VERSION_1,
       note: "Draft note for board review",

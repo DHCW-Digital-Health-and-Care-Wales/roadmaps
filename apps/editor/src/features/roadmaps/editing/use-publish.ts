@@ -24,16 +24,16 @@ import { useScratchSyncController } from "./use-scratch-sync"
 /**
  * Builds the `2C2` post-save notice for an API-mode Save to shared draft (STY-187 D8, D9):
  * pins `{ snapshotId, expectedPublishedSnapshotId }` from the `POST …/save` response only
- * when the answer was not a lost-answer replay and the saved version is not already the
- * active publication.
+ * when `replayed === false` (failing closed when omitted) and the saved version is not
+ * already the active publication.
  */
 function draftSavedNotice(
   savedRoadmap?: Roadmap,
-  replayed = false,
+  replayed?: boolean,
 ): PublishNotice {
   const status = savedRoadmap?.draftStatus
   const pinnedPublish: PinnedDraftPublish | undefined =
-    !replayed &&
+    replayed === false &&
     status !== undefined &&
     status.publication?.snapshotId !== status.latestSnapshotId
       ? {

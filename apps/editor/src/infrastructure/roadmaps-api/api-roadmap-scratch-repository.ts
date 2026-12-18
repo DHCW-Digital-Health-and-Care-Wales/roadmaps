@@ -25,8 +25,6 @@ import type {
   ResolveTagsOutcome,
   RoadmapScratchRepository,
   SaveDraftInput,
-  SaveScratchInput,
-  SaveScratchMode,
   SaveScratchOutcome,
   TagResolutionRequest,
   WriteScratchInput,
@@ -264,23 +262,23 @@ export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
       : { status: "resolved", tags: resolved }
   }
 
-  async saveScratch(
+  async saveAndPublish(
     roadmap: Pick<Roadmap, "itemsLocation">,
-    input: SaveScratchInput,
+    input: SaveDraftInput,
   ): Promise<SaveScratchOutcome> {
-    return this.#postSave(roadmap, input.mode, input)
+    return this.#postSave(roadmap, "save-and-publish", input)
   }
 
   async saveDraft(
     roadmap: Pick<Roadmap, "itemsLocation">,
     input: SaveDraftInput,
   ): Promise<SaveScratchOutcome> {
-    return this.#postSave(roadmap, "save-draft", input)
+    return this.#postSave(roadmap, "save", input)
   }
 
   async #postSave(
     roadmap: Pick<Roadmap, "itemsLocation">,
-    mode: SaveScratchMode,
+    route: "save" | "save-and-publish",
     input: SaveDraftInput,
   ): Promise<SaveScratchOutcome> {
     if (input.scratchVersion.trim() === "") {
@@ -289,7 +287,6 @@ export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
       })
     }
     const note = normaliseSaveNote(input.note)
-    const route = mode === "save-and-publish" ? "save-and-publish" : "save"
     // STY-187 D6: draft saves omit `republishIfPublished`, relying on the API default `False`.
     const body: SaveRoadmapRequest | SaveAndPublishRoadmapRequest = {
       scratchVersion: input.scratchVersion,
@@ -306,7 +303,7 @@ export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
     if (saved.status === "unconfirmed") return { status: "unconfirmed" }
     if (saved.status === "answered") {
       const fresh = toRoadmap(saved.answer)
-      if (mode === "save-and-publish" && !fresh.published) {
+      if (route === "save-and-publish" && !fresh.published) {
         return { status: "unconfirmed" }
       }
       return {

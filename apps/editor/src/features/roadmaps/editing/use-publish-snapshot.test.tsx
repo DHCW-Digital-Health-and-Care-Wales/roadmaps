@@ -121,11 +121,10 @@ describe("usePublishSnapshot (STY-187 S6, D4, D8–D9)", () => {
     })
 
     act(() => {
-      result.current.publishSnapshot.askUnpublished()
+      result.current.publishSnapshot.headerTrigger.ask()
     })
     expect(result.current.publishSnapshot.open).toBe(true)
     expect(result.current.publishSnapshot.asked).toEqual({
-      source: "unpublished",
       snapshotId: SNAP_1,
       expectedPublishedSnapshotId: null,
       draftMovedAhead: false,
@@ -262,7 +261,7 @@ describe("usePublishSnapshot (STY-187 S6, D4, D8–D9)", () => {
     })
 
     act(() => {
-      result.current.publishSnapshot.askUnpublished()
+      result.current.publishSnapshot.headerTrigger.ask()
     })
     expect(result.current.publishSnapshot.asked?.noItems).toBe(true)
     expect(result.current.publishSnapshot.asked?.privateEditCount).toBe(1)
@@ -279,7 +278,7 @@ describe("usePublishSnapshot (STY-187 S6, D4, D8–D9)", () => {
 
     // 1. snapshot-unreadable
     act(() => {
-      result.current.publishSnapshot.askUnpublished()
+      result.current.publishSnapshot.headerTrigger.ask()
     })
     act(() => {
       result.current.publishSnapshot.confirm()
@@ -307,7 +306,7 @@ describe("usePublishSnapshot (STY-187 S6, D4, D8–D9)", () => {
 
     // 2. unconfirmed -> WriteHold with "published" label.
     act(() => {
-      result.current.publishSnapshot.askUnpublished()
+      result.current.publishSnapshot.headerTrigger.ask()
     })
     act(() => {
       result.current.publishSnapshot.confirm()
@@ -331,7 +330,7 @@ describe("usePublishSnapshot (STY-187 S6, D4, D8–D9)", () => {
 
     // 3. 403 -> runs access recheck + shows forbidden notice without disturbing scratch.
     act(() => {
-      result.current.publishSnapshot.askUnpublished()
+      result.current.publishSnapshot.headerTrigger.ask()
     })
     act(() => {
       result.current.publishSnapshot.confirm()
@@ -382,7 +381,6 @@ describe("usePublishSnapshot (STY-187 S6, D4, D8–D9)", () => {
     const published = setup({
       roadmap: { ...unpublishedRoadmap, published: true },
     })
-    expect(published.result.current.publishSnapshot.available).toBe(false)
     expect(
       published.result.current.publishSnapshot.headerTrigger.available,
     ).toBe(false)
@@ -390,10 +388,9 @@ describe("usePublishSnapshot (STY-187 S6, D4, D8–D9)", () => {
     const { result } = setup({
       roadmap: { ...unpublishedRoadmap, canPublish: false },
     })
-    expect(result.current.publishSnapshot.available).toBe(false)
     expect(result.current.publishSnapshot.headerTrigger.available).toBe(false)
     act(() => {
-      result.current.publishSnapshot.askUnpublished()
+      result.current.publishSnapshot.headerTrigger.ask()
       result.current.publishSnapshot.askPinned({
         snapshotId: SNAP_1,
         expectedPublishedSnapshotId: null,

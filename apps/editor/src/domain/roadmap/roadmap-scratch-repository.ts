@@ -141,12 +141,12 @@ export type ResolveTagsOutcome =
 /**
  * Save mode tracked by the scratch controller and save hooks:
  * - `"save-draft"`: shared-draft `POST …/save` omitting `republishIfPublished` (`saveDraft`, STY-187 D6).
- * - `"save-and-publish"`: atomic `POST …/save-and-publish` (`saveScratch`, STY-186 D16, STY-217).
+ * - `"save-and-publish"`: atomic `POST …/save-and-publish` (`saveAndPublish`, STY-186 D16, STY-217).
  */
 export type SaveScratchMode = "save-draft" | "save-and-publish"
 
-/** Shared payload fields for committing a synced scratch via `saveDraft` or `saveScratch`. */
-interface SaveScratchPayload {
+/** What committing a synced scratch via `saveDraft` or `saveAndPublish` sends (STY-227 S1, STY-187 D6–D8). */
+export interface SaveDraftInput {
   /** The exact stored scratch version (`scratchVersion`) to save. */
   readonly scratchVersion: string
   /** The changes held in that scratch, for mapping conflict and choice refusals. */
@@ -157,14 +157,6 @@ interface SaveScratchPayload {
   readonly resolvedTags?: readonly ScratchTag[]
   /** Optional save note sent only on Save; blank-only values are omitted (STY-187 D8, D10). */
   readonly note?: string | null | undefined
-}
-
-/** What saving a synced scratch to the shared draft sends (STY-227 S1, STY-187 D6–D8). */
-export type SaveDraftInput = SaveScratchPayload
-
-/** What saving and publishing a synced scratch via `saveScratch` sends (STY-226 S1, STY-186 D16, STY-217). */
-export interface SaveScratchInput extends SaveScratchPayload {
-  readonly mode: "save-and-publish"
 }
 
 /** What saving a synced scratch came to (STY-226 S1–S2, STY-186 D9, D16, STY-227 S1–S2). */
@@ -216,7 +208,7 @@ export type PublishSnapshotOutcome =
  * shared `RoadmapRepository` and Google Sheets adapter stay unchanged. Rejects with an
  * `AppError` for auth (`unauthenticated`), permission (`forbidden`) and transport/server
  * failures, and with the signal's abort reason on read cancellation. Writes, discards
- * and tag resolutions are never replayed on network failure; `saveScratch`, `saveDraft`
+ * and tag resolutions are never replayed on network failure; `saveAndPublish`, `saveDraft`
  * and `publishSnapshot` replay once under one idempotency key and never retry a version
  * conflict blindly.
  */
@@ -246,10 +238,10 @@ export interface RoadmapScratchRepository {
   resolveTags(
     tags: readonly TagResolutionRequest[],
   ): Promise<ResolveTagsOutcome>
-  /** Saves the synced scratch at `scratchVersion` without a parity shim or blind retry. */
-  saveScratch(
+  /** Saves the synced scratch and publishes it atomically (`POST …/save-and-publish`, STY-186 D16, STY-217). */
+  saveAndPublish(
     roadmap: Pick<Roadmap, "itemsLocation">,
-    input: SaveScratchInput,
+    input: SaveDraftInput,
   ): Promise<SaveScratchOutcome>
   /** Saves the synced scratch to the shared draft, omitting `republishIfPublished` (STY-187 D6). */
   saveDraft(

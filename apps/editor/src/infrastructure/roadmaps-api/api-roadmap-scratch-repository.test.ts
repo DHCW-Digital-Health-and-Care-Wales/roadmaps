@@ -687,7 +687,7 @@ describe("ApiRoadmapScratchRepository.resolveTags (STY-226 S1, STY-186 D2, D9)",
   })
 })
 
-describe("ApiRoadmapScratchRepository.saveScratch & saveDraft (STY-226 S1–S2, STY-186 D16, STY-227 S1–S2, STY-187 D6)", () => {
+describe("ApiRoadmapScratchRepository.saveAndPublish & saveDraft (STY-226 S1–S2, STY-186 D16, STY-227 S1–S2, STY-187 D6)", () => {
   it("posts POST .../save-and-publish with scratchVersion and optional trimmed note (D16) and treats an unpublished answer as unconfirmed", async () => {
     const bodies: SaveAndPublishRoadmapRequest[] = []
     const publishedResponse = createTestRoadmapResponse()
@@ -705,8 +705,7 @@ describe("ApiRoadmapScratchRepository.saveScratch & saveDraft (STY-226 S1–S2, 
 
     const { scratch } = makeRepositories()
     await expect(
-      scratch.saveScratch(ROADMAP, {
-        mode: "save-and-publish",
+      scratch.saveAndPublish(ROADMAP, {
         scratchVersion: VERSION_1,
         changes: SAMPLE_CHANGES,
         note: "  Publish Q2 milestones  ",
@@ -723,8 +722,7 @@ describe("ApiRoadmapScratchRepository.saveScratch & saveDraft (STY-226 S1–S2, 
 
     published = false
     await expect(
-      scratch.saveScratch(ROADMAP, {
-        mode: "save-and-publish",
+      scratch.saveAndPublish(ROADMAP, {
         scratchVersion: VERSION_2,
         changes: SAMPLE_CHANGES,
         note: "   ",
@@ -948,8 +946,7 @@ describe("ApiRoadmapScratchRepository.saveScratch & saveDraft (STY-226 S1–S2, 
               scratchVersion: VERSION_1,
               changes: SAMPLE_CHANGES,
             })
-          : await scratch.saveScratch(ROADMAP, {
-              mode,
+          : await scratch.saveAndPublish(ROADMAP, {
               scratchVersion: VERSION_1,
               changes: SAMPLE_CHANGES,
             })
@@ -988,8 +985,7 @@ describe("ApiRoadmapScratchRepository.saveScratch & saveDraft (STY-226 S1–S2, 
               scratchVersion: VERSION_1,
               changes: SAMPLE_CHANGES,
             })
-          : scratch.saveScratch(ROADMAP, {
-              mode,
+          : scratch.saveAndPublish(ROADMAP, {
               scratchVersion: VERSION_1,
               changes: SAMPLE_CHANGES,
             }),

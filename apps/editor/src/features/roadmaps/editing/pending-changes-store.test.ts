@@ -259,11 +259,17 @@ describe("createPendingChangesStore", () => {
     expect(discardable(store.getSnapshot(), "producta")).toBe(true)
   })
 
-  it("notifies update subscribers only on update (including edit-to-empty), never on discard, discardAll or removeRoadmap (STY-186 D15)", () => {
+  it("notifies onUpdate only on update (including edit-to-empty) and onDiscard on discard, discardAll and removeRoadmap (STY-186 D15)", () => {
     const store = createPendingChangesStore()
-    const seen: (typeof retitled | undefined)[] = []
-    const unsubscribe = store.subscribeUpdates("producta", (changes) => {
-      seen.push(changes)
+    const updates: (typeof retitled | undefined)[] = []
+    let discards = 0
+    const unsubscribe = store.subscribeChanges("producta", {
+      onUpdate: (changes) => {
+        updates.push(changes)
+      },
+      onDiscard: () => {
+        discards += 1
+      },
     })
 
     store.update("producta", () => retitled)
@@ -271,7 +277,8 @@ describe("createPendingChangesStore", () => {
     store.update("producta", (changes) =>
       editRoadmap(changes, roadmap, { title: "Product A" }),
     )
-    expect(seen).toEqual([retitled, undefined])
+    expect(updates).toEqual([retitled, undefined])
+    expect(discards).toBe(0)
 
     store.update("producta", () => retitled)
     store.discard("producta")
@@ -279,10 +286,15 @@ describe("createPendingChangesStore", () => {
     store.discardAll()
     store.update("producta", () => retitled)
     store.removeRoadmap("producta")
-    expect(seen).toEqual([retitled, undefined, retitled, retitled, retitled])
+    // Even when no local edits remain, discard still notifies so a controller detaches.
+    store.discard("producta")
+    expect(updates).toEqual([retitled, undefined, retitled, retitled, retitled])
+    expect(discards).toBe(4)
 
     unsubscribe()
     store.update("producta", () => retitled)
-    expect(seen).toHaveLength(5)
+    store.discard("producta")
+    expect(updates).toHaveLength(5)
+    expect(discards).toBe(4)
   })
 })

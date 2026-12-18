@@ -96,10 +96,12 @@ What agents delivering or reviewing this epic's stories need, beside
 - **Scratch sync, Save and Discard share one controller per `(tenant, roadmap)` on `HeldState`**
   (`STY-226`): `HeldState.scratchSync` (`ScratchSyncRegistry`) lazily creates a
   `ScratchSyncController` per `(tenantSlug, roadmapId)` in API mode (`null` in Sheets
-  mode), and `PendingChangesStore.subscribeUpdates` notifies only on `update` (never on
-  `discard`/`discardAll`/`removeRoadmap`). `HeldState.discard` detaches affected
-  controllers before clearing local stores so lifecycle let-go sends zero `DELETE …/scratch`
-  requests (`STY-186` D15); self-unassignment in `useLeadWrite` detaches its roadmap's
-  controller before local discard too. No background writer starts and
-  `ApiRoadmapRepository`'s `STY-220` parity shim remains until `STY-186` activates live
-  sync and switches both D9 (`save`) and D16 (`publishWithChanges`) together.
+  mode). `PendingChangesStore.subscribeChanges` notifies `onUpdate` only on `update` and
+  `onDiscard` on `discard`, `discardAll` and `removeRoadmap`, so any external local
+  discard auto-detaches an attached controller synchronously with zero `DELETE …/scratch`
+  (`STY-186` D15); `HeldState.discard` also detaches affected controllers before clearing
+  local stores. Wiring `useLeadWrite` self-unassignment (including `detachRoadmap` and
+  Tenant Admin retention), subscribing `handleAuthState`, activating live sync and
+  retiring `ApiRoadmapRepository`'s `STY-220` parity shim remain owed by `STY-186` (and
+  `STY-198` for Admin self-unassignment) so both D9 (`save`) and D16
+  (`publishWithChanges`) switch together.

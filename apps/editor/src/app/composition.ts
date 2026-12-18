@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query"
 
-import { heldApiSessionOf, type AuthClient } from "@/domain/auth/auth-client"
+import type { AuthClient } from "@/domain/auth/auth-client"
 import type { RoadmapScratchRepositoryFor } from "@/domain/roadmap/roadmap-scratch-repository"
 import {
   currentAuthSession,
@@ -215,14 +215,10 @@ export function composeApp(config: AppConfig = defaultConfig): AppServices {
     currentSession: () => currentAuthSession(authClient),
   })
   const heldState = createAppHeldState(queryClient, {
-    // Both callbacks read `scratchRepositoryFor` / `authClient` assigned immediately
+    // Both callbacks read `scratchRepositoryFor` and `authClient` assigned immediately
     // below, before any controller is created or any request starts (STY-226).
     scratchRepositoryFor: (tenantSlug) => scratchRepositoryFor(tenantSlug),
-    getPersonId: () =>
-      heldApiSessionOf(authClient.getSnapshot())?.personId ?? null,
-    onUnauthenticated: () => {
-      authClient.reportUnauthenticated()
-    },
+    authClient: () => authClient,
   })
   const {
     authClient,

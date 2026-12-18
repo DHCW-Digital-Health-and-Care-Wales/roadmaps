@@ -13,6 +13,7 @@ import {
 import { addingItems, NEW_CLINIC } from "@/domain/roadmap/testing/test-new-item"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
+import { unsyncedChanges } from "@/domain/roadmap/unsynced-changes"
 
 import {
   applyItemChanges,
@@ -1448,6 +1449,52 @@ describe("a removed item (STY-070)", () => {
     expect(publishesNoItems([unplaced], placed)).toBe(false)
     expect(publishesNoItems([unplaced], removeItem(placed, unplaced, 0))).toBe(
       true,
+    )
+  })
+})
+
+describe("countChanges and unsyncedChanges parity (STY-226)", () => {
+  const edited = editItem(NO_CHANGES, undefined, first, 0, {
+    title: "Renamed",
+    phase: "Beta",
+  })
+  const removedWithDormant = removeItem(edited, first, 0)
+  const combined: RoadmapChanges = {
+    ...removedWithDormant,
+    roadmap: editRoadmap(NO_CHANGES, roadmap, {
+      title: "Renamed roadmap",
+      vision: "Updated",
+    }).roadmap,
+    items: [
+      ...removedWithDormant.items,
+      ...editItem(NO_CHANGES, undefined, second, 1, { phase: "Live" }).items,
+    ],
+    newItems: [NEW_CLINIC],
+    orders: [
+      {
+        placement: "now",
+        base: [{ id: "firstidx" }],
+        items: [{ id: null, item: second, position: 1 }],
+      },
+    ],
+  }
+
+  it.each<[string, RoadmapChanges]>([
+    ["empty changes", NO_CHANGES],
+    [
+      "roadmap field edits",
+      editRoadmap(NO_CHANGES, roadmap, { title: "Renamed", vision: "Updated" }),
+    ],
+    ["active item field edits", edited],
+    ["removal with dormant edits beneath it", removedWithDormant],
+    ["new item", addingItems(NEW_CLINIC)],
+    [
+      "combined roadmap, active, dormant, new item, order and removal",
+      combined,
+    ],
+  ])("agrees on %s", (_label, changes) => {
+    expect(unsyncedChanges(changes, NO_CHANGES).count).toBe(
+      countChanges(changes),
     )
   })
 })

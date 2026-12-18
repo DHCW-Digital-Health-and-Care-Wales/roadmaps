@@ -7,7 +7,11 @@
 
 import type { QueryClient } from "@tanstack/react-query"
 
-import type { AuthState } from "@/domain/auth/auth-client"
+import {
+  type AuthClient,
+  type AuthState,
+  heldApiSessionOf,
+} from "@/domain/auth/auth-client"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import type { RoadmapScratchRepositoryFor } from "@/domain/roadmap/roadmap-scratch-repository"
 import { tenantQueryKey } from "@/features/auth/auth-scoped-queries"
@@ -104,6 +108,7 @@ export function createHeldState({
     pendingChanges,
     writeHold,
     scratchRepositoryFor: () => null,
+    getPersonId: () => null,
   }),
   forgetTenantData,
 }: HeldStateOptions): HeldState {
@@ -142,7 +147,7 @@ export function createHeldState({
       const left = leaving
       leaving = null
       if (reason === "tenant-removed" && tenantSlug !== undefined) {
-        // Detach and reset the tenant's scratch controllers BEFORE local discard so
+        // Detach and reset the tenant's scratch controllers before local discard so
         // zero DELETE is sent and late answers are ignored (STY-186 D15).
         scratchSync.detachTenant(tenantSlug)
         const store = pendingChanges.storeFor(tenantSlug)
@@ -164,7 +169,7 @@ export function createHeldState({
         update({ notice, tenants })
         return
       }
-      // Detach and reset every scratch controller BEFORE local discard (STY-186 D15).
+      // Detach and reset every scratch controller before local discard (STY-186 D15).
       scratchSync.detachAll()
       const changesDiscarded = pendingChanges.changedRoadmapCount() > 0
       pendingChanges.discardAll()
@@ -184,8 +189,10 @@ export function createHeldState({
 
 export interface AppHeldStateOptions {
   readonly scratchRepositoryFor?: RoadmapScratchRepositoryFor | undefined
-  readonly getPersonId?: (() => string | null) | undefined
-  readonly onUnauthenticated?: (() => void) | undefined
+  /** Late-bound auth client reader for same-person resume and 401 expiry reporting. */
+  readonly authClient?:
+    | (() => Pick<AuthClient, "getSnapshot" | "reportUnauthenticated">)
+    | undefined
 }
 
 /** The app's one held state, over the query cache its tenants' data lives in. */
@@ -201,14 +208,22 @@ export function createAppHeldState(
     ),
   )
   const writeHold = createWriteHoldStore()
+  const { authClient } = options
   const scratchSync = createScratchSyncRegistry({
     pendingChanges,
     writeHold,
     scratchRepositoryFor: options.scratchRepositoryFor ?? (() => null),
-    ...(options.getPersonId && { getPersonId: options.getPersonId }),
+    getPersonId: () =>
+      authClient
+        ? (heldApiSessionOf(authClient().getSnapshot())?.personId ?? null)
+        : null,
     getItems: (tenantSlug, roadmapId) =>
       cachedRoadmapItems(queryClient, tenantSlug, roadmapId),
-    onUnauthenticated: options.onUnauthenticated,
+    ...(authClient && {
+      onUnauthenticated: () => {
+        authClient().reportUnauthenticated()
+      },
+    }),
   })
   return createHeldState({
     pendingChanges,

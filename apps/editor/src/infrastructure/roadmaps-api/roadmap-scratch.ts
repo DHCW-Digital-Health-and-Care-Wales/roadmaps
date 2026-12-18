@@ -192,6 +192,99 @@ function indexSeededTags(
 }
 
 /**
+ * Shared tag-ID resolvers for private scratch writes and save-refusal name lookup:
+ * resolves tenant IDs from `resolvedTags` before `pendingTags`, optionally mints stable
+ * UUIDv7s for newly typed names (`mintMissing: true`), and records every known tag's
+ * names in `tagNames`.
+ */
+function privateTagResolvers(
+  seededPending: readonly ScratchTag[],
+  seededResolved: readonly ScratchTag[],
+  { mintMissing }: { readonly mintMissing: boolean },
+): {
+  readonly resolvers: TagIdResolvers
+  readonly tagNames: Map<string, LocalisedText>
+  readonly usedPendingByKey: Map<string, ScratchTag>
+  readonly usedResolvedByKey: Map<string, ScratchTag>
+} {
+  const usedIds = new Set<string>()
+  const resolvedByKey = indexSeededTags(seededResolved, usedIds)
+  const pendingByKey = indexSeededTags(
+    seededPending,
+    usedIds,
+    new Set(resolvedByKey.keys()),
+  )
+
+  const usedResolvedByKey = new Map<string, ScratchTag>()
+  const usedPendingByKey = new Map<string, ScratchTag>()
+  const tagNames = new Map<string, LocalisedText>()
+
+  const recordName = (id: string, en: string, cy: string) => {
+    if (!tagNames.has(id)) tagNames.set(id, { en, cy })
+  }
+
+  const baseTagIdsOf = (tags: readonly RoadmapTag[]): string[] => [
+    ...new Set(
+      tags.flatMap(({ id, en, cy }) => {
+        if (id === null) {
+          if (mintMissing) {
+            throw unsendable("A loaded base tag has no tenant ID")
+          }
+          return []
+        }
+        recordName(id, en, cy)
+        return [id]
+      }),
+    ),
+  ]
+
+  const valueTagIdsOf = (tags: readonly RoadmapTag[]): string[] => [
+    ...new Set(
+      tags.flatMap(({ id, en, cy }) => {
+        if (id !== null) {
+          recordName(id, en, cy)
+          return [id]
+        }
+        const collapsed = collapseTagName(en)
+        if (collapsed === "") {
+          if (mintMissing) throw unsendable("A tag's name is blank")
+          return []
+        }
+        const key = tagNameKey(collapsed)
+        const resolved = resolvedByKey.get(key)
+        if (resolved !== undefined) {
+          if (!usedResolvedByKey.has(key)) {
+            usedResolvedByKey.set(key, resolved)
+          }
+          recordName(resolved.id, resolved.en, resolved.cy)
+          return [resolved.id]
+        }
+        let pending = pendingByKey.get(key)
+        if (pending === undefined) {
+          if (!mintMissing) return []
+          const minted = createUnusedId(usedIds, createUuid7)
+          usedIds.add(minted)
+          pending = { id: minted, en: collapsed, cy: "" }
+          pendingByKey.set(key, pending)
+        }
+        if (!usedPendingByKey.has(key)) {
+          usedPendingByKey.set(key, pending)
+        }
+        recordName(pending.id, pending.en, pending.cy)
+        return [pending.id]
+      }),
+    ),
+  ]
+
+  return {
+    resolvers: { baseTagIdsOf, valueTagIdsOf },
+    tagNames,
+    usedPendingByKey,
+    usedResolvedByKey,
+  }
+}
+
+/**
  * `changes` as the scratch `PUT …/scratch` keeps for live private sync (STY-225 S1,
  * STY-186 D2, D9–D10): keeps dormant edits beneath active removals so reload + Undo
  * restores them (`ADR-012`), carries `expectedVersion`, preserves hydrated tenant tag
@@ -207,63 +300,15 @@ export function privateScratchWrite({
   pendingTags: seededPending = [],
   resolvedTags: seededResolved = [],
 }: WriteScratchInput): PrivateScratchWrite {
-  const usedIds = new Set<string>()
-  const resolvedByKey = indexSeededTags(seededResolved, usedIds)
-  const pendingByKey = indexSeededTags(
-    seededPending,
-    usedIds,
-    new Set(resolvedByKey.keys()),
-  )
-
-  const usedResolvedByKey = new Map<string, ScratchTag>()
-  const usedPendingByKey = new Map<string, ScratchTag>()
-
-  const baseTagIdsOf = (tags: readonly RoadmapTag[]): string[] => [
-    ...new Set(
-      tags.map(({ id }) => {
-        if (id === null) {
-          throw unsendable("A loaded base tag has no tenant ID")
-        }
-        return id
-      }),
-    ),
-  ]
-
-  const valueTagIdsOf = (tags: readonly RoadmapTag[]): string[] => [
-    ...new Set(
-      tags.map(({ id, en }) => {
-        if (id !== null) return id
-        const collapsed = collapseTagName(en)
-        if (collapsed === "") throw unsendable("A tag's name is blank")
-        const key = tagNameKey(collapsed)
-        const resolved = resolvedByKey.get(key)
-        if (resolved !== undefined) {
-          if (!usedResolvedByKey.has(key)) {
-            usedResolvedByKey.set(key, resolved)
-          }
-          return resolved.id
-        }
-        let pending = pendingByKey.get(key)
-        if (pending === undefined) {
-          const minted = createUnusedId(usedIds, createUuid7)
-          usedIds.add(minted)
-          pending = { id: minted, en: collapsed, cy: "" }
-          pendingByKey.set(key, pending)
-        }
-        if (!usedPendingByKey.has(key)) {
-          usedPendingByKey.set(key, pending)
-        }
-        return pending.id
-      }),
-    ),
-  ]
+  const { resolvers, usedPendingByKey, usedResolvedByKey } =
+    privateTagResolvers(seededPending, seededResolved, { mintMissing: true })
 
   const draft = buildScratchRequest(
     changes,
     changes.items,
     baseRevision,
     expectedVersion,
-    { baseTagIdsOf, valueTagIdsOf },
+    resolvers,
   )
   const usedPending = [...usedPendingByKey.values()]
   const newTags: ScratchNewTag[] = usedPending.map(({ id, en, cy }) => ({
@@ -288,63 +333,19 @@ export function saveRefusalWrite(
   seededPending: readonly ScratchTag[] = [],
   seededResolved: readonly ScratchTag[] = [],
 ): SaveRefusalWrite {
-  const usedIds = new Set<string>()
-  const resolvedByKey = indexSeededTags(seededResolved, usedIds)
-  const pendingByKey = indexSeededTags(
+  const { resolvers, tagNames } = privateTagResolvers(
     seededPending,
-    usedIds,
-    new Set(resolvedByKey.keys()),
+    seededResolved,
+    { mintMissing: false },
   )
-  const tagNames = new Map<string, LocalisedText>()
-
-  const valueTagIdsOf = (tags: readonly RoadmapTag[]): string[] => [
-    ...new Set(
-      tags.flatMap(({ id, en, cy }) => {
-        if (id !== null) {
-          if (!tagNames.has(id)) tagNames.set(id, { en, cy })
-          return [id]
-        }
-        const key = tagNameKey(en)
-        const known = resolvedByKey.get(key) ?? pendingByKey.get(key)
-        if (known === undefined) return []
-        if (!tagNames.has(known.id)) {
-          tagNames.set(known.id, { en: known.en, cy: known.cy })
-        }
-        return [known.id]
-      }),
-    ),
-  ]
-
-  const items: ScratchItemChange[] = sentEdits(changes).flatMap(
-    ({ item, fields }) => {
-      if (item.id === null) return []
-      const tags = sent("tags", fields.tags)
-      const organisations = sent("organisationIds", fields.organisationIds)
-      const edited: ScratchItemFieldChanges = {
-        ...(tags && {
-          tagIds: {
-            base: [],
-            value: valueTagIdsOf(pendingTags(item, tags.value)),
-          },
-        }),
-        ...(organisations && {
-          organisationIds: {
-            base: [],
-            value: organisationIdsOf(organisations.value),
-          },
-        }),
-      }
-      return Object.keys(edited).length === 0
-        ? []
-        : [{ itemId: item.id, fields: edited }]
-    },
+  const request = buildScratchRequest(
+    changes,
+    sentEdits(changes),
+    1,
+    null,
+    resolvers,
   )
-
-  const newItems: ScratchNewItem[] = changes.newItems.map((newItem) =>
-    scratchNewItem(newItem, valueTagIdsOf),
-  )
-
-  return { request: { items, newItems }, tagNames }
+  return { request, tagNames }
 }
 
 /** `""` as the API's none. */

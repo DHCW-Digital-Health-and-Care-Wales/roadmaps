@@ -57,11 +57,13 @@ function isInvalidScratchWrite(error: unknown): boolean {
 }
 
 /**
- * One tenant's private server scratches on the API (STY-225 S2, STY-220, STY-221,
- * STY-186 D2): reads (`GET …/scratch`), writes (`PUT …/scratch` with `expectedVersion`
- * and private `newTags`, never calling `POST /tags` and never replaying on network
- * failure) and discards (`DELETE …/scratch`, versioned query or explicit unconditional
- * recovery). Each roadmap is named by the API's UUID (`Roadmap.itemsLocation`).
+ * One tenant's private server scratches and scratch-backed saves on the API (STY-225,
+ * STY-226, STY-220, STY-221, STY-186 D2, D9, D16): reads (`GET …/scratch`), private
+ * writes (`PUT …/scratch` with `expectedVersion` and private `newTags`, never calling
+ * `POST /tags` or replaying on network failure), discards (`DELETE …/scratch`, versioned
+ * query or explicit unconditional recovery), active pending-tag resolution (`POST /tags`,
+ * Save time only) and single-replay saves (`POST …/save` and `POST …/save-and-publish`).
+ * Each roadmap is named by the API's UUID (`Roadmap.itemsLocation`).
  */
 export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
   readonly #http: ApiHttpClient
@@ -277,13 +279,22 @@ export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
         if (error.code === "request.not_found") {
           return { status: "roadmap-not-found" }
         }
+        if (
+          error.code === "roadmap.conflict" ||
+          error.code === "roadmap.choice_not_listed"
+        ) {
+          const refused = refusedSave(
+            error,
+            input.changes,
+            saveRefusalWrite(
+              input.changes,
+              input.pendingTags,
+              input.resolvedTags,
+            ),
+          )
+          if (refused) return refused
+        }
       }
-      const refused = refusedSave(
-        error,
-        input.changes,
-        saveRefusalWrite(input.changes, input.pendingTags, input.resolvedTags),
-      )
-      if (refused) return refused
       throw error
     }
   }

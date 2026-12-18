@@ -35,9 +35,10 @@ export interface ScratchSyncRegistry {
   /** How many roadmaps across every tenant hold unsynced or in-flight scratch work (STY-198). */
   readonly unsyncedRoadmapCount: () => number
   /**
-   * Tracks auth transitions (`expired → connected`) so paused versioned scratch
-   * `PUT`/`DELETE` calls resume ONLY when the same person reconnects, and ONLY for
-   * tenants still listed in their memberships (STY-186 D10, S3).
+   * Tracks auth transitions (`expired → connected`, including across intermediate
+   * `connecting` states) so paused versioned scratch `PUT`/`DELETE` calls resume only
+   * when the same person reconnects, and only for tenants still in their memberships
+   * (STY-186 D10, S3).
    */
   readonly handleAuthState: (state: AuthState) => void
   /** Detaches and resets one roadmap's controller before local discard (e.g. `useLeadWrite`, D15). */
@@ -53,7 +54,7 @@ export interface ScratchSyncRegistryOptions {
   readonly writeHold: WriteHoldStore
   readonly scratchRepositoryFor: RoadmapScratchRepositoryFor
   /** The currently signed-in (or expired) person ID for same-person `401` resume. */
-  readonly getPersonId?: () => string | null
+  readonly getPersonId: () => string | null
   /** Optional fresh items cache reader per `(tenantSlug, roadmapId)`. */
   readonly getItems?: (
     tenantSlug: string,
@@ -67,17 +68,29 @@ export function createScratchSyncRegistry({
   pendingChanges,
   writeHold,
   scratchRepositoryFor,
-  getPersonId = () => null,
+  getPersonId,
   getItems,
   onUnauthenticated,
 }: ScratchSyncRegistryOptions): ScratchSyncRegistry {
   const byTenant = new Map<string, Map<string, ScratchSyncController>>()
   const listeners = new Set<() => void>()
-  let lastAuthStatus: AuthState["status"] | null = null
+  let awaitingReconnect = false
   let lastPersonId: string | null = null
 
   const notify = () => {
     for (const listener of [...listeners]) listener()
+  }
+
+  const detachTenant = (tenantSlug: string): void => {
+    const roadmaps = byTenant.get(tenantSlug)
+    if (!roadmaps) return
+    for (const controller of roadmaps.values()) controller.detach()
+  }
+
+  const detachAll = (): void => {
+    for (const roadmaps of byTenant.values()) {
+      for (const controller of roadmaps.values()) controller.detach()
+    }
   }
 
   return {
@@ -129,25 +142,35 @@ export function createScratchSyncRegistry({
     },
 
     handleAuthState(state) {
-      const prevStatus = lastAuthStatus
       const prevPersonId = lastPersonId
+      const wasAwaitingReconnect = awaitingReconnect
       const nextSession = apiSessionOf(state)
       const heldSession = heldApiSessionOf(state)
 
-      lastAuthStatus = state.status
+      if (state.status === "expired") {
+        awaitingReconnect = true
+      } else if (state.status === "connected" || state.status === "ready") {
+        awaitingReconnect = false
+      }
+
       if (heldSession !== null) {
         lastPersonId = heldSession.personId
       } else if (state.status === "ready") {
         lastPersonId = null
       }
 
-      if (prevStatus !== "expired" || nextSession === null) return
+      if (nextSession === null) return
 
-      // Fail closed on person mismatch (or unknown prior person): detach everything.
-      if (prevPersonId === null || prevPersonId !== nextSession.personId) {
-        for (const roadmaps of byTenant.values()) {
-          for (const controller of roadmaps.values()) controller.detach()
-        }
+      // Fail closed on any person mismatch into connected, even across intermediate states.
+      if (prevPersonId !== null && prevPersonId !== nextSession.personId) {
+        detachAll()
+        return
+      }
+
+      if (!wasAwaitingReconnect) return
+
+      if (prevPersonId === null) {
+        detachAll()
         return
       }
 
@@ -156,7 +179,7 @@ export function createScratchSyncRegistry({
       )
       for (const [tenantSlug, roadmaps] of byTenant) {
         if (!memberTenants.has(tenantSlug)) {
-          for (const controller of roadmaps.values()) controller.detach()
+          detachTenant(tenantSlug)
           continue
         }
         for (const controller of roadmaps.values()) {
@@ -169,16 +192,7 @@ export function createScratchSyncRegistry({
       byTenant.get(tenantSlug)?.get(roadmapId)?.detach()
     },
 
-    detachTenant(tenantSlug) {
-      const roadmaps = byTenant.get(tenantSlug)
-      if (!roadmaps) return
-      for (const controller of roadmaps.values()) controller.detach()
-    },
-
-    detachAll() {
-      for (const roadmaps of byTenant.values()) {
-        for (const controller of roadmaps.values()) controller.detach()
-      }
-    },
+    detachTenant,
+    detachAll,
   }
 }

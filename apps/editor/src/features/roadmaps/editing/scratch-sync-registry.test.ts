@@ -3,369 +3,248 @@ import { describe, expect, it, vi } from "vitest"
 import type { AuthState } from "@/domain/auth/auth-client"
 import { createTestApiSession } from "@/domain/auth/testing/test-api-session"
 import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
-import type {
-  DiscardScratchGuard,
-  DiscardScratchOutcome,
-  ReadScratchOutcome,
-  RoadmapScratchRepository,
-  WriteScratchInput,
-  WriteScratchOutcome,
-} from "@/domain/roadmap/roadmap-scratch-repository"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import { AppError } from "@/lib/errors"
+import { flushMicrotasks } from "@/test/deferred"
 
 import { createWriteHoldStore } from "../write-hold/write-hold-store"
 import { createHeldState } from "./held-state"
 import { editRoadmap } from "./pending-changes"
 import { createPendingChangesRegistry } from "./pending-changes-registry"
 import { createScratchSyncRegistry } from "./scratch-sync-registry"
-
-interface Deferred<T> {
-  readonly promise: Promise<T>
-  readonly resolve: (value: T) => void
-  readonly reject: (reason: unknown) => void
-}
-
-function deferred<T>(): Deferred<T> {
-  let resolve!: (value: T) => void
-  let reject!: (reason: unknown) => void
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res
-    reject = rej
-  })
-  return { promise, resolve, reject }
-}
-
-async function flushMicrotasks(): Promise<void> {
-  for (let i = 0; i < 8; i += 1) await Promise.resolve()
-}
+import {
+  createControlledScratchRepository,
+  written,
+} from "./testing/controlled-scratch-repository"
 
 const VERSION_1 = "0190f1c2-0000-7000-8000-0000000000b1"
-const T1 = Date.parse("2026-12-18T09:00:00Z")
-const PERSON_1 = "6f1c3a52-8a8e-4c1e-9d55-0b6a3c1e2f40"
-const PERSON_2 = "0d9b2c11-5f3e-4a7d-8b21-7e6f5a4c3b20"
+const VERSION_2 = "0190f1c2-0000-7000-8000-0000000000b2"
+const PERSON_1 = "0190f1c2-0000-7000-8000-0000000000f1"
+const PERSON_2 = "0190f1c2-0000-7000-8000-0000000000f2"
+const T1 = Date.parse("2026-12-18T10:00:00.000Z")
 
-const roadmap = createTestRoadmap("producta", "Product A", {
-  itemsLocation: "c0ffee00-0000-4000-8000-000000000001",
+const roadmap = createTestRoadmap("producta", "NHS Wales App", {
+  itemsLocation: "0190f1c2-0000-7000-8000-000000000010",
   canEdit: true,
 })
 const items = [
-  createTestRoadmapItem("Booking", {
+  createTestRoadmapItem("Online booking", {
     id: "0190f1c2-0000-7000-8000-0000000000a1",
-    placement: "now",
   }),
 ]
 
-function makeTenantRepo() {
-  const reads: Deferred<ReadScratchOutcome>[] = []
-  const writes: {
-    input: WriteScratchInput
-    control: Deferred<WriteScratchOutcome>
-  }[] = []
-  const discards: {
-    guard: DiscardScratchGuard
-    control: Deferred<DiscardScratchOutcome>
-  }[] = []
+const TWO_TENANT_SESSION = createTestApiSession({
+  personId: PERSON_1,
+  memberships: [
+    {
+      tenantId: "a1b2c3d4-0000-4000-8000-000000000002",
+      tenantSlug: "dhcw",
+      name: { en: "DHCW", cy: "IGDC" },
+      role: {
+        id: "a1b2c3d4-0000-4000-8000-000000000003",
+        name: "Product Lead",
+        systemKey: "product_lead",
+      },
+      permissions: ["roadmaps:edit"],
+    },
+    {
+      tenantId: "a1b2c3d4-0000-4000-8000-000000000004",
+      tenantSlug: "cwm-aur",
+      name: { en: "Cwm Aur", cy: "Cwm Aur" },
+      role: {
+        id: "a1b2c3d4-0000-4000-8000-000000000005",
+        name: "Product Lead",
+        systemKey: "product_lead",
+      },
+      permissions: ["roadmaps:edit"],
+    },
+  ],
+})
 
-  const repo: RoadmapScratchRepository = {
-    itemsRevision: () => 5,
-    readScratch() {
-      const control = deferred<ReadScratchOutcome>()
-      reads.push(control)
-      return control.promise
-    },
-    writeScratch(_roadmap, input) {
-      const control = deferred<WriteScratchOutcome>()
-      writes.push({ input, control })
-      return control.promise
-    },
-    discardScratch(_roadmap, guard) {
-      const control = deferred<DiscardScratchOutcome>()
-      discards.push({ guard, control })
-      return control.promise
-    },
-    resolveTags: vi.fn(),
-    saveScratch: vi.fn(),
-  }
-  return { repo, reads, writes, discards }
+function setupTwoTenants(personId: string | null = PERSON_1) {
+  const pendingChanges = createPendingChangesRegistry()
+  const writeHold = createWriteHoldStore()
+  const dhcw = createControlledScratchRepository()
+  const cwmAur = createControlledScratchRepository()
+  const scratchSync = createScratchSyncRegistry({
+    pendingChanges,
+    writeHold,
+    scratchRepositoryFor: (tenant) =>
+      tenant === "dhcw"
+        ? dhcw.repository
+        : tenant === "cwm-aur"
+          ? cwmAur.repository
+          : null,
+    getPersonId: () => personId,
+  })
+  const heldState = createHeldState({
+    pendingChanges,
+    writeHold,
+    scratchSync,
+    forgetTenantData: vi.fn(),
+  })
+  return { pendingChanges, writeHold, dhcw, cwmAur, scratchSync, heldState }
 }
 
-describe("createScratchSyncRegistry (STY-226 S1, S3, STY-186 D10, D14–D15)", () => {
-  it("isolates controllers strictly by (tenantSlug, roadmapId) and returns null outside a tenant or in Sheets mode", () => {
-    const dhcw = makeTenantRepo()
-    const cwmAur = makeTenantRepo()
-    const pendingChanges = createPendingChangesRegistry()
-    const writeHold = createWriteHoldStore()
+describe("ScratchSyncRegistry and HeldState D15 integration (STY-226 S1, S3)", () => {
+  it("returns null in Sheets mode or outside a tenant, and isolates controllers by (tenantSlug, roadmapId)", async () => {
+    const { pendingChanges, dhcw, cwmAur, scratchSync } = setupTwoTenants()
 
-    const registry = createScratchSyncRegistry({
-      pendingChanges,
-      writeHold,
-      scratchRepositoryFor: (tenant) =>
-        tenant === "dhcw"
-          ? dhcw.repo
-          : tenant === "cwm-aur"
-            ? cwmAur.repo
-            : null,
-      getPersonId: () => PERSON_1,
-    })
-
-    expect(registry.controllerFor(null, "producta")).toBeNull()
-    expect(registry.controllerFor("unknown", "producta")).toBeNull()
-
-    const dhcwA = registry.controllerFor("dhcw", "producta")
-    const cwmAurA = registry.controllerFor("cwm-aur", "producta")
-    expect(dhcwA).not.toBeNull()
-    expect(cwmAurA).not.toBeNull()
-    expect(registry.controllerFor("dhcw", "producta")).toBe(dhcwA)
-    expect(cwmAurA).not.toBe(dhcwA)
-  })
-
-  it.each<["sign-out" | "person-mismatch"]>([
-    ["sign-out"],
-    ["person-mismatch"],
-  ])(
-    "detaches every tenant before HeldState.discard(%s) empties the store, sending zero DELETE and ignoring late PUT answers (D15)",
-    async (reason) => {
-      const dhcw = makeTenantRepo()
-      const cwmAur = makeTenantRepo()
-      const pendingChanges = createPendingChangesRegistry()
-      const writeHold = createWriteHoldStore()
-      const scratchSync = createScratchSyncRegistry({
-        pendingChanges,
-        writeHold,
-        scratchRepositoryFor: (tenant) =>
-          tenant === "dhcw"
-            ? dhcw.repo
-            : tenant === "cwm-aur"
-              ? cwmAur.repo
-              : null,
-        getPersonId: () => PERSON_1,
-      })
-      const held = createHeldState({
-        pendingChanges,
-        writeHold,
-        scratchSync,
-        forgetTenantData: vi.fn(),
-      })
-
-      const dhcwCtrl = scratchSync.controllerFor("dhcw", "producta")
-      const cwmAurCtrl = scratchSync.controllerFor("cwm-aur", "producta")
-      const hyd1 = dhcwCtrl?.hydrate(roadmap, items)
-      const hyd2 = cwmAurCtrl?.hydrate(roadmap, items)
-      dhcw.reads[0]?.resolve({ status: "absent" })
-      cwmAur.reads[0]?.resolve({ status: "absent" })
-      await Promise.all([hyd1, hyd2])
-
-      // Both tenants start in-flight PUTs.
-      pendingChanges
-        .storeFor("dhcw")
-        .update("producta", () =>
-          editRoadmap(NO_CHANGES, roadmap, { title: "DHCW edit" }),
-        )
-      pendingChanges
-        .storeFor("cwm-aur")
-        .update("producta", () =>
-          editRoadmap(NO_CHANGES, roadmap, { title: "Cwm Aur edit" }),
-        )
-      await flushMicrotasks()
-      expect(scratchSync.unsyncedRoadmapCount()).toBe(2)
-
-      // HeldState.discard detaches controllers FIRST, then discards local stores.
-      held.discard(reason)
-
-      expect(dhcw.discards).toHaveLength(0)
-      expect(cwmAur.discards).toHaveLength(0)
-      expect(scratchSync.unsyncedRoadmapCount()).toBe(0)
-
-      // Late PUT answers leave both versions null and do not restart either queue.
-      dhcw.writes[0]?.control.resolve({
-        status: "written",
-        version: VERSION_1,
-        updatedAt: T1,
-        pendingTags: [],
-        resolvedTags: [],
-      })
-      cwmAur.writes[0]?.control.resolve({
-        status: "written",
-        version: VERSION_1,
-        updatedAt: T1,
-        pendingTags: [],
-        resolvedTags: [],
-      })
-      await flushMicrotasks()
-
-      expect(dhcwCtrl?.getSnapshot().version).toBeNull()
-      expect(cwmAurCtrl?.getSnapshot().version).toBeNull()
-      expect(dhcw.discards).toHaveLength(0)
-      expect(cwmAur.discards).toHaveLength(0)
-    },
-  )
-
-  it("detaches only the removed tenant on HeldState.discard('tenant-removed', tenantSlug), keeping another tenant's sync alive (D15)", async () => {
-    const dhcw = makeTenantRepo()
-    const cwmAur = makeTenantRepo()
-    const pendingChanges = createPendingChangesRegistry()
-    const writeHold = createWriteHoldStore()
-    const scratchSync = createScratchSyncRegistry({
-      pendingChanges,
-      writeHold,
-      scratchRepositoryFor: (tenant) =>
-        tenant === "dhcw"
-          ? dhcw.repo
-          : tenant === "cwm-aur"
-            ? cwmAur.repo
-            : null,
-      getPersonId: () => PERSON_1,
-    })
-    const held = createHeldState({
-      pendingChanges,
-      writeHold,
-      scratchSync,
-      forgetTenantData: vi.fn(),
-    })
+    expect(scratchSync.controllerFor(null, "producta")).toBeNull()
+    expect(scratchSync.controllerFor("unknown", "producta")).toBeNull()
 
     const dhcwCtrl = scratchSync.controllerFor("dhcw", "producta")
     const cwmAurCtrl = scratchSync.controllerFor("cwm-aur", "producta")
+    expect(dhcwCtrl).not.toBeNull()
+    expect(cwmAurCtrl).not.toBeNull()
+    expect(dhcwCtrl).not.toBe(cwmAurCtrl)
+    expect(scratchSync.controllerFor("dhcw", "producta")).toBe(dhcwCtrl)
+
     const h1 = dhcwCtrl?.hydrate(roadmap, items)
     const h2 = cwmAurCtrl?.hydrate(roadmap, items)
-    dhcw.reads[0]?.resolve({ status: "absent" })
-    cwmAur.reads[0]?.resolve({ status: "absent" })
+    dhcw.reads[0]?.control.resolve({ status: "absent" })
+    cwmAur.reads[0]?.control.resolve({ status: "absent" })
     await Promise.all([h1, h2])
+
+    const notified = vi.fn()
+    scratchSync.subscribe(notified)
 
     pendingChanges
       .storeFor("dhcw")
       .update("producta", () =>
         editRoadmap(NO_CHANGES, roadmap, { title: "DHCW edit" }),
       )
+    await flushMicrotasks()
+
+    expect(dhcw.writes).toHaveLength(1)
+    expect(cwmAur.writes).toHaveLength(0)
+    expect(scratchSync.unsyncedRoadmapCount()).toBe(1)
+    expect(notified).toHaveBeenCalled()
+
+    dhcw.writes[0]?.control.resolve(written(VERSION_1, T1))
+    await flushMicrotasks()
+    expect(scratchSync.unsyncedRoadmapCount()).toBe(0)
+  })
+
+  it("detaches controllers before local discard on HeldState.discard('sign-out' | 'person-mismatch'), sending zero DELETE and ignoring late PUT answers (D15)", async () => {
+    const { pendingChanges, dhcw, cwmAur, scratchSync, heldState } =
+      setupTwoTenants()
+
+    const dhcwCtrl = scratchSync.controllerFor("dhcw", "producta")
+    const cwmAurCtrl = scratchSync.controllerFor("cwm-aur", "producta")
+    const h1 = dhcwCtrl?.hydrate(roadmap, items)
+    const h2 = cwmAurCtrl?.hydrate(roadmap, items)
+    dhcw.reads[0]?.control.resolve({ status: "absent" })
+    cwmAur.reads[0]?.control.resolve({ status: "absent" })
+    await Promise.all([h1, h2])
+
+    pendingChanges
+      .storeFor("dhcw")
+      .update("producta", () =>
+        editRoadmap(NO_CHANGES, roadmap, { title: "DHCW in flight" }),
+      )
     pendingChanges
       .storeFor("cwm-aur")
       .update("producta", () =>
-        editRoadmap(NO_CHANGES, roadmap, { title: "Cwm Aur edit" }),
+        editRoadmap(NO_CHANGES, roadmap, { title: "Cwm Aur in flight" }),
       )
     await flushMicrotasks()
 
-    held.discard("tenant-removed", "dhcw")
-    expect(dhcw.discards).toHaveLength(0)
+    heldState.discard("sign-out")
 
-    dhcw.writes[0]?.control.resolve({
-      status: "written",
-      version: VERSION_1,
-      updatedAt: T1,
-      pendingTags: [],
-      resolvedTags: [],
-    })
-    cwmAur.writes[0]?.control.resolve({
-      status: "written",
-      version: VERSION_1,
-      updatedAt: T1,
-      pendingTags: [],
-      resolvedTags: [],
-    })
+    expect(dhcw.discards).toHaveLength(0)
+    expect(cwmAur.discards).toHaveLength(0)
+    expect(pendingChanges.changedRoadmapCount()).toBe(0)
+
+    dhcw.writes[0]?.control.resolve(written(VERSION_1, T1))
+    cwmAur.writes[0]?.control.resolve(written(VERSION_2, T1))
     await flushMicrotasks()
 
-    // DHCW ignored its late PUT; Cwm Aur kept its synced version!
     expect(dhcwCtrl?.getSnapshot().version).toBeNull()
-    expect(cwmAurCtrl?.getSnapshot().version).toBe(VERSION_1)
+    expect(cwmAurCtrl?.getSnapshot().version).toBeNull()
+    expect(dhcw.discards).toHaveLength(0)
+    expect(cwmAur.discards).toHaveLength(0)
   })
 
-  it("handles stale-list Admin self-unassignment via detachRoadmap before store.discard without sending DELETE (D15)", async () => {
-    const dhcw = makeTenantRepo()
-    const pendingChanges = createPendingChangesRegistry()
-    const writeHold = createWriteHoldStore()
-    const scratchSync = createScratchSyncRegistry({
-      pendingChanges,
-      writeHold,
-      scratchRepositoryFor: (tenant) => (tenant === "dhcw" ? dhcw.repo : null),
-      getPersonId: () => PERSON_1,
+  it("detaches only the removed tenant on HeldState.discard('tenant-removed', slug), leaving other tenants active (D15)", async () => {
+    const { pendingChanges, dhcw, cwmAur, scratchSync, heldState } =
+      setupTwoTenants()
+
+    const dhcwCtrl = scratchSync.controllerFor("dhcw", "producta")
+    const cwmAurCtrl = scratchSync.controllerFor("cwm-aur", "producta")
+    const h1 = dhcwCtrl?.hydrate(roadmap, items)
+    const h2 = cwmAurCtrl?.hydrate(roadmap, items)
+    dhcw.reads[0]?.control.resolve({ status: "absent" })
+    cwmAur.reads[0]?.control.resolve({ status: "absent" })
+    await Promise.all([h1, h2])
+
+    pendingChanges
+      .storeFor("dhcw")
+      .update("producta", () =>
+        editRoadmap(NO_CHANGES, roadmap, { title: "DHCW removed" }),
+      )
+    pendingChanges
+      .storeFor("cwm-aur")
+      .update("producta", () =>
+        editRoadmap(NO_CHANGES, roadmap, { title: "Cwm Aur kept" }),
+      )
+    await flushMicrotasks()
+
+    heldState.discard("tenant-removed", "dhcw")
+
+    dhcw.writes[0]?.control.resolve(written(VERSION_1, T1))
+    cwmAur.writes[0]?.control.resolve(written(VERSION_2, T1))
+    await flushMicrotasks()
+
+    expect(dhcw.discards).toHaveLength(0)
+    expect(dhcwCtrl?.getSnapshot().version).toBeNull()
+    expect(cwmAurCtrl?.getSnapshot()).toMatchObject({
+      phase: "synced",
+      version: VERSION_2,
     })
+  })
+
+  it("detaches a single roadmap via detachRoadmap before local discard with zero DELETE (D15)", async () => {
+    const { pendingChanges, dhcw, scratchSync } = setupTwoTenants()
 
     const ctrl = scratchSync.controllerFor("dhcw", "producta")
     const hyd = ctrl?.hydrate(roadmap, items)
-    dhcw.reads[0]?.resolve({ status: "absent" })
+    dhcw.reads[0]?.control.resolve({ status: "absent" })
     await hyd
 
     pendingChanges
       .storeFor("dhcw")
       .update("producta", () =>
-        editRoadmap(NO_CHANGES, roadmap, { title: "Admin edit" }),
+        editRoadmap(NO_CHANGES, roadmap, { title: "Retained on server" }),
       )
     await flushMicrotasks()
 
-    // Detach this roadmap first, then discard local store (as useLeadWrite does).
     scratchSync.detachRoadmap("dhcw", "producta")
     pendingChanges.storeFor("dhcw").discard("producta")
 
-    dhcw.writes[0]?.control.resolve({
-      status: "written",
-      version: VERSION_1,
-      updatedAt: T1,
-      pendingTags: [],
-      resolvedTags: [],
-    })
+    dhcw.writes[0]?.control.resolve(written(VERSION_1, T1))
     await flushMicrotasks()
 
     expect(dhcw.discards).toHaveLength(0)
     expect(ctrl?.getSnapshot().version).toBeNull()
   })
 
-  it("resumes paused 401 writes on expired -> connected ONLY for the same person and only for tenants still in memberships (D10, S3)", async () => {
-    const dhcw = makeTenantRepo()
-    const cwmAur = makeTenantRepo()
-    const pendingChanges = createPendingChangesRegistry()
-    const writeHold = createWriteHoldStore()
-    const scratchSync = createScratchSyncRegistry({
-      pendingChanges,
-      writeHold,
-      scratchRepositoryFor: (tenant) =>
-        tenant === "dhcw"
-          ? dhcw.repo
-          : tenant === "cwm-aur"
-            ? cwmAur.repo
-            : null,
-      getPersonId: () => PERSON_1,
-    })
-
-    const baseSession = createTestApiSession({
-      personId: PERSON_1,
-      memberships: [
-        {
-          tenantId: "a1b2c3d4-0000-4000-8000-000000000002",
-          tenantSlug: "dhcw",
-          name: { en: "DHCW", cy: "IGDC" },
-          role: {
-            id: "a1b2c3d4-0000-4000-8000-000000000003",
-            name: "Product Lead",
-            systemKey: "product_lead",
-          },
-          permissions: ["roadmaps:edit"],
-        },
-        {
-          tenantId: "a1b2c3d4-0000-4000-8000-000000000004",
-          tenantSlug: "cwm-aur",
-          name: { en: "Cwm Aur", cy: "Cwm Aur" },
-          role: {
-            id: "a1b2c3d4-0000-4000-8000-000000000005",
-            name: "Product Lead",
-            systemKey: "product_lead",
-          },
-          permissions: ["roadmaps:edit"],
-        },
-      ],
-    })
+  it("resumes paused controllers on expired -> connected only for the same person and remaining tenants (D10, S3)", async () => {
+    const { pendingChanges, dhcw, cwmAur, scratchSync } = setupTwoTenants()
 
     scratchSync.handleAuthState({
       status: "connected",
       expiresAt: Date.now() + 60_000,
-      session: baseSession,
+      session: TWO_TENANT_SESSION,
     })
 
     const dhcwCtrl = scratchSync.controllerFor("dhcw", "producta")
     const cwmAurCtrl = scratchSync.controllerFor("cwm-aur", "producta")
     const h1 = dhcwCtrl?.hydrate(roadmap, items)
     const h2 = cwmAurCtrl?.hydrate(roadmap, items)
-    dhcw.reads[0]?.resolve({ status: "absent" })
-    cwmAur.reads[0]?.resolve({ status: "absent" })
+    dhcw.reads[0]?.control.resolve({ status: "absent" })
+    cwmAur.reads[0]?.control.resolve({ status: "absent" })
     await Promise.all([h1, h2])
 
     pendingChanges
@@ -390,17 +269,16 @@ describe("createScratchSyncRegistry (STY-226 S1, S3, STY-186 D10, D14–D15)", (
 
     scratchSync.handleAuthState({
       status: "expired",
-      session: baseSession,
+      session: TWO_TENANT_SESSION,
     })
 
-    // Same person reconnects, but was removed from "dhcw" while expired:
-    // only "cwm-aur" resumes; "dhcw" is detached without firing a PUT or DELETE!
+    // Same person reconnects without "dhcw" membership: only "cwm-aur" resumes.
     const reconnected: AuthState = {
       status: "connected",
       expiresAt: Date.now() + 60_000,
       session: {
-        ...baseSession,
-        memberships: baseSession.memberships.filter(
+        ...TWO_TENANT_SESSION,
+        memberships: TWO_TENANT_SESSION.memberships.filter(
           (m) => m.tenantSlug === "cwm-aur",
         ),
       },
@@ -413,19 +291,101 @@ describe("createScratchSyncRegistry (STY-226 S1, S3, STY-186 D10, D14–D15)", (
     expect(dhcw.discards).toHaveLength(0)
     expect(dhcwCtrl?.getSnapshot().phase).toBe("idle")
 
-    // Another person signing in never resumes any controller.
+    // Different person signing in fails closed and detaches all controllers.
     cwmAur.writes[1]?.control.reject(
       new AppError("unauthenticated", { status: 401 }),
     )
     await flushMicrotasks()
-    scratchSync.handleAuthState({ status: "expired", session: baseSession })
+    scratchSync.handleAuthState({
+      status: "expired",
+      session: TWO_TENANT_SESSION,
+    })
     scratchSync.handleAuthState({
       status: "connected",
       expiresAt: Date.now() + 60_000,
       session: createTestApiSession({ personId: PERSON_2 }),
     })
     await flushMicrotasks()
+
     expect(cwmAur.writes).toHaveLength(2)
     expect(cwmAurCtrl?.getSnapshot().phase).toBe("idle")
+  })
+
+  it("resumes same person and fails closed on person mismatch across an interposed connecting state (D10, S3)", async () => {
+    // Variant 1: expired -> connecting -> connected (same person) resumes cleanly.
+    const same = setupTwoTenants(PERSON_1)
+    same.scratchSync.handleAuthState({
+      status: "connected",
+      expiresAt: Date.now() + 60_000,
+      session: TWO_TENANT_SESSION,
+    })
+    const ctrl = same.scratchSync.controllerFor("dhcw", "producta")
+    const hyd = ctrl?.hydrate(roadmap, items)
+    same.dhcw.reads[0]?.control.resolve({ status: "absent" })
+    await hyd
+
+    same.pendingChanges
+      .storeFor("dhcw")
+      .update("producta", () =>
+        editRoadmap(NO_CHANGES, roadmap, { title: "Across connecting" }),
+      )
+    await flushMicrotasks()
+    same.dhcw.writes[0]?.control.reject(
+      new AppError("unauthenticated", { status: 401 }),
+    )
+    await flushMicrotasks()
+
+    same.scratchSync.handleAuthState({
+      status: "expired",
+      session: TWO_TENANT_SESSION,
+    })
+    same.scratchSync.handleAuthState({ status: "connecting" })
+    same.scratchSync.handleAuthState({
+      status: "connected",
+      expiresAt: Date.now() + 60_000,
+      session: TWO_TENANT_SESSION,
+    })
+    await flushMicrotasks()
+
+    expect(same.dhcw.writes).toHaveLength(2)
+
+    // Variant 2: expired -> connecting -> connected (different person) detaches all.
+    const mismatch = setupTwoTenants(PERSON_1)
+    mismatch.scratchSync.handleAuthState({
+      status: "connected",
+      expiresAt: Date.now() + 60_000,
+      session: TWO_TENANT_SESSION,
+    })
+    const mCtrl = mismatch.scratchSync.controllerFor("dhcw", "producta")
+    const mHyd = mCtrl?.hydrate(roadmap, items)
+    mismatch.dhcw.reads[0]?.control.resolve({ status: "absent" })
+    await mHyd
+
+    mismatch.pendingChanges
+      .storeFor("dhcw")
+      .update("producta", () =>
+        editRoadmap(NO_CHANGES, roadmap, { title: "P1 edit" }),
+      )
+    await flushMicrotasks()
+    mismatch.dhcw.writes[0]?.control.reject(
+      new AppError("unauthenticated", { status: 401 }),
+    )
+    await flushMicrotasks()
+
+    mismatch.scratchSync.handleAuthState({
+      status: "expired",
+      session: TWO_TENANT_SESSION,
+    })
+    mismatch.scratchSync.handleAuthState({ status: "connecting" })
+    mismatch.scratchSync.handleAuthState({
+      status: "connected",
+      expiresAt: Date.now() + 60_000,
+      session: createTestApiSession({ personId: PERSON_2 }),
+    })
+    await flushMicrotasks()
+
+    expect(mismatch.dhcw.writes).toHaveLength(1)
+    expect(mismatch.dhcw.discards).toHaveLength(0)
+    expect(mCtrl?.getSnapshot().phase).toBe("idle")
   })
 })

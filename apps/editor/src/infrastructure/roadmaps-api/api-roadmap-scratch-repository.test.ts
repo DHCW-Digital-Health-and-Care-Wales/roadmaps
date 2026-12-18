@@ -686,7 +686,7 @@ describe("ApiRoadmapScratchRepository.saveScratch (STY-226 S1–S2, STY-186 D9, 
     ])
   })
 
-  it("posts POST .../save-and-publish with scratchVersion (D16) and treats an unpublished replay answer as unconfirmed", async () => {
+  it("posts POST .../save-and-publish with scratchVersion (D16) and treats an unpublished answer as unconfirmed", async () => {
     const bodies: SaveAndPublishRoadmapRequest[] = []
     let published = true
     server.use(
@@ -718,15 +718,8 @@ describe("ApiRoadmapScratchRepository.saveScratch (STY-226 S1–S2, STY-186 D9, 
     ).resolves.toEqual({ status: "unconfirmed" })
   })
 
-  it("replays once under the same Idempotency-Key on lost answer and returns unconfirmed if lost again", async () => {
-    const keys: (string | null)[] = []
-    server.use(
-      http.post(`${ROADMAP_PATH}/save`, ({ request }) => {
-        keys.push(request.headers.get("Idempotency-Key"))
-        if (keys.length === 1) return HttpResponse.error()
-        return HttpResponse.json(createTestRoadmapResponse())
-      }),
-    )
+  it("returns unconfirmed when every save answer is lost on the network", async () => {
+    server.use(http.post(`${ROADMAP_PATH}/save`, () => HttpResponse.error()))
 
     const { scratch } = makeRepositories()
     await expect(
@@ -735,18 +728,34 @@ describe("ApiRoadmapScratchRepository.saveScratch (STY-226 S1–S2, STY-186 D9, 
         scratchVersion: VERSION_1,
         changes: SAMPLE_CHANGES,
       }),
-    ).resolves.toEqual({ status: "saved", public: true })
-    expect(keys).toHaveLength(2)
-    expect(keys[0]).toBe(keys[1])
+    ).resolves.toEqual({ status: "unconfirmed" })
+  })
 
-    server.use(http.post(`${ROADMAP_PATH}/save`, () => HttpResponse.error()))
+  it("rethrows non-refusal errors without building refusal context", async () => {
+    server.use(
+      http.post(`${ROADMAP_PATH}/save`, () =>
+        errorEnvelope(500, "request.internal_error"),
+      ),
+    )
+    const { scratch } = makeRepositories()
+    const unsendableChanges: RoadmapChanges = {
+      ...SAMPLE_CHANGES,
+      items: [
+        {
+          item: { ...BOOKING, id: null },
+          position: 0,
+          fields: { title: { base: BOOKING.title.en, value: "Edited" } },
+        },
+      ],
+    }
+
     await expect(
       scratch.saveScratch(ROADMAP, {
         mode: "save",
         scratchVersion: VERSION_1,
-        changes: SAMPLE_CHANGES,
+        changes: unsendableChanges,
       }),
-    ).resolves.toEqual({ status: "unconfirmed" })
+    ).rejects.toMatchObject({ status: 500 })
   })
 
   it("returns version-conflict on 409 scratch.version_conflict without retrying", async () => {

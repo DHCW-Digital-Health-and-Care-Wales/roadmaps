@@ -8,6 +8,7 @@ import { type AppErrorKind, toAppError } from "@/lib/errors"
 import { cachedRoadmapItems, cachedRoadmaps } from "../hooks/roadmap-queries"
 import {
   type CurrentText,
+  patchQueryData,
   readBefore,
   showCurrentText,
 } from "../hooks/use-publish-roadmap-changes"
@@ -155,9 +156,20 @@ export function useControllerSave(
       outcome = await runSave({
         today,
         note,
-        afterSaved: async ({ public: isPublic }) => {
+        afterSaved: async ({ public: isPublic, roadmap: savedRoadmap }) => {
           if (scope.letGo()) return { settleNow: false }
           saved.isPublic = isPublic
+          // Patch the starting tenant's cached roadmap list from the authoritative save
+          // response before read-back so header cues (3A1/3A2) update immediately even
+          // when the follow-up list refetch is slow or fails into WriteHold (STY-228 S2).
+          patchQueryData<readonly Roadmap[]>(
+            queryClient,
+            scope.keys.list(),
+            (roadmaps) =>
+              roadmaps.map((each) =>
+                each.id === roadmap.id ? savedRoadmap : each,
+              ),
+          )
           beforeReadBack?.(scope)
           const { readBack, letGo } = await readBackFor(null, null)
           if (letGo) return { settleNow: false }

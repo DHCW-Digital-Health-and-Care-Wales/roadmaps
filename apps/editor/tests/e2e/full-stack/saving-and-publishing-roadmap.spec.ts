@@ -29,6 +29,14 @@ function notPublished(page: Page) {
   return main(page).getByText("Not published", { exact: true })
 }
 
+function draftAhead(page: Page) {
+  return main(page).getByText("Unpublished draft changes", { exact: true })
+}
+
+function draftAheadNote(today: string) {
+  return `You're viewing the shared draft. The public site shows the version published on ${today}.`
+}
+
 test("saves to shared draft with optional note (never in PUT scratch), offers Save to shared draft first… on standalone Publish roadmap with focus return, publishes via Publish now… and handles 409 publication conflict (STY-187 S1, S6, D8–D10)", async ({
   page,
   otherPage,
@@ -82,7 +90,6 @@ test("saves to shared draft with optional note (never in PUT scratch), offers Sa
 
   const today = await shownToday(page)
   const upToDateText = `Published · ${today} · No unpublished draft changes.`
-  const draftAheadNote = `You're viewing the shared draft. The public site shows the version published on ${today}.`
   await expect(main(page).getByText(upToDateText)).toBeVisible()
 
   await reloadRoadmap(page, title)
@@ -99,10 +106,8 @@ test("saves to shared draft with optional note (never in PUT scratch), offers Sa
   await openRoadmapAs(otherPage, IWAN, added)
   await editStatus(page, "Live")
   const carysPostSave = await saveDraft(page, { note: "Carys draft update" })
-  await expect(
-    main(page).getByText("Unpublished draft changes", { exact: true }),
-  ).toBeVisible()
-  await expect(main(page).getByText(draftAheadNote)).toBeVisible()
+  await expect(draftAhead(page)).toBeVisible()
+  await expect(main(page).getByText(draftAheadNote(today))).toBeVisible()
 
   // Co-lead Iwan makes a non-overlapping edit (merges cleanly into the shared draft, S2)
   // and publishes SNAP_3 first.
@@ -110,14 +115,10 @@ test("saves to shared draft with optional note (never in PUT scratch), offers Sa
   const iwanPostSave = await saveDraft(otherPage, {
     note: "Iwan draft and publish",
   })
-  await expect(
-    main(otherPage).getByText("Unpublished draft changes", { exact: true }),
-  ).toBeVisible()
+  await expect(draftAhead(otherPage)).toBeVisible()
   await publishNow(otherPage, iwanPostSave, title)
   await expect(main(otherPage).getByText(upToDateText)).toBeVisible()
-  await expect(
-    main(otherPage).getByText("Unpublished draft changes", { exact: true }),
-  ).toHaveCount(0)
+  await expect(draftAhead(otherPage)).toHaveCount(0)
 
   // Carys clicks Publish now… -> 409 roadmap.publication_conflict -> refreshes page + info notice.
   await publishNow(
@@ -335,20 +336,10 @@ test("passes axe light/dark, 375px Welsh foot-bar and 3A header reflow, and read
   ).toBeInViewport({ ratio: 1 })
   expect(await scrollsSideways(page)).toBe(false)
 
-  // An unassigned Product Lead reads the same draft-ahead roadmap (3A3) from the real API
-  // with zero edit or publish controls.
-  const readOnlyChanges =
-    /^(Add|Edit|Move|Remove|Undo|Publish|Unpublish|Make|Manage)\b/
+  // An unassigned Product Lead reads the same draft-ahead roadmap (3A3) from the real API.
+  // Role-based control hiding is held by roadmap-detail-page-read-only.test.tsx and
+  // roadmap-rights.spec.ts.
   await openRoadmapAs(otherPage, DAFYDD, added)
-  await expect(
-    main(otherPage).getByText("Unpublished draft changes", { exact: true }),
-  ).toBeVisible()
-  await expect(
-    main(otherPage).getByText(
-      `You're viewing the shared draft. The public site shows the version published on ${today}.`,
-    ),
-  ).toBeVisible()
-  await expect(
-    main(otherPage).getByRole("button", { name: readOnlyChanges }),
-  ).toHaveCount(0)
+  await expect(draftAhead(otherPage)).toBeVisible()
+  await expect(main(otherPage).getByText(draftAheadNote(today))).toBeVisible()
 })

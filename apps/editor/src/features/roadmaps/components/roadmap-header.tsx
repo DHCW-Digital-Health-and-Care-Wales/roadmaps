@@ -186,8 +186,8 @@ export function RoadmapHeader({
 }: RoadmapHeaderProps) {
   const phone = !useMediaQuery(WIDER_THAN_A_PHONE)
   const tablet = useMediaQuery(TABLET_WIDTH)
-  const status = publicationState(roadmap)
-  const notPublished = status?.kind === "not-published"
+  const publication = publicationState(roadmap)
+  const notPublished = publication?.kind === "not-published"
   const { canEdit, canPublish } = roadmap
   const handOffFocus = useFocusHandOff()
   return (
@@ -282,7 +282,7 @@ export function RoadmapHeader({
             {details}
             {access}
             <PublicationStatus
-              state={status}
+              status={publication}
               action={
                 notPublished && canPublish ? (
                   <PublishRoadmapButton state={publishedState} />

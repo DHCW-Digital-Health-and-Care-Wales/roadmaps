@@ -8,7 +8,7 @@ import type {
   PublishedStateChange,
   PublishedStateOutcome,
 } from "@/domain/roadmap/published-state"
-import type { Roadmap } from "@/domain/roadmap/roadmap"
+import { type Roadmap, withPublished } from "@/domain/roadmap/roadmap"
 
 import { repositoryInScope } from "../repository-in-scope"
 import { useRoadmapRepository } from "../roadmap-repository-context"
@@ -47,36 +47,17 @@ function useSetPublishedKey(roadmapId: string) {
 }
 
 /**
- * Updates a cached roadmap once a publish or unpublish settles as `"set"`. Unpublishing
- * in API mode also clears `draftStatus.publication` and `hasUnpublishedChanges` so the
- * header shows `3A4` immediately before read-back settles or under `WriteHold` (STY-228).
- */
-function asSet(roadmap: Roadmap, published: boolean): Roadmap {
-  if (roadmap.draftStatus === undefined || published) {
-    return { ...roadmap, published }
-  }
-  return {
-    ...roadmap,
-    published,
-    draftStatus: {
-      ...roadmap.draftStatus,
-      publication: null,
-      hasUnpublishedChanges: false,
-    },
-  }
-}
-
-/**
  * Publishes or unpublishes a roadmap, with any pending edits sent (STY-035). The write
  * is never retried. What it came to is put in the cached list at once, keeping the
- * list's age: the roadmap as asked once set (clearing API `draftStatus.publication` and
- * `hasUnpublishedChanges` on unpublish, STY-228), or as it now is once changed, so the
- * page shows it even if reading the list again fails; a refusal of pending edits shows
- * the text it found by `currentText`, as a publish of them does. The roadmap and its
- * items are read again once it settles, whatever its result, and `setPublished` resolves
- * with whether that call's reads all succeeded. What its answer patches and reads is the
- * `scope` it was made in (STY-142 S2). `writing` says whether one is under way for the
- * roadmap in the tab's scope, on any page that started it.
+ * list's age: the roadmap as asked once set (via `withPublished`, clearing API
+ * `draftStatus.publication` and `hasUnpublishedChanges` on unpublish, STY-228), or as
+ * it now is once changed, so the page shows it even if reading the list again fails; a
+ * refusal of pending edits shows the text it found by `currentText`, as a publish of
+ * them does. The roadmap and its items are read again once it settles, whatever its
+ * result, and `setPublished` resolves with whether that call's reads all succeeded.
+ * What its answer patches and reads is the `scope` it was made in (STY-142 S2).
+ * `writing` says whether one is under way for the roadmap in the tab's scope, on any
+ * page that started it.
  */
 export function useSetRoadmapPublished(
   loaded: Roadmap,
@@ -112,7 +93,7 @@ export function useSetRoadmapPublished(
       }
       switch (outcome.status) {
         case "set":
-          replaceRoadmap((roadmap) => asSet(roadmap, change.published))
+          replaceRoadmap((roadmap) => withPublished(roadmap, change.published))
           break
         case "changed":
           replaceRoadmap(() => outcome.roadmap)

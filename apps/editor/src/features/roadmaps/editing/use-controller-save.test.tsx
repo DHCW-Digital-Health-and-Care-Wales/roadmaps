@@ -176,6 +176,11 @@ describe("useControllerSave — saveDraft, replay provenance and post-Refresh le
       replayed: true,
       deferred: true,
     })
+    // Even while read-back failed into WriteHold, the cached roadmap list already holds
+    // the authoritative saved roadmap so header status cues update immediately (STY-228 S2).
+    expect(queryClient.getQueryData(roadmapKeysFor("dhcw").list())).toEqual([
+      savedRoadmap,
+    ])
     expect(heldState.writeHold.getSnapshot()?.request).toMatchObject({
       write: "draft",
       landed: true,

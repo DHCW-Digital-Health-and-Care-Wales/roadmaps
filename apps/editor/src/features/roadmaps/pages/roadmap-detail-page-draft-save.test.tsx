@@ -1141,4 +1141,77 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
     })
     expect(main().queryByText(/No unpublished draft changes/)).toBeNull()
   })
+
+  it("updates the 3A header status cue immediately from the save response while list read-back is still pending (STY-228 S2)", async () => {
+    const user = userEvent.setup()
+    const { scratchDouble, repository } = await openDraftRoadmap()
+
+    expect(screen.getByRole("main")).toHaveTextContent(
+      "Published · 10 December 2026 · No unpublished draft changes.",
+    )
+
+    await editItemTitleAndSync(user, scratchDouble, "Slow read-back title")
+    await user.click(
+      main().getByRole("button", { name: "Save to shared draft" }),
+    )
+    const saveDialog = await screen.findByRole("dialog", {
+      name: "Save to shared draft?",
+    })
+    await user.click(
+      within(saveDialog).getByRole("button", { name: "Save to shared draft" }),
+    )
+    await waitFor(() => {
+      expect(scratchDouble.draftSaves).toHaveLength(1)
+    })
+
+    // Hold the post-save listRoadmaps refetch pending so only the save response's cache
+    // patch can update the header.
+    let finishListRead: (() => void) | undefined
+    const listSpy = vi.spyOn(repository, "listRoadmaps").mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishListRead = () => {
+            resolve([draftAheadV2])
+          }
+        }),
+    )
+
+    const draftAheadV2: Roadmap = {
+      ...PUBLISHED_ROADMAP,
+      draftStatus: {
+        latestSnapshotId: SNAP_SAVED,
+        publication: {
+          snapshotId: SNAP_PUBLISHED,
+          publishedAt: "2026-12-10T12:00:00Z",
+        },
+        hasUnpublishedChanges: true,
+      },
+    }
+    act(() => {
+      scratchDouble.draftSaves[0]?.control.resolve(saved(draftAheadV2))
+    })
+
+    // Query <main> directly because the modal SaveDraftDialog keeps it aria-hidden while
+    // read-back is still in flight; the visible header behind the backdrop must already
+    // reflect the saved draft status before listRoadmaps resolves.
+    const pageMain = document.querySelector("main")
+    if (!pageMain) throw new Error("Expected <main> element")
+    await waitFor(() => {
+      expect(
+        within(pageMain).getByText("Unpublished draft changes"),
+      ).toBeInTheDocument()
+    })
+    expect(
+      within(pageMain).getByText(
+        "You're viewing the shared draft. The public site shows the version published on 10 December 2026.",
+      ),
+    ).toBeInTheDocument()
+    expect(listSpy).toHaveBeenCalled()
+
+    act(() => {
+      finishListRead?.()
+    })
+    await findSavedNotice()
+    listSpy.mockRestore()
+  })
 })

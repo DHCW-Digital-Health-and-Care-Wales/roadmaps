@@ -130,11 +130,13 @@ What agents delivering or reviewing this epic's stories need, beside
   (`headerTrigger` / `askPinned`), never `usePublishedState`. See archived `STY-187`
   _Contract for dependents_.
 - **Unified `3A` header status slot and `draftStatus` cache invariant (`STY-228`)**:
-  `publicationState(roadmap)` (`domain/roadmap/roadmap.ts`) classifies the header and
-  publish controls in one place (`undefined` for published Sheets roadmaps), and Pass 2
-  header controls (`STY-229`/`STY-188`/`STY-218`) plug into `PublicationStatus`'s
-  `action` slot. Unpublishing clears `draftStatus.publication` and
-  `hasUnpublishedChanges` in `useSetRoadmapPublished`; any future API-mode publish cache
-  patch (such as `STY-217`'s `save-and-publish` `beforeReadBack` in `usePublishedState`)
-  must patch the API's fresh roadmap including `draftStatus`, never `published: true`
-  alone. See archived `STY-228` _Contract for dependents_.
+  `publicationState(roadmap)` (`domain/roadmap/roadmap.ts`) classifies the roadmap for
+  `RoadmapHeader` and `roadmap-publishing.tsx` (`alreadyMatchesPublished`), trusting
+  `roadmap.published` for `"not-published"` so the header and publish triggers stay in
+  step; Pass 2 header controls (`STY-229`/`STY-188`/`STY-218`) plug into
+  `PublicationStatus`'s `action` slot (shared strip layout in `StatusStrip`).
+  `useControllerSave` patches the cached roadmap list with the authoritative
+  `savedRoadmap` before read-back on both `save-draft` and `save-and-publish`, and
+  `useSetRoadmapPublished` uses `withPublished` (`domain/roadmap/roadmap.ts`) so
+  unpublishing clears `draftStatus.publication` and `hasUnpublishedChanges` immediately.
+  See archived `STY-228` _Contract for dependents_.

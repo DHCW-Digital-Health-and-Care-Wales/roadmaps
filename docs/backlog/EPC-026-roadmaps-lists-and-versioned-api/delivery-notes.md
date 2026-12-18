@@ -159,9 +159,9 @@ What agents delivering or reviewing this epic's stories need, beside
   `repositories/snapshot_lists.py:SnapshotListsRepository` (separate from
   `PublicReadRepository`, reading active and retired tenant lists by ID in `COLLATE "C"`
   public-read order) across `PublicReadService`, `GET …/snapshots/{snapshotId}` and
-  publish-time validation (`STY-185` D5). Authenticated callers validate stored snapshots
-  through `services/roadmap_snapshots.py:resolve_stored_snapshot(session, *, tenant_id, roadmap_id, stored)`
-  (taking `ReadStoredSnapshot` from `RoadmapSnapshotsRepository.get_snapshot`), which logs
+  publish-time validation (`STY-185` D5). Authenticated callers load and validate a stored
+  snapshot through `services/roadmap_snapshots.py:load_resolved_snapshot(session, *, tenant_id, roadmap_id, snapshot_id)`,
+  which raises `404 request.not_found` when absent/foreign/`'lists'`, or logs
   `roadmap_snapshot.unreadable` (`tenant_id`, `roadmap_id`, `snapshot_id`, `reason`, `code`
   — parsed UUIDs only, never payload text) and raises `409 roadmap.snapshot_unreadable`.
 - **A read that pairs a roadmap's revision with its rows takes one snapshot** (`STY-137`

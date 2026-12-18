@@ -322,13 +322,14 @@ def pin_snapshot(  # noqa: PLR0913 - session, scope, snapshot, change set, preco
 
     Runs `load -> validate -> convergent no-op -> precondition (when supplied) -> end active ->
     insert active`. Returns `False`, writing nothing, when the active publication already
-    pins `snapshot_id`.
+    pins `snapshot_id`. When `publications` is passed, it must be scoped to the same
+    `session`, `tenant_id` and `roadmap_id`.
     """
     load_resolved_snapshot(
         session, tenant_id=tenant_id, roadmap_id=roadmap_id, snapshot_id=snapshot_id
     )
-    repo = publications or PublicationsRepository(session, tenant_id, roadmap_id)
-    active = repo.active()
+    publications = publications or PublicationsRepository(session, tenant_id, roadmap_id)
+    active = publications.active()
     if active is not None and active.snapshot_id == snapshot_id:
         return False
     if precondition is not None:
@@ -336,8 +337,8 @@ def pin_snapshot(  # noqa: PLR0913 - session, scope, snapshot, change set, preco
         if active_snapshot_id != precondition.snapshot_id:
             raise ApiError(ErrorCode.ROADMAP_PUBLICATION_CONFLICT)
     if active is not None:
-        repo.end(active.id, change_set_id=change_set_id)
-    repo.publish(snapshot_id, change_set_id=change_set_id)
+        publications.end(active.id, change_set_id=change_set_id)
+    publications.publish(snapshot_id, change_set_id=change_set_id)
     return True
 
 
@@ -458,11 +459,12 @@ class RoadmapsService:
         """Pins a chosen valid v2 snapshot of the roadmap, or replays the request that did.
 
         Under the roadmap lock (`open_editable_change`), checks edit rights before answering
-        any replay (STY-175), loads and validates `snapshot_id` via `resolve_stored_snapshot`,
-        converges `200 OK` without a change set when the active publication already pins
-        `snapshot_id` (dropping `note`), enforces `expected_published_snapshot_id` with
-        `409 roadmap.publication_conflict` otherwise, ends any older publication and pins
-        `snapshot_id` in one `'publish'` change set (STY-185 S1, S2, D3-D5, D8).
+        any replay (STY-175), loads and validates `snapshot_id` via `pin_snapshot` /
+        `load_resolved_snapshot`, converges `200 OK` without a change set when the active
+        publication already pins `snapshot_id` (dropping `note`), enforces
+        `expected_published_snapshot_id` with `409 roadmap.publication_conflict` otherwise,
+        ends any older publication and pins `snapshot_id` in one `'publish'` change set
+        (STY-185 S1, S2, D3-D5, D8).
         """
         hashed = request_hash(
             {

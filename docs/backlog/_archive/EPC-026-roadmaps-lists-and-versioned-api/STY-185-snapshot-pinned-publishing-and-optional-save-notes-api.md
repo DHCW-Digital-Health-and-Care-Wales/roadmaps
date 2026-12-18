@@ -222,7 +222,7 @@ snapshot_id)` and `uq_publications_tenant_id_roadmap_id_active` on `ended_at IS 
     `services/roadmap_snapshots.py:load_resolved_snapshot` (explicit `(tenant_id,
 scope="roadmap", scope_id=roadmap_id, id=snapshot_id)` load raising
     `404 request.not_found` for unknown, foreign-roadmap, foreign-tenant or `'lists'`
-    snapshots, then `resolve_stored_snapshot` raising `409 roadmap.snapshot_unreadable`,
+    snapshots, then resolving current lists and raising `409 roadmap.snapshot_unreadable`,
     logging `roadmap_snapshot.unreadable` cleanly without payload or `note`; valid earlier
     v2 snapshots naming still-stored retired list entries are accepted) → convergent no-op
     (`active.snapshot_id == snapshot_id` rolls back with no change set, drops `note`,

@@ -420,7 +420,7 @@ def _publish(
 
     Under the call's request hash, in `batch_ref`'s batch if given, carrying `note` (the
     caller passes `None` when a `'save'` in the batch owns it; STY-224, STY-185 D6). Runs
-    `load -> validate (resolve_stored_snapshot) -> convergent no-op` via `pin_snapshot`
+    `load -> validate (load_resolved_snapshot) -> convergent no-op` via `pin_snapshot`
     (STY-185 D5); an unreadable or pre-v2 snapshot raises `409 roadmap.snapshot_unreadable`,
     rolling back the transaction and keeping the caller's scratch. Returns `False`, keeping
     the change set open to be rolled back, when the roadmap is published at its latest

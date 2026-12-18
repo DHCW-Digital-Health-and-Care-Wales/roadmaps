@@ -218,11 +218,19 @@ function RoadmapView({
   const shown = applyRoadmapChanges(roadmap, changes, lists.lists)
   const scratchSync = useRoadmapScratchSync({
     roadmap,
+    listFetching,
+    listError: listProblem !== null,
     items: items.data,
+    itemsFetching: items.isFetching,
+    itemsError: items.isError,
     refetchList,
     refetchItems: items.refetch,
   })
-  const publishedState = usePublishedState(roadmap, items.data)
+  const publishedState = usePublishedState(
+    roadmap,
+    items.data,
+    scratchSync.editingHold.held,
+  )
   const pageItems = usePageItems(roadmap.id, items.data)
   const groups = groupPageItems(pageItems)
   const navigation = usePlacementNavigation(groups, changes?.orders)

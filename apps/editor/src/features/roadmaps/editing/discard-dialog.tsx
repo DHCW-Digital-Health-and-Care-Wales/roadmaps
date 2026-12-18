@@ -77,9 +77,7 @@ export function DiscardDialog({
             disabled={busy}
             focusableWhenDisabled
             aria-busy={busy}
-            onClick={() => {
-              if (!busy) onDiscard()
-            }}
+            onClick={onDiscard}
           >
             {t(copy.confirm)}
           </Button>

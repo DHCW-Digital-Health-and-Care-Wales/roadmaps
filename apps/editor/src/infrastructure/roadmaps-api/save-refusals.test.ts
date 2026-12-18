@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest"
 
 import {
   type ItemChanges,
-  type ItemRemoval,
   markedUpdated,
   type NewItem,
   type PlacementOrder,
@@ -15,72 +14,41 @@ import type { ScratchTag } from "@/domain/roadmap/roadmap-scratch-repository"
 import { ApiError } from "./api-error"
 import { saveRefusalWrite } from "./roadmap-scratch"
 import { refusedSave } from "./save-refusals"
-import { createTestRoadmapItemResponse } from "./testing/roadmap-item-response"
 import { createTestRoadmapResponse } from "./testing/roadmap-response"
-import { toRoadmapItem } from "./to-roadmap-item"
+import {
+  BOOKING_EDIT as BASE_BOOKING_EDIT,
+  BOOKING_RESPONSE,
+  CARERS,
+  CO_LEAD_TAG as WHEELCHAIR_USERS,
+  FAMILY_NEW as OTHER_FAMILY,
+  FAMILY_OLD as NEW_FAMILY,
+  NEW_ITEM_ID as NEW_ITEM,
+  ORG_1,
+  ORG_2,
+  ORG_3,
+  PAPER_FORMS,
+  PATIENTS,
+  PROXY,
+  PROXY_RESPONSE,
+  scratchTestId as id,
+  VIDEO_CALLS as BASE_VIDEO_CALLS,
+  WEARABLES,
+  WEARABLES_REMOVAL,
+  WEARABLES_RESPONSE,
+} from "./testing/scratch-fixtures"
 
 const response = createTestRoadmapResponse()
 const FAMILY_ID = response.family?.id ?? ""
-const NEW_FAMILY = "0190f1c2-0000-7000-8000-0000000000f1"
-const OTHER_FAMILY = "0190f1c2-0000-7000-8000-0000000000f2"
-
-const id = (suffix: string) => `0190f1c2-0000-7000-8000-0000000000${suffix}`
-const PATIENTS = id("01")
-const PAPER_FORMS = id("02")
-const CARERS = id("03")
-const WHEELCHAIR_USERS = id("04")
-const ORG_1 = id("11")
-const ORG_2 = id("12")
-const ORG_3 = id("13")
-const NEW_ITEM = id("99")
-
-const BOOKING_RESPONSE = createTestRoadmapItemResponse({
-  id: id("a1"),
-  placement: "now",
-  title: { en: "Book GP appointments", cy: "Trefnu apwyntiadau" },
-  description: { en: "See and book", cy: "Gweld a threfnu" },
-  tags: [
-    { id: PATIENTS, name: { en: "Patients", cy: "Cleifion" } },
-    { id: PAPER_FORMS, name: { en: "Paper forms", cy: "Ffurflenni papur" } },
-  ],
-  organisationIds: [ORG_1],
-  details: { en: "Choose a time\n- Morning", cy: null },
-})
-const PROXY_RESPONSE = createTestRoadmapItemResponse({
-  id: id("a2"),
-  placement: "next",
-  position: 0,
-  title: { en: "Proxy access", cy: null },
-  tags: [{ id: CARERS, name: { en: "Carers", cy: "Gofalwyr" } }],
-})
-const WEARABLES_RESPONSE = createTestRoadmapItemResponse({
-  id: id("a3"),
-  placement: "later",
-  position: 0,
-  title: { en: "Wearables", cy: null },
-  phase: { en: "Alpha", cy: null },
-  details: { en: "Steps\n- Heart rate", cy: "Camau" },
-})
-const BOOKING = toRoadmapItem(BOOKING_RESPONSE)
-const PROXY = toRoadmapItem(PROXY_RESPONSE)
-const WEARABLES = toRoadmapItem(WEARABLES_RESPONSE)
 
 const BOOKING_EDIT: ItemChanges = {
-  item: BOOKING,
-  position: 0,
+  ...BASE_BOOKING_EDIT,
   fields: {
-    title: { base: "Book GP appointments", value: " Book appointments " },
-    description: { base: "See and book", value: "" },
-    placement: { base: "now", value: "next" },
+    ...BASE_BOOKING_EDIT.fields,
     tags: {
       base: "Patients, Paper forms",
       value: "Paper forms, Carers, Wheelchair users",
     },
     organisationIds: { base: ORG_1, value: [ORG_2, ORG_1].join(",") },
-    details: {
-      base: "Choose a time\n- Morning",
-      value: "Choose a time\n- Morning\n-- Early",
-    },
   },
 }
 const PROXY_EDIT: ItemChanges = {
@@ -93,9 +61,8 @@ const WEARABLES_EDIT: ItemChanges = {
   position: 2,
   fields: { title: { base: "Wearables", value: "Wearable devices" } },
 }
-const WEARABLES_REMOVAL: ItemRemoval = { item: WEARABLES, position: 2 }
 const VIDEO_CALLS: NewItem = {
-  id: NEW_ITEM,
+  ...BASE_VIDEO_CALLS,
   values: {
     title: "Video calls",
     description: "",

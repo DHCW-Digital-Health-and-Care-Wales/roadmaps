@@ -506,4 +506,54 @@ describe("usePublishedState via ScratchSyncController in API mode (STY-186 D16, 
     expect(scratchDouble.saves).toHaveLength(0)
     expect(scratchDouble.writes).toHaveLength(0)
   })
+
+  it("follows an already-saved uncertain Save on an unpublished roadmap with standalone Publish instead of falsely reporting published (STY-186 D16)", async () => {
+    const { result, controller, scratchDouble, repoSetPublishedSpy } =
+      await renderControllerPublishedState(CHANGES)
+
+    // Simulate an earlier `save` (not `save-and-publish`) that committed on the server
+    // but returned 502, leaving `uncertainSave` with `mode: "save"`.
+    const failedSave = controller.save()
+    await waitFor(() => {
+      expect(scratchDouble.saves).toHaveLength(1)
+    })
+    act(() => {
+      scratchDouble.saves[0]?.control.reject(
+        new AppError("unknown", { status: 502 }),
+      )
+    })
+    await expect(failedSave).rejects.toMatchObject({ status: 502 })
+
+    // Now the lead asks to Publish roadmap: GET .../scratch returns absent (the earlier
+    // Save already consumed the scratch, leaving the roadmap still unpublished).
+    act(() => {
+      result.current.ask()
+    })
+    act(() => {
+      result.current.confirm()
+    })
+    await waitFor(() => {
+      expect(scratchDouble.reads).toHaveLength(2)
+    })
+    act(() => {
+      scratchDouble.reads[1]?.control.resolve({ status: "absent" })
+    })
+
+    // Must NOT drop the publish: follows up with standalone setRoadmapPublished({ published: true }).
+    await waitFor(() => {
+      expect(repoSetPublishedSpy).toHaveBeenCalledOnce()
+    })
+    expect(repoSetPublishedSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ id: roadmap.id }),
+      { published: true, changes: undefined },
+    )
+    await waitFor(() => {
+      expect(result.current.pending).toBe(false)
+    })
+    expect(result.current.notice).toEqual({
+      kind: "set",
+      published: true,
+      withChanges: false,
+    })
+  })
 })

@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test"
 
-import { backToTop } from "../../fixtures/form-dialogs"
+import { backToTop, openEditRoadmapDialog } from "../../fixtures/form-dialogs"
 import { roadmapFacts } from "../../fixtures/product-details"
 import { expect } from "./test"
 
@@ -106,6 +106,24 @@ export async function saveAndPublish(
   if (markUpdated) await markUpdatedToday(dialog)
   await dialog.getByRole("button", { name: "Save and publish" }).click()
   await expect(dialog).toBeHidden()
+}
+
+/** Types `tag` into the item dialog's open Tags field, and adds it. */
+export async function typeTag(dialog: Locator, tag: string): Promise<void> {
+  const field = dialog
+    .getByRole("group", { name: "Tags" })
+    .getByRole("textbox", { name: "Add a tag" })
+  await field.fill(tag)
+  await field.press("Enter")
+  await expect(field).toHaveValue("")
+}
+
+/** Sets the roadmap's Status in "Edit product details". */
+export async function editStatus(page: Page, status: string): Promise<void> {
+  const about = await openEditRoadmapDialog(page)
+  await about.getByRole("textbox", { name: "Status" }).fill(status)
+  await about.getByRole("button", { name: "Done" }).click()
+  await expect(about).toBeHidden()
 }
 
 /** Today's date as a roadmap's "Updated" fact shows it, in the page's own time zone. */

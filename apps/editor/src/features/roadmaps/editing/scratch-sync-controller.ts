@@ -51,6 +51,7 @@ import {
   collectActiveUnresolvedTags,
   type ConflictServerState,
   type DiscardActionOutcome,
+  EDITING_HELD_PHASES,
   failAction,
   type FailedOperation,
   finishOutcome,
@@ -133,6 +134,12 @@ export interface ScratchSyncController {
   readonly publishWithChanges: (
     options?: SaveActionOptions,
   ) => Promise<SaveActionOutcome>
+  /**
+   * Settles a Save whose `afterSaved` hook returned `{ settleNow: false }` (deferred on
+   * `WriteHold`) once the read-back succeeds, applying any undos recorded during Save and
+   * resuming auto-sync for edits made while Save was in flight.
+   */
+  readonly settleDeferredSave: (items?: readonly RoadmapItem[]) => void
   readonly resumeForPerson: (personId: string | null) => void
   readonly detach: () => void
 }
@@ -158,14 +165,8 @@ interface TrackedSave {
 
 interface UncertainSaveState extends TrackedSave {
   readonly version: string
+  readonly mode: SaveScratchMode
 }
-
-const EDITING_HELD_PHASES: ReadonlySet<ScratchSyncPhase> = new Set([
-  "loading",
-  "load-failed",
-  "stale-conflict",
-  "unreadable",
-])
 
 const IN_FLIGHT_PHASES: ReadonlySet<ScratchSyncPhase> = new Set([
   "loading",
@@ -237,6 +238,7 @@ export function createScratchSyncController({
   let staleCacheAfterUnconfirmedSave = false
   let uncertainSave: UncertainSaveState | null = null
   let inFlightSave: TrackedSave | null = null
+  let deferredSave: TrackedSave | null = null
   let failedOperation: FailedOperation = null
   let error: AppErrorKind | null = null
   let conflictServerState: ConflictServerState | null = null
@@ -330,6 +332,7 @@ export function createScratchSyncController({
     needsReconcileWriteBack = false
     needsTagRewrite = false
     autoSyncPausedUntilEdit = false
+    deferredSave = null
     uncertainSave = null
     failedOperation = null
     pendingTagsByKey.clear()
@@ -1286,14 +1289,15 @@ export function createScratchSyncController({
       return
     }
 
-    let consumedEarlierSave = false
+    let consumedEarlierSave: SaveScratchMode | null = null
     if (uncertainSave !== null) {
+      const earlierMode = uncertainSave.mode
       const result = await reconcileUncertainSave(runGen, stamp)
       if (result === "stopped") {
         applyBlocked(req, currentBlockedSave("run"), { status: "blocked" })
         return
       }
-      consumedEarlierSave = result === "consumed"
+      if (result === "consumed") consumedEarlierSave = earlierMode
     }
 
     const roadmap = latestRoadmap
@@ -1307,9 +1311,12 @@ export function createScratchSyncController({
     const sent = storeChanges()
     const toSave = markedUpdated(sent, req.options.today)
     if (countChanges(toSave) === 0) {
-      finishOutcome(req, {
-        status: consumedEarlierSave ? "already-saved" : "blocked",
-      })
+      finishOutcome(
+        req,
+        consumedEarlierSave !== null
+          ? { status: "already-saved", mode: consumedEarlierSave }
+          : { status: "blocked" },
+      )
       return
     }
 
@@ -1451,6 +1458,7 @@ export function createScratchSyncController({
               })
             }
           } else {
+            deferredSave = { sent, undos: saveState.undos }
             autoSyncPausedUntilEdit = true
           }
           phase = "synced"
@@ -1462,6 +1470,7 @@ export function createScratchSyncController({
           inFlightSave = null
           uncertainSave = {
             version: savedVersion,
+            mode: req.mode,
             sent,
             undos: saveState.undos,
           }
@@ -1499,7 +1508,12 @@ export function createScratchSyncController({
       // Record uncertainSave before triageCaught so a 401 on a Save replay still checks
       // GET .../scratch once the same person reconnects.
       if (reachedSaveCall && version !== null) {
-        uncertainSave = { version, sent, undos: saveState.undos }
+        uncertainSave = {
+          version,
+          mode: req.mode,
+          sent,
+          undos: saveState.undos,
+        }
       }
       // Never auto-resume an interrupted Save or Publish across 401; only clean up any
       // unsynced scratch delta (such as a transient lastUpdated overwrite) on reconnect.
@@ -1814,6 +1828,25 @@ export function createScratchSyncController({
     options: SaveActionOptions = {},
   ): Promise<SaveActionOutcome> => enqueueSave("save-and-publish", options)
 
+  const settleDeferredSave = (items?: readonly RoadmapItem[]): void => {
+    if (!attached || deferredSave === null) return
+    const deferred = deferredSave
+    deferredSave = null
+    autoSyncPausedUntilEdit = false
+    if (countChanges(deferred.sent) > 0) {
+      applyInternal(() => {
+        store.update(
+          roadmapId,
+          (changes) =>
+            settleAfterSave(changes, deferred.sent, deferred.undos, items),
+          { source: "reconcile" },
+        )
+      })
+    }
+    publish()
+    if (canAutoSync() && hasAutoSyncWork()) schedulePump()
+  }
+
   const resumeForPerson = (personId: string | null): void => {
     if (phase !== "unauthenticated") return
     // Fail closed if another person (or no person) signed in (D10, ADR-018).
@@ -1872,6 +1905,7 @@ export function createScratchSyncController({
     discardUnreadable,
     save,
     publishWithChanges,
+    settleDeferredSave,
     resumeForPerson,
     detach,
   }

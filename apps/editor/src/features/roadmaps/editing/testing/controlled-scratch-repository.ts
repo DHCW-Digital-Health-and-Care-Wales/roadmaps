@@ -1,3 +1,4 @@
+import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import {
   NO_CHANGES,
   type RoadmapChanges,
@@ -21,6 +22,7 @@ import { type Deferred, deferred } from "@/test/deferred"
 export interface ControlledScratchDouble {
   readonly repository: RoadmapScratchRepository
   readonly reads: {
+    readonly items: readonly RoadmapItem[]
     readonly signal?: AbortSignal | undefined
     readonly control: Deferred<ReadScratchOutcome>
   }[]
@@ -71,9 +73,9 @@ export function createControlledScratchRepository(
 
   const repository: RoadmapScratchRepository = {
     itemsRevision: () => revision,
-    readScratch(_roadmap, _items, options) {
+    readScratch(_roadmap, items, options) {
       const control = deferred<ReadScratchOutcome>()
-      reads.push({ signal: options?.signal, control })
+      reads.push({ items, signal: options?.signal, control })
       return track(control)
     },
     writeScratch(_roadmap, input) {

@@ -8,10 +8,9 @@ import { createContext, use } from "react"
 export type EditingHoldReason =
   "loading" | "load-failed" | "stale-conflict" | "unreadable"
 
-export interface EditingHold {
-  readonly held: boolean
-  readonly reason: EditingHoldReason | null
-}
+export type EditingHold =
+  | { readonly held: true; readonly reason: EditingHoldReason }
+  | { readonly held: false; readonly reason: null }
 
 export const NO_EDITING_HOLD: EditingHold = { held: false, reason: null }
 
@@ -19,18 +18,4 @@ export const EditingHoldContext = createContext<EditingHold>(NO_EDITING_HOLD)
 
 export function useEditingHold(): EditingHold {
   return use(EditingHoldContext)
-}
-
-/** Translation key explaining an active `EditingHoldReason` inside an open dialog or form. */
-export function editingHoldMessageKey(reason: EditingHoldReason) {
-  switch (reason) {
-    case "loading":
-      return "roadmaps.privateEdits.holdReason.loading" as const
-    case "load-failed":
-      return "roadmaps.privateEdits.holdReason.loadFailed" as const
-    case "stale-conflict":
-      return "roadmaps.privateEdits.holdReason.staleConflict" as const
-    case "unreadable":
-      return "roadmaps.privateEdits.holdReason.unreadable" as const
-  }
 }

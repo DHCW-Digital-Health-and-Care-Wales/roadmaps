@@ -1,7 +1,5 @@
-import { TriangleAlertIcon } from "lucide-react"
 import { Trans, useTranslation } from "react-i18next"
 
-import { Alert, AlertContent, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -15,7 +13,8 @@ import {
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
 
 import { ContentText } from "../components/content-text"
-import { editingHoldMessageKey, useEditingHold } from "./editing-hold-context"
+import { EditingHoldAlert } from "./editing-hold-alert"
+import { useEditingHold } from "./editing-hold-context"
 import type { PublishAction } from "./pending-changes-store"
 
 export interface RemovalDialogProps {
@@ -56,7 +55,7 @@ export function RemovalDialog({
   onClosed,
 }: RemovalDialogProps) {
   const { t } = useTranslation()
-  const { held: editingHeld, reason: holdReason } = useEditingHold()
+  const { held: editingHeld } = useEditingHold()
   const description = [
     t(`roadmaps.edit.removal.when.${isNew ? "new" : action}`),
     ...(offersNotDoing ? [t(`roadmaps.edit.removal.notDoing.${action}`)] : []),
@@ -82,24 +81,13 @@ export function RemovalDialog({
           </DialogTitle>
           <DialogDescription>{description.join(" ")}</DialogDescription>
         </DialogHeader>
-        {editingHeld && holdReason && (
-          <Alert variant="warning">
-            <TriangleAlertIcon aria-hidden="true" />
-            <AlertContent>
-              <AlertDescription>
-                {t(editingHoldMessageKey(holdReason))}
-              </AlertDescription>
-            </AlertContent>
-          </Alert>
-        )}
+        <EditingHoldAlert />
         <DialogFooter>
           {offersNotDoing && (
             <Button
               disabled={editingHeld}
               focusableWhenDisabled
-              onClick={() => {
-                if (!editingHeld) onMoveToNotDoing()
-              }}
+              onClick={onMoveToNotDoing}
             >
               {t("roadmaps.edit.removal.moveToNotDoing")}
             </Button>
@@ -108,9 +96,7 @@ export function RemovalDialog({
             variant="destructive"
             disabled={editingHeld}
             focusableWhenDisabled
-            onClick={() => {
-              if (!editingHeld) onRemove()
-            }}
+            onClick={onRemove}
           >
             {t("roadmaps.edit.removal.confirm")}
           </Button>

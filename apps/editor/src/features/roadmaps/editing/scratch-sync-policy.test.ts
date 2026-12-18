@@ -6,7 +6,13 @@ import {
   applyResolvedTags,
   blockedDiscardOutcome,
   blockedSaveOutcome,
+  EDITING_HELD_PHASES,
+  editingHoldReason,
+  holdsDiscard,
+  holdsPublish,
+  scratchFootTone,
   type ScratchSyncPhase,
+  showsOrphanNotice,
 } from "./scratch-sync-policy"
 
 describe("blockedSaveOutcome (STY-226)", () => {
@@ -229,5 +235,103 @@ describe("applyResolvedTags (STY-226)", () => {
     // Blank echoed name is ignored so no empty key ever reaches indexSeededTags.
     expect(resolved.has("")).toBe(false)
     expect(pending.has("blank-echo")).toBe(true)
+  })
+})
+
+describe("UI phase predicates (STY-186)", () => {
+  const ALL_PHASES: readonly ScratchSyncPhase[] = [
+    "idle",
+    "loading",
+    "load-failed",
+    "synced",
+    "syncing",
+    "saving",
+    "discarding",
+    "sync-failed",
+    "sync-invalid",
+    "stale-conflict",
+    "unreadable",
+    "forbidden",
+    "not-found",
+    "unauthenticated",
+  ]
+
+  it("derives editingHoldReason from EDITING_HELD_PHASES plus idle while canEdit", () => {
+    for (const phase of ALL_PHASES) {
+      expect(editingHoldReason(phase, false)).toBeNull()
+    }
+    expect(editingHoldReason("idle", true)).toBe("loading")
+    expect(editingHoldReason("loading", true)).toBe("loading")
+    expect(editingHoldReason("load-failed", true)).toBe("load-failed")
+    expect(editingHoldReason("stale-conflict", true)).toBe("stale-conflict")
+    expect(editingHoldReason("unreadable", true)).toBe("unreadable")
+    for (const phase of ALL_PHASES) {
+      if (phase !== "idle" && !EDITING_HELD_PHASES.has(phase)) {
+        expect(editingHoldReason(phase, true)).toBeNull()
+      }
+    }
+  })
+
+  it("applies one holdsPublish and holdsDiscard policy across every phase", () => {
+    expect(holdsPublish(null, true)).toBe(false)
+    expect(holdsDiscard(null)).toBe(false)
+
+    const publishHeld: readonly ScratchSyncPhase[] = [
+      "idle",
+      "loading",
+      "load-failed",
+      "sync-failed",
+      "sync-invalid",
+      "discarding",
+      "stale-conflict",
+      "unreadable",
+      "forbidden",
+      "not-found",
+    ]
+    const discardHeld: readonly ScratchSyncPhase[] = [
+      "loading",
+      "load-failed",
+      "saving",
+      "discarding",
+      "stale-conflict",
+      "unreadable",
+    ]
+
+    for (const phase of ALL_PHASES) {
+      const snap = { phase, editingHeld: EDITING_HELD_PHASES.has(phase) }
+      expect(holdsPublish(snap, true)).toBe(publishHeld.includes(phase))
+      expect(holdsDiscard(snap)).toBe(discardHeld.includes(phase))
+    }
+    expect(holdsPublish({ phase: "idle", editingHeld: false }, false)).toBe(
+      false,
+    )
+  })
+
+  it("maps orphan-notice visibility and PinnedFoot tone per phase", () => {
+    expect(showsOrphanNotice({ phase: "synced", droppedOrphanCount: 0 })).toBe(
+      false,
+    )
+    expect(showsOrphanNotice({ phase: "synced", droppedOrphanCount: 2 })).toBe(
+      true,
+    )
+    expect(
+      showsOrphanNotice({ phase: "forbidden", droppedOrphanCount: 2 }),
+    ).toBe(false)
+    expect(
+      showsOrphanNotice({ phase: "not-found", droppedOrphanCount: 2 }),
+    ).toBe(false)
+    expect(
+      showsOrphanNotice({ phase: "unreadable", droppedOrphanCount: 2 }),
+    ).toBe(false)
+
+    expect(scratchFootTone(null)).toBe("info")
+    expect(scratchFootTone("synced")).toBe("info")
+    expect(scratchFootTone("stale-conflict")).toBe("warning")
+    expect(scratchFootTone("forbidden")).toBe("warning")
+    expect(scratchFootTone("sync-failed")).toBe("destructive")
+    expect(scratchFootTone("load-failed")).toBe("destructive")
+    expect(scratchFootTone("sync-invalid")).toBe("destructive")
+    expect(scratchFootTone("unreadable")).toBe("destructive")
+    expect(scratchFootTone("not-found")).toBe("destructive")
   })
 })

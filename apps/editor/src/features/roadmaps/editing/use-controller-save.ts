@@ -1,0 +1,293 @@
+import { useQueryClient } from "@tanstack/react-query"
+
+import type { Roadmap } from "@/domain/roadmap/roadmap"
+import type { Conflict, ItemTarget } from "@/domain/roadmap/roadmap-changes"
+import type { SaveScratchMode } from "@/domain/roadmap/roadmap-scratch-repository"
+import { type AppErrorKind, toAppError } from "@/lib/errors"
+
+import {
+  type CurrentText,
+  readBefore,
+  showCurrentText,
+} from "../hooks/use-publish-roadmap-changes"
+import {
+  type RoadmapWriteCall,
+  type RoadmapWriteScope,
+  useRoadmapWriteScope,
+  useRoadmapWriteSettlement,
+} from "../hooks/use-roadmap-write-scope"
+import { holdAfterWrite } from "../write-hold/hold-after-write"
+import { roadmapPageReads } from "../write-hold/read-back"
+import type { ScopeWriteHoldRequest } from "../write-hold/write-hold-context"
+import {
+  discardItems,
+  withCurrentItemText,
+  withCurrentRoadmapText,
+} from "./conflicts"
+import { usePendingChangesStore } from "./pending-changes-context"
+import type { ScratchSyncController } from "./scratch-sync-controller"
+import type { SaveActionOutcome } from "./scratch-sync-policy"
+import {
+  cachedChoiceLists,
+  type UnlistedNames,
+  unlistedNames,
+} from "./unlisted-names"
+
+/** How a refusal shows the text it found, in the roadmap and its items as cached. */
+export const CURRENT_TEXT: CurrentText = {
+  roadmap: withCurrentRoadmapText,
+  items: withCurrentItemText,
+}
+
+export interface ControllerSaveRequest {
+  readonly controller: ScratchSyncController
+  readonly mode: SaveScratchMode
+  readonly today?: string | undefined
+  /** Whether the pending-changes store has edits that should be dropped on `roadmap-not-found`. */
+  readonly removeStoreOnNotFound: boolean
+  /**
+   * Optional cache patch applied on answered `saved` (and on `already-saved` when the
+   * earlier consumed Save already fulfilled this request's mode) before read-back runs.
+   */
+  readonly beforeReadBack?: ((scope: RoadmapWriteScope) => void) | undefined
+  /** `WriteHold` label for the write (`"publish"`, `"save"`, or `"published"`). */
+  readonly writeLabel: (
+    answeredPublic: boolean,
+  ) => ScopeWriteHoldRequest["write"]
+  /** Invoked once a deferred `WriteHold` finishes so the caller can show its notice. */
+  readonly onDeferredSettled: (answeredPublic: boolean) => void
+}
+
+export type ControllerSaveResult =
+  | {
+      readonly kind: "saved"
+      readonly public: boolean
+      readonly deferred: boolean
+    }
+  | {
+      readonly kind: "already-saved"
+      readonly mode: SaveScratchMode
+      readonly scope: RoadmapWriteScope
+      readonly readBack: boolean
+      readonly deferred: boolean
+    }
+  | { readonly kind: "unconfirmed" }
+  | {
+      readonly kind: "refused"
+      readonly conflicts: readonly Conflict[]
+      readonly removed: readonly ItemTarget[]
+    }
+  | { readonly kind: "not-listed"; readonly unlisted: readonly UnlistedNames[] }
+  | { readonly kind: "roadmap-not-found" }
+  | { readonly kind: "failed"; readonly error: AppErrorKind }
+  | { readonly kind: "handled-by-controller" }
+  | { readonly kind: "let-go" }
+
+/**
+ * Shared API-mode save runner for `usePublish` (`mode: "save"`) and `usePublishedState`
+ * (`mode: "save-and-publish"`): binds write scope at start, coordinates `afterSaved`
+ * read-back and `WriteHold` deferred settlement (calling `controller.settleDeferredSave`
+ * so edits made during Save resume syncing), settles refusals and `403` access rechecks,
+ * and returns a notice-neutral outcome for each caller to render (STY-186 D9, D16, D18).
+ */
+export function useControllerSave(
+  roadmap: Roadmap,
+): (request: ControllerSaveRequest) => Promise<ControllerSaveResult> {
+  const store = usePendingChangesStore()
+  const queryClient = useQueryClient()
+  const startScope = useRoadmapWriteScope()
+  const settleWrite = useRoadmapWriteSettlement(roadmap.id)
+
+  return async ({
+    controller,
+    mode,
+    today,
+    removeStoreOnNotFound,
+    beforeReadBack,
+    writeLabel,
+    onDeferredSettled,
+  }) => {
+    const scope = startScope()
+    const lists = cachedChoiceLists(queryClient, scope.keys)
+    const before = readBefore(queryClient, scope.keys, roadmap.id)
+    const saved: { held: Promise<void> | null; isPublic: boolean } = {
+      held: null,
+      isPublic: roadmap.published,
+    }
+    const readBackFor = async (
+      outcome: SaveActionOutcome | null,
+      error: Error | null,
+    ): Promise<{ readonly readBack: boolean; readonly letGo: boolean }> => {
+      const call: RoadmapWriteCall = { scope, readBack: false }
+      await settleWrite(outcome, error, call)
+      return { readBack: call.readBack, letGo: scope.letGo() }
+    }
+
+    const runSave =
+      mode === "save" ? controller.save : controller.publishWithChanges
+    let outcome: SaveActionOutcome
+    try {
+      outcome = await runSave({
+        today,
+        afterSaved: async ({ public: isPublic }) => {
+          if (scope.letGo()) return { settleNow: false }
+          saved.isPublic = isPublic
+          beforeReadBack?.(scope)
+          const { readBack, letGo } = await readBackFor(null, null)
+          if (letGo) return { settleNow: false }
+          saved.held = holdAfterWrite(
+            scope.hold,
+            {
+              write: writeLabel(isPublic),
+              reads: roadmapPageReads(roadmap.id),
+              since: scope.since,
+            },
+            "landed",
+            readBack,
+          )
+          if (saved.held) return { settleNow: false }
+          return {
+            settleNow: true,
+            items: queryClient.getQueryData(scope.keys.items(roadmap.id)),
+          }
+        },
+      })
+    } catch (error) {
+      const appError = toAppError(error)
+      if (!scope.letGo() && appError.kind !== "unauthenticated") {
+        await readBackFor(null, appError)
+      }
+      if (scope.letGo()) return { kind: "let-go" }
+      const phaseAfter = controller.getSnapshot().phase
+      const handledByController =
+        appError.kind === "forbidden" ||
+        appError.kind === "unauthenticated" ||
+        phaseAfter === "sync-failed"
+      return handledByController
+        ? { kind: "handled-by-controller" }
+        : { kind: "failed", error: appError.kind }
+    }
+
+    if (scope.letGo()) return { kind: "let-go" }
+
+    switch (outcome.status) {
+      case "saved": {
+        if (!saved.held) {
+          return { kind: "saved", public: saved.isPublic, deferred: false }
+        }
+        const didPublic = saved.isPublic
+        void saved.held.then(() => {
+          if (scope.letGo()) return
+          controller.settleDeferredSave(
+            queryClient.getQueryData(scope.keys.items(roadmap.id)),
+          )
+          onDeferredSettled(didPublic)
+        })
+        return { kind: "saved", public: didPublic, deferred: true }
+      }
+      case "already-saved": {
+        // An earlier `save` on an unpublished roadmap did not publish it; read back first
+        // without falsely marking published so `usePublishedState` can send the publish.
+        const fulfilledMode =
+          mode === "save" || outcome.mode === "save-and-publish"
+        if (fulfilledMode) beforeReadBack?.(scope)
+        const { readBack, letGo } = await readBackFor(outcome, null)
+        if (letGo) return { kind: "let-go" }
+        if (!fulfilledMode) {
+          return {
+            kind: "already-saved",
+            mode: outcome.mode,
+            scope,
+            readBack,
+            deferred: false,
+          }
+        }
+        const didPublic =
+          outcome.mode === "save-and-publish" ? true : roadmap.published
+        const holding = holdAfterWrite(
+          scope.hold,
+          {
+            write: writeLabel(didPublic),
+            reads: roadmapPageReads(roadmap.id),
+            since: scope.since,
+          },
+          "landed",
+          readBack,
+        )
+        if (holding) {
+          void holding.then(() => {
+            if (scope.letGo()) return
+            onDeferredSettled(didPublic)
+          })
+        }
+        return {
+          kind: "already-saved",
+          mode: outcome.mode,
+          scope,
+          readBack,
+          deferred: holding !== null,
+        }
+      }
+      case "unconfirmed": {
+        const { readBack, letGo } = await readBackFor(outcome, null)
+        if (letGo) return { kind: "let-go" }
+        void holdAfterWrite(
+          scope.hold,
+          {
+            write: writeLabel(roadmap.published),
+            reads: roadmapPageReads(roadmap.id),
+            since: scope.since,
+          },
+          "lost",
+          readBack,
+        )
+        return { kind: "unconfirmed" }
+      }
+      case "refused": {
+        showCurrentText(queryClient, {
+          keys: scope.keys,
+          roadmapId: roadmap.id,
+          conflicts: outcome.conflicts,
+          currentText: CURRENT_TEXT,
+          before,
+        })
+        const { letGo } = await readBackFor(outcome, null)
+        if (letGo) return { kind: "let-go" }
+        store.update(
+          roadmap.id,
+          (changes) => discardItems(changes, outcome.missingItems),
+          { source: "reconcile" },
+        )
+        return {
+          kind: "refused",
+          conflicts: outcome.conflicts,
+          removed: outcome.missingItems.map(({ item, position }) => ({
+            item,
+            position,
+          })),
+        }
+      }
+      case "not-listed": {
+        const { letGo } = await readBackFor(outcome, null)
+        if (letGo) return { kind: "let-go" }
+        return {
+          kind: "not-listed",
+          unlisted: unlistedNames(outcome.unlisted, lists),
+        }
+      }
+      case "roadmap-not-found": {
+        const { letGo } = await readBackFor(outcome, null)
+        if (letGo) return { kind: "let-go" }
+        if (removeStoreOnNotFound) store.removeRoadmap(roadmap.id)
+        return { kind: "roadmap-not-found" }
+      }
+      case "version-conflict":
+      case "unreadable":
+      case "invalid":
+      case "blocked":
+        return { kind: "handled-by-controller" }
+      case "let-go":
+        return { kind: "let-go" }
+    }
+  }
+}

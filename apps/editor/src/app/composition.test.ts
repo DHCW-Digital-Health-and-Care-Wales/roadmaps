@@ -408,7 +408,7 @@ describe("composeApp, API mode (S1, D8, D13)", () => {
     expect(composed.heldState.getSnapshot().notice).toBeNull()
   })
 
-  it("resumes paused scratch PUT on same-person expired -> connected and never sends DELETE on person mismatch (STY-186 D10, D15)", async () => {
+  it("resumes paused scratch PUT on same-person expired -> connected (STY-186 D10)", async () => {
     const roadmapResponse = createTestRoadmapResponse({
       id: "c0ffee00-0000-4000-8000-000000000041",
       slug: "producta",
@@ -475,6 +475,75 @@ describe("composeApp, API mode (S1, D8, D13)", () => {
     })
     vi.useRealTimers()
     expect(deleteCalls).toBe(0)
+  })
+
+  it("detaches scratch sync cleanly with zero DELETE and no resume on 409 auth.person_mismatch (STY-186 D10, D15)", async () => {
+    const roadmapResponse = createTestRoadmapResponse({
+      id: "c0ffee00-0000-4000-8000-000000000043",
+      slug: "producta",
+    })
+    const roadmap = createTestRoadmap("producta", "NHS Wales App", {
+      itemsLocation: roadmapResponse.id,
+      canEdit: true,
+    })
+    const scratchPath = `/api/v1/tenants/dhcw/roadmaps/${roadmapResponse.id}/scratch`
+    let putCalls = 0
+    let deleteCalls = 0
+    server.use(
+      http.get("/api/v1/tenants/dhcw/roadmaps", () =>
+        HttpResponse.json({ roadmaps: [roadmapResponse] }),
+      ),
+      http.get(
+        `/api/v1/tenants/dhcw/roadmaps/${roadmapResponse.id}/items`,
+        () => HttpResponse.json({ items: [], revision: 4 }),
+      ),
+      http.get(scratchPath, () => HttpResponse.json({ scratch: null })),
+      http.put(scratchPath, () => {
+        putCalls += 1
+        return errorEnvelope(409, "auth.person_mismatch")
+      }),
+      http.delete(scratchPath, () => {
+        deleteCalls += 1
+        return HttpResponse.json({ status: "ok" })
+      }),
+    )
+
+    const composed = await composeSignedIn()
+    await composed.roadmapRepositoryFor("dhcw")?.listRoadmapItems("producta")
+    const controller = composed.heldState.scratchSync.controllerFor(
+      "dhcw",
+      "producta",
+    )
+    expect(controller).not.toBeNull()
+    await controller?.hydrate(roadmap, [])
+
+    composed.heldState.pendingChanges
+      .storeFor("dhcw")
+      .update("producta", () =>
+        editRoadmap(NO_CHANGES, roadmap, { title: "Before person mismatch" }),
+      )
+
+    await vi.waitFor(() => {
+      expect(putCalls).toBe(1)
+      expect(composed.authClient.getSnapshot()).toMatchObject({
+        status: "ready",
+        lastError: "person-mismatch",
+      })
+      expect(controller?.getSnapshot()).toMatchObject({
+        phase: "idle",
+        version: null,
+      })
+    })
+    expect(
+      composed.heldState.pendingChanges.storeFor("dhcw").getSnapshot().changes
+        .size,
+    ).toBe(0)
+    expect(composed.heldState.getSnapshot().notice).toEqual({
+      reason: "person-mismatch",
+      changesDiscarded: true,
+    })
+    expect(deleteCalls).toBe(0)
+    expect(putCalls).toBe(1)
   })
 
   it("updates ApiRoadmapRepository snapshot cache from saveScratch and clears it on sign-out (STY-185 D9, STY-186 D18)", async () => {

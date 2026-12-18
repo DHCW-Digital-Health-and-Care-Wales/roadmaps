@@ -6,7 +6,10 @@ import { DismissibleNotice } from "@/components/layout/dismissible-notice"
 import { Button } from "@/components/ui/button"
 
 import type { ScratchSyncSnapshot } from "./scratch-sync-controller"
-import type { ConflictServerState } from "./scratch-sync-policy"
+import {
+  type ConflictServerState,
+  showsOrphanNotice,
+} from "./scratch-sync-policy"
 
 export interface ScratchSyncNoticeProps {
   /** Focus target for recovery alerts after a dialog closes or action fails. */
@@ -78,11 +81,7 @@ export function ScratchSyncNotice({
     error,
   } = snapshot
 
-  const showOrphans =
-    droppedOrphanCount > 0 &&
-    phase !== "forbidden" &&
-    phase !== "not-found" &&
-    phase !== "unreadable"
+  const showOrphans = showsOrphanNotice(snapshot)
 
   return (
     <>
@@ -119,7 +118,7 @@ export function ScratchSyncNotice({
                 onRetry(event.currentTarget)
               }}
             >
-              {t("roadmaps.privateEdits.loadFailed.retry")}
+              {t("common.retry")}
             </Button>
           }
         >
@@ -142,7 +141,7 @@ export function ScratchSyncNotice({
                 onRetry(event.currentTarget)
               }}
             >
-              {t("roadmaps.privateEdits.syncFailed.retry")}
+              {t("common.retry")}
             </Button>
           }
         >

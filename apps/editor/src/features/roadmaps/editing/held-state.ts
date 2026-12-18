@@ -247,3 +247,19 @@ export function discardOnSignOut(heldState: HeldState, state: AuthState): void {
       : "sign-out",
   )
 }
+
+/**
+ * Connects `heldState.scratchSync` to `authClient` state transitions (`expired →
+ * connected` same-person auto-resume and let-go isolation, STY-186 D10, D15), returning
+ * the unsubscribe handle.
+ */
+export function syncScratchWithAuth(
+  authClient: Pick<AuthClient, "getSnapshot" | "subscribe">,
+  heldState: HeldState,
+): () => void {
+  const unsubscribe = authClient.subscribe(() => {
+    heldState.scratchSync.handleAuthState(authClient.getSnapshot())
+  })
+  heldState.scratchSync.handleAuthState(authClient.getSnapshot())
+  return unsubscribe
+}

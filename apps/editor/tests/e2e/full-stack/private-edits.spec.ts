@@ -1,33 +1,17 @@
-import type { Locator, Page } from "@playwright/test"
-
+import { chooseFromAccountMenu } from "../fixtures/account-menu"
 import { expectNoAxeViolations } from "../fixtures/axe"
-import {
-  addItem,
-  openEditItemDialog,
-  openEditRoadmapDialog,
-} from "../fixtures/form-dialogs"
+import { addItem, openEditItemDialog } from "../fixtures/form-dialogs"
 import { fieldOf, itemOf } from "../fixtures/item-locators"
 import { scrollsSideways } from "../fixtures/layout"
-import { main, roadmapFact, sendChanges } from "./fixtures/roadmap-journey"
+import {
+  editStatus,
+  main,
+  roadmapFact,
+  sendChanges,
+  typeTag,
+} from "./fixtures/roadmap-journey"
 import { addRoadmapAs, reloadRoadmap } from "./fixtures/roadmaps"
 import { CARYS, expect, test } from "./fixtures/test"
-
-/** Types `tag` into the item dialog's open Tags field, and adds it. */
-async function typeTag(dialog: Locator, tag: string): Promise<void> {
-  const field = dialog
-    .getByRole("group", { name: "Tags" })
-    .getByRole("textbox", { name: "Add a tag" })
-  await field.fill(tag)
-  await field.press("Enter")
-  await expect(field).toHaveValue("")
-}
-
-async function editStatus(page: Page, status: string): Promise<void> {
-  const about = await openEditRoadmapDialog(page)
-  await about.getByRole("textbox", { name: "Status" }).fill(status)
-  await about.getByRole("button", { name: "Done" }).click()
-  await expect(about).toBeHidden()
-}
 
 test("syncs private edits live, hydrates dormant edits and private tags across reload with zero POST /tags, and deletes server scratch on Discard (STY-186 S1, S2, S4)", async ({
   page,
@@ -161,8 +145,7 @@ test("stale second-tab 409 enters 1A3 inline hold, passes axe light/dark and 375
 
   // Accessibility in light and dark themes.
   await expectNoAxeViolations(tabB, "light")
-  await tabB.getByRole("button", { name: /Account, Carys Lewis/ }).click()
-  await tabB.getByRole("menuitem", { name: "Switch to dark theme" }).click()
+  await chooseFromAccountMenu(tabB, "Switch to dark theme")
   await expectNoAxeViolations(tabB, "dark")
 
   // Welsh locale at 375px phone viewport with zero horizontal scroll.

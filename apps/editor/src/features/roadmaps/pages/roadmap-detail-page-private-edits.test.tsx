@@ -18,6 +18,7 @@ import {
   loaded,
   written,
 } from "../editing/testing/controlled-scratch-repository"
+import { roadmapKeysFor } from "../hooks/roadmap-queries"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 
 const VERSION_1 = "0190f1c2-0000-7000-8000-0000000000b1"
@@ -628,5 +629,187 @@ describe("RoadmapDetailPage live private edits, recovery and discard (STY-186)",
       level: 1,
       name: "Granted Access Title",
     })
+  })
+
+  it("waits for fresh items on remount before hydrating so edits to newly saved items are never dropped as orphans (S1, D8)", async () => {
+    const newItemId = "0190f1c2-0000-7000-8000-0000000000a9"
+    const newItem = createTestRoadmapItem("Fresh item from Tab A", {
+      id: newItemId,
+      placement: "now",
+    })
+    const scratchDouble = createControlledScratchRepository()
+    const repository = createInMemoryRoadmapRepository([ROADMAP], {
+      [ROADMAP.id]: [ITEM],
+    })
+
+    // First visit hydrates and populates TanStack Query's items cache with only [ITEM].
+    const rendered = await renderWithProviders({
+      path: "/dhcw/roadmaps/producta",
+      authMode: "api",
+      authState: apiConnected(SESSION),
+      repository,
+      scratchRepositoryFor: (tenant) =>
+        tenant === "dhcw" ? scratchDouble.repository : null,
+    })
+    await main().findByRole("heading", {
+      level: 3,
+      name: "Book GP appointments",
+    })
+    await waitFor(() => {
+      expect(scratchDouble.reads).toHaveLength(1)
+    })
+    act(() => {
+      scratchDouble.reads[0]?.control.resolve({ status: "absent" })
+    })
+    await waitFor(() => {
+      expect(
+        main().getByRole("button", { name: "Add an item" }),
+      ).not.toHaveAttribute("aria-disabled", "true")
+    })
+
+    // Navigate away to the roadmap list, then Tab A saves `newItem` and syncs a private
+    // edit to `newItem` while Tab B's cache still holds only `[ITEM]`.
+    await act(async () => {
+      await rendered.router.navigate({
+        to: "/$tenantSlug",
+        params: { tenantSlug: "dhcw" },
+      })
+    })
+    repository.coLead((_roadmaps, itemsByRoadmap) => {
+      itemsByRoadmap(ROADMAP.id).push(newItem)
+    })
+
+    // Hold the fresh GET /items read so we can prove hydration waits instead of
+    // reconciling against stale cached `[ITEM]` and deleting the server scratch.
+    let releaseItems!: () => void
+    const heldItems = new Promise<void>((resolve) => {
+      releaseItems = resolve
+    })
+    const originalListItems = repository.listRoadmapItems.bind(repository)
+    repository.listRoadmapItems = async (id, options) => {
+      await heldItems
+      return originalListItems(id, options)
+    }
+
+    await act(async () => {
+      await rendered.router.navigate({
+        to: "/$tenantSlug/roadmaps/$roadmapId",
+        params: { tenantSlug: "dhcw", roadmapId: "producta" },
+      })
+    })
+    // Stale cached item renders immediately, editing is held, and zero scratch calls fire.
+    await main().findByRole("heading", {
+      level: 3,
+      name: "Book GP appointments",
+    })
+    expect(main().getByRole("button", { name: "Add an item" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    )
+    expect(scratchDouble.reads).toHaveLength(1)
+    expect(scratchDouble.writes).toHaveLength(0)
+    expect(scratchDouble.discards).toHaveLength(0)
+
+    // Release the fresh items read; now remount checks GET .../scratch with `[ITEM, newItem]`.
+    act(() => {
+      releaseItems()
+    })
+    await waitFor(() => {
+      expect(scratchDouble.reads).toHaveLength(2)
+    })
+    expect(scratchDouble.reads[1]?.items.map((each) => each.id)).toContain(
+      newItemId,
+    )
+    act(() => {
+      scratchDouble.reads[1]?.control.resolve(
+        loaded({
+          version: VERSION_1,
+          updatedAt: T1,
+          changes: {
+            ...NO_CHANGES,
+            items: [
+              {
+                item: newItem,
+                position: 1,
+                fields: {
+                  title: {
+                    base: "Fresh item from Tab A",
+                    value: "Edited fresh item",
+                  },
+                },
+              },
+            ],
+          },
+        }),
+      )
+    })
+
+    await main().findByRole("heading", { level: 3, name: "Edited fresh item" })
+    expect(scratchDouble.writes).toHaveLength(0)
+    expect(scratchDouble.discards).toHaveLength(0)
+    expect(main().getByText("1 private edit")).toBeInTheDocument()
+  })
+
+  it("re-hydrates and unlocks editing after detach when canEdit stays true (Tenant Admin self-unassignment)", async () => {
+    const { scratchDouble, heldState, queryClient } = await openApiRoadmap()
+
+    // Simulate `useLeadWrite` detaching the controller on self-unassignment and
+    // invalidating the roadmap list while a Tenant Admin retains `canEdit: true`.
+    act(() => {
+      heldState.scratchSync.detachRoadmap("dhcw", ROADMAP.id)
+      void queryClient.invalidateQueries({
+        queryKey: roadmapKeysFor("dhcw").list(),
+      })
+    })
+
+    await waitFor(() => {
+      expect(scratchDouble.reads).toHaveLength(2)
+    })
+    act(() => {
+      scratchDouble.reads[1]?.control.resolve({ status: "absent" })
+    })
+
+    await waitFor(() => {
+      expect(
+        main().getByRole("button", { name: "Add an item" }),
+      ).not.toHaveAttribute("aria-disabled", "true")
+    })
+  })
+
+  it("closes an unconfirmed Publish dialog when an in-flight PUT fails into 1A2 so Retry is uncovered", async () => {
+    const user = userEvent.setup()
+    const { scratchDouble } = await openApiRoadmap()
+
+    await user.click(main().getByRole("button", { name: "More" }))
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Edit product details" }),
+    )
+    const editDialog = await screen.findByRole("dialog", {
+      name: "Edit product details",
+    })
+    const status = within(editDialog).getByRole("textbox", { name: "Status" })
+    await user.clear(status)
+    await user.type(status, "Beta")
+    await user.click(within(editDialog).getByRole("button", { name: "Done" }))
+
+    await waitFor(() => {
+      expect(scratchDouble.writes).toHaveLength(1)
+    })
+
+    // Open Publish changes while PUT is still syncing, then fail the PUT into 1A2.
+    await user.click(main().getByRole("button", { name: "Publish changes" }))
+    await screen.findByRole("alertdialog", { name: "Publish these changes?" })
+
+    act(() => {
+      scratchDouble.writes[0]?.control.reject(new AppError("network"))
+    })
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("alertdialog", { name: "Publish these changes?" }),
+      ).not.toBeInTheDocument()
+    })
+    const alert = await main().findByRole("alert")
+    expect(within(alert).getByRole("button", { name: "Retry" })).toBeVisible()
   })
 })

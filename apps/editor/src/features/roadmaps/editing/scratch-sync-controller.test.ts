@@ -729,7 +729,10 @@ describe("ScratchSyncController — S1: Only one operation owns the version", ()
     expect(ctx.double.reads).toHaveLength(2)
     ctx.double.reads[1]?.control.resolve({ status: "absent" })
 
-    await expect(retrySave).resolves.toEqual({ status: "already-saved" })
+    await expect(retrySave).resolves.toEqual({
+      status: "already-saved",
+      mode: "save",
+    })
     expect(ctx.store.getSnapshot().changes.has(roadmap.id)).toBe(false)
     expect(ctx.controller.getSnapshot()).toMatchObject({
       phase: "synced",
@@ -2426,6 +2429,60 @@ describe("ScratchSyncController — S3: Late answers cannot restart a discarded 
       phase: "synced",
       editingHeld: false,
       error: null,
+    })
+  })
+
+  it("reports the consumed uncertain Save's mode in already-saved so callers never mistake save for save-and-publish (STY-186 D16)", async () => {
+    const ctx = setup()
+    await hydrateAbsent(ctx)
+    await syncTitle(ctx, "Saved unpublished", VERSION_1, T1)
+
+    const failedSave = ctx.controller.save()
+    await flushMicrotasks()
+    ctx.double.saves[0]?.control.reject(
+      new AppError("unknown", { status: 502 }),
+    )
+    await expect(failedSave).rejects.toMatchObject({ status: 502 })
+
+    const retryPublish = ctx.controller.publishWithChanges()
+    await flushMicrotasks()
+    ctx.double.reads[1]?.control.resolve({ status: "absent" })
+    await expect(retryPublish).resolves.toEqual({
+      status: "already-saved",
+      mode: "save",
+    })
+  })
+
+  it("settleDeferredSave applies undos recorded during Save and resumes syncing edits made during Save (STY-186)", async () => {
+    const ctx = setup()
+    await hydrateAbsent(ctx)
+    await syncTitle(ctx, "Original edit", VERSION_1, T1)
+
+    const savePromise = ctx.controller.save({
+      afterSaved: () => Promise.resolve({ settleNow: false }),
+    })
+    await flushMicrotasks()
+
+    // While Save is in flight, the user makes a second edit on another field.
+    ctx.store.update(roadmap.id, (c) =>
+      editRoadmap(c, roadmap, { statusLabel: "Beta" }),
+    )
+    ctx.double.saves[0]?.control.resolve({ status: "saved", public: true })
+    await expect(savePromise).resolves.toEqual({
+      status: "saved",
+      public: true,
+    })
+    // Auto-sync stays paused while WriteHold holds deferred settlement.
+    expect(ctx.double.writes).toHaveLength(1)
+
+    // Once WriteHold releases, settleDeferredSave drops the saved title edit and syncs
+    // the concurrent Status edit cleanly with expectedVersion: null.
+    ctx.controller.settleDeferredSave(items)
+    await flushMicrotasks()
+    expect(ctx.double.writes).toHaveLength(2)
+    expect(ctx.double.writes[1]?.input.expectedVersion).toBeNull()
+    expect(ctx.double.writes[1]?.input.changes.roadmap).toEqual({
+      statusLabel: { base: "", value: "Beta" },
     })
   })
 })

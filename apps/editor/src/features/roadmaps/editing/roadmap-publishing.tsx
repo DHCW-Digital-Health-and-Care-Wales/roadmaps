@@ -1,10 +1,7 @@
 import { type RefObject, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import {
-  PinnedFoot,
-  type PinnedFootTone,
-} from "@/components/layout/pinned-foot"
+import { PinnedFoot } from "@/components/layout/pinned-foot"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import {
@@ -32,7 +29,12 @@ import { PublishedStateDialog } from "./published-state-dialog"
 import { PublishedStateNotice } from "./published-state-notice"
 import { RefusalNotice } from "./refusal-notice"
 import { ScratchSyncNotice } from "./scratch-sync-notice"
-import type { ScratchSyncPhase } from "./scratch-sync-policy"
+import {
+  holdsDiscard,
+  holdsPublish,
+  scratchFootTone,
+  type ScratchSyncPhase,
+} from "./scratch-sync-policy"
 import { usePublish } from "./use-publish"
 import type { PublishedState } from "./use-published-state"
 import type { RoadmapScratchSync } from "./use-roadmap-scratch-sync"
@@ -49,22 +51,6 @@ export interface RoadmapPublishingProps {
   scratchSync: RoadmapScratchSync
   /** The title as shown, including pending edits. */
   title: LocalisedText
-}
-
-function footToneOf(phase: ScratchSyncPhase | null): PinnedFootTone {
-  switch (phase) {
-    case "load-failed":
-    case "sync-failed":
-    case "sync-invalid":
-    case "unreadable":
-    case "not-found":
-      return "destructive"
-    case "stale-conflict":
-    case "forbidden":
-      return "warning"
-    default:
-      return "info"
-  }
 }
 
 /**
@@ -129,28 +115,24 @@ export function RoadmapPublishing({
 
   const scratchPhase = scratchSnapshot?.phase ?? null
   const scratchHoldsPublish =
-    scratchSnapshot !== null &&
-    (scratchSnapshot.editingHeld ||
-      (scratchSnapshot.phase === "idle" && roadmap.canEdit) ||
-      scratchSnapshot.phase === "sync-failed" ||
-      scratchSnapshot.phase === "sync-invalid" ||
-      scratchSnapshot.phase === "discarding" ||
-      scratchSnapshot.phase === "forbidden" ||
-      scratchSnapshot.phase === "not-found")
+    holdsPublish(scratchSnapshot, roadmap.canEdit) ||
+    scratchSync.editingHold.held
   const scratchHoldsDiscard =
-    scratchSnapshot !== null &&
-    (scratchSnapshot.editingHeld ||
-      scratchSnapshot.phase === "saving" ||
-      scratchSnapshot.phase === "discarding")
+    holdsDiscard(scratchSnapshot) || scratchSync.editingHold.held
 
   // Reset dismissed state when leaving `forbidden` so a future access loss always shows 1A4.
   if (forbiddenDismissed && scratchPhase !== "forbidden") {
     setForbiddenDismissed(false)
   }
 
-  // A read can remove the last edit or the right to publish it (DEF-010, STY-181).
-  // A confirmed dialog stays mounted until its outcome can take focus.
-  if (confirming && !confirmed && (count === 0 || !roadmap.canEdit)) {
+  // A read or background sync failure can remove the last edit, edit access, or the right
+  // to publish right now (DEF-010, STY-181, STY-186): close unconfirmed dialogs so the
+  // foot alert is uncovered and focusable. Confirmed dialogs stay mounted until settled.
+  if (
+    confirming &&
+    !confirmed &&
+    (count === 0 || !roadmap.canEdit || scratchHoldsPublish)
+  ) {
     setConfirming(false)
   }
   if (reviewing && !roadmap.canEdit) setReviewing(false)
@@ -321,7 +303,7 @@ export function RoadmapPublishing({
         </p>
       )}
       <PinnedFoot
-        tone={footToneOf(scratchPhase)}
+        tone={scratchFootTone(scratchPhase)}
         notices={
           <>
             {controller !== null && scratchSnapshot !== null && (

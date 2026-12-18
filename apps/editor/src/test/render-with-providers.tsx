@@ -38,6 +38,7 @@ import {
   createAppHeldState,
   discardOnSignOut,
   type HeldState,
+  syncScratchWithAuth,
 } from "@/features/roadmaps/editing/held-state"
 import {
   createInvitationTokenStore,
@@ -143,10 +144,7 @@ function createTestServices({
     },
   })
   invalidateAuthScopedQueriesOnSessionEnd(authClient, queryClient)
-  authClient.subscribe(() => {
-    heldState.scratchSync.handleAuthState(authClient.getSnapshot())
-  })
-  heldState.scratchSync.handleAuthState(authClient.getSnapshot())
+  syncScratchWithAuth(authClient, heldState)
   // Keep retry semantics, without waiting for the back-off.
   queryClient.setDefaultOptions({
     queries: { ...queryClient.getDefaultOptions().queries, retryDelay: 0 },

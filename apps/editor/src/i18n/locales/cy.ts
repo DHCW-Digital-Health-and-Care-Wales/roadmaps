@@ -1634,7 +1634,6 @@ export const cy = {
         title: "Doedd dim modd llwytho eich golygiadau preifat",
         description:
           "Gwiriwch eich cysylltiad a rhowch gynnig arall arni cyn gwneud newidiadau. Mae golygu wedi'i oedi nes bod eich golygiadau preifat wedi'u gwirio.",
-        retry: "Rhoi cynnig arall arni",
       },
       orphans: {
         title_zero: "Cafodd {{count, number}} golygiad preifat eu gollwng",
@@ -1671,12 +1670,11 @@ export const cy = {
           "Dydy {{count, number}} o olygiadau yn y tab hwn ddim wedi'u cysoni eto. Mae eich gwaith yn aros yma nes i chi roi cynnig arall arni.",
         descriptionFallback:
           "Doedd dim modd cysoni eich newid preifat diweddaraf. Rhowch gynnig arall arni pan fydd eich cysylltiad yn ôl.",
-        retry: "Rhoi cynnig arall arni",
       },
       syncInvalid: {
         title: "Doedd dim modd cadw eich golygiad preifat diweddaraf",
         description:
-          "Doedd y gweinydd ddim yn gallu derbyn y set hon o olygiadau preifat. Dadwnewch neu byrhewch eich newid diwethaf, neu gwaredwch eich golygiadau preifat i ddechrau eto.",
+          "Doedd dim modd cadw eich newid diweddaraf yn breifat. Dadwnewch neu byrhewch ef, neu gwaredwch eich golygiadau preifat i ddechrau eto.",
       },
       staleConflict: {
         title: "Fe wnaethoch chi newid eich golygiadau preifat mewn tab arall",
@@ -1727,9 +1725,9 @@ export const cy = {
       forbidden: {
         title: "Allwch chi ddim golygu'r map trywydd hwn mwyach",
         description:
-          "Cafodd eich golygiadau preifat a oedd wedi'u cadw eu dileu pan ddaeth eich mynediad golygu i ben. Dim ond yn y tab hwn y mae'r golygiadau sy'n dal i gael eu dangos yma yn bodoli — copïwch unrhyw beth sydd ei angen arnoch, yna gwaredwch nhw.",
+          "Cafodd eich golygiadau preifat a oedd wedi'u cadw eu dileu pan ddaeth eich mynediad golygu i ben. Dim ond yn y tab hwn y mae'r golygiadau sy'n dal i gael eu dangos yma yn bodoli — copïwch unrhyw beth sydd ei angen arnoch, yna gwaredwch nhw. Gofynnwch i arweinydd penodedig neu weinyddwr am fynediad.",
         descriptionCleared:
-          "Mae eich mynediad golygu i'r map trywydd hwn wedi dod i ben, a chafodd eich golygiadau preifat a oedd wedi'u cadw eu dileu.",
+          "Mae eich mynediad golygu i'r map trywydd hwn wedi dod i ben, a chafodd eich golygiadau preifat a oedd wedi'u cadw eu dileu. Gofynnwch i arweinydd penodedig neu weinyddwr am fynediad.",
       },
       unreadable: {
         title:

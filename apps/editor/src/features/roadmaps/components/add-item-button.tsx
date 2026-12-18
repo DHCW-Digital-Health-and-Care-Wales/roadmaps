@@ -43,9 +43,7 @@ export function AddItemButton({
       focusableWhenDisabled
       size={compact ? "icon" : "default"}
       className={className}
-      onClick={() => {
-        if (!isDisabled) onAdd()
-      }}
+      onClick={onAdd}
     >
       <PlusIcon data-icon="inline-start" aria-hidden="true" />
       <span className={cn(compact && "sr-only")}>

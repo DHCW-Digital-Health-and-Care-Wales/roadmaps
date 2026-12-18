@@ -11,6 +11,7 @@ import { describe, expect, it, vi } from "vitest"
 
 import type { RoadmapChanges } from "@/domain/roadmap/roadmap-changes"
 import type { ScratchTag } from "@/domain/roadmap/roadmap-scratch-repository"
+import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { AppError } from "@/lib/errors"
 import { server } from "@/test/msw-server"
 
@@ -965,28 +966,10 @@ describe("ApiRoadmapScratchRepository.saveScratch (STY-226 S1–S2, STY-186 D9, 
       })
       await expect(
         roadmaps.setRoadmapPublished(
-          {
-            id: "nhs-wales-app",
+          createTestRoadmap("nhs-wales-app", "NHS Wales App", {
             itemsLocation: ROADMAP_UUID,
-            title: { en: "NHS Wales App", cy: "" },
             published: false,
-            familyId: null,
-            family: null,
-            colour: null,
-            categoryId: null,
-            category: null,
-            copied: { family: null, colour: null, category: "" },
-            outOfStep: false,
-            familyNotListed: false,
-            statusLabel: null,
-            productLead: null,
-            lastUpdated: null,
-            vision: null,
-            serviceDescription: null,
-            canEdit: true,
-            canPublish: true,
-            hasScratch: false,
-          },
+          }),
           { published: true },
         ),
       ).resolves.toEqual({ status: "set" })

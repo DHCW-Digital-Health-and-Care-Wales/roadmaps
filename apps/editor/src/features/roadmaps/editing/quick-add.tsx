@@ -1,4 +1,4 @@
-import { Maximize2Icon, PlusIcon, TriangleAlertIcon } from "lucide-react"
+import { Maximize2Icon, PlusIcon } from "lucide-react"
 import {
   type RefObject,
   type SyntheticEvent,
@@ -9,7 +9,6 @@ import {
 } from "react"
 import { useTranslation } from "react-i18next"
 
-import { Alert, AlertContent, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
   InputGroup,
@@ -32,7 +31,8 @@ import { cn } from "@/lib/utils"
 import { FieldError } from "../components/field-error"
 import type { ItemsView } from "../hooks/use-items-view"
 import { useRoadmapRepository } from "../roadmap-repository-context"
-import { editingHoldMessageKey, useEditingHold } from "./editing-hold-context"
+import { EditingHoldAlert } from "./editing-hold-alert"
+import { useEditingHold } from "./editing-hold-context"
 import { usePendingChangesStore } from "./pending-changes-context"
 import type { ExpandedQuickAdd } from "./use-item-dialog"
 import { useLeaveAfterPress } from "./use-leave-after-press"
@@ -96,7 +96,7 @@ export function QuickAdd({
   const { t } = useTranslation()
   const store = usePendingChangesStore()
   const repository = useRoadmapRepository()
-  const { held: editingHeld, reason: holdReason } = useEditingHold()
+  const { held: editingHeld } = useEditingHold()
   const errorId = useId()
   const [open, setOpen] = useState(false)
   const [title, setTitle] = useState("")
@@ -253,16 +253,7 @@ export function QuickAdd({
         onSubmit={add}
       >
         <div className={cn("flex flex-col gap-1.5", !cards && "md:flex-1")}>
-          {editingHeld && holdReason && (
-            <Alert variant="warning">
-              <TriangleAlertIcon aria-hidden="true" />
-              <AlertContent>
-                <AlertDescription>
-                  {t(editingHoldMessageKey(holdReason))}
-                </AlertDescription>
-              </AlertContent>
-            </Alert>
-          )}
+          <EditingHoldAlert />
           {tooLong && <FieldError id={errorId}>{tooLongMessage}</FieldError>}
           <InputGroup>
             <InputGroupInput

@@ -100,7 +100,7 @@ export function RoadmapMoreMenu({
   const actions = {
     // It writes nothing, so it never asks to reconnect.
     edit: (from: HTMLElement | null) => {
-      if (!editingHeld) onEdit?.(from)
+      onEdit?.(from)
     },
     refresh,
     publishedState: askPublishedState,

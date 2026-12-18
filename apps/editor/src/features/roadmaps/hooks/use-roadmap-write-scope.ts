@@ -1,6 +1,7 @@
-import { useQueryClient } from "@tanstack/react-query"
+import { type QueryClient, useQueryClient } from "@tanstack/react-query"
 import { use } from "react"
 
+import type { AuthClient } from "@/domain/auth/auth-client"
 import { assignmentKeysFor } from "@/features/assignments/assignment-queries"
 import { AuthContext } from "@/features/auth/auth-context"
 import { isAppError } from "@/lib/errors"
@@ -41,6 +42,28 @@ export interface RoadmapWriteCall {
 }
 
 /**
+ * Rechecks assignments and session role after a `403` access-loss refusal (STY-181,
+ * STY-186 S5): shared by write settlement (`useRoadmapWriteSettlement`) and background
+ * scratch sync (`useRoadmapScratchSync`).
+ */
+export function recheckRoadmapAccess(
+  queryClient: QueryClient,
+  auth: AuthClient | null,
+  tenantSlug: string | null,
+): Promise<void>[] {
+  const checks: Promise<void>[] = []
+  if (tenantSlug !== null) {
+    checks.push(
+      queryClient.invalidateQueries({
+        queryKey: assignmentKeysFor(tenantSlug),
+      }),
+    )
+  }
+  if (auth?.mode === "api") checks.push(auth.refreshSession())
+  return checks
+}
+
+/**
  * Both kinds of write read the page again, including the items because a change
  * of publication state can change which row with the id is listed. A forbidden
  * write can mean a lost assignment or a changed role, so check both (STY-181).
@@ -57,19 +80,12 @@ export function useRoadmapWriteSettlement(roadmapId: string) {
     const { scope } = call
     if (scope.letGo()) return
 
-    const checks: Promise<void>[] = []
-    if (
+    const checks =
       scope.tenantSlug !== null &&
       isAppError(error) &&
       error.kind === "forbidden"
-    ) {
-      checks.push(
-        queryClient.invalidateQueries({
-          queryKey: assignmentKeysFor(scope.tenantSlug),
-        }),
-      )
-      if (auth?.mode === "api") checks.push(auth.refreshSession())
-    }
+        ? recheckRoadmapAccess(queryClient, auth, scope.tenantSlug)
+        : []
     const [readBack] = await Promise.all([
       readBackAfterWrite(queryClient, scope.keys, roadmapPageReads(roadmapId)),
       ...checks,

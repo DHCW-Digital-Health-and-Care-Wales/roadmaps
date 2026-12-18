@@ -309,3 +309,20 @@ def lead_edits(env: SaveFixture) -> dict[str, Any]:
             },
         ],
     }
+
+
+def first_removal(env: SaveFixture) -> dict[str, Any]:
+    """The seeded `first` item's full removal entry, matching every column seeded for it."""
+    return {
+        "itemId": str(env.item("first")),
+        "baseline": {
+            "placement": "now",
+            "title": {"en": "First", "cy": "Cyntaf"},
+            "description": {"en": "Description", "cy": "Disgrifiad"},
+            "expectedOutcome": {"en": "Outcome", "cy": "Canlyniad"},
+            "phase": {"en": "Alpha", "cy": "Alffa"},
+            "details": {"en": DETAILS, "cy": DETAILS_CY},
+            "tagIds": ids(env.entry("tag")),
+            "organisationIds": ids(env.entry("organisation")),
+        },
+    }

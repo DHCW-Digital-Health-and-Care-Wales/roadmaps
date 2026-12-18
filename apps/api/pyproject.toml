@@ -151,6 +151,12 @@ type = "protected"
 protected_modules = ["roadmaps_api.repositories.sessions"]
 allowed_importers = ["roadmaps_api.services.sessions"]
 
+[[tool.importlinter.contracts]]
+name = "Scratch payload validation never imports routes (STY-183 D6)"
+type = "forbidden"
+source_modules = ["roadmaps_api.scratch_payload"]
+forbidden_modules = ["roadmaps_api.routes"]
+
 [tool.alembic]
 # For Alembic's own command line, run from apps/api to draft a revision by autogenerate
 # (`uv run --locked alembic revision --autogenerate --rev-id NNNN_<slug> -m "<slug>"`,

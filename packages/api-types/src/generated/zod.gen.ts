@@ -45,6 +45,7 @@ export const zErrorCode = z.enum([
     'roadmap.choice_not_listed',
     'roadmap.conflict',
     'scratch.version_conflict',
+    'scratch.unreadable',
     'family.name_taken',
     'family.conflict',
     'tag.retired',
@@ -728,6 +729,14 @@ export const zScratchChoiceChange = z.object({
 });
 
 /**
+ * ScratchChoiceChangeResponse
+ */
+export const zScratchChoiceChangeResponse = z.object({
+    base: z.nullable(z.uuid()),
+    value: z.nullable(z.uuid())
+});
+
+/**
  * ScratchDescriptionChange
  *
  * A roadmap's English service description or an item's description; `null` is none.
@@ -763,6 +772,14 @@ export const zScratchIdSetChange = z.object({
 });
 
 /**
+ * ScratchIdSetChangeResponse
+ */
+export const zScratchIdSetChangeResponse = z.object({
+    base: z.array(z.uuid()),
+    value: z.array(z.uuid())
+});
+
+/**
  * ScratchItemBaseline
  *
  * A removed item as the caller loaded it, English and Welsh (ADR-012 _STY-070_).
@@ -782,12 +799,34 @@ export const zScratchItemBaseline = z.object({
 });
 
 /**
+ * ScratchItemBaselineResponse
+ */
+export const zScratchItemBaselineResponse = z.object({
+    description: z.nullable(zLocalisedTextResponse),
+    details: z.nullable(zLocalisedTextResponse),
+    expectedOutcome: z.nullable(zLocalisedTextResponse),
+    organisationIds: z.array(z.uuid()),
+    phase: z.nullable(zLocalisedTextResponse),
+    placement: zRoadmapItemPlacement,
+    tagIds: z.array(z.uuid()),
+    title: zLocalisedTextResponse
+});
+
+/**
  * ScratchItemRemoval
  *
  * An item the caller removed, with what they loaded so a save can tell it changed.
  */
 export const zScratchItemRemoval = z.object({
     baseline: zScratchItemBaseline,
+    itemId: z.uuid()
+});
+
+/**
+ * ScratchItemRemovalResponse
+ */
+export const zScratchItemRemovalResponse = z.object({
+    baseline: zScratchItemBaselineResponse,
     itemId: z.uuid()
 });
 
@@ -816,6 +855,15 @@ export const zScratchLastUpdatedChange = z.object({
 });
 
 /**
+ * ScratchLastUpdatedChangeResponse
+ */
+export const zScratchLastUpdatedChangeResponse = z.object({
+    base: z.nullable(z.iso.date()),
+    overwrite: z.boolean(),
+    value: z.nullable(z.iso.date())
+});
+
+/**
  * ScratchNewItem
  *
  * An item the caller added, its id made by the editor so a retried save names it again.
@@ -833,6 +881,37 @@ export const zScratchNewItem = z.object({
     placement: zRoadmapItemPlacement,
     tagIds: z.optional(z.array(z.uuid()).check(z.maxLength(100))),
     title: z.string().check(z.minLength(1), z.maxLength(300))
+});
+
+/**
+ * ScratchNewItemResponse
+ */
+export const zScratchNewItemResponse = z.object({
+    description: z.nullable(z.string()),
+    details: z.nullable(z.string()),
+    expectedOutcome: z.nullable(z.string()),
+    id: z.uuid(),
+    organisationIds: z.array(z.uuid()),
+    phase: z.nullable(z.string()),
+    placement: zRoadmapItemPlacement,
+    tagIds: z.array(z.uuid()),
+    title: z.string()
+});
+
+/**
+ * ScratchNewTagResponse
+ */
+export const zScratchNewTagResponse = z.object({
+    id: z.uuid(),
+    name: zLocalisedTextResponse
+});
+
+/**
+ * ScratchOptionalTextChangeResponse
+ */
+export const zScratchOptionalTextChangeResponse = z.object({
+    base: z.nullable(z.string()),
+    value: z.nullable(z.string())
 });
 
 /**
@@ -856,6 +935,14 @@ export const zScratchPlacementChange = z.object({
 });
 
 /**
+ * ScratchPlacementChangeResponse
+ */
+export const zScratchPlacementChangeResponse = z.object({
+    base: zRoadmapItemPlacement,
+    value: zRoadmapItemPlacement
+});
+
+/**
  * ScratchPlacementOrder
  *
  * A placement's items reordered: as loaded (`base`) and as the caller left them.
@@ -867,6 +954,15 @@ export const zScratchPlacementOrder = z.object({
 });
 
 /**
+ * ScratchPlacementOrderResponse
+ */
+export const zScratchPlacementOrderResponse = z.object({
+    base: z.array(z.uuid()),
+    items: z.array(z.uuid()),
+    placement: zRoadmapItemPlacement
+});
+
+/**
  * ScratchProductLeadChange
  *
  * A roadmap's product lead, as the public roadmap names them; `null` is none.
@@ -874,6 +970,64 @@ export const zScratchPlacementOrder = z.object({
 export const zScratchProductLeadChange = z.object({
     base: z.nullable(z.string().check(z.minLength(1), z.maxLength(200))),
     value: z.nullable(z.string().check(z.minLength(1), z.maxLength(200)))
+});
+
+/**
+ * ScratchTextChangeResponse
+ */
+export const zScratchTextChangeResponse = z.object({
+    base: z.string(),
+    value: z.string()
+});
+
+/**
+ * ScratchItemFieldChangesResponse
+ */
+export const zScratchItemFieldChangesResponse = z.object({
+    description: z.nullable(zScratchOptionalTextChangeResponse),
+    details: z.nullable(zScratchOptionalTextChangeResponse),
+    expectedOutcome: z.nullable(zScratchOptionalTextChangeResponse),
+    organisationIds: z.nullable(zScratchIdSetChangeResponse),
+    phase: z.nullable(zScratchOptionalTextChangeResponse),
+    placement: z.nullable(zScratchPlacementChangeResponse),
+    tagIds: z.nullable(zScratchIdSetChangeResponse),
+    title: z.nullable(zScratchTextChangeResponse)
+});
+
+/**
+ * ScratchItemChangeResponse
+ */
+export const zScratchItemChangeResponse = z.object({
+    fields: zScratchItemFieldChangesResponse,
+    itemId: z.uuid()
+});
+
+/**
+ * ScratchRoadmapFieldChangesResponse
+ */
+export const zScratchRoadmapFieldChangesResponse = z.object({
+    categoryId: z.nullable(zScratchChoiceChangeResponse),
+    familyId: z.nullable(zScratchChoiceChangeResponse),
+    lastUpdated: z.nullable(zScratchLastUpdatedChangeResponse),
+    productLead: z.nullable(zScratchOptionalTextChangeResponse),
+    serviceDescription: z.nullable(zScratchOptionalTextChangeResponse),
+    statusLabel: z.nullable(zScratchOptionalTextChangeResponse),
+    title: z.nullable(zScratchTextChangeResponse),
+    vision: z.nullable(zScratchOptionalTextChangeResponse)
+});
+
+/**
+ * RoadmapScratchPayloadResponse
+ *
+ * The caller's normalised scratch payload as `GET …/scratch` returns it (STY-183 D2, D6).
+ */
+export const zRoadmapScratchPayloadResponse = z.object({
+    items: z.array(zScratchItemChangeResponse),
+    newItems: z.array(zScratchNewItemResponse),
+    newTags: z.array(zScratchNewTagResponse),
+    orders: z.array(zScratchPlacementOrderResponse),
+    removals: z.array(zScratchItemRemovalResponse),
+    roadmap: zScratchRoadmapFieldChangesResponse
 });
 
 /**
@@ -929,30 +1083,6 @@ export const zScratchRoadmapFieldChanges = z.object({
 });
 
 /**
- * PutRoadmapScratchRequest
- *
- * The caller's pending edits, the revision their bases were read at and the version guard.
- *
- * `expectedVersion` is required: `null` creates only when no scratch exists, and a UUID
- * updates only when the stored scratch holds that version (STY-220 S2, STY-183 D4). A
- * text `value` is trimmed, and bounded and checked once trimmed, so one of white space
- * alone is refused; a `base` or `baseline` is kept as sent, for a save to compare with
- * the stored value exactly. A list left out is empty, and `roadmap` left out edits none
- * of its fields. No list names an item, a new item's id or a placement twice
- * (`duplicate_id`, `duplicate_placement`). Edits whose stored form passes the scratch's
- * 2 MiB bound are refused whole (`payload_too_large`).
- */
-export const zPutRoadmapScratchRequest = z.object({
-    baseRevision: z.int().check(z.gte(1), z.lte(9007199254740991)),
-    expectedVersion: z.nullable(z.uuid()),
-    items: z.optional(z.array(zScratchItemChange).check(z.maxLength(500))),
-    newItems: z.optional(z.array(zScratchNewItem).check(z.maxLength(500))),
-    orders: z.optional(z.array(zScratchPlacementOrder).check(z.maxLength(6))),
-    removals: z.optional(z.array(zScratchItemRemoval).check(z.maxLength(500))),
-    roadmap: z.optional(zScratchRoadmapFieldChanges)
-});
-
-/**
  * SignInStartRequest
  */
 export const zSignInStartRequest = z.object({
@@ -977,6 +1107,28 @@ export const zSignOutResponse = z.object({
 });
 
 /**
+ * StoredRoadmapScratchResponse
+ *
+ * The caller's stored scratch and the tenant tags its payload references (STY-183 D2, D8).
+ */
+export const zStoredRoadmapScratchResponse = z.object({
+    baseRevision: z.int(),
+    payload: zRoadmapScratchPayloadResponse,
+    tags: z.array(zRoadmapTagResponse),
+    updatedAt: z.iso.datetime(),
+    version: z.uuid()
+});
+
+/**
+ * GetRoadmapScratchResponse
+ *
+ * `GET …/scratch`'s envelope: `null` when the caller holds no scratch (STY-183 D2).
+ */
+export const zGetRoadmapScratchResponse = z.object({
+    scratch: z.nullable(zStoredRoadmapScratchResponse)
+});
+
+/**
  * TagNameRequest
  *
  * A tag's name: English always, Welsh optional (absent or `null`).
@@ -994,6 +1146,41 @@ export const zTagNameRequest = z.object({
 export const zMatchOrAddTagRequest = z.object({
     id: z.string(),
     name: zTagNameRequest
+});
+
+/**
+ * ScratchNewTag
+ *
+ * A private pending tag kept in a scratch until Save resolves it via `POST /tags`.
+ */
+export const zScratchNewTag = z.object({
+    id: z.string(),
+    name: zTagNameRequest
+});
+
+/**
+ * PutRoadmapScratchRequest
+ *
+ * The caller's pending edits, the revision their bases were read at and the version guard.
+ *
+ * `expectedVersion` is required: `null` creates only when no scratch exists, and a UUID
+ * updates only when the stored scratch holds that version (STY-220 S2, STY-183 D4). A
+ * text `value` is trimmed, and bounded and checked once trimmed, so one of white space
+ * alone is refused; a `base` or `baseline` is kept as sent, for a save to compare with
+ * the stored value exactly. A list left out is empty, and `roadmap` left out edits none
+ * of its fields. No list names an item, a new item's id or a placement twice
+ * (`duplicate_id`, `duplicate_placement`). Edits whose stored form passes the scratch's
+ * 2 MiB bound are refused whole (`payload_too_large`).
+ */
+export const zPutRoadmapScratchRequest = z.object({
+    baseRevision: z.int().check(z.gte(1), z.lte(9007199254740991)),
+    expectedVersion: z.nullable(z.uuid()),
+    items: z.optional(z.array(zScratchItemChange).check(z.maxLength(500))),
+    newItems: z.optional(z.array(zScratchNewItem).check(z.maxLength(500))),
+    newTags: z.optional(z.array(zScratchNewTag).check(z.maxLength(100))),
+    orders: z.optional(z.array(zScratchPlacementOrder).check(z.maxLength(6))),
+    removals: z.optional(z.array(zScratchItemRemoval).check(z.maxLength(500))),
+    roadmap: z.optional(zScratchRoadmapFieldChanges)
 });
 
 export const zSignInCallbackApiV1AuthCallbackProviderGetPath = z.object({
@@ -1326,6 +1513,16 @@ export const zDeleteRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratch
  * Successful Response
  */
 export const zDeleteRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchDeleteResponse = zRoadmapScratchDeletedResponse;
+
+export const zGetRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchGetPath = z.object({
+    tenantSlug: z.string(),
+    roadmapId: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchGetResponse = zGetRoadmapScratchResponse;
 
 export const zPutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutBody = zPutRoadmapScratchRequest;
 

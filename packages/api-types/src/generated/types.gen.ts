@@ -147,7 +147,7 @@ export type CreateRoadmapRequest = {
 /**
  * ErrorCode
  */
-export type ErrorCode = 'auth.unauthenticated' | 'auth.person_mismatch' | 'auth.provider_not_enabled' | 'auth.provider_unavailable' | 'authz.forbidden' | 'request.origin_not_allowed' | 'request.unsupported_media_type' | 'request.not_found' | 'request.method_not_allowed' | 'request.invalid' | 'request.idempotency_conflict' | 'roadmap.short_name_taken' | 'roadmap.choice_not_listed' | 'roadmap.conflict' | 'scratch.version_conflict' | 'family.name_taken' | 'family.conflict' | 'tag.retired' | 'invitation.already_pending' | 'invitation.not_pending' | 'invitation.role_not_found' | 'invitation.email_domain_not_allowed' | 'invitation.pending_limit_reached' | 'invitation.unavailable' | 'member.last_admin' | 'member.role_not_found' | 'assignment.not_eligible' | 'service.not_ready' | 'service.unavailable' | 'server.internal_error';
+export type ErrorCode = 'auth.unauthenticated' | 'auth.person_mismatch' | 'auth.provider_not_enabled' | 'auth.provider_unavailable' | 'authz.forbidden' | 'request.origin_not_allowed' | 'request.unsupported_media_type' | 'request.not_found' | 'request.method_not_allowed' | 'request.invalid' | 'request.idempotency_conflict' | 'roadmap.short_name_taken' | 'roadmap.choice_not_listed' | 'roadmap.conflict' | 'scratch.version_conflict' | 'scratch.unreadable' | 'family.name_taken' | 'family.conflict' | 'tag.retired' | 'invitation.already_pending' | 'invitation.not_pending' | 'invitation.role_not_found' | 'invitation.email_domain_not_allowed' | 'invitation.pending_limit_reached' | 'invitation.unavailable' | 'member.last_admin' | 'member.role_not_found' | 'assignment.not_eligible' | 'service.not_ready' | 'service.unavailable' | 'server.internal_error';
 
 /**
  * ErrorResponse
@@ -225,6 +225,15 @@ export type FamilyNameChange = {
      * Value
      */
     value: string;
+};
+
+/**
+ * GetRoadmapScratchResponse
+ *
+ * `GET …/scratch`'s envelope: `null` when the caller holds no scratch (STY-183 D2).
+ */
+export type GetRoadmapScratchResponse = {
+    scratch: StoredRoadmapScratchResponse | null;
 };
 
 /**
@@ -686,6 +695,10 @@ export type PutRoadmapScratchRequest = {
      */
     newItems?: Array<ScratchNewItem>;
     /**
+     * Newtags
+     */
+    newTags?: Array<ScratchNewTag>;
+    /**
      * Orders
      */
     orders?: Array<ScratchPlacementOrder>;
@@ -916,6 +929,35 @@ export type RoadmapScratchDeletedResponse = {
 };
 
 /**
+ * RoadmapScratchPayloadResponse
+ *
+ * The caller's normalised scratch payload as `GET …/scratch` returns it (STY-183 D2, D6).
+ */
+export type RoadmapScratchPayloadResponse = {
+    /**
+     * Items
+     */
+    items: Array<ScratchItemChangeResponse>;
+    /**
+     * Newitems
+     */
+    newItems: Array<ScratchNewItemResponse>;
+    /**
+     * Newtags
+     */
+    newTags: Array<ScratchNewTagResponse>;
+    /**
+     * Orders
+     */
+    orders: Array<ScratchPlacementOrderResponse>;
+    /**
+     * Removals
+     */
+    removals: Array<ScratchItemRemovalResponse>;
+    roadmap: ScratchRoadmapFieldChangesResponse;
+};
+
+/**
  * RoadmapScratchResponse
  *
  * The scratch as written: its new version, fresh on every write, which a save names.
@@ -1136,6 +1178,20 @@ export type ScratchChoiceChange = {
 };
 
 /**
+ * ScratchChoiceChangeResponse
+ */
+export type ScratchChoiceChangeResponse = {
+    /**
+     * Base
+     */
+    base: string | null;
+    /**
+     * Value
+     */
+    value: string | null;
+};
+
+/**
  * ScratchDescriptionChange
  *
  * A roadmap's English service description or an item's description; `null` is none.
@@ -1189,6 +1245,20 @@ export type ScratchIdSetChange = {
 };
 
 /**
+ * ScratchIdSetChangeResponse
+ */
+export type ScratchIdSetChangeResponse = {
+    /**
+     * Base
+     */
+    base: Array<string>;
+    /**
+     * Value
+     */
+    value: Array<string>;
+};
+
+/**
  * ScratchItemBaseline
  *
  * A removed item as the caller loaded it, English and Welsh (ADR-012 _STY-070_).
@@ -1214,12 +1284,43 @@ export type ScratchItemBaseline = {
 };
 
 /**
+ * ScratchItemBaselineResponse
+ */
+export type ScratchItemBaselineResponse = {
+    description: LocalisedTextResponse | null;
+    details: LocalisedTextResponse | null;
+    expectedOutcome: LocalisedTextResponse | null;
+    /**
+     * Organisationids
+     */
+    organisationIds: Array<string>;
+    phase: LocalisedTextResponse | null;
+    placement: RoadmapItemPlacement;
+    /**
+     * Tagids
+     */
+    tagIds: Array<string>;
+    title: LocalisedTextResponse;
+};
+
+/**
  * ScratchItemChange
  *
  * An existing item's edited fields.
  */
 export type ScratchItemChange = {
     fields: ScratchItemFieldChanges;
+    /**
+     * Itemid
+     */
+    itemId: string;
+};
+
+/**
+ * ScratchItemChangeResponse
+ */
+export type ScratchItemChangeResponse = {
+    fields: ScratchItemFieldChangesResponse;
     /**
      * Itemid
      */
@@ -1243,12 +1344,37 @@ export type ScratchItemFieldChanges = {
 };
 
 /**
+ * ScratchItemFieldChangesResponse
+ */
+export type ScratchItemFieldChangesResponse = {
+    description: ScratchOptionalTextChangeResponse | null;
+    details: ScratchOptionalTextChangeResponse | null;
+    expectedOutcome: ScratchOptionalTextChangeResponse | null;
+    organisationIds: ScratchIdSetChangeResponse | null;
+    phase: ScratchOptionalTextChangeResponse | null;
+    placement: ScratchPlacementChangeResponse | null;
+    tagIds: ScratchIdSetChangeResponse | null;
+    title: ScratchTextChangeResponse | null;
+};
+
+/**
  * ScratchItemRemoval
  *
  * An item the caller removed, with what they loaded so a save can tell it changed.
  */
 export type ScratchItemRemoval = {
     baseline: ScratchItemBaseline;
+    /**
+     * Itemid
+     */
+    itemId: string;
+};
+
+/**
+ * ScratchItemRemovalResponse
+ */
+export type ScratchItemRemovalResponse = {
+    baseline: ScratchItemBaselineResponse;
     /**
      * Itemid
      */
@@ -1288,6 +1414,24 @@ export type ScratchLastUpdatedChange = {
      * Overwrite
      */
     overwrite?: boolean;
+    /**
+     * Value
+     */
+    value: string | null;
+};
+
+/**
+ * ScratchLastUpdatedChangeResponse
+ */
+export type ScratchLastUpdatedChangeResponse = {
+    /**
+     * Base
+     */
+    base: string | null;
+    /**
+     * Overwrite
+     */
+    overwrite: boolean;
     /**
      * Value
      */
@@ -1341,6 +1485,85 @@ export type ScratchNewItem = {
 };
 
 /**
+ * ScratchNewItemResponse
+ */
+export type ScratchNewItemResponse = {
+    /**
+     * Description
+     */
+    description: string | null;
+    /**
+     * Details
+     */
+    details: string | null;
+    /**
+     * Expectedoutcome
+     */
+    expectedOutcome: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Organisationids
+     */
+    organisationIds: Array<string>;
+    /**
+     * Phase
+     */
+    phase: string | null;
+    placement: RoadmapItemPlacement;
+    /**
+     * Tagids
+     */
+    tagIds: Array<string>;
+    /**
+     * Title
+     */
+    title: string;
+};
+
+/**
+ * ScratchNewTag
+ *
+ * A private pending tag kept in a scratch until Save resolves it via `POST /tags`.
+ */
+export type ScratchNewTag = {
+    /**
+     * Id
+     *
+     * A UUIDv7 the editor makes for the pending tag.
+     */
+    id: string;
+    name: TagNameRequest;
+};
+
+/**
+ * ScratchNewTagResponse
+ */
+export type ScratchNewTagResponse = {
+    /**
+     * Id
+     */
+    id: string;
+    name: LocalisedTextResponse;
+};
+
+/**
+ * ScratchOptionalTextChangeResponse
+ */
+export type ScratchOptionalTextChangeResponse = {
+    /**
+     * Base
+     */
+    base: string | null;
+    /**
+     * Value
+     */
+    value: string | null;
+};
+
+/**
  * ScratchOutcomeChange
  *
  * A roadmap's English vision or an item's expected outcome; `null` is none.
@@ -1367,11 +1590,34 @@ export type ScratchPlacementChange = {
 };
 
 /**
+ * ScratchPlacementChangeResponse
+ */
+export type ScratchPlacementChangeResponse = {
+    base: RoadmapItemPlacement;
+    value: RoadmapItemPlacement;
+};
+
+/**
  * ScratchPlacementOrder
  *
  * A placement's items reordered: as loaded (`base`) and as the caller left them.
  */
 export type ScratchPlacementOrder = {
+    /**
+     * Base
+     */
+    base: Array<string>;
+    /**
+     * Items
+     */
+    items: Array<string>;
+    placement: RoadmapItemPlacement;
+};
+
+/**
+ * ScratchPlacementOrderResponse
+ */
+export type ScratchPlacementOrderResponse = {
     /**
      * Base
      */
@@ -1413,6 +1659,34 @@ export type ScratchRoadmapFieldChanges = {
     statusLabel?: ScratchLabelChange | null;
     title?: ScratchTitleChange | null;
     vision?: ScratchOutcomeChange | null;
+};
+
+/**
+ * ScratchRoadmapFieldChangesResponse
+ */
+export type ScratchRoadmapFieldChangesResponse = {
+    categoryId: ScratchChoiceChangeResponse | null;
+    familyId: ScratchChoiceChangeResponse | null;
+    lastUpdated: ScratchLastUpdatedChangeResponse | null;
+    productLead: ScratchOptionalTextChangeResponse | null;
+    serviceDescription: ScratchOptionalTextChangeResponse | null;
+    statusLabel: ScratchOptionalTextChangeResponse | null;
+    title: ScratchTextChangeResponse | null;
+    vision: ScratchOptionalTextChangeResponse | null;
+};
+
+/**
+ * ScratchTextChangeResponse
+ */
+export type ScratchTextChangeResponse = {
+    /**
+     * Base
+     */
+    base: string;
+    /**
+     * Value
+     */
+    value: string;
 };
 
 /**
@@ -1470,6 +1744,31 @@ export type SignOutResponse = {
      * Status
      */
     status?: 'ok';
+};
+
+/**
+ * StoredRoadmapScratchResponse
+ *
+ * The caller's stored scratch and the tenant tags its payload references (STY-183 D2, D8).
+ */
+export type StoredRoadmapScratchResponse = {
+    /**
+     * Baserevision
+     */
+    baseRevision: number;
+    payload: RoadmapScratchPayloadResponse;
+    /**
+     * Tags
+     */
+    tags: Array<RoadmapTagResponse>;
+    /**
+     * Updatedat
+     */
+    updatedAt: string;
+    /**
+     * Version
+     */
+    version: string;
 };
 
 /**
@@ -2321,6 +2620,37 @@ export type DeleteRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchDe
 };
 
 export type DeleteRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchDeleteResponse = DeleteRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchDeleteResponses[keyof DeleteRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchDeleteResponses];
+
+export type GetRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchGetData = {
+    body?: never;
+    path: {
+        tenantSlug: string;
+        /**
+         * Roadmapid
+         */
+        roadmapId: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/scratch';
+};
+
+export type GetRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type GetRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchGetError = GetRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchGetErrors[keyof GetRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchGetErrors];
+
+export type GetRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: GetRoadmapScratchResponse;
+};
+
+export type GetRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchGetResponse = GetRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchGetResponses[keyof GetRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchGetResponses];
 
 export type PutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutData = {
     body: PutRoadmapScratchRequest;

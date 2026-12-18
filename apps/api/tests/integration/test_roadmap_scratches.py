@@ -34,6 +34,7 @@ from roadmaps_api.models import (
     ChangeSummary,
     RoadmapScratch,
 )
+from roadmaps_api.repositories.lists import TenantListsRepository
 from roadmaps_api.repositories.roadmap_scratches import RoadmapScratchesRepository, ScratchVersion
 from roadmaps_api.roles import APP_ROLE, OWNER_ROLE, SCRATCH_DEFINER_ROLE
 from roadmaps_api.scratch_payload import RoadmapScratchPayload
@@ -516,3 +517,40 @@ def test_an_unset_or_empty_tenant_or_person_reads_and_writes_no_scratch(
     stored = _stored(worker_database, env)
     assert stored is not None
     assert (stored.version, stored.payload) == (written.version, PAYLOAD)
+
+
+def test_tenant_lists_tags_reads_active_and_retired_tags_with_explicit_tenant_filter(
+    sessions: sessionmaker[Session],
+    scratches_env: ScratchesFixture,
+    worker_database: str,
+) -> None:
+    """STY-183 D8: referenced-tag lookup includes retired tags and filters explicitly on tenant."""
+    env = scratches_env
+    with harness.admin_session(worker_database) as session:
+        with seeding.lists_change_set(session, env.tenant_a, "tags-a"):
+            banana = seeding.tag(session, env.tenant_a, "banana", name_cy="banana").id
+            apple = seeding.tag(session, env.tenant_a, "Apple").id
+            cherry = seeding.tag(session, env.tenant_a, "cherry", retired_at=seeding.SEED_TIME).id
+            seeding.tag(session, env.tenant_a, "unreferenced")
+        with seeding.lists_change_set(session, env.tenant_b, "tags-b"):
+            beta_tag = seeding.tag(session, env.tenant_b, "Beta secret").id
+        session.commit()
+
+    with _session(sessions, env.tenant_a, env.lead) as session:
+        repo = TenantListsRepository(session, env.tenant_a)
+        assert list(repo.tags(())) == []
+        found = repo.tags((cherry, banana, apple, beta_tag, uuid.uuid7()))
+        assert [(tag.id, tag.name_en, tag.name_cy) for tag in found] == [
+            (apple, "Apple", None),
+            (banana, "banana", "banana"),
+            (cherry, "cherry", None),
+        ]
+
+    # Defense-in-depth proof (as `roadmaps_app`, never superuser): under Tenant B's RLS,
+    # Tenant B's tag is visible to PostgreSQL RLS, so only the explicit `tenant_id` filter
+    # keeps `TenantListsRepository(session, tenant_a).tags([beta_tag])` empty.
+    with _session(sessions, env.tenant_b, env.lead) as session:
+        assert list(TenantListsRepository(session, env.tenant_a).tags((beta_tag,))) == []
+        assert [
+            tag.id for tag in TenantListsRepository(session, env.tenant_b).tags((beta_tag,))
+        ] == [beta_tag]

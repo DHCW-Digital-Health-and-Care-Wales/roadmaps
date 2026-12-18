@@ -1,4 +1,4 @@
-"""STY-154 S1, STY-148 S1: `POST …/save` and `…/save-and-publish`, and each refusal's wire.
+"""STY-154, STY-148, STY-221: `POST …/save` and `…/save-and-publish`, and each refusal's wire.
 
 Through the real app over real PostgreSQL 18 as `roadmaps_app`, with the caller's
 principal injected, each scratch written by `PUT …/scratch`. What the save decides for
@@ -33,11 +33,22 @@ from tests.roadmap_saves import (
     lead_edits,
     seed_save_fixture,
 )
-from tests.support import RESPONSE_HEADERS, SAME_ORIGIN_HEADERS, make_principal, make_settings
+from tests.support import (
+    RESPONSE_HEADERS,
+    SAME_ORIGIN_HEADERS,
+    Lines,
+    make_principal,
+    make_settings,
+)
 
 SCRATCH_VERSION_CONFLICT: Final = {
     "detail": "The pending edits are not at the expected version.",
     "code": "scratch.version_conflict",
+    "params": {},
+}
+SCRATCH_UNREADABLE: Final = {
+    "detail": "The pending edits could not be read.",
+    "code": "scratch.unreadable",
     "params": {},
 }
 IDEMPOTENCY_CONFLICT: Final = {
@@ -466,3 +477,53 @@ def test_save_and_publish_takes_no_republish_flag(api: Api, env: SaveFixture) ->
     assert (response.status_code, response.json()["code"]) == (422, "request.invalid")
     [error] = response.json()["params"]["errors"]
     assert (error["loc"], error["type"]) == (["body"], "extra_forbidden")
+
+
+@pytest.mark.parametrize("route", ["save", "save-and-publish"])
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        ({"schema_version": 99}, "schema_version"),
+        ({"payload": {"items": "PLANTED-UNREADABLE"}}, "payload"),
+    ],
+    ids=["schema_version", "payload"],
+)
+def test_both_save_routes_answer_409_scratch_unreadable_and_log_safe_ids(  # noqa: PLR0913, PLR0917
+    api: Api,
+    env: SaveFixture,
+    worker_database: str,
+    lines: Lines,
+    route: str,
+    change: dict[str, Any],
+    reason: str,
+) -> None:
+    """STY-183 D3: both Save routes share the stored reader and answer `scratch.unreadable`."""
+    version = api.put_scratch("lead", {"roadmap": {"title": edit("Roadmap roadmap", "Saved")}})
+    with harness.admin_session(worker_database) as session:
+        scratch = session.scalars(
+            select(RoadmapScratch).where(
+                RoadmapScratch.roadmap_id == env.roadmap,
+                RoadmapScratch.person_id == env.people["lead"],
+            )
+        ).one()
+        for column, value in change.items():
+            setattr(scratch, column, value)
+        session.commit()
+    change_sets = _change_sets(worker_database)
+
+    response = api.save("lead", version, route=route)
+
+    assert (response.status_code, response.json()) == (409, SCRATCH_UNREADABLE)
+    assert "PLANTED-UNREADABLE" not in response.text
+    assert _change_sets(worker_database) == change_sets
+    assert _active_snapshot(worker_database, env) is None
+    assert _scratch_versions(worker_database, env) == {"lead": version}
+    logged = lines.read()
+    [event_line] = [line for line in logged if line.get("message") == "roadmap_scratch.unreadable"]
+    assert (
+        event_line["tenant_id"],
+        event_line["person_id"],
+        event_line["roadmap_id"],
+        event_line["reason"],
+    ) == (str(env.alpha), str(env.people["lead"]), str(env.roadmap), reason)
+    assert "PLANTED-UNREADABLE" not in str(logged)

@@ -155,6 +155,7 @@ class AuthzFixture:
     tenant_a_slug: str
     tenant_b_id: uuid.UUID
     tenant_b_slug: str
+    tag_b_id: uuid.UUID
     roles_a: dict[ShippedRoleKey, uuid.UUID]
     roles_b: dict[ShippedRoleKey, uuid.UUID]
     admin_a: uuid.UUID
@@ -273,6 +274,8 @@ def authz_data(
 
         with seeding.lists_change_set(session, tenant_a_id, "lists-a"):
             seeding.family(session, tenant_a_id, "Family A", family_id=FAMILY_A_ID)
+        with seeding.lists_change_set(session, tenant_b_id, "lists-b"):
+            tag_b_id = seeding.tag(session, tenant_b_id, "Secret Tenant B Tag").id
         seeding.roadmap(session, tenant_a_id, "roadmap-a", roadmap_id=ROADMAP_A_ID)
         seeding.roadmap(
             session, tenant_a_id, "roadmap-a-publishing", roadmap_id=ROADMAP_A_PUBLISHING_ID
@@ -300,6 +303,7 @@ def authz_data(
         tenant_a_slug="tenant-a",
         tenant_b_id=tenant_b_id,
         tenant_b_slug="tenant-b",
+        tag_b_id=tag_b_id,
         roles_a=roles_a,
         roles_b=roles_b,
         admin_a=admin_a,
@@ -670,6 +674,11 @@ CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
     # Public mode's alone (STY-161): the public-mode app serves it (`served`).
     ("GET", "/api/v1/public/{tenantSlug}/roadmaps"): CallSpec(
         RoutePolicy(PolicyKind.PUBLIC), lambda slug: f"/api/v1/public/{slug}/roadmaps"
+    ),
+    ("GET", "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/scratch"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_MEMBER),
+        lambda slug: f"/api/v1/tenants/{slug}/roadmaps/{ROADMAP_A_ID}/scratch",
+        member_allowed=_may_edit,
     ),
     ("PUT", "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/scratch"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_MEMBER),
@@ -1155,6 +1164,62 @@ def test_cross_tenant_sweep_returns_404_and_changes_nothing(
             else:
                 assert (response.status_code, response.json()) == (200, {"status": "ok"})
             assert worker_admin.execute(WRITE_COUNTS_SQL).fetchone() == before_count
+
+
+def test_cross_tenant_tag_uuid_in_scratch_never_resolves_on_get_scratch(
+    authz_app: FastAPI, authz_data: AuthzFixture
+) -> None:
+    """STY-221 S6 / STY-183 D8: a foreign tenant's tag UUID in a scratch never resolves its name."""
+    item_id = str(uuid.uuid7())
+    removed_id = str(uuid.uuid7())
+    new_item_id = str(uuid.uuid7())
+    scratch_path = (
+        f"/api/v1/tenants/{authz_data.tenant_a_slug}/roadmaps/{ROADMAP_A_SCRATCH_ID}/scratch"
+    )
+    tag_b = str(authz_data.tag_b_id)
+    # Multi-tenant member (Admin in Tenant A, Viewer in Tenant B) places Tenant B's tag UUID
+    # in every payload tag slot on Tenant A's scratch.
+    _set_principal(authz_app, authz_data.multi_ab)
+    with TestClient(authz_app) as client:
+        put_res = client.put(
+            scratch_path,
+            headers=_headers_for("PUT", authz_data.multi_ab),
+            json={
+                "baseRevision": 1,
+                "expectedVersion": None,
+                "items": [
+                    {
+                        "itemId": item_id,
+                        "fields": {"tagIds": {"base": [tag_b], "value": [tag_b]}},
+                    }
+                ],
+                "newItems": [
+                    {
+                        "id": new_item_id,
+                        "title": "Cross-tenant tag probe",
+                        "placement": "now",
+                        "tagIds": [tag_b],
+                    }
+                ],
+                "removals": [
+                    {
+                        "itemId": removed_id,
+                        "baseline": {
+                            "placement": "now",
+                            "title": {"en": "Gone"},
+                            "tagIds": [tag_b],
+                        },
+                    }
+                ],
+            },
+        )
+        assert put_res.status_code == 200, put_res.text
+
+        get_res = client.get(scratch_path)
+
+    assert get_res.status_code == 200, get_res.text
+    assert get_res.json()["scratch"]["tags"] == []
+    assert "Secret Tenant B Tag" not in get_res.text
 
 
 # ---------------------------------------------------------------------------

@@ -24,6 +24,7 @@ const CODES: Readonly<Record<ErrorCode, readonly [number, ...Mapping]>> = {
   "roadmap.choice_not_listed": [409, "unknown", false],
   "roadmap.conflict": [409, "unknown", false],
   "scratch.version_conflict": [409, "unknown", false],
+  "scratch.unreadable": [409, "unknown", false],
   "family.name_taken": [409, "unknown", false],
   "family.conflict": [409, "unknown", false],
   "tag.retired": [409, "unknown", false],

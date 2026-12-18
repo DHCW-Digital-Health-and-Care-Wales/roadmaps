@@ -49,6 +49,7 @@ class ErrorCode(StrEnum):
     ROADMAP_CHOICE_NOT_LISTED = "roadmap.choice_not_listed"
     ROADMAP_CONFLICT = "roadmap.conflict"
     SCRATCH_VERSION_CONFLICT = "scratch.version_conflict"
+    SCRATCH_UNREADABLE = "scratch.unreadable"
     FAMILY_NAME_TAKEN = "family.name_taken"
     FAMILY_CONFLICT = "family.conflict"
     TAG_RETIRED = "tag.retired"
@@ -121,6 +122,10 @@ _ERRORS: Final[dict[ErrorCode, tuple[HTTPStatus, str]]] = {
     ErrorCode.SCRATCH_VERSION_CONFLICT: (
         HTTPStatus.CONFLICT,
         "The pending edits are not at the expected version.",
+    ),
+    ErrorCode.SCRATCH_UNREADABLE: (
+        HTTPStatus.CONFLICT,
+        "The pending edits could not be read.",
     ),
     ErrorCode.FAMILY_NAME_TAKEN: (
         HTTPStatus.CONFLICT,

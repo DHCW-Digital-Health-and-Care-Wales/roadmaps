@@ -82,6 +82,20 @@ class TenantListsRepository:
             select(Tag).where(Tag.tenant_id == self._tenant_id, Tag.id == tag_id)
         )
 
+    def tags(self, tag_ids: Collection[UUID]) -> Sequence[Tag]:
+        """The tenant's tags with `tag_ids`, active or retired, by English name then id.
+
+        Filters explicitly on `tenant_id` in addition to tenant RLS (STY-183 D8).
+        """
+        if not tag_ids:
+            return ()
+        statement = (
+            select(Tag)
+            .where(Tag.tenant_id == self._tenant_id, Tag.id.in_(tag_ids))
+            .order_by(func.lower(func.btrim(Tag.name_en)), Tag.id)
+        )
+        return self._session.scalars(statement).all()
+
     def tag_named(self, name_en: str) -> Tag | None:
         """The tag, active or retired, whose English name folds as `name_en` does.
 

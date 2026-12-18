@@ -1,13 +1,14 @@
-"""A roadmap scratch's wire and stored payload (ADR-015 _EPC-026 amendments_, STY-153, STY-220).
+"""A roadmap scratch's wire and stored payload (ADR-015, STY-153, STY-220, STY-221).
 
 `PUT …/roadmaps/{roadmapId}/scratch` takes a `PutRoadmapScratchRequest`: `baseRevision`,
 `expectedVersion` (`null` to create only when absent, a UUID to update only when matched;
 STY-220 S2, STY-183 D4) and the caller's pending edits, each edited field carrying the
-`base` it was edited from (D2), each reordered placement its `base` order and each removal
-its item's full bilingual `baseline` (D3). The scratch stores
-`RoadmapScratchPayload.stored_payload()`, the edits normalised (values trimmed, every
-defaulted key written out, without `baseRevision` or `expectedVersion`), never the
-request's JSON.
+`base` it was edited from (D2), each reordered placement its `base` order, each removal
+its item's full bilingual `baseline` (D3), and optional private `newTags` (STY-221 S4,
+STY-183 D6). The scratch stores `RoadmapScratchPayload.stored_payload()`, the edits
+normalised (values trimmed, tag names collapsed, every defaulted key written out, without
+`baseRevision` or `expectedVersion`), never the request's JSON. `GET …/scratch` returns
+the typed `ApiResponseModel` mirror (`RoadmapScratchPayloadResponse`, STY-183 D2).
 
 Every string and collection is bounded natively (ADR-020 _DEF-043 amendments_), by the
 `char_length` bounds of the columns its value is written to (`models.py`), so a save
@@ -65,15 +66,22 @@ from roadmaps_api.wire import (
     REQUEST_TEXT,
     STORED_TEXT,
     ApiRequestModel,
+    ApiResponseModel,
+    LocalisedTextResponse,
     LocalisedTextValue,
     ProductLeadValue,
+    TagNameRequest,
+    localised,
+    localised_text,
+    optional_localised,
 )
 
 # The payload's shape as `roadmap_scratches.schema_version` names it.
 SCRATCH_SCHEMA_VERSION: Final = 1
 # How many entries a list holds at most: the items a scratch names in each of `items`,
 # `newItems`, `removals` and one placement's order, far past the tens a roadmap shows; the
-# tags or organisations of one item; and every placement once.
+# tags or organisations of one item, and a scratch's pending `newTags`; and every
+# placement once.
 SCRATCH_MAX_ITEMS: Final = 500
 SCRATCH_MAX_LINKS: Final = 100
 SCRATCH_MAX_ORDERS: Final = len(ROADMAP_ITEM_PLACEMENTS)
@@ -381,6 +389,13 @@ class ScratchItemRemoval(ApiRequestModel):
     baseline: ScratchItemBaseline
 
 
+class ScratchNewTag(ApiRequestModel):
+    """A private pending tag kept in a scratch until Save resolves it via `POST /tags`."""
+
+    id: Annotated[UUID7, Field(description="A UUIDv7 the editor makes for the pending tag.")]
+    name: TagNameRequest
+
+
 class _Edit[T](Protocol):
     """Any scratch field's edit, as the merge reads it."""
 
@@ -511,10 +526,35 @@ class RoadmapScratchPayload(ApiRequestModel):
         FailFast(),
         _unique(lambda removal: removal.item_id, "duplicate_id"),
     ] = Field(default_factory=list)
+    new_tags: Annotated[
+        list[ScratchNewTag],
+        Field(max_length=SCRATCH_MAX_LINKS),
+        FailFast(),
+        _unique(lambda tag: tag.id, "duplicate_id"),
+        _unique(lambda tag: tag.name.en.lower(), "duplicate_name"),
+    ] = Field(default_factory=list)
 
     def stored_payload(self) -> dict[str, Any]:
         """The edits as the scratch stores them: JSON, camelCase, every key written out."""
         return self.model_dump(mode="json", include=set(RoadmapScratchPayload.model_fields))
+
+    def referenced_tag_ids(self) -> frozenset[UUID]:
+        """Every tag UUID the payload references, excluding `newTags` IDs (STY-183 D8).
+
+        Covers `items[].fields.tagIds.base`, `items[].fields.tagIds.value`,
+        `newItems[].tagIds` and `removals[].baseline.tagIds`.
+        """
+        ids: set[UUID] = set()
+        for change in self.items:
+            if change.fields.tag_ids is not None:
+                ids.update(change.fields.tag_ids.base)
+                ids.update(change.fields.tag_ids.value)
+        for new_item in self.new_items:
+            ids.update(new_item.tag_ids)
+        for removal in self.removals:
+            ids.update(removal.baseline.tag_ids)
+        ids.difference_update(tag.id for tag in self.new_tags)
+        return frozenset(ids)
 
     def changes(self) -> ScratchChanges:
         """The edits as the merge takes them (`roadmap_merge.py`, STY-147).
@@ -561,3 +601,259 @@ class PutRoadmapScratchRequest(RoadmapScratchPayload):
 
     base_revision: Annotated[int, Field(ge=1, le=_MAX_REVISION)]
     expected_version: UUID | None
+
+
+# Typed `ApiResponseModel` mirror of `RoadmapScratchPayload` for `GET …/scratch` (STY-183 D2).
+# Optional response fields stay required keys (`X | None` with no default; ADR-017 _STY-116
+# amendments_), and every model is built with explicit keyword constructors.
+
+
+class ScratchTextChangeResponse(ApiResponseModel):
+    base: str
+    value: str
+
+
+class ScratchOptionalTextChangeResponse(ApiResponseModel):
+    base: str | None
+    value: str | None
+
+
+class ScratchChoiceChangeResponse(ApiResponseModel):
+    base: UUID | None
+    value: UUID | None
+
+
+class ScratchLastUpdatedChangeResponse(ApiResponseModel):
+    base: date | None
+    value: date | None
+    overwrite: bool
+
+
+class ScratchPlacementChangeResponse(ApiResponseModel):
+    base: RoadmapItemPlacement
+    value: RoadmapItemPlacement
+
+
+class ScratchIdSetChangeResponse(ApiResponseModel):
+    base: list[UUID]
+    value: list[UUID]
+
+
+class ScratchRoadmapFieldChangesResponse(ApiResponseModel):
+    title: ScratchTextChangeResponse | None
+    status_label: ScratchOptionalTextChangeResponse | None
+    product_lead: ScratchOptionalTextChangeResponse | None
+    vision: ScratchOptionalTextChangeResponse | None
+    service_description: ScratchOptionalTextChangeResponse | None
+    family_id: ScratchChoiceChangeResponse | None
+    category_id: ScratchChoiceChangeResponse | None
+    last_updated: ScratchLastUpdatedChangeResponse | None
+
+
+class ScratchItemFieldChangesResponse(ApiResponseModel):
+    title: ScratchTextChangeResponse | None
+    description: ScratchOptionalTextChangeResponse | None
+    expected_outcome: ScratchOptionalTextChangeResponse | None
+    phase: ScratchOptionalTextChangeResponse | None
+    placement: ScratchPlacementChangeResponse | None
+    details: ScratchOptionalTextChangeResponse | None
+    tag_ids: ScratchIdSetChangeResponse | None
+    organisation_ids: ScratchIdSetChangeResponse | None
+
+
+class ScratchItemChangeResponse(ApiResponseModel):
+    item_id: UUID
+    fields: ScratchItemFieldChangesResponse
+
+
+class ScratchNewItemResponse(ApiResponseModel):
+    id: UUID
+    title: str
+    placement: RoadmapItemPlacement
+    description: str | None
+    expected_outcome: str | None
+    phase: str | None
+    details: str | None
+    tag_ids: list[UUID]
+    organisation_ids: list[UUID]
+
+
+class ScratchPlacementOrderResponse(ApiResponseModel):
+    placement: RoadmapItemPlacement
+    base: list[UUID]
+    items: list[UUID]
+
+
+class ScratchItemBaselineResponse(ApiResponseModel):
+    placement: RoadmapItemPlacement
+    title: LocalisedTextResponse
+    description: LocalisedTextResponse | None
+    expected_outcome: LocalisedTextResponse | None
+    phase: LocalisedTextResponse | None
+    details: LocalisedTextResponse | None
+    tag_ids: list[UUID]
+    organisation_ids: list[UUID]
+
+
+class ScratchItemRemovalResponse(ApiResponseModel):
+    item_id: UUID
+    baseline: ScratchItemBaselineResponse
+
+
+class ScratchNewTagResponse(ApiResponseModel):
+    id: UUID
+    name: LocalisedTextResponse
+
+
+class RoadmapScratchPayloadResponse(ApiResponseModel):
+    """The caller's normalised scratch payload as `GET …/scratch` returns it (STY-183 D2, D6)."""
+
+    roadmap: ScratchRoadmapFieldChangesResponse
+    items: list[ScratchItemChangeResponse]
+    new_items: list[ScratchNewItemResponse]
+    orders: list[ScratchPlacementOrderResponse]
+    removals: list[ScratchItemRemovalResponse]
+    new_tags: list[ScratchNewTagResponse]
+
+
+def _text_change_response(change: ScratchTitleChange | None) -> ScratchTextChangeResponse | None:
+    return (
+        None if change is None else ScratchTextChangeResponse(base=change.base, value=change.value)
+    )
+
+
+def _optional_text_change_response(
+    change: _Edit[str | None] | None,
+) -> ScratchOptionalTextChangeResponse | None:
+    return (
+        None
+        if change is None
+        else ScratchOptionalTextChangeResponse(base=change.base, value=change.value)
+    )
+
+
+def _choice_change_response(
+    change: ScratchChoiceChange | None,
+) -> ScratchChoiceChangeResponse | None:
+    return (
+        None
+        if change is None
+        else ScratchChoiceChangeResponse(base=change.base, value=change.value)
+    )
+
+
+def _last_updated_change_response(
+    change: ScratchLastUpdatedChange | None,
+) -> ScratchLastUpdatedChangeResponse | None:
+    return (
+        None
+        if change is None
+        else ScratchLastUpdatedChangeResponse(
+            base=change.base, value=change.value, overwrite=change.overwrite
+        )
+    )
+
+
+def _placement_change_response(
+    change: ScratchPlacementChange | None,
+) -> ScratchPlacementChangeResponse | None:
+    return (
+        None
+        if change is None
+        else ScratchPlacementChangeResponse(base=change.base, value=change.value)
+    )
+
+
+def _id_set_change_response(
+    change: ScratchIdSetChange | None,
+) -> ScratchIdSetChangeResponse | None:
+    return (
+        None
+        if change is None
+        else ScratchIdSetChangeResponse(base=list(change.base), value=list(change.value))
+    )
+
+
+def _roadmap_changes_response(
+    fields: ScratchRoadmapFieldChanges,
+) -> ScratchRoadmapFieldChangesResponse:
+    return ScratchRoadmapFieldChangesResponse(
+        title=_text_change_response(fields.title),
+        status_label=_optional_text_change_response(fields.status_label),
+        product_lead=_optional_text_change_response(fields.product_lead),
+        vision=_optional_text_change_response(fields.vision),
+        service_description=_optional_text_change_response(fields.service_description),
+        family_id=_choice_change_response(fields.family_id),
+        category_id=_choice_change_response(fields.category_id),
+        last_updated=_last_updated_change_response(fields.last_updated),
+    )
+
+
+def _item_changes_response(fields: ScratchItemFieldChanges) -> ScratchItemFieldChangesResponse:
+    return ScratchItemFieldChangesResponse(
+        title=_text_change_response(fields.title),
+        description=_optional_text_change_response(fields.description),
+        expected_outcome=_optional_text_change_response(fields.expected_outcome),
+        phase=_optional_text_change_response(fields.phase),
+        placement=_placement_change_response(fields.placement),
+        details=_optional_text_change_response(fields.details),
+        tag_ids=_id_set_change_response(fields.tag_ids),
+        organisation_ids=_id_set_change_response(fields.organisation_ids),
+    )
+
+
+def _new_item_response(item: ScratchNewItem) -> ScratchNewItemResponse:
+    return ScratchNewItemResponse(
+        id=item.id,
+        title=item.title,
+        placement=item.placement,
+        description=item.description,
+        expected_outcome=item.expected_outcome,
+        phase=item.phase,
+        details=item.details,
+        tag_ids=list(item.tag_ids),
+        organisation_ids=list(item.organisation_ids),
+    )
+
+
+def _baseline_response(baseline: ScratchItemBaseline) -> ScratchItemBaselineResponse:
+    return ScratchItemBaselineResponse(
+        placement=baseline.placement,
+        title=localised(LocalisedText(en=baseline.title.en, cy=baseline.title.cy)),
+        description=optional_localised(_text(baseline.description)),
+        expected_outcome=optional_localised(_text(baseline.expected_outcome)),
+        phase=optional_localised(_text(baseline.phase)),
+        details=optional_localised(_text(baseline.details)),
+        tag_ids=list(baseline.tag_ids),
+        organisation_ids=list(baseline.organisation_ids),
+    )
+
+
+def scratch_payload_response(payload: RoadmapScratchPayload) -> RoadmapScratchPayloadResponse:
+    """Maps a validated `RoadmapScratchPayload` to its typed `ApiResponseModel` mirror."""
+    return RoadmapScratchPayloadResponse(
+        roadmap=_roadmap_changes_response(payload.roadmap),
+        items=[
+            ScratchItemChangeResponse(
+                item_id=change.item_id, fields=_item_changes_response(change.fields)
+            )
+            for change in payload.items
+        ],
+        new_items=[_new_item_response(item) for item in payload.new_items],
+        orders=[
+            ScratchPlacementOrderResponse(
+                placement=order.placement, base=list(order.base), items=list(order.items)
+            )
+            for order in payload.orders
+        ],
+        removals=[
+            ScratchItemRemovalResponse(
+                item_id=removal.item_id, baseline=_baseline_response(removal.baseline)
+            )
+            for removal in payload.removals
+        ],
+        new_tags=[
+            ScratchNewTagResponse(id=tag.id, name=localised(localised_text(tag.name)))
+            for tag in payload.new_tags
+        ],
+    )

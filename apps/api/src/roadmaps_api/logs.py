@@ -50,6 +50,9 @@ ALLOWED_EXTRA_FIELDS: Final = frozenset(
         "role_id",
         # A pinned snapshot the public read cannot map (STY-161 S5).
         "snapshot_id",
+        # A stored scratch's parsed roadmap UUID when unreadable (STY-221, STY-183 D3),
+        # never raw path text.
+        "roadmap_id",
         # Identity, session and retention-purge events (ADR-018, STY-106 S1-S5, D15):
         # IDs, closed enum/reason names and counts only, never tokens, codes or emails.
         "person_id",

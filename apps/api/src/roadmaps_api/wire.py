@@ -7,6 +7,7 @@ is `{ en, cy }` both ways: `LocalisedTextRequest` in (`ListNameRequest` for a li
 name), `LocalisedTextResponse` out.
 """
 
+import re
 from collections.abc import Mapping
 from itertools import islice
 from typing import Annotated, Any, Final
@@ -18,7 +19,12 @@ from pydantic.alias_generators import to_camel
 from pydantic_core import PydanticCustomError
 
 from roadmaps_api.localised_text import LocalisedText
-from roadmaps_api.models import LIST_NAME_MAX_LENGTH, ROADMAP_PRODUCT_LEAD_MAX_LENGTH
+from roadmaps_api.models import (
+    LIST_NAME_MAX_LENGTH,
+    ROADMAP_PRODUCT_LEAD_MAX_LENGTH,
+    TAG_NAME_FORBIDDEN_PATTERN,
+    TAG_NAME_MAX_LENGTH,
+)
 from roadmaps_api.text import collapse_white_space, is_storable, trim
 
 # A 422 lists at most this many errors (`validation_error` in `errors.py`, ADR-020
@@ -195,7 +201,7 @@ class LocalisedTextRequest(ApiRequestModel):
 
 
 # A tenant list's name: storable, then collapsed and bounded as its column holds it
-# (CHO-077), as a tag's is beside its own rules (`routes/tags.py`).
+# (CHO-077), as a tag's is beside its own separator rule (`TagNameValue` below).
 ListNameValue = Annotated[
     str, STORED_TEXT, COLLAPSED_TEXT, Field(min_length=1, max_length=LIST_NAME_MAX_LENGTH)
 ]
@@ -212,7 +218,41 @@ class ListNameRequest(ApiRequestModel):
     cy: ListNameValue | None = None
 
 
-def localised_text(text: LocalisedTextRequest | ListNameRequest) -> LocalisedText:
+_TAG_NAME_SEPARATOR: Final = re.compile(TAG_NAME_FORBIDDEN_PATTERN)
+
+
+def _without_tag_separators(value: str) -> str:
+    """The tag name as sent, or `tag_name_separator` for a comma or line break anywhere in it.
+
+    Checked before white space is collapsed, so a line break is refused, not made a space.
+    """
+    if _TAG_NAME_SEPARATOR.search(value):
+        error_type = "tag_name_separator"
+        raise PydanticCustomError(error_type, "A tag's name holds no comma or line break.")
+    return value
+
+
+# Storable, with no separator, then collapsed and bounded as `tags.name_*` holds it
+# (STY-144 D2, D4; shared with `scratch_payload.py` per STY-183 D6).
+TagNameValue = Annotated[
+    str,
+    STORED_TEXT,
+    AfterValidator(_without_tag_separators),
+    COLLAPSED_TEXT,
+    Field(min_length=1, max_length=TAG_NAME_MAX_LENGTH),
+]
+
+
+class TagNameRequest(ApiRequestModel):
+    """A tag's name: English always, Welsh optional (absent or `null`)."""
+
+    en: TagNameValue
+    cy: TagNameValue | None = None
+
+
+def localised_text(
+    text: LocalisedTextRequest | ListNameRequest | TagNameRequest,
+) -> LocalisedText:
     """Maps a request's `{ en, cy }` object to the bilingual text a service takes."""
     return LocalisedText(en=text.en, cy=text.cy)
 

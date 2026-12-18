@@ -77,7 +77,11 @@ export function discardable(
   return !snapshot.publishing.has(roadmapId)
 }
 
-/** Whether a `store.update` came from a user edit/undo or from read reconciliation. */
+/**
+ * Whether a `store.update` came from a user edit/undo (`"user"`, the default) or from
+ * non-user reconciliation/settlement (`"reconcile"`). Every write that is not a user's
+ * edit or undo must pass `{ source: "reconcile" }`.
+ */
 export type PendingUpdateSource = "user" | "reconcile"
 
 interface RoadmapChangeHandlers {
@@ -106,7 +110,9 @@ export interface PendingChangesStore {
   /**
    * Replaces a roadmap's changes with `edit`'s result, its pending orders settled
    * against the roadmap's items as last read (`settleOrders`); none left removes the
-   * entry. Pass `{ source: "reconcile" }` when reconciling against a fresh read.
+   * entry. Defaults to `source: "user"`; every write that is not a user edit or undo
+   * (read reconciliation, publish settlement, refusal clean-up) must pass
+   * `{ source: "reconcile" }`.
    */
   readonly update: (
     roadmapId: string,

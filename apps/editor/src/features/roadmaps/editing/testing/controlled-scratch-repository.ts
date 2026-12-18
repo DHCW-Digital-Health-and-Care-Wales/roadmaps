@@ -5,6 +5,7 @@ import {
 import type {
   DiscardScratchGuard,
   DiscardScratchOutcome,
+  HydratedScratch,
   ReadScratchOutcome,
   ResolveTagsOutcome,
   RoadmapScratchRepository,
@@ -130,14 +131,9 @@ export function written(
   }
 }
 
-type LoadedScratch = Extract<
-  ReadScratchOutcome,
-  { status: "loaded" }
->["scratch"]
-
 /** Concise `loaded` outcome builder for controller tests. */
 export function loaded(
-  overrides: Partial<LoadedScratch> & {
+  overrides: Partial<HydratedScratch> & {
     readonly version: string
     readonly updatedAt: number
     readonly changes?: RoadmapChanges

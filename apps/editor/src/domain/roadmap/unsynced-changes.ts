@@ -14,7 +14,6 @@ import {
   EDITABLE_ITEM_FIELDS,
   EDITABLE_ROADMAP_FIELDS,
   type EditableItemField,
-  type EditableRoadmapField,
   type FieldChange,
   type ItemChanges,
   type ItemTarget,
@@ -29,38 +28,9 @@ import {
   tagsOf,
 } from "./roadmap-changes"
 import type { RoadmapItem } from "./roadmap-item"
-import type { RoadmapPlacement } from "./roadmap-placement"
-
-type DeltaKind = "added" | "modified" | "undone"
-
-interface UnsyncedRoadmapField {
-  readonly field: EditableRoadmapField
-  readonly kind: DeltaKind
-}
-
-interface UnsyncedItemField {
-  readonly target: ItemTarget
-  readonly field: EditableItemField
-  readonly kind: DeltaKind
-}
-
-interface UnsyncedNewItem {
-  readonly id: string
-  readonly kind: DeltaKind
-}
-
-interface UnsyncedOrder {
-  readonly placement: RoadmapPlacement
-  readonly kind: DeltaKind
-}
-
-interface UnsyncedRemoval {
-  readonly target: ItemTarget
-  readonly kind: DeltaKind
-}
 
 /**
- * What differs between the tab's current `RoadmapChanges` and `lastSynced`:
+ * Whether and how much the tab's current `RoadmapChanges` differ from `lastSynced`:
  * - `count` counts user-visible unsynced units matching `countChanges` granularity when
  *   `lastSynced` is empty (roadmap fields, active item fields, new items, orders and
  *   removals — excluding dormant edits beneath removals and pure ordering metadata).
@@ -68,21 +38,15 @@ interface UnsyncedRemoval {
  *   (including dormant edits beneath removals, move order, or new-item order).
  */
 export interface UnsyncedChanges {
-  readonly roadmapFields: readonly UnsyncedRoadmapField[]
-  readonly itemFields: readonly UnsyncedItemField[]
-  readonly dormantItemFields: readonly UnsyncedItemField[]
-  readonly newItems: readonly UnsyncedNewItem[]
-  readonly orders: readonly UnsyncedOrder[]
-  readonly removals: readonly UnsyncedRemoval[]
   readonly count: number
   readonly hasChanges: boolean
 }
 
 /**
- * Computes the unsynced delta between `current` and `lastSynced`.
+ * Computes the unsynced delta count and payload-diff flag between `current` and `lastSynced`.
  *
  * Edits added, modified (including `base` updates from conflict review or `overwrite`
- * flags from `markedUpdated`) and undone since `lastSynced` each appear in the delta;
+ * flags from `markedUpdated`) and undone since `lastSynced` each count as unsynced;
  * edits reverted to match `lastSynced` drop out cleanly.
  */
 export function unsyncedChanges(
@@ -92,61 +56,45 @@ export function unsyncedChanges(
   const now = current ?? NO_CHANGES
   const synced = lastSynced ?? NO_CHANGES
 
-  const roadmapFields = diffRoadmapFields(now.roadmap, synced.roadmap)
-  const { active: itemFields, dormant: dormantItemFields } = diffItemFields(
+  const roadmapDiffs = countRoadmapFieldDiffs(now.roadmap, synced.roadmap)
+  const { active: itemDiffs, dormant: dormantDiffs } = countItemFieldDiffs(
     now,
     synced,
   )
-  const { entries: newItems, orderChanged: newItemOrderChanged } = diffNewItems(
-    now.newItems,
-    synced.newItems,
-  )
-  const orders = diffOrders(now.orders, synced.orders)
-  const removals = diffRemovals(now.removals, synced.removals)
-  const moveOrderChanged = hasMoveOrderDiff(now, synced)
+  const { count: newItemDiffs, orderChanged: newItemOrderChanged } =
+    countNewItemDiffs(now.newItems, synced.newItems)
+  const orderDiffs = countOrderDiffs(now.orders, synced.orders)
+  const removalDiffs = countRemovalDiffs(now.removals, synced.removals)
 
   const count =
-    roadmapFields.length +
-    itemFields.length +
-    newItems.length +
-    orders.length +
-    removals.length
+    roadmapDiffs + itemDiffs + newItemDiffs + orderDiffs + removalDiffs
   const hasChanges =
     count > 0 ||
-    dormantItemFields.length > 0 ||
+    dormantDiffs > 0 ||
     newItemOrderChanged ||
-    moveOrderChanged
+    hasMoveOrderDiff(now, synced)
 
-  return {
-    roadmapFields,
-    itemFields,
-    dormantItemFields,
-    newItems,
-    orders,
-    removals,
-    count,
-    hasChanges,
-  }
+  return { count, hasChanges }
 }
 
-function diffRoadmapFields(
+function countRoadmapFieldDiffs(
   current: RoadmapChanges["roadmap"],
   synced: RoadmapChanges["roadmap"],
-): UnsyncedRoadmapField[] {
-  const diffs: UnsyncedRoadmapField[] = []
+): number {
+  let count = 0
   for (const field of EDITABLE_ROADMAP_FIELDS) {
     const now = current[field]
     const was = synced[field]
     if (now === undefined && was === undefined) continue
-    if (now === undefined) {
-      diffs.push({ field, kind: "undone" })
-    } else if (was === undefined) {
-      diffs.push({ field, kind: "added" })
-    } else if (!sameRoadmapFieldChange(now, was)) {
-      diffs.push({ field, kind: "modified" })
+    if (
+      now === undefined ||
+      was === undefined ||
+      !sameRoadmapFieldChange(now, was)
+    ) {
+      count += 1
     }
   }
-  return diffs
+  return count
 }
 
 function sameRoadmapFieldChange(a: FieldChange, b: FieldChange): boolean {
@@ -157,58 +105,57 @@ function sameRoadmapFieldChange(a: FieldChange, b: FieldChange): boolean {
   )
 }
 
-function diffItemFields(
+function countItemFieldDiffs(
   current: RoadmapChanges,
   synced: RoadmapChanges,
-): { active: UnsyncedItemField[]; dormant: UnsyncedItemField[] } {
-  const active: UnsyncedItemField[] = []
-  const dormant: UnsyncedItemField[] = []
+): { active: number; dormant: number } {
+  let active = 0
+  let dormant = 0
   const matchedSynced = new Set<ItemChanges>()
 
   for (const nowEntry of current.items) {
     const wasEntry = synced.items.find((each) => sameTarget(each, nowEntry))
     if (wasEntry !== undefined) matchedSynced.add(wasEntry)
-    const isDormant = Boolean(removalOf(current, nowEntry))
-    const bucket = isDormant ? dormant : active
-    collectEntryFieldDiffs(nowEntry, wasEntry, bucket)
+    const diff = countEntryFieldDiffs(nowEntry, wasEntry)
+    if (removalOf(current, nowEntry)) dormant += diff
+    else active += diff
   }
 
   for (const wasEntry of synced.items) {
     if (matchedSynced.has(wasEntry)) continue
+    let undone = 0
+    for (const field of EDITABLE_ITEM_FIELDS) {
+      if (wasEntry.fields[field] !== undefined) undone += 1
+    }
     const isDormant =
       Boolean(removalOf(current, wasEntry)) ||
       Boolean(removalOf(synced, wasEntry))
-    const bucket = isDormant ? dormant : active
-    for (const field of EDITABLE_ITEM_FIELDS) {
-      if (wasEntry.fields[field] !== undefined) {
-        bucket.push({ target: wasEntry, field, kind: "undone" })
-      }
-    }
+    if (isDormant) dormant += undone
+    else active += undone
   }
 
   return { active, dormant }
 }
 
-function collectEntryFieldDiffs(
+function countEntryFieldDiffs(
   nowEntry: ItemChanges,
   wasEntry: ItemChanges | undefined,
-  bucket: UnsyncedItemField[],
-): void {
+): number {
+  let count = 0
   for (const field of EDITABLE_ITEM_FIELDS) {
     const now = nowEntry.fields[field]
     const was = wasEntry?.fields[field]
     if (now === undefined && was === undefined) continue
-    if (now === undefined) {
-      bucket.push({ target: wasEntry ?? nowEntry, field, kind: "undone" })
-    } else if (was === undefined) {
-      bucket.push({ target: nowEntry, field, kind: "added" })
-    } else if (
-      wasEntry !== undefined &&
-      !sameItemFieldChange(field, now, nowEntry.item, was, wasEntry.item)
+    if (
+      now === undefined ||
+      was === undefined ||
+      (wasEntry !== undefined &&
+        !sameItemFieldChange(field, now, nowEntry.item, was, wasEntry.item))
     ) {
-      bucket.push({ target: nowEntry, field, kind: "modified" })
+      count += 1
     }
   }
+  return count
 }
 
 function sameItemFieldChange(
@@ -273,33 +220,28 @@ function foldedTagSetKey(value: string): string {
   return [...new Set(tagsOf(value).map(tagNameKey))].toSorted().join("\n")
 }
 
-function diffNewItems(
+function countNewItemDiffs(
   current: readonly NewItem[],
   synced: readonly NewItem[],
-): { entries: UnsyncedNewItem[]; orderChanged: boolean } {
+): { count: number; orderChanged: boolean } {
   const syncedById = new Map(synced.map((item) => [item.id, item]))
   const currentIds = new Set(current.map(({ id }) => id))
-  const entries: UnsyncedNewItem[] = []
+  let count = 0
 
   for (const now of current) {
     const was = syncedById.get(now.id)
-    if (was === undefined) {
-      entries.push({ id: now.id, kind: "added" })
-    } else if (!sameNewItemValues(now, was)) {
-      entries.push({ id: now.id, kind: "modified" })
+    if (was === undefined || !sameNewItemValues(now, was)) {
+      count += 1
     }
   }
   for (const was of synced) {
-    if (!currentIds.has(was.id)) {
-      entries.push({ id: was.id, kind: "undone" })
-    }
+    if (!currentIds.has(was.id)) count += 1
   }
 
   const orderChanged =
-    entries.length === 0 &&
-    current.some((item, index) => item.id !== synced[index]?.id)
+    count === 0 && current.some((item, index) => item.id !== synced[index]?.id)
 
-  return { entries, orderChanged }
+  return { count, orderChanged }
 }
 
 function sameNewItemValues(a: NewItem, b: NewItem): boolean {
@@ -310,59 +252,54 @@ function sameNewItemValues(a: NewItem, b: NewItem): boolean {
   )
 }
 
-function diffOrders(
+function countOrderDiffs(
   current: RoadmapChanges["orders"],
   synced: RoadmapChanges["orders"],
-): UnsyncedOrder[] {
+): number {
   const syncedByPlacement = new Map(
     synced.map((order) => [order.placement, order]),
   )
   const currentPlacements = new Set(current.map(({ placement }) => placement))
-  const diffs: UnsyncedOrder[] = []
+  let count = 0
 
   for (const now of current) {
     const was = syncedByPlacement.get(now.placement)
-    if (was === undefined) {
-      diffs.push({ placement: now.placement, kind: "added" })
-    } else if (
+    if (
+      was === undefined ||
       !sameOrder(now.items, was.items, sameOrderedItem) ||
       !sameOrder(now.base, was.base, sameOrderedItem)
     ) {
-      diffs.push({ placement: now.placement, kind: "modified" })
+      count += 1
     }
   }
   for (const was of synced) {
-    if (!currentPlacements.has(was.placement)) {
-      diffs.push({ placement: was.placement, kind: "undone" })
-    }
+    if (!currentPlacements.has(was.placement)) count += 1
   }
-  return diffs
+  return count
 }
 
-function diffRemovals(
+function countRemovalDiffs(
   current: RoadmapChanges["removals"],
   synced: RoadmapChanges["removals"],
-): UnsyncedRemoval[] {
-  const diffs: UnsyncedRemoval[] = []
+): number {
+  let count = 0
   const matchedSynced = new Set<ItemTarget>()
 
   for (const now of current) {
     const was = synced.find((each) => sameTarget(each, now))
     if (was === undefined) {
-      diffs.push({ target: now, kind: "added" })
+      count += 1
     } else {
       matchedSynced.add(was)
       if (changedFields(now.item, was.item).length > 0) {
-        diffs.push({ target: now, kind: "modified" })
+        count += 1
       }
     }
   }
   for (const was of synced) {
-    if (!matchedSynced.has(was)) {
-      diffs.push({ target: was, kind: "undone" })
-    }
+    if (!matchedSynced.has(was)) count += 1
   }
-  return diffs
+  return count
 }
 
 /**

@@ -218,7 +218,7 @@ export function composeApp(config: AppConfig = defaultConfig): AppServices {
     // Both callbacks read `scratchRepositoryFor` and `authClient` assigned immediately
     // below, before any controller is created or any request starts (STY-226).
     scratchRepositoryFor: (tenantSlug) => scratchRepositoryFor(tenantSlug),
-    authClient: () => authClient,
+    getAuthClient: () => authClient,
   })
   const {
     authClient,

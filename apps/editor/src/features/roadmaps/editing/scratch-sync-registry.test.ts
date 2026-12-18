@@ -160,37 +160,40 @@ describe("ScratchSyncRegistry and HeldState D15 integration (STY-226 S1, S3)", (
     expect(ctx.scratchSync.unsyncedRoadmapCount()).toBe(0)
   })
 
-  it("detaches controllers before local discard on HeldState.discard('sign-out' | 'person-mismatch'), sending zero DELETE and ignoring late PUT answers (D15)", async () => {
-    const ctx = setupTwoTenants()
-    const { dhcwCtrl, cwmAurCtrl } = await hydrateBothAbsent(ctx)
+  it.each(["sign-out", "person-mismatch"] as const)(
+    "detaches controllers before local discard on HeldState.discard(%s), sending zero DELETE and ignoring late PUT answers (D15)",
+    async (reason) => {
+      const ctx = setupTwoTenants()
+      const { dhcwCtrl, cwmAurCtrl } = await hydrateBothAbsent(ctx)
 
-    ctx.pendingChanges
-      .storeFor("dhcw")
-      .update("producta", () =>
-        editRoadmap(NO_CHANGES, roadmap, { title: "DHCW in flight" }),
-      )
-    ctx.pendingChanges
-      .storeFor("cwm-aur")
-      .update("producta", () =>
-        editRoadmap(NO_CHANGES, roadmap, { title: "Cwm Aur in flight" }),
-      )
-    await flushMicrotasks()
+      ctx.pendingChanges
+        .storeFor("dhcw")
+        .update("producta", () =>
+          editRoadmap(NO_CHANGES, roadmap, { title: "DHCW in flight" }),
+        )
+      ctx.pendingChanges
+        .storeFor("cwm-aur")
+        .update("producta", () =>
+          editRoadmap(NO_CHANGES, roadmap, { title: "Cwm Aur in flight" }),
+        )
+      await flushMicrotasks()
 
-    ctx.heldState.discard("sign-out")
+      ctx.heldState.discard(reason)
 
-    expect(ctx.dhcw.discards).toHaveLength(0)
-    expect(ctx.cwmAur.discards).toHaveLength(0)
-    expect(ctx.pendingChanges.changedRoadmapCount()).toBe(0)
+      expect(ctx.dhcw.discards).toHaveLength(0)
+      expect(ctx.cwmAur.discards).toHaveLength(0)
+      expect(ctx.pendingChanges.changedRoadmapCount()).toBe(0)
 
-    ctx.dhcw.writes[0]?.control.resolve(written(VERSION_1, T1))
-    ctx.cwmAur.writes[0]?.control.resolve(written(VERSION_2, T1))
-    await flushMicrotasks()
+      ctx.dhcw.writes[0]?.control.resolve(written(VERSION_1, T1))
+      ctx.cwmAur.writes[0]?.control.resolve(written(VERSION_2, T1))
+      await flushMicrotasks()
 
-    expect(dhcwCtrl?.getSnapshot().version).toBeNull()
-    expect(cwmAurCtrl?.getSnapshot().version).toBeNull()
-    expect(ctx.dhcw.discards).toHaveLength(0)
-    expect(ctx.cwmAur.discards).toHaveLength(0)
-  })
+      expect(dhcwCtrl?.getSnapshot().version).toBeNull()
+      expect(cwmAurCtrl?.getSnapshot().version).toBeNull()
+      expect(ctx.dhcw.discards).toHaveLength(0)
+      expect(ctx.cwmAur.discards).toHaveLength(0)
+    },
+  )
 
   it("detaches only the removed tenant on HeldState.discard('tenant-removed', slug), leaving other tenants active (D15)", async () => {
     const ctx = setupTwoTenants()

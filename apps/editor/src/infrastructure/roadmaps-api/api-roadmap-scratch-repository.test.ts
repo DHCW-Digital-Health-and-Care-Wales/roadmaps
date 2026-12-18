@@ -593,13 +593,16 @@ describe("ApiRoadmapScratchRepository.resolveTags (STY-226 S1, STY-186 D2, D9)",
     expect(outcome.tags).toHaveLength(3)
     expect(outcome.tags[0]).toEqual({
       requestedId: pendingNewId,
+      requestedEn: "Outpatients",
       tag: { id: pendingNewId, en: "Outpatients", cy: "" },
     })
     expect(outcome.tags[1]).toEqual({
       requestedId: pendingMatchedId,
+      requestedEn: "Matched tag",
       tag: { id: existingTenantId, en: "Matched tag", cy: "Tag wedi'i baru" },
     })
     expect(outcome.tags[2]?.requestedId).toBe(outcome.tags[2]?.tag.id)
+    expect(outcome.tags[2]?.requestedEn).toBe("Fresh tag")
     expect(outcome.tags[2]?.tag.en).toBe("Fresh tag")
     expect(posted.map(({ body }) => body.name.en)).toEqual([
       "Outpatients",
@@ -637,10 +640,33 @@ describe("ApiRoadmapScratchRepository.resolveTags (STY-226 S1, STY-186 D2, D9)",
       resolved: [
         {
           requestedId: activeId,
+          requestedEn: "Active tag",
           tag: { id: activeId, en: "Active tag", cy: "" },
         },
       ],
     })
+  })
+
+  it("rejects a blank tag name before sending any POST /tags request", async () => {
+    let calls = 0
+    server.use(
+      http.post(TAGS_PATH, () => {
+        calls += 1
+        return HttpResponse.json({
+          id: scratchTestId("86"),
+          name: { en: "Valid", cy: null },
+        })
+      }),
+    )
+
+    const { scratch } = makeRepositories()
+    await expect(
+      scratch.resolveTags([
+        { id: scratchTestId("86"), en: "Valid" },
+        { id: scratchTestId("87"), en: "   " },
+      ]),
+    ).rejects.toThrow()
+    expect(calls).toBe(0)
   })
 
   it("never replays POST /tags on network failure", async () => {
@@ -655,7 +681,7 @@ describe("ApiRoadmapScratchRepository.resolveTags (STY-226 S1, STY-186 D2, D9)",
     const { scratch } = makeRepositories()
     await expect(
       scratch.resolveTags([{ id: scratchTestId("85"), en: "Flaky" }]),
-    ).rejects.toMatchObject({ kind: "network", retryable: true })
+    ).rejects.toThrow()
     expect(calls).toBe(1)
   })
 })

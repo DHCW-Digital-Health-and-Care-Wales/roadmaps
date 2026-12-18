@@ -93,18 +93,11 @@ What agents delivering or reviewing this epic's stories need, beside
   `unconditional`), neither `writeScratch` nor `discardScratch` replays on network
   failure or calls `POST /tags`, and callers carry both `pendingTags` and `resolvedTags`
   across `readScratch`/`writeScratch` calls so value-only tenant tag UUIDs survive sync.
-- **Scratch sync, Save and Discard share one controller per `(tenant, roadmap)` on `HeldState`**
-  (`STY-226`): `HeldState.scratchSync` (`ScratchSyncRegistry`) lazily creates a
-  `ScratchSyncController` per `(tenantSlug, roadmapId)` in API mode (`null` in Sheets
-  mode). `PendingChangesStore.subscribeChanges` notifies `onUpdate` (with `{ source:
-"user" | "reconcile" }`, tagged as `"reconcile"` by `reconcileOnRead`) on `update` and
-  `onDiscard` on `discard`, `discardAll` and `removeRoadmap`, so any external local
-  discard auto-detaches an attached controller synchronously with zero `DELETE …/scratch`
-  (`STY-186` D15); `HeldState.discard` also detaches affected controllers before clearing
-  local stores. Once `STY-186` activates live sync, `DiscardDialog` must call
-  `controller.discard()` rather than `store.discard()` directly (which auto-detaches for
-  let-go). Wiring `useLeadWrite` self-unassignment (including `detachRoadmap` and Tenant
-  Admin retention), subscribing `handleAuthState`, activating live sync and retiring
-  `ApiRoadmapRepository`'s `STY-220` parity shim remain owed by `STY-186` (and `STY-198`
-  for Admin self-unassignment) so both D9 (`save`) and D16 (`publishWithChanges`) switch
-  together.
+- **External local discards auto-detach the scratch controller with zero `DELETE`**
+  (`STY-226`): `HeldState.scratchSync` holds one `ScratchSyncController` per
+  `(tenantSlug, roadmapId)` in API mode (`null` in Sheets mode). Any `store.discard`,
+  `discardAll` or `removeRoadmap` fires `subscribeChanges.onDiscard` and detaches the
+  controller synchronously (`STY-186` D15), and `HeldState.discard` detaches before
+  clearing stores. Once sync is live, `DiscardDialog` must call `controller.discard()`
+  rather than `store.discard()` directly, and every non-user `store.update` must pass
+  `{ source: "reconcile" }`.

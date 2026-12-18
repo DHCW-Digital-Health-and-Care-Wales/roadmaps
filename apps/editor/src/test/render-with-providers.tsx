@@ -129,7 +129,7 @@ function createTestServices({
   })
   const heldState = createAppHeldState(queryClient, {
     scratchRepositoryFor,
-    authClient: () => authClient,
+    getAuthClient: () => authClient,
   })
   const authClient = createFakeAuthClient(authState, {
     mode: authMode,

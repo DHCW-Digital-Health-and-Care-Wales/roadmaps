@@ -23,6 +23,7 @@ import {
   editItem,
   editRoadmap,
   matchItemChanges,
+  pruneOrphanItemEdits,
   publishesNoItems,
   reconcileItems,
   reconcileRoadmap,
@@ -1592,5 +1593,41 @@ describe("recordUserSaveUndos and settleAfterSave (STY-226)", () => {
         fields: { title: { base: "Saved First", value: first.title.en } },
       },
     ])
+  })
+})
+
+describe("pruneOrphanItemEdits (STY-226, STY-186 D8)", () => {
+  it("drops active edits to deleted API items while keeping surviving items, Sheets-style null-ID items and dormant edits beneath removals", () => {
+    const sheetsItem = createTestRoadmapItem("Sheets row", {
+      id: null,
+      placement: "now",
+    })
+    const removedItem = createTestRoadmapItem("Deleted under removal", {
+      id: "removed-id",
+      placement: "later",
+    })
+    let changes = editItem(NO_CHANGES, undefined, first, 0, {
+      title: "Orphan edit",
+    })
+    changes = editItem(changes, undefined, second, 1, {
+      title: "Surviving edit",
+    })
+    changes = editItem(changes, undefined, sheetsItem, 2, {
+      title: "Sheets edit",
+    })
+    changes = editItem(changes, undefined, removedItem, 3, {
+      title: "Dormant edit",
+    })
+    changes = removeItem(changes, removedItem, 3)
+
+    const result = pruneOrphanItemEdits(changes, [second])
+
+    expect(result.droppedCount).toBe(1)
+    expect(result.changes.items.map(({ item }) => item.id)).toEqual([
+      second.id,
+      null,
+      removedItem.id,
+    ])
+    expect(result.changes.removals).toEqual(changes.removals)
   })
 })

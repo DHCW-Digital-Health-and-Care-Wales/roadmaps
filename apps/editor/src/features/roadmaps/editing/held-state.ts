@@ -190,7 +190,7 @@ export function createHeldState({
 export interface AppHeldStateOptions {
   readonly scratchRepositoryFor?: RoadmapScratchRepositoryFor | undefined
   /** Late-bound auth client reader for same-person resume and 401 expiry reporting. */
-  readonly authClient?:
+  readonly getAuthClient?:
     | (() => Pick<AuthClient, "getSnapshot" | "reportUnauthenticated">)
     | undefined
 }
@@ -208,20 +208,20 @@ export function createAppHeldState(
     ),
   )
   const writeHold = createWriteHoldStore()
-  const { authClient } = options
+  const { getAuthClient } = options
   const scratchSync = createScratchSyncRegistry({
     pendingChanges,
     writeHold,
     scratchRepositoryFor: options.scratchRepositoryFor ?? (() => null),
     getPersonId: () =>
-      authClient
-        ? (heldApiSessionOf(authClient().getSnapshot())?.personId ?? null)
+      getAuthClient
+        ? (heldApiSessionOf(getAuthClient().getSnapshot())?.personId ?? null)
         : null,
     getItems: (tenantSlug, roadmapId) =>
       cachedRoadmapItems(queryClient, tenantSlug, roadmapId),
-    ...(authClient && {
+    ...(getAuthClient && {
       onUnauthenticated: () => {
-        authClient().reportUnauthenticated()
+        getAuthClient().reportUnauthenticated()
       },
     }),
   })

@@ -192,22 +192,18 @@ function indexSeededTags(
 }
 
 /**
- * Shared tag-ID resolvers for private scratch writes (`mode: "write"`, strict and
- * minting stable UUIDv7s for newly typed names) and save-refusal name lookup
- * (`mode: "lookup"`, non-minting and omitting unknown entries). Both record every
- * known tag's names in `tagNames`.
+ * Strict, minting tag-ID resolvers for `PUT …/scratch` private writes: keeps resolved
+ * tenant tag UUIDs, reuses seeded private UUIDv7s and mints stable UUIDv7s for newly
+ * typed names.
  */
-function privateTagResolvers(
+function writeTagResolvers(
   seededPending: readonly ScratchTag[],
   seededResolved: readonly ScratchTag[],
-  { mode }: { readonly mode: "write" | "lookup" },
 ): {
   readonly resolvers: TagIdResolvers
-  readonly tagNames: Map<string, LocalisedText>
   readonly usedPendingByKey: Map<string, ScratchTag>
   readonly usedResolvedByKey: Map<string, ScratchTag>
 } {
-  const strict = mode === "write"
   const usedIds = new Set<string>()
   const resolvedByKey = indexSeededTags(seededResolved, usedIds)
   const pendingByKey = indexSeededTags(
@@ -215,9 +211,68 @@ function privateTagResolvers(
     usedIds,
     new Set(resolvedByKey.keys()),
   )
-
   const usedResolvedByKey = new Map<string, ScratchTag>()
   const usedPendingByKey = new Map<string, ScratchTag>()
+
+  const baseTagIdsOf = (tags: readonly RoadmapTag[]): string[] => [
+    ...new Set(
+      tags.map(({ id }) => {
+        if (id === null) throw unsendable("A loaded base tag has no tenant ID")
+        return id
+      }),
+    ),
+  ]
+
+  const valueTagIdsOf = (tags: readonly RoadmapTag[]): string[] => [
+    ...new Set(
+      tags.map(({ id, en }) => {
+        if (id !== null) return id
+        const collapsed = collapseTagName(en)
+        if (collapsed === "") throw unsendable("A tag's name is blank")
+        const key = tagNameKey(collapsed)
+        const resolved = resolvedByKey.get(key)
+        if (resolved !== undefined) {
+          if (!usedResolvedByKey.has(key)) usedResolvedByKey.set(key, resolved)
+          return resolved.id
+        }
+        let pending = pendingByKey.get(key)
+        if (pending === undefined) {
+          const minted = createUnusedId(usedIds, createUuid7)
+          usedIds.add(minted)
+          pending = { id: minted, en: collapsed, cy: "" }
+          pendingByKey.set(key, pending)
+        }
+        if (!usedPendingByKey.has(key)) usedPendingByKey.set(key, pending)
+        return pending.id
+      }),
+    ),
+  ]
+
+  return {
+    resolvers: { baseTagIdsOf, valueTagIdsOf },
+    usedPendingByKey,
+    usedResolvedByKey,
+  }
+}
+
+/**
+ * Non-minting tag-ID resolvers for save-refusal name lookup: records every known tag's
+ * English and Welsh names from loaded items, resolved tags and pending tags.
+ */
+function lookupTagResolvers(
+  seededPending: readonly ScratchTag[],
+  seededResolved: readonly ScratchTag[],
+): {
+  readonly resolvers: TagIdResolvers
+  readonly tagNames: Map<string, LocalisedText>
+} {
+  const usedIds = new Set<string>()
+  const resolvedByKey = indexSeededTags(seededResolved, usedIds)
+  const pendingByKey = indexSeededTags(
+    seededPending,
+    usedIds,
+    new Set(resolvedByKey.keys()),
+  )
   const tagNames = new Map<string, LocalisedText>()
 
   const recordName = (id: string, en: string, cy: string) => {
@@ -227,12 +282,7 @@ function privateTagResolvers(
   const baseTagIdsOf = (tags: readonly RoadmapTag[]): string[] => [
     ...new Set(
       tags.flatMap(({ id, en, cy }) => {
-        if (id === null) {
-          if (strict) {
-            throw unsendable("A loaded base tag has no tenant ID")
-          }
-          return []
-        }
+        if (id === null) return []
         recordName(id, en, cy)
         return [id]
       }),
@@ -247,46 +297,18 @@ function privateTagResolvers(
           return [id]
         }
         const collapsed = collapseTagName(en)
-        if (collapsed === "") {
-          if (strict) throw unsendable("A tag's name is blank")
-          return []
-        }
+        if (collapsed === "") return []
         const key = tagNameKey(collapsed)
-        const resolved = resolvedByKey.get(key)
-        if (resolved !== undefined) {
-          if (!usedResolvedByKey.has(key)) {
-            usedResolvedByKey.set(key, resolved)
-          }
-          recordName(resolved.id, resolved.en, resolved.cy)
-          return [resolved.id]
-        }
-        let pending = pendingByKey.get(key)
-        if (pending === undefined) {
-          if (!strict) return []
-          const minted = createUnusedId(usedIds, createUuid7)
-          usedIds.add(minted)
-          pending = { id: minted, en: collapsed, cy: "" }
-          pendingByKey.set(key, pending)
-        }
-        if (!usedPendingByKey.has(key)) {
-          usedPendingByKey.set(key, pending)
-        }
-        recordName(pending.id, pending.en, pending.cy)
-        return [pending.id]
+        const known = resolvedByKey.get(key) ?? pendingByKey.get(key)
+        if (known === undefined) return []
+        recordName(known.id, known.en, known.cy)
+        return [known.id]
       }),
     ),
   ]
 
-  return {
-    resolvers: { baseTagIdsOf, valueTagIdsOf },
-    tagNames,
-    usedPendingByKey,
-    usedResolvedByKey,
-  }
+  return { resolvers: { baseTagIdsOf, valueTagIdsOf }, tagNames }
 }
-
-/** Placeholder revision passed to `buildScratchRequest` when building refusal lookup context (never sent). */
-const REFUSAL_LOOKUP_REVISION = 1
 
 /**
  * `changes` as the scratch `PUT …/scratch` keeps for live private sync (STY-225 S1,
@@ -304,8 +326,10 @@ export function privateScratchWrite({
   pendingTags: seededPending = [],
   resolvedTags: seededResolved = [],
 }: WriteScratchInput): PrivateScratchWrite {
-  const { resolvers, usedPendingByKey, usedResolvedByKey } =
-    privateTagResolvers(seededPending, seededResolved, { mode: "write" })
+  const { resolvers, usedPendingByKey, usedResolvedByKey } = writeTagResolvers(
+    seededPending,
+    seededResolved,
+  )
 
   const draft = buildScratchRequest(
     changes,
@@ -338,19 +362,21 @@ export function saveRefusalWrite(
   seededPending: readonly ScratchTag[] = [],
   seededResolved: readonly ScratchTag[] = [],
 ): SaveRefusalWrite {
-  const { resolvers, tagNames } = privateTagResolvers(
+  const { resolvers, tagNames } = lookupTagResolvers(
     seededPending,
     seededResolved,
-    { mode: "lookup" },
   )
-  const request = buildScratchRequest(
-    changes,
-    sentEdits(changes),
-    REFUSAL_LOOKUP_REVISION,
-    null,
-    resolvers,
-  )
-  return { request, tagNames }
+  return {
+    request: {
+      items: sentEdits(changes).flatMap((entry) =>
+        itemChange(entry, resolvers),
+      ),
+      newItems: changes.newItems.map((newItem) =>
+        scratchNewItem(newItem, resolvers.valueTagIdsOf),
+      ),
+    },
+    tagNames,
+  }
 }
 
 /** `""` as the API's none. */

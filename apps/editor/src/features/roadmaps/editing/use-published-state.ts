@@ -203,12 +203,15 @@ export function usePublishedState(
         }
         const settle = () => {
           if (sent) {
-            store.update(roadmap.id, (changes) =>
-              settleReadBack(
-                changes,
-                sent,
-                queryClient.getQueryData(scope.keys.items(roadmap.id)),
-              ),
+            store.update(
+              roadmap.id,
+              (changes) =>
+                settleReadBack(
+                  changes,
+                  sent,
+                  queryClient.getQueryData(scope.keys.items(roadmap.id)),
+                ),
+              { source: "reconcile" },
             )
           }
         }
@@ -228,8 +231,10 @@ export function usePublishedState(
         // Held above, by `holdAfterWrite` (DEF-015).
         break
       case "refused":
-        store.update(roadmap.id, (later) =>
-          discardItems(later, result.missingItems),
+        store.update(
+          roadmap.id,
+          (later) => discardItems(later, result.missingItems),
+          { source: "reconcile" },
         )
         stored = {
           action,

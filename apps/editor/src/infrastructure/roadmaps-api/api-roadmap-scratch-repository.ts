@@ -194,10 +194,10 @@ export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
   async resolveTags(
     tags: readonly TagResolutionRequest[],
   ): Promise<ResolveTagsOutcome> {
+    // Validate and deduplicate all requested names before sending any POST /tags
+    // so a blank name later in the list never leaves earlier created tags unreturned.
     const seen = new Set<string>()
-    const resolved: ResolvedTagMatch[] = []
-    const retired: LocalisedText[] = []
-
+    const prepared: { readonly requestedId: string; readonly en: string }[] = []
     for (const entry of tags) {
       const en = collapseTagName(entry.en)
       if (en === "") {
@@ -208,8 +208,13 @@ export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
       const key = tagNameKey(en)
       if (seen.has(key)) continue
       seen.add(key)
+      prepared.push({ requestedId: entry.id ?? createUuid7(), en })
+    }
 
-      const requestedId = entry.id ?? createUuid7()
+    const resolved: ResolvedTagMatch[] = []
+    const retired: LocalisedText[] = []
+
+    for (const { requestedId, en } of prepared) {
       const body: MatchOrAddTagRequest = {
         id: requestedId,
         name: { en, cy: null },
@@ -222,6 +227,7 @@ export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
         )
         resolved.push({
           requestedId,
+          requestedEn: en,
           tag: {
             id: answer.id,
             en: answer.name.en,

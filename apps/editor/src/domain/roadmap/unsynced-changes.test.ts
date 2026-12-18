@@ -109,44 +109,26 @@ const richChanges: RoadmapChanges = {
 describe("unsyncedChanges (STY-226 S2, STY-186 D11)", () => {
   it("reports zero delta when both sides are empty or identical", () => {
     expect(unsyncedChanges(undefined, undefined)).toEqual({
-      roadmapFields: [],
-      itemFields: [],
-      dormantItemFields: [],
-      newItems: [],
-      orders: [],
-      removals: [],
       count: 0,
       hasChanges: false,
     })
-    expect(unsyncedChanges(NO_CHANGES, NO_CHANGES)).toMatchObject({
+    expect(unsyncedChanges(NO_CHANGES, NO_CHANGES)).toEqual({
       count: 0,
       hasChanges: false,
     })
-    expect(unsyncedChanges(richChanges, richChanges)).toMatchObject({
+    expect(unsyncedChanges(richChanges, richChanges)).toEqual({
       count: 0,
       hasChanges: false,
     })
   })
 
   it("matches user-visible edit count when nothing has been synced yet, excluding dormant edits beneath removals", () => {
-    const delta = unsyncedChanges(richChanges, NO_CHANGES)
-
     // 1 roadmap field + 2 active item fields + 1 new item + 1 order + 1 removal = 6
     // (dormantEdit's 2 fields beneath removal3 are not counted in `count`).
-    expect(delta.count).toBe(6)
-    expect(delta.hasChanges).toBe(true)
-    expect(delta.roadmapFields).toEqual([{ field: "title", kind: "added" }])
-    expect(delta.itemFields).toEqual([
-      { target: edit1, field: "title", kind: "added" },
-      { target: edit1, field: "tags", kind: "added" },
-    ])
-    expect(delta.dormantItemFields).toEqual([
-      { target: dormantEdit, field: "title", kind: "added" },
-      { target: dormantEdit, field: "phase", kind: "added" },
-    ])
-    expect(delta.newItems).toEqual([{ id: NEW_1_ID, kind: "added" }])
-    expect(delta.orders).toEqual([{ placement: "now", kind: "added" }])
-    expect(delta.removals).toEqual([{ target: removal3, kind: "added" }])
+    expect(unsyncedChanges(richChanges, NO_CHANGES)).toEqual({
+      count: 6,
+      hasChanges: true,
+    })
   })
 
   describe("roadmap fields", () => {
@@ -166,15 +148,11 @@ describe("unsyncedChanges (STY-226 S2, STY-186 D11)", () => {
           statusLabel: { base: "", value: "Live" },
         },
       }
-      const delta = unsyncedChanges(modified, synced)
-
-      expect(delta.count).toBe(3)
-      expect(delta.hasChanges).toBe(true)
-      expect(delta.roadmapFields).toEqual([
-        { field: "title", kind: "modified" },
-        { field: "statusLabel", kind: "added" },
-        { field: "vision", kind: "undone" },
-      ])
+      // title modified + statusLabel added + vision undone = 3
+      expect(unsyncedChanges(modified, synced)).toEqual({
+        count: 3,
+        hasChanges: true,
+      })
 
       // Reverting back to synced (even with outer whitespace) leaves no delta.
       const reverted: RoadmapChanges = {
@@ -184,7 +162,7 @@ describe("unsyncedChanges (STY-226 S2, STY-186 D11)", () => {
           vision: { base: "", value: "Clear vision" },
         },
       }
-      expect(unsyncedChanges(reverted, synced)).toMatchObject({
+      expect(unsyncedChanges(reverted, synced)).toEqual({
         count: 0,
         hasChanges: false,
       })
@@ -198,19 +176,17 @@ describe("unsyncedChanges (STY-226 S2, STY-186 D11)", () => {
           title: { base: "Co-lead title", value: "NHS App" },
         },
       }
-      expect(unsyncedChanges(rebased, synced)).toMatchObject({
+      expect(unsyncedChanges(rebased, synced)).toEqual({
         count: 1,
         hasChanges: true,
-        roadmapFields: [{ field: "title", kind: "modified" }],
       })
 
       // Refused Save carrying markedUpdated(synced, today) leaves lastUpdated overwrite
       // in lastSyncedChanges while the store keeps synced without lastUpdated.
       const savedWithOverwrite = markedUpdated(synced, "2026-12-18")
-      expect(unsyncedChanges(synced, savedWithOverwrite)).toMatchObject({
+      expect(unsyncedChanges(synced, savedWithOverwrite)).toEqual({
         count: 1,
         hasChanges: true,
-        roadmapFields: [{ field: "lastUpdated", kind: "undone" }],
       })
 
       // Distinguishes same date value with vs without overwrite flag.
@@ -221,12 +197,9 @@ describe("unsyncedChanges (STY-226 S2, STY-186 D11)", () => {
           lastUpdated: { base: "", value: "2026-12-18" },
         },
       }
-      expect(
-        unsyncedChanges(withoutOverwrite, savedWithOverwrite),
-      ).toMatchObject({
+      expect(unsyncedChanges(withoutOverwrite, savedWithOverwrite)).toEqual({
         count: 1,
         hasChanges: true,
-        roadmapFields: [{ field: "lastUpdated", kind: "modified" }],
       })
     })
   })
@@ -270,7 +243,7 @@ describe("unsyncedChanges (STY-226 S2, STY-186 D11)", () => {
           items: [{ item: item1, position: 0, fields: currentFields }],
         }
 
-        expect(unsyncedChanges(current, synced)).toMatchObject({
+        expect(unsyncedChanges(current, synced)).toEqual({
           count: 0,
           hasChanges: false,
         })
@@ -297,14 +270,11 @@ describe("unsyncedChanges (STY-226 S2, STY-186 D11)", () => {
         ],
       }
 
-      const delta = unsyncedChanges(current, synced)
-      expect(delta.count).toBe(3)
-      expect(delta.hasChanges).toBe(true)
-      expect(delta.itemFields).toEqual([
-        { target: edit1, field: "title", kind: "undone" },
-        { target: current.items[0], field: "phase", kind: "added" },
-        { target: current.items[0], field: "tags", kind: "modified" },
-      ])
+      // title undone + phase added + tags base IDs modified = 3
+      expect(unsyncedChanges(current, synced)).toEqual({
+        count: 3,
+        hasChanges: true,
+      })
     })
 
     it("detects move-order changes to the same destination placement as payload changes", () => {
@@ -321,9 +291,10 @@ describe("unsyncedChanges (STY-226 S2, STY-186 D11)", () => {
       const synced: RoadmapChanges = { ...NO_CHANGES, items: [move1, move2] }
       const reordered: RoadmapChanges = { ...NO_CHANGES, items: [move2, move1] }
 
-      const delta = unsyncedChanges(reordered, synced)
-      expect(delta.hasChanges).toBe(true)
-      expect(delta.count).toBe(0)
+      expect(unsyncedChanges(reordered, synced)).toEqual({
+        count: 0,
+        hasChanges: true,
+      })
     })
   })
 
@@ -336,12 +307,10 @@ describe("unsyncedChanges (STY-226 S2, STY-186 D11)", () => {
         removals: [removal3],
       }
 
-      const delta = unsyncedChanges(current, synced)
-      expect(delta.count).toBe(1)
-      expect(delta.hasChanges).toBe(true)
-      expect(delta.removals).toEqual([{ target: removal3, kind: "added" }])
-      expect(delta.itemFields).toEqual([])
-      expect(delta.dormantItemFields).toEqual([])
+      expect(unsyncedChanges(current, synced)).toEqual({
+        count: 1,
+        hasChanges: true,
+      })
     })
 
     it("counts undoing a removal of a synced dormant-edited item as 1, or 2 if also modified", () => {
@@ -355,11 +324,9 @@ describe("unsyncedChanges (STY-226 S2, STY-186 D11)", () => {
         ...NO_CHANGES,
         items: [dormantEdit],
       }
-      expect(unsyncedChanges(undoneRemovalOnly, synced)).toMatchObject({
+      expect(unsyncedChanges(undoneRemovalOnly, synced)).toEqual({
         count: 1,
         hasChanges: true,
-        removals: [{ target: removal3, kind: "undone" }],
-        itemFields: [],
       })
 
       const undoneAndEdited: RoadmapChanges = {
@@ -374,17 +341,9 @@ describe("unsyncedChanges (STY-226 S2, STY-186 D11)", () => {
           },
         ],
       }
-      expect(unsyncedChanges(undoneAndEdited, synced)).toMatchObject({
+      expect(unsyncedChanges(undoneAndEdited, synced)).toEqual({
         count: 2,
         hasChanges: true,
-        removals: [{ target: removal3, kind: "undone" }],
-        itemFields: [
-          {
-            target: undoneAndEdited.items[0],
-            field: "title",
-            kind: "modified",
-          },
-        ],
       })
     })
 
@@ -407,12 +366,10 @@ describe("unsyncedChanges (STY-226 S2, STY-186 D11)", () => {
         removals: [removal3],
       }
 
-      const delta = unsyncedChanges(dormantReconciled, synced)
-      expect(delta.hasChanges).toBe(true)
-      expect(delta.count).toBe(0)
-      expect(delta.dormantItemFields).toEqual([
-        { target: dormantEdit, field: "phase", kind: "undone" },
-      ])
+      expect(unsyncedChanges(dormantReconciled, synced)).toEqual({
+        count: 0,
+        hasChanges: true,
+      })
     })
 
     it("detects a removal baseline update (removeAnyway)", () => {
@@ -426,10 +383,9 @@ describe("unsyncedChanges (STY-226 S2, STY-186 D11)", () => {
         removals: [updatedBaseline],
       }
 
-      expect(unsyncedChanges(current, synced)).toMatchObject({
+      expect(unsyncedChanges(current, synced)).toEqual({
         count: 1,
         hasChanges: true,
-        removals: [{ target: updatedBaseline, kind: "modified" }],
       })
     })
   })
@@ -452,7 +408,7 @@ describe("unsyncedChanges (STY-226 S2, STY-186 D11)", () => {
           },
         ],
       }
-      expect(unsyncedChanges(equivalent, synced)).toMatchObject({
+      expect(unsyncedChanges(equivalent, synced)).toEqual({
         count: 0,
         hasChanges: false,
       })
@@ -472,23 +428,18 @@ describe("unsyncedChanges (STY-226 S2, STY-186 D11)", () => {
           newItem2,
         ],
       }
-      expect(unsyncedChanges(editedAndAdded, synced)).toMatchObject({
+      expect(unsyncedChanges(editedAndAdded, synced)).toEqual({
         count: 2,
         hasChanges: true,
-        newItems: [
-          { id: NEW_1_ID, kind: "modified" },
-          { id: NEW_2_ID, kind: "added" },
-        ],
       })
 
       // Undoing newItem1 counts as 1.
-      expect(unsyncedChanges(NO_CHANGES, synced)).toMatchObject({
+      expect(unsyncedChanges(NO_CHANGES, synced)).toEqual({
         count: 1,
         hasChanges: true,
-        newItems: [{ id: NEW_1_ID, kind: "undone" }],
       })
 
-      // Reordering two new items changes the payload.
+      // Reordering two new items changes the payload without changing visible count.
       const bothSynced: RoadmapChanges = {
         ...NO_CHANGES,
         newItems: [newItem1, newItem2],
@@ -497,7 +448,7 @@ describe("unsyncedChanges (STY-226 S2, STY-186 D11)", () => {
         ...NO_CHANGES,
         newItems: [newItem2, newItem1],
       }
-      expect(unsyncedChanges(swapped, bothSynced)).toMatchObject({
+      expect(unsyncedChanges(swapped, bothSynced)).toEqual({
         count: 0,
         hasChanges: true,
       })
@@ -506,7 +457,6 @@ describe("unsyncedChanges (STY-226 S2, STY-186 D11)", () => {
     it("detects added, modified (items or base) and undone placement orders", () => {
       const synced: RoadmapChanges = { ...NO_CHANGES, orders: [orderNow] }
 
-      // Reordered items.
       const reordered: RoadmapChanges = {
         ...NO_CHANGES,
         orders: [
@@ -516,13 +466,11 @@ describe("unsyncedChanges (STY-226 S2, STY-186 D11)", () => {
           },
         ],
       }
-      expect(unsyncedChanges(reordered, synced)).toMatchObject({
+      expect(unsyncedChanges(reordered, synced)).toEqual({
         count: 1,
         hasChanges: true,
-        orders: [{ placement: "now", kind: "modified" }],
       })
 
-      // Base updated via keepMine.
       const rebased: RoadmapChanges = {
         ...NO_CHANGES,
         orders: [
@@ -532,17 +480,14 @@ describe("unsyncedChanges (STY-226 S2, STY-186 D11)", () => {
           },
         ],
       }
-      expect(unsyncedChanges(rebased, synced)).toMatchObject({
+      expect(unsyncedChanges(rebased, synced)).toEqual({
         count: 1,
         hasChanges: true,
-        orders: [{ placement: "now", kind: "modified" }],
       })
 
-      // Undone order.
-      expect(unsyncedChanges(NO_CHANGES, synced)).toMatchObject({
+      expect(unsyncedChanges(NO_CHANGES, synced)).toEqual({
         count: 1,
         hasChanges: true,
-        orders: [{ placement: "now", kind: "undone" }],
       })
     })
   })

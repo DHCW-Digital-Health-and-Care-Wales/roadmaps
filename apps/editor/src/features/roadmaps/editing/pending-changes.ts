@@ -618,6 +618,34 @@ function mergeReverseEdits(
 }
 
 /**
+ * Drops API-mode active edits to items no longer present in `items` (STY-186 D5, D8):
+ * `reconcileItems` retains missing items for Google Sheets mode, while on the API every
+ * loaded item carries a server UUID and deleted-item edits must be pruned so a dirty
+ * Refresh never writes an orphan back to the scratch.
+ */
+export function pruneOrphanItemEdits(
+  changes: RoadmapChanges,
+  items: readonly RoadmapItem[],
+): { readonly changes: RoadmapChanges; readonly droppedCount: number } {
+  if (changes.items.length === 0) return { changes, droppedCount: 0 }
+  const liveIds = new Set(items.flatMap(({ id }) => (id !== null ? [id] : [])))
+  let droppedCount = 0
+  const kept = changes.items.filter((entry) => {
+    if (
+      entry.item.id !== null &&
+      !liveIds.has(entry.item.id) &&
+      !removalOf(changes, entry)
+    ) {
+      droppedCount += 1
+      return false
+    }
+    return true
+  })
+  if (droppedCount === 0) return { changes, droppedCount: 0 }
+  return { changes: { ...changes, items: kept }, droppedCount }
+}
+
+/**
  * Settles `sent` out of `changes` once a Save has landed, preserving any user `undos`
  * recorded while Save was in flight, awaiting read-back or unconfirmed, and reconciling
  * against `readBackItems` when supplied (STY-226 S1).
@@ -628,13 +656,8 @@ export function settleAfterSave(
   undos: ReverseEdits | null,
   readBackItems?: readonly RoadmapItem[],
 ): RoadmapChanges {
-  if (!undos) {
-    return readBackItems
-      ? settleReadBack(changes, sent, readBackItems)
-      : settlePublished(changes, sent)
-  }
-  const merged = mergeReverseEdits(settlePublished(changes, sent), undos)
-  return readBackItems ? reconcileItems(merged, readBackItems) : merged
+  const settled = mergeReverseEdits(settlePublished(changes, sent), undos)
+  return readBackItems ? reconcileItems(settled, readBackItems) : settled
 }
 
 /**

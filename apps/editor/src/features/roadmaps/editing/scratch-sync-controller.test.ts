@@ -526,6 +526,7 @@ describe("ScratchSyncController — S1: Only one operation owns the version", ()
       tags: [
         {
           requestedId: PENDING_TAG_1,
+          requestedEn: "ActiveTag",
           tag: { id: PENDING_TAG_1, en: "ActiveTag", cy: "" },
         },
       ],
@@ -860,6 +861,7 @@ describe("ScratchSyncController — S1: Only one operation owns the version", ()
       tags: [
         {
           requestedId: PENDING_TAG_1,
+          requestedEn: "Existing Tag",
           tag: { id: EXISTING_TAG_ID, en: "Existing Tag", cy: "Tag" },
         },
       ],
@@ -2121,12 +2123,12 @@ describe("ScratchSyncController — S3: Late answers cannot restart a discarded 
     await expect(gen2Save).resolves.toEqual({ status: "saved", public: true })
   })
 
-  it("ignores late answers when WriteHoldStore marks the tenant let go, and settles pending Save cleanly on detach (D15)", async () => {
+  it("settles a queued Save cleanly as let-go on detach and ignores late PUT rejections (D15)", async () => {
     const ctx = setup()
     await hydrateAbsent(ctx)
 
     ctx.store.update(roadmap.id, (c) =>
-      editRoadmap(c, roadmap, { title: "Before writeHold let-go" }),
+      editRoadmap(c, roadmap, { title: "Before detach" }),
     )
     await flushMicrotasks()
     const savePromise = ctx.controller.save()
@@ -2137,20 +2139,244 @@ describe("ScratchSyncController — S3: Late answers cannot restart a discarded 
     ctx.double.writes[0]?.control.reject(new AppError("network"))
     await flushMicrotasks()
 
-    const reHydrate = ctx.controller.hydrate(roadmap, items)
-    ctx.double.reads[1]?.control.resolve({ status: "absent" })
-    await reHydrate
+    expect(ctx.controller.getSnapshot().version).toBeNull()
+    expect(ctx.double.discards).toHaveLength(0)
+  })
+
+  it("ignores late PUT answers when WriteHoldStore marks the tenant let go (D15)", async () => {
+    const ctx = setup()
+    await hydrateAbsent(ctx)
+
     ctx.store.update(roadmap.id, (c) =>
       editRoadmap(c, roadmap, { title: "Stamped write" }),
     )
     await flushMicrotasks()
     ctx.writeHold.discardTenant("dhcw")
 
-    ctx.double.writes[1]?.control.resolve(written(VERSION_2, T2))
+    ctx.double.writes[0]?.control.resolve(written(VERSION_2, T2))
     await flushMicrotasks()
 
     expect(ctx.controller.getSnapshot().version).toBeNull()
     expect(ctx.double.discards).toHaveLength(0)
+  })
+
+  it("prunes orphan item edits on a dirty same-version Refresh while preserving unrelated local edits made during the GET (S1, D5, D8)", async () => {
+    const ctx = setup()
+    await hydrateAbsent(ctx)
+
+    ctx.store.update(roadmap.id, (c) =>
+      editItem(c, undefined, item1, 0, { title: "Orphaned edit" }),
+    )
+    await flushMicrotasks()
+    ctx.double.writes[0]?.control.resolve(written(VERSION_1, T1))
+    await flushMicrotasks()
+
+    // Co-lead deleted item1; Refresh runs with only item2 remaining while user makes an unrelated local edit.
+    const refreshedItems = [item2]
+    const refreshing = ctx.controller.refresh(roadmap, refreshedItems)
+    await flushMicrotasks()
+    ctx.store.update(roadmap.id, (c) =>
+      editRoadmap(c, roadmap, { title: "Unrelated local edit" }),
+    )
+    await flushMicrotasks()
+
+    ctx.double.reads[1]?.control.resolve(
+      loaded({
+        version: VERSION_1,
+        updatedAt: T1,
+        changes: NO_CHANGES,
+        reconciliation: { droppedOrphanCount: 1, changed: true },
+      }),
+    )
+    await refreshing
+    await flushMicrotasks()
+
+    // Write-back PUT drops the orphan item edit and carries only the unrelated local edit.
+    expect(ctx.double.writes).toHaveLength(2)
+    expect(ctx.double.writes[1]?.input.expectedVersion).toBe(VERSION_1)
+    expect(ctx.double.writes[1]?.input.changes.items).toEqual([])
+    expect(ctx.double.writes[1]?.input.changes.roadmap).toEqual({
+      title: { base: "NHS Wales App", value: "Unrelated local edit" },
+    })
+    expect(ctx.controller.getSnapshot().droppedOrphanCount).toBe(1)
+  })
+
+  it("does not replay a failed confirmed Discard on Retry after the user makes a new edit (D10)", async () => {
+    const ctx = setup()
+    await hydrateAbsent(ctx)
+    await syncTitle(ctx, "Initial draft", VERSION_1, T1)
+
+    const discarding = ctx.controller.discard()
+    await flushMicrotasks()
+    ctx.double.discards[0]?.control.reject(new AppError("network"))
+    await expect(discarding).rejects.toMatchObject({ kind: "network" })
+    expect(ctx.controller.getSnapshot().phase).toBe("sync-failed")
+
+    // User keeps editing after the failed discard, then clicks Retry.
+    ctx.store.update(roadmap.id, (c) =>
+      editRoadmap(c, roadmap, { vision: "Keep this new edit" }),
+    )
+    await flushMicrotasks()
+
+    await ctx.controller.retry()
+    await flushMicrotasks()
+
+    expect(ctx.double.discards).toHaveLength(1)
+    expect(ctx.double.writes).toHaveLength(2)
+    expect(ctx.double.writes[1]?.input.changes.roadmap.vision?.value).toBe(
+      "Keep this new edit",
+    )
+    expect(
+      ctx.store.getSnapshot().changes.get(roadmap.id)?.roadmap.vision?.value,
+    ).toBe("Keep this new edit")
+  })
+
+  it.each(["hydrate", "refresh", "syncAccess", "loadLatest"] as const)(
+    "refuses a mismatched roadmap in %s so one controller stays bound to its roadmap",
+    async (method) => {
+      const ctx = setup()
+      await hydrateAbsent(ctx)
+      const otherRoadmap = createTestRoadmap("productb", "Other Product", {
+        itemsLocation: "other-uuid",
+        canEdit: true,
+      })
+
+      expect(() => ctx.controller[method](otherRoadmap, items)).toThrow(
+        /productb/,
+      )
+      expect(ctx.double.reads).toHaveLength(1)
+      expect(ctx.double.writes).toHaveLength(0)
+    },
+  )
+
+  it("ignores loadLatest outside stale-conflict and refuses any Save queued behind it once in stale-conflict (S2)", async () => {
+    const ctx = setup()
+    await hydrateAbsent(ctx)
+    await syncTitle(ctx, "Synced", VERSION_1, T1)
+
+    // Calling loadLatest while synced is a no-op and never drops local work.
+    ctx.store.update(roadmap.id, (c) =>
+      editRoadmap(c, roadmap, { vision: "Unsynced local" }),
+    )
+    await flushMicrotasks()
+    await ctx.controller.loadLatest(roadmap, items)
+    expect(ctx.double.reads).toHaveLength(1)
+    expect(
+      ctx.store.getSnapshot().changes.get(roadmap.id)?.roadmap.vision?.value,
+    ).toBe("Unsynced local")
+
+    // Trigger stale-conflict on the in-flight PUT.
+    ctx.double.writes[1]?.control.resolve({ status: "version-conflict" })
+    await flushMicrotasks()
+    ctx.double.reads[1]?.control.resolve(
+      loaded({
+        version: VERSION_2,
+        updatedAt: T2,
+        changes: {
+          ...NO_CHANGES,
+          roadmap: { title: { base: "NHS Wales App", value: "Other tab" } },
+        },
+      }),
+    )
+    await flushMicrotasks()
+
+    // In stale-conflict, loadLatest starts and Save while loading resolves blocked.
+    const loading = ctx.controller.loadLatest(roadmap, items)
+    await flushMicrotasks()
+    const saveWhileLoading = ctx.controller.save()
+    await expect(saveWhileLoading).resolves.toEqual({ status: "blocked" })
+    ctx.double.reads[2]?.control.resolve(
+      loaded({
+        version: VERSION_2,
+        updatedAt: T2,
+        changes: {
+          ...NO_CHANGES,
+          roadmap: { title: { base: "NHS Wales App", value: "Other tab" } },
+        },
+      }),
+    )
+    await loading
+    expect(ctx.double.saves).toHaveLength(0)
+  })
+
+  it("settles discard() immediately on a detached controller without emptying the store on re-attach", async () => {
+    const ctx = setup()
+    await hydrateAbsent(ctx)
+    await syncTitle(ctx, "Draft", VERSION_1, T1)
+
+    ctx.controller.detach()
+    await expect(ctx.controller.discard()).resolves.toEqual({
+      status: "blocked",
+    })
+
+    // Re-attaching with a fresh edit must not run any earlier discard.
+    const hydrating = ctx.controller.hydrate(roadmap, items)
+    ctx.double.reads[1]?.control.resolve({ status: "absent" })
+    await hydrating
+    expect(ctx.double.discards).toHaveLength(0)
+    expect(
+      ctx.store.getSnapshot().changes.get(roadmap.id)?.roadmap.title?.value,
+    ).toBe("Draft")
+  })
+
+  it.each(["stale-conflict", "unreadable"] as const)(
+    "preserves the %s editing hold across a 401 during Refresh",
+    async (heldPhase) => {
+      const ctx = setup()
+      if (heldPhase === "stale-conflict") {
+        await hydrateAbsent(ctx)
+        await syncTitle(ctx, "V1", VERSION_1, T1)
+        ctx.store.update(roadmap.id, (c) =>
+          editRoadmap(c, roadmap, { vision: "Local" }),
+        )
+        await flushMicrotasks()
+        ctx.double.writes[1]?.control.resolve({ status: "version-conflict" })
+        await flushMicrotasks()
+        ctx.double.reads[1]?.control.resolve({ status: "absent" })
+        await flushMicrotasks()
+      } else {
+        const init = ctx.controller.hydrate(roadmap, items)
+        ctx.double.reads[0]?.control.resolve({ status: "unreadable" })
+        await init
+      }
+      expect(ctx.controller.getSnapshot().phase).toBe(heldPhase)
+
+      const readIndex = ctx.double.reads.length
+      const refreshing = ctx.controller.refresh(roadmap, items)
+      await flushMicrotasks()
+      ctx.double.reads[readIndex]?.control.reject(
+        new AppError("unauthenticated", { status: 401 }),
+      )
+      await refreshing
+      ctx.controller.resumeForPerson(PERSON_1)
+      await flushMicrotasks()
+
+      expect(ctx.controller.getSnapshot()).toMatchObject({
+        phase: heldPhase,
+        editingHeld: true,
+      })
+    },
+  )
+
+  it("resolves discard() as already-saved when an earlier unconfirmed Save is found consumed on the server", async () => {
+    const ctx = setup()
+    await hydrateAbsent(ctx)
+    await syncTitle(ctx, "Saved edit", VERSION_1, T1)
+
+    const saving = ctx.controller.save()
+    await flushMicrotasks()
+    ctx.double.saves[0]?.control.resolve({ status: "unconfirmed" })
+    await expect(saving).resolves.toEqual({ status: "unconfirmed" })
+
+    const discarding = ctx.controller.discard()
+    await flushMicrotasks()
+    ctx.double.reads[1]?.control.resolve({ status: "absent" })
+
+    await expect(discarding).resolves.toEqual({ status: "already-saved" })
+    expect(ctx.double.discards).toHaveLength(0)
+    expect(ctx.controller.getSnapshot().staleCacheAfterUnconfirmedSave).toBe(
+      true,
+    )
   })
 
   it("handles Undo removal restoring dormant edits without losing synced dormant state", async () => {

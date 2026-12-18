@@ -1,12 +1,6 @@
 import type { LocalisedText } from "./localised-text"
 import type { Roadmap } from "./roadmap"
-import type {
-  Conflict,
-  ItemChanges,
-  ItemRemoval,
-  NotListedRefusal,
-  RoadmapChanges,
-} from "./roadmap-changes"
+import type { PublishOutcome, RoadmapChanges } from "./roadmap-changes"
 import type { RoadmapItem, RoadmapTag } from "./roadmap-item"
 import type { RepositoryReadOptions } from "./roadmap-repository"
 
@@ -39,7 +33,7 @@ interface ScratchReconciliation {
 }
 
 /** The caller's stored scratch hydrated onto the roadmap's current shared items. */
-interface HydratedScratch {
+export interface HydratedScratch {
   readonly version: string
   /**
    * The items revision the scratch's bases were read at: preserved across re-syncs so
@@ -124,6 +118,8 @@ export interface TagResolutionRequest {
 export interface ResolvedTagMatch {
   /** The UUIDv7 sent to `POST /tags` (either the pending tag's or freshly minted). */
   readonly requestedId: string
+  /** The collapsed English tag name sent to `POST /tags`, for keying controller state. */
+  readonly requestedEn: string
   /** The active tenant tag answered (`tag.id !== requestedId` when an existing tag matched). */
   readonly tag: ScratchTag
 }
@@ -169,12 +165,7 @@ export type SaveScratchOutcome =
   | { readonly status: "version-conflict" }
   | { readonly status: "unreadable" }
   | { readonly status: "roadmap-not-found" }
-  | {
-      readonly status: "refused"
-      readonly conflicts: Conflict[]
-      readonly missingItems: (ItemChanges | ItemRemoval)[]
-    }
-  | NotListedRefusal
+  | Extract<PublishOutcome, { status: "refused" | "not-listed" }>
 
 /**
  * API-only port for a tenant's private server scratches (ADR-002, STY-225 S2, STY-186 D2),

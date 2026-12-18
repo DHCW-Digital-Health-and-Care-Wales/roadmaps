@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test"
 
-import { backToTop } from "../../fixtures/form-dialogs"
+import { backToTop, openEditRoadmapDialog } from "../../fixtures/form-dialogs"
 import { roadmapFacts } from "../../fixtures/product-details"
 import { expect } from "./test"
 
@@ -34,9 +34,12 @@ export async function quickAdd(
   placement: string,
   titles: readonly string[],
 ): Promise<void> {
-  await main(page)
-    .getByRole("button", { name: `Add an item to ${placement}`, exact: true })
-    .click()
+  const trigger = main(page).getByRole("button", {
+    name: `Add an item to ${placement}`,
+    exact: true,
+  })
+  await expect(trigger).not.toHaveAttribute("aria-disabled", "true")
+  await trigger.click()
   const quick = main(page).getByRole("textbox", {
     name: `Title of a new item in ${placement}`,
   })
@@ -54,9 +57,12 @@ export async function move(
   title: string,
   choice: string,
 ): Promise<void> {
-  await main(page)
-    .getByRole("button", { name: `Move ${title}`, exact: true })
-    .click()
+  const button = main(page).getByRole("button", {
+    name: `Move ${title}`,
+    exact: true,
+  })
+  await expect(button).not.toHaveAttribute("aria-disabled", "true")
+  await button.click()
   await page.getByRole("menuitem", { name: choice, exact: true }).click()
   await expect(page.getByRole("menu")).toBeHidden()
 }
@@ -81,9 +87,9 @@ export async function sendChanges(
   await expect(
     main(page).getByRole("status").filter({ hasText: notice }),
   ).toBeFocused()
-  await expect(main(page).getByText(/unpublished change|to save/)).toHaveCount(
-    0,
-  )
+  await expect(
+    main(page).getByText(/unpublished change|to save|private edit/),
+  ).toHaveCount(0)
 }
 
 /**
@@ -100,6 +106,24 @@ export async function saveAndPublish(
   if (markUpdated) await markUpdatedToday(dialog)
   await dialog.getByRole("button", { name: "Save and publish" }).click()
   await expect(dialog).toBeHidden()
+}
+
+/** Types `tag` into the item dialog's open Tags field, and adds it. */
+export async function typeTag(dialog: Locator, tag: string): Promise<void> {
+  const field = dialog
+    .getByRole("group", { name: "Tags" })
+    .getByRole("textbox", { name: "Add a tag" })
+  await field.fill(tag)
+  await field.press("Enter")
+  await expect(field).toHaveValue("")
+}
+
+/** Sets the roadmap's Status in "Edit product details". */
+export async function editStatus(page: Page, status: string): Promise<void> {
+  const about = await openEditRoadmapDialog(page)
+  await about.getByRole("textbox", { name: "Status" }).fill(status)
+  await about.getByRole("button", { name: "Done" }).click()
+  await expect(about).toBeHidden()
 }
 
 /** Today's date as a roadmap's "Updated" fact shows it, in the page's own time zone. */

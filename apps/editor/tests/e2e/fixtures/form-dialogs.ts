@@ -83,6 +83,8 @@ export async function openDialog(
   opener: Locator,
   { title, firstField }: DialogNames,
 ): Promise<Locator> {
+  // Wait out any initial API-mode scratch-load editing hold (`aria-disabled="true"`).
+  await expect(opener).not.toHaveAttribute("aria-disabled", "true")
   await opener.click()
   const dialog = page.getByRole("dialog", { name: title })
   await expect(dialog.getByRole("textbox", { name: firstField })).toBeFocused()

@@ -1,4 +1,5 @@
 import { type RefObject, useEffect, useRef, useState } from "react"
+import { useTranslation } from "react-i18next"
 
 import { PinnedFoot } from "@/components/layout/pinned-foot"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
@@ -13,7 +14,7 @@ import { localToday } from "@/lib/local-today"
 
 import { ConflictReviewDialog } from "./conflict-review-dialog"
 import { keepMine, openConflicts, takeTheirs } from "./conflicts"
-import { DiscardDialog } from "./discard-dialog"
+import { DiscardDialog, type DiscardDialogVariant } from "./discard-dialog"
 import type { PageItem } from "./page-items"
 import { PendingBar } from "./pending-bar"
 import { countChanges } from "./pending-changes"
@@ -27,8 +28,11 @@ import { PublishOutcomeNotice } from "./publish-outcome-notice"
 import { PublishedStateDialog } from "./published-state-dialog"
 import { PublishedStateNotice } from "./published-state-notice"
 import { RefusalNotice } from "./refusal-notice"
+import { ScratchSyncNotice } from "./scratch-sync-notice"
+import { scratchFootTone, type ScratchSyncPhase } from "./scratch-sync-policy"
 import { usePublish } from "./use-publish"
 import type { PublishedState } from "./use-published-state"
+import type { RoadmapScratchSync } from "./use-roadmap-scratch-sync"
 
 export interface RoadmapPublishingProps {
   /** The roadmap as last read. */
@@ -38,45 +42,60 @@ export interface RoadmapPublishingProps {
   /** The roadmap's heading, where focus goes once a review leaves nothing to publish. */
   heading: RefObject<HTMLElement | null>
   publishedState: PublishedState
+  /** API-mode private-edit sync state and actions; its controller is `null` in Sheets mode. */
+  scratchSync: RoadmapScratchSync
   /** The title as shown, including pending edits. */
   title: LocalisedText
 }
 
 /**
  * Renders the dialog for publishing or unpublishing the roadmap and shows the
- * outcome at the foot of its page (`PinnedFoot`, STY-052). The foot also shows
- * the last save or publish of changes, the pending count, Discard and, while
- * editable, Publish or Save (STY-025, STY-181).
- * Publishing changes asks first, listing what changes and offering to mark the
- * roadmap as updated today (STY-036 S6). It is unavailable, though
- * focusable, while a publish is under way and until every field and order someone else
- * changed is decided in the review (STY-026, STY-050), which opens in a dialog (STY-052
- * D12). After the session has expired it asks to reconnect first, then carries on
- * (STY-057).
+ * outcome at the foot of its page (`PinnedFoot`, STY-052). In API mode, also shows
+ * Journey 1 (`1A1`–`1A6`) private-edit sync status, recovery alerts and confirmed
+ * discard through `ScratchSyncController` (STY-186); in Google Sheets mode, preserves
+ * the existing pending-changes bar and discard dialog untouched.
  */
 export function RoadmapPublishing({
   roadmap,
   pageItems,
   heading,
   publishedState,
+  scratchSync,
   title,
 }: RoadmapPublishingProps) {
+  const { t } = useTranslation()
   const store = usePendingChangesStore()
   const snapshot = usePendingChanges()
   const publish = usePublish(roadmap)
+  const { controller, snapshot: scratchSnapshot } = scratchSync
+
   const [confirming, setConfirming] = useState(false)
   // What the dialog listed when it was confirmed: set then, dropped when it is next asked.
   const [confirmed, setConfirmed] = useState<RoadmapChanges | null>(null)
   const [markUpdated, setMarkUpdated] = useState(false)
-  const [discarding, setDiscarding] = useState(false)
+  const [discardMode, setDiscardMode] = useState<DiscardDialogVariant | null>(
+    null,
+  )
+  const [discardBusy, setDiscardBusy] = useState(false)
+  const [forbiddenDismissed, setForbiddenDismissed] = useState(false)
+  const [announcement, setAnnouncement] = useState<{
+    readonly serial: number
+    readonly text: string
+  }>()
   // Open until closed, though deciding the last field drops the refusal it reviews.
   const [reviewing, setReviewing] = useState(false)
   // "Publish changes" in the review: the publish dialog opens once the review has gone.
   const publishAfterReviewRef = useRef(false)
   const outcomeNoticeRef = useRef<HTMLDivElement>(null)
   const publishedStateNoticeRef = useRef<HTMLDivElement>(null)
+  const scratchNoticeRef = useRef<HTMLDivElement>(null)
   const discardButtonRef = useRef<HTMLButtonElement>(null)
   const publishButtonRef = useRef<HTMLButtonElement>(null)
+  const discardFocusRef = useRef<(() => HTMLElement | null) | null>(null)
+  const prevScratchPhaseRef = useRef<ScratchSyncPhase | null>(
+    scratchSnapshot?.phase ?? null,
+  )
+  const wasLoadingLatestRef = useRef(false)
 
   const changes = snapshot.changes.get(roadmap.id)
   const count = countChanges(changes)
@@ -89,12 +108,55 @@ export function RoadmapPublishing({
   const open = refused ? openConflicts(refused.conflicts, changes) : []
   const deciding = open.length > 0
 
-  // A read can remove the last edit or the right to publish it (DEF-010, STY-181).
-  // A confirmed dialog stays mounted until its outcome can take focus.
-  if (confirming && !confirmed && (count === 0 || !roadmap.canEdit)) {
+  const scratchPhase = scratchSnapshot?.phase ?? null
+  const { publishHeld: scratchHoldsPublish, discardHeld: scratchHoldsDiscard } =
+    scratchSync
+
+  // Reset dismissed state when leaving `forbidden` so a future access loss always shows 1A4.
+  if (forbiddenDismissed && scratchPhase !== "forbidden") {
+    setForbiddenDismissed(false)
+  }
+
+  // A read or background sync failure can remove the last edit, edit access, or the right
+  // to publish right now (DEF-010, STY-181, STY-186): close unconfirmed dialogs so the
+  // foot alert is uncovered and focusable. Confirmed dialogs stay mounted until settled.
+  if (
+    confirming &&
+    !confirmed &&
+    (count === 0 || !roadmap.canEdit || scratchHoldsPublish)
+  ) {
     setConfirming(false)
   }
   if (reviewing && !roadmap.canEdit) setReviewing(false)
+
+  const announce = (text: string) => {
+    setAnnouncement((last) => ({ serial: (last?.serial ?? 0) + 1, text }))
+  }
+
+  // Polite live announcements when API-mode sync recovers from a failure or Load latest completes.
+  useEffect(() => {
+    const prev = prevScratchPhaseRef.current
+    prevScratchPhaseRef.current = scratchPhase
+    if (controller === null) return
+
+    if (
+      wasLoadingLatestRef.current &&
+      scratchPhase === "synced" &&
+      prev !== "synced"
+    ) {
+      wasLoadingLatestRef.current = false
+      announce(t("roadmaps.privateEdits.announcements.loadedLatest"))
+      return
+    }
+    if (
+      scratchPhase === "synced" &&
+      (prev === "sync-failed" ||
+        prev === "load-failed" ||
+        prev === "sync-invalid")
+    ) {
+      announce(t("roadmaps.privateEdits.announcements.synced"))
+    }
+  }, [controller, scratchPhase, t])
 
   // Focus Discard while edits remain, then the heading once the bar is gone.
   const footFocusTarget = () => discardButtonRef.current ?? heading.current
@@ -124,7 +186,7 @@ export function RoadmapPublishing({
   }
 
   const confirm = () => {
-    if (!roadmap.canEdit) return
+    if (!roadmap.canEdit || scratchHoldsPublish) return
     setConfirmed(changes ?? NO_CHANGES)
     void publish(markUpdated ? localToday() : undefined).finally(() => {
       setConfirming(false)
@@ -132,17 +194,139 @@ export function RoadmapPublishing({
   }
 
   const ask = useSessionAction(() => {
-    if (!roadmap.canEdit) return
+    if (!roadmap.canEdit || scratchHoldsPublish) return
     setMarkUpdated(false)
     setConfirmed(null)
     setConfirming(true)
   })
 
+  const openOrdinaryDiscard = () => {
+    if (!canDiscard || scratchHoldsDiscard) return
+    discardFocusRef.current = null
+    if (controller === null) {
+      setDiscardMode("sheets")
+      return
+    }
+    setDiscardMode(
+      scratchPhase === "forbidden" || !roadmap.canEdit ? "tab-only" : "api",
+    )
+  }
+
+  const openUnreadableDiscard = () => {
+    if (controller === null || scratchPhase !== "unreadable") return
+    discardFocusRef.current = null
+    setDiscardMode("unreadable")
+  }
+
+  const handleConfirmDiscard = async () => {
+    if (discardMode === null || discardBusy) return
+    if (controller === null) {
+      if (canDiscard) {
+        store.discard(roadmap.id)
+        if (!roadmap.canEdit) {
+          store.clearNotice(roadmap.id)
+          publishedState.dismissNotice()
+        }
+      }
+      setDiscardMode(null)
+      return
+    }
+
+    const mode = discardMode
+    setDiscardBusy(true)
+    const request =
+      mode === "unreadable"
+        ? controller.discardUnreadable()
+        : controller.discard()
+
+    await request
+      .then((result) => {
+        switch (result.status) {
+          case "discarded":
+            if (mode === "tab-only" || !roadmap.canEdit) {
+              store.clearNotice(roadmap.id)
+              publishedState.dismissNotice()
+              setForbiddenDismissed(true)
+              announce(
+                t("roadmaps.privateEdits.announcements.discardedTabOnly"),
+              )
+            } else {
+              announce(t("roadmaps.privateEdits.announcements.discarded"))
+            }
+            discardFocusRef.current = () => heading.current
+            break
+          case "already-saved":
+            announce(t("roadmaps.privateEdits.announcements.alreadySaved"))
+            discardFocusRef.current = () => heading.current
+            break
+          case "version-conflict":
+            discardFocusRef.current = () =>
+              scratchNoticeRef.current ?? footFocusTarget()
+            break
+          default:
+            discardFocusRef.current = () => footFocusTarget()
+            break
+        }
+      })
+      .catch(() => {
+        discardFocusRef.current = () =>
+          scratchNoticeRef.current ?? footFocusTarget()
+      })
+      .finally(() => {
+        setDiscardBusy(false)
+        setDiscardMode(null)
+      })
+  }
+
+  const handleLoadLatest = () => {
+    wasLoadingLatestRef.current = true
+    void scratchSync.loadLatest().then(() => {
+      if (controller?.getSnapshot().phase !== "synced") {
+        wasLoadingLatestRef.current = false
+      }
+    })
+  }
+
+  const handleRetry = useSessionAction(() => {
+    if (!controller) return
+    void controller.retry()
+  })
+
   return (
     <>
+      {controller !== null && (
+        <p role="status" aria-atomic="true" className="sr-only">
+          <span key={announcement?.serial}>{announcement?.text}</span>
+        </p>
+      )}
       <PinnedFoot
+        tone={scratchFootTone(scratchPhase)}
         notices={
           <>
+            {controller !== null && scratchSnapshot !== null && (
+              <ScratchSyncNotice
+                ref={scratchNoticeRef}
+                snapshot={scratchSnapshot}
+                pendingCount={count}
+                forbiddenDismissed={forbiddenDismissed}
+                loadingLatest={scratchSync.loadingLatest}
+                refreshing={scratchSync.refreshing}
+                onRetry={handleRetry}
+                onLoadLatest={handleLoadLatest}
+                onRefresh={() => {
+                  void scratchSync.refresh()
+                }}
+                onDiscardUnreadable={openUnreadableDiscard}
+                onDismissForbidden={() => {
+                  setForbiddenDismissed(true)
+                  footFocusTarget()?.focus()
+                }}
+                onDismissOrphans={() => {
+                  controller.dismissDroppedOrphans()
+                  footFocusTarget()?.focus()
+                }}
+              />
+            )}
             {publishedState.notice && (
               <PublishedStateNotice
                 ref={publishedStateNoticeRef}
@@ -163,7 +347,7 @@ export function RoadmapPublishing({
                 removed={refused.removed}
                 hasPendingChanges={count > 0}
                 onReview={
-                  roadmap.canEdit
+                  roadmap.canEdit && !scratchSync.editingHold.held
                     ? () => {
                         setReviewing(true)
                       }
@@ -190,13 +374,20 @@ export function RoadmapPublishing({
               count={count}
               discardButton={discardButtonRef}
               publishButton={publishButtonRef}
-              publishHeld={publishing || deciding}
+              publishHeld={publishing || deciding || scratchHoldsPublish}
               publishing={publishing}
-              discardHeld={!canDiscard}
+              discardHeld={!canDiscard || scratchHoldsDiscard}
+              privateEdits={
+                controller !== null && scratchSnapshot !== null
+                  ? {
+                      phase: scratchSnapshot.phase,
+                      updatedAt: scratchSnapshot.updatedAt,
+                      version: scratchSnapshot.version,
+                    }
+                  : null
+              }
               onPublish={roadmap.canEdit ? ask : null}
-              onDiscard={() => {
-                setDiscarding(true)
-              }}
+              onDiscard={openOrdinaryDiscard}
             />
           )
         }
@@ -206,7 +397,9 @@ export function RoadmapPublishing({
         title={title}
         // Its own notice, or the refusal of the changes it sent (D21).
         notice={() =>
-          publishedStateNoticeRef.current ?? outcomeNoticeRef.current
+          publishedStateNoticeRef.current ??
+          outcomeNoticeRef.current ??
+          scratchNoticeRef.current
         }
         returnTo={() => (roadmap.canPublish ? null : footFocusTarget())}
       />
@@ -248,7 +441,7 @@ export function RoadmapPublishing({
         publishing={publishing}
         markUpdated={markUpdated}
         onMarkUpdatedChange={setMarkUpdated}
-        notice={() => outcomeNoticeRef.current}
+        notice={() => outcomeNoticeRef.current ?? scratchNoticeRef.current}
         returnTo={() => publishButtonRef.current ?? footFocusTarget()}
         onConfirm={confirm}
         onCancel={() => {
@@ -256,20 +449,17 @@ export function RoadmapPublishing({
         }}
       />
       <DiscardDialog
-        open={discarding}
-        finalFocus={() => footFocusTarget() ?? true}
+        open={discardMode !== null}
+        variant={discardMode ?? "sheets"}
+        busy={discardBusy}
+        finalFocus={() =>
+          discardFocusRef.current?.() ?? footFocusTarget() ?? true
+        }
         onDiscard={() => {
-          if (canDiscard) {
-            store.discard(roadmap.id)
-            if (!roadmap.canEdit) {
-              store.clearNotice(roadmap.id)
-              publishedState.dismissNotice()
-            }
-          }
-          setDiscarding(false)
+          void handleConfirmDiscard()
         }}
         onCancel={() => {
-          setDiscarding(false)
+          if (!discardBusy) setDiscardMode(null)
         }}
       />
     </>

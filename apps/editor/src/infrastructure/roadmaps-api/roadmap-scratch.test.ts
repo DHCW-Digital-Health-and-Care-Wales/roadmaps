@@ -7,7 +7,7 @@ import {
 import type { ScratchTag } from "@/domain/roadmap/roadmap-scratch-repository"
 import { AppError } from "@/lib/errors"
 
-import { privateScratchWrite, scratchWrite } from "./roadmap-scratch"
+import { privateScratchWrite, saveRefusalWrite } from "./roadmap-scratch"
 import {
   BOOKING,
   BOOKING_EDIT,
@@ -30,7 +30,7 @@ const UUID7 =
   /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
 describe("privateScratchWrite (STY-225 S1, STY-186 D2, D9–D10)", () => {
-  it("preserves dormant edits beneath removals while Save's scratchWrite keeps suppressing them", () => {
+  it("preserves dormant edits beneath removals while saveRefusalWrite keeps suppressing them", () => {
     const changes: RoadmapChanges = {
       ...NO_CHANGES,
       items: [BOOKING_EDIT, PROXY_EDIT, WEARABLES_DORMANT_EDIT],
@@ -62,18 +62,8 @@ describe("privateScratchWrite (STY-225 S1, STY-186 D2, D9–D10)", () => {
       expect(tag.id).toMatch(UUID7)
     }
 
-    const saveWrite = scratchWrite(
-      changes,
-      7,
-      new Map([
-        ["Wheelchair users", scratchTestId("d1")],
-        ["Home   Visits", scratchTestId("d2")],
-        ["home visits", scratchTestId("d2")],
-        ["wheelchair users", scratchTestId("d1")],
-        ["New item tag", scratchTestId("d3")],
-      ]),
-    )
-    expect(saveWrite.request.items?.map(({ itemId }) => itemId)).toEqual([
+    const refusalWrite = saveRefusalWrite(changes, privateWrite.pendingTags)
+    expect(refusalWrite.request.items?.map(({ itemId }) => itemId)).toEqual([
       BOOKING_ID,
       PROXY_ID,
     ])

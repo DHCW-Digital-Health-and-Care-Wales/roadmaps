@@ -30,6 +30,8 @@ export function useRoadmapEdit(roadmap: Roadmap, shown: Roadmap): RoadmapEdit {
     shown: Roadmap
   } | null>(null)
   const openerRef = useRef<HTMLElement>(null)
+  // Close an open edit dialog immediately if editing access ends (STY-186 S5, D4).
+  if (opened !== null && !roadmap.canEdit) setOpened(null)
 
   const close = () => {
     setOpened(null)

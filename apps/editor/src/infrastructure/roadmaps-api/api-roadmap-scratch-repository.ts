@@ -1,5 +1,6 @@
 import {
   type MatchOrAddTagRequest,
+  type RoadmapResponse,
   type SaveAndPublishRoadmapRequest,
   type SaveRoadmapRequest,
   zGetRoadmapScratchResponse,
@@ -44,6 +45,8 @@ interface ApiRoadmapScratchRepositoryOptions {
   tenantSlug: string
   /** Per-tenant reader of revisions recorded by `ApiRoadmapRepository.listRoadmapItems`. */
   itemsRevisions: RoadmapItemsRevisionReader
+  /** Notified with each answered `RoadmapResponse` from `saveScratch` (STY-185 D9). */
+  onRoadmapResponse?: ((response: RoadmapResponse) => void) | undefined
 }
 
 /** Whether `error` is a non-retryable validation or payload-size refusal (`400`/`413`/`422`). */
@@ -70,15 +73,18 @@ export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
   /** The tenant's own path, its slug one encoded segment. */
   readonly #tenantPath: string
   readonly #itemsRevisions: RoadmapItemsRevisionReader
+  readonly #onRoadmapResponse: ((response: RoadmapResponse) => void) | undefined
 
   constructor({
     http,
     tenantSlug,
     itemsRevisions,
+    onRoadmapResponse,
   }: ApiRoadmapScratchRepositoryOptions) {
     this.#http = http
     this.#tenantPath = `/tenants/${encodeURIComponent(tenantSlug)}`
     this.#itemsRevisions = itemsRevisions
+    this.#onRoadmapResponse = onRoadmapResponse
   }
 
   itemsRevision(roadmap: Pick<Roadmap, "itemsLocation">): number | undefined {
@@ -269,6 +275,7 @@ export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
         ),
       )
       if (!saved.answered) return { status: "unconfirmed" }
+      this.#onRoadmapResponse?.(saved.answer)
       const isPublished = saved.answer.publication !== null
       if (input.mode === "save-and-publish" && !isPublished) {
         return { status: "unconfirmed" }

@@ -136,6 +136,9 @@ function serveRoadmaps(): string[] {
           revision: 4,
         }),
     ),
+    http.get("/api/v1/tenants/:tenantSlug/roadmaps/:roadmapId/scratch", () =>
+      HttpResponse.json({ scratch: null }),
+    ),
   )
   return paths
 }

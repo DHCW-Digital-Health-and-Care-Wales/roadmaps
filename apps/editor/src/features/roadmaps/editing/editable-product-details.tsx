@@ -5,6 +5,7 @@ import type { Roadmap } from "@/domain/roadmap/roadmap"
 
 import { ProductDetails } from "../components/product-details"
 import { EditControls } from "./edit-controls"
+import { useEditingHold } from "./editing-hold-context"
 import { changedRoadmapFields, undoRoadmap } from "./pending-changes"
 import {
   usePendingChangesStore,
@@ -37,6 +38,7 @@ export function EditableProductDetails({
   const { t } = useTranslation()
   const store = usePendingChangesStore()
   const changes = useRoadmapChanges(roadmap.id)
+  const { held } = useEditingHold()
   const editButtonRef = useRef<HTMLButtonElement>(null)
   const changed = changedRoadmapFields(changes).length > 0
 
@@ -51,6 +53,7 @@ export function EditableProductDetails({
             size="default"
             align="start"
             pending={changed ? "changed" : undefined}
+            editable={!held}
             editButton={editButtonRef}
             onEdit={() => {
               onEdit(editButtonRef.current)

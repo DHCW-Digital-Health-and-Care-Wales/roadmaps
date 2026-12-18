@@ -13,7 +13,8 @@ import {
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
 
 import { ContentText } from "../components/content-text"
-
+import { EditingHoldAlert } from "./editing-hold-alert"
+import { useEditingHold } from "./editing-hold-context"
 import type { PublishAction } from "./pending-changes-store"
 
 export interface RemovalDialogProps {
@@ -54,6 +55,7 @@ export function RemovalDialog({
   onClosed,
 }: RemovalDialogProps) {
   const { t } = useTranslation()
+  const { held: editingHeld } = useEditingHold()
   const description = [
     t(`roadmaps.edit.removal.when.${isNew ? "new" : action}`),
     ...(offersNotDoing ? [t(`roadmaps.edit.removal.notDoing.${action}`)] : []),
@@ -79,13 +81,23 @@ export function RemovalDialog({
           </DialogTitle>
           <DialogDescription>{description.join(" ")}</DialogDescription>
         </DialogHeader>
+        <EditingHoldAlert />
         <DialogFooter>
           {offersNotDoing && (
-            <Button onClick={onMoveToNotDoing}>
+            <Button
+              disabled={editingHeld}
+              focusableWhenDisabled
+              onClick={onMoveToNotDoing}
+            >
               {t("roadmaps.edit.removal.moveToNotDoing")}
             </Button>
           )}
-          <Button variant="destructive" onClick={onRemove}>
+          <Button
+            variant="destructive"
+            disabled={editingHeld}
+            focusableWhenDisabled
+            onClick={onRemove}
+          >
             {t("roadmaps.edit.removal.confirm")}
           </Button>
           <DialogClose>{t("common.cancel")}</DialogClose>

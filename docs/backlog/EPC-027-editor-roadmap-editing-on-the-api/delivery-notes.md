@@ -94,10 +94,17 @@ What agents delivering or reviewing this epic's stories need, beside
   failure or calls `POST /tags`, and callers carry both `pendingTags` and `resolvedTags`
   across `readScratch`/`writeScratch` calls so value-only tenant tag UUIDs survive sync.
 - **External local discards auto-detach the scratch controller with zero `DELETE`**
-  (`STY-226`): `HeldState.scratchSync` holds one `ScratchSyncController` per
-  `(tenantSlug, roadmapId)` in API mode (`null` in Sheets mode). Any `store.discard`,
-  `discardAll` or `removeRoadmap` fires `subscribeChanges.onDiscard` and detaches the
-  controller synchronously (`STY-186` D15), and `HeldState.discard` detaches before
-  clearing stores. Once sync is live, `DiscardDialog` must call `controller.discard()`
-  rather than `store.discard()` directly, and every non-user `store.update` must pass
-  `{ source: "reconcile" }`.
+  (`STY-226`, `STY-186`): `HeldState.scratchSync` holds one `ScratchSyncController` per
+  `(tenantSlug, roadmapId)` in API mode (`null` in Sheets mode), wired to `authClient` via
+  `syncScratchWithAuth` in `composeApp()` and `render-with-providers.tsx`. Any
+  `store.discard`, `discardAll` or `removeRoadmap` auto-detaches synchronously
+  (`STY-186` D15); `HeldState.discard` and `useLeadWrite` self-unassignment detach before
+  clearing stores. Every non-user `store.update` must pass `{ source: "reconcile" }`.
+- **Single scratch writer and editing hold seam** (`STY-186`): `ApiRoadmapRepository`'s
+  parity shim is retired (fail-closed with zero HTTP calls); `usePublish` and
+  `usePublishedState` share `useControllerSave`, and `RoadmapView` mounts
+  `useRoadmapScratchSync` (awaiting fresh reads on remount before hydrating) plus
+  `EditingHoldContext` (`EditingHoldAlert` inside open edit forms). Keep
+  `republishIfPublished: true` and existing Publish/Save labels until `STY-187`, and
+  conservative leave/sign-out warnings until `STY-198`; see archived `STY-186` _Contract
+  for dependents_ for props, policy predicates and keys.

@@ -43,16 +43,6 @@ import type { SaveRefusalWrite } from "./save-refusals"
 import { createUuid7 } from "./uuid7"
 
 /**
- * A roadmap's pending changes as `PUT …/scratch` takes them for Save (STY-153), with the
- * name of each tag ID they send, by which a refusal naming the ID is read (STY-149 S2).
- */
-export interface ScratchWrite {
-  request: PutRoadmapScratchRequest
-  /** Each tag the request sends, by its ID: as an item holds it, or as typed new. */
-  tagNames: ReadonlyMap<string, LocalisedText>
-}
-
-/**
  * A roadmap's pending changes as `PUT …/scratch` takes them for live private sync
  * (STY-225 S1, STY-186 D2, D9): preserves dormant edits beneath removals, carries
  * pruned, deduplicated private pending tags in `request.newTags` with no `POST /tags`,
@@ -76,23 +66,6 @@ function sentEdits(changes: RoadmapChanges): ItemChanges[] {
   return changes.items.filter(
     (entry) => !changes.removals.some((removal) => sameTarget(removal, entry)),
   )
-}
-
-/**
- * The names of the tags `changes` gives items that no item holds by that name, typed
- * new (`id: null`), each once: what `POST /tags` resolves to an ID before the scratch is
- * written on Save (STY-149 S2). A tag an item already holds, retired or not, keeps its ID.
- */
-export function typedTagNames(changes: RoadmapChanges): string[] {
-  const names = [
-    ...sentEdits(changes).flatMap(({ item, fields }) =>
-      fields.tags ? pendingTags(item, fields.tags.value) : [],
-    ),
-    ...changes.newItems.flatMap(({ values }) =>
-      tagsOf(values.tags).map((en): RoadmapTag => ({ id: null, en, cy: "" })),
-    ),
-  ].flatMap(({ id, en }) => (id === null ? [en] : []))
-  return [...new Set(names)]
 }
 
 interface TagIdResolvers {
@@ -133,41 +106,6 @@ function buildScratchRequest(
       baseline: baseline(removal, resolvers.baseTagIdsOf),
     })),
   }
-}
-
-/**
- * `changes` as the scratch `PUT …/scratch` keeps for Save (STY-153), its bases read at
- * `baseRevision`, each tag typed new by the ID `typedTagIds` gives its name: every value
- * as a publish sends it (trimmed, tags and organisations as sets of IDs, details as
- * canonical outline text, `""` as `null`) and each base as it was read. A change whose
- * value is its base is not sent, nor an edit beneath a removal, as a spreadsheet's
- * publish sends neither (ADR-012). Throws for a change the editor never makes on the API:
- * an item, tag or order entry without an ID, or a placement that is none of the six.
- */
-export function scratchWrite(
-  changes: RoadmapChanges,
-  baseRevision: number,
-  typedTagIds: ReadonlyMap<string, string>,
-): ScratchWrite {
-  const tagNames = new Map<string, LocalisedText>()
-  const tagIdsOf = (tags: readonly RoadmapTag[]): string[] => [
-    ...new Set(
-      tags.map(({ id, en, cy }) => {
-        const tagId = id ?? typedTagIds.get(en)
-        if (tagId === undefined) throw unsendable(`No ID for the tag ${en}`)
-        if (!tagNames.has(tagId)) tagNames.set(tagId, { en, cy })
-        return tagId
-      }),
-    ),
-  ]
-  const request = buildScratchRequest(
-    changes,
-    sentEdits(changes),
-    baseRevision,
-    null,
-    { baseTagIdsOf: tagIdsOf, valueTagIdsOf: tagIdsOf },
-  )
-  return { request, tagNames }
 }
 
 /** Indexes seeded scratch tags by `tagNameKey`, refusing blank names and duplicate IDs. */

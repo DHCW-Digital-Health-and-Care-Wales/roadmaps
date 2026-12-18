@@ -7,6 +7,7 @@ import type { RoadmapPlacement } from "@/domain/roadmap/roadmap-placement"
 
 import { SectionHeadingRow } from "../components/section-heading-row"
 import { ChangedTag } from "./edit-controls"
+import { useEditingHold } from "./editing-hold-context"
 import { travel } from "./item-travel"
 import {
   usePendingChanges,
@@ -52,13 +53,14 @@ export function PlacementHeading({
   const { t } = useTranslation()
   const store = usePendingChangesStore()
   const snapshot = usePendingChanges()
+  const { held: editingHeld } = useEditingHold()
   const headingRef = useRef<HTMLHeadingElement>(null)
   const name = t(`roadmaps.items.placements.${placement}`)
   const reordered = hasPendingOrder(
     snapshot.changes.get(roadmapId)?.orders,
     placement,
   )
-  const held = !discardable(snapshot, roadmapId)
+  const held = !discardable(snapshot, roadmapId) || editingHeld
 
   const undo = () => {
     if (held) return

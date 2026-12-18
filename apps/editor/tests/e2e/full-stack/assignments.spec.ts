@@ -41,6 +41,10 @@ test("a lead adds a co-lead, whose pending edit an Admin's unassignment leaves D
   ).toBeVisible()
   const item = `Locum cover ${added.suffix}`
   await addItem(otherPage, item, "Now")
+  // Wait for live private sync to finish before the Admin revokes Dafydd's access.
+  await expect(
+    main(otherPage).getByText(/Saved privately · \d{2}:\d{2}/),
+  ).toBeVisible()
 
   await accountTrigger(page).click()
   await page.getByRole("menuitem", { name: "Sign out", exact: true }).click()
@@ -51,15 +55,21 @@ test("a lead adds a co-lead, whose pending edit an Admin's unassignment leaves D
     "Dafydd Owen is no longer an assigned lead.",
   )
 
-  const scratch = otherPage.waitForResponse("**/roadmaps/*/scratch")
+  const save = otherPage.waitForResponse("**/roadmaps/*/save")
   await main(otherPage).getByRole("button", { name: "Save changes" }).click()
   await otherPage
     .getByRole("alertdialog")
     .getByRole("button", { name: "Save changes" })
     .click()
-  expect((await scratch).status()).toBe(403)
+  expect((await save).status()).toBe(403)
   await expect(main(otherPage).getByRole("alert")).toContainText(
-    "You can no longer change this roadmap. Ask an assigned lead or an admin for access.",
+    "You can no longer edit this roadmap",
+  )
+  await expect(main(otherPage).getByRole("alert")).toContainText(
+    "Your saved private edits were deleted when your editing access ended.",
+  )
+  await expect(main(otherPage).getByRole("alert")).toContainText(
+    "ask an assigned lead or an admin for access.",
   )
   await expect(
     main(otherPage).getByText(
@@ -70,7 +80,7 @@ test("a lead adds a co-lead, whose pending edit an Admin's unassignment leaves D
     main(otherPage).getByRole("button", { name: /^(Save|Publish)/ }),
   ).toHaveCount(0)
   await expect(
-    main(otherPage).getByRole("button", { name: "Discard all changes" }),
+    main(otherPage).getByRole("button", { name: "Discard private edits" }),
   ).toBeVisible()
 })
 

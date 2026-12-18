@@ -11,6 +11,7 @@ import {
   createAppHeldState,
   discardOnSignOut,
   type HeldState,
+  syncScratchWithAuth,
 } from "@/features/roadmaps/editing/held-state"
 import type { AssignmentsRepositoryFor } from "@/features/assignments/assignments-repository-context"
 import type { MembersRepositoryFor } from "@/features/members/members-repository-context"
@@ -101,24 +102,34 @@ function perTenant<Repository>(
 
 /**
  * Each tenant's roadmap and private scratch repositories paired over one per-tenant
- * items-revision store (`perTenant`, STY-225 S2, ADR-018), with `clearRevisions` to drop
- * every tenant's cached revisions when the tab's session ends.
+ * items-revision store (`perTenant`, STY-225 S2, ADR-018), with `clearSessionCaches` to
+ * drop every tenant's cached items revisions and snapshot IDs when the tab's session ends.
  */
 export function apiTenantRoadmapsFor(http: ApiHttpClient): {
   readonly roadmapRepositoryFor: RoadmapRepositoryFor
   readonly scratchRepositoryFor: RoadmapScratchRepositoryFor
-  readonly clearRevisions: () => void
+  readonly clearSessionCaches: () => void
 } {
   const revisionStores: RoadmapItemsRevisionStore[] = []
+  const roadmapRepositories: ApiRoadmapRepository[] = []
   const tenantRoadmaps = perTenant((tenantSlug) => {
     const itemsRevisions = createRoadmapItemsRevisionStore()
     revisionStores.push(itemsRevisions)
+    const roadmap = new ApiRoadmapRepository({
+      http,
+      tenantSlug,
+      itemsRevisions,
+    })
+    roadmapRepositories.push(roadmap)
     return {
-      roadmap: new ApiRoadmapRepository({ http, tenantSlug, itemsRevisions }),
+      roadmap,
       scratch: new ApiRoadmapScratchRepository({
         http,
         tenantSlug,
         itemsRevisions,
+        onRoadmapResponse: (response) => {
+          roadmap.rememberSnapshots(response)
+        },
       }),
     }
   })
@@ -127,8 +138,9 @@ export function apiTenantRoadmapsFor(http: ApiHttpClient): {
       tenantRoadmaps(tenantSlug)?.roadmap ?? null,
     scratchRepositoryFor: (tenantSlug) =>
       tenantRoadmaps(tenantSlug)?.scratch ?? null,
-    clearRevisions: () => {
+    clearSessionCaches: () => {
       for (const revisions of revisionStores) revisions.clear()
+      for (const roadmap of roadmapRepositories) roadmap.clearSnapshots()
     },
   }
 }
@@ -176,7 +188,7 @@ function composeApi(
       authClient.noteActivity()
     },
   })
-  const { roadmapRepositoryFor, scratchRepositoryFor, clearRevisions } =
+  const { roadmapRepositoryFor, scratchRepositoryFor, clearSessionCaches } =
     apiTenantRoadmapsFor(http)
   const authClient = createApiAuthClient({
     http,
@@ -185,7 +197,7 @@ function composeApi(
     onSignOut: () => {
       removeAuthScopedQueries(queryClient)
       discardOnSignOut(heldState, authClient.getSnapshot())
-      clearRevisions()
+      clearSessionCaches()
     },
   })
   return {
@@ -231,7 +243,9 @@ export function composeApp(config: AppConfig = defaultConfig): AppServices {
       ? composeApi(queryClient, heldState)
       : composeSheets(config, queryClient)
   invalidateAuthScopedQueriesOnSessionEnd(authClient, queryClient)
+  const unsubscribeScratchSync = syncScratchWithAuth(authClient, heldState)
   import.meta.hot?.dispose(() => {
+    unsubscribeScratchSync()
     authClient.dispose()
   })
 

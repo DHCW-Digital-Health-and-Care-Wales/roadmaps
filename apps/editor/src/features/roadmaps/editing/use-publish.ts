@@ -4,18 +4,11 @@ import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { markedUpdated } from "@/domain/roadmap/roadmap-changes"
 import { toAppError } from "@/lib/errors"
 
-import {
-  type CurrentText,
-  usePublishRoadmapChanges,
-} from "../hooks/use-publish-roadmap-changes"
+import { usePublishRoadmapChanges } from "../hooks/use-publish-roadmap-changes"
 import { useRoadmapWriteScope } from "../hooks/use-roadmap-write-scope"
-import { roadmapPageReads } from "../write-hold/read-back"
 import { holdAfterWrite, writeAnswer } from "../write-hold/hold-after-write"
-import {
-  discardItems,
-  withCurrentItemText,
-  withCurrentRoadmapText,
-} from "./conflicts"
+import { roadmapPageReads } from "../write-hold/read-back"
+import { discardItems } from "./conflicts"
 import { countChanges, settleReadBack } from "./pending-changes"
 import { usePendingChangesStore } from "./pending-changes-context"
 import {
@@ -24,12 +17,8 @@ import {
   type PublishNotice,
 } from "./pending-changes-store"
 import { cachedChoiceLists, unlistedNames } from "./unlisted-names"
-
-/** How a refusal shows the text it found, in the roadmap and its items as cached. */
-export const CURRENT_TEXT: CurrentText = {
-  roadmap: withCurrentRoadmapText,
-  items: withCurrentItemText,
-}
+import { CURRENT_TEXT, useControllerSave } from "./use-controller-save"
+import { useScratchSyncController } from "./use-scratch-sync"
 
 /**
  * Publishes (or saves) the roadmap's pending changes, once: never while a publish of the
@@ -49,6 +38,10 @@ export const CURRENT_TEXT: CurrentText = {
  * no notice shows and nothing is held (STY-149 S3, as STY-142 S2). The notice says
  * "published" or "saved" as the data source answered, when it says (STY-148 D1).
  * Works through the store alone, so leaving the page does not lose the outcome.
+ *
+ * In API mode, routes exclusively through `ScratchSyncController.save` via
+ * `useControllerSave` (STY-186 D9, D18) so every write shares one per-roadmap version
+ * owner; in Google Sheets mode (no scratch controller), uses `usePublishRoadmapChanges`.
  */
 export function usePublish(
   roadmap: Roadmap,
@@ -56,6 +49,8 @@ export function usePublish(
   const store = usePendingChangesStore()
   const queryClient = useQueryClient()
   const startScope = useRoadmapWriteScope()
+  const controller = useScratchSyncController(roadmap.id)
+  const runControllerSave = useControllerSave(roadmap)
   const { publish } = usePublishRoadmapChanges(roadmap.id, {
     currentText: CURRENT_TEXT,
   })
@@ -65,6 +60,54 @@ export function usePublish(
     const sent = store.getSnapshot().changes.get(roadmap.id)
     if (!sent || countChanges(sent) === 0) return
     if (!store.startPublish(roadmap.id)) return
+
+    if (controller !== null) {
+      const result = await runControllerSave({
+        controller,
+        mode: "save",
+        today,
+        removeStoreOnNotFound: true,
+        writeLabel: actionWhile,
+        onDeferredSettled: (didPublic) => {
+          store.showNotice(roadmap.id, {
+            action: actionWhile(didPublic),
+            kind: "published",
+          })
+        },
+      })
+      let notice: PublishNotice | null = null
+      switch (result.kind) {
+        case "saved":
+        case "already-saved":
+          notice = result.deferred
+            ? null
+            : { action: actionWhile(result.public), kind: "published" }
+          break
+        case "refused":
+          notice = {
+            action,
+            kind: "refused",
+            conflicts: result.conflicts,
+            removed: result.removed,
+          }
+          break
+        case "not-listed":
+          notice = { action, kind: "not-listed", unlisted: result.unlisted }
+          break
+        case "failed":
+          notice = { action, kind: "failed", error: result.error }
+          break
+        case "unconfirmed":
+        case "roadmap-not-found":
+        case "handled-by-controller":
+        case "let-go":
+          notice = null
+          break
+      }
+      store.finishPublish(roadmap.id, notice)
+      return
+    }
+
     // The scope it is made in, for its answer, though the tab may move (STY-149 S3).
     const scope = startScope()
     const lists = cachedChoiceLists(queryClient, scope.keys)

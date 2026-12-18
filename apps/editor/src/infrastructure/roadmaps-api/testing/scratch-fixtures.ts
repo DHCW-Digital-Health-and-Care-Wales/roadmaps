@@ -29,8 +29,8 @@ export const PAPER_FORMS = scratchTestId("02")
 export const CARERS = scratchTestId("03")
 export const CO_LEAD_TAG = scratchTestId("04")
 
-const ORG_1 = scratchTestId("11")
-const ORG_2 = scratchTestId("12")
+export const ORG_1 = scratchTestId("11")
+export const ORG_2 = scratchTestId("12")
 export const ORG_3 = scratchTestId("13")
 
 export const BOOKING_ID = scratchTestId("a1")
@@ -67,7 +67,7 @@ export const BOOKING_RESPONSE = createTestRoadmapItemResponse({
   details: { en: "Choose a time\n- Morning", cy: "Dewiswch amser" },
 })
 
-const PROXY_RESPONSE = createTestRoadmapItemResponse({
+export const PROXY_RESPONSE = createTestRoadmapItemResponse({
   id: PROXY_ID,
   placement: "next",
   position: 1,
@@ -77,7 +77,7 @@ const PROXY_RESPONSE = createTestRoadmapItemResponse({
   organisationIds: [ORG_1, ORG_2],
 })
 
-const WEARABLES_RESPONSE = createTestRoadmapItemResponse({
+export const WEARABLES_RESPONSE = createTestRoadmapItemResponse({
   id: WEARABLES_ID,
   placement: "later",
   position: 2,

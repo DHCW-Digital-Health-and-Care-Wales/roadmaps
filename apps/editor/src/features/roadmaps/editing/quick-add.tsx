@@ -31,6 +31,8 @@ import { cn } from "@/lib/utils"
 import { FieldError } from "../components/field-error"
 import type { ItemsView } from "../hooks/use-items-view"
 import { useRoadmapRepository } from "../roadmap-repository-context"
+import { EditingHoldAlert } from "./editing-hold-alert"
+import { useEditingHold } from "./editing-hold-context"
 import { usePendingChangesStore } from "./pending-changes-context"
 import type { ExpandedQuickAdd } from "./use-item-dialog"
 import { useLeaveAfterPress } from "./use-leave-after-press"
@@ -94,6 +96,7 @@ export function QuickAdd({
   const { t } = useTranslation()
   const store = usePendingChangesStore()
   const repository = useRoadmapRepository()
+  const { held: editingHeld } = useEditingHold()
   const errorId = useId()
   const [open, setOpen] = useState(false)
   const [title, setTitle] = useState("")
@@ -133,6 +136,7 @@ export function QuickAdd({
   }
   const add = (event: SyntheticEvent) => {
     event.preventDefault()
+    if (editingHeld) return
     const tidied = tidyTitle(title)
     const problem = checkNewItem({ title: tidied, placement }).problems.title
     setTooLong(problem === "too-long")
@@ -160,6 +164,7 @@ export function QuickAdd({
     )
   }
   const expand = () => {
+    if (editingHeld) return
     // Back from a dialog that added nothing, the cursor is at the title's end (S4).
     fieldRef.current?.setSelectionRange(title.length, title.length)
     // The dialog goes back to the field, else to the control once the field has closed.
@@ -190,15 +195,16 @@ export function QuickAdd({
         <button
           ref={controlRef}
           type="button"
+          aria-disabled={editingHeld || undefined}
           className={cn(
-            "flex flex-1 cursor-pointer items-center text-muted-foreground outline-none hover:text-foreground focus-visible:focus-ring",
+            "flex flex-1 cursor-pointer items-center text-muted-foreground outline-none hover:text-foreground focus-visible:focus-ring aria-disabled:cursor-not-allowed aria-disabled:opacity-50",
             cards
               ? "flex-col justify-center gap-1 border border-dashed p-4 hover:border-input"
               : // The plus under the rows' chevrons, the text in line with their titles.
                 "min-h-10 gap-2 pr-2 text-left md:gap-3 md:pl-1",
           )}
           onClick={() => {
-            setOpen(true)
+            if (!editingHeld) setOpen(true)
           }}
         >
           <span className="grid size-8 shrink-0 place-items-center">
@@ -247,6 +253,7 @@ export function QuickAdd({
         onSubmit={add}
       >
         <div className={cn("flex flex-col gap-1.5", !cards && "md:flex-1")}>
+          <EditingHoldAlert />
           {tooLong && <FieldError id={errorId}>{tooLongMessage}</FieldError>}
           <InputGroup>
             <InputGroupInput
@@ -268,6 +275,8 @@ export function QuickAdd({
                 <TooltipTrigger
                   render={
                     <InputGroupButton
+                      disabled={editingHeld}
+                      focusableWhenDisabled
                       aria-label={t("roadmaps.items.quickAdd.more")}
                       onClick={expand}
                     />
@@ -283,7 +292,9 @@ export function QuickAdd({
           </InputGroup>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button type="submit">{t("roadmaps.items.quickAdd.add")}</Button>
+          <Button type="submit" disabled={editingHeld} focusableWhenDisabled>
+            {t("roadmaps.items.quickAdd.add")}
+          </Button>
           <Button
             type="button"
             variant="secondary"

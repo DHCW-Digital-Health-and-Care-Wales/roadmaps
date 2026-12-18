@@ -25,6 +25,7 @@ import {
   PendingTag,
   RemoveButton,
 } from "./edit-controls"
+import { useEditingHold } from "./editing-hold-context"
 import { travel } from "./item-travel"
 import { MoveMenu } from "./move-menu"
 import { MovedLabel } from "./moved-label"
@@ -156,6 +157,7 @@ export function EditableItem({
   const language = useLanguage()
   const store = usePendingChangesStore()
   const snapshot = usePendingChanges()
+  const { held: editingHeld } = useEditingHold()
   const { shown, entry, removal } = pageItem
   const isNew = pageItem.newItemId !== undefined
   // Nothing is behind a new item, or a removal: once it is sent, a change to it would be
@@ -163,10 +165,11 @@ export function EditableItem({
   // So does Remove: a removal made meanwhile would keep the item as read before the
   // publish, and take what it wrote for a co-lead's change.
   const publishing = !discardable(snapshot, roadmapId)
-  const changeable = !isNew || !publishing
+  const changeable = (!isNew || !publishing) && !editingHeld
   const editable = changeable && !removal
   // A removal sent can't be called back, so "Undo removal" waits too.
-  const droppable = removal ? !publishing : changeable
+  const droppable = (removal ? !publishing : changeable) && !editingHeld
+  const removeHeld = publishing || editingHeld
   const ownEditButtonRef = useRef<HTMLButtonElement>(null)
   const editButton = dialogOpener ?? ownEditButtonRef
   const moveButtonRef = useRef<HTMLButtonElement>(null)
@@ -232,7 +235,7 @@ export function EditableItem({
     })
   }
   const reorder = (to: OrderMove) => {
-    if (!order || publishing || removal) return
+    if (!order || publishing || removal || editingHeld) return
     travel("within", () => {
       store.update(roadmapId, (changes) =>
         reorderItem(changes, items, position, to),
@@ -264,7 +267,7 @@ export function EditableItem({
     onFocusRequest(position, "edit")
   }
   const remove = () => {
-    if (!publishing) onRemove(position)
+    if (!removeHeld) onRemove(position)
   }
 
   const moveMenu = (iconOnly: boolean) => (
@@ -272,7 +275,7 @@ export function EditableItem({
       subject={title}
       placement={shown.placement}
       position={
-        order && order.count > 1 ? { ...order, held: publishing } : undefined
+        order && order.count > 1 ? { ...order, held: removeHeld } : undefined
       }
       button={moveButtonRef}
       disabled={!editable}
@@ -287,7 +290,7 @@ export function EditableItem({
   const removeControl = !removal && (
     <RemoveButton
       subject={title}
-      disabled={publishing}
+      disabled={removeHeld}
       size="sm"
       button={removeButtonRef}
       onRemove={remove}

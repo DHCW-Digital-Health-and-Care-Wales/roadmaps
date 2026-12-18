@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test"
 
-import { addItem, openEditRoadmapDialog } from "../fixtures/form-dialogs"
+import { addItem } from "../fixtures/form-dialogs"
 import {
+  editStatus,
   main,
   move,
   quickAdd,
@@ -24,14 +25,6 @@ function notPublished(page: Page) {
   return main(page).getByText("Not published", { exact: true })
 }
 
-/** Sets the roadmap's Status in "Edit product details". */
-async function editStatus(page: Page, status: string): Promise<void> {
-  const about = await openEditRoadmapDialog(page)
-  await about.getByRole("textbox", { name: "Status" }).fill(status)
-  await about.getByRole("button", { name: "Done" }).click()
-  await expect(about).toBeHidden()
-}
-
 test("a Product Lead saves and publishes a roadmap's changes, marked as updated today, each kept after a reload (S4)", async ({
   page,
 }) => {
@@ -50,9 +43,9 @@ test("a Product Lead saves and publishes a roadmap's changes, marked as updated 
         hasText: `Changes saved and ${title} published. The public site shows it after its next update.`,
       }),
   ).toBeVisible()
-  await expect(main(page).getByText(/unpublished change|to save/)).toHaveCount(
-    0,
-  )
+  await expect(
+    main(page).getByText(/unpublished change|to save|private edit/),
+  ).toHaveCount(0)
   await reloadRoadmap(page, title)
   await expect(notPublished(page)).toHaveCount(0)
   const today = await shownToday(page)

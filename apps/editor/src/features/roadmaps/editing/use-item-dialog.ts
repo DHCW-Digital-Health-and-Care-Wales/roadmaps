@@ -143,6 +143,7 @@ export function useItemDialog({
   const cardAt =
     cardKey === null ? -1 : pageItems.findIndex(({ key }) => key === cardKey)
   // Adjusting state while rendering, as React documents for state that follows props.
+  if (opening?.open && !roadmap.canEdit) setOpening(null)
   if (opening?.form === "edit" && cardAt < 0) setOpening(null)
   const edited = opening?.form === "edit" ? pageItems[cardAt] : undefined
   // Tags stay English. The roadmap's other items' tags are counted only for the dialog.

@@ -1,12 +1,19 @@
 import { describe, expect, it } from "vitest"
 
+import type { PinnedFootTone } from "@/components/layout/pinned-foot"
 import type { ScratchTag } from "@/domain/roadmap/roadmap-scratch-repository"
 
+import type { EditingHoldReason } from "./editing-hold-context"
 import {
   applyResolvedTags,
   blockedDiscardOutcome,
   blockedSaveOutcome,
+  editingHoldReason,
+  holdsDiscard,
+  holdsPublish,
+  scratchFootTone,
   type ScratchSyncPhase,
+  showsOrphanNotice,
 } from "./scratch-sync-policy"
 
 describe("blockedSaveOutcome (STY-226)", () => {
@@ -229,5 +236,149 @@ describe("applyResolvedTags (STY-226)", () => {
     // Blank echoed name is ignored so no empty key ever reaches indexSeededTags.
     expect(resolved.has("")).toBe(false)
     expect(pending.has("blank-echo")).toBe(true)
+  })
+})
+
+describe("UI phase predicates (STY-186)", () => {
+  interface PhaseExpectation {
+    readonly reason: EditingHoldReason | null
+    readonly publishHeld: boolean
+    readonly discardHeld: boolean
+    readonly showsOrphans: boolean
+    readonly tone: PinnedFootTone
+  }
+
+  // Compile-checked against every `ScratchSyncPhase` so adding a phase requires a row here.
+  const PHASE_TABLE: Record<ScratchSyncPhase, PhaseExpectation> = {
+    idle: {
+      reason: "loading",
+      publishHeld: true,
+      discardHeld: true,
+      showsOrphans: true,
+      tone: "info",
+    },
+    loading: {
+      reason: "loading",
+      publishHeld: true,
+      discardHeld: true,
+      showsOrphans: true,
+      tone: "info",
+    },
+    "load-failed": {
+      reason: "load-failed",
+      publishHeld: true,
+      discardHeld: true,
+      showsOrphans: true,
+      tone: "destructive",
+    },
+    synced: {
+      reason: null,
+      publishHeld: false,
+      discardHeld: false,
+      showsOrphans: true,
+      tone: "info",
+    },
+    syncing: {
+      reason: null,
+      publishHeld: false,
+      discardHeld: false,
+      showsOrphans: true,
+      tone: "info",
+    },
+    saving: {
+      reason: null,
+      publishHeld: false,
+      discardHeld: true,
+      showsOrphans: true,
+      tone: "info",
+    },
+    discarding: {
+      reason: null,
+      publishHeld: true,
+      discardHeld: true,
+      showsOrphans: true,
+      tone: "info",
+    },
+    "sync-failed": {
+      reason: null,
+      publishHeld: true,
+      discardHeld: false,
+      showsOrphans: true,
+      tone: "destructive",
+    },
+    "sync-invalid": {
+      reason: null,
+      publishHeld: true,
+      discardHeld: false,
+      showsOrphans: true,
+      tone: "destructive",
+    },
+    "stale-conflict": {
+      reason: "stale-conflict",
+      publishHeld: true,
+      discardHeld: true,
+      showsOrphans: true,
+      tone: "warning",
+    },
+    unreadable: {
+      reason: "unreadable",
+      publishHeld: true,
+      discardHeld: true,
+      showsOrphans: false,
+      tone: "destructive",
+    },
+    forbidden: {
+      reason: null,
+      publishHeld: true,
+      discardHeld: false,
+      showsOrphans: false,
+      tone: "warning",
+    },
+    "not-found": {
+      reason: null,
+      publishHeld: true,
+      discardHeld: false,
+      showsOrphans: false,
+      tone: "destructive",
+    },
+    unauthenticated: {
+      reason: null,
+      publishHeld: false,
+      discardHeld: false,
+      showsOrphans: true,
+      tone: "info",
+    },
+  }
+
+  it.each(
+    Object.entries(PHASE_TABLE) as [ScratchSyncPhase, PhaseExpectation][],
+  )(
+    "maps phase %s consistently across all UI predicates",
+    (phase, expected) => {
+      expect(editingHoldReason(phase, false)).toBeNull()
+      const reason = editingHoldReason(phase, true)
+      expect(reason).toBe(expected.reason)
+      expect(holdsPublish({ phase }, reason !== null)).toBe(
+        expected.publishHeld,
+      )
+      expect(holdsDiscard({ phase }, reason !== null)).toBe(
+        expected.discardHeld,
+      )
+      expect(showsOrphanNotice({ phase, droppedOrphanCount: 2 })).toBe(
+        expected.showsOrphans,
+      )
+      expect(scratchFootTone(phase)).toBe(expected.tone)
+    },
+  )
+
+  it("handles null snapshots, zero dropped orphans and external editing holds", () => {
+    expect(holdsPublish(null, false)).toBe(false)
+    expect(holdsDiscard(null, false)).toBe(false)
+    expect(holdsPublish({ phase: "synced" }, true)).toBe(true)
+    expect(holdsDiscard({ phase: "synced" }, true)).toBe(true)
+    expect(showsOrphanNotice({ phase: "synced", droppedOrphanCount: 0 })).toBe(
+      false,
+    )
+    expect(scratchFootTone(null)).toBe("info")
   })
 })

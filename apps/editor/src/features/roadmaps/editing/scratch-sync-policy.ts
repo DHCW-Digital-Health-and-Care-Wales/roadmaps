@@ -4,6 +4,7 @@
  * tag resolution stay directly unit-testable without async controller scaffolding.
  */
 
+import type { PinnedFootTone } from "@/components/layout/pinned-foot"
 import { removalOf } from "@/domain/roadmap/item-removal"
 import {
   pendingTags as pendingItemTags,
@@ -21,6 +22,8 @@ import type {
   TagResolutionRequest,
 } from "@/domain/roadmap/roadmap-scratch-repository"
 import { AppError, type AppErrorKind } from "@/lib/errors"
+
+import type { EditingHoldReason } from "./editing-hold-context"
 
 export type ScratchSyncPhase =
   | "idle"
@@ -57,7 +60,7 @@ export type DiscardActionOutcome =
 
 export type SaveActionOutcome =
   | SaveScratchOutcome
-  | { readonly status: "already-saved" }
+  | { readonly status: "already-saved"; readonly mode: SaveScratchMode }
   | { readonly status: "invalid" }
   | { readonly status: "blocked" }
   | { readonly status: "let-go" }
@@ -126,6 +129,100 @@ export type QueuedAction =
       readonly resolve: () => void
       settled: boolean
     }
+
+/** Phases where the controller itself holds page edit controls (`1A3`, `1A6`, initial load). */
+export const EDITING_HELD_PHASES: ReadonlySet<ScratchSyncPhase> = new Set([
+  "loading",
+  "load-failed",
+  "stale-conflict",
+  "unreadable",
+])
+
+/**
+ * Why page edit controls are held for a given sync phase and edit access (STY-186 D12).
+ * Also holds `"idle"` while `canEdit` so a tab never accepts edits before initial
+ * hydration starts (or after a detach before re-hydration finishes).
+ */
+export function editingHoldReason(
+  phase: ScratchSyncPhase,
+  canEdit: boolean,
+): EditingHoldReason | null {
+  if (!canEdit) return null
+  switch (phase) {
+    case "idle":
+    case "loading":
+      return "loading"
+    case "load-failed":
+    case "stale-conflict":
+    case "unreadable":
+      return phase
+    default:
+      return null
+  }
+}
+
+/**
+ * Whether API-mode scratch sync holds Publish / Save / Publish roadmap (STY-186 D4, D10,
+ * D12, D16). Takes the derived `editingHeld` boolean (which already covers initial load,
+ * remount fresh-read waits, `load-failed`, `stale-conflict` and `unreadable`) so every
+ * caller shares one rule.
+ */
+export function holdsPublish(
+  snapshot: { readonly phase: ScratchSyncPhase } | null,
+  editingHeld: boolean,
+): boolean {
+  if (editingHeld) return true
+  if (snapshot === null) return false
+  return (
+    snapshot.phase === "sync-failed" ||
+    snapshot.phase === "sync-invalid" ||
+    snapshot.phase === "discarding" ||
+    snapshot.phase === "forbidden" ||
+    snapshot.phase === "not-found"
+  )
+}
+
+/** Whether API-mode scratch sync holds ordinary Discard (`1A3`, `1A6`, in-flight writes). */
+export function holdsDiscard(
+  snapshot: { readonly phase: ScratchSyncPhase } | null,
+  editingHeld: boolean,
+): boolean {
+  if (editingHeld) return true
+  if (snapshot === null) return false
+  return snapshot.phase === "saving" || snapshot.phase === "discarding"
+}
+
+/** Whether the calm dismissible dropped-orphans note (`D8`) should show beside the current phase. */
+export function showsOrphanNotice(snapshot: {
+  readonly phase: ScratchSyncPhase
+  readonly droppedOrphanCount: number
+}): boolean {
+  return (
+    snapshot.droppedOrphanCount > 0 &&
+    snapshot.phase !== "forbidden" &&
+    snapshot.phase !== "not-found" &&
+    snapshot.phase !== "unreadable"
+  )
+}
+
+/** `PinnedFoot` top-border tone for the active API-mode sync phase (Design `1A`). */
+export function scratchFootTone(
+  phase: ScratchSyncPhase | null,
+): PinnedFootTone {
+  switch (phase) {
+    case "load-failed":
+    case "sync-failed":
+    case "sync-invalid":
+    case "unreadable":
+    case "not-found":
+      return "destructive"
+    case "stale-conflict":
+    case "forbidden":
+      return "warning"
+    default:
+      return "info"
+  }
+}
 
 function unauthenticatedError(): AppError {
   return new AppError("unauthenticated", { status: 401 })

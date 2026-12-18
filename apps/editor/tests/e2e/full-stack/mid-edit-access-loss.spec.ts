@@ -14,27 +14,38 @@ async function unassign(admin: Page) {
   await unassignLead(admin, await openAssignedLeads(admin), "Carys Lewis")
 }
 
-async function loseAccess(page: Page, admin: Page) {
+async function loseAccess(
+  page: Page,
+  admin: Page,
+  saveRoute: "save" | "save-and-publish",
+) {
   const added = await addRoadmapAs(page, CARYS, "Ward Board")
   const item = `Bed alerts ${added.suffix}`
   await addItem(page, item, "Now")
+  // Wait for live private sync to finish before the Admin revokes Carys's access.
+  await expect(
+    main(page).getByText(/Saved privately · \d{2}:\d{2}/),
+  ).toBeVisible()
   await openRoadmapAs(admin, IWAN, added)
   await unassign(admin)
-  return { item, scratch: page.waitForResponse("**/roadmaps/*/scratch") }
+  return {
+    item,
+    save: page.waitForResponse(`**/roadmaps/*/${saveRoute}`),
+  }
 }
 
-test("Save changes after unassignment leaves only Discard, with the Welsh notice in view at 375px (STY-181)", async ({
+test("Save changes after unassignment leaves only Discard, with the Welsh notice in view at 375px (STY-181, STY-186)", async ({
   page,
   otherPage,
 }) => {
   await useTheme(page, "light")
-  const { item, scratch } = await loseAccess(page, otherPage)
+  const { item, save } = await loseAccess(page, otherPage, "save")
   await main(page).getByRole("button", { name: "Save changes" }).click()
   await page
     .getByRole("alertdialog")
     .getByRole("button", { name: "Save changes" })
     .press("Enter")
-  expect((await scratch).status()).toBe(403)
+  expect((await save).status()).toBe(403)
   const notice = main(page).getByRole("alert")
   await expect(notice).toBeFocused()
   await expect(
@@ -50,26 +61,26 @@ test("Save changes after unassignment leaves only Discard, with the Welsh notice
   await page.getByRole("menuitemradio", { name: "Cymraeg" }).click()
   await page.setViewportSize({ width: 375, height: 812 })
   await expect(
-    notice.getByText(/Allwch chi ddim newid y map trywydd hwn/),
+    notice.getByText(/Allwch chi ddim golygu'r map trywydd hwn mwyach/),
   ).toBeInViewport({ ratio: 1 })
   await expect(
-    main(page).getByRole("button", { name: "Gwaredu pob newid" }),
+    main(page).getByRole("button", { name: "Gwaredu golygiadau preifat" }),
   ).toBeInViewport({ ratio: 1 })
   expect(await scrollsSideways(page)).toBe(false)
 })
 
-test("Save and publish after unassignment takes keyboard focus from the notice through Discard to the heading (STY-181)", async ({
+test("Save and publish after unassignment takes keyboard focus from the notice through Discard to the heading (STY-181, STY-186)", async ({
   page,
   otherPage,
 }) => {
   await useTheme(page, "dark")
-  const { item, scratch } = await loseAccess(page, otherPage)
+  const { item, save } = await loseAccess(page, otherPage, "save-and-publish")
   await saveAndPublish(page)
-  expect((await scratch).status()).toBe(403)
+  expect((await save).status()).toBe(403)
   const notice = main(page).getByRole("alert")
   await expect(notice).toBeFocused()
   await expect(notice).toContainText(
-    "You can no longer change this roadmap. Ask an assigned lead or an admin for access.",
+    "Your saved private edits were deleted when your editing access ended.",
   )
   await expectNoAxeViolations(page, "dark")
 
@@ -79,12 +90,12 @@ test("Save and publish after unassignment takes keyboard focus from the notice t
   ).toBeFocused()
   await page.keyboard.press("Enter")
   await expect(
-    main(page).getByRole("button", { name: "Discard all changes" }),
+    main(page).getByRole("button", { name: "Discard private edits" }),
   ).toBeFocused()
   await page.keyboard.press("Enter")
   const confirm = page.getByRole("alertdialog")
   await expect(
-    confirm.getByRole("button", { name: "Discard all changes" }),
+    confirm.getByRole("button", { name: "Discard edits" }),
   ).toBeFocused()
   await page.keyboard.press("Enter")
   await expect(main(page).getByRole("heading", { level: 1 })).toBeFocused()

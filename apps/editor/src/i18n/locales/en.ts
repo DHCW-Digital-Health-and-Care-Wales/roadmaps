@@ -1781,6 +1781,123 @@ export const en = {
         },
       },
     },
+    /** API-mode live private edits, sync status, recovery and discard (STY-186, Design 1A). */
+    privateEdits: {
+      count_one: "{{count, number}} private edit",
+      count_other: "{{count, number}} private edits",
+      /** Accessible name for the foot bar's Discard button in API mode. */
+      discardAction: "Discard private edits",
+      status: {
+        syncing: "Syncing…",
+        saving: "Saving…",
+        discarding: "Discarding…",
+        savedAt: "Saved privately · {{time}}",
+        saved: "Saved privately",
+        notSynced: "Not synced",
+        outOfDate: "Out of date",
+        tabOnly: "In this tab only",
+      },
+      loadFailed: {
+        title: "Couldn't load your private edits",
+        description:
+          "Check your connection and try again before making changes. Editing is paused until your private edits are checked.",
+      },
+      orphans: {
+        title_one: "{{count, number}} private edit was dropped",
+        title_other: "{{count, number}} private edits were dropped",
+        description_one:
+          "An item you edited was removed from this roadmap while you were away, so that private edit could no longer be applied.",
+        description_other:
+          "Items you edited were removed from this roadmap while you were away, so those private edits could no longer be applied.",
+      },
+      syncFailed: {
+        title: "Couldn't sync your private edits",
+        description_one:
+          "{{count, number}} edit in this tab hasn't synced yet. Your work is kept here until you retry.",
+        description_other:
+          "{{count, number}} edits in this tab haven't synced yet. Your work is kept here until you retry.",
+        descriptionFallback:
+          "Your latest private change couldn't be synced. Try again once your connection is back.",
+      },
+      syncInvalid: {
+        title: "Your latest private edit couldn't be saved",
+        description:
+          "Undo or shorten your last change, or discard your private edits to start again.",
+      },
+      staleConflict: {
+        title: "You changed your private edits in another tab",
+        newerScratch_one:
+          "Newer private edits were saved in another tab or device. Load the latest version to continue — {{count, number}} unsynced edit in this tab will be replaced.",
+        newerScratch_other:
+          "Newer private edits were saved in another tab or device. Load the latest version to continue — {{count, number}} unsynced edits in this tab will be replaced.",
+        newerScratchNone:
+          "Newer private edits were saved in another tab or device. Load the latest version to continue.",
+        absent_one:
+          "Your private edits were saved or discarded in another tab or device. Load the latest version to continue — {{count, number}} unsynced edit in this tab will be cleared.",
+        absent_other:
+          "Your private edits were saved or discarded in another tab or device. Load the latest version to continue — {{count, number}} unsynced edits in this tab will be cleared.",
+        absentNone:
+          "Your private edits were saved or discarded in another tab or device. Load the latest version to continue.",
+        checkFailed_one:
+          "Your private edits changed in another tab or device, and we couldn't check what is saved now. Load the latest version to continue — {{count, number}} unsynced edit in this tab may be replaced.",
+        checkFailed_other:
+          "Your private edits changed in another tab or device, and we couldn't check what is saved now. Load the latest version to continue — {{count, number}} unsynced edits in this tab may be replaced.",
+        checkFailedNone:
+          "Your private edits changed in another tab or device, and we couldn't check what is saved now. Load the latest version to continue.",
+        loadLatest: "Load latest",
+      },
+      forbidden: {
+        title: "You can no longer edit this roadmap",
+        description:
+          "Your saved private edits were deleted when your editing access ended. Copy anything you need from this tab before discarding, and ask an assigned lead or an admin for access.",
+        descriptionCleared:
+          "Your editing access to this roadmap has ended, and your saved private edits were deleted. Ask an assigned lead or an admin for access.",
+      },
+      unreadable: {
+        title: "We couldn't read your saved private edits",
+        description:
+          "Your saved private edits for this roadmap are in a format this editor can't read. Discard them to start editing again, or refresh if you cleared them in another tab.",
+        discardFailed:
+          "We couldn't discard those private edits just now. Check your connection and try again.",
+        discard: "Discard private edits",
+      },
+      notFound: {
+        title: "This roadmap is no longer available",
+        description:
+          "It may have been retired or removed. Your private edits can't be saved here.",
+      },
+      discard: {
+        title: "Discard your private edits?",
+        description:
+          "Your private edits to this roadmap will be permanently deleted from this tab and your account. This can't be undone.",
+        confirm: "Discard private edits",
+        tabOnlyTitle: "Discard edits from this tab?",
+        tabOnlyDescription:
+          "Your saved private edits were already deleted when your editing access ended. Discarding removes the remaining edits from this tab. This can't be undone.",
+        tabOnlyConfirm: "Discard edits",
+        unreadableTitle: "Discard unreadable private edits?",
+        unreadableDescription:
+          "This permanently deletes the unreadable private edits saved for this roadmap so you can start editing again. This can't be undone.",
+        unreadableConfirm: "Discard private edits",
+      },
+      holdReason: {
+        loading:
+          "Loading your private edits… You can confirm once they finish loading.",
+        loadFailed:
+          "Couldn't load your private edits. Close this dialog and retry before making changes.",
+        staleConflict:
+          "Your private edits changed in another tab. Close this dialog and choose Load latest to continue.",
+        unreadable:
+          "Your saved private edits couldn't be read. Close this dialog and discard them to continue editing.",
+      },
+      announcements: {
+        discarded: "Private edits discarded.",
+        discardedTabOnly: "Edits discarded from this tab.",
+        alreadySaved: "Your private edits were already saved.",
+        synced: "Private edits synced.",
+        loadedLatest: "Loaded the latest private edits.",
+      },
+    },
     /** Why a write failed, for every surface that writes (CHO-004). `action` is `writeFailure.action.*`. */
     writeFailure: {
       /** What the account isn't allowed to do, in `forbidden`. */

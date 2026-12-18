@@ -29,6 +29,7 @@ import { RoadmapsErrorState } from "../components/roadmaps-error-state"
 import { StatusPanel } from "../components/status-panel"
 import { RoadmapDialog } from "../dialogs/roadmap-dialog"
 import { EditableProductDetails } from "../editing/editable-product-details"
+import { EditingHoldContext } from "../editing/editing-hold-context"
 import { useMovedMark } from "../editing/moved-mark"
 import { groupPageItems, usePageItems } from "../editing/page-items"
 import {
@@ -45,6 +46,7 @@ import { RoadmapPublishing } from "../editing/roadmap-publishing"
 import { useItemDialog } from "../editing/use-item-dialog"
 import { usePublishedState } from "../editing/use-published-state"
 import { useRoadmapEdit } from "../editing/use-roadmap-edit"
+import { useRoadmapScratchSync } from "../editing/use-roadmap-scratch-sync"
 import { hasGroupedItems } from "../group-roadmap-items"
 import { JOIN_READ } from "../hooks/roadmap-queries"
 import { useAddedRoadmapNotice } from "../hooks/use-added-roadmap"
@@ -176,7 +178,9 @@ interface RoadmapViewProps {
   /** Why the list the roadmap came from may be out of date, if it may. */
   listProblem: AppError | null
   listFetching: boolean
-  refetchList: (options?: RefetchOptions) => Promise<unknown>
+  refetchList: (
+    options?: RefetchOptions,
+  ) => Promise<{ isError: boolean; data?: Roadmap | null | undefined }>
 }
 
 /**
@@ -212,7 +216,19 @@ function RoadmapView({
   // the view is keyed by tenant and roadmap (D7).
   const [left, setLeft] = useState<{ discarded: boolean } | null>(null)
   const shown = applyRoadmapChanges(roadmap, changes, lists.lists)
-  const publishedState = usePublishedState(roadmap, items.data)
+  const scratchSync = useRoadmapScratchSync({
+    roadmap,
+    listFetching,
+    listError: listProblem !== null,
+    items: items.data,
+    itemsFetching: items.isFetching,
+    itemsError: items.isError,
+    refetchList,
+    refetchItems: items.refetch,
+  })
+  const publishedState = usePublishedState(roadmap, items.data, {
+    scratchPublishHeld: scratchSync.publishHeld,
+  })
   const pageItems = usePageItems(roadmap.id, items.data)
   const groups = groupPageItems(pageItems)
   const navigation = usePlacementNavigation(groups, changes?.orders)
@@ -266,10 +282,10 @@ function RoadmapView({
     void refetchList()
   }
   const refresh = () => {
-    // The lists, where any part of the page needs them, are read again too.
+    // The lists, where any part of the page needs them, are read again too; in API mode,
+    // `scratchSync.refresh()` awaits list + items and checks `GET …/scratch` (STY-186 D12).
     void lists.refetch()
-    void refetchList(JOIN_READ)
-    void items.refetch(JOIN_READ)
+    void scratchSync.refresh()
     void organisations.refetch(JOIN_READ)
     leads.refetch(JOIN_READ)
   }
@@ -280,129 +296,133 @@ function RoadmapView({
   }
 
   return (
-    <div className="flex flex-col gap-8">
-      <div className="flex flex-col gap-6">
-        {/* Shown from cache: say so when it may be out of date. */}
-        {listProblem && (
-          <RoadmapsErrorState
-            variant="alert"
-            error={listProblem}
-            onRetry={retryList}
-            retrying={listFetching}
-          />
-        )}
-        {left && (
-          <LeftRoadmapNotice
+    <EditingHoldContext value={scratchSync.editingHold}>
+      <div className="flex flex-col gap-8">
+        <div className="flex flex-col gap-6">
+          {/* Shown from cache: say so when it may be out of date. */}
+          {listProblem && (
+            <RoadmapsErrorState
+              variant="alert"
+              error={listProblem}
+              onRetry={retryList}
+              retrying={listFetching}
+            />
+          )}
+          {left && (
+            <LeftRoadmapNotice
+              title={shown.title}
+              discarded={left.discarded}
+              viewOnly={!roadmap.canEdit}
+              onDismiss={() => {
+                setLeft(null)
+                headingRef.current?.focus()
+              }}
+            />
+          )}
+          <RoadmapHeader
+            roadmap={roadmap}
             title={shown.title}
-            discarded={left.discarded}
-            viewOnly={!roadmap.canEdit}
-            onDismiss={() => {
-              setLeft(null)
-              headingRef.current?.focus()
+            titleChanged={Boolean(changes?.roadmap.title)}
+            heading={headingRef}
+            publishedState={publishedState}
+            details={
+              <EditableProductDetails
+                roadmap={roadmap}
+                shown={shown}
+                onEdit={roadmapEdit.open}
+              />
+            }
+            access={<AssignedLeads roadmap={roadmap} leads={leads} />}
+            assignedLeads={
+              leads.canManageLeads
+                ? { count: leads.leads?.length, onShow: showLeads }
+                : undefined
+            }
+            onEditRoadmap={roadmapEdit.open}
+            fetching={
+              listFetching ||
+              items.isFetching ||
+              organisations.isFetching ||
+              leads.fetching ||
+              scratchSync.refreshing
+            }
+            onRefresh={refresh}
+            addItemButton={addItemButtonRef}
+            canAddItem={itemDialog.canAdd}
+            onAddItem={() => {
+              itemDialog.add()
             }}
+            navigation={placementsShown ? navigation : undefined}
+            itemsView={itemsView}
+            onChooseView={chooseView}
           />
-        )}
-        <RoadmapHeader
-          roadmap={roadmap}
-          title={shown.title}
-          titleChanged={Boolean(changes?.roadmap.title)}
-          heading={headingRef}
-          publishedState={publishedState}
-          details={
-            <EditableProductDetails
+          {/* Next in the page's order, where it stays on a short screen: elsewhere it
+            pins to the foot (STY-052 S6). */}
+          <RoadmapPublishing
+            roadmap={roadmap}
+            pageItems={pageItems}
+            heading={headingRef}
+            publishedState={publishedState}
+            scratchSync={scratchSync}
+            title={shown.title}
+          />
+          <RoadmapDialog {...roadmapEdit.dialog} />
+          {leadsPanel.shown && tenantSlug !== null && (
+            <AssignedLeadsPanel
+              tenantSlug={tenantSlug}
               roadmap={roadmap}
               shown={shown}
-              onEdit={roadmapEdit.open}
+              productLeadChanged={Boolean(changes?.roadmap.productLead)}
+              pendingCount={countChanges(changes)}
+              leads={leads}
+              onClose={leadsPanel.close}
+              onEditDetails={() => {
+                // The roadmap dialog takes focus, and returns it where the panel would.
+                roadmapEdit.open(leadsPanel.handOff())
+              }}
+              onLeft={(discarded) => {
+                // The notice saying so takes focus as it shows.
+                leadsPanel.handOff()
+                setLeft({ discarded })
+              }}
+              finalFocus={leadsPanel.finalFocus}
             />
-          }
-          access={<AssignedLeads roadmap={roadmap} leads={leads} />}
-          assignedLeads={
-            leads.canManageLeads
-              ? { count: leads.leads?.length, onShow: showLeads }
-              : undefined
-          }
-          onEditRoadmap={roadmapEdit.open}
-          fetching={
-            listFetching ||
-            items.isFetching ||
-            organisations.isFetching ||
-            leads.fetching
-          }
-          onRefresh={refresh}
-          addItemButton={addItemButtonRef}
-          canAddItem={itemDialog.canAdd}
-          onAddItem={() => {
-            itemDialog.add()
-          }}
-          navigation={placementsShown ? navigation : undefined}
-          itemsView={itemsView}
-          onChooseView={chooseView}
-        />
-        {/* Next in the page's order, where it stays on a short screen: elsewhere it
-            pins to the foot (STY-052 S6). */}
-        <RoadmapPublishing
-          roadmap={roadmap}
+          )}
+          {/* A write, so only for a member who may change the roadmap (STY-139). */}
+          {roadmap.canEdit && <MatchListsAction roadmap={roadmap} />}
+          {addedNotice.shown && (
+            <AddedRoadmapNotice
+              title={shown.title}
+              onDismiss={addedNotice.dismiss}
+            />
+          )}
+        </div>
+        <RoadmapItemsArea
+          roadmapId={roadmap.id}
+          listFetching={listFetching}
           pageItems={pageItems}
-          heading={headingRef}
-          publishedState={publishedState}
-          title={shown.title}
+          groups={groups}
+          view={itemsView}
+          canEdit={roadmap.canEdit}
+          itemDialog={itemDialog}
+          movedMark={movedMark}
+          action={publishAction(roadmap)}
+          onItemRemoved={focusAddItem}
+          // While the items show under their headings, as More's View group once stuck;
+          // narrower, the header holds the switch's one button.
+          viewSwitch={
+            tablet && placementsShown ? (
+              <ItemsViewSwitch
+                view={itemsView}
+                onChoose={chooseView}
+                single={false}
+                size="sm"
+              />
+            ) : undefined
+          }
         />
-        <RoadmapDialog {...roadmapEdit.dialog} />
-        {leadsPanel.shown && tenantSlug !== null && (
-          <AssignedLeadsPanel
-            tenantSlug={tenantSlug}
-            roadmap={roadmap}
-            shown={shown}
-            productLeadChanged={Boolean(changes?.roadmap.productLead)}
-            pendingCount={countChanges(changes)}
-            leads={leads}
-            onClose={leadsPanel.close}
-            onEditDetails={() => {
-              // The roadmap dialog takes focus, and returns it where the panel would.
-              roadmapEdit.open(leadsPanel.handOff())
-            }}
-            onLeft={(discarded) => {
-              // The notice saying so takes focus as it shows.
-              leadsPanel.handOff()
-              setLeft({ discarded })
-            }}
-            finalFocus={leadsPanel.finalFocus}
-          />
-        )}
-        {/* A write, so only for a member who may change the roadmap (STY-139). */}
-        {roadmap.canEdit && <MatchListsAction roadmap={roadmap} />}
-        {addedNotice.shown && (
-          <AddedRoadmapNotice
-            title={shown.title}
-            onDismiss={addedNotice.dismiss}
-          />
-        )}
       </div>
-      <RoadmapItemsArea
-        roadmapId={roadmap.id}
-        listFetching={listFetching}
-        pageItems={pageItems}
-        groups={groups}
-        view={itemsView}
-        canEdit={roadmap.canEdit}
-        itemDialog={itemDialog}
-        movedMark={movedMark}
-        action={publishAction(roadmap)}
-        onItemRemoved={focusAddItem}
-        // While the items show under their headings, as More's View group once stuck;
-        // narrower, the header holds the switch's one button.
-        viewSwitch={
-          tablet && placementsShown ? (
-            <ItemsViewSwitch
-              view={itemsView}
-              onChoose={chooseView}
-              single={false}
-              size="sm"
-            />
-          ) : undefined
-        }
-      />
-    </div>
+    </EditingHoldContext>
   )
 }
 

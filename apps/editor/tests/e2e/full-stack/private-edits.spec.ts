@@ -10,8 +10,8 @@ import {
   sendChanges,
   typeTag,
 } from "./fixtures/roadmap-journey"
-import { addRoadmapAs, reloadRoadmap } from "./fixtures/roadmaps"
-import { CARYS, expect, test } from "./fixtures/test"
+import { addRoadmapAs, openRoadmapAs, reloadRoadmap } from "./fixtures/roadmaps"
+import { accountTrigger, CARYS, expect, test } from "./fixtures/test"
 
 test("syncs private edits live, hydrates dormant edits and private tags across reload with zero POST /tags, and deletes server scratch on Discard (STY-186 S1, S2, S4)", async ({
   page,
@@ -168,4 +168,108 @@ test("stale second-tab 409 enters 1A3 inline hold, passes axe light/dark and 375
   ).not.toHaveAttribute("aria-disabled", "true")
 
   await tabB.close()
+})
+
+test("lets synced private edits close and sign out cleanly, warns only while unsynced, and passes axe and 375px Welsh (STY-198 S1, S4)", async ({
+  page,
+}) => {
+  test.slow()
+  const added = await addRoadmapAs(page, CARYS, "Leave Warning")
+
+  await editStatus(page, "Beta")
+  await expect(
+    main(page).getByText(/Saved privately · \d{2}:\d{2}/),
+  ).toBeVisible()
+
+  // Synced private edits do not block leaving the tab or signing out.
+  const preventedWhenSynced = await page.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true })
+    window.dispatchEvent(event)
+    return event.defaultPrevented
+  })
+  expect(preventedWhenSynced).toBe(false)
+
+  await accountTrigger(page).click()
+  await page.getByRole("menuitem", { name: "Sign out", exact: true }).click()
+  await expect(page.getByRole("alertdialog")).toHaveCount(0)
+  await expect(page).toHaveURL(/#\/sign-in/)
+
+  // Signing back in hydrates the saved private edits intact (zero DELETE on sign-out).
+  await openRoadmapAs(page, CARYS, added)
+  await expect(roadmapFact(page, "Status: Beta")).toBeVisible()
+  await expect(
+    main(page).getByText(/Saved privately · \d{2}:\d{2}/),
+  ).toBeVisible()
+
+  // Block scratch PUT so the next edit stays unsynced in this tab.
+  await page.route("**/roadmaps/*/scratch", async (route) => {
+    if (route.request().method() === "PUT") {
+      await route.abort("failed")
+      return
+    }
+    await route.continue()
+  })
+
+  await editStatus(page, "Live")
+  await expect(main(page).getByRole("alert")).toContainText(
+    "Couldn't sync your private edits",
+  )
+
+  const preventedWhenUnsynced = await page.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true })
+    window.dispatchEvent(event)
+    return event.defaultPrevented
+  })
+  expect(preventedWhenUnsynced).toBe(true)
+
+  // Sign out warns about the unsynced roadmap, with clean axe (light & dark) and 375px Welsh.
+  await accountTrigger(page).click()
+  await page.getByRole("menuitem", { name: "Sign out", exact: true }).click()
+  const dialog = page.getByRole("alertdialog", {
+    name: "Discard unsynced edits and sign out?",
+  })
+  await expect(dialog).toBeVisible()
+  await expect(dialog).toContainText(
+    "1 roadmap has unsynced edits in this tab. Signing out discards them, and this can't be undone. Any private edits already synced stay safe on your account.",
+  )
+  await expect(dialog.getByRole("link", { name: added.title })).toBeVisible()
+  expect(await page.locator("body").textContent()).not.toMatch(/\bscratch\b/i)
+
+  await expectNoAxeViolations(page, "light")
+  await dialog.getByRole("button", { name: "Cancel" }).click()
+  await expect(dialog).toBeHidden()
+
+  await chooseFromAccountMenu(page, "Switch to dark theme")
+  await accountTrigger(page).click()
+  await page.getByRole("menuitem", { name: "Sign out", exact: true }).click()
+  await expect(dialog).toBeVisible()
+  await expectNoAxeViolations(page, "dark")
+  await dialog.getByRole("button", { name: "Cancel" }).click()
+
+  await page.getByRole("button", { name: "Language English" }).click()
+  await page.getByRole("menuitemradio", { name: "Cymraeg" }).click()
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page
+    .getByRole("banner")
+    .getByRole("button", { name: /^Cyfrif/ })
+    .click()
+  await page.getByRole("menuitem", { name: "Allgofnodi", exact: true }).click()
+
+  const welshDialog = page.getByRole("alertdialog", {
+    name: "Taflu golygiadau heb eu cysoni ac allgofnodi?",
+  })
+  await expect(welshDialog).toBeVisible()
+  await expect(
+    welshDialog.getByRole("button", {
+      name: "Taflu ac allgofnodi",
+    }),
+  ).toBeInViewport({ ratio: 1 })
+  expect(await scrollsSideways(page)).toBe(false)
+
+  await welshDialog
+    .getByRole("button", {
+      name: "Taflu ac allgofnodi",
+    })
+    .click()
+  await expect(page).toHaveURL(/#\/sign-in/)
 })

@@ -70,7 +70,7 @@ test("an Admin copies a private link, the new Product lead joins and reads the d
   await managing.getByRole("radio", { name: /^Viewer/ }).check()
   // They lead no roadmap yet, so no assignment is warned of (STY-169 D3).
   await expect(managing).toContainText(
-    "Any unpublished changes they have on roadmaps they can no longer edit can no longer be published.",
+    "Any saved private edits they have on roadmaps they can no longer edit will be permanently deleted.",
   )
   await expect(managing).not.toContainText("roadmap assignment")
   await managing.getByRole("button", { name: "Save changes" }).click()

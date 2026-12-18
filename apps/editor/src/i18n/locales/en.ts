@@ -159,7 +159,7 @@ export const en = {
       /** Under `auth.signOutFailed`. */
       "sign-out-failed": "You're still signed in. Try again in a moment.",
       "person-mismatch":
-        "Someone else signed in to the editor in this browser, so this tab signed you out.",
+        "Someone else signed in to the editor in this browser, so this tab signed you out. Any private edits you'd already synced are safe on your account.",
       /** Under `auth.api.signOutAllIncomplete`. */
       "sign-out-all-incomplete":
         "This session had already ended, so your other sessions are still signed in. Sign in, then choose Sign out everywhere again.",
@@ -232,11 +232,11 @@ export const en = {
         expired: "Session expired",
         error: "Not signed in",
       } satisfies Record<AuthState["status"], string>,
-      /** Another person's sign-in, when it took this tab's unpublished changes with it. */
+      /** Another person's sign-in, when it took this tab's unsynced local edits with it (STY-198 S2). */
       personMismatchDiscarded: {
         title: "Someone else signed in on this browser",
         description:
-          "Your changes in this tab were discarded and this tab was signed out. Sign in with your account to carry on.",
+          "Your unsynced edits in this tab were discarded and this tab was signed out. Any private edits you'd already synced are safe on your account. Sign in with your account to carry on.",
       },
       /**
        * Sign out everywhere from a session that had already ended: the API couldn't end
@@ -248,20 +248,23 @@ export const en = {
         "You're no longer a member of that organisation, so this tab has left it.",
       tenantRemovedDiscarded: {
         title: "You're no longer a member of that organisation",
-        description: "Your changes in this tab were discarded.",
+        description:
+          "Your private edits to its roadmaps were permanently deleted.",
       },
-      /** After the person removed themselves from an organisation (STY-113 D14). */
+      /** After the person removed themselves from an organisation (STY-113 D14, STY-198 S2). */
       left: "You left <organisation />.",
       leftDiscarded:
-        "You left <organisation />. Your changes to its roadmaps in this tab were discarded.",
-      /** Sign out while changes are pending (STY-109 D10): they can't be kept. */
+        "You left <organisation />. Your private edits to its roadmaps were permanently deleted.",
+      /** Sign out while unsynced local edits remain in this tab (STY-109 D10, STY-198 S1). */
       signOutQuestion: {
-        title: "Discard your changes and sign out?",
+        title: "Discard unsynced edits and sign out?",
         description_one:
-          "{{count, number}} roadmap has unpublished changes in this tab. Signing out discards them, and this can't be undone.",
+          "{{count, number}} roadmap has unsynced edits in this tab. Signing out discards them, and this can't be undone. Any private edits already synced stay safe on your account.",
         description_other:
-          "{{count, number}} roadmaps have unpublished changes in this tab. Signing out discards them, and this can't be undone.",
-        confirm: "Discard changes and sign out",
+          "{{count, number}} roadmaps have unsynced edits in this tab. Signing out discards them, and this can't be undone. Any private edits already synced stay safe on your account.",
+        listLabel_one: "{{count, number}} roadmap with unsynced edits",
+        listLabel_other: "{{count, number}} roadmaps with unsynced edits",
+        confirm: "Discard and sign out",
       },
     },
   },
@@ -353,16 +356,16 @@ export const en = {
       title: "Couldn't start sign-in",
       description: "Check your internet connection and try again.",
     },
-    /** Accepting with unpublished changes in the tab (D12). */
+    /** Accepting with unsynced local edits in the tab (D12, STY-198 S2). */
     discardQuestion: {
-      title: "Discard unpublished changes?",
+      title: "Discard unsynced edits?",
       description:
-        "Accepting this invitation signs you in again in this browser.",
+        "Accepting this invitation signs you in again in this browser. Any private edits already synced stay safe on your account.",
       discards_one:
-        "{{count, number}} roadmap has unpublished changes in this tab. They'll be discarded, and this can't be undone.",
+        "{{count, number}} roadmap has unsynced edits in this tab. They'll be discarded, and this can't be undone.",
       discards_other:
-        "{{count, number}} roadmaps have unpublished changes in this tab. They'll be discarded, and this can't be undone.",
-      confirm: "Discard changes and accept",
+        "{{count, number}} roadmaps have unsynced edits in this tab. They'll be discarded, and this can't be undone.",
+      confirm: "Discard and accept",
     },
     /** Any token but a valid pending invitation's, or the API's callback refusing it (D6). */
     unavailable: {
@@ -454,11 +457,11 @@ export const en = {
     signOutEverywhereQuestion: {
       title: "Sign out everywhere?",
       description:
-        "This ends your Roadmap Editor sessions on every browser and device, including this tab.",
+        "This ends your Roadmap Editor sessions on every browser and device, including this tab. Any private edits already synced stay safe on your account.",
       discards_one:
-        "{{count, number}} roadmap has unpublished changes in this tab. They'll be discarded, and this can't be undone.",
+        "{{count, number}} roadmap has unsynced edits in this tab. They'll be discarded, and this can't be undone.",
       discards_other:
-        "{{count, number}} roadmaps have unpublished changes in this tab. They'll be discarded, and this can't be undone.",
+        "{{count, number}} roadmaps have unsynced edits in this tab. They'll be discarded, and this can't be undone.",
     },
   },
   /** API mode's tenant directory, `/$tenantSlug/members` (STY-178). */
@@ -630,10 +633,14 @@ export const en = {
         endsAssignmentsSelf:
           "You'll be unassigned from your roadmaps straight away.",
         unpublishable:
-          "Any unpublished changes they have on roadmaps they can no longer edit can no longer be published.",
+          "Any saved private edits they have on roadmaps they can no longer edit will be permanently deleted.",
         unpublishableSelf:
-          "Any unpublished changes you have on roadmaps you can no longer edit can no longer be published.",
-        unpublishableTab: "That includes your changes in this tab.",
+          "Any saved private edits you have on roadmaps you can no longer edit will be permanently deleted.",
+        unpublishableTab: "That includes your edits in this tab.",
+        keepsEdits:
+          "{{name}} will still be able to edit every roadmap, and their saved private edits won't be deleted.",
+        keepsEditsSelf:
+          "You'll still be able to edit every roadmap, and your saved private edits won't be deleted.",
         revokesInvitations:
           "Pending invitations they sent will be revoked straight away.",
         revokesInvitationsSelf:
@@ -695,9 +702,9 @@ export const en = {
         title_one: "Unassign {{name}} from <title />?",
         title_other: "Unassign {{name}} from {{count, number}} roadmaps?",
         description_one:
-          "They'll lose edit access to this roadmap straight away, and any unpublished changes they have on it can no longer be published.",
+          "They'll lose edit access to this roadmap straight away, and any saved private edits they have on it will be permanently deleted.",
         description_other:
-          "They'll lose edit access to these roadmaps straight away, and any unpublished changes they have on them can no longer be published.",
+          "They'll lose edit access to these roadmaps straight away, and any saved private edits they have on them will be permanently deleted.",
         /** After the first three roadmaps listed. */
         others_one: "and {{count, number}} other",
         others_other: "and {{count, number}} others",
@@ -719,14 +726,14 @@ export const en = {
     remove: {
       title: "Remove {{name}} from <organisation />?",
       description:
-        "Their access to <organisation /> ends straight away, and any unpublished changes they have on roadmaps can no longer be published. Their past roadmap history isn't affected, and their access to any other organisations stays unchanged.",
+        "Their access to <organisation /> ends straight away, and any saved private edits they have in this organisation will be permanently deleted. Their past roadmap history isn't affected, and their access to any other organisations stays unchanged.",
       titleSelf: "Leave <organisation />?",
       descriptionSelf:
-        "Your access to <organisation /> ends straight away. Your past roadmap history isn't affected, and your access to any other organisations stays unchanged.",
+        "Your access to <organisation /> ends straight away, and any saved private edits or unsynced edits you have in this organisation will be permanently deleted. Your past roadmap history isn't affected, and your access to any other organisations stays unchanged.",
       discards_one:
-        "Your unpublished changes to {{count, number}} roadmap in this tab will be discarded.",
+        "That includes your private edits to {{count, number}} roadmap in this tab, and this can't be undone.",
       discards_other:
-        "Your unpublished changes to {{count, number}} roadmaps in this tab will be discarded.",
+        "That includes your private edits to {{count, number}} roadmaps in this tab, and this can't be undone.",
       confirmSelf: "Leave organisation",
       failed: "We couldn't remove the member. Try again.",
     },
@@ -1019,20 +1026,22 @@ export const en = {
         unconfirmed:
           "We couldn't confirm the change. Check the leads before trying again.",
       },
-      /** Unassigning a lead (`3B2`), or the reader unassigning themselves (`3A3`, D2, D4). */
+      /** Unassigning a lead (`3B2`), or the reader unassigning themselves (`3A3`, D2, D4, STY-198 S3). */
       unassign: {
         title: "Unassign {{name}} from <title />?",
         description:
-          "They'll lose edit access to this roadmap straight away, and any unpublished changes they have on it can no longer be published.",
+          "They'll lose edit access to this roadmap straight away, and any saved private edits they have on it will be permanently deleted.",
         again: "You can assign {{name}} again at any time.",
         confirm: "Unassign {{name}}",
         titleSelf: "Unassign yourself from <title />?",
         descriptionSelf:
-          "You'll lose edit access to this roadmap straight away.",
+          "You'll lose edit access to this roadmap straight away, and any saved private edits you have on it will be permanently deleted.",
+        descriptionSelfAdmin:
+          "You'll still be able to edit this roadmap as an admin, and your private edits won't be deleted.",
         discards_one:
-          "You have {{count, number}} unpublished change in this tab. Unassigning yourself discards it, and this can't be undone.",
+          "You have {{count, number}} private edit on this roadmap. Unassigning yourself permanently deletes it, and this can't be undone.",
         discards_other:
-          "You have {{count, number}} unpublished changes in this tab. Unassigning yourself discards them, and this can't be undone.",
+          "You have {{count, number}} private edits on this roadmap. Unassigning yourself permanently deletes them, and this can't be undone.",
         confirmSelf: "Unassign myself",
         confirmSelfDiscarding: "Discard and unassign myself",
         /** `names` is the leads who stay, `count` how many. */
@@ -1041,14 +1050,14 @@ export const en = {
         lastLead:
           "No product leads will be assigned — only admins will be able to edit this roadmap until a lead is assigned.",
       },
-      /** Above the page once the reader has unassigned themselves (`3C4`, D7). */
+      /** Above the page once the reader has unassigned themselves (`3C4`, D7, STY-198 S3). */
       left: {
         title: "You're no longer assigned to <title />",
         discarded:
-          "Your unpublished changes were discarded and this page is now view only.",
+          "Your private edits were permanently deleted and this page is now view only.",
         viewOnly: "This page is now view only.",
         /** For a member who may still edit the roadmap without being assigned. */
-        discardedOnly: "Your unpublished changes were discarded.",
+        discardedOnly: "Your private edits were permanently deleted.",
       },
     },
     empty: {

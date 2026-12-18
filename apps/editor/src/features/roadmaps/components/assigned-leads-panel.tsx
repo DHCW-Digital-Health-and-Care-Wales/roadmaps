@@ -21,6 +21,7 @@ import {
   type LeadResult,
 } from "@/features/assignments/use-lead-write"
 import { useSessionAction } from "@/features/auth/session-action"
+import { useTenantPermission } from "@/features/auth/use-tenant-permission"
 
 import { ChangedTag } from "../editing/edit-controls"
 import { usePendingChanges } from "../editing/pending-changes-context"
@@ -83,6 +84,7 @@ export function AssignedLeadsPanel({
 }: AssignedLeadsPanelProps) {
   const { t } = useTranslation()
   const write = useLeadWrite(tenantSlug, roadmap)
+  const editsAny = useTenantPermission(tenantSlug, "roadmaps:edit-any")
   const publishing = !discardable(usePendingChanges(), roadmap.id)
   const [chosen, setChosen] = useState("")
   const [result, setResult] = useState<Exclude<
@@ -283,6 +285,7 @@ export function AssignedLeadsPanel({
             <UnassignLeadQuestion
               lead={question.lead}
               self={question.lead.personId === personId}
+              editsAny={editsAny}
               title={shown.title}
               others={(current ?? []).filter(
                 (lead) => lead.personId !== question.lead.personId,

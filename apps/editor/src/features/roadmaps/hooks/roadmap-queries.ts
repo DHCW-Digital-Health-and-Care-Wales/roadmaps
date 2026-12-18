@@ -5,6 +5,7 @@ import {
   type RefetchOptions,
 } from "@tanstack/react-query"
 
+import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import type { RoadmapRepository } from "@/domain/roadmap/roadmap-repository"
 import {
@@ -134,6 +135,19 @@ export function organisationListQueryOptions(
     queryFn: ({ signal }) =>
       repositoryInScope(repository).listOrganisations({ signal }),
   })
+}
+
+/**
+ * The roadmap list as cached under `tenantSlug` (`null`: Sheets mode), if it is read
+ * (STY-198 D2: lets `HeldState` check cached `hasScratch` before dropping tenant data).
+ */
+export function cachedRoadmaps(
+  queryClient: QueryClient,
+  tenantSlug: string | null,
+): readonly Roadmap[] | undefined {
+  return queryClient.getQueryData<readonly Roadmap[]>(
+    roadmapKeysFor(tenantSlug).list(),
+  )
 }
 
 /**

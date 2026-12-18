@@ -105,6 +105,18 @@ What agents delivering or reviewing this epic's stories need, beside
   `usePublishedState` share `useControllerSave`, and `RoadmapView` mounts
   `useRoadmapScratchSync` (awaiting fresh reads on remount before hydrating) plus
   `EditingHoldContext` (`EditingHoldAlert` inside open edit forms). Keep
-  `republishIfPublished: true` and existing Publish/Save labels until `STY-187`, and
-  conservative leave/sign-out warnings until `STY-198`; see archived `STY-186` _Contract
-  for dependents_ for props, policy predicates and keys.
+  `republishIfPublished: true` and existing Publish/Save labels until `STY-187`; see
+  archived `STY-186` _Contract for dependents_ for props, policy predicates and keys.
+- **API-mode leave warnings, cached `hasScratch` on removal, and Admin self-unassignment**
+  (`STY-198`): `PendingChangesProvider` (`beforeunload` and `DisconnectQuestion`),
+  `AccountPage` (`SignOutEverywhereQuestion`), `InvitationAcceptPage` (`DiscardQuestion`)
+  and `HeldState.discard("person-mismatch")` consult `HeldState.scratchSync`
+  (`unsyncedRoadmapCount()` / `unsyncedRoadmapIdsFor(tenantSlug)`, exposed via
+  `useUnsyncedRoadmapCountInTab` and `useUnsyncedRoadmapIds` in `use-scratch-sync.ts`,
+  failing safe on unattached API-tenant store edits) while Sheets mode stays on
+  `PendingChangesRegistry.changedRoadmapCount()`. `HeldState.discard("tenant-removed",
+tenantSlug)` reads `cachedRoadmaps(queryClient, tenantSlug)` (`hasScratch`, reconciled
+  against `scratchSync.serverScratchStatus`) **before** `detachTenant` and
+  `forgetTenantData`. `useLeadWrite` guards local discard, controller detach and
+  `withdrawEditing` on `!bound.editsAny` so Tenant Admins keep private edits on
+  self-unassignment, and `UnassignLeadQuestion` takes `editsAny`.

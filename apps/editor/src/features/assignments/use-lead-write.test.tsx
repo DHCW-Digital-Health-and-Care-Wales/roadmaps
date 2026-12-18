@@ -489,3 +489,77 @@ it("detaches the roadmap's scratch controller before local discard on self-unass
   expect(controller?.getSnapshot().version).toBeNull()
   expect(scratchDouble.discards).toHaveLength(0)
 })
+
+it("keeps a Tenant Admin's local edits, notices, cached edit access and live scratch sync intact on self-unassignment (STY-198 S3)", async () => {
+  const scratchDouble = createControlledScratchRepository()
+  const adminSession = createTestApiSession({
+    memberships: SESSION.memberships.map((membership) => ({
+      ...membership,
+      permissions: ["roadmaps:edit", "roadmaps:edit-any"],
+    })),
+  })
+  const { repository } = createTestAssignmentsRepository([
+    assignmentsOf(roadmap, [ME, RHYS]),
+  ])
+  const rendered = renderHookWithProviders(
+    () => useLeadWrite("dhcw", roadmap),
+    {
+      scope: () => "dhcw",
+      authMode: "api",
+      authState: apiConnected(adminSession),
+      assignmentsRepositoryFor: () => repository,
+      scratchRepositoryFor: (tenant) =>
+        tenant === "dhcw" ? scratchDouble.repository : null,
+    },
+  )
+  const { queryClient, heldState } = rendered
+  const adminRoadmap = { ...roadmap, hasScratch: true }
+  queryClient.setQueryData(roadmaps.list(), [adminRoadmap])
+  queryClient.setQueryData(roadmaps.items("producta"), [])
+  queryClient.setQueryData(assignments, assignmentsOf(roadmap, [ME, RHYS]))
+  vi.spyOn(queryClient, "invalidateQueries").mockResolvedValue()
+
+  const controller = heldState.scratchSync.controllerFor("dhcw", "producta")
+  const hydrating = controller?.hydrate(adminRoadmap, [])
+  scratchDouble.reads[0]?.control.resolve({ status: "absent" })
+  await hydrating
+
+  const detachSpy = vi.spyOn(heldState.scratchSync, "detachRoadmap")
+  const store = heldState.pendingChanges.storeFor("dhcw")
+  act(() => {
+    store.update("producta", () =>
+      editRoadmap(NO_CHANGES, adminRoadmap, { title: "Admin private edit" }),
+    )
+    store.showNotice("producta", { action: "publish", kind: "published" })
+  })
+  await waitFor(() => {
+    expect(scratchDouble.writes).toHaveLength(1)
+  })
+
+  const results: LeadResult[] = []
+  act(() => {
+    rendered.result.current.submit({ kind: "unassign", lead: ME }, (result) => {
+      results.push(result)
+    })
+  })
+  await waitFor(() => {
+    expect(results).toEqual([{ kind: "left", discarded: false }])
+  })
+
+  expect(detachSpy).not.toHaveBeenCalled()
+  expect(store.getSnapshot().changes.has("producta")).toBe(true)
+  expect(store.getSnapshot().notices.has("producta")).toBe(true)
+  expect(queryClient.getQueryData(roadmaps.list())).toEqual([adminRoadmap])
+  expect(scratchDouble.discards).toHaveLength(0)
+
+  // The Admin's in-flight scratch PUT settles cleanly after self-unassignment.
+  const version = "0190f1c2-0000-7000-8000-0000000000b2"
+  scratchDouble.writes[0]?.control.resolve(written(version, Date.now()))
+  await waitFor(() => {
+    expect(controller?.getSnapshot()).toMatchObject({
+      phase: "synced",
+      version,
+      hasUnsyncedWork: false,
+    })
+  })
+})

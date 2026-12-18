@@ -34,3 +34,27 @@ export function useScratchSyncSnapshot(
     () => (controller ? controller.getSnapshot() : null),
   )
 }
+
+/**
+ * How many roadmaps across every API tenant currently hold unsynced or in-flight local
+ * edits in this tab (STY-198 S1). Re-renders only when that count changes.
+ */
+export function useUnsyncedRoadmapCountInTab(): number {
+  const { scratchSync } = useHeldState()
+  return useSyncExternalStore(
+    scratchSync.subscribe,
+    scratchSync.unsyncedRoadmapCount,
+  )
+}
+
+/**
+ * The roadmap IDs in the active tenant scope that currently hold unsynced or in-flight
+ * local edits (STY-198 S1).
+ */
+export function useUnsyncedRoadmapIds(): ReadonlySet<string> {
+  const tenantSlug = useRoadmapScope()
+  const { scratchSync } = useHeldState()
+  return useSyncExternalStore(scratchSync.subscribe, () =>
+    scratchSync.unsyncedRoadmapIdsFor(tenantSlug),
+  )
+}

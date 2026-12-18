@@ -26,6 +26,7 @@ import { ContentText } from "./content-text"
 export function UnassignLeadQuestion({
   lead,
   self,
+  editsAny,
   title,
   others,
   pendingCount,
@@ -36,6 +37,8 @@ export function UnassignLeadQuestion({
 }: {
   lead: Lead
   self: boolean
+  /** Whether the signed-in person may edit every roadmap in the tenant (`roadmaps:edit-any`). */
+  editsAny: boolean
   title: LocalisedText
   /** The leads who stay. */
   others: readonly Lead[]
@@ -49,7 +52,7 @@ export function UnassignLeadQuestion({
   const cancelRef = useRef<HTMLButtonElement>(null)
   const name = lead.displayName
   const components = { title: <ContentText value={title} /> }
-  const discards = self && pendingCount > 0
+  const discards = self && !editsAny && pendingCount > 0
   return (
     <AlertDialog
       open
@@ -74,7 +77,9 @@ export function UnassignLeadQuestion({
             <p>
               {t(
                 self
-                  ? "roadmaps.assignedLeads.unassign.descriptionSelf"
+                  ? editsAny
+                    ? "roadmaps.assignedLeads.unassign.descriptionSelfAdmin"
+                    : "roadmaps.assignedLeads.unassign.descriptionSelf"
                   : "roadmaps.assignedLeads.unassign.description",
               )}
             </p>

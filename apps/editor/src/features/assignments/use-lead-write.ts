@@ -173,14 +173,19 @@ export function useLeadWrite(tenantSlug: string, roadmap: Roadmap) {
           return { kind: "unassigned", name: lead.displayName }
         }
         const { id } = bound.roadmap
-        const discarded =
-          countChanges(bound.store.getSnapshot().changes.get(id)) > 0
-        // Detach before local discard so zero DELETE .../scratch is sent (the server
-        // already deleted the person's scratch if access ended, STY-186 D15).
-        bound.scratchSync.detachRoadmap(bound.tenantSlug, id)
-        bound.store.discard(id)
-        bound.store.clearNotice(id)
-        if (!bound.editsAny) withdrawEditing(bound)
+        let discarded = false
+        if (!bound.editsAny) {
+          discarded =
+            countChanges(bound.store.getSnapshot().changes.get(id)) > 0
+          // Detach before local discard so zero DELETE .../scratch is sent (the server
+          // already deleted the person's scratch when access ended, STY-186 D15).
+          // Tenant Admins (`editsAny`) keep edit access and private edits on both server
+          // and tab (STY-198 S3).
+          bound.scratchSync.detachRoadmap(bound.tenantSlug, id)
+          bound.store.discard(id)
+          bound.store.clearNotice(id)
+          withdrawEditing(bound)
+        }
         await readAgain(bound)
         return { kind: "left", discarded }
       }

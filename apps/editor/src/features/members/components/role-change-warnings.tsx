@@ -46,6 +46,19 @@ export function RoleChangeWarnings({
         { name, count: assignments },
       ),
     )
+  if (
+    endsAssignments &&
+    to.permissions.includes("roadmaps:edit-any") &&
+    (assignments === undefined || assignments > 0)
+  )
+    lines.push(
+      t(
+        self
+          ? "members.manage.warnings.keepsEditsSelf"
+          : "members.manage.warnings.keepsEdits",
+        { name },
+      ),
+    )
   if (unpublishable && !self)
     lines.push(t("members.manage.warnings.unpublishable"))
   if (unpublishable && self)

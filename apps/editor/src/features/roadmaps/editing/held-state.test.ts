@@ -2,13 +2,27 @@ import { describe, expect, it, vi } from "vitest"
 
 import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
+import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
+import { flushMicrotasks } from "@/test/deferred"
 
 import { createWriteHoldStore } from "../write-hold/write-hold-store"
 import { createHeldState } from "./held-state"
 import { editRoadmap } from "./pending-changes"
 import { createPendingChangesRegistry } from "./pending-changes-registry"
+import { createScratchSyncRegistry } from "./scratch-sync-registry"
+import {
+  createControlledScratchRepository,
+  written,
+} from "./testing/controlled-scratch-repository"
 
-const roadmap = createTestRoadmap("producta", "Product A")
+const roadmap = createTestRoadmap("producta", "Product A", { canEdit: true })
+const items = [
+  createTestRoadmapItem("Online booking", {
+    id: "0190f1c2-0000-7000-8000-0000000000a1",
+  }),
+]
+const VERSION_1 = "0190f1c2-0000-7000-8000-0000000000b1"
+const T1 = Date.parse("2026-12-18T10:00:00.000Z")
 
 /** A tab holding DHCW, with changes or not, and Cwm Aur, with a change and a hold of its own. */
 function setup({ changed = false }: { changed?: boolean } = {}) {
@@ -213,5 +227,100 @@ describe("createHeldState (STY-109 D10, D14, D17)", () => {
     expect(held.getSnapshot().notice).toMatchObject({
       reason: "tenant-removed",
     })
+  })
+
+  it.each(["tenant-removed", "tenant-left"] as const)(
+    "reads cached server scratch presence before forgetting tenant data on %s (STY-198 S2, D2–D3)",
+    (kind) => {
+      const pendingChanges = createPendingChangesRegistry()
+      const writeHold = createWriteHoldStore()
+      const order: string[] = []
+      const forgetTenantData = vi.fn((slug: string) => {
+        order.push(`forget:${slug}`)
+      })
+      const hasCachedScratch = vi.fn((slug: string) => {
+        order.push(`hasCachedScratch:${slug}`)
+        return slug === "dhcw"
+      })
+      const held = createHeldState({
+        pendingChanges,
+        writeHold,
+        forgetTenantData,
+        hasCachedScratch,
+      })
+      held.holdTenant("dhcw")
+      const organisation = { en: "DHCW", cy: "IGDC" }
+      if (kind === "tenant-left") held.noteLeaving("dhcw", organisation)
+
+      // No local pendingChanges in this tab (e.g. saved private edits on an unopened roadmap).
+      held.discard("tenant-removed", "dhcw")
+
+      expect(order).toEqual(["hasCachedScratch:dhcw", "forget:dhcw"])
+      expect(held.getSnapshot().notice).toMatchObject({
+        reason: kind,
+        changesDiscarded: true,
+      })
+    },
+  )
+
+  it("reports person-mismatch changesDiscarded only when unsynced local edits exist, with zero DELETE (STY-198 S2, D15)", async () => {
+    const pendingChanges = createPendingChangesRegistry()
+    const writeHold = createWriteHoldStore()
+    const scratch = createControlledScratchRepository()
+    const scratchSync = createScratchSyncRegistry({
+      pendingChanges,
+      writeHold,
+      scratchRepositoryFor: (tenant) =>
+        tenant === "dhcw" ? scratch.repository : null,
+      getPersonId: () => "person-1",
+    })
+    const held = createHeldState({
+      pendingChanges,
+      writeHold,
+      scratchSync,
+      forgetTenantData: vi.fn(),
+    })
+
+    const controller = scratchSync.controllerFor("dhcw", "producta")
+    const hyd = controller?.hydrate(roadmap, items)
+    scratch.reads[0]?.control.resolve({ status: "absent" })
+    await hyd
+
+    pendingChanges
+      .storeFor("dhcw")
+      .update("producta", () =>
+        editRoadmap(NO_CHANGES, roadmap, { title: "Synced edit" }),
+      )
+    await flushMicrotasks()
+    scratch.writes[0]?.control.resolve(written(VERSION_1, T1))
+    await flushMicrotasks()
+
+    // Synced-only edits: person-mismatch clears local store without claiming unsynced edits were dropped.
+    held.discard("person-mismatch")
+    expect(held.getSnapshot().notice).toEqual({
+      reason: "person-mismatch",
+      changesDiscarded: false,
+    })
+    expect(pendingChanges.changedRoadmapCount()).toBe(0)
+    expect(scratch.discards).toHaveLength(0)
+
+    // Re-hydrate and make an unsynced in-flight edit: person-mismatch reports changesDiscarded: true.
+    const hyd2 = controller?.hydrate(roadmap, items)
+    scratch.reads[1]?.control.resolve({ status: "absent" })
+    await hyd2
+    pendingChanges
+      .storeFor("dhcw")
+      .update("producta", () =>
+        editRoadmap(NO_CHANGES, roadmap, { title: "Unsynced edit" }),
+      )
+    await flushMicrotasks()
+
+    held.discard("person-mismatch")
+    expect(held.getSnapshot().notice).toEqual({
+      reason: "person-mismatch",
+      changesDiscarded: true,
+    })
+    expect(pendingChanges.changedRoadmapCount()).toBe(0)
+    expect(scratch.discards).toHaveLength(0)
   })
 })

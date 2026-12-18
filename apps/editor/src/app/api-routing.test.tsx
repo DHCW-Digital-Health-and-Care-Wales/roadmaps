@@ -9,8 +9,14 @@ import {
 } from "@/domain/auth/testing/test-api-session"
 import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
+import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import { editRoadmap } from "@/features/roadmaps/editing/pending-changes"
+import {
+  createControlledScratchRepository,
+  written,
+} from "@/features/roadmaps/editing/testing/controlled-scratch-repository"
 import { createInMemoryRoadmapRepository } from "@/features/roadmaps/testing/in-memory-roadmap-repository"
+import { flushMicrotasks } from "@/test/deferred"
 import { renderWithProviders } from "@/test/render-with-providers"
 
 import { QueryClient } from "@tanstack/react-query"
@@ -344,7 +350,9 @@ describe("API mode, when the session moves the tab (STY-109 D10, D14, D17)", () 
     expect(alert).toHaveTextContent(
       "You're no longer a member of that organisation",
     )
-    expect(alert).toHaveTextContent("Your changes in this tab were discarded.")
+    expect(alert).toHaveTextContent(
+      "Your private edits to its roadmaps were permanently deleted.",
+    )
     expect(alert).toHaveAttribute("data-variant", "destructive")
   })
 
@@ -438,8 +446,16 @@ describe("API mode, when the session moves the tab (STY-109 D10, D14, D17)", () 
   })
 
   it.each([
-    [false, "warning", "Someone else signed in to the editor in this browser"],
-    [true, "destructive", "Your changes in this tab were discarded"],
+    [
+      false,
+      "warning",
+      "Someone else signed in to the editor in this browser, so this tab signed you out. Any private edits you'd already synced are safe on your account.",
+    ],
+    [
+      true,
+      "destructive",
+      "Your unsynced edits in this tab were discarded and this tab was signed out. Any private edits you'd already synced are safe on your account.",
+    ],
   ])(
     "says another person signed in, in red only when changes went (changes held: %s, D17)",
     async (changed, variant, text) => {
@@ -468,6 +484,94 @@ describe("API mode, when the session moves the tab (STY-109 D10, D14, D17)", () 
       expect(alert).toHaveAttribute("data-variant", variant)
     },
   )
+
+  it("reports lost private edits in red on tenant-removed when an unopened roadmap has cached hasScratch (STY-198 S2, D2–D3)", async () => {
+    const roadmapWithScratch = createTestRoadmap("productb", "Product B", {
+      canEdit: true,
+      hasScratch: true,
+    })
+    const { authClient, heldState, router } = await renderWithProviders({
+      authMode: "api",
+      authState: connected,
+      path: "/dhcw/",
+      roadmaps: [roadmapWithScratch],
+    })
+    // Wait for the roadmap list query to populate the tenant's cache (never opening productb).
+    await main().findByRole("link", { name: "Product B" })
+    expect(heldState.pendingChanges.changedRoadmapCount()).toBe(0)
+
+    act(() => {
+      authClient.setState(
+        apiConnected(
+          createTestApiSession({
+            memberships: [],
+            idleExpiresAt: Date.now() + 3_600_000,
+          }),
+        ),
+      )
+    })
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/")
+    })
+    const alert = main().getByRole("alert")
+    expect(alert).toHaveAttribute("data-variant", "destructive")
+    expect(alert).toHaveTextContent(
+      "You're no longer a member of that organisation",
+    )
+  })
+
+  it("keeps person-mismatch as a warning when all private edits in this tab were already synced (STY-198 S2)", async () => {
+    const editable = createTestRoadmap("producta", "Product A", {
+      canEdit: true,
+    })
+    const items = [
+      createTestRoadmapItem("Online booking", {
+        id: "0190f1c2-0000-7000-8000-0000000000a1",
+      }),
+    ]
+    const scratch = createControlledScratchRepository()
+    const { authClient, heldState, router } = await renderWithProviders({
+      authMode: "api",
+      authState: connected,
+      path: "/dhcw/families",
+      roadmaps: [editable],
+      scratchRepositoryFor: (tenant) =>
+        tenant === "dhcw" ? scratch.repository : null,
+    })
+
+    const controller = heldState.scratchSync.controllerFor("dhcw", "producta")
+    await act(async () => {
+      const hyd = controller?.hydrate(editable, items)
+      scratch.reads[0]?.control.resolve({ status: "absent" })
+      await hyd
+      heldState.pendingChanges
+        .storeFor("dhcw")
+        .update("producta", () =>
+          editRoadmap(NO_CHANGES, editable, { title: "Synced Product A" }),
+        )
+      await flushMicrotasks()
+      scratch.writes[0]?.control.resolve(
+        written(
+          "0190f1c2-0000-7000-8000-0000000000b1",
+          Date.parse("2026-12-18T10:00:00.000Z"),
+        ),
+      )
+      await flushMicrotasks()
+    })
+
+    act(() => {
+      authClient.setState({ status: "ready", lastError: "person-mismatch" })
+      heldState.discard("person-mismatch")
+    })
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/sign-in")
+    })
+    const alert = main().getByRole("alert")
+    expect(alert).toHaveAttribute("data-variant", "warning")
+    expect(scratch.discards).toHaveLength(0)
+  })
 })
 
 describe("API mode's invitation page (STY-112 D5, D15, D16)", () => {

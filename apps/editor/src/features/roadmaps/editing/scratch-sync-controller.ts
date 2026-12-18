@@ -170,8 +170,7 @@ interface UncertainSaveState extends TrackedSave {
   readonly mode: SaveScratchMode
 }
 
-const IN_FLIGHT_PHASES: ReadonlySet<ScratchSyncPhase> = new Set([
-  "loading",
+const IN_FLIGHT_WRITE_PHASES: ReadonlySet<ScratchSyncPhase> = new Set([
   "syncing",
   "saving",
   "discarding",
@@ -301,10 +300,9 @@ export function createScratchSyncController({
         : delta.hasChanges ||
           needsReconcileWriteBack ||
           needsTagRewrite ||
-          IN_FLIGHT_PHASES.has(phase) ||
+          IN_FLIGHT_WRITE_PHASES.has(phase) ||
           phase === "sync-failed" ||
-          phase === "sync-invalid" ||
-          (phase === "unauthenticated" && countChanges(current) > 0)
+          phase === "sync-invalid"
     return {
       phase,
       version,

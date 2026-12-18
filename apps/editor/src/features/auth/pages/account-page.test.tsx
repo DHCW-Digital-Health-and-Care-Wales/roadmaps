@@ -10,12 +10,25 @@ import {
 import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { editRoadmap } from "@/features/roadmaps/editing/pending-changes"
+import {
+  createControlledScratchRepository,
+  written,
+} from "@/features/roadmaps/editing/testing/controlled-scratch-repository"
 import type { Language } from "@/i18n"
+import { flushMicrotasks } from "@/test/deferred"
 import { renderWithProviders } from "@/test/render-with-providers"
 
+const VERSION_1 = "0190f1c2-0000-7000-8000-0000000000b1"
+const T1 = Date.parse("2026-12-18T10:00:00.000Z")
 const roadmaps = [
-  createTestRoadmap("producta", "Product A"),
-  createTestRoadmap("productb", "Product B"),
+  createTestRoadmap("producta", "Product A", {
+    itemsLocation: "0190f1c2-0000-7000-8000-000000000010",
+    canEdit: true,
+  }),
+  createTestRoadmap("productb", "Product B", {
+    itemsLocation: "0190f1c2-0000-7000-8000-000000000011",
+    canEdit: true,
+  }),
 ]
 
 /** A local time, so the page's own local formatting reads the same on any host. */
@@ -175,9 +188,9 @@ describe("signing out everywhere (STY-109 D10)", () => {
       name: "Sign out everywhere?",
     })
     expect(dialog).toHaveAccessibleDescription(
-      "This ends your Roadmap Editor sessions on every browser and device, including this tab.",
+      "This ends your Roadmap Editor sessions on every browser and device, including this tab. Any private edits already synced stay safe on your account.",
     )
-    expect(dialog).not.toHaveTextContent("unpublished changes")
+    expect(dialog).not.toHaveTextContent("unsynced edits")
     expect(signOutAll).not.toHaveBeenCalled()
 
     await user.click(
@@ -208,11 +221,11 @@ describe("signing out everywhere (STY-109 D10)", () => {
   it.each([
     [
       ["producta"],
-      "1 roadmap has unpublished changes in this tab. They'll be discarded, and this can't be undone.",
+      "1 roadmap has unsynced edits in this tab. They'll be discarded, and this can't be undone.",
     ],
     [
       ["producta", "productb"],
-      "2 roadmaps have unpublished changes in this tab. They'll be discarded, and this can't be undone.",
+      "2 roadmaps have unsynced edits in this tab. They'll be discarded, and this can't be undone.",
     ],
   ])(
     "says how many roadmaps' changes it discards, for %j",
@@ -237,6 +250,49 @@ describe("signing out everywhere (STY-109 D10)", () => {
       expect(await screen.findByRole("alertdialog")).toHaveTextContent(sentence)
     },
   )
+
+  it("omits the discard warning once private edits are synced to the server (STY-198 S1)", async () => {
+    const scratchDouble = createControlledScratchRepository()
+    const rendered = await renderWithProviders({
+      authMode: "api",
+      authState: apiConnected(createTestApiSession()),
+      path: "/account",
+      roadmaps,
+      scratchRepositoryFor: (tenant) =>
+        tenant === "dhcw" ? scratchDouble.repository : null,
+    })
+    const [first] = roadmaps
+    if (!first) throw new Error("Expected roadmap")
+    const controller = rendered.heldState.scratchSync.controllerFor(
+      "dhcw",
+      first.id,
+    )
+    await act(async () => {
+      const hyd = controller?.hydrate(first, [])
+      scratchDouble.reads[0]?.control.resolve({ status: "absent" })
+      await hyd
+      rendered.heldState.pendingChanges
+        .storeFor("dhcw")
+        .update(first.id, () =>
+          editRoadmap(NO_CHANGES, first, { title: "Synced on server" }),
+        )
+      await flushMicrotasks()
+      scratchDouble.writes[0]?.control.resolve(written(VERSION_1, T1))
+      await flushMicrotasks()
+    })
+
+    const user = userEvent.setup()
+    await user.click(
+      main().getByRole("button", { name: "Sign out everywhere" }),
+    )
+    const dialog = await screen.findByRole("alertdialog", {
+      name: "Sign out everywhere?",
+    })
+    expect(dialog).toHaveAccessibleDescription(
+      "This ends your Roadmap Editor sessions on every browser and device, including this tab. Any private edits already synced stay safe on your account.",
+    )
+    expect(dialog).not.toHaveTextContent("unsynced edits")
+  })
 })
 
 describe("the Account page in Welsh", () => {

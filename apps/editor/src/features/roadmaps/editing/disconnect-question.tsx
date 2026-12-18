@@ -14,6 +14,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
+import type { AuthMode } from "@/domain/auth/auth-client"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { useAuth } from "@/features/auth/use-auth"
 import { isPlainClick } from "@/lib/plain-click"
@@ -25,6 +26,10 @@ import {
   useChangedRoadmapCountInTab,
   usePendingChanges,
 } from "./pending-changes-context"
+import {
+  useUnsyncedRoadmapCountInTab,
+  useUnsyncedRoadmapIds,
+} from "./use-scratch-sync"
 import { useWorkspaceLinks } from "../navigation/workspace-links"
 
 /** The roadmaps with changes, and how many there are. */
@@ -35,23 +40,42 @@ interface ChangedRoadmaps {
   roadmaps: readonly Roadmap[]
 }
 
+function sameChangedRoadmaps(
+  left: ChangedRoadmaps,
+  right: ChangedRoadmaps,
+): boolean {
+  return (
+    left.count === right.count &&
+    left.roadmaps.length === right.roadmaps.length &&
+    left.roadmaps.every((roadmap, index) => roadmap === right.roadmaps[index])
+  )
+}
+
 /**
- * The roadmaps with changes while the question `open`, following them as a read drops
- * one; once it closes, what it showed, so its text does not change as it fades.
+ * The roadmaps with changes while the question `open` (pending in Sheets mode; unsynced
+ * local edits in API mode, STY-198 S1), following them as a read or sync settles one;
+ * once it closes, what it showed, so its text does not change as it fades.
  */
-function useChangedRoadmaps(open: boolean): {
+function useChangedRoadmaps(
+  open: boolean,
+  mode: AuthMode,
+): {
   shown: ChangedRoadmaps
   current: ChangedRoadmaps
 } {
-  const count = useChangedRoadmapCountInTab()
+  const pendingCount = useChangedRoadmapCountInTab()
+  const unsyncedCount = useUnsyncedRoadmapCountInTab()
   const { changes } = usePendingChanges()
+  const unsyncedIds = useUnsyncedRoadmapIds()
   const { data: listed } = useRoadmaps()
-  const current = {
-    count,
-    roadmaps: (listed ?? []).filter(({ id }) => changes.has(id)),
+  const current: ChangedRoadmaps = {
+    count: mode === "api" ? unsyncedCount : pendingCount,
+    roadmaps: (listed ?? []).filter(({ id }) =>
+      mode === "api" ? unsyncedIds.has(id) : changes.has(id),
+    ),
   }
   const [shown, setShown] = useState(current)
-  if (open && shown !== current) setShown(current)
+  if (open && !sameChangedRoadmaps(shown, current)) setShown(current)
   return { shown, current }
 }
 
@@ -69,7 +93,7 @@ export function DisconnectQuestion() {
   const { mode } = useAuth()
   const links = useWorkspaceLinks()
   const { open, onKeep, onDiscard, onCancel } = useDisconnectQuestion()
-  const { shown, current } = useChangedRoadmaps(open)
+  const { shown, current } = useChangedRoadmaps(open, mode)
   const chosenRef = useRef(false)
   useEffect(() => {
     if (open) chosenRef.current = false
@@ -115,7 +139,12 @@ export function DisconnectQuestion() {
           </AlertDialogDescription>
           {roadmaps.length > 0 && (
             <ul
-              aria-label={t("layout.navigation.unpublished", { count })}
+              aria-label={t(
+                mode === "api"
+                  ? "auth.api.signOutQuestion.listLabel"
+                  : "layout.navigation.unpublished",
+                { count },
+              )}
               className="list-disc ps-5 text-body"
             >
               {roadmaps.map((roadmap) => (

@@ -104,7 +104,7 @@ test("the last lead unassigns themselves, losing their pending edit, and the pag
     .filter({ hasText: "You're no longer assigned to" })
   await expect(notice).toBeFocused()
   await expect(notice).toContainText(
-    "Your unpublished changes were discarded and this page is now view only.",
+    "Your private edits were permanently deleted and this page is now view only.",
   )
   await expect(page.getByRole("dialog")).toHaveCount(0)
   await expect(main(page).getByRole("heading", { name: item })).toHaveCount(0)

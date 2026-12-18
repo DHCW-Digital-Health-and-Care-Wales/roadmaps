@@ -15,7 +15,7 @@
 
 ## Measurement
 
-At commit `3f0544c7d` (scanned all `1,037` git-tracked non-generated `.ts`/`.tsx`/`.mjs`/`.js` files — excluding `packages/api-types/src/{,public/}generated/**`, `routeTree.gen.ts` and `apps/editor/build/fixtures/**` — with `eslint-plugin-sonarjs@4.2.3` and ESLint `10.16.0`; file lengths are `wc -l` counts; commit counts use `git log --follow 3f0544c7d -- <path>` from `2026-10-07` and since `2026-11-18`, excluding pure directory-move commits `0f809086b` (`STY-086`) and `f6afeffec` (`STY-088`)):
+At commit `3f0544c7d` (scanned all `1,037` git-tracked non-generated `.ts`/`.tsx`/`.mjs`/`.js` files — excluding `packages/api-types/src/{,public/}generated/**`, `routeTree.gen.ts` and `apps/editor/build/fixtures/**` — with `eslint-plugin-sonarjs@4.2.3` and ESLint `10.16.0`; file lengths are `wc -l` counts; commit counts use `git log --follow 3f0544c7d -- <path>` from `2026-10-07` and with `--since=2026-11-18T00:00Z`, excluding pure directory-move commits `0f809086b` (`STY-086`) and `f6afeffec` (`STY-088`)):
 
 ### Workspace overview
 

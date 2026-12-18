@@ -1134,6 +1134,61 @@ export const zSignOutResponse = z.object({
     status: z._default(z.optional(z.literal('ok')), 'ok')
 });
 
+export const zSnapshotAuthorKind = z.enum([
+    'person',
+    'platform_job',
+    'system'
+]);
+
+/**
+ * SnapshotAuthorResponse
+ *
+ * Who authored a snapshot: kind and nullable display name, never email or raw `actor_ref`.
+ */
+export const zSnapshotAuthorResponse = z.object({
+    displayName: z.nullable(z.string()),
+    kind: zSnapshotAuthorKind
+});
+
+export const zSnapshotKind = z.enum([
+    'create',
+    'import',
+    'save',
+    'discard',
+    'restore',
+    'retire',
+    'reinstate',
+    'migration',
+    'redaction'
+]);
+
+/**
+ * RoadmapSnapshotResponse
+ *
+ * Shared metadata for one stored roadmap snapshot (`STY-184` D5, D8, D9).
+ */
+export const zRoadmapSnapshotResponse = z.object({
+    author: zSnapshotAuthorResponse,
+    createdAt: z.iso.datetime(),
+    id: z.uuid(),
+    isLatestDraft: z.boolean(),
+    isPublished: z.boolean(),
+    kind: zSnapshotKind,
+    lastPublishedAt: z.nullable(z.iso.datetime()),
+    note: z.nullable(z.string()),
+    revision: z.int()
+});
+
+/**
+ * RoadmapSnapshotsResponse
+ *
+ * Keyset-paginated snapshot list (`STY-184` D4, D9, D10).
+ */
+export const zRoadmapSnapshotsResponse = z.object({
+    nextBeforeRevision: z.nullable(z.int()),
+    snapshots: z.array(zRoadmapSnapshotResponse)
+});
+
 /**
  * StoredRoadmapScratchResponse
  *
@@ -1563,6 +1618,22 @@ export const zPutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPut
  * Successful Response
  */
 export const zPutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutResponse = zRoadmapScratchResponse;
+
+export const zListRoadmapSnapshotsApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsGetPath = z.object({
+    tenantSlug: z.string(),
+    roadmapId: z.uuid()
+});
+
+export const zListRoadmapSnapshotsApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsGetQuery = z.object({
+    limit: z._default(z.optional(z.int().check(z.gte(1), z.lte(100))), 50),
+    beforeRevision: z.nullish(z.int().check(z.gte(1), z.lte(9007199254740991))),
+    publishedOnly: z._default(z.optional(z.boolean()), false)
+});
+
+/**
+ * Successful Response
+ */
+export const zListRoadmapSnapshotsApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsGetResponse = zRoadmapSnapshotsResponse;
 
 export const zUnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostHeaders = z.object({
     'Idempotency-Key': z.uuid()

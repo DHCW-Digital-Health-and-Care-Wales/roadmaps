@@ -34,7 +34,7 @@ from roadmaps_api.repositories.change_set import (
     RoadmapChangeSetRepository,
 )
 from roadmaps_api.repositories.roadmap_assignments import RoadmapAssignmentRepository
-from roadmaps_api.repositories.roadmaps import RoadmapsRepository
+from roadmaps_api.repositories.roadmaps import ReadRoadmap, RoadmapsRepository
 from roadmaps_api.services.caller_membership import hold_caller_membership
 
 # The changes opened on a roadmap the caller may edit: a save, a publication and an
@@ -99,6 +99,21 @@ def edit_rights(session: Session, tenant: TenantContext) -> EditRights:
         person_id=tenant.person_id
     )
     return EditRights(every=False, assigned=assigned)
+
+
+def readable_roadmap(session: Session, tenant: TenantContext, roadmap_id: UUID) -> ReadRoadmap:
+    """Returns the roadmap if the caller may read it, else raises `404 request.not_found`.
+
+    Every tenant member reads active roadmaps; a retired roadmap is seen only by who may
+    edit it, and is otherwise answered as one that does not exist (ADR-015 Option 33,
+    STY-137 D4, STY-184 D4).
+    """
+    read = RoadmapsRepository(session, tenant.tenant_id).get_or_none(roadmap_id)
+    if read is None or (
+        read.roadmap.retired_at is not None and not can_edit_roadmap(session, tenant, roadmap_id)
+    ):
+        raise ApiError(ErrorCode.NOT_FOUND)
+    return read
 
 
 def refuse_unless_editable(session: Session, tenant: TenantContext, roadmap_id: UUID) -> None:

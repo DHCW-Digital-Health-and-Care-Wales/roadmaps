@@ -1774,6 +1774,104 @@
         "title": "RoadmapScratchResponse",
         "type": "object"
       },
+      "RoadmapSnapshotResponse": {
+        "description": "Shared metadata for one stored roadmap snapshot (`STY-184` D5, D8, D9).",
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/SnapshotAuthorResponse"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "isLatestDraft": {
+            "title": "Islatestdraft",
+            "type": "boolean"
+          },
+          "isPublished": {
+            "title": "Ispublished",
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SnapshotKind"
+          },
+          "lastPublishedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastpublishedat"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "kind",
+          "createdAt",
+          "author",
+          "note",
+          "lastPublishedAt",
+          "isPublished",
+          "isLatestDraft"
+        ],
+        "title": "RoadmapSnapshotResponse",
+        "type": "object"
+      },
+      "RoadmapSnapshotsResponse": {
+        "description": "Keyset-paginated snapshot list (`STY-184` D4, D9, D10).",
+        "properties": {
+          "nextBeforeRevision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextbeforerevision"
+          },
+          "snapshots": {
+            "items": {
+              "$ref": "#/components/schemas/RoadmapSnapshotResponse"
+            },
+            "title": "Snapshots",
+            "type": "array"
+          }
+        },
+        "required": [
+          "snapshots",
+          "nextBeforeRevision"
+        ],
+        "title": "RoadmapSnapshotsResponse",
+        "type": "object"
+      },
       "RoadmapTagResponse": {
         "properties": {
           "id": {
@@ -3543,6 +3641,53 @@
         "title": "SignOutResponse",
         "type": "object"
       },
+      "SnapshotAuthorKind": {
+        "enum": [
+          "person",
+          "platform_job",
+          "system"
+        ],
+        "type": "string"
+      },
+      "SnapshotAuthorResponse": {
+        "description": "Who authored a snapshot: kind and nullable display name, never email or raw `actor_ref`.",
+        "properties": {
+          "displayName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Displayname"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SnapshotAuthorKind"
+          }
+        },
+        "required": [
+          "kind",
+          "displayName"
+        ],
+        "title": "SnapshotAuthorResponse",
+        "type": "object"
+      },
+      "SnapshotKind": {
+        "enum": [
+          "create",
+          "import",
+          "save",
+          "discard",
+          "restore",
+          "retire",
+          "reinstate",
+          "migration",
+          "redaction"
+        ],
+        "type": "string"
+      },
       "StoredRoadmapScratchResponse": {
         "description": "The caller's stored scratch and the tenant tags its payload references (STY-183 D2, D8).",
         "properties": {
@@ -5110,6 +5255,95 @@
           }
         },
         "summary": "Put Roadmap Scratch"
+      }
+    },
+    "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/snapshots": {
+      "get": {
+        "description": "Pages a roadmap's stored snapshots or distinct published versions (STY-223, STY-184 D4).\n\nDefault (`publishedOnly=false`) orders newest snapshot revision first and cursors on\nthe snapshot's revision. `publishedOnly=true` returns each published snapshot once,\nmost recently published first (active and ended publications), cursoring on the\npublish change set's revision while keeping each snapshot's own `revision` unchanged\n(`STY-184` D9, D10). A retired roadmap answers `404` to all but who may edit it.",
+        "operationId": "list_roadmap_snapshots_api_v1_tenants__tenantSlug__roadmaps__roadmapId__snapshots_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "roadmapId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Roadmapid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "beforeRevision",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9007199254740991,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Beforerevision"
+            }
+          },
+          {
+            "in": "query",
+            "name": "publishedOnly",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Publishedonly",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadmapSnapshotsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Roadmap Snapshots"
       }
     },
     "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/unpublish": {

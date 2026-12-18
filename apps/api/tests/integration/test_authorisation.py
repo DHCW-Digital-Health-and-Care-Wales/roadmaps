@@ -611,6 +611,10 @@ CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
         RoutePolicy(PolicyKind.TENANT_MEMBER),
         lambda slug: f"/api/v1/tenants/{slug}/roadmaps/{ROADMAP_A_ID}/items",
     ),
+    ("GET", "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/snapshots"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_MEMBER),
+        lambda slug: f"/api/v1/tenants/{slug}/roadmaps/{ROADMAP_A_ID}/snapshots",
+    ),
     ("POST", "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/publish"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.ROADMAPS_PUBLISH),
         lambda slug: f"/api/v1/tenants/{slug}/roadmaps/{ROADMAP_A_ID}/publish",
@@ -1333,6 +1337,45 @@ def test_roadmap_draft_and_publication_status_is_isolated_across_tenants(
         assert {snap for _, _, snap in tenant_a_view.values()}.isdisjoint(
             {snap for _, _, snap in tenant_b_view.values()}
         )
+
+
+def test_roadmap_snapshots_are_isolated_across_tenants(
+    authz_app: FastAPI, authz_data: AuthzFixture, worker_database: str
+) -> None:
+    """STY-223 S4: snapshot history and published versions never leak across tenants."""
+    with harness.admin_session(worker_database) as session:
+        seeding.publish(session, authz_data.tenant_a_id, ROADMAP_A_ID, "authz-snap-pub-a")
+        roadmap_b_id = seeding.roadmap(
+            session, authz_data.tenant_b_id, "roadmap-b-snaps", published=True
+        ).id
+        session.commit()
+
+    with TestClient(authz_app) as client:
+        for caller in (authz_data.admin_a, authz_data.multi_ab):
+            _set_principal(authz_app, caller)
+            for query in ("", "?publishedOnly=true"):
+                cross = client.get(
+                    f"/api/v1/tenants/{authz_data.tenant_a_slug}/roadmaps/{roadmap_b_id}/snapshots{query}"
+                )
+                assert (cross.status_code, cross.json()["code"]) == (404, "request.not_found")
+
+        _set_principal(authz_app, authz_data.admin_a)
+        snaps_a = {
+            s["id"]
+            for s in client.get(
+                f"/api/v1/tenants/{authz_data.tenant_a_slug}/roadmaps/{ROADMAP_A_ID}/snapshots"
+            ).json()["snapshots"]
+        }
+        _set_principal(authz_app, authz_data.admin_b)
+        snaps_b = {
+            s["id"]
+            for s in client.get(
+                f"/api/v1/tenants/{authz_data.tenant_b_slug}/roadmaps/{roadmap_b_id}/snapshots"
+            ).json()["snapshots"]
+        }
+        assert snaps_a
+        assert snaps_b
+        assert snaps_a.isdisjoint(snaps_b)
 
 
 # ---------------------------------------------------------------------------

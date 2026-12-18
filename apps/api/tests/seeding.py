@@ -436,17 +436,22 @@ def tag(
 
 
 @contextmanager
-def roadmap_change_set(
+def roadmap_change_set(  # noqa: PLR0913 - one keyword per optional change-set field
     session: Session,
     tenant_id: UUID,
     roadmap_id: UUID,
     key: str,
     *,
     kind: SystemRoadmapChangeKind = "import",
+    note: str | None = None,
 ) -> Generator[UUID]:
     """A signed-off `'system'` change set on one roadmap around the writes in its block."""
     with system_roadmap_change_set(
-        session, tenant_id, roadmap_id, ChangeSetRequest.seeded(TEST_SEED, key), kind=kind
+        session,
+        tenant_id,
+        roadmap_id,
+        ChangeSetRequest.seeded(TEST_SEED, key, note=note),
+        kind=kind,
     ) as change_set_id:
         yield change_set_id
 
@@ -547,6 +552,29 @@ def publish(session: Session, tenant_id: UUID, roadmap_id: UUID, key: str) -> Pu
         latest_roadmap_snapshot_id(session, tenant_id, roadmap_id),
         key,
     )
+
+
+def unpublish(
+    session: Session,
+    tenant_id: UUID,
+    roadmap_id: UUID,
+    key: str,
+    *,
+    ended_at: datetime | None = None,
+) -> None:
+    """Ends the roadmap's active publication in a `'system'` `'unpublish'` change set."""
+    with roadmap_change_set(session, tenant_id, roadmap_id, key, kind="unpublish") as change_set_id:
+        active = _active_publication(session, tenant_id, roadmap_id)
+        if active is None:
+            msg = "Roadmap has no active publication to unpublish."
+            raise ValueError(msg)
+        at = SEED_TIME if ended_at is None else ended_at
+        end_publication(
+            session,
+            active,
+            ended_by_change_set_id=change_set_id,
+            ended_at=max(at, active.published_at),
+        )
 
 
 def _active_publication(session: Session, tenant_id: UUID, roadmap_id: UUID) -> Publication | None:

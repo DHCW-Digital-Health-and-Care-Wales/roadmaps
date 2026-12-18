@@ -146,8 +146,17 @@ What agents delivering or reviewing this epic's stories need, beside
   change set inserts a publication pinning a snapshot, ending any active one first in the
   same change set; `'unpublish'` ends it. Neither writes the roadmap or its items, and
   sign-off stores no snapshot for either but refuses one that leaves nothing changed. In
-  tests, `seeding.roadmap(..., published=True)`, `seeding.publish` or
-  `seeding.publish_snapshot` publish over the admin session.
+  tests, `seeding.roadmap(..., published=True)`, `seeding.publish`,
+  `seeding.publish_snapshot` or `seeding.unpublish` write publications over the admin
+  session.
+- **Reading ended `publications` takes `include_ended=True` and SQLAlchemy 2.1 `distinct_on`**
+  (`STY-223`): `Publication` inherits `SoftEndMixin`, so `create_sessions`'s `do_orm_execute`
+  hook adds `ended_at IS NULL` to every ORM select unless the statement sets
+  `.execution_options(include_ended=True)`. Use `sqlalchemy.dialects.postgresql.distinct_on`
+  via `.ext(distinct_on(…))` (`.distinct(expr)` raises `SADeprecationWarning` under
+  `filterwarnings=["error"]`), sharing `repositories/roadmap_snapshots.py:latest_publications_select`
+  for per-snapshot latest publication metadata and `services/edit_rights.py:readable_roadmap`
+  for retired-roadmap visibility (`404` before any snapshot lookup).
 - **A read that pairs a roadmap's revision with its rows takes one snapshot** (`STY-137`
   S2): its service begins the session with `REPEATABLE READ` and `postgresql_readonly`
   before the first statement, calling `begin_one_snapshot` (`apps/api/src/roadmaps_api/database.py`),

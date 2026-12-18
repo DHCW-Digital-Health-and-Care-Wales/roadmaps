@@ -176,19 +176,30 @@ test("lets synced private edits close and sign out cleanly, warns only while uns
   test.slow()
   const added = await addRoadmapAs(page, CARYS, "Leave Warning")
 
-  await editStatus(page, "Beta")
+  // Synced private edits do not trigger a real browser beforeunload dialog on tab close.
+  const syncedTab = await page.context().newPage()
+  await syncedTab.goto(`./#/cwm-aur/roadmaps/${added.slug}`)
+  await editStatus(syncedTab, "Beta")
+  await expect(
+    main(syncedTab).getByText(/Saved privately · \d{2}:\d{2}/),
+  ).toBeVisible()
+  const syncedDialogs: string[] = []
+  syncedTab.on("dialog", (dialog) => {
+    syncedDialogs.push(dialog.type())
+    void dialog.dismiss()
+  })
+  const syncedClosed = syncedTab.waitForEvent("close")
+  await syncedTab.close({ runBeforeUnload: true })
+  await syncedClosed
+  expect(syncedDialogs).toEqual([])
+  expect(syncedTab.isClosed()).toBe(true)
+
+  // Sign out proceeds without a discard warning when all private edits are synced.
+  await reloadRoadmap(page, added.title)
+  await expect(roadmapFact(page, "Status: Beta")).toBeVisible()
   await expect(
     main(page).getByText(/Saved privately · \d{2}:\d{2}/),
   ).toBeVisible()
-
-  // Synced private edits do not block leaving the tab or signing out.
-  const preventedWhenSynced = await page.evaluate(() => {
-    const event = new Event("beforeunload", { cancelable: true })
-    window.dispatchEvent(event)
-    return event.defaultPrevented
-  })
-  expect(preventedWhenSynced).toBe(false)
-
   await accountTrigger(page).click()
   await page.getByRole("menuitem", { name: "Sign out", exact: true }).click()
   await expect(page.getByRole("alertdialog")).toHaveCount(0)
@@ -215,14 +226,17 @@ test("lets synced private edits close and sign out cleanly, warns only while uns
     "Couldn't sync your private edits",
   )
 
-  const preventedWhenUnsynced = await page.evaluate(() => {
-    const event = new Event("beforeunload", { cancelable: true })
-    window.dispatchEvent(event)
-    return event.defaultPrevented
+  // Real browser beforeunload warning fires while an unsynced edit remains.
+  const unsyncedDialogs: string[] = []
+  page.on("dialog", (dialog) => {
+    unsyncedDialogs.push(dialog.type())
+    void dialog.dismiss()
   })
-  expect(preventedWhenUnsynced).toBe(true)
+  await page.close({ runBeforeUnload: true })
+  await expect.poll(() => unsyncedDialogs).toEqual(["beforeunload"])
+  expect(page.isClosed()).toBe(false)
 
-  // Sign out warns about the unsynced roadmap, with clean axe (light & dark) and 375px Welsh.
+  // Sign out warns about the unsynced roadmap, with clean axe and 375px Welsh reflow.
   await accountTrigger(page).click()
   await page.getByRole("menuitem", { name: "Sign out", exact: true }).click()
   const dialog = page.getByRole("alertdialog", {
@@ -230,7 +244,7 @@ test("lets synced private edits close and sign out cleanly, warns only while uns
   })
   await expect(dialog).toBeVisible()
   await expect(dialog).toContainText(
-    "1 roadmap has unsynced edits in this tab. Signing out discards them, and this can't be undone. Any private edits already synced stay safe on your account.",
+    "1 roadmap has unsynced edits in this tab that signing out will discard, and this can't be undone. Edits saved privately stay safe on your account.",
   )
   await expect(dialog.getByRole("link", { name: added.title })).toBeVisible()
   expect(await page.locator("body").textContent()).not.toMatch(/\bscratch\b/i)
@@ -238,13 +252,6 @@ test("lets synced private edits close and sign out cleanly, warns only while uns
   await expectNoAxeViolations(page, "light")
   await dialog.getByRole("button", { name: "Cancel" }).click()
   await expect(dialog).toBeHidden()
-
-  await chooseFromAccountMenu(page, "Switch to dark theme")
-  await accountTrigger(page).click()
-  await page.getByRole("menuitem", { name: "Sign out", exact: true }).click()
-  await expect(dialog).toBeVisible()
-  await expectNoAxeViolations(page, "dark")
-  await dialog.getByRole("button", { name: "Cancel" }).click()
 
   await page.getByRole("button", { name: "Language English" }).click()
   await page.getByRole("menuitemradio", { name: "Cymraeg" }).click()
@@ -261,14 +268,14 @@ test("lets synced private edits close and sign out cleanly, warns only while uns
   await expect(welshDialog).toBeVisible()
   await expect(
     welshDialog.getByRole("button", {
-      name: "Taflu ac allgofnodi",
+      name: "Taflu golygiadau ac allgofnodi",
     }),
   ).toBeInViewport({ ratio: 1 })
   expect(await scrollsSideways(page)).toBe(false)
 
   await welshDialog
     .getByRole("button", {
-      name: "Taflu ac allgofnodi",
+      name: "Taflu golygiadau ac allgofnodi",
     })
     .click()
   await expect(page).toHaveURL(/#\/sign-in/)

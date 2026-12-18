@@ -46,15 +46,6 @@ export interface ScratchSyncRegistry {
     tenantSlug: string | null,
   ) => ReadonlySet<string>
   /**
-   * What an attached controller already knows about `(tenantSlug, roadmapId)`'s server
-   * scratch, so `HeldState` can distinguish a confirmed discard or clean hydrate from a
-   * stale cached `hasScratch` flag (STY-198 S2, D2).
-   */
-  readonly serverScratchStatus: (
-    tenantSlug: string,
-    roadmapId: string,
-  ) => "known-present" | "known-absent" | "unknown"
-  /**
    * Tracks auth transitions (`expired → connected`, including across intermediate
    * `connecting` states) so paused versioned scratch `PUT`/`DELETE` calls resume only
    * when the same person reconnects, and only for tenants still in their memberships
@@ -121,6 +112,29 @@ export function createScratchSyncRegistry({
     }
   }
 
+  const unsyncedIdsIn = (tenantSlug: string): ReadonlySet<string> => {
+    const cached = cachedUnsyncedByTenant.get(tenantSlug)
+    if (cached) return cached
+    const ids = new Set<string>()
+    const tracked = new Set<string>()
+    const roadmaps = byTenant.get(tenantSlug)
+    if (roadmaps) {
+      for (const [roadmapId, controller] of roadmaps) {
+        const snapshot = controller.getSnapshot()
+        if (snapshot.phase === "idle") continue
+        tracked.add(roadmapId)
+        if (snapshot.hasUnsyncedWork) ids.add(roadmapId)
+      }
+    }
+    pendingChanges.forEachChanged((scope, roadmapId) => {
+      if (scope !== tenantSlug || tracked.has(roadmapId)) return
+      ids.add(roadmapId)
+    })
+    const result = ids.size === 0 ? EMPTY_UNSYNCED_IDS : ids
+    cachedUnsyncedByTenant.set(tenantSlug, result)
+    return result
+  }
+
   return {
     controllerFor(tenantSlug, roadmapId) {
       if (tenantSlug === null) return null
@@ -160,59 +174,21 @@ export function createScratchSyncRegistry({
     },
 
     unsyncedRoadmapCount() {
-      let count = 0
-      const tracked = new Set<string>()
-      for (const [tenantSlug, roadmaps] of byTenant) {
-        for (const [roadmapId, controller] of roadmaps) {
-          const snapshot = controller.getSnapshot()
-          if (snapshot.phase === "idle") continue
-          tracked.add(`${tenantSlug}\0${roadmapId}`)
-          if (snapshot.hasUnsyncedWork) count += 1
-        }
-      }
-      pendingChanges.forEachChanged((tenantSlug, roadmapId) => {
-        if (tenantSlug === null) return
-        if (tracked.has(`${tenantSlug}\0${roadmapId}`)) return
-        count += 1
+      const tenants = new Set<string>(byTenant.keys())
+      pendingChanges.forEachChanged((tenantSlug) => {
+        if (tenantSlug !== null) tenants.add(tenantSlug)
       })
+      let count = 0
+      for (const tenantSlug of tenants) {
+        count += unsyncedIdsIn(tenantSlug).size
+      }
       return count
     },
 
     unsyncedRoadmapIdsFor(tenantSlug) {
-      if (tenantSlug === null) return EMPTY_UNSYNCED_IDS
-      const cached = cachedUnsyncedByTenant.get(tenantSlug)
-      if (cached) return cached
-      const ids = new Set<string>()
-      const tracked = new Set<string>()
-      const roadmaps = byTenant.get(tenantSlug)
-      if (roadmaps) {
-        for (const [roadmapId, controller] of roadmaps) {
-          const snapshot = controller.getSnapshot()
-          if (snapshot.phase === "idle") continue
-          tracked.add(roadmapId)
-          if (snapshot.hasUnsyncedWork) ids.add(roadmapId)
-        }
-      }
-      pendingChanges.forEachChanged((scope, roadmapId) => {
-        if (scope !== tenantSlug || tracked.has(roadmapId)) return
-        ids.add(roadmapId)
-      })
-      const result = ids.size === 0 ? EMPTY_UNSYNCED_IDS : ids
-      cachedUnsyncedByTenant.set(tenantSlug, result)
-      return result
-    },
-
-    serverScratchStatus(tenantSlug, roadmapId) {
-      const controller = byTenant.get(tenantSlug)?.get(roadmapId)
-      if (!controller) return "unknown"
-      const snapshot = controller.getSnapshot()
-      if (snapshot.version !== null || snapshot.phase === "unreadable") {
-        return "known-present"
-      }
-      if (snapshot.phase === "synced" && !snapshot.hasUnsyncedWork) {
-        return "known-absent"
-      }
-      return "unknown"
+      return tenantSlug === null
+        ? EMPTY_UNSYNCED_IDS
+        : unsyncedIdsIn(tenantSlug)
     },
 
     handleAuthState(state) {

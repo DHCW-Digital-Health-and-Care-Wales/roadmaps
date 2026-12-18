@@ -173,20 +173,31 @@ export function useLeadWrite(tenantSlug: string, roadmap: Roadmap) {
           return { kind: "unassigned", name: lead.displayName }
         }
         const { id } = bound.roadmap
+        const listKey = roadmapKeysFor(bound.tenantSlug).list()
+        const before = client.getQueryState(listKey)?.dataUpdatedAt ?? 0
+        await readAgain(bound)
+        if (bound.scope.letGo()) return { kind: "left", discarded: false }
+        const after = client.getQueryState<readonly Roadmap[]>(listKey)
+        const freshRoadmap =
+          after?.data !== undefined && after.dataUpdatedAt > before
+            ? after.data.find((each) => each.id === id)
+            : undefined
+        // Prefer the server's fresh `canEdit` answer over session-cached `editsAny`, so
+        // mid-session promotions and demotions stay truthful (STY-198 S3); fall back to
+        // `bound.editsAny` only when the re-read fails or has no active observer.
+        const keepsEditing =
+          freshRoadmap !== undefined ? freshRoadmap.canEdit : bound.editsAny
         let discarded = false
-        if (!bound.editsAny) {
+        if (!keepsEditing) {
           discarded =
             countChanges(bound.store.getSnapshot().changes.get(id)) > 0
           // Detach before local discard so zero DELETE .../scratch is sent (the server
           // already deleted the person's scratch when access ended, STY-186 D15).
-          // Tenant Admins (`editsAny`) keep edit access and private edits on both server
-          // and tab (STY-198 S3).
           bound.scratchSync.detachRoadmap(bound.tenantSlug, id)
           bound.store.discard(id)
           bound.store.clearNotice(id)
-          withdrawEditing(bound)
+          if (freshRoadmap === undefined) withdrawEditing(bound)
         }
-        await readAgain(bound)
         return { kind: "left", discarded }
       }
       case "not-found":

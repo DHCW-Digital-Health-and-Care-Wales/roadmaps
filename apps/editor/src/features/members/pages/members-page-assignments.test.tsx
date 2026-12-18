@@ -313,7 +313,7 @@ describe("Manage member's roadmaps (STY-169 S2)", () => {
       name: "Unassign Carys Evans from Patient messaging?",
     })
     expect(question).toHaveTextContent(
-      "They'll lose edit access to this roadmap straight away, and any saved private edits they have on it will be permanently deleted.",
+      "They'll lose edit access to this roadmap straight away, and any edits they saved privately on it will be permanently deleted.",
     )
     expect(question).toHaveTextContent(
       "Patient messaging will have no assigned product leads — only admins will be able to edit it until a lead is assigned.",
@@ -576,7 +576,7 @@ describe("Manage member's live role changes (STY-169 D3, D10)", () => {
     ).toBeVisible()
     expect(
       panel.getByText(
-        /saved private edits they have on roadmaps they can no longer edit will be permanently deleted/,
+        /edits they saved privately on roadmaps they can no longer edit will be permanently deleted/,
       ),
     ).toBeVisible()
     await user.click(panel.getByRole("radio", { name: /^Admin/ }))
@@ -587,7 +587,7 @@ describe("Manage member's live role changes (STY-169 D3, D10)", () => {
     ).toBeVisible()
     expect(
       panel.getByText(
-        "Carys Evans will still be able to edit every roadmap, and their saved private edits won't be deleted.",
+        "Carys Evans will still be able to edit every roadmap, and their edits saved privately won't be deleted.",
       ),
     ).toBeVisible()
     expect(panel.queryByText(/will be permanently deleted/)).toBeNull()

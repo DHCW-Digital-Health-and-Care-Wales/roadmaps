@@ -181,7 +181,7 @@ it("shows every email and the role's consequences in Manage member, then changes
   expect(panel.getByText(/unassigned from their roadmaps/)).toBeVisible()
   expect(
     panel.getByText(
-      /saved private edits they have on roadmaps they can no longer edit will be permanently deleted/,
+      /edits they saved privately on roadmaps they can no longer edit will be permanently deleted/,
     ),
   ).toBeVisible()
 
@@ -262,7 +262,7 @@ it("removes another member after a red question with truthful wording (1B6)", as
     name: "Remove Carys Evans from Digital Health and Care Wales?",
   })
   expect(question).toHaveTextContent(
-    "any saved private edits they have in this organisation will be permanently deleted",
+    "any edits they saved privately in this organisation will be permanently deleted",
   )
   await expectOpeningFocus(() => within(question).getByText("Cancel"))
   await user.click(
@@ -297,7 +297,7 @@ it("asks in the second person before the person leaves, then confirms it calmly 
     name: "Leave Digital Health and Care Wales?",
   })
   expect(question).toHaveTextContent(
-    "Your access to Digital Health and Care Wales ends straight away, and any saved private edits or unsynced edits you have in this organisation will be permanently deleted.",
+    "Your access to Digital Health and Care Wales ends straight away, and any edits saved privately or unsynced edits you have in this organisation will be permanently deleted.",
   )
   await user.click(
     within(question).getByRole("button", { name: "Leave organisation" }),

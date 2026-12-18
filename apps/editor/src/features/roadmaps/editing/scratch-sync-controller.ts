@@ -77,9 +77,10 @@ export interface ScratchSyncSnapshot {
   /** User-visible unsynced edit count vs `lastSyncedChanges` (including undo, D11). */
   readonly unsyncedCount: number
   /**
-   * Whether the tab holds unsynced or in-flight work for this roadmap (including
-   * dormant diffs, pending tag rewrites, failed syncs, in-flight requests or `403`
-   * tab-only edits; STY-198 S1).
+   * Whether the tab holds unsynced or in-flight write work for this roadmap (including
+   * dormant diffs, pending tag rewrites, failed syncs, in-flight writes or `403`
+   * tab-only edits; excludes initial `GET` `loading` and already-synced phases;
+   * STY-198 S1).
    */
   readonly hasUnsyncedWork: boolean
   /**

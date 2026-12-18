@@ -30,6 +30,7 @@ import { useHeldState } from "@/features/roadmaps/editing/held-state-context"
 import { useUnsyncedRoadmapCountInTab } from "@/features/roadmaps/editing/use-scratch-sync"
 import { formatDateAndTime } from "@/i18n"
 import { AppError, isAppError } from "@/lib/errors"
+import { useShownWhileOpen } from "@/lib/use-shown-while-open"
 
 import { BackToRoadmaps } from "../components/back-to-roadmaps"
 import { GateCard } from "../components/gate-card"
@@ -256,6 +257,10 @@ function InvitationPreviewCard({
         onClose={() => {
           setAsking(false)
         }}
+        onSettled={() => {
+          setAsking(false)
+          accept(false)
+        }}
         onDiscard={() => {
           setAsking(false)
           accept(true)
@@ -320,23 +325,30 @@ interface DiscardQuestionProps {
   /** Roadmaps with unsynced local edits in the tab, every tenant's (STY-198 S2). */
   count: number
   onClose: () => void
+  /** All unsynced edits finished syncing while the dialog was open (STY-198 S2). */
+  onSettled: () => void
   onDiscard: () => void
 }
 
 /**
  * "Discard unsynced edits?" (STY-112 D12, STY-198 S2): accepting signs in again, so
- * unsynced local edits in this tab can't be kept, while already-synced private edits
- * stay safe on the server.
+ * unsynced local edits in this tab can't be kept, while edits saved privately stay safe
+ * on the server. If the last in-flight edit finishes syncing while open, proceeds cleanly
+ * as `DisconnectQuestion` does.
  */
 function DiscardQuestion({
   open,
   count,
   onClose,
+  onSettled,
   onDiscard,
 }: DiscardQuestionProps) {
   const { t } = useTranslation()
-  const [shownCount, setShownCount] = useState(count)
-  if (open && count > 0 && shownCount !== count) setShownCount(count)
+  const shownCount = useShownWhileOpen(open && count > 0, count)
+  const nothingToDiscard = open && count === 0
+  useEffect(() => {
+    if (nothingToDiscard) onSettled()
+  }, [nothingToDiscard, onSettled])
   return (
     <AlertDialog
       open={open}

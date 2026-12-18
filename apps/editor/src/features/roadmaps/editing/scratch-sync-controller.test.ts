@@ -2485,8 +2485,10 @@ describe("ScratchSyncController — S3: Late answers cannot restart a discarded 
       statusLabel: { base: "", value: "Beta" },
     })
   })
+})
 
-  it("reports hasUnsyncedWork false during initial GET loading and after 401 when edits are already synced (STY-198 S1)", async () => {
+describe("ScratchSyncController — unsynced-only work signal (STY-198 S1)", () => {
+  it("reports hasUnsyncedWork false during initial GET loading and after 401 when edits are already synced", async () => {
     const ctx = setup()
 
     // Initial GET .../scratch read on a clean roadmap is not unsynced work.
@@ -2529,7 +2531,7 @@ describe("ScratchSyncController — S3: Late answers cannot restart a discarded 
     })
   })
 
-  it("reports hasUnsyncedWork on stale-conflict only when local unsynced edits exist (STY-198 S1)", async () => {
+  it("reports hasUnsyncedWork false on stale-conflict when no unsynced local edits exist", async () => {
     const ctx = setup()
     await hydrateAbsent(ctx)
     await syncTitle(ctx, "Synced V1", VERSION_1, T1)
@@ -2555,17 +2557,18 @@ describe("ScratchSyncController — S3: Late answers cannot restart a discarded 
       unsyncedCount: 0,
       hasUnsyncedWork: false,
     })
+  })
 
-    // Now test 409 after an unsynced local edit: hasUnsyncedWork must be true.
-    const ctx2 = setup()
-    await hydrateAbsent(ctx2)
-    ctx2.store.update(roadmap.id, (c) =>
+  it("reports hasUnsyncedWork true on stale-conflict when unsynced local edits exist", async () => {
+    const ctx = setup()
+    await hydrateAbsent(ctx)
+    ctx.store.update(roadmap.id, (c) =>
       editRoadmap(c, roadmap, { title: "Unsynced Tab B" }),
     )
     await flushMicrotasks()
-    ctx2.double.writes[0]?.control.resolve({ status: "version-conflict" })
+    ctx.double.writes[0]?.control.resolve({ status: "version-conflict" })
     await flushMicrotasks()
-    ctx2.double.reads[1]?.control.resolve(
+    ctx.double.reads[1]?.control.resolve(
       loaded({
         version: VERSION_2,
         updatedAt: T2,
@@ -2576,7 +2579,7 @@ describe("ScratchSyncController — S3: Late answers cannot restart a discarded 
       }),
     )
     await flushMicrotasks()
-    expect(ctx2.controller.getSnapshot()).toMatchObject({
+    expect(ctx.controller.getSnapshot()).toMatchObject({
       phase: "stale-conflict",
       unsyncedCount: 1,
       hasUnsyncedWork: true,

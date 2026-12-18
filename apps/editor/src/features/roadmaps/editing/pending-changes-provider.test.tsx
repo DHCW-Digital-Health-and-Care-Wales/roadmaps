@@ -12,11 +12,11 @@ import { renderHookWithProviders } from "@/test/render-with-providers"
 import { editRoadmap } from "./pending-changes"
 import {
   createControlledScratchRepository,
+  SCRATCH_TEST_TIME_1,
+  SCRATCH_TEST_VERSION_1,
   written,
 } from "./testing/controlled-scratch-repository"
 
-const VERSION_1 = "0190f1c2-0000-7000-8000-0000000000b1"
-const T1 = Date.parse("2026-12-18T10:00:00.000Z")
 const roadmap = createTestRoadmap("producta", "Product A", {
   itemsLocation: "0190f1c2-0000-7000-8000-000000000010",
   canEdit: true,
@@ -84,7 +84,9 @@ describe("PendingChangesProvider: leaving the tab (S8, STY-112 D12, STY-198 S1)"
 
     // Once synced to server scratch -> closing tab proceeds cleanly with no warning.
     await act(async () => {
-      scratchDouble.writes[0]?.control.resolve(written(VERSION_1, T1))
+      scratchDouble.writes[0]?.control.resolve(
+        written(SCRATCH_TEST_VERSION_1, SCRATCH_TEST_TIME_1),
+      )
       await flushMicrotasks()
     })
     expect(leave()).toBe(false)

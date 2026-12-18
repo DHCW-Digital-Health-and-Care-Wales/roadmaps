@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useSyncExternalStore } from "react"
 import { useTranslation } from "react-i18next"
 
 import { MAIN_ID } from "@/components/layout/main-landmark"
@@ -18,19 +18,15 @@ import type { AuthMode } from "@/domain/auth/auth-client"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { useAuth } from "@/features/auth/use-auth"
 import { isPlainClick } from "@/lib/plain-click"
+import { useShownWhileOpen } from "@/lib/use-shown-while-open"
 
 import { ContentText } from "../components/content-text"
 import { useRoadmaps } from "../hooks/use-roadmaps"
-import { useDisconnectQuestion } from "./disconnect-question-context"
-import {
-  useChangedRoadmapCountInTab,
-  usePendingChanges,
-} from "./pending-changes-context"
-import {
-  useUnsyncedRoadmapCountInTab,
-  useUnsyncedRoadmapIds,
-} from "./use-scratch-sync"
 import { useWorkspaceLinks } from "../navigation/workspace-links"
+import { useRoadmapScope } from "../roadmap-scope"
+import { useDisconnectQuestion } from "./disconnect-question-context"
+import { useHeldState } from "./held-state-context"
+import { atRiskSource } from "./use-scratch-sync"
 
 /** The roadmaps with changes, and how many there are. */
 interface ChangedRoadmaps {
@@ -54,7 +50,8 @@ function sameChangedRoadmaps(
 /**
  * The roadmaps with changes while the question `open` (pending in Sheets mode; unsynced
  * local edits in API mode, STY-198 S1), following them as a read or sync settles one;
- * once it closes, what it showed, so its text does not change as it fades.
+ * once it closes (or drops to zero before auto-closing), what it last showed, so its
+ * text does not flash as it fades.
  */
 function useChangedRoadmaps(
   open: boolean,
@@ -63,19 +60,23 @@ function useChangedRoadmaps(
   shown: ChangedRoadmaps
   current: ChangedRoadmaps
 } {
-  const pendingCount = useChangedRoadmapCountInTab()
-  const unsyncedCount = useUnsyncedRoadmapCountInTab()
-  const { changes } = usePendingChanges()
-  const unsyncedIds = useUnsyncedRoadmapIds()
+  const held = useHeldState()
+  const tenantSlug = useRoadmapScope()
+  const atRisk = atRiskSource(mode, held)
+  const count = useSyncExternalStore(atRisk.subscribe, atRisk.count)
+  const ids = useSyncExternalStore(atRisk.subscribe, () =>
+    atRisk.idsFor(tenantSlug),
+  )
   const { data: listed } = useRoadmaps()
   const current: ChangedRoadmaps = {
-    count: mode === "api" ? unsyncedCount : pendingCount,
-    roadmaps: (listed ?? []).filter(({ id }) =>
-      mode === "api" ? unsyncedIds.has(id) : changes.has(id),
-    ),
+    count,
+    roadmaps: (listed ?? []).filter(({ id }) => ids.has(id)),
   }
-  const [shown, setShown] = useState(current)
-  if (open && !sameChangedRoadmaps(shown, current)) setShown(current)
+  const shown = useShownWhileOpen(
+    open && current.count > 0,
+    current,
+    sameChangedRoadmaps,
+  )
   return { shown, current }
 }
 

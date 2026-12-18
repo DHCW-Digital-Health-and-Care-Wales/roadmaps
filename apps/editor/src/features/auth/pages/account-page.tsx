@@ -23,6 +23,7 @@ import {
   useWorkspaceTenant,
 } from "@/features/roadmaps/navigation/workspace-links"
 import { formatDateAndTime } from "@/i18n"
+import { useShownWhileOpen } from "@/lib/use-shown-while-open"
 import { cn } from "@/lib/utils"
 
 import { MembershipRoadmaps } from "../components/membership-roadmaps"
@@ -265,8 +266,8 @@ function SignOutEverywhereQuestion({
   const { t } = useTranslation()
   const { signOutAll } = useApiAuth()
   // Every tenant's unsynced local edits, as signing out drops what hasn't synced yet
-  // while leaving already-synced private edits on the server (STY-129 S3, STY-198 S1).
-  const count = useUnsyncedRoadmapCountInTab()
+  // while leaving edits saved privately on the server (STY-129 S3, STY-198 S1).
+  const count = useShownWhileOpen(open, useUnsyncedRoadmapCountInTab())
   return (
     <AlertDialog
       open={open}

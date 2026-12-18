@@ -12,7 +12,8 @@ import { createPendingChangesRegistry } from "./pending-changes-registry"
 import { createScratchSyncRegistry } from "./scratch-sync-registry"
 import {
   createControlledScratchRepository,
-  written,
+  hydrateControllerAbsent,
+  syncRoadmapEdit,
 } from "./testing/controlled-scratch-repository"
 
 const roadmap = createTestRoadmap("producta", "Product A", { canEdit: true })
@@ -21,8 +22,6 @@ const items = [
     id: "0190f1c2-0000-7000-8000-0000000000a1",
   }),
 ]
-const VERSION_1 = "0190f1c2-0000-7000-8000-0000000000b1"
-const T1 = Date.parse("2026-12-18T10:00:00.000Z")
 
 /** A tab holding DHCW, with changes or not, and Cwm Aur, with a change and a hold of its own. */
 function setup({ changed = false }: { changed?: boolean } = {}) {
@@ -282,18 +281,14 @@ describe("createHeldState (STY-109 D10, D14, D17)", () => {
     })
 
     const controller = scratchSync.controllerFor("dhcw", "producta")
-    const hyd = controller?.hydrate(roadmap, items)
-    scratch.reads[0]?.control.resolve({ status: "absent" })
-    await hyd
-
-    pendingChanges
-      .storeFor("dhcw")
-      .update("producta", () =>
-        editRoadmap(NO_CHANGES, roadmap, { title: "Synced edit" }),
-      )
-    await flushMicrotasks()
-    scratch.writes[0]?.control.resolve(written(VERSION_1, T1))
-    await flushMicrotasks()
+    await syncRoadmapEdit(
+      controller,
+      scratch,
+      pendingChanges.storeFor("dhcw"),
+      roadmap,
+      () => editRoadmap(NO_CHANGES, roadmap, { title: "Synced edit" }),
+      { items },
+    )
 
     // Synced-only edits: person-mismatch clears local store without claiming unsynced edits were dropped.
     held.discard("person-mismatch")
@@ -305,9 +300,7 @@ describe("createHeldState (STY-109 D10, D14, D17)", () => {
     expect(scratch.discards).toHaveLength(0)
 
     // Re-hydrate and make an unsynced in-flight edit: person-mismatch reports changesDiscarded: true.
-    const hyd2 = controller?.hydrate(roadmap, items)
-    scratch.reads[1]?.control.resolve({ status: "absent" })
-    await hyd2
+    await hydrateControllerAbsent(controller, scratch, roadmap, items)
     pendingChanges
       .storeFor("dhcw")
       .update("producta", () =>

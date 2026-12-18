@@ -10,7 +10,6 @@ import {
   type ReactNode,
 } from "react"
 
-import type { AuthMode } from "@/domain/auth/auth-client"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import { DisconnectRequestContext } from "@/features/auth/disconnect-request"
@@ -22,11 +21,9 @@ import { useHeldState } from "./held-state-context"
 import { reconcileItems, reconcileRoadmap } from "./pending-changes"
 import { PendingChangesContext } from "./pending-changes-context"
 import type { PendingChangesRegistry } from "./pending-changes-registry"
-import type { ScratchSyncRegistry } from "./scratch-sync-registry"
+import { atRiskSource } from "./use-scratch-sync"
 
 export interface PendingChangesProviderProps {
-  /** The app's stores, one per scope, from `createAppHeldState`. */
-  registry: PendingChangesRegistry
   children: ReactNode
 }
 
@@ -43,19 +40,20 @@ export interface PendingChangesProviderProps {
  * the tab ask about is every store's.
  */
 export function PendingChangesProvider({
-  registry,
   children,
 }: PendingChangesProviderProps) {
   const queryClient = useQueryClient()
   const [asking, setAsking] = useState(false)
   const { mode, disconnect } = useAuth()
-  const { scratchSync } = useHeldState()
+  const held = useHeldState()
+  const registry = held.pendingChanges
+  const atRisk = atRiskSource(mode, held)
 
   useEffect(
     () => reconcileOnRead(queryClient, registry),
     [queryClient, registry],
   )
-  useLeaveWarning(mode, registry, scratchSync)
+  useLeaveWarning(atRisk)
 
   const leave = () => {
     setAsking(false)
@@ -65,11 +63,7 @@ export function PendingChangesProvider({
     disconnect()
   }
   const requestDisconnect = () => {
-    const count =
-      mode === "api"
-        ? scratchSync.unsyncedRoadmapCount()
-        : registry.changedRoadmapCount()
-    if (count === 0) {
+    if (atRisk.count() === 0) {
       leave()
       return
     }
@@ -154,29 +148,20 @@ function reconcileOnRead(
  * accepting an invitation does (STY-112 D12), never trigger a stale prompt.
  */
 function useLeaveWarning(
-  mode: AuthMode,
-  registry: PendingChangesRegistry,
-  scratchSync: ScratchSyncRegistry,
+  atRisk: Pick<ReturnType<typeof atRiskSource>, "subscribe" | "count">,
 ) {
   const pending = useSyncExternalStore(
-    mode === "api" ? scratchSync.subscribe : registry.subscribe,
-    () =>
-      mode === "api"
-        ? scratchSync.unsyncedRoadmapCount() > 0
-        : registry.changedRoadmapCount() > 0,
+    atRisk.subscribe,
+    () => atRisk.count() > 0,
   )
   useEffect(() => {
     if (!pending) return
     const ask = (event: BeforeUnloadEvent) => {
-      const stillPending =
-        mode === "api"
-          ? scratchSync.unsyncedRoadmapCount() > 0
-          : registry.changedRoadmapCount() > 0
-      if (stillPending) event.preventDefault()
+      if (atRisk.count() > 0) event.preventDefault()
     }
     window.addEventListener("beforeunload", ask)
     return () => {
       window.removeEventListener("beforeunload", ask)
     }
-  }, [pending, mode, registry, scratchSync])
+  }, [pending, atRisk])
 }

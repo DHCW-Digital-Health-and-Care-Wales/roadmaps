@@ -88,6 +88,6 @@ test("another person signing in in a new tab signs this tab out (S4, ADR-018 Opt
     page.getByRole("heading", { level: 1, name: "Sign in to Roadmap Editor" }),
   ).toBeVisible()
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(
-    "Someone else signed in to the editor in this browser, so this tab signed you out. Any private edits you'd already synced are safe on your account.",
+    "Someone else signed in to the editor in this browser, so this tab signed you out — edits saved privately stay safe.",
   )
 })

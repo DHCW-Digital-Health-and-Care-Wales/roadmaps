@@ -159,7 +159,7 @@ export const en = {
       /** Under `auth.signOutFailed`. */
       "sign-out-failed": "You're still signed in. Try again in a moment.",
       "person-mismatch":
-        "Someone else signed in to the editor in this browser, so this tab signed you out. Any private edits you'd already synced are safe on your account.",
+        "Someone else signed in to the editor in this browser, so this tab signed you out — edits saved privately stay safe.",
       /** Under `auth.api.signOutAllIncomplete`. */
       "sign-out-all-incomplete":
         "This session had already ended, so your other sessions are still signed in. Sign in, then choose Sign out everywhere again.",
@@ -236,7 +236,7 @@ export const en = {
       personMismatchDiscarded: {
         title: "Someone else signed in on this browser",
         description:
-          "Your unsynced edits in this tab were discarded and this tab was signed out. Any private edits you'd already synced are safe on your account. Sign in with your account to carry on.",
+          "Unsynced edits in this tab were discarded and this tab signed out, while edits saved privately stay safe. Sign in with your account to carry on.",
       },
       /**
        * Sign out everywhere from a session that had already ended: the API couldn't end
@@ -259,12 +259,12 @@ export const en = {
       signOutQuestion: {
         title: "Discard unsynced edits and sign out?",
         description_one:
-          "{{count, number}} roadmap has unsynced edits in this tab. Signing out discards them, and this can't be undone. Any private edits already synced stay safe on your account.",
+          "{{count, number}} roadmap has unsynced edits in this tab that signing out will discard, and this can't be undone. Edits saved privately stay safe on your account.",
         description_other:
-          "{{count, number}} roadmaps have unsynced edits in this tab. Signing out discards them, and this can't be undone. Any private edits already synced stay safe on your account.",
+          "{{count, number}} roadmaps have unsynced edits in this tab that signing out will discard, and this can't be undone. Edits saved privately stay safe on your account.",
         listLabel_one: "{{count, number}} roadmap with unsynced edits",
         listLabel_other: "{{count, number}} roadmaps with unsynced edits",
-        confirm: "Discard and sign out",
+        confirm: "Discard edits and sign out",
       },
     },
   },
@@ -360,12 +360,12 @@ export const en = {
     discardQuestion: {
       title: "Discard unsynced edits?",
       description:
-        "Accepting this invitation signs you in again in this browser. Any private edits already synced stay safe on your account.",
+        "Accepting signs you in again in this browser, while edits saved privately stay safe.",
       discards_one:
-        "{{count, number}} roadmap has unsynced edits in this tab. They'll be discarded, and this can't be undone.",
+        "Unsynced edits to {{count, number}} roadmap in this tab will be discarded, and this can't be undone.",
       discards_other:
-        "{{count, number}} roadmaps have unsynced edits in this tab. They'll be discarded, and this can't be undone.",
-      confirm: "Discard and accept",
+        "Unsynced edits to {{count, number}} roadmaps in this tab will be discarded, and this can't be undone.",
+      confirm: "Discard edits and accept",
     },
     /** Any token but a valid pending invitation's, or the API's callback refusing it (D6). */
     unavailable: {
@@ -457,11 +457,11 @@ export const en = {
     signOutEverywhereQuestion: {
       title: "Sign out everywhere?",
       description:
-        "This ends your Roadmap Editor sessions on every browser and device, including this tab. Any private edits already synced stay safe on your account.",
+        "This ends your Roadmap Editor sessions on every browser and device, including this tab.",
       discards_one:
-        "{{count, number}} roadmap has unsynced edits in this tab. They'll be discarded, and this can't be undone.",
+        "Unsynced edits to {{count, number}} roadmap in this tab will be discarded and can't be undone — edits saved privately stay safe.",
       discards_other:
-        "{{count, number}} roadmaps have unsynced edits in this tab. They'll be discarded, and this can't be undone.",
+        "Unsynced edits to {{count, number}} roadmaps in this tab will be discarded and can't be undone — edits saved privately stay safe.",
     },
   },
   /** API mode's tenant directory, `/$tenantSlug/members` (STY-178). */
@@ -632,15 +632,15 @@ export const en = {
           "{{name}} will be unassigned from their roadmaps straight away.",
         endsAssignmentsSelf:
           "You'll be unassigned from your roadmaps straight away.",
-        unpublishable:
-          "Any saved private edits they have on roadmaps they can no longer edit will be permanently deleted.",
-        unpublishableSelf:
-          "Any saved private edits you have on roadmaps you can no longer edit will be permanently deleted.",
-        unpublishableTab: "That includes your edits in this tab.",
+        deletesPrivateEdits:
+          "Any edits they saved privately on roadmaps they can no longer edit will be permanently deleted.",
+        deletesPrivateEditsSelf:
+          "Any edits you saved privately on roadmaps you can no longer edit will be permanently deleted.",
+        deletesPrivateEditsTab: "That includes your edits in this tab.",
         keepsEdits:
-          "{{name}} will still be able to edit every roadmap, and their saved private edits won't be deleted.",
+          "{{name}} will still be able to edit every roadmap, and their edits saved privately won't be deleted.",
         keepsEditsSelf:
-          "You'll still be able to edit every roadmap, and your saved private edits won't be deleted.",
+          "You'll still be able to edit every roadmap, and your edits saved privately won't be deleted.",
         revokesInvitations:
           "Pending invitations they sent will be revoked straight away.",
         revokesInvitationsSelf:
@@ -702,9 +702,9 @@ export const en = {
         title_one: "Unassign {{name}} from <title />?",
         title_other: "Unassign {{name}} from {{count, number}} roadmaps?",
         description_one:
-          "They'll lose edit access to this roadmap straight away, and any saved private edits they have on it will be permanently deleted.",
+          "They'll lose edit access to this roadmap straight away, and any edits they saved privately on it will be permanently deleted.",
         description_other:
-          "They'll lose edit access to these roadmaps straight away, and any saved private edits they have on them will be permanently deleted.",
+          "They'll lose edit access to these roadmaps straight away, and any edits they saved privately on them will be permanently deleted.",
         /** After the first three roadmaps listed. */
         others_one: "and {{count, number}} other",
         others_other: "and {{count, number}} others",
@@ -726,10 +726,10 @@ export const en = {
     remove: {
       title: "Remove {{name}} from <organisation />?",
       description:
-        "Their access to <organisation /> ends straight away, and any saved private edits they have in this organisation will be permanently deleted. Their past roadmap history isn't affected, and their access to any other organisations stays unchanged.",
+        "Their access to <organisation /> ends straight away, and any edits they saved privately in this organisation will be permanently deleted. Their past roadmap history isn't affected, and their access to any other organisations stays unchanged.",
       titleSelf: "Leave <organisation />?",
       descriptionSelf:
-        "Your access to <organisation /> ends straight away, and any saved private edits or unsynced edits you have in this organisation will be permanently deleted. Your past roadmap history isn't affected, and your access to any other organisations stays unchanged.",
+        "Your access to <organisation /> ends straight away, and any edits saved privately or unsynced edits you have in this organisation will be permanently deleted. Your past roadmap history isn't affected, and your access to any other organisations stays unchanged.",
       discards_one:
         "That includes your private edits to {{count, number}} roadmap in this tab, and this can't be undone.",
       discards_other:
@@ -1030,20 +1030,20 @@ export const en = {
       unassign: {
         title: "Unassign {{name}} from <title />?",
         description:
-          "They'll lose edit access to this roadmap straight away, and any saved private edits they have on it will be permanently deleted.",
+          "They'll lose edit access to this roadmap straight away, and any edits they saved privately on it will be permanently deleted.",
         again: "You can assign {{name}} again at any time.",
         confirm: "Unassign {{name}}",
         titleSelf: "Unassign yourself from <title />?",
         descriptionSelf:
-          "You'll lose edit access to this roadmap straight away, and any saved private edits you have on it will be permanently deleted.",
+          "You'll lose edit access to this roadmap straight away, and any edits you saved privately on it will be permanently deleted.",
         descriptionSelfAdmin:
-          "You'll still be able to edit this roadmap as an admin, and your private edits won't be deleted.",
+          "You'll still be able to edit this roadmap as an admin, and your edits saved privately won't be deleted.",
         discards_one:
-          "You have {{count, number}} private edit on this roadmap. Unassigning yourself permanently deletes it, and this can't be undone.",
+          "You'll lose edit access straight away, and your {{count, number}} private edit on this roadmap will be permanently deleted. This can't be undone.",
         discards_other:
-          "You have {{count, number}} private edits on this roadmap. Unassigning yourself permanently deletes them, and this can't be undone.",
+          "You'll lose edit access straight away, and your {{count, number}} private edits on this roadmap will be permanently deleted. This can't be undone.",
         confirmSelf: "Unassign myself",
-        confirmSelfDiscarding: "Discard and unassign myself",
+        confirmSelfDiscarding: "Delete and unassign myself",
         /** `names` is the leads who stay, `count` how many. */
         remains_one: "{{names}} will remain an assigned lead.",
         remains_other: "{{names}} will remain assigned leads.",

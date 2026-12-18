@@ -1,3 +1,4 @@
+import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import {
   NO_CHANGES,
@@ -17,7 +18,14 @@ import type {
   WriteScratchInput,
   WriteScratchOutcome,
 } from "@/domain/roadmap/roadmap-scratch-repository"
-import { type Deferred, deferred } from "@/test/deferred"
+import { type Deferred, deferred, flushMicrotasks } from "@/test/deferred"
+
+import type { PendingChangesStore } from "../pending-changes-store"
+import type { ScratchSyncController } from "../scratch-sync-controller"
+
+export const SCRATCH_TEST_VERSION_1 = "0190f1c2-0000-7000-8000-0000000000b1"
+export const SCRATCH_TEST_VERSION_2 = "0190f1c2-0000-7000-8000-0000000000b2"
+export const SCRATCH_TEST_TIME_1 = Date.parse("2026-12-18T10:00:00.000Z")
 
 export interface ControlledScratchDouble {
   readonly repository: RoadmapScratchRepository
@@ -152,4 +160,45 @@ export function loaded(
       ...overrides,
     },
   }
+}
+
+/** Hydrates `controller` with an absent server scratch through `double`. */
+export async function hydrateControllerAbsent(
+  controller: ScratchSyncController | null,
+  double: ControlledScratchDouble,
+  roadmap: Roadmap,
+  items: readonly RoadmapItem[] = [],
+): Promise<void> {
+  const readIndex = double.reads.length
+  const hydrating = controller?.hydrate(roadmap, items)
+  double.reads[readIndex]?.control.resolve({ status: "absent" })
+  await hydrating
+}
+
+/**
+ * Hydrates `controller` as absent, applies `edit` to `store`, and resolves the resulting
+ * scratch `PUT` through `double` so the roadmap holds synced private edits.
+ */
+export async function syncRoadmapEdit(
+  controller: ScratchSyncController | null,
+  double: ControlledScratchDouble,
+  store: PendingChangesStore,
+  roadmap: Roadmap,
+  edit: (changes: RoadmapChanges) => RoadmapChanges,
+  {
+    items = [],
+    version = SCRATCH_TEST_VERSION_1,
+    updatedAt = SCRATCH_TEST_TIME_1,
+  }: {
+    readonly items?: readonly RoadmapItem[]
+    readonly version?: string
+    readonly updatedAt?: number
+  } = {},
+): Promise<void> {
+  await hydrateControllerAbsent(controller, double, roadmap, items)
+  const writeIndex = double.writes.length
+  store.update(roadmap.id, edit)
+  await flushMicrotasks()
+  double.writes[writeIndex]?.control.resolve(written(version, updatedAt))
+  await flushMicrotasks()
 }

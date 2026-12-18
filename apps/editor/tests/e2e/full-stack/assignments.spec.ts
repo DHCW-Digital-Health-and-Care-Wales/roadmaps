@@ -97,7 +97,7 @@ test("the last lead unassigns themselves, losing their pending edit, and the pag
   await expect(page.getByRole("alertdialog")).toContainText(
     "No product leads will be assigned — only admins will be able to edit this roadmap until a lead is assigned.",
   )
-  await confirmUnassign(page, "Discard and unassign myself")
+  await confirmUnassign(page, "Delete and unassign myself")
 
   const notice = main(page)
     .getByRole("status")

@@ -340,8 +340,10 @@ describe("ScratchSyncRegistry and HeldState D15 integration (STY-226 S1, S3)", (
       expect(ctrl?.getSnapshot().phase).toBe(expectedPhase)
     },
   )
+})
 
-  it("counts unattached local store edits as unsynced and stops counting once an attached controller syncs (STY-198 S1)", async () => {
+describe("ScratchSyncRegistry — unsynced count and per-tenant IDs (STY-198 S1)", () => {
+  it("counts unattached local store edits as unsynced and stops counting once an attached controller syncs", async () => {
     const ctx = setupTwoTenants()
     const notified = vi.fn()
     ctx.scratchSync.subscribe(notified)
@@ -353,11 +355,16 @@ describe("ScratchSyncRegistry and HeldState D15 integration (STY-226 S1, S3)", (
         editRoadmap(NO_CHANGES, roadmap, { title: "Unattached local edit" }),
       )
     expect(ctx.scratchSync.unsyncedRoadmapCount()).toBe(1)
+    expect([...ctx.scratchSync.unsyncedRoadmapIdsFor("dhcw")]).toEqual([
+      "producta",
+    ])
+    expect(ctx.scratchSync.unsyncedRoadmapIdsFor(null).size).toBe(0)
     expect(notified).toHaveBeenCalled()
 
     // Once discarded, count returns to 0.
     ctx.pendingChanges.storeFor("dhcw").discard("producta")
     expect(ctx.scratchSync.unsyncedRoadmapCount()).toBe(0)
+    expect(ctx.scratchSync.unsyncedRoadmapIdsFor("dhcw").size).toBe(0)
 
     // With an attached controller: syncing -> 1, synced -> 0, sync-failed -> 1, forbidden -> 1 -> tab-only discard -> 0.
     const { dhcwCtrl } = await hydrateBothAbsent(ctx)
@@ -368,10 +375,14 @@ describe("ScratchSyncRegistry and HeldState D15 integration (STY-226 S1, S3)", (
       )
     await flushMicrotasks()
     expect(ctx.scratchSync.unsyncedRoadmapCount()).toBe(1)
+    expect([...ctx.scratchSync.unsyncedRoadmapIdsFor("dhcw")]).toEqual([
+      "producta",
+    ])
 
     ctx.dhcw.writes[0]?.control.resolve(written(VERSION_1, T1))
     await flushMicrotasks()
     expect(ctx.scratchSync.unsyncedRoadmapCount()).toBe(0)
+    expect(ctx.scratchSync.unsyncedRoadmapIdsFor("dhcw").size).toBe(0)
 
     ctx.pendingChanges
       .storeFor("dhcw")
@@ -388,37 +399,5 @@ describe("ScratchSyncRegistry and HeldState D15 integration (STY-226 S1, S3)", (
 
     await dhcwCtrl?.discard()
     expect(ctx.scratchSync.unsyncedRoadmapCount()).toBe(0)
-  })
-
-  it("reports serverScratchStatus accurately as unknown, known-present, or known-absent (STY-198 S2)", async () => {
-    const ctx = setupTwoTenants()
-    expect(ctx.scratchSync.serverScratchStatus("dhcw", "producta")).toBe(
-      "unknown",
-    )
-
-    const { dhcwCtrl } = await hydrateBothAbsent(ctx)
-    expect(ctx.scratchSync.serverScratchStatus("dhcw", "producta")).toBe(
-      "known-absent",
-    )
-
-    ctx.pendingChanges
-      .storeFor("dhcw")
-      .update("producta", () =>
-        editRoadmap(NO_CHANGES, roadmap, { title: "Synced edit" }),
-      )
-    await flushMicrotasks()
-    ctx.dhcw.writes[0]?.control.resolve(written(VERSION_1, T1))
-    await flushMicrotasks()
-    expect(ctx.scratchSync.serverScratchStatus("dhcw", "producta")).toBe(
-      "known-present",
-    )
-
-    const discarding = dhcwCtrl?.discard()
-    await flushMicrotasks()
-    ctx.dhcw.discards[0]?.control.resolve({ status: "discarded" })
-    await discarding
-    expect(ctx.scratchSync.serverScratchStatus("dhcw", "producta")).toBe(
-      "known-absent",
-    )
   })
 })

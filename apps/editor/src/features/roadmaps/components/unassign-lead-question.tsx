@@ -75,21 +75,18 @@ export function UnassignLeadQuestion({
           </AlertDialogTitle>
           <AlertDialogDescription render={<div />}>
             <p>
-              {t(
-                self
-                  ? editsAny
-                    ? "roadmaps.assignedLeads.unassign.descriptionSelfAdmin"
-                    : "roadmaps.assignedLeads.unassign.descriptionSelf"
-                  : "roadmaps.assignedLeads.unassign.description",
-              )}
+              {discards
+                ? t("roadmaps.assignedLeads.unassign.discards", {
+                    count: pendingCount,
+                  })
+                : t(
+                    self
+                      ? editsAny
+                        ? "roadmaps.assignedLeads.unassign.descriptionSelfAdmin"
+                        : "roadmaps.assignedLeads.unassign.descriptionSelf"
+                      : "roadmaps.assignedLeads.unassign.description",
+                  )}
             </p>
-            {discards && (
-              <p>
-                {t("roadmaps.assignedLeads.unassign.discards", {
-                  count: pendingCount,
-                })}
-              </p>
-            )}
             <p className="wrap-anywhere">
               {others.length === 0
                 ? t("roadmaps.assignedLeads.unassign.lastLead")

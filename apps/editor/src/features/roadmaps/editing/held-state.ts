@@ -181,19 +181,18 @@ export function createHeldState({
       // Measure unsynced local edits before detaching controllers so person-mismatch only
       // claims edits were lost when unsynced local work existed (STY-198 S2), then detach
       // every controller before local discard so zero DELETE is sent (STY-186 D15).
-      const changesDiscarded =
+      const notice: DiscardNotice | null =
         reason === "person-mismatch"
-          ? scratchSync.unsyncedRoadmapCount() > 0
-          : false
+          ? {
+              reason,
+              changesDiscarded: scratchSync.unsyncedRoadmapCount() > 0,
+            }
+          : null
       scratchSync.detachAll()
       pendingChanges.discardAll()
       pendingChanges.clearNotices()
       writeHold.discardAll()
-      update({
-        notice:
-          reason === "person-mismatch" ? { reason, changesDiscarded } : null,
-        tenants: new Set(),
-      })
+      update({ notice, tenants: new Set() })
     },
     dismissNotice() {
       update({ notice: null })
@@ -244,12 +243,9 @@ export function createAppHeldState(
     writeHold,
     scratchSync,
     hasCachedScratch: (tenantSlug) =>
-      cachedRoadmaps(queryClient, tenantSlug)?.some((roadmap) => {
-        const status = scratchSync.serverScratchStatus(tenantSlug, roadmap.id)
-        return status === "unknown"
-          ? roadmap.hasScratch
-          : status === "known-present"
-      }) ?? false,
+      cachedRoadmaps(queryClient, tenantSlug)?.some(
+        (roadmap) => roadmap.hasScratch,
+      ) ?? false,
     forgetTenantData: (tenantSlug) => {
       queryClient.removeQueries({ queryKey: tenantQueryKey(tenantSlug) })
     },

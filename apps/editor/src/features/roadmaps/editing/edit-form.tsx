@@ -411,10 +411,14 @@ export function EditForm<F extends string>({
             </FormField>
           )
         })}
-        <EditingHoldAlert />
         {note}
       </DialogBody>
       <DialogFooter>
+        {editingHeld && (
+          <div className="basis-full">
+            <EditingHoldAlert />
+          </div>
+        )}
         <Button type="submit" disabled={editingHeld} focusableWhenDisabled>
           {confirmLabel ?? t("roadmaps.edit.done")}
         </Button>

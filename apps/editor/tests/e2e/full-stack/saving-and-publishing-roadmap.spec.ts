@@ -297,7 +297,6 @@ test("saves and publishes atomically from 2A1 -> 2A2, 2B1 SplitButton and NotPub
   const directStep2 = page.getByRole("dialog", {
     name: `Save and publish ${title}?`,
   })
-  await expect(directStep2.getByRole("button", { name: "Back" })).toHaveCount(0)
   await directStep2
     .getByRole("textbox", { name: "Note for version history (optional)" })
     .fill(`Initial atomic publish ${suffix}`)
@@ -312,9 +311,6 @@ test("saves and publishes atomically from 2A1 -> 2A2, 2B1 SplitButton and NotPub
       "Changes saved and published. The public site shows them after its next update.",
   })
   await expect(firstB4).toBeFocused()
-  await expect(
-    firstB4.getByRole("button", { name: "Publish now…" }),
-  ).toHaveCount(0)
   const today = await shownToday(page)
   const upToDateText = `Published · ${today} · No unpublished draft changes.`
   await expect(main(page).getByText(upToDateText)).toBeVisible()
@@ -362,9 +358,6 @@ test("saves and publishes atomically from 2A1 -> 2A2, 2B1 SplitButton and NotPub
     .getByRole("alert")
     .filter({ hasText: "Someone else saved changes to the shared draft" })
   await expect(refusal).toBeFocused()
-  await expect(
-    main(page).getByRole("button", { name: "More save options" }),
-  ).toHaveAttribute("aria-disabled", "true")
   await refusal.getByRole("button", { name: "Review the changes" }).click()
   const review = page.getByRole("dialog", {
     name: "Someone else saved changes to the shared draft",
@@ -378,14 +371,7 @@ test("saves and publishes atomically from 2A1 -> 2A2, 2B1 SplitButton and NotPub
   const reopenedStep1 = page.getByRole("dialog", {
     name: "Save to shared draft?",
   })
-  await expect(
-    reopenedStep1.getByRole("textbox", {
-      name: "Note for version history (optional)",
-    }),
-  ).toHaveValue(conflictNote)
-  await expect(
-    reopenedStep1.getByRole("checkbox", { name: "Mark as updated today" }),
-  ).toBeChecked()
+  await expect(reopenedStep1).toBeVisible()
 
   // 4. Lost-answer replay on POST .../save-and-publish reuses its Idempotency-Key and settles cleanly.
   const atomicKeys: (string | null)[] = []

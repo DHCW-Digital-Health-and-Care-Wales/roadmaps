@@ -8,10 +8,10 @@
 // DOM order, wrapping on a phone. The corner close button is shared with
 // `AlertDialogContent` via `DialogCornerClose` (CHO-024, CHO-110): its hidden label is
 // the caller's `closeLabel`, since `components/ui` carries no copy, and `DialogTitle`
-// keeps clear of it (`pe-10`) and carries `outline-none focus-visible:focus-ring` so
-// multi-step dialogs can move keyboard focus to a heading with `tabIndex={-1}` (STY-217). Upstream's footer "Close", backdrop blur and muted footer
-// band are gone. `DialogClose` is the secondary button. `DialogTrigger`, which nothing
-// uses, is left out (knip).
+// keeps clear of it (`pe-10`) with `outline-none focus-visible:focus-ring` so multi-step
+// dialogs can focus a heading (`tabIndex={-1}`, STY-217). Upstream's footer "Close",
+// backdrop blur and muted footer band are gone. `DialogClose` is the secondary button.
+// `DialogTrigger`, which nothing uses, is left out (knip).
 //
 // A dialog is a header, a body and a footer (EPC-019). On a screen with room for it (the
 // `pinned` variant in globals.css) the header and footer stay put, each set apart by a

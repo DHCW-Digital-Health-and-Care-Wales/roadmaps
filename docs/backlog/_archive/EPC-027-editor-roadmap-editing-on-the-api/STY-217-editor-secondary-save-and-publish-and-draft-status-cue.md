@@ -172,15 +172,17 @@ text-status-info-fg`, with a right-hand `action` slot reserved for `STY-188` Pas
   label directly from `mode` in `useControllerSave` so unconfirmed `save-and-publish` on
   an unpublished roadmap holds `"published"`; and when `save-and-publish` recovers an
   earlier uncertain `save-draft` (`already-saved`), explicitly warned that nothing was
-  published yet (`notPublished: true`) and pinned `Publish now…` to the freshly read
-  shared draft so the lead can confirm publication safely.
+  published yet (`kind: "not-published"`, refining `STY-187` D9 so `Publish now…` is
+  pinned from the verified fresh read-back only after explicit `Save and publish` consent,
+  while `save-draft` recovery keeps `STY-187` D9's fail-closed withholding).
 - **Retired temporary `usePublishedState` API-mode `publishWithChanges` bridge** (agent,
   structural cleanup): now that `usePublish` owns both `"save-draft"` and atomic
   `"save-and-publish"` via `useControllerSave`, removed the superseded API-mode
-  `publishWithChanges` branch from `usePublishedState` and unused `beforeReadBack`,
-  `writeLabel`, `removeStoreOnNotFound` and `public` plumbing from `useControllerSave`,
-  keeping Google Sheets Publish/Unpublish and API-mode Unpublish (including active-save
-  `pending` coordination) intact.
+  `publishWithChanges` branch from `usePublishedState`, the dead `target` override from
+  `useSetRoadmapPublished`, and unused `beforeReadBack`, `writeLabel`,
+  `removeStoreOnNotFound` and `public` plumbing from `useControllerSave`, keeping Google
+  Sheets Publish/Unpublish and API-mode Unpublish (including active-save `pending`
+  coordination) intact.
 - **Non-text contrast pair for primary split-button seam** (agent, ADR-010): added
   `>= 3:1` assertions for `--header-border` on `primary` and `primary-hover` in both
   light and dark themes to `apps/editor/src/styles/contrast.test.ts` (zero new tokens).
@@ -217,9 +219,10 @@ text-status-info-fg`, with a right-hand `action` slot reserved for `STY-188` Pas
   `pending-changes-store.ts`, `publish-outcome-notice.tsx`): `usePublish` accepts
   `(today?, note?, mode = "save-draft")`; `PublishNotice` adds `savedAndPublished?: true`
   on `"published"` (`2B4`, 8 s dwell, zero `Publish now…`) and `"failed"`,
-  `notPublished?: true` on `"published"` (persistent warning alert with `Publish now…` when
+  `kind: "not-published"` (persistent warning alert with `Publish now…` when
   `save-and-publish` recovers an earlier `save-draft`), and `kind: "snapshot-unreadable"`.
-  `roadmapFootTone` maps `"snapshot-unreadable"` to `"destructive"`.
+  `roadmapFootTone` maps `"snapshot-unreadable"` to `"destructive"` and `"not-published"`
+  to `"warning"`.
 - **i18n keys** (`apps/editor/src/i18n/locales/{en,cy}.ts`): `roadmaps.draftSave.splitButton.*`,
   `roadmaps.draftSave.saveAndPublish.*` and `roadmaps.publishSnapshot.saveAndPublishInstead`
   (replacing `saveDraftFirst`; zero user-facing `"scratch"`).

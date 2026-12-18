@@ -76,15 +76,25 @@ function alreadySavedNotice(
   earlierMode: SaveScratchMode,
   freshRoadmap?: Roadmap,
 ): PublishNotice {
-  if (earlierMode === "save-and-publish") return savedAndPublishedNotice()
-  if (requestedMode !== "save-and-publish") return draftSavedNotice()
   const status = freshRoadmap?.draftStatus
-  if (
+  const matchesPublished =
     status !== undefined &&
     status.publication?.snapshotId === status.latestSnapshotId
-  ) {
-    return draftSavedNotice()
+  if (earlierMode === "save-and-publish") {
+    if (status === undefined || matchesPublished) {
+      return savedAndPublishedNotice()
+    }
+    return {
+      action: "draft",
+      kind: "not-published",
+      pinnedPublish: {
+        snapshotId: status.latestSnapshotId,
+        expectedPublishedSnapshotId: status.publication?.snapshotId ?? null,
+      },
+    }
   }
+  if (requestedMode !== "save-and-publish") return draftSavedNotice()
+  if (matchesPublished) return draftSavedNotice()
   const pinnedPublish: PinnedDraftPublish | undefined =
     status !== undefined
       ? {
@@ -94,8 +104,7 @@ function alreadySavedNotice(
       : undefined
   return {
     action: "draft",
-    kind: "published",
-    notPublished: true,
+    kind: "not-published",
     ...(pinnedPublish !== undefined ? { pinnedPublish } : {}),
   }
 }

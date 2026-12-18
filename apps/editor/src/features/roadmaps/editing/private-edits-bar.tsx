@@ -145,8 +145,6 @@ export function PrivateEditsBar({
             ref={saveButton}
             menuTriggerRef={moreButton}
             phone="compact"
-            side="top"
-            align="end"
             disabled={saveHeld}
             focusableWhenDisabled
             aria-busy={saving}

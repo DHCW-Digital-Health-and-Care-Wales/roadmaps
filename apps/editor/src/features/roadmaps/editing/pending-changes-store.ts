@@ -57,15 +57,22 @@ export interface PinnedDraftPublish {
 }
 
 /**
- * Whether `notice` is a post-save `2C2` confirmation from an API-mode Save to shared
- * draft (`kind: "published"`, `action: "draft"`, STY-187 D9).
+ * Whether `notice` is a draft-save outcome (`2C2` confirmation or `not-published`
+ * incomplete-publication warning) that carries a draft-scoped `Publish now…` lifecycle
+ * (cleared on a new user edit, controller reset, or once its pinned snapshot publishes;
+ * STY-187 D9, STY-217).
  */
 function isDraftSavedNotice(
   notice: PublishNotice | undefined,
-): notice is Extract<PublishNotice, { kind: "published" }> & {
-  action: "draft"
-} {
-  return notice?.kind === "published" && notice.action === "draft"
+): notice is
+  | (Extract<PublishNotice, { kind: "published" }> & { action: "draft" })
+  | Extract<PublishNotice, { kind: "not-published" }> {
+  return (
+    notice?.kind === "not-published" ||
+    (notice?.kind === "published" &&
+      notice.action === "draft" &&
+      !notice.savedAndPublished)
+  )
 }
 
 /** Returns the pinned publish target of a `2C2` draft confirmation, or `undefined`. */
@@ -86,11 +93,14 @@ export type PublishNotice = { action: PublishAction } & (
       readonly pinnedPublish?: PinnedDraftPublish | undefined
       /** True for API-mode atomic `POST …/save-and-publish` (`2B4`, STY-217). */
       readonly savedAndPublished?: true | undefined
-      /**
-       * True when `Save and publish` discovered an earlier draft save had already landed,
-       * so nothing was published yet (`Publish now…` offers guarded confirmation, STY-217).
-       */
-      readonly notPublished?: true | undefined
+    }
+  /**
+   * An earlier draft save had already landed when `Save and publish` ran, so nothing was
+   * published yet (`Publish now…` offers guarded confirmation when pinned, STY-217).
+   */
+  | {
+      kind: "not-published"
+      readonly pinnedPublish?: PinnedDraftPublish | undefined
     }
   /**
    * Nothing was written: a co-lead changed what was edited or reordered (`conflicts`,

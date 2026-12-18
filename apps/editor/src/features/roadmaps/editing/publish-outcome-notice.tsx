@@ -87,18 +87,9 @@ export function PublishOutcomeNotice({
   })
   const offersPublishNow =
     canPublishNow && pinnedPublish !== undefined && onPublishNow !== undefined
-  const incompletePublish =
-    notice.kind === "published" &&
-    action === "draft" &&
-    notice.notPublished === true &&
-    !alreadyMatchesPublished
-  // STY-187 D9 / STY-217: disable 8s auto-dismiss dwell while actionable `Publish now…`
-  // or an incomplete-publication warning is shown, still spreading `dwell` handlers so
-  // focus/pointer stay tracked if `canPublishNow` flips.
-  const dwell = useNoticeDwell(
-    published && !offersPublishNow && !incompletePublish,
-    onDismiss,
-  )
+  // STY-187 D9: disable 8s auto-dismiss dwell while actionable `Publish now…` is offered,
+  // still spreading `dwell` handlers so focus/pointer stay tracked if `canPublishNow` flips.
+  const dwell = useNoticeDwell(published && !offersPublishNow, onDismiss)
 
   const kept = textLine(
     "kept",
@@ -121,23 +112,6 @@ export function PublishOutcomeNotice({
                 textLine(
                   "published",
                   t("roadmaps.draftSave.saveAndPublish.notice.published"),
-                ),
-              ],
-            } as const
-          }
-          if (incompletePublish) {
-            return {
-              variant: "warning",
-              Icon: TriangleAlertIcon,
-              title: t(
-                "roadmaps.draftSave.saveAndPublish.notice.alreadySavedTitle",
-              ),
-              lines: [
-                textLine(
-                  "published",
-                  t(
-                    "roadmaps.draftSave.saveAndPublish.notice.alreadySavedBody",
-                  ),
                 ),
               ],
             } as const
@@ -177,6 +151,20 @@ export function PublishOutcomeNotice({
           ],
         } as const
       }
+      case "not-published":
+        return {
+          variant: "warning",
+          Icon: TriangleAlertIcon,
+          title: t(
+            "roadmaps.draftSave.saveAndPublish.notice.notPublishedTitle",
+          ),
+          lines: [
+            textLine(
+              "not-published",
+              t("roadmaps.draftSave.saveAndPublish.notice.notPublishedBody"),
+            ),
+          ],
+        } as const
       case "not-listed":
         return {
           variant: "warning",
@@ -232,7 +220,7 @@ export function PublishOutcomeNotice({
     <DismissibleNotice
       ref={ref}
       tabIndex={-1}
-      role={published && !incompletePublish ? "status" : "alert"}
+      role={published ? "status" : "alert"}
       variant={content.variant}
       Icon={content.Icon}
       title={content.title}

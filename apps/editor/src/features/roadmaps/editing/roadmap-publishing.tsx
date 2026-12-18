@@ -418,14 +418,13 @@ export function RoadmapPublishing({
     publishSnapshotKind: publishSnapshot.notice?.kind,
   })
 
-  const outcomeVariantTag =
-    outcome?.kind === "published" && outcome.notPublished
-      ? "not-pub"
-      : outcome && "savedAndPublished" in outcome && outcome.savedAndPublished
-        ? "pub"
-        : ""
+  const outcomeAtomicTag =
+    (outcome?.kind === "published" || outcome?.kind === "failed") &&
+    outcome.savedAndPublished
+      ? "atomic"
+      : ""
   const outcomeNoticeKey = outcome
-    ? `${outcome.kind}-${String(publishing)}-${pinnedPublish?.snapshotId ?? ""}-${outcomeVariantTag}`
+    ? `${outcome.kind}-${String(publishing)}-${pinnedPublish?.snapshotId ?? ""}-${outcomeAtomicTag}`
     : ""
 
   return (

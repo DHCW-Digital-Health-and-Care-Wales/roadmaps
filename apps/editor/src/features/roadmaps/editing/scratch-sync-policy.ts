@@ -273,7 +273,11 @@ export function roadmapFootTone({
   ) {
     return "destructive"
   }
-  if (outcomeKind === "refused" || outcomeKind === "not-listed") {
+  if (
+    outcomeKind === "refused" ||
+    outcomeKind === "not-listed" ||
+    outcomeKind === "not-published"
+  ) {
     return "warning"
   }
   return "info"

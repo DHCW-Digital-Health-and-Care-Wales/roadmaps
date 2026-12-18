@@ -1742,9 +1742,9 @@ export const cy = {
         notice: {
           published:
             "Newidiadau wedi'u cadw a'u cyhoeddi. Bydd y wefan gyhoeddus yn eu dangos ar ôl ei diweddariad nesaf.",
-          alreadySavedTitle:
+          notPublishedTitle:
             "Wedi'i gadw i'r drafft a rennir eisoes — heb ei gyhoeddi",
-          alreadySavedBody:
+          notPublishedBody:
             "Roedd cadwad cynharach eisoes wedi ychwanegu eich golygiadau at y drafft a rennir, felly chafodd dim byd ei gyhoeddi.",
           failed: "Doedd dim modd cadw a chyhoeddi eich newidiadau",
           snapshotUnreadable:

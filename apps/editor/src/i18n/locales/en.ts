@@ -1874,8 +1874,8 @@ export const en = {
         notice: {
           published:
             "Changes saved and published. The public site shows them after its next update.",
-          alreadySavedTitle: "Already saved to shared draft — not published",
-          alreadySavedBody:
+          notPublishedTitle: "Already saved to shared draft — not published",
+          notPublishedBody:
             "An earlier save had already added your edits to the shared draft, so nothing was published.",
           failed: "Couldn't save and publish your changes",
           snapshotUnreadable:

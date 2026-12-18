@@ -1,11 +1,11 @@
 # ADR-015: The roadmap database is PostgreSQL 18, scoped by tenant and keeping every version
 
 - Status: Accepted (owner, 2026-11-20, three reviews and grilling rounds 1–7)
-- Date: 2026-11-20 (last amended 2026-12-18, STY-220)
+- Date: 2026-11-20 (last amended 2026-12-18, STY-221)
 
 ## Binding rules
 
-_Synced through: STY-220 amendments; sections below are authoritative on conflict._
+_Synced through: STY-221 amendments; sections below are authoritative on conflict._
 
 - **Engine**: PostgreSQL 18 (`europe-west2`, UK backups/PITR), `uuidv7()` keys;
   personal data once in `people` (pseudonymisable); tests use real PostgreSQL as
@@ -34,12 +34,17 @@ _Synced through: STY-220 amendments; sections below are authoritative on conflic
   writes `FOR SHARE`-lock active `memberships` (and assignments unless `edit-any`) in
   order `tenant_scopes('access')`, `roadmap`, `memberships`, `roadmap_assignments`,
   lists, `roadmap_scratches` (bounded by timeouts, rate ceiling, `disable-person`).
-- **Scratch**: Owner-only JSONB scratch per person/roadmap (no change set); `'save'`
-  reads it (`'create'` precedes it). `PUT /scratch` requires `expectedVersion` (`null`
-  create-only, UUID update-only; mismatch `409`) and rotates `uuidv7()` `version`;
-  `DELETE /scratch` (optional `?expectedVersion`) discards the caller's scratch under
-  `FOR SHARE` edit-right holds; saves check `scratchVersion` and three-way merge carried
-  bases. `roadmaps_scratch_definer` deletes uneditable scratches
+- **Scratch**: Owner-only JSONB scratch per person/roadmap (no change set, schema v1);
+  `'save'` reads it (`'create'` precedes it). `GET /scratch` runs in one `REPEATABLE READ
+READ ONLY` snapshot (no row lock), returning `null` or typed payload (including optional
+  private `newTags` and dormant edits beneath removals) plus referenced active/retired
+  tenant `tags` (explicit `tenant_id` filter + RLS, excluding `newTags` IDs). `PUT
+/scratch` requires `expectedVersion` (`null` create-only, UUID update-only; mismatch
+  `409`) and rotates `uuidv7()` `version`; `DELETE /scratch` (optional `?expectedVersion`)
+  discards the caller's scratch under `FOR SHARE` edit-right holds; saves check
+  `scratchVersion` and three-way merge carried bases. One shared reader refuses unreadable
+  stored scratches with `409 scratch.unreadable` (`roadmap_scratch.unreadable` log, parsed
+  UUIDs only). `roadmaps_scratch_definer` deletes uneditable scratches
   (revocation/demotion/unassignment; later retirement/expiry) in open `'access'` change
   sets under tenant `SELECT`/`DELETE` RLS (no `payload`).
 - **History**: Draft/list/access writes open one attributed, idempotent change set
@@ -905,6 +910,39 @@ STY-150 amendments_ and _STY-166 amendments_ above, they hold; the rest stands.
   converges `200` when absent, and refuses a mismatch with `409 scratch.version_conflict`
   without deleting; omitting it deletes unconditionally and converges `200` (escape hatch
   for unreadable scratches).
+
+### STY-221 amendments
+
+From the owner's `STY-183` grilling and `STY-221` split (2026-12-13 and 2026-12-16,
+`STY-221` D1–D2, `STY-183` D2–D3, D6, D8). Where these bullets refine _Editing_, _STY-143
+to STY-150 amendments_ and _STY-166 amendments_ above, they hold; the rest stands.
+
+- **Shared stored-scratch reader and `409 scratch.unreadable`** (_Editing_, _STY-143 to
+  STY-150 amendments_; `STY-183` D3): `GET …/scratch`, `POST …/save` and
+  `POST …/save-and-publish` validate stored rows through one shared reader
+  (`read_stored_scratch` in `apps/api/src/roadmaps_api/services/roadmap_scratches.py`). An
+  unreadable row (unsupported `schema_version` or invalid `payload`) logs
+  `roadmap_scratch.unreadable` with parsed row UUIDs (`tenant_id`, `person_id`,
+  `roadmap_id`) and a closed `reason`, never payload text, and answers
+  `409 scratch.unreadable` (`params: {}`) rather than `409 scratch.version_conflict`,
+  distinguishing corruption from stale-tab races so the editor can offer explicit
+  unconditional `DELETE …/scratch` recovery.
+- **Read-only `GET …/scratch`, referenced tenant tags and private `newTags`** (_Editing_,
+  _STY-166 amendments_; `STY-183` D2, D6, D8): `GET …/scratch` runs in one
+  `REPEATABLE READ READ ONLY` snapshot (`begin_one_snapshot`) with `refuse_unless_editable`
+  (taking no row lock; unknown or retired roadmaps answer `404` before uneditable ones
+  answer `403`), returning `200 { "scratch": null }` when absent and typed
+  `{ version, baseRevision, updatedAt, payload, tags }` when present (`schema_version`
+  stays internal). `tags` resolves all active and retired tenant `tags` rows named by
+  `tagIds.base`, `tagIds.value`, `newItems[].tagIds` or `removals[].baseline.tagIds`
+  (excluding `payload.newTags` IDs) in the same snapshot, with an explicit `tenant_id`
+  filter beside tenant RLS (`TenantListsRepository.tags`). `SCRATCH_SCHEMA_VERSION` stays
+  `1`, adding optional `newTags` (bounded, deduplicated by ID and coarse `str.lower()`
+  English name, validated against tenant tag rules within the 2 MiB `jsonb::text` bound)
+  without writing `tags` or opening a `'lists'` change set; `POST …/save` and
+  `POST …/save-and-publish` suppress dormant `items` edits beneath `removals` and refuse
+  unresolved pending tag IDs only on non-removed `items` and `newItems` with
+  `409 roadmap.choice_not_listed` (UUIDs only).
 
 ## Consequences
 

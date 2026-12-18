@@ -38,7 +38,11 @@ from roadmaps_api.routes.lists import (
     family_response,
     tag_response,
 )
-from roadmaps_api.scratch_payload import PutRoadmapScratchRequest
+from roadmaps_api.scratch_payload import (
+    PutRoadmapScratchRequest,
+    RoadmapScratchPayloadResponse,
+    scratch_payload_response,
+)
 from roadmaps_api.services.lists import RoadmapTag
 from roadmaps_api.services.roadmap_save import (
     ConflictValue,
@@ -136,6 +140,22 @@ class RoadmapScratchResponse(ApiResponseModel):
 
     version: UUID
     updated_at: datetime
+
+
+class StoredRoadmapScratchResponse(ApiResponseModel):
+    """The caller's stored scratch and the tenant tags its payload references (STY-183 D2, D8)."""
+
+    version: UUID
+    base_revision: int
+    updated_at: datetime
+    payload: RoadmapScratchPayloadResponse
+    tags: list[RoadmapTagResponse]
+
+
+class GetRoadmapScratchResponse(ApiResponseModel):
+    """`GET …/scratch`'s envelope: `null` when the caller holds no scratch (STY-183 D2)."""
+
+    scratch: StoredRoadmapScratchResponse | None
 
 
 class DeleteRoadmapScratchQuery(ApiRequestModel):
@@ -320,6 +340,33 @@ def unpublish_roadmap(
     """
     return _roadmap(
         roadmaps.unpublish_roadmap(tenant, idempotency_key=idempotency_key, roadmap_id=roadmap_id)
+    )
+
+
+@router.get("/roadmaps/{roadmapId}/scratch", dependencies=[tenant_member()])
+def get_roadmap_scratch(
+    tenant: CurrentTenant,
+    scratches: RoadmapScratchesSvc,
+    roadmap_id: Annotated[UUID, Path(alias="roadmapId")],
+) -> GetRoadmapScratchResponse:
+    """Returns the caller's own scratch of the roadmap, or `null` when absent (STY-221 S1).
+
+    Runs in one read-only snapshot (`REPEATABLE READ READ ONLY`, taking no row locks) and
+    resolves active and retired tenant tags referenced by the payload, excluding `newTags`
+    IDs (STY-183 D2, D8). An unreadable stored row answers `409 scratch.unreadable` (D3).
+    A retired or unknown roadmap answers `404`, and one the caller may not edit `403`.
+    """
+    read = scratches.get_scratch(tenant, roadmap_id)
+    if read is None:
+        return GetRoadmapScratchResponse(scratch=None)
+    return GetRoadmapScratchResponse(
+        scratch=StoredRoadmapScratchResponse(
+            version=read.version,
+            base_revision=read.base_revision,
+            updated_at=read.updated_at,
+            payload=scratch_payload_response(read.payload),
+            tags=[tag_response(tag) for tag in read.tags],
+        )
     )
 
 
@@ -513,7 +560,8 @@ def save_roadmap(
 
     Answers the roadmap saved, the same on an exact retry, whose save deleted the scratch,
     and as it is when the draft held every edit already. A scratch missing or not at
-    `scratchVersion` answers `409 scratch.version_conflict`; edits in conflict with the
+    `scratchVersion` answers `409 scratch.version_conflict`; an unreadable stored scratch
+    answers `409 scratch.unreadable` (STY-183 D3); edits in conflict with the
     draft `409 roadmap.conflict`, with its values; an entry newly chosen but not listed
     `409 roadmap.choice_not_listed`; and a new item's id held elsewhere, in any tenant,
     `409 request.idempotency_conflict`. A retired or unknown roadmap answers `404`, and one

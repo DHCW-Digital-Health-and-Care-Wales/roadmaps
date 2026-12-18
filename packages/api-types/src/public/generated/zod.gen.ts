@@ -21,6 +21,7 @@ export const zErrorCode = z.enum([
     'roadmap.choice_not_listed',
     'roadmap.conflict',
     'scratch.version_conflict',
+    'scratch.unreadable',
     'family.name_taken',
     'family.conflict',
     'tag.retired',

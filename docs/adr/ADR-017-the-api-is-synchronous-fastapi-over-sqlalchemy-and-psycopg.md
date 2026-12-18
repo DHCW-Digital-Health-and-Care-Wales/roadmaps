@@ -1,11 +1,11 @@
 # ADR-017: The API is synchronous FastAPI on Python 3.15, over SQLAlchemy and psycopg 3
 
 - Status: Accepted (owner, 2026-11-21, EPC-022 monorepo grilling)
-- Date: 2026-11-21 (last amended 2026-12-10, STY-166)
+- Date: 2026-11-21 (last amended 2026-12-18, STY-221)
 
 ## Binding rules
 
-_Synced through: STY-166 amendments; sections below are authoritative on conflict._
+_Synced through: STY-221 amendments; sections below are authoritative on conflict._
 
 - **Runtime and layering**: Python 3.15 FastAPI, sync `def` routes, SQLAlchemy
   2.1/psycopg 3 (`lazy="raise"`). Layers `route→service→authz→repository` (`authz`
@@ -25,7 +25,9 @@ _Synced through: STY-166 amendments; sections below are authoritative on conflic
   `ErrorCode` map, status fallbacks. `23505` classifies via `diag.constraint_name`
   (same/cross-tenant ID collisions: `409 request.idempotency_conflict`);
   `family.conflict`/`roadmap.conflict` return server values only;
-  `roadmap.choice_not_listed`: `{fields, items}`.
+  `roadmap.choice_not_listed`: `{fields, items}`; unreadable stored scratches answer
+  `409 scratch.unreadable` (`params: {}`) across `GET /scratch`, `POST /save` and
+  `POST /save-and-publish`, logging `roadmap_scratch.unreadable` with parsed `roadmap_id`.
 - **Database waits**: engine deadlines bound route waits except frozen DB processes
   (unbounded on routes; only `/ready`'s thread bounds them, `503 service.not_ready`);
   failed waits: `503 service.unavailable`. Jobs drop statement/lock limits; migrations
@@ -592,6 +594,23 @@ above, it holds; the rest stands.
   amendments_; five mutually exclusive caller roles, four definer owner roles, one owner,
   and five local logins unchanged). Re-running `bootstrap.sql` before the `STY-166`
   migration runs is a hosted deploy precondition (`EPC-023`).
+
+### STY-221 amendments
+
+From the owner's `STY-183` grilling and `STY-221` split (2026-12-13 and 2026-12-16,
+`STY-221` D1, `STY-183` D3). Where this bullet refines _Errors_ and _STY-143 to STY-150
+amendments_ above, it holds; the rest stands.
+
+- **`409 scratch.unreadable` across scratch read and save routes** (_Errors_, _STY-143 to
+  STY-150 amendments_; `STY-183` D3): `GET …/scratch`, `POST …/save` and
+  `POST …/save-and-publish` share one stored-scratch reader (`read_stored_scratch` in
+  `apps/api/src/roadmaps_api/services/roadmap_scratches.py`) and refuse an unreadable
+  stored row (wrong `schema_version` or invalid `payload`) with `409 scratch.unreadable`
+  (`params: {}`, exhaustively mapped in `apps/editor/src/infrastructure/roadmaps-api/api-error.ts`)
+  rather than `409 scratch.version_conflict`. Unreadable rows log
+  `roadmap_scratch.unreadable` with `tenant_id`, `person_id`, `roadmap_id` (added to
+  `logs.py`'s `ALLOWED_EXTRA_FIELDS` for parsed row UUIDs alone, never raw path text) and
+  `reason`, never payload text.
 
 ## Consequences
 

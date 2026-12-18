@@ -168,12 +168,16 @@ What agents delivering or reviewing this epic's stories need, beside
   them and their white space collapsed as its `detailText` does. Bilingual roadmap and
   item field changes carry English text alone (`STY-147` D4), `null` for none; `tagIds`
   and `organisationIds` are id lists to compare as sets, with no duplicate.
-- **A save trusts nothing in a scratch but its owner** (`STY-143`): the database holds
-  only "a JSON object of at most 2 MiB", so `STY-147` parses the stored payload through
-  the bounded model for its `schema_version` (`RoadmapScratchPayload.model_validate`,
-  `SCRATCH_SCHEMA_VERSION`), and deletes the scratch by the `version` it read, asserting
-  one row, since a `PUT /scratch` landing mid-save rotates it and a mismatched delete
-  affects no row silently.
+- **Every scratch reader trusts nothing in a scratch but its owner** (`STY-143`, `STY-221`):
+  the database holds only "a JSON object of at most 2 MiB", so `GET …/scratch`,
+  `POST …/save` and `POST …/save-and-publish` share `read_stored_scratch`
+  (`services/roadmap_scratches.py`), which parses the stored payload through
+  `RoadmapScratchPayload.model_validate` at `SCRATCH_SCHEMA_VERSION` (`1`, optional
+  `newTags` using shared `TagNameRequest` in `wire.py`), logs `roadmap_scratch.unreadable`
+  (`tenant_id`, `person_id`, `roadmap_id` — parsed row UUIDs only — and `reason`), and
+  raises `409 scratch.unreadable`. A save still deletes the scratch by the `version` it
+  read, asserting one row, since a `PUT /scratch` landing mid-save rotates it and a
+  mismatched delete affects no row silently.
 - **A save's refusals are typed, and the route answers them** (`STY-147`, `STY-154`):
   `services/roadmap_save.py` raises `ScratchVersionConflictError`,
   `RoadmapSaveConflictError` and `ChoicesNotListedError` (`services/roadmaps.py`, which
@@ -184,13 +188,16 @@ What agents delivering or reviewing this epic's stories need, beside
   `ApiResponseModel`s and dumped: `roadmap.conflict` carries the draft's values, never a
   submitted `base` or `value`, and `roadmap.choice_not_listed` only ids the scratch chose.
 - **The role matrix saves a seeded scratch once per caller** (`STY-154`, `STY-148`,
-  `STY-220`): `test_authorisation.py` seeds Tenant A's Admin's and Product Lead's empty
-  scratches of `ROADMAP_A_ID` for `POST /save` and of `ROADMAP_A_PUBLISHING_ID` for
-  `POST /save-and-publish`, and each route's first admitted call deletes them: a further
-  route that saves a scratch needs scratches of yet another roadmap, or its matrix answers
-  `409 scratch.version_conflict`, not `200`. `PUT …/scratch` (with `expectedVersion: null`)
-  and `DELETE …/scratch` target `ROADMAP_A_SCRATCH_ID` (which has no seeded scratch), so
-  neither interferes with `POST /save` regardless of route sort order.
+  `STY-220`, `STY-221`): `test_authorisation.py` seeds Tenant A's Admin's and Product
+  Lead's empty scratches of `ROADMAP_A_ID` for `POST /save` and of
+  `ROADMAP_A_PUBLISHING_ID` for `POST /save-and-publish`, and each route's first admitted
+  call deletes them: a further route that saves a scratch needs scratches of yet another
+  roadmap, or its matrix answers `409 scratch.version_conflict`, not `200`. `GET …/scratch`
+  targets `ROADMAP_A_ID` (sorting before `POST /save` and reading the real seeded scratch
+  in a read-only snapshot without disturbing it), while `PUT …/scratch` (with
+  `expectedVersion: null`) and `DELETE …/scratch` target `ROADMAP_A_SCRATCH_ID` (which has
+  no seeded scratch), so neither interferes with `POST /save` regardless of route sort
+  order.
 - **A write that locks a roadmap before opening takes its queue first** (`STY-148`):
   `RoadmapsRepository.lock` takes the advisory queue `open_roadmap_change_set` takes, then
   the row, as the open does, so the two never wait in a cycle; a change set opened in a

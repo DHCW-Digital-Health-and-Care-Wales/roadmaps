@@ -11,7 +11,6 @@ the same batch and transaction (STY-148, ADR-015 Option 26): always, or only if 
 published under the lock (`PublishMode`).
 """
 
-import logging
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from enum import Enum, auto
@@ -19,7 +18,6 @@ from typing import Annotated, Final, Literal
 from uuid import UUID, uuid7
 
 from fastapi import Depends
-from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from roadmaps_api.authz import Permission, TenantContext
@@ -51,10 +49,10 @@ from roadmaps_api.roadmap_merge import (
     ScratchChanges,
     merge_scratch,
 )
-from roadmaps_api.scratch_payload import SCRATCH_SCHEMA_VERSION, RoadmapScratchPayload
 from roadmaps_api.services.edit_rights import lock_editable
 from roadmaps_api.services.idempotency import request_hash
 from roadmaps_api.services.lists import RoadmapTag
+from roadmaps_api.services.roadmap_scratches import read_stored_scratch
 from roadmaps_api.services.roadmaps import (
     ChoiceField,
     ChoicesNotListedError,
@@ -73,8 +71,6 @@ from roadmaps_api.services.unique_violations import (
     answering_conflicts,
 )
 
-logger = logging.getLogger(__name__)
-
 # A new item's id another roadmap's item took after the check under the lock answers as
 # the check does, whichever of the item's keys PostgreSQL meets first, so neither tells
 # another tenant's id from this one's (TM-40).
@@ -88,10 +84,7 @@ type ConflictValue = FieldValue | tuple[UUID, ...] | tuple[RoadmapTag, ...]
 
 
 class ScratchVersionConflictError(Exception):
-    """The caller has no scratch of the roadmap at the version they saved, or none at all.
-
-    Also a scratch the save cannot read, which only a new write of it mends.
-    """
+    """The caller has no scratch of the roadmap at the version they saved, or none at all."""
 
     def __init__(self) -> None:
         super().__init__("The scratch is not at the version saved.")
@@ -185,39 +178,15 @@ def _content(entry: RoadmapItemEntry) -> ItemContent:
     )
 
 
-def _read_scratch(
-    tenant: TenantContext, scratch: RoadmapScratch | None, scratch_version: UUID
-) -> ScratchChanges:
-    """The scratch's edits, if it is at `scratch_version`; parsed again, trusting none of it.
+def _read_scratch(scratch: RoadmapScratch | None, scratch_version: UUID) -> ScratchChanges:
+    """The scratch's edits, if it is at `scratch_version`, via the shared stored reader.
 
-    The database holds a payload only to "a JSON object of at most 2 MiB" (STY-143), so it
-    passes the bounded model for its schema version again (`delivery-notes.md`), the
-    details' length before their pattern and `lastUpdated` against UTC+14's today
-    (CHO-005). One the save cannot read is refused as a scratch to write again, and logged
-    without its content.
+    Missing or mismatched versions answer `ScratchVersionConflictError` first; an
+    unreadable row at the requested version answers `409 scratch.unreadable` (STY-183 D3).
     """
     if scratch is None or scratch.version != scratch_version:
         raise ScratchVersionConflictError
-    if scratch.schema_version != SCRATCH_SCHEMA_VERSION:
-        _log_unreadable(tenant, "schema_version")
-        raise ScratchVersionConflictError
-    try:
-        payload = RoadmapScratchPayload.model_validate(scratch.payload)
-    except ValidationError:
-        _log_unreadable(tenant, "payload")
-        raise ScratchVersionConflictError from None
-    return payload.changes()
-
-
-def _log_unreadable(tenant: TenantContext, reason: str) -> None:
-    logger.warning(
-        "roadmap_save.scratch_unreadable",
-        extra={
-            "tenant_id": str(tenant.tenant_id),
-            "person_id": str(tenant.person_id),
-            "reason": reason,
-        },
-    )
+    return read_stored_scratch(scratch).changes()
 
 
 def _conflicts(refused: MergeRefused, read: _ReadDraft) -> SaveConflicts:
@@ -541,7 +510,7 @@ class RoadmapSaveService:
         )
 
         scratches = RoadmapScratchesRepository(session, tenant.tenant_id, tenant.person_id)
-        changes = _read_scratch(tenant, scratches.get(roadmap_id), call.scratch_version)
+        changes = _read_scratch(scratches.get(roadmap_id), call.scratch_version)
         new_item_ids = [new_item.id for new_item in changes.new_items]
         if new_item_ids and RoadmapItemsRepository(session, tenant.tenant_id).ids_taken_elsewhere(
             roadmap_id, new_item_ids

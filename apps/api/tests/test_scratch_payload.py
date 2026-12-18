@@ -1,4 +1,4 @@
-"""STY-153 S1: what a scratch's wire model admits, refuses and stores.
+"""STY-153 S1, STY-220 S2, STY-221 S1/S4: what a scratch's wire model admits, refuses and mirrors.
 
 The model alone, with no app or database: each refusal's `loc` and `type`, the
 normalised dump a scratch stores, and the payload's byte bound. That the route answers a
@@ -37,8 +37,11 @@ from roadmaps_api.scratch_payload import (
     SCRATCH_MAX_ORDERS,
     PutRoadmapScratchRequest,
     RoadmapScratchPayload,
+    RoadmapScratchPayloadResponse,
     jsonb_text_bytes,
+    scratch_payload_response,
 )
+from roadmaps_api.wire import ApiResponseModel, TagNameRequest
 
 ITEM: Final = "01950000-0000-7000-8000-000000000011"
 OTHER_ITEM: Final = "01950000-0000-7000-8000-000000000012"
@@ -46,6 +49,8 @@ GONE_ITEM: Final = "01950000-0000-7000-8000-000000000013"
 NEW_ITEM: Final = "01950000-0000-7000-8000-000000000021"
 TAG: Final = "01950000-0000-7000-8000-000000000031"
 OTHER_TAG: Final = "01950000-0000-7000-8000-000000000032"
+PENDING_TAG: Final = "01950000-0000-7000-8000-000000000033"
+OTHER_PENDING_TAG: Final = "01950000-0000-7000-8000-000000000034"
 FAMILY: Final = "01950000-0000-7000-8000-000000000041"
 # A UUID of version 4, not 7.
 V4: Final = "6f1c1d6e-35a4-4e8b-9f5d-2a7d1c8b9e10"
@@ -102,6 +107,13 @@ def _full() -> dict[str, Any]:
                 },
             }
         ],
+        "newTags": [
+            {
+                "id": PENDING_TAG,
+                "name": {"en": " Patient \t Flow\u00a0", "cy": "\u3000Llif\u2003\u2003Cleifion "},
+            },
+            {"id": OTHER_PENDING_TAG, "name": {"en": "Virtual Ward"}},
+        ],
     }
 
 
@@ -141,8 +153,12 @@ def test_a_scratch_is_stored_normalised_with_every_key_written_out() -> None:
     stored = parsed.stored_payload()
 
     assert parsed.expected_version == uuid.UUID(ITEM)
-    assert set(stored) == {"roadmap", "items", "newItems", "orders", "removals"}
+    assert set(stored) == {"roadmap", "items", "newItems", "orders", "removals", "newTags"}
     assert "expectedVersion" not in stored
+    assert stored["newTags"] == [
+        {"id": PENDING_TAG, "name": {"en": "Patient Flow", "cy": "Llif Cleifion"}},
+        {"id": OTHER_PENDING_TAG, "name": {"en": "Virtual Ward", "cy": None}},
+    ]
     # A value trimmed as the editor trims it; a base and a baseline kept as sent.
     assert stored["roadmap"]["title"] == {"base": " Roadmap ", "value": "Renamed"}
     assert stored["roadmap"]["lastUpdated"]["overwrite"] is True
@@ -208,7 +224,14 @@ def test_an_empty_scratch_needs_only_its_base_revision_and_expected_version() ->
     stored = parsed.stored_payload()
 
     assert parsed.expected_version is None
-    assert stored["items"] == stored["newItems"] == stored["orders"] == stored["removals"] == []
+    assert (
+        stored["items"]
+        == stored["newItems"]
+        == stored["orders"]
+        == stored["removals"]
+        == stored["newTags"]
+        == []
+    )
     assert set(stored["roadmap"].values()) == {None}
     assert "expectedVersion" not in stored
 
@@ -238,6 +261,39 @@ REFUSALS: Final[list[tuple[str, tuple[str | int, ...], Any, tuple[str | int, ...
     ("tag ids", (*FIELDS, "tagIds", "value"), [TAG] * 101, (), "too_long"),
     ("order items", ("orders", 0, "items"), [ITEM] * 501, (), "too_long"),
     ("baseline organisations", (*BASELINE, "organisationIds"), [TAG] * 101, (), "too_long"),
+    (
+        "new tags over cap",
+        ("newTags",),
+        [{"id": str(uuid.uuid7()), "name": {"en": f"Tag {i}"}} for i in range(101)],
+        (),
+        "too_long",
+    ),
+    ("new tag blank en", ("newTags", 0, "name", "en"), " \t\u3000 ", (), "too_short"),
+    ("new tag en too long", ("newTags", 0, "name", "en"), "t" * 101, (), "too_long"),
+    ("new tag blank cy", ("newTags", 0, "name", "cy"), " ", (), "too_short"),
+    ("new tag cy too long", ("newTags", 0, "name", "cy"), "c" * 101, (), "too_long"),
+    ("new tag comma", ("newTags", 0, "name", "en"), "Clinical, Safety", (), "tag_name_separator"),
+    ("new tag lf", ("newTags", 0, "name", "en"), "Clinical\nSafety", (), "tag_name_separator"),
+    ("new tag cr", ("newTags", 0, "name", "cy"), "Llif\rCleifion", (), "tag_name_separator"),
+    ("new tag nul", ("newTags", 0, "name", "en"), "Patient\x00Flow", (), "text_not_storable"),
+    ("new tag version 4 id", ("newTags", 0, "id"), V4, (), "uuid_version"),
+    ("new tag bad id", ("newTags", 0, "id"), "not-a-uuid", (), "uuid_parsing"),
+    ("new tag unknown key", ("newTags", 0, "extra"), 1, (), "extra_forbidden"),
+    ("new tag name unknown key", ("newTags", 0, "name", "extra"), 1, (), "extra_forbidden"),
+    (
+        "duplicate new tag id",
+        ("newTags", APPEND),
+        {"id": PENDING_TAG, "name": {"en": "Distinct name"}},
+        ("newTags",),
+        "duplicate_id",
+    ),
+    (
+        "duplicate new tag name case insensitive",
+        ("newTags", APPEND),
+        {"id": str(uuid.uuid7()), "name": {"en": "  patient   flow  "}},
+        ("newTags",),
+        "duplicate_name",
+    ),
     # Details out of canonical form (STY-135 D3).
     (
         "details first line nested",
@@ -405,6 +461,10 @@ def test_every_list_admits_its_cap() -> None:
             for placement in ROADMAP_ITEM_PLACEMENTS
         ],
         "removals": [removal(item) for item in ids(SCRATCH_MAX_ITEMS)],
+        "newTags": [
+            {"id": tag_id, "name": {"en": f"Pending tag {index}"}}
+            for index, tag_id in enumerate(ids(SCRATCH_MAX_LINKS))
+        ],
     }
     # One entry's links at their caps, as every entry's would pass the payload's bound.
     body["removals"][0] = removal(
@@ -415,11 +475,12 @@ def test_every_list_admits_its_cap() -> None:
 
     stored = _parse(body).stored_payload()
 
-    assert [len(stored[key]) for key in ("items", "newItems", "orders", "removals")] == [
+    assert [len(stored[key]) for key in ("items", "newItems", "orders", "removals", "newTags")] == [
         SCRATCH_MAX_ITEMS,
         SCRATCH_MAX_ITEMS,
         SCRATCH_MAX_ORDERS,
         SCRATCH_MAX_ITEMS,
+        SCRATCH_MAX_LINKS,
     ]
     assert len(stored["orders"][0]["base"]) == SCRATCH_MAX_ITEMS
     assert len(stored["removals"][0]["baseline"]["organisationIds"]) == SCRATCH_MAX_LINKS
@@ -446,6 +507,7 @@ def _every_entry_invalid(entries: int, links: int) -> dict[str, Any]:
             }
         ]
         * entries,
+        "newTags": [{"id": "x", "name": {"en": "bad,tag"}}] * links,
     }
 
 
@@ -553,3 +615,120 @@ def test_a_stored_scratch_reads_back_as_the_merge_takes_it() -> None:
     )
     # A field left out is no edit, and an optional baseline text absent is none.
     assert RoadmapScratchPayload.model_validate({}).changes() == ScratchChanges()
+
+
+def test_tag_name_request_is_shared_from_wire_not_routes() -> None:
+    """STY-183 D6: `TagNameRequest` lives in `wire.py`, so `scratch_payload` imports no routes."""
+    parsed = TagNameRequest.model_validate({"en": " Clinical   Safety ", "cy": None})
+    assert (parsed.en, parsed.cy) == ("Clinical Safety", None)
+    assert "roadmaps_api.routes.tags" not in scratch_payload.__dict__
+
+
+def test_old_stored_payload_without_new_tags_parses_and_round_trips_as_v1() -> None:
+    """STY-221 D1 / STY-183 D6: v1 rows written before `newTags` default `newTags: []`."""
+    legacy = _parse(_full()).stored_payload()
+    legacy.pop("newTags")
+
+    parsed = RoadmapScratchPayload.model_validate(legacy)
+    response = scratch_payload_response(parsed)
+    wire = response.model_dump(mode="json")
+
+    assert parsed.new_tags == []
+    assert wire == legacy | {"newTags": []}
+    re_parsed = _parse({"baseRevision": 3, "expectedVersion": None, **wire})
+    assert re_parsed.stored_payload() == wire
+
+
+def test_response_mirror_round_trips_full_empty_and_dormant_removal_edits() -> None:
+    """STY-183 D2, D6: `ApiResponseModel` mirror round-trips with `PutRoadmapScratchRequest`."""
+    dormant = _full()
+    dormant["items"].append(
+        {
+            "itemId": GONE_ITEM,
+            "fields": {
+                "title": {"base": "Gone ", "value": "Edited before removal"},
+                "tagIds": {"base": [TAG], "value": [TAG, PENDING_TAG]},
+            },
+        }
+    )
+
+    for body in (_full(), {"baseRevision": 1, "expectedVersion": None}, dormant):
+        parsed = _parse(body)
+        stored = parsed.stored_payload()
+        response = scratch_payload_response(parsed)
+
+        assert isinstance(response, RoadmapScratchPayloadResponse)
+        assert isinstance(response, ApiResponseModel)
+        wire = response.model_dump(mode="json")
+        assert wire == stored
+        re_parsed = _parse(
+            {
+                "baseRevision": parsed.base_revision,
+                "expectedVersion": str(parsed.expected_version)
+                if parsed.expected_version is not None
+                else None,
+                **wire,
+            }
+        )
+        assert re_parsed.stored_payload() == stored
+
+
+def test_referenced_tag_ids_collects_every_tag_slot_and_excludes_new_tags() -> None:
+    """STY-183 D8: base, value, newItems and removals baseline IDs minus `newTags` IDs."""
+    base_tag = uuid.uuid7()
+    value_tag = uuid.uuid7()
+    dormant_tag = uuid.uuid7()
+    new_item_tag = uuid.uuid7()
+    baseline_tag = uuid.uuid7()
+    pending_id = uuid.uuid7()
+    # Even if a `newTags` ID also appears in `base`, `value`, `newItems` or `baseline`, exclude it.
+    body: dict[str, Any] = {
+        "baseRevision": 1,
+        "expectedVersion": None,
+        "items": [
+            {
+                "itemId": ITEM,
+                "fields": {
+                    "tagIds": {
+                        "base": [str(base_tag), str(pending_id)],
+                        "value": [str(value_tag), str(pending_id)],
+                    }
+                },
+            },
+            {
+                "itemId": GONE_ITEM,
+                "fields": {
+                    "tagIds": {
+                        "base": [str(baseline_tag)],
+                        "value": [str(dormant_tag), str(pending_id)],
+                    }
+                },
+            },
+            {"itemId": OTHER_ITEM, "fields": {"title": {"base": "A", "value": "B"}}},
+        ],
+        "newItems": [
+            {
+                "id": NEW_ITEM,
+                "title": "New",
+                "placement": "now",
+                "tagIds": [str(new_item_tag), str(pending_id)],
+            }
+        ],
+        "removals": [
+            {
+                "itemId": GONE_ITEM,
+                "baseline": {
+                    "placement": "now",
+                    "title": {"en": "Gone"},
+                    "tagIds": [str(baseline_tag), str(pending_id)],
+                },
+            }
+        ],
+        "newTags": [{"id": str(pending_id), "name": {"en": "Pending only"}}],
+    }
+
+    referenced = _parse(body).referenced_tag_ids()
+
+    assert referenced == frozenset({base_tag, value_tag, dormant_tag, new_item_tag, baseline_tag})
+    assert pending_id not in referenced
+    assert RoadmapScratchPayload().referenced_tag_ids() == frozenset()

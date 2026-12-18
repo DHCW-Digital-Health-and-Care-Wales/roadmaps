@@ -108,7 +108,7 @@ kept passing
   addition to tenant RLS, and S6's cross-tenant sweep must prove a foreign tenant's tag
   UUID in a scratch never resolves its name.
 - **D9** (owner, 2026-12-16, sizing approval): split D1 for review. [STY-220](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-220-guard-private-scratch-writes-and-discard.md)
-  takes S2–S3 and D4–D5; [STY-221](STY-221-read-and-round-trip-private-scratch.md)
+  takes S2–S3 and D4–D5; [STY-221](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-221-read-and-round-trip-private-scratch.md)
   takes S1, S4 and D2–D3/D6/D8. Both share S6 for their routes.
   Keep S5 and complete S6 here, checking presence across all six responses.
 - **D10** (owner, 2026-12-16, sizing approval): D7 includes mapping caller-only

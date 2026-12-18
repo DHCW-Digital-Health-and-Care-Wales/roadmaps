@@ -140,3 +140,8 @@ What agents delivering or reviewing this epic's stories need, beside
   `useSetRoadmapPublished` uses `withPublished` (`domain/roadmap/roadmap.ts`) so
   unpublishing clears `draftStatus.publication` and `hasUnpublishedChanges` immediately.
   See archived `STY-228` _Contract for dependents_.
+- **API-mode foot bar and atomic `Save and publish` (`STY-217`)**: API mode renders
+  `PrivateEditsBar` (`SplitButton` over upstream `ButtonGroup`), not `PendingBar` (Sheets
+  only); `SegmentedSwitch` stays on `Button join` (`CHO-112`). `usePublish` owns both
+  `"save-draft"` and `"save-and-publish"`, with `canPublish` enforced fail-closed at the
+  UI, hook and controller layers. See archived `STY-217` _Contract for dependents_.

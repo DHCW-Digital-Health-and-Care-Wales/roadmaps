@@ -84,14 +84,45 @@ describe("blockedSaveOutcome (STY-226)", () => {
     ["sync-failed", "enqueue", true, null],
   ])("maps phase %s at %s (canEdit=%s)", (phase, at, canEdit, expected) => {
     expect(
-      blockedSaveOutcome({ phase, error: "network", canEdit }, at),
+      blockedSaveOutcome(
+        { phase, error: "network", canEdit, canPublish: true },
+        "save-draft",
+        at,
+      ),
     ).toEqual(expected)
+  })
+
+  it("blocks save-and-publish when canPublish is false while allowing save-draft (ADR-019, STY-217)", () => {
+    for (const phase of ["synced", "syncing", "sync-failed"] as const) {
+      expect(
+        blockedSaveOutcome(
+          { phase, error: "network", canEdit: true, canPublish: false },
+          "save-and-publish",
+          "enqueue",
+        ),
+      ).toEqual({ kind: "resolve", outcome: { status: "blocked" } })
+      expect(
+        blockedSaveOutcome(
+          { phase, error: "network", canEdit: true, canPublish: false },
+          "save-draft",
+          "enqueue",
+        ),
+      ).toBeNull()
+    }
+    expect(
+      blockedSaveOutcome(
+        { phase: "synced", error: null, canEdit: true, canPublish: false },
+        "save-and-publish",
+        "run",
+      ),
+    ).toEqual({ kind: "resolve", outcome: { status: "blocked" } })
   })
 
   it("rejects with typed AppError on forbidden, unauthenticated and run-time sync-failed", () => {
     expect(
       blockedSaveOutcome(
-        { phase: "forbidden", error: null, canEdit: true },
+        { phase: "forbidden", error: null, canEdit: true, canPublish: true },
+        "save-draft",
         "enqueue",
       ),
     ).toMatchObject({
@@ -100,7 +131,13 @@ describe("blockedSaveOutcome (STY-226)", () => {
     })
     expect(
       blockedSaveOutcome(
-        { phase: "unauthenticated", error: null, canEdit: true },
+        {
+          phase: "unauthenticated",
+          error: null,
+          canEdit: true,
+          canPublish: true,
+        },
+        "save-draft",
         "run",
       ),
     ).toMatchObject({
@@ -109,7 +146,13 @@ describe("blockedSaveOutcome (STY-226)", () => {
     })
     expect(
       blockedSaveOutcome(
-        { phase: "sync-failed", error: "rate-limited", canEdit: true },
+        {
+          phase: "sync-failed",
+          error: "rate-limited",
+          canEdit: true,
+          canPublish: true,
+        },
+        "save-draft",
         "run",
       ),
     ).toMatchObject({ kind: "reject", error: { kind: "rate-limited" } })
@@ -405,6 +448,15 @@ describe("UI phase predicates (STY-186)", () => {
       "destructive",
     ],
     [
+      "API-mode save-and-publish snapshot unreadable uses destructive tone",
+      {
+        phase: "synced",
+        draftMode: true,
+        outcomeKind: "snapshot-unreadable",
+      },
+      "destructive",
+    ],
+    [
       "API-mode snapshot publish failure uses destructive tone",
       { phase: "synced", draftMode: true, publishSnapshotKind: "failed" },
       "destructive",
@@ -426,6 +478,11 @@ describe("UI phase predicates (STY-186)", () => {
     [
       "API-mode not-listed refusal uses warning tone",
       { phase: "synced", draftMode: true, outcomeKind: "not-listed" },
+      "warning",
+    ],
+    [
+      "API-mode incomplete-publication recovery notice uses warning tone",
+      { phase: "synced", draftMode: true, outcomeKind: "saved-not-published" },
       "warning",
     ],
     [

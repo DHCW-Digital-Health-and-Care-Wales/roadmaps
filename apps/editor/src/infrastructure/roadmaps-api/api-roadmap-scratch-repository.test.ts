@@ -992,6 +992,53 @@ describe("ApiRoadmapScratchRepository.saveAndPublish & saveDraft (STY-226 S1–S
       ).rejects.toMatchObject({ kind: "forbidden" })
     },
   )
+
+  it.each([
+    ["save-draft", "save"],
+    ["save-and-publish", "save-and-publish"],
+  ] as const)(
+    "returns unconfirmed when a lost %s answer replays into 403 authz.forbidden (STY-217)",
+    async (mode, route) => {
+      let calls = 0
+      server.use(
+        http.post(`${ROADMAP_PATH}/${route}`, () => {
+          calls += 1
+          if (calls === 1) return HttpResponse.error()
+          return errorEnvelope(403, "authz.forbidden")
+        }),
+      )
+
+      const { scratch } = makeRepositories()
+      await expect(
+        mode === "save-draft"
+          ? scratch.saveDraft(ROADMAP, {
+              scratchVersion: VERSION_1,
+              changes: SAMPLE_CHANGES,
+            })
+          : scratch.saveAndPublish(ROADMAP, {
+              scratchVersion: VERSION_1,
+              changes: SAMPLE_CHANGES,
+            }),
+      ).resolves.toEqual({ status: "unconfirmed" })
+      expect(calls).toBe(2)
+    },
+  )
+
+  it("maps 409 roadmap.snapshot_unreadable on save-and-publish to snapshot-unreadable (STY-217)", async () => {
+    server.use(
+      http.post(`${ROADMAP_PATH}/save-and-publish`, () =>
+        errorEnvelope(409, "roadmap.snapshot_unreadable"),
+      ),
+    )
+
+    const { scratch } = makeRepositories()
+    await expect(
+      scratch.saveAndPublish(ROADMAP, {
+        scratchVersion: VERSION_1,
+        changes: SAMPLE_CHANGES,
+      }),
+    ).resolves.toEqual({ status: "snapshot-unreadable" })
+  })
 })
 
 describe("ApiRoadmapScratchRepository.saveDraft (STY-227 S1–S2, STY-187 D6–D9, D11)", () => {

@@ -1,10 +1,10 @@
 # STY-217: Save and publish atomically from the dialog or split button
 
-- **Status**: Proposed — Atomic shortcut and responsive controls follow the header cue.
+- **Status**: Done
 - **Type**: Feature
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E
-- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: STY-187 (hard), STY-228 (hard), [Pass 1 design](../../analysis/scratch-and-draft-save-ux-analysis.md#settled-design) (settled)
+- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../../EPC-027-editor-roadmap-editing-on-the-api/README.md)
+- **Depends on**: STY-187 (hard), STY-228 (hard), [Pass 1 design](../../../analysis/scratch-and-draft-save-ux-analysis.md#settled-design) (settled)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-012, ADR-015 §Editing, §History,
   §Publication; ADR-019 §What members and assigned leads may do
 - **Suggested model**: Opus — atomic confirmation, keyboard transitions and responsive split controls
@@ -78,7 +78,7 @@ apps/editor` → `components/ui/button-group.tsx` + `separator.tsx`, adapted to 
   unused `ButtonGroupText` for `knip`; keep `SegmentedSwitch` on `Button join` because its
   holder `span` blocks direct-child selectors, documenting both in `button-group.tsx`'s
   header and tracking the overlap in
-  [CHO-112](../chores/CHO-112-reconcile-button-group-and-button-join-in-editor.md)). Build
+  [CHO-112](../../chores/CHO-112-reconcile-button-group-and-button-join-in-editor.md)). Build
   one reusable, copy-free `SplitButton` composite in
   `apps/editor/src/components/layout/split-button.tsx` (`menu?: ReactNode` of
   `DropdownMenuItem`s, `side="top"` configurable, caller-supplied `menuLabel`/`groupLabel`,
@@ -111,7 +111,7 @@ text-status-info-fg`, with a right-hand `action` slot reserved for `STY-188` Pas
   **Snapshots** and **View published version** in `STY-188`, then **Publish latest**
   in `STY-218`. At that point first publication also opens the saved page, replacing
   D2's direct notice dialog. Keep the atomic shortcuts on the draft.
-- **D7** (owner, 2026-12-16, sizing approval): [STY-228](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-228-show-draft-and-publication-status-in-the-header.md)
+- **D7** (owner, 2026-12-16, sizing approval): [STY-228](STY-228-show-draft-and-publication-status-in-the-header.md)
   takes S2 and D5's header and contrast work. Share S3 by surface and
   complete it here with S1 and D2–D4, including the atomic port/controller
   method, all entry points, both languages and full-stack proof.
@@ -149,3 +149,109 @@ text-status-info-fg`, with a right-hand `action` slot reserved for `STY-188` Pas
 - Roadmap list (`RoadmapCard`) and sidebar (`RoadmapNavigation`) draft and scratch cues
   (`STY-189` and `STY-219` respectively).
 - Reconciling `ButtonGroup` with `SegmentedSwitch`'s `Button join` axis (`CHO-112`).
+
+## Delivery
+
+### Departures
+
+- **S2 / D5 already landed in `STY-228`** (owner, D7): delivered S1 and completed S3
+  (D2–D4, D7–D8), reusing `STY-228`'s `3A` header slot and `useControllerSave`'s
+  authoritative list cache patch so atomic `Save and publish` updates the header to `3A1`
+  immediately.
+- **Controller `canPublish` enforcement, `409 roadmap.snapshot_unreadable`, `403` handling and incomplete-publication recovery**
+  (agent, security & correctness hardening): gated `mode: "save-and-publish"` on
+  `roadmap.canPublish` in `blockedSaveOutcome`, `ScratchSyncController`, and `usePublish`
+  so non-publishers fail closed with zero HTTP calls; added `{ status: "snapshot-unreadable" }`
+  to `SaveScratchOutcome` and mapped `409 roadmap.snapshot_unreadable` in
+  `ApiRoadmapScratchRepository.#postSave` (preserving private edits without entering `1A6`);
+  returned `{ status: "unconfirmed" }` from `#postSave` on a replayed `403` after a lost
+  answer (so `WriteHold` Refresh checks whether the first send landed) while keeping
+  `ScratchSyncController` `"synced"` on a first-send `403` from `POST …/save-and-publish`
+  so publish-only revocation shows a targeted failure alert while retaining private edits
+  (full edit-access loss still enters `1A4` via `syncAccess`); derived the `WriteHold`
+  label directly from `mode` in `useControllerSave` so unconfirmed `save-and-publish` on
+  an unpublished roadmap holds `"published"`; and when `save-and-publish` recovers an
+  earlier uncertain `save-draft` (`already-saved`), explicitly warned that nothing was
+  published yet (`kind: "saved-not-published"`, refining `STY-187` D9 so `Publish now…` is
+  pinned from the verified fresh read-back only after explicit `Save and publish` consent,
+  while `save-draft` recovery keeps `STY-187` D9's fail-closed withholding).
+- **Retired temporary `usePublishedState` API-mode `publishWithChanges` bridge** (agent,
+  structural cleanup): now that `usePublish` owns both `"save-draft"` and atomic
+  `"save-and-publish"` via `useControllerSave`, removed the superseded API-mode
+  `publishWithChanges` branch from `usePublishedState`, the dead `target` override from
+  `useSetRoadmapPublished`, and unused `beforeReadBack`, `writeLabel`,
+  `removeStoreOnNotFound` and `public` plumbing from `useControllerSave`, keeping Google
+  Sheets Publish/Unpublish and API-mode Unpublish (including active-save `pending`
+  coordination) intact.
+- **Non-text contrast pair for primary split-button seam** (agent, ADR-010): added
+  `>= 3:1` assertions for `--header-border` on `primary` and `primary-hover` in both
+  light and dark themes to `apps/editor/src/styles/contrast.test.ts` (zero new tokens).
+
+### Contract for dependents
+
+- **`ButtonGroup` & `ButtonGroupSeparator`** (`apps/editor/src/components/ui/button-group.tsx`,
+  `separator.tsx`): upstream shadcn primitives adapted to DHCW tokens, 1 px split-seam
+  (`variant="default"` uses `--header-border` capped with `border-primary`; `variant="secondary"`
+  uses `--input`), unbroken 2 px `shadow-control` / `shadow-control-edge` bottom bar, and
+  `disabled` (`data-disabled`) opacity/shadow removal. Unused `ButtonGroupText` is omitted.
+  `SegmentedSwitch` stays on `Button join` (`CHO-112`).
+- **`SplitButton`** (`apps/editor/src/components/layout/split-button.tsx`): reusable,
+  copy-free composite accepting `menu?: ReactNode` (`DropdownMenuItem`s), `groupLabel`,
+  `menuLabel`, `variant`, `size`, `phone` (primary half only so both halves stay identically
+  tall), `side` (default `"top"`), `align`, `disabled`, `focusableWhenDisabled`,
+  `menuTriggerRef` and `onMenuOpenChangeComplete`. Collapses to a plain `<Button>` with no
+  `role="group"` wrapper when `menu` is omitted/null/false. Closes an open menu when
+  `disabled` flips `true`.
+- **`PrivateEditsBar` & untouched `PendingBar`** (`apps/editor/src/features/roadmaps/editing/private-edits-bar.tsx`,
+  `pending-bar.tsx`): API mode renders `PrivateEditsBar` (two-row layout below `sm` with
+  `SplitButton` and `useMenuChoice` hand-off); Google Sheets mode renders single-row
+  `PendingBar` (`action: "publish" | "save"`), completely isolated from API-mode concerns.
+- **`SaveDraftDialog` (`2A1` + in-place Step 2 `2A2`)** (`apps/editor/src/features/roadmaps/editing/save-draft-dialog.tsx`):
+  takes `step: SaveDraftStep` (`"draft" | "publish"`), `enteredFromDraft`, `title`,
+  `canPublish`, `noItems`, `onStepChange` and `onConfirm(step)`. Moves focus to Step 2's
+  `DialogTitle` (`tabIndex={-1}`, `focus-visible:focus-ring` in `dialog.tsx`) on `2A1` →
+  `2A2`, renders `Back` (returning focus to `"Save and publish…"`) only when
+  `enteredFromDraft`, preserves `useDraftSaveInputs` (`note`, `markUpdated`) across steps
+  and conflicts, and closes whole dialog on Escape. `PublishSnapshotDialog` offers
+  `"Save and publish instead…"` (`canSaveAndPublishInstead`, `onSaveAndPublishInstead`)
+  opening `2A2` directly without `Back`.
+- **Atomic `usePublish` & `PublishNotice`** (`use-publish.ts`, `use-controller-save.ts`,
+  `pending-changes-store.ts`, `publish-outcome-notice.tsx`): `usePublish` accepts
+  `(today?, note?, mode = "save-draft")`; `PublishNotice` adds `savedAndPublished?: true`
+  on `"published"` (`2B4`, 8 s dwell, zero `Publish now…`) and `"failed"`,
+  `kind: "saved-not-published"` (persistent warning alert with `Publish now…` when
+  `save-and-publish` recovers an earlier `save-draft`), and `kind: "snapshot-unreadable"`.
+  `roadmapFootTone` maps `"snapshot-unreadable"` to `"destructive"` and
+  `"saved-not-published"` to `"warning"`.
+- **i18n keys** (`apps/editor/src/i18n/locales/{en,cy}.ts`): `roadmaps.draftSave.splitButton.*`,
+  `roadmaps.draftSave.saveAndPublish.*` and `roadmaps.publishSnapshot.saveAndPublishInstead`
+  (replacing `saveDraftFirst`; zero user-facing `"scratch"`).
+
+### Scenario evidence
+
+- **S1 — Secondary atomic "Save and publish" shortcut, warning, `canPublish` gating & conflict/replay safety**:
+  - Proven test-first (observed red check, then green) in
+    `api-roadmap-scratch-repository.test.ts` (`409 roadmap.snapshot_unreadable`, replayed
+    `403` returning `unconfirmed`), `scratch-sync-policy.test.ts` (`blockedSaveOutcome`
+    `!canPublish` guard, `roadmapFootTone`), `scratch-sync-controller.test.ts` (`!canPublish`
+    zero-HTTP block, `snapshot-unreadable`, first-send publish-only `403` preserving
+    synced scratch), `use-controller-save.test.tsx` (`WriteHold` `"published"` on
+    unpublished `unconfirmed`, `snapshot-unreadable`, publish-only vs full `403`,
+    `already-saved` returning refreshed `roadmap`), and `use-publish.test.tsx` (atomic
+    `POST …/save-and-publish`, immediate `3A1` cache patch, `2B4` notice, `!canPublish`
+    fail-closed, `WriteHold` `"published"`, and incomplete-publication warning +
+    `Publish now…` when recovering an earlier `502` `save-draft`).
+  - Proven in `save-draft-dialog.test.tsx`, `publish-outcome-notice.test.tsx`,
+    `roadmap-detail-page-draft-save.test.tsx`, and full-stack Playwright
+    `saving-and-publishing-roadmap.spec.ts` (all three entry points `2A1` → `2A2`, `2B1`
+    `▾` → `2A2`, `NotPublishedNotice` `"Save and publish instead…"` → `2A2`; co-lead
+    non-overlapping merge & `409 roadmap.conflict` → `2C3` → `2A1` preserving note & date
+    tick; `Idempotency-Key` lost-answer replay; `!canPublish` zero controls and
+    unpublished primary `Save to shared draft` staying unpublished).
+- **S3 — Reusable `SplitButton`, two-row phone foot bar, Welsh, contrast & Sheets-mode isolation**:
+  - Proven in `button-group.test.tsx`, `split-button.test.tsx`, `private-edits-bar.test.tsx`,
+    `catalogue.test.ts` (EN/CY parity, 6 Welsh plurals, WCAG 2.5.3 foot-bar labels),
+    `contrast.test.ts` (`--header-border` on `primary`/`primary-hover`, `3A1`/`3A2` in both
+    themes), `saving-and-publishing-roadmap.spec.ts` (light & dark axe on `2A1`/`2A2`, 375 px
+    Welsh `SplitButton` + `2A2` zero horizontal overflow), and before/after screenshots across
+    desktop (1280 px) and phone (375 px), light and dark themes, English and Welsh.

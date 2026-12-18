@@ -57,18 +57,25 @@ export interface PinnedDraftPublish {
 }
 
 /**
- * Whether `notice` is a post-save `2C2` confirmation from an API-mode Save to shared
- * draft (`kind: "published"`, `action: "draft"`, STY-187 D9).
+ * Whether `notice` is a draft-save outcome (`2C2` confirmation or `not-published`
+ * incomplete-publication warning) that carries a draft-scoped `Publish now…` lifecycle
+ * (cleared on a new user edit, controller reset, or once its pinned snapshot publishes;
+ * STY-187 D9, STY-217).
  */
 function isDraftSavedNotice(
   notice: PublishNotice | undefined,
-): notice is Extract<PublishNotice, { kind: "published" }> & {
-  action: "draft"
-} {
-  return notice?.kind === "published" && notice.action === "draft"
+): notice is
+  | (Extract<PublishNotice, { kind: "published" }> & { action: "draft" })
+  | Extract<PublishNotice, { kind: "saved-not-published" }> {
+  return (
+    notice?.kind === "saved-not-published" ||
+    (notice?.kind === "published" &&
+      notice.action === "draft" &&
+      !notice.savedAndPublished)
+  )
 }
 
-/** Returns the pinned publish target of a `2C2` draft confirmation, or `undefined`. */
+/** Returns the pinned publish target of a draft-save notice (`2C2` or `saved-not-published`), or `undefined`. */
 export function pinnedDraftPublish(
   notice: PublishNotice | undefined,
 ): PinnedDraftPublish | undefined {
@@ -83,6 +90,16 @@ export function pinnedDraftPublish(
 export type PublishNotice = { action: PublishAction } & (
   | {
       kind: "published"
+      readonly pinnedPublish?: PinnedDraftPublish | undefined
+      /** True for API-mode atomic `POST …/save-and-publish` (`2B4`, STY-217). */
+      readonly savedAndPublished?: true | undefined
+    }
+  /**
+   * An earlier draft save had already landed when `Save and publish` ran, so nothing was
+   * published yet (`Publish now…` offers guarded confirmation when pinned, STY-217).
+   */
+  | {
+      kind: "saved-not-published"
       readonly pinnedPublish?: PinnedDraftPublish | undefined
     }
   /**
@@ -101,7 +118,14 @@ export type PublishNotice = { action: PublishAction } & (
    * named them when it began (STY-149 S3). The changes stay pending, to be changed.
    */
   | { kind: "not-listed"; unlisted: readonly UnlistedNames[] }
-  | { kind: "failed"; error: AppErrorKind }
+  /** Stored snapshot could not be read on atomic `POST …/save-and-publish` (`409 roadmap.snapshot_unreadable`). */
+  | { kind: "snapshot-unreadable" }
+  | {
+      kind: "failed"
+      error: AppErrorKind
+      /** True when an API-mode atomic `POST …/save-and-publish` failed (`STY-217`). */
+      readonly savedAndPublished?: true | undefined
+    }
 )
 
 export interface PendingChangesSnapshot {

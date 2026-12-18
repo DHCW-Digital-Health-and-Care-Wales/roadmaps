@@ -1668,6 +1668,10 @@ export const cy = {
     },
     draftSave: {
       title: "Cadw i'r drafft a rennir?",
+      splitButton: {
+        group: "Dewisiadau cadw",
+        moreOptions: "Rhagor o ddewisiadau cadw",
+      },
       descriptionPublished_zero:
         "Bydd eich {{count, number}} golygiad preifat yn cael eu hychwanegu at y drafft a rennir i gydweithwyr eu hadolygu. Bydd y wefan gyhoeddus yn parhau i ddangos y fersiwn a gyhoeddwyd ar {{date}}.",
       descriptionPublished_one:
@@ -1713,6 +1717,40 @@ export const cy = {
         overLimitAnnouncement:
           "Mae'r nodyn yn rhy hir: {{count, number}} o {{max, number}} o nodau.",
       },
+      saveAndPublish: {
+        readyPrompt: "Yn barod i ddiweddaru'r wefan gyhoeddus?",
+        shortcut: "Cadw a chyhoeddi…",
+        title: "Cadw a chyhoeddi <title />?",
+        description_zero:
+          "Bydd eich {{count, number}} golygiad preifat yn cael eu cadw i'r drafft a rennir a'u cyhoeddi ar unwaith.",
+        description_one:
+          "Bydd eich {{count, number}} golygiad preifat yn cael ei gadw i'r drafft a rennir a'i gyhoeddi ar unwaith.",
+        description_two:
+          "Bydd eich {{count, number}} olygiad preifat yn cael eu cadw i'r drafft a rennir a'u cyhoeddi ar unwaith.",
+        description_few:
+          "Bydd eich {{count, number}} golygiad preifat yn cael eu cadw i'r drafft a rennir a'u cyhoeddi ar unwaith.",
+        description_many:
+          "Bydd eich {{count, number}} golygiad preifat yn cael eu cadw i'r drafft a rennir a'u cyhoeddi ar unwaith.",
+        description_other:
+          "Bydd eich {{count, number}} o olygiadau preifat yn cael eu cadw i'r drafft a rennir a'u cyhoeddi ar unwaith.",
+        warningTitle:
+          "Bydd y fersiwn a gyhoeddir yn cynnwys y drafft a rennir presennol",
+        warningBody:
+          "Mae hyn yn uno eich golygiadau preifat â'r drafft a rennir presennol, gan gynnwys unrhyw newidiadau nad ydyn nhw'n gorgyffwrdd y mae cyd-arweinwyr wedi'u cadw yn y cyfamser, ac yn cyhoeddi'r fersiwn honno ar y wefan gyhoeddus. Bydd y wefan gyhoeddus yn ei dangos ar ôl ei diweddariad nesaf.",
+        confirm: "Cadw a chyhoeddi",
+        back: "Yn ôl",
+        notice: {
+          published:
+            "Newidiadau wedi'u cadw a'u cyhoeddi. Bydd y wefan gyhoeddus yn eu dangos ar ôl ei diweddariad nesaf.",
+          savedNotPublishedTitle:
+            "Wedi'i gadw i'r drafft a rennir eisoes — heb ei gyhoeddi",
+          savedNotPublishedBody:
+            "Roedd cadwad cynharach eisoes wedi ychwanegu eich golygiadau at y drafft a rennir, felly chafodd dim byd ei gyhoeddi.",
+          failed: "Doedd dim modd cadw a chyhoeddi eich newidiadau",
+          snapshotUnreadable:
+            "Doedd dim modd darllen y map trywydd hwn i'w gyhoeddi. Adnewyddwch y dudalen a rhowch gynnig arall arni.",
+        },
+      },
       postSave: {
         title: "Wedi'i gadw i'r drafft a rennir",
         published:
@@ -1743,7 +1781,7 @@ export const cy = {
         "Bydd eich {{count, number}} golygiad preifat yn aros yn breifat ac ni fyddan nhw'n cael eu cynnwys yn y cyhoeddiad hwn.",
       privateEditsWarning_other:
         "Bydd eich {{count, number}} o olygiadau preifat yn aros yn breifat ac ni fyddan nhw'n cael eu cynnwys yn y cyhoeddiad hwn.",
-      saveDraftFirst: "Cadw i'r drafft a rennir yn gyntaf…",
+      saveAndPublishInstead: "Cadw a chyhoeddi yn lle hynny…",
       notice: {
         changed:
           "Mae rhywun arall wedi newid yr hyn sydd wedi'i gyhoeddi ar gyfer <title />. Chafodd dim byd ei gyhoeddi. Mae'r dudalen wedi'i hadnewyddu.",

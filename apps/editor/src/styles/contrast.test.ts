@@ -155,6 +155,17 @@ describe("contrast", () => {
       expect(ratio("focus", "header")).toBeGreaterThanOrEqual(NON_TEXT_MINIMUM)
     })
 
+    // Primary split buttons use `--header-border` as the 1px vertical seam between
+    // their two halves (STY-217 D3): it must meet 3:1 against both resting and hovered fills.
+    it.each(["primary", "primary-hover"])(
+      "a primary split-button seam (--header-border) on %s is at least 3:1",
+      (fill) => {
+        expect(ratio("header-border", fill)).toBeGreaterThanOrEqual(
+          NON_TEXT_MINIMUM,
+        )
+      },
+    )
+
     it("keeps the focus indicator's two parts 3:1 apart", () => {
       expect(ratio("focus", "focus-foreground")).toBeGreaterThanOrEqual(
         NON_TEXT_MINIMUM,

@@ -11,6 +11,7 @@ import {
   publishNow,
   quickAdd,
   roadmapFact,
+  saveAndPublish,
   saveDraft,
   shownToday,
   titlesUnder,
@@ -18,12 +19,12 @@ import {
 import { addRoadmapAs, openRoadmapAs, reloadRoadmap } from "./fixtures/roadmaps"
 import { CARYS, DAFYDD, IWAN, expect, test } from "./fixtures/test"
 
-// API-mode Save to shared draft (`2A1`), co-lead conflict review (`2B3`/`2C3`) keeping
-// note and date choice, post-save `2C2` `Publish now…` with `409` publication-conflict
-// handling, standalone `"Publish roadmap"` `"Save to shared draft first…"` focus return,
-// lost-answer replay withholding `Publish now…`, real-API `3A` header status updates and
-// axe + 375px Welsh reflow through the real API (STY-187 S1, S2, S5, S6; STY-228 S2, S3).
-// Copy, unpublish transitions and full role matrices are held by the page tests.
+// API-mode Save to shared draft (`2A1`), atomic Save and publish (`2A2`/`2B1`/`2B4`),
+// co-lead conflict review (`2B3`/`2C3`) keeping note and date choice, post-save `2C2`
+// `Publish now…` with `409` publication-conflict handling, standalone `"Publish roadmap"`
+// `"Save and publish instead…"` focus return, lost-answer replays, real-API `3A` header
+// status updates and axe + 375px Welsh reflow through the real API (STY-187, STY-228,
+// STY-217). Copy, unpublish transitions and full role matrices are held by page tests.
 
 function notPublished(page: Page) {
   return main(page).getByText("Not published", { exact: true })
@@ -37,7 +38,7 @@ function draftAheadNote(today: string) {
   return `You're viewing the shared draft. The public site shows the version published on ${today}.`
 }
 
-test("saves to shared draft with optional note (never in PUT scratch), offers Save to shared draft first… on standalone Publish roadmap with focus return, publishes via Publish now… and handles 409 publication conflict (STY-187 S1, S6, D8–D10)", async ({
+test("saves to shared draft with optional note (never in PUT scratch), offers Save and publish instead… on standalone Publish roadmap with focus return, publishes via Publish now… and handles 409 publication conflict (STY-187 S1, S6, D8–D10; STY-217 D2)", async ({
   page,
   otherPage,
 }) => {
@@ -58,8 +59,8 @@ test("saves to shared draft with optional note (never in PUT scratch), offers Sa
   await addItem(page, board, "Now")
   await editStatus(page, "Beta")
 
-  // Standalone "Publish roadmap" with private edits held offers "Save to shared draft
-  // first…", opening 2A1 without carrying publish intent; Cancel returns focus to trigger.
+  // Standalone "Publish roadmap" with private edits held offers "Save and publish
+  // instead…", opening 2A2 directly without Back; Cancel returns focus to trigger.
   await backToTop(page)
   const publishTrigger = main(page).getByRole("button", {
     name: "Publish roadmap",
@@ -70,12 +71,17 @@ test("saves to shared draft with optional note (never in PUT scratch), offers Sa
   })
 
   await standaloneDialog
-    .getByRole("button", { name: "Save to shared draft first…" })
+    .getByRole("button", { name: "Save and publish instead…" })
     .click()
-  const saveDialog = page.getByRole("dialog", { name: "Save to shared draft?" })
-  await expect(saveDialog).toBeVisible()
-  await saveDialog.getByRole("button", { name: "Cancel" }).click()
-  await expect(saveDialog).toBeHidden()
+  const publishStepDialog = page.getByRole("dialog", {
+    name: `Save and publish ${title}?`,
+  })
+  await expect(publishStepDialog).toBeVisible()
+  await expect(
+    publishStepDialog.getByRole("button", { name: "Back" }),
+  ).toHaveCount(0)
+  await publishStepDialog.getByRole("button", { name: "Cancel" }).click()
+  await expect(publishStepDialog).toBeHidden()
   await expect(publishTrigger).toBeFocused()
 
   // Save to shared draft with note + Mark as updated today, then publish via 2C2 Publish now…
@@ -267,6 +273,140 @@ test("lost-answer save replays once under its Idempotency-Key and withholds Publ
   await expect(titlesUnder(page, "Now")).toHaveText([board])
 })
 
+test("saves and publishes atomically from 2A1 -> 2A2, 2B1 SplitButton and NotPublishedNotice hand-off, handles co-lead 409 conflict and lost-answer replay (STY-217 S1, D2)", async ({
+  page,
+  otherPage,
+}) => {
+  test.slow()
+  const added = await addRoadmapAs(page, CARYS, "Atomic Flow")
+  const { title, suffix } = added
+  const firstItem = `First publish ${suffix}`
+  const coLeadItem = `Co-lead draft ${suffix}`
+  const splitItem = `Split shortcut ${suffix}`
+
+  // 1. First publication directly via NotPublishedNotice -> "Save and publish instead…" -> 2A2.
+  await addItem(page, firstItem, "Now")
+  await backToTop(page)
+  await main(page).getByRole("button", { name: "Publish roadmap" }).click()
+  const standalone = page.getByRole("alertdialog", {
+    name: `Publish ${title}?`,
+  })
+  await standalone
+    .getByRole("button", { name: "Save and publish instead…" })
+    .click()
+  const directStep2 = page.getByRole("dialog", {
+    name: `Save and publish ${title}?`,
+  })
+  await directStep2
+    .getByRole("textbox", { name: "Note for version history (optional)" })
+    .fill(`Initial atomic publish ${suffix}`)
+  await directStep2
+    .getByRole("checkbox", { name: "Mark as updated today" })
+    .click()
+  await directStep2.getByRole("button", { name: "Save and publish" }).click()
+  await expect(directStep2).toBeHidden()
+
+  const firstB4 = main(page).getByRole("status").filter({
+    hasText:
+      "Changes saved and published. The public site shows them after its next update.",
+  })
+  await expect(firstB4).toBeFocused()
+  const today = await shownToday(page)
+  const upToDateText = `Published · ${today} · No unpublished draft changes.`
+  await expect(main(page).getByText(upToDateText)).toBeVisible()
+
+  // 2. Co-lead Iwan saves a non-overlapping draft change; Carys saves and publishes via
+  //    2B1 SplitButton -> 2A2, merging Iwan's draft change and publishing both together.
+  await openRoadmapAs(otherPage, IWAN, added)
+  await addItem(otherPage, coLeadItem, "Next")
+  await saveDraft(otherPage, { note: "Co-lead shared draft edit" })
+
+  await addItem(page, splitItem, "Later")
+  const splitB4 = await saveAndPublish(page, title, {
+    note: `Split publish ${suffix}`,
+  })
+  await expect(splitB4).toBeVisible()
+  await expect(main(page).getByText(upToDateText)).toBeVisible()
+  await reloadRoadmap(page, title)
+  await expect(titlesUnder(page, "Now")).toHaveText([firstItem])
+  await expect(titlesUnder(page, "Next")).toHaveText([coLeadItem])
+  await expect(titlesUnder(page, "Later")).toHaveText([splitItem])
+
+  // 3. Co-lead 409 roadmap.conflict on POST .../save-and-publish (via 2A1 -> 2A2) routes
+  //    to 2C3 ConflictReviewDialog and reopens 2A1 with note & date tick preserved.
+  await reloadRoadmap(otherPage, title)
+  await editStatus(otherPage, "Live")
+  await saveDraft(otherPage)
+
+  await editStatus(page, "Beta")
+  const conflictNote = `Atomic conflict note ${suffix}`
+  await main(page).getByRole("button", { name: "Save to shared draft" }).click()
+  const step1 = page.getByRole("dialog", { name: "Save to shared draft?" })
+  await step1
+    .getByRole("textbox", { name: "Note for version history (optional)" })
+    .fill(conflictNote)
+  await step1.getByRole("checkbox", { name: "Mark as updated today" }).click()
+  await step1.getByRole("button", { name: "Save and publish…" }).click()
+  const step2 = page.getByRole("dialog", { name: `Save and publish ${title}?` })
+  await expect(
+    step2.getByRole("heading", { name: `Save and publish ${title}?` }),
+  ).toBeFocused()
+  await step2.getByRole("button", { name: "Save and publish" }).click()
+  await expect(step2).toBeHidden()
+
+  const refusal = main(page)
+    .getByRole("alert")
+    .filter({ hasText: "Someone else saved changes to the shared draft" })
+  await expect(refusal).toBeFocused()
+  await refusal.getByRole("button", { name: "Review the changes" }).click()
+  const review = page.getByRole("dialog", {
+    name: "Someone else saved changes to the shared draft",
+  })
+  await review
+    .getByRole("button", { name: "Keep mine Product details: Status" })
+    .click()
+  await review.getByRole("button", { name: "Save to shared draft" }).click()
+  await expect(review).toBeHidden()
+
+  const reopenedStep1 = page.getByRole("dialog", {
+    name: "Save to shared draft?",
+  })
+  await expect(reopenedStep1).toBeVisible()
+
+  // 4. Lost-answer replay on POST .../save-and-publish reuses its Idempotency-Key and settles cleanly.
+  const atomicKeys: (string | null)[] = []
+  let firstStatus: number | undefined
+  await page.route(
+    "**/api/v1/tenants/*/roadmaps/*/save-and-publish",
+    async (route) => {
+      atomicKeys.push(await route.request().headerValue("idempotency-key"))
+      if (atomicKeys.length > 1) return route.continue()
+      firstStatus = (await route.fetch()).status()
+      return route.abort("connectionreset")
+    },
+  )
+
+  await reopenedStep1.getByRole("button", { name: "Save and publish…" }).click()
+  const replayStep2 = page.getByRole("dialog", {
+    name: `Save and publish ${title}?`,
+  })
+  await replayStep2.getByRole("button", { name: "Save and publish" }).click()
+  await expect(replayStep2).toBeHidden()
+
+  await expect(
+    main(page).getByRole("status").filter({
+      hasText:
+        "Changes saved and published. The public site shows them after its next update.",
+    }),
+  ).toBeVisible()
+  expect(firstStatus).toBe(200)
+  expect(atomicKeys).toHaveLength(2)
+  expect(atomicKeys[1]).toBe(atomicKeys[0])
+  await reloadRoadmap(page, title)
+  await expect(roadmapFact(page, "Status: Beta")).toHaveText("Status: Beta")
+  await expect(main(page).getByText(upToDateText)).toBeVisible()
+})
+
 test("passes axe light/dark, 375px Welsh foot-bar and 3A header reflow, and read-only 3A3 from the real API (STY-187 S5, STY-228 S2, S3)", async ({
   page,
   otherPage,
@@ -280,22 +420,31 @@ test("passes axe light/dark, 375px Welsh foot-bar and 3A header reflow, and read
   await publishNow(page, firstNotice, title)
   await editStatus(page, "Beta")
 
-  // Light and dark axe on SaveDraftDialog (2A1).
+  // Light and dark axe on SaveDraftDialog (2A1) and Step 2 Save and publish (2A2).
   await main(page).getByRole("button", { name: "Save to shared draft" }).click()
   const dialog = page.getByRole("dialog", { name: "Save to shared draft?" })
   await expect(dialog).toBeVisible()
   await expectNoAxeViolations(page, "light")
-  await dialog.getByRole("button", { name: "Cancel" }).click()
+  await dialog.getByRole("button", { name: "Save and publish…" }).click()
+  const step2Dialog = page.getByRole("dialog", {
+    name: `Save and publish ${title}?`,
+  })
+  await expect(step2Dialog).toBeVisible()
+  await expectNoAxeViolations(page, "light")
+  await step2Dialog.getByRole("button", { name: "Cancel" }).click()
 
   await chooseFromAccountMenu(page, "Switch to dark theme")
   await main(page).getByRole("button", { name: "Save to shared draft" }).click()
   await expect(dialog).toBeVisible()
   await expectNoAxeViolations(page, "dark")
-  await dialog.getByRole("button", { name: "Cancel" }).click()
+  await dialog.getByRole("button", { name: "Save and publish…" }).click()
+  await expect(step2Dialog).toBeVisible()
+  await expectNoAxeViolations(page, "dark")
+  await step2Dialog.getByRole("button", { name: "Cancel" }).click()
   await chooseFromAccountMenu(page, "Switch to light theme")
 
-  // Switch to Welsh (cy) at 375px phone viewport (light theme): 3A1/3A2 cues and fixed
-  // foot-bar buttons stay whole in viewport without horizontal overflow.
+  // Switch to Welsh (cy) at 375px phone viewport (light theme): 3A1/3A2 cues and two-row
+  // phone foot bar with SplitButton stay whole in viewport without horizontal overflow.
   await page.getByRole("button", { name: "Language English" }).click()
   await page.getByRole("menuitemradio", { name: "Cymraeg" }).click()
   await page.setViewportSize({ width: 375, height: 812 })
@@ -309,9 +458,27 @@ test("passes axe light/dark, 375px Welsh foot-bar and 3A header reflow, and read
     main(page).getByRole("button", { name: "Cadw i'r drafft a rennir" }),
   ).toBeInViewport({ ratio: 1 })
   await expect(
+    main(page).getByRole("button", { name: "Rhagor o ddewisiadau cadw" }),
+  ).toBeInViewport({ ratio: 1 })
+  await expect(
     main(page).getByRole("button", { name: "Gwaredu golygiadau preifat" }),
   ).toBeInViewport({ ratio: 1 })
   expect(await scrollsSideways(page)).toBe(false)
+
+  // Open Welsh SplitButton menu -> 2A2 at 375px without horizontal overflow, then Cancel.
+  await main(page)
+    .getByRole("button", { name: "Rhagor o ddewisiadau cadw" })
+    .click()
+  const cyMenuItem = page.getByRole("menuitem", { name: "Cadw a chyhoeddi…" })
+  await expect(cyMenuItem).toBeInViewport({ ratio: 1 })
+  await cyMenuItem.click()
+  const cyStep2 = page.getByRole("dialog", {
+    name: `Cadw a chyhoeddi ${title}?`,
+  })
+  await expect(cyStep2).toBeVisible()
+  expect(await scrollsSideways(page)).toBe(false)
+  await cyStep2.getByRole("button", { name: "Canslo" }).click()
+  await expect(cyStep2).toBeHidden()
 
   await main(page)
     .getByRole("button", { name: "Cadw i'r drafft a rennir" })

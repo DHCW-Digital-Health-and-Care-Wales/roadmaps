@@ -165,9 +165,10 @@ one step, all or none ("Publish changes"), or to make a roadmap public ("Publish
 roadmap", or "Save and publish" with pending edits) for the public site's next nightly
 update (ADR-012, STY-035). In API mode, to make a saved **snapshot** of the shared
 **draft** the active **publication** shown on the public site after its next update
-("Publish now…" after saving, or "Publish roadmap" on an unpublished roadmap), without
-including unshared private edits (ADR-015, STY-187); _(planned)_ choosing any historical
-snapshot from version history or saving and publishing in one step.
+("Publish now…" after saving, "Publish roadmap" on an unpublished roadmap, or the
+secondary "Save and publish" shortcut that merges private edits with the shared draft
+and publishes atomically) (ADR-015, STY-187, STY-217); _(planned)_ choosing any
+historical snapshot from version history.
 _Avoid_: Save (for a published roadmap in Sheets mode, or for making a draft public), sync, push, go live, enable
 
 **Save**:
@@ -394,9 +395,9 @@ _Avoid_: Commit, revision (its number), audit entry
 
 **Save note**:
 An optional explanation a Product Lead or Admin attaches when saving to the shared draft
-in API mode, visible to every member of the tenant (including Viewers) and never on the
-public site; _(planned)_ browsing notes in version history and attaching notes when
-publishing or unpublishing.
+or saving and publishing in API mode, visible to every member of the tenant (including
+Viewers) and never on the public site (STY-187, STY-217); _(planned)_ browsing notes in
+version history and attaching notes when publishing a saved snapshot or unpublishing.
 _Avoid_: Commit message, comment, summary
 
 **Snapshot**:

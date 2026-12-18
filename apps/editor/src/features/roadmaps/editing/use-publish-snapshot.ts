@@ -45,8 +45,8 @@ interface PublishSnapshotQuestion extends PinnedTarget {
   readonly noItems: boolean
   /** Number of private edits held in this tab that stay private and are not published. */
   readonly privateEditCount: number
-  /** Whether `"Save to shared draft first…"` can open `2A1` right now. */
-  readonly canSaveDraftFirst: boolean
+  /** Whether `"Save and publish instead…"` can open `2A2` directly right now (STY-217 D2). */
+  readonly canSaveAndPublishInstead: boolean
 }
 
 export interface PublishSnapshotState {
@@ -58,7 +58,7 @@ export interface PublishSnapshotState {
   readonly open: boolean
   /** What the dialog asks, fixed while the write runs and the dialog closes. */
   readonly asked: PublishSnapshotQuestion | null
-  /** Element that opened the dialog, for focus return after `"Save to shared draft first…"`. */
+  /** Element that opened the dialog, for focus return after `"Save and publish instead…"`. */
   readonly trigger: HTMLElement | null
   /** Opens confirmation for a `POST …/save`-pinned snapshot (`2C2` `Publish now…`). */
   readonly askPinned: (
@@ -137,9 +137,10 @@ export function usePublishSnapshot(
   const reviewing =
     outcome?.kind === "refused" &&
     openConflicts(outcome.conflicts, changes).length > 0
-  const canSaveDraftFirst =
+  const canSaveAndPublishInstead =
     privateEditCount > 0 &&
     roadmap.canEdit &&
+    roadmap.canPublish &&
     !options.scratchPublishHeld &&
     !reviewing
 
@@ -161,7 +162,7 @@ export function usePublishSnapshot(
       draftMovedAhead,
       noItems,
       privateEditCount,
-      canSaveDraftFirst,
+      canSaveAndPublishInstead,
     }
   }
 

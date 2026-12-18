@@ -356,20 +356,22 @@ describe("usePublishedState's publish, bound to the tenant it was made in (STY-1
   })
 })
 
-describe("usePublishedState via ScratchSyncController in API mode (STY-186 D16, D18)", () => {
+describe("usePublishedState in API mode (unpublish + active-save coordination)", () => {
   const VERSION_1 = "0190f1c2-0000-7000-8000-0000000000b1"
   const T1 = Date.parse("2026-12-18T10:00:00.000Z")
 
-  async function renderControllerPublishedState(
-    withChanges: RoadmapChanges | null = CHANGES,
-  ) {
+  it("holds Unpublish pending while ScratchSyncController is saving", async () => {
+    const publishedRoadmap = createTestRoadmap("producta", "NHS Wales App", {
+      published: true,
+    })
     const scratchDouble = createControlledScratchRepository()
-    const repository = createInMemoryRoadmapRepository([roadmap])
-    const repoSetPublishedSpy = vi.spyOn(repository, "setRoadmapPublished")
+    const repository = createInMemoryRoadmapRepository([publishedRoadmap])
     const rendered = renderHookWithProviders(
       () => ({
         roadmaps: useRoadmaps(),
-        ...usePublishedState(roadmap, [], { scratchPublishHeld: false }),
+        state: usePublishedState(publishedRoadmap, [], {
+          scratchPublishHeld: false,
+        }),
         store: usePendingChangesStore(),
       }),
       {
@@ -386,206 +388,37 @@ describe("usePublishedState via ScratchSyncController in API mode (STY-186 D16, 
     })
     const controller = rendered.heldState.scratchSync.controllerFor(
       "dhcw",
-      roadmap.id,
+      publishedRoadmap.id,
     )
     if (!controller) throw new Error("Expected scratch sync controller")
-    const hydrating = controller.hydrate(roadmap, [])
+    const hydrating = controller.hydrate(publishedRoadmap, [])
     scratchDouble.reads[0]?.control.resolve({ status: "absent" })
     await hydrating
 
-    if (withChanges) {
-      act(() => {
-        rendered.result.current.store.update(roadmap.id, () => withChanges)
-      })
-      await waitFor(() => {
-        expect(scratchDouble.writes).toHaveLength(1)
-      })
-      scratchDouble.writes[0]?.control.resolve(written(VERSION_1, T1))
-      await waitFor(() => {
-        expect(controller.getSnapshot().phase).toBe("synced")
-        expect(controller.getSnapshot().version).toBe(VERSION_1)
-      })
-    }
-    return {
-      ...rendered,
-      scratchDouble,
-      repository,
-      repoSetPublishedSpy,
-      controller,
-    }
-  }
-
-  it("routes Publish with pending edits through ScratchSyncController.publishWithChanges, never RoadmapRepository.setRoadmapPublished", async () => {
-    const { result, scratchDouble, repoSetPublishedSpy, controller } =
-      await renderControllerPublishedState(CHANGES)
-
     act(() => {
-      result.current.ask()
-    })
-    act(() => {
-      result.current.confirm()
+      rendered.result.current.store.update(publishedRoadmap.id, () => CHANGES)
     })
     await waitFor(() => {
-      expect(scratchDouble.saveAndPublishes).toHaveLength(1)
-    })
-    expect(scratchDouble.saveAndPublishes[0]?.input).toMatchObject({
-      scratchVersion: VERSION_1,
-    })
-
-    act(() => {
-      scratchDouble.saveAndPublishes[0]?.control.resolve(
-        saved({ ...roadmap, published: true }),
-      )
-    })
-    await waitFor(() => {
-      expect(result.current.pending).toBe(false)
-    })
-
-    expect(repoSetPublishedSpy).not.toHaveBeenCalled()
-    expect(result.current.store.getSnapshot().changes.has(roadmap.id)).toBe(
-      false,
-    )
-    expect(result.current.notice).toEqual({
-      kind: "set",
-      published: true,
-      withChanges: true,
-    })
-    expect(controller.getSnapshot().version).toBeNull()
-  })
-
-  it("routes Mark as updated today with zero pending edits through ScratchSyncController.publishWithChanges (D16)", async () => {
-    const { result, scratchDouble, repoSetPublishedSpy } =
-      await renderControllerPublishedState(null)
-
-    act(() => {
-      result.current.ask()
-    })
-    act(() => {
-      result.current.setMarkUpdated(true)
-    })
-    act(() => {
-      result.current.confirm()
-    })
-    await waitFor(() => {
-      expect(result.current.pending).toBe(true)
       expect(scratchDouble.writes).toHaveLength(1)
     })
-    expect(
-      scratchDouble.writes[0]?.input.changes.roadmap.lastUpdated,
-    ).toMatchObject({ overwrite: true })
     scratchDouble.writes[0]?.control.resolve(written(VERSION_1, T1))
-
     await waitFor(() => {
-      expect(scratchDouble.saveAndPublishes).toHaveLength(1)
+      expect(controller.getSnapshot().phase).toBe("synced")
     })
 
-    act(() => {
-      scratchDouble.saveAndPublishes[0]?.control.resolve(
-        saved({ ...roadmap, published: true }),
-      )
-    })
-    await waitFor(() => {
-      expect(result.current.pending).toBe(false)
-    })
-
-    expect(repoSetPublishedSpy).not.toHaveBeenCalled()
-    expect(result.current.notice).toEqual({
-      kind: "set",
-      published: true,
-      withChanges: false,
-    })
-  })
-
-  it("keeps standalone Publish without edits or Mark as updated today on RoadmapRepository.setRoadmapPublished", async () => {
-    const { result, scratchDouble, repoSetPublishedSpy } =
-      await renderControllerPublishedState(null)
-
-    act(() => {
-      result.current.ask()
-    })
-    act(() => {
-      result.current.confirm()
-    })
-
-    await waitFor(() => {
-      expect(repoSetPublishedSpy).toHaveBeenCalledOnce()
-    })
-    expect(scratchDouble.saveAndPublishes).toHaveLength(0)
-    expect(scratchDouble.writes).toHaveLength(0)
-  })
-
-  it("follows an already-saved uncertain Save on an unpublished roadmap with standalone Publish using the refreshed draftStatus instead of a stale closure (STY-186 D16, STY-227 S1)", async () => {
-    const savedSnapshotId = "0190f1c2-0000-7000-8000-0000000000dd"
-    const {
-      result,
-      controller,
-      scratchDouble,
-      repository,
-      repoSetPublishedSpy,
-    } = await renderControllerPublishedState(CHANGES)
-
-    // Simulate an earlier `save-draft` (not `save-and-publish`) that committed on the server
-    // (advancing latestSnapshotId) but returned 502, leaving `uncertainSave` with `mode: "save-draft"`.
-    repository.coLead((roadmaps) => {
-      const target = roadmaps.find((each) => each.id === roadmap.id)
-      if (target) {
-        target.draftStatus = {
-          latestSnapshotId: savedSnapshotId,
-          publication: null,
-          hasUnpublishedChanges: false,
-        }
-      }
-    })
-    const failedSave = controller.saveDraft()
+    const saving = controller.saveDraft()
     await waitFor(() => {
       expect(scratchDouble.draftSaves).toHaveLength(1)
-    })
-    act(() => {
-      scratchDouble.draftSaves[0]?.control.reject(
-        new AppError("unknown", { status: 502 }),
-      )
-    })
-    await expect(failedSave).rejects.toMatchObject({ status: 502 })
-
-    // Now the lead asks to Publish roadmap: GET .../scratch returns absent (the earlier
-    // Save already consumed the scratch, leaving the roadmap still unpublished).
-    act(() => {
-      result.current.ask()
-    })
-    act(() => {
-      result.current.confirm()
-    })
-    await waitFor(() => {
-      expect(scratchDouble.reads).toHaveLength(2)
-    })
-    act(() => {
-      scratchDouble.reads[1]?.control.resolve({ status: "absent" })
+      expect(rendered.result.current.state.pending).toBe(true)
+      expect(rendered.result.current.state.available).toBe(false)
     })
 
-    // Must NOT drop the publish: follows up with standalone setRoadmapPublished({ published: true })
-    // carrying the freshly read-back Roadmap (and its updated draftStatus.latestSnapshotId).
-    await waitFor(() => {
-      expect(repoSetPublishedSpy).toHaveBeenCalledOnce()
+    await act(async () => {
+      scratchDouble.draftSaves[0]?.control.resolve(saved(publishedRoadmap))
+      await saving
     })
-    expect(repoSetPublishedSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        id: roadmap.id,
-        draftStatus: {
-          latestSnapshotId: savedSnapshotId,
-          publication: null,
-          hasUnpublishedChanges: false,
-        },
-      }),
-      { published: true, changes: undefined },
-    )
-    await waitFor(() => {
-      expect(result.current.pending).toBe(false)
-    })
-    expect(result.current.notice).toEqual({
-      kind: "set",
-      published: true,
-      withChanges: false,
-    })
+    expect(rendered.result.current.state.pending).toBe(false)
+    expect(rendered.result.current.state.available).toBe(true)
   })
 
   it("clears draftStatus.publication and hasUnpublishedChanges in cache on unpublish even when read-back fails (STY-228)", async () => {

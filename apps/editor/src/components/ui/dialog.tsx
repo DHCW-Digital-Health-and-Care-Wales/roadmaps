@@ -8,9 +8,10 @@
 // DOM order, wrapping on a phone. The corner close button is shared with
 // `AlertDialogContent` via `DialogCornerClose` (CHO-024, CHO-110): its hidden label is
 // the caller's `closeLabel`, since `components/ui` carries no copy, and `DialogTitle`
-// keeps clear of it (`pe-10`). Upstream's footer "Close", backdrop blur and muted footer
-// band are gone. `DialogClose` is the secondary button. `DialogTrigger`, which nothing
-// uses, is left out (knip).
+// keeps clear of it (`pe-10`) with `outline-none focus-visible:focus-ring` so multi-step
+// dialogs can focus a heading (`tabIndex={-1}`, STY-217). Upstream's footer "Close",
+// backdrop blur and muted footer band are gone. `DialogClose` is the secondary button.
+// `DialogTrigger`, which nothing uses, is left out (knip).
 //
 // A dialog is a header, a body and a footer (EPC-019). On a screen with room for it (the
 // `pinned` variant in globals.css) the header and footer stay put, each set apart by a
@@ -236,7 +237,10 @@ function DialogTitle({ className, id, ...props }: DialogPrimitive.Title.Props) {
     <DialogPrimitive.Title
       data-slot="dialog-title"
       id={titleId}
-      className={cn("pe-10 text-heading-m text-pretty", className)}
+      className={cn(
+        "pe-10 text-heading-m text-pretty outline-none focus-visible:focus-ring",
+        className,
+      )}
       {...props}
     />
   )

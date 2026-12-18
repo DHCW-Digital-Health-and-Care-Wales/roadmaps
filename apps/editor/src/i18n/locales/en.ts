@@ -1829,9 +1829,13 @@ export const en = {
         },
       },
     },
-    /** API-mode Save to shared draft (`2A1`) and post-save confirmation (`2C2`, STY-187). */
+    /** API-mode Save to shared draft (`2A1`), Save and publish (`2A2`), split button (`2B1`) and post-save confirmation (`2C2` / `2B4`, STY-187, STY-217). */
     draftSave: {
       title: "Save to shared draft?",
+      splitButton: {
+        group: "Save options",
+        moreOptions: "More save options",
+      },
       descriptionPublished_one:
         "Your {{count, number}} private edit will be added to the shared draft for colleagues to review. The public site will keep showing the version published on {{date}}.",
       descriptionPublished_other:
@@ -1852,6 +1856,32 @@ export const en = {
           "Everyone in your organisation, including Viewers, can read this note.",
         overLimitAnnouncement:
           "Note is too long: {{count, number}} of {{max, number}} characters.",
+      },
+      saveAndPublish: {
+        readyPrompt: "Ready to update the public site?",
+        shortcut: "Save and publish…",
+        title: "Save and publish <title />?",
+        description_one:
+          "Your {{count, number}} private edit will be saved to the shared draft and published straight away.",
+        description_other:
+          "Your {{count, number}} private edits will be saved to the shared draft and published straight away.",
+        warningTitle:
+          "The published version will include the current shared draft",
+        warningBody:
+          "This merges your private edits with the current shared draft, including any non-overlapping changes co-leads saved in the meantime, and makes that version the published version on the public site. The public site shows it after its next update.",
+        confirm: "Save and publish",
+        back: "Back",
+        notice: {
+          published:
+            "Changes saved and published. The public site shows them after its next update.",
+          savedNotPublishedTitle:
+            "Already saved to shared draft — not published",
+          savedNotPublishedBody:
+            "An earlier save had already added your edits to the shared draft, so nothing was published.",
+          failed: "Couldn't save and publish your changes",
+          snapshotUnreadable:
+            "This roadmap couldn't be read for publishing. Refresh the page and try again.",
+        },
       },
       postSave: {
         title: "Saved to shared draft",
@@ -1876,7 +1906,7 @@ export const en = {
         "Your {{count, number}} private edit stays private and won't be included in this publication.",
       privateEditsWarning_other:
         "Your {{count, number}} private edits stay private and won't be included in this publication.",
-      saveDraftFirst: "Save to shared draft first…",
+      saveAndPublishInstead: "Save and publish instead…",
       notice: {
         changed:
           "Someone else changed what's published for <title />. Nothing was published. The page has been refreshed.",

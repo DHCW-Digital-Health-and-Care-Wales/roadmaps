@@ -14,7 +14,6 @@ import {
 } from "../hooks/use-publish-roadmap-changes"
 import {
   type RoadmapWriteCall,
-  type RoadmapWriteScope,
   useRoadmapWriteScope,
   useRoadmapWriteSettlement,
 } from "../hooks/use-roadmap-write-scope"
@@ -43,15 +42,17 @@ export const CURRENT_TEXT: CurrentText = {
 
 type DeferredSaveSettlement =
   | {
-      readonly public: boolean
+      readonly kind: "saved"
+      readonly mode: SaveScratchMode
       readonly roadmap: Roadmap
-      /** Required whenever `roadmap` is present so replay withholding fails closed (STY-187 D9). */
+      /** Required whenever a fresh save settles so replay withholding fails closed (STY-187 D9). */
       readonly replayed: boolean
     }
   | {
-      readonly public: boolean
-      readonly roadmap?: undefined
-      readonly replayed?: undefined
+      readonly kind: "already-saved"
+      readonly mode: SaveScratchMode
+      /** Refreshed roadmap from read-back after an earlier uncertain save already landed. */
+      readonly roadmap?: Roadmap | undefined
     }
 
 export interface ControllerSaveRequest {
@@ -60,17 +61,6 @@ export interface ControllerSaveRequest {
   readonly today?: string | undefined
   /** Optional save note sent only on Save; never placed in `PUT …/scratch` (STY-187 D8, D10). */
   readonly note?: string | null | undefined
-  /** Whether the pending-changes store has edits that should be dropped on `roadmap-not-found`. */
-  readonly removeStoreOnNotFound: boolean
-  /**
-   * Optional cache patch applied on answered `saved` (and on `already-saved` when the
-   * earlier consumed Save already fulfilled this request's mode) before read-back runs.
-   */
-  readonly beforeReadBack?: ((scope: RoadmapWriteScope) => void) | undefined
-  /** `WriteHold` label for the write (`"publish"`, `"save"`, `"draft"`, or `"published"`). */
-  readonly writeLabel: (
-    answeredPublic: boolean,
-  ) => ScopeWriteHoldRequest["write"]
   /** Invoked once a deferred `WriteHold` finishes so the caller can show its notice. */
   readonly onDeferredSettled: (settled: DeferredSaveSettlement) => void
 }
@@ -78,7 +68,6 @@ export interface ControllerSaveRequest {
 export type ControllerSaveResult =
   | {
       readonly kind: "saved"
-      readonly public: boolean
       readonly roadmap: Roadmap
       readonly replayed: boolean
       readonly deferred: boolean
@@ -86,9 +75,8 @@ export type ControllerSaveResult =
   | {
       readonly kind: "already-saved"
       readonly mode: SaveScratchMode
-      readonly public: boolean
-      readonly scope: RoadmapWriteScope
-      readonly readBack: boolean
+      /** Refreshed roadmap from read-back when settled immediately. */
+      readonly roadmap?: Roadmap | undefined
       readonly deferred: boolean
     }
   | { readonly kind: "unconfirmed" }
@@ -98,20 +86,23 @@ export type ControllerSaveResult =
       readonly removed: readonly ItemTarget[]
     }
   | { readonly kind: "not-listed"; readonly unlisted: readonly UnlistedNames[] }
+  | { readonly kind: "snapshot-unreadable" }
   | { readonly kind: "roadmap-not-found" }
   | { readonly kind: "failed"; readonly error: AppErrorKind }
   | { readonly kind: "handled-by-controller" }
   | { readonly kind: "let-go" }
 
+function holdLabel(mode: SaveScratchMode): ScopeWriteHoldRequest["write"] {
+  return mode === "save-and-publish" ? "published" : "draft"
+}
+
 /**
- * Shared API-mode save runner for `usePublish` (`mode: "save-draft"`) and
- * `usePublishedState` (`mode: "save-and-publish"`, kept for `STY-217`'s atomic
- * "Save and publish"): binds write scope at start, coordinates `afterSaved` read-back
- * and `WriteHold` deferred settlement (calling `controller.settleDeferredSave` so edits
- * made during Save resume syncing), re-checks unconfirmed saves after Refresh only while
- * `!scope.letGo()`, settles refusals and `403` access rechecks, and returns a
- * notice-neutral outcome for each caller to render (STY-186 D9, D16, D18; STY-187 D7,
- * D9, D11).
+ * Shared API-mode save runner for `usePublish` (`mode: "save-draft"` and atomic
+ * `mode: "save-and-publish"`, STY-187 D7–D11, STY-217): binds write scope at start,
+ * patches `scope.keys.list()` from the authoritative save response before read-back
+ * (`3A1`/`3A2` immediate header cues, STY-228), coordinates `WriteHold` deferred
+ * settlement (`controller.settleDeferredSave`), re-checks unconfirmed saves after
+ * Refresh only while `!scope.letGo()`, and settles refusals and `403` access rechecks.
  */
 export function useControllerSave(
   roadmap: Roadmap,
@@ -121,22 +112,20 @@ export function useControllerSave(
   const startScope = useRoadmapWriteScope()
   const settleWrite = useRoadmapWriteSettlement(roadmap.id)
 
-  return async ({
-    controller,
-    mode,
-    today,
-    note,
-    removeStoreOnNotFound,
-    beforeReadBack,
-    writeLabel,
-    onDeferredSettled,
-  }) => {
+  return async ({ controller, mode, today, note, onDeferredSettled }) => {
     const scope = startScope()
     const lists = cachedChoiceLists(queryClient, scope.keys)
     const before = readBefore(queryClient, scope.keys, roadmap.id)
-    const saved: { held: Promise<void> | null; isPublic: boolean } = {
-      held: null,
-      isPublic: roadmap.published,
+    const saved: { held: Promise<void> | null } = { held: null }
+    const cachedSelf = () =>
+      cachedRoadmaps(queryClient, scope.tenantSlug)?.find(
+        (each) => each.id === roadmap.id,
+      )
+    const freshSelf = (since: number) => {
+      const state = queryClient.getQueryState(scope.keys.list())
+      return state?.status === "success" && state.dataUpdatedAt >= since
+        ? cachedSelf()
+        : undefined
     }
     const readBackFor = async (
       outcome: SaveActionOutcome | null,
@@ -156,9 +145,8 @@ export function useControllerSave(
       outcome = await runSave({
         today,
         note,
-        afterSaved: async ({ public: isPublic, roadmap: savedRoadmap }) => {
+        afterSaved: async ({ roadmap: savedRoadmap }) => {
           if (scope.letGo()) return { settleNow: false }
-          saved.isPublic = isPublic
           // Patch the starting tenant's cached roadmap list from the authoritative save
           // response before read-back so header cues (3A1/3A2) update immediately even
           // when the follow-up list refetch is slow or fails into WriteHold (STY-228 S2).
@@ -170,13 +158,12 @@ export function useControllerSave(
                 each.id === roadmap.id ? savedRoadmap : each,
               ),
           )
-          beforeReadBack?.(scope)
           const { readBack, letGo } = await readBackFor(null, null)
           if (letGo) return { settleNow: false }
           saved.held = holdAfterWrite(
             scope.hold,
             {
-              write: writeLabel(isPublic),
+              write: holdLabel(mode),
               reads: roadmapPageReads(roadmap.id),
               since: scope.since,
             },
@@ -201,8 +188,11 @@ export function useControllerSave(
       }
       if (scope.letGo()) return { kind: "let-go" }
       const phaseAfter = controller.getSnapshot().phase
+      const editAccessEnded =
+        phaseAfter === "forbidden" ||
+        (appError.kind === "forbidden" && cachedSelf()?.canEdit === false)
       const handledByController =
-        appError.kind === "forbidden" ||
+        editAccessEnded ||
         appError.kind === "unauthenticated" ||
         phaseAfter === "sync-failed"
       return handledByController
@@ -217,13 +207,11 @@ export function useControllerSave(
         if (!saved.held) {
           return {
             kind: "saved",
-            public: saved.isPublic,
             roadmap: outcome.roadmap,
             replayed: outcome.replayed,
             deferred: false,
           }
         }
-        const didPublic = saved.isPublic
         const savedRoadmap = outcome.roadmap
         const wasReplayed = outcome.replayed
         void saved.held.then(() => {
@@ -232,42 +220,27 @@ export function useControllerSave(
             cachedRoadmapItems(queryClient, scope.tenantSlug, roadmap.id),
           )
           onDeferredSettled({
-            public: didPublic,
+            kind: "saved",
+            mode,
             roadmap: savedRoadmap,
             replayed: wasReplayed,
           })
         })
         return {
           kind: "saved",
-          public: didPublic,
           roadmap: outcome.roadmap,
           replayed: outcome.replayed,
           deferred: true,
         }
       }
       case "already-saved": {
-        // An earlier `save-draft` never publishes; only apply `beforeReadBack` when the
-        // earlier consumed Save already satisfied this request's publication semantics.
-        const fulfilledMode =
-          mode === "save-draft" || outcome.mode === "save-and-publish"
-        if (fulfilledMode) beforeReadBack?.(scope)
+        const readBackStartedAt = Date.now()
         const { readBack, letGo } = await readBackFor(outcome, null)
         if (letGo) return { kind: "let-go" }
-        const didPublic = outcome.mode === "save-and-publish"
-        if (!fulfilledMode) {
-          return {
-            kind: "already-saved",
-            mode: outcome.mode,
-            public: didPublic,
-            scope,
-            readBack,
-            deferred: false,
-          }
-        }
         const holding = holdAfterWrite(
           scope.hold,
           {
-            write: writeLabel(didPublic),
+            write: holdLabel(outcome.mode),
             reads: roadmapPageReads(roadmap.id),
             since: scope.since,
           },
@@ -277,15 +250,17 @@ export function useControllerSave(
         if (holding) {
           void holding.then(() => {
             if (scope.letGo()) return
-            onDeferredSettled({ public: didPublic })
+            onDeferredSettled({
+              kind: "already-saved",
+              mode: outcome.mode,
+              roadmap: freshSelf(readBackStartedAt),
+            })
           })
         }
         return {
           kind: "already-saved",
           mode: outcome.mode,
-          public: didPublic,
-          scope,
-          readBack,
+          roadmap: holding ? undefined : freshSelf(readBackStartedAt),
           deferred: holding !== null,
         }
       }
@@ -295,7 +270,7 @@ export function useControllerSave(
         const holding = holdAfterWrite(
           scope.hold,
           {
-            write: writeLabel(roadmap.published),
+            write: holdLabel(mode),
             reads: roadmapPageReads(roadmap.id),
             since: scope.since,
           },
@@ -312,7 +287,7 @@ export function useControllerSave(
           if (freshList === undefined) return
           const freshRoadmap = freshList.find(({ id }) => id === roadmap.id)
           if (!freshRoadmap) {
-            if (removeStoreOnNotFound) store.removeRoadmap(roadmap.id)
+            store.removeRoadmap(roadmap.id)
             return
           }
           const freshItems = cachedRoadmapItems(
@@ -357,10 +332,15 @@ export function useControllerSave(
           unlisted: unlistedNames(outcome.unlisted, lists),
         }
       }
+      case "snapshot-unreadable": {
+        const { letGo } = await readBackFor(outcome, null)
+        if (letGo) return { kind: "let-go" }
+        return { kind: "snapshot-unreadable" }
+      }
       case "roadmap-not-found": {
         const { letGo } = await readBackFor(outcome, null)
         if (letGo) return { kind: "let-go" }
-        if (removeStoreOnNotFound) store.removeRoadmap(roadmap.id)
+        store.removeRoadmap(roadmap.id)
         return { kind: "roadmap-not-found" }
       }
       case "version-conflict":

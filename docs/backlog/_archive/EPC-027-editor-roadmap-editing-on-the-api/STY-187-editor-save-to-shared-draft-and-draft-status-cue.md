@@ -239,7 +239,7 @@ scratch.version_conflict` closes the Save dialog and enters `STY-186`'s `1A3` st
 - **D12** (owner, 2026-12-16, grilling R1 #8a, after consulting Opus; refined in PR review):
   split S3 (secondary atomic `Save and publish`, `2A2`/`2B1`) and S4 (`3A` quiet header
   draft status cue) verbatim into
-  [STY-217](../../EPC-027-editor-roadmap-editing-on-the-api/STY-217-editor-secondary-save-and-publish-and-draft-status-cue.md) (`Proposed`)
+  [STY-217](STY-217-editor-secondary-save-and-publish-and-draft-status-cue.md) (`Proposed`)
   so both PRs fit one delivery context window and full-diff review (`~1,600–2,100` lines
   each) while nothing `PUT`s the scratch outside `STY-186`'s single-writer controller.
   Interim cut between `STY-187` and `STY-188`: `STY-187` lets a lead publish an

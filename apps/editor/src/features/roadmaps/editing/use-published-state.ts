@@ -12,12 +12,7 @@ import {
 import { type AppErrorKind, toAppError } from "@/lib/errors"
 import { localToday } from "@/lib/local-today"
 
-import { cachedRoadmaps } from "../hooks/roadmap-queries"
-import { patchQueryData } from "../hooks/use-publish-roadmap-changes"
-import {
-  type RoadmapWriteScope,
-  useRoadmapWriteScope,
-} from "../hooks/use-roadmap-write-scope"
+import { useRoadmapWriteScope } from "../hooks/use-roadmap-write-scope"
 import { useSetRoadmapPublished } from "../hooks/use-set-roadmap-published"
 import { holdAfterWrite, writeAnswer } from "../write-hold/hold-after-write"
 import { roadmapPageReads } from "../write-hold/read-back"
@@ -33,7 +28,7 @@ import {
 } from "./pending-changes-context"
 import { publishAction, type PublishNotice } from "./pending-changes-store"
 import { cachedChoiceLists, unlistedNames } from "./unlisted-names"
-import { CURRENT_TEXT, useControllerSave } from "./use-controller-save"
+import { CURRENT_TEXT } from "./use-controller-save"
 import {
   useScratchSyncController,
   useScratchSyncSnapshot,
@@ -108,10 +103,10 @@ export interface PublishedState {
  * roadmap is under way, and while a conflict is still to decide.
  *
  * In API mode, standalone publishing of a saved shared-draft version (`2C2` `Publish now…`
- * and unpublished `"Publish roadmap"`) lives in `usePublishSnapshot` (STY-187 S6, D8);
- * this hook handles API-mode `"Unpublish roadmap"` via `useSetRoadmapPublished` and retains
- * its `ScratchSyncController.publishWithChanges` (`mode: "save-and-publish"`) branch for
- * `STY-217`'s atomic `"Save and publish"` shortcut (STY-186 D16, D18).
+ * and unpublished `"Publish roadmap"`) lives in `usePublishSnapshot` (STY-187 S6, D8) and
+ * atomic `"Save and publish"` lives in `usePublish` (`mode: "save-and-publish"`, STY-217);
+ * this hook handles Google Sheets Publish/Unpublish and API-mode `"Unpublish roadmap"` via
+ * `useSetRoadmapPublished` while waiting on any active controller save (`phase === "saving"`).
  */
 export function usePublishedState(
   roadmap: Roadmap,
@@ -124,7 +119,6 @@ export function usePublishedState(
   const snapshot = usePendingChanges()
   const controller = useScratchSyncController(roadmap.id)
   const scratchSnapshot = useScratchSyncSnapshot(controller)
-  const runControllerSave = useControllerSave(roadmap)
   const { setPublished, writing } = useSetRoadmapPublished(roadmap, {
     currentText: CURRENT_TEXT,
   })
@@ -134,7 +128,6 @@ export function usePublishedState(
     null,
   )
   const [markUpdated, setMarkUpdated] = useState(false)
-  const [savingWithController, setSavingWithController] = useState(false)
   const [notice, setNotice] = useState<PublishedStateOutcomeNotice | null>(null)
   // React Compiler keeps this stable so a confirmation's dwell does not restart.
   const dismissNotice = () => {
@@ -157,7 +150,6 @@ export function usePublishedState(
   const scratchBlocksPublish = publishing && options.scratchPublishHeld
   const pending =
     writing ||
-    savingWithController ||
     scratchSnapshot?.phase === "saving" ||
     snapshot.publishing.has(roadmap.id)
   // Keep a confirmed dialog mounted until its outcome can take focus.
@@ -165,18 +157,17 @@ export function usePublishedState(
     setOpen(false)
   }
 
-  const writeViaRepository = async (
-    publishingTarget: boolean,
-    sent: RoadmapChanges | undefined,
+  const write = async (
+    { publishing: publishingTarget }: PublishedStateQuestion,
     today: string | undefined,
-    boundScope?: RoadmapWriteScope,
-    target?: Roadmap,
   ) => {
+    const now = store.getSnapshot().changes.get(roadmap.id)
+    const sent = publishingTarget && countChanges(now) > 0 ? now : undefined
     if (sent && !store.startPublish(roadmap.id)) return
     const kept = sent !== undefined
     const action = publishAction(roadmap)
     // The scope it is made in, for its answer, though the tab may move (STY-142 S2).
-    const scope = boundScope ?? startScope()
+    const scope = startScope()
     const lists = cachedChoiceLists(queryClient, scope.keys)
     /** Clears the in-flight publish slot without recording a store notice. */
     const clearPublish = () => {
@@ -193,7 +184,7 @@ export function usePublishedState(
       : { published: false as const }
     let setResult: Awaited<ReturnType<typeof setPublished>>
     try {
-      setResult = await setPublished(request, scope, target)
+      setResult = await setPublished(request, scope)
     } catch (error) {
       clearPublish()
       if (scope.letGo()) return
@@ -295,123 +286,6 @@ export function usePublishedState(
     }
     if (sent) store.finishPublish(roadmap.id, stored)
     setNotice(shown)
-  }
-
-  const write = async (
-    { publishing: publishingTarget }: PublishedStateQuestion,
-    today: string | undefined,
-  ) => {
-    const now = store.getSnapshot().changes.get(roadmap.id)
-    const sent = publishingTarget && countChanges(now) > 0 ? now : undefined
-    if (
-      controller !== null &&
-      publishingTarget &&
-      (sent !== undefined || today !== undefined)
-    ) {
-      if (sent && !store.startPublish(roadmap.id)) return
-      setSavingWithController(true)
-      const kept = sent !== undefined
-      const action = publishAction(roadmap)
-      const result = await runControllerSave({
-        controller,
-        mode: "save-and-publish",
-        today,
-        removeStoreOnNotFound: sent !== undefined,
-        beforeReadBack: (scope) => {
-          patchQueryData<readonly Roadmap[]>(
-            queryClient,
-            scope.keys.list(),
-            (roadmaps) =>
-              roadmaps.map((each) =>
-                each.id === roadmap.id ? { ...each, published: true } : each,
-              ),
-          )
-        },
-        writeLabel: () => "published",
-        onDeferredSettled: () => {
-          setNotice({ kind: "set", published: true, withChanges: kept })
-        },
-      }).finally(() => {
-        setSavingWithController(false)
-      })
-
-      let stored: PublishNotice | null = null
-      let shown: PublishedStateOutcomeNotice | null = null
-      switch (result.kind) {
-        case "saved":
-          shown = result.deferred
-            ? null
-            : { kind: "set", published: true, withChanges: kept }
-          break
-        case "already-saved": {
-          if (result.mode === "save-and-publish") {
-            shown = result.deferred
-              ? null
-              : { kind: "set", published: true, withChanges: kept }
-            break
-          }
-          // An earlier uncertain `save-draft` committed the edits without publishing: release
-          // the pending-changes slot and follow with standalone `POST …/publish`.
-          if (sent) store.finishPublish(roadmap.id, null)
-          if (!result.readBack) {
-            void holdAfterWrite(
-              result.scope.hold,
-              {
-                write: "published",
-                reads: roadmapPageReads(roadmap.id),
-                since: result.scope.since,
-              },
-              "lost",
-              false,
-            )
-            return
-          }
-          const freshList = cachedRoadmaps(queryClient, result.scope.tenantSlug)
-          const fresh = freshList?.find((each) => each.id === roadmap.id)
-          if (freshList !== undefined && fresh === undefined) return
-          if (fresh?.published) {
-            setNotice({ kind: "changed" })
-            return
-          }
-          await writeViaRepository(
-            true,
-            undefined,
-            undefined,
-            result.scope,
-            fresh ?? roadmap,
-          )
-          return
-        }
-        case "refused":
-          stored = {
-            action,
-            kind: "refused",
-            conflicts: result.conflicts,
-            removed: result.removed,
-          }
-          break
-        case "not-listed":
-          stored = { action, kind: "not-listed", unlisted: result.unlisted }
-          break
-        case "failed":
-          shown = {
-            kind: "failed",
-            published: true,
-            error: result.error,
-            kept,
-          }
-          break
-        case "unconfirmed":
-        case "roadmap-not-found":
-        case "handled-by-controller":
-        case "let-go":
-          break
-      }
-      if (sent) store.finishPublish(roadmap.id, stored)
-      setNotice(shown)
-      return
-    }
-    await writeViaRepository(publishingTarget, sent, today)
   }
 
   return {

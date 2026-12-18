@@ -1,7 +1,7 @@
-import { openEditItemDialog } from "../fixtures/form-dialogs"
 import { scrollsSideways } from "../fixtures/layout"
 import { useLanguage } from "../fixtures/look"
 import { expect, test } from "./fixtures/test"
+import { leaveUnsyncedEdit } from "./fixtures/unsynced-edit"
 
 // STY-168, STY-198: a roadmap's Assigned leads panel, a bottom sheet on a phone, and its
 // Unassign myself question (with and without private edits), in Cymraeg, whose copy is
@@ -42,21 +42,7 @@ test("the Welsh Unassign myself question with private edits fits 375px without c
   api,
 }) => {
   api.signIn()
-  await page.route("**/roadmaps/*/scratch", async (route) => {
-    if (route.request().method() === "PUT") {
-      await route.abort("failed")
-      return
-    }
-    await route.fallback()
-  })
-
-  await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
-  const editDialog = await openEditItemDialog(page, "Book GP appointments")
-  await editDialog.getByRole("textbox", { name: "Title" }).fill("GP booking")
-  await editDialog.getByRole("button", { name: "Done" }).click()
-  await expect(page.getByRole("main").getByRole("alert")).toContainText(
-    "Couldn't sync your private edits",
-  )
+  await leaveUnsyncedEdit(page)
 
   await page.getByRole("button", { name: "Language English" }).click()
   await page.getByRole("menuitemradio", { name: "Cymraeg" }).click()

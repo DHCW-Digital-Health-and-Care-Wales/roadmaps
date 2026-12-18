@@ -241,8 +241,11 @@ export function useLeadWrite(tenantSlug: string, roadmap: Roadmap) {
         ) {
           return { kind: "problem", problem: { kind: "unconfirmed" } }
         }
-        const keepsEditing = fresh.roadmap?.canEdit ?? bound.editsAny
-        if (!keepsEditing && fresh.roadmap === undefined) withdrawEditing(bound)
+        // If a fresh roadmap list arrived it already carries the server's `canEdit`;
+        // fall back to `withdrawEditing` only when no fresh list arrived and `!editsAny`.
+        if (fresh.roadmap === undefined && !bound.editsAny) {
+          withdrawEditing(bound)
+        }
         return { kind: "left", discarded: false }
       }
     }

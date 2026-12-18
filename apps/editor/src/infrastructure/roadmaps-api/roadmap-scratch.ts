@@ -192,21 +192,22 @@ function indexSeededTags(
 }
 
 /**
- * Shared tag-ID resolvers for private scratch writes and save-refusal name lookup:
- * resolves tenant IDs from `resolvedTags` before `pendingTags`, optionally mints stable
- * UUIDv7s for newly typed names (`mintMissing: true`), and records every known tag's
- * names in `tagNames`.
+ * Shared tag-ID resolvers for private scratch writes (`mode: "write"`, strict and
+ * minting stable UUIDv7s for newly typed names) and save-refusal name lookup
+ * (`mode: "lookup"`, non-minting and omitting unknown entries). Both record every
+ * known tag's names in `tagNames`.
  */
 function privateTagResolvers(
   seededPending: readonly ScratchTag[],
   seededResolved: readonly ScratchTag[],
-  { mintMissing }: { readonly mintMissing: boolean },
+  { mode }: { readonly mode: "write" | "lookup" },
 ): {
   readonly resolvers: TagIdResolvers
   readonly tagNames: Map<string, LocalisedText>
   readonly usedPendingByKey: Map<string, ScratchTag>
   readonly usedResolvedByKey: Map<string, ScratchTag>
 } {
+  const strict = mode === "write"
   const usedIds = new Set<string>()
   const resolvedByKey = indexSeededTags(seededResolved, usedIds)
   const pendingByKey = indexSeededTags(
@@ -227,7 +228,7 @@ function privateTagResolvers(
     ...new Set(
       tags.flatMap(({ id, en, cy }) => {
         if (id === null) {
-          if (mintMissing) {
+          if (strict) {
             throw unsendable("A loaded base tag has no tenant ID")
           }
           return []
@@ -247,7 +248,7 @@ function privateTagResolvers(
         }
         const collapsed = collapseTagName(en)
         if (collapsed === "") {
-          if (mintMissing) throw unsendable("A tag's name is blank")
+          if (strict) throw unsendable("A tag's name is blank")
           return []
         }
         const key = tagNameKey(collapsed)
@@ -261,7 +262,7 @@ function privateTagResolvers(
         }
         let pending = pendingByKey.get(key)
         if (pending === undefined) {
-          if (!mintMissing) return []
+          if (!strict) return []
           const minted = createUnusedId(usedIds, createUuid7)
           usedIds.add(minted)
           pending = { id: minted, en: collapsed, cy: "" }
@@ -284,6 +285,9 @@ function privateTagResolvers(
   }
 }
 
+/** Placeholder revision passed to `buildScratchRequest` when building refusal lookup context (never sent). */
+const REFUSAL_LOOKUP_REVISION = 1
+
 /**
  * `changes` as the scratch `PUT …/scratch` keeps for live private sync (STY-225 S1,
  * STY-186 D2, D9–D10): keeps dormant edits beneath active removals so reload + Undo
@@ -301,7 +305,7 @@ export function privateScratchWrite({
   resolvedTags: seededResolved = [],
 }: WriteScratchInput): PrivateScratchWrite {
   const { resolvers, usedPendingByKey, usedResolvedByKey } =
-    privateTagResolvers(seededPending, seededResolved, { mintMissing: true })
+    privateTagResolvers(seededPending, seededResolved, { mode: "write" })
 
   const draft = buildScratchRequest(
     changes,
@@ -324,9 +328,10 @@ export function privateScratchWrite({
 
 /**
  * Builds the `SaveRefusalWrite` context `refusedSave` needs when `POST …/save` or
- * `POST …/save-and-publish` answers `409 roadmap.choice_not_listed` for a scratch saved
- * through the live sync controller (STY-226 S1, STY-186 D9, D16): names every active
- * tag ID from `item.tags`, `resolvedTags` and `pendingTags` without minting new IDs.
+ * `POST …/save-and-publish` answers `409 roadmap.conflict` or
+ * `409 roadmap.choice_not_listed` for a scratch saved through the live sync controller
+ * (STY-226 S1, STY-186 D9, D16): names every active tag ID from `item.tags`,
+ * `resolvedTags` and `pendingTags` without minting new IDs.
  */
 export function saveRefusalWrite(
   changes: RoadmapChanges,
@@ -336,12 +341,12 @@ export function saveRefusalWrite(
   const { resolvers, tagNames } = privateTagResolvers(
     seededPending,
     seededResolved,
-    { mintMissing: false },
+    { mode: "lookup" },
   )
   const request = buildScratchRequest(
     changes,
     sentEdits(changes),
-    1,
+    REFUSAL_LOOKUP_REVISION,
     null,
     resolvers,
   )

@@ -115,38 +115,49 @@ local discard, sends no DELETE and ignores late answers.
     sends zero `DELETE` in `forbidden` tab-only mode, and returns
     `{ status: "blocked" }` in `1A6` `unreadable`), `discardUnreadable()`
     (explicit confirmed `{ mode: "unconditional" }` `DELETE` for `1A6`),
-    `save(options?)` (D9, preserving edits and undos made during Save, retaining
-    failed swapped-tag rewrites across Retry/Save, and checking `GET …/scratch`
-    after `unconfirmed` or post-call `5xx`/network failures),
+    `save(options?)` (D9, preserving edits and undos made during Save, while
+    `afterSaved` awaits read-back, or after an unconfirmed/failed Save via
+    `recordUserSaveUndos` + `settleAfterSave` in `pending-changes.ts`, retaining
+    failed swapped-tag rewrites across Retry/Save, checking `GET …/scratch`
+    after `unconfirmed`, post-call `5xx`/network or `401` replay failures —
+    treating `absent` as consumed by that Save and returning
+    `{ status: "already-saved" }` on a retried Save with no remaining edits),
     `publishWithChanges(options?)` (D16, including
     `markedUpdated(NO_CHANGES, today)` with transient scratch cleanup on
     failed/refused Save), `resumeForPerson(personId)` (same-person `401`
     recovery for reads and versioned auto-`PUT`/`DELETE` only — never
     auto-resumes Save, Publish, confirmed Discard or unconditional `1A6`
     `DELETE`), and `detach()` (D15 generation bump + state reset with zero
-    `DELETE`).
+    `DELETE`). If a Refresh adopts another tab's newer version or discards
+    locally on server absence, any queued `save` or `discard` made against the
+    earlier view resolves `{ status: "version-conflict" }`.
   - `PendingChangesStore.subscribeChanges(roadmapId, { onUpdate, onDiscard })`
-    notifies `onUpdate` only on `update` and `onDiscard` on `discard`,
-    `discardAll` and `removeRoadmap`; the controller detaches synchronously on
-    external `onDiscard` so lifecycle let-go sends zero `DELETE …/scratch` even
-    if a caller clears the store directly.
+    notifies `onUpdate(next, previous, source)` on `update` (where
+    `reconcileOnRead` in `pending-changes-provider.tsx` tags read reconciliation
+    as `source: "reconcile"`) and `onDiscard` on `discard`, `discardAll` and
+    `removeRoadmap`; the controller detaches synchronously on external
+    `onDiscard` so lifecycle let-go sends zero `DELETE …/scratch` even if a
+    caller clears the store directly. Consequently, once `STY-186` activates
+    live sync, `DiscardDialog` must call `controller.discard()` rather than
+    `store.discard()` directly.
   - Snapshot fields (`phase`, `version`, `baseRevision`, `updatedAt`,
     `unsyncedCount`, `hasUnsyncedWork`, `editingHeld`, `error`,
-    `conflictServerState`, `droppedOrphanCount`, `pendingTags`, `resolvedTags`)
-    supply `STY-186`'s status bar/recovery banners and `STY-198`'s unsynced-only
-    leave warnings (`hasUnsyncedWork`). Types internal to
-    `scratch-sync-controller.ts` (`ScratchSyncPhase`, `ScratchSyncSnapshot`,
-    `SaveActionOptions`, `SaveActionOutcome`, `DiscardActionOutcome`,
-    `ConflictServerState`) can be exported by `STY-186` when UI components name
-    them directly.
+    `conflictServerState`, `droppedOrphanCount`,
+    `staleCacheAfterUnconfirmedSave`, `pendingTags`, `resolvedTags`) supply
+    `STY-186`'s status bar/recovery banners, stale-cache refetch trigger after a
+    consumed unconfirmed Save, and `STY-198`'s unsynced-only leave warnings
+    (`hasUnsyncedWork`). Types internal to `scratch-sync-controller.ts`
+    (`ScratchSyncPhase`, `ScratchSyncSnapshot`, `SaveActionOptions`,
+    `SaveActionOutcome`, `DiscardActionOutcome`, `ConflictServerState`) can be
+    exported by `STY-186` when UI components name them directly.
 - **Registry, `HeldState` & composition (`STY-186`, `STY-198`)**:
   `HeldState.scratchSync` (`ScratchSyncRegistry` in
   `apps/editor/src/features/roadmaps/editing/scratch-sync-registry.ts`) lazily
   creates controllers per `(tenantSlug, roadmapId)` (`null` in Sheets mode) and
   exposes `controllerFor`, `unsyncedRoadmapCount` + `subscribe` (for `STY-198`),
-  `handleAuthState` (tracking `expired → connected`, including across an
-  interposed `connecting` state, for same-person resume and removed-tenant /
-  person-mismatch fail-closed detach), and `detachRoadmap` / `detachTenant` /
+  `handleAuthState` (tracking `expired → connected`, including across
+  interposed `connecting` / `ready` states without sign-out, for same-person
+  resume and removed-tenant / person-mismatch fail-closed detach), and `detachRoadmap` / `detachTenant` /
   `detachAll`. `HeldState.discard` detaches affected controllers before
   discarding `pendingChanges`, `writeHold` and `queryClient`. Wiring
   `handleAuthState` in production auth subscriptions and explicit

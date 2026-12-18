@@ -461,6 +461,183 @@ export function settleReadBack(
 }
 
 /**
+ * Reverse edits recorded when a user explicitly undoes a sent roadmap field, item field
+ * or pending new item while a Save is in flight, awaiting read-back or unconfirmed
+ * (STY-226 S1).
+ */
+export interface ReverseEdits {
+  readonly roadmap: Partial<Record<EditableRoadmapField, FieldChange>>
+  readonly items: readonly ItemChanges[]
+  readonly removals: readonly ItemRemoval[]
+}
+
+/**
+ * Updates `existing` reverse edits from one user store transition (`previous` → `next`)
+ * relative to `sent`: any field or new item present in `sent` and `previous` that the
+ * user's edit removed becomes a reverse edit from the saved value back to its base; any
+ * field or new item re-entered by a later user edit clears its reverse entry so
+ * `settlePublished` handles the new value directly. Never call for read reconciliation.
+ */
+export function recordUserSaveUndos(
+  existing: ReverseEdits | null,
+  previous: RoadmapChanges,
+  next: RoadmapChanges,
+  sent: RoadmapChanges,
+): ReverseEdits | null {
+  const roadmapEntries = new Map<EditableRoadmapField, FieldChange>(
+    Object.entries(existing?.roadmap ?? {}) as [
+      EditableRoadmapField,
+      FieldChange,
+    ][],
+  )
+  for (const field of EDITABLE_ROADMAP_FIELDS) {
+    const sentField = sent.roadmap[field]
+    if (sentField === undefined) continue
+    if (next.roadmap[field] !== undefined) {
+      roadmapEntries.delete(field)
+    } else if (previous.roadmap[field] !== undefined) {
+      roadmapEntries.set(field, {
+        base: sentField.value,
+        value: sentField.base,
+      })
+    }
+  }
+  const roadmap = Object.fromEntries(roadmapEntries) as Partial<
+    Record<EditableRoadmapField, FieldChange>
+  >
+
+  const items: {
+    readonly item: RoadmapItem
+    readonly position: number
+    readonly fields: Map<EditableItemField, FieldChange>
+  }[] = (existing?.items ?? []).map((entry) => ({
+    item: entry.item,
+    position: entry.position,
+    fields: new Map(
+      Object.entries(entry.fields) as [EditableItemField, FieldChange][],
+    ),
+  }))
+  for (const sentEntry of sent.items) {
+    if (removalOf(sent, sentEntry)) continue
+    const prevEntry = previous.items.find((each) => sameTarget(each, sentEntry))
+    const nextEntry = next.items.find((each) => sameTarget(each, sentEntry))
+    const nextRemoved = Boolean(removalOf(next, sentEntry))
+    let reversedEntry = items.find((each) => sameTarget(each, sentEntry))
+
+    for (const field of EDITABLE_ITEM_FIELDS) {
+      const sentField = sentEntry.fields[field]
+      if (sentField === undefined) continue
+      if (nextRemoved || nextEntry?.fields[field] !== undefined) {
+        reversedEntry?.fields.delete(field)
+      } else if (prevEntry?.fields[field] !== undefined) {
+        if (!reversedEntry) {
+          reversedEntry = {
+            item: applyItemChanges(sentEntry.item, sentEntry),
+            position: sentEntry.position,
+            fields: new Map(),
+          }
+          items.push(reversedEntry)
+        }
+        reversedEntry.fields.set(field, {
+          base: sentField.value,
+          value: sentField.base,
+        })
+      }
+    }
+  }
+  const keptItems: ItemChanges[] = items.flatMap(
+    ({ item, position, fields }) =>
+      fields.size === 0
+        ? []
+        : [
+            {
+              item,
+              position,
+              fields: Object.fromEntries(fields),
+            },
+          ],
+  )
+
+  const removals = [...(existing?.removals ?? [])]
+  for (const sentNew of sent.newItems) {
+    const wasPresent = previous.newItems.some((each) => each.id === sentNew.id)
+    const isPresent = next.newItems.some((each) => each.id === sentNew.id)
+    const idx = removals.findIndex((each) => each.item.id === sentNew.id)
+    if (isPresent) {
+      if (idx !== -1) removals.splice(idx, 1)
+    } else if (wasPresent && idx === -1) {
+      removals.push({ item: shownNewItem(sentNew), position: -1 })
+    }
+  }
+
+  if (isEmpty(roadmap) && keptItems.length === 0 && removals.length === 0) {
+    return null
+  }
+  return { roadmap, items: keptItems, removals }
+}
+
+function mergeReverseEdits(
+  settled: RoadmapChanges,
+  undos: ReverseEdits | null,
+): RoadmapChanges {
+  if (!undos) return settled
+  const roadmap: RoadmapChanges["roadmap"] = { ...settled.roadmap }
+  for (const [field, change] of Object.entries(undos.roadmap) as [
+    EditableRoadmapField,
+    FieldChange,
+  ][]) {
+    roadmap[field] ??= change
+  }
+
+  const items = settled.items.map((entry) => ({
+    ...entry,
+    fields: { ...entry.fields },
+  }))
+  for (const reversed of undos.items) {
+    const existing = items.find((each) => sameTarget(each, reversed))
+    if (existing) {
+      for (const [field, change] of Object.entries(reversed.fields) as [
+        EditableItemField,
+        FieldChange,
+      ][]) {
+        existing.fields[field] ??= change
+      }
+    } else {
+      items.push(reversed)
+    }
+  }
+
+  const removals = [...settled.removals]
+  for (const removal of undos.removals) {
+    if (!removals.some((each) => sameTarget(each, removal))) {
+      removals.push(removal)
+    }
+  }
+
+  return { ...settled, roadmap, items, removals }
+}
+
+/**
+ * Settles `sent` out of `changes` once a Save has landed, preserving any user `undos`
+ * recorded while Save was in flight, awaiting read-back or unconfirmed, and reconciling
+ * against `readBackItems` when supplied (STY-226 S1).
+ */
+export function settleAfterSave(
+  changes: RoadmapChanges,
+  sent: RoadmapChanges,
+  undos: ReverseEdits | null,
+  readBackItems?: readonly RoadmapItem[],
+): RoadmapChanges {
+  if (!undos) {
+    return readBackItems
+      ? settleReadBack(changes, sent, readBackItems)
+      : settlePublished(changes, sent)
+  }
+  const merged = mergeReverseEdits(settlePublished(changes, sent), undos)
+  return readBackItems ? reconcileItems(merged, readBackItems) : merged
+}
+
+/**
  * An entry's turn among the items that show last in their placement (STY-051 S1): its
  * place among the roadmap's pending moves, in the order they were made (D3); none for
  * an entry that moves nothing. A new item's turn follows them all: `newItemTurn`.

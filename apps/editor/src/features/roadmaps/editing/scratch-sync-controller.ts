@@ -10,11 +10,7 @@
 
 import { removalOf } from "@/domain/roadmap/item-removal"
 import {
-  EDITABLE_ITEM_FIELDS,
-  EDITABLE_ROADMAP_FIELDS,
-  type EditableItemField,
-  type EditableRoadmapField,
-  type FieldChange,
+  type Conflict,
   type ItemChanges,
   type ItemRemoval,
   markedUpdated,
@@ -22,10 +18,8 @@ import {
   type NotListedRefusal,
   pendingTags as pendingItemTags,
   type RoadmapChanges,
-  sameTarget,
   tagNameKey,
   tagsOf,
-  type Conflict,
 } from "@/domain/roadmap/roadmap-changes"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
@@ -41,15 +35,17 @@ import { AppError, type AppErrorKind, toAppError } from "@/lib/errors"
 
 import type { WriteHoldStore, WriteStamp } from "../write-hold/write-hold-store"
 import {
-  applyItemChanges,
   countChanges,
   reconcileItems,
   reconcileRoadmap,
-  settlePublished,
-  settleReadBack,
-  shownNewItem,
+  recordUserSaveUndos,
+  type ReverseEdits,
+  settleAfterSave,
 } from "./pending-changes"
-import type { PendingChangesStore } from "./pending-changes-store"
+import type {
+  PendingChangesStore,
+  PendingUpdateSource,
+} from "./pending-changes-store"
 import { settleOrders } from "./pending-orders"
 
 type ScratchSyncPhase =
@@ -98,6 +94,12 @@ interface ScratchSyncSnapshot {
   readonly conflictServerState: ConflictServerState | null
   /** Active orphan item edits dropped on hydration/Refresh (D8). */
   readonly droppedOrphanCount: number
+  /**
+   * `true` when an unconfirmed or failed Save was later found consumed on the server
+   * (`GET …/scratch` returned absent) without a caller-driven read-back, signalling
+   * `STY-186` to refetch the roadmap and its items. Cleared on Refresh, Load latest or detach.
+   */
+  readonly staleCacheAfterUnconfirmedSave: boolean
   /** Private pending tags known for this roadmap (stable UUIDv7s keyed by `tagNameKey`, D9). */
   readonly pendingTags: readonly ScratchTag[]
   /** Resolved tenant tags preserved across private scratch writes (STY-225 S1). */
@@ -114,6 +116,7 @@ type DiscardActionOutcome =
 
 type SaveActionOutcome =
   | { readonly status: "saved"; readonly public: boolean }
+  | { readonly status: "already-saved" }
   | { readonly status: "unconfirmed" }
   | { readonly status: "version-conflict" }
   | { readonly status: "unreadable" }
@@ -149,10 +152,12 @@ interface SaveActionOptions {
 export interface ScratchSyncController {
   readonly getSnapshot: () => ScratchSyncSnapshot
   readonly subscribe: (listener: () => void) => () => void
+  /** Mount entry point: hydrates once per tab, or compares versions on remount (D14). */
   readonly hydrate: (
     roadmap: Roadmap,
     items: readonly RoadmapItem[],
   ) => Promise<void>
+  /** `More → Refresh` entry point: shares `hydrate`'s single-flight version check (D14). */
   readonly refresh: (
     roadmap: Roadmap,
     items: readonly RoadmapItem[],
@@ -196,23 +201,24 @@ type FailedOperation = "write" | "discard" | null
 type QueueSettleReason =
   "let-go" | "forbidden" | "unauthenticated" | "not-found"
 
-interface ReverseEdits {
-  readonly roadmap: Partial<Record<EditableRoadmapField, FieldChange>>
-  readonly items: readonly ItemChanges[]
-  readonly removals: readonly ItemRemoval[]
+interface TrackedSave {
+  readonly sent: RoadmapChanges
+  undos: ReverseEdits | null
 }
 
-interface UncertainSaveState {
+interface UncertainSaveState extends TrackedSave {
   readonly version: string
-  readonly sent: RoadmapChanges
-  readonly undosDuringSave: ReverseEdits | null
 }
+
+type BlockedResult<T> =
+  | { readonly kind: "resolve"; readonly outcome: T }
+  | { readonly kind: "reject"; readonly error: AppError }
 
 type QueuedAction =
   | {
       readonly kind: "hydrate"
-      roadmap: Roadmap
-      items: readonly RoadmapItem[]
+      readonly roadmap: Roadmap
+      readonly items: readonly RoadmapItem[]
       readonly resolvers: (() => void)[]
       settled: boolean
     }
@@ -292,6 +298,7 @@ const INITIAL_SNAPSHOT: ScratchSyncSnapshot = {
   error: null,
   conflictServerState: null,
   droppedOrphanCount: 0,
+  staleCacheAfterUnconfirmedSave: false,
   pendingTags: [],
   resolvedTags: [],
 }
@@ -347,149 +354,78 @@ function replaceTagsByKey(
   mergeTagsByKey(target, tags)
 }
 
-/**
- * Computes reverse edits for fields or new items the user explicitly undid while a
- * Save was in flight (STY-226 S1), so Save settlement never discards those undos.
- */
-function computeUndosDuringSave(
-  current: RoadmapChanges,
-  sent: RoadmapChanges,
-): ReverseEdits | null {
-  const roadmap: Partial<Record<EditableRoadmapField, FieldChange>> = {}
-  for (const field of EDITABLE_ROADMAP_FIELDS) {
-    const sentField = sent.roadmap[field]
-    if (sentField !== undefined && current.roadmap[field] === undefined) {
-      roadmap[field] = { base: sentField.value, value: sentField.base }
-    }
+function finishVoidAction(
+  action: Extract<
+    QueuedAction,
+    { kind: "hydrate" | "load-latest" | "refresh" }
+  >,
+): void {
+  if (action.settled) return
+  action.settled = true
+  if (action.kind === "hydrate") {
+    for (const resolve of action.resolvers) resolve()
+  } else {
+    action.resolve()
   }
-
-  const items: ItemChanges[] = []
-  for (const sentEntry of sent.items) {
-    if (removalOf(sent, sentEntry) || removalOf(current, sentEntry)) continue
-    const currentEntry = current.items.find((each) =>
-      sameTarget(each, sentEntry),
-    )
-    const reversed: Partial<Record<EditableItemField, FieldChange>> = {}
-    for (const field of EDITABLE_ITEM_FIELDS) {
-      const sentField = sentEntry.fields[field]
-      if (
-        sentField !== undefined &&
-        currentEntry?.fields[field] === undefined
-      ) {
-        reversed[field] = { base: sentField.value, value: sentField.base }
-      }
-    }
-    if (Object.keys(reversed).length > 0) {
-      items.push({
-        item: applyItemChanges(sentEntry.item, sentEntry),
-        position: sentEntry.position,
-        fields: reversed,
-      })
-    }
-  }
-
-  const removals: ItemRemoval[] = []
-  for (const sentNew of sent.newItems) {
-    if (!current.newItems.some((each) => each.id === sentNew.id)) {
-      removals.push({ item: shownNewItem(sentNew), position: -1 })
-    }
-  }
-
-  if (
-    Object.keys(roadmap).length === 0 &&
-    items.length === 0 &&
-    removals.length === 0
-  ) {
-    return null
-  }
-  return { roadmap, items, removals }
 }
 
-function mergeReverseEdits(
-  settled: RoadmapChanges,
-  undos: ReverseEdits | null,
-): RoadmapChanges {
-  if (!undos) return settled
-  const roadmap: RoadmapChanges["roadmap"] = { ...settled.roadmap }
-  for (const [field, change] of Object.entries(undos.roadmap) as [
-    EditableRoadmapField,
-    FieldChange,
-  ][]) {
-    roadmap[field] ??= change
-  }
-
-  const items = settled.items.map((entry) => ({
-    ...entry,
-    fields: { ...entry.fields },
-  }))
-  for (const reversed of undos.items) {
-    const existing = items.find((each) => sameTarget(each, reversed))
-    if (existing) {
-      for (const [field, change] of Object.entries(reversed.fields) as [
-        EditableItemField,
-        FieldChange,
-      ][]) {
-        existing.fields[field] ??= change
-      }
-    } else {
-      items.push(reversed)
-    }
-  }
-
-  const removals = [...settled.removals]
-  for (const removal of undos.removals) {
-    if (!removals.some((each) => sameTarget(each, removal))) {
-      removals.push(removal)
-    }
-  }
-
-  return { ...settled, roadmap, items, removals }
+function finishOutcome<T>(
+  action: { settled: boolean; readonly resolve: (value: T) => void },
+  outcome: T,
+): void {
+  if (action.settled) return
+  action.settled = true
+  action.resolve(outcome)
 }
 
-function settleAfterSave(
-  changes: RoadmapChanges,
-  sent: RoadmapChanges,
-  undos: ReverseEdits | null,
-  readBackItems?: readonly RoadmapItem[],
-): RoadmapChanges {
-  if (!undos) {
-    return readBackItems
-      ? settleReadBack(changes, sent, readBackItems)
-      : settlePublished(changes, sent)
-  }
-  const merged = mergeReverseEdits(settlePublished(changes, sent), undos)
-  return readBackItems ? reconcileItems(merged, readBackItems) : merged
+function failAction(
+  action: { settled: boolean; readonly reject: (reason: unknown) => void },
+  reason: unknown,
+): void {
+  if (action.settled) return
+  action.settled = true
+  action.reject(reason)
+}
+
+function applyBlocked<T>(
+  action: {
+    settled: boolean
+    readonly resolve: (value: T) => void
+    readonly reject: (reason: unknown) => void
+  },
+  blocked: BlockedResult<T> | null,
+  fallback: T,
+): void {
+  if (blocked?.kind === "reject") failAction(action, blocked.error)
+  else finishOutcome(action, blocked ? blocked.outcome : fallback)
 }
 
 function settleAction(action: QueuedAction, reason: QueueSettleReason): void {
   if (action.settled) return
-  action.settled = true
   switch (action.kind) {
     case "hydrate":
-      for (const resolve of action.resolvers) resolve()
-      return
     case "load-latest":
     case "refresh":
-      action.resolve()
+      finishVoidAction(action)
       return
     case "discard":
     case "discard-unreadable":
       if (reason === "unauthenticated") {
-        action.reject(new AppError("unauthenticated", { status: 401 }))
+        failAction(action, new AppError("unauthenticated", { status: 401 }))
       } else {
-        action.resolve({ status: reason })
+        finishOutcome(action, { status: reason })
       }
       return
     case "save":
       if (reason === "let-go") {
-        action.resolve({ status: "let-go" })
+        finishOutcome(action, { status: "let-go" })
       } else if (reason === "not-found") {
-        action.resolve({ status: "roadmap-not-found" })
+        finishOutcome(action, { status: "roadmap-not-found" })
       } else if (reason === "forbidden") {
         // Save rejects on 403 to match `usePublish` and trigger STY-181 refetch.
-        action.reject(new AppError("forbidden", { status: 403 }))
+        failAction(action, new AppError("forbidden", { status: 403 }))
       } else {
-        action.reject(new AppError("unauthenticated", { status: 401 }))
+        failAction(action, new AppError("unauthenticated", { status: 401 }))
       }
       return
   }
@@ -522,12 +458,10 @@ export function createScratchSyncController({
   let lastSyncedChanges: RoadmapChanges = NO_CHANGES
   let needsReconcileWriteBack = false
   let needsTagRewrite = false
-  let pausedForUnconfirmed = false
+  let autoSyncPausedUntilEdit = false
+  let staleCacheAfterUnconfirmedSave = false
   let uncertainSave: UncertainSaveState | null = null
-  let inFlightSave: {
-    readonly sent: RoadmapChanges
-    userUpdated: boolean
-  } | null = null
+  let inFlightSave: TrackedSave | null = null
   let failedOperation: FailedOperation = null
   let error: AppErrorKind | null = null
   let conflictServerState: ConflictServerState | null = null
@@ -597,6 +531,7 @@ export function createScratchSyncController({
       error,
       conflictServerState,
       droppedOrphanCount,
+      staleCacheAfterUnconfirmedSave,
       pendingTags: [...pendingTagsByKey.values()],
       resolvedTags: [...resolvedTagsByKey.values()],
     }
@@ -614,7 +549,7 @@ export function createScratchSyncController({
     lastSyncedChanges = NO_CHANGES
     needsReconcileWriteBack = false
     needsTagRewrite = false
-    pausedForUnconfirmed = false
+    autoSyncPausedUntilEdit = false
     uncertainSave = null
     failedOperation = null
     pendingTagsByKey.clear()
@@ -629,6 +564,24 @@ export function createScratchSyncController({
     queue = []
     if (active) settleAction(active, reason)
     for (const entry of pending) settleAction(entry, reason)
+  }
+
+  /**
+   * When Refresh adopts another tab's version or discards locally on server absence,
+   * refuses queued Save/Discard actions made against what the tab showed before Refresh.
+   */
+  const settleQueuedWritesAsVersionConflict = (): void => {
+    const remaining: QueuedAction[] = []
+    for (const entry of queue) {
+      if (entry.kind === "save") {
+        finishOutcome(entry, { status: "version-conflict" })
+      } else if (entry.kind === "discard") {
+        finishOutcome(entry, { status: "version-conflict" })
+      } else {
+        remaining.push(entry)
+      }
+    }
+    queue = remaining
   }
 
   const haltRun = (
@@ -647,6 +600,34 @@ export function createScratchSyncController({
     expiredPersonId = null
     phase = nextPhase
     settleQueue(reason)
+    publish()
+  }
+
+  const enterStaleConflict = (
+    serverState: ConflictServerState,
+    errorKind: AppErrorKind | null = null,
+  ): void => {
+    phase = "stale-conflict"
+    conflictServerState = serverState
+    error = errorKind
+    publish()
+  }
+
+  const enterSyncFailed = (
+    op: Exclude<FailedOperation, null>,
+    errorKind: AppErrorKind,
+  ): void => {
+    phase = "sync-failed"
+    failedOperation = op
+    error = errorKind
+    publish()
+  }
+
+  const clearSyncFailure = (): void => {
+    if (phase !== "sync-failed" || busy) return
+    phase = "synced"
+    error = null
+    failedOperation = null
     publish()
   }
 
@@ -697,6 +678,7 @@ export function createScratchSyncController({
     unsubscribeStore?.()
     unsubscribeStore = null
     droppedOrphanCount = 0
+    staleCacheAfterUnconfirmedSave = false
     latestRoadmap = null
     latestItems = []
     haltRun("idle", "let-go")
@@ -716,6 +698,16 @@ export function createScratchSyncController({
     conflictServerState = null
     phase = "synced"
     publish()
+  }
+
+  const discardTabOnly = (): DiscardActionOutcome => {
+    // Tab-only discard after 403 access loss: zero DELETE .../scratch (S5, D14).
+    applyInternal(() => {
+      store.discard(roadmapId)
+    })
+    droppedOrphanCount = 0
+    publish()
+    return { status: "discarded" }
   }
 
   const reconcileAgainst = (
@@ -777,7 +769,7 @@ export function createScratchSyncController({
   const canAutoSync = (): boolean =>
     attached &&
     hydrated &&
-    !pausedForUnconfirmed &&
+    !autoSyncPausedUntilEdit &&
     latestRoadmap !== null &&
     latestRoadmap.canEdit &&
     AUTO_SYNC_ALLOWED_PHASES.has(phase)
@@ -804,12 +796,33 @@ export function createScratchSyncController({
     )
   }
 
-  const onStoreUpdate = (): void => {
+  const onStoreUpdate = (
+    next: RoadmapChanges | undefined,
+    previous: RoadmapChanges | undefined,
+    source: PendingUpdateSource,
+  ): void => {
     if (internalStoreMutation || !attached) return
-    if (inFlightSave !== null) {
-      inFlightSave.userUpdated = true
+    if (source === "user") {
+      const prevChanges = previous ?? NO_CHANGES
+      const nextChanges = next ?? NO_CHANGES
+      if (inFlightSave !== null) {
+        inFlightSave.undos = recordUserSaveUndos(
+          inFlightSave.undos,
+          prevChanges,
+          nextChanges,
+          inFlightSave.sent,
+        )
+      }
+      if (uncertainSave !== null) {
+        uncertainSave.undos = recordUserSaveUndos(
+          uncertainSave.undos,
+          prevChanges,
+          nextChanges,
+          uncertainSave.sent,
+        )
+      }
+      autoSyncPausedUntilEdit = false
     }
-    pausedForUnconfirmed = false
     if (phase === "sync-invalid") {
       phase = "synced"
       error = null
@@ -848,6 +861,7 @@ export function createScratchSyncController({
     updatedAt = scratch.updatedAt
     uncertainSave = null
     needsTagRewrite = false
+    staleCacheAfterUnconfirmedSave = false
     replaceTagsByKey(pendingTagsByKey, scratch.pendingTags)
     replaceTagsByKey(resolvedTagsByKey, scratch.resolvedTags)
     if (scratch.reconciliation.droppedOrphanCount > 0) {
@@ -867,7 +881,7 @@ export function createScratchSyncController({
 
     error = null
     conflictServerState = null
-    pausedForUnconfirmed = false
+    autoSyncPausedUntilEdit = false
     failedOperation = null
     phase = "synced"
     publish()
@@ -879,9 +893,7 @@ export function createScratchSyncController({
   ): Promise<void> => {
     const roadmap = latestRoadmap
     if (!roadmap) {
-      phase = "stale-conflict"
-      conflictServerState = "check-failed"
-      publish()
+      enterStaleConflict("check-failed")
       return
     }
     const abort = new AbortController()
@@ -893,16 +905,10 @@ export function createScratchSyncController({
       if (!stillCurrentOrDetach(runGen, stamp)) return
       switch (outcome.status) {
         case "loaded":
-          phase = "stale-conflict"
-          conflictServerState = "newer-scratch"
-          error = null
-          publish()
+          enterStaleConflict("newer-scratch")
           return
         case "absent":
-          phase = "stale-conflict"
-          conflictServerState = "absent"
-          error = null
-          publish()
+          enterStaleConflict("absent")
           return
         case "unreadable":
           enterUnreadable()
@@ -914,22 +920,23 @@ export function createScratchSyncController({
     } catch (caught) {
       const appError = triageCaught(caught, runGen, stamp, "conflict-check")
       if (!appError) return
-      phase = "stale-conflict"
-      conflictServerState = "check-failed"
-      error = appError.kind
-      publish()
+      enterStaleConflict("check-failed", appError.kind)
     } finally {
       if (readAbort === abort) readAbort = null
     }
   }
 
-  const settleConsumedUncertainSave = (uncertain: UncertainSaveState): void => {
+  const settleConsumedUncertainSave = (
+    uncertain: UncertainSaveState,
+    { markCacheStale }: { readonly markCacheStale: boolean },
+  ): void => {
     clearTrackedServerState()
     droppedOrphanCount = 0
+    staleCacheAfterUnconfirmedSave = markCacheStale
     if (countChanges(uncertain.sent) > 0) {
       applyInternal(() => {
         store.update(roadmapId, (changes) =>
-          settleAfterSave(changes, uncertain.sent, uncertain.undosDuringSave),
+          settleAfterSave(changes, uncertain.sent, uncertain.undos),
         )
       })
     }
@@ -938,14 +945,14 @@ export function createScratchSyncController({
   }
 
   /**
-   * After an unconfirmed or 5xx/network Save, checks `GET …/scratch` before issuing
-   * another versioned write so a Save the server actually committed does not send a
-   * stale `expectedVersion` into a false `1A3` conflict.
+   * After an unconfirmed, 5xx/network or 401-replay Save, checks `GET …/scratch` before
+   * issuing another versioned write so a Save the server actually committed does not
+   * send a stale `expectedVersion` into a false `1A3` conflict.
    */
   const reconcileUncertainSave = async (
     runGen: number,
     stamp: WriteStamp,
-  ): Promise<"continue" | "stopped"> => {
+  ): Promise<"continue" | "consumed" | "stopped"> => {
     const uncertain = uncertainSave
     const roadmap = latestRoadmap
     if (!uncertain || !roadmap) {
@@ -970,16 +977,13 @@ export function createScratchSyncController({
             publish()
             return "continue"
           }
-          phase = "stale-conflict"
-          conflictServerState = "newer-scratch"
-          error = null
-          publish()
+          enterStaleConflict("newer-scratch")
           return "stopped"
         case "absent":
-          // Our Save consumed `uncertain.version`: clear tracked version and settle
-          // sent edits while keeping any edits or undos made afterward.
-          settleConsumedUncertainSave(uncertain)
-          return "continue"
+          // Our Save consumed `uncertain.version`: clear tracked version, settle sent
+          // edits keeping later edits and undos, and signal callers to refetch cache.
+          settleConsumedUncertainSave(uncertain, { markCacheStale: true })
+          return "consumed"
         case "unreadable":
           uncertainSave = null
           enterUnreadable()
@@ -992,10 +996,7 @@ export function createScratchSyncController({
     } catch (caught) {
       const appError = triageCaught(caught, runGen, stamp, "sync")
       if (!appError) return "stopped"
-      phase = "sync-failed"
-      failedOperation = "write"
-      error = appError.kind
-      publish()
+      enterSyncFailed("write", appError.kind)
       return "stopped"
     } finally {
       if (readAbort === abort) readAbort = null
@@ -1023,12 +1024,19 @@ export function createScratchSyncController({
       switch (outcome.status) {
         case "absent":
           hydrated = true
+          staleCacheAfterUnconfirmedSave = false
           clearTrackedServerState()
           phase = "synced"
           publish()
           return
         case "loaded":
           hydrated = true
+          staleCacheAfterUnconfirmedSave = false
+          // Never overwrite retained local edits (e.g. after access restoration, S2).
+          if (countChanges(storeChanges()) > 0) {
+            enterStaleConflict("newer-scratch")
+            return
+          }
           adoptHydratedScratch(outcome.scratch, req.roadmap, req.items)
           return
         case "unreadable":
@@ -1078,6 +1086,7 @@ export function createScratchSyncController({
         signal: abort.signal,
       })
       if (!stillCurrentOrDetach(runGen, stamp)) return
+      const prevVersion = version
       const current = storeChanges()
       const dirty =
         unsyncedChanges(current, lastSyncedChanges).hasChanges ||
@@ -1085,18 +1094,16 @@ export function createScratchSyncController({
       switch (outcome.status) {
         case "loaded": {
           hydrated = true
+          staleCacheAfterUnconfirmedSave = false
           if (uncertainSave !== null) {
             const uncertain = uncertainSave
             uncertainSave = null
             if (outcome.scratch.version !== uncertain.version) {
-              phase = "stale-conflict"
-              conflictServerState = "newer-scratch"
-              error = null
-              publish()
+              enterStaleConflict("newer-scratch")
               return
             }
           }
-          if (version === outcome.scratch.version) {
+          if (prevVersion === outcome.scratch.version) {
             if (!dirty) {
               adoptHydratedScratch(outcome.scratch, req.roadmap, req.items)
               return
@@ -1120,29 +1127,28 @@ export function createScratchSyncController({
           }
           if (!dirty) {
             adoptHydratedScratch(outcome.scratch, req.roadmap, req.items)
+            settleQueuedWritesAsVersionConflict()
           } else {
-            phase = "stale-conflict"
-            conflictServerState = "newer-scratch"
-            error = null
-            publish()
+            enterStaleConflict("newer-scratch")
           }
           return
         }
         case "absent":
           hydrated = true
           if (uncertainSave !== null) {
-            settleConsumedUncertainSave(uncertainSave)
+            settleConsumedUncertainSave(uncertainSave, {
+              markCacheStale: false,
+            })
             return
           }
-          if (version !== null && dirty) {
-            phase = "stale-conflict"
-            conflictServerState = "absent"
-            error = null
-            publish()
+          staleCacheAfterUnconfirmedSave = false
+          if (prevVersion !== null && dirty) {
+            enterStaleConflict("absent")
             return
           }
-          if (version !== null) {
+          if (prevVersion !== null) {
             discardLocally()
+            settleQueuedWritesAsVersionConflict()
             return
           }
           if (phase === "stale-conflict" || phase === "unreadable") {
@@ -1203,6 +1209,7 @@ export function createScratchSyncController({
       })
       if (!stillCurrentOrDetach(runGen, stamp)) return
       hydrated = true
+      staleCacheAfterUnconfirmedSave = false
       switch (outcome.status) {
         case "loaded":
           adoptHydratedScratch(outcome.scratch, req.roadmap, req.items)
@@ -1221,10 +1228,7 @@ export function createScratchSyncController({
     } catch (caught) {
       const appError = triageCaught(caught, runGen, stamp, "conflict-check")
       if (!appError) return
-      phase = "stale-conflict"
-      conflictServerState = "check-failed"
-      error = appError.kind
-      publish()
+      enterStaleConflict("check-failed", appError.kind)
     } finally {
       if (readAbort === abort) readAbort = null
     }
@@ -1283,10 +1287,7 @@ export function createScratchSyncController({
       } catch (caught) {
         const appError = triageCaught(caught, runGen, stamp, "sync")
         if (!appError) return
-        phase = "sync-failed"
-        failedOperation = "write"
-        error = appError.kind
-        publish()
+        enterSyncFailed("write", appError.kind)
         return
       }
     }
@@ -1327,20 +1328,16 @@ export function createScratchSyncController({
     } catch (caught) {
       const appError = triageCaught(caught, runGen, stamp, "sync")
       if (!appError) return
-      phase = "sync-failed"
-      failedOperation = "write"
-      error = appError.kind
-      publish()
+      enterSyncFailed("write", appError.kind)
     }
   }
 
   /** Single phase-to-outcome mapping for `discard()`, shared by enqueue and pump. */
-  const blockedDiscardOutcome = (
-    forEnqueue: boolean,
-  ):
-    | { readonly kind: "resolve"; readonly outcome: DiscardActionOutcome }
-    | { readonly kind: "reject"; readonly error: AppError }
-    | null => {
+  const blockedDiscardOutcome = ({
+    at,
+  }: {
+    readonly at: "enqueue" | "run"
+  }): BlockedResult<DiscardActionOutcome> | null => {
     switch (phase) {
       case "stale-conflict":
         return { kind: "resolve", outcome: { status: "version-conflict" } }
@@ -1358,7 +1355,7 @@ export function createScratchSyncController({
       case "unreadable":
         return { kind: "resolve", outcome: { status: "blocked" } }
       case "sync-failed":
-        if (!forEnqueue && failedOperation === "write") {
+        if (at === "run" && failedOperation === "write") {
           return { kind: "reject", error: new AppError(error ?? "network") }
         }
         return null
@@ -1372,12 +1369,11 @@ export function createScratchSyncController({
   }
 
   /** Single phase-to-outcome mapping for `save()` / `publishWithChanges()`. */
-  const blockedSaveOutcome = (
-    forEnqueue: boolean,
-  ):
-    | { readonly kind: "resolve"; readonly outcome: SaveActionOutcome }
-    | { readonly kind: "reject"; readonly error: AppError }
-    | null => {
+  const blockedSaveOutcome = ({
+    at,
+  }: {
+    readonly at: "enqueue" | "run"
+  }): BlockedResult<SaveActionOutcome> | null => {
     switch (phase) {
       case "stale-conflict":
         return { kind: "resolve", outcome: { status: "version-conflict" } }
@@ -1398,7 +1394,7 @@ export function createScratchSyncController({
           error: new AppError("unauthenticated", { status: 401 }),
         }
       case "sync-failed":
-        if (!forEnqueue) {
+        if (at === "run") {
           return { kind: "reject", error: new AppError(error ?? "network") }
         }
         return null
@@ -1417,41 +1413,49 @@ export function createScratchSyncController({
     }
   }
 
+  const settleDiscardOutcome = async (
+    outcome: Awaited<ReturnType<RoadmapScratchRepository["discardScratch"]>>,
+    req: Extract<QueuedAction, { kind: "discard" | "discard-unreadable" }>,
+    runGen: number,
+    stamp: WriteStamp,
+  ): Promise<void> => {
+    switch (outcome.status) {
+      case "discarded":
+        discardLocally({ clearDroppedOrphans: true })
+        finishOutcome(req, { status: "discarded" })
+        return
+      case "version-conflict":
+        await handleVersionConflict(runGen, stamp)
+        finishOutcome(req, { status: "version-conflict" })
+        return
+      case "not-found":
+        enterNotFound()
+        return
+    }
+  }
+
   const runConfirmedDiscard = async (
     req: Extract<QueuedAction, { kind: "discard" }>,
     runGen: number,
     stamp: WriteStamp,
   ): Promise<void> => {
     if (phase === "forbidden") {
-      // Tab-only discard after 403 access loss: zero DELETE .../scratch (S5, D14).
-      applyInternal(() => {
-        store.discard(roadmapId)
-      })
-      droppedOrphanCount = 0
-      publish()
-      req.settled = true
-      req.resolve({ status: "discarded" })
+      finishOutcome(req, discardTabOnly())
       return
     }
 
-    const blocked = blockedDiscardOutcome(false)
+    const blocked = blockedDiscardOutcome({ at: "run" })
     if (blocked) {
-      req.settled = true
-      if (blocked.kind === "resolve") req.resolve(blocked.outcome)
-      else req.reject(blocked.error)
+      applyBlocked(req, blocked, { status: "blocked" })
       return
     }
 
     if (uncertainSave !== null) {
       const result = await reconcileUncertainSave(runGen, stamp)
       if (result === "stopped") {
-        const afterCheck = blockedDiscardOutcome(false)
-        if (!req.settled) {
-          req.settled = true
-          if (afterCheck?.kind === "resolve") req.resolve(afterCheck.outcome)
-          else if (afterCheck?.kind === "reject") req.reject(afterCheck.error)
-          else req.resolve({ status: "blocked" })
-        }
+        applyBlocked(req, blockedDiscardOutcome({ at: "run" }), {
+          status: "blocked",
+        })
         return
       }
     }
@@ -1459,8 +1463,7 @@ export function createScratchSyncController({
     const roadmap = latestRoadmap
     if (version === null || !roadmap) {
       discardLocally({ clearDroppedOrphans: true })
-      req.settled = true
-      req.resolve({ status: "discarded" })
+      finishOutcome(req, { status: "discarded" })
       return
     }
 
@@ -1474,32 +1477,12 @@ export function createScratchSyncController({
         expectedVersion: version,
       })
       if (!stillCurrentOrDetach(runGen, stamp)) return
-      switch (outcome.status) {
-        case "discarded":
-          discardLocally({ clearDroppedOrphans: true })
-          req.settled = true
-          req.resolve({ status: "discarded" })
-          return
-        case "version-conflict":
-          await handleVersionConflict(runGen, stamp)
-          if (!req.settled) {
-            req.settled = true
-            req.resolve({ status: "version-conflict" })
-          }
-          return
-        case "not-found":
-          enterNotFound()
-          return
-      }
+      await settleDiscardOutcome(outcome, req, runGen, stamp)
     } catch (caught) {
       const appError = triageCaught(caught, runGen, stamp, "none")
       if (!appError) return
-      phase = "sync-failed"
-      failedOperation = "discard"
-      error = appError.kind
-      publish()
-      req.settled = true
-      req.reject(appError)
+      enterSyncFailed("discard", appError.kind)
+      failAction(req, appError)
     }
   }
 
@@ -1510,8 +1493,7 @@ export function createScratchSyncController({
   ): Promise<void> => {
     const roadmap = latestRoadmap
     if (phase !== "unreadable" || !roadmap) {
-      req.settled = true
-      req.resolve({ status: "blocked" })
+      finishOutcome(req, { status: "blocked" })
       return
     }
 
@@ -1524,23 +1506,7 @@ export function createScratchSyncController({
         mode: "unconditional",
       })
       if (!stillCurrentOrDetach(runGen, stamp)) return
-      switch (outcome.status) {
-        case "discarded":
-          discardLocally({ clearDroppedOrphans: true })
-          req.settled = true
-          req.resolve({ status: "discarded" })
-          return
-        case "version-conflict":
-          await handleVersionConflict(runGen, stamp)
-          if (!req.settled) {
-            req.settled = true
-            req.resolve({ status: "version-conflict" })
-          }
-          return
-        case "not-found":
-          enterNotFound()
-          return
-      }
+      await settleDiscardOutcome(outcome, req, runGen, stamp)
     } catch (caught) {
       // Never auto-resume an unconditional 1A6 DELETE across 401 (D10).
       const appError = triageCaught(caught, runGen, stamp, "none-unreadable")
@@ -1548,8 +1514,7 @@ export function createScratchSyncController({
       phase = "unreadable"
       error = appError.kind
       publish()
-      req.settled = true
-      req.reject(appError)
+      failAction(req, appError)
     }
   }
 
@@ -1558,32 +1523,27 @@ export function createScratchSyncController({
     runGen: number,
     stamp: WriteStamp,
   ): Promise<void> => {
-    const blocked = blockedSaveOutcome(false)
+    const blocked = blockedSaveOutcome({ at: "run" })
     if (blocked) {
-      req.settled = true
-      if (blocked.kind === "resolve") req.resolve(blocked.outcome)
-      else req.reject(blocked.error)
+      applyBlocked(req, blocked, { status: "blocked" })
       return
     }
 
+    let consumedEarlierSave = false
     if (uncertainSave !== null) {
       const result = await reconcileUncertainSave(runGen, stamp)
       if (result === "stopped") {
-        const afterCheck = blockedSaveOutcome(false)
-        if (!req.settled) {
-          req.settled = true
-          if (afterCheck?.kind === "resolve") req.resolve(afterCheck.outcome)
-          else if (afterCheck?.kind === "reject") req.reject(afterCheck.error)
-          else req.resolve({ status: "blocked" })
-        }
+        applyBlocked(req, blockedSaveOutcome({ at: "run" }), {
+          status: "blocked",
+        })
         return
       }
+      consumedEarlierSave = result === "consumed"
     }
 
     const roadmap = latestRoadmap
     if (!roadmap?.canEdit) {
-      req.settled = true
-      req.resolve({ status: "blocked" })
+      finishOutcome(req, { status: "blocked" })
       return
     }
 
@@ -1592,12 +1552,14 @@ export function createScratchSyncController({
     const sent = storeChanges()
     const toSave = markedUpdated(sent, req.options.today)
     if (countChanges(toSave) === 0) {
-      req.settled = true
-      req.resolve({ status: "blocked" })
+      finishOutcome(req, {
+        status: consumedEarlierSave ? "already-saved" : "blocked",
+      })
       return
     }
 
-    inFlightSave = { sent, userUpdated: false }
+    const saveState: TrackedSave = { sent, undos: null }
+    inFlightSave = saveState
     phase = "saving"
     error = null
     publish()
@@ -1630,8 +1592,7 @@ export function createScratchSyncController({
           inFlightSave = null
           phase = "synced"
           publish()
-          req.settled = true
-          req.resolve({
+          finishOutcome(req, {
             status: "not-listed",
             unlisted: {
               fields: [],
@@ -1673,17 +1634,13 @@ export function createScratchSyncController({
           case "version-conflict":
             inFlightSave = null
             await handleVersionConflict(runGen, stamp)
-            if (!req.settled) {
-              req.settled = true
-              req.resolve({ status: "version-conflict" })
-            }
+            finishOutcome(req, { status: "version-conflict" })
             return
           case "invalid":
             inFlightSave = null
             phase = "sync-invalid"
             publish()
-            req.settled = true
-            req.resolve({ status: "invalid" })
+            finishOutcome(req, { status: "invalid" })
             return
           case "not-found":
             enterNotFound()
@@ -1709,23 +1666,20 @@ export function createScratchSyncController({
       })
       if (!stillCurrentOrDetach(runGen, stamp)) return
 
-      const undosDuringSave = inFlightSave.userUpdated
-        ? computeUndosDuringSave(storeChanges(), sent)
-        : null
-      inFlightSave = null
-
       switch (saveOutcome.status) {
         case "saved": {
           // Clear tracked version before settling sent edits so Save never triggers a
-          // redundant DELETE, and edits or undos made during Save sync with
-          // expectedVersion: null (D5, D9).
+          // redundant DELETE, and edits or undos made during Save (including while
+          // `afterSaved` awaits read-back) sync with expectedVersion: null (D5, D9).
           clearTrackedServerState()
           droppedOrphanCount = 0
+          staleCacheAfterUnconfirmedSave = false
           if (req.options.afterSaved) {
             const after = await req.options.afterSaved({
               public: saveOutcome.public,
             })
             if (!stillCurrentOrDetach(runGen, stamp)) return
+            inFlightSave = null
             if (after.settleNow) {
               if (countChanges(sent) > 0) {
                 applyInternal(() => {
@@ -1733,64 +1687,73 @@ export function createScratchSyncController({
                     settleAfterSave(
                       changes,
                       sent,
-                      undosDuringSave,
+                      saveState.undos,
                       after.items,
                     ),
                   )
                 })
               }
             } else {
-              pausedForUnconfirmed = true
+              autoSyncPausedUntilEdit = true
             }
-          } else if (countChanges(sent) > 0) {
-            applyInternal(() => {
-              store.update(roadmapId, (changes) =>
-                settleAfterSave(changes, sent, undosDuringSave),
-              )
-            })
+          } else {
+            inFlightSave = null
+            if (countChanges(sent) > 0) {
+              applyInternal(() => {
+                store.update(roadmapId, (changes) =>
+                  settleAfterSave(changes, sent, saveState.undos),
+                )
+              })
+            }
           }
           phase = "synced"
           publish()
-          req.settled = true
-          req.resolve(saveOutcome)
+          finishOutcome(req, saveOutcome)
           return
         }
         case "unconfirmed":
-          uncertainSave = { version: savedVersion, sent, undosDuringSave }
-          pausedForUnconfirmed = true
+          inFlightSave = null
+          uncertainSave = {
+            version: savedVersion,
+            sent,
+            undos: saveState.undos,
+          }
+          autoSyncPausedUntilEdit = true
           phase = "synced"
           publish()
-          req.settled = true
-          req.resolve(saveOutcome)
+          finishOutcome(req, saveOutcome)
           return
         case "version-conflict":
+          inFlightSave = null
           await handleVersionConflict(runGen, stamp)
-          if (!req.settled) {
-            req.settled = true
-            req.resolve(saveOutcome)
-          }
+          finishOutcome(req, saveOutcome)
           return
         case "unreadable":
+          inFlightSave = null
           enterUnreadable()
-          req.settled = true
-          req.resolve(saveOutcome)
+          finishOutcome(req, saveOutcome)
           return
         case "roadmap-not-found":
           enterNotFound()
           return
         case "refused":
         case "not-listed":
+          inFlightSave = null
           phase = "synced"
           publish()
-          req.settled = true
-          req.resolve(saveOutcome)
+          finishOutcome(req, saveOutcome)
           return
       }
     } catch (caught) {
-      const undosDuringSave = inFlightSave?.userUpdated
-        ? computeUndosDuringSave(storeChanges(), sent)
-        : null
+      // Check generation before touching shared controller state so a late rejection
+      // from an earlier generation never clears a newer Save's tracking.
+      if (!stillCurrentOrDetach(runGen, stamp)) return
       inFlightSave = null
+      // Record uncertainSave before triageCaught so a 401 on a Save replay still checks
+      // GET .../scratch once the same person reconnects.
+      if (reachedSaveCall && version !== null) {
+        uncertainSave = { version, sent, undos: saveState.undos }
+      }
       // Never auto-resume an interrupted Save or Publish across 401; only clean up any
       // unsynced scratch delta (such as a transient lastUpdated overwrite) on reconnect.
       const appError = triageCaught(
@@ -1801,18 +1764,12 @@ export function createScratchSyncController({
       )
       if (!appError) return
       if (!reachedSaveCall && (hasAutoSyncWork() || needsTagRewrite)) {
-        phase = "sync-failed"
-        failedOperation = "write"
-        error = appError.kind
+        enterSyncFailed("write", appError.kind)
       } else {
-        if (reachedSaveCall && version !== null) {
-          uncertainSave = { version, sent, undosDuringSave }
-        }
         phase = "synced"
+        publish()
       }
-      publish()
-      req.settled = true
-      req.reject(appError)
+      failAction(req, appError)
     }
   }
 
@@ -1836,17 +1793,11 @@ export function createScratchSyncController({
             switch (next.kind) {
               case "hydrate":
                 await runInitialHydrate(next, runGen, stamp)
-                if (!next.settled) {
-                  next.settled = true
-                  for (const resolve of next.resolvers) resolve()
-                }
+                finishVoidAction(next)
                 break
               case "load-latest":
                 await runLoadLatest(next, runGen, stamp)
-                if (!next.settled) {
-                  next.settled = true
-                  next.resolve()
-                }
+                finishVoidAction(next)
                 break
               case "discard-unreadable":
                 await runDiscardUnreadable(next, runGen, stamp)
@@ -1859,10 +1810,7 @@ export function createScratchSyncController({
                 break
               case "refresh":
                 await runRefreshCheck(next, runGen, stamp)
-                if (!next.settled) {
-                  next.settled = true
-                  next.resolve()
-                }
+                finishVoidAction(next)
                 break
             }
             if (activeAction === next) activeAction = null
@@ -1956,18 +1904,13 @@ export function createScratchSyncController({
     mode: SaveScratchMode,
     options: SaveActionOptions,
   ): Promise<SaveActionOutcome> => {
-    const blocked = blockedSaveOutcome(true)
+    const blocked = blockedSaveOutcome({ at: "enqueue" })
     if (blocked) {
       return blocked.kind === "resolve"
         ? Promise.resolve(blocked.outcome)
         : Promise.reject(blocked.error)
     }
-    if (phase === "sync-failed" && !busy) {
-      phase = "synced"
-      error = null
-      failedOperation = null
-      publish()
-    }
+    clearSyncFailure()
     return new Promise((resolve, reject) => {
       queue.push({
         kind: "save",
@@ -1983,25 +1926,15 @@ export function createScratchSyncController({
 
   const discard = (): Promise<DiscardActionOutcome> => {
     if (phase === "forbidden") {
-      applyInternal(() => {
-        store.discard(roadmapId)
-      })
-      droppedOrphanCount = 0
-      publish()
-      return Promise.resolve({ status: "discarded" })
+      return Promise.resolve(discardTabOnly())
     }
-    const blocked = blockedDiscardOutcome(true)
+    const blocked = blockedDiscardOutcome({ at: "enqueue" })
     if (blocked) {
       return blocked.kind === "resolve"
         ? Promise.resolve(blocked.outcome)
         : Promise.reject(blocked.error)
     }
-    if (phase === "sync-failed" && !busy) {
-      phase = "synced"
-      error = null
-      failedOperation = null
-      publish()
-    }
+    clearSyncFailure()
     return new Promise((resolve, reject) => {
       queue.push({
         kind: "discard",
@@ -2023,26 +1956,14 @@ export function createScratchSyncController({
       handleAccessLost()
       return Promise.resolve()
     }
-    // Hydrate once per tab on first mount; remounts compare versions via Refresh (D14).
+    // Hydrate once per tab on first mount; remounts and More -> Refresh compare versions (D14).
     if (!hydrated) {
       return enqueueHydrate(roadmap, items)
     }
     return enqueueRefresh(roadmap, items)
   }
 
-  const refresh = (
-    roadmap: Roadmap,
-    items: readonly RoadmapItem[],
-  ): Promise<void> => {
-    latestRoadmap = roadmap
-    latestItems = items
-    if (!roadmap.canEdit) {
-      handleAccessLost()
-      return Promise.resolve()
-    }
-    if (!hydrated) return enqueueHydrate(roadmap, items)
-    return enqueueRefresh(roadmap, items)
-  }
+  const refresh = hydrate
 
   const syncAccess = (
     roadmap: Roadmap,
@@ -2085,6 +2006,7 @@ export function createScratchSyncController({
       phase = "synced"
       publish()
       if (retryDiscard) {
+        // Callers read the updated snapshot phase/error; suppress rejection from retry().
         return discard().then(
           () => undefined,
           () => undefined,

@@ -731,29 +731,19 @@ describe("ApiRoadmapScratchRepository.saveScratch (STY-226 S1–S2, STY-186 D9, 
     ).resolves.toEqual({ status: "unconfirmed" })
   })
 
-  it("rethrows non-refusal errors without building refusal context", async () => {
+  it("rethrows a 500 error with its status intact", async () => {
     server.use(
       http.post(`${ROADMAP_PATH}/save`, () =>
         errorEnvelope(500, "request.internal_error"),
       ),
     )
     const { scratch } = makeRepositories()
-    const unsendableChanges: RoadmapChanges = {
-      ...SAMPLE_CHANGES,
-      items: [
-        {
-          item: { ...BOOKING, id: null },
-          position: 0,
-          fields: { title: { base: BOOKING.title.en, value: "Edited" } },
-        },
-      ],
-    }
 
     await expect(
       scratch.saveScratch(ROADMAP, {
         mode: "save",
         scratchVersion: VERSION_1,
-        changes: unsendableChanges,
+        changes: SAMPLE_CHANGES,
       }),
     ).rejects.toMatchObject({ status: 500 })
   })

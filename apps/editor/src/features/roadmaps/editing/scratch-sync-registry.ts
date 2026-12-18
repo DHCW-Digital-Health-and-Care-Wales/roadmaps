@@ -88,6 +88,8 @@ export function createScratchSyncRegistry({
   }
 
   const detachAll = (): void => {
+    awaitingReconnect = false
+    lastPersonId = null
     for (const roadmaps of byTenant.values()) {
       for (const controller of roadmaps.values()) controller.detach()
     }
@@ -149,14 +151,12 @@ export function createScratchSyncRegistry({
 
       if (state.status === "expired") {
         awaitingReconnect = true
-      } else if (state.status === "connected" || state.status === "ready") {
+      } else if (state.status === "connected") {
         awaitingReconnect = false
       }
 
       if (heldSession !== null) {
         lastPersonId = heldSession.personId
-      } else if (state.status === "ready") {
-        lastPersonId = null
       }
 
       if (nextSession === null) return

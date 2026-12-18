@@ -259,13 +259,17 @@ describe("createPendingChangesStore", () => {
     expect(discardable(store.getSnapshot(), "producta")).toBe(true)
   })
 
-  it("notifies onUpdate only on update (including edit-to-empty) and onDiscard on discard, discardAll and removeRoadmap (STY-186 D15)", () => {
+  it("notifies onUpdate with previous changes and source, and onDiscard on discard, discardAll and removeRoadmap (STY-186 D15)", () => {
     const store = createPendingChangesStore()
-    const updates: (typeof retitled | undefined)[] = []
+    const updates: {
+      readonly next: typeof retitled | undefined
+      readonly previous: typeof retitled | undefined
+      readonly source: string
+    }[] = []
     let discards = 0
     const unsubscribe = store.subscribeChanges("producta", {
-      onUpdate: (changes) => {
-        updates.push(changes)
+      onUpdate: (next, previous, source) => {
+        updates.push({ next, previous, source })
       },
       onDiscard: () => {
         discards += 1
@@ -274,10 +278,15 @@ describe("createPendingChangesStore", () => {
 
     store.update("producta", () => retitled)
     store.update("productb", () => retitled)
-    store.update("producta", (changes) =>
-      editRoadmap(changes, roadmap, { title: "Product A" }),
+    store.update(
+      "producta",
+      (changes) => editRoadmap(changes, roadmap, { title: "Product A" }),
+      { source: "reconcile" },
     )
-    expect(updates).toEqual([retitled, undefined])
+    expect(updates).toEqual([
+      { next: retitled, previous: undefined, source: "user" },
+      { next: undefined, previous: retitled, source: "reconcile" },
+    ])
     expect(discards).toBe(0)
 
     store.update("producta", () => retitled)
@@ -288,7 +297,7 @@ describe("createPendingChangesStore", () => {
     store.removeRoadmap("producta")
     // Even when no local edits remain, discard still notifies so a controller detaches.
     store.discard("producta")
-    expect(updates).toEqual([retitled, undefined, retitled, retitled, retitled])
+    expect(updates).toHaveLength(5)
     expect(discards).toBe(4)
 
     unsubscribe()

@@ -77,6 +77,18 @@ export function discardable(
   return !snapshot.publishing.has(roadmapId)
 }
 
+/** Whether a `store.update` came from a user edit/undo or from read reconciliation. */
+export type PendingUpdateSource = "user" | "reconcile"
+
+interface RoadmapChangeHandlers {
+  readonly onUpdate: (
+    changes: RoadmapChanges | undefined,
+    previous: RoadmapChanges | undefined,
+    source: PendingUpdateSource,
+  ) => void
+  readonly onDiscard: () => void
+}
+
 export interface PendingChangesStore {
   readonly getSnapshot: () => PendingChangesSnapshot
   readonly subscribe: (listener: () => void) => () => void
@@ -89,19 +101,17 @@ export interface PendingChangesStore {
    */
   readonly subscribeChanges: (
     roadmapId: string,
-    handlers: {
-      readonly onUpdate: (changes: RoadmapChanges | undefined) => void
-      readonly onDiscard: () => void
-    },
+    handlers: RoadmapChangeHandlers,
   ) => () => void
   /**
    * Replaces a roadmap's changes with `edit`'s result, its pending orders settled
    * against the roadmap's items as last read (`settleOrders`); none left removes the
-   * entry.
+   * entry. Pass `{ source: "reconcile" }` when reconciling against a fresh read.
    */
   readonly update: (
     roadmapId: string,
     edit: (changes: RoadmapChanges) => RoadmapChanges,
+    options?: { readonly source?: PendingUpdateSource | undefined },
   ) => void
   /** Forgets a roadmap's changes. */
   readonly discard: (roadmapId: string) => void
@@ -142,20 +152,18 @@ export function createPendingChangesStore(
     undefined,
 ): PendingChangesStore {
   const store = createExternalStore(EMPTY)
-  const changeListeners = new Map<
-    string,
-    Set<{
-      readonly onUpdate: (changes: RoadmapChanges | undefined) => void
-      readonly onDiscard: () => void
-    }>
-  >()
+  const changeListeners = new Map<string, Set<RoadmapChangeHandlers>>()
   const notifyUpdate = (
     roadmapId: string,
     changes: RoadmapChanges | undefined,
+    previous: RoadmapChanges | undefined,
+    source: PendingUpdateSource,
   ) => {
     const listeners = changeListeners.get(roadmapId)
     if (!listeners) return
-    for (const listener of [...listeners]) listener.onUpdate(changes)
+    for (const listener of [...listeners]) {
+      listener.onUpdate(changes, previous, source)
+    }
   }
   const notifyDiscard = (roadmapId: string) => {
     const listeners = changeListeners.get(roadmapId)
@@ -192,7 +200,7 @@ export function createPendingChangesStore(
         if (current.size === 0) changeListeners.delete(roadmapId)
       }
     },
-    update(roadmapId, edit) {
+    update(roadmapId, edit, options) {
       const { changes } = store.getSnapshot()
       const current = changes.get(roadmapId)
       const edited = edit(current ?? NO_CHANGES)
@@ -204,7 +212,12 @@ export function createPendingChangesStore(
       if (emptied) updated.delete(roadmapId)
       else updated.set(roadmapId, next)
       patch({ changes: updated })
-      notifyUpdate(roadmapId, emptied ? undefined : next)
+      notifyUpdate(
+        roadmapId,
+        emptied ? undefined : next,
+        current,
+        options?.source ?? "user",
+      )
     },
     discard(roadmapId) {
       const { changes } = store.getSnapshot()

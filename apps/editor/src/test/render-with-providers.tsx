@@ -24,6 +24,7 @@ import type {
 } from "@/domain/auth/auth-client"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapRepository } from "@/domain/roadmap/roadmap-repository"
+import type { RoadmapScratchRepositoryFor } from "@/domain/roadmap/roadmap-scratch-repository"
 import {
   currentAuthSession,
   invalidateAuthScopedQueriesOnSessionEnd,
@@ -68,6 +69,8 @@ interface TestServicesOptions {
   repository?: RoadmapRepository
   /** The repository for each scope, as API mode's composition gives it. */
   repositoryFor?: RoadmapRepositoryFor
+  /** Each tenant's private scratch repository. Defaults to none, as Sheets mode has. */
+  scratchRepositoryFor?: RoadmapScratchRepositoryFor
   /** Each tenant's members repository. Defaults to none, as Sheets mode has. */
   membersRepositoryFor?: MembersRepositoryFor
   /** Each tenant's assignments repository. Defaults to none, as Sheets mode has. */
@@ -110,6 +113,7 @@ function createTestServices({
   roadmapItems,
   repository = createInMemoryRoadmapRepository(roadmaps, roadmapItems),
   repositoryFor = () => repository,
+  scratchRepositoryFor = () => null,
   membersRepositoryFor = () => null,
   assignmentsRepositoryFor = () => null,
   appInfo = { version: "test" },
@@ -146,6 +150,7 @@ function createTestServices({
       queryClient,
       authClient,
       roadmapRepositoryFor: repositoryFor,
+      scratchRepositoryFor,
       membersRepositoryFor,
       assignmentsRepositoryFor,
       heldState,

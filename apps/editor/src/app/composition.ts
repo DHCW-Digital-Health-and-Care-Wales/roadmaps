@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query"
 
 import type { AuthClient } from "@/domain/auth/auth-client"
+import type { RoadmapScratchRepositoryFor } from "@/domain/roadmap/roadmap-scratch-repository"
 import {
   currentAuthSession,
   invalidateAuthScopedQueriesOnSessionEnd,
@@ -25,9 +26,12 @@ import {
   ApiMembersRepository,
   ApiRoadmapAssignmentsRepository,
   ApiRoadmapRepository,
+  ApiRoadmapScratchRepository,
   createApiAuthClient,
   createApiHttpClient,
+  createRoadmapItemsRevisionStore,
   type ApiHttpClient,
+  type RoadmapItemsRevisionStore,
 } from "@/infrastructure/roadmaps-api"
 import { createQueryClient } from "@/lib/query-client"
 
@@ -39,6 +43,7 @@ type SheetsConfig = Extract<AppConfig, { dataSource: "sheets" }>
 interface DataSource {
   readonly authClient: AuthClient & { readonly dispose: () => void }
   readonly roadmapRepositoryFor: RoadmapRepositoryFor
+  readonly scratchRepositoryFor: RoadmapScratchRepositoryFor
   readonly membersRepositoryFor: MembersRepositoryFor
   readonly assignmentsRepositoryFor: AssignmentsRepositoryFor
 }
@@ -63,11 +68,12 @@ function composeSheets(
     client: createSheetsClient({ getAccessToken }),
     spreadsheetId: config.spreadsheetId,
   })
-  // One spreadsheet, whatever the scope: Sheets mode has no tenants, members nor
-  // assignments.
+  // One spreadsheet, whatever the scope: Sheets mode has no tenants, scratches, members
+  // nor assignments.
   return {
     authClient,
     roadmapRepositoryFor: () => roadmapRepository,
+    scratchRepositoryFor: () => null,
     membersRepositoryFor: () => null,
     assignmentsRepositoryFor: () => null,
   }
@@ -144,6 +150,19 @@ function composeApi(
       authClient.noteActivity()
     },
   })
+  const revisionStores: RoadmapItemsRevisionStore[] = []
+  const tenantRoadmaps = perTenant((tenantSlug) => {
+    const itemsRevisions = createRoadmapItemsRevisionStore()
+    revisionStores.push(itemsRevisions)
+    return {
+      roadmap: new ApiRoadmapRepository({ http, tenantSlug, itemsRevisions }),
+      scratch: new ApiRoadmapScratchRepository({
+        http,
+        tenantSlug,
+        itemsRevisions,
+      }),
+    }
+  })
   const authClient = createApiAuthClient({
     http,
     // Data fetched with the session must not outlive it, nor reach another person, and
@@ -151,11 +170,15 @@ function composeApi(
     onSignOut: () => {
       removeAuthScopedQueries(queryClient)
       discardOnSignOut(heldState, authClient.getSnapshot())
+      for (const revisions of revisionStores) revisions.clear()
     },
   })
   return {
     authClient,
-    roadmapRepositoryFor: apiRoadmapRepositoryFor(http),
+    roadmapRepositoryFor: (tenantSlug) =>
+      tenantRoadmaps(tenantSlug)?.roadmap ?? null,
+    scratchRepositoryFor: (tenantSlug) =>
+      tenantRoadmaps(tenantSlug)?.scratch ?? null,
     membersRepositoryFor: apiMembersRepositoryFor(http),
     assignmentsRepositoryFor: apiAssignmentsRepositoryFor(http),
   }
@@ -182,6 +205,7 @@ export function composeApp(config: AppConfig = defaultConfig): AppServices {
   const {
     authClient,
     roadmapRepositoryFor,
+    scratchRepositoryFor,
     membersRepositoryFor,
     assignmentsRepositoryFor,
   } =
@@ -204,6 +228,7 @@ export function composeApp(config: AppConfig = defaultConfig): AppServices {
     queryClient,
     authClient,
     roadmapRepositoryFor,
+    scratchRepositoryFor,
     membersRepositoryFor,
     assignmentsRepositoryFor,
     heldState,

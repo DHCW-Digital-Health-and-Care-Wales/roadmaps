@@ -62,6 +62,10 @@ import { AppError, isAppError } from "@/lib/errors"
 import { ApiError } from "./api-error"
 import type { ApiHttpClient } from "./api-http-client"
 import {
+  createRoadmapItemsRevisionStore,
+  type RoadmapItemsRevisionStore,
+} from "./roadmap-items-revisions"
+import {
   scratchWrite,
   typedTagNames,
   type ScratchWrite,
@@ -285,6 +289,8 @@ interface ApiRoadmapRepositoryOptions {
   http: ApiHttpClient
   /** The tenant whose roadmaps it reads and writes, as its address names it. */
   tenantSlug: string
+  /** Per-tenant revision store shared with `ApiRoadmapScratchRepository` (STY-225 S2). */
+  itemsRevisions?: RoadmapItemsRevisionStore
 }
 
 /**
@@ -306,16 +312,21 @@ export class ApiRoadmapRepository implements RoadmapRepository {
    */
   readonly #roadmapUuids = new Map<string, string>()
   /** The revision each roadmap's items were last read at, by its UUID (STY-138 S2). */
-  readonly #itemsRevisions = new Map<string, number>()
+  readonly #itemsRevisions: RoadmapItemsRevisionStore
   /**
    * The latest and active-published snapshot IDs last answered for each roadmap, by its
    * UUID (STY-185 D9), cleared alongside `#roadmapUuids` when the tenant list is re-read.
    */
   readonly #snapshots = new Map<string, CachedSnapshots>()
 
-  constructor({ http, tenantSlug }: ApiRoadmapRepositoryOptions) {
+  constructor({
+    http,
+    tenantSlug,
+    itemsRevisions = createRoadmapItemsRevisionStore(),
+  }: ApiRoadmapRepositoryOptions) {
     this.#http = http
     this.#tenantPath = `/tenants/${encodeURIComponent(tenantSlug)}`
+    this.#itemsRevisions = itemsRevisions
   }
 
   /** The tenant's roadmaps that are not retired, in the API's order (STY-116). */

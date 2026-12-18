@@ -19,6 +19,12 @@ const IDEMPOTENCY_HEADER = "Idempotency-Key"
  */
 type ApiAccess = "public" | "signed-in"
 
+/**
+ * Structured query parameters encoded through `URLSearchParams` (STY-225, STY-186 D2):
+ * `undefined` entries are omitted, and `?` stays forbidden in `path`.
+ */
+type ApiQueryParams = Readonly<Record<string, string | undefined>>
+
 interface ApiRequestOptions {
   /** Defaults to `signed-in`. */
   access?: ApiAccess | undefined
@@ -27,6 +33,8 @@ interface ApiRequestOptions {
    * call's; the auth client's own session calls set the expiry themselves, or end it.
    */
   activity?: boolean | undefined
+  /** Structured query parameters, safely encoded onto the URL without putting `?` in `path`. */
+  query?: ApiQueryParams | undefined
   /** Cancels the request; the promise then rejects with the abort reason. */
   signal?: AbortSignal | undefined
 }
@@ -97,6 +105,7 @@ export function createApiHttpClient({
     {
       access = "signed-in",
       activity = access === "signed-in",
+      query,
       signal,
       body,
       idempotencyKey,
@@ -117,6 +126,14 @@ export function createApiHttpClient({
     // fragment, so a segment built from an ID can't steer the call elsewhere.
     if (/\/\/|\\|[?#]/.test(path) || url.pathname !== API_PATH + path) {
       throw new TypeError(`Not a Roadmaps API path: ${path}`)
+    }
+    if (query !== undefined) {
+      for (const [key, value] of Object.entries(query)) {
+        if (key === "") {
+          throw new TypeError("Roadmaps API query parameter name is empty")
+        }
+        if (value !== undefined) url.searchParams.set(key, value)
+      }
     }
     let response: Response
     try {

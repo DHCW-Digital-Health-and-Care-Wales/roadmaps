@@ -243,7 +243,7 @@ and this story settle)
   and bump `version` out from under the controller into a false `1A3` stale-tab conflict.
   (`STY-187` D8 subsequently replaces API-mode `"Publish roadmap"` with standalone
   `POST …/publish` without `"Mark as updated today"`.)
-- **D17** (owner, 2026-12-16, sizing approval): [STY-225](STY-225-round-trip-editor-private-edits.md) supplies
+- **D17** (owner, 2026-12-16, sizing approval): [STY-225](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-225-round-trip-editor-private-edits.md) supplies
   the port, adapter, structured queries and lossless conversion.
   [STY-226](STY-226-serialise-editor-scratch-sync-and-save.md) supplies the tested external store, unsynced delta,
   reconciliation and queue. This supersedes D13's size estimate, not its

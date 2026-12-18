@@ -56,7 +56,7 @@ describe("composeApp, Google Sheets mode (S1, S2)", () => {
     expect(roadmapRepositoryFor("dhcw")).toBe(roadmapRepositoryFor(null))
   })
 
-  it("reads no members nor assignments: Sheets mode has none (STY-113 D10, STY-168 D5)", () => {
+  it("reads no members, assignments nor scratches: Sheets mode has none (STY-113 D10, STY-168 D5, STY-225 S2)", () => {
     services = composeApp(
       parseConfig({
         VITE_GOOGLE_CLIENT_ID: "123-abc.apps.googleusercontent.com",
@@ -68,6 +68,8 @@ describe("composeApp, Google Sheets mode (S1, S2)", () => {
     expect(services.membersRepositoryFor(null)).toBeNull()
     expect(services.assignmentsRepositoryFor("dhcw")).toBeNull()
     expect(services.assignmentsRepositoryFor(null)).toBeNull()
+    expect(services.scratchRepositoryFor("dhcw")).toBeNull()
+    expect(services.scratchRepositoryFor(null)).toBeNull()
   })
 })
 
@@ -191,6 +193,59 @@ describe("composeApp, API mode (S1, D8, D13)", () => {
         ({ displayName }) => displayName,
       ),
     ).toEqual(["cwm-aur"])
+  })
+
+  it("wires one scratch repository per tenant sharing that tenant's items revisions, isolated across tenants and cleared on sign-out (STY-225 S2, ADR-018)", async () => {
+    const dhcwRoadmap = createTestRoadmapResponse({
+      id: "c0ffee00-0000-4000-8000-000000000031",
+      slug: "dhcw-roadmap",
+    })
+    server.use(
+      http.get("/api/v1/tenants/dhcw/roadmaps", () =>
+        HttpResponse.json({ roadmaps: [dhcwRoadmap] }),
+      ),
+      http.get(`/api/v1/tenants/dhcw/roadmaps/${dhcwRoadmap.id}/items`, () =>
+        HttpResponse.json({ items: [], revision: 9 }),
+      ),
+      http.get(`/api/v1/tenants/dhcw/roadmaps/${dhcwRoadmap.id}/scratch`, () =>
+        HttpResponse.json({ scratch: null }),
+      ),
+      http.post("/api/v1/auth/sign-out", () =>
+        HttpResponse.json({ status: "ok" }),
+      ),
+    )
+    const composed = await composeSignedIn()
+    const { roadmapRepositoryFor, scratchRepositoryFor, authClient } = composed
+    const dhcwScratch = scratchRepositoryFor("dhcw")
+    const cwmAurScratch = scratchRepositoryFor("cwm-aur")
+
+    expect(scratchRepositoryFor(null)).toBeNull()
+    expect(scratchRepositoryFor("dhcw")).toBe(dhcwScratch)
+    expect(cwmAurScratch).not.toBe(dhcwScratch)
+    expect(
+      dhcwScratch?.itemsRevision({ itemsLocation: dhcwRoadmap.id }),
+    ).toBeUndefined()
+
+    await roadmapRepositoryFor("dhcw")?.listRoadmapItems("dhcw-roadmap")
+    expect(dhcwScratch?.itemsRevision({ itemsLocation: dhcwRoadmap.id })).toBe(
+      9,
+    )
+    // Strict tenant isolation: another tenant's repository never sees dhcw's revision.
+    expect(
+      cwmAurScratch?.itemsRevision({ itemsLocation: dhcwRoadmap.id }),
+    ).toBeUndefined()
+    await expect(
+      dhcwScratch?.readScratch({ itemsLocation: dhcwRoadmap.id }, []),
+    ).resolves.toEqual({ status: "absent" })
+
+    // Sign-out clears cached revisions so nothing reaches the next person.
+    authClient.disconnect()
+    await vi.waitFor(() => {
+      expect(authClient.getSnapshot()).toEqual({ status: "ready" })
+    })
+    expect(
+      dhcwScratch?.itemsRevision({ itemsLocation: dhcwRoadmap.id }),
+    ).toBeUndefined()
   })
 
   /** Something the tab holds for its session: a pending change and a write hold. */

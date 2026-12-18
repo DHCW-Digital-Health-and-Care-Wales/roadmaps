@@ -381,3 +381,99 @@ describe("createApiHttpClient: paths", () => {
     },
   )
 })
+
+describe("createApiHttpClient: structured query (STY-225 S2, STY-186 D2)", () => {
+  it("encodes structured query parameters on GET and DELETE while keeping method headers intact", async () => {
+    const requests = recordThings()
+    const { client } = clientWith()
+    const version = "0190f1c2-0000-7000-8000-0000000000aa"
+
+    await client.get("/things", zThing, {
+      query: { limit: "10", cursor: undefined },
+    })
+    await client.delete("/things", zThing, {
+      query: { expectedVersion: version },
+    })
+
+    const [got, deleted] = requests
+    expect(new URL(got?.url ?? "").pathname).toBe("/api/v1/things")
+    expect(new URL(got?.url ?? "").search).toBe("?limit=10")
+    expect(got?.headers.has(PERSON_HEADER)).toBe(false)
+    expect(new URL(deleted?.url ?? "").pathname).toBe("/api/v1/things")
+    expect(new URL(deleted?.url ?? "").search).toBe(
+      `?expectedVersion=${version}`,
+    )
+    expect(deleted?.headers.get(PERSON_HEADER)).toBe(PERSON_ID)
+    expect(deleted?.headers.has("Content-Type")).toBe(false)
+    expect(await deleted?.text()).toBe("")
+  })
+
+  it("omits the query string when query is empty or every value is undefined", async () => {
+    const requests = recordThings()
+    const { client } = clientWith()
+
+    await client.delete("/things", zThing, { query: {} })
+    await client.delete("/things", zThing, {
+      query: { expectedVersion: undefined },
+    })
+
+    expect(requests.map((request) => new URL(request.url).search)).toEqual([
+      "",
+      "",
+    ])
+    expect(requests.every((request) => !request.url.includes("?"))).toBe(true)
+  })
+
+  it("percent-encodes special characters safely without injecting parameters or altering the path", async () => {
+    const requests = recordThings()
+    const { client } = clientWith()
+    const tricky = "a&injected=1#frag?x=2 /%2F cymraeg ŵ"
+
+    await client.get("/things", zThing, { query: { filter: tricky } })
+
+    const sent = new URL(requests[0]?.url ?? "")
+    expect(sent.pathname).toBe("/api/v1/things")
+    expect(sent.hash).toBe("")
+    expect([...sent.searchParams.entries()]).toEqual([["filter", tricky]])
+  })
+
+  it("still refuses ? or # in path even when query is passed, sending nothing", async () => {
+    const requests = recordThings()
+    const { client } = clientWith()
+
+    await expect(
+      client.delete("/things?a=1", zThing, {
+        query: { expectedVersion: "v1" },
+      }),
+    ).rejects.toThrow(TypeError)
+    await expect(
+      client.get("/things#top", zThing, { query: { a: "1" } }),
+    ).rejects.toThrow(TypeError)
+    expect(requests).toEqual([])
+  })
+
+  it("refuses an empty query parameter name and sends nothing", async () => {
+    const requests = recordThings()
+    const { client } = clientWith()
+
+    await expect(
+      client.get("/things", zThing, { query: { "": "1" } }),
+    ).rejects.toThrow(TypeError)
+    expect(requests).toEqual([])
+  })
+
+  it("keeps query parameter values out of invalid-response diagnostics", async () => {
+    const planted = "PLANTED-QUERY-7f3a"
+    recordThings(() => HttpResponse.json({}))
+
+    const error = await rejectionOf(
+      clientWith().client.delete("/things", zThing, {
+        query: { expectedVersion: planted },
+      }),
+    )
+
+    expect(error).toBeInstanceOf(AppError)
+    expect(error).toMatchObject({ kind: "invalid-response" })
+    expect((error as AppError).message).not.toContain(planted)
+  })
+})

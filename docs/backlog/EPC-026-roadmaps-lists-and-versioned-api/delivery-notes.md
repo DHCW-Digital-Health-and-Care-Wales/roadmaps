@@ -240,4 +240,24 @@ What agents delivering or reviewing this epic's stories need, beside
   `STY-185` D4/D6/D7): reuse `wire.ChangeSetNote` (nullable `= None`) on request models
   and `edit_rights.open_editable_change(..., note=...)` for standalone write routes,
   hashing normalised `note` into `request_hash`; ownership, redaction scope and
-  non-leakage follow `ADR-015` _STY-224 amendments_.
+  non-leakage follow `ADR-015` _STY-224 amendments_ and _STY-185 amendments_.
+- **Every publish path validates and pins snapshots through `services/roadmaps.py:pin_snapshot`**
+  (`STY-185` D5, D8): both standalone `POST …/publish` (passing
+  `expected_published_snapshot_id`) and save-backed publication (`roadmap_save._publish`,
+  leaving the precondition unchecked) call `pin_snapshot`, which runs explicit
+  tenant/roadmap/`'roadmap'`-scope lookup (`RoadmapSnapshotsRepository.get_snapshot`,
+  `404 request.not_found`), v2 validation (`resolve_stored_snapshot`,
+  `409 roadmap.snapshot_unreadable`), convergent no-op (`active == snapshot_id`) and
+  precondition (`409 roadmap.publication_conflict`, `params: {}`). Because `get_snapshot`
+  and `SnapshotListsRepository` take plain `SELECT`s without row locks, calling
+  `pin_snapshot` under the roadmap lock preserves ADR-015 lock order.
+- **Standalone publish/unpublish require JSON bodies (`PublishRoadmapRequest`, `UnpublishRoadmapRequest`)**
+  (`STY-185` D3, D4, D9): `PolicyAPIRoute`'s `enforce_json_media_type` enforces
+  `application/json` on both routes (`415` on non-JSON). Until `STY-187` carries draft
+  and publication snapshot IDs on the editor domain `Roadmap` model, `ApiRoadmapRepository`
+  maintains a private `#snapshots` cache populated from every `RoadmapResponse` (failing
+  closed with `AppError("unknown")` if uncached on publish, and refreshing via one
+  `listRoadmaps()` read on `409 roadmap.publication_conflict`). `test_authorisation.py`'s
+  `CallSpec.request_for(ctx)` provides seeded snapshot IDs for `POST …/publish` while
+  keeping `Sec-Fetch-Site` out of `CALL_SPECS` headers so the missing-origin sweep stays
+  unmasked.

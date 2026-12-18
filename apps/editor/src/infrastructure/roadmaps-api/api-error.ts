@@ -24,11 +24,12 @@ const BY_CODE: Record<ErrorCode, Mapping> = {
   "request.method_not_allowed": { kind: "unknown", retryable: false },
   "request.invalid": { kind: "unknown", retryable: false },
   // A write's own refusals, which the repository reads by code and params (STY-128,
-  // STY-132, STY-144, STY-154).
+  // STY-132, STY-144, STY-154, STY-185).
   "request.idempotency_conflict": { kind: "unknown", retryable: false },
   "roadmap.short_name_taken": { kind: "unknown", retryable: false },
   "roadmap.choice_not_listed": { kind: "unknown", retryable: false },
   "roadmap.conflict": { kind: "unknown", retryable: false },
+  "roadmap.publication_conflict": { kind: "unknown", retryable: false },
   "roadmap.snapshot_unreadable": { kind: "unknown", retryable: false },
   "scratch.version_conflict": { kind: "unknown", retryable: false },
   "scratch.unreadable": { kind: "unknown", retryable: false },

@@ -32,7 +32,7 @@ is written
 
 ## Decisions
 
-- **D1** (owner, 2026-12-16, sizing approval): take S3 verbatim from [STY-185](../../EPC-026-roadmaps-lists-and-versioned-api/STY-185-snapshot-pinned-publishing-and-optional-save-notes-api.md).
+- **D1** (owner, 2026-12-16, sizing approval): take S3 verbatim from [STY-185](STY-185-snapshot-pinned-publishing-and-optional-save-notes-api.md).
   Apply D4 to both Save routes and D6 to every publish mode, including
   publish-only convergence. Prove note visibility via STY-223 and apply
   S4's access-race, contract and full-stack checks to these writes.

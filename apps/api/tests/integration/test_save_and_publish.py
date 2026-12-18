@@ -14,7 +14,7 @@ import uuid
 from collections.abc import Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, replace
-from typing import Any, Final
+from typing import Any, Final, LiteralString
 
 import psycopg
 import pytest
@@ -35,6 +35,10 @@ from roadmaps_api.models import (
 )
 from roadmaps_api.repositories.change_set import RoadmapChangeSetRepository
 from roadmaps_api.repositories.publications import PublicationsRepository
+from roadmaps_api.repositories.roadmap_snapshots import (
+    ReadStoredSnapshot,
+    RoadmapSnapshotsRepository,
+)
 from roadmaps_api.services.families import FamiliesService, FamilyChange, FieldChange, NewFamily
 from roadmaps_api.services.roadmap_save import (
     PublishMode,
@@ -53,7 +57,7 @@ from tests.roadmap_saves import (
     put_scratch,
     seed_save_fixture,
 )
-from tests.support import before_first, until_a_lock_waits
+from tests.support import PLANTED, Lines, before_first, until_a_lock_waits
 
 # A Product Lead's role without `roadmaps:publish`: no shipped role is one (ADR-019), so
 # only this test's `TenantContext` holds it (STY-148 D4).
@@ -935,3 +939,136 @@ def test_full_convergent_noop_with_note_keeps_no_change_set_and_judges_key_afres
     # Key was never persisted, so reusing it later is judged afresh.
     with pytest.raises(ScratchVersionConflictError):
         _save(lead, env.roadmap, version, key, mode, note="Dropped no-op note")
+
+
+# STY-185 D5: publish-time snapshot validation in `roadmap_save._publish`.
+
+
+def _corrupt_snapshot(database: str, sql: LiteralString, snapshot_id: uuid.UUID) -> None:
+    with harness.admin(database) as connection:
+        connection.execute("SET session_replication_role = replica")
+        connection.execute(sql, (snapshot_id,))
+
+
+@pytest.mark.parametrize(
+    ("mode", "published", "sql", "expected_reason"),
+    [
+        (
+            PublishMode.ALWAYS,
+            False,
+            "UPDATE public.snapshots SET schema_version = 1 WHERE id = %s",
+            "schema_version",
+        ),
+        (
+            PublishMode.ALWAYS,
+            True,
+            "UPDATE public.snapshots SET content = content - 'short_name' WHERE id = %s",
+            "content",
+        ),
+        (
+            PublishMode.IF_PUBLISHED,
+            True,
+            (
+                "UPDATE public.snapshots"
+                " SET content = jsonb_set(content, '{family_id}', to_jsonb(uuidv7()::text))"
+                " WHERE id = %s"
+            ),
+            "list_entry",
+        ),
+    ],
+    ids=[
+        "always unpublished non-v2",
+        "always already-pinned corrupt JSONB",
+        "if_published missing list entry",
+    ],
+)
+def test_converging_publish_refuses_unreadable_snapshot_rolling_back_and_keeping_scratch(  # noqa: PLR0913, PLR0917
+    sessions: sessionmaker[Session],
+    env: SaveFixture,
+    worker_database: str,
+    lines: Lines,
+    mode: PublishMode,
+    published: bool,  # noqa: FBT001 - a parameter
+    sql: LiteralString,
+    expected_reason: str,
+) -> None:
+    """STY-185 D5: `_publish` validates before no-op, rolls back the tx, and keeps scratch."""
+    if published:
+        _in_admin_session(
+            worker_database, lambda s: seeding.publish(s, env.alpha, env.roadmap, "published")
+        )
+    latest = _latest_snapshot(worker_database, env)
+    _corrupt_snapshot(worker_database, sql, latest)
+    lead = as_caller(sessions, env, "lead")
+    version = put_scratch(lead, env.roadmap, TITLE_HELD)
+    before = _kept(worker_database, env)
+
+    with pytest.raises(ApiError) as refused:
+        _save(lead, env.roadmap, version, uuid.uuid4(), mode, note=PLANTED)
+
+    assert (refused.value.code, refused.value.params) == (
+        ErrorCode.ROADMAP_SNAPSHOT_UNREADABLE,
+        {},
+    )
+    # Entire transaction rolled back and caller's private scratch is preserved.
+    assert _kept(worker_database, env) == before
+    assert (lead.person_id, version) in before.scratches
+    logged = lines.read()
+    [event] = [line for line in logged if line.get("message") == "roadmap_snapshot.unreadable"]
+    assert (
+        event["level"],
+        event["tenant_id"],
+        event["roadmap_id"],
+        event["snapshot_id"],
+        event["reason"],
+        event["code"],
+    ) == (
+        "error",
+        str(env.alpha),
+        str(env.roadmap),
+        str(latest),
+        expected_reason,
+        "roadmap.snapshot_unreadable",
+    )
+    assert all(PLANTED not in str(line) for line in logged)
+
+
+@pytest.mark.parametrize("mode", [PublishMode.ALWAYS, PublishMode.IF_PUBLISHED])
+def test_committing_save_and_publish_rolls_back_both_and_keeps_scratch_on_unreadable_snapshot(  # noqa: PLR0913, PLR0917
+    sessions: sessionmaker[Session],
+    env: SaveFixture,
+    worker_database: str,
+    lines: Lines,
+    monkeypatch: pytest.MonkeyPatch,
+    mode: PublishMode,
+) -> None:
+    """STY-185 D5: when `_publish` refuses a newly saved snapshot, both change sets roll back."""
+    if mode is PublishMode.IF_PUBLISHED:
+        _in_admin_session(
+            worker_database, lambda s: seeding.publish(s, env.alpha, env.roadmap, "published")
+        )
+    lead = as_caller(sessions, env, "lead")
+    version = put_scratch(lead, env.roadmap, TITLE_SAVED)
+    before = _kept(worker_database, env)
+    original_get = RoadmapSnapshotsRepository.get_snapshot
+
+    def as_unsupported_version(
+        repo: RoadmapSnapshotsRepository, roadmap_id: uuid.UUID, snapshot_id: uuid.UUID
+    ) -> ReadStoredSnapshot | None:
+        stored = original_get(repo, roadmap_id, snapshot_id)
+        return None if stored is None else replace(stored, schema_version=3)
+
+    monkeypatch.setattr(RoadmapSnapshotsRepository, "get_snapshot", as_unsupported_version)
+
+    with pytest.raises(ApiError) as refused:
+        _save(lead, env.roadmap, version, uuid.uuid4(), mode, note=PLANTED)
+
+    assert (refused.value.code, refused.value.params) == (
+        ErrorCode.ROADMAP_SNAPSHOT_UNREADABLE,
+        {},
+    )
+    assert _kept(worker_database, env) == before
+    logged = lines.read()
+    [event] = [line for line in logged if line.get("message") == "roadmap_snapshot.unreadable"]
+    assert event["reason"] == "schema_version"
+    assert all(PLANTED not in str(line) for line in logged)

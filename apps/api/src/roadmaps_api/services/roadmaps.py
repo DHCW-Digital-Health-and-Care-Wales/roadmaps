@@ -5,13 +5,15 @@ them: bilingual text as one `{ en, cy }` value, absent when its English is (ADR-
 _STY-116 amendments_), each with what the caller may do to it (STY-137 S1). Creates one
 in one transaction that writes its `'create'` change set and, for a creator holding
 `roadmaps:edit`, their assignment in an `'access'` one (STY-128). Reads a roadmap's
-items and their links from one snapshot (STY-137 S2). Publishes a roadmap's latest
-snapshot, or unpublishes it, in one `'publish'` or `'unpublish'` change set (STY-141).
+items and their links from one snapshot (STY-137 S2). Pins any valid v2 snapshot of a
+roadmap, or unpublishes it, in one `'publish'` or `'unpublish'` change set (STY-141,
+STY-185).
 """
 
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date
+from enum import Enum, auto
 from typing import Annotated, Final, Literal
 from uuid import UUID, uuid7
 
@@ -33,6 +35,7 @@ from roadmaps_api.repositories.publications import PublicationsRepository
 from roadmaps_api.repositories.roadmap_assignments import RoadmapAssignmentRepository
 from roadmaps_api.repositories.roadmap_items import RoadmapItemsRepository
 from roadmaps_api.repositories.roadmap_scratches import RoadmapScratchesRepository
+from roadmaps_api.repositories.roadmap_snapshots import RoadmapSnapshotsRepository
 from roadmaps_api.repositories.roadmaps import (
     LatestSnapshot,
     ReadRoadmap,
@@ -55,6 +58,7 @@ from roadmaps_api.services.lists import (
     family_entry,
     tag_entry,
 )
+from roadmaps_api.services.roadmap_snapshots import resolve_stored_snapshot
 from roadmaps_api.services.unique_violations import (
     IDEMPOTENCY_CONFLICTS,
     ConflictCodes,
@@ -270,7 +274,12 @@ ROADMAP_CONFLICTS: Final[ConflictCodes] = {
     "pk_roadmaps": ErrorCode.IDEMPOTENCY_CONFLICT,
 }
 
-type PublicationChange = Literal["publish", "unpublish"]
+
+class _Unchecked(Enum):
+    UNCHECKED = auto()
+
+
+_UNCHECKED: Final = _Unchecked.UNCHECKED
 
 
 def roadmap_now(
@@ -301,19 +310,50 @@ def roll_back_unchanged(
     )
 
 
-def publish_latest(publications: PublicationsRepository, *, change_set_id: UUID) -> bool:
-    """Publishes the roadmap's latest snapshot in its open `'publish'` change set.
+def _load_valid_snapshot(
+    session: Session, *, tenant_id: UUID, roadmap_id: UUID, snapshot_id: UUID
+) -> None:
+    """Loads `snapshot_id` for `(tenant_id, roadmap_id)` and validates it for publication.
 
-    Ends an older publication first, in the same change set (STY-141 S1). False, writing
-    nothing, when the roadmap is published at its latest snapshot already (STY-141 D3).
+    Unknown, foreign-roadmap, foreign-tenant and `'lists'` snapshots answer `404`; non-v2,
+    corrupt-JSONB or missing/foreign list-entry snapshots log `roadmap_snapshot.unreadable`
+    and answer `409 roadmap.snapshot_unreadable` (STY-185 D5).
     """
+    stored = RoadmapSnapshotsRepository(session, tenant_id).get_snapshot(roadmap_id, snapshot_id)
+    if stored is None:
+        raise ApiError(ErrorCode.NOT_FOUND)
+    resolve_stored_snapshot(session, tenant_id=tenant_id, roadmap_id=roadmap_id, stored=stored)
+
+
+def pin_snapshot(  # noqa: PLR0913 - session, scope, target snapshot, change set and optional precondition
+    session: Session,
+    *,
+    tenant_id: UUID,
+    roadmap_id: UUID,
+    snapshot_id: UUID,
+    change_set_id: UUID,
+    expected_published_snapshot_id: UUID | _Unchecked | None = _UNCHECKED,
+) -> bool:
+    """Validates and pins `snapshot_id` in the open `'publish'` change set (STY-185 D5, D8).
+
+    Runs `load -> validate -> convergent no-op -> precondition (when supplied) -> end active ->
+    insert active`. Returns `False`, writing nothing, when the active publication already
+    pins `snapshot_id`.
+    """
+    _load_valid_snapshot(
+        session, tenant_id=tenant_id, roadmap_id=roadmap_id, snapshot_id=snapshot_id
+    )
+    publications = PublicationsRepository(session, tenant_id, roadmap_id)
     active = publications.active()
-    latest = publications.latest_snapshot_id()
-    if active is not None and active.snapshot_id == latest:
+    if active is not None and active.snapshot_id == snapshot_id:
         return False
+    if expected_published_snapshot_id is not _UNCHECKED:
+        active_snapshot_id = None if active is None else active.snapshot_id
+        if active_snapshot_id != expected_published_snapshot_id:
+            raise ApiError(ErrorCode.ROADMAP_PUBLICATION_CONFLICT)
     if active is not None:
         publications.end(active.id, change_set_id=change_set_id)
-    publications.publish(latest, change_set_id=change_set_id)
+    publications.publish(snapshot_id, change_set_id=change_set_id)
     return True
 
 
@@ -421,37 +461,86 @@ class RoadmapsService:
             has_scratch=False,
         )
 
-    def publish_roadmap(
-        self, tenant: TenantContext, *, idempotency_key: UUID, roadmap_id: UUID
+    def publish_roadmap(  # noqa: PLR0913 - caller, key, roadmap, snapshot, precondition, note
+        self,
+        tenant: TenantContext,
+        *,
+        idempotency_key: UUID,
+        roadmap_id: UUID,
+        snapshot_id: UUID,
+        expected_published_snapshot_id: UUID | None,
+        note: str | None = None,
     ) -> RoadmapSummary:
-        """Publishes the roadmap's latest snapshot, or replays the request that did (STY-141 S1).
+        """Pins a chosen valid v2 snapshot of the roadmap, or replays the request that did.
 
-        An older publication is ended first, in the same change set; a roadmap already
-        published at its latest snapshot keeps no change set (STY-141 D3). A replay and the
-        change's own answer come after the re-check under the lock, which found the caller
-        may edit the roadmap.
+        Under the roadmap lock (`open_editable_change`), checks edit rights before answering
+        any replay (STY-175), loads and validates `snapshot_id` via `resolve_stored_snapshot`,
+        converges `200 OK` without a change set when the active publication already pins
+        `snapshot_id` (dropping `note`), enforces `expected_published_snapshot_id` with
+        `409 roadmap.publication_conflict` otherwise, ends any older publication and pins
+        `snapshot_id` in one `'publish'` change set (STY-185 S1, S2, D3-D5, D8).
         """
+        hashed = request_hash(
+            {
+                "op": "roadmap.publish",
+                "roadmapId": str(roadmap_id),
+                "snapshotId": str(snapshot_id),
+                "expectedPublishedSnapshotId": _optional_id(expected_published_snapshot_id),
+                "note": note,
+            }
+        )
         with answering_conflicts(IDEMPOTENCY_CONFLICTS), tenant.open_session() as session:
-            change_sets, opened = self._open_publication_change(
-                session, tenant, roadmap_id, "publish", idempotency_key
+            change_sets, opened = open_editable_change(
+                session,
+                tenant,
+                roadmap_id,
+                "publish",
+                idempotency_key=idempotency_key,
+                request_hash=hashed,
+                note=note,
             )
             if opened.is_replay:
                 return roadmap_now(session, tenant, roadmap_id, editable=True)
-            publications = PublicationsRepository(session, tenant.tenant_id, roadmap_id)
-            if not publish_latest(publications, change_set_id=opened.change_set_id):
+            if not pin_snapshot(
+                session,
+                tenant_id=tenant.tenant_id,
+                roadmap_id=roadmap_id,
+                snapshot_id=snapshot_id,
+                change_set_id=opened.change_set_id,
+                expected_published_snapshot_id=expected_published_snapshot_id,
+            ):
                 return roll_back_unchanged(session, tenant, roadmap_id)
             return self._sign_off_and_commit(session, tenant, roadmap_id, change_sets, opened)
 
     def unpublish_roadmap(
-        self, tenant: TenantContext, *, idempotency_key: UUID, roadmap_id: UUID
+        self,
+        tenant: TenantContext,
+        *,
+        idempotency_key: UUID,
+        roadmap_id: UUID,
+        note: str | None = None,
     ) -> RoadmapSummary:
         """Ends the roadmap's active publication, or replays the request that did (STY-141 S2).
 
-        A roadmap already unpublished keeps no change set (STY-141 D3).
+        A roadmap already unpublished keeps no change set and drops `note` (STY-141 D3,
+        STY-185 D4).
         """
+        hashed = request_hash(
+            {
+                "op": "roadmap.unpublish",
+                "roadmapId": str(roadmap_id),
+                "note": note,
+            }
+        )
         with answering_conflicts(IDEMPOTENCY_CONFLICTS), tenant.open_session() as session:
-            change_sets, opened = self._open_publication_change(
-                session, tenant, roadmap_id, "unpublish", idempotency_key
+            change_sets, opened = open_editable_change(
+                session,
+                tenant,
+                roadmap_id,
+                "unpublish",
+                idempotency_key=idempotency_key,
+                request_hash=hashed,
+                note=note,
             )
             if opened.is_replay:
                 return roadmap_now(session, tenant, roadmap_id, editable=True)
@@ -461,23 +550,6 @@ class RoadmapsService:
                 return roll_back_unchanged(session, tenant, roadmap_id)
             publications.end(active.id, change_set_id=opened.change_set_id)
             return self._sign_off_and_commit(session, tenant, roadmap_id, change_sets, opened)
-
-    @staticmethod
-    def _open_publication_change(
-        session: Session,
-        tenant: TenantContext,
-        roadmap_id: UUID,
-        kind: PublicationChange,
-        idempotency_key: UUID,
-    ) -> tuple[RoadmapChangeSetRepository, ChangeSetOpenResult]:
-        return open_editable_change(
-            session,
-            tenant,
-            roadmap_id,
-            kind,
-            idempotency_key=idempotency_key,
-            request_hash=request_hash({"op": f"roadmap.{kind}", "roadmapId": str(roadmap_id)}),
-        )
 
     @staticmethod
     def _sign_off_and_commit(

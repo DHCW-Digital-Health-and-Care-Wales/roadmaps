@@ -128,9 +128,15 @@ class Api:
 
     def publish(self, person: str = "admin") -> None:
         """Publishes the roadmap's latest snapshot through `POST …/publish`."""
+        current = self.roadmap(person)
+        expected = None if current["publication"] is None else current["publication"]["snapshotId"]
         response = self.client.post(
             f"/api/v1/tenants/alpha/roadmaps/{self.env.roadmap}/publish",
             headers=self.sign_in_as(person) | {"Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "snapshotId": current["latestSnapshot"]["id"],
+                "expectedPublishedSnapshotId": expected,
+            },
         )
         assert response.status_code == 200, response.text
 
@@ -928,3 +934,48 @@ def test_note_never_leaks_into_conflict_errors_or_logs(
     assert PLANTED not in unreadable.text
 
     assert PLANTED not in str(lines.read())
+
+
+@pytest.mark.parametrize(
+    ("route", "republish", "published"),
+    [("save-and-publish", None, False), ("save", True, True)],
+    ids=["save-and-publish", "save republishIfPublished"],
+)
+def test_publish_paths_refuse_unreadable_snapshot_with_409_preserving_scratch(  # noqa: PLR0913, PLR0917
+    api: Api,
+    env: SaveFixture,
+    worker_database: str,
+    lines: Lines,
+    route: str,
+    republish: bool | None,  # noqa: FBT001 - a parameter
+    published: bool,  # noqa: FBT001 - a parameter
+) -> None:
+    """STY-185 D5: HTTP wiring for `409 roadmap.snapshot_unreadable` on save-publish routes."""
+    if published:
+        api.publish()
+    latest_id = uuid.UUID(api.roadmap("lead")["latestSnapshot"]["id"])
+    with harness.admin(worker_database) as connection:
+        connection.execute("SET session_replication_role = replica")
+        connection.execute(
+            "UPDATE public.snapshots SET schema_version = 1 WHERE id = %s",
+            (latest_id,),
+        )
+    version = api.put_scratch(
+        "lead", {"roadmap": {"title": edit("Older title", "Roadmap roadmap")}}
+    )
+    before_count = _change_sets(worker_database)
+
+    response = api.save("lead", version, route=route, republish=republish, note=PLANTED)
+
+    assert (response.status_code, response.json()) == (
+        409,
+        {
+            "detail": "This saved snapshot could not be read.",
+            "code": "roadmap.snapshot_unreadable",
+            "params": {},
+        },
+    )
+    assert PLANTED not in response.text
+    assert PLANTED not in str(lines.read())
+    assert _change_sets(worker_database) == before_count
+    assert _scratch_versions(worker_database, env) == {"lead": version}

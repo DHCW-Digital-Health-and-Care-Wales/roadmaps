@@ -13,10 +13,12 @@ import {
   type CreateFamilyRequest,
   type CreateRoadmapRequest,
   type MatchOrAddTagRequest,
+  type PublishRoadmapRequest,
   type RoadmapFamilyResponse,
   type RoadmapResponse,
   type SaveAndPublishRoadmapRequest,
   type SaveRoadmapRequest,
+  type UnpublishRoadmapRequest,
 } from "@roadmaps/api-types"
 import { z } from "zod/mini"
 
@@ -241,17 +243,34 @@ function isRoadmapGone(error: unknown): boolean {
 type SaveRoute = "save" | "save-and-publish"
 
 /**
- * `set` when the roadmap answered is published as asked; otherwise `unconfirmed`, as
- * only a replay answers it otherwise, the roadmap as it now is (STY-148), and whether
- * the write was applied before a co-lead's is not known.
+ * `set` when the roadmap answered matches the state asked — published (for
+ * `save-and-publish`), pinning `snapshotId` (for standalone `publish`, STY-185 D9), or
+ * unpublished; otherwise `unconfirmed`, as only a replay answers it otherwise, the
+ * roadmap as it now is (STY-148), and whether the write was applied before a co-lead's is
+ * not known.
  */
 function asAsked(
   answered: RoadmapResponse,
-  published: boolean,
+  expected:
+    | { readonly published: true; readonly snapshotId?: string }
+    | { readonly published: false },
 ): PublishedStateOutcome {
-  return isPublic(answered) === published
-    ? { status: "set" }
-    : { status: "unconfirmed" }
+  const matched = expected.published
+    ? expected.snapshotId === undefined
+      ? isPublic(answered)
+      : answered.publication?.snapshotId === expected.snapshotId
+    : answered.publication === null
+  return matched ? { status: "set" } : { status: "unconfirmed" }
+}
+
+/**
+ * Snapshot IDs kept privately per roadmap UUID so standalone `POST …/publish` can pin the
+ * last-seen latest snapshot and send its publication precondition without changing the
+ * domain `Roadmap` model before STY-187 (STY-185 D9).
+ */
+interface CachedSnapshots {
+  readonly latestSnapshotId: string
+  readonly publishedSnapshotId: string | null
 }
 
 /**
@@ -288,6 +307,11 @@ export class ApiRoadmapRepository implements RoadmapRepository {
   readonly #roadmapUuids = new Map<string, string>()
   /** The revision each roadmap's items were last read at, by its UUID (STY-138 S2). */
   readonly #itemsRevisions = new Map<string, number>()
+  /**
+   * The latest and active-published snapshot IDs last answered for each roadmap, by its
+   * UUID (STY-185 D9), cleared alongside `#roadmapUuids` when the tenant list is re-read.
+   */
+  readonly #snapshots = new Map<string, CachedSnapshots>()
 
   constructor({ http, tenantSlug }: ApiRoadmapRepositoryOptions) {
     this.#http = http
@@ -301,16 +325,26 @@ export class ApiRoadmapRepository implements RoadmapRepository {
       zRoadmapsResponse,
       { signal },
     )
-    const listed = roadmaps.map(toRoadmap)
     // The list is the tenant's roadmaps not retired: one it no longer holds is not found.
     this.#roadmapUuids.clear()
-    for (const roadmap of listed) this.#rememberUuid(roadmap)
-    return listed
+    this.#snapshots.clear()
+    return roadmaps.map((roadmap) => this.#rememberRoadmap(roadmap))
   }
 
-  /** Keeps `roadmap`'s UUID by its slug, for reading its items. */
-  #rememberUuid({ id, itemsLocation }: Roadmap): void {
-    this.#roadmapUuids.set(id, itemsLocation)
+  /** Maps `response` and remembers its UUID (for items) and snapshot IDs (STY-185 D9). */
+  #rememberRoadmap(response: RoadmapResponse): Roadmap {
+    this.#rememberSnapshots(response)
+    const mapped = toRoadmap(response)
+    this.#roadmapUuids.set(mapped.id, mapped.itemsLocation)
+    return mapped
+  }
+
+  /** Keeps `response`'s latest and published snapshot IDs by its roadmap UUID (STY-185 D9). */
+  #rememberSnapshots(response: RoadmapResponse): void {
+    this.#snapshots.set(response.id, {
+      latestSnapshotId: response.latestSnapshot.id,
+      publishedSnapshotId: response.publication?.snapshotId ?? null,
+    })
   }
 
   /**
@@ -567,9 +601,9 @@ export class ApiRoadmapRepository implements RoadmapRepository {
             idempotencyKey,
           }),
         )
-        return saved.answered
-          ? { status: "saved", roadmap: saved.answer }
-          : { status: "unconfirmed" }
+        if (!saved.answered) return { status: "unconfirmed" }
+        this.#rememberSnapshots(saved.answer)
+        return { status: "saved", roadmap: saved.answer }
       } catch (error) {
         if (
           error instanceof ApiError &&
@@ -622,8 +656,7 @@ export class ApiRoadmapRepository implements RoadmapRepository {
         zRoadmapResponse,
         { body, idempotencyKey: crypto.randomUUID() },
       )
-      const roadmap = toRoadmap(created)
-      this.#rememberUuid(roadmap)
+      const roadmap = this.#rememberRoadmap(created)
       return { status: "added", roadmap }
     } catch (error) {
       if (isAppError(error) && error.kind === "network") {
@@ -811,19 +844,23 @@ export class ApiRoadmapRepository implements RoadmapRepository {
   }
 
   /**
-   * Publishes or unpublishes the roadmap (STY-142 S1, D2). With pending edits, or with
-   * `Last updated` marked today, a publish saves them and publishes the roadmap in one
-   * write ("Save and publish", STY-150 S1), as `#saveChanges` saves them by
-   * `POST …/save-and-publish`. A publish without them, or an unpublish, sends the
-   * roadmap's state alone, by its UUID with no body. Either way the API checks the
-   * roadmap and the caller's right as it writes, so nothing is read first but what a
-   * save needs, and a roadmap already as asked is answered as it is: this is never
-   * `changed` or `unpublishable`. `signal` cancels only until the first write is sent.
-   * The save or state write is sent under an idempotency key new to it, and once more
-   * under the same key when its answer is lost (`sendReplayingOnce`, STY-150 S2, D1):
-   * `unconfirmed` once that is lost too or fails on the server, or once the replay
-   * answers the roadmap as it now is, published otherwise than asked (a co-lead's write
-   * between the two). A refusal of the caller's right rejects as `forbidden`.
+   * Publishes or unpublishes the roadmap (STY-142 S1, D2; STY-185 D9). With pending
+   * edits, or with `Last updated` marked today, a publish saves them and publishes the
+   * roadmap in one write ("Save and publish", STY-150 S1), as `#saveChanges` saves them
+   * by `POST …/save-and-publish`. A standalone publish sends `{ snapshotId,
+   * expectedPublishedSnapshotId }` from the repository's `#snapshots` cache (failing
+   * closed without reading roadmaps if uncached), and maps `409
+   * roadmap.publication_conflict` via one `listRoadmaps()` read to `changed` (or
+   * `roadmap-not-found` if absent). An unpublish sends `{}`. Either way the API checks
+   * the roadmap and the caller's right as it writes, so nothing is read first but what a
+   * save needs, and a roadmap already pinning the requested snapshot (or already
+   * unpublished) is answered as it is: this is never `unpublishable`. `signal` cancels
+   * only until the first write is sent. The save or state write is sent under an
+   * idempotency key new to it, and once more under the same key and exact body when its
+   * answer is lost (`sendReplayingOnce`, STY-150 S2, D1): `unconfirmed` once that is lost
+   * too or fails on the server, or once the replay answers the roadmap as it now is,
+   * published otherwise than asked (including a different published snapshot on publish).
+   * A refusal of the caller's right rejects as `forbidden`.
    */
   async setRoadmapPublished(
     loaded: Roadmap,
@@ -838,25 +875,83 @@ export class ApiRoadmapRepository implements RoadmapRepository {
         signal,
       )
       if (saved.status !== "saved") return saved
-      return asAsked(saved.roadmap, true)
+      return asAsked(saved.roadmap, { published: true })
     }
     signal?.throwIfAborted()
 
-    const action = change.published ? "publish" : "unpublish"
+    return change.published
+      ? this.#publishSnapshot(loaded)
+      : this.#unpublish(loaded)
+  }
+
+  /** Pins the roadmap's cached latest snapshot under its active-publication precondition. */
+  async #publishSnapshot(loaded: Roadmap): Promise<PublishedStateOutcome> {
+    const cached = this.#snapshots.get(loaded.itemsLocation)
+    if (cached === undefined) {
+      throw new AppError("unknown", {
+        message:
+          "The roadmap's latest snapshot is not known; reload roadmaps before publishing",
+      })
+    }
+    const body: PublishRoadmapRequest = {
+      snapshotId: cached.latestSnapshotId,
+      expectedPublishedSnapshotId: cached.publishedSnapshotId,
+    }
     try {
       const sent = await sendReplayingOnce((idempotencyKey) =>
         this.#http.post(
-          `${this.#tenantPath}/roadmaps/${encodeURIComponent(loaded.itemsLocation)}/${action}`,
+          `${this.#tenantPath}/roadmaps/${encodeURIComponent(loaded.itemsLocation)}/publish`,
           zRoadmapResponse,
-          { idempotencyKey },
+          { body, idempotencyKey },
         ),
       )
-      return sent.answered
-        ? asAsked(sent.answer, change.published)
-        : { status: "unconfirmed" }
+      if (!sent.answered) return { status: "unconfirmed" }
+      this.#rememberSnapshots(sent.answer)
+      return asAsked(sent.answer, {
+        published: true,
+        snapshotId: body.snapshotId,
+      })
+    } catch (error) {
+      if (isRoadmapGone(error)) return { status: "roadmap-not-found" }
+      if (
+        error instanceof ApiError &&
+        error.code === "roadmap.publication_conflict"
+      ) {
+        return this.#readChangedRoadmap(loaded.itemsLocation)
+      }
+      throw error
+    }
+  }
+
+  /** Ends the roadmap's active publication with an empty JSON body (`{}`). */
+  async #unpublish(loaded: Roadmap): Promise<PublishedStateOutcome> {
+    const body: UnpublishRoadmapRequest = {}
+    try {
+      const sent = await sendReplayingOnce((idempotencyKey) =>
+        this.#http.post(
+          `${this.#tenantPath}/roadmaps/${encodeURIComponent(loaded.itemsLocation)}/unpublish`,
+          zRoadmapResponse,
+          { body, idempotencyKey },
+        ),
+      )
+      if (!sent.answered) return { status: "unconfirmed" }
+      this.#rememberSnapshots(sent.answer)
+      return asAsked(sent.answer, { published: false })
     } catch (error) {
       if (isRoadmapGone(error)) return { status: "roadmap-not-found" }
       throw error
     }
+  }
+
+  /** Reads the tenant's roadmaps once after `409 roadmap.publication_conflict` (STY-185 D9). */
+  async #readChangedRoadmap(
+    roadmapUuid: string,
+  ): Promise<PublishedStateOutcome> {
+    const current = (await this.listRoadmaps()).find(
+      ({ itemsLocation }) => itemsLocation === roadmapUuid,
+    )
+    return current === undefined
+      ? { status: "roadmap-not-found" }
+      : { status: "changed", roadmap: current }
   }
 }

@@ -198,6 +198,19 @@ export function pendingTags(item: RoadmapItem, value: string): RoadmapTag[] {
   return tagsOf(value).map((en) => held.get(en) ?? { id: null, en, cy: "" })
 }
 
+/** A tag name as the API stores it: inner runs of white space collapsed and trimmed. */
+export function collapseTagName(name: string): string {
+  return name.replace(/\s+/g, " ").trim()
+}
+
+/**
+ * Case-folded, whitespace-collapsed key for deduplicating scratch tag identities
+ * across syncs (STY-186 D9, D10; matches the API's `name.en.lower()` uniqueness check).
+ */
+export function tagNameKey(name: string): string {
+  return collapseTagName(name).toLowerCase()
+}
+
 /**
  * Whether the data source knows each of `item`'s tags by an ID, as the API does
  * (STY-145 D2, STY-155 S1): its tags are then a set, in no order, and the same set under

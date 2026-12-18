@@ -10,14 +10,11 @@ import {
   createApiHttpClient,
   type ApiHttpClientOptions,
 } from "./api-http-client"
+import { errorEnvelope } from "./testing/error-envelope"
 
 const PERSON_ID = "6f1c3a52-8a8e-4c1e-9d55-0b6a3c1e2f40"
 const PERSON_HEADER = "X-Roadmaps-Person-Id"
 const zThing = z.object({ name: z.string() })
-
-function envelope(status: number, code: string): Response {
-  return HttpResponse.json({ detail: "d", code, params: {} }, { status })
-}
 
 function clientWith(options: Partial<ApiHttpClientOptions> = {}) {
   const callbacks = {
@@ -129,7 +126,7 @@ describe("createApiHttpClient: requests (S3)", () => {
         idempotencyKey: key,
       }),
     ).resolves.toEqual({ name: "changed" })
-    answer = () => envelope(409, "auth.person_mismatch")
+    answer = () => errorEnvelope(409, "auth.person_mismatch")
     const error = await rejectionOf(client.patch("/things", zThing))
 
     const [request] = requests
@@ -151,9 +148,9 @@ describe("createApiHttpClient: requests (S3)", () => {
     await expect(
       client.put("/things", zThing, { body: { name: "put" } }),
     ).resolves.toEqual({ name: "put" })
-    answer = () => envelope(409, "auth.person_mismatch")
+    answer = () => errorEnvelope(409, "auth.person_mismatch")
     const mismatch = await rejectionOf(client.put("/things", zThing))
-    answer = () => envelope(404, "request.not_found")
+    answer = () => errorEnvelope(404, "request.not_found")
     const missing = await rejectionOf(client.put("/things", zThing))
 
     const [request] = requests
@@ -176,9 +173,9 @@ describe("createApiHttpClient: requests (S3)", () => {
     await expect(
       client.delete("/things", zThing, { idempotencyKey: "key-1" }),
     ).resolves.toEqual({ name: "gone" })
-    answer = () => envelope(409, "auth.person_mismatch")
+    answer = () => errorEnvelope(409, "auth.person_mismatch")
     const mismatch = await rejectionOf(client.delete("/things", zThing))
-    answer = () => envelope(409, "member.last_admin")
+    answer = () => errorEnvelope(409, "member.last_admin")
     const refused = await rejectionOf(client.delete("/things", zThing))
 
     const [request] = requests
@@ -222,7 +219,7 @@ describe("createApiHttpClient: failures (S3)", () => {
   })
 
   it("maps a refusal through the API's error envelope, 401 as unauthenticated", async () => {
-    recordThings(() => envelope(401, "auth.unauthenticated"))
+    recordThings(() => errorEnvelope(401, "auth.unauthenticated"))
 
     const error = await rejectionOf(clientWith().client.get("/things", zThing))
 
@@ -242,7 +239,7 @@ describe("createApiHttpClient: failures (S3)", () => {
   })
 
   it("calls onPersonMismatch before rejecting a person mismatch (D8)", async () => {
-    recordThings(() => envelope(409, "auth.person_mismatch"))
+    recordThings(() => errorEnvelope(409, "auth.person_mismatch"))
     const { client, onPersonMismatch } = clientWith()
 
     const error = await rejectionOf(client.post("/things", zThing))
@@ -252,9 +249,9 @@ describe("createApiHttpClient: failures (S3)", () => {
   })
 
   it.each([
-    ["a 409 with another code", () => envelope(409, "request.invalid")],
+    ["a 409 with another code", () => errorEnvelope(409, "request.invalid")],
     ["a 409 that is no envelope", () => HttpResponse.text("", { status: 409 })],
-    ["a 401", () => envelope(401, "auth.unauthenticated")],
+    ["a 401", () => errorEnvelope(401, "auth.unauthenticated")],
   ])("treats %s as no person mismatch (D8)", async (_name, answer) => {
     recordThings(answer)
     const { client, onPersonMismatch } = clientWith()
@@ -337,7 +334,7 @@ describe("createApiHttpClient: activity (D10)", () => {
       "a refusal",
       (client: ReturnType<typeof clientWith>["client"]) =>
         client.get("/things", zThing),
-      () => envelope(401, "auth.unauthenticated"),
+      () => errorEnvelope(401, "auth.unauthenticated"),
     ],
     [
       "a success that breaks the contract",
@@ -380,4 +377,100 @@ describe("createApiHttpClient: paths", () => {
       expect(requests).toEqual([])
     },
   )
+})
+
+describe("createApiHttpClient: structured query (STY-225 S2, STY-186 D2)", () => {
+  it("encodes structured query parameters on GET and DELETE while keeping method headers intact", async () => {
+    const requests = recordThings()
+    const { client } = clientWith()
+    const version = "0190f1c2-0000-7000-8000-0000000000aa"
+
+    await client.get("/things", zThing, {
+      query: { limit: "10", cursor: undefined },
+    })
+    await client.delete("/things", zThing, {
+      query: { expectedVersion: version },
+    })
+
+    const [got, deleted] = requests
+    expect(new URL(got?.url ?? "").pathname).toBe("/api/v1/things")
+    expect(new URL(got?.url ?? "").search).toBe("?limit=10")
+    expect(got?.headers.has(PERSON_HEADER)).toBe(false)
+    expect(new URL(deleted?.url ?? "").pathname).toBe("/api/v1/things")
+    expect(new URL(deleted?.url ?? "").search).toBe(
+      `?expectedVersion=${version}`,
+    )
+    expect(deleted?.headers.get(PERSON_HEADER)).toBe(PERSON_ID)
+    expect(deleted?.headers.has("Content-Type")).toBe(false)
+    expect(await deleted?.text()).toBe("")
+  })
+
+  it("omits the query string when query is empty or every value is undefined", async () => {
+    const requests = recordThings()
+    const { client } = clientWith()
+
+    await client.delete("/things", zThing, { query: {} })
+    await client.delete("/things", zThing, {
+      query: { expectedVersion: undefined },
+    })
+
+    expect(requests.map((request) => new URL(request.url).search)).toEqual([
+      "",
+      "",
+    ])
+    expect(requests.every((request) => !request.url.includes("?"))).toBe(true)
+  })
+
+  it("percent-encodes special characters safely without injecting parameters or altering the path", async () => {
+    const requests = recordThings()
+    const { client } = clientWith()
+    const tricky = "a&injected=1#frag?x=2 /%2F cymraeg ŵ"
+
+    await client.get("/things", zThing, { query: { filter: tricky } })
+
+    const sent = new URL(requests[0]?.url ?? "")
+    expect(sent.pathname).toBe("/api/v1/things")
+    expect(sent.hash).toBe("")
+    expect([...sent.searchParams.entries()]).toEqual([["filter", tricky]])
+  })
+
+  it("still refuses ? or # in path even when query is passed, sending nothing", async () => {
+    const requests = recordThings()
+    const { client } = clientWith()
+
+    await expect(
+      client.delete("/things?a=1", zThing, {
+        query: { expectedVersion: "v1" },
+      }),
+    ).rejects.toThrow(TypeError)
+    await expect(
+      client.get("/things#top", zThing, { query: { a: "1" } }),
+    ).rejects.toThrow(TypeError)
+    expect(requests).toEqual([])
+  })
+
+  it("refuses an empty query parameter name and sends nothing", async () => {
+    const requests = recordThings()
+    const { client } = clientWith()
+
+    await expect(
+      client.get("/things", zThing, { query: { "": "1" } }),
+    ).rejects.toThrow(TypeError)
+    expect(requests).toEqual([])
+  })
+
+  it("keeps query parameter values out of invalid-response diagnostics", async () => {
+    const planted = "PLANTED-QUERY-7f3a"
+    recordThings(() => HttpResponse.json({}))
+
+    const error = await rejectionOf(
+      clientWith().client.delete("/things", zThing, {
+        query: { expectedVersion: planted },
+      }),
+    )
+
+    expect(error).toBeInstanceOf(AppError)
+    expect(error).toMatchObject({ kind: "invalid-response" })
+    expect((error as AppError).message).not.toContain(planted)
+  })
 })

@@ -8,6 +8,7 @@ import { EditSurfaceProvider } from "@/components/edit-surface/edit-surface-prov
 import { AppInfoProvider, type AppInfo } from "@/components/layout/app-info"
 import { ThemeProvider } from "@/components/theme/theme-provider"
 import type { AuthClient } from "@/domain/auth/auth-client"
+import type { RoadmapScratchRepositoryFor } from "@/domain/roadmap/roadmap-scratch-repository"
 import { AuthProvider } from "@/features/auth/auth-provider"
 import { ReconnectDialogProvider } from "@/features/auth/components/reconnect-dialog"
 import { SessionWarning } from "@/features/auth/components/session-warning"
@@ -35,6 +36,8 @@ export interface AppServices {
   readonly authClient: AuthClient
   /** The roadmap repository for the tab's scope: Sheets mode's, or a tenant's. */
   readonly roadmapRepositoryFor: RoadmapRepositoryFor
+  /** A tenant's private scratch repository; none in Sheets mode or outside a tenant (STY-225 S2). */
+  readonly scratchRepositoryFor: RoadmapScratchRepositoryFor
   /** A tenant's members repository; none in Sheets mode or outside a tenant (STY-113 D10). */
   readonly membersRepositoryFor: MembersRepositoryFor
   /** A tenant's roadmap assignments repository; none in Sheets mode or outside a tenant (STY-168 D5). */

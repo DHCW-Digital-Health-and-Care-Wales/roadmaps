@@ -5,13 +5,16 @@ import type {
   ScratchItemChange,
   ScratchItemFieldChanges,
   ScratchNewItem,
+  ScratchNewTag,
   ScratchPlacementOrder,
   ScratchRoadmapFieldChanges,
 } from "@roadmaps/api-types"
 
 import { detailsOf, detailsValue } from "@/domain/roadmap/item-details"
+import { createUnusedId } from "@/domain/roadmap/item-id"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import {
+  collapseTagName,
   type EditableItemField,
   type EditableRoadmapField,
   type FieldChange,
@@ -24,16 +27,23 @@ import {
   pendingTags,
   type RoadmapChanges,
   sameTarget,
+  tagNameKey,
   tagsOf,
   tagsValue,
 } from "@/domain/roadmap/roadmap-changes"
 import type { RoadmapItem, RoadmapTag } from "@/domain/roadmap/roadmap-item"
 import { isRoadmapPlacement } from "@/domain/roadmap/roadmap-placement"
+import type {
+  ScratchTag,
+  WriteScratchInput,
+} from "@/domain/roadmap/roadmap-scratch-repository"
 import { AppError } from "@/lib/errors"
 
+import { createUuid7 } from "./uuid7"
+
 /**
- * A roadmap's pending changes as `PUT …/scratch` takes them (STY-153), with the name of
- * each tag ID they send, by which a refusal naming the ID is read (STY-149 S2).
+ * A roadmap's pending changes as `PUT …/scratch` takes them for Save (STY-153), with the
+ * name of each tag ID they send, by which a refusal naming the ID is read (STY-149 S2).
  */
 export interface ScratchWrite {
   request: PutRoadmapScratchRequest
@@ -41,12 +51,26 @@ export interface ScratchWrite {
   tagNames: ReadonlyMap<string, LocalisedText>
 }
 
-/** A change that callers never send: a publish is refused before anything is written. */
+/**
+ * A roadmap's pending changes as `PUT …/scratch` takes them for live private sync
+ * (STY-225 S1, STY-186 D2, D9): preserves dormant edits beneath removals, carries
+ * pruned, deduplicated private pending tags in `request.newTags` with no `POST /tags`,
+ * and preserves hydrated tenant tag UUIDs referenced only in pending values.
+ */
+interface PrivateScratchWrite {
+  readonly request: PutRoadmapScratchRequest
+  /** Pruned, deduplicated private pending tags referenced by `request`. */
+  readonly pendingTags: readonly ScratchTag[]
+  /** Pruned, deduplicated tenant tags preserved in pending values. */
+  readonly resolvedTags: readonly ScratchTag[]
+}
+
+/** A change that callers never send: refused before anything is written. */
 function unsendable(message: string): AppError {
   return new AppError("unknown", { message })
 }
 
-/** The edits to items `changes` sends: none beneath a removal, which is sent alone. */
+/** The edits to items a Save sends: none beneath a removal, which is sent alone. */
 function sentEdits(changes: RoadmapChanges): ItemChanges[] {
   return changes.items.filter(
     (entry) => !changes.removals.some((removal) => sameTarget(removal, entry)),
@@ -56,7 +80,7 @@ function sentEdits(changes: RoadmapChanges): ItemChanges[] {
 /**
  * The names of the tags `changes` gives items that no item holds by that name, typed
  * new (`id: null`), each once: what `POST /tags` resolves to an ID before the scratch is
- * written (STY-149 S2). A tag an item already holds, retired or not, keeps its ID.
+ * written on Save (STY-149 S2). A tag an item already holds, retired or not, keeps its ID.
  */
 export function typedTagNames(changes: RoadmapChanges): string[] {
   const names = [
@@ -70,8 +94,48 @@ export function typedTagNames(changes: RoadmapChanges): string[] {
   return [...new Set(names)]
 }
 
+interface TagIdResolvers {
+  /** Resolves tag IDs for loaded bases (`tagIds.base` and `removal.baseline.tagIds`). */
+  readonly baseTagIdsOf: (tags: readonly RoadmapTag[]) => string[]
+  /** Resolves tag IDs for pending values (`tagIds.value` and `newItems[].tagIds`). */
+  readonly valueTagIdsOf: (tags: readonly RoadmapTag[]) => string[]
+}
+
+/** Builds a v1 `PutRoadmapScratchRequest` from `changes` and the given item list/resolvers. */
+function buildScratchRequest(
+  changes: RoadmapChanges,
+  items: readonly ItemChanges[],
+  baseRevision: number,
+  expectedVersion: string | null,
+  resolvers: TagIdResolvers,
+): PutRoadmapScratchRequest {
+  if (!Number.isSafeInteger(baseRevision) || baseRevision < 1) {
+    throw unsendable("A scratch baseRevision must be a positive safe integer")
+  }
+  return {
+    baseRevision,
+    expectedVersion,
+    roadmap: roadmapFields(changes.roadmap),
+    items: items.flatMap((entry) => itemChange(entry, resolvers)),
+    newItems: changes.newItems.map((newItem) =>
+      scratchNewItem(newItem, resolvers.valueTagIdsOf),
+    ),
+    orders: changes.orders.map(
+      ({ placement, base, items: ordered }): ScratchPlacementOrder => ({
+        placement,
+        base: base.map(orderedId),
+        items: ordered.map(orderedId),
+      }),
+    ),
+    removals: changes.removals.map((removal) => ({
+      itemId: idOf(removal.item),
+      baseline: baseline(removal, resolvers.baseTagIdsOf),
+    })),
+  }
+}
+
 /**
- * `changes` as the scratch `PUT …/scratch` keeps (STY-153), its bases read at
+ * `changes` as the scratch `PUT …/scratch` keeps for Save (STY-153), its bases read at
  * `baseRevision`, each tag typed new by the ID `typedTagIds` gives its name: every value
  * as a publish sends it (trimmed, tags and organisations as sets of IDs, details as
  * canonical outline text, `""` as `null`) and each base as it was read. A change whose
@@ -95,27 +159,121 @@ export function scratchWrite(
       }),
     ),
   ]
-  const request: PutRoadmapScratchRequest = {
+  const request = buildScratchRequest(
+    changes,
+    sentEdits(changes),
     baseRevision,
-    expectedVersion: null,
-    roadmap: roadmapFields(changes.roadmap),
-    items: sentEdits(changes).flatMap((entry) => itemChange(entry, tagIdsOf)),
-    newItems: changes.newItems.map((newItem) =>
-      scratchNewItem(newItem, tagIdsOf),
-    ),
-    orders: changes.orders.map(
-      ({ placement, base, items }): ScratchPlacementOrder => ({
-        placement,
-        base: base.map(orderedId),
-        items: items.map(orderedId),
+    null,
+    { baseTagIdsOf: tagIdsOf, valueTagIdsOf: tagIdsOf },
+  )
+  return { request, tagNames }
+}
+
+/** Indexes seeded scratch tags by `tagNameKey`, refusing blank names and duplicate IDs. */
+function indexSeededTags(
+  tags: readonly ScratchTag[],
+  usedIds: Set<string>,
+  skipKeys?: ReadonlySet<string>,
+): Map<string, ScratchTag> {
+  const byKey = new Map<string, ScratchTag>()
+  for (const tag of tags) {
+    const en = collapseTagName(tag.en)
+    if (en === "") throw unsendable("A scratch tag's English name is blank")
+    const key = tagNameKey(en)
+    if (skipKeys?.has(key) || byKey.has(key)) continue
+    if (usedIds.has(tag.id)) {
+      throw unsendable("Two scratch tags share the same ID")
+    }
+    byKey.set(key, { id: tag.id, en, cy: collapseTagName(tag.cy) })
+    usedIds.add(tag.id)
+  }
+  return byKey
+}
+
+/**
+ * `changes` as the scratch `PUT …/scratch` keeps for live private sync (STY-225 S1,
+ * STY-186 D2, D9–D10): keeps dormant edits beneath active removals so reload + Undo
+ * restores them (`ADR-012`), carries `expectedVersion`, preserves hydrated tenant tag
+ * UUIDs referenced only in pending values, and assigns stable UUIDv7s in
+ * `request.newTags` keyed by lower-cased, whitespace-collapsed English name without
+ * writing to the tenant's tags list. Prunes any pending or resolved tag no edited,
+ * dormant or new item references.
+ */
+export function privateScratchWrite({
+  changes,
+  baseRevision,
+  expectedVersion,
+  pendingTags: seededPending = [],
+  resolvedTags: seededResolved = [],
+}: WriteScratchInput): PrivateScratchWrite {
+  const usedIds = new Set<string>()
+  const resolvedByKey = indexSeededTags(seededResolved, usedIds)
+  const pendingByKey = indexSeededTags(
+    seededPending,
+    usedIds,
+    new Set(resolvedByKey.keys()),
+  )
+
+  const usedResolvedByKey = new Map<string, ScratchTag>()
+  const usedPendingByKey = new Map<string, ScratchTag>()
+
+  const baseTagIdsOf = (tags: readonly RoadmapTag[]): string[] => [
+    ...new Set(
+      tags.map(({ id }) => {
+        if (id === null) {
+          throw unsendable("A loaded base tag has no tenant ID")
+        }
+        return id
       }),
     ),
-    removals: changes.removals.map((removal) => ({
-      itemId: idOf(removal.item),
-      baseline: baseline(removal, tagIdsOf),
-    })),
+  ]
+
+  const valueTagIdsOf = (tags: readonly RoadmapTag[]): string[] => [
+    ...new Set(
+      tags.map(({ id, en }) => {
+        if (id !== null) return id
+        const collapsed = collapseTagName(en)
+        if (collapsed === "") throw unsendable("A tag's name is blank")
+        const key = tagNameKey(collapsed)
+        const resolved = resolvedByKey.get(key)
+        if (resolved !== undefined) {
+          if (!usedResolvedByKey.has(key)) {
+            usedResolvedByKey.set(key, resolved)
+          }
+          return resolved.id
+        }
+        let pending = pendingByKey.get(key)
+        if (pending === undefined) {
+          const minted = createUnusedId(usedIds, createUuid7)
+          usedIds.add(minted)
+          pending = { id: minted, en: collapsed, cy: "" }
+          pendingByKey.set(key, pending)
+        }
+        if (!usedPendingByKey.has(key)) {
+          usedPendingByKey.set(key, pending)
+        }
+        return pending.id
+      }),
+    ),
+  ]
+
+  const draft = buildScratchRequest(
+    changes,
+    changes.items,
+    baseRevision,
+    expectedVersion,
+    { baseTagIdsOf, valueTagIdsOf },
+  )
+  const usedPending = [...usedPendingByKey.values()]
+  const newTags: ScratchNewTag[] = usedPending.map(({ id, en, cy }) => ({
+    id,
+    name: { en, cy: orNull(cy) },
+  }))
+  return {
+    request: { ...draft, newTags },
+    pendingTags: usedPending,
+    resolvedTags: [...usedResolvedByKey.values()],
   }
-  return { request, tagNames }
 }
 
 /** `""` as the API's none. */
@@ -224,7 +382,7 @@ function orderedId(ordered: OrderedItem): string {
 /** An existing item's edits, or none when each value is its base. */
 function itemChange(
   { item, fields }: ItemChanges,
-  tagIdsOf: (tags: readonly RoadmapTag[]) => string[],
+  { baseTagIdsOf, valueTagIdsOf }: TagIdResolvers,
 ): ScratchItemChange[] {
   const change = (field: EditableItemField) => sent(field, fields[field])
   const title = change("title")
@@ -251,8 +409,8 @@ function itemChange(
     // The tags as loaded are the base, each by its ID (STY-155 S1).
     ...(tags && {
       tagIds: {
-        base: tagIdsOf(item.tags),
-        value: tagIdsOf(pendingTags(item, tags.value)),
+        base: baseTagIdsOf(item.tags),
+        value: valueTagIdsOf(pendingTags(item, tags.value)),
       },
     }),
     ...(organisations && {

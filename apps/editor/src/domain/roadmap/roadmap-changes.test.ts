@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  collapseTagName,
   holdsTags,
   itemValue,
   markedUpdated,
   NO_CHANGES,
   type RoadmapChanges,
+  tagNameKey,
   tagsOf,
   tagsValue,
 } from "./roadmap-changes"
@@ -102,5 +104,20 @@ describe("whether an item's tags hold a pending value (STY-155, STY-149)", () =>
     expect(
       holdsTags(read(true, "Patients", "Carers"), "Patients, Carers, carers"),
     ).toBe(true)
+  })
+})
+
+describe("scratch tag name normalisation (STY-225 S1, STY-186 D9–D10)", () => {
+  it("collapses runs of white space and trims ends", () => {
+    expect(collapseTagName("  Wheelchair\t  users \r\n")).toBe(
+      "Wheelchair users",
+    )
+    expect(collapseTagName("Gofalwyr   Cymru")).toBe("Gofalwyr Cymru")
+  })
+
+  it("keys scratch tags by lower-cased, whitespace-collapsed English name", () => {
+    expect(tagNameKey("  Home   Visits  ")).toBe("home visits")
+    expect(tagNameKey("HOME visits")).toBe(tagNameKey("home  visits"))
+    expect(tagNameKey("  Cymraeg Ŵ  ")).toBe("cymraeg ŵ")
   })
 })

@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query"
 
 import type { AuthClient } from "@/domain/auth/auth-client"
+import type { RoadmapScratchRepositoryFor } from "@/domain/roadmap/roadmap-scratch-repository"
 import {
   currentAuthSession,
   invalidateAuthScopedQueriesOnSessionEnd,
@@ -25,9 +26,12 @@ import {
   ApiMembersRepository,
   ApiRoadmapAssignmentsRepository,
   ApiRoadmapRepository,
+  ApiRoadmapScratchRepository,
   createApiAuthClient,
   createApiHttpClient,
+  createRoadmapItemsRevisionStore,
   type ApiHttpClient,
+  type RoadmapItemsRevisionStore,
 } from "@/infrastructure/roadmaps-api"
 import { createQueryClient } from "@/lib/query-client"
 
@@ -39,6 +43,7 @@ type SheetsConfig = Extract<AppConfig, { dataSource: "sheets" }>
 interface DataSource {
   readonly authClient: AuthClient & { readonly dispose: () => void }
   readonly roadmapRepositoryFor: RoadmapRepositoryFor
+  readonly scratchRepositoryFor: RoadmapScratchRepositoryFor
   readonly membersRepositoryFor: MembersRepositoryFor
   readonly assignmentsRepositoryFor: AssignmentsRepositoryFor
 }
@@ -63,11 +68,12 @@ function composeSheets(
     client: createSheetsClient({ getAccessToken }),
     spreadsheetId: config.spreadsheetId,
   })
-  // One spreadsheet, whatever the scope: Sheets mode has no tenants, members nor
-  // assignments.
+  // One spreadsheet, whatever the scope: Sheets mode has no tenants, scratches, members
+  // nor assignments.
   return {
     authClient,
     roadmapRepositoryFor: () => roadmapRepository,
+    scratchRepositoryFor: () => null,
     membersRepositoryFor: () => null,
     assignmentsRepositoryFor: () => null,
   }
@@ -93,13 +99,38 @@ function perTenant<Repository>(
   }
 }
 
-/** Each tenant's roadmap repository (`perTenant`). */
-export function apiRoadmapRepositoryFor(
-  http: ApiHttpClient,
-): RoadmapRepositoryFor {
-  return perTenant(
-    (tenantSlug) => new ApiRoadmapRepository({ http, tenantSlug }),
-  )
+/**
+ * Each tenant's roadmap and private scratch repositories paired over one per-tenant
+ * items-revision store (`perTenant`, STY-225 S2, ADR-018), with `clearRevisions` to drop
+ * every tenant's cached revisions when the tab's session ends.
+ */
+export function apiTenantRoadmapsFor(http: ApiHttpClient): {
+  readonly roadmapRepositoryFor: RoadmapRepositoryFor
+  readonly scratchRepositoryFor: RoadmapScratchRepositoryFor
+  readonly clearRevisions: () => void
+} {
+  const revisionStores: RoadmapItemsRevisionStore[] = []
+  const tenantRoadmaps = perTenant((tenantSlug) => {
+    const itemsRevisions = createRoadmapItemsRevisionStore()
+    revisionStores.push(itemsRevisions)
+    return {
+      roadmap: new ApiRoadmapRepository({ http, tenantSlug, itemsRevisions }),
+      scratch: new ApiRoadmapScratchRepository({
+        http,
+        tenantSlug,
+        itemsRevisions,
+      }),
+    }
+  })
+  return {
+    roadmapRepositoryFor: (tenantSlug) =>
+      tenantRoadmaps(tenantSlug)?.roadmap ?? null,
+    scratchRepositoryFor: (tenantSlug) =>
+      tenantRoadmaps(tenantSlug)?.scratch ?? null,
+    clearRevisions: () => {
+      for (const revisions of revisionStores) revisions.clear()
+    },
+  }
 }
 
 /** Each tenant's members repository (`perTenant`, STY-113 D10). */
@@ -123,11 +154,12 @@ function apiAssignmentsRepositoryFor(
 /**
  * The API on the editor's own origin (ADR-018, ADR-020), with repositories per tenant:
  * one reads and writes the tenant's roadmaps, families, categories and organisations,
- * one its members, and one reads its roadmap assignments.
+ * paired with one for its private scratches over a shared per-tenant items-revision
+ * store, one its members, and one reads its roadmap assignments.
  * The HTTP client asserts the person the auth client last confirmed, reports each
  * signed-in call as activity, and signs the tab out when the API finds
  * another person's session (D8). When the tab's session ends, it lets go of what it held
- * for it, unsent (STY-109 D10).
+ * for it, unsent, and clears every tenant's cached items revisions (STY-109 D10, STY-225).
  */
 function composeApi(
   queryClient: QueryClient,
@@ -144,6 +176,8 @@ function composeApi(
       authClient.noteActivity()
     },
   })
+  const { roadmapRepositoryFor, scratchRepositoryFor, clearRevisions } =
+    apiTenantRoadmapsFor(http)
   const authClient = createApiAuthClient({
     http,
     // Data fetched with the session must not outlive it, nor reach another person, and
@@ -151,11 +185,13 @@ function composeApi(
     onSignOut: () => {
       removeAuthScopedQueries(queryClient)
       discardOnSignOut(heldState, authClient.getSnapshot())
+      clearRevisions()
     },
   })
   return {
     authClient,
-    roadmapRepositoryFor: apiRoadmapRepositoryFor(http),
+    roadmapRepositoryFor,
+    scratchRepositoryFor,
     membersRepositoryFor: apiMembersRepositoryFor(http),
     assignmentsRepositoryFor: apiAssignmentsRepositoryFor(http),
   }
@@ -182,6 +218,7 @@ export function composeApp(config: AppConfig = defaultConfig): AppServices {
   const {
     authClient,
     roadmapRepositoryFor,
+    scratchRepositoryFor,
     membersRepositoryFor,
     assignmentsRepositoryFor,
   } =
@@ -204,6 +241,7 @@ export function composeApp(config: AppConfig = defaultConfig): AppServices {
     queryClient,
     authClient,
     roadmapRepositoryFor,
+    scratchRepositoryFor,
     membersRepositoryFor,
     assignmentsRepositoryFor,
     heldState,

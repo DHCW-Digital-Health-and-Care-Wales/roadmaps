@@ -4,3 +4,8 @@ export type { ApiHttpClient } from "./api-http-client"
 export { ApiMembersRepository } from "./api-members-repository"
 export { ApiRoadmapAssignmentsRepository } from "./api-roadmap-assignments-repository"
 export { ApiRoadmapRepository } from "./api-roadmap-repository"
+export { ApiRoadmapScratchRepository } from "./api-roadmap-scratch-repository"
+export {
+  createRoadmapItemsRevisionStore,
+  type RoadmapItemsRevisionStore,
+} from "./roadmap-items-revisions"

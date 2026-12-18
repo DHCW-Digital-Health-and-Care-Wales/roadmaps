@@ -23,6 +23,10 @@ import { server } from "@/test/msw-server"
 
 import { createApiHttpClient } from "./api-http-client"
 import { ApiRoadmapRepository } from "./api-roadmap-repository"
+import {
+  createRoadmapItemsRevisionStore,
+  type RoadmapItemsRevisionStore,
+} from "./roadmap-items-revisions"
 import { createTestRoadmapItemResponse } from "./testing/roadmap-item-response"
 import { createTestRoadmapResponse } from "./testing/roadmap-response"
 
@@ -35,13 +39,16 @@ const CATEGORY_ID = response.category?.id ?? null
 
 const PERSON_ID = "6f1c3a52-8a8e-4c1e-9d55-0b6a3c1e2f40"
 
-function repositoryFor(tenantSlug = "dhcw") {
+function repositoryFor(
+  tenantSlug = "dhcw",
+  itemsRevisions?: RoadmapItemsRevisionStore,
+) {
   const client = createApiHttpClient({
     personId: () => PERSON_ID,
     onPersonMismatch: vi.fn(),
     onActivity: vi.fn(),
   })
-  return new ApiRoadmapRepository({ http: client, tenantSlug })
+  return new ApiRoadmapRepository({ http: client, tenantSlug, itemsRevisions })
 }
 
 /** Answers the tenant's roadmap list with `answer`, recording each request's path. */
@@ -1561,17 +1568,19 @@ describe("ApiRoadmapRepository.listRoadmapItems (STY-138 S2)", () => {
   it("keeps the revision the items were read at, from their own read, for each roadmap", async () => {
     let revision = 7
     serveItems(() => HttpResponse.json({ items: [], revision }))
-    const repository = repositoryFor()
-    expect(repository.itemsRevision("nhs-wales-app")).toBeUndefined()
+    const itemsRevisions = createRoadmapItemsRevisionStore()
+    const repository = repositoryFor("dhcw", itemsRevisions)
+    expect(itemsRevisions.get(ROADMAP_ID)).toBeUndefined()
 
     await repository.listRoadmapItems("nhs-wales-app")
-    expect(repository.itemsRevision("nhs-wales-app")).toBe(7)
+    expect(itemsRevisions.get(ROADMAP_ID)).toBe(7)
     expect(response.revision).not.toBe(7)
 
     revision = 8
     await repository.listRoadmapItems("nhs-wales-app")
-    expect(repository.itemsRevision("nhs-wales-app")).toBe(8)
-    expect(repository.itemsRevision("choose-pharmacy")).toBeUndefined()
+    expect(itemsRevisions.get(ROADMAP_ID)).toBe(8)
+    const UNREAD_ROADMAP_ID = "0190f1c2-0000-7000-8000-0000000000ff"
+    expect(itemsRevisions.get(UNREAD_ROADMAP_ID)).toBeUndefined()
   })
 
   it("rejects an item in a placement the editor doesn't know, outside its contract, keeping no revision", async () => {
@@ -1581,7 +1590,8 @@ describe("ApiRoadmapRepository.listRoadmapItems (STY-138 S2)", () => {
         revision: 1,
       }),
     )
-    const repository = repositoryFor()
+    const itemsRevisions = createRoadmapItemsRevisionStore()
+    const repository = repositoryFor("dhcw", itemsRevisions)
 
     const error: unknown = await repository
       .listRoadmapItems("nhs-wales-app")
@@ -1589,7 +1599,7 @@ describe("ApiRoadmapRepository.listRoadmapItems (STY-138 S2)", () => {
 
     expect(error).toBeInstanceOf(AppError)
     expect(error).toMatchObject({ kind: "invalid-response", retryable: false })
-    expect(repository.itemsRevision("nhs-wales-app")).toBeUndefined()
+    expect(itemsRevisions.get(ROADMAP_ID)).toBeUndefined()
   })
 
   it("rejects as the roadmaps' read does when it can't find the roadmap, reading no items", async () => {

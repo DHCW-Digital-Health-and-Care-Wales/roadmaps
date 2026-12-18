@@ -2,10 +2,10 @@ import { useQueryClient } from "@tanstack/react-query"
 
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { Conflict, ItemTarget } from "@/domain/roadmap/roadmap-changes"
-import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import type { SaveScratchMode } from "@/domain/roadmap/roadmap-scratch-repository"
 import { type AppErrorKind, toAppError } from "@/lib/errors"
 
+import { cachedRoadmapItems, cachedRoadmaps } from "../hooks/roadmap-queries"
 import {
   type CurrentText,
   readBefore,
@@ -90,11 +90,13 @@ export type ControllerSaveResult =
   | { readonly kind: "let-go" }
 
 /**
- * Shared API-mode save runner for `usePublish` (`mode: "save"`) and `usePublishedState`
- * (`mode: "save-and-publish"`): binds write scope at start, coordinates `afterSaved`
- * read-back and `WriteHold` deferred settlement (calling `controller.settleDeferredSave`
- * so edits made during Save resume syncing), settles refusals and `403` access rechecks,
- * and returns a notice-neutral outcome for each caller to render (STY-186 D9, D16, D18).
+ * Shared API-mode save runner for `usePublish` (`mode: "save"`), `usePublishedState`
+ * (`mode: "save-and-publish"`), and shared-draft saves (`mode: "save-draft"`, STY-227):
+ * binds write scope at start, coordinates `afterSaved` read-back and `WriteHold`
+ * deferred settlement (calling `controller.settleDeferredSave` so edits made during Save
+ * resume syncing), re-checks unconfirmed saves after Refresh only while `!scope.letGo()`,
+ * settles refusals and `403` access rechecks, and returns a notice-neutral outcome for
+ * each caller to render (STY-186 D9, D16, D18; STY-187 D7, D9, D11).
  */
 export function useControllerSave(
   roadmap: Roadmap,
@@ -210,15 +212,22 @@ export function useControllerSave(
         }
       }
       case "already-saved": {
-        // An earlier `save` or `save-draft` on an unpublished roadmap did not publish it;
-        // read back first without falsely marking published so `usePublishedState` can publish.
+        // An earlier `save-draft` never republishes; an earlier `save` on an unpublished
+        // roadmap did not publish it either. Only apply `beforeReadBack` when the earlier
+        // consumed Save already satisfied this request's publication semantics.
         const fulfilledMode =
-          mode !== "save-and-publish" || outcome.mode === "save-and-publish"
+          mode === "save-draft" ||
+          outcome.mode === "save-and-publish" ||
+          (mode === "save" && (outcome.mode === "save" || !roadmap.published))
         if (fulfilledMode) beforeReadBack?.(scope)
         const { readBack, letGo } = await readBackFor(outcome, null)
         if (letGo) return { kind: "let-go" }
         const didPublic =
-          outcome.mode === "save-and-publish" ? true : roadmap.published
+          outcome.mode === "save-and-publish"
+            ? true
+            : outcome.mode === "save-draft"
+              ? false
+              : roadmap.published
         if (!fulfilledMode) {
           return {
             kind: "already-saved",
@@ -270,28 +279,23 @@ export function useControllerSave(
         // STY-187 D11 / STY-227 S2: run GET .../scratch adopt-or-1A3 check only once the
         // hold's Refresh finishes AND the original write scope is still live (never after
         // person-mismatch or tenant-removed discards the hold).
-        const recheckAfterRefresh = () => {
+        void holding?.then(() => {
           if (scope.letGo()) return
-          const freshList = queryClient.getQueryData<readonly Roadmap[]>(
-            scope.keys.list(),
-          )
+          const freshList = cachedRoadmaps(queryClient, scope.tenantSlug)
           if (freshList === undefined) return
           const freshRoadmap = freshList.find(({ id }) => id === roadmap.id)
           if (!freshRoadmap) {
             if (removeStoreOnNotFound) store.removeRoadmap(roadmap.id)
             return
           }
-          const freshItems = queryClient.getQueryData<readonly RoadmapItem[]>(
-            scope.keys.items(roadmap.id),
+          const freshItems = cachedRoadmapItems(
+            queryClient,
+            scope.tenantSlug,
+            roadmap.id,
           )
           if (freshItems === undefined) return
           void controller.recheckUnconfirmedSave(freshRoadmap, freshItems)
-        }
-        if (holding) {
-          void holding.then(recheckAfterRefresh)
-        } else {
-          recheckAfterRefresh()
-        }
+        })
         return { kind: "unconfirmed" }
       }
       case "refused": {

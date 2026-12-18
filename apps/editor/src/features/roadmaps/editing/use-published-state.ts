@@ -12,6 +12,7 @@ import {
 import { type AppErrorKind, toAppError } from "@/lib/errors"
 import { localToday } from "@/lib/local-today"
 
+import { cachedRoadmaps } from "../hooks/roadmap-queries"
 import { patchQueryData } from "../hooks/use-publish-roadmap-changes"
 import {
   type RoadmapWriteScope,
@@ -364,9 +365,7 @@ export function usePublishedState(
             )
             return
           }
-          const freshList = queryClient.getQueryData<readonly Roadmap[]>(
-            result.scope.keys.list(),
-          )
+          const freshList = cachedRoadmaps(queryClient, result.scope.tenantSlug)
           const fresh = freshList?.find((each) => each.id === roadmap.id)
           if (freshList !== undefined && fresh === undefined) return
           if (fresh?.published) {

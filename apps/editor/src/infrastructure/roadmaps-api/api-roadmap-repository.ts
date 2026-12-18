@@ -9,7 +9,6 @@ import {
   type ChangeFamilyRequest,
   type CreateFamilyRequest,
   type CreateRoadmapRequest,
-  type PublishRoadmapRequest,
   type RoadmapFamilyResponse,
   type RoadmapResponse,
   type UnpublishRoadmapRequest,
@@ -54,6 +53,7 @@ import { AppError, isAppError } from "@/lib/errors"
 
 import { ApiError } from "./api-error"
 import type { ApiHttpClient } from "./api-http-client"
+import { sendPinnedPublish } from "./publish-snapshot"
 import {
   createRoadmapItemsRevisionStore,
   type RoadmapItemsRevisionStore,
@@ -177,26 +177,6 @@ function refusedFamilyChange(
 function isRoadmapGone(error: unknown): boolean {
   if (error instanceof ApiError) return error.code === "request.not_found"
   return isAppError(error) && error.kind === "not-found"
-}
-
-/**
- * `set` when the roadmap answered matches the state asked — pinning `snapshotId` (for
- * standalone `publish`, STY-185 D9), or unpublished; otherwise `unconfirmed`, as only a
- * replay answers it otherwise, the roadmap as it now is (STY-148), and whether the write
- * was applied before a co-lead's is not known.
- */
-function asAsked(
-  answered: RoadmapResponse,
-  expected:
-    | { readonly published: true; readonly snapshotId?: string }
-    | { readonly published: false },
-): PublishedStateOutcome {
-  const matched =
-    (answered.publication !== null) === expected.published &&
-    (!expected.published ||
-      expected.snapshotId === undefined ||
-      answered.publication?.snapshotId === expected.snapshotId)
-  return matched ? { status: "set" } : { status: "unconfirmed" }
 }
 
 interface ApiRoadmapRepositoryOptions {
@@ -623,68 +603,46 @@ export class ApiRoadmapRepository implements RoadmapRepository {
           "The roadmap's latest snapshot is not known; reload roadmaps before publishing",
       })
     }
-    const body: PublishRoadmapRequest = {
-      snapshotId: status.latestSnapshotId,
-      expectedPublishedSnapshotId: status.publication?.snapshotId ?? null,
-    }
-    try {
-      const answered = await this.#postState(loaded, "publish", body)
-      return answered === null
-        ? { status: "unconfirmed" }
-        : asAsked(answered, { published: true, snapshotId: body.snapshotId })
-    } catch (error) {
-      if (isRoadmapGone(error)) return { status: "roadmap-not-found" }
-      if (
-        error instanceof ApiError &&
-        error.code === "roadmap.publication_conflict"
-      ) {
-        return this.#readChangedRoadmap(loaded.itemsLocation)
-      }
-      throw error
+    const outcome = await sendPinnedPublish({
+      http: this.#http,
+      tenantPath: this.#tenantPath,
+      roadmapUuid: loaded.itemsLocation,
+      input: {
+        snapshotId: status.latestSnapshotId,
+        expectedPublishedSnapshotId: status.publication?.snapshotId ?? null,
+      },
+      readRoadmaps: () => this.listRoadmaps(),
+    })
+    switch (outcome.status) {
+      case "published":
+        return { status: "set" }
+      case "changed":
+        return { status: "changed", roadmap: outcome.roadmap }
+      case "unconfirmed":
+      case "roadmap-not-found":
+        return outcome
+      case "snapshot-unreadable":
+        throw outcome.error
     }
   }
 
   /** Ends the roadmap's active publication with an empty JSON body (`{}`). */
   async #unpublish(loaded: Roadmap): Promise<PublishedStateOutcome> {
     const body: UnpublishRoadmapRequest = {}
-    try {
-      const answered = await this.#postState(loaded, "unpublish", body)
-      return answered === null
-        ? { status: "unconfirmed" }
-        : asAsked(answered, { published: false })
-    } catch (error) {
-      if (isRoadmapGone(error)) return { status: "roadmap-not-found" }
-      throw error
-    }
-  }
-
-  /** Sends a standalone publish or unpublish write, replaying once on a lost answer. */
-  async #postState(
-    loaded: Roadmap,
-    action: "publish" | "unpublish",
-    body: PublishRoadmapRequest | UnpublishRoadmapRequest,
-  ): Promise<RoadmapResponse | null> {
     const sent = await sendReplayingOnce((idempotencyKey) =>
       this.#http.post(
-        `${this.#tenantPath}/roadmaps/${encodeURIComponent(loaded.itemsLocation)}/${action}`,
+        `${this.#tenantPath}/roadmaps/${encodeURIComponent(loaded.itemsLocation)}/unpublish`,
         zRoadmapResponse,
         { body, idempotencyKey },
       ),
     )
-    if (sent.status === "unconfirmed") return null
-    if (sent.status === "refused") throw sent.error
-    return sent.answer
-  }
-
-  /** Reads the tenant's roadmaps once after `409 roadmap.publication_conflict` (STY-185 D9). */
-  async #readChangedRoadmap(
-    roadmapUuid: string,
-  ): Promise<PublishedStateOutcome> {
-    const current = (await this.listRoadmaps()).find(
-      ({ itemsLocation }) => itemsLocation === roadmapUuid,
-    )
-    return current === undefined
-      ? { status: "roadmap-not-found" }
-      : { status: "changed", roadmap: current }
+    if (sent.status === "unconfirmed") return { status: "unconfirmed" }
+    if (sent.status === "answered") {
+      return sent.answer.publication === null
+        ? { status: "set" }
+        : { status: "unconfirmed" }
+    }
+    if (isRoadmapGone(sent.error)) return { status: "roadmap-not-found" }
+    throw sent.error
   }
 }

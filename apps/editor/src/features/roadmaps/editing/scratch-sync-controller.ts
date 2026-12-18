@@ -1611,19 +1611,21 @@ export function createScratchSyncController({
       if (!stillCurrentOrDetach(runGen, stamp)) return
       const appError = toAppError(caught)
       if (appError.kind === "unauthenticated") {
-        if (attached) {
-          const publishResume: ResumeKind = !hydrated
-            ? "hydrate"
-            : phase === "stale-conflict"
-              ? "conflict-check"
-              : phase === "unreadable"
-                ? "none-unreadable"
-                : hasAutoSyncWork()
-                  ? "sync"
-                  : "none"
-          enterUnauthenticated(publishResume)
+        if (attached && AUTO_SYNC_ALLOWED_PHASES.has(phase)) {
+          enterUnauthenticated(hasAutoSyncWork() ? "sync" : "none")
         } else {
-          settleQueue("unauthenticated")
+          // Preserve unattached `idle` and scratch recovery/terminal phases across a
+          // publish 401 so reconnecting never drops active recovery holds or errors.
+          failAction(req, appError)
+          const remaining: QueuedAction[] = []
+          for (const entry of queue) {
+            if (entry.kind === "publish-snapshot") {
+              failAction(entry, appError)
+            } else {
+              remaining.push(entry)
+            }
+          }
+          queue = remaining
           onUnauthenticated?.()
         }
         return

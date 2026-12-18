@@ -1,6 +1,5 @@
 import {
   type MatchOrAddTagRequest,
-  type PublishRoadmapRequest,
   type SaveAndPublishRoadmapRequest,
   type SaveRoadmapRequest,
   zGetRoadmapScratchResponse,
@@ -37,6 +36,7 @@ import { AppError } from "@/lib/errors"
 
 import { ApiError } from "./api-error"
 import type { ApiHttpClient } from "./api-http-client"
+import { sendPinnedPublish } from "./publish-snapshot"
 import type { RoadmapItemsRevisionReader } from "./roadmap-items-revisions"
 import { privateScratchWrite, saveRefusalWrite } from "./roadmap-scratch"
 import { hydrateScratch } from "./roadmap-scratch-hydration"
@@ -72,12 +72,14 @@ function normaliseSaveNote(
 }
 
 /**
- * One tenant's private server scratches and scratch-backed saves on the API (STY-225,
- * STY-226, STY-220, STY-221, STY-186 D2, D9, D16): reads (`GET …/scratch`), private
- * writes (`PUT …/scratch` with `expectedVersion` and private `newTags`, never calling
- * `POST /tags` or replaying on network failure), discards (`DELETE …/scratch`, versioned
- * query or explicit unconditional recovery), active pending-tag resolution (`POST /tags`,
- * Save time only) and single-replay saves (`POST …/save` and `POST …/save-and-publish`).
+ * One tenant's private server scratches, draft saves and snapshot-pinned publication on
+ * the API (STY-225, STY-226, STY-220, STY-221, STY-186 D2, D9, D16, STY-227 S1–S2):
+ * reads (`GET …/scratch`), private writes (`PUT …/scratch` with `expectedVersion` and
+ * private `newTags`, never calling `POST /tags` or replaying on network failure),
+ * discards (`DELETE …/scratch`, versioned query or explicit unconditional recovery),
+ * active pending-tag resolution (`POST /tags`, Save time only), single-replay saves
+ * (`POST …/save` and `POST …/save-and-publish`), and snapshot-pinned publication
+ * (`POST …/publish`, with one `GET …/roadmaps` re-read on publication conflict).
  * Each roadmap is named by the API's UUID (`Roadmap.itemsLocation`).
  */
 export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
@@ -361,73 +363,21 @@ export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
     roadmap: Pick<Roadmap, "itemsLocation">,
     input: PublishSnapshotInput,
   ): Promise<PublishSnapshotOutcome> {
-    if (input.snapshotId.trim() === "") {
-      throw new AppError("unknown", {
-        message: "Publishing a snapshot requires a non-blank snapshotId",
-      })
-    }
-    if (
-      input.expectedPublishedSnapshotId !== null &&
-      input.expectedPublishedSnapshotId.trim() === ""
-    ) {
-      throw new AppError("unknown", {
-        message:
-          "Publishing a snapshot requires a null or non-blank expectedPublishedSnapshotId",
-      })
-    }
-    const body: PublishRoadmapRequest = {
-      snapshotId: input.snapshotId,
-      expectedPublishedSnapshotId: input.expectedPublishedSnapshotId,
-    }
-    const sent = await sendReplayingOnce((idempotencyKey) =>
-      this.#http.post(
-        `${this.#roadmapPath(roadmap)}/publish`,
-        zRoadmapResponse,
-        { body, idempotencyKey },
-      ),
-    )
-    if (sent.status === "unconfirmed") return { status: "unconfirmed" }
-    if (sent.status === "answered") {
-      const fresh = toRoadmap(sent.answer)
-      if (fresh.draftStatus?.publication?.snapshotId !== input.snapshotId) {
-        return { status: "unconfirmed" }
-      }
-      return {
-        status: "published",
-        roadmap: fresh,
-        replayed: sent.replayed,
-      }
-    }
-
-    const { error } = sent
-    if (error instanceof ApiError) {
-      if (error.code === "roadmap.publication_conflict") {
-        return this.#readChangedRoadmap(roadmap.itemsLocation)
-      }
-      if (error.code === "roadmap.snapshot_unreadable") {
-        return { status: "snapshot-unreadable" }
-      }
-      if (error.code === "request.not_found") {
-        return { status: "roadmap-not-found" }
-      }
-    }
-    throw error
-  }
-
-  /** Reads the tenant's roadmaps once after `409 roadmap.publication_conflict` (STY-185 D9). */
-  async #readChangedRoadmap(
-    roadmapUuid: string,
-  ): Promise<
-    | { readonly status: "changed"; readonly roadmap: Roadmap }
-    | { readonly status: "roadmap-not-found" }
-  > {
-    const { roadmaps } = await this.#http.get(
-      `${this.#tenantPath}/roadmaps`,
-      zRoadmapsResponse,
-    )
-    const found = roadmaps.find(({ id }) => id === roadmapUuid)
-    return found === undefined
-      ? { status: "roadmap-not-found" }
-      : { status: "changed", roadmap: toRoadmap(found) }
+    const outcome = await sendPinnedPublish({
+      http: this.#http,
+      tenantPath: this.#tenantPath,
+      roadmapUuid: roadmap.itemsLocation,
+      input,
+      readRoadmaps: async () => {
+        const { roadmaps } = await this.#http.get(
+          `${this.#tenantPath}/roadmaps`,
+          zRoadmapsResponse,
+        )
+        return roadmaps.map(toRoadmap)
+      },
+    })
+    return outcome.status === "snapshot-unreadable"
+      ? { status: "snapshot-unreadable" }
+      : outcome
   }
 }

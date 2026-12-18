@@ -503,8 +503,6 @@ export function settleAction(
       }
       return
     case "save":
-      settleWriteAction(action, reason)
-      return
     case "publish-snapshot":
       settleWriteAction(action, reason)
       return

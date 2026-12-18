@@ -26,6 +26,7 @@ import {
   syncRoadmapEdit,
 } from "./testing/controlled-scratch-repository"
 import {
+  type ControllerSaveRequest,
   type ControllerSaveResult,
   useControllerSave,
 } from "./use-controller-save"
@@ -96,12 +97,31 @@ async function renderSaveHarness(initialRoadmap = roadmap) {
     )
   })
 
-  return { ...rendered, base, scratchDouble, controller }
+  const startSave = (
+    overrides: Partial<Omit<ControllerSaveRequest, "controller">> = {},
+  ): Promise<ControllerSaveResult> => {
+    let saving: Promise<ControllerSaveResult> = Promise.resolve({
+      kind: "let-go",
+    })
+    act(() => {
+      saving = rendered.result.current.runSave({
+        controller,
+        mode: "save-draft",
+        removeStoreOnNotFound: true,
+        writeLabel: () => "draft",
+        onDeferredSettled: vi.fn(),
+        ...overrides,
+      })
+    })
+    return saving
+  }
+
+  return { ...rendered, base, scratchDouble, controller, startSave }
 }
 
 describe("useControllerSave — saveDraft, replay provenance and post-Refresh let-go guard (STY-227 S1–S2, STY-187 D7, D9, D11)", () => {
   it("runs mode: 'save-draft' with note, surfaces fresh roadmap and replayed flag, and opens a 'draft' WriteHold on failed read-back", async () => {
-    const { result, base, scratchDouble, controller, queryClient, heldState } =
+    const { result, base, scratchDouble, queryClient, heldState, startSave } =
       await renderSaveHarness()
     const onDeferredSettled = vi.fn()
 
@@ -127,18 +147,9 @@ describe("useControllerSave — saveDraft, replay provenance and post-Refresh le
       .spyOn(base, "listRoadmaps")
       .mockRejectedValue(new AppError("network"))
 
-    let saving: Promise<ControllerSaveResult> = Promise.resolve({
-      kind: "let-go",
-    })
-    act(() => {
-      saving = result.current.runSave({
-        controller,
-        mode: "save-draft",
-        note: "Draft note for board review",
-        removeStoreOnNotFound: true,
-        writeLabel: () => "draft",
-        onDeferredSettled,
-      })
+    const saving = startSave({
+      note: "Draft note for board review",
+      onDeferredSettled,
     })
 
     await waitFor(() => {
@@ -187,20 +198,10 @@ describe("useControllerSave — saveDraft, replay provenance and post-Refresh le
 
   it("holds writes on unconfirmed saveDraft and runs GET .../scratch only after Refresh succeeds in the live scope (STY-187 D11)", async () => {
     const user = userEvent.setup()
-    const { result, scratchDouble, controller } = await renderSaveHarness()
+    const { result, scratchDouble, controller, startSave } =
+      await renderSaveHarness()
 
-    let saving: Promise<ControllerSaveResult> = Promise.resolve({
-      kind: "let-go",
-    })
-    act(() => {
-      saving = result.current.runSave({
-        controller,
-        mode: "save-draft",
-        removeStoreOnNotFound: true,
-        writeLabel: () => "draft",
-        onDeferredSettled: vi.fn(),
-      })
-    })
+    const saving = startSave()
     await waitFor(() => {
       expect(scratchDouble.draftSaves).toHaveLength(1)
     })
@@ -244,44 +245,24 @@ describe("useControllerSave — saveDraft, replay provenance and post-Refresh le
   it.each([
     [
       "person-mismatch (WriteHoldStore.discardAll)",
-      (
-        discard: (
-          reason: "person-mismatch" | "tenant-removed",
-          tenant?: string,
-        ) => void,
-      ) => {
-        discard("person-mismatch")
+      (held: Awaited<ReturnType<typeof renderSaveHarness>>["heldState"]) => {
+        held.writeHold.discardAll()
       },
     ],
     [
       "tenant-removed (WriteHoldStore.discardTenant)",
-      (
-        discard: (
-          reason: "person-mismatch" | "tenant-removed",
-          tenant?: string,
-        ) => void,
-      ) => {
-        discard("tenant-removed", "dhcw")
+      (held: Awaited<ReturnType<typeof renderSaveHarness>>["heldState"]) => {
+        held.writeHold.discardTenant("dhcw")
       },
     ],
   ])(
-    "never calls GET .../scratch after WriteHold settles on %s so another person's scratch is never adopted (STY-187 D11, STY-227 S2)",
-    async (_label, triggerDiscard) => {
-      const { result, scratchDouble, controller, heldState, queryClient } =
+    "stops at scope.letGo() without calling recheckUnconfirmedSave or GET .../scratch after %s (STY-187 D11, STY-227 S2)",
+    async (_label, discardHold) => {
+      const { scratchDouble, controller, heldState, queryClient, startSave } =
         await renderSaveHarness()
+      const recheckSpy = vi.spyOn(controller, "recheckUnconfirmedSave")
 
-      let saving: Promise<ControllerSaveResult> = Promise.resolve({
-        kind: "let-go",
-      })
-      act(() => {
-        saving = result.current.runSave({
-          controller,
-          mode: "save-draft",
-          removeStoreOnNotFound: true,
-          writeLabel: () => "draft",
-          onDeferredSettled: vi.fn(),
-        })
-      })
+      const saving = startSave()
       await waitFor(() => {
         expect(scratchDouble.draftSaves).toHaveLength(1)
       })
@@ -295,17 +276,10 @@ describe("useControllerSave — saveDraft, replay provenance and post-Refresh le
       )
       expect(scratchDouble.reads).toHaveLength(1)
 
-      // Even if a new person's roadmap + items are immediately seeded in cache under the
-      // same tenant key, letting go via person-mismatch or tenant-removed must never fire
-      // the post-Refresh GET .../scratch check.
+      // Discard the write hold directly (without detaching the controller) and seed a new
+      // person's roadmap + items in cache so `!scope.letGo()` is proven in isolation.
       await act(async () => {
-        triggerDiscard((reason, tenant) => {
-          if (reason === "person-mismatch") {
-            heldState.discard("person-mismatch")
-          } else {
-            heldState.discard("tenant-removed", tenant ?? "dhcw")
-          }
-        })
+        discardHold(heldState)
         queryClient.setQueryData(roadmapKeysFor("dhcw").list(), [
           createTestRoadmap("producta", "Person B roadmap", {
             itemsLocation: roadmap.itemsLocation,
@@ -318,26 +292,16 @@ describe("useControllerSave — saveDraft, replay provenance and post-Refresh le
       })
 
       expect(screen.queryByRole("alertdialog")).toBeNull()
+      expect(recheckSpy).not.toHaveBeenCalled()
       expect(scratchDouble.reads).toHaveLength(1)
     },
   )
 
   it("returns handled-by-controller without opening WriteHold on first-attempt version-conflict (1A3 stale-tab recovery)", async () => {
-    const { result, scratchDouble, controller, heldState } =
+    const { scratchDouble, controller, heldState, startSave } =
       await renderSaveHarness()
 
-    let saving: Promise<ControllerSaveResult> = Promise.resolve({
-      kind: "let-go",
-    })
-    act(() => {
-      saving = result.current.runSave({
-        controller,
-        mode: "save-draft",
-        removeStoreOnNotFound: true,
-        writeLabel: () => "draft",
-        onDeferredSettled: vi.fn(),
-      })
-    })
+    const saving = startSave()
     await waitFor(() => {
       expect(scratchDouble.draftSaves).toHaveLength(1)
     })
@@ -376,7 +340,40 @@ describe("useControllerSave — saveDraft, replay provenance and post-Refresh le
     })
   })
 
-  it("treats an earlier consumed save-draft as fulfilling save-draft while not fulfilling save-and-publish", async () => {
+  it("treats an earlier consumed save-draft as fulfilling save-draft", async () => {
+    const { scratchDouble, startSave } = await renderSaveHarness()
+
+    const first = startSave()
+    await waitFor(() => {
+      expect(scratchDouble.draftSaves).toHaveLength(1)
+    })
+    await act(async () => {
+      scratchDouble.draftSaves[0]?.control.resolve({ status: "unconfirmed" })
+      await first
+    })
+
+    const beforeReadBack = vi.fn()
+    const second = startSave({ beforeReadBack })
+    await waitFor(() => {
+      expect(scratchDouble.reads).toHaveLength(2)
+    })
+
+    let outcome: ControllerSaveResult | undefined
+    await act(async () => {
+      scratchDouble.reads[1]?.control.resolve({ status: "absent" })
+      outcome = await second
+    })
+
+    expect(outcome).toMatchObject({
+      kind: "already-saved",
+      mode: "save-draft",
+      public: false,
+      deferred: false,
+    })
+    expect(beforeReadBack).toHaveBeenCalledTimes(1)
+  })
+
+  it("does not treat an earlier consumed save-draft as fulfilling save-and-publish", async () => {
     const unpublished = createTestRoadmap("producta", "Product A roadmap", {
       itemsLocation: roadmap.itemsLocation,
       published: false,
@@ -388,22 +385,9 @@ describe("useControllerSave — saveDraft, replay provenance and post-Refresh le
         hasUnpublishedChanges: true,
       },
     })
-    const { result, scratchDouble, controller } =
-      await renderSaveHarness(unpublished)
+    const { scratchDouble, startSave } = await renderSaveHarness(unpublished)
 
-    // First saveDraft settles unconfirmed.
-    let first: Promise<ControllerSaveResult> = Promise.resolve({
-      kind: "let-go",
-    })
-    act(() => {
-      first = result.current.runSave({
-        controller,
-        mode: "save-draft",
-        removeStoreOnNotFound: true,
-        writeLabel: () => "draft",
-        onDeferredSettled: vi.fn(),
-      })
-    })
+    const first = startSave()
     await waitFor(() => {
       expect(scratchDouble.draftSaves).toHaveLength(1)
     })
@@ -412,21 +396,48 @@ describe("useControllerSave — saveDraft, replay provenance and post-Refresh le
       await first
     })
 
-    // Retrying with mode: "save-and-publish" finds the earlier save-draft consumed ->
-    // beforeReadBack must NOT run because the earlier save-draft did not publish.
     const beforeReadBack = vi.fn()
-    let second: Promise<ControllerSaveResult> = Promise.resolve({
-      kind: "let-go",
+    const second = startSave({
+      mode: "save-and-publish",
+      beforeReadBack,
+      writeLabel: () => "published",
     })
-    act(() => {
-      second = result.current.runSave({
-        controller,
-        mode: "save-and-publish",
-        removeStoreOnNotFound: true,
-        beforeReadBack,
-        writeLabel: () => "published",
-        onDeferredSettled: vi.fn(),
-      })
+    await waitFor(() => {
+      expect(scratchDouble.reads).toHaveLength(2)
+    })
+
+    let outcome: ControllerSaveResult | undefined
+    await act(async () => {
+      scratchDouble.reads[1]?.control.resolve({ status: "absent" })
+      outcome = await second
+    })
+
+    expect(outcome).toMatchObject({
+      kind: "already-saved",
+      mode: "save-draft",
+      public: false,
+      deferred: false,
+    })
+    expect(beforeReadBack).not.toHaveBeenCalled()
+  })
+
+  it("does not treat an earlier consumed save-draft on a published roadmap as fulfilling parity save (republishIfPublished)", async () => {
+    const { scratchDouble, startSave } = await renderSaveHarness(roadmap)
+
+    const first = startSave({ mode: "save-draft" })
+    await waitFor(() => {
+      expect(scratchDouble.draftSaves).toHaveLength(1)
+    })
+    await act(async () => {
+      scratchDouble.draftSaves[0]?.control.resolve({ status: "unconfirmed" })
+      await first
+    })
+
+    const beforeReadBack = vi.fn()
+    const second = startSave({
+      mode: "save",
+      beforeReadBack,
+      writeLabel: () => "publish",
     })
     await waitFor(() => {
       expect(scratchDouble.reads).toHaveLength(2)

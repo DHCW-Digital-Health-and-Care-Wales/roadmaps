@@ -48,11 +48,28 @@ in the original live scope; a first-attempt refusal enters stale-tab recovery in
 
 ### Departures
 
-- **None.** All non-visual work extracted from `STY-187` D2, D6–D9 and D11 landed without
-  changing visible Save/Publish controls, Google Sheets mode or OpenAPI contracts.
-  `PublishSnapshotOutcome` also maps `409 roadmap.snapshot_unreadable` to
-  `{ status: "snapshot-unreadable" }` at the infrastructure boundary so `STY-218` D7 never
-  inspects `ApiError.code` in `features/` (`ADR-002`, `ADR-008`).
+- **Additional infrastructure mapping for `STY-218` D7**: `PublishSnapshotOutcome` maps
+  `409 roadmap.snapshot_unreadable` to `{ status: "snapshot-unreadable" }` at the
+  infrastructure boundary (through shared `sendPinnedPublish` in
+  `infrastructure/roadmaps-api/publish-snapshot.ts`) so `features/` never inspects
+  `ApiError.code` (`ADR-002`, `ADR-008`). `ApiRoadmapRepository.setRoadmapPublished`
+  keeps rethrowing that refusal to preserve the Sheets-shared `PublishedStateOutcome`
+  contract.
+- **Uncertain-save recovery cleanups (`ScratchSyncController`)**: `settleConsumedUncertainSave`
+  now passes freshly read `items` into `settleAfterSave` so post-save edits rebase onto
+  server tag IDs; `runRefreshCheck` clears `autoSyncPausedUntilEdit` when confirming the
+  same uncertain version so dirty deltas auto-sync without an extra edit, adopts a newer
+  server scratch when `store` holds zero local edits (e.g. zero-edit `"Mark as updated
+today"`), and clears `uncertainSave` on `unreadable`.
+- **`usePublishedState` post-uncertain-save check**: when an earlier uncertain Save on an
+  unpublished roadmap lands and the fresh read-back shows `fresh.published === true` (e.g.
+  a co-lead published meanwhile), `usePublishedState`'s `already-saved` fallback sets
+  `{ kind: "changed" }` instead of sending a redundant standalone `POST …/publish`,
+  matching `409 roadmap.publication_conflict` handling.
+- **Accepted residual on replayed `409` → `absent`**: matching `STY-226`'s settled
+  unconfirmed-save rule, `GET …/scratch` returning `absent` after a replayed
+  `409 scratch.version_conflict` settles the uncertain save as landed because the API
+  deletes the scratch on both a converged Save (`STY-148`) and a Discard in another tab.
 
 ### Contract for dependents
 
@@ -83,11 +100,13 @@ in the original live scope; a first-attempt refusal enters stale-tab recovery in
     and omits blank/`null`/`undefined` values (never placing `note` in `PUT …/scratch`,
     logs or error messages/params). Existing `saveScratch` keeps `mode: "save"` on
     `republishIfPublished: true` parity and `mode: "save-and-publish"` with optional `note`.
-  - `ApiRoadmapScratchRepository.publishSnapshot` posts `POST …/publish` with both confirmed
-    snapshot IDs, zero `PUT …/scratch` or `POST /tags` calls and no `note`, maps
-    `409 roadmap.publication_conflict` via one `GET /roadmaps` read to `changed` (or
-    `roadmap-not-found`), treats mismatched/unpublished replay answers as `unconfirmed`, and
-    maps `409 roadmap.snapshot_unreadable` and `404 request.not_found`.
+  - `ApiRoadmapScratchRepository.publishSnapshot` and `ApiRoadmapRepository.#publishSnapshot`
+    share `sendPinnedPublish` (`apps/editor/src/infrastructure/roadmaps-api/publish-snapshot.ts`),
+    posting `POST …/publish` with both confirmed snapshot IDs, zero `PUT …/scratch` or
+    `POST /tags` calls and no `note`, mapping `409 roadmap.publication_conflict` via one
+    roadmaps read to `changed` (or `roadmap-not-found`), treating mismatched/unpublished
+    replay answers as `unconfirmed`, and mapping `409 roadmap.snapshot_unreadable` and
+    `404 request.not_found`.
 - **Replay provenance & version-conflict split (`STY-187` D9, D11)**:
   - `sendReplayingOnce` (`apps/editor/src/infrastructure/roadmaps-api/send-replaying-once.ts`)
     returns a discriminated union `{ status: "answered", answer, replayed }`,
@@ -102,15 +121,21 @@ in the original live scope; a first-attempt refusal enters stale-tab recovery in
     `afterSaved` receiving `{ public, roadmap, replayed }`), `publishSnapshot(roadmap, input)`
     (serialised FIFO with zero scratch writes, runnable even when unattached/`idle` or in
     scratch recovery phases without altering scratch state, rejecting `403` without entering
-    `forbidden`, resolving `404` without entering `not-found`, and handling `401` without
-    auto-resuming publish), and `recheckUnconfirmedSave(roadmap, items)` (verifying
+    `forbidden`, resolving `404` without entering `not-found`, and handling `401` by
+    entering `unauthenticated` only when attached in `synced`/`syncing` while preserving
+    unattached `idle` and recovery/terminal scratch phases without auto-resuming publish),
+    and `recheckUnconfirmedSave(roadmap, items)` (verifying
     `!writeHold.isLetGo(uncertainSave.stamp, tenantSlug)` before enqueuing `GET …/scratch`,
-    detaching with zero `GET` after `discardAll()` / `discardTenant()`).
+    detaching with zero `GET` after `discardAll()` / `discardTenant()`, passing `items`
+    into `settleAfterSave` on `absent`, clearing `autoSyncPausedUntilEdit` on same-version
+    `loaded`, adopting a newer scratch when zero local edits exist, and clearing
+    `uncertainSave` on `unreadable`).
   - `HeldWrite` (`write-hold-store.ts`) adds `"draft"` with English and Welsh titles in
     `roadmaps.hold.title.{landed,lost}.draft`.
   - `useControllerSave` supports `mode: "save-draft"`, `note`, returns `roadmap` and
     `replayed` on `{ kind: "saved" }`, treats an earlier consumed `save-draft` as fulfilling
-    `save-draft` (not `save-and-publish`), and attaches a `!scope.letGo()`-guarded
+    `save-draft` (and parity `"save"` only when `!roadmap.published`, never
+    `"save-and-publish"` or published parity `"save"`), and attaches a `!scope.letGo()`-guarded
     post-Refresh `controller.recheckUnconfirmedSave` callback on `{ kind: "unconfirmed" }`.
 
 ### Scenario evidence

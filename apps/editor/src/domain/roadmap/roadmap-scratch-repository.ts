@@ -139,15 +139,15 @@ export type ResolveTagsOutcome =
     }
 
 /**
- * Which API save route commits the caller's scratch:
- * - `"save"`: `POST …/save` with `republishIfPublished: true` (STY-186 D9 parity until STY-187).
- * - `"save-draft"`: `POST …/save` omitting `republishIfPublished` (STY-187 D6, API default `False`).
- * - `"save-and-publish"`: `POST …/save-and-publish` (STY-186 D16, STY-217).
+ * Save mode tracked by the scratch controller and save hooks:
+ * - `"save"`: parity `POST …/save` with `republishIfPublished: true` (`saveScratch`, STY-186 D9 until STY-187).
+ * - `"save-draft"`: shared-draft `POST …/save` omitting `republishIfPublished` (`saveDraft`, STY-187 D6).
+ * - `"save-and-publish"`: atomic `POST …/save-and-publish` (`saveScratch`, STY-186 D16, STY-217).
  */
 export type SaveScratchMode = "save" | "save-draft" | "save-and-publish"
 
-/** What saving a synced scratch to the shared draft sends (STY-227 S1, STY-187 D6–D8). */
-export interface SaveDraftInput {
+/** Shared payload fields for committing a synced scratch via `saveDraft` or `saveScratch`. */
+interface SaveScratchPayload {
   /** The exact stored scratch version (`scratchVersion`) to save. */
   readonly scratchVersion: string
   /** The changes held in that scratch, for mapping conflict and choice refusals. */
@@ -160,9 +160,12 @@ export interface SaveDraftInput {
   readonly note?: string | null | undefined
 }
 
-/** What saving a synced scratch sends (STY-226 S1, STY-186 D9, D16, STY-227 S1). */
-export interface SaveScratchInput extends SaveDraftInput {
-  readonly mode: Exclude<SaveScratchMode, "save-draft">
+/** What saving a synced scratch to the shared draft sends (STY-227 S1, STY-187 D6–D8). */
+export type SaveDraftInput = SaveScratchPayload
+
+/** What saving a synced scratch via `saveScratch` sends (STY-226 S1, STY-186 D9, D16, STY-227 S1). */
+export interface SaveScratchInput extends SaveScratchPayload {
+  readonly mode: "save" | "save-and-publish"
 }
 
 /** What saving a synced scratch came to (STY-226 S1–S2, STY-186 D9, D16, STY-227 S1–S2). */

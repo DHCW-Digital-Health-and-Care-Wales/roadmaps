@@ -168,6 +168,7 @@ export function usePublishedState(
     sent: RoadmapChanges | undefined,
     today: string | undefined,
     boundScope?: RoadmapWriteScope,
+    target?: Roadmap,
   ) => {
     if (sent && !store.startPublish(roadmap.id)) return
     const kept = sent !== undefined
@@ -190,7 +191,7 @@ export function usePublishedState(
       : { published: false as const }
     let setResult: Awaited<ReturnType<typeof setPublished>>
     try {
-      setResult = await setPublished(request, scope)
+      setResult = await setPublished(request, scope, target)
     } catch (error) {
       clearPublish()
       if (scope.letGo()) return
@@ -340,7 +341,7 @@ export function usePublishedState(
             ? null
             : { kind: "set", published: true, withChanges: kept }
           break
-        case "already-saved":
+        case "already-saved": {
           if (result.mode === "save-and-publish") {
             shown = result.deferred
               ? null
@@ -363,8 +364,24 @@ export function usePublishedState(
             )
             return
           }
-          await writeViaRepository(true, undefined, undefined, result.scope)
+          const freshList = queryClient.getQueryData<readonly Roadmap[]>(
+            result.scope.keys.list(),
+          )
+          const fresh = freshList?.find((each) => each.id === roadmap.id)
+          if (freshList !== undefined && fresh === undefined) return
+          if (fresh?.published) {
+            setNotice({ kind: "changed" })
+            return
+          }
+          await writeViaRepository(
+            true,
+            undefined,
+            undefined,
+            result.scope,
+            fresh ?? roadmap,
+          )
           return
+        }
         case "refused":
           stored = {
             action,

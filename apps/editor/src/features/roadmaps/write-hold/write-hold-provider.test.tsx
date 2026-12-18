@@ -88,4 +88,27 @@ describe("WriteHoldProvider", () => {
       expect(link).toHaveFocus()
     })
   })
+
+  it.each([
+    [true, "Your changes were saved to the shared draft"],
+    [false, "Your changes may have been saved to the shared draft"],
+  ] as const)(
+    "renders the shared-draft hold title when landed=%s (STY-187 D7)",
+    async (landed, title) => {
+      const { result } = renderHookWithProviders(() => useWriteHold(), {
+        authMode: "api",
+        authState: apiConnected(),
+      })
+
+      act(() => {
+        void result.current({
+          write: "draft",
+          landed,
+          reads: ["roadmaps"],
+        })
+      })
+
+      await expectWriteHold(title)
+    },
+  )
 })

@@ -2070,6 +2070,7 @@ export const en = {
         landed: {
           publish: "Your changes were published",
           save: "Your changes were saved",
+          draft: "Your changes were saved to the shared draft",
           published: "This roadmap was published",
           unpublished: "This roadmap was unpublished",
           added: "The roadmap was added",
@@ -2079,6 +2080,7 @@ export const en = {
         lost: {
           publish: "Your changes may have been published",
           save: "Your changes may have been saved",
+          draft: "Your changes may have been saved to the shared draft",
           published: "This roadmap may have been published",
           unpublished: "This roadmap may have been unpublished",
           added: "The roadmap may have been added",

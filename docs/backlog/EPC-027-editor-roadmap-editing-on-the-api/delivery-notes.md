@@ -115,3 +115,15 @@ What agents delivering or reviewing this epic's stories need, beside
   `forgetTenantData` on tenant removal, and check the fresh re-read `canEdit` in
   `useLeadWrite` so Tenant Admins keep edits on self-unassignment. See archived `STY-198`
   _Contract for dependents_.
+- **Drafting, pinned publication and replay provenance (`STY-227`)**: `toRoadmap` maps
+  `Roadmap.draftStatus` (`latestSnapshotId`, `publication`, `hasUnpublishedChanges`,
+  omitted in Sheets) and retires `ApiRoadmapRepository`'s `#snapshots` cache.
+  `RoadmapScratchRepository` and `ScratchSyncController` expose `saveDraft` (omitting
+  `republishIfPublished`, trimming Save-only `note`), `publishSnapshot` (both confirmed
+  IDs, zero scratch writes, runnable in any scratch phase without mutating scratch state)
+  and `recheckUnconfirmedSave` (`!writeHold.isLetGo` guarded). `sendReplayingOnce`
+  reports `replayed: boolean` on both answers and refusals: withhold pinned post-save
+  `Publish now…` when `replayed === true`, enter `1A3` on first-attempt `409
+scratch.version_conflict`, and settle replayed `409` as `unconfirmed` (`"draft"`
+  `WriteHold` with `!scope.letGo()` post-Refresh check in `useControllerSave`). See
+  archived `STY-227` _Contract for dependents_.

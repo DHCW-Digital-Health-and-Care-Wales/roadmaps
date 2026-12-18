@@ -29,6 +29,7 @@ import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-re
 import { usePendingChangesStore } from "./pending-changes-context"
 import {
   createControlledScratchRepository,
+  saved,
   written,
 } from "./testing/controlled-scratch-repository"
 import { usePublishedState } from "./use-published-state"
@@ -367,6 +368,7 @@ describe("usePublishedState via ScratchSyncController in API mode (STY-186 D16, 
     const repoSetPublishedSpy = vi.spyOn(repository, "setRoadmapPublished")
     const rendered = renderHookWithProviders(
       () => ({
+        roadmaps: useRoadmaps(),
         ...usePublishedState(roadmap, [], { scratchPublishHeld: false }),
         store: usePendingChangesStore(),
       }),
@@ -379,6 +381,9 @@ describe("usePublishedState via ScratchSyncController in API mode (STY-186 D16, 
         scope: () => "dhcw",
       },
     )
+    await waitFor(() => {
+      expect(rendered.result.current.roadmaps.data).toBeDefined()
+    })
     const controller = rendered.heldState.scratchSync.controllerFor(
       "dhcw",
       roadmap.id,
@@ -429,7 +434,9 @@ describe("usePublishedState via ScratchSyncController in API mode (STY-186 D16, 
     })
 
     act(() => {
-      scratchDouble.saves[0]?.control.resolve({ status: "saved", public: true })
+      scratchDouble.saves[0]?.control.resolve(
+        saved({ ...roadmap, published: true }),
+      )
     })
     await waitFor(() => {
       expect(result.current.pending).toBe(false)
@@ -475,7 +482,9 @@ describe("usePublishedState via ScratchSyncController in API mode (STY-186 D16, 
     expect(scratchDouble.saves[0]?.input.mode).toBe("save-and-publish")
 
     act(() => {
-      scratchDouble.saves[0]?.control.resolve({ status: "saved", public: true })
+      scratchDouble.saves[0]?.control.resolve(
+        saved({ ...roadmap, published: true }),
+      )
     })
     await waitFor(() => {
       expect(result.current.pending).toBe(false)
@@ -507,12 +516,28 @@ describe("usePublishedState via ScratchSyncController in API mode (STY-186 D16, 
     expect(scratchDouble.writes).toHaveLength(0)
   })
 
-  it("follows an already-saved uncertain Save on an unpublished roadmap with standalone Publish instead of falsely reporting published (STY-186 D16)", async () => {
-    const { result, controller, scratchDouble, repoSetPublishedSpy } =
-      await renderControllerPublishedState(CHANGES)
+  it("follows an already-saved uncertain Save on an unpublished roadmap with standalone Publish using the refreshed draftStatus instead of a stale closure (STY-186 D16, STY-227 S1)", async () => {
+    const savedSnapshotId = "0190f1c2-0000-7000-8000-0000000000dd"
+    const {
+      result,
+      controller,
+      scratchDouble,
+      repository,
+      repoSetPublishedSpy,
+    } = await renderControllerPublishedState(CHANGES)
 
     // Simulate an earlier `save` (not `save-and-publish`) that committed on the server
-    // but returned 502, leaving `uncertainSave` with `mode: "save"`.
+    // (advancing latestSnapshotId) but returned 502, leaving `uncertainSave` with `mode: "save"`.
+    repository.coLead((roadmaps) => {
+      const target = roadmaps.find((each) => each.id === roadmap.id)
+      if (target) {
+        target.draftStatus = {
+          latestSnapshotId: savedSnapshotId,
+          publication: null,
+          hasUnpublishedChanges: false,
+        }
+      }
+    })
     const failedSave = controller.save()
     await waitFor(() => {
       expect(scratchDouble.saves).toHaveLength(1)
@@ -539,12 +564,20 @@ describe("usePublishedState via ScratchSyncController in API mode (STY-186 D16, 
       scratchDouble.reads[1]?.control.resolve({ status: "absent" })
     })
 
-    // Must NOT drop the publish: follows up with standalone setRoadmapPublished({ published: true }).
+    // Must NOT drop the publish: follows up with standalone setRoadmapPublished({ published: true })
+    // carrying the freshly read-back Roadmap (and its updated draftStatus.latestSnapshotId).
     await waitFor(() => {
       expect(repoSetPublishedSpy).toHaveBeenCalledOnce()
     })
     expect(repoSetPublishedSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ id: roadmap.id }),
+      expect.objectContaining({
+        id: roadmap.id,
+        draftStatus: {
+          latestSnapshotId: savedSnapshotId,
+          publication: null,
+          hasUnpublishedChanges: false,
+        },
+      }),
       { published: true, changes: undefined },
     )
     await waitFor(() => {

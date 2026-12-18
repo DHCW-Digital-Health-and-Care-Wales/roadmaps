@@ -1,5 +1,6 @@
 import type {
   MatchOrAddTagRequest,
+  PublishRoadmapRequest,
   PutRoadmapScratchRequest,
   SaveAndPublishRoadmapRequest,
   SaveRoadmapRequest,
@@ -11,7 +12,6 @@ import { describe, expect, it, vi } from "vitest"
 
 import type { RoadmapChanges } from "@/domain/roadmap/roadmap-changes"
 import type { ScratchTag } from "@/domain/roadmap/roadmap-scratch-repository"
-import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { AppError } from "@/lib/errors"
 import { server } from "@/test/msw-server"
 
@@ -42,6 +42,7 @@ import {
   WEARABLES_ID,
   WEARABLES_REMOVAL,
 } from "./testing/scratch-fixtures"
+import { toRoadmap } from "./to-roadmap"
 import { toRoadmapItem } from "./to-roadmap-item"
 
 const PERSON_ID = "6f1c3a52-8a8e-4c1e-9d55-0b6a3c1e2f40"
@@ -687,15 +688,18 @@ describe("ApiRoadmapScratchRepository.resolveTags (STY-226 S1, STY-186 D2, D9)",
   })
 })
 
-describe("ApiRoadmapScratchRepository.saveScratch (STY-226 S1–S2, STY-186 D9, D16)", () => {
-  it("posts POST .../save with scratchVersion and republishIfPublished: true (D9 parity)", async () => {
+describe("ApiRoadmapScratchRepository.saveScratch (STY-226 S1–S2, STY-186 D9, D16, STY-227 S1–S2)", () => {
+  it("posts POST .../save with scratchVersion and republishIfPublished: true (D9 parity) and returns the fresh roadmap with draftStatus", async () => {
     const bodies: SaveRoadmapRequest[] = []
+    const response = createTestRoadmapResponse({
+      latestSnapshot: { id: scratchTestId("c1"), revision: 5 },
+      publication: null,
+      hasUnpublishedChanges: true,
+    })
     server.use(
       http.post(`${ROADMAP_PATH}/save`, async ({ request }) => {
         bodies.push((await request.json()) as SaveRoadmapRequest)
-        return HttpResponse.json(
-          createTestRoadmapResponse({ publication: null }),
-        )
+        return HttpResponse.json(response)
       }),
     )
 
@@ -706,21 +710,29 @@ describe("ApiRoadmapScratchRepository.saveScratch (STY-226 S1–S2, STY-186 D9, 
         scratchVersion: VERSION_1,
         changes: SAMPLE_CHANGES,
       }),
-    ).resolves.toEqual({ status: "saved", public: false })
+    ).resolves.toEqual({
+      status: "saved",
+      public: false,
+      roadmap: toRoadmap(response),
+      replayed: false,
+    })
 
     expect(bodies).toEqual([
       { scratchVersion: VERSION_1, republishIfPublished: true },
     ])
   })
 
-  it("posts POST .../save-and-publish with scratchVersion (D16) and treats an unpublished answer as unconfirmed", async () => {
+  it("posts POST .../save-and-publish with scratchVersion and optional trimmed note (D16) and treats an unpublished answer as unconfirmed", async () => {
     const bodies: SaveAndPublishRoadmapRequest[] = []
+    const publishedResponse = createTestRoadmapResponse()
     let published = true
     server.use(
       http.post(`${ROADMAP_PATH}/save-and-publish`, async ({ request }) => {
         bodies.push((await request.json()) as SaveAndPublishRoadmapRequest)
         return HttpResponse.json(
-          createTestRoadmapResponse(published ? {} : { publication: null }),
+          published
+            ? publishedResponse
+            : createTestRoadmapResponse({ publication: null }),
         )
       }),
     )
@@ -731,9 +743,17 @@ describe("ApiRoadmapScratchRepository.saveScratch (STY-226 S1–S2, STY-186 D9, 
         mode: "save-and-publish",
         scratchVersion: VERSION_1,
         changes: SAMPLE_CHANGES,
+        note: "  Publish Q2 milestones  ",
       }),
-    ).resolves.toEqual({ status: "saved", public: true })
-    expect(bodies).toEqual([{ scratchVersion: VERSION_1 }])
+    ).resolves.toEqual({
+      status: "saved",
+      public: true,
+      roadmap: toRoadmap(publishedResponse),
+      replayed: false,
+    })
+    expect(bodies).toEqual([
+      { scratchVersion: VERSION_1, note: "Publish Q2 milestones" },
+    ])
 
     published = false
     await expect(
@@ -741,8 +761,11 @@ describe("ApiRoadmapScratchRepository.saveScratch (STY-226 S1–S2, STY-186 D9, 
         mode: "save-and-publish",
         scratchVersion: VERSION_2,
         changes: SAMPLE_CHANGES,
+        note: "   ",
       }),
     ).resolves.toEqual({ status: "unconfirmed" })
+    expect(bodies[1]).toEqual({ scratchVersion: VERSION_2 })
+    expect("note" in (bodies[1] ?? {})).toBe(false)
   })
 
   it("returns unconfirmed when every save answer is lost on the network", async () => {
@@ -775,7 +798,7 @@ describe("ApiRoadmapScratchRepository.saveScratch (STY-226 S1–S2, STY-186 D9, 
     ).rejects.toMatchObject({ status: 500 })
   })
 
-  it("returns version-conflict on 409 scratch.version_conflict without retrying", async () => {
+  it("returns version-conflict on first-attempt 409 scratch.version_conflict without retrying", async () => {
     let calls = 0
     server.use(
       http.post(`${ROADMAP_PATH}/save`, () => {
@@ -793,6 +816,31 @@ describe("ApiRoadmapScratchRepository.saveScratch (STY-226 S1–S2, STY-186 D9, 
       }),
     ).resolves.toEqual({ status: "version-conflict" })
     expect(calls).toBe(1)
+  })
+
+  it("returns unconfirmed when a lost save answer replays into 409 scratch.version_conflict (STY-187 D11)", async () => {
+    const keys: (string | null)[] = []
+    let calls = 0
+    server.use(
+      http.post(`${ROADMAP_PATH}/save`, ({ request }) => {
+        calls += 1
+        keys.push(request.headers.get("Idempotency-Key"))
+        if (calls === 1) return HttpResponse.error()
+        return errorEnvelope(409, "scratch.version_conflict")
+      }),
+    )
+
+    const { scratch } = makeRepositories()
+    await expect(
+      scratch.saveScratch(ROADMAP, {
+        mode: "save",
+        scratchVersion: VERSION_1,
+        changes: SAMPLE_CHANGES,
+      }),
+    ).resolves.toEqual({ status: "unconfirmed" })
+    expect(calls).toBe(2)
+    expect(keys[0]).toBeTruthy()
+    expect(keys[1]).toBe(keys[0])
   })
 
   it("returns unreadable on 409 scratch.unreadable and roadmap-not-found on 404", async () => {
@@ -905,7 +953,7 @@ describe("ApiRoadmapScratchRepository.saveScratch (STY-226 S1–S2, STY-186 D9, 
     ["save", null],
     ["save-and-publish", scratchTestId("cc")],
   ] as const)(
-    "reports answered RoadmapResponse from %s via onRoadmapResponse so standalone publish pins the saved snapshot (STY-185 D9)",
+    "returns the fresh roadmap with draftStatus from %s so standalone publish pins the saved snapshot without a second cache (STY-227 S1)",
     async (mode, publishedSnapshotId) => {
       const savedSnapshotId = scratchTestId("cc")
       const savedResponse = createTestRoadmapResponse({
@@ -939,39 +987,18 @@ describe("ApiRoadmapScratchRepository.saveScratch (STY-226 S1–S2, STY-186 D9, 
           )
         }),
       )
-      const httpClient = createApiHttpClient({
-        personId: () => PERSON_ID,
-        onPersonMismatch: vi.fn(),
-        onActivity: vi.fn(),
-      })
-      const itemsRevisions = createRoadmapItemsRevisionStore()
-      const roadmaps = new ApiRoadmapRepository({
-        http: httpClient,
-        tenantSlug: "dhcw",
-        itemsRevisions,
-      })
-      const scratch = new ApiRoadmapScratchRepository({
-        http: httpClient,
-        tenantSlug: "dhcw",
-        itemsRevisions,
-        onRoadmapResponse: (answered) => {
-          roadmaps.rememberSnapshots(answered)
-        },
-      })
+      const { roadmaps, scratch } = makeRepositories()
 
-      await scratch.saveScratch(ROADMAP, {
+      const saved = await scratch.saveScratch(ROADMAP, {
         mode,
         scratchVersion: VERSION_1,
         changes: SAMPLE_CHANGES,
       })
+      expect(saved.status).toBe("saved")
+      if (saved.status !== "saved") return
+
       await expect(
-        roadmaps.setRoadmapPublished(
-          createTestRoadmap("nhs-wales-app", "NHS Wales App", {
-            itemsLocation: ROADMAP_UUID,
-            published: false,
-          }),
-          { published: true },
-        ),
+        roadmaps.setRoadmapPublished(saved.roadmap, { published: true }),
       ).resolves.toEqual({ status: "set" })
 
       expect(publishedBodies).toEqual([
@@ -1002,4 +1029,493 @@ describe("ApiRoadmapScratchRepository.saveScratch (STY-226 S1–S2, STY-186 D9, 
       ).rejects.toMatchObject({ kind: "forbidden" })
     },
   )
+})
+
+describe("ApiRoadmapScratchRepository.saveDraft (STY-227 S1–S2, STY-187 D6–D9, D11)", () => {
+  it("posts POST .../save omitting republishIfPublished and returns the fresh roadmap with draftStatus and replayed: false", async () => {
+    const bodies: Record<string, unknown>[] = []
+    const priorPublishedId = scratchTestId("d1")
+    const draftSnapshotId = scratchTestId("d2")
+    const response = createTestRoadmapResponse({
+      latestSnapshot: { id: draftSnapshotId, revision: 9 },
+      publication: {
+        snapshotId: priorPublishedId,
+        revision: 8,
+        publishedAt: "2026-12-17T09:00:00Z",
+      },
+      hasUnpublishedChanges: true,
+    })
+    server.use(
+      http.post(`${ROADMAP_PATH}/save`, async ({ request }) => {
+        bodies.push((await request.json()) as Record<string, unknown>)
+        return HttpResponse.json(response)
+      }),
+    )
+
+    const { scratch } = makeRepositories()
+    await expect(
+      scratch.saveDraft(ROADMAP, {
+        scratchVersion: VERSION_1,
+        changes: SAMPLE_CHANGES,
+      }),
+    ).resolves.toEqual({
+      status: "saved",
+      public: true,
+      roadmap: toRoadmap(response),
+      replayed: false,
+    })
+
+    expect(bodies).toEqual([{ scratchVersion: VERSION_1 }])
+    expect("republishIfPublished" in (bodies[0] ?? {})).toBe(false)
+    expect("note" in (bodies[0] ?? {})).toBe(false)
+  })
+
+  it("sends a trimmed note on saveDraft, omits blank/null/undefined notes, and never puts note in thrown errors", async () => {
+    const bodies: Record<string, unknown>[] = []
+    const response = createTestRoadmapResponse({
+      latestSnapshot: { id: scratchTestId("d3"), revision: 10 },
+      publication: null,
+      hasUnpublishedChanges: true,
+    })
+    server.use(
+      http.post(`${ROADMAP_PATH}/save`, async ({ request }) => {
+        bodies.push((await request.json()) as Record<string, unknown>)
+        return HttpResponse.json(response)
+      }),
+    )
+
+    const { scratch } = makeRepositories()
+    await scratch.saveDraft(ROADMAP, {
+      scratchVersion: VERSION_1,
+      changes: SAMPLE_CHANGES,
+      note: "  Aligned dates with autumn board  ",
+    })
+    await scratch.saveDraft(ROADMAP, {
+      scratchVersion: VERSION_1,
+      changes: SAMPLE_CHANGES,
+      note: "   \n\t  ",
+    })
+    await scratch.saveDraft(ROADMAP, {
+      scratchVersion: VERSION_1,
+      changes: SAMPLE_CHANGES,
+      note: null,
+    })
+
+    expect(bodies).toEqual([
+      {
+        scratchVersion: VERSION_1,
+        note: "Aligned dates with autumn board",
+      },
+      { scratchVersion: VERSION_1 },
+      { scratchVersion: VERSION_1 },
+    ])
+    expect("note" in (bodies[1] ?? {})).toBe(false)
+    expect("note" in (bodies[2] ?? {})).toBe(false)
+
+    // Failure must never echo the tenant-visible note into error messages or params.
+    const secretNote = "Sensitive draft note never echoed"
+    server.use(
+      http.post(`${ROADMAP_PATH}/save`, () =>
+        errorEnvelope(500, "request.internal_error"),
+      ),
+    )
+    let caught: unknown
+    try {
+      await scratch.saveDraft(ROADMAP, {
+        scratchVersion: VERSION_1,
+        changes: SAMPLE_CHANGES,
+        note: secretNote,
+      })
+    } catch (error) {
+      caught = error
+    }
+    expect(caught).toBeInstanceOf(AppError)
+    expect(JSON.stringify(caught)).not.toContain(secretNote)
+    expect((caught as Error).message).not.toContain(secretNote)
+  })
+
+  it("replays a lost saveDraft under the same key and body and marks replayed: true even when a co-lead's newer snapshot is returned (STY-187 D9)", async () => {
+    const seen: { key: string | null; body: Record<string, unknown> }[] = []
+    const coLeadSnapshotId = scratchTestId("d4")
+    const newerResponse = createTestRoadmapResponse({
+      latestSnapshot: { id: coLeadSnapshotId, revision: 12 },
+      publication: null,
+      hasUnpublishedChanges: true,
+    })
+    server.use(
+      http.post(`${ROADMAP_PATH}/save`, async ({ request }) => {
+        seen.push({
+          key: request.headers.get("Idempotency-Key"),
+          body: (await request.json()) as Record<string, unknown>,
+        })
+        if (seen.length === 1) return HttpResponse.error()
+        return HttpResponse.json(newerResponse)
+      }),
+    )
+
+    const { scratch } = makeRepositories()
+    await expect(
+      scratch.saveDraft(ROADMAP, {
+        scratchVersion: VERSION_1,
+        changes: SAMPLE_CHANGES,
+        note: "My draft note",
+      }),
+    ).resolves.toEqual({
+      status: "saved",
+      public: false,
+      roadmap: toRoadmap(newerResponse),
+      replayed: true,
+    })
+
+    expect(seen).toHaveLength(2)
+    expect(seen[0]?.key).toBeTruthy()
+    expect(seen[1]?.key).toBe(seen[0]?.key)
+    expect(seen[0]?.body).toEqual({
+      scratchVersion: VERSION_1,
+      note: "My draft note",
+    })
+    expect(seen[1]?.body).toEqual(seen[0]?.body)
+  })
+
+  it("distinguishes first-attempt vs replayed 409 scratch.version_conflict on saveDraft (STY-187 D11)", async () => {
+    let firstAttemptCalls = 0
+    server.use(
+      http.post(`${ROADMAP_PATH}/save`, () => {
+        firstAttemptCalls += 1
+        return errorEnvelope(409, "scratch.version_conflict")
+      }),
+    )
+
+    const { scratch } = makeRepositories()
+    await expect(
+      scratch.saveDraft(ROADMAP, {
+        scratchVersion: VERSION_1,
+        changes: SAMPLE_CHANGES,
+      }),
+    ).resolves.toEqual({ status: "version-conflict" })
+    expect(firstAttemptCalls).toBe(1)
+
+    const replayKeys: (string | null)[] = []
+    const replayBodies: unknown[] = []
+    server.use(
+      http.post(`${ROADMAP_PATH}/save`, async ({ request }) => {
+        replayKeys.push(request.headers.get("Idempotency-Key"))
+        replayBodies.push(await request.json())
+        if (replayKeys.length === 1) return HttpResponse.error()
+        return errorEnvelope(409, "scratch.version_conflict")
+      }),
+    )
+
+    await expect(
+      scratch.saveDraft(ROADMAP, {
+        scratchVersion: VERSION_1,
+        changes: SAMPLE_CHANGES,
+        note: "Draft before lost answer",
+      }),
+    ).resolves.toEqual({ status: "unconfirmed" })
+    expect(replayKeys).toHaveLength(2)
+    expect(replayKeys[1]).toBe(replayKeys[0])
+    expect(replayBodies[1]).toEqual(replayBodies[0])
+  })
+
+  it("rejects a blank scratchVersion before sending any HTTP request", async () => {
+    let calls = 0
+    server.use(
+      http.post(`${ROADMAP_PATH}/save`, () => {
+        calls += 1
+        return HttpResponse.json(createTestRoadmapResponse())
+      }),
+    )
+
+    const { scratch } = makeRepositories()
+    await expect(
+      scratch.saveDraft(ROADMAP, {
+        scratchVersion: "   ",
+        changes: SAMPLE_CHANGES,
+      }),
+    ).rejects.toMatchObject({ kind: "unknown" })
+    expect(calls).toBe(0)
+  })
+})
+
+describe("ApiRoadmapScratchRepository.publishSnapshot (STY-227 S1, STY-187 D7–D9)", () => {
+  const TARGET_SNAPSHOT_ID = scratchTestId("e1")
+  const PRIOR_PUBLISHED_ID = scratchTestId("e0")
+
+  it.each([null, PRIOR_PUBLISHED_ID] as const)(
+    "posts both confirmed snapshot IDs (%s) without writing scratch, resolving tags or sending a note, and returns the fresh roadmap",
+    async (expectedPublishedSnapshotId) => {
+      const bodies: Record<string, unknown>[] = []
+      let scratchPuts = 0
+      let tagPosts = 0
+      const response = createTestRoadmapResponse({
+        latestSnapshot: { id: TARGET_SNAPSHOT_ID, revision: 11 },
+        publication: {
+          snapshotId: TARGET_SNAPSHOT_ID,
+          revision: 11,
+          publishedAt: "2026-12-18T11:00:00Z",
+        },
+        hasUnpublishedChanges: false,
+      })
+      server.use(
+        http.put(SCRATCH_PATH, () => {
+          scratchPuts += 1
+          return HttpResponse.json({})
+        }),
+        http.post(TAGS_PATH, () => {
+          tagPosts += 1
+          return HttpResponse.json({})
+        }),
+        http.post(`${ROADMAP_PATH}/publish`, async ({ request }) => {
+          bodies.push((await request.json()) as Record<string, unknown>)
+          return HttpResponse.json(response)
+        }),
+      )
+
+      const { scratch } = makeRepositories()
+      await expect(
+        scratch.publishSnapshot(ROADMAP, {
+          snapshotId: TARGET_SNAPSHOT_ID,
+          expectedPublishedSnapshotId,
+        }),
+      ).resolves.toEqual({
+        status: "published",
+        roadmap: toRoadmap(response),
+        replayed: false,
+      })
+
+      expect(bodies).toEqual([
+        {
+          snapshotId: TARGET_SNAPSHOT_ID,
+          expectedPublishedSnapshotId,
+        } satisfies PublishRoadmapRequest,
+      ])
+      expect("note" in (bodies[0] ?? {})).toBe(false)
+      expect(scratchPuts).toBe(0)
+      expect(tagPosts).toBe(0)
+    },
+  )
+
+  it("replays a lost publishSnapshot once under the same key and marks replayed: true when the pinned snapshot is published", async () => {
+    const keys: (string | null)[] = []
+    const response = createTestRoadmapResponse({
+      latestSnapshot: { id: TARGET_SNAPSHOT_ID, revision: 11 },
+      publication: {
+        snapshotId: TARGET_SNAPSHOT_ID,
+        revision: 11,
+        publishedAt: "2026-12-18T11:00:00Z",
+      },
+      hasUnpublishedChanges: false,
+    })
+    server.use(
+      http.post(`${ROADMAP_PATH}/publish`, ({ request }) => {
+        keys.push(request.headers.get("Idempotency-Key"))
+        if (keys.length === 1) return HttpResponse.error()
+        return HttpResponse.json(response)
+      }),
+    )
+
+    const { scratch } = makeRepositories()
+    await expect(
+      scratch.publishSnapshot(ROADMAP, {
+        snapshotId: TARGET_SNAPSHOT_ID,
+        expectedPublishedSnapshotId: PRIOR_PUBLISHED_ID,
+      }),
+    ).resolves.toEqual({
+      status: "published",
+      roadmap: toRoadmap(response),
+      replayed: true,
+    })
+    expect(keys).toHaveLength(2)
+    expect(keys[0]).toBeTruthy()
+    expect(keys[1]).toBe(keys[0])
+  })
+
+  it.each([
+    [
+      "a different snapshot published",
+      createTestRoadmapResponse({
+        publication: {
+          snapshotId: scratchTestId("e9"),
+          revision: 12,
+          publishedAt: "2026-12-18T11:05:00Z",
+        },
+      }),
+    ],
+    [
+      "the roadmap unpublished",
+      createTestRoadmapResponse({ publication: null }),
+    ],
+  ])(
+    "returns unconfirmed when publishSnapshot replay answers with %s",
+    async (_label, response) => {
+      let calls = 0
+      server.use(
+        http.post(`${ROADMAP_PATH}/publish`, () => {
+          calls += 1
+          if (calls === 1) return HttpResponse.error()
+          return HttpResponse.json(response)
+        }),
+      )
+
+      const { scratch } = makeRepositories()
+      await expect(
+        scratch.publishSnapshot(ROADMAP, {
+          snapshotId: TARGET_SNAPSHOT_ID,
+          expectedPublishedSnapshotId: null,
+        }),
+      ).resolves.toEqual({ status: "unconfirmed" })
+    },
+  )
+
+  it("returns unconfirmed when every publishSnapshot answer is lost on the network", async () => {
+    server.use(http.post(`${ROADMAP_PATH}/publish`, () => HttpResponse.error()))
+
+    const { scratch } = makeRepositories()
+    await expect(
+      scratch.publishSnapshot(ROADMAP, {
+        snapshotId: TARGET_SNAPSHOT_ID,
+        expectedPublishedSnapshotId: null,
+      }),
+    ).resolves.toEqual({ status: "unconfirmed" })
+  })
+
+  it("reads roadmaps once on 409 roadmap.publication_conflict and returns changed with fresh draftStatus, or roadmap-not-found if absent", async () => {
+    const coLeadPublished = createTestRoadmapResponse({
+      latestSnapshot: { id: scratchTestId("e5"), revision: 12 },
+      publication: {
+        snapshotId: scratchTestId("e5"),
+        revision: 12,
+        publishedAt: "2026-12-18T11:02:00Z",
+      },
+      hasUnpublishedChanges: false,
+    })
+    let listCalls = 0
+    server.use(
+      http.post(`${ROADMAP_PATH}/publish`, () =>
+        errorEnvelope(409, "roadmap.publication_conflict"),
+      ),
+      http.get("/api/v1/tenants/dhcw/roadmaps", () => {
+        listCalls += 1
+        return HttpResponse.json({
+          roadmaps: listCalls === 1 ? [coLeadPublished] : [],
+        })
+      }),
+    )
+
+    const { scratch } = makeRepositories()
+    await expect(
+      scratch.publishSnapshot(ROADMAP, {
+        snapshotId: TARGET_SNAPSHOT_ID,
+        expectedPublishedSnapshotId: PRIOR_PUBLISHED_ID,
+      }),
+    ).resolves.toEqual({
+      status: "changed",
+      roadmap: toRoadmap(coLeadPublished),
+    })
+
+    await expect(
+      scratch.publishSnapshot(ROADMAP, {
+        snapshotId: TARGET_SNAPSHOT_ID,
+        expectedPublishedSnapshotId: PRIOR_PUBLISHED_ID,
+      }),
+    ).resolves.toEqual({ status: "roadmap-not-found" })
+    expect(listCalls).toBe(2)
+  })
+
+  it("rethrows when the refresh read after 409 roadmap.publication_conflict fails", async () => {
+    server.use(
+      http.post(`${ROADMAP_PATH}/publish`, () =>
+        errorEnvelope(409, "roadmap.publication_conflict"),
+      ),
+      http.get("/api/v1/tenants/dhcw/roadmaps", () =>
+        errorEnvelope(500, "request.internal_error"),
+      ),
+    )
+
+    const { scratch } = makeRepositories()
+    await expect(
+      scratch.publishSnapshot(ROADMAP, {
+        snapshotId: TARGET_SNAPSHOT_ID,
+        expectedPublishedSnapshotId: null,
+      }),
+    ).rejects.toMatchObject({ status: 500 })
+  })
+
+  it("maps 409 roadmap.snapshot_unreadable and 404 request.not_found, and rethrows 403/401", async () => {
+    const { scratch } = makeRepositories()
+
+    server.use(
+      http.post(`${ROADMAP_PATH}/publish`, () =>
+        errorEnvelope(409, "roadmap.snapshot_unreadable"),
+      ),
+    )
+    await expect(
+      scratch.publishSnapshot(ROADMAP, {
+        snapshotId: TARGET_SNAPSHOT_ID,
+        expectedPublishedSnapshotId: null,
+      }),
+    ).resolves.toEqual({ status: "snapshot-unreadable" })
+
+    server.use(
+      http.post(`${ROADMAP_PATH}/publish`, () =>
+        errorEnvelope(404, "request.not_found"),
+      ),
+    )
+    await expect(
+      scratch.publishSnapshot(ROADMAP, {
+        snapshotId: TARGET_SNAPSHOT_ID,
+        expectedPublishedSnapshotId: null,
+      }),
+    ).resolves.toEqual({ status: "roadmap-not-found" })
+
+    server.use(
+      http.post(`${ROADMAP_PATH}/publish`, () =>
+        errorEnvelope(403, "authz.forbidden"),
+      ),
+    )
+    await expect(
+      scratch.publishSnapshot(ROADMAP, {
+        snapshotId: TARGET_SNAPSHOT_ID,
+        expectedPublishedSnapshotId: null,
+      }),
+    ).rejects.toMatchObject({ kind: "forbidden" })
+
+    server.use(
+      http.post(`${ROADMAP_PATH}/publish`, () =>
+        errorEnvelope(401, "auth.unauthenticated"),
+      ),
+    )
+    await expect(
+      scratch.publishSnapshot(ROADMAP, {
+        snapshotId: TARGET_SNAPSHOT_ID,
+        expectedPublishedSnapshotId: null,
+      }),
+    ).rejects.toMatchObject({ kind: "unauthenticated" })
+  })
+
+  it.each([
+    [
+      "blank snapshotId",
+      { snapshotId: "   ", expectedPublishedSnapshotId: null },
+    ],
+    [
+      "blank expectedPublishedSnapshotId",
+      { snapshotId: TARGET_SNAPSHOT_ID, expectedPublishedSnapshotId: "  " },
+    ],
+  ])("rejects %s before sending any HTTP request", async (_label, input) => {
+    let calls = 0
+    server.use(
+      http.post(`${ROADMAP_PATH}/publish`, () => {
+        calls += 1
+        return HttpResponse.json(createTestRoadmapResponse())
+      }),
+    )
+
+    const { scratch } = makeRepositories()
+    await expect(scratch.publishSnapshot(ROADMAP, input)).rejects.toMatchObject(
+      { kind: "unknown" },
+    )
+    expect(calls).toBe(0)
+  })
 })

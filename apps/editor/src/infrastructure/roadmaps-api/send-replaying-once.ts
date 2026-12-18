@@ -1,10 +1,24 @@
 import { isAppError } from "@/lib/errors"
 
-/** What a write sent under one idempotency key came to: its answer, or none confirmed. */
+/**
+ * What a write sent under one idempotency key came to: its answer, a refusal, or none
+ * confirmed (STY-149 S2, D5; STY-227 S2). `replayed` tells callers whether an answer or
+ * refusal came from the first send (`false`) or the lost-answer replay (`true`).
+ */
 export type ReplayedWrite<T> =
-  | { answered: true; answer: T }
+  | {
+      readonly status: "answered"
+      readonly answer: T
+      readonly replayed: boolean
+    }
   /** Its answer was lost twice, or its replay failed on the server: it may have landed. */
-  | { answered: false }
+  | { readonly status: "unconfirmed" }
+  /** Refused by the server (or 5xx on the first send), with whether it came from the replay. */
+  | {
+      readonly status: "refused"
+      readonly error: unknown
+      readonly replayed: boolean
+    }
 
 /** A write whose answer never arrived: it may or may not have been applied. */
 function lost(error: unknown): boolean {
@@ -18,28 +32,37 @@ function failedOnServer(error: unknown): boolean {
 
 /**
  * Sends a write under an idempotency key new to it and, when its answer is lost
- * (`AppError("network")`), sends it once more under the same key (STY-149 S2, D5): the
- * API applies a key once and answers its replay with what the first send made (the
- * roadmap as it now is, or an invitation without its one-time link), rights checked
- * again (ADR-017, STY-128, STY-148), so the replay settles what the first send did. Its
- * answer lost too, or a server failure (5xx) answering it, leaves the write
- * unconfirmed; any other refusal of either send rejects as it is, for the caller to
- * read by its code as it reads the first. `send` takes the key and never a signal: once
- * sent, a write waits for its answer.
+ * (`AppError("network")`), sends it once more under the same key (STY-149 S2, D5;
+ * STY-227 S2): the API applies a key once and answers its replay with what the first
+ * send made (the roadmap as it now is, or an invitation without its one-time link),
+ * rights checked again (ADR-017, STY-128, STY-148), so the replay settles what the first
+ * send did. Its answer lost too, or a server failure (5xx) answering it, leaves the
+ * write `unconfirmed`; any other failure returns `{ status: "refused", error, replayed }`
+ * so callers can tell a first-attempt refusal apart from a replay refusal (STY-187 D11)
+ * and tell a fresh answer apart from a replay answer (STY-187 D9). `send` takes the key
+ * and never a signal: once sent, a write waits for its answer.
  */
 export async function sendReplayingOnce<T>(
   send: (idempotencyKey: string) => Promise<T>,
 ): Promise<ReplayedWrite<T>> {
   const idempotencyKey = crypto.randomUUID()
   try {
-    return { answered: true, answer: await send(idempotencyKey) }
+    return {
+      status: "answered",
+      answer: await send(idempotencyKey),
+      replayed: false,
+    }
   } catch (error) {
-    if (!lost(error)) throw error
+    if (!lost(error)) return { status: "refused", error, replayed: false }
   }
   try {
-    return { answered: true, answer: await send(idempotencyKey) }
+    return {
+      status: "answered",
+      answer: await send(idempotencyKey),
+      replayed: true,
+    }
   } catch (error) {
-    if (lost(error) || failedOnServer(error)) return { answered: false }
-    throw error
+    if (lost(error) || failedOnServer(error)) return { status: "unconfirmed" }
+    return { status: "refused", error, replayed: true }
   }
 }

@@ -30,6 +30,7 @@ import { editItem } from "./pending-changes"
 import { usePendingChangesStore } from "./pending-changes-context"
 import {
   createControlledScratchRepository,
+  saved,
   written,
 } from "./testing/controlled-scratch-repository"
 import { usePublish } from "./use-publish"
@@ -453,7 +454,7 @@ describe("usePublish via ScratchSyncController in API mode (STY-186 D9, D18)", (
     })
 
     await act(async () => {
-      scratchDouble.saves[0]?.control.resolve({ status: "saved", public: true })
+      scratchDouble.saves[0]?.control.resolve(saved(roadmap))
       await saving
     })
 
@@ -555,7 +556,7 @@ describe("usePublish via ScratchSyncController in API mode (STY-186 D9, D18)", (
       .catch(() => undefined)
 
     await act(async () => {
-      scratchDouble.saves[0]?.control.resolve({ status: "saved", public: true })
+      scratchDouble.saves[0]?.control.resolve(saved(roadmap))
       await saving
     })
 

@@ -1,8 +1,7 @@
+import type { RoadmapResponse } from "@roadmaps/api-types"
 import { delay, HttpResponse } from "msw"
 import { http } from "msw/http"
 import { describe, expect, it, vi } from "vitest"
-
-import type { RoadmapResponse } from "@roadmaps/api-types"
 
 import type { Category } from "@/domain/roadmap/category"
 import type { Family } from "@/domain/roadmap/family"
@@ -118,6 +117,14 @@ describe("ApiRoadmapRepository.listRoadmaps (S2)", () => {
         canEdit: true,
         canPublish: true,
         hasScratch: false,
+        draftStatus: {
+          latestSnapshotId: response.latestSnapshot.id,
+          publication: {
+            snapshotId: response.latestSnapshot.id,
+            publishedAt: response.publication?.publishedAt ?? "",
+          },
+          hasUnpublishedChanges: false,
+        },
       } satisfies Roadmap,
     ])
   })
@@ -159,6 +166,14 @@ describe("ApiRoadmapRepository.listRoadmaps (S2)", () => {
       label: "published at latest snapshot",
       overrides: { hasUnpublishedChanges: false },
       expectedPublished: true,
+      expectedDraftStatus: {
+        latestSnapshotId: response.latestSnapshot.id,
+        publication: {
+          snapshotId: response.latestSnapshot.id,
+          publishedAt: response.publication?.publishedAt ?? "",
+        },
+        hasUnpublishedChanges: false,
+      },
     },
     {
       label: "published with unpublished draft changes",
@@ -170,15 +185,28 @@ describe("ApiRoadmapRepository.listRoadmaps (S2)", () => {
         hasUnpublishedChanges: true,
       },
       expectedPublished: true,
+      expectedDraftStatus: {
+        latestSnapshotId: "5b0f1c2a-1d2e-4f30-8a41-000000000099",
+        publication: {
+          snapshotId: response.latestSnapshot.id,
+          publishedAt: response.publication?.publishedAt ?? "",
+        },
+        hasUnpublishedChanges: true,
+      },
     },
     {
       label: "unpublished",
       overrides: { publication: null, hasUnpublishedChanges: false },
       expectedPublished: false,
+      expectedDraftStatus: {
+        latestSnapshotId: response.latestSnapshot.id,
+        publication: null,
+        hasUnpublishedChanges: false,
+      },
     },
   ])(
-    "derives domain published from publication !== null when $label (STY-222, STY-184 D2)",
-    async ({ overrides, expectedPublished }) => {
+    "maps draftStatus and derives published from publication !== null when $label (STY-222, STY-227 S1, STY-187 D7)",
+    async ({ overrides, expectedPublished, expectedDraftStatus }) => {
       answerRoadmaps(() =>
         HttpResponse.json({
           roadmaps: [createTestRoadmapResponse(overrides)],
@@ -188,6 +216,7 @@ describe("ApiRoadmapRepository.listRoadmaps (S2)", () => {
       const [listed] = await repositoryFor().listRoadmaps()
 
       expect(listed?.published).toBe(expectedPublished)
+      expect(listed?.draftStatus).toEqual(expectedDraftStatus)
     },
   )
 
@@ -215,6 +244,11 @@ describe("ApiRoadmapRepository.listRoadmaps (S2)", () => {
       createTestRoadmap("national-data-resource", "National Data Resource", {
         itemsLocation: ROADMAP_ID,
         published: false,
+        draftStatus: {
+          latestSnapshotId: response.latestSnapshot.id,
+          publication: null,
+          hasUnpublishedChanges: false,
+        },
       }),
     ])
   })
@@ -1722,16 +1756,21 @@ describe("ApiRoadmapRepository.matchRoadmapToLists (STY-138 S3)", () => {
   })
 })
 
-/** The roadmap as its page loaded it: known by its slug, its UUID to write it by. */
+const LATEST_SNAPSHOT_ID = response.latestSnapshot.id
+const OLDER_SNAPSHOT_ID = "5b0f1c2a-1d2e-4f30-8a41-000000000005"
+const OTHER_SNAPSHOT_ID = "5b0f1c2a-1d2e-4f30-8a41-000000000006"
+
+/** The roadmap as its page loaded it: known by its slug, with its UUID and draftStatus. */
 const LOADED: Roadmap = {
   ...createTestRoadmap("nhs-wales-app", "NHS Wales App"),
   itemsLocation: ROADMAP_ID,
   published: false,
+  draftStatus: {
+    latestSnapshotId: LATEST_SNAPSHOT_ID,
+    publication: null,
+    hasUnpublishedChanges: false,
+  },
 }
-
-const LATEST_SNAPSHOT_ID = response.latestSnapshot.id
-const OLDER_SNAPSHOT_ID = "5b0f1c2a-1d2e-4f30-8a41-000000000005"
-const OTHER_SNAPSHOT_ID = "5b0f1c2a-1d2e-4f30-8a41-000000000006"
 
 interface SentState {
   readonly path: string
@@ -1764,18 +1803,6 @@ function answerStateWrite(
   return sent
 }
 
-/** Seeds a repository's `#snapshots` cache via `listRoadmaps()`, as the editor does (D9). */
-async function seededRepository(
-  overrides: Partial<RoadmapResponse> = { publication: null },
-): Promise<ApiRoadmapRepository> {
-  answerRoadmaps(() =>
-    HttpResponse.json({ roadmaps: [createTestRoadmapResponse(overrides)] }),
-  )
-  const repository = repositoryFor()
-  await repository.listRoadmaps()
-  return repository
-}
-
 /** The roadmap as the API answers a state write with: in the state asked. */
 function stateAnswer({ path }: SentState): Response {
   return HttpResponse.json(
@@ -1794,9 +1821,9 @@ const STATE_WRITES: readonly (readonly [
   ["unpublishes", { published: false }, "unpublish"],
 ]
 
-describe("ApiRoadmapRepository.setRoadmapPublished, its state alone (STY-142 S1, STY-185 D9)", () => {
-  it("publishes by a JSON POST naming the cached latest and published snapshots, updating the cache from the answer", async () => {
-    const repository = await seededRepository({ publication: null })
+describe("ApiRoadmapRepository.setRoadmapPublished, its state alone (STY-142 S1, STY-185 D9, STY-227 S1)", () => {
+  it("publishes by a JSON POST naming loaded.draftStatus without any prior listRoadmaps or private snapshot cache", async () => {
+    const repository = repositoryFor()
     const sent = answerStateWrite(stateAnswer)
 
     await expect(
@@ -1818,27 +1845,31 @@ describe("ApiRoadmapRepository.setRoadmapPublished, its state alone (STY-142 S1,
     expect(second?.headers.get("Idempotency-Key")).not.toBe(
       first.headers.get("Idempotency-Key"),
     )
-    // The first answer updated `#snapshots` to the newly published snapshot.
+    // No hidden #snapshots cache: a second call with the same loaded Roadmap sends its own draftStatus.
     expect(JSON.parse(second?.body ?? "{}")).toEqual({
       snapshotId: LATEST_SNAPSHOT_ID,
-      expectedPublishedSnapshotId: LATEST_SNAPSHOT_ID,
+      expectedPublishedSnapshotId: null,
     })
   })
 
-  it("sends the cached active publication as expectedPublishedSnapshotId when republishing a newer draft", async () => {
-    const repository = await seededRepository({
-      latestSnapshot: { id: LATEST_SNAPSHOT_ID, revision: 4 },
-      publication: {
-        snapshotId: OLDER_SNAPSHOT_ID,
-        revision: 2,
-        publishedAt: "2024-12-01T09:00:00Z",
-      },
-      hasUnpublishedChanges: true,
-    })
+  it("sends loaded.draftStatus.publication.snapshotId as expectedPublishedSnapshotId when republishing a newer draft", async () => {
+    const repository = repositoryFor()
     const sent = answerStateWrite(stateAnswer)
+    const draftAhead: Roadmap = {
+      ...LOADED,
+      published: true,
+      draftStatus: {
+        latestSnapshotId: LATEST_SNAPSHOT_ID,
+        publication: {
+          snapshotId: OLDER_SNAPSHOT_ID,
+          publishedAt: "2024-12-01T09:00:00Z",
+        },
+        hasUnpublishedChanges: true,
+      },
+    }
 
     await expect(
-      repository.setRoadmapPublished(LOADED, { published: true }),
+      repository.setRoadmapPublished(draftAhead, { published: true }),
     ).resolves.toEqual({ status: "set" })
 
     expect(JSON.parse(sent[0]?.body ?? "{}")).toEqual({
@@ -1847,20 +1878,20 @@ describe("ApiRoadmapRepository.setRoadmapPublished, its state alone (STY-142 S1,
     })
   })
 
-  it("unpublishes by a JSON POST with {}, under a new key, and updates #snapshots from the answer", async () => {
+  it("unpublishes by a JSON POST with {}, under a new key, without needing draftStatus", async () => {
     const sent = answerStateWrite(stateAnswer)
     const repository = repositoryFor()
+    const withoutStatus: Roadmap = {
+      ...createTestRoadmap("nhs-wales-app", "NHS Wales App"),
+      itemsLocation: ROADMAP_ID,
+    }
 
     await expect(
-      repository.setRoadmapPublished(LOADED, { published: false }),
+      repository.setRoadmapPublished(withoutStatus, { published: false }),
     ).resolves.toEqual({ status: "set" })
-    await repository.setRoadmapPublished(LOADED, { published: false })
-    // The unpublish answer populated `#snapshots` (publication: null), so a follow-up publish works.
-    await expect(
-      repository.setRoadmapPublished(LOADED, { published: true }),
-    ).resolves.toEqual({ status: "set" })
+    await repository.setRoadmapPublished(withoutStatus, { published: false })
 
-    const [first = expect.fail("nothing sent"), second, third] = sent
+    const [first = expect.fail("nothing sent"), second] = sent
     expect(first.path).toBe(
       `/api/v1/tenants/dhcw/roadmaps/${ROADMAP_ID}/unpublish`,
     )
@@ -1871,13 +1902,9 @@ describe("ApiRoadmapRepository.setRoadmapPublished, its state alone (STY-142 S1,
     expect(second?.headers.get("Idempotency-Key")).not.toBe(
       first.headers.get("Idempotency-Key"),
     )
-    expect(JSON.parse(third?.body ?? "{}")).toEqual({
-      snapshotId: LATEST_SNAPSHOT_ID,
-      expectedPublishedSnapshotId: null,
-    })
   })
 
-  it("populates #snapshots from addRoadmap so publishing a new roadmap needs no list read", async () => {
+  it("maps draftStatus from addRoadmap so publishing a new roadmap needs no list read", async () => {
     const createdSnapshotId = "5b0f1c2a-1d2e-4f30-8a41-000000000090"
     answerAdd((each) =>
       HttpResponse.json(
@@ -1905,6 +1932,11 @@ describe("ApiRoadmapRepository.setRoadmapPublished, its state alone (STY-142 S1,
     const repository = repositoryFor()
     const added = await repository.addRoadmap(newRoadmap())
     if (added.status !== "added") expect.fail("expected added")
+    expect(added.roadmap.draftStatus).toEqual({
+      latestSnapshotId: createdSnapshotId,
+      publication: null,
+      hasUnpublishedChanges: false,
+    })
 
     await expect(
       repository.setRoadmapPublished(added.roadmap, { published: true }),
@@ -1917,14 +1949,23 @@ describe("ApiRoadmapRepository.setRoadmapPublished, its state alone (STY-142 S1,
     })
   })
 
-  it("fails closed without reading roadmaps when publishing a roadmap not in #snapshots (STY-185 D9)", async () => {
+  it("fails closed without reading roadmaps or consulting a private snapshot cache when loaded.draftStatus is absent (STY-227 S1)", async () => {
+    answerRoadmaps(() => HttpResponse.json({ roadmaps: [response] }))
+    const repository = repositoryFor()
+    // Even after listRoadmaps(), there is no private #snapshots fallback for a Roadmap lacking draftStatus.
+    await repository.listRoadmaps()
     const reads = answerRoadmaps(() =>
       HttpResponse.json({ roadmaps: [response] }),
     )
     const sent = answerStateWrite(stateAnswer)
+    const withoutDraftStatus: Roadmap = {
+      ...createTestRoadmap("nhs-wales-app", "NHS Wales App"),
+      itemsLocation: ROADMAP_ID,
+      published: false,
+    }
 
-    const error: unknown = await repositoryFor()
-      .setRoadmapPublished(LOADED, { published: true })
+    const error: unknown = await repository
+      .setRoadmapPublished(withoutDraftStatus, { published: true })
       .catch((reason: unknown) => reason)
 
     expect(error).toBeInstanceOf(AppError)
@@ -1933,23 +1974,8 @@ describe("ApiRoadmapRepository.setRoadmapPublished, its state alone (STY-142 S1,
     expect(sent).toEqual([])
   })
 
-  it("evicts #snapshots when a later listRoadmaps no longer lists the roadmap", async () => {
-    const repository = await seededRepository({ publication: null })
-    answerRoadmaps(() => HttpResponse.json({ roadmaps: [] }))
-    await repository.listRoadmaps()
-    const sent = answerStateWrite(stateAnswer)
-
-    const error: unknown = await repository
-      .setRoadmapPublished(LOADED, { published: true })
-      .catch((reason: unknown) => reason)
-
-    expect(error).toBeInstanceOf(AppError)
-    expect(error).toMatchObject({ kind: "unknown", retryable: false })
-    expect(sent).toEqual([])
-  })
-
-  it("maps 409 roadmap.publication_conflict to changed via one listRoadmaps read and refreshes #snapshots (STY-185 D9)", async () => {
-    const repository = await seededRepository({ publication: null })
+  it("maps 409 roadmap.publication_conflict to changed with fresh draftStatus via one listRoadmaps read (STY-185 D9, STY-227 S1)", async () => {
+    const repository = repositoryFor()
     const refreshedResponse = createTestRoadmapResponse({
       latestSnapshot: { id: OTHER_SNAPSHOT_ID, revision: 5 },
       publication: {
@@ -1989,12 +2015,21 @@ describe("ApiRoadmapRepository.setRoadmapPublished, its state alone (STY-142 S1,
         id: "nhs-wales-app",
         itemsLocation: ROADMAP_ID,
         published: true,
+        draftStatus: {
+          latestSnapshotId: OTHER_SNAPSHOT_ID,
+          publication: {
+            snapshotId: OLDER_SNAPSHOT_ID,
+            publishedAt: "2026-12-18T10:00:00Z",
+          },
+          hasUnpublishedChanges: true,
+        },
       }) as unknown,
     })
     expect(reads).toHaveLength(1)
-    // A subsequent publish uses the refreshed snapshot ids from that listRoadmaps read.
+    if (outcome.status !== "changed") expect.fail("expected changed")
+    // A subsequent publish passes the refreshed Roadmap (carrying fresh draftStatus).
     await expect(
-      repository.setRoadmapPublished(LOADED, { published: true }),
+      repository.setRoadmapPublished(outcome.roadmap, { published: true }),
     ).resolves.toEqual({ status: "set" })
     expect(JSON.parse(sent[1]?.body ?? "{}")).toEqual({
       snapshotId: OTHER_SNAPSHOT_ID,
@@ -2003,7 +2038,7 @@ describe("ApiRoadmapRepository.setRoadmapPublished, its state alone (STY-142 S1,
   })
 
   it("maps 409 roadmap.publication_conflict to roadmap-not-found when the refresh no longer lists it", async () => {
-    const repository = await seededRepository({ publication: null })
+    const repository = repositoryFor()
     const reads = answerRoadmaps(() => HttpResponse.json({ roadmaps: [] }))
     answerStateWrite(() => envelope(409, "roadmap.publication_conflict"))
 
@@ -2014,7 +2049,7 @@ describe("ApiRoadmapRepository.setRoadmapPublished, its state alone (STY-142 S1,
   })
 
   it("rejects as the refresh read does when listRoadmaps fails after 409 roadmap.publication_conflict", async () => {
-    const repository = await seededRepository({ publication: null })
+    const repository = repositoryFor()
     answerRoadmaps(() => envelope(500, "server.internal_error"))
     answerStateWrite(() => envelope(409, "roadmap.publication_conflict"))
 
@@ -2042,7 +2077,7 @@ describe("ApiRoadmapRepository.setRoadmapPublished, its state alone (STY-142 S1,
   )
 
   it("waits for the write's answer once it is sent, however it is cancelled", async () => {
-    const repository = await seededRepository({ publication: null })
+    const repository = repositoryFor()
     const controller = new AbortController()
     answerStateWrite((each) => {
       // Cancelled while the write is on its way.
@@ -2062,7 +2097,7 @@ describe("ApiRoadmapRepository.setRoadmapPublished, its state alone (STY-142 S1,
   it.each(STATE_WRITES)(
     "%s: is roadmap-not-found when the API finds no roadmap it may write, unknown or retired",
     async (_name, change) => {
-      const repository = await seededRepository({ publication: null })
+      const repository = repositoryFor()
       const sent = answerStateWrite(() => envelope(404, "request.not_found"))
 
       await expect(
@@ -2089,7 +2124,7 @@ describe("ApiRoadmapRepository.setRoadmapPublished, its state alone (STY-142 S1,
       { kind: "invalid-response", retryable: false },
     ],
   ])("rejects %s, sending it once", async (_name, answer, expected) => {
-    const repository = await seededRepository({ publication: null })
+    const repository = repositoryFor()
     const sent = answerStateWrite(answer)
 
     const error: unknown = await repository
@@ -2119,7 +2154,7 @@ describe("ApiRoadmapRepository.setRoadmapPublished, its state alone, once its an
   it.each(STATE_WRITES)(
     "%s: sends it once more under the same key and exact body, set by the replay's answer, reading nothing",
     async (_name, change, action) => {
-      const repository = await seededRepository({ publication: null })
+      const repository = repositoryFor()
       const { sent, reads } = loseFirstAnswer(stateAnswer)
 
       await expect(
@@ -2150,7 +2185,7 @@ describe("ApiRoadmapRepository.setRoadmapPublished, its state alone, once its an
   it.each(STATE_WRITES)(
     "%s: is unconfirmed when the replay answers the roadmap the other way, a co-lead having changed it since",
     async (_name, change) => {
-      const repository = await seededRepository({ publication: null })
+      const repository = repositoryFor()
       const { sent, reads } = loseFirstAnswer(() =>
         HttpResponse.json(
           createTestRoadmapResponse(
@@ -2168,7 +2203,7 @@ describe("ApiRoadmapRepository.setRoadmapPublished, its state alone, once its an
   )
 
   it("publishes: is unconfirmed when the replay answers a different published snapshot (STY-185 D9)", async () => {
-    const repository = await seededRepository({ publication: null })
+    const repository = repositoryFor()
     const { sent, reads } = loseFirstAnswer(() =>
       HttpResponse.json(
         createTestRoadmapResponse({
@@ -2190,7 +2225,7 @@ describe("ApiRoadmapRepository.setRoadmapPublished, its state alone, once its an
   })
 
   it("is unconfirmed when the replay is lost too, sending it no more", async () => {
-    const repository = await seededRepository({ publication: null })
+    const repository = repositoryFor()
     const { sent, reads } = loseFirstAnswer(() => HttpResponse.error())
 
     await expect(

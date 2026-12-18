@@ -9,9 +9,10 @@ import { createExternalStore } from "@/lib/external-store"
 
 /** The write held, as its dialog names it. */
 type HeldWrite =
-  /** The Publish changes or Save changes of a roadmap's pending edits. */
+  /** The Publish changes, Save changes or Save to shared draft of a roadmap's pending edits. */
   | "publish"
   | "save"
+  | "draft"
   /** A roadmap published, with any pending edits, or unpublished. */
   | "published"
   | "unpublished"

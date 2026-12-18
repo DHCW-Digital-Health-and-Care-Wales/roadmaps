@@ -8,9 +8,12 @@ import type {
   DiscardScratchGuard,
   DiscardScratchOutcome,
   HydratedScratch,
+  PublishSnapshotInput,
+  PublishSnapshotOutcome,
   ReadScratchOutcome,
   ResolveTagsOutcome,
   RoadmapScratchRepository,
+  SaveDraftInput,
   SaveScratchInput,
   SaveScratchOutcome,
   ScratchTag,
@@ -50,6 +53,14 @@ export interface ControlledScratchDouble {
     readonly input: SaveScratchInput
     readonly control: Deferred<SaveScratchOutcome>
   }[]
+  readonly draftSaves: {
+    readonly input: SaveDraftInput
+    readonly control: Deferred<SaveScratchOutcome>
+  }[]
+  readonly publishSnapshots: {
+    readonly input: PublishSnapshotInput
+    readonly control: Deferred<PublishSnapshotOutcome>
+  }[]
   readonly inFlightCount: () => number
   readonly maxInFlight: () => number
   readonly setRevision: (rev: number | undefined) => void
@@ -78,6 +89,8 @@ export function createControlledScratchRepository(
   const discards: ControlledScratchDouble["discards"] = []
   const tagResolutions: ControlledScratchDouble["tagResolutions"] = []
   const saves: ControlledScratchDouble["saves"] = []
+  const draftSaves: ControlledScratchDouble["draftSaves"] = []
+  const publishSnapshots: ControlledScratchDouble["publishSnapshots"] = []
 
   const repository: RoadmapScratchRepository = {
     itemsRevision: () => revision,
@@ -106,6 +119,16 @@ export function createControlledScratchRepository(
       saves.push({ input, control })
       return track(control)
     },
+    saveDraft(_roadmap, input) {
+      const control = deferred<SaveScratchOutcome>()
+      draftSaves.push({ input, control })
+      return track(control)
+    },
+    publishSnapshot(_roadmap, input) {
+      const control = deferred<PublishSnapshotOutcome>()
+      publishSnapshots.push({ input, control })
+      return track(control)
+    },
   }
 
   return {
@@ -115,11 +138,26 @@ export function createControlledScratchRepository(
     discards,
     tagResolutions,
     saves,
+    draftSaves,
+    publishSnapshots,
     inFlightCount: () => inFlight,
     maxInFlight: () => peak,
     setRevision(rev) {
       revision = rev
     },
+  }
+}
+
+/** Concise `saved` outcome builder for controller and hook tests. */
+export function saved(
+  roadmap: Roadmap,
+  options: { readonly replayed?: boolean } = {},
+): Extract<SaveScratchOutcome, { status: "saved" }> {
+  return {
+    status: "saved",
+    public: roadmap.published,
+    roadmap,
+    replayed: options.replayed ?? false,
   }
 }
 

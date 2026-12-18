@@ -13,17 +13,18 @@ export async function settleWrite<T, Refusal extends string>(
 ): Promise<
   { status: "answered"; answer: T } | { status: "unconfirmed" | Refusal }
 > {
-  try {
-    const result = await sendReplayingOnce(send)
-    return result.answered
-      ? { status: "answered", answer: result.answer }
-      : { status: "unconfirmed" }
-  } catch (error) {
-    const refusal =
-      error instanceof ApiError && error.code !== undefined
-        ? refusals[error.code]
-        : undefined
-    if (refusal === undefined) throw error
-    return { status: refusal }
+  const result = await sendReplayingOnce(send)
+  if (result.status === "answered") {
+    return { status: "answered", answer: result.answer }
   }
+  if (result.status === "unconfirmed") {
+    return { status: "unconfirmed" }
+  }
+  const { error } = result
+  const refusal =
+    error instanceof ApiError && error.code !== undefined
+      ? refusals[error.code]
+      : undefined
+  if (refusal === undefined) throw error
+  return { status: refusal }
 }

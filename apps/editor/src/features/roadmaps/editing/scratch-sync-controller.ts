@@ -18,6 +18,7 @@ import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import type {
   DiscardScratchOutcome,
   HydratedScratch,
+  PublishSnapshotInput,
   ReadScratchOutcome,
   RoadmapScratchRepository,
   SaveScratchMode,
@@ -57,6 +58,7 @@ import {
   finishOutcome,
   finishVoidAction,
   mergeTagsByKey,
+  type PublishSnapshotActionOutcome,
   type QueuedAction,
   type QueueSettleReason,
   replaceTagsByKey,
@@ -134,9 +136,30 @@ export interface ScratchSyncController {
   readonly discard: () => Promise<DiscardActionOutcome>
   readonly discardUnreadable: () => Promise<DiscardActionOutcome>
   readonly save: (options?: SaveActionOptions) => Promise<SaveActionOutcome>
+  /** Saves synced private edits to the shared draft, omitting `republishIfPublished` (STY-187 D6–D9). */
+  readonly saveDraft: (
+    options?: SaveActionOptions,
+  ) => Promise<SaveActionOutcome>
   readonly publishWithChanges: (
     options?: SaveActionOptions,
   ) => Promise<SaveActionOutcome>
+  /**
+   * Publishes a confirmed snapshot under its active-publication precondition through the
+   * single-writer FIFO queue without writing or altering private scratch state (STY-187 D8, STY-218 S8).
+   */
+  readonly publishSnapshot: (
+    roadmap: Pick<Roadmap, "id" | "itemsLocation" | "canPublish">,
+    input: PublishSnapshotInput,
+  ) => Promise<PublishSnapshotActionOutcome>
+  /**
+   * Re-checks `GET …/scratch` once an `unconfirmed` Save's `WriteHold` Refresh completes,
+   * only in the original live scope (never after `WriteHoldStore.discardAll()` /
+   * `discardTenant()` or `detach()`, STY-187 D11).
+   */
+  readonly recheckUnconfirmedSave: (
+    roadmap: Roadmap,
+    items: readonly RoadmapItem[],
+  ) => Promise<void>
   /**
    * Settles a Save whose `afterSaved` hook returned `{ settleNow: false }` (deferred on
    * `WriteHold`) once the read-back succeeds, applying any undos recorded during Save and
@@ -169,6 +192,8 @@ interface TrackedSave {
 interface UncertainSaveState extends TrackedSave {
   readonly version: string
   readonly mode: SaveScratchMode
+  /** Write-hold stamp when the unconfirmed Save ran, for let-go isolation (STY-187 D11). */
+  readonly stamp: WriteStamp
 }
 
 const IN_FLIGHT_WRITE_PHASES: ReadonlySet<ScratchSyncPhase> = new Set([
@@ -263,7 +288,7 @@ export function createScratchSyncController({
 
   const currentItems = (): readonly RoadmapItem[] => getItems?.() ?? latestItems
 
-  const assertOwnsRoadmap = (roadmap: Roadmap): void => {
+  const assertOwnsRoadmap = (roadmap: Pick<Roadmap, "id">): void => {
     if (roadmap.id !== roadmapId) {
       throw new Error(
         `ScratchSyncController for roadmap "${roadmapId}" received roadmap "${roadmap.id}"`,
@@ -750,7 +775,13 @@ export function createScratchSyncController({
 
   const settleConsumedUncertainSave = (
     uncertain: UncertainSaveState,
-    { markCacheStale }: { readonly markCacheStale: boolean },
+    {
+      markCacheStale,
+      items,
+    }: {
+      readonly markCacheStale: boolean
+      readonly items?: readonly RoadmapItem[] | undefined
+    },
   ): void => {
     clearTrackedServerState()
     droppedOrphanCount = 0
@@ -760,7 +791,7 @@ export function createScratchSyncController({
         store.update(
           roadmapId,
           (changes) =>
-            settleAfterSave(changes, uncertain.sent, uncertain.undos),
+            settleAfterSave(changes, uncertain.sent, uncertain.undos, items),
           { source: "reconcile" },
         )
       })
@@ -808,7 +839,10 @@ export function createScratchSyncController({
         case "absent":
           // Our Save consumed `uncertain.version`: clear tracked version, settle sent
           // edits keeping later edits and undos, and signal callers to refetch cache.
-          settleConsumedUncertainSave(uncertain, { markCacheStale: true })
+          settleConsumedUncertainSave(uncertain, {
+            markCacheStale: true,
+            items: currentItems(),
+          })
           return "consumed"
         case "unreadable":
           uncertainSave = null
@@ -922,7 +956,13 @@ export function createScratchSyncController({
           if (uncertainSave !== null) {
             const uncertain = uncertainSave
             uncertainSave = null
+            autoSyncPausedUntilEdit = false
             if (outcome.scratch.version !== uncertain.version) {
+              if (countChanges(current) === 0) {
+                adoptHydratedScratch(outcome.scratch, req.roadmap, req.items)
+                settleQueuedWritesAsVersionConflict()
+                return
+              }
               enterStaleConflict("newer-scratch")
               return
             }
@@ -971,6 +1011,7 @@ export function createScratchSyncController({
           if (uncertainSave !== null) {
             settleConsumedUncertainSave(uncertainSave, {
               markCacheStale: false,
+              items: req.items,
             })
             return
           }
@@ -996,6 +1037,7 @@ export function createScratchSyncController({
           publish()
           return
         case "unreadable":
+          uncertainSave = null
           hydrated = true
           enterUnreadable()
           return
@@ -1417,16 +1459,23 @@ export function createScratchSyncController({
         })
       }
 
-      // 3. Call POST .../save (D9) or POST .../save-and-publish (D16).
+      // 3. Call POST .../save (D6/D9) or POST .../save-and-publish (D16).
       const savedVersion = version
       reachedSaveCall = true
-      const saveOutcome = await repository.saveScratch(roadmap, {
-        mode: req.mode,
+      const saveInput = {
         scratchVersion: savedVersion,
         changes: toSave,
         pendingTags: [...pendingTagsByKey.values()],
         resolvedTags: [...resolvedTagsByKey.values()],
-      })
+        ...(req.options.note !== undefined ? { note: req.options.note } : {}),
+      }
+      const saveOutcome =
+        req.mode === "save-draft"
+          ? await repository.saveDraft(roadmap, saveInput)
+          : await repository.saveScratch(roadmap, {
+              ...saveInput,
+              mode: req.mode,
+            })
       if (!stillCurrentOrDetach(runGen, stamp)) return
 
       switch (saveOutcome.status) {
@@ -1438,7 +1487,11 @@ export function createScratchSyncController({
           droppedOrphanCount = 0
           staleCacheAfterUnconfirmedSave = false
           const after = req.options.afterSaved
-            ? await req.options.afterSaved({ public: saveOutcome.public })
+            ? await req.options.afterSaved({
+                public: saveOutcome.public,
+                roadmap: saveOutcome.roadmap,
+                replayed: saveOutcome.replayed,
+              })
             : ({ settleNow: true } as const)
           if (!stillCurrentOrDetach(runGen, stamp)) return
           inFlightSave = null
@@ -1472,6 +1525,7 @@ export function createScratchSyncController({
           uncertainSave = {
             version: savedVersion,
             mode: req.mode,
+            stamp,
             sent,
             undos: saveState.undos,
           }
@@ -1512,6 +1566,7 @@ export function createScratchSyncController({
         uncertainSave = {
           version,
           mode: req.mode,
+          stamp,
           sent,
           undos: saveState.undos,
         }
@@ -1535,8 +1590,56 @@ export function createScratchSyncController({
     }
   }
 
+  const runPublishSnapshot = async (
+    req: Extract<QueuedAction, { kind: "publish-snapshot" }>,
+    runGen: number,
+    stamp: WriteStamp,
+  ): Promise<void> => {
+    if (phase === "unauthenticated") {
+      failAction(req, new AppError("unauthenticated", { status: 401 }))
+      return
+    }
+    if (!req.roadmap.canPublish) {
+      finishOutcome(req, { status: "blocked" })
+      return
+    }
+    try {
+      const outcome = await repository.publishSnapshot(req.roadmap, req.input)
+      if (!stillCurrentOrDetach(runGen, stamp)) return
+      finishOutcome(req, outcome)
+    } catch (caught) {
+      if (!stillCurrentOrDetach(runGen, stamp)) return
+      const appError = toAppError(caught)
+      if (appError.kind === "unauthenticated") {
+        if (attached) {
+          const publishResume: ResumeKind = !hydrated
+            ? "hydrate"
+            : phase === "stale-conflict"
+              ? "conflict-check"
+              : phase === "unreadable"
+                ? "none-unreadable"
+                : hasAutoSyncWork()
+                  ? "sync"
+                  : "none"
+          enterUnauthenticated(publishResume)
+        } else {
+          settleQueue("unauthenticated")
+          onUnauthenticated?.()
+        }
+        return
+      }
+      if (appError.kind === "not-found") {
+        finishOutcome(req, { status: "roadmap-not-found" })
+        return
+      }
+      // Leave scratch sync phase, version and edits untouched on 403 or transport errors
+      // (STY-218 D7: losing publish permission does not imply losing scratch edit access).
+      failAction(req, appError)
+    }
+  }
+
   const schedulePump = (): void => {
-    if (busy || !attached) return
+    if (busy || (!attached && queue.length === 0)) return
     busy = true
     const runGen = generation
     const stamp = writeHold.stamp(tenantSlug)
@@ -1569,6 +1672,9 @@ export function createScratchSyncController({
                 break
               case "save":
                 await runSave(next, runGen, stamp)
+                break
+              case "publish-snapshot":
+                await runPublishSnapshot(next, runGen, stamp)
                 break
               case "refresh":
                 await runRefreshCheck(next, runGen, stamp)
@@ -1825,9 +1931,54 @@ export function createScratchSyncController({
   const save = (options: SaveActionOptions = {}): Promise<SaveActionOutcome> =>
     enqueueSave("save", options)
 
+  const saveDraft = (
+    options: SaveActionOptions = {},
+  ): Promise<SaveActionOutcome> => enqueueSave("save-draft", options)
+
   const publishWithChanges = (
     options: SaveActionOptions = {},
   ): Promise<SaveActionOutcome> => enqueueSave("save-and-publish", options)
+
+  const publishSnapshot = (
+    roadmap: Pick<Roadmap, "id" | "itemsLocation" | "canPublish">,
+    input: PublishSnapshotInput,
+  ): Promise<PublishSnapshotActionOutcome> => {
+    assertOwnsRoadmap(roadmap)
+    if (phase === "unauthenticated") {
+      return Promise.reject(new AppError("unauthenticated", { status: 401 }))
+    }
+    if (!roadmap.canPublish) {
+      return Promise.resolve({ status: "blocked" })
+    }
+    return new Promise((resolve, reject) => {
+      queue.push({
+        kind: "publish-snapshot",
+        roadmap,
+        input,
+        resolve,
+        reject,
+        settled: false,
+      })
+      schedulePump()
+    })
+  }
+
+  const recheckUnconfirmedSave = (
+    roadmap: Roadmap,
+    items: readonly RoadmapItem[],
+  ): Promise<void> => {
+    assertOwnsRoadmap(roadmap)
+    if (!attached || uncertainSave === null) return Promise.resolve()
+    if (writeHold.isLetGo(uncertainSave.stamp, tenantSlug)) {
+      detach()
+      return Promise.resolve()
+    }
+    if (!roadmap.canEdit) {
+      handleAccessLost()
+      return Promise.resolve()
+    }
+    return enqueueRefresh(roadmap, items)
+  }
 
   const settleDeferredSave = (items?: readonly RoadmapItem[]): void => {
     if (!attached || deferredSave === null) return
@@ -1905,7 +2056,10 @@ export function createScratchSyncController({
     discard,
     discardUnreadable,
     save,
+    saveDraft,
     publishWithChanges,
+    publishSnapshot,
+    recheckUnconfirmedSave,
     settleDeferredSave,
     resumeForPerson,
     detach,

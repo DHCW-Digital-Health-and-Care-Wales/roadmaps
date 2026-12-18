@@ -3,13 +3,13 @@
 - **Status**: Active — `STY-117`, `STY-129`, `STY-133`, `STY-134`, `STY-151`, `STY-138`,
   `STY-139`, `STY-142`, `STY-155`, `STY-149`, `STY-150`, `STY-156`, `STY-180`, `STY-181`,
   `STY-168`, `STY-182`, `STY-169`, `STY-196`, `STY-197`, `STY-170`, `STY-225`, `STY-226`,
-  `STY-186` and `STY-198` done, with defects
+  `STY-186`, `STY-198` and `STY-227` done, with defects
   (`DEF-046`, `DEF-058`, `DEF-071` and standalone `DEF-044`).
   `STY-187`, `STY-217`, `STY-188`, `STY-218`, `STY-189`,
-  `STY-219` and `STY-227`–`STY-229` are `Proposed`. `DEF-056` needs grilling.
+  `STY-219` and `STY-228`–`STY-229` are `Proposed`. `DEF-056` needs grilling.
   `STY-191`, `STY-192` and `STY-195` are placeholders.
-- **Progress**: 24 of 36 terminal. All three UX passes are agreed.
-  `STY-225`, `STY-226`, `STY-186` and `STY-198` are done; continue with `STY-227`.
+- **Progress**: 25 of 36 terminal. All three UX passes are agreed.
+  `STY-225`, `STY-226`, `STY-186`, `STY-198` and `STY-227` are done; continue with `STY-187`.
 - **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -185,7 +185,7 @@ keeping the Sheets adapter unaffected until
 | [STY-226](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-226-serialise-editor-scratch-sync-and-save.md)                                   | Serialise private edits, Save and Discard in one controller                                              | Domain + Features/UI                                                          | `STY-225`, `STY-181`                                                                                    | ✅    |
 | [STY-186](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-186-editor-live-server-scratch-sync-hydration-and-discard.md)                    | Activate live private edits, recovery and discard in the editor                                          | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs           | `STY-183`, `STY-181`, `STY-226`, `scratch-and-draft-save-ux-analysis`                                   | ✅    |
 | [STY-198](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-198-unsynced-leave-warnings-and-cross-screen-private-edits-alignment.md)         | Unsynced-only leave warnings and cross-screen private-edits alignment                                    | Features/UI + i18n (en + cy) + E2E                                            | `STY-186`, `STY-183`                                                                                    | ✅    |
-| [STY-227](STY-227-prepare-editor-drafting-and-replay-outcomes.md)                                                                                    | Distinguish draft saves, pinned publication and replay outcomes                                          | Domain + Infrastructure + Features/UI                                         | `STY-184`, `STY-185`, `STY-186`                                                                         |       |
+| [STY-227](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-227-prepare-editor-drafting-and-replay-outcomes.md)                              | Distinguish draft saves, pinned publication and replay outcomes                                          | Domain + Infrastructure + Features/UI                                         | `STY-184`, `STY-185`, `STY-186`                                                                         | ✅    |
 | [STY-187](STY-187-editor-save-to-shared-draft-and-draft-status-cue.md)                                                                               | Save to shared draft, review conflicts and publish the saved version                                     | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs           | `STY-184`, `STY-185`, `STY-186`, `STY-227`, `scratch-and-draft-save-ux-analysis`                        |       |
 | [STY-228](STY-228-show-draft-and-publication-status-in-the-header.md)                                                                                | See draft and publication status in the roadmap header                                                   | Features/UI + i18n (en + cy) + E2E                                            | `STY-187`, `scratch-and-draft-save-ux-analysis`                                                         |       |
 | [STY-217](STY-217-editor-secondary-save-and-publish-and-draft-status-cue.md)                                                                         | Save and publish atomically from the dialog or split button                                              | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E                  | `STY-187`, `STY-228`, `scratch-and-draft-save-ux-analysis`                                              |       |
@@ -220,10 +220,8 @@ check filtering when the assignments read fails and complete S9 across both page
 
 For API-mode drafting and publishing, the prerequisites `STY-181`, `STY-168`,
 `STY-182` and `STY-169` have landed.
-After `STY-183` and `STY-185`, `STY-225`, `STY-226`, `STY-186` and `STY-198` are done;
-continue with `STY-227`, which depends on `STY-184`, `STY-185` and `STY-186`.
-With the agreed Pass 1 design, follow `STY-227` → `STY-187` → `STY-228` →
-`STY-217`. For Pass 2, `STY-229` supplies the destination before `STY-188`
+After `STY-183` and `STY-185`, `STY-225`, `STY-226`, `STY-186`, `STY-198` and `STY-227`
+are done; continue with `STY-187` → `STY-228` → `STY-217` under the agreed Pass 1 design. For Pass 2, `STY-229` supplies the destination before `STY-188`
 links from history. `STY-218` needs both and the earlier publication controls.
 `STY-189` follows both `STY-198` and `STY-218` and
 the settled `draft-and-scratch-navigation-cues-ux-analysis`. `STY-219` follows

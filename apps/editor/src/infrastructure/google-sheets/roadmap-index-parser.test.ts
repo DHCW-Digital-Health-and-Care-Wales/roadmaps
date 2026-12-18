@@ -245,6 +245,8 @@ describe("parseRoadmapIndex", () => {
           itemsLocation: "ProductA",
         }),
       )
+      expect(index.entries[0]?.roadmap.draftStatus).toBeUndefined()
+      expect("draftStatus" in (index.entries[0]?.roadmap ?? {})).toBe(false)
       expect(index.problems).toEqual([])
     })
 

@@ -9,6 +9,23 @@ interface RoadmapCopiedCells {
   category: string
 }
 
+/** A roadmap's active publication in API mode (STY-222, STY-187 D7). */
+interface RoadmapPublication {
+  readonly snapshotId: string
+  /** ISO-8601 UTC timestamp of when this publication was created. */
+  readonly publishedAt: string
+}
+
+/**
+ * A roadmap's shared-draft and active-publication snapshot status in API mode (STY-222,
+ * STY-187 D7). Omitted in Google Sheets mode, which has no snapshots.
+ */
+export interface RoadmapDraftStatus {
+  readonly latestSnapshotId: string
+  readonly publication: RoadmapPublication | null
+  readonly hasUnpublishedChanges: boolean
+}
+
 /**
  * A roadmap the user can open, with what the roadmap list holds about it (ADR-009).
  * Optional text is `null` when it has no English, so no screen renders an empty part.
@@ -73,4 +90,9 @@ export interface Roadmap {
    * source with no server scratches.
    */
   hasScratch: boolean
+  /**
+   * Shared-draft and active-publication snapshot status in API mode (STY-222, STY-187
+   * D7). Omitted (`undefined`) in Google Sheets mode, which has no snapshots.
+   */
+  draftStatus?: RoadmapDraftStatus | undefined
 }

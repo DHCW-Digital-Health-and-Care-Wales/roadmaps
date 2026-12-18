@@ -258,7 +258,7 @@ scratch.version_conflict` closes the Save dialog and enters `STY-186`'s `1A3` st
   stays in **More** on the draft.
 - **D14** (owner, 2026-12-16, STY-189 R1 #12a, R2 #13a): D4's interim
   sidebar wording lasts until STY-219. D7's card markers still change in STY-189.
-- **D15** (owner, 2026-12-16, sizing approval): [STY-227](STY-227-prepare-editor-drafting-and-replay-outcomes.md) supplies
+- **D15** (owner, 2026-12-16, sizing approval): [STY-227](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-227-prepare-editor-drafting-and-replay-outcomes.md) supplies
   D7's status, drafting methods and write holds, plus D9/D11 replay outcomes.
   STY-186 removes the blind retry. Keep S1–S2 and S5–S6 here, including D5
   copy, `PublishAction`, D10 note/date lifecycle, glossary and full-stack proof.

@@ -546,27 +546,19 @@ describe("composeApp, API mode (S1, D8, D13)", () => {
     expect(putCalls).toBe(1)
   })
 
-  it("updates ApiRoadmapRepository snapshot cache from saveScratch and clears it on sign-out (STY-185 D9, STY-186 D18)", async () => {
+  it("carries draftStatus on Roadmaps from listRoadmaps without a private snapshot cache on ApiRoadmapRepository (STY-227 S1, STY-187 D7)", async () => {
+    const savedSnapshotId = "0190f1c2-0000-7000-8000-0000000000dd"
     const roadmapResponse = createTestRoadmapResponse({
       id: "c0ffee00-0000-4000-8000-000000000042",
       slug: "snapshot-sync",
+      latestSnapshot: { id: savedSnapshotId, revision: 9 },
       publication: null,
+      hasUnpublishedChanges: false,
     })
-    const savedSnapshotId = "0190f1c2-0000-7000-8000-0000000000dd"
     const publishedBodies: unknown[] = []
     server.use(
-      http.post(
-        `/api/v1/tenants/dhcw/roadmaps/${roadmapResponse.id}/save`,
-        () =>
-          HttpResponse.json(
-            createTestRoadmapResponse({
-              id: roadmapResponse.id,
-              slug: roadmapResponse.slug,
-              latestSnapshot: { id: savedSnapshotId, revision: 9 },
-              publication: null,
-              hasUnpublishedChanges: true,
-            }),
-          ),
+      http.get("/api/v1/tenants/dhcw/roadmaps", () =>
+        HttpResponse.json({ roadmaps: [roadmapResponse] }),
       ),
       http.post(
         `/api/v1/tenants/dhcw/roadmaps/${roadmapResponse.id}/publish`,
@@ -586,38 +578,33 @@ describe("composeApp, API mode (S1, D8, D13)", () => {
           )
         },
       ),
-      http.post("/api/v1/auth/sign-out", () =>
-        HttpResponse.json({ status: "ok" }),
-      ),
     )
 
     const composed = await composeSignedIn()
     const roadmaps = composed.roadmapRepositoryFor("dhcw")
-    const scratch = composed.scratchRepositoryFor("dhcw")
-    const loaded = createTestRoadmap("snapshot-sync", "NHS Wales App", {
-      itemsLocation: roadmapResponse.id,
-      published: false,
+    const [listed] = (await roadmaps?.listRoadmaps()) ?? []
+    expect(listed?.draftStatus).toEqual({
+      latestSnapshotId: savedSnapshotId,
+      publication: null,
+      hasUnpublishedChanges: false,
     })
 
-    await scratch?.saveScratch(loaded, {
-      mode: "save",
-      scratchVersion: "0190f1c2-0000-7000-8000-0000000000b1",
-      changes: NO_CHANGES,
-    })
+    // Publishing with the listed Roadmap sends its draftStatus directly.
+    if (!listed) throw new Error("Expected listed roadmap")
     await expect(
-      roadmaps?.setRoadmapPublished(loaded, { published: true }),
+      roadmaps?.setRoadmapPublished(listed, { published: true }),
     ).resolves.toEqual({ status: "set" })
     expect(publishedBodies).toEqual([
       { snapshotId: savedSnapshotId, expectedPublishedSnapshotId: null },
     ])
 
-    // Sign-out clears cached snapshots too so standalone publish fails closed without a fresh list read.
-    composed.authClient.disconnect()
-    await vi.waitFor(() => {
-      expect(composed.authClient.getSnapshot()).toEqual({ status: "ready" })
+    // Without draftStatus on the passed Roadmap, there is no hidden #snapshots fallback.
+    const withoutStatus = createTestRoadmap("snapshot-sync", "NHS Wales App", {
+      itemsLocation: roadmapResponse.id,
+      published: false,
     })
     await expect(
-      roadmaps?.setRoadmapPublished(loaded, { published: true }),
+      roadmaps?.setRoadmapPublished(withoutStatus, { published: true }),
     ).rejects.toMatchObject({ kind: "unknown" })
   })
 })

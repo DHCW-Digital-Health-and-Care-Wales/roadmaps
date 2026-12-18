@@ -136,6 +136,7 @@ export function RoadmapItems({
   }
   const removalDialog = useRemovalDialog({
     roadmapId,
+    canEdit,
     action,
     items,
     pageItems,

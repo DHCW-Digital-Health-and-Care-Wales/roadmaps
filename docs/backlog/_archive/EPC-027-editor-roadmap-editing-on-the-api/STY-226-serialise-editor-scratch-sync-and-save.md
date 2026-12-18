@@ -46,7 +46,7 @@ local discard, sends no DELETE and ignores late answers.
 ## Decisions
 
 - **D1** (owner, 2026-12-16, sizing approval): extract controller behaviour from
-  [STY-186](../../EPC-027-editor-roadmap-editing-on-the-api/STY-186-editor-live-server-scratch-sync-hydration-and-discard.md) D2–D6 and D8–D16. Include the pure unsynced delta, external store,
+  [STY-186](STY-186-editor-live-server-scratch-sync-hydration-and-discard.md) D2–D6 and D8–D16. Include the pure unsynced delta, external store,
   active-tag resolution on Save, failed date-overwrite recovery and both
   pending-edit publication paths. Keep D9's parity behaviour until STY-187.
 - **D2** (owner, 2026-12-16, sizing approval): prove the transitions here;

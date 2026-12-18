@@ -1612,6 +1612,171 @@ export const cy = {
         },
       },
     },
+    privateEdits: {
+      count_zero: "Dim golygiadau preifat",
+      count_one: "{{count, number}} golygiad preifat",
+      count_two: "{{count, number}} olygiad preifat",
+      count_few: "{{count, number}} golygiad preifat",
+      count_many: "{{count, number}} golygiad preifat",
+      count_other: "{{count, number}} o olygiadau preifat",
+      discardAction: "Gwaredu golygiadau preifat",
+      status: {
+        syncing: "Wrthi'n cysoni…",
+        saving: "Wrthi'n cadw…",
+        discarding: "Wrthi'n gwaredu…",
+        savedAt: "Wedi'u cadw'n breifat · {{time}}",
+        saved: "Wedi'u cadw'n breifat",
+        notSynced: "Heb eu cysoni",
+        outOfDate: "Heb fod yn gyfredol",
+        tabOnly: "Yn y tab hwn yn unig",
+      },
+      loadFailed: {
+        title: "Doedd dim modd llwytho eich golygiadau preifat",
+        description:
+          "Gwiriwch eich cysylltiad a rhowch gynnig arall arni cyn gwneud newidiadau. Mae golygu wedi'i oedi nes bod eich golygiadau preifat wedi'u gwirio.",
+        retry: "Rhoi cynnig arall arni",
+      },
+      orphans: {
+        title_zero: "Cafodd {{count, number}} golygiad preifat eu gollwng",
+        title_one: "Cafodd {{count, number}} golygiad preifat ei ollwng",
+        title_two: "Cafodd {{count, number}} olygiad preifat eu gollwng",
+        title_few: "Cafodd {{count, number}} golygiad preifat eu gollwng",
+        title_many: "Cafodd {{count, number}} golygiad preifat eu gollwng",
+        title_other: "Cafodd {{count, number}} o olygiadau preifat eu gollwng",
+        description_zero:
+          "Cafodd eitemau y gwnaethoch chi eu golygu eu tynnu o'r map trywydd hwn tra oeddech chi i ffwrdd, felly doedd dim modd cymhwyso'r golygiadau preifat hynny mwyach.",
+        description_one:
+          "Cafodd eitem y gwnaethoch chi ei golygu ei thynnu o'r map trywydd hwn tra oeddech chi i ffwrdd, felly doedd dim modd cymhwyso'r golygiad preifat hwnnw mwyach.",
+        description_two:
+          "Cafodd eitemau y gwnaethoch chi eu golygu eu tynnu o'r map trywydd hwn tra oeddech chi i ffwrdd, felly doedd dim modd cymhwyso'r golygiadau preifat hynny mwyach.",
+        description_few:
+          "Cafodd eitemau y gwnaethoch chi eu golygu eu tynnu o'r map trywydd hwn tra oeddech chi i ffwrdd, felly doedd dim modd cymhwyso'r golygiadau preifat hynny mwyach.",
+        description_many:
+          "Cafodd eitemau y gwnaethoch chi eu golygu eu tynnu o'r map trywydd hwn tra oeddech chi i ffwrdd, felly doedd dim modd cymhwyso'r golygiadau preifat hynny mwyach.",
+        description_other:
+          "Cafodd eitemau y gwnaethoch chi eu golygu eu tynnu o'r map trywydd hwn tra oeddech chi i ffwrdd, felly doedd dim modd cymhwyso'r golygiadau preifat hynny mwyach.",
+      },
+      syncFailed: {
+        title: "Doedd dim modd cysoni eich golygiadau preifat",
+        description_zero: "Does dim golygiadau yn y tab hwn heb eu cysoni.",
+        description_one:
+          "Dydy {{count, number}} golygiad yn y tab hwn ddim wedi'i gysoni eto. Mae eich gwaith yn aros yma nes i chi roi cynnig arall arni.",
+        description_two:
+          "Dydy {{count, number}} olygiad yn y tab hwn ddim wedi'u cysoni eto. Mae eich gwaith yn aros yma nes i chi roi cynnig arall arni.",
+        description_few:
+          "Dydy {{count, number}} golygiad yn y tab hwn ddim wedi'u cysoni eto. Mae eich gwaith yn aros yma nes i chi roi cynnig arall arni.",
+        description_many:
+          "Dydy {{count, number}} golygiad yn y tab hwn ddim wedi'u cysoni eto. Mae eich gwaith yn aros yma nes i chi roi cynnig arall arni.",
+        description_other:
+          "Dydy {{count, number}} o olygiadau yn y tab hwn ddim wedi'u cysoni eto. Mae eich gwaith yn aros yma nes i chi roi cynnig arall arni.",
+        descriptionFallback:
+          "Doedd dim modd cysoni eich newid preifat diweddaraf. Rhowch gynnig arall arni pan fydd eich cysylltiad yn ôl.",
+        retry: "Rhoi cynnig arall arni",
+      },
+      syncInvalid: {
+        title: "Doedd dim modd cadw eich golygiad preifat diweddaraf",
+        description:
+          "Doedd y gweinydd ddim yn gallu derbyn y set hon o olygiadau preifat. Dadwnewch neu byrhewch eich newid diwethaf, neu gwaredwch eich golygiadau preifat i ddechrau eto.",
+      },
+      staleConflict: {
+        title: "Fe wnaethoch chi newid eich golygiadau preifat mewn tab arall",
+        newerScratch_zero:
+          "Cafodd golygiadau preifat mwy diweddar eu cadw mewn tab neu ddyfais arall. Llwythwch y fersiwn diweddaraf i barhau.",
+        newerScratch_one:
+          "Cafodd golygiadau preifat mwy diweddar eu cadw mewn tab neu ddyfais arall. Llwythwch y fersiwn diweddaraf i barhau — bydd {{count, number}} golygiad heb ei gysoni yn y tab hwn yn cael ei ddisodli.",
+        newerScratch_two:
+          "Cafodd golygiadau preifat mwy diweddar eu cadw mewn tab neu ddyfais arall. Llwythwch y fersiwn diweddaraf i barhau — bydd {{count, number}} olygiad heb eu cysoni yn y tab hwn yn cael eu disodli.",
+        newerScratch_few:
+          "Cafodd golygiadau preifat mwy diweddar eu cadw mewn tab neu ddyfais arall. Llwythwch y fersiwn diweddaraf i barhau — bydd {{count, number}} golygiad heb eu cysoni yn y tab hwn yn cael eu disodli.",
+        newerScratch_many:
+          "Cafodd golygiadau preifat mwy diweddar eu cadw mewn tab neu ddyfais arall. Llwythwch y fersiwn diweddaraf i barhau — bydd {{count, number}} golygiad heb eu cysoni yn y tab hwn yn cael eu disodli.",
+        newerScratch_other:
+          "Cafodd golygiadau preifat mwy diweddar eu cadw mewn tab neu ddyfais arall. Llwythwch y fersiwn diweddaraf i barhau — bydd {{count, number}} o olygiadau heb eu cysoni yn y tab hwn yn cael eu disodli.",
+        newerScratchNone:
+          "Cafodd golygiadau preifat mwy diweddar eu cadw mewn tab neu ddyfais arall. Llwythwch y fersiwn diweddaraf i barhau.",
+        absent_zero:
+          "Cafodd eich golygiadau preifat eu cadw neu eu gwaredu mewn tab neu ddyfais arall. Llwythwch y fersiwn diweddaraf i barhau.",
+        absent_one:
+          "Cafodd eich golygiadau preifat eu cadw neu eu gwaredu mewn tab neu ddyfais arall. Llwythwch y fersiwn diweddaraf i barhau — bydd {{count, number}} golygiad heb ei gysoni yn y tab hwn yn cael ei glirio.",
+        absent_two:
+          "Cafodd eich golygiadau preifat eu cadw neu eu gwaredu mewn tab neu ddyfais arall. Llwythwch y fersiwn diweddaraf i barhau — bydd {{count, number}} olygiad heb eu cysoni yn y tab hwn yn cael eu clirio.",
+        absent_few:
+          "Cafodd eich golygiadau preifat eu cadw neu eu gwaredu mewn tab neu ddyfais arall. Llwythwch y fersiwn diweddaraf i barhau — bydd {{count, number}} golygiad heb eu cysoni yn y tab hwn yn cael eu clirio.",
+        absent_many:
+          "Cafodd eich golygiadau preifat eu cadw neu eu gwaredu mewn tab neu ddyfais arall. Llwythwch y fersiwn diweddaraf i barhau — bydd {{count, number}} golygiad heb eu cysoni yn y tab hwn yn cael eu clirio.",
+        absent_other:
+          "Cafodd eich golygiadau preifat eu cadw neu eu gwaredu mewn tab neu ddyfais arall. Llwythwch y fersiwn diweddaraf i barhau — bydd {{count, number}} o olygiadau heb eu cysoni yn y tab hwn yn cael eu clirio.",
+        absentNone:
+          "Cafodd eich golygiadau preifat eu cadw neu eu gwaredu mewn tab neu ddyfais arall. Llwythwch y fersiwn diweddaraf i barhau.",
+        checkFailed_zero:
+          "Newidiodd eich golygiadau preifat mewn tab neu ddyfais arall, a doedd dim modd i ni wirio beth sydd wedi'i gadw nawr. Llwythwch y fersiwn diweddaraf i barhau.",
+        checkFailed_one:
+          "Newidiodd eich golygiadau preifat mewn tab neu ddyfais arall, a doedd dim modd i ni wirio beth sydd wedi'i gadw nawr. Llwythwch y fersiwn diweddaraf i barhau — gall {{count, number}} golygiad heb ei gysoni yn y tab hwn gael ei ddisodli.",
+        checkFailed_two:
+          "Newidiodd eich golygiadau preifat mewn tab neu ddyfais arall, a doedd dim modd i ni wirio beth sydd wedi'i gadw nawr. Llwythwch y fersiwn diweddaraf i barhau — gall {{count, number}} olygiad heb eu cysoni yn y tab hwn gael eu disodli.",
+        checkFailed_few:
+          "Newidiodd eich golygiadau preifat mewn tab neu ddyfais arall, a doedd dim modd i ni wirio beth sydd wedi'i gadw nawr. Llwythwch y fersiwn diweddaraf i barhau — gall {{count, number}} golygiad heb eu cysoni yn y tab hwn gael eu disodli.",
+        checkFailed_many:
+          "Newidiodd eich golygiadau preifat mewn tab neu ddyfais arall, a doedd dim modd i ni wirio beth sydd wedi'i gadw nawr. Llwythwch y fersiwn diweddaraf i barhau — gall {{count, number}} golygiad heb eu cysoni yn y tab hwn gael eu disodli.",
+        checkFailed_other:
+          "Newidiodd eich golygiadau preifat mewn tab neu ddyfais arall, a doedd dim modd i ni wirio beth sydd wedi'i gadw nawr. Llwythwch y fersiwn diweddaraf i barhau — gall {{count, number}} o olygiadau heb eu cysoni yn y tab hwn gael eu disodli.",
+        checkFailedNone:
+          "Newidiodd eich golygiadau preifat mewn tab neu ddyfais arall, a doedd dim modd i ni wirio beth sydd wedi'i gadw nawr. Llwythwch y fersiwn diweddaraf i barhau.",
+        loadLatest: "Llwytho'r diweddaraf",
+      },
+      forbidden: {
+        title: "Allwch chi ddim golygu'r map trywydd hwn mwyach",
+        description:
+          "Cafodd eich golygiadau preifat a oedd wedi'u cadw eu dileu pan ddaeth eich mynediad golygu i ben. Dim ond yn y tab hwn y mae'r golygiadau sy'n dal i gael eu dangos yma yn bodoli — copïwch unrhyw beth sydd ei angen arnoch, yna gwaredwch nhw.",
+        descriptionCleared:
+          "Mae eich mynediad golygu i'r map trywydd hwn wedi dod i ben, a chafodd eich golygiadau preifat a oedd wedi'u cadw eu dileu.",
+      },
+      unreadable: {
+        title:
+          "Doedd dim modd i ni ddarllen eich golygiadau preifat a oedd wedi'u cadw",
+        description:
+          "Mae eich golygiadau preifat a oedd wedi'u cadw ar gyfer y map trywydd hwn mewn fformat na all y golygydd hwn ei ddarllen. Gwaredwch nhw i ddechrau golygu eto, neu adnewyddwch os gwnaethoch eu clirio mewn tab arall.",
+        discardFailed:
+          "Doedd dim modd i ni waredu'r golygiadau preifat hynny ar hyn o bryd. Gwiriwch eich cysylltiad a rhowch gynnig arall arni.",
+        discard: "Gwaredu golygiadau preifat",
+      },
+      notFound: {
+        title: "Dydy'r map trywydd hwn ddim ar gael mwyach",
+        description:
+          "Efallai ei fod wedi'i ymddeol neu ei dynnu. Does dim modd cadw eich golygiadau preifat yma.",
+      },
+      discard: {
+        title: "Gwaredu eich golygiadau preifat?",
+        description:
+          "Bydd eich golygiadau preifat i'r map trywydd hwn yn cael eu dileu'n barhaol o'r tab hwn ac o'ch cyfrif. Does dim modd dadwneud hyn.",
+        confirm: "Gwaredu golygiadau preifat",
+        tabOnlyTitle: "Gwaredu golygiadau o'r tab hwn?",
+        tabOnlyDescription:
+          "Cafodd eich golygiadau preifat a oedd wedi'u cadw eu dileu eisoes pan ddaeth eich mynediad golygu i ben. Mae gwaredu yn tynnu'r golygiadau sy'n weddill o'r tab hwn.",
+        tabOnlyConfirm: "Gwaredu golygiadau",
+        unreadableTitle: "Gwaredu golygiadau preifat annarllenadwy?",
+        unreadableDescription:
+          "Mae hyn yn dileu'n barhaol y golygiadau preifat annarllenadwy a gadwyd ar gyfer y map trywydd hwn fel y gallwch chi ddechrau golygu eto. Does dim modd dadwneud hyn.",
+        unreadableConfirm: "Gwaredu golygiadau preifat",
+      },
+      holdReason: {
+        loading:
+          "Wrthi'n llwytho eich golygiadau preifat… Gallwch chi gadarnhau unwaith y byddan nhw wedi gorffen llwytho.",
+        loadFailed:
+          "Doedd dim modd llwytho eich golygiadau preifat. Caewch y deialog hon a rhowch gynnig arall arni cyn gwneud newidiadau.",
+        staleConflict:
+          "Newidiodd eich golygiadau preifat mewn tab arall. Caewch y deialog hon a dewiswch Llwytho'r diweddaraf i barhau.",
+        unreadable:
+          "Doedd dim modd darllen eich golygiadau preifat a oedd wedi'u cadw. Caewch y deialog hon a'u gwaredu i barhau i olygu.",
+      },
+      announcements: {
+        discarded: "Golygiadau preifat wedi'u gwaredu.",
+        discardedTabOnly: "Golygiadau wedi'u gwaredu o'r tab hwn.",
+        alreadySaved: "Roedd eich golygiadau preifat wedi'u cadw eisoes.",
+        synced: "Golygiadau preifat wedi'u cysoni.",
+        loadedLatest: "Wedi llwytho'r golygiadau preifat diweddaraf.",
+      },
+    },
     writeFailure: {
       action: {
         lists: "newid mapiau trywydd",

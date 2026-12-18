@@ -1,10 +1,10 @@
 # STY-186: Activate live private edits, recovery and discard in the editor
 
-- **Status**: Proposed — Activate all production writers together after STY-225 and STY-226.
+- **Status**: Done — live API-mode scratch sync, hydration, Journey 1 recovery, Discard, retired parity shim, editing holds and glossary update
 - **Type**: Feature
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs
-- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: STY-183 (hard), STY-181 (hard, Done), STY-226 (hard), [Pass 1 design](../../analysis/scratch-and-draft-save-ux-analysis.md#settled-design) (settled)
+- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../../EPC-027-editor-roadmap-editing-on-the-api/README.md)
+- **Depends on**: STY-183 (hard), STY-181 (hard, Done), STY-226 (hard), [Pass 1 design](../../../analysis/scratch-and-draft-save-ux-analysis.md#settled-design) (settled)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-012, ADR-015 §Editing, §STY-143 to
   STY-150 amendments, §STY-166 amendments; ADR-018 §The editor; ADR-019 §What members and
   assigned leads may do
@@ -139,7 +139,7 @@ and this story settle)
   `GET …/scratch` succeeds so a fresh tab cannot overwrite an unloaded server scratch; and
   (4) **Deferred**: the `1C`-inspired expandable private-edits tray and save-history view
   is captured as a future backlog idea in
-  [IDA-001](../../ideas/IDA-001-private-edits-tray-and-save-history.md).
+  [IDA-001](../../../ideas/IDA-001-private-edits-tray-and-save-history.md).
 - **D5** (owner, 2026-12-16, grilling R1 #1a, after consulting Opus): settles Q3 →
   auto-delete via `DELETE …/scratch?expectedVersion=<V>` when net edits drop to zero
   (scoped to user undo, confirmed Discard and reconcile — never lifecycle let-go paths,
@@ -202,7 +202,7 @@ and this story settle)
   leave/sign-out clause (`beforeunload`, `DisconnectQuestion`) and cross-screen
   warning/notice alignment (`AccountPage`, `InvitationAcceptPage`, `AuthNotice`,
   `useLeadWrite` Admin fix, `AssignedLeadsPanel`/`Members` copy) into
-  [STY-198](STY-198-unsynced-leave-warnings-and-cross-screen-private-edits-alignment.md)
+  [STY-198](../../EPC-027-editor-roadmap-editing-on-the-api/STY-198-unsynced-leave-warnings-and-cross-screen-private-edits-alignment.md)
   (`Proposed`). Interim cut between `STY-186` and `STY-198`: for edits loaded in the tab,
   leave/sign-out/discard notices over-warn on synced edits (cautious direction; a server
   scratch not opened in this tab is not yet noted on leaving/losing an organisation until
@@ -243,9 +243,9 @@ and this story settle)
   and bump `version` out from under the controller into a false `1A3` stale-tab conflict.
   (`STY-187` D8 subsequently replaces API-mode `"Publish roadmap"` with standalone
   `POST …/publish` without `"Mark as updated today"`.)
-- **D17** (owner, 2026-12-16, sizing approval): [STY-225](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-225-round-trip-editor-private-edits.md) supplies
+- **D17** (owner, 2026-12-16, sizing approval): [STY-225](STY-225-round-trip-editor-private-edits.md) supplies
   the port, adapter, structured queries and lossless conversion.
-  [STY-226](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-226-serialise-editor-scratch-sync-and-save.md) supplies the tested external store, unsynced delta,
+  [STY-226](STY-226-serialise-editor-scratch-sync-and-save.md) supplies the tested external store, unsynced delta,
   reconciliation and queue. This supersedes D13's size estimate, not its
   split of leave warnings to STY-198.
 - **D18** (owner, 2026-12-16, sizing approval): keep S1–S6 here for activation,
@@ -290,3 +290,71 @@ and this story settle)
 - Roadmap cards (`STY-189`) and navigation (`STY-219`) for private edits and shared drafts.
 - 23-day scratch expiry warning banner (`STY-194`, `Placeholder`).
 - Cross-roadmap "Save all" (`STY-195`, `Placeholder`).
+
+## Delivery
+
+### Departures
+
+- **S4 leave/sign-out clause split to `STY-198`**: per owner Decision D13 (2026-12-16,
+  grilling R1 #10a), narrowing `beforeunload` and `DisconnectQuestion` warnings to
+  unsynced local edits only and aligning cross-screen notices/dialogs (`AccountPage`,
+  `InvitationAcceptPage`, `AuthNotice`, `useLeadWrite` Admin self-unassignment fix,
+  `AssignedLeadsPanel` and `Members`) are deferred to `STY-198`. `STY-186` delivers
+  confirmed server-scratch `DELETE …/scratch`, accessible Discard announcements, and every
+  D15 let-go boundary (zero `DELETE` on `HeldState.discard`, `InvitationAcceptPage`, and
+  `useLeadWrite` self-unassignment).
+- **Save = publish semantics and button copy held until `STY-187`**: per owner Decision
+  D9, `usePublish` keeps `republishIfPublished: true`, `PendingBar` keeps existing
+  `Publish changes` / `Save changes` button labels, and `ItemDialog` / `RemovalDialog`
+  keep their existing wording until `STY-187`.
+
+### Contract for dependents
+
+- **Single scratch writer (`STY-198`, `STY-227`, `STY-187`)**: `STY-220`'s parity shim is
+  retired from `ApiRoadmapRepository` (`publishRoadmapChanges` and `setRoadmapPublished`
+  with changes fail closed with `AppError("unknown")` and zero HTTP requests). Both
+  `usePublish` and `usePublishedState` (when publishing with pending edits or `"Mark as
+updated today"` even with zero edits, D16) route through `HeldState.scratchSync`'s
+  per-`(tenantSlug, roadmapId)` `ScratchSyncController`, and
+  `ApiRoadmapScratchRepository`'s `onRoadmapResponse` feeds
+  `ApiRoadmapRepository.rememberSnapshots` (`STY-185` D9). `composeApi()` subscribes
+  `HeldState.scratchSync.handleAuthState` to `authClient.subscribe` (disposed on HMR).
+- **Detail-page sync hook & editing hold context (`STY-187`, `STY-217`, `STY-198`)**:
+  `useRoadmapScratchSync` (`features/roadmaps/editing/use-roadmap-scratch-sync.ts`) reads
+  `AuthContext` directly so Sheets mode stays untouched, hydrates on mount (`!canEdit`
+  never calls `GET …/scratch`), handles mid-session `canEdit` flips via `syncAccess`,
+  wires `More → Refresh` and `Load latest`, triggers refetches on `403`, `404` and
+  `staleCacheAfterUnconfirmedSave`, and derives `EditingHold` (`"initial-load" |
+"load-failed" | "stale-conflict" | "unreadable" | null`). `RoadmapView` provides
+  `EditingHoldContext` (`useEditingHold()`); all page edit controls and open edit dialogs
+  hold (`aria-disabled`) while active, while `useItemDialog`, `useRoadmapEdit` and
+  `useRemovalDialog` still close on `!canEdit`.
+- **UI components & i18n keys (`STY-187`, `STY-217`, `STY-198`)**: `PinnedFoot` accepts
+  optional `tone?: "info" | "warning" | "destructive"`. `PendingBar` accepts optional
+  `privateEdits?: { phase, updatedAt, version } | null` for API-mode `<N> private edits` + quiet status
+  sub-line (`Saved privately · HH:MM`) while keeping Sheets mode untouched.
+  `ScratchSyncNotice` renders Journey 1 `orphans` (`role="note"`), `load-failed`, `1A2`
+  `sync-failed`, `sync-invalid`, `1A3` `stale-conflict`, `1A4` `forbidden`, `1A6`
+  `unreadable`, and `not-found`. `DiscardDialog` accepts
+  `variant: "sheets" | "api" | "tab-only" | "unreadable"` and `busy?: boolean`. All
+  bilingual keys live under `roadmaps.privateEdits.*` in `en.ts` and `cy.ts` (zero
+  user-facing `"scratch"`).
+- **Deliberately left for `STY-198` (D13)**: `beforeunload`, `DisconnectQuestion`,
+  `AccountPage`, `InvitationAcceptPage`, `AuthNotice`, `AssignedLeadsPanel`/`Members`
+  wording, and `useLeadWrite` preserving Tenant Admin edits on self-unassignment (which
+  currently detaches the controller before local discard so server scratch is never
+  deleted).
+- **E2E accessible names**: `Load latest`, `Retry`, `Discard private edits`, `Discard
+your private edits?`, `private edit` / `private edits`, `Saved privately · …`, `Syncing…`,
+  `Dismiss` (orphan notice).
+
+### Scenario evidence
+
+| Scenario                                                                                                                                      | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1 hydration (including dormant edits beneath removals & private tags), `!canEdit` no-`GET`, Sheets untouched                                 | `apps/editor/src/features/roadmaps/pages/roadmap-detail-page-private-edits.test.tsx` (`hydrates existing server scratch quietly with 1A1 status and shows dismissible orphan notice (S1, D4, D8)`, `never calls GET .../scratch for a read-only (!canEdit) roadmap (S1, D14)`, `checks GET .../scratch on More -> Refresh and adopts a newer scratch when clean (D12)`, `hydrates GET .../scratch when canEdit flips false -> true mid-session (D14)`); `apps/editor/tests/e2e/full-stack/private-edits.spec.ts` (`syncs private edits live, hydrates dormant edits and private tags across reload with zero POST /tags, and deletes server scratch on Discard (STY-186 S1, S2, S4)`); `apps/editor/tests/e2e/api/read-only-roadmap.spec.ts` (`FakeApi` violation if `GET …/scratch` called on `!canEdit`); `apps/editor/src/features/roadmaps/pages/roadmap-detail-page-items.test.tsx` & `roadmap-detail-page-read-only.test.tsx` (Sheets mode unchanged).                                             |
+| S2 live serialised sync, quiet status, `1A2` pause & Retry, `sync-invalid`, `401` same-person resume, zero competing writers                  | `apps/editor/src/features/roadmaps/pages/roadmap-detail-page-private-edits.test.tsx` (`pauses on 1A2 sync failure, holds Publish, and recovers via explicit Retry (S2, D10)`, `shows a distinct non-retryable alert without Retry on 400/413/422 sync-invalid (D10)`); `apps/editor/src/app/composition.test.ts` (`resumes paused scratch PUT on same-person expired -> connected and never sends DELETE on person mismatch (STY-186 D10, D15)`, `updates ApiRoadmapRepository snapshot cache from saveScratch and clears it on sign-out (STY-185 D9, STY-186 D18)`); `apps/editor/src/infrastructure/roadmaps-api/api-roadmap-repository-publish.test.ts` (parity shim fail-closed with zero HTTP calls); `apps/editor/src/features/roadmaps/editing/use-publish.test.tsx` & `use-published-state.test.tsx` (both Save and Publish-with-changes / Mark as updated today routed through controller); `apps/editor/tests/e2e/full-stack/saving-and-publishing-roadmap.spec.ts` & `private-edits.spec.ts`. |
+| S3 stale second-tab `409` (`1A3`), editing hold including open dialog, refresh-only `Load latest`                                             | `apps/editor/src/features/roadmaps/pages/roadmap-detail-page-private-edits.test.tsx` (`holds open ItemDialog Done on background 1A3 stale-tab 409, then recovers via Load latest (S3, D3, D12)`); `apps/editor/tests/e2e/full-stack/private-edits.spec.ts` (`stale second-tab 409 enters 1A3 inline hold, passes axe light/dark and 375px Welsh, and recovers via Load latest (STY-186 S3, S6)`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| S4 confirmed Discard deleting server scratch, accessible outcome, D15 let-go boundaries (leave/sign-out narrowing split to `STY-198` per D13) | `apps/editor/src/features/roadmaps/pages/roadmap-detail-page-private-edits.test.tsx` (`handles 1A5 confirmed Discard via versioned DELETE and clears the bar (S4, D6)`); `apps/editor/src/features/assignments/use-lead-write.test.tsx` (`detaches the roadmap's scratch controller before local discard on self-unassignment, sending zero DELETE and ignoring late PUT answers (STY-186 D15)`); `apps/editor/src/app/composition.test.ts` (`resumes paused scratch PUT on same-person expired -> connected and never sends DELETE on person mismatch (STY-186 D10, D15)`); `apps/editor/tests/e2e/full-stack/private-edits.spec.ts`.                                                                                                                                                                                                                                                                                                                                                                   |
+| S5 mid-edit `403` access loss (`1A4`) & `404` retirement recovery                                                                             | `apps/editor/src/features/roadmaps/pages/roadmap-detail-page-private-edits.test.tsx` (`handles 1A4 mid-edit 403 access loss truthfully, closes open edit dialog, and discards tab-only with zero DELETE (S5, D4)`); `apps/editor/tests/e2e/full-stack/mid-edit-access-loss.spec.ts` (`Save changes after unassignment leaves only Discard, with the Welsh notice in view at 375px (STY-181, STY-186)`, `Save and publish after unassignment takes keyboard focus from the notice through Discard to the heading (STY-181, STY-186)`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| S6 initial-load hold & retry, `1A6` unreadable scratch, DHCW tokens/contrast, axe, Welsh (`cy`), desktop/375 px phone, `GLOSSARY.md`          | `apps/editor/src/features/roadmaps/pages/roadmap-detail-page-private-edits.test.tsx` (`holds editing on retryable initial GET failure and recovers on Retry (D4, D12)`, `handles 1A6 409 scratch.unreadable with confirmed unconditional DELETE via DiscardDialog (D2, D11)`, `renders complete Welsh copy in API mode without exposing scratch (S6)`); `apps/editor/src/i18n/catalogue.test.ts`; `apps/editor/src/styles/contrast.test.ts`; `apps/editor/tests/e2e/full-stack/private-edits.spec.ts` (axe light/dark + 375 px Welsh); `docs/GLOSSARY.md` (`Pending edit`, `Scratch`, `Your private edits`).                                                                                                                                                                                                                                                                                                                                                                                             |

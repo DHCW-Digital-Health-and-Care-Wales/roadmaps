@@ -31,6 +31,8 @@ interface Opening {
 
 export interface RemovalDialogOptions {
   roadmapId: string
+  /** Whether the member may edit this roadmap; losing access closes the dialog (STY-186 S5). */
+  canEdit: boolean
   /** Whether the roadmap's changes are published or saved. */
   action: PublishAction
   /** The roadmap's items as last read. */
@@ -71,6 +73,7 @@ export interface PageRemovalDialog {
  */
 export function useRemovalDialog({
   roadmapId,
+  canEdit,
   action,
   items,
   pageItems,
@@ -85,6 +88,7 @@ export function useRemovalDialog({
     : -1
   const found = pageItems[at]
   // Adjusting state while rendering, as React documents for state that follows props.
+  if (opening?.open && !canEdit) setOpening(null)
   if (opening?.open && opening.choice === null && !found) setOpening(null)
   const asked = opening?.open ? found : opening?.asked
 

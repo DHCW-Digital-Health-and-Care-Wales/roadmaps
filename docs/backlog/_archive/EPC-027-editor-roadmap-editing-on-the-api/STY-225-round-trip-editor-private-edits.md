@@ -37,7 +37,7 @@ or explicit unconditional recovery without widening the Sheets repository.
 ## Decisions
 
 - **D1** (owner, 2026-12-16, sizing approval): extract the adapter and conversion
-  obligations of [STY-186](../../EPC-027-editor-roadmap-editing-on-the-api/STY-186-editor-live-server-scratch-sync-hydration-and-discard.md) D2, D7–D10. Use STY-220's writes and STY-221's read
+  obligations of [STY-186](STY-186-editor-live-server-scratch-sync-hydration-and-discard.md) D2, D7–D10. Use STY-220's writes and STY-221's read
   and private tags. Share the revision reader, keep stable normalised pending
   IDs and preserve dormant edits separately from Save's effective changes.
 - **D2** (owner, 2026-12-16, sizing approval): leave production writers

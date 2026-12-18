@@ -24,6 +24,7 @@ import { useSessionAction } from "@/features/auth/session-action"
 import { useMenuChoice } from "@/lib/use-menu-choice"
 import { cn } from "@/lib/utils"
 
+import { useEditingHold } from "../editing/editing-hold-context"
 import { publishedStateAction } from "../editing/published-state-action"
 import { PublishedStateIcon } from "../editing/published-state-icon"
 import type { PublishedState } from "../editing/use-published-state"
@@ -90,6 +91,7 @@ export function RoadmapMoreMenu({
   className,
 }: RoadmapMoreMenuProps) {
   const { t } = useTranslation()
+  const { held: editingHeld } = useEditingHold()
   const triggerRef = useRef<HTMLButtonElement>(null)
   const refresh = useSessionAction(onRefresh)
   const askPublishedState = useSessionAction(() => {
@@ -98,7 +100,7 @@ export function RoadmapMoreMenu({
   const actions = {
     // It writes nothing, so it never asks to reconnect.
     edit: (from: HTMLElement | null) => {
-      onEdit?.(from)
+      if (!editingHeld) onEdit?.(from)
     },
     refresh,
     publishedState: askPublishedState,
@@ -149,6 +151,7 @@ export function RoadmapMoreMenu({
       <DropdownMenuContent align="end" className="w-auto">
         {onEdit && (
           <DropdownMenuItem
+            disabled={editingHeld}
             onClick={() => {
               choose("edit")
             }}

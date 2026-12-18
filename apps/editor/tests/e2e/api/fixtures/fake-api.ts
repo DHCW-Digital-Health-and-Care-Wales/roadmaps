@@ -3,6 +3,7 @@ import {
   zCategoriesResponse,
   zErrorResponse,
   zFamiliesResponse,
+  zGetRoadmapScratchResponse,
   zInvitationLookupRequest,
   zInvitationLookupResponse,
   zMembersResponse,
@@ -666,13 +667,17 @@ export class FakeApi {
         return this.lookUpInvitation(route, request)
     }
     const read =
-      /^GET \/tenants\/([^/]+)\/([a-z-]+)(?:\/([^/]+)\/items)?$/.exec(call)
-    const [, slug = "", list = "", roadmapId] = read ?? []
+      /^GET \/tenants\/([^/]+)\/([a-z-]+)(?:\/([^/]+)\/(items|scratch))?$/.exec(
+        call,
+      )
+    const [, slug = "", list = "", roadmapId, subResource] = read ?? []
     const tenantSlug = decodeURIComponent(slug)
     if (read && roadmapId !== undefined && list === "roadmaps") {
-      return this.read(route, tenantSlug, () =>
-        this.listItems(decodeURIComponent(roadmapId)),
-      )
+      const id = decodeURIComponent(roadmapId)
+      if (subResource === "scratch") {
+        return this.read(route, tenantSlug, () => this.readScratch(id))
+      }
+      return this.read(route, tenantSlug, () => this.listItems(id))
     }
     if (read && roadmapId === undefined && list === "roadmaps") {
       return this.read(route, tenantSlug, () =>
@@ -766,6 +771,22 @@ export class FakeApi {
       items: roadmapId === NHS_WALES_APP ? NHS_WALES_APP_ITEMS : [],
       revision: roadmap.revision,
     })
+  }
+
+  /**
+   * The caller's private scratch for `roadmapId` (STY-186 S1): read-only roadmaps
+   * (`!canEdit`) must never request `GET …/scratch`, so calling it for one is a
+   * violation.
+   */
+  private readScratch(roadmapId: string): unknown {
+    const roadmap = this.roadmaps.find(({ id }) => id === roadmapId)
+    if (!roadmap) return null
+    if (!roadmap.canEdit) {
+      this.violations.push(
+        `GET …/scratch called for read-only roadmap ${roadmap.slug}`,
+      )
+    }
+    return zGetRoadmapScratchResponse.parse({ scratch: null })
   }
 
   /**

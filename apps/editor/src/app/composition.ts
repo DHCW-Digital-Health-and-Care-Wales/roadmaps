@@ -110,15 +110,25 @@ export function apiTenantRoadmapsFor(http: ApiHttpClient): {
   readonly clearRevisions: () => void
 } {
   const revisionStores: RoadmapItemsRevisionStore[] = []
+  const roadmapRepositories: ApiRoadmapRepository[] = []
   const tenantRoadmaps = perTenant((tenantSlug) => {
     const itemsRevisions = createRoadmapItemsRevisionStore()
     revisionStores.push(itemsRevisions)
+    const roadmap = new ApiRoadmapRepository({
+      http,
+      tenantSlug,
+      itemsRevisions,
+    })
+    roadmapRepositories.push(roadmap)
     return {
-      roadmap: new ApiRoadmapRepository({ http, tenantSlug, itemsRevisions }),
+      roadmap,
       scratch: new ApiRoadmapScratchRepository({
         http,
         tenantSlug,
         itemsRevisions,
+        onRoadmapResponse: (response) => {
+          roadmap.rememberSnapshots(response)
+        },
       }),
     }
   })
@@ -129,6 +139,7 @@ export function apiTenantRoadmapsFor(http: ApiHttpClient): {
       tenantRoadmaps(tenantSlug)?.scratch ?? null,
     clearRevisions: () => {
       for (const revisions of revisionStores) revisions.clear()
+      for (const roadmap of roadmapRepositories) roadmap.clearSnapshots()
     },
   }
 }
@@ -231,7 +242,12 @@ export function composeApp(config: AppConfig = defaultConfig): AppServices {
       ? composeApi(queryClient, heldState)
       : composeSheets(config, queryClient)
   invalidateAuthScopedQueriesOnSessionEnd(authClient, queryClient)
+  const unsubscribeScratchSync = authClient.subscribe(() => {
+    heldState.scratchSync.handleAuthState(authClient.getSnapshot())
+  })
+  heldState.scratchSync.handleAuthState(authClient.getSnapshot())
   import.meta.hot?.dispose(() => {
+    unsubscribeScratchSync()
     authClient.dispose()
   })
 

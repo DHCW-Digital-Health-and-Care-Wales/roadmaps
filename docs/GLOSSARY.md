@@ -154,12 +154,13 @@ _Avoid_: Health board (only some are), customer
 **Pending edit**:
 A change to a roadmap or roadmap item, a new item, a placement's order, or the removal
 of an item, that the Product Lead has made but not yet published or saved; the public
-site does not show it. It is kept in this browser tab, in memory, through an expired
-session, Reconnect and, if the Product Lead chooses, Disconnect. A change is kept with
-the value it was edited from, which a co-lead's change is found by; a removal with the
-item as loaded; a new item has none, so it never conflicts with one. A removed item's
-other changes wait beneath its removal until it is undone (STY-070). It is lost on
-closing the tab, after asking (ADR-012).
+site does not show it. In Sheets mode it is kept in this browser tab, in memory, through
+an expired session, Reconnect and, if the Product Lead chooses, Disconnect, and is lost on
+closing the tab, after asking (ADR-012); in API mode it syncs automatically to the
+person's private **scratch** and is shown in interface copy as **your private edits**. A
+change is kept with the value it was edited from, which a co-lead's change is found by; a
+removal with the item as loaded; a new item has none, so it never conflicts with one. A
+removed item's other changes wait beneath its removal until it is undone (STY-070).
 _Avoid_: Unsaved change, draft (an API-mode term)
 
 **Publish**:
@@ -368,15 +369,17 @@ Separate from the roadmap's free-text "Public product lead" text; Admins edit ev
 roadmap without being one (ADR-019).
 _Avoid_: Owner, maintainer, public product lead
 
-**Scratch** _(API only)_:
-A person's own unsaved edits to one roadmap, kept privately until they save or discard
-them, or until they expire; never public, never history.
+**Scratch**:
+The internal domain and API term for a person's own unsaved edits to one roadmap, kept
+privately on the server until they save or discard them, or until they expire; never
+public, never history. Interface copy says **your private edits**.
 _Avoid_: Pending edit (the browser-held edits of the spreadsheet era), draft
 
-**Your private edits** _(planned)_:
-Your changes not yet shared with colleagues, whether held only in this tab or
-saved privately. **Saved privately** means you can return to them after reloading.
-_Avoid_: Scratch, unpublished draft changes
+**Your private edits**:
+The plain-English interface term for a person's changes not yet shared with colleagues,
+whether held only in this tab or **saved privately** to their server **scratch** so they
+can return to them after reloading or on another device.
+_Avoid_: Scratch (in interface copy), unpublished draft changes
 
 **Draft**:
 A roadmap's saved content, shared with every member of the tenant; each save adds to it,

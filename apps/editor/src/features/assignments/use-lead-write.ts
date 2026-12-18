@@ -14,9 +14,11 @@ import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { useApiAuth } from "@/features/auth/use-api-auth"
 import { useAuth } from "@/features/auth/use-auth"
 import { useTenantPermission } from "@/features/auth/use-tenant-permission"
+import { useHeldState } from "@/features/roadmaps/editing/held-state-context"
 import { countChanges } from "@/features/roadmaps/editing/pending-changes"
 import { usePendingChangesStore } from "@/features/roadmaps/editing/pending-changes-context"
 import type { PendingChangesStore } from "@/features/roadmaps/editing/pending-changes-store"
+import type { ScratchSyncRegistry } from "@/features/roadmaps/editing/scratch-sync-registry"
 import { roadmapKeysFor } from "@/features/roadmaps/hooks/roadmap-queries"
 import {
   useWriteStart,
@@ -59,6 +61,7 @@ interface Bound {
   readonly roadmap: Roadmap
   readonly repository: RoadmapAssignmentsRepository
   readonly store: PendingChangesStore
+  readonly scratchSync: ScratchSyncRegistry
   readonly scope: WriteStart
   /** The change ends the signed-in person's own assignment. */
   readonly self: boolean
@@ -92,6 +95,7 @@ export function useLeadWrite(tenantSlug: string, roadmap: Roadmap) {
   const client = useQueryClient()
   const repository = useAssignmentsRepository(tenantSlug)
   const store = usePendingChangesStore()
+  const { scratchSync } = useHeldState()
   const start = useWriteStart()
   const auth = useApiAuth()
   const personId = heldApiSessionOf(useAuth().state)?.personId
@@ -171,6 +175,9 @@ export function useLeadWrite(tenantSlug: string, roadmap: Roadmap) {
         const { id } = bound.roadmap
         const discarded =
           countChanges(bound.store.getSnapshot().changes.get(id)) > 0
+        // Detach before local discard so zero DELETE .../scratch is sent (the server
+        // already deleted the person's scratch if access ended, STY-186 D15).
+        bound.scratchSync.detachRoadmap(bound.tenantSlug, id)
         bound.store.discard(id)
         bound.store.clearNotice(id)
         if (!bound.editsAny) withdrawEditing(bound)
@@ -287,6 +294,7 @@ export function useLeadWrite(tenantSlug: string, roadmap: Roadmap) {
           roadmap,
           repository,
           store,
+          scratchSync,
           scope: start(),
           self: change.kind === "unassign" && change.lead.personId === personId,
           editsAny,

@@ -50,9 +50,9 @@ test("a Product Lead saves and publishes a roadmap's changes, marked as updated 
         hasText: `Changes saved and ${title} published. The public site shows it after its next update.`,
       }),
   ).toBeVisible()
-  await expect(main(page).getByText(/unpublished change|to save/)).toHaveCount(
-    0,
-  )
+  await expect(
+    main(page).getByText(/unpublished change|to save|private edit/),
+  ).toHaveCount(0)
   await reloadRoadmap(page, title)
   await expect(notPublished(page)).toHaveCount(0)
   const today = await shownToday(page)

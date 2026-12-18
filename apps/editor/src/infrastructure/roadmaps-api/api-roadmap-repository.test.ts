@@ -11,7 +11,6 @@ import type { NewRoadmapInput } from "@/domain/roadmap/new-roadmap"
 import type { Organisation } from "@/domain/roadmap/organisation"
 import type { PublishedStateChange } from "@/domain/roadmap/published-state"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
-import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import type {
   RepositoryReadOptions,
@@ -2027,13 +2026,7 @@ describe("ApiRoadmapRepository.setRoadmapPublished, its state alone (STY-142 S1,
     expect(error).toMatchObject({ kind: "unknown", status: 500 })
   })
 
-  it.each([
-    ...STATE_WRITES.map(([name, change]) => [name, change] as const),
-    [
-      "publishes with pending edits",
-      { published: true, changes: NO_CHANGES },
-    ] as const,
-  ])(
+  it.each(STATE_WRITES)(
     "%s: rejects with the abort reason once cancelled before it is sent, sending nothing",
     async (_name, change) => {
       const sent = answerStateWrite(stateAnswer)

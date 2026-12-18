@@ -143,6 +143,10 @@ function createTestServices({
     },
   })
   invalidateAuthScopedQueriesOnSessionEnd(authClient, queryClient)
+  authClient.subscribe(() => {
+    heldState.scratchSync.handleAuthState(authClient.getSnapshot())
+  })
+  heldState.scratchSync.handleAuthState(authClient.getSnapshot())
   // Keep retry semantics, without waiting for the back-off.
   queryClient.setDefaultOptions({
     queries: { ...queryClient.getDefaultOptions().queries, retryDelay: 0 },

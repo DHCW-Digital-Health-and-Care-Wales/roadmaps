@@ -5,12 +5,22 @@ import { cn } from "@/lib/utils"
 import { PageContainer } from "./page-container"
 import { useMeasuredHeight, usePinnedInset, usePinning } from "./pinning"
 
+export type PinnedFootTone = "info" | "warning" | "destructive"
+
 /** Each slot counts as empty when it renders nothing: an empty wrapper still shows. */
 export interface PinnedFootProps {
   /** Notices, stacked above the bar: past the room they have, they scroll. */
   notices: ReactNode
   /** What stays in view whatever the notices above it. */
   bar: ReactNode
+  /** Top edge accent tone; defaults to `"info"`. */
+  tone?: PinnedFootTone | undefined
+}
+
+const toneBorderClasses: Record<PinnedFootTone, string> = {
+  info: "border-status-info-border",
+  warning: "border-focus",
+  destructive: "border-destructive",
 }
 
 /** In the page's flow, the page's own container frames it already. */
@@ -27,7 +37,7 @@ const inFlowClasses = "max-w-none px-0 md:px-0"
  * adding extra space (DEF-070). Where the viewport is too short (`usePinning`) it stays
  * where it is in the page's flow. With nothing in it, it shows nothing.
  */
-export function PinnedFoot({ notices, bar }: PinnedFootProps) {
+export function PinnedFoot({ notices, bar, tone = "info" }: PinnedFootProps) {
   const pinning = usePinning()
   const footRef = useRef<HTMLDivElement>(null)
   usePinnedInset("bottom", useMeasuredHeight(footRef, pinning), pinning)
@@ -38,7 +48,8 @@ export function PinnedFoot({ notices, bar }: PinnedFootProps) {
       data-slot="pinned-foot"
       data-pinned={pinning || undefined}
       className={cn(
-        "flex flex-col border-t-4 border-status-info-border bg-background pb-3 [&:not(:has([data-slot=page-container]>*))]:hidden",
+        "flex flex-col border-t-4 bg-background pb-3 [&:not(:has([data-slot=page-container]>*))]:hidden",
+        toneBorderClasses[tone],
         pinning &&
           "fixed right-0 bottom-0 left-(--navigation-width) z-40 max-h-1/2",
       )}

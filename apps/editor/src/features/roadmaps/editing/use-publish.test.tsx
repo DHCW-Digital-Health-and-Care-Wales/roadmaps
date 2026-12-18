@@ -28,6 +28,10 @@ import { LET_GO } from "../testing/let-go"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 import { editItem } from "./pending-changes"
 import { usePendingChangesStore } from "./pending-changes-context"
+import {
+  createControlledScratchRepository,
+  written,
+} from "./testing/controlled-scratch-repository"
 import { usePublish } from "./use-publish"
 
 const [dhcw] = createTestApiSession().memberships
@@ -376,5 +380,238 @@ describe("usePublish, bound to the tenant it was made in (STY-149 S3, as STY-142
       unlisted: [{ list: "family", names: [MEDICINES_AND_DIAGNOSTICS.name] }],
     })
     expect(dhcwStore.getSnapshot().changes.get(roadmap.id)).toBe(CHANGES)
+  })
+})
+
+describe("usePublish via ScratchSyncController in API mode (STY-186 D9, D18)", () => {
+  const VERSION_1 = "0190f1c2-0000-7000-8000-0000000000b1"
+  const T1 = Date.parse("2026-12-18T10:00:00.000Z")
+
+  async function renderControllerPublish(published = true) {
+    const scratchDouble = createControlledScratchRepository()
+    const repository = createInMemoryRoadmapRepository([
+      { ...roadmap, published },
+    ])
+    const repoPublishSpy = vi.spyOn(repository, "publishRoadmapChanges")
+    const rendered = renderHookWithProviders(
+      () => ({
+        publish: usePublish({ ...roadmap, published }),
+        store: usePendingChangesStore(),
+      }),
+      {
+        authMode: "api",
+        authState: apiConnected(both),
+        repository,
+        scratchRepositoryFor: (tenant) =>
+          tenant === "dhcw" ? scratchDouble.repository : null,
+        scope: () => "dhcw",
+      },
+    )
+    const controller = rendered.heldState.scratchSync.controllerFor(
+      "dhcw",
+      roadmap.id,
+    )
+    if (!controller) throw new Error("Expected scratch sync controller")
+    const hydrating = controller.hydrate({ ...roadmap, published }, [])
+    scratchDouble.reads[0]?.control.resolve({ status: "absent" })
+    await hydrating
+
+    act(() => {
+      rendered.result.current.store.update(roadmap.id, () => CHANGES)
+    })
+    await waitFor(() => {
+      expect(scratchDouble.writes).toHaveLength(1)
+    })
+    scratchDouble.writes[0]?.control.resolve(written(VERSION_1, T1))
+    await waitFor(() => {
+      expect(controller.getSnapshot().phase).toBe("synced")
+      expect(controller.getSnapshot().version).toBe(VERSION_1)
+    })
+    return {
+      ...rendered,
+      scratchDouble,
+      repository,
+      repoPublishSpy,
+      controller,
+    }
+  }
+
+  it("routes Save through ScratchSyncController.save without calling RoadmapRepository.publishRoadmapChanges", async () => {
+    const { result, scratchDouble, repoPublishSpy, controller } =
+      await renderControllerPublish(true)
+
+    let saving: Promise<void> = Promise.resolve()
+    act(() => {
+      saving = result.current.publish()
+    })
+    await waitFor(() => {
+      expect(scratchDouble.saves).toHaveLength(1)
+    })
+    expect(scratchDouble.saves[0]?.input).toMatchObject({
+      mode: "save",
+      scratchVersion: VERSION_1,
+    })
+
+    await act(async () => {
+      scratchDouble.saves[0]?.control.resolve({ status: "saved", public: true })
+      await saving
+    })
+
+    expect(repoPublishSpy).not.toHaveBeenCalled()
+    expect(result.current.store.getSnapshot().changes.has(roadmap.id)).toBe(
+      false,
+    )
+    expect(result.current.store.getSnapshot().notices.get(roadmap.id)).toEqual({
+      action: "publish",
+      kind: "published",
+    })
+    expect(controller.getSnapshot().version).toBeNull()
+  })
+
+  it("passes today for Mark as updated today, shows co-lead text on refused conflict, and drops missing items", async () => {
+    const booking = createTestRoadmapItem("Online booking", {
+      id: "0190f1c2-0000-7000-8000-0000000000a1",
+    })
+    const { result, scratchDouble, queryClient } =
+      await renderControllerPublish(true)
+    const dhcwList = roadmapKeysFor("dhcw").list()
+    queryClient.setQueryData(dhcwList, [roadmap])
+
+    let saving: Promise<void> = Promise.resolve()
+    act(() => {
+      saving = result.current.publish("2026-12-18")
+    })
+    // Transient lastUpdated triggers a PUT before POST .../save.
+    await waitFor(() => {
+      expect(scratchDouble.writes).toHaveLength(2)
+    })
+    expect(
+      scratchDouble.writes[1]?.input.changes.roadmap.lastUpdated,
+    ).toMatchObject({ value: "2026-12-18", overwrite: true })
+    scratchDouble.writes[1]?.control.resolve(
+      written("0190f1c2-0000-7000-8000-0000000000b2", T1 + 1000),
+    )
+
+    await waitFor(() => {
+      expect(scratchDouble.saves).toHaveLength(1)
+    })
+    await act(async () => {
+      scratchDouble.saves[0]?.control.resolve({
+        status: "refused",
+        conflicts: [
+          {
+            subject: "roadmap",
+            field: "title",
+            base: "Product A roadmap",
+            pending: "Product A",
+            current: "Co-lead title",
+          },
+        ],
+        missingItems: [
+          {
+            item: booking,
+            position: 0,
+            fields: { title: { base: "Online booking", value: "Edited" } },
+          },
+        ],
+      })
+      await saving
+    })
+
+    expect(result.current.store.getSnapshot().notices.get(roadmap.id)).toEqual({
+      action: "publish",
+      kind: "refused",
+      conflicts: [
+        {
+          subject: "roadmap",
+          field: "title",
+          base: "Product A roadmap",
+          pending: "Product A",
+          current: "Co-lead title",
+        },
+      ],
+      removed: [{ item: booking, position: 0 }],
+    })
+  })
+
+  it("defers settlement on WriteHold when read-back fails after Save and settles on hold release", async () => {
+    const { result, scratchDouble, queryClient, heldState } =
+      await renderControllerPublish(true)
+
+    let saving: Promise<void> = Promise.resolve()
+    act(() => {
+      saving = result.current.publish()
+    })
+    await waitFor(() => {
+      expect(scratchDouble.saves).toHaveLength(1)
+    })
+    // Seed a failing list read in the query cache so readBackAfterWrite reports false.
+    await queryClient
+      .query({
+        queryKey: roadmapKeysFor("dhcw").list(),
+        queryFn: () => Promise.reject(new AppError("network")),
+        retry: false,
+      })
+      .catch(() => undefined)
+
+    await act(async () => {
+      scratchDouble.saves[0]?.control.resolve({ status: "saved", public: true })
+      await saving
+    })
+
+    expect(heldState.writeHold.getSnapshot()?.request).toMatchObject({
+      write: "publish",
+      landed: true,
+    })
+    expect(result.current.store.getSnapshot().changes.has(roadmap.id)).toBe(
+      true,
+    )
+    expect(result.current.store.getSnapshot().notices.size).toBe(0)
+
+    await act(async () => {
+      heldState.writeHold.release(
+        heldState.writeHold.getSnapshot()?.writes ?? 0,
+      )
+      await Promise.resolve()
+    })
+
+    expect(result.current.store.getSnapshot().changes.has(roadmap.id)).toBe(
+      false,
+    )
+    expect(result.current.store.getSnapshot().notices.get(roadmap.id)).toEqual({
+      action: "publish",
+      kind: "published",
+    })
+  })
+
+  it("runs STY-181 access recheck on 403 without duplicating a generic failure notice", async () => {
+    const { result, scratchDouble, queryClient, authClient, controller } =
+      await renderControllerPublish(true)
+    const assignmentsKey = assignmentKeysFor("dhcw")
+    queryClient.setQueryData(assignmentsKey, {
+      assignments: [],
+      assignableMembers: [],
+    })
+
+    let saving: Promise<void> = Promise.resolve()
+    act(() => {
+      saving = result.current.publish()
+    })
+    await waitFor(() => {
+      expect(scratchDouble.saves).toHaveLength(1)
+    })
+
+    await act(async () => {
+      scratchDouble.saves[0]?.control.reject(new AppError("forbidden"))
+      await saving
+    })
+
+    expect(controller.getSnapshot().phase).toBe("forbidden")
+    expect(queryClient.getQueryState(assignmentsKey)?.isInvalidated).toBe(true)
+    expect(
+      authClient.mode === "api" && authClient.refreshSession,
+    ).toHaveBeenCalledOnce()
+    // 1A4 controller alert carries the recovery message; no duplicate PublishOutcomeNotice.
+    expect(result.current.store.getSnapshot().notices.size).toBe(0)
   })
 })

@@ -1,3 +1,4 @@
+import { TriangleAlertIcon } from "lucide-react"
 import {
   useEffect,
   useId,
@@ -9,6 +10,7 @@ import {
 } from "react"
 import { useTranslation } from "react-i18next"
 
+import { Alert, AlertContent, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -32,6 +34,7 @@ import { FieldName } from "../components/field-name"
 import { FormField } from "../components/form-field"
 import { ChoiceField, type ChoiceOption } from "./choice-field"
 import { DetailsField } from "./details-field"
+import { editingHoldMessageKey, useEditingHold } from "./editing-hold-context"
 import { FixedField } from "./fixed-field"
 import type { TagInUse } from "./item-tags"
 import { OpeningField } from "./opening-field"
@@ -183,6 +186,7 @@ export function EditForm<F extends string>({
   adds = false,
 }: EditFormProps<F>) {
   const { t } = useTranslation()
+  const { held: editingHeld, reason: holdReason } = useEditingHold()
   const id = useId()
   const [opened] = useState(initial)
   const [values, setValues] = useState(initial)
@@ -237,6 +241,7 @@ export function EditForm<F extends string>({
   }
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (editingHeld) return
     const values = confirmed()
     if (values) onDone(values)
   }
@@ -407,15 +412,30 @@ export function EditForm<F extends string>({
             </FormField>
           )
         })}
+        {editingHeld && holdReason && (
+          <Alert variant="warning">
+            <TriangleAlertIcon aria-hidden="true" />
+            <AlertContent>
+              <AlertDescription>
+                {t(editingHoldMessageKey(holdReason))}
+              </AlertDescription>
+            </AlertContent>
+          </Alert>
+        )}
         {note}
       </DialogBody>
       <DialogFooter>
-        <Button type="submit">{confirmLabel ?? t("roadmaps.edit.done")}</Button>
+        <Button type="submit" disabled={editingHeld} focusableWhenDisabled>
+          {confirmLabel ?? t("roadmaps.edit.done")}
+        </Button>
         {another && (
           <Button
             type="button"
             variant="secondary"
+            disabled={editingHeld}
+            focusableWhenDisabled
             onClick={() => {
+              if (editingHeld) return
               const values = confirmed()
               if (values) another.onDone(values)
             }}

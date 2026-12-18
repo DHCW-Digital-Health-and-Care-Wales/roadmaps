@@ -2406,4 +2406,26 @@ describe("ScratchSyncController — S3: Late answers cannot restart a discarded 
       changes: { ...NO_CHANGES, items: [dormant], removals: [] },
     })
   })
+
+  it("recovers from 1A6 unreadable hold when Refresh finds the server scratch absent and no local edits exist (STY-186 D11)", async () => {
+    const ctx = setup()
+    const hydrating = ctx.controller.hydrate(roadmap, items)
+    ctx.double.reads[0]?.control.resolve({ status: "unreadable" })
+    await hydrating
+    expect(ctx.controller.getSnapshot()).toMatchObject({
+      phase: "unreadable",
+      editingHeld: true,
+    })
+
+    const refreshing = ctx.controller.refresh(roadmap, items)
+    await flushMicrotasks()
+    ctx.double.reads[1]?.control.resolve({ status: "absent" })
+    await refreshing
+
+    expect(ctx.controller.getSnapshot()).toMatchObject({
+      phase: "synced",
+      editingHeld: false,
+      error: null,
+    })
+  })
 })

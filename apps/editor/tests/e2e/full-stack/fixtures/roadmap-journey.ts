@@ -34,9 +34,12 @@ export async function quickAdd(
   placement: string,
   titles: readonly string[],
 ): Promise<void> {
-  await main(page)
-    .getByRole("button", { name: `Add an item to ${placement}`, exact: true })
-    .click()
+  const trigger = main(page).getByRole("button", {
+    name: `Add an item to ${placement}`,
+    exact: true,
+  })
+  await expect(trigger).not.toHaveAttribute("aria-disabled", "true")
+  await trigger.click()
   const quick = main(page).getByRole("textbox", {
     name: `Title of a new item in ${placement}`,
   })
@@ -54,9 +57,12 @@ export async function move(
   title: string,
   choice: string,
 ): Promise<void> {
-  await main(page)
-    .getByRole("button", { name: `Move ${title}`, exact: true })
-    .click()
+  const button = main(page).getByRole("button", {
+    name: `Move ${title}`,
+    exact: true,
+  })
+  await expect(button).not.toHaveAttribute("aria-disabled", "true")
+  await button.click()
   await page.getByRole("menuitem", { name: choice, exact: true }).click()
   await expect(page.getByRole("menu")).toBeHidden()
 }
@@ -81,9 +87,9 @@ export async function sendChanges(
   await expect(
     main(page).getByRole("status").filter({ hasText: notice }),
   ).toBeFocused()
-  await expect(main(page).getByText(/unpublished change|to save/)).toHaveCount(
-    0,
-  )
+  await expect(
+    main(page).getByText(/unpublished change|to save|private edit/),
+  ).toHaveCount(0)
 }
 
 /**

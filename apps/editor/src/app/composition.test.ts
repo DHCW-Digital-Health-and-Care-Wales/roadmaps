@@ -407,4 +407,148 @@ describe("composeApp, API mode (S1, D8, D13)", () => {
     expectLetGo(composed)
     expect(composed.heldState.getSnapshot().notice).toBeNull()
   })
+
+  it("resumes paused scratch PUT on same-person expired -> connected and never sends DELETE on person mismatch (STY-186 D10, D15)", async () => {
+    const roadmapResponse = createTestRoadmapResponse({
+      id: "c0ffee00-0000-4000-8000-000000000041",
+      slug: "producta",
+    })
+    const roadmap = createTestRoadmap("producta", "NHS Wales App", {
+      itemsLocation: roadmapResponse.id,
+      canEdit: true,
+    })
+    const scratchPath = `/api/v1/tenants/dhcw/roadmaps/${roadmapResponse.id}/scratch`
+    let putCalls = 0
+    let deleteCalls = 0
+    server.use(
+      http.get("/api/v1/tenants/dhcw/roadmaps", () =>
+        HttpResponse.json({ roadmaps: [roadmapResponse] }),
+      ),
+      http.get(
+        `/api/v1/tenants/dhcw/roadmaps/${roadmapResponse.id}/items`,
+        () => HttpResponse.json({ items: [], revision: 4 }),
+      ),
+      http.get(scratchPath, () => HttpResponse.json({ scratch: null })),
+      http.put(scratchPath, () => {
+        putCalls += 1
+        if (putCalls === 1) return errorEnvelope(401, "auth.unauthenticated")
+        return HttpResponse.json({
+          version: "0190f1c2-0000-7000-8000-0000000000b1",
+          updatedAt: "2026-12-18T10:00:00Z",
+        })
+      }),
+      http.delete(scratchPath, () => {
+        deleteCalls += 1
+        return HttpResponse.json({ status: "ok" })
+      }),
+    )
+
+    const composed = await composeSignedIn()
+    await composed.roadmapRepositoryFor("dhcw")?.listRoadmapItems("producta")
+    const controller = composed.heldState.scratchSync.controllerFor(
+      "dhcw",
+      "producta",
+    )
+    expect(controller).not.toBeNull()
+    await controller?.hydrate(roadmap, [])
+
+    composed.heldState.pendingChanges
+      .storeFor("dhcw")
+      .update("producta", () =>
+        editRoadmap(NO_CHANGES, roadmap, { title: "Resumed edit" }),
+      )
+
+    await vi.waitFor(() => {
+      expect(putCalls).toBe(1)
+      expect(composed.authClient.getSnapshot().status).toBe("expired")
+      expect(controller?.getSnapshot().phase).toBe("unauthenticated")
+    })
+
+    // Same person reconnects via focus check: paused PUT resumes automatically.
+    vi.useFakeTimers({ now: Date.now() + 60_000, toFake: ["Date"] })
+    window.dispatchEvent(new FocusEvent("focus"))
+
+    await vi.waitFor(() => {
+      expect(composed.authClient.getSnapshot().status).toBe("connected")
+      expect(putCalls).toBe(2)
+      expect(controller?.getSnapshot().phase).toBe("synced")
+    })
+    vi.useRealTimers()
+    expect(deleteCalls).toBe(0)
+  })
+
+  it("updates ApiRoadmapRepository snapshot cache from saveScratch and clears it on sign-out (STY-185 D9, STY-186 D18)", async () => {
+    const roadmapResponse = createTestRoadmapResponse({
+      id: "c0ffee00-0000-4000-8000-000000000042",
+      slug: "snapshot-sync",
+      publication: null,
+    })
+    const savedSnapshotId = "0190f1c2-0000-7000-8000-0000000000dd"
+    const publishedBodies: unknown[] = []
+    server.use(
+      http.post(
+        `/api/v1/tenants/dhcw/roadmaps/${roadmapResponse.id}/save`,
+        () =>
+          HttpResponse.json(
+            createTestRoadmapResponse({
+              id: roadmapResponse.id,
+              slug: roadmapResponse.slug,
+              latestSnapshot: { id: savedSnapshotId, revision: 9 },
+              publication: null,
+              hasUnpublishedChanges: true,
+            }),
+          ),
+      ),
+      http.post(
+        `/api/v1/tenants/dhcw/roadmaps/${roadmapResponse.id}/publish`,
+        async ({ request }) => {
+          publishedBodies.push(await request.json())
+          return HttpResponse.json(
+            createTestRoadmapResponse({
+              id: roadmapResponse.id,
+              slug: roadmapResponse.slug,
+              latestSnapshot: { id: savedSnapshotId, revision: 9 },
+              publication: {
+                snapshotId: savedSnapshotId,
+                revision: 9,
+                publishedAt: "2026-12-18T10:05:00Z",
+              },
+            }),
+          )
+        },
+      ),
+      http.post("/api/v1/auth/sign-out", () =>
+        HttpResponse.json({ status: "ok" }),
+      ),
+    )
+
+    const composed = await composeSignedIn()
+    const roadmaps = composed.roadmapRepositoryFor("dhcw")
+    const scratch = composed.scratchRepositoryFor("dhcw")
+    const loaded = createTestRoadmap("snapshot-sync", "NHS Wales App", {
+      itemsLocation: roadmapResponse.id,
+      published: false,
+    })
+
+    await scratch?.saveScratch(loaded, {
+      mode: "save",
+      scratchVersion: "0190f1c2-0000-7000-8000-0000000000b1",
+      changes: NO_CHANGES,
+    })
+    await expect(
+      roadmaps?.setRoadmapPublished(loaded, { published: true }),
+    ).resolves.toEqual({ status: "set" })
+    expect(publishedBodies).toEqual([
+      { snapshotId: savedSnapshotId, expectedPublishedSnapshotId: null },
+    ])
+
+    // Sign-out clears cached snapshots too so standalone publish fails closed without a fresh list read.
+    composed.authClient.disconnect()
+    await vi.waitFor(() => {
+      expect(composed.authClient.getSnapshot()).toEqual({ status: "ready" })
+    })
+    await expect(
+      roadmaps?.setRoadmapPublished(loaded, { published: true }),
+    ).rejects.toMatchObject({ kind: "unknown" })
+  })
 })

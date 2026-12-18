@@ -11,6 +11,10 @@ import {
 import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { editRoadmap } from "@/features/roadmaps/editing/pending-changes"
+import {
+  createControlledScratchRepository,
+  written,
+} from "@/features/roadmaps/editing/testing/controlled-scratch-repository"
 import { roadmapKeysFor } from "@/features/roadmaps/hooks/roadmap-queries"
 import { holdCall } from "@/features/roadmaps/testing/held-call"
 import { AppError } from "@/lib/errors"
@@ -425,4 +429,63 @@ it("settles in the tenant it started in, after the tab moves to another (D7)", a
   expect(
     heldState.pendingChanges.storeFor("dhcw").getSnapshot().changes.size,
   ).toBe(0)
+})
+
+it("detaches the roadmap's scratch controller before local discard on self-unassignment, sending zero DELETE and ignoring late PUT answers (STY-186 D15)", async () => {
+  const scratchDouble = createControlledScratchRepository()
+  const { repository } = createTestAssignmentsRepository([
+    assignmentsOf(roadmap, [ME, RHYS]),
+  ])
+  const rendered = renderHookWithProviders(
+    () => useLeadWrite("dhcw", roadmap),
+    {
+      scope: () => "dhcw",
+      authMode: "api",
+      authState: apiConnected(SESSION),
+      assignmentsRepositoryFor: () => repository,
+      scratchRepositoryFor: (tenant) =>
+        tenant === "dhcw" ? scratchDouble.repository : null,
+    },
+  )
+  const { queryClient, heldState } = rendered
+  queryClient.setQueryData(roadmaps.list(), [roadmap])
+  queryClient.setQueryData(roadmaps.items("producta"), [])
+  queryClient.setQueryData(assignments, assignmentsOf(roadmap, [ME, RHYS]))
+
+  const controller = heldState.scratchSync.controllerFor("dhcw", "producta")
+  const hydrating = controller?.hydrate(roadmap, [])
+  scratchDouble.reads[0]?.control.resolve({ status: "absent" })
+  await hydrating
+
+  const detachSpy = vi.spyOn(heldState.scratchSync, "detachRoadmap")
+  const store = heldState.pendingChanges.storeFor("dhcw")
+  act(() => {
+    store.update("producta", () =>
+      editRoadmap(NO_CHANGES, roadmap, { title: "In-flight private edit" }),
+    )
+  })
+  await waitFor(() => {
+    expect(scratchDouble.writes).toHaveLength(1)
+  })
+
+  const results: LeadResult[] = []
+  act(() => {
+    rendered.result.current.submit({ kind: "unassign", lead: ME }, (result) => {
+      results.push(result)
+    })
+  })
+  await waitFor(() => {
+    expect(results).toEqual([{ kind: "left", discarded: true }])
+  })
+
+  expect(detachSpy).toHaveBeenCalledWith("dhcw", "producta")
+  expect(scratchDouble.discards).toHaveLength(0)
+
+  // A late PUT answer from before unassignment must be ignored after detach.
+  scratchDouble.writes[0]?.control.resolve(
+    written("0190f1c2-0000-7000-8000-0000000000b1", Date.now()),
+  )
+  await Promise.resolve()
+  expect(controller?.getSnapshot().version).toBeNull()
+  expect(scratchDouble.discards).toHaveLength(0)
 })

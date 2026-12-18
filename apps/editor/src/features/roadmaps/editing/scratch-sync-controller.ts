@@ -65,7 +65,7 @@ import {
   settleAction,
 } from "./scratch-sync-policy"
 
-interface ScratchSyncSnapshot {
+export interface ScratchSyncSnapshot {
   readonly phase: ScratchSyncPhase
   /** Server scratch version currently tracked by this controller, or `null`. */
   readonly version: string | null
@@ -980,7 +980,10 @@ export function createScratchSyncController({
             settleQueuedWritesAsVersionConflict()
             return
           }
-          if (phase === "stale-conflict" || phase === "unreadable") {
+          if (
+            phase === "stale-conflict" ||
+            (phase === "unreadable" && countChanges(current) > 0)
+          ) {
             publish()
             return
           }

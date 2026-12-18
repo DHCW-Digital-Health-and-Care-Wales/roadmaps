@@ -899,4 +899,104 @@ describe("ApiRoadmapScratchRepository.saveScratch (STY-226 S1–S2, STY-186 D9, 
       },
     })
   })
+
+  it.each([
+    ["save", null],
+    ["save-and-publish", scratchTestId("cc")],
+  ] as const)(
+    "reports answered RoadmapResponse from %s via onRoadmapResponse so standalone publish pins the saved snapshot (STY-185 D9)",
+    async (mode, publishedSnapshotId) => {
+      const savedSnapshotId = scratchTestId("cc")
+      const savedResponse = createTestRoadmapResponse({
+        latestSnapshot: { id: savedSnapshotId, revision: 8 },
+        publication:
+          publishedSnapshotId === null
+            ? null
+            : {
+                snapshotId: publishedSnapshotId,
+                revision: 8,
+                publishedAt: "2026-12-18T10:00:00Z",
+              },
+        hasUnpublishedChanges: publishedSnapshotId === null,
+      })
+      const publishedBodies: unknown[] = []
+      server.use(
+        http.post(`${ROADMAP_PATH}/${mode}`, () =>
+          HttpResponse.json(savedResponse),
+        ),
+        http.post(`${ROADMAP_PATH}/publish`, async ({ request }) => {
+          publishedBodies.push(await request.json())
+          return HttpResponse.json(
+            createTestRoadmapResponse({
+              latestSnapshot: { id: savedSnapshotId, revision: 8 },
+              publication: {
+                snapshotId: savedSnapshotId,
+                revision: 8,
+                publishedAt: "2026-12-18T10:01:00Z",
+              },
+            }),
+          )
+        }),
+      )
+      const httpClient = createApiHttpClient({
+        personId: () => PERSON_ID,
+        onPersonMismatch: vi.fn(),
+        onActivity: vi.fn(),
+      })
+      const itemsRevisions = createRoadmapItemsRevisionStore()
+      const roadmaps = new ApiRoadmapRepository({
+        http: httpClient,
+        tenantSlug: "dhcw",
+        itemsRevisions,
+      })
+      const scratch = new ApiRoadmapScratchRepository({
+        http: httpClient,
+        tenantSlug: "dhcw",
+        itemsRevisions,
+        onRoadmapResponse: (answered) => {
+          roadmaps.rememberSnapshots(answered)
+        },
+      })
+
+      await scratch.saveScratch(ROADMAP, {
+        mode,
+        scratchVersion: VERSION_1,
+        changes: SAMPLE_CHANGES,
+      })
+      await expect(
+        roadmaps.setRoadmapPublished(
+          {
+            id: "nhs-wales-app",
+            itemsLocation: ROADMAP_UUID,
+            title: { en: "NHS Wales App", cy: "" },
+            published: false,
+            familyId: null,
+            family: null,
+            colour: null,
+            categoryId: null,
+            category: null,
+            copied: { family: null, colour: null, category: "" },
+            outOfStep: false,
+            familyNotListed: false,
+            statusLabel: null,
+            productLead: null,
+            lastUpdated: null,
+            vision: null,
+            serviceDescription: null,
+            canEdit: true,
+            canPublish: true,
+            hasScratch: false,
+          },
+          { published: true },
+        ),
+      ).resolves.toEqual({ status: "set" })
+
+      expect(publishedBodies).toEqual([
+        {
+          snapshotId: savedSnapshotId,
+          expectedPublishedSnapshotId: publishedSnapshotId,
+        },
+      ])
+    },
+  )
 })

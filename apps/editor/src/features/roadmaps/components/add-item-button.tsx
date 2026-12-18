@@ -5,6 +5,8 @@ import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
+import { useEditingHold } from "../editing/editing-hold-context"
+
 export interface AddItemButtonProps {
   ref: RefObject<HTMLButtonElement | null>
   /** The roadmap's items are not read, so none can be added to them yet. */
@@ -32,14 +34,18 @@ export function AddItemButton({
   onAdd,
 }: AddItemButtonProps) {
   const { t } = useTranslation()
+  const { held } = useEditingHold()
+  const isDisabled = disabled || held
   return (
     <Button
       ref={ref}
-      disabled={disabled}
+      disabled={isDisabled}
       focusableWhenDisabled
       size={compact ? "icon" : "default"}
       className={className}
-      onClick={onAdd}
+      onClick={() => {
+        if (!isDisabled) onAdd()
+      }}
     >
       <PlusIcon data-icon="inline-start" aria-hidden="true" />
       <span className={cn(compact && "sr-only")}>

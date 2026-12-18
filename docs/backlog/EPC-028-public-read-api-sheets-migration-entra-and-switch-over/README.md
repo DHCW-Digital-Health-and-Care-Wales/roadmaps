@@ -33,8 +33,9 @@ with ADR-020 document headers moved to [EPC-023](../EPC-023-hosting-and-infrastr
 - Data protection assessment sign-off confirming retention periods (ADR-018 Option 17)
 - Welsh organisation short names on the API-built public site: the public read API carries a
   Welsh short name, or Welsh pages show the English one, marked (`STY-158` D5)
-- Before cut-over: ship `content:redact` (`EPC-026`), or accept the manual `'migration'`
-  data fix for redacting earlier saved snapshot content (`ADR-015` _STY-184 amendments_)
+- Before cut-over: ship `content:redact` (`EPC-026`), or accept the manual procedure — a
+  `'migration'` data fix for earlier saved snapshot content and an owner-level database fix
+  for `change_sets.note` (`ADR-015` _STY-184_ and _STY-224 amendments_)
 
 ## Findings
 

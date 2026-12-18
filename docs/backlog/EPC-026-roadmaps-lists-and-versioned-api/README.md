@@ -150,8 +150,9 @@ _Reserved for later `EPC-026` stories:_
 - Audited `content:redact` procedure (`roadmaps_redaction_definer`; covering
   `change_sets.note` across every change-set kind alongside snapshots, summaries, draft,
   scratch and publication per `STY-185` D7); must land before `EPC-028` production
-  cut-over unless the owner accepts the manual `'migration'` data fix (`ADR-015`
-  _STY-184 amendments_).
+  cut-over unless the owner accepts the manual procedure — a `'migration'` change set for
+  snapshots and an owner-level database fix for `change_sets.note` (`ADR-015` _STY-184_
+  and _STY-224 amendments_).
 
 ## Shared assumptions and contracts
 

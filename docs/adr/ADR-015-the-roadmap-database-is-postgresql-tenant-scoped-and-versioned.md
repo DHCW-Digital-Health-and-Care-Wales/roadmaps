@@ -1003,8 +1003,8 @@ _STY-130 and STY-132 amendments_ above, they hold; the rest stands.
   `GET …/snapshots`; notes on snapshot-less change sets (including publish-only convergence
   `'publish'` change sets and future standalone `'publish'`/`'unpublish'` notes in
   `STY-185`) are stored and unread by any HTTP route until `STY-192` ships history reads.
-  Every change-set kind's `note` (enforced by `ChangeSet`'s `kind` check in `models.py`)
-  sits explicitly within `content:redact` (`roadmaps_redaction_definer`) scope alongside
+  Every change-set kind's `note` (every kind `ChangeSet`'s `kind` check in `models.py`
+  admits) sits explicitly within `content:redact` (`roadmaps_redaction_definer`) scope alongside
   snapshots, summaries, the shared draft, scratches and publications. Because append-only
   `change_sets.request_hash` hashes user-typed inputs (including `note`), redaction design
   handles `request_hash` alongside other hashed user-typed inputs (such as titles and names)

@@ -148,13 +148,13 @@ latestSnapshotId, publishedSnapshotId }`) populated from every `RoadmapResponse`
 
 ## Starting point
 
-- Audited at `edd15b8a` (2026-12-13); save-side notes, `wire.ChangeSetNote`,
-  `open_editable_change(..., note=...)`, save `request_hash` note hashing across all
-  three `PublishMode`s, and the `ADR-015` / threat-model redaction amendments were
-  delivered by
+- Audited at `edd15b8a` (2026-12-13);
   [STY-224](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-224-accept-notes-on-roadmap-saves.md)
-  (and shared v2 snapshot validation by
-  [STY-184](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md)):
+  and
+  [STY-184](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md)
+  have since delivered the save-side note pieces (`wire.ChangeSetNote`,
+  `open_editable_change(..., note=...)`, save `request_hash` note hashing) and shared v2
+  snapshot validation:
   - `apps/api/src/roadmaps_api/repositories/publications.py` already separates
     `latest_snapshot_id()` from `publish(snapshot_id, change_set_id=...)`; `publications`
     enforces `fk_publications_tenant_id_snapshot_id_snapshots` on `(tenant_id, roadmap_id,
@@ -169,9 +169,8 @@ snapshot_id)` and `uq_publications_tenant_id_roadmap_id_active` on `ended_at IS 
     `CALL_SPECS` in `test_authorisation.py` to `SAME_ORIGIN_JSON_HEADERS`).
   - `apps/api/src/roadmaps_api/services/roadmaps.py:423` currently hashes
     `{"op": "roadmap.publish", "roadmapId": str(roadmap_id)}`; include `snapshotId`,
-    `expectedPublishedSnapshotId` and `note` (and `note` in `roadmap.unpublish` and all
-    three `PublishMode`s of `services/roadmap_save.py:392`). `open_editable_change`
-    (`services/edit_rights.py:149`) needs an optional `note: str | None = None` pass-through.
+    `expectedPublishedSnapshotId` and `note` (and `note` in `roadmap.unpublish`). Reuse
+    `wire.ChangeSetNote` and `open_editable_change(..., note=...)` from `STY-224`.
   - `apps/api/src/roadmaps_api/logs.py:37-64` already allow-lists `snapshot_id` and
     `reason`, and `STY-184` (hard dependency, or `STY-183` ahead of it) adds `roadmap_id`.
   - `0011_publications.sql:299-307` forbids `'publish'` change sets from modifying

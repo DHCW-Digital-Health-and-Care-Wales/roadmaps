@@ -75,8 +75,8 @@ receive `401`, and `packages/api-types` plus `ApiRoadmapRepository` stay aligned
 - **D4** (owner, 2026-12-13, grilling R1 #3a, after consulting Opus): settles Q1 →
   `GET …/roadmaps/{roadmapId}/snapshots` uses keyset pagination by
   `change_sets.revision DESC` via strict `ApiRequestModel` `Query()` (`limit` default 50,
-  `1..100`; `beforeRevision` optional `1..2**53 - 1`, matching
-  `scratch_payload._MAX_REVISION`; unknown and snake_case parameters `422 extra_forbidden`),
+  `1..100`; `beforeRevision` optional `1..2**53 - 1`, matching `wire.MAX_REVISION`;
+  unknown and snake_case parameters `422 extra_forbidden`),
   fetching `limit + 1` rows walking `uq_change_sets_roadmap_revision`
   (`ChangeSet.scope == 'roadmap'`) in one `begin_one_snapshot`
   (`REPEATABLE READ READ ONLY`) transaction alongside active publication and the roadmap's

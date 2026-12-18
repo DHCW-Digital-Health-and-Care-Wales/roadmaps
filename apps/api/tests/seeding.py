@@ -58,6 +58,7 @@ from tools.seed.factories import (
     OrganisationInput,
     PersonInput,
     PublicationInput,
+    RoadmapActorKind,
     RoadmapAssignmentInput,
     RoadmapInput,
     RoadmapItemInput,
@@ -82,6 +83,7 @@ from tools.seed.factories import (
     create_tag,
     create_tenant,
     end_publication,
+    internal_roadmap_change_set,
     latest_roadmap_snapshot_id,
     system_access_change_set,
     system_lists_change_set,
@@ -507,6 +509,21 @@ def snapshot_at(session: Session, roadmap_id: UUID, revision: int) -> UUID:
     ).one()
 
 
+def latest_roadmap_revision(session: Session, roadmap_id: UUID) -> int:
+    """The latest change-set revision recorded for `roadmap_id`."""
+    return session.scalars(
+        select(ChangeSet.revision)
+        .where(ChangeSet.scope == "roadmap", ChangeSet.scope_id == roadmap_id)
+        .order_by(ChangeSet.revision.desc())
+        .limit(1)
+    ).one()
+
+
+def snapshot_created_at(session: Session, snapshot_id: UUID) -> datetime:
+    """The `snapshots.created_at` timestamp stored for `snapshot_id`."""
+    return session.scalars(select(Snapshot.created_at).where(Snapshot.id == snapshot_id)).one()
+
+
 def publish_snapshot(  # noqa: PLR0913 - one parameter per publication input
     session: Session,
     tenant_id: UUID,
@@ -592,6 +609,38 @@ def save(session: Session, tenant_id: UUID, roadmap_id: UUID, key: str) -> None:
     with roadmap_change_set(session, tenant_id, roadmap_id, key, kind="save"):
         session.get_one(Roadmap, roadmap_id).title_en = f"Saved {key}"
         session.flush()
+
+
+def save_as(  # noqa: PLR0913 - one keyword per change-set actor attribute
+    session: Session,
+    tenant_id: UUID,
+    roadmap_id: UUID,
+    key: str,
+    *,
+    actor_kind: RoadmapActorKind,
+    actor_person_id: UUID | None = None,
+    actor_ref: str | None = None,
+    note: str | None = None,
+) -> tuple[UUID, int]:
+    """Saves a new snapshot with explicit actor attributes, returning `(snapshot_id, revision)`."""
+    with internal_roadmap_change_set(
+        session,
+        tenant_id,
+        roadmap_id,
+        ChangeSetRequest.seeded(TEST_SEED, key, note=note),
+        kind="save",
+        actor_kind=actor_kind,
+        actor_person_id=actor_person_id,
+        actor_ref=actor_ref,
+    ) as change_set_id:
+        session.get_one(Roadmap, roadmap_id).title_en = f"Saved {key}"
+        session.flush()
+    snapshot_id, revision = session.execute(
+        select(Snapshot.id, ChangeSet.revision)
+        .join(ChangeSet, ChangeSet.id == Snapshot.change_set_id)
+        .where(Snapshot.change_set_id == change_set_id)
+    ).one()
+    return snapshot_id, int(revision)
 
 
 def retire(session: Session, tenant_id: UUID, roadmap_id: UUID, key: str) -> None:

@@ -14,7 +14,7 @@ from datetime import datetime
 from typing import Final, Literal, cast, get_args
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Row, Select, select
+from sqlalchemy import ColumnElement, Row, Select, Subquery, label, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session, aliased
 from sqlalchemy.sql.elements import SQLCoreOperations
@@ -42,7 +42,7 @@ SNAPSHOT_AUTHOR_KINDS: Final[frozenset[str]] = frozenset(get_args(SnapshotAuthor
 
 _PUBLISH_CHANGE_SET: Final = aliased(ChangeSet, name="publish_change_set")
 
-type _SnapshotRow = Row[
+type _SnapshotColumns = tuple[
     UUID,
     int,
     str,
@@ -53,6 +53,8 @@ type _SnapshotRow = Row[
     datetime | None,
     int,
 ]
+type _SnapshotRow = Row[*_SnapshotColumns]
+type _SnapshotSelect = Select[*_SnapshotColumns]
 
 
 @dataclass(frozen=True)
@@ -126,6 +128,7 @@ def latest_publications_select(
             Publication.published_at.label("last_published_at"),
             _PUBLISH_CHANGE_SET.revision.label("last_publish_revision"),
         )
+        # SQLAlchemy 2.1 deprecated Select.distinct(expr) (fatal under filterwarnings=["error"]).
         .ext(distinct_on(Publication.snapshot_id))
         .select_from(Publication)
         .join(
@@ -143,37 +146,35 @@ def latest_publications_select(
     )
 
 
+def _snapshot_select(
+    latest_pubs: Subquery,
+    cursor_revision: SQLCoreOperations[int],
+) -> _SnapshotSelect:
+    """Shared nine-column snapshot metadata projection for both keyset list orders."""
+    return select(
+        Snapshot.id.label("id"),
+        ChangeSet.revision.label("revision"),
+        ChangeSet.kind.label("kind"),
+        Snapshot.created_at.label("created_at"),
+        ChangeSet.actor_kind.label("actor_kind"),
+        _outer(Person.display_name).label("author_display_name"),
+        ChangeSet.note.label("note"),
+        _outer(latest_pubs.c.last_published_at).label("last_published_at"),
+        label("cursor_revision", cursor_revision),
+    )
+
+
 def _list_all_select(
     tenant_id: UUID,
     roadmap_id: UUID,
     *,
     limit: int,
     before_revision: int | None,
-) -> Select[
-    UUID,
-    int,
-    str,
-    datetime,
-    str,
-    str | None,
-    str | None,
-    datetime | None,
-    int,
-]:
+) -> _SnapshotSelect:
     """All saved snapshots of one roadmap, newest `change_sets.revision` first, `limit + 1`."""
     latest_pubs = latest_publications_select(tenant_id, roadmap_id).subquery("latest_publications")
     statement = (
-        select(
-            Snapshot.id.label("id"),
-            ChangeSet.revision.label("revision"),
-            ChangeSet.kind.label("kind"),
-            Snapshot.created_at.label("created_at"),
-            ChangeSet.actor_kind.label("actor_kind"),
-            _outer(Person.display_name).label("author_display_name"),
-            ChangeSet.note.label("note"),
-            _outer(latest_pubs.c.last_published_at).label("last_published_at"),
-            ChangeSet.revision.label("cursor_revision"),
-        )
+        _snapshot_select(latest_pubs, ChangeSet.revision)
         .select_from(ChangeSet)
         .join(
             Snapshot,
@@ -207,31 +208,11 @@ def _list_published_select(
     *,
     limit: int,
     before_revision: int | None,
-) -> Select[
-    UUID,
-    int,
-    str,
-    datetime,
-    str,
-    str | None,
-    str | None,
-    datetime | None,
-    int,
-]:
+) -> _SnapshotSelect:
     """Distinct published snapshots of one roadmap, latest publish revision first, `limit + 1`."""
     latest_pubs = latest_publications_select(tenant_id, roadmap_id).subquery("latest_publications")
     statement = (
-        select(
-            Snapshot.id.label("id"),
-            ChangeSet.revision.label("revision"),
-            ChangeSet.kind.label("kind"),
-            Snapshot.created_at.label("created_at"),
-            ChangeSet.actor_kind.label("actor_kind"),
-            _outer(Person.display_name).label("author_display_name"),
-            ChangeSet.note.label("note"),
-            _outer(latest_pubs.c.last_published_at).label("last_published_at"),
-            latest_pubs.c.last_publish_revision.label("cursor_revision"),
-        )
+        _snapshot_select(latest_pubs, latest_pubs.c.last_publish_revision)
         .select_from(latest_pubs)
         .join(
             Snapshot,

@@ -20,27 +20,14 @@ from roadmaps_api.repositories.roadmap_snapshots import (
     ReadSnapshot,
     RoadmapSnapshotsRepository,
     SnapshotAuthor,
-    SnapshotAuthorKind,
     SnapshotKind,
 )
 from roadmaps_api.services.edit_rights import readable_roadmap
 
-__all__ = [
-    "RoadmapSnapshotMetadata",
-    "RoadmapSnapshotsPage",
-    "RoadmapSnapshotsService",
-    "RoadmapSnapshotsSvc",
-    "SnapshotAuthor",
-    "SnapshotAuthorKind",
-    "SnapshotKind",
-    "get_roadmap_snapshots_service",
-    "snapshot_metadata",
-]
-
 
 @dataclass(frozen=True)
 class RoadmapSnapshotMetadata:
-    """Shared snapshot metadata returned by list and single-snapshot reads (`STY-184` D8-D9)."""
+    """Metadata for one stored roadmap snapshot with its roadmap-level markers (`STY-184` D8-D9)."""
 
     id: UUID
     revision: int
@@ -61,7 +48,7 @@ class RoadmapSnapshotsPage:
     next_before_revision: int | None
 
 
-def snapshot_metadata(
+def _snapshot_metadata(
     snapshot: ReadSnapshot,
     *,
     latest_snapshot_id: UUID,
@@ -111,7 +98,7 @@ class RoadmapSnapshotsService:
             published_id = None if roadmap.publication is None else roadmap.publication.snapshot_id
             return RoadmapSnapshotsPage(
                 snapshots=tuple(
-                    snapshot_metadata(
+                    _snapshot_metadata(
                         snapshot,
                         latest_snapshot_id=latest_id,
                         published_snapshot_id=published_id,

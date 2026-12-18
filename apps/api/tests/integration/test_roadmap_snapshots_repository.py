@@ -10,7 +10,6 @@ unpublishing, attributing authors via `LEFT OUTER JOIN people` without ever touc
 forced RLS fail-closed reads.
 """
 
-import hashlib
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -22,7 +21,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from roadmaps_api.authz import ShippedRoleKey
 from roadmaps_api.database import session_info
-from roadmaps_api.models import ChangeSet, Roadmap, Snapshot
+from roadmaps_api.models import ChangeSet, Roadmap
 from roadmaps_api.repositories.roadmap_snapshots import (
     ReadSnapshot,
     RoadmapSnapshotsRepository,
@@ -37,56 +36,6 @@ from tools.seed.factories import (
     create_roadmap,
     person_roadmap_change_set,
 )
-
-OPEN_INTERNAL = text(
-    "SELECT change_set_id, revision FROM public.open_roadmap_change_set_internal("
-    " :tenant_id, :roadmap_id, :kind, :actor_kind, :actor_person_id, :actor_ref,"
-    " :idempotency_key, :request_hash, :note, NULL)"
-)
-SIGN_OFF_INTERNAL = text(
-    "SELECT public.sign_off_roadmap_change_set_internal(:tenant_id, :change_set_id)"
-)
-
-
-def _internal_save(  # noqa: PLR0913 - test helper covering every change-set actor variant
-    session: Session,
-    tenant_id: uuid.UUID,
-    roadmap_id: uuid.UUID,
-    key: str,
-    *,
-    actor_kind: str,
-    actor_person_id: uuid.UUID | None = None,
-    actor_ref: str | None = None,
-    note: str | None = None,
-) -> tuple[uuid.UUID, int]:
-    """Opens and signs off an internal `'save'` change set with arbitrary actor attributes."""
-    opened = session.execute(
-        OPEN_INTERNAL,
-        {
-            "tenant_id": tenant_id,
-            "roadmap_id": roadmap_id,
-            "kind": "save",
-            "actor_kind": actor_kind,
-            "actor_person_id": actor_person_id,
-            "actor_ref": actor_ref,
-            "idempotency_key": key,
-            "request_hash": hashlib.sha256(key.encode()).digest(),
-            "note": note,
-        },
-    ).one()
-    session.get_one(Roadmap, roadmap_id).title_en = f"Title {key}"
-    session.flush()
-    session.execute(
-        SIGN_OFF_INTERNAL, {"tenant_id": tenant_id, "change_set_id": opened.change_set_id}
-    )
-    snapshot_id = session.scalars(
-        select(Snapshot.id).where(Snapshot.change_set_id == opened.change_set_id)
-    ).one()
-    return snapshot_id, int(opened.revision)
-
-
-def _snapshot_created_at(session: Session, snapshot_id: uuid.UUID) -> datetime:
-    return session.scalars(select(Snapshot.created_at).where(Snapshot.id == snapshot_id)).one()
 
 
 @dataclass(frozen=True)
@@ -165,7 +114,7 @@ def _seed_authors_and_history(worker_database: str) -> HistoryFixture:
         s2 = seeding.snapshot_at(session, roadmap_a, 3)
 
         # Rev 4: save by a person with NO membership in tenant_a — unseen under `people` RLS.
-        s3, rev3 = _internal_save(
+        s3, rev3 = seeding.save_as(
             session,
             tenant_a,
             roadmap_a,
@@ -177,7 +126,7 @@ def _seed_authors_and_history(worker_database: str) -> HistoryFixture:
         assert rev3 == 4
 
         # Rev 5: save by a `platform_job` actor with non-blank `actor_ref`.
-        s4, rev4 = _internal_save(
+        s4, rev4 = seeding.save_as(
             session,
             tenant_a,
             roadmap_a,
@@ -213,7 +162,7 @@ def _seed_authors_and_history(worker_database: str) -> HistoryFixture:
                 id=s5,
                 revision=7,
                 kind="save",
-                created_at=_snapshot_created_at(session, s5),
+                created_at=seeding.snapshot_created_at(session, s5),
                 author=SnapshotAuthor(kind="system", display_name=None),
                 note="System save",
                 last_published_at=None,
@@ -222,7 +171,7 @@ def _seed_authors_and_history(worker_database: str) -> HistoryFixture:
                 id=s4,
                 revision=5,
                 kind="save",
-                created_at=_snapshot_created_at(session, s4),
+                created_at=seeding.snapshot_created_at(session, s4),
                 author=SnapshotAuthor(kind="platform_job", display_name=None),
                 note="Backfill note",
                 last_published_at=pub2_at,
@@ -231,7 +180,7 @@ def _seed_authors_and_history(worker_database: str) -> HistoryFixture:
                 id=s3,
                 revision=4,
                 kind="save",
-                created_at=_snapshot_created_at(session, s3),
+                created_at=seeding.snapshot_created_at(session, s3),
                 author=SnapshotAuthor(kind="person", display_name=None),
                 note=None,
                 last_published_at=None,
@@ -240,7 +189,7 @@ def _seed_authors_and_history(worker_database: str) -> HistoryFixture:
                 id=s2,
                 revision=3,
                 kind="save",
-                created_at=_snapshot_created_at(session, s2),
+                created_at=seeding.snapshot_created_at(session, s2),
                 author=SnapshotAuthor(kind="person", display_name="Former Lead"),
                 note="Former member edit",
                 last_published_at=None,
@@ -249,7 +198,7 @@ def _seed_authors_and_history(worker_database: str) -> HistoryFixture:
                 id=s1,
                 revision=1,
                 kind="create",
-                created_at=_snapshot_created_at(session, s1),
+                created_at=seeding.snapshot_created_at(session, s1),
                 author=SnapshotAuthor(kind="person", display_name="Caller Lead"),
                 note="Initial creation",
                 last_published_at=pub3_at,
@@ -351,15 +300,6 @@ class PublishedOrderSeed:
     never_published_snapshots: frozenset[uuid.UUID]
 
 
-def _latest_revision(session: Session, roadmap_id: uuid.UUID) -> int:
-    return session.scalars(
-        select(ChangeSet.revision)
-        .where(ChangeSet.scope == "roadmap", ChangeSet.scope_id == roadmap_id)
-        .order_by(ChangeSet.revision.desc())
-        .limit(1)
-    ).one()
-
-
 def _seed_published_history(worker_database: str) -> PublishedOrderSeed:
     """Seeds 12 published versions + interim saves, republishing November (S1) after S12."""
     with harness.admin_session(worker_database) as session:
@@ -382,10 +322,12 @@ def _seed_published_history(worker_database: str) -> PublishedOrderSeed:
             if idx % 2 == 0:
                 seeding.save(session, tenant, roadmap_id, f"interim-{idx}")
                 never_published_snapshots.add(
-                    seeding.snapshot_at(session, roadmap_id, _latest_revision(session, roadmap_id))
+                    seeding.snapshot_at(
+                        session, roadmap_id, seeding.latest_roadmap_revision(session, roadmap_id)
+                    )
                 )
             seeding.save(session, tenant, roadmap_id, f"pub-snap-{idx}")
-            snap_rev = _latest_revision(session, roadmap_id)
+            snap_rev = seeding.latest_roadmap_revision(session, roadmap_id)
             snap_id = seeding.snapshot_at(session, roadmap_id, snap_rev)
             at = SEED_TIME + timedelta(days=idx)
             pub = seeding.publish_snapshot(

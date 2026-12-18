@@ -17,7 +17,9 @@ change committed first is refused and one made after waits for the write, then s
 it wrote (STY-175, STY-166 D4 to D6). A change to a roadmap opens its change set through
 `open_editable_change`, or locks the roadmap first through `lock_editable`: each asks
 `refuse_unless_editable`, which only reads, before the lock, and holds the right under it.
-Every other question here only reads, holding nothing.
+Every other question here only reads, holding nothing. `readable_roadmap` is the read-side
+counterpart of `refuse_unless_editable`: any tenant member reads an active roadmap, while a
+retired roadmap is returned only to callers who may edit it and otherwise answers `404`.
 """
 
 from dataclasses import dataclass

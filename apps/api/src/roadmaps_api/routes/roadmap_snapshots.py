@@ -8,11 +8,10 @@ from fastapi import APIRouter, Path, Query
 from pydantic import Field
 
 from roadmaps_api.authz import CurrentTenant, PolicyAPIRoute, tenant_member
+from roadmaps_api.repositories.roadmap_snapshots import SnapshotAuthorKind, SnapshotKind
 from roadmaps_api.services.roadmap_snapshots import (
     RoadmapSnapshotMetadata,
     RoadmapSnapshotsSvc,
-    SnapshotAuthorKind,
-    SnapshotKind,
 )
 from roadmaps_api.wire import MAX_REVISION, ApiRequestModel, ApiResponseModel
 
@@ -58,8 +57,8 @@ class RoadmapSnapshotsResponse(ApiResponseModel):
     next_before_revision: int | None
 
 
-def snapshot_response(snapshot: RoadmapSnapshotMetadata) -> RoadmapSnapshotResponse:
-    """Maps shared snapshot metadata to its wire shape (reused by single-snapshot detail)."""
+def _snapshot_response(snapshot: RoadmapSnapshotMetadata) -> RoadmapSnapshotResponse:
+    """Maps one snapshot's metadata to its wire shape."""
     return RoadmapSnapshotResponse(
         id=snapshot.id,
         revision=snapshot.revision,
@@ -99,6 +98,6 @@ def list_roadmap_snapshots(
         published_only=query.published_only,
     )
     return RoadmapSnapshotsResponse(
-        snapshots=[snapshot_response(snapshot) for snapshot in page.snapshots],
+        snapshots=[_snapshot_response(snapshot) for snapshot in page.snapshots],
         next_before_revision=page.next_before_revision,
     )

@@ -1164,4 +1164,62 @@ describe("ApiRoadmapRepository.publishRoadmapChanges, as the save answers (STY-1
       public: false,
     })
   })
+
+  it.each([
+    ["save", PUBLISH_CHANGES, null],
+    ["save-and-publish", SAVE_AND_PUBLISH, id("cc")],
+  ] as const)(
+    "updates #snapshots from %s so a following standalone publish names the saved snapshot (STY-185 D9)",
+    async (_label, save, publishedSnapshotId) => {
+      const savedSnapshotId = id("cc")
+      const savedResponse = createTestRoadmapResponse({
+        latestSnapshot: { id: savedSnapshotId, revision: 8 },
+        publication:
+          publishedSnapshotId === null
+            ? null
+            : {
+                snapshotId: publishedSnapshotId,
+                revision: 8,
+                publishedAt: "2026-12-18T10:00:00Z",
+              },
+        hasUnpublishedChanges: publishedSnapshotId === null,
+      })
+      const { reads } = serve({
+        save: () => HttpResponse.json(savedResponse),
+      })
+      const publishedBodies: unknown[] = []
+      server.use(
+        http.post(`${ROADMAP_PATH}/publish`, async ({ request }) => {
+          publishedBodies.push(await request.json())
+          return HttpResponse.json(
+            createTestRoadmapResponse({
+              latestSnapshot: { id: savedSnapshotId, revision: 8 },
+              publication: {
+                snapshotId: savedSnapshotId,
+                revision: 8,
+                publishedAt: "2026-12-18T10:01:00Z",
+              },
+            }),
+          )
+        }),
+      )
+      const repository = repositoryFor()
+      await repository.listRoadmapItems("nhs-wales-app")
+      await save.send(repository, "nhs-wales-app", CHANGES)
+
+      await expect(
+        repository.setRoadmapPublished(loadedAs("nhs-wales-app"), {
+          published: true,
+        }),
+      ).resolves.toEqual({ status: "set" })
+
+      expect(reads).toEqual(["roadmaps", "items"])
+      expect(publishedBodies).toEqual([
+        {
+          snapshotId: savedSnapshotId,
+          expectedPublishedSnapshotId: publishedSnapshotId,
+        },
+      ])
+    },
+  )
 })

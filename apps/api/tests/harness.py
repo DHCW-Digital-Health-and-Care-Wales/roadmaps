@@ -13,7 +13,7 @@ import os
 import uuid
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
-from typing import Final
+from typing import Any, Final, LiteralString
 
 import psycopg
 from psycopg import sql
@@ -265,3 +265,14 @@ def holding(*revisions: str) -> Callable[[psycopg.Connection], None]:
 
 def without_the_version_table(connection: psycopg.Connection) -> None:
     connection.execute(f"ALTER TABLE alembic_version RENAME TO {MOVED_VERSION_TABLE}".encode())
+
+
+def corrupt_snapshot(database: str, statement: LiteralString, params: tuple[Any, ...]) -> None:
+    """Rewrites a stored snapshot row as superuser, bypassing the immutability trigger.
+
+    For tests proving that preview and publish paths refuse unreadable or non-v2 snapshots.
+    """
+    with admin(database) as connection:
+        # The snapshot's immutability trigger refuses writes: a replica session runs no triggers.
+        connection.execute("SET session_replication_role = replica")
+        connection.execute(statement, params)

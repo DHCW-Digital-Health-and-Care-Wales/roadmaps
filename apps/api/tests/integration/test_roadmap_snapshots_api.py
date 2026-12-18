@@ -34,6 +34,7 @@ from tests.support import (
     RESPONSE_HEADERS,
     ROW_LOCK,
     Lines,
+    assert_unreadable_snapshot_logged,
     before_first,
     iso_utc,
     make_principal,
@@ -945,10 +946,7 @@ def test_unreadable_snapshot_answers_409_and_logs_ids_and_reason_without_payload
         snapshot_id = seeding.snapshot_at(session, roadmap_id, 2)
         session.commit()
 
-    with harness.admin(worker_database) as connection:
-        # The snapshot's immutability trigger refuses writes: a replica session runs no triggers.
-        connection.execute("SET session_replication_role = replica")
-        connection.execute(sql, (snapshot_id,))
+    harness.corrupt_snapshot(worker_database, sql, (snapshot_id,))
 
     res = _get_snapshot(app, client, env.viewer, roadmap_id, snapshot_id)
 
@@ -961,15 +959,13 @@ def test_unreadable_snapshot_answers_409_and_logs_ids_and_reason_without_payload
         },
     )
     assert PLANTED not in res.text
-    logged = lines.read()
-    [event] = [line for line in logged if line.get("message") == "roadmap_snapshot.unreadable"]
-    assert event["level"] == "error"
-    assert event["tenant_id"] == str(env.alpha)
-    assert event["roadmap_id"] == str(roadmap_id)
-    assert event["snapshot_id"] == str(snapshot_id)
-    assert event["reason"] == expected_reason
-    assert event["code"] == "roadmap.snapshot_unreadable"
-    assert all(PLANTED not in str(line) for line in logged)
+    assert_unreadable_snapshot_logged(
+        lines,
+        tenant_id=env.alpha,
+        roadmap_id=roadmap_id,
+        snapshot_id=snapshot_id,
+        reason=expected_reason,
+    )
 
 
 def test_cross_tenant_list_uuid_in_snapshot_refuses_with_409_and_never_leaks_foreign_name(
@@ -989,23 +985,25 @@ def test_cross_tenant_list_uuid_in_snapshot_refuses_with_409_and_never_leaks_for
         snapshot_id = seeding.snapshot_at(session, roadmap_id, 2)
         session.commit()
 
-    with harness.admin(worker_database) as connection:
-        connection.execute("SET session_replication_role = replica")
-        connection.execute(
-            "UPDATE public.snapshots"
-            " SET content = jsonb_set(content, '{items,0,tag_ids}', jsonb_build_array(%s::text))"
-            " WHERE id = %s",
-            (str(foreign_tag_id), snapshot_id),
-        )
+    harness.corrupt_snapshot(
+        worker_database,
+        "UPDATE public.snapshots"
+        " SET content = jsonb_set(content, '{items,0,tag_ids}', jsonb_build_array(%s::text))"
+        " WHERE id = %s",
+        (str(foreign_tag_id), snapshot_id),
+    )
 
     res = _get_snapshot(app, client, env.multi_ab, roadmap_id, snapshot_id)
 
     assert (res.status_code, res.json()["code"]) == (409, "roadmap.snapshot_unreadable")
     assert PLANTED not in res.text
-    logged = lines.read()
-    [event] = [line for line in logged if line.get("message") == "roadmap_snapshot.unreadable"]
-    assert event["reason"] == "list_entry"
-    assert all(PLANTED not in str(line) for line in logged)
+    assert_unreadable_snapshot_logged(
+        lines,
+        tenant_id=env.alpha,
+        roadmap_id=roadmap_id,
+        snapshot_id=snapshot_id,
+        reason="list_entry",
+    )
 
 
 def test_get_snapshot_reads_markers_content_and_lists_from_one_read_only_snapshot(

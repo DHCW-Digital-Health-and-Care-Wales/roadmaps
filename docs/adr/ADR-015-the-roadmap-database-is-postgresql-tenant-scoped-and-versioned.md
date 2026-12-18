@@ -1,11 +1,11 @@
 # ADR-015: The roadmap database is PostgreSQL 18, scoped by tenant and keeping every version
 
 - Status: Accepted (owner, 2026-11-20, three reviews and grilling rounds 1–7)
-- Date: 2026-11-20 (last amended 2026-12-18, STY-224)
+- Date: 2026-11-20 (last amended 2026-12-18, STY-185)
 
 ## Binding rules
 
-_Synced through: STY-224 amendments; sections below are authoritative on conflict._
+_Synced through: STY-185 amendments; sections below are authoritative on conflict._
 
 - **Engine**: PostgreSQL 18 (`europe-west2`, UK backups/PITR), `uuidv7()` keys;
   personal data once in `people` (pseudonymisable); tests use real PostgreSQL as
@@ -51,8 +51,9 @@ _Synced through: STY-224 amendments; sections below are authoritative on conflic
   raising scope revision (triggers guard scope/sign-off; invitation purge exempt).
   Invitation replays omit raw tokens; `POST /roadmaps` replays return current rows
   (`ADR-019` visibility); convergent no-ops (`PATCH`, `publish`/`unpublish`, saves) keep
-  no change set (dropping any save `note`). A save's `note` sits on `'save'` when it
-  commits (paired `'publish'` `NULL`), else on the `'publish'` it alone commits.
+  no change set (dropping any `note`). Standalone `publish`/`unpublish` accept optional
+  notes (hashed in `request_hash`); a save's `note` sits on `'save'` when it commits
+  (paired `'publish'` `NULL`), else on the `'publish'` it alone commits.
   `change_sets` (including `note` of every kind), `snapshots`, non-secret/non-PII
   `change_summaries` are append-only (`TRUNCATE` revoked; DB-checked `content:redact` sole
   rewrite, `request_hash` handled alongside other hashed inputs); `note` never enters logs
@@ -62,14 +63,16 @@ _Synced through: STY-224 amendments; sections below are authoritative on conflic
   checks (open `'save'`) let removed IDs recur (accepted residual): history uses
   `(roadmap, id)`; restores mint new IDs only on live conflict.
 - **Publication**: `publications` pins `snapshot_id`, soft-ends (never deletes),
-  refuses retired roadmaps; `roadmaps.published` frozen until `CHO-074`. Public site
-  reads only via API under `roadmaps_site_reader` (restrictive published-only RLS, live
-  list names, exact-slug `tenants` GUC). `GET …/snapshots/{snapshotId}` is a
-  publication-preview read resolving current tenant lists (active and retired) through
-  the v2 parser and list-by-ID resolver shared with `PublicReadService` (which omits
-  internal IDs and `short_name`) and `STY-185` (`409 roadmap.snapshot_unreadable` on
-  non-v2/corrupt/missing list entries; `lists_revision` history stays in `STY-192`).
-  Until `EPC-028` item 4,
+  refuses retired roadmaps; `roadmaps.published` frozen until `CHO-074`. Standalone
+  `POST …/publish` pins a chosen valid v2 snapshot under `expectedPublishedSnapshotId`
+  (converging `200` when active already matches, else `409 roadmap.publication_conflict`
+  on mismatch), and every publish path validates via the shared v2 parser and list
+  resolver (`409 roadmap.snapshot_unreadable`, rolling back saves and preserving
+  scratches). Public site reads only via API under `roadmaps_site_reader` (restrictive
+  published-only RLS, live list names, exact-slug `tenants` GUC).
+  `GET …/snapshots/{snapshotId}` previews with current tenant lists (active and retired)
+  through the same shared v2 parser and resolver (`PublicReadService` omits internal IDs
+  and `short_name`; `lists_revision` history stays in `STY-192`). Until `EPC-028` item 4,
   `roadmaps-import-sheets` runs as `migrator`→`owner` (forced RLS/triggers, owner
   `EXECUTE`/slug policy) into an existing empty tenant (lists/roadmaps/publications,
   never access).
@@ -1026,6 +1029,62 @@ _STY-130 and STY-132 amendments_ above, they hold; the rest stands.
   kept and `note` is dropped cleanly. `note` never enters structured logs
   (`apps/api/src/roadmaps_api/logs.py`) or error `params` (`422` validation refusals,
   `409` conflicts, `403`/`404` or any other error response).
+
+### STY-185 amendments
+
+From the owner's `STY-185` grilling and sizing approval (2026-12-13 and 2026-12-16,
+`STY-185` D3–D5, D8, D10). Where these bullets refine _History_, _Publication_,
+_STY-130 and STY-132 amendments_, _STY-184 amendments_ and _STY-224 amendments_ above,
+they hold; the rest stands.
+
+- **Snapshot-pinned standalone publication, precondition and notes** (_History_,
+  _Publication_, _STY-130 and STY-132 amendments_, _STY-224 amendments_; `STY-185` D3,
+  D4, D8): `POST /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/publish` requires a
+  JSON body naming `snapshotId`, `expectedPublishedSnapshotId` (`null` when expecting
+  unpublished) and an optional `note`, and `POST …/unpublish` requires a JSON body
+  (`{}` for no note) carrying an optional `note` (`routes/roadmaps.py`,
+  `services/roadmaps.py`, held by `test_publish_roadmap_request.py` and
+  `test_publish_roadmap.py`). Both routes hash their normalised inputs (`snapshotId`,
+  `expectedPublishedSnapshotId` and `note` for publish; `note` for unpublish) into
+  `change_sets.request_hash`. Under the roadmap lock, standalone publish executes
+  `open_editable_change` (`hold_edit_right` and replay check) → explicit
+  tenant/roadmap/`'roadmap'`-scope snapshot lookup (`404 request.not_found` for unknown,
+  foreign or `'lists'` snapshots, never relying on FK violations) → v2 snapshot
+  validation → convergent no-op → precondition check comparing active
+  `publications.snapshot_id` with `expectedPublishedSnapshotId` (mismatch rolls back and
+  raises `409 roadmap.publication_conflict` with empty `params`, leaving
+  `roadmap.conflict` strictly for save merges per `ADR-017`) → end any active publication
+  and insert the new active publication pinning `snapshotId` without modifying the shared
+  draft, its items or `roadmaps.last_updated`. Refining _STY-130 and STY-132 amendments_,
+  standalone `POST …/publish` converges when the active publication already pins the
+  requested `snapshotId` (rolling back with no change set, dropping `note`, and leaving
+  `Idempotency-Key` unpersisted), checked before the precondition so an already-achieved
+  pin converges `200 OK`; `POST …/unpublish` likewise rolls back and drops `note` when
+  already unpublished. Notes on standalone `'publish'` and `'unpublish'` change sets
+  follow _STY-224 amendments_ for `content:redact` scope and non-leakage across logs and
+  error `params`.
+- **Shared publish-time v2 snapshot validation across every publish path** (_Publication_,
+  _STY-184 amendments_; `STY-185` D5): standalone `POST …/publish` and save-backed
+  publication (`POST …/save-and-publish` and `POST …/save` with
+  `republishIfPublished: true`) share one publish-time validation helper
+  (`services/roadmaps.py:pin_snapshot` delegating to
+  `services/roadmap_snapshots.py:load_resolved_snapshot`, held by
+  `test_publish_roadmap.py`, `test_save_and_publish.py` and `test_roadmap_save_api.py`).
+  Every publish path refuses non-v2, corrupt-JSONB or missing/foreign list-entry
+  snapshots with `409 roadmap.snapshot_unreadable` (logging
+  `roadmap_snapshot.unreadable` with parsed UUIDs, `reason` and `code` only, never
+  payload text or `note`) while allowing valid earlier v2 snapshots naming still-stored
+  retired tenant list entries. When save-backed publication refuses an unreadable
+  snapshot, the entire transaction rolls back and the caller's private scratch is
+  preserved (including on a converging `save-and-publish`).
+- **Interim redaction residual for publishable earlier snapshots** (_History_,
+  _Publication_, _STY-184 amendments_; `STY-185`): because `POST …/publish` lets any
+  caller who may publish a roadmap pin an earlier v2 snapshot, un-redacted text in past
+  snapshots is reachable on the public read as well as by tenant members. Until
+  `content:redact` (`roadmaps_redaction_definer`) ships, the manual owner data fix under a
+  `'migration'` change set must rewrite every stored snapshot holding the withdrawn text
+  and verify the active publication; accepting this manual procedure or shipping
+  `content:redact` belongs before `EPC-028` production cut-over.
 
 ## Consequences
 

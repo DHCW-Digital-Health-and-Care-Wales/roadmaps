@@ -159,9 +159,9 @@ What agents delivering or reviewing this epic's stories need, beside
   `repositories/snapshot_lists.py:SnapshotListsRepository` (separate from
   `PublicReadRepository`, reading active and retired tenant lists by ID in `COLLATE "C"`
   public-read order) across `PublicReadService`, `GET …/snapshots/{snapshotId}` and
-  publish-time validation (`STY-185` D5). Authenticated callers validate stored snapshots
-  through `services/roadmap_snapshots.py:resolve_stored_snapshot(session, *, tenant_id, roadmap_id, stored)`
-  (taking `ReadStoredSnapshot` from `RoadmapSnapshotsRepository.get_snapshot`), which logs
+  publish-time validation (`STY-185` D5). Authenticated callers load and validate a stored
+  snapshot through `services/roadmap_snapshots.py:load_resolved_snapshot(session, *, tenant_id, roadmap_id, snapshot_id)`,
+  which raises `404 request.not_found` when absent/foreign/`'lists'`, or logs
   `roadmap_snapshot.unreadable` (`tenant_id`, `roadmap_id`, `snapshot_id`, `reason`, `code`
   — parsed UUIDs only, never payload text) and raises `409 roadmap.snapshot_unreadable`.
 - **A read that pairs a roadmap's revision with its rows takes one snapshot** (`STY-137`
@@ -240,4 +240,14 @@ What agents delivering or reviewing this epic's stories need, beside
   `STY-185` D4/D6/D7): reuse `wire.ChangeSetNote` (nullable `= None`) on request models
   and `edit_rights.open_editable_change(..., note=...)` for standalone write routes,
   hashing normalised `note` into `request_hash`; ownership, redaction scope and
-  non-leakage follow `ADR-015` _STY-224 amendments_.
+  non-leakage follow `ADR-015` _STY-224 amendments_ and _STY-185 amendments_.
+- **Every publish path calls `services/roadmaps.py:pin_snapshot`** (`STY-185` D5, D8):
+  it delegates lookup and validation to `services/roadmap_snapshots.py:load_resolved_snapshot`,
+  whose reads take no row locks and so stay safe under the roadmap lock (ADR-015 lock order);
+  pass `PublicationPrecondition(...)` when guarding active publication. See archived
+  `STY-185`'s _Contract for dependents_ for wire shapes and status codes.
+- **`test_authorisation.py`'s `CallSpec.new_request(data)` receives `AuthzFixture`**
+  (`STY-185`): routes needing seeded IDs (such as `POST …/publish`) read them from `data`
+  without putting `Sec-Fetch-Site` in returned headers so the missing-origin sweep stays
+  unmasked. For `ApiRoadmapRepository`'s temporary `#snapshots` cache (retired in
+  `STY-227`/`STY-187`), see archived `STY-185`'s _Contract for dependents_.

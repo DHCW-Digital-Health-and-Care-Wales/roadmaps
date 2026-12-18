@@ -30,8 +30,9 @@
   ([STY-127](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-127-snapshots-create-kind-roadmap-assignments-and-seeder.md),
   [STY-135](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-135-roadmap-items-item-tags-and-item-organisations-schema-triggers-and-snapshot-v2.md))
 - Soft-ended `publications` pinning any `snapshot_id` of its roadmap via composite FK,
-  bodyless `POST …/publish` and `POST …/unpublish`, and public-read API serving whichever
-  v2 snapshot is pinned
+  `POST …/publish` and `POST …/unpublish` (required JSON bodies and snapshot pinning since
+  [STY-185](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-185-snapshot-pinned-publishing-and-optional-save-notes-api.md)),
+  and public-read API serving whichever v2 snapshot is pinned
   ([STY-140](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-140-publications-schema-publish-unpublish-routines-seeder-and-read-switch.md),
   [STY-141](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-141-publish-and-unpublish-roadmap-api.md),
   [STY-161](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-161-bulk-public-read-api-headers-split-openapi-and-local-startup.md))
@@ -91,7 +92,7 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 | 5    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-223](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-223-list-roadmap-snapshots-and-published-versions.md)                         | Page all saves or distinct published versions by last publication.                                |
 | 6    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-184](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md) | Preview one snapshot with current lists; share validation with the public read.                   |
 | 7    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-224](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-224-accept-notes-on-roadmap-saves.md)                                         | Accept notes on both Save routes, including convergence, replay and redaction scope.              |
-| 8    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-185](../EPC-026-roadmaps-lists-and-versioned-api/STY-185-snapshot-pinned-publishing-and-optional-save-notes-api.md)                         | Pin the reviewed snapshot, guard the publication and update both standalone requests and callers. |
+| 8    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-185](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-185-snapshot-pinned-publishing-and-optional-save-notes-api.md)                | Pin the reviewed snapshot, guard the publication and update both standalone requests and callers. |
 | 9    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-225](../EPC-027-editor-roadmap-editing-on-the-api/STY-225-round-trip-editor-private-edits.md)                                               | Round-trip private edits and their bases through the API adapter without activating sync.         |
 | 10   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-226](../EPC-027-editor-roadmap-editing-on-the-api/STY-226-serialise-editor-scratch-sync-and-save.md)                                        | Prove the single-writer queue, reconciliation, recovery and unsynced delta in isolation.          |
 | 11   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-186](../EPC-027-editor-roadmap-editing-on-the-api/STY-186-editor-live-server-scratch-sync-hydration-and-discard.md)                         | Activate sync and both existing write paths together; add hydration, recovery and discard.        |

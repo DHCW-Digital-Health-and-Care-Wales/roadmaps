@@ -44,6 +44,7 @@ export const zErrorCode = z.enum([
     'roadmap.short_name_taken',
     'roadmap.choice_not_listed',
     'roadmap.conflict',
+    'roadmap.publication_conflict',
     'roadmap.snapshot_unreadable',
     'scratch.version_conflict',
     'scratch.unreadable',
@@ -402,6 +403,23 @@ export const zPermission = z.enum([
     'content:redact',
     'tenant:settings'
 ]);
+
+/**
+ * PublishRoadmapRequest
+ *
+ * The saved snapshot to publish, its publication precondition and an optional note (STY-185).
+ *
+ * `expectedPublishedSnapshotId` is required: `null` expects the roadmap to be
+ * unpublished, and a UUID expects the active publication to pin that snapshot; a
+ * mismatch answers `409 roadmap.publication_conflict` unless the active publication
+ * already pins `snapshotId` (convergent no-op; D3, D8). `note` is optional and stored
+ * on the `'publish'` change set when it commits, or dropped on a no-op (D4).
+ */
+export const zPublishRoadmapRequest = z.object({
+    expectedPublishedSnapshotId: z.nullable(z.uuid()),
+    note: z.nullish(z.string().check(z.minLength(1), z.maxLength(1000))),
+    snapshotId: z.uuid()
+});
 
 /**
  * RevokedInvitationResponse
@@ -1327,6 +1345,18 @@ export const zPutRoadmapScratchRequest = z.object({
     roadmap: z.optional(zScratchRoadmapFieldChanges)
 });
 
+/**
+ * UnpublishRoadmapRequest
+ *
+ * Optional note when ending the roadmap's active publication (STY-185 D4).
+ *
+ * Requires a JSON body (`{}` for no note); `note` is stored on the `'unpublish'` change
+ * set when it commits, or dropped when the roadmap is already unpublished.
+ */
+export const zUnpublishRoadmapRequest = z.object({
+    note: z.nullish(z.string().check(z.minLength(1), z.maxLength(1000)))
+});
+
 export const zSignInCallbackApiV1AuthCallbackProviderGetPath = z.object({
     provider: z.string()
 });
@@ -1598,6 +1628,8 @@ export const zListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetPat
  */
 export const zListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetResponse = zRoadmapItemsResponse;
 
+export const zPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostBody = zPublishRoadmapRequest;
+
 export const zPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostHeaders = z.object({
     'Idempotency-Key': z.uuid()
 });
@@ -1706,6 +1738,8 @@ export const zGetRoadmapSnapshotApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshots
  * Successful Response
  */
 export const zGetRoadmapSnapshotApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdGetResponse = zRoadmapSnapshotDetailResponse;
+
+export const zUnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostBody = zUnpublishRoadmapRequest;
 
 export const zUnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostHeaders = z.object({
     'Idempotency-Key': z.uuid()

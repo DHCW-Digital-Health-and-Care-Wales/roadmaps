@@ -133,6 +133,35 @@ class Lines:
         return [line for line in parsed if line["logger"] != "httpx2"]
 
 
+def assert_unreadable_snapshot_logged(
+    lines: Lines,
+    *,
+    tenant_id: UUID,
+    roadmap_id: UUID,
+    snapshot_id: UUID,
+    reason: str,
+) -> None:
+    """Asserts one clean `roadmap_snapshot.unreadable` error log with allow-listed fields alone."""
+    logged = lines.read()
+    [event] = [line for line in logged if line.get("message") == "roadmap_snapshot.unreadable"]
+    assert (
+        event["level"],
+        event["tenant_id"],
+        event["roadmap_id"],
+        event["snapshot_id"],
+        event["reason"],
+        event["code"],
+    ) == (
+        "error",
+        str(tenant_id),
+        str(roadmap_id),
+        str(snapshot_id),
+        reason,
+        "roadmap.snapshot_unreadable",
+    )
+    assert all(PLANTED not in str(line) for line in logged)
+
+
 def logged_lines(capsys: pytest.CaptureFixture[str]) -> list[dict[str, Any]]:
     """The JSON lines written on stdout, as `Lines` reads them but unchecked."""
     return [json.loads(line) for line in capsys.readouterr().out.splitlines()]

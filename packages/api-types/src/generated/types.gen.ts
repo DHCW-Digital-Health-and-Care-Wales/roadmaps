@@ -147,7 +147,7 @@ export type CreateRoadmapRequest = {
 /**
  * ErrorCode
  */
-export type ErrorCode = 'auth.unauthenticated' | 'auth.person_mismatch' | 'auth.provider_not_enabled' | 'auth.provider_unavailable' | 'authz.forbidden' | 'request.origin_not_allowed' | 'request.unsupported_media_type' | 'request.not_found' | 'request.method_not_allowed' | 'request.invalid' | 'request.idempotency_conflict' | 'roadmap.short_name_taken' | 'roadmap.choice_not_listed' | 'roadmap.conflict' | 'roadmap.snapshot_unreadable' | 'scratch.version_conflict' | 'scratch.unreadable' | 'family.name_taken' | 'family.conflict' | 'tag.retired' | 'invitation.already_pending' | 'invitation.not_pending' | 'invitation.role_not_found' | 'invitation.email_domain_not_allowed' | 'invitation.pending_limit_reached' | 'invitation.unavailable' | 'member.last_admin' | 'member.role_not_found' | 'assignment.not_eligible' | 'service.not_ready' | 'service.unavailable' | 'server.internal_error';
+export type ErrorCode = 'auth.unauthenticated' | 'auth.person_mismatch' | 'auth.provider_not_enabled' | 'auth.provider_unavailable' | 'authz.forbidden' | 'request.origin_not_allowed' | 'request.unsupported_media_type' | 'request.not_found' | 'request.method_not_allowed' | 'request.invalid' | 'request.idempotency_conflict' | 'roadmap.short_name_taken' | 'roadmap.choice_not_listed' | 'roadmap.conflict' | 'roadmap.publication_conflict' | 'roadmap.snapshot_unreadable' | 'scratch.version_conflict' | 'scratch.unreadable' | 'family.name_taken' | 'family.conflict' | 'tag.retired' | 'invitation.already_pending' | 'invitation.not_pending' | 'invitation.role_not_found' | 'invitation.email_domain_not_allowed' | 'invitation.pending_limit_reached' | 'invitation.unavailable' | 'member.last_admin' | 'member.role_not_found' | 'assignment.not_eligible' | 'service.not_ready' | 'service.unavailable' | 'server.internal_error';
 
 /**
  * ErrorResponse
@@ -678,6 +678,32 @@ export type OrganisationsResponse = {
  * Permission
  */
 export type Permission = 'roadmaps:create' | 'roadmaps:edit' | 'roadmaps:edit-any' | 'roadmaps:publish' | 'tags:edit' | 'lists:edit' | 'members:manage' | 'assignments:manage' | 'content:redact' | 'tenant:settings';
+
+/**
+ * PublishRoadmapRequest
+ *
+ * The saved snapshot to publish, its publication precondition and an optional note (STY-185).
+ *
+ * `expectedPublishedSnapshotId` is required: `null` expects the roadmap to be
+ * unpublished, and a UUID expects the active publication to pin that snapshot; a
+ * mismatch answers `409 roadmap.publication_conflict` unless the active publication
+ * already pins `snapshotId` (convergent no-op; D3, D8). `note` is optional and stored
+ * on the `'publish'` change set when it commits, or dropped on a no-op (D4).
+ */
+export type PublishRoadmapRequest = {
+    /**
+     * Expectedpublishedsnapshotid
+     */
+    expectedPublishedSnapshotId: string | null;
+    /**
+     * Note
+     */
+    note?: string | null;
+    /**
+     * Snapshotid
+     */
+    snapshotId: string;
+};
 
 /**
  * PutRoadmapScratchRequest
@@ -2018,6 +2044,21 @@ export type TagNameRequest = {
     en: string;
 };
 
+/**
+ * UnpublishRoadmapRequest
+ *
+ * Optional note when ending the roadmap's active publication (STY-185 D4).
+ *
+ * Requires a JSON body (`{}` for no note); `note` is stored on the `'unpublish'` change
+ * set when it commits, or dropped when the roadmap is already unpublished.
+ */
+export type UnpublishRoadmapRequest = {
+    /**
+     * Note
+     */
+    note?: string | null;
+};
+
 export type SignInCallbackApiV1AuthCallbackProviderGetData = {
     body?: never;
     path: {
@@ -2706,7 +2747,7 @@ export type ListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetRespo
 export type ListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetResponse = ListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetResponses[keyof ListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetResponses];
 
 export type PublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostData = {
-    body?: never;
+    body: PublishRoadmapRequest;
     headers: {
         /**
          * Idempotency-Key
@@ -2994,7 +3035,7 @@ export type GetRoadmapSnapshotApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsSn
 export type GetRoadmapSnapshotApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdGetResponse = GetRoadmapSnapshotApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdGetResponses[keyof GetRoadmapSnapshotApiV1TenantsTenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdGetResponses];
 
 export type UnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostData = {
-    body?: never;
+    body: UnpublishRoadmapRequest;
     headers: {
         /**
          * Idempotency-Key

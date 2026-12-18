@@ -81,8 +81,9 @@ class RaceFixture:
     # An Admin, a Product Lead assigned to both roadmaps and an unassigned candidate.
     people: dict[str, uuid.UUID]
     roles: dict[ShippedRoleKey, uuid.UUID]
-    # An unpublished roadmap and a published one.
+    # An unpublished roadmap (with its initial snapshot) and a published one.
     draft: uuid.UUID
+    draft_snapshot: uuid.UUID
     live: uuid.UUID
 
 
@@ -96,6 +97,7 @@ def env(
         actor = seeding.person(session, "Rhys")[0].id
         people = {name: seeding.person(session, name)[0].id for name in RESOLVED_AS}
         draft = seeding.roadmap(session, tenant, "draft").id
+        draft_snapshot = seeding.snapshot_at(session, draft, 1)
         live = seeding.roadmap(session, tenant, "live", published=True).id
         with seeding.access_change_set(session, tenant, "members"):
             roles = {key: role.id for key, role in seeding.shipped_roles(session, tenant).items()}
@@ -106,7 +108,13 @@ def env(
                 seeding.roadmap_assignment(session, tenant, roadmap_id, people["lead"])
         session.commit()
     return RaceFixture(
-        tenant=tenant, actor=actor, people=people, roles=roles, draft=draft, live=live
+        tenant=tenant,
+        actor=actor,
+        people=people,
+        roles=roles,
+        draft=draft,
+        draft_snapshot=draft_snapshot,
+        live=live,
     )
 
 
@@ -496,13 +504,21 @@ def _save(publish: PublishMode, *, note: str | None = None) -> PreparedWrite:
 
 def _publish(caller: TenantContext, env: RaceFixture) -> Callable[[], object]:
     return lambda: RoadmapsService().publish_roadmap(
-        caller, idempotency_key=uuid.uuid4(), roadmap_id=env.draft
+        caller,
+        idempotency_key=uuid.uuid4(),
+        roadmap_id=env.draft,
+        snapshot_id=env.draft_snapshot,
+        expected_published_snapshot_id=None,
+        note="Publish race note",
     )
 
 
 def _unpublish(caller: TenantContext, env: RaceFixture) -> Callable[[], object]:
     return lambda: RoadmapsService().unpublish_roadmap(
-        caller, idempotency_key=uuid.uuid4(), roadmap_id=env.live
+        caller,
+        idempotency_key=uuid.uuid4(),
+        roadmap_id=env.live,
+        note="Unpublish race note",
     )
 
 
@@ -871,3 +887,65 @@ def test_a_save_replay_with_note_queued_behind_an_access_change_is_refused(  # n
 
     assert _refusal(replayed) is refusal
     assert _person_change_sets(worker_database, env, person) == expected_change_sets
+
+
+@pytest.mark.parametrize(
+    ("action", "person", "change"),
+    [
+        ("publish", "lead", "membership ended"),
+        ("publish", "lead", "unassigned"),
+        ("publish", "lead", "role demoted"),
+        ("publish", "admin", "membership ended"),
+        ("publish", "admin", "role demoted"),
+        ("unpublish", "lead", "role demoted"),
+        ("unpublish", "admin", "membership ended"),
+    ],
+    ids=[
+        "publish replay, lead membership ended",
+        "publish replay, lead unassigned",
+        "publish replay, lead role demoted",
+        "publish replay, admin membership ended",
+        "publish replay, admin role demoted",
+        "unpublish replay, lead role demoted",
+        "unpublish replay, admin membership ended",
+    ],
+)
+def test_a_publish_or_unpublish_replay_with_note_queued_behind_an_access_change_is_refused(  # noqa: PLR0913, PLR0917
+    sessions: sessionmaker[Session],
+    env: RaceFixture,
+    worker_database: str,
+    action: str,
+    person: str,
+    change: str,
+) -> None:
+    """STY-185 S4 / D5: `open_editable_change` refuses publish/unpublish replay after revocation."""
+    access_change, refusal = CHANGES[change]
+    caller = _caller(sessions, env, person)
+    key = uuid.uuid4()
+    note = "Noted before access ended"
+    service = RoadmapsService()
+
+    def call() -> object:
+        if action == "publish":
+            return service.publish_roadmap(
+                caller,
+                idempotency_key=key,
+                roadmap_id=env.draft,
+                snapshot_id=env.draft_snapshot,
+                expected_published_snapshot_id=None,
+                note=note,
+            )
+        return service.unpublish_roadmap(
+            caller,
+            idempotency_key=key,
+            roadmap_id=env.live,
+            note=note,
+        )
+
+    call()
+    assert _person_change_sets(worker_database, env, person) == 1
+
+    replayed = _access_change_first(sessions, env, worker_database, (access_change, person), call)
+
+    assert _refusal(replayed) is refusal
+    assert _person_change_sets(worker_database, env, person) == 1

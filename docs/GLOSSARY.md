@@ -389,8 +389,9 @@ History is the list of a roadmap's change sets, each saying who, when and what c
 _Avoid_: Commit, revision (its number), audit entry
 
 **Save note** _(API only)_:
-An optional explanation a Product Lead or Admin attaches when saving a roadmap, shown in
-version history to every member of the tenant and never on the public site.
+An optional explanation a Product Lead or Admin attaches when saving, publishing or
+unpublishing a roadmap, shown in version history to every member of the tenant and never
+on the public site.
 _Avoid_: Commit message, comment, summary
 
 **Snapshot**:

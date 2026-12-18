@@ -417,9 +417,10 @@ def _headers_for(method: str, person_id: uuid.UUID | None) -> dict[str, str]:
 class CallSpec:
     """How the standing matrix, sweeps and read-only GET suite call and expect one route.
 
-    `new_request` gives a write that must differ on each call its body and headers, such
-    as a new roadmap's id and idempotency key. `member_allowed` adds the service's
-    object check for the particular roadmap and target this call names.
+    `new_request` gives a write that must differ on each call (or read seeded IDs from
+    `AuthzFixture`) its body and headers, such as a new roadmap's id, a snapshot pin and
+    an idempotency key. `member_allowed` adds the service's object check for the
+    particular roadmap and target this call names.
     """
 
     policy: RoutePolicy
@@ -427,17 +428,19 @@ class CallSpec:
     json_body: dict[str, Any] | None = None
     success_status: int = 200
     needs_live_session: bool = False
-    new_request: Callable[[], tuple[dict[str, Any] | None, dict[str, str]]] | None = None
+    new_request: Callable[[AuthzFixture], tuple[dict[str, Any] | None, dict[str, str]]] | None = (
+        None
+    )
     member_allowed: Callable[[frozenset[Permission], uuid.UUID], bool] | None = None
 
-    def request(self) -> tuple[dict[str, Any] | None, dict[str, str]]:
+    def request(self, data: AuthzFixture) -> tuple[dict[str, Any] | None, dict[str, str]]:
         """The body and extra headers of one call."""
         if self.new_request is None:
             return self.json_body, {}
-        return self.new_request()
+        return self.new_request(data)
 
 
-def _new_roadmap() -> tuple[dict[str, Any], dict[str, str]]:
+def _new_roadmap(_data: AuthzFixture) -> tuple[dict[str, Any], dict[str, str]]:
     roadmap_id = uuid.uuid7()
     body = {
         "id": str(roadmap_id),
@@ -447,24 +450,35 @@ def _new_roadmap() -> tuple[dict[str, Any], dict[str, str]]:
     return body, {"Idempotency-Key": str(uuid.uuid4())}
 
 
-def _new_family() -> tuple[dict[str, Any], dict[str, str]]:
+def _new_family(_data: AuthzFixture) -> tuple[dict[str, Any], dict[str, str]]:
     family_id = uuid.uuid7()
     body = {"id": str(family_id), "name": {"en": f"Matrix {family_id.hex}"}, "colour": "#00a3e0"}
     return body, {"Idempotency-Key": str(uuid.uuid4())}
 
 
-def _new_tag() -> tuple[dict[str, Any], dict[str, str]]:
+def _new_tag(_data: AuthzFixture | None = None) -> tuple[dict[str, Any], dict[str, str]]:
     tag_id = uuid.uuid7()
     body = {"id": str(tag_id), "name": {"en": f"Matrix {tag_id.hex}"}}
     return body, {"Idempotency-Key": str(uuid.uuid4())}
 
 
-def _new_key() -> tuple[dict[str, Any] | None, dict[str, str]]:
+def _new_key(_data: AuthzFixture | None = None) -> tuple[dict[str, Any] | None, dict[str, str]]:
     """No body, and a new idempotency key: a bodyless write admitted twice answers 200 again."""
     return None, {"Idempotency-Key": str(uuid.uuid4())}
 
 
-def _new_invitation() -> tuple[dict[str, Any], dict[str, str]]:
+def _publish_roadmap(data: AuthzFixture) -> tuple[dict[str, Any], dict[str, str]]:
+    """Pins `ROADMAP_A_ID`'s initial snapshot: first publishes, second converges 200 (STY-185)."""
+    body = {"snapshotId": str(data.snapshot_a_id), "expectedPublishedSnapshotId": None}
+    return body, {"Idempotency-Key": str(uuid.uuid4())}
+
+
+def _unpublish_roadmap(_data: AuthzFixture) -> tuple[dict[str, Any], dict[str, str]]:
+    """Required JSON body `{}` and a fresh idempotency key (STY-185 D4)."""
+    return {}, {"Idempotency-Key": str(uuid.uuid4())}
+
+
+def _new_invitation(_data: AuthzFixture) -> tuple[dict[str, Any], dict[str, str]]:
     body = {
         "email": f"matrix-{uuid.uuid4().hex}@matrix.example",
         "provider": "local_mock",
@@ -473,24 +487,24 @@ def _new_invitation() -> tuple[dict[str, Any], dict[str, str]]:
     return body, {"Idempotency-Key": str(uuid.uuid4())}
 
 
-def _role_change() -> tuple[dict[str, Any], dict[str, str]]:
+def _role_change(_data: AuthzFixture) -> tuple[dict[str, Any], dict[str, str]]:
     """To the invitee role, and a new key: a second admitted change finds it made."""
     return {"roleId": str(INVITEE_ROLE_A_ID)}, {"Idempotency-Key": str(uuid.uuid4())}
 
 
-def _save_scratch() -> tuple[dict[str, Any], dict[str, str]]:
+def _save_scratch(_data: AuthzFixture) -> tuple[dict[str, Any], dict[str, str]]:
     """The seeded scratch's version, and a new idempotency key."""
     return {"scratchVersion": str(SCRATCH_A_VERSION)}, {"Idempotency-Key": str(uuid.uuid4())}
 
 
-def _save_and_publish_scratch() -> tuple[dict[str, Any], dict[str, str]]:
+def _save_and_publish_scratch(_data: AuthzFixture) -> tuple[dict[str, Any], dict[str, str]]:
     """The second roadmap's seeded scratch's version, and a new idempotency key."""
     return {"scratchVersion": str(SCRATCH_A_PUBLISHING_VERSION)}, {
         "Idempotency-Key": str(uuid.uuid4())
     }
 
 
-def _family_change() -> tuple[dict[str, Any], dict[str, str]]:
+def _family_change(_data: AuthzFixture) -> tuple[dict[str, Any], dict[str, str]]:
     # From the seeded colour to one fixed value, so a second admitted change is one
     # already made, answering 200 again.
     body = {"colour": {"base": FAMILY_A_COLOUR, "value": "#000000"}}
@@ -628,12 +642,12 @@ CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
     ("POST", "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/publish"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.ROADMAPS_PUBLISH),
         lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/roadmaps/{ROADMAP_A_ID}/publish",
-        new_request=_new_key,
+        new_request=_publish_roadmap,
     ),
     ("POST", "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/unpublish"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.ROADMAPS_PUBLISH),
         lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/roadmaps/{ROADMAP_A_ID}/unpublish",
-        new_request=_new_key,
+        new_request=_unpublish_roadmap,
     ),
     ("POST", "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/save"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_MEMBER),
@@ -1067,7 +1081,7 @@ def test_generated_role_by_route_matrix_exercises_every_route_and_principal(
                     role_key=role_key,
                     caller=person_id,
                 )
-                body, headers = spec.request()
+                body, headers = spec.request(authz_data)
                 response = client.request(
                     method,
                     path,
@@ -1100,7 +1114,7 @@ def test_every_non_get_route_refuses_missing_same_origin_proof(
     with TestClient(authz_app) as client:
         for method, template in write_routes:
             spec = CALL_SPECS[(method, template)]
-            body, headers = spec.request()
+            body, headers = spec.request(authz_data)
             response = client.request(
                 method,
                 spec.path_for(authz_data),
@@ -1131,7 +1145,7 @@ def test_every_signed_in_non_get_route_refuses_a_missing_or_other_person(
         for method, template in write_routes:
             spec = CALL_SPECS[(method, template)]
             for asserted in (None, str(authz_data.lead_a)):
-                body, headers = spec.request()
+                body, headers = spec.request(authz_data)
                 person = {} if asserted is None else {PERSON_ASSERTION_HEADER: asserted}
                 response = client.request(
                     method,
@@ -1168,7 +1182,7 @@ def test_cross_tenant_sweep_returns_404_and_changes_nothing(
     with TestClient(authz_app) as client:
         for method, template in tenant_routes:
             spec = CALL_SPECS[(method, template)]
-            body, headers = spec.request()
+            body, headers = spec.request(authz_data)
             response = client.request(
                 method,
                 spec.path_for(authz_data),
@@ -1391,6 +1405,19 @@ def test_roadmap_snapshots_are_isolated_across_tenants(
                     404,
                     "request.not_found",
                 )
+            # STY-185 S2/S4: publishing a foreign tenant's snapshot on Tenant A's roadmap -> 404.
+            cross_publish = client.post(
+                f"/api/v1/tenants/{authz_data.tenant_a_slug}/roadmaps/{ROADMAP_A_ID}/publish",
+                headers=_headers_for("POST", caller) | {"Idempotency-Key": str(uuid.uuid4())},
+                json={
+                    "snapshotId": str(snapshot_b_id),
+                    "expectedPublishedSnapshotId": str(authz_data.snapshot_a_id),
+                },
+            )
+            assert (cross_publish.status_code, cross_publish.json()["code"]) == (
+                404,
+                "request.not_found",
+            )
 
         _set_principal(authz_app, authz_data.admin_a)
         snaps_a = {

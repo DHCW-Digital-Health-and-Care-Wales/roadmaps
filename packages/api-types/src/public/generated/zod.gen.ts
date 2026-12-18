@@ -20,6 +20,7 @@ export const zErrorCode = z.enum([
     'roadmap.short_name_taken',
     'roadmap.choice_not_listed',
     'roadmap.conflict',
+    'roadmap.publication_conflict',
     'roadmap.snapshot_unreadable',
     'scratch.version_conflict',
     'scratch.unreadable',

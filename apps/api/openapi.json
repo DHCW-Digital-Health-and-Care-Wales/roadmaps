@@ -261,6 +261,7 @@
           "roadmap.short_name_taken",
           "roadmap.choice_not_listed",
           "roadmap.conflict",
+          "roadmap.publication_conflict",
           "roadmap.snapshot_unreadable",
           "scratch.version_conflict",
           "scratch.unreadable",
@@ -1163,6 +1164,48 @@
         ],
         "title": "Permission",
         "type": "string"
+      },
+      "PublishRoadmapRequest": {
+        "additionalProperties": false,
+        "description": "The saved snapshot to publish, its publication precondition and an optional note (STY-185).\n\n`expectedPublishedSnapshotId` is required: `null` expects the roadmap to be\nunpublished, and a UUID expects the active publication to pin that snapshot; a\nmismatch answers `409 roadmap.publication_conflict` unless the active publication\nalready pins `snapshotId` (convergent no-op; D3, D8). `note` is optional and stored\non the `'publish'` change set when it commits, or dropped on a no-op (D4).",
+        "properties": {
+          "expectedPublishedSnapshotId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expectedpublishedsnapshotid"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "snapshotId": {
+            "format": "uuid",
+            "title": "Snapshotid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "snapshotId",
+          "expectedPublishedSnapshotId"
+        ],
+        "title": "PublishRoadmapRequest",
+        "type": "object"
       },
       "PutRoadmapScratchRequest": {
         "additionalProperties": false,
@@ -4054,6 +4097,27 @@
         ],
         "title": "TagNameRequest",
         "type": "object"
+      },
+      "UnpublishRoadmapRequest": {
+        "additionalProperties": false,
+        "description": "Optional note when ending the roadmap's active publication (STY-185 D4).\n\nRequires a JSON body (`{}` for no note); `note` is stored on the `'unpublish'` change\nset when it commits, or dropped when the roadmap is already unpublished.",
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "title": "UnpublishRoadmapRequest",
+        "type": "object"
       }
     }
   },
@@ -5191,7 +5255,7 @@
     },
     "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/publish": {
       "post": {
-        "description": "Publishes the roadmap's latest snapshot, ending an older publication (STY-141 S1).\n\nBodyless. A roadmap already published at its latest snapshot is answered as it is,\nwith nothing written; an exact retry answers the roadmap as it is now. A retired or\nunknown roadmap answers `404`, and one the caller may not edit `403`.",
+        "description": "Pins a chosen valid v2 snapshot of the roadmap, ending an older publication (STY-185).\n\nRequires a JSON body naming `snapshotId`, `expectedPublishedSnapshotId` (`null` when\nexpecting unpublished) and an optional `note`. A roadmap already publishing `snapshotId`\nis answered as it is with nothing written and `note` dropped; a precondition mismatch\nanswers `409 roadmap.publication_conflict`; an unreadable or pre-v2 snapshot answers\n`409 roadmap.snapshot_unreadable`. An exact retry answers the roadmap as it is now. A\nretired, unknown or foreign roadmap or snapshot answers `404`, and a roadmap the caller\nmay not edit `403`.",
         "operationId": "publish_roadmap_api_v1_tenants__tenantSlug__roadmaps__roadmapId__publish_post",
         "parameters": [
           {
@@ -5223,6 +5287,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishRoadmapRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -5250,7 +5324,7 @@
     },
     "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/save": {
       "post": {
-        "description": "Saves the caller's scratch into the roadmap's draft, whole or not at all (STY-154 S1).\n\nAnswers the roadmap saved, the same on an exact retry, whose save deleted the scratch,\nand as it is when the draft held every edit already. A scratch missing or not at\n`scratchVersion` answers `409 scratch.version_conflict`; an unreadable stored scratch\nanswers `409 scratch.unreadable` (STY-183 D3); edits in conflict with the\ndraft `409 roadmap.conflict`, with its values; an entry newly chosen but not listed\n`409 roadmap.choice_not_listed`; and a new item's id held elsewhere, in any tenant,\n`409 request.idempotency_conflict`. A retired or unknown roadmap answers `404`, and one\nthe caller may not edit `403`.\n\nWith `republishIfPublished`, a roadmap published when the save holds its lock is\nrepublished in the same transaction, and one a caller may not publish answers `403`,\nnothing saved (STY-148 S1). An optional `note` is stored with the save, or with the\npublication when only publication happens, and dropped when nothing changes (STY-224).",
+        "description": "Saves the caller's scratch into the roadmap's draft, whole or not at all (STY-154 S1).\n\nAnswers the roadmap saved, the same on an exact retry, whose save deleted the scratch,\nand as it is when the draft held every edit already. A scratch missing or not at\n`scratchVersion` answers `409 scratch.version_conflict`; an unreadable stored scratch\nanswers `409 scratch.unreadable` (STY-183 D3); edits in conflict with the\ndraft `409 roadmap.conflict`, with its values; an entry newly chosen but not listed\n`409 roadmap.choice_not_listed`; and a new item's id held elsewhere, in any tenant,\n`409 request.idempotency_conflict`. A retired or unknown roadmap answers `404`, and one\nthe caller may not edit `403`.\n\nWith `republishIfPublished`, a roadmap published when the save holds its lock is\nrepublished in the same transaction, and one a caller may not publish answers `403`,\nnothing saved (STY-148 S1); an unreadable or pre-v2 snapshot to publish answers\n`409 roadmap.snapshot_unreadable`, rolling back the whole save (STY-185 D5). An\noptional `note` is stored with the save, or with the publication when only publication\nhappens, and dropped when nothing changes (STY-224).",
         "operationId": "save_roadmap_api_v1_tenants__tenantSlug__roadmaps__roadmapId__save_post",
         "parameters": [
           {
@@ -5319,7 +5393,7 @@
     },
     "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/save-and-publish": {
       "post": {
-        "description": "Saves the caller's scratch and publishes the roadmap, in one transaction (STY-148 S1).\n\nAnswers as `POST …/save` does, and refuses as it does, nothing saved or published; the\nroadmap is published at its latest snapshot whether or not the save changed it. An\noptional `note` follows the same ownership and idempotency rules as `POST …/save`\n(STY-224).",
+        "description": "Saves the caller's scratch and publishes the roadmap, in one transaction (STY-148 S1).\n\nAnswers as `POST …/save` does, and refuses as it does, nothing saved or published; the\nroadmap is published at its latest snapshot whether or not the save changed it,\nrefusing an unreadable or pre-v2 snapshot with `409 roadmap.snapshot_unreadable` and\nrolling back the whole transaction (STY-185 D5). An optional `note` follows the same\nownership and idempotency rules as `POST …/save` (STY-224).",
         "operationId": "save_and_publish_roadmap_api_v1_tenants__tenantSlug__roadmaps__roadmapId__save_and_publish_post",
         "parameters": [
           {
@@ -5706,7 +5780,7 @@
     },
     "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/unpublish": {
       "post": {
-        "description": "Ends the roadmap's active publication (STY-141 S2).\n\nBodyless. A roadmap already unpublished is answered as it is, with nothing written; an\nexact retry answers the roadmap as it is now. A retired or unknown roadmap answers\n`404`, and one the caller may not edit `403`.",
+        "description": "Ends the roadmap's active publication (STY-141 S2, STY-185 D4).\n\nRequires a JSON body (`{}` for no note). A roadmap already unpublished is answered as it\nis, with nothing written and `note` dropped; an exact retry answers the roadmap as it is\nnow. A retired or unknown roadmap answers `404`, and one the caller may not edit `403`.",
         "operationId": "unpublish_roadmap_api_v1_tenants__tenantSlug__roadmaps__roadmapId__unpublish_post",
         "parameters": [
           {
@@ -5738,6 +5812,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnpublishRoadmapRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {

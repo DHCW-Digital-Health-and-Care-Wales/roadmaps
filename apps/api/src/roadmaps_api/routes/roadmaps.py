@@ -193,6 +193,31 @@ class RoadmapScratchDeletedResponse(ApiResponseModel):
     status: Literal["ok"]
 
 
+class PublishRoadmapRequest(ApiRequestModel):
+    """The saved snapshot to publish, its publication precondition and an optional note (STY-185).
+
+    `expectedPublishedSnapshotId` is required: `null` expects the roadmap to be
+    unpublished, and a UUID expects the active publication to pin that snapshot; a
+    mismatch answers `409 roadmap.publication_conflict` unless the active publication
+    already pins `snapshotId` (convergent no-op; D3, D8). `note` is optional and stored
+    on the `'publish'` change set when it commits, or dropped on a no-op (D4).
+    """
+
+    snapshot_id: UUID
+    expected_published_snapshot_id: UUID | None
+    note: ChangeSetNote | None = None
+
+
+class UnpublishRoadmapRequest(ApiRequestModel):
+    """Optional note when ending the roadmap's active publication (STY-185 D4).
+
+    Requires a JSON body (`{}` for no note); `note` is stored on the `'unpublish'` change
+    set when it commits, or dropped when the roadmap is already unpublished.
+    """
+
+    note: ChangeSetNote | None = None
+
+
 class SaveRoadmapRequest(ApiRequestModel):
     """The scratch to save, named by the version its last write answered (STY-147 D4).
 
@@ -352,16 +377,28 @@ def publish_roadmap(
     tenant: CurrentTenant,
     roadmaps: RoadmapsSvc,
     roadmap_id: Annotated[UUID, Path(alias="roadmapId")],
+    body: PublishRoadmapRequest,
     idempotency_key: IdempotencyKey,
 ) -> RoadmapResponse:
-    """Publishes the roadmap's latest snapshot, ending an older publication (STY-141 S1).
+    """Pins a chosen valid v2 snapshot of the roadmap, ending an older publication (STY-185).
 
-    Bodyless. A roadmap already published at its latest snapshot is answered as it is,
-    with nothing written; an exact retry answers the roadmap as it is now. A retired or
-    unknown roadmap answers `404`, and one the caller may not edit `403`.
+    Requires a JSON body naming `snapshotId`, `expectedPublishedSnapshotId` (`null` when
+    expecting unpublished) and an optional `note`. A roadmap already publishing `snapshotId`
+    is answered as it is with nothing written and `note` dropped; a precondition mismatch
+    answers `409 roadmap.publication_conflict`; an unreadable or pre-v2 snapshot answers
+    `409 roadmap.snapshot_unreadable`. An exact retry answers the roadmap as it is now. A
+    retired, unknown or foreign roadmap or snapshot answers `404`, and a roadmap the caller
+    may not edit `403`.
     """
     return _roadmap(
-        roadmaps.publish_roadmap(tenant, idempotency_key=idempotency_key, roadmap_id=roadmap_id)
+        roadmaps.publish_roadmap(
+            tenant,
+            idempotency_key=idempotency_key,
+            roadmap_id=roadmap_id,
+            snapshot_id=body.snapshot_id,
+            expected_published_snapshot_id=body.expected_published_snapshot_id,
+            note=body.note,
+        )
     )
 
 
@@ -373,16 +410,22 @@ def unpublish_roadmap(
     tenant: CurrentTenant,
     roadmaps: RoadmapsSvc,
     roadmap_id: Annotated[UUID, Path(alias="roadmapId")],
+    body: UnpublishRoadmapRequest,
     idempotency_key: IdempotencyKey,
 ) -> RoadmapResponse:
-    """Ends the roadmap's active publication (STY-141 S2).
+    """Ends the roadmap's active publication (STY-141 S2, STY-185 D4).
 
-    Bodyless. A roadmap already unpublished is answered as it is, with nothing written; an
-    exact retry answers the roadmap as it is now. A retired or unknown roadmap answers
-    `404`, and one the caller may not edit `403`.
+    Requires a JSON body (`{}` for no note). A roadmap already unpublished is answered as it
+    is, with nothing written and `note` dropped; an exact retry answers the roadmap as it is
+    now. A retired or unknown roadmap answers `404`, and one the caller may not edit `403`.
     """
     return _roadmap(
-        roadmaps.unpublish_roadmap(tenant, idempotency_key=idempotency_key, roadmap_id=roadmap_id)
+        roadmaps.unpublish_roadmap(
+            tenant,
+            idempotency_key=idempotency_key,
+            roadmap_id=roadmap_id,
+            note=body.note,
+        )
     )
 
 
@@ -612,8 +655,10 @@ def save_roadmap(
 
     With `republishIfPublished`, a roadmap published when the save holds its lock is
     republished in the same transaction, and one a caller may not publish answers `403`,
-    nothing saved (STY-148 S1). An optional `note` is stored with the save, or with the
-    publication when only publication happens, and dropped when nothing changes (STY-224).
+    nothing saved (STY-148 S1); an unreadable or pre-v2 snapshot to publish answers
+    `409 roadmap.snapshot_unreadable`, rolling back the whole save (STY-185 D5). An
+    optional `note` is stored with the save, or with the publication when only publication
+    happens, and dropped when nothing changes (STY-224).
     """
     publish = PublishMode.IF_PUBLISHED if body.republish_if_published else PublishMode.NONE
     with _answering_save_refusals():
@@ -642,9 +687,10 @@ def save_and_publish_roadmap(
     """Saves the caller's scratch and publishes the roadmap, in one transaction (STY-148 S1).
 
     Answers as `POST …/save` does, and refuses as it does, nothing saved or published; the
-    roadmap is published at its latest snapshot whether or not the save changed it. An
-    optional `note` follows the same ownership and idempotency rules as `POST …/save`
-    (STY-224).
+    roadmap is published at its latest snapshot whether or not the save changed it,
+    refusing an unreadable or pre-v2 snapshot with `409 roadmap.snapshot_unreadable` and
+    rolling back the whole transaction (STY-185 D5). An optional `note` follows the same
+    ownership and idempotency rules as `POST …/save` (STY-224).
     """
     with _answering_save_refusals():
         saved = saves.save_roadmap(

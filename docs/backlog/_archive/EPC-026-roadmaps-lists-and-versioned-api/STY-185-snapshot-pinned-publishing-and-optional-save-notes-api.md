@@ -1,9 +1,9 @@
 # STY-185: Pin the reviewed snapshot when publishing a roadmap
 
-- **Status**: Proposed — Standalone publication follows single-snapshot reads and Save notes.
+- **Status**: Done — `POST …/publish` pins a chosen validated v2 snapshot under `expectedPublishedSnapshotId` (`409 roadmap.publication_conflict`), `POST …/publish` and `POST …/unpublish` require JSON bodies with optional `note`, `roadmap_save._publish` shares publish-time v2 snapshot validation, `ApiRoadmapRepository` caches snapshot IDs and handles `roadmap.publication_conflict`, and `ADR-015` is amended
 - **Type**: Feature
 - **Area**: API + Infrastructure + Docs
-- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
+- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../../EPC-026-roadmaps-lists-and-versioned-api/README.md)
 - **Depends on**: STY-141 (hard, Done), STY-148 (hard, Done), STY-154 (hard, Done), STY-175 (hard, Done), STY-184 (hard, Done), STY-224 (hard, Done)
 - **Binding ADRs**: ADR-015 §Editing, §History, §Publication, §STY-130 and STY-132
   amendments, §STY-140 amendments, §STY-166 amendments; ADR-017 §Errors, §The contract
@@ -141,7 +141,7 @@ latestSnapshotId, publishedSnapshotId }`) populated from every `RoadmapResponse`
   to `{ status: "changed", roadmap }` (or `roadmap-not-found` if absent), and tightens
   `asAsked` on publish to `answered.publication?.snapshotId === snapshotId`
   (`answered.publication === null` on unpublish).
-- **D10** (owner, 2026-12-16, sizing approval): [STY-224](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-224-accept-notes-on-roadmap-saves.md) takes S3,
+- **D10** (owner, 2026-12-16, sizing approval): [STY-224](STY-224-accept-notes-on-roadmap-saves.md) takes S3,
   the Save side of D4 and D6–D7, superseding D7's PR timing. Keep S1,
   S2 and S4 here. Apply D3–D5 and D8–D9 to standalone publication and
   D5's validation to every publish path. STY-222 provides D2's status shape.
@@ -149,9 +149,9 @@ latestSnapshotId, publishedSnapshotId }`) populated from every `RoadmapResponse`
 ## Starting point
 
 - Audited at `edd15b8a` (2026-12-13);
-  [STY-224](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-224-accept-notes-on-roadmap-saves.md)
+  [STY-224](STY-224-accept-notes-on-roadmap-saves.md)
   and
-  [STY-184](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md)
+  [STY-184](STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md)
   have since delivered the save-side note pieces (`wire.ChangeSetNote`,
   `open_editable_change(..., note=...)`, save `request_hash` note hashing) and shared v2
   snapshot validation:
@@ -195,3 +195,92 @@ snapshot_id)` and `uq_publications_tenant_id_roadmap_id_active` on `ended_at IS 
 - Editor snapshot browsing (`STY-229`, `STY-188`) and publication rollback UI (`STY-218`).
 - Restoring an earlier snapshot into the shared draft (`STY-190`, `Placeholder`).
 - Discarding the shared draft back to the published version (`STY-193`, `Placeholder`).
+
+## Delivery
+
+### Departures
+
+- `apps/api/openapi-public.json` and `packages/api-types/src/public/generated/{types,zod}.gen.ts`
+  gained `"roadmap.publication_conflict"` inside the shared `ErrorCode` enum when
+  regenerating the contract (the same shared-enum behaviour as `STY-184`'s
+  `"roadmap.snapshot_unreadable"`). No public read path or response schema changed.
+- S1's original wording predated D2 (`STY-222`) and D10 (`STY-224`): `RoadmapResponse`
+  carries `latestSnapshot`, `publication` and `hasUnpublishedChanges` rather than flat
+  `published`/`publishedSnapshotId`, and S3 / save-side D4, D6 and D7 were delivered in
+  `STY-224`.
+
+### Contract for dependents
+
+- **Standalone publication & unpublication (`STY-187`, `STY-218`, `STY-192`).**
+  - `POST /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/publish` (`roadmaps:publish`
+    and the roadmap edit right) takes required JSON `PublishRoadmapRequest`
+    (`snapshotId: UUID`, required `expectedPublishedSnapshotId: UUID | null`, optional
+    `note: ChangeSetNote | None = None`; `extra="forbid"`, non-JSON refused `415`).
+  - Under the roadmap lock, execution runs strictly in order:
+    `open_editable_change(..., note=note)` (checking edit right `FOR SHARE` and detecting
+    replay under lock) → replay `200 OK` → shared
+    `services/roadmap_snapshots.py:load_resolved_snapshot` (explicit `(tenant_id,
+scope="roadmap", scope_id=roadmap_id, id=snapshot_id)` load raising
+    `404 request.not_found` for unknown, foreign-roadmap, foreign-tenant or `'lists'`
+    snapshots, then resolving current lists and raising `409 roadmap.snapshot_unreadable`,
+    logging `roadmap_snapshot.unreadable` cleanly without payload or `note`; valid earlier
+    v2 snapshots naming still-stored retired list entries are accepted) → convergent no-op
+    (`active.snapshot_id == snapshot_id` rolls back with no change set, drops `note`,
+    leaves `Idempotency-Key` unpersisted, answers `200 OK`) → precondition check
+    (`PublicationPrecondition(expected_published_snapshot_id)`; mismatch rolls back and
+    raises `409 roadmap.publication_conflict` with `params: {}`) → end active publication
+    and insert new active publication pinning `snapshotId` (leaving shared draft,
+    `roadmap_items` and `roadmaps.last_updated` unchanged).
+  - `POST /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/unpublish` (`roadmaps:publish`
+    and the roadmap edit right) takes required JSON `UnpublishRoadmapRequest` (`{}` for no
+    note; optional `note: ChangeSetNote | None = None`), hashes normalised `note` into
+    `request_hash`, and converges with rollback and dropped `note` when already
+    unpublished.
+  - Notes on standalone `'publish'` and `'unpublish'` change sets sit within
+    `content:redact` scope and never enter structured logs or error `params` (`ADR-015`
+    _STY-224 amendments_ and _STY-185 amendments_).
+- **Shared publish-time validation across save-backed publish (`STY-217`, `CHO-111`).**
+  - `services/roadmaps.py:pin_snapshot` (with `PublicationPrecondition` optional and
+    omitted on save-backed publish) delegates snapshot lookup and validation to
+    `services/roadmap_snapshots.py:load_resolved_snapshot` and is shared by
+    `RoadmapsService.publish_roadmap` and `roadmap_save._publish` (`PublishMode.ALWAYS` on
+    `POST …/save-and-publish` and `PublishMode.IF_PUBLISHED` on `POST …/save` with
+    `republishIfPublished: true`). When save-backed publishing refuses an unreadable/non-v2
+    snapshot with `409 roadmap.snapshot_unreadable`, the entire transaction rolls back and
+    the caller's private scratch is preserved (including on a converging
+    `save-and-publish`).
+  - `republishIfPublished` remains supported on `POST …/save` until `STY-187` stops
+    sending it and `CHO-111` removes it.
+- **Editor adapter & error mapping (`STY-227`, `STY-187`, `STY-218`).**
+  - `api-error.ts` maps `"roadmap.publication_conflict"` to
+    `{ kind: "unknown", retryable: false }`.
+  - `ApiRoadmapRepository` holds a temporary private `#snapshots` cache populated from
+    every `RoadmapResponse` (`listRoadmaps`, `addRoadmap`, `publishRoadmapChanges`,
+    `setRoadmapPublished`), fails closed (`AppError("unknown")`) with no cold list read if
+    uncached on standalone publish, maps `409 roadmap.publication_conflict` via one
+    `listRoadmaps()` read to `{ status: "changed", roadmap }` (or `roadmap-not-found` if
+    absent), and checks `answered.publication?.snapshotId === snapshotId` on standalone
+    publish replay. `STY-227`/`STY-187` retire `#snapshots` once the domain `Roadmap`
+    model carries draft and publication snapshot IDs.
+
+### Scenario evidence
+
+| Scenario                                                                                                                                                                                                        | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1 snapshot-pinned publish, rollback `S2 → S1`, unchanged draft & `last_updated`, retired list entries, public-read proof & `RoadmapResponse` status                                                            | `apps/api/tests/test_publish_roadmap_request.py`; `apps/api/tests/integration/test_publish_roadmap.py` (`test_publish_pins_s2_then_reverts_to_earlier_s1_and_re_pins_s2_verified_on_public_read` including `public_client` proof, `test_publish_allows_earlier_v2_snapshot_naming_still_stored_retired_list_entries`, `test_an_assigned_lead_unpublishes_a_roadmap_ending_its_publication`, `test_omitted_and_null_notes_hash_identically_for_replay`, `test_a_publish_key_reused_with_a_different_payload_answers_409_without_leaking_note`).                                                                                                                                                                                                                                                                                                             |
+| S2 foreign/unknown/`'lists'` `404`, unreadable/non-v2 `409` across standalone & save-backed publish, convergent no-op before precondition, `409 roadmap.publication_conflict`, idempotency, notes & non-leakage | `apps/api/tests/test_publish_roadmap_request.py`; `apps/api/tests/integration/test_publish_roadmap.py` (`404` unknown/foreign-roadmap/foreign-tenant/`'lists'`, `409 roadmap.snapshot_unreadable` non-v2/corrupt-JSONB/missing-list-entry/foreign-list-entry + public-read protection + clean logs, convergent no-op dropping `note` & unpersisted key, `409 roadmap.publication_conflict` including concurrent race & convergent-before-precondition, `409 request.idempotency_conflict` across `snapshotId`/`expectedPublishedSnapshotId`/`note`, `415`/`422` media-type & body validation, note & snapshot payload non-leakage across `422`/`409`/`403`/`404`); `apps/api/tests/integration/test_save_and_publish.py` & `test_roadmap_save_api.py` (D5 `_publish` validation, full rollback & scratch preservation on committing and converging saves). |
+| S4 `FOR SHARE` access-change races, authz matrix, OpenAPI & `packages/api-types`, `ApiRoadmapRepository` `#snapshots`, conflict refresh & tightened `asAsked`                                                   | `apps/api/tests/integration/test_access_change_races.py` (both race orders & replay-after-revocation for snapshot-pinned publish with `note` and unpublish with `note`, plus save & save-and-publish); `apps/api/tests/integration/test_authorisation.py` (`CALL_SPECS` JSON bodies, cross-tenant snapshot publish `404`); `apps/api/tests/test_openapi.py`, `test_export_openapi.py`, `test_wire_contract.py`, `test_logs.py`; `apps/editor/src/infrastructure/roadmaps-api/api-error.test.ts`, `api-roadmap-repository.test.ts`, `api-roadmap-repository-publish.test.ts`; `apps/editor/src/app/api-mode.test.tsx`; full-stack E2E suite run on PR CI.                                                                                                                                                                                                   |
+
+Test-first: delivered across four red-green slices before production edits. Slice 1
+(`test_publish_roadmap_request.py`) failed collection with `ImportError` for
+`PublishRoadmapRequest`/`UnpublishRoadmapRequest`, then passed green. Slice 2
+(`test_publish_roadmap.py`) failed on the new snapshot-pinned/precondition/note
+expectations before updating `services/roadmaps.py` and `routes/roadmaps.py`, then passed
+green. Slice 3 (`test_save_and_publish.py`, `test_roadmap_save_api.py`,
+`test_access_change_races.py`, `test_authorisation.py`) failed on the D5 `_publish`
+validation tests before wiring `pin_snapshot` into `roadmap_save._publish`, then passed
+green. Slice 4 (`pnpm editor:typecheck` failed on unmapped `"roadmap.publication_conflict"`
+in `api-error.ts`/`api-error.test.ts`; `api-roadmap-repository.test.ts` and
+`api-roadmap-repository-publish.test.ts` failed on the D9 `#snapshots`, JSON body,
+`409 roadmap.publication_conflict` and tightened `asAsked` assertions) passed green after
+updating `api-error.ts` and `api-roadmap-repository.ts`.

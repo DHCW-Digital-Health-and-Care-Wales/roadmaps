@@ -48,6 +48,7 @@ class ErrorCode(StrEnum):
     ROADMAP_SHORT_NAME_TAKEN = "roadmap.short_name_taken"
     ROADMAP_CHOICE_NOT_LISTED = "roadmap.choice_not_listed"
     ROADMAP_CONFLICT = "roadmap.conflict"
+    ROADMAP_PUBLICATION_CONFLICT = "roadmap.publication_conflict"
     ROADMAP_SNAPSHOT_UNREADABLE = "roadmap.snapshot_unreadable"
     SCRATCH_VERSION_CONFLICT = "scratch.version_conflict"
     SCRATCH_UNREADABLE = "scratch.unreadable"
@@ -119,6 +120,10 @@ _ERRORS: Final[dict[ErrorCode, tuple[HTTPStatus, str]]] = {
     ErrorCode.ROADMAP_CONFLICT: (
         HTTPStatus.CONFLICT,
         "This roadmap was changed by someone else.",
+    ),
+    ErrorCode.ROADMAP_PUBLICATION_CONFLICT: (
+        HTTPStatus.CONFLICT,
+        "This roadmap's published version was changed by someone else.",
     ),
     ErrorCode.ROADMAP_SNAPSHOT_UNREADABLE: (
         HTTPStatus.CONFLICT,

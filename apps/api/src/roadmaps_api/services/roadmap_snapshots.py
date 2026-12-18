@@ -7,8 +7,8 @@ lists resolved (active and retired) in one `REPEATABLE READ READ ONLY` transacti
 looking up any snapshot and deriving `is_published` and `is_latest_draft` from the
 roadmap's active publication and latest saved snapshot in that same transaction so markers
 stay consistent across list pages and single-snapshot reads (STY-223, STY-184 D4-D10).
-`resolve_stored_snapshot` is the shared v2 snapshot validator reused by publish paths
-(`STY-185` D5).
+`load_resolved_snapshot` is the shared load-and-validate entry reused by preview and
+every publish path (`STY-185` D5).
 """
 
 import logging
@@ -139,7 +139,7 @@ def _refuse_unreadable(
     raise ApiError(ErrorCode.ROADMAP_SNAPSHOT_UNREADABLE) from None
 
 
-def resolve_stored_snapshot(
+def _resolve_stored_snapshot(
     session: Session,
     *,
     tenant_id: UUID,
@@ -148,8 +148,8 @@ def resolve_stored_snapshot(
 ) -> ResolvedRoadmapSnapshot:
     """Parses a stored v2 snapshot and resolves its current tenant list entries (STY-184 D6, D7).
 
-    Shared by `GET …/snapshots/{snapshotId}` and publish-time validation (`STY-185` D5).
-    Refuses any non-v2, corrupt-JSONB or missing-list-entry snapshot with
+    Called via `load_resolved_snapshot` for snapshot preview and publish-time validation
+    (`STY-185` D5). Refuses any non-v2, corrupt-JSONB or missing-list-entry snapshot with
     `409 roadmap.snapshot_unreadable`, logging parsed UUIDs (`tenant_id`, `roadmap_id`,
     `stored.snapshot.id`) and the closed `Unreadable` reason alone at `error` level —
     never payload text.
@@ -198,6 +198,25 @@ def _snapshot_roadmap_content(resolved: ResolvedRoadmapSnapshot) -> SnapshotRoad
         vision=resolved.vision,
         service_description=resolved.service_description,
     )
+
+
+def load_resolved_snapshot(
+    session: Session, *, tenant_id: UUID, roadmap_id: UUID, snapshot_id: UUID
+) -> tuple[ReadStoredSnapshot, ResolvedRoadmapSnapshot]:
+    """Loads one roadmap snapshot by `(tenant_id, roadmap_id, snapshot_id)` and resolves it.
+
+    Unknown, foreign-roadmap, foreign-tenant and `'lists'` snapshots answer `404`; non-v2,
+    corrupt-JSONB or missing/foreign list-entry snapshots log `roadmap_snapshot.unreadable`
+    and answer `409 roadmap.snapshot_unreadable` (STY-184 D7, STY-185 D5). Shared by
+    snapshot preview and every publish path.
+    """
+    stored = RoadmapSnapshotsRepository(session, tenant_id).get_snapshot(roadmap_id, snapshot_id)
+    if stored is None:
+        raise ApiError(ErrorCode.NOT_FOUND)
+    resolved = _resolve_stored_snapshot(
+        session, tenant_id=tenant_id, roadmap_id=roadmap_id, stored=stored
+    )
+    return stored, resolved
 
 
 def _snapshot_roadmap_item(item: ResolvedSnapshotItem) -> SnapshotRoadmapItem:
@@ -272,16 +291,11 @@ class RoadmapSnapshotsService:
         with tenant.open_session() as session:
             begin_one_snapshot(session)
             roadmap = readable_roadmap(session, tenant, roadmap_id)
-            stored = RoadmapSnapshotsRepository(session, tenant.tenant_id).get_snapshot(
-                roadmap_id, snapshot_id
-            )
-            if stored is None:
-                raise ApiError(ErrorCode.NOT_FOUND)
-            resolved = resolve_stored_snapshot(
+            stored, resolved = load_resolved_snapshot(
                 session,
                 tenant_id=tenant.tenant_id,
                 roadmap_id=roadmap.roadmap.id,
-                stored=stored,
+                snapshot_id=snapshot_id,
             )
             latest_id = roadmap.latest_snapshot.id
             published_id = None if roadmap.publication is None else roadmap.publication.snapshot_id

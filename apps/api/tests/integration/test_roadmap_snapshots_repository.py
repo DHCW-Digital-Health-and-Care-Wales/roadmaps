@@ -320,15 +320,9 @@ def _seed_published_history(worker_database: str) -> PublishedOrderSeed:
         )
         for idx in range(2, 13):
             if idx % 2 == 0:
-                seeding.save(session, tenant, roadmap_id, f"interim-{idx}")
-                never_published_snapshots.add(
-                    seeding.snapshot_at(
-                        session, roadmap_id, seeding.latest_roadmap_revision(session, roadmap_id)
-                    )
-                )
-            seeding.save(session, tenant, roadmap_id, f"pub-snap-{idx}")
-            snap_rev = seeding.latest_roadmap_revision(session, roadmap_id)
-            snap_id = seeding.snapshot_at(session, roadmap_id, snap_rev)
+                interim_id, _ = seeding.save(session, tenant, roadmap_id, f"interim-{idx}")
+                never_published_snapshots.add(interim_id)
+            snap_id, snap_rev = seeding.save(session, tenant, roadmap_id, f"pub-snap-{idx}")
             at = SEED_TIME + timedelta(days=idx)
             pub = seeding.publish_snapshot(
                 session, tenant, roadmap_id, snap_id, f"pub-{idx}", published_at=at

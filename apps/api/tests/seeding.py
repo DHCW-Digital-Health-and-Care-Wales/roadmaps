@@ -44,6 +44,7 @@ from roadmaps_api.models import (
     Tag,
     Tenant,
 )
+from roadmaps_api.repositories.roadmap_snapshots import SnapshotAuthorKind
 from roadmaps_api.short_name import short_name_slug
 from tests import harness
 from tools.seed.factories import (
@@ -58,7 +59,6 @@ from tools.seed.factories import (
     OrganisationInput,
     PersonInput,
     PublicationInput,
-    RoadmapActorKind,
     RoadmapAssignmentInput,
     RoadmapInput,
     RoadmapItemInput,
@@ -509,16 +509,6 @@ def snapshot_at(session: Session, roadmap_id: UUID, revision: int) -> UUID:
     ).one()
 
 
-def latest_roadmap_revision(session: Session, roadmap_id: UUID) -> int:
-    """The latest change-set revision recorded for `roadmap_id`."""
-    return session.scalars(
-        select(ChangeSet.revision)
-        .where(ChangeSet.scope == "roadmap", ChangeSet.scope_id == roadmap_id)
-        .order_by(ChangeSet.revision.desc())
-        .limit(1)
-    ).one()
-
-
 def snapshot_created_at(session: Session, snapshot_id: UUID) -> datetime:
     """The `snapshots.created_at` timestamp stored for `snapshot_id`."""
     return session.scalars(select(Snapshot.created_at).where(Snapshot.id == snapshot_id)).one()
@@ -604,11 +594,27 @@ def _active_publication(session: Session, tenant_id: UUID, roadmap_id: UUID) -> 
     ).one_or_none()
 
 
-def save(session: Session, tenant_id: UUID, roadmap_id: UUID, key: str) -> None:
-    """A newer snapshot of the roadmap: its title saved in a `'system'` `'save'` change set."""
-    with roadmap_change_set(session, tenant_id, roadmap_id, key, kind="save"):
-        session.get_one(Roadmap, roadmap_id).title_en = f"Saved {key}"
-        session.flush()
+def save(
+    session: Session,
+    tenant_id: UUID,
+    roadmap_id: UUID,
+    key: str,
+    *,
+    note: str | None = None,
+) -> tuple[UUID, int]:
+    """A newer snapshot of the roadmap in a `'system'` `'save'` change set.
+
+    Returns `(snapshot_id, revision)`.
+    """
+    return save_as(
+        session,
+        tenant_id,
+        roadmap_id,
+        key,
+        actor_kind="system",
+        actor_ref="seed",
+        note=note,
+    )
 
 
 def save_as(  # noqa: PLR0913 - one keyword per change-set actor attribute
@@ -617,7 +623,7 @@ def save_as(  # noqa: PLR0913 - one keyword per change-set actor attribute
     roadmap_id: UUID,
     key: str,
     *,
-    actor_kind: RoadmapActorKind,
+    actor_kind: SnapshotAuthorKind,
     actor_person_id: UUID | None = None,
     actor_ref: str | None = None,
     note: str | None = None,

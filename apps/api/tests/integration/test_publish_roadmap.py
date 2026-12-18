@@ -255,7 +255,7 @@ def _signed_off(worker_database: str, change_set_id: uuid.UUID) -> bool:
         )
 
 
-def _in_admin_session(worker_database: str, write: Callable[[Session], None]) -> None:
+def _in_admin_session(worker_database: str, write: Callable[[Session], object]) -> None:
     with harness.admin_session(worker_database) as session:
         write(session)
         session.commit()

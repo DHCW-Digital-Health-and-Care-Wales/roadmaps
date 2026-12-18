@@ -150,7 +150,7 @@ def _snapshot_select(
     latest_pubs: Subquery,
     cursor_revision: SQLCoreOperations[int],
 ) -> _SnapshotSelect:
-    """Shared nine-column snapshot metadata projection for both keyset list orders."""
+    """Shared nine-column snapshot projection, keeping ended `publications` (`include_ended`)."""
     return select(
         Snapshot.id.label("id"),
         ChangeSet.revision.label("revision"),
@@ -161,7 +161,7 @@ def _snapshot_select(
         ChangeSet.note.label("note"),
         _outer(latest_pubs.c.last_published_at).label("last_published_at"),
         label("cursor_revision", cursor_revision),
-    )
+    ).execution_options(include_ended=True)
 
 
 def _list_all_select(
@@ -195,7 +195,6 @@ def _list_all_select(
         )
         .order_by(ChangeSet.revision.desc())
         .limit(limit + 1)
-        .execution_options(include_ended=True)
     )
     if before_revision is not None:
         statement = statement.where(ChangeSet.revision < before_revision)
@@ -234,7 +233,6 @@ def _list_published_select(
         )
         .order_by(latest_pubs.c.last_publish_revision.desc())
         .limit(limit + 1)
-        .execution_options(include_ended=True)
     )
     if before_revision is not None:
         statement = statement.where(latest_pubs.c.last_publish_revision < before_revision)

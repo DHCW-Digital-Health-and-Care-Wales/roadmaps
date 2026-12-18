@@ -21,11 +21,12 @@ import httpx2
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import Connection, Engine
+from sqlalchemy import Connection, Engine, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from roadmaps_api.app import create_app
 from roadmaps_api.authz import ShippedRoleKey, get_current_principal
+from roadmaps_api.models import ChangeSet
 from tests import harness, seeding
 from tests.seeding import SEED_TIME, TEST_SEED
 from tests.support import (
@@ -145,15 +146,7 @@ def env(
         pub2_at = SEED_TIME + timedelta(days=2)
         seeding.publish_snapshot(session, alpha, active, s2, "pub-active-2", published_at=pub2_at)
 
-        s3, rev3 = seeding.save_as(
-            session,
-            alpha,
-            active,
-            "save-system",
-            actor_kind="system",
-            actor_ref="seed",
-            note=None,
-        )
+        s3, rev3 = seeding.save(session, alpha, active, "save-system")
         assert rev3 == 5
 
         unpublished = seeding.roadmap(session, alpha, "never-published").id
@@ -339,20 +332,19 @@ def test_published_only_markers_unpublish_and_roadmaps_agreement(
         seeding.publish_snapshot(
             session, env.alpha, roadmap_id, november, "pub-nov-1", published_at=SEED_TIME
         )
-        interim, _ = seeding.save_as(
-            session, env.alpha, roadmap_id, "interim", actor_kind="system", actor_ref="seed"
-        )
-        december, dec_rev = seeding.save_as(
-            session, env.alpha, roadmap_id, "december", actor_kind="system", actor_ref="seed"
-        )
+        interim, _ = seeding.save(session, env.alpha, roadmap_id, "interim")
+        december, dec_rev = seeding.save(session, env.alpha, roadmap_id, "december")
         dec_at = SEED_TIME + timedelta(days=1)
         seeding.publish_snapshot(
             session, env.alpha, roadmap_id, december, "pub-dec", published_at=dec_at
         )
         nov_repub_at = SEED_TIME + timedelta(days=2)
-        seeding.publish_snapshot(
+        nov_repub = seeding.publish_snapshot(
             session, env.alpha, roadmap_id, november, "pub-nov-2", published_at=nov_repub_at
         )
+        nov_repub_rev = session.scalars(
+            select(ChangeSet.revision).where(ChangeSet.id == nov_repub.published_by_change_set_id)
+        ).one()
         session.commit()
 
     # Page 1: republished November is active publication; page 2: December is latest draft.
@@ -368,7 +360,8 @@ def test_published_only_markers_unpublish_and_roadmaps_agreement(
         p1_item["isPublished"],
         p1_item["isLatestDraft"],
     ) == (str(november), 1, iso_utc(nov_repub_at), True, False)
-    assert p1_body["nextBeforeRevision"] != 1
+    assert p1_body["nextBeforeRevision"] == nov_repub_rev
+    assert nov_repub_rev != 1
 
     p2 = _get(
         app,

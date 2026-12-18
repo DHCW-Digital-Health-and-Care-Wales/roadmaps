@@ -126,7 +126,7 @@ Test-first: delivered in two red-green slices before production edits. Slice 1
 `roadmaps_api.repositories.roadmap_snapshots`, then passed 3/3 PostgreSQL 18 tests with
 100% line and branch coverage. Slice 2 (`test_roadmap_snapshots_api.py`,
 `test_authorisation.py`) failed 33 of 54 tests before implementing the service and route,
-then passed 348/348 focused API tests (100% line and branch coverage on all new snapshot
+then passed 375/375 focused API tests (100% line and branch coverage on all new snapshot
 modules), 172/172 focused editor Vitest tests, `pnpm api:lint`, `pnpm api:typecheck`,
 `pnpm api:openapi:check`, `pnpm api-types:check`, `pnpm editor:typecheck`,
 `pnpm editor:lint`, `pnpm editor:build`, `pnpm format:check`, `pnpm test:docs` (420/420)

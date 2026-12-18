@@ -61,15 +61,15 @@ from roadmaps_api.repositories.change_set import (
     PersonRoadmapChangeKind,
     RoadmapChangeSetRepository,
 )
+from roadmaps_api.repositories.roadmap_snapshots import SnapshotAuthorKind
 from roadmaps_api.services.invitations import hash_invitation_token
 from roadmaps_api.services.sessions import hash_token
 from tools.seed.deterministic import request_hash_for
 from tools.seed.personas import LOCAL_MOCK_ISSUER, TenantSpec
 
-# The kinds a `'system'` roadmap change set takes (STY-116 D8, STY-140); a person creates
+# The kinds an internal roadmap change set takes (STY-116 D8, STY-140); a person creates
 # (STY-127).
 type SystemRoadmapChangeKind = Literal["import", "save", "retire", "publish", "unpublish"]
-type RoadmapActorKind = Literal["person", "platform_job", "system"]
 
 
 @dataclass(frozen=True)
@@ -424,7 +424,7 @@ def internal_roadmap_change_set(  # noqa: PLR0913 - one keyword per internal act
     request: ChangeSetRequest,
     *,
     kind: SystemRoadmapChangeKind = "save",
-    actor_kind: RoadmapActorKind,
+    actor_kind: SnapshotAuthorKind,
     actor_person_id: UUID | None = None,
     actor_ref: str | None = None,
 ) -> Generator[UUID]:
@@ -462,7 +462,6 @@ def system_roadmap_change_set(
         request,
         kind=kind,
         actor_kind="system",
-        actor_person_id=None,
         actor_ref="seed",
     ) as change_set_id:
         yield change_set_id

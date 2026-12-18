@@ -39,6 +39,7 @@ import type {
 } from "@/domain/roadmap/roadmap-scratch-repository"
 import { AppError } from "@/lib/errors"
 
+import type { SaveRefusalWrite } from "./save-refusals"
 import { createUuid7 } from "./uuid7"
 
 /**
@@ -274,6 +275,76 @@ export function privateScratchWrite({
     pendingTags: usedPending,
     resolvedTags: [...usedResolvedByKey.values()],
   }
+}
+
+/**
+ * Builds the `SaveRefusalWrite` context `refusedSave` needs when `POST …/save` or
+ * `POST …/save-and-publish` answers `409 roadmap.choice_not_listed` for a scratch saved
+ * through the live sync controller (STY-226 S1, STY-186 D9, D16): names every active
+ * tag ID from `item.tags`, `resolvedTags` and `pendingTags` without minting new IDs.
+ */
+export function saveRefusalWrite(
+  changes: RoadmapChanges,
+  seededPending: readonly ScratchTag[] = [],
+  seededResolved: readonly ScratchTag[] = [],
+): SaveRefusalWrite {
+  const usedIds = new Set<string>()
+  const resolvedByKey = indexSeededTags(seededResolved, usedIds)
+  const pendingByKey = indexSeededTags(
+    seededPending,
+    usedIds,
+    new Set(resolvedByKey.keys()),
+  )
+  const tagNames = new Map<string, LocalisedText>()
+
+  const valueTagIdsOf = (tags: readonly RoadmapTag[]): string[] => [
+    ...new Set(
+      tags.flatMap(({ id, en, cy }) => {
+        if (id !== null) {
+          if (!tagNames.has(id)) tagNames.set(id, { en, cy })
+          return [id]
+        }
+        const key = tagNameKey(en)
+        const known = resolvedByKey.get(key) ?? pendingByKey.get(key)
+        if (known === undefined) return []
+        if (!tagNames.has(known.id)) {
+          tagNames.set(known.id, { en: known.en, cy: known.cy })
+        }
+        return [known.id]
+      }),
+    ),
+  ]
+
+  const items: ScratchItemChange[] = sentEdits(changes).flatMap(
+    ({ item, fields }) => {
+      if (item.id === null) return []
+      const tags = sent("tags", fields.tags)
+      const organisations = sent("organisationIds", fields.organisationIds)
+      const edited: ScratchItemFieldChanges = {
+        ...(tags && {
+          tagIds: {
+            base: [],
+            value: valueTagIdsOf(pendingTags(item, tags.value)),
+          },
+        }),
+        ...(organisations && {
+          organisationIds: {
+            base: [],
+            value: organisationIdsOf(organisations.value),
+          },
+        }),
+      }
+      return Object.keys(edited).length === 0
+        ? []
+        : [{ itemId: item.id, fields: edited }]
+    },
+  )
+
+  const newItems: ScratchNewItem[] = changes.newItems.map((newItem) =>
+    scratchNewItem(newItem, valueTagIdsOf),
+  )
+
+  return { request: { items, newItems }, tagNames }
 }
 
 /** `""` as the API's none. */

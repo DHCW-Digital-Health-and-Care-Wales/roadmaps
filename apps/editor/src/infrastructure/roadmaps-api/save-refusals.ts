@@ -1,4 +1,5 @@
 import {
+  type PutRoadmapScratchRequest,
   zLocalisedTextResponse,
   zRoadmapItemResponse,
   zRoadmapTagResponse,
@@ -8,6 +9,7 @@ import { z } from "zod/mini"
 import { isCalendarDate } from "@/domain/roadmap/calendar-date"
 import { changedFields } from "@/domain/roadmap/find-edited-item"
 import { detailsOf, detailsValue } from "@/domain/roadmap/item-details"
+import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import {
   type Conflict,
   EDITABLE_ITEM_FIELDS,
@@ -29,7 +31,7 @@ import { isRoadmapPlacement } from "@/domain/roadmap/roadmap-placement"
 import { AppError } from "@/lib/errors"
 
 import { ApiError } from "./api-error"
-import { type ScratchWrite, sentValue } from "./roadmap-scratch"
+import { sentValue } from "./roadmap-scratch"
 import { toLocalisedText } from "./to-localised-text"
 import { toRoadmapItem } from "./to-roadmap-item"
 
@@ -113,6 +115,12 @@ function outsideContract(code: string): AppError {
   })
 }
 
+/** The sent item links and tag names `refusedSave` needs to map `choice_not_listed`. */
+export interface SaveRefusalWrite {
+  readonly request: Pick<PutRoadmapScratchRequest, "items" | "newItems">
+  readonly tagNames: ReadonlyMap<string, LocalisedText>
+}
+
 /** What a save refused for a co-lead's change or a choice no longer listed comes to. */
 export type SaveRefusal = Extract<
   PublishOutcome,
@@ -130,7 +138,7 @@ export type SaveRefusal = Extract<
 export function refusedSave(
   error: unknown,
   changes: RoadmapChanges,
-  write: ScratchWrite,
+  write: SaveRefusalWrite,
 ): SaveRefusal | null {
   if (!(error instanceof ApiError)) return null
   if (error.code === "roadmap.conflict") {
@@ -322,7 +330,7 @@ function itemConflict(
 function unlistedOf(
   { fields, items }: z.infer<typeof zChoiceNotListedParams>,
   changes: RoadmapChanges,
-  { request, tagNames }: ScratchWrite,
+  { request, tagNames }: SaveRefusalWrite,
 ): UnlistedChoices {
   const sent = new Map<
     string,

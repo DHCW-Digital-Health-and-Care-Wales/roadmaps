@@ -17,10 +17,11 @@ import type { ReactNode } from "react"
 import { AppProviders, type AppServices } from "@/app/providers"
 import { createAppRouter } from "@/app/router"
 import type { AppInfo } from "@/components/layout/app-info"
-import type {
-  AuthMode,
-  AuthState,
-  SignInProviders,
+import {
+  heldApiSessionOf,
+  type AuthMode,
+  type AuthState,
+  type SignInProviders,
 } from "@/domain/auth/auth-client"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapRepository } from "@/domain/roadmap/roadmap-repository"
@@ -127,7 +128,14 @@ function createTestServices({
     },
     currentSession: () => currentAuthSession(authClient),
   })
-  const heldState = createAppHeldState(queryClient)
+  const heldState = createAppHeldState(queryClient, {
+    scratchRepositoryFor,
+    getPersonId: () =>
+      heldApiSessionOf(authClient.getSnapshot())?.personId ?? null,
+    onUnauthenticated: () => {
+      authClient.reportUnauthenticated()
+    },
+  })
   const authClient = createFakeAuthClient(authState, {
     mode: authMode,
     providers: signInProviders,

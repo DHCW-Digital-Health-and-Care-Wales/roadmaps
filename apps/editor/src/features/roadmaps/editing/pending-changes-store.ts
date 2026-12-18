@@ -81,6 +81,16 @@ export interface PendingChangesStore {
   readonly getSnapshot: () => PendingChangesSnapshot
   readonly subscribe: (listener: () => void) => () => void
   /**
+   * Notifies `listener` whenever `update(roadmapId, ...)` changes `roadmapId`'s edits
+   * (including when an edit or undo leaves none). Never fires for `discard`,
+   * `discardAll`, or `removeRoadmap`, so lifecycle let-go can never trigger a zero-edit
+   * scratch delete (STY-186 D15).
+   */
+  readonly subscribeUpdates: (
+    roadmapId: string,
+    listener: (changes: RoadmapChanges | undefined) => void,
+  ) => () => void
+  /**
    * Replaces a roadmap's changes with `edit`'s result, its pending orders settled
    * against the roadmap's items as last read (`settleOrders`); none left removes the
    * entry.
@@ -128,6 +138,18 @@ export function createPendingChangesStore(
     undefined,
 ): PendingChangesStore {
   const store = createExternalStore(EMPTY)
+  const updateListeners = new Map<
+    string,
+    Set<(changes: RoadmapChanges | undefined) => void>
+  >()
+  const notifyUpdates = (
+    roadmapId: string,
+    changes: RoadmapChanges | undefined,
+  ) => {
+    const listeners = updateListeners.get(roadmapId)
+    if (!listeners) return
+    for (const listener of [...listeners]) listener(changes)
+  }
   const patch = (next: Partial<PendingChangesSnapshot>) => {
     const snapshot = { ...store.getSnapshot(), ...next }
     store.setSnapshot({
@@ -139,6 +161,20 @@ export function createPendingChangesStore(
   return {
     getSnapshot: store.getSnapshot,
     subscribe: store.subscribe,
+    subscribeUpdates(roadmapId, listener) {
+      let listeners = updateListeners.get(roadmapId)
+      if (!listeners) {
+        listeners = new Set()
+        updateListeners.set(roadmapId, listeners)
+      }
+      listeners.add(listener)
+      return () => {
+        const current = updateListeners.get(roadmapId)
+        if (!current) return
+        current.delete(listener)
+        if (current.size === 0) updateListeners.delete(roadmapId)
+      }
+    },
     update(roadmapId, edit) {
       const { changes } = store.getSnapshot()
       const current = changes.get(roadmapId)
@@ -151,6 +187,7 @@ export function createPendingChangesStore(
       if (emptied) updated.delete(roadmapId)
       else updated.set(roadmapId, next)
       patch({ changes: updated })
+      notifyUpdates(roadmapId, emptied ? undefined : next)
     },
     discard(roadmapId) {
       const { changes } = store.getSnapshot()

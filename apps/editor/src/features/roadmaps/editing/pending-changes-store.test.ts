@@ -258,4 +258,31 @@ describe("createPendingChangesStore", () => {
     store.finishPublish("producta", null)
     expect(discardable(store.getSnapshot(), "producta")).toBe(true)
   })
+
+  it("notifies update subscribers only on update (including edit-to-empty), never on discard, discardAll or removeRoadmap (STY-186 D15)", () => {
+    const store = createPendingChangesStore()
+    const seen: (typeof retitled | undefined)[] = []
+    const unsubscribe = store.subscribeUpdates("producta", (changes) => {
+      seen.push(changes)
+    })
+
+    store.update("producta", () => retitled)
+    store.update("productb", () => retitled)
+    store.update("producta", (changes) =>
+      editRoadmap(changes, roadmap, { title: "Product A" }),
+    )
+    expect(seen).toEqual([retitled, undefined])
+
+    store.update("producta", () => retitled)
+    store.discard("producta")
+    store.update("producta", () => retitled)
+    store.discardAll()
+    store.update("producta", () => retitled)
+    store.removeRoadmap("producta")
+    expect(seen).toEqual([retitled, undefined, retitled, retitled, retitled])
+
+    unsubscribe()
+    store.update("producta", () => retitled)
+    expect(seen).toHaveLength(5)
+  })
 })

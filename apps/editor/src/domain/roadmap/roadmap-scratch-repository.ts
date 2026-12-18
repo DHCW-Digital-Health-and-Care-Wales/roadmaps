@@ -1,5 +1,12 @@
+import type { LocalisedText } from "./localised-text"
 import type { Roadmap } from "./roadmap"
-import type { RoadmapChanges } from "./roadmap-changes"
+import type {
+  Conflict,
+  ItemChanges,
+  ItemRemoval,
+  NotListedRefusal,
+  RoadmapChanges,
+} from "./roadmap-changes"
 import type { RoadmapItem, RoadmapTag } from "./roadmap-item"
 import type { RepositoryReadOptions } from "./roadmap-repository"
 
@@ -106,12 +113,77 @@ export type DiscardScratchOutcome =
   | { readonly status: "version-conflict" }
   | { readonly status: "not-found" }
 
+/** One private tag to resolve against the tenant's tag list at Save time (STY-186 D2, D9). */
+export interface TagResolutionRequest {
+  /** Existing private pending UUIDv7 when assigned, or `null` to mint one. */
+  readonly id: string | null
+  readonly en: string
+}
+
+/** One active tag matched or created by `POST /tags`. */
+export interface ResolvedTagMatch {
+  /** The UUIDv7 sent to `POST /tags` (either the pending tag's or freshly minted). */
+  readonly requestedId: string
+  /** The active tenant tag answered (`tag.id !== requestedId` when an existing tag matched). */
+  readonly tag: ScratchTag
+}
+
+/** What resolving active pending tags before Save came to (STY-186 D2, D9). */
+export type ResolveTagsOutcome =
+  | {
+      readonly status: "resolved"
+      readonly tags: readonly ResolvedTagMatch[]
+    }
+  | {
+      readonly status: "retired"
+      /** Names of retired tenant tags (`409 tag.retired`) to report as `not-listed`. */
+      readonly retired: readonly LocalisedText[]
+      /** Any active tags resolved beside the retired ones, so their IDs are kept. */
+      readonly resolved: readonly ResolvedTagMatch[]
+    }
+
+/**
+ * Which API save route commits the caller's scratch:
+ * - `"save"`: `POST …/save` with `republishIfPublished: true` (STY-186 D9 parity until STY-187).
+ * - `"save-and-publish"`: `POST …/save-and-publish` (STY-186 D16).
+ */
+export type SaveScratchMode = "save" | "save-and-publish"
+
+/** What saving a synced scratch sends (STY-226 S1, STY-186 D9, D16). */
+export interface SaveScratchInput {
+  readonly mode: SaveScratchMode
+  /** The exact stored scratch version (`scratchVersion`) to save. */
+  readonly scratchVersion: string
+  /** The changes held in that scratch, for mapping conflict and choice refusals. */
+  readonly changes: RoadmapChanges
+  /** Private pending tags known to the controller, for refusal tag naming. */
+  readonly pendingTags?: readonly ScratchTag[]
+  /** Resolved tenant tags known to the controller, for refusal tag naming. */
+  readonly resolvedTags?: readonly ScratchTag[]
+}
+
+/** What saving a synced scratch came to (STY-226 S1–S2, STY-186 D9, D16). */
+export type SaveScratchOutcome =
+  | { readonly status: "saved"; readonly public: boolean }
+  | { readonly status: "unconfirmed" }
+  | { readonly status: "version-conflict" }
+  | { readonly status: "unreadable" }
+  | { readonly status: "roadmap-not-found" }
+  | {
+      readonly status: "refused"
+      readonly conflicts: Conflict[]
+      readonly missingItems: (ItemChanges | ItemRemoval)[]
+    }
+  | NotListedRefusal
+
 /**
  * API-only port for a tenant's private server scratches (ADR-002, STY-225 S2, STY-186 D2),
  * bound to one tenant so the shared `RoadmapRepository` and Google Sheets adapter stay
  * unchanged. Rejects with an `AppError` for auth (`unauthenticated`), permission
  * (`forbidden`) and transport/server failures, and with the signal's abort reason on
- * read cancellation. Writes and discards are never replayed on network failure.
+ * read cancellation. Writes, discards and tag resolutions are never replayed on network
+ * failure; `saveScratch` replays once under one idempotency key and never retries a
+ * version conflict blindly.
  */
 export interface RoadmapScratchRepository {
   /**
@@ -135,6 +207,15 @@ export interface RoadmapScratchRepository {
     roadmap: Pick<Roadmap, "itemsLocation">,
     guard: DiscardScratchGuard,
   ): Promise<DiscardScratchOutcome>
+  /** Resolves active pending tags via `POST /tags` with their stable UUIDv7s. */
+  resolveTags(
+    tags: readonly TagResolutionRequest[],
+  ): Promise<ResolveTagsOutcome>
+  /** Saves the synced scratch at `scratchVersion` without a parity shim or blind retry. */
+  saveScratch(
+    roadmap: Pick<Roadmap, "itemsLocation">,
+    input: SaveScratchInput,
+  ): Promise<SaveScratchOutcome>
 }
 
 /**

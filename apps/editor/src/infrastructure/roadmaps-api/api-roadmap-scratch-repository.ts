@@ -1,17 +1,29 @@
 import {
+  type MatchOrAddTagRequest,
+  type SaveAndPublishRoadmapRequest,
+  type SaveRoadmapRequest,
   zGetRoadmapScratchResponse,
+  zRoadmapResponse,
   zRoadmapScratchDeletedResponse,
   zRoadmapScratchResponse,
+  zRoadmapTagResponse,
 } from "@roadmaps/api-types"
 
+import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
+import { collapseTagName, tagNameKey } from "@/domain/roadmap/roadmap-changes"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import type { RepositoryReadOptions } from "@/domain/roadmap/roadmap-repository"
 import type {
   DiscardScratchGuard,
   DiscardScratchOutcome,
   ReadScratchOutcome,
+  ResolvedTagMatch,
+  ResolveTagsOutcome,
   RoadmapScratchRepository,
+  SaveScratchInput,
+  SaveScratchOutcome,
+  TagResolutionRequest,
   WriteScratchInput,
   WriteScratchOutcome,
 } from "@/domain/roadmap/roadmap-scratch-repository"
@@ -20,8 +32,11 @@ import { AppError } from "@/lib/errors"
 import { ApiError } from "./api-error"
 import type { ApiHttpClient } from "./api-http-client"
 import type { RoadmapItemsRevisionReader } from "./roadmap-items-revisions"
-import { privateScratchWrite } from "./roadmap-scratch"
+import { privateScratchWrite, saveRefusalWrite } from "./roadmap-scratch"
 import { hydrateScratch } from "./roadmap-scratch-hydration"
+import { refusedSave } from "./save-refusals"
+import { sendReplayingOnce } from "./send-replaying-once"
+import { createUuid7 } from "./uuid7"
 
 interface ApiRoadmapScratchRepositoryOptions {
   http: ApiHttpClient
@@ -166,7 +181,110 @@ export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
     }
   }
 
+  #roadmapPath(roadmap: Pick<Roadmap, "itemsLocation">): string {
+    return `${this.#tenantPath}/roadmaps/${encodeURIComponent(roadmap.itemsLocation)}`
+  }
+
   #scratchPath(roadmap: Pick<Roadmap, "itemsLocation">): string {
-    return `${this.#tenantPath}/roadmaps/${encodeURIComponent(roadmap.itemsLocation)}/scratch`
+    return `${this.#roadmapPath(roadmap)}/scratch`
+  }
+
+  async resolveTags(
+    tags: readonly TagResolutionRequest[],
+  ): Promise<ResolveTagsOutcome> {
+    const seen = new Set<string>()
+    const resolved: ResolvedTagMatch[] = []
+    const retired: LocalisedText[] = []
+
+    for (const entry of tags) {
+      const en = collapseTagName(entry.en)
+      if (en === "") {
+        throw new AppError("unknown", {
+          message: "A pending tag's English name is blank",
+        })
+      }
+      const key = tagNameKey(en)
+      if (seen.has(key)) continue
+      seen.add(key)
+
+      const requestedId = entry.id ?? createUuid7()
+      const body: MatchOrAddTagRequest = {
+        id: requestedId,
+        name: { en, cy: null },
+      }
+      try {
+        const answer = await this.#http.post(
+          `${this.#tenantPath}/tags`,
+          zRoadmapTagResponse,
+          { body, idempotencyKey: crypto.randomUUID() },
+        )
+        resolved.push({
+          requestedId,
+          tag: {
+            id: answer.id,
+            en: answer.name.en,
+            cy: answer.name.cy ?? "",
+          },
+        })
+      } catch (error) {
+        if (!(error instanceof ApiError) || error.code !== "tag.retired") {
+          throw error
+        }
+        retired.push({ en, cy: "" })
+      }
+    }
+
+    return retired.length > 0
+      ? { status: "retired", retired, resolved }
+      : { status: "resolved", tags: resolved }
+  }
+
+  async saveScratch(
+    roadmap: Pick<Roadmap, "itemsLocation">,
+    input: SaveScratchInput,
+  ): Promise<SaveScratchOutcome> {
+    if (input.scratchVersion.trim() === "") {
+      throw new AppError("unknown", {
+        message: "Saving a scratch requires a non-blank scratchVersion",
+      })
+    }
+    const body: SaveRoadmapRequest | SaveAndPublishRoadmapRequest =
+      input.mode === "save"
+        ? { scratchVersion: input.scratchVersion, republishIfPublished: true }
+        : { scratchVersion: input.scratchVersion }
+    try {
+      const saved = await sendReplayingOnce((idempotencyKey) =>
+        this.#http.post(
+          `${this.#roadmapPath(roadmap)}/${input.mode}`,
+          zRoadmapResponse,
+          { body, idempotencyKey },
+        ),
+      )
+      if (!saved.answered) return { status: "unconfirmed" }
+      const isPublished = saved.answer.publication !== null
+      if (input.mode === "save-and-publish" && !isPublished) {
+        return { status: "unconfirmed" }
+      }
+      return { status: "saved", public: isPublished }
+    } catch (error) {
+      if (error instanceof ApiError) {
+        if (error.code === "scratch.version_conflict") {
+          return { status: "version-conflict" }
+        }
+        if (error.code === "scratch.unreadable") {
+          return { status: "unreadable" }
+        }
+        if (error.code === "request.not_found") {
+          return { status: "roadmap-not-found" }
+        }
+      }
+      const refused = refusedSave(
+        error,
+        input.changes,
+        saveRefusalWrite(input.changes, input.pendingTags, input.resolvedTags),
+      )
+      if (refused) return refused
+      throw error
+    }
   }
 }

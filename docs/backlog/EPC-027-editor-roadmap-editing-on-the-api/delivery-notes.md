@@ -93,3 +93,13 @@ What agents delivering or reviewing this epic's stories need, beside
   `unconditional`), neither `writeScratch` nor `discardScratch` replays on network
   failure or calls `POST /tags`, and callers carry both `pendingTags` and `resolvedTags`
   across `readScratch`/`writeScratch` calls so value-only tenant tag UUIDs survive sync.
+- **Scratch sync, Save and Discard share one controller per `(tenant, roadmap)` on `HeldState`**
+  (`STY-226`): `HeldState.scratchSync` (`ScratchSyncRegistry`) lazily creates a
+  `ScratchSyncController` per `(tenantSlug, roadmapId)` in API mode (`null` in Sheets
+  mode), and `PendingChangesStore.subscribeUpdates` notifies only on `update` (never on
+  `discard`/`discardAll`/`removeRoadmap`). `HeldState.discard` detaches affected
+  controllers before clearing local stores so lifecycle let-go sends zero `DELETE …/scratch`
+  requests (`STY-186` D15); self-unassignment in `useLeadWrite` detaches its roadmap's
+  controller before local discard too. No background writer starts and
+  `ApiRoadmapRepository`'s `STY-220` parity shim remains until `STY-186` activates live
+  sync and switches both D9 (`save`) and D16 (`publishWithChanges`) together.

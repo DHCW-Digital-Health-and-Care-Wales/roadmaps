@@ -9,6 +9,7 @@ import type { QueryClient } from "@tanstack/react-query"
 
 import type { AuthState } from "@/domain/auth/auth-client"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
+import type { RoadmapScratchRepositoryFor } from "@/domain/roadmap/roadmap-scratch-repository"
 import { tenantQueryKey } from "@/features/auth/auth-scoped-queries"
 import { createExternalStore } from "@/lib/external-store"
 
@@ -22,6 +23,10 @@ import {
   type PendingChangesRegistry,
 } from "./pending-changes-registry"
 import { createPendingChangesStore } from "./pending-changes-store"
+import {
+  createScratchSyncRegistry,
+  type ScratchSyncRegistry,
+} from "./scratch-sync-registry"
 
 /**
  * Why the tab let go of what it held: the person's own sign-out (confirmed first, when
@@ -56,6 +61,8 @@ export interface HeldState {
   readonly pendingChanges: PendingChangesRegistry
   /** The hold after a write the app couldn't read back. */
   readonly writeHold: WriteHoldStore
+  /** API-mode private scratch sync controllers, one per `(tenant, roadmap)` (STY-226). */
+  readonly scratchSync: ScratchSyncRegistry
   readonly getSnapshot: () => HeldStateSnapshot
   readonly subscribe: (listener: () => void) => () => void
   /** Notes that the tab holds `tenantSlug` in its URL, as one of the person's tenants. */
@@ -85,6 +92,7 @@ export interface HeldState {
 export interface HeldStateOptions {
   readonly pendingChanges: PendingChangesRegistry
   readonly writeHold: WriteHoldStore
+  readonly scratchSync?: ScratchSyncRegistry | undefined
   /** Drops the data cached for one tenant. */
   readonly forgetTenantData: (tenantSlug: string) => void
 }
@@ -92,6 +100,11 @@ export interface HeldStateOptions {
 export function createHeldState({
   pendingChanges,
   writeHold,
+  scratchSync = createScratchSyncRegistry({
+    pendingChanges,
+    writeHold,
+    scratchRepositoryFor: () => null,
+  }),
   forgetTenantData,
 }: HeldStateOptions): HeldState {
   const held = createExternalStore<HeldStateSnapshot>({
@@ -109,6 +122,7 @@ export function createHeldState({
   return {
     pendingChanges,
     writeHold,
+    scratchSync,
     getSnapshot: held.getSnapshot,
     subscribe: held.subscribe,
     holdTenant(tenantSlug) {
@@ -128,6 +142,9 @@ export function createHeldState({
       const left = leaving
       leaving = null
       if (reason === "tenant-removed" && tenantSlug !== undefined) {
+        // Detach and reset the tenant's scratch controllers BEFORE local discard so
+        // zero DELETE is sent and late answers are ignored (STY-186 D15).
+        scratchSync.detachTenant(tenantSlug)
         const store = pendingChanges.storeFor(tenantSlug)
         const changesDiscarded = store.getSnapshot().changes.size > 0
         store.discardAll()
@@ -147,6 +164,8 @@ export function createHeldState({
         update({ notice, tenants })
         return
       }
+      // Detach and reset every scratch controller BEFORE local discard (STY-186 D15).
+      scratchSync.detachAll()
       const changesDiscarded = pendingChanges.changedRoadmapCount() > 0
       pendingChanges.discardAll()
       pendingChanges.clearNotices()
@@ -163,17 +182,38 @@ export function createHeldState({
   }
 }
 
+export interface AppHeldStateOptions {
+  readonly scratchRepositoryFor?: RoadmapScratchRepositoryFor | undefined
+  readonly getPersonId?: (() => string | null) | undefined
+  readonly onUnauthenticated?: (() => void) | undefined
+}
+
 /** The app's one held state, over the query cache its tenants' data lives in. */
-export function createAppHeldState(queryClient: QueryClient): HeldState {
-  return createHeldState({
-    // Pending orders settle against a roadmap's items as cached under its own tenant
-    // (STY-050, STY-129 S3).
-    pendingChanges: createPendingChangesRegistry((tenantSlug) =>
-      createPendingChangesStore((roadmapId) =>
-        cachedRoadmapItems(queryClient, tenantSlug, roadmapId),
-      ),
+export function createAppHeldState(
+  queryClient: QueryClient,
+  options: AppHeldStateOptions = {},
+): HeldState {
+  // Pending orders settle against a roadmap's items as cached under its own tenant
+  // (STY-050, STY-129 S3).
+  const pendingChanges = createPendingChangesRegistry((tenantSlug) =>
+    createPendingChangesStore((roadmapId) =>
+      cachedRoadmapItems(queryClient, tenantSlug, roadmapId),
     ),
-    writeHold: createWriteHoldStore(),
+  )
+  const writeHold = createWriteHoldStore()
+  const scratchSync = createScratchSyncRegistry({
+    pendingChanges,
+    writeHold,
+    scratchRepositoryFor: options.scratchRepositoryFor ?? (() => null),
+    ...(options.getPersonId && { getPersonId: options.getPersonId }),
+    getItems: (tenantSlug, roadmapId) =>
+      cachedRoadmapItems(queryClient, tenantSlug, roadmapId),
+    onUnauthenticated: options.onUnauthenticated,
+  })
+  return createHeldState({
+    pendingChanges,
+    writeHold,
+    scratchSync,
     forgetTenantData: (tenantSlug) => {
       queryClient.removeQueries({ queryKey: tenantQueryKey(tenantSlug) })
     },

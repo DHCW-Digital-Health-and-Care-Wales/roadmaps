@@ -30,7 +30,10 @@ from roadmaps_api.models import (
     RoadmapScratch,
     Snapshot,
 )
-from roadmaps_api.repositories.publications import PublicationsRepository
+from roadmaps_api.repositories.publications import (
+    PublicationsRepository,
+    latest_roadmap_snapshot_select,
+)
 from tests import harness, seeding
 from tests.support import (
     RESPONSE_HEADERS,
@@ -40,7 +43,6 @@ from tests.support import (
     make_settings,
     transaction_mode,
 )
-from tools.seed.factories import latest_roadmap_snapshot_id
 
 ROADMAPS: Final = "/api/v1/tenants/alpha/roadmaps"
 NOT_FOUND: Final = {
@@ -201,9 +203,12 @@ def _revision(worker_database: str, roadmap_id: uuid.UUID) -> int:
 
 def _latest_snapshot(
     worker_database: str, tenant_id: uuid.UUID, roadmap_id: uuid.UUID
-) -> uuid.UUID:
+) -> tuple[uuid.UUID, int]:
     with harness.admin_session(worker_database) as session:
-        return latest_roadmap_snapshot_id(session, tenant_id, roadmap_id)
+        snapshot_id, revision = session.execute(
+            latest_roadmap_snapshot_select(tenant_id, roadmap_id)
+        ).one()
+        return snapshot_id, revision
 
 
 def _snapshot_revision(worker_database: str, snapshot_id: uuid.UUID) -> int:
@@ -225,11 +230,8 @@ def _assert_status(
 ) -> None:
     body = response.json()
     roadmap_id = uuid.UUID(body["id"])
-    latest = _latest_snapshot(worker_database, tenant_id, roadmap_id)
-    assert body["latestSnapshot"] == {
-        "id": str(latest),
-        "revision": _snapshot_revision(worker_database, latest),
-    }
+    latest_id, latest_revision = _latest_snapshot(worker_database, tenant_id, roadmap_id)
+    assert body["latestSnapshot"] == {"id": str(latest_id), "revision": latest_revision}
     assert body["hasUnpublishedChanges"] is has_unpublished_changes
     if not published:
         assert body["publication"] is None
@@ -274,7 +276,7 @@ def _assert_answers(response: httpx2.Response, roadmap_id: uuid.UUID, **fields: 
 def test_an_admin_publishes_a_roadmap_s_latest_snapshot_in_a_publish_change_set(
     post: Post, env: PublishFixture, worker_database: str
 ) -> None:
-    latest = _latest_snapshot(worker_database, env.alpha, env.draft)
+    latest, _ = _latest_snapshot(worker_database, env.alpha, env.draft)
 
     response = post("publish", env.draft)
 
@@ -311,7 +313,7 @@ def test_publishing_after_a_newer_save_ends_the_older_publication_before_adding_
     post: Post, env: PublishFixture, worker_database: str
 ) -> None:
     _in_admin_session(worker_database, lambda s: seeding.save(s, env.alpha, env.published, "newer"))
-    latest = _latest_snapshot(worker_database, env.alpha, env.published)
+    latest, _ = _latest_snapshot(worker_database, env.alpha, env.published)
 
     response = post("publish", env.published, person_id=env.lead)
 

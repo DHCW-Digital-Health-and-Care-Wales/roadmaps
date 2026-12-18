@@ -55,12 +55,11 @@ in the original live scope; a first-attempt refusal enters stale-tab recovery in
   `ApiError.code` (`ADR-002`, `ADR-008`). `ApiRoadmapRepository.setRoadmapPublished`
   keeps rethrowing that refusal to preserve the Sheets-shared `PublishedStateOutcome`
   contract.
-- **Uncertain-save recovery cleanups (`ScratchSyncController`)**: `settleConsumedUncertainSave`
-  now passes freshly read `items` into `settleAfterSave` so post-save edits rebase onto
-  server tag IDs; `runRefreshCheck` clears `autoSyncPausedUntilEdit` when confirming the
-  same uncertain version so dirty deltas auto-sync without an extra edit, adopts a newer
-  server scratch when `store` holds zero local edits (e.g. zero-edit `"Mark as updated
-today"`), and clears `uncertainSave` on `unreadable`.
+- **Uncertain-save recovery cleanups (`ScratchSyncController`)**: fixed four recovery
+  edge cases beside adding `recheckUnconfirmedSave` (passing `items` into
+  `settleAfterSave`, clearing `autoSyncPausedUntilEdit` on same-version `loaded`,
+  adopting a newer server scratch on zero-edit saves such as "Mark as updated today", and
+  clearing `uncertainSave` on `unreadable`; detailed under _Contract for dependents_).
 - **`usePublishedState` post-uncertain-save check**: when an earlier uncertain Save on an
   unpublished roadmap lands and the fresh read-back shows `fresh.published === true` (e.g.
   a co-lead published meanwhile), `usePublishedState`'s `already-saved` fallback sets

@@ -2914,42 +2914,68 @@ describe("ScratchSyncController — publishSnapshot without scratch writes (STY-
     expect(ctx.controller.getSnapshot().phase).toBe("idle")
   })
 
-  it("runs without disturbing sync-failed, stale-conflict or unreadable scratch phases", async () => {
-    const ctx = setup()
-    await hydrateAbsent(ctx)
-    ctx.store.update(roadmap.id, (c) =>
-      editRoadmap(c, roadmap, { title: "Failed sync edit" }),
-    )
-    await flushMicrotasks()
-    ctx.double.writes[0]?.control.reject(new AppError("network"))
-    await flushMicrotasks()
-    expect(ctx.controller.getSnapshot()).toMatchObject({
-      phase: "sync-failed",
-      error: "network",
-    })
+  it.each(["sync-failed", "stale-conflict", "unreadable"] as const)(
+    "runs publishSnapshot without disturbing %s scratch phase",
+    async (targetPhase) => {
+      const ctx = setup()
+      if (targetPhase === "unreadable") {
+        const hydrating = ctx.controller.hydrate(roadmap, items)
+        await flushMicrotasks()
+        ctx.double.reads[0]?.control.resolve({ status: "unreadable" })
+        await hydrating
+      } else {
+        await hydrateAbsent(ctx)
+        ctx.store.update(roadmap.id, (c) =>
+          editRoadmap(c, roadmap, { title: "Held edit" }),
+        )
+        await flushMicrotasks()
+        if (targetPhase === "sync-failed") {
+          ctx.double.writes[0]?.control.reject(new AppError("network"))
+          await flushMicrotasks()
+        } else {
+          ctx.double.writes[0]?.control.resolve({ status: "version-conflict" })
+          await flushMicrotasks()
+          ctx.double.reads[1]?.control.resolve(
+            loaded({
+              version: VERSION_2,
+              updatedAt: T2,
+              changes: {
+                ...NO_CHANGES,
+                roadmap: {
+                  title: { base: "NHS Wales App", value: "Other tab" },
+                },
+              },
+            }),
+          )
+          await flushMicrotasks()
+        }
+      }
+      expect(ctx.controller.getSnapshot().phase).toBe(targetPhase)
 
-    const publishing = ctx.controller.publishSnapshot(roadmap, {
-      snapshotId: TARGET_SNAPSHOT,
-      expectedPublishedSnapshotId: PRIOR_SNAPSHOT,
-    })
-    await flushMicrotasks()
-    expect(ctx.double.writes).toHaveLength(1)
-    expect(ctx.double.publishSnapshots).toHaveLength(1)
+      const writesBefore = ctx.double.writes.length
+      const publishing = ctx.controller.publishSnapshot(roadmap, {
+        snapshotId: TARGET_SNAPSHOT,
+        expectedPublishedSnapshotId: PRIOR_SNAPSHOT,
+      })
+      await flushMicrotasks()
+      expect(ctx.double.writes).toHaveLength(writesBefore)
+      expect(ctx.double.publishSnapshots).toHaveLength(1)
 
-    ctx.double.publishSnapshots[0]?.control.resolve({
-      status: "changed",
-      roadmap: publishedRoadmap,
-    })
+      ctx.double.publishSnapshots[0]?.control.resolve({
+        status: "changed",
+        roadmap: publishedRoadmap,
+      })
 
-    await expect(publishing).resolves.toEqual({
-      status: "changed",
-      roadmap: publishedRoadmap,
-    })
-    expect(ctx.controller.getSnapshot()).toMatchObject({
-      phase: "sync-failed",
-      error: "network",
-    })
-  })
+      await expect(publishing).resolves.toEqual({
+        status: "changed",
+        roadmap: publishedRoadmap,
+      })
+      expect(ctx.controller.getSnapshot().phase).toBe(targetPhase)
+      if (targetPhase === "sync-failed") {
+        expect(ctx.controller.getSnapshot().error).toBe("network")
+      }
+    },
+  )
 
   it("returns blocked without canPublish and sends zero publishSnapshot requests", async () => {
     const ctx = setup()
@@ -3036,6 +3062,10 @@ describe("ScratchSyncController — publishSnapshot without scratch writes (STY-
     await expect(first).rejects.toMatchObject({ kind: "unauthenticated" })
     expect(unattachedCtx.onUnauthenticated).toHaveBeenCalledTimes(1)
     expect(unattachedCtx.controller.getSnapshot().phase).toBe("idle")
+
+    unattachedCtx.controller.resumeForPerson(PERSON_1)
+    await flushMicrotasks()
+    expect(unattachedCtx.controller.getSnapshot().phase).toBe("idle")
   })
 
   it("handles 401 on publishSnapshot when attached in synced phase without auto-resuming publish", async () => {
@@ -3061,36 +3091,48 @@ describe("ScratchSyncController — publishSnapshot without scratch writes (STY-
     expect(attachedCtx.double.publishSnapshots).toHaveLength(1)
   })
 
-  it("preserves scratch recovery phases (e.g. sync-invalid, sync-failed) when publishSnapshot receives 401", async () => {
-    const ctx = setup()
-    await hydrateAbsent(ctx)
-    ctx.store.update(roadmap.id, (c) =>
-      editRoadmap(c, roadmap, { title: "Invalid scratch payload" }),
-    )
-    await flushMicrotasks()
-    ctx.double.writes[0]?.control.resolve({ status: "invalid" })
-    await flushMicrotasks()
-    expect(ctx.controller.getSnapshot().phase).toBe("sync-invalid")
+  it.each(["sync-invalid", "sync-failed"] as const)(
+    "preserves %s recovery phase across 401 and reconnect on publishSnapshot",
+    async (recoveryPhase) => {
+      const ctx = setup()
+      await hydrateAbsent(ctx)
+      ctx.store.update(roadmap.id, (c) =>
+        editRoadmap(c, roadmap, { title: "Held recovery edit" }),
+      )
+      await flushMicrotasks()
+      if (recoveryPhase === "sync-invalid") {
+        ctx.double.writes[0]?.control.resolve({ status: "invalid" })
+      } else {
+        ctx.double.writes[0]?.control.reject(new AppError("network"))
+      }
+      await flushMicrotasks()
+      expect(ctx.controller.getSnapshot().phase).toBe(recoveryPhase)
 
-    const first = ctx.controller.publishSnapshot(roadmap, {
-      snapshotId: TARGET_SNAPSHOT,
-      expectedPublishedSnapshotId: null,
-    })
-    const second = ctx.controller.publishSnapshot(roadmap, {
-      snapshotId: TARGET_SNAPSHOT,
-      expectedPublishedSnapshotId: PRIOR_SNAPSHOT,
-    })
-    await flushMicrotasks()
-    ctx.double.publishSnapshots[0]?.control.reject(
-      new AppError("unauthenticated", { status: 401 }),
-    )
-    await expect(first).rejects.toMatchObject({ kind: "unauthenticated" })
-    await expect(second).rejects.toMatchObject({ kind: "unauthenticated" })
-    expect(ctx.onUnauthenticated).toHaveBeenCalledTimes(1)
-    expect(ctx.double.publishSnapshots).toHaveLength(1)
-    // Recovery phase stays intact instead of being wiped back to synced on reconnect.
-    expect(ctx.controller.getSnapshot().phase).toBe("sync-invalid")
-  })
+      const first = ctx.controller.publishSnapshot(roadmap, {
+        snapshotId: TARGET_SNAPSHOT,
+        expectedPublishedSnapshotId: null,
+      })
+      const second = ctx.controller.publishSnapshot(roadmap, {
+        snapshotId: TARGET_SNAPSHOT,
+        expectedPublishedSnapshotId: PRIOR_SNAPSHOT,
+      })
+      await flushMicrotasks()
+      ctx.double.publishSnapshots[0]?.control.reject(
+        new AppError("unauthenticated", { status: 401 }),
+      )
+      await expect(first).rejects.toMatchObject({ kind: "unauthenticated" })
+      await expect(second).rejects.toMatchObject({ kind: "unauthenticated" })
+      expect(ctx.onUnauthenticated).toHaveBeenCalledTimes(1)
+      expect(ctx.double.publishSnapshots).toHaveLength(1)
+
+      ctx.controller.resumeForPerson(PERSON_1)
+      await flushMicrotasks()
+      expect(ctx.controller.getSnapshot().phase).toBe(recoveryPhase)
+      if (recoveryPhase === "sync-failed") {
+        expect(ctx.controller.getSnapshot().error).toBe("network")
+      }
+    },
+  )
 })
 
 describe("ScratchSyncController — recheckUnconfirmedSave and let-go isolation (STY-227 S2, STY-187 D11)", () => {

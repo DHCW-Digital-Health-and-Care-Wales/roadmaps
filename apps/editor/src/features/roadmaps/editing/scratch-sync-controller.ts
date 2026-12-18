@@ -153,8 +153,9 @@ export interface ScratchSyncController {
   ) => Promise<PublishSnapshotActionOutcome>
   /**
    * Re-checks `GET …/scratch` once an `unconfirmed` Save's `WriteHold` Refresh completes,
-   * only in the original live scope (never after `WriteHoldStore.discardAll()` /
-   * `discardTenant()` or `detach()`, STY-187 D11).
+   * only in the original live scope (detaching with zero `GET` if `WriteHoldStore` let go
+   * of the save's stamp via `discardAll()` / `discardTenant()`, or entering access-lost
+   * handling when `!roadmap.canEdit`, STY-187 D11).
    */
   readonly recheckUnconfirmedSave: (
     roadmap: Roadmap,

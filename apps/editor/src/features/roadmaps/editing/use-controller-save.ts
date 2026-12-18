@@ -162,7 +162,11 @@ export function useControllerSave(
           if (saved.held) return { settleNow: false }
           return {
             settleNow: true,
-            items: queryClient.getQueryData(scope.keys.items(roadmap.id)),
+            items: cachedRoadmapItems(
+              queryClient,
+              scope.tenantSlug,
+              roadmap.id,
+            ),
           }
         },
       })
@@ -199,7 +203,7 @@ export function useControllerSave(
         void saved.held.then(() => {
           if (scope.letGo()) return
           controller.settleDeferredSave(
-            queryClient.getQueryData(scope.keys.items(roadmap.id)),
+            cachedRoadmapItems(queryClient, scope.tenantSlug, roadmap.id),
           )
           onDeferredSettled(didPublic)
         })
@@ -278,7 +282,8 @@ export function useControllerSave(
         )
         // STY-187 D11 / STY-227 S2: run GET .../scratch adopt-or-1A3 check only once the
         // hold's Refresh finishes AND the original write scope is still live (never after
-        // person-mismatch or tenant-removed discards the hold).
+        // person-mismatch or tenant-removed discards the hold). `holdAfterWrite(..., "lost")`
+        // always returns a hold promise.
         void holding?.then(() => {
           if (scope.letGo()) return
           const freshList = cachedRoadmaps(queryClient, scope.tenantSlug)

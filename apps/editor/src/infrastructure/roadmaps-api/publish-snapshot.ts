@@ -19,7 +19,12 @@ type PinnedPublishResult =
   | Exclude<PublishSnapshotOutcome, { status: "snapshot-unreadable" }>
   | { readonly status: "snapshot-unreadable"; readonly error: ApiError }
 
-function isRoadmapGone(error: unknown): boolean {
+/**
+ * Whether `error` finds the roadmap gone: the API's `request.not_found`, or the tenant's
+ * list holding no roadmap by that id. Unknown or retired alike, to every caller
+ * (STY-141 S3), whichever call found it.
+ */
+export function isRoadmapGone(error: unknown): boolean {
   if (error instanceof ApiError) return error.code === "request.not_found"
   return isAppError(error) && error.kind === "not-found"
 }

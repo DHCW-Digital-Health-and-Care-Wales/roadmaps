@@ -53,7 +53,7 @@ import { AppError, isAppError } from "@/lib/errors"
 
 import { ApiError } from "./api-error"
 import type { ApiHttpClient } from "./api-http-client"
-import { sendPinnedPublish } from "./publish-snapshot"
+import { isRoadmapGone, sendPinnedPublish } from "./publish-snapshot"
 import {
   createRoadmapItemsRevisionStore,
   type RoadmapItemsRevisionStore,
@@ -167,16 +167,6 @@ function refusedFamilyChange(
     status: "refused",
     conflicts: conflicts.flatMap((each) => each ?? []),
   }
-}
-
-/**
- * Whether `error` finds the roadmap gone: the API's `request.not_found`, or the tenant's
- * list holding no roadmap by that id. Unknown or retired alike, to every caller
- * (STY-141 S3), whichever call found it.
- */
-function isRoadmapGone(error: unknown): boolean {
-  if (error instanceof ApiError) return error.code === "request.not_found"
-  return isAppError(error) && error.kind === "not-found"
 }
 
 interface ApiRoadmapRepositoryOptions {
@@ -638,6 +628,8 @@ export class ApiRoadmapRepository implements RoadmapRepository {
     )
     if (sent.status === "unconfirmed") return { status: "unconfirmed" }
     if (sent.status === "answered") {
+      // Only a lost-answer replay returns `publication !== null` (`roadmap_now`, STY-148),
+      // meaning a co-lead may have republished after our write; treat as unconfirmed.
       return sent.answer.publication === null
         ? { status: "set" }
         : { status: "unconfirmed" }

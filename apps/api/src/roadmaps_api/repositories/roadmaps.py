@@ -8,11 +8,12 @@ column. Never ends a transaction (ADR-017 _Layering_).
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Final
+from typing import Final, cast
 from uuid import UUID
 
-from sqlalchemy import Row, Select, func, insert, select, text, true, update
+from sqlalchemy import ColumnElement, Row, Select, func, insert, select, text, true, update
 from sqlalchemy.orm import Session, aliased, joinedload
+from sqlalchemy.sql.elements import SQLCoreOperations
 
 from roadmaps_api.localised_text import LocalisedText
 from roadmaps_api.models import ChangeSet, Publication, Roadmap, Snapshot
@@ -75,15 +76,20 @@ class ReadRoadmap:
     publication: RoadmapPublication | None
 
 
-def _select_roadmaps() -> Select:
+def _outer[T](column: SQLCoreOperations[T]) -> ColumnElement[T | None]:
+    """Marks an outer-joined `NOT NULL` column nullable for static typing."""
+    return cast("ColumnElement[T | None]", column)
+
+
+def _select_roadmaps() -> Select[Roadmap, UUID, int, UUID | None, int | None, datetime | None]:
     return (
         select(
             Roadmap,
             _LATEST_SNAPSHOT.c.id.label("latest_snapshot_id"),
             _LATEST_SNAPSHOT.c.revision.label("latest_snapshot_revision"),
-            Publication.snapshot_id.label("published_snapshot_id"),
-            _PUBLISHED_CHANGE_SET.revision.label("published_revision"),
-            Publication.published_at.label("published_at"),
+            _outer(Publication.snapshot_id).label("published_snapshot_id"),
+            _outer(_PUBLISHED_CHANGE_SET.revision).label("published_revision"),
+            _outer(Publication.published_at).label("published_at"),
         )
         .select_from(Roadmap)
         .join(_LATEST_SNAPSHOT, true())
@@ -110,18 +116,22 @@ def _select_roadmaps() -> Select:
     )
 
 
-def _read(row: Row) -> ReadRoadmap:
-    roadmap: Roadmap = row.Roadmap
-    latest_snapshot_id: UUID = row.latest_snapshot_id
-    latest_snapshot_revision: int = row.latest_snapshot_revision
-    published_snapshot_id: UUID | None = row.published_snapshot_id
-    published_revision: int | None = row.published_revision
-    published_at: datetime | None = row.published_at
+def _read(
+    row: Row[Roadmap, UUID, int, UUID | None, int | None, datetime | None],
+) -> ReadRoadmap:
+    (
+        roadmap,
+        latest_snapshot_id,
+        latest_snapshot_revision,
+        published_snapshot_id,
+        published_revision,
+        published_at,
+    ) = row
     publication: RoadmapPublication | None = None
     if published_snapshot_id is not None:
         if (
             published_revision is None or published_at is None
-        ):  # pragma: no cover - FK/NOT NULL holds both
+        ):  # pragma: no cover - FK/CHECK and sign-off invariants guarantee both
             msg = "Active publication is missing its pinned snapshot's revision or timestamp."
             raise RuntimeError(msg)
         publication = RoadmapPublication(

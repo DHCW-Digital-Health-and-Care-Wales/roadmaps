@@ -481,15 +481,7 @@ def test_a_replay_of_a_roadmap_since_retired_answers_only_who_may_see_it(  # noq
         session.add(seeding.scratch(create_env.alpha, roadmap_id, person_id))
         seeding.publish(session, create_env.alpha, roadmap_id, "publish-before-retire")
         seeding.retire(session, create_env.alpha, roadmap_id, "retire-new")
-        retire_snapshot = session.scalars(
-            select(Snapshot.id)
-            .join(ChangeSet, ChangeSet.id == Snapshot.change_set_id)
-            .where(
-                ChangeSet.scope == "roadmap",
-                ChangeSet.scope_id == roadmap_id,
-                ChangeSet.revision == 3,
-            )
-        ).one()
+        retire_snapshot = seeding.snapshot_at(session, roadmap_id, 3)
         if assignment_ended:
             with seeding.access_change_set(session, create_env.alpha, "unassign"):
                 for assignment in session.scalars(select(RoadmapAssignment)):

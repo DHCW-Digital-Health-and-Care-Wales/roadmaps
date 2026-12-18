@@ -664,20 +664,13 @@ def test_latest_snapshot_id_walks_roadmap_revision_index_and_skips_non_snapshot_
         session.commit()
 
     with harness.admin_session(worker_database) as session:
-        expected_snapshot = session.scalars(
-            select(Snapshot.id)
-            .join(ChangeSet, ChangeSet.id == Snapshot.change_set_id)
-            .where(
-                ChangeSet.scope == "roadmap",
-                ChangeSet.scope_id == env.roadmap,
-                ChangeSet.revision == 2,
-            )
-        ).one()
+        expected_snapshot = seeding.snapshot_at(session, env.roadmap, 2)
 
     with _session(sessions, env) as session:
         publications = PublicationsRepository(session, env.tenant_a, env.roadmap)
         assert publications.latest_snapshot_id() == expected_snapshot
-        # Verify the shared query walks `uq_change_sets_roadmap_revision`.
+        # Verify the shared query can walk `uq_change_sets_roadmap_revision`; seqscan is
+        # disabled because the seeded test table fits on a single heap page.
         session.execute(text("SET LOCAL enable_seqscan = off"))
         compiled = latest_roadmap_snapshot_select(env.tenant_a, env.roadmap).compile()
         plan = "\n".join(session.scalars(text(f"EXPLAIN {compiled}"), compiled.params).all())

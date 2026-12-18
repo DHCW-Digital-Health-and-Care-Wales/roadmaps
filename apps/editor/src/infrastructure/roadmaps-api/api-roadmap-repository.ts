@@ -75,6 +75,11 @@ function toColour(colour: string | undefined): string | null {
   return colour !== undefined && isHexColour(colour) ? colour : null
 }
 
+/** Whether the roadmap has an active publication (STY-222, STY-184 D2). */
+function isPublic(roadmap: RoadmapResponse): boolean {
+  return roadmap.publication !== null
+}
+
 /**
  * A listed roadmap as the domain's (S2): known by its slug, with its UUID only to find it
  * again. Its family and category are the tenant's lists' own, so it is always in step
@@ -90,7 +95,7 @@ function toRoadmap(roadmap: RoadmapResponse): Roadmap {
     id: roadmap.slug,
     itemsLocation: roadmap.id,
     title: toLocalisedText(roadmap.title),
-    published: roadmap.publication !== null,
+    published: isPublic(roadmap),
     familyId: roadmap.family?.id ?? null,
     family,
     colour,
@@ -244,7 +249,7 @@ function asAsked(
   answered: RoadmapResponse,
   published: boolean,
 ): PublishedStateOutcome {
-  return (answered.publication !== null) === published
+  return isPublic(answered) === published
     ? { status: "set" }
     : { status: "unconfirmed" }
 }
@@ -425,7 +430,7 @@ export class ApiRoadmapRepository implements RoadmapRepository {
   ): Promise<PublishOutcome> {
     const saved = await this.#saveChanges(roadmapId, changes, "save", signal)
     return saved.status === "saved"
-      ? { status: "published", public: saved.roadmap.publication !== null }
+      ? { status: "published", public: isPublic(saved.roadmap) }
       : saved
   }
 

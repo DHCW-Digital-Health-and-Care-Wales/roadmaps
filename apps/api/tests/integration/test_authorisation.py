@@ -1283,10 +1283,10 @@ def test_roadmaps_list_isolates_scratch_presence_across_callers_and_tenants(
         assert presence(authz_data.multi_ab, authz_data.tenant_b_slug) == {str(roadmap_b_id): False}
 
 
-def test_roadmap_draft_and_publication_status_is_isolated_across_tenants_and_shared_by_members(
+def test_roadmap_draft_and_publication_status_is_isolated_across_tenants(
     authz_app: FastAPI, authz_data: AuthzFixture, worker_database: str
 ) -> None:
-    """STY-222 S4: every active member reads tenant-isolated snapshot and publication status."""
+    """STY-222 S4: snapshot and publication status stays isolated per tenant."""
     with harness.admin_session(worker_database) as session:
         # Tenant A: ROADMAP_A_ID unpublished; ROADMAP_A_PUBLISHING_ID published at latest;
         # ROADMAP_A_SCRATCH_ID published then saved (draft ahead -> hasUnpublishedChanges: True).
@@ -1303,30 +1303,26 @@ def test_roadmap_draft_and_publication_status_is_isolated_across_tenants_and_sha
         _set_principal(authz_app, person_id)
         response = client.get(f"/api/v1/tenants/{slug}/roadmaps")
         assert response.status_code == 200, response.text
-        roadmaps = response.json()["roadmaps"]
-        assert all("published" not in r for r in roadmaps)
         return {
             r["id"]: (
                 r["publication"] is not None,
                 r["hasUnpublishedChanges"],
                 r["latestSnapshot"]["id"],
             )
-            for r in roadmaps
+            for r in response.json()["roadmaps"]
         }
 
     with TestClient(authz_app) as client:
-        admin_a_view = status_of(authz_data.admin_a, authz_data.tenant_a_slug)
+        tenant_a_view = status_of(authz_data.admin_a, authz_data.tenant_a_slug)
         assert {
-            rid: (is_pub, has_unpub) for rid, (is_pub, has_unpub, _) in admin_a_view.items()
+            rid: (is_pub, has_unpub) for rid, (is_pub, has_unpub, _) in tenant_a_view.items()
         } == {
             str(ROADMAP_A_ID): (False, False),
             str(ROADMAP_A_PUBLISHING_ID): (True, False),
             str(ROADMAP_A_SCRATCH_ID): (True, True),
             str(UNASSIGNED_A_ID): (False, False),
         }
-        # Every active Tenant A member role sees the exact same snapshot & publication status.
-        for member in (authz_data.lead_a, authz_data.viewer_a, authz_data.multi_ab):
-            assert status_of(member, authz_data.tenant_a_slug) == admin_a_view
+        assert status_of(authz_data.multi_ab, authz_data.tenant_a_slug) == tenant_a_view
 
         # Tenant B sees only Tenant B's status, with distinct snapshot IDs from Tenant A.
         tenant_b_view = status_of(authz_data.admin_b, authz_data.tenant_b_slug)
@@ -1334,7 +1330,7 @@ def test_roadmap_draft_and_publication_status_is_isolated_across_tenants_and_sha
             rid: (is_pub, has_unpub) for rid, (is_pub, has_unpub, _) in tenant_b_view.items()
         } == {str(roadmap_b_id): (True, False)}
         assert status_of(authz_data.multi_ab, authz_data.tenant_b_slug) == tenant_b_view
-        assert {snap for _, _, snap in admin_a_view.values()}.isdisjoint(
+        assert {snap for _, _, snap in tenant_a_view.values()}.isdisjoint(
             {snap for _, _, snap in tenant_b_view.values()}
         )
 

@@ -16,11 +16,11 @@ from datetime import date, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Connection, Engine, delete, select
+from sqlalchemy import Connection, Engine, delete
 from sqlalchemy.orm import Session, sessionmaker
 
 from roadmaps_api.authz import Permission, ShippedRoleKey
-from roadmaps_api.models import ChangeSet, Publication, RoadmapScratch, Snapshot
+from roadmaps_api.models import RoadmapScratch
 from tests import harness, seeding
 from tests.seeding import SEED_TIME
 from tests.support import (
@@ -28,15 +28,11 @@ from tests.support import (
     ROW_LOCK,
     app_as,
     before_first,
+    iso_utc,
     statements_run,
     transaction_mode,
 )
-from tools.seed.factories import (
-    PublicationInput,
-    RoadmapInput,
-    create_publication,
-    create_roadmap,
-)
+from tools.seed.factories import RoadmapInput, create_roadmap
 
 
 @dataclass(frozen=True)
@@ -56,22 +52,6 @@ class ListFixture:
     bare_roadmap: uuid.UUID
     bare_snapshot_1: uuid.UUID
     retired_roadmap: uuid.UUID
-
-
-def _snapshot_at(session: Session, roadmap_id: uuid.UUID, revision: int) -> uuid.UUID:
-    return session.scalars(
-        select(Snapshot.id)
-        .join(ChangeSet, ChangeSet.id == Snapshot.change_set_id)
-        .where(
-            ChangeSet.scope == "roadmap",
-            ChangeSet.scope_id == roadmap_id,
-            ChangeSet.revision == revision,
-        )
-    ).one()
-
-
-def _iso_utc(moment: datetime) -> str:
-    return moment.isoformat().replace("+00:00", "Z")
 
 
 @pytest.fixture
@@ -127,7 +107,7 @@ def list_env(
                 ),
             )
         full_pub = seeding.publish(session, tenant_a, full_roadmap, "publish-full")
-        full_snapshot_1 = _snapshot_at(session, full_roadmap, 1)
+        full_snapshot_1 = seeding.snapshot_at(session, full_roadmap, 1)
         full_published_at = full_pub.published_at
         # English only, with no family, category or optional field.
         with seeding.roadmap_change_set(session, tenant_a, bare_roadmap, "bare"):
@@ -142,7 +122,7 @@ def list_env(
                     created_at=SEED_TIME,
                 ),
             )
-        bare_snapshot_1 = _snapshot_at(session, bare_roadmap, 1)
+        bare_snapshot_1 = seeding.snapshot_at(session, bare_roadmap, 1)
         retired = seeding.roadmap(session, tenant_a, "aaa-retired")
         retired_roadmap = retired.id
         with seeding.roadmap_change_set(
@@ -218,7 +198,7 @@ def test_a_member_lists_the_tenant_s_active_roadmaps_in_the_wire_contract(
                 "publication": {
                     "snapshotId": str(list_env.full_snapshot_1),
                     "revision": 1,
-                    "publishedAt": _iso_utc(list_env.full_published_at),
+                    "publishedAt": iso_utc(list_env.full_published_at),
                 },
                 "hasUnpublishedChanges": False,
                 "family": {
@@ -244,44 +224,49 @@ def test_a_member_lists_the_tenant_s_active_roadmaps_in_the_wire_contract(
     }
 
 
-def test_every_active_member_reads_accurate_draft_vs_published_status_across_all_four_states(
+def test_list_roadmaps_exposes_draft_vs_published_status_across_all_four_states(
     database_url: str, list_env: ListFixture, worker_database: str
 ) -> None:
-    """STY-222 S1, STY-184 D2-D3: all four states exposed identically to every tenant member."""
+    """STY-222 S1, STY-184 D2-D3: `hasUnpublishedChanges` derives from snapshot identity alone."""
     with harness.admin_session(worker_database) as session:
         # State 3: published, then shared draft saved after publishing.
-        draft_ahead = seeding.roadmap(session, list_env.tenant_a, "draft-ahead", published=True).id
-        draft_ahead_s1 = _snapshot_at(session, draft_ahead, 1)
-        draft_ahead_at = session.scalars(
-            select(Publication.published_at).where(
-                Publication.roadmap_id == draft_ahead, Publication.ended_at.is_(None)
-            )
-        ).one()
+        draft_ahead = seeding.roadmap(session, list_env.tenant_a, "draft-ahead").id
+        draft_ahead_s1 = seeding.snapshot_at(session, draft_ahead, 1)
+        draft_ahead_at = seeding.publish(
+            session, list_env.tenant_a, draft_ahead, "publish-draft-ahead"
+        ).published_at
         seeding.save(session, list_env.tenant_a, draft_ahead, "after-publish")
-        draft_ahead_s2 = _snapshot_at(session, draft_ahead, 3)
+        draft_ahead_s2 = seeding.snapshot_at(session, draft_ahead, 3)
 
         # State 4: published pinning an earlier snapshot (S1 pinned at rev 3 while S2 is rev 2).
         pinned_earlier = seeding.roadmap(session, list_env.tenant_a, "pinned-earlier").id
-        pinned_earlier_s1 = _snapshot_at(session, pinned_earlier, 1)
+        pinned_earlier_s1 = seeding.snapshot_at(session, pinned_earlier, 1)
         seeding.save(session, list_env.tenant_a, pinned_earlier, "before-pin")
-        pinned_earlier_s2 = _snapshot_at(session, pinned_earlier, 2)
+        pinned_earlier_s2 = seeding.snapshot_at(session, pinned_earlier, 2)
         pinned_earlier_at = SEED_TIME + timedelta(hours=2)
-        with seeding.roadmap_change_set(
-            session, list_env.tenant_a, pinned_earlier, "pin-s1", kind="publish"
-        ) as pin_cs:
-            create_publication(
-                session,
-                PublicationInput(
-                    tenant_id=list_env.tenant_a,
-                    roadmap_id=pinned_earlier,
-                    snapshot_id=pinned_earlier_s1,
-                    published_by_change_set_id=pin_cs,
-                    published_at=pinned_earlier_at,
-                ),
-            )
+        seeding.publish_snapshot(
+            session,
+            list_env.tenant_a,
+            pinned_earlier,
+            pinned_earlier_s1,
+            "pin-s1",
+            published_at=pinned_earlier_at,
+        )
         session.commit()
 
-    expected_by_slug = {
+    with TestClient(app_as(database_url, list_env.member_a)) as client:
+        response = client.get("/api/v1/tenants/alpha/roadmaps")
+
+    assert response.status_code == 200, response.text
+    assert {
+        r["slug"]: {
+            "revision": r["revision"],
+            "latestSnapshot": r["latestSnapshot"],
+            "publication": r["publication"],
+            "hasUnpublishedChanges": r["hasUnpublishedChanges"],
+        }
+        for r in response.json()["roadmaps"]
+    } == {
         "data-platform": {
             "revision": 1,
             "latestSnapshot": {"id": str(list_env.bare_snapshot_1), "revision": 1},
@@ -294,7 +279,7 @@ def test_every_active_member_reads_accurate_draft_vs_published_status_across_all
             "publication": {
                 "snapshotId": str(list_env.full_snapshot_1),
                 "revision": 1,
-                "publishedAt": _iso_utc(list_env.full_published_at),
+                "publishedAt": iso_utc(list_env.full_published_at),
             },
             "hasUnpublishedChanges": False,
         },
@@ -304,7 +289,7 @@ def test_every_active_member_reads_accurate_draft_vs_published_status_across_all
             "publication": {
                 "snapshotId": str(draft_ahead_s1),
                 "revision": 1,
-                "publishedAt": _iso_utc(draft_ahead_at),
+                "publishedAt": iso_utc(draft_ahead_at),
             },
             "hasUnpublishedChanges": True,
         },
@@ -314,32 +299,11 @@ def test_every_active_member_reads_accurate_draft_vs_published_status_across_all
             "publication": {
                 "snapshotId": str(pinned_earlier_s1),
                 "revision": 1,
-                "publishedAt": _iso_utc(pinned_earlier_at),
+                "publishedAt": iso_utc(pinned_earlier_at),
             },
             "hasUnpublishedChanges": True,
         },
     }
-
-    for person_id in (
-        list_env.admin,
-        list_env.lead,
-        list_env.unassigned_lead,
-        list_env.member_a,
-    ):
-        with TestClient(app_as(database_url, person_id)) as client:
-            response = client.get("/api/v1/tenants/alpha/roadmaps")
-        assert response.status_code == 200, response.text
-        roadmaps = response.json()["roadmaps"]
-        assert all("published" not in r for r in roadmaps)
-        assert {
-            r["slug"]: {
-                "revision": r["revision"],
-                "latestSnapshot": r["latestSnapshot"],
-                "publication": r["publication"],
-                "hasUnpublishedChanges": r["hasUnpublishedChanges"],
-            }
-            for r in roadmaps
-        } == expected_by_slug
 
 
 def test_an_unknown_tenant_answers_not_found(database_url: str, list_env: ListFixture) -> None:

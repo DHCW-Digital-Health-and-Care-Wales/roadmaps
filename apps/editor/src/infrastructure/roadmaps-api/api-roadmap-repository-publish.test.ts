@@ -1139,7 +1139,6 @@ describe("ApiRoadmapRepository.setRoadmapPublished with changes, once the save's
           : HttpResponse.json({
               ...response,
               publication: null,
-              hasUnpublishedChanges: false,
             }),
     })
 
@@ -1157,7 +1156,6 @@ describe("ApiRoadmapRepository.publishRoadmapChanges, as the save answers (STY-1
         HttpResponse.json({
           ...response,
           publication: null,
-          hasUnpublishedChanges: false,
         }),
     })
 

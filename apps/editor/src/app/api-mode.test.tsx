@@ -42,7 +42,6 @@ const LISTED = {
       slug: "national-data-resource",
       title: { en: "National Data Resource", cy: null },
       publication: null,
-      hasUnpublishedChanges: false,
       family: null,
       category: null,
     }),

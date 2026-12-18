@@ -218,15 +218,14 @@ def _snapshot_revision(worker_database: str, snapshot_id: uuid.UUID) -> int:
 def _assert_status(
     response: httpx2.Response,
     worker_database: str,
-    env: PublishFixture,
+    tenant_id: uuid.UUID,
     *,
     published: bool,
     has_unpublished_changes: bool = False,
 ) -> None:
     body = response.json()
     roadmap_id = uuid.UUID(body["id"])
-    assert "published" not in body
-    latest = _latest_snapshot(worker_database, env.alpha, roadmap_id)
+    latest = _latest_snapshot(worker_database, tenant_id, roadmap_id)
     assert body["latestSnapshot"] == {
         "id": str(latest),
         "revision": _snapshot_revision(worker_database, latest),
@@ -288,13 +287,7 @@ def test_an_admin_publishes_a_roadmap_s_latest_snapshot_in_a_publish_change_set(
         hasScratch=False,
     )
     # `roadmaps.revision` (3) > `latestSnapshot.revision` (2), yet `hasUnpublishedChanges` is False.
-    _assert_status(
-        response,
-        worker_database,
-        env,
-        published=True,
-        has_unpublished_changes=False,
-    )
+    _assert_status(response, worker_database, env.alpha, published=True)
     assert response.json()["latestSnapshot"] == {"id": str(latest), "revision": 2}
     assert response.json()["publication"]["revision"] == 2
     [change_set] = _change_sets(worker_database)
@@ -323,13 +316,7 @@ def test_publishing_after_a_newer_save_ends_the_older_publication_before_adding_
     response = post("publish", env.published, person_id=env.lead)
 
     _assert_answers(response, env.published, revision=4, canEdit=True)
-    _assert_status(
-        response,
-        worker_database,
-        env,
-        published=True,
-        has_unpublished_changes=False,
-    )
+    _assert_status(response, worker_database, env.alpha, published=True)
     [change_set] = _change_sets(worker_database)
     older, newer = _publications(worker_database, env.published)
     assert older.snapshot_id != latest
@@ -358,13 +345,7 @@ def test_an_assigned_lead_unpublishes_a_roadmap_ending_its_publication(
         canPublish=True,
         hasScratch=False,
     )
-    _assert_status(
-        response,
-        worker_database,
-        env,
-        published=False,
-        has_unpublished_changes=False,
-    )
+    _assert_status(response, worker_database, env.alpha, published=False)
     [change_set] = _change_sets(worker_database)
     assert (change_set.kind, change_set.actor_person_id) == ("unpublish", env.lead)
     assert _signed_off(worker_database, change_set.id)
@@ -399,13 +380,7 @@ def test_a_publication_committed_after_the_request_began_is_ended_and_superseded
 
     assert len(ran) == 1
     _assert_answers(response, env.draft)
-    _assert_status(
-        response,
-        worker_database,
-        env,
-        published=action == "publish",
-        has_unpublished_changes=False,
-    )
+    _assert_status(response, worker_database, env.alpha, published=action == "publish")
     [change_set] = _change_sets(worker_database)
     publications = _publications(worker_database, env.draft)
     if action == "publish":
@@ -436,13 +411,7 @@ def test_a_call_already_made_keeps_no_change_set_and_its_key_is_judged_afresh(
     response = post(action, roadmap_id, key=key)
 
     _assert_answers(response, roadmap_id, revision=before[0], canEdit=True)
-    _assert_status(
-        response,
-        worker_database,
-        env,
-        published=published,
-        has_unpublished_changes=False,
-    )
+    _assert_status(response, worker_database, env.alpha, published=published)
     assert _change_sets(worker_database) == []
     after = (_revision(worker_database, roadmap_id), _publications(worker_database, roadmap_id))
     assert [(p.id, p.ended_at) for p in after[1]] == [(p.id, p.ended_at) for p in before[1]]
@@ -456,13 +425,7 @@ def test_a_call_already_made_keeps_no_change_set_and_its_key_is_judged_afresh(
     again = post(action, roadmap_id, key=key)
 
     _assert_answers(again, roadmap_id)
-    _assert_status(
-        again,
-        worker_database,
-        env,
-        published=published,
-        has_unpublished_changes=False,
-    )
+    _assert_status(again, worker_database, env.alpha, published=published)
     [change_set] = _change_sets(worker_database)
     assert (change_set.kind, change_set.idempotency_key) == (action, str(key))
 
@@ -500,7 +463,7 @@ def test_an_exact_replay_writes_nothing_and_answers_the_roadmap_as_it_is_now(
     _assert_status(
         replay,
         worker_database,
-        env,
+        env.alpha,
         published=True,
         has_unpublished_changes=action == "publish",
     )

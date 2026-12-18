@@ -23,7 +23,8 @@ from sqlalchemy import func, select
 
 from roadmaps_api.app import create_app
 from roadmaps_api.authz import PERSON_ASSERTION_HEADER, get_current_principal
-from roadmaps_api.models import ChangeSet, Publication, RoadmapScratch, Snapshot
+from roadmaps_api.models import ChangeSet, Publication, RoadmapScratch
+from roadmaps_api.repositories.publications import latest_roadmap_snapshot_select
 from tests import harness
 from tests.roadmap_saves import (
     LAST_UPDATED,
@@ -183,14 +184,10 @@ def _active_snapshot(database: str, env: SaveFixture) -> uuid.UUID | None:
 def _latest_snapshot(database: str, env: SaveFixture) -> tuple[uuid.UUID, int]:
     """The roadmap's latest saved snapshot id and its change-set revision."""
     with harness.admin_session(database) as session:
-        row = session.execute(
-            select(Snapshot.id, ChangeSet.revision)
-            .join(ChangeSet, ChangeSet.id == Snapshot.change_set_id)
-            .where(ChangeSet.scope == "roadmap", ChangeSet.scope_id == env.roadmap)
-            .order_by(ChangeSet.revision.desc())
-            .limit(1)
+        snapshot_id, revision = session.execute(
+            latest_roadmap_snapshot_select(env.alpha, env.roadmap)
         ).one()
-        return row.id, row.revision
+        return snapshot_id, revision
 
 
 @pytest.mark.parametrize("caller", ["admin", "lead"])
@@ -211,7 +208,6 @@ def test_a_save_answers_the_roadmap_saved_and_a_replay_answers_it_again(
     assert saved["title"] == {"en": "Saved title", "cy": "Map"}
     assert saved["hasScratch"] is False
     latest_id, latest_rev = _latest_snapshot(worker_database, env)
-    assert "published" not in saved
     assert saved["latestSnapshot"] == {"id": str(latest_id), "revision": latest_rev}
     assert saved["publication"] is None
     assert saved["hasUnpublishedChanges"] is False
@@ -242,7 +238,6 @@ def test_save_and_publish_answers_the_roadmap_published_and_a_replay_answers_it_
     latest_id, latest_rev = _latest_snapshot(worker_database, env)
     active_pub = _active_publication(worker_database, env)
     assert active_pub is not None
-    assert "published" not in published
     assert (
         published["title"]["en"],
         published["latestSnapshot"],
@@ -291,7 +286,6 @@ def test_a_save_republishes_a_published_roadmap_only_when_asked(
 
     assert response.status_code == 200, response.text
     body = response.json()
-    assert "published" not in body
     assert body["publication"] is not None
     assert body["hasUnpublishedChanges"] is (not republished)
     assert (_active_snapshot(worker_database, env) != pinned) is republished

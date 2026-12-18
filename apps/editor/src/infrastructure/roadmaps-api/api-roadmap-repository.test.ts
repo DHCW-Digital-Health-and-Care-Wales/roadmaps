@@ -193,7 +193,6 @@ describe("ApiRoadmapRepository.listRoadmaps (S2)", () => {
             slug: "national-data-resource",
             title: { en: "National Data Resource", cy: null },
             publication: null,
-            hasUnpublishedChanges: false,
             family: null,
             category: null,
             statusLabel: null,
@@ -542,7 +541,6 @@ function created({ body }: Sent, overrides: Partial<RoadmapResponse> = {}) {
       revision: 1,
     },
     publication: null,
-    hasUnpublishedChanges: false,
     family: FAMILIES[0] ?? null,
     category: null,
     statusLabel: null,
@@ -1757,9 +1755,7 @@ function answerStateWrite(
 function stateAnswer({ path }: SentState): Response {
   return HttpResponse.json(
     createTestRoadmapResponse(
-      path.endsWith("/publish")
-        ? {}
-        : { publication: null, hasUnpublishedChanges: false },
+      path.endsWith("/publish") ? {} : { publication: null },
     ),
   )
 }
@@ -1915,9 +1911,7 @@ describe("ApiRoadmapRepository.setRoadmapPublished, its state alone, once its an
       const { sent, reads } = loseFirstAnswer(() =>
         HttpResponse.json(
           createTestRoadmapResponse(
-            change.published
-              ? { publication: null, hasUnpublishedChanges: false }
-              : {},
+            change.published ? { publication: null } : {},
           ),
         ),
       )

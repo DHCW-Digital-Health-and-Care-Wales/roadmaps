@@ -346,7 +346,6 @@ const DHCW_ROADMAPS: readonly RoadmapResponse[] = [
     slug: "national-data-resource",
     title: { en: "National Data Resource", cy: null },
     publication: null,
-    hasUnpublishedChanges: false,
   }),
   listed({
     id: NHS_WALES_APP,

@@ -648,6 +648,11 @@ def serving(settings: Settings, span_exporter: SpanExporter | None = None) -> Ge
         yield client
 
 
+def iso_utc(moment: datetime) -> str:
+    """Formats a UTC datetime as the API serialises it on the wire (`…Z`)."""
+    return moment.isoformat().replace("+00:00", "Z")
+
+
 def create_test_app() -> FastAPI:
     """Uvicorn's factory for the server test: the settings come from the environment."""
     return add_test_routes(create_app(load_settings()))

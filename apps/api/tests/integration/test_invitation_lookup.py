@@ -28,7 +28,13 @@ from roadmaps_api.models import Invitation, Role, Tenant
 from roadmaps_api.repositories.invitations import InvitationsRepository
 from roadmaps_api.services.invitations import hash_invitation_token
 from tests import harness, seeding
-from tests.support import RESPONSE_HEADERS, SAME_ORIGIN_JSON_HEADERS, Lines, make_settings
+from tests.support import (
+    RESPONSE_HEADERS,
+    SAME_ORIGIN_JSON_HEADERS,
+    Lines,
+    iso_utc,
+    make_settings,
+)
 from tools.bootstrap_database import libpq_url
 
 LOOKUP: Final = "/api/v1/invitations/lookup"
@@ -234,10 +240,6 @@ AVAILABLE: Final[dict[str, Arrange]] = {
 }
 
 
-def _iso(moment: datetime) -> str:
-    return moment.isoformat().replace("+00:00", "Z")
-
-
 # ---------------------------------------------------------------------------
 # S2: a valid pending invitation previews its tenant, inviter, role, provider and expiry
 # ---------------------------------------------------------------------------
@@ -262,7 +264,7 @@ def test_a_valid_invitation_previews_its_tenant_inviter_role_provider_and_expiry
             "invitedByDisplayName": "Inviter",
             "role": {"name": role.name, "systemKey": "product_lead"},
             "provider": "local_mock",
-            "expiresAt": _iso(invitation.expires_at),
+            "expiresAt": iso_utc(invitation.expires_at),
         }
     assert response.json() == expected
     # Never the email, nor an id beyond what redemption needs: none at all.

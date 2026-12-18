@@ -587,4 +587,59 @@ describe("usePublishedState via ScratchSyncController in API mode (STY-186 D16, 
       withChanges: false,
     })
   })
+
+  it("clears draftStatus.publication and hasUnpublishedChanges in cache on unpublish even when read-back fails (STY-228)", async () => {
+    const publishedApiRoadmap = createTestRoadmap("producta", "NHS Wales App", {
+      published: true,
+      draftStatus: {
+        latestSnapshotId: "0190f1c2-0000-7000-8000-0000000000s2",
+        publication: {
+          snapshotId: "0190f1c2-0000-7000-8000-0000000000s1",
+          publishedAt: "2026-12-10T12:00:00Z",
+        },
+        hasUnpublishedChanges: true,
+      },
+    })
+    const repository = createInMemoryRoadmapRepository([publishedApiRoadmap])
+    const listSpy = vi.spyOn(repository, "listRoadmaps")
+    const rendered = renderHookWithProviders(
+      () => ({
+        list: useRoadmaps(),
+        state: usePublishedState(publishedApiRoadmap, [], {
+          scratchPublishHeld: false,
+        }),
+      }),
+      {
+        authMode: "api",
+        authState: apiConnected(both),
+        repository,
+        scope: () => "dhcw",
+      },
+    )
+    await waitFor(() => {
+      expect(rendered.result.current.list.data).toHaveLength(1)
+    })
+
+    // Fail the post-write read-back so only onSuccess's cache patch applies.
+    listSpy.mockRejectedValue(new AppError("network"))
+
+    act(() => {
+      rendered.result.current.state.ask()
+    })
+    act(() => {
+      rendered.result.current.state.confirm()
+    })
+
+    await waitFor(() => {
+      const cached = rendered.queryClient.getQueryData<readonly Roadmap[]>(
+        roadmapKeysFor("dhcw").list(),
+      )?.[0]
+      expect(cached?.published).toBe(false)
+      expect(cached?.draftStatus).toEqual({
+        latestSnapshotId: "0190f1c2-0000-7000-8000-0000000000s2",
+        publication: null,
+        hasUnpublishedChanges: false,
+      })
+    })
+  })
 })

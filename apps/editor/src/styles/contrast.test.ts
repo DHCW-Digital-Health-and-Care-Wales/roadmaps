@@ -104,6 +104,15 @@ describe("contrast", () => {
       },
     )
 
+    it.each(["background", "status-info-bg"])(
+      "the unpublished draft strip's border (--status-info-border) on %s is at least 3:1",
+      (surface) => {
+        expect(ratio("status-info-border", surface)).toBeGreaterThanOrEqual(
+          NON_TEXT_MINIMUM,
+        )
+      },
+    )
+
     it.each(SURFACES)(
       "a control boundary (--input) on %s is at least 3:1",
       (surface) => {

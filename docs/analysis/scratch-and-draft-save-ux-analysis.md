@@ -11,7 +11,7 @@
 - **Scope**: [STY-186](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-186-editor-live-server-scratch-sync-hydration-and-discard.md),
   [STY-198](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-198-unsynced-leave-warnings-and-cross-screen-private-edits-alignment.md),
   [STY-187](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-187-editor-save-to-shared-draft-and-draft-status-cue.md)
-  with [STY-228](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-228-show-draft-and-publication-status-in-the-header.md)
+  with [STY-228](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-228-show-draft-and-publication-status-in-the-header.md)
   and [STY-217](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-217-editor-secondary-save-and-publish-and-draft-status-cue.md)
   ([EPC-027](../backlog/EPC-027-editor-roadmap-editing-on-the-api/README.md)), grounded in
   [STY-183](../backlog/_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-183-private-server-scratch-read-discard-version-guard-and-presence-api.md)–[STY-185](../backlog/_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-185-snapshot-pinned-publishing-and-optional-save-notes-api.md),

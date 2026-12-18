@@ -176,7 +176,7 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme)
     })
 
-    test("a roadmap's page, its items read from the API, and its assigned leads (STY-138, STY-180)", async ({
+    test("a roadmap's page, its items read from the API, and its assigned leads (STY-138, STY-180, STY-228)", async ({
       page,
       api,
     }) => {
@@ -189,6 +189,29 @@ for (const theme of THEMES) {
       await expect(
         main.getByText("Assigned leads: Carys Evans (you) and Gareth Davies"),
       ).toBeVisible()
+      await expect(
+        main.getByText(
+          "Published · 2 December 2024 · No unpublished draft changes.",
+        ),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+    })
+
+    test("a published roadmap with unpublished draft changes (3A2 editor and 3A3 read-only, STY-228)", async ({
+      page,
+      api,
+    }) => {
+      api.signIn()
+      api.draftAhead("nhs-wales-app")
+      await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
+      const main = page.getByRole("main")
+      await expect(main.getByText("Unpublished draft changes")).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+
+      api.readOnly("nhs-wales-app")
+      await page.reload()
+      await expect(main.getByText("Unpublished draft changes")).toBeVisible()
+      await expect(main.getByText(/View only — led by/)).toBeVisible()
       await expectNoAxeViolations(page, theme)
     })
 

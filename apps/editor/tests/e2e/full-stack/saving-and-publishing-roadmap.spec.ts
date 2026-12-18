@@ -4,6 +4,7 @@ import { chooseFromAccountMenu } from "../fixtures/account-menu"
 import { expectNoAxeViolations } from "../fixtures/axe"
 import { addItem, backToTop } from "../fixtures/form-dialogs"
 import { scrollsSideways } from "../fixtures/layout"
+import { choosePublishedState } from "../fixtures/published-state"
 import {
   editStatus,
   main,
@@ -16,7 +17,7 @@ import {
   titlesUnder,
 } from "./fixtures/roadmap-journey"
 import { addRoadmapAs, openRoadmapAs, reloadRoadmap } from "./fixtures/roadmaps"
-import { CARYS, IWAN, expect, test } from "./fixtures/test"
+import { CARYS, DAFYDD, IWAN, expect, test } from "./fixtures/test"
 
 // API-mode Save to shared draft (`2A1`), co-lead conflict review (`2B3`/`2C3`) keeping
 // note and date choice, post-save `2C2` `Publish now…` with `409` publication-conflict
@@ -299,4 +300,98 @@ test("passes axe light/dark and 375px Welsh foot-bar reflow in viewport (STY-187
     cyNotice.getByRole("button", { name: "Cyhoeddi nawr…" }),
   ).toBeInViewport({ ratio: 1 })
   expect(await scrollsSideways(page)).toBe(false)
+})
+
+test("updates 3A header draft and publication status across publish, draft save, read-only view, unpublish, dark theme and Welsh 375px phone (STY-228 S2, S3)", async ({
+  page,
+  otherPage,
+}) => {
+  test.slow()
+  const added = await addRoadmapAs(page, CARYS, "Status Header")
+  const { title, suffix } = added
+  const today = await shownToday(page)
+  const upToDateText = `Published · ${today} · No unpublished draft changes.`
+  const draftAheadNote = `You're viewing the shared draft. The public site shows the version published on ${today}.`
+  const readOnlyChanges =
+    /^(Add|Edit|Move|Remove|Undo|Publish|Unpublish|Make|Manage)\b/
+
+  // 1. Unpublished (3A4) for both assigned lead and unassigned read-only Product Lead.
+  await expect(notPublished(page)).toBeVisible()
+  await openRoadmapAs(otherPage, DAFYDD, added)
+  await expect(notPublished(otherPage)).toBeVisible()
+  await expect(
+    otherPage.getByRole("main").getByRole("button", { name: readOnlyChanges }),
+  ).toHaveCount(0)
+
+  // 2. Save & publish -> immediately transitions to 3A1 (published & up to date).
+  await addItem(page, `Triage ${suffix}`, "Now")
+  const firstNotice = await saveDraft(page)
+  await publishNow(page, firstNotice, title)
+  await expect(main(page).getByText(upToDateText)).toBeVisible()
+  await expect(notPublished(page)).toHaveCount(0)
+  await expectNoAxeViolations(page, "light")
+
+  await reloadRoadmap(otherPage, title)
+  await expect(main(otherPage).getByText(upToDateText)).toBeVisible()
+  await expect(
+    main(otherPage).getByRole("button", { name: readOnlyChanges }),
+  ).toHaveCount(0)
+
+  // 3. Edit and save to shared draft on a published roadmap -> immediately updates to 3A2.
+  await editStatus(page, "Beta")
+  const secondNotice = await saveDraft(page)
+  await expect(
+    main(page).getByText("Unpublished draft changes", { exact: true }),
+  ).toBeVisible()
+  await expect(main(page).getByText(draftAheadNote)).toBeVisible()
+  await expectNoAxeViolations(page, "light")
+
+  // Read-only unassigned Product Lead sees 3A3 with zero edit/publish clutter and zero axe violations.
+  await reloadRoadmap(otherPage, title)
+  await expect(
+    main(otherPage).getByText("Unpublished draft changes", { exact: true }),
+  ).toBeVisible()
+  await expect(main(otherPage).getByText(draftAheadNote)).toBeVisible()
+  await expect(
+    main(otherPage).getByRole("button", { name: readOnlyChanges }),
+  ).toHaveCount(0)
+  await expectNoAxeViolations(otherPage, "light")
+
+  // 4. Publish via 2C2 Publish now… -> immediately returns to 3A1.
+  await publishNow(page, secondNotice, title)
+  await expect(main(page).getByText(upToDateText)).toBeVisible()
+  await expect(
+    main(page).getByText("Unpublished draft changes", { exact: true }),
+  ).toHaveCount(0)
+  await expect(main(page).getByText(draftAheadNote)).toHaveCount(0)
+
+  // 5. Save another draft edit -> check 3A2 in dark theme (3A6) and Welsh 375px phone (3A5).
+  await editStatus(page, "Live")
+  await saveDraft(page)
+  await expect(
+    main(page).getByText("Unpublished draft changes", { exact: true }),
+  ).toBeVisible()
+  await chooseFromAccountMenu(page, "Switch to dark theme")
+  await expectNoAxeViolations(page, "dark")
+
+  await page.getByRole("button", { name: "Language English" }).click()
+  await page.getByRole("menuitemradio", { name: "Cymraeg" }).click()
+  await page.setViewportSize({ width: 375, height: 812 })
+  await backToTop(page)
+  await expect(
+    main(page).getByText("Newidiadau drafft heb eu cyhoeddi", { exact: true }),
+  ).toBeInViewport({ ratio: 1 })
+  expect(await scrollsSideways(page)).toBe(false)
+  await expectNoAxeViolations(page, "dark")
+
+  // 6. Return to desktop English and unpublish -> immediately returns to 3A4 Not published.
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.getByRole("button", { name: "Iaith Cymraeg" }).click()
+  await page.getByRole("menuitemradio", { name: "English" }).click()
+  await choosePublishedState(page, "Unpublish roadmap", "menu")
+  await expect(notPublished(page)).toBeVisible()
+  await expect(
+    main(page).getByText("Unpublished draft changes", { exact: true }),
+  ).toHaveCount(0)
+  await expect(main(page).getByText(upToDateText)).toHaveCount(0)
 })

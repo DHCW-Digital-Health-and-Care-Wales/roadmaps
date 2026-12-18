@@ -14,7 +14,7 @@ import { useNoticeDwell } from "@/features/auth/use-notice-dwell"
 import { ContentText } from "../components/content-text"
 import { useFailureMessages } from "../failure-messages"
 import { usePublishTimingKey } from "../publish-timing-key"
-import { formatPublishedDate } from "./format-published-date"
+import { formatPublishedDate } from "../format-published-date"
 import {
   type PinnedDraftPublish,
   pinnedDraftPublish,

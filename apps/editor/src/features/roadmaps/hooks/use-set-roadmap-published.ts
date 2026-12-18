@@ -94,6 +94,15 @@ export function useSetRoadmapPublished(
           replaceRoadmap((roadmap) => ({
             ...roadmap,
             published: change.published,
+            ...(roadmap.draftStatus !== undefined && !change.published
+              ? {
+                  draftStatus: {
+                    ...roadmap.draftStatus,
+                    publication: null,
+                    hasUnpublishedChanges: false,
+                  },
+                }
+              : {}),
           }))
           break
         case "changed":

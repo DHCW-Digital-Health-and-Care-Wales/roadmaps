@@ -2,7 +2,11 @@ import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import type { Roadmap } from "@/domain/roadmap/roadmap"
+import {
+  apiConnected,
+  createTestApiSession,
+} from "@/domain/auth/testing/test-api-session"
+import type { Roadmap, RoadmapDraftStatus } from "@/domain/roadmap/roadmap"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
@@ -10,6 +14,7 @@ import type { Language } from "@/i18n"
 import { connected } from "@/test/connected-state"
 import { renderWithProviders } from "@/test/render-with-providers"
 
+import { createControlledScratchRepository } from "../editing/testing/controlled-scratch-repository"
 import { ITEMS_VIEW_STORAGE_KEY } from "../hooks/use-items-view"
 import { readAgain } from "../testing/held-refresh"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
@@ -398,5 +403,200 @@ describe("A roadmap's page to a member who may not change it (STY-139)", () => {
         "Dim ond gweinyddwyr ac arweinwyr cynnyrch penodedig sy'n gallu newid y map trywydd hwn.",
       ),
     ).toBeInTheDocument()
+  })
+})
+
+describe("API-mode 3A draft and publication status cue for read-only roles (STY-228 S2, S3)", () => {
+  const SNAP_1 = "0190f1c2-0000-7000-8000-000000000001"
+  const SNAP_2 = "0190f1c2-0000-7000-8000-000000000002"
+  const PUBLISHED_AT = "2026-12-10T12:00:00Z"
+
+  async function renderApiReadOnly({
+    role,
+    published,
+    draftStatus,
+    language,
+  }: {
+    role: "viewer" | "unassigned-lead"
+    published: boolean
+    draftStatus: RoadmapDraftStatus
+    language?: Language
+  }) {
+    const scratchDouble = createControlledScratchRepository()
+    const baseSession = createTestApiSession()
+    const [baseMembership] = baseSession.memberships
+    if (!baseMembership) throw new Error("Expected default membership")
+    const session = createTestApiSession({
+      memberships: [
+        {
+          ...baseMembership,
+          role:
+            role === "viewer"
+              ? {
+                  id: "0190f1c2-0000-7000-8000-000000000099",
+                  name: "Viewer",
+                  systemKey: "viewer",
+                }
+              : {
+                  id: "0190f1c2-0000-7000-8000-000000000098",
+                  name: "Product Lead",
+                  systemKey: "product_lead",
+                },
+          permissions:
+            role === "viewer"
+              ? []
+              : [
+                  "roadmaps:create",
+                  "roadmaps:edit",
+                  "roadmaps:publish",
+                  "tags:edit",
+                ],
+        },
+      ],
+    })
+    const repository = createInMemoryRoadmapRepository(
+      [
+        createTestRoadmap("nhs-wales-app", "NHS Wales App", {
+          published,
+          canEdit: false,
+          canPublish: false,
+          draftStatus,
+        }),
+      ],
+      { "nhs-wales-app": items },
+    )
+    await renderWithProviders({
+      path: "/dhcw/roadmaps/nhs-wales-app",
+      authMode: "api",
+      authState: apiConnected(session),
+      repository,
+      scratchRepositoryFor: () => scratchDouble.repository,
+      ...(language ? { language } : {}),
+    })
+    await main().findByRole("heading", { level: 3, name: "First now" })
+    return { scratchDouble }
+  }
+
+  it.each([
+    {
+      role: "viewer" as const,
+      state: "3A4 unpublished",
+      published: false,
+      draftStatus: {
+        latestSnapshotId: SNAP_1,
+        publication: null,
+        hasUnpublishedChanges: false,
+      },
+      expected: "The public site doesn't show this roadmap.",
+    },
+    {
+      role: "viewer" as const,
+      state: "3A1 published & up to date",
+      published: true,
+      draftStatus: {
+        latestSnapshotId: SNAP_1,
+        publication: { snapshotId: SNAP_1, publishedAt: PUBLISHED_AT },
+        hasUnpublishedChanges: false,
+      },
+      expected: "Published · 10 December 2026 · No unpublished draft changes.",
+    },
+    {
+      role: "viewer" as const,
+      state: "3A3 published with unpublished draft changes",
+      published: true,
+      draftStatus: {
+        latestSnapshotId: SNAP_2,
+        publication: { snapshotId: SNAP_1, publishedAt: PUBLISHED_AT },
+        hasUnpublishedChanges: true,
+      },
+      expected:
+        "You're viewing the shared draft. The public site shows the version published on 10 December 2026.",
+    },
+    {
+      role: "unassigned-lead" as const,
+      state: "3A4 unpublished",
+      published: false,
+      draftStatus: {
+        latestSnapshotId: SNAP_1,
+        publication: null,
+        hasUnpublishedChanges: false,
+      },
+      expected: "The public site doesn't show this roadmap.",
+    },
+    {
+      role: "unassigned-lead" as const,
+      state: "3A1 published & up to date",
+      published: true,
+      draftStatus: {
+        latestSnapshotId: SNAP_1,
+        publication: { snapshotId: SNAP_1, publishedAt: PUBLISHED_AT },
+        hasUnpublishedChanges: false,
+      },
+      expected: "Published · 10 December 2026 · No unpublished draft changes.",
+    },
+    {
+      role: "unassigned-lead" as const,
+      state: "3A3 published with unpublished draft changes",
+      published: true,
+      draftStatus: {
+        latestSnapshotId: SNAP_2,
+        publication: { snapshotId: SNAP_1, publishedAt: PUBLISHED_AT },
+        hasUnpublishedChanges: true,
+      },
+      expected:
+        "You're viewing the shared draft. The public site shows the version published on 10 December 2026.",
+    },
+  ])(
+    "shows calm $state cue to $role with zero edit/publish clutter and zero GET /scratch calls",
+    async ({ role, published, draftStatus, expected }) => {
+      const { scratchDouble } = await renderApiReadOnly({
+        role,
+        published,
+        draftStatus,
+      })
+
+      const page = screen.getByRole("main")
+      expect(page).toHaveTextContent(expected)
+      expect(buttonNames()).toEqual([
+        "Product details",
+        "Refresh",
+        "Jump to",
+        "Compact view",
+      ])
+      expect(
+        page.querySelector("[disabled], [aria-disabled='true']"),
+      ).toBeNull()
+      const cue = main().getByText(
+        draftStatus.publication === null
+          ? "Not published"
+          : draftStatus.hasUnpublishedChanges
+            ? "Unpublished draft changes"
+            : /No unpublished draft changes\./,
+      )
+      expect(cue.closest("[role='status'], [aria-live]")).toBeNull()
+      expect(page.textContent).not.toMatch(/private edit|scratch/i)
+      expect(scratchDouble.reads).toHaveLength(0)
+    },
+  )
+
+  it("renders 3A3 in Welsh for a Viewer with zero edit clutter", async () => {
+    const { scratchDouble } = await renderApiReadOnly({
+      role: "viewer",
+      published: true,
+      draftStatus: {
+        latestSnapshotId: SNAP_2,
+        publication: { snapshotId: SNAP_1, publishedAt: PUBLISHED_AT },
+        hasUnpublishedChanges: true,
+      },
+      language: "cy",
+    })
+
+    const page = screen.getByRole("main")
+    expect(page).toHaveTextContent("Newidiadau drafft heb eu cyhoeddi")
+    expect(page).toHaveTextContent(
+      "Rydych chi'n gweld y drafft a rennir. Mae'r wefan gyhoeddus yn dangos y fersiwn a gyhoeddwyd ar 10 Rhagfyr 2026.",
+    )
+    expect(page.textContent).not.toMatch(/golygiad.*preifat|scratch/i)
+    expect(scratchDouble.reads).toHaveLength(0)
   })
 })

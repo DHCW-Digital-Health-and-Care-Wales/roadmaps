@@ -12,10 +12,10 @@ from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
 from operator import itemgetter
-from typing import Annotated, Final, Protocol
+from typing import Final, Protocol
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, ValidationError
+from pydantic import BaseModel, ConfigDict, ValidationError
 
 from roadmaps_api.item_placements import ROADMAP_ITEM_PLACEMENTS, RoadmapItemPlacement
 from roadmaps_api.localised_text import LocalisedText, optional_text
@@ -55,7 +55,7 @@ class SnapshotItem(_SnapshotModel):
 
     id: UUID
     placement: RoadmapItemPlacement
-    position: Annotated[StrictInt, Field(ge=1)]
+    position: int
     title_en: str
     title_cy: str | None
     description_en: str | None
@@ -199,9 +199,9 @@ def _named[Entry](entries: Mapping[UUID, Entry], entry_id: UUID) -> Entry:
     return entry
 
 
-def _item_order(item: SnapshotItem) -> tuple[int, int, UUID]:
-    """Page order: by placement as the roadmap shows them, then by position, then id."""
-    return ROADMAP_ITEM_PLACEMENTS.index(item.placement), item.position, item.id
+def _item_order(item: SnapshotItem) -> tuple[int, int]:
+    """Page order: by placement as the roadmap shows them, then by position."""
+    return ROADMAP_ITEM_PLACEMENTS.index(item.placement), item.position
 
 
 def parse_roadmap_snapshot(

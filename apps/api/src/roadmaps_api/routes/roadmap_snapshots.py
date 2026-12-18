@@ -1,7 +1,7 @@
 """A roadmap's saved snapshots, distinct published versions and single-snapshot preview."""
 
 from datetime import date, datetime
-from typing import Annotated, Final
+from typing import Annotated, Final, TypedDict
 from uuid import UUID
 
 from fastapi import APIRouter, Path, Query
@@ -21,6 +21,7 @@ from roadmaps_api.routes.lists import (
     tag_response,
 )
 from roadmaps_api.services.roadmap_snapshots import (
+    RoadmapSnapshotDetail,
     RoadmapSnapshotMetadata,
     RoadmapSnapshotsSvc,
     SnapshotRoadmapContent,
@@ -114,26 +115,38 @@ class RoadmapSnapshotDetailResponse(RoadmapSnapshotResponse):
     items: list[SnapshotRoadmapItemResponse]
 
 
-def _snapshot_author(snapshot: RoadmapSnapshotMetadata) -> SnapshotAuthorResponse:
-    return SnapshotAuthorResponse(
-        kind=snapshot.author.kind,
-        display_name=snapshot.author.display_name,
-    )
+class _SnapshotMetadataFields(TypedDict):
+    id: UUID
+    revision: int
+    kind: SnapshotKind
+    created_at: datetime
+    author: SnapshotAuthorResponse
+    note: str | None
+    last_published_at: datetime | None
+    is_published: bool
+    is_latest_draft: bool
+
+
+def _snapshot_metadata_fields(snapshot: RoadmapSnapshotMetadata) -> _SnapshotMetadataFields:
+    return {
+        "id": snapshot.id,
+        "revision": snapshot.revision,
+        "kind": snapshot.kind,
+        "created_at": snapshot.created_at,
+        "author": SnapshotAuthorResponse(
+            kind=snapshot.author.kind,
+            display_name=snapshot.author.display_name,
+        ),
+        "note": snapshot.note,
+        "last_published_at": snapshot.last_published_at,
+        "is_published": snapshot.is_published,
+        "is_latest_draft": snapshot.is_latest_draft,
+    }
 
 
 def _snapshot_response(snapshot: RoadmapSnapshotMetadata) -> RoadmapSnapshotResponse:
     """Maps one snapshot's metadata to its wire shape."""
-    return RoadmapSnapshotResponse(
-        id=snapshot.id,
-        revision=snapshot.revision,
-        kind=snapshot.kind,
-        created_at=snapshot.created_at,
-        author=_snapshot_author(snapshot),
-        note=snapshot.note,
-        last_published_at=snapshot.last_published_at,
-        is_published=snapshot.is_published,
-        is_latest_draft=snapshot.is_latest_draft,
-    )
+    return RoadmapSnapshotResponse(**_snapshot_metadata_fields(snapshot))
 
 
 def _snapshot_roadmap_response(roadmap: SnapshotRoadmapContent) -> SnapshotRoadmapResponse:
@@ -163,6 +176,15 @@ def _snapshot_item_response(item: SnapshotRoadmapItem) -> SnapshotRoadmapItemRes
         details=optional_localised(item.details),
         tags=[tag_response(tag) for tag in item.tags],
         organisations=[organisation_response(org) for org in item.organisations],
+    )
+
+
+def _snapshot_detail_response(detail: RoadmapSnapshotDetail) -> RoadmapSnapshotDetailResponse:
+    """Maps one snapshot's shared metadata, roadmap fields and ordered items to its wire shape."""
+    return RoadmapSnapshotDetailResponse(
+        **_snapshot_metadata_fields(detail.metadata),
+        roadmap=_snapshot_roadmap_response(detail.roadmap),
+        items=[_snapshot_item_response(item) for item in detail.items],
     )
 
 
@@ -210,18 +232,4 @@ def get_roadmap_snapshot(
     scope `'lists'` answers `404`; and a non-v2, corrupt-JSONB or missing-list-entry
     snapshot answers `409 roadmap.snapshot_unreadable` (D7).
     """
-    detail = snapshots.get_snapshot(tenant, roadmap_id, snapshot_id)
-    meta = detail.metadata
-    return RoadmapSnapshotDetailResponse(
-        id=meta.id,
-        revision=meta.revision,
-        kind=meta.kind,
-        created_at=meta.created_at,
-        author=_snapshot_author(meta),
-        note=meta.note,
-        last_published_at=meta.last_published_at,
-        is_published=meta.is_published,
-        is_latest_draft=meta.is_latest_draft,
-        roadmap=_snapshot_roadmap_response(detail.roadmap),
-        items=[_snapshot_item_response(item) for item in detail.items],
-    )
+    return _snapshot_detail_response(snapshots.get_snapshot(tenant, roadmap_id, snapshot_id))

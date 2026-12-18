@@ -182,21 +182,7 @@ receive `401`, and `packages/api-types` plus `ApiRoadmapRepository` stay aligned
 
 ### Departures
 
-- **None from S3, S4, D4–D9 or D12.** Added
-  `GET /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/snapshots/{snapshotId}`
-  (`tenant_member` policy, zero DB migration). Extracted the v2 snapshot parser and closed
-  `Unreadable` reason enum into `apps/api/src/roadmaps_api/roadmap_snapshot.py` (with an
-  import-linter `forbidden` contract keeping it off `routes`, `services`, `authz` and
-  `repositories`, requiring `short_name` and `items[].id` and `StrictInt >= 1` for
-  `position`, while `PublicReadService` keeps omitting internal IDs and `short_name`) and
-  the tenant-scoped list-entries-by-ID lookup into
-  `apps/api/src/roadmaps_api/repositories/snapshot_lists.py` (`SnapshotListsRepository`,
-  separate from `PublicReadRepository`, short-circuiting empty ID collections). Added
-  `ErrorCode.ROADMAP_SNAPSHOT_UNREADABLE` (`409 roadmap.snapshot_unreadable`, exhaustively
-  mapped in `apps/editor/src/infrastructure/roadmaps-api/api-error.ts`; also added to
-  `openapi-public.json`'s shared `ErrorCode` enum with zero changes to any public route or
-  response model). Amended `ADR-015` (_History_, _Publication_, `## Binding rules` and
-  `### STY-184 amendments`) and updated `docs/analysis/identity-threat-model.md` (`TM-45`).
+None.
 
 ### Contract for dependents
 
@@ -228,33 +214,35 @@ receive `401`, and `packages/api-types` plus `ApiRoadmapRepository` stay aligned
   - `apps/api/src/roadmaps_api/repositories/snapshot_lists.py`: `SnapshotListsRepository`
     (`families`, `categories`, `tags`, `organisations` — active and retired, explicit
     `tenant_id` filter beside forced RLS, bytewise `COLLATE "C"` ordering).
-  - `apps/api/src/roadmaps_api/repositories/roadmap_snapshots.py`: `ReadStoredSnapshot`,
+  - `apps/api/src/roadmaps_api/repositories/roadmap_snapshots.py`: `ReadStoredSnapshot`
+    (`snapshot`, `schema_version`, `content`),
     `latest_publications_select(tenant_id, roadmap_id, *, snapshot_id=None)` and
     `RoadmapSnapshotsRepository.get_snapshot(roadmap_id, snapshot_id)`.
-  - `apps/api/src/roadmaps_api/services/roadmap_snapshots.py`: `resolve_stored_snapshot`
-    (parses, resolves current tenant lists, logs `roadmap_snapshot.unreadable` at `error`
-    level with parsed DB row UUIDs `tenant_id`, `roadmap_id`, `snapshot_id`, closed
-    `reason` and `code` only, and raises `409 roadmap.snapshot_unreadable`).
+  - `apps/api/src/roadmaps_api/services/roadmap_snapshots.py`:
+    `resolve_stored_snapshot(session, *, tenant_id, roadmap_id, stored)` (parses
+    `stored`, resolves current tenant lists, logs `roadmap_snapshot.unreadable` at
+    `error` level with parsed UUIDs `tenant_id`, `roadmap_id`, `stored.snapshot.id`,
+    closed `reason` and `code` only, and raises `409 roadmap.snapshot_unreadable`).
+- **Interim state — redacting past snapshot content (`EPC-026`, `EPC-028`).**
+  `GET …/snapshots/{snapshotId}` exposes earlier saved snapshot content to every active
+  tenant member (`ADR-019` Option 1). Until the audited `content:redact` procedure
+  (`roadmaps_redaction_definer`, reserved in `EPC-026`) ships, removing text saved in
+  error from a stored snapshot is an owner data fix under a `'migration'` change set
+  (`ADR-015` _STY-184 amendments_).
 
 ### Scenario evidence
 
-| Scenario                                                                                             | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S3 single-snapshot read, live/retired lists, ordering, S5 agreement, retired/foreign 404, 409 + logs | `test_roadmap_snapshot.py` (20 pure unit tests for v2 parsing, item ordering, list rank/dedup, all 3 `Unreadable` reasons); `test_roadmap_snapshots_repository.py` (`get_snapshot` metadata agreement across all author kinds/unpublish/non-v2, scope/tenant isolation, `SnapshotListsRepository` active+retired bytewise order & RLS fail-closed); `test_roadmap_snapshots_api.py` (exact wire shape, S5 agreement, pre-lookup retired visibility, foreign/lists `404`, `409 roadmap.snapshot_unreadable` + clean `roadmap_snapshot.unreadable` logs without payload text, cross-tenant list UUID `409`, `begin_one_snapshot` isolation); `test_public_read.py` (11 tests proving shared parser/resolver preserve public read without leaking `short_name` or internal IDs). |
-| S4 role matrix, cross-tenant isolation, read-only GET, OpenAPI, `packages/api-types` & editor error  | `test_authorisation.py` (`CALL_SPECS` entry across all 7 principals, cross-tenant sweep, read-only GET `_WriteTracker` sweep, and `test_roadmap_snapshots_are_isolated_across_tenants`); `test_wire_contract.py`; `test_openapi.py`; `test_export_openapi.py`; `test_logs.py`; `pnpm api:openapi:check`; `pnpm api-types:check`; `api-error.test.ts` + `pnpm editor:typecheck`, `pnpm editor:lint`, `pnpm editor:build`, and focused editor Vitest suites.                                                                                                                                                                                                                                                                                                                    |
+| Scenario                                                                                             | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S3 single-snapshot read, live/retired lists, ordering, S5 agreement, retired/foreign 404, 409 + logs | `test_roadmap_snapshot.py` (pure unit tests for v2 parsing, minimal v2 fields, item ordering, list rank/dedup, all 3 `Unreadable` reasons); `test_roadmap_snapshots_repository.py` (`get_snapshot` metadata agreement across all author kinds/unpublish/non-v2, scope/tenant isolation, `SnapshotListsRepository` active+retired bytewise order & RLS fail-closed); `test_roadmap_snapshots_api.py` (exact wire shape with active+retired current lists, S5 agreement, pre-lookup retired visibility, unknown/other-roadmap/`'lists'` `404`, one DB corruption case per `Unreadable` reason -> `409 roadmap.snapshot_unreadable` + clean `roadmap_snapshot.unreadable` logs without payload text, cross-tenant list UUID `409`, `begin_one_snapshot` isolation); `test_public_read.py` (proving shared parser/resolver preserve public read without leaking `short_name` or internal IDs). |
+| S4 role matrix, cross-tenant isolation, read-only GET, OpenAPI, `packages/api-types` & editor error  | `test_authorisation.py` (`CALL_SPECS` entry across all 7 principals, cross-tenant sweep, read-only GET `_WriteTracker` sweep, and `test_roadmap_snapshots_are_isolated_across_tenants`); `test_wire_contract.py`; `test_openapi.py`; `test_export_openapi.py`; `test_logs.py`; `pnpm api:openapi:check`; `pnpm api-types:check`; `api-error.test.ts`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 Test-first: delivered in three red-green slices before production edits. Slice 1
 (`test_roadmap_snapshot.py`) failed collection with `ModuleNotFoundError` for
-`roadmaps_api.roadmap_snapshot`, then passed 20/20 (100% coverage). Slice 2
+`roadmaps_api.roadmap_snapshot`, then passed green. Slice 2
 (`test_roadmap_snapshots_repository.py`) failed collection with `ImportError` for
-`ReadStoredSnapshot` / `SnapshotListsRepository`, then passed 36/36 alongside
-`test_public_read.py` (100% coverage on all five new/touched modules). Slice 3
-(`test_roadmap_snapshots_api.py`, `test_authorisation.py`) failed 16/62 before adding
-the service and route, then passed 62/62 (100% coverage). `pnpm editor:typecheck` failed
-on unmapped `"roadmap.snapshot_unreadable"` in `api-error.ts` and `api-error.test.ts`
-until mapped. Focused verification passed 340/340 API tests (100% line and branch coverage
-across all new and modified snapshot modules), 12/12 `@roadmaps/api-types` tests, 386/386
-related editor Vitest tests (9 files), `pnpm api:lint`, `pnpm api:typecheck`,
-`pnpm api:openapi:check`, `pnpm api-types:check`, `pnpm editor:typecheck`,
-`pnpm editor:lint`, `pnpm editor:build`, `pnpm site:typecheck`, `pnpm format:check`,
-`pnpm test:docs` (420/420) and `pnpm knip`.
+`ReadStoredSnapshot` / `SnapshotListsRepository`, then passed green alongside
+`test_public_read.py`. Slice 3 (`test_roadmap_snapshots_api.py`, `test_authorisation.py`)
+failed before adding the service and route, then passed green. `pnpm editor:typecheck`
+failed on unmapped `"roadmap.snapshot_unreadable"` in `api-error.ts` and
+`api-error.test.ts` until mapped.

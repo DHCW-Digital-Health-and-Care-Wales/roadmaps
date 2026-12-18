@@ -972,9 +972,16 @@ shows the names of its recorded list revision") above, it holds; the rest stands
   reserved for side-by-side comparison and audit history (`STY-192`). Any non-v2
   (`schema_version != 2`), corrupt-JSONB or missing-list-entry snapshot is refused on
   preview with `409 roadmap.snapshot_unreadable` (logged at `error` level as
-  `roadmap_snapshot.unreadable` with parsed DB row UUIDs `tenant_id`, `roadmap_id`,
+  `roadmap_snapshot.unreadable` with parsed UUIDs `tenant_id`, `roadmap_id`,
   `snapshot_id`, closed `reason` and `code` alone, never payload text), while
   `GET …/snapshots` stays unfiltered by `schema_version`.
+- **Interim redaction state for historical snapshot reads** (_History_; `STY-184`,
+  `ADR-019` Option 1): `GET …/snapshots/{snapshotId}` makes earlier saved snapshot
+  content readable to every active tenant member. Until the audited `content:redact`
+  procedure (`roadmaps_redaction_definer`, reserved in `EPC-026`) is delivered,
+  removing text saved in error from a stored snapshot is an owner data fix under a
+  `'migration'` change set; shipping `content:redact` (or confirming acceptance of the
+  manual procedure) belongs before production cut-over (`EPC-028`).
 
 ## Consequences
 

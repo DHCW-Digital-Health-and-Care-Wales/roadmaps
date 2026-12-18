@@ -472,11 +472,7 @@ def test_get_snapshot_returns_matching_metadata_and_refuses_foreign_or_lists_sna
             stored = repo.get_snapshot(env.roadmap_a, expected.id)
             assert isinstance(stored, ReadStoredSnapshot)
             assert stored.snapshot == expected
-            assert (stored.tenant_id, stored.roadmap_id, stored.schema_version) == (
-                env.tenant_a,
-                env.roadmap_a,
-                2,
-            )
+            assert stored.schema_version == 2
             assert stored.content["short_name"] == "Alpha"
             assert stored.content["items"] == []
 

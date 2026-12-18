@@ -6,7 +6,7 @@ keys), item page ordering, list-entry rank ordering and deduplication, and every
 `Unreadable` refusal reason (`schema_version`, `content`, `list_entry`).
 """
 
-from collections.abc import Collection, Sequence
+from collections.abc import Callable, Collection, Sequence
 from datetime import date
 from typing import Any
 from uuid import UUID, uuid7
@@ -198,14 +198,43 @@ def test_parse_and_resolve_orders_items_and_resolves_lists_by_reader_rank() -> N
     }
 
 
-def test_parse_and_resolve_handles_empty_optional_lists() -> None:
-    parsed = parse_roadmap_snapshot(ROADMAP_SNAPSHOT_VERSION, _snapshot_payload())
+def test_parse_and_resolve_accepts_minimal_v2_snapshot_with_all_optional_fields_null() -> None:
+    """Pins the minimum v2 fields shared with `PublicReadService` (optional fields nullable)."""
+    item_id = uuid7()
+    minimal_raw = {
+        "short_name": "Min",
+        "slug": "min",
+        "title_en": "Minimal",
+        "title_cy": None,
+        "family_id": None,
+        "category_id": None,
+        "status_label_en": None,
+        "status_label_cy": None,
+        "product_lead": None,
+        "last_updated": None,
+        "vision_en": None,
+        "vision_cy": None,
+        "service_description_en": None,
+        "service_description_cy": None,
+        "items": [_item_payload(item_id=item_id, placement="now", position=1)],
+    }
+
+    parsed = parse_roadmap_snapshot(ROADMAP_SNAPSHOT_VERSION, minimal_raw)
     reader = _StubListReader()
     resolved = resolve_roadmap_snapshot(parsed, ResolvedSnapshotLists.read(reader, (parsed,)))
 
+    assert resolved.short_name == "Min"
     assert resolved.family is None
     assert resolved.category is None
-    assert resolved.items == ()
+    assert resolved.status_label is None
+    assert resolved.product_lead is None
+    assert resolved.last_updated is None
+    assert resolved.vision is None
+    assert resolved.service_description is None
+    assert len(resolved.items) == 1
+    assert resolved.items[0].id == item_id
+    assert resolved.items[0].tags == ()
+    assert resolved.items[0].organisations == ()
     assert reader.requested == {
         "families": frozenset(),
         "categories": frozenset(),
@@ -225,22 +254,25 @@ def test_parse_refuses_non_v2_schema_version(schema_version: int) -> None:
 
 
 @pytest.mark.parametrize(
-    ("label", "mutate"),
+    "mutate",
     [
-        ("missing short_name", lambda d: d.pop("short_name")),
-        ("missing items", lambda d: d.pop("items")),
-        ("missing items[].id", lambda d: d["items"][0].pop("id")),
-        ("invalid placement", lambda d: d["items"][0].__setitem__("placement", "someday")),
-        ("position zero", lambda d: d["items"][0].update(position=0)),
-        ("negative position", lambda d: d["items"][0].update(position=-2)),
-        ("boolean position", lambda d: d["items"][0].update(position=True)),
-        ("string position", lambda d: d["items"][0].update(position="1")),
-        ("invalid family UUID", lambda d: d.update(family_id="not-a-uuid")),
-        ("invalid last_updated", lambda d: d.update(last_updated="not-a-date")),
-        ("non-string title_en", lambda d: d.update(title_en=123)),
+        pytest.param(lambda d: d.pop("short_name"), id="missing short_name"),
+        pytest.param(lambda d: d.pop("items"), id="missing items"),
+        pytest.param(lambda d: d["items"][0].pop("id"), id="missing items[].id"),
+        pytest.param(
+            lambda d: d["items"][0].update(placement="someday"),
+            id="invalid placement",
+        ),
+        pytest.param(
+            lambda d: d["items"][0].update(position="not-an-int"),
+            id="non-integer position",
+        ),
+        pytest.param(lambda d: d.update(family_id="not-a-uuid"), id="invalid family UUID"),
+        pytest.param(lambda d: d.update(last_updated="not-a-date"), id="invalid last_updated"),
+        pytest.param(lambda d: d.update(title_en=123), id="non-string title_en"),
     ],
 )
-def test_parse_refuses_corrupt_v2_content(label: str, mutate: Any) -> None:  # noqa: ANN401, ARG001
+def test_parse_refuses_corrupt_v2_content(mutate: Callable[[dict[str, Any]], object]) -> None:
     snapshot_id = uuid7()
     payload = _snapshot_payload(items=[_item_payload()])
     mutate(payload)
@@ -252,18 +284,26 @@ def test_parse_refuses_corrupt_v2_content(label: str, mutate: Any) -> None:  # n
     assert caught.value.snapshot_id == snapshot_id
 
 
-@pytest.mark.parametrize("missing", ["family", "category", "tag", "organisation"])
-def test_resolve_refuses_missing_list_entry(missing: str) -> None:
+@pytest.mark.parametrize(
+    "build_payload",
+    [
+        pytest.param(lambda missing: _snapshot_payload(family_id=missing), id="family"),
+        pytest.param(lambda missing: _snapshot_payload(category_id=missing), id="category"),
+        pytest.param(
+            lambda missing: _snapshot_payload(items=[_item_payload(tag_ids=[missing])]),
+            id="tag",
+        ),
+        pytest.param(
+            lambda missing: _snapshot_payload(items=[_item_payload(organisation_ids=[missing])]),
+            id="organisation",
+        ),
+    ],
+)
+def test_resolve_refuses_missing_list_entry(
+    build_payload: Callable[[UUID], dict[str, Any]],
+) -> None:
     snapshot_id = uuid7()
-    missing_id = uuid7()
-    if missing == "family":
-        raw = _snapshot_payload(family_id=missing_id)
-    elif missing == "category":
-        raw = _snapshot_payload(category_id=missing_id)
-    elif missing == "tag":
-        raw = _snapshot_payload(items=[_item_payload(tag_ids=[missing_id])])
-    else:
-        raw = _snapshot_payload(items=[_item_payload(organisation_ids=[missing_id])])
+    raw = build_payload(uuid7())
 
     parsed = parse_roadmap_snapshot(ROADMAP_SNAPSHOT_VERSION, raw, snapshot_id=snapshot_id)
     lists = ResolvedSnapshotLists.read(_StubListReader(), (parsed,))

@@ -55,6 +55,8 @@ type _SnapshotColumns = tuple[
 ]
 type _SnapshotRow = Row[*_SnapshotColumns]
 type _SnapshotSelect = Select[*_SnapshotColumns]
+type _StoredSnapshotColumns = tuple[*_SnapshotColumns, int, dict[str, Any]]
+type _StoredSnapshotRow = Row[*_StoredSnapshotColumns]
 
 
 @dataclass(frozen=True)
@@ -91,8 +93,6 @@ class ReadStoredSnapshot:
     """One stored roadmap snapshot's metadata together with its raw schema version and JSONB."""
 
     snapshot: ReadSnapshot
-    tenant_id: UUID
-    roadmap_id: UUID
     schema_version: int
     content: dict[str, Any]
 
@@ -182,6 +182,27 @@ def _snapshot_select(
     ).execution_options(include_ended=True)
 
 
+def _join_author[*Ts](statement: Select[*Ts]) -> Select[*Ts]:
+    """Outer-joins `people` on person-authored change sets so unseen rows never drop a snapshot."""
+    return statement.outerjoin(
+        Person,
+        (ChangeSet.actor_kind == "person") & (Person.id == ChangeSet.actor_person_id),
+    )
+
+
+def _join_change_set_and_author[*Ts](statement: Select[*Ts]) -> Select[*Ts]:
+    """Joins a roadmap `Snapshot` to its `ChangeSet` and outer-joined `Person` author."""
+    return _join_author(
+        statement.join(
+            ChangeSet,
+            (ChangeSet.tenant_id == Snapshot.tenant_id)
+            & (ChangeSet.id == Snapshot.change_set_id)
+            & (ChangeSet.scope == "roadmap")
+            & (ChangeSet.scope_id == Snapshot.scope_id),
+        )
+    )
+
+
 def _list_all_select(
     tenant_id: UUID,
     roadmap_id: UUID,
@@ -192,18 +213,16 @@ def _list_all_select(
     """All saved snapshots of one roadmap, newest `change_sets.revision` first, `limit + 1`."""
     latest_pubs = latest_publications_select(tenant_id, roadmap_id).subquery("latest_publications")
     statement = (
-        _snapshot_select(latest_pubs, ChangeSet.revision)
-        .select_from(ChangeSet)
-        .join(
-            Snapshot,
-            (Snapshot.tenant_id == ChangeSet.tenant_id)
-            & (Snapshot.change_set_id == ChangeSet.id)
-            & (Snapshot.scope == "roadmap")
-            & (Snapshot.scope_id == ChangeSet.scope_id),
-        )
-        .outerjoin(
-            Person,
-            (ChangeSet.actor_kind == "person") & (Person.id == ChangeSet.actor_person_id),
+        _join_author(
+            _snapshot_select(latest_pubs, ChangeSet.revision)
+            .select_from(ChangeSet)
+            .join(
+                Snapshot,
+                (Snapshot.tenant_id == ChangeSet.tenant_id)
+                & (Snapshot.change_set_id == ChangeSet.id)
+                & (Snapshot.scope == "roadmap")
+                & (Snapshot.scope_id == ChangeSet.scope_id),
+            )
         )
         .outerjoin(latest_pubs, latest_pubs.c.snapshot_id == Snapshot.id)
         .where(
@@ -229,25 +248,16 @@ def _list_published_select(
     """Distinct published snapshots of one roadmap, latest publish revision first, `limit + 1`."""
     latest_pubs = latest_publications_select(tenant_id, roadmap_id).subquery("latest_publications")
     statement = (
-        _snapshot_select(latest_pubs, latest_pubs.c.last_publish_revision)
-        .select_from(latest_pubs)
-        .join(
-            Snapshot,
-            (Snapshot.tenant_id == tenant_id)
-            & (Snapshot.scope == "roadmap")
-            & (Snapshot.scope_id == roadmap_id)
-            & (Snapshot.id == latest_pubs.c.snapshot_id),
-        )
-        .join(
-            ChangeSet,
-            (ChangeSet.tenant_id == Snapshot.tenant_id)
-            & (ChangeSet.id == Snapshot.change_set_id)
-            & (ChangeSet.scope == "roadmap")
-            & (ChangeSet.scope_id == Snapshot.scope_id),
-        )
-        .outerjoin(
-            Person,
-            (ChangeSet.actor_kind == "person") & (Person.id == ChangeSet.actor_person_id),
+        _join_change_set_and_author(
+            _snapshot_select(latest_pubs, latest_pubs.c.last_publish_revision)
+            .select_from(latest_pubs)
+            .join(
+                Snapshot,
+                (Snapshot.tenant_id == tenant_id)
+                & (Snapshot.scope == "roadmap")
+                & (Snapshot.scope_id == roadmap_id)
+                & (Snapshot.id == latest_pubs.c.snapshot_id),
+            )
         )
         .order_by(latest_pubs.c.last_publish_revision.desc())
         .limit(limit + 1)
@@ -257,29 +267,7 @@ def _list_published_select(
     return statement
 
 
-def _build_read_snapshot(  # noqa: PLR0913 - exact 8 snapshot metadata columns
-    *,
-    snapshot_id: UUID,
-    revision: int,
-    kind: str,
-    created_at: datetime,
-    actor_kind: str,
-    author_display_name: str | None,
-    note: str | None,
-    last_published_at: datetime | None,
-) -> ReadSnapshot:
-    return ReadSnapshot(
-        id=snapshot_id,
-        revision=revision,
-        kind=_snapshot_kind(kind),
-        created_at=created_at,
-        author=SnapshotAuthor(kind=_author_kind(actor_kind), display_name=author_display_name),
-        note=note,
-        last_published_at=last_published_at,
-    )
-
-
-def _read_snapshot(row: _SnapshotRow) -> ReadSnapshot:
+def _read_snapshot(row: _SnapshotRow | _StoredSnapshotRow) -> ReadSnapshot:
     (
         snapshot_id,
         revision,
@@ -290,14 +278,13 @@ def _read_snapshot(row: _SnapshotRow) -> ReadSnapshot:
         note,
         last_published_at,
         _cursor_revision,
-    ) = row
-    return _build_read_snapshot(
-        snapshot_id=snapshot_id,
+    ) = row[:9]
+    return ReadSnapshot(
+        id=snapshot_id,
         revision=revision,
-        kind=kind,
+        kind=_snapshot_kind(kind),
         created_at=created_at,
-        actor_kind=actor_kind,
-        author_display_name=author_display_name,
+        author=SnapshotAuthor(kind=_author_kind(actor_kind), display_name=author_display_name),
         note=note,
         last_published_at=last_published_at,
     )
@@ -322,32 +309,13 @@ class RoadmapSnapshotsRepository:
             self._tenant_id, roadmap_id, snapshot_id=snapshot_id
         ).subquery("latest_publications")
         statement = (
-            select(
-                Snapshot.id.label("id"),
-                Snapshot.tenant_id.label("tenant_id"),
-                Snapshot.scope_id.label("roadmap_id"),
-                ChangeSet.revision.label("revision"),
-                ChangeSet.kind.label("kind"),
-                Snapshot.created_at.label("created_at"),
-                ChangeSet.actor_kind.label("actor_kind"),
-                _outer(Person.display_name).label("author_display_name"),
-                ChangeSet.note.label("note"),
-                _outer(latest_pubs.c.last_published_at).label("last_published_at"),
-                Snapshot.schema_version.label("schema_version"),
-                Snapshot.content.label("content"),
-            )
-            .execution_options(include_ended=True)
-            .select_from(Snapshot)
-            .join(
-                ChangeSet,
-                (ChangeSet.tenant_id == Snapshot.tenant_id)
-                & (ChangeSet.id == Snapshot.change_set_id)
-                & (ChangeSet.scope == "roadmap")
-                & (ChangeSet.scope_id == Snapshot.scope_id),
-            )
-            .outerjoin(
-                Person,
-                (ChangeSet.actor_kind == "person") & (Person.id == ChangeSet.actor_person_id),
+            _join_change_set_and_author(
+                _snapshot_select(latest_pubs, ChangeSet.revision)
+                .add_columns(
+                    Snapshot.schema_version.label("schema_version"),
+                    Snapshot.content.label("content"),
+                )
+                .select_from(Snapshot)
             )
             .outerjoin(latest_pubs, latest_pubs.c.snapshot_id == Snapshot.id)
             .where(
@@ -360,22 +328,8 @@ class RoadmapSnapshotsRepository:
         row = self._session.execute(statement).one_or_none()
         if row is None:
             return None
-        if row.roadmap_id is None:  # pragma: no cover - scope='roadmap' CHECK keeps scope_id set
-            msg = "Roadmap snapshot row has no roadmap id."
-            raise RuntimeError(msg)
         return ReadStoredSnapshot(
-            snapshot=_build_read_snapshot(
-                snapshot_id=row.id,
-                revision=row.revision,
-                kind=row.kind,
-                created_at=row.created_at,
-                actor_kind=row.actor_kind,
-                author_display_name=row.author_display_name,
-                note=row.note,
-                last_published_at=row.last_published_at,
-            ),
-            tenant_id=row.tenant_id,
-            roadmap_id=row.roadmap_id,
+            snapshot=_read_snapshot(row),
             schema_version=row.schema_version,
             content=row.content,
         )

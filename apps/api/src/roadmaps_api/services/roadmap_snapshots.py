@@ -14,7 +14,7 @@ stay consistent across list pages and single-snapshot reads (STY-223, STY-184 D4
 import logging
 from dataclasses import dataclass
 from datetime import date, datetime
-from typing import Annotated, Any, NoReturn
+from typing import Annotated, NoReturn
 from uuid import UUID
 
 from fastapi import Depends
@@ -27,6 +27,7 @@ from roadmaps_api.item_placements import RoadmapItemPlacement
 from roadmaps_api.localised_text import LocalisedText
 from roadmaps_api.repositories.roadmap_snapshots import (
     ReadSnapshot,
+    ReadStoredSnapshot,
     RoadmapSnapshotsRepository,
     SnapshotAuthor,
     SnapshotKind,
@@ -138,24 +139,26 @@ def _refuse_unreadable(
     raise ApiError(ErrorCode.ROADMAP_SNAPSHOT_UNREADABLE) from None
 
 
-def resolve_stored_snapshot(  # noqa: PLR0913 - explicit parsed row identifiers + raw snapshot fields
+def resolve_stored_snapshot(
     session: Session,
     *,
     tenant_id: UUID,
     roadmap_id: UUID,
-    snapshot_id: UUID,
-    schema_version: int,
-    content: dict[str, Any],
+    stored: ReadStoredSnapshot,
 ) -> ResolvedRoadmapSnapshot:
     """Parses a stored v2 snapshot and resolves its current tenant list entries (STY-184 D6, D7).
 
     Shared by `GET …/snapshots/{snapshotId}` and publish-time validation (`STY-185` D5).
     Refuses any non-v2, corrupt-JSONB or missing-list-entry snapshot with
-    `409 roadmap.snapshot_unreadable`, logging parsed DB row UUIDs and the closed
-    `Unreadable` reason alone at `error` level — never payload text.
+    `409 roadmap.snapshot_unreadable`, logging parsed UUIDs (`tenant_id`, `roadmap_id`,
+    `stored.snapshot.id`) and the closed `Unreadable` reason alone at `error` level —
+    never payload text.
     """
+    snapshot_id = stored.snapshot.id
     try:
-        parsed = parse_roadmap_snapshot(schema_version, content, snapshot_id=snapshot_id)
+        parsed = parse_roadmap_snapshot(
+            stored.schema_version, stored.content, snapshot_id=snapshot_id
+        )
         lists = ResolvedSnapshotLists.read(SnapshotListsRepository(session, tenant_id), (parsed,))
         return resolve_roadmap_snapshot(parsed, lists, snapshot_id=snapshot_id)
     except UnreadableSnapshotError as error:
@@ -276,11 +279,9 @@ class RoadmapSnapshotsService:
                 raise ApiError(ErrorCode.NOT_FOUND)
             resolved = resolve_stored_snapshot(
                 session,
-                tenant_id=stored.tenant_id,
-                roadmap_id=stored.roadmap_id,
-                snapshot_id=stored.snapshot.id,
-                schema_version=stored.schema_version,
-                content=stored.content,
+                tenant_id=tenant.tenant_id,
+                roadmap_id=roadmap.roadmap.id,
+                stored=stored,
             )
             latest_id = roadmap.latest_snapshot.id
             published_id = None if roadmap.publication is None else roadmap.publication.snapshot_id

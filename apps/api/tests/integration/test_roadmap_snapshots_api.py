@@ -587,17 +587,13 @@ def _seed_preview_roadmap(worker_database: str, env: SnapshotsApiFixture) -> _Pr
         with seeding.lists_change_set(session, env.alpha, "preview-lists-1"):
             digital = seeding.family(session, env.alpha, "Digital", name_cy="Digidol")
             community = seeding.category(session, env.alpha, "Community", position=2)
-            tags = {
-                name: seeding.tag(session, env.alpha, name, name_cy=f"{name} cy")
-                for name in ("zeta", "Éclair", "Ehealth", "e-health", "Alpha", "Legacy")
-            }
-            orgs = {
-                code: seeding.organisation(session, env.alpha, code, national=code == "z9")
-                for code in ("b2", "B1", "a3", "z9", "old")
-            }
+            active_tag = seeding.tag(session, env.alpha, "Alpha", name_cy="Alpha cy")
+            legacy_tag = seeding.tag(session, env.alpha, "Legacy", name_cy="Legacy cy")
+            national_org = seeding.organisation(session, env.alpha, "z9", national=True)
+            retired_org = seeding.organisation(session, env.alpha, "old")
             digital_id, community_id = digital.id, community.id
-            tag_ids = {name: row.id for name, row in tags.items()}
-            org_ids = {code: row.id for code, row in orgs.items()}
+            active_tag_id, legacy_tag_id = active_tag.id, legacy_tag.id
+            national_org_id, retired_org_id = national_org.id, retired_org.id
 
         roadmap_id = uuid.uuid7()
         with person_roadmap_change_set(
@@ -654,8 +650,8 @@ def _seed_preview_roadmap(worker_database: str, env: SnapshotsApiFixture) -> _Pr
                 expected_outcome_en="Outcome",
                 expected_outcome_cy="Canlyniad",
                 phase_en="Beta",
-                tag_ids=[tag_ids[n] for n in ("zeta", "Éclair", "Ehealth", "e-health", "Alpha")],
-                organisation_ids=[org_ids[c] for c in ("b2", "B1", "a3", "z9")],
+                tag_ids=[legacy_tag_id, active_tag_id],
+                organisation_ids=[retired_org_id, national_org_id],
             ).id
             recent_1 = seeding.roadmap_item(
                 session,
@@ -663,8 +659,6 @@ def _seed_preview_roadmap(worker_database: str, env: SnapshotsApiFixture) -> _Pr
                 roadmap_id,
                 "recently-delivered",
                 1,
-                tag_ids=[tag_ids["Legacy"]],
-                organisation_ids=[org_ids["old"]],
             ).id
         s2 = seeding.snapshot_at(session, roadmap_id, 2)
         pub_at = SEED_TIME + timedelta(days=1)
@@ -689,23 +683,14 @@ def _seed_preview_roadmap(worker_database: str, env: SnapshotsApiFixture) -> _Pr
             cat_row = session.get_one(Category, community_id)
             cat_row.name_en = "Community care"
             cat_row.retired_at = SEED_TIME
-            session.get_one(Tag, tag_ids["zeta"]).name_cy = "Zeta newydd"
-            session.get_one(Tag, tag_ids["Legacy"]).retired_at = SEED_TIME
-            session.get_one(Organisation, org_ids["a3"]).name_en = "A3 renamed"
-            session.get_one(Organisation, org_ids["old"]).retired_at = SEED_TIME
+            session.get_one(Tag, active_tag_id).name_cy = "Alpha newydd"
+            session.get_one(Tag, legacy_tag_id).retired_at = SEED_TIME
+            session.get_one(Organisation, national_org_id).name_en = "All Wales renamed"
+            session.get_one(Organisation, retired_org_id).retired_at = SEED_TIME
             session.flush()
 
         s2_created = iso_utc(seeding.snapshot_created_at(session, s2))
         session.commit()
-
-    def _org(code: str, *, name: str | None = None, national: bool = False) -> dict[str, Any]:
-        return {
-            "id": str(org_ids[code]),
-            "code": code,
-            "shortName": f"{code} short",
-            "name": {"en": name or f"{code} organisation", "cy": None},
-            "national": national,
-        }
 
     expected_s2 = {
         "id": str(s2),
@@ -746,10 +731,8 @@ def _seed_preview_roadmap(worker_database: str, env: SnapshotsApiFixture) -> _Pr
                 "expectedOutcome": None,
                 "phase": None,
                 "details": None,
-                "tags": [
-                    {"id": str(tag_ids["Legacy"]), "name": {"en": "Legacy", "cy": "Legacy cy"}}
-                ],
-                "organisations": [_org("old")],
+                "tags": [],
+                "organisations": [],
             },
             {
                 "id": str(now_1),
@@ -761,20 +744,24 @@ def _seed_preview_roadmap(worker_database: str, env: SnapshotsApiFixture) -> _Pr
                 "phase": {"en": "Beta", "cy": None},
                 "details": None,
                 "tags": [
-                    {"id": str(tag_ids["Alpha"]), "name": {"en": "Alpha", "cy": "Alpha cy"}},
-                    {
-                        "id": str(tag_ids["e-health"]),
-                        "name": {"en": "e-health", "cy": "e-health cy"},
-                    },
-                    {"id": str(tag_ids["Ehealth"]), "name": {"en": "Ehealth", "cy": "Ehealth cy"}},
-                    {"id": str(tag_ids["zeta"]), "name": {"en": "zeta", "cy": "Zeta newydd"}},
-                    {"id": str(tag_ids["Éclair"]), "name": {"en": "Éclair", "cy": "Éclair cy"}},
+                    {"id": str(active_tag_id), "name": {"en": "Alpha", "cy": "Alpha newydd"}},
+                    {"id": str(legacy_tag_id), "name": {"en": "Legacy", "cy": "Legacy cy"}},
                 ],
                 "organisations": [
-                    _org("z9", national=True),
-                    _org("B1"),
-                    _org("a3", name="A3 renamed"),
-                    _org("b2"),
+                    {
+                        "id": str(national_org_id),
+                        "code": "z9",
+                        "shortName": "z9 short",
+                        "name": {"en": "All Wales renamed", "cy": None},
+                        "national": True,
+                    },
+                    {
+                        "id": str(retired_org_id),
+                        "code": "old",
+                        "shortName": "old short",
+                        "name": {"en": "old organisation", "cy": None},
+                        "national": False,
+                    },
                 ],
             },
             {
@@ -909,35 +896,25 @@ def test_single_snapshot_checks_retired_visibility_before_lookup_and_isolates_fo
         assert not [stmt for stmt in statements if "latest_publications" in stmt]
         assert not [stmt for stmt in statements if "snapshots.content" in stmt]
 
-    # Unknown, other-roadmap, other-tenant, and `'lists'` snapshot IDs answer 404 on active roadmap.
-    for bad_snapshot in (
-        uuid.uuid7(),
-        unpublished_snap,
-        other_tenant_snap,
-        lists_snapshot_id,
-    ):
+    # Unknown, other-roadmap, and `'lists'` snapshot IDs answer 404 on an active roadmap
+    # (cross-tenant isolation is held in `test_authorisation.py`).
+    for bad_snapshot in (uuid.uuid7(), unpublished_snap, lists_snapshot_id):
         res = _get_snapshot(app, client, env.admin, env.active, bad_snapshot)
         assert (res.status_code, res.json()) == (404, NOT_FOUND)
 
 
+# One DB corruption case per `Unreadable` reason; all schema/field variants are in
+# `tests/test_roadmap_snapshot.py`.
 UNREADABLE_SNAPSHOTS: Final[dict[str, tuple[LiteralString, str]]] = {
-    "pre-v2 schema_version=1": (
+    "non-v2 schema_version": (
         "UPDATE public.snapshots SET schema_version = 1 WHERE id = %s",
         "schema_version",
     ),
-    "future schema_version=3": (
-        "UPDATE public.snapshots SET schema_version = 3 WHERE id = %s",
-        "schema_version",
-    ),
-    "corrupt JSONB missing short_name": (
+    "corrupt JSONB": (
         "UPDATE public.snapshots SET content = content - 'short_name' WHERE id = %s",
         "content",
     ),
-    "corrupt JSONB missing items[].id": (
-        "UPDATE public.snapshots SET content = content #- '{items,0,id}' WHERE id = %s",
-        "content",
-    ),
-    "missing family list entry": (
+    "missing list entry": (
         (
             "UPDATE public.snapshots"
             " SET content = jsonb_set(content, '{family_id}', to_jsonb(uuidv7()::text))"

@@ -22,7 +22,7 @@ import pytest
 from fastapi import APIRouter, FastAPI
 from fastapi.routing import iter_route_contexts
 from fastapi.testclient import TestClient
-from sqlalchemy import Connection, Engine, event, select, text
+from sqlalchemy import Connection, Engine, event, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from roadmaps_api.app import create_app
@@ -39,7 +39,7 @@ from roadmaps_api.authz import (
     signed_in,
     tenant_member,
 )
-from roadmaps_api.models import RoadmapScratch, RolePermission, Snapshot
+from roadmaps_api.models import RoadmapScratch, RolePermission
 from roadmaps_api.repositories.change_set import AccessChangeSetRepository
 from roadmaps_api.scratch_payload import SCRATCH_SCHEMA_VERSION, RoadmapScratchPayload
 from tests import harness, seeding
@@ -1372,12 +1372,6 @@ def test_roadmap_snapshots_are_isolated_across_tenants(
             session, authz_data.tenant_b_id, "roadmap-b-snaps", published=True
         ).id
         snapshot_b_id = seeding.snapshot_at(session, roadmap_b_id, 1)
-        other_a_snapshot_id = seeding.snapshot_at(session, UNASSIGNED_A_ID, 1)
-        lists_a_snapshot_id = session.scalars(
-            select(Snapshot.id).where(
-                Snapshot.tenant_id == authz_data.tenant_a_id, Snapshot.scope == "lists"
-            )
-        ).one()
         session.commit()
 
     with TestClient(authz_app) as client:
@@ -1391,8 +1385,6 @@ def test_roadmap_snapshots_are_isolated_across_tenants(
             for forbidden_path in (
                 f"/api/v1/tenants/{authz_data.tenant_a_slug}/roadmaps/{roadmap_b_id}/snapshots/{snapshot_b_id}",
                 f"/api/v1/tenants/{authz_data.tenant_a_slug}/roadmaps/{ROADMAP_A_ID}/snapshots/{snapshot_b_id}",
-                f"/api/v1/tenants/{authz_data.tenant_a_slug}/roadmaps/{ROADMAP_A_ID}/snapshots/{other_a_snapshot_id}",
-                f"/api/v1/tenants/{authz_data.tenant_a_slug}/roadmaps/{ROADMAP_A_ID}/snapshots/{lists_a_snapshot_id}",
             ):
                 cross_detail = client.get(forbidden_path)
                 assert (cross_detail.status_code, cross_detail.json()["code"]) == (

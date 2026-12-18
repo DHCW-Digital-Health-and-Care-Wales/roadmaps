@@ -1579,9 +1579,8 @@ describe("ApiRoadmapRepository.listRoadmapItems (STY-138 S2)", () => {
     revision = 8
     await repository.listRoadmapItems("nhs-wales-app")
     expect(itemsRevisions.get(ROADMAP_ID)).toBe(8)
-    expect(
-      itemsRevisions.get("0190f1c2-0000-7000-8000-0000000000ff"),
-    ).toBeUndefined()
+    const UNREAD_ROADMAP_ID = "0190f1c2-0000-7000-8000-0000000000ff"
+    expect(itemsRevisions.get(UNREAD_ROADMAP_ID)).toBeUndefined()
   })
 
   it("rejects an item in a placement the editor doesn't know, outside its contract, keeping no revision", async () => {

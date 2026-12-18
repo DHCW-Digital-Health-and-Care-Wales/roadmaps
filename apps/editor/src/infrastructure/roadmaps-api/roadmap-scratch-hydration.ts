@@ -49,6 +49,8 @@ const OPTIONAL_ITEM_TEXT_FIELDS = [
   "phase",
 ] as const
 
+type OptionalItemTextField = (typeof OPTIONAL_ITEM_TEXT_FIELDS)[number]
+
 /** Indexes wire tag entries by ID, returning `null` on a blank English name or duplicate ID. */
 function indexTagsById(
   tags: readonly RoadmapTagResponse[],
@@ -316,6 +318,9 @@ function hydrateItemChange(
       title: { en: fields.title.base, cy: baseItem.title.cy },
     }
   }
+  const overlaidText: {
+    -readonly [K in OptionalItemTextField]?: RoadmapItem[K]
+  } = {}
   for (const field of OPTIONAL_ITEM_TEXT_FIELDS) {
     const change = fields[field]
     if (change !== null) {
@@ -323,12 +328,10 @@ function hydrateItemChange(
         base: change.base ?? "",
         value: change.value ?? "",
       }
-      baseItem = {
-        ...baseItem,
-        [field]: overlayOptionalText(baseItem[field], change.base),
-      }
+      overlaidText[field] = overlayOptionalText(baseItem[field], change.base)
     }
   }
+  baseItem = { ...baseItem, ...overlaidText }
   if (fields.placement !== null) {
     itemFields.placement = {
       base: fields.placement.base,

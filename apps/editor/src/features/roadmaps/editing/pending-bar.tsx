@@ -97,10 +97,12 @@ function syncSubline(
  * A roadmap's pending changes at the foot of the screen (STY-052 S2): their count, then
  * Publish (or Save, STY-025 S11) and Discard, short labels whose names say what they
  * act on (D11, D18). In API mode (`privateEdits`), shows `<N> private edits` with a
- * quiet sync status sub-line (`1A1`, STY-186 D3–D4, keeping Publish/Save labels until
- * STY-187 per D9). One row at every width (STY-060 S6, D3): on a phone the count wraps
- * where it must, and Publish drops its icon and both buttons some padding, to give it
- * room (D5). After access is lost, only Discard remains (STY-181).
+ * quiet sync status sub-line (`1A1`, STY-186 D3–D4) and `"Save to shared draft"` as the
+ * primary action (STY-187 S1). One row at every width in Google Sheets mode (STY-060 S6,
+ * D3) and responsive wrapping in API mode so longer English/Welsh labels fit at 375px:
+ * on a phone the count wraps where it must, and the primary button drops its icon and
+ * both buttons some padding, to give it room (D5). After access is lost, only Discard
+ * remains (STY-181).
  */
 export function PendingBar({
   action,
@@ -118,7 +120,12 @@ export function PendingBar({
   const subline = privateEdits ? syncSubline(privateEdits, t) : null
 
   return (
-    <div className="flex items-center justify-between gap-3">
+    <div
+      className={cn(
+        "flex items-center justify-between gap-3",
+        privateEdits && "flex-wrap gap-y-2",
+      )}
+    >
       {privateEdits ? (
         <div className="flex min-w-0 flex-col">
           <p className="min-w-0 font-bold" role="status">
@@ -132,10 +139,18 @@ export function PendingBar({
         </div>
       ) : (
         <p className="min-w-0 font-bold" role="status">
-          {t(`roadmaps.publish.pending.${action}`, { count })}
+          {t(
+            `roadmaps.publish.pending.${action === "draft" ? "save" : action}`,
+            { count },
+          )}
         </p>
       )}
-      <div className="flex shrink-0 gap-3">
+      <div
+        className={cn(
+          "flex gap-3",
+          privateEdits ? "flex-wrap max-sm:gap-2" : "shrink-0",
+        )}
+      >
         {onPublish && (
           <Button
             ref={publishButton}

@@ -13,6 +13,7 @@ describe("RemovedItems", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined)
     renderWithI18n(
       <RemovedItems
+        action="publish"
         removed={[
           { item: createTestRoadmapItem("First", { id: "a" }), position: 1 },
           { item: createTestRoadmapItem("Second", { id: "b" }), position: 1 },

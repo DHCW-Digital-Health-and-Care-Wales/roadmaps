@@ -37,7 +37,7 @@ in the original live scope; a first-attempt refusal enters stale-tab recovery in
 ## Decisions
 
 - **D1** (owner, 2026-12-16, sizing approval): extract the non-visual work in
-  [STY-187](../../EPC-027-editor-roadmap-editing-on-the-api/STY-187-editor-save-to-shared-draft-and-draft-status-cue.md) D2, D6–D9 and D11. Map `draftStatus` from STY-222, retire STY-185's
+  [STY-187](STY-187-editor-save-to-shared-draft-and-draft-status-cue.md) D2, D6–D9 and D11. Map `draftStatus` from STY-222, retire STY-185's
   temporary cache, support draft write holds and preserve Sheets and current
   production Save behaviour. STY-186 already removed the blind PUT retry.
 - **D2** (owner, 2026-12-16, sizing approval): STY-187 still owns the

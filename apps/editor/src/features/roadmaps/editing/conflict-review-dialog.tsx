@@ -42,6 +42,7 @@ import {
 import { type OrderLine, reviewedOrders } from "./order-review"
 import type { PageItem } from "./page-items"
 import type { PublishAction } from "./pending-changes-store"
+import { refusedKey } from "./refusal-keys"
 import { RemovedItems } from "./refusal-notice"
 import { useDecisionFocus } from "./use-decision-focus"
 import { useRoadmapChoices } from "./use-roadmap-choices"
@@ -142,7 +143,7 @@ export function ConflictReviewDialog({
           <DialogTitle>
             {t(
               deciding || removed.length === 0
-                ? "roadmaps.publish.notice.refused.title"
+                ? refusedKey("title", action)
                 : "roadmaps.publish.notice.refused.partialTitle",
             )}
           </DialogTitle>
@@ -159,6 +160,7 @@ export function ConflictReviewDialog({
                         key={each.key}
                         open={each}
                         pageItems={pageItems}
+                        action={action}
                         {...decision(each)}
                       />
                     )
@@ -167,6 +169,7 @@ export function ConflictReviewDialog({
                       <RemovalConflictItem
                         key={each.key}
                         open={each}
+                        action={action}
                         {...decision(each)}
                       />
                     )
@@ -175,6 +178,7 @@ export function ConflictReviewDialog({
                       <FieldConflictItem
                         key={each.key}
                         open={each}
+                        action={action}
                         {...decision(each)}
                       />
                     )
@@ -185,6 +189,7 @@ export function ConflictReviewDialog({
           {!deciding && (
             <>
               <RemovedItems
+                action={action}
                 removed={removed}
                 hasPendingChanges={hasPendingChanges}
               />
@@ -340,10 +345,11 @@ function ConflictItem({
  */
 function FieldConflictItem({
   open: { conflict, yours, item },
+  action,
   firstButton,
   onKeepMine,
   onUseTheirs,
-}: DecisionProps & { open: OpenFieldConflict }) {
+}: DecisionProps & { open: OpenFieldConflict; action: PublishAction }) {
   const { t } = useTranslation()
   const targetLead = useTargetLead()
   const { describe } = useRoadmapChoices(
@@ -373,11 +379,11 @@ function FieldConflictItem({
     <ConflictItem
       target={target.shown}
       yours={{
-        label: t("roadmaps.publish.notice.refused.yours"),
+        label: t(refusedKey("yours", action)),
         value: shown(yours),
       }}
       theirs={{
-        label: t("roadmaps.publish.notice.refused.theirs"),
+        label: t(refusedKey("theirs", action)),
         value: shown(conflict.current),
       }}
     >
@@ -473,10 +479,11 @@ function useShownItemValue(): (
  */
 function RemovalConflictItem({
   open: { conflict },
+  action,
   firstButton,
   onKeepMine,
   onUseTheirs,
-}: DecisionProps & { open: OpenRemovalConflict }) {
+}: DecisionProps & { open: OpenRemovalConflict; action: PublishAction }) {
   const { t } = useTranslation()
   const language = useLanguage()
   const itemValue = useShownItemValue()
@@ -485,11 +492,11 @@ function RemovalConflictItem({
     <ConflictItem
       target={<ContentText value={conflict.removal.item.title} />}
       yours={{
-        label: t("roadmaps.publish.notice.refused.yours"),
+        label: t(refusedKey("yours", action)),
         value: t("roadmaps.publish.notice.refused.removal.yours"),
       }}
       theirs={{
-        label: t("roadmaps.publish.notice.refused.theirs"),
+        label: t(refusedKey("theirs", action)),
         value: (
           <dl className="flex flex-col gap-2">
             {conflict.fields.map(({ field, current }) => {
@@ -562,12 +569,14 @@ function RemovalConflictItem({
 function OrderConflictItem({
   open: { conflict },
   pageItems,
+  action,
   firstButton,
   onKeepMine,
   onUseTheirs,
 }: DecisionProps & {
   open: OpenOrderConflict
   pageItems: readonly PageItem[]
+  action: PublishAction
 }) {
   const { t } = useTranslation()
   const targetLead = useTargetLead()
@@ -580,11 +589,11 @@ function OrderConflictItem({
     <ConflictItem
       target={target.shown}
       yours={{
-        label: t("roadmaps.publish.notice.refused.yourOrder"),
+        label: t(refusedKey("yourOrder", action)),
         value: <OrderList lines={orders.yours} />,
       }}
       theirs={{
-        label: t("roadmaps.publish.notice.refused.currentOrder"),
+        label: t(refusedKey("currentOrder", action)),
         value: <OrderList lines={orders.theirs} />,
       }}
     >

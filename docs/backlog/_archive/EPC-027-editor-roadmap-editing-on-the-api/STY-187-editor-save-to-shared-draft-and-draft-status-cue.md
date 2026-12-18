@@ -1,10 +1,10 @@
 # STY-187: Save to shared draft, review conflicts and publish the saved version
 
-- **Status**: Proposed — Activate draft Save and standalone publication together after STY-227.
+- **Status**: Done
 - **Type**: Feature
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs
-- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: STY-184 (hard), STY-185 (hard), STY-186 (hard), STY-227 (hard), [Pass 1 design](../../analysis/scratch-and-draft-save-ux-analysis.md#settled-design) (settled)
+- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../../EPC-027-editor-roadmap-editing-on-the-api/README.md)
+- **Depends on**: STY-184 (hard), STY-185 (hard), STY-186 (hard), STY-227 (hard), [Pass 1 design](../../../analysis/scratch-and-draft-save-ux-analysis.md#settled-design) (settled)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-012, ADR-015 §Editing, §History,
   §Publication; ADR-019 §What members and assigned leads may do
 - **Suggested model**: Opus — note lifecycle, conflict review and exact-version confirmation
@@ -162,7 +162,7 @@ changes to the shared draft — Review the changes"`) holding Save until resolve
   (relying on the API default `False` so removing it later never causes `422
 extra_forbidden` under `ApiRequestModel`), keep `STY-187` strictly editor-side (`EPC-027`,
   zero API/OpenAPI churn), and file
-  [CHO-111](../chores/CHO-111-remove-unused-republish-if-published-from-save-api.md)
+  [CHO-111](../../chores/CHO-111-remove-unused-republish-if-published-from-save-api.md)
   (`Proposed`) to remove `republishIfPublished` and `PublishMode.IF_PUBLISHED` from the
   API in a release after `STY-187` deploys.
 - **D7** (owner, 2026-12-16, grilling R1 #2a, after consulting Opus): add one optional
@@ -239,7 +239,7 @@ scratch.version_conflict` closes the Save dialog and enters `STY-186`'s `1A3` st
 - **D12** (owner, 2026-12-16, grilling R1 #8a, after consulting Opus; refined in PR review):
   split S3 (secondary atomic `Save and publish`, `2A2`/`2B1`) and S4 (`3A` quiet header
   draft status cue) verbatim into
-  [STY-217](STY-217-editor-secondary-save-and-publish-and-draft-status-cue.md) (`Proposed`)
+  [STY-217](../../EPC-027-editor-roadmap-editing-on-the-api/STY-217-editor-secondary-save-and-publish-and-draft-status-cue.md) (`Proposed`)
   so both PRs fit one delivery context window and full-diff review (`~1,600–2,100` lines
   each) while nothing `PUT`s the scratch outside `STY-186`'s single-writer controller.
   Interim cut between `STY-187` and `STY-188`: `STY-187` lets a lead publish an
@@ -258,7 +258,7 @@ scratch.version_conflict` closes the Save dialog and enters `STY-186`'s `1A3` st
   stays in **More** on the draft.
 - **D14** (owner, 2026-12-16, STY-189 R1 #12a, R2 #13a): D4's interim
   sidebar wording lasts until STY-219. D7's card markers still change in STY-189.
-- **D15** (owner, 2026-12-16, sizing approval): [STY-227](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-227-prepare-editor-drafting-and-replay-outcomes.md) supplies
+- **D15** (owner, 2026-12-16, sizing approval): [STY-227](STY-227-prepare-editor-drafting-and-replay-outcomes.md) supplies
   D7's status, drafting methods and write holds, plus D9/D11 replay outcomes.
   STY-186 removes the blind retry. Keep S1–S2 and S5–S6 here, including D5
   copy, `PublishAction`, D10 note/date lifecycle, glossary and full-stack proof.
@@ -311,3 +311,77 @@ scratch.version_conflict` closes the Save dialog and enters `STY-186`'s `1A3` st
 - Discarding the shared draft back to the published version (`STY-193`, `Placeholder`).
 - Background polling / live co-lead draft-update banner (`STY-191`, `Placeholder`).
 - Cross-roadmap "Save all" (`STY-195`, `Placeholder`).
+
+## Delivery
+
+### Departures
+
+- **S3 & S4 split** (owner, D15–D16): delivered **S1, S2, S5 and S6**; S3 (secondary
+  atomic `Save and publish`, `2A2`, `2B1` `SplitButton`, two-row phone bar) belongs to
+  `STY-217` and S4 (`3A` quiet header draft status cue) belongs to `STY-228`.
+- **Responsive API-mode foot bar** (agent, routine layout polish): `PendingBar` enables
+  `flex-wrap` (dropping `shrink-0` on the inner button group) when `privateEdits !== null`
+  so `"Save to shared draft"` / Welsh `"Cadw i'r drafft a rennir"` + `"Gwaredu"` stay whole
+  in viewport at 375 px phone width, leaving Google Sheets mode (`privateEdits === null`)
+  strictly one row.
+- **Draft-mode selection seam** (agent, routine wiring): `usePublish` and `RoadmapView`
+  select API-mode draft UI via `scratchSync.controller !== null` (always true for tenant
+  roadmaps in `composeApi()`) rather than `auth.mode === "api"` so legacy unit tests
+  without a scratch repository keep Sheets-parity behaviour untouched.
+- **Parity `"save"` mode retired** (agent, per D6 & `CHO-111`): removed the dead
+  `mode: "save"` (`republishIfPublished: true`) branch from `RoadmapScratchRepository`,
+  `ApiRoadmapScratchRepository`, `ScratchSyncController` and `useControllerSave`, and
+  renamed `saveScratch` to `saveAndPublish(roadmap, input: SaveDraftInput)` (dropping the
+  single-value `mode` field), leaving zero `republishIfPublished` sends in `apps/editor/`.
+
+### Contract for dependents
+
+- **Domain bounds** (`apps/editor/src/domain/roadmap/field-length.ts`): `NOTE_MAX_LENGTH = 1000`
+  and `trimmedLength(text)` (code-point count matching PostgreSQL `char_length`) are the
+  shared save-note bounds for `STY-217` (`2A2` atomic `Save and publish`) and future note
+  surfaces.
+- **Pending-changes action & `2C2` pinning** (`apps/editor/src/features/roadmaps/editing/pending-changes-store.ts`):
+  `PublishAction = "publish" | "save" | "draft"`, `editAction(roadmap, draftMode)` returns
+  `"draft"` in API mode while `publishAction(roadmap)` stays `"publish" | "save"` for
+  `RoadmapCard` until `STY-189`. `PublishNotice` (`kind: "published"`) carries optional
+  `pinnedPublish?: PinnedDraftPublish` (`{ snapshotId, expectedPublishedSnapshotId }`),
+  read via `pinnedDraftPublish(notice)` and cleared via `store.clearDraftNotice(roadmapId, snapshotId?)`
+  (and automatically on `store.update(..., { source: "user" })`).
+- **Controller lifecycle counters & draft inputs** (`scratch-sync-controller.ts`,
+  `scratch-sync-policy.ts`, `use-draft-save-inputs.ts`): `ScratchSyncSnapshot` exposes
+  monotonic `generation` (bumped on every `haltRun`, including `detach()` and
+  `enterForbidden()`) and `consumedUncertainSaves` (bumped in
+  `settleConsumedUncertainSave`). `useDraftSaveInputs(controller, scratchSnapshot, count, publishing)`
+  owns `note`, `markUpdated` and their resets; `roadmapFootTone(...)` computes `PinnedFoot`
+  tone for sync phases and API-mode save/publish outcomes.
+- **Save dialog & `save-and-publish` seam** (`save-draft-dialog.tsx`, `use-published-state.ts`,
+  `use-controller-save.ts`): `SaveDraftDialog` (`2A1`) is built on `Dialog` + `DialogForm`
+  (`disablePointerDismissal`, scrollable `DialogBody`, `WhatChanges`, inline note with
+  non-live `aria-describedby` counter, `<ContentText>` tenant hint via `useWorkspaceTenant()`,
+  `MarkUpdatedCheckbox`). `usePublishedState` keeps its `ScratchSyncController.publishWithChanges`
+  (`mode: "save-and-publish"`) branch untouched for `STY-217` to wire into `2A2`/`2B1`;
+  `STY-217` extends `SaveDraftDialog` while reusing `useDraftSaveInputs`.
+- **Standalone snapshot publishing** (`use-publish-snapshot.ts`, `publish-snapshot-dialog.tsx`,
+  `publish-snapshot-notice.tsx`, `published-state-action.ts`): `usePublishSnapshot` runs
+  `controller.publishSnapshot` with frozen `{ snapshotId, expectedPublishedSnapshotId }`,
+  zero scratch/tag writes and no `last_updated`, exposing `headerTrigger: PublishedStateTrigger`
+  (with `!roadmap.published` folded into `available`) and `PublishSnapshotOutcome`.
+  `STY-217` swaps `"Save to shared draft first…"` for `"Save and publish instead…"`,
+  `STY-218` routes first publication and `"Publish latest"` through review, and `STY-229`
+  adds D13's same-roadmap snapshot visit rule (clearing `2C2` via `clearDraftNotice` while
+  keeping `useDraftSaveInputs` state).
+- **i18n namespaces & refusal helper** (`apps/editor/src/i18n/locales/{en,cy}.ts`,
+  `refusal-keys.ts`): `"draft"` keys under
+  `roadmaps.edit.{addItem.note,removal.{when,notDoing}}` and `roadmaps.publish.*`, plus
+  `roadmaps.draftSave.*` (`2A1`/`2C2`) and `roadmaps.publishSnapshot.*` (zero user-facing
+  `"scratch"`), with `refusedKey(base, action)` resolving shared-draft refusal labels.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `apps/editor/src/domain/roadmap/field-length.test.ts` (`trimmedLength` & `NOTE_MAX_LENGTH`), `apps/editor/src/features/roadmaps/editing/use-draft-save-inputs.test.ts` (direct hook tests for every D10 reset trigger and preservation while saving), `apps/editor/src/features/roadmaps/editing/save-draft-dialog.test.tsx` (`names the workspace tenant via ContentText, counts trimmed code points without maxLength clipping, blocks over-limit submit and focuses the textarea`; `falls back to generic organisation wording when no workspace tenant is active`), `apps/editor/src/features/roadmaps/editing/use-publish.test.tsx` (`routes Save through ScratchSyncController.saveDraft with optional note and pins Publish now without auto-publishing (STY-187 S1, D6–D10)`; `defers settlement on WriteHold with draft label when read-back fails after Save and restores pinnedPublish on hold release`), `apps/editor/src/features/roadmaps/editing/scratch-sync-controller.test.ts` (generation & `consumedUncertainSaves` counter tests), `apps/editor/src/features/roadmaps/pages/roadmap-detail-page-draft-save.test.tsx` (`opens 2A1 SaveDraftDialog and preserves note & tick across Cancel and conflict review (2B3 -> 2C3 -> 2A1) until save succeeds (S1, S2, D10)`; `keeps note and date tick across not-listed and failure, and clears both on unconfirmed post-Refresh landing, confirmed Discard, and person-mismatch let-go (D10)`), `apps/editor/tests/e2e/full-stack/saving-and-publishing-roadmap.spec.ts` (`saves to shared draft with optional note (never in PUT scratch), offers Save to shared draft first… on standalone Publish roadmap with focus return, publishes via Publish now… and handles 409 publication conflict (STY-187 S1, S6, D8–D10)`)                                                                                                                         |
+| S2       | `apps/editor/src/features/roadmaps/editing/use-publish.test.tsx` (`passes today for Mark as updated today without placing note in PUT scratch, shows co-lead text on refused conflict, and drops missing items`), `apps/editor/src/features/roadmaps/pages/roadmap-detail-page-draft-save.test.tsx` (`opens 2A1 SaveDraftDialog and preserves note & tick across Cancel and conflict review (2B3 -> 2C3 -> 2A1) until save succeeds (S1, S2, D10)`; `keeps note and date tick across not-listed and failure, and clears both on unconfirmed post-Refresh landing, confirmed Discard, and person-mismatch let-go (D10)`), `apps/editor/tests/e2e/full-stack/saving-and-publishing-roadmap.spec.ts` (`co-lead conflict review (2B3 -> 2C3 -> 2A1) frames in shared-draft terms and preserves note and Mark as updated today (STY-187 S2, D10)`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| S3, S4   | Deferred to `STY-217` and `STY-228` per D15–D16 (not delivered here)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| S5       | `apps/editor/src/i18n/catalogue.test.ts` (en/cy parity, Welsh plural forms, WCAG 2.5.3 `bar.draft`/`action.draft` match, zero `"scratch"`), `apps/editor/src/features/roadmaps/editing/scratch-sync-policy.test.ts` (`roadmapFootTone` table), `apps/editor/src/features/roadmaps/pages/roadmap-detail-page-draft-save.test.tsx` (`shows API-mode D5 secondary dialog copy in ItemDialog and RemovalDialog, and Welsh copy with zero scratch wording (S5, D5)`), `apps/editor/src/features/roadmaps/pages/roadmap-detail-page-private-edits.test.tsx` & untouched Google Sheets `roadmap-detail-page*.test.tsx` suites, `apps/editor/tests/e2e/full-stack/saving-and-publishing-roadmap.spec.ts` (`passes axe light/dark and 375px Welsh foot-bar reflow in viewport (STY-187 S5)`), `apps/editor/tests/e2e/full-stack/mid-edit-access-loss.spec.ts`, and `docs/GLOSSARY.md`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| S6       | `apps/editor/src/features/roadmaps/editing/pending-changes-store.test.ts` (`clears a post-save draft notice when a new user edit starts, leaving Sheets notices alone (STY-187 D9)`; `extracts pinnedDraftPublish and clears draft notices selectively via clearDraftNotice (STY-187 D9)`), `apps/editor/src/features/roadmaps/editing/use-publish.test.tsx` (`omits pinnedPublish on replayed answers or when the saved snapshot is already published (STY-187 D9)`; `pins Publish now when a save converges against an unpublished co-lead draft (STY-187 D9)`), `apps/editor/src/features/roadmaps/editing/use-publish-snapshot.test.tsx` (standalone publish, frozen `expectedPublishedSnapshotId`, `409` `changed`, `noItems`, `snapshot-unreadable`, `unconfirmed` `WriteHold`, `403` survival & let-go, `headerTrigger` & `canPublish` guard), `apps/editor/src/features/roadmaps/editing/publish-outcome-notice.test.tsx` (8s dwell disabled while `Publish now…` offered, kept on non-actionable confirmations), `apps/editor/src/features/roadmaps/pages/roadmap-detail-page-draft-save.test.tsx` (`omits Publish now… without canPublish (S6, D9)`; `opens PublishSnapshotDialog from 2C2 Publish now…, discloses co-lead changes and moved-ahead draft, and handles 409 publication conflict (S6, D8, D9)`; `warns about private edits on standalone Publish roadmap, hands off Save to shared draft first… and returns focus to the trigger on Cancel (S6, D8)`; `clears 2C2 Publish now… as soon as live cache shows the saved snapshot is already published (S6, D9)`), `apps/editor/tests/e2e/full-stack/editing-roadmap.spec.ts`, `apps/editor/tests/e2e/full-stack/saving-and-publishing-roadmap.spec.ts` (`lost-answer save replays once under its Idempotency-Key and withholds Publish now… on replay (STY-187 D9, D11)`), and `apps/editor/tests/e2e/full-stack/publishing-roadmap.spec.ts` |

@@ -1,18 +1,18 @@
 import {
-  backToTop,
   openAddItemDialog,
   openEditItemDialog,
   openEditRoadmapDialog,
 } from "../fixtures/form-dialogs"
 import { fieldOf, itemOf } from "../fixtures/item-locators"
 import { openProductDetails } from "../fixtures/product-details"
-import { choosePublishedState } from "../fixtures/published-state"
 import {
   main,
   move,
+  publishNow,
+  publishRoadmap,
   quickAdd,
   roadmapFact,
-  sendChanges,
+  saveDraft,
   shownToday,
   titlesUnder,
   typeTag,
@@ -94,14 +94,15 @@ test("a Product Lead edits a roadmap and its items, saves them, then publishes m
     alerts,
   ])
 
-  await sendChanges(page, "Save changes", "Changes saved", {
+  await saveDraft(page, {
     markUpdated: true,
+    note: `Initial ward flow draft ${suffix}`,
   })
 
-  // Published, then a second round: an edit with the tag another item holds, a move,
-  // a reorder and a removal.
-  await backToTop(page)
-  await choosePublishedState(page, "Publish roadmap", "page")
+  // Publish the saved shared draft standalone, then make a second round of edits: an edit
+  // with the tag another item holds, a move, a reorder and a removal, saved to the shared
+  // draft first (without auto-publishing) and then published via 2C2 `Publish now…`.
+  await publishRoadmap(page, title)
   const edit = await openEditItemDialog(page, letters)
   await edit.getByRole("textbox", { name: "Phase" }).fill("Beta")
   await edit.getByRole("button", { name: "Add tags" }).click()
@@ -119,11 +120,10 @@ test("a Product Lead edits a roadmap and its items, saves them, then publishes m
   await removal.getByRole("button", { name: "Remove", exact: true }).click()
   await expect(removal).toBeHidden()
 
-  await sendChanges(
-    page,
-    "Publish changes",
-    "Changes published. The public site shows them after its next update.",
-  )
+  const postSave = await saveDraft(page, {
+    note: `Second round draft ${suffix}`,
+  })
+  await publishNow(page, postSave, title)
 
   // Each change read back from the API.
   await reloadRoadmap(page, title)

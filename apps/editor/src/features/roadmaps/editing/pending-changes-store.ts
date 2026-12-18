@@ -21,22 +21,70 @@ import { countChanges } from "./pending-changes"
 import { settleOrders } from "./pending-orders"
 import type { UnlistedNames } from "./unlisted-names"
 
-/** "save" for a roadmap that is not published, whose changes go nowhere public. */
-export type PublishAction = "publish" | "save"
+/**
+ * What saving pending edits is called: `"publish"` or `"save"` in Google Sheets mode
+ * (STY-025 S11), or `"draft"` in API mode where Save writes only to the shared draft
+ * without publishing (STY-187 D7).
+ */
+export type PublishAction = "publish" | "save" | "draft"
 
-/** What publishing changes is called while the roadmap is `published`, or not (S11). */
-export function actionWhile(published: boolean): PublishAction {
+/** What publishing changes is called in Google Sheets mode (S11). */
+export function actionWhile(published: boolean): "publish" | "save" {
   return published ? "publish" : "save"
 }
 
-/** What publishing `roadmap` is called (S11). */
-export function publishAction(roadmap: Roadmap): PublishAction {
+/** What publishing `roadmap` is called on cards and in Google Sheets mode (S11, STY-187 D7). */
+export function publishAction(roadmap: Roadmap): "publish" | "save" {
   return actionWhile(roadmap.published)
 }
 
-/** What the last publish of a roadmap came to, as its page says it. */
+/** What editing and saving `roadmap`'s pending changes is called in this mode (STY-187 D7). */
+export function editAction(
+  roadmap: Roadmap,
+  draftMode: boolean,
+): PublishAction {
+  return draftMode ? "draft" : publishAction(roadmap)
+}
+
+/**
+ * Confirmed saved snapshot pinned by `POST …/save` for post-save `Publish now…` (`2C2`,
+ * STY-187 D8, D9): `expectedPublishedSnapshotId` stays frozen from the save response so
+ * a co-lead publish in the meantime still trips `409 roadmap.publication_conflict`.
+ */
+export interface PinnedDraftPublish {
+  readonly snapshotId: string
+  readonly expectedPublishedSnapshotId: string | null
+}
+
+/**
+ * Whether `notice` is a post-save `2C2` confirmation from an API-mode Save to shared
+ * draft (`kind: "published"`, `action: "draft"`, STY-187 D9).
+ */
+function isDraftSavedNotice(
+  notice: PublishNotice | undefined,
+): notice is Extract<PublishNotice, { kind: "published" }> & {
+  action: "draft"
+} {
+  return notice?.kind === "published" && notice.action === "draft"
+}
+
+/** Returns the pinned publish target of a `2C2` draft confirmation, or `undefined`. */
+export function pinnedDraftPublish(
+  notice: PublishNotice | undefined,
+): PinnedDraftPublish | undefined {
+  return isDraftSavedNotice(notice) ? notice.pinnedPublish : undefined
+}
+
+/**
+ * What the last publish or draft save of a roadmap came to, as its page says it.
+ * Note: `kind: "published"` means the write succeeded — published, saved, or saved to
+ * the shared draft according to `action` (`"draft"` never makes anything public).
+ */
 export type PublishNotice = { action: PublishAction } & (
-  | { kind: "published" }
+  | {
+      kind: "published"
+      readonly pinnedPublish?: PinnedDraftPublish | undefined
+    }
   /**
    * Nothing was written: a co-lead changed what was edited or reordered (`conflicts`,
    * those still to decide in the review), or edited items are gone (`removed`, as
@@ -132,6 +180,11 @@ export interface PendingChangesStore {
   /** Records what a publish came to, once it is read back after a hold (DEF-015). */
   readonly showNotice: (roadmapId: string, notice: PublishNotice) => void
   readonly clearNotice: (roadmapId: string) => void
+  /**
+   * Clears a post-save `2C2` draft confirmation for `roadmapId` (optionally only when it
+   * pins `snapshotId`), leaving non-draft and error/refusal notices untouched (STY-187 D9).
+   */
+  readonly clearDraftNotice: (roadmapId: string, snapshotId?: string) => void
   /** Forgets every roadmap's notice, as Disconnect does. */
   readonly clearNotices: () => void
   /** Discards the changes of a roadmap gone from the list, and remembers it gone. */
@@ -207,23 +260,27 @@ export function createPendingChangesStore(
       }
     },
     update(roadmapId, edit, options) {
-      const { changes } = store.getSnapshot()
+      const { changes, notices } = store.getSnapshot()
       const current = changes.get(roadmapId)
       const edited = edit(current ?? NO_CHANGES)
       const items = itemsOf(roadmapId)
       const next = items ? settleOrders(edited, items) : edited
       const emptied = countChanges(next) === 0
       if (next === current || (emptied && current === undefined)) return
+      const source = options?.source ?? "user"
       const updated = new Map(changes)
       if (emptied) updated.delete(roadmapId)
       else updated.set(roadmapId, next)
-      patch({ changes: updated })
-      notifyUpdate(
-        roadmapId,
-        emptied ? undefined : next,
-        current,
-        options?.source ?? "user",
-      )
+      const notice = notices.get(roadmapId)
+      const clearDraftNotice = source === "user" && isDraftSavedNotice(notice)
+      if (clearDraftNotice) {
+        const remainingNotices = new Map(notices)
+        remainingNotices.delete(roadmapId)
+        patch({ changes: updated, notices: remainingNotices })
+      } else {
+        patch({ changes: updated })
+      }
+      notifyUpdate(roadmapId, emptied ? undefined : next, current, source)
     },
     discard(roadmapId) {
       const { changes } = store.getSnapshot()
@@ -265,6 +322,20 @@ export function createPendingChangesStore(
     clearNotice(roadmapId) {
       const { notices } = store.getSnapshot()
       if (!notices.has(roadmapId)) return
+      const remaining = new Map(notices)
+      remaining.delete(roadmapId)
+      patch({ notices: remaining })
+    },
+    clearDraftNotice(roadmapId, snapshotId) {
+      const { notices } = store.getSnapshot()
+      const current = notices.get(roadmapId)
+      if (!isDraftSavedNotice(current)) return
+      if (
+        snapshotId !== undefined &&
+        current.pinnedPublish?.snapshotId !== snapshotId
+      ) {
+        return
+      }
       const remaining = new Map(notices)
       remaining.delete(roadmapId)
       patch({ notices: remaining })

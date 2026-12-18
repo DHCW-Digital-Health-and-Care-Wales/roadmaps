@@ -120,10 +120,10 @@ describe("RoadmapDetailPage live private edits, recovery and discard (STY-186)",
     expect(
       main().getByText(/Saved privately · \d{2}:\d{2}/),
     ).toBeInTheDocument()
-    // Keep Publish label until STY-187 (D9), and never expose internal word "scratch".
+    // API-mode primary foot bar action is Save to shared draft (STY-187 S1), never "scratch".
     expect(
-      main().getByRole("button", { name: "Publish changes" }),
-    ).toHaveTextContent("Publish")
+      main().getByRole("button", { name: "Save to shared draft" }),
+    ).toHaveTextContent("Save to shared draft")
     expect(document.body.textContent).not.toMatch(/\bscratch\b/i)
 
     // Calm dismissible orphan notice (generic count, no deleted item title, D8).
@@ -212,7 +212,7 @@ describe("RoadmapDetailPage live private edits, recovery and discard (STY-186)",
     expect(alert).toHaveTextContent("1 edit in this tab hasn't synced yet")
     // Save/Publish held while Discard remains available.
     expect(
-      main().getByRole("button", { name: "Publish changes" }),
+      main().getByRole("button", { name: "Save to shared draft" }),
     ).toHaveAttribute("aria-disabled", "true")
     expect(
       main().getByRole("button", { name: "Discard private edits" }),
@@ -235,7 +235,7 @@ describe("RoadmapDetailPage live private edits, recovery and discard (STY-186)",
       ).toBeInTheDocument()
     })
     expect(
-      main().getByRole("button", { name: "Publish changes" }),
+      main().getByRole("button", { name: "Save to shared draft" }),
     ).not.toHaveAttribute("aria-disabled", "true")
   })
 
@@ -267,7 +267,7 @@ describe("RoadmapDetailPage live private edits, recovery and discard (STY-186)",
       within(alert).queryByRole("button", { name: "Retry" }),
     ).not.toBeInTheDocument()
     expect(
-      main().getByRole("button", { name: "Publish changes" }),
+      main().getByRole("button", { name: "Save to shared draft" }),
     ).toHaveAttribute("aria-disabled", "true")
   })
 
@@ -350,7 +350,7 @@ describe("RoadmapDetailPage live private edits, recovery and discard (STY-186)",
       main().getByRole("button", { name: "Discard private edits" }),
     ).toHaveAttribute("aria-disabled", "true")
     expect(
-      main().getByRole("button", { name: "Publish changes" }),
+      main().getByRole("button", { name: "Save to shared draft" }),
     ).toHaveAttribute("aria-disabled", "true")
 
     await user.click(within(alert).getByRole("button", { name: "Load latest" }))
@@ -467,7 +467,7 @@ describe("RoadmapDetailPage live private edits, recovery and discard (STY-186)",
       "Your saved private edits were deleted when your editing access ended",
     )
     expect(
-      main().queryByRole("button", { name: "Publish changes" }),
+      main().queryByRole("button", { name: "Save to shared draft" }),
     ).not.toBeInTheDocument()
 
     await user.click(
@@ -796,9 +796,11 @@ describe("RoadmapDetailPage live private edits, recovery and discard (STY-186)",
       expect(scratchDouble.writes).toHaveLength(1)
     })
 
-    // Open Publish changes while PUT is still syncing, then fail the PUT into 1A2.
-    await user.click(main().getByRole("button", { name: "Publish changes" }))
-    await screen.findByRole("alertdialog", { name: "Publish these changes?" })
+    // Open Save to shared draft while PUT is still syncing, then fail the PUT into 1A2.
+    await user.click(
+      main().getByRole("button", { name: "Save to shared draft" }),
+    )
+    await screen.findByRole("dialog", { name: "Save to shared draft?" })
 
     act(() => {
       scratchDouble.writes[0]?.control.reject(new AppError("network"))
@@ -806,7 +808,7 @@ describe("RoadmapDetailPage live private edits, recovery and discard (STY-186)",
 
     await waitFor(() => {
       expect(
-        screen.queryByRole("alertdialog", { name: "Publish these changes?" }),
+        screen.queryByRole("dialog", { name: "Save to shared draft?" }),
       ).not.toBeInTheDocument()
     })
     const alert = await main().findByRole("alert")

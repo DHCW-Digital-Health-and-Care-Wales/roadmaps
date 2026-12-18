@@ -426,15 +426,14 @@ describe("usePublishedState via ScratchSyncController in API mode (STY-186 D16, 
       result.current.confirm()
     })
     await waitFor(() => {
-      expect(scratchDouble.saves).toHaveLength(1)
+      expect(scratchDouble.saveAndPublishes).toHaveLength(1)
     })
-    expect(scratchDouble.saves[0]?.input).toMatchObject({
-      mode: "save-and-publish",
+    expect(scratchDouble.saveAndPublishes[0]?.input).toMatchObject({
       scratchVersion: VERSION_1,
     })
 
     act(() => {
-      scratchDouble.saves[0]?.control.resolve(
+      scratchDouble.saveAndPublishes[0]?.control.resolve(
         saved({ ...roadmap, published: true }),
       )
     })
@@ -477,12 +476,11 @@ describe("usePublishedState via ScratchSyncController in API mode (STY-186 D16, 
     scratchDouble.writes[0]?.control.resolve(written(VERSION_1, T1))
 
     await waitFor(() => {
-      expect(scratchDouble.saves).toHaveLength(1)
+      expect(scratchDouble.saveAndPublishes).toHaveLength(1)
     })
-    expect(scratchDouble.saves[0]?.input.mode).toBe("save-and-publish")
 
     act(() => {
-      scratchDouble.saves[0]?.control.resolve(
+      scratchDouble.saveAndPublishes[0]?.control.resolve(
         saved({ ...roadmap, published: true }),
       )
     })
@@ -512,7 +510,7 @@ describe("usePublishedState via ScratchSyncController in API mode (STY-186 D16, 
     await waitFor(() => {
       expect(repoSetPublishedSpy).toHaveBeenCalledOnce()
     })
-    expect(scratchDouble.saves).toHaveLength(0)
+    expect(scratchDouble.saveAndPublishes).toHaveLength(0)
     expect(scratchDouble.writes).toHaveLength(0)
   })
 
@@ -526,8 +524,8 @@ describe("usePublishedState via ScratchSyncController in API mode (STY-186 D16, 
       repoSetPublishedSpy,
     } = await renderControllerPublishedState(CHANGES)
 
-    // Simulate an earlier `save` (not `save-and-publish`) that committed on the server
-    // (advancing latestSnapshotId) but returned 502, leaving `uncertainSave` with `mode: "save"`.
+    // Simulate an earlier `save-draft` (not `save-and-publish`) that committed on the server
+    // (advancing latestSnapshotId) but returned 502, leaving `uncertainSave` with `mode: "save-draft"`.
     repository.coLead((roadmaps) => {
       const target = roadmaps.find((each) => each.id === roadmap.id)
       if (target) {
@@ -538,12 +536,12 @@ describe("usePublishedState via ScratchSyncController in API mode (STY-186 D16, 
         }
       }
     })
-    const failedSave = controller.save()
+    const failedSave = controller.saveDraft()
     await waitFor(() => {
-      expect(scratchDouble.saves).toHaveLength(1)
+      expect(scratchDouble.draftSaves).toHaveLength(1)
     })
     act(() => {
-      scratchDouble.saves[0]?.control.reject(
+      scratchDouble.draftSaves[0]?.control.reject(
         new AppError("unknown", { status: 502 }),
       )
     })

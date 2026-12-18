@@ -155,7 +155,7 @@ describe("useControllerSave — saveDraft, replay provenance and post-Refresh le
     await waitFor(() => {
       expect(scratchDouble.draftSaves).toHaveLength(1)
     })
-    expect(scratchDouble.saves).toHaveLength(0)
+    expect(scratchDouble.saveAndPublishes).toHaveLength(0)
     expect(scratchDouble.draftSaves[0]?.input).toMatchObject({
       scratchVersion: SCRATCH_TEST_VERSION_1,
       note: "Draft note for board review",
@@ -190,7 +190,11 @@ describe("useControllerSave — saveDraft, replay provenance and post-Refresh le
       )
       await Promise.resolve()
     })
-    expect(onDeferredSettled).toHaveBeenCalledWith(true)
+    expect(onDeferredSettled).toHaveBeenCalledWith({
+      public: true,
+      roadmap: savedRoadmap,
+      replayed: true,
+    })
     expect(result.current.store.getSnapshot().changes.has(roadmap.id)).toBe(
       false,
     )
@@ -401,43 +405,6 @@ describe("useControllerSave — saveDraft, replay provenance and post-Refresh le
       mode: "save-and-publish",
       beforeReadBack,
       writeLabel: () => "published",
-    })
-    await waitFor(() => {
-      expect(scratchDouble.reads).toHaveLength(2)
-    })
-
-    let outcome: ControllerSaveResult | undefined
-    await act(async () => {
-      scratchDouble.reads[1]?.control.resolve({ status: "absent" })
-      outcome = await second
-    })
-
-    expect(outcome).toMatchObject({
-      kind: "already-saved",
-      mode: "save-draft",
-      public: false,
-      deferred: false,
-    })
-    expect(beforeReadBack).not.toHaveBeenCalled()
-  })
-
-  it("does not treat an earlier consumed save-draft on a published roadmap as fulfilling parity save (republishIfPublished)", async () => {
-    const { scratchDouble, startSave } = await renderSaveHarness(roadmap)
-
-    const first = startSave({ mode: "save-draft" })
-    await waitFor(() => {
-      expect(scratchDouble.draftSaves).toHaveLength(1)
-    })
-    await act(async () => {
-      scratchDouble.draftSaves[0]?.control.resolve({ status: "unconfirmed" })
-      await first
-    })
-
-    const beforeReadBack = vi.fn()
-    const second = startSave({
-      mode: "save",
-      beforeReadBack,
-      writeLabel: () => "publish",
     })
     await waitFor(() => {
       expect(scratchDouble.reads).toHaveLength(2)

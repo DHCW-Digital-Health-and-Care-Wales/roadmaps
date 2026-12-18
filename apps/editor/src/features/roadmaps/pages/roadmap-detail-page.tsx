@@ -41,9 +41,10 @@ import {
   usePendingChanges,
   useRoadmapChanges,
 } from "../editing/pending-changes-context"
-import { publishAction } from "../editing/pending-changes-store"
+import { editAction } from "../editing/pending-changes-store"
 import { RoadmapPublishing } from "../editing/roadmap-publishing"
 import { useItemDialog } from "../editing/use-item-dialog"
+import { usePublishSnapshot } from "../editing/use-publish-snapshot"
 import { usePublishedState } from "../editing/use-published-state"
 import { useRoadmapEdit } from "../editing/use-roadmap-edit"
 import { useRoadmapScratchSync } from "../editing/use-roadmap-scratch-sync"
@@ -226,9 +227,18 @@ function RoadmapView({
     refetchList,
     refetchItems: items.refetch,
   })
+  const draftMode = scratchSync.controller !== null
+  const action = editAction(roadmap, draftMode)
   const publishedState = usePublishedState(roadmap, items.data, {
     scratchPublishHeld: scratchSync.publishHeld,
   })
+  const publishSnapshot = usePublishSnapshot(roadmap, items.data, {
+    scratchPublishHeld: scratchSync.publishHeld,
+  })
+  const headerPublishedState =
+    draftMode && !roadmap.published
+      ? publishSnapshot.headerTrigger
+      : publishedState
   const pageItems = usePageItems(roadmap.id, items.data)
   const groups = groupPageItems(pageItems)
   const navigation = usePlacementNavigation(groups, changes?.orders)
@@ -271,6 +281,7 @@ function RoadmapView({
     organisations: organisations.data,
     pageItems,
     addItemButton: addItemButtonRef,
+    action,
     onMoved: movedMark.moved,
   })
   // The page's own "Add an item" is always there, where a removed item's card is not.
@@ -324,7 +335,7 @@ function RoadmapView({
             title={shown.title}
             titleChanged={Boolean(changes?.roadmap.title)}
             heading={headingRef}
-            publishedState={publishedState}
+            publishedState={headerPublishedState}
             details={
               <EditableProductDetails
                 roadmap={roadmap}
@@ -363,6 +374,7 @@ function RoadmapView({
             pageItems={pageItems}
             heading={headingRef}
             publishedState={publishedState}
+            publishSnapshot={publishSnapshot}
             scratchSync={scratchSync}
             title={shown.title}
           />
@@ -406,7 +418,7 @@ function RoadmapView({
           canEdit={roadmap.canEdit}
           itemDialog={itemDialog}
           movedMark={movedMark}
-          action={publishAction(roadmap)}
+          action={action}
           onItemRemoved={focusAddItem}
           // While the items show under their headings, as More's View group once stuck;
           // narrower, the header holds the switch's one button.

@@ -56,10 +56,12 @@ test("a lead adds a co-lead, whose pending edit an Admin's unassignment leaves D
   )
 
   const save = otherPage.waitForResponse("**/roadmaps/*/save")
-  await main(otherPage).getByRole("button", { name: "Save changes" }).click()
+  await main(otherPage)
+    .getByRole("button", { name: "Save to shared draft" })
+    .click()
   await otherPage
-    .getByRole("alertdialog")
-    .getByRole("button", { name: "Save changes" })
+    .getByRole("dialog", { name: "Save to shared draft?" })
+    .getByRole("button", { name: "Save to shared draft" })
     .click()
   expect((await save).status()).toBe(403)
   await expect(main(otherPage).getByRole("alert")).toContainText(

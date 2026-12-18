@@ -3,22 +3,45 @@ import {
   CircleCheckIcon,
   TriangleAlertIcon,
 } from "lucide-react"
-import { Fragment, type ReactNode, type RefObject } from "react"
+import { Fragment, type ReactNode, type RefObject, useRef } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
 import { DismissibleNotice } from "@/components/layout/dismissible-notice"
+import { Button } from "@/components/ui/button"
+import { useSessionAction } from "@/features/auth/session-action"
 import { useNoticeDwell } from "@/features/auth/use-notice-dwell"
 
 import { ContentText } from "../components/content-text"
 import { useFailureMessages } from "../failure-messages"
 import { usePublishTimingKey } from "../publish-timing-key"
-import type { PublishNotice } from "./pending-changes-store"
+import { formatPublishedDate } from "./format-published-date"
+import {
+  type PinnedDraftPublish,
+  pinnedDraftPublish,
+  type PublishNotice,
+} from "./pending-changes-store"
 import type { UnlistedNames } from "./unlisted-names"
 
 export interface PublishOutcomeNoticeProps {
   ref: RefObject<HTMLDivElement | null>
   /** A refused publish is `RefusalNotice`'s. */
   notice: Exclude<PublishNotice, { kind: "refused" }>
+  /** Whether the roadmap currently has an active public version (for `2C2` wording). */
+  roadmapPublished?: boolean | undefined
+  /** ISO-8601 timestamp of the currently published version (for `2C2` wording). */
+  publishedAt?: string | undefined
+  /** Whether the saved shared draft already matches the published version (for `2C2`). */
+  alreadyMatchesPublished?: boolean | undefined
+  /**
+   * Whether `2C2` offers secondary `Publish now…`: only when `canPublish`, not replayed,
+   * and live cache shows the saved snapshot is not yet published (STY-187 D9). Disables
+   * the 8s dwell while offered.
+   */
+  canPublishNow?: boolean | undefined
+  /** Opens standalone snapshot publication for the pinned save response. */
+  onPublishNow?:
+    | ((pinned: PinnedDraftPublish, from?: HTMLElement | null) => void)
+    | undefined
   onDismiss: () => void
 }
 
@@ -43,19 +66,62 @@ function textLine(key: string, text: string): NoticeLine {
 export function PublishOutcomeNotice({
   ref,
   notice,
+  roadmapPublished = false,
+  publishedAt,
+  alreadyMatchesPublished = false,
+  canPublishNow = false,
+  onPublishNow,
   onDismiss,
 }: PublishOutcomeNoticeProps) {
   const { t } = useTranslation()
   const failures = useFailureMessages()
   const timingKey = usePublishTimingKey()
-  const published = notice.kind === "published"
-  const dwell = useNoticeDwell(published, onDismiss)
   const { action } = notice
+  const published = notice.kind === "published"
+  const pinnedPublish = pinnedDraftPublish(notice)
+  const publishNowButtonRef = useRef<HTMLButtonElement>(null)
+  const runPublishNow = useSessionAction(() => {
+    if (pinnedPublish) {
+      onPublishNow?.(pinnedPublish, publishNowButtonRef.current)
+    }
+  })
+  const offersPublishNow =
+    canPublishNow && pinnedPublish !== undefined && onPublishNow !== undefined
+  // STY-187 D9: disable 8s auto-dismiss dwell while actionable `Publish now…` is offered,
+  // still spreading `dwell` handlers so focus/pointer stay tracked if `canPublishNow` flips.
+  const dwell = useNoticeDwell(published && !offersPublishNow, onDismiss)
 
-  const kept = textLine("kept", t("roadmaps.publish.notice.kept"))
+  const kept = textLine(
+    "kept",
+    t(
+      action === "draft"
+        ? "roadmaps.publish.notice.keptDraft"
+        : "roadmaps.publish.notice.kept",
+    ),
+  )
   const content = (() => {
     switch (notice.kind) {
-      case "published":
+      case "published": {
+        if (action === "draft") {
+          const publishedDate = roadmapPublished
+            ? formatPublishedDate(publishedAt, t)
+            : undefined
+          const line = alreadyMatchesPublished
+            ? t("roadmaps.draftSave.postSave.alreadyPublished")
+            : roadmapPublished
+              ? publishedDate !== undefined
+                ? t("roadmaps.draftSave.postSave.published", {
+                    date: publishedDate,
+                  })
+                : t("roadmaps.draftSave.postSave.publishedFallback")
+              : t("roadmaps.draftSave.postSave.unpublished")
+          return {
+            variant: "success",
+            Icon: CircleCheckIcon,
+            title: t("roadmaps.draftSave.postSave.title"),
+            lines: [textLine("published", line)],
+          } as const
+        }
         return {
           variant: "success",
           Icon: CircleCheckIcon,
@@ -71,6 +137,7 @@ export function PublishOutcomeNotice({
             ),
           ],
         } as const
+      }
       case "not-listed":
         return {
           variant: "warning",
@@ -109,8 +176,22 @@ export function PublishOutcomeNotice({
       variant={content.variant}
       Icon={content.Icon}
       title={content.title}
+      action={
+        offersPublishNow && (
+          <Button
+            ref={publishNowButtonRef}
+            size="sm"
+            variant="secondary"
+            onClick={(event) => {
+              runPublishNow(event.currentTarget)
+            }}
+          >
+            {t("roadmaps.draftSave.postSave.publishNow")}
+          </Button>
+        )
+      }
       onDismiss={onDismiss}
-      {...dwell}
+      {...(published ? dwell : {})}
     >
       {content.lines.map(({ key, content }) => (
         <p key={key}>{content}</p>

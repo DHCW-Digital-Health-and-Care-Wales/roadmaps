@@ -437,24 +437,40 @@ describe("usePublish via ScratchSyncController in API mode (STY-186 D9, D18)", (
     }
   }
 
-  it("routes Save through ScratchSyncController.save without calling RoadmapRepository.publishRoadmapChanges", async () => {
+  const SNAP_PUBLISHED = "0190f1c2-0000-7000-8000-0000000000s1"
+  const SNAP_SAVED = "0190f1c2-0000-7000-8000-0000000000s2"
+
+  it("routes Save through ScratchSyncController.saveDraft with optional note and pins Publish now without auto-publishing (STY-187 S1, D6–D10)", async () => {
     const { result, scratchDouble, repoPublishSpy, controller } =
       await renderControllerPublish(true)
 
     let saving: Promise<void> = Promise.resolve()
     act(() => {
-      saving = result.current.publish()
+      saving = result.current.publish(undefined, "Clarified outpatient copy")
     })
     await waitFor(() => {
-      expect(scratchDouble.saves).toHaveLength(1)
+      expect(scratchDouble.draftSaves).toHaveLength(1)
     })
-    expect(scratchDouble.saves[0]?.input).toMatchObject({
-      mode: "save",
+    expect(scratchDouble.draftSaves[0]?.input).toMatchObject({
       scratchVersion: VERSION_1,
+      note: "Clarified outpatient copy",
     })
+    expect(scratchDouble.saveAndPublishes).toHaveLength(0)
 
+    const savedRoadmap = {
+      ...roadmap,
+      published: true,
+      draftStatus: {
+        latestSnapshotId: SNAP_SAVED,
+        publication: {
+          snapshotId: SNAP_PUBLISHED,
+          publishedAt: "2026-12-10T09:00:00Z",
+        },
+        hasUnpublishedChanges: true,
+      },
+    }
     await act(async () => {
-      scratchDouble.saves[0]?.control.resolve(saved(roadmap))
+      scratchDouble.draftSaves[0]?.control.resolve(saved(savedRoadmap))
       await saving
     })
 
@@ -463,13 +479,140 @@ describe("usePublish via ScratchSyncController in API mode (STY-186 D9, D18)", (
       false,
     )
     expect(result.current.store.getSnapshot().notices.get(roadmap.id)).toEqual({
-      action: "publish",
+      action: "draft",
       kind: "published",
+      pinnedPublish: {
+        snapshotId: SNAP_SAVED,
+        expectedPublishedSnapshotId: SNAP_PUBLISHED,
+      },
     })
     expect(controller.getSnapshot().version).toBeNull()
   })
 
-  it("passes today for Mark as updated today, shows co-lead text on refused conflict, and drops missing items", async () => {
+  it("omits pinnedPublish on replayed answers or when the saved snapshot is already published (STY-187 D9)", async () => {
+    const { result, scratchDouble } = await renderControllerPublish(true)
+
+    let saving: Promise<void> = Promise.resolve()
+    act(() => {
+      saving = result.current.publish()
+    })
+    await waitFor(() => {
+      expect(scratchDouble.draftSaves).toHaveLength(1)
+    })
+    await act(async () => {
+      scratchDouble.draftSaves[0]?.control.resolve(
+        saved(
+          {
+            ...roadmap,
+            published: true,
+            draftStatus: {
+              latestSnapshotId: SNAP_SAVED,
+              publication: {
+                snapshotId: SNAP_PUBLISHED,
+                publishedAt: "2026-12-10T09:00:00Z",
+              },
+              hasUnpublishedChanges: true,
+            },
+          },
+          { replayed: true },
+        ),
+      )
+      await saving
+    })
+
+    expect(result.current.store.getSnapshot().notices.get(roadmap.id)).toEqual({
+      action: "draft",
+      kind: "published",
+    })
+
+    // Converged save matching the already-published snapshot also omits pinnedPublish.
+    act(() => {
+      result.current.store.update(roadmap.id, () => CHANGES)
+    })
+    await waitFor(() => {
+      expect(scratchDouble.writes).toHaveLength(2)
+    })
+    scratchDouble.writes[1]?.control.resolve(
+      written("0190f1c2-0000-7000-8000-0000000000b9", T1 + 500),
+    )
+    await waitFor(() => {
+      expect(result.current.store.getSnapshot().changes.has(roadmap.id)).toBe(
+        true,
+      )
+    })
+    let secondSave: Promise<void> = Promise.resolve()
+    act(() => {
+      secondSave = result.current.publish()
+    })
+    await waitFor(() => {
+      expect(scratchDouble.draftSaves).toHaveLength(2)
+    })
+    await act(async () => {
+      scratchDouble.draftSaves[1]?.control.resolve(
+        saved({
+          ...roadmap,
+          published: true,
+          draftStatus: {
+            latestSnapshotId: SNAP_PUBLISHED,
+            publication: {
+              snapshotId: SNAP_PUBLISHED,
+              publishedAt: "2026-12-10T09:00:00Z",
+            },
+            hasUnpublishedChanges: false,
+          },
+        }),
+      )
+      await secondSave
+    })
+
+    expect(result.current.store.getSnapshot().notices.get(roadmap.id)).toEqual({
+      action: "draft",
+      kind: "published",
+    })
+  })
+
+  it("pins Publish now when a save converges against an unpublished co-lead draft (STY-187 D9)", async () => {
+    const CO_LEAD_UNPUBLISHED = "0190f1c2-0000-7000-8000-0000000000s3"
+    const { result, scratchDouble } = await renderControllerPublish(true)
+
+    let saving: Promise<void> = Promise.resolve()
+    act(() => {
+      saving = result.current.publish()
+    })
+    await waitFor(() => {
+      expect(scratchDouble.draftSaves).toHaveLength(1)
+    })
+    await act(async () => {
+      // Converged save: server deleted the scratch without minting a new snapshot,
+      // returning the co-lead's unpublished latestSnapshotId ahead of publication.
+      scratchDouble.draftSaves[0]?.control.resolve(
+        saved({
+          ...roadmap,
+          published: true,
+          draftStatus: {
+            latestSnapshotId: CO_LEAD_UNPUBLISHED,
+            publication: {
+              snapshotId: SNAP_PUBLISHED,
+              publishedAt: "2026-12-10T09:00:00Z",
+            },
+            hasUnpublishedChanges: true,
+          },
+        }),
+      )
+      await saving
+    })
+
+    expect(result.current.store.getSnapshot().notices.get(roadmap.id)).toEqual({
+      action: "draft",
+      kind: "published",
+      pinnedPublish: {
+        snapshotId: CO_LEAD_UNPUBLISHED,
+        expectedPublishedSnapshotId: SNAP_PUBLISHED,
+      },
+    })
+  })
+
+  it("passes today for Mark as updated today without placing note in PUT scratch, shows co-lead text on refused conflict, and drops missing items", async () => {
     const booking = createTestRoadmapItem("Online booking", {
       id: "0190f1c2-0000-7000-8000-0000000000a1",
     })
@@ -480,24 +623,28 @@ describe("usePublish via ScratchSyncController in API mode (STY-186 D9, D18)", (
 
     let saving: Promise<void> = Promise.resolve()
     act(() => {
-      saving = result.current.publish("2026-12-18")
+      saving = result.current.publish("2026-12-18", "Note kept for retry")
     })
-    // Transient lastUpdated triggers a PUT before POST .../save.
+    // Transient lastUpdated triggers a PUT before POST .../save, never carrying note.
     await waitFor(() => {
       expect(scratchDouble.writes).toHaveLength(2)
     })
     expect(
       scratchDouble.writes[1]?.input.changes.roadmap.lastUpdated,
     ).toMatchObject({ value: "2026-12-18", overwrite: true })
+    expect(JSON.stringify(scratchDouble.writes[1]?.input)).not.toContain(
+      "Note kept for retry",
+    )
     scratchDouble.writes[1]?.control.resolve(
       written("0190f1c2-0000-7000-8000-0000000000b2", T1 + 1000),
     )
 
     await waitFor(() => {
-      expect(scratchDouble.saves).toHaveLength(1)
+      expect(scratchDouble.draftSaves).toHaveLength(1)
     })
+    expect(scratchDouble.draftSaves[0]?.input.note).toBe("Note kept for retry")
     await act(async () => {
-      scratchDouble.saves[0]?.control.resolve({
+      scratchDouble.draftSaves[0]?.control.resolve({
         status: "refused",
         conflicts: [
           {
@@ -520,7 +667,7 @@ describe("usePublish via ScratchSyncController in API mode (STY-186 D9, D18)", (
     })
 
     expect(result.current.store.getSnapshot().notices.get(roadmap.id)).toEqual({
-      action: "publish",
+      action: "draft",
       kind: "refused",
       conflicts: [
         {
@@ -535,7 +682,7 @@ describe("usePublish via ScratchSyncController in API mode (STY-186 D9, D18)", (
     })
   })
 
-  it("defers settlement on WriteHold when read-back fails after Save and settles on hold release", async () => {
+  it("defers settlement on WriteHold with draft label when read-back fails after Save and restores pinnedPublish on hold release", async () => {
     const { result, scratchDouble, queryClient, heldState } =
       await renderControllerPublish(true)
 
@@ -544,7 +691,7 @@ describe("usePublish via ScratchSyncController in API mode (STY-186 D9, D18)", (
       saving = result.current.publish()
     })
     await waitFor(() => {
-      expect(scratchDouble.saves).toHaveLength(1)
+      expect(scratchDouble.draftSaves).toHaveLength(1)
     })
     // Seed a failing list read in the query cache so readBackAfterWrite reports false.
     await queryClient
@@ -556,12 +703,25 @@ describe("usePublish via ScratchSyncController in API mode (STY-186 D9, D18)", (
       .catch(() => undefined)
 
     await act(async () => {
-      scratchDouble.saves[0]?.control.resolve(saved(roadmap))
+      scratchDouble.draftSaves[0]?.control.resolve(
+        saved({
+          ...roadmap,
+          published: true,
+          draftStatus: {
+            latestSnapshotId: SNAP_SAVED,
+            publication: {
+              snapshotId: SNAP_PUBLISHED,
+              publishedAt: "2026-12-10T09:00:00Z",
+            },
+            hasUnpublishedChanges: true,
+          },
+        }),
+      )
       await saving
     })
 
     expect(heldState.writeHold.getSnapshot()?.request).toMatchObject({
-      write: "publish",
+      write: "draft",
       landed: true,
     })
     expect(result.current.store.getSnapshot().changes.has(roadmap.id)).toBe(
@@ -580,8 +740,12 @@ describe("usePublish via ScratchSyncController in API mode (STY-186 D9, D18)", (
       false,
     )
     expect(result.current.store.getSnapshot().notices.get(roadmap.id)).toEqual({
-      action: "publish",
+      action: "draft",
       kind: "published",
+      pinnedPublish: {
+        snapshotId: SNAP_SAVED,
+        expectedPublishedSnapshotId: SNAP_PUBLISHED,
+      },
     })
   })
 
@@ -599,11 +763,11 @@ describe("usePublish via ScratchSyncController in API mode (STY-186 D9, D18)", (
       saving = result.current.publish()
     })
     await waitFor(() => {
-      expect(scratchDouble.saves).toHaveLength(1)
+      expect(scratchDouble.draftSaves).toHaveLength(1)
     })
 
     await act(async () => {
-      scratchDouble.saves[0]?.control.reject(new AppError("forbidden"))
+      scratchDouble.draftSaves[0]?.control.reject(new AppError("forbidden"))
       await saving
     })
 

@@ -8,6 +8,7 @@ import type { ItemTarget } from "@/domain/roadmap/roadmap-changes"
 
 import { ContentText } from "../components/content-text"
 import type { PublishAction } from "./pending-changes-store"
+import { refusedKey } from "./refusal-keys"
 
 export interface RefusalNoticeProps {
   ref: RefObject<HTMLDivElement | null>
@@ -49,7 +50,7 @@ export function RefusalNotice({
       Icon={TriangleAlertIcon}
       title={t(
         deciding
-          ? "roadmaps.publish.notice.refused.title"
+          ? refusedKey("title", action)
           : "roadmaps.publish.notice.refused.partialTitle",
       )}
       action={
@@ -64,13 +65,19 @@ export function RefusalNotice({
     >
       <p>{t(`roadmaps.publish.notice.refused.nothing.${action}`)}</p>
       {!deciding && (
-        <RemovedItems removed={removed} hasPendingChanges={hasPendingChanges} />
+        <RemovedItems
+          action={action}
+          removed={removed}
+          hasPendingChanges={hasPendingChanges}
+        />
       )}
     </DismissibleNotice>
   )
 }
 
 export interface RemovedItemsProps {
+  /** Whether the refusal came from publishing, saving, or saving to the shared draft. */
+  action: PublishAction
   /** The edited items that are gone, as loaded. */
   removed: readonly ItemTarget[]
   /** Whether any change is still pending, which is then said to be kept. */
@@ -79,6 +86,7 @@ export interface RemovedItemsProps {
 
 /** Each removed item whose changes couldn't be kept, then that the others are. */
 export function RemovedItems({
+  action,
   removed,
   hasPendingChanges,
 }: RemovedItemsProps) {
@@ -96,7 +104,7 @@ export function RemovedItems({
         </p>
       ))}
       {removed.length > 0 && hasPendingChanges && (
-        <p>{t("roadmaps.publish.notice.refused.otherKept")}</p>
+        <p>{t(refusedKey("otherKept", action))}</p>
       )}
     </>
   )

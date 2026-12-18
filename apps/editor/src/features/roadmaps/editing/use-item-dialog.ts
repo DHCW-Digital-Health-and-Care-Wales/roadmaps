@@ -20,7 +20,7 @@ import { tagsInUse } from "./item-tags"
 import type { MarkMoved } from "./moved-mark"
 import { editPageItem, newItemCardKey, type PageItem } from "./page-items"
 import { usePendingChangesStore } from "./pending-changes-context"
-import { publishAction } from "./pending-changes-store"
+import type { PublishAction } from "./pending-changes-store"
 
 /** A quick add field opening the dialog to add its item with more details (STY-081). */
 export interface ExpandedQuickAdd {
@@ -72,6 +72,8 @@ export interface ItemDialogOptions {
   pageItems: readonly PageItem[]
   /** "Add an item" with the page's actions: the one that is always there. */
   addItemButton: RefObject<HTMLElement | null>
+  /** Whether adding an item says publish, save, or save to the shared draft (STY-187 D5). */
+  action: PublishAction
   /**
    * Done moved the item to another placement: it takes the moved mark, with nothing new
    * said, as focus goes back to its Edit (STY-071 D2, D11).
@@ -132,6 +134,7 @@ export function useItemDialog({
   organisations,
   pageItems,
   addItemButton,
+  action,
   onMoved,
 }: ItemDialogOptions): PageItemDialog {
   const store = usePendingChangesStore()
@@ -227,7 +230,7 @@ export function useItemDialog({
               opening.addedKey !== null
                 ? cardOpenerRef
                 : firstMounted(opening.from, addItemButton),
-            action: publishAction(roadmap),
+            action,
             start: opening.expanded?.start,
             onAdd: added,
           }

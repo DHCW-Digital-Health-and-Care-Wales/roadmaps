@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test"
 
 import { backToTop, openEditRoadmapDialog } from "../../fixtures/form-dialogs"
 import { roadmapFacts } from "../../fixtures/product-details"
+import { choosePublishedState } from "../../fixtures/published-state"
 import { expect } from "./test"
 
 // What the full-stack specs do on a roadmap's page beside the shared helpers in
@@ -67,45 +68,86 @@ export async function move(
   await expect(page.getByRole("menu")).toBeHidden()
 }
 
-/** Ticks "Mark as updated today" in the publish or save dialog `dialog`. */
+/** Ticks "Mark as updated today" in the save dialog `dialog`. */
 async function markUpdatedToday(dialog: Locator): Promise<void> {
   await dialog.getByRole("checkbox", { name: "Mark as updated today" }).click()
 }
 
-/** Chooses Publish or Save changes, ticking "Mark as updated today" if `markUpdated`. */
-export async function sendChanges(
+/**
+ * Saves pending private edits to the shared draft through `2A1` (`SaveDraftDialog`,
+ * STY-187), optionally entering a save note and/or ticking "Mark as updated today".
+ * Returns the focused `2C2` post-save status notice.
+ */
+export async function saveDraft(
   page: Page,
-  action: "Publish changes" | "Save changes",
-  notice: string,
-  { markUpdated = false } = {},
-): Promise<void> {
-  await main(page).getByRole("button", { name: action }).click()
-  const dialog = page.getByRole("alertdialog")
+  {
+    markUpdated = false,
+    note,
+  }: { readonly markUpdated?: boolean; readonly note?: string } = {},
+): Promise<Locator> {
+  await main(page).getByRole("button", { name: "Save to shared draft" }).click()
+  const dialog = page.getByRole("dialog", { name: "Save to shared draft?" })
+  if (note !== undefined) {
+    await dialog
+      .getByRole("textbox", { name: "Note for version history (optional)" })
+      .fill(note)
+  }
   if (markUpdated) await markUpdatedToday(dialog)
-  await dialog.getByRole("button", { name: action }).click()
+  await dialog.getByRole("button", { name: "Save to shared draft" }).click()
   await expect(dialog).toBeHidden()
-  await expect(
-    main(page).getByRole("status").filter({ hasText: notice }),
-  ).toBeFocused()
+  const status = main(page)
+    .getByRole("status")
+    .filter({ hasText: "Saved to shared draft" })
+  await expect(status).toBeFocused()
   await expect(
     main(page).getByText(/unpublished change|to save|private edit/),
   ).toHaveCount(0)
+  return status
+}
+
+function publishedNoticeText(title: string): string {
+  return `${title} is published. The public site shows it after its next update.`
+}
+
+async function expectStatusNotice(page: Page, text: string): Promise<void> {
+  await expect(
+    main(page).getByRole("status").filter({ hasText: text }),
+  ).toBeVisible()
+}
+
+async function confirmSnapshotPublish(
+  page: Page,
+  title: string,
+  expectedNotice = publishedNoticeText(title),
+): Promise<void> {
+  const dialog = page.getByRole("alertdialog", { name: `Publish ${title}?` })
+  await dialog.getByRole("button", { name: "Publish roadmap" }).click()
+  await expect(dialog).toBeHidden()
+  await expectStatusNotice(page, expectedNotice)
 }
 
 /**
- * Chooses "Publish roadmap" on a roadmap with changes pending, ticking "Mark as updated
- * today" if `markUpdated`, then "Save and publish", and returns once the dialog is gone.
+ * Publishes the just-saved version via `2C2`'s `Publish now…` action and confirms the
+ * standalone snapshot publish dialog (STY-187 S6).
  */
-export async function saveAndPublish(
+export async function publishNow(
   page: Page,
-  { markUpdated = false } = {},
+  postSaveNotice: Locator,
+  title: string,
+  expectedNotice?: string,
 ): Promise<void> {
+  await postSaveNotice.getByRole("button", { name: "Publish now…" }).click()
+  await confirmSnapshotPublish(page, title, expectedNotice)
+}
+
+/**
+ * Chooses standalone "Publish roadmap" from `NotPublishedNotice` on an unpublished
+ * roadmap via the shared `choosePublishedState` helper and checks the status notice (STY-187 S6).
+ */
+export async function publishRoadmap(page: Page, title: string): Promise<void> {
   await backToTop(page)
-  await main(page).getByRole("button", { name: "Publish roadmap" }).click()
-  const dialog = page.getByRole("alertdialog")
-  if (markUpdated) await markUpdatedToday(dialog)
-  await dialog.getByRole("button", { name: "Save and publish" }).click()
-  await expect(dialog).toBeHidden()
+  await choosePublishedState(page, "Publish roadmap", "page")
+  await expectStatusNotice(page, publishedNoticeText(title))
 }
 
 /** Types `tag` into the item dialog's open Tags field, and adds it. */

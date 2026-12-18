@@ -107,10 +107,11 @@ export interface PublishedState {
  * by `items`, the roadmap's items once read (STY-042 D3). Unavailable while a write of the
  * roadmap is under way, and while a conflict is still to decide.
  *
- * In API mode, publishing with pending edits or `Last updated` marked today routes
- * exclusively through `ScratchSyncController.publishWithChanges` via `useControllerSave`
- * (STY-186 D16, D18); standalone publish (without edits or `today`) and unpublish stay
- * on `useSetRoadmapPublished`.
+ * In API mode, standalone publishing of a saved shared-draft version (`2C2` `Publish now…`
+ * and unpublished `"Publish roadmap"`) lives in `usePublishSnapshot` (STY-187 S6, D8);
+ * this hook handles API-mode `"Unpublish roadmap"` via `useSetRoadmapPublished` and retains
+ * its `ScratchSyncController.publishWithChanges` (`mode: "save-and-publish"`) branch for
+ * `STY-217`'s atomic `"Save and publish"` shortcut (STY-186 D16, D18).
  */
 export function usePublishedState(
   roadmap: Roadmap,
@@ -349,7 +350,7 @@ export function usePublishedState(
               : { kind: "set", published: true, withChanges: kept }
             break
           }
-          // An earlier uncertain `save` committed the edits without publishing: release
+          // An earlier uncertain `save-draft` committed the edits without publishing: release
           // the pending-changes slot and follow with standalone `POST …/publish`.
           if (sent) store.finishPublish(roadmap.id, null)
           if (!result.readBack) {

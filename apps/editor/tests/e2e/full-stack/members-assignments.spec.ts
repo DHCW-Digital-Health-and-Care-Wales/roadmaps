@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test"
 import { addItem } from "../fixtures/form-dialogs"
 import { createInvitationLink } from "./fixtures/invite"
 import { redeemInvitation } from "./fixtures/redeem-invitation"
-import { main, sendChanges } from "./fixtures/roadmap-journey"
+import { main, saveDraft } from "./fixtures/roadmap-journey"
 import { addRoadmapAs, reloadRoadmap } from "./fixtures/roadmaps"
 import { IWAN, expect, test } from "./fixtures/test"
 
@@ -75,7 +75,7 @@ test("an Admin assigns a new Product lead a roadmap they then edit, and unassign
   // RoadmapsPage cached both reads before the Admin assigned it; reload within staleTime.
   await reloadRoadmap(otherPage, added.title)
   await addItem(otherPage, item, "Now")
-  await sendChanges(otherPage, "Save changes", "Changes saved")
+  await saveDraft(otherPage)
 
   await page.bringToFront()
   await manage.click()

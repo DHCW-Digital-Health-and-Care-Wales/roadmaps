@@ -15,13 +15,12 @@ import { useSessionAction } from "@/features/auth/session-action"
 
 import { usePublishTimingKey } from "../publish-timing-key"
 import { MarkUpdatedCheckbox } from "./mark-updated-checkbox"
-import type { PublishAction } from "./pending-changes-store"
 import { useFocusNoticeOnClose } from "./use-focus-notice-on-close"
 import { WhatChanges } from "./what-changes"
 
 export interface PublishDialogProps {
   open: boolean
-  action: PublishAction
+  action: "publish" | "save"
   changes: RoadmapChanges
   publishing: boolean
   /** Whether "Mark as updated today" is ticked, offered unless a date is pending. */

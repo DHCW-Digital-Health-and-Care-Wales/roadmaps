@@ -1260,6 +1260,7 @@ export const en = {
         when: {
           publish: "It leaves the public roadmap when you publish.",
           save: "It leaves the roadmap when you save.",
+          draft: "It leaves the shared draft when you save.",
           new: "It's new, so it goes straight away.",
         },
         /** Said beside "Move to Not doing", unless the item is in Not doing or unplaced (S11). */
@@ -1267,6 +1268,7 @@ export const en = {
           publish:
             "To show readers the work was dropped, move it to Not doing instead.",
           save: "To show the work was dropped, move it to Not doing instead.",
+          draft: "To show the work was dropped, move it to Not doing instead.",
         },
         moveToNotDoing: "Move to Not doing",
         confirm: "Remove",
@@ -1513,6 +1515,7 @@ export const en = {
         note: {
           publish: "It stays unpublished until you choose “Publish changes”.",
           save: "It isn't saved until you choose “Save changes”.",
+          draft: "It stays private until you save to the shared draft.",
         },
         /** Announced in the dialog after "Add and start another". */
         added: "“<title />” was added.",
@@ -1640,6 +1643,7 @@ export const en = {
       action: {
         publish: "Publish changes",
         save: "Save changes",
+        draft: "Save to shared draft",
       },
       /** The name of the foot bar's Discard. */
       discardAll: "Discard all changes",
@@ -1650,6 +1654,7 @@ export const en = {
       bar: {
         publish: "Publish",
         save: "Save",
+        draft: "Save to shared draft",
         discard: "Discard",
       },
       discard: {
@@ -1691,9 +1696,12 @@ export const en = {
         failed: {
           publish: "Couldn't publish your changes",
           save: "Couldn't save your changes",
+          draft: "Couldn't save your changes to the shared draft",
         },
         /** After a failed publish or save: nothing pending is lost. */
         kept: "Your changes are kept in this tab.",
+        /** After a failed API-mode save to the shared draft: private edits and note stay. */
+        keptDraft: "Your private edits are kept.",
         /**
          * A publish stopped by choices no longer listed (STY-149): a line per list naming
          * them, as its form labels it, then what to do.
@@ -1710,21 +1718,28 @@ export const en = {
             publish:
               "Nothing was published. Change these choices, then publish again.",
             save: "Nothing was saved. Change these choices, then save again.",
+            draft:
+              "Nothing was saved to the shared draft. Change these choices, then save again.",
           },
         },
         /** A publish stopped by someone else's changes, reviewed field by field. */
         refused: {
           /** While any field or order is still to decide. */
           title: "Someone else has changed this roadmap too",
+          /** API-mode shared-draft conflict title (`2B3`, `2C3`, STY-187 S2). */
+          titleDraft: "Someone else saved changes to the shared draft",
           /** Once every field is decided, while removed items are still reported. */
           partialTitle: "Some changes couldn't be kept",
           nothing: {
             publish: "Nothing was published.",
             save: "Nothing was saved.",
+            draft: "Nothing was saved to the shared draft.",
           },
           choose: {
             publish: "Choose which to keep for each, then publish again.",
             save: "Choose which to keep for each, then save again.",
+            draft:
+              "Choose which to keep for each, then save to the shared draft again.",
           },
           /**
            * What leads the line naming a field to decide, before the field's name:
@@ -1732,12 +1747,16 @@ export const en = {
            */
           targetLead: "<subject />:",
           yours: "Your change",
+          yoursDraft: "Your private edit",
           theirs: "Current text",
+          theirsDraft: "Shared draft",
           /** A placement's order to decide, as its field: "Now: Order" (STY-050). */
           orderField: "Order",
           /** Heads the order "Keep mine" would publish, then the one found. */
           yourOrder: "Your order",
+          yourOrderDraft: "Your private order",
           currentOrder: "Current order",
+          currentOrderDraft: "Shared draft order",
           /** In place of a value that is blank. */
           empty: "No text",
           /** Followed by the field, for assistive technology. */
@@ -1775,19 +1794,81 @@ export const en = {
           removed:
             "Someone else has removed or changed “<title />”, so your changes to it couldn't be kept.",
           otherKept: "Your other changes are kept in this tab.",
+          otherKeptDraft: "Your other private edits are kept.",
           /** Opens the review in a dialog, from the notice at the foot (STY-052 D12). */
           review: "Review the changes",
           /** In the review, once every field is decided and changes are left (D16). */
           decided: {
             publish: "Every change is decided. Publish when you're ready.",
             save: "Every change is decided. Save when you're ready.",
+            draft:
+              "Every change is decided. Save to the shared draft when you're ready.",
           },
           /** In the review, once every field is decided and nothing is left (D22). */
           nothingLeft: {
             publish: "Every change is decided. Nothing is left to publish.",
             save: "Every change is decided. Nothing is left to save.",
+            draft:
+              "Every change is decided. Nothing is left to save to the shared draft.",
           },
         },
+      },
+    },
+    /** API-mode Save to shared draft (`2A1`) and post-save confirmation (`2C2`, STY-187). */
+    draftSave: {
+      title: "Save to shared draft?",
+      descriptionPublished_one:
+        "Your {{count, number}} private edit will be added to the shared draft for colleagues to review. The public site will keep showing the version published on {{date}}.",
+      descriptionPublished_other:
+        "Your {{count, number}} private edits will be added to the shared draft for colleagues to review. The public site will keep showing the version published on {{date}}.",
+      descriptionPublishedFallback_one:
+        "Your {{count, number}} private edit will be added to the shared draft for colleagues to review. The public site will keep showing the version currently published.",
+      descriptionPublishedFallback_other:
+        "Your {{count, number}} private edits will be added to the shared draft for colleagues to review. The public site will keep showing the version currently published.",
+      descriptionUnpublished_one:
+        "Your {{count, number}} private edit will be added to the shared draft for colleagues to review. This roadmap isn't published, so nothing will be public.",
+      descriptionUnpublished_other:
+        "Your {{count, number}} private edits will be added to the shared draft for colleagues to review. This roadmap isn't published, so nothing will be public.",
+      note: {
+        label: "Note for version history (optional)",
+        counter: "{{count, number}} / {{max, number}} characters",
+        hint: "Everyone in <organisation />, including Viewers, can read this note.",
+        hintGeneric:
+          "Everyone in your organisation, including Viewers, can read this note.",
+        overLimitAnnouncement:
+          "Note is too long: {{count, number}} of {{max, number}} characters.",
+      },
+      postSave: {
+        title: "Saved to shared draft",
+        published:
+          "Colleagues can review these changes. The public site still shows the version published on {{date}}.",
+        publishedFallback:
+          "Colleagues can review these changes. The public site still shows the version currently published.",
+        unpublished:
+          "Colleagues can review these changes. This roadmap isn't published yet.",
+        alreadyPublished:
+          "The shared draft matches the version on the public site.",
+        publishNow: "Publish now…",
+      },
+    },
+    /** API-mode standalone publishing of a saved shared-draft version (STY-187 S6, D8–D9). */
+    publishSnapshot: {
+      coLeadDisclosure:
+        "This publishes the shared draft at this saved version, including any changes co-leads merged or saved to it.",
+      draftMovedAhead:
+        "A newer version of the shared draft has been saved since then. Confirming publishes that saved version, not the newer shared draft.",
+      privateEditsWarning_one:
+        "Your {{count, number}} private edit stays private and won't be included in this publication.",
+      privateEditsWarning_other:
+        "Your {{count, number}} private edits stay private and won't be included in this publication.",
+      saveDraftFirst: "Save to shared draft first…",
+      notice: {
+        changed:
+          "Someone else changed what's published for <title />. Nothing was published. The page has been refreshed.",
+        snapshotUnreadable:
+          "This saved version of <title /> couldn't be read for publishing. Refresh the page and try again.",
+        forbidden:
+          "You can't publish this roadmap. Ask an admin if you need permission to publish.",
       },
     },
     /** API-mode live private edits, sync status, recovery and discard (STY-186, Design 1A). */

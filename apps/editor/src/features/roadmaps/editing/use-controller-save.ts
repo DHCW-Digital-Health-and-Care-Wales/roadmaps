@@ -40,6 +40,19 @@ export const CURRENT_TEXT: CurrentText = {
   items: withCurrentItemText,
 }
 
+type DeferredSaveSettlement =
+  | {
+      readonly public: boolean
+      readonly roadmap: Roadmap
+      /** Required whenever `roadmap` is present so replay withholding fails closed (STY-187 D9). */
+      readonly replayed: boolean
+    }
+  | {
+      readonly public: boolean
+      readonly roadmap?: undefined
+      readonly replayed?: undefined
+    }
+
 export interface ControllerSaveRequest {
   readonly controller: ScratchSyncController
   readonly mode: SaveScratchMode
@@ -58,7 +71,7 @@ export interface ControllerSaveRequest {
     answeredPublic: boolean,
   ) => ScopeWriteHoldRequest["write"]
   /** Invoked once a deferred `WriteHold` finishes so the caller can show its notice. */
-  readonly onDeferredSettled: (answeredPublic: boolean) => void
+  readonly onDeferredSettled: (settled: DeferredSaveSettlement) => void
 }
 
 export type ControllerSaveResult =
@@ -90,13 +103,14 @@ export type ControllerSaveResult =
   | { readonly kind: "let-go" }
 
 /**
- * Shared API-mode save runner for `usePublish` (`mode: "save"`), `usePublishedState`
- * (`mode: "save-and-publish"`), and shared-draft saves (`mode: "save-draft"`, STY-227):
- * binds write scope at start, coordinates `afterSaved` read-back and `WriteHold`
- * deferred settlement (calling `controller.settleDeferredSave` so edits made during Save
- * resume syncing), re-checks unconfirmed saves after Refresh only while `!scope.letGo()`,
- * settles refusals and `403` access rechecks, and returns a notice-neutral outcome for
- * each caller to render (STY-186 D9, D16, D18; STY-187 D7, D9, D11).
+ * Shared API-mode save runner for `usePublish` (`mode: "save-draft"`) and
+ * `usePublishedState` (`mode: "save-and-publish"`, kept for `STY-217`'s atomic
+ * "Save and publish"): binds write scope at start, coordinates `afterSaved` read-back
+ * and `WriteHold` deferred settlement (calling `controller.settleDeferredSave` so edits
+ * made during Save resume syncing), re-checks unconfirmed saves after Refresh only while
+ * `!scope.letGo()`, settles refusals and `403` access rechecks, and returns a
+ * notice-neutral outcome for each caller to render (STY-186 D9, D16, D18; STY-187 D7,
+ * D9, D11).
  */
 export function useControllerSave(
   roadmap: Roadmap,
@@ -133,11 +147,9 @@ export function useControllerSave(
     }
 
     const runSave =
-      mode === "save"
-        ? controller.save
-        : mode === "save-draft"
-          ? controller.saveDraft
-          : controller.publishWithChanges
+      mode === "save-draft"
+        ? controller.saveDraft
+        : controller.publishWithChanges
     let outcome: SaveActionOutcome
     try {
       outcome = await runSave({
@@ -200,12 +212,18 @@ export function useControllerSave(
           }
         }
         const didPublic = saved.isPublic
+        const savedRoadmap = outcome.roadmap
+        const wasReplayed = outcome.replayed
         void saved.held.then(() => {
           if (scope.letGo()) return
           controller.settleDeferredSave(
             cachedRoadmapItems(queryClient, scope.tenantSlug, roadmap.id),
           )
-          onDeferredSettled(didPublic)
+          onDeferredSettled({
+            public: didPublic,
+            roadmap: savedRoadmap,
+            replayed: wasReplayed,
+          })
         })
         return {
           kind: "saved",
@@ -216,22 +234,14 @@ export function useControllerSave(
         }
       }
       case "already-saved": {
-        // An earlier `save-draft` never republishes; an earlier `save` on an unpublished
-        // roadmap did not publish it either. Only apply `beforeReadBack` when the earlier
-        // consumed Save already satisfied this request's publication semantics.
+        // An earlier `save-draft` never publishes; only apply `beforeReadBack` when the
+        // earlier consumed Save already satisfied this request's publication semantics.
         const fulfilledMode =
-          mode === "save-draft" ||
-          outcome.mode === "save-and-publish" ||
-          (mode === "save" && (outcome.mode === "save" || !roadmap.published))
+          mode === "save-draft" || outcome.mode === "save-and-publish"
         if (fulfilledMode) beforeReadBack?.(scope)
         const { readBack, letGo } = await readBackFor(outcome, null)
         if (letGo) return { kind: "let-go" }
-        const didPublic =
-          outcome.mode === "save-and-publish"
-            ? true
-            : outcome.mode === "save-draft"
-              ? false
-              : roadmap.published
+        const didPublic = outcome.mode === "save-and-publish"
         if (!fulfilledMode) {
           return {
             kind: "already-saved",
@@ -255,7 +265,7 @@ export function useControllerSave(
         if (holding) {
           void holding.then(() => {
             if (scope.letGo()) return
-            onDeferredSettled(didPublic)
+            onDeferredSettled({ public: didPublic })
           })
         }
         return {

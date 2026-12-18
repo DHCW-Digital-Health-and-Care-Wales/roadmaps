@@ -1195,12 +1195,15 @@ export const cy = {
           publish:
             "Bydd yn gadael y map trywydd cyhoeddus pan fyddwch chi'n cyhoeddi.",
           save: "Bydd yn gadael y map trywydd pan fyddwch chi'n cadw.",
+          draft: "Bydd yn gadael y drafft a rennir pan fyddwch chi'n cadw.",
           new: "Mae'n newydd, felly bydd yn mynd ar unwaith.",
         },
         notDoing: {
           publish:
             "I ddangos i ddarllenwyr bod y gwaith wedi'i ollwng, symudwch hi i Ddim yn bwrw ymlaen yn lle hynny.",
           save: "I ddangos bod y gwaith wedi'i ollwng, symudwch hi i Ddim yn bwrw ymlaen yn lle hynny.",
+          draft:
+            "I ddangos bod y gwaith wedi'i ollwng, symudwch hi i Ddim yn bwrw ymlaen yn lle hynny.",
         },
         moveToNotDoing: "Symud i Ddim yn bwrw ymlaen",
         confirm: "Tynnu",
@@ -1384,6 +1387,7 @@ export const cy = {
           publish:
             "Bydd yn aros heb ei chyhoeddi nes i chi ddewis “Cyhoeddi'r newidiadau”.",
           save: "Fydd hi ddim yn cael ei chadw nes i chi ddewis “Cadw'r newidiadau”.",
+          draft: "Bydd yn aros yn breifat nes i chi gadw i'r drafft a rennir.",
         },
         added: "Ychwanegwyd “<title />”.",
       },
@@ -1517,11 +1521,13 @@ export const cy = {
       action: {
         publish: "Cyhoeddi'r newidiadau",
         save: "Cadw'r newidiadau",
+        draft: "Cadw i'r drafft a rennir",
       },
       discardAll: "Gwaredu pob newid",
       bar: {
         publish: "Cyhoeddi",
         save: "Cadw",
+        draft: "Cadw i'r drafft a rennir",
         discard: "Gwaredu",
       },
       discard: {
@@ -1557,8 +1563,10 @@ export const cy = {
         failed: {
           publish: "Doedd dim modd cyhoeddi eich newidiadau",
           save: "Doedd dim modd cadw eich newidiadau",
+          draft: "Doedd dim modd cadw eich newidiadau i'r drafft a rennir",
         },
         kept: "Mae eich newidiadau wedi'u cadw yn y tab hwn.",
+        keptDraft: "Mae eich golygiadau preifat wedi'u cadw.",
         notListed: {
           title: "Dydy rhai dewisiadau ddim wedi'u rhestru mwyach",
           family: "Teulu: <names />",
@@ -1579,26 +1587,37 @@ export const cy = {
             publish:
               "Chafodd dim byd ei gyhoeddi. Newidiwch y dewisiadau hyn, yna cyhoeddwch eto.",
             save: "Chafodd dim byd ei gadw. Newidiwch y dewisiadau hyn, yna cadwch eto.",
+            draft:
+              "Chafodd dim byd ei gadw i'r drafft a rennir. Newidiwch y dewisiadau hyn, yna cadwch eto.",
           },
         },
         refused: {
           title: "Mae rhywun arall wedi newid y map trywydd hwn hefyd",
+          titleDraft:
+            "Mae rhywun arall wedi cadw newidiadau i'r drafft a rennir",
           partialTitle: "Doedd dim modd cadw rhai newidiadau",
           nothing: {
             publish: "Chafodd dim byd ei gyhoeddi.",
             save: "Chafodd dim byd ei gadw.",
+            draft: "Chafodd dim byd ei gadw i'r drafft a rennir.",
           },
           choose: {
             publish:
               "Dewiswch pa un i'w gadw ar gyfer pob un, yna cyhoeddwch eto.",
             save: "Dewiswch pa un i'w gadw ar gyfer pob un, yna cadwch eto.",
+            draft:
+              "Dewiswch pa un i'w gadw ar gyfer pob un, yna cadwch i'r drafft a rennir eto.",
           },
           targetLead: "<subject />:",
           yours: "Eich newid",
+          yoursDraft: "Eich golygiad preifat",
           theirs: "Testun presennol",
+          theirsDraft: "Drafft a rennir",
           orderField: "Trefn",
           yourOrder: "Eich trefn chi",
+          yourOrderDraft: "Eich trefn breifat",
           currentOrder: "Trefn bresennol",
+          currentOrderDraft: "Trefn y drafft a rennir",
           empty: "Dim testun",
           keepMine: "Cadw fy un i",
           useTheirs: "Defnyddio'r un presennol",
@@ -1617,18 +1636,110 @@ export const cy = {
           removed:
             "Mae rhywun arall wedi tynnu neu newid “<title />”, felly doedd dim modd cadw eich newidiadau iddo.",
           otherKept: "Mae eich newidiadau eraill wedi'u cadw yn y tab hwn.",
+          otherKeptDraft: "Mae eich golygiadau preifat eraill wedi'u cadw.",
           review: "Adolygu'r newidiadau",
           decided: {
             publish:
               "Mae pob newid wedi'i benderfynu. Cyhoeddwch pan fyddwch chi'n barod.",
             save: "Mae pob newid wedi'i benderfynu. Cadwch pan fyddwch chi'n barod.",
+            draft:
+              "Mae pob newid wedi'i benderfynu. Cadwch i'r drafft a rennir pan fyddwch chi'n barod.",
           },
           nothingLeft: {
             publish:
               "Mae pob newid wedi'i benderfynu. Does dim byd ar ôl i'w gyhoeddi.",
             save: "Mae pob newid wedi'i benderfynu. Does dim byd ar ôl i'w gadw.",
+            draft:
+              "Mae pob newid wedi'i benderfynu. Does dim byd ar ôl i'w gadw i'r drafft a rennir.",
           },
         },
+      },
+    },
+    draftSave: {
+      title: "Cadw i'r drafft a rennir?",
+      descriptionPublished_zero:
+        "Bydd eich {{count, number}} golygiad preifat yn cael eu hychwanegu at y drafft a rennir i gydweithwyr eu hadolygu. Bydd y wefan gyhoeddus yn parhau i ddangos y fersiwn a gyhoeddwyd ar {{date}}.",
+      descriptionPublished_one:
+        "Bydd eich {{count, number}} golygiad preifat yn cael ei ychwanegu at y drafft a rennir i gydweithwyr ei adolygu. Bydd y wefan gyhoeddus yn parhau i ddangos y fersiwn a gyhoeddwyd ar {{date}}.",
+      descriptionPublished_two:
+        "Bydd eich {{count, number}} olygiad preifat yn cael eu hychwanegu at y drafft a rennir i gydweithwyr eu hadolygu. Bydd y wefan gyhoeddus yn parhau i ddangos y fersiwn a gyhoeddwyd ar {{date}}.",
+      descriptionPublished_few:
+        "Bydd eich {{count, number}} golygiad preifat yn cael eu hychwanegu at y drafft a rennir i gydweithwyr eu hadolygu. Bydd y wefan gyhoeddus yn parhau i ddangos y fersiwn a gyhoeddwyd ar {{date}}.",
+      descriptionPublished_many:
+        "Bydd eich {{count, number}} golygiad preifat yn cael eu hychwanegu at y drafft a rennir i gydweithwyr eu hadolygu. Bydd y wefan gyhoeddus yn parhau i ddangos y fersiwn a gyhoeddwyd ar {{date}}.",
+      descriptionPublished_other:
+        "Bydd eich {{count, number}} o olygiadau preifat yn cael eu hychwanegu at y drafft a rennir i gydweithwyr eu hadolygu. Bydd y wefan gyhoeddus yn parhau i ddangos y fersiwn a gyhoeddwyd ar {{date}}.",
+      descriptionPublishedFallback_zero:
+        "Bydd eich {{count, number}} golygiad preifat yn cael eu hychwanegu at y drafft a rennir i gydweithwyr eu hadolygu. Bydd y wefan gyhoeddus yn parhau i ddangos y fersiwn sydd wedi'i chyhoeddi ar hyn o bryd.",
+      descriptionPublishedFallback_one:
+        "Bydd eich {{count, number}} golygiad preifat yn cael ei ychwanegu at y drafft a rennir i gydweithwyr ei adolygu. Bydd y wefan gyhoeddus yn parhau i ddangos y fersiwn sydd wedi'i chyhoeddi ar hyn o bryd.",
+      descriptionPublishedFallback_two:
+        "Bydd eich {{count, number}} olygiad preifat yn cael eu hychwanegu at y drafft a rennir i gydweithwyr eu hadolygu. Bydd y wefan gyhoeddus yn parhau i ddangos y fersiwn sydd wedi'i chyhoeddi ar hyn o bryd.",
+      descriptionPublishedFallback_few:
+        "Bydd eich {{count, number}} golygiad preifat yn cael eu hychwanegu at y drafft a rennir i gydweithwyr eu hadolygu. Bydd y wefan gyhoeddus yn parhau i ddangos y fersiwn sydd wedi'i chyhoeddi ar hyn o bryd.",
+      descriptionPublishedFallback_many:
+        "Bydd eich {{count, number}} golygiad preifat yn cael eu hychwanegu at y drafft a rennir i gydweithwyr eu hadolygu. Bydd y wefan gyhoeddus yn parhau i ddangos y fersiwn sydd wedi'i chyhoeddi ar hyn o bryd.",
+      descriptionPublishedFallback_other:
+        "Bydd eich {{count, number}} o olygiadau preifat yn cael eu hychwanegu at y drafft a rennir i gydweithwyr eu hadolygu. Bydd y wefan gyhoeddus yn parhau i ddangos y fersiwn sydd wedi'i chyhoeddi ar hyn o bryd.",
+      descriptionUnpublished_zero:
+        "Bydd eich {{count, number}} golygiad preifat yn cael eu hychwanegu at y drafft a rennir i gydweithwyr eu hadolygu. Dydy'r map trywydd hwn ddim wedi'i gyhoeddi, felly fydd dim byd yn gyhoeddus.",
+      descriptionUnpublished_one:
+        "Bydd eich {{count, number}} golygiad preifat yn cael ei ychwanegu at y drafft a rennir i gydweithwyr ei adolygu. Dydy'r map trywydd hwn ddim wedi'i gyhoeddi, felly fydd dim byd yn gyhoeddus.",
+      descriptionUnpublished_two:
+        "Bydd eich {{count, number}} olygiad preifat yn cael eu hychwanegu at y drafft a rennir i gydweithwyr eu hadolygu. Dydy'r map trywydd hwn ddim wedi'i gyhoeddi, felly fydd dim byd yn gyhoeddus.",
+      descriptionUnpublished_few:
+        "Bydd eich {{count, number}} golygiad preifat yn cael eu hychwanegu at y drafft a rennir i gydweithwyr eu hadolygu. Dydy'r map trywydd hwn ddim wedi'i gyhoeddi, felly fydd dim byd yn gyhoeddus.",
+      descriptionUnpublished_many:
+        "Bydd eich {{count, number}} golygiad preifat yn cael eu hychwanegu at y drafft a rennir i gydweithwyr eu hadolygu. Dydy'r map trywydd hwn ddim wedi'i gyhoeddi, felly fydd dim byd yn gyhoeddus.",
+      descriptionUnpublished_other:
+        "Bydd eich {{count, number}} o olygiadau preifat yn cael eu hychwanegu at y drafft a rennir i gydweithwyr eu hadolygu. Dydy'r map trywydd hwn ddim wedi'i gyhoeddi, felly fydd dim byd yn gyhoeddus.",
+      note: {
+        label: "Nodyn ar gyfer hanes fersiynau (dewisol)",
+        counter: "{{count, number}} / {{max, number}} o nodau",
+        hint: "Gall pawb yn <organisation />, gan gynnwys Gwylwyr, ddarllen y nodyn hwn.",
+        hintGeneric:
+          "Gall pawb yn eich sefydliad, gan gynnwys Gwylwyr, ddarllen y nodyn hwn.",
+        overLimitAnnouncement:
+          "Mae'r nodyn yn rhy hir: {{count, number}} o {{max, number}} o nodau.",
+      },
+      postSave: {
+        title: "Wedi'i gadw i'r drafft a rennir",
+        published:
+          "Gall cydweithwyr adolygu'r newidiadau hyn. Mae'r wefan gyhoeddus yn dal i ddangos y fersiwn a gyhoeddwyd ar {{date}}.",
+        publishedFallback:
+          "Gall cydweithwyr adolygu'r newidiadau hyn. Mae'r wefan gyhoeddus yn dal i ddangos y fersiwn sydd wedi'i chyhoeddi ar hyn o bryd.",
+        unpublished:
+          "Gall cydweithwyr adolygu'r newidiadau hyn. Dydy'r map trywydd hwn ddim wedi'i gyhoeddi eto.",
+        alreadyPublished:
+          "Mae'r drafft a rennir yn cyfateb i'r fersiwn ar y wefan gyhoeddus.",
+        publishNow: "Cyhoeddi nawr…",
+      },
+    },
+    publishSnapshot: {
+      coLeadDisclosure:
+        "Mae hyn yn cyhoeddi'r drafft a rennir ar y fersiwn hwn a gadwyd, gan gynnwys unrhyw newidiadau y mae cyd-arweinwyr wedi'u huno neu eu cadw iddo.",
+      draftMovedAhead:
+        "Cafodd fersiwn mwy diweddar o'r drafft a rennir ei chadw ers hynny. Mae cadarnhau yn cyhoeddi'r fersiwn honno a gadwyd, nid y drafft a rennir mwy diweddar.",
+      privateEditsWarning_zero:
+        "Bydd eich {{count, number}} golygiad preifat yn aros yn breifat ac ni fyddan nhw'n cael eu cynnwys yn y cyhoeddiad hwn.",
+      privateEditsWarning_one:
+        "Bydd eich {{count, number}} golygiad preifat yn aros yn breifat ac ni fydd yn cael ei gynnwys yn y cyhoeddiad hwn.",
+      privateEditsWarning_two:
+        "Bydd eich {{count, number}} olygiad preifat yn aros yn breifat ac ni fyddan nhw'n cael eu cynnwys yn y cyhoeddiad hwn.",
+      privateEditsWarning_few:
+        "Bydd eich {{count, number}} golygiad preifat yn aros yn breifat ac ni fyddan nhw'n cael eu cynnwys yn y cyhoeddiad hwn.",
+      privateEditsWarning_many:
+        "Bydd eich {{count, number}} golygiad preifat yn aros yn breifat ac ni fyddan nhw'n cael eu cynnwys yn y cyhoeddiad hwn.",
+      privateEditsWarning_other:
+        "Bydd eich {{count, number}} o olygiadau preifat yn aros yn breifat ac ni fyddan nhw'n cael eu cynnwys yn y cyhoeddiad hwn.",
+      saveDraftFirst: "Cadw i'r drafft a rennir yn gyntaf…",
+      notice: {
+        changed:
+          "Mae rhywun arall wedi newid yr hyn sydd wedi'i gyhoeddi ar gyfer <title />. Chafodd dim byd ei gyhoeddi. Mae'r dudalen wedi'i hadnewyddu.",
+        snapshotUnreadable:
+          "Doedd dim modd darllen y fersiwn hon o <title /> a gadwyd i'w chyhoeddi. Adnewyddwch y dudalen a rhowch gynnig arall arni.",
+        forbidden:
+          "Allwch chi ddim cyhoeddi'r map trywydd hwn. Gofynnwch i weinyddwr os oes angen caniatâd i gyhoeddi arnoch.",
       },
     },
     privateEdits: {

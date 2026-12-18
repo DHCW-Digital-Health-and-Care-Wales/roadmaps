@@ -190,7 +190,11 @@ describe("useControllerSave — saveDraft, replay provenance and post-Refresh le
       )
       await Promise.resolve()
     })
-    expect(onDeferredSettled).toHaveBeenCalledWith(true)
+    expect(onDeferredSettled).toHaveBeenCalledWith({
+      public: true,
+      roadmap: savedRoadmap,
+      replayed: true,
+    })
     expect(result.current.store.getSnapshot().changes.has(roadmap.id)).toBe(
       false,
     )

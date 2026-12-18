@@ -9,7 +9,12 @@ import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 
 import { editItem, editRoadmap } from "./pending-changes"
-import { createPendingChangesStore, discardable } from "./pending-changes-store"
+import {
+  createPendingChangesStore,
+  discardable,
+  editAction,
+  publishAction,
+} from "./pending-changes-store"
 import { reorderItem } from "./pending-orders"
 
 const roadmap = createTestRoadmap("producta", "Product A")
@@ -305,5 +310,57 @@ describe("createPendingChangesStore", () => {
     store.discard("producta")
     expect(updates).toHaveLength(5)
     expect(discards).toBe(4)
+  })
+
+  it("keeps publishAction for cards while editAction returns draft in API mode (STY-187 D7)", () => {
+    const published = createTestRoadmap("producta", "Product A", {
+      published: true,
+    })
+    const unpublished = createTestRoadmap("productb", "Product B", {
+      published: false,
+    })
+
+    expect(publishAction(published)).toBe("publish")
+    expect(publishAction(unpublished)).toBe("save")
+    expect(editAction(published, false)).toBe("publish")
+    expect(editAction(unpublished, false)).toBe("save")
+    expect(editAction(published, true)).toBe("draft")
+    expect(editAction(unpublished, true)).toBe("draft")
+  })
+
+  it("clears a post-save draft notice when a new user edit starts, leaving Sheets notices alone (STY-187 D9)", () => {
+    const store = createPendingChangesStore()
+    store.showNotice("producta", {
+      kind: "published",
+      action: "draft",
+      pinnedPublish: {
+        snapshotId: "snap-1",
+        expectedPublishedSnapshotId: null,
+      },
+    })
+    store.showNotice("productb", {
+      kind: "published",
+      action: "publish",
+    })
+
+    // Non-user reconciliation keeps the post-save draft notice.
+    store.update("producta", () => retitled, { source: "reconcile" })
+    expect(store.getSnapshot().notices.get("producta")).toMatchObject({
+      kind: "published",
+      action: "draft",
+    })
+
+    // Starting a user edit clears the post-save draft notice immediately.
+    store.update("producta", (changes) =>
+      editRoadmap(changes, roadmap, { title: "Product A3" }),
+    )
+    expect(store.getSnapshot().notices.has("producta")).toBe(false)
+
+    // Sheets mode keeps its notice on a new user edit.
+    store.update("productb", () => retitled)
+    expect(store.getSnapshot().notices.get("productb")).toEqual({
+      kind: "published",
+      action: "publish",
+    })
   })
 })

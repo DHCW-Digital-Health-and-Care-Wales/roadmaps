@@ -38,13 +38,24 @@ export const ITEM_MAX_LENGTH: Readonly<
 /** The most code points one tag's name may hold. */
 export const TAG_MAX_LENGTH = 100
 
+/** The most code points an API save note may hold (STY-187 D10). */
+export const NOTE_MAX_LENGTH = 1000
+
+/**
+ * Code-point count of `text` trimmed as stored (an emoji is one; a combining accent is
+ * one of its own), matching PostgreSQL's `char_length`.
+ */
+export function trimmedLength(text: string): number {
+  return Array.from(text.trim()).length
+}
+
 /**
  * Whether `text`, trimmed, holds more than `max` code points: an emoji is one, however
  * many UTF-16 code units it takes, and a combining accent is one of its own. Code
  * points, not graphemes, as PostgreSQL's `char_length` counts what the API stores.
  */
 export function tooLong(text: string, max: number): boolean {
-  return Array.from(text.trim()).length > max
+  return trimmedLength(text) > max
 }
 
 /** Whether any tag of `value`, a `tagsValue`, holds more than `TAG_MAX_LENGTH` code points. */

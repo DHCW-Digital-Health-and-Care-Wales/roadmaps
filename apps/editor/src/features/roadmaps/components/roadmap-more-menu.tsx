@@ -25,9 +25,11 @@ import { useMenuChoice } from "@/lib/use-menu-choice"
 import { cn } from "@/lib/utils"
 
 import { useEditingHold } from "../editing/editing-hold-context"
-import { publishedStateAction } from "../editing/published-state-action"
+import {
+  publishedStateAction,
+  type PublishedStateTrigger,
+} from "../editing/published-state-action"
 import { PublishedStateIcon } from "../editing/published-state-icon"
-import type { PublishedState } from "../editing/use-published-state"
 import { ITEMS_VIEWS, type ItemsView } from "../hooks/use-items-view"
 import { ViewIcon } from "./items-view-switch"
 
@@ -50,7 +52,7 @@ export interface RoadmapMoreMenuProps {
    */
   onEdit?: ((from: HTMLElement | null) => void) | undefined
   /** Publishing or unpublishing the roadmap, when More offers it. */
-  publishedState: PublishedState | null
+  publishedState: PublishedStateTrigger | null
   /**
    * The view the items show in and the choice of the other, when More offers it: from a
    * tablet's width once the header has stuck, where the switch beside the first
@@ -95,7 +97,7 @@ export function RoadmapMoreMenu({
   const triggerRef = useRef<HTMLButtonElement>(null)
   const refresh = useSessionAction(onRefresh)
   const askPublishedState = useSessionAction(() => {
-    publishedState?.ask()
+    publishedState?.ask(triggerRef.current)
   })
   const actions = {
     // It writes nothing, so it never asks to reconnect.
@@ -227,7 +229,7 @@ function PublishedStateItem({
   state,
   onChoose,
 }: {
-  state: PublishedState
+  state: PublishedStateTrigger
   onChoose: () => void
 }) {
   const { t } = useTranslation()

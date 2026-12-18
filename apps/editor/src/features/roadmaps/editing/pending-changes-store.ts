@@ -21,22 +21,47 @@ import { countChanges } from "./pending-changes"
 import { settleOrders } from "./pending-orders"
 import type { UnlistedNames } from "./unlisted-names"
 
-/** "save" for a roadmap that is not published, whose changes go nowhere public. */
-export type PublishAction = "publish" | "save"
+/**
+ * What saving pending edits is called: `"publish"` or `"save"` in Google Sheets mode
+ * (STY-025 S11), or `"draft"` in API mode where Save writes only to the shared draft
+ * without publishing (STY-187 D7).
+ */
+export type PublishAction = "publish" | "save" | "draft"
 
-/** What publishing changes is called while the roadmap is `published`, or not (S11). */
-export function actionWhile(published: boolean): PublishAction {
+/** What publishing changes is called in Google Sheets mode (S11). */
+export function actionWhile(published: boolean): "publish" | "save" {
   return published ? "publish" : "save"
 }
 
-/** What publishing `roadmap` is called (S11). */
-export function publishAction(roadmap: Roadmap): PublishAction {
+/** What publishing `roadmap` is called on cards and in Google Sheets mode (S11, STY-187 D7). */
+export function publishAction(roadmap: Roadmap): "publish" | "save" {
   return actionWhile(roadmap.published)
 }
 
-/** What the last publish of a roadmap came to, as its page says it. */
+/** What editing and saving `roadmap`'s pending changes is called in this mode (STY-187 D7). */
+export function editAction(
+  roadmap: Roadmap,
+  draftMode: boolean,
+): PublishAction {
+  return draftMode ? "draft" : publishAction(roadmap)
+}
+
+/**
+ * Confirmed saved snapshot pinned by `POST …/save` for post-save `Publish now…` (`2C2`,
+ * STY-187 D8, D9): `expectedPublishedSnapshotId` stays frozen from the save response so
+ * a co-lead publish in the meantime still trips `409 roadmap.publication_conflict`.
+ */
+export interface PinnedDraftPublish {
+  readonly snapshotId: string
+  readonly expectedPublishedSnapshotId: string | null
+}
+
+/** What the last publish or draft save of a roadmap came to, as its page says it. */
 export type PublishNotice = { action: PublishAction } & (
-  | { kind: "published" }
+  | {
+      kind: "published"
+      readonly pinnedPublish?: PinnedDraftPublish | undefined
+    }
   /**
    * Nothing was written: a co-lead changed what was edited or reordered (`conflicts`,
    * those still to decide in the review), or edited items are gone (`removed`, as
@@ -207,23 +232,30 @@ export function createPendingChangesStore(
       }
     },
     update(roadmapId, edit, options) {
-      const { changes } = store.getSnapshot()
+      const { changes, notices } = store.getSnapshot()
       const current = changes.get(roadmapId)
       const edited = edit(current ?? NO_CHANGES)
       const items = itemsOf(roadmapId)
       const next = items ? settleOrders(edited, items) : edited
       const emptied = countChanges(next) === 0
       if (next === current || (emptied && current === undefined)) return
+      const source = options?.source ?? "user"
       const updated = new Map(changes)
       if (emptied) updated.delete(roadmapId)
       else updated.set(roadmapId, next)
-      patch({ changes: updated })
-      notifyUpdate(
-        roadmapId,
-        emptied ? undefined : next,
-        current,
-        options?.source ?? "user",
-      )
+      const notice = notices.get(roadmapId)
+      const clearDraftNotice =
+        source === "user" &&
+        notice?.kind === "published" &&
+        notice.action === "draft"
+      if (clearDraftNotice) {
+        const remainingNotices = new Map(notices)
+        remainingNotices.delete(roadmapId)
+        patch({ changes: updated, notices: remainingNotices })
+      } else {
+        patch({ changes: updated })
+      }
+      notifyUpdate(roadmapId, emptied ? undefined : next, current, source)
     },
     discard(roadmapId) {
       const { changes } = store.getSnapshot()

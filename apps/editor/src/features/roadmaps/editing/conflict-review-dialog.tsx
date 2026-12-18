@@ -116,6 +116,7 @@ export function ConflictReviewDialog({
       onUseTheirs(each.conflict)
     },
   })
+  const draftMode = action === "draft"
   const description: string[] = [
     t(`roadmaps.publish.notice.refused.nothing.${action}`),
   ]
@@ -142,7 +143,9 @@ export function ConflictReviewDialog({
           <DialogTitle>
             {t(
               deciding || removed.length === 0
-                ? "roadmaps.publish.notice.refused.title"
+                ? draftMode
+                  ? "roadmaps.publish.notice.refused.titleDraft"
+                  : "roadmaps.publish.notice.refused.title"
                 : "roadmaps.publish.notice.refused.partialTitle",
             )}
           </DialogTitle>
@@ -159,6 +162,7 @@ export function ConflictReviewDialog({
                         key={each.key}
                         open={each}
                         pageItems={pageItems}
+                        draftMode={draftMode}
                         {...decision(each)}
                       />
                     )
@@ -167,6 +171,7 @@ export function ConflictReviewDialog({
                       <RemovalConflictItem
                         key={each.key}
                         open={each}
+                        draftMode={draftMode}
                         {...decision(each)}
                       />
                     )
@@ -175,6 +180,7 @@ export function ConflictReviewDialog({
                       <FieldConflictItem
                         key={each.key}
                         open={each}
+                        draftMode={draftMode}
                         {...decision(each)}
                       />
                     )
@@ -185,6 +191,7 @@ export function ConflictReviewDialog({
           {!deciding && (
             <>
               <RemovedItems
+                action={action}
                 removed={removed}
                 hasPendingChanges={hasPendingChanges}
               />
@@ -340,10 +347,11 @@ function ConflictItem({
  */
 function FieldConflictItem({
   open: { conflict, yours, item },
+  draftMode,
   firstButton,
   onKeepMine,
   onUseTheirs,
-}: DecisionProps & { open: OpenFieldConflict }) {
+}: DecisionProps & { open: OpenFieldConflict; draftMode: boolean }) {
   const { t } = useTranslation()
   const targetLead = useTargetLead()
   const { describe } = useRoadmapChoices(
@@ -373,11 +381,19 @@ function FieldConflictItem({
     <ConflictItem
       target={target.shown}
       yours={{
-        label: t("roadmaps.publish.notice.refused.yours"),
+        label: t(
+          draftMode
+            ? "roadmaps.publish.notice.refused.yoursDraft"
+            : "roadmaps.publish.notice.refused.yours",
+        ),
         value: shown(yours),
       }}
       theirs={{
-        label: t("roadmaps.publish.notice.refused.theirs"),
+        label: t(
+          draftMode
+            ? "roadmaps.publish.notice.refused.theirsDraft"
+            : "roadmaps.publish.notice.refused.theirs",
+        ),
         value: shown(conflict.current),
       }}
     >
@@ -473,10 +489,11 @@ function useShownItemValue(): (
  */
 function RemovalConflictItem({
   open: { conflict },
+  draftMode,
   firstButton,
   onKeepMine,
   onUseTheirs,
-}: DecisionProps & { open: OpenRemovalConflict }) {
+}: DecisionProps & { open: OpenRemovalConflict; draftMode: boolean }) {
   const { t } = useTranslation()
   const language = useLanguage()
   const itemValue = useShownItemValue()
@@ -485,11 +502,19 @@ function RemovalConflictItem({
     <ConflictItem
       target={<ContentText value={conflict.removal.item.title} />}
       yours={{
-        label: t("roadmaps.publish.notice.refused.yours"),
+        label: t(
+          draftMode
+            ? "roadmaps.publish.notice.refused.yoursDraft"
+            : "roadmaps.publish.notice.refused.yours",
+        ),
         value: t("roadmaps.publish.notice.refused.removal.yours"),
       }}
       theirs={{
-        label: t("roadmaps.publish.notice.refused.theirs"),
+        label: t(
+          draftMode
+            ? "roadmaps.publish.notice.refused.theirsDraft"
+            : "roadmaps.publish.notice.refused.theirs",
+        ),
         value: (
           <dl className="flex flex-col gap-2">
             {conflict.fields.map(({ field, current }) => {
@@ -562,12 +587,14 @@ function RemovalConflictItem({
 function OrderConflictItem({
   open: { conflict },
   pageItems,
+  draftMode,
   firstButton,
   onKeepMine,
   onUseTheirs,
 }: DecisionProps & {
   open: OpenOrderConflict
   pageItems: readonly PageItem[]
+  draftMode: boolean
 }) {
   const { t } = useTranslation()
   const targetLead = useTargetLead()
@@ -580,11 +607,19 @@ function OrderConflictItem({
     <ConflictItem
       target={target.shown}
       yours={{
-        label: t("roadmaps.publish.notice.refused.yourOrder"),
+        label: t(
+          draftMode
+            ? "roadmaps.publish.notice.refused.yourOrderDraft"
+            : "roadmaps.publish.notice.refused.yourOrder",
+        ),
         value: <OrderList lines={orders.yours} />,
       }}
       theirs={{
-        label: t("roadmaps.publish.notice.refused.currentOrder"),
+        label: t(
+          draftMode
+            ? "roadmaps.publish.notice.refused.currentOrderDraft"
+            : "roadmaps.publish.notice.refused.currentOrder",
+        ),
         value: <OrderList lines={orders.theirs} />,
       }}
     >

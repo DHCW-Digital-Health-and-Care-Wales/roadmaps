@@ -108,6 +108,20 @@ export interface ScratchSyncSnapshot {
   readonly pendingTags: readonly ScratchTag[]
   /** Resolved tenant tags preserved across private scratch writes (STY-225 S1). */
   readonly resolvedTags: readonly ScratchTag[]
+  /**
+   * Monotonic counter incremented on every controller reset, detach or access-loss halt
+   * (`STY-186` D15) so page-local save note, `2C2` `Publish now…` and publish notices
+   * clear immediately across `person-mismatch`, `tenant-removed`, sign-out or `403`
+   * (STY-187 D9, D10).
+   */
+  readonly generation: number
+  /**
+   * Monotonic counter incremented when a post-Refresh or pre-write `GET …/scratch`
+   * confirms an earlier unconfirmed Save landed on the server (`absent`), so the
+   * earlier save's in-memory note and date tick clear even if new edits followed
+   * (STY-187 D10).
+   */
+  readonly consumedUncertainSaves: number
 }
 
 export interface ScratchSyncController {
@@ -233,6 +247,8 @@ const INITIAL_SNAPSHOT: ScratchSyncSnapshot = {
   staleCacheAfterUnconfirmedSave: false,
   pendingTags: [],
   resolvedTags: [],
+  generation: 0,
+  consumedUncertainSaves: 0,
 }
 
 export function createScratchSyncController({
@@ -248,6 +264,7 @@ export function createScratchSyncController({
   const external = createExternalStore(INITIAL_SNAPSHOT)
 
   let generation = 0
+  let consumedUncertainSaves = 0
   let attached = false
   let hydrated = false
   let busy = false
@@ -316,7 +333,13 @@ export function createScratchSyncController({
   }
 
   const computeSnapshot = (): ScratchSyncSnapshot => {
-    if (!attached) return INITIAL_SNAPSHOT
+    if (!attached) {
+      return {
+        ...INITIAL_SNAPSHOT,
+        generation,
+        consumedUncertainSaves,
+      }
+    }
     const current = storeChanges()
     const delta = unsyncedChanges(current, lastSyncedChanges)
     const unsyncedCount =
@@ -344,6 +367,8 @@ export function createScratchSyncController({
       staleCacheAfterUnconfirmedSave,
       pendingTags: [...pendingTagsByKey.values()],
       resolvedTags: [...resolvedTagsByKey.values()],
+      generation,
+      consumedUncertainSaves,
     }
   }
 
@@ -784,6 +809,7 @@ export function createScratchSyncController({
       readonly items?: readonly RoadmapItem[] | undefined
     },
   ): void => {
+    consumedUncertainSaves += 1
     clearTrackedServerState()
     droppedOrphanCount = 0
     staleCacheAfterUnconfirmedSave = markCacheStale

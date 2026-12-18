@@ -40,6 +40,12 @@ export const CURRENT_TEXT: CurrentText = {
   items: withCurrentItemText,
 }
 
+interface DeferredSaveSettlement {
+  readonly public: boolean
+  readonly roadmap?: Roadmap | undefined
+  readonly replayed?: boolean | undefined
+}
+
 export interface ControllerSaveRequest {
   readonly controller: ScratchSyncController
   readonly mode: SaveScratchMode
@@ -58,7 +64,7 @@ export interface ControllerSaveRequest {
     answeredPublic: boolean,
   ) => ScopeWriteHoldRequest["write"]
   /** Invoked once a deferred `WriteHold` finishes so the caller can show its notice. */
-  readonly onDeferredSettled: (answeredPublic: boolean) => void
+  readonly onDeferredSettled: (settled: DeferredSaveSettlement) => void
 }
 
 export type ControllerSaveResult =
@@ -90,8 +96,8 @@ export type ControllerSaveResult =
   | { readonly kind: "let-go" }
 
 /**
- * Shared API-mode save runner for `usePublish` (`mode: "save"`), `usePublishedState`
- * (`mode: "save-and-publish"`), and shared-draft saves (`mode: "save-draft"`, STY-227):
+ * Shared API-mode save runner for `usePublish` (`mode: "save-draft"`), `usePublishedState`
+ * (`mode: "save-and-publish"`), and legacy parity saves (`mode: "save"`, STY-227):
  * binds write scope at start, coordinates `afterSaved` read-back and `WriteHold`
  * deferred settlement (calling `controller.settleDeferredSave` so edits made during Save
  * resume syncing), re-checks unconfirmed saves after Refresh only while `!scope.letGo()`,
@@ -200,12 +206,18 @@ export function useControllerSave(
           }
         }
         const didPublic = saved.isPublic
+        const savedRoadmap = outcome.roadmap
+        const wasReplayed = outcome.replayed
         void saved.held.then(() => {
           if (scope.letGo()) return
           controller.settleDeferredSave(
             cachedRoadmapItems(queryClient, scope.tenantSlug, roadmap.id),
           )
-          onDeferredSettled(didPublic)
+          onDeferredSettled({
+            public: didPublic,
+            roadmap: savedRoadmap,
+            replayed: wasReplayed,
+          })
         })
         return {
           kind: "saved",
@@ -255,7 +267,7 @@ export function useControllerSave(
         if (holding) {
           void holding.then(() => {
             if (scope.letGo()) return
-            onDeferredSettled(didPublic)
+            onDeferredSettled({ public: didPublic })
           })
         }
         return {

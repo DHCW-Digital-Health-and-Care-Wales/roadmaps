@@ -160,18 +160,22 @@ person's private **scratch** and is shown as **your private edits**.
 _Avoid_: Unsaved change, draft (an API-mode term)
 
 **Publish**:
-In the current editor, to write a published roadmap's pending edits to the shared
-data source in one step, all or none ("Publish changes"), or to make a roadmap
-public ("Publish roadmap", or "Save and publish" with pending edits) for the public
-site's next update, nightly in Sheets mode (ADR-012, STY-035).
-_(planned)_ In API mode, to choose a snapshot for the public site.
-_Avoid_: Save (for a published roadmap), sync, push, go live, enable
+In Sheets mode, to write a published roadmap's pending edits to the shared data source in
+one step, all or none ("Publish changes"), or to make a roadmap public ("Publish
+roadmap", or "Save and publish" with pending edits) for the public site's next nightly
+update (ADR-012, STY-035). In API mode, to make a saved **snapshot** of the shared
+**draft** the active **publication** shown on the public site after its next update
+("Publish now…" after saving, or "Publish roadmap" on an unpublished roadmap), without
+including unshared private edits (ADR-015, STY-187); _(planned)_ choosing any historical
+snapshot from version history or saving and publishing in one step.
+_Avoid_: Save (for a published roadmap in Sheets mode, or for making a draft public), sync, push, go live, enable
 
 **Save**:
 In Sheets mode, to write the pending edits of a roadmap that is not published: the same
 step as publishing, and nothing becomes public until it is published (ADR-012, STY-035).
-_(planned)_ In API mode, to promote a person's private edits into the shared draft
-without changing the public site.
+In API mode, to promote a person's private edits into the shared **draft** ("Save to
+shared draft") as a new **snapshot**, with an optional **save note**, without changing
+the public site (ADR-015, STY-187).
 _Avoid_: Publish (for an unpublished roadmap or an API-mode draft save), store
 
 **Conflict**:
@@ -181,8 +185,9 @@ to a placement's items is one to its order: a reorder, or an item added, moved i
 moved out or removed (STY-050). Any change a co-lead makes to a field of an item the
 Product Lead has removed is one to the removal; a reorder alone is not (STY-070).
 Publishing stops until, for each conflict, the Product Lead keeps their change or uses
-the co-lead's (ADR-012). _(Planned)_ In API mode a save is to merge a scratch with the
-draft the same way, on the server (ADR-015).
+the co-lead's (ADR-012). In API mode, saving merges the person's private **scratch** with
+the shared **draft** the same way on the server, stopping only on overlapping edits until
+each is decided (ADR-015, STY-187).
 _Avoid_: Clash, merge conflict
 
 **Last updated**:
@@ -387,10 +392,11 @@ One saved step by one person: a save, a publish, a restore, a list or access cha
 History is the list of a roadmap's change sets, each saying who, when and what changed.
 _Avoid_: Commit, revision (its number), audit entry
 
-**Save note** _(API only)_:
-An optional explanation a Product Lead or Admin attaches when saving, publishing or
-unpublishing a roadmap, shown in version history to every member of the tenant and never
-on the public site.
+**Save note**:
+An optional explanation a Product Lead or Admin attaches when saving to the shared draft
+in API mode, visible to every member of the tenant (including Viewers) and never on the
+public site; _(planned)_ browsing notes in version history and attaching notes when
+publishing or unpublishing.
 _Avoid_: Commit message, comment, summary
 
 **Snapshot**:

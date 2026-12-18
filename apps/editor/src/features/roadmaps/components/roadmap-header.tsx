@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils"
 
 import { ChangedTag } from "../editing/edit-controls"
 import { PublishRoadmapButton } from "../editing/published-state-dialog"
-import type { PublishedState } from "../editing/use-published-state"
+import type { PublishedStateTrigger } from "../editing/published-state-action"
 import { JumpToMenu } from "../placement-navigation/jump-to-menu"
 import { PlacementLinks } from "../placement-navigation/placement-links"
 import type { PlacementNavigation } from "../placement-navigation/use-placement-navigation"
@@ -36,7 +36,7 @@ export interface RoadmapHeaderProps {
   titleChanged: boolean
   /** The heading, where focus can be sent. */
   heading: RefObject<HTMLHeadingElement | null>
-  publishedState: PublishedState
+  publishedState: PublishedStateTrigger
   /** The line under the title: the roadmap's facts and its product details. */
   details: ReactNode
   /** Under the facts, who may edit the roadmap, or why the member may not (STY-180). */

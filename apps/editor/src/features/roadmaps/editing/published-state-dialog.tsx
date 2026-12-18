@@ -1,3 +1,4 @@
+import { useRef } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
 import {
@@ -17,14 +18,17 @@ import { ContentText } from "../components/content-text"
 import { usePublishTimingKey } from "../publish-timing-key"
 import { MarkUpdatedCheckbox } from "./mark-updated-checkbox"
 import { countChanges } from "./pending-changes"
-import { publishedStateAction } from "./published-state-action"
+import {
+  publishedStateAction,
+  type PublishedStateTrigger,
+} from "./published-state-action"
 import { PublishedStateIcon } from "./published-state-icon"
 import { useFocusNoticeOnClose } from "./use-focus-notice-on-close"
 import type { PublishedState } from "./use-published-state"
 import { WhatChanges } from "./what-changes"
 
 export interface PublishRoadmapButtonProps {
-  state: PublishedState
+  state: PublishedStateTrigger
 }
 
 /**
@@ -34,10 +38,14 @@ export interface PublishRoadmapButtonProps {
  */
 export function PublishRoadmapButton({ state }: PublishRoadmapButtonProps) {
   const { t } = useTranslation()
-  const ask = useSessionAction(state.ask)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const ask = useSessionAction(() => {
+    state.ask(buttonRef.current)
+  })
   const verb = publishedStateAction(state)
   return (
     <Button
+      ref={buttonRef}
       variant="secondary"
       disabled={!state.available}
       focusableWhenDisabled

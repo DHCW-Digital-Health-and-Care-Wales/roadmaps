@@ -3338,4 +3338,39 @@ describe("ScratchSyncController — recheckUnconfirmedSave and let-go isolation 
       ctx.store.getSnapshot().changes.get(roadmap.id)?.roadmap.title?.value,
     ).not.toBe("Person B private scratch")
   })
+
+  it("increments snapshot.generation on detach and access loss, and consumedUncertainSaves when an unconfirmed save lands (STY-187 D9, D10)", async () => {
+    const ctx = setup()
+    expect(ctx.controller.getSnapshot().generation).toBe(0)
+    expect(ctx.controller.getSnapshot().consumedUncertainSaves).toBe(0)
+
+    await hydrateAbsent(ctx)
+    await syncTitle(ctx, "Draft edit", VERSION_1, T1)
+
+    // Unconfirmed save followed by a post-Refresh GET .../scratch returning absent.
+    const saving = ctx.controller.saveDraft()
+    await flushMicrotasks()
+    // Even if a later edit was made while Save was in flight, consumedUncertainSaves advances.
+    ctx.store.update(roadmap.id, (c) =>
+      editRoadmap(c, roadmap, { vision: "Later edit" }),
+    )
+    ctx.double.draftSaves[0]?.control.resolve({ status: "unconfirmed" })
+    await expect(saving).resolves.toEqual({ status: "unconfirmed" })
+
+    const recheck = ctx.controller.recheckUnconfirmedSave(roadmap, items)
+    await flushMicrotasks()
+    ctx.double.reads.at(-1)?.control.resolve({ status: "absent" })
+    await recheck
+    await flushMicrotasks()
+
+    expect(ctx.controller.getSnapshot().consumedUncertainSaves).toBe(1)
+
+    const beforeDetach = ctx.controller.getSnapshot().generation
+    ctx.controller.detach()
+    expect(ctx.controller.getSnapshot().generation).toBe(beforeDetach + 1)
+
+    // Detaching again while unattached still advances generation cleanly.
+    ctx.controller.detach()
+    expect(ctx.controller.getSnapshot().generation).toBe(beforeDetach + 2)
+  })
 })

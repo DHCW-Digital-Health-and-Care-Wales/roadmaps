@@ -5,7 +5,7 @@ import { addItem } from "../fixtures/form-dialogs"
 import { scrollsSideways } from "../fixtures/layout"
 import { useTheme } from "../fixtures/look"
 import { openAssignedLeads, unassignLead } from "./fixtures/assigned-leads"
-import { main, saveAndPublish } from "./fixtures/roadmap-journey"
+import { main } from "./fixtures/roadmap-journey"
 import { addRoadmapAs, openRoadmapAs } from "./fixtures/roadmaps"
 import { CARYS, IWAN, expect, test } from "./fixtures/test"
 
@@ -14,11 +14,7 @@ async function unassign(admin: Page) {
   await unassignLead(admin, await openAssignedLeads(admin), "Carys Lewis")
 }
 
-async function loseAccess(
-  page: Page,
-  admin: Page,
-  saveRoute: "save" | "save-and-publish",
-) {
+async function loseAccess(page: Page, admin: Page) {
   const added = await addRoadmapAs(page, CARYS, "Ward Board")
   const item = `Bed alerts ${added.suffix}`
   await addItem(page, item, "Now")
@@ -30,20 +26,20 @@ async function loseAccess(
   await unassign(admin)
   return {
     item,
-    save: page.waitForResponse(`**/roadmaps/*/${saveRoute}`),
+    save: page.waitForResponse("**/roadmaps/*/save"),
   }
 }
 
-test("Save changes after unassignment leaves only Discard, with the Welsh notice in view at 375px (STY-181, STY-186)", async ({
+test("Save to shared draft after unassignment leaves only Discard, with the Welsh notice in view at 375px (STY-181, STY-186, STY-187)", async ({
   page,
   otherPage,
 }) => {
   await useTheme(page, "light")
-  const { item, save } = await loseAccess(page, otherPage, "save")
-  await main(page).getByRole("button", { name: "Save changes" }).click()
+  const { item, save } = await loseAccess(page, otherPage)
+  await main(page).getByRole("button", { name: "Save to shared draft" }).click()
   await page
-    .getByRole("alertdialog")
-    .getByRole("button", { name: "Save changes" })
+    .getByRole("dialog", { name: "Save to shared draft?" })
+    .getByRole("button", { name: "Save to shared draft" })
     .press("Enter")
   expect((await save).status()).toBe(403)
   const notice = main(page).getByRole("alert")
@@ -69,13 +65,17 @@ test("Save changes after unassignment leaves only Discard, with the Welsh notice
   expect(await scrollsSideways(page)).toBe(false)
 })
 
-test("Save and publish after unassignment takes keyboard focus from the notice through Discard to the heading (STY-181, STY-186)", async ({
+test("Save to shared draft after unassignment takes keyboard focus from the notice through Discard to the heading in dark theme (STY-181, STY-186, STY-187)", async ({
   page,
   otherPage,
 }) => {
   await useTheme(page, "dark")
-  const { item, save } = await loseAccess(page, otherPage, "save-and-publish")
-  await saveAndPublish(page)
+  const { item, save } = await loseAccess(page, otherPage)
+  await main(page).getByRole("button", { name: "Save to shared draft" }).click()
+  await page
+    .getByRole("dialog", { name: "Save to shared draft?" })
+    .getByRole("button", { name: "Save to shared draft" })
+    .click()
   expect((await save).status()).toBe(403)
   const notice = main(page).getByRole("alert")
   await expect(notice).toBeFocused()

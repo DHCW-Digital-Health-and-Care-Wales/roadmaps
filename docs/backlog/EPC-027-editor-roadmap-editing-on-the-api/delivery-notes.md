@@ -121,3 +121,14 @@ What agents delivering or reviewing this epic's stories need, beside
   write hold (not `1A3`) with a `!scope.letGo()` post-Refresh check, and send save `note`
   only on `POST …/save` / `…/save-and-publish`. See archived `STY-227` _Contract for
   dependents_.
+- **API-mode shared-draft save and standalone snapshot publishing seams (`STY-187`)**:
+  `editAction(roadmap, draftMode)` (`pending-changes-store.ts`) returns `"draft"` when
+  `scratchSync.controller !== null` while `RoadmapCard` keeps `publishAction(roadmap)`
+  until `STY-189`. `SaveDraftDialog` (`save-draft-dialog.tsx`, `2A1`) uses
+  `NOTE_MAX_LENGTH = 1000` (`field-length.ts`) and holds `note`/`markUpdated` strictly in
+  `RoadmapPublishing` state bound to `ScratchSyncSnapshot.generation` and
+  `consumedUncertainSaves`. Standalone API-mode publication runs through
+  `usePublishSnapshot` + `PublishSnapshotDialog` + `PublishSnapshotNotice` (shared by
+  `2C2` `Publish now…` and `PublishedStateTrigger` in `RoadmapHeader`/`RoadmapMoreMenu`
+  for unpublished `"Publish roadmap"`), never touching `usePublishedState`, scratch or
+  `last_updated`. See archived `STY-187` _Contract for dependents_.

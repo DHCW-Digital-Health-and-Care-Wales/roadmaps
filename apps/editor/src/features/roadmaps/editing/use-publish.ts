@@ -13,12 +13,40 @@ import { countChanges, settleReadBack } from "./pending-changes"
 import { usePendingChangesStore } from "./pending-changes-context"
 import {
   actionWhile,
+  type PinnedDraftPublish,
   publishAction,
   type PublishNotice,
 } from "./pending-changes-store"
 import { cachedChoiceLists, unlistedNames } from "./unlisted-names"
 import { CURRENT_TEXT, useControllerSave } from "./use-controller-save"
 import { useScratchSyncController } from "./use-scratch-sync"
+
+/**
+ * Builds the `2C2` post-save notice for an API-mode Save to shared draft (STY-187 D8, D9):
+ * pins `{ snapshotId, expectedPublishedSnapshotId }` from the `POST …/save` response only
+ * when the answer was not a lost-answer replay and the saved version is not already the
+ * active publication.
+ */
+function draftSavedNotice(
+  savedRoadmap?: Roadmap,
+  replayed = false,
+): PublishNotice {
+  const status = savedRoadmap?.draftStatus
+  const pinnedPublish: PinnedDraftPublish | undefined =
+    !replayed &&
+    status !== undefined &&
+    status.publication?.snapshotId !== status.latestSnapshotId
+      ? {
+          snapshotId: status.latestSnapshotId,
+          expectedPublishedSnapshotId: status.publication?.snapshotId ?? null,
+        }
+      : undefined
+  return {
+    action: "draft",
+    kind: "published",
+    ...(pinnedPublish !== undefined ? { pinnedPublish } : {}),
+  }
+}
 
 /**
  * Publishes (or saves) the roadmap's pending changes, once: never while a publish of the
@@ -39,13 +67,15 @@ import { useScratchSyncController } from "./use-scratch-sync"
  * "published" or "saved" as the data source answered, when it says (STY-148 D1).
  * Works through the store alone, so leaving the page does not lose the outcome.
  *
- * In API mode, routes exclusively through `ScratchSyncController.save` via
- * `useControllerSave` (STY-186 D9, D18) so every write shares one per-roadmap version
- * owner; in Google Sheets mode (no scratch controller), uses `usePublishRoadmapChanges`.
+ * In API mode, routes exclusively through `ScratchSyncController.saveDraft` via
+ * `useControllerSave` (`mode: "save-draft"`, omitting `republishIfPublished`, STY-187 S1,
+ * D6–D10) so every write shares one per-roadmap version owner and never auto-publishes;
+ * in Google Sheets mode (no scratch controller), uses `usePublishRoadmapChanges`.
  */
 export function usePublish(
   roadmap: Roadmap,
-): (today?: string) => Promise<void> {
+  options?: { readonly onSaved?: (() => void) | undefined },
+): (today?: string, note?: string | null) => Promise<void> {
   const store = usePendingChangesStore()
   const queryClient = useQueryClient()
   const startScope = useRoadmapWriteScope()
@@ -56,7 +86,7 @@ export function usePublish(
   })
   const action = publishAction(roadmap)
 
-  return async (today) => {
+  return async (today, note) => {
     const sent = store.getSnapshot().changes.get(roadmap.id)
     if (!sent || countChanges(sent) === 0) return
     if (!store.startPublish(roadmap.id)) return
@@ -64,38 +94,48 @@ export function usePublish(
     if (controller !== null) {
       const result = await runControllerSave({
         controller,
-        mode: "save",
+        mode: "save-draft",
         today,
+        note,
         removeStoreOnNotFound: true,
-        writeLabel: actionWhile,
-        onDeferredSettled: (didPublic) => {
-          store.showNotice(roadmap.id, {
-            action: actionWhile(didPublic),
-            kind: "published",
-          })
+        writeLabel: () => "draft",
+        onDeferredSettled: (settled) => {
+          options?.onSaved?.()
+          store.showNotice(
+            roadmap.id,
+            draftSavedNotice(settled.roadmap, settled.replayed),
+          )
         },
       })
       let notice: PublishNotice | null = null
       switch (result.kind) {
         case "saved":
-        case "already-saved":
+          if (!result.deferred) options?.onSaved?.()
           notice = result.deferred
             ? null
-            : { action: actionWhile(result.public), kind: "published" }
+            : draftSavedNotice(result.roadmap, result.replayed)
+          break
+        case "already-saved":
+          if (!result.deferred) options?.onSaved?.()
+          notice = result.deferred ? null : draftSavedNotice()
           break
         case "refused":
           notice = {
-            action,
+            action: "draft",
             kind: "refused",
             conflicts: result.conflicts,
             removed: result.removed,
           }
           break
         case "not-listed":
-          notice = { action, kind: "not-listed", unlisted: result.unlisted }
+          notice = {
+            action: "draft",
+            kind: "not-listed",
+            unlisted: result.unlisted,
+          }
           break
         case "failed":
-          notice = { action, kind: "failed", error: result.error }
+          notice = { action: "draft", kind: "failed", error: result.error }
           break
         case "unconfirmed":
         case "roadmap-not-found":

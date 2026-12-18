@@ -7,7 +7,7 @@ import {
   editStatus,
   main,
   roadmapFact,
-  sendChanges,
+  saveDraft,
   typeTag,
 } from "./fixtures/roadmap-journey"
 import { addRoadmapAs, openRoadmapAs, reloadRoadmap } from "./fixtures/roadmaps"
@@ -24,7 +24,7 @@ test("syncs private edits live, hydrates dormant edits and private tags across r
 
   // Seed one saved item on the roadmap first.
   await addItem(page, initialItem, "Now")
-  await sendChanges(page, "Save changes", "Changes saved")
+  await saveDraft(page)
 
   // Watch network: live private sync must never call POST /tags before Save (D2, D9).
   const tagPosts: string[] = []
@@ -140,7 +140,7 @@ test("stale second-tab 409 enters 1A3 inline hold, passes axe light/dark and 375
     main(tabB).getByRole("button", { name: "Discard private edits" }),
   ).toHaveAttribute("aria-disabled", "true")
   await expect(
-    main(tabB).getByRole("button", { name: "Save changes" }),
+    main(tabB).getByRole("button", { name: "Save to shared draft" }),
   ).toHaveAttribute("aria-disabled", "true")
 
   // Accessibility in light and dark themes.

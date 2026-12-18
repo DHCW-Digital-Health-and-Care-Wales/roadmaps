@@ -77,6 +77,7 @@ describe("the foot bar's short labels (STY-052 D11)", () => {
       const pairs = [
         [publish.bar.publish, publish.action.publish],
         [publish.bar.save, publish.action.save],
+        [publish.bar.draft, publish.action.draft],
         [publish.bar.discard, publish.discardAll],
       ] as const
       for (const [label, name] of pairs) {

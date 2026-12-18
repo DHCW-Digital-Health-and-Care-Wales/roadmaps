@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest"
 
 import {
   itemValueTooLong,
+  NOTE_MAX_LENGTH,
   ROADMAP_MAX_LENGTH,
   tagsTooLong,
   tooLong,
+  trimmedLength,
 } from "./field-length"
 
 /** `count` code points of `character`. */
@@ -20,6 +22,14 @@ describe("the field length bounds (STY-155 S2)", () => {
       vision: 2000,
       serviceDescription: 4000,
     })
+  })
+
+  it("bounds an API save note to 1,000 trimmed code points (STY-187 D10)", () => {
+    expect(NOTE_MAX_LENGTH).toBe(1000)
+    expect(trimmedLength(`  ${times("😀", 1000)}\n`)).toBe(1000)
+    expect(tooLong(`  ${times("😀", 1000)}\n`, NOTE_MAX_LENGTH)).toBe(false)
+    expect(tooLong(times("😀", 1001), NOTE_MAX_LENGTH)).toBe(true)
+    expect(trimmedLength("   \t\n  ")).toBe(0)
   })
 })
 

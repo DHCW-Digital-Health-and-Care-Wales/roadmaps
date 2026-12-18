@@ -1,18 +1,18 @@
 import {
-  backToTop,
   openAddItemDialog,
   openEditItemDialog,
   openEditRoadmapDialog,
 } from "../fixtures/form-dialogs"
 import { fieldOf, itemOf } from "../fixtures/item-locators"
 import { openProductDetails } from "../fixtures/product-details"
-import { choosePublishedState } from "../fixtures/published-state"
 import {
   main,
   move,
+  publishNow,
+  publishRoadmap,
   quickAdd,
   roadmapFact,
-  sendChanges,
+  saveDraft,
   shownToday,
   titlesUnder,
   typeTag,
@@ -40,6 +40,13 @@ test("a Product Lead edits a roadmap and its items, saves them, then publishes m
   const alerts = `Bed alerts ${suffix}`
   const wardRounds = `Ward rounds ${suffix}`
   const today = await shownToday(page)
+
+  const scratchPutBodies: string[] = []
+  page.on("request", (request) => {
+    if (request.method() === "PUT" && request.url().endsWith("/scratch")) {
+      scratchPutBodies.push(request.postData() ?? "")
+    }
+  })
 
   // The product details, its family chosen from the tenant's list.
   const about = await openEditRoadmapDialog(page)
@@ -94,14 +101,17 @@ test("a Product Lead edits a roadmap and its items, saves them, then publishes m
     alerts,
   ])
 
-  await sendChanges(page, "Save changes", "Changes saved", {
-    markUpdated: true,
-  })
+  const draftNote = `Initial ward flow draft ${suffix}`
+  await saveDraft(page, { markUpdated: true, note: draftNote })
+  // Save note must stay in memory and POST .../save alone — never in PUT .../scratch (STY-187 D10).
+  for (const body of scratchPutBodies) {
+    expect(body).not.toContain(draftNote)
+  }
 
-  // Published, then a second round: an edit with the tag another item holds, a move,
-  // a reorder and a removal.
-  await backToTop(page)
-  await choosePublishedState(page, "Publish roadmap", "page")
+  // Publish the saved shared draft standalone, then make a second round of edits: an edit
+  // with the tag another item holds, a move, a reorder and a removal, saved to the shared
+  // draft first (without auto-publishing) and then published via 2C2 `Publish now…`.
+  await publishRoadmap(page, title)
   const edit = await openEditItemDialog(page, letters)
   await edit.getByRole("textbox", { name: "Phase" }).fill("Beta")
   await edit.getByRole("button", { name: "Add tags" }).click()
@@ -116,14 +126,16 @@ test("a Product Lead edits a roadmap and its items, saves them, then publishes m
     .getByRole("button", { name: `Remove ${forms}`, exact: true })
     .click()
   const removal = page.getByRole("dialog", { name: `Remove “${forms}”?` })
+  await expect(removal).toContainText(
+    "It leaves the shared draft when you save.",
+  )
   await removal.getByRole("button", { name: "Remove", exact: true }).click()
   await expect(removal).toBeHidden()
 
-  await sendChanges(
-    page,
-    "Publish changes",
-    "Changes published. The public site shows them after its next update.",
-  )
+  const postSave = await saveDraft(page, {
+    note: `Second round draft ${suffix}`,
+  })
+  await publishNow(page, postSave, title)
 
   // Each change read back from the API.
   await reloadRoadmap(page, title)

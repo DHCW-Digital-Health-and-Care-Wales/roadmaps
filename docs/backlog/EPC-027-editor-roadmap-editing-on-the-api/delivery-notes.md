@@ -129,15 +129,12 @@ What agents delivering or reviewing this epic's stories need, beside
   `403`; and route standalone API-mode snapshot publishing through `usePublishSnapshot`
   (`headerTrigger` / `askPinned`), never `usePublishedState`. See archived `STY-187`
   _Contract for dependents_.
-- **Unified `3A` header publication status slot (`STY-228`)**: `PublicationStatus`
-  (`apps/editor/src/features/roadmaps/components/publication-status.tsx`) renders directly
-  under `{access}` inside `RoadmapHeader`'s `detailsBlock` (`LEFT_OUT` when stuck) without
-  `role="status"` or `aria-live`. Google Sheets mode omits `draftStatus` (`undefined`) and
-  only renders `NotPublishedNotice` when `!published`; API mode renders `3A4`
-  (`NotPublishedNotice`, with `PublishRoadmapButton` gated by `canPublish`), `3A1` (quiet
-  green inline line), or `3A2`/`3A3` (blue left-bordered info strip), with a reserved
-  trailing `action?: ReactNode` slot for Pass 2 buttons (`STY-229`/`STY-188`/`STY-218`)
-  and shared `formatPublishedDate` at `apps/editor/src/features/roadmaps/format-published-date.ts`.
-  `useSetRoadmapPublished` clears `draftStatus.publication` (`null`) and
-  `hasUnpublishedChanges` (`false`) immediately on unpublish so no stale `3A1`/`3A2` cue
-  flashes before read-back or under `WriteHold`.
+- **Unified `3A` header status slot and `draftStatus` cache invariant (`STY-228`)**:
+  `publicationState(roadmap)` (`domain/roadmap/roadmap.ts`) classifies the header and
+  publish controls in one place (`undefined` for published Sheets roadmaps), and Pass 2
+  header controls (`STY-229`/`STY-188`/`STY-218`) plug into `PublicationStatus`'s
+  `action` slot. Unpublishing clears `draftStatus.publication` and
+  `hasUnpublishedChanges` in `useSetRoadmapPublished`; any future API-mode publish cache
+  patch (such as `STY-217`'s `save-and-publish` `beforeReadBack` in `usePublishedState`)
+  must patch the API's fresh roadmap including `draftStatus`, never `published: true`
+  alone. See archived `STY-228` _Contract for dependents_.

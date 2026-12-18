@@ -197,7 +197,7 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme)
     })
 
-    test("a published roadmap with unpublished draft changes (3A2 editor and 3A3 read-only, STY-228)", async ({
+    test("a published roadmap with unpublished draft changes (3A2, STY-228)", async ({
       page,
       api,
     }) => {
@@ -206,12 +206,6 @@ for (const theme of THEMES) {
       await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
       const main = page.getByRole("main")
       await expect(main.getByText("Unpublished draft changes")).toBeVisible()
-      await expectNoAxeViolations(page, theme)
-
-      api.readOnly("nhs-wales-app")
-      await page.reload()
-      await expect(main.getByText("Unpublished draft changes")).toBeVisible()
-      await expect(main.getByText(/View only — led by/)).toBeVisible()
       await expectNoAxeViolations(page, theme)
     })
 

@@ -4,7 +4,7 @@ import { NavigationMenuButton } from "@/components/layout/navigation-drawer"
 import { LEFT_OUT } from "@/components/layout/left-out"
 import { StickyHeader } from "@/components/layout/sticky-header"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
-import type { Roadmap } from "@/domain/roadmap/roadmap"
+import { publicationState, type Roadmap } from "@/domain/roadmap/roadmap"
 import {
   TABLET_WIDTH,
   useMediaQuery,
@@ -186,8 +186,8 @@ export function RoadmapHeader({
 }: RoadmapHeaderProps) {
   const phone = !useMediaQuery(WIDER_THAN_A_PHONE)
   const tablet = useMediaQuery(TABLET_WIDTH)
-  const notPublished =
-    !roadmap.published || roadmap.draftStatus?.publication === null
+  const status = publicationState(roadmap)
+  const notPublished = status?.kind === "not-published"
   const { canEdit, canPublish } = roadmap
   const handOffFocus = useFocusHandOff()
   return (
@@ -282,8 +282,7 @@ export function RoadmapHeader({
             {details}
             {access}
             <PublicationStatus
-              published={!notPublished}
-              draftStatus={roadmap.draftStatus}
+              state={status}
               action={
                 notPublished && canPublish ? (
                   <PublishRoadmapButton state={publishedState} />

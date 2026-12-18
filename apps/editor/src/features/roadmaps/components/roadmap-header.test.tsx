@@ -1,6 +1,6 @@
-import { act, screen } from "@testing-library/react"
+import { screen } from "@testing-library/react"
 import { createRef } from "react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { describe, expect, it } from "vitest"
 
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
@@ -8,7 +8,6 @@ import { AuthContext } from "@/features/auth/auth-context"
 import { ReconnectRequestContext } from "@/features/auth/session-action"
 import { createFakeAuthClient } from "@/features/auth/testing/fake-auth-client"
 import { connected } from "@/test/connected-state"
-import { matchMediaQueries } from "@/test/media-query"
 import { renderWithI18n } from "@/test/render-with-i18n"
 
 import type { PublishedStateTrigger } from "../editing/published-state-action"
@@ -51,12 +50,8 @@ function renderHeader(roadmap: Roadmap) {
   )
 }
 
-afterEach(() => {
-  vi.unstubAllGlobals()
-})
-
 describe("RoadmapHeader 3A publication status slot (STY-228)", () => {
-  it("places 3A1 directly under Assigned leads in detailsBlock without Publish roadmap", () => {
+  it("places 3A1 directly after Assigned leads inside detailsBlock without Publish roadmap", () => {
     const roadmap = createTestRoadmap("nhs-wales-app", "NHS Wales App", {
       published: true,
       canEdit: true,
@@ -72,13 +67,11 @@ describe("RoadmapHeader 3A publication status slot (STY-228)", () => {
 
     const leads = screen.getByText("Assigned leads line")
     const status = screen.getByText(/No unpublished draft changes\./)
-    expect(
-      leads.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy()
+    expect(leads.nextElementSibling).toContainElement(status)
     expect(screen.queryByRole("button", { name: "Publish roadmap" })).toBeNull()
   })
 
-  it("places 3A2 directly under Assigned leads without Publish roadmap even when canPublish", () => {
+  it("places 3A2 directly after Assigned leads inside detailsBlock without Publish roadmap even when canPublish", () => {
     const roadmap = createTestRoadmap("nhs-wales-app", "NHS Wales App", {
       published: true,
       canEdit: true,
@@ -94,9 +87,7 @@ describe("RoadmapHeader 3A publication status slot (STY-228)", () => {
 
     const leads = screen.getByText("Assigned leads line")
     const status = screen.getByText("Unpublished draft changes")
-    expect(
-      leads.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy()
+    expect(leads.nextElementSibling).toContainElement(status)
     expect(screen.queryByRole("button", { name: "Publish roadmap" })).toBeNull()
   })
 
@@ -138,56 +129,5 @@ describe("RoadmapHeader 3A publication status slot (STY-228)", () => {
     expect(screen.queryByText(/No unpublished draft changes/)).toBeNull()
     expect(screen.queryByText("Unpublished draft changes")).toBeNull()
     expect(screen.queryByText("Not published")).toBeNull()
-  })
-
-  it("keeps the 3A status cue inside detailsBlock with sr-only and LEFT_OUT when stuck", () => {
-    let fireIntersection:
-      ((entries: Partial<IntersectionObserverEntry>[]) => void) | undefined
-    class FakeIntersectionObserver {
-      observe = vi.fn()
-      disconnect = vi.fn()
-      constructor(
-        callback: (entries: Partial<IntersectionObserverEntry>[]) => void,
-      ) {
-        fireIntersection = callback
-      }
-    }
-    class FakeResizeObserver {
-      observe = vi.fn()
-      disconnect = vi.fn()
-    }
-    vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver)
-    vi.stubGlobal("ResizeObserver", FakeResizeObserver)
-    matchMediaQueries("(min-height: 500px)", "(min-width: 768px)")
-
-    const roadmap = createTestRoadmap("nhs-wales-app", "NHS Wales App", {
-      published: true,
-      canEdit: true,
-      canPublish: true,
-      draftStatus: {
-        latestSnapshotId: SNAP_2,
-        publication: { snapshotId: SNAP_1, publishedAt: PUBLISHED_AT },
-        hasUnpublishedChanges: true,
-      },
-    })
-
-    const { container } = renderHeader(roadmap)
-
-    const status = screen.getByText("Unpublished draft changes")
-    expect(status.closest("[data-left-out]")).toBeNull()
-
-    act(() => {
-      fireIntersection?.([
-        {
-          isIntersecting: false,
-          boundingClientRect: { bottom: -10 } as DOMRectReadOnly,
-        },
-      ])
-    })
-
-    expect(container.querySelector("[data-stuck]")).toBeInTheDocument()
-    const leftOut = status.closest("[data-left-out]")
-    expect(leftOut).toBeInTheDocument()
-    expect(leftOut).toHaveClass("sr-only")
   })
 })

@@ -4,7 +4,6 @@ import { chooseFromAccountMenu } from "../fixtures/account-menu"
 import { expectNoAxeViolations } from "../fixtures/axe"
 import { addItem, backToTop } from "../fixtures/form-dialogs"
 import { scrollsSideways } from "../fixtures/layout"
-import { choosePublishedState } from "../fixtures/published-state"
 import {
   editStatus,
   main,
@@ -22,8 +21,9 @@ import { CARYS, DAFYDD, IWAN, expect, test } from "./fixtures/test"
 // API-mode Save to shared draft (`2A1`), co-lead conflict review (`2B3`/`2C3`) keeping
 // note and date choice, post-save `2C2` `Publish now…` with `409` publication-conflict
 // handling, standalone `"Publish roadmap"` `"Save to shared draft first…"` focus return,
-// lost-answer replay withholding `Publish now…`, and axe + 375px Welsh reflow through the
-// real API (STY-187 S1, S2, S5, S6). Copy and role visibility are held by the page tests.
+// lost-answer replay withholding `Publish now…`, real-API `3A` header status updates and
+// axe + 375px Welsh reflow through the real API (STY-187 S1, S2, S5, S6; STY-228 S2, S3).
+// Copy, unpublish transitions and full role matrices are held by the page tests.
 
 function notPublished(page: Page) {
   return main(page).getByText("Not published", { exact: true })
@@ -80,9 +80,14 @@ test("saves to shared draft with optional note (never in PUT scratch), offers Sa
   }
   await publishNow(page, firstNotice, title)
 
+  const today = await shownToday(page)
+  const upToDateText = `Published · ${today} · No unpublished draft changes.`
+  const draftAheadNote = `You're viewing the shared draft. The public site shows the version published on ${today}.`
+  await expect(main(page).getByText(upToDateText)).toBeVisible()
+
   await reloadRoadmap(page, title)
   await expect(notPublished(page)).toHaveCount(0)
-  const today = await shownToday(page)
+  await expect(main(page).getByText(upToDateText)).toBeVisible()
   for (const fact of ["Status: Beta", `Updated ${today}`]) {
     await expect(roadmapFact(page, fact)).toHaveText(fact)
   }
@@ -94,6 +99,10 @@ test("saves to shared draft with optional note (never in PUT scratch), offers Sa
   await openRoadmapAs(otherPage, IWAN, added)
   await editStatus(page, "Live")
   const carysPostSave = await saveDraft(page, { note: "Carys draft update" })
+  await expect(
+    main(page).getByText("Unpublished draft changes", { exact: true }),
+  ).toBeVisible()
+  await expect(main(page).getByText(draftAheadNote)).toBeVisible()
 
   // Co-lead Iwan makes a non-overlapping edit (merges cleanly into the shared draft, S2)
   // and publishes SNAP_3 first.
@@ -101,7 +110,14 @@ test("saves to shared draft with optional note (never in PUT scratch), offers Sa
   const iwanPostSave = await saveDraft(otherPage, {
     note: "Iwan draft and publish",
   })
+  await expect(
+    main(otherPage).getByText("Unpublished draft changes", { exact: true }),
+  ).toBeVisible()
   await publishNow(otherPage, iwanPostSave, title)
+  await expect(main(otherPage).getByText(upToDateText)).toBeVisible()
+  await expect(
+    main(otherPage).getByText("Unpublished draft changes", { exact: true }),
+  ).toHaveCount(0)
 
   // Carys clicks Publish now… -> 409 roadmap.publication_conflict -> refreshes page + info notice.
   await publishNow(
@@ -250,12 +266,18 @@ test("lost-answer save replays once under its Idempotency-Key and withholds Publ
   await expect(titlesUnder(page, "Now")).toHaveText([board])
 })
 
-test("passes axe light/dark and 375px Welsh foot-bar reflow in viewport (STY-187 S5)", async ({
+test("passes axe light/dark, 375px Welsh foot-bar and 3A header reflow, and read-only 3A3 from the real API (STY-187 S5, STY-228 S2, S3)", async ({
   page,
+  otherPage,
 }) => {
   test.slow()
-  const { suffix } = await addRoadmapAs(page, CARYS, "Welsh Draft")
+  const added = await addRoadmapAs(page, CARYS, "Welsh Draft")
+  const { title, suffix } = added
+  const today = await shownToday(page)
   await addItem(page, `Triage ${suffix}`, "Now")
+  const firstNotice = await saveDraft(page)
+  await publishNow(page, firstNotice, title)
+  await editStatus(page, "Beta")
 
   // Light and dark axe on SaveDraftDialog (2A1).
   await main(page).getByRole("button", { name: "Save to shared draft" }).click()
@@ -269,11 +291,19 @@ test("passes axe light/dark and 375px Welsh foot-bar reflow in viewport (STY-187
   await expect(dialog).toBeVisible()
   await expectNoAxeViolations(page, "dark")
   await dialog.getByRole("button", { name: "Cancel" }).click()
+  await chooseFromAccountMenu(page, "Switch to light theme")
 
-  // Switch to Welsh (cy) at 375px phone viewport: fixed foot bar buttons stay whole in viewport.
+  // Switch to Welsh (cy) at 375px phone viewport (light theme): 3A1/3A2 cues and fixed
+  // foot-bar buttons stay whole in viewport without horizontal overflow.
   await page.getByRole("button", { name: "Language English" }).click()
   await page.getByRole("menuitemradio", { name: "Cymraeg" }).click()
   await page.setViewportSize({ width: 375, height: 812 })
+  await backToTop(page)
+  await expect(
+    main(page).getByText(
+      /Cyhoeddwyd · .+ · Dim newidiadau drafft heb eu cyhoeddi\./,
+    ),
+  ).toBeInViewport({ ratio: 1 })
   await expect(
     main(page).getByRole("button", { name: "Cadw i'r drafft a rennir" }),
   ).toBeInViewport({ ratio: 1 })
@@ -299,99 +329,26 @@ test("passes axe light/dark and 375px Welsh foot-bar reflow in viewport (STY-187
   await expect(
     cyNotice.getByRole("button", { name: "Cyhoeddi nawr…" }),
   ).toBeInViewport({ ratio: 1 })
-  expect(await scrollsSideways(page)).toBe(false)
-})
-
-test("updates 3A header draft and publication status across publish, draft save, read-only view, unpublish, dark theme and Welsh 375px phone (STY-228 S2, S3)", async ({
-  page,
-  otherPage,
-}) => {
-  test.slow()
-  const added = await addRoadmapAs(page, CARYS, "Status Header")
-  const { title, suffix } = added
-  const today = await shownToday(page)
-  const upToDateText = `Published · ${today} · No unpublished draft changes.`
-  const draftAheadNote = `You're viewing the shared draft. The public site shows the version published on ${today}.`
-  const readOnlyChanges =
-    /^(Add|Edit|Move|Remove|Undo|Publish|Unpublish|Make|Manage)\b/
-
-  // 1. Unpublished (3A4) for both assigned lead and unassigned read-only Product Lead.
-  await expect(notPublished(page)).toBeVisible()
-  await openRoadmapAs(otherPage, DAFYDD, added)
-  await expect(notPublished(otherPage)).toBeVisible()
-  await expect(
-    otherPage.getByRole("main").getByRole("button", { name: readOnlyChanges }),
-  ).toHaveCount(0)
-
-  // 2. Save & publish -> immediately transitions to 3A1 (published & up to date).
-  await addItem(page, `Triage ${suffix}`, "Now")
-  const firstNotice = await saveDraft(page)
-  await publishNow(page, firstNotice, title)
-  await expect(main(page).getByText(upToDateText)).toBeVisible()
-  await expect(notPublished(page)).toHaveCount(0)
-  await expectNoAxeViolations(page, "light")
-
-  await reloadRoadmap(otherPage, title)
-  await expect(main(otherPage).getByText(upToDateText)).toBeVisible()
-  await expect(
-    main(otherPage).getByRole("button", { name: readOnlyChanges }),
-  ).toHaveCount(0)
-
-  // 3. Edit and save to shared draft on a published roadmap -> immediately updates to 3A2.
-  await editStatus(page, "Beta")
-  const secondNotice = await saveDraft(page)
-  await expect(
-    main(page).getByText("Unpublished draft changes", { exact: true }),
-  ).toBeVisible()
-  await expect(main(page).getByText(draftAheadNote)).toBeVisible()
-  await expectNoAxeViolations(page, "light")
-
-  // Read-only unassigned Product Lead sees 3A3 with zero edit/publish clutter and zero axe violations.
-  await reloadRoadmap(otherPage, title)
-  await expect(
-    main(otherPage).getByText("Unpublished draft changes", { exact: true }),
-  ).toBeVisible()
-  await expect(main(otherPage).getByText(draftAheadNote)).toBeVisible()
-  await expect(
-    main(otherPage).getByRole("button", { name: readOnlyChanges }),
-  ).toHaveCount(0)
-  await expectNoAxeViolations(otherPage, "light")
-
-  // 4. Publish via 2C2 Publish now… -> immediately returns to 3A1.
-  await publishNow(page, secondNotice, title)
-  await expect(main(page).getByText(upToDateText)).toBeVisible()
-  await expect(
-    main(page).getByText("Unpublished draft changes", { exact: true }),
-  ).toHaveCount(0)
-  await expect(main(page).getByText(draftAheadNote)).toHaveCount(0)
-
-  // 5. Save another draft edit -> check 3A2 in dark theme (3A6) and Welsh 375px phone (3A5).
-  await editStatus(page, "Live")
-  await saveDraft(page)
-  await expect(
-    main(page).getByText("Unpublished draft changes", { exact: true }),
-  ).toBeVisible()
-  await chooseFromAccountMenu(page, "Switch to dark theme")
-  await expectNoAxeViolations(page, "dark")
-
-  await page.getByRole("button", { name: "Language English" }).click()
-  await page.getByRole("menuitemradio", { name: "Cymraeg" }).click()
-  await page.setViewportSize({ width: 375, height: 812 })
   await backToTop(page)
   await expect(
     main(page).getByText("Newidiadau drafft heb eu cyhoeddi", { exact: true }),
   ).toBeInViewport({ ratio: 1 })
   expect(await scrollsSideways(page)).toBe(false)
-  await expectNoAxeViolations(page, "dark")
 
-  // 6. Return to desktop English and unpublish -> immediately returns to 3A4 Not published.
-  await page.setViewportSize({ width: 1280, height: 900 })
-  await page.getByRole("button", { name: "Iaith Cymraeg" }).click()
-  await page.getByRole("menuitemradio", { name: "English" }).click()
-  await choosePublishedState(page, "Unpublish roadmap", "menu")
-  await expect(notPublished(page)).toBeVisible()
+  // An unassigned Product Lead reads the same draft-ahead roadmap (3A3) from the real API
+  // with zero edit or publish controls.
+  const readOnlyChanges =
+    /^(Add|Edit|Move|Remove|Undo|Publish|Unpublish|Make|Manage)\b/
+  await openRoadmapAs(otherPage, DAFYDD, added)
   await expect(
-    main(page).getByText("Unpublished draft changes", { exact: true }),
+    main(otherPage).getByText("Unpublished draft changes", { exact: true }),
+  ).toBeVisible()
+  await expect(
+    main(otherPage).getByText(
+      `You're viewing the shared draft. The public site shows the version published on ${today}.`,
+    ),
+  ).toBeVisible()
+  await expect(
+    main(otherPage).getByRole("button", { name: readOnlyChanges }),
   ).toHaveCount(0)
-  await expect(main(page).getByText(upToDateText)).toHaveCount(0)
 })

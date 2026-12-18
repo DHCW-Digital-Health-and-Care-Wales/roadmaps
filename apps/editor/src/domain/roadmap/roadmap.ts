@@ -96,3 +96,34 @@ export interface Roadmap {
    */
   draftStatus?: RoadmapDraftStatus | undefined
 }
+
+/**
+ * The publication status a roadmap's header and controls act on (STY-228).
+ *
+ * - `"not-published"`: not on the public site (Sheets `!published`, or API
+ *   `!published` / `publication === null`, Design `3A4`).
+ * - `"up-to-date"`: published in API mode and matching the shared draft (`3A1`).
+ * - `"draft-ahead"`: published in API mode with unpublished shared-draft changes
+ *   ahead of the active publication (`3A2` / `3A3`).
+ */
+export type RoadmapPublicationState =
+  | { readonly kind: "not-published" }
+  | { readonly kind: "up-to-date"; readonly publishedAt: string }
+  | { readonly kind: "draft-ahead"; readonly publishedAt: string }
+
+/**
+ * Classifies a roadmap's publication status in one place (STY-228). Returns
+ * `undefined` when a Google Sheets roadmap (`draftStatus === undefined`) is published,
+ * because Sheets mode has no snapshots and shows no header cue once published.
+ */
+export function publicationState(
+  roadmap: Pick<Roadmap, "published" | "draftStatus">,
+): RoadmapPublicationState | undefined {
+  if (!roadmap.published) return { kind: "not-published" }
+  if (roadmap.draftStatus === undefined) return undefined
+  const { publication, hasUnpublishedChanges } = roadmap.draftStatus
+  if (publication === null) return { kind: "not-published" }
+  return hasUnpublishedChanges
+    ? { kind: "draft-ahead", publishedAt: publication.publishedAt }
+    : { kind: "up-to-date", publishedAt: publication.publishedAt }
+}

@@ -177,9 +177,12 @@ What agents delivering or reviewing this epic's stories need, beside
   _Contract for dependents_.
 - **Reconciled change cues and confirmed scratch list-cache patching (`STY-189`)**:
   `STY-219` navigation must reuse `useRoadmapChangeCues` (`features/roadmaps/hooks/use-roadmap-change-cues.ts`)
-  and `CHANGE_CUE_DEFINITIONS` (`features/roadmaps/components/change-cue-items.ts`), keeping
-  change cues strictly separate from `STY-198`'s `atRiskSource` (`D15`). Only
-  `ScratchSyncController`'s `onScratchPresenceConfirmed` -> `patchCachedScratchPresence`
-  (`roadmap-queries.ts`, using `Query.setState` so active refresh errors and session-end
-  invalidation stay intact, and superseding an overlapping in-flight list read) writes
-  `hasScratch` into the list cache. See archived `STY-189` _Contract for dependents_.
+  and `CHANGE_CUE_DEFINITIONS` (`features/roadmaps/components/change-cue-definitions.ts`),
+  keeping change cues strictly separate from `STY-198`'s `atRiskSource` (`D15`). Confirmed
+  scratch reads and writes patch cached `hasScratch` via `onScratchPresenceConfirmed` ->
+  `patchCachedScratchPresence` (`roadmap-queries.ts`, using `Query.setState` so active
+  refresh errors, session-end invalidation and `dataUpdateCount` stay intact, ignoring
+  delayed scratch reads superseded by a newer list observation, and superseding an
+  overlapping in-flight list read on confirmed writes), while Save and publication answers
+  replace whole cached roadmaps and `useLeadWrite.withdrawEditing` clears `hasScratch` on
+  self-unassignment. See archived `STY-189` _Contract for dependents_.

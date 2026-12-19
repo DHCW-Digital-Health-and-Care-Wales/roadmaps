@@ -9,6 +9,7 @@ import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-ite
 import { AppError } from "@/lib/errors"
 import { flushMicrotasks } from "@/test/deferred"
 
+import type { ScratchPresenceConfirmation } from "../hooks/roadmap-queries"
 import { createWriteHoldStore } from "../write-hold/write-hold-store"
 import { createHeldState } from "./held-state"
 import { editRoadmap } from "./pending-changes"
@@ -74,7 +75,12 @@ function setupTwoTenants() {
   const cwmAur = createControlledScratchRepository()
   const onScratchPresenceConfirmed =
     vi.fn<
-      (tenantSlug: string, roadmapId: string, hasScratch: boolean) => void
+      (
+        tenantSlug: string,
+        roadmapId: string,
+        hasScratch: boolean,
+        confirmation: ScratchPresenceConfirmation,
+      ) => void
     >()
   const scratchSync = createScratchSyncRegistry({
     pendingChanges,
@@ -175,6 +181,7 @@ describe("ScratchSyncRegistry and HeldState D15 integration (STY-226 S1, S3)", (
       "dhcw",
       "producta",
       true,
+      { origin: "write" },
     )
   })
 

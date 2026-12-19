@@ -15,6 +15,7 @@ import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import type { RoadmapScratchRepositoryFor } from "@/domain/roadmap/roadmap-scratch-repository"
 
 import type { WriteHoldStore } from "../write-hold/write-hold-store"
+import type { ScratchPresenceConfirmation } from "../hooks/roadmap-queries"
 import type { PendingChangesRegistry } from "./pending-changes-registry"
 import {
   createScratchSyncController,
@@ -73,16 +74,23 @@ export interface ScratchSyncRegistryOptions {
   ) => readonly RoadmapItem[] | undefined
   /** Called when a scratch call receives `401` (`AppError("unauthenticated")`). */
   readonly onUnauthenticated?: (() => void) | undefined
+  /** Current observation count of `tenantSlug`'s cached roadmap list (`STY-189` D11). */
+  readonly getListRevision?: ((tenantSlug: string) => number) | undefined
   /**
    * Called after a confirmed server scratch response establishes presence for one
-   * `(tenantSlug, roadmapId)` pair (`STY-189` D12–D13).
+   * `(tenantSlug, roadmapId)` pair (`STY-189` D11–D13).
    */
   readonly onScratchPresenceConfirmed?:
-    | ((tenantSlug: string, roadmapId: string, hasScratch: boolean) => void)
+    | ((
+        tenantSlug: string,
+        roadmapId: string,
+        hasScratch: boolean,
+        confirmation: ScratchPresenceConfirmation,
+      ) => void)
     | undefined
 }
 
-const EMPTY_UNSYNCED_IDS: ReadonlySet<string> = new Set()
+export const EMPTY_UNSYNCED_IDS: ReadonlySet<string> = new Set()
 
 export function createScratchSyncRegistry({
   pendingChanges,
@@ -91,6 +99,7 @@ export function createScratchSyncRegistry({
   getPersonId,
   getItems,
   onUnauthenticated,
+  getListRevision,
   onScratchPresenceConfirmed,
 }: ScratchSyncRegistryOptions): ScratchSyncRegistry {
   const byTenant = new Map<string, Map<string, ScratchSyncController>>()
@@ -167,9 +176,17 @@ export function createScratchSyncRegistry({
             getItems: () => getItems(tenantSlug, roadmapId),
           }),
           onUnauthenticated,
+          ...(getListRevision && {
+            getListRevision: () => getListRevision(tenantSlug),
+          }),
           ...(onScratchPresenceConfirmed && {
-            onScratchPresenceConfirmed: (hasScratch) => {
-              onScratchPresenceConfirmed(tenantSlug, roadmapId, hasScratch)
+            onScratchPresenceConfirmed: (hasScratch, confirmation) => {
+              onScratchPresenceConfirmed(
+                tenantSlug,
+                roadmapId,
+                hasScratch,
+                confirmation,
+              )
             },
           }),
         })

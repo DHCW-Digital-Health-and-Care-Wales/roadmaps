@@ -1,3 +1,4 @@
+import type { ParseKeys } from "i18next"
 import {
   FilePenLineIcon,
   type LucideIcon,
@@ -11,8 +12,7 @@ type ChangeCueKey = keyof RoadmapChangeCues
 interface ChangeCueDefinition {
   readonly key: ChangeCueKey
   readonly icon: LucideIcon
-  readonly labelKey:
-    "roadmaps.draftStatus.unpublishedChanges" | "roadmaps.privateEdits.cue"
+  readonly labelKey: ParseKeys
 }
 
 /**

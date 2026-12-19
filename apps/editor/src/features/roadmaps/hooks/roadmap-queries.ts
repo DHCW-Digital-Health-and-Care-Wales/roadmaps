@@ -158,25 +158,61 @@ export function cachedRoadmaps(
 }
 
 /**
+ * Provenance of a confirmed server scratch-presence report (`STY-189` S5, D11–D13).
+ *
+ * - `"write"` (`PUT`, `DELETE`, `POST …/save` / `…/save-and-publish`): mutates server
+ *   state, always applies, and supersedes any overlapping older in-flight list read.
+ * - `"read"` (`GET …/scratch`, `checkPrivateEdits`): observed server state at or after
+ *   it started; ignored if a newer list observation has already updated the cache.
+ */
+export type ScratchPresenceConfirmation =
+  | { readonly origin: "write" }
+  | { readonly origin: "read"; readonly listRevisionAtStart: number }
+
+/**
+ * Monotonic observation count of `tenantSlug`'s cached roadmap list (`dataUpdateCount`,
+ * incremented by real list fetches and whole-roadmap cache replacements, untouched by
+ * `patchCachedScratchPresence`). Used to detect when a fresh list read supersedes a
+ * delayed scratch read (`STY-189` S5, D11).
+ */
+export function cachedRoadmapListRevision(
+  queryClient: QueryClient,
+  tenantSlug: string | null,
+): number {
+  return (
+    queryClient.getQueryState(roadmapKeysFor(tenantSlug).list())
+      ?.dataUpdateCount ?? 0
+  )
+}
+
+/**
  * Updates one roadmap's cached `hasScratch` presence under `tenantSlug` after a
- * confirmed server scratch read, sync, discard or save, preserving `dataUpdatedAt`, any
- * active list-refresh error (`status: "error"`, `error`), and session-end invalidation
- * (`isInvalidated: true`), without refetching the list on the common path
- * (`STY-189` S5, D12–D14). Enforces the domain invariant that `!canEdit` never becomes
- * `hasScratch: true`, and supersedes an already in-flight list read when presence flips
- * so an older GET cannot overwrite the newer confirmed server state.
+ * confirmed server scratch read, sync, discard or save, preserving `dataUpdatedAt`,
+ * `dataUpdateCount`, any active list-refresh error (`status: "error"`, `error`), and
+ * session-end invalidation (`isInvalidated: true`), without refetching the list on the
+ * common path (`STY-189` S5, D11–D14). Enforces the cache invariant that `!canEdit`
+ * never becomes `hasScratch: true`, ignores delayed scratch reads superseded by a newer
+ * list observation, and on confirmed writes supersedes an already in-flight list read so
+ * an older GET cannot overwrite the newer confirmed server state.
  */
 export function patchCachedScratchPresence(
   queryClient: QueryClient,
   tenantSlug: string | null,
   roadmapId: string,
   hasScratch: boolean,
+  confirmation: ScratchPresenceConfirmation = { origin: "write" },
 ): void {
   const key = roadmapKeysFor(tenantSlug).list()
   const query = queryClient
     .getQueryCache()
     .find<readonly Roadmap[]>({ queryKey: key, exact: true })
   if (query?.state.data === undefined) return
+  if (
+    confirmation.origin === "read" &&
+    query.state.dataUpdateCount !== confirmation.listRevisionAtStart
+  ) {
+    return
+  }
   const index = query.state.data.findIndex((each) => each.id === roadmapId)
   if (index === -1) return
   const current = query.state.data[index]
@@ -187,22 +223,29 @@ export function patchCachedScratchPresence(
   const next = query.state.data.map((each) =>
     each.id === roadmapId ? { ...each, hasScratch: nextHasScratch } : each,
   )
-  // Merge only `data` and `dataUpdateCount` via `Query.setState` rather than
-  // `setQueryData`, which would clear an active refresh error and `isInvalidated`.
-  query.setState({
-    data: next,
-    dataUpdateCount: query.state.dataUpdateCount + 1,
-  })
-  // If a list read was already in flight before this write confirmed, it may have
-  // observed the pre-write server state; supersede it so its older answer cannot
-  // overwrite the confirmed presence.
-  if (wasFetching) {
-    if (query.isActive()) {
-      void queryClient.invalidateQueries({ queryKey: key, exact: true })
-    } else {
-      query.invalidate()
-      void query.cancel({ silent: true, revert: false })
-    }
+  if (confirmation.origin === "write" && wasFetching && !query.isActive()) {
+    // Cancel before patching so `revert: true` restores pre-fetch state and resets
+    // `fetchStatus` to `"idle"` synchronously, then merge confirmed data and mark stale.
+    void queryClient.cancelQueries(
+      { queryKey: key, exact: true },
+      { silent: true, revert: true },
+    )
+    query.setState({ data: next })
+    void queryClient.invalidateQueries({
+      queryKey: key,
+      exact: true,
+      refetchType: "none",
+    })
+    return
+  }
+  // Merge only `data` via `Query.setState` rather than `setQueryData`, which would clear
+  // an active refresh error and `isInvalidated`, and leave `dataUpdateCount` untouched
+  // so real list observations stay distinguishable from scratch patches.
+  query.setState({ data: next })
+  // If a list read was already in flight before a confirmed write settled, supersede it
+  // so its older pre-write answer cannot overwrite the confirmed presence.
+  if (confirmation.origin === "write" && wasFetching) {
+    void queryClient.invalidateQueries({ queryKey: key, exact: true })
   }
 }
 

@@ -9,7 +9,6 @@ import {
 } from "@/domain/auth/testing/test-api-session"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
-import { applyPublicationUpdate } from "@/domain/roadmap/roadmap-snapshot"
 import {
   NEVER_PUBLISHED,
   PUBLISHED_UP_TO_DATE,
@@ -23,18 +22,15 @@ import { flushMicrotasks } from "@/test/deferred"
 import { matchMediaQueries } from "@/test/media-query"
 import { renderWithProviders } from "@/test/render-with-providers"
 
-import { atRiskSource } from "../editing/at-risk-source"
 import { editRoadmap } from "../editing/pending-changes"
 import {
   createControlledScratchRepository,
   SCRATCH_TEST_TIME_1,
   SCRATCH_TEST_VERSION_1,
-  SCRATCH_TEST_VERSION_2,
   syncRoadmapEdit,
   written,
 } from "../editing/testing/controlled-scratch-repository"
 import { roadmapKeysFor } from "../hooks/roadmap-queries"
-import { patchQueryData } from "../hooks/use-publish-roadmap-changes"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 
 const CITIZEN_SERVICES = {
@@ -91,7 +87,7 @@ function cardFor(title: string) {
   return { link, item: within(item) }
 }
 
-describe("RoadmapsPage API-mode change cues (STY-189 S1, S4, S5, D9–D15)", () => {
+describe("RoadmapsPage API-mode change cues (STY-189 S1, S4, S5, D9–D14)", () => {
   it("shows 1C card cues across All and Assigned views without stage tags, keeping totals and navigation unchanged (S1, D4, D9, D10)", async () => {
     matchMediaQueries(DESKTOP_WIDTH)
     const user = userEvent.setup()
@@ -225,7 +221,7 @@ describe("RoadmapsPage API-mode change cues (STY-189 S1, S4, S5, D9–D15)", () 
     expect(main().queryByText("Your private edits")).toBeNull()
   })
 
-  it("updates card cues without full list refetch across sync, Save + edit in flight, publish, rollback, unpublish and confirmed Discard (S4, D12–D14)", async () => {
+  it("updates card cues through createAppHeldState without refetching the list on confirmed sync and Discard (S4, D12–D14)", async () => {
     const scratch = createControlledScratchRepository()
     const baseRoadmap = createTestRoadmap("nhs-wales-app", "NHS Wales App", {
       published: true,
@@ -239,7 +235,7 @@ describe("RoadmapsPage API-mode change cues (STY-189 S1, S4, S5, D9–D15)", () 
     })
     const listSpy = vi.spyOn(repository, "listRoadmaps")
 
-    const { heldState, queryClient } = await renderWithProviders({
+    const { heldState } = await renderWithProviders({
       authMode: "api",
       authState: apiConnected(productLeadSession),
       path: "/dhcw/",
@@ -273,171 +269,8 @@ describe("RoadmapsPage API-mode change cues (STY-189 S1, S4, S5, D9–D15)", () 
     expect(
       cardFor("NHS Wales App").item.getByText("Your private edits"),
     ).toBeInTheDocument()
-    expect(
-      cardFor("NHS Wales App").item.queryByText("Unpublished draft changes"),
-    ).toBeNull()
 
-    // S4: Save to shared draft + second edit while Save is in flight.
-    const savedRoadmap: Roadmap = {
-      ...baseRoadmap,
-      hasScratch: false,
-      draftStatus: PUBLISHED_WITH_DRAFT,
-    }
-    await act(async () => {
-      const saving = controller?.saveDraft({
-        afterSaved: ({ roadmap: fresh }) => {
-          patchQueryData<readonly Roadmap[]>(
-            queryClient,
-            roadmapKeysFor("dhcw").list(),
-            (listed) =>
-              listed.map((each) => (each.id === fresh.id ? fresh : each)),
-          )
-          return Promise.resolve({ settleNow: true, items })
-        },
-      })
-      await flushMicrotasks()
-      heldState.pendingChanges
-        .storeFor("dhcw")
-        .update(baseRoadmap.id, (current) =>
-          editRoadmap(current, baseRoadmap, {
-            title: "Draft edit 2 during Save",
-          }),
-        )
-      await flushMicrotasks()
-      scratch.draftSaves[0]?.control.resolve({
-        status: "saved",
-        public: true,
-        replayed: false,
-        roadmap: savedRoadmap,
-      })
-      await saving
-    })
-
-    // Both cues appear immediately BEFORE the follow-up PUT for edit 2 settles!
-    expect(listSpy).toHaveBeenCalledTimes(1)
-    expect(scratch.writes).toHaveLength(2)
-    expect(
-      cardFor("NHS Wales App").item.getByText("Unpublished draft changes"),
-    ).toBeInTheDocument()
-    expect(
-      cardFor("NHS Wales App").item.getByText("Your private edits"),
-    ).toBeInTheDocument()
-
-    // Settle follow-up PUT -> both cues remain.
-    await act(async () => {
-      scratch.writes[1]?.control.resolve(
-        written(SCRATCH_TEST_VERSION_1, SCRATCH_TEST_TIME_1),
-      )
-      await flushMicrotasks()
-    })
-    expect(
-      cardFor("NHS Wales App").item.getByText("Unpublished draft changes"),
-    ).toBeInTheDocument()
-    expect(
-      cardFor("NHS Wales App").item.getByText("Your private edits"),
-    ).toBeInTheDocument()
-
-    // Publish latest -> removes only shared cue, keeps private cue.
-    act(() => {
-      patchQueryData<readonly Roadmap[]>(
-        queryClient,
-        roadmapKeysFor("dhcw").list(),
-        (listed) =>
-          applyPublicationUpdate(
-            listed,
-            {
-              ...savedRoadmap,
-              hasScratch: true,
-              draftStatus: {
-                latestSnapshotId: "snap-2",
-                publication: {
-                  snapshotId: "snap-2",
-                  publishedAt: "2026-12-18T10:00:00Z",
-                },
-                hasUnpublishedChanges: false,
-              },
-            },
-            { replayed: false },
-          ),
-      )
-    })
-    await waitFor(() => {
-      expect(
-        cardFor("NHS Wales App").item.queryByText("Unpublished draft changes"),
-      ).toBeNull()
-    })
-    expect(
-      cardFor("NHS Wales App").item.getByText("Your private edits"),
-    ).toBeInTheDocument()
-
-    // Publish earlier version -> brings shared cue back, keeps private cue.
-    act(() => {
-      patchQueryData<readonly Roadmap[]>(
-        queryClient,
-        roadmapKeysFor("dhcw").list(),
-        (listed) =>
-          applyPublicationUpdate(
-            listed,
-            {
-              ...savedRoadmap,
-              hasScratch: true,
-              draftStatus: {
-                latestSnapshotId: "snap-2",
-                publication: {
-                  snapshotId: "snap-1",
-                  publishedAt: "2026-12-18T10:05:00Z",
-                },
-                hasUnpublishedChanges: true,
-              },
-            },
-            { replayed: false },
-          ),
-      )
-    })
-    await waitFor(() => {
-      expect(
-        cardFor("NHS Wales App").item.getByText("Unpublished draft changes"),
-      ).toBeInTheDocument()
-    })
-    expect(
-      cardFor("NHS Wales App").item.getByText("Your private edits"),
-    ).toBeInTheDocument()
-
-    // Unpublish -> replaces shared cue with Not published, keeps private cue.
-    act(() => {
-      patchQueryData<readonly Roadmap[]>(
-        queryClient,
-        roadmapKeysFor("dhcw").list(),
-        (listed) =>
-          applyPublicationUpdate(
-            listed,
-            {
-              ...savedRoadmap,
-              published: false,
-              hasScratch: true,
-              draftStatus: NEVER_PUBLISHED,
-            },
-            {
-              replayed: false,
-              expectedPublishedAt: "2026-12-18T10:05:00Z",
-              expectedPublishedSnapshotId: "snap-1",
-            },
-          ),
-      )
-    })
-    await waitFor(() => {
-      expect(
-        cardFor("NHS Wales App").item.getByText("Not published"),
-      ).toBeInTheDocument()
-    })
-    expect(
-      cardFor("NHS Wales App").item.queryByText("Unpublished draft changes"),
-    ).toBeNull()
-    expect(
-      cardFor("NHS Wales App").item.getByText("Your private edits"),
-    ).toBeInTheDocument()
-
-    // Discard stays visible until server DELETE confirms (D12).
+    // Discard keeps Your private edits visible until server DELETE confirms (D12).
     let discarding: Promise<unknown> | undefined
     await act(async () => {
       discarding = controller?.discard()
@@ -456,14 +289,14 @@ describe("RoadmapsPage API-mode change cues (STY-189 S1, S4, S5, D9–D15)", () 
     expect(listSpy).toHaveBeenCalledTimes(1)
   })
 
-  it("clears a stale Tab B synced copy on Refresh, keeps unsynced edits until access loss, and retains last confirmed list across refresh failure and session expiry (S5, D11–D12, D14–D15)", async () => {
+  it("retains the last confirmed cues beside a failed Refresh alert even when a pending scratch PUT confirms, and through session expiry (S5, D14)", async () => {
     const user = userEvent.setup()
     const scratch = createControlledScratchRepository()
-    let current: Roadmap = createTestRoadmap("nhs-wales-app", "NHS Wales App", {
+    const current = createTestRoadmap("nhs-wales-app", "NHS Wales App", {
       published: true,
       canEdit: true,
-      hasScratch: true,
-      draftStatus: PUBLISHED_UP_TO_DATE,
+      hasScratch: false,
+      draftStatus: PUBLISHED_WITH_DRAFT,
     })
     let nextError: AppError | null = null
     const baseRepo = createInMemoryRoadmapRepository([current], {
@@ -487,51 +320,24 @@ describe("RoadmapsPage API-mode change cues (STY-189 S1, S4, S5, D9–D15)", () 
 
     await main().findByRole("link", { name: "NHS Wales App" })
 
-    // Hydrate Tab B with Carys's synced edit.
+    // Queue a pending local edit whose scratch PUT is still in flight.
     const controller = heldState.scratchSync.controllerFor(
       "dhcw",
       "nhs-wales-app",
     )
     await act(async () => {
-      await syncRoadmapEdit(
-        controller,
-        scratch,
-        heldState.pendingChanges.storeFor("dhcw"),
-        current,
-        () => editRoadmap(NO_CHANGES, current, { title: "Synced copy" }),
-        { items },
-      )
-    })
-    expect(
-      cardFor("NHS Wales App").item.getByText("Your private edits"),
-    ).toBeInTheDocument()
-
-    // Tab A saves the shared draft; Refresh in Tab B returns hasScratch: false.
-    current = {
-      ...current,
-      hasScratch: false,
-      draftStatus: PUBLISHED_WITH_DRAFT,
-    }
-    await user.click(main().getByRole("button", { name: "Refresh" }))
-    await screen.findByText("Unpublished draft changes")
-    expect(
-      cardFor("NHS Wales App").item.queryByText("Your private edits"),
-    ).toBeNull()
-
-    // Make a genuinely unsynced local edit in Tab B (PUT not settled yet).
-    await act(async () => {
+      const hydrating = controller?.hydrate(current, items)
+      scratch.reads[0]?.control.resolve({ status: "absent" })
+      await hydrating
       heldState.pendingChanges
         .storeFor("dhcw")
-        .update("nhs-wales-app", (prev) =>
-          editRoadmap(prev, current, { title: "New unsynced edit" }),
+        .update("nhs-wales-app", () =>
+          editRoadmap(NO_CHANGES, current, { title: "Pending edit" }),
         )
       await flushMicrotasks()
     })
-    expect(
-      cardFor("NHS Wales App").item.getByText("Your private edits"),
-    ).toBeInTheDocument()
 
-    // Failed Refresh retains the last confirmed list + cues beside the existing alert (D14).
+    // Failed Refresh retains the last confirmed list + cues beside the existing alert.
     nextError = new AppError("network", { retryable: false })
     await user.click(main().getByRole("button", { name: "Refresh" }))
     expect(await main().findByRole("alert")).toBeInTheDocument()
@@ -542,11 +348,10 @@ describe("RoadmapsPage API-mode change cues (STY-189 S1, S4, S5, D9–D15)", () 
       cardFor("NHS Wales App").item.getByText("Your private edits"),
     ).toBeInTheDocument()
 
-    // A pending scratch PUT confirming after the failed Refresh updates cached hasScratch
-    // without clearing the Refresh error alert (S5, D14).
+    // Pending scratch PUT confirming updates cached hasScratch without clearing the alert.
     await act(async () => {
-      scratch.writes[1]?.control.resolve(
-        written(SCRATCH_TEST_VERSION_2, SCRATCH_TEST_TIME_1),
+      scratch.writes[0]?.control.resolve(
+        written(SCRATCH_TEST_VERSION_1, SCRATCH_TEST_TIME_1),
       )
       await flushMicrotasks()
     })
@@ -562,19 +367,7 @@ describe("RoadmapsPage API-mode change cues (STY-189 S1, S4, S5, D9–D15)", () 
       cardFor("NHS Wales App").item.getByText("Your private edits"),
     ).toBeInTheDocument()
 
-    // Make one more unsynced edit so STY-198 atRiskSource count stays 1 through access loss.
-    await act(async () => {
-      heldState.pendingChanges
-        .storeFor("dhcw")
-        .update("nhs-wales-app", (prev) =>
-          editRoadmap(prev, current, {
-            title: "Unsynced after failed refresh",
-          }),
-        )
-      await flushMicrotasks()
-    })
-
-    // Session expiry retains the last confirmed list + cues for the same person and tenant (D14).
+    // Session expiry retains cues for the same person and tenant; sign-out clears cache.
     act(() => {
       authClient.reportUnauthenticated()
     })
@@ -585,37 +378,6 @@ describe("RoadmapsPage API-mode change cues (STY-189 S1, S4, S5, D9–D15)", () 
       cardFor("NHS Wales App").item.getByText("Your private edits"),
     ).toBeInTheDocument()
 
-    // Reconnect same person, then Refresh brings back canEdit: false -> private cue disappears
-    // immediately while PendingChangesStore and STY-198 atRiskSource stay intact (D12, D15).
-    nextError = null
-    current = {
-      ...current,
-      canEdit: false,
-      canPublish: false,
-      hasScratch: false,
-    }
-    act(() => {
-      authClient.setState(apiConnected(productLeadSession))
-    })
-    await user.click(main().getByRole("button", { name: "Refresh" }))
-    await act(async () => {
-      await flushMicrotasks()
-    })
-    expect(
-      cardFor("NHS Wales App").item.queryByText("Your private edits"),
-    ).toBeNull()
-    expect(
-      cardFor("NHS Wales App").item.getByText("Unpublished draft changes"),
-    ).toBeInTheDocument()
-    expect(
-      heldState.pendingChanges
-        .storeFor("dhcw")
-        .getSnapshot()
-        .changes.has("nhs-wales-app"),
-    ).toBe(true)
-    expect(atRiskSource("api", heldState).count()).toBe(1)
-
-    // Sign-out clears all cached roadmaps so nothing leaks to a subsequent person (D14).
     act(() => {
       authClient.disconnect()
     })

@@ -19,6 +19,7 @@ import { createExternalStore } from "@/lib/external-store"
 
 import {
   cachedRoadmapItems,
+  cachedRoadmapListRevision,
   cachedRoadmaps,
   patchCachedScratchPresence,
 } from "../hooks/roadmap-queries"
@@ -246,8 +247,21 @@ export function createAppHeldState(
         : null,
     getItems: (tenantSlug, roadmapId) =>
       cachedRoadmapItems(queryClient, tenantSlug, roadmapId),
-    onScratchPresenceConfirmed: (tenantSlug, roadmapId, hasScratch) => {
-      patchCachedScratchPresence(queryClient, tenantSlug, roadmapId, hasScratch)
+    getListRevision: (tenantSlug) =>
+      cachedRoadmapListRevision(queryClient, tenantSlug),
+    onScratchPresenceConfirmed: (
+      tenantSlug,
+      roadmapId,
+      hasScratch,
+      confirmation,
+    ) => {
+      patchCachedScratchPresence(
+        queryClient,
+        tenantSlug,
+        roadmapId,
+        hasScratch,
+        confirmation,
+      )
     },
     ...(getAuthClient && {
       onUnauthenticated: () => {

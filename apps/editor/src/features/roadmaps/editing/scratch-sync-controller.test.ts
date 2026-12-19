@@ -14,6 +14,7 @@ import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-ite
 import { AppError } from "@/lib/errors"
 import { deferred, flushMicrotasks } from "@/test/deferred"
 
+import type { ScratchPresenceConfirmation } from "../hooks/roadmap-queries"
 import { createWriteHoldStore } from "../write-hold/write-hold-store"
 import { editItem, editRoadmap } from "./pending-changes"
 import { createPendingChangesStore } from "./pending-changes-store"
@@ -76,7 +77,10 @@ function setup({
   const store = createPendingChangesStore(() => latestItems)
   const writeHold = createWriteHoldStore()
   const onUnauthenticated = vi.fn()
-  const onScratchPresenceConfirmed = vi.fn<(hasScratch: boolean) => void>()
+  const onScratchPresenceConfirmed =
+    vi.fn<
+      (hasScratch: boolean, confirmation: ScratchPresenceConfirmation) => void
+    >()
 
   const controller = createScratchSyncController({
     tenantSlug: "dhcw",
@@ -3537,9 +3541,12 @@ describe("ScratchSyncController — recheckUnconfirmedSave and let-go isolation 
   it("reports confirmed server scratch presence on GET, PUT, undo auto-DELETE, explicit Discard and unreadable Discard only after confirmation (STY-189 D12–D13)", async () => {
     const ctx = setup()
 
-    // Initial hydrate absent -> false.
+    // Initial hydrate absent -> false (read confirmation).
     await hydrateAbsent(ctx)
-    expect(ctx.onScratchPresenceConfirmed).toHaveBeenLastCalledWith(false)
+    expect(ctx.onScratchPresenceConfirmed).toHaveBeenLastCalledWith(false, {
+      origin: "read",
+      listRevisionAtStart: 0,
+    })
     ctx.onScratchPresenceConfirmed.mockClear()
 
     // Edit starts PUT -> nothing reported while in flight.
@@ -3553,7 +3560,10 @@ describe("ScratchSyncController — recheckUnconfirmedSave and let-go isolation 
     // PUT confirmed -> true.
     ctx.double.writes[0]?.control.resolve(written(VERSION_1, T1))
     await flushMicrotasks()
-    expect(ctx.onScratchPresenceConfirmed).toHaveBeenCalledExactlyOnceWith(true)
+    expect(ctx.onScratchPresenceConfirmed).toHaveBeenCalledExactlyOnceWith(
+      true,
+      { origin: "write" },
+    )
     ctx.onScratchPresenceConfirmed.mockClear()
 
     // Undo back to zero starts auto-DELETE -> NOT cleared while in flight or on failure (D12).
@@ -3575,12 +3585,16 @@ describe("ScratchSyncController — recheckUnconfirmedSave and let-go isolation 
     await flushMicrotasks()
     expect(ctx.onScratchPresenceConfirmed).toHaveBeenCalledExactlyOnceWith(
       false,
+      { origin: "write" },
     )
     ctx.onScratchPresenceConfirmed.mockClear()
 
     // Confirmed Discard only reports false after server confirmation (D12).
     await syncTitle(ctx, "Second edit", VERSION_2, T2)
-    expect(ctx.onScratchPresenceConfirmed).toHaveBeenCalledExactlyOnceWith(true)
+    expect(ctx.onScratchPresenceConfirmed).toHaveBeenCalledExactlyOnceWith(
+      true,
+      { origin: "write" },
+    )
     ctx.onScratchPresenceConfirmed.mockClear()
 
     const discarding = ctx.controller.discard()
@@ -3590,6 +3604,7 @@ describe("ScratchSyncController — recheckUnconfirmedSave and let-go isolation 
     await expect(discarding).resolves.toEqual({ status: "discarded" })
     expect(ctx.onScratchPresenceConfirmed).toHaveBeenCalledExactlyOnceWith(
       false,
+      { origin: "write" },
     )
   })
 
@@ -3598,7 +3613,10 @@ describe("ScratchSyncController — recheckUnconfirmedSave and let-go isolation 
     const hydrating = ctx.controller.hydrate(roadmap, items)
     ctx.double.reads[0]?.control.resolve({ status: "unreadable" })
     await hydrating
-    expect(ctx.onScratchPresenceConfirmed).toHaveBeenCalledExactlyOnceWith(true)
+    expect(ctx.onScratchPresenceConfirmed).toHaveBeenCalledExactlyOnceWith(
+      true,
+      { origin: "read", listRevisionAtStart: 0 },
+    )
     ctx.onScratchPresenceConfirmed.mockClear()
 
     const discarding = ctx.controller.discardUnreadable()
@@ -3608,26 +3626,37 @@ describe("ScratchSyncController — recheckUnconfirmedSave and let-go isolation 
     await expect(discarding).resolves.toEqual({ status: "discarded" })
     expect(ctx.onScratchPresenceConfirmed).toHaveBeenCalledExactlyOnceWith(
       false,
+      { origin: "write" },
     )
   })
 
   it("reports confirmed scratch presence from checkPrivateEdits and ignores late answers after detach or let-go (STY-189 D12–D13)", async () => {
     const ctx = setup()
+    const readConfirm = { origin: "read", listRevisionAtStart: 0 } as const
 
     const p1 = ctx.controller.checkPrivateEdits(roadmap)
     ctx.double.privateChecks[0]?.control.resolve({ status: "present" })
     await expect(p1).resolves.toEqual({ status: "present" })
-    expect(ctx.onScratchPresenceConfirmed).toHaveBeenLastCalledWith(true)
+    expect(ctx.onScratchPresenceConfirmed).toHaveBeenLastCalledWith(
+      true,
+      readConfirm,
+    )
 
     const p2 = ctx.controller.checkPrivateEdits(roadmap)
     ctx.double.privateChecks[1]?.control.resolve({ status: "unreadable" })
     await expect(p2).resolves.toEqual({ status: "unreadable" })
-    expect(ctx.onScratchPresenceConfirmed).toHaveBeenLastCalledWith(true)
+    expect(ctx.onScratchPresenceConfirmed).toHaveBeenLastCalledWith(
+      true,
+      readConfirm,
+    )
 
     const p3 = ctx.controller.checkPrivateEdits(roadmap)
     ctx.double.privateChecks[2]?.control.resolve({ status: "absent" })
     await expect(p3).resolves.toEqual({ status: "absent" })
-    expect(ctx.onScratchPresenceConfirmed).toHaveBeenLastCalledWith(false)
+    expect(ctx.onScratchPresenceConfirmed).toHaveBeenLastCalledWith(
+      false,
+      readConfirm,
+    )
 
     ctx.onScratchPresenceConfirmed.mockClear()
     const p4 = ctx.controller.checkPrivateEdits(roadmap)
@@ -3663,6 +3692,7 @@ describe("ScratchSyncController — recheckUnconfirmedSave and let-go isolation 
     await saving
     expect(ctx.onScratchPresenceConfirmed).toHaveBeenCalledExactlyOnceWith(
       false,
+      { origin: "write" },
     )
 
     ctx.onScratchPresenceConfirmed.mockClear()
@@ -3693,12 +3723,33 @@ describe("ScratchSyncController — recheckUnconfirmedSave and let-go isolation 
     await flushMicrotasks()
     ctx.double.writes[0]?.control.resolve(written(VERSION_1, T1))
     await flushMicrotasks()
-    expect(ctx.onScratchPresenceConfirmed).toHaveBeenCalledExactlyOnceWith(true)
+    expect(ctx.onScratchPresenceConfirmed).toHaveBeenCalledExactlyOnceWith(
+      true,
+      { origin: "write" },
+    )
     ctx.onScratchPresenceConfirmed.mockClear()
 
     // The older checkPrivateEdits now resolves "absent" — must not overwrite true.
     ctx.double.privateChecks[0]?.control.resolve({ status: "absent" })
     await expect(olderCheck).resolves.toEqual({ status: "absent" })
+    expect(ctx.onScratchPresenceConfirmed).not.toHaveBeenCalled()
+
+    // checkPrivateEdits starts before an explicit Discard DELETE; the older "present"
+    // answer must not restore true after Discard confirms.
+    const beforeDiscardCheck = ctx.controller.checkPrivateEdits(roadmap)
+    await flushMicrotasks()
+    const discarding = ctx.controller.discard()
+    await flushMicrotasks()
+    ctx.double.discards[0]?.control.resolve({ status: "discarded" })
+    await expect(discarding).resolves.toEqual({ status: "discarded" })
+    expect(ctx.onScratchPresenceConfirmed).toHaveBeenCalledExactlyOnceWith(
+      false,
+      { origin: "write" },
+    )
+    ctx.onScratchPresenceConfirmed.mockClear()
+
+    ctx.double.privateChecks[1]?.control.resolve({ status: "present" })
+    await expect(beforeDiscardCheck).resolves.toEqual({ status: "present" })
     expect(ctx.onScratchPresenceConfirmed).not.toHaveBeenCalled()
 
     // Also ignored when resolving while a controller write is still in flight.
@@ -3708,7 +3759,7 @@ describe("ScratchSyncController — recheckUnconfirmedSave and let-go isolation 
       editRoadmap(current, roadmap, { title: "In-flight edit" }),
     )
     await flushMicrotasks()
-    ctx.double.privateChecks[1]?.control.resolve({ status: "absent" })
+    ctx.double.privateChecks[2]?.control.resolve({ status: "absent" })
     await expect(duringWriteCheck).resolves.toEqual({ status: "absent" })
     expect(ctx.onScratchPresenceConfirmed).not.toHaveBeenCalled()
   })

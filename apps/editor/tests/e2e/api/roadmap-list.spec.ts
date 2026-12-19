@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test"
 
+import { expectNoAxeViolations } from "../fixtures/axe"
 import { tabTo } from "../fixtures/keyboard"
 import { boxesOf, contentRight, scrollsSideways } from "../fixtures/layout"
 import { focusColours, indicatorOf, useLanguage } from "../fixtures/look"
@@ -99,6 +100,7 @@ test("in Cymraeg at 375px, a card carrying both change cues wraps cleanly in All
     main.getByText("Eich golygiadau preifat", { exact: true }),
   ).toBeVisible()
   expect(await scrollsSideways(page)).toBe(false)
+  await expectNoAxeViolations(page, "light")
 
   await main.getByRole("button", { name: "Neilltuwyd i chi (1)" }).click()
   await expect(

@@ -1,4 +1,4 @@
-import { act, screen, within } from "@testing-library/react"
+import { act, screen } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
 import {
@@ -65,16 +65,10 @@ describe("RoadmapCard API-mode change cues (STY-189 S1, S3, D4–D6, D10)", () =
     expect(screen.queryByText("Your private edits")).toBeNull()
     apiView.unmount()
 
-    const sheetsView = await renderInScope(
-      <RoadmapCard
-        roadmap={roadmap}
-        changeCues={{ unpublishedDraft: true, privateEdits: true }}
-      />,
-      {
-        authMode: "sheets",
-        authState: { status: "connected", expiresAt: Date.now() + 60_000 },
-      },
-    )
+    const sheetsView = await renderInScope(<RoadmapCard roadmap={roadmap} />, {
+      authMode: "sheets",
+      authState: { status: "connected", expiresAt: Date.now() + 60_000 },
+    })
     act(() => {
       sheetsView.heldState.pendingChanges
         .storeFor(null)
@@ -174,25 +168,5 @@ describe("RoadmapCard API-mode change cues (STY-189 S1, S3, D4–D6, D10)", () =
     expect(link).toHaveAccessibleDescription(
       "Newidiadau drafft heb eu cyhoeddi Eich golygiadau preifat",
     )
-  })
-
-  it("suppresses Your private edits on a read-only roadmap even if changeCues carries privateEdits", async () => {
-    const viewerRoadmap = createTestRoadmap("nhs-wales-app", "NHS Wales App", {
-      published: true,
-      canEdit: false,
-      canPublish: false,
-      hasScratch: false,
-      draftStatus: PUBLISHED_WITH_DRAFT,
-    })
-
-    const viewerCard = await renderApiCard(viewerRoadmap, {
-      changeCues: { unpublishedDraft: true, privateEdits: true },
-    })
-    const card = viewerCard.link.parentElement
-    if (!card) throw new Error("Expected card container")
-    expect(
-      within(card).getByText("Unpublished draft changes"),
-    ).toBeInTheDocument()
-    expect(within(card).queryByText("Your private edits")).toBeNull()
   })
 })

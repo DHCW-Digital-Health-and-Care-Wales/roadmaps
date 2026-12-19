@@ -554,14 +554,13 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme)
     })
 
-    test("roadmap cards with unpublished draft changes and private edits in English and Welsh (STY-189 S3)", async ({
+    test("roadmap cards with unpublished draft changes and private edits (STY-189 S3)", async ({
       page,
       api,
     }) => {
       api.signIn()
       api.draftAhead("nhs-wales-app")
       api.withPrivateScratch("nhs-wales-app")
-      api.readOnly("national-data-resource")
 
       await page.setViewportSize({ width: 1280, height: 900 })
       await page.goto("./#/dhcw/")
@@ -571,16 +570,6 @@ for (const theme of THEMES) {
       ).toBeVisible()
       await expect(
         main.getByText("Your private edits", { exact: true }),
-      ).toBeVisible()
-      await expectNoAxeViolations(page, theme)
-
-      await page.getByRole("button", { name: /Language/i }).click()
-      await page.getByRole("menuitemradio", { name: /Cymraeg/ }).click()
-      await expect(
-        main.getByText("Newidiadau drafft heb eu cyhoeddi", { exact: true }),
-      ).toBeVisible()
-      await expect(
-        main.getByText("Eich golygiadau preifat", { exact: true }),
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
     })

@@ -317,7 +317,7 @@ describe("useRoadmapChangeCues (STY-189 S1, S4, S5, D9, D11–D15)", () => {
       await savePromise
     })
 
-    // Immediately after Save (before the next PUT completes): both cues appear!
+    // Immediately after Save, before the follow-up PUT completes, both cues appear.
     currentRoadmaps = [savedRoadmap]
     rerender()
     expect(dhcwScratch.writes).toHaveLength(2)

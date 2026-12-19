@@ -17,6 +17,9 @@ import { createScratchSyncRegistry } from "./scratch-sync-registry"
 import {
   createControlledScratchRepository,
   hydrateControllerAbsent,
+  loaded,
+  SCRATCH_TEST_TIME_1,
+  SCRATCH_TEST_VERSION_1,
   syncRoadmapEdit,
 } from "./testing/controlled-scratch-repository"
 
@@ -432,5 +435,50 @@ describe("createHeldState (STY-109 D10, D14, D17)", () => {
       )?.[0]?.hasScratch,
     ).toBe(false)
     expect(atRisk.count()).toBe(0)
+  })
+
+  it("does not let a delayed scratch GET restore hasScratch after a newer list refresh (STY-189 S5, D11)", async () => {
+    const queryClient = new QueryClient()
+    const scratch = createControlledScratchRepository()
+    const beforeRefresh = createTestRoadmap("producta", "Product A", {
+      canEdit: true,
+      hasScratch: true,
+    })
+    const afterRefresh = { ...beforeRefresh, hasScratch: false }
+    queryClient.setQueryData(roadmapKeysFor("dhcw").list(), [beforeRefresh])
+    queryClient.setQueryData(roadmapKeysFor("dhcw").items("producta"), items)
+
+    const held = createAppHeldState(queryClient, {
+      scratchRepositoryFor: (tenant) =>
+        tenant === "dhcw" ? scratch.repository : null,
+    })
+
+    // Tab B starts hydrating GET .../scratch before Tab A saves.
+    const controller = held.scratchSync.controllerFor("dhcw", "producta")
+    const hydrating = controller?.hydrate(beforeRefresh, items)
+    await flushMicrotasks()
+    expect(scratch.reads).toHaveLength(1)
+
+    // Tab A saves and Tab B completes a newer list refresh returning hasScratch: false.
+    queryClient.setQueryData(roadmapKeysFor("dhcw").list(), [afterRefresh])
+
+    // The older scratch GET now resolves "loaded": must not overwrite the newer list.
+    scratch.reads[0]?.control.resolve(
+      loaded({
+        version: SCRATCH_TEST_VERSION_1,
+        updatedAt: SCRATCH_TEST_TIME_1,
+        changes: editRoadmap(NO_CHANGES, beforeRefresh, {
+          title: "Saved in Tab A",
+        }),
+      }),
+    )
+    await hydrating
+
+    expect(
+      queryClient.getQueryData<readonly Roadmap[]>(
+        roadmapKeysFor("dhcw").list(),
+      )?.[0]?.hasScratch,
+    ).toBe(false)
+    expect(held.scratchSync.unsyncedRoadmapCount()).toBe(0)
   })
 })

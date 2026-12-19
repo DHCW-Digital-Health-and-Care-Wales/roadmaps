@@ -8,7 +8,6 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { localise } from "@/domain/roadmap/localised-text"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import {
-  hasAnyChangeCue,
   NO_CHANGE_CUES,
   type RoadmapChangeCues,
 } from "@/domain/roadmap/roadmap-change-cues"
@@ -23,7 +22,7 @@ import { useContent } from "../hooks/use-content"
 import type { CardLeads } from "../hooks/use-roadmaps-with-leads"
 import { leadNames } from "../lead-names"
 import { useWorkspaceLinks } from "../navigation/workspace-links"
-import { CHANGE_CUE_DEFINITIONS } from "./change-cue-items"
+import { CHANGE_CUE_DEFINITIONS } from "./change-cue-definitions"
 import { ContentText } from "./content-text"
 import { ListMismatchBadges } from "./list-mismatch-badges"
 import { NotPublishedBadge } from "./not-published-badge"
@@ -53,7 +52,7 @@ export interface RoadmapCardProps {
   leads?: CardLeads | undefined
   /**
    * Reconciled API-mode change cues from `useRoadmapChangeCues` (`STY-189` Design 1C).
-   * Defaults to `NO_CHANGE_CUES` and is ignored in Google Sheets mode.
+   * Defaults to `NO_CHANGE_CUES`; the hook returns `NO_CHANGE_CUES` in Google Sheets mode.
    */
   changeCues?: RoadmapChangeCues | undefined
 }
@@ -91,14 +90,7 @@ export function RoadmapCard({
   const isApiMode = mode === "api"
   const pendingChanges = useRoadmapChanges(roadmap.id)
   const changed = !isApiMode && countChanges(pendingChanges) > 0
-  const resolvedCues: RoadmapChangeCues =
-    isApiMode && hasAnyChangeCue(changeCues)
-      ? {
-          unpublishedDraft: changeCues.unpublishedDraft,
-          privateEdits: roadmap.canEdit && changeCues.privateEdits,
-        }
-      : NO_CHANGE_CUES
-  const hasChangeCues = hasAnyChangeCue(resolvedCues)
+  const activeCues = CHANGE_CUE_DEFINITIONS.filter(({ key }) => changeCues[key])
 
   const title = localise(roadmap.title, language)
   const family = showsFamily && roadmap.family ? content(roadmap.family) : null
@@ -122,7 +114,7 @@ export function RoadmapCard({
       : (formatCalendarDate(roadmap.lastUpdated, t) ?? null)
   // Which parts the roadmap has. Each is its own description, so a screen reader pauses
   // between them; the keys are the suffixes of the ids the JSX gives the parts.
-  const has = {
+  const headerParts = {
     family: family !== null,
     category: category !== null,
     status: status !== null,
@@ -131,27 +123,28 @@ export function RoadmapCard({
     notPublished: !roadmap.published,
     assigned,
     changes: changed,
-    unpublishedDraft: resolvedCues.unpublishedDraft,
-    privateEdits: resolvedCues.privateEdits,
+  }
+  const bodyParts = {
     summary: summary !== null,
     productLead: productLead !== null,
     leads: named !== null,
     updated: updated !== null,
   }
-  const hasHeader =
-    has.family ||
-    has.category ||
-    has.status ||
-    has.outOfStep ||
-    has.familyNotListed ||
-    has.notPublished ||
-    has.assigned ||
-    has.changes
+  const hasHeader = Object.values(headerParts).some(Boolean)
   const hasFooter =
-    has.productLead || has.leads || leads?.kind === "loading" || has.updated
-  const describedBy = Object.entries(has)
-    .filter(([, present]) => present)
-    .map(([part]) => `${id}-${part}`)
+    bodyParts.productLead ||
+    bodyParts.leads ||
+    leads?.kind === "loading" ||
+    bodyParts.updated
+  const describedBy = [
+    ...Object.entries(headerParts)
+      .filter(([, present]) => present)
+      .map(([part]) => `${id}-${part}`),
+    ...activeCues.map(({ key }) => `${id}-${key}`),
+    ...Object.entries(bodyParts)
+      .filter(([, present]) => present)
+      .map(([part]) => `${id}-${part}`),
+  ]
 
   return (
     <div className="group relative flex h-full min-h-18 items-stretch gap-3.5 border bg-card p-4 text-card-foreground shadow-card-bar hover:border-input has-focus-visible:focus-ring">
@@ -217,23 +210,21 @@ export function RoadmapCard({
               )}
             </div>
           )}
-          {hasChangeCues && (
-            <div className="flex flex-wrap gap-x-4 gap-y-1.5 border-t border-border pt-2 text-body-xs text-card-foreground">
-              {CHANGE_CUE_DEFINITIONS.map(({ key, icon: Icon, labelKey }) =>
-                resolvedCues[key] ? (
-                  <span
-                    key={key}
-                    id={`${id}-${key}`}
-                    className="inline-flex items-center gap-1.5 font-bold wrap-anywhere"
-                  >
-                    <Icon
-                      className="size-4 shrink-0 text-status-info-fg"
-                      aria-hidden="true"
-                    />
-                    {t(labelKey)}
-                  </span>
-                ) : null,
-              )}
+          {activeCues.length > 0 && (
+            <div className="flex flex-wrap gap-x-4 gap-y-1.5 border-t border-border pt-2 text-body-xs">
+              {activeCues.map(({ key, icon: Icon, labelKey }) => (
+                <span
+                  key={key}
+                  id={`${id}-${key}`}
+                  className="inline-flex items-center gap-1.5 font-bold wrap-anywhere"
+                >
+                  <Icon
+                    className="size-4 shrink-0 text-status-info-fg"
+                    aria-hidden="true"
+                  />
+                  {t(labelKey)}
+                </span>
+              ))}
             </div>
           )}
           {summary !== null && (

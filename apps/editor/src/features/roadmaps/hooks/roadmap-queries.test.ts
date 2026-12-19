@@ -311,7 +311,7 @@ describe("patchCachedScratchPresence (STY-189 D12–D14)", () => {
     )
   })
 
-  it("preserves an active list-refresh error and session-end invalidation while patching hasScratch (STY-189 S5, D14)", async () => {
+  it("preserves an active list-refresh error while patching hasScratch (STY-189 S5, D14)", async () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     })
@@ -428,5 +428,81 @@ describe("patchCachedScratchPresence (STY-189 D12–D14)", () => {
     } finally {
       unsubscribe()
     }
+  })
+
+  it("cancels an inactive in-flight list fetch cleanly without leaving fetchStatus stuck on fetching (STY-189 D12–D13)", async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const key = roadmapKeysFor("dhcw").list()
+    const clean = createTestRoadmap("producta", "NHS Wales App", {
+      canEdit: true,
+      hasScratch: false,
+    })
+    const withScratch = { ...clean, hasScratch: true }
+    queryClient.setQueryData(key, [clean])
+
+    const staleRead = deferred<Roadmap[]>()
+    const inFlight = queryClient.query({
+      queryKey: key,
+      queryFn: () => staleRead.promise,
+    })
+    await flushMicrotasks()
+    expect(queryClient.getQueryState(key)?.fetchStatus).toBe("fetching")
+    expect(queryClient.isFetching({ queryKey: key })).toBe(1)
+
+    patchCachedScratchPresence(queryClient, "dhcw", "producta", true, {
+      origin: "write",
+    })
+
+    expect(queryClient.getQueryData<readonly Roadmap[]>(key)).toEqual([
+      withScratch,
+    ])
+    expect(queryClient.getQueryState(key)).toMatchObject({
+      fetchStatus: "idle",
+      isInvalidated: true,
+    })
+    expect(queryClient.isFetching({ queryKey: key })).toBe(0)
+
+    staleRead.resolve([clean])
+    await inFlight.catch(() => undefined)
+    await flushMicrotasks()
+    expect(queryClient.getQueryData<readonly Roadmap[]>(key)).toEqual([
+      withScratch,
+    ])
+  })
+
+  it("ignores a delayed scratch read superseded by a newer list observation, while keeping confirmed writes (STY-189 S5, D11)", () => {
+    const queryClient = new QueryClient()
+    const key = roadmapKeysFor("dhcw").list()
+    const beforeRefresh = createTestRoadmap("producta", "NHS Wales App", {
+      canEdit: true,
+      hasScratch: true,
+    })
+    const afterRefresh = { ...beforeRefresh, hasScratch: false }
+
+    queryClient.setQueryData(key, [beforeRefresh])
+    const listRevisionAtStart =
+      queryClient.getQueryState(key)?.dataUpdateCount ?? 0
+
+    // Newer list refresh succeeds with hasScratch: false.
+    queryClient.setQueryData(key, [afterRefresh])
+
+    // Delayed scratch GET started before the refresh must not restore hasScratch: true.
+    patchCachedScratchPresence(queryClient, "dhcw", "producta", true, {
+      origin: "read",
+      listRevisionAtStart,
+    })
+    expect(queryClient.getQueryData<readonly Roadmap[]>(key)).toEqual([
+      afterRefresh,
+    ])
+
+    // A later confirmed write still updates cached hasScratch.
+    patchCachedScratchPresence(queryClient, "dhcw", "producta", true, {
+      origin: "write",
+    })
+    expect(queryClient.getQueryData<readonly Roadmap[]>(key)).toEqual([
+      beforeRefresh,
+    ])
   })
 })

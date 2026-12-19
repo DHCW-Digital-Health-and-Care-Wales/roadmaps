@@ -31,6 +31,7 @@ import { unsyncedChanges } from "@/domain/roadmap/unsynced-changes"
 import { AppError, type AppErrorKind, toAppError } from "@/lib/errors"
 import { createExternalStore } from "@/lib/external-store"
 
+import type { ScratchPresenceConfirmation } from "../hooks/roadmap-queries"
 import type { WriteHoldStore, WriteStamp } from "../write-hold/write-hold-store"
 import {
   countChanges,
@@ -212,12 +213,18 @@ export interface ScratchSyncControllerOptions {
   readonly getPersonId: () => string | null
   readonly onUnauthenticated?: (() => void) | undefined
   /**
+   * Returns the current observation count of the tenant's cached roadmap list so scratch
+   * reads can detect when a newer list refresh supersedes a delayed GET (`STY-189` D11).
+   */
+  readonly getListRevision?: (() => number) | undefined
+  /**
    * Called after a confirmed server response establishes whether this caller holds a
-   * server private scratch for this roadmap (`STY-189` D12–D13), only while the
+   * server private scratch for this roadmap (`STY-189` D11–D13), only while the
    * controller's run generation and tenant write-hold scope remain live.
    */
   readonly onScratchPresenceConfirmed?:
-    ((hasScratch: boolean) => void) | undefined
+    | ((hasScratch: boolean, confirmation: ScratchPresenceConfirmation) => void)
+    | undefined
 }
 
 type ResumeKind =
@@ -284,6 +291,7 @@ export function createScratchSyncController({
   getItems,
   getPersonId,
   onUnauthenticated,
+  getListRevision,
   onScratchPresenceConfirmed,
 }: ScratchSyncControllerOptions): ScratchSyncController {
   const external = createExternalStore(INITIAL_SNAPSHOT)
@@ -581,22 +589,30 @@ export function createScratchSyncController({
     }
   }
 
-  const reportPresence = (hasScratch: boolean): void => {
+  const reportPresence = (
+    hasScratch: boolean,
+    confirmation: ScratchPresenceConfirmation,
+  ): void => {
     presenceSeq += 1
-    onScratchPresenceConfirmed?.(hasScratch)
+    onScratchPresenceConfirmed?.(hasScratch, confirmation)
   }
 
   const reportPresenceFromStatus = (
-    status: "loaded" | "present" | "unreadable" | "absent" | "not-found",
+    status: (ReadScratchOutcome | CheckPrivateEditsOutcome)["status"],
+    listRevisionAtStart: number,
   ): void => {
+    const confirmation: ScratchPresenceConfirmation = {
+      origin: "read",
+      listRevisionAtStart,
+    }
     if (
       status === "loaded" ||
       status === "present" ||
       status === "unreadable"
     ) {
-      reportPresence(true)
+      reportPresence(true, confirmation)
     } else if (status === "absent") {
-      reportPresence(false)
+      reportPresence(false, confirmation)
     }
   }
 
@@ -617,7 +633,7 @@ export function createScratchSyncController({
       pendingTagsByKey.delete(key)
     }
     mergeTagsByKey(pendingTagsByKey, outcome.pendingTags)
-    reportPresence(true)
+    reportPresence(true, { origin: "write" })
   }
 
   /**
@@ -659,12 +675,13 @@ export function createScratchSyncController({
   ): Promise<ReadScratchOutcome | null> => {
     const abort = new AbortController()
     readAbort = abort
+    const listRevisionAtStart = getListRevision?.() ?? 0
     try {
       const outcome = await repository.readScratch(roadmap, items, {
         signal: abort.signal,
       })
       if (!stillCurrentOrDetach(runGen, stamp)) return null
-      reportPresenceFromStatus(outcome.status)
+      reportPresenceFromStatus(outcome.status, listRevisionAtStart)
       return outcome
     } finally {
       if (readAbort === abort) readAbort = null
@@ -1234,7 +1251,7 @@ export function createScratchSyncController({
         switch (outcome.status) {
           case "discarded":
             clearTrackedServerState()
-            reportPresence(false)
+            reportPresence(false, { origin: "write" })
             phase = "synced"
             publish()
             return
@@ -1301,7 +1318,7 @@ export function createScratchSyncController({
   ): Promise<void> => {
     switch (outcome.status) {
       case "discarded":
-        reportPresence(false)
+        reportPresence(false, { origin: "write" })
         discardLocally({ clearDroppedOrphans: true })
         finishOutcome(req, { status: "discarded" })
         return
@@ -1568,7 +1585,7 @@ export function createScratchSyncController({
           // redundant DELETE, and edits or undos made during Save (including while
           // `afterSaved` awaits read-back) sync with expectedVersion: null (D5, D9).
           clearTrackedServerState()
-          reportPresence(saveOutcome.roadmap.hasScratch)
+          reportPresence(saveOutcome.roadmap.hasScratch, { origin: "write" })
           droppedOrphanCount = 0
           staleCacheAfterUnconfirmedSave = false
           const after = req.options.afterSaved
@@ -1626,7 +1643,7 @@ export function createScratchSyncController({
           return
         case "unreadable":
           inFlightSave = null
-          reportPresence(true)
+          reportPresence(true, { origin: "write" })
           enterUnreadable()
           finishOutcome(req, saveOutcome)
           return
@@ -2091,17 +2108,20 @@ export function createScratchSyncController({
     assertOwnsRoadmap(roadmap)
     const runGen = generation
     const startSeq = presenceSeq
+    const listRevisionAtStart = getListRevision?.() ?? 0
     const stamp = writeHold.stamp(tenantSlug)
     return repository
       .checkPrivateEdits(roadmap, options)
       .then((outcome) => {
+        // Ignore stale answers when a newer write started or confirmed while this
+        // read was in flight, or after detach / let-go (STY-189 D11–D13).
         if (
           runGen === generation &&
           !writeHold.isLetGo(stamp, tenantSlug) &&
           !busy &&
           presenceSeq === startSeq
         ) {
-          reportPresenceFromStatus(outcome.status)
+          reportPresenceFromStatus(outcome.status, listRevisionAtStart)
         }
         return outcome
       })

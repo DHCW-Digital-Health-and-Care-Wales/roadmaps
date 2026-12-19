@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react"
 import { useRoadmapScope } from "../roadmap-scope"
 import { atRiskSource } from "./at-risk-source"
 import { useHeldState } from "./held-state-context"
+import { EMPTY_UNSYNCED_IDS } from "./scratch-sync-registry"
 import type {
   ScratchSyncController,
   ScratchSyncSnapshot,
@@ -10,7 +11,6 @@ import type {
 
 const NOOP_UNSUBSCRIBE = () => undefined
 const NOOP_SUBSCRIBE = () => NOOP_UNSUBSCRIBE
-const EMPTY_UNSYNCED_IDS: ReadonlySet<string> = new Set()
 
 /**
  * The API-mode private scratch sync controller for `(tenantSlug, roadmapId)`, or `null`

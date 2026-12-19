@@ -9,8 +9,11 @@ import { CARYS, expect, test } from "./fixtures/test"
 // proves what jsdom cannot — that a confirmed private edit persists as `hasScratch: true`
 // across a full browser reload, that saving clears `hasScratch`, and that a published
 // roadmap with a newer saved draft surfaces `hasUnpublishedChanges: true` on reload.
-// Publication rollback/unpublish, Viewer isolation, Tab B stale refresh and access loss
-// are held by `roadmaps-page-change-cues.test.tsx`, `choosing-published-version.spec.ts`
+// Publication rollback and unpublish list-cache patches are held by
+// `use-snapshot-publication-review.test.tsx`, `use-unpublish-roadmap.test.tsx`,
+// `roadmap-change-cues.test.ts` and `choosing-published-version.spec.ts`; Tab B stale
+// refresh and access loss are held by `use-roadmap-change-cues.test.tsx` and
+// `held-state.test.ts`; Viewer isolation is held by `roadmaps-page-change-cues.test.tsx`
 // and the API authorisation suite.
 
 function cardFor(page: Page, title: string): Locator {

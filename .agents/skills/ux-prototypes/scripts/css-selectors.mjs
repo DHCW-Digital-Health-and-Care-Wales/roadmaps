@@ -4,6 +4,52 @@
 const DYNAMIC_PSEUDO =
   /^:(?:hover|focus-visible|focus-within|focus|active|target)(?![\w-])/i
 
+function consumeQuotedChar(selector, state, onVerbatim) {
+  const char = selector[state.i]
+  if (char === "\\" && state.i + 1 < selector.length) {
+    state.i += 1
+    onVerbatim?.(char + selector[state.i])
+    return
+  }
+  if (char === state.quote) state.quote = ""
+  onVerbatim?.(char)
+}
+
+function consumeLexicalToken(selector, state, onVerbatim) {
+  if (state.quote) {
+    consumeQuotedChar(selector, state, onVerbatim)
+    return true
+  }
+  const char = selector[state.i]
+  if (char === "\\" && state.i + 1 < selector.length) {
+    state.i += 1
+    onVerbatim?.(char + selector[state.i])
+    return true
+  }
+  if (char === '"' || char === "'") {
+    state.quote = char
+    onVerbatim?.(char)
+    return true
+  }
+  if (char === "[") {
+    state.bracket += 1
+    onVerbatim?.(char)
+    return true
+  }
+  if (char === "]") {
+    state.bracket = Math.max(0, state.bracket - 1)
+    onVerbatim?.(char)
+    return true
+  }
+  return false
+}
+
+function updateParenDepth(char, state) {
+  if (state.bracket !== 0) return
+  if (char === "(") state.paren += 1
+  else if (char === ")") state.paren = Math.max(0, state.paren - 1)
+}
+
 /**
  * Walks `selector`, advancing past quoted strings, backslash escapes and `[` /
  * `]` brackets (passing each skipped token to `onVerbatim(chunk)` when
@@ -13,49 +59,18 @@ const DYNAMIC_PSEUDO =
  * `false` stops walking early.
  */
 function walkSelector(selector, startIndex, onChar, onVerbatim) {
-  let paren = 0
-  let bracket = 0
-  let quote = ""
-  for (let i = startIndex; i < selector.length; i += 1) {
-    const char = selector[i]
-    if (quote) {
-      if (char === "\\" && i + 1 < selector.length) {
-        i += 1
-        onVerbatim?.(char + selector[i])
-      } else {
-        if (char === quote) quote = ""
-        onVerbatim?.(char)
-      }
-      continue
-    }
-    if (char === "\\" && i + 1 < selector.length) {
-      i += 1
-      onVerbatim?.(char + selector[i])
-      continue
-    }
-    if (char === '"' || char === "'") {
-      quote = char
-      onVerbatim?.(char)
-      continue
-    }
-    if (char === "[") {
-      bracket += 1
-      onVerbatim?.(char)
-      continue
-    }
-    if (char === "]") {
-      bracket = Math.max(0, bracket - 1)
-      onVerbatim?.(char)
-      continue
-    }
-    if (bracket === 0) {
-      if (char === "(") paren += 1
-      else if (char === ")") paren = Math.max(0, paren - 1)
-    }
-    const result = onChar(char, i, { paren, bracket })
+  const state = { i: startIndex, paren: 0, bracket: 0, quote: "" }
+  for (; state.i < selector.length; state.i += 1) {
+    if (consumeLexicalToken(selector, state, onVerbatim)) continue
+    const char = selector[state.i]
+    updateParenDepth(char, state)
+    const result = onChar(char, state.i, {
+      paren: state.paren,
+      bracket: state.bracket,
+    })
     if (result === false) return
     if (typeof result === "number") {
-      i = result
+      state.i = result
       continue
     }
     onVerbatim?.(char)

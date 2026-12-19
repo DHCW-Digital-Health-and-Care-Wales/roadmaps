@@ -114,6 +114,21 @@ function hasSetsChanged(doc, hasSelectors, beforeHasSets) {
   return false
 }
 
+function isEligibleSvgElement(el, blocked) {
+  if (
+    el.namespaceURI !== SVG_NS ||
+    !ALLOWED_SVG_TAGS.has(el.localName) ||
+    blocked.has(el)
+  ) {
+    return false
+  }
+  return ![...el.attributes].some(
+    (attr) =>
+      FORBIDDEN_SVG_ATTRS.has(attr.name.toLowerCase()) ||
+      LOCAL_URL_REF.test(attr.value),
+  )
+}
+
 /**
  * Clones an eligible `<svg>`'s descendants into a `<g>` without whitespace-only
  * text nodes, returning `{ key, holder }`, or `null` if ineligible.
@@ -128,21 +143,8 @@ function canonicalSvgChildren(doc, svg, blocked) {
         if (/^\s*$/.test(child.nodeValue)) continue
         return false
       }
-      if (child.nodeType !== 1) return false
-      if (
-        child.namespaceURI !== SVG_NS ||
-        !ALLOWED_SVG_TAGS.has(child.localName) ||
-        blocked.has(child)
-      ) {
+      if (child.nodeType !== 1 || !isEligibleSvgElement(child, blocked)) {
         return false
-      }
-      for (const attr of child.attributes) {
-        if (
-          FORBIDDEN_SVG_ATTRS.has(attr.name.toLowerCase()) ||
-          LOCAL_URL_REF.test(attr.value)
-        ) {
-          return false
-        }
       }
       elementCount += 1
       const clone = child.cloneNode(false)
@@ -164,6 +166,78 @@ function savesSpriteBytes(key, id, count) {
   return afterBytes < beforeBytes
 }
 
+function groupEligibleSvgs(doc, svgs, blocked) {
+  const groups = new Map()
+  for (const svg of svgs) {
+    const canonical = canonicalSvgChildren(doc, svg, blocked)
+    if (!canonical) continue
+    let group = groups.get(canonical.key)
+    if (!group) {
+      group = { holder: canonical.holder, svgs: [] }
+      groups.set(canonical.key, group)
+    }
+    group.svgs.push(svg)
+  }
+  return groups
+}
+
+function nextSpriteId(existingIds, startNum) {
+  let candidate = startNum
+  while (existingIds.has(`uxp-svg-${candidate}`)) candidate += 1
+  return { id: `uxp-svg-${candidate}`, candidate }
+}
+
+// Swap greedily and keep each replacement only if no non-box-sizing rule
+// starts matching the inserted <use> (e.g. `svg use`, `.icon [href]`,
+// `:only-child`) and every `:has()` match set stays unchanged. Because
+// swaps accumulate, shared-ancestor selectors like `.pair:has(path)` keep
+// whichever icon preserves the match while unrelated icons still share.
+function swapGroupSvgs(
+  doc,
+  svgs,
+  id,
+  nonBoxSelectors,
+  hasSelectors,
+  beforeHasSets,
+) {
+  const swapped = []
+  for (const svg of svgs) {
+    const original = [...svg.childNodes]
+    const use = doc.createElementNS(SVG_NS, "use")
+    use.setAttribute("href", `#${id}`)
+    svg.replaceChildren(use)
+    const matchedUse = nonBoxSelectors.some((sel) => use.matches(sel))
+    const changedHas =
+      !matchedUse &&
+      hasSelectors.length > 0 &&
+      hasSetsChanged(doc, hasSelectors, beforeHasSets)
+    if (matchedUse || changedHas) {
+      svg.replaceChildren(...original)
+    } else {
+      swapped.push({ svg, original })
+    }
+  }
+  return swapped
+}
+
+function insertSpriteDefs(doc, main, defs) {
+  defs.append("\n")
+  const sprite = doc.createElementNS(SVG_NS, "svg")
+  sprite.setAttribute("width", "0")
+  sprite.setAttribute("height", "0")
+  sprite.setAttribute("style", "position:absolute")
+  sprite.setAttribute("aria-hidden", "true")
+  sprite.append(defs)
+  if (
+    main.firstChild?.nodeType === 3 &&
+    /^[ \t]*\r?\n/.test(main.firstChild.nodeValue)
+  ) {
+    main.prepend("\n", sprite)
+  } else {
+    main.prepend("\n", sprite, "\n")
+  }
+}
+
 function deduplicateInlineSvgs(doc, main, rules) {
   const svgs = [...main.querySelectorAll("svg")].filter(
     (svg) => !svg.parentElement?.closest("svg"),
@@ -182,18 +256,7 @@ function deduplicateInlineSvgs(doc, main, rules) {
   )
   if (hasUnsupportedSelector) return
 
-  const groups = new Map()
-  for (const svg of svgs) {
-    const canonical = canonicalSvgChildren(doc, svg, blocked)
-    if (!canonical) continue
-    let group = groups.get(canonical.key)
-    if (!group) {
-      group = { holder: canonical.holder, svgs: [] }
-      groups.set(canonical.key, group)
-    }
-    group.svgs.push(svg)
-  }
-
+  const groups = groupEligibleSvgs(doc, svgs, blocked)
   const hasSelectors = nonBoxSelectors.filter((sel) => HAS_SELECTOR.test(sel))
   const beforeHasSets = hasSelectors.map(
     (sel) => new Set(doc.querySelectorAll(sel)),
@@ -206,34 +269,17 @@ function deduplicateInlineSvgs(doc, main, rules) {
 
   for (const [key, group] of groups) {
     if (group.svgs.length < 2) continue
-    let candidate = nextNum
-    while (existingIds.has(`uxp-svg-${candidate}`)) candidate += 1
-    const id = `uxp-svg-${candidate}`
+    const { id, candidate } = nextSpriteId(existingIds, nextNum)
     if (!savesSpriteBytes(key, id, group.svgs.length)) continue
 
-    // Swap greedily and keep each replacement only if no non-box-sizing rule
-    // starts matching the inserted <use> (e.g. `svg use`, `.icon [href]`,
-    // `:only-child`) and every `:has()` match set stays unchanged. Because
-    // swaps accumulate, shared-ancestor selectors like `.pair:has(path)` keep
-    // whichever icon preserves the match while unrelated icons still share.
-    const swapped = []
-    for (const svg of group.svgs) {
-      const original = [...svg.childNodes]
-      const use = doc.createElementNS(SVG_NS, "use")
-      use.setAttribute("href", `#${id}`)
-      svg.replaceChildren(use)
-      const matchedUse = nonBoxSelectors.some((sel) => use.matches(sel))
-      const changedHas =
-        !matchedUse &&
-        hasSelectors.length > 0 &&
-        hasSetsChanged(doc, hasSelectors, beforeHasSets)
-      if (matchedUse || changedHas) {
-        svg.replaceChildren(...original)
-      } else {
-        swapped.push({ svg, original })
-      }
-    }
-
+    const swapped = swapGroupSvgs(
+      doc,
+      group.svgs,
+      id,
+      nonBoxSelectors,
+      hasSelectors,
+      beforeHasSets,
+    )
     if (swapped.length < 2 || !savesSpriteBytes(key, id, swapped.length)) {
       for (const { svg, original } of swapped) svg.replaceChildren(...original)
       continue
@@ -245,22 +291,7 @@ function deduplicateInlineSvgs(doc, main, rules) {
     defs.append("\n", group.holder)
   }
 
-  if (defs.children.length === 0) return
-  defs.append("\n")
-  const sprite = doc.createElementNS(SVG_NS, "svg")
-  sprite.setAttribute("width", "0")
-  sprite.setAttribute("height", "0")
-  sprite.setAttribute("style", "position:absolute")
-  sprite.setAttribute("aria-hidden", "true")
-  sprite.append(defs)
-  if (
-    main.firstChild?.nodeType === 3 &&
-    /^[ \t]*\r?\n/.test(main.firstChild.nodeValue)
-  ) {
-    main.prepend("\n", sprite)
-  } else {
-    main.prepend("\n", sprite, "\n")
-  }
+  if (defs.children.length > 0) insertSpriteDefs(doc, main, defs)
 }
 
 function deduplicateDataImages(doc, main) {

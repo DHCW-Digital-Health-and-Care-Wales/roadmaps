@@ -11,16 +11,9 @@
 // <config>/projects/<the directory, each non-alphanumeric character as ->,
 // where <config> is $CLAUDE_CONFIG_DIR, or ~/.claude when that is unset.
 // Pass the primary task's log when a retro runs in a later session.
-import {
-  existsSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  statSync,
-} from "node:fs"
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
-import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
 
 const USAGE =
@@ -139,7 +132,7 @@ const ENDED_BY = {
  * run. An apostrophe in an unquoted word, or a quote nested in a `bash -c`
  * body, can blank more than it should.
  */
-export function commandWords(command) {
+function commandWords(command) {
   return command
     .replace(/<<-?\s*['"]?(\w+)['"]?[^\n]*\n[\s\S]*?\n\1\b/g, "<<heredoc")
     .replace(/\b(?:ba|z)?sh\s+-\w*c\s+(['"])([\s\S]*?)\1/g, " $2 ")
@@ -181,6 +174,19 @@ const CD = /^\s*\(*\s*cd(?:\s+-\S*)*(?:\s+(\S+))?\s*$/
 /** The `pnpm test` that the API's package runs as its pytest suite. */
 const PNPM_TEST = /\bpnpm (?:run )?test\b(?![:\w-])/
 
+function matchCommandKinds(command, inApi, ran) {
+  for (const [matched, pattern] of KINDS) {
+    if (!pattern.test(command)) continue
+    const kind =
+      inApi && matched === "Vitest suite (full)" && PNPM_TEST.test(command)
+        ? "pytest suite (full)"
+        : matched
+    ran.add(
+      Object.hasOwn(SCOPED, kind) && isScoped(command) ? SCOPED[kind] : kind,
+    )
+  }
+}
+
 /**
  * The kinds a call ran, matching each command of its chain on its own, from
  * the directory the call started in; a subshell's `cd` ends with it. A suite
@@ -194,23 +200,14 @@ function kindsOf(words, cwd = "") {
     for (const _ of command.matchAll(/\(/g)) enclosing.push(inApi)
     const cd = command.match(CD)
     if (cd) inApi = API_DIR.test(cd[1] ?? "")
-    for (const [matched, pattern] of KINDS) {
-      if (!pattern.test(command)) continue
-      const kind =
-        inApi && matched === "Vitest suite (full)" && PNPM_TEST.test(command)
-          ? "pytest suite (full)"
-          : matched
-      ran.add(
-        Object.hasOwn(SCOPED, kind) && isScoped(command) ? SCOPED[kind] : kind,
-      )
-    }
+    matchCommandKinds(command, inApi, ran)
     for (const _ of command.matchAll(/\)/g)) inApi = enclosing.pop() ?? inApi
   }
   return KINDS.map(([kind]) => kind).filter((kind) => ran.has(kind))
 }
 
 /** The log's entries that carry a valid time, in order. */
-export function parseLog(raw) {
+function parseLog(raw) {
   const entries = []
   for (const line of raw.split("\n")) {
     if (!line.trim()) continue
@@ -279,77 +276,97 @@ function runnerMs(value, unit) {
   return unit === "m" ? n * 60_000 : unit === "s" ? n * 1000 : n
 }
 
+function recordEntryMilestone(entry, linked, milestones) {
+  if (entry.type === "pr-link" && !linked.has(entry.prNumber)) {
+    linked.add(entry.prNumber)
+    milestones.push({ at: entry.at, label: `PR #${entry.prNumber} linked` })
+  }
+  if (entry.type === "user" && arrival(entry) === "prUpdate") {
+    const [first, second = ""] = entryText(entry).split("\n")
+    const pr = first.match(/#\d+/)?.[0] ?? "PR"
+    const what = second.replace(/^- /, "").replace(/:$/, "")
+    milestones.push({ at: entry.at, label: `${pr}: ${what}` })
+  }
+}
+
+function recordToolUse(entry, block, calls) {
+  const words = commandWords(block.input?.command ?? "")
+  calls.set(block.id, {
+    name: block.name,
+    label: describe(block.name, block.input),
+    words,
+    kinds: block.name === "Bash" ? kindsOf(words, entry.cwd) : [],
+    start: entry.at,
+    background:
+      block.input?.run_in_background === true ||
+      (block.name === "Agent" && block.input?.run_in_background !== false),
+  })
+}
+
+function recordBashMilestones(call, at, milestones) {
+  for (const [label, pattern] of MILESTONES) {
+    if (pattern.test(call.words)) milestones.push({ at, label })
+  }
+}
+
+function recordRunnerDurations(call, block, runners) {
+  const output = resultText(block)
+  for (const [runner, pattern] of RUNNER_DURATIONS) {
+    for (const match of output.matchAll(pattern)) {
+      call.reported = true
+      runners.push({
+        runner,
+        at: call.start,
+        ms: runnerMs(match[1], match[2]),
+        label: call.label,
+      })
+    }
+  }
+}
+
+function recordToolResult(entry, block, calls, milestones, runners) {
+  const call = calls.get(block.tool_use_id)
+  if (!call) return
+  call.ms = entry.at - call.start
+  if (call.name !== "Bash") return
+  // A commit or push happened when it returned, and only if it worked.
+  if (!block.is_error) recordBashMilestones(call, entry.at, milestones)
+  // A runner's summary counts only from a call that ran tests, not one
+  // that read an earlier run's log back.
+  const ranTests = call.kinds.some((kind) => TEST_KINDS.has(kind))
+  if (!ranTests || call.background) return
+  recordRunnerDurations(call, block, runners)
+}
+
+function recordBackgroundNotice(entry, calls) {
+  // A background task's notice names the call that started it; the first
+  // notice is when it ended, and an agent's own duration is its run time.
+  if (entry.type !== "user" && entry.type !== "queue-operation") return
+  const notice = entryText(entry)
+  const id = notice.match(/<tool-use-id>([^<]+)<\/tool-use-id>/)?.[1]
+  const call = id && calls.get(id)
+  if (!call || call.ranMs !== undefined || !call.background) return
+  const ran = notice.match(/<duration_ms>(\d+)<\/duration_ms>/)
+  call.ranMs = ran ? Number(ran[1]) : entry.at - call.start
+}
+
 /** Each tool call with its timing, the session's milestones and runner reports. */
-export function collectCalls(entries) {
+function collectCalls(entries) {
   const calls = new Map()
   const milestones = []
   const runners = []
   const linked = new Set()
   for (const entry of entries) {
-    if (entry.type === "pr-link" && !linked.has(entry.prNumber)) {
-      linked.add(entry.prNumber)
-      milestones.push({ at: entry.at, label: `PR #${entry.prNumber} linked` })
-    }
-    if (entry.type === "user" && arrival(entry) === "prUpdate") {
-      const [first, second = ""] = entryText(entry).split("\n")
-      const pr = first.match(/#\d+/)?.[0] ?? "PR"
-      const what = second.replace(/^- /, "").replace(/:$/, "")
-      milestones.push({ at: entry.at, label: `${pr}: ${what}` })
-    }
+    recordEntryMilestone(entry, linked, milestones)
     for (const block of blocks(entry)) {
       if (entry.type === "assistant" && block.type === "tool_use") {
-        const words = commandWords(block.input?.command ?? "")
-        calls.set(block.id, {
-          name: block.name,
-          label: describe(block.name, block.input),
-          words,
-          kinds: block.name === "Bash" ? kindsOf(words, entry.cwd) : [],
-          start: entry.at,
-          background:
-            block.input?.run_in_background === true ||
-            (block.name === "Agent" &&
-              block.input?.run_in_background !== false),
-        })
+        recordToolUse(entry, block, calls)
       }
-      if (block.type === "tool_result" && calls.has(block.tool_use_id)) {
-        const call = calls.get(block.tool_use_id)
-        call.ms = entry.at - call.start
-        if (call.name !== "Bash") continue
-        // A commit or push happened when it returned, and only if it worked.
-        if (!block.is_error) {
-          for (const [label, pattern] of MILESTONES) {
-            if (pattern.test(call.words))
-              milestones.push({ at: entry.at, label })
-          }
-        }
-        // A runner's summary counts only from a call that ran tests, not one
-        // that read an earlier run's log back.
-        const ranTests = call.kinds.some((kind) => TEST_KINDS.has(kind))
-        if (!ranTests || call.background) continue
-        const output = resultText(block)
-        for (const [runner, pattern] of RUNNER_DURATIONS) {
-          for (const match of output.matchAll(pattern)) {
-            call.reported = true
-            runners.push({
-              runner,
-              at: call.start,
-              ms: runnerMs(match[1], match[2]),
-              label: call.label,
-            })
-          }
-        }
+      if (block.type === "tool_result") {
+        recordToolResult(entry, block, calls, milestones, runners)
       }
     }
-    // A background task's notice names the call that started it; the first
-    // notice is when it ended, and an agent's own duration is its run time.
-    if (entry.type !== "user" && entry.type !== "queue-operation") continue
-    const notice = entryText(entry)
-    const id = notice.match(/<tool-use-id>([^<]+)<\/tool-use-id>/)?.[1]
-    const call = id && calls.get(id)
-    if (call && call.ranMs === undefined && call.background) {
-      const ran = notice.match(/<duration_ms>(\d+)<\/duration_ms>/)
-      call.ranMs = ran ? Number(ran[1]) : entry.at - call.start
-    }
+    recordBackgroundNotice(entry, calls)
   }
   return {
     calls: [...calls.values()],
@@ -370,7 +387,7 @@ function lowerMedian(values) {
  * median is the cleanest measure of that kind; a chained call counts under
  * each kind it ran, and once in `uniqueMs`.
  */
-export function summariseCommands(calls) {
+function summariseCommands(calls) {
   const timed = calls.filter(
     (c) => c.name === "Bash" && !c.background && c.ms !== undefined,
   )
@@ -405,7 +422,7 @@ function summariseEachKind(timed) {
  * reader: the model's turns, tool results, queued and user messages. Log
  * bookkeeping between them, such as a PR link written mid-call, is skipped.
  */
-export function findWaits(entries, gapSeconds) {
+function findWaits(entries, gapSeconds) {
   const meaningful = entries.filter((e) =>
     ["assistant", "user", "queue-operation"].includes(e.type),
   )
@@ -424,7 +441,7 @@ export function findWaits(entries, gapSeconds) {
 }
 
 /** The session's timeline, ready for `renderMarkdown`. */
-export function buildTimeline(entries, { gapSeconds = 120 } = {}) {
+function buildTimeline(entries, { gapSeconds }) {
   const { calls, milestones, runners } = collectCalls(entries)
   const waits = findWaits(entries, gapSeconds)
   const waitsBy = {}
@@ -452,7 +469,7 @@ export function buildTimeline(entries, { gapSeconds = 120 } = {}) {
   }
 }
 
-export function duration(ms) {
+function duration(ms) {
   if (ms === null) return "–"
   const s = Math.round(ms / 1000)
   if (s < 60) return `${s}s`
@@ -475,7 +492,7 @@ function table(headers, rows) {
 }
 
 /** The timeline as Markdown, `top` rows to a long table. */
-export function renderMarkdown(t, { top = 15 } = {}) {
+function renderMarkdown(t, { top }) {
   let previous = t.start
   const milestoneRows = t.milestones.map((m) => {
     const row = [
@@ -571,12 +588,16 @@ export function renderMarkdown(t, { top = 15 } = {}) {
 }
 
 /**
- * The newest session log for a working directory, in Claude Code's config
- * directory: `$CLAUDE_CONFIG_DIR`, or `.claude` in the home directory.
+ * The newest session log for the current working directory, in Claude Code's
+ * config directory: `$CLAUDE_CONFIG_DIR`, or `.claude` in the home directory.
  */
-export function newestLog(cwd, home = homedir(), env = process.env) {
-  const config = env.CLAUDE_CONFIG_DIR || join(home, ".claude")
-  const dir = join(config, "projects", cwd.replace(/[^a-zA-Z0-9]/g, "-"))
+function newestLog() {
+  const config = process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude")
+  const dir = join(
+    config,
+    "projects",
+    process.cwd().replace(/[^a-zA-Z0-9]/g, "-"),
+  )
   const logs = existsSync(dir)
     ? readdirSync(dir)
         .filter((f) => f.endsWith(".jsonl"))
@@ -599,7 +620,7 @@ function count(value, flag) {
 }
 
 /** The report for the command line's arguments. */
-export function run(args, cwd = process.cwd()) {
+function run(args) {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
@@ -613,23 +634,16 @@ export function run(args, cwd = process.cwd()) {
   if (positionals.length > 1) throw new Error(USAGE)
   const gapSeconds = count(values.gap, "--gap")
   const top = count(values.top, "--top")
-  const path = positionals[0] ?? newestLog(cwd)
+  const path = positionals[0] ?? newestLog()
   const timeline = buildTimeline(parseLog(readFileSync(path, "utf8")), {
     gapSeconds,
   })
   return renderMarkdown(timeline, { top })
 }
 
-// `.claude/skills` is a symlink: compare real paths.
-if (
-  process.argv[1] &&
-  existsSync(process.argv[1]) &&
-  realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
-) {
-  try {
-    process.stdout.write(run(process.argv.slice(2)))
-  } catch (error) {
-    process.stderr.write(`session-timeline: ${error.message}\n`)
-    process.exit(1)
-  }
+try {
+  process.stdout.write(run(process.argv.slice(2)))
+} catch (error) {
+  process.stderr.write(`session-timeline: ${error.message}\n`)
+  process.exit(1)
 }

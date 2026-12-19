@@ -63,9 +63,9 @@ State these policies, using the user's instructions where supplied:
   work; a session started on another model says so and launches its
   successors on the orchestrator lane. Hand judgement-heavy orchestrator work
   (the orchestration retro's edits to agent instructions, investigating a
-  hard failure) to a delegated agent on a fitting model. Reviews run in the
-  delegation reference's lanes, with correctness at least as strong as the
-  delivery agent. Report unavailable selections rather than substituting. A
+  hard failure) to a delegated agent on the delivery agent lane. Reviews run
+  in the delegation reference's lanes, with correctness at least as strong as
+  the delivery agent. Report unavailable selections rather than substituting. A
   user's model instruction covers the items it named: copy its words into the
   handoff, and an item added later takes its lane unless the user extends it.
 - **Batching**: unrelated small defects or chores may share one agent/PR with

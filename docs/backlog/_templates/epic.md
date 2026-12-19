@@ -79,8 +79,7 @@ catalogue ownership. A story cites the item rather than copying it. Use stable
 
 _State is blank for live rows, ✅ for Done, `✗ Won't do` / `✗ Superseded by
 STY-{nnn}` for the others. A story's own `Depends on` is canonical; this column
-mirrors its hard dependencies. Size each story for one agent in one context;
-the Suggested model is in each record, not repeated here._
+mirrors its hard dependencies. Size each story for one agent in one context._
 
 ## Sequencing
 

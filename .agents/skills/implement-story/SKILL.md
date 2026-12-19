@@ -170,8 +170,7 @@ their triggers apply, and read `.agents/skills/shadcn/SKILL.md` when adding or
 composing UI components. Place each test, E2E included,
 where the root `AGENTS.md` and the app's guide set; update the editor's GIS and
 Sheets fakes in `apps/editor/tests/e2e/` when its UI or Sheets contract changes. Use deterministic
-scripts for simple textual replacements; use a cheaper worker when each site
-needs inspection. The main agent integrates and checks the result.
+scripts for simple textual replacements.
 
 Run the planned checks, inspect actual counts and results and diagnose
 failures. Keep passed, skipped and unrun checks distinct. Fix environment

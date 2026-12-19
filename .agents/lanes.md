@@ -13,7 +13,6 @@ suggestion.
 | Security                | Claude Fable 5.2 (`claude-fable-5-2`), high                                                 | `.agents/roles/security-reviewer.md` |
 | Orchestrator            | Gemini Neon (`gemini-4-neon`), high, served by Antigravity, unless the owner names another  | —                                    |
 | Delivery agent          | Gemini Neon (`gemini-4-neon`), xhigh, served by Antigravity, unless the owner names another | —                                    |
-| Mechanical worker       | The economy tier (Claude Haiku), or the nearest economy model                               | `.agents/roles/mechanical-worker.md` |
 | PR fix worker           | The standard tier (Claude Sonnet 5.5), high; escalate after a concrete failure              | `.agents/roles/pr-fix-worker.md`     |
 
 Tiers: economy (Haiku), standard (Sonnet), stronger (Opus). A runtime without

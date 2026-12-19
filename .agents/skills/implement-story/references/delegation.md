@@ -2,17 +2,15 @@
 
 Skills define procedures; agents provide execution boundaries. A persona file
 alone creates neither independence nor expertise. Use a worker when its bounded
-output saves the main agent context, improves verification or costs less than
-having the main agent inspect every site. Do small edits directly.
+output saves the main agent context or improves verification.
 
-| Work                                                      | Lane (`.agents/lanes.md`)            | Context and handoff                                                         |
-| --------------------------------------------------------- | ------------------------------------ | --------------------------------------------------------------------------- |
-| File inventory, search, bounded exploration               | Economy tier                         | Read-only; paths, evidence, uncertainties and short conclusion              |
-| Mechanical edits requiring per-site reading               | Mechanical worker, constrained brief | Disjoint files, explicit pattern/exceptions, changed paths and verification |
-| Architecture, auth/token handling, ambiguous requirements | Main agent or a stronger worker      | Relevant domain context and trade-offs; main retains decision               |
-| Correctness review                                        | Correctness, reviewers A and B       | Fresh pinned scope; `code-review` skill; two independent reviews            |
-| Maintainability and conventions review                    | Quality                              | Fresh pinned scope; `quality-review` skill                                  |
-| Security review, on a security-relevant PR                | Security                             | Fresh pinned scope; `threat-review` skill                                   |
+| Work                                                      | Lane (`.agents/lanes.md`)       | Context and handoff                                              |
+| --------------------------------------------------------- | ------------------------------- | ---------------------------------------------------------------- |
+| File inventory, search, bounded exploration               | Economy tier                    | Read-only; paths, evidence, uncertainties and short conclusion   |
+| Architecture, auth/token handling, ambiguous requirements | Main agent or a stronger worker | Relevant domain context and trade-offs; main retains decision    |
+| Correctness review                                        | Correctness, reviewers A and B  | Fresh pinned scope; `code-review` skill; two independent reviews |
+| Maintainability and conventions review                    | Quality                         | Fresh pinned scope; `quality-review` skill                       |
+| Security review, on a security-relevant PR                | Security                        | Fresh pinned scope; `threat-review` skill                        |
 
 `.agents/lanes.md` sets each lane's model, how to start it from any runtime
 and what to do when its model is unavailable. For ordinary work choose the

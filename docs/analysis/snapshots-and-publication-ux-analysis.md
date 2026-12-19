@@ -31,9 +31,14 @@ The owner chose **1B** and **2B** on 14 December 2026 and **F** on 15 December
   STY-188 adds the panel and both filters; STY-218 adds publication review.
 - Browse saved versions in a side panel on desktop or a bottom sheet on a phone.
   Select a date to open its read-only page. Each version has a shareable editor link.
-- The 16 December decisions add a filter to **Snapshots** beyond the drawings:
-  **All snapshots** by save order or **Published versions** by most recent publication,
-  ten distinct versions per page. Keep the filter while on the same roadmap.
+- The 16 December decisions added a two-way filter (ten distinct versions per
+  page, preserved while on the same roadmap). On 19 December the owner
+  superseded `STY-188` D4/D12's **Snapshots** labels in
+  [STY-251](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-251-replace-snapshots-with-version-history-in-editor-copy.md):
+  interface copy uses **History** for the trigger, **Version history** for the
+  panel, **All versions** (by save order) or **Published versions** (by most
+  recent publication) for the filter and **Load older versions** for pagination,
+  keeping `snapshot` as the internal code, API and route term.
 - Review the version before confirming publication, including first publication.
   Keep **Unpublish roadmap** in **More** on the draft. Pass 1's post-save
   **Publish now…** and atomic **Save and publish** shortcuts still apply.
@@ -45,7 +50,7 @@ The owner chose **1B** and **2B** on 14 December 2026 and **F** on 15 December
   one mutually exclusive heading (**Published version** for the active
   publication only, **Latest draft** for an unpublished newest save, or
   **Earlier version**), and omit **Latest draft** on published snapshots in
-  both the banner and **Snapshots** panel. Keep the plum frame, stacked sheets,
+  both the banner and the **Version history** panel. Keep the plum frame, stacked sheets,
   folded corner, single-row **Read only** stamp, save time, **Back to shared
   draft** and **Copy link** pinned while scrolling; author text, inline notices
   and everything below the banner's dotted line scroll out of view on all
@@ -108,7 +113,9 @@ A local-only change cannot be recovered from a different tab or a reload.
 
 ### What the dates and labels mean
 
-- **All snapshots** reads `GET …/snapshots` in descending revision order. A publish consumes
+- **All versions** (originally **All snapshots**, renamed by
+  [STY-251](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-251-replace-snapshots-with-version-history-in-editor-copy.md))
+  reads `GET …/snapshots` in descending revision order. A publish consumes
   a revision without adding a snapshot. Use the local save time, author and optional
   note, never a made-up sequence number. Increase time precision for collisions.
   Show **System**, **Platform job** or **Name unavailable** as appropriate. Wrap
@@ -117,13 +124,14 @@ A local-only change cannot be recovered from a different tab or a reload.
   publishes November again after December, November comes first. Both filters show
   **Last published** from `lastPublishedAt` where present. Only the active choice is
   **Published**. Selection for publication does not prove the site deployed it.
-- **Load older snapshots** appends using `beforeRevision = nextBeforeRevision`
+- **Load older versions** (originally **Load older snapshots**, renamed by `STY-251`)
+  appends using `beforeRevision = nextBeforeRevision`
   until the cursor is null. In `1A2` the example requests two rows to exercise the
   boundary. The other complete lists show the same four versions after loading.
 - In the original frames (`1C4`, dark theme), **Latest draft** and **Published**
   sat together; [STY-250](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-250-unify-read-only-snapshot-framing-and-slim-pinned-header.md)
   (19 December 2026) supersedes that pairing so published snapshots omit **Latest
-  draft** in both the banner and the **Snapshots** panel.
+  draft** in both the banner and the history panel.
   A draft is ahead when `publication` exists and its `snapshotId` differs from
   `latestSnapshot.id`. With no publication, show **Not published** and omit the
   shortcut. An active roadmap has at least its creation or import snapshot.
@@ -290,14 +298,14 @@ both require scrolling to finish reading it.
 
 The owner accepted the recommendations below on 16 December (see [Outcome](#outcome)).
 
-| Question                                | Options                                                                                                                                            | Recommendation                                                                                                                                                          |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Q1 · How does a link survive sign-in?   | Put the snapshot ID in a child path or in a query. Keep **Copy link** in F.                                                                        | **Child path**. Keep panels and unconfirmed selections local.                                                                                                           |
-| Q1 · What should the list be called?    | Use **Snapshots** for the list and **saved version** for an entry, or use **Saved versions** and **View version** throughout.                      | Keep **Snapshots** for the collection as in STY-188 D4 and use **version** in the actions.                                                                              |
-| Q1 · How much history at once?          | Two rows as in the pagination example, a longer batch, or the API default of 50.                                                                   | **Ten per request** in a panel, with Load older. Use the save time, author, note and text markers shown here, with extra time precision for ties.                       |
-| Q1 · What goes in confirmation?         | Include the item count and the save note, or shorten the summary to author and date. Offer a separate publication note now or defer it.            | **Include count and save note**. Defer publication notes until STY-192 can display them. Keep the zero-item warning and private-edit route together when both apply.    |
-| Q1 · How should the warning explain D5? | Name only what stays private, or also explain where the edit goes if saved.                                                                        | **Explain both.** The chosen version stays fixed. Saving creates a new version of the shared draft (`2A2`, `2A5`, `2B4`, `2C11`).                                       |
-| Additional choice · Unpublish race      | Show the current date alone, explicitly warn that the action removes whatever is published at confirmation, or revisit the API guard with STY-185. | **Say the action removes whichever version is published** in `2A7`, `2B5` and `2C5`. If the action must remove only the version seen, STY-185 needs a new precondition. |
+| Question                                | Options                                                                                                                                            | Recommendation                                                                                                                                                                                                                    |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Q1 · How does a link survive sign-in?   | Put the snapshot ID in a child path or in a query. Keep **Copy link** in F.                                                                        | **Child path**. Keep panels and unconfirmed selections local.                                                                                                                                                                     |
+| Q1 · What should the list be called?    | Use **Snapshots** for the list and **saved version** for an entry, or use **Saved versions** and **View version** throughout.                      | Keep **Snapshots** for the collection as in STY-188 D4 and use **version** in the actions. _(Superseded on 19 December by `STY-251`: **History** trigger, **Version history** panel, **All versions** / **Published versions**.)_ |
+| Q1 · How much history at once?          | Two rows as in the pagination example, a longer batch, or the API default of 50.                                                                   | **Ten per request** in a panel, with Load older. Use the save time, author, note and text markers shown here, with extra time precision for ties.                                                                                 |
+| Q1 · What goes in confirmation?         | Include the item count and the save note, or shorten the summary to author and date. Offer a separate publication note now or defer it.            | **Include count and save note**. Defer publication notes until STY-192 can display them. Keep the zero-item warning and private-edit route together when both apply.                                                              |
+| Q1 · How should the warning explain D5? | Name only what stays private, or also explain where the edit goes if saved.                                                                        | **Explain both.** The chosen version stays fixed. Saving creates a new version of the shared draft (`2A2`, `2A5`, `2B4`, `2C11`).                                                                                                 |
+| Additional choice · Unpublish race      | Show the current date alone, explicitly warn that the action removes whatever is published at confirmation, or revisit the API guard with STY-185. | **Say the action removes whichever version is published** in `2A7`, `2B5` and `2C5`. If the action must remove only the version seen, STY-185 needs a new precondition.                                                           |
 
 ## Not yet drawn
 
@@ -355,6 +363,14 @@ On 19 December the owner superseded `STY-188` D7's plain latest-draft appearance
 [STY-250](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-250-unify-read-only-snapshot-framing-and-slim-pinned-header.md):
 every read-only snapshot view uses **F · Framed paper** with three mutually exclusive
 headings (**Published version**, **Latest draft**, **Earlier version**), omits **Latest
-draft** on published snapshots in both the banner and **Snapshots** panel, keeps a
+draft** on published snapshots in both the banner and the history panel, keeps a
 non-wrapping **Read only** stamp with author text in the scroll-away summary, and scrolls
 inline notices and everything below the dotted line out of view on all widths.
+
+Later on 19 December the owner superseded `STY-188` D4 and D12's user-facing **Snapshots**
+labels in
+[STY-251](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-251-replace-snapshots-with-version-history-in-editor-copy.md):
+the editor trigger reads **History** (`Hanes`), the panel is titled **Version history**
+(`Hanes fersiynau`), its filters read **All versions** and **Published versions**, and
+pagination and recovery copy speak **versions** / **version history**, keeping `snapshot`
+for internal code, API endpoints and shareable URLs.

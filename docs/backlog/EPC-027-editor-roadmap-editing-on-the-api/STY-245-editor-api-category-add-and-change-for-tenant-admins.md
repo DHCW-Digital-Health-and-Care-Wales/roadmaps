@@ -15,14 +15,14 @@ Lets a Tenant Admin in API mode add new categories and update their English and 
 
 ## Scope
 
-API-only tenant list administration port (`domain/`, `infrastructure/roadmaps-api/`, `app/` composition returning `null` in Sheets mode so `RoadmapRepository` and Sheets stay untouched), pure category input/change validation (including `CHO-080` invisible-character checks and optional Welsh name `""` ↔ `null` mapping) and conflict helpers (`domain/`), tenant-scoped category write hooks and `"category"` / `"categories"` write-hold support (`features/roadmaps/`), Admin category Add/Change flows in `CategoriesSection` reusing `STY-248`'s side-panel, confirmation and conflict-review primitives and backed by `GET /categories/{id}/usage`, bilingual English and Welsh copy reviewed with the `copywriter` skill (`i18n/`), glossary update, and unit, component, MSW and full-stack Playwright tests.
+API-only tenant list administration port (`domain/`, `infrastructure/roadmaps-api/`, `app/` composition returning `null` in Sheets mode so `RoadmapRepository` and Sheets stay untouched), pure category input/change validation (applying `CHO-080`'s settled invisible-character rule and optional Welsh name `""` ↔ `null` mapping) and conflict helpers (`domain/`), tenant-scoped category write hooks and `"category"` / `"categories"` write-hold support (`features/roadmaps/`), Admin category Add/Change flows in `CategoriesSection` reusing `STY-248`'s side-panel, confirmation and conflict-review primitives and backed by `GET /categories/{id}/usage`, bilingual English and Welsh copy reviewed with the `copywriter` skill (`i18n/`), glossary update, and unit, component, MSW and full-stack Playwright tests.
 
 ## Acceptance criteria
 
 ### S1: A Tenant Admin in API mode adds a category
 
 **Given** a Tenant Admin (`adminPort !== null && mayEdit`) viewing the shared lists page in API mode
-**When** they choose Add a category, enter a valid English name and optional Welsh name (each within 300 code points, no invisible characters per `CHO-080`; layout per `shared-lists-ux-analysis`, no control-level `lang` per `ADR-008`) in the side panel and submit
+**When** they choose Add a category, enter a valid English name and optional Welsh name (each within 300 code points, applying `CHO-080`'s settled rule; layout per `shared-lists-ux-analysis`, no control-level `lang` per `ADR-008`) in the side panel and submit
 **Then** the editor validates locally against blank English input and already-listed names, calls `POST /api/v1/tenants/{tenantSlug}/categories` with a client `UUID7`, `name: { en, cy: nameCy || null }` and a fresh `Idempotency-Key`, refreshes the tenant's categories cache so roadmap add/edit dialogs offer the new category immediately, closes the side panel and announces the addition accessibly (displaying any Welsh name with `<WrittenText written="cy">`)
 **And** a `409 category.name_taken` refusal keeps the panel open with a field-level duplicate-name error (including when a retired category holds the name)
 

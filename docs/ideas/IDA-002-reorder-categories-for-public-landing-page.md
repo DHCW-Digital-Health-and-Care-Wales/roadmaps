@@ -1,10 +1,10 @@
 # IDA-002: Reorder categories to control public landing-page order
 
-- **Status**: Spark — deferred from Tenant Admin category and organisation management to keep initial list editing compact
+- **Status**: Spark — deferred from initial Tenant Admin list editing to keep category creation and updates compact
 - **Audience**: Tenant Admin + Public reader
 - **Area**: Editor + Public site
 - **Raised**: 2026-12-18
-- **Origin**: Owner slice grilling on Tenant Admin category and organisation management
+- **Origin**: Owner grilling on Tenant Admin list management (2026-12-18)
 - **Related**: [Tenant Admin](../backlog/personas/tenant-admin.md), `STY-157`, `STY-242`, `STY-245`
 - **Promoted to**: none
 

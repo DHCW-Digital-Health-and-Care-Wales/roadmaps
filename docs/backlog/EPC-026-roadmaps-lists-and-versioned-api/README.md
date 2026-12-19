@@ -294,8 +294,8 @@ removes `republishIfPublished` and `PublishMode.IF_PUBLISHED` in a release after
 `EPC-027`'s `STY-187` deploys. Follow-on `Placeholder`s `STY-190` (restore to draft), `STY-193` (discard shared draft)
 and `STY-194` (scratch expiry) follow the core drafting and publishing stories.
 For Tenant Admin category and organisation endpoints, sequence `CHO-101` → `CHO-080` → `CHO-082`
-ahead of `STY-242` so all list writes share the `FOR SHARE` membership guard, invisible-character
-rejection and tenant list caps, and resolve
+ahead of `STY-242` so all list writes share the `FOR SHARE` membership guard and whatever
+invisible-character and list-cap rules `CHO-080` and `CHO-082` settle, and resolve
 [DEF-065](../defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)
 ahead of `STY-243` (which also follows `STY-242` to reuse its generic `FieldChange[T]` and
 usage-query helpers). `STY-244` (category and organisation retire/reinstate and retired-entry reads)

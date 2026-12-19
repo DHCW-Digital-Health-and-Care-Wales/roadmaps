@@ -15,7 +15,7 @@ Lets a Tenant Admin in API mode add new organisations and update their fields (s
 
 ## Scope
 
-API-only organisation write and usage methods extending the tenant list administration port (`domain/`, `infrastructure/roadmaps-api/`), pure organisation input validation (including `DEF-065`'s public-site code compatibility, `CHO-080` invisible-character checks and optional Welsh full-name `""` ↔ `null` mapping) and per-field conflict helpers (`domain/`), tenant-scoped organisation write hooks and `"organisation"` write-hold support (`features/roadmaps/`), Admin organisation rows and side-panel Add/Change, usage-backed confirmation and conflict review in `OrganisationsSection` reusing `STY-248`'s shared primitives, bilingual copy reviewed with the `copywriter` skill (`i18n/`), glossary update, and unit, component, MSW and full-stack Playwright tests.
+API-only organisation write and usage methods extending the tenant list administration port (`domain/`, `infrastructure/roadmaps-api/`), pure organisation input validation (including `DEF-065`'s public-site code compatibility checked against `STY-243`'s shared cross-language vector fixture, `CHO-080`'s settled invisible-character rule and optional Welsh full-name `""` ↔ `null` mapping) and per-field conflict helpers (`domain/`), tenant-scoped organisation write hooks and `"organisation"` write-hold support (`features/roadmaps/`), Admin organisation rows and side-panel Add/Change, usage-backed confirmation and conflict review in `OrganisationsSection` reusing `STY-248`'s shared primitives, bilingual copy reviewed with the `copywriter` skill (`i18n/`), glossary update, and unit, component, MSW and full-stack Playwright tests.
 
 ## Acceptance criteria
 
@@ -26,7 +26,7 @@ API-only organisation write and usage methods extending the tenant list administ
 **Then**:
 
 - Each listed organisation shows its full name (and Welsh full name marked with `<WrittenText written="cy">` when set), code, short name and national indicator in the compact layout settled by `shared-lists-ux-analysis`, sorted national-first then locale-aware by full name (`ADR-014`)
-- Local validation checks non-blank required fields, length bounds, invisible-character rules (`CHO-080`), `DEF-065`'s public-site code rule (including at least one letter or digit after folding) and duplicate names/codes before calling `POST /api/v1/tenants/{tenantSlug}/organisations` with a client `UUID7` and fresh `Idempotency-Key`
+- Local validation checks non-blank required fields, length bounds, `CHO-080`'s settled invisible-character rule, `DEF-065`'s settled public-site code rule (including at least one letter or digit after folding, held by `STY-243`'s shared cross-language vector fixture) and duplicate names/codes before calling `POST /api/v1/tenants/{tenantSlug}/organisations` with a client `UUID7` and fresh `Idempotency-Key`
 - On success, the tenant's organisations cache refreshes so item edit forms immediately offer the new organisation, the side panel closes and the outcome is announced accessibly
 - `409 organisation.name_taken` and `409 organisation.code_taken` map to field-level errors on the name and code inputs respectively (including collisions with retired organisations)
 
@@ -64,7 +64,7 @@ API-only organisation write and usage methods extending the tenant list administ
 
 ## Tests
 
-Follow `apps/editor/AGENTS.md` seams: pure domain tests for organisation validation (including `DEF-065` code folding) and multi-field conflict mapping, stateless MSW tests for the API list adapter (including `GET …/usage`), hook tests with `renderHookWithProviders`'s `scope` for tenant-scoped holds, jsdom page tests in `families-page.test.tsx` (including a standing Sheets-mode zero-write-controls assertion), and a parallel-safe full-stack Playwright spec in `cwm-aur`.
+Follow `apps/editor/AGENTS.md` seams: pure domain tests for organisation validation (testing `DEF-065` code folding against `STY-243`'s shared cross-language vector fixture) and multi-field conflict mapping, stateless MSW tests for the API list adapter (including `GET …/usage`), hook tests with `renderHookWithProviders`'s `scope` for tenant-scoped holds, jsdom page tests in `families-page.test.tsx` (including a standing Sheets-mode zero-write-controls assertion), and a parallel-safe full-stack Playwright spec in `cwm-aur`.
 
 ## Open questions
 

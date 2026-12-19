@@ -1,10 +1,10 @@
 # IDA-007: Quickly assign or unassign roadmaps when editing a product family
 
-- **Status**: Spark — raised during shared-lists slicing to make portfolio tidy-up faster for Tenant Admins
+- **Status**: Spark — raised by the owner during Tenant Admin list-editing discussions to make portfolio tidy-up faster
 - **Audience**: Tenant Admin
 - **Area**: Editor + Workflow
 - **Raised**: 2026-12-18
-- **Origin**: Owner slice grilling on Tenant Admin category and organisation management
+- **Origin**: Owner grilling on Tenant Admin list management (2026-12-18)
 - **Related**: [Tenant Admin](../backlog/personas/tenant-admin.md), `STY-134`, `STY-169`, `STY-248`
 - **Promoted to**: none
 

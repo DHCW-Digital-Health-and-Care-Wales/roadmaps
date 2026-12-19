@@ -4,7 +4,7 @@
 - **Audience**: Tenant Admin + Public reader
 - **Area**: Editor + Public site + Multi-tenancy
 - **Raised**: 2026-12-18
-- **Origin**: Owner slice grilling on Tenant Admin category and organisation management
+- **Origin**: Owner grilling on Tenant Admin list management (2026-12-18)
 - **Related**: [Tenant Admin](../backlog/personas/tenant-admin.md), [Public reader](../backlog/personas/public-reader.md), `STY-160`, `STY-243`, `STY-246`
 - **Promoted to**: none
 

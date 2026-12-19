@@ -28,7 +28,7 @@ API routes (`POST /categories/{categoryId}/retire`, `POST /categories/{categoryI
 - **Missing or foreign target**: rolls back with no change set and returns `404 request.not_found`
 - **Exact replay**: writes nothing and returns `200 OK` with the entry's current state (including `retiredAt`)
 - **Convergent no-op**: retiring an already-retired entry or reinstating an already-active entry rolls back without committing an empty change set or moving `'lists'` revision and returns `200 OK` with the current entry
-- **State transition**: sets `retired_at = now()` (retire) or `retired_at = NULL` (reinstate) plus `updated_at = now()`, signs off the `'lists'` change set (`change_summaries` recording `retired_at` + `schema_version = 3` snapshot), and returns `200 OK` with the updated entry (reinstating adds no row so needs no `CHO-082` cap check; retiring respects `CHO-082`'s retired-count rule)
+- **State transition**: sets `retired_at = now()` (retire) or `retired_at = NULL` (reinstate) plus `updated_at = now()`, signs off the `'lists'` change set (`change_summaries` recording `retired_at` + `schema_version = 3` snapshot), and returns `200 OK` with the updated entry (retiring never needs a `CHO-082` cap check; reinstating requires no cap check if `CHO-082` counts active and retired entries or caps only tags, and enforces the active-entry cap under the `'lists'` lock if `CHO-082` Q2(b) counts active entries only)
 - **Reserved identifiers**: a retired category's `name_en` and `key`, and a retired organisation's `name_en` and `code`, remain reserved against `POST` and `PATCH` until reinstated (`ADR-015` Option 31)
 
 ### S2: Concurrent roadmap writes and list retirements serialise cleanly without deadlock
@@ -54,18 +54,18 @@ API routes (`POST /categories/{categoryId}/retire`, `POST /categories/{categoryI
 **When** concurrent access-change tests, `test_authorisation.py` and `pnpm api:contract` run
 **Then**:
 
-- Concurrent membership end or role change refuses in-flight retire/reinstate writes (`404` / `403`) writing nothing
+- A concurrent membership end or role change interleaving with retire or reinstate on real PostgreSQL connections either lets the write finish before the access change commits or refuses it (`404` / `403`) with zero rows or change sets written
 - `CALL_SPECS` covers all new routes across all shipped roles (`Admin` allowed; `Product Lead` and `Viewer` refused `403` on writes), ended members, non-members, anonymous callers, same-origin, `auth.person_mismatch` and cross-tenant sweeps
 - `pnpm api:contract` updates OpenAPI and `@roadmaps/api-types` with zero drift
 
 ## Tests
 
-Follow `apps/api/AGENTS.md` seams: real-PostgreSQL 18 integration tests for retire/reinstate, replay, convergent no-ops, reserved name/key/code checks, concurrent roadmap-save vs retire locking on two pooled connections, concurrent access-change races, retired-entry reads, public-read preservation and `test_authorisation.py` matrix/sweeps.
+Follow `apps/api/AGENTS.md` seams: real-PostgreSQL 18 integration tests for retire/reinstate, replay, convergent no-ops, reserved name/key/code checks, reinstatement active-cap refusal when `CHO-082` Q2(b) applies, concurrent roadmap-save vs retire locking on two pooled connections, concurrent access-change races, retired-entry reads, public-read preservation and `test_authorisation.py` matrix/sweeps.
 
 ## Open questions
 
 - **Q1**: How should the API expose retired categories and organisations so that (1) item cards and edit forms still display a retired organisation already linked to an item, and (2) Admins can view and reinstate retired entries? _Today `GET /roadmaps/{id}/items` returns retired `organisationIds` as raw UUIDs while `GET /organisations` hides retired rows, so retiring an organisation would make it vanish from item cards in the editor._
-  - (a) Add `retiredAt: datetime | null` to `RoadmapCategoryResponse` and `RoadmapOrganisationResponse` with an opt-in query `?includeRetired=true` (default `false`), available to all `tenant_member()` callers since retired names are already visible on `GET /roadmaps`, snapshot previews and public reads (recommended) — one clean list endpoint serves both item display and Admin retired views with zero breaking change to default callers.
+  - (a) Add `retiredAt: datetime | null` to `RoadmapCategoryResponse` and `RoadmapOrganisationResponse` with an opt-in query `?includeRetired=true` (default `false`), available to all `tenant_member()` callers because every member could already read entries while active so retiring is not a confidentiality control (residual: `?includeRetired=true` also exposes retired entries no roadmap currently references, unlike `GET /roadmaps` and snapshot previews which resolve only referenced IDs) (recommended) — one clean list endpoint serves both item display and Admin retired views with zero breaking change to default callers.
   - (b) Gate `?includeRetired=true` on `lists:edit` and also embed referenced `organisations` (active + retired) in `RoadmapItemsResponse` (mirroring `GET …/scratch`'s `tags`) — keeps retired list browsing Admin-only while fixing item display, at the cost of widening `GET …/items`.
 - **Q3**: Should retiring a category or organisation succeed even while active drafts or published roadmaps/items still reference it? _Example: an NHS Wales trust merges, leaving 12 published items referencing its old organisation; the Admin wants to stop new items choosing it without editing every historical item first._
   - (a) Yes — allow retiring while referenced, matching `ADR-015` Option 15 ("A retired list entry can no longer be chosen; what already references it keeps it"), relying on `STY-247`'s blast-radius confirmation (recommended) — honours `ADR-015` without amendment and fits real NHS Wales reorganisations.
@@ -78,7 +78,7 @@ Follow `apps/api/AGENTS.md` seams: real-PostgreSQL 18 integration tests for reti
 
 - **D1** (owner, 2026-12-18): Scope retirement and reinstatement to categories and organisations only; defer retiring/reinstating families to `IDA-004` and tags to `IDA-005`. Resolves former Q2.
 - **D2** (owner, 2026-12-18): Under API-first delivery, these retire routes merge before `STY-247` exposes them in the editor; retiring an entry referenced by existing items or roadmaps is only safe for end users once both S3's retired-entry read and `STY-247`'s retired-reference UI handling are live (until then, a retired organisation would vanish from `ItemFields` and a retired category would render as a raw UUID in `useRoadmapChoices`).
-- **D3** (agent, 2026-12-18, Opus review): Reinstating adds no row so it requires no `CHO-082` entry-cap check; retiring follows whatever retired-count rule `CHO-082` Q2 settles.
+- **D3** (agent, 2026-12-18, review): Retiring never adds an entry so it requires no `CHO-082` cap check; reinstating requires no cap check if `CHO-082` counts active and retired entries (Q2(a)) or caps tags alone (Q1(b)), and checks the active cap under the `'lists'` lock if `CHO-082` Q2(b) counts active entries only.
 
 ## Starting point
 

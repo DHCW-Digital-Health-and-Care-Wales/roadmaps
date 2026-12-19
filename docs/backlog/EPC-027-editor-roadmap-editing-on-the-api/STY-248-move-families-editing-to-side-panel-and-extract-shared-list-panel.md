@@ -36,7 +36,7 @@ Domain family input/edit types and `ApiRoadmapRepository` support for optional W
 **Then**:
 
 - In API mode, Add and Change include an optional Welsh name input (placed per `shared-lists-ux-analysis`, with no control-level `lang` attribute per `ADR-008` and `<WrittenText written="cy">` wherever displayed), mapping empty string `""` in domain state to `null` on `POST /families` (`name.cy`) and `PATCH /families/{familyId}` (`nameCy: { base, value }`, where `value: null` clears an existing Welsh name)
-- Local validation checks Welsh name length (`<= 300` code points) and invisible-character rules (`CHO-080`), while allowing blank Welsh names and per-field conflict review when `nameCy` conflicts concurrently
+- Local validation checks Welsh name length (`<= 300` code points) and applies `CHO-080`'s settled invisible-character rule, while allowing blank Welsh names and per-field conflict review when `nameCy` conflicts concurrently
 - In Google Sheets mode, no Welsh name input is shown and existing `Name (cy)` cells remain untouched (`ADR-013`)
 
 ### S3: Role, session, tenant-isolation and write-hold invariants stay intact across both modes

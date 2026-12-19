@@ -38,13 +38,13 @@ Settles the side-panel trial (`STY-077`, `STY-083`) after the owner chose the ri
 
 ### S3: Existing form, accessibility, focus-indicator and E2E suites stay green
 
-**Given** the editor unit, jsdom, accessibility and Playwright suites (including `focus-indicator.spec.ts` and side-panel E2E tests)
+**Given** the editor unit, jsdom, accessibility and Playwright suites (including `focus-indicator.spec.ts`, `form-surface.spec.ts`, `accessibility.spec.ts` and account-menu ARIA snapshots)
 **When** tests, `pnpm knip`, typecheck and lint run
-**Then** every roadmap and item edit flow passes on the settled side panel with zero axe violations, account-menu keyboard focus coverage passes against the remaining menu items, and before/after screenshots confirm the updated account menu and side-panel flow
+**Then** every roadmap and item edit flow passes on the settled side panel with zero axe violations, dialog-toggle trial tests and the `useDialog()` helper are removed cleanly while side-panel and phone coverage stays intact, account-menu keyboard focus and ARIA snapshots pass against the remaining menu items, and before/after screenshots confirm the updated account menu and side-panel flow
 
 ## Tests
 
-Follow `apps/editor/AGENTS.md` seams: update `form-dialog.test.tsx` and `account-menu.test.tsx` (removing `EditSurfaceProvider` wrappers and asserting side-panel placement even with a legacy storage key present), remove `edit-surface-menu-item.test.tsx`, update `focus-indicator.spec.ts` where it previously targeted the removed menu item, and run the editor E2E suite plus `pnpm knip`.
+Follow `apps/editor/AGENTS.md` seams: update `form-dialog.test.tsx`, `account-menu.test.tsx` and `account-menu-api.test.tsx` (removing `EditSurfaceProvider` wrappers and `"Edit in a dialog"` assertions, and asserting side-panel placement even with a legacy storage key present), remove `edit-surface-menu-item.test.tsx`, remove `useDialog()` (`tests/e2e/fixtures/look.ts`) and its dialog-mode axe case (`tests/e2e/accessibility.spec.ts`), rewrite `tests/e2e/form-surface.spec.ts` to drop dialog-toggle checks while keeping side-panel and phone layout checks, retarget `focus-indicator.spec.ts`, update the account-menu ARIA snapshots (`tests/e2e/structure.spec.ts-snapshots/`), and run the editor E2E suite plus `pnpm knip`.
 
 ## Open questions
 
@@ -64,7 +64,8 @@ Follow `apps/editor/AGENTS.md` seams: update `form-dialog.test.tsx` and `account
 
 Audited at `803f2b719`:
 
-- `apps/editor/tests/e2e/focus-indicator.spec.ts:551` explicitly focuses the `editSurface` account-menu item when checking menu-item focus indicators; retarget that assertion to another surviving menu item when removing `EditSurfaceMenuItem`.
+- `apps/editor/tests/e2e/focus-indicator.spec.ts:551-556` focuses `"Edit in a dialog"` when checking menu-item focus indicators; retarget that assertion to another surviving menu item when removing `EditSurfaceMenuItem`.
+- `apps/editor/tests/e2e/form-surface.spec.ts` (`:96-116`, `:553`), `apps/editor/tests/e2e/fixtures/look.ts:24-27` (`useDialog()`), `apps/editor/tests/e2e/accessibility.spec.ts:118-131` (dialog-mode axe test), `apps/editor/src/features/auth/components/account-menu-api.test.tsx:56` and `apps/editor/tests/e2e/structure.spec.ts-snapshots/account-menu-{connected,signed-out}.aria.yml` all exercise `"Edit in a dialog"` or `roadmaps.edit.surface` and must be updated or trimmed cleanly as the trial ends.
 - `DialogContent` (`components/ui/dialog.tsx`) is still used centred by `ConflictReviewDialog` and removal dialogs, so `position="center"` stays needed in `DialogContent` even though `FormDialog` always passes `position="right"`.
 
 ## Out of scope

@@ -4,7 +4,7 @@
 - **Audience**: Tenant Admin + Product Lead
 - **Area**: Editor
 - **Raised**: 2026-12-18
-- **Origin**: Owner slice grilling on Tenant Admin category and organisation management
+- **Origin**: Owner grilling on Tenant Admin list management (2026-12-18)
 - **Related**: [Tenant Admin](../backlog/personas/tenant-admin.md), `STY-132`, `STY-134`, `STY-244`, `STY-247`, `STY-248`
 - **Promoted to**: none
 

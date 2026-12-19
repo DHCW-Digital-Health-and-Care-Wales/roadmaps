@@ -22,7 +22,6 @@ import {
   publishedStateAction,
   type PublishedStateTrigger,
 } from "./published-state-action"
-import { PublishedStateIcon } from "./published-state-icon"
 import { useFocusNoticeOnClose } from "./use-focus-notice-on-close"
 import type { PublishedState } from "./use-published-state"
 import { WhatChanges } from "./what-changes"
@@ -34,9 +33,10 @@ export interface PublishRoadmapButtonProps {
 }
 
 /**
- * "Publish roadmap", a visible button while the roadmap is not published (STY-052 D15).
- * Unavailable, though focusable, while it can't be chosen (STY-035 S1). Pressed after
- * the session has expired, it asks to reconnect first, then asks (STY-057).
+ * Compact icon-free `"Publish roadmap"` button in the `"Not published"` header banner
+ * (STY-052 D15, STY-249 D4). Unavailable, though focusable, while it can't be chosen
+ * (STY-035 S1). Pressed after the session has expired, it asks to reconnect first, then
+ * asks (STY-057).
  */
 export function PublishRoadmapButton({
   state,
@@ -53,6 +53,7 @@ export function PublishRoadmapButton({
     <Button
       ref={resolvedRef}
       variant="secondary"
+      size="sm"
       disabled={!state.available}
       focusableWhenDisabled
       aria-busy={state.pending}
@@ -60,11 +61,6 @@ export function PublishRoadmapButton({
         ask(event.currentTarget)
       }}
     >
-      <PublishedStateIcon
-        action={verb}
-        data-icon="inline-start"
-        aria-hidden="true"
-      />
       {t(`roadmaps.publishRoadmap.action.${verb}`)}
     </Button>
   )

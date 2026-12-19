@@ -41,6 +41,11 @@ export interface RoadmapHeaderProps {
   /** Under the facts, who may edit the roadmap, or why the member may not (STY-180). */
   access: ReactNode
   /**
+   * True when the signed-in editor currently has private edits overlaid on the roadmap
+   * page in API mode (`STY-249` D3). Passed to `PublicationStatus` for `"draft-ahead"`.
+   */
+  hasPrivateEdits?: boolean | undefined
+  /**
    * Trailing action(s) in `PublicationStatus` when published in API mode (STY-229
    * `View published version`). Ignored when unpublished (`NotPublishedNotice` keeps
    * `Publish roadmap`) and in Google Sheets mode.
@@ -213,6 +218,7 @@ export function RoadmapHeader({
   publishedState,
   details,
   access,
+  hasPrivateEdits,
   publicationActions,
   historyAction,
   publishLatestAction,
@@ -340,7 +346,11 @@ export function RoadmapHeader({
           >
             {details}
             {access}
-            <PublicationStatus status={publication} action={statusAction} />
+            <PublicationStatus
+              status={publication}
+              hasPrivateEdits={hasPrivateEdits}
+              action={statusAction}
+            />
           </div>
         )
         return (

@@ -1310,17 +1310,18 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
 
     // Query <main> directly because the modal SaveDraftDialog keeps it aria-hidden while
     // read-back is still in flight; the visible header behind the backdrop must already
-    // reflect the saved draft status before listRoadmaps resolves.
+    // reflect the saved draft status (still combined while the local overlay awaits
+    // read-back settlement, then reverting to shared-draft wording once read-back lands).
     const pageMain = document.querySelector("main")
     if (!pageMain) throw new Error("Expected <main> element")
     await waitFor(() => {
       expect(
-        within(pageMain).getByText("Unpublished draft changes"),
+        within(pageMain).getByText("Unpublished changes"),
       ).toBeInTheDocument()
     })
     expect(
       within(pageMain).getByText(
-        "You're viewing the shared draft. The public site shows the version published on 10 December 2026.",
+        "You're viewing the latest shared draft and your private edits. The public site shows the version published on 10 December 2026.",
       ),
     ).toBeInTheDocument()
     expect(listSpy).toHaveBeenCalled()
@@ -1329,6 +1330,14 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
       finishListRead?.()
     })
     await findSavedNotice()
+    await waitFor(() => {
+      expect(main().getByText("Unpublished draft changes")).toBeInTheDocument()
+    })
+    expect(
+      main().getByText(
+        "You're viewing the shared draft. The public site shows the version published on 10 December 2026.",
+      ),
+    ).toBeInTheDocument()
     listSpy.mockRestore()
   })
 
@@ -1731,5 +1740,271 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
       /Bydd y fersiwn a gyhoeddir yn cynnwys y drafft a rennir presennol/,
     )
     expect(document.body.textContent).not.toMatch(/\bscratch\b/i)
+  })
+})
+
+describe("STY-249 draft header publication banner with private edits and compact Publish roadmap button", () => {
+  const DRAFT_AHEAD_ROADMAP: Roadmap = {
+    ...PUBLISHED_ROADMAP,
+    hasScratch: true,
+    draftStatus: {
+      latestSnapshotId: SNAP_SAVED,
+      publication: {
+        snapshotId: SNAP_PUBLISHED,
+        publishedAt: "2026-12-10T09:00:00Z",
+      },
+      hasUnpublishedChanges: true,
+    },
+  }
+
+  it("keeps 'Unpublished draft changes' while initial scratch hydration is pending or failed, then switches to 'Unpublished changes' once private edits are overlaid and reverts on save or discard (S1, D3)", async () => {
+    const user = userEvent.setup()
+    const scratchDouble = createControlledScratchRepository()
+    const snapshotsRepository = makeDraftSnapshotsRepository(
+      DRAFT_AHEAD_ROADMAP,
+      [ITEM],
+    )
+    const repository = createInMemoryRoadmapRepository([DRAFT_AHEAD_ROADMAP], {
+      [DRAFT_AHEAD_ROADMAP.id]: [ITEM],
+    })
+
+    await renderWithProviders({
+      path: `/dhcw/roadmaps/${DRAFT_AHEAD_ROADMAP.id}`,
+      authMode: "api",
+      authState: apiConnected(createTestApiSession()),
+      repository,
+      scratchRepositoryFor: () => scratchDouble.repository,
+      snapshotsRepositoryFor: () => snapshotsRepository,
+    })
+
+    await waitFor(() => {
+      expect(scratchDouble.reads).toHaveLength(1)
+    })
+    // Pending initial hydration: even with roadmap.hasScratch=true, no edits are overlaid yet.
+    expect(main().getByText("Unpublished draft changes")).toBeInTheDocument()
+    expect(main().queryByText("Unpublished changes")).toBeNull()
+
+    // Failed initial hydration: banner stays "Unpublished draft changes".
+    act(() => {
+      scratchDouble.reads[0]?.control.reject(new AppError("network"))
+    })
+    await waitFor(() => {
+      expect(
+        main().getByText("Couldn't load your private edits"),
+      ).toBeInTheDocument()
+    })
+    expect(main().getByText("Unpublished draft changes")).toBeInTheDocument()
+    expect(main().queryByText("Unpublished changes")).toBeNull()
+
+    // Retry hydration and resolve with a stored private edit -> switches immediately to combined copy.
+    await user.click(main().getByRole("button", { name: "Retry" }))
+    await waitFor(() => {
+      expect(scratchDouble.reads).toHaveLength(2)
+    })
+    act(() => {
+      scratchDouble.reads[1]?.control.resolve(
+        loaded({
+          version: VERSION_1,
+          updatedAt: T1,
+          changes: {
+            ...NO_CHANGES,
+            roadmap: {
+              statusLabel: { base: "", value: "Private beta" },
+            },
+          },
+        }),
+      )
+    })
+
+    await waitFor(() => {
+      expect(main().getByText("Unpublished changes")).toBeInTheDocument()
+    })
+    expect(
+      main().getByText(
+        "You're viewing the latest shared draft and your private edits. The public site shows the version published on 10 December 2026.",
+      ),
+    ).toBeInTheDocument()
+    expect(
+      main().getByRole("link", { name: "View published version" }),
+    ).toBeInTheDocument()
+    expect(
+      main().getByRole("button", { name: "Snapshots" }),
+    ).toBeInTheDocument()
+    expect(
+      main().getByRole("link", { name: "Publish latest" }),
+    ).toBeInTheDocument()
+
+    // Discarding the private edit immediately reverts the banner to "Unpublished draft changes".
+    await user.click(
+      main().getByRole("button", { name: "Discard private edits" }),
+    )
+    const discardDialog = await screen.findByRole("alertdialog", {
+      name: "Discard your private edits?",
+    })
+    await user.click(
+      within(discardDialog).getByRole("button", {
+        name: "Discard private edits",
+      }),
+    )
+    await waitFor(() => {
+      expect(scratchDouble.discards).toHaveLength(1)
+    })
+    act(() => {
+      scratchDouble.discards[0]?.control.resolve({ status: "discarded" })
+    })
+    await waitFor(() => {
+      expect(main().getByText("Unpublished draft changes")).toBeInTheDocument()
+    })
+    expect(main().queryByText("Unpublished changes")).toBeNull()
+
+    // A fresh unsynced local edit immediately switches back before PUT .../scratch resolves.
+    await user.click(
+      main().getByRole("button", { name: "Edit Book GP appointments" }),
+    )
+    const editDialog = await screen.findByRole("dialog", {
+      name: "Edit this item",
+    })
+    const titleField = within(editDialog).getByLabelText("Title")
+    await user.clear(titleField)
+    await user.type(titleField, "Book GP appointments locally")
+    await user.click(within(editDialog).getByRole("button", { name: "Done" }))
+
+    await waitFor(() => {
+      expect(main().getByText("Unpublished changes")).toBeInTheDocument()
+    })
+    // Resolve sync, then save to shared draft -> reverts to "Unpublished draft changes".
+    await waitFor(() => {
+      expect(scratchDouble.writes).toHaveLength(1)
+    })
+    act(() => {
+      scratchDouble.writes[0]?.control.resolve(written(VERSION_2, T1 + 1000))
+    })
+    await waitFor(() => {
+      expect(
+        main().getByText(/Saved privately · \d{2}:\d{2}/),
+      ).toBeInTheDocument()
+    })
+
+    await user.click(
+      main().getByRole("button", { name: "Save to shared draft" }),
+    )
+    const saveDialog = await screen.findByRole("dialog", {
+      name: "Save to shared draft?",
+    })
+    await user.click(
+      within(saveDialog).getByRole("button", { name: "Save to shared draft" }),
+    )
+    await waitFor(() => {
+      expect(scratchDouble.draftSaves).toHaveLength(1)
+    })
+    const savedV3: Roadmap = {
+      ...DRAFT_AHEAD_ROADMAP,
+      hasScratch: false,
+      draftStatus: {
+        latestSnapshotId: SNAP_NEWER,
+        publication: {
+          snapshotId: SNAP_PUBLISHED,
+          publishedAt: "2026-12-10T09:00:00Z",
+        },
+        hasUnpublishedChanges: true,
+      },
+    }
+    repository.coLead((list) => {
+      Object.assign(list[0] ?? {}, savedV3)
+    })
+    act(() => {
+      scratchDouble.draftSaves[0]?.control.resolve(saved(savedV3))
+    })
+
+    await waitFor(() => {
+      expect(main().getByText("Unpublished draft changes")).toBeInTheDocument()
+    })
+    expect(main().queryByText("Unpublished changes")).toBeNull()
+  })
+
+  it("keeps 'Unpublished changes' after mid-edit 403 access loss until local edits are discarded (S1, D3)", async () => {
+    const user = userEvent.setup()
+    const { scratchDouble, repository } = await openDraftRoadmap({
+      roadmap: { ...DRAFT_AHEAD_ROADMAP, hasScratch: false },
+    })
+
+    await user.click(
+      main().getByRole("button", { name: "Edit Book GP appointments" }),
+    )
+    const editDialog = await screen.findByRole("dialog", {
+      name: "Edit this item",
+    })
+    const titleField = within(editDialog).getByLabelText("Title")
+    await user.clear(titleField)
+    await user.type(titleField, "Book GP appointments after revocation")
+    await user.click(within(editDialog).getByRole("button", { name: "Done" }))
+
+    await waitFor(() => {
+      expect(scratchDouble.writes).toHaveLength(1)
+    })
+    repository.coLead((list) => {
+      Object.assign(list[0] ?? {}, {
+        canEdit: false,
+        canPublish: false,
+        hasScratch: false,
+      })
+    })
+    act(() => {
+      scratchDouble.writes[0]?.control.reject(new AppError("forbidden"))
+    })
+
+    await waitFor(() => {
+      expect(
+        main().getByText("You can no longer edit this roadmap"),
+      ).toBeInTheDocument()
+    })
+    // Un-discarded local edits remain overlaid on screen, so the banner keeps combined wording.
+    expect(main().getByText("Unpublished changes")).toBeInTheDocument()
+
+    // Discarding removes the local overlay and reverts the banner to shared-draft wording.
+    await user.click(
+      main().getByRole("button", { name: "Discard private edits" }),
+    )
+    const discardDialog = await screen.findByRole("alertdialog", {
+      name: "Discard edits from this tab?",
+    })
+    await user.click(
+      within(discardDialog).getByRole("button", {
+        name: "Discard edits",
+      }),
+    )
+
+    await waitFor(() => {
+      expect(main().getByText("Unpublished draft changes")).toBeInTheDocument()
+    })
+    expect(main().queryByText("Unpublished changes")).toBeNull()
+  })
+
+  it("keeps 3A1 up-to-date and 3A4 Not published copy unchanged when private edits exist, with an icon-free Publish roadmap button (S1, S2, D2, D4)", async () => {
+    const user = userEvent.setup()
+    const { scratchDouble, unmount } = await openDraftRoadmap({
+      roadmap: PUBLISHED_ROADMAP,
+    })
+    await editItemTitleAndSync(user, scratchDouble, "Private edit on 3A1")
+    expect(screen.getByRole("main")).toHaveTextContent(
+      "Published · 10 December 2026 · No unpublished draft changes.",
+    )
+    expect(main().queryByText("Unpublished changes")).toBeNull()
+    unmount()
+
+    const unpublished = await openDraftRoadmap({
+      roadmap: UNPUBLISHED_ROADMAP,
+    })
+    await editItemTitleAndSync(
+      user,
+      unpublished.scratchDouble,
+      "Private edit on 3A4",
+    )
+    expect(main().getByText("Not published")).toBeInTheDocument()
+    expect(main().queryByText("Unpublished changes")).toBeNull()
+    const publishButton = main().getByRole("button", {
+      name: "Publish roadmap",
+    })
+    expect(publishButton.querySelector("svg")).toBeNull()
   })
 })

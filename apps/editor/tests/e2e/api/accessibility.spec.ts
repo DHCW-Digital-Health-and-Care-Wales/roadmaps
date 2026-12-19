@@ -1,5 +1,6 @@
 import { expectNoAxeViolations } from "../fixtures/axe"
-import { THEMES, useTheme } from "../fixtures/look"
+import { scrollsSideways } from "../fixtures/layout"
+import { THEMES, useLanguage, useTheme } from "../fixtures/look"
 import {
   BETHAN,
   CARYS,
@@ -479,10 +480,15 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme)
 
       await page.goto("./#/dhcw/roadmaps/national-data-resource")
-      await page
-        .getByRole("main")
-        .getByRole("button", { name: "Snapshots" })
-        .click()
+      const ndrMain = page.getByRole("main")
+      await expect(
+        ndrMain.getByText("Not published", { exact: true }),
+      ).toBeVisible()
+      await expect(
+        ndrMain.getByRole("button", { name: "Publish roadmap" }),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+      await ndrMain.getByRole("button", { name: "Snapshots" }).click()
       const emptyPanel = page.getByRole("dialog", { name: "Snapshots" })
       await emptyPanel
         .getByRole("button", { name: "Published versions" })
@@ -504,9 +510,17 @@ for (const theme of THEMES) {
       api.withPrivateScratch("nhs-wales-app")
       api.failScratchRead("national-data-resource")
 
-      // 1. 3A2 draft header with Publish latest, plus More -> Unpublish roadmap (2B5).
+      // 1. 3A2 draft header with private edits overlaid (STY-249 S1) and Publish latest, plus More -> Unpublish roadmap (2B5).
       await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
       const main = page.getByRole("main")
+      await expect(
+        main.getByText("Unpublished changes", { exact: true }),
+      ).toBeVisible()
+      await expect(
+        main.getByText(
+          "You're viewing the latest shared draft and your private edits. The public site shows the version published on 2 December 2024.",
+        ),
+      ).toBeVisible()
       await expect(
         main.getByRole("link", { name: "Publish latest" }),
       ).toBeVisible()
@@ -638,3 +652,40 @@ for (const theme of THEMES) {
     })
   })
 }
+
+test("Welsh 375px reflow on combined draft-ahead and Not published header banners (STY-249 S3)", async ({
+  page,
+  api,
+}) => {
+  api.signIn()
+  api.draftAhead("nhs-wales-app")
+  api.withPrivateScratch("nhs-wales-app")
+
+  await useLanguage(page, "cy")
+  await useTheme(page, "light")
+  await page.setViewportSize({ width: 375, height: 812 })
+
+  await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
+  const main = page.getByRole("main")
+  await expect(
+    main.getByText("Newidiadau heb eu cyhoeddi", { exact: true }),
+  ).toBeInViewport({ ratio: 1 })
+  await expect(
+    main.getByText(
+      "Rydych chi'n gweld y drafft diweddaraf a rennir a'ch golygiadau preifat. Mae'r wefan gyhoeddus yn dangos y fersiwn a gyhoeddwyd ar 2 Rhagfyr 2024.",
+    ),
+  ).toBeInViewport({ ratio: 1 })
+  await expect(
+    main.getByRole("link", { name: "Cyhoeddi'r diweddaraf" }),
+  ).toBeInViewport({ ratio: 1 })
+  expect(await scrollsSideways(page)).toBe(false)
+
+  await page.goto("./#/dhcw/roadmaps/national-data-resource")
+  await expect(
+    main.getByText("Heb ei gyhoeddi", { exact: true }),
+  ).toBeInViewport({ ratio: 1 })
+  await expect(
+    main.getByRole("button", { name: "Cyhoeddi'r map trywydd" }),
+  ).toBeInViewport({ ratio: 1 })
+  expect(await scrollsSideways(page)).toBe(false)
+})

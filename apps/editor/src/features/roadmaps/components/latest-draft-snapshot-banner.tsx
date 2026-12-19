@@ -1,11 +1,10 @@
 import { Link } from "@tanstack/react-router"
-import { ArrowLeftIcon, HistoryIcon } from "lucide-react"
+import { ArrowLeftIcon } from "lucide-react"
 import type { RefObject } from "react"
 import { useTranslation } from "react-i18next"
 
 import { actionLinkClasses } from "@/components/layout/text-link-classes"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
 import type {
   EffectiveSnapshotStatus,
   RoadmapSnapshotDetail,
@@ -19,6 +18,7 @@ import {
   CopySnapshotLinkButton,
   CopySnapshotLinkStatus,
 } from "./copy-snapshot-link"
+import { SnapshotsButton } from "./snapshots-button"
 
 export interface LatestDraftSnapshotBannerProps {
   roadmapId: string
@@ -71,18 +71,7 @@ export function LatestDraftSnapshotBanner({
         </Link>
         <div className="flex flex-wrap items-center gap-2">
           {onOpenHistory !== undefined && (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              aria-haspopup="dialog"
-              onClick={(event) => {
-                onOpenHistory(event.currentTarget)
-              }}
-            >
-              <HistoryIcon data-icon="inline-start" aria-hidden="true" />
-              {t("roadmaps.snapshots.history.trigger")}
-            </Button>
+            <SnapshotsButton onOpenHistory={onOpenHistory} />
           )}
           <CopySnapshotLinkButton
             variant="secondary"

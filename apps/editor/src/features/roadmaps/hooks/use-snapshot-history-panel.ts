@@ -18,19 +18,24 @@ export function useSnapshotHistoryPanel(
   const { draftSession } = useHeldState()
   const [open, setOpen] = useState(false)
   const [filterState, setFilterState] = useState<{
-    readonly key: string
+    readonly tenantSlug: string | null
+    readonly roadmapId: string
     readonly value: SnapshotHistoryFilter
   }>(() => ({
-    key: `${tenantSlug ?? ""}\0${roadmapId}`,
+    tenantSlug,
+    roadmapId,
     value: draftSession.readHistoryFilter(tenantSlug, roadmapId),
   }))
   const openerRef = useRef<HTMLElement | null>(null)
   const navigatingAwayRef = useRef(false)
 
-  const currentKey = `${tenantSlug ?? ""}\0${roadmapId}`
-  if (filterState.key !== currentKey) {
+  if (
+    filterState.tenantSlug !== tenantSlug ||
+    filterState.roadmapId !== roadmapId
+  ) {
     setFilterState({
-      key: currentKey,
+      tenantSlug,
+      roadmapId,
       value: draftSession.readHistoryFilter(tenantSlug, roadmapId),
     })
   }
@@ -43,14 +48,14 @@ export function useSnapshotHistoryPanel(
     filter: filterState.value,
     setFilter: (next: SnapshotHistoryFilter) => {
       draftSession.writeHistoryFilter(tenantSlug, roadmapId, next)
-      setFilterState({ key: currentKey, value: next })
+      setFilterState({ tenantSlug, roadmapId, value: next })
     },
     open: (from: HTMLElement | null) => {
       openerRef.current = from
       navigatingAwayRef.current = false
       // Sync with store in case another route on the same roadmap updated the filter.
       const stored = draftSession.readHistoryFilter(tenantSlug, roadmapId)
-      setFilterState({ key: currentKey, value: stored })
+      setFilterState({ tenantSlug, roadmapId, value: stored })
       setOpen(true)
     },
     close: () => {

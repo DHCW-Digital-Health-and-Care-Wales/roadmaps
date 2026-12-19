@@ -5,8 +5,6 @@ import {
   otherPublishedSnapshotId,
   reconcileSnapshotRow,
   resolveSnapshotStatus,
-  SNAPSHOT_HISTORY_PAGE_SIZE,
-  snapshotTimePrecisions,
   type RoadmapSnapshotMetadata,
 } from "./roadmap-snapshot"
 
@@ -156,38 +154,7 @@ function makeMetadata(
   }
 }
 
-describe("snapshot history helpers (STY-188 D2, D12, D14)", () => {
-  it("uses ten snapshots per page by default", () => {
-    expect(SNAPSHOT_HISTORY_PAGE_SIZE).toBe(10)
-  })
-
-  it("keeps minute precision for distinct save times and increases precision only for colliding groups", () => {
-    const tMinuteA = new Date(2026, 11, 14, 9, 35, 10, 0).toISOString()
-    const tMinuteB = new Date(2026, 11, 14, 9, 35, 42, 0).toISOString()
-    const tSecondA = new Date(2026, 11, 10, 11, 5, 18, 120).toISOString()
-    const tSecondB = new Date(2026, 11, 10, 11, 5, 18, 840).toISOString()
-    const tSecondC = new Date(2026, 11, 10, 11, 5, 55, 0).toISOString()
-    const tUnique = new Date(2026, 10, 18, 14, 20, 0, 0).toISOString()
-
-    const precisions = snapshotTimePrecisions([
-      { id: "m1", createdAt: tMinuteA },
-      { id: "m2", createdAt: tMinuteB },
-      { id: "s1", createdAt: tSecondA },
-      { id: "s2", createdAt: tSecondB },
-      { id: "s3", createdAt: tSecondC },
-      { id: "u1", createdAt: tUnique },
-      { id: "bad", createdAt: "not-a-date" },
-    ])
-
-    expect(precisions.get("m1")).toBe("second")
-    expect(precisions.get("m2")).toBe("second")
-    expect(precisions.get("s1")).toBe("millisecond")
-    expect(precisions.get("s2")).toBe("millisecond")
-    expect(precisions.get("s3")).toBe("second")
-    expect(precisions.get("u1")).toBe("minute")
-    expect(precisions.get("bad")).toBe("minute")
-  })
-
+describe("snapshot history helpers (STY-188 D14)", () => {
   it("flattens pages in order and deduplicates overlapping snapshot IDs keeping the newest occurrence", () => {
     const first = makeMetadata({ id: V3, revision: 5, isLatestDraft: true })
     const second = makeMetadata({ id: V2, revision: 3, isPublished: true })

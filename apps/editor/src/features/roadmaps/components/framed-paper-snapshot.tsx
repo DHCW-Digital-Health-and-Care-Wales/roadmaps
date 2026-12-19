@@ -13,7 +13,6 @@ import {
   STICKY_HEADER_FIXED_CLASSES,
   usePinnedHeader,
 } from "@/components/layout/use-pinned-header"
-import { Button } from "@/components/ui/button"
 import type {
   EffectiveSnapshotStatus,
   RoadmapSnapshotDetail,
@@ -34,6 +33,7 @@ import { PinnedRoadmapTitle } from "./pinned-roadmap-title"
 import { PlacementJumpRow } from "./placement-jump-row"
 import { ProductDetails } from "./product-details"
 import { RefreshButton } from "./refresh-button"
+import { SnapshotsButton } from "./snapshots-button"
 
 export interface FramedPaperSnapshotProps {
   roadmapId: string
@@ -260,21 +260,7 @@ export function FramedPaperSnapshot({
                   </div>
                   {onOpenHistory !== undefined && (
                     <div className="flex flex-wrap items-center gap-2">
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        aria-haspopup="dialog"
-                        onClick={(event) => {
-                          onOpenHistory(event.currentTarget)
-                        }}
-                      >
-                        <HistoryIcon
-                          data-icon="inline-start"
-                          aria-hidden="true"
-                        />
-                        {t("roadmaps.snapshots.history.trigger")}
-                      </Button>
+                      <SnapshotsButton onOpenHistory={onOpenHistory} />
                     </div>
                   )}
                 </div>

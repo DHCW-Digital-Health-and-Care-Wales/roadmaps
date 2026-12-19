@@ -998,9 +998,10 @@ export class FakeApi {
     return this.read(route, tenantSlug, () => {
       const roadmap = this.roadmaps.find(({ id }) => id === roadmapId)
       if (!roadmap) return null
-      let rows = [...this.snapshotRowsFor(roadmap)]
       if (publishedOnly) {
-        rows = rows
+        // STY-223 D1: publishedOnly pages on descending publish change-set revisions
+        // ordered by most recent publication, kept distinct from each snapshot's own revision.
+        const published = [...this.snapshotRowsFor(roadmap)]
           .filter((row) => row.lastPublishedAt !== null)
           .sort((a, b) => {
             const byPublished = (b.lastPublishedAt ?? "").localeCompare(
@@ -1008,14 +1009,36 @@ export class FakeApi {
             )
             return byPublished !== 0 ? byPublished : b.revision - a.revision
           })
+          .map((row, index, list) => ({
+            row,
+            publishRevision: (list.length - index) * 10 + 1,
+          }))
+        const matching =
+          beforeRevision !== undefined
+            ? published.filter(
+                (entry) => entry.publishRevision < beforeRevision,
+              )
+            : published
+        const slice = matching.slice(0, limit)
+        const last = slice[slice.length - 1]
+        const nextBeforeRevision =
+          matching.length > limit && last !== undefined
+            ? last.publishRevision
+            : null
+        return zRoadmapSnapshotsResponse.parse({
+          snapshots: slice.map((entry) => entry.row),
+          nextBeforeRevision,
+        })
       }
-      if (beforeRevision !== undefined) {
-        rows = rows.filter((row) => row.revision < beforeRevision)
-      }
-      const page = rows.slice(0, limit)
+      const all = [...this.snapshotRowsFor(roadmap)]
+      const matching =
+        beforeRevision !== undefined
+          ? all.filter((row) => row.revision < beforeRevision)
+          : all
+      const page = matching.slice(0, limit)
       const last = page[page.length - 1]
       const nextBeforeRevision =
-        rows.length > limit && last !== undefined ? last.revision : null
+        matching.length > limit && last !== undefined ? last.revision : null
       return zRoadmapSnapshotsResponse.parse({
         snapshots: page,
         nextBeforeRevision,

@@ -24,7 +24,6 @@ import {
 export function useRoadmapSnapshots(
   roadmap: Pick<Roadmap, "id" | "itemsLocation"> | null,
   filter: SnapshotHistoryFilter,
-  enabled: boolean,
 ) {
   const tenantSlug = use(RoadmapScopeContext)
   const repository = useSnapshotsRepository(tenantSlug)
@@ -35,10 +34,6 @@ export function useRoadmapSnapshots(
   return useInfiniteQuery({
     ...roadmapSnapshotsInfiniteQueryOptions(repository, keys, roadmap, filter),
     enabled:
-      enabled &&
-      connected &&
-      repository !== null &&
-      roadmap !== null &&
-      personId !== null,
+      connected && repository !== null && roadmap !== null && personId !== null,
   })
 }

@@ -92,18 +92,18 @@ export function useRoadmapWriteSettlement(roadmapId: string) {
       error.kind === "forbidden"
         ? recheckRoadmapAccess(queryClient, auth, scope.tenantSlug)
         : []
+    if (error === null) {
+      // Reconcile cached snapshot history under the start-bound person/tenant without
+      // delaying write-hold read-back on an open panel's refetch (`STY-188` D14).
+      void invalidateRoadmapSnapshots(
+        queryClient,
+        scope.personId,
+        scope.tenantSlug,
+        roadmapId,
+      )
+    }
     const [readBack] = await Promise.all([
       readBackAfterWrite(queryClient, scope.keys, roadmapPageReads(roadmapId)),
-      ...(error === null
-        ? [
-            invalidateRoadmapSnapshots(
-              queryClient,
-              scope.personId,
-              scope.tenantSlug,
-              roadmapId,
-            ),
-          ]
-        : []),
       ...checks,
     ])
     call.readBack = readBack

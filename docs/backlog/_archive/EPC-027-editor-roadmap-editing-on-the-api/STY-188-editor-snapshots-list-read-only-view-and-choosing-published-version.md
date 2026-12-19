@@ -187,9 +187,8 @@ For `STY-218` (choosing the published version and unpublishing):
 
 - **Domain & port (`domain/roadmap/roadmap-snapshot.ts`, `roadmap-snapshots-repository.ts`)**:
   - `SnapshotHistoryFilter = "all" | "published"`, `SNAPSHOT_HISTORY_PAGE_SIZE = 10`,
-    `SnapshotTimePrecision = "minute" | "second" | "millisecond"`,
-    `RoadmapSnapshotsPage`, `ReconciledSnapshotRow`, `reconcileSnapshotRow`,
-    `flattenSnapshotPages`, and `snapshotTimePrecisions`.
+    `RoadmapSnapshotsPage`, `ReconciledSnapshotRow`, `reconcileSnapshotRow`, and
+    `flattenSnapshotPages`.
   - `RoadmapSnapshotsRepository.listSnapshots(roadmap, { filter?, limit?, beforeRevision?, signal? })`
     returns `ListSnapshotsOutcome` (`{ status: "loaded", page }` or non-disclosing
     `{ status: "not-found" }` on `404`/`403`; rethrows `401` and retryable errors).
@@ -208,7 +207,7 @@ For `STY-218` (choosing the published version and unpublishing):
     `useRoadmapWriteSettlement` already calls `invalidateRoadmapSnapshots` using the
     start-bound `scope.personId` so publication and draft-save writes reconcile both
     history filters automatically without overwriting draft items.
-  - `cachedSnapshotMetadata(queryClient, personId, tenantSlug, roadmapId, snapshotId)`
+  - `cachedSnapshotMetadata(queryClient, keys, roadmapId, snapshotId)`
     looks up an already-cached row (for `3R2` unreadable date wording) without issuing a
     network read.
 - **Session persistence & panel hook (`editing/draft-session-store.ts`, `editing/use-snapshot-return.ts`, `hooks/use-snapshot-history-panel.ts`)**:
@@ -221,18 +220,25 @@ For `STY-218` (choosing the published version and unpublishing):
     opened via **Snapshots** restores focus to the draft header's **Snapshots** trigger.
   - `useSnapshotHistoryPanel(tenantSlug, roadmapId, available)` owns open/close,
     `navigateAway`, `finalFocus` and per-roadmap filter state.
-- **UI seam (`components/snapshot-history-panel.tsx`, `components/roadmap-header.tsx`, `components/framed-paper-snapshot.tsx`, `components/latest-draft-snapshot-banner.tsx`)**:
+- **UI seam (`components/snapshot-history-panel.tsx`, `components/history-panel-view.ts`, `components/snapshot-history-row.tsx`, `components/snapshots-button.tsx`, `hooks/use-history-panel-focus.ts`, `components/roadmap-header.tsx`, `components/framed-paper-snapshot.tsx`, `components/latest-draft-snapshot-banner.tsx`)**:
   - `SnapshotHistoryPanel` renders the `1B` right-hand side panel on desktop and bottom
-    sheet on phones (`DialogContent position="right"`), keeping `DialogHeader` free of
-    focusable controls (`CHO-026`) and `SegmentedSwitch` at the top of `DialogBody`.
+    sheet on phones (`DialogContent position="right"`), composing pure
+    `deriveHistoryPanelView`, stateful `useHistoryPanelFocus` (preserving scroll on
+    whichever container scrolls at the viewport — `DialogBody` under `pinned`,
+    `DialogContent` on phones and short windows — and across filter switches), and
+    `SnapshotHistoryRow`, keeping `DialogHeader` free of focusable controls (`CHO-026`)
+    with `SegmentedSwitch` pinned above the scrolling `DialogBody` on desktop.
+  - `SnapshotsButton` is the shared dialog trigger used by `FramedPaperSnapshot`,
+    `LatestDraftSnapshotBanner`, `3R2` **Choose another version**, and `3L5` recovery.
   - `RoadmapHeaderProps.historyAction` mounts **Snapshots** in `PublicationStatus`'s
     trailing action slot (for published roadmaps beside `publicationActions`, and on
     unpublished `3A4` roadmaps for all API-mode tenant members, omitted in Sheets mode).
   - `FramedPaperSnapshot` and `LatestDraftSnapshotBanner` accept `onOpenHistory` for the
     read-only **Snapshots** reopen control, leaving clean room beside it for `STY-218`'s
     publication review triggers.
-  - `formatSnapshotTime(iso, t, precision?)` supports `"minute"`, `"second"` and
-    `"millisecond"` tie-breaking (`D12`).
+  - `features/roadmaps/format-snapshot-time.ts` exports `SnapshotTimePrecision`,
+    `snapshotTimePrecisions` and `formatSnapshotTime(iso, t, precision?)` sharing one
+    local-time breakdown for `"minute"`, `"second"` and `"millisecond"` tie-breaking (`D12`).
 
 ### Scenario evidence
 
@@ -246,28 +252,32 @@ For `STY-218` (choosing the published version and unpublishing):
   **Load older snapshots** focusing the first appended date (`D15`), and zero snapshot UI
   in Google Sheets mode.
 - **S6**: `contrast.test.ts`, `catalogue.test.ts`, `failure-messages.test.ts`,
+  `history-panel-view.test.ts`, `use-history-panel-focus.test.tsx`,
   `build/react-compiler-coverage.test.ts`, `snapshot-history-panel.test.tsx`,
   `roadmap-snapshot-page.test.tsx`, `apps/editor/tests/e2e/api/accessibility.spec.ts`,
+  `apps/editor/tests/e2e/api/snapshot-history-panel.spec.ts`,
   `viewing-roadmap-snapshots.spec.ts`, and `docs/GLOSSARY.md` prove `3L1` loading, `3L2`
   initial retry, `3L3` older-page retry keeping loaded rows, `3R2` unreadable **Choose
-  another version** opening the panel directly, non-disclosing `404`/`403`, `3R3`
-  expired-session retention, zero axe violations in light & dark themes, complete English
-  and natural Welsh (`en` + `cy`) copy, desktop 1280 px & phone 375 px layout with zero
-  horizontal overflow, and updated glossary terms (`Save note`, `Snapshot`, `Published
-versions`).
+  another version** opening the panel directly, non-disclosing `404`/`403` with session
+  recheck and sibling-filter cache clearing, `3R3` expired-session retention, zero axe
+  violations in light & dark themes, complete English and natural Welsh (`en` + `cy`)
+  copy, desktop 1280 px, short-window & phone 375 px layout with zero horizontal
+  overflow, and updated glossary terms (`Save note`, `Snapshot`, `Published versions`).
 - **S7**: `roadmap-snapshot.test.ts`, `api-roadmap-snapshots-repository.test.ts`,
-  `snapshot-history-panel.test.tsx`, `accessibility.spec.ts`, and
-  `viewing-roadmap-snapshots.spec.ts` prove server-filtered **Published versions**
-  (`publishedOnly=true`) ordered by most recent publication with republished snapshots
-  appearing once, **Last published** dates in both views with **Published** only on the
-  active publication, never-published selection notice + **Show all snapshots**, empty
-  never-published roadmap notice + **Show all snapshots**, and `D13` off-page viewing
-  heading cue without auto-fetching intervening pages.
+  `history-panel-view.test.ts`, `snapshot-history-panel.test.tsx`,
+  `accessibility.spec.ts`, and `viewing-roadmap-snapshots.spec.ts` prove server-filtered
+  **Published versions** (`publishedOnly=true`) ordered by most recent publication with
+  republished snapshots appearing once, **Last published** dates in both views with
+  **Published** only on the active publication, never-published selection notice + **Show
+  all snapshots**, empty never-published roadmap notice + **Show all snapshots**, and
+  `D13` off-page viewing heading cue without auto-fetching intervening pages.
 - **S8**: `draft-session-store.test.ts`, `held-state.test.ts`, `snapshot-queries.test.ts`,
-  `snapshot-history-panel.test.tsx`, and `viewing-roadmap-snapshots.spec.ts` prove
-  separate person/tenant/roadmap/filter query scopes with zero draft cache overwrite and
-  zero idle polling, reconciliation of co-lead republishing on panel reopen, `More →
-Refresh` and write settlement while keeping filter, selection and reading position,
+  `use-roadmap-write-scope.test.tsx`, `use-history-panel-focus.test.tsx`,
+  `snapshot-history-panel.test.tsx`, `snapshot-history-panel.spec.ts`, and
+  `viewing-roadmap-snapshots.spec.ts` prove separate person/tenant/roadmap/filter query
+  scopes with zero draft cache overwrite and zero idle polling, reconciliation of co-lead
+  republishing on panel reopen, `More → Refresh` and write settlement while keeping
+  filter, selection and reading position across desktop, phone and filter switches,
   preservation of Carys's private edits, save note, date choice, scroll and return focus
   on `Back to shared draft`, and clearing filter/scroll on roadmap change, sign-out,
   person-mismatch and tenant removal.

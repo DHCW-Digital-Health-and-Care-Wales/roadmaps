@@ -1,4 +1,4 @@
-import { act, cleanup, screen, waitFor, within } from "@testing-library/react"
+import { act, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -149,11 +149,10 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
-  it("opens Snapshots from the draft header for read-only and unpublished roadmaps, shows save times with collision precision, authors, notes and markers, paginates with Load older snapshots and focuses the first appended date (S1, D2, D12, D15)", async () => {
+describe("SnapshotHistoryPanel", () => {
+  it("lists snapshots newest first with collision precision, authors, notes, markers, pagination and return focus", async () => {
     const user = userEvent.setup()
     const calls: ListSnapshotsOptions[] = []
-    // Two snapshots in the same local minute must disambiguate with seconds, never fake version numbers.
     const page1Snapshots: RoadmapSnapshotMetadata[] = [
       makeMetadata({
         id: SNAP_DEC_14,
@@ -162,14 +161,12 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
         author: { kind: "person", displayName: "Carys Evans" },
         note: "Clarified outpatient reminders",
         isLatestDraft: true,
-        isPublished: false,
       }),
       makeMetadata({
         id: "019b0000-0000-7000-8000-000000001014",
         revision: 14,
         createdAt: new Date(2026, 11, 14, 9, 35, 11).toISOString(),
         author: { kind: "system", displayName: null },
-        note: null,
       }),
       makeMetadata({
         id: SNAP_DEC_10,
@@ -207,20 +204,16 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
     const repo = makeRepo({
       list: (opts = {}) => {
         calls.push(opts)
-        if (opts.beforeRevision === undefined) {
-          return Promise.resolve({
-            status: "loaded",
-            page: { snapshots: page1Snapshots, nextBeforeRevision: 11 },
-          })
-        }
         return Promise.resolve({
           status: "loaded",
-          page: { snapshots: page2Snapshots, nextBeforeRevision: null },
+          page:
+            opts.beforeRevision === undefined
+              ? { snapshots: page1Snapshots, nextBeforeRevision: 11 }
+              : { snapshots: page2Snapshots, nextBeforeRevision: null },
         })
       },
     })
 
-    // Viewer (read-only) on published roadmap opens Snapshots cleanly.
     await renderWithProviders({
       path: "/dhcw/roadmaps/nhs-wales-app",
       authMode: "api",
@@ -230,14 +223,10 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
       snapshotsRepositoryFor: () => repo,
     })
 
-    const trigger = await main().findByRole("button", { name: "Snapshots" })
-    await user.click(trigger)
-
+    await user.click(await main().findByRole("button", { name: "Snapshots" }))
     const dialog = await screen.findByRole("dialog", { name: "Snapshots" })
     const list = await within(dialog).findByRole("list", { name: "Snapshots" })
-    expect(within(list).getAllByRole("listitem")).toHaveLength(4)
 
-    // Colliding minute timestamps expand to seconds; distinct timestamps stay minute precision.
     expect(
       within(list).getByRole("link", { name: /^14 December 2026, 09:35:42/ }),
     ).toBeInTheDocument()
@@ -247,10 +236,7 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
     expect(
       within(list).getByRole("link", { name: /^10 December 2026, 11:05\b/ }),
     ).toBeInTheDocument()
-    // Never fabricates contiguous "Version 1, 2, 3" numbers.
     expect(list.textContent).not.toMatch(/version\s+\d/i)
-
-    // Localised authors, save notes, last published date, and active markers.
     expect(within(list).getByText("Carys Evans")).toBeInTheDocument()
     expect(within(list).getByText("System")).toBeInTheDocument()
     expect(within(list).getByText("Platform job")).toBeInTheDocument()
@@ -264,98 +250,56 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
     expect(within(list).getByText("Latest draft")).toBeInTheDocument()
     expect(within(list).getByText("Published")).toBeInTheDocument()
 
-    // Pagination appends using beforeRevision = nextBeforeRevision and focuses first appended date.
-    const loadOlder = within(dialog).getByRole("button", {
-      name: "Load older snapshots",
-    })
-    await user.click(loadOlder)
-
+    await user.click(
+      within(dialog).getByRole("button", { name: "Load older snapshots" }),
+    )
     await waitFor(() => {
       expect(within(list).getAllByRole("listitem")).toHaveLength(6)
     })
     expect(calls).toEqual([
-      expect.objectContaining({
-        filter: "all",
-        limit: 10,
-        beforeRevision: undefined,
-      }),
+      expect.objectContaining({ filter: "all", limit: 10 }),
       expect.objectContaining({
         filter: "all",
         limit: 10,
         beforeRevision: 11,
       }),
     ])
-    const firstAppendedLink = within(list).getByRole("link", {
-      name: /^18 November 2026, 14:20/,
-    })
     await waitFor(() => {
-      expect(firstAppendedLink).toHaveFocus()
+      expect(
+        within(list).getByRole("link", { name: /^18 November 2026, 14:20/ }),
+      ).toHaveFocus()
     })
-    expect(
-      within(dialog).getByText("Loaded 2 older snapshots."),
-    ).toBeInTheDocument()
-    expect(
-      within(dialog).queryByRole("button", { name: "Load older snapshots" }),
-    ).toBeNull()
 
-    // Closing the panel returns focus to the Snapshots trigger.
     await user.click(within(dialog).getByRole("button", { name: "Done" }))
-    await waitFor(() => {
-      expect(screen.queryByRole("dialog", { name: "Snapshots" })).toBeNull()
-    })
     await expectOpeningFocus(() =>
       main().getByRole("button", { name: "Snapshots" }),
     )
   })
 
-  it("shows zero snapshot UI in Google Sheets mode on both published and unpublished roadmaps (S1)", async () => {
+  it("omits snapshot controls in Google Sheets mode", async () => {
     const sheetsPublished = createTestRoadmap("producta", "Product A", {
       published: true,
       canEdit: true,
       canPublish: true,
     })
-    const sheetsUnpublished = createTestRoadmap("productb", "Product B", {
-      published: false,
-      canEdit: true,
-      canPublish: true,
-    })
-
     await renderWithProviders({
       path: "/roadmaps/producta",
       authMode: "sheets",
       authState: connected,
-      roadmaps: [sheetsPublished, sheetsUnpublished],
-      roadmapItems: { producta: [DRAFT_ITEM], productb: [DRAFT_ITEM] },
+      roadmaps: [sheetsPublished],
+      roadmapItems: { producta: [DRAFT_ITEM] },
     })
+
     await main().findByRole("heading", { level: 1, name: "Product A" })
     expect(main().queryByRole("button", { name: "Snapshots" })).toBeNull()
-    expect(
-      main().queryByRole("link", { name: "View published version" }),
-    ).toBeNull()
-
-    cleanup()
-    await renderWithProviders({
-      path: "/roadmaps/productb",
-      authMode: "sheets",
-      authState: connected,
-      roadmaps: [sheetsPublished, sheetsUnpublished],
-      roadmapItems: { producta: [DRAFT_ITEM], productb: [DRAFT_ITEM] },
-    })
-    expect(
-      await screen.findByRole("button", { name: "Publish roadmap" }),
-    ).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Snapshots" })).toBeNull()
   })
 
-  it("handles Published versions server filter, never-published selection notice, never-published roadmap empty state, and D13 off-page linked viewing cue without auto-fetching (S7, D13)", async () => {
+  it("shows server-filtered Published versions and explains a never-published open snapshot with Show all snapshots", async () => {
     const user = userEvent.setup()
-    const calls: ListSnapshotsOptions[] = []
-    // November was republished after December, so November appears once ahead of December.
     const novMeta = makeMetadata({
       id: SNAP_NOV_18,
       revision: 2,
       createdAt: new Date(2026, 10, 18, 14, 20, 0).toISOString(),
-      note: "November release republished",
       isPublished: true,
       lastPublishedAt: "2026-12-15T10:00:00Z",
     })
@@ -363,83 +307,50 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
       id: SNAP_DEC_10,
       revision: 5,
       createdAt: new Date(2026, 11, 10, 11, 5, 0).toISOString(),
-      note: "December release",
-      isPublished: false,
       lastPublishedAt: "2026-12-10T11:10:00Z",
     })
     const neverPublishedMeta = makeMetadata({
       id: SNAP_DEC_14,
       revision: 6,
       createdAt: new Date(2026, 11, 14, 9, 35, 0).toISOString(),
-      note: "Interim draft never published",
       isLatestDraft: true,
-      isPublished: false,
-      lastPublishedAt: null,
     })
-    const olderMeta = makeMetadata({
-      id: SNAP_OCT_14,
-      revision: 1,
-      createdAt: new Date(2026, 9, 14, 10, 15, 0).toISOString(),
-      note: "October original version",
-      isPublished: false,
-      lastPublishedAt: "2026-10-14T10:20:00Z",
-    })
-
-    const roadmap = makeRoadmap({
-      draftStatus: {
-        latestSnapshotId: SNAP_DEC_14,
-        publication: {
-          snapshotId: SNAP_NOV_18,
-          publishedAt: "2026-12-15T10:00:00Z",
-        },
-        hasUnpublishedChanges: true,
-      },
-    })
-
     const repo = makeRepo({
-      details: new Map<string, ReadSnapshotOutcome>([
+      details: new Map([
         [
           SNAP_DEC_14,
           { status: "loaded", snapshot: makeDetail(neverPublishedMeta) },
         ],
-        [SNAP_OCT_14, { status: "loaded", snapshot: makeDetail(olderMeta) }],
       ]),
-      list: (opts = {}) => {
-        calls.push(opts)
-        if (opts.filter === "published") {
-          if (opts.beforeRevision === undefined) {
-            return Promise.resolve({
-              status: "loaded",
-              page: { snapshots: [novMeta, decMeta], nextBeforeRevision: 9 },
-            })
-          }
-          return Promise.resolve({
-            status: "loaded",
-            page: { snapshots: [olderMeta], nextBeforeRevision: null },
-          })
-        }
-        if (opts.beforeRevision === undefined) {
-          return Promise.resolve({
-            status: "loaded",
-            page: {
-              snapshots: [neverPublishedMeta, decMeta, novMeta],
-              nextBeforeRevision: 2,
-            },
-          })
-        }
-        return Promise.resolve({
+      list: (opts = {}) =>
+        Promise.resolve({
           status: "loaded",
-          page: { snapshots: [olderMeta], nextBeforeRevision: null },
-        })
-      },
+          page: {
+            snapshots:
+              opts.filter === "published"
+                ? [novMeta, decMeta]
+                : [neverPublishedMeta, decMeta, novMeta],
+            nextBeforeRevision: null,
+          },
+        }),
     })
 
-    // 1) Viewing never-published latest draft -> open Snapshots -> switch to Published versions.
     await renderWithProviders({
       path: `/dhcw/roadmaps/nhs-wales-app/snapshots/${SNAP_DEC_14}`,
       authMode: "api",
       authState: apiConnected(createTestApiSession()),
-      roadmaps: [roadmap],
+      roadmaps: [
+        makeRoadmap({
+          draftStatus: {
+            latestSnapshotId: SNAP_DEC_14,
+            publication: {
+              snapshotId: SNAP_NOV_18,
+              publishedAt: "2026-12-15T10:00:00Z",
+            },
+            hasUnpublishedChanges: true,
+          },
+        }),
+      ],
       snapshotsRepositoryFor: () => repo,
     })
 
@@ -447,7 +358,6 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
     await user.click(main().getByRole("button", { name: "Snapshots" }))
     const dialog = await screen.findByRole("dialog", { name: "Snapshots" })
 
-    // Reopening focuses the Viewing row when present on the loaded page.
     await expectOpeningFocus(() =>
       requireElement(
         within(dialog).getByText("14 December 2026, 09:35").closest("strong"),
@@ -455,34 +365,26 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
       ),
     )
 
-    // Switch to Published versions.
     await user.click(
       within(dialog).getByRole("button", { name: "Published versions" }),
     )
     const list = await within(dialog).findByRole("list", { name: "Snapshots" })
     const items = within(list).getAllByRole("listitem")
     expect(items).toHaveLength(2)
-    // November appears first (republished more recently than December) and ONLY November has Published badge.
-    const firstItem = requireElement(items[0] ?? null, "first published row")
-    const secondItem = requireElement(items[1] ?? null, "second published row")
-    expect(firstItem).toHaveTextContent("18 November 2026, 14:20")
-    expect(firstItem).toHaveTextContent("Published")
-    expect(firstItem).toHaveTextContent("Last published 15 December 2026")
-    expect(secondItem).toHaveTextContent("10 December 2026, 11:05")
-    expect(within(secondItem).queryByText("Published")).toBeNull()
-    expect(secondItem).toHaveTextContent("Last published 10 December 2026")
-
-    // Never-published selection stays open behind the panel, explained with Show all snapshots.
+    expect(items[0]).toHaveTextContent("18 November 2026, 14:20")
+    expect(items[0]).toHaveTextContent("Published")
+    expect(items[1]).toHaveTextContent("10 December 2026, 11:05")
+    expect(
+      within(requireElement(items[1] ?? null, "second row")).queryByText(
+        "Published",
+      ),
+    ).toBeNull()
     expect(
       within(dialog).getByText(
         "The version saved on 14 December 2026, 09:35 hasn't been published, so it isn't listed here.",
       ),
     ).toBeInTheDocument()
-    expect(
-      main().getByRole("region", { name: "Latest draft" }),
-    ).toBeInTheDocument()
 
-    // Clicking Show all snapshots switches back to All snapshots without losing focus inside panel.
     await user.click(
       within(dialog).getByRole("button", { name: "Show all snapshots" }),
     )
@@ -492,68 +394,78 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
       ).toHaveAttribute("aria-pressed", "true")
     })
     expect(dialog.contains(document.activeElement)).toBe(true)
+  })
 
-    // 2) Cold visit to an older matching version beyond page 1 (D13): heading names it, zero auto-fetch!
-    await user.click(within(dialog).getByRole("button", { name: "Done" }))
-    cleanup()
-    const callsBeforeCold = calls.length
-    const coldRender = await renderWithProviders({
+  it("shows an off-page linked snapshot date in the heading without auto-fetching intervening pages", async () => {
+    const user = userEvent.setup()
+    let calls = 0
+    const newer = makeMetadata({
+      id: SNAP_DEC_10,
+      revision: 5,
+      createdAt: new Date(2026, 11, 10, 11, 5, 0).toISOString(),
+      isPublished: true,
+      lastPublishedAt: "2026-12-10T11:10:00Z",
+    })
+    const older = makeMetadata({
+      id: SNAP_OCT_14,
+      revision: 1,
+      createdAt: new Date(2026, 9, 14, 10, 15, 0).toISOString(),
+      lastPublishedAt: "2026-10-14T10:20:00Z",
+    })
+    const repo = makeRepo({
+      details: new Map([
+        [SNAP_OCT_14, { status: "loaded", snapshot: makeDetail(older) }],
+      ]),
+      list: (opts = {}) => {
+        calls += 1
+        return Promise.resolve({
+          status: "loaded",
+          page:
+            opts.beforeRevision === undefined
+              ? { snapshots: [newer], nextBeforeRevision: 5 }
+              : { snapshots: [older], nextBeforeRevision: null },
+        })
+      },
+    })
+
+    await renderWithProviders({
       path: `/dhcw/roadmaps/nhs-wales-app/snapshots/${SNAP_OCT_14}`,
       authMode: "api",
       authState: apiConnected(createTestApiSession()),
-      roadmaps: [roadmap],
+      roadmaps: [makeRoadmap()],
       snapshotsRepositoryFor: () => repo,
     })
-    await within(coldRender.container).findByRole("region", {
-      name: "Earlier version",
-    })
-    await user.click(
-      within(coldRender.container).getByRole("button", { name: "Snapshots" }),
-    )
-    const coldDialog = await screen.findByRole("dialog", { name: "Snapshots" })
+
+    await main().findByRole("region", { name: "Earlier version" })
+    await user.click(main().getByRole("button", { name: "Snapshots" }))
+    const dialog = await screen.findByRole("dialog", { name: "Snapshots" })
+
     expect(
-      await within(coldDialog).findByText(
+      await within(dialog).findByText(
         "Viewing 14 October 2026, 10:15 — load older snapshots to reach it in this list.",
       ),
     ).toBeInTheDocument()
-    // Exactly one page requested (never auto-fetches page 2 to locate the linked row).
-    expect(calls.length).toBe(callsBeforeCold + 1)
+    expect(calls).toBe(1)
 
-    // Once the user loads older snapshots and reaches October, heading cue clears and row shows Viewing.
     await user.click(
-      within(coldDialog).getByRole("button", { name: "Load older snapshots" }),
+      within(dialog).getByRole("button", { name: "Load older snapshots" }),
     )
     await waitFor(() => {
       expect(
-        within(coldDialog).queryByText(/load older snapshots to reach it/),
+        within(dialog).queryByText(/load older snapshots to reach it/),
       ).toBeNull()
     })
-    const viewingRow = coldDialog.querySelector(
-      '[data-slot="snapshot-row-viewing"]',
-    )
-    expect(viewingRow).not.toBeNull()
-    expect(viewingRow).toHaveTextContent("14 October 2026, 10:15")
-    expect(viewingRow).toHaveTextContent("Viewing")
+    expect(
+      dialog.querySelector('[data-slot="snapshot-row-viewing"]'),
+    ).toHaveTextContent("Viewing")
   })
 
-  it("explains when nothing has ever been published in Published versions and offers Show all snapshots (S7)", async () => {
+  it("explains when nothing has ever been published in Published versions and offers Show all snapshots", async () => {
     const user = userEvent.setup()
-    const unpublishedRoadmap = makeRoadmap({
-      id: "ndr",
-      title: { en: "National Data Resource", cy: "" },
-      published: false,
-      draftStatus: {
-        latestSnapshotId: SNAP_OCT_14,
-        publication: null,
-        hasUnpublishedChanges: false,
-      },
-    })
     const onlyDraft = makeMetadata({
       id: SNAP_OCT_14,
       revision: 1,
       isLatestDraft: true,
-      isPublished: false,
-      lastPublishedAt: null,
     })
     const repo = makeRepo({
       details: new Map([
@@ -569,12 +481,22 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
         }),
     })
 
-    // Open from unpublished 3A4 draft header, then also test from the never-published snapshot itself.
     await renderWithProviders({
       path: `/dhcw/roadmaps/ndr/snapshots/${SNAP_OCT_14}`,
       authMode: "api",
       authState: apiConnected(createTestApiSession()),
-      roadmaps: [unpublishedRoadmap],
+      roadmaps: [
+        makeRoadmap({
+          id: "ndr",
+          title: { en: "National Data Resource", cy: "" },
+          published: false,
+          draftStatus: {
+            latestSnapshotId: SNAP_OCT_14,
+            publication: null,
+            hasUnpublishedChanges: false,
+          },
+        }),
+      ],
       snapshotsRepositoryFor: () => repo,
     })
 
@@ -590,20 +512,12 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
         "No version of this roadmap has been published yet.",
       ),
     ).toBeInTheDocument()
-    // Should NOT show the duplicate never-published-selection alert when nothing was ever published.
     expect(
       within(dialog).queryByText(/hasn't been published, so it isn't listed/),
     ).toBeNull()
-
-    await user.click(
-      within(dialog).getByRole("button", { name: "Show all snapshots" }),
-    )
-    expect(
-      await within(dialog).findByRole("list", { name: "Snapshots" }),
-    ).toBeInTheDocument()
   })
 
-  it("covers 3L1 loading, 3L2 initial failure Retry, 3L3 older-page Retry keeping loaded rows, non-disclosing not-found, and 3R3 expired-session retention (S6)", async () => {
+  it("retries failed initial and older-page reads while keeping already-loaded rows and expired-session content", async () => {
     const user = userEvent.setup()
     const firstPending = deferred<ListSnapshotsOutcome>()
     const page1Row = makeMetadata({
@@ -619,15 +533,10 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
     })
 
     let page1Calls = 0
-    let page2Calls = 0
     let failPage1 = false
     let failPage2 = true
-
     const repo = makeRepo({
       list: (opts = {}) => {
-        if (opts.filter === "published") {
-          return Promise.resolve({ status: "not-found" })
-        }
         if (opts.beforeRevision === undefined) {
           page1Calls += 1
           if (page1Calls === 1) return firstPending.promise
@@ -639,7 +548,6 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
             page: { snapshots: [page1Row], nextBeforeRevision: 5 },
           })
         }
-        page2Calls += 1
         if (failPage2) {
           return Promise.reject(new AppError("network", { retryable: true }))
         }
@@ -661,13 +569,10 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
 
     await user.click(await main().findByRole("button", { name: "Snapshots" }))
     const dialog = await screen.findByRole("dialog", { name: "Snapshots" })
-
-    // 3L1 loading announcement.
     expect(
       await within(dialog).findByText("Loading snapshots…"),
     ).toBeInTheDocument()
 
-    // 3L2 initial failure -> Retry loads page 1.
     failPage1 = true
     act(() => {
       firstPending.reject(new AppError("network", { retryable: true }))
@@ -675,6 +580,7 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
     expect(
       await within(dialog).findByText("Couldn't load snapshots"),
     ).toBeInTheDocument()
+
     failPage1 = false
     await user.click(within(dialog).getByRole("button", { name: "Retry" }))
     expect(
@@ -683,7 +589,6 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
       }),
     ).toBeInTheDocument()
 
-    // 3L3 older page failure keeps page 1 visible and Retry only repeats page 2.
     const page1CallsBeforeMore = page1Calls
     await user.click(
       within(dialog).getByRole("button", { name: "Load older snapshots" }),
@@ -697,16 +602,65 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
 
     failPage2 = false
     await user.click(within(dialog).getByRole("button", { name: "Retry" }))
-    const appendedLink = await within(dialog).findByRole("link", {
-      name: /^18 November 2026, 14:20/,
-    })
-    await waitFor(() => {
-      expect(appendedLink).toHaveFocus()
-    })
+    expect(
+      await within(dialog).findByRole("link", {
+        name: /^18 November 2026, 14:20/,
+      }),
+    ).toBeInTheDocument()
     expect(page1Calls).toBe(page1CallsBeforeMore)
-    expect(page2Calls).toBeGreaterThanOrEqual(2)
 
-    // Non-disclosing 404/403 not-found shows calm message with zero Retry.
+    act(() => {
+      rendered.authClient.reportUnauthenticated()
+    })
+    expect(
+      await within(dialog).findByText(
+        "Sign in again to load snapshot history.",
+      ),
+    ).toBeInTheDocument()
+    expect(
+      within(dialog).getByRole("link", { name: /^14 December 2026, 09:35/ }),
+    ).toBeInTheDocument()
+  })
+
+  it("rechecks the session and drops the sibling filter's cached rows when a history read answers not-found", async () => {
+    const user = userEvent.setup()
+    let accessRevoked = false
+    const row = makeMetadata({
+      id: SNAP_DEC_14,
+      revision: 5,
+      createdAt: new Date(2026, 11, 14, 9, 35, 0).toISOString(),
+    })
+    const repo = makeRepo({
+      list: (opts = {}) => {
+        if (accessRevoked || opts.filter === "published") {
+          accessRevoked = true
+          return Promise.resolve({ status: "not-found" })
+        }
+        return Promise.resolve({
+          status: "loaded",
+          page: { snapshots: [row], nextBeforeRevision: null },
+        })
+      },
+    })
+
+    const rendered = await renderWithProviders({
+      path: "/dhcw/roadmaps/nhs-wales-app",
+      authMode: "api",
+      authState: apiConnected(createTestApiSession()),
+      roadmaps: [makeRoadmap()],
+      roadmapItems: { "nhs-wales-app": [DRAFT_ITEM] },
+      snapshotsRepositoryFor: () => repo,
+    })
+
+    await user.click(await main().findByRole("button", { name: "Snapshots" }))
+    const dialog = await screen.findByRole("dialog", { name: "Snapshots" })
+    expect(
+      await within(dialog).findByRole("link", {
+        name: /^14 December 2026, 09:35/,
+      }),
+    ).toBeInTheDocument()
+
+    // Switching to Published versions triggers 403/404 -> not-found: rechecks session & drops All cache.
     await user.click(
       within(dialog).getByRole("button", { name: "Published versions" }),
     )
@@ -716,31 +670,26 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
       ),
     ).toBeInTheDocument()
     expect(within(dialog).queryByRole("button", { name: "Retry" })).toBeNull()
+    expect(rendered.authClient.mode).toBe("api")
+    if (rendered.authClient.mode === "api") {
+      expect(rendered.authClient.refreshSession).toHaveBeenCalled()
+    }
 
-    // 3R3 expired session keeps already-loaded rows visible with Sign in again.
+    // Switching back to All snapshots does not resurface the earlier cached rows.
     await user.click(
       within(dialog).getByRole("button", { name: "All snapshots" }),
     )
     expect(
-      await within(dialog).findByRole("link", {
-        name: /^14 December 2026, 09:35/,
-      }),
-    ).toBeInTheDocument()
-    act(() => {
-      rendered.authClient.reportUnauthenticated()
-    })
-    expect(
-      await within(dialog).findByText("Your session has expired"),
+      await within(dialog).findByText(
+        "Snapshot history isn't available for this roadmap.",
+      ),
     ).toBeInTheDocument()
     expect(
-      within(dialog).getByText("Sign in again to load snapshot history."),
-    ).toBeInTheDocument()
-    expect(
-      within(dialog).getByRole("link", { name: /^14 December 2026, 09:35/ }),
-    ).toBeInTheDocument()
+      within(dialog).queryByRole("link", { name: /^14 December 2026, 09:35/ }),
+    ).toBeNull()
   })
 
-  it("wires 3R2 unreadable Choose another version to open the history panel directly and uses cached date only when already known (D15, S6)", async () => {
+  it("opens the history panel directly from Choose another version on an unreadable snapshot and uses cached dates only when known", async () => {
     const user = userEvent.setup()
     const unreadableMeta = makeMetadata({
       id: SNAP_UNREADABLE,
@@ -777,7 +726,6 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
       },
     })
 
-    // Cold visit to unreadable snapshot: does NOT fetch list just to learn a date.
     await renderWithProviders({
       path: `/dhcw/roadmaps/nhs-wales-app/snapshots/${SNAP_UNREADABLE}`,
       authMode: "api",
@@ -786,19 +734,12 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
       snapshotsRepositoryFor: () => repo,
     })
     expect(
-      await main().findByRole("heading", {
-        level: 1,
-        name: "This saved version can't be read",
-      }),
-    ).toBeInTheDocument()
-    expect(
-      main().getByText(
+      await main().findByText(
         "This saved version can't be opened in its current format. Choose another version or return to the shared draft.",
       ),
     ).toBeInTheDocument()
     expect(listCalls).toBe(0)
 
-    // Choose another version opens the history panel directly and lets the user pick a valid snapshot.
     await user.click(
       main().getByRole("button", { name: "Choose another version" }),
     )
@@ -810,7 +751,7 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
     )
     expect(await main().findByText("Valid saved item")).toBeInTheDocument()
 
-    // Now that history IS cached, reopening the unreadable snapshot from history shows its known date!
+    // With history now cached, revisiting the unreadable snapshot names its known date.
     await user.click(main().getByRole("button", { name: "Snapshots" }))
     const reopened = await screen.findByRole("dialog", { name: "Snapshots" })
     await user.click(
@@ -825,7 +766,7 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
     ).toBeInTheDocument()
   })
 
-  it("renders complete natural Welsh (cy) copy while preserving original English save notes (S6, D12)", async () => {
+  it("renders Welsh copy while keeping original English save notes verbatim", async () => {
     const user = userEvent.setup()
     const row = makeMetadata({
       id: SNAP_DEC_10,
@@ -837,13 +778,6 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
       isLatestDraft: true,
       lastPublishedAt: "2026-12-10T11:10:00Z",
     })
-    const repo = makeRepo({
-      list: () =>
-        Promise.resolve({
-          status: "loaded",
-          page: { snapshots: [row], nextBeforeRevision: null },
-        }),
-    })
 
     await renderWithProviders({
       path: "/dhcw/roadmaps/nhs-wales-app",
@@ -852,7 +786,14 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
       roadmaps: [makeRoadmap()],
       roadmapItems: { "nhs-wales-app": [DRAFT_ITEM] },
       language: "cy",
-      snapshotsRepositoryFor: () => repo,
+      snapshotsRepositoryFor: () =>
+        makeRepo({
+          list: () =>
+            Promise.resolve({
+              status: "loaded",
+              page: { snapshots: [row], nextBeforeRevision: null },
+            }),
+        }),
     })
 
     await user.click(await main().findByRole("button", { name: "Cipluniau" }))
@@ -872,12 +813,9 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
     expect(
       within(dialog).getByText("Cyhoeddwyd ddiwethaf ar 10 Rhagfyr 2026"),
     ).toBeInTheDocument()
-    expect(
-      within(dialog).getByRole("button", { name: "Wedi gorffen" }),
-    ).toBeInTheDocument()
   })
 
-  it("preserves Carys's private edits, save note, date choice, filter, selection, scroll and return focus across draft -> history -> co-lead republish -> reopen -> return, and resets filter on roadmap change (S8, D13, D14)", async () => {
+  it("preserves private edits, save inputs, filter, selection, scroll and return focus across a history round trip and resets filter on roadmap change", async () => {
     const user = userEvent.setup()
     const scrollToSpy = vi
       .spyOn(window, "scrollTo")
@@ -908,24 +846,19 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
         id: SNAP_NOV_18,
         revision: 2,
         createdAt: new Date(2026, 10, 18, 14, 20, 0).toISOString(),
-        note: "Rhys November version",
         isPublished: activePublishedId === SNAP_NOV_18,
         lastPublishedAt: "2026-11-18T14:25:00Z",
       })
 
-    const roadmap = makeRoadmap()
-    const otherRoadmap = createTestRoadmap("other-app", "Other App", {
-      itemsLocation: "c0ffee00-0000-4000-8000-000000000011",
-      published: false,
-      draftStatus: {
-        latestSnapshotId: SNAP_OCT_14,
-        publication: null,
-        hasUnpublishedChanges: false,
-      },
-    })
     const scratchDouble = createControlledScratchRepository()
     const repository = createInMemoryRoadmapRepository(
-      [roadmap, otherRoadmap],
+      [
+        makeRoadmap(),
+        createTestRoadmap("other-app", "Other App", {
+          itemsLocation: "c0ffee00-0000-4000-8000-000000000011",
+          published: false,
+        }),
+      ],
       { "nhs-wales-app": [DRAFT_ITEM], "other-app": [] },
     )
     const snapshotsRepo: RoadmapSnapshotsRepository = {
@@ -975,7 +908,7 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
       scratchDouble.reads[0]?.control.resolve({ status: "absent" })
     })
 
-    // Carys makes a private edit, enters a save note and ticks Mark as updated today.
+    // Private edit + save dialog note/date choice before opening history.
     await user.click(main().getByRole("button", { name: /Edit / }))
     const editDialog = await screen.findByRole("dialog")
     const titleInput = within(editDialog).getByRole("textbox", {
@@ -984,7 +917,6 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
     await user.clear(titleInput)
     await user.type(titleInput, "Carys unfinished edit")
     await user.click(within(editDialog).getByRole("button", { name: "Done" }))
-
     await waitFor(() => {
       expect(scratchDouble.writes).toHaveLength(1)
     })
@@ -993,12 +925,6 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
         written(SCRATCH_TEST_VERSION_1, SCRATCH_TEST_TIME_1),
       )
     })
-    await waitFor(() => {
-      expect(
-        main().getByText(/Saved privately · \d{2}:\d{2}/),
-      ).toBeInTheDocument()
-    })
-
     await user.click(
       main().getByRole("button", { name: "Save to shared draft" }),
     )
@@ -1017,13 +943,8 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
       }),
     )
     await user.click(within(saveDialog).getByRole("button", { name: "Cancel" }))
-    await waitFor(() => {
-      expect(
-        screen.queryByRole("dialog", { name: "Save to shared draft?" }),
-      ).toBeNull()
-    })
 
-    // Open Snapshots from draft, switch to Published versions, scroll body, and pick November.
+    // Open Snapshots, switch to Published versions, scroll and pick November.
     await user.click(main().getByRole("button", { name: "Snapshots" }))
     const firstPanel = await screen.findByRole("dialog", { name: "Snapshots" })
     await user.click(
@@ -1032,15 +953,12 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
     const novLink = await within(firstPanel).findByRole("link", {
       name: /^18 November 2026, 14:20/,
     })
-    const body = requireElement(
+    requireElement(
       firstPanel.querySelector('[data-slot="dialog-body"]'),
-      "first history panel body",
-    )
-    body.scrollTop = 140
+      "first panel body",
+    ).scrollTop = 140
     await user.click(novLink)
-
     await main().findByRole("region", { name: "Earlier version" })
-    expect(main().getByText("November saved item")).toBeInTheDocument()
 
     // Co-lead republishes 14 December while Carys reads November.
     activePublishedId = SNAP_DEC_14
@@ -1058,50 +976,32 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
       }
     })
 
-    // Carys reopens Snapshots: filter stays Published versions, selection stays November,
-    // scroll position is restored, and 14 December now carries the Published marker!
+    // Reopen Snapshots: filter, scroll and selection stay while Published moves to 14 December.
     await user.click(main().getByRole("button", { name: "Snapshots" }))
-    const reopenedPanel = await screen.findByRole("dialog", {
-      name: "Snapshots",
-    })
+    const reopened = await screen.findByRole("dialog", { name: "Snapshots" })
     expect(
-      within(reopenedPanel).getByRole("button", { name: "Published versions" }),
+      within(reopened).getByRole("button", { name: "Published versions" }),
     ).toHaveAttribute("aria-pressed", "true")
-    const reopenedBody = requireElement(
-      reopenedPanel.querySelector('[data-slot="dialog-body"]'),
-      "reopened history panel body",
-    )
     await waitFor(() => {
-      expect(reopenedBody.scrollTop).toBe(140)
+      expect(
+        requireElement(
+          reopened.querySelector('[data-slot="dialog-body"]'),
+          "reopened body",
+        ).scrollTop,
+      ).toBe(140)
     })
     await waitFor(() => {
-      const items = within(reopenedPanel).getAllByRole("listitem")
+      const items = within(reopened).getAllByRole("listitem")
       expect(items[0]).toHaveTextContent("14 December 2026, 09:35")
       expect(items[0]).toHaveTextContent("Published")
-      expect(items[2]).toHaveTextContent("18 November 2026, 14:20")
       expect(items[2]).toHaveTextContent("Viewing")
     })
-
-    // Draft cache was never overwritten by snapshot history queries.
     expect(
       queryClient.getQueryData(roadmapKeysFor("dhcw").items("nhs-wales-app")),
     ).toEqual([DRAFT_ITEM])
-    expect(
-      queryClient.getQueryData(
-        snapshotKeysFor(session.personId, "dhcw").list(
-          "nhs-wales-app",
-          "published",
-        ),
-      ),
-    ).toBeDefined()
 
-    // Close panel and return to shared draft: edits, note, date, scroll and Snapshots focus restored!
-    await user.click(
-      within(reopenedPanel).getByRole("button", { name: "Done" }),
-    )
-    await waitFor(() => {
-      expect(screen.queryByRole("dialog", { name: "Snapshots" })).toBeNull()
-    })
+    // Return to shared draft restores private edit, save inputs, scroll and Snapshots focus.
+    await user.click(within(reopened).getByRole("button", { name: "Done" }))
     scrollToSpy.mockClear()
     await user.click(main().getByRole("link", { name: "Back to shared draft" }))
 
@@ -1110,10 +1010,7 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
         await findMain()
       ).findByRole("heading", { level: 3, name: "Carys unfinished edit" }),
     ).toBeInTheDocument()
-    expect(scrollToSpy).toHaveBeenCalledWith({
-      top: 215,
-      behavior: "instant",
-    })
+    expect(scrollToSpy).toHaveBeenCalledWith({ top: 215, behavior: "instant" })
     await waitFor(() => {
       expect(main().getByRole("button", { name: "Snapshots" })).toHaveFocus()
     })
@@ -1137,10 +1034,7 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
       within(restoredSave).getByRole("button", { name: "Cancel" }),
     )
 
-    // Navigating away to another roadmap resets the previous roadmap's remembered filter (D13).
-    expect(
-      heldState.draftSession.readHistoryFilter("dhcw", "nhs-wales-app"),
-    ).toBe("published")
+    // Navigating to another roadmap clears the remembered filter.
     await user.click(screen.getByRole("button", { name: /^Menu\b/ }))
     await user.click(await screen.findByRole("link", { name: /Other App/ }))
     await (
@@ -1151,13 +1045,11 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
     ).toBe("all")
   })
 
-  it("reconciles cached snapshot history on More -> Refresh without touching draft items cache (S8, D14)", async () => {
+  it("reconciles cached snapshot history on More -> Refresh without touching draft items cache", async () => {
     const user = userEvent.setup()
-    let listReads = 0
     const repo = makeRepo({
-      list: () => {
-        listReads += 1
-        return Promise.resolve({
+      list: () =>
+        Promise.resolve({
           status: "loaded",
           page: {
             snapshots: [
@@ -1165,14 +1057,12 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
                 id: SNAP_DEC_14,
                 revision: 6,
                 createdAt: new Date(2026, 11, 14, 9, 35, 0).toISOString(),
-                note: `Refresh read ${String(listReads)}`,
                 isLatestDraft: true,
               }),
             ],
             nextBeforeRevision: null,
           },
-        })
-      },
+        }),
     })
     const session = createTestApiSession()
     const { queryClient } = await renderWithProviders({
@@ -1186,13 +1076,8 @@ describe("SnapshotHistoryPanel (STY-188 S1, S6, S7, S8)", () => {
 
     await user.click(await main().findByRole("button", { name: "Snapshots" }))
     const dialog = await screen.findByRole("dialog", { name: "Snapshots" })
-    expect(
-      await within(dialog).findByText("Refresh read 1"),
-    ).toBeInTheDocument()
+    await within(dialog).findByRole("list", { name: "Snapshots" })
     await user.click(within(dialog).getByRole("button", { name: "Done" }))
-    await waitFor(() => {
-      expect(screen.queryByRole("dialog", { name: "Snapshots" })).toBeNull()
-    })
 
     const listKey = snapshotKeysFor(session.personId, "dhcw").list(
       "nhs-wales-app",

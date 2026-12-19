@@ -9,9 +9,6 @@ export type SnapshotHistoryFilter = "all" | "published"
 /** Number of snapshots requested per page in either history filter (`STY-188` D12). */
 export const SNAPSHOT_HISTORY_PAGE_SIZE = 10
 
-/** Display precision needed to disambiguate colliding local save times (`STY-188` D2, D12). */
-export type SnapshotTimePrecision = "minute" | "second" | "millisecond"
-
 /** Who authored a saved snapshot (STY-184 D5). */
 type SnapshotAuthorKind = "person" | "platform_job" | "system"
 
@@ -183,51 +180,6 @@ export function flattenSnapshotPages(
     }
   }
   return rows
-}
-
-/**
- * Chooses the display time precision for each loaded snapshot so versions saved in
- * the same displayed local minute expand to seconds, and versions in the same local
- * second expand to milliseconds — never fabricating contiguous version numbers
- * (`STY-188` D2, D12).
- */
-export function snapshotTimePrecisions(
-  snapshots: readonly Pick<RoadmapSnapshotMetadata, "id" | "createdAt">[],
-): ReadonlyMap<string, SnapshotTimePrecision> {
-  const minuteCounts = new Map<string, number>()
-  const secondCounts = new Map<string, number>()
-  const parsed = new Map<
-    string,
-    { readonly minuteKey: string; readonly secondKey: string }
-  >()
-
-  for (const snapshot of snapshots) {
-    const ms = Date.parse(snapshot.createdAt)
-    if (!Number.isFinite(ms)) continue
-    const moment = new Date(ms)
-    const minuteKey = `${String(moment.getFullYear())}-${String(moment.getMonth())}-${String(moment.getDate())}-${String(moment.getHours())}-${String(moment.getMinutes())}`
-    const secondKey = `${minuteKey}-${String(moment.getSeconds())}`
-    parsed.set(snapshot.id, { minuteKey, secondKey })
-    minuteCounts.set(minuteKey, (minuteCounts.get(minuteKey) ?? 0) + 1)
-    secondCounts.set(secondKey, (secondCounts.get(secondKey) ?? 0) + 1)
-  }
-
-  const precisions = new Map<string, SnapshotTimePrecision>()
-  for (const snapshot of snapshots) {
-    const keys = parsed.get(snapshot.id)
-    if (!keys) {
-      precisions.set(snapshot.id, "minute")
-      continue
-    }
-    if ((secondCounts.get(keys.secondKey) ?? 0) > 1) {
-      precisions.set(snapshot.id, "millisecond")
-    } else if ((minuteCounts.get(keys.minuteKey) ?? 0) > 1) {
-      precisions.set(snapshot.id, "second")
-    } else {
-      precisions.set(snapshot.id, "minute")
-    }
-  }
-  return precisions
 }
 
 /**

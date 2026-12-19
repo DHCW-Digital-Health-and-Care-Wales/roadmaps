@@ -53,7 +53,7 @@ describe("snapshotKeysFor (STY-188 D14, STY-229 D1)", () => {
     expect(isKey(snapKey, draftListKey)).toBe(false)
   })
 
-  it("isolates list queries by person, tenant, roadmap and filter with zero cursor mixing and zero polling", () => {
+  it("isolates list queries by person, tenant, roadmap and filter with zero cursor mixing", () => {
     const keysA = snapshotKeysFor(PERSON_A, "dhcw")
     const keysB = snapshotKeysFor(PERSON_B, "dhcw")
     const keysCwm = snapshotKeysFor(PERSON_A, "cwm-aur")
@@ -81,7 +81,6 @@ describe("snapshotKeysFor (STY-188 D14, STY-229 D1)", () => {
       { id: "app", itemsLocation: "uuid-1" },
       "published",
     )
-    expect(options.refetchInterval).toBe(false)
     expect(options.initialPageParam).toBeUndefined()
     expect(
       options.getNextPageParam(

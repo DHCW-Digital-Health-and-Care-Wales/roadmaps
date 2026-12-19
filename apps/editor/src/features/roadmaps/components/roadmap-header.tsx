@@ -176,6 +176,19 @@ const LAYOUT_CLASSES = {
  * More holds the choice of view too, and for a member who may manage the roadmap's leads,
  * where it holds "Assigned leads".
  */
+function joinSlotActions(first?: ReactNode, second?: ReactNode): ReactNode {
+  const hasFirst = first !== undefined && first !== null && first !== false
+  const hasSecond = second !== undefined && second !== null && second !== false
+  if (!hasFirst) return hasSecond ? second : undefined
+  if (!hasSecond) return first
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      {first}
+      {second}
+    </div>
+  )
+}
+
 export function RoadmapHeader({
   roadmap,
   title,
@@ -284,26 +297,14 @@ export function RoadmapHeader({
             )}
           </div>
         )
-        const publishedSlotAction =
-          publicationActions !== undefined && historyAction !== undefined ? (
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              {publicationActions}
-              {historyAction}
-            </div>
-          ) : (
-            (publicationActions ?? historyAction)
-          )
-        const unpublishedSlotAction =
-          historyAction !== undefined && canPublish ? (
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              {historyAction}
-              <PublishRoadmapButton state={publishedState} />
-            </div>
-          ) : canPublish ? (
-            <PublishRoadmapButton state={publishedState} />
-          ) : (
-            historyAction
-          )
+        const statusAction = notPublished
+          ? joinSlotActions(
+              historyAction,
+              canPublish ? (
+                <PublishRoadmapButton state={publishedState} />
+              ) : null,
+            )
+          : joinSlotActions(publicationActions, historyAction)
         const detailsBlock = (
           <div
             key="details"
@@ -314,12 +315,7 @@ export function RoadmapHeader({
           >
             {details}
             {access}
-            <PublicationStatus
-              status={publication}
-              action={
-                notPublished ? unpublishedSlotAction : publishedSlotAction
-              }
-            />
+            <PublicationStatus status={publication} action={statusAction} />
           </div>
         )
         return (

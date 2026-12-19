@@ -1,11 +1,9 @@
-import { Link } from "@tanstack/react-router"
+import { useQueryClient } from "@tanstack/react-query"
 import { InfoIcon, LoaderCircleIcon } from "lucide-react"
-import { type MouseEvent, useEffect, useRef, useState } from "react"
+import { type MouseEvent, useEffect, useRef } from "react"
 import { useTranslation } from "react-i18next"
 
-import { actionLinkClasses } from "@/components/layout/text-link-classes"
 import { Alert, AlertContent, AlertDescription } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -18,30 +16,34 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Skeleton } from "@/components/ui/skeleton"
+import { heldApiSessionOf } from "@/domain/auth/auth-client"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import {
-  flattenSnapshotPages,
   reconcileSnapshotRow,
-  type RoadmapSnapshotMetadata,
   type SnapshotHistoryFilter,
-  snapshotTimePrecisions,
 } from "@/domain/roadmap/roadmap-snapshot"
 import { useAuth } from "@/features/auth/use-auth"
-import { cn } from "@/lib/utils"
+import { useSessionCheck } from "@/features/auth/use-session-check"
 
-import { useHeldState } from "../editing/held-state-context"
 import { isPrimaryPlainClick } from "../editing/use-snapshot-return"
-import { formatPublishedDate } from "../format-published-date"
-import { formatSnapshotAuthor } from "../format-snapshot-author"
-import { formatSnapshotTime } from "../format-snapshot-time"
+import {
+  formatSnapshotTime,
+  snapshotTimePrecisions,
+} from "../format-snapshot-time"
 import { JOIN_READ } from "../hooks/roadmap-queries"
+import { snapshotKeysFor } from "../hooks/snapshot-queries"
+import { useHistoryPanelFocus } from "../hooks/use-history-panel-focus"
 import { useRoadmapSnapshots } from "../hooks/use-roadmap-snapshots"
 import { useRoadmapsProblem } from "../hooks/use-roadmaps-problem"
-import { tenantLinks } from "../navigation/workspace-links"
 import { ContentText } from "./content-text"
+import {
+  type CurrentHistorySnapshot,
+  deriveHistoryPanelView,
+} from "./history-panel-view"
 import { RoadmapsErrorState } from "./roadmaps-error-state"
 import { SegmentedSwitch } from "./segmented-switch"
+import { SnapshotHistoryRow } from "./snapshot-history-row"
 
 export interface SnapshotHistoryPanelProps {
   tenantSlug: string
@@ -56,12 +58,8 @@ export interface SnapshotHistoryPanelProps {
    * never-published selection in **Published versions**, or show its date in the
    * heading when it lies beyond the loaded pages.
    */
-  currentSnapshot?:
-    | Pick<
-        RoadmapSnapshotMetadata,
-        "id" | "createdAt" | "isPublished" | "lastPublishedAt"
-      >
-    | undefined
+  currentSnapshot?: CurrentHistorySnapshot | undefined
+  snapshotUpdatedAt?: number | undefined
   /** Called right before navigating to a chosen snapshot (closes panel & records return focus). */
   onSelectSnapshot: () => void
   onClose: () => void
@@ -73,14 +71,6 @@ export interface SnapshotHistoryPanelProps {
 /**
  * `1B` snapshot history panel (`STY-188` S1, S6–S8, D2, D6, D12–D15): a right-hand
  * side panel on desktop and a bottom sheet on phones (`DialogContent position="right"`).
- *
- * - Switches between **All snapshots** (save order, newest first) and **Published
- *   versions** (`publishedOnly=true`, distinct published versions by most recent
- *   publication), each with its own cursor stream under `snapshotKeysFor`.
- * - Requests ten snapshots per page and appends via **Load older snapshots** while
- *   `nextBeforeRevision` is non-null, focusing the first newly appended date (`D15`).
- * - Preserves filter, loaded pages and reading position across reopens on the same
- *   roadmap while reconciling fresh publication markers in place (`S8`, `D14`).
  */
 export function SnapshotHistoryPanel({
   tenantSlug,
@@ -90,72 +80,53 @@ export function SnapshotHistoryPanel({
   filter,
   onChangeFilter,
   currentSnapshot,
+  snapshotUpdatedAt,
   onSelectSnapshot,
   onClose,
   onReopenRefresh,
   finalFocus,
 }: SnapshotHistoryPanelProps) {
   const { t } = useTranslation()
+  const queryClient = useQueryClient()
   const { state } = useAuth()
   const connected = state.status === "connected"
-  const { draftSession } = useHeldState()
-  const links = tenantLinks(tenantSlug)
+  const personId = heldApiSessionOf(state)?.personId ?? null
 
-  const history = useRoadmapSnapshots(roadmap, filter, true)
+  const history = useRoadmapSnapshots(roadmap, filter)
   const problem = useRoadmapsProblem(history.error)
 
-  const bodyRef = useRef<HTMLDivElement>(null)
-  const [bodyMounted, setBodyMounted] = useState(false)
-  const allFilterRef = useRef<HTMLButtonElement>(null)
-  const viewingRowRef = useRef<HTMLElement | null>(null)
-  const rowFocusRef = useRef(new Map<string, HTMLElement>())
-  const userInteractedRef = useRef(false)
   const reopenedRef = useRef(false)
   const reconciledFiltersRef = useRef(new Set<SnapshotHistoryFilter>())
-  const restoredScrollRef = useRef(new Set<SnapshotHistoryFilter>())
-  const focusedViewingOnArrivalRef = useRef(false)
-  const pendingShowAllFocusRef = useRef(false)
-  const pendingAppendIdsRef = useRef<ReadonlySet<string> | null>(null)
-  const [announcement, setAnnouncement] = useState("")
 
-  const bindBodyRef = (node: HTMLDivElement | null) => {
-    bodyRef.current = node
-    setBodyMounted(node !== null)
-  }
-
-  const pages = history.data?.pages ?? []
-  const notFound = pages.some((page) => page.status === "not-found")
-  const loadedPages = pages
-    .filter((page) => page.status === "loaded")
-    .map((page) => page.page)
-  const hasLoadedData = loadedPages.length > 0
-  const rows = flattenSnapshotPages(loadedPages)
-  const precisions = snapshotTimePrecisions(rows)
-
-  const currentSnapshotId = currentSnapshot?.id
-  const isViewingLoaded =
-    currentSnapshotId !== undefined &&
-    rows.some((row) => row.id === currentSnapshotId)
-  const isViewingNeverPublished =
-    currentSnapshot?.lastPublishedAt === null && !currentSnapshot.isPublished
-
-  const showNeverPublishedNotice =
-    filter === "published" &&
-    hasLoadedData &&
-    rows.length > 0 &&
-    isViewingNeverPublished
-
-  // D13: show the linked version's date in the heading when it matches the active
-  // filter and lies beyond the currently loaded pages (never auto-fetching intervening pages).
-  const showViewingBeyondLoaded =
-    currentSnapshot !== undefined &&
-    hasLoadedData &&
-    !isViewingLoaded &&
-    !(filter === "published" && (rows.length === 0 || isViewingNeverPublished))
-
+  const view = deriveHistoryPanelView({
+    filter,
+    pages: history.data?.pages ?? [],
+    problem,
+    isFetchNextPageError: history.isFetchNextPageError,
+    currentSnapshot,
+    currentDraftStatus: roadmap.draftStatus,
+    snapshotUpdatedAt,
+    roadmapUpdatedAt,
+  })
+  const precisions = snapshotTimePrecisions(view.rows)
   const viewingDate = currentSnapshot
     ? formatSnapshotTime(currentSnapshot.createdAt, t)
     : undefined
+
+  // A refused history read (403/404 mapped to non-disclosing not-found) may mean the
+  // person's access changed or the roadmap retired: recheck the session (`STY-113` D15)
+  // and drop the sibling filter's cached rows so switching back cannot resurface them.
+  useSessionCheck(connected && view.notFound, history.dataUpdatedAt, 0)
+  useEffect(() => {
+    if (!view.notFound || personId === null) return
+    const sibling: SnapshotHistoryFilter =
+      filter === "all" ? "published" : "all"
+    reconciledFiltersRef.current.delete(sibling)
+    queryClient.removeQueries({
+      queryKey: snapshotKeysFor(personId, tenantSlug).list(roadmap.id, sibling),
+      exact: true,
+    })
+  }, [filter, personId, queryClient, roadmap.id, tenantSlug, view.notFound])
 
   // Reconcile cached pages in place when reopening the panel or switching to a filter
   // that was cached before a co-lead's change (`S8`, `D14`), without double-fetching
@@ -175,127 +146,55 @@ export function SnapshotHistoryPanel({
     }
   }, [connected, filter, hasCachedPages, onReopenRefresh, refetchHistory])
 
-  // Restore saved reading position for this roadmap and filter once the portal body
-  // and rows are mounted, or bring a cold-linked viewing row into view if already loaded.
-  useEffect(() => {
-    if (!bodyMounted || !hasLoadedData || rows.length === 0) return
-    const body = bodyRef.current
-    if (!body) return
-    if (restoredScrollRef.current.has(filter)) return
-    restoredScrollRef.current.add(filter)
-    const savedScrollTop = draftSession.readHistoryScrollTop(
-      tenantSlug,
-      roadmap.id,
-      filter,
-    )
-    if (savedScrollTop !== null) {
-      body.scrollTop = savedScrollTop
-      return
-    }
-    if (isViewingLoaded && viewingRowRef.current) {
-      viewingRowRef.current.scrollIntoView({ block: "nearest" })
-    }
-  }, [
-    bodyMounted,
-    draftSession,
-    filter,
-    hasLoadedData,
-    isViewingLoaded,
-    roadmap.id,
-    rows.length,
+  const {
+    announcement,
+    attachAllFilter,
+    attachContent,
+    attachBody,
+    attachRow,
+    initialFocus,
+    markUserInteracted,
+    saveScrollPosition,
+    prepareFilterSwitch,
+    prepareShowAll,
+    prepareLoadOlder,
+  } = useHistoryPanelFocus({
     tenantSlug,
-  ])
-
-  // If the panel opened uncached from a snapshot route and the viewing row arrives
-  // asynchronously, move focus to it once unless the user already interacted inside the panel.
-  useEffect(() => {
-    if (focusedViewingOnArrivalRef.current || !bodyMounted || !isViewingLoaded)
-      return
-    const target = viewingRowRef.current
-    if (!target) return
-    focusedViewingOnArrivalRef.current = true
-    if (userInteractedRef.current) return
-    if (document.activeElement !== target) {
-      target.focus({ preventScroll: true })
-    }
-  }, [bodyMounted, isViewingLoaded])
-
-  // D15: after Load older snapshots (or Retry of a failed older page) resolves, move
-  // keyboard focus to the first newly appended date and announce the loaded count.
-  useEffect(() => {
-    const previousIds = pendingAppendIdsRef.current
-    if (previousIds === null || history.isFetchingNextPage) return
-    pendingAppendIdsRef.current = null
-    if (history.isFetchNextPageError) return
-    const added = rows.filter((row) => !previousIds.has(row.id))
-    if (added.length === 0) return
-    const firstNew = added[0]
-    if (firstNew) {
-      rowFocusRef.current.get(firstNew.id)?.focus()
-    }
-    setAnnouncement(
-      t("roadmaps.snapshots.history.loadedOlder", { count: added.length }),
-    )
-  }, [history.isFetchingNextPage, history.isFetchNextPageError, rows, t])
-
-  // After switching to "All snapshots" via the in-body "Show all snapshots" button
-  // (which unmounts on switch), land focus cleanly on the viewing row or filter button.
-  useEffect(() => {
-    if (!pendingShowAllFocusRef.current || filter !== "all") return
-    pendingShowAllFocusRef.current = false
-    if (viewingRowRef.current?.isConnected) {
-      viewingRowRef.current.focus({ preventScroll: true })
-    } else {
-      allFilterRef.current?.focus()
-    }
-  }, [filter, isViewingLoaded])
-
-  const saveScrollPosition = () => {
-    if (bodyRef.current) {
-      draftSession.writeHistoryScrollTop(
-        tenantSlug,
-        roadmap.id,
-        filter,
-        bodyRef.current.scrollTop,
-      )
-    }
-  }
+    roadmapId: roadmap.id,
+    filter,
+    hasLoadedData: view.hasLoadedData,
+    rows: view.rows,
+    isViewingLoaded: view.isViewingLoaded,
+    isFetchingNextPage: history.isFetchingNextPage,
+    isFetchNextPageError: history.isFetchNextPageError,
+  })
 
   const handleSwitchFilter = (next: SnapshotHistoryFilter) => {
     if (next === filter) return
-    saveScrollPosition()
-    pendingAppendIdsRef.current = null
-    setAnnouncement("")
+    prepareFilterSwitch()
     onChangeFilter(next)
   }
 
   const handleShowAll = () => {
-    pendingShowAllFocusRef.current = true
+    prepareShowAll()
     handleSwitchFilter("all")
   }
 
   const handleLoadOlder = () => {
-    pendingAppendIdsRef.current = new Set(rows.map((row) => row.id))
+    prepareLoadOlder()
     void history.fetchNextPage()
   }
 
   const handleClose = () => {
-    saveScrollPosition()
+    if (view.hasLoadedData) saveScrollPosition()
     onClose()
   }
 
   const handleSelectRow = (event: MouseEvent) => {
     if (!isPrimaryPlainClick(event)) return
-    saveScrollPosition()
+    if (view.hasLoadedData) saveScrollPosition()
     onSelectSnapshot()
   }
-
-  const initialError = !hasLoadedData && !notFound && problem !== null
-  const refreshError =
-    hasLoadedData && !history.isFetchNextPageError && problem !== null
-  const olderPageError =
-    hasLoadedData && history.isFetchNextPageError && problem !== null
-  const initialLoading = !hasLoadedData && !notFound && !initialError
 
   return (
     <Dialog
@@ -305,23 +204,20 @@ export function SnapshotHistoryPanel({
       }}
     >
       <DialogContent
+        ref={attachContent}
         position="right"
-        initialFocus={() => viewingRowRef.current ?? true}
+        initialFocus={initialFocus}
         finalFocus={finalFocus}
         closeLabel={t("common.close")}
-        onKeyDown={() => {
-          userInteractedRef.current = true
-        }}
-        onPointerDown={() => {
-          userInteractedRef.current = true
-        }}
+        onKeyDown={markUserInteracted}
+        onPointerDown={markUserInteracted}
       >
         <DialogHeader>
           <DialogTitle>{t("roadmaps.snapshots.history.title")}</DialogTitle>
           <DialogDescription className="wrap-anywhere">
             <ContentText value={roadmapTitle} />
           </DialogDescription>
-          {showViewingBeyondLoaded && viewingDate !== undefined && (
+          {view.showViewingBeyondLoaded && viewingDate !== undefined && (
             <p
               data-slot="viewing-beyond-loaded"
               className="text-body-xs text-muted-foreground"
@@ -332,17 +228,7 @@ export function SnapshotHistoryPanel({
             </p>
           )}
         </DialogHeader>
-        <DialogBody
-          ref={bindBodyRef}
-          onScroll={(event) => {
-            draftSession.writeHistoryScrollTop(
-              tenantSlug,
-              roadmap.id,
-              filter,
-              event.currentTarget.scrollTop,
-            )
-          }}
-        >
+        <div className="pinned:shrink-0 pinned:border-b pinned:border-border pinned:px-6 pinned:py-3">
           <SegmentedSwitch
             label={t("roadmaps.snapshots.history.filterLabel")}
             value={filter}
@@ -352,7 +238,7 @@ export function SnapshotHistoryPanel({
               {
                 value: "all",
                 label: t("roadmaps.snapshots.history.filterAll"),
-                ref: allFilterRef,
+                ref: attachAllFilter,
               },
               {
                 value: "published",
@@ -360,14 +246,15 @@ export function SnapshotHistoryPanel({
               },
             ]}
           />
-
+        </div>
+        <DialogBody ref={attachBody}>
           <p role="status" aria-live="polite" className="sr-only">
             {history.isFetchingNextPage
               ? t("roadmaps.snapshots.history.loadingOlder")
               : announcement}
           </p>
 
-          {refreshError && (
+          {view.refreshError && problem !== null && (
             <RoadmapsErrorState
               variant="alert"
               subject="snapshotHistory"
@@ -379,7 +266,7 @@ export function SnapshotHistoryPanel({
             />
           )}
 
-          {showNeverPublishedNotice && (
+          {view.showNeverPublishedNotice && (
             <Alert variant="info" role="status">
               <InfoIcon aria-hidden="true" />
               <AlertContent>
@@ -405,7 +292,7 @@ export function SnapshotHistoryPanel({
             </Alert>
           )}
 
-          {notFound ? (
+          {view.notFound ? (
             <Alert variant="info" role="status">
               <InfoIcon aria-hidden="true" />
               <AlertContent>
@@ -414,7 +301,7 @@ export function SnapshotHistoryPanel({
                 </AlertDescription>
               </AlertContent>
             </Alert>
-          ) : initialError ? (
+          ) : view.initialError && problem !== null ? (
             <RoadmapsErrorState
               variant="panel"
               titleAs="div"
@@ -425,7 +312,7 @@ export function SnapshotHistoryPanel({
               }}
               retrying={history.isFetching}
             />
-          ) : initialLoading ? (
+          ) : view.initialLoading ? (
             <div role="status" className="flex flex-col gap-3">
               <div className="flex items-center gap-2 text-body-xs text-muted-foreground">
                 <LoaderCircleIcon
@@ -440,7 +327,7 @@ export function SnapshotHistoryPanel({
                 <Skeleton className="h-16 w-full" />
               </div>
             </div>
-          ) : rows.length === 0 ? (
+          ) : view.rows.length === 0 ? (
             <div className="flex flex-col items-start gap-3 py-2">
               <p className="text-body-xs text-muted-foreground">
                 {t(
@@ -466,125 +353,30 @@ export function SnapshotHistoryPanel({
                 aria-label={t("roadmaps.snapshots.history.listLabel")}
                 className="flex flex-col border-t border-border"
               >
-                {rows.map((row) => {
-                  const isViewing = row.id === currentSnapshotId
-                  const precision = precisions.get(row.id) ?? "minute"
-                  const savedTime =
-                    formatSnapshotTime(row.createdAt, t, precision) ??
-                    row.createdAt
-                  const author = formatSnapshotAuthor(row.author, t)
+                {view.rows.map((row) => {
+                  const isViewing = row.id === currentSnapshot?.id
                   const effective = reconcileSnapshotRow(row, {
                     currentDraftStatus: roadmap.draftStatus,
                     listUpdatedAt: history.dataUpdatedAt,
                     roadmapUpdatedAt,
                   })
-                  const lastPublishedDate = effective.lastPublishedAt
-                    ? formatPublishedDate(effective.lastPublishedAt, t)
-                    : undefined
-                  const note = row.note?.trim() ? row.note : null
-
-                  const bindRef = (node: HTMLElement | null) => {
-                    if (isViewing) viewingRowRef.current = node
-                    if (node) {
-                      rowFocusRef.current.set(row.id, node)
-                    } else {
-                      rowFocusRef.current.delete(row.id)
-                    }
-                  }
-
                   return (
-                    <li
+                    <SnapshotHistoryRow
                       key={row.id}
-                      data-slot={
-                        isViewing ? "snapshot-row-viewing" : "snapshot-row"
-                      }
-                      className={cn(
-                        "flex flex-col gap-1.5 border-b border-border py-3",
-                        isViewing &&
-                          "-mx-2 border-l-4 border-l-input bg-muted px-3",
-                      )}
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
-                        <div className="flex min-w-0 flex-col gap-0.5">
-                          {isViewing ? (
-                            <strong
-                              ref={bindRef}
-                              tabIndex={-1}
-                              aria-current="true"
-                              className="inline-flex min-h-8 w-fit items-center font-mono text-body-xs font-bold text-foreground tabular-nums outline-none focus-visible:focus-ring"
-                            >
-                              <time dateTime={row.createdAt}>{savedTime}</time>
-                            </strong>
-                          ) : (
-                            <Link
-                              ref={bindRef}
-                              {...links.snapshot(roadmap.id, row.id)}
-                              onClick={handleSelectRow}
-                              className={cn(
-                                actionLinkClasses,
-                                "w-fit font-mono text-link tabular-nums hover:text-link-hover",
-                              )}
-                            >
-                              <time dateTime={row.createdAt}>{savedTime}</time>{" "}
-                              <span className="sr-only">
-                                {t(
-                                  "roadmaps.snapshots.history.openVersionSuffix",
-                                )}
-                              </span>
-                            </Link>
-                          )}
-                          <span className="text-body-xs text-muted-foreground">
-                            {author}
-                          </span>
-                        </div>
-                        {(effective.isLatestDraft ||
-                          effective.isPublished ||
-                          isViewing) && (
-                          <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                            {effective.isLatestDraft && (
-                              <Badge variant="info">
-                                {t(
-                                  "roadmaps.snapshots.history.markers.latestDraft",
-                                )}
-                              </Badge>
-                            )}
-                            {effective.isPublished && (
-                              <Badge variant="success">
-                                {t(
-                                  "roadmaps.snapshots.history.markers.published",
-                                )}
-                              </Badge>
-                            )}
-                            {isViewing && (
-                              <Badge variant="neutral">
-                                {t(
-                                  "roadmaps.snapshots.history.markers.viewing",
-                                )}
-                              </Badge>
-                            )}
-                          </div>
-                        )}
-                      </div>
-
-                      {lastPublishedDate !== undefined && (
-                        <p className="text-body-xs text-muted-foreground">
-                          {t("roadmaps.snapshots.lastPublished", {
-                            date: lastPublishedDate,
-                          })}
-                        </p>
-                      )}
-
-                      {note !== null && (
-                        <p className="text-body-xs wrap-anywhere whitespace-pre-line text-foreground">
-                          {note}
-                        </p>
-                      )}
-                    </li>
+                      tenantSlug={tenantSlug}
+                      roadmapId={roadmap.id}
+                      row={row}
+                      precision={precisions.get(row.id) ?? "minute"}
+                      effective={effective}
+                      isViewing={isViewing}
+                      onAttachNode={attachRow}
+                      onSelect={handleSelectRow}
+                    />
                   )
                 })}
               </ul>
 
-              {olderPageError ? (
+              {view.olderPageError && problem !== null ? (
                 <RoadmapsErrorState
                   variant="alert"
                   subject="snapshotHistoryMore"

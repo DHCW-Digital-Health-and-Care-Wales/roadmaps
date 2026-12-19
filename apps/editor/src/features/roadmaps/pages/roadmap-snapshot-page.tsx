@@ -1,18 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import {
-  FileWarningIcon,
-  HistoryIcon,
-  LockKeyholeIcon,
-  MapPinOffIcon,
-} from "lucide-react"
+import { FileWarningIcon, LockKeyholeIcon, MapPinOffIcon } from "lucide-react"
 import { type ReactNode, use, useEffect, useRef } from "react"
 import { useTranslation } from "react-i18next"
 
 import { LEFT_OUT } from "@/components/layout/left-out"
 import { focusPageTarget } from "@/components/layout/main-focus"
 import { StickyHeader } from "@/components/layout/sticky-header"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
@@ -37,6 +32,7 @@ import { ReadOnlyRoadmapItems } from "../components/read-only-roadmap-items"
 import { RefreshButton } from "../components/refresh-button"
 import { RoadmapsErrorState } from "../components/roadmaps-error-state"
 import { SnapshotHistoryPanel } from "../components/snapshot-history-panel"
+import { SnapshotsButton } from "../components/snapshots-button"
 import { StatusPanel } from "../components/status-panel"
 import { groupPageItems, pageItemsOf } from "../editing/page-items"
 import { usePendingChanges } from "../editing/pending-changes-context"
@@ -191,6 +187,7 @@ export function RoadmapSnapshotPage({
   const historyPanelElement =
     historyPanel.shown && resolvedRoadmap !== null ? (
       <SnapshotHistoryPanel
+        key={`${tenantSlug}/${resolvedRoadmap.id}`}
         tenantSlug={tenantSlug}
         roadmap={resolvedRoadmap}
         roadmapTitle={loadedSnapshot?.roadmap.title ?? resolvedRoadmap.title}
@@ -198,6 +195,7 @@ export function RoadmapSnapshotPage({
         filter={historyPanel.filter}
         onChangeFilter={historyPanel.setFilter}
         currentSnapshot={loadedSnapshot}
+        snapshotUpdatedAt={snapshotQuery.dataUpdatedAt}
         onSelectSnapshot={historyPanel.navigateAway}
         onClose={historyPanel.close}
         onReopenRefresh={() => {
@@ -284,17 +282,13 @@ export function RoadmapSnapshotPage({
           action={
             <div className="flex flex-wrap items-center justify-center gap-3">
               {resolvedRoadmap !== null && (
-                <Button
-                  type="button"
+                <SnapshotsButton
+                  onOpenHistory={historyPanel.open}
                   variant="default"
-                  aria-haspopup="dialog"
-                  onClick={(event) => {
-                    historyPanel.open(event.currentTarget)
-                  }}
+                  size="default"
                 >
-                  <HistoryIcon data-icon="inline-start" aria-hidden="true" />
                   {t("roadmaps.snapshots.unreadable.chooseAnother")}
-                </Button>
+                </SnapshotsButton>
               )}
               {backToDraftAction}
               {"snapshot" in links && publishedId !== null && (
@@ -331,17 +325,10 @@ export function RoadmapSnapshotPage({
           {backToDraftAction}
           {resolvedRoadmap !== null &&
             snapshotProblem.kind !== "unauthenticated" && (
-              <Button
-                type="button"
-                variant="secondary"
-                aria-haspopup="dialog"
-                onClick={(event) => {
-                  historyPanel.open(event.currentTarget)
-                }}
-              >
-                <HistoryIcon data-icon="inline-start" aria-hidden="true" />
-                {t("roadmaps.snapshots.history.trigger")}
-              </Button>
+              <SnapshotsButton
+                onOpenHistory={historyPanel.open}
+                size="default"
+              />
             )}
         </div>
         {historyPanelElement}

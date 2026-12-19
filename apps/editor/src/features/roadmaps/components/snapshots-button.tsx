@@ -6,15 +6,22 @@ import { actionLinkClasses } from "@/components/layout/text-link-classes"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
-export interface SnapshotsButtonProps {
+interface SnapshotsButtonBaseProps {
   onOpenHistory: (from: HTMLElement | null) => void
-  variant?: "default" | "secondary" | "link"
-  /** Foreground colour for `variant="link"`: `"inherit"` inside tinted strips, `"link"` on neutral/amber surfaces. */
-  linkTone?: "inherit" | "link"
-  size?: "default" | "sm"
   ref?: Ref<HTMLButtonElement> | undefined
   children?: ReactNode
 }
+
+export type SnapshotsButtonProps =
+  | (SnapshotsButtonBaseProps & {
+      variant: "link"
+      /** Foreground colour for `variant="link"`: `"inherit"` inside tinted strips, `"link"` on neutral/amber surfaces. */
+      linkTone?: "inherit" | "link"
+    })
+  | (SnapshotsButtonBaseProps & {
+      variant?: "default" | "secondary"
+      size?: "default" | "sm"
+    })
 
 /**
  * Reusable dialog trigger opening the `Snapshots` history panel across the draft
@@ -22,18 +29,12 @@ export interface SnapshotsButtonProps {
  * `LatestDraftSnapshotBanner`) and recovery panels (`3R2` Choose another version,
  * `3L5` snapshot failure; `STY-188` D6, D8, D15, D17).
  */
-export function SnapshotsButton({
-  onOpenHistory,
-  variant = "secondary",
-  linkTone = "inherit",
-  size = "sm",
-  ref,
-  children,
-}: SnapshotsButtonProps) {
+export function SnapshotsButton(props: SnapshotsButtonProps) {
   const { t } = useTranslation()
-  const label = children ?? t("roadmaps.snapshots.history.trigger")
+  const label = props.children ?? t("roadmaps.snapshots.history.trigger")
 
-  if (variant === "link") {
+  if (props.variant === "link") {
+    const { onOpenHistory, linkTone = "inherit", ref } = props
     return (
       <button
         ref={ref}
@@ -54,6 +55,7 @@ export function SnapshotsButton({
     )
   }
 
+  const { onOpenHistory, variant = "secondary", size = "sm", ref } = props
   return (
     <Button
       ref={ref}

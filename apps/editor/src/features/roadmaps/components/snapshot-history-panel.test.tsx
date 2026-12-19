@@ -30,6 +30,7 @@ import {
   written,
 } from "../editing/testing/controlled-scratch-repository"
 import { roadmapKeysFor } from "../hooks/roadmap-queries"
+import { snapshotKeysFor } from "../hooks/snapshot-queries"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 import { expectOpeningFocus } from "../testing/opening-focus"
 
@@ -386,6 +387,16 @@ describe("SnapshotHistoryPanel wiring (STY-188 S1, S6–S8)", () => {
     expect(
       within(dialog).getByRole("link", { name: /^14 December 2026, 09:35/ }),
     ).toBeInTheDocument()
+
+    // Switching to an uncached filter while expired renders the 3R3 snapshot-history copy.
+    await user.click(
+      within(dialog).getByRole("button", { name: "Published versions" }),
+    )
+    expect(
+      await within(dialog).findByText(
+        "Sign in again to load snapshot history.",
+      ),
+    ).toBeInTheDocument()
   })
 
   it("rechecks the session and drops the sibling filter's cached rows when a history read answers not-found", async () => {
@@ -637,12 +648,13 @@ describe("SnapshotHistoryPanel wiring (STY-188 S1, S6–S8)", () => {
     expect(
       within(reopened).getByRole("button", { name: "Published versions" }),
     ).toHaveAttribute("aria-pressed", "true")
-    await expectOpeningFocus(
-      () =>
-        within(reopened)
-          .getByText("10 December 2026, 11:05")
-          .closest("strong") ?? reopened,
-    )
+    await expectOpeningFocus(() => {
+      const node = within(reopened)
+        .getByText("10 December 2026, 11:05")
+        .closest("strong")
+      if (!node) throw new Error("Expected Viewing row <strong> to be rendered")
+      return node
+    })
     await user.click(within(reopened).getByRole("button", { name: "Done" }))
 
     // Back to shared draft retains private edit and save inputs.
@@ -714,10 +726,11 @@ describe("SnapshotHistoryPanel wiring (STY-188 S1, S6–S8)", () => {
       },
     })
 
+    const session = createTestApiSession()
     const rendered = await renderWithProviders({
       path: "/dhcw/roadmaps/nhs-wales-app",
       authMode: "api",
-      authState: apiConnected(createTestApiSession()),
+      authState: apiConnected(session),
       roadmaps: [makeRoadmap()],
       roadmapItems: { "nhs-wales-app": [DRAFT_ITEM] },
       snapshotsRepositoryFor: () => repo,
@@ -728,6 +741,14 @@ describe("SnapshotHistoryPanel wiring (STY-188 S1, S6–S8)", () => {
     await within(dialog).findByText("Initial saved note")
     await user.click(within(dialog).getByRole("button", { name: "Done" }))
 
+    const snapshotListKey = snapshotKeysFor(session.personId, "dhcw").list(
+      "nhs-wales-app",
+      "all",
+    )
+    expect(
+      rendered.queryClient.getQueryState(snapshotListKey)?.isInvalidated,
+    ).toBe(false)
+
     const draftItemsBefore = rendered.queryClient.getQueryData(
       roadmapKeysFor("dhcw").items("nhs-wales-app"),
     )
@@ -735,16 +756,23 @@ describe("SnapshotHistoryPanel wiring (STY-188 S1, S6–S8)", () => {
     await user.click(main().getByRole("button", { name: "More" }))
     await user.click(await screen.findByRole("menuitem", { name: "Refresh" }))
 
+    // Refresh itself marks the inactive snapshot history stale without touching draft items.
+    await waitFor(() => {
+      expect(
+        rendered.queryClient.getQueryState(snapshotListKey)?.isInvalidated,
+      ).toBe(true)
+    })
+    expect(
+      rendered.queryClient.getQueryData(
+        roadmapKeysFor("dhcw").items("nhs-wales-app"),
+      ),
+    ).toEqual(draftItemsBefore)
+
     await user.click(main().getByRole("button", { name: "Snapshots" }))
     const refreshed = await screen.findByRole("dialog", { name: "Snapshots" })
     expect(
       await within(refreshed).findByText("Freshly saved by co-lead"),
     ).toBeInTheDocument()
     expect(listCalls).toBeGreaterThanOrEqual(2)
-    expect(
-      rendered.queryClient.getQueryData(
-        roadmapKeysFor("dhcw").items("nhs-wales-app"),
-      ),
-    ).toEqual(draftItemsBefore)
   })
 })

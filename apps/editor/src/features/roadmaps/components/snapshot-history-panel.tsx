@@ -91,7 +91,7 @@ export function SnapshotHistoryPanel({
     isFetchNextPageError: history.isFetchNextPageError,
     currentSnapshot,
     currentDraftStatus: roadmap.draftStatus,
-    listUpdatedAt: history.dataUpdatedAt,
+    historyUpdatedAt: history.dataUpdatedAt,
     snapshotUpdatedAt,
     roadmapUpdatedAt,
   })

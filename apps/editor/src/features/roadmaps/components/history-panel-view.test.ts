@@ -190,7 +190,7 @@ describe("deriveHistoryPanelView (STY-188 S6, S7, D13–D15)", () => {
         },
         hasUnpublishedChanges: true,
       },
-      listUpdatedAt: 100,
+      historyUpdatedAt: 100,
       roadmapUpdatedAt: 200,
     })
     expect(nowLoaded.isViewingLoaded).toBe(true)

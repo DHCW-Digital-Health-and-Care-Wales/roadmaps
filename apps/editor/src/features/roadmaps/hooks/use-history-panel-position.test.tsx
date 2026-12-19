@@ -238,6 +238,40 @@ describe("useHistoryPanelPosition (STY-188 S6–S8, D13–D15)", () => {
     expect(visibleRow).toHaveFocus()
   })
 
+  it("preserves a saved scroll offset of 0 and focuses a visible top row when the Viewing row sits below the viewport", () => {
+    const r3 = makeRow(V3, 3)
+    const r2 = makeRow(V2, 2)
+    const r1 = makeRow(V1, 1)
+    const body = makeScrollBox(1200, 300, "auto")
+    const topRow = makePositionedElement("a", body, 20, 40)
+    topRow.href = "#v3"
+    const secondRow = makePositionedElement("a", body, 80, 40)
+    secondRow.href = "#v2"
+    const offscreenViewingRow = makePositionedElement("strong", body, 600, 40)
+    offscreenViewingRow.tabIndex = -1
+
+    const hook = renderPositionHook({
+      rows: [r3, r2, r1],
+      isViewingLoaded: true,
+    })
+    hook.heldState.draftSession.writeHistoryScrollTop("dhcw", "app", "all", 0)
+    act(() => {
+      hook.result.current.attachBody(body)
+      hook.result.current.attachRow(V3, false, topRow)
+      hook.result.current.attachRow(V2, false, secondRow)
+      hook.result.current.attachRow(V1, true, offscreenViewingRow)
+    })
+
+    let focusResult: HTMLElement | boolean = true
+    act(() => {
+      focusResult = hook.result.current.initialFocus()
+    })
+
+    expect(focusResult).toBe(false)
+    expect(body.scrollTop).toBe(0)
+    expect(topRow).toHaveFocus()
+  })
+
   it("moves focus to an uncached viewing row on arrival only when visible and the user has not interacted", () => {
     const body = makeScrollBox(400, 400, "auto")
     const rowNode = makePositionedElement("strong", body, 20, 40)

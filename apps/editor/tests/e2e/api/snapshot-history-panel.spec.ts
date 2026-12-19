@@ -158,3 +158,58 @@ test("keeps focus on a visible row in viewport when reopening from a snapshot wh
     reopened.locator('[data-slot="snapshot-row-viewing"] strong'),
   ).not.toBeFocused()
 })
+
+test("preserves a saved scroll position of 0 and focuses a visible top row when the Viewing row sits below the viewport (STY-188 S6, S8)", async ({
+  page,
+  api,
+}) => {
+  api.signIn()
+  api.draftAhead("nhs-wales-app")
+  api.moreSnapshots(10)
+
+  await page.setViewportSize({ width: 1280, height: 600 })
+  await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
+
+  const main = page.getByRole("main")
+  await main.getByRole("button", { name: "Snapshots" }).click()
+  const initialPanel = page.getByRole("dialog", { name: "Snapshots" })
+  const rows = initialPanel
+    .getByRole("list", { name: "Snapshots" })
+    .getByRole("link")
+  await expect(rows).toHaveCount(10)
+
+  // Open the 10th (oldest on page 1) snapshot so its Viewing row sits below scrollTop = 0.
+  await rows.nth(9).click()
+  await expect(initialPanel).toBeHidden()
+  await expect(
+    main.getByRole("region", { name: "Earlier version" }),
+  ).toBeVisible()
+
+  await main.getByRole("button", { name: "Snapshots" }).click()
+  const panel = page.getByRole("dialog", { name: "Snapshots" })
+  const viewing = panel.locator('[data-slot="snapshot-row-viewing"] strong')
+  await expect(viewing).toBeVisible()
+
+  // Scroll back to the very top (scrollTop = 0) so the Viewing row leaves the viewport.
+  const atTop = await activeScroll(panel, 0)
+  expect(atTop.scrollTop).toBe(0)
+  await expect(viewing).not.toBeInViewport()
+
+  await panel.getByRole("button", { name: "Done" }).click()
+  await expect(panel).toBeHidden()
+
+  // Reopen: saved offset 0 is preserved (Base UI must not scroll back down to Viewing)
+  // and keyboard focus lands on a visible control inside the viewport.
+  await main.getByRole("button", { name: "Snapshots" }).click()
+  const reopened = page.getByRole("dialog", { name: "Snapshots" })
+  await expect(reopened.getByRole("list", { name: "Snapshots" })).toBeVisible()
+  await expect
+    .poll(async () => (await activeScroll(reopened)).scrollTop)
+    .toBe(0)
+  const focused = reopened.locator(":focus")
+  await expect(focused).toHaveCount(1)
+  await expect(focused).toBeInViewport({ ratio: 1 })
+  await expect(
+    reopened.locator('[data-slot="snapshot-row-viewing"] strong'),
+  ).not.toBeFocused()
+})

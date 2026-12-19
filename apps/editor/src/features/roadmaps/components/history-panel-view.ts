@@ -27,8 +27,11 @@ export interface HistoryPanelViewInput {
   readonly isFetchNextPageError: boolean
   readonly currentSnapshot?: CurrentHistorySnapshot | undefined
   readonly currentDraftStatus?: RoadmapDraftStatus | undefined
-  readonly listUpdatedAt?: number | undefined
+  /** Query `dataUpdatedAt` of the snapshot history list read. */
+  readonly historyUpdatedAt?: number | undefined
+  /** Query `dataUpdatedAt` of the open snapshot detail read, if any. */
   readonly snapshotUpdatedAt?: number | undefined
+  /** Query `dataUpdatedAt` of the roadmaps list read supplying `currentDraftStatus`. */
   readonly roadmapUpdatedAt?: number | undefined
 }
 
@@ -61,7 +64,7 @@ export function deriveHistoryPanelView({
   isFetchNextPageError,
   currentSnapshot,
   currentDraftStatus,
-  listUpdatedAt,
+  historyUpdatedAt,
   snapshotUpdatedAt,
   roadmapUpdatedAt,
 }: HistoryPanelViewInput): HistoryPanelView {
@@ -77,7 +80,7 @@ export function deriveHistoryPanelView({
     row,
     effective: reconcileSnapshotRow(row, {
       currentDraftStatus,
-      snapshotUpdatedAt: listUpdatedAt,
+      snapshotUpdatedAt: historyUpdatedAt,
       roadmapUpdatedAt,
     }),
     isViewing: row.id === currentSnapshotId,

@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, within } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import {
   apiConnected,
@@ -10,10 +10,6 @@ import { renderWithProviders } from "@/test/render-with-providers"
 
 const MINUTE_MS = 60_000
 const roadmaps = [createTestRoadmap("producta", "Product A roadmap")]
-
-afterEach(() => {
-  vi.useRealTimers()
-})
 
 /**
  * Renders the workspace signed in, then (on fake timers) moves the session's idle end to

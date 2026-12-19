@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import {
   apiConnected,
@@ -201,10 +201,6 @@ async function editItemTitleAndSync(
     ).toBeInTheDocument()
   })
 }
-
-afterEach(() => {
-  vi.useRealTimers()
-})
 
 describe("STY-187 API-mode Save to shared draft, conflict review and standalone publishing", () => {
   it("opens 2A1 SaveDraftDialog and preserves note & tick across Cancel and conflict review (2B3 -> 2C3 -> 2A1) until save succeeds (S1, S2, D10)", async () => {

@@ -1,13 +1,9 @@
 import { act, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import { renderInScope } from "@/test/render-with-providers"
 
 import { PublishOutcomeNotice } from "./publish-outcome-notice"
-
-afterEach(() => {
-  vi.useRealTimers()
-})
 
 describe("PublishOutcomeNotice 2C2 dwell behaviour (STY-187 D9)", () => {
   it("disables the 8s auto-dismiss dwell while Publish now… is offered", async () => {

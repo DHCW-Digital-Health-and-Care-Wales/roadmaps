@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, within } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import type { AuthState } from "@/domain/auth/auth-client"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
@@ -8,10 +8,6 @@ import { renderWithProviders } from "@/test/render-with-providers"
 
 const MINUTE_MS = 60_000
 const roadmaps = [createTestRoadmap("producta", "Product A roadmap")]
-
-afterEach(() => {
-  vi.useRealTimers()
-})
 
 /**
  * Renders the loaded roadmaps, then (on fake timers) moves the session's end to

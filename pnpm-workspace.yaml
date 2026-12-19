@@ -14,7 +14,7 @@ catalog:
   "@testing-library/react": ^16.3.3
   # The workspace's Node major (.nvmrc, the root engines), so the types describe the
   # one runtime CI runs (STY-097 D6).
-  "@types/node": ^26.6.11
+  "@types/node": ^26.6.12
   "@types/react": ^19.3.3
   "@types/react-dom": ^19.3.0
   "@vitejs/plugin-react": ^6.3.1
@@ -23,7 +23,7 @@ catalog:
   eslint-plugin-better-tailwindcss: 4.12.0
   eslint-plugin-i18next: ^6.1.5
   globals: ^17.15.0
-  jsdom: ^31.0.1
+  jsdom: ^31.1.0
   lucide-react: ^1.89.0
   react: ^19.3.1
   react-dom: ^19.3.1

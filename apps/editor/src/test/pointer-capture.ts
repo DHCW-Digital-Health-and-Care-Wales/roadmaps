@@ -1,13 +1,15 @@
 import { onTestFinished, vi } from "vitest"
 
 /**
- * Gives jsdom the pointer capture it lacks, until the test ends, so a test can press and
- * drag a control that captures its pointer (test code only).
+ * Stubs pointer capture until the test ends, so a test can press and drag a control that
+ * captures its pointer (jsdom's simulated mouse has no pressed buttons, so native capture
+ * never succeeds; test code only).
  */
 export function stubPointerCapture(): void {
-  Element.prototype.setPointerCapture = vi.fn()
+  const spy = vi
+    .spyOn(Element.prototype, "setPointerCapture")
+    .mockImplementation(() => undefined)
   onTestFinished(() => {
-    // @ts-expect-error -- jsdom has none: put it back as it was
-    delete Element.prototype.setPointerCapture
+    spy.mockRestore()
   })
 }

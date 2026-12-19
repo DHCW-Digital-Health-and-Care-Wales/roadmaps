@@ -38,7 +38,6 @@ const ROADMAP_ITEMS = {
 const CHANGED_TEXT = "2 roadmaps have unpublished changes"
 
 afterEach(() => {
-  vi.useRealTimers()
   localStorage.clear()
 })
 

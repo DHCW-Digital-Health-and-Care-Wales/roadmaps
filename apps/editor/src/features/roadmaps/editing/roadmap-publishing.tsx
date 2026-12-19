@@ -122,14 +122,21 @@ function outcomeNoticeKey(
   return `${outcome.kind}-${String(publishing)}-${pinnedPublish?.snapshotId ?? ""}-${atomicTag}`
 }
 
-function conflictReviewFinalFocus(
-  canEdit: boolean,
-  deciding: boolean,
-  outcomeNotice: () => HTMLElement | null,
-  footFocusTarget: () => HTMLElement | null,
-  saveButton: HTMLElement | null,
-  heading: HTMLElement | null,
-): HTMLElement | boolean {
+function conflictReviewFinalFocus({
+  canEdit,
+  deciding,
+  outcomeNotice,
+  footFocusTarget,
+  saveButton,
+  heading,
+}: {
+  readonly canEdit: boolean
+  readonly deciding: boolean
+  readonly outcomeNotice: () => HTMLElement | null
+  readonly footFocusTarget: () => HTMLElement | null
+  readonly saveButton: HTMLElement | null
+  readonly heading: HTMLElement | null
+}): HTMLElement | boolean {
   if (!canEdit) return outcomeNotice() ?? footFocusTarget() ?? true
   if (deciding) return true
   return saveButton ?? heading ?? true
@@ -204,15 +211,22 @@ interface DialogNoticeGetters {
 }
 
 function RoadmapPublishingDialogs({
-  props,
+  roadmap,
+  items,
+  pageItems,
+  heading,
+  saveButtonRef,
+  publishedState,
+  publishSnapshot,
+  unpublishRoadmap,
+  title,
   draftMode,
   view,
   confirmation,
   discard,
   noticeGetters,
   footFocusTarget,
-}: {
-  readonly props: RoadmapPublishingProps
+}: Omit<RoadmapPublishingProps, "scratchSync"> & {
   readonly draftMode: boolean
   readonly view: PublishingView
   readonly confirmation: PublishConfirmation
@@ -220,17 +234,6 @@ function RoadmapPublishingDialogs({
   readonly noticeGetters: DialogNoticeGetters
   readonly footFocusTarget: () => HTMLElement | null
 }) {
-  const {
-    roadmap,
-    items,
-    pageItems,
-    heading,
-    saveButtonRef,
-    publishedState,
-    publishSnapshot,
-    unpublishRoadmap,
-    title,
-  } = props
   const publishReturnTarget = () =>
     roadmap.canPublish ? null : footFocusTarget()
   const shownChanges = confirmation.confirmed ?? view.changes ?? NO_CHANGES
@@ -268,14 +271,14 @@ function RoadmapPublishingDialogs({
         // Undecided, back to "Review the changes"; decided, to Publish, or to the
         // roadmap's title once nothing is left (D16, D18, D22).
         finalFocus={() =>
-          conflictReviewFinalFocus(
-            roadmap.canEdit,
-            view.deciding,
-            noticeGetters.outcome,
+          conflictReviewFinalFocus({
+            canEdit: roadmap.canEdit,
+            deciding: view.deciding,
+            outcomeNotice: noticeGetters.outcome,
             footFocusTarget,
-            saveButtonRef.current,
-            heading.current,
-          )
+            saveButton: saveButtonRef.current,
+            heading: heading.current,
+          })
         }
         action={view.action}
         conflicts={view.open}
@@ -345,17 +348,18 @@ function RoadmapPublishingDialogs({
  * discard through `ScratchSyncController` (STY-186); in Google Sheets mode, preserves
  * the existing pending-changes bar and discard dialog untouched.
  */
-export function RoadmapPublishing(props: RoadmapPublishingProps) {
-  const {
-    roadmap,
-    heading,
-    saveButtonRef,
-    publishedState,
-    publishSnapshot,
-    unpublishRoadmap,
-    scratchSync,
-    title,
-  } = props
+export function RoadmapPublishing({
+  roadmap,
+  items,
+  pageItems,
+  heading,
+  saveButtonRef,
+  publishedState,
+  publishSnapshot,
+  unpublishRoadmap,
+  scratchSync,
+  title,
+}: RoadmapPublishingProps) {
   const snapshot = usePendingChanges()
   const { controller, snapshot: scratchSnapshot } = scratchSync
   const draftMode = controller !== null
@@ -371,17 +375,6 @@ export function RoadmapPublishing(props: RoadmapPublishingProps) {
   // Focus Discard while edits remain, then the heading once the bar is gone.
   const footFocusTarget = () => discardButtonRef.current ?? heading.current
 
-  const notices = usePublishingNotices({
-    roadmap,
-    scratchSync,
-    outcome: view.outcome,
-    pinnedPublish: view.pinnedPublish,
-    pinnedAlreadyPublished: view.pinnedAlreadyPublished,
-    publishedState,
-    publishSnapshot,
-    unpublishRoadmap,
-    footFocusTarget,
-  })
   const confirmation = usePublishConfirmation({
     roadmap,
     changes: view.changes,
@@ -394,12 +387,22 @@ export function RoadmapPublishing(props: RoadmapPublishingProps) {
     moreButtonRef,
     footFocusTarget,
   })
+  const notices = usePublishingNotices({
+    roadmap,
+    scratchSync,
+    outcome: view.outcome,
+    pinnedPublish: view.pinnedPublish,
+    pinnedAlreadyPublished: view.pinnedAlreadyPublished,
+    publishSnapshot,
+    unpublishRoadmap,
+    footFocusTarget,
+  })
   const discard = useRoadmapDiscard({
     roadmap,
     canDiscard: view.canDiscard,
     scratchSync,
     heading,
-    publishedState,
+    dismissPublishedStateNotice: publishedState.dismissNotice,
     publishSnapshot,
     unpublishRoadmap,
     clearDraftInputs: confirmation.draftInputs.clear,
@@ -468,7 +471,10 @@ export function RoadmapPublishing(props: RoadmapPublishingProps) {
                 title={title}
                 onDismiss={
                   !roadmap.canEdit && publishedState.notice.kind === "failed"
-                    ? notices.dismissStateFailure
+                    ? () => {
+                        publishedState.dismissNotice()
+                        footFocusTarget()?.focus()
+                      }
                     : publishedState.dismissNotice
                 }
               />
@@ -539,7 +545,15 @@ export function RoadmapPublishing(props: RoadmapPublishingProps) {
         }
       />
       <RoadmapPublishingDialogs
-        props={props}
+        roadmap={roadmap}
+        items={items}
+        pageItems={pageItems}
+        heading={heading}
+        saveButtonRef={saveButtonRef}
+        publishedState={publishedState}
+        publishSnapshot={publishSnapshot}
+        unpublishRoadmap={unpublishRoadmap}
+        title={title}
         draftMode={draftMode}
         view={view}
         confirmation={confirmation}

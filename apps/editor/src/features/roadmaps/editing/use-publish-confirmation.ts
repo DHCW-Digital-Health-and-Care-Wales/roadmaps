@@ -92,7 +92,7 @@ export function usePublishConfirmation({
   const [enteredPublishFromDraft, setEnteredPublishFromDraft] = useState(false)
   // What the dialog listed when it was confirmed: set then, dropped when it is next asked.
   const [confirmed, setConfirmed] = useState<RoadmapChanges | null>(null)
-  // Google Sheets "Mark as updated today" choice (reset on every dialog open).
+  // EPC-028: Google Sheets "Mark as updated today" choice (reset on every dialog open).
   const [sheetsMarkUpdated, setSheetsMarkUpdated] = useState(false)
   // Open until closed, though deciding the last field drops the refusal it reviews.
   const [reviewing, setReviewing] = useState(false)
@@ -140,7 +140,7 @@ export function usePublishConfirmation({
     draftReturnToRef.current = returnTo
     setDraftStep(step)
     setEnteredPublishFromDraft(false)
-    // Sheets mode resets "Mark as updated today" on open; API mode keeps note & tick across Cancel (D10).
+    // EPC-028: Sheets mode resets "Mark as updated today" on open; API mode keeps note & tick across Cancel (D10).
     if (!draftMode) setSheetsMarkUpdated(false)
     setConfirmed(null)
     setConfirming(true)
@@ -173,6 +173,7 @@ export function usePublishConfirmation({
     })
   }
 
+  // EPC-028: Google Sheets-mode confirm handler (retires with `PublishDialog`).
   const confirmSheets = () => {
     if (!roadmap.canEdit) return
     setConfirmed(changes ?? NO_CHANGES)
@@ -197,6 +198,8 @@ export function usePublishConfirmation({
     draftStep,
     enteredPublishFromDraft,
     confirmed,
+    // EPC-028: Google Sheets-mode dialog members (`sheetsMarkUpdated`, `setSheetsMarkUpdated`,
+    // `confirmSheets`, `sheetsReturnTo`) retire alongside `PublishDialog`.
     sheetsMarkUpdated,
     setSheetsMarkUpdated,
     draftInputs,

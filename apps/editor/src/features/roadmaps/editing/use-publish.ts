@@ -204,29 +204,18 @@ async function runApiDraftSave({
 }
 
 /**
- * Publishes (or saves) the roadmap's pending changes, once: never while a publish of the
- * roadmap is under way, never retried (S13). Given `today`, its date, the roadmap's
- * `Last updated` is set to it in the same write ("Mark as updated today", STY-036 S6).
- * What it came to is the roadmap's notice; on success the changes it sent are no longer
- * pending, and any made meanwhile stay. Once the roadmap and its items are not read
- * back after it, or its answer was lost, the app is held until a Refresh reads them
- * (DEF-015), the changes sent still pending; a publish that landed then settles and
- * says so.
- * A refusal discards the changes to items that are gone and leaves each conflict to the
- * review, showing the co-lead's text even if the read after it fails; a roadmap gone
- * from the list loses its changes (STY-026). Choices no longer listed are named, by the
- * lists as they were when it began, and every change stays pending (STY-149 S3).
- * What its answer reads again and holds is the tenant it was made in, and once that
- * session or tenant is let go of it changes nothing the person held: no changes settle,
- * no notice shows and nothing is held (STY-149 S3, as STY-142 S2). The notice says
- * "published" or "saved" as the data source answered, when it says (STY-148 D1).
- * Works through the store alone, so leaving the page does not lose the outcome.
+ * Saves or publishes the roadmap's pending changes, once: never while a write of the
+ * roadmap is under way, never retried (S13). Given `today`, sets `Last updated` to that
+ * date in the same write ("Mark as updated today", STY-036 S6). Records what the write
+ * came to in `PendingChangesStore` so leaving the page does not lose the outcome, and
+ * clears pending changes (or opens a write hold, DEF-015) bound to the tenant and
+ * session it began in (STY-149 S3, as STY-142 S2).
  *
  * In API mode, routes exclusively through `ScratchSyncController` via `useControllerSave`:
  * `"save-draft"` (the default) writes to the shared draft (`POST …/save`, STY-187), and
  * `"save-and-publish"` writes and publishes atomically (`POST …/save-and-publish`, gated
- * on `roadmap.canPublish`, STY-217). In Google Sheets mode (no scratch controller), uses
- * `runSheetsPublish` (`sheets-publish.ts`, retiring in `EPC-028`).
+ * on `roadmap.canPublish`, STY-217). In Google Sheets mode (`controller === null`,
+ * retiring in `EPC-028`), delegates to `runSheetsPublish` (`sheets-publish.ts`).
  */
 export function usePublish(
   roadmap: Roadmap,
@@ -272,13 +261,16 @@ export function usePublish(
       return
     }
 
+    // EPC-028: Google Sheets-mode fallback (retires with `sheets-publish.ts`).
+    // Bind the write scope synchronously before awaiting so a tab switch never crosses tenants.
+    const scope = startScope()
     await runSheetsPublish({
       roadmapId: roadmap.id,
       sent,
       today,
       action,
       publish,
-      startScope,
+      scope,
       queryClient,
       store,
     })

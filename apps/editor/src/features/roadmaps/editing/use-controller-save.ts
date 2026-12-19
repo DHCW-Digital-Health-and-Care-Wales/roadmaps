@@ -207,33 +207,29 @@ function settleSavedOutcome(
   outcome: Extract<SaveActionOutcome, { status: "saved" }>,
   held: Promise<void> | null,
 ): ControllerSaveResult {
-  if (!held) {
-    return {
-      kind: "saved",
-      roadmap: outcome.roadmap,
-      replayed: outcome.replayed,
-      deferred: false,
-    }
-  }
-  const savedRoadmap = outcome.roadmap
-  const wasReplayed = outcome.replayed
-  void held.then(() => {
-    if (ctx.scope.letGo()) return
-    ctx.controller.settleDeferredSave(
-      cachedRoadmapItems(ctx.queryClient, ctx.scope.tenantSlug, ctx.roadmapId),
-    )
-    ctx.onDeferredSettled({
-      kind: "saved",
-      mode: ctx.mode,
-      roadmap: savedRoadmap,
-      replayed: wasReplayed,
+  if (held) {
+    void held.then(() => {
+      if (ctx.scope.letGo()) return
+      ctx.controller.settleDeferredSave(
+        cachedRoadmapItems(
+          ctx.queryClient,
+          ctx.scope.tenantSlug,
+          ctx.roadmapId,
+        ),
+      )
+      ctx.onDeferredSettled({
+        kind: "saved",
+        mode: ctx.mode,
+        roadmap: outcome.roadmap,
+        replayed: outcome.replayed,
+      })
     })
-  })
+  }
   return {
     kind: "saved",
     roadmap: outcome.roadmap,
     replayed: outcome.replayed,
-    deferred: true,
+    deferred: held !== null,
   }
 }
 

@@ -9,23 +9,31 @@ import { usePendingChangesStore } from "./pending-changes-context"
 import type { PendingChangesStore } from "./pending-changes-store"
 import type { DiscardActionOutcome } from "./scratch-sync-policy"
 import type { PublishSnapshotState } from "./use-publish-snapshot"
-import type { PublishedState } from "./use-published-state"
 import type { RoadmapScratchSync } from "./use-roadmap-scratch-sync"
 import type { UnpublishRoadmapState } from "./use-unpublish-roadmap"
 
-interface ApiDiscardEffectContext {
-  readonly mode: DiscardDialogVariant
-  readonly roadmap: Pick<Roadmap, "id" | "canEdit">
-  readonly store: PendingChangesStore
-  readonly publishedState: PublishedState
+interface UseRoadmapDiscardOptions {
+  readonly roadmap: Roadmap
+  readonly canDiscard: boolean
+  readonly scratchSync: RoadmapScratchSync
+  readonly heading: RefObject<HTMLElement | null>
+  /** EPC-028: clears the retiring Google Sheets `PublishedStateNotice` when edit access ended. */
+  readonly dismissPublishedStateNotice: () => void
   readonly publishSnapshot: PublishSnapshotState
   readonly unpublishRoadmap: UnpublishRoadmapState
   readonly clearDraftInputs: () => void
   readonly announce: (text: string) => void
   readonly markForbiddenDismissed: () => void
-  readonly heading: RefObject<HTMLElement | null>
   readonly scratchNotice: () => HTMLElement | null
   readonly footFocusTarget: () => HTMLElement | null
+}
+
+type ApiDiscardEffectContext = Omit<
+  UseRoadmapDiscardOptions,
+  "canDiscard" | "scratchSync"
+> & {
+  readonly mode: DiscardDialogVariant
+  readonly store: PendingChangesStore
   readonly t: TFunction
 }
 
@@ -38,7 +46,7 @@ function applyApiDiscardOutcome(
       ctx.clearDraftInputs()
       if (ctx.mode === "tab-only" || !ctx.roadmap.canEdit) {
         ctx.store.clearNotice(ctx.roadmap.id)
-        ctx.publishedState.dismissNotice()
+        ctx.dismissPublishedStateNotice()
         ctx.publishSnapshot.dismissNotice()
         ctx.unpublishRoadmap.dismissNotice()
         ctx.markForbiddenDismissed()
@@ -60,40 +68,21 @@ function applyApiDiscardOutcome(
   }
 }
 
-interface UseRoadmapDiscardOptions {
-  readonly roadmap: Roadmap
-  readonly canDiscard: boolean
-  readonly scratchSync: RoadmapScratchSync
-  readonly heading: RefObject<HTMLElement | null>
-  readonly publishedState: PublishedState
-  readonly publishSnapshot: PublishSnapshotState
-  readonly unpublishRoadmap: UnpublishRoadmapState
-  readonly clearDraftInputs: () => void
-  readonly announce: (text: string) => void
-  readonly markForbiddenDismissed: () => void
-  readonly scratchNotice: () => HTMLElement | null
-  readonly footFocusTarget: () => HTMLElement | null
-}
-
 /**
- * Coordinates the confirmed Discard dialog across Google Sheets (`sheets`), API private
- * edits (`api`, `tab-only`) and unreadable scratch (`unreadable`), including post-discard
- * focus restoration and live announcements (`STY-025` S6, `STY-186` 1A5/1A6).
+ * Coordinates the confirmed Discard dialog across Google Sheets (`sheets`, retiring in
+ * `EPC-028`), API private edits (`api`, `tab-only`) and unreadable scratch (`unreadable`),
+ * including post-discard focus restoration and live announcements (`STY-025` S6,
+ * `STY-186` 1A5/1A6).
  */
-export function useRoadmapDiscard({
-  roadmap,
-  canDiscard,
-  scratchSync,
-  heading,
-  publishedState,
-  publishSnapshot,
-  unpublishRoadmap,
-  clearDraftInputs,
-  announce,
-  markForbiddenDismissed,
-  scratchNotice,
-  footFocusTarget,
-}: UseRoadmapDiscardOptions) {
+export function useRoadmapDiscard(options: UseRoadmapDiscardOptions) {
+  const {
+    roadmap,
+    canDiscard,
+    scratchSync,
+    dismissPublishedStateNotice,
+    scratchNotice,
+    footFocusTarget,
+  } = options
   const { t } = useTranslation()
   const store = usePendingChangesStore()
   const {
@@ -112,6 +101,7 @@ export function useRoadmapDiscard({
   const openOrdinaryDiscard = () => {
     if (!canDiscard || scratchHoldsDiscard) return
     discardFocusRef.current = null
+    // EPC-028: Google Sheets-mode `"sheets"` discard variant.
     if (controller === null) {
       setDiscardMode("sheets")
       return
@@ -129,12 +119,13 @@ export function useRoadmapDiscard({
 
   const handleConfirmDiscard = async () => {
     if (discardMode === null || discardBusy) return
+    // EPC-028: Google Sheets-mode synchronous local discard branch.
     if (controller === null) {
       if (canDiscard) {
         store.discard(roadmap.id)
         if (!roadmap.canEdit) {
           store.clearNotice(roadmap.id)
-          publishedState.dismissNotice()
+          dismissPublishedStateNotice()
         }
       }
       setDiscardMode(null)
@@ -151,18 +142,9 @@ export function useRoadmapDiscard({
     await request
       .then((result) => {
         discardFocusRef.current = applyApiDiscardOutcome(result, {
+          ...options,
           mode,
-          roadmap,
           store,
-          publishedState,
-          publishSnapshot,
-          unpublishRoadmap,
-          clearDraftInputs,
-          announce,
-          markForbiddenDismissed,
-          heading,
-          scratchNotice,
-          footFocusTarget,
           t,
         })
       })

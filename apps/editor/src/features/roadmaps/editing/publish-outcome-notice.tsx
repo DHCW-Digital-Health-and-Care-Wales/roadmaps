@@ -61,6 +61,20 @@ interface NoticeContent {
   readonly lines: readonly NoticeLine[]
 }
 
+interface PublicationCopyContext {
+  readonly roadmapPublished: boolean
+  readonly publishedAt: string | undefined
+  readonly alreadyMatchesPublished: boolean
+}
+
+interface NoticeContentInput {
+  readonly notice: Exclude<PublishNotice, { kind: "refused" }>
+  readonly t: TFunction
+  readonly failures: ReturnType<typeof useFailureMessages>
+  readonly timingKey: ReturnType<typeof usePublishTimingKey>
+  readonly publication: PublicationCopyContext
+}
+
 /** A line of `text` alone, keyed by its catalogue `key`. */
 function textLine(key: string, text: string): NoticeLine {
   return { key, content: text }
@@ -68,9 +82,11 @@ function textLine(key: string, text: string): NoticeLine {
 
 function draftPublishedLine(
   t: TFunction,
-  roadmapPublished: boolean,
-  publishedAt: string | undefined,
-  alreadyMatchesPublished: boolean,
+  {
+    roadmapPublished,
+    publishedAt,
+    alreadyMatchesPublished,
+  }: PublicationCopyContext,
 ): string {
   if (alreadyMatchesPublished) {
     return t("roadmaps.draftSave.postSave.alreadyPublished")
@@ -86,11 +102,11 @@ function draftPublishedLine(
 
 function buildPublishedContent(
   notice: Extract<PublishNotice, { kind: "published" }>,
-  t: TFunction,
-  timingKey: ReturnType<typeof usePublishTimingKey>,
-  roadmapPublished: boolean,
-  publishedAt: string | undefined,
-  alreadyMatchesPublished: boolean,
+  {
+    t,
+    timingKey,
+    publication,
+  }: Pick<NoticeContentInput, "t" | "timingKey" | "publication">,
 ): NoticeContent {
   if (notice.action === "draft") {
     if (notice.savedAndPublished) {
@@ -110,17 +126,7 @@ function buildPublishedContent(
       variant: "success",
       Icon: CircleCheckIcon,
       title: t("roadmaps.draftSave.postSave.title"),
-      lines: [
-        textLine(
-          "published",
-          draftPublishedLine(
-            t,
-            roadmapPublished,
-            publishedAt,
-            alreadyMatchesPublished,
-          ),
-        ),
-      ],
+      lines: [textLine("published", draftPublishedLine(t, publication))],
     }
   }
   const message =
@@ -137,8 +143,7 @@ function buildPublishedContent(
 
 function buildFailedContent(
   notice: Extract<PublishNotice, { kind: "failed" }>,
-  t: TFunction,
-  failures: ReturnType<typeof useFailureMessages>,
+  { t, failures }: Pick<NoticeContentInput, "t" | "failures">,
   kept: NoticeLine,
 ): NoticeContent {
   const isAtomicSave =
@@ -158,15 +163,8 @@ function buildFailedContent(
   }
 }
 
-function buildNoticeContent(
-  notice: Exclude<PublishNotice, { kind: "refused" }>,
-  t: TFunction,
-  failures: ReturnType<typeof useFailureMessages>,
-  timingKey: ReturnType<typeof usePublishTimingKey>,
-  roadmapPublished: boolean,
-  publishedAt: string | undefined,
-  alreadyMatchesPublished: boolean,
-): NoticeContent {
+function buildNoticeContent(input: NoticeContentInput): NoticeContent {
+  const { notice, t } = input
   const kept = textLine(
     "kept",
     t(
@@ -177,14 +175,7 @@ function buildNoticeContent(
   )
   switch (notice.kind) {
     case "published":
-      return buildPublishedContent(
-        notice,
-        t,
-        timingKey,
-        roadmapPublished,
-        publishedAt,
-        alreadyMatchesPublished,
-      )
+      return buildPublishedContent(notice, input)
     case "saved-not-published":
       return {
         variant: "warning",
@@ -230,7 +221,7 @@ function buildNoticeContent(
         ],
       }
     case "failed":
-      return buildFailedContent(notice, t, failures, kept)
+      return buildFailedContent(notice, input, kept)
   }
 }
 
@@ -268,15 +259,13 @@ export function PublishOutcomeNotice({
   // still spreading `dwell` handlers so focus/pointer stay tracked if `canPublishNow` flips.
   const dwell = useNoticeDwell(published && !offersPublishNow, onDismiss)
 
-  const content = buildNoticeContent(
+  const content = buildNoticeContent({
     notice,
     t,
     failures,
     timingKey,
-    roadmapPublished,
-    publishedAt,
-    alreadyMatchesPublished,
-  )
+    publication: { roadmapPublished, publishedAt, alreadyMatchesPublished },
+  })
 
   return (
     <DismissibleNotice

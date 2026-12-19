@@ -8,7 +8,6 @@ import { usePendingChangesStore } from "./pending-changes-context"
 import type { PinnedDraftPublish, PublishNotice } from "./pending-changes-store"
 import type { ScratchSyncPhase } from "./scratch-sync-policy"
 import type { PublishSnapshotState } from "./use-publish-snapshot"
-import type { PublishedState } from "./use-published-state"
 import type { RoadmapScratchSync } from "./use-roadmap-scratch-sync"
 import type { UnpublishRoadmapState } from "./use-unpublish-roadmap"
 
@@ -55,7 +54,6 @@ interface UsePublishingNoticesOptions {
   readonly outcome: PublishNotice | undefined
   readonly pinnedPublish: PinnedDraftPublish | undefined
   readonly pinnedAlreadyPublished: boolean
-  readonly publishedState: PublishedState
   readonly publishSnapshot: PublishSnapshotState
   readonly unpublishRoadmap: UnpublishRoadmapState
   readonly footFocusTarget: () => HTMLElement | null
@@ -72,7 +70,6 @@ export function usePublishingNotices({
   outcome,
   pinnedPublish,
   pinnedAlreadyPublished,
-  publishedState,
   publishSnapshot,
   unpublishRoadmap,
   footFocusTarget,
@@ -185,9 +182,6 @@ export function usePublishingNotices({
         !roadmap.canEdit && outcome?.kind !== "published",
         footFocusTarget,
       )
-    },
-    dismissStateFailure: () => {
-      dismissAndRefocus(publishedState.dismissNotice, true, footFocusTarget)
     },
     dismissSnapshotNotice: () => {
       dismissAndRefocus(

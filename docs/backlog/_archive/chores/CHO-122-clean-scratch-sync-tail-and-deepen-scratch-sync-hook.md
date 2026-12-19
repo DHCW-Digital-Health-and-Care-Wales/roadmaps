@@ -1,6 +1,6 @@
 # CHO-122: Clean remaining scratch-sync complexity hits and deepen `useRoadmapScratchSync`
 
-- **Status**: Done — refactored the 4 remaining `scratch-sync/` hits and `unsynced-changes.ts` within complexity limits, deepened `useRoadmapScratchSync` into React Compiler-safe sub-hooks and pure lifecycle policy behind its unchanged interface, and pruned all 6 files from `apps/editor/eslint-suppressions.json`
+- **Status**: Done — refactored the 4 remaining `scratch-sync/` hits and `unsynced-changes.ts` within complexity limits, deepened `useRoadmapScratchSync` into two React Compiler-safe sub-hooks behind its unchanged interface, and pruned all 6 files from `apps/editor/eslint-suppressions.json`
 - **Type**: Refactor
 - **Area**: Domain + Features/UI
 - **Epic**: standalone

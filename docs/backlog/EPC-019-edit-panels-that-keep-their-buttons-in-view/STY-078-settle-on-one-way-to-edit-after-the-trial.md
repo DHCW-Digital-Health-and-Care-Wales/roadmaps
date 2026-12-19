@@ -65,7 +65,7 @@ Follow `apps/editor/AGENTS.md` seams: update `form-dialog.test.tsx`, `account-me
 Audited at `803f2b719`:
 
 - `apps/editor/tests/e2e/focus-indicator.spec.ts:551-556` focuses `"Edit in a dialog"` when checking menu-item focus indicators; retarget that assertion to another surviving menu item when removing `EditSurfaceMenuItem`.
-- `apps/editor/tests/e2e/form-surface.spec.ts` (`:96-116`, `:553`), `apps/editor/tests/e2e/fixtures/look.ts:24-27` (`useDialog()`), `apps/editor/tests/e2e/accessibility.spec.ts:118-131` (dialog-mode axe test), `apps/editor/src/features/auth/components/account-menu-api.test.tsx:56` and `apps/editor/tests/e2e/structure.spec.ts-snapshots/account-menu-{connected,signed-out}.aria.yml` all exercise `"Edit in a dialog"` or `roadmaps.edit.surface` and must be updated or trimmed cleanly as the trial ends.
+- `apps/editor/tests/e2e/form-surface.spec.ts` (`:96-116`, `:553`), `apps/editor/tests/e2e/fixtures/look.ts:24-28` (`useDialog()`), `apps/editor/tests/e2e/accessibility.spec.ts:118-131` (dialog-mode axe test), `apps/editor/src/features/auth/components/account-menu-api.test.tsx:56` and `apps/editor/tests/e2e/structure.spec.ts-snapshots/account-menu-{connected,signed-out}.aria.yml` all exercise `"Edit in a dialog"` or `roadmaps.edit.surface` and must be updated or trimmed cleanly as the trial ends.
 - `DialogContent` (`components/ui/dialog.tsx`) is still used centred by `ConflictReviewDialog` and removal dialogs, so `position="center"` stays needed in `DialogContent` even though `FormDialog` always passes `position="right"`.
 
 ## Out of scope

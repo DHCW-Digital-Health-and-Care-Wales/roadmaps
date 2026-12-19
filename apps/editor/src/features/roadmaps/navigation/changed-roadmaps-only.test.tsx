@@ -277,9 +277,9 @@ describe("the count on a desktop", () => {
     expect(hasLink("Product C roadmap")).toBe(false)
   })
 
-  it("is text, with nothing to press, once the roadmaps are unread (S9)", async () => {
+  it("is text, with nothing to press, once the roadmaps are unread, and keeps the pressed state when reconnected (S9)", async () => {
     matchMediaQueries(DESKTOP_WIDTH)
-    const { user } = await renderChanged()
+    const { user, authClient } = await renderChanged()
     await user.click(count())
 
     await disconnectFromHeader(user)
@@ -294,6 +294,16 @@ describe("the count on a desktop", () => {
       within(navigation()).queryByRole("button", { name: CHANGED_TEXT }),
     ).not.toBeInTheDocument()
     expect(within(navigation()).getByText(CHANGED_TEXT)).toBeInTheDocument()
+
+    // While unread the pressed state waits, so reconnecting resumes narrowing (STY-063 S9).
+    act(() => {
+      authClient.setState(connected)
+    })
+    await waitFor(() => {
+      expect(count()).toHaveAttribute("aria-pressed", "true")
+    })
+    expect(hasLink("Product A roadmap")).toBe(true)
+    expect(hasLink("Product C roadmap")).toBe(false)
   })
 })
 

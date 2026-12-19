@@ -261,6 +261,80 @@ function FamilyToggle({
   )
 }
 
+type FamilyToggleModeProps = Omit<
+  FamilyToggleProps,
+  "closedLabel" | "start" | "end"
+>
+
+/** API-mode family header button: leading chevron and right-aligned change icons (`STY-219` D3). */
+function ApiFamilyToggle({
+  closed,
+  closedCues,
+  name,
+  ...rest
+}: FamilyToggleModeProps & { closedCues: RoadmapChangeCues }) {
+  const { t } = useTranslation()
+  const closedKind = changeCueKind(closedCues)
+  const closedLabel =
+    closedKind !== null
+      ? t(FAMILY_CONTAINS_KEYS[closedKind], {
+          name: name.text,
+          ...AS_PLAIN_WORDS,
+        })
+      : undefined
+  const Chevron = closed ? ChevronRightIcon : ChevronDownIcon
+  return (
+    <FamilyToggle
+      {...rest}
+      name={name}
+      closed={closed}
+      closedLabel={closedLabel}
+      start={<Chevron data-icon="inline-start" aria-hidden="true" />}
+      end={
+        <NavigationChangeIcons
+          cues={closedCues}
+          focusGroup="button"
+          inlineEnd
+        />
+      }
+    />
+  )
+}
+
+/** Google Sheets family header button: dot when closed with pending edits, trailing chevron (`STY-062`). */
+function SheetsFamilyToggle({
+  closed,
+  unpublished,
+  name,
+  ...rest
+}: FamilyToggleModeProps & { unpublished: boolean }) {
+  const { t } = useTranslation()
+  const closedLabel = unpublished
+    ? t("roadmaps.navigation.changed", {
+        name: name.text,
+        ...AS_PLAIN_WORDS,
+      })
+    : undefined
+  const Chevron = closed ? ChevronRightIcon : ChevronDownIcon
+  return (
+    <FamilyToggle
+      {...rest}
+      name={name}
+      closed={closed}
+      closedLabel={closedLabel}
+      end={
+        <>
+          {unpublished && (
+            // As an entry's dot (`dotClasses`), the button being the group in focus.
+            <UnpublishedDot className="bg-focus group-focus-visible/button:bg-focus-foreground" />
+          )}
+          <Chevron aria-hidden="true" className="ms-auto" />
+        </>
+      }
+    />
+  )
+}
+
 interface RoadmapGroupLinksProps {
   group: RoadmapGroup
   /** The family's name names the list: shown in full, not in a rail. */
@@ -299,7 +373,6 @@ function RoadmapGroupLinks({
   closed,
   onToggle,
 }: RoadmapGroupLinksProps) {
-  const { t } = useTranslation()
   const links = useWorkspaceLinks()
   const content = useContent()
   const groupName = useGroupName()
@@ -312,55 +385,29 @@ function RoadmapGroupLinks({
     isApiMode && closed
       ? combineRoadmapChangeCues(group.roadmaps.map((r) => changeCuesOf(r)))
       : NO_CHANGE_CUES
-  const closedKind = changeCueKind(closedCues)
-  const closedLabel = isApiMode
-    ? closedKind !== null
-      ? t(FAMILY_CONTAINS_KEYS[closedKind], {
-          name: name.text,
-          ...AS_PLAIN_WORDS,
-        })
-      : undefined
-    : unpublished
-      ? t("roadmaps.navigation.changed", {
-          name: name.text,
-          ...AS_PLAIN_WORDS,
-        })
-      : undefined
-  const Chevron = closed ? ChevronRightIcon : ChevronDownIcon
 
   return (
     <div className="flex flex-col gap-1">
       {closable ? (
-        <FamilyToggle
-          nameId={nameId}
-          listId={listId}
-          name={name}
-          closed={closed}
-          closedLabel={closedLabel}
-          start={
-            isApiMode ? (
-              <Chevron data-icon="inline-start" aria-hidden="true" />
-            ) : undefined
-          }
-          end={
-            isApiMode ? (
-              <NavigationChangeIcons
-                cues={closedCues}
-                focusGroup="button"
-                inlineEnd
-              />
-            ) : (
-              <>
-                {unpublished && (
-                  // As an entry's dot (`dotClasses`), the button being the group in focus.
-                  <UnpublishedDot className="bg-focus group-focus-visible/button:bg-focus-foreground" />
-                )}
-                <Chevron aria-hidden="true" className="ms-auto" />
-              </>
-            )
-          }
-          onToggle={onToggle}
-        />
+        isApiMode ? (
+          <ApiFamilyToggle
+            nameId={nameId}
+            listId={listId}
+            name={name}
+            closed={closed}
+            closedCues={closedCues}
+            onToggle={onToggle}
+          />
+        ) : (
+          <SheetsFamilyToggle
+            nameId={nameId}
+            listId={listId}
+            name={name}
+            closed={closed}
+            unpublished={unpublished}
+            onToggle={onToggle}
+          />
+        )
       ) : (
         named && (
           // The list's name: read with the list, not again before it.

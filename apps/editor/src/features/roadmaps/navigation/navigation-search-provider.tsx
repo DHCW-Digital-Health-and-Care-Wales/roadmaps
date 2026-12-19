@@ -113,14 +113,15 @@ export function NavigationSearchProvider({
     : new Set(pendingChanges.keys())
 
   const groups = roadmaps ? groupRoadmaps(roadmaps, language) : null
-  // Fewer than two matching roadmaps (or an unread list) leave nothing to narrow to
-  // (STY-063 S4, STY-219 D5).
+  // Fewer than two matching roadmaps (or an unread API list, whose count is `undefined`)
+  // ends narrowing; in Sheets mode an unread list still holds its tab count >= 2, so the
+  // pressed state waits until the list is read again (STY-063 S4, S9; STY-219 D5).
   const matchCount = summary.count
-  const canNarrow =
-    groups !== null && matchCount !== undefined && matchCount >= 2
-  if (pressed && !canNarrow) {
+  const enoughMatches = matchCount !== undefined && matchCount >= 2
+  if (pressed && !enoughMatches) {
     setPressed(false)
   }
+  const canNarrow = groups !== null && enoughMatches
 
   // The search narrows only while it shows: kept from before Disconnect in Sheets mode,
   // it waits for the roadmaps to be read again (S11).

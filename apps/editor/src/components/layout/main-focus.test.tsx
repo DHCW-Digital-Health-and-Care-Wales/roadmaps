@@ -10,6 +10,8 @@ import { act, render, screen, waitFor } from "@testing-library/react"
 import { useEffect, useLayoutEffect, useRef } from "react"
 import { describe, expect, it } from "vitest"
 
+import { flushMicrotasks } from "@/test/deferred"
+
 import {
   focusPageTarget,
   useFocusOnNavigation,
@@ -84,12 +86,15 @@ function RescueHarness({
   showButton,
   showReplacement,
   insideDrawer = false,
+  focusOutsideModalOnHide = false,
 }: {
   showButton: boolean
   showReplacement: boolean
   insideDrawer?: boolean
+  focusOutsideModalOnHide?: boolean
 }) {
   const drawerRef = useRef<HTMLDivElement>(null)
+  const outsideModalRef = useRef<HTMLDivElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const fallbackRef = useRef<HTMLButtonElement>(null)
   const replacementRef = useRef<HTMLAnchorElement>(null)
@@ -97,13 +102,17 @@ function RescueHarness({
     containerRef,
     () => replacementRef.current ?? fallbackRef.current,
   )
-  // Simulate Base UI's drawer catching focus on its enclosing `role="dialog"` during the
-  // commit that removes the focused button, before MutationObserver's microtask fires.
+  // Simulate focus landing on a `role="dialog"` during the exact commit that removes the
+  // focused button (before MutationObserver's microtask fires): either the enclosing drawer
+  // popup (Base UI Dialog) or an unrelated outside modal opening at the same commit.
   useLayoutEffect(() => {
-    if (!showButton && insideDrawer) {
+    if (showButton) return
+    if (insideDrawer) {
       drawerRef.current?.focus()
+    } else if (focusOutsideModalOnHide) {
+      outsideModalRef.current?.focus()
     }
-  }, [showButton, insideDrawer])
+  }, [showButton, insideDrawer, focusOutsideModalOnHide])
   const body = (
     <div ref={containerRef}>
       <button ref={fallbackRef} type="button">
@@ -117,12 +126,26 @@ function RescueHarness({
       )}
     </div>
   )
-  return insideDrawer ? (
-    <div ref={drawerRef} role="dialog" tabIndex={-1} aria-label="Menu">
-      {body}
-    </div>
-  ) : (
-    body
+  return (
+    <>
+      {insideDrawer ? (
+        <div ref={drawerRef} role="dialog" tabIndex={-1} aria-label="Menu">
+          {body}
+        </div>
+      ) : (
+        body
+      )}
+      {focusOutsideModalOnHide && (
+        <div
+          ref={outsideModalRef}
+          role="dialog"
+          tabIndex={-1}
+          aria-label="Confirm"
+        >
+          Confirm
+        </div>
+      )}
+    </>
   )
 }
 
@@ -149,29 +172,24 @@ describe("useRescueFocus (STY-219 D6)", () => {
     })
   })
 
-  it("never steals focus from an unrelated modal role=dialog", async () => {
+  it("never steals focus from an unrelated modal role=dialog opened on the same commit", async () => {
     const { rerender } = render(
-      <>
-        <RescueHarness showButton showReplacement={false} />
-        <div role="dialog" tabIndex={-1} aria-label="Confirm">
-          Confirm
-        </div>
-      </>,
+      <RescueHarness
+        showButton
+        showReplacement={false}
+        focusOutsideModalOnHide
+      />,
     )
     screen.getByRole("button", { name: "Filter" }).focus()
-    const modal = screen.getByRole("dialog", { name: "Confirm" })
-    modal.focus()
-    expect(modal).toHaveFocus()
 
     rerender(
-      <>
-        <RescueHarness showButton={false} showReplacement={false} />
-        <div role="dialog" tabIndex={-1} aria-label="Confirm">
-          Confirm
-        </div>
-      </>,
+      <RescueHarness
+        showButton={false}
+        showReplacement={false}
+        focusOutsideModalOnHide
+      />,
     )
-    await Promise.resolve()
-    expect(modal).toHaveFocus()
+    await flushMicrotasks()
+    expect(screen.getByRole("dialog", { name: "Confirm" })).toHaveFocus()
   })
 })

@@ -894,7 +894,7 @@ describe("STY-219 S5, D4–D6: snapshot draft link, focus rescue, unread vs know
     ).toBeInTheDocument()
   })
 
-  it("moves focus to All roadmaps when the focused filter disappears with no replacement link, and keeps unaffected focus and unrelated modals intact (D6)", async () => {
+  it("moves focus to All roadmaps when the focused filter disappears with no replacement link, and never moves unaffected focus (D6)", async () => {
     matchMediaQueries(DESKTOP_WIDTH)
     const user = userEvent.setup()
     const initial: Roadmap[] = [
@@ -941,19 +941,15 @@ describe("STY-219 S5, D4–D6: snapshot draft link, focus rescue, unread vs know
       expect(nav.getByRole("link", { name: "All roadmaps" })).toHaveFocus()
     })
 
-    // Restore 2 matches, focus an unrelated modal `role="dialog"`, then drop to 0: modal keeps focus.
+    // Restore 2 matches, leave focus on the search input, then drop to 0: unaffected focus stays put.
     patchListed(repository, "ndr", { draftStatus: PUBLISHED_WITH_DRAFT })
     await refreshList(queryClient)
-    const restoredFilter = await nav.findByRole("button", {
+    await nav.findByRole("button", {
       name: "2 roadmaps with unpublished draft changes",
     })
-    restoredFilter.focus()
-    const unrelatedModal = document.createElement("div")
-    unrelatedModal.setAttribute("role", "dialog")
-    unrelatedModal.tabIndex = -1
-    document.body.appendChild(unrelatedModal)
-    unrelatedModal.focus()
-    expect(unrelatedModal).toHaveFocus()
+    const search = nav.getByRole("searchbox", { name: "Search roadmaps" })
+    search.focus()
+    expect(search).toHaveFocus()
 
     repository.coLead((listed) => {
       for (const r of listed) {
@@ -965,11 +961,10 @@ describe("STY-219 S5, D4–D6: snapshot draft link, focus rescue, unread vs know
     await waitFor(() => {
       expect(nav.queryByText(/unpublished draft changes/)).toBeNull()
     })
-    expect(unrelatedModal).toHaveFocus()
+    expect(search).toHaveFocus()
     expect(shellLiveRegion()).toHaveTextContent(
       "No roadmaps with unpublished draft changes",
     )
-    unrelatedModal.remove()
   })
 
   it("never reports an unread API list as zero (D6)", async () => {

@@ -38,12 +38,18 @@ The owner chose **1B** and **2B** on 14 December 2026 and **F** on 15 December
   Keep **Unpublish roadmap** in **More** on the draft. Pass 1's post-save
   **Publish now…** and atomic **Save and publish** shortcuts still apply.
 - Private edits stay private. Offer a route to save them to the shared draft first.
-- Use [F · Framed paper](#f--framed-paper-on-desktop-and-phone) for versions
-  older than the latest shared draft, including an older publication. Keep the
-  plum frame, folded paper, **Read only** stamp, save time, **Back to shared draft**
-  and **Copy link** in view as the reader scrolls. Use `1F1`–`1F4` for the
-  appearance of these versions in place of `1B3`–`1B4`. Keep **Published version**
-  when applicable. The latest draft retains its existing appearance.
+- Use [F · Framed paper](#f--framed-paper-on-desktop-and-phone) for **every**
+  read-only saved snapshot view, including the latest shared draft and a
+  published latest draft ([STY-250](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-250-unify-read-only-snapshot-framing-and-slim-pinned-header.md),
+  superseding STY-188 D7's plain latest-draft view on 19 December 2026). Show
+  one mutually exclusive heading (**Published version** for the active
+  publication only, **Latest draft** for an unpublished newest save, or
+  **Earlier version**), and omit **Latest draft** on published snapshots in
+  both the banner and **Snapshots** panel. Keep the plum frame, stacked sheets,
+  folded corner, single-row **Read only** stamp, save time, **Back to shared
+  draft** and **Copy link** pinned while scrolling; author text, inline notices
+  and everything below the banner's dotted line scroll out of view on all
+  widths.
 
 ## Readers and where they are
 
@@ -114,7 +120,10 @@ A local-only change cannot be recovered from a different tab or a reload.
 - **Load older snapshots** appends using `beforeRevision = nextBeforeRevision`
   until the cursor is null. In `1A2` the example requests two rows to exercise the
   boundary. The other complete lists show the same four versions after loading.
-- **Latest draft** and **Published** can sit together (`1C4`, dark theme).
+- In the original frames (`1C4`, dark theme), **Latest draft** and **Published**
+  sat together; [STY-250](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-250-unify-read-only-snapshot-framing-and-slim-pinned-header.md)
+  (19 December 2026) supersedes that pairing so published snapshots omit **Latest
+  draft** in both the banner and the **Snapshots** panel.
   A draft is ahead when `publication` exists and its `snapshotId` differs from
   `latestSnapshot.id`. With no publication, show **Not published** and omit the
   shortcut. An active roadmap has at least its creation or import snapshot.
@@ -294,8 +303,9 @@ The owner accepted the recommendations below on 16 December (see [Outcome](#outc
 
 - A–E cover one earlier version in English and the light theme. F adds desktop
   and dark theme for the same version. Check F with Welsh labels, an older
-  published snapshot and members who cannot publish. The original frames
-  still show how to review the latest draft.
+  published snapshot and members who cannot publish. The original frames drew
+  the latest draft without F's frame (superseded by STY-250, which applies F to
+  every read-only snapshot view).
 - Two versions saved in the same minute, a full-length note, a clipboard failure, a linked row beyond the
   loaded history and the platform-job or missing-name fallbacks. A long confirmation
   needs a scrollable body with the actions in reach.
@@ -340,3 +350,11 @@ On 16 December the owner split reading (`STY-188` D9–D15) from
 (`STY-218`). [STY-184 D9–D10](../backlog/_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md#decisions)
 define STY-223's published-only filter and last publication time. Full publication periods
 and notes remain with `STY-192`.
+
+On 19 December the owner superseded `STY-188` D7's plain latest-draft appearance in
+[STY-250](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-250-unify-read-only-snapshot-framing-and-slim-pinned-header.md):
+every read-only snapshot view uses **F · Framed paper** with three mutually exclusive
+headings (**Published version**, **Latest draft**, **Earlier version**), omits **Latest
+draft** on published snapshots in both the banner and **Snapshots** panel, keeps a
+non-wrapping **Read only** stamp with author text in the scroll-away summary, and scrolls
+inline notices and everything below the dotted line out of view on all widths.

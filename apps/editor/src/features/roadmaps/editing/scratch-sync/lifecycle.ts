@@ -133,6 +133,7 @@ export function syncAccess(
   items: readonly RoadmapItem[],
 ): Promise<void> {
   state.assertOwnsRoadmap(roadmap)
+  // Unlike observe(), keep the previous items if this check reports lost access.
   state.latestRoadmap = roadmap
   if (!roadmap.canEdit) {
     state.handleAccessLost()

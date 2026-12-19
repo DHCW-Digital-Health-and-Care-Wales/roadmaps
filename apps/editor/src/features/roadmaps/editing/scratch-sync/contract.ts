@@ -10,6 +10,7 @@ import type { RepositoryReadOptions } from "@/domain/roadmap/roadmap-repository"
 
 import type { AppErrorKind } from "@/lib/errors"
 
+import type { ScratchPresenceConfirmation } from "../../hooks/roadmap-queries"
 import type { WriteHoldStore } from "../../write-hold/write-hold-store"
 import type { PendingChangesStore } from "../pending-changes-store"
 import type {
@@ -22,7 +23,22 @@ import type {
   UnpublishRoadmapActionOutcome,
 } from "../scratch-sync-policy"
 
-import type { ControllerScratchPresenceObserver } from "./presence"
+export interface ControllerScratchPresenceObserver {
+  /**
+   * Returns a monotonic observation token for the caller's list cache so scratch reads
+   * can detect when a newer list refresh supersedes a delayed GET (`STY-189` D11).
+   */
+  readonly readToken: () => number
+  /**
+   * Called after a confirmed server response establishes whether this caller holds a
+   * server private scratch for this roadmap (`STY-189` D11–D13), only while the
+   * controller's run generation and tenant write-hold scope remain live.
+   */
+  readonly confirmed: (
+    hasScratch: boolean,
+    confirmation: ScratchPresenceConfirmation,
+  ) => void
+}
 
 export interface ScratchSyncSnapshot {
   readonly phase: ScratchSyncPhase

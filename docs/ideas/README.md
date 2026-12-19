@@ -20,9 +20,15 @@ Start new ideas from [`_template.md`](_template.md). Take the next free three-di
 
 ## Active ideas
 
-| ID                                                        | Idea                                             | Audience                    | Status |
-| --------------------------------------------------------- | ------------------------------------------------ | --------------------------- | ------ |
-| [IDA-001](IDA-001-private-edits-tray-and-save-history.md) | Private edits tray and save history on a roadmap | Product Lead + Tenant Admin | Spark  |
+| ID                                                                   | Idea                                                              | Audience                     | Status |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------- | ---------------------------- | ------ |
+| [IDA-001](IDA-001-private-edits-tray-and-save-history.md)            | Private edits tray and save history on a roadmap                  | Product Lead + Tenant Admin  | Spark  |
+| [IDA-002](IDA-002-reorder-categories-for-public-landing-page.md)     | Reorder categories to control public landing-page order           | Tenant Admin + Public reader | Spark  |
+| [IDA-003](IDA-003-custom-category-icons-colours-and-descriptions.md) | Custom category icons, colours and descriptions                   | Tenant Admin + Public reader | Spark  |
+| [IDA-004](IDA-004-retire-and-reinstate-product-families.md)          | Retire and reinstate product families                             | Tenant Admin + Product Lead  | Spark  |
+| [IDA-005](IDA-005-rename-retire-and-reinstate-tags.md)               | Rename, retire and reinstate tenant tags                          | Product Lead + Tenant Admin  | Spark  |
+| [IDA-006](IDA-006-custom-organisation-groups-on-the-public-site.md)  | Custom organisation groups on the public site                     | Tenant Admin + Public reader | Spark  |
+| [IDA-007](IDA-007-assign-roadmaps-when-editing-a-product-family.md)  | Quickly assign or unassign roadmaps when editing a product family | Tenant Admin                 | Spark  |
 
 ## Promoted and parked
 

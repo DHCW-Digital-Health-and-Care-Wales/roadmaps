@@ -1,9 +1,9 @@
 # CHO-116: Decompose the scratch-sync state machine and its test suite
 
-- **Status**: Proposed — decompose the 1,875-line scratch-sync controller and its 2,409-line test file into cohesive, maintainable modules without changing behaviour
+- **Status**: Done
 - **Type**: Chore + Refactor
 - **Area**: Domain + Features/UI
-- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../EPC-027-editor-roadmap-editing-on-the-api/README.md)
+- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../../EPC-027-editor-roadmap-editing-on-the-api/README.md)
 - **Depends on**: STY-226 (Done); deliver after the active drafting and publishing slice settles (`STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-217`) so the refactor covers the settled Save/Publish surface rather than a moving target
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-012, ADR-015 §Editing, ADR-018 §The editor, ADR-019 §What members and assigned leads may do
 - **Suggested model**: Opus — critical concurrency, auth-expiry resume, and save-settlement state machine requiring behaviour-preserving decomposition
@@ -48,3 +48,44 @@ At commit `24b713dbce` (merge of `STY-226`, PR #689 — re-measure on current `m
 
 - User-facing behaviour, copy, UI or API wire-contract changes.
 - Rewriting unrelated editing modules (`pending-changes.ts`, `RoadmapView`, etc.) beyond clean boundary adjustments directly required by decomposing the scratch-sync state machine.
+
+## Delivery
+
+### Departures
+
+None.
+
+### Measurements
+
+The baseline is the settled slice through `STY-219` at `f8b73da5f`.
+
+| Area                                             | Before                                                                       | After                                                                                                                                                                       |
+| ------------------------------------------------ | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Controller                                       | 2,291 lines; 32 factory `let`s and 70 named arrows (100 including callbacks) | 79-line facade; no factory `let`s, one named arrow (12 including callbacks) and four object methods. The 13 internal modules total 2,459 lines, each at most 576.           |
+| Controller tests                                 | 3,769 lines in one file, 107 cases                                           | 3,865 lines across nine suites, 347–572 lines each, plus a 109-line harness. The same 95 `it`/`it.each` blocks expand to the same 107 cases.                                |
+| Policy (source / tests)                          | 574 / 496 lines                                                              | 588 / 496. Both publication commands share a guard at enqueue and execution. The unpublish notice type lives with the notice, removing the policy's dependency on the hook. |
+| Registry and `unsynced-changes` (source / tests) | 277 / 416 and 341 / 494 lines                                                | Unchanged. Tenant ownership and pure delta calculation already have separate, tested boundaries.                                                                            |
+
+### Contract for dependents
+
+Keep using `scratch-sync-controller.ts` and the registry. The factory, methods,
+external-store snapshot and options are unchanged. Under `editing/scratch-sync/`,
+`contract` defines the public types. `state` owns tracked versions, tags,
+reconciliation, snapshots and resets. `lifecycle` attaches to the pending store
+and handles resume. `commands` checks and queues Save, Discard and publication;
+`queue` and `pump` serialise work. `run` guards answers by
+generation and write-hold stamp. `hydration`, `writes`, `save`, `settlement`
+and `publication` handle their respective operations; `presence` orders confirmed
+list-cache updates. No new domain dependency, user-facing change or change to
+what the editor writes.
+
+### Scenario evidence
+
+- [x] S1 — Controller and registry contracts preserved.
+- [x] S2 — Controller tests split without losing coverage.
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                          |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `scratch-sync-{hydration,writes,auth,lifecycle}.test.ts` exercise FIFO coalescing and supersession, stale and unreadable holds, same-person resume, access loss and detach. `held-state.test.ts` and `scratch-sync-registry.test.ts` cover the discard and registry boundaries.                                                  |
+| S1       | `scratch-sync-{tags,save,save-recovery,publication,snapshot-and-presence}.test.ts` cover tag re-PUTs, rebased undos, replay provenance, deferred and uncertain settlement, publication from idle without scratch writes and confirmed presence. A traversal of the facade's imports found no cycle, including type-only imports. |
+| S2       | The nine suites exercise the facade through `testing/scratch-sync-harness.ts` and the existing controlled repository. A comparison with the baseline matched every test block and expanded case, including repeated cases, allowing for whitespace and two titles narrowed to the assertions about detach and unpublish.         |

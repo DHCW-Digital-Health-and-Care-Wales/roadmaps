@@ -4,7 +4,7 @@ import { use, useState } from "react"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { applyPublicationUpdate } from "@/domain/roadmap/roadmap-snapshot"
 import { AuthContext } from "@/features/auth/auth-context"
-import { type AppErrorKind, toAppError } from "@/lib/errors"
+import { toAppError } from "@/lib/errors"
 
 import { cachedRoadmaps, type RefetchRoadmap } from "../hooks/roadmap-queries"
 import { patchQueryData } from "../hooks/use-publish-roadmap-changes"
@@ -28,6 +28,7 @@ import {
 import type { PublishedStateTrigger } from "./published-state-action"
 import type { UnpublishRoadmapActionOutcome } from "./scratch-sync-policy"
 import { createPublicationSettler } from "./settle-publication-write"
+import type { UnpublishRoadmapNoticeOutcome } from "./unpublish-roadmap-notice"
 import {
   type PublicationRecheckStatus,
   settleRefreshedRoadmap,
@@ -37,13 +38,6 @@ import {
   useScratchSyncController,
   useScratchSyncSnapshot,
 } from "./use-scratch-sync"
-
-export type UnpublishRoadmapNoticeOutcome =
-  | { readonly kind: "unpublished" }
-  | { readonly kind: "already-unpublished" }
-  | { readonly kind: "refresh-failed"; readonly error: AppErrorKind }
-  | { readonly kind: "forbidden"; readonly editLost: boolean }
-  | { readonly kind: "failed"; readonly error: AppErrorKind }
 
 export interface UnpublishRoadmapState {
   /** Header trigger wired into `More -> Unpublish roadmap` (`STY-218` D5). */

@@ -5,10 +5,17 @@ import { Trans, useTranslation } from "react-i18next"
 import { DismissibleNotice } from "@/components/layout/dismissible-notice"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import { useNoticeDwell } from "@/features/auth/use-notice-dwell"
+import type { AppErrorKind } from "@/lib/errors"
 
 import { ContentText } from "../components/content-text"
 import { useFailureMessages } from "../failure-messages"
-import type { UnpublishRoadmapNoticeOutcome } from "./use-unpublish-roadmap"
+
+export type UnpublishRoadmapNoticeOutcome =
+  | { readonly kind: "unpublished" }
+  | { readonly kind: "already-unpublished" }
+  | { readonly kind: "refresh-failed"; readonly error: AppErrorKind }
+  | { readonly kind: "forbidden"; readonly editLost: boolean }
+  | { readonly kind: "failed"; readonly error: AppErrorKind }
 
 export interface UnpublishRoadmapNoticeProps {
   ref: RefObject<HTMLDivElement | null>

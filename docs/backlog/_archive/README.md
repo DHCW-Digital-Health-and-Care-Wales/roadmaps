@@ -140,6 +140,7 @@ work in the live tree, a Won't do epic included, is indexed in
 | [CHO-108](chores/CHO-108-editor-ui-primitives-own-their-styling-without-call-site-restyling.md)                                     | Editor UI primitives own their styling without call-site restyling (`shadcn/no-restyle`)                                                                                  | Done     |
 | [CHO-109](chores/CHO-109-editor-compiles-with-react-compiler-and-coverage-guards.md)                                                | The editor compiles every component and hook with React Compiler                                                                                                          | Done     |
 | [CHO-110](chores/CHO-110-reconcile-editor-ui-primitive-visual-divergences.md)                                                       | Reconcile visual divergences exposed across editor UI primitives                                                                                                          | Done     |
+| [CHO-116](chores/CHO-116-decompose-scratch-sync-controller-and-tests.md)                                                            | Decompose the scratch-sync state machine (`scratch-sync-controller.ts`) and its test suite without changing behaviour (EPC-027)                                           | Done     |
 
 ## Defects
 

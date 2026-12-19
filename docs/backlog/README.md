@@ -77,7 +77,6 @@ Terminal slices are listed in [`_archive/README.md`](_archive/README.md#slices).
 | [CHO-118](chores/CHO-118-lazy-load-editor-forms-with-permission-gated-preloading.md)           | Lazy-load editor forms with permission-gated preloading and bundle-budget checks (review once prod is live)                                            | Placeholder    |
 | [CHO-119](chores/CHO-119-enforce-cognitive-complexity-and-nesting-limits-across-typescript.md) | Umbrella: enforce cognitive complexity and nesting limits across non-Sheets TypeScript and deepen hotspots (`CHO-121`, `CHO-096`, `CHO-122`–`CHO-133`) | Proposed       |
 | [CHO-120](chores/CHO-120-split-editor-gate-and-workspace-bundles.md)                           | Split editor gate and workspace layouts and drop the monolithic vendor chunk                                                                           | Needs grilling |
-| [CHO-128](chores/CHO-128-refactor-item-editing-and-form-field-modules.md)                      | Refactor item editing and form field modules (`details-field`, `tags-field`, `edit-form`, `editable-item`, `use-item-dialog`) (`Parent: CHO-119`)      | Proposed       |
 | [CHO-129](chores/CHO-129-refactor-members-and-assignments-modules.md)                          | Refactor editor members and roadmap assignments modules within complexity limits (`Parent: CHO-119`)                                                   | Proposed       |
 | [CHO-130](chores/CHO-130-refactor-api-http-and-auth-clients.md)                                | Refactor `api-http-client.ts` and `api-auth-client.ts` within complexity limits (`Parent: CHO-119`)                                                    | Proposed       |
 | [CHO-131](chores/CHO-131-decompose-api-roadmap-repository-and-msw-tests.md)                    | Decompose `ApiRoadmapRepository` behind its facade, split its MSW test suite, and tidy `publish-snapshot.ts` (`Parent: CHO-119`)                       | Proposed       |
@@ -98,6 +97,7 @@ Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status toke
 | [DEF-069](defects/DEF-069-the-development-mock-returns-500-for-invalid-form-encoding.md)            | The development mock returns 500 for invalid form encoding                                            | Needs triage   |
 | [DEF-073](defects/DEF-073-welsh-publish-disclosure-uses-masculine-demonstrative-for-fersiwn.md)     | Welsh publish disclosure uses masculine demonstrative for `fersiwn` (EPC-027)                         | Needs triage   |
 | [DEF-074](defects/DEF-074-self-unassignment-freshness-check-drops-same-millisecond-rereads.md)      | Self-unassignment freshness check drops a re-read that finishes within the same millisecond (EPC-027) | Needs triage   |
+| [DEF-075](defects/DEF-075-item-and-removal-dialogs-collide-on-sibling-numeric-keys.md)              | Item and removal dialogs collide on sibling numeric React keys (EPC-011)                              | Needs triage   |
 
 A defect found during delivery is recorded in `defects/` with
 Status `Needs triage` and listed here until the owner triages it.

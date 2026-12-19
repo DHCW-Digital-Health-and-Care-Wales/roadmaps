@@ -57,6 +57,7 @@ export interface RoadmapPublishingProps {
   heading: RefObject<HTMLElement | null>
   /** Ref for the primary Save / Publish foot button (for `D8` Return to draft to save focus). */
   saveButtonRef: RefObject<HTMLButtonElement | null>
+  /** Google Sheets-mode published-state toggle (`EPC-028`: retires with Sheets mode). */
   publishedState: PublishedState
   /** API-mode `2C2` post-save `Publish now…` shortcut state. */
   publishSnapshot: PublishSnapshotState
@@ -90,6 +91,7 @@ function derivePublishingState(
     publishing,
     outcome,
     action: editAction(roadmap, draftMode),
+    // EPC-028: Google Sheets-mode action label (retires with Sheets mode).
     sheetsAction: publishAction(roadmap),
     canDiscard: discardable(snapshot, roadmap.id),
     refused,
@@ -187,6 +189,7 @@ function RoadmapPublishingBar({
       />
     )
   }
+  // EPC-028: Google Sheets-mode pending-changes bar (retires with Sheets mode).
   return (
     <PendingBar
       action={view.sheetsAction}
@@ -240,6 +243,7 @@ function RoadmapPublishingDialogs({
 
   return (
     <>
+      {/* EPC-028: Google Sheets-mode published-state dialog (retires with Sheets mode). */}
       {!draftMode && (
         <PublishedStateDialog
           state={publishedState}
@@ -316,6 +320,7 @@ function RoadmapPublishingDialogs({
           onCancel={confirmation.cancelConfirm}
         />
       ) : (
+        // EPC-028: Google Sheets-mode publish dialog (retires with Sheets mode).
         <PublishDialog
           open={confirmation.confirming}
           action={view.sheetsAction}
@@ -329,6 +334,7 @@ function RoadmapPublishingDialogs({
           onCancel={confirmation.cancelConfirm}
         />
       )}
+      {/* EPC-028: `"sheets"` fallback variant retires with Sheets mode. */}
       <DiscardDialog
         open={discard.discardMode !== null}
         variant={discard.discardMode ?? "sheets"}
@@ -402,6 +408,7 @@ export function RoadmapPublishing({
     canDiscard: view.canDiscard,
     scratchSync,
     heading,
+    // EPC-028: Google Sheets-mode notice dismissal callback (retires with Sheets mode).
     dismissPublishedStateNotice: publishedState.dismissNotice,
     publishSnapshot,
     unpublishRoadmap,
@@ -423,6 +430,7 @@ export function RoadmapPublishing({
   const noticeGetters: DialogNoticeGetters = {
     outcome: () => outcomeNoticeRef.current,
     saveDialog: () => outcomeNoticeRef.current ?? scratchNoticeRef.current,
+    // EPC-028: Google Sheets-mode published-state dialog notice target.
     publishedStateDialog: () =>
       publishedStateNoticeRef.current ??
       outcomeNoticeRef.current ??
@@ -464,6 +472,7 @@ export function RoadmapPublishing({
                 onDismissOrphans={notices.dismissOrphans}
               />
             )}
+            {/* EPC-028: Google Sheets-mode published-state notice (retires with Sheets mode). */}
             {!draftMode && publishedState.notice && (
               <PublishedStateNotice
                 ref={publishedStateNoticeRef}

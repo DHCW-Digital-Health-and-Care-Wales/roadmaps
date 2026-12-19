@@ -207,9 +207,10 @@ async function runApiDraftSave({
  * Saves or publishes the roadmap's pending changes, once: never while a write of the
  * roadmap is under way, never retried (S13). Given `today`, sets `Last updated` to that
  * date in the same write ("Mark as updated today", STY-036 S6). Records what the write
- * came to in `PendingChangesStore` so leaving the page does not lose the outcome, and
- * clears pending changes (or opens a write hold, DEF-015) bound to the tenant and
- * session it began in (STY-149 S3, as STY-142 S2).
+ * came to in `PendingChangesStore` so leaving the page does not lose the outcome; on
+ * success the changes it sent are no longer pending, and any made meanwhile stay. When
+ * read-back fails or the answer was lost, opens a write hold until Refresh (DEF-015),
+ * bound to the tenant and session it began in (STY-149 S3, as STY-142 S2).
  *
  * In API mode, routes exclusively through `ScratchSyncController` via `useControllerSave`:
  * `"save-draft"` (the default) writes to the shared draft (`POST …/save`, STY-187), and

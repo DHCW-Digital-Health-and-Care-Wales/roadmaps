@@ -39,12 +39,13 @@ interface SheetsPublishParams {
  * `use-publish.ts` without reworking Sheets internals per `CHO-119` D4).
  *
  * Settles pending changes against read-back once the roadmap and its items are read
- * again, opening a write hold if read-back fails or the answer was lost (DEF-015).
- * A refusal discards changes to missing items and leaves conflicts for review; unlisted
- * choices are named from the lists cached at start (STY-149 S3); a gone roadmap loses
- * its changes (STY-026). The notice says "published" or "saved" as the data source
- * answered, when it says (STY-148 D1), and once `scope` is let go of nothing settles,
- * shows or is held (STY-149 S3, as STY-142 S2).
+ * again, opening a write hold if read-back fails or the answer was lost (DEF-015), with
+ * the changes sent still pending; a publish that landed then settles and says so once
+ * the hold lifts. A refusal discards changes to missing items and leaves conflicts for
+ * review; unlisted choices are named from the lists cached at start (STY-149 S3); a gone
+ * roadmap loses its changes (STY-026). The notice says "published" or "saved" as the data
+ * source answered, when it says (STY-148 D1), and once `scope` is let go of nothing
+ * settles, shows or is held (STY-149 S3, as STY-142 S2).
  */
 export async function runSheetsPublish({
   roadmapId,

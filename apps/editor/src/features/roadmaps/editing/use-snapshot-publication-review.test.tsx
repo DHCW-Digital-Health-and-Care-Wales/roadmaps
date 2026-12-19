@@ -802,4 +802,167 @@ describe("useSnapshotPublicationReview (STY-218 S3–S8, D3–D9)", () => {
     })
     expect(ctx.scratchDouble.publishSnapshots).toHaveLength(1)
   })
+
+  it("closes open and expired dialogs on permission loss or person-mismatch (ADR-018, ADR-019)", async () => {
+    const ctx = setup()
+
+    // (a) Open unconfirmed dialog closes when canPublish is lost.
+    act(() => {
+      ctx.result.current.review.ask()
+    })
+    expect(ctx.result.current.review.open).toBe(true)
+    act(() => {
+      ctx.setRoadmap(makeRoadmap({ canPublish: false }))
+    })
+    expect(ctx.result.current.review.open).toBe(false)
+
+    // (b) Open unconfirmed dialog closes on person-mismatch.
+    act(() => {
+      ctx.setRoadmap(makeRoadmap({ canPublish: true }))
+    })
+    act(() => {
+      ctx.result.current.review.ask()
+    })
+    expect(ctx.result.current.review.open).toBe(true)
+    act(() => {
+      ctx.heldState.discard("person-mismatch")
+    })
+    expect(ctx.result.current.review.open).toBe(false)
+
+    // (c) After a 401 the dialog stays open without resubmitting, then closes on person-mismatch.
+    act(() => {
+      ctx.result.current.review.ask()
+    })
+    await waitFor(() => {
+      expect(ctx.scratchDouble.privateChecks.length).toBeGreaterThanOrEqual(1)
+    })
+    act(() => {
+      ctx.scratchDouble.privateChecks.at(-1)?.control.resolve({
+        status: "absent",
+      })
+    })
+    await waitFor(() => {
+      expect(ctx.result.current.review.canConfirm).toBe(true)
+    })
+    act(() => {
+      ctx.result.current.review.confirm()
+    })
+    await waitFor(() => {
+      expect(ctx.scratchDouble.publishSnapshots).toHaveLength(1)
+    })
+    act(() => {
+      ctx.scratchDouble.publishSnapshots[0]?.control.reject(
+        new AppError("unauthenticated", { status: 401 }),
+      )
+    })
+    await waitFor(() => {
+      expect(ctx.result.current.review.expired).toBe(true)
+      expect(ctx.result.current.review.open).toBe(true)
+    })
+    act(() => {
+      ctx.heldState.discard("person-mismatch")
+    })
+    expect(ctx.result.current.review.open).toBe(false)
+    expect(ctx.scratchDouble.publishSnapshots).toHaveLength(1)
+  })
+
+  it("drops late publish answers after person-mismatch and retains same-session 403 notices until let-go (ADR-018, ADR-019)", async () => {
+    const ctx = setup()
+
+    // (d) Late answer after person-mismatch leaves no notice and no list-cache patch.
+    act(() => {
+      ctx.result.current.review.ask()
+    })
+    await waitFor(() => {
+      expect(ctx.scratchDouble.privateChecks).toHaveLength(1)
+    })
+    act(() => {
+      ctx.scratchDouble.privateChecks[0]?.control.resolve({ status: "absent" })
+    })
+    await waitFor(() => {
+      expect(ctx.result.current.review.canConfirm).toBe(true)
+    })
+    act(() => {
+      ctx.result.current.review.confirm()
+    })
+    await waitFor(() => {
+      expect(ctx.scratchDouble.publishSnapshots).toHaveLength(1)
+    })
+    act(() => {
+      ctx.heldState.discard("person-mismatch")
+    })
+    const latePublished = makeRoadmap({
+      draftStatus: {
+        latestSnapshotId: SNAP_V3,
+        publication: {
+          snapshotId: SNAP_V1,
+          publishedAt: "2026-12-19T05:00:00Z",
+        },
+        hasUnpublishedChanges: true,
+      },
+    })
+    await act(async () => {
+      ctx.scratchDouble.publishSnapshots[0]?.control.resolve({
+        status: "published",
+        roadmap: latePublished,
+        replayed: false,
+      })
+      await Promise.resolve()
+    })
+    expect(ctx.result.current.review.notice).toBeNull()
+    const cached = ctx.queryClient.getQueryData<readonly Roadmap[]>(
+      roadmapKeysFor("dhcw").list(),
+    )
+    expect(cached?.[0]?.draftStatus?.publication?.snapshotId).toBe(SNAP_V2)
+
+    // (e) A 403 forbidden notice survives a same-session syncAccess detach, then clears on person-mismatch.
+    vi.spyOn(ctx.repository, "listRoadmaps").mockResolvedValue([
+      makeRoadmap({ canPublish: false, canEdit: true }),
+    ])
+    act(() => {
+      ctx.result.current.review.ask()
+    })
+    await waitFor(() => {
+      expect(ctx.scratchDouble.privateChecks).toHaveLength(2)
+    })
+    act(() => {
+      ctx.scratchDouble.privateChecks[1]?.control.resolve({ status: "absent" })
+    })
+    await waitFor(() => {
+      expect(ctx.result.current.review.canConfirm).toBe(true)
+    })
+    act(() => {
+      ctx.result.current.review.confirm()
+    })
+    await waitFor(() => {
+      expect(ctx.scratchDouble.publishSnapshots).toHaveLength(2)
+    })
+    act(() => {
+      ctx.scratchDouble.publishSnapshots[1]?.control.reject(
+        new AppError("forbidden", { status: 403 }),
+      )
+    })
+    await waitFor(() => {
+      expect(ctx.result.current.review.notice).toEqual({
+        kind: "forbidden",
+        editLost: false,
+        hasLocalEdits: false,
+      })
+    })
+    await act(async () => {
+      await ctx.result.current.controller?.syncAccess(
+        makeRoadmap({ canPublish: false, canEdit: false }),
+        [],
+      )
+    })
+    expect(ctx.result.current.review.notice).toEqual({
+      kind: "forbidden",
+      editLost: false,
+      hasLocalEdits: false,
+    })
+    act(() => {
+      ctx.heldState.discard("person-mismatch")
+    })
+    expect(ctx.result.current.review.notice).toBeNull()
+  })
 })

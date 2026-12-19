@@ -1,9 +1,14 @@
 import type { QueryClient } from "@tanstack/react-query"
 
 import type { Roadmap } from "@/domain/roadmap/roadmap"
+import {
+  applyPublicationUpdate,
+  type PublicationUpdateOptions,
+} from "@/domain/roadmap/roadmap-snapshot"
 import type { AppError } from "@/lib/errors"
 
 import { cachedRoadmaps } from "../hooks/roadmap-queries"
+import { patchQueryData } from "../hooks/use-publish-roadmap-changes"
 import type {
   RoadmapWriteCall,
   RoadmapWriteScope,
@@ -20,11 +25,12 @@ export interface SettledPublicationWrite {
 
 /**
  * Shared settlement + post-write read-back hold helper for API-mode snapshot publication
- * and roadmap unpublish writes (`STY-218` D6, D7): settles query cache and both snapshot
- * history filters, opens a `WriteHold` when read-back lags or a response is lost (`3W2`),
- * reads the reconciled cached roadmap after settlement/hold release so completion notices
- * never contradict a later publication (`D6`), and handles the shared forbidden/failed
- * error tail.
+ * and roadmap unpublish writes (`STY-218` D6, D7): patches the cached roadmap list under
+ * server-timestamp precedence, settles query cache and both snapshot history filters,
+ * opens a `WriteHold` when read-back lags or a response is lost (`3W2`), reads the
+ * reconciled cached roadmap after settlement/hold release so completion notices never
+ * contradict a later publication (`D6`), and handles the shared forbidden/failed error
+ * tail.
  */
 export function createPublicationSettler<TOutcome>({
   queryClient,
@@ -47,6 +53,17 @@ export function createPublicationSettler<TOutcome>({
     cachedRoadmaps(queryClient, scope.tenantSlug)?.find(
       (each) => each.id === roadmapId,
     )
+
+  const patchListed = (
+    fresh: Roadmap,
+    options: PublicationUpdateOptions,
+  ): void => {
+    patchQueryData<readonly Roadmap[]>(
+      queryClient,
+      scope.keys.list(),
+      (roadmaps) => applyPublicationUpdate(roadmaps, fresh, options),
+    )
+  }
 
   const settle = (
     result: TOutcome | null,
@@ -72,38 +89,33 @@ export function createPublicationSettler<TOutcome>({
     )
 
   return {
+    patchListed,
     settle,
     settleLanded: (
       result: TOutcome,
       onLanded: (reconciled: Roadmap | undefined) => void,
-    ): Promise<boolean> =>
+    ): Promise<void> =>
       settle(result, null).then(({ readBack, letGo }) => {
-        if (letGo) return true
+        if (letGo) return
         const holding = hold("landed", readBack)
         if (!holding) {
           onLanded(cachedRoadmap())
-          return true
+          return
         }
         void holding.then(() => {
           if (scope.letGo()) return
           onLanded(cachedRoadmap())
         })
-        return true
       }),
-    settleUnconfirmed: (result: TOutcome): Promise<boolean> =>
+    settleUnconfirmed: (result: TOutcome): Promise<void> =>
       settle(result, null).then(({ readBack, letGo }) => {
-        if (letGo) return true
+        if (letGo) return
         void hold("lost", readBack)
-        return true
       }),
-    settleNotFound: (
-      result: TOutcome,
-      onRemoved: () => void,
-    ): Promise<boolean> =>
+    settleNotFound: (result: TOutcome, onRemoved: () => void): Promise<void> =>
       settle(result, null).then(({ letGo }) => {
-        if (letGo) return true
+        if (letGo) return
         onRemoved()
-        return true
       }),
     settleFailure: (
       appError: AppError,
@@ -111,15 +123,14 @@ export function createPublicationSettler<TOutcome>({
         readonly onForbidden: (refreshed: Roadmap | undefined) => void
         readonly onFailed: (error: AppError) => void
       },
-    ): Promise<boolean> =>
+    ): Promise<void> =>
       settle(null, appError).then(({ letGo }) => {
-        if (letGo) return true
+        if (letGo) return
         if (appError.kind === "forbidden") {
           handlers.onForbidden(cachedRoadmap())
-          return true
+          return
         }
         handlers.onFailed(appError)
-        return true
       }),
   }
 }

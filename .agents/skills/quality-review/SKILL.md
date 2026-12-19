@@ -23,8 +23,8 @@ report in the conversation only.
 
 ## Out of scope
 
-- **Bugs, races, security holes.** List one noticed in passing under "Handed
-  off"; never let it displace a quality finding.
+- **Bugs, races, security holes, missing tests.** List one noticed in passing
+  under "Handed off"; never let it displace a quality finding.
 - **Anything a tool enforces.** Formatting (`pnpm format:check`), `actionlint`,
   and the app lint, type, layering and coverage configs listed in
   `.agents/skills/code-review/SKILL.md` (_Tooling already enforces_). Flag only
@@ -36,22 +36,24 @@ report in the conversation only.
 ## Working order
 
 1. **Diff and rules.** Pin the scope as `code-review`'s _Pin the scope_ step
-   does, on the same snapshot, and read every changed line of it, test bodies
-   and both catalogues included, a file or a directory at a time. An output
-   too long for one command is cut or saved to a file, and one record's diff
-   can be that long: read the saved file with the file-reading tool, or the
-   same diff a range of lines at a time, until every line has arrived whole. A
-   diff read through `head`, `cut` or a pattern filter still has lines unread.
-   A generated file whose generator check the brief reports passing is read
-   structurally, as `.agents/skills/implement-story/references/delegation.md`
+   does, on the same snapshot, run `git diff --numstat --shortstat` across it,
+   and read every changed line, test bodies and both catalogues included, a file
+   or a directory at a time. An output too long for one command is cut or saved
+   to a file, and one record's diff can be that long: read the saved file with
+   the file-reading tool, or the same diff a range of lines at a time, until
+   every line has arrived whole. A diff read through `head`, `cut` or a pattern
+   filter still has lines unread. A generated file whose generator check the
+   brief reports passing is read structurally, as
+   `.agents/skills/implement-story/references/delegation.md`
    (_Generated files_) sets.
    Read the root `AGENTS.md`, the `AGENTS.md` along each changed path's
    directory ancestry and the shared conventions files those guides point to,
    the epic's `delivery-notes.md` when the change belongs to an epic, and the
    binding ADRs (per root `AGENTS.md`), plus
+   `docs/operations/testing-standards.md` whenever the diff touches tests, and
    `.agents/skills/writing-for-agents/SKILL.md` and
-   `docs/operations/authoring-agent-instructions.md` whenever the diff touches
-   a guide file (as the authoring guide defines it); cite the rule by file and
+   `docs/operations/authoring-agent-instructions.md` whenever it touches a
+   guide file (as the authoring guide defines it); cite the rule by file and
    line, never from memory. A docs-only diff is reviewed against
    `docs/AGENTS.md` (the records guide). Repo rules outrank generic advice.
 2. **Context.** Open the story, defect or chore (`docs/backlog/`) the change
@@ -111,11 +113,12 @@ report in the conversation only.
      throws; a broad `catch` that swallows or turns an abort into an error; an
      `AppError` kind chosen differently for the same cause in two adapters;
      error text rendered from `message` where a `kind` key exists.
-   - **Tests.** Violations of `docs/operations/testing-standards.md`, names that
-     state the function rather than the behaviour, copied setup that
-     `renderWithProviders`, a fake or `apps/api/tests/support.py` already gives,
-     or mocks of the unit under test or of what MSW, the fakes or `TestClient`
-     cover.
+   - **Tests.** Tests that do not earn their keep (cost without catching a real
+     bug beyond cheaper or existing checks) or violate
+     `docs/operations/testing-standards.md`; names that state the function
+     rather than the behaviour; copied setup that `renderWithProviders`, a fake
+     or `apps/api/tests/support.py` already gives; mocks of the unit under test
+     or of what MSW, the fakes or `TestClient` cover.
    - **Meta code.** A custom check or gate that fails
      `docs/operations/testing-standards.md` or
      `docs/operations/authoring-agent-instructions.md` (_Where it goes_), holds
@@ -133,10 +136,12 @@ report in the conversation only.
      fragmentation. Also flag an incident narrative or record ID used as the
      reason for a rule: per-delivery history belongs in the record's Delivery
      and the PR, an epic-only rule in the epic's `delivery-notes.md`.
-   - **Change shape.** Scope the story does not reflect (name it so the story
-     is updated); a mechanical rename mixed into logic; unrelated refactors;
-     generated files (`routeTree.gen.ts`, lockfile) changed without their
-     cause; a deviation from an ADR that does not update or supersede it.
+   - **Change shape.** Net line growth or shallow extractions that do not pay
+     for their weight or interface cost; scope the story does not reflect (name
+     it so the story is updated); a mechanical rename mixed into logic;
+     unrelated refactors; generated files (`routeTree.gen.ts`, lockfile)
+     changed without their cause; a deviation from an ADR that does not update
+     or supersede it.
    - **Layout.** A file in the wrong place or grown past a natural split (one
      concept per module, kebab-case names, named exports, tests beside the
      code); new keys appended to a catalogue out of its feature grouping, or

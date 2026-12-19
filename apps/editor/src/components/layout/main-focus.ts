@@ -52,47 +52,90 @@ export function useFocusOnNavigation(target: RefObject<HTMLElement | null>) {
   }, [pathname, target])
 }
 
+function isEnclosingDrawer(
+  element: Element | null,
+  container: HTMLElement,
+): boolean {
+  return (
+    element instanceof HTMLElement &&
+    element.getAttribute("role") === "dialog" &&
+    element.contains(container)
+  )
+}
+
 function observeFocusLoss(
   container: HTMLElement,
   destination: () => HTMLElement | null,
 ): () => void {
+  const doc = container.ownerDocument
   // Seed from `activeElement` in case a ref callback moved focus inside `container`
   // during the initial commit before `focusin` attached (e.g. opening from the rail).
   let focused: Element | null =
-    document.activeElement !== null &&
-    container.contains(document.activeElement)
-      ? document.activeElement
+    doc.activeElement !== null && container.contains(doc.activeElement)
+      ? doc.activeElement
       : null
   const trackIn = (event: FocusEvent) => {
-    focused = event.target instanceof Element ? event.target : null
+    const target = event.target instanceof Element ? event.target : null
+    if (target && container.contains(target)) {
+      focused = target
+      return
+    }
+    // Ignore an enclosing drawer `role="dialog"` catching focus after `focused` was
+    // removed from the DOM (before MutationObserver runs); any other focus move outside
+    // `container` is intentional and must not later be stolen back.
+    if (
+      focused &&
+      !focused.isConnected &&
+      isEnclosingDrawer(target, container)
+    ) {
+      return
+    }
+    focused = null
   }
   const trackOut = (event: FocusEvent) => {
-    // An element removed from the DOM cannot fire a normal user blur; ignore detached
-    // targets so the MutationObserver below still knows focus belonged here.
-    if (event.target instanceof Element && event.target.isConnected) {
+    const target = event.target instanceof Element ? event.target : null
+    if (!target || target !== focused) return
+    if (event.relatedTarget !== null) {
+      // Focus moved explicitly to another control (`focusin` will re-set `focused` if
+      // that control is inside `container`).
       focused = null
+      return
     }
+    // Chromium fires `focusout` synchronously before detaching a removed element (so
+    // `target.isConnected` is still `true` here) and when a control becomes natively
+    // disabled. Defer clearing to a microtask: by then a removed element is detached
+    // for MutationObserver below, while an intentional blur to `document.body` leaves
+    // `target` connected, enabled, and no longer `activeElement`.
+    queueMicrotask(() => {
+      if (
+        focused === target &&
+        doc.activeElement !== target &&
+        target.isConnected &&
+        !target.matches(":disabled")
+      ) {
+        focused = null
+      }
+    })
   }
   const observer = new MutationObserver(() => {
-    const active = document.activeElement
+    const active = doc.activeElement
     // Inside a phone navigation drawer (Base UI Dialog popup), removing a focused child
     // can fall focus back to that enclosing `role="dialog"`. Guarding with
     // `active.contains(container)` ensures an unrelated modal dialog keeps focus.
-    const enclosingDrawer =
-      active instanceof HTMLElement &&
-      active.getAttribute("role") === "dialog" &&
-      active.contains(container)
-    const lost = active === null || active === document.body || enclosingDrawer
+    const lost =
+      active === null ||
+      active === doc.body ||
+      isEnclosingDrawer(active, container)
     if (focused && !focused.isConnected && lost) {
       focused = null
       destination()?.focus({ preventScroll: true })
     }
   })
-  container.addEventListener("focusin", trackIn)
+  doc.addEventListener("focusin", trackIn, true)
   container.addEventListener("focusout", trackOut)
   observer.observe(container, { childList: true, subtree: true })
   return () => {
-    container.removeEventListener("focusin", trackIn)
+    doc.removeEventListener("focusin", trackIn, true)
     container.removeEventListener("focusout", trackOut)
     observer.disconnect()
   }

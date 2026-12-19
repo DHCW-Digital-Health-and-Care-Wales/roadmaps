@@ -172,6 +172,100 @@ describe("useRescueFocus (STY-219 D6)", () => {
     })
   })
 
+  it("rescues focus when Chromium fires focusout synchronously while the removed element is still connected", async () => {
+    const { rerender } = render(
+      <RescueHarness showButton showReplacement={false} />,
+    )
+    const filter = screen.getByRole("button", { name: "Filter" })
+    filter.focus()
+    expect(filter).toHaveFocus()
+
+    // Chromium fires `focusout` with `relatedTarget: null` before detaching a removed
+    // focused node, so `event.target.isConnected` is still `true` inside `focusout`.
+    filter.dispatchEvent(
+      new FocusEvent("focusout", { bubbles: true, relatedTarget: null }),
+    )
+    rerender(<RescueHarness showButton={false} showReplacement />)
+    await waitFor(() => {
+      expect(screen.getByRole("link", { name: "Sole link" })).toHaveFocus()
+    })
+  })
+
+  it("rescues focus when a focused control becomes disabled before unmounting, unless focus moved elsewhere", async () => {
+    const { rerender } = render(
+      <>
+        <RescueHarness showButton showReplacement={false} />
+        <button type="button">Outside</button>
+      </>,
+    )
+    const filter = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Filter",
+    })
+    filter.focus()
+    filter.disabled = true
+    filter.dispatchEvent(
+      new FocusEvent("focusout", { bubbles: true, relatedTarget: null }),
+    )
+    // Simulate Chromium resetting activeElement to body on disable.
+    filter.blur()
+    await flushMicrotasks()
+
+    rerender(
+      <>
+        <RescueHarness showButton={false} showReplacement />
+        <button type="button">Outside</button>
+      </>,
+    )
+    await waitFor(() => {
+      expect(screen.getByRole("link", { name: "Sole link" })).toHaveFocus()
+    })
+
+    // If the user moves focus outside while disabled (even if they then blur to body),
+    // removing the disabled control later must not steal focus back.
+    rerender(
+      <>
+        <RescueHarness showButton showReplacement={false} />
+        <button type="button">Outside</button>
+      </>,
+    )
+    const secondFilter = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Filter",
+    })
+    const outside = screen.getByRole("button", { name: "Outside" })
+    secondFilter.focus()
+    secondFilter.disabled = true
+    secondFilter.dispatchEvent(
+      new FocusEvent("focusout", { bubbles: true, relatedTarget: null }),
+    )
+    await flushMicrotasks()
+    outside.focus()
+    outside.blur()
+    await flushMicrotasks()
+
+    rerender(
+      <>
+        <RescueHarness showButton={false} showReplacement />
+        <button type="button">Outside</button>
+      </>,
+    )
+    await flushMicrotasks()
+    expect(document.body).toHaveFocus()
+  })
+
+  it("does not steal focus when the user blurred intentionally to body before the control disappeared", async () => {
+    const { rerender } = render(
+      <RescueHarness showButton showReplacement={false} />,
+    )
+    const filter = screen.getByRole("button", { name: "Filter" })
+    filter.focus()
+    filter.blur()
+    await flushMicrotasks()
+
+    rerender(<RescueHarness showButton={false} showReplacement />)
+    await flushMicrotasks()
+    expect(document.body).toHaveFocus()
+  })
+
   it("never steals focus from an unrelated modal role=dialog opened on the same commit", async () => {
     const { rerender } = render(
       <RescueHarness

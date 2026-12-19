@@ -50,5 +50,5 @@ At commit `3ac112410`:
 ## Out of scope
 
 - Adding write simulation to `FakeApi` (`ADR-006`).
-- Removing `EPC-028` Sheets ignores on `complexityRules` (removed when `EPC-028` deletes the Sheets files).
+- Removing `EPC-028` Sheets ignores on `complexityRules` (tracked in [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md) step 4 alongside Sheets removal and reworking/deleting `publish-plan.ts` and `published-state.ts`).
 - Implementing any logged interface-change candidates in this PR (consolidated into the single `Needs grilling` follow-up chore for owner review).

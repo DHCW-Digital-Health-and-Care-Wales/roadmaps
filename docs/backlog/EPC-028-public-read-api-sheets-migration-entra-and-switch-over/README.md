@@ -102,9 +102,14 @@ _Candidate scope, to be grilled and split into stories when this epic is planned
    and a retirement migration dropping `STY-165`'s temporary `roadmaps_owner` exact-slug
    `tenants` policy and revoking `roadmaps_owner`'s temporary `EXECUTE` grants on the
    lists/roadmap internal routines with matching `ADR-015` and `identity-threat-model.md`
-   updates), and public-site Sheets sync/CSV/parser
+   updates), public-site Sheets sync/CSV/parser
    code (`sheet-roadmaps.ts`, `csv.ts`, `parse-roadmap.ts`, `STY-158`'s source
-   selector and `product-roadmaps`' `check-sheet.yml`).
+   selector and `product-roadmaps`' `check-sheet.yml`), and the `EPC-028`
+   Google Sheets ignore block on `complexityRules` across the ESLint configs
+   (deleting or reworking `apps/editor/src/domain/roadmap/publish-plan.ts` and
+   `published-state.ts` alongside `in-memory-roadmap-repository.ts`'s Sheets
+   publish contract so any retained shared types/helpers sit under the standing
+   complexity gate; `CHO-119` D4).
 
 ## Shared assumptions and contracts
 

@@ -16,8 +16,13 @@ CHO-081 deleted the skill scripts' test suites, which were the only callers of p
 their code. `ux-prototypes`' `checkPage` still takes a shared `browser` and its header
 still offers it "for in-process reuse", and `session-timeline.mjs` still exports ten
 functions nothing imports. knip reports neither, since both files are entry points. A
-later editor keeps that code alive, believing something uses it. Done looks like: each
-script exposes only what its command line uses.
+later editor keeps that code alive, believing something uses it. Adopted under umbrella
+`CHO-119` (D8), this chore also brings all `7` root-linted files in
+`packages/design-tokens/` and `.agents/skills/` within the workspace's cognitive
+complexity (`≤ 15`) and nesting (`≤ 4`) limits without changing `packages/design-tokens/`
+public exports, and deletes the temporary root `eslint-suppressions.json`. Done looks
+like: each skill script exposes only what its command line uses and root lint passes with
+zero bulk suppressions.
 
 ## Measurement
 

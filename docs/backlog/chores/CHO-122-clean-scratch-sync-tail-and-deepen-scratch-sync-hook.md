@@ -35,7 +35,7 @@ At commit `3ac112410`:
 **When** the 4 `scratch-sync/` modules and `unsynced-changes.ts` receive clean local extractions and `use-roadmap-scratch-sync.ts` is deepened into cohesive React Compiler-safe sub-hooks/helpers (leaving any genuinely clearer function `> 15` only via a reasoned `ALLOWED` entry in `apps/editor/build/lint-exceptions.test.ts` per `CHO-119` D7)
 **Then** all 6 files are pruned from `apps/editor/eslint-suppressions.json`, and `pnpm editor:lint`, `pnpm editor:typecheck`, `pnpm editor:build`, `pnpm knip`, `pnpm format:check` and `pnpm test:docs` pass with zero warnings
 **And** public exports (`ScratchSyncController`, `useRoadmapScratchSync`, `unsyncedChanges`), `ADR-002` layer boundaries, acyclic imports and `build/react-compiler-coverage.test.ts` remain green
-**And** focused unit/component suites (`scratch-sync-*`, `use-roadmap-scratch-sync*`, `unsynced-changes.test.ts` and `vitest related` for touched files) pass with full invariant parity; any worthwhile interface-change candidate is logged in `CHO-119` (`## Interface-change candidates`) and Delivery without changing interfaces here.
+**And** focused unit/component suites (`scratch-sync-*.test.ts`, `unsynced-changes.test.ts`, `roadmap-detail-page-private-edits.test.tsx`, `roadmap-detail-page-draft-save.test.tsx` and `vitest related` for touched files) pass with full invariant parity; any worthwhile interface-change candidate is logged in `CHO-119` (`## Interface-change candidates`) and Delivery without changing interfaces here.
 
 ## Decisions
 

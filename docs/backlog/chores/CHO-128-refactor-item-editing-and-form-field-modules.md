@@ -33,7 +33,7 @@ At commit `3ac112410`:
 **Given** `details-field.tsx`, `editable-item.tsx`, `use-item-dialog.ts`, `edit-form.tsx` and `tags-field.tsx`
 **When** each module is decomposed into cohesive pure helpers, React Compiler-safe hooks and subcomponents without changing props, keyboard navigation, focus management, ARIA attributes or copy (leaving any genuinely clearer function `> 15` only via a reasoned `ALLOWED` entry in `apps/editor/build/lint-exceptions.test.ts` per `CHO-119` D7)
 **Then** `details-field.tsx`, `editable-item.tsx` and `use-item-dialog.ts` are pruned from `apps/editor/eslint-suppressions.json`, the internal import graph is acyclic, and `pnpm editor:lint`, `pnpm editor:typecheck`, `pnpm editor:build`, `pnpm knip`, `pnpm format:check` and `pnpm test:docs` pass with zero warnings
-**And** `build/react-compiler-coverage.test.ts` passes with `100%` coverage, and focused Vitest suites (`details-field`, `tags-field`, `edit-form`, `editable-item`, `use-item-dialog`, `roadmap-detail-page-editing`, `roadmap-detail-page-details`, `roadmap-detail-page-tags` and `vitest related` for touched files) pass with zero regressions
+**And** `build/react-compiler-coverage.test.ts` passes with `100%` coverage, and focused Vitest suites (`details-outline.test.ts`, `item-tags.test.ts`, `roadmap-detail-page-editing.test.tsx`, `roadmap-detail-page-details.test.tsx`, `roadmap-detail-page-tags.test.tsx`, `roadmap-detail-page-items.test.tsx`, `roadmap-detail-page-ordering.test.tsx` and `vitest related` for touched files) pass with zero regressions
 **And** any worthwhile interface-change candidate is logged in `CHO-119` (`## Interface-change candidates`) and Delivery without changing public interfaces here (`CHO-119` D10).
 
 ## Decisions

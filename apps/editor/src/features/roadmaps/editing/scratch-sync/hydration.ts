@@ -153,6 +153,21 @@ function refreshAbsent(
   state.transition("synced")
 }
 
+function refreshResumeKind(state: ScratchState): ResumeKind {
+  if (!state.hydrated) return "hydrate"
+  if (state.phase === "stale-conflict") return "conflict-check"
+  if (state.phase === "unreadable") return "none-unreadable"
+  return "none"
+}
+
+function failRefreshCheck(run: ScratchRun, caught: unknown): void {
+  const { state } = run
+  const appError = run.triage(caught, refreshResumeKind(state))
+  if (appError && !state.hydrated) {
+    state.transition("load-failed", appError.kind)
+  }
+}
+
 export async function runRefreshCheck(
   req: Refresh,
   run: ScratchRun,
@@ -193,18 +208,7 @@ export async function runRefreshCheck(
         return
     }
   } catch (caught) {
-    const refreshResume: ResumeKind = !state.hydrated
-      ? "hydrate"
-      : state.phase === "stale-conflict"
-        ? "conflict-check"
-        : state.phase === "unreadable"
-          ? "none-unreadable"
-          : "none"
-    const appError = run.triage(caught, refreshResume)
-    if (!appError) return
-    if (!state.hydrated) {
-      state.transition("load-failed", appError.kind)
-    }
+    failRefreshCheck(run, caught)
   }
 }
 

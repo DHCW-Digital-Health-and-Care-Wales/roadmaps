@@ -1,6 +1,6 @@
 # CHO-122: Clean remaining scratch-sync complexity hits and deepen `useRoadmapScratchSync`
 
-- **Status**: Proposed — sub-chore of `CHO-119`: bring PR #705's 4 remaining `scratch-sync/` hits and `unsynced-changes.ts` within limits and deepen `useRoadmapScratchSync`
+- **Status**: Done — refactored the 4 remaining `scratch-sync/` hits and `unsynced-changes.ts` within complexity limits, deepened `useRoadmapScratchSync` into two React Compiler-safe sub-hooks behind its unchanged interface, and pruned all 6 files from `apps/editor/eslint-suppressions.json`
 - **Type**: Refactor
 - **Area**: Domain + Features/UI
 - **Epic**: standalone
@@ -39,9 +39,34 @@ At commit `3ac112410`:
 
 ## Decisions
 
-- Inherits [CHO-119](CHO-119-enforce-cognitive-complexity-and-nesting-limits-across-typescript.md) D3, D5, D6, D7 and D10 (owner, 2026-12-19, grilling).
+- Inherits [CHO-119](../../chores/CHO-119-enforce-cognitive-complexity-and-nesting-limits-across-typescript.md) D3, D5, D6, D7 and D10 (owner, 2026-12-19, grilling).
 
 ## Out of scope
 
 - Re-opening PR #705's settled `scratch-sync/` decomposition (`state.ts` `maxCog 5`, `scratch-sync-policy.ts` `maxCog 13`, `pump.ts` `cog 15`).
 - Changing `ScratchSyncController`, `ScratchSyncSnapshot` or `RoadmapScratchSync` public interfaces (log any better seam in `CHO-119`).
+
+## Delivery
+
+### Departures
+
+None. Baseline count note: the carried-over Summary and Measurement table record `5` `useState`, `9` `useRef` and `6` `useEffect` for `use-roadmap-scratch-sync.ts`; at base (`550191000`), the file held `4` `useState`, `8` `useRef` and `5` `useEffect`.
+
+### Contract for dependents
+
+- Public exports and signatures remain unchanged: `ScratchSyncController`, `ScratchSyncSnapshot`, `useRoadmapScratchSync`, `RoadmapScratchSync`, `UseRoadmapScratchSyncOptions` and `unsyncedChanges`.
+- PR #705's 13-module `apps/editor/src/features/roadmaps/editing/scratch-sync/` layout is preserved intact (`state.ts`, `scratch-sync-policy.ts` and `pump.ts` untouched); `save.ts`, `publication.ts`, `writes.ts` and `hydration.ts` use local helpers only, with `save.ts` keeping repository `await`s and `run.current()` ownership checks adjacent inside `executeSave` so a fully synced Save reaches `POST` in the same turn and no stale write starts after cancellation.
+- Behind `use-roadmap-scratch-sync.ts`, two cohesive sibling hooks own distinct concerns with acyclic imports and React Compiler compilation:
+  - `use-scratch-sync-hydration.ts`: cached-remount fresh-read gate, mount/access-flip/detach hydration lifecycle, `More → Refresh`, and shared `FreshRoadmapReads` / `readFreshRoadmap`.
+  - `use-scratch-sync-refetches.ts`: edge-triggered `403`/`404` query invalidations/access rechecks and post-unconfirmed-save stale-cache refetches.
+- All 6 resolved files are pruned from `apps/editor/eslint-suppressions.json`, with zero new entries in `apps/editor/build/lint-exceptions.test.ts` (`CHO-119` D7).
+- Interface-change candidates logged: none.
+
+### Scenario evidence
+
+- [x] S1 — All six scratch-sync and domain modules pass complexity checks without changing public seams or PR #705's layout.
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `apps/editor/eslint-suppressions.json` (the 6 target files pruned); `pnpm editor:lint`, `pnpm editor:typecheck`, `pnpm editor:build`, `pnpm knip`, `pnpm format:check` and `pnpm test:docs`, plus an acyclic import-graph check across `use-roadmap-scratch-sync.ts`, `scratch-sync-controller.ts` and `unsynced-changes.ts`.                                                                                                                                        |
+| S1       | `scratch-sync-save.test.ts` (including test-first cancellation regressions after `resolveTags` and pre-save `writeScratch` settle), `scratch-sync-{hydration,writes,auth,lifecycle,tags,save-recovery,publication,snapshot-and-presence,policy,registry}.test.ts`, `unsynced-changes.test.ts`, `roadmap-detail-page-private-edits.test.tsx`, `roadmap-detail-page-draft-save.test.tsx`, `build/react-compiler-coverage.test.ts` and `build/lint-exceptions.test.ts`. |

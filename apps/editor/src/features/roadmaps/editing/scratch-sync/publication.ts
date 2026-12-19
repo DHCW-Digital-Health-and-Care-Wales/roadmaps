@@ -53,12 +53,45 @@ export function checkPrivateEdits(
     })
 }
 
+type PublicationRequest = Extract<
+  QueuedAction,
+  { kind: "publish-snapshot" | "unpublish-roadmap" }
+>
+
+function publicationWriteFailed(
+  run: ScratchRun,
+  req: PublicationRequest,
+  caught: unknown,
+): void {
+  if (!run.current()) return
+  const { state } = run
+  const appError = toAppError(caught)
+  if (appError.kind === "unauthenticated") {
+    if (state.attached && AUTO_SYNC_ALLOWED_PHASES.has(state.phase)) {
+      state.enterUnauthenticated(state.hasAutoSyncWork() ? "sync" : "none")
+      return
+    }
+    // Preserve unattached `idle` and scratch recovery/terminal phases across a
+    // publish/unpublish 401 so reconnecting never drops active recovery holds or errors.
+    failAction(req, appError)
+    state.queue.rejectPublications(appError)
+    state.options.onUnauthenticated?.()
+    return
+  }
+  if (appError.kind === "not-found") {
+    finishOutcome<{ status: "roadmap-not-found" }>(req, {
+      status: "roadmap-not-found",
+    })
+    return
+  }
+  // Leave scratch sync phase, version and edits untouched on 403 or transport errors
+  // (STY-218 D7: losing publish permission does not imply losing scratch edit access).
+  failAction(req, appError)
+}
+
 /** A publication shares the FIFO, never the private scratch preconditions. */
 export async function runPublicationWrite(
-  req: Extract<
-    QueuedAction,
-    { kind: "publish-snapshot" | "unpublish-roadmap" }
-  >,
+  req: PublicationRequest,
   run: ScratchRun,
 ): Promise<void> {
   const { state } = run
@@ -77,28 +110,6 @@ export async function runPublicationWrite(
       if (run.current()) finishOutcome(req, outcome)
     }
   } catch (caught) {
-    if (!run.current()) return
-    const appError = toAppError(caught)
-    if (appError.kind === "unauthenticated") {
-      if (state.attached && AUTO_SYNC_ALLOWED_PHASES.has(state.phase)) {
-        state.enterUnauthenticated(state.hasAutoSyncWork() ? "sync" : "none")
-      } else {
-        // Preserve unattached `idle` and scratch recovery/terminal phases across a
-        // publish/unpublish 401 so reconnecting never drops active recovery holds or errors.
-        failAction(req, appError)
-        state.queue.rejectPublications(appError)
-        state.options.onUnauthenticated?.()
-      }
-      return
-    }
-    if (appError.kind === "not-found") {
-      finishOutcome<{ status: "roadmap-not-found" }>(req, {
-        status: "roadmap-not-found",
-      })
-      return
-    }
-    // Leave scratch sync phase, version and edits untouched on 403 or transport errors
-    // (STY-218 D7: losing publish permission does not imply losing scratch edit access).
-    failAction(req, appError)
+    publicationWriteFailed(run, req, caught)
   }
 }

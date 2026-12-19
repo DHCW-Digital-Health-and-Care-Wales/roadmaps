@@ -123,10 +123,7 @@ function countItemFieldDiffs(
 
   for (const wasEntry of synced.items) {
     if (matchedSynced.has(wasEntry)) continue
-    let undone = 0
-    for (const field of EDITABLE_ITEM_FIELDS) {
-      if (wasEntry.fields[field] !== undefined) undone += 1
-    }
+    const undone = countDefinedItemFields(wasEntry)
     const isDormant =
       Boolean(removalOf(current, wasEntry)) ||
       Boolean(removalOf(synced, wasEntry))
@@ -135,6 +132,14 @@ function countItemFieldDiffs(
   }
 
   return { active, dormant }
+}
+
+function countDefinedItemFields(entry: ItemChanges): number {
+  let count = 0
+  for (const field of EDITABLE_ITEM_FIELDS) {
+    if (entry.fields[field] !== undefined) count += 1
+  }
+  return count
 }
 
 function countEntryFieldDiffs(

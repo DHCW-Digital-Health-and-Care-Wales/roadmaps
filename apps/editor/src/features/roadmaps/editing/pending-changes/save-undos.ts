@@ -27,12 +27,14 @@ export interface ReverseEdits {
   readonly removals: readonly ItemRemoval[]
 }
 
+/** Mutable working copy of one item's reverse edits while recording a transition. */
 interface MutableItemUndo {
   readonly item: RoadmapItem
   readonly position: number
   readonly fields: Map<EditableItemField, FieldChange>
 }
 
+/** Updates reverse edits for roadmap fields across one user transition relative to `sent`. */
 function recordRoadmapSaveUndos(
   existing: Partial<Record<EditableRoadmapField, FieldChange>> | undefined,
   previous: RoadmapChanges["roadmap"],
@@ -54,6 +56,11 @@ function recordRoadmapSaveUndos(
   return Object.fromEntries(entries)
 }
 
+/**
+ * Updates `existing.fields` in place for one sent item across a user transition; creates
+ * and returns a new entry only when `existing` is `undefined` and at least one field was
+ * undone, for the caller to append.
+ */
 function updateItemFieldUndos(
   existing: MutableItemUndo | undefined,
   sentEntry: ItemChanges,
@@ -80,6 +87,7 @@ function updateItemFieldUndos(
   return entry
 }
 
+/** Updates reverse edits for existing items across one user transition relative to `sent`. */
 function recordItemSaveUndos(
   existing: readonly ItemChanges[] | undefined,
   previous: RoadmapChanges,
@@ -112,6 +120,7 @@ function recordItemSaveUndos(
   )
 }
 
+/** Updates reverse removals for pending new items withdrawn or restored relative to `sent`. */
 function recordNewItemSaveUndos(
   existing: readonly ItemRemoval[] | undefined,
   previous: readonly NewItem[],
@@ -164,6 +173,7 @@ export function recordUserSaveUndos(
   return { roadmap, items, removals }
 }
 
+/** Merges reversed item field edits into `settledItems` without overwriting later edits. */
 function mergeItemReverseEdits(
   settledItems: readonly ItemChanges[],
   undoItems: readonly ItemChanges[],

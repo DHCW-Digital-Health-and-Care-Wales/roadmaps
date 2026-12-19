@@ -8,13 +8,6 @@
  * Thin public facade over `./pending-changes/*` so callers depend on one stable seam.
  */
 
-import type { RoadmapChanges } from "@/domain/roadmap/roadmap-changes"
-
-import {
-  type ChangedPart,
-  changedParts as summarizeChangedParts,
-} from "./pending-changes/summary"
-
 export {
   editItem,
   editRoadmap,
@@ -46,6 +39,8 @@ export {
   shownNewItem,
 } from "./pending-changes/shown"
 export {
+  type ChangedPart,
+  changedParts,
   changedRoadmapFields,
   countChanges,
   hasChoiceChange,
@@ -54,13 +49,3 @@ export {
   pendingNewItems,
   publishesNoItems,
 } from "./pending-changes/summary"
-export type { ChangedPart }
-
-/**
- * What a publish changes of what the roadmap holds: its own text first, then its items
- * in their order, each edited or removed; the edits beneath a removal are none of
- * them (STY-049 D5). The items new to it are no part of these: `changes.newItems`.
- */
-export function changedParts(changes: RoadmapChanges): ChangedPart[] {
-  return summarizeChangedParts(changes)
-}

@@ -80,7 +80,7 @@ export function editRoadmap(
 
 /**
  * `changes` with an item edited to `values`: `previous` is the item's entry (from
- * {@link matchItemChanges}), `item` the item as the form opened on it, `position` where
+ * `matchItemChanges`), `item` the item as the form opened on it, `position` where
  * it is now and `since` what the form has seen since. An entry keeps the item as first
  * loaded, which a publish checks it by. It keeps its turn among the entries too, unless
  * the edit moves the item, which puts it after every item moved before it (STY-051 D3).

@@ -15,6 +15,7 @@ import { unsyncedChanges } from "@/domain/roadmap/unsynced-changes"
 import {
   applyItemChanges,
   applyRoadmapChanges,
+  type ChangedPart,
   changedParts,
   countChanges,
   editItem,
@@ -32,7 +33,7 @@ describe("changedParts", () => {
     changes = editItem(changes, undefined, second, 1, { phase: "Beta" })
     changes = editItem(changes, undefined, first, 0, { title: "One" })
 
-    expect(changedParts(changes)).toEqual([
+    expect(changedParts(changes)).toEqual<ChangedPart[]>([
       { kind: "roadmap", fields: ["vision"] },
       {
         kind: "item",

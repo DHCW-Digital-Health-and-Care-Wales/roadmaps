@@ -1,9 +1,9 @@
 # STY-219: Find private edits and unpublished drafts in navigation
 
-- **Status**: Proposed — split from STY-189 on 2026-12-16, after the card and change-state work.
+- **Status**: Done (split from STY-189 on 2026-12-16, after the card and change-state work).
 - **Type**: Feature
 - **Area**: Features/UI + Routing + i18n (en + cy) + E2E + Docs
-- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
+- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../../EPC-027-editor-roadmap-editing-on-the-api/README.md)
 - **Depends on**: STY-189 (hard)
 - **Binding ADRs**: ADR-004, ADR-008, ADR-010, ADR-015 §Editing, §Publication; ADR-019 §What members and assigned leads may do
 - **Suggested model**: Sonnet — one shared result across responsive navigation, focus and announcements.
@@ -18,9 +18,9 @@ while someone is reading an earlier version. Google Sheets mode stays unchanged.
 
 ## Scope
 
-Use [STY-189](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md#decisions)'s
+Use [STY-189](STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md#decisions)'s
 change calculation for navigation, search, the count and spoken feedback.
-Apply [Pass 3 design 2C](../../analysis/draft-and-scratch-navigation-cues-ux-analysis.md#settled-design).
+Apply [Pass 3 design 2C](../../../analysis/draft-and-scratch-navigation-cues-ux-analysis.md#settled-design).
 No separate reads, polling or changes to warnings about losing work.
 
 ## Acceptance criteria
@@ -105,3 +105,33 @@ At `92cb944f`, the shell reads `useChangedRoadmapCount` separately from
 `NavigationSearchProvider` and `RoadmapNavigation`. Members' role and removal
 warnings also use that hook. Change the navigation consumers, not the meaning
 of the pending-work hooks.
+
+## Delivery
+
+### Departures
+
+None. All acceptance scenarios (`S2`–`S6`) and decisions (`D1`–`D7`) were delivered as specified, leaving Google Sheets navigation and `STY-198` `atRiskSource` / `useChangedRoadmapCount` warnings untouched.
+
+### Contract for dependents
+
+- **Domain cue combination (`apps/editor/src/domain/roadmap/roadmap-change-cues.ts`)**:
+  - `combineRoadmapChangeCues(entries)` unions `unpublishedDraft` and `privateEdits` across a set of roadmaps (used by closed product families in `RoadmapNavigation`, `D3`), returning `NO_CHANGE_CUES` when neither holds.
+- **Canonical navigation cue order (`apps/editor/src/features/roadmaps/components/change-cue-definitions.ts`, `roadmap-swatch.tsx`)**:
+  - `NAVIGATION_CHANGE_CUE_DEFINITIONS` exports `[PRIVATE_EDITS_CUE, UNPUBLISHED_DRAFT_CUE]` sharing definitions with `CHANGE_CUE_DEFINITIONS` so `UserRoundPen` sits left of `FilePenLine` when both appear.
+  - `RoadmapSwatch` accepts `solid?: boolean` (default `false`), omitting the inset border ring across API-mode navigation surfaces on navy (`2C5D`) while keeping card swatches outlined.
+- **Single shared navigation change summary (`apps/editor/src/components/layout/unpublished-roadmaps-context.ts`, `unpublished-announcement.tsx`, `navigation-drawer.tsx`, `app-shell.tsx`, `features/roadmaps/navigation/navigation-search-provider.tsx`, `routes/__root.tsx`)**:
+  - `NavigationChangeSummary` (`{ count: number | undefined; countKey; menuKey; scope }`) is computed once in `NavigationSearchProvider` (above `AppShell` in `WorkspaceLayout`) from `useRoadmapChangeCues(roadmaps)` and `useTenantPermission(tenantSlug, "roadmaps:edit" | "roadmaps:edit-any") || hasPrivateCue` in API mode (and `usePendingChanges()` in Sheets mode), and fed to `RoadmapNavigation`, `UnpublishedAnnouncement` and both phone `NavigationMenuButton` triggers (`header` in `AppHeader` and stuck `secondary` in `PinnedRoadmapTitle`).
+  - `scope` (`"${personId}:${tenantSlug}"` in API mode) resets search, narrowing, pending focus requests and `UnpublishedAnnouncement` state immediately on sign-out or person/organisation changes while keeping narrowing across same-organisation page navigation, refresh failures and same-organisation role changes with `>= 2` matches (`S6`, `D7`).
+  - `UnpublishedAnnouncement` announces only confirmed numeric changes within a scope (never reporting `count === undefined` as zero and never re-announcing on wording/reason swaps or language changes at the same count, `S4`, `D6`).
+- **Pass 3 design 2C presentation & focus rescue (`apps/editor/src/features/roadmaps/navigation/navigation-link.tsx`, `roadmap-navigation.tsx`)**:
+  - `NavigationChangeIcons` right-aligns change icons across roadmap rows and closed family buttons (using `inlineEnd` -> `data-icon="inline-end"` with `-me-px` to align pixel-for-pixel across `Button variant="navigation"`'s 1 px transparent border).
+  - The folded rail omits row change icons while preserving initials-led accessible names and full hover/focus tooltips (`2C2D`, `D3`).
+  - Active API-mode narrowing shows a 4 px yellow bar (`data-slot="active-filter-bar"`) with a 12 px gap (`ps-4`) before wrapped text and spells out reasons (`data-slot="navigation-change-reason"`, `aria-hidden="true"`) below each roadmap name only in the changes filter (`2C3`–`2C5`, `D3`).
+  - `RoadmapNavigation` rescues focus via `useLayoutEffect` only when the focused filter button disappears, moving focus to its replacement one-result draft link or **All roadmaps** if none (`S5`, `D6`).
+
+### Scenario evidence
+
+- **Domain (`roadmap-change-cues.test.ts`, TDD red → green)**: `combineRoadmapChangeCues` test failed with `TypeError: combineRoadmapChangeCues is not a function` before implementation, then passed 10/10.
+- **S2, S3, S4, S5, S6 (`navigation-change-cues.test.tsx`, `unpublished-announcement.test.tsx`, `roadmap-navigation.test.tsx`, `roadmaps-page-change-cues.test.tsx`, `roadmaps-page-assigned.test.tsx`, `contrast.test.ts`, `catalogue.test.ts`)**: covers distinct counts, Editor/Admin/Viewer wording, closed families across different roadmaps, live unsynced/sync/discard updates via `createAppHeldState`, folded rail, phone drawer + both phone Menu triggers, snapshot 1-result draft link & plain text on draft, focus rescue (with discriminating red checks confirming S4/D6 no-repeat announcement and S5/D6 focus rescue tests fail when their guards are broken), refresh-failure resilience, Editor → Viewer downgrade, org/person/sign-out resets, Welsh plural/reflow/`lang="en"` parity, Google Sheets isolation and `STY-198` `atRiskSource` isolation.
+- **Real-browser layout, focus & axe (`tests/e2e/api/navigation-cues.spec.ts`, `tests/e2e/api/accessibility.spec.ts`)**: verifies pixel-for-pixel icon alignment across single/paired/closed-family rows, solid swatches spanning wrapped reason lines, 4 px bar + 12 px gap, dark icons on yellow focus fill, icon-free rail tooltips & count-focus open, both scrolled phone Menu triggers, Welsh reflow at 1024 px and 375 px with zero sideways scroll, and zero axe WCAG 2.2 AA violations across light and dark themes.
+- **Glossary (`docs/GLOSSARY.md`)**: updated **Your private edits** and **Unpublished draft changes** to record shipped navigation support.

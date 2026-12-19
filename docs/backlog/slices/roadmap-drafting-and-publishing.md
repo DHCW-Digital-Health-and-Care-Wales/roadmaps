@@ -105,7 +105,7 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 | 18   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-188](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md)  | Browse both history filters and reopen the panel without losing position.                         |
 | 19   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-218](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-218-choose-the-published-roadmap-version.md)                                 | Review and publish a chosen snapshot or unpublish; prove rollback against the public read.        |
 | 20   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-189](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md)               | Reconcile private and shared changes and show them on cards.                                      |
-| 21   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-219](../EPC-027-editor-roadmap-editing-on-the-api/STY-219-find-private-edits-and-unpublished-drafts-in-navigation.md)                       | Reuse the calculation for navigation, filtering, counts and announcements.                        |
+| 21   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-219](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-219-find-private-edits-and-unpublished-drafts-in-navigation.md)              | Reuse the calculation for navigation, filtering, counts and announcements.                        |
 
 ## Bypassed by this slice
 

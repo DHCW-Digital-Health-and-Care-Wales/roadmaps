@@ -164,6 +164,15 @@ describe("contrast", () => {
       expect(ratio("focus", "header")).toBeGreaterThanOrEqual(NON_TEXT_MINIMUM)
     })
 
+    // API-mode navigation marks private edits and the active filter bar in yellow on
+    // navy and on active-blue rows (STY-219 Pass 3 Design 2C).
+    it.each(["sidebar", "sidebar-accent"])(
+      "the navigation's yellow mark (--focus) on %s is at least 3:1",
+      (surface) => {
+        expect(ratio("focus", surface)).toBeGreaterThanOrEqual(NON_TEXT_MINIMUM)
+      },
+    )
+
     // Framed-paper read-only snapshot chrome (STY-188 D7, STY-229 S2): frame border on
     // the paper sheet, button border on the frame bar, and focus indicator on the frame.
     it("the snapshot frame's stamp, button border and focus indicator are at least 3:1", () => {

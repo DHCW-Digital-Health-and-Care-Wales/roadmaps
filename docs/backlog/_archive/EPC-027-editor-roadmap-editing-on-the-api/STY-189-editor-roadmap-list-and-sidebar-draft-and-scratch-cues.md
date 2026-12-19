@@ -19,7 +19,7 @@ public version still says **Not published**. Google Sheets mode stays unchanged.
 ## Scope
 
 Reconcile the roadmap list with local edits once for cards and, later,
-[navigation](../../EPC-027-editor-roadmap-editing-on-the-api/STY-219-find-private-edits-and-unpublished-drafts-in-navigation.md).
+[navigation](STY-219-find-private-edits-and-unpublished-drafts-in-navigation.md).
 Apply Pass 3 design **1C** to both list views. No new API calls, writes or
 changes to the public site.
 

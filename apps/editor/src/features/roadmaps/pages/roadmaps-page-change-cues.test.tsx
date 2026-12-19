@@ -88,7 +88,7 @@ function cardFor(title: string) {
 }
 
 describe("RoadmapsPage API-mode change cues (STY-189 S1, S4, S5, D9–D14)", () => {
-  it("shows 1C card cues across All and Assigned views without stage tags, keeping totals and navigation unchanged (S1, D4, D9, D10)", async () => {
+  it("shows 1C card cues across All and Assigned views without stage tags, keeping totals accurate and navigation in step (STY-189 S1, D4, D10; STY-219 S2)", async () => {
     matchMediaQueries(DESKTOP_WIDTH)
     const user = userEvent.setup()
     const roadmaps: Roadmap[] = [
@@ -180,11 +180,23 @@ describe("RoadmapsPage API-mode change cues (STY-189 S1, S4, S5, D9–D14)", () 
       main().queryByRole("link", { name: "Electronic prescribing" }),
     ).toBeNull()
 
-    // Navigation stays untouched on tab-only wording until STY-219 (D9).
+    // Navigation agrees with the cards from the same shared change calculation (STY-219 S2, D1).
     const nav = screen.getByRole("navigation", { name: "Roadmaps" })
     expect(
-      within(nav).queryByText(/unpublished draft changes|your private edits/i),
-    ).toBeNull()
+      within(nav).getByRole("button", {
+        name: "2 roadmaps with your private edits or unpublished draft changes",
+      }),
+    ).toBeInTheDocument()
+    expect(
+      within(nav).getByRole("link", {
+        name: "NHS Wales App, Your private edits, Unpublished draft changes",
+      }),
+    ).toBeInTheDocument()
+    expect(
+      within(nav).getByRole("link", {
+        name: "Electronic prescribing, Unpublished draft changes",
+      }),
+    ).toBeInTheDocument()
   })
 
   it("shows Unpublished draft changes to a Viewer and never Your private edits (S1, D6)", async () => {

@@ -70,3 +70,22 @@ export function reconcileRoadmapChangeCues(
   }
   return result
 }
+
+/**
+ * Combines the change cues of several roadmaps (for example a closed product family in
+ * navigation, `STY-219` D3): each reason holds when at least one roadmap carries it,
+ * possibly on different roadmaps.
+ */
+export function combineRoadmapChangeCues(
+  entries: readonly RoadmapChangeCues[],
+): RoadmapChangeCues {
+  let unpublishedDraft = false
+  let privateEdits = false
+  for (const entry of entries) {
+    if (entry.unpublishedDraft) unpublishedDraft = true
+    if (entry.privateEdits) privateEdits = true
+    if (unpublishedDraft && privateEdits) break
+  }
+  if (!unpublishedDraft && !privateEdits) return NO_CHANGE_CUES
+  return { unpublishedDraft, privateEdits }
+}

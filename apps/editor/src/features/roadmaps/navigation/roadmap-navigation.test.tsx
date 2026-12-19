@@ -277,7 +277,7 @@ describe("the shell's navigation", () => {
     // Sole-changed link stays clickable while viewing a snapshot so it can return to the draft.
     expect(
       await nav.findByRole("link", {
-        name: "1 roadmap has unpublished changes",
+        name: "1 roadmap with your private edits or unpublished draft changes",
       }),
     ).toHaveAttribute("href", "/dhcw/roadmaps/beds")
   })

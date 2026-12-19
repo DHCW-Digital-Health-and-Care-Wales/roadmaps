@@ -113,6 +113,26 @@ export const en = {
       unpublished_other: "{{count, number}} roadmaps have unpublished changes",
       menuUnpublished:
         '$t(layout.navigation.menu), $t(layout.navigation.unpublished, {"count": {{roadmaps}} })',
+      /**
+       * API-mode navigation change counts (STY-219 D2): describes the filter rather than
+       * a breakdown — editors see both possible reasons even when only one is present;
+       * Viewers see unpublished draft changes only.
+       */
+      changesEditor_zero:
+        "No roadmaps with your private edits or unpublished draft changes",
+      changesEditor_one:
+        "{{count, number}} roadmap with your private edits or unpublished draft changes",
+      changesEditor_other:
+        "{{count, number}} roadmaps with your private edits or unpublished draft changes",
+      menuChangesEditor:
+        '$t(layout.navigation.menu), $t(layout.navigation.changesEditor, {"count": {{roadmaps}} })',
+      changesViewer_zero: "No roadmaps with unpublished draft changes",
+      changesViewer_one:
+        "{{count, number}} roadmap with unpublished draft changes",
+      changesViewer_other:
+        "{{count, number}} roadmaps with unpublished draft changes",
+      menuChangesViewer:
+        '$t(layout.navigation.menu), $t(layout.navigation.changesViewer, {"count": {{roadmaps}} })',
     },
     footer: {
       copyright: "© Digital Health and Care Wales",
@@ -809,6 +829,14 @@ export const en = {
       all: "All roadmaps",
       /** A roadmap with unpublished changes: its title, then what its dot shows (STY-055 D1). */
       changed: "<name />, unpublished changes",
+      /** API-mode roadmap accessible name and rail tooltip carrying change cues (STY-219 D3). */
+      changeStatePrivate: "<name />, $t(roadmaps.privateEdits.cue)",
+      changeStateDraft: "<name />, $t(roadmaps.draftStatus.unpublishedChanges)",
+      changeStateBoth:
+        "<name />, $t(roadmaps.privateEdits.cue), $t(roadmaps.draftStatus.unpublishedChanges)",
+      /** Spelled-out reasons under a roadmap's name in the API-mode changes filter when both apply (2C3). */
+      changeReasonsBoth:
+        "$t(roadmaps.privateEdits.cue) · $t(roadmaps.draftStatus.unpublishedChanges)",
       /** The search at the top of the navigation (STY-061). */
       search: {
         /** The search box's name, and the rail's spyglass that opens it (S9). */
@@ -828,6 +856,15 @@ export const en = {
       showingChanged_one: "Showing only the roadmap with unpublished changes",
       showingChanged_other:
         "Showing only the {{count, number}} roadmaps with unpublished changes",
+      /** Said as the API-mode change count narrows navigation (STY-219 D2, D5). */
+      showingChangesEditor_one:
+        "Showing only the roadmap with your private edits or unpublished draft changes",
+      showingChangesEditor_other:
+        "Showing only the {{count, number}} roadmaps with your private edits or unpublished draft changes",
+      showingChangesViewer_one:
+        "Showing only the roadmap with unpublished draft changes",
+      showingChangesViewer_other:
+        "Showing only the {{count, number}} roadmaps with unpublished draft changes",
       /** Closing and opening the families in the navigation (STY-062). */
       families: {
         /** The button's words while any family is open, and what a screen reader names it (S3). */
@@ -839,6 +876,12 @@ export const en = {
         /** Said as the button is pressed (S3). */
         allClosed: "All families closed",
         allOpened: "All families open",
+        /** Accessible names for closed families in API mode, naming only reasons present inside (STY-219 D3). */
+        containsPrivate: "{{name}}, contains roadmaps with your private edits",
+        containsDraft:
+          "{{name}}, contains roadmaps with unpublished draft changes",
+        containsBoth:
+          "{{name}}, contains roadmaps with your private edits or unpublished draft changes",
       },
     },
     /** A roadmap whose own family or category differs from the lists' (STY-027 S4, S8). */

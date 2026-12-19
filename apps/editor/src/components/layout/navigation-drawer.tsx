@@ -43,8 +43,9 @@ export interface NavigationMenuButtonProps {
 export function NavigationMenuButton({ variant }: NavigationMenuButtonProps) {
   const { t } = useTranslation()
   const drawer = use(NavigationDrawerContext)
-  const unpublished = use(UnpublishedRoadmapsContext)
+  const summary = use(UnpublishedRoadmapsContext)
   if (!drawer) return null
+  const count = summary.count ?? 0
   return (
     <SheetTrigger
       handle={drawer}
@@ -58,20 +59,21 @@ export function NavigationMenuButton({ variant }: NavigationMenuButtonProps) {
       }
     >
       <MenuIcon aria-hidden="true" />
-      {unpublished > 0 && (
+      {count > 0 && (
         <UnpublishedDot
-          // The ring cuts the dot from the button, whose colour it stands on.
+          // The ring cuts the dot from the button, whose colour it stands on; on yellow
+          // focus fill, both header and sticky triggers turn the dot dark on yellow.
           className={cn(
-            "absolute top-1 right-1 size-2.5 ring-2",
+            "absolute top-1 right-1 size-2.5 ring-2 group-focus-visible/button:bg-focus-foreground",
             variant === "header"
-              ? "bg-focus ring-header group-focus-visible/button:bg-focus-foreground"
+              ? "bg-focus ring-header"
               : "bg-status-info-border ring-background",
           )}
         />
       )}
       <span className="sr-only">
-        {unpublished > 0
-          ? t("layout.navigation.menuUnpublished", { roadmaps: unpublished })
+        {count > 0
+          ? t(summary.menuKey, { roadmaps: count })
           : t("layout.navigation.menu")}
       </span>
     </SheetTrigger>

@@ -97,6 +97,34 @@ export const cy = {
         "{{count, number}} o fapiau trywydd â newidiadau heb eu cyhoeddi",
       menuUnpublished:
         '$t(layout.navigation.menu), $t(layout.navigation.unpublished, {"count": {{roadmaps}} })',
+      changesEditor_zero:
+        "Dim mapiau trywydd â'ch golygiadau preifat neu newidiadau drafft heb eu cyhoeddi",
+      changesEditor_one:
+        "{{count, number}} map trywydd â'ch golygiadau preifat neu newidiadau drafft heb eu cyhoeddi",
+      changesEditor_two:
+        "{{count, number}} fap trywydd â'ch golygiadau preifat neu newidiadau drafft heb eu cyhoeddi",
+      changesEditor_few:
+        "{{count, number}} map trywydd â'ch golygiadau preifat neu newidiadau drafft heb eu cyhoeddi",
+      changesEditor_many:
+        "{{count, number}} map trywydd â'ch golygiadau preifat neu newidiadau drafft heb eu cyhoeddi",
+      changesEditor_other:
+        "{{count, number}} o fapiau trywydd â'ch golygiadau preifat neu newidiadau drafft heb eu cyhoeddi",
+      menuChangesEditor:
+        '$t(layout.navigation.menu), $t(layout.navigation.changesEditor, {"count": {{roadmaps}} })',
+      changesViewer_zero:
+        "Dim mapiau trywydd â newidiadau drafft heb eu cyhoeddi",
+      changesViewer_one:
+        "{{count, number}} map trywydd â newidiadau drafft heb eu cyhoeddi",
+      changesViewer_two:
+        "{{count, number}} fap trywydd â newidiadau drafft heb eu cyhoeddi",
+      changesViewer_few:
+        "{{count, number}} map trywydd â newidiadau drafft heb eu cyhoeddi",
+      changesViewer_many:
+        "{{count, number}} map trywydd â newidiadau drafft heb eu cyhoeddi",
+      changesViewer_other:
+        "{{count, number}} o fapiau trywydd â newidiadau drafft heb eu cyhoeddi",
+      menuChangesViewer:
+        '$t(layout.navigation.menu), $t(layout.navigation.changesViewer, {"count": {{roadmaps}} })',
     },
     footer: {
       copyright: "© Iechyd a Gofal Digidol Cymru",
@@ -822,6 +850,12 @@ export const cy = {
     navigation: {
       all: "Pob map trywydd",
       changed: "<name />, newidiadau heb eu cyhoeddi",
+      changeStatePrivate: "<name />, $t(roadmaps.privateEdits.cue)",
+      changeStateDraft: "<name />, $t(roadmaps.draftStatus.unpublishedChanges)",
+      changeStateBoth:
+        "<name />, $t(roadmaps.privateEdits.cue), $t(roadmaps.draftStatus.unpublishedChanges)",
+      changeReasonsBoth:
+        "$t(roadmaps.privateEdits.cue) · $t(roadmaps.draftStatus.unpublishedChanges)",
       search: {
         label: "Chwilio mapiau trywydd",
         placeholder: "Chwilio",
@@ -847,6 +881,30 @@ export const cy = {
         "Yn dangos y {{count, number}} map trywydd â newidiadau heb eu cyhoeddi yn unig",
       showingChanged_other:
         "Yn dangos y {{count, number}} o fapiau trywydd â newidiadau heb eu cyhoeddi yn unig",
+      showingChangesEditor_zero:
+        "Dim mapiau trywydd â'ch golygiadau preifat neu newidiadau drafft heb eu cyhoeddi i'w dangos",
+      showingChangesEditor_one:
+        "Yn dangos y map trywydd â'ch golygiadau preifat neu newidiadau drafft heb eu cyhoeddi yn unig",
+      showingChangesEditor_two:
+        "Yn dangos y {{count, number}} fap trywydd â'ch golygiadau preifat neu newidiadau drafft heb eu cyhoeddi yn unig",
+      showingChangesEditor_few:
+        "Yn dangos y {{count, number}} map trywydd â'ch golygiadau preifat neu newidiadau drafft heb eu cyhoeddi yn unig",
+      showingChangesEditor_many:
+        "Yn dangos y {{count, number}} map trywydd â'ch golygiadau preifat neu newidiadau drafft heb eu cyhoeddi yn unig",
+      showingChangesEditor_other:
+        "Yn dangos y {{count, number}} o fapiau trywydd â'ch golygiadau preifat neu newidiadau drafft heb eu cyhoeddi yn unig",
+      showingChangesViewer_zero:
+        "Dim mapiau trywydd â newidiadau drafft heb eu cyhoeddi i'w dangos",
+      showingChangesViewer_one:
+        "Yn dangos y map trywydd â newidiadau drafft heb eu cyhoeddi yn unig",
+      showingChangesViewer_two:
+        "Yn dangos y {{count, number}} fap trywydd â newidiadau drafft heb eu cyhoeddi yn unig",
+      showingChangesViewer_few:
+        "Yn dangos y {{count, number}} map trywydd â newidiadau drafft heb eu cyhoeddi yn unig",
+      showingChangesViewer_many:
+        "Yn dangos y {{count, number}} map trywydd â newidiadau drafft heb eu cyhoeddi yn unig",
+      showingChangesViewer_other:
+        "Yn dangos y {{count, number}} o fapiau trywydd â newidiadau drafft heb eu cyhoeddi yn unig",
       families: {
         closeAll: "Cau pob un",
         closeAllName: "Cau pob un o'r teuluoedd",
@@ -854,6 +912,12 @@ export const cy = {
         openAllName: "Agor pob un o'r teuluoedd",
         allClosed: "Pob teulu ar gau",
         allOpened: "Pob teulu ar agor",
+        containsPrivate:
+          "{{name}}, yn cynnwys mapiau trywydd â'ch golygiadau preifat",
+        containsDraft:
+          "{{name}}, yn cynnwys mapiau trywydd â newidiadau drafft heb eu cyhoeddi",
+        containsBoth:
+          "{{name}}, yn cynnwys mapiau trywydd â'ch golygiadau preifat neu newidiadau drafft heb eu cyhoeddi",
       },
     },
     familiesLink: "Teuluoedd, categorïau a sefydliadau",

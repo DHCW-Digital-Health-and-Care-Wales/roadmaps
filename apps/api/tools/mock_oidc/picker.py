@@ -256,10 +256,10 @@ input:focus-visible {
 }
 .invited-summary {
   list-style: none;
-  display: flex;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 2px 10px;
   padding: 11px 14px;
   border-radius: 5px;
   cursor: pointer;
@@ -279,13 +279,6 @@ input:focus-visible {
   border-bottom: 1px solid var(--border);
   border-radius: 5px 5px 0 0;
 }
-.invited-summary-text {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 10px;
-  min-width: 0;
-}
 .invited-title {
   margin: 0;
   font-size: 0.9375rem;
@@ -300,12 +293,23 @@ input:focus-visible {
   content: "";
   width: 8px;
   height: 8px;
-  flex-shrink: 0;
   margin-right: 2px;
   border-right: 2px solid var(--muted);
   border-bottom: 2px solid var(--muted);
   transform: translateY(-2px) rotate(45deg);
   transition: transform 0.15s ease;
+}
+@media (max-width: 520px) {
+  .invited-summary {
+    grid-template-columns: 1fr auto;
+  }
+  .invited-meta {
+    grid-column: 1;
+  }
+  .invited-summary::after {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
 }
 .invited-disclosure[open] > .invited-summary::after {
   transform: translateY(2px) rotate(-135deg);
@@ -537,10 +541,8 @@ def render_picker_html(
         '<section class="group" aria-labelledby="invited">'
         f'<details class="invited-disclosure"{invited_open}>'
         '<summary class="invited-summary">'
-        '<span class="invited-summary-text">'
         '<h2 class="invited-title" id="invited">Invited test account</h2> '
         '<span class="invited-meta">Sign in with a *.example address</span>'
-        "</span>"
         "</summary>"
         f'<form class="invited" method="post" action="{action}" autocomplete="off">'
         f"{hidden}{hint}"

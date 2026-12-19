@@ -239,10 +239,10 @@ def test_the_picker_opens_the_invited_form_only_after_a_refused_address() -> Non
     refused_details = re.search(r"<details\b[^>]*>", refused.text)
     assert initial.status_code == 200
     assert initial_details is not None
-    assert not re.search(r"\bopen\b", initial_details.group(0))
+    assert not re.search(r"\sopen(?=\s|>)", initial_details.group(0))
     assert refused.status_code == 400
     assert refused_details is not None
-    assert re.search(r"\bopen\b", refused_details.group(0))
+    assert re.search(r"\sopen(?=\s|>)", refused_details.group(0))
 
 
 def test_the_mock_server_runs_on_loopback_locally_and_refuses_production(

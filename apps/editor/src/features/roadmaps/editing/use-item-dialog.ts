@@ -5,7 +5,10 @@ import type { Organisation } from "@/domain/roadmap/organisation"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { ItemValues, NewItem } from "@/domain/roadmap/roadmap-changes"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
-import { isRoadmapPlacement } from "@/domain/roadmap/roadmap-placement"
+import {
+  isRoadmapPlacement,
+  type RoadmapPlacement,
+} from "@/domain/roadmap/roadmap-placement"
 
 import { firstMounted } from "@/lib/first-mounted"
 
@@ -16,7 +19,7 @@ import type {
 } from "../dialogs/item-dialog"
 import type { OpenedItem } from "../dialogs/item-form"
 import { useRoadmapRepository } from "../roadmap-repository-context"
-import { tagsInUse } from "./item-tags"
+import { type TagInUse, tagsInUse } from "./item-tags"
 import type { MarkMoved } from "./moved-mark"
 import { editPageItem, newItemCardKey, type PageItem } from "./page-items"
 import { usePendingChangesStore } from "./pending-changes-context"
@@ -141,23 +144,17 @@ export function useItemDialog({
   const repository = useRoadmapRepository()
   const [opening, setOpening] = useState<Opening | null>(null)
   const cardOpenerRef = useRef<HTMLButtonElement>(null)
-  const cardKey =
-    opening?.form === "edit" ? opening.key : (opening?.addedKey ?? null)
+  const cardKey = cardKeyOf(opening)
   const cardAt =
     cardKey === null ? -1 : pageItems.findIndex(({ key }) => key === cardKey)
   // Adjusting state while rendering, as React documents for state that follows props.
-  if (opening?.open && !roadmap.canEdit) setOpening(null)
-  if (opening?.form === "edit" && cardAt < 0) setOpening(null)
+  if (shouldDismissOpening(opening, roadmap.canEdit, cardAt)) {
+    setOpening(null)
+  }
   const edited = opening?.form === "edit" ? pageItems[cardAt] : undefined
   // Tags stay English. The roadmap's other items' tags are counted only for the dialog.
   const othersTags =
-    opening === null
-      ? []
-      : tagsInUse(
-          pageItems
-            .filter((_, position) => position !== cardAt)
-            .map(({ shown }) => shown.tags.map(({ en }) => en)),
-        )
+    opening === null ? [] : tagsUsedElsewhere(pageItems, cardAt)
 
   const open = (target: Target) => {
     setOpening((last) => ({
@@ -179,13 +176,13 @@ export function useItemDialog({
         since: { shown, latest: edited.item },
       }),
     )
-    const to = values.placement
-    if (
-      to !== undefined &&
-      isRoadmapPlacement(to) &&
-      to !== edited.shown.placement
-    ) {
-      onMoved(edited, { kind: "placement", from: edited.shown.placement }, to)
+    const movedTo = movedPlacement(values, edited.shown.placement)
+    if (movedTo !== null) {
+      onMoved(
+        edited,
+        { kind: "placement", from: edited.shown.placement },
+        movedTo,
+      )
     }
     close()
   }
@@ -211,43 +208,31 @@ export function useItemDialog({
     )
   }
 
-  const shared = organisations && {
-    onClose: close,
-    tagsInUse: othersTags,
+  const opener =
+    opening?.form === "add" && opening.addedKey === null
+      ? // What opened it while it is on the page. An empty roadmap's panel, and its
+        // button, go once the page has an item, added here or read meanwhile: the
+        // page's own stays.
+        firstMounted(opening.from, addItemButton)
+      : // The card of the item edited, or the one "Add item" has just added.
+        cardOpenerRef
+  const props = buildItemDialogProps({
+    opening,
     organisations,
-  }
-  const props: ItemDialogProps | null =
-    !opening || !shared
-      ? null
-      : opening.form === "add"
-        ? {
-            ...shared,
-            open: opening.open,
-            // The card of the item "Add item" has just added, else what opened it while
-            // it is on the page. An empty roadmap's panel, and its button, go once the
-            // page has an item, added here or read meanwhile: the page's own stays.
-            opener:
-              opening.addedKey !== null
-                ? cardOpenerRef
-                : firstMounted(opening.from, addItemButton),
-            action,
-            start: opening.expanded?.start,
-            onAdd: added,
-          }
-        : edited
-          ? {
-              ...shared,
-              open: opening.open,
-              opener: cardOpenerRef,
-              opened: opening.opened,
-              item: edited.shown,
-              onDone: done,
-            }
-          : null
+    othersTags,
+    edited,
+    action,
+    onClose: close,
+    onAdd: added,
+    onDone: done,
+  })
   const canAdd = items !== undefined && organisations !== undefined
 
   return {
-    drawn: opening && props ? { key: opening.count, props } : null,
+    drawn:
+      opening && props
+        ? { key: opening.count, props: { ...props, opener } }
+        : null,
     canAdd,
     cardAt,
     cardOpener: cardOpenerRef,
@@ -263,5 +248,85 @@ export function useItemDialog({
     add: (from = addItemButton, expanded) => {
       if (canAdd) open({ form: "add", from, expanded, addedKey: null })
     },
+  }
+}
+
+function cardKeyOf(opening: Opening | null): string | null {
+  if (!opening) return null
+  return opening.form === "edit" ? opening.key : opening.addedKey
+}
+
+function shouldDismissOpening(
+  opening: Opening | null,
+  canEdit: boolean,
+  cardAt: number,
+): boolean {
+  if (!opening) return false
+  if (opening.open && !canEdit) return true
+  return opening.form === "edit" && cardAt < 0
+}
+
+function tagsUsedElsewhere(
+  pageItems: readonly PageItem[],
+  excludingPosition: number,
+): TagInUse[] {
+  return tagsInUse(
+    pageItems
+      .filter((_, position) => position !== excludingPosition)
+      .map(({ shown }) => shown.tags.map(({ en }) => en)),
+  )
+}
+
+function movedPlacement(
+  values: ItemValues,
+  from: RoadmapPlacement | null,
+): RoadmapPlacement | null {
+  const to = values.placement
+  return to !== undefined && isRoadmapPlacement(to) && to !== from ? to : null
+}
+
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown
+  ? Omit<T, K>
+  : never
+
+type DialogPropsWithoutOpener = DistributiveOmit<ItemDialogProps, "opener">
+
+function buildItemDialogProps({
+  opening,
+  organisations,
+  othersTags,
+  edited,
+  action,
+  onClose,
+  onAdd,
+  onDone,
+}: {
+  opening: Opening | null
+  organisations: readonly Organisation[] | undefined
+  othersTags: readonly TagInUse[]
+  edited: PageItem | undefined
+  action: PublishAction
+  onClose: () => void
+  onAdd: (values: ItemValues, then: AfterAdding) => void
+  onDone: (values: ItemValues) => void
+}): DialogPropsWithoutOpener | null {
+  if (!opening || !organisations) return null
+  const shared = { onClose, tagsInUse: othersTags, organisations }
+  if (opening.form === "add") {
+    return {
+      ...shared,
+      open: opening.open,
+      action,
+      start: opening.expanded?.start,
+      onAdd,
+    }
+  }
+  if (!edited) return null
+  return {
+    ...shared,
+    open: opening.open,
+    opened: opening.opened,
+    item: edited.shown,
+    onDone,
   }
 }

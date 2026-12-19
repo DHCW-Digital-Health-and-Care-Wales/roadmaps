@@ -315,6 +315,9 @@ flowchart LR
   a moved item test moves focus before the publish notice has taken it, so E2E
   fails now and then, seen in CI since STY-080. Done with CHO-030; found by STY-081's
   retro.
+- [DEF-075](../defects/DEF-075-item-and-removal-dialogs-collide-on-sibling-numeric-keys.md):
+  item and removal dialogs collide on sibling numeric React keys inside `RoadmapItems`.
+  Needs triage; found during CHO-128 delivery.
 
 ## Related
 

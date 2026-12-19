@@ -1,15 +1,12 @@
-import { type ReactNode, useRef } from "react"
+import type { ReactNode } from "react"
 
 import { cn } from "@/lib/utils"
 
-import { leftOutFocus } from "./left-out"
 import { PageContainer } from "./page-container"
 import {
-  useMeasuredHeight,
-  usePinnedInset,
-  usePinning,
-  useScrolledPast,
-} from "./pinning"
+  STICKY_HEADER_FIXED_CLASSES,
+  usePinnedHeader,
+} from "./use-pinned-header"
 
 export interface StickyHeaderProps {
   /**
@@ -31,15 +28,7 @@ export interface StickyHeaderProps {
  * when tabbed into from before (`LEFT_OUT`).
  */
 export function StickyHeader({ children }: StickyHeaderProps) {
-  const pinning = usePinning()
-  const placeRef = useRef<HTMLDivElement>(null)
-  const headerRef = useRef<HTMLDivElement>(null)
-  const stuck = useScrolledPast(placeRef, pinning)
-  // Two heights of the one row: its place keeps the height the row had in the flow,
-  // last measured before it stuck, while the inset follows the row's stuck height.
-  const flowHeight = useMeasuredHeight(headerRef, pinning && !stuck)
-  const stuckHeight = useMeasuredHeight(headerRef, stuck)
-  usePinnedInset("top", stuckHeight, pinning)
+  const { placeRef, headerRef, stuck, flowHeight, onFocus } = usePinnedHeader()
 
   return (
     <div ref={placeRef} style={stuck ? { height: flowHeight } : undefined}>
@@ -47,22 +36,10 @@ export function StickyHeader({ children }: StickyHeaderProps) {
         ref={headerRef}
         data-slot="sticky-header"
         data-stuck={stuck || undefined}
-        onFocus={(event) => {
-          if (!stuck) return
-          const next = leftOutFocus(
-            event.target,
-            event.relatedTarget,
-            event.currentTarget,
-          )
-          if (next === "release") {
-            placeRef.current?.scrollIntoView({ block: "start" })
-          } else {
-            next?.focus()
-          }
-        }}
+        onFocus={onFocus}
         className={cn(
-          stuck &&
-            "fixed top-0 right-0 left-(--navigation-width) z-40 border-b-4 border-border bg-background py-3",
+          stuck && STICKY_HEADER_FIXED_CLASSES,
+          stuck && "border-b-4 border-border bg-background py-3",
         )}
       >
         <PageContainer

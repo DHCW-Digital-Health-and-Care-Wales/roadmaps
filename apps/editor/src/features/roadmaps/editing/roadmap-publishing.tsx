@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef, useState } from "react"
+import { type RefObject, use, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { PinnedFoot } from "@/components/layout/pinned-foot"
@@ -13,9 +13,11 @@ import {
 import { useSessionAction } from "@/features/auth/session-action"
 import { localToday } from "@/lib/local-today"
 
+import { RoadmapScopeContext } from "../roadmap-scope"
 import { ConflictReviewDialog } from "./conflict-review-dialog"
 import { keepMine, openConflicts, takeTheirs } from "./conflicts"
 import { DiscardDialog, type DiscardDialogVariant } from "./discard-dialog"
+import { useHeldState } from "./held-state-context"
 import type { PageItem } from "./page-items"
 import { PendingBar } from "./pending-bar"
 import { countChanges, publishesNoItems } from "./pending-changes"
@@ -82,6 +84,8 @@ export function RoadmapPublishing({
   title,
 }: RoadmapPublishingProps) {
   const { t } = useTranslation()
+  const tenantSlug = use(RoadmapScopeContext)
+  const { draftSession } = useHeldState()
   const store = usePendingChangesStore()
   const snapshot = usePendingChanges()
   const { controller, snapshot: scratchSnapshot } = scratchSync
@@ -103,6 +107,9 @@ export function RoadmapPublishing({
     scratchSnapshot,
     count,
     publishing,
+    draftMode
+      ? { store: draftSession, tenantSlug, roadmapId: roadmap.id }
+      : undefined,
   )
   const publish = usePublish(roadmap, {
     onSaved: draftMode ? draftInputs.clear : undefined,
@@ -253,12 +260,14 @@ export function RoadmapPublishing({
     }
   }
 
-  // A confirmation is for the page it was given on (the copywriter's page notice).
+  // A confirmation (including `2C2` / `saved-not-published` `Publish now…`, STY-187 D13,
+  // STY-188 D11, STY-229 D1) is for the page it was given on and clears on leave.
   useEffect(
     () => () => {
       if (store.getSnapshot().notices.get(roadmap.id)?.kind === "published") {
         store.clearNotice(roadmap.id)
       }
+      store.clearDraftNotice(roadmap.id)
     },
     [store, roadmap.id],
   )

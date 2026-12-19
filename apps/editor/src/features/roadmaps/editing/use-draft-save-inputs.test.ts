@@ -1,6 +1,7 @@
 import { act, renderHook } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
+import { createDraftSessionStore } from "./draft-session-store"
 import type {
   ScratchSyncController,
   ScratchSyncSnapshot,
@@ -157,5 +158,45 @@ describe("useDraftSaveInputs (STY-187 D10)", () => {
     rerender(next(controller, snapshot))
     expect(result.current.note).toBe("")
     expect(result.current.markUpdated).toBe(false)
+  })
+
+  it("restores save note and Mark as updated today across unmount/remount via DraftSessionStore while clearing on generation bump (STY-229 S8)", () => {
+    const controller = makeController()
+    const snapshot = makeSnapshot({ generation: 3 })
+    const session = {
+      store: createDraftSessionStore(),
+      tenantSlug: "dhcw",
+      roadmapId: "nhs-wales-app",
+    }
+
+    const first = renderHook(() =>
+      useDraftSaveInputs(controller, snapshot, 1, false, session),
+    )
+    act(() => {
+      first.result.current.setNote("Kept across snapshot visit")
+      first.result.current.setMarkUpdated(true)
+    })
+    first.unmount()
+
+    // Returning to the same roadmap draft with the same controller generation restores inputs.
+    const second = renderHook(() =>
+      useDraftSaveInputs(controller, snapshot, 1, false, session),
+    )
+    expect(second.result.current.note).toBe("Kept across snapshot visit")
+    expect(second.result.current.markUpdated).toBe(true)
+    second.unmount()
+
+    // Returning after a controller generation bump starts clean.
+    const third = renderHook(() =>
+      useDraftSaveInputs(
+        controller,
+        { ...snapshot, generation: 4 },
+        1,
+        false,
+        session,
+      ),
+    )
+    expect(third.result.current.note).toBe("")
+    expect(third.result.current.markUpdated).toBe(false)
   })
 })

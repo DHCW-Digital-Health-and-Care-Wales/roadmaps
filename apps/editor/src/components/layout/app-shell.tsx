@@ -7,6 +7,7 @@ import {
 } from "react"
 
 import { createSheetHandle } from "@/components/ui/sheet"
+import { cn } from "@/lib/utils"
 import { DESKTOP_WIDTH, useMediaQuery } from "@/lib/use-media-query"
 
 import { AppFooter } from "./app-footer"
@@ -22,7 +23,7 @@ import {
   storeNavigationWidth,
 } from "./navigation-preference"
 import { NavigationSidebar } from "./navigation-sidebar"
-import { PageContainer } from "./page-container"
+import { MAIN_CONTENT_PADDING_CLASSES, PageContainer } from "./page-container"
 import { PhaseBanner } from "./phase-banner"
 import { UnpublishedAnnouncement } from "./unpublished-announcement"
 import { UnpublishedRoadmapsContext } from "./unpublished-roadmaps-context"
@@ -182,7 +183,12 @@ export function AppShell({
               tabIndex={-1}
               className="flex flex-1 flex-col outline-none"
             >
-              <PageContainer className="flex flex-1 flex-col pt-6 pb-8 sm:pt-8">
+              <PageContainer
+                className={cn(
+                  "flex flex-1 flex-col",
+                  MAIN_CONTENT_PADDING_CLASSES,
+                )}
+              >
                 {children}
               </PageContainer>
             </main>

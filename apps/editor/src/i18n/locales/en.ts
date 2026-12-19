@@ -967,6 +967,59 @@ export const en = {
         "You're viewing the shared draft. The public site shows the version published on {{date}}.",
       unpublishedChangesNoteFallback:
         "You're viewing the shared draft. The public site shows the version currently published.",
+      /** Draft header and earlier-version link opening the active published snapshot (STY-229 S2). */
+      viewPublished: "View published version",
+    },
+    /**
+     * Read-only saved roadmap snapshot view, shareable links and recovery states
+     * (`STY-229` S2, S6, S8; `F · Framed paper` for snapshots older than the latest draft).
+     */
+    snapshots: {
+      /** Local save date and time, e.g. "18 November 2026, 14:20". */
+      dateTime: "{{date}}, {{time}}",
+      backToDraft: "Back to shared draft",
+      copyLink: "Copy link",
+      /** Expanded accessible name for Copy link, starting with its visible label (WCAG 2.5.3). */
+      copyLinkName: "Copy link to this saved version",
+      linkCopied: "Link copied to clipboard.",
+      linkCopyFailed:
+        "Couldn't copy the link automatically. Copy it from your browser's address bar instead.",
+      /** Tilted stamp on framed-paper snapshots older than the latest shared draft (`1F1`–`1F4`). */
+      readOnlyStamp: "Read only",
+      /** Calm badge on the latest-draft read-only snapshot banner (`STY-188` D7). */
+      viewOnlyBadge: "View only",
+      kind: {
+        published: "Published version",
+        latestDraft: "Latest draft",
+        earlier: "Earlier version",
+      },
+      savedBy: "Saved by {{author}}",
+      lastPublished: "Last published {{date}}",
+      author: {
+        system: "System",
+        platformJob: "Platform job",
+        unavailable: "Name unavailable",
+      },
+      loading: "Loading saved version…",
+      loadFailed: "Couldn't load this saved version",
+      refreshFailed: "Couldn't refresh this saved version",
+      expired:
+        "Sign in again to check this saved version and its current publication status.",
+      connectPrompt: "Sign in to open this saved version.",
+      empty: {
+        title: "No items in this saved version",
+        description: "This saved version had no roadmap items.",
+      },
+      notFound: {
+        title: "Saved version not available",
+        description:
+          "This link doesn't match a saved version you can open here. It may have been entered wrongly, or it may belong to a roadmap you don't have access to.",
+      },
+      unreadable: {
+        title: "This saved version can't be read",
+        description:
+          "This saved version can't be opened in its current format. Return to the shared draft to keep reading or editing the roadmap.",
+      },
     },
     /**
      * Under a roadmap's facts, to a member who may not change it: a Viewer, or a

@@ -23,6 +23,10 @@ import {
   type WriteHoldStore,
 } from "../write-hold/write-hold-store"
 import {
+  createDraftSessionStore,
+  type DraftSessionStore,
+} from "./draft-session-store"
+import {
   createPendingChangesRegistry,
   type PendingChangesRegistry,
 } from "./pending-changes-registry"
@@ -67,6 +71,8 @@ export interface HeldState {
   readonly writeHold: WriteHoldStore
   /** API-mode private scratch sync controllers, one per `(tenant, roadmap)` (STY-226). */
   readonly scratchSync: ScratchSyncRegistry
+  /** Per-tab draft inputs and same-roadmap snapshot return state (STY-188 D11, STY-229 S8). */
+  readonly draftSession: DraftSessionStore
   readonly getSnapshot: () => HeldStateSnapshot
   readonly subscribe: (listener: () => void) => () => void
   /** Notes that the tab holds `tenantSlug` in its URL, as one of the person's tenants. */
@@ -118,6 +124,7 @@ export function createHeldState({
   hasCachedScratch,
   forgetTenantData,
 }: HeldStateOptions): HeldState {
+  const draftSession = createDraftSessionStore()
   const held = createExternalStore<HeldStateSnapshot>({
     notice: null,
     tenants: new Set(),
@@ -134,6 +141,7 @@ export function createHeldState({
     pendingChanges,
     writeHold,
     scratchSync,
+    draftSession,
     getSnapshot: held.getSnapshot,
     subscribe: held.subscribe,
     holdTenant(tenantSlug) {
@@ -158,6 +166,7 @@ export function createHeldState({
         // DELETE is sent and late answers are ignored (STY-186 D15).
         const hadCachedScratch = hasCachedScratch?.(tenantSlug) ?? false
         scratchSync.detachTenant(tenantSlug)
+        draftSession.discardTenant(tenantSlug)
         const store = pendingChanges.storeFor(tenantSlug)
         const changesDiscarded =
           store.getSnapshot().changes.size > 0 || hadCachedScratch
@@ -189,6 +198,7 @@ export function createHeldState({
             }
           : null
       scratchSync.detachAll()
+      draftSession.discardAll()
       pendingChanges.discardAll()
       pendingChanges.clearNotices()
       writeHold.discardAll()

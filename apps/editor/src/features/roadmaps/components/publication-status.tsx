@@ -19,10 +19,9 @@ export interface PublicationStatusProps {
    */
   status: RoadmapPublicationState | undefined
   /**
-   * Trailing control(s) inside the status slot: `"Publish roadmap"` in
-   * `NotPublishedNotice` when unpublished and `canPublish`, or reserved Pass 2 actions
-   * (`View published version`, `Snapshots`, `Publish latest` in STY-229 / STY-188 /
-   * STY-218) when published.
+   * Trailing control(s) inside the status slot (`"Publish roadmap"` when unpublished and
+   * `canPublish`, or `"View published version"` when published). When up to date they take
+   * the link colour; in the info strip they inherit its tone.
    */
   action?: ReactNode
 }
@@ -97,7 +96,11 @@ export function PublicationStatus({ status, action }: PublicationStatusProps) {
               />
             </span>
           </p>
-          {action}
+          {action !== undefined && action !== null && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-link">
+              {action}
+            </div>
+          )}
         </div>
       )
     }

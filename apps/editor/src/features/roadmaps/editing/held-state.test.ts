@@ -44,6 +44,14 @@ function setup({ changed = false }: { changed?: boolean } = {}) {
   const held = createHeldState({ pendingChanges, writeHold, forgetTenantData })
   held.holdTenant("dhcw")
   held.holdTenant("cwm-aur")
+  held.draftSession.saveReturnState("dhcw", "producta", {
+    scrollY: 180,
+    focusTarget: "view-published-version",
+  })
+  held.draftSession.saveReturnState("cwm-aur", "producta", {
+    scrollY: 260,
+    focusTarget: "heading",
+  })
   const holds = {
     dhcw: writeHold.hold({
       write: "publish",
@@ -102,6 +110,10 @@ describe("createHeldState (STY-109 D10, D14, D17)", () => {
           pendingChanges.storeFor(tenantSlug).getSnapshot().notices.size,
         ).toBe(0)
       }
+      expect(held.draftSession.takeReturnState("dhcw", "producta")).toBeNull()
+      expect(
+        held.draftSession.takeReturnState("cwm-aur", "producta"),
+      ).toBeNull()
       expect(writeHold.getSnapshot()).toBeNull()
       await expect(holds.dhcw).resolves.toBeUndefined()
       await expect(holds.cwmAur).resolves.toBeUndefined()
@@ -121,6 +133,11 @@ describe("createHeldState (STY-109 D10, D14, D17)", () => {
     const cwmAur = pendingChanges.storeFor("cwm-aur").getSnapshot()
     expect(cwmAur.changes.size).toBe(1)
     expect(cwmAur.notices.size).toBe(1)
+    expect(held.draftSession.takeReturnState("dhcw", "producta")).toBeNull()
+    expect(held.draftSession.takeReturnState("cwm-aur", "producta")).toEqual({
+      scrollY: 260,
+      focusTarget: "heading",
+    })
     expect(await hasSettled(holds.dhcw)).toBe(true)
     expect(await hasSettled(holds.cwmAur)).toBe(false)
     expect(writeHold.getSnapshot()?.reads).toEqual([

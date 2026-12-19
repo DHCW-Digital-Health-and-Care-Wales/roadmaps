@@ -19,6 +19,7 @@ export type WriteSubject = "lists" | "publish" | "families" | "add" | "leads"
 export type LoadSubject =
   | "roadmaps"
   | "items"
+  | "snapshot"
   | "families"
   | "members"
   | "assignments"

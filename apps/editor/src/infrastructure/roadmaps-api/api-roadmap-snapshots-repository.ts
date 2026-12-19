@@ -1,0 +1,152 @@
+import {
+  type RoadmapSnapshotDetailResponse,
+  type SnapshotRoadmapItemResponse,
+  type SnapshotRoadmapResponse,
+  zRoadmapSnapshotDetailResponse,
+} from "@roadmaps/api-types"
+import { z } from "zod/mini"
+
+import type { Organisation } from "@/domain/roadmap/organisation"
+import type { Roadmap } from "@/domain/roadmap/roadmap"
+import type { RepositoryReadOptions } from "@/domain/roadmap/roadmap-repository"
+import type {
+  RoadmapSnapshotContent,
+  RoadmapSnapshotDetail,
+} from "@/domain/roadmap/roadmap-snapshot"
+import type {
+  ReadSnapshotOutcome,
+  RoadmapSnapshotsRepository,
+} from "@/domain/roadmap/roadmap-snapshots-repository"
+import { AppError } from "@/lib/errors"
+
+import { ApiError } from "./api-error"
+import type { ApiHttpClient } from "./api-http-client"
+import { toLocalisedText, toOptionalText } from "./to-localised-text"
+import { toOrganisation } from "./to-organisation"
+import { toColour } from "./to-roadmap"
+import { toRoadmapItem } from "./to-roadmap-item"
+
+const zSnapshotId = z.uuid()
+
+interface ApiRoadmapSnapshotsRepositoryOptions {
+  http: ApiHttpClient
+  /** The tenant whose snapshots it reads, for good. */
+  tenantSlug: string
+}
+
+function toSnapshotRoadmap(
+  roadmap: SnapshotRoadmapResponse,
+): RoadmapSnapshotContent {
+  return {
+    id: roadmap.slug,
+    shortName: roadmap.shortName,
+    title: toLocalisedText(roadmap.title),
+    statusLabel: toOptionalText(roadmap.statusLabel),
+    productLead: roadmap.productLead,
+    lastUpdated: roadmap.lastUpdated,
+    vision: toOptionalText(roadmap.vision),
+    serviceDescription: toOptionalText(roadmap.serviceDescription),
+    family: roadmap.family ? toLocalisedText(roadmap.family.name) : null,
+    familyId: roadmap.family?.id ?? null,
+    colour: toColour(roadmap.family?.colour),
+    category: roadmap.category ? toLocalisedText(roadmap.category.name) : null,
+    categoryId: roadmap.category?.id ?? null,
+  }
+}
+
+function collectOrganisations(
+  items: readonly SnapshotRoadmapItemResponse[],
+): Organisation[] {
+  const byId = new Map<string, Organisation>()
+  for (const item of items) {
+    for (const organisation of item.organisations) {
+      if (!byId.has(organisation.id)) {
+        byId.set(organisation.id, toOrganisation(organisation))
+      }
+    }
+  }
+  return [...byId.values()]
+}
+
+function toSnapshotDetail(
+  response: RoadmapSnapshotDetailResponse,
+  requestedId: string,
+): RoadmapSnapshotDetail {
+  if (response.id.toLowerCase() !== requestedId.toLowerCase()) {
+    throw new AppError("invalid-response", {
+      message:
+        "Roadmaps API returned a different snapshot ID than the one requested",
+    })
+  }
+  if (!Number.isSafeInteger(response.revision) || response.revision < 1) {
+    throw new AppError("invalid-response", {
+      message: "Roadmaps API returned a snapshot with a non-positive revision",
+    })
+  }
+  const ordered = [...response.items].sort((a, b) => a.position - b.position)
+  return {
+    id: response.id,
+    revision: response.revision,
+    kind: response.kind,
+    createdAt: response.createdAt,
+    author: {
+      kind: response.author.kind,
+      displayName: response.author.displayName,
+    },
+    note: response.note,
+    isPublished: response.isPublished,
+    isLatestDraft: response.isLatestDraft,
+    lastPublishedAt: response.lastPublishedAt,
+    roadmap: toSnapshotRoadmap(response.roadmap),
+    items: ordered.map(toRoadmapItem),
+    organisations: collectOrganisations(ordered),
+  }
+}
+
+/**
+ * One tenant's saved roadmap snapshots on the API (STY-184 D6–D8, STY-229 S2, S6).
+ * Validates `snapshotId` as a UUID before sending any request so malformed route params
+ * answer `"not-found"` with zero HTTP traffic, maps `404`/`403` to non-disclosing
+ * `"not-found"` (`3R1`), and maps `409 roadmap.snapshot_unreadable` to `"unreadable"`
+ * (`3R2`). Extended by STY-188 with paginated `listSnapshots`.
+ */
+export class ApiRoadmapSnapshotsRepository implements RoadmapSnapshotsRepository {
+  readonly #http: ApiHttpClient
+  readonly #tenantPath: string
+
+  constructor({ http, tenantSlug }: ApiRoadmapSnapshotsRepositoryOptions) {
+    this.#http = http
+    this.#tenantPath = `/tenants/${encodeURIComponent(tenantSlug)}`
+  }
+
+  async getSnapshot(
+    roadmap: Pick<Roadmap, "itemsLocation">,
+    snapshotId: string,
+    { signal }: RepositoryReadOptions = {},
+  ): Promise<ReadSnapshotOutcome> {
+    if (!zSnapshotId.safeParse(snapshotId).success) {
+      return { status: "not-found" }
+    }
+    try {
+      const response = await this.#http.get(
+        `${this.#tenantPath}/roadmaps/${encodeURIComponent(roadmap.itemsLocation)}/snapshots/${encodeURIComponent(snapshotId)}`,
+        zRoadmapSnapshotDetailResponse,
+        { signal },
+      )
+      return {
+        status: "loaded",
+        snapshot: toSnapshotDetail(response, snapshotId),
+      }
+    } catch (error) {
+      if (error instanceof ApiError) {
+        if (error.code === "roadmap.snapshot_unreadable") {
+          return { status: "unreadable" }
+        }
+        if (error.kind === "not-found" || error.kind === "forbidden") {
+          return { status: "not-found" }
+        }
+      }
+      throw error
+    }
+  }
+}

@@ -28,7 +28,6 @@ import {
 import { planListMatch, type MatchOutcome } from "@/domain/roadmap/list-match"
 import type { Category } from "@/domain/roadmap/category"
 import type { Family } from "@/domain/roadmap/family"
-import type { Organisation } from "@/domain/roadmap/organisation"
 import {
   checkNewRoadmapInput,
   settleLostNewRoadmap,
@@ -61,6 +60,7 @@ import {
 import { zChoiceNotListedParams } from "./save-refusals"
 import { sendReplayingOnce } from "./send-replaying-once"
 import { toLocalisedText } from "./to-localised-text"
+import { toOrganisation } from "./to-organisation"
 import { toRoadmap } from "./to-roadmap"
 import { toRoadmapItem } from "./to-roadmap-item"
 import { createUuid7 } from "./uuid7"
@@ -261,15 +261,7 @@ export class ApiRoadmapRepository implements RoadmapRepository {
       zOrganisationsResponse,
       { signal },
     )
-    return organisations.map(
-      ({ id, code, shortName, name, national }): Organisation => ({
-        id,
-        code,
-        shortName,
-        name: toLocalisedText(name),
-        national,
-      }),
-    )
+    return organisations.map(toOrganisation)
   }
 
   /**

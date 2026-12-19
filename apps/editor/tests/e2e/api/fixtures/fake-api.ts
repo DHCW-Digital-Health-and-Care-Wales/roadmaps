@@ -14,6 +14,7 @@ import {
   zOrganisationsResponse,
   zRoadmapAssignmentsResponse,
   zRoadmapItemsResponse,
+  zRoadmapSnapshotDetailResponse,
   zRoadmapsResponse,
   zSignInStartRequest,
   zSignInStartResponse,
@@ -289,7 +290,14 @@ const NHS_WALES_APP = "c0ffee00-0000-4000-8000-000000000023"
 const PERSON_HEADER = "x-roadmaps-person-id"
 
 /** The default snapshot id and publication time `listed()` assigns unless overridden. */
-const DEFAULT_SNAPSHOT_ID = "c0ffee00-0000-4000-8000-000000000091"
+export const NHS_WALES_APP_PUBLISHED_SNAPSHOT =
+  "c0ffee00-0000-4000-8000-000000000091"
+const NHS_WALES_APP_DRAFT_SNAPSHOT = "c0ffee00-0000-4000-8000-000000000092"
+export const NHS_WALES_APP_EARLIER_SNAPSHOT =
+  "c0ffee00-0000-4000-8000-000000000090"
+export const NHS_WALES_APP_UNREADABLE_SNAPSHOT =
+  "c0ffee00-0000-4000-8000-000000000099"
+const DEFAULT_SNAPSHOT_ID = NHS_WALES_APP_PUBLISHED_SNAPSHOT
 const DEFAULT_PUBLISHED_AT = "2024-12-02T09:00:00Z"
 
 /** A roadmap as the API lists it, with nothing optional unless `roadmap` gives it. */
@@ -632,7 +640,7 @@ export class FakeApi {
             ...roadmap,
             revision: roadmap.revision + 1,
             latestSnapshot: {
-              id: "c0ffee00-0000-4000-8000-000000000092",
+              id: NHS_WALES_APP_DRAFT_SNAPSHOT,
               revision: roadmap.revision + 1,
             },
             hasUnpublishedChanges: true,
@@ -685,6 +693,19 @@ export class FakeApi {
         return this.startSignIn(route, request)
       case "POST /invitations/lookup":
         return this.lookUpInvitation(route, request)
+    }
+    const snapshotRead =
+      /^GET \/tenants\/([^/]+)\/roadmaps\/([^/]+)\/snapshots\/([^/]+)$/.exec(
+        call,
+      )
+    if (snapshotRead) {
+      const [, snapSlug = "", snapRoadmapId = "", snapId = ""] = snapshotRead
+      return this.readSnapshotRoute(
+        route,
+        decodeURIComponent(snapSlug),
+        decodeURIComponent(snapRoadmapId),
+        decodeURIComponent(snapId),
+      )
     }
     const read =
       /^GET \/tenants\/([^/]+)\/([a-z-]+)(?:\/([^/]+)\/(items|scratch))?$/.exec(
@@ -807,6 +828,125 @@ export class FakeApi {
       )
     }
     return zGetRoadmapScratchResponse.parse({ scratch: null })
+  }
+
+  /**
+   * Single-snapshot read stub (`GET …/snapshots/{snapshotId}`, STY-184, STY-229): serves
+   * schema-validated older, published, latest-draft, unreadable (`409`) and not-found
+   * (`404`) responses for accessibility and screenshot runs. Read-only: zero writes.
+   */
+  private async readSnapshotRoute(
+    route: Route,
+    tenantSlug: string,
+    roadmapId: string,
+    snapshotId: string,
+  ): Promise<void> {
+    if ((await route.request().headerValue(PERSON_HEADER)) !== null) {
+      this.violations.push("a GET asserted a person")
+    }
+    if (!this.signedIn) return refuse(route, 401, "auth.unauthenticated")
+    const held = this.me(this.signedIn).memberships.some(
+      (membership) => membership.tenantSlug === tenantSlug,
+    )
+    if (!held || tenantSlug !== DHCW_MEMBERSHIP.tenantSlug) {
+      this.violations.push(`a read from an unseeded tenant: ${tenantSlug}`)
+      return refuse(route, 404, "request.not_found")
+    }
+    const roadmap = this.roadmaps.find(({ id }) => id === roadmapId)
+    if (!roadmap) return refuse(route, 404, "request.not_found")
+    if (snapshotId === NHS_WALES_APP_UNREADABLE_SNAPSHOT) {
+      return refuse(route, 409, "roadmap.snapshot_unreadable")
+    }
+    const knownIds = new Set([
+      roadmap.latestSnapshot.id,
+      NHS_WALES_APP_PUBLISHED_SNAPSHOT,
+      NHS_WALES_APP_EARLIER_SNAPSHOT,
+    ])
+    if (!knownIds.has(snapshotId)) {
+      return refuse(route, 404, "request.not_found")
+    }
+    const isLatestDraft = snapshotId === roadmap.latestSnapshot.id
+    const isPublished = roadmap.publication?.snapshotId === snapshotId
+    const rawItems = roadmapId === NHS_WALES_APP ? NHS_WALES_APP_ITEMS : []
+    const orgById = new Map(DHCW_ORGANISATIONS.map((org) => [org.id, org]))
+    const snapshotItems = rawItems.map(({ organisationIds, ...rest }) => ({
+      ...rest,
+      organisations: organisationIds
+        .map((id) => orgById.get(id))
+        .filter((org): org is (typeof DHCW_ORGANISATIONS)[number] =>
+          Boolean(org),
+        ),
+    }))
+    const metadataBySnapshotId: Readonly<
+      Record<
+        string,
+        {
+          readonly revision: number
+          readonly createdAt: string
+          readonly authorName: string
+          readonly note: string
+          readonly lastUpdated: string | null
+        }
+      >
+    > = {
+      [NHS_WALES_APP_EARLIER_SNAPSHOT]: {
+        revision: 1,
+        createdAt: "2026-11-18T14:20:00Z",
+        authorName: GARETH.displayName,
+        note: "Added autumn prescription tracking items",
+        lastUpdated: "2026-11-18",
+      },
+      [NHS_WALES_APP_DRAFT_SNAPSHOT]: {
+        revision: roadmap.latestSnapshot.revision,
+        createdAt: "2026-12-14T09:35:00Z",
+        authorName: CARYS.displayName,
+        note: "Updated appointment reminder wording for winter",
+        lastUpdated: roadmap.lastUpdated,
+      },
+    }
+    const meta = metadataBySnapshotId[snapshotId] ?? {
+      revision: isLatestDraft
+        ? roadmap.latestSnapshot.revision
+        : (roadmap.publication?.revision ?? 1),
+      createdAt: isLatestDraft
+        ? "2026-12-14T09:35:00Z"
+        : "2026-12-10T09:00:00Z",
+      authorName: CARYS.displayName,
+      note: isLatestDraft
+        ? "Updated appointment reminder wording for winter"
+        : "Agreed at December programme board",
+      lastUpdated: roadmap.lastUpdated,
+    }
+    const json = zRoadmapSnapshotDetailResponse.parse({
+      id: snapshotId,
+      revision: meta.revision,
+      kind: "save",
+      createdAt: meta.createdAt,
+      author: {
+        kind: "person",
+        displayName: meta.authorName,
+      },
+      note: meta.note,
+      isPublished,
+      isLatestDraft,
+      lastPublishedAt: isPublished
+        ? (roadmap.publication?.publishedAt ?? DEFAULT_PUBLISHED_AT)
+        : null,
+      roadmap: {
+        slug: roadmap.slug,
+        shortName: roadmap.shortName,
+        title: roadmap.title,
+        statusLabel: roadmap.statusLabel,
+        productLead: roadmap.productLead,
+        lastUpdated: meta.lastUpdated,
+        vision: roadmap.vision,
+        serviceDescription: roadmap.serviceDescription,
+        family: roadmap.family,
+        category: roadmap.category,
+      },
+      items: snapshotItems,
+    })
+    return route.fulfill({ json })
   }
 
   /**

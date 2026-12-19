@@ -145,3 +145,11 @@ What agents delivering or reviewing this epic's stories need, beside
   only); `SegmentedSwitch` stays on `Button join` (`CHO-112`). `usePublish` owns both
   `"save-draft"` and `"save-and-publish"`, with `canPublish` enforced fail-closed at the
   UI, hook and controller layers. See archived `STY-217` _Contract for dependents_.
+- **Read-only snapshot detail & draft return seam (`STY-229`)**: snapshot queries live
+  under `snapshotKeysFor(personId, tenantSlug)` outside `roadmapKeysFor` (zero draft
+  invalidation, `refetchInterval: false`); read-only snapshot lists use
+  `ReadOnlyRoadmapItems` without touching `PendingChangesStore`; and same-roadmap
+  draft save inputs plus return scroll/focus live in `HeldState.draftSession` through
+  `useDraftSnapshotReturn` / `useSnapshotExitCleanup` (clearing on unrelated routes and
+  dropping `2C2` / `saved-not-published` notices on leave). See archived `STY-229`
+  _Contract for dependents_ for the port, route, banners and formatting helpers.

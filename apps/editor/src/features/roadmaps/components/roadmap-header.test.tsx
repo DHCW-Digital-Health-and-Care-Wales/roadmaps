@@ -1,5 +1,5 @@
 import { screen } from "@testing-library/react"
-import { createRef } from "react"
+import { createRef, type ReactNode } from "react"
 import { describe, expect, it } from "vitest"
 
 import type { Roadmap } from "@/domain/roadmap/roadmap"
@@ -24,8 +24,8 @@ const TRIGGER: PublishedStateTrigger = {
   ask: () => undefined,
 }
 
-function renderHeader(roadmap: Roadmap) {
-  return renderWithI18n(
+function headerTree(roadmap: Roadmap, publicationActions?: ReactNode) {
+  return (
     <AuthContext value={createFakeAuthClient(connected)}>
       <ReconnectRequestContext value={() => undefined}>
         <RoadmapHeader
@@ -36,6 +36,7 @@ function renderHeader(roadmap: Roadmap) {
           publishedState={TRIGGER}
           details={<p>Facts line</p>}
           access={<p>Assigned leads line</p>}
+          publicationActions={publicationActions}
           fetching={false}
           onRefresh={() => undefined}
           onEditRoadmap={() => undefined}
@@ -46,8 +47,12 @@ function renderHeader(roadmap: Roadmap) {
           onChooseView={() => undefined}
         />
       </ReconnectRequestContext>
-    </AuthContext>,
+    </AuthContext>
   )
+}
+
+function renderHeader(roadmap: Roadmap, publicationActions?: ReactNode) {
+  return renderWithI18n(headerTree(roadmap, publicationActions))
 }
 
 describe("RoadmapHeader 3A publication status slot (STY-228)", () => {
@@ -129,5 +134,71 @@ describe("RoadmapHeader 3A publication status slot (STY-228)", () => {
     expect(screen.queryByText(/No unpublished draft changes/)).toBeNull()
     expect(screen.queryByText("Unpublished draft changes")).toBeNull()
     expect(screen.queryByText("Not published")).toBeNull()
+  })
+
+  it("renders publicationActions in 3A1 and 3A2, and omits them in 3A4 and Google Sheets mode (STY-229 D2)", () => {
+    const viewPublished = (
+      <a href="#/dhcw/roadmaps/nhs-wales-app/snapshots/1">
+        View published version
+      </a>
+    )
+    // Published up-to-date (3A1) shows publicationActions.
+    const upToDate = createTestRoadmap("nhs-wales-app", "NHS Wales App", {
+      published: true,
+      canEdit: false,
+      canPublish: false,
+      draftStatus: {
+        latestSnapshotId: SNAP_1,
+        publication: { snapshotId: SNAP_1, publishedAt: PUBLISHED_AT },
+        hasUnpublishedChanges: false,
+      },
+    })
+    const { rerender } = renderHeader(upToDate, viewPublished)
+    expect(
+      screen.getByRole("link", { name: "View published version" }),
+    ).toBeInTheDocument()
+
+    // Published with unpublished draft changes (3A2) also shows publicationActions.
+    const draftAhead = createTestRoadmap("nhs-wales-app", "NHS Wales App", {
+      published: true,
+      canEdit: false,
+      canPublish: false,
+      draftStatus: {
+        latestSnapshotId: SNAP_2,
+        publication: { snapshotId: SNAP_1, publishedAt: PUBLISHED_AT },
+        hasUnpublishedChanges: true,
+      },
+    })
+    rerender(headerTree(draftAhead, viewPublished))
+    expect(
+      screen.getByRole("link", { name: "View published version" }),
+    ).toBeInTheDocument()
+
+    // Unpublished 3A4 omits publicationActions even when passed.
+    const unpublished = createTestRoadmap("ndr", "National Data Resource", {
+      published: false,
+      canEdit: false,
+      canPublish: false,
+      draftStatus: {
+        latestSnapshotId: SNAP_1,
+        publication: null,
+        hasUnpublishedChanges: false,
+      },
+    })
+    rerender(headerTree(unpublished, viewPublished))
+    expect(
+      screen.queryByRole("link", { name: "View published version" }),
+    ).toBeNull()
+
+    // Published Google Sheets roadmap (draftStatus omitted) renders no status strip or action.
+    const sheetsPublished = createTestRoadmap("sheets-app", "Sheets App", {
+      published: true,
+      canEdit: true,
+      canPublish: true,
+    })
+    rerender(headerTree(sheetsPublished, viewPublished))
+    expect(
+      screen.queryByRole("link", { name: "View published version" }),
+    ).toBeNull()
   })
 })

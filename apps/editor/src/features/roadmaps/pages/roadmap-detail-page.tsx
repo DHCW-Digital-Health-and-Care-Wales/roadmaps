@@ -1,9 +1,10 @@
 import type { RefetchOptions } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { LockKeyholeIcon, MapPinOffIcon } from "lucide-react"
-import { use, useLayoutEffect, useRef, useState } from "react"
+import { use, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import { actionLinkClasses } from "@/components/layout/text-link-classes"
 import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
@@ -48,10 +49,11 @@ import { usePublishSnapshot } from "../editing/use-publish-snapshot"
 import { usePublishedState } from "../editing/use-published-state"
 import { useRoadmapEdit } from "../editing/use-roadmap-edit"
 import { useRoadmapScratchSync } from "../editing/use-roadmap-scratch-sync"
+import { useDraftSnapshotReturn } from "../editing/use-snapshot-return"
 import { hasGroupedItems } from "../group-roadmap-items"
 import { JOIN_READ } from "../hooks/roadmap-queries"
 import { useAddedRoadmapNotice } from "../hooks/use-added-roadmap"
-import { type ItemsView, useItemsView } from "../hooks/use-items-view"
+import { useItemsView } from "../hooks/use-items-view"
 import { useOrganisations } from "../hooks/use-organisations"
 import { isRoadmapGone, useRoadmapItems } from "../hooks/use-roadmap-items"
 import { useLeadsPanel } from "../hooks/use-leads-panel"
@@ -60,9 +62,9 @@ import { useRoadmapLists } from "../hooks/use-roadmap-lists"
 import { useRoadmap } from "../hooks/use-roadmaps"
 import { useRoadmapsProblem } from "../hooks/use-roadmaps-problem"
 import { RoadmapScopeContext } from "../roadmap-scope"
-import type { JumpTarget } from "../placement-navigation/jump-targets"
+import { useKeepInViewOnViewChange } from "../placement-navigation/use-keep-in-view"
 import { usePlacementNavigation } from "../placement-navigation/use-placement-navigation"
-import { useWorkspaceLinks } from "../navigation/workspace-links"
+import { tenantLinks, useWorkspaceLinks } from "../navigation/workspace-links"
 
 export interface RoadmapDetailPageProps {
   roadmapId: string
@@ -205,6 +207,7 @@ function RoadmapView({
   listFetching,
   refetchList,
 }: RoadmapViewProps) {
+  const { t } = useTranslation()
   const changes = useRoadmapChanges(roadmap.id)
   // The same queries the items area and the form read, for the page's Refresh.
   const items = useRoadmapItems(roadmap.id)
@@ -244,21 +247,11 @@ function RoadmapView({
   const navigation = usePlacementNavigation(groups, changes?.orders)
   const [itemsView, setItemsView] = useItemsView()
   const tablet = useMediaQuery(TABLET_WIDTH)
-  // The placement the page was in as another view was chosen, until it is drawn: set
-  // only by a change of view, so the effect's other runs, as `align` follows the
-  // pinned header's height, find none.
-  const keptInViewRef = useRef<JumpTarget | null>(null)
-  const chooseView = (view: ItemsView) => {
-    if (view === itemsView) return
-    keptInViewRef.current = navigation.current
-    setItemsView(view)
-  }
-  const { align } = navigation
-  useLayoutEffect(() => {
-    const target = keptInViewRef.current
-    keptInViewRef.current = null
-    if (target) align(target)
-  }, [itemsView, align])
+  const chooseView = useKeepInViewOnViewChange(
+    navigation,
+    itemsView,
+    setItemsView,
+  )
   // As the items area shows its placements, each with a heading to jump to: once both
   // reads are in, with an item to show (`RoadmapItemsArea`, `RoadmapItems`).
   const placementsShown =
@@ -267,6 +260,30 @@ function RoadmapView({
     hasGroupedItems(groups)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const addItemButtonRef = useRef<HTMLButtonElement>(null)
+  const viewPublishedLinkRef = useRef<HTMLAnchorElement>(null)
+  const { recordTriggerVisit } = useDraftSnapshotReturn({
+    tenantSlug,
+    roadmapId: roadmap.id,
+    contentReady: items.data !== undefined && organisations.data !== undefined,
+    triggerRef: viewPublishedLinkRef,
+    headingRef,
+  })
+
+  const activePublication = roadmap.draftStatus?.publication ?? null
+  const publicationActions =
+    tenantSlug !== null && activePublication !== null ? (
+      <Link
+        ref={viewPublishedLinkRef}
+        {...tenantLinks(tenantSlug).snapshot(
+          roadmap.id,
+          activePublication.snapshotId,
+        )}
+        onClick={recordTriggerVisit}
+        className={cn(actionLinkClasses, "hover:text-link-hover")}
+      >
+        {t("roadmaps.draftStatus.viewPublished")}
+      </Link>
+    ) : undefined
   const roadmapEdit = useRoadmapEdit(roadmap, shown)
   const movedMark = useMovedMark({
     roadmapId: roadmap.id,
@@ -344,6 +361,7 @@ function RoadmapView({
               />
             }
             access={<AssignedLeads roadmap={roadmap} leads={leads} />}
+            publicationActions={publicationActions}
             assignedLeads={
               leads.canManageLeads
                 ? { count: leads.leads?.length, onShow: showLeads }

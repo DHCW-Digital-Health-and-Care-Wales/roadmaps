@@ -118,7 +118,7 @@ _Settled 2026-12-14 in `STY-186` D3–D4 and `STY-187` D3–D4 (story grilling c
 
 - **Snapshot list, read-only single-snapshot view ("View published version") and choosing
   the latest or an earlier snapshot to publish/unpublish**: Pass 2
-  (`snapshots-and-publication-ux-analysis`, [STY-229](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-229-open-a-shareable-read-only-roadmap-snapshot.md),
+  (`snapshots-and-publication-ux-analysis`, [STY-229](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-229-open-a-shareable-read-only-roadmap-snapshot.md),
   [STY-188](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md)
   and [STY-218](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-218-choose-the-published-roadmap-version.md)).
 - **`RoadmapsPage` (`RoadmapCard`) and `RoadmapNavigation` server-backed cues, counts and

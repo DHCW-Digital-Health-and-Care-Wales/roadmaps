@@ -59,6 +59,10 @@ describe("API mode's routes (STY-109 D12, D15)", () => {
     ["/auth/signed-in", "/auth/signed-in"],
     ["/dhcw", "/$tenantSlug/"],
     ["/dhcw/families", "/$tenantSlug/families"],
+    [
+      "/dhcw/roadmaps/producta/snapshots/019b0000-0000-7000-8000-000000001001",
+      "/$tenantSlug/roadmaps/$roadmapId_/snapshots/$snapshotId",
+    ],
     ["/invitations/accept", "/invitations/accept"],
   ])(
     "matches %s to %s: a page of its own beats a tenant (D15)",
@@ -705,5 +709,16 @@ describe("API mode's invitation page (STY-112 D5, D15, D16)", () => {
     ).toBeInTheDocument()
     expect(router.state.location.href).not.toContain("token")
     expect(invitationToken.read()).toBeNull()
+  })
+
+  it("redirects a signed-out visitor on a snapshot link to sign-in with returnTo preserving the snapshot path and stripping query params (STY-188 D5, STY-229 S8)", async () => {
+    const snapPath =
+      "/dhcw/roadmaps/producta/snapshots/019b0000-0000-7000-8000-000000001001"
+    const { location } = await renderApi(`${snapPath}?from=meeting`, {
+      status: "ready",
+    })
+
+    expect(location().pathname).toBe("/sign-in")
+    expect(location().search).toEqual({ returnTo: snapPath })
   })
 })

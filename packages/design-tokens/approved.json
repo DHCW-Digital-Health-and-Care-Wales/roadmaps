@@ -161,6 +161,9 @@
     "--sidebar-accent-foreground": "#ffffff",
     "--sidebar-border": "rgba( 255, 255, 255, 0.2 )",
     "--sidebar-ring": "#ffeb3b",
+    "--snapshot-frame": "#7c2855",
+    "--snapshot-frame-foreground": "#ffffff",
+    "--snapshot-frame-hover": "#57133a",
     "--font-sans": "\"Roboto Variable\", Roboto, Arial, sans-serif",
     "--font-heading": "\"Roboto Variable\", Roboto, Arial, sans-serif",
     "--font-mono": "\"Fira Code\", \"Cascadia Mono\", Consolas, \"Courier New\", monospace",
@@ -244,6 +247,9 @@
     "--color-sidebar-accent-foreground": "#ffffff",
     "--color-sidebar-border": "rgba( 255, 255, 255, 0.2 )",
     "--color-sidebar-ring": "#ffeb3b",
+    "--color-snapshot-frame": "#7c2855",
+    "--color-snapshot-frame-foreground": "#ffffff",
+    "--color-snapshot-frame-hover": "#57133a",
     "--radius-sm": "calc(4px * 0.6)",
     "--radius-md": "calc(4px * 0.8)",
     "--radius-lg": "4px",
@@ -292,6 +298,9 @@
     "--status-danger-bg": "#6b140e",
     "--status-danger-fg": "#f7d4d1",
     "--status-danger-border": "#f7d4d1",
+    "--snapshot-frame": "#efd3e3",
+    "--snapshot-frame-foreground": "#0e1b2f",
+    "--snapshot-frame-hover": "#f0f4f5",
     "--shadow-control": "0 2px 0 #4c6272",
     "--shadow-control-edge": "0 2px 0 #afb8bf",
     "--shadow-card-bar": "0 4px 0 #4c6272",
@@ -331,7 +340,10 @@
     "--color-status-warning-border": "#fff59d",
     "--color-status-danger-bg": "#6b140e",
     "--color-status-danger-fg": "#f7d4d1",
-    "--color-status-danger-border": "#f7d4d1"
+    "--color-status-danger-border": "#f7d4d1",
+    "--color-snapshot-frame": "#efd3e3",
+    "--color-snapshot-frame-foreground": "#0e1b2f",
+    "--color-snapshot-frame-hover": "#f0f4f5"
   },
   "folded": {
     "--navigation-width": "--spacing(16)"

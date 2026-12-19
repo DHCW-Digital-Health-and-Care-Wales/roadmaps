@@ -18,7 +18,7 @@ the choice on its next successful update. This does not restore old content into
 
 ## Scope
 
-Add publication actions to [STY-229](STY-229-open-a-shareable-read-only-roadmap-snapshot.md)'s
+Add publication actions to [STY-229](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-229-open-a-shareable-read-only-roadmap-snapshot.md)'s
 read-only page and the draft header in API mode. Reuse STY-227's drafting port and
 publication handling, not the Sheets toggle. Follow
 [Pass 2, design 2B and recovery frames](../../analysis/snapshots-and-publication-ux-analysis.md#settled-design).

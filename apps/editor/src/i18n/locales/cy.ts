@@ -966,6 +966,51 @@ export const cy = {
         "Rydych chi'n gweld y drafft a rennir. Mae'r wefan gyhoeddus yn dangos y fersiwn a gyhoeddwyd ar {{date}}.",
       unpublishedChangesNoteFallback:
         "Rydych chi'n gweld y drafft a rennir. Mae'r wefan gyhoeddus yn dangos y fersiwn sydd wedi'i chyhoeddi ar hyn o bryd.",
+      viewPublished: "Gweld y fersiwn a gyhoeddwyd",
+    },
+    snapshots: {
+      dateTime: "{{date}}, {{time}}",
+      backToDraft: "Yn ôl at y drafft a rennir",
+      copyLink: "Copïo'r ddolen",
+      copyLinkName: "Copïo'r ddolen i'r fersiwn hon a gadwyd",
+      linkCopied: "Wedi copïo'r ddolen.",
+      linkCopyFailed:
+        "Doedd dim modd copïo'r ddolen yn awtomatig. Copïwch hi o far cyfeiriad eich porwr yn lle hynny.",
+      readOnlyStamp: "Darllen yn unig",
+      viewOnlyBadge: "Gweld yn unig",
+      kind: {
+        published: "Fersiwn a gyhoeddwyd",
+        latestDraft: "Drafft diweddaraf",
+        earlier: "Fersiwn cynharach",
+      },
+      savedBy: "Cadwyd gan {{author}}",
+      lastPublished: "Cyhoeddwyd ddiwethaf ar {{date}}",
+      author: {
+        system: "Y system",
+        platformJob: "Tasg y platfform",
+        unavailable: "Enw ddim ar gael",
+      },
+      loading: "Wrthi'n llwytho'r fersiwn a gadwyd…",
+      loadFailed: "Doedd dim modd llwytho'r fersiwn hon a gadwyd",
+      refreshFailed: "Doedd dim modd adnewyddu'r fersiwn hon a gadwyd",
+      expired:
+        "Mewngofnodwch eto i wirio'r fersiwn hon a gadwyd a beth sydd wedi'i gyhoeddi ar hyn o bryd.",
+      connectPrompt: "Mewngofnodwch i agor y fersiwn hon a gadwyd.",
+      empty: {
+        title: "Dim eitemau yn y fersiwn hon a gadwyd",
+        description:
+          "Doedd gan y fersiwn hon a gadwyd ddim eitemau map trywydd.",
+      },
+      notFound: {
+        title: "Dydy'r fersiwn hon a gadwyd ddim ar gael",
+        description:
+          "Dydy'r ddolen hon ddim yn cyfateb i fersiwn a gadwyd y gallwch chi ei hagor yma. Efallai iddi gael ei theipio'n anghywir, neu ei bod yn perthyn i fap trywydd nad oes gennych chi fynediad ato.",
+      },
+      unreadable: {
+        title: "Doedd dim modd darllen y fersiwn hon a gadwyd",
+        description:
+          "Mae'r fersiwn hon a gadwyd mewn fformat na all y golygydd hwn ei agor. Ewch yn ôl at y drafft a rennir i barhau i ddarllen neu olygu'r map trywydd.",
+      },
     },
     readOnly:
       "Dim ond gweinyddwyr ac arweinwyr cynnyrch penodedig sy'n gallu newid y map trywydd hwn.",

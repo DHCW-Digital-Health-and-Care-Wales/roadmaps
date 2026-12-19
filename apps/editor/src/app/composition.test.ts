@@ -12,6 +12,7 @@ import { editRoadmap } from "@/features/roadmaps/editing/pending-changes"
 import { errorEnvelope } from "@/infrastructure/roadmaps-api/testing/error-envelope"
 import { createTestMeResponse } from "@/infrastructure/roadmaps-api/testing/me-response"
 import { createTestRoadmapResponse } from "@/infrastructure/roadmaps-api/testing/roadmap-response"
+import { createTestSnapshotDetailResponse } from "@/infrastructure/roadmaps-api/testing/roadmap-snapshot-response"
 import { server } from "@/test/msw-server"
 
 import { composeApp } from "./composition"
@@ -71,6 +72,8 @@ describe("composeApp, Google Sheets mode (S1, S2)", () => {
     expect(services.assignmentsRepositoryFor(null)).toBeNull()
     expect(services.scratchRepositoryFor("dhcw")).toBeNull()
     expect(services.scratchRepositoryFor(null)).toBeNull()
+    expect(services.snapshotsRepositoryFor("dhcw")).toBeNull()
+    expect(services.snapshotsRepositoryFor(null)).toBeNull()
     expect(services.heldState.scratchSync.controllerFor("dhcw", "a")).toBeNull()
   })
 })
@@ -195,6 +198,36 @@ describe("composeApp, API mode (S1, D8, D13)", () => {
         ({ displayName }) => displayName,
       ),
     ).toEqual(["cwm-aur"])
+  })
+
+  it("reads each tenant's snapshots from that tenant's one repository, and none outside a tenant (STY-229 D1)", async () => {
+    const roadmapUuid = "c0ffee00-0000-4000-8000-000000000051"
+    const snapshotUuid = "019b0000-0000-7000-8000-000000001051"
+    server.use(
+      http.get(
+        `/api/v1/tenants/:tenantSlug/roadmaps/${roadmapUuid}/snapshots/${snapshotUuid}`,
+        ({ params }) =>
+          HttpResponse.json(
+            createTestSnapshotDetailResponse({
+              id: snapshotUuid,
+              note: `from ${String(params.tenantSlug)}`,
+            }),
+          ),
+      ),
+    )
+    const { snapshotsRepositoryFor } = await composeSignedIn()
+    const dhcw = snapshotsRepositoryFor("dhcw")
+    const cwmAur = snapshotsRepositoryFor("cwm-aur")
+
+    expect(snapshotsRepositoryFor(null)).toBeNull()
+    expect(snapshotsRepositoryFor("dhcw")).toBe(dhcw)
+    expect(cwmAur).not.toBe(dhcw)
+    expect(
+      await dhcw?.getSnapshot({ itemsLocation: roadmapUuid }, snapshotUuid),
+    ).toMatchObject({ status: "loaded", snapshot: { note: "from dhcw" } })
+    expect(
+      await cwmAur?.getSnapshot({ itemsLocation: roadmapUuid }, snapshotUuid),
+    ).toMatchObject({ status: "loaded", snapshot: { note: "from cwm-aur" } })
   })
 
   it("wires one scratch repository per tenant sharing that tenant's items revisions, isolated across tenants and cleared on sign-out (STY-225 S2, ADR-018)", async () => {

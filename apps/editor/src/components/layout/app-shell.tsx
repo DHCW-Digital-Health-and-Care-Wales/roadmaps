@@ -25,8 +25,11 @@ import {
 import { NavigationSidebar } from "./navigation-sidebar"
 import { MAIN_CONTENT_PADDING_CLASSES, PageContainer } from "./page-container"
 import { PhaseBanner } from "./phase-banner"
-import { UnpublishedAnnouncement } from "./unpublished-announcement"
-import { UnpublishedRoadmapsContext } from "./unpublished-roadmaps-context"
+import { ChangeCountAnnouncement } from "./change-count-announcement"
+import {
+  type NavigationChangeSummary,
+  NavigationChangeSummaryContext,
+} from "./navigation-change-summary"
 import { SkipLink } from "./skip-link"
 
 /**
@@ -54,12 +57,13 @@ export interface AppShellProps {
   /** Above the navigation, in `form`: whose workspace it is (STY-109 Design 1A). */
   navigationHead?: ((form: NavigationForm) => ReactNode) | undefined
   /**
-   * How many roadmaps have unpublished changes: the menu buttons carry a dot and say so
-   * while it is above 0 (STY-055 D4), and a screen reader is told when it changes (S4).
-   * The navigation draws its own count. A prop, not a context from the route, so a shell
-   * without a count is a type error.
+   * Reconciled navigation change summary (Sheets mode's pending edits or API mode's
+   * private edits and unpublished draft changes): the menu buttons carry a dot and say so
+   * while `count > 0` (STY-055 D4, STY-219 D2), and a screen reader is told when the
+   * confirmed count changes (S4, STY-219 D6). A prop, not a context from the route, so a
+   * shell without a summary is a type error.
    */
-  unpublishedRoadmaps: number
+  changeSummary: NavigationChangeSummary
   children: ReactNode
 }
 
@@ -114,7 +118,7 @@ export function AppShell({
   navigation,
   navigationSearch,
   navigationHead,
-  unpublishedRoadmaps,
+  changeSummary,
   children,
 }: AppShellProps) {
   const mainRef = useRef<HTMLElement>(null)
@@ -132,7 +136,7 @@ export function AppShell({
 
   return (
     <NavigationDrawerContext value={desktop ? null : drawer}>
-      <UnpublishedRoadmapsContext value={unpublishedRoadmaps}>
+      <NavigationChangeSummaryContext value={changeSummary}>
         <div
           className="flex min-h-svh"
           ref={frameRef}
@@ -141,7 +145,7 @@ export function AppShell({
           data-navigation={desktop ? (folded ? "folded" : "open") : undefined}
         >
           <SkipLink main={mainRef} />
-          <UnpublishedAnnouncement count={unpublishedRoadmaps} />
+          <ChangeCountAnnouncement summary={changeSummary} />
           {desktop ? (
             <NavigationSidebar
               folded={folded}
@@ -195,7 +199,7 @@ export function AppShell({
             <AppFooter />
           </div>
         </div>
-      </UnpublishedRoadmapsContext>
+      </NavigationChangeSummaryContext>
     </NavigationDrawerContext>
   )
 }

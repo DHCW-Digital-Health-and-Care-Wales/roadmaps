@@ -53,7 +53,7 @@ on 15 December 2026 ([STY-189 D3–D7](../backlog/_archive/EPC-027-editor-roadma
 | Group             | What to compare                                                                                                                   | Story                                                                                                                                                     |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1. Scan cards     | Assigned after reload, All after publishing an earlier version, Welsh in dark mode, a Viewer's list and a change in this tab only | [STY-189](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md) S1, S3, Q1, Q3 |
-| 2. Find a roadmap | Closed families, folded rail, phone drawer and narrowing after a save, as a Viewer and as an Admin                                | [STY-219](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-219-find-private-edits-and-unpublished-drafts-in-navigation.md) S2–S6                  |
+| 2. Find a roadmap | Closed families, folded rail, phone drawer and narrowing after a save, as a Viewer and as an Admin                                | [STY-219](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-219-find-private-edits-and-unpublished-drafts-in-navigation.md) S2–S6         |
 
 The first two passes cover editing, recovery and publication (STY-186–188, STY-198, STY-217–218, STY-225–229).
 Assignment management and Account have their own journeys (STY-168, 169, 197).
@@ -208,5 +208,5 @@ between the active filter's yellow bar and its label.
 
 On 16 December the owner split Pass 3. STY-189 D9–D15 cover the shared
 calculation, card wording and recovery boundaries.
-[STY-219 D1–D7](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-219-find-private-edits-and-unpublished-drafts-in-navigation.md#decisions)
+[STY-219 D1–D7](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-219-find-private-edits-and-unpublished-drafts-in-navigation.md#decisions)
 cover navigation wording, filtering, focus and announcements.

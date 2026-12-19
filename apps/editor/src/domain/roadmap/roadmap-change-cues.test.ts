@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  changeCueKind,
+  combineRoadmapChangeCues,
   hasAnyChangeCue,
   NO_CHANGE_CUES,
   reconcileRoadmapChangeCues,
@@ -180,5 +182,58 @@ describe("reconcileRoadmapChangeCues (STY-189 → STY-219)", () => {
       ["private-only", { unpublishedDraft: false, privateEdits: true }],
       ["both", { unpublishedDraft: true, privateEdits: true }],
     ])
+  })
+})
+
+describe("combineRoadmapChangeCues (STY-219 D3)", () => {
+  it("returns NO_CHANGE_CUES when empty or no roadmap carries a cue", () => {
+    expect(combineRoadmapChangeCues([])).toBe(NO_CHANGE_CUES)
+    expect(combineRoadmapChangeCues([NO_CHANGE_CUES, NO_CHANGE_CUES])).toBe(
+      NO_CHANGE_CUES,
+    )
+  })
+
+  it("unions reasons across different roadmaps in a closed family", () => {
+    expect(
+      combineRoadmapChangeCues([
+        NO_CHANGE_CUES,
+        { unpublishedDraft: true, privateEdits: false },
+      ]),
+    ).toEqual({ unpublishedDraft: true, privateEdits: false })
+
+    expect(
+      combineRoadmapChangeCues([
+        { unpublishedDraft: false, privateEdits: true },
+        NO_CHANGE_CUES,
+      ]),
+    ).toEqual({ unpublishedDraft: false, privateEdits: true })
+
+    expect(
+      combineRoadmapChangeCues([
+        { unpublishedDraft: true, privateEdits: false },
+        { unpublishedDraft: false, privateEdits: true },
+      ]),
+    ).toEqual({ unpublishedDraft: true, privateEdits: true })
+
+    // Accepts any iterable, such as Map.values() from reconcileRoadmapChangeCues.
+    const map = new Map([
+      ["a", { unpublishedDraft: true, privateEdits: false }],
+      ["b", { unpublishedDraft: false, privateEdits: true }],
+    ])
+    expect(combineRoadmapChangeCues(map.values())).toEqual({
+      unpublishedDraft: true,
+      privateEdits: true,
+    })
+  })
+})
+
+describe("changeCueKind (STY-219)", () => {
+  it.each([
+    [NO_CHANGE_CUES, null],
+    [{ unpublishedDraft: false, privateEdits: true }, "private"],
+    [{ unpublishedDraft: true, privateEdits: false }, "draft"],
+    [{ unpublishedDraft: true, privateEdits: true }, "both"],
+  ] as const)("maps %o to %s", (cues, expected) => {
+    expect(changeCueKind(cues)).toBe(expected)
   })
 })

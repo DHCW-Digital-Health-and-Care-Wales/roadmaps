@@ -7,31 +7,46 @@ import {
 } from "react"
 import { useTranslation } from "react-i18next"
 
+import type { NavigationChangeSummary } from "@/components/layout/navigation-change-summary"
+import { heldApiSessionOf } from "@/domain/auth/auth-client"
+import { combineRoadmapChangeCues } from "@/domain/roadmap/roadmap-change-cues"
+import { useAuth } from "@/features/auth/use-auth"
+import { useTenantPermission } from "@/features/auth/use-tenant-permission"
 import { useLanguage } from "@/i18n"
 
 import { usePendingChanges } from "../editing/pending-changes-context"
 import { groupRoadmaps } from "../group-roadmaps"
+import { useRoadmapChangeCues } from "../hooks/use-roadmap-change-cues"
 import { useRoadmaps } from "../hooks/use-roadmaps"
+import { useRoadmapScope } from "../roadmap-scope"
 import { narrowGroups, narrowToRoadmaps, searchKey } from "./narrow-roadmaps"
 import {
   type NavigationFocusTarget,
   type NavigationSearch,
   NavigationSearchContext,
 } from "./navigation-search-context"
+import { NAVIGATION_WORDING, navigationAudience } from "./navigation-wording"
 import { useClosedFamilies } from "./use-closed-families"
 
 /** How long typing pauses before a screen reader is told how many match (S6). */
 export const TYPING_PAUSE_MS = 600
 
 /**
- * Holds the navigation's search (STY-061), its closed families (STY-062) and whether the
- * count of unpublished changes narrows it (STY-063), above the shell, so the navigation
- * beside the page and in the drawer share them and they last between pages (D3). Its live
- * region says what the search finds once typing pauses (S6), that every roadmap shows once
- * it is cleared (S5), that every family closed or opened (STY-062 S3), and that only the
- * roadmaps with changes show, or every one again (STY-063 S1, S2); it is always in the
- * page, as the drawer the search may be in is not. Going to a roadmap opens its family
- * (STY-062 S5, D5).
+ * Holds the navigation's search (STY-061), its closed families (STY-062), the reconciled
+ * navigation change calculation (STY-219), and whether the count narrows it (STY-063,
+ * STY-219), above the shell, so the navigation beside the page, in the drawer, both phone
+ * Menu buttons and the shell's spoken total agree from one shared calculation and last
+ * between pages (D3, STY-219 D1–D7). Its live region says what the search finds once
+ * typing pauses (STY-061 S6), that every roadmap shows once it is cleared (S5), that
+ * every family closed or opened (STY-062 S3), and that only the matching roadmaps show,
+ * or every one again (STY-063 S1, S2; STY-219 D2, D5); it is always in the page, as the
+ * drawer the search may be in is not.
+ *
+ * In API mode it uses `useRoadmapChangeCues` and resets search, narrowing and spoken
+ * state on a change of person or organisation while keeping narrowing across refresh
+ * failure and same-organisation role changes while at least two matches remain
+ * (`STY-219` S6, D7). Google Sheets mode stays on tab pending edits untouched. Going to a
+ * roadmap opens its family (STY-062 S5, D5).
  */
 export function NavigationSearchProvider({
   children,
@@ -40,7 +55,18 @@ export function NavigationSearchProvider({
 }) {
   const { t } = useTranslation()
   const language = useLanguage()
+  const { mode, state: authState } = useAuth()
+  const isApiMode = mode === "api"
+  const tenantSlug = useRoadmapScope()
+  const personId = heldApiSessionOf(authState)?.personId ?? null
+  const scope = isApiMode ? `${personId ?? ""}:${tenantSlug ?? ""}` : ""
   const { data: roadmaps } = useRoadmaps()
+  const { changes: pendingChanges } = usePendingChanges()
+  const apiCues = useRoadmapChangeCues(roadmaps)
+  const editsAssigned = useTenantPermission(tenantSlug, "roadmaps:edit")
+  const editsAny = useTenantPermission(tenantSlug, "roadmaps:edit-any")
+
+  const [scopeState, setScopeState] = useState(scope)
   const [query, setQuery] = useState("")
   // Counts the keys typed, so each restarts the pause; 0 once cleared, so nothing is said.
   const [typed, setTyped] = useState(0)
@@ -49,19 +75,62 @@ export function NavigationSearchProvider({
   // Whether the count was pressed; `onlyChanged` says whether it narrows.
   const [pressed, setPressed] = useState(false)
   const focusOnShowRef = useRef<NavigationFocusTarget | null>(null)
-  const { changes } = usePendingChanges()
-  // Fewer than two roadmaps with changes leave nothing to narrow to (STY-063 S4).
-  if (pressed && changes.size < 2) setPressed(false)
+
+  // Reset search, narrowing and announcements immediately on a change of person or
+  // organisation so no previous organisation's results or spoken total leak (STY-219 S6, D7).
+  if (scopeState !== scope) {
+    setScopeState(scope)
+    setQuery("")
+    setTyped(0)
+    setSaid({ text: "", times: 0 })
+    setPressed(false)
+  }
+  useEffect(() => {
+    focusOnShowRef.current = null
+  }, [scope])
+
+  const hasPrivateCue =
+    apiCues.byId !== undefined &&
+    combineRoadmapChangeCues(apiCues.byId.values()).privateEdits
+  const wording =
+    NAVIGATION_WORDING[
+      navigationAudience({
+        isApiMode,
+        canEditInTenant: editsAssigned || editsAny,
+        hasPrivateCue,
+      })
+    ]
+
+  const summary: NavigationChangeSummary = {
+    count: isApiMode ? apiCues.byId?.size : pendingChanges.size,
+    countKey: wording.countKey,
+    menuKey: wording.menuKey,
+    scope,
+  }
+
+  const changedIds: ReadonlySet<string> = isApiMode
+    ? new Set(apiCues.byId?.keys() ?? [])
+    : new Set(pendingChanges.keys())
 
   const groups = roadmaps ? groupRoadmaps(roadmaps, language) : null
-  // The search narrows only while it shows: kept from before Disconnect, it waits for
-  // the roadmaps to be read again (S11).
+  // Fewer than two matching roadmaps (or an unread API list, whose count is `undefined`)
+  // ends narrowing; in Sheets mode an unread list still holds its tab count >= 2, so the
+  // pressed state waits until the list is read again (STY-063 S4, S9; STY-219 D5).
+  const matchCount = summary.count
+  const enoughMatches = matchCount !== undefined && matchCount >= 2
+  if (pressed && !enoughMatches) {
+    setPressed(false)
+  }
+  const canNarrow = groups !== null && enoughMatches
+
+  // The search narrows only while it shows: kept from before Disconnect in Sheets mode,
+  // it waits for the roadmaps to be read again (S11).
   const key = groups ? searchKey(query) : ""
   // The count narrows only while the roadmaps are read, as the search does. It empties
   // the search, so the two never narrow together.
-  const onlyChanged = pressed && groups !== null
+  const onlyChanged = pressed && canNarrow
   const found = onlyChanged
-    ? narrowToRoadmaps(groups, new Set(changes.keys()))
+    ? narrowToRoadmaps(groups, changedIds)
     : narrowGroups(groups ?? [], key, language)
 
   const families = useClosedFamilies(groups)
@@ -90,6 +159,10 @@ export function NavigationSearchProvider({
   const search: NavigationSearch = {
     groups,
     found,
+    summary,
+    changedIds,
+    changeCuesOf: apiCues.of,
+    canNarrow,
     query,
     key,
     type: (text) => {
@@ -105,10 +178,11 @@ export function NavigationSearchProvider({
     },
     onlyChanged,
     showChanged: () => {
+      if (!canNarrow) return
       setQuery("")
       setTyped(0)
       setPressed(true)
-      say(t("roadmaps.navigation.showingChanged", { count: changes.size }))
+      say(t(wording.showingKey, { count: matchCount }))
     },
     showEveryRoadmap: () => {
       // Spaces typed just before leave no pending saying to repeat it.

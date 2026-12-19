@@ -456,14 +456,15 @@ describe("A Product Lead assigned no roadmap (STY-196 S3)", () => {
 })
 
 describe("A roadmap whose access goes while narrowed to Assigned to you (STY-196 S5)", () => {
-  it("leaves the view at once, its changes still reachable from every roadmap", async () => {
+  it("leaves the view at once, dropping its private cue while its held edits stay reachable from every roadmap", async () => {
     matchMediaQueries(DESKTOP_WIDTH)
     const item = "First now"
-    const { user, router, repository, queryClient } = await renderList({
-      items: {
-        "nhs-wales-app": [createTestRoadmapItem(item, { id: "item-1" })],
-      },
-    })
+    const { user, router, repository, queryClient, heldState } =
+      await renderList({
+        items: {
+          "nhs-wales-app": [createTestRoadmapItem(item, { id: "item-1" })],
+        },
+      })
     await main().findAllByRole("list")
     await act(() =>
       router.navigate({
@@ -477,6 +478,11 @@ describe("A roadmap whose access goes while narrowed to Assigned to you (STY-196
       router.navigate({ to: "/$tenantSlug", params: { tenantSlug: "dhcw" } }),
     )
     await main().findAllByRole("list")
+    expect(
+      navigation().getByRole("link", {
+        name: "1 roadmap with your private edits or unpublished draft changes",
+      }),
+    ).toBeInTheDocument()
     await user.click(choice("Assigned to you (3)"))
 
     repository.coLead((listed) => {
@@ -489,11 +495,23 @@ describe("A roadmap whose access goes while narrowed to Assigned to you (STY-196
       await main().findByRole("button", { name: "Assigned to you (2)" }),
     ).toBeInTheDocument()
     expect(cardNames()).toEqual(["Cancer informatics", "Welsh Clinical Portal"])
+    // Loss of edit access clears the private-edits cue immediately (STY-189 D12, STY-219 D1)
+    // while keeping held local edits for recovery and the roadmap reachable from navigation
+    // and All roadmaps.
     expect(
-      navigation().getByRole("link", {
-        name: "1 roadmap has unpublished changes",
+      navigation().queryByRole("link", {
+        name: /your private edits|unpublished draft changes/i,
       }),
+    ).not.toBeInTheDocument()
+    expect(
+      navigation().getByRole("link", { name: "NHS Wales App" }),
     ).toBeInTheDocument()
+    expect(
+      heldState.pendingChanges
+        .storeFor("dhcw")
+        .getSnapshot()
+        .changes.has("nhs-wales-app"),
+    ).toBe(true)
 
     await user.click(choice("All roadmaps (5)"))
     expect(cardLink("NHS Wales App")).toBeInTheDocument()

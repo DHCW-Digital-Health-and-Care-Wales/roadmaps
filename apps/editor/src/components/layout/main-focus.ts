@@ -1,5 +1,5 @@
 import { useLocation } from "@tanstack/react-router"
-import { useEffect, useRef, type RefObject } from "react"
+import { useEffect, useEffectEvent, useRef, type RefObject } from "react"
 
 import { MAIN_ID } from "./main-landmark"
 
@@ -52,35 +52,132 @@ export function useFocusOnNavigation(target: RefObject<HTMLElement | null>) {
   }, [pathname, target])
 }
 
-/**
- * When the focused control inside `target` disappears (Connect once connected, Retry once
- * loaded), moves focus to `target` rather than leaving it on the document body, so
- * keyboard and screen reader users carry on from the new content.
- */
-export function useRescueFocus(target: RefObject<HTMLElement | null>) {
-  useEffect(() => {
-    const container = target.current
-    if (!container) return
-    let focused: Element | null = null
-    const track = (event: FocusEvent) => {
-      focused = event.target instanceof Element ? event.target : null
+function isEnclosingDrawer(
+  element: Element | null,
+  container: HTMLElement,
+): boolean {
+  return (
+    element instanceof HTMLElement &&
+    element.getAttribute("role") === "dialog" &&
+    element.contains(container)
+  )
+}
+
+function observeFocusLoss(
+  container: HTMLElement,
+  destination: () => HTMLElement | null,
+): () => void {
+  const doc = container.ownerDocument
+  // Seed from `activeElement` in case a ref callback moved focus inside `container`
+  // during the initial commit before `focusin` attached (e.g. opening from the rail).
+  let focused: Element | null =
+    doc.activeElement !== null && container.contains(doc.activeElement)
+      ? doc.activeElement
+      : null
+  const trackIn = (event: FocusEvent) => {
+    const target = event.target instanceof Element ? event.target : null
+    if (target && container.contains(target)) {
+      focused = target
+      return
     }
-    const observer = new MutationObserver(() => {
-      const lost =
-        document.activeElement === null ||
-        document.activeElement === document.body
-      if (focused && !focused.isConnected && lost) {
+    // Ignore an enclosing drawer `role="dialog"` catching focus after `focused` was
+    // removed from the DOM (before MutationObserver runs); any other focus move outside
+    // `container` is intentional and must not later be stolen back.
+    if (
+      focused &&
+      !focused.isConnected &&
+      isEnclosingDrawer(target, container)
+    ) {
+      return
+    }
+    focused = null
+  }
+  const trackOut = (event: FocusEvent) => {
+    const target = event.target instanceof Element ? event.target : null
+    if (!target || target !== focused) return
+    if (event.relatedTarget !== null) {
+      // Focus moved explicitly to another control (`focusin` will re-set `focused` if
+      // that control is inside `container`).
+      focused = null
+      return
+    }
+    // Chromium fires `focusout` synchronously before detaching a removed element (so
+    // `target.isConnected` is still `true` here) and when a control becomes natively
+    // disabled. Defer clearing to a microtask: by then a removed element is detached
+    // for MutationObserver below, while an intentional blur to `document.body` leaves
+    // `target` connected, enabled, and no longer `activeElement`.
+    queueMicrotask(() => {
+      if (
+        focused === target &&
+        doc.activeElement !== target &&
+        target.isConnected &&
+        !target.matches(":disabled")
+      ) {
         focused = null
-        container.focus({ preventScroll: true })
       }
     })
-    container.addEventListener("focusin", track)
-    observer.observe(container, { childList: true, subtree: true })
-    return () => {
-      container.removeEventListener("focusin", track)
-      observer.disconnect()
+  }
+  const observer = new MutationObserver(() => {
+    const active = doc.activeElement
+    // Inside a phone navigation drawer (Base UI Dialog popup), removing a focused child
+    // can fall focus back to that enclosing `role="dialog"`. Guarding with
+    // `active.contains(container)` ensures an unrelated modal dialog keeps focus.
+    const lost =
+      active === null ||
+      active === doc.body ||
+      isEnclosingDrawer(active, container)
+    if (focused && !focused.isConnected && lost) {
+      focused = null
+      destination()?.focus({ preventScroll: true })
     }
-  }, [target])
+  })
+  doc.addEventListener("focusin", trackIn, true)
+  container.addEventListener("focusout", trackOut)
+  observer.observe(container, { childList: true, subtree: true })
+  return () => {
+    doc.removeEventListener("focusin", trackIn, true)
+    container.removeEventListener("focusout", trackOut)
+    observer.disconnect()
+  }
+}
+
+/**
+ * When the focused control inside `target` disappears (Connect once connected, Retry once
+ * loaded, or a navigation filter button whose count dropped below two, `STY-219` D6),
+ * moves focus to `resolveTarget()` (defaulting to `target`) rather than leaving it on
+ * `document.body` or on an enclosing drawer `role="dialog"`, without disturbing focus
+ * that moved intentionally or into an unrelated modal dialog. Re-attaches automatically
+ * if `target.current` is replaced by a new element (for example when folding or opening
+ * the navigation rail).
+ */
+export function useRescueFocus(
+  target: RefObject<HTMLElement | null>,
+  resolveTarget?: () => HTMLElement | null,
+) {
+  const destination = useEffectEvent(() => resolveTarget?.() ?? target.current)
+  const observedRef = useRef<{
+    element: HTMLElement
+    stop: () => void
+  } | null>(null)
+
+  useEffect(() => {
+    const container = target.current
+    if (container === (observedRef.current?.element ?? null)) return
+    observedRef.current?.stop()
+    observedRef.current = null
+    if (!container) return
+    observedRef.current = {
+      element: container,
+      stop: observeFocusLoss(container, destination),
+    }
+  })
+
+  useEffect(() => {
+    return () => {
+      observedRef.current?.stop()
+      observedRef.current = null
+    }
+  }, [])
 }
 
 /**

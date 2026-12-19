@@ -573,5 +573,68 @@ for (const theme of THEMES) {
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
     })
+
+    test("navigation change cues across full sidebar, closed family, narrowed filter, folded rail and phone drawer (STY-219 S3)", async ({
+      page,
+      api,
+    }) => {
+      api.signIn()
+      api.moreRoadmaps(2)
+      api.draftAhead("nhs-wales-app")
+      api.withPrivateScratch("nhs-wales-app")
+      api.withPrivateScratch("service-1")
+      api.draftAhead("service-2")
+
+      await page.setViewportSize({ width: 1280, height: 900 })
+      await page.goto("./#/dhcw/")
+      const nav = page.getByRole("navigation", { name: "Roadmaps" })
+      const countButton = nav.getByRole("button", {
+        name: "3 roadmaps with your private edits or unpublished draft changes",
+      })
+      await expect(countButton).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+
+      // Closed family row carrying combined change icons.
+      await nav
+        .getByRole("button", { name: "Digital Services for the Public" })
+        .click()
+      await expect(
+        nav.getByRole("button", {
+          name: "Digital Services for the Public, contains roadmaps with your private edits or unpublished draft changes",
+        }),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+
+      // Narrowed changes filter with active yellow bar and spelled-out reasons.
+      await countButton.click()
+      await expect(
+        nav.getByText("Your private edits · Unpublished draft changes"),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+
+      // Folded rail (icon-free rows with count circle and initials).
+      await nav.getByRole("button", { name: "Fold the navigation" }).click()
+      await expect(
+        nav.getByRole("button", {
+          name: "3 roadmaps with your private edits or unpublished draft changes",
+        }),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+
+      // Phone viewport (375 px): header Menu trigger dot and open drawer narrowed with reasons.
+      await page.setViewportSize({ width: 375, height: 812 })
+      const menuButton = page.getByRole("banner").getByRole("button", {
+        name: "Menu, 3 roadmaps with your private edits or unpublished draft changes",
+      })
+      await expect(menuButton).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+
+      await menuButton.click()
+      const drawer = page.getByRole("dialog", { name: "Menu" })
+      await expect(
+        drawer.getByText("Your private edits · Unpublished draft changes"),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+    })
   })
 }

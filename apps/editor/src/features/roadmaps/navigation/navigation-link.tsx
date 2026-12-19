@@ -1,7 +1,7 @@
 import { createLink } from "@tanstack/react-router"
 import { ListFilterIcon } from "lucide-react"
 import type { ComponentProps, ReactElement, ReactNode, Ref } from "react"
-import { Trans } from "react-i18next"
+import { Trans, useTranslation } from "react-i18next"
 
 import { UnpublishedDot } from "@/components/layout/unpublished-dot"
 import {
@@ -10,32 +10,57 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import type { ContentLanguage } from "@/domain/roadmap/localised-text"
+import {
+  type ChangeCueKind,
+  changeCueKind,
+  type RoadmapChangeCues,
+} from "@/domain/roadmap/roadmap-change-cues"
 import { cn } from "@/lib/utils"
 
 import { ShownText } from "../components/content-text"
 import { RoadmapSwatch } from "../components/roadmap-swatch"
 import type { FoundPart } from "./narrow-roadmaps"
+import { NavigationChangeIcons } from "./navigation-change-icons"
+
+/** How a roadmap row represents changes: Sheets' yellow dot or API mode's 2C cues. */
+type NavigationRoadmapChanges =
+  | { readonly kind: "pending"; readonly unpublished: boolean }
+  | {
+      readonly kind: "cues"
+      readonly cues: RoadmapChangeCues
+      readonly showReason: boolean
+    }
 
 /** What marks a destination beside its name, and alone in a rail. */
 type NavigationMark =
   /** A page's icon, shown in both forms. */
   | { icon: ReactNode }
   /**
-   * A roadmap's colour as a strip, and in a rail its initials in place of its title; a dot
-   * after it while it has unpublished changes (STY-055 D1), which its name then says; in
-   * full, the part of its title the navigation's search found, underlined (STY-061 S1).
+   * A roadmap's colour as a strip, and in a rail its initials in place of its title;
+   * `changes` picks either Google Sheets' dot (`kind: "pending"`, STY-055 D1) or API
+   * mode's Pass 3 design 2C cues (`kind: "cues"`, solid colour strip without outline,
+   * right-aligned icons in full navigation, icon-free rail with tooltip and accessible
+   * name, and spelled-out reasons only in the changes filter —
+   * `docs/analysis/draft-and-scratch-navigation-cues-ux-analysis.md`, `STY-219` D3). In
+   * full search, the matched text is underlined (STY-061 S1).
    */
   | {
       colour: string | null
       initials: string
-      unpublished?: boolean
+      changes: NavigationRoadmapChanges
       found?: FoundPart | null
     }
   /**
-   * A number in a circle in a rail, and a dot beside the name in full; `narrows` ends it
-   * with a filter's icon in full, for the count that narrows the list (STY-063).
+   * A number in a circle in a rail; in full, Sheets mode leads with a dot
+   * (`decoration: "dot"`), while API mode omits the dot and shows a 4 px yellow bar with
+   * a 12 px gap before the text while pressed (`decoration: "active-bar"`, STY-189 D7,
+   * STY-219 2C3–2C5). `narrows` ends it with a filter's icon in full.
    */
-  | { count: number; narrows?: boolean }
+  | {
+      count: number
+      narrows?: boolean
+      decoration?: "dot" | "active-bar" | undefined
+    }
 
 /** What every entry takes, a link or the text that stands where one cannot lead. */
 interface NavigationEntryShape {
@@ -53,6 +78,18 @@ interface NavigationEntryProps
     Omit<ComponentProps<"a">, "children" | "className">,
     NavigationEntryShape {}
 
+const ROADMAP_CUE_STATE_KEYS = {
+  private: "roadmaps.navigation.changeStatePrivate",
+  draft: "roadmaps.navigation.changeStateDraft",
+  both: "roadmaps.navigation.changeStateBoth",
+} as const satisfies Record<ChangeCueKind, string>
+
+const ROADMAP_CUE_REASON_KEYS = {
+  private: "roadmaps.privateEdits.cue",
+  draft: "roadmaps.draftStatus.unpublishedChanges",
+  both: "roadmaps.navigation.changeReasonsBoth",
+} as const satisfies Record<ChangeCueKind, string>
+
 /**
  * The entry holding the current page, or a pressed button, is DHCW's active blue. The
  * entry carries it, not the link: on the link it would sort after the focus fill and hide
@@ -65,12 +102,20 @@ const entryClasses =
  * What a link and the text beside the links share: their size and place for the mark.
  * In a rail, icons and count circles sit centred while roadmap entries start-align so
  * every colour strip and pair of initials forms one column regardless of letter widths
- * (DEF-072).
+ * (DEF-072). An active API-mode filter button carries a 4 px yellow bar and 12 px gap
+ * before its text (`ps-4` = 16 px, `STY-189` D7).
  */
 function boxClasses(rail: boolean, mark: NavigationMark): string {
   const baseClasses =
     "relative flex min-h-10 items-center gap-2 rounded-lg py-2"
-  if (!rail) return cn(baseClasses, "px-2")
+  if (!rail) {
+    return cn(
+      baseClasses,
+      "count" in mark && mark.decoration === "active-bar"
+        ? "ps-4 pe-2"
+        : "px-2",
+    )
+  }
   return cn(
     baseClasses,
     "colour" in mark ? "ps-1.5 pe-1" : "justify-center px-1",
@@ -79,12 +124,14 @@ function boxClasses(rail: boolean, mark: NavigationMark): string {
 
 /**
  * A link on navy: white, DHCW's active blue on hover, yellow when focused, and bold for
- * the current page. Its dot turns dark while the link is yellow (`EntryDot`).
+ * the current page (and an active API-mode filter). Its marks turn dark while the entry
+ * is yellow (`EntryDot`, `NavigationChangeIcons`).
  */
 function linkClasses(rail: boolean, mark: NavigationMark): string {
   return cn(
     boxClasses(rail, mark),
     "group/entry outline-none hover:bg-sidebar-accent focus-visible:focus-fill aria-[current=page]:font-bold",
+    "count" in mark && mark.decoration === "active-bar" && "font-bold",
   )
 }
 
@@ -92,8 +139,8 @@ function linkClasses(rail: boolean, mark: NavigationMark): string {
 const dotClasses = "bg-focus group-focus-visible/entry:bg-focus-foreground"
 
 /**
- * The dot of an entry with unpublished changes, at the end of the name, and in a rail at
- * the corner of the mark.
+ * The dot of an entry with unpublished changes in Google Sheets mode, at the end of the
+ * name, and in a rail at the corner of the mark.
  */
 function EntryDot({ rail }: { rail: boolean }) {
   return (
@@ -108,20 +155,36 @@ function EntryDot({ rail }: { rail: boolean }) {
 
 /**
  * What a screen reader reads, and a tooltip says, for an entry: its name, and for a
- * roadmap with unpublished changes the whole phrase, as its dot shows nothing in words.
- * A roadmap's English title in Welsh stays marked in it.
+ * roadmap with changes the whole phrase, as its mark shows nothing in words. A roadmap's
+ * English title in Welsh stays marked in it.
  */
 function spokenName({ name, nameLang, mark }: NavigationEntryShape): ReactNode {
   const shown = <ShownText content={{ text: name, lang: nameLang }} />
-  return "unpublished" in mark && mark.unpublished ? (
-    <Trans i18nKey="roadmaps.navigation.changed" components={{ name: shown }} />
-  ) : (
-    shown
-  )
+  if ("colour" in mark) {
+    if (mark.changes.kind === "cues") {
+      const kind = changeCueKind(mark.changes.cues)
+      if (kind !== null) {
+        return (
+          <Trans
+            i18nKey={ROADMAP_CUE_STATE_KEYS[kind]}
+            components={{ name: shown }}
+          />
+        )
+      }
+    } else if (mark.changes.unpublished) {
+      return (
+        <Trans
+          i18nKey="roadmaps.navigation.changed"
+          components={{ name: shown }}
+        />
+      )
+    }
+  }
+  return shown
 }
 
 interface EntryLabelProps extends NavigationEntryShape {
-  /** What a screen reader reads where the name is shown in part or with a dot. */
+  /** What a screen reader reads where the name is shown in part or with a mark. */
   spoken: ReactNode
 }
 
@@ -130,6 +193,7 @@ interface EntryLabelProps extends NavigationEntryShape {
  * after its icon and a roadmap's title after the initials that begin its name.
  */
 function EntryLabel({ rail, name, nameLang, mark, spoken }: EntryLabelProps) {
+  const { t } = useTranslation()
   if ("icon" in mark) {
     return (
       <>
@@ -154,7 +218,14 @@ function EntryLabel({ rail, name, nameLang, mark, spoken }: EntryLabelProps) {
       </>
     ) : (
       <>
-        <UnpublishedDot className={dotClasses} />
+        {mark.decoration === "active-bar" && (
+          <span
+            aria-hidden="true"
+            data-slot="active-filter-bar"
+            className="pointer-events-none absolute inset-y-0 start-0 w-1 rounded-s-lg bg-focus group-focus-visible/entry:hidden"
+          />
+        )}
+        {mark.decoration === "dot" && <UnpublishedDot className={dotClasses} />}
         <span className="min-w-0 wrap-break-word">{name}</span>
         {mark.narrows && (
           <ListFilterIcon
@@ -165,29 +236,64 @@ function EntryLabel({ rail, name, nameLang, mark, spoken }: EntryLabelProps) {
       </>
     )
   }
-  const unpublished = mark.unpublished === true
+
+  const changes = mark.changes
+  const unpublished = changes.kind === "pending" && changes.unpublished
+  const cues = changes.kind === "cues" ? changes.cues : undefined
+  const cueKind = cues ? changeCueKind(cues) : null
+  const reasonKey =
+    !rail && changes.kind === "cues" && changes.showReason && cueKind !== null
+      ? ROADMAP_CUE_REASON_KEYS[cueKind]
+      : null
+  const hasSpokenState = unpublished || cueKind !== null
+
   return (
     <>
-      <RoadmapSwatch colour={mark.colour} />
+      <RoadmapSwatch colour={mark.colour} solid={changes.kind === "cues"} />
       {rail ? (
         <>
           {/* The initials shown begin its name, so speech input can say them (WCAG 2.5.3). */}
           <span className="text-body-xs font-bold">{mark.initials}</span>{" "}
+          <span className="sr-only">{spoken}</span>
+          {unpublished && <EntryDot rail />}
+        </>
+      ) : reasonKey !== null ? (
+        <>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="flex min-w-0 items-center gap-2">
+              <span
+                lang={nameLang}
+                aria-hidden="true"
+                className="min-w-0 wrap-break-word"
+              >
+                <FoundName name={name} found={mark.found ?? null} />
+              </span>
+              {cues && <NavigationChangeIcons cues={cues} focusGroup="entry" />}
+            </span>
+            <span
+              aria-hidden="true"
+              data-slot="navigation-change-reason"
+              className="text-body-xs font-normal wrap-break-word"
+            >
+              {t(reasonKey)}
+            </span>
+          </span>
           <span className="sr-only">{spoken}</span>
         </>
       ) : (
         <>
           <span
             lang={nameLang}
-            aria-hidden={unpublished || undefined}
+            aria-hidden={hasSpokenState || undefined}
             className="min-w-0 wrap-break-word"
           >
             <FoundName name={name} found={mark.found ?? null} />
           </span>
-          {unpublished && <span className="sr-only">{spoken}</span>}
+          {hasSpokenState && <span className="sr-only">{spoken}</span>}
+          {unpublished && <EntryDot rail={false} />}
+          {cues && <NavigationChangeIcons cues={cues} focusGroup="entry" />}
         </>
       )}
-      {unpublished && <EntryDot rail={rail} />}
     </>
   )
 }
@@ -271,7 +377,7 @@ export const NavigationLink = createLink(NavigationEntry)
 
 /**
  * An entry that says something and leads nowhere, drawn as a link is: the count of
- * unpublished changes while there is no roadmap to lead to, and no button to press.
+ * changes while there is no roadmap to lead to, and no button to press.
  */
 export function NavigationText({ rail, name, mark }: NavigationEntryShape) {
   return (
@@ -299,10 +405,10 @@ interface NavigationButtonProps extends NavigationEntryShape {
 
 /**
  * An entry that does something rather than leads somewhere, drawn as a link is, and
- * pressed or not as a toggle: the count of unpublished changes while two or more
- * roadmaps have them, which shows only those roadmaps (STY-063). A plain `<button>` in the
- * links' classes, not `Button variant="navigation"`, whose bold type and press shift would
- * set it apart from the entries around it.
+ * pressed or not as a toggle: the count of matching roadmaps while two or more qualify,
+ * which shows only those roadmaps (STY-063, STY-219). A plain `<button>` in the links'
+ * classes, not `Button variant="navigation"`, whose bold type and press shift would set it
+ * apart from the entries around it.
  */
 export function NavigationButton({
   rail,

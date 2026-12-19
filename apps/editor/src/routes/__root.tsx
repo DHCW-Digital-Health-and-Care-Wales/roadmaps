@@ -18,9 +18,9 @@ import {
 } from "@/features/auth/use-auth-notice"
 import { useShell } from "@/features/auth/use-shell"
 import { DisconnectQuestion } from "@/features/roadmaps/editing/disconnect-question"
-import { useChangedRoadmapCount } from "@/features/roadmaps/editing/pending-changes-context"
 import { RoadmapListViewProvider } from "@/features/roadmaps/list-view/roadmap-list-view-provider"
 import { NavigationSearchBox } from "@/features/roadmaps/navigation/navigation-search"
+import { useNavigationSearch } from "@/features/roadmaps/navigation/navigation-search-context"
 import { NavigationSearchProvider } from "@/features/roadmaps/navigation/navigation-search-provider"
 import { OrganisationBand } from "@/features/roadmaps/navigation/organisation-band"
 import { RoadmapNavigation } from "@/features/roadmaps/navigation/roadmap-navigation"
@@ -70,29 +70,33 @@ function HeaderActions() {
  * as signing out does, lets it go.
  */
 function WorkspaceLayout() {
-  const unpublishedRoadmaps = useChangedRoadmapCount()
   return (
     <NavigationSearchProvider>
-      <RoadmapListViewProvider>
-        <AppShell
-          headerActions={<HeaderActions />}
-          navigation={(form, openNavigation) => (
-            <RoadmapNavigation form={form} onOpenNavigation={openNavigation} />
-          )}
-          navigationSearch={(form, openNavigation) => (
-            <NavigationSearchBox
-              form={form}
-              onOpenNavigation={openNavigation}
-            />
-          )}
-          navigationHead={(form) => <OrganisationBand form={form} />}
-          unpublishedRoadmaps={unpublishedRoadmaps}
-        >
-          <AuthNotice />
-          <Outlet />
-        </AppShell>
-      </RoadmapListViewProvider>
+      <WorkspaceShell />
     </NavigationSearchProvider>
+  )
+}
+
+/** Feeds the navigation provider's reconciled change summary into `AppShell`. */
+function WorkspaceShell() {
+  const { summary } = useNavigationSearch()
+  return (
+    <RoadmapListViewProvider>
+      <AppShell
+        headerActions={<HeaderActions />}
+        navigation={(form, openNavigation) => (
+          <RoadmapNavigation form={form} onOpenNavigation={openNavigation} />
+        )}
+        navigationSearch={(form, openNavigation) => (
+          <NavigationSearchBox form={form} onOpenNavigation={openNavigation} />
+        )}
+        navigationHead={(form) => <OrganisationBand form={form} />}
+        changeSummary={summary}
+      >
+        <AuthNotice />
+        <Outlet />
+      </AppShell>
+    </RoadmapListViewProvider>
   )
 }
 

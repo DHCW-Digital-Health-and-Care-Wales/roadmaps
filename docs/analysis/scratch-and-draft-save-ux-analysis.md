@@ -124,7 +124,7 @@ _Settled 2026-12-14 in `STY-186` D3–D4 and `STY-187` D3–D4 (story grilling c
 - **`RoadmapsPage` (`RoadmapCard`) and `RoadmapNavigation` server-backed cues, counts and
   narrowed filter**: Pass 3 (`draft-and-scratch-navigation-cues-ux-analysis`,
   [STY-189](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md)
-  and [STY-219](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-219-find-private-edits-and-unpublished-drafts-in-navigation.md)).
+  and [STY-219](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-219-find-private-edits-and-unpublished-drafts-in-navigation.md)).
   Pass 1 frames therefore keep the shipped `RoadmapNavigation` sidebar unchanged (all 12
   active roadmaps across 5 groups). While `STY-187` ships ahead of `STY-219`, the
   unchanged sidebar says _"1 roadmap has unpublished changes"_ for local private edits

@@ -24,7 +24,7 @@ API-only tenant list administration port (`domain/`, `infrastructure/roadmaps-ap
 **Given** a Tenant Admin (`adminPort !== null && mayEdit`) viewing the shared lists page in API mode
 **When** they choose Add a category, enter a valid English name and optional Welsh name (each within 300 code points, applying `CHO-080`'s settled rule; layout per `shared-lists-ux-analysis`, no control-level `lang` per `ADR-008`) in the side panel and submit
 **Then** the editor validates locally against blank English input and already-listed names, calls `POST /api/v1/tenants/{tenantSlug}/categories` with a client `UUID7`, `name: { en, cy: nameCy || null }` and a fresh `Idempotency-Key`, refreshes the tenant's categories cache so roadmap add/edit dialogs offer the new category immediately, closes the side panel and announces the addition accessibly (displaying any Welsh name with `<WrittenText written="cy">`)
-**And** a `409 category.name_taken` refusal keeps the panel open with a field-level duplicate-name error (including when a retired category holds the name)
+**And** a `409 category.name_taken` refusal keeps the panel open with a field-level duplicate-name error (including when a retired category holds the name), and a `409 category.limit_reached` refusal (`CHO-082` D6) maps to a typed `{ status: "limit-reached" }` outcome handled by an exhaustive switch keeping the panel open with an English and Welsh notice pointing to Digital Health and Care Wales support
 
 ### S2: A Tenant Admin changes a category with usage-backed confirmation and conflict review
 
@@ -77,6 +77,7 @@ Follow `apps/editor/AGENTS.md` seams: pure domain tests for category input check
 - **D2** (owner, 2026-12-18): Include optional Welsh name editing (`name.cy`) on Add and Change now (layout chosen in `shared-lists-ux-analysis`, no control-level `lang` per `ADR-008`, `<WrittenText written="cy">` on display); reference-list names are edited as English + optional Welsh pairs distinct from deferred Welsh roadmap-prose editing. Resolves former Q2.
 - **D3** (owner, 2026-12-18): Back blast-radius confirmation with `GET /categories/{categoryId}/usage` (`STY-242` S4) so both active drafts and pinned active publications are reported, noting that unsaved private edits aren't counted.
 - **D4** (agent, 2026-12-18, Opus review): Gate all Categories write controls on `adminPort !== null && mayEdit` and hold that gate with a standing Sheets-mode page test, because `useTenantPermission` returns `true` for every permission in Sheets mode.
+- **D5** (owner, 2026-12-19, `CHO-082` grilling D4 & D6): Map `409 category.limit_reached` to a typed `{ status: "limit-reached" }` outcome handled by an exhaustive switch in the Add category form, keeping typed inputs and showing an English and Welsh notice pointing to Digital Health and Care Wales support (never proactively disabling Add).
 
 ## Starting point
 

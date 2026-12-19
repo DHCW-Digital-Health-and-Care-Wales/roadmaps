@@ -1,52 +1,73 @@
 # CHO-082: A tenant's lists hold a bounded number of entries
 
-- **Status**: Needs grilling — whether to cap a tenant's lists against `'lists'` snapshot history that grows quadratically (Q1–Q5)
+- **Status**: Proposed — cap all four tenant lists (`10,000` tags; `200` each for families, categories and organisations) counting active and retired entries under the `'lists'` lock after `CHO-134` moves tags off `'lists'` snapshots, with per-list `409` codes, typed editor outcomes, support-recourse en/cy copy and non-blocking importer warnings (D1–D7)
 - **Type**: Chore
-- **Area**: API + Infrastructure + Features/UI + i18n (en + cy)
+- **Area**: API + Domain + Infrastructure + Features/UI + i18n (en + cy) + Docs
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../EPC-026-roadmaps-lists-and-versioned-api/README.md)
-- **Depends on**: [STY-144](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-144-tenant-tags-match-or-create-api.md) (Done)
-- **Binding ADRs**: ADR-015 §Model the domain, not the spreadsheet, §History; ADR-017 §Errors; ADR-019; ADR-020
-- **Suggested model**: Sonnet — a count under the `'lists'` lock, one error code and the editor's handling of it
+- **Depends on**: [STY-144](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-144-tenant-tags-match-or-create-api.md) (Done), [CHO-134](CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md) (hard — moves `tags` off `'lists'` snapshots so a `10,000`-tag cap carries no `O(N²)` snapshot growth), [CHO-101](CHO-101-guard-lists-writes-against-concurrent-access-changes.md) (preferred order — `hold_caller_membership` runs right after `open` ahead of the cap check)
+- **Binding ADRs**: ADR-008, ADR-015 §Model the domain, not the spreadsheet, §History; ADR-017 §Errors, §The contract with the editor; ADR-019; ADR-020
+- **Suggested model**: Sonnet — shared `list_limits` constants and `refuse_past_cap` helper under the `'lists'` lock, per-list `409` `ErrorCode`s, typed editor outcomes for Save and Add family with en/cy copy, and non-blocking importer warnings
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
-Any write to a family, category, organisation or tag stores a snapshot of all four of the
-tenant's lists, retired entries included, and no list limits its entries. History
-therefore grows with the square of the entries added, and every Product Lead can add a tag
-by typing it. Raised by the security review of
+No tenant list limits how many entries it can hold, every Product Lead can add a tag by
+typing it, and before `CHO-134` every list write copied all four lists (retired rows
+included) into a `'lists'` snapshot (`O(N²)` storage). Raised by the security review of
 [PR #477](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/477)
-(`STY-144`, P3) and the owner's follow-up question. Nothing has hit it. Done is the
-owner's answers to Q1–Q5, and what they set built.
+(`STY-144`, P3) and the owner's follow-up question. Nothing has hit it.
+
+With `CHO-134` moving `tags` history out of `'lists'` snapshots into `O(1)`
+`change_summaries`, done is a shared application-level cap across all four tenant lists —
+`10,000` tags (pure abuse ceiling) and `200` each for families, categories and
+organisations — counting active and retired entries under the `'lists'` lock with no
+database constraint, per-list `409` `ErrorCode`s (`tag.limit_reached`,
+`family.limit_reached`, inherited by `STY-242`/`STY-243`), typed editor outcomes on Save
+and Add family with English and Welsh support-recourse copy, a short `ADR-015` amendment
+(plus an `ADR-020` cross-reference), and non-blocking `roadmaps-import-sheets` warnings.
 
 ## Measurement
 
-At `1fe7ba89`. `sign_off_lists_change_set_internal`
-(`apps/api/src/roadmaps_api/migrations/versions/0008_organisations_and_tags.sql`) builds
-one `schema_version = 2` `'lists'` snapshot from every row of the tenant's `families`,
-`categories`, `organisations` and `tags`, filtering on the tenant only, so retired rows
-stay in it.
+Originally recorded at `1fe7ba89` and re-verified at `1a1695dd2`:
 
-| List          | Write routes and permission                                           | Limit on entries | Verdict                                       |
-| ------------- | --------------------------------------------------------------------- | ---------------- | --------------------------------------------- |
-| Families      | `POST /families`, `PATCH /families/{familyId}`; `lists:edit` (Admins) | None             | Open to Tenant Admins                         |
-| Categories    | None yet (post-parity `EPC-026`); `lists:edit`                        | None             | In every snapshot; no API way to add one      |
-| Organisations | None yet (post-parity `EPC-026`); `lists:edit`                        | None             | In every snapshot; no API way to add one      |
-| Tags          | `POST /tags`; `tags:edit` (Admins, Leads)                             | None             | Open to every Product Lead, the sharpest case |
+- `sign_off_lists_change_set_internal`
+  (`apps/api/src/roadmaps_api/migrations/versions/0015_site_reader_categories.sql`) builds
+  a `schema_version = 3` `'lists'` snapshot holding every row of `families`, `categories`
+  (with `key` and `position`), `organisations` and `tags` for the tenant, retired rows
+  included. `CHO-134` moves `tags` off `'lists'` snapshots (`schema_version = 4`) ahead
+  of this chore so only families, categories and organisations enter snapshots.
+- Since `STY-186` / `STY-220` / `STY-221`, `ApiRoadmapRepository.publishRoadmapChanges`
+  is retired. Newly typed item tags stay private in `roadmap_scratches.payload.newTags`
+  (`PUT …/scratch`, capped at `SCRATCH_MAX_LINKS = 100` per scratch, writing no `tags`
+  rows) until Save, when `ScratchSyncController` (`scratch-sync/save.ts`) resolves them
+  sequentially through `ApiRoadmapScratchRepository.resolveTags` (`POST /tags` per tag)
+  before `PUT …/scratch` and `POST …/save` or `POST …/save-and-publish`. A tag created
+  before a later tag refusal or save conflict remains in the tenant's tag list.
+- `AddFamilyForm` (`apps/editor/src/features/roadmaps/families/add-family-form.tsx:46-53`)
+  maps every `FamilyOutcome` other than `"saved"` and `"unconfirmed"` into
+  `refuse({ name: "taken" })`, and `ResolveTagsOutcome`
+  (`apps/editor/src/domain/roadmap/roadmap-scratch-repository.ts:137-149`) currently has
+  only `"resolved"` and `"retired"`, mapping retired tags into Sheets-shared
+  `not-listed`.
+- `STY-110` established the repo's per-tenant cap precedent (`PENDING_LIMIT = 100` in
+  `services/invitations.py:44`, `409 invitation.pending_limit_reached` with `params = {}`,
+  mapped to `{ kind: "unknown", retryable: false }` in `api-error.ts` and turned into a
+  typed domain outcome in the repository adapter).
 
-What makes tags the sharpest case:
+| List          | Write routes and permission                                           | Limit on entries | Verdict                                                        |
+| ------------- | --------------------------------------------------------------------- | ---------------- | -------------------------------------------------------------- |
+| Families      | `POST /families`, `PATCH /families/{familyId}`; `lists:edit` (Admins) | None             | Enforce `200` on `POST /families` (`409 family.limit_reached`) |
+| Categories    | Planned in `STY-242` (`POST`/`PATCH /categories`); `lists:edit`       | None             | Shared `refuse_past_cap` helper; `STY-242` enforces `200`      |
+| Organisations | Planned in `STY-243` (`POST`/`PATCH /organisations`); `lists:edit`    | None             | Shared `refuse_past_cap` helper; `STY-243` enforces `200`      |
+| Tags          | `POST /tags`; `tags:edit` (Admins, Leads)                             | None             | Enforce `10,000` on `POST /tags` (`409 tag.limit_reached`)     |
 
-- `tags:edit` is a role permission (`apps/api/src/roadmaps_api/authz/permissions.py`), so a
-  Product Lead holds it with no roadmap assigned. `lists:edit` is the Admin's alone.
-- A tag is free text typed on an item. `ApiRoadmapRepository` adds each new one through
-  `POST /tags` before it writes the scratch, so a save then refused or failed leaves its
-  tags in the list.
-- No API or UI renames or retires a tag (post-parity `EPC-026`), and retiring one would
-  not take it out of later snapshots.
-
-The size of one snapshot holding only tags, entries shaped as the migration builds them,
-with short synthetic English names and no Welsh name (PostgreSQL 18.7, `pg_column_size`
-of the stored `jsonb`; real names will compress less well):
+Reference snapshot-size measurements from `1fe7ba89` (tags-only `jsonb`, short synthetic
+English names, no Welsh name, PostgreSQL 18.7 `pg_column_size` — demonstrating why
+`CHO-134` must remove `tags` from `'lists'` snapshots before raising the tag ceiling to
+`10,000`, while `200` each for families, categories and organisations stays small for
+typical short names at roughly `25–50 kB` per v4 snapshot — and roughly `0.5–1.5 MB`
+worst-case if all 600 entries carry maximum-length 300-code-point English and Welsh
+names):
 
 | Tags   | One snapshot, as text | One snapshot, stored | Stored by adding them one at a time (about N × size / 2) |
 | ------ | --------------------- | -------------------- | -------------------------------------------------------- |
@@ -63,68 +84,144 @@ raced past.
 
 ### S1: An entry past a list's cap is refused and nothing is written
 
-**Given** a tenant whose list holds as many entries as its cap (the lists Q1 caps, counted
-as Q2 says)
+**Given** a tenant whose list holds as many total entries (active plus retired,
+`WHERE tenant_id = :tenant_id` under forced RLS) as its cap (`10,000` for tags, `200`
+each for families, categories and organisations — held as `Final` constants in a shared
+pure module such as `roadmaps_api.list_limits` usable by services and `sheets_import`,
+checked through one shared `refuse_past_cap` helper backed by
+`TenantListsRepository.count(model)`)
 **When** a caller holding the list's write permission sends a request that would add one
-more (`POST /tags` with a name no tag holds, or `POST /families`, and, when their routes
-land, a category's or an organisation's)
-**Then** the API answers the refusal Q4 sets, with no change set, no new `'lists'`
-revision and no snapshot, while a `POST /tags` name that an active tag holds still answers
-that tag, and an exact replay of an earlier addition still answers it
+more (`POST /tags` with a name no tag holds, or `POST /families`, and — when their routes
+land — `STY-242`'s `POST /categories` and `STY-243`'s `POST /organisations`)
+**Then**:
 
-### S2: A save that needs a tag past the cap says so
+- Under the `'lists'` lock, checks run in order: `open` → `hold_caller_membership`
+  (`CHO-101`) → exact replay (`opened.is_replay` still answers `201` or `404` if retired)
+  → on `POST /tags`, `tag_named` (an active tag still answers `200` with nothing written,
+  keeping mid-loop network retries safe under a new `Idempotency-Key`; a retired tag
+  still answers `409 tag.retired` and discards the open change set) → `count >= cap` →
+  `INSERT` → `sign_off` → `commit`
+- On `count >= cap`, the API rolls back with no change set, no new `'lists'` revision and
+  no snapshot, and answers `409 Conflict` with per-list `ErrorCode` (`tag.limit_reached`
+  on `POST /tags`, `family.limit_reached` on `POST /families`; `STY-242` adds
+  `category.limit_reached` and `STY-243` adds `organisation.limit_reached`) and
+  `params = {}`, with no database constraint (leaving non-HTTP writers unblocked)
+- Because `count` reads only the caller's `tenant_id` and never `id`, same-tenant and
+  cross-tenant `id` collisions remain indistinguishable; at the cap, `family.limit_reached`
+  masks `family.name_taken` cleanly
+- `PATCH /families/{familyId}` (and future `PATCH`, `retire` and `STY-244` `reinstate`
+  routes) remain unblocked even when a tenant is at or above its cap
+- `pnpm api:contract` updates OpenAPI and `@roadmaps/api-types` with zero drift,
+  `api-error.ts` maps both new codes exhaustively to `{ kind: "unknown", retryable: false }`,
+  and delivery records a short `ADR-015` amendment (with a one-line cross-reference in
+  `ADR-020`) naming the caps, the tenant-wide cap-exhaustion residual and its operator
+  recovery path (D5)
 
-**Given** the editor in API mode, on a tenant whose tags are at their cap
-**When** a Product Lead saves changes that name a new tag
-**Then** the roadmap is not written, the pending changes are kept, and the editor says in
-English and Welsh that the tenant can hold no more tags, as Q4 sets
+### S2: Editor Save (with pending `newTags`) and Add family handle cap refusals in English and Welsh
 
-## Open questions
+**Given** the editor in API mode, on a tenant whose tags or product families are at their
+cap
+**When** a Product Lead saves changes (`Save` or `Save and publish`) that name one or more
+new tags, or a Tenant Admin submits `Add a product family`
+**Then**:
 
-- **Q1**: Which lists are capped? A Product Lead can add only tags; a Tenant Admin can add
-  families too; all four share one snapshot.
-  - (a) All four (recommended) — built now for tags and families; the story that adds a
-    category's or an organisation's write route adds its cap.
-  - (b) Tags alone — closes the Product Lead's way in; S1 drops families, and the other
-    three stay unbounded, for Admins only.
-- **Q2**: Does a cap count retired entries? No route retires one yet, so the two differ
-  only once one does: an Admin at the cap then retires a tag and adds another.
-  - (a) Count active and retired (recommended) — every snapshot stays bounded; retiring
-    frees no room, so a tenant at its cap needs the cap raised.
-  - (b) Count active only — retiring frees room, but retired entries stay in every
-    snapshot and keep their names (ADR-015), so adding and retiring grows it without end.
-- **Q3**: What are the caps? At the cap, nobody in the tenant can add another entry.
-  - (a) 1,000 tags and 200 of each other list (recommended) — the tags alone take about
-    29 kB of each stored snapshot, and 15 MB to add one at a time (Measurement); the
-    other three lists add to both.
-  - (b) 500 tags and 100 of each other list — about 15 kB and 4 MB for the tags alone;
-    reached sooner.
-- **Q4**: What does a refusal answer? A Product Lead saving an item with a new tag, in a
-  tenant at its cap, is told why the save failed.
-  - (a) `409` with a new domain `ErrorCode`, as `tag.retired` is, and its own editor
-    message (recommended) — the API checks under the `'lists'` lock, with no database
-    constraint, so a writer other than these routes is not held to the cap.
-    `ApiRoadmapRepository` gains handling for the code, without which it rejects the save
-    as an unexpected failure.
-  - (b) `422 request.invalid` with its own error type — no new code, but a well-formed
-    request reads as malformed, and the editor reads the error type to say why.
-- **Q5**: Is a cap enough, or is more needed against repeated writes? A cap bounds each
-  snapshot, and how many snapshots tag adds store while no route changes a tag; an Admin
-  renaming a family back and forth still stores one each time.
-  - (a) The cap alone (recommended) — write rate stays at the edge (ADR-020), where
-    [STY-120](../EPC-023-hosting-and-infrastructure-security/STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md)
-    (`Placeholder`) plans a global per-address Cloud Armor ceiling, not one per person or
-    per list write.
-  - (b) Also a limit on list writes per person in the API — amends ADR-020, which gives
-    the API a cap on invitations only.
-  - (c) Also drop or compact old snapshots — amends ADR-015, which rewrites one only by
-    redaction and reads a past version's names from the `'lists'` snapshot of its
-    revision.
+- **Save / Save and publish**: `ApiRoadmapScratchRepository.resolveTags` keeps sequential
+  `POST /tags`, catches both `409 tag.retired` and `409 tag.limit_reached` across the
+  entire pending-tag batch (so existing active tags still resolve `200` and every blocked
+  name is collected in one Save attempt), and returns one unified refusal variant
+  `{ status: "refused", resolved, retired, overLimit }` on `ResolveTagsOutcome`.
+  `ScratchSyncController` (`acceptTags`) adopts `resolved` via `acceptResolvedTags` (so
+  auto-sync writes back resolved IDs without any transient `lastUpdated`), keeps phase
+  `"synced"` (never `"sync-failed"`), writes nothing to the roadmap, preserves all pending
+  edits, save note and `"Mark as updated today"`, and surfaces an API-only
+  `SaveScratchOutcome` / `PublishNotice` variant (leaving Sheets-shared `PublishOutcome`
+  untouched). `PublishOutcomeNotice` renders `copywriter`-reviewed English and Welsh copy
+  naming the new tag(s) that could not be added (and any retired tag(s) on their own line
+  in the same notice), instructing the Lead to remove them or use existing tags and save
+  again, and directing them to Digital Health and Care Wales support if their organisation
+  needs more tags.
+- **Add family**: `ApiRoadmapRepository.addFamily` maps `409 family.limit_reached` to
+  `{ status: "limit-reached" }` on `FamilyOutcome` (updating `family-changes.ts`'s
+  docstring; Google Sheets mode never returns it). `AddFamilyForm` switches exhaustively
+  over `FamilyOutcome` (replacing its catch-all `else` branch), stays open keeping what
+  the Admin typed, and shows a `copywriter`-reviewed English and Welsh in-form notice
+  stating the organisation has reached its product family limit and directing them to
+  Digital Health and Care Wales support (without proactively disabling `"Add a product
+family"`).
+
+### S3: `roadmaps-import-sheets` warns without blocking when planned lists exceed their cap
+
+**Given** a spreadsheet validated by `roadmaps-import-sheets` whose planned families or
+tags exceed `CHO-082`'s caps (`200` families or `10,000` tags)
+**When** `validate.py` runs (dry run or live import)
+**Then** it imports all valid rows without blocking or quarantining (writing one `'lists'`
+change set), and emits a non-blocking sheet-level warning naming the over-cap list and
+noting that later additions through the API will be refused until the cap is raised; every
+imported entry continues to work normally for reads, saves, active `POST /tags` matches
+and `PATCH` updates.
 
 ## Decisions
 
+- **D1** (owner, 2026-12-19, grilling R1 #1a, with Opus): Cap **all four tenant lists** —
+  enforce now on `POST /tags` and `POST /families`, and share one `refuse_past_cap` helper
+  so `STY-242` (`POST /categories`) and `STY-243` (`POST /organisations`) inherit it.
+- **D2** (owner, 2026-12-19, grilling R1 #2a, with Opus): Count **active and retired
+  entries** (`WHERE tenant_id = :tenant_id`). Keeps `schema_version = 4` `'lists'`
+  snapshots bounded under ordinary API writes (retired names remain reserved per
+  `ADR-015` Option 31; an over-cap import can start higher under D7) and settles
+  `STY-244` D3/D4 so `POST …/reinstate` requires no cap check.
+- **D3** (owner, 2026-12-19, grilling R2 #1a–#2a & R3 #1b, with Opus): Pair `CHO-082`
+  with hard prerequisite [CHO-134](CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md)
+  (moving `tags` off `'lists'` snapshots into `O(1)` `change_summaries`), and set the
+  global `Final` code constants to **`10,000` tags** (pure abuse ceiling) and **`200` each
+  for families, categories and organisations** in a shared pure module
+  (`roadmaps_api.list_limits`) behind `refuse_past_cap`. Record per-tenant runtime
+  overrides via a platform operator CLI job as follow-on idea `IDA-008` (linked from
+  `STY-104` and `EPC-030`) rather than stalling on `STY-104` / `EPC-023` now. Also add
+  tenant-wide tag reads and suggestions (`STY-252`, `STY-253`) and record tenant-wide tag
+  search (`IDA-010`).
+- **D4** (owner, 2026-12-19, grilling R1 #4a, with Opus): Refuse with **`409 Conflict`**
+  and per-list domain `ErrorCode`s (`tag.limit_reached`, `family.limit_reached`; `STY-242`
+  adds `category.limit_reached`, `STY-243` adds `organisation.limit_reached`),
+  `params = {}`, checked in the service under the `'lists'` lock with no database
+  constraint. Check `tag_named` before the cap on `POST /tags` (keeping active `200`
+  matches, `409 tag.retired` specificity and mid-loop network retries safe under a new
+  `Idempotency-Key`), and accept `family.limit_reached` masking `family.name_taken` at the
+  cap.
+- **D5** (owner, 2026-12-19, grilling R1 #5a, with Opus): Enforce the **entry cap alone**
+  (no API per-person write rate limit and no snapshot compaction/dropping). Record the
+  application-level tenant list caps in a short `ADR-015` amendment (with a one-line
+  cross-reference in `ADR-020`).
+  - _Security review note_ (agent, 2026-12-19): at the cap, nobody in the tenant can add
+    another entry — one `tags:edit` holder (or a compromised Lead session) could exhaust
+    the `10,000`-tag quota permanently until support intervenes, since retired tags still
+    count (D2), tags are never deleted (`ADR-015` Option 15), and the cap is a global
+    constant until `IDA-008`. Operator recovery is `disable-person` to stop the abuse,
+    attribution through `change_sets`, and raising the global cap constant (or, once
+    built, `IDA-008`'s per-tenant override). Record this residual and recovery path in
+    the `ADR-015` amendment.
+- **D6** (owner, 2026-12-19, grilling R1 #6a & R2 #3a, with Opus): Use **typed domain
+  outcomes** on both Save (unifying `ResolveTagsOutcome` into
+  `{ status: "refused", resolved, retired, overLimit }` and adding an API-only
+  `SaveScratchOutcome` / `PublishNotice` variant so Sheets-shared `PublishOutcome` stays
+  untouched) and `AddFamilyForm` (`FamilyOutcome` `{ status: "limit-reached" }` with an
+  exhaustive switch). Accept the partial-batch residual when a multi-tag Save straddles
+  cap − 1 → cap (matching `tag.retired` and save conflicts). Point both Save and Add
+  family refusal copy straight to Digital Health and Care Wales support (since under D2
+  neither a Lead nor a Tenant Admin can free slots or raise the cap), and record a unified
+  one-click "Remove refused tags" button (covering both over-limit and retired tags) as
+  follow-on idea `IDA-009` linked from `IDA-005`.
+- **D7** (owner, 2026-12-19, grilling R1 #7a, with Opus): Keep `PATCH`, `PUT …/scratch`,
+  `POST …/save`, `POST …/save-and-publish`, all `GET` routes, Google Sheets mode and the
+  local seeder unchanged (with `PATCH`/updates unblocked at or over cap), and emit a
+  non-blocking warning in `roadmaps-import-sheets` (`validate.py`) when planned families
+  or tags exceed their cap.
+
 ## Out of scope
 
-- Tag rename, retire and reinstate, and category and organisation write routes
-  (post-parity `EPC-026`).
+- Moving `tags` out of `'lists'` snapshots into `change_summaries` ([CHO-134](CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md), hard prerequisite).
+- Tenant-wide tag read API and editor tag suggestions ([STY-252](../EPC-026-roadmaps-lists-and-versioned-api/STY-252-tenant-tags-read-api.md), [STY-253](../EPC-027-editor-roadmap-editing-on-the-api/STY-253-editor-api-tenant-wide-tag-suggestions.md)) and tenant-wide tag search ([IDA-010](../../ideas/IDA-010-search-and-filter-by-tags-across-an-organisation.md)).
+- Per-tenant runtime cap overrides via a platform operator CLI job ([IDA-008](../../ideas/IDA-008-override-tenant-list-limits-for-large-organisations.md)).
+- Unified one-click removal of refused (over-limit and retired) tags from pending edits ([IDA-009](../../ideas/IDA-009-one-click-removal-of-tags-a-save-cannot-keep.md)).
+- Tag rename, retire and reinstate ([IDA-005](../../ideas/IDA-005-rename-retire-and-reinstate-tags.md)), family retire and reinstate ([IDA-004](../../ideas/IDA-004-retire-and-reinstate-product-families.md)), and category and organisation write routes ([STY-242](../EPC-026-roadmaps-lists-and-versioned-api/STY-242-tenant-category-create-and-update-api.md)–[STY-244](../EPC-026-roadmaps-lists-and-versioned-api/STY-244-tenant-category-and-organisation-retire-reinstate-api.md)).
 - The size of roadmap snapshots and the number of roadmap saves.

@@ -20,15 +20,18 @@ Start new ideas from [`_template.md`](_template.md). Take the next free three-di
 
 ## Active ideas
 
-| ID                                                                   | Idea                                                              | Audience                     | Status |
-| -------------------------------------------------------------------- | ----------------------------------------------------------------- | ---------------------------- | ------ |
-| [IDA-001](IDA-001-private-edits-tray-and-save-history.md)            | Private edits tray and save history on a roadmap                  | Product Lead + Tenant Admin  | Spark  |
-| [IDA-002](IDA-002-reorder-categories-for-public-landing-page.md)     | Reorder categories to control public landing-page order           | Tenant Admin + Public reader | Spark  |
-| [IDA-003](IDA-003-custom-category-icons-colours-and-descriptions.md) | Custom category icons, colours and descriptions                   | Tenant Admin + Public reader | Spark  |
-| [IDA-004](IDA-004-retire-and-reinstate-product-families.md)          | Retire and reinstate product families                             | Tenant Admin + Product Lead  | Spark  |
-| [IDA-005](IDA-005-rename-retire-and-reinstate-tags.md)               | Rename, retire and reinstate tenant tags                          | Product Lead + Tenant Admin  | Spark  |
-| [IDA-006](IDA-006-custom-organisation-groups-on-the-public-site.md)  | Custom organisation groups on the public site                     | Tenant Admin + Public reader | Spark  |
-| [IDA-007](IDA-007-assign-roadmaps-when-editing-a-product-family.md)  | Quickly assign or unassign roadmaps when editing a product family | Tenant Admin                 | Spark  |
+| ID                                                                        | Idea                                                                  | Audience                             | Status |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------ | ------ |
+| [IDA-001](IDA-001-private-edits-tray-and-save-history.md)                 | Private edits tray and save history on a roadmap                      | Product Lead + Tenant Admin          | Spark  |
+| [IDA-002](IDA-002-reorder-categories-for-public-landing-page.md)          | Reorder categories to control public landing-page order               | Tenant Admin + Public reader         | Spark  |
+| [IDA-003](IDA-003-custom-category-icons-colours-and-descriptions.md)      | Custom category icons, colours and descriptions                       | Tenant Admin + Public reader         | Spark  |
+| [IDA-004](IDA-004-retire-and-reinstate-product-families.md)               | Retire and reinstate product families                                 | Tenant Admin + Product Lead          | Spark  |
+| [IDA-005](IDA-005-rename-retire-and-reinstate-tags.md)                    | Rename, retire and reinstate tenant tags                              | Product Lead + Tenant Admin          | Spark  |
+| [IDA-006](IDA-006-custom-organisation-groups-on-the-public-site.md)       | Custom organisation groups on the public site                         | Tenant Admin + Public reader         | Spark  |
+| [IDA-007](IDA-007-assign-roadmaps-when-editing-a-product-family.md)       | Quickly assign or unassign roadmaps when editing a product family     | Tenant Admin                         | Spark  |
+| [IDA-008](IDA-008-override-tenant-list-limits-for-large-organisations.md) | Raise shared-list limits for one organisation without changing others | Tenant Admin                         | Spark  |
+| [IDA-009](IDA-009-one-click-removal-of-tags-a-save-cannot-keep.md)        | Remove tags a save cannot keep in one click                           | Product Lead + Tenant Admin          | Spark  |
+| [IDA-010](IDA-010-search-and-filter-by-tags-across-an-organisation.md)    | Search and filter by tags across an organisation's roadmaps           | Product Lead + Tenant Admin + Viewer | Spark  |
 
 ## Promoted and parked
 

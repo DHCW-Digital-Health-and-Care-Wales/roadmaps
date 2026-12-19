@@ -5,7 +5,7 @@
 - **Area**: Editor
 - **Raised**: 2026-12-18
 - **Origin**: Owner grilling on Tenant Admin list management (2026-12-18)
-- **Related**: [Tenant Admin](../backlog/personas/tenant-admin.md), [Product Lead](../backlog/personas/product-lead.md), `STY-144`, `CHO-082`
+- **Related**: [Tenant Admin](../backlog/personas/tenant-admin.md), [Product Lead](../backlog/personas/product-lead.md), `STY-144`, `CHO-082`, `STY-252`, `STY-253`, `IDA-009`, `IDA-010`
 - **Promoted to**: none
 
 ## Problem

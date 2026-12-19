@@ -28,7 +28,7 @@ API-only organisation write and usage methods extending the tenant list administ
 - Each listed organisation shows its full name (and Welsh full name marked with `<WrittenText written="cy">` when set), code, short name and national indicator in the compact layout settled by `shared-lists-ux-analysis`, sorted national-first then locale-aware by full name (`ADR-014`)
 - Local validation checks non-blank required fields, length bounds, `CHO-080`'s settled invisible-character rule, `DEF-065`'s and `STY-243` Q4's settled code rule (sharing `STY-243`'s cross-language vector fixture if `DEF-065` keeps code-derived filter IDs) and duplicate names/codes before calling `POST /api/v1/tenants/{tenantSlug}/organisations` with a client `UUID7` and fresh `Idempotency-Key`
 - On success, the tenant's organisations cache refreshes so item edit forms immediately offer the new organisation, the side panel closes and the outcome is announced accessibly
-- `409 organisation.name_taken` and `409 organisation.code_taken` map to field-level errors on the name and code inputs respectively (including collisions with retired organisations)
+- `409 organisation.name_taken` and `409 organisation.code_taken` map to field-level errors on the name and code inputs respectively (including collisions with retired organisations), and `409 organisation.limit_reached` (`CHO-082` D6) maps to a typed `{ status: "limit-reached" }` outcome handled by an exhaustive switch keeping the panel open with an English and Welsh notice pointing to Digital Health and Care Wales support
 
 ### S2: A Tenant Admin changes an organisation with usage-backed confirmation and conflict review
 
@@ -81,6 +81,7 @@ Follow `apps/editor/AGENTS.md` seams: pure domain tests for organisation validat
 - **D2** (owner, 2026-12-18): Include optional Welsh full-name input (`name.cy`) on Add and Change (`shortName` stays English-only per `ADR-014`; layout chosen in `shared-lists-ux-analysis`, no control-level `lang` per `ADR-008`, `<WrittenText written="cy">` on display). Resolves former Q2.
 - **D3** (owner, 2026-12-18): Back blast-radius confirmation with `GET /organisations/{organisationId}/usage` (`STY-243` S3), noting unsaved private edits aren't counted; defer whether `code` is editable on Change to `STY-243` Q1 story grilling.
 - **D4** (agent, 2026-12-18, Opus review): Gate all Organisations write controls on `adminPort !== null && mayEdit` with a standing Sheets-mode page test (`useTenantPermission` returns `true` in Sheets mode).
+- **D5** (owner, 2026-12-19, `CHO-082` grilling D4 & D6): Map `409 organisation.limit_reached` to a typed `{ status: "limit-reached" }` outcome handled by an exhaustive switch in the Add organisation form, keeping typed inputs and showing an English and Welsh notice pointing to Digital Health and Care Wales support (never proactively disabling Add).
 
 ## Starting point
 

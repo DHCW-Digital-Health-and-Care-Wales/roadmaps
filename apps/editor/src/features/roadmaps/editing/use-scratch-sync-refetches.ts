@@ -6,7 +6,7 @@ import { AuthContext } from "@/features/auth/auth-context"
 import { JOIN_READ } from "../hooks/roadmap-queries"
 import { recheckRoadmapAccess } from "../hooks/use-roadmap-write-scope"
 import { useRoadmapKeys, useRoadmapScope } from "../roadmap-scope"
-import type { FreshRoadmapReads } from "./roadmap-scratch-sync-lifecycle"
+import type { FreshRoadmapReads } from "./use-scratch-sync-hydration"
 import type {
   ScratchSyncController,
   ScratchSyncSnapshot,

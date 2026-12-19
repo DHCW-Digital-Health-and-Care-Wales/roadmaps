@@ -1,22 +1,32 @@
-import { useEffect, useRef, useState } from "react"
+import type { RefetchOptions } from "@tanstack/react-query"
+import { useEffect, useEffectEvent, useRef, useState } from "react"
 
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 
-import {
-  type FreshRoadmapReads,
-  nextLifecycleSync,
-  readFreshRoadmap,
-  syncWithController,
-} from "./roadmap-scratch-sync-lifecycle"
+import { JOIN_READ } from "../hooks/roadmap-queries"
 import type {
   ScratchSyncController,
   ScratchSyncSnapshot,
 } from "./scratch-sync-controller"
 
+interface RefetchResult<T> {
+  readonly isError: boolean
+  readonly data?: T | undefined
+}
+
+export interface FreshRoadmapReads {
+  readonly refetchList: (
+    options?: RefetchOptions,
+  ) => Promise<RefetchResult<Roadmap | null>>
+  readonly refetchItems: (
+    options?: RefetchOptions,
+  ) => Promise<RefetchResult<RoadmapItem[]>>
+}
+
 interface UseScratchSyncHydrationOptions extends FreshRoadmapReads {
   readonly controller: ScratchSyncController | null
-  readonly phase: ScratchSyncSnapshot["phase"] | undefined
+  readonly phase: ScratchSyncSnapshot["phase"] | null
   readonly connected: boolean
   readonly roadmap: Roadmap
   readonly items: readonly RoadmapItem[] | undefined
@@ -33,35 +43,40 @@ interface ScratchSyncHydration {
   readonly refresh: () => Promise<void>
 }
 
-async function runFreshReadSync({
-  controller,
-  step,
-  refetchList,
-  refetchItems,
-  isCurrent,
-  onFailed,
-  onReady,
-  onSettled,
-}: FreshRoadmapReads & {
-  readonly controller: ScratchSyncController
-  readonly step: "hydrate" | "access"
-  readonly isCurrent: () => boolean
-  readonly onFailed: () => void
-  readonly onReady: () => void
-  readonly onSettled: () => void
-}): Promise<void> {
-  try {
-    const fresh = await readFreshRoadmap(refetchList, refetchItems)
-    if (!isCurrent()) return
-    if (!fresh) {
-      onFailed()
-      return
-    }
-    onReady()
-    void syncWithController(controller, fresh.roadmap, fresh.items, step)
-  } finally {
-    onSettled()
+export async function readFreshRoadmap(
+  refetchList: FreshRoadmapReads["refetchList"],
+  refetchItems: FreshRoadmapReads["refetchItems"],
+): Promise<{
+  readonly roadmap: Roadmap
+  readonly items: readonly RoadmapItem[]
+} | null> {
+  const [listResult, itemsResult] = await Promise.all([
+    refetchList(JOIN_READ),
+    refetchItems(JOIN_READ),
+  ])
+  if (listResult.isError || itemsResult.isError) return null
+  const freshRoadmap = listResult.data
+  const freshItems = itemsResult.data
+  if (!freshRoadmap || !freshItems) return null
+  return { roadmap: freshRoadmap, items: freshItems }
+}
+
+function syncWithController(
+  controller: ScratchSyncController,
+  roadmap: Roadmap,
+  items: readonly RoadmapItem[],
+  step: "hydrate" | "refresh" | "access",
+): Promise<void> {
+  if (
+    step === "access" ||
+    !roadmap.canEdit ||
+    controller.getSnapshot().phase === "forbidden"
+  ) {
+    return controller.syncAccess(roadmap, items)
   }
+  return step === "refresh"
+    ? controller.refresh(roadmap, items)
+    : controller.hydrate(roadmap, items)
 }
 
 /**
@@ -112,55 +127,100 @@ export function useScratchSyncHydration({
 
   const readFailed = listError || itemsError || freshReadFailed
 
+  const ensureFreshAndSync = useEffectEvent(
+    (target: ScratchSyncController, step: "hydrate" | "access") => {
+      if (freshReadControllerRef.current === target) return
+      freshReadControllerRef.current = target
+      void readFreshRoadmap(refetchList, refetchItems)
+        .then((fresh) => {
+          if (
+            !mountedRef.current ||
+            !connectedRef.current ||
+            controllerRef.current !== target
+          ) {
+            return
+          }
+          if (!fresh) {
+            setFreshReadFailed(true)
+            return
+          }
+          startedRef.current = true
+          setFreshReadFailed(false)
+          setNeedsFreshRead(false)
+          void syncWithController(target, fresh.roadmap, fresh.items, step)
+        })
+        .finally(() => {
+          if (freshReadControllerRef.current === target) {
+            freshReadControllerRef.current = null
+          }
+        })
+    },
+  )
+
+  const runInitialHydration = useEffectEvent(
+    (
+      target: ScratchSyncController,
+      currentRoadmap: Roadmap,
+      currentItems: readonly RoadmapItem[],
+    ) => {
+      if (!currentRoadmap.canEdit) {
+        if (listFetching) return
+        startedRef.current = true
+        prevCanEditRef.current = false
+        void target.syncAccess(currentRoadmap, currentItems)
+        return
+      }
+      if (needsFreshRead) {
+        if (readFailed && !listFetching && !itemsFetching) return
+        prevCanEditRef.current = currentRoadmap.canEdit
+        ensureFreshAndSync(target, "hydrate")
+        return
+      }
+      if (listFetching || itemsFetching || readFailed) return
+      startedRef.current = true
+      prevCanEditRef.current = currentRoadmap.canEdit
+      void syncWithController(target, currentRoadmap, currentItems, "hydrate")
+    },
+  )
+
+  // Mount hydration / remount version check (only against fresh reads), mid-session
+  // `canEdit` flips, and re-hydration after a detach while edit access still holds.
   useEffect(() => {
     if (!controller || !connected || items === undefined) return
 
-    const decision = nextLifecycleSync({
-      started: startedRef.current,
-      prevCanEdit: prevCanEditRef.current,
-      canEdit: roadmap.canEdit,
-      needsFreshRead,
-      listFetching,
-      itemsFetching,
-      readFailed,
-      phase,
-    })
-    if (decision.kind === "none") return
-
-    if (decision.nextPrevCanEdit !== undefined) {
-      prevCanEditRef.current = decision.nextPrevCanEdit
-    }
-    if (decision.kind === "direct") {
-      if (decision.markStarted) startedRef.current = true
-      void syncWithController(controller, roadmap, items, decision.step)
+    if (!startedRef.current) {
+      runInitialHydration(controller, roadmap, items)
       return
     }
 
-    if (freshReadControllerRef.current === controller) return
-    freshReadControllerRef.current = controller
-    void runFreshReadSync({
-      controller,
-      step: decision.step,
-      refetchList,
-      refetchItems,
-      isCurrent: () =>
-        mountedRef.current &&
-        connectedRef.current &&
-        controllerRef.current === controller,
-      onFailed: () => {
-        setFreshReadFailed(true)
-      },
-      onReady: () => {
-        startedRef.current = true
-        setFreshReadFailed(false)
-        setNeedsFreshRead(false)
-      },
-      onSettled: () => {
-        if (freshReadControllerRef.current === controller) {
-          freshReadControllerRef.current = null
-        }
-      },
-    })
+    if (prevCanEditRef.current !== roadmap.canEdit) {
+      prevCanEditRef.current = roadmap.canEdit
+      if (roadmap.canEdit && needsFreshRead) {
+        ensureFreshAndSync(controller, "access")
+      } else {
+        void controller.syncAccess(roadmap, items)
+      }
+      return
+    }
+
+    if (needsFreshRead && roadmap.canEdit) {
+      if (readFailed && !listFetching && !itemsFetching) return
+      ensureFreshAndSync(controller, "access")
+      return
+    }
+
+    // Re-hydrate after an external detach (such as a Tenant Admin self-unassigning while
+    // retaining `roadmaps:edit-any`) once the fresh list/items reads settle.
+    if (
+      phase === "idle" &&
+      roadmap.canEdit &&
+      !needsFreshRead &&
+      !listFetching &&
+      !itemsFetching &&
+      !readFailed
+    ) {
+      void controller.hydrate(roadmap, items)
+    }
   }, [
     controller,
     connected,
@@ -171,8 +231,6 @@ export function useScratchSyncHydration({
     readFailed,
     needsFreshRead,
     phase,
-    refetchList,
-    refetchItems,
   ])
 
   const refresh = async () => {

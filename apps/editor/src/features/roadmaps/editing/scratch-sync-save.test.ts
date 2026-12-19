@@ -15,6 +15,8 @@ import {
   saved,
   written,
   VERSION_3,
+  PENDING_TAG_1,
+  EXISTING_TAG_ID,
   NEW_ITEM_ID,
   T2,
   T3,
@@ -386,5 +388,95 @@ describe("ScratchSyncController — Save, Save and publish, and undo settlement"
     await flushMicrotasks()
     expect(ctx.controller.getSnapshot().phase).toBe("synced")
     expect(ctx.store.getSnapshot().changes.has(roadmap.id)).toBe(true)
+  })
+
+  it("starts no PUT after detach when cancellation fires immediately after tag resolution settles", async () => {
+    const ctx = setup()
+    let resolveTagsPromise: Promise<unknown> | null = null
+    const originalResolveTags = ctx.double.repository.resolveTags.bind(
+      ctx.double.repository,
+    )
+    ctx.double.repository.resolveTags = (tags) => {
+      const promise = originalResolveTags(tags)
+      resolveTagsPromise = promise
+      return promise
+    }
+    await hydrateAbsent(ctx)
+
+    ctx.store.update(roadmap.id, (c) =>
+      editItem(c, undefined, item1, 0, { tags: "Patients, ActiveTag" }),
+    )
+    await flushMicrotasks()
+    ctx.double.writes[0]?.control.resolve(
+      written(VERSION_1, T1, {
+        pendingTags: [{ id: PENDING_TAG_1, en: "ActiveTag", cy: "" }],
+      }),
+    )
+    await flushMicrotasks()
+
+    const saving = ctx.controller.saveDraft()
+    await flushMicrotasks()
+    expect(ctx.double.tagResolutions).toHaveLength(1)
+
+    // Register cancellation as the second `.then` on the exact promise awaited for
+    // `resolveTags`, so it runs immediately after the first continuation resumes.
+    let writesAtDetach = -1
+    expect(resolveTagsPromise).not.toBeNull()
+    void Promise.resolve(resolveTagsPromise).then(() => {
+      writesAtDetach = ctx.double.writes.length
+      ctx.writeHold.discardAll()
+      ctx.controller.detach()
+    })
+    ctx.double.tagResolutions[0]?.control.resolve({
+      status: "resolved",
+      tags: [
+        {
+          requestedId: PENDING_TAG_1,
+          requestedEn: "ActiveTag",
+          tag: { id: EXISTING_TAG_ID, en: "ActiveTag", cy: "" },
+        },
+      ],
+    })
+    await flushMicrotasks()
+    await expect(saving).resolves.toEqual({ status: "let-go" })
+
+    // Any PUT started before detach keeps VERSION_1; no PUT may start after detach.
+    expect(ctx.double.writes).toHaveLength(writesAtDetach)
+    for (const write of ctx.double.writes.slice(1)) {
+      expect(write.input.expectedVersion).toBe(VERSION_1)
+    }
+  })
+
+  it("starts no Save POST after writeHold let-go when cancellation fires immediately after pre-save scratch PUT settles", async () => {
+    const ctx = setup()
+    let latestWritePromise: Promise<unknown> | null = null
+    const originalWriteScratch = ctx.double.repository.writeScratch.bind(
+      ctx.double.repository,
+    )
+    ctx.double.repository.writeScratch = (target, input) => {
+      const promise = originalWriteScratch(target, input)
+      latestWritePromise = promise
+      return promise
+    }
+    await hydrateAbsent(ctx)
+    await syncTitle(ctx, "NHS App", VERSION_1, T1)
+
+    const saving = ctx.controller.saveDraft({ today: "2026-12-18" })
+    await flushMicrotasks()
+    expect(ctx.double.writes).toHaveLength(2)
+
+    let savesAtLetGo = -1
+    expect(latestWritePromise).not.toBeNull()
+    void Promise.resolve(latestWritePromise).then(() => {
+      savesAtLetGo = ctx.double.draftSaves.length
+      ctx.writeHold.discardAll()
+    })
+    ctx.double.writes[1]?.control.resolve(written(VERSION_2, T2))
+    await flushMicrotasks()
+
+    // No Save POST may start after writeHold.discardAll() has let the run go.
+    expect(ctx.double.draftSaves).toHaveLength(savesAtLetGo)
+    ctx.controller.detach()
+    await expect(saving).resolves.toEqual({ status: "let-go" })
   })
 })

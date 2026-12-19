@@ -4,18 +4,21 @@ import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import { useAuth } from "@/features/auth/use-auth"
 
-import type { EditingHold } from "./editing-hold-context"
-import {
-  deriveEditingHold,
-  type FreshRoadmapReads,
-  readFreshRoadmap,
-} from "./roadmap-scratch-sync-lifecycle"
+import { type EditingHold, NO_EDITING_HOLD } from "./editing-hold-context"
 import type {
   ScratchSyncController,
   ScratchSyncSnapshot,
 } from "./scratch-sync-controller"
-import { holdsDiscard, holdsPublish } from "./scratch-sync-policy"
-import { useScratchSyncHydration } from "./use-scratch-sync-hydration"
+import {
+  editingHoldReason,
+  holdsDiscard,
+  holdsPublish,
+} from "./scratch-sync-policy"
+import {
+  type FreshRoadmapReads,
+  readFreshRoadmap,
+  useScratchSyncHydration,
+} from "./use-scratch-sync-hydration"
 import { useScratchSyncRefetches } from "./use-scratch-sync-refetches"
 import {
   useScratchSyncController,
@@ -47,6 +50,23 @@ export interface UseRoadmapScratchSyncOptions extends FreshRoadmapReads {
   readonly itemsError: boolean
 }
 
+function deriveEditingHold(
+  controller: ScratchSyncController | null,
+  snapshot: ScratchSyncSnapshot | null,
+  canEdit: boolean,
+  needsFreshRead: boolean,
+  readFailed: boolean,
+): EditingHold {
+  if (controller === null || snapshot === null || !canEdit) {
+    return NO_EDITING_HOLD
+  }
+  if (needsFreshRead) {
+    return { held: true, reason: readFailed ? "load-failed" : "loading" }
+  }
+  const reason = editingHoldReason(snapshot.phase, canEdit)
+  return reason === null ? NO_EDITING_HOLD : { held: true, reason }
+}
+
 /**
  * Connects `RoadmapView` to the roadmap's per-`(tenant, roadmap)` `ScratchSyncController`
  * in API mode (STY-186 S1, D4, D5, D8, D12, D14): awaits fresh roadmap and items reads
@@ -70,13 +90,14 @@ export function useRoadmapScratchSync({
   const controller = useScratchSyncController(roadmap.id)
   const snapshot = useScratchSyncSnapshot(controller)
   const connected = useAuth().state.status === "connected"
+  const phase = snapshot?.phase ?? null
 
   const [loadingLatest, setLoadingLatest] = useState(false)
 
   const { needsFreshRead, readFailed, refreshing, refresh } =
     useScratchSyncHydration({
       controller,
-      phase: snapshot?.phase,
+      phase,
       connected,
       roadmap,
       items,
@@ -90,7 +111,7 @@ export function useRoadmapScratchSync({
 
   useScratchSyncRefetches({
     controller,
-    phase: snapshot?.phase ?? null,
+    phase,
     staleCacheAfterUnconfirmedSave:
       snapshot?.staleCacheAfterUnconfirmedSave ?? false,
     canEdit: roadmap.canEdit,

@@ -4,11 +4,6 @@
       "count": 1
     }
   },
-  "src/domain/roadmap/unsynced-changes.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/features/assignments/use-lead-write.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
@@ -74,26 +69,6 @@
       "count": 1
     }
   },
-  "src/features/roadmaps/editing/scratch-sync/hydration.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/features/roadmaps/editing/scratch-sync/publication.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/features/roadmaps/editing/scratch-sync/save.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/features/roadmaps/editing/scratch-sync/writes.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/features/roadmaps/editing/use-controller-save.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
@@ -105,11 +80,6 @@
     }
   },
   "src/features/roadmaps/editing/use-publish.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/features/roadmaps/editing/use-roadmap-scratch-sync.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
     }

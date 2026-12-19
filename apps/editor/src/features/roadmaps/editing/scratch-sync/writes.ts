@@ -30,51 +30,51 @@ export function writeScratch(
   })
 }
 
-export async function runAutoSyncStep(run: ScratchRun): Promise<void> {
+// Zero-edit auto-DELETE (D5, D15): only when user edit/undo or reconcile dropped
+// net edits to zero while tracking a server scratch version.
+async function autoDeleteEmptyScratch(
+  run: ScratchRun,
+  roadmap: Roadmap,
+): Promise<void> {
   const { state } = run
-  const roadmap = state.latestRoadmap
-  if (!roadmap?.canEdit) return
-
-  if (state.uncertainSave !== null) {
-    const result = await reconcileUncertainSave(run)
-    if (result === "stopped") return
-    if (!state.canAutoSync() || !state.hasAutoSyncWork()) return
+  const expectedVersion = state.version
+  if (expectedVersion === null) {
+    state.clearWriteBack()
+    state.publish("synced")
+    return
   }
-
-  const current = state.storeChanges()
-  // Zero-edit auto-DELETE (D5, D15): only when user edit/undo or reconcile dropped
-  // net edits to zero while tracking a server scratch version.
-  const { repository } = state.options
-  if (countChanges(current) === 0) {
-    const expectedVersion = state.version
-    if (expectedVersion === null) {
-      state.clearWriteBack()
-      state.publish("synced")
-      return
-    }
-    state.transition("syncing")
-    try {
-      const outcome = await repository.discardScratch(roadmap, {
-        mode: "versioned",
-        expectedVersion,
-      })
-      if (!run.current()) return
-      if (outcome.status === "discarded") {
+  state.transition("syncing")
+  try {
+    const outcome = await state.options.repository.discardScratch(roadmap, {
+      mode: "versioned",
+      expectedVersion,
+    })
+    if (!run.current()) return
+    switch (outcome.status) {
+      case "discarded":
         state.clearTrackedServerState()
         state.presence.reportPresence(false, { origin: "write" })
         state.publish("synced")
-      } else if (outcome.status === "version-conflict") {
+        return
+      case "version-conflict":
         await handleVersionConflict(run)
-      } else {
+        return
+      case "not-found":
         state.enterNotFound()
-      }
-    } catch (caught) {
-      failAutoSync(run, caught)
     }
-    return
+  } catch (caught) {
+    failAutoSync(run, caught)
   }
+}
 
-  const rev = state.baseRevision ?? repository.itemsRevision(roadmap)
+async function autoWriteScratch(
+  run: ScratchRun,
+  roadmap: Roadmap,
+  current: RoadmapChanges,
+): Promise<void> {
+  const { state } = run
+  const rev =
+    state.baseRevision ?? state.options.repository.itemsRevision(roadmap)
   if (rev === undefined) return
   state.transition("syncing")
   try {
@@ -97,6 +97,25 @@ export async function runAutoSyncStep(run: ScratchRun): Promise<void> {
   } catch (caught) {
     failAutoSync(run, caught)
   }
+}
+
+export async function runAutoSyncStep(run: ScratchRun): Promise<void> {
+  const { state } = run
+  const roadmap = state.latestRoadmap
+  if (!roadmap?.canEdit) return
+
+  if (state.uncertainSave !== null) {
+    const result = await reconcileUncertainSave(run)
+    if (result === "stopped") return
+    if (!state.canAutoSync() || !state.hasAutoSyncWork()) return
+  }
+
+  const current = state.storeChanges()
+  if (countChanges(current) === 0) {
+    await autoDeleteEmptyScratch(run, roadmap)
+    return
+  }
+  await autoWriteScratch(run, roadmap, current)
 }
 
 function failAutoSync(run: ScratchRun, caught: unknown): void {

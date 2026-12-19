@@ -21,60 +21,80 @@ function validLiteral(type: string, value: unknown) {
   return FONT_STACK.test(value)
 }
 
+type TokenGroup = keyof typeof selected
+
+function readValidatedToken(
+  input: typeof sources,
+  group: TokenGroup,
+  name: string,
+  types: Map<string, string>,
+): { ref: string; type: string; value: unknown } {
+  const ref = `${group}.tokens.json: ${name}`
+  const file = input[group]
+  const token = file[name]
+  if (token === undefined) throw new Error(`${ref}: missing token`)
+  const ownerCount = Object.values(input).filter((source) =>
+    Object.hasOwn(source, name),
+  ).length
+  if (ownerCount > 1 || types.has(name)) {
+    throw new Error(`${ref}: name collision`)
+  }
+  if (!token || typeof token !== "object" || !("$value" in token)) {
+    throw new Error(`${ref}: expected a token with $value`)
+  }
+  const type = expectedType(group, name)
+  if (("$type" in token ? token.$type : file.$type) !== type) {
+    throw new Error(`${ref}: expected $type ${type}`)
+  }
+  return { ref, type, value: token.$value }
+}
+
+function validateAliasChain(
+  name: string,
+  aliases: Map<string, string>,
+  types: Map<string, string>,
+) {
+  const path = new Set([name])
+  let target = aliases.get(name)
+  while (target) {
+    const chain = [...path, target].join(" -> ")
+    if (path.has(target)) throw new Error(`Circular reference: ${chain}`)
+    if (!types.has(target)) throw new Error(`Unresolved reference: ${chain}`)
+    if (types.get(target) !== types.get(name)) {
+      throw new Error(`Incompatible types: ${chain}`)
+    }
+    path.add(target)
+    target = aliases.get(target)
+  }
+}
+
 export function generate(input: typeof sources): string {
   const primitives: string[] = []
   const roles: string[] = []
   const aliases = new Map<string, string>()
   const types = new Map<string, string>()
-  for (const group of Object.keys(selected) as (keyof typeof selected)[]) {
-    const file = input[group]
+  for (const group of Object.keys(selected) as TokenGroup[]) {
     for (const name of selected[group]) {
-      const ref = `${group}.tokens.json: ${name}`
-      const token = file[name]
-      if (token === undefined) throw new Error(`${ref}: missing token`)
-      if (
-        Object.values(input).filter((source) => Object.hasOwn(source, name))
-          .length > 1 ||
-        types.has(name)
-      ) {
-        throw new Error(`${ref}: name collision`)
-      }
-      if (!token || typeof token !== "object" || !("$value" in token)) {
-        throw new Error(`${ref}: expected a token with $value`)
-      }
-      const type = expectedType(group, name)
-      if (("$type" in token ? token.$type : file.$type) !== type) {
-        throw new Error(`${ref}: expected $type ${type}`)
-      }
+      const { ref, type, value } = readValidatedToken(input, group, name, types)
       types.set(name, type)
-      const value = token.$value
       const target =
         typeof value === "string" && /^\{([\w-]+)\}$/.exec(value)?.[1]
       if (target) {
         aliases.set(name, target)
         roles.push(`  --dhcw-${name}: var(--dhcw-${target});`)
-      } else {
-        if (!validLiteral(type, value))
-          throw new Error(
-            `${ref}: unsupported ${type} value ${JSON.stringify(value)}`,
-          )
-        primitives.push(`  --dhcw-source-${name}: ${String(value)};`)
-        roles.push(`  --dhcw-${name}: var(--dhcw-source-${name});`)
+        continue
       }
+      if (!validLiteral(type, value)) {
+        throw new Error(
+          `${ref}: unsupported ${type} value ${JSON.stringify(value)}`,
+        )
+      }
+      primitives.push(`  --dhcw-source-${name}: ${String(value)};`)
+      roles.push(`  --dhcw-${name}: var(--dhcw-source-${name});`)
     }
   }
   for (const name of aliases.keys()) {
-    const path = new Set([name])
-    let target = aliases.get(name)
-    while (target) {
-      const chain = [...path, target].join(" -> ")
-      if (path.has(target)) throw new Error(`Circular reference: ${chain}`)
-      if (!types.has(target)) throw new Error(`Unresolved reference: ${chain}`)
-      if (types.get(target) !== types.get(name))
-        throw new Error(`Incompatible types: ${chain}`)
-      path.add(target)
-      target = aliases.get(target)
-    }
+    validateAliasChain(name, aliases, types)
   }
   return [
     `/* Generated from dhcw-design-system@${pin} by pnpm design-tokens:generate. */`,

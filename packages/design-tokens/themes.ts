@@ -1,4 +1,4 @@
-import { parse } from "postcss"
+import { type Declaration, parse } from "postcss"
 
 function luminance(hex: string): number {
   const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex)
@@ -37,43 +37,62 @@ export function colourLiteralsOutsidePrimitives(css: string): string[] {
   return literals
 }
 
+const BASE_THEME_SELECTORS = new Set(["html", ":root"])
+const STATE_THEME_SELECTORS = new Map<string, string>([
+  [".dark", "dark"],
+  ['[data-navigation="folded"]', "folded"],
+])
+
+function appliesToDirectParent(declaration: Declaration, state: string) {
+  const { parent, prop } = declaration
+  if (parent?.type === "rule") {
+    const requiredState = STATE_THEME_SELECTORS.get(parent.selector)
+    if (requiredState !== undefined) return state === requiredState
+    if (BASE_THEME_SELECTORS.has(parent.selector)) return true
+    throw declaration.error(`Unrecognised theme selector for ${prop}`)
+  }
+  if (parent?.type === "atrule" && parent.name === "theme") return true
+  throw declaration.error(`Unrecognised theme scope for ${prop}`)
+}
+
+function appliesToEnclosingScopes(declaration: Declaration, state: string) {
+  const { parent, prop } = declaration
+  for (
+    let scope = parent?.parent;
+    scope && scope.type !== "root";
+    scope = scope.parent
+  ) {
+    if (scope.type === "atrule" && scope.name === "layer") continue
+    if (
+      scope.type === "atrule" &&
+      scope.name === "media" &&
+      scope.params === "(--tablet)"
+    ) {
+      if (state !== "tablet") return false
+      continue
+    }
+    const condition = scope.type === "atrule" ? `@${scope.name}` : scope.type
+    throw declaration.error(`Unrecognised ${condition} around ${prop}`)
+  }
+  return true
+}
+
 // The theme scopes in globals.css and index.css, not a general CSS cascade.
 export function resolvedRoles(shared: string, local: string, state: string) {
   const values = new Map<string, string>()
   for (const css of [shared, local]) {
     parse(css).walkDecls(/^--/, (declaration) => {
-      const { parent, prop, value } = declaration
-      if (prop.endsWith("-*")) return // Tailwind's default scale resets
-      if (parent?.type === "rule") {
-        if (parent.selector === ".dark") {
-          if (state !== "dark") return
-        } else if (parent.selector === '[data-navigation="folded"]') {
-          if (state !== "folded") return
-        } else if (!["html", ":root"].includes(parent.selector)) {
-          throw declaration.error(`Unrecognised theme selector for ${prop}`)
-        }
-      } else if (parent?.type !== "atrule" || parent.name !== "theme") {
-        throw declaration.error(`Unrecognised theme scope for ${prop}`)
-      }
-      for (
-        let scope = parent.parent;
-        scope && scope.type !== "root";
-        scope = scope.parent
+      if (declaration.prop.endsWith("-*")) return // Tailwind's default scale resets
+      if (
+        !appliesToDirectParent(declaration, state) ||
+        !appliesToEnclosingScopes(declaration, state)
       ) {
-        if (scope.type === "atrule" && scope.name === "layer") continue
-        if (
-          scope.type === "atrule" &&
-          scope.name === "media" &&
-          scope.params === "(--tablet)"
-        ) {
-          if (state !== "tablet") return
-          continue
-        }
-        const condition =
-          scope.type === "atrule" ? `@${scope.name}` : scope.type
-        throw declaration.error(`Unrecognised ${condition} around ${prop}`)
+        return
       }
-      values.set(prop, value.replace(/\s+/g, " ").trim())
+      values.set(
+        declaration.prop,
+        declaration.value.replace(/\s+/g, " ").trim(),
+      )
     })
   }
 

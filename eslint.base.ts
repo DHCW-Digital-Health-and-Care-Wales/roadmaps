@@ -4,6 +4,7 @@ import prettier from "eslint-config-prettier/flat"
 import jsxA11y from "eslint-plugin-jsx-a11y-x"
 import reactHooks from "eslint-plugin-react-hooks"
 import { reactRefresh } from "eslint-plugin-react-refresh"
+import sonarjs from "eslint-plugin-sonarjs"
 import type { Linter, Rule } from "eslint"
 import { defineConfig } from "eslint/config"
 import globals from "globals"
@@ -94,11 +95,32 @@ export const noFixedPausesInTests: Linter.Config = {
   rules: { "tests/no-fixed-pause": "error" },
 }
 
+/**
+ * Cognitive complexity and nesting depth limits (CHO-119): enables only
+ * `sonarjs/cognitive-complexity` (not `sonarjs.configs.recommended`, which overlaps
+ * `typescript-eslint`, `react-hooks` and `@eslint-react`) and ESLint's built-in
+ * `max-depth`.
+ */
+export const complexityRules: Linter.Config = {
+  files: ["**/*.{ts,tsx,js,mjs}"],
+  plugins: { sonarjs },
+  rules: {
+    "sonarjs/cognitive-complexity": ["error", 15],
+    "max-depth": ["error", 4],
+  },
+}
+
 interface ReactAppOptions {
   /** The app's directory, whose tsconfig files type-check its files. */
   tsconfigRootDir: string
   /** Functions besides React's own that wrap a component, such as a router's `createLink`. */
   extraHOCs?: string[]
+  /**
+   * Temporary `EPC-028` escape hatch for retiring Google Sheets paths only; `EPC-028`
+   * step 4 deletes this option from `eslint.base.ts` and both apps. Any non-Sheets
+   * exception must follow `CHO-119` D7 (`lint-exceptions.test.ts`), not this list.
+   */
+  retiringSheetsComplexityIgnores?: string[]
 }
 
 /**
@@ -106,7 +128,11 @@ interface ReactAppOptions {
  * app's own blocks between the shared ones and Prettier's, which comes last.
  */
 export function reactAppConfig(
-  { tsconfigRootDir, extraHOCs = [] }: ReactAppOptions,
+  {
+    tsconfigRootDir,
+    extraHOCs = [],
+    retiringSheetsComplexityIgnores = [],
+  }: ReactAppOptions,
   ...appConfigs: Parameters<typeof defineConfig>
 ) {
   return defineConfig(
@@ -150,6 +176,7 @@ export function reactAppConfig(
         ],
       },
     },
+    { ...complexityRules, ignores: retiringSheetsComplexityIgnores },
     noFixedPausesInTests,
     ...appConfigs,
     prettier,

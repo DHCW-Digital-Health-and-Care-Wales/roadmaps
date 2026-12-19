@@ -24,16 +24,17 @@ const ALLOWED = [
  * design rules (`build/design-token-lint.ts`, ADR-010), primitive ownership
  * (`build/primitive-restyle-lint.ts`, CHO-108), the layering and its expressions
  * (`build/layering-lint.ts`, ADR-002), the confined globals, the copy rule (ADR-008), the
- * React Compiler and `react-hooks/*` rules (`build/react-compiler-lint.ts`), and the ban
- * on fixed pauses. `no-restricted-syntax` is also the E2E rules' (`build/e2e-lint.ts`).
+ * React Compiler and `react-hooks/*` rules (`build/react-compiler-lint.ts`), the ban on
+ * fixed pauses, and the cognitive-complexity and nesting limits (`eslint.base.ts`,
+ * CHO-119). `no-restricted-syntax` is also the E2E rules' (`build/e2e-lint.ts`).
  */
 const GUARDED_RULES =
-  /\bno-restricted-(?:syntax|imports|globals)\b|\b(?:better-tailwindcss|layering|shadcn|react-compiler|react-hooks)\/|\bi18next\/no-literal-string\b|\btests\/no-fixed-pause\b/
+  /\bno-restricted-(?:syntax|imports|globals)\b|\b(?:better-tailwindcss|layering|shadcn|react-compiler|react-hooks)\/|\bi18next\/no-literal-string\b|\btests\/no-fixed-pause\b|\bsonarjs\/cognitive-complexity\b|\bmax-depth\b/
 
 const EDITOR = join(import.meta.dirname, "..")
 
-/** Every module of these folders is linted; `build/fixtures` is not, nor generated code. */
-const LINTED = ["src", "tests", "build"]
+/** Every module of these folders and the editor root is linted; `build/fixtures` is not, nor generated code. */
+const LINTED = ["src", "tests", "build", "public"]
 const UNLINTED = new Set(["/src/routeTree.gen.ts"])
 const MODULE = /\.(?:[cm]?[jt]s|[jt]sx)$/
 
@@ -42,9 +43,12 @@ const MODULE = /\.(?:[cm]?[jt]s|[jt]sx)$/
  * `pnpm knip` counts as importing every module, so that none would ever be reported
  * unused.
  */
-const sources = LINTED.flatMap((folder) =>
-  readdirSync(join(EDITOR, folder), { recursive: true, withFileTypes: true }),
-)
+const sources = [
+  ...readdirSync(EDITOR, { withFileTypes: true }),
+  ...LINTED.flatMap((folder) =>
+    readdirSync(join(EDITOR, folder), { recursive: true, withFileTypes: true }),
+  ),
+]
   .filter((entry) => entry.isFile() && MODULE.test(entry.name))
   .map((entry) => join(entry.parentPath, entry.name))
   .map((file): [string, string] => [
@@ -115,7 +119,13 @@ const all = sources.flatMap(([path, text]) => directives(path, text))
 describe("lint rule exceptions", () => {
   it("reads every linted folder's directives", () => {
     expect(sources.map(([path]) => path)).toEqual(
-      expect.arrayContaining([SWATCH, DIALOGS, "/build/e2e-lint.ts"]),
+      expect.arrayContaining([
+        SWATCH,
+        DIALOGS,
+        "/build/e2e-lint.ts",
+        "/public/theme-init.js",
+        "/eslint.config.ts",
+      ]),
     )
     expect(all.length).toBeGreaterThan(ALLOWED.length)
   })
@@ -157,6 +167,8 @@ describe("lint rule exceptions", () => {
         "// eslint-disable-next-line react-compiler/no-manual-memo",
         "// eslint-disable-next-line react-compiler/no-hookless-use-function",
         "// eslint-disable-next-line react-hooks/refs",
+        "// eslint-disable-next-line sonarjs/cognitive-complexity -- why",
+        "// eslint-disable-next-line max-depth -- why",
         'const b = "/* eslint-disable */"',
         "const c = <p>// eslint-disable</p>",
       ].join("\n"),
@@ -178,6 +190,8 @@ describe("lint rule exceptions", () => {
       "eslint-disable-next-line react-compiler/no-manual-memo",
       "eslint-disable-next-line react-compiler/no-hookless-use-function",
       "eslint-disable-next-line react-hooks/refs",
+      "eslint-disable-next-line sonarjs/cognitive-complexity",
+      "eslint-disable-next-line max-depth",
     ])
   })
 })

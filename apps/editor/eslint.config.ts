@@ -86,6 +86,20 @@ export default reactAppConfig(
     tsconfigRootDir: import.meta.dirname,
     // TanStack Router's `createLink` makes a link component (`NavigationLink`).
     extraHOCs: ["createLink"],
+    // Retiring Google Sheets-only and Sheets-publish paths (EPC-028 step 4 removes this
+    // ignore block alongside Sheets retirement; CHO-119 D4). `in-memory-roadmap-repository.ts`
+    // stays linted because it survives EPC-028 as the jsdom page-test double.
+    retiringSheetsComplexityIgnores: [
+      "src/infrastructure/google-sheets/**",
+      "src/infrastructure/google-identity/**",
+      "src/domain/roadmap/publish-plan.ts",
+      "src/domain/roadmap/published-state.ts",
+      "src/features/roadmaps/editing/use-published-state.ts",
+      "tests/fixtures/sheets/**",
+      "tests/e2e/*.spec.ts",
+      "tests/e2e/fixtures/fake-gis.ts",
+      "tests/e2e/fixtures/fake-sheets.ts",
+    ],
   },
   globalIgnores([
     "dist",

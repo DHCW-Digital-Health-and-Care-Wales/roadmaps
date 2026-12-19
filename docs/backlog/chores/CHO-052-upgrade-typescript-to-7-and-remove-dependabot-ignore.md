@@ -29,6 +29,10 @@ At commit `3a2e3605` (PR #290 CI run 45554844371):
 | `Editor: verify`      | ESLint crashes: `TypeError: Cannot read properties of undefined ('Intrinsic')` | Blocked |
 | `Public site: verify` | ESLint crashes: `TypeError: Cannot read properties of undefined ('Intrinsic')` | Blocked |
 
+### Dependency note (CHO-121)
+
+Added in [CHO-121](../_archive/chores/CHO-121-wire-eslint-complexity-ratchet-and-exception-guard.md) (2026-12-19, `eslint-plugin-sonarjs@4.2.3`): `eslint-plugin-sonarjs` declares `typescript: ">=5 <6.1.0"` as a regular dependency (not a peer dependency). Under TypeScript 7 this causes a duplicate TypeScript install rather than a hard peer block, since `sonarjs/cognitive-complexity` is AST-only; check whether a newer `eslint-plugin-sonarjs` release accepts TypeScript 7 when delivering this chore.
+
 ## Acceptance criteria
 
 ### S1: TypeScript 7 passes the workspace checks with no Dependabot ignore

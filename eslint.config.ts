@@ -4,7 +4,7 @@ import { defineConfig, globalIgnores } from "eslint/config"
 import globals from "globals"
 import tseslint from "typescript-eslint"
 
-import { noFixedPausesInTests } from "./eslint.base.ts"
+import { complexityRules, noFixedPausesInTests } from "./eslint.base.ts"
 
 // Repository tooling (including the design token generator) and agent skills.
 // Each app and the API types package have their own config.
@@ -49,6 +49,7 @@ export default defineConfig(
     extends: [js.configs.recommended],
     languageOptions: { globals: globals.browser },
   },
+  complexityRules,
   noFixedPausesInTests,
   prettier,
 )

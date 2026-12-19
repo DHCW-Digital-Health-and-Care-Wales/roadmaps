@@ -4,7 +4,7 @@ import { defineConfig, globalIgnores } from "eslint/config"
 import globals from "globals"
 import tseslint from "typescript-eslint"
 
-import { noFixedPausesInTests } from "../../eslint.base.ts"
+import { complexityRules, noFixedPausesInTests } from "../../eslint.base.ts"
 
 // The package's hand-written files; the generator's are as it writes them.
 export default defineConfig(
@@ -24,6 +24,7 @@ export default defineConfig(
       },
     },
   },
+  complexityRules,
   noFixedPausesInTests,
   prettier,
 )

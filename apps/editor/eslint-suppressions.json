@@ -34,11 +34,6 @@
       "count": 1
     }
   },
-  "src/features/roadmaps/components/snapshot-history-panel.tsx": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/features/roadmaps/editing/details-field.tsx": {
     "sonarjs/cognitive-complexity": {
       "count": 1
@@ -50,16 +45,6 @@
     }
   },
   "src/features/roadmaps/editing/use-item-dialog.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/features/roadmaps/hooks/use-history-panel-position.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/features/roadmaps/pages/roadmap-snapshot-page.tsx": {
     "sonarjs/cognitive-complexity": {
       "count": 1
     }

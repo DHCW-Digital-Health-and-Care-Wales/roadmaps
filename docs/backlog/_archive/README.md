@@ -149,6 +149,7 @@ work in the live tree, a Won't do epic included, is indexed in
 | [CHO-124](chores/CHO-124-decompose-roadmap-publishing-and-save-orchestration.md)                                                    | Decompose `RoadmapPublishing` and save orchestration behind unchanged component and hook seams (`Parent: CHO-119`)                                                        | Done     |
 | [CHO-125](chores/CHO-125-consolidate-api-publication-review-hook-state.md)                                                          | Consolidate API publication review hook state transitions behind unchanged hook seams (`Parent: CHO-119`)                                                                 | Done     |
 | [CHO-126](chores/CHO-126-deepen-roadmap-detail-page-and-header.md)                                                                  | Deepen `RoadmapDetailPage` and `RoadmapHeader` via cohesive React Compiler-safe hooks and sections (`Parent: CHO-119`)                                                    | Done     |
+| [CHO-127](chores/CHO-127-deepen-snapshot-viewing-and-history-panel.md)                                                              | Deepen `RoadmapSnapshotPage`, `SnapshotHistoryPanel` and history panel positioning (`Parent: CHO-119`)                                                                    | Done     |
 
 ## Defects
 

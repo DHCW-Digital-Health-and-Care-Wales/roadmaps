@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { type RefObject, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import type {
@@ -7,93 +7,28 @@ import type {
 } from "@/domain/roadmap/roadmap-snapshot"
 
 import { useHeldState } from "../editing/held-state-context"
+import {
+  applyActiveScrollTop,
+  createHistoryPanelDom,
+  type HistoryPanelDom,
+  isActiveFocusVisible,
+  pickVisibleFocusTarget,
+  readActiveScrollTop,
+} from "./history-panel-geometry"
 
-interface PositionDom {
-  content: HTMLDivElement | null
-  body: HTMLDivElement | null
-  allFilter: HTMLButtonElement | null
-  viewingRow: HTMLElement | null
-  readonly rowFocus: Map<string, HTMLElement>
-}
-
-function isScrollableContainer(element: HTMLElement): boolean {
-  if (element.scrollHeight <= element.clientHeight) return false
-  const { overflowY } = window.getComputedStyle(element)
-  return overflowY === "auto" || overflowY === "scroll"
-}
-
-function activeScrollContainer(dom: PositionDom): HTMLElement | null {
-  if (dom.body && isScrollableContainer(dom.body)) return dom.body
-  if (dom.content && isScrollableContainer(dom.content)) return dom.content
-  return null
-}
-
-function readActiveScrollTop(dom: PositionDom): number {
-  const owner = activeScrollContainer(dom)
-  if (owner) return owner.scrollTop
-  return Math.max(dom.body?.scrollTop ?? 0, dom.content?.scrollTop ?? 0)
-}
-
-function applyActiveScrollTop(dom: PositionDom, scrollTop: number): void {
-  const owner = activeScrollContainer(dom)
-  if (owner) {
-    owner.scrollTop = scrollTop
-    return
-  }
-  if (dom.body) dom.body.scrollTop = scrollTop
-  if (dom.content) dom.content.scrollTop = scrollTop
-}
-
-/**
- * Checks whether `element` is visible inside the active scroll container's viewport
- * (or the browser viewport when the element sits in a pinned bar outside the scroll
- * container). Treats zero-sized boxes with no layout geometry as visible so callers
- * do not discard connected targets before layout runs.
- */
-function isVisibleInViewport(
-  element: HTMLElement,
-  container: HTMLElement | null,
-  mode: "full" | "any",
-): boolean {
-  if (!element.isConnected) return false
-  if (!container) return true
-  const elemRect = element.getBoundingClientRect()
-  const contRect = container.getBoundingClientRect()
-  if (contRect.height === 0 && elemRect.height === 0) return true
-  const insideContainer = container.contains(element)
-  const boundsTop = insideContainer ? contRect.top : 0
-  const boundsBottom = insideContainer
-    ? contRect.bottom
-    : window.innerHeight || contRect.bottom
-  return mode === "full"
-    ? elemRect.top >= boundsTop && elemRect.bottom <= boundsBottom
-    : elemRect.bottom > boundsTop && elemRect.top < boundsBottom
-}
-
-function pickVisibleFocusTarget(
-  dom: PositionDom,
-  rows: readonly RoadmapSnapshotMetadata[],
-): HTMLElement | null {
-  const container = activeScrollContainer(dom) ?? dom.body ?? dom.content
-  if (dom.viewingRow && isVisibleInViewport(dom.viewingRow, container, "any")) {
-    return dom.viewingRow
-  }
-  for (const mode of ["full", "any"] as const) {
-    for (const row of rows) {
-      const node = dom.rowFocus.get(row.id)
-      if (node && isVisibleInViewport(node, container, mode)) {
-        return node
-      }
-    }
-  }
-  if (dom.allFilter && isVisibleInViewport(dom.allFilter, container, "any")) {
-    return dom.allFilter
-  }
-  return dom.content
+export interface HistoryPanelPositionOptions {
+  readonly tenantSlug: string
+  readonly roadmapId: string
+  readonly filter: SnapshotHistoryFilter
+  readonly hasLoadedData: boolean
+  readonly rows: readonly RoadmapSnapshotMetadata[]
+  readonly isViewingLoaded: boolean
+  readonly isFetchingNextPage: boolean
+  readonly isFetchNextPageError: boolean
 }
 
 function restoreSavedOffset(
-  dom: PositionDom,
+  dom: HistoryPanelDom,
   restoredForFilterRef: { current: SnapshotHistoryFilter | null },
   options: {
     readonly filter: SnapshotHistoryFilter
@@ -114,63 +49,9 @@ function restoreSavedOffset(
   return true
 }
 
-export interface HistoryPanelPositionOptions {
-  readonly tenantSlug: string
-  readonly roadmapId: string
-  readonly filter: SnapshotHistoryFilter
-  readonly hasLoadedData: boolean
-  readonly rows: readonly RoadmapSnapshotMetadata[]
-  readonly isViewingLoaded: boolean
-  readonly isFetchingNextPage: boolean
-  readonly isFetchNextPageError: boolean
-}
-
-/**
- * Coordinates per-filter scroll position, accessible keyboard focus and pagination
- * announcements for `SnapshotHistoryPanel` (`STY-188` S6–S8, D13–D15):
- *
- * - Reads and restores the active scroll container across responsive layouts: `DialogBody`
- *   when `pinned` (`>= 40rem` and `>= 500px`) and `DialogContent` on phones and short
- *   desktop windows.
- * - Restores per-filter scroll on reopen and when switching between **All versions** and
- *   **Published versions**, saving explicitly on switch/close/select so loading skeletons
- *   never clamp and overwrite a saved offset.
- * - Keeps keyboard focus on a visible target inside the restored viewport (`Viewing` row
- *   when visible, otherwise the first visible snapshot row, falling back to the visible
- *   filter button or dialog container) for every saved offset — including `0` when the
- *   `Viewing` row lies below the viewport — so reopening never scrolls away from the
- *   saved reading position or leaves focus out of view.
- * - Moves focus to the first newly appended date after **Load older versions** (or retry)
- *   and announces the loaded count (`D15`).
- * - Lands focus cleanly after clicking **Show all versions**.
- */
-export function useHistoryPanelPosition({
-  tenantSlug,
-  roadmapId,
-  filter,
-  hasLoadedData,
-  rows,
-  isViewingLoaded,
-  isFetchingNextPage,
-  isFetchNextPageError,
-}: HistoryPanelPositionOptions) {
-  const { t } = useTranslation()
-  const { draftSession } = useHeldState()
-
-  const domRef = useRef<PositionDom>({
-    content: null,
-    body: null,
-    allFilter: null,
-    viewingRow: null,
-    rowFocus: new Map(),
-  })
+function useHistoryPanelDom() {
+  const domRef = useRef<HistoryPanelDom>(createHistoryPanelDom())
   const [bodyMounted, setBodyMounted] = useState(false)
-  const userInteractedRef = useRef(false)
-  const restoredForFilterRef = useRef<SnapshotHistoryFilter | null>(null)
-  const focusedOnArrivalRef = useRef(false)
-  const pendingShowAllFocusRef = useRef(false)
-  const pendingAppendIdsRef = useRef<ReadonlySet<string> | null>(null)
-  const [announcement, setAnnouncement] = useState("")
 
   const attachAllFilter = (node: HTMLButtonElement | null) => {
     domRef.current.allFilter = node
@@ -198,16 +79,41 @@ export function useHistoryPanelPosition({
     }
   }
 
-  const saveScrollPosition = () => {
-    const dom = domRef.current
-    if (!dom.body && !dom.content) return
-    draftSession.writeHistoryScrollTop(
-      tenantSlug,
-      roadmapId,
-      filter,
-      readActiveScrollTop(dom),
-    )
+  return {
+    domRef,
+    bodyMounted,
+    attachAllFilter,
+    attachContent,
+    attachBody,
+    attachRow,
   }
+}
+
+function useHistoryArrivalPosition(
+  domRef: RefObject<HistoryPanelDom>,
+  bodyMounted: boolean,
+  {
+    tenantSlug,
+    roadmapId,
+    filter,
+    hasLoadedData,
+    rows,
+    isViewingLoaded,
+  }: Pick<
+    HistoryPanelPositionOptions,
+    | "tenantSlug"
+    | "roadmapId"
+    | "filter"
+    | "hasLoadedData"
+    | "rows"
+    | "isViewingLoaded"
+  >,
+) {
+  const { draftSession } = useHeldState()
+  const userInteractedRef = useRef(false)
+  const restoredForFilterRef = useRef<SnapshotHistoryFilter | null>(null)
+  const focusedOnArrivalRef = useRef(false)
+  const pendingShowAllFocusRef = useRef(false)
 
   // Restore saved reading position for the active filter once the portal body and rows
   // are mounted, or reset to the top / scroll the viewing row into view if unvisited.
@@ -222,36 +128,28 @@ export function useHistoryPanelPosition({
       roadmapId,
       filter,
     )
-    if (saved !== null) {
-      restoreSavedOffset(dom, restoredForFilterRef, {
-        filter,
-        hasLoadedData,
-        rowCount: rows.length,
-        saved,
-      })
-      if (!userInteractedRef.current) {
-        const container = activeScrollContainer(dom) ?? dom.body ?? dom.content
-        const active =
-          document.activeElement instanceof HTMLElement
-            ? document.activeElement
-            : null
-        if (!active || !isVisibleInViewport(active, container, "any")) {
-          const target = pickVisibleFocusTarget(dom, rows)
-          if (target) {
-            focusedOnArrivalRef.current = true
-            target.focus({ preventScroll: true })
-          }
-        }
+    if (saved === null) {
+      restoredForFilterRef.current = filter
+      applyActiveScrollTop(dom, 0)
+      if (isViewingLoaded) {
+        dom.viewingRow?.scrollIntoView({ block: "nearest" })
       }
       return
     }
-    restoredForFilterRef.current = filter
-    applyActiveScrollTop(dom, 0)
-    if (isViewingLoaded && dom.viewingRow) {
-      dom.viewingRow.scrollIntoView({ block: "nearest" })
-    }
+    restoreSavedOffset(dom, restoredForFilterRef, {
+      filter,
+      hasLoadedData,
+      rowCount: rows.length,
+      saved,
+    })
+    if (userInteractedRef.current || isActiveFocusVisible(dom)) return
+    const target = pickVisibleFocusTarget(dom, rows)
+    if (!target) return
+    focusedOnArrivalRef.current = true
+    target.focus({ preventScroll: true })
   }, [
     bodyMounted,
+    domRef,
     draftSession,
     filter,
     hasLoadedData,
@@ -274,7 +172,71 @@ export function useHistoryPanelPosition({
     if (visibleTarget && document.activeElement !== visibleTarget) {
       visibleTarget.focus({ preventScroll: true })
     }
-  }, [bodyMounted, isViewingLoaded, rows])
+  }, [bodyMounted, domRef, isViewingLoaded, rows])
+
+  // After switching to "All versions" via the in-body "Show all versions" button
+  // (which unmounts on switch), land focus cleanly on a visible target.
+  useEffect(() => {
+    if (!pendingShowAllFocusRef.current || filter !== "all") return
+    pendingShowAllFocusRef.current = false
+    pickVisibleFocusTarget(domRef.current, rows)?.focus({ preventScroll: true })
+  }, [domRef, filter, isViewingLoaded, rows])
+
+  const initialFocus = () => {
+    const dom = domRef.current
+    const saved = draftSession.readHistoryScrollTop(
+      tenantSlug,
+      roadmapId,
+      filter,
+    )
+    if (saved !== null) {
+      // Apply every saved offset (including 0 when the Viewing row sits below the
+      // viewport) before measuring visibility so opening focus lands inside the
+      // restored viewport without Base UI scrolling away from the reading position.
+      restoreSavedOffset(dom, restoredForFilterRef, {
+        filter,
+        hasLoadedData,
+        rowCount: rows.length,
+        saved,
+      })
+      const target = pickVisibleFocusTarget(dom, rows)
+      if (target) {
+        if (rows.length > 0) focusedOnArrivalRef.current = true
+        target.focus({ preventScroll: true })
+        return false
+      }
+    }
+    return dom.viewingRow ?? true
+  }
+
+  return {
+    initialFocus,
+    markUserInteracted: () => {
+      userInteractedRef.current = true
+    },
+    prepareShowAll: () => {
+      pendingShowAllFocusRef.current = true
+    },
+    resetRestoredFilter: () => {
+      restoredForFilterRef.current = null
+    },
+  }
+}
+
+function useOlderVersionsFocus(
+  domRef: RefObject<HistoryPanelDom>,
+  {
+    rows,
+    isFetchingNextPage,
+    isFetchNextPageError,
+  }: Pick<
+    HistoryPanelPositionOptions,
+    "rows" | "isFetchingNextPage" | "isFetchNextPageError"
+  >,
+) {
+  const { t } = useTranslation()
+  const pendingAppendIdsRef = useRef<ReadonlySet<string> | null>(null)
+  const [announcement, setAnnouncement] = useState("")
 
   // D15: after Load older versions (or Retry of a failed older page) resolves, move
   // keyboard focus to the first newly appended date and announce the loaded count.
@@ -284,74 +246,81 @@ export function useHistoryPanelPosition({
     pendingAppendIdsRef.current = null
     if (isFetchNextPageError) return
     const added = rows.filter((row) => !previousIds.has(row.id))
-    if (added.length === 0) return
     const firstNew = added[0]
-    if (firstNew) {
-      domRef.current.rowFocus.get(firstNew.id)?.focus()
-    }
+    if (!firstNew) return
+    domRef.current.rowFocus.get(firstNew.id)?.focus()
     setAnnouncement(
       t("roadmaps.snapshots.history.loadedOlder", { count: added.length }),
     )
-  }, [isFetchingNextPage, isFetchNextPageError, rows, t])
-
-  // After switching to "All versions" via the in-body "Show all versions" button
-  // (which unmounts on switch), land focus cleanly on a visible target.
-  useEffect(() => {
-    if (!pendingShowAllFocusRef.current || filter !== "all") return
-    pendingShowAllFocusRef.current = false
-    pickVisibleFocusTarget(domRef.current, rows)?.focus({ preventScroll: true })
-  }, [filter, isViewingLoaded, rows])
+  }, [domRef, isFetchingNextPage, isFetchNextPageError, rows, t])
 
   return {
     announcement,
-    attachAllFilter,
-    attachContent,
-    attachBody,
-    attachRow,
-    initialFocus: () => {
-      const dom = domRef.current
-      const saved = draftSession.readHistoryScrollTop(
-        tenantSlug,
-        roadmapId,
-        filter,
-      )
-      if (saved !== null) {
-        // Apply every saved offset (including 0 when the Viewing row sits below the
-        // viewport) before measuring visibility so opening focus lands inside the
-        // restored viewport without Base UI scrolling away from the reading position.
-        restoreSavedOffset(dom, restoredForFilterRef, {
-          filter,
-          hasLoadedData,
-          rowCount: rows.length,
-          saved,
-        })
-        const target = pickVisibleFocusTarget(dom, rows)
-        if (target) {
-          if (rows.length > 0) focusedOnArrivalRef.current = true
-          target.focus({ preventScroll: true })
-          return false
-        }
-      }
-      if (dom.viewingRow) {
-        return dom.viewingRow
-      }
-      return true
-    },
-    markUserInteracted: () => {
-      userInteractedRef.current = true
-    },
-    saveScrollPosition,
-    prepareFilterSwitch: () => {
-      if (hasLoadedData) saveScrollPosition()
-      restoredForFilterRef.current = null
-      pendingAppendIdsRef.current = null
-      setAnnouncement("")
-    },
-    prepareShowAll: () => {
-      pendingShowAllFocusRef.current = true
-    },
     prepareLoadOlder: () => {
       pendingAppendIdsRef.current = new Set(rows.map((row) => row.id))
     },
+    reset: () => {
+      pendingAppendIdsRef.current = null
+      setAnnouncement("")
+    },
+  }
+}
+
+/**
+ * Coordinates per-filter scroll position, accessible keyboard focus and pagination
+ * announcements for `SnapshotHistoryPanel` (`STY-188` S6–S8, D13–D15):
+ *
+ * - Reads and restores the active scroll container across responsive layouts: `DialogBody`
+ *   when `pinned` (`>= 40rem` and `>= 500px`) and `DialogContent` on phones and short
+ *   desktop windows.
+ * - Restores per-filter scroll on reopen and when switching between **All versions** and
+ *   **Published versions**, saving explicitly on switch/close/select so loading skeletons
+ *   never clamp and overwrite a saved offset.
+ * - Keeps keyboard focus on a visible target inside the restored viewport (`Viewing` row
+ *   when visible, otherwise the first visible snapshot row, falling back to the visible
+ *   filter button or dialog container) for every saved offset — including `0` when the
+ *   `Viewing` row lies below the viewport — so reopening never scrolls away from the
+ *   saved reading position or leaves focus out of view.
+ * - Moves focus to the first newly appended date after **Load older versions** (or retry)
+ *   and announces the loaded count (`D15`).
+ * - Lands focus cleanly after clicking **Show all versions**.
+ */
+export function useHistoryPanelPosition(options: HistoryPanelPositionOptions) {
+  const { draftSession } = useHeldState()
+  const dom = useHistoryPanelDom()
+  const arrival = useHistoryArrivalPosition(
+    dom.domRef,
+    dom.bodyMounted,
+    options,
+  )
+  const pagination = useOlderVersionsFocus(dom.domRef, options)
+
+  const saveScrollPosition = () => {
+    const current = dom.domRef.current
+    if (!current.body && !current.content) return
+    draftSession.writeHistoryScrollTop(
+      options.tenantSlug,
+      options.roadmapId,
+      options.filter,
+      readActiveScrollTop(current),
+    )
+  }
+
+  return {
+    announcement: pagination.announcement,
+    attachAllFilter: dom.attachAllFilter,
+    attachContent: dom.attachContent,
+    attachBody: dom.attachBody,
+    attachRow: dom.attachRow,
+    initialFocus: arrival.initialFocus,
+    markUserInteracted: arrival.markUserInteracted,
+    saveScrollPosition,
+    prepareFilterSwitch: () => {
+      if (options.hasLoadedData) saveScrollPosition()
+      arrival.resetRestoredFilter()
+      pagination.reset()
+    },
+    prepareShowAll: arrival.prepareShowAll,
+    prepareLoadOlder: pagination.prepareLoadOlder,
   }
 }

@@ -1,9 +1,9 @@
 /**
- * Narrow header trigger contract shared by `PublishedState` (Google Sheets publish and
- * unpublish, and API-mode unpublish) and API-mode standalone `usePublishSnapshot`
- * (unpublished `"Publish roadmap"`, STY-187 S6, D8): `NotPublishedNotice` and stuck `More`
- * hand their button to `ask(from)` so `"Save and publish instead…"` → Cancel can return
- * focus directly to the trigger.
+ * Narrow header trigger contract shared by Google Sheets `PublishedState`, API-mode
+ * `Publish roadmap` navigation (opening the latest saved snapshot page for review;
+ * STY-218 D2), and API-mode `useUnpublishRoadmap` (`More -> Unpublish roadmap`,
+ * STY-218 D5). `NotPublishedNotice` and `More` pass their trigger element to `ask(from)`
+ * so returning from a snapshot or cancelling unpublish restores focus accurately.
  */
 export interface PublishedStateTrigger {
   readonly publishing: boolean

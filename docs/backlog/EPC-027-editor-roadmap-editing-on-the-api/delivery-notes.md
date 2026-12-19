@@ -164,3 +164,19 @@ What agents delivering or reviewing this epic's stories need, beside
   sign-out, person-mismatch and tenant removal); `useRoadmapWriteSettlement` and
   `Refresh` reconcile history via `invalidateRoadmapSnapshots` without touching
   `roadmapKeysFor`. See archived `STY-188` _Contract for dependents_.
+- **Exact-version publication review & API-mode unpublish (`STY-218`)**:
+  `Publish roadmap` (notice & sticky `More`) and `Publish latest` (`3A2` `PublicationStatus`)
+  open the latest saved snapshot page (`DraftReturnFocusTarget` `"publish-roadmap"` /
+  `"publish-latest"`) for review via `useSnapshotPublicationReview` + `PublishVersionDialog`
+  (retiring `STY-217`'s notice-dialog `Save and publish instead…` while keeping `2C2`
+  `Publish now…` and atomic `Save and publish` intact). `useSnapshotMetadataLookup` resolves
+  replaced/published snapshot metadata from cache (`cachedSnapshotMetadata`, checking
+  `keys.detail` before history pages) or by ID (`GET …/snapshots/{snapshotId}`). Direct-visit
+  private-edit checks use `ScratchSyncController.checkPrivateEdits` (`GET …/scratch` without
+  needing current draft items; `S8` retryable warning never bypasses `401`, `403` or an
+  active `WriteHold`). API-mode `More -> Unpublish roadmap` routes through
+  `useUnpublishRoadmap` + `controller.unpublishRoadmap` (`POST …/unpublish` `{}` under
+  single-replay `Idempotency-Key`, never the Sheets toggle); both publication writes guard
+  cache patches with `applyPublicationUpdate` (`domain/roadmap/roadmap-snapshot.ts`) and
+  reconcile both snapshot history filters via `useRoadmapWriteSettlement`. See archived
+  `STY-218` _Contract for dependents_.

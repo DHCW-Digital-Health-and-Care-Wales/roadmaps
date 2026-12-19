@@ -1,4 +1,4 @@
-import { useRef } from "react"
+import { type RefObject, useRef } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
 import {
@@ -29,6 +29,8 @@ import { WhatChanges } from "./what-changes"
 
 export interface PublishRoadmapButtonProps {
   state: PublishedStateTrigger
+  /** Optional ref for restoring focus when returning from a saved snapshot (`STY-218` D2). */
+  buttonRef?: RefObject<HTMLButtonElement | null> | undefined
 }
 
 /**
@@ -36,16 +38,20 @@ export interface PublishRoadmapButtonProps {
  * Unavailable, though focusable, while it can't be chosen (STY-035 S1). Pressed after
  * the session has expired, it asks to reconnect first, then asks (STY-057).
  */
-export function PublishRoadmapButton({ state }: PublishRoadmapButtonProps) {
+export function PublishRoadmapButton({
+  state,
+  buttonRef,
+}: PublishRoadmapButtonProps) {
   const { t } = useTranslation()
-  const buttonRef = useRef<HTMLButtonElement>(null)
+  const fallbackRef = useRef<HTMLButtonElement>(null)
+  const resolvedRef = buttonRef ?? fallbackRef
   const ask = useSessionAction(() => {
-    state.ask(buttonRef.current)
+    state.ask(resolvedRef.current)
   })
   const verb = publishedStateAction(state)
   return (
     <Button
-      ref={buttonRef}
+      ref={resolvedRef}
       variant="secondary"
       disabled={!state.available}
       focusableWhenDisabled

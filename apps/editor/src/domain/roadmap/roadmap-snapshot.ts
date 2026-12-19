@@ -1,6 +1,6 @@
 import type { LocalisedText } from "./localised-text"
 import type { Organisation } from "./organisation"
-import type { RoadmapDraftStatus } from "./roadmap"
+import type { Roadmap, RoadmapDraftStatus } from "./roadmap"
 import type { RoadmapItem } from "./roadmap-item"
 
 /** Which snapshot history filter is active in the history panel (`STY-188` D12, S7). */
@@ -235,4 +235,81 @@ export function resolveSnapshotStatus(
       ? null
       : otherPublishedSnapshotId(currentDraftStatus, snapshot.id),
   }
+}
+
+/**
+ * Counts how many saved items in a snapshot are placed on a public horizon (unplaced
+ * items never appear on the public site; STY-042, STY-218 D3).
+ */
+export function publicSnapshotItemCount(
+  items: readonly Pick<RoadmapItem, "placement">[],
+): number {
+  let count = 0
+  for (const item of items) {
+    if (item.placement !== null) count += 1
+  }
+  return count
+}
+
+function parseTimestamp(iso: string | undefined): number | null {
+  if (iso === undefined) return null
+  const parsed = Date.parse(iso)
+  return Number.isNaN(parsed) ? null : parsed
+}
+
+/** Options for publication-status cache precedence checks (`STY-218` D6). */
+export interface PublicationUpdateOptions {
+  readonly replayed: boolean
+  /** Local epoch ms when the write began, guarding replayed unpublishes against later publications. */
+  readonly startedAtMs?: number | undefined
+}
+
+/**
+ * Whether `incoming` should replace `cached` in the roadmap list after a publish or
+ * unpublish answer (`STY-218` D6: a later publication takes precedence over a replayed
+ * or older answer).
+ */
+export function shouldApplyPublicationUpdate(
+  cached: Roadmap | undefined,
+  incoming: Roadmap,
+  options: PublicationUpdateOptions,
+): boolean {
+  if (cached === undefined) return true
+  const cachedPublishedMs = parseTimestamp(
+    cached.draftStatus?.publication?.publishedAt,
+  )
+  const incomingPublishedMs = parseTimestamp(
+    incoming.draftStatus?.publication?.publishedAt,
+  )
+  if (
+    cachedPublishedMs !== null &&
+    incomingPublishedMs !== null &&
+    cachedPublishedMs > incomingPublishedMs
+  ) {
+    return false
+  }
+  if (
+    options.replayed &&
+    incomingPublishedMs === null &&
+    cachedPublishedMs !== null &&
+    options.startedAtMs !== undefined &&
+    cachedPublishedMs >= options.startedAtMs
+  ) {
+    return false
+  }
+  return true
+}
+
+/** Replaces the matching roadmap in `roadmaps` only when `shouldApplyPublicationUpdate` holds. */
+export function applyPublicationUpdate(
+  roadmaps: readonly Roadmap[],
+  incoming: Roadmap,
+  options: PublicationUpdateOptions,
+): readonly Roadmap[] {
+  return roadmaps.map((each) =>
+    each.id === incoming.id &&
+    shouldApplyPublicationUpdate(each, incoming, options)
+      ? incoming
+      : each,
+  )
 }

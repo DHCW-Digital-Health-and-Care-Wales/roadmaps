@@ -32,6 +32,7 @@ import {
 import { PinnedRoadmapTitle } from "./pinned-roadmap-title"
 import { PlacementJumpRow } from "./placement-jump-row"
 import { ProductDetails } from "./product-details"
+import { PublishVersionButton } from "./publish-version-button"
 import { RefreshButton } from "./refresh-button"
 import { SnapshotsButton } from "./snapshots-button"
 
@@ -42,12 +43,20 @@ export interface FramedPaperSnapshotProps {
   bannerRef: RefObject<HTMLDivElement | null>
   /** Current roadmap assignment / access cue (kept separate from saved content). */
   access: ReactNode
-  /** Optional alerts above the saved roadmap (e.g. `3R3` expired-session banner). */
+  /** Optional alerts above the saved roadmap (e.g. `3R3` expired-session banner or publish outcome). */
   notice?: ReactNode
   fetching: boolean
   onRefresh: () => void
   /** Reopens the `Snapshots` history panel from this read-only banner (`STY-188` D6, D17). */
   onOpenHistory?: ((from: HTMLElement | null) => void) | undefined
+  /**
+   * Opens exact-version publish confirmation for this snapshot (`STY-218` D2). Rendered
+   * in the scrollable sheet header (scrolling away with the save note so the pinned plum
+   * bar stays clean) only when `roadmap.canPublish && !status.isPublished`.
+   */
+  onPublishVersion?: ((from: HTMLElement | null) => void) | undefined
+  /** Whether a publish write is in flight. */
+  publishingVersion?: boolean
   navigation?: PlacementNavigation | undefined
   itemsView: ItemsView
   onChooseView: (view: ItemsView) => void
@@ -79,6 +88,8 @@ export function FramedPaperSnapshot({
   fetching,
   onRefresh,
   onOpenHistory,
+  onPublishVersion,
+  publishingVersion = false,
   navigation,
   itemsView,
   onChooseView,
@@ -258,9 +269,19 @@ export function FramedPaperSnapshot({
                         </Link>
                       )}
                   </div>
-                  {onOpenHistory !== undefined && (
+                  {(onOpenHistory !== undefined ||
+                    onPublishVersion !== undefined) && (
                     <div className="flex flex-wrap items-center gap-2">
-                      <SnapshotsButton onOpenHistory={onOpenHistory} />
+                      {onOpenHistory !== undefined && (
+                        <SnapshotsButton onOpenHistory={onOpenHistory} />
+                      )}
+                      {onPublishVersion !== undefined && (
+                        <PublishVersionButton
+                          savedTime={savedTime}
+                          pending={publishingVersion}
+                          onPublish={onPublishVersion}
+                        />
+                      )}
                     </div>
                   )}
                 </div>

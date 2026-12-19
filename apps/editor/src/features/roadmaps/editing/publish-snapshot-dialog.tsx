@@ -1,5 +1,4 @@
 import { TriangleAlertIcon } from "lucide-react"
-import { useRef } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
 import { Alert, AlertContent, AlertDescription } from "@/components/ui/alert"
@@ -28,42 +27,28 @@ export interface PublishSnapshotDialogProps {
   notice: () => HTMLElement | null
   /** Where focus returns if the trigger is gone. */
   returnTo: () => HTMLElement | null
-  /**
-   * Opens `SaveDraftDialog` Step 2 (`2A2`, no `Back`) after closing this dialog, handing
-   * through the original trigger so Cancel returns focus there (STY-217 D2).
-   */
-  onSaveAndPublishInstead: (trigger: HTMLElement | null) => void
 }
 
 /**
- * Standalone API-mode publication confirmation dialog shared by post-save `2C2`
- * `Publish now…` and unpublished `"Publish roadmap"` (`NotPublishedNotice` and stuck
- * `More`, STY-187 S6, D4, D8–D9, D13; STY-217 D2): names the roadmap, gives neutral
- * public-site timing, always discloses co-lead changes merged or saved in the shared
- * draft at that version, clarifies it publishes _that saved version_ when cached
- * `latestSnapshotId` moved ahead, warns about zero public items on saved items alone,
- * and warns when private edits are held (keeping `"Publish roadmap"` primary and
- * offering secondary `"Save and publish instead…"`). Never offers "Mark as updated
- * today" or a note.
+ * Post-save `2C2` `Publish now…` shortcut confirmation dialog (`STY-187` S6, D4, D8–D9,
+ * D13; `STY-218` D2, D8): names the roadmap, gives neutral public-site timing, discloses
+ * co-lead changes merged or saved in the shared draft at that version, clarifies it
+ * publishes _that saved version_ when cached `latestSnapshotId` moved ahead, warns about
+ * zero public items on saved items alone, and warns when private edits are held. Never
+ * offers "Mark as updated today" or a note.
  */
 export function PublishSnapshotDialog({
   state,
   title,
   notice,
   returnTo,
-  onSaveAndPublishInstead,
 }: PublishSnapshotDialogProps) {
   const { t } = useTranslation()
   const { pending, asked } = state
   const outcome = useFocusNoticeOnClose(state.open, notice)
-  const handOffToSaveAndPublishRef = useRef(false)
   const confirm = useSessionAction(() => {
     outcome.confirmed()
     state.confirm()
-  })
-  const saveAndPublishInstead = useSessionAction(() => {
-    handOffToSaveAndPublishRef.current = true
-    state.cancel()
   })
 
   const description: string[] = [
@@ -83,24 +68,9 @@ export function PublishSnapshotDialog({
       onOpenChange={(next) => {
         if (!next) state.cancel()
       }}
-      onOpenChangeComplete={(next) => {
-        outcome.onOpenChangeComplete(next)
-        if (next) {
-          handOffToSaveAndPublishRef.current = false
-          return
-        }
-        if (handOffToSaveAndPublishRef.current) {
-          onSaveAndPublishInstead(state.trigger)
-        }
-      }}
+      onOpenChangeComplete={outcome.onOpenChangeComplete}
     >
-      <AlertDialogContent
-        finalFocus={() =>
-          handOffToSaveAndPublishRef.current
-            ? false
-            : outcome.finalFocus(returnTo())
-        }
-      >
+      <AlertDialogContent finalFocus={() => outcome.finalFocus(returnTo())}>
         <AlertDialogHeader>
           <AlertDialogTitle>
             <Trans
@@ -137,18 +107,6 @@ export function PublishSnapshotDialog({
           >
             {t("roadmaps.publishRoadmap.action.publish")}
           </Button>
-          {asked?.canSaveAndPublishInstead && (
-            <Button
-              variant="secondary"
-              disabled={pending}
-              focusableWhenDisabled
-              onClick={(event) => {
-                saveAndPublishInstead(event.currentTarget)
-              }}
-            >
-              {t("roadmaps.publishSnapshot.saveAndPublishInstead")}
-            </Button>
-          )}
           <AlertDialogCancel disabled={pending}>
             {t("common.cancel")}
           </AlertDialogCancel>

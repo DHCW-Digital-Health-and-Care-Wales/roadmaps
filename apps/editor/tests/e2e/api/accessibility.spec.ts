@@ -494,5 +494,64 @@ for (const theme of THEMES) {
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
     })
+
+    test("exact-version PublishVersionDialog (rollback + private edits, zero-item + S8 check failure) and API-mode UnpublishRoadmapDialog (STY-218)", async ({
+      page,
+      api,
+    }) => {
+      api.signIn()
+      api.draftAhead("nhs-wales-app")
+      api.withPrivateScratch("nhs-wales-app")
+      api.failScratchRead("national-data-resource")
+
+      // 1. 3A2 draft header with Publish latest, plus More -> Unpublish roadmap (2B5).
+      await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
+      const main = page.getByRole("main")
+      await expect(
+        main.getByRole("link", { name: "Publish latest" }),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+
+      await main.getByRole("button", { name: "More", exact: true }).click()
+      await page.getByRole("menuitem", { name: "Unpublish roadmap" }).click()
+      const unpublishDialog = page.getByRole("dialog", {
+        name: "Unpublish NHS Wales App?",
+      })
+      await expect(unpublishDialog).toBeVisible()
+      await expect(
+        unpublishDialog.getByText(/whichever version is published/),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+      await unpublishDialog.getByRole("button", { name: "Cancel" }).click()
+      await expect(unpublishDialog).toBeHidden()
+
+      // 2. Framed-paper earlier snapshot -> Publish this version -> PublishVersionDialog (rollback + private edits).
+      await page.goto(
+        `./#/dhcw/roadmaps/nhs-wales-app/snapshots/${NHS_WALES_APP_EARLIER_SNAPSHOT}`,
+      )
+      await main.getByRole("button", { name: /^Publish this version/ }).click()
+      const earlierDialog = page.getByRole("dialog", {
+        name: "Publish an earlier version?",
+      })
+      await expect(
+        earlierDialog.getByText("Your private edit stays private"),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+      await earlierDialog.getByRole("button", { name: "Cancel" }).click()
+
+      // 3. Direct snapshot visit on empty unpublished roadmap -> zero-item + S8 check-failed Retry.
+      await page.goto(
+        `./#/dhcw/roadmaps/national-data-resource/snapshots/${NHS_WALES_APP_PUBLISHED_SNAPSHOT}`,
+      )
+      await main.getByRole("button", { name: /^Publish this version/ }).click()
+      const emptyDialog = page.getByRole("dialog", {
+        name: "Publish National Data Resource?",
+      })
+      await expect(emptyDialog.getByText("No public items")).toBeVisible()
+      await expect(
+        emptyDialog.getByText("Couldn't check your private edits"),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+    })
   })
 }

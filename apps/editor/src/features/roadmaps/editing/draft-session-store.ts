@@ -16,7 +16,11 @@ interface StoredDraftSaveInputs {
 
 /** Where keyboard focus returns when coming back to the shared draft from a snapshot. */
 export type DraftReturnFocusTarget =
-  "view-published-version" | "snapshots" | "heading"
+  | "view-published-version"
+  | "snapshots"
+  | "publish-roadmap"
+  | "publish-latest"
+  | "heading"
 
 /**
  * Same-tab draft state remembered across a visit to a saved snapshot of the same

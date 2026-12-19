@@ -18,6 +18,7 @@ import {
   CopySnapshotLinkButton,
   CopySnapshotLinkStatus,
 } from "./copy-snapshot-link"
+import { PublishVersionButton } from "./publish-version-button"
 import { SnapshotsButton } from "./snapshots-button"
 
 export interface LatestDraftSnapshotBannerProps {
@@ -27,6 +28,13 @@ export interface LatestDraftSnapshotBannerProps {
   bannerRef: RefObject<HTMLDivElement | null>
   /** Reopens the `Snapshots` history panel from this read-only banner (`STY-188` D6, D17). */
   onOpenHistory?: ((from: HTMLElement | null) => void) | undefined
+  /**
+   * Opens exact-version publish confirmation for this latest draft (`STY-218` D2).
+   * Rendered only when `roadmap.canPublish && !status.isPublished`.
+   */
+  onPublishVersion?: ((from: HTMLElement | null) => void) | undefined
+  /** Whether a publish write is in flight. */
+  publishingVersion?: boolean
 }
 
 /**
@@ -42,6 +50,8 @@ export function LatestDraftSnapshotBanner({
   status,
   bannerRef,
   onOpenHistory,
+  onPublishVersion,
+  publishingVersion = false,
 }: LatestDraftSnapshotBannerProps) {
   const { t } = useTranslation()
   const links = useWorkspaceLinks()
@@ -78,6 +88,13 @@ export function LatestDraftSnapshotBanner({
             copied={copyLink.feedback?.kind === "copied"}
             onCopy={copyLink.copy}
           />
+          {onPublishVersion !== undefined && (
+            <PublishVersionButton
+              savedTime={savedTime}
+              pending={publishingVersion}
+              onPublish={onPublishVersion}
+            />
+          )}
         </div>
       </div>
 

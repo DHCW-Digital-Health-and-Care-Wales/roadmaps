@@ -11,7 +11,6 @@ import {
   type CreateRoadmapRequest,
   type RoadmapFamilyResponse,
   type RoadmapResponse,
-  type UnpublishRoadmapRequest,
 } from "@roadmaps/api-types"
 import { z } from "zod/mini"
 
@@ -52,13 +51,12 @@ import { AppError, isAppError } from "@/lib/errors"
 
 import { ApiError } from "./api-error"
 import type { ApiHttpClient } from "./api-http-client"
-import { isRoadmapGone, sendPinnedPublish } from "./publish-snapshot"
+import { sendPinnedPublish, sendUnpublish } from "./publish-snapshot"
 import {
   createRoadmapItemsRevisionStore,
   type RoadmapItemsRevisionStore,
 } from "./roadmap-items-revisions"
 import { zChoiceNotListedParams } from "./save-refusals"
-import { sendReplayingOnce } from "./send-replaying-once"
 import { toLocalisedText } from "./to-localised-text"
 import { toOrganisation } from "./to-organisation"
 import { toRoadmap } from "./to-roadmap"
@@ -610,23 +608,17 @@ export class ApiRoadmapRepository implements RoadmapRepository {
 
   /** Ends the roadmap's active publication with an empty JSON body (`{}`). */
   async #unpublish(loaded: Roadmap): Promise<PublishedStateOutcome> {
-    const body: UnpublishRoadmapRequest = {}
-    const sent = await sendReplayingOnce((idempotencyKey) =>
-      this.#http.post(
-        `${this.#tenantPath}/roadmaps/${encodeURIComponent(loaded.itemsLocation)}/unpublish`,
-        zRoadmapResponse,
-        { body, idempotencyKey },
-      ),
-    )
-    if (sent.status === "unconfirmed") return { status: "unconfirmed" }
-    if (sent.status === "answered") {
-      // Only a lost-answer replay returns `publication !== null` (`roadmap_now`, STY-148),
-      // meaning a co-lead may have republished after our write; treat as unconfirmed.
-      return sent.answer.publication === null
-        ? { status: "set" }
-        : { status: "unconfirmed" }
+    const outcome = await sendUnpublish({
+      http: this.#http,
+      tenantPath: this.#tenantPath,
+      roadmapUuid: loaded.itemsLocation,
+    })
+    switch (outcome.status) {
+      case "unpublished":
+        return { status: "set" }
+      case "unconfirmed":
+      case "roadmap-not-found":
+        return outcome
     }
-    if (isRoadmapGone(sent.error)) return { status: "roadmap-not-found" }
-    throw sent.error
   }
 }

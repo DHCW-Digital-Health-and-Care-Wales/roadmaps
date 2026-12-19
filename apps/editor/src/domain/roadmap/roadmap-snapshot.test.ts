@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest"
 
+import { createTestRoadmap } from "./testing/test-roadmap"
+import { createTestRoadmapItem } from "./testing/test-roadmap-item"
 import {
+  applyPublicationUpdate,
   flattenSnapshotPages,
   otherPublishedSnapshotId,
+  publicSnapshotItemCount,
   reconcileSnapshotRow,
   resolveSnapshotStatus,
+  shouldApplyPublicationUpdate,
   type RoadmapSnapshotMetadata,
 } from "./roadmap-snapshot"
 
@@ -211,5 +216,107 @@ describe("snapshot history helpers (STY-188 D14)", () => {
       isLatestDraft: true,
       lastPublishedAt: "2026-11-18T10:00:00Z",
     })
+  })
+})
+
+describe("publication summary and precedence helpers (STY-218 D3, D6)", () => {
+  it("counts only placed items as public items", () => {
+    expect(publicSnapshotItemCount([])).toBe(0)
+    expect(
+      publicSnapshotItemCount([
+        createTestRoadmapItem("Unplaced", {
+          id: "i1",
+          placement: null,
+          writtenHorizon: "Soon",
+        }),
+      ]),
+    ).toBe(0)
+    expect(
+      publicSnapshotItemCount([
+        createTestRoadmapItem("Now item", { id: "i1", placement: "now" }),
+        createTestRoadmapItem("Unplaced", { id: "i2", placement: null }),
+        createTestRoadmapItem("Later item", { id: "i3", placement: "later" }),
+      ]),
+    ).toBe(2)
+  })
+
+  it("lets a later publication take precedence over an older or replayed update", () => {
+    const olderPublished = createTestRoadmap("r1", "NHS Wales App", {
+      published: true,
+      draftStatus: {
+        latestSnapshotId: V2,
+        publication: { snapshotId: V1, publishedAt: "2026-12-15T09:00:00Z" },
+        hasUnpublishedChanges: true,
+      },
+    })
+    const laterPublished = createTestRoadmap("r1", "NHS Wales App", {
+      published: true,
+      draftStatus: {
+        latestSnapshotId: V2,
+        publication: { snapshotId: V2, publishedAt: "2026-12-15T09:05:00Z" },
+        hasUnpublishedChanges: false,
+      },
+    })
+    const unpublished = createTestRoadmap("r1", "NHS Wales App", {
+      published: false,
+      draftStatus: {
+        latestSnapshotId: V2,
+        publication: null,
+        hasUnpublishedChanges: true,
+      },
+    })
+
+    expect(
+      shouldApplyPublicationUpdate(undefined, olderPublished, {
+        replayed: false,
+      }),
+    ).toBe(true)
+    expect(
+      shouldApplyPublicationUpdate(olderPublished, laterPublished, {
+        replayed: false,
+      }),
+    ).toBe(true)
+    expect(
+      shouldApplyPublicationUpdate(laterPublished, olderPublished, {
+        replayed: true,
+      }),
+    ).toBe(false)
+    expect(
+      shouldApplyPublicationUpdate(laterPublished, olderPublished, {
+        replayed: false,
+      }),
+    ).toBe(false)
+    // A replayed unpublish never clobbers a publication that landed after the write began.
+    expect(
+      shouldApplyPublicationUpdate(laterPublished, unpublished, {
+        replayed: true,
+        startedAtMs: Date.parse("2026-12-15T09:04:00Z"),
+      }),
+    ).toBe(false)
+    // A non-replayed unpublish (or a replay started after the cached publication) applies.
+    expect(
+      shouldApplyPublicationUpdate(laterPublished, unpublished, {
+        replayed: false,
+        startedAtMs: Date.parse("2026-12-15T09:04:00Z"),
+      }),
+    ).toBe(true)
+    expect(
+      shouldApplyPublicationUpdate(laterPublished, unpublished, {
+        replayed: true,
+        startedAtMs: Date.parse("2026-12-15T09:06:00Z"),
+      }),
+    ).toBe(true)
+
+    const other = createTestRoadmap("r2", "Other")
+    expect(
+      applyPublicationUpdate([laterPublished, other], olderPublished, {
+        replayed: true,
+      }),
+    ).toEqual([laterPublished, other])
+    expect(
+      applyPublicationUpdate([olderPublished, other], laterPublished, {
+        replayed: false,
+      }),
+    ).toEqual([laterPublished, other])
   })
 })

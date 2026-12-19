@@ -16,6 +16,7 @@ import {
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import type {
+  CheckPrivateEditsOutcome,
   DiscardScratchOutcome,
   HydratedScratch,
   PublishSnapshotInput,
@@ -25,6 +26,7 @@ import type {
   ScratchTag,
   WriteScratchOutcome,
 } from "@/domain/roadmap/roadmap-scratch-repository"
+import type { RepositoryReadOptions } from "@/domain/roadmap/roadmap-repository"
 import { unsyncedChanges } from "@/domain/roadmap/unsynced-changes"
 import { AppError, type AppErrorKind, toAppError } from "@/lib/errors"
 import { createExternalStore } from "@/lib/external-store"
@@ -66,6 +68,7 @@ import {
   type SaveActionOutcome,
   type ScratchSyncPhase,
   settleAction,
+  type UnpublishRoadmapActionOutcome,
 } from "./scratch-sync-policy"
 
 export interface ScratchSyncSnapshot {
@@ -157,6 +160,14 @@ export interface ScratchSyncController {
     options?: SaveActionOptions,
   ) => Promise<SaveActionOutcome>
   /**
+   * Checks whether the caller holds server private edits (`GET …/scratch`) on a direct
+   * snapshot visit without mutating controller phase or requiring draft items (`STY-218` S4, S8, D4).
+   */
+  readonly checkPrivateEdits: (
+    roadmap: Pick<Roadmap, "id" | "itemsLocation">,
+    options?: RepositoryReadOptions,
+  ) => Promise<CheckPrivateEditsOutcome>
+  /**
    * Publishes a confirmed snapshot under its active-publication precondition through the
    * single-writer FIFO queue without writing or altering private scratch state (STY-187 D8, STY-218 S8).
    */
@@ -164,6 +175,13 @@ export interface ScratchSyncController {
     roadmap: Pick<Roadmap, "id" | "itemsLocation" | "canPublish">,
     input: PublishSnapshotInput,
   ) => Promise<PublishSnapshotActionOutcome>
+  /**
+   * Ends the roadmap's active publication (`POST …/unpublish`, `{}`) through the
+   * single-writer FIFO queue without writing or altering private scratch state (`STY-218` D5, D7).
+   */
+  readonly unpublishRoadmap: (
+    roadmap: Pick<Roadmap, "id" | "itemsLocation" | "canPublish">,
+  ) => Promise<UnpublishRoadmapActionOutcome>
   /**
    * Re-checks `GET …/scratch` once an `unconfirmed` Save's `WriteHold` Refresh completes,
    * only in the original live scope (detaching with zero `GET` if `WriteHoldStore` let go
@@ -1643,8 +1661,16 @@ export function createScratchSyncController({
     }
   }
 
-  const runPublishSnapshot = async (
-    req: Extract<QueuedAction, { kind: "publish-snapshot" }>,
+  const runPublicationWrite = async <
+    T extends PublishSnapshotActionOutcome | UnpublishRoadmapActionOutcome,
+  >(
+    req: {
+      readonly roadmap: Pick<Roadmap, "id" | "itemsLocation" | "canPublish">
+      readonly resolve: (outcome: T) => void
+      readonly reject: (reason: unknown) => void
+      settled: boolean
+    },
+    send: () => Promise<T>,
     runGen: number,
     stamp: WriteStamp,
   ): Promise<void> => {
@@ -1653,11 +1679,11 @@ export function createScratchSyncController({
       return
     }
     if (!req.roadmap.canPublish) {
-      finishOutcome(req, { status: "blocked" })
+      finishOutcome(req, { status: "blocked" } as T)
       return
     }
     try {
-      const outcome = await repository.publishSnapshot(req.roadmap, req.input)
+      const outcome = await send()
       if (!stillCurrentOrDetach(runGen, stamp)) return
       finishOutcome(req, outcome)
     } catch (caught) {
@@ -1668,11 +1694,14 @@ export function createScratchSyncController({
           enterUnauthenticated(hasAutoSyncWork() ? "sync" : "none")
         } else {
           // Preserve unattached `idle` and scratch recovery/terminal phases across a
-          // publish 401 so reconnecting never drops active recovery holds or errors.
+          // publish/unpublish 401 so reconnecting never drops active recovery holds or errors.
           failAction(req, appError)
           const remaining: QueuedAction[] = []
           for (const entry of queue) {
-            if (entry.kind === "publish-snapshot") {
+            if (
+              entry.kind === "publish-snapshot" ||
+              entry.kind === "unpublish-roadmap"
+            ) {
               failAction(entry, appError)
             } else {
               remaining.push(entry)
@@ -1684,7 +1713,7 @@ export function createScratchSyncController({
         return
       }
       if (appError.kind === "not-found") {
-        finishOutcome(req, { status: "roadmap-not-found" })
+        finishOutcome(req, { status: "roadmap-not-found" } as T)
         return
       }
       // Leave scratch sync phase, version and edits untouched on 403 or transport errors
@@ -1692,6 +1721,30 @@ export function createScratchSyncController({
       failAction(req, appError)
     }
   }
+
+  const runPublishSnapshot = (
+    req: Extract<QueuedAction, { kind: "publish-snapshot" }>,
+    runGen: number,
+    stamp: WriteStamp,
+  ): Promise<void> =>
+    runPublicationWrite(
+      req,
+      () => repository.publishSnapshot(req.roadmap, req.input),
+      runGen,
+      stamp,
+    )
+
+  const runUnpublishRoadmap = (
+    req: Extract<QueuedAction, { kind: "unpublish-roadmap" }>,
+    runGen: number,
+    stamp: WriteStamp,
+  ): Promise<void> =>
+    runPublicationWrite(
+      req,
+      () => repository.unpublishRoadmap(req.roadmap),
+      runGen,
+      stamp,
+    )
 
   const schedulePump = (): void => {
     if (busy || (!attached && queue.length === 0)) return
@@ -1730,6 +1783,9 @@ export function createScratchSyncController({
                 break
               case "publish-snapshot":
                 await runPublishSnapshot(next, runGen, stamp)
+                break
+              case "unpublish-roadmap":
+                await runUnpublishRoadmap(next, runGen, stamp)
                 break
               case "refresh":
                 await runRefreshCheck(next, runGen, stamp)
@@ -1991,6 +2047,14 @@ export function createScratchSyncController({
     options: SaveActionOptions = {},
   ): Promise<SaveActionOutcome> => enqueueSave("save-and-publish", options)
 
+  const checkPrivateEdits = (
+    roadmap: Pick<Roadmap, "id" | "itemsLocation">,
+    options?: RepositoryReadOptions,
+  ): Promise<CheckPrivateEditsOutcome> => {
+    assertOwnsRoadmap(roadmap)
+    return repository.checkPrivateEdits(roadmap, options)
+  }
+
   const publishSnapshot = (
     roadmap: Pick<Roadmap, "id" | "itemsLocation" | "canPublish">,
     input: PublishSnapshotInput,
@@ -2007,6 +2071,28 @@ export function createScratchSyncController({
         kind: "publish-snapshot",
         roadmap,
         input,
+        resolve,
+        reject,
+        settled: false,
+      })
+      schedulePump()
+    })
+  }
+
+  const unpublishRoadmap = (
+    roadmap: Pick<Roadmap, "id" | "itemsLocation" | "canPublish">,
+  ): Promise<UnpublishRoadmapActionOutcome> => {
+    assertOwnsRoadmap(roadmap)
+    if (phase === "unauthenticated") {
+      return Promise.reject(new AppError("unauthenticated", { status: 401 }))
+    }
+    if (!roadmap.canPublish) {
+      return Promise.resolve({ status: "blocked" })
+    }
+    return new Promise((resolve, reject) => {
+      queue.push({
+        kind: "unpublish-roadmap",
+        roadmap,
         resolve,
         reject,
         settled: false,
@@ -2109,7 +2195,9 @@ export function createScratchSyncController({
     discardUnreadable,
     saveDraft,
     publishWithChanges,
+    checkPrivateEdits,
     publishSnapshot,
+    unpublishRoadmap,
     recheckUnconfirmedSave,
     settleDeferredSave,
     resumeForPerson,

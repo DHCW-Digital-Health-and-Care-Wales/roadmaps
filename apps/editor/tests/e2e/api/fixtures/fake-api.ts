@@ -540,6 +540,8 @@ export class FakeApi {
   private signIns = 0
   /** Extra older snapshots appended to the NHS Wales App's read-only history stub (`STY-188`). */
   private extraSnapshots = 0
+  /** Per-slug read-only stub override for `GET …/scratch` (`STY-218` S4, S8). */
+  private readonly scratchOverrides = new Map<string, "present" | "failed">()
 
   private readonly appUrl: string
 
@@ -663,6 +665,26 @@ export class FakeApi {
     this.extraSnapshots = Math.max(0, count)
   }
 
+  /**
+   * Answers `GET …/scratch` for `slug` with a stored private edit (and sets
+   * `hasScratch: true`) so API-mode accessibility and screenshot runs can inspect
+   * `PublishVersionDialog` and `UnpublishRoadmapDialog` private-edits warnings (`STY-218` S4).
+   */
+  withPrivateScratch(slug: string): void {
+    this.scratchOverrides.set(slug, "present")
+    this.roadmaps = this.roadmaps.map((roadmap) =>
+      roadmap.slug === slug ? { ...roadmap, hasScratch: true } : roadmap,
+    )
+  }
+
+  /**
+   * Refuses `GET …/scratch` for `slug` with `503 service.unavailable` so API-mode
+   * accessibility and screenshot runs can inspect the `S8` retryable warning (`STY-218` S8).
+   */
+  failScratchRead(slug: string): void {
+    this.scratchOverrides.set(slug, "failed")
+  }
+
   /** `/me`'s answer for `person`, as the API would give it now. */
   me(person: FakePerson): MeResponse {
     const now = Date.now()
@@ -740,6 +762,22 @@ export class FakeApi {
     if (read && roadmapId !== undefined && list === "roadmaps") {
       const id = decodeURIComponent(roadmapId)
       if (subResource === "scratch") {
+        const matched = this.roadmaps.find((roadmap) => roadmap.id === id)
+        if (
+          matched !== undefined &&
+          this.scratchOverrides.get(matched.slug) === "failed"
+        ) {
+          if ((await route.request().headerValue(PERSON_HEADER)) !== null) {
+            this.violations.push("a GET asserted a person")
+          }
+          if (!this.signedIn) return refuse(route, 401, "auth.unauthenticated")
+          if (!matched.canEdit) {
+            this.violations.push(
+              `GET …/scratch called for read-only roadmap ${matched.slug}`,
+            )
+          }
+          return refuse(route, 503, "service.unavailable")
+        }
         return this.read(route, tenantSlug, () => this.readScratch(id))
       }
       return this.read(route, tenantSlug, () => this.listItems(id))
@@ -850,6 +888,36 @@ export class FakeApi {
       this.violations.push(
         `GET …/scratch called for read-only roadmap ${roadmap.slug}`,
       )
+    }
+    if (this.scratchOverrides.get(roadmap.slug) === "present") {
+      return zGetRoadmapScratchResponse.parse({
+        scratch: {
+          version: "0190f1c2-0000-7000-8000-0000000000b1",
+          baseRevision: roadmap.revision,
+          updatedAt: "2026-12-18T09:30:00Z",
+          payload: {
+            roadmap: {
+              title: null,
+              statusLabel: {
+                base: roadmap.statusLabel?.en ?? null,
+                value: "Private draft status",
+              },
+              productLead: null,
+              vision: null,
+              serviceDescription: null,
+              familyId: null,
+              categoryId: null,
+              lastUpdated: null,
+            },
+            items: [],
+            newItems: [],
+            orders: [],
+            removals: [],
+            newTags: [],
+          },
+          tags: [],
+        },
+      })
     }
     return zGetRoadmapScratchResponse.parse({ scratch: null })
   }

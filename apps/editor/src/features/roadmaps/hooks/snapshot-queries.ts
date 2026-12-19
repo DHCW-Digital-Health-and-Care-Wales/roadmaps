@@ -13,6 +13,7 @@ import {
 } from "@/domain/roadmap/roadmap-snapshot"
 import type {
   ListSnapshotsOutcome,
+  ReadSnapshotOutcome,
   RoadmapSnapshotsRepository,
 } from "@/domain/roadmap/roadmap-snapshots-repository"
 import {
@@ -111,9 +112,9 @@ export function roadmapSnapshotsInfiniteQueryOptions(
 }
 
 /**
- * Looks up metadata for `snapshotId` from already-loaded snapshot history pages in the
- * query cache without issuing any network fetch (`3R2` unreadable recovery uses the
- * date only when already known from the list; `STY-188` D15).
+ * Looks up metadata for `snapshotId` from already-loaded snapshot detail or history
+ * pages in the query cache without issuing any network fetch (`3R2` unreadable recovery
+ * and `STY-218` D3 replaced-version summary).
  */
 export function cachedSnapshotMetadata(
   queryClient: QueryClient,
@@ -121,6 +122,10 @@ export function cachedSnapshotMetadata(
   roadmapId: string,
   snapshotId: string,
 ): RoadmapSnapshotMetadata | undefined {
+  const detail = queryClient.getQueryData<ReadSnapshotOutcome>(
+    keys.detail(roadmapId, snapshotId),
+  )
+  if (detail?.status === "loaded") return detail.snapshot
   for (const filter of ["all", "published"] as const) {
     const data = queryClient.getQueryData<
       InfiniteData<ListSnapshotsOutcome, number | undefined>

@@ -969,6 +969,8 @@ export const en = {
         "You're viewing the shared draft. The public site shows the version currently published.",
       /** Draft header and earlier-version link opening the active published snapshot (STY-229 S2). */
       viewPublished: "View published version",
+      /** Draft header (`3A2`) action opening the latest saved snapshot for publication review (STY-218 D2). */
+      publishLatest: "Publish latest",
     },
     /**
      * Read-only saved roadmap snapshot view, shareable links and recovery states
@@ -978,6 +980,10 @@ export const en = {
       /** Local save date and time, e.g. "18 November 2026, 14:20". */
       dateTime: "{{date}}, {{time}}",
       backToDraft: "Back to shared draft",
+      /** Primary action on an unpublished saved snapshot page (`STY-218` D2). */
+      publishThisVersion: "Publish this version",
+      /** Expanded accessible name for Publish this version, starting with its visible label (WCAG 2.5.3). */
+      publishThisVersionDated: "Publish this version — saved on {{date}}",
       copyLink: "Copy link",
       /** Expanded accessible name for Copy link, starting with its visible label (WCAG 2.5.3). */
       copyLinkName: "Copy link to this saved version",
@@ -1998,7 +2004,6 @@ export const en = {
         "Your {{count, number}} private edit stays private and won't be included in this publication.",
       privateEditsWarning_other:
         "Your {{count, number}} private edits stay private and won't be included in this publication.",
-      saveAndPublishInstead: "Save and publish instead…",
       notice: {
         changed:
           "Someone else changed what's published for <title />. Nothing was published. The page has been refreshed.",
@@ -2006,6 +2011,122 @@ export const en = {
           "This saved version of <title /> couldn't be read for publishing. Refresh the page and try again.",
         forbidden:
           "You can't publish this roadmap. Ask an admin if you need permission to publish.",
+      },
+    },
+    /** Exact-version publication confirmation and Pass 2 recovery on a saved snapshot page (STY-218 S3, S4, S7, S8, D3–D7). */
+    publishVersion: {
+      title: {
+        latest: "Publish the latest draft?",
+        earlier: "Publish an earlier version?",
+        first: "Publish <title />?",
+      },
+      savedOnBy: "Saved on <time /> by {{author}}",
+      savedByOnly: "Saved by {{author}}",
+      publicItems_zero: "0 public items",
+      publicItems_one: "{{count, number}} public item",
+      publicItems_other: "{{count, number}} public items",
+      replaces: {
+        dated:
+          "At its next update, the public site will replace the version saved on {{date}} with this one.",
+        publishedOn:
+          "At its next update, the public site will replace the version published on {{date}} with this one.",
+        fallback:
+          "At its next update, the public site will replace the currently published version with this one.",
+        checking: "Checking which version is currently published…",
+        first: "At its next update, the public site will show this version.",
+      },
+      unchangedDraft: {
+        dated: "The shared draft stays unchanged (as saved on {{date}}).",
+        plain: "The shared draft stays unchanged.",
+      },
+      newerDraftFound:
+        "A newer version of the shared draft has been saved since you opened this page. Confirming still publishes this saved version, not the newer draft.",
+      noItems: {
+        title: "No public items",
+        description: "The public site will show it with no items.",
+      },
+      privateEdits: {
+        checking: "Checking whether you have private edits…",
+        syncedTitle_one: "Your private edit stays private",
+        syncedTitle_other: "Your {{count, number}} private edits stay private",
+        syncedTitleServer: "Your private edits stay private",
+        syncedBody:
+          "Publishing pins this saved version and won't include your private edits. Saving adds them to the current shared draft as a new version and can't change this saved version.",
+        unsyncedTitle_one: "Your private edit is only in this tab",
+        unsyncedTitle_other:
+          "Your {{count, number}} private edits are only in this tab",
+        unsyncedBody:
+          "Publishing pins this saved version and won't include your private edits. Return to the draft to retry saving them privately before adding them to the shared draft — saving creates a new shared draft version and can't change this saved version.",
+        returnToDraftSave: "Return to draft to save",
+        returnToDraftRetry: "Return to draft to retry",
+        checkFailedTitle: "Couldn't check your private edits",
+        checkFailedBody:
+          "Publishing pins this saved version and won't include any private edits you hold. You can retry the check, or still publish this saved version.",
+      },
+      conflict: {
+        replacedTitle: "Someone else changed the published version",
+        replacedBodyDated:
+          "Nothing was published. The public site now shows the version saved on {{date}}. Review the updated details before you confirm again.",
+        replacedBodyFallback:
+          "Nothing was published. Check the newly published version and review the updated details before you confirm again.",
+        unpublishedTitle: "Someone else unpublished this roadmap",
+        unpublishedBody:
+          "Nothing was published. Check with the other leads or an admin before you publish it again, or confirm below to publish this version.",
+        alreadyPublishedTitle: "This version is already published",
+        alreadyPublishedBody:
+          "Someone else published this version while you were reviewing it. Nothing new was published.",
+      },
+      expired: {
+        title: "Your session has expired",
+        description:
+          "Sign in again in a new tab, then come back here. We'll recheck your access and what's published before you confirm.",
+        rechecking: "Rechecking your access and publication status…",
+        rechecked:
+          "Your access and publication status have been rechecked. Review the details before you confirm.",
+        recheckFailed:
+          "Couldn't recheck publication status. Retry before you confirm.",
+      },
+      confirm: {
+        latest: "Publish version",
+        earlier: "Publish earlier version",
+        done: "Done",
+      },
+      notice: {
+        publishedDated:
+          "Published the version saved on {{date}}. The public site shows it after its next update.",
+        publishedFallback:
+          "This version is published. The public site shows it after its next update.",
+        unreadableTitle: "This saved version can't be published",
+        unreadableBody:
+          "This saved version couldn't be read to publish. Choose another version from Snapshots.",
+        forbiddenPublishOnly:
+          "You can no longer publish this roadmap. Ask an admin if you need permission to publish.",
+        forbiddenEditLost:
+          "You can no longer edit or publish this roadmap. Any private edits you saved on the server were deleted when your editing access ended.",
+        forbiddenEditLostWithLocal:
+          "You can no longer edit or publish this roadmap. Your saved private edits were deleted when your editing access ended. Return to the shared draft to copy or discard any edits left in this tab.",
+        failedTitle: "Couldn't publish this version",
+      },
+    },
+    /** API-mode unpublish confirmation and notices via More -> Unpublish roadmap (STY-218 S3, S7, D5, D7). */
+    unpublishVersion: {
+      currentlyPublished: "Currently published",
+      publishedOn: "Published on {{date}}",
+      raceWarning:
+        "Unpublishing removes whichever version is published when processed, even if another lead has just published a different version.",
+      keepsVersions:
+        "It leaves the public site after the site's next update. The shared draft and all saved versions stay in the editor — it never falls back to an older version.",
+      keepsPrivateEdits_one: "Your private edit stays private.",
+      keepsPrivateEdits_other:
+        "Your {{count, number}} private edits stay private.",
+      keepsPrivateEditsServer: "Your private edits stay private.",
+      notice: {
+        unpublished:
+          "<title /> is unpublished. The public site removes it after its next update. All saved versions stay in the editor.",
+        alreadyUnpublished: "<title /> is already unpublished.",
+        refreshFailedTitle: "Couldn't check publication status for <title />",
+        forbiddenPublishOnly:
+          "You can no longer unpublish this roadmap. Ask an admin if you need permission to publish.",
       },
     },
     /** API-mode live private edits, sync status, recovery and discard (STY-186, Design 1A). */

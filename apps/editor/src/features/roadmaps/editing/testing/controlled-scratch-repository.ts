@@ -5,6 +5,7 @@ import {
   type RoadmapChanges,
 } from "@/domain/roadmap/roadmap-changes"
 import type {
+  CheckPrivateEditsOutcome,
   DiscardScratchGuard,
   DiscardScratchOutcome,
   HydratedScratch,
@@ -17,6 +18,7 @@ import type {
   SaveScratchOutcome,
   ScratchTag,
   TagResolutionRequest,
+  UnpublishRoadmapOutcome,
   WriteScratchInput,
   WriteScratchOutcome,
 } from "@/domain/roadmap/roadmap-scratch-repository"
@@ -35,6 +37,10 @@ export interface ControlledScratchDouble {
     readonly items: readonly RoadmapItem[]
     readonly signal?: AbortSignal | undefined
     readonly control: Deferred<ReadScratchOutcome>
+  }[]
+  readonly privateChecks: {
+    readonly signal?: AbortSignal | undefined
+    readonly control: Deferred<CheckPrivateEditsOutcome>
   }[]
   readonly writes: {
     readonly input: WriteScratchInput
@@ -60,6 +66,9 @@ export interface ControlledScratchDouble {
     readonly input: PublishSnapshotInput
     readonly control: Deferred<PublishSnapshotOutcome>
   }[]
+  readonly unpublishes: {
+    readonly control: Deferred<UnpublishRoadmapOutcome>
+  }[]
   readonly inFlightCount: () => number
   readonly maxInFlight: () => number
   readonly setRevision: (rev: number | undefined) => void
@@ -84,18 +93,25 @@ export function createControlledScratchRepository(
   }
 
   const reads: ControlledScratchDouble["reads"] = []
+  const privateChecks: ControlledScratchDouble["privateChecks"] = []
   const writes: ControlledScratchDouble["writes"] = []
   const discards: ControlledScratchDouble["discards"] = []
   const tagResolutions: ControlledScratchDouble["tagResolutions"] = []
   const saveAndPublishes: ControlledScratchDouble["saveAndPublishes"] = []
   const draftSaves: ControlledScratchDouble["draftSaves"] = []
   const publishSnapshots: ControlledScratchDouble["publishSnapshots"] = []
+  const unpublishes: ControlledScratchDouble["unpublishes"] = []
 
   const repository: RoadmapScratchRepository = {
     itemsRevision: () => revision,
     readScratch(_roadmap, items, options) {
       const control = deferred<ReadScratchOutcome>()
       reads.push({ items, signal: options?.signal, control })
+      return track(control)
+    },
+    checkPrivateEdits(_roadmap, options) {
+      const control = deferred<CheckPrivateEditsOutcome>()
+      privateChecks.push({ signal: options?.signal, control })
       return track(control)
     },
     writeScratch(_roadmap, input) {
@@ -128,17 +144,24 @@ export function createControlledScratchRepository(
       publishSnapshots.push({ input, control })
       return track(control)
     },
+    unpublishRoadmap() {
+      const control = deferred<UnpublishRoadmapOutcome>()
+      unpublishes.push({ control })
+      return track(control)
+    },
   }
 
   return {
     repository,
     reads,
+    privateChecks,
     writes,
     discards,
     tagResolutions,
     saveAndPublishes,
     draftSaves,
     publishSnapshots,
+    unpublishes,
     inFlightCount: () => inFlight,
     maxInFlight: () => peak,
     setRevision(rev) {

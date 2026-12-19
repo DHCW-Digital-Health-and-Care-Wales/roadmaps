@@ -53,6 +53,14 @@ export interface RoadmapHeaderProps {
    */
   historyAction?: ReactNode
   /**
+   * API-mode `Publish latest` action rendered at the trailing end of `PublicationStatus`
+   * on a draft ahead of publication (`3A2`, `roadmap.canPublish`; STY-218 D2). Omitted
+   * when up to date (`3A1`), unpublished (`3A4`), read-only, or in Sheets mode.
+   */
+  publishLatestAction?: ReactNode
+  /** Ref for `NotPublishedNotice`'s `Publish roadmap` button (`STY-218` D2 return focus). */
+  publishRoadmapButton?: RefObject<HTMLButtonElement | null> | undefined
+  /**
    * More's "Assigned leads", for a member who may manage the roadmap's leads (STY-168
    * D9); none for anyone else. It brings More, even to a member who may neither change
    * nor publish the roadmap.
@@ -129,16 +137,27 @@ const LAYOUT_CLASSES = {
   },
 } as const
 
-/** Wraps two present trailing status actions in one wrapping row, or returns the sole action unwrapped. */
-function joinSlotActions(first?: ReactNode, second?: ReactNode): ReactNode {
-  const hasFirst = first !== undefined && first !== null && first !== false
-  const hasSecond = second !== undefined && second !== null && second !== false
-  if (!hasFirst) return hasSecond ? second : undefined
-  if (!hasSecond) return first
+/** Wraps up to three present trailing status actions in one wrapping row, or returns a sole action unwrapped. */
+function joinSlotActions(
+  first?: ReactNode,
+  second?: ReactNode,
+  third?: ReactNode,
+): ReactNode {
+  const isPresent = (action: ReactNode) =>
+    action !== undefined && action !== null && action !== false
+  const count =
+    Number(isPresent(first)) +
+    Number(isPresent(second)) +
+    Number(isPresent(third))
+  if (count === 0) return undefined
+  if (count === 1) {
+    return isPresent(first) ? first : isPresent(second) ? second : third
+  }
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
       {first}
       {second}
+      {third}
     </div>
   )
 }
@@ -201,6 +220,8 @@ export function RoadmapHeader({
   access,
   publicationActions,
   historyAction,
+  publishLatestAction,
+  publishRoadmapButton,
   assignedLeads,
   fetching,
   onRefresh,
@@ -303,10 +324,17 @@ export function RoadmapHeader({
           ? joinSlotActions(
               historyAction,
               canPublish ? (
-                <PublishRoadmapButton state={publishedState} />
+                <PublishRoadmapButton
+                  state={publishedState}
+                  buttonRef={publishRoadmapButton}
+                />
               ) : null,
             )
-          : joinSlotActions(publicationActions, historyAction)
+          : joinSlotActions(
+              publicationActions,
+              historyAction,
+              publication?.kind === "draft-ahead" ? publishLatestAction : null,
+            )
         const detailsBlock = (
           <div
             key="details"

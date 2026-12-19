@@ -8,6 +8,8 @@ import {
 } from "@/domain/auth/testing/test-api-session"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
+import type { RoadmapSnapshotDetail } from "@/domain/roadmap/roadmap-snapshot"
+import type { RoadmapSnapshotsRepository } from "@/domain/roadmap/roadmap-snapshots-repository"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import { AppError } from "@/lib/errors"
@@ -87,6 +89,54 @@ function main() {
   return within(screen.getByRole("main"))
 }
 
+function createSimpleSnapshotsRepository(
+  roadmap: Roadmap,
+  items: readonly (typeof ITEM)[],
+): RoadmapSnapshotsRepository {
+  return {
+    getSnapshot: (_target, snapshotId) => {
+      const detail: RoadmapSnapshotDetail = {
+        id: snapshotId,
+        revision: snapshotId === SNAP_SAVED ? 2 : 1,
+        kind: "save",
+        createdAt: "2026-12-10T11:30:00Z",
+        author: { kind: "person", displayName: "Carys Evans" },
+        note: "Saved draft version",
+        isPublished:
+          roadmap.draftStatus?.publication?.snapshotId === snapshotId,
+        isLatestDraft: roadmap.draftStatus?.latestSnapshotId === snapshotId,
+        lastPublishedAt:
+          roadmap.draftStatus?.publication?.snapshotId === snapshotId
+            ? roadmap.draftStatus.publication.publishedAt
+            : null,
+        roadmap: {
+          id: roadmap.id,
+          shortName: roadmap.title.en,
+          title: roadmap.title,
+          statusLabel: roadmap.statusLabel,
+          productLead: roadmap.productLead,
+          lastUpdated: roadmap.lastUpdated,
+          vision: roadmap.vision,
+          serviceDescription: roadmap.serviceDescription,
+          family: roadmap.family,
+          familyId: roadmap.familyId,
+          colour: roadmap.colour,
+          category: roadmap.category,
+          categoryId: roadmap.categoryId,
+        },
+        items,
+        organisations: [],
+      }
+      return Promise.resolve({ status: "loaded", snapshot: detail })
+    },
+    listSnapshots: () =>
+      Promise.resolve({
+        status: "loaded",
+        page: { snapshots: [], nextBeforeRevision: null },
+      }),
+  }
+}
+
 async function openDraftRoadmap({
   roadmap = PUBLISHED_ROADMAP,
   items = [ITEM],
@@ -97,6 +147,7 @@ async function openDraftRoadmap({
   language?: "en" | "cy"
 } = {}) {
   const scratchDouble = createControlledScratchRepository()
+  const snapshotsRepository = createSimpleSnapshotsRepository(roadmap, items)
   const repository = createInMemoryRoadmapRepository([roadmap], {
     [roadmap.id]: [...items],
   })
@@ -106,6 +157,7 @@ async function openDraftRoadmap({
     authState: apiConnected(createTestApiSession()),
     repository,
     scratchRepositoryFor: () => scratchDouble.repository,
+    snapshotsRepositoryFor: () => snapshotsRepository,
     language,
   })
   if (roadmap.canEdit) {
@@ -515,7 +567,7 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
     })
   })
 
-  it("warns about private edits on standalone Publish roadmap, hands off Save and publish instead… to 2A2 without Back and returns focus to the trigger on Cancel (S6, D8, STY-217 D2)", async () => {
+  it("opens the latest saved snapshot page from Publish roadmap, warns about private edits in PublishVersionDialog, and returns to the draft with no publish intent (STY-218 D2, D4, D8)", async () => {
     const user = userEvent.setup()
     const { scratchDouble } = await openDraftRoadmap({
       roadmap: UNPUBLISHED_ROADMAP,
@@ -528,50 +580,60 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
       name: "Publish roadmap",
     })
     await user.click(publishTrigger)
-    const dialog = await screen.findByRole("alertdialog", {
+
+    // Navigates to the latest saved snapshot page rather than opening the retired
+    // notice dialog with "Save and publish instead…" (STY-218 D2, D8).
+    const publishVersionTrigger = await (
+      await findMain()
+    ).findByRole("button", {
+      name: /^Publish this version/,
+    })
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
+
+    // Open PublishVersionDialog and verify the private-edits warning + Return to draft to save.
+    await user.click(publishVersionTrigger)
+    const dialog = await screen.findByRole("dialog", {
       name: "Publish National Data Resource?",
     })
-    expect(dialog).toHaveTextContent(
-      "Your 1 private edit stays private and won't be included in this publication.",
-    )
-    expect(
-      within(dialog).getByRole("button", { name: "Publish roadmap" }),
-    ).toBeVisible()
-    // Exactly two actions plus Cancel — never three actions.
+    expect(dialog).toHaveTextContent("Your private edit stays private")
     expect(
       within(dialog).queryByRole("button", {
-        name: "Save to shared draft first…",
-      }),
-    ).not.toBeInTheDocument()
-
-    // Click secondary "Save and publish instead…" -> opens 2A2 directly without Back.
-    await user.click(
-      within(dialog).getByRole("button", {
         name: "Save and publish instead…",
       }),
-    )
-    const publishStepDialog = await screen.findByRole("dialog", {
-      name: "Save and publish National Data Resource?",
-    })
-    expect(
-      within(publishStepDialog).queryByRole("button", { name: "Back" }),
     ).not.toBeInTheDocument()
-    expect(publishStepDialog).toHaveTextContent(
-      /merges your private edits with the current shared draft/i,
-    )
 
-    // Cancel returns focus straight back to the Publish roadmap trigger (S6, D8).
+    // Return to draft to save carries zero publish intent: lands on the draft with edits intact
+    // and no Save/Publish dialog auto-opened (STY-218 D4, D8).
     await user.click(
-      within(publishStepDialog).getByRole("button", { name: "Cancel" }),
+      within(dialog).getByRole("button", { name: "Return to draft to save" }),
     )
     await waitFor(() => {
       expect(
-        screen.queryByRole("dialog", {
-          name: "Save and publish National Data Resource?",
-        }),
-      ).not.toBeInTheDocument()
+        main().getByRole("button", { name: "Save to shared draft" }),
+      ).toBeVisible()
     })
-    expect(publishTrigger).toHaveFocus()
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    expect(
+      main().getByRole("heading", {
+        level: 3,
+        name: "Unpublished private edit",
+      }),
+    ).toBeVisible()
+
+    // Returning via Back to shared draft restores focus to the Publish roadmap trigger (D2).
+    const nextPublishTrigger = main().getByRole("button", {
+      name: "Publish roadmap",
+    })
+    await user.click(nextPublishTrigger)
+    await (
+      await findMain()
+    ).findByRole("button", { name: /^Publish this version/ })
+    await user.click(main().getByRole("link", { name: "Back to shared draft" }))
+    await waitFor(() => {
+      expect(
+        main().getByRole("button", { name: "Publish roadmap" }),
+      ).toHaveFocus()
+    })
   })
 
   it("shows API-mode D5 secondary dialog copy in ItemDialog and RemovalDialog, and Welsh copy with zero scratch wording (S5, D5)", async () => {
@@ -1001,14 +1063,29 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
       roadmap: UNPUBLISHED_ROADMAP,
     })
 
-    // 1. Starts unpublished (3A4) with Publish roadmap button.
+    // 1. Starts unpublished (3A4) with Publish roadmap button -> opens latest saved snapshot page.
     expect(main().getByText("Not published")).toBeInTheDocument()
     await user.click(main().getByRole("button", { name: "Publish roadmap" }))
-    const publishDialog = await screen.findByRole("alertdialog", {
+    const publishVersionBtn = await (
+      await findMain()
+    ).findByRole("button", { name: /^Publish this version/ })
+    await user.click(publishVersionBtn)
+    await waitFor(() => {
+      expect(scratchDouble.privateChecks).toHaveLength(1)
+    })
+    act(() => {
+      scratchDouble.privateChecks[0]?.control.resolve({ status: "absent" })
+    })
+    const publishDialog = await screen.findByRole("dialog", {
       name: "Publish National Data Resource?",
     })
+    await waitFor(() => {
+      expect(
+        within(publishDialog).getByRole("button", { name: "Publish version" }),
+      ).not.toHaveAttribute("aria-disabled", "true")
+    })
     await user.click(
-      within(publishDialog).getByRole("button", { name: "Publish roadmap" }),
+      within(publishDialog).getByRole("button", { name: "Publish version" }),
     )
     await waitFor(() => {
       expect(scratchDouble.publishSnapshots).toHaveLength(1)
@@ -1037,6 +1114,15 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
       })
     })
 
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("dialog", {
+          name: "Publish National Data Resource?",
+        }),
+      ).not.toBeInTheDocument()
+    })
+    await user.click(main().getByRole("link", { name: "Back to shared draft" }))
+
     // Immediately transitions to 3A1 quiet published line.
     await waitFor(() => {
       expect(screen.getByRole("main")).toHaveTextContent(
@@ -1044,6 +1130,14 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
       )
     })
     expect(main().queryByText("Not published")).toBeNull()
+
+    // Remounting the draft page runs a remount scratch check; resolve it before editing.
+    await waitFor(() => {
+      expect(scratchDouble.reads).toHaveLength(2)
+    })
+    act(() => {
+      scratchDouble.reads[1]?.control.resolve({ status: "absent" })
+    })
 
     // 2. Edit and save to shared draft -> immediately updates to 3A2 blue strip.
     await editItemTitleAndSync(user, scratchDouble, "Draft-ahead title")
@@ -1131,14 +1225,14 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
     })
     expect(main().queryByText("Unpublished draft changes")).toBeNull()
 
-    // 4. Unpublish via More -> immediately returns to 3A4 Not published.
+    // 4. Unpublish via More -> API-mode 2B5 dialog -> immediately returns to 3A4 Not published.
     await user.click(main().getByRole("button", { name: "More" }))
     await user.click(
       within(await screen.findByRole("menu")).getByRole("menuitem", {
         name: "Unpublish roadmap",
       }),
     )
-    const unpublishDialog = await screen.findByRole("alertdialog", {
+    const unpublishDialog = await screen.findByRole("dialog", {
       name: "Unpublish National Data Resource?",
     })
     await user.click(
@@ -1146,6 +1240,28 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
         name: "Unpublish roadmap",
       }),
     )
+    await waitFor(() => {
+      expect(scratchDouble.unpublishes).toHaveLength(1)
+    })
+    const unpublishedAfter: Roadmap = {
+      ...republishedV2,
+      published: false,
+      draftStatus: {
+        latestSnapshotId: SNAP_SAVED,
+        publication: null,
+        hasUnpublishedChanges: true,
+      },
+    }
+    repository.coLead((list) => {
+      Object.assign(list[0] ?? {}, unpublishedAfter)
+    })
+    act(() => {
+      scratchDouble.unpublishes[0]?.control.resolve({
+        status: "unpublished",
+        roadmap: unpublishedAfter,
+        replayed: false,
+      })
+    })
 
     await waitFor(() => {
       expect(main().getByText("Not published")).toBeInTheDocument()
@@ -1568,7 +1684,7 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
     expect(main().getByText("Not published")).toBeInTheDocument()
   })
 
-  it("renders Welsh 2A2, 2B1 split button, and Save and publish instead… with zero scratch wording (STY-217 S3)", async () => {
+  it("renders Welsh 2A2 and 2B1 split button with zero scratch wording (STY-217 S3, STY-218 D8)", async () => {
     const user = userEvent.setup()
     const { scratchDouble } = await openDraftRoadmap({
       roadmap: UNPUBLISHED_ROADMAP,
@@ -1611,12 +1727,11 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
     ).toBeInTheDocument()
 
     await user.click(
-      main().getByRole("button", { name: "Cyhoeddi'r map trywydd" }),
+      main().getByRole("button", { name: "Rhagor o ddewisiadau cadw" }),
     )
-    const standalone = await screen.findByRole("alertdialog")
     await user.click(
-      within(standalone).getByRole("button", {
-        name: "Cadw a chyhoeddi yn lle hynny…",
+      within(await screen.findByRole("menu")).getByRole("menuitem", {
+        name: "Cadw a chyhoeddi…",
       }),
     )
     const cyStep2 = await screen.findByRole("dialog", {

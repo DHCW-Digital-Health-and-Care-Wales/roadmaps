@@ -49,24 +49,19 @@ const placedItem = createTestRoadmapItem("Online booking", {
 function setup({
   roadmap = unpublishedRoadmap,
   items = [placedItem] as readonly RoadmapItem[] | undefined,
-  scratchPublishHeld = false,
 }: {
   roadmap?: Roadmap
   items?: readonly RoadmapItem[] | undefined
-  scratchPublishHeld?: boolean
 } = {}) {
   let currentRoadmap = roadmap
   let currentItems = items
-  let held = scratchPublishHeld
   const scratchDouble = createControlledScratchRepository(5)
   const repository = createInMemoryRoadmapRepository([currentRoadmap])
   const setPublishedSpy = vi.spyOn(repository, "setRoadmapPublished")
 
   const rendered = renderHookWithProviders(
     () => ({
-      publishSnapshot: usePublishSnapshot(currentRoadmap, currentItems, {
-        scratchPublishHeld: held,
-      }),
+      publishSnapshot: usePublishSnapshot(currentRoadmap, currentItems),
       store: usePendingChangesStore(),
       controller: useScratchSyncController(currentRoadmap.id),
     }),
@@ -90,10 +85,6 @@ function setup({
     },
     setItems: (next: readonly RoadmapItem[] | undefined) => {
       currentItems = next
-      rendered.rerender()
-    },
-    setScratchPublishHeld: (next: boolean) => {
-      held = next
       rendered.rerender()
     },
   }
@@ -121,7 +112,10 @@ describe("usePublishSnapshot (STY-187 S6, D4, D8–D9)", () => {
     })
 
     act(() => {
-      result.current.publishSnapshot.headerTrigger.ask()
+      result.current.publishSnapshot.askPinned({
+        snapshotId: SNAP_1,
+        expectedPublishedSnapshotId: null,
+      })
     })
     expect(result.current.publishSnapshot.open).toBe(true)
     expect(result.current.publishSnapshot.asked).toEqual({
@@ -130,7 +124,6 @@ describe("usePublishSnapshot (STY-187 S6, D4, D8–D9)", () => {
       draftMovedAhead: false,
       noItems: false,
       privateEditCount: 1,
-      canSaveAndPublishInstead: true,
     })
 
     act(() => {
@@ -261,7 +254,10 @@ describe("usePublishSnapshot (STY-187 S6, D4, D8–D9)", () => {
     })
 
     act(() => {
-      result.current.publishSnapshot.headerTrigger.ask()
+      result.current.publishSnapshot.askPinned({
+        snapshotId: SNAP_1,
+        expectedPublishedSnapshotId: null,
+      })
     })
     expect(result.current.publishSnapshot.asked?.noItems).toBe(true)
     expect(result.current.publishSnapshot.asked?.privateEditCount).toBe(1)
@@ -278,7 +274,10 @@ describe("usePublishSnapshot (STY-187 S6, D4, D8–D9)", () => {
 
     // 1. snapshot-unreadable
     act(() => {
-      result.current.publishSnapshot.headerTrigger.ask()
+      result.current.publishSnapshot.askPinned({
+        snapshotId: SNAP_1,
+        expectedPublishedSnapshotId: null,
+      })
     })
     act(() => {
       result.current.publishSnapshot.confirm()
@@ -306,7 +305,10 @@ describe("usePublishSnapshot (STY-187 S6, D4, D8–D9)", () => {
 
     // 2. unconfirmed -> WriteHold with "published" label.
     act(() => {
-      result.current.publishSnapshot.headerTrigger.ask()
+      result.current.publishSnapshot.askPinned({
+        snapshotId: SNAP_1,
+        expectedPublishedSnapshotId: null,
+      })
     })
     act(() => {
       result.current.publishSnapshot.confirm()
@@ -330,7 +332,10 @@ describe("usePublishSnapshot (STY-187 S6, D4, D8–D9)", () => {
 
     // 3. 403 -> runs access recheck + shows forbidden notice without disturbing scratch.
     act(() => {
-      result.current.publishSnapshot.headerTrigger.ask()
+      result.current.publishSnapshot.askPinned({
+        snapshotId: SNAP_1,
+        expectedPublishedSnapshotId: null,
+      })
     })
     act(() => {
       result.current.publishSnapshot.confirm()
@@ -377,20 +382,11 @@ describe("usePublishSnapshot (STY-187 S6, D4, D8–D9)", () => {
     expect(result.current.publishSnapshot.notice).toBeNull()
   })
 
-  it("marks headerTrigger unavailable when published or without canPublish, and never opens without canPublish", () => {
-    const published = setup({
-      roadmap: { ...unpublishedRoadmap, published: true },
-    })
-    expect(
-      published.result.current.publishSnapshot.headerTrigger.available,
-    ).toBe(false)
-
+  it("never opens without canPublish", () => {
     const { result } = setup({
       roadmap: { ...unpublishedRoadmap, canPublish: false },
     })
-    expect(result.current.publishSnapshot.headerTrigger.available).toBe(false)
     act(() => {
-      result.current.publishSnapshot.headerTrigger.ask()
       result.current.publishSnapshot.askPinned({
         snapshotId: SNAP_1,
         expectedPublishedSnapshotId: null,

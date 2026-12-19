@@ -1,4 +1,4 @@
-import { createContext, use } from "react"
+import { createContext, use, useSyncExternalStore } from "react"
 
 import { useRoadmapScope } from "../roadmap-scope"
 import type {
@@ -54,6 +54,12 @@ export interface WriteStart {
    * leaves the person's changes and notices as they are (STY-149 S3).
    */
   letGo: () => boolean
+}
+
+/** Whether an unresolved `WriteHold` is currently blocking further writes (`STY-218` D4). */
+export function useHasActiveWriteHold(): boolean {
+  const store = useWriteHoldStore()
+  return useSyncExternalStore(store.subscribe, store.getSnapshot) !== null
 }
 
 /**

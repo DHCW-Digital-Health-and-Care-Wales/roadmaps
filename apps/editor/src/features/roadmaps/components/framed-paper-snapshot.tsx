@@ -156,7 +156,8 @@ function SnapshotBannerSummary({
  * - Stacked sheets and a folded top-right dog-ear corner above the paper sheet.
  * - Mutually exclusive status heading (**Published version**, **Latest draft**, or
  *   **Earlier version**), local monospace save time, and non-wrapping tilted **Read only**
- *   stamp on the top row.
+ *   stamp (beside them from `sm:` upward; right-aligned underneath on phone and hidden
+ *   while stuck so Welsh copy never compresses).
  * - Scroll-away banner summary holding **Saved by**, optional **Last published** date,
  *   wrapped save note, **View published version**, **History** (`STY-251`), and **Publish
  *   this version** (`LEFT_OUT` while stuck).
@@ -271,8 +272,8 @@ export function FramedPaperSnapshot({
                   stuck ? "py-2.5 sm:py-3" : "py-3.5 sm:py-4",
                 )}
               >
-                <div className="flex items-center justify-between gap-2 pr-6 sm:gap-3 sm:pr-9">
-                  <div className="@container min-w-0 flex-1">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:pr-9">
+                  <div className="@container min-w-0 flex-1 pr-6 sm:pr-0">
                     <div className="flex flex-col gap-0.5 @lg:flex-row @lg:flex-wrap @lg:items-center @lg:gap-x-4 @lg:gap-y-1">
                       <div className="inline-flex min-w-0 items-center gap-1.5 text-body font-bold text-snapshot-frame sm:gap-2 sm:text-heading-m">
                         <HistoryIcon
@@ -293,7 +294,12 @@ export function FramedPaperSnapshot({
                   </div>
                   <span
                     data-slot="read-only-stamp"
-                    className="inline-flex shrink-0 -rotate-3 items-center gap-1.5 border-4 border-double border-snapshot-frame px-2 py-1 font-mono text-body-xs font-bold whitespace-nowrap text-snapshot-frame uppercase sm:gap-2 sm:px-3 sm:py-1.5 sm:text-heading-s"
+                    className={cn(
+                      stuck
+                        ? "hidden sm:inline-flex"
+                        : "inline-flex self-end sm:self-auto",
+                      "shrink-0 -rotate-3 items-center gap-1.5 border-4 border-double border-snapshot-frame px-2 py-1 font-mono text-body-xs font-bold whitespace-nowrap text-snapshot-frame uppercase sm:gap-2 sm:px-3 sm:py-1.5 sm:text-heading-s",
+                    )}
                   >
                     <EyeIcon
                       aria-hidden="true"

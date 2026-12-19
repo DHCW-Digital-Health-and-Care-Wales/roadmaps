@@ -120,7 +120,10 @@ A local-only change cannot be recovered from a different tab or a reload.
 - **Load older snapshots** appends using `beforeRevision = nextBeforeRevision`
   until the cursor is null. In `1A2` the example requests two rows to exercise the
   boundary. The other complete lists show the same four versions after loading.
-- **Latest draft** and **Published** can sit together (`1C4`, dark theme).
+- In the original frames (`1C4`, dark theme), **Latest draft** and **Published**
+  sat together; [STY-250](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-250-unify-read-only-snapshot-framing-and-slim-pinned-header.md)
+  (19 December 2026) supersedes that pairing so published snapshots omit **Latest
+  draft** in both the banner and the **Snapshots** panel.
   A draft is ahead when `publication` exists and its `snapshotId` differs from
   `latestSnapshot.id`. With no publication, show **Not published** and omit the
   shortcut. An active roadmap has at least its creation or import snapshot.
@@ -300,8 +303,9 @@ The owner accepted the recommendations below on 16 December (see [Outcome](#outc
 
 - A–E cover one earlier version in English and the light theme. F adds desktop
   and dark theme for the same version. Check F with Welsh labels, an older
-  published snapshot and members who cannot publish. The original frames
-  still show how to review the latest draft.
+  published snapshot and members who cannot publish. The original frames drew
+  the latest draft without F's frame (superseded by STY-250, which applies F to
+  every read-only snapshot view).
 - Two versions saved in the same minute, a full-length note, a clipboard failure, a linked row beyond the
   loaded history and the platform-job or missing-name fallbacks. A long confirmation
   needs a scrollable body with the actions in reach.

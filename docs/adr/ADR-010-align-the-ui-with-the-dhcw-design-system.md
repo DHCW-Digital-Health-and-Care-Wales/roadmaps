@@ -4,7 +4,7 @@
   _Visual direction_. [ADR-022](ADR-022-share-dhcw-design-tokens.md) supersedes the
   manual source, tier locations, upgrade rule and dark-mode premise only. The
   editor's theme safeguards, visual rules and amendments stand.
-- Date: 2026-11-10 (last amended 2026-11-18, STY-065)
+- Date: 2026-11-10 (last amended 2026-12-19, STY-250)
 
 ## Context
 
@@ -128,6 +128,16 @@ families page and EPC-005's editor.
   stays. It is in the way on internal staff's second and later visits; it returns
   each time the app is loaded, and nothing is stored to remember the choice. The rest
   of the banner, and that it scrolls away, stand.
+
+### STY-250 amendments
+
+- **Read-only snapshot pinned header:** below `lg`, the sticky-strip navigation menu
+  button (STY-054 D8, D9) applies to a roadmap's live shared-draft header only. A
+  read-only snapshot's pinned header (STY-250 D5, owner 2026-12-19 R1 #9a) omits a
+  fixed menu button so everything below the version banner's dotted line scrolls out of
+  view; readers use **Back to shared draft** or scroll to the top bar to open the
+  drawer. The top bar's menu button and the live roadmap header's sticky-strip menu
+  button stand.
 
 ## Consequences
 

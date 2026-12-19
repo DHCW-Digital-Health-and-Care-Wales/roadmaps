@@ -1,7 +1,7 @@
 ---
 name: quality-reviewer
 description: Read-only maintainability and repository-convention review.
-model: sonnet
+model: opus
 effort: high
 tools: Read, Grep, Glob, Bash
 ---

@@ -1,5 +1,4 @@
 import { Link } from "@tanstack/react-router"
-import type { TFunction } from "i18next"
 import { ArrowLeftIcon, EyeIcon, HistoryIcon } from "lucide-react"
 import type { ReactNode, RefObject } from "react"
 import { useTranslation } from "react-i18next"
@@ -14,9 +13,10 @@ import {
   STICKY_HEADER_FIXED_CLASSES,
   usePinnedHeader,
 } from "@/components/layout/use-pinned-header"
-import type {
-  EffectiveSnapshotStatus,
-  RoadmapSnapshotDetail,
+import {
+  snapshotKind,
+  type EffectiveSnapshotStatus,
+  type RoadmapSnapshotDetail,
 } from "@/domain/roadmap/roadmap-snapshot"
 import { TABLET_WIDTH, useMediaQuery } from "@/lib/use-media-query"
 import { cn } from "@/lib/utils"
@@ -61,19 +61,11 @@ export interface FramedPaperSnapshotProps {
   onPublishVersion?: ((from: HTMLElement | null) => void) | undefined
   /** Whether a publish write is in flight. */
   publishingVersion?: boolean
+  /** Omitted when no placements show (an empty snapshot): hides the whole jump row, including the phone view switch. */
   navigation?: PlacementNavigation | undefined
   itemsView: ItemsView
   onChooseView: (view: ItemsView) => void
   children: ReactNode
-}
-
-function snapshotKindLabel(
-  status: Pick<EffectiveSnapshotStatus, "isPublished" | "isLatestDraft">,
-  t: TFunction,
-): string {
-  if (status.isPublished) return t("roadmaps.snapshots.kind.published")
-  if (status.isLatestDraft) return t("roadmaps.snapshots.kind.latestDraft")
-  return t("roadmaps.snapshots.kind.earlier")
 }
 
 interface SnapshotBannerSummaryProps {
@@ -195,7 +187,7 @@ export function FramedPaperSnapshot({
   const copyLink = useCopySnapshotLink()
   const { placeRef, headerRef, stuck, flowHeight, onFocus } = usePinnedHeader()
 
-  const kindLabel = snapshotKindLabel(status, t)
+  const kindLabel = t(`roadmaps.snapshots.kind.${snapshotKind(status)}`)
   const facts = snapshotBannerFacts(snapshot, t)
 
   return (

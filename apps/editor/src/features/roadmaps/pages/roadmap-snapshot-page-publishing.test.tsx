@@ -108,6 +108,14 @@ function main() {
   return within(screen.getByRole("main"))
 }
 
+function expectOutsidePinnedHeader(element: Element) {
+  const header = screen
+    .getByRole("main")
+    .querySelector('[data-slot="snapshot-sticky-header"]')
+  expect(header).not.toBeNull()
+  expect(header?.contains(element)).toBe(false)
+}
+
 describe("STY-218 snapshot publication & unpublish page wiring", () => {
   it("renders Publish this version with WCAG 2.5.3 dated label on an unpublished snapshot and keeps history rows free of publish actions (D2)", async () => {
     const user = userEvent.setup()
@@ -294,12 +302,7 @@ describe("STY-218 snapshot publication & unpublish page wiring", () => {
 
     const alert = await main().findByRole("alert")
     expect(alert).toHaveTextContent("This saved version can't be published")
-    expect(
-      screen
-        .getByRole("main")
-        .querySelector('[data-slot="snapshot-sticky-header"]')
-        ?.contains(alert),
-    ).toBe(false)
+    expectOutsidePinnedHeader(alert)
     expect(
       main().queryByRole("button", { name: /^Publish this version/ }),
     ).not.toBeInTheDocument()
@@ -357,12 +360,8 @@ describe("STY-218 snapshot publication & unpublish page wiring", () => {
           ),
         )
       expect(notices).toHaveLength(1)
-      expect(
-        screen
-          .getByRole("main")
-          .querySelector('[data-slot="snapshot-sticky-header"]')
-          ?.contains(notices[0] ?? null),
-      ).toBe(false)
+      if (!notices[0]) throw new Error("Missing publish notice")
+      expectOutsidePinnedHeader(notices[0])
     })
   })
 

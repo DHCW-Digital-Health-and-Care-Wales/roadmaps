@@ -4,7 +4,8 @@ const ATTRIBUTE = "data-left-out"
  * Marks a part the slim header leaves out, visually hidden but still reachable. Reached
  * while stuck from after it (Shift+Tab) or by a screen reader, it scrolls the page back
  * to the header's place, so the header lets go and shows it there; tabbed into from
- * before it, focus goes on past it (`leftOutFocus`, `StickyHeader`).
+ * before it, focus goes on past it, or the header lets go when nothing follows it
+ * (`leftOutFocus`, `StickyHeader`).
  */
 export const LEFT_OUT = { [ATTRIBUTE]: "" } as const
 
@@ -46,5 +47,6 @@ export function leftOutFocus(
     Boolean(
       part.compareDocumentPosition(from) & Node.DOCUMENT_POSITION_PRECEDING,
     )
-  return fromBefore ? (controlAfter(part, container) ?? "release") : "release"
+  const next = fromBefore ? controlAfter(part, container) : undefined
+  return next ?? "release"
 }

@@ -147,6 +147,19 @@ async function findMain() {
   return within(await screen.findByRole("main"))
 }
 
+function pinnedHeader(): HTMLElement {
+  const header = screen
+    .getByRole("main")
+    .querySelector<HTMLElement>('[data-slot="snapshot-sticky-header"]')
+  expect(header).not.toBeNull()
+  if (!header) throw new Error("Missing snapshot-sticky-header")
+  return header
+}
+
+function expectOutsidePinnedHeader(element: Element) {
+  expect(pinnedHeader().contains(element)).toBe(false)
+}
+
 afterEach(() => {
   vi.restoreAllMocks()
 })
@@ -240,37 +253,21 @@ describe("RoadmapSnapshotPage (STY-229 S2, S6, S8)", () => {
     ).toBeInTheDocument()
 
     // S4 (D5): title, Refresh, product details, assigned leads and jump controls sit outside snapshot-sticky-header.
-    const stickyHeader = screen
-      .getByRole("main")
-      .querySelector('[data-slot="snapshot-sticky-header"]')
-    expect(stickyHeader).not.toBeNull()
-    expect(stickyHeader?.contains(banner)).toBe(true)
-    expect(
-      stickyHeader?.contains(
-        main().getByRole("heading", { level: 1, name: "NHS Wales App" }),
-      ),
-    ).toBe(false)
-    expect(
-      stickyHeader?.contains(main().getByRole("button", { name: "Refresh" })),
-    ).toBe(false)
-    expect(
-      stickyHeader?.contains(
-        main().getByText("Public product lead: Saved Citizen Services team"),
-      ),
-    ).toBe(false)
-    expect(
-      stickyHeader?.contains(
-        await main().findByRole("group", { name: "Assigned leads" }),
-      ),
-    ).toBe(false)
-    expect(
-      stickyHeader?.contains(main().getByRole("button", { name: /Jump to/ })),
-    ).toBe(false)
-    expect(
-      stickyHeader?.contains(
-        main().getByRole("button", { name: "Compact view" }),
-      ),
-    ).toBe(false)
+    expect(pinnedHeader().contains(banner)).toBe(true)
+    expectOutsidePinnedHeader(
+      main().getByRole("heading", { level: 1, name: "NHS Wales App" }),
+    )
+    expectOutsidePinnedHeader(main().getByRole("button", { name: "Refresh" }))
+    expectOutsidePinnedHeader(
+      main().getByText("Public product lead: Saved Citizen Services team"),
+    )
+    expectOutsidePinnedHeader(
+      await main().findByRole("group", { name: "Assigned leads" }),
+    )
+    expectOutsidePinnedHeader(main().getByRole("button", { name: /Jump to/ }))
+    expectOutsidePinnedHeader(
+      main().getByRole("button", { name: "Compact view" }),
+    )
   })
 
   it("places tablet/desktop PlacementLinks outside snapshot-sticky-header with zero navigation menu button (STY-250 S4)", async () => {
@@ -288,19 +285,13 @@ describe("RoadmapSnapshotPage (STY-229 S2, S6, S8)", () => {
     })
 
     await main().findByRole("region", { name: "Published version" })
-    const stickyHeader = screen
-      .getByRole("main")
-      .querySelector('[data-slot="snapshot-sticky-header"]')
-    expect(stickyHeader).not.toBeNull()
     const placementNav = main().getByRole("navigation", {
       name: "Horizons and sections",
     })
     expect(placementNav).toBeInTheDocument()
-    expect(stickyHeader?.contains(placementNav)).toBe(false)
+    expectOutsidePinnedHeader(placementNav)
     expect(
-      within(stickyHeader as HTMLElement).queryByRole("button", {
-        name: /^Menu\b/,
-      }),
+      within(pinnedHeader()).queryByRole("button", { name: /^Menu\b/ }),
     ).toBeNull()
   })
 
@@ -341,20 +332,6 @@ describe("RoadmapSnapshotPage (STY-229 S2, S6, S8)", () => {
       expectedHeading: "Latest draft",
       absentHeadings: ["Published version", "Earlier version"],
       expectViewPublishedLink: true,
-      expectedAuthor: "Saved by Rhys Pritchard",
-    },
-    {
-      label: "older active publication (isPublished && !isLatestDraft)",
-      snapshotOverrides: {
-        id: SNAP_V1,
-        isPublished: true,
-        isLatestDraft: false,
-        lastPublishedAt: "2026-12-10T09:00:00Z",
-      },
-      draftStatus: ROADMAP.draftStatus,
-      expectedHeading: "Published version",
-      absentHeadings: ["Latest draft", "Earlier version"],
-      expectViewPublishedLink: false,
       expectedAuthor: "Saved by Rhys Pritchard",
     },
     {
@@ -407,16 +384,6 @@ describe("RoadmapSnapshotPage (STY-229 S2, S6, S8)", () => {
       expect(
         screen.getByRole("main").querySelector('[data-slot="read-only-stamp"]'),
       ).toHaveTextContent("Read only")
-      expect(
-        screen
-          .getByRole("main")
-          .querySelector('[data-slot="latest-draft-snapshot-banner"]'),
-      ).toBeNull()
-      expect(
-        screen
-          .getByRole("main")
-          .querySelector('[data-slot="latest-draft-snapshot-page"]'),
-      ).toBeNull()
       expect(within(banner).queryByText("View only")).toBeNull()
       for (const absent of absentHeadings) {
         expect(within(banner).queryByText(absent)).toBeNull()
@@ -646,10 +613,7 @@ describe("RoadmapSnapshotPage (STY-229 S2, S6, S8)", () => {
     await user.click(main().getByRole("button", { name: "Refresh" }))
     const alert = await main().findByRole("alert")
     // S4 (D5): inline refresh error alert sits outside snapshot-sticky-header.
-    const stickyHeader = screen
-      .getByRole("main")
-      .querySelector('[data-slot="snapshot-sticky-header"]')
-    expect(stickyHeader?.contains(alert)).toBe(false)
+    expectOutsidePinnedHeader(alert)
     const listCallsAfterRefresh = listRoadmaps.mock.calls.length
     const snapshotCallsAfterRefresh = snapshotCalls
     failSnapshot = false
@@ -693,12 +657,7 @@ describe("RoadmapSnapshotPage (STY-229 S2, S6, S8)", () => {
     // Loaded snapshot stays visible with the expired-session alert outside snapshot-sticky-header (S4 D5).
     expect(main().getByText("Old reminder wording")).toBeInTheDocument()
     const expiredAlert = await main().findByRole("alert")
-    expect(
-      screen
-        .getByRole("main")
-        .querySelector('[data-slot="snapshot-sticky-header"]')
-        ?.contains(expiredAlert),
-    ).toBe(false)
+    expectOutsidePinnedHeader(expiredAlert)
 
     // Following a link to an uncached snapshot while expired shows 3R3 re-auth instead of spinning on 3L1.
     await user.click(

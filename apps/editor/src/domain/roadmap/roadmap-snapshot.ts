@@ -93,6 +93,20 @@ export interface EffectiveSnapshotStatus {
 }
 
 /**
+ * Mutually exclusive presentation kind for a saved snapshot across both the read-only
+ * banner heading and the history panel markers (`STY-250` D2, D3): an active
+ * publication is always `"published"` (never `"latestDraft"`), an unpublished newest
+ * save is `"latestDraft"`, and any older non-active snapshot is `"earlier"`.
+ */
+export function snapshotKind(
+  status: Pick<EffectiveSnapshotStatus, "isPublished" | "isLatestDraft">,
+): "published" | "latestDraft" | "earlier" {
+  if (status.isPublished) return "published"
+  if (status.isLatestDraft) return "latestDraft"
+  return "earlier"
+}
+
+/**
  * Returns the roadmap's currently published snapshot ID when an active publication
  * exists and differs from `snapshotId`, otherwise `null`.
  */

@@ -153,9 +153,10 @@ What agents delivering or reviewing this epic's stories need, beside
   draft save inputs plus return scroll/focus live in `HeldState.draftSession` through
   `useDraftSnapshotReturn` / `useSnapshotExitCleanup` (clearing on unrelated routes and
   dropping `2C2` / `saved-not-published` notices on leave). Every saved snapshot renders
-  in `FramedPaperSnapshot` with three mutually exclusive headings (**Published version**,
-  **Latest draft**, **Earlier version**), `SnapshotHistoryRow` omits **Latest draft**
-  whenever `effective.isPublished` is true, and the slimmed pinned header ends at the
+  in `FramedPaperSnapshot` with three mutually exclusive headings derived from
+  `snapshotKind()` (`domain/roadmap/roadmap-snapshot.ts`: **Published version**,
+  **Latest draft**, **Earlier version**), `SnapshotHistoryRow` uses the same rule to omit
+  **Latest draft** whenever `effective.isPublished` is true, and the slimmed pinned header ends at the
   dotted line (notices, `<h1>`, `RefreshButton`, `ProductDetails`, `AssignedLeads` and
   `PlacementJumpRow` live below `placeRef`; trailing `LEFT_OUT` parts release the header
   on forward Tab via `leftOutFocus`). See archived `STY-229` and `STY-250`

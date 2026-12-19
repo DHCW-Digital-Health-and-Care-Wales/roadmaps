@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query"
+import { type QueryClient, useQueryClient } from "@tanstack/react-query"
 
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { Conflict, ItemTarget } from "@/domain/roadmap/roadmap-changes"
@@ -9,11 +9,13 @@ import { cachedRoadmapItems, cachedRoadmaps } from "../hooks/roadmap-queries"
 import {
   type CurrentText,
   patchQueryData,
+  type ReadBefore,
   readBefore,
   showCurrentText,
 } from "../hooks/use-publish-roadmap-changes"
 import {
   type RoadmapWriteCall,
+  type RoadmapWriteScope,
   useRoadmapWriteScope,
   useRoadmapWriteSettlement,
 } from "../hooks/use-roadmap-write-scope"
@@ -26,10 +28,12 @@ import {
   withCurrentRoadmapText,
 } from "./conflicts"
 import { usePendingChangesStore } from "./pending-changes-context"
+import type { PendingChangesStore } from "./pending-changes-store"
 import type { ScratchSyncController } from "./scratch-sync-controller"
-import type { SaveActionOutcome } from "./scratch-sync-policy"
+import type { SaveActionOutcome, SaveSettlement } from "./scratch-sync-policy"
 import {
   cachedChoiceLists,
+  type ChoiceLists,
   type UnlistedNames,
   unlistedNames,
 } from "./unlisted-names"
@@ -92,8 +96,289 @@ export type ControllerSaveResult =
   | { readonly kind: "handled-by-controller" }
   | { readonly kind: "let-go" }
 
+interface SaveRunContext {
+  readonly roadmapId: string
+  readonly scope: RoadmapWriteScope
+  readonly lists: ChoiceLists
+  readonly before: ReadBefore
+  readonly queryClient: QueryClient
+  readonly store: PendingChangesStore
+  readonly controller: ScratchSyncController
+  readonly mode: SaveScratchMode
+  readonly onDeferredSettled: (settled: DeferredSaveSettlement) => void
+  readonly readBackFor: (
+    outcome: SaveActionOutcome | null,
+    error: Error | null,
+  ) => Promise<{ readonly readBack: boolean; readonly letGo: boolean }>
+}
+
 function holdLabel(mode: SaveScratchMode): ScopeWriteHoldRequest["write"] {
   return mode === "save-and-publish" ? "published" : "draft"
+}
+
+function cachedRoadmapInScope(ctx: SaveRunContext): Roadmap | undefined {
+  return cachedRoadmaps(ctx.queryClient, ctx.scope.tenantSlug)?.find(
+    (each) => each.id === ctx.roadmapId,
+  )
+}
+
+function freshRoadmapSince(
+  ctx: SaveRunContext,
+  since: number,
+): Roadmap | undefined {
+  const state = ctx.queryClient.getQueryState(ctx.scope.keys.list())
+  return state?.status === "success" && state.dataUpdatedAt >= since
+    ? cachedRoadmapInScope(ctx)
+    : undefined
+}
+
+function openSaveWriteHold(
+  ctx: SaveRunContext,
+  write: ScopeWriteHoldRequest["write"],
+  answer: "landed" | "lost",
+  readBack: boolean,
+): Promise<void> | null {
+  return holdAfterWrite(
+    ctx.scope.hold,
+    {
+      write,
+      reads: roadmapPageReads(ctx.roadmapId),
+      since: ctx.scope.since,
+    },
+    answer,
+    readBack,
+  )
+}
+
+async function handleAfterSaved(
+  ctx: SaveRunContext,
+  savedRoadmap: Roadmap,
+  saved: { held: Promise<void> | null },
+): Promise<SaveSettlement> {
+  if (ctx.scope.letGo()) return { settleNow: false }
+  // Patch the starting tenant's cached roadmap list from the authoritative save
+  // response before read-back so header cues (3A1/3A2) update immediately even
+  // when the follow-up list refetch is slow or fails into WriteHold (STY-228 S2).
+  patchQueryData<readonly Roadmap[]>(
+    ctx.queryClient,
+    ctx.scope.keys.list(),
+    (roadmaps) =>
+      roadmaps.map((each) => (each.id === ctx.roadmapId ? savedRoadmap : each)),
+  )
+  const { readBack, letGo } = await ctx.readBackFor(null, null)
+  if (letGo) return { settleNow: false }
+  saved.held = openSaveWriteHold(ctx, holdLabel(ctx.mode), "landed", readBack)
+  if (saved.held) return { settleNow: false }
+  return {
+    settleNow: true,
+    items: cachedRoadmapItems(
+      ctx.queryClient,
+      ctx.scope.tenantSlug,
+      ctx.roadmapId,
+    ),
+  }
+}
+
+async function settleSaveError(
+  ctx: SaveRunContext,
+  error: unknown,
+): Promise<ControllerSaveResult> {
+  const appError = toAppError(error)
+  if (!ctx.scope.letGo() && appError.kind !== "unauthenticated") {
+    await ctx.readBackFor(null, appError)
+  }
+  if (ctx.scope.letGo()) return { kind: "let-go" }
+  const phaseAfter = ctx.controller.getSnapshot().phase
+  const editAccessEnded =
+    phaseAfter === "forbidden" ||
+    (appError.kind === "forbidden" &&
+      cachedRoadmapInScope(ctx)?.canEdit === false)
+  const handledByController =
+    editAccessEnded ||
+    appError.kind === "unauthenticated" ||
+    phaseAfter === "sync-failed"
+  return handledByController
+    ? { kind: "handled-by-controller" }
+    : { kind: "failed", error: appError.kind }
+}
+
+function settleSavedOutcome(
+  ctx: SaveRunContext,
+  outcome: Extract<SaveActionOutcome, { status: "saved" }>,
+  held: Promise<void> | null,
+): ControllerSaveResult {
+  if (!held) {
+    return {
+      kind: "saved",
+      roadmap: outcome.roadmap,
+      replayed: outcome.replayed,
+      deferred: false,
+    }
+  }
+  const savedRoadmap = outcome.roadmap
+  const wasReplayed = outcome.replayed
+  void held.then(() => {
+    if (ctx.scope.letGo()) return
+    ctx.controller.settleDeferredSave(
+      cachedRoadmapItems(ctx.queryClient, ctx.scope.tenantSlug, ctx.roadmapId),
+    )
+    ctx.onDeferredSettled({
+      kind: "saved",
+      mode: ctx.mode,
+      roadmap: savedRoadmap,
+      replayed: wasReplayed,
+    })
+  })
+  return {
+    kind: "saved",
+    roadmap: outcome.roadmap,
+    replayed: outcome.replayed,
+    deferred: true,
+  }
+}
+
+async function settleAlreadySavedOutcome(
+  ctx: SaveRunContext,
+  outcome: Extract<SaveActionOutcome, { status: "already-saved" }>,
+): Promise<ControllerSaveResult> {
+  const readBackStartedAt = Date.now()
+  const { readBack, letGo } = await ctx.readBackFor(outcome, null)
+  if (letGo) return { kind: "let-go" }
+  const holding = openSaveWriteHold(
+    ctx,
+    holdLabel(outcome.mode),
+    "landed",
+    readBack,
+  )
+  if (holding) {
+    void holding.then(() => {
+      if (ctx.scope.letGo()) return
+      ctx.onDeferredSettled({
+        kind: "already-saved",
+        mode: outcome.mode,
+        roadmap: freshRoadmapSince(ctx, readBackStartedAt),
+      })
+    })
+  }
+  return {
+    kind: "already-saved",
+    mode: outcome.mode,
+    roadmap: holding ? undefined : freshRoadmapSince(ctx, readBackStartedAt),
+    deferred: holding !== null,
+  }
+}
+
+function recheckAfterUnconfirmedHold(ctx: SaveRunContext): void {
+  if (ctx.scope.letGo()) return
+  const freshList = cachedRoadmaps(ctx.queryClient, ctx.scope.tenantSlug)
+  if (freshList === undefined) return
+  const freshRoadmap = freshList.find(({ id }) => id === ctx.roadmapId)
+  if (!freshRoadmap) {
+    ctx.store.removeRoadmap(ctx.roadmapId)
+    return
+  }
+  const freshItems = cachedRoadmapItems(
+    ctx.queryClient,
+    ctx.scope.tenantSlug,
+    ctx.roadmapId,
+  )
+  if (freshItems === undefined) return
+  void ctx.controller.recheckUnconfirmedSave(freshRoadmap, freshItems)
+}
+
+async function settleUnconfirmedOutcome(
+  ctx: SaveRunContext,
+  outcome: Extract<SaveActionOutcome, { status: "unconfirmed" }>,
+): Promise<ControllerSaveResult> {
+  const { readBack, letGo } = await ctx.readBackFor(outcome, null)
+  if (letGo) return { kind: "let-go" }
+  const holding = openSaveWriteHold(ctx, holdLabel(ctx.mode), "lost", readBack)
+  // STY-187 D11 / STY-227 S2: run GET .../scratch adopt-or-1A3 check only once the
+  // hold's Refresh finishes AND the original write scope is still live (never after
+  // person-mismatch or tenant-removed discards the hold). `holdAfterWrite(..., "lost")`
+  // always returns a hold promise.
+  void holding?.then(() => {
+    recheckAfterUnconfirmedHold(ctx)
+  })
+  return { kind: "unconfirmed" }
+}
+
+async function settleRefusedOutcome(
+  ctx: SaveRunContext,
+  outcome: Extract<SaveActionOutcome, { status: "refused" }>,
+): Promise<ControllerSaveResult> {
+  showCurrentText(ctx.queryClient, {
+    keys: ctx.scope.keys,
+    roadmapId: ctx.roadmapId,
+    conflicts: outcome.conflicts,
+    currentText: CURRENT_TEXT,
+    before: ctx.before,
+  })
+  const { letGo } = await ctx.readBackFor(outcome, null)
+  if (letGo) return { kind: "let-go" }
+  ctx.store.update(
+    ctx.roadmapId,
+    (changes) => discardItems(changes, outcome.missingItems),
+    { source: "reconcile" },
+  )
+  return {
+    kind: "refused",
+    conflicts: outcome.conflicts,
+    removed: outcome.missingItems.map(({ item, position }) => ({
+      item,
+      position,
+    })),
+  }
+}
+
+async function settleReadBackOutcome(
+  ctx: SaveRunContext,
+  outcome: Extract<
+    SaveActionOutcome,
+    { status: "not-listed" | "snapshot-unreadable" | "roadmap-not-found" }
+  >,
+): Promise<ControllerSaveResult> {
+  const { letGo } = await ctx.readBackFor(outcome, null)
+  if (letGo) return { kind: "let-go" }
+  if (outcome.status === "not-listed") {
+    return {
+      kind: "not-listed",
+      unlisted: unlistedNames(outcome.unlisted, ctx.lists),
+    }
+  }
+  if (outcome.status === "roadmap-not-found") {
+    ctx.store.removeRoadmap(ctx.roadmapId)
+    return { kind: "roadmap-not-found" }
+  }
+  return { kind: "snapshot-unreadable" }
+}
+
+async function settleSaveOutcome(
+  ctx: SaveRunContext,
+  outcome: SaveActionOutcome,
+  held: Promise<void> | null,
+): Promise<ControllerSaveResult> {
+  switch (outcome.status) {
+    case "saved":
+      return settleSavedOutcome(ctx, outcome, held)
+    case "already-saved":
+      return settleAlreadySavedOutcome(ctx, outcome)
+    case "unconfirmed":
+      return settleUnconfirmedOutcome(ctx, outcome)
+    case "refused":
+      return settleRefusedOutcome(ctx, outcome)
+    case "not-listed":
+    case "snapshot-unreadable":
+    case "roadmap-not-found":
+      return settleReadBackOutcome(ctx, outcome)
+    case "version-conflict":
+    case "unreadable":
+    case "invalid":
+    case "blocked":
+      return { kind: "handled-by-controller" }
+    case "let-go":
+      return { kind: "let-go" }
+  }
 }
 
 /**
@@ -114,26 +399,25 @@ export function useControllerSave(
 
   return async ({ controller, mode, today, note, onDeferredSettled }) => {
     const scope = startScope()
-    const lists = cachedChoiceLists(queryClient, scope.keys)
-    const before = readBefore(queryClient, scope.keys, roadmap.id)
     const saved: { held: Promise<void> | null } = { held: null }
-    const cachedSelf = () =>
-      cachedRoadmaps(queryClient, scope.tenantSlug)?.find(
-        (each) => each.id === roadmap.id,
-      )
-    const freshSelf = (since: number) => {
-      const state = queryClient.getQueryState(scope.keys.list())
-      return state?.status === "success" && state.dataUpdatedAt >= since
-        ? cachedSelf()
-        : undefined
-    }
-    const readBackFor = async (
-      outcome: SaveActionOutcome | null,
-      error: Error | null,
-    ): Promise<{ readonly readBack: boolean; readonly letGo: boolean }> => {
-      const call: RoadmapWriteCall = { scope, readBack: false }
-      await settleWrite(outcome, error, call)
-      return { readBack: call.readBack, letGo: scope.letGo() }
+    const ctx: SaveRunContext = {
+      roadmapId: roadmap.id,
+      scope,
+      lists: cachedChoiceLists(queryClient, scope.keys),
+      before: readBefore(queryClient, scope.keys, roadmap.id),
+      queryClient,
+      store,
+      controller,
+      mode,
+      onDeferredSettled,
+      readBackFor: async (
+        outcome: SaveActionOutcome | null,
+        error: Error | null,
+      ) => {
+        const call: RoadmapWriteCall = { scope, readBack: false }
+        await settleWrite(outcome, error, call)
+        return { readBack: call.readBack, letGo: scope.letGo() }
+      },
     }
 
     const runSave =
@@ -145,211 +429,14 @@ export function useControllerSave(
       outcome = await runSave({
         today,
         note,
-        afterSaved: async ({ roadmap: savedRoadmap }) => {
-          if (scope.letGo()) return { settleNow: false }
-          // Patch the starting tenant's cached roadmap list from the authoritative save
-          // response before read-back so header cues (3A1/3A2) update immediately even
-          // when the follow-up list refetch is slow or fails into WriteHold (STY-228 S2).
-          patchQueryData<readonly Roadmap[]>(
-            queryClient,
-            scope.keys.list(),
-            (roadmaps) =>
-              roadmaps.map((each) =>
-                each.id === roadmap.id ? savedRoadmap : each,
-              ),
-          )
-          const { readBack, letGo } = await readBackFor(null, null)
-          if (letGo) return { settleNow: false }
-          saved.held = holdAfterWrite(
-            scope.hold,
-            {
-              write: holdLabel(mode),
-              reads: roadmapPageReads(roadmap.id),
-              since: scope.since,
-            },
-            "landed",
-            readBack,
-          )
-          if (saved.held) return { settleNow: false }
-          return {
-            settleNow: true,
-            items: cachedRoadmapItems(
-              queryClient,
-              scope.tenantSlug,
-              roadmap.id,
-            ),
-          }
-        },
+        afterSaved: ({ roadmap: savedRoadmap }) =>
+          handleAfterSaved(ctx, savedRoadmap, saved),
       })
     } catch (error) {
-      const appError = toAppError(error)
-      if (!scope.letGo() && appError.kind !== "unauthenticated") {
-        await readBackFor(null, appError)
-      }
-      if (scope.letGo()) return { kind: "let-go" }
-      const phaseAfter = controller.getSnapshot().phase
-      const editAccessEnded =
-        phaseAfter === "forbidden" ||
-        (appError.kind === "forbidden" && cachedSelf()?.canEdit === false)
-      const handledByController =
-        editAccessEnded ||
-        appError.kind === "unauthenticated" ||
-        phaseAfter === "sync-failed"
-      return handledByController
-        ? { kind: "handled-by-controller" }
-        : { kind: "failed", error: appError.kind }
+      return settleSaveError(ctx, error)
     }
 
     if (scope.letGo()) return { kind: "let-go" }
-
-    switch (outcome.status) {
-      case "saved": {
-        if (!saved.held) {
-          return {
-            kind: "saved",
-            roadmap: outcome.roadmap,
-            replayed: outcome.replayed,
-            deferred: false,
-          }
-        }
-        const savedRoadmap = outcome.roadmap
-        const wasReplayed = outcome.replayed
-        void saved.held.then(() => {
-          if (scope.letGo()) return
-          controller.settleDeferredSave(
-            cachedRoadmapItems(queryClient, scope.tenantSlug, roadmap.id),
-          )
-          onDeferredSettled({
-            kind: "saved",
-            mode,
-            roadmap: savedRoadmap,
-            replayed: wasReplayed,
-          })
-        })
-        return {
-          kind: "saved",
-          roadmap: outcome.roadmap,
-          replayed: outcome.replayed,
-          deferred: true,
-        }
-      }
-      case "already-saved": {
-        const readBackStartedAt = Date.now()
-        const { readBack, letGo } = await readBackFor(outcome, null)
-        if (letGo) return { kind: "let-go" }
-        const holding = holdAfterWrite(
-          scope.hold,
-          {
-            write: holdLabel(outcome.mode),
-            reads: roadmapPageReads(roadmap.id),
-            since: scope.since,
-          },
-          "landed",
-          readBack,
-        )
-        if (holding) {
-          void holding.then(() => {
-            if (scope.letGo()) return
-            onDeferredSettled({
-              kind: "already-saved",
-              mode: outcome.mode,
-              roadmap: freshSelf(readBackStartedAt),
-            })
-          })
-        }
-        return {
-          kind: "already-saved",
-          mode: outcome.mode,
-          roadmap: holding ? undefined : freshSelf(readBackStartedAt),
-          deferred: holding !== null,
-        }
-      }
-      case "unconfirmed": {
-        const { readBack, letGo } = await readBackFor(outcome, null)
-        if (letGo) return { kind: "let-go" }
-        const holding = holdAfterWrite(
-          scope.hold,
-          {
-            write: holdLabel(mode),
-            reads: roadmapPageReads(roadmap.id),
-            since: scope.since,
-          },
-          "lost",
-          readBack,
-        )
-        // STY-187 D11 / STY-227 S2: run GET .../scratch adopt-or-1A3 check only once the
-        // hold's Refresh finishes AND the original write scope is still live (never after
-        // person-mismatch or tenant-removed discards the hold). `holdAfterWrite(..., "lost")`
-        // always returns a hold promise.
-        void holding?.then(() => {
-          if (scope.letGo()) return
-          const freshList = cachedRoadmaps(queryClient, scope.tenantSlug)
-          if (freshList === undefined) return
-          const freshRoadmap = freshList.find(({ id }) => id === roadmap.id)
-          if (!freshRoadmap) {
-            store.removeRoadmap(roadmap.id)
-            return
-          }
-          const freshItems = cachedRoadmapItems(
-            queryClient,
-            scope.tenantSlug,
-            roadmap.id,
-          )
-          if (freshItems === undefined) return
-          void controller.recheckUnconfirmedSave(freshRoadmap, freshItems)
-        })
-        return { kind: "unconfirmed" }
-      }
-      case "refused": {
-        showCurrentText(queryClient, {
-          keys: scope.keys,
-          roadmapId: roadmap.id,
-          conflicts: outcome.conflicts,
-          currentText: CURRENT_TEXT,
-          before,
-        })
-        const { letGo } = await readBackFor(outcome, null)
-        if (letGo) return { kind: "let-go" }
-        store.update(
-          roadmap.id,
-          (changes) => discardItems(changes, outcome.missingItems),
-          { source: "reconcile" },
-        )
-        return {
-          kind: "refused",
-          conflicts: outcome.conflicts,
-          removed: outcome.missingItems.map(({ item, position }) => ({
-            item,
-            position,
-          })),
-        }
-      }
-      case "not-listed": {
-        const { letGo } = await readBackFor(outcome, null)
-        if (letGo) return { kind: "let-go" }
-        return {
-          kind: "not-listed",
-          unlisted: unlistedNames(outcome.unlisted, lists),
-        }
-      }
-      case "snapshot-unreadable": {
-        const { letGo } = await readBackFor(outcome, null)
-        if (letGo) return { kind: "let-go" }
-        return { kind: "snapshot-unreadable" }
-      }
-      case "roadmap-not-found": {
-        const { letGo } = await readBackFor(outcome, null)
-        if (letGo) return { kind: "let-go" }
-        store.removeRoadmap(roadmap.id)
-        return { kind: "roadmap-not-found" }
-      }
-      case "version-conflict":
-      case "unreadable":
-      case "invalid":
-      case "blocked":
-        return { kind: "handled-by-controller" }
-      case "let-go":
-        return { kind: "let-go" }
-    }
+    return settleSaveOutcome(ctx, outcome, saved.held)
   }
 }

@@ -146,6 +146,7 @@ work in the live tree, a Won't do epic included, is indexed in
 | [CHO-121](chores/CHO-121-wire-eslint-complexity-ratchet-and-exception-guard.md)                                                     | Wire shared ESLint cognitive-complexity and nesting rules with native bulk suppressions and exception guard (`Parent: CHO-119`)                                           | Done     |
 | [CHO-122](chores/CHO-122-clean-scratch-sync-tail-and-deepen-scratch-sync-hook.md)                                                   | Clean remaining scratch-sync complexity hits and deepen `useRoadmapScratchSync` (`Parent: CHO-119`)                                                                       | Done     |
 | [CHO-123](chores/CHO-123-decompose-pending-changes-and-its-test-suite.md)                                                           | Decompose `pending-changes.ts` behind its facade and split its test suite along the new seams (`Parent: CHO-119`)                                                         | Done     |
+| [CHO-124](chores/CHO-124-decompose-roadmap-publishing-and-save-orchestration.md)                                                    | Decompose `RoadmapPublishing` and save orchestration behind unchanged component and hook seams (`Parent: CHO-119`)                                                        | Done     |
 
 ## Defects
 

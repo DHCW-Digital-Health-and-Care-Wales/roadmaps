@@ -37,6 +37,8 @@ const LOAD_SUBJECTS = Object.keys({
   roadmaps: true,
   items: true,
   snapshot: true,
+  snapshotHistory: true,
+  snapshotHistoryMore: true,
   families: true,
   members: true,
   assignments: true,

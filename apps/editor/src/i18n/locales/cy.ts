@@ -1009,7 +1009,50 @@ export const cy = {
       unreadable: {
         title: "Doedd dim modd darllen y fersiwn hon a gadwyd",
         description:
-          "Mae'r fersiwn hon a gadwyd mewn fformat na all y golygydd hwn ei agor. Ewch yn ôl at y drafft a rennir i barhau i ddarllen neu olygu'r map trywydd.",
+          "Mae'r fersiwn hon a gadwyd mewn fformat na all y golygydd hwn ei agor. Dewiswch fersiwn arall neu ewch yn ôl at y drafft a rennir.",
+        descriptionDated:
+          "Mae'r fersiwn a gadwyd ar {{date}} mewn fformat na all y golygydd hwn ei agor. Dewiswch fersiwn arall neu ewch yn ôl at y drafft a rennir.",
+        chooseAnother: "Dewis fersiwn arall",
+      },
+      history: {
+        trigger: "Cipluniau",
+        title: "Cipluniau",
+        listLabel: "Cipluniau",
+        filterLabel: "Hidlo cipluniau",
+        filterAll: "Pob ciplun",
+        filterPublished: "Fersiynau a gyhoeddwyd",
+        viewingHeading:
+          "Wrthi'n gweld {{date}} — llwythwch gipluniau hŷn i weld y fersiwn hon yn y rhestr.",
+        neverPublishedSelection:
+          "Dydy'r fersiwn rydych chi'n ei gweld ddim wedi'i chyhoeddi, felly dydy hi ddim yn y rhestr hon.",
+        neverPublishedSelectionDated:
+          "Dydy'r fersiwn a gadwyd ar {{date}} ddim wedi'i chyhoeddi, felly dydy hi ddim yn y rhestr hon.",
+        nonePublished:
+          "Does dim fersiwn o'r map trywydd hwn wedi'i chyhoeddi eto.",
+        noneSaved: "Does dim cipluniau wedi'u cadw eto.",
+        showAll: "Dangos pob ciplun",
+        loadOlder: "Llwytho cipluniau hŷn",
+        loading: "Wrthi'n llwytho cipluniau…",
+        loadingOlder: "Wrthi'n llwytho cipluniau hŷn…",
+        loadedOlder_zero: "Dim cipluniau hŷn wedi'u llwytho.",
+        loadedOlder_one: "Wedi llwytho {{count, number}} ciplun hŷn.",
+        loadedOlder_two: "Wedi llwytho {{count, number}} giplun hŷn.",
+        loadedOlder_few: "Wedi llwytho {{count, number}} chiplun hŷn.",
+        loadedOlder_many: "Wedi llwytho {{count, number}} chiplun hŷn.",
+        loadedOlder_other: "Wedi llwytho {{count, number}} ciplun hŷn.",
+        loadFailed: "Doedd dim modd llwytho'r cipluniau",
+        refreshFailed: "Doedd dim modd adnewyddu'r cipluniau",
+        loadOlderFailed: "Doedd dim modd llwytho cipluniau hŷn",
+        expired: "Mewngofnodwch eto i lwytho hanes cipluniau.",
+        unavailable:
+          "Dydy hanes cipluniau ddim ar gael ar gyfer y map trywydd hwn.",
+        openVersionSuffix: "— agor y fersiwn a gadwyd",
+        markers: {
+          published: "Cyhoeddwyd",
+          latestDraft: "Drafft diweddaraf",
+          viewing: "Wrthi'n gweld",
+        },
+        done: "Wedi gorffen",
       },
     },
     readOnly:

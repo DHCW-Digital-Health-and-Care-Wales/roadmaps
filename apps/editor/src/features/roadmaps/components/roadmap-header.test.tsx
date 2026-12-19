@@ -24,7 +24,11 @@ const TRIGGER: PublishedStateTrigger = {
   ask: () => undefined,
 }
 
-function headerTree(roadmap: Roadmap, publicationActions?: ReactNode) {
+function headerTree(
+  roadmap: Roadmap,
+  publicationActions?: ReactNode,
+  historyAction?: ReactNode,
+) {
   return (
     <AuthContext value={createFakeAuthClient(connected)}>
       <ReconnectRequestContext value={() => undefined}>
@@ -37,6 +41,7 @@ function headerTree(roadmap: Roadmap, publicationActions?: ReactNode) {
           details={<p>Facts line</p>}
           access={<p>Assigned leads line</p>}
           publicationActions={publicationActions}
+          historyAction={historyAction}
           fetching={false}
           onRefresh={() => undefined}
           onEditRoadmap={() => undefined}
@@ -51,8 +56,12 @@ function headerTree(roadmap: Roadmap, publicationActions?: ReactNode) {
   )
 }
 
-function renderHeader(roadmap: Roadmap, publicationActions?: ReactNode) {
-  return renderWithI18n(headerTree(roadmap, publicationActions))
+function renderHeader(
+  roadmap: Roadmap,
+  publicationActions?: ReactNode,
+  historyAction?: ReactNode,
+) {
+  return renderWithI18n(headerTree(roadmap, publicationActions, historyAction))
 }
 
 describe("RoadmapHeader 3A publication status slot (STY-228)", () => {
@@ -200,5 +209,85 @@ describe("RoadmapHeader 3A publication status slot (STY-228)", () => {
     expect(
       screen.queryByRole("link", { name: "View published version" }),
     ).toBeNull()
+  })
+
+  it("renders historyAction across 3A1, 3A2 and unpublished 3A4 (with or without Publish roadmap) while staying absent on published Sheets roadmaps (STY-188 D8, D17)", () => {
+    const viewPublished = (
+      <a href="#/dhcw/roadmaps/nhs-wales-app/snapshots/1">
+        View published version
+      </a>
+    )
+    const snapshotsButton = <button type="button">Snapshots</button>
+
+    // 3A2 published draft-ahead: both View published version and Snapshots.
+    const draftAhead = createTestRoadmap("nhs-wales-app", "NHS Wales App", {
+      published: true,
+      canEdit: false,
+      canPublish: false,
+      draftStatus: {
+        latestSnapshotId: SNAP_2,
+        publication: { snapshotId: SNAP_1, publishedAt: PUBLISHED_AT },
+        hasUnpublishedChanges: true,
+      },
+    })
+    const { rerender } = renderHeader(
+      draftAhead,
+      viewPublished,
+      snapshotsButton,
+    )
+    expect(
+      screen.getByRole("link", { name: "View published version" }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: "Snapshots" }),
+    ).toBeInTheDocument()
+
+    // 3A4 unpublished with canPublish=true: Snapshots beside Publish roadmap (no View published version).
+    const unpublishedPublisher = createTestRoadmap(
+      "ndr",
+      "National Data Resource",
+      {
+        published: false,
+        canEdit: true,
+        canPublish: true,
+        draftStatus: {
+          latestSnapshotId: SNAP_1,
+          publication: null,
+          hasUnpublishedChanges: false,
+        },
+      },
+    )
+    rerender(headerTree(unpublishedPublisher, viewPublished, snapshotsButton))
+    expect(
+      screen.getByRole("button", { name: "Snapshots" }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: "Publish roadmap" }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole("link", { name: "View published version" }),
+    ).toBeNull()
+
+    // 3A4 unpublished with canPublish=false (Viewer): Snapshots alone.
+    rerender(
+      headerTree(
+        { ...unpublishedPublisher, canEdit: false, canPublish: false },
+        undefined,
+        snapshotsButton,
+      ),
+    )
+    expect(
+      screen.getByRole("button", { name: "Snapshots" }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Publish roadmap" })).toBeNull()
+
+    // Published Google Sheets roadmap (draftStatus omitted): renders nothing.
+    const sheetsPublished = createTestRoadmap("sheets-app", "Sheets App", {
+      published: true,
+      canEdit: true,
+      canPublish: true,
+    })
+    rerender(headerTree(sheetsPublished, undefined, snapshotsButton))
+    expect(screen.queryByRole("button", { name: "Snapshots" })).toBeNull()
   })
 })

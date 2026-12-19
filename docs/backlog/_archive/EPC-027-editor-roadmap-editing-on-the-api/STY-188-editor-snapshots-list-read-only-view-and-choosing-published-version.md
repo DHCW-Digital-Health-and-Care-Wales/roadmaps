@@ -1,10 +1,10 @@
 # STY-188: Browse all snapshots or published versions in the history panel
 
-- **Status**: Proposed — History and filtered pagination follow the shareable page.
+- **Status**: Done
 - **Type**: Feature
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs
-- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: STY-184 (hard), STY-185 (hard), STY-187 (hard), STY-217 (hard), STY-229 (hard), [Pass 2 design](../../analysis/snapshots-and-publication-ux-analysis.md#settled-design) (settled)
+- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../../EPC-027-editor-roadmap-editing-on-the-api/README.md)
+- **Depends on**: STY-184 (hard), STY-185 (hard), STY-187 (hard), STY-217 (hard), STY-229 (hard), [Pass 2 design](../../../analysis/snapshots-and-publication-ux-analysis.md#settled-design) (settled)
 - **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-010, ADR-015 §History, §Publication;
   ADR-019 §What members and assigned leads may do
 - **Suggested model**: Opus — two cursor streams, reconciliation and retained selection
@@ -90,7 +90,7 @@ version, not Carys's private work or the newly published version.
   #5a): UI copy speaks plain English ("private edits", never "scratch") across all three
   passes (matching `STY-186` D3 / `STY-187` D3), and Pass 1 reserves clean header headroom
   for this story's "View published version" / "Snapshots" / "Publish latest" controls.
-- **D5** (owner, 2026-12-14, [Pass 2 scope](../../analysis/snapshots-and-publication-ux-analysis.md)
+- **D5** (owner, 2026-12-14, [Pass 2 scope](../../../analysis/snapshots-and-publication-ux-analysis.md)
   #1a, #2a, #3a):
   - **Q1** was left for design review. D6 and D7 record the resulting choices.
   - **Q2a**: allow publishing any chosen saved snapshot while the lead has private edits,
@@ -99,7 +99,7 @@ version, not Carys's private work or the newly published version.
   - **Q3a**: give each saved snapshot a stable, shareable editor URL. Back, Forward,
     reload and a colleague's link should reach that same snapshot even if someone has
     since published another one. Local selection alone would lose the meeting link.
-- **D6** (owner, 2026-12-14, [Pass 2 selection](../../analysis/snapshots-and-publication-ux-analysis.md#outcome)):
+- **D6** (owner, 2026-12-14, [Pass 2 selection](../../../analysis/snapshots-and-publication-ux-analysis.md#outcome)):
   - **1B**: open history in a side panel on desktop and a bottom sheet on phones.
     Selecting a version opens its read-only page. Reopen history from that page.
   - **2B**: review the chosen version before confirming publication. Keep Unpublish
@@ -107,7 +107,7 @@ version, not Carys's private work or the newly published version.
   - An earlier version looks too similar to the editable draft at a glance in
     `1B3`–`1B4`. Make that difference visible even after scrolling. The phone
     study led to D7.
-- **D7** (owner, 2026-12-15, [F · Framed paper](../../analysis/snapshots-and-publication-ux-analysis/read-only-framed-paper-prototypes.html)):
+- **D7** (owner, 2026-12-15, [F · Framed paper](../../../analysis/snapshots-and-publication-ux-analysis/read-only-framed-paper-prototypes.html)):
   - Use **F** on desktop and phone for snapshots older than the latest shared
     draft, including an older published snapshot. Keep **Published version**
     when applicable. The latest draft keeps its existing appearance.
@@ -119,12 +119,12 @@ version, not Carys's private work or the newly published version.
     governs navigation and publication. The stamp describes the saved content.
     An authorised lead can still publish that version.
 - **D8** (owner, 2026-12-16, `STY-187` grilling R1 #8a, after consulting Opus): depends
-  hard on [STY-217](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-217-editor-secondary-save-and-publish-and-draft-status-cue.md)
+  hard on [STY-217](STY-217-editor-secondary-save-and-publish-and-draft-status-cue.md)
   (split from `STY-187` D12) because this story mounts its Pass 2 `"View published
 version"`, `"Snapshots"` and `"Publish latest"` controls inside `STY-217`'s `3A` header
   status slot.
 - **D9** (owner, 2026-12-16, R1 #1a): split for review. Keep S1–S2 here; move S3–S5
-  verbatim to [STY-218](STY-218-choose-the-published-roadmap-version.md), including
+  verbatim to [STY-218](../../EPC-027-editor-roadmap-editing-on-the-api/STY-218-choose-the-published-roadmap-version.md), including
   D3's writes, D5–D7's publication actions and D8's **Publish latest**. S6 applies
   to both. Until then STY-187/STY-217's draft publication controls continue unchanged.
 - **D10** (owner, 2026-12-16, #2a confirmed R2, R1 #3a): use the child path
@@ -150,11 +150,11 @@ version"`, `"Snapshots"` and `"Publish latest"` controls inside `STY-217`'s `3A`
   Reconcile current status, selection and loaded history on Refresh, panel reopen and
   successful publication changes. Preserve position and filter; never mix cursors or
   overwrite draft content. No idle polling (`STY-191`).
-- **D15** (agent, 2026-12-16): apply [Pass 2 recovery](../../analysis/snapshots-and-publication-ux-analysis.md#3-recovery-in-all-designs).
+- **D15** (agent, 2026-12-16): apply [Pass 2 recovery](../../../analysis/snapshots-and-publication-ux-analysis.md#3-recovery-in-all-designs).
   Retry only failed reads, keep loaded rows and focus the first appended date. Offer
   another version for `roadmap.snapshot_unreadable`; unavailable links disclose no
   other tenant or roadmap. Announce copy success or direct readers to the address bar.
-- **D16** (owner, 2026-12-16, sizing approval): [STY-229](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-229-open-a-shareable-read-only-roadmap-snapshot.md) takes S2
+- **D16** (owner, 2026-12-16, sizing approval): [STY-229](STY-229-open-a-shareable-read-only-roadmap-snapshot.md) takes S2
   and D10–D11's route and draft-return behaviour, including View published
   version. Share S6 and S8 by surface. Keep S1, S7, selection from the list
   and S8's history/refresh cases here. D9's publication split stands.
@@ -172,3 +172,102 @@ version"`, `"Snapshots"` and `"Publish latest"` controls inside `STY-217`'s `3A`
   history drill-down (`STY-192`, `Placeholder`).
 - Discarding the shared draft back to the published version (`STY-193`, `Placeholder`).
 - Roadmap cards (`STY-189`) and navigation (`STY-219`) for private edits and shared drafts.
+
+## Delivery
+
+### Departures
+
+None. All Pass 2 history-panel scenarios (`S1`, `S6`, `S7`, `S8` and `D2`, `D6`, `D8`,
+`D12`–`D17`) landed as agreed, closing `STY-229`'s deferred departure by wiring `3R2`
+unreadable **Choose another version** directly to the `1B` history panel.
+
+### Contract for dependents
+
+For `STY-218` (choosing the published version and unpublishing):
+
+- **Domain & port (`domain/roadmap/roadmap-snapshot.ts`, `roadmap-snapshots-repository.ts`)**:
+  - `SnapshotHistoryFilter = "all" | "published"`, `SNAPSHOT_HISTORY_PAGE_SIZE = 10`,
+    `SnapshotTimePrecision = "minute" | "second" | "millisecond"`,
+    `RoadmapSnapshotsPage`, `ReconciledSnapshotRow`, `reconcileSnapshotRow`,
+    `flattenSnapshotPages`, and `snapshotTimePrecisions`.
+  - `RoadmapSnapshotsRepository.listSnapshots(roadmap, { filter?, limit?, beforeRevision?, signal? })`
+    returns `ListSnapshotsOutcome` (`{ status: "loaded", page }` or non-disclosing
+    `{ status: "not-found" }` on `404`/`403`; rethrows `401` and retryable errors).
+  - `ApiRoadmapSnapshotsRepository.listSnapshots` parses `GET …/snapshots` strictly with
+    `zRoadmapSnapshotsResponse`, validating positive revisions and strict cursor
+    progression (`nextBeforeRevision < beforeRevision` and never non-null on an empty
+    page) without assuming `nextBeforeRevision <= lastSnapshot.revision` (so republished
+    snapshots under `publishedOnly=true` page cleanly).
+- **Query scopes & cache reconciliation (`features/roadmaps/hooks/snapshot-queries.ts`, `use-roadmap-snapshots.ts`, `use-roadmap-write-scope.ts`)**:
+  - `snapshotKeysFor(personId, tenantSlug)` adds `.roadmap(roadmapId)`,
+    `.lists(roadmapId)` and `.list(roadmapId, filter)` — strictly isolated from
+    `roadmapKeysFor`, with `refetchInterval: false` (zero idle polling) and independent
+    infinite-query cursor streams for `"all"` and `"published"`.
+  - `invalidateRoadmapSnapshots(queryClient, personId, tenantSlug, roadmapId)` and
+    `invalidateRoadmapSnapshotLists(...)` reconcile cached history and details in place;
+    `useRoadmapWriteSettlement` already calls `invalidateRoadmapSnapshots` using the
+    start-bound `scope.personId` so publication and draft-save writes reconcile both
+    history filters automatically without overwriting draft items.
+  - `cachedSnapshotMetadata(queryClient, personId, tenantSlug, roadmapId, snapshotId)`
+    looks up an already-cached row (for `3R2` unreadable date wording) without issuing a
+    network read.
+- **Session persistence & panel hook (`editing/draft-session-store.ts`, `editing/use-snapshot-return.ts`, `hooks/use-snapshot-history-panel.ts`)**:
+  - `HeldState.draftSession` adds `readHistoryFilter` / `writeHistoryFilter` and
+    `readHistoryScrollTop` / `writeHistoryScrollTop` (scoped per `(tenantSlug, roadmapId)`
+    and cleared on `forgetRoadmap`, `discardTenant`, `discardAll` — i.e., roadmap change,
+    tenant removal, sign-out, person-mismatch).
+  - `DraftReturnFocusTarget` adds `"snapshots"` and `useDraftSnapshotReturn` returns
+    `recordHistoryVisit` alongside `recordTriggerVisit` so returning from a snapshot
+    opened via **Snapshots** restores focus to the draft header's **Snapshots** trigger.
+  - `useSnapshotHistoryPanel(tenantSlug, roadmapId, available)` owns open/close,
+    `navigateAway`, `finalFocus` and per-roadmap filter state.
+- **UI seam (`components/snapshot-history-panel.tsx`, `components/roadmap-header.tsx`, `components/framed-paper-snapshot.tsx`, `components/latest-draft-snapshot-banner.tsx`)**:
+  - `SnapshotHistoryPanel` renders the `1B` right-hand side panel on desktop and bottom
+    sheet on phones (`DialogContent position="right"`), keeping `DialogHeader` free of
+    focusable controls (`CHO-026`) and `SegmentedSwitch` at the top of `DialogBody`.
+  - `RoadmapHeaderProps.historyAction` mounts **Snapshots** in `PublicationStatus`'s
+    trailing action slot (for published roadmaps beside `publicationActions`, and on
+    unpublished `3A4` roadmaps for all API-mode tenant members, omitted in Sheets mode).
+  - `FramedPaperSnapshot` and `LatestDraftSnapshotBanner` accept `onOpenHistory` for the
+    read-only **Snapshots** reopen control, leaving clean room beside it for `STY-218`'s
+    publication review triggers.
+  - `formatSnapshotTime(iso, t, precision?)` supports `"minute"`, `"second"` and
+    `"millisecond"` tie-breaking (`D12`).
+
+### Scenario evidence
+
+- **S1**: `roadmap-snapshot.test.ts`, `api-roadmap-snapshots-repository.test.ts`,
+  `roadmap-header.test.tsx`, `snapshot-history-panel.test.tsx`, and
+  `apps/editor/tests/e2e/full-stack/viewing-roadmap-snapshots.spec.ts` prove `Snapshots`
+  opens from the draft header across roles (including Viewers and unpublished `3A4`
+  roadmaps), displays save times with collision precision (never contiguous version
+  numbers), localised authors (`System`, `Platform job`, `Name unavailable`), original
+  wrapped save notes, `Published` and `Latest draft` markers, keyset pagination via
+  **Load older snapshots** focusing the first appended date (`D15`), and zero snapshot UI
+  in Google Sheets mode.
+- **S6**: `contrast.test.ts`, `catalogue.test.ts`, `failure-messages.test.ts`,
+  `build/react-compiler-coverage.test.ts`, `snapshot-history-panel.test.tsx`,
+  `roadmap-snapshot-page.test.tsx`, `apps/editor/tests/e2e/api/accessibility.spec.ts`,
+  `viewing-roadmap-snapshots.spec.ts`, and `docs/GLOSSARY.md` prove `3L1` loading, `3L2`
+  initial retry, `3L3` older-page retry keeping loaded rows, `3R2` unreadable **Choose
+  another version** opening the panel directly, non-disclosing `404`/`403`, `3R3`
+  expired-session retention, zero axe violations in light & dark themes, complete English
+  and natural Welsh (`en` + `cy`) copy, desktop 1280 px & phone 375 px layout with zero
+  horizontal overflow, and updated glossary terms (`Save note`, `Snapshot`, `Published
+versions`).
+- **S7**: `roadmap-snapshot.test.ts`, `api-roadmap-snapshots-repository.test.ts`,
+  `snapshot-history-panel.test.tsx`, `accessibility.spec.ts`, and
+  `viewing-roadmap-snapshots.spec.ts` prove server-filtered **Published versions**
+  (`publishedOnly=true`) ordered by most recent publication with republished snapshots
+  appearing once, **Last published** dates in both views with **Published** only on the
+  active publication, never-published selection notice + **Show all snapshots**, empty
+  never-published roadmap notice + **Show all snapshots**, and `D13` off-page viewing
+  heading cue without auto-fetching intervening pages.
+- **S8**: `draft-session-store.test.ts`, `held-state.test.ts`, `snapshot-queries.test.ts`,
+  `snapshot-history-panel.test.tsx`, and `viewing-roadmap-snapshots.spec.ts` prove
+  separate person/tenant/roadmap/filter query scopes with zero draft cache overwrite and
+  zero idle polling, reconciliation of co-lead republishing on panel reopen, `More →
+Refresh` and write settlement while keeping filter, selection and reading position,
+  preservation of Carys's private edits, save note, date choice, scroll and return focus
+  on `Back to shared draft`, and clearing filter/scroll on roadmap change, sign-out,
+  person-mismatch and tenant removal.

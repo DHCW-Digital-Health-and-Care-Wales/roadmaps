@@ -80,6 +80,14 @@ const titleKeys = {
     panel: "roadmaps.snapshots.loadFailed",
     alert: "roadmaps.snapshots.refreshFailed",
   },
+  snapshotHistory: {
+    panel: "roadmaps.snapshots.history.loadFailed",
+    alert: "roadmaps.snapshots.history.refreshFailed",
+  },
+  snapshotHistoryMore: {
+    panel: "roadmaps.snapshots.history.loadOlderFailed",
+    alert: "roadmaps.snapshots.history.loadOlderFailed",
+  },
   families: {
     panel: "roadmaps.families.loadFailed",
     alert: "roadmaps.families.refreshFailed",
@@ -214,6 +222,13 @@ function ExpiredDescription({ subject }: { subject: LoadSubject }) {
   if (subject === "snapshot") {
     return (
       <AlertDescription>{t("roadmaps.snapshots.expired")}</AlertDescription>
+    )
+  }
+  if (subject === "snapshotHistory" || subject === "snapshotHistoryMore") {
+    return (
+      <AlertDescription>
+        {t("roadmaps.snapshots.history.expired")}
+      </AlertDescription>
     )
   }
   return (

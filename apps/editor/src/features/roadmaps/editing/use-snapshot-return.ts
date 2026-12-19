@@ -7,6 +7,7 @@ import { type MouseEvent, type RefObject, useEffect, useRef } from "react"
 
 import { focusPageTarget } from "@/components/layout/main-focus"
 
+import type { DraftReturnFocusTarget } from "./draft-session-store"
 import { useHeldState } from "./held-state-context"
 
 type AppRouter = ReturnType<typeof useRouter>
@@ -41,7 +42,7 @@ function isOnRoadmapRoute(
   )
 }
 
-function isPrimaryPlainClick(event: MouseEvent): boolean {
+export function isPrimaryPlainClick(event: MouseEvent): boolean {
   return (
     !event.defaultPrevented &&
     event.button === 0 &&
@@ -58,27 +59,34 @@ export interface DraftSnapshotReturnOptions {
   /** Wait until items and organisations are rendered before applying saved `scrollY`. */
   readonly contentReady: boolean
   readonly triggerRef: RefObject<HTMLAnchorElement | null>
+  readonly snapshotsTriggerRef?: RefObject<HTMLButtonElement | null> | undefined
   readonly headingRef: RefObject<HTMLHeadingElement | null>
+}
+
+function isReturnTargetAvailable(element: HTMLElement | null): boolean {
+  return element !== null && element.closest('[data-stuck="true"]') === null
 }
 
 /**
  * Coordinates same-tab draft state across visits to a saved snapshot of the same
  * roadmap (`draft → snapshot → Back to shared draft`, STY-188 D11, STY-229 D1, S8):
  *
- * - On return, restores keyboard focus to the trigger (or heading if absent/stuck)
- *   and restores `scrollY` once the draft's items and organisations have rendered
- *   (after TanStack Router's `scrollRestoration` `onRendered` reset, and even if the
- *   queries were garbage-collected during a long snapshot reading).
- * - On leaving the draft for a snapshot of the same roadmap (via click or browser
- *   Forward), keeps `saveInputs` and records return state; on leaving for any other
- *   route, clears both `returnState` and `saveInputs` so inputs never leak across
- *   unrelated navigations.
+ * - On return, restores keyboard focus to the trigger (`View published version` or
+ *   `Snapshots`, or heading if absent/stuck) and restores `scrollY` once the draft's
+ *   items and organisations have rendered (after TanStack Router's `scrollRestoration`
+ *   `onRendered` reset, and even if the queries were garbage-collected during a long
+ *   snapshot reading).
+ * - On leaving the draft for a snapshot of the same roadmap (via click, history panel
+ *   selection, or browser Forward), keeps `saveInputs` and history filter/position and
+ *   records return state; on leaving for any other route, clears them so nothing leaks
+ *   across unrelated navigations.
  */
 export function useDraftSnapshotReturn({
   tenantSlug,
   roadmapId,
   contentReady,
   triggerRef,
+  snapshotsTriggerRef,
   headingRef,
 }: DraftSnapshotReturnOptions) {
   const router = useRouter()
@@ -90,15 +98,26 @@ export function useDraftSnapshotReturn({
     const returned = draftSession.takeReturnState(tenantSlug, roadmapId)
     if (!returned) return
     pendingScrollYRef.current = returned.scrollY
-    const trigger = triggerRef.current
-    const canFocusTrigger =
-      returned.focusTarget === "view-published-version" &&
-      trigger !== null &&
-      trigger.closest('[data-stuck="true"]') === null
-    focusPageTarget(canFocusTrigger ? trigger : headingRef.current, {
-      preventScroll: true,
-    })
-  }, [draftSession, headingRef, roadmapId, tenantSlug, triggerRef])
+    const trigger =
+      returned.focusTarget === "view-published-version"
+        ? triggerRef.current
+        : returned.focusTarget === "snapshots"
+          ? (snapshotsTriggerRef?.current ?? null)
+          : null
+    focusPageTarget(
+      isReturnTargetAvailable(trigger) ? trigger : headingRef.current,
+      {
+        preventScroll: true,
+      },
+    )
+  }, [
+    draftSession,
+    headingRef,
+    roadmapId,
+    snapshotsTriggerRef,
+    tenantSlug,
+    triggerRef,
+  ])
 
   useEffect(() => {
     if (!contentReady || pendingScrollYRef.current === null) return
@@ -149,16 +168,25 @@ export function useDraftSnapshotReturn({
     [draftSession, roadmapId, router, tenantSlug],
   )
 
-  const recordTriggerVisit = (event: MouseEvent) => {
-    if (tenantSlug === null || !isPrimaryPlainClick(event)) return
+  const saveTarget = (focusTarget: DraftReturnFocusTarget) => {
+    if (tenantSlug === null) return
     recordedReturnRef.current = true
     draftSession.saveReturnState(tenantSlug, roadmapId, {
       scrollY: window.scrollY,
-      focusTarget: "view-published-version",
+      focusTarget,
     })
   }
 
-  return { recordTriggerVisit }
+  const recordTriggerVisit = (event: MouseEvent) => {
+    if (!isPrimaryPlainClick(event)) return
+    saveTarget("view-published-version")
+  }
+
+  const recordHistoryVisit = () => {
+    saveTarget("snapshots")
+  }
+
+  return { recordTriggerVisit, recordHistoryVisit }
 }
 
 /**

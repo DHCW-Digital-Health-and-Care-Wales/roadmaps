@@ -13,6 +13,7 @@ import {
   STICKY_HEADER_FIXED_CLASSES,
   usePinnedHeader,
 } from "@/components/layout/use-pinned-header"
+import { Button } from "@/components/ui/button"
 import type {
   EffectiveSnapshotStatus,
   RoadmapSnapshotDetail,
@@ -45,6 +46,8 @@ export interface FramedPaperSnapshotProps {
   notice?: ReactNode
   fetching: boolean
   onRefresh: () => void
+  /** Reopens the `Snapshots` history panel from this read-only banner (`STY-188` D6, D17). */
+  onOpenHistory?: ((from: HTMLElement | null) => void) | undefined
   navigation?: PlacementNavigation | undefined
   itemsView: ItemsView
   onChooseView: (view: ItemsView) => void
@@ -75,6 +78,7 @@ export function FramedPaperSnapshot({
   notice,
   fetching,
   onRefresh,
+  onOpenHistory,
   navigation,
   itemsView,
   onChooseView,
@@ -254,6 +258,25 @@ export function FramedPaperSnapshot({
                         </Link>
                       )}
                   </div>
+                  {onOpenHistory !== undefined && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        aria-haspopup="dialog"
+                        onClick={(event) => {
+                          onOpenHistory(event.currentTarget)
+                        }}
+                      >
+                        <HistoryIcon
+                          data-icon="inline-start"
+                          aria-hidden="true"
+                        />
+                        {t("roadmaps.snapshots.history.trigger")}
+                      </Button>
+                    </div>
+                  )}
                 </div>
               </div>
 

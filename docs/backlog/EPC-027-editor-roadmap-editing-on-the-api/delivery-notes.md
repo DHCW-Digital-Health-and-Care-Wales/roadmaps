@@ -153,3 +153,14 @@ What agents delivering or reviewing this epic's stories need, beside
   `useDraftSnapshotReturn` / `useSnapshotExitCleanup` (clearing on unrelated routes and
   dropping `2C2` / `saved-not-published` notices on leave). See archived `STY-229`
   _Contract for dependents_ for the port, route, banners and formatting helpers.
+- **Snapshot history panel, dual cursor streams & reconciliation (`STY-188`)**:
+  `SnapshotHistoryPanel` (`DialogContent position="right"`, keeping `DialogHeader` free
+  of focusable controls per `CHO-026`) reads `all` and `published` (`publishedOnly=true`)
+  pages through separate infinite queries under `snapshotKeysFor(personId, tenantSlug)`
+  (`.list(roadmapId, filter)`, `refetchInterval: false`). Never assert
+  `nextBeforeRevision <= lastSnapshot.revision` (`publishedOnly=true` cursors are publish
+  change-set revisions). Per-roadmap filter and reading position live in
+  `HeldState.draftSession` via `useSnapshotHistoryPanel` (cleared on roadmap change,
+  sign-out, person-mismatch and tenant removal); `useRoadmapWriteSettlement` and
+  `Refresh` reconcile history via `invalidateRoadmapSnapshots` without touching
+  `roadmapKeysFor`. See archived `STY-188` _Contract for dependents_.

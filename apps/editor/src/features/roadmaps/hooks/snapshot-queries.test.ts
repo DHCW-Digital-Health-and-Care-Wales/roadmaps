@@ -1,3 +1,4 @@
+import { QueryClient } from "@tanstack/react-query"
 import { describe, expect, it } from "vitest"
 
 import {
@@ -6,7 +7,11 @@ import {
 } from "@/features/auth/auth-scoped-queries"
 
 import { isKey, roadmapKeyScope, roadmapKeysFor } from "./roadmap-queries"
-import { snapshotKeysFor } from "./snapshot-queries"
+import {
+  cachedSnapshotMetadata,
+  roadmapSnapshotsInfiniteQueryOptions,
+  snapshotKeysFor,
+} from "./snapshot-queries"
 
 const PERSON_A = "019b0000-0000-7000-8000-00000000000a"
 const PERSON_B = "019b0000-0000-7000-8000-00000000000b"
@@ -46,5 +51,99 @@ describe("snapshotKeysFor (STY-188 D14, STY-229 D1)", () => {
     expect(roadmapKeyScope(snapKey)).toBeUndefined()
     expect(isKey(snapKey, draftItemsKey)).toBe(false)
     expect(isKey(snapKey, draftListKey)).toBe(false)
+  })
+
+  it("isolates list queries by person, tenant, roadmap and filter with zero cursor mixing and zero polling", () => {
+    const keysA = snapshotKeysFor(PERSON_A, "dhcw")
+    const keysB = snapshotKeysFor(PERSON_B, "dhcw")
+    const keysCwm = snapshotKeysFor(PERSON_A, "cwm-aur")
+
+    const allKey = keysA.list("app", "all")
+    const publishedKey = keysA.list("app", "published")
+
+    expect(isKey(allKey, publishedKey)).toBe(false)
+    expect(isKey(allKey, keysB.list("app", "all"))).toBe(false)
+    expect(isKey(allKey, keysCwm.list("app", "all"))).toBe(false)
+    expect(isKey(allKey, keysA.list("other", "all"))).toBe(false)
+    expect(isKey(allKey, keysA.detail("app", SNAP_1))).toBe(false)
+    expect(roadmapKeyScope(allKey)).toBeUndefined()
+
+    const roadmapPrefix = keysA.roadmap("app")
+    expect(allKey.slice(0, roadmapPrefix.length)).toEqual(roadmapPrefix)
+    expect(publishedKey.slice(0, roadmapPrefix.length)).toEqual(roadmapPrefix)
+    expect(keysA.detail("app", SNAP_1).slice(0, roadmapPrefix.length)).toEqual(
+      roadmapPrefix,
+    )
+
+    const options = roadmapSnapshotsInfiniteQueryOptions(
+      null,
+      keysA,
+      { id: "app", itemsLocation: "uuid-1" },
+      "published",
+    )
+    expect(options.refetchInterval).toBe(false)
+    expect(options.initialPageParam).toBeUndefined()
+    expect(
+      options.getNextPageParam(
+        {
+          status: "loaded",
+          page: { snapshots: [], nextBeforeRevision: 12 },
+        },
+        [],
+        undefined,
+        [],
+      ),
+    ).toBe(12)
+    expect(
+      options.getNextPageParam(
+        {
+          status: "loaded",
+          page: { snapshots: [], nextBeforeRevision: null },
+        },
+        [],
+        undefined,
+        [],
+      ),
+    ).toBeUndefined()
+    expect(
+      options.getNextPageParam({ status: "not-found" }, [], undefined, []),
+    ).toBeUndefined()
+  })
+
+  it("reads cached snapshot metadata from loaded list pages without fetching", () => {
+    const queryClient = new QueryClient()
+    const keys = snapshotKeysFor(PERSON_A, "dhcw")
+    const metadata = {
+      id: SNAP_1,
+      revision: 4,
+      kind: "save" as const,
+      createdAt: "2026-10-14T10:15:00Z",
+      author: { kind: "person" as const, displayName: "Carys Evans" },
+      note: null,
+      isPublished: false,
+      isLatestDraft: false,
+      lastPublishedAt: null,
+    }
+
+    expect(
+      cachedSnapshotMetadata(queryClient, keys, "app", SNAP_1),
+    ).toBeUndefined()
+
+    queryClient.setQueryData(keys.list("app", "all"), {
+      pages: [
+        {
+          status: "loaded",
+          page: { snapshots: [metadata], nextBeforeRevision: null },
+        },
+      ],
+      pageParams: [undefined],
+    })
+
+    expect(cachedSnapshotMetadata(queryClient, keys, "app", SNAP_1)).toEqual(
+      metadata,
+    )
+    expect(
+      cachedSnapshotMetadata(queryClient, keys, "app", SNAP_2),
+    ).toBeUndefined()
   })
 })

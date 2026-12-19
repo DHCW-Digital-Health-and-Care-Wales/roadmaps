@@ -15,6 +15,7 @@ import {
   zRoadmapAssignmentsResponse,
   zRoadmapItemsResponse,
   zRoadmapSnapshotDetailResponse,
+  zRoadmapSnapshotsResponse,
   zRoadmapsResponse,
   zSignInStartRequest,
   zSignInStartResponse,
@@ -24,6 +25,7 @@ import {
   type MeResponse,
   type RoadmapItemResponse,
   type RoadmapResponse,
+  type RoadmapSnapshotsResponse,
 } from "@roadmaps/api-types"
 import type { BrowserContext, Request, Route } from "@playwright/test"
 
@@ -292,7 +294,8 @@ const PERSON_HEADER = "x-roadmaps-person-id"
 /** The default snapshot id and publication time `listed()` assigns unless overridden. */
 export const NHS_WALES_APP_PUBLISHED_SNAPSHOT =
   "c0ffee00-0000-4000-8000-000000000091"
-const NHS_WALES_APP_DRAFT_SNAPSHOT = "c0ffee00-0000-4000-8000-000000000092"
+export const NHS_WALES_APP_DRAFT_SNAPSHOT =
+  "c0ffee00-0000-4000-8000-000000000092"
 export const NHS_WALES_APP_EARLIER_SNAPSHOT =
   "c0ffee00-0000-4000-8000-000000000090"
 export const NHS_WALES_APP_UNREADABLE_SNAPSHOT =
@@ -535,6 +538,8 @@ export class FakeApi {
   private readonly pending = new Map<string, string>()
   /** Sign-ins started, so each gets its own `state`. */
   private signIns = 0
+  /** Extra older snapshots appended to the NHS Wales App's read-only history stub (`STY-188`). */
+  private extraSnapshots = 0
 
   private readonly appUrl: string
 
@@ -649,6 +654,15 @@ export class FakeApi {
     )
   }
 
+  /**
+   * Adds `count` older snapshots to the NHS Wales App's read-only history list so
+   * pagination (`Load older snapshots`, `STY-188` D15) is reachable in API-mode tests
+   * and screenshots. Read-only stub: nothing is written.
+   */
+  moreSnapshots(count: number): void {
+    this.extraSnapshots = Math.max(0, count)
+  }
+
   /** `/me`'s answer for `person`, as the API would give it now. */
   me(person: FakePerson): MeResponse {
     const now = Date.now()
@@ -693,6 +707,16 @@ export class FakeApi {
         return this.startSignIn(route, request)
       case "POST /invitations/lookup":
         return this.lookUpInvitation(route, request)
+    }
+    const snapshotsList =
+      /^GET \/tenants\/([^/]+)\/roadmaps\/([^/]+)\/snapshots$/.exec(call)
+    if (snapshotsList) {
+      const [, listSlug = "", listRoadmapId = ""] = snapshotsList
+      return this.listSnapshotsRoute(
+        route,
+        decodeURIComponent(listSlug),
+        decodeURIComponent(listRoadmapId),
+      )
     }
     const snapshotRead =
       /^GET \/tenants\/([^/]+)\/roadmaps\/([^/]+)\/snapshots\/([^/]+)$/.exec(
@@ -831,6 +855,175 @@ export class FakeApi {
   }
 
   /**
+   * Read-only snapshot metadata rows for `roadmap` (newest save first), shared between
+   * `GET …/snapshots` (`STY-188`) and `GET …/snapshots/{snapshotId}` (`STY-229`).
+   */
+  private snapshotRowsFor(
+    roadmap: RoadmapResponse,
+  ): readonly RoadmapSnapshotsResponse["snapshots"][number][] {
+    if (roadmap.id !== NHS_WALES_APP) {
+      return [
+        {
+          id: roadmap.latestSnapshot.id,
+          revision: roadmap.latestSnapshot.revision,
+          kind: "create",
+          createdAt: "2026-12-01T10:15:00Z",
+          author: { kind: "person", displayName: CARYS.displayName },
+          note: "Initial draft roadmap",
+          isPublished:
+            roadmap.publication?.snapshotId === roadmap.latestSnapshot.id,
+          isLatestDraft: true,
+          lastPublishedAt: roadmap.publication?.publishedAt ?? null,
+        },
+      ]
+    }
+    const offset = this.extraSnapshots
+    const hasDraftAhead =
+      roadmap.latestSnapshot.id === NHS_WALES_APP_DRAFT_SNAPSHOT
+    const rows: RoadmapSnapshotsResponse["snapshots"][number][] = []
+    if (hasDraftAhead) {
+      rows.push({
+        id: NHS_WALES_APP_DRAFT_SNAPSHOT,
+        revision: offset + 6,
+        kind: "save",
+        createdAt: "2026-12-14T09:35:00Z",
+        author: { kind: "person", displayName: CARYS.displayName },
+        note: "Updated appointment reminder wording for winter",
+        isPublished: false,
+        isLatestDraft: true,
+        lastPublishedAt: null,
+      })
+    }
+    const publishedIsActive =
+      roadmap.publication?.snapshotId === NHS_WALES_APP_PUBLISHED_SNAPSHOT
+    rows.push({
+      id: NHS_WALES_APP_PUBLISHED_SNAPSHOT,
+      revision: offset + 4,
+      kind: "save",
+      createdAt: hasDraftAhead
+        ? "2026-12-10T09:00:00Z"
+        : "2026-12-14T09:35:00Z",
+      author: { kind: "person", displayName: CARYS.displayName },
+      note: hasDraftAhead
+        ? "Agreed at December programme board"
+        : "Updated appointment reminder wording for winter",
+      isPublished: publishedIsActive,
+      isLatestDraft: !hasDraftAhead,
+      lastPublishedAt: roadmap.publication?.publishedAt ?? DEFAULT_PUBLISHED_AT,
+    })
+    rows.push({
+      id: NHS_WALES_APP_EARLIER_SNAPSHOT,
+      revision: offset + 2,
+      kind: "save",
+      createdAt: "2026-11-18T14:20:00Z",
+      author: { kind: "person", displayName: GARETH.displayName },
+      note: "Added autumn prescription tracking items",
+      isPublished:
+        roadmap.publication?.snapshotId === NHS_WALES_APP_EARLIER_SNAPSHOT,
+      isLatestDraft: false,
+      lastPublishedAt: "2026-11-18T14:25:00Z",
+    })
+    const baseMs = Date.parse("2026-11-10T10:00:00Z")
+    for (let index = 0; index < offset; index += 1) {
+      const revision = offset - index
+      const createdAt = new Date(
+        baseMs - index * 2 * 24 * 60 * MINUTE,
+      ).toISOString()
+      const author =
+        index % 4 === 0
+          ? { kind: "person" as const, displayName: CARYS.displayName }
+          : index % 4 === 1
+            ? { kind: "person" as const, displayName: GARETH.displayName }
+            : index % 4 === 2
+              ? { kind: "system" as const, displayName: null }
+              : { kind: "platform_job" as const, displayName: null }
+      rows.push({
+        id: `c0ffee00-0000-4000-8000-${String(800 + revision).padStart(12, "0")}`,
+        revision,
+        kind: revision === 1 ? "create" : "save",
+        createdAt,
+        author,
+        note:
+          index % 2 === 0
+            ? `Routine roadmap checkpoint ${String(revision)}`
+            : null,
+        isPublished: false,
+        isLatestDraft: false,
+        lastPublishedAt: index % 3 === 0 ? createdAt : null,
+      })
+    }
+    return rows
+  }
+
+  /**
+   * Paginated snapshot list stub (`GET …/snapshots`, STY-223, STY-188): serves
+   * schema-validated `All snapshots` and `Published versions` (`publishedOnly=true`)
+   * pages with `beforeRevision` keyset pagination. Read-only: zero writes.
+   */
+  private async listSnapshotsRoute(
+    route: Route,
+    tenantSlug: string,
+    roadmapId: string,
+  ): Promise<void> {
+    const search = new URL(route.request().url()).searchParams
+    const rawLimit = search.get("limit")
+    const rawBefore = search.get("beforeRevision")
+    const rawPublishedOnly = search.get("publishedOnly")
+    const limit = rawLimit === null ? 10 : Number(rawLimit)
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+      this.violations.push(`invalid snapshots limit: ${String(rawLimit)}`)
+      return refuse(route, 422, "request.invalid")
+    }
+    let beforeRevision: number | undefined
+    if (rawBefore !== null) {
+      const parsed = Number(rawBefore)
+      if (!Number.isInteger(parsed) || parsed < 1) {
+        this.violations.push(`invalid snapshots beforeRevision: ${rawBefore}`)
+        return refuse(route, 422, "request.invalid")
+      }
+      beforeRevision = parsed
+    }
+    if (
+      rawPublishedOnly !== null &&
+      rawPublishedOnly !== "true" &&
+      rawPublishedOnly !== "false"
+    ) {
+      this.violations.push(
+        `invalid snapshots publishedOnly: ${rawPublishedOnly}`,
+      )
+      return refuse(route, 422, "request.invalid")
+    }
+    const publishedOnly = rawPublishedOnly === "true"
+
+    return this.read(route, tenantSlug, () => {
+      const roadmap = this.roadmaps.find(({ id }) => id === roadmapId)
+      if (!roadmap) return null
+      let rows = [...this.snapshotRowsFor(roadmap)]
+      if (publishedOnly) {
+        rows = rows
+          .filter((row) => row.lastPublishedAt !== null)
+          .sort((a, b) => {
+            const byPublished = (b.lastPublishedAt ?? "").localeCompare(
+              a.lastPublishedAt ?? "",
+            )
+            return byPublished !== 0 ? byPublished : b.revision - a.revision
+          })
+      }
+      if (beforeRevision !== undefined) {
+        rows = rows.filter((row) => row.revision < beforeRevision)
+      }
+      const page = rows.slice(0, limit)
+      const last = page[page.length - 1]
+      const nextBeforeRevision =
+        rows.length > limit && last !== undefined ? last.revision : null
+      return zRoadmapSnapshotsResponse.parse({
+        snapshots: page,
+        nextBeforeRevision,
+      })
+    })
+  }
+
+  /**
    * Single-snapshot read stub (`GET …/snapshots/{snapshotId}`, STY-184, STY-229): serves
    * schema-validated older, published, latest-draft, unreadable (`409`) and not-found
    * (`404`) responses for accessibility and screenshot runs. Read-only: zero writes.
@@ -857,16 +1050,12 @@ export class FakeApi {
     if (snapshotId === NHS_WALES_APP_UNREADABLE_SNAPSHOT) {
       return refuse(route, 409, "roadmap.snapshot_unreadable")
     }
-    const knownIds = new Set([
-      roadmap.latestSnapshot.id,
-      NHS_WALES_APP_PUBLISHED_SNAPSHOT,
-      NHS_WALES_APP_EARLIER_SNAPSHOT,
-    ])
-    if (!knownIds.has(snapshotId)) {
+    const meta = this.snapshotRowsFor(roadmap).find(
+      (row) => row.id === snapshotId,
+    )
+    if (!meta) {
       return refuse(route, 404, "request.not_found")
     }
-    const isLatestDraft = snapshotId === roadmap.latestSnapshot.id
-    const isPublished = roadmap.publication?.snapshotId === snapshotId
     const rawItems = roadmapId === NHS_WALES_APP ? NHS_WALES_APP_ITEMS : []
     const orgById = new Map(DHCW_ORGANISATIONS.map((org) => [org.id, org]))
     const snapshotItems = rawItems.map(({ organisationIds, ...rest }) => ({
@@ -877,68 +1066,18 @@ export class FakeApi {
           Boolean(org),
         ),
     }))
-    const metadataBySnapshotId: Readonly<
-      Record<
-        string,
-        {
-          readonly revision: number
-          readonly createdAt: string
-          readonly authorName: string
-          readonly note: string
-          readonly lastUpdated: string | null
-        }
-      >
-    > = {
-      [NHS_WALES_APP_EARLIER_SNAPSHOT]: {
-        revision: 1,
-        createdAt: "2026-11-18T14:20:00Z",
-        authorName: GARETH.displayName,
-        note: "Added autumn prescription tracking items",
-        lastUpdated: "2026-11-18",
-      },
-      [NHS_WALES_APP_DRAFT_SNAPSHOT]: {
-        revision: roadmap.latestSnapshot.revision,
-        createdAt: "2026-12-14T09:35:00Z",
-        authorName: CARYS.displayName,
-        note: "Updated appointment reminder wording for winter",
-        lastUpdated: roadmap.lastUpdated,
-      },
-    }
-    const meta = metadataBySnapshotId[snapshotId] ?? {
-      revision: isLatestDraft
-        ? roadmap.latestSnapshot.revision
-        : (roadmap.publication?.revision ?? 1),
-      createdAt: isLatestDraft
-        ? "2026-12-14T09:35:00Z"
-        : "2026-12-10T09:00:00Z",
-      authorName: CARYS.displayName,
-      note: isLatestDraft
-        ? "Updated appointment reminder wording for winter"
-        : "Agreed at December programme board",
-      lastUpdated: roadmap.lastUpdated,
-    }
     const json = zRoadmapSnapshotDetailResponse.parse({
-      id: snapshotId,
-      revision: meta.revision,
-      kind: "save",
-      createdAt: meta.createdAt,
-      author: {
-        kind: "person",
-        displayName: meta.authorName,
-      },
-      note: meta.note,
-      isPublished,
-      isLatestDraft,
-      lastPublishedAt: isPublished
-        ? (roadmap.publication?.publishedAt ?? DEFAULT_PUBLISHED_AT)
-        : null,
+      ...meta,
       roadmap: {
         slug: roadmap.slug,
         shortName: roadmap.shortName,
         title: roadmap.title,
         statusLabel: roadmap.statusLabel,
         productLead: roadmap.productLead,
-        lastUpdated: meta.lastUpdated,
+        lastUpdated:
+          snapshotId === NHS_WALES_APP_EARLIER_SNAPSHOT
+            ? "2026-11-18"
+            : roadmap.lastUpdated,
         vision: roadmap.vision,
         serviceDescription: roadmap.serviceDescription,
         family: roadmap.family,

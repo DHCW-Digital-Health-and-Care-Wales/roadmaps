@@ -1,5 +1,7 @@
 import type {
   RoadmapSnapshotDetailResponse,
+  RoadmapSnapshotResponse,
+  RoadmapSnapshotsResponse,
   SnapshotRoadmapItemResponse,
   SnapshotRoadmapResponse,
 } from "@roadmaps/api-types"
@@ -87,6 +89,36 @@ export function createTestSnapshotDetailResponse(
     lastPublishedAt: null,
     roadmap: createTestSnapshotRoadmapResponse(),
     items: [createTestSnapshotItemResponse()],
+    ...overrides,
+  }
+}
+
+export function createTestSnapshotMetadataResponse(
+  overrides: Partial<RoadmapSnapshotResponse> = {},
+): RoadmapSnapshotResponse {
+  return {
+    id: "019b0000-0000-7000-8000-000000001001",
+    revision: 3,
+    kind: "save",
+    createdAt: "2026-11-18T14:20:00Z",
+    author: {
+      kind: "person",
+      displayName: "Rhys Pritchard",
+    },
+    note: "Added autumn prescription tracking items",
+    isPublished: false,
+    isLatestDraft: false,
+    lastPublishedAt: null,
+    ...overrides,
+  }
+}
+
+export function createTestSnapshotsPageResponse(
+  overrides: Partial<RoadmapSnapshotsResponse> = {},
+): RoadmapSnapshotsResponse {
+  return {
+    snapshots: [createTestSnapshotMetadataResponse()],
+    nextBeforeRevision: null,
     ...overrides,
   }
 }

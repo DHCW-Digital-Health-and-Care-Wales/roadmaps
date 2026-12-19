@@ -12,7 +12,7 @@ On the original page each code identifies a pair of frames at 1280 and 375 px.
 **How should a member find the exact roadmap discussed at a meeting, and how should
 a lead choose which version the public site will show?** This covers one active
 roadmap at a time in API mode for [STY-229](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-229-open-a-shareable-read-only-roadmap-snapshot.md),
-[STY-188](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md)
+[STY-188](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md)
 and [STY-218](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-218-choose-the-published-roadmap-version.md).
 Only the documentation and three self-contained prototype pages change.
 
@@ -25,7 +25,7 @@ point. The different outcomes are separate examples.
 ## Settled design
 
 The owner chose **1B** and **2B** on 14 December 2026 and **F** on 15 December
-([STY-188 D5–D7](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md#decisions)).
+([STY-188 D5–D7](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md#decisions)).
 
 - STY-229 adds the shareable page and **View published version** first.
   STY-188 adds the panel and both filters; STY-218 adds publication review.
@@ -318,7 +318,7 @@ Sheets keeps its existing publish flow.
 ## Related
 
 - [Editor roadmap editing on the API](../backlog/EPC-027-editor-roadmap-editing-on-the-api/README.md)
-  and [STY-188 decisions](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md#decisions)
+  and [STY-188 decisions](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md#decisions)
 - [Snapshot reads](../backlog/_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md#decisions)
   and [publication writes](../backlog/_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-185-snapshot-pinned-publishing-and-optional-save-notes-api.md#decisions)
 - [Pass 1 decisions](scratch-and-draft-save-ux-analysis.md#settled-design),
@@ -331,7 +331,7 @@ Sheets keeps its existing publish flow.
 
 The owner selected **1B** for browsing and **2B** for publication on 14 December
 2026, then **F** for viewing older snapshots on 15 December.
-[STY-188 D6–D7](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md#decisions)
+[STY-188 D6–D7](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md#decisions)
 records the settled design. The original phone study shows how B and C led to F.
 
 On 16 December the owner split reading (`STY-188` D9–D15) from

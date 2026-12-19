@@ -47,6 +47,12 @@ export interface RoadmapHeaderProps {
    */
   publicationActions?: ReactNode
   /**
+   * API-mode `Snapshots` history trigger rendered in `PublicationStatus` across both
+   * published (`3A1`–`3A3`) and unpublished (`3A4`) roadmaps (`STY-188` D8, D17).
+   * Omitted in Google Sheets mode.
+   */
+  historyAction?: ReactNode
+  /**
    * More's "Assigned leads", for a member who may manage the roadmap's leads (STY-168
    * D9); none for anyone else. It brings More, even to a member who may neither change
    * nor publish the roadmap.
@@ -179,6 +185,7 @@ export function RoadmapHeader({
   details,
   access,
   publicationActions,
+  historyAction,
   assignedLeads,
   fetching,
   onRefresh,
@@ -277,6 +284,26 @@ export function RoadmapHeader({
             )}
           </div>
         )
+        const publishedSlotAction =
+          publicationActions !== undefined && historyAction !== undefined ? (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              {publicationActions}
+              {historyAction}
+            </div>
+          ) : (
+            (publicationActions ?? historyAction)
+          )
+        const unpublishedSlotAction =
+          historyAction !== undefined && canPublish ? (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              {historyAction}
+              <PublishRoadmapButton state={publishedState} />
+            </div>
+          ) : canPublish ? (
+            <PublishRoadmapButton state={publishedState} />
+          ) : (
+            historyAction
+          )
         const detailsBlock = (
           <div
             key="details"
@@ -290,13 +317,7 @@ export function RoadmapHeader({
             <PublicationStatus
               status={publication}
               action={
-                notPublished ? (
-                  canPublish ? (
-                    <PublishRoadmapButton state={publishedState} />
-                  ) : undefined
-                ) : (
-                  publicationActions
-                )
+                notPublished ? unpublishedSlotAction : publishedSlotAction
               }
             />
           </div>

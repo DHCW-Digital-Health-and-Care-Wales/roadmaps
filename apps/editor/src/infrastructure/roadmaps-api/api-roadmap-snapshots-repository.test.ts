@@ -11,7 +11,9 @@ import { errorEnvelope } from "./testing/error-envelope"
 import {
   createTestSnapshotDetailResponse,
   createTestSnapshotItemResponse,
+  createTestSnapshotMetadataResponse,
   createTestSnapshotRoadmapResponse,
+  createTestSnapshotsPageResponse,
 } from "./testing/roadmap-snapshot-response"
 
 const ROADMAP_UUID = "c0ffee00-0000-4000-8000-000000000011"
@@ -374,5 +376,246 @@ describe("ApiRoadmapSnapshotsRepository", () => {
       "First",
       "Second",
     ])
+  })
+
+  describe("listSnapshots (STY-188 D2, D12, D15, D17)", () => {
+    it("requests ten snapshots by default without beforeRevision or publishedOnly and maps metadata", async () => {
+      let seenSearch = ""
+      const snap2 = createTestSnapshotMetadataResponse({
+        id: "019b0000-0000-7000-8000-000000001002",
+        revision: 6,
+        createdAt: "2026-12-14T09:35:00Z",
+        author: { kind: "person", displayName: "Carys Evans" },
+        note: "Updated reminders",
+        isLatestDraft: true,
+        isPublished: false,
+        lastPublishedAt: null,
+      })
+      const snap1 = createTestSnapshotMetadataResponse({
+        id: SNAPSHOT_UUID,
+        revision: 3,
+        kind: "import",
+        createdAt: "2026-11-18T14:20:00Z",
+        author: { kind: "platform_job", displayName: null },
+        note: null,
+        isLatestDraft: false,
+        isPublished: true,
+        lastPublishedAt: "2026-12-10T09:20:00Z",
+      })
+      server.use(
+        http.get(
+          `/api/v1/tenants/${TENANT_SLUG}/roadmaps/${ROADMAP_UUID}/snapshots`,
+          ({ request }) => {
+            seenSearch = new URL(request.url).search
+            return HttpResponse.json(
+              createTestSnapshotsPageResponse({
+                snapshots: [snap2, snap1],
+                nextBeforeRevision: 3,
+              }),
+            )
+          },
+        ),
+      )
+
+      const outcome = await makeRepository().listSnapshots({
+        itemsLocation: ROADMAP_UUID,
+      })
+
+      expect(seenSearch).toBe("?limit=10")
+      expect(outcome).toEqual({
+        status: "loaded",
+        page: {
+          snapshots: [snap2, snap1],
+          nextBeforeRevision: 3,
+        },
+      })
+    })
+
+    it("passes publishedOnly=true and beforeRevision for published-versions pagination without confusing publish cursor with snapshot revision", async () => {
+      let seenParams: Record<string, string> = {}
+      // November (snapshot revision 2) was republished at publish revision 15 after December.
+      const november = createTestSnapshotMetadataResponse({
+        id: SNAPSHOT_UUID,
+        revision: 2,
+        createdAt: "2026-11-18T14:20:00Z",
+        isPublished: true,
+        isLatestDraft: false,
+        lastPublishedAt: "2026-12-15T10:00:00Z",
+      })
+      server.use(
+        http.get(
+          `/api/v1/tenants/${TENANT_SLUG}/roadmaps/${ROADMAP_UUID}/snapshots`,
+          ({ request }) => {
+            seenParams = Object.fromEntries(new URL(request.url).searchParams)
+            return HttpResponse.json(
+              createTestSnapshotsPageResponse({
+                snapshots: [november],
+                nextBeforeRevision: 15,
+              }),
+            )
+          },
+        ),
+      )
+
+      const outcome = await makeRepository().listSnapshots(
+        { itemsLocation: ROADMAP_UUID },
+        { filter: "published", beforeRevision: 20, limit: 10 },
+      )
+
+      expect(seenParams).toEqual({
+        limit: "10",
+        beforeRevision: "20",
+        publishedOnly: "true",
+      })
+      expect(outcome).toEqual({
+        status: "loaded",
+        page: {
+          snapshots: [november],
+          nextBeforeRevision: 15,
+        },
+      })
+    })
+
+    it("accepts an empty published-only page with a null cursor", async () => {
+      server.use(
+        http.get(
+          `/api/v1/tenants/${TENANT_SLUG}/roadmaps/${ROADMAP_UUID}/snapshots`,
+          () =>
+            HttpResponse.json(
+              createTestSnapshotsPageResponse({
+                snapshots: [],
+                nextBeforeRevision: null,
+              }),
+            ),
+        ),
+      )
+
+      await expect(
+        makeRepository().listSnapshots(
+          { itemsLocation: ROADMAP_UUID },
+          { filter: "published" },
+        ),
+      ).resolves.toEqual({
+        status: "loaded",
+        page: { snapshots: [], nextBeforeRevision: null },
+      })
+    })
+
+    it.each([
+      { status: 404, code: "request.not_found" as const },
+      { status: 403, code: "authz.forbidden" as const },
+    ])(
+      "maps $status ($code) to non-disclosing not-found",
+      async ({ status, code }) => {
+        server.use(
+          http.get(
+            `/api/v1/tenants/${TENANT_SLUG}/roadmaps/${ROADMAP_UUID}/snapshots`,
+            () => errorEnvelope(status, code),
+          ),
+        )
+
+        await expect(
+          makeRepository().listSnapshots({ itemsLocation: ROADMAP_UUID }),
+        ).resolves.toEqual({ status: "not-found" })
+      },
+    )
+
+    it("rethrows 401 unauthenticated and 500 retryable server errors", async () => {
+      server.use(
+        http.get(
+          `/api/v1/tenants/${TENANT_SLUG}/roadmaps/${ROADMAP_UUID}/snapshots`,
+          () => errorEnvelope(401, "auth.unauthenticated"),
+        ),
+      )
+      await expect(
+        makeRepository().listSnapshots({ itemsLocation: ROADMAP_UUID }),
+      ).rejects.toMatchObject({ kind: "unauthenticated", retryable: false })
+
+      server.use(
+        http.get(
+          `/api/v1/tenants/${TENANT_SLUG}/roadmaps/${ROADMAP_UUID}/snapshots`,
+          () => errorEnvelope(500, "server.internal_error"),
+        ),
+      )
+      await expect(
+        makeRepository().listSnapshots({ itemsLocation: ROADMAP_UUID }),
+      ).rejects.toMatchObject({ kind: "unknown", retryable: true })
+    })
+
+    it.each([
+      {
+        label: "non-positive snapshot revision",
+        beforeRevision: undefined,
+        body: createTestSnapshotsPageResponse({
+          snapshots: [createTestSnapshotMetadataResponse({ revision: 0 })],
+          nextBeforeRevision: null,
+        }),
+      },
+      {
+        label: "non-positive nextBeforeRevision cursor",
+        beforeRevision: undefined,
+        body: createTestSnapshotsPageResponse({
+          snapshots: [createTestSnapshotMetadataResponse()],
+          nextBeforeRevision: 0,
+        }),
+      },
+      {
+        label: "non-progressing nextBeforeRevision >= requested beforeRevision",
+        beforeRevision: 10,
+        body: createTestSnapshotsPageResponse({
+          snapshots: [createTestSnapshotMetadataResponse({ revision: 9 })],
+          nextBeforeRevision: 10,
+        }),
+      },
+      {
+        label: "non-null cursor on an empty page",
+        beforeRevision: undefined,
+        body: createTestSnapshotsPageResponse({
+          snapshots: [],
+          nextBeforeRevision: 5,
+        }),
+      },
+    ])(
+      "rejects $label as invalid-response",
+      async ({ beforeRevision, body }) => {
+        server.use(
+          http.get(
+            `/api/v1/tenants/${TENANT_SLUG}/roadmaps/${ROADMAP_UUID}/snapshots`,
+            () => HttpResponse.json(body),
+          ),
+        )
+
+        await expect(
+          makeRepository().listSnapshots(
+            { itemsLocation: ROADMAP_UUID },
+            { beforeRevision },
+          ),
+        ).rejects.toMatchObject({ kind: "invalid-response" })
+      },
+    )
+
+    it("rejects invalid client limit or beforeRevision without calling the API", async () => {
+      let called = false
+      server.use(
+        http.all("*", () => {
+          called = true
+          return HttpResponse.json({}, { status: 500 })
+        }),
+      )
+
+      await expect(
+        makeRepository().listSnapshots(
+          { itemsLocation: ROADMAP_UUID },
+          { limit: 0 },
+        ),
+      ).rejects.toBeInstanceOf(RangeError)
+      await expect(
+        makeRepository().listSnapshots(
+          { itemsLocation: ROADMAP_UUID },
+          { beforeRevision: 0 },
+        ),
+      ).rejects.toBeInstanceOf(RangeError)
+      expect(called).toBe(false)
+    })
   })
 })

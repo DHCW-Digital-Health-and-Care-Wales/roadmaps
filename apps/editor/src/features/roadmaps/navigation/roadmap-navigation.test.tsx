@@ -252,6 +252,11 @@ describe("the shell's navigation", () => {
       path: `/dhcw/roadmaps/beds/snapshots/${snapId}`,
       snapshotsRepositoryFor: () => ({
         getSnapshot: () => Promise.resolve({ status: "not-found" }),
+        listSnapshots: () =>
+          Promise.resolve({
+            status: "loaded",
+            page: { snapshots: [], nextBeforeRevision: null },
+          }),
       }),
     })
     const bedRoadmap = ROADMAPS.find((r) => r.id === "beds")

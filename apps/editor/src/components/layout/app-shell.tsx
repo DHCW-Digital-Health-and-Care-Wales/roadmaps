@@ -25,11 +25,11 @@ import {
 import { NavigationSidebar } from "./navigation-sidebar"
 import { MAIN_CONTENT_PADDING_CLASSES, PageContainer } from "./page-container"
 import { PhaseBanner } from "./phase-banner"
-import { UnpublishedAnnouncement } from "./unpublished-announcement"
+import { ChangeCountAnnouncement } from "./change-count-announcement"
 import {
   type NavigationChangeSummary,
-  UnpublishedRoadmapsContext,
-} from "./unpublished-roadmaps-context"
+  NavigationChangeSummaryContext,
+} from "./navigation-change-summary"
 import { SkipLink } from "./skip-link"
 
 /**
@@ -63,7 +63,7 @@ export interface AppShellProps {
    * confirmed count changes (S4, STY-219 D6). A prop, not a context from the route, so a
    * shell without a summary is a type error.
    */
-  unpublishedRoadmaps: NavigationChangeSummary
+  changeSummary: NavigationChangeSummary
   children: ReactNode
 }
 
@@ -118,7 +118,7 @@ export function AppShell({
   navigation,
   navigationSearch,
   navigationHead,
-  unpublishedRoadmaps,
+  changeSummary,
   children,
 }: AppShellProps) {
   const mainRef = useRef<HTMLElement>(null)
@@ -136,7 +136,7 @@ export function AppShell({
 
   return (
     <NavigationDrawerContext value={desktop ? null : drawer}>
-      <UnpublishedRoadmapsContext value={unpublishedRoadmaps}>
+      <NavigationChangeSummaryContext value={changeSummary}>
         <div
           className="flex min-h-svh"
           ref={frameRef}
@@ -145,7 +145,7 @@ export function AppShell({
           data-navigation={desktop ? (folded ? "folded" : "open") : undefined}
         >
           <SkipLink main={mainRef} />
-          <UnpublishedAnnouncement summary={unpublishedRoadmaps} />
+          <ChangeCountAnnouncement summary={changeSummary} />
           {desktop ? (
             <NavigationSidebar
               folded={folded}
@@ -199,7 +199,7 @@ export function AppShell({
             <AppFooter />
           </div>
         </div>
-      </UnpublishedRoadmapsContext>
+      </NavigationChangeSummaryContext>
     </NavigationDrawerContext>
   )
 }

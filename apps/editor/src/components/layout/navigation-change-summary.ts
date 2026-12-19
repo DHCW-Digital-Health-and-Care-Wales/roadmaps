@@ -5,7 +5,7 @@ export type NavigationCountKey =
   | "layout.navigation.changesEditor"
   | "layout.navigation.changesViewer"
 
-type NavigationMenuCountKey =
+export type NavigationMenuCountKey =
   | "layout.navigation.menuUnpublished"
   | "layout.navigation.menuChangesEditor"
   | "layout.navigation.menuChangesViewer"
@@ -14,7 +14,7 @@ type NavigationMenuCountKey =
  * The shell's summary of roadmaps carrying changes: Sheets mode's pending edits or API
  * mode's reconciled private edits and unpublished draft changes (`STY-219` D2, D6, D7).
  * Shared by both phone Menu buttons (`NavigationMenuButton`) and the shell's spoken
- * count (`UnpublishedAnnouncement`).
+ * count (`ChangeCountAnnouncement`).
  */
 export interface NavigationChangeSummary {
   /**
@@ -42,5 +42,5 @@ const EMPTY_NAVIGATION_CHANGE_SUMMARY: NavigationChangeSummary = {
  * buttons (`STY-055` D4, `STY-219` D2). Provided by `AppShell`, from the roadmaps
  * feature through the root route.
  */
-export const UnpublishedRoadmapsContext =
+export const NavigationChangeSummaryContext =
   createContext<NavigationChangeSummary>(EMPTY_NAVIGATION_CHANGE_SUMMARY)

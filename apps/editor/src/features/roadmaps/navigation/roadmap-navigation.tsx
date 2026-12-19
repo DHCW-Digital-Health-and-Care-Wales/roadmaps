@@ -8,21 +8,19 @@ import {
   LayoutGridIcon,
   UsersIcon,
 } from "lucide-react"
-import {
-  type FocusEvent,
-  type Ref,
-  useId,
-  useLayoutEffect,
-  useRef,
-} from "react"
+import { type RefObject, useId, useLayoutEffect, useRef } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { NavigationForm } from "@/components/layout/app-shell"
+import type { NavigationCountKey } from "@/components/layout/navigation-change-summary"
 import { UnpublishedDot } from "@/components/layout/unpublished-dot"
-import type { NavigationCountKey } from "@/components/layout/unpublished-roadmaps-context"
 import { Button } from "@/components/ui/button"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import type { ContentLanguage } from "@/domain/roadmap/localised-text"
+import type { Roadmap } from "@/domain/roadmap/roadmap"
 import {
+  type ChangeCueKind,
+  changeCueKind,
   combineRoadmapChangeCues,
   NO_CHANGE_CUES,
   type RoadmapChangeCues,
@@ -35,9 +33,9 @@ import { useContent } from "../hooks/use-content"
 import { useGroupName } from "../hooks/use-group-name"
 import { AS_PLAIN_WORDS } from "../plain-words"
 import { findIn } from "./narrow-roadmaps"
+import { NavigationChangeIcons } from "./navigation-change-icons"
 import {
   NavigationButton,
-  NavigationChangeIcons,
   NavigationLink,
   NavigationText,
 } from "./navigation-link"
@@ -51,6 +49,12 @@ export interface RoadmapNavigationProps {
   onOpenNavigation: () => void
 }
 
+const FAMILY_CONTAINS_KEYS = {
+  private: "roadmaps.navigation.families.containsPrivate",
+  draft: "roadmaps.navigation.families.containsDraft",
+  both: "roadmaps.navigation.families.containsBoth",
+} as const satisfies Record<ChangeCueKind, string>
+
 /**
  * The shell's destinations (STY-054): all the roadmaps, each roadmap grouped by family
  * as the list groups them (D3), with its colour, the families, categories and
@@ -60,15 +64,28 @@ export interface RoadmapNavigationProps {
  * there is nothing to show (S4). Folded to a rail, each shows as an icon or a roadmap's
  * initials (`NavigationLink`).
  *
+ * In full, it lists only the roadmaps its search finds, each with the part found
+ * underlined, or says none match (STY-061 S1–S4), or only those the count shows; the rail
+ * lists every roadmap whatever the search or the count (D4), and its count's circle opens
+ * the navigation narrowed (STY-063 S7). All roadmaps, the count and the families and
+ * members pages always show.
+ *
+ * Listed whole, each family's name is a button that closes and opens its roadmaps, with
+ * "Close all" above them (STY-062 S1, S3); narrowed by the search or the count, a closed
+ * family shows what it holds under a plain heading (S6), and the rail lists every
+ * roadmap, with no family control (S7).
+ *
  * In Google Sheets mode it keeps its existing yellow dots, tab count and filter (STY-055,
- * STY-063). In API mode it applies Pass 3 design 2C (`STY-219`): right-aligned
- * `UserRoundPen` / `FilePenLine` icons on roadmap and closed-family rows, icon-free rail
- * rows with initials, tooltips and accessible names, solid family colour bars without
- * outlines, role-scoped count wording, and spelled-out reasons below roadmap names only
- * in the narrowed changes filter. With one match the count links to its shared draft
- * even while viewing a snapshot (`STY-188` D10, `STY-219` D4); with two or more it
- * toggles the changes filter. If the focused filter button disappears, focus moves to its
- * replacement one-result link, or to All roadmaps if none (`STY-219` D6).
+ * STY-063; changes are held for the tab, so the count shows while roadmaps are unread as
+ * text alone). In API mode it applies Pass 3 design 2C
+ * (`docs/analysis/draft-and-scratch-navigation-cues-ux-analysis.md`, `STY-219`):
+ * right-aligned `UserRoundPen` / `FilePenLine` icons on roadmap and closed-family rows,
+ * icon-free rail rows with initials, tooltips and accessible names, solid family colour
+ * bars without outlines, role-scoped count wording, and spelled-out reasons below roadmap
+ * names only in the narrowed changes filter. With one match the count links to its shared
+ * draft even while viewing a snapshot (`STY-188` D10, `STY-219` D4); with two or more it
+ * toggles the changes filter, and if the focused filter button disappears, focus moves to
+ * its replacement one-result link or to All roadmaps (`STY-219` D6).
  */
 export function RoadmapNavigation({
   form,
@@ -113,30 +130,6 @@ export function RoadmapNavigation({
     !viewingSnapshot && soleChangedId === currentId ? undefined : soleChangedId
 
   const allLinkRef = useRef<HTMLAnchorElement>(null)
-  const countButtonRef = useRef<HTMLButtonElement>(null)
-  const countLinkRef = useRef<HTMLAnchorElement>(null)
-  const filterFocusedRef = useRef(false)
-
-  // Rescue focus only when the filter button held focus right before disappearing: move
-  // to its replacement one-result link if one exists, else All roadmaps (STY-219 S5, D6).
-  useLayoutEffect(() => {
-    if (narrows) {
-      filterFocusedRef.current =
-        countButtonRef.current !== null &&
-        document.activeElement === countButtonRef.current
-      return
-    }
-    if (!filterFocusedRef.current) return
-    filterFocusedRef.current = false
-    const active = document.activeElement
-    const lost =
-      active === null ||
-      active === document.body ||
-      active.getAttribute("role") === "dialog"
-    if (!lost) return
-    const replacement = countLinkRef.current ?? allLinkRef.current
-    replacement?.focus({ preventScroll: true })
-  }, [narrows, leadsTo, rail])
 
   const destinations = (
     <>
@@ -152,26 +145,14 @@ export function RoadmapNavigation({
             mark={{ icon: <LayoutGridIcon aria-hidden="true" /> }}
           />
         </ul>
-        <UnpublishedTotal
+        <ChangeTotal
           count={count}
           countKey={search.summary.countKey}
           isApiMode={isApiMode}
           narrows={narrows}
           leadsTo={leadsTo}
           rail={rail}
-          buttonRef={(element) => {
-            countButtonRef.current = element
-            if (element && search.takeFocusRequest("count")) element.focus()
-          }}
-          linkRef={countLinkRef}
-          onFilterFocus={() => {
-            filterFocusedRef.current = true
-          }}
-          onFilterBlur={(event) => {
-            if (event.currentTarget.isConnected) {
-              filterFocusedRef.current = false
-            }
-          }}
+          allLinkRef={allLinkRef}
           onOpenNavigation={onOpenNavigation}
         />
       </div>
@@ -197,7 +178,7 @@ export function RoadmapNavigation({
               rail={rail}
               isApiMode={isApiMode}
               changed={changed}
-              changeCues={search.changeCues}
+              cuesOf={search.cuesOf}
               showReasons={isApiMode && filteringChanges}
               searchKey={searched ? search.key : ""}
               closable={foldable}
@@ -232,22 +213,94 @@ export function RoadmapNavigation({
   return rail ? <TooltipProvider>{destinations}</TooltipProvider> : destinations
 }
 
-type FamilyContainsKey =
-  | "roadmaps.navigation.families.containsPrivate"
-  | "roadmaps.navigation.families.containsDraft"
-  | "roadmaps.navigation.families.containsBoth"
+interface FamilyToggleProps {
+  nameId: string
+  listId: string
+  name: { readonly text: string; readonly lang?: ContentLanguage | undefined }
+  closed: boolean
+  onToggle: () => void
+}
 
-function familyContainsKey(cues: RoadmapChangeCues): FamilyContainsKey | null {
-  if (cues.privateEdits && cues.unpublishedDraft) {
-    return "roadmaps.navigation.families.containsBoth"
-  }
-  if (cues.privateEdits) {
-    return "roadmaps.navigation.families.containsPrivate"
-  }
-  if (cues.unpublishedDraft) {
-    return "roadmaps.navigation.families.containsDraft"
-  }
-  return null
+/** API-mode family header button: leading chevron and right-aligned change icons (`STY-219` D3). */
+function ApiFamilyToggle({
+  nameId,
+  listId,
+  name,
+  closed,
+  closedCues,
+  onToggle,
+}: FamilyToggleProps & { closedCues: RoadmapChangeCues }) {
+  const { t } = useTranslation()
+  const kind = changeCueKind(closedCues)
+  const closedLabel =
+    kind !== null
+      ? t(FAMILY_CONTAINS_KEYS[kind], { name: name.text })
+      : undefined
+  return (
+    <Button
+      variant="navigation"
+      size="sm"
+      wrap
+      aria-expanded={!closed}
+      aria-controls={closed ? undefined : listId}
+      aria-label={closedLabel}
+      onClick={onToggle}
+      className="w-full justify-start text-start"
+    >
+      {closed ? (
+        <ChevronRightIcon data-icon="inline-start" aria-hidden="true" />
+      ) : (
+        <ChevronDownIcon data-icon="inline-start" aria-hidden="true" />
+      )}
+      <span id={nameId} lang={name.lang} className="min-w-0 wrap-anywhere">
+        {name.text}
+      </span>
+      <NavigationChangeIcons cues={closedCues} focusGroup="button" inlineEnd />
+    </Button>
+  )
+}
+
+/** Google Sheets family header button: dot when closed with pending edits, trailing chevron (`STY-062`). */
+function SheetsFamilyToggle({
+  nameId,
+  listId,
+  name,
+  closed,
+  unpublished,
+  onToggle,
+}: FamilyToggleProps & { unpublished: boolean }) {
+  const { t } = useTranslation()
+  const closedLabel = unpublished
+    ? t("roadmaps.navigation.changed", {
+        name: name.text,
+        ...AS_PLAIN_WORDS,
+      })
+    : undefined
+  return (
+    <Button
+      variant="navigation"
+      size="sm"
+      wrap
+      aria-expanded={!closed}
+      aria-controls={closed ? undefined : listId}
+      aria-label={closedLabel}
+      onClick={onToggle}
+      className="w-full justify-start text-start"
+    >
+      <span id={nameId} lang={name.lang} className="min-w-0 wrap-anywhere">
+        {name.text}
+      </span>
+      {unpublished && (
+        // As an entry's dot (`dotClasses`), the button being the group in focus.
+        <UnpublishedDot className="bg-focus group-focus-visible/button:bg-focus-foreground" />
+      )}
+      {closed ? (
+        <ChevronRightIcon aria-hidden="true" className="ms-auto" />
+      ) : (
+        <ChevronDownIcon aria-hidden="true" className="ms-auto" />
+      )}
+    </Button>
+  )
 }
 
 interface RoadmapGroupLinksProps {
@@ -258,8 +311,8 @@ interface RoadmapGroupLinksProps {
   isApiMode: boolean
   /** The roadmaps with pending changes in Sheets mode, by id. */
   changed: ReadonlySet<string>
-  /** Reconciled API-mode change cues, by roadmap id (`undefined` in Sheets mode). */
-  changeCues: ReadonlyMap<string, RoadmapChangeCues> | undefined
+  /** Reconciled API-mode change cues lookup by roadmap. */
+  cuesOf: (roadmap: Pick<Roadmap, "id">) => RoadmapChangeCues
   /** Spell out change reasons below each roadmap name (API changes filter only, D3). */
   showReasons: boolean
   /** What the search compares (`searchKey`), underlined where a title holds it. */
@@ -281,85 +334,48 @@ function RoadmapGroupLinks({
   rail,
   isApiMode,
   changed,
-  changeCues,
+  cuesOf,
   showReasons,
   searchKey,
   closable,
   closed,
   onToggle,
 }: RoadmapGroupLinksProps) {
-  const { t } = useTranslation()
   const links = useWorkspaceLinks()
   const content = useContent()
   const groupName = useGroupName()
   const nameId = useId()
   const listId = useId()
   const name = groupName(group)
-  // Sheets mode: a closed family keeps a yellow dot while any roadmap inside is changed.
   const unpublished =
     !isApiMode && closed && group.roadmaps.some((r) => changed.has(r.id))
-  // API mode (STY-219 D3): a closed family shows right-aligned change icons for every
-  // reason present across its roadmaps (possibly on different roadmaps).
   const closedCues =
     isApiMode && closed
-      ? combineRoadmapChangeCues(
-          group.roadmaps.map((r) => changeCues?.get(r.id) ?? NO_CHANGE_CUES),
-        )
+      ? combineRoadmapChangeCues(group.roadmaps.map((r) => cuesOf(r)))
       : NO_CHANGE_CUES
-  const containsKey = familyContainsKey(closedCues)
-  const closedLabel = isApiMode
-    ? containsKey !== null
-      ? t(containsKey, { name: name.text })
-      : undefined
-    : unpublished
-      ? t("roadmaps.navigation.changed", {
-          name: name.text,
-          ...AS_PLAIN_WORDS,
-        })
-      : undefined
 
   return (
     <div className="flex flex-col gap-1">
       {closable ? (
-        <Button
-          variant="navigation"
-          size="sm"
-          wrap
-          aria-expanded={!closed}
-          aria-controls={closed ? undefined : listId}
-          aria-label={closedLabel}
-          onClick={onToggle}
-          className="w-full justify-start text-start"
-        >
-          {isApiMode &&
-            (closed ? (
-              <ChevronRightIcon data-icon="inline-start" aria-hidden="true" />
-            ) : (
-              <ChevronDownIcon data-icon="inline-start" aria-hidden="true" />
-            ))}
-          <span id={nameId} lang={name.lang} className="min-w-0 wrap-anywhere">
-            {name.text}
-          </span>
-          {isApiMode ? (
-            <NavigationChangeIcons
-              cues={closedCues}
-              focusGroup="button"
-              inlineEnd
-            />
-          ) : (
-            <>
-              {unpublished && (
-                // As an entry's dot (`dotClasses`), the button being the group in focus.
-                <UnpublishedDot className="bg-focus group-focus-visible/button:bg-focus-foreground" />
-              )}
-              {closed ? (
-                <ChevronRightIcon aria-hidden="true" className="ms-auto" />
-              ) : (
-                <ChevronDownIcon aria-hidden="true" className="ms-auto" />
-              )}
-            </>
-          )}
-        </Button>
+        isApiMode ? (
+          <ApiFamilyToggle
+            nameId={nameId}
+            listId={listId}
+            name={name}
+            closed={closed}
+            closedCues={closedCues}
+            onToggle={onToggle}
+          />
+        ) : (
+          <SheetsFamilyToggle
+            nameId={nameId}
+            listId={listId}
+            name={name}
+            closed={closed}
+            unpublished={unpublished}
+            onToggle={onToggle}
+          />
+        )
       ) : (
         named && (
           // The list's name: read with the list, not again before it.
@@ -394,12 +410,16 @@ function RoadmapGroupLinks({
                 mark={{
                   colour: roadmap.colour,
                   initials: roadmapInitials(title),
-                  unpublished: !isApiMode && changed.has(roadmap.id),
-                  cues: isApiMode
-                    ? (changeCues?.get(roadmap.id) ?? NO_CHANGE_CUES)
-                    : undefined,
-                  showReason: showReasons,
-                  solidSwatch: isApiMode,
+                  changes: isApiMode
+                    ? {
+                        kind: "cues",
+                        cues: cuesOf(roadmap),
+                        showReason: showReasons,
+                      }
+                    : {
+                        kind: "pending",
+                        unpublished: changed.has(roadmap.id),
+                      },
                   found: findIn(title, searchKey),
                 }}
               />
@@ -444,7 +464,7 @@ function CloseAllFamilies({ allClosed, onPress }: CloseAllFamiliesProps) {
   )
 }
 
-interface UnpublishedTotalProps {
+interface ChangeTotalProps {
   /** How many roadmaps qualify; hidden at 0 (or while unread in API mode). */
   count: number
   /** Wording key for the count (Sheets, API editor, or API viewer). */
@@ -455,10 +475,8 @@ interface UnpublishedTotalProps {
   /** The one roadmap it leads to, if it is not already that roadmap's draft page. */
   leadsTo: string | undefined
   rail: boolean
-  buttonRef: Ref<HTMLButtonElement>
-  linkRef: Ref<HTMLAnchorElement>
-  onFilterFocus: () => void
-  onFilterBlur: (event: FocusEvent<HTMLButtonElement>) => void
+  /** Fallback destination when the focused filter button disappears without a 1-result link. */
+  allLinkRef: RefObject<HTMLAnchorElement | null>
   /** Opens a rail, remembered as open, as its circle is pressed (S7). */
   onOpenNavigation: () => void
 }
@@ -470,36 +488,68 @@ interface UnpublishedTotalProps {
  * narrowed with focus on the count (`STY-063` S7, `STY-219` D5). With one it links to
  * that roadmap's draft even while viewing one of its snapshots (`STY-188` D10, `STY-219`
  * D4); on the draft itself, or while the roadmaps are unread in Sheets mode, it is plain
- * text. What a screen reader is told of the number is the shell's
- * (`UnpublishedAnnouncement`), which this drawer may not be in.
+ * text. If the focused filter button disappears, focus moves to its replacement
+ * one-result link or to All roadmaps without disturbing unaffected focus (`STY-219` D6).
+ * What a screen reader is told of the number is the shell's (`ChangeCountAnnouncement`),
+ * which this drawer may not be in.
  */
-function UnpublishedTotal({
+function ChangeTotal({
   count,
   countKey,
   isApiMode,
   narrows,
   leadsTo,
   rail,
-  buttonRef,
-  linkRef,
-  onFilterFocus,
-  onFilterBlur,
+  allLinkRef,
   onOpenNavigation,
-}: UnpublishedTotalProps) {
+}: ChangeTotalProps) {
   const { t } = useTranslation()
   const links = useWorkspaceLinks()
   const search = useNavigationSearch()
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const linkRef = useRef<HTMLAnchorElement>(null)
+  // Tracks whether the filter button held focus right before disappearing: `onFocus` and
+  // `onBlur` (checking `isConnected` so unmount blurs do not clear it) track user moves
+  // between renders, while the layout effect syncs programmatic focus (such as rail open)
+  // and rescues lost focus once `narrows` turns false (`STY-219` S5, D6).
+  const filterFocusedRef = useRef(false)
+
+  useLayoutEffect(() => {
+    if (narrows) {
+      filterFocusedRef.current =
+        buttonRef.current !== null &&
+        document.activeElement === buttonRef.current
+      return
+    }
+    if (!filterFocusedRef.current) return
+    filterFocusedRef.current = false
+    const active = document.activeElement
+    // On desktop focus falls to `body`; inside the phone drawer (a Base UI Dialog popup),
+    // removing a focused child can fall back to that enclosing `role="dialog"`. Guarding
+    // with `active.contains(allLinkRef.current)` ensures an unrelated modal dialog keeps
+    // focus.
+    const enclosingDrawer =
+      active instanceof HTMLElement &&
+      active.getAttribute("role") === "dialog" &&
+      allLinkRef.current !== null &&
+      active.contains(allLinkRef.current)
+    const lost = active === null || active === document.body || enclosingDrawer
+    if (!lost) return
+    const replacement = linkRef.current ?? allLinkRef.current
+    replacement?.focus({ preventScroll: true })
+  }, [narrows, leadsTo, rail, allLinkRef])
+
   if (count === 0) return null
   const pressed = rail ? undefined : search.onlyChanged
+  const decoration = !isApiMode
+    ? ("dot" as const)
+    : !rail && search.onlyChanged
+      ? ("active-bar" as const)
+      : undefined
   const entry = {
     rail,
     name: t(countKey, { count }),
-    mark: {
-      count,
-      narrows,
-      dot: !isApiMode,
-      activeBar: isApiMode && !rail && search.onlyChanged,
-    },
+    mark: { count, narrows, decoration },
   }
   const press = () => {
     if (rail) {
@@ -518,11 +568,20 @@ function UnpublishedTotal({
       {narrows ? (
         <NavigationButton
           {...entry}
-          ref={buttonRef}
+          ref={(element) => {
+            buttonRef.current = element
+            if (element && search.takeFocusRequest("count")) element.focus()
+          }}
           pressed={pressed}
           onPress={press}
-          onFocus={onFilterFocus}
-          onBlur={onFilterBlur}
+          onFocus={() => {
+            filterFocusedRef.current = true
+          }}
+          onBlur={(event) => {
+            if (event.currentTarget.isConnected) {
+              filterFocusedRef.current = false
+            }
+          }}
         />
       ) : leadsTo === undefined ? (
         <NavigationText {...entry} />

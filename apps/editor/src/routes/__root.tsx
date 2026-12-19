@@ -77,6 +77,7 @@ function WorkspaceLayout() {
   )
 }
 
+/** Feeds the navigation provider's reconciled change summary into `AppShell`. */
 function WorkspaceShell() {
   const { summary } = useNavigationSearch()
   return (
@@ -90,7 +91,7 @@ function WorkspaceShell() {
           <NavigationSearchBox form={form} onOpenNavigation={openNavigation} />
         )}
         navigationHead={(form) => <OrganisationBand form={form} />}
-        unpublishedRoadmaps={summary}
+        changeSummary={summary}
       >
         <AuthNotice />
         <Outlet />

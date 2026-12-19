@@ -17,49 +17,55 @@ import {
 } from "@/components/ui/tooltip"
 import type { ContentLanguage } from "@/domain/roadmap/localised-text"
 import {
-  hasAnyChangeCue,
+  type ChangeCueKind,
+  changeCueKind,
   type RoadmapChangeCues,
 } from "@/domain/roadmap/roadmap-change-cues"
 import { cn } from "@/lib/utils"
 
-import { NAVIGATION_CHANGE_CUE_DEFINITIONS } from "../components/change-cue-definitions"
 import { ShownText } from "../components/content-text"
 import { RoadmapSwatch } from "../components/roadmap-swatch"
 import type { FoundPart } from "./narrow-roadmaps"
+import { NavigationChangeIcons } from "./navigation-change-icons"
+
+/** How a roadmap row represents changes: Sheets' yellow dot or API mode's 2C cues. */
+type NavigationRoadmapChanges =
+  | { readonly kind: "pending"; readonly unpublished: boolean }
+  | {
+      readonly kind: "cues"
+      readonly cues: RoadmapChangeCues
+      readonly showReason: boolean
+    }
 
 /** What marks a destination beside its name, and alone in a rail. */
 type NavigationMark =
   /** A page's icon, shown in both forms. */
   | { icon: ReactNode }
   /**
-   * A roadmap's colour as a strip, and in a rail its initials in place of its title; in
-   * Sheets mode, a dot after it while it has unpublished changes (STY-055 D1), which its
-   * name then says; in API mode, Pass 3 design 2C right-aligned icons (`cues`) in full
-   * navigation (none on the rail, keeping the tooltip and accessible name), solid colour
-   * strips without outlines (`solidSwatch`), and spelled-out reasons below the name only
-   * in the changes filter (`showReason`, STY-219 D3); in full search, the matched text
-   * underlined (STY-061 S1).
+   * A roadmap's colour as a strip, and in a rail its initials in place of its title;
+   * `changes` picks either Google Sheets' dot (`kind: "pending"`, STY-055 D1) or API
+   * mode's Pass 3 design 2C cues (`kind: "cues"`, solid colour strip without outline,
+   * right-aligned icons in full navigation, icon-free rail with tooltip and accessible
+   * name, and spelled-out reasons only in the changes filter —
+   * `docs/analysis/draft-and-scratch-navigation-cues-ux-analysis.md`, `STY-219` D3). In
+   * full search, the matched text is underlined (STY-061 S1).
    */
   | {
       colour: string | null
       initials: string
-      unpublished?: boolean
-      cues?: RoadmapChangeCues | undefined
-      showReason?: boolean | undefined
-      solidSwatch?: boolean | undefined
+      changes: NavigationRoadmapChanges
       found?: FoundPart | null
     }
   /**
-   * A number in a circle in a rail; in full, Sheets mode leads with a dot (`dot: true`),
-   * while API mode omits the dot and shows a 4 px yellow bar with a 12 px gap before the
-   * text while pressed (`activeBar: true`, STY-189 D7, STY-219 2C3–2C5). `narrows` ends
-   * it with a filter's icon in full.
+   * A number in a circle in a rail; in full, Sheets mode leads with a dot
+   * (`decoration: "dot"`), while API mode omits the dot and shows a 4 px yellow bar with
+   * a 12 px gap before the text while pressed (`decoration: "active-bar"`, STY-189 D7,
+   * STY-219 2C3–2C5). `narrows` ends it with a filter's icon in full.
    */
   | {
       count: number
       narrows?: boolean
-      dot?: boolean
-      activeBar?: boolean
+      decoration?: "dot" | "active-bar" | undefined
     }
 
 /** What every entry takes, a link or the text that stands where one cannot lead. */
@@ -77,6 +83,18 @@ interface NavigationEntryProps
   extends
     Omit<ComponentProps<"a">, "children" | "className">,
     NavigationEntryShape {}
+
+const ROADMAP_CUE_STATE_KEYS = {
+  private: "roadmaps.navigation.changeStatePrivate",
+  draft: "roadmaps.navigation.changeStateDraft",
+  both: "roadmaps.navigation.changeStateBoth",
+} as const satisfies Record<ChangeCueKind, string>
+
+const ROADMAP_CUE_REASON_KEYS = {
+  private: "roadmaps.privateEdits.cue",
+  draft: "roadmaps.draftStatus.unpublishedChanges",
+  both: "roadmaps.navigation.changeReasonsBoth",
+} as const satisfies Record<ChangeCueKind, string>
 
 /**
  * The entry holding the current page, or a pressed button, is DHCW's active blue. The
@@ -99,7 +117,9 @@ function boxClasses(rail: boolean, mark: NavigationMark): string {
   if (!rail) {
     return cn(
       baseClasses,
-      "count" in mark && mark.activeBar ? "ps-4 pe-2" : "px-2",
+      "count" in mark && mark.decoration === "active-bar"
+        ? "ps-4 pe-2"
+        : "px-2",
     )
   }
   return cn(
@@ -117,7 +137,7 @@ function linkClasses(rail: boolean, mark: NavigationMark): string {
   return cn(
     boxClasses(rail, mark),
     "group/entry outline-none hover:bg-sidebar-accent focus-visible:focus-fill aria-[current=page]:font-bold",
-    "count" in mark && mark.activeBar && "aria-[pressed=true]:font-bold",
+    "count" in mark && mark.decoration === "active-bar" && "font-bold",
   )
 }
 
@@ -139,95 +159,6 @@ function EntryDot({ rail }: { rail: boolean }) {
   )
 }
 
-export interface NavigationChangeIconsProps {
-  /** Reconciled cues for one roadmap or closed product family. */
-  cues: RoadmapChangeCues
-  /** Parent focus group: `"entry"` on navigation links, `"button"` on closed family buttons. */
-  focusGroup: "entry" | "button"
-  /** Marks trailing icons for `Button size="sm"`'s `has-data-[icon=inline-end]:pr-2` alignment. */
-  inlineEnd?: boolean | undefined
-}
-
-/**
- * Right-aligned API-mode change icons (Pass 3 Design 2C, `STY-189` D6, `STY-219`): a
- * lone `UserRoundPen` aligns vertically with a lone `FilePenLine`; when both appear,
- * `UserRoundPen` sits immediately to the left of `FilePenLine` with no empty slot.
- * Private edits use yellow on navy and shared draft changes use white; both turn dark on
- * the yellow focus fill.
- */
-export function NavigationChangeIcons({
-  cues,
-  focusGroup,
-  inlineEnd = false,
-}: NavigationChangeIconsProps) {
-  const active = NAVIGATION_CHANGE_CUE_DEFINITIONS.filter(
-    ({ key }) => cues[key],
-  )
-  if (active.length === 0) return null
-  const privateColourClasses =
-    focusGroup === "entry"
-      ? "text-focus group-focus-visible/entry:text-focus-foreground"
-      : "text-focus group-focus-visible/button:text-focus-foreground"
-  return (
-    <span
-      aria-hidden="true"
-      data-slot="navigation-change-icons"
-      data-icon={inlineEnd ? "inline-end" : undefined}
-      className={cn(
-        "ms-auto inline-flex shrink-0 items-center gap-1.5",
-        // Button variant="navigation" carries a 1 px transparent border; nudge 1 px so
-        // closed-family icons align pixel-for-pixel with borderless roadmap rows (2C1D).
-        inlineEnd && "-me-px",
-      )}
-    >
-      {active.map(({ key, icon: Icon }) => (
-        <Icon
-          key={key}
-          data-cue={key}
-          className={cn(
-            "size-4 shrink-0",
-            key === "privateEdits" && privateColourClasses,
-          )}
-        />
-      ))}
-    </span>
-  )
-}
-
-type RoadmapCueStateKey =
-  | "roadmaps.navigation.changeStatePrivate"
-  | "roadmaps.navigation.changeStateDraft"
-  | "roadmaps.navigation.changeStateBoth"
-
-function roadmapCueStateKey(
-  cues: RoadmapChangeCues | undefined,
-): RoadmapCueStateKey | null {
-  if (!cues) return null
-  if (cues.privateEdits && cues.unpublishedDraft) {
-    return "roadmaps.navigation.changeStateBoth"
-  }
-  if (cues.privateEdits) return "roadmaps.navigation.changeStatePrivate"
-  if (cues.unpublishedDraft) return "roadmaps.navigation.changeStateDraft"
-  return null
-}
-
-type RoadmapCueReasonKey =
-  | "roadmaps.privateEdits.cue"
-  | "roadmaps.draftStatus.unpublishedChanges"
-  | "roadmaps.navigation.changeReasonsBoth"
-
-function roadmapCueReasonKey(
-  cues: RoadmapChangeCues | undefined,
-): RoadmapCueReasonKey | null {
-  if (!cues) return null
-  if (cues.privateEdits && cues.unpublishedDraft) {
-    return "roadmaps.navigation.changeReasonsBoth"
-  }
-  if (cues.privateEdits) return "roadmaps.privateEdits.cue"
-  if (cues.unpublishedDraft) return "roadmaps.draftStatus.unpublishedChanges"
-  return null
-}
-
 /**
  * What a screen reader reads, and a tooltip says, for an entry: its name, and for a
  * roadmap with changes the whole phrase, as its mark shows nothing in words. A roadmap's
@@ -236,11 +167,17 @@ function roadmapCueReasonKey(
 function spokenName({ name, nameLang, mark }: NavigationEntryShape): ReactNode {
   const shown = <ShownText content={{ text: name, lang: nameLang }} />
   if ("colour" in mark) {
-    const cueKey = roadmapCueStateKey(mark.cues)
-    if (cueKey !== null) {
-      return <Trans i18nKey={cueKey} components={{ name: shown }} />
-    }
-    if (mark.unpublished) {
+    if (mark.changes.kind === "cues") {
+      const kind = changeCueKind(mark.changes.cues)
+      if (kind !== null) {
+        return (
+          <Trans
+            i18nKey={ROADMAP_CUE_STATE_KEYS[kind]}
+            components={{ name: shown }}
+          />
+        )
+      }
+    } else if (mark.changes.unpublished) {
       return (
         <Trans
           i18nKey="roadmaps.navigation.changed"
@@ -287,14 +224,14 @@ function EntryLabel({ rail, name, nameLang, mark, spoken }: EntryLabelProps) {
       </>
     ) : (
       <>
-        {mark.activeBar && (
+        {mark.decoration === "active-bar" && (
           <span
             aria-hidden="true"
             data-slot="active-filter-bar"
             className="pointer-events-none absolute inset-y-0 start-0 w-1 rounded-s-lg bg-focus group-focus-visible/entry:hidden"
           />
         )}
-        {mark.dot && <UnpublishedDot className={dotClasses} />}
+        {mark.decoration === "dot" && <UnpublishedDot className={dotClasses} />}
         <span className="min-w-0 wrap-break-word">{name}</span>
         {mark.narrows && (
           <ListFilterIcon
@@ -305,14 +242,20 @@ function EntryLabel({ rail, name, nameLang, mark, spoken }: EntryLabelProps) {
       </>
     )
   }
-  const unpublished = mark.unpublished === true
-  const cues = mark.cues
-  const hasCues = cues !== undefined && hasAnyChangeCue(cues)
-  const reasonKey = !rail && mark.showReason ? roadmapCueReasonKey(cues) : null
-  const hasSpokenState = unpublished || hasCues
+
+  const changes = mark.changes
+  const unpublished = changes.kind === "pending" && changes.unpublished
+  const cues = changes.kind === "cues" ? changes.cues : undefined
+  const cueKind = cues ? changeCueKind(cues) : null
+  const reasonKey =
+    !rail && changes.kind === "cues" && changes.showReason && cueKind !== null
+      ? ROADMAP_CUE_REASON_KEYS[cueKind]
+      : null
+  const hasSpokenState = unpublished || cueKind !== null
+
   return (
     <>
-      <RoadmapSwatch colour={mark.colour} solid={mark.solidSwatch} />
+      <RoadmapSwatch colour={mark.colour} solid={changes.kind === "cues"} />
       {rail ? (
         <>
           {/* The initials shown begin its name, so speech input can say them (WCAG 2.5.3). */}

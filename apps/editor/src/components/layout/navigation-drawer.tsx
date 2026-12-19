@@ -24,8 +24,8 @@ import {
   type NavigationDrawerHandle,
 } from "./navigation-drawer-context"
 import { NavigationLandmark } from "./navigation-landmark"
+import { NavigationChangeSummaryContext } from "./navigation-change-summary"
 import { UnpublishedDot } from "./unpublished-dot"
-import { UnpublishedRoadmapsContext } from "./unpublished-roadmaps-context"
 
 export interface NavigationMenuButtonProps {
   /** `header` on the navy top bar, `secondary` on the page. */
@@ -43,7 +43,7 @@ export interface NavigationMenuButtonProps {
 export function NavigationMenuButton({ variant }: NavigationMenuButtonProps) {
   const { t } = useTranslation()
   const drawer = use(NavigationDrawerContext)
-  const summary = use(UnpublishedRoadmapsContext)
+  const summary = use(NavigationChangeSummaryContext)
   if (!drawer) return null
   const count = summary.count ?? 0
   return (

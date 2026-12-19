@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  changeCueKind,
   combineRoadmapChangeCues,
   hasAnyChangeCue,
   NO_CHANGE_CUES,
@@ -213,5 +214,26 @@ describe("combineRoadmapChangeCues (STY-219 D3)", () => {
         { unpublishedDraft: false, privateEdits: true },
       ]),
     ).toEqual({ unpublishedDraft: true, privateEdits: true })
+
+    // Accepts any iterable, such as Map.values() from reconcileRoadmapChangeCues.
+    const map = new Map([
+      ["a", { unpublishedDraft: true, privateEdits: false }],
+      ["b", { unpublishedDraft: false, privateEdits: true }],
+    ])
+    expect(combineRoadmapChangeCues(map.values())).toEqual({
+      unpublishedDraft: true,
+      privateEdits: true,
+    })
+  })
+})
+
+describe("changeCueKind (STY-219)", () => {
+  it.each([
+    [NO_CHANGE_CUES, null],
+    [{ unpublishedDraft: false, privateEdits: true }, "private"],
+    [{ unpublishedDraft: true, privateEdits: false }, "draft"],
+    [{ unpublishedDraft: true, privateEdits: true }, "both"],
+  ] as const)("maps %o to %s", (cues, expected) => {
+    expect(changeCueKind(cues)).toBe(expected)
   })
 })

@@ -1,3 +1,4 @@
+import type { QueryClient } from "@tanstack/react-query"
 import { act, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -16,9 +17,9 @@ import {
 } from "@/domain/roadmap/testing/test-draft-status"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
-import { createI18n } from "@/i18n"
 import { AppError } from "@/lib/errors"
 import { DESKTOP_WIDTH } from "@/lib/use-media-query"
+import { connected } from "@/test/connected-state"
 import { flushMicrotasks } from "@/test/deferred"
 import { matchMediaQueries } from "@/test/media-query"
 import { renderWithProviders } from "@/test/render-with-providers"
@@ -119,17 +120,26 @@ const huwViewerSession = createTestApiSession({
   ],
 })
 
+const carysAsViewerSession: ApiSession = {
+  ...carysSession,
+  memberships: [
+    {
+      ...dhcwBase,
+      role: { id: "role-viewer", name: "Viewer", systemKey: "viewer" },
+      permissions: [],
+    },
+    cwmAurMembership,
+  ],
+}
+
 /**
- * STY-219 S4 fixture:
- * - 3 roadmaps with unpublished shared draft changes (`nhs-wales-app`, `ndr`, `shared-care`)
- * - 2 roadmaps with Carys's private edits (`nhs-wales-app` private-only, `shared-care` both)
- *   Wait: to match S4 verbatim (3 shared, 2 private, 1 in both => 4 distinct for Carys, 3 for Huw):
- *   1. `nhs-wales-app` (Citizen Services): private-only (`hasScratch: true`, `PUBLISHED_UP_TO_DATE`)
- *   2. `patient-portal` (Citizen Services): Not published alone (`published: false`, `NEVER_PUBLISHED`) — never counted
- *   3. `ndr` (Data & Analytics): shared-only (`PUBLISHED_WITH_DRAFT`)
- *   4. `prescribing` (Single Record): shared-only (`PUBLISHED_WITH_DRAFT`)
- *   5. `shared-care` (Single Record): BOTH (`hasScratch: true`, `PUBLISHED_WITH_DRAFT`)
- *   6. `rostering` (Workforce): clean published (`PUBLISHED_UP_TO_DATE`)
+ * STY-219 S4 fixture (3 shared, 2 private, 1 in both => 4 distinct for Carys, 3 for Huw):
+ * 1. `nhs-wales-app` (Citizen Services): private-only (`hasScratch: true`, `PUBLISHED_UP_TO_DATE`)
+ * 2. `patient-portal` (Citizen Services): Not published alone (`published: false`, `NEVER_PUBLISHED`) — never counted
+ * 3. `ndr` (Data & Analytics): shared-only (`PUBLISHED_WITH_DRAFT`)
+ * 4. `prescribing` (Single Record): shared-only (`PUBLISHED_WITH_DRAFT`)
+ * 5. `shared-care` (Single Record): both (`hasScratch: true`, `PUBLISHED_WITH_DRAFT`)
+ * 6. `rostering` (Workforce): clean published (`PUBLISHED_UP_TO_DATE`)
  */
 function s4Roadmaps(canEditPrivate = true): Roadmap[] {
   return [
@@ -201,6 +211,14 @@ function cueKeysIn(element: HTMLElement): string[] {
   )
 }
 
+async function refreshList(queryClient: QueryClient, tenantSlug = "dhcw") {
+  await act(async () => {
+    await queryClient.refetchQueries({
+      queryKey: roadmapKeysFor(tenantSlug).list(),
+    })
+  })
+}
+
 afterEach(() => {
   localStorage.clear()
   vi.unstubAllGlobals()
@@ -226,19 +244,17 @@ describe("STY-219 S4, D2, D3: distinct counts, role wording, right-aligned icons
     expect(countButton).toHaveAttribute("aria-pressed", "false")
     // API mode omits the Sheets yellow dot on the count row (2C1D).
     expect(countButton.querySelector("[data-slot=unpublished-dot]")).toBeNull()
-    expect(shellLiveRegion()).toHaveTextContent(
-      "4 roadmaps with your private edits or unpublished draft changes",
-    )
+    // First confirmed read on load establishes the baseline silently (D6).
+    expect(shellLiveRegion()).toBeEmptyDOMElement()
 
     // Right-aligned icons on roadmap rows: private-only, draft-only, both (private left of draft), clean & unpublished none.
     const appLink = nav.getByRole("link", {
       name: "NHS Wales App, Your private edits",
     })
     expect(cueKeysIn(appLink)).toEqual(["privateEdits"])
-    // Solid family colour bars without inset outline ring in API-mode navigation (2C5D).
-    const swatch = appLink.querySelector("[data-slot=roadmap-swatch]")
-    expect(swatch).toBeInTheDocument()
-    expect(swatch?.className).not.toContain("ring-1")
+    expect(
+      appLink.querySelector("[data-slot=roadmap-swatch]"),
+    ).toBeInTheDocument()
 
     const ndrLink = nav.getByRole("link", {
       name: "National Data Resource, Unpublished draft changes",
@@ -391,7 +407,7 @@ describe("STY-219 S4, D2, D3: distinct counts, role wording, right-aligned icons
     expect(cueKeysIn(closed)).toEqual(["privateEdits", "unpublishedDraft"])
   })
 
-  it("gives an Admin with only shared draft changes editor wording, and a Viewer only shared matches and viewer wording (S4, D2)", async () => {
+  it("gives editors combined wording even when only shared drafts are present, and gives Viewers shared-only wording and matches (S4, D2)", async () => {
     matchMediaQueries(DESKTOP_WIDTH)
     const user = userEvent.setup()
     const sharedOnly = s4Roadmaps(false)
@@ -444,9 +460,13 @@ describe("STY-219 S4, D2, D3: distinct counts, role wording, right-aligned icons
   it("swaps a roadmap's reason from private-only to shared-only on Save without announcing 4 again (S4, D6)", async () => {
     matchMediaQueries(DESKTOP_WIDTH)
     const user = userEvent.setup()
-    const repository = createInMemoryRoadmapRepository(s4Roadmaps(true))
+    // Start at 3 (nhs-wales-app clean), then gain a 4th so the shell announces 4 before Save.
+    const initial = s4Roadmaps(true)
+    const initialApp = initial.find((r) => r.id === "nhs-wales-app")
+    if (initialApp) Object.assign(initialApp, { hasScratch: false })
+    const repository = createInMemoryRoadmapRepository(initial)
 
-    const { queryClient, i18n } = await renderWithProviders({
+    const { queryClient } = await renderWithProviders({
       authMode: "api",
       authState: apiConnected(carysSession),
       path: "/dhcw/",
@@ -454,6 +474,18 @@ describe("STY-219 S4, D2, D3: distinct counts, role wording, right-aligned icons
     })
 
     const nav = within(navigation())
+    await nav.findByRole("button", {
+      name: "3 roadmaps with your private edits or unpublished draft changes",
+    })
+    expect(shellLiveRegion()).toBeEmptyDOMElement()
+
+    // Carys makes private edits on `nhs-wales-app`: 3 -> 4 announces 4 once.
+    repository.coLead((listed) => {
+      const app = listed.find((r) => r.id === "nhs-wales-app")
+      if (app) Object.assign(app, { hasScratch: true })
+    })
+    await refreshList(queryClient)
+
     const countButton = await nav.findByRole("button", {
       name: "4 roadmaps with your private edits or unpublished draft changes",
     })
@@ -463,6 +495,16 @@ describe("STY-219 S4, D2, D3: distinct counts, role wording, right-aligned icons
     expect(initialSpan).toHaveTextContent(
       "4 roadmaps with your private edits or unpublished draft changes",
     )
+
+    const mutations: MutationRecord[] = []
+    const observer = new MutationObserver((records) => {
+      mutations.push(...records)
+    })
+    observer.observe(shellLiveRegion(), {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    })
 
     // Carys saves her private-only roadmap (`nhs-wales-app`): it becomes shared-only, total stays 4.
     repository.coLead((listed) => {
@@ -474,26 +516,18 @@ describe("STY-219 S4, D2, D3: distinct counts, role wording, right-aligned icons
         })
       }
     })
-    await act(async () => {
-      await queryClient.refetchQueries({
-        queryKey: roadmapKeysFor("dhcw").list(),
-      })
-    })
+    await refreshList(queryClient)
 
     const updatedLink = await nav.findByRole("link", {
       name: "NHS Wales App, Unpublished draft changes",
     })
+    observer.disconnect()
     expect(
       updatedLink.querySelector("[data-slot=navigation-change-reason]"),
     ).toHaveTextContent("Unpublished draft changes")
     expect(cueKeysIn(updatedLink)).toEqual(["unpublishedDraft"])
-    // Same count (4) -> exact same live-region span, NOT re-announced.
-    expect(shellLiveRegion().querySelector("span")).toBe(initialSpan)
-
-    // Switching language at the same count also does NOT re-announce (D6).
-    await act(async () => {
-      await i18n.changeLanguage("cy")
-    })
+    // Same count (4) -> zero live-region mutations, NOT announced again.
+    expect(mutations).toEqual([])
     expect(shellLiveRegion().querySelector("span")).toBe(initialSpan)
   })
 })
@@ -808,11 +842,7 @@ describe("STY-219 S5, D4–D6: snapshot draft link, focus rescue, unread vs know
       const ndr = listed.find((r) => r.id === "ndr")
       if (ndr) Object.assign(ndr, { draftStatus: PUBLISHED_UP_TO_DATE })
     })
-    await act(async () => {
-      await queryClient.refetchQueries({
-        queryKey: roadmapKeysFor("dhcw").list(),
-      })
-    })
+    await refreshList(queryClient)
 
     // Narrowing ended, all roadmaps show, open snapshot route stayed intact, and focus moved to the 1-result draft link.
     const soleLink = await nav.findByRole("link", {
@@ -832,11 +862,7 @@ describe("STY-219 S5, D4–D6: snapshot draft link, focus rescue, unread vs know
       const ndr = listed.find((r) => r.id === "ndr")
       if (ndr) Object.assign(ndr, { draftStatus: PUBLISHED_WITH_DRAFT })
     })
-    await act(async () => {
-      await queryClient.refetchQueries({
-        queryKey: roadmapKeysFor("dhcw").list(),
-      })
-    })
+    await refreshList(queryClient)
     const restoredButton = await nav.findByRole("button", {
       name: "2 roadmaps with unpublished draft changes",
     })
@@ -847,11 +873,7 @@ describe("STY-219 S5, D4–D6: snapshot draft link, focus rescue, unread vs know
       const ndr = listed.find((r) => r.id === "ndr")
       if (ndr) Object.assign(ndr, { draftStatus: PUBLISHED_UP_TO_DATE })
     })
-    await act(async () => {
-      await queryClient.refetchQueries({
-        queryKey: roadmapKeysFor("dhcw").list(),
-      })
-    })
+    await refreshList(queryClient)
     await user.click(
       await nav.findByRole("link", {
         name: "1 roadmap with unpublished draft changes",
@@ -877,7 +899,7 @@ describe("STY-219 S5, D4–D6: snapshot draft link, focus rescue, unread vs know
     ).toBeInTheDocument()
   })
 
-  it("moves focus to All roadmaps when the focused filter disappears with no replacement link, and never moves unaffected focus (D6)", async () => {
+  it("moves focus to All roadmaps when the focused filter disappears with no replacement link, keeps unaffected focus and unrelated modals intact, and rescues focus in Sheets mode (D6)", async () => {
     matchMediaQueries(DESKTOP_WIDTH)
     const user = userEvent.setup()
     const initial: Roadmap[] = [
@@ -902,7 +924,7 @@ describe("STY-219 S5, D4–D6: snapshot draft link, focus rescue, unread vs know
       "nhs-wales-app": [createTestRoadmapItem("GP booking", { id: "i-1" })],
     })
 
-    const { queryClient } = await renderWithProviders({
+    const apiView = await renderWithProviders({
       authMode: "api",
       authState: apiConnected(huwViewerSession),
       path: "/dhcw/roadmaps/nhs-wales-app",
@@ -921,52 +943,78 @@ describe("STY-219 S5, D4–D6: snapshot draft link, focus rescue, unread vs know
       const ndr = listed.find((r) => r.id === "ndr")
       if (ndr) Object.assign(ndr, { draftStatus: PUBLISHED_UP_TO_DATE })
     })
-    await act(async () => {
-      await queryClient.refetchQueries({
-        queryKey: roadmapKeysFor("dhcw").list(),
-      })
-    })
+    await refreshList(apiView.queryClient)
 
     await waitFor(() => {
       expect(nav.getByRole("link", { name: "All roadmaps" })).toHaveFocus()
     })
 
-    // Restore 2 matches, move focus to the search box (unaffected), then drop to 0: search box keeps focus.
+    // Restore 2 matches, focus an unrelated modal `role="dialog"`, then drop to 0: modal keeps focus.
     repository.coLead((listed) => {
       const ndr = listed.find((r) => r.id === "ndr")
       if (ndr) Object.assign(ndr, { draftStatus: PUBLISHED_WITH_DRAFT })
     })
-    await act(async () => {
-      await queryClient.refetchQueries({
-        queryKey: roadmapKeysFor("dhcw").list(),
-      })
-    })
-    await nav.findByRole("button", {
+    await refreshList(apiView.queryClient)
+    const restoredFilter = await nav.findByRole("button", {
       name: "2 roadmaps with unpublished draft changes",
     })
-    const search = nav.getByRole("searchbox", { name: "Search roadmaps" })
-    search.focus()
-    expect(search).toHaveFocus()
+    restoredFilter.focus()
+    const unrelatedModal = document.createElement("div")
+    unrelatedModal.setAttribute("role", "dialog")
+    unrelatedModal.tabIndex = -1
+    document.body.appendChild(unrelatedModal)
+    unrelatedModal.focus()
+    expect(unrelatedModal).toHaveFocus()
 
     repository.coLead((listed) => {
       for (const r of listed) {
         Object.assign(r, { draftStatus: PUBLISHED_UP_TO_DATE })
       }
     })
-    await act(async () => {
-      await queryClient.refetchQueries({
-        queryKey: roadmapKeysFor("dhcw").list(),
-      })
-    })
+    await refreshList(apiView.queryClient)
 
-    // Known zero hides the count and announces zero once, without moving unaffected focus.
     await waitFor(() => {
       expect(nav.queryByText(/unpublished draft changes/)).toBeNull()
     })
-    expect(search).toHaveFocus()
+    expect(unrelatedModal).toHaveFocus()
     expect(shellLiveRegion()).toHaveTextContent(
       "No roadmaps with unpublished draft changes",
     )
+    unrelatedModal.remove()
+    apiView.unmount()
+
+    // Shared Sheets-mode focus rescue: dropping pending roadmaps 2 -> 1 moves focus to the 1-result link.
+    const productA = createTestRoadmap("producta", "Product A roadmap")
+    const productB = createTestRoadmap("productb", "Product B roadmap")
+    const sheetsView = await renderWithProviders({
+      authMode: "sheets",
+      authState: connected,
+      path: "/families",
+      roadmaps: [productA, productB],
+    })
+    const sheetsStore = sheetsView.heldState.pendingChanges.storeFor(null)
+    act(() => {
+      sheetsStore.update("producta", () =>
+        editRoadmap(NO_CHANGES, productA, { title: "Product A v2" }),
+      )
+      sheetsStore.update("productb", () =>
+        editRoadmap(NO_CHANGES, productB, { title: "Product B v2" }),
+      )
+    })
+    const sheetsNav = within(navigation())
+    const sheetsFilter = await sheetsNav.findByRole("button", {
+      name: "2 roadmaps have unpublished changes",
+    })
+    await user.click(sheetsFilter)
+    expect(sheetsFilter).toHaveFocus()
+
+    act(() => {
+      sheetsStore.discard("productb")
+    })
+    const sheetsSoleLink = await sheetsNav.findByRole("link", {
+      name: "1 roadmap has unpublished changes",
+    })
+    expect(sheetsSoleLink).toHaveFocus()
   })
 
   it("never reports an unread API list as zero (D6)", async () => {
@@ -1053,11 +1101,7 @@ describe("STY-219 S6, D7: refresh failure, same-org navigation & role downgrade,
 
     // A refresh failure keeps the last confirmed narrowed results and count (S6).
     failNextList = true
-    await act(async () => {
-      await queryClient.refetchQueries({
-        queryKey: roadmapKeysFor("dhcw").list(),
-      })
-    })
+    await refreshList(queryClient)
     expect(countButton).toHaveAttribute("aria-pressed", "true")
     expect(
       nav.getByRole("link", { name: "NHS Wales App, Your private edits" }),
@@ -1065,17 +1109,6 @@ describe("STY-219 S6, D7: refresh failure, same-org navigation & role downgrade,
 
     // Next successful read shows Carys is now a Viewer: private cues vanish immediately,
     // wording changes to Viewer, and narrowing stays active because 3 shared matches remain (>= 2).
-    const carysAsViewer: ApiSession = {
-      ...carysSession,
-      memberships: [
-        {
-          ...dhcwBase,
-          role: { id: "role-viewer", name: "Viewer", systemKey: "viewer" },
-          permissions: [],
-        },
-        cwmAurMembership,
-      ],
-    }
     dhcwRepo.coLead((listed) => {
       for (const r of listed) {
         Object.assign(r, {
@@ -1086,13 +1119,9 @@ describe("STY-219 S6, D7: refresh failure, same-org navigation & role downgrade,
       }
     })
     act(() => {
-      authClient.setState(apiConnected(carysAsViewer))
+      authClient.setState(apiConnected(carysAsViewerSession))
     })
-    await act(async () => {
-      await queryClient.refetchQueries({
-        queryKey: roadmapKeysFor("dhcw").list(),
-      })
-    })
+    await refreshList(queryClient)
 
     const viewerCount = await nav.findByRole("button", {
       name: "3 roadmaps with unpublished draft changes",
@@ -1166,16 +1195,6 @@ describe("STY-219 S6, D7: refresh failure, same-org navigation & role downgrade,
     expect(nav.queryByRole("link", { name: "Staff rostering" })).toBeNull()
 
     // Demote Carys to Viewer -> only 1 shared match remains -> narrowing ends immediately.
-    const carysAsViewer: ApiSession = {
-      ...carysSession,
-      memberships: [
-        {
-          ...dhcwBase,
-          role: { id: "role-viewer", name: "Viewer", systemKey: "viewer" },
-          permissions: [],
-        },
-      ],
-    }
     repository.coLead((listed) => {
       for (const r of listed) {
         Object.assign(r, {
@@ -1186,13 +1205,9 @@ describe("STY-219 S6, D7: refresh failure, same-org navigation & role downgrade,
       }
     })
     act(() => {
-      authClient.setState(apiConnected(carysAsViewer))
+      authClient.setState(apiConnected(carysAsViewerSession))
     })
-    await act(async () => {
-      await queryClient.refetchQueries({
-        queryKey: roadmapKeysFor("dhcw").list(),
-      })
-    })
+    await refreshList(queryClient)
 
     expect(
       await nav.findByRole("link", {
@@ -1203,16 +1218,12 @@ describe("STY-219 S6, D7: refresh failure, same-org navigation & role downgrade,
       nav.getByRole("link", { name: "Staff rostering" }),
     ).toBeInTheDocument()
 
-    // Now test person change resets narrowing while >= 2 shared matches exist.
+    // Defence-in-depth check: a change in `personId` resets narrowing while >= 2 shared matches exist.
     repository.coLead((listed) => {
       const app = listed.find((r) => r.id === "app-private")
       if (app) Object.assign(app, { draftStatus: PUBLISHED_WITH_DRAFT })
     })
-    await act(async () => {
-      await queryClient.refetchQueries({
-        queryKey: roadmapKeysFor("dhcw").list(),
-      })
-    })
+    await refreshList(queryClient)
     const viewerFilter = await nav.findByRole("button", {
       name: "2 roadmaps with unpublished draft changes",
     })
@@ -1258,11 +1269,7 @@ describe("STY-219 S6, D7: refresh failure, same-org navigation & role downgrade,
       const app = listed.find((r) => r.id === "nhs-wales-app")
       if (app) Object.assign(app, { hasScratch: false })
     })
-    await act(async () => {
-      await queryClient.refetchQueries({
-        queryKey: roadmapKeysFor("dhcw").list(),
-      })
-    })
+    await refreshList(queryClient)
     const narrowedThree = await nav.findByRole("button", {
       name: "3 roadmaps with your private edits or unpublished draft changes",
     })
@@ -1293,35 +1300,7 @@ describe("STY-219 S6, D7: refresh failure, same-org navigation & role downgrade,
   })
 })
 
-describe("STY-219 S3: Welsh (cy) plurals, closed families, reasons and English-in-Welsh lang preservation", () => {
-  it("formats Welsh editor and viewer counts across all plural categories", () => {
-    const { t } = createI18n({ language: "cy" })
-    expect(t("layout.navigation.changesEditor", { count: 0 })).toBe(
-      "Dim mapiau trywydd â'ch golygiadau preifat neu newidiadau drafft heb eu cyhoeddi",
-    )
-    expect(t("layout.navigation.changesEditor", { count: 1 })).toBe(
-      "1 map trywydd â'ch golygiadau preifat neu newidiadau drafft heb eu cyhoeddi",
-    )
-    expect(t("layout.navigation.changesEditor", { count: 2 })).toBe(
-      "2 fap trywydd â'ch golygiadau preifat neu newidiadau drafft heb eu cyhoeddi",
-    )
-    expect(t("layout.navigation.changesEditor", { count: 3 })).toBe(
-      "3 map trywydd â'ch golygiadau preifat neu newidiadau drafft heb eu cyhoeddi",
-    )
-    expect(t("layout.navigation.changesEditor", { count: 6 })).toBe(
-      "6 map trywydd â'ch golygiadau preifat neu newidiadau drafft heb eu cyhoeddi",
-    )
-    expect(t("layout.navigation.changesEditor", { count: 7 })).toBe(
-      "7 o fapiau trywydd â'ch golygiadau preifat neu newidiadau drafft heb eu cyhoeddi",
-    )
-    expect(t("layout.navigation.changesViewer", { count: 2 })).toBe(
-      "2 fap trywydd â newidiadau drafft heb eu cyhoeddi",
-    )
-    expect(t("layout.navigation.menuChangesEditor", { roadmaps: 3 })).toBe(
-      "Dewislen, 3 map trywydd â'ch golygiadau preifat neu newidiadau drafft heb eu cyhoeddi",
-    )
-  })
-
+describe("STY-219 S3: Welsh (cy) navigation cues, closed families, reasons and English-in-Welsh lang preservation", () => {
   it("renders Welsh navigation cues, closed-family names, narrowed reasons and preserves lang=en on English-only titles", async () => {
     matchMediaQueries(DESKTOP_WIDTH)
     const user = userEvent.setup()

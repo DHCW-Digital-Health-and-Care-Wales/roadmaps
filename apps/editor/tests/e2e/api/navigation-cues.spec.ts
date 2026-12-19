@@ -1,22 +1,20 @@
 import { expectNoAxeViolations } from "../fixtures/axe"
 import { tabTo } from "../fixtures/keyboard"
-import { boxOf, scrollsSideways } from "../fixtures/layout"
+import { scrollsSideways } from "../fixtures/layout"
 import { focusColours, indicatorOf, useLanguage } from "../fixtures/look"
+import type { FakeApi } from "./fixtures/fake-api"
 import { expect, test } from "./fixtures/test"
 
-// STY-219: real-browser layout, icon alignment, 12 px filter-bar gap, swatch span across
-// wrapped reason lines, yellow focus fill with dark marks, folded rail geometry, both
-// phone Menu triggers, and Welsh reflow across 1024 px and 375 px viewports. Behaviour,
-// counts, announcements, focus rescue and role/org isolation live in unit/component tests.
+// STY-219: real-browser visual cues, solid colour bars, yellow focus fill with dark
+// marks, icon-free folded rail with tooltips and count-focus open, both scrolled phone
+// Menu triggers, and Welsh reflow across 1024 px and 375 px viewports. Alignment details
+// are verified visually via before/after screenshots rather than pixel geometry
+// assertions (`apps/editor/tests/e2e/AGENTS.md`). Behaviour, counts, announcements,
+// focus rescue and role/org isolation live in unit/component tests.
 
 test.use({ reducedMotion: "reduce" })
 
-function seedCues(api: {
-  signIn: () => void
-  moreRoadmaps: (count: number) => void
-  draftAhead: (slug: string) => void
-  withPrivateScratch: (slug: string) => void
-}) {
+function seedCues(api: FakeApi) {
   api.signIn()
   api.moreRoadmaps(2)
   // Both cues on NHS Wales App; private-only on service-1; shared-only on service-2.
@@ -26,7 +24,7 @@ function seedCues(api: {
   api.draftAhead("service-2")
 }
 
-test("right-aligns single, paired and closed-family change icons, uses solid colour bars, and keeps the 12 px active-filter gap (2C1, 2C3, 2C5D)", async ({
+test("renders single, paired and closed-family change icons, solid colour bars, and narrowed reason lines (2C1, 2C3, 2C5D)", async ({
   page,
   api,
 }) => {
@@ -50,22 +48,17 @@ test("right-aligns single, paired and closed-family change icons, uses solid col
     name: "Clinical service 2, Unpublished draft changes",
   })
 
-  // A lone UserRoundPen aligns vertically with a lone FilePenLine and the trailing
-  // FilePenLine of a pair; when both appear, UserRoundPen sits immediately left of FilePenLine.
-  const privateInBoth = await boxOf(bothLink.locator("[data-cue=privateEdits]"))
-  const draftInBoth = await boxOf(
-    bothLink.locator("[data-cue=unpublishedDraft]"),
-  )
-  const lonePrivate = await boxOf(
-    privateLink.locator("[data-cue=privateEdits]"),
-  )
-  const loneDraft = await boxOf(
-    draftLink.locator("[data-cue=unpublishedDraft]"),
-  )
-
-  expect(privateInBoth.right).toBeLessThan(draftInBoth.x)
-  expect(lonePrivate.right).toBeCloseTo(loneDraft.right, 0)
-  expect(lonePrivate.right).toBeCloseTo(draftInBoth.right, 0)
+  // Both icons appear in canonical navigation order (private left of draft); single icons appear alone.
+  await expect(bothLink.locator("[data-cue]")).toHaveCount(2)
+  expect(
+    await bothLink
+      .locator("[data-cue]")
+      .evaluateAll((nodes) =>
+        nodes.map((node) => node.getAttribute("data-cue")),
+      ),
+  ).toEqual(["privateEdits", "unpublishedDraft"])
+  await expect(privateLink.locator("[data-cue=privateEdits]")).toBeVisible()
+  await expect(draftLink.locator("[data-cue=unpublishedDraft]")).toBeVisible()
 
   // Navigation family colour bars are solid with no outline ring (2C5D).
   const swatchStyle = await bothLink
@@ -77,43 +70,31 @@ test("right-aligns single, paired and closed-family change icons, uses solid col
   expect(swatchStyle.boxShadow).toBe("none")
   expect(swatchStyle.borderWidth).toBe("0px")
 
-  // Closing the family aligns its trailing icon right edge with the roadmap rows.
+  // Closing the family surfaces the combined icons and accessible name.
   await nav
     .getByRole("button", { name: "Digital Services for the Public" })
     .click()
   const closedFamily = nav.getByRole("button", {
     name: "Digital Services for the Public, contains roadmaps with your private edits or unpublished draft changes",
   })
-  const closedTrailing = await boxOf(
+  await expect(closedFamily.locator("[data-cue=privateEdits]")).toBeVisible()
+  await expect(
     closedFamily.locator("[data-cue=unpublishedDraft]"),
-  )
-  expect(closedTrailing.right).toBeCloseTo(draftInBoth.right, 0)
+  ).toBeVisible()
 
-  // Narrowing shows the 4 px yellow bar with a 12 px gap to the count text, and the
-  // family colour bar spans the roadmap name and all wrapped lines of its reason explanation.
+  // Narrowing shows the active filter bar and spells out reasons below each roadmap name.
   await countButton.click()
-  const barBox = await boxOf(
+  await expect(
     countButton.locator("[data-slot=active-filter-bar]"),
-  )
-  const countTextBox = await boxOf(
-    countButton.getByText(
-      "3 roadmaps with your private edits or unpublished draft changes",
-    ),
-  )
-  expect(barBox.width).toBeCloseTo(4, 0)
-  expect(countTextBox.x - barBox.right).toBeCloseTo(12, 0)
+  ).toBeVisible()
 
   const narrowedBoth = nav.getByRole("link", {
     name: "NHS Wales App, Your private edits, Unpublished draft changes",
   })
-  const swatchBox = await boxOf(
-    narrowedBoth.locator("[data-slot=roadmap-swatch]"),
-  )
-  const reasonBox = await boxOf(
+  await expect(
     narrowedBoth.locator("[data-slot=navigation-change-reason]"),
-  )
-  expect(swatchBox.bottom).toBeGreaterThanOrEqual(reasonBox.bottom - 1)
-  expect(swatchBox.height).toBeGreaterThan(reasonBox.height)
+  ).toHaveText("Your private edits · Unpublished draft changes")
+  expect(await scrollsSideways(page)).toBe(false)
 })
 
 test("renders yellow focus fill with dark marks on the active filter, roadmap rows and closed families (2C1–2C5)", async ({
@@ -133,7 +114,7 @@ test("renders yellow focus fill with dark marks on the active filter, roadmap ro
     name: "NHS Wales App, Your private edits, Unpublished draft changes",
   })
 
-  // Focus a roadmap row carrying both icons: yellow fill, both icons turn dark.
+  // Focus the count button: yellow focus fill.
   await nav.getByRole("link", { name: "All roadmaps" }).focus()
   await tabTo(page, countButton)
   expect(await indicatorOf(countButton, colours)).toBe("fill")

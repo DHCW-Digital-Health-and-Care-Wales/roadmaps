@@ -72,12 +72,26 @@ export function reconcileRoadmapChangeCues(
 }
 
 /**
+ * Which combination of change cues is present on a roadmap or closed product family:
+ * `"private"` alone, `"draft"` alone, `"both"`, or `null` when neither holds.
+ */
+export type ChangeCueKind = "private" | "draft" | "both"
+
+/** Classifies reconciled cues once so every UI surface maps them via a lookup table. */
+export function changeCueKind(cues: RoadmapChangeCues): ChangeCueKind | null {
+  if (cues.privateEdits && cues.unpublishedDraft) return "both"
+  if (cues.privateEdits) return "private"
+  if (cues.unpublishedDraft) return "draft"
+  return null
+}
+
+/**
  * Combines the change cues of several roadmaps (for example a closed product family in
  * navigation, `STY-219` D3): each reason holds when at least one roadmap carries it,
  * possibly on different roadmaps.
  */
 export function combineRoadmapChangeCues(
-  entries: readonly RoadmapChangeCues[],
+  entries: Iterable<RoadmapChangeCues>,
 ): RoadmapChangeCues {
   let unpublishedDraft = false
   let privateEdits = false

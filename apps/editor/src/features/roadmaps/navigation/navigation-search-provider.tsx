@@ -1,6 +1,5 @@
 import {
   type ReactNode,
-  use,
   useEffect,
   useEffectEvent,
   useRef,
@@ -8,8 +7,9 @@ import {
 } from "react"
 import { useTranslation } from "react-i18next"
 
-import type { NavigationChangeSummary } from "@/components/layout/unpublished-roadmaps-context"
+import type { NavigationChangeSummary } from "@/components/layout/navigation-change-summary"
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
+import { combineRoadmapChangeCues } from "@/domain/roadmap/roadmap-change-cues"
 import { useAuth } from "@/features/auth/use-auth"
 import { useTenantPermission } from "@/features/auth/use-tenant-permission"
 import { useLanguage } from "@/i18n"
@@ -18,13 +18,14 @@ import { usePendingChanges } from "../editing/pending-changes-context"
 import { groupRoadmaps } from "../group-roadmaps"
 import { useRoadmapChangeCues } from "../hooks/use-roadmap-change-cues"
 import { useRoadmaps } from "../hooks/use-roadmaps"
-import { RoadmapScopeContext } from "../roadmap-scope"
+import { useRoadmapScope } from "../roadmap-scope"
 import { narrowGroups, narrowToRoadmaps, searchKey } from "./narrow-roadmaps"
 import {
   type NavigationFocusTarget,
   type NavigationSearch,
   NavigationSearchContext,
 } from "./navigation-search-context"
+import { NAVIGATION_WORDING, navigationAudience } from "./navigation-wording"
 import { useClosedFamilies } from "./use-closed-families"
 
 /** How long typing pauses before a screen reader is told how many match (S6). */
@@ -35,11 +36,17 @@ export const TYPING_PAUSE_MS = 600
  * navigation change calculation (STY-219), and whether the count narrows it (STY-063,
  * STY-219), above the shell, so the navigation beside the page, in the drawer, both phone
  * Menu buttons and the shell's spoken total agree from one shared calculation and last
- * between pages (D3, STY-219 D1–D7). In API mode it uses `useRoadmapChangeCues` and
- * resets search, narrowing and spoken state on a change of person or organisation while
- * keeping narrowing across refresh failure and same-organisation role changes while at
- * least two matches remain (`STY-219` S6, D7). Google Sheets mode stays on tab pending
- * edits untouched. Going to a roadmap opens its family (STY-062 S5, D5).
+ * between pages (D3, STY-219 D1–D7). Its live region says what the search finds once
+ * typing pauses (STY-061 S6), that every roadmap shows once it is cleared (S5), that
+ * every family closed or opened (STY-062 S3), and that only the matching roadmaps show,
+ * or every one again (STY-063 S1, S2; STY-219 D2, D5); it is always in the page, as the
+ * drawer the search may be in is not.
+ *
+ * In API mode it uses `useRoadmapChangeCues` and resets search, narrowing and spoken
+ * state on a change of person or organisation while keeping narrowing across refresh
+ * failure and same-organisation role changes while at least two matches remain
+ * (`STY-219` S6, D7). Google Sheets mode stays on tab pending edits untouched. Going to a
+ * roadmap opens its family (STY-062 S5, D5).
  */
 export function NavigationSearchProvider({
   children,
@@ -50,7 +57,7 @@ export function NavigationSearchProvider({
   const language = useLanguage()
   const { mode, state: authState } = useAuth()
   const isApiMode = mode === "api"
-  const tenantSlug = use(RoadmapScopeContext)
+  const tenantSlug = useRoadmapScope()
   const personId = heldApiSessionOf(authState)?.personId ?? null
   const scope = isApiMode ? `${personId ?? ""}:${tenantSlug ?? ""}` : ""
   const { data: roadmaps } = useRoadmaps()
@@ -82,40 +89,24 @@ export function NavigationSearchProvider({
     focusOnShowRef.current = null
   }, [scope])
 
-  let hasPrivateCue = false
-  if (apiCues.byId !== undefined) {
-    for (const cue of apiCues.byId.values()) {
-      if (cue.privateEdits) {
-        hasPrivateCue = true
-        break
-      }
-    }
+  const hasPrivateCue =
+    apiCues.byId !== undefined &&
+    combineRoadmapChangeCues(apiCues.byId.values()).privateEdits
+  const wording =
+    NAVIGATION_WORDING[
+      navigationAudience({
+        isApiMode,
+        canEditInTenant: editsAssigned || editsAny,
+        hasPrivateCue,
+      })
+    ]
+
+  const summary: NavigationChangeSummary = {
+    count: isApiMode ? apiCues.byId?.size : pendingChanges.size,
+    countKey: wording.countKey,
+    menuKey: wording.menuKey,
+    scope,
   }
-  const isEditor = editsAssigned || editsAny || hasPrivateCue
-
-  const summary: NavigationChangeSummary = isApiMode
-    ? {
-        count: apiCues.byId?.size,
-        countKey: isEditor
-          ? "layout.navigation.changesEditor"
-          : "layout.navigation.changesViewer",
-        menuKey: isEditor
-          ? "layout.navigation.menuChangesEditor"
-          : "layout.navigation.menuChangesViewer",
-        scope,
-      }
-    : {
-        count: pendingChanges.size,
-        countKey: "layout.navigation.unpublished",
-        menuKey: "layout.navigation.menuUnpublished",
-        scope: "",
-      }
-
-  const showingKey = isApiMode
-    ? isEditor
-      ? "roadmaps.navigation.showingChangesEditor"
-      : "roadmaps.navigation.showingChangesViewer"
-    : "roadmaps.navigation.showingChanged"
 
   const changedIds: ReadonlySet<string> = isApiMode
     ? new Set(apiCues.byId?.keys() ?? [])
@@ -167,7 +158,7 @@ export function NavigationSearchProvider({
     found,
     summary,
     changedIds,
-    changeCues: apiCues.byId,
+    cuesOf: apiCues.of,
     query,
     key,
     type: (text) => {
@@ -187,7 +178,7 @@ export function NavigationSearchProvider({
       setQuery("")
       setTyped(0)
       setPressed(true)
-      say(t(showingKey, { count: matchCount }))
+      say(t(wording.showingKey, { count: matchCount }))
     },
     showEveryRoadmap: () => {
       // Spaces typed just before leave no pending saying to repeat it.

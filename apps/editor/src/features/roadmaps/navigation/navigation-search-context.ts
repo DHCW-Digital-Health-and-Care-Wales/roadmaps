@@ -1,6 +1,7 @@
 import { createContext, use } from "react"
 
-import type { NavigationChangeSummary } from "@/components/layout/unpublished-roadmaps-context"
+import type { NavigationChangeSummary } from "@/components/layout/navigation-change-summary"
+import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapChangeCues } from "@/domain/roadmap/roadmap-change-cues"
 
 import type { RoadmapGroup } from "../group-roadmaps"
@@ -34,10 +35,10 @@ export interface NavigationSearch {
   /** Roadmaps qualifying for the change count and narrowed filter, by id. */
   changedIds: ReadonlySet<string>
   /**
-   * API-mode change cues keyed by roadmap id (only roadmaps with at least one cue);
-   * `undefined` in Google Sheets mode or while the API-mode roadmap list is unread.
+   * Returns the reconciled API-mode change cues for one roadmap (`NO_CHANGE_CUES` in
+   * Google Sheets mode, while unread, or when the roadmap has no cue).
    */
-  changeCues: ReadonlyMap<string, RoadmapChangeCues> | undefined
+  cuesOf: (roadmap: Pick<Roadmap, "id">) => RoadmapChangeCues
   /** What the search holds, as typed. */
   query: string
   /**

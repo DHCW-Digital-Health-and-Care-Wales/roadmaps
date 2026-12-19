@@ -58,9 +58,7 @@ async function drain(run: ScratchRun): Promise<void> {
             await runConfirmedDiscard(next, run)
             break
           case "save":
-            await runSave(next, run, () => {
-              schedulePump(state)
-            })
+            await runSave(next, run)
             break
           case "publish-snapshot":
           case "unpublish-roadmap":

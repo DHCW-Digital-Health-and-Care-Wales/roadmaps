@@ -52,6 +52,7 @@ export class ScratchRun {
     return appError
   }
 
+  /** Superseded or let-go answers return null; request errors propagate for triage. */
   async read(
     roadmap: Roadmap,
     items: readonly RoadmapItem[],

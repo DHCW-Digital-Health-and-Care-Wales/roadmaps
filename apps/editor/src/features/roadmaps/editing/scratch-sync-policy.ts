@@ -29,6 +29,7 @@ import { AppError, type AppErrorKind } from "@/lib/errors"
 import type { EditingHoldReason } from "./editing-hold-context"
 import type { PublishNotice } from "./pending-changes-store"
 import type { PublishSnapshotOutcome as PublishSnapshotNoticeOutcome } from "./publish-snapshot-notice"
+import type { UnpublishRoadmapNoticeOutcome } from "./unpublish-roadmap-notice"
 
 export type ScratchSyncPhase =
   | "idle"
@@ -79,13 +80,6 @@ export type UnpublishRoadmapActionOutcome =
   | UnpublishRoadmapOutcome
   | { readonly status: "blocked" }
   | { readonly status: "let-go" }
-
-export type UnpublishRoadmapNoticeOutcome =
-  | { readonly kind: "unpublished" }
-  | { readonly kind: "already-unpublished" }
-  | { readonly kind: "refresh-failed"; readonly error: AppErrorKind }
-  | { readonly kind: "forbidden"; readonly editLost: boolean }
-  | { readonly kind: "failed"; readonly error: AppErrorKind }
 
 export type SaveSettlement =
   | {

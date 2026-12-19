@@ -7,8 +7,8 @@ import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 
 import { recordUserSaveUndos } from "../pending-changes"
 import type { PendingUpdateSource } from "../pending-changes-store"
-import type { DiscardActionOutcome } from "../scratch-sync-policy"
 
+import { discard } from "./commands"
 import { enqueue, schedulePump } from "./pump"
 import { settleSent } from "./settlement"
 import type { ScratchState } from "./state"
@@ -50,8 +50,7 @@ function attach(
   items: readonly RoadmapItem[],
 ): void {
   state.attached = true
-  state.latestRoadmap = roadmap
-  state.latestItems = items
+  state.observe(roadmap, items)
   if (state.unsubscribeStore) return
   state.unsubscribeStore = state.options.store.subscribeChanges(
     state.options.roadmapId,
@@ -116,8 +115,7 @@ export function hydrate(
   items: readonly RoadmapItem[],
 ): Promise<void> {
   state.assertOwnsRoadmap(roadmap)
-  state.latestRoadmap = roadmap
-  state.latestItems = items
+  state.observe(roadmap, items)
   if (!roadmap.canEdit) {
     state.handleAccessLost()
     return Promise.resolve()
@@ -151,10 +149,7 @@ export function syncAccess(
   return Promise.resolve()
 }
 
-export function retry(
-  state: ScratchState,
-  discard: () => Promise<DiscardActionOutcome>,
-): Promise<void> {
+export function retry(state: ScratchState): Promise<void> {
   const roadmap = state.latestRoadmap
   if (!roadmap?.canEdit) return Promise.resolve()
   if (state.phase === "load-failed") {
@@ -166,7 +161,7 @@ export function retry(
     state.transition("synced")
     if (retryDiscard) {
       // Callers read the updated snapshot phase/error; suppress rejection from retry().
-      return discard().then(
+      return discard(state).then(
         () => undefined,
         () => undefined,
       )
@@ -183,8 +178,7 @@ export function loadLatest(
 ): Promise<void> {
   state.assertOwnsRoadmap(roadmap)
   if (state.phase !== "stale-conflict") return Promise.resolve()
-  state.latestRoadmap = roadmap
-  state.latestItems = items
+  state.observe(roadmap, items)
   if (!roadmap.canEdit) {
     state.handleAccessLost()
     return Promise.resolve()

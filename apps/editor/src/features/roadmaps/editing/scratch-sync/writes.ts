@@ -1,12 +1,6 @@
-import {
-  NO_CHANGES,
-  type RoadmapChanges,
-} from "@/domain/roadmap/roadmap-changes"
+import type { RoadmapChanges } from "@/domain/roadmap/roadmap-changes"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
-import type {
-  DiscardScratchOutcome,
-  WriteScratchOutcome,
-} from "@/domain/roadmap/roadmap-scratch-repository"
+import type { DiscardScratchOutcome } from "@/domain/roadmap/roadmap-scratch-repository"
 
 import { countChanges } from "../pending-changes"
 import {
@@ -14,7 +8,6 @@ import {
   blockedDiscardOutcome,
   failAction,
   finishOutcome,
-  mergeTagsByKey,
   type QueuedAction,
 } from "../scratch-sync-policy"
 
@@ -33,30 +26,8 @@ export function writeScratch(
     changes,
     baseRevision,
     expectedVersion: state.version,
-    pendingTags: [...state.pendingTagsByKey.values()],
-    resolvedTags: [...state.resolvedTagsByKey.values()],
+    ...state.tags(),
   })
-}
-
-export function absorbWritten(
-  state: ScratchState,
-  outcome: Extract<WriteScratchOutcome, { status: "written" }>,
-  sent: RoadmapChanges,
-  rev: number,
-): void {
-  state.version = outcome.version
-  state.baseRevision = rev
-  state.updatedAt = outcome.updatedAt
-  state.lastSyncedChanges = sent
-  state.needsReconcileWriteBack = false
-  state.needsTagRewrite = false
-  state.uncertainSave = null
-  mergeTagsByKey(state.resolvedTagsByKey, outcome.resolvedTags)
-  for (const key of state.resolvedTagsByKey.keys()) {
-    state.pendingTagsByKey.delete(key)
-  }
-  mergeTagsByKey(state.pendingTagsByKey, outcome.pendingTags)
-  state.presence.reportPresence(true, { origin: "write" })
 }
 
 export async function runAutoSyncStep(run: ScratchRun): Promise<void> {
@@ -77,9 +48,7 @@ export async function runAutoSyncStep(run: ScratchRun): Promise<void> {
   if (countChanges(current) === 0) {
     const expectedVersion = state.version
     if (expectedVersion === null) {
-      state.needsReconcileWriteBack = false
-      state.needsTagRewrite = false
-      state.lastSyncedChanges = NO_CHANGES
+      state.clearWriteBack()
       state.publish("synced")
       return
     }
@@ -113,7 +82,7 @@ export async function runAutoSyncStep(run: ScratchRun): Promise<void> {
     if (!run.current()) return
     switch (outcome.status) {
       case "written":
-        absorbWritten(state, outcome, current, rev)
+        state.absorbWritten(outcome, current, rev)
         state.publish("synced")
         return
       case "invalid":

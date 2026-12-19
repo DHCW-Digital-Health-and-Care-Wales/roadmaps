@@ -8,14 +8,12 @@ import { deferred, flushMicrotasks } from "@/test/deferred"
 
 import { editItem, editRoadmap } from "./pending-changes"
 import {
-  SCRATCH_TEST_VERSION_1 as VERSION_1,
-  SCRATCH_TEST_VERSION_2 as VERSION_2,
-  SCRATCH_TEST_TIME_1 as T1,
+  VERSION_1,
+  VERSION_2,
+  T1,
   loaded,
   saved,
   written,
-} from "./testing/controlled-scratch-repository"
-import {
   VERSION_3,
   NEW_ITEM_ID,
   T2,
@@ -191,71 +189,6 @@ describe("ScratchSyncController — Save, Save and publish, and undo settlement"
     expect(ctx.controller.getSnapshot()).toMatchObject({
       phase: "synced",
       version: VERSION_3,
-      unsyncedCount: 0,
-    })
-  })
-
-  it("routes Publish-with-changes (Mark-as-updated-today with zero edits) through the controller and verifies GET before deleting the transient scratch on 500 (D16)", async () => {
-    const ctx = setup()
-    await hydrateAbsent(ctx)
-
-    const failingPublish = ctx.controller.publishWithChanges({
-      today: "2026-12-18",
-    })
-    await flushMicrotasks()
-
-    expect(ctx.double.writes).toHaveLength(1)
-    expect(ctx.double.writes[0]?.input).toMatchObject({
-      expectedVersion: null,
-      baseRevision: 7,
-      changes: {
-        ...NO_CHANGES,
-        roadmap: {
-          lastUpdated: { base: "", value: "2026-12-18", overwrite: true },
-        },
-      },
-    })
-    ctx.double.writes[0]?.control.resolve(written(VERSION_1, T1))
-    await flushMicrotasks()
-
-    expect(ctx.double.saveAndPublishes).toHaveLength(1)
-    expect(ctx.double.saveAndPublishes[0]?.input).toMatchObject({
-      scratchVersion: VERSION_1,
-    })
-
-    // Save-and-publish fails with 500 -> checks GET .../scratch first to confirm V1 remains.
-    ctx.double.saveAndPublishes[0]?.control.reject(
-      new AppError("unknown", { status: 500, retryable: true }),
-    )
-    await expect(failingPublish).rejects.toMatchObject({ status: 500 })
-    await flushMicrotasks()
-
-    expect(ctx.double.reads).toHaveLength(2)
-    ctx.double.reads[1]?.control.resolve(
-      loaded({
-        version: VERSION_1,
-        updatedAt: T1,
-        changes: {
-          ...NO_CHANGES,
-          roadmap: {
-            lastUpdated: { base: "", value: "2026-12-18", overwrite: true },
-          },
-        },
-      }),
-    )
-    await flushMicrotasks()
-
-    expect(ctx.double.discards).toHaveLength(1)
-    expect(ctx.double.discards[0]?.guard).toEqual({
-      mode: "versioned",
-      expectedVersion: VERSION_1,
-    })
-    ctx.double.discards[0]?.control.resolve({ status: "discarded" })
-    await flushMicrotasks()
-
-    expect(ctx.controller.getSnapshot()).toMatchObject({
-      phase: "synced",
-      version: null,
       unsyncedCount: 0,
     })
   })

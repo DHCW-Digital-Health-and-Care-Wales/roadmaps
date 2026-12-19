@@ -10,15 +10,12 @@ import type {
   SaveScratchOutcome,
   WriteScratchOutcome,
 } from "@/domain/roadmap/roadmap-scratch-repository"
-import { unsyncedChanges } from "@/domain/roadmap/unsynced-changes"
 import { AppError, toAppError } from "@/lib/errors"
 
 import { countChanges } from "../pending-changes"
 import {
   applyBlocked,
-  applyResolvedTags,
   blockedSaveOutcome,
-  collectActiveUnresolvedTags,
   failAction,
   finishOutcome,
   type QueuedAction,
@@ -30,7 +27,7 @@ import { handleVersionConflict } from "./hydration"
 import type { ScratchRun } from "./run"
 import { reconcileUncertainSave, settleSent } from "./settlement"
 import type { ScratchState, TrackedSave } from "./state"
-import { absorbWritten, writeScratch } from "./writes"
+import { writeScratch } from "./writes"
 
 type SaveRequest = Extract<QueuedAction, { kind: "save" }>
 
@@ -58,15 +55,7 @@ function acceptTags(
 ): boolean {
   const resolvedMatches =
     tagOutcome.status === "resolved" ? tagOutcome.tags : tagOutcome.resolved
-  if (
-    applyResolvedTags(
-      resolvedMatches,
-      state.pendingTagsByKey,
-      state.resolvedTagsByKey,
-    )
-  ) {
-    state.needsTagRewrite = true
-  }
+  state.acceptResolvedTags(resolvedMatches)
   if (tagOutcome.status === "retired") {
     state.inFlightSave = null
     state.publish("synced")
@@ -123,7 +112,6 @@ function saveFailed(
   saveState: TrackedSave,
   reachedSaveCall: boolean,
   caught: unknown,
-  schedulePump: () => void,
 ): void {
   const { state, stamp } = run
   // Check generation before touching shared controller state so a late rejection
@@ -135,7 +123,7 @@ function saveFailed(
   // replayed 403 after a lost answer returns `unconfirmed` from `#postSave`) and may
   // reflect publish-only permission loss while edit access still holds (ADR-019,
   // STY-217): keep phase synced (letting the caller's read-back drive 1A4 via
-  // syncAccess if canEdit also ended) and let auto-sync strip any transient
+  // syncAccess if canEdit also ended) and let the drain loop strip any transient
   // lastUpdated overwrite.
   if (
     reachedSaveCall &&
@@ -143,7 +131,6 @@ function saveFailed(
     caughtError.kind === "forbidden"
   ) {
     state.publish("synced")
-    if (state.canAutoSync() && state.hasAutoSyncWork()) schedulePump()
     failAction(req, caughtError)
     return
   }
@@ -176,13 +163,7 @@ function revisionToWrite(
   roadmap: Roadmap,
   toSave: RoadmapChanges,
 ): number | null {
-  if (
-    state.version !== null &&
-    !state.needsTagRewrite &&
-    !state.needsReconcileWriteBack &&
-    !unsyncedChanges(toSave, state.lastSyncedChanges).hasChanges
-  )
-    return null
+  if (!state.needsPut(toSave)) return null
   const rev =
     state.baseRevision ?? state.options.repository.itemsRevision(roadmap)
   if (rev === undefined) {
@@ -202,7 +183,7 @@ function acceptSaveWrite(
 ): boolean {
   switch (outcome.status) {
     case "written":
-      absorbWritten(state, outcome, changes, revision)
+      state.absorbWritten(outcome, changes, revision)
       return true
     case "invalid":
       state.inFlightSave = null
@@ -228,8 +209,7 @@ function saveInput(
   return {
     scratchVersion: state.version,
     changes,
-    pendingTags: [...state.pendingTagsByKey.values()],
-    resolvedTags: [...state.resolvedTagsByKey.values()],
+    ...state.tags(),
     ...(options.note !== undefined ? { note: options.note } : {}),
   }
 }
@@ -291,10 +271,10 @@ function finishSaveOutcome(
   finishOutcome(req, outcome)
 }
 
+/** Resolve active tags (D2/D9), PUT only if needed, then Save or Save and publish (D6/D16). */
 export async function runSave(
   req: SaveRequest,
   run: ScratchRun,
-  schedulePump: () => void,
 ): Promise<void> {
   const { state } = run
   const { repository } = state.options
@@ -323,11 +303,7 @@ export async function runSave(
   let reachedSaveCall = false
   try {
     // Keep the awaits together: a fully synced Save must reach POST in this turn.
-    const tagRequests = collectActiveUnresolvedTags(
-      toSave,
-      state.pendingTagsByKey,
-      state.resolvedTagsByKey,
-    )
+    const tagRequests = state.unresolvedTags(toSave)
     if (tagRequests.length > 0) {
       const tagOutcome = await repository.resolveTags(tagRequests)
       if (!run.current()) return
@@ -385,6 +361,6 @@ export async function runSave(
         )
     }
   } catch (caught) {
-    saveFailed(run, req, saveState, reachedSaveCall, caught, schedulePump)
+    saveFailed(run, req, saveState, reachedSaveCall, caught)
   }
 }

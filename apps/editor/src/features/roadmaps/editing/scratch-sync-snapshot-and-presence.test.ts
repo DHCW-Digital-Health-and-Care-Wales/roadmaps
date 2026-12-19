@@ -7,13 +7,11 @@ import { flushMicrotasks } from "@/test/deferred"
 
 import { editRoadmap } from "./pending-changes"
 import {
-  SCRATCH_TEST_VERSION_1 as VERSION_1,
-  SCRATCH_TEST_VERSION_2 as VERSION_2,
-  SCRATCH_TEST_TIME_1 as T1,
+  VERSION_1,
+  VERSION_2,
+  T1,
   loaded,
   written,
-} from "./testing/controlled-scratch-repository"
-import {
   T2,
   roadmap,
   items,
@@ -119,27 +117,6 @@ describe("ScratchSyncController — unsynced work and confirmed scratch presence
       unsyncedCount: 1,
       hasUnsyncedWork: true,
     })
-  })
-
-  it("reports 401 from checkPrivateEdits centrally through onUnauthenticated unless detached (STY-218 D4)", async () => {
-    const ctx = setup()
-    const checking = ctx.controller.checkPrivateEdits(roadmap)
-    await flushMicrotasks()
-    expect(ctx.double.privateChecks).toHaveLength(1)
-    ctx.double.privateChecks[0]?.control.reject(
-      new AppError("unauthenticated", { status: 401 }),
-    )
-    await expect(checking).rejects.toMatchObject({ kind: "unauthenticated" })
-    expect(ctx.onUnauthenticated).toHaveBeenCalledTimes(1)
-
-    const staleCheck = ctx.controller.checkPrivateEdits(roadmap)
-    await flushMicrotasks()
-    ctx.controller.detach()
-    ctx.double.privateChecks[1]?.control.reject(
-      new AppError("unauthenticated", { status: 401 }),
-    )
-    await expect(staleCheck).rejects.toMatchObject({ kind: "unauthenticated" })
-    expect(ctx.onUnauthenticated).toHaveBeenCalledTimes(1)
   })
 
   it("reports confirmed server scratch presence on GET, PUT, undo auto-DELETE, explicit Discard and unreadable Discard only after confirmation (STY-189 D12–D13)", async () => {

@@ -5,7 +5,9 @@ import {
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import type {
-  RoadmapScratchRepository,
+  HydratedScratch,
+  ResolvedTagMatch,
+  WriteScratchOutcome,
   SaveScratchMode,
   ScratchTag,
 } from "@/domain/roadmap/roadmap-scratch-repository"
@@ -13,13 +15,21 @@ import { unsyncedChanges } from "@/domain/roadmap/unsynced-changes"
 import type { AppErrorKind } from "@/lib/errors"
 import { createExternalStore } from "@/lib/external-store"
 
-import type {
-  WriteHoldStore,
-  WriteStamp,
-} from "../../write-hold/write-hold-store"
-import { countChanges, type ReverseEdits } from "../pending-changes"
-import type { PendingChangesStore } from "../pending-changes-store"
+import type { WriteStamp } from "../../write-hold/write-hold-store"
 import {
+  countChanges,
+  type ReverseEdits,
+  pruneOrphanItemEdits,
+  reconcileItems,
+  reconcileRoadmap,
+} from "../pending-changes"
+import { settleOrders } from "../pending-orders"
+
+import {
+  applyResolvedTags,
+  collectActiveUnresolvedTags,
+  mergeTagsByKey,
+  replaceTagsByKey,
   type ConflictServerState,
   type DiscardActionOutcome,
   EDITING_HELD_PHASES,
@@ -28,79 +38,12 @@ import {
   type ScratchSyncPhase,
 } from "../scratch-sync-policy"
 
-import {
-  type ControllerScratchPresenceObserver,
-  ScratchPresence,
-} from "./presence"
+import type {
+  ScratchSyncControllerOptions,
+  ScratchSyncSnapshot,
+} from "./contract"
+import { ScratchPresence } from "./presence"
 import { ScratchQueue } from "./queue"
-
-export interface ScratchSyncSnapshot {
-  readonly phase: ScratchSyncPhase
-  /** Server scratch version currently tracked by this controller, or `null`. */
-  readonly version: string | null
-  /** Items revision the tracked scratch's bases were read at, or `null`. */
-  readonly baseRevision: number | null
-  /** Epoch milliseconds of the last confirmed server scratch write, or `null`. */
-  readonly updatedAt: number | null
-  /** User-visible unsynced edit count vs `lastSyncedChanges` (including undo, D11). */
-  readonly unsyncedCount: number
-  /**
-   * Whether the tab holds unsynced or in-flight write work for this roadmap (including
-   * dormant diffs, pending tag rewrites, failed syncs, in-flight writes or `403`
-   * tab-only edits; excludes initial `GET` `loading` and already-synced phases;
-   * STY-198 S1).
-   */
-  readonly hasUnsyncedWork: boolean
-  /**
-   * Controller-only phase hold (`EDITING_HELD_PHASES`): `true` during initial `GET`,
-   * initial-load failure, `1A3` stale-tab `409` and `1A6` unreadable. Page UI combines
-   * this with pre-hydration `idle` and the remount fresh-read wait through
-   * `editingHoldReason` and `useRoadmapScratchSync`.
-   */
-  readonly editingHeld: boolean
-  /** Active error kind for `load-failed`, `sync-failed` (`1A2`) or `unreadable` discard failure. */
-  readonly error: AppErrorKind | null
-  /** Server state discovered after `409 scratch.version_conflict` (`1A3`), else `null`. */
-  readonly conflictServerState: ConflictServerState | null
-  /** Active orphan item edits dropped on hydration/Refresh (D8). */
-  readonly droppedOrphanCount: number
-  /**
-   * `true` when an unconfirmed or failed Save was later found consumed on the server
-   * (`GET …/scratch` returned absent) without a caller-driven read-back, signalling
-   * `STY-186` to refetch the roadmap and its items. Cleared on Refresh, Load latest or detach.
-   */
-  readonly staleCacheAfterUnconfirmedSave: boolean
-  /** Private pending tags known for this roadmap (stable UUIDv7s keyed by `tagNameKey`, D9). */
-  readonly pendingTags: readonly ScratchTag[]
-  /** Resolved tenant tags preserved across private scratch writes (STY-225 S1). */
-  readonly resolvedTags: readonly ScratchTag[]
-  /**
-   * Monotonic counter incremented on every controller reset, detach or access-loss halt
-   * (`STY-186` D15) so page-local save note, `2C2` `Publish now…` and publish notices
-   * clear immediately across `person-mismatch`, `tenant-removed`, sign-out or `403`
-   * (STY-187 D9, D10).
-   */
-  readonly generation: number
-  /**
-   * Monotonic counter incremented when a post-Refresh or pre-write `GET …/scratch`
-   * confirms an earlier unconfirmed Save landed on the server (`absent`), so the
-   * earlier save's in-memory note and date tick clear even if new edits followed
-   * (STY-187 D10).
-   */
-  readonly consumedUncertainSaves: number
-}
-
-export interface ScratchSyncControllerOptions {
-  readonly tenantSlug: string
-  readonly roadmapId: string
-  readonly store: PendingChangesStore
-  readonly repository: RoadmapScratchRepository
-  readonly writeHold: WriteHoldStore
-  readonly getItems?: () => readonly RoadmapItem[] | undefined
-  readonly getPersonId: () => string | null
-  readonly onUnauthenticated?: (() => void) | undefined
-  readonly scratchPresence?: ControllerScratchPresenceObserver | undefined
-}
 
 export type ResumeKind =
   "none" | "none-unreadable" | "hydrate" | "sync" | "conflict-check"
@@ -157,6 +100,19 @@ const INITIAL_SNAPSHOT: ScratchSyncSnapshot = {
   consumedUncertainSaves: 0,
 }
 
+function reconcileAgainst(
+  changes: RoadmapChanges,
+  roadmap: Roadmap,
+  items: readonly RoadmapItem[],
+): { readonly changes: RoadmapChanges; readonly droppedCount: number } {
+  const reconciled = reconcileItems(reconcileRoadmap(changes, roadmap), items)
+  const pruned = pruneOrphanItemEdits(reconciled, items)
+  return {
+    changes: settleOrders(pruned.changes, items),
+    droppedCount: pruned.droppedCount,
+  }
+}
+
 /** One roadmap's tab state. Only publish exposes transitions to subscribers. */
 export class ScratchState {
   readonly options: ScratchSyncControllerOptions
@@ -173,12 +129,12 @@ export class ScratchState {
   readAbort: AbortController | null = null
 
   phase: ScratchSyncPhase = "idle"
-  version: string | null = null
-  baseRevision: number | null = null
-  updatedAt: number | null = null
-  lastSyncedChanges: RoadmapChanges = NO_CHANGES
-  needsReconcileWriteBack = false
-  needsTagRewrite = false
+  #version: string | null = null
+  #baseRevision: number | null = null
+  #updatedAt: number | null = null
+  #lastSyncedChanges: RoadmapChanges = NO_CHANGES
+  #needsReconcileWriteBack = false
+  #needsTagRewrite = false
   autoSyncPausedUntilEdit = false
   staleCacheAfterUnconfirmedSave = false
   uncertainSave: UncertainSaveState | null = null
@@ -194,12 +150,77 @@ export class ScratchState {
   latestRoadmap: Roadmap | null = null
   latestItems: readonly RoadmapItem[] = []
 
-  readonly pendingTagsByKey = new Map<string, ScratchTag>()
-  readonly resolvedTagsByKey = new Map<string, ScratchTag>()
+  readonly #pendingTagsByKey = new Map<string, ScratchTag>()
+  readonly #resolvedTagsByKey = new Map<string, ScratchTag>()
 
   constructor(options: ScratchSyncControllerOptions) {
     this.options = { ...options }
     this.presence = new ScratchPresence(options.scratchPresence)
+  }
+
+  get version() {
+    return this.#version
+  }
+
+  get baseRevision() {
+    return this.#baseRevision
+  }
+
+  get needsTagRewrite() {
+    return this.#needsTagRewrite
+  }
+
+  observe(roadmap: Roadmap, items: readonly RoadmapItem[]): void {
+    this.latestRoadmap = roadmap
+    this.latestItems = items
+  }
+
+  dismissDroppedOrphans(): void {
+    if (this.droppedOrphanCount === 0) return
+    this.droppedOrphanCount = 0
+    this.publish()
+  }
+
+  tags() {
+    return {
+      pendingTags: [...this.#pendingTagsByKey.values()],
+      resolvedTags: [...this.#resolvedTagsByKey.values()],
+    }
+  }
+
+  unresolvedTags(changes: RoadmapChanges) {
+    return collectActiveUnresolvedTags(
+      changes,
+      this.#pendingTagsByKey,
+      this.#resolvedTagsByKey,
+    )
+  }
+
+  acceptResolvedTags(matches: readonly ResolvedTagMatch[]): void {
+    if (
+      applyResolvedTags(
+        matches,
+        this.#pendingTagsByKey,
+        this.#resolvedTagsByKey,
+      )
+    ) {
+      this.#needsTagRewrite = true
+    }
+  }
+
+  hasLocalDelta(changes: RoadmapChanges): boolean {
+    return (
+      this.#needsTagRewrite ||
+      unsyncedChanges(changes, this.#lastSyncedChanges).hasChanges
+    )
+  }
+
+  needsPut(changes: RoadmapChanges): boolean {
+    return (
+      this.#version === null ||
+      this.#needsReconcileWriteBack ||
+      this.hasLocalDelta(changes)
+    )
   }
 
   storeChanges(): RoadmapChanges {
@@ -239,23 +260,23 @@ export class ScratchState {
       }
     }
     const current = this.storeChanges()
-    const delta = unsyncedChanges(current, this.lastSyncedChanges)
+    const delta = unsyncedChanges(current, this.#lastSyncedChanges)
     const unsyncedCount =
       this.phase === "forbidden" ? countChanges(current) : delta.count
     const hasUnsyncedWork =
       this.phase === "forbidden"
         ? countChanges(current) > 0
         : delta.hasChanges ||
-          this.needsReconcileWriteBack ||
-          this.needsTagRewrite ||
+          this.#needsReconcileWriteBack ||
+          this.#needsTagRewrite ||
           IN_FLIGHT_WRITE_PHASES.has(this.phase) ||
           this.phase === "sync-failed" ||
           this.phase === "sync-invalid"
     return {
       phase: this.phase,
-      version: this.version,
-      baseRevision: this.baseRevision,
-      updatedAt: this.updatedAt,
+      version: this.#version,
+      baseRevision: this.#baseRevision,
+      updatedAt: this.#updatedAt,
       unsyncedCount,
       hasUnsyncedWork,
       editingHeld: EDITING_HELD_PHASES.has(this.phase),
@@ -263,8 +284,7 @@ export class ScratchState {
       conflictServerState: this.conflictServerState,
       droppedOrphanCount: this.droppedOrphanCount,
       staleCacheAfterUnconfirmedSave: this.staleCacheAfterUnconfirmedSave,
-      pendingTags: [...this.pendingTagsByKey.values()],
-      resolvedTags: [...this.resolvedTagsByKey.values()],
+      ...this.tags(),
       generation: this.generation,
       consumedUncertainSaves: this.consumedUncertainSaves,
     }
@@ -280,22 +300,120 @@ export class ScratchState {
     this.publish(phase)
   }
 
+  adoptHydratedScratch(
+    scratch: HydratedScratch,
+    roadmap: Roadmap,
+    items: readonly RoadmapItem[],
+  ): void {
+    this.#version = scratch.version
+    this.#baseRevision = scratch.baseRevision
+    this.#updatedAt = scratch.updatedAt
+    this.uncertainSave = null
+    this.#needsTagRewrite = false
+    this.staleCacheAfterUnconfirmedSave = false
+    replaceTagsByKey(this.#pendingTagsByKey, scratch.pendingTags)
+    replaceTagsByKey(this.#resolvedTagsByKey, scratch.resolvedTags)
+    const reconciled = this.#reconcile(scratch, scratch.changes, roadmap, items)
+    this.#replaceChanges(reconciled)
+    const stored = this.storeChanges()
+    const storeChanged = unsyncedChanges(stored, scratch.changes).hasChanges
+    const isEmpty = countChanges(stored) === 0
+    this.#needsReconcileWriteBack =
+      scratch.reconciliation.changed || storeChanged || isEmpty
+    this.#lastSyncedChanges = this.#needsReconcileWriteBack
+      ? scratch.changes
+      : stored
+
+    this.#resetTransient()
+    this.autoSyncPausedUntilEdit = false
+    this.failedOperation = null
+    this.publish("synced")
+  }
+
+  #reconcile(
+    scratch: HydratedScratch,
+    changes: RoadmapChanges,
+    roadmap: Roadmap,
+    items: readonly RoadmapItem[],
+  ): RoadmapChanges {
+    const { changes: reconciled, droppedCount } = reconcileAgainst(
+      changes,
+      roadmap,
+      items,
+    )
+    const orphansDropped = Math.max(
+      scratch.reconciliation.droppedOrphanCount,
+      droppedCount,
+    )
+    if (orphansDropped > 0) {
+      this.droppedOrphanCount = orphansDropped
+    }
+    return reconciled
+  }
+
+  #replaceChanges(changes: RoadmapChanges): void {
+    this.applyInternal(() => {
+      this.options.store.update(this.options.roadmapId, () => changes, {
+        source: "reconcile",
+      })
+    })
+  }
+
+  reconcileDirty(
+    roadmap: Roadmap,
+    items: readonly RoadmapItem[],
+    scratch: HydratedScratch,
+    current: RoadmapChanges,
+  ): void {
+    const reconciled = this.#reconcile(scratch, current, roadmap, items)
+    const changed = unsyncedChanges(reconciled, current).hasChanges
+    if (changed) this.#replaceChanges(reconciled)
+    if (scratch.reconciliation.changed || changed) {
+      this.#needsReconcileWriteBack = true
+    }
+    this.publish()
+  }
+
+  absorbWritten(
+    outcome: Extract<WriteScratchOutcome, { status: "written" }>,
+    sent: RoadmapChanges,
+    rev: number,
+  ): void {
+    this.#version = outcome.version
+    this.#baseRevision = rev
+    this.#updatedAt = outcome.updatedAt
+    this.#lastSyncedChanges = sent
+    this.#needsReconcileWriteBack = false
+    this.#needsTagRewrite = false
+    this.uncertainSave = null
+    mergeTagsByKey(this.#resolvedTagsByKey, outcome.resolvedTags)
+    for (const key of this.#resolvedTagsByKey.keys()) {
+      this.#pendingTagsByKey.delete(key)
+    }
+    mergeTagsByKey(this.#pendingTagsByKey, outcome.pendingTags)
+    this.presence.reportPresence(true, { origin: "write" })
+  }
+
+  clearWriteBack(): void {
+    this.#lastSyncedChanges = NO_CHANGES
+    this.#needsReconcileWriteBack = false
+    this.#needsTagRewrite = false
+  }
+
   clearTrackedServerState(): void {
-    this.version = null
-    this.baseRevision = null
-    this.updatedAt = null
-    this.lastSyncedChanges = NO_CHANGES
-    this.needsReconcileWriteBack = false
-    this.needsTagRewrite = false
+    this.#version = null
+    this.#baseRevision = null
+    this.#updatedAt = null
+    this.clearWriteBack()
     this.autoSyncPausedUntilEdit = false
     this.deferredSave = null
     this.uncertainSave = null
     this.failedOperation = null
-    this.pendingTagsByKey.clear()
-    this.resolvedTagsByKey.clear()
+    this.#pendingTagsByKey.clear()
+    this.#resolvedTagsByKey.clear()
   }
 
-  resetTransient(): void {
+  #resetTransient(): void {
     this.inFlightSave = null
     this.error = null
     this.conflictServerState = null
@@ -309,7 +427,7 @@ export class ScratchState {
     this.readAbort?.abort()
     this.readAbort = null
     this.clearTrackedServerState()
-    this.resetTransient()
+    this.#resetTransient()
     this.phase = nextPhase
     this.queue.cancel(reason)
     this.publish()
@@ -343,14 +461,14 @@ export class ScratchState {
 
   enterNotFound(): void {
     this.clearTrackedServerState()
-    this.resetTransient()
+    this.#resetTransient()
     this.phase = "not-found"
     this.queue.cancel("not-found")
     this.publish()
   }
 
   enterUnreadable(): void {
-    this.resetTransient()
+    this.#resetTransient()
     this.publish("unreadable")
   }
 
@@ -423,28 +541,23 @@ export class ScratchState {
     const isEmpty = countChanges(current) === 0
     if (isEmpty) {
       return (
-        this.version !== null &&
-        (this.needsReconcileWriteBack ||
-          unsyncedChanges(current, this.lastSyncedChanges).hasChanges)
+        this.#version !== null &&
+        (this.#needsReconcileWriteBack ||
+          unsyncedChanges(current, this.#lastSyncedChanges).hasChanges)
       )
     }
     const roadmap = this.latestRoadmap
     if (!roadmap) return false
     const rev =
-      this.baseRevision ?? this.options.repository.itemsRevision(roadmap)
+      this.#baseRevision ?? this.options.repository.itemsRevision(roadmap)
     if (rev === undefined && this.uncertainSave === null) return false
-    return (
-      this.version === null ||
-      this.needsReconcileWriteBack ||
-      this.needsTagRewrite ||
-      unsyncedChanges(current, this.lastSyncedChanges).hasChanges
-    )
+    return this.needsPut(current)
   }
 
   handleAccessLost(): void {
     const hadWork =
       countChanges(this.storeChanges()) > 0 ||
-      this.version !== null ||
+      this.#version !== null ||
       ACCESS_LOSS_WORK_PHASES.has(this.phase)
     if (this.phase === "forbidden") return
     if (hadWork) {

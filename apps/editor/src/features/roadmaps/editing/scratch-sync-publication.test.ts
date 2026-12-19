@@ -7,13 +7,11 @@ import { flushMicrotasks } from "@/test/deferred"
 
 import { editRoadmap } from "./pending-changes"
 import {
-  SCRATCH_TEST_VERSION_1 as VERSION_1,
-  SCRATCH_TEST_VERSION_2 as VERSION_2,
-  SCRATCH_TEST_TIME_1 as T1,
+  VERSION_1,
+  VERSION_2,
+  T1,
   loaded,
   written,
-} from "./testing/controlled-scratch-repository"
-import {
   PERSON_1,
   T2,
   roadmap,
@@ -341,7 +339,7 @@ describe("ScratchSyncController — standalone publish and unpublish", () => {
     },
   )
 
-  it("serialises unpublishRoadmap without writing scratch, preserves scratch state on 403, blocks without canPublish and never auto-resumes on 401 (STY-218 D5, D7)", async () => {
+  it("runs unpublishRoadmap without writing scratch, preserves scratch state on 403, blocks without canPublish and never auto-resumes on 401 (STY-218 D5, D7)", async () => {
     const ctx = setup()
     await hydrateAbsent(ctx)
     await syncTitle(ctx, "Private note", VERSION_1, T1)

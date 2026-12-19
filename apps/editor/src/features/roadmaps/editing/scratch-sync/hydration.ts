@@ -1,80 +1,12 @@
 import type { RoadmapChanges } from "@/domain/roadmap/roadmap-changes"
-import type { Roadmap } from "@/domain/roadmap/roadmap"
-import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import type { HydratedScratch } from "@/domain/roadmap/roadmap-scratch-repository"
-import { unsyncedChanges } from "@/domain/roadmap/unsynced-changes"
 
-import {
-  countChanges,
-  pruneOrphanItemEdits,
-  reconcileItems,
-  reconcileRoadmap,
-} from "../pending-changes"
-import { settleOrders } from "../pending-orders"
-import { type QueuedAction, replaceTagsByKey } from "../scratch-sync-policy"
+import { countChanges } from "../pending-changes"
+import type { QueuedAction } from "../scratch-sync-policy"
 
 import type { ScratchRun } from "./run"
 import { settleConsumedUncertainSave } from "./settlement"
 import type { ResumeKind, ScratchState } from "./state"
-
-function reconcileAgainst(
-  changes: RoadmapChanges,
-  roadmap: Roadmap,
-  items: readonly RoadmapItem[],
-): { readonly changes: RoadmapChanges; readonly droppedCount: number } {
-  const reconciled = reconcileItems(reconcileRoadmap(changes, roadmap), items)
-  const pruned = pruneOrphanItemEdits(reconciled, items)
-  return {
-    changes: settleOrders(pruned.changes, items),
-    droppedCount: pruned.droppedCount,
-  }
-}
-
-function adoptHydratedScratch(
-  state: ScratchState,
-  scratch: HydratedScratch,
-  roadmap: Roadmap,
-  items: readonly RoadmapItem[],
-): void {
-  state.version = scratch.version
-  state.baseRevision = scratch.baseRevision
-  state.updatedAt = scratch.updatedAt
-  state.uncertainSave = null
-  state.needsTagRewrite = false
-  state.staleCacheAfterUnconfirmedSave = false
-  replaceTagsByKey(state.pendingTagsByKey, scratch.pendingTags)
-  replaceTagsByKey(state.resolvedTagsByKey, scratch.resolvedTags)
-  const { changes: reconciled, droppedCount } = reconcileAgainst(
-    scratch.changes,
-    roadmap,
-    items,
-  )
-  const orphansDropped = Math.max(
-    scratch.reconciliation.droppedOrphanCount,
-    droppedCount,
-  )
-  if (orphansDropped > 0) {
-    state.droppedOrphanCount = orphansDropped
-  }
-  state.applyInternal(() => {
-    state.options.store.update(state.options.roadmapId, () => reconciled, {
-      source: "reconcile",
-    })
-  })
-  const stored = state.storeChanges()
-  const storeChanged = unsyncedChanges(stored, scratch.changes).hasChanges
-  const isEmpty = countChanges(stored) === 0
-  state.needsReconcileWriteBack =
-    scratch.reconciliation.changed || storeChanged || isEmpty
-  state.lastSyncedChanges = state.needsReconcileWriteBack
-    ? scratch.changes
-    : stored
-
-  state.resetTransient()
-  state.autoSyncPausedUntilEdit = false
-  state.failedOperation = null
-  state.publish("synced")
-}
 
 export async function handleVersionConflict(run: ScratchRun): Promise<void> {
   const { state } = run
@@ -134,7 +66,7 @@ export async function runInitialHydrate(
           state.enterStaleConflict("newer-scratch")
           return
         }
-        adoptHydratedScratch(state, outcome.scratch, req.roadmap, req.items)
+        state.adoptHydratedScratch(outcome.scratch, req.roadmap, req.items)
         return
       case "unreadable":
         state.hydrated = true
@@ -155,38 +87,6 @@ export async function runInitialHydrate(
 
 type Refresh = Extract<QueuedAction, { kind: "refresh" }>
 
-function reconcileDirty(
-  state: ScratchState,
-  req: Refresh,
-  scratch: HydratedScratch,
-  current: RoadmapChanges,
-): void {
-  const { changes: reconciled, droppedCount } = reconcileAgainst(
-    current,
-    req.roadmap,
-    req.items,
-  )
-  const changed = unsyncedChanges(reconciled, current).hasChanges
-  const orphansDropped = Math.max(
-    scratch.reconciliation.droppedOrphanCount,
-    droppedCount,
-  )
-  if (orphansDropped > 0) {
-    state.droppedOrphanCount = orphansDropped
-  }
-  if (changed) {
-    state.applyInternal(() => {
-      state.options.store.update(state.options.roadmapId, () => reconciled, {
-        source: "reconcile",
-      })
-    })
-  }
-  if (scratch.reconciliation.changed || changed) {
-    state.needsReconcileWriteBack = true
-  }
-  state.publish()
-}
-
 function refreshLoaded(
   state: ScratchState,
   req: Refresh,
@@ -201,7 +101,7 @@ function refreshLoaded(
     state.autoSyncPausedUntilEdit = false
     if (scratch.version !== uncertain.version) {
       if (countChanges(current) === 0) {
-        adoptHydratedScratch(state, scratch, req.roadmap, req.items)
+        state.adoptHydratedScratch(scratch, req.roadmap, req.items)
         state.queue.supersedeWrites()
         return
       }
@@ -211,12 +111,12 @@ function refreshLoaded(
   }
   const replaced = state.version !== scratch.version
   if (!dirty) {
-    adoptHydratedScratch(state, scratch, req.roadmap, req.items)
+    state.adoptHydratedScratch(scratch, req.roadmap, req.items)
     if (replaced) state.queue.supersedeWrites()
   } else if (replaced) {
     state.enterStaleConflict("newer-scratch")
   } else {
-    reconcileDirty(state, req, scratch, current)
+    state.reconcileDirty(req.roadmap, req.items, scratch, current)
   }
 }
 
@@ -258,8 +158,7 @@ export async function runRefreshCheck(
   run: ScratchRun,
 ): Promise<void> {
   const { state } = run
-  state.latestRoadmap = req.roadmap
-  state.latestItems = req.items
+  state.observe(req.roadmap, req.items)
   if (!req.roadmap.canEdit) {
     state.handleAccessLost()
     return
@@ -276,29 +175,22 @@ export async function runRefreshCheck(
     const outcome = await run.read(req.roadmap, req.items)
     if (!outcome) return
     const current = state.storeChanges()
-    const dirty =
-      unsyncedChanges(current, state.lastSyncedChanges).hasChanges ||
-      state.needsTagRewrite
+    const dirty = state.hasLocalDelta(current)
     state.hydrated = true
     switch (outcome.status) {
-      case "loaded": {
+      case "loaded":
         refreshLoaded(state, req, outcome.scratch, current, dirty)
         return
-      }
-      case "absent": {
+      case "absent":
         refreshAbsent(state, req, current, dirty)
         return
-      }
       case "unreadable":
         state.uncertainSave = null
-        {
-          state.enterUnreadable()
-          return
-        }
-      case "not-found": {
+        state.enterUnreadable()
+        return
+      case "not-found":
         state.enterNotFound()
         return
-      }
     }
   } catch (caught) {
     const refreshResume: ResumeKind = !state.hydrated
@@ -321,8 +213,7 @@ export async function runLoadLatest(
   run: ScratchRun,
 ): Promise<void> {
   const { state } = run
-  state.latestRoadmap = req.roadmap
-  state.latestItems = req.items
+  state.observe(req.roadmap, req.items)
   if (!req.roadmap.canEdit) {
     state.handleAccessLost()
     return
@@ -337,7 +228,7 @@ export async function runLoadLatest(
     state.staleCacheAfterUnconfirmedSave = false
     switch (outcome.status) {
       case "loaded":
-        adoptHydratedScratch(state, outcome.scratch, req.roadmap, req.items)
+        state.adoptHydratedScratch(outcome.scratch, req.roadmap, req.items)
         state.queue.supersedeWrites()
         return
       case "absent":

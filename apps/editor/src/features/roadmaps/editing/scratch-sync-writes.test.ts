@@ -11,14 +11,12 @@ import { flushMicrotasks } from "@/test/deferred"
 
 import { editRoadmap } from "./pending-changes"
 import {
-  SCRATCH_TEST_VERSION_1 as VERSION_1,
-  SCRATCH_TEST_VERSION_2 as VERSION_2,
-  SCRATCH_TEST_TIME_1 as T1,
+  VERSION_1,
+  VERSION_2,
+  T1,
   loaded,
   saved,
   written,
-} from "./testing/controlled-scratch-repository"
-import {
   T2,
   roadmap,
   item2,

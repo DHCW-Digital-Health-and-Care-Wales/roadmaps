@@ -53,22 +53,27 @@ At commit `24b713dbce` (merge of `STY-226`, PR #689 — re-measure on current `m
 
 ### Departures
 
-No behaviour or scope change. The baseline is the settled slice through `STY-219`
-at `f8b73da5f`, not the smaller `STY-226` snapshot above.
+None.
 
-| Area                                             | Before                                                                       | After                                                                                                                                                                                                                  |
-| ------------------------------------------------ | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Controller                                       | 2,291 lines; 32 factory `let`s and 70 named arrows (100 including callbacks) | 261-line facade; no factory `let`s, two named arrows (12 including callbacks) and four object methods. The 11 internal modules total 2,230 lines, each at most 463.                                                    |
-| Controller tests                                 | 3,769 lines in one file, 107 cases                                           | 3,883 lines across nine suites, 342–574 lines each, plus a 100-line harness. The same 95 `it`/`it.each` blocks expand to the same 107 cases.                                                                           |
-| Policy (source / tests)                          | 574 / 496 lines                                                              | 594 / 496. Both publication commands use the same enqueue and execution guard. The unpublish notice type now lives with the policy and is re-exported by the hook, removing the policy's back-reference to its caller. |
-| Registry and `unsynced-changes` (source / tests) | 277 / 416 and 341 / 494 lines                                                | Unchanged. Tenant ownership and pure delta calculation already have separate, tested boundaries.                                                                                                                       |
+### Measurements
+
+The baseline is the settled slice through `STY-219` at `f8b73da5f`.
+
+| Area                                             | Before                                                                       | After                                                                                                                                                                       |
+| ------------------------------------------------ | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Controller                                       | 2,291 lines; 32 factory `let`s and 70 named arrows (100 including callbacks) | 79-line facade; no factory `let`s, one named arrow (12 including callbacks) and four object methods. The 13 internal modules total 2,457 lines, each at most 576.           |
+| Controller tests                                 | 3,769 lines in one file, 107 cases                                           | 3,865 lines across nine suites, 347–572 lines each, plus a 109-line harness. The same 95 `it`/`it.each` blocks expand to the same 107 cases.                                |
+| Policy (source / tests)                          | 574 / 496 lines                                                              | 588 / 496. Both publication commands share a guard at enqueue and execution. The unpublish notice type lives with the notice, removing the policy's dependency on the hook. |
+| Registry and `unsynced-changes` (source / tests) | 277 / 416 and 341 / 494 lines                                                | Unchanged. Tenant ownership and pure delta calculation already have separate, tested boundaries.                                                                            |
 
 ### Contract for dependents
 
 Keep using `scratch-sync-controller.ts` and the registry. The factory, methods,
 external-store snapshot and options are unchanged. Under `editing/scratch-sync/`,
-`state` owns snapshots and resets, `lifecycle` attaches to the pending store and
-handles resume, and `queue` and `pump` serialise work. `run` guards answers by
+`contract` defines the public types. `state` owns tracked versions, tags,
+reconciliation, snapshots and resets. `lifecycle` attaches to the pending store
+and handles resume. `commands` checks and queues Save, Discard and publication;
+`queue` and `pump` serialise work. `run` guards answers by
 generation and write-hold stamp. `hydration`, `writes`, `save`, `settlement`
 and `publication` handle their respective operations; `presence` orders confirmed
 list-cache updates. No new domain dependency, user-facing change or change to
@@ -76,15 +81,11 @@ what the editor writes.
 
 ### Scenario evidence
 
-- [x] S1 — Controlled reads and writes exercise FIFO coalescing and supersession,
-      stale and unreadable holds, same-person resume, access loss and detach before
-      local discard. Save and publication cases cover tag re-PUTs, rebased undos,
-      replay provenance, deferred and uncertain settlement, and publication from
-      idle without scratch writes. Registry and caller tests exercise the unchanged
-      store, cache and hook contracts. The facade's import graph is acyclic, including
-      type-only imports.
-- [x] S2 — `scratch-sync-{hydration,writes,tags,save,save-recovery,publication,auth,lifecycle,presence}.test.ts`
-      exercise the facade through `testing/scratch-sync-harness.ts` and the existing
-      controlled repository. A one-off comparison against the baseline matched every
-      test block ignoring whitespace and every expanded case title, including repeated
-      cases. No assertions or table rows were dropped.
+- [x] S1 — Controller and registry contracts preserved.
+- [x] S2 — Controller tests split without losing coverage.
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                          |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `scratch-sync-{hydration,writes,auth,lifecycle}.test.ts` exercise FIFO coalescing and supersession, stale and unreadable holds, same-person resume, access loss and detach. `held-state.test.ts` and `scratch-sync-registry.test.ts` cover the discard and registry boundaries.                                                  |
+| S1       | `scratch-sync-{tags,save,save-recovery,publication,snapshot-and-presence}.test.ts` cover tag re-PUTs, rebased undos, replay provenance, deferred and uncertain settlement, publication from idle without scratch writes and confirmed presence. A traversal of the facade's imports found no cycle, including type-only imports. |
+| S2       | The nine suites exercise the facade through `testing/scratch-sync-harness.ts` and the existing controlled repository. A comparison with the baseline matched every test block and expanded case, including repeated cases, allowing for whitespace and two titles narrowed to the assertions about detach and unpublish.         |

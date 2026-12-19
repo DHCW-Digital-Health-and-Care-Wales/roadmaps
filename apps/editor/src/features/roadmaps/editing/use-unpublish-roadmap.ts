@@ -26,11 +26,9 @@ import {
   usePendingChangesStore,
 } from "./pending-changes-context"
 import type { PublishedStateTrigger } from "./published-state-action"
-import type {
-  UnpublishRoadmapActionOutcome,
-  UnpublishRoadmapNoticeOutcome,
-} from "./scratch-sync-policy"
+import type { UnpublishRoadmapActionOutcome } from "./scratch-sync-policy"
 import { createPublicationSettler } from "./settle-publication-write"
+import type { UnpublishRoadmapNoticeOutcome } from "./unpublish-roadmap-notice"
 import {
   type PublicationRecheckStatus,
   settleRefreshedRoadmap,
@@ -40,8 +38,6 @@ import {
   useScratchSyncController,
   useScratchSyncSnapshot,
 } from "./use-scratch-sync"
-
-export type { UnpublishRoadmapNoticeOutcome }
 
 export interface UnpublishRoadmapState {
   /** Header trigger wired into `More -> Unpublish roadmap` (`STY-218` D5). */

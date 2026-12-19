@@ -15,6 +15,15 @@ import {
   written,
 } from "./controlled-scratch-repository"
 
+export {
+  SCRATCH_TEST_VERSION_1 as VERSION_1,
+  SCRATCH_TEST_VERSION_2 as VERSION_2,
+  SCRATCH_TEST_TIME_1 as T1,
+  loaded,
+  saved,
+  written,
+} from "./controlled-scratch-repository"
+
 export const VERSION_3 = "0190f1c2-0000-7000-8000-0000000000b3"
 export const PENDING_TAG_1 = "0190f1c2-0000-7000-8000-0000000000c1"
 export const EXISTING_TAG_ID = "0190f1c2-0000-7000-8000-0000000000c2"

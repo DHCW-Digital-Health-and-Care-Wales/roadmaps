@@ -43,7 +43,6 @@ At commit `24b713dbce` (merge of `STY-226`, PR #689 — re-measure on current `m
 ## Decisions
 
 - **D1** (owner, 2026-12-18, post-`STY-226` review): file this `Proposed` refactoring chore after PR #689 landed at `+8,005` lines (`1,875` lines in `scratch-sync-controller.ts`, `2,409` lines in `scratch-sync-controller.test.ts`), and schedule it at the end of the drafting-and-publishing orchestration run so it refactors the settled state machine once `STY-186`–`STY-217` are in place rather than churning mid-slice.
-- **D2** (agent, 2026-12-18, [CHO-119](CHO-119-enforce-cognitive-complexity-and-nesting-limits-across-typescript.md)): `CHO-119` introduces `sonarjs/cognitive-complexity ≤ 15` and `max-depth ≤ 4` across the workspace's ESLint configs. If `CHO-119` delivers first, it adds scoped `CHO-116` inline disables only on `scratch-sync-controller.ts`, which `CHO-116`'s decomposition must remove while meeting both limits; if `CHO-116` delivers first, keep its decomposed modules within `sonarjs/cognitive-complexity ≤ 15` and `max-depth ≤ 4` so `CHO-119` does not revisit them.
 
 ## Out of scope
 

@@ -4,7 +4,7 @@
 - **Type**: Chore + Refactor
 - **Area**: Domain + Infrastructure + Features/UI + CI/CD
 - **Epic**: standalone
-- **Depends on**: none (preferred order is after [CHO-116](CHO-116-decompose-scratch-sync-controller-and-tests.md); if delivered before `CHO-116`, S2's scoped carve-out leaves `scratch-sync-controller.ts` to `CHO-116`)
+- **Depends on**: none ([CHO-116](../_archive/chores/CHO-116-decompose-scratch-sync-controller-and-tests.md) is Done; delivered in PR #705)
 - **Binding ADRs**: ADR-002, ADR-006, ADR-016
 - **Suggested model**: Opus — multi-area behaviour-preserving refactors and architectural hotspot judgement (may be split into an umbrella with per-area sub-chores or parallelised by area when scheduled)
 - **Delivered**: _(PR link in merge history)_
@@ -15,7 +15,7 @@
 
 ## Measurement
 
-At commit `3f0544c7d` (scanned all `1,037` git-tracked non-generated `.ts`/`.tsx`/`.mjs`/`.js` files — excluding `packages/api-types/src/{,public/}generated/**`, `routeTree.gen.ts` and `apps/editor/build/fixtures/**` — with `eslint-plugin-sonarjs@4.2.3` and ESLint `10.16.0`; file lengths are `wc -l` counts; commit counts use `git log --follow 3f0544c7d -- <path>` from `2026-10-07` and with `--since=2026-11-18T00:00Z`, excluding pure directory-move commits `0f809086b` (`STY-086`) and `f6afeffec` (`STY-088`)):
+At commit `3f0544c7d` (scanned all `1,037` git-tracked non-generated `.ts`/`.tsx`/`.mjs`/`.js` files — excluding `packages/api-types/src/{,public/}generated/**`, `routeTree.gen.ts` and `apps/editor/build/fixtures/**` — with `eslint-plugin-sonarjs@4.2.3` and ESLint `10.16.0`; file lengths are `wc -l` counts; commit counts use `git log --follow 3f0544c7d -- <path>` from `2026-10-07` and with `--since=2026-11-18T00:00Z`, excluding pure directory-move commits `0f809086b` (`STY-086`) and `f6afeffec` (`STY-088`); note that `CHO-116` subsequently decomposed `scratch-sync-controller.ts` in PR #705 / `72fbaf57e`, and S3 re-measures on current `main` at execution time):
 
 ### Workspace overview
 
@@ -91,27 +91,27 @@ Ranked by `maxCog × --follow commits` (excluding pure move commits `0f809086b` 
 **Given** every tracked non-generated file linted by `pnpm lint` (production code, tests, fixtures, `packages/design-tokens/`, `apps/public-site/scripts/` and `.agents/skills/` scripts)
 **When** the violating functions are refactored into clear, cohesive units (preferring guard clauses, early returns, lookup tables and meaningful domain helpers over shallow single-line fragmentation)
 **Then** `pnpm lint` passes with zero errors and zero warnings across the whole workspace
-**And** no blanket rule disables are added — any genuinely irreducible parser or state-machine exception (kept to a minimum, e.g. an inline RFC-4180 CSV character loop if retained) carries an explicit inline `eslint-disable-next-line` reason; the one sequencing carve-out is that if `CHO-119` delivers before `CHO-116`, the existing violating functions in `apps/editor/src/features/roadmaps/editing/scratch-sync-controller.ts` alone may carry scoped `eslint-disable-next-line` comments citing `CHO-116` so `CHO-116` removes them during its decomposition rather than refactoring that state machine twice
+**And** no blanket rule disables are added — any genuinely irreducible parser or state-machine exception (kept to a minimum, e.g. an inline RFC-4180 CSV character loop if retained) carries an explicit inline `eslint-disable-next-line` reason
 **And** runtime behaviour, `ADR-002` layer boundaries, React Compiler coverage, `pnpm knip`, `pnpm typecheck`, `pnpm build`, `pnpm format:check`, `pnpm test:docs` and all affected unit/component/E2E tests pass with zero regressions.
 
 ### S3: A one-off churn × complexity hotspot review and improvement pass improves structural maintainability
 
 **Given** a fresh measurement at execution time using `git log --follow` (excluding pure directory moves such as `0f809086b` and `f6afeffec`) to combine function complexity, nesting depth, module size and git commit churn across the workspace (covering both functions that triggered S2 and high-churn wide modules at or below the `15` ceiling, such as `pending-changes.ts`, `use-published-state.ts`, `roadmap-detail-page.tsx`, `publish-plan.ts`, `editable-item.tsx`, `edit-form.tsx`, `api-roadmap-repository.ts`, `details-field.tsx`, `api-auth-client.ts` and `session-timeline.mjs`)
 **When** the top hotspots are evaluated through a deep-modules lens (`.agents/skills/improve-codebase-architecture/SKILL.md`: locality, interface depth, cohesion and avoiding shallow micro-function splits that only game the linter)
-**Then** targeted structural improvements are delivered for the highest-ROI hotspots within the agreed execution scope (without duplicating `CHO-116`'s decomposition of `scratch-sync-controller.ts` or over-investing in Sheets-only code scheduled for removal in `EPC-028`)
+**Then** targeted structural improvements are delivered for the highest-ROI hotspots within the agreed execution scope (respecting `CHO-116`'s completed decomposition of `scratch-sync-controller.ts` and avoiding over-investment in Sheets-only code scheduled for removal in `EPC-028`)
 **And** any broader architectural deepening that exceeds the execution scope is recorded as concrete follow-up backlog chores (or sub-chores if this chore is run as an umbrella) rather than left as an unrecorded PR note.
 
 ## Decisions
 
 - **D1** (owner, 2026-12-18, backlog request): choose `eslint-plugin-sonarjs` (`sonarjs/cognitive-complexity` at `15`) + `max-depth` (`4`) over classic McCabe cyclomatic complexity, and pair the lint rollout with a one-off churn × complexity hotspot review and improvement pass.
 - **D2** (owner, 2026-12-18, backlog request): leave execution strategy (single delivery, subagents per area, or converting this chore into an umbrella with focused sub-chores per `docs/backlog/_templates/chore.md`) to the owner when scheduling the work.
-- **D3** (agent, 2026-12-18, PR review): keep `Depends on: none` so the owner can schedule `CHO-119` in either order relative to `CHO-116`; record the scoped `scratch-sync-controller.ts` `CHO-116` disable carve-out in S2 and mirror the mutual constraint in `CHO-116` (`D2`).
+- **D3** (agent, 2026-12-19, PR rebase): [CHO-116](../_archive/chores/CHO-116-decompose-scratch-sync-controller-and-tests.md) delivered in PR #705 (`72fbaf57e`) before `CHO-119` merged, so the pre-`CHO-116` `scratch-sync-controller.ts` disable carve-out in S2 and the live `CHO-116` `D2` cross-reference were dropped on rebase; any remaining complexity hits in the decomposed `scratch-sync/` modules are handled under S2 like all other workspace files.
 
 ## Out of scope
 
 - Replacing ESLint with Biome or Oxlint (ESLint hosts our type-checked, layering, design-token, primitive-restyle and React Compiler rules).
 - Enabling `sonarjs.configs.recommended` rules beyond `sonarjs/cognitive-complexity`.
 - Adding external SaaS quality platforms (SonarCloud, CodeScene, CodeClimate) to CI.
-- Re-implementing `CHO-116`'s full decomposition of `scratch-sync-controller.ts` and its `3,341`-line test file (coordinate sequencing with `CHO-116` per `D3` instead of refactoring the same state machine twice).
+- Re-opening `CHO-116`'s completed decomposition of `scratch-sync-controller.ts` and its test suite (PR #705), beyond bringing any remaining `scratch-sync/` function within S1's limits.
 - Adding `complexipy` or changing `apps/api/pyproject.toml`'s Ruff `C901 ≤ 10` setup, or adding `C901` to root `ruff.toml` (`infra/` and `scripts/container/`), unless the owner folds Python scripts into a follow-up chore during S3's hotspot pass.
 - User-facing behaviour, copy, UI or API contract changes.

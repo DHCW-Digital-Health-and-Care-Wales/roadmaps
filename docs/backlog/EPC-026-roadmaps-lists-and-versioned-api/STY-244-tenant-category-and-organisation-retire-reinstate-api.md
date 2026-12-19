@@ -4,7 +4,7 @@
 - **Type**: Feature
 - **Area**: API + Infrastructure
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: [STY-242](STY-242-tenant-category-create-and-update-api.md) (hard), [STY-243](STY-243-tenant-organisation-create-and-update-api.md) (hard); UX prototype pass (`shared-lists-ux-analysis`) completes before grilling
+- **Depends on**: [CHO-134](../chores/CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md) (hard — moves `'lists'` snapshots to `schema_version = 4`), [STY-242](STY-242-tenant-category-create-and-update-api.md) (hard), [STY-243](STY-243-tenant-organisation-create-and-update-api.md) (hard); UX prototype pass (`shared-lists-ux-analysis`) completes before grilling
 - **Binding ADRs**: ADR-015 §Model the domain, not the spreadsheet, §History, §Publication, §STY-130 and STY-132 amendments, §STY-166 amendments; ADR-017 §Layering, §Errors, §The contract with the editor; ADR-019 §What members and assigned leads may do, §Enforcement; ADR-020
 - **Suggested model**: Opus — retire/reinstate `'lists'` change sets, concurrent save/retire locking proofs and retired-entry read contract
 - **Delivered**: _(PR link in merge history)_
@@ -15,7 +15,7 @@ Lets a Tenant Admin retire categories and organisations no longer in use and rei
 
 ## Scope
 
-API routes (`POST /categories/{categoryId}/retire`, `POST /categories/{categoryId}/reinstate`, `POST /organisations/{organisationId}/retire`, `POST /organisations/{organisationId}/reinstate`, plus the retired-entry read surface settled by Q1), service and repository methods, regenerated OpenAPI and `@roadmaps/api-types`, editor `api-error.ts` updates if any new error code is introduced, and real-PostgreSQL concurrency, integration and authorisation-matrix tests. State in the PR what list retirements persist to the shared data source (`README.md`, confirming public-site `lists` snapshots follow `CHO-134`'s `schema_version = 4`). No editor UI wiring ([STY-247](../EPC-027-editor-roadmap-editing-on-the-api/STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)).
+API routes (`POST /categories/{categoryId}/retire`, `POST /categories/{categoryId}/reinstate`, `POST /organisations/{organisationId}/retire`, `POST /organisations/{organisationId}/reinstate`, plus the retired-entry read surface settled by Q1), service and repository methods, regenerated OpenAPI and `@roadmaps/api-types`, editor `api-error.ts` updates if any new error code is introduced, and real-PostgreSQL concurrency, integration and authorisation-matrix tests. State in the PR what list retirements persist to the shared data source (`README.md`, confirming the public site reads live list rows through the API and is unaffected by `CHO-134`'s `schema_version = 4` `'lists'` snapshots). No editor UI wiring ([STY-247](../EPC-027-editor-roadmap-editing-on-the-api/STY-247-editor-api-category-and-organisation-retire-and-reinstate.md)).
 
 ## Acceptance criteria
 
@@ -60,7 +60,7 @@ API routes (`POST /categories/{categoryId}/retire`, `POST /categories/{categoryI
 
 ## Tests
 
-Follow `apps/api/AGENTS.md` seams: real-PostgreSQL 18 integration tests for retire/reinstate, replay, convergent no-ops, reserved name/key/code checks, reinstatement succeeding at the `CHO-082` cap (D3), concurrent roadmap-save vs retire locking on two pooled connections, concurrent access-change races, retired-entry reads, public-read preservation and `test_authorisation.py` matrix/sweeps.
+Follow `apps/api/AGENTS.md` seams: real-PostgreSQL 18 integration tests for retire/reinstate, replay, convergent no-ops, reserved name/key/code checks, reinstatement succeeding at the `CHO-082` cap (D4), concurrent roadmap-save vs retire locking on two pooled connections, concurrent access-change races, retired-entry reads, public-read preservation and `test_authorisation.py` matrix/sweeps.
 
 ## Open questions
 
@@ -78,7 +78,8 @@ Follow `apps/api/AGENTS.md` seams: real-PostgreSQL 18 integration tests for reti
 
 - **D1** (owner, 2026-12-18): Scope retirement and reinstatement to categories and organisations only; defer retiring/reinstating families to `IDA-004` and tags to `IDA-005`. Resolves former Q2.
 - **D2** (owner, 2026-12-18): Under API-first delivery, these retire routes merge before `STY-247` exposes them in the editor; retiring an entry referenced by existing items or roadmaps is only safe for end users once both S3's retired-entry read and `STY-247`'s retired-reference UI handling are live (until then, a retired organisation would vanish from `ItemFields` and a retired category would render as a raw UUID in `useRoadmapChoices`).
-- **D3** (owner, 2026-12-19, settled by `CHO-082` D2, updating 2026-12-18 review note): Because `CHO-082` counts active and retired entries together, neither retiring nor reinstating adds a row or requires a cap check; both stay unblocked even when a tenant is at or above its cap.
+- **D3** (agent, 2026-12-18, review): Retiring never adds an entry so it requires no `CHO-082` cap check; reinstating requires no cap check if `CHO-082` counts active and retired entries (Q2(a)) or caps tags alone (Q1(b)), and checks the active cap under the `'lists'` lock if `CHO-082` Q2(b) counts active entries only.
+- **D4** (owner, 2026-12-19, settled by `CHO-082` D2): Resolves D3 — because `CHO-082` counts active and retired entries together, neither retiring nor reinstating adds a row or requires a cap check; both stay unblocked even when a tenant is at or above its cap.
 
 ## Starting point
 

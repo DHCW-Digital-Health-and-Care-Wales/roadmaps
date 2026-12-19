@@ -5,7 +5,7 @@
 - **Type**: Feature
 - **Area**: API + Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: STY-184 (hard), STY-188 (hard)
+- **Depends on**: STY-184 (hard), STY-188 (hard), [CHO-134](../chores/CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md) (hard — moves tag history to `change_summaries`)
 - **Binding ADRs**: ADR-008, ADR-010, ADR-015 §History, §Publication, §STY-147
   amendments; ADR-019 §What members and assigned leads may do
 - **Suggested model**: Opus — structured bilingual diff across items/orders/sets,
@@ -39,7 +39,9 @@ _Not acceptance criteria._
   `snapshot.lists_revision` (reading `families`, `categories` and `organisations` from the
   latest `'lists'` snapshot at or below `lists_revision` across v1–v4 and resolving
   referenced `tags` from `change_summaries` at or below `lists_revision` per `CHO-134`,
-  ignoring any legacy `tags` key in pre-v4 snapshots; `ADR-015` _Publication_ Option 2).
+  ignoring any legacy `tags` key in pre-v4 snapshots and rendering an unresolvable tag
+  lacking any summary at or below `lists_revision` as a safe placeholder rather than
+  failing or guessing; `ADR-015` _Publication_ Option 2).
 - **Editor (`EPC-027`)**: side-by-side (and stacked phone) diff comparing shared draft vs
   published snapshot or any two chosen snapshots, plus an item/roadmap change-summary
   timeline readable by all tenant members (`ADR-019` Option 1), with complete English and

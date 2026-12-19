@@ -60,8 +60,9 @@ and phone viewports and English and Welsh locales
 
 - Google Sheets mode makes no `GET /tags` call and keeps its existing per-roadmap
   `tagsInUse` behaviour unchanged
-- Cached tenant tags are keyed by auth + tenant (`useRoadmapKeys()`) and cleared on
-  sign-out or tenant switch, never leaking another tenant's tags
+- Cached tenant tags are isolated by auth and tenant key (`useRoadmapKeys()`) and dropped
+  on sign-out, another person's session, or a tenant leaving the session, never leaking
+  another tenant's tags
 - Keyboard navigation and axe checks pass across desktop and 375 px phone viewports in
   both light and dark themes and both languages
 - A parallel-safe full-stack Playwright spec in `cwm-aur` verifies that a tag created on

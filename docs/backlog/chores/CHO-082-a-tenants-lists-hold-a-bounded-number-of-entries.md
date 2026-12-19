@@ -5,7 +5,7 @@
 - **Area**: API + Domain + Infrastructure + Features/UI + i18n (en + cy) + Docs
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../EPC-026-roadmaps-lists-and-versioned-api/README.md)
 - **Depends on**: [STY-144](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-144-tenant-tags-match-or-create-api.md) (Done), [CHO-134](CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md) (hard — moves `tags` off `'lists'` snapshots so a `10,000`-tag cap carries no `O(N²)` snapshot growth), [CHO-101](CHO-101-guard-lists-writes-against-concurrent-access-changes.md) (preferred order — `hold_caller_membership` runs right after `open` ahead of the cap check)
-- **Binding ADRs**: ADR-008, ADR-015 §Model the domain, not the spreadsheet, §History, §Snapshots; ADR-017 §Errors, §The contract with the editor; ADR-019; ADR-020
+- **Binding ADRs**: ADR-008, ADR-015 §Model the domain, not the spreadsheet, §History; ADR-017 §Errors, §The contract with the editor; ADR-019; ADR-020
 - **Suggested model**: Sonnet — shared `list_limits` constants and `refuse_past_cap` helper under the `'lists'` lock, per-list `409` `ErrorCode`s, typed editor outcomes for Save and Add family with en/cy copy, and non-blocking importer warnings
 - **Delivered**: _(PR link in merge history)_
 
@@ -64,8 +64,10 @@ Originally recorded at `1fe7ba89` and re-verified at `1a1695dd2`:
 Reference snapshot-size measurements from `1fe7ba89` (tags-only `jsonb`, short synthetic
 English names, no Welsh name, PostgreSQL 18.7 `pg_column_size` — demonstrating why
 `CHO-134` must remove `tags` from `'lists'` snapshots before raising the tag ceiling to
-`10,000`, while `200` each for families, categories and organisations stays tiny at roughly
-`25–50 kB` per v4 snapshot even if all three lists max out):
+`10,000`, while `200` each for families, categories and organisations stays small for
+typical short names at roughly `25–50 kB` per v4 snapshot — and roughly `0.5–1.5 MB`
+worst-case if all 600 entries carry maximum-length 300-code-point English and Welsh
+names):
 
 | Tags   | One snapshot, as text | One snapshot, stored | Stored by adding them one at a time (about N × size / 2) |
 | ------ | --------------------- | -------------------- | -------------------------------------------------------- |
@@ -112,7 +114,8 @@ land — `STY-242`'s `POST /categories` and `STY-243`'s `POST /organisations`)
 - `pnpm api:contract` updates OpenAPI and `@roadmaps/api-types` with zero drift,
   `api-error.ts` maps both new codes exhaustively to `{ kind: "unknown", retryable: false }`,
   and delivery records a short `ADR-015` amendment (with a one-line cross-reference in
-  `ADR-020`)
+  `ADR-020`) naming the caps, the tenant-wide cap-exhaustion residual and its operator
+  recovery path (D5)
 
 ### S2: Editor Save (with pending `newTags`) and Add family handle cap refusals in English and Welsh
 
@@ -165,7 +168,7 @@ and `PATCH` updates.
 - **D2** (owner, 2026-12-19, grilling R1 #2a, with Opus): Count **active and retired
   entries** (`WHERE tenant_id = :tenant_id`). Keeps `schema_version = 4` `'lists'`
   snapshots strictly bounded (retired names remain reserved per `ADR-015` Option 31) and
-  settles `STY-244` D3 so `POST …/reinstate` requires no cap check.
+  settles `STY-244` D3/D4 so `POST …/reinstate` requires no cap check.
 - **D3** (owner, 2026-12-19, grilling R2 #1a–#2a & R3 #1b, with Opus): Pair `CHO-082`
   with hard prerequisite [CHO-134](CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md)
   (moving `tags` off `'lists'` snapshots into `O(1)` `change_summaries`), and set the
@@ -187,7 +190,13 @@ and `PATCH` updates.
 - **D5** (owner, 2026-12-19, grilling R1 #5a, with Opus): Enforce the **entry cap alone**
   (no API per-person write rate limit and no snapshot compaction/dropping). Record the
   application-level tenant list caps in a short `ADR-015` amendment (with a one-line
-  cross-reference in `ADR-020`).
+  cross-reference in `ADR-020`). **Accepted residual & recovery:** at the cap, nobody in
+  the tenant can add another entry — one `tags:edit` holder (or a compromised Lead
+  session) could exhaust the `10,000`-tag quota permanently until support intervenes,
+  since retired tags still count (D2) and the cap is a global constant until `IDA-008`.
+  Operator recovery is `disable-person` to stop the abuse, attribution through
+  `change_sets`, and either an audited `'migration'`-kind data fix removing unreferenced
+  tags or raising the global cap constant.
 - **D6** (owner, 2026-12-19, grilling R1 #6a & R2 #3a, with Opus): Use **typed domain
   outcomes** on both Save (unifying `ResolveTagsOutcome` into
   `{ status: "refused", resolved, retired, overLimit }` and adding an API-only

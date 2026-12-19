@@ -5,8 +5,8 @@ import type { SnapshotHistoryFilter } from "@/domain/roadmap/roadmap-snapshot"
 import { useHeldState } from "../editing/held-state-context"
 
 /**
- * Local open/close, focus-return and per-roadmap filter state for the `Snapshots`
- * history panel (`STY-188` D10, D13, S8). Keeps the chosen filter in
+ * Local open/close, focus-return and per-roadmap filter state for the **Version history**
+ * panel (`STY-188` D10, D13, S8; `STY-251`). Keeps the chosen filter in
  * `HeldState.draftSession` for this `(tenantSlug, roadmapId)` only (never in the URL,
  * cleared on leaving the roadmap, sign-out, person-mismatch, or tenant removal).
  */

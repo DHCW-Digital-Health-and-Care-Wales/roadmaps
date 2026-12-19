@@ -455,19 +455,21 @@ for (const theme of THEMES) {
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
 
-      // 3R2 Choose another version opens the Snapshots panel directly (STY-188 D15).
+      // 3R2 Choose another version opens the Version history panel directly (STY-188 D15, STY-251).
       await page
         .getByRole("main")
         .getByRole("button", { name: "Choose another version" })
         .click()
-      const recoveryPanel = page.getByRole("dialog", { name: "Snapshots" })
+      const recoveryPanel = page.getByRole("dialog", {
+        name: "Version history",
+      })
       await expect(
-        recoveryPanel.getByRole("list", { name: "Snapshots" }),
+        recoveryPanel.getByRole("list", { name: "Saved versions" }),
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
     })
 
-    test("the Snapshots history panel in All snapshots, Published versions with never-published notice, and unpublished empty state (STY-188)", async ({
+    test("the Version history panel in All versions, Published versions with never-published notice, and unpublished empty state (STY-188, STY-251)", async ({
       page,
       api,
     }) => {
@@ -483,17 +485,17 @@ for (const theme of THEMES) {
 
       await page
         .getByRole("main")
-        .getByRole("button", { name: "Snapshots" })
+        .getByRole("button", { name: "History" })
         .click()
-      const panel = page.getByRole("dialog", { name: "Snapshots" })
+      const panel = page.getByRole("dialog", { name: "Version history" })
       await expect(
-        panel.getByRole("button", { name: "Load older snapshots" }),
+        panel.getByRole("button", { name: "Load older versions" }),
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
 
       await panel.getByRole("button", { name: "Published versions" }).click()
       await expect(
-        panel.getByRole("button", { name: "Show all snapshots" }),
+        panel.getByRole("button", { name: "Show all versions" }),
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
 
@@ -506,8 +508,8 @@ for (const theme of THEMES) {
         ndrMain.getByRole("button", { name: "Publish roadmap" }),
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
-      await ndrMain.getByRole("button", { name: "Snapshots" }).click()
-      const emptyPanel = page.getByRole("dialog", { name: "Snapshots" })
+      await ndrMain.getByRole("button", { name: "History" }).click()
+      const emptyPanel = page.getByRole("dialog", { name: "Version history" })
       await emptyPanel
         .getByRole("button", { name: "Published versions" })
         .click()

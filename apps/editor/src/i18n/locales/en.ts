@@ -1076,33 +1076,33 @@ export const en = {
           "The version saved on {{date}} can't be opened in its current format. Choose another version or return to the shared draft.",
         chooseAnother: "Choose another version",
       },
-      /** Paginated snapshot history panel and filters (`STY-188` S1, S6–S8, D12–D15). */
+      /** Paginated snapshot history panel and filters (`STY-188` S1, S6–S8, D12–D15; `STY-251` S1–S2). */
       history: {
-        trigger: "Snapshots",
-        title: "Snapshots",
-        listLabel: "Snapshots",
-        filterLabel: "Filter snapshots",
-        filterAll: "All snapshots",
+        trigger: "History",
+        title: "Version history",
+        listLabel: "Saved versions",
+        filterLabel: "Filter version history",
+        filterAll: "All versions",
         filterPublished: "Published versions",
         viewingHeading:
-          "Viewing {{date}} — load older snapshots to reach it in this list.",
+          "Viewing {{date}} — load older versions to reach it in this list.",
         neverPublishedSelection:
           "The version you're viewing hasn't been published, so it isn't listed here.",
         neverPublishedSelectionDated:
           "The version saved on {{date}} hasn't been published, so it isn't listed here.",
         nonePublished: "No version of this roadmap has been published yet.",
-        noneSaved: "No saved snapshots yet.",
-        showAll: "Show all snapshots",
-        loadOlder: "Load older snapshots",
-        loading: "Loading snapshots…",
-        loadingOlder: "Loading older snapshots…",
-        loadedOlder_one: "Loaded {{count, number}} older snapshot.",
-        loadedOlder_other: "Loaded {{count, number}} older snapshots.",
-        loadFailed: "Couldn't load snapshots",
-        refreshFailed: "Couldn't refresh snapshots",
-        loadOlderFailed: "Couldn't load older snapshots",
-        expired: "Sign in again to load snapshot history.",
-        unavailable: "Snapshot history isn't available for this roadmap.",
+        noneSaved: "No saved versions yet.",
+        showAll: "Show all versions",
+        loadOlder: "Load older versions",
+        loading: "Loading version history…",
+        loadingOlder: "Loading older versions…",
+        loadedOlder_one: "Loaded {{count, number}} older version.",
+        loadedOlder_other: "Loaded {{count, number}} older versions.",
+        loadFailed: "Couldn't load version history",
+        refreshFailed: "Couldn't refresh version history",
+        loadOlderFailed: "Couldn't load older versions",
+        expired: "Sign in again to load version history.",
+        unavailable: "Version history isn't available for this roadmap.",
         /** Visually hidden suffix continuing a date link's visible label (WCAG 2.5.3). */
         openVersionSuffix: "— open saved version",
         markers: {
@@ -2150,7 +2150,7 @@ export const en = {
           "This version is published. The public site shows it after its next update.",
         unreadableTitle: "This saved version can't be published",
         unreadableBody:
-          "This saved version couldn't be read to publish. Choose another version from Snapshots.",
+          "This saved version couldn't be read to publish. Choose another version from History.",
         forbiddenPublishOnly:
           "You can no longer publish this roadmap. Ask an admin if you need permission to publish.",
         forbiddenEditLostWithLocal:

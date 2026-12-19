@@ -132,7 +132,7 @@ export interface HistoryPanelPositionOptions {
  * - Reads and restores the active scroll container across responsive layouts: `DialogBody`
  *   when `pinned` (`>= 40rem` and `>= 500px`) and `DialogContent` on phones and short
  *   desktop windows.
- * - Restores per-filter scroll on reopen and when switching between **All snapshots** and
+ * - Restores per-filter scroll on reopen and when switching between **All versions** and
  *   **Published versions**, saving explicitly on switch/close/select so loading skeletons
  *   never clamp and overwrite a saved offset.
  * - Keeps keyboard focus on a visible target inside the restored viewport (`Viewing` row
@@ -140,9 +140,9 @@ export interface HistoryPanelPositionOptions {
  *   filter button or dialog container) for every saved offset — including `0` when the
  *   `Viewing` row lies below the viewport — so reopening never scrolls away from the
  *   saved reading position or leaves focus out of view.
- * - Moves focus to the first newly appended date after **Load older snapshots** (or retry)
+ * - Moves focus to the first newly appended date after **Load older versions** (or retry)
  *   and announces the loaded count (`D15`).
- * - Lands focus cleanly after clicking **Show all snapshots**.
+ * - Lands focus cleanly after clicking **Show all versions**.
  */
 export function useHistoryPanelPosition({
   tenantSlug,
@@ -276,7 +276,7 @@ export function useHistoryPanelPosition({
     }
   }, [bodyMounted, isViewingLoaded, rows])
 
-  // D15: after Load older snapshots (or Retry of a failed older page) resolves, move
+  // D15: after Load older versions (or Retry of a failed older page) resolves, move
   // keyboard focus to the first newly appended date and announce the loaded count.
   useEffect(() => {
     const previousIds = pendingAppendIdsRef.current
@@ -294,7 +294,7 @@ export function useHistoryPanelPosition({
     )
   }, [isFetchingNextPage, isFetchNextPageError, rows, t])
 
-  // After switching to "All snapshots" via the in-body "Show all snapshots" button
+  // After switching to "All versions" via the in-body "Show all versions" button
   // (which unmounts on switch), land focus cleanly on a visible target.
   useEffect(() => {
     if (!pendingShowAllFocusRef.current || filter !== "all") return

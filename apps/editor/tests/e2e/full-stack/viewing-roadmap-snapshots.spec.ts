@@ -14,13 +14,13 @@ import { addRoadmapAs } from "./fixtures/roadmaps"
 import { CARYS, DAFYDD, expect, IWAN, signInAs, test } from "./fixtures/test"
 
 // Real-API browser-only proofs for shareable read-only snapshots (`STY-229`) and the
-// `1B` Snapshots history panel (`STY-188` S1, S6, S7, S8):
+// `1B` Version history panel (`STY-188` S1, S6, S7, S8; `STY-251` S1–S2):
 // - Real round trip (`View published version` -> `F · Framed paper` -> `Copy link`
 //   clipboard -> `Back to shared draft`) proving real browser scroll restoration, return
 //   focus, and preserved live scratch edits.
 // - Signed-out colleague following the copied link through mock OIDC sign-in and landing
 //   directly on that exact snapshot even after another version has since been published.
-// - History panel `All snapshots` / `Published versions` server filtering against the real
+// - History panel `All versions` / `Published versions` server filtering against the real
 //   API, co-lead republish reconciliation on reopen, preserved private edits + focus on
 //   return, and Welsh (`cy`) 375px phone bottom sheet with zero horizontal overflow.
 // Role-based control hiding, recovery state panels and light/dark axe scans live in
@@ -324,7 +324,7 @@ test("filters Published versions against the real API, reconciles co-lead republ
   const v2Note = `Interim draft ahead of publication ${suffix}`
   const coLeadNote = `Co-lead urgent republish ${suffix}`
 
-  // Publish v1, then save unpublished draft v2 so All snapshots and Published versions diverge.
+  // Publish v1, then save unpublished draft v2 so All versions and Published versions diverge.
   await addItem(page, itemV1, "Now")
   await saveAndPublish(page, title, { markUpdated: true, note: v1Note })
   await addItem(page, itemV2, "Next")
@@ -332,9 +332,9 @@ test("filters Published versions against the real API, reconciles co-lead republ
 
   await page.setViewportSize({ width: 1280, height: 800 })
   await backToTop(page)
-  await main(page).getByRole("button", { name: "Snapshots" }).click()
-  const panel = page.getByRole("dialog", { name: "Snapshots" })
-  const list = panel.getByRole("list", { name: "Snapshots" })
+  await main(page).getByRole("button", { name: "History" }).click()
+  const panel = page.getByRole("dialog", { name: "Version history" })
+  const list = panel.getByRole("list", { name: "Saved versions" })
   await expect(list.getByRole("listitem")).toHaveCount(3)
 
   // Real-API server filtering (`publishedOnly=true`): only published v1 is returned.
@@ -354,11 +354,13 @@ test("filters Published versions against the real API, reconciles co-lead republ
   await addItem(otherPage, `Pathology feed v3 ${suffix}`, "Now")
   await saveAndPublish(otherPage, title, { note: coLeadNote })
 
-  // Reopen Snapshots: server returns both published versions and real browser focuses Viewing row.
-  await main(page).getByRole("button", { name: "Snapshots" }).click()
-  const reopened = page.getByRole("dialog", { name: "Snapshots" })
+  // Reopen History: server returns both published versions and real browser focuses Viewing row.
+  await main(page).getByRole("button", { name: "History" }).click()
+  const reopened = page.getByRole("dialog", { name: "Version history" })
   await expect(
-    reopened.getByRole("list", { name: "Snapshots" }).getByRole("listitem"),
+    reopened
+      .getByRole("list", { name: "Saved versions" })
+      .getByRole("listitem"),
   ).toHaveCount(2)
   await expect(
     reopened.locator('[data-slot="snapshot-row-viewing"] strong'),
@@ -370,19 +372,19 @@ test("filters Published versions against the real API, reconciles co-lead republ
   await page.getByRole("button", { name: "Language English" }).click()
   await page.getByRole("menuitemradio", { name: "Cymraeg" }).click()
   await page.setViewportSize({ width: 375, height: 812 })
-  await main(page).getByRole("button", { name: "Cipluniau" }).click()
-  const welshSheet = page.getByRole("dialog", { name: "Cipluniau" })
+  await main(page).getByRole("button", { name: "Hanes" }).click()
+  const welshSheet = page.getByRole("dialog", { name: "Hanes fersiynau" })
   await expect(welshSheet.getByText(coLeadNote)).toBeVisible()
   expect(await scrollsSideways(page)).toBe(false)
   await welshSheet.getByRole("button", { name: "Wedi gorffen" }).click()
   await expect(welshSheet).toBeHidden()
 
-  // Return to shared draft restores keyboard focus to the draft header's Snapshots trigger.
+  // Return to shared draft restores keyboard focus to the draft header's History trigger.
   await page.getByRole("button", { name: "Iaith Cymraeg" }).click()
   await page.getByRole("menuitemradio", { name: "English" }).click()
   await main(page).getByRole("link", { name: "Back to shared draft" }).click()
   await expect(page).toHaveURL(new RegExp(`#/cwm-aur/roadmaps/${slug}$`))
   await expect(
-    main(page).getByRole("button", { name: "Snapshots" }),
+    main(page).getByRole("button", { name: "History" }),
   ).toBeFocused()
 })

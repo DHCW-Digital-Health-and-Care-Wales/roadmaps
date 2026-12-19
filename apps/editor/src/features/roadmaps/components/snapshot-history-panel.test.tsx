@@ -141,7 +141,7 @@ afterEach(() => {
 })
 
 describe("SnapshotHistoryPanel wiring (STY-188 S1, S6–S8)", () => {
-  it("opens from the draft header, paginates with keyset cursors, navigates to a snapshot and returns focus to Snapshots", async () => {
+  it("opens from the draft header, paginates with keyset cursors, navigates to a snapshot and returns focus to History", async () => {
     const user = userEvent.setup()
     const calls: ListSnapshotsOptions[] = []
     const dec14 = makeMetadata({
@@ -184,13 +184,15 @@ describe("SnapshotHistoryPanel wiring (STY-188 S1, S6–S8)", () => {
       snapshotsRepositoryFor: () => repo,
     })
 
-    await user.click(await main().findByRole("button", { name: "Snapshots" }))
-    const dialog = await screen.findByRole("dialog", { name: "Snapshots" })
-    await within(dialog).findByRole("button", { name: "Load older snapshots" })
+    await user.click(await main().findByRole("button", { name: "History" }))
+    const dialog = await screen.findByRole("dialog", {
+      name: "Version history",
+    })
+    await within(dialog).findByRole("button", { name: "Load older versions" })
     expect(calls[0]).toMatchObject({ filter: "all", limit: 10 })
 
     await user.click(
-      within(dialog).getByRole("button", { name: "Load older snapshots" }),
+      within(dialog).getByRole("button", { name: "Load older versions" }),
     )
     const novLink = await within(dialog).findByRole("link", {
       name: /^18 November 2026, 14:20/,
@@ -202,7 +204,7 @@ describe("SnapshotHistoryPanel wiring (STY-188 S1, S6–S8)", () => {
     })
     expect(novLink).toHaveFocus()
     expect(
-      within(dialog).queryByRole("button", { name: "Load older snapshots" }),
+      within(dialog).queryByRole("button", { name: "Load older versions" }),
     ).toBeNull()
 
     await user.click(novLink)
@@ -211,11 +213,11 @@ describe("SnapshotHistoryPanel wiring (STY-188 S1, S6–S8)", () => {
         await findMain()
       ).findByRole("region", { name: "Earlier version" }),
     ).toBeInTheDocument()
-    expect(screen.queryByRole("dialog", { name: "Snapshots" })).toBeNull()
+    expect(screen.queryByRole("dialog", { name: "Version history" })).toBeNull()
 
     await user.click(main().getByRole("link", { name: "Back to shared draft" }))
     await waitFor(() => {
-      expect(main().getByRole("button", { name: "Snapshots" })).toHaveFocus()
+      expect(main().getByRole("button", { name: "History" })).toHaveFocus()
     })
   })
 
@@ -235,10 +237,10 @@ describe("SnapshotHistoryPanel wiring (STY-188 S1, S6–S8)", () => {
     expect(
       await main().findByText("Not published", { exact: true }),
     ).toBeInTheDocument()
-    expect(main().queryByRole("button", { name: "Snapshots" })).toBeNull()
+    expect(main().queryByRole("button", { name: "History" })).toBeNull()
   })
 
-  it("switches to server-filtered Published versions and returns via Show all snapshots without closing the open snapshot", async () => {
+  it("switches to server-filtered Published versions and returns via Show all versions without closing the open snapshot", async () => {
     const user = userEvent.setup()
     const calls: ListSnapshotsOptions[] = []
     const dec14 = makeMetadata({
@@ -282,8 +284,10 @@ describe("SnapshotHistoryPanel wiring (STY-188 S1, S6–S8)", () => {
     })
 
     await (await findMain()).findByRole("region", { name: "Latest draft" })
-    await user.click(main().getByRole("button", { name: "Snapshots" }))
-    const dialog = await screen.findByRole("dialog", { name: "Snapshots" })
+    await user.click(main().getByRole("button", { name: "History" }))
+    const dialog = await screen.findByRole("dialog", {
+      name: "Version history",
+    })
     await within(dialog).findByText("Viewing")
 
     await user.click(
@@ -298,10 +302,10 @@ describe("SnapshotHistoryPanel wiring (STY-188 S1, S6–S8)", () => {
     expect(main().getByText("Saved item for rev 6")).toBeInTheDocument()
 
     await user.click(
-      within(dialog).getByRole("button", { name: "Show all snapshots" }),
+      within(dialog).getByRole("button", { name: "Show all versions" }),
     )
     expect(
-      within(dialog).getByRole("button", { name: "All snapshots" }),
+      within(dialog).getByRole("button", { name: "All versions" }),
     ).toHaveAttribute("aria-pressed", "true")
     expect(await within(dialog).findByText("Viewing")).toBeInTheDocument()
   })
@@ -353,21 +357,23 @@ describe("SnapshotHistoryPanel wiring (STY-188 S1, S6–S8)", () => {
       snapshotsRepositoryFor: () => repo,
     })
 
-    await user.click(await main().findByRole("button", { name: "Snapshots" }))
-    const dialog = await screen.findByRole("dialog", { name: "Snapshots" })
+    await user.click(await main().findByRole("button", { name: "History" }))
+    const dialog = await screen.findByRole("dialog", {
+      name: "Version history",
+    })
     expect(
-      await within(dialog).findByText("Couldn't load snapshots"),
+      await within(dialog).findByText("Couldn't load version history"),
     ).toBeInTheDocument()
 
     failInitial = false
     await user.click(within(dialog).getByRole("button", { name: "Retry" }))
-    await within(dialog).findByRole("button", { name: "Load older snapshots" })
+    await within(dialog).findByRole("button", { name: "Load older versions" })
 
     await user.click(
-      within(dialog).getByRole("button", { name: "Load older snapshots" }),
+      within(dialog).getByRole("button", { name: "Load older versions" }),
     )
     expect(
-      await within(dialog).findByText("Couldn't load older snapshots"),
+      await within(dialog).findByText("Couldn't load older versions"),
     ).toBeInTheDocument()
     expect(
       within(dialog).getByRole("link", { name: /^14 December 2026, 09:35/ }),
@@ -393,9 +399,7 @@ describe("SnapshotHistoryPanel wiring (STY-188 S1, S6–S8)", () => {
       within(dialog).getByRole("button", { name: "Published versions" }),
     )
     expect(
-      await within(dialog).findByText(
-        "Sign in again to load snapshot history.",
-      ),
+      await within(dialog).findByText("Sign in again to load version history."),
     ).toBeInTheDocument()
   })
 
@@ -431,8 +435,10 @@ describe("SnapshotHistoryPanel wiring (STY-188 S1, S6–S8)", () => {
       snapshotsRepositoryFor: () => repo,
     })
 
-    await user.click(await main().findByRole("button", { name: "Snapshots" }))
-    const dialog = await screen.findByRole("dialog", { name: "Snapshots" })
+    await user.click(await main().findByRole("button", { name: "History" }))
+    const dialog = await screen.findByRole("dialog", {
+      name: "Version history",
+    })
     await within(dialog).findByRole("link", {
       name: /^14 December 2026, 09:35/,
     })
@@ -442,7 +448,7 @@ describe("SnapshotHistoryPanel wiring (STY-188 S1, S6–S8)", () => {
     )
     expect(
       await within(dialog).findByText(
-        "Snapshot history isn't available for this roadmap.",
+        "Version history isn't available for this roadmap.",
       ),
     ).toBeInTheDocument()
     expect(rendered.authClient.mode).toBe("api")
@@ -451,11 +457,11 @@ describe("SnapshotHistoryPanel wiring (STY-188 S1, S6–S8)", () => {
     }
 
     await user.click(
-      within(dialog).getByRole("button", { name: "All snapshots" }),
+      within(dialog).getByRole("button", { name: "All versions" }),
     )
     expect(
       await within(dialog).findByText(
-        "Snapshot history isn't available for this roadmap.",
+        "Version history isn't available for this roadmap.",
       ),
     ).toBeInTheDocument()
     expect(
@@ -512,7 +518,9 @@ describe("SnapshotHistoryPanel wiring (STY-188 S1, S6–S8)", () => {
     await user.click(
       main().getByRole("button", { name: "Choose another version" }),
     )
-    const dialog = await screen.findByRole("dialog", { name: "Snapshots" })
+    const dialog = await screen.findByRole("dialog", {
+      name: "Version history",
+    })
     const validLink = await within(dialog).findByRole("link", {
       name: /^10 December 2026, 11:05/,
     })
@@ -528,7 +536,7 @@ describe("SnapshotHistoryPanel wiring (STY-188 S1, S6–S8)", () => {
     )
     await user.click(
       await within(
-        await screen.findByRole("dialog", { name: "Snapshots" }),
+        await screen.findByRole("dialog", { name: "Version history" }),
       ).findByRole("link", { name: /^10 December 2026, 11:05/ }),
     )
     expect(validLink).not.toBeInTheDocument()
@@ -630,8 +638,10 @@ describe("SnapshotHistoryPanel wiring (STY-188 S1, S6–S8)", () => {
     )
     await user.click(within(saveDialog).getByRole("button", { name: "Cancel" }))
 
-    await user.click(main().getByRole("button", { name: "Snapshots" }))
-    const panel = await screen.findByRole("dialog", { name: "Snapshots" })
+    await user.click(main().getByRole("button", { name: "History" }))
+    const panel = await screen.findByRole("dialog", {
+      name: "Version history",
+    })
     await user.click(
       within(panel).getByRole("button", { name: "Published versions" }),
     )
@@ -643,8 +653,10 @@ describe("SnapshotHistoryPanel wiring (STY-188 S1, S6–S8)", () => {
     await (await findMain()).findByRole("region", { name: "Published version" })
 
     // Reopening on the same roadmap keeps Published versions and focuses Viewing row.
-    await user.click(main().getByRole("button", { name: "Snapshots" }))
-    const reopened = await screen.findByRole("dialog", { name: "Snapshots" })
+    await user.click(main().getByRole("button", { name: "History" }))
+    const reopened = await screen.findByRole("dialog", {
+      name: "Version history",
+    })
     expect(
       within(reopened).getByRole("button", { name: "Published versions" }),
     ).toHaveAttribute("aria-pressed", "true")
@@ -682,17 +694,19 @@ describe("SnapshotHistoryPanel wiring (STY-188 S1, S6–S8)", () => {
       within(reopenedSave).getByRole("button", { name: "Cancel" }),
     )
 
-    // Leaving for another roadmap resets the filter to All snapshots.
+    // Leaving for another roadmap resets the filter to All versions.
     await act(async () => {
       await rendered.router.navigate({
         to: "/$tenantSlug/roadmaps/$roadmapId",
         params: { tenantSlug: "dhcw", roadmapId: "other-app" },
       })
     })
-    await user.click(await main().findByRole("button", { name: "Snapshots" }))
-    const otherPanel = await screen.findByRole("dialog", { name: "Snapshots" })
+    await user.click(await main().findByRole("button", { name: "History" }))
+    const otherPanel = await screen.findByRole("dialog", {
+      name: "Version history",
+    })
     expect(
-      within(otherPanel).getByRole("button", { name: "All snapshots" }),
+      within(otherPanel).getByRole("button", { name: "All versions" }),
     ).toHaveAttribute("aria-pressed", "true")
   })
 
@@ -736,8 +750,10 @@ describe("SnapshotHistoryPanel wiring (STY-188 S1, S6–S8)", () => {
       snapshotsRepositoryFor: () => repo,
     })
 
-    await user.click(await main().findByRole("button", { name: "Snapshots" }))
-    const dialog = await screen.findByRole("dialog", { name: "Snapshots" })
+    await user.click(await main().findByRole("button", { name: "History" }))
+    const dialog = await screen.findByRole("dialog", {
+      name: "Version history",
+    })
     await within(dialog).findByText("Initial saved note")
     await user.click(within(dialog).getByRole("button", { name: "Done" }))
 
@@ -768,15 +784,17 @@ describe("SnapshotHistoryPanel wiring (STY-188 S1, S6–S8)", () => {
       ),
     ).toEqual(draftItemsBefore)
 
-    await user.click(main().getByRole("button", { name: "Snapshots" }))
-    const refreshed = await screen.findByRole("dialog", { name: "Snapshots" })
+    await user.click(main().getByRole("button", { name: "History" }))
+    const refreshed = await screen.findByRole("dialog", {
+      name: "Version history",
+    })
     expect(
       await within(refreshed).findByText("Freshly saved by co-lead"),
     ).toBeInTheDocument()
     expect(listCalls).toBeGreaterThanOrEqual(2)
   })
 
-  it("omits Latest draft on a published latest snapshot across both All snapshots and Published versions filters (STY-250 S1, D3)", async () => {
+  it("omits Latest draft on a published latest snapshot across both All versions and Published versions filters (STY-250 S1, D3)", async () => {
     const user = userEvent.setup()
     const publishedLatest = makeMetadata({
       id: SNAP_DEC_14,
@@ -814,8 +832,10 @@ describe("SnapshotHistoryPanel wiring (STY-188 S1, S6–S8)", () => {
       snapshotsRepositoryFor: () => repo,
     })
 
-    await user.click(await main().findByRole("button", { name: "Snapshots" }))
-    const dialog = await screen.findByRole("dialog", { name: "Snapshots" })
+    await user.click(await main().findByRole("button", { name: "History" }))
+    const dialog = await screen.findByRole("dialog", {
+      name: "Version history",
+    })
     const allRow = await within(dialog).findByRole("listitem")
     expect(within(allRow).getByText("Published")).toBeInTheDocument()
     expect(within(allRow).queryByText("Latest draft")).toBeNull()

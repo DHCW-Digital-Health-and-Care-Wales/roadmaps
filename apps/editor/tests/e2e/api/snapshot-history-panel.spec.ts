@@ -65,10 +65,10 @@ for (const { label, width, height, expectedOwner, pinnedFilter } of [
     await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
 
     const main = page.getByRole("main")
-    await main.getByRole("button", { name: "Snapshots" }).click()
-    const panel = page.getByRole("dialog", { name: "Snapshots" })
+    await main.getByRole("button", { name: "History" }).click()
+    const panel = page.getByRole("dialog", { name: "Version history" })
     await expect(
-      panel.getByRole("button", { name: "Load older snapshots" }),
+      panel.getByRole("button", { name: "Load older versions" }),
     ).toBeVisible()
 
     // Scroll the real overflowing container down and verify the expected layout owner scrolled.
@@ -78,12 +78,12 @@ for (const { label, width, height, expectedOwner, pinnedFilter } of [
 
     if (pinnedFilter) {
       // Under pinned desktop, the filter bar stays above the scrolling body, so switching
-      // to Published versions and back to All snapshots preserves the All reading position.
+      // to Published versions and back to All versions preserves the All reading position.
       await panel.getByRole("button", { name: "Published versions" }).click()
       await expect(
         panel.getByRole("button", { name: "Published versions" }),
       ).toHaveAttribute("aria-pressed", "true")
-      await panel.getByRole("button", { name: "All snapshots" }).click()
+      await panel.getByRole("button", { name: "All versions" }).click()
       await expect
         .poll(async () => (await activeScroll(panel)).scrollTop)
         .toBeGreaterThanOrEqual(scrolled.scrollTop - 2)
@@ -96,10 +96,10 @@ for (const { label, width, height, expectedOwner, pinnedFilter } of [
     await expect(panel).toBeHidden()
 
     // Reopen from the draft: active container restores scrollTop AND focus stays in viewport.
-    await main.getByRole("button", { name: "Snapshots" }).click()
-    const reopened = page.getByRole("dialog", { name: "Snapshots" })
+    await main.getByRole("button", { name: "History" }).click()
+    const reopened = page.getByRole("dialog", { name: "Version history" })
     await expect(
-      reopened.getByRole("list", { name: "Snapshots" }),
+      reopened.getByRole("list", { name: "Saved versions" }),
     ).toBeVisible()
     await expect
       .poll(async () => (await activeScroll(reopened)).scrollTop)
@@ -107,10 +107,10 @@ for (const { label, width, height, expectedOwner, pinnedFilter } of [
     await expect(reopened.locator(":focus")).toHaveCount(1)
     await expect(reopened.locator(":focus")).toBeInViewport({ ratio: 1 })
 
-    // Closing returns focus to the draft header's Snapshots trigger.
+    // Closing returns focus to the draft header's History trigger.
     await page.keyboard.press("Escape")
     await expect(reopened).toBeHidden()
-    await expect(main.getByRole("button", { name: "Snapshots" })).toBeFocused()
+    await expect(main.getByRole("button", { name: "History" })).toBeFocused()
   })
 }
 
@@ -128,8 +128,8 @@ test("keeps focus on a visible row in viewport when reopening from a snapshot wh
   )
 
   const main = page.getByRole("main")
-  await main.getByRole("button", { name: "Snapshots" }).click()
-  const panel = page.getByRole("dialog", { name: "Snapshots" })
+  await main.getByRole("button", { name: "History" }).click()
+  const panel = page.getByRole("dialog", { name: "Version history" })
   await expect(
     panel.locator('[data-slot="snapshot-row-viewing"] strong'),
   ).toBeVisible()
@@ -145,9 +145,11 @@ test("keeps focus on a visible row in viewport when reopening from a snapshot wh
   await expect(panel).toBeHidden()
 
   // Reopen: reading position stays at ~300px AND focus lands on a visible control in viewport.
-  await main.getByRole("button", { name: "Snapshots" }).click()
-  const reopened = page.getByRole("dialog", { name: "Snapshots" })
-  await expect(reopened.getByRole("list", { name: "Snapshots" })).toBeVisible()
+  await main.getByRole("button", { name: "History" }).click()
+  const reopened = page.getByRole("dialog", { name: "Version history" })
+  await expect(
+    reopened.getByRole("list", { name: "Saved versions" }),
+  ).toBeVisible()
   await expect
     .poll(async () => (await activeScroll(reopened)).scrollTop)
     .toBeGreaterThanOrEqual(scrolled.scrollTop - 2)
@@ -171,10 +173,10 @@ test("preserves a saved scroll position of 0 and focuses a visible top row when 
   await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
 
   const main = page.getByRole("main")
-  await main.getByRole("button", { name: "Snapshots" }).click()
-  const initialPanel = page.getByRole("dialog", { name: "Snapshots" })
+  await main.getByRole("button", { name: "History" }).click()
+  const initialPanel = page.getByRole("dialog", { name: "Version history" })
   const rows = initialPanel
-    .getByRole("list", { name: "Snapshots" })
+    .getByRole("list", { name: "Saved versions" })
     .getByRole("link")
   await expect(rows).toHaveCount(10)
 
@@ -185,8 +187,8 @@ test("preserves a saved scroll position of 0 and focuses a visible top row when 
     main.getByRole("region", { name: "Earlier version" }),
   ).toBeVisible()
 
-  await main.getByRole("button", { name: "Snapshots" }).click()
-  const panel = page.getByRole("dialog", { name: "Snapshots" })
+  await main.getByRole("button", { name: "History" }).click()
+  const panel = page.getByRole("dialog", { name: "Version history" })
   const viewing = panel.locator('[data-slot="snapshot-row-viewing"] strong')
   await expect(viewing).toBeVisible()
 
@@ -200,9 +202,11 @@ test("preserves a saved scroll position of 0 and focuses a visible top row when 
 
   // Reopen: saved offset 0 is preserved (Base UI must not scroll back down to Viewing)
   // and keyboard focus lands on a visible control inside the viewport.
-  await main.getByRole("button", { name: "Snapshots" }).click()
-  const reopened = page.getByRole("dialog", { name: "Snapshots" })
-  await expect(reopened.getByRole("list", { name: "Snapshots" })).toBeVisible()
+  await main.getByRole("button", { name: "History" }).click()
+  const reopened = page.getByRole("dialog", { name: "Version history" })
+  await expect(
+    reopened.getByRole("list", { name: "Saved versions" }),
+  ).toBeVisible()
   await expect
     .poll(async () => (await activeScroll(reopened)).scrollTop)
     .toBe(0)

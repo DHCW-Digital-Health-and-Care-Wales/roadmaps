@@ -24,10 +24,10 @@ export type SnapshotsButtonProps =
     })
 
 /**
- * Reusable dialog trigger opening the `Snapshots` history panel across the draft
+ * Reusable dialog trigger opening the **Version history** panel across the draft
  * header (`variant="link"`), read-only snapshot banner (`FramedPaperSnapshot`) and
  * recovery panels (`3R2` Choose another version, `3L5` snapshot failure; `STY-188` D6,
- * D8, D15, D17).
+ * D8, D15, D17; `STY-251` S1).
  */
 export function SnapshotsButton(props: SnapshotsButtonProps) {
   const { t } = useTranslation()

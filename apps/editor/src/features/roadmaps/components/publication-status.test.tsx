@@ -61,12 +61,10 @@ describe("PublicationStatus (STY-228, Design 3A)", () => {
     rerender(
       <PublicationStatus
         status={UP_TO_DATE}
-        action={<button type="button">Snapshots</button>}
+        action={<button type="button">History</button>}
       />,
     )
-    expect(
-      screen.getByRole("button", { name: "Snapshots" }),
-    ).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "History" })).toBeInTheDocument()
   })
 
   it("renders 3A2/3A3 unpublished draft changes strip without live region, and renders reserved action slot only when supplied", () => {
@@ -179,7 +177,7 @@ describe("PublicationStatus (STY-228, Design 3A)", () => {
         action={
           <>
             <a href="#/published">View published version</a>
-            <button type="button">Snapshots</button>
+            <button type="button">History</button>
             <a href="#/latest">Publish latest</a>
           </>
         }
@@ -195,9 +193,7 @@ describe("PublicationStatus (STY-228, Design 3A)", () => {
     expect(
       screen.getByRole("link", { name: "View published version" }),
     ).toBeInTheDocument()
-    expect(
-      screen.getByRole("button", { name: "Snapshots" }),
-    ).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "History" })).toBeInTheDocument()
     expect(
       screen.getByRole("link", { name: "Publish latest" }),
     ).toBeInTheDocument()

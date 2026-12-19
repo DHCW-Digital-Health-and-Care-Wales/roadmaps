@@ -126,12 +126,12 @@ describe("STY-218 snapshot publication & unpublish page wiring", () => {
     })
     expect(publishButton).toHaveTextContent("Publish this version")
 
-    await user.click(main().getByRole("button", { name: "Snapshots" }))
+    await user.click(main().getByRole("button", { name: "History" }))
     const historyDialog = await screen.findByRole("dialog", {
-      name: "Snapshots",
+      name: "Version history",
     })
     const historyList = await within(historyDialog).findByRole("list", {
-      name: "Snapshots",
+      name: "Saved versions",
     })
     expect(
       within(historyList).queryByRole("button", { name: /publish/i }),
@@ -274,7 +274,7 @@ describe("STY-218 snapshot publication & unpublish page wiring", () => {
     expect(document.activeElement).not.toBe(document.body)
   })
 
-  it("wires 3R2 unreadable Choose another version to open Snapshots and hides Publish this version (D7)", async () => {
+  it("wires 3R2 unreadable Choose another version to open Version history and hides Publish this version (D7)", async () => {
     const user = userEvent.setup()
     const { scratchDouble } = await renderRoadmapPage()
 
@@ -302,6 +302,9 @@ describe("STY-218 snapshot publication & unpublish page wiring", () => {
 
     const alert = await main().findByRole("alert")
     expect(alert).toHaveTextContent("This saved version can't be published")
+    expect(alert).toHaveTextContent(
+      "This saved version couldn't be read to publish. Choose another version from History.",
+    )
     expectOutsidePinnedHeader(alert)
     expect(
       main().queryByRole("button", { name: /^Publish this version/ }),
@@ -309,7 +312,7 @@ describe("STY-218 snapshot publication & unpublish page wiring", () => {
     await user.click(
       within(alert).getByRole("button", { name: "Choose another version" }),
     )
-    await screen.findByRole("dialog", { name: "Snapshots" })
+    await screen.findByRole("dialog", { name: "Version history" })
   })
 
   it("announces publication once on success (S3, S6)", async () => {

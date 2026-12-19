@@ -54,11 +54,6 @@
       "count": 1
     }
   },
-  "src/features/roadmaps/editing/pending-changes.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/features/roadmaps/editing/publish-outcome-notice.tsx": {
     "sonarjs/cognitive-complexity": {
       "count": 1

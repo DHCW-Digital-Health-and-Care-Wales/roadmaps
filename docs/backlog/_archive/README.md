@@ -145,6 +145,7 @@ work in the live tree, a Won't do epic included, is indexed in
 | [CHO-116](chores/CHO-116-decompose-scratch-sync-controller-and-tests.md)                                                            | Decompose the scratch-sync state machine (`scratch-sync-controller.ts`) and its test suite without changing behaviour (EPC-027)                                           | Done     |
 | [CHO-121](chores/CHO-121-wire-eslint-complexity-ratchet-and-exception-guard.md)                                                     | Wire shared ESLint cognitive-complexity and nesting rules with native bulk suppressions and exception guard (`Parent: CHO-119`)                                           | Done     |
 | [CHO-122](chores/CHO-122-clean-scratch-sync-tail-and-deepen-scratch-sync-hook.md)                                                   | Clean remaining scratch-sync complexity hits and deepen `useRoadmapScratchSync` (`Parent: CHO-119`)                                                                       | Done     |
+| [CHO-123](chores/CHO-123-decompose-pending-changes-and-its-test-suite.md)                                                           | Decompose `pending-changes.ts` behind its facade and split its test suite along the new seams (`Parent: CHO-119`)                                                         | Done     |
 
 ## Defects
 

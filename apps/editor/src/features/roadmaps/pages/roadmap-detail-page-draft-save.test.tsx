@@ -9,7 +9,6 @@ import {
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
 import type { RoadmapSnapshotDetail } from "@/domain/roadmap/roadmap-snapshot"
-import type { RoadmapSnapshotsRepository } from "@/domain/roadmap/roadmap-snapshots-repository"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import { AppError } from "@/lib/errors"
@@ -17,6 +16,7 @@ import { renderWithProviders } from "@/test/render-with-providers"
 
 import { roadmapKeysFor } from "../hooks/roadmap-queries"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
+import { createInMemorySnapshotsRepository } from "../testing/in-memory-snapshots-repository"
 import {
   createControlledScratchRepository,
   loaded,
@@ -89,12 +89,13 @@ function main() {
   return within(screen.getByRole("main"))
 }
 
-function createSimpleSnapshotsRepository(
+function makeDraftSnapshotsRepository(
   roadmap: Roadmap,
   items: readonly (typeof ITEM)[],
-): RoadmapSnapshotsRepository {
-  return {
-    getSnapshot: (_target, snapshotId) => {
+) {
+  return createInMemorySnapshotsRepository({
+    snapshots: [],
+    getSnapshot: (snapshotId) => {
       const detail: RoadmapSnapshotDetail = {
         id: snapshotId,
         revision: snapshotId === SNAP_SAVED ? 2 : 1,
@@ -127,14 +128,9 @@ function createSimpleSnapshotsRepository(
         items,
         organisations: [],
       }
-      return Promise.resolve({ status: "loaded", snapshot: detail })
+      return { status: "loaded", snapshot: detail }
     },
-    listSnapshots: () =>
-      Promise.resolve({
-        status: "loaded",
-        page: { snapshots: [], nextBeforeRevision: null },
-      }),
-  }
+  })
 }
 
 async function openDraftRoadmap({
@@ -147,7 +143,7 @@ async function openDraftRoadmap({
   language?: "en" | "cy"
 } = {}) {
   const scratchDouble = createControlledScratchRepository()
-  const snapshotsRepository = createSimpleSnapshotsRepository(roadmap, items)
+  const snapshotsRepository = makeDraftSnapshotsRepository(roadmap, items)
   const repository = createInMemoryRoadmapRepository([roadmap], {
     [roadmap.id]: [...items],
   })
@@ -610,7 +606,7 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
     await waitFor(() => {
       expect(
         main().getByRole("button", { name: "Save to shared draft" }),
-      ).toBeVisible()
+      ).toHaveFocus()
     })
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
     expect(

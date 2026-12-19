@@ -55,7 +55,7 @@ import { useRoadmapScratchSync } from "../editing/use-roadmap-scratch-sync"
 import { useDraftSnapshotReturn } from "../editing/use-snapshot-return"
 import { useUnpublishRoadmap } from "../editing/use-unpublish-roadmap"
 import { hasGroupedItems } from "../group-roadmap-items"
-import { JOIN_READ } from "../hooks/roadmap-queries"
+import { JOIN_READ, type RefetchRoadmap } from "../hooks/roadmap-queries"
 import { invalidateRoadmapSnapshots } from "../hooks/snapshot-queries"
 import { useAddedRoadmapNotice } from "../hooks/use-added-roadmap"
 import { useItemsView } from "../hooks/use-items-view"
@@ -196,11 +196,7 @@ interface RoadmapViewProps {
   /** Why the list the roadmap came from may be out of date, if it may. */
   listProblem: AppError | null
   listFetching: boolean
-  refetchList: (options?: RefetchOptions) => Promise<{
-    isError: boolean
-    error?: unknown
-    data?: Roadmap | null | undefined
-  }>
+  refetchList: (options?: RefetchOptions) => ReturnType<RefetchRoadmap>
 }
 
 /**
@@ -288,6 +284,7 @@ function RoadmapView({
   const publishRoadmapButtonRef = useRef<HTMLButtonElement>(null)
   const publishLatestLinkRef = useRef<HTMLAnchorElement>(null)
   const snapshotsButtonRef = useRef<HTMLButtonElement>(null)
+  const saveButtonRef = useRef<HTMLButtonElement>(null)
   const {
     recordTriggerVisit,
     recordHistoryVisit,
@@ -301,6 +298,7 @@ function RoadmapView({
     snapshotsTriggerRef: snapshotsButtonRef,
     publishRoadmapTriggerRef: publishRoadmapButtonRef,
     publishLatestTriggerRef: publishLatestLinkRef,
+    saveTriggerRef: saveButtonRef,
     headingRef,
   })
 
@@ -488,6 +486,7 @@ function RoadmapView({
             items={items.data}
             pageItems={pageItems}
             heading={headingRef}
+            saveButtonRef={saveButtonRef}
             publishedState={publishedState}
             publishSnapshot={publishSnapshot}
             unpublishRoadmap={unpublishRoadmap}

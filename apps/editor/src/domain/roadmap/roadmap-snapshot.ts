@@ -260,8 +260,14 @@ function parseTimestamp(iso: string | undefined): number | null {
 /** Options for publication-status cache precedence checks (`STY-218` D6). */
 export interface PublicationUpdateOptions {
   readonly replayed: boolean
-  /** Local epoch ms when the write began, guarding replayed unpublishes against later publications. */
-  readonly startedAtMs?: number | undefined
+  /**
+   * Server-issued `publishedAt` of the publication known when an unpublish started.
+   * Compared strictly against server `publishedAt` values (never a browser clock) so
+   * a replayed unpublish cannot overwrite a later co-lead publication in cache.
+   */
+  readonly expectedPublishedAt?: string | undefined
+  /** Server-issued `snapshotId` of the publication known when an unpublish started. */
+  readonly expectedPublishedSnapshotId?: string | null | undefined
 }
 
 /**
@@ -275,12 +281,10 @@ export function shouldApplyPublicationUpdate(
   options: PublicationUpdateOptions,
 ): boolean {
   if (cached === undefined) return true
-  const cachedPublishedMs = parseTimestamp(
-    cached.draftStatus?.publication?.publishedAt,
-  )
-  const incomingPublishedMs = parseTimestamp(
-    incoming.draftStatus?.publication?.publishedAt,
-  )
+  const cachedPublication = cached.draftStatus?.publication ?? null
+  const incomingPublication = incoming.draftStatus?.publication ?? null
+  const cachedPublishedMs = parseTimestamp(cachedPublication?.publishedAt)
+  const incomingPublishedMs = parseTimestamp(incomingPublication?.publishedAt)
   if (
     cachedPublishedMs !== null &&
     incomingPublishedMs !== null &&
@@ -290,12 +294,21 @@ export function shouldApplyPublicationUpdate(
   }
   if (
     options.replayed &&
-    incomingPublishedMs === null &&
-    cachedPublishedMs !== null &&
-    options.startedAtMs !== undefined &&
-    cachedPublishedMs >= options.startedAtMs
+    incomingPublication === null &&
+    cachedPublication !== null
   ) {
-    return false
+    const expectedMs = parseTimestamp(options.expectedPublishedAt)
+    if (expectedMs === null) return false
+    if (cachedPublishedMs !== null && cachedPublishedMs > expectedMs) {
+      return false
+    }
+    if (
+      options.expectedPublishedSnapshotId !== undefined &&
+      options.expectedPublishedSnapshotId !== null &&
+      cachedPublication.snapshotId !== options.expectedPublishedSnapshotId
+    ) {
+      return false
+    }
   }
   return true
 }

@@ -18,9 +18,9 @@ export interface UnpublishRoadmapNoticeProps {
 }
 
 type NamingKey =
-  | "roadmaps.unpublishVersion.notice.unpublished"
-  | "roadmaps.unpublishVersion.notice.alreadyUnpublished"
-  | "roadmaps.unpublishVersion.notice.refreshFailedTitle"
+  | "roadmaps.unpublishRoadmap.notice.unpublished"
+  | "roadmaps.unpublishRoadmap.notice.alreadyUnpublished"
+  | "roadmaps.unpublishRoadmap.notice.refreshFailedTitle"
   | "roadmaps.publishRoadmap.notice.failed.unpublish"
 
 /**
@@ -55,7 +55,7 @@ export function UnpublishRoadmapNotice({
           variant: "success" as const,
           Icon: CircleCheckIcon,
           title: null,
-          line: naming("roadmaps.unpublishVersion.notice.unpublished"),
+          line: naming("roadmaps.unpublishRoadmap.notice.unpublished"),
         }
       case "already-unpublished":
         return {
@@ -63,14 +63,14 @@ export function UnpublishRoadmapNotice({
           variant: "info" as const,
           Icon: InfoIcon,
           title: null,
-          line: naming("roadmaps.unpublishVersion.notice.alreadyUnpublished"),
+          line: naming("roadmaps.unpublishRoadmap.notice.alreadyUnpublished"),
         }
       case "refresh-failed":
         return {
           role: "alert" as const,
           variant: "destructive" as const,
           Icon: CircleAlertIcon,
-          title: naming("roadmaps.unpublishVersion.notice.refreshFailedTitle"),
+          title: naming("roadmaps.unpublishRoadmap.notice.refreshFailedTitle"),
           line: failures.load("roadmaps", notice.error),
         }
       case "forbidden":
@@ -80,8 +80,8 @@ export function UnpublishRoadmapNotice({
           Icon: CircleAlertIcon,
           title: naming("roadmaps.publishRoadmap.notice.failed.unpublish"),
           line: notice.editLost
-            ? t("roadmaps.publishVersion.notice.forbiddenEditLost")
-            : t("roadmaps.unpublishVersion.notice.forbiddenPublishOnly"),
+            ? t("roadmaps.publication.forbiddenEditLost")
+            : t("roadmaps.unpublishRoadmap.notice.forbiddenPublishOnly"),
         }
       case "failed":
         return {

@@ -1,13 +1,8 @@
-import { InfoIcon, TriangleAlertIcon } from "lucide-react"
+import { TriangleAlertIcon } from "lucide-react"
 import { useRef } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
-import {
-  Alert,
-  AlertAction,
-  AlertContent,
-  AlertDescription,
-} from "@/components/ui/alert"
+import { Alert, AlertContent, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -22,10 +17,11 @@ import {
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
 
 import { ContentText } from "../components/content-text"
+import { SnapshotSavedLine } from "../components/snapshot-saved-line"
 import { formatPublishedDate } from "../format-published-date"
 import { formatSnapshotAuthor } from "../format-snapshot-author"
 import { formatSnapshotTime } from "../format-snapshot-time"
-import { PublicationExpiredAlert } from "./publication-expired-alert"
+import { PublicationSessionRecheck } from "./publication-session-recheck"
 import { useFocusNoticeOnClose } from "./use-focus-notice-on-close"
 import type { UnpublishRoadmapState } from "./use-unpublish-roadmap"
 
@@ -39,10 +35,10 @@ export interface UnpublishRoadmapDialogProps {
 /**
  * API-mode `More -> Unpublish roadmap` confirmation dialog (`2B5`, `STY-218` S3, S7,
  * D5, D7): shows the currently published version when known, warns explicitly that
- * unpublishing removes whichever version is published when processed (even one a co-lead
- * just substituted), confirms all saved versions and the shared draft stay in the
- * editor without falling back to an older version, focuses **Cancel** on open, and
- * restores focus to **More** on cancellation.
+ * unpublishing removes whichever version is published when your request arrives (even
+ * one a co-lead just substituted), confirms all saved versions and the shared draft stay
+ * in the editor without falling back to an older version, focuses **Cancel** on open,
+ * and restores focus to **More** (or fallback if detached) on dismissal.
  */
 export function UnpublishRoadmapDialog({
   state,
@@ -91,7 +87,11 @@ export function UnpublishRoadmapDialog({
         closeLabel={t("common.close")}
         closeDisabled={pending}
         initialFocus={cancelRef}
-        finalFocus={() => outcome.finalFocus(state.trigger ?? returnTo())}
+        finalFocus={() =>
+          outcome.finalFocus(
+            state.trigger?.isConnected ? state.trigger : returnTo(),
+          )
+        }
       >
         <DialogHeader>
           <DialogTitle>
@@ -101,38 +101,28 @@ export function UnpublishRoadmapDialog({
             />
           </DialogTitle>
           <DialogDescription>
-            {t("roadmaps.unpublishVersion.keepsVersions")}
+            {t("roadmaps.unpublishRoadmap.keepsVersions")}
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
           <div className="flex flex-col gap-1 rounded-md border border-border bg-muted p-3.5 text-body-xs">
             <p className="font-bold text-foreground">
-              {t("roadmaps.unpublishVersion.currentlyPublished")}
+              {t("roadmaps.unpublishRoadmap.currentlyPublished")}
             </p>
             {publishedSnapshot.status === "loading" ? (
               <p className="text-muted-foreground">
-                {t("roadmaps.publishVersion.replaces.checking")}
+                {t("roadmaps.publication.checkingCurrent")}
               </p>
-            ) : savedTime !== undefined && author !== null ? (
-              <p className="text-foreground">
-                <Trans
-                  i18nKey="roadmaps.publishVersion.savedOnBy"
-                  values={{ author }}
-                  components={{
-                    time: (
-                      <time
-                        dateTime={savedMeta?.createdAt}
-                        className="font-mono font-bold tabular-nums"
-                      >
-                        {savedTime}
-                      </time>
-                    ),
-                  }}
-                />
-              </p>
+            ) : savedMeta !== null && author !== null ? (
+              <SnapshotSavedLine
+                createdAt={savedMeta.createdAt}
+                savedTime={savedTime}
+                author={author}
+                className="text-foreground"
+              />
             ) : publishedDate !== undefined ? (
               <p className="text-foreground">
-                {t("roadmaps.unpublishVersion.publishedOn", {
+                {t("roadmaps.unpublishRoadmap.publishedOn", {
                   date: publishedDate,
                 })}
               </p>
@@ -143,7 +133,7 @@ export function UnpublishRoadmapDialog({
             <TriangleAlertIcon aria-hidden="true" />
             <AlertContent>
               <AlertDescription>
-                <p>{t("roadmaps.unpublishVersion.raceWarning")}</p>
+                <p>{t("roadmaps.unpublishRoadmap.raceWarning")}</p>
               </AlertDescription>
             </AlertContent>
           </Alert>
@@ -151,58 +141,18 @@ export function UnpublishRoadmapDialog({
           {(privateEditCount > 0 || hasServerPrivateEdits) && (
             <p className="text-body-xs text-muted-foreground">
               {privateEditCount > 0
-                ? t("roadmaps.unpublishVersion.keepsPrivateEdits", {
+                ? t("roadmaps.unpublishRoadmap.keepsPrivateEdits", {
                     count: privateEditCount,
                   })
-                : t("roadmaps.unpublishVersion.keepsPrivateEditsServer")}
+                : t("roadmaps.unpublishRoadmap.keepsPrivateEditsServer")}
             </p>
           )}
 
-          {expired && (
-            <PublicationExpiredAlert onConnected={state.retryRecheck} />
-          )}
-
-          {!expired && recheck === "rechecking" && (
-            <Alert role="status" variant="info">
-              <InfoIcon aria-hidden="true" />
-              <AlertContent>
-                <AlertDescription>
-                  {t("roadmaps.publishVersion.expired.rechecking")}
-                </AlertDescription>
-              </AlertContent>
-            </Alert>
-          )}
-
-          {!expired && recheck === "rechecked" && (
-            <Alert role="status" variant="info">
-              <InfoIcon aria-hidden="true" />
-              <AlertContent>
-                <AlertDescription>
-                  {t("roadmaps.publishVersion.expired.rechecked")}
-                </AlertDescription>
-              </AlertContent>
-            </Alert>
-          )}
-
-          {!expired && recheck === "failed" && (
-            <Alert variant="warning">
-              <TriangleAlertIcon aria-hidden="true" />
-              <AlertContent>
-                <AlertDescription>
-                  {t("roadmaps.publishVersion.expired.recheckFailed")}
-                </AlertDescription>
-              </AlertContent>
-              <AlertAction>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={state.retryRecheck}
-                >
-                  {t("common.retry")}
-                </Button>
-              </AlertAction>
-            </Alert>
-          )}
+          <PublicationSessionRecheck
+            expired={expired}
+            recheck={recheck}
+            onRetryRecheck={state.retryRecheck}
+          />
         </DialogBody>
         <DialogFooter>
           <Button

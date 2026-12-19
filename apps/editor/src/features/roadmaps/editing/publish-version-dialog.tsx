@@ -1,6 +1,6 @@
 import { Link, useRouter } from "@tanstack/react-router"
 import { InfoIcon, RotateCwIcon, TriangleAlertIcon } from "lucide-react"
-import { useRef } from "react"
+import { use, useRef } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
 import { actionLinkClasses } from "@/components/layout/text-link-classes"
@@ -25,11 +25,14 @@ import type { RoadmapSnapshotDetail } from "@/domain/roadmap/roadmap-snapshot"
 import { cn } from "@/lib/utils"
 
 import { ContentText } from "../components/content-text"
+import { SnapshotSavedLine } from "../components/snapshot-saved-line"
 import { formatPublishedDate } from "../format-published-date"
 import { formatSnapshotTime } from "../format-snapshot-time"
 import { useWorkspaceLinks } from "../navigation/workspace-links"
+import { RoadmapScopeContext } from "../roadmap-scope"
 import { snapshotBannerFacts } from "../snapshot-banner-facts"
-import { PublicationExpiredAlert } from "./publication-expired-alert"
+import { useHeldState } from "./held-state-context"
+import { PublicationSessionRecheck } from "./publication-session-recheck"
 import { useFocusNoticeOnClose } from "./use-focus-notice-on-close"
 import type { SnapshotPublicationReviewState } from "./use-snapshot-publication-review"
 
@@ -53,11 +56,13 @@ export interface PublishVersionDialogProps {
  *   without ever retargeting `snapshotId`.
  * - Warns on zero public items alongside any private-edits warning (`D4`), offering
  *   **Return to draft to save** / **Return to draft to retry** with no publish intent
- *   (`D8`), or `S8` **Retry** while still permitting publication of this saved version.
+ *   focusing the draft's split button (`D8`), or `S8` **Retry** while still permitting
+ *   publication of this saved version.
  * - Handles co-lead `409` conflict refresh in-place (`3W1`/`3W4`/already-published) and
  *   `3R3` expired-session recheck without auto-submitting.
  * - Scrolls its body cleanly with pinned header/footer on desktop and 375 px phone,
- *   starts keyboard focus on **Cancel**, and restores trigger focus on cancellation.
+ *   starts keyboard focus on **Cancel**, and restores focus to the trigger (or banner
+ *   fallback if the trigger unmounted) on dismissal.
  */
 export function PublishVersionDialog({
   roadmapId,
@@ -69,6 +74,8 @@ export function PublishVersionDialog({
   const { t } = useTranslation()
   const router = useRouter()
   const links = useWorkspaceLinks()
+  const tenantSlug = use(RoadmapScopeContext)
+  const { draftSession } = useHeldState()
   const cancelRef = useRef<HTMLButtonElement>(null)
   const outcome = useFocusNoticeOnClose(state.open, notice)
 
@@ -103,7 +110,7 @@ export function PublishVersionDialog({
   const replacesText = (() => {
     if (isFirstPublish) return t("roadmaps.publishVersion.replaces.first")
     if (replacedSnapshot.status === "loading") {
-      return t("roadmaps.publishVersion.replaces.checking")
+      return t("roadmaps.publication.checkingCurrent")
     }
     if (replacedTime !== undefined) {
       return t("roadmaps.publishVersion.replaces.dated", { date: replacedTime })
@@ -122,12 +129,50 @@ export function PublishVersionDialog({
     recheck === "rechecking" ||
     recheck === "failed" ||
     privateEdits.kind === "checking" ||
+    replacedSnapshot.status === "loading" ||
     hasActiveWriteHold
 
   const returnToDraft = () => {
+    // `D8`: carry no publish intent — return straight to the draft's split button.
+    if (tenantSlug !== null) {
+      draftSession.saveReturnState(tenantSlug, roadmapId, {
+        scrollY: 0,
+        focusTarget: "save",
+      })
+    }
     state.cancel()
     void router.navigate(links.roadmap(roadmapId))
   }
+
+  const privateEditsAlert = (() => {
+    if (isAlreadyPublished) return null
+    if (
+      privateEdits.kind !== "local-synced" &&
+      privateEdits.kind !== "server-present" &&
+      privateEdits.kind !== "local-unsynced"
+    ) {
+      return null
+    }
+    const title =
+      privateEdits.kind === "local-synced"
+        ? t("roadmaps.publishVersion.privateEdits.syncedTitle", {
+            count: privateEdits.count,
+          })
+        : privateEdits.kind === "server-present"
+          ? t("roadmaps.publishVersion.privateEdits.syncedTitleServer")
+          : t("roadmaps.publishVersion.privateEdits.unsyncedTitle", {
+              count: privateEdits.count,
+            })
+    const body =
+      privateEdits.kind === "local-unsynced"
+        ? t("roadmaps.publishVersion.privateEdits.unsyncedBody")
+        : t("roadmaps.publishVersion.privateEdits.syncedBody")
+    const actionLabel =
+      privateEdits.kind === "local-unsynced"
+        ? t("roadmaps.publishVersion.privateEdits.returnToDraftRetry")
+        : t("roadmaps.publishVersion.privateEdits.returnToDraftSave")
+    return { title, body, actionLabel }
+  })()
 
   return (
     <Dialog
@@ -142,7 +187,11 @@ export function PublishVersionDialog({
         closeLabel={t("common.close")}
         closeDisabled={pending}
         initialFocus={cancelRef}
-        finalFocus={() => outcome.finalFocus(state.trigger ?? returnTo())}
+        finalFocus={() =>
+          outcome.finalFocus(
+            state.trigger?.isConnected ? state.trigger : returnTo(),
+          )
+        }
       >
         <DialogHeader>
           <DialogTitle>
@@ -160,7 +209,9 @@ export function PublishVersionDialog({
             )}
           </DialogTitle>
         </DialogHeader>
+
         <DialogBody>
+          {/* Exact chosen snapshot summary: save time, author, public item count and full save note (D3). */}
           <div
             data-slot="publish-version-summary"
             className="flex flex-col gap-1.5 rounded-md border border-border bg-muted p-3.5 text-body-xs"
@@ -168,26 +219,12 @@ export function PublishVersionDialog({
             <p className="text-body font-bold text-foreground">
               <ContentText value={snapshot.roadmap.title} />
             </p>
-            <p className="text-foreground">
-              {savedTime !== undefined ? (
-                <Trans
-                  i18nKey="roadmaps.publishVersion.savedOnBy"
-                  values={{ author }}
-                  components={{
-                    time: (
-                      <time
-                        dateTime={snapshot.createdAt}
-                        className="font-mono font-bold tabular-nums"
-                      >
-                        {savedTime}
-                      </time>
-                    ),
-                  }}
-                />
-              ) : (
-                t("roadmaps.publishVersion.savedByOnly", { author })
-              )}
-            </p>
+            <SnapshotSavedLine
+              createdAt={snapshot.createdAt}
+              savedTime={savedTime}
+              author={author}
+              className="text-foreground"
+            />
             {note !== null && (
               <p className="wrap-anywhere whitespace-pre-line text-foreground">
                 {note}
@@ -212,32 +249,12 @@ export function PublishVersionDialog({
                     : t("roadmaps.publishVersion.unchangedDraft.plain")}
                 </p>
               )}
-            </div>
-          )}
-
-          {staleLatestWording && !isAlreadyPublished && (
-            <Alert role="status" variant="info">
-              <InfoIcon aria-hidden="true" />
-              <AlertContent>
-                <AlertDescription>
+              {staleLatestWording && (
+                <p className="text-body-xs text-muted-foreground">
                   {t("roadmaps.publishVersion.newerDraftFound")}
-                </AlertDescription>
-              </AlertContent>
-            </Alert>
-          )}
-
-          {conflict?.kind === "already-published" && (
-            <Alert role="status" variant="info">
-              <InfoIcon aria-hidden="true" />
-              <AlertContent>
-                <AlertTitle>
-                  {t("roadmaps.publishVersion.conflict.alreadyPublishedTitle")}
-                </AlertTitle>
-                <AlertDescription>
-                  {t("roadmaps.publishVersion.conflict.alreadyPublishedBody")}
-                </AlertDescription>
-              </AlertContent>
-            </Alert>
+                </p>
+              )}
+            </div>
           )}
 
           {conflict?.kind === "replaced" && (
@@ -268,10 +285,7 @@ export function PublishVersionDialog({
                         onClick={() => {
                           state.cancel()
                         }}
-                        className={cn(
-                          actionLinkClasses,
-                          "text-link hover:text-link-hover",
-                        )}
+                        className={cn(actionLinkClasses, "text-body-xs")}
                       >
                         {t("roadmaps.draftStatus.viewPublished")}
                       </Link>
@@ -291,6 +305,20 @@ export function PublishVersionDialog({
                 </AlertTitle>
                 <AlertDescription>
                   {t("roadmaps.publishVersion.conflict.unpublishedBody")}
+                </AlertDescription>
+              </AlertContent>
+            </Alert>
+          )}
+
+          {isAlreadyPublished && (
+            <Alert variant="info">
+              <InfoIcon aria-hidden="true" />
+              <AlertContent>
+                <AlertTitle>
+                  {t("roadmaps.publishVersion.conflict.alreadyPublishedTitle")}
+                </AlertTitle>
+                <AlertDescription>
+                  {t("roadmaps.publishVersion.conflict.alreadyPublishedBody")}
                 </AlertDescription>
               </AlertContent>
             </Alert>
@@ -316,55 +344,13 @@ export function PublishVersionDialog({
             </p>
           )}
 
-          {!isAlreadyPublished &&
-            (privateEdits.kind === "local-synced" ||
-              privateEdits.kind === "server-present") && (
-              <Alert variant="warning">
-                <TriangleAlertIcon aria-hidden="true" />
-                <AlertContent>
-                  <AlertTitle>
-                    {privateEdits.kind === "local-synced"
-                      ? t("roadmaps.publishVersion.privateEdits.syncedTitle", {
-                          count: privateEdits.count,
-                        })
-                      : t(
-                          "roadmaps.publishVersion.privateEdits.syncedTitleServer",
-                        )}
-                  </AlertTitle>
-                  <AlertDescription>
-                    <p>
-                      {t("roadmaps.publishVersion.privateEdits.syncedBody")}
-                    </p>
-                    <div className="mt-2.5">
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        disabled={pending}
-                        onClick={returnToDraft}
-                      >
-                        {t(
-                          "roadmaps.publishVersion.privateEdits.returnToDraftSave",
-                        )}
-                      </Button>
-                    </div>
-                  </AlertDescription>
-                </AlertContent>
-              </Alert>
-            )}
-
-          {!isAlreadyPublished && privateEdits.kind === "local-unsynced" && (
+          {privateEditsAlert !== null && (
             <Alert variant="warning">
               <TriangleAlertIcon aria-hidden="true" />
               <AlertContent>
-                <AlertTitle>
-                  {t("roadmaps.publishVersion.privateEdits.unsyncedTitle", {
-                    count: privateEdits.count,
-                  })}
-                </AlertTitle>
+                <AlertTitle>{privateEditsAlert.title}</AlertTitle>
                 <AlertDescription>
-                  <p>
-                    {t("roadmaps.publishVersion.privateEdits.unsyncedBody")}
-                  </p>
+                  <p>{privateEditsAlert.body}</p>
                   <div className="mt-2.5">
                     <Button
                       variant="secondary"
@@ -372,9 +358,7 @@ export function PublishVersionDialog({
                       disabled={pending}
                       onClick={returnToDraft}
                     >
-                      {t(
-                        "roadmaps.publishVersion.privateEdits.returnToDraftRetry",
-                      )}
+                      {privateEditsAlert.actionLabel}
                     </Button>
                   </div>
                 </AlertDescription>
@@ -390,74 +374,30 @@ export function PublishVersionDialog({
                   {t("roadmaps.publishVersion.privateEdits.checkFailedTitle")}
                 </AlertTitle>
                 <AlertDescription>
-                  <p>
-                    {t("roadmaps.publishVersion.privateEdits.checkFailedBody")}
-                  </p>
-                  <div className="mt-2.5">
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      disabled={pending}
-                      onClick={state.retryPrivateEditsCheck}
-                    >
-                      <RotateCwIcon
-                        data-icon="inline-start"
-                        aria-hidden="true"
-                      />
-                      {t("common.retry")}
-                    </Button>
-                  </div>
-                </AlertDescription>
-              </AlertContent>
-            </Alert>
-          )}
-
-          {expired && (
-            <PublicationExpiredAlert onConnected={state.retryRecheck} />
-          )}
-
-          {!expired && recheck === "rechecking" && (
-            <Alert role="status" variant="info">
-              <InfoIcon aria-hidden="true" />
-              <AlertContent>
-                <AlertDescription>
-                  {t("roadmaps.publishVersion.expired.rechecking")}
-                </AlertDescription>
-              </AlertContent>
-            </Alert>
-          )}
-
-          {!expired && recheck === "rechecked" && (
-            <Alert role="status" variant="info">
-              <InfoIcon aria-hidden="true" />
-              <AlertContent>
-                <AlertDescription>
-                  {t("roadmaps.publishVersion.expired.rechecked")}
-                </AlertDescription>
-              </AlertContent>
-            </Alert>
-          )}
-
-          {!expired && recheck === "failed" && (
-            <Alert variant="warning">
-              <TriangleAlertIcon aria-hidden="true" />
-              <AlertContent>
-                <AlertDescription>
-                  {t("roadmaps.publishVersion.expired.recheckFailed")}
+                  {t("roadmaps.publishVersion.privateEdits.checkFailedBody")}
                 </AlertDescription>
               </AlertContent>
               <AlertAction>
                 <Button
                   variant="secondary"
                   size="sm"
-                  onClick={state.retryRecheck}
+                  disabled={pending || hasActiveWriteHold}
+                  onClick={state.retryPrivateEditsCheck}
                 >
+                  <RotateCwIcon aria-hidden="true" />
                   {t("common.retry")}
                 </Button>
               </AlertAction>
             </Alert>
           )}
+
+          <PublicationSessionRecheck
+            expired={expired}
+            recheck={recheck}
+            onRetryRecheck={state.retryRecheck}
+          />
         </DialogBody>
+
         <DialogFooter>
           {isAlreadyPublished ? (
             <DialogClose ref={cancelRef}>

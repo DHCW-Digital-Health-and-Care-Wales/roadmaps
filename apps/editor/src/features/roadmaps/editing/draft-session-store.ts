@@ -20,6 +20,7 @@ export type DraftReturnFocusTarget =
   | "snapshots"
   | "publish-roadmap"
   | "publish-latest"
+  | "save"
   | "heading"
 
 /**

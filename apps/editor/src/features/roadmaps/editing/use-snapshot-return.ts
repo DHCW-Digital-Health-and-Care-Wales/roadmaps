@@ -54,6 +54,7 @@ export interface DraftSnapshotReturnOptions {
     RefObject<HTMLButtonElement | null> | undefined
   readonly publishLatestTriggerRef?:
     RefObject<HTMLAnchorElement | null> | undefined
+  readonly saveTriggerRef?: RefObject<HTMLButtonElement | null> | undefined
   readonly headingRef: RefObject<HTMLHeadingElement | null>
 }
 
@@ -83,6 +84,7 @@ export function useDraftSnapshotReturn({
   snapshotsTriggerRef,
   publishRoadmapTriggerRef,
   publishLatestTriggerRef,
+  saveTriggerRef,
   headingRef,
 }: DraftSnapshotReturnOptions) {
   const router = useRouter()
@@ -104,6 +106,8 @@ export function useDraftSnapshotReturn({
           return publishRoadmapTriggerRef?.current ?? null
         case "publish-latest":
           return publishLatestTriggerRef?.current ?? null
+        case "save":
+          return saveTriggerRef?.current ?? null
         case "heading":
           return null
       }
@@ -120,6 +124,7 @@ export function useDraftSnapshotReturn({
     publishLatestTriggerRef,
     publishRoadmapTriggerRef,
     roadmapId,
+    saveTriggerRef,
     snapshotsTriggerRef,
     tenantSlug,
     triggerRef,

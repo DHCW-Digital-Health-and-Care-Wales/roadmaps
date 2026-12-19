@@ -1661,16 +1661,19 @@ export function createScratchSyncController({
     }
   }
 
-  const runPublicationWrite = async <
-    T extends PublishSnapshotActionOutcome | UnpublishRoadmapActionOutcome,
-  >(
+  const runPublicationWrite = async <T extends { readonly status: string }>(
     req: {
       readonly roadmap: Pick<Roadmap, "id" | "itemsLocation" | "canPublish">
-      readonly resolve: (outcome: T) => void
+      readonly resolve: (
+        outcome:
+          | T
+          | { readonly status: "blocked" }
+          | { readonly status: "roadmap-not-found" },
+      ) => void
       readonly reject: (reason: unknown) => void
       settled: boolean
     },
-    send: () => Promise<T>,
+    send: () => Promise<T | { readonly status: "roadmap-not-found" }>,
     runGen: number,
     stamp: WriteStamp,
   ): Promise<void> => {
@@ -1679,7 +1682,7 @@ export function createScratchSyncController({
       return
     }
     if (!req.roadmap.canPublish) {
-      finishOutcome(req, { status: "blocked" } as T)
+      finishOutcome(req, { status: "blocked" })
       return
     }
     try {
@@ -1713,7 +1716,7 @@ export function createScratchSyncController({
         return
       }
       if (appError.kind === "not-found") {
-        finishOutcome(req, { status: "roadmap-not-found" } as T)
+        finishOutcome(req, { status: "roadmap-not-found" })
         return
       }
       // Leave scratch sync phase, version and edits untouched on 403 or transport errors
@@ -2052,7 +2055,18 @@ export function createScratchSyncController({
     options?: RepositoryReadOptions,
   ): Promise<CheckPrivateEditsOutcome> => {
     assertOwnsRoadmap(roadmap)
-    return repository.checkPrivateEdits(roadmap, options)
+    const runGen = generation
+    return repository
+      .checkPrivateEdits(roadmap, options)
+      .catch((caught: unknown) => {
+        if (
+          runGen === generation &&
+          toAppError(caught).kind === "unauthenticated"
+        ) {
+          onUnauthenticated?.()
+        }
+        throw caught
+      })
   }
 
   const publishSnapshot = (

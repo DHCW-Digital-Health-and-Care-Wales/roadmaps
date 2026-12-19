@@ -218,7 +218,9 @@ export async function unpublishRoadmap(
   await page.getByRole("menuitem", { name: "Unpublish roadmap" }).click()
   const dialog = page.getByRole("dialog", { name: `Unpublish ${title}?` })
   await expect(
-    dialog.getByText(/whichever version is published when processed/),
+    dialog.getByText(
+      /whichever version is published when your request arrives/,
+    ),
   ).toBeVisible()
   await dialog.getByRole("button", { name: "Unpublish roadmap" }).click()
   await expect(dialog).toBeHidden()

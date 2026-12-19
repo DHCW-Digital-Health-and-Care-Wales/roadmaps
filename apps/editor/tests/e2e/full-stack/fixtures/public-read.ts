@@ -2,6 +2,11 @@ import { execFile } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import { promisify } from "node:util"
 
+import {
+  type PublicRoadmapsResponse,
+  zPublicRoadmapsResponse,
+} from "@roadmaps/api-types/public"
+
 import { resolveServicePort } from "../../../../../../scripts/worktree/dev-ports.ts"
 
 const execFileAsync = promisify(execFile)
@@ -24,38 +29,15 @@ with TestClient(create_app(load_settings())) as client:
     sys.stdout.write(json.dumps(response.json()))
 `
 
-interface PublicRoadmapItem {
-  readonly placement: string
-  readonly title: { readonly en: string; readonly cy: string | null }
-}
-
-interface PublicRoadmap {
-  readonly slug: string
-  readonly title: { readonly en: string; readonly cy: string | null }
-  readonly statusLabel: {
-    readonly en: string
-    readonly cy: string | null
-  } | null
-  readonly publishedAt: string
-  readonly items: readonly PublicRoadmapItem[]
-}
-
-export interface PublicTenantRoadmaps {
-  readonly tenant: {
-    readonly slug: string
-    readonly name: { readonly en: string; readonly cy: string | null }
-  }
-  readonly roadmaps: readonly PublicRoadmap[]
-}
-
 /**
  * Reads `GET /api/v1/public/{tenantSlug}/roadmaps` through the real FastAPI app running in
  * public mode (`ROADMAPS_SERVE_MODE=public`) connected to the full-stack E2E database as
- * `roadmaps_site_reader_login` (`ADR-018`, `STY-218` S5, D1).
+ * `roadmaps_site_reader_login` (`ADR-015` Roles, `ADR-019` public read, `STY-218` S5, D1),
+ * validating the response against the generated `@roadmaps/api-types/public` contract.
  */
 export async function readPublicRoadmaps(
   tenantSlug: string,
-): Promise<PublicTenantRoadmaps> {
+): Promise<PublicRoadmapsResponse> {
   const cleanEnv: Record<string, string | undefined> = {}
   for (const [key, value] of Object.entries(process.env)) {
     if (!key.startsWith("ROADMAPS_")) cleanEnv[key] = value
@@ -80,5 +62,5 @@ export async function readPublicRoadmaps(
     ],
     { env: cleanEnv, maxBuffer: 10 * 1024 * 1024 },
   )
-  return JSON.parse(stdout) as PublicTenantRoadmaps
+  return zPublicRoadmapsResponse.parse(JSON.parse(stdout))
 }

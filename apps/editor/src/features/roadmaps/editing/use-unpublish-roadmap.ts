@@ -1,17 +1,15 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { use, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { use, useState } from "react"
 
-import { heldApiSessionOf } from "@/domain/auth/auth-client"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { applyPublicationUpdate } from "@/domain/roadmap/roadmap-snapshot"
 import { AuthContext } from "@/features/auth/auth-context"
-import { useAuth } from "@/features/auth/use-auth"
 import { type AppErrorKind, toAppError } from "@/lib/errors"
 
+import type { RefetchRoadmap } from "../hooks/roadmap-queries"
 import { patchQueryData } from "../hooks/use-publish-roadmap-changes"
 import {
   recheckRoadmapAccess,
-  type RoadmapWriteCall,
   type RoadmapWriteScope,
   useRoadmapWriteScope,
   useRoadmapWriteSettlement,
@@ -21,8 +19,6 @@ import {
   useSnapshotMetadataLookup,
 } from "../hooks/use-snapshot-metadata-lookup"
 import { RoadmapScopeContext } from "../roadmap-scope"
-import { holdAfterWrite } from "../write-hold/hold-after-write"
-import { roadmapPageReads } from "../write-hold/read-back"
 import { useHasActiveWriteHold } from "../write-hold/write-hold-context"
 import { countChanges } from "./pending-changes"
 import {
@@ -31,6 +27,11 @@ import {
 } from "./pending-changes-context"
 import type { PublishedStateTrigger } from "./published-state-action"
 import type { UnpublishRoadmapActionOutcome } from "./scratch-sync-policy"
+import { createPublicationSettler } from "./settle-publication-write"
+import {
+  type PublicationRecheckStatus,
+  usePublicationRecheck,
+} from "./use-publication-recheck"
 import {
   useScratchSyncController,
   useScratchSyncSnapshot,
@@ -42,8 +43,6 @@ export type UnpublishRoadmapNoticeOutcome =
   | { readonly kind: "refresh-failed"; readonly error: AppErrorKind }
   | { readonly kind: "forbidden"; readonly editLost: boolean }
   | { readonly kind: "failed"; readonly error: AppErrorKind }
-
-type UnpublishRecheckState = "idle" | "rechecking" | "rechecked" | "failed"
 
 export interface UnpublishRoadmapState {
   /** Header trigger wired into `More -> Unpublish roadmap` (`STY-218` D5). */
@@ -61,7 +60,7 @@ export interface UnpublishRoadmapState {
   readonly hasServerPrivateEdits: boolean
   /** Whether the session expired while the dialog is open (`3R3`, never auto-submitting). */
   readonly expired: boolean
-  readonly recheck: UnpublishRecheckState
+  readonly recheck: PublicationRecheckStatus
   readonly retryRecheck: () => void
   readonly cancel: () => void
   readonly confirm: () => void
@@ -78,25 +77,19 @@ export interface UnpublishRoadmapState {
  * 3. Sends `POST …/unpublish` (`{}`) through `ScratchSyncController.unpublishRoadmap`
  *    under single-replay idempotency and start-bound tenant/person scope, never writing
  *    private scratch or touching the Google Sheets toggle.
- * 4. Reconciles cached roadmap status (respecting publication precedence) and both
- *    snapshot history filters (`all` and `published`), and applies Pass 2 recovery
- *    (`3W2` write hold, `3W3` distinguishing lost `canPublish` vs lost `canEdit`,
- *    `3R3` expired-session recheck without auto-submitting).
+ * 4. Reconciles cached roadmap status (respecting server-timestamp publication
+ *    precedence) and both snapshot history filters (`all` and `published`), and applies
+ *    Pass 2 recovery (`3W2` write hold, `3W3` distinguishing lost `canPublish` vs lost
+ *    `canEdit`, `3R3` expired-session recheck via `usePublicationRecheck`).
  */
 export function useUnpublishRoadmap(
   roadmap: Roadmap,
-  refetchList: () => Promise<{
-    isError: boolean
-    error?: unknown
-    data?: Roadmap | null | undefined
-  }>,
+  refetchList: RefetchRoadmap,
 ): UnpublishRoadmapState {
   const store = usePendingChangesStore()
   const queryClient = useQueryClient()
   const tenantSlug = use(RoadmapScopeContext)
   const auth = use(AuthContext)
-  const { state: authState } = useAuth()
-  const personId = heldApiSessionOf(authState)?.personId ?? null
   const startScope = useRoadmapWriteScope()
   const settleWrite = useRoadmapWriteSettlement(roadmap.id)
   const hasActiveWriteHold = useHasActiveWriteHold()
@@ -110,12 +103,62 @@ export function useUnpublishRoadmap(
   const [trigger, setTrigger] = useState<HTMLElement | null>(null)
   const [target, setTarget] = useState<Roadmap | null>(null)
   const [confirmed, setConfirmed] = useState(false)
-  const [expiredInDialog, setExpiredInDialog] = useState(false)
-  const [recheck, setRecheck] = useState<UnpublishRecheckState>("idle")
   const [noticeState, setNoticeState] = useState<{
     readonly notice: UnpublishRoadmapNoticeOutcome
     readonly scope: RoadmapWriteScope
   } | null>(null)
+
+  const recordForbidden = (
+    fresh: Roadmap | undefined,
+    scope: RoadmapWriteScope,
+  ) => {
+    const editLost = fresh ? !fresh.canEdit : false
+    if (fresh !== undefined && !fresh.canEdit) {
+      void controller?.syncAccess(fresh, [])
+    }
+    // When edit access was lost while local edits remain on the draft page, `1A4`
+    // ScratchSyncNotice carries STY-181's private-copy removal notice; when only
+    // `canPublish` ended (or no local edits exist), show our targeted notice.
+    if (!(
+      editLost && countChanges(store.getSnapshot().changes.get(roadmap.id)) > 0
+    )) {
+      setNoticeState({
+        notice: { kind: "forbidden", editLost },
+        scope,
+      })
+    }
+  }
+
+  const recheckHandle = usePublicationRecheck({
+    open,
+    refetchRoadmap: refetchList,
+    onMissing: () => {
+      closeConfirmation()
+      store.removeRoadmap(roadmap.id)
+    },
+    onForbidden: (fresh, scope) => {
+      closeConfirmation()
+      recordForbidden(fresh, scope)
+    },
+    onFresh: (fresh, scope) => {
+      if (!fresh.published) {
+        closeConfirmation()
+        setNoticeState({
+          notice: { kind: "already-unpublished" },
+          scope,
+        })
+        return
+      }
+      setTarget(fresh)
+    },
+  })
+
+  const closeConfirmation = () => {
+    setOpen(false)
+    setTarget(null)
+    setConfirmed(false)
+    recheckHandle.reset()
+  }
 
   const generation = scratchSnapshot?.generation ?? 0
   const [seenScope, setSeenScope] = useState({ controller, generation })
@@ -131,25 +174,18 @@ export function useUnpublishRoadmap(
       setNoticeState(null)
     }
     if (open && !confirmed) {
-      setOpen(false)
-      setTarget(null)
-      setExpiredInDialog(false)
-      setRecheck("idle")
+      closeConfirmation()
     }
   }
-
-  const sessionExpired = authState.status === "expired"
-  const expired = open && (sessionExpired || expiredInDialog)
 
   // Close an unconfirmed dialog if the member switched or signed out cleanly.
   if (
     open &&
     !confirmed &&
-    !expired &&
+    !recheckHandle.expired &&
     (!roadmap.canPublish || controller === null)
   ) {
-    setOpen(false)
-    setTarget(null)
+    closeConfirmation()
   }
 
   const dismissNotice = () => {
@@ -162,13 +198,7 @@ export function useUnpublishRoadmap(
   const publishedSnapshot = useSnapshotMetadataLookup(
     open ? activeTarget : null,
     publishedSnapshotId,
-    open && !expired && publishedSnapshotId !== null,
-    {
-      onUnauthenticated: () => {
-        setExpiredInDialog(true)
-        auth?.reportUnauthenticated()
-      },
-    },
+    open && !recheckHandle.expired && publishedSnapshotId !== null,
   )
 
   const pending =
@@ -177,88 +207,6 @@ export function useUnpublishRoadmap(
     snapshot.publishing.has(roadmap.id)
   const privateEditCount = countChanges(snapshot.changes.get(roadmap.id))
   const hasServerPrivateEdits = activeTarget.hasScratch
-
-  const runRecheckRef = useRef<() => void>(() => undefined)
-
-  const recheckStatusAfterReconnect = () => {
-    const scope = startScope()
-    setRecheck("rechecking")
-    void refetchList().then((result) => {
-      if (scope.letGo()) return
-      if (result.isError) {
-        const appError = toAppError(result.error)
-        if (appError.kind === "unauthenticated") {
-          setExpiredInDialog(true)
-          setRecheck("idle")
-          auth?.reportUnauthenticated()
-          return
-        }
-        setRecheck("failed")
-        return
-      }
-      const fresh = result.data
-      if (!fresh) {
-        setOpen(false)
-        setTarget(null)
-        setRecheck("idle")
-        store.removeRoadmap(roadmap.id)
-        return
-      }
-      if (!fresh.canPublish) {
-        setOpen(false)
-        setTarget(null)
-        setRecheck("idle")
-        setNoticeState({
-          notice: { kind: "forbidden", editLost: !fresh.canEdit },
-          scope,
-        })
-        return
-      }
-      if (!fresh.published) {
-        setOpen(false)
-        setTarget(null)
-        setRecheck("idle")
-        setNoticeState({
-          notice: { kind: "already-unpublished" },
-          scope,
-        })
-        return
-      }
-      setTarget(fresh)
-      setExpiredInDialog(false)
-      setRecheck("rechecked")
-    })
-  }
-  useLayoutEffect(() => {
-    runRecheckRef.current = recheckStatusAfterReconnect
-  })
-
-  // `3R3`: when the same person reconnects while the dialog is open after a 401,
-  // recheck access and publication status automatically — never auto-submit!
-  const sawAuthExpiredRef = useRef(false)
-  const expiredPersonRef = useRef<string | null>(null)
-  useEffect(() => {
-    if (!open) {
-      sawAuthExpiredRef.current = false
-      expiredPersonRef.current = null
-      return
-    }
-    if (authState.status === "expired") {
-      sawAuthExpiredRef.current = true
-      if (personId !== null) expiredPersonRef.current = personId
-      return
-    }
-    if (
-      sawAuthExpiredRef.current &&
-      authState.status === "connected" &&
-      (expiredPersonRef.current === null ||
-        personId === expiredPersonRef.current)
-    ) {
-      sawAuthExpiredRef.current = false
-      expiredPersonRef.current = null
-      runRecheckRef.current()
-    }
-  }, [authState.status, open, personId])
 
   const ask = (from?: HTMLElement | null) => {
     if (
@@ -280,25 +228,23 @@ export function useUnpublishRoadmap(
         if (scope.letGo()) return
         if (result.isError) {
           const appError = toAppError(result.error)
-          if (appError.kind === "unauthenticated") {
-            auth?.reportUnauthenticated()
-            return
-          }
+          if (appError.kind === "unauthenticated") return
           if (appError.kind === "forbidden") {
-            void Promise.all(
+            return Promise.all(
               recheckRoadmapAccess(queryClient, auth, tenantSlug),
-            )
-            setNoticeState({
-              notice: { kind: "forbidden", editLost: !roadmap.canEdit },
-              scope,
+            ).then(() => {
+              if (scope.letGo()) return
+              const refreshed = queryClient
+                .getQueryData<readonly Roadmap[]>(scope.keys.list())
+                ?.find((each) => each.id === roadmap.id)
+              recordForbidden(refreshed, scope)
             })
-            return
           }
           setNoticeState({
             notice: { kind: "refresh-failed", error: appError.kind },
             scope,
           })
-          return
+          return undefined
         }
         const fresh = result.data
         if (!fresh) {
@@ -306,10 +252,7 @@ export function useUnpublishRoadmap(
           return
         }
         if (!fresh.canPublish) {
-          setNoticeState({
-            notice: { kind: "forbidden", editLost: !fresh.canEdit },
-            scope,
-          })
+          recordForbidden(fresh, scope)
           return
         }
         if (!fresh.published) {
@@ -321,9 +264,9 @@ export function useUnpublishRoadmap(
         }
         setTarget(fresh)
         setConfirmed(false)
-        setExpiredInDialog(false)
-        setRecheck("idle")
+        recheckHandle.reset()
         setOpen(true)
+        return undefined
       })
       .finally(() => {
         setRefreshing(false)
@@ -333,28 +276,13 @@ export function useUnpublishRoadmap(
   const write = (currentTarget: Roadmap): Promise<boolean> => {
     if (controller === null) return Promise.resolve(true)
     const scope = startScope()
-    const startedAtMs = Date.now()
-    const settle = (
-      result: UnpublishRoadmapActionOutcome | null,
-      error: Error | null,
-    ): Promise<{ readonly readBack: boolean; readonly letGo: boolean }> => {
-      const call: RoadmapWriteCall = { scope, readBack: false }
-      return settleWrite(result, error, call).then(() => ({
-        readBack: call.readBack,
-        letGo: scope.letGo(),
-      }))
-    }
-    const hold = (answer: "landed" | "lost", readBack: boolean) =>
-      holdAfterWrite(
-        scope.hold,
-        {
-          write: "unpublished",
-          reads: roadmapPageReads(roadmap.id),
-          since: scope.since,
-        },
-        answer,
-        readBack,
-      )
+    const basePublication = currentTarget.draftStatus?.publication ?? null
+    const settler = createPublicationSettler<UnpublishRoadmapActionOutcome>({
+      roadmapId: roadmap.id,
+      writeKind: "unpublished",
+      scope,
+      settleWrite,
+    })
 
     return controller.unpublishRoadmap(currentTarget).then(
       (result) => {
@@ -367,41 +295,26 @@ export function useUnpublishRoadmap(
         }
         store.clearDraftNotice(roadmap.id)
         switch (result.status) {
-          case "unpublished": {
+          case "unpublished":
             patchQueryData<readonly Roadmap[]>(
               queryClient,
               scope.keys.list(),
               (roadmaps) =>
                 applyPublicationUpdate(roadmaps, result.roadmap, {
                   replayed: result.replayed,
-                  startedAtMs,
+                  expectedPublishedAt: basePublication?.publishedAt,
+                  expectedPublishedSnapshotId:
+                    basePublication?.snapshotId ?? null,
                 }),
             )
-            return settle(result, null).then(({ readBack, letGo }) => {
-              if (letGo) return true
-              const holding = hold("landed", readBack)
-              if (!holding) {
-                setNoticeState({ notice: { kind: "unpublished" }, scope })
-                return true
-              }
-              void holding.then(() => {
-                if (scope.letGo()) return
-                setNoticeState({ notice: { kind: "unpublished" }, scope })
-              })
-              return true
+            return settler.settleLanded(result, () => {
+              setNoticeState({ notice: { kind: "unpublished" }, scope })
             })
-          }
           case "unconfirmed":
-            return settle(result, null).then(({ readBack, letGo }) => {
-              if (letGo) return true
-              void hold("lost", readBack)
-              return true
-            })
+            return settler.settleUnconfirmed(result)
           case "roadmap-not-found":
-            return settle(result, null).then(({ letGo }) => {
-              if (letGo) return true
+            return settler.settleNotFound(result, () => {
               store.removeRoadmap(roadmap.id)
-              return true
             })
         }
       },
@@ -410,32 +323,19 @@ export function useUnpublishRoadmap(
         if (scope.letGo()) return true
         if (appError.kind === "unauthenticated") {
           // `3R3`: keep the dialog open so the member can sign in again in a new tab
-          // and recheck before reconfirming — never auto-submit!
-          setExpiredInDialog(true)
+          // and recheck before reconfirming — 401 was already reported centrally.
+          recheckHandle.markExpired()
           setConfirmed(false)
-          auth?.reportUnauthenticated()
           return false
         }
-        return settle(null, appError).then(({ letGo }) => {
+        return settler.settle(null, appError).then(({ letGo }) => {
           if (letGo) return true
           if (appError.kind === "forbidden") {
             store.clearDraftNotice(roadmap.id)
             const refreshed = queryClient
               .getQueryData<readonly Roadmap[]>(scope.keys.list())
               ?.find((each) => each.id === roadmap.id)
-            const editLost = refreshed ? !refreshed.canEdit : false
-            // When edit access was lost while local edits remain, `1A4` ScratchSyncNotice
-            // carries STY-181's private-copy removal notice; when only `canPublish` ended
-            // (or no local edits exist), show our targeted notice without false claims.
-            if (!(
-              editLost &&
-              countChanges(store.getSnapshot().changes.get(roadmap.id)) > 0
-            )) {
-              setNoticeState({
-                notice: { kind: "forbidden", editLost },
-                scope,
-              })
-            }
+            recordForbidden(refreshed, scope)
             return true
           }
           setNoticeState({
@@ -446,6 +346,38 @@ export function useUnpublishRoadmap(
         })
       },
     )
+  }
+
+  const cancel = () => {
+    if (pending) return
+    closeConfirmation()
+  }
+
+  const confirm = () => {
+    if (
+      !open ||
+      pending ||
+      recheckHandle.expired ||
+      recheckHandle.recheck === "rechecking" ||
+      recheckHandle.recheck === "failed" ||
+      hasActiveWriteHold ||
+      !roadmap.canPublish ||
+      controller === null
+    ) {
+      return
+    }
+    const currentTarget = target ?? roadmap
+    setConfirmed(true)
+    setWriting(true)
+    void write(currentTarget)
+      .then((shouldClose) => {
+        if (shouldClose) {
+          closeConfirmation()
+        }
+      })
+      .finally(() => {
+        setWriting(false)
+      })
   }
 
   const available =
@@ -460,55 +392,21 @@ export function useUnpublishRoadmap(
     headerTrigger: {
       publishing: false,
       available,
-      pending: pending || refreshing,
+      pending: refreshing || pending,
       ask,
     },
     open,
     pending,
     trigger,
-    target: activeTarget,
+    target,
     publishedSnapshot,
     privateEditCount,
     hasServerPrivateEdits,
-    expired,
-    recheck,
-    retryRecheck: recheckStatusAfterReconnect,
-    cancel: () => {
-      if (pending) return
-      setOpen(false)
-      setTarget(null)
-      setExpiredInDialog(false)
-      setRecheck("idle")
-    },
-    confirm: () => {
-      if (
-        !open ||
-        pending ||
-        expired ||
-        recheck === "rechecking" ||
-        recheck === "failed" ||
-        hasActiveWriteHold ||
-        !activeTarget.canPublish ||
-        controller === null
-      ) {
-        return
-      }
-      setNoticeState(null)
-      setConfirmed(true)
-      setWriting(true)
-      void write(activeTarget)
-        .then((shouldClose) => {
-          if (shouldClose) {
-            setOpen(false)
-            setTarget(null)
-            setExpiredInDialog(false)
-            setRecheck("idle")
-          }
-        })
-        .finally(() => {
-          setWriting(false)
-        })
-    },
+    expired: recheckHandle.expired,
+    recheck: recheckHandle.recheck,
+    retryRecheck: recheckHandle.retryRecheck,
+    cancel,
+    confirm,
     notice: noticeState?.notice ?? null,
     dismissNotice,
   }

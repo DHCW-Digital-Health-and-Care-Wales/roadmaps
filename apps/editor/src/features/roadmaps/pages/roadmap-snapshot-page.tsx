@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { FileWarningIcon, LockKeyholeIcon, MapPinOffIcon } from "lucide-react"
-import { type ReactNode, use, useEffect, useRef } from "react"
+import { type ReactNode, use, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { LEFT_OUT } from "@/components/layout/left-out"
@@ -42,7 +42,7 @@ import { useSnapshotPublicationReview } from "../editing/use-snapshot-publicatio
 import { useSnapshotExitCleanup } from "../editing/use-snapshot-return"
 import { formatSnapshotTime } from "../format-snapshot-time"
 import { hasGroupedItems } from "../group-roadmap-items"
-import { JOIN_READ } from "../hooks/roadmap-queries"
+import { JOIN_READ, type RefetchRoadmap } from "../hooks/roadmap-queries"
 import {
   cachedSnapshotMetadata,
   invalidateRoadmapSnapshotLists,
@@ -367,11 +367,7 @@ interface LoadedSnapshotViewProps {
   notice?: ReactNode
   fetching: boolean
   onRefresh: () => void
-  refetchRoadmap: () => Promise<{
-    isError: boolean
-    error?: unknown
-    data?: Roadmap | null | undefined
-  }>
+  refetchRoadmap: RefetchRoadmap
   onOpenHistory: (from: HTMLElement | null) => void
 }
 
@@ -393,6 +389,7 @@ function LoadedSnapshotView({
   const publishNoticeRef = useRef<HTMLDivElement>(null)
   const leads = useRoadmapLeads(roadmap, fetching)
   const [itemsView, setItemsView] = useItemsView()
+  const [refreshCount, setRefreshCount] = useState(0)
 
   // Pure read-only items from the snapshot: zero pending draft changes or orders.
   const pageItems = pageItemsOf(
@@ -423,12 +420,14 @@ function LoadedSnapshotView({
   const publicationReview = useSnapshotPublicationReview({
     roadmap,
     snapshot,
+    refreshCount,
     status,
     refetchRoadmap,
   })
   const canPublishThisVersion = publicationReview.canOpen
 
   const refresh = () => {
+    setRefreshCount((count) => count + 1)
     onRefresh()
     leads.refetch(JOIN_READ)
   }

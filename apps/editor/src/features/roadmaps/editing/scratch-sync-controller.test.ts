@@ -3509,4 +3509,25 @@ describe("ScratchSyncController — recheckUnconfirmedSave and let-go isolation 
     expect(ctx.controller.getSnapshot().phase).toBe("synced")
     expect(ctx.store.getSnapshot().changes.has(roadmap.id)).toBe(true)
   })
+
+  it("reports 401 from checkPrivateEdits centrally through onUnauthenticated unless detached (STY-218 D4)", async () => {
+    const ctx = setup()
+    const checking = ctx.controller.checkPrivateEdits(roadmap)
+    await flushMicrotasks()
+    expect(ctx.double.privateChecks).toHaveLength(1)
+    ctx.double.privateChecks[0]?.control.reject(
+      new AppError("unauthenticated", { status: 401 }),
+    )
+    await expect(checking).rejects.toMatchObject({ kind: "unauthenticated" })
+    expect(ctx.onUnauthenticated).toHaveBeenCalledTimes(1)
+
+    const staleCheck = ctx.controller.checkPrivateEdits(roadmap)
+    await flushMicrotasks()
+    ctx.controller.detach()
+    ctx.double.privateChecks[1]?.control.reject(
+      new AppError("unauthenticated", { status: 401 }),
+    )
+    await expect(staleCheck).rejects.toMatchObject({ kind: "unauthenticated" })
+    expect(ctx.onUnauthenticated).toHaveBeenCalledTimes(1)
+  })
 })

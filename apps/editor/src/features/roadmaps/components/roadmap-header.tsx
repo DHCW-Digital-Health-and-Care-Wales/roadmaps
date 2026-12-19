@@ -145,14 +145,9 @@ function joinSlotActions(
 ): ReactNode {
   const isPresent = (action: ReactNode) =>
     action !== undefined && action !== null && action !== false
-  const count =
-    Number(isPresent(first)) +
-    Number(isPresent(second)) +
-    Number(isPresent(third))
-  if (count === 0) return undefined
-  if (count === 1) {
-    return isPresent(first) ? first : isPresent(second) ? second : third
-  }
+  const present = [first, second, third].filter(isPresent)
+  if (present.length === 0) return undefined
+  if (present.length === 1) return present[0]
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
       {first}

@@ -2013,6 +2013,24 @@ export const en = {
           "You can't publish this roadmap. Ask an admin if you need permission to publish.",
       },
     },
+    /** Strings shared across API-mode publication and unpublish confirmation and recovery (STY-218 D3, D5, D7). */
+    publication: {
+      savedOnBy: "Saved on <time /> by {{author}}",
+      savedByOnly: "Saved by {{author}}",
+      checkingCurrent: "Checking which version is currently published…",
+      expired: {
+        title: "Your session has expired",
+        description:
+          "Sign in again in a new tab, then come back here. We'll recheck your access and what's published before you confirm.",
+        rechecking: "Rechecking your access and publication status…",
+        rechecked:
+          "Your access and publication status have been rechecked. Review the details before you confirm.",
+        recheckFailed:
+          "Couldn't recheck publication status. Retry before you confirm.",
+      },
+      forbiddenEditLost:
+        "You can no longer edit or publish this roadmap. Any private edits you saved on the server were deleted when your editing access ended.",
+    },
     /** Exact-version publication confirmation and Pass 2 recovery on a saved snapshot page (STY-218 S3, S4, S7, S8, D3–D7). */
     publishVersion: {
       title: {
@@ -2020,8 +2038,6 @@ export const en = {
         earlier: "Publish an earlier version?",
         first: "Publish <title />?",
       },
-      savedOnBy: "Saved on <time /> by {{author}}",
-      savedByOnly: "Saved by {{author}}",
       publicItems_zero: "0 public items",
       publicItems_one: "{{count, number}} public item",
       publicItems_other: "{{count, number}} public items",
@@ -2032,7 +2048,6 @@ export const en = {
           "At its next update, the public site will replace the version published on {{date}} with this one.",
         fallback:
           "At its next update, the public site will replace the currently published version with this one.",
-        checking: "Checking which version is currently published…",
         first: "At its next update, the public site will show this version.",
       },
       unchangedDraft: {
@@ -2076,16 +2091,6 @@ export const en = {
         alreadyPublishedBody:
           "Someone else published this version while you were reviewing it. Nothing new was published.",
       },
-      expired: {
-        title: "Your session has expired",
-        description:
-          "Sign in again in a new tab, then come back here. We'll recheck your access and what's published before you confirm.",
-        rechecking: "Rechecking your access and publication status…",
-        rechecked:
-          "Your access and publication status have been rechecked. Review the details before you confirm.",
-        recheckFailed:
-          "Couldn't recheck publication status. Retry before you confirm.",
-      },
       confirm: {
         latest: "Publish version",
         earlier: "Publish earlier version",
@@ -2101,19 +2106,17 @@ export const en = {
           "This saved version couldn't be read to publish. Choose another version from Snapshots.",
         forbiddenPublishOnly:
           "You can no longer publish this roadmap. Ask an admin if you need permission to publish.",
-        forbiddenEditLost:
-          "You can no longer edit or publish this roadmap. Any private edits you saved on the server were deleted when your editing access ended.",
         forbiddenEditLostWithLocal:
           "You can no longer edit or publish this roadmap. Your saved private edits were deleted when your editing access ended. Return to the shared draft to copy or discard any edits left in this tab.",
         failedTitle: "Couldn't publish this version",
       },
     },
     /** API-mode unpublish confirmation and notices via More -> Unpublish roadmap (STY-218 S3, S7, D5, D7). */
-    unpublishVersion: {
+    unpublishRoadmap: {
       currentlyPublished: "Currently published",
       publishedOn: "Published on {{date}}",
       raceWarning:
-        "Unpublishing removes whichever version is published when processed, even if another lead has just published a different version.",
+        "Unpublishing removes whichever version is published when your request arrives, even if another lead has just published a different version.",
       keepsVersions:
         "It leaves the public site after the site's next update. The shared draft and all saved versions stay in the editor — it never falls back to an older version.",
       keepsPrivateEdits_one: "Your private edit stays private.",

@@ -72,7 +72,7 @@ function normaliseSaveNote(
   return trimmed !== undefined && trimmed !== "" ? trimmed : undefined
 }
 
-/** Whether a stored scratch payload carries any roadmap, item, order or removal edit. */
+/** Whether a stored scratch payload carries any roadmap, item, order, removal or tag edit. */
 function hasStoredScratchChanges(
   payload: RoadmapScratchPayloadResponse,
 ): boolean {
@@ -80,7 +80,8 @@ function hasStoredScratchChanges(
     payload.items.length > 0 ||
     payload.newItems.length > 0 ||
     payload.orders.length > 0 ||
-    payload.removals.length > 0
+    payload.removals.length > 0 ||
+    payload.newTags.length > 0
   ) {
     return true
   }

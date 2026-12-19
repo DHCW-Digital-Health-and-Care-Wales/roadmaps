@@ -60,6 +60,8 @@ export interface RoadmapPublishingProps {
   pageItems: readonly PageItem[]
   /** The roadmap's heading, where focus goes once a review leaves nothing to publish. */
   heading: RefObject<HTMLElement | null>
+  /** Ref for the primary Save / Publish foot button (for `D8` Return to draft to save focus). */
+  saveButtonRef?: RefObject<HTMLButtonElement | null> | undefined
   publishedState: PublishedState
   /** API-mode `2C2` post-save `Publish now…` shortcut state. */
   publishSnapshot: PublishSnapshotState
@@ -83,6 +85,7 @@ export function RoadmapPublishing({
   items,
   pageItems,
   heading,
+  saveButtonRef,
   publishedState,
   publishSnapshot,
   unpublishRoadmap,
@@ -141,7 +144,8 @@ export function RoadmapPublishing({
   const unpublishNoticeRef = useRef<HTMLDivElement>(null)
   const scratchNoticeRef = useRef<HTMLDivElement>(null)
   const discardButtonRef = useRef<HTMLButtonElement>(null)
-  const publishButtonRef = useRef<HTMLButtonElement>(null)
+  const fallbackPublishButtonRef = useRef<HTMLButtonElement>(null)
+  const publishButtonRef = saveButtonRef ?? fallbackPublishButtonRef
   const moreButtonRef = useRef<HTMLButtonElement>(null)
   const discardFocusRef = useRef<(() => HTMLElement | null) | null>(null)
   const prevScratchPhaseRef = useRef<ScratchSyncPhase | null>(

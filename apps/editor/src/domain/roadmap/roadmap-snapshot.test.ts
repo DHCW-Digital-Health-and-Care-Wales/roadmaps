@@ -286,26 +286,44 @@ describe("publication summary and precedence helpers (STY-218 D3, D6)", () => {
         replayed: false,
       }),
     ).toBe(false)
-    // A replayed unpublish never clobbers a publication that landed after the write began.
+    // A replayed unpublish never clobbers a later or substituted server publication,
+    // compared using server-issued timestamps/IDs (never the browser clock).
     expect(
       shouldApplyPublicationUpdate(laterPublished, unpublished, {
         replayed: true,
-        startedAtMs: Date.parse("2026-12-15T09:04:00Z"),
+        expectedPublishedAt: "2026-12-15T09:00:00Z",
+        expectedPublishedSnapshotId: V1,
       }),
     ).toBe(false)
-    // A non-replayed unpublish (or a replay started after the cached publication) applies.
+    expect(
+      shouldApplyPublicationUpdate(laterPublished, unpublished, {
+        replayed: true,
+      }),
+    ).toBe(false)
+    // A replayed unpublish whose server publication still matches applies; a fresh
+    // non-replayed unpublish applies unconditionally.
     expect(
       shouldApplyPublicationUpdate(laterPublished, unpublished, {
         replayed: false,
-        startedAtMs: Date.parse("2026-12-15T09:04:00Z"),
+        expectedPublishedAt: "2026-12-15T09:00:00Z",
+        expectedPublishedSnapshotId: V1,
       }),
     ).toBe(true)
     expect(
       shouldApplyPublicationUpdate(laterPublished, unpublished, {
         replayed: true,
-        startedAtMs: Date.parse("2026-12-15T09:06:00Z"),
+        expectedPublishedAt: "2026-12-15T09:05:00Z",
+        expectedPublishedSnapshotId: V2,
       }),
     ).toBe(true)
+    // Same timestamp but substituted snapshotId still refuses replayed clobber.
+    expect(
+      shouldApplyPublicationUpdate(laterPublished, unpublished, {
+        replayed: true,
+        expectedPublishedAt: "2026-12-15T09:05:00Z",
+        expectedPublishedSnapshotId: V1,
+      }),
+    ).toBe(false)
 
     const other = createTestRoadmap("r2", "Other")
     expect(

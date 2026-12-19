@@ -1881,14 +1881,30 @@ export const cy = {
           "Allwch chi ddim cyhoeddi'r map trywydd hwn. Gofynnwch i weinyddwr os oes angen caniatâd i gyhoeddi arnoch.",
       },
     },
+    publication: {
+      savedOnBy: "Cadwyd ar <time /> gan {{author}}",
+      savedByOnly: "Cadwyd gan {{author}}",
+      checkingCurrent:
+        "Wrthi'n gwirio pa fersiwn sydd wedi'i chyhoeddi ar hyn o bryd…",
+      expired: {
+        title: "Mae eich sesiwn wedi dod i ben",
+        description:
+          "Mewngofnodwch eto mewn tab newydd, yna dewch yn ôl yma. Byddwn yn ailwirio eich mynediad a beth sydd wedi'i gyhoeddi cyn i chi gadarnhau.",
+        rechecking: "Wrthi'n ailwirio eich mynediad a'r statws cyhoeddi…",
+        rechecked:
+          "Mae eich mynediad a'r statws cyhoeddi wedi'u hailwirio. Adolygwch y manylion cyn cadarnhau.",
+        recheckFailed:
+          "Doedd dim modd ailwirio'r statws cyhoeddi. Rhowch gynnig arall arni cyn cadarnhau.",
+      },
+      forbiddenEditLost:
+        "Allwch chi ddim golygu na chyhoeddi'r map trywydd hwn mwyach. Cafodd unrhyw olygiadau preifat a gadwoch chi ar y gweinydd eu dileu pan ddaeth eich mynediad golygu i ben.",
+    },
     publishVersion: {
       title: {
         latest: "Cyhoeddi'r drafft diweddaraf?",
         earlier: "Cyhoeddi fersiwn gynharach?",
         first: "Cyhoeddi <title />?",
       },
-      savedOnBy: "Cadwyd ar <time /> gan {{author}}",
-      savedByOnly: "Cadwyd gan {{author}}",
       publicItems_zero: "Dim eitemau cyhoeddus",
       publicItems_one: "{{count, number}} eitem gyhoeddus",
       publicItems_two: "{{count, number}} eitem gyhoeddus",
@@ -1902,8 +1918,6 @@ export const cy = {
           "Ar ei diweddariad nesaf, bydd y wefan gyhoeddus yn disodli'r fersiwn a gyhoeddwyd ar {{date}} â'r fersiwn hon.",
         fallback:
           "Ar ei diweddariad nesaf, bydd y wefan gyhoeddus yn disodli'r fersiwn sydd wedi'i chyhoeddi ar hyn o bryd â'r fersiwn hon.",
-        checking:
-          "Wrthi'n gwirio pa fersiwn sydd wedi'i chyhoeddi ar hyn o bryd…",
         first:
           "Ar ei diweddariad nesaf, bydd y wefan gyhoeddus yn dangos y fersiwn hon.",
       },
@@ -1966,16 +1980,6 @@ export const cy = {
         alreadyPublishedBody:
           "Cyhoeddodd rhywun arall y fersiwn hon tra oeddech chi'n ei hadolygu. Chafodd dim byd newydd ei gyhoeddi.",
       },
-      expired: {
-        title: "Mae eich sesiwn wedi dod i ben",
-        description:
-          "Mewngofnodwch eto mewn tab newydd, yna dewch yn ôl yma. Byddwn yn ailwirio eich mynediad a beth sydd wedi'i gyhoeddi cyn i chi gadarnhau.",
-        rechecking: "Wrthi'n ailwirio eich mynediad a'r statws cyhoeddi…",
-        rechecked:
-          "Mae eich mynediad a'r statws cyhoeddi wedi'u hailwirio. Adolygwch y manylion cyn cadarnhau.",
-        recheckFailed:
-          "Doedd dim modd ailwirio'r statws cyhoeddi. Rhowch gynnig arall arni cyn cadarnhau.",
-      },
       confirm: {
         latest: "Cyhoeddi'r fersiwn",
         earlier: "Cyhoeddi fersiwn gynharach",
@@ -1988,21 +1992,19 @@ export const cy = {
           "Mae'r fersiwn hon wedi'i chyhoeddi. Bydd y wefan gyhoeddus yn ei dangos ar ôl ei diweddariad nesaf.",
         unreadableTitle: "Does dim modd cyhoeddi'r fersiwn hon a gadwyd",
         unreadableBody:
-          "Doedd dim modd darllen y fersiwn hon a gadwyd i'w chyhoeddi. Dewiswch fersiwn arall o Cipluniau.",
+          "Doedd dim modd darllen y fersiwn hon a gadwyd i'w chyhoeddi. Dewiswch fersiwn arall o Gipluniau.",
         forbiddenPublishOnly:
           "Allwch chi ddim cyhoeddi'r map trywydd hwn mwyach. Gofynnwch i weinyddwr os oes angen caniatâd i gyhoeddi arnoch.",
-        forbiddenEditLost:
-          "Allwch chi ddim golygu na chyhoeddi'r map trywydd hwn mwyach. Cafodd unrhyw olygiadau preifat a gadwoch chi ar y gweinydd eu dileu pan ddaeth eich mynediad golygu i ben.",
         forbiddenEditLostWithLocal:
           "Allwch chi ddim golygu na chyhoeddi'r map trywydd hwn mwyach. Cafodd eich golygiadau preifat a oedd wedi'u cadw eu dileu pan ddaeth eich mynediad golygu i ben. Ewch yn ôl at y drafft a rennir i gopïo neu waredu unrhyw olygiadau sy'n weddill yn y tab hwn.",
         failedTitle: "Doedd dim modd cyhoeddi'r fersiwn hon",
       },
     },
-    unpublishVersion: {
+    unpublishRoadmap: {
       currentlyPublished: "Wedi'i chyhoeddi ar hyn o bryd",
       publishedOn: "Cyhoeddwyd ar {{date}}",
       raceWarning:
-        "Mae dad-gyhoeddi yn tynnu pa bynnag fersiwn sydd wedi'i chyhoeddi pan gaiff ei brosesu, hyd yn oed os yw arweinydd arall newydd gyhoeddi fersiwn wahanol.",
+        "Mae dad-gyhoeddi yn tynnu pa bynnag fersiwn sydd wedi'i chyhoeddi pan gyrhaedda eich cais, hyd yn oed os yw arweinydd arall newydd gyhoeddi fersiwn wahanol.",
       keepsVersions:
         "Bydd yn gadael y wefan gyhoeddus ar ôl diweddariad nesaf y wefan. Mae'r drafft a rennir a phob fersiwn a gadwyd yn aros yn y golygydd — dydy e byth yn mynd yn ôl at fersiwn hŷn.",
       keepsPrivateEdits_zero: "Mae eich golygiadau preifat yn aros yn breifat.",

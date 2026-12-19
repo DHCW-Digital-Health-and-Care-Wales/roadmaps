@@ -75,7 +75,7 @@ export function PublishVersionNotice({
           line: notice.editLost
             ? notice.hasLocalEdits
               ? t("roadmaps.publishVersion.notice.forbiddenEditLostWithLocal")
-              : t("roadmaps.publishVersion.notice.forbiddenEditLost")
+              : t("roadmaps.publication.forbiddenEditLost")
             : t("roadmaps.publishVersion.notice.forbiddenPublishOnly"),
         }
       case "failed":

@@ -81,6 +81,35 @@ test("in Cymraeg at 320px with three-digit counts, a family name of one long wor
   expect(await scrollsSideways(page)).toBe(false)
 })
 
+test("in Cymraeg at 375px, a card carrying both change cues wraps cleanly in All and Assigned views without scrolling sideways (STY-189 S3)", async ({
+  page,
+  api,
+}) => {
+  api.signIn()
+  api.draftAhead("nhs-wales-app")
+  api.withPrivateScratch("nhs-wales-app")
+  api.readOnly("national-data-resource")
+  await useLanguage(page, "cy")
+  const main = await openList(page, 375)
+
+  await expect(
+    main.getByText("Newidiadau drafft heb eu cyhoeddi", { exact: true }),
+  ).toBeVisible()
+  await expect(
+    main.getByText("Eich golygiadau preifat", { exact: true }),
+  ).toBeVisible()
+  expect(await scrollsSideways(page)).toBe(false)
+
+  await main.getByRole("button", { name: "Neilltuwyd i chi (1)" }).click()
+  await expect(
+    main.getByText("Newidiadau drafft heb eu cyhoeddi", { exact: true }),
+  ).toBeVisible()
+  await expect(
+    main.getByText("Eich golygiadau preifat", { exact: true }),
+  ).toBeVisible()
+  expect(await scrollsSideways(page)).toBe(false)
+})
+
 test("each of the switch's buttons shows the focus fill as Tab reaches it, pressed or not", async ({
   page,
   api,

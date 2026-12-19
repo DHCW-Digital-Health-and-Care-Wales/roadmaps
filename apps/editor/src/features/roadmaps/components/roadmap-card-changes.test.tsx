@@ -7,36 +7,18 @@ import {
 } from "@/domain/auth/testing/test-api-session"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
+import type { RoadmapChangeCues } from "@/domain/roadmap/roadmap-change-cues"
+import {
+  NEVER_PUBLISHED,
+  PUBLISHED_UP_TO_DATE,
+  PUBLISHED_WITH_DRAFT,
+} from "@/domain/roadmap/testing/test-draft-status"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
-import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import type { Language } from "@/i18n"
-import { flushMicrotasks } from "@/test/deferred"
 import { renderInScope } from "@/test/render-with-providers"
 
 import { editRoadmap } from "../editing/pending-changes"
-import {
-  createControlledScratchRepository,
-  hydrateControllerAbsent,
-} from "../editing/testing/controlled-scratch-repository"
 import { RoadmapCard } from "./roadmap-card"
-
-const PUBLISHED_UP_TO_DATE = {
-  latestSnapshotId: "snap-1",
-  publication: { snapshotId: "snap-1", publishedAt: "2026-12-10T09:00:00Z" },
-  hasUnpublishedChanges: false,
-} as const
-
-const PUBLISHED_WITH_DRAFT = {
-  latestSnapshotId: "snap-2",
-  publication: { snapshotId: "snap-1", publishedAt: "2026-12-10T09:00:00Z" },
-  hasUnpublishedChanges: true,
-} as const
-
-const NEVER_PUBLISHED = {
-  latestSnapshotId: "snap-1",
-  publication: null,
-  hasUnpublishedChanges: false,
-} as const
 
 const session = createTestApiSession()
 
@@ -46,6 +28,7 @@ async function renderApiCard(
     tagsAssigned?: boolean
     showsFamily?: boolean
     language?: Language
+    changeCues?: RoadmapChangeCues
   } = {},
 ) {
   const rendered = await renderInScope(
@@ -53,6 +36,7 @@ async function renderApiCard(
       roadmap={roadmap}
       tagsAssigned={options.tagsAssigned}
       showsFamily={options.showsFamily}
+      changeCues={options.changeCues}
     />,
     {
       authMode: "api",
@@ -81,10 +65,16 @@ describe("RoadmapCard API-mode change cues (STY-189 S1, S3, D4–D6, D10)", () =
     expect(screen.queryByText("Your private edits")).toBeNull()
     apiView.unmount()
 
-    const sheetsView = await renderInScope(<RoadmapCard roadmap={roadmap} />, {
-      authMode: "sheets",
-      authState: { status: "connected", expiresAt: Date.now() + 60_000 },
-    })
+    const sheetsView = await renderInScope(
+      <RoadmapCard
+        roadmap={roadmap}
+        changeCues={{ unpublishedDraft: true, privateEdits: true }}
+      />,
+      {
+        authMode: "sheets",
+        authState: { status: "connected", expiresAt: Date.now() + 60_000 },
+      },
+    )
     act(() => {
       sheetsView.heldState.pendingChanges
         .storeFor(null)
@@ -111,6 +101,7 @@ describe("RoadmapCard API-mode change cues (STY-189 S1, S3, D4–D6, D10)", () =
 
     const { link, container } = await renderApiCard(roadmap, {
       tagsAssigned: true,
+      changeCues: { unpublishedDraft: true, privateEdits: true },
     })
 
     // Single link named by title alone (D10).
@@ -151,7 +142,9 @@ describe("RoadmapCard API-mode change cues (STY-189 S1, S3, D4–D6, D10)", () =
       },
     )
 
-    const { link } = await renderApiCard(unpublishedWithPrivate)
+    const { link } = await renderApiCard(unpublishedWithPrivate, {
+      changeCues: { unpublishedDraft: false, privateEdits: true },
+    })
 
     expect(screen.getByText("Not published")).toBeInTheDocument()
     expect(screen.queryByText("Unpublished draft changes")).toBeNull()
@@ -168,7 +161,10 @@ describe("RoadmapCard API-mode change cues (STY-189 S1, S3, D4–D6, D10)", () =
       draftStatus: PUBLISHED_WITH_DRAFT,
     })
 
-    const { link } = await renderApiCard(roadmap, { language: "cy" })
+    const { link } = await renderApiCard(roadmap, {
+      language: "cy",
+      changeCues: { unpublishedDraft: true, privateEdits: true },
+    })
 
     expect(link).toHaveAccessibleName("Cofnod gofal a rennir")
     expect(
@@ -180,43 +176,7 @@ describe("RoadmapCard API-mode change cues (STY-189 S1, S3, D4–D6, D10)", () =
     )
   })
 
-  it("reconciles live unsynced local edits on a standalone API-mode card and suppresses private edits for Viewers", async () => {
-    const scratch = createControlledScratchRepository()
-    const items = [createTestRoadmapItem("Online booking")]
-    const editable = createTestRoadmap("nhs-wales-app", "NHS Wales App", {
-      published: true,
-      canEdit: true,
-      hasScratch: false,
-      draftStatus: PUBLISHED_UP_TO_DATE,
-    })
-
-    const rendered = await renderInScope(<RoadmapCard roadmap={editable} />, {
-      authMode: "api",
-      authState: apiConnected(session),
-      scope: "dhcw",
-      scratchRepositoryFor: (tenant) =>
-        tenant === "dhcw" ? scratch.repository : null,
-    })
-
-    expect(screen.queryByText("Your private edits")).toBeNull()
-    const controller = rendered.heldState.scratchSync.controllerFor(
-      "dhcw",
-      editable.id,
-    )
-    await act(async () => {
-      await hydrateControllerAbsent(controller, scratch, editable, items)
-      rendered.heldState.pendingChanges
-        .storeFor("dhcw")
-        .update(editable.id, () =>
-          editRoadmap(NO_CHANGES, editable, { title: "Unsynced edit" }),
-        )
-      await flushMicrotasks()
-    })
-
-    expect(screen.getByText("Your private edits")).toBeInTheDocument()
-    rendered.unmount()
-
-    // Viewer (canEdit: false) sees Unpublished draft changes only, never Your private edits.
+  it("suppresses Your private edits on a read-only roadmap even if changeCues carries privateEdits", async () => {
     const viewerRoadmap = createTestRoadmap("nhs-wales-app", "NHS Wales App", {
       published: true,
       canEdit: false,
@@ -224,7 +184,10 @@ describe("RoadmapCard API-mode change cues (STY-189 S1, S3, D4–D6, D10)", () =
       hasScratch: false,
       draftStatus: PUBLISHED_WITH_DRAFT,
     })
-    const viewerCard = await renderApiCard(viewerRoadmap)
+
+    const viewerCard = await renderApiCard(viewerRoadmap, {
+      changeCues: { unpublishedDraft: true, privateEdits: true },
+    })
     const card = viewerCard.link.parentElement
     if (!card) throw new Error("Expected card container")
     expect(

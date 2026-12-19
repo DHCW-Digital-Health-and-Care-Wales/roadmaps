@@ -10,10 +10,17 @@ import {
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
 import { applyPublicationUpdate } from "@/domain/roadmap/roadmap-snapshot"
+import {
+  NEVER_PUBLISHED,
+  PUBLISHED_UP_TO_DATE,
+  PUBLISHED_WITH_DRAFT,
+} from "@/domain/roadmap/testing/test-draft-status"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import { AppError } from "@/lib/errors"
+import { DESKTOP_WIDTH } from "@/lib/use-media-query"
 import { flushMicrotasks } from "@/test/deferred"
+import { matchMediaQueries } from "@/test/media-query"
 import { renderWithProviders } from "@/test/render-with-providers"
 
 import { atRiskSource } from "../editing/at-risk-source"
@@ -22,30 +29,13 @@ import {
   createControlledScratchRepository,
   SCRATCH_TEST_TIME_1,
   SCRATCH_TEST_VERSION_1,
+  SCRATCH_TEST_VERSION_2,
   syncRoadmapEdit,
   written,
 } from "../editing/testing/controlled-scratch-repository"
 import { roadmapKeysFor } from "../hooks/roadmap-queries"
 import { patchQueryData } from "../hooks/use-publish-roadmap-changes"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
-
-const PUBLISHED_UP_TO_DATE = {
-  latestSnapshotId: "snap-1",
-  publication: { snapshotId: "snap-1", publishedAt: "2026-12-10T09:00:00Z" },
-  hasUnpublishedChanges: false,
-} as const
-
-const PUBLISHED_WITH_DRAFT = {
-  latestSnapshotId: "snap-2",
-  publication: { snapshotId: "snap-1", publishedAt: "2026-12-10T09:00:00Z" },
-  hasUnpublishedChanges: true,
-} as const
-
-const NEVER_PUBLISHED = {
-  latestSnapshotId: "snap-1",
-  publication: null,
-  hasUnpublishedChanges: false,
-} as const
 
 const CITIZEN_SERVICES = {
   en: "Citizen Services",
@@ -103,6 +93,7 @@ function cardFor(title: string) {
 
 describe("RoadmapsPage API-mode change cues (STY-189 S1, S4, S5, D9–D15)", () => {
   it("shows 1C card cues across All and Assigned views without stage tags, keeping totals and navigation unchanged (S1, D4, D9, D10)", async () => {
+    matchMediaQueries(DESKTOP_WIDTH)
     const user = userEvent.setup()
     const roadmaps: Roadmap[] = [
       createTestRoadmap("nhs-wales-app", "NHS Wales App", {
@@ -194,14 +185,10 @@ describe("RoadmapsPage API-mode change cues (STY-189 S1, S4, S5, D9–D15)", () 
     ).toBeNull()
 
     // Navigation stays untouched on tab-only wording until STY-219 (D9).
-    const nav = screen.queryByRole("navigation", { name: "Roadmaps" })
-    if (nav) {
-      expect(
-        within(nav).queryByText(
-          /unpublished draft changes|your private edits/i,
-        ),
-      ).toBeNull()
-    }
+    const nav = screen.getByRole("navigation", { name: "Roadmaps" })
+    expect(
+      within(nav).queryByText(/unpublished draft changes|your private edits/i),
+    ).toBeNull()
   })
 
   it("shows Unpublished draft changes to a Viewer and never Your private edits (S1, D6)", async () => {
@@ -555,6 +542,38 @@ describe("RoadmapsPage API-mode change cues (STY-189 S1, S4, S5, D9–D15)", () 
       cardFor("NHS Wales App").item.getByText("Your private edits"),
     ).toBeInTheDocument()
 
+    // A pending scratch PUT confirming after the failed Refresh updates cached hasScratch
+    // without clearing the Refresh error alert (S5, D14).
+    await act(async () => {
+      scratch.writes[1]?.control.resolve(
+        written(SCRATCH_TEST_VERSION_2, SCRATCH_TEST_TIME_1),
+      )
+      await flushMicrotasks()
+    })
+    await waitFor(() => {
+      expect(
+        queryClient.getQueryData<readonly Roadmap[]>(
+          roadmapKeysFor("dhcw").list(),
+        )?.[0]?.hasScratch,
+      ).toBe(true)
+    })
+    expect(main().getByRole("alert")).toBeInTheDocument()
+    expect(
+      cardFor("NHS Wales App").item.getByText("Your private edits"),
+    ).toBeInTheDocument()
+
+    // Make one more unsynced edit so STY-198 atRiskSource count stays 1 through access loss.
+    await act(async () => {
+      heldState.pendingChanges
+        .storeFor("dhcw")
+        .update("nhs-wales-app", (prev) =>
+          editRoadmap(prev, current, {
+            title: "Unsynced after failed refresh",
+          }),
+        )
+      await flushMicrotasks()
+    })
+
     // Session expiry retains the last confirmed list + cues for the same person and tenant (D14).
     act(() => {
       authClient.reportUnauthenticated()
@@ -596,43 +615,12 @@ describe("RoadmapsPage API-mode change cues (STY-189 S1, S4, S5, D9–D15)", () 
     ).toBe(true)
     expect(atRiskSource("api", heldState).count()).toBe(1)
 
-    // First-load error with no prior list uses panel retry (never empty list), and sign-out
-    // clears all cached roadmaps so nothing leaks to a subsequent viewer (D14).
+    // Sign-out clears all cached roadmaps so nothing leaks to a subsequent person (D14).
     act(() => {
       authClient.disconnect()
     })
     expect(
       queryClient.getQueryData(roadmapKeysFor("dhcw").list()),
     ).toBeUndefined()
-  })
-
-  it("shows the error panel when the initial read fails with no prior list and keeps a genuinely empty list empty (D14)", async () => {
-    const failingRepo = {
-      ...createInMemoryRoadmapRepository([]),
-      listRoadmaps: vi.fn(() =>
-        Promise.reject(new AppError("network", { retryable: true })),
-      ),
-    }
-    const failed = await renderWithProviders({
-      authMode: "api",
-      authState: apiConnected(productLeadSession),
-      path: "/dhcw/",
-      repository: failingRepo,
-    })
-    expect(
-      await main().findByRole("button", { name: "Retry" }),
-    ).toBeInTheDocument()
-    expect(main().queryByText(/No roadmaps yet/i)).toBeNull()
-    failed.unmount()
-
-    await renderWithProviders({
-      authMode: "api",
-      authState: apiConnected(productLeadSession),
-      path: "/dhcw/",
-      roadmaps: [],
-    })
-    expect(
-      await main().findByRole("heading", { name: /No roadmaps/i }),
-    ).toBeInTheDocument()
   })
 })

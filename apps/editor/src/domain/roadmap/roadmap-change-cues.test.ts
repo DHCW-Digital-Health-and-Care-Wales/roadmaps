@@ -6,25 +6,12 @@ import {
   reconcileRoadmapChangeCues,
   roadmapChangeCues,
 } from "./roadmap-change-cues"
+import {
+  NEVER_PUBLISHED,
+  PUBLISHED_UP_TO_DATE,
+  PUBLISHED_WITH_DRAFT,
+} from "./testing/test-draft-status"
 import { createTestRoadmap } from "./testing/test-roadmap"
-
-const PUBLISHED_UP_TO_DATE = {
-  latestSnapshotId: "snap-1",
-  publication: { snapshotId: "snap-1", publishedAt: "2026-12-10T09:00:00Z" },
-  hasUnpublishedChanges: false,
-} as const
-
-const PUBLISHED_WITH_DRAFT = {
-  latestSnapshotId: "snap-2",
-  publication: { snapshotId: "snap-1", publishedAt: "2026-12-10T09:00:00Z" },
-  hasUnpublishedChanges: true,
-} as const
-
-const NEVER_PUBLISHED = {
-  latestSnapshotId: "snap-1",
-  publication: null,
-  hasUnpublishedChanges: false,
-} as const
 
 describe("roadmapChangeCues (STY-189 S1, S4, S5, D11–D13)", () => {
   it("returns NO_CHANGE_CUES for a published up-to-date roadmap with no private edits", () => {

@@ -175,19 +175,11 @@ What agents delivering or reviewing this epic's stories need, beside
   publication wins under `D6`), `applyPublicationUpdate` (server timestamps only), and
   `useSnapshotMetadataLookup` (`keys.detail` before history pages). See archived `STY-218`
   _Contract for dependents_.
-- **Shared reconciled change cues and confirmed scratch list-cache patching (`STY-189`)**:
-  `roadmapChangeCues` / `reconcileRoadmapChangeCues` (`domain/roadmap/roadmap-change-cues.ts`)
-  and `useRoadmapChangeCues` (`features/roadmaps/hooks/use-roadmap-change-cues.ts`, over
-  `useUnsyncedRoadmapIds`) are the single API-mode reconciliation seam shared by
-  `RoadmapCard` (`1C` status line, dropping product-stage badges in API mode while leaving
-  Google Sheets untouched) and `STY-219` navigation: `byId` is `undefined` while unread,
-  signed out or in Sheets mode, keeps cues across refresh failure or session expiry for the
-  same person and tenant (`heldApiSessionOf`), counts only roadmaps with at least one cue
-  (never `Not published` alone), and gates `privateEdits` on `canEdit` so access loss
-  overrides presence immediately without touching `STY-181`/`STY-186` recovery or `STY-198`
-  `atRiskSource` warnings (`D12`, `D15`). `ScratchSyncController` reports confirmed server
-  scratch presence through `onServerScratchChange` -> `patchCachedScratchPresence`
-  (`roadmap-queries.ts`, preserving `dataUpdatedAt` and `!canEdit => !hasScratch`, zero
-  per-operation list refetch) only after confirmed `GET`/`PUT`/`DELETE`/`POST …/save` or
-  `checkPrivateEdits` responses while scope is still live. See archived `STY-189` _Contract
-  for dependents_.
+- **Reconciled change cues and confirmed scratch list-cache patching (`STY-189`)**:
+  `STY-219` navigation must reuse `useRoadmapChangeCues` (`features/roadmaps/hooks/use-roadmap-change-cues.ts`)
+  and `CHANGE_CUE_DEFINITIONS` (`features/roadmaps/components/change-cue-items.ts`), keeping
+  change cues strictly separate from `STY-198`'s `atRiskSource` (`D15`). Only
+  `ScratchSyncController`'s `onScratchPresenceConfirmed` -> `patchCachedScratchPresence`
+  (`roadmap-queries.ts`, using `Query.setState` so active refresh errors and session-end
+  invalidation stay intact, and superseding an overlapping in-flight list read) writes
+  `hasScratch` into the list cache. See archived `STY-189` _Contract for dependents_.

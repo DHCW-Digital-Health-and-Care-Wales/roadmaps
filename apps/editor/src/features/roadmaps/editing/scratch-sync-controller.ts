@@ -216,7 +216,8 @@ export interface ScratchSyncControllerOptions {
    * server private scratch for this roadmap (`STY-189` D12–D13), only while the
    * controller's run generation and tenant write-hold scope remain live.
    */
-  readonly onServerScratchChange?: ((hasScratch: boolean) => void) | undefined
+  readonly onScratchPresenceConfirmed?:
+    ((hasScratch: boolean) => void) | undefined
 }
 
 type ResumeKind =
@@ -283,11 +284,12 @@ export function createScratchSyncController({
   getItems,
   getPersonId,
   onUnauthenticated,
-  onServerScratchChange,
+  onScratchPresenceConfirmed,
 }: ScratchSyncControllerOptions): ScratchSyncController {
   const external = createExternalStore(INITIAL_SNAPSHOT)
 
   let generation = 0
+  let presenceSeq = 0
   let consumedUncertainSaves = 0
   let attached = false
   let hydrated = false
@@ -579,6 +581,25 @@ export function createScratchSyncController({
     }
   }
 
+  const reportPresence = (hasScratch: boolean): void => {
+    presenceSeq += 1
+    onScratchPresenceConfirmed?.(hasScratch)
+  }
+
+  const reportPresenceFromStatus = (
+    status: "loaded" | "present" | "unreadable" | "absent" | "not-found",
+  ): void => {
+    if (
+      status === "loaded" ||
+      status === "present" ||
+      status === "unreadable"
+    ) {
+      reportPresence(true)
+    } else if (status === "absent") {
+      reportPresence(false)
+    }
+  }
+
   const absorbWritten = (
     outcome: Extract<WriteScratchOutcome, { status: "written" }>,
     sent: RoadmapChanges,
@@ -596,7 +617,7 @@ export function createScratchSyncController({
       pendingTagsByKey.delete(key)
     }
     mergeTagsByKey(pendingTagsByKey, outcome.pendingTags)
-    onServerScratchChange?.(true)
+    reportPresence(true)
   }
 
   /**
@@ -643,11 +664,7 @@ export function createScratchSyncController({
         signal: abort.signal,
       })
       if (!stillCurrentOrDetach(runGen, stamp)) return null
-      if (outcome.status === "loaded" || outcome.status === "unreadable") {
-        onServerScratchChange?.(true)
-      } else if (outcome.status === "absent") {
-        onServerScratchChange?.(false)
-      }
+      reportPresenceFromStatus(outcome.status)
       return outcome
     } finally {
       if (readAbort === abort) readAbort = null
@@ -1217,7 +1234,7 @@ export function createScratchSyncController({
         switch (outcome.status) {
           case "discarded":
             clearTrackedServerState()
-            onServerScratchChange?.(false)
+            reportPresence(false)
             phase = "synced"
             publish()
             return
@@ -1284,7 +1301,7 @@ export function createScratchSyncController({
   ): Promise<void> => {
     switch (outcome.status) {
       case "discarded":
-        onServerScratchChange?.(false)
+        reportPresence(false)
         discardLocally({ clearDroppedOrphans: true })
         finishOutcome(req, { status: "discarded" })
         return
@@ -1551,7 +1568,7 @@ export function createScratchSyncController({
           // redundant DELETE, and edits or undos made during Save (including while
           // `afterSaved` awaits read-back) sync with expectedVersion: null (D5, D9).
           clearTrackedServerState()
-          onServerScratchChange?.(saveOutcome.roadmap.hasScratch)
+          reportPresence(saveOutcome.roadmap.hasScratch)
           droppedOrphanCount = 0
           staleCacheAfterUnconfirmedSave = false
           const after = req.options.afterSaved
@@ -1609,7 +1626,7 @@ export function createScratchSyncController({
           return
         case "unreadable":
           inFlightSave = null
-          onServerScratchChange?.(true)
+          reportPresence(true)
           enterUnreadable()
           finishOutcome(req, saveOutcome)
           return
@@ -2073,16 +2090,18 @@ export function createScratchSyncController({
   ): Promise<CheckPrivateEditsOutcome> => {
     assertOwnsRoadmap(roadmap)
     const runGen = generation
+    const startSeq = presenceSeq
     const stamp = writeHold.stamp(tenantSlug)
     return repository
       .checkPrivateEdits(roadmap, options)
       .then((outcome) => {
-        if (runGen === generation && !writeHold.isLetGo(stamp, tenantSlug)) {
-          if (outcome.status === "present" || outcome.status === "unreadable") {
-            onServerScratchChange?.(true)
-          } else if (outcome.status === "absent") {
-            onServerScratchChange?.(false)
-          }
+        if (
+          runGen === generation &&
+          !writeHold.isLetGo(stamp, tenantSlug) &&
+          !busy &&
+          presenceSeq === startSeq
+        ) {
+          reportPresenceFromStatus(outcome.status)
         }
         return outcome
       })

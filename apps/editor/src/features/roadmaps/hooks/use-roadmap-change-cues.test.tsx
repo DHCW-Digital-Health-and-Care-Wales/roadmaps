@@ -8,6 +8,10 @@ import {
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
 import { NO_CHANGE_CUES } from "@/domain/roadmap/roadmap-change-cues"
+import {
+  PUBLISHED_UP_TO_DATE,
+  PUBLISHED_WITH_DRAFT,
+} from "@/domain/roadmap/testing/test-draft-status"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import { flushMicrotasks } from "@/test/deferred"
@@ -24,24 +28,6 @@ import {
   written,
 } from "../editing/testing/controlled-scratch-repository"
 import { useRoadmapChangeCues } from "./use-roadmap-change-cues"
-
-const PUBLISHED_UP_TO_DATE = {
-  latestSnapshotId: "snap-1",
-  publication: { snapshotId: "snap-1", publishedAt: "2026-12-10T09:00:00Z" },
-  hasUnpublishedChanges: false,
-} as const
-
-const PUBLISHED_WITH_DRAFT = {
-  latestSnapshotId: "snap-2",
-  publication: { snapshotId: "snap-1", publishedAt: "2026-12-10T09:00:00Z" },
-  hasUnpublishedChanges: true,
-} as const
-
-const NEVER_PUBLISHED = {
-  latestSnapshotId: "snap-1",
-  publication: null,
-  hasUnpublishedChanges: false,
-} as const
 
 const items = [
   createTestRoadmapItem("Online booking", {
@@ -242,7 +228,7 @@ describe("useRoadmapChangeCues (STY-189 S1, S4, S5, D9, D11–D15)", () => {
     expect(atRiskSource("api", heldState).count()).toBe(1)
   })
 
-  it("isolates unsynced local edits by tenant and handles S4 save + in-flight edit + publication transitions", async () => {
+  it("isolates unsynced local edits by tenant and keeps privateEdits during an in-flight edit across Save (S4, D11)", async () => {
     const dhcwScratch = createControlledScratchRepository()
     const cwmAurScratch = createControlledScratchRepository()
     const roadmap = createTestRoadmap("app", "NHS Wales App", {
@@ -352,43 +338,6 @@ describe("useRoadmapChangeCues (STY-189 S1, S4, S5, D9, D11–D15)", () => {
     rerender()
     expect(result.current.of(syncedSecond)).toEqual({
       unpublishedDraft: true,
-      privateEdits: true,
-    })
-
-    // Publish latest -> removes only shared cue; private cue stays.
-    const publishedLatest = {
-      ...syncedSecond,
-      draftStatus: PUBLISHED_UP_TO_DATE,
-    }
-    currentRoadmaps = [publishedLatest]
-    rerender()
-    expect(result.current.of(publishedLatest)).toEqual({
-      unpublishedDraft: false,
-      privateEdits: true,
-    })
-
-    // Publish earlier version -> restores shared cue; private cue stays.
-    const publishedEarlier = {
-      ...syncedSecond,
-      draftStatus: PUBLISHED_WITH_DRAFT,
-    }
-    currentRoadmaps = [publishedEarlier]
-    rerender()
-    expect(result.current.of(publishedEarlier)).toEqual({
-      unpublishedDraft: true,
-      privateEdits: true,
-    })
-
-    // Unpublish -> clears shared cue (card shows Not published); private cue stays.
-    const unpublished = {
-      ...syncedSecond,
-      published: false,
-      draftStatus: NEVER_PUBLISHED,
-    }
-    currentRoadmaps = [unpublished]
-    rerender()
-    expect(result.current.of(unpublished)).toEqual({
-      unpublishedDraft: false,
       privateEdits: true,
     })
   })

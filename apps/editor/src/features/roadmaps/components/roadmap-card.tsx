@@ -1,22 +1,15 @@
 import { Link } from "@tanstack/react-router"
-import {
-  ChevronRightIcon,
-  FilePenLineIcon,
-  UserCheckIcon,
-  UserRoundPenIcon,
-} from "lucide-react"
+import { ChevronRightIcon, UserCheckIcon } from "lucide-react"
 import { useId } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
-import { heldApiSessionOf } from "@/domain/auth/auth-client"
 import { localise } from "@/domain/roadmap/localised-text"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import {
   hasAnyChangeCue,
   NO_CHANGE_CUES,
-  roadmapChangeCues,
   type RoadmapChangeCues,
 } from "@/domain/roadmap/roadmap-change-cues"
 import { useAuth } from "@/features/auth/use-auth"
@@ -26,12 +19,11 @@ import { ChangedTag } from "../editing/edit-controls"
 import { countChanges } from "../editing/pending-changes"
 import { useRoadmapChanges } from "../editing/pending-changes-context"
 import { publishAction } from "../editing/pending-changes-store"
-import { useUnsyncedRoadmapIds } from "../editing/use-scratch-sync"
 import { useContent } from "../hooks/use-content"
 import type { CardLeads } from "../hooks/use-roadmaps-with-leads"
 import { leadNames } from "../lead-names"
 import { useWorkspaceLinks } from "../navigation/workspace-links"
-import { useRoadmapScope } from "../roadmap-scope"
+import { CHANGE_CUE_DEFINITIONS } from "./change-cue-items"
 import { ContentText } from "./content-text"
 import { ListMismatchBadges } from "./list-mismatch-badges"
 import { NotPublishedBadge } from "./not-published-badge"
@@ -60,9 +52,8 @@ export interface RoadmapCardProps {
    */
   leads?: CardLeads | undefined
   /**
-   * Pre-reconciled API-mode change cues from `useRoadmapChangeCues` (`STY-189` Design 1C).
-   * When omitted on a standalone API-mode card, derived from `roadmap` and the current
-   * tenant's unsynced local edits. Ignored in Google Sheets mode.
+   * Reconciled API-mode change cues from `useRoadmapChangeCues` (`STY-189` Design 1C).
+   * Defaults to `NO_CHANGE_CUES` and is ignored in Google Sheets mode.
    */
   changeCues?: RoadmapChangeCues | undefined
 }
@@ -89,25 +80,24 @@ export function RoadmapCard({
   tagsAssigned = false,
   showsFamily = false,
   leads,
-  changeCues,
+  changeCues = NO_CHANGE_CUES,
 }: RoadmapCardProps) {
   const { t } = useTranslation()
-  const { mode, state } = useAuth()
-  const tenantSlug = useRoadmapScope()
+  const { mode } = useAuth()
   const links = useWorkspaceLinks()
   const language = useLanguage()
   const content = useContent()
   const id = useId()
   const isApiMode = mode === "api"
-  const hasHeldApiSession = isApiMode && heldApiSessionOf(state) !== null
   const pendingChanges = useRoadmapChanges(roadmap.id)
   const changed = !isApiMode && countChanges(pendingChanges) > 0
-  const unsyncedIds = useUnsyncedRoadmapIds(
-    hasHeldApiSession && changeCues === undefined ? tenantSlug : null,
-  )
-  const resolvedCues: RoadmapChangeCues = !hasHeldApiSession
-    ? NO_CHANGE_CUES
-    : (changeCues ?? roadmapChangeCues(roadmap, unsyncedIds.has(roadmap.id)))
+  const resolvedCues: RoadmapChangeCues =
+    isApiMode && hasAnyChangeCue(changeCues)
+      ? {
+          unpublishedDraft: changeCues.unpublishedDraft,
+          privateEdits: roadmap.canEdit && changeCues.privateEdits,
+        }
+      : NO_CHANGE_CUES
   const hasChangeCues = hasAnyChangeCue(resolvedCues)
 
   const title = localise(roadmap.title, language)
@@ -229,29 +219,20 @@ export function RoadmapCard({
           )}
           {hasChangeCues && (
             <div className="flex flex-wrap gap-x-4 gap-y-1.5 border-t border-border pt-2 text-body-xs text-card-foreground">
-              {resolvedCues.unpublishedDraft && (
-                <span
-                  id={`${id}-unpublishedDraft`}
-                  className="inline-flex items-center gap-1.5 font-bold wrap-anywhere"
-                >
-                  <FilePenLineIcon
-                    className="size-4 shrink-0 text-status-info-fg"
-                    aria-hidden="true"
-                  />
-                  {t("roadmaps.draftStatus.unpublishedChanges")}
-                </span>
-              )}
-              {resolvedCues.privateEdits && (
-                <span
-                  id={`${id}-privateEdits`}
-                  className="inline-flex items-center gap-1.5 font-bold wrap-anywhere"
-                >
-                  <UserRoundPenIcon
-                    className="size-4 shrink-0 text-status-info-fg"
-                    aria-hidden="true"
-                  />
-                  {t("roadmaps.privateEdits.cue")}
-                </span>
+              {CHANGE_CUE_DEFINITIONS.map(({ key, icon: Icon, labelKey }) =>
+                resolvedCues[key] ? (
+                  <span
+                    key={key}
+                    id={`${id}-${key}`}
+                    className="inline-flex items-center gap-1.5 font-bold wrap-anywhere"
+                  >
+                    <Icon
+                      className="size-4 shrink-0 text-status-info-fg"
+                      aria-hidden="true"
+                    />
+                    {t(labelKey)}
+                  </span>
+                ) : null,
               )}
             </div>
           )}

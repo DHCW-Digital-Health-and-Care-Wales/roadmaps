@@ -72,7 +72,7 @@ function setupTwoTenants() {
   const writeHold = createWriteHoldStore()
   const dhcw = createControlledScratchRepository()
   const cwmAur = createControlledScratchRepository()
-  const onServerScratchChange =
+  const onScratchPresenceConfirmed =
     vi.fn<
       (tenantSlug: string, roadmapId: string, hasScratch: boolean) => void
     >()
@@ -86,7 +86,7 @@ function setupTwoTenants() {
           ? cwmAur.repository
           : null,
     getPersonId: () => PERSON_1,
-    onServerScratchChange,
+    onScratchPresenceConfirmed,
   })
   const heldState = createHeldState({
     pendingChanges,
@@ -101,7 +101,7 @@ function setupTwoTenants() {
     cwmAur,
     scratchSync,
     heldState,
-    onServerScratchChange,
+    onScratchPresenceConfirmed,
   }
 }
 
@@ -171,7 +171,7 @@ describe("ScratchSyncRegistry and HeldState D15 integration (STY-226 S1, S3)", (
     ctx.dhcw.writes[0]?.control.resolve(written(VERSION_1, T1))
     await flushMicrotasks()
     expect(ctx.scratchSync.unsyncedRoadmapCount()).toBe(0)
-    expect(ctx.onServerScratchChange).toHaveBeenLastCalledWith(
+    expect(ctx.onScratchPresenceConfirmed).toHaveBeenLastCalledWith(
       "dhcw",
       "producta",
       true,

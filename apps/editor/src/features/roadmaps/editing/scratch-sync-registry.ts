@@ -77,7 +77,7 @@ export interface ScratchSyncRegistryOptions {
    * Called after a confirmed server scratch response establishes presence for one
    * `(tenantSlug, roadmapId)` pair (`STY-189` D12–D13).
    */
-  readonly onServerScratchChange?:
+  readonly onScratchPresenceConfirmed?:
     | ((tenantSlug: string, roadmapId: string, hasScratch: boolean) => void)
     | undefined
 }
@@ -91,7 +91,7 @@ export function createScratchSyncRegistry({
   getPersonId,
   getItems,
   onUnauthenticated,
-  onServerScratchChange,
+  onScratchPresenceConfirmed,
 }: ScratchSyncRegistryOptions): ScratchSyncRegistry {
   const byTenant = new Map<string, Map<string, ScratchSyncController>>()
   const listeners = new Set<() => void>()
@@ -167,9 +167,9 @@ export function createScratchSyncRegistry({
             getItems: () => getItems(tenantSlug, roadmapId),
           }),
           onUnauthenticated,
-          ...(onServerScratchChange && {
-            onServerScratchChange: (hasScratch) => {
-              onServerScratchChange(tenantSlug, roadmapId, hasScratch)
+          ...(onScratchPresenceConfirmed && {
+            onScratchPresenceConfirmed: (hasScratch) => {
+              onScratchPresenceConfirmed(tenantSlug, roadmapId, hasScratch)
             },
           }),
         })

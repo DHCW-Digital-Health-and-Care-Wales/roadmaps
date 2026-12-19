@@ -159,10 +159,12 @@ export function cachedRoadmaps(
 
 /**
  * Updates one roadmap's cached `hasScratch` presence under `tenantSlug` after a
- * confirmed server scratch read, sync, discard or save, preserving `dataUpdatedAt` and
- * without refetching the list (`STY-189` D12–D14). Enforces the domain invariant that
- * `!canEdit` never becomes `hasScratch: true`, and leaves the cached array untouched
- * when the list is unread, the roadmap is absent, or `hasScratch` already matches.
+ * confirmed server scratch read, sync, discard or save, preserving `dataUpdatedAt`, any
+ * active list-refresh error (`status: "error"`, `error`), and session-end invalidation
+ * (`isInvalidated: true`), without refetching the list on the common path
+ * (`STY-189` S5, D12–D14). Enforces the domain invariant that `!canEdit` never becomes
+ * `hasScratch: true`, and supersedes an already in-flight list read when presence flips
+ * so an older GET cannot overwrite the newer confirmed server state.
  */
 export function patchCachedScratchPresence(
   queryClient: QueryClient,
@@ -171,20 +173,37 @@ export function patchCachedScratchPresence(
   hasScratch: boolean,
 ): void {
   const key = roadmapKeysFor(tenantSlug).list()
-  const state = queryClient.getQueryState<readonly Roadmap[]>(key)
-  if (state?.data === undefined) return
-  const index = state.data.findIndex((each) => each.id === roadmapId)
+  const query = queryClient
+    .getQueryCache()
+    .find<readonly Roadmap[]>({ queryKey: key, exact: true })
+  if (query?.state.data === undefined) return
+  const index = query.state.data.findIndex((each) => each.id === roadmapId)
   if (index === -1) return
-  const current = state.data[index]
+  const current = query.state.data[index]
   if (current === undefined) return
   const nextHasScratch = current.canEdit ? hasScratch : false
   if (current.hasScratch === nextHasScratch) return
-  const next = state.data.map((each) =>
+  const wasFetching = query.state.fetchStatus === "fetching"
+  const next = query.state.data.map((each) =>
     each.id === roadmapId ? { ...each, hasScratch: nextHasScratch } : each,
   )
-  queryClient.setQueryData<readonly Roadmap[]>(key, next, {
-    updatedAt: state.dataUpdatedAt,
+  // Merge only `data` and `dataUpdateCount` via `Query.setState` rather than
+  // `setQueryData`, which would clear an active refresh error and `isInvalidated`.
+  query.setState({
+    data: next,
+    dataUpdateCount: query.state.dataUpdateCount + 1,
   })
+  // If a list read was already in flight before this write confirmed, it may have
+  // observed the pre-write server state; supersede it so its older answer cannot
+  // overwrite the confirmed presence.
+  if (wasFetching) {
+    if (query.isActive()) {
+      void queryClient.invalidateQueries({ queryKey: key, exact: true })
+    } else {
+      query.invalidate()
+      void query.cancel({ silent: true, revert: false })
+    }
+  }
 }
 
 /**

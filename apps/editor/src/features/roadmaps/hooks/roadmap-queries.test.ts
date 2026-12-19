@@ -1,5 +1,5 @@
-import { QueryClient } from "@tanstack/react-query"
-import { describe, expect, it } from "vitest"
+import { QueryClient, QueryObserver } from "@tanstack/react-query"
+import { describe, expect, it, vi } from "vitest"
 
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
@@ -8,6 +8,8 @@ import {
   authScopedQueryKey,
   tenantQueryKey,
 } from "@/features/auth/auth-scoped-queries"
+import { AppError } from "@/lib/errors"
+import { deferred, flushMicrotasks } from "@/test/deferred"
 
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 import {
@@ -307,5 +309,124 @@ describe("patchCachedScratchPresence (STY-189 D12–D14)", () => {
     expect(queryClient.getQueryData(roadmapKeysFor("dhcw").list())).toBe(
       initial,
     )
+  })
+
+  it("preserves an active list-refresh error and session-end invalidation while patching hasScratch (STY-189 S5, D14)", async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const key = roadmapKeysFor("dhcw").list()
+    const initial = [
+      createTestRoadmap("producta", "NHS Wales App", {
+        canEdit: true,
+        hasScratch: false,
+      }),
+    ]
+    const listError = new AppError("network")
+    const listRoadmaps = vi
+      .fn<() => Promise<Roadmap[]>>()
+      .mockResolvedValueOnce(initial)
+      .mockRejectedValueOnce(listError)
+
+    await queryClient.query({ queryKey: key, queryFn: listRoadmaps })
+    const updatedAt = queryClient.getQueryState(key)?.dataUpdatedAt
+    await expect(
+      queryClient.query({ queryKey: key, queryFn: listRoadmaps }),
+    ).rejects.toBe(listError)
+
+    expect(queryClient.getQueryState(key)).toMatchObject({
+      status: "error",
+      error: listError,
+      isInvalidated: true,
+    })
+
+    patchCachedScratchPresence(queryClient, "dhcw", "producta", true)
+
+    expect(queryClient.getQueryData<readonly Roadmap[]>(key)).toEqual([
+      { ...initial[0], hasScratch: true },
+    ])
+    expect(queryClient.getQueryState(key)).toMatchObject({
+      status: "error",
+      error: listError,
+      isInvalidated: true,
+      dataUpdatedAt: updatedAt,
+    })
+  })
+
+  it("keeps session-end invalidation intact on a successful cached list so reconnect still refetches (STY-189 D14)", async () => {
+    const queryClient = new QueryClient()
+    const key = roadmapKeysFor("dhcw").list()
+    const initial = [
+      createTestRoadmap("producta", "NHS Wales App", {
+        canEdit: true,
+        hasScratch: false,
+      }),
+    ]
+    queryClient.setQueryData(key, initial)
+    await queryClient.invalidateQueries({ queryKey: key, refetchType: "none" })
+    expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true)
+
+    patchCachedScratchPresence(queryClient, "dhcw", "producta", true)
+
+    expect(queryClient.getQueryData<readonly Roadmap[]>(key)).toEqual([
+      { ...initial[0], hasScratch: true },
+    ])
+    expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true)
+  })
+
+  it("supersedes an already in-flight list read when scratch presence flips so an older GET cannot overwrite it (STY-189 D12–D13)", async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const key = roadmapKeysFor("dhcw").list()
+    const clean = createTestRoadmap("producta", "NHS Wales App", {
+      canEdit: true,
+      hasScratch: false,
+    })
+    const withScratch = { ...clean, hasScratch: true }
+    queryClient.setQueryData(key, [clean])
+
+    const staleRead = deferred<Roadmap[]>()
+    const freshRead = deferred<Roadmap[]>()
+    const listRoadmaps = vi
+      .fn<() => Promise<Roadmap[]>>()
+      .mockReturnValueOnce(staleRead.promise)
+      .mockReturnValueOnce(freshRead.promise)
+
+    const observer = new QueryObserver<Roadmap[]>(queryClient, {
+      queryKey: key,
+      queryFn: listRoadmaps,
+      enabled: true,
+      staleTime: 60_000,
+    })
+    const unsubscribe = observer.subscribe(() => undefined)
+    try {
+      const firstRefetch = observer.refetch()
+      await flushMicrotasks()
+      expect(listRoadmaps).toHaveBeenCalledTimes(1)
+      expect(queryClient.getQueryState(key)?.fetchStatus).toBe("fetching")
+
+      // Confirmed PUT arrives while the older GET is still in flight.
+      patchCachedScratchPresence(queryClient, "dhcw", "producta", true)
+      await flushMicrotasks()
+
+      // A newer list read starts; even if the older GET resolves late with false, the
+      // confirmed presence is not overwritten.
+      expect(listRoadmaps).toHaveBeenCalledTimes(2)
+      staleRead.resolve([clean])
+      await flushMicrotasks()
+      expect(queryClient.getQueryData<readonly Roadmap[]>(key)).toEqual([
+        withScratch,
+      ])
+
+      freshRead.resolve([withScratch])
+      await flushMicrotasks()
+      await firstRefetch.catch(() => undefined)
+      expect(queryClient.getQueryData<readonly Roadmap[]>(key)).toEqual([
+        withScratch,
+      ])
+    } finally {
+      unsubscribe()
+    }
   })
 })

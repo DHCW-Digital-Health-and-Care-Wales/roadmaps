@@ -49,7 +49,6 @@ export function RoadmapsPage() {
   const list = useRoadmapsWithLeads()
   const { roadmaps, problem, leads } = list
   const changeCues = useRoadmapChangeCues(roadmaps)
-  const changeCuesOf = changeCues.byId ? changeCues.of : undefined
   const listView = useRoadmapListView()
   const allButtonRef = useRef<HTMLButtonElement>(null)
   const assignedButtonId = useId()
@@ -180,14 +179,14 @@ export function RoadmapsPage() {
                   allButtonRef.current?.focus()
                 }}
                 leadsOf={leads?.of}
-                changeCuesOf={changeCuesOf}
+                changeCuesOf={changeCues.of}
               />
             ) : (
               <RoadmapGroups
                 roadmaps={roadmaps}
                 tagsAssigned={switchShows}
                 leadsOf={leads?.of}
-                changeCuesOf={changeCuesOf}
+                changeCuesOf={changeCues.of}
               />
             )}
           </>

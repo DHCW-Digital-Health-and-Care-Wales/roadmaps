@@ -246,7 +246,7 @@ export function createAppHeldState(
         : null,
     getItems: (tenantSlug, roadmapId) =>
       cachedRoadmapItems(queryClient, tenantSlug, roadmapId),
-    onServerScratchChange: (tenantSlug, roadmapId, hasScratch) => {
+    onScratchPresenceConfirmed: (tenantSlug, roadmapId, hasScratch) => {
       patchCachedScratchPresence(queryClient, tenantSlug, roadmapId, hasScratch)
     },
     ...(getAuthClient && {

@@ -10,25 +10,24 @@ import type { HistoryPanelView } from "./history-panel-view"
 import { RoadmapsErrorState } from "./roadmaps-error-state"
 import { SnapshotHistoryRow } from "./snapshot-history-row"
 
-type HistoryPaginationFooterProps = Pick<
-  SnapshotHistoryListProps,
-  | "olderPageError"
-  | "problem"
-  | "hasNextPage"
-  | "isFetchingNextPage"
-  | "connected"
-  | "onLoadOlder"
->
+export interface SnapshotHistoryPagination {
+  readonly hasNextPage: boolean
+  readonly isFetchingNextPage: boolean
+  readonly connected: boolean
+  readonly problem: AppError | null
+  readonly onLoadOlder: () => void
+}
 
 function HistoryPaginationFooter({
   olderPageError,
-  problem,
-  hasNextPage,
-  isFetchingNextPage,
-  connected,
-  onLoadOlder,
-}: HistoryPaginationFooterProps) {
+  pagination,
+}: {
+  readonly olderPageError: boolean
+  readonly pagination: SnapshotHistoryPagination
+}) {
   const { t } = useTranslation()
+  const { hasNextPage, isFetchingNextPage, connected, problem, onLoadOlder } =
+    pagination
 
   if (olderPageError && problem !== null) {
     return (
@@ -70,23 +69,17 @@ function HistoryPaginationFooter({
   )
 }
 
-export interface SnapshotHistoryListProps {
+interface SnapshotHistoryListProps {
   readonly tenantSlug: string
   readonly roadmapId: string
-  readonly rows: HistoryPanelView["rows"]
-  readonly entries: HistoryPanelView["entries"]
-  readonly olderPageError: boolean
-  readonly problem: AppError | null
-  readonly hasNextPage: boolean
-  readonly isFetchingNextPage: boolean
-  readonly connected: boolean
+  readonly view: HistoryPanelView
+  readonly pagination: SnapshotHistoryPagination
   readonly onAttachRow: (
     rowId: string,
     isViewing: boolean,
     node: HTMLElement | null,
   ) => void
   readonly onSelectRow: (event: MouseEvent) => void
-  readonly onLoadOlder: () => void
 }
 
 /**
@@ -96,19 +89,13 @@ export interface SnapshotHistoryListProps {
 export function SnapshotHistoryList({
   tenantSlug,
   roadmapId,
-  rows,
-  entries,
-  olderPageError,
-  problem,
-  hasNextPage,
-  isFetchingNextPage,
-  connected,
+  view,
+  pagination,
   onAttachRow,
   onSelectRow,
-  onLoadOlder,
 }: SnapshotHistoryListProps) {
   const { t } = useTranslation()
-  const precisions = snapshotTimePrecisions(rows)
+  const precisions = snapshotTimePrecisions(view.rows)
 
   return (
     <div className="flex flex-col gap-4">
@@ -116,7 +103,7 @@ export function SnapshotHistoryList({
         aria-label={t("roadmaps.snapshots.history.listLabel")}
         className="flex flex-col border-t border-border"
       >
-        {entries.map(({ row, effective, isViewing }) => (
+        {view.entries.map(({ row, effective, isViewing }) => (
           <SnapshotHistoryRow
             key={row.id}
             tenantSlug={tenantSlug}
@@ -132,12 +119,8 @@ export function SnapshotHistoryList({
       </ul>
 
       <HistoryPaginationFooter
-        olderPageError={olderPageError}
-        problem={problem}
-        hasNextPage={hasNextPage}
-        isFetchingNextPage={isFetchingNextPage}
-        connected={connected}
-        onLoadOlder={onLoadOlder}
+        olderPageError={view.olderPageError}
+        pagination={pagination}
       />
     </div>
   )

@@ -27,25 +27,37 @@ export function RoadmapSnapshotPage({
   roadmapId,
   snapshotId,
 }: RoadmapSnapshotPageProps) {
-  const page = useRoadmapSnapshotPageState(roadmapId, snapshotId)
   const {
     tenantSlug,
+    connected,
     roadmap,
     resolvedRoadmap,
+    showsNotFound,
     listProblem,
+    listFetching,
+    roadmapUpdatedAt,
     outcome,
     loadedSnapshot,
     snapshotProblem,
+    snapshotFetching,
+    snapshotUpdatedAt,
+    unreadableCreatedAt,
+    staleAlert,
     historyPanel,
-  } = page
+    retryRoadmapList,
+    retrySnapshot,
+    refreshLoaded,
+    refetchRoadmap,
+    reopenRefresh,
+  } = useRoadmapSnapshotPageState(roadmapId, snapshotId)
 
   // Nothing loaded with a session yet: ask to sign in.
-  if (roadmap === undefined && !page.connected) {
+  if (roadmap === undefined && !connected) {
     return <SnapshotConnectPrompt />
   }
 
   // Outside API mode, outside a tenant, or roadmap unknown/removed: calm non-disclosing 3R1.
-  if (tenantSlug === null || page.isRoadmapUnavailable) {
+  if (tenantSlug === null || showsNotFound) {
     return <SnapshotNotFoundPanel backTo="home" />
   }
 
@@ -54,8 +66,8 @@ export function RoadmapSnapshotPage({
     return (
       <SnapshotListErrorPanel
         error={listProblem}
-        retrying={page.listFetching}
-        onRetry={page.retryRoadmapList}
+        retrying={listFetching}
+        onRetry={retryRoadmapList}
       />
     )
   }
@@ -67,14 +79,14 @@ export function RoadmapSnapshotPage({
         tenantSlug={tenantSlug}
         roadmap={resolvedRoadmap}
         roadmapTitle={loadedSnapshot?.roadmap.title ?? resolvedRoadmap.title}
-        roadmapUpdatedAt={page.roadmapUpdatedAt}
+        roadmapUpdatedAt={roadmapUpdatedAt}
         filter={historyPanel.filter}
         onChangeFilter={historyPanel.setFilter}
         currentSnapshot={loadedSnapshot}
-        snapshotUpdatedAt={page.snapshotUpdatedAt}
+        snapshotUpdatedAt={snapshotUpdatedAt}
         onSelectSnapshot={historyPanel.navigateAway}
         onClose={historyPanel.close}
-        onReopenRefresh={page.reopenRefresh}
+        onReopenRefresh={reopenRefresh}
         finalFocus={historyPanel.finalFocus}
       />
     ) : null
@@ -86,12 +98,12 @@ export function RoadmapSnapshotPage({
           key={`${tenantSlug}/${resolvedRoadmap.id}/${loadedSnapshot.id}`}
           roadmap={resolvedRoadmap}
           snapshot={loadedSnapshot}
-          snapshotUpdatedAt={page.snapshotUpdatedAt}
-          roadmapUpdatedAt={page.roadmapUpdatedAt}
-          staleAlert={page.staleAlert}
-          fetching={page.snapshotFetching || page.listFetching}
-          onRefresh={page.refreshLoaded}
-          refetchRoadmap={page.refetchRoadmap}
+          snapshotUpdatedAt={snapshotUpdatedAt}
+          roadmapUpdatedAt={roadmapUpdatedAt}
+          staleAlert={staleAlert}
+          fetching={snapshotFetching || listFetching}
+          onRefresh={refreshLoaded}
+          refetchRoadmap={refetchRoadmap}
           onOpenHistory={historyPanel.open}
         />
         {historyPanelElement}
@@ -108,8 +120,9 @@ export function RoadmapSnapshotPage({
       <UnreadableSnapshotPanel
         roadmapId={roadmapId}
         snapshotId={snapshotId}
-        resolvedRoadmap={resolvedRoadmap}
-        knownCreatedAt={page.unreadableCreatedAt}
+        hasRoadmap={resolvedRoadmap !== null}
+        draftStatus={resolvedRoadmap?.draftStatus}
+        knownCreatedAt={unreadableCreatedAt}
         onOpenHistory={historyPanel.open}
         historyPanel={historyPanelElement}
       />
@@ -123,8 +136,8 @@ export function RoadmapSnapshotPage({
         roadmapId={roadmapId}
         hasRoadmap={resolvedRoadmap !== null}
         error={snapshotProblem}
-        retrying={page.snapshotFetching}
-        onRetry={page.retrySnapshot}
+        retrying={snapshotFetching}
+        onRetry={retrySnapshot}
         onOpenHistory={historyPanel.open}
         historyPanel={historyPanelElement}
       />

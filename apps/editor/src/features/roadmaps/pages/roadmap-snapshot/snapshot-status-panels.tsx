@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next"
 
 import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import type { Roadmap } from "@/domain/roadmap/roadmap"
+import type { RoadmapDraftStatus } from "@/domain/roadmap/roadmap"
 import { otherPublishedSnapshotId } from "@/domain/roadmap/roadmap-snapshot"
 import { ConnectButton } from "@/features/auth/components/connect-button"
 import type { AppError } from "@/lib/errors"
@@ -115,24 +115,23 @@ export function SnapshotListErrorPanel({
 export function UnreadableSnapshotPanel({
   roadmapId,
   snapshotId,
-  resolvedRoadmap,
+  hasRoadmap,
+  draftStatus,
   knownCreatedAt,
   onOpenHistory,
   historyPanel,
 }: {
   readonly roadmapId: string
   readonly snapshotId: string
-  readonly resolvedRoadmap: Roadmap | null
+  readonly hasRoadmap: boolean
+  readonly draftStatus: RoadmapDraftStatus | undefined
   readonly knownCreatedAt: string | undefined
   readonly onOpenHistory: (from: HTMLElement | null) => void
   readonly historyPanel: ReactNode
 }) {
   const { t } = useTranslation()
   const links = useWorkspaceLinks()
-  const publishedId = otherPublishedSnapshotId(
-    resolvedRoadmap?.draftStatus,
-    snapshotId,
-  )
+  const publishedId = otherPublishedSnapshotId(draftStatus, snapshotId)
   const knownDate = formatSnapshotTime(knownCreatedAt, t)
 
   return (
@@ -150,7 +149,7 @@ export function UnreadableSnapshotPanel({
         }
         action={
           <div className="flex flex-wrap items-center justify-center gap-3">
-            {resolvedRoadmap !== null && (
+            {hasRoadmap && (
               <SnapshotsButton
                 onOpenHistory={onOpenHistory}
                 variant="default"

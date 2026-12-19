@@ -198,20 +198,22 @@ export function SnapshotHistoryPanel({
             roadmapId={roadmap.id}
             filter={filter}
             view={view}
-            problem={problem}
             viewingDate={viewingDate}
             announcement={announcement}
-            connected={connected}
             isFetching={history.isFetching}
-            isFetchingNextPage={history.isFetchingNextPage}
-            hasNextPage={history.hasNextPage}
+            pagination={{
+              hasNextPage: history.hasNextPage,
+              isFetchingNextPage: history.isFetchingNextPage,
+              connected,
+              problem,
+              onLoadOlder: handleLoadOlder,
+            }}
             onRetryInitial={() => {
               void history.refetch()
             }}
             onRetryRefresh={() => {
               void history.refetch(JOIN_READ)
             }}
-            onLoadOlder={handleLoadOlder}
             onShowAll={handleShowAll}
             onAttachRow={attachRow}
             onSelectRow={handleSelectRow}

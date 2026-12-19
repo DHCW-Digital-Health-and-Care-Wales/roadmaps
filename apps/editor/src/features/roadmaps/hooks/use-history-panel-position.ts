@@ -36,17 +36,16 @@ function restoreSavedOffset(
     readonly rowCount: number
     readonly saved: number
   },
-): boolean {
+): void {
   if (
     !options.hasLoadedData ||
     options.rowCount === 0 ||
     restoredForFilterRef.current === options.filter
   ) {
-    return false
+    return
   }
   restoredForFilterRef.current = options.filter
   applyActiveScrollTop(dom, options.saved)
-  return true
 }
 
 function useHistoryPanelDom() {
@@ -89,7 +88,12 @@ function useHistoryPanelDom() {
   }
 }
 
-function useHistoryArrivalPosition(
+/**
+ * Owns per-filter scroll persistence (`draftSession` read/write), saved-offset
+ * restoration, arrival/viewing focus, user-interaction tracking and **Show all versions**
+ * focus landing for `SnapshotHistoryPanel`.
+ */
+function useHistoryReadingPosition(
   domRef: RefObject<HistoryPanelDom>,
   bodyMounted: boolean,
   {
@@ -114,6 +118,17 @@ function useHistoryArrivalPosition(
   const restoredForFilterRef = useRef<SnapshotHistoryFilter | null>(null)
   const focusedOnArrivalRef = useRef(false)
   const pendingShowAllFocusRef = useRef(false)
+
+  const saveScrollPosition = () => {
+    const dom = domRef.current
+    if (!dom.body && !dom.content) return
+    draftSession.writeHistoryScrollTop(
+      tenantSlug,
+      roadmapId,
+      filter,
+      readActiveScrollTop(dom),
+    )
+  }
 
   // Restore saved reading position for the active filter once the portal body and rows
   // are mounted, or reset to the top / scroll the viewing row into view if unvisited.
@@ -211,13 +226,15 @@ function useHistoryArrivalPosition(
 
   return {
     initialFocus,
+    saveScrollPosition,
     markUserInteracted: () => {
       userInteractedRef.current = true
     },
     prepareShowAll: () => {
       pendingShowAllFocusRef.current = true
     },
-    resetRestoredFilter: () => {
+    prepareFilterSwitch: () => {
+      if (hasLoadedData) saveScrollPosition()
       restoredForFilterRef.current = null
     },
   }
@@ -286,25 +303,13 @@ function useOlderVersionsFocus(
  * - Lands focus cleanly after clicking **Show all versions**.
  */
 export function useHistoryPanelPosition(options: HistoryPanelPositionOptions) {
-  const { draftSession } = useHeldState()
   const dom = useHistoryPanelDom()
-  const arrival = useHistoryArrivalPosition(
+  const readingPosition = useHistoryReadingPosition(
     dom.domRef,
     dom.bodyMounted,
     options,
   )
   const pagination = useOlderVersionsFocus(dom.domRef, options)
-
-  const saveScrollPosition = () => {
-    const current = dom.domRef.current
-    if (!current.body && !current.content) return
-    draftSession.writeHistoryScrollTop(
-      options.tenantSlug,
-      options.roadmapId,
-      options.filter,
-      readActiveScrollTop(current),
-    )
-  }
 
   return {
     announcement: pagination.announcement,
@@ -312,15 +317,14 @@ export function useHistoryPanelPosition(options: HistoryPanelPositionOptions) {
     attachContent: dom.attachContent,
     attachBody: dom.attachBody,
     attachRow: dom.attachRow,
-    initialFocus: arrival.initialFocus,
-    markUserInteracted: arrival.markUserInteracted,
-    saveScrollPosition,
+    initialFocus: readingPosition.initialFocus,
+    markUserInteracted: readingPosition.markUserInteracted,
+    saveScrollPosition: readingPosition.saveScrollPosition,
     prepareFilterSwitch: () => {
-      if (options.hasLoadedData) saveScrollPosition()
-      arrival.resetRestoredFilter()
+      readingPosition.prepareFilterSwitch()
       pagination.reset()
     },
-    prepareShowAll: arrival.prepareShowAll,
+    prepareShowAll: readingPosition.prepareShowAll,
     prepareLoadOlder: pagination.prepareLoadOlder,
   }
 }

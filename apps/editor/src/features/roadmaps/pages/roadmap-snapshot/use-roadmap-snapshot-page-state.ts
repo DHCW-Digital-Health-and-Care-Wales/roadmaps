@@ -58,8 +58,10 @@ function buildStaleAlert({
 }
 
 /**
- * Coordinates the read queries, session/tenant scoping, history-panel state and
- * refresh/retry handlers for `RoadmapSnapshotPage` (`STY-229` S2, S6, S8; `STY-188` D14).
+ * Coordinates the read queries, session/tenant scoping, history-panel state, exit
+ * cleanup (`useSnapshotExitCleanup`, clearing held draft-return state when leaving this
+ * roadmap) and refresh/retry handlers for `RoadmapSnapshotPage` (`STY-229` S2, S6, S8;
+ * `STY-188` D14).
  */
 export function useRoadmapSnapshotPageState(
   roadmapId: string,
@@ -98,7 +100,9 @@ export function useRoadmapSnapshotPageState(
   const outcome = snapshotQuery.data
   const loadedSnapshot =
     outcome?.status === "loaded" ? outcome.snapshot : undefined
-  const isRoadmapUnavailable =
+  // Covers outside API mode (`snapshotsRepository === null`) and unknown/removed
+  // roadmaps; `tenantSlug === null` stays in `RoadmapSnapshotPage` so TS narrows it.
+  const showsNotFound =
     snapshotsRepository === null ||
     (roadmap === null && !listProblem) ||
     removed
@@ -127,7 +131,7 @@ export function useRoadmapSnapshotPageState(
     connected,
     roadmap,
     resolvedRoadmap,
-    isRoadmapUnavailable,
+    showsNotFound,
     listProblem,
     listFetching,
     roadmapUpdatedAt: roadmapQuery.dataUpdatedAt,

@@ -72,7 +72,7 @@ function LoadedSnapshotNotices({
   )
 }
 
-export interface LoadedSnapshotViewProps {
+interface LoadedSnapshotViewProps {
   readonly roadmap: Roadmap
   readonly snapshot: RoadmapSnapshotDetail
   readonly snapshotUpdatedAt: number

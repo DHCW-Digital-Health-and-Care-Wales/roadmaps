@@ -1,4 +1,5 @@
 import { InfoIcon, LoaderCircleIcon } from "lucide-react"
+import type { MouseEvent } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Alert, AlertContent, AlertDescription } from "@/components/ui/alert"
@@ -10,7 +11,7 @@ import type { HistoryPanelView } from "./history-panel-view"
 import { RoadmapsErrorState } from "./roadmaps-error-state"
 import {
   SnapshotHistoryList,
-  type SnapshotHistoryListProps,
+  type SnapshotHistoryPagination,
 } from "./snapshot-history-list"
 
 function NeverPublishedSelectionAlert({
@@ -93,18 +94,21 @@ function HistoryEmptyState({
   )
 }
 
-export interface SnapshotHistoryBodyProps extends Omit<
-  SnapshotHistoryListProps,
-  "rows" | "entries" | "olderPageError"
-> {
+interface HistoryContentProps {
+  readonly tenantSlug: string
+  readonly roadmapId: string
   readonly filter: SnapshotHistoryFilter
   readonly view: HistoryPanelView
-  readonly viewingDate: string | undefined
-  readonly announcement: string
   readonly isFetching: boolean
+  readonly pagination: SnapshotHistoryPagination
   readonly onRetryInitial: () => void
-  readonly onRetryRefresh: () => void
   readonly onShowAll: () => void
+  readonly onAttachRow: (
+    rowId: string,
+    isViewing: boolean,
+    node: HTMLElement | null,
+  ) => void
+  readonly onSelectRow: (event: MouseEvent) => void
 }
 
 function HistoryContent({
@@ -112,20 +116,13 @@ function HistoryContent({
   roadmapId,
   filter,
   view,
-  problem,
-  connected,
   isFetching,
-  isFetchingNextPage,
-  hasNextPage,
+  pagination,
   onRetryInitial,
-  onLoadOlder,
   onShowAll,
   onAttachRow,
   onSelectRow,
-}: Omit<
-  SnapshotHistoryBodyProps,
-  "viewingDate" | "announcement" | "onRetryRefresh"
->) {
+}: HistoryContentProps) {
   const { t } = useTranslation()
 
   if (view.notFound) {
@@ -141,13 +138,13 @@ function HistoryContent({
     )
   }
 
-  if (view.initialError && problem !== null) {
+  if (view.initialError && pagination.problem !== null) {
     return (
       <RoadmapsErrorState
         variant="panel"
         titleAs="div"
         subject="snapshotHistory"
-        error={problem}
+        error={pagination.problem}
         onRetry={onRetryInitial}
         retrying={isFetching}
       />
@@ -166,18 +163,32 @@ function HistoryContent({
     <SnapshotHistoryList
       tenantSlug={tenantSlug}
       roadmapId={roadmapId}
-      rows={view.rows}
-      entries={view.entries}
-      olderPageError={view.olderPageError}
-      problem={problem}
-      hasNextPage={hasNextPage}
-      isFetchingNextPage={isFetchingNextPage}
-      connected={connected}
+      view={view}
+      pagination={pagination}
       onAttachRow={onAttachRow}
       onSelectRow={onSelectRow}
-      onLoadOlder={onLoadOlder}
     />
   )
+}
+
+interface SnapshotHistoryBodyProps {
+  readonly tenantSlug: string
+  readonly roadmapId: string
+  readonly filter: SnapshotHistoryFilter
+  readonly view: HistoryPanelView
+  readonly viewingDate: string | undefined
+  readonly announcement: string
+  readonly isFetching: boolean
+  readonly pagination: SnapshotHistoryPagination
+  readonly onRetryInitial: () => void
+  readonly onRetryRefresh: () => void
+  readonly onShowAll: () => void
+  readonly onAttachRow: (
+    rowId: string,
+    isViewing: boolean,
+    node: HTMLElement | null,
+  ) => void
+  readonly onSelectRow: (event: MouseEvent) => void
 }
 
 /**
@@ -185,28 +196,35 @@ function HistoryContent({
  * never-published notices, unavailable/error/loading/empty states, and the loaded list.
  */
 export function SnapshotHistoryBody({
+  tenantSlug,
+  roadmapId,
+  filter,
+  view,
   viewingDate,
   announcement,
+  isFetching,
+  pagination,
+  onRetryInitial,
   onRetryRefresh,
-  ...contentProps
+  onShowAll,
+  onAttachRow,
+  onSelectRow,
 }: SnapshotHistoryBodyProps) {
   const { t } = useTranslation()
-  const { view, problem, isFetching, isFetchingNextPage, onShowAll } =
-    contentProps
 
   return (
     <>
       <p role="status" aria-live="polite" className="sr-only">
-        {isFetchingNextPage
+        {pagination.isFetchingNextPage
           ? t("roadmaps.snapshots.history.loadingOlder")
           : announcement}
       </p>
 
-      {view.refreshError && problem !== null && (
+      {view.refreshError && pagination.problem !== null && (
         <RoadmapsErrorState
           variant="alert"
           subject="snapshotHistory"
-          error={problem}
+          error={pagination.problem}
           onRetry={onRetryRefresh}
           retrying={isFetching}
         />
@@ -219,7 +237,18 @@ export function SnapshotHistoryBody({
         />
       )}
 
-      <HistoryContent {...contentProps} />
+      <HistoryContent
+        tenantSlug={tenantSlug}
+        roadmapId={roadmapId}
+        filter={filter}
+        view={view}
+        isFetching={isFetching}
+        pagination={pagination}
+        onRetryInitial={onRetryInitial}
+        onShowAll={onShowAll}
+        onAttachRow={onAttachRow}
+        onSelectRow={onSelectRow}
+      />
     </>
   )
 }

@@ -9,9 +9,9 @@ import {
   AlertTitle,
 } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import { SignInAgainLink } from "@/features/auth/components/sign-in-again-link"
 import { SignInAgainOutcomeAlerts } from "@/features/auth/components/sign-in-again-outcome-alerts"
 import { useSignInAgainCheck } from "@/features/auth/use-sign-in-again-check"
-import { SignInAgainLink } from "@/features/auth/components/sign-in-again-link"
 
 import type { PublicationRecheckStatus } from "./use-publication-recheck"
 

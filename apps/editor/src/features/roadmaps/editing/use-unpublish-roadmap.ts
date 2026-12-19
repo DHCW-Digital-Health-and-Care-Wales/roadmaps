@@ -6,7 +6,7 @@ import { applyPublicationUpdate } from "@/domain/roadmap/roadmap-snapshot"
 import { AuthContext } from "@/features/auth/auth-context"
 import { type AppErrorKind, toAppError } from "@/lib/errors"
 
-import type { RefetchRoadmap } from "../hooks/roadmap-queries"
+import { cachedRoadmaps, type RefetchRoadmap } from "../hooks/roadmap-queries"
 import { patchQueryData } from "../hooks/use-publish-roadmap-changes"
 import {
   recheckRoadmapAccess,
@@ -250,9 +250,10 @@ export function useUnpublishRoadmap(
                 recheckRoadmapAccess(queryClient, auth, tenantSlug),
               ).then(() => {
                 if (scope.letGo()) return
-                const refreshed = queryClient
-                  .getQueryData<readonly Roadmap[]>(scope.keys.list())
-                  ?.find((each) => each.id === roadmap.id)
+                const refreshed = cachedRoadmaps(
+                  queryClient,
+                  scope.tenantSlug,
+                )?.find((each) => each.id === roadmap.id)
                 recordForbidden(refreshed, scope)
               })
               return

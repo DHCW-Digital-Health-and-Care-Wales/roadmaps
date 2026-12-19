@@ -3,6 +3,7 @@ import type { QueryClient } from "@tanstack/react-query"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { AppError } from "@/lib/errors"
 
+import { cachedRoadmaps } from "../hooks/roadmap-queries"
 import type {
   RoadmapWriteCall,
   RoadmapWriteScope,
@@ -43,9 +44,9 @@ export function createPublicationSettler<TOutcome>({
   ) => Promise<void>
 }) {
   const cachedRoadmap = (): Roadmap | undefined =>
-    queryClient
-      .getQueryData<readonly Roadmap[]>(scope.keys.list())
-      ?.find((each) => each.id === roadmapId)
+    cachedRoadmaps(queryClient, scope.tenantSlug)?.find(
+      (each) => each.id === roadmapId,
+    )
 
   const settle = (
     result: TOutcome | null,
@@ -71,7 +72,6 @@ export function createPublicationSettler<TOutcome>({
     )
 
   return {
-    cachedRoadmap,
     settle,
     settleLanded: (
       result: TOutcome,

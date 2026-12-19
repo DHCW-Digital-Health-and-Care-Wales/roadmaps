@@ -123,8 +123,6 @@ export function PublishVersionDialog({
     return t("roadmaps.publishVersion.replaces.fallback")
   })()
 
-  const confirmDisabled = !state.canConfirm
-
   const returnToDraft = () => {
     // `D8`: carry no publish intent — return straight to the draft's split button.
     recordReturnToSave()
@@ -396,7 +394,7 @@ export function PublishVersionDialog({
           ) : (
             <>
               <Button
-                disabled={confirmDisabled}
+                disabled={!state.canConfirm}
                 focusableWhenDisabled
                 aria-busy={pending}
                 onClick={() => {

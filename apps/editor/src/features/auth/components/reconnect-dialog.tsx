@@ -26,10 +26,10 @@ import {
   ReconnectRequestContext,
 } from "../session-action"
 import { useAuth } from "../use-auth"
-import { ReconnectButton } from "./reconnect-button"
 import { useSignInAgainCheck } from "../use-sign-in-again-check"
-import { SignInAgainOutcomeAlerts } from "./sign-in-again-outcome-alerts"
+import { ReconnectButton } from "./reconnect-button"
 import { SignInAgainLink } from "./sign-in-again-link"
+import { SignInAgainOutcomeAlerts } from "./sign-in-again-outcome-alerts"
 
 export interface ReconnectDialogProviderProps {
   children: ReactNode

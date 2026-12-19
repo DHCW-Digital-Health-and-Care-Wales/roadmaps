@@ -8,6 +8,7 @@ import {
   createTestApiSession,
 } from "@/domain/auth/testing/test-api-session"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
+import { deferred } from "@/test/deferred"
 import { renderHookWithProviders } from "@/test/render-with-providers"
 
 import type { RefetchRoadmap } from "../hooks/roadmap-queries"
@@ -23,14 +24,6 @@ function makeRoadmap(overrides: Partial<Roadmap> = {}): Roadmap {
     canPublish: true,
     ...overrides,
   })
-}
-
-function deferred<T>() {
-  let resolve!: (value: T) => void
-  const promise = new Promise<T>((res) => {
-    resolve = res
-  })
-  return { promise, resolve }
 }
 
 describe("usePublicationRecheck (STY-218 S6, D7)", () => {

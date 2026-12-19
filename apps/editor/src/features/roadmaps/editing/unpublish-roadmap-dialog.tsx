@@ -71,8 +71,6 @@ export function UnpublishRoadmapDialog({
     t,
   )
 
-  const confirmDisabled = !state.canConfirm
-
   return (
     <Dialog
       open={open}
@@ -155,7 +153,7 @@ export function UnpublishRoadmapDialog({
         </DialogBody>
         <DialogFooter>
           <Button
-            disabled={confirmDisabled}
+            disabled={!state.canConfirm}
             focusableWhenDisabled
             aria-busy={pending}
             onClick={() => {

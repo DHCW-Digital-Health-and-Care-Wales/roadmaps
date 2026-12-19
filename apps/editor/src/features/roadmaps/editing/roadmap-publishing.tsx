@@ -144,7 +144,6 @@ export function RoadmapPublishing({
   const unpublishNoticeRef = useRef<HTMLDivElement>(null)
   const scratchNoticeRef = useRef<HTMLDivElement>(null)
   const discardButtonRef = useRef<HTMLButtonElement>(null)
-  const publishButtonRef = saveButtonRef
   const moreButtonRef = useRef<HTMLButtonElement>(null)
   const discardFocusRef = useRef<(() => HTMLElement | null) | null>(null)
   const prevScratchPhaseRef = useRef<ScratchSyncPhase | null>(
@@ -558,7 +557,7 @@ export function RoadmapPublishing({
                 version: scratchSnapshot.version,
               }}
               discardButton={discardButtonRef}
-              saveButton={publishButtonRef}
+              saveButton={saveButtonRef}
               moreButton={moreButtonRef}
               saveHeld={publishing || deciding || scratchHoldsPublish}
               saving={publishing}
@@ -572,7 +571,7 @@ export function RoadmapPublishing({
               action={sheetsAction}
               count={count}
               discardButton={discardButtonRef}
-              publishButton={publishButtonRef}
+              publishButton={saveButtonRef}
               publishHeld={publishing || deciding}
               publishing={publishing}
               discardHeld={!canDiscard}
@@ -625,7 +624,7 @@ export function RoadmapPublishing({
             ? (outcomeNoticeRef.current ?? footFocusTarget() ?? true)
             : deciding
               ? true
-              : (publishButtonRef.current ?? heading.current ?? true)
+              : (saveButtonRef.current ?? heading.current ?? true)
         }
         action={action}
         conflicts={open}
@@ -641,7 +640,7 @@ export function RoadmapPublishing({
         onClosed={() => {
           if (!publishAfterReviewRef.current) return
           publishAfterReviewRef.current = false
-          ask(publishButtonRef.current)
+          ask(saveButtonRef.current)
         }}
       />
       {draftMode ? (
@@ -666,7 +665,7 @@ export function RoadmapPublishing({
           returnTo={() =>
             draftReturnToRef.current?.isConnected
               ? draftReturnToRef.current
-              : (publishButtonRef.current ?? footFocusTarget())
+              : (saveButtonRef.current ?? footFocusTarget())
           }
           onStepChange={(next) => {
             setDraftStep(next)
@@ -686,7 +685,7 @@ export function RoadmapPublishing({
           markUpdated={sheetsMarkUpdated}
           onMarkUpdatedChange={setSheetsMarkUpdated}
           notice={() => outcomeNoticeRef.current ?? scratchNoticeRef.current}
-          returnTo={() => publishButtonRef.current ?? footFocusTarget()}
+          returnTo={() => saveButtonRef.current ?? footFocusTarget()}
           onConfirm={confirmSheets}
           onCancel={() => {
             setConfirming(false)

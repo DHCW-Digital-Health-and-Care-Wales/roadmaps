@@ -1,5 +1,7 @@
+import type { Page } from "@playwright/test"
+
 import { addItem, backToTop } from "../fixtures/form-dialogs"
-import { scrollsSideways } from "../fixtures/layout"
+import { boxesOf, scrollsSideways } from "../fixtures/layout"
 import {
   editStatus,
   main,
@@ -133,7 +135,108 @@ test("opens published snapshot via real API, restores scroll and focus on return
   ).toBeVisible()
 })
 
-test("pins F · Framed paper cleanly on a 375px phone in Welsh with zero horizontal overflow (STY-229 S6)", async ({
+async function expectStampOnTopRow(
+  page: Page,
+  expectedHeading: string,
+  expectedStamp: string,
+  viewportWidth: number,
+) {
+  const banner = main(page).getByRole("region", { name: expectedHeading })
+  const heading = banner.getByText(expectedHeading, { exact: true })
+  const savedTime = banner.locator("time")
+  const stamp = main(page).locator('[data-slot="read-only-stamp"]')
+
+  await expect(stamp).toHaveText(expectedStamp)
+  const [headingBox, timeBox, stampBox] = await boxesOf(
+    heading,
+    savedTime,
+    stamp,
+  )
+  // Stamp stays on the trailing side of the top row, never wrapped underneath the heading/time.
+  expect(stampBox.x).toBeGreaterThanOrEqual(headingBox.right)
+  expect(stampBox.x).toBeGreaterThanOrEqual(timeBox.right)
+  expect(stampBox.y).toBeLessThan(headingBox.bottom)
+  expect(stampBox.right).toBeLessThanOrEqual(viewportWidth)
+  expect(await scrollsSideways(page)).toBe(false)
+}
+
+async function expectSlimPinnedHeader(
+  page: Page,
+  options: {
+    expectedHeading: string
+    expectedStamp: string
+    backLabel: string
+    copyLabel: string
+    viewportWidth: number
+  },
+) {
+  await backToTop(page)
+  await expectStampOnTopRow(
+    page,
+    options.expectedHeading,
+    options.expectedStamp,
+    options.viewportWidth,
+  )
+
+  await page.evaluate(() => {
+    window.scrollTo(0, 800)
+  })
+  const pinnedHeader = page.locator(
+    '[data-slot="snapshot-sticky-header"][data-stuck="true"]',
+  )
+  await expect(pinnedHeader).toBeVisible()
+  await expect(
+    pinnedHeader.getByRole("link", { name: options.backLabel }),
+  ).toBeInViewport({ ratio: 1 })
+  await expect(
+    pinnedHeader.getByRole("button", { name: options.copyLabel }),
+  ).toBeInViewport({ ratio: 1 })
+  await expect(
+    pinnedHeader.locator('[data-slot="read-only-stamp"]'),
+  ).toBeInViewport({ ratio: 1 })
+  await expectStampOnTopRow(
+    page,
+    options.expectedHeading,
+    options.expectedStamp,
+    options.viewportWidth,
+  )
+
+  // S4 (D5): title, navigation menu, Refresh, placement links, Jump to and Compact/Card view stay out of the pinned header.
+  await expect(pinnedHeader.getByRole("heading", { level: 1 })).toHaveCount(0)
+  await expect(
+    pinnedHeader.getByRole("button", { name: /^(Menu|Dewislen)\b/ }),
+  ).toHaveCount(0)
+  await expect(
+    pinnedHeader.getByRole("button", { name: /^(Refresh|Adnewyddu)$/ }),
+  ).toHaveCount(0)
+  await expect(pinnedHeader.getByRole("navigation")).toHaveCount(0)
+  await expect(
+    pinnedHeader.getByRole("button", { name: /^(Jump to|Neidio i)\b/ }),
+  ).toHaveCount(0)
+  await expect(
+    pinnedHeader.getByRole("button", {
+      name: /^(Compact view|Card view|Golwg gryno|Golwg cardiau)$/,
+    }),
+  ).toHaveCount(0)
+
+  // Title scrolled out of view and usePinnedInset set --pinned-top to the slim header's height.
+  const [pinnedBox, titleBox] = await boxesOf(
+    pinnedHeader,
+    main(page).getByRole("heading", { level: 1 }),
+  )
+  expect(titleBox.bottom).toBeLessThanOrEqual(pinnedBox.bottom)
+  const pinnedTop = await page.evaluate(() =>
+    Number.parseFloat(
+      getComputedStyle(document.documentElement).getPropertyValue(
+        "--pinned-top",
+      ),
+    ),
+  )
+  expect(Math.abs(pinnedTop - pinnedBox.height)).toBeLessThanOrEqual(2)
+  expect(await scrollsSideways(page)).toBe(false)
+}
+
+test("keeps Read only stamp on the top row and slims the pinned header across desktop, 1024px, tablet and phone in English and Welsh (STY-229 S6; STY-250 S3–S5)", async ({
   page,
 }) => {
   test.slow()
@@ -145,54 +248,68 @@ test("pins F · Framed paper cleanly on a 375px phone in Welsh with zero horizon
   await quickAdd(page, "Now", [
     `Urgent cancer flag ${suffix}`,
     `GP attachment viewer ${suffix}`,
+    `Consultant review ${suffix}`,
+    `Discharge summary ${suffix}`,
   ])
   await addItem(page, `Waiting list sync ${suffix}`, "Next")
+  await addItem(page, `Analytics export ${suffix}`, "Later")
   await saveAndPublish(page, title, {
     markUpdated: true,
     note: `Published referral workflow ${suffix}`,
   })
 
-  await addItem(page, `Analytics export ${suffix}`, "Later")
-  await saveDraft(page, { note: `Draft analytics item ${suffix}` })
-
+  // S1 (D1–D2): a published latest draft (no newer draft save) still uses F · Framed paper
+  // with heading "Published version" and zero "Latest draft" text.
   await backToTop(page)
   await main(page).getByRole("link", { name: "View published version" }).click()
+  const publishedLatestBanner = main(page).getByRole("region", {
+    name: "Published version",
+  })
+  await expect(publishedLatestBanner).toBeVisible()
   await expect(
-    main(page).getByRole("region", { name: "Published version" }),
+    main(page).locator('[data-slot="framed-paper-snapshot"]'),
   ).toBeVisible()
+  await expect(publishedLatestBanner.getByText("Latest draft")).toHaveCount(0)
 
-  // Switch to Welsh (`cy`) at 375px phone width (light theme; dark axe lives in api/accessibility.spec.ts).
+  const englishHeader = {
+    expectedHeading: "Published version",
+    expectedStamp: "Read only",
+    backLabel: "Back to shared draft",
+    copyLabel: "Copy link to this saved version",
+  }
+
+  // Desktop 1280px (en).
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expectSlimPinnedHeader(page, { ...englishHeader, viewportWidth: 1280 })
+
+  // 1024px with sidebar open, then collapsed (en).
+  await page.setViewportSize({ width: 1024, height: 800 })
+  await expectSlimPinnedHeader(page, { ...englishHeader, viewportWidth: 1024 })
+  await page.getByRole("button", { name: "Fold the navigation" }).click()
+  await expectSlimPinnedHeader(page, { ...englishHeader, viewportWidth: 1024 })
+  await page.getByRole("button", { name: "Open the navigation" }).click()
+
+  // Tablet 768px (en).
+  await page.setViewportSize({ width: 768, height: 900 })
+  await expectSlimPinnedHeader(page, { ...englishHeader, viewportWidth: 768 })
+
+  // Switch to Welsh (`cy`) and verify tablet 768px and phone 375px.
+  await backToTop(page)
   await page.getByRole("button", { name: "Language English" }).click()
   await page.getByRole("menuitemradio", { name: "Cymraeg" }).click()
+
+  const welshHeader = {
+    expectedHeading: "Fersiwn a gyhoeddwyd",
+    expectedStamp: "Darllen yn unig",
+    backLabel: "Yn ôl at y drafft a rennir",
+    copyLabel: "Copïo'r ddolen i'r fersiwn hon a gadwyd",
+  }
+
+  await page.setViewportSize({ width: 768, height: 900 })
+  await expectSlimPinnedHeader(page, { ...welshHeader, viewportWidth: 768 })
+
   await page.setViewportSize({ width: 375, height: 812 })
-
-  await expect(
-    main(page).getByRole("region", { name: "Fersiwn a gyhoeddwyd" }),
-  ).toBeVisible()
-  await expect(main(page).locator('[data-slot="read-only-stamp"]')).toHaveText(
-    "Darllen yn unig",
-  )
-  expect(await scrollsSideways(page)).toBe(false)
-
-  await page.evaluate(() => {
-    window.scrollTo(0, 800)
-  })
-  const pinnedHeader = page.locator(
-    '[data-slot="snapshot-sticky-header"][data-stuck="true"]',
-  )
-  await expect(pinnedHeader).toBeVisible()
-  await expect(
-    pinnedHeader.getByRole("link", { name: "Yn ôl at y drafft a rennir" }),
-  ).toBeInViewport({ ratio: 1 })
-  await expect(
-    pinnedHeader.getByRole("button", {
-      name: "Copïo'r ddolen i'r fersiwn hon a gadwyd",
-    }),
-  ).toBeInViewport({ ratio: 1 })
-  await expect(
-    pinnedHeader.locator('[data-slot="read-only-stamp"]'),
-  ).toBeInViewport({ ratio: 1 })
-  expect(await scrollsSideways(page)).toBe(false)
+  await expectSlimPinnedHeader(page, { ...welshHeader, viewportWidth: 375 })
 })
 
 test("filters Published versions against the real API, reconciles co-lead republishing with focus intact, and fits a 375px Welsh bottom sheet (STY-188 S1, S6, S7, S8)", async ({

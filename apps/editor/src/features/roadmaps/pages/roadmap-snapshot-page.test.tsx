@@ -18,8 +18,14 @@ import type {
 } from "@/domain/roadmap/roadmap-snapshots-repository"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
+import {
+  assignmentsOf,
+  createTestAssignmentsRepository,
+} from "@/features/assignments/testing/test-assignments"
 import { AppError } from "@/lib/errors"
+import { TABLET_WIDTH } from "@/lib/use-media-query"
 import { deferred } from "@/test/deferred"
+import { matchMediaQueries } from "@/test/media-query"
 import { renderWithProviders } from "@/test/render-with-providers"
 
 import { editRoadmap } from "../editing/pending-changes"
@@ -151,12 +157,18 @@ describe("RoadmapSnapshotPage (STY-229 S2, S6, S8)", () => {
     const repo = makeSnapshotsRepo(() =>
       Promise.resolve({ status: "loaded", snapshot: snap }),
     )
+    const assignments = createTestAssignmentsRepository([
+      assignmentsOf(ROADMAP, [
+        { personId: "person-1", displayName: "Rhys Pritchard" },
+      ]),
+    ])
     const rendered = await renderWithProviders({
       path: `/dhcw/roadmaps/${ROADMAP.id}/snapshots/${SNAP_V1}`,
       authMode: "api",
       authState: apiConnected(createTestApiSession()),
       roadmaps: [ROADMAP],
       roadmapItems: { [ROADMAP.id]: [DRAFT_ITEM] },
+      assignmentsRepositoryFor: () => assignments.repository,
       snapshotsRepositoryFor: () => repo,
     })
 
@@ -193,9 +205,7 @@ describe("RoadmapSnapshotPage (STY-229 S2, S6, S8)", () => {
       screen.getByRole("main").querySelector('[data-slot="read-only-stamp"]'),
     ).toHaveTextContent("Read only")
     expect(main().getByText("18 November 2026, 14:20")).toBeInTheDocument()
-    expect(
-      main().getAllByText("Saved by Rhys Pritchard").length,
-    ).toBeGreaterThan(0)
+    expect(main().getByText("Saved by Rhys Pritchard")).toBeInTheDocument()
     expect(
       main().getByText("Added autumn prescription tracking items"),
     ).toBeInTheDocument()
@@ -228,18 +238,83 @@ describe("RoadmapSnapshotPage (STY-229 S2, S6, S8)", () => {
     expect(
       main().getByRole("button", { name: "Copy link to this saved version" }),
     ).toBeInTheDocument()
+
+    // S4 (D5): title, Refresh, product details, assigned leads and jump controls sit outside snapshot-sticky-header.
+    const stickyHeader = screen
+      .getByRole("main")
+      .querySelector('[data-slot="snapshot-sticky-header"]')
+    expect(stickyHeader).not.toBeNull()
+    expect(stickyHeader?.contains(banner)).toBe(true)
+    expect(
+      stickyHeader?.contains(
+        main().getByRole("heading", { level: 1, name: "NHS Wales App" }),
+      ),
+    ).toBe(false)
+    expect(
+      stickyHeader?.contains(main().getByRole("button", { name: "Refresh" })),
+    ).toBe(false)
+    expect(
+      stickyHeader?.contains(
+        main().getByText("Public product lead: Saved Citizen Services team"),
+      ),
+    ).toBe(false)
+    expect(
+      stickyHeader?.contains(
+        await main().findByRole("group", { name: "Assigned leads" }),
+      ),
+    ).toBe(false)
+    expect(
+      stickyHeader?.contains(main().getByRole("button", { name: /Jump to/ })),
+    ).toBe(false)
+    expect(
+      stickyHeader?.contains(
+        main().getByRole("button", { name: "Compact view" }),
+      ),
+    ).toBe(false)
   })
 
-  it("renders plain read-only appearance without framed paper when viewing the latest shared draft (both Latest draft and Published version markers)", async () => {
-    const snap = makeSnapshotDetail({
-      id: SNAP_V2,
-      isLatestDraft: true,
-      isPublished: true,
-      note: null,
-      author: { kind: "system", displayName: null },
+  it("places tablet/desktop PlacementLinks outside snapshot-sticky-header with zero navigation menu button (STY-250 S4)", async () => {
+    matchMediaQueries(TABLET_WIDTH)
+    const snap = makeSnapshotDetail()
+    await renderWithProviders({
+      path: `/dhcw/roadmaps/${ROADMAP.id}/snapshots/${SNAP_V1}`,
+      authMode: "api",
+      authState: apiConnected(createTestApiSession()),
+      roadmaps: [ROADMAP],
+      snapshotsRepositoryFor: () =>
+        makeSnapshotsRepo(() =>
+          Promise.resolve({ status: "loaded", snapshot: snap }),
+        ),
     })
-    const latestPublishedRoadmap: Roadmap = {
-      ...ROADMAP,
+
+    await main().findByRole("region", { name: "Published version" })
+    const stickyHeader = screen
+      .getByRole("main")
+      .querySelector('[data-slot="snapshot-sticky-header"]')
+    expect(stickyHeader).not.toBeNull()
+    const placementNav = main().getByRole("navigation", {
+      name: "Horizons and sections",
+    })
+    expect(placementNav).toBeInTheDocument()
+    expect(stickyHeader?.contains(placementNav)).toBe(false)
+    expect(
+      within(stickyHeader as HTMLElement).queryByRole("button", {
+        name: /^Menu\b/,
+      }),
+    ).toBeNull()
+  })
+
+  it.each([
+    {
+      label: "published latest draft (isPublished && isLatestDraft)",
+      snapshotOverrides: {
+        id: SNAP_V2,
+        isPublished: true,
+        isLatestDraft: true,
+        lastPublishedAt: "2026-12-14T09:00:00Z",
+        note: null,
+        author: { kind: "system" as const, displayName: null },
+      },
       draftStatus: {
         latestSnapshotId: SNAP_V2,
         publication: {
@@ -248,33 +323,118 @@ describe("RoadmapSnapshotPage (STY-229 S2, S6, S8)", () => {
         },
         hasUnpublishedChanges: false,
       },
-    }
-    await renderWithProviders({
-      path: `/dhcw/roadmaps/${ROADMAP.id}/snapshots/${SNAP_V2}`,
-      authMode: "api",
-      authState: apiConnected(createTestApiSession()),
-      roadmaps: [latestPublishedRoadmap],
-      snapshotsRepositoryFor: () =>
-        makeSnapshotsRepo(() =>
-          Promise.resolve({ status: "loaded", snapshot: snap }),
-        ),
-    })
+      expectedHeading: "Published version",
+      absentHeadings: ["Latest draft", "Earlier version"],
+      expectViewPublishedLink: false,
+      expectedAuthor: "Saved by System",
+    },
+    {
+      label: "unpublished latest draft (!isPublished && isLatestDraft)",
+      snapshotOverrides: {
+        id: SNAP_V2,
+        isPublished: false,
+        isLatestDraft: true,
+        lastPublishedAt: null,
+        note: "Draft ready for review",
+      },
+      draftStatus: ROADMAP.draftStatus,
+      expectedHeading: "Latest draft",
+      absentHeadings: ["Published version", "Earlier version"],
+      expectViewPublishedLink: true,
+      expectedAuthor: "Saved by Rhys Pritchard",
+    },
+    {
+      label: "older active publication (isPublished && !isLatestDraft)",
+      snapshotOverrides: {
+        id: SNAP_V1,
+        isPublished: true,
+        isLatestDraft: false,
+        lastPublishedAt: "2026-12-10T09:00:00Z",
+      },
+      draftStatus: ROADMAP.draftStatus,
+      expectedHeading: "Published version",
+      absentHeadings: ["Latest draft", "Earlier version"],
+      expectViewPublishedLink: false,
+      expectedAuthor: "Saved by Rhys Pritchard",
+    },
+    {
+      label:
+        "previously published earlier version (!isPublished && !isLatestDraft)",
+      snapshotOverrides: {
+        id: "019b0000-0000-7000-8000-000000001000",
+        isPublished: false,
+        isLatestDraft: false,
+        lastPublishedAt: "2026-11-18T14:25:00Z",
+      },
+      draftStatus: ROADMAP.draftStatus,
+      expectedHeading: "Earlier version",
+      absentHeadings: ["Published version", "Latest draft"],
+      expectViewPublishedLink: true,
+      expectedAuthor: "Saved by Rhys Pritchard",
+    },
+  ])(
+    "renders FramedPaperSnapshot with mutually exclusive heading for $label (STY-250 S1–S3)",
+    async ({
+      snapshotOverrides,
+      draftStatus,
+      expectedHeading,
+      absentHeadings,
+      expectViewPublishedLink,
+      expectedAuthor,
+    }) => {
+      const snap = makeSnapshotDetail(snapshotOverrides)
+      const roadmapForState: Roadmap = { ...ROADMAP, draftStatus }
+      await renderWithProviders({
+        path: `/dhcw/roadmaps/${ROADMAP.id}/snapshots/${snap.id}`,
+        authMode: "api",
+        authState: apiConnected(createTestApiSession()),
+        roadmaps: [roadmapForState],
+        snapshotsRepositoryFor: () =>
+          makeSnapshotsRepo(() =>
+            Promise.resolve({ status: "loaded", snapshot: snap }),
+          ),
+      })
 
-    const banner = await main().findByRole("region", { name: "Latest draft" })
-    expect(banner).toBeInTheDocument()
-    expect(
-      screen
-        .getByRole("main")
-        .querySelector('[data-slot="framed-paper-snapshot"]'),
-    ).toBeNull()
-    expect(
-      screen.getByRole("main").querySelector('[data-slot="read-only-stamp"]'),
-    ).toBeNull()
-    expect(within(banner).getByText("View only")).toBeInTheDocument()
-    expect(within(banner).getByText("Latest draft")).toBeInTheDocument()
-    expect(within(banner).getByText("Published version")).toBeInTheDocument()
-    expect(within(banner).getByText("Saved by System")).toBeInTheDocument()
-  })
+      const banner = await main().findByRole("region", {
+        name: expectedHeading,
+      })
+      expect(banner).toBeInTheDocument()
+      expect(
+        screen
+          .getByRole("main")
+          .querySelector('[data-slot="framed-paper-snapshot"]'),
+      ).not.toBeNull()
+      expect(
+        screen.getByRole("main").querySelector('[data-slot="read-only-stamp"]'),
+      ).toHaveTextContent("Read only")
+      expect(
+        screen
+          .getByRole("main")
+          .querySelector('[data-slot="latest-draft-snapshot-banner"]'),
+      ).toBeNull()
+      expect(
+        screen
+          .getByRole("main")
+          .querySelector('[data-slot="latest-draft-snapshot-page"]'),
+      ).toBeNull()
+      expect(within(banner).queryByText("View only")).toBeNull()
+      for (const absent of absentHeadings) {
+        expect(within(banner).queryByText(absent)).toBeNull()
+      }
+      expect(within(banner).getAllByText(expectedAuthor)).toHaveLength(1)
+      if (expectViewPublishedLink) {
+        expect(
+          within(banner).getByRole("link", { name: "View published version" }),
+        ).toBeInTheDocument()
+      } else {
+        expect(
+          within(banner).queryByRole("link", {
+            name: "View published version",
+          }),
+        ).toBeNull()
+      }
+    },
+  )
 
   it.each([
     {
@@ -306,13 +466,14 @@ describe("RoadmapSnapshotPage (STY-229 S2, S6, S8)", () => {
       })
 
       await main().findByRole("region", { name: "Earlier version" })
-      expect(main().getAllByText(expected).length).toBeGreaterThan(0)
+      expect(main().getByText(expected)).toBeInTheDocument()
       expect(
         main().getByText("No items in this saved version"),
       ).toBeInTheDocument()
       expect(
         main().getByText("This saved version had no roadmap items."),
       ).toBeInTheDocument()
+      expect(main().queryByRole("button", { name: "Compact view" })).toBeNull()
     },
   )
 
@@ -484,6 +645,11 @@ describe("RoadmapSnapshotPage (STY-229 S2, S6, S8)", () => {
     failSnapshot = true
     await user.click(main().getByRole("button", { name: "Refresh" }))
     const alert = await main().findByRole("alert")
+    // S4 (D5): inline refresh error alert sits outside snapshot-sticky-header.
+    const stickyHeader = screen
+      .getByRole("main")
+      .querySelector('[data-slot="snapshot-sticky-header"]')
+    expect(stickyHeader?.contains(alert)).toBe(false)
     const listCallsAfterRefresh = listRoadmaps.mock.calls.length
     const snapshotCallsAfterRefresh = snapshotCalls
     failSnapshot = false
@@ -524,8 +690,15 @@ describe("RoadmapSnapshotPage (STY-229 S2, S6, S8)", () => {
     await waitFor(() => {
       expect(rendered.authClient.getSnapshot().status).toBe("expired")
     })
-    // Loaded snapshot stays visible with the expired-session alert.
+    // Loaded snapshot stays visible with the expired-session alert outside snapshot-sticky-header (S4 D5).
     expect(main().getByText("Old reminder wording")).toBeInTheDocument()
+    const expiredAlert = await main().findByRole("alert")
+    expect(
+      screen
+        .getByRole("main")
+        .querySelector('[data-slot="snapshot-sticky-header"]')
+        ?.contains(expiredAlert),
+    ).toBe(false)
 
     // Following a link to an uncached snapshot while expired shows 3R3 re-auth instead of spinning on 3L1.
     await user.click(

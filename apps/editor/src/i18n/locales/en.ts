@@ -1023,7 +1023,7 @@ export const en = {
     },
     /**
      * Read-only saved roadmap snapshot view, shareable links and recovery states
-     * (`STY-229` S2, S6, S8; `F · Framed paper` for snapshots older than the latest draft).
+     * (`STY-229` S2, S6, S8; `STY-250` D1–D5: `F · Framed paper` for every saved snapshot).
      */
     snapshots: {
       /** Local save date and time, e.g. "18 November 2026, 14:20". */
@@ -1039,10 +1039,8 @@ export const en = {
       linkCopied: "Link copied to clipboard.",
       linkCopyFailed:
         "Couldn't copy the link automatically. Copy it from your browser's address bar instead.",
-      /** Tilted stamp on framed-paper snapshots older than the latest shared draft (`1F1`–`1F4`). */
+      /** Tilted stamp on framed-paper read-only snapshots (`1F1`–`1F4`, `STY-250` D1, D4). */
       readOnlyStamp: "Read only",
-      /** Calm badge on the latest-draft read-only snapshot banner (`STY-188` D7). */
-      viewOnlyBadge: "View only",
       kind: {
         published: "Published version",
         latestDraft: "Latest draft",

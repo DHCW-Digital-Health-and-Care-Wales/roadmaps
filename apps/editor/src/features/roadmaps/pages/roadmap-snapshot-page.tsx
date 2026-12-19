@@ -4,9 +4,7 @@ import { FileWarningIcon, LockKeyholeIcon, MapPinOffIcon } from "lucide-react"
 import { type ReactNode, use, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { LEFT_OUT } from "@/components/layout/left-out"
 import { focusPageTarget } from "@/components/layout/main-focus"
-import { StickyHeader } from "@/components/layout/sticky-header"
 import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
@@ -24,12 +22,7 @@ import { cn } from "@/lib/utils"
 import { AssignedLeads } from "../components/assigned-leads"
 import { FramedPaperSnapshot } from "../components/framed-paper-snapshot"
 import { ItemsViewSwitch } from "../components/items-view-switch"
-import { LatestDraftSnapshotBanner } from "../components/latest-draft-snapshot-banner"
-import { PinnedRoadmapTitle } from "../components/pinned-roadmap-title"
-import { PlacementJumpRow } from "../components/placement-jump-row"
-import { ProductDetails } from "../components/product-details"
 import { ReadOnlyRoadmapItems } from "../components/read-only-roadmap-items"
-import { RefreshButton } from "../components/refresh-button"
 import { RoadmapsErrorState } from "../components/roadmaps-error-state"
 import { SnapshotHistoryPanel } from "../components/snapshot-history-panel"
 import { SnapshotsButton } from "../components/snapshots-button"
@@ -82,10 +75,11 @@ function SnapshotNotFoundPanel({ action }: { action: ReactNode }) {
 
 /**
  * `/$tenantSlug/roadmaps/$roadmapId/snapshots/$snapshotId`: shareable, read-only view
- * of one saved roadmap snapshot (`STY-229` S2, S6, S8; `STY-188` D2, D5–D7, D10–D15;
- * `STY-218` S3–S8, D2–D7). Renders zero edit controls, zero private scratch bars, and
- * zero pending overlays; members holding `roadmap.canPublish` gain **Publish this
- * version** when the viewed snapshot is not already the active published version.
+ * of one saved roadmap snapshot (`STY-229` S2, S6, S8; `STY-188` D2, D5–D6, D10–D15;
+ * `STY-218` S3–S8, D2–D7; `STY-250` D1–D5). Renders every saved snapshot in
+ * `FramedPaperSnapshot` with zero edit controls, zero private scratch bars, and zero
+ * pending overlays; members holding `roadmap.canPublish` gain **Publish this version**
+ * when the viewed snapshot is not already the active published version.
  */
 export function RoadmapSnapshotPage({
   roadmapId,
@@ -384,7 +378,6 @@ function LoadedSnapshotView({
 }: LoadedSnapshotViewProps) {
   const { t } = useTranslation()
   const tablet = useMediaQuery(TABLET_WIDTH)
-  const links = useWorkspaceLinks()
   const bannerRef = useRef<HTMLDivElement>(null)
   const publishNoticeRef = useRef<HTMLDivElement>(null)
   const leads = useRoadmapLeads(roadmap, fetching)
@@ -480,93 +473,29 @@ function LoadedSnapshotView({
     />
   )
 
-  // Any snapshot older than the latest shared draft uses F · Framed paper (`STY-188` D7).
-  if (!status.isLatestDraft) {
-    return (
-      <>
-        <FramedPaperSnapshot
-          roadmapId={roadmap.id}
-          snapshot={snapshot}
-          status={status}
-          bannerRef={bannerRef}
-          access={access}
-          notice={combinedNotice}
-          fetching={fetching}
-          onRefresh={refresh}
-          onOpenHistory={onOpenHistory}
-          onPublishVersion={
-            canPublishThisVersion ? publicationReview.ask : undefined
-          }
-          publishingVersion={publicationReview.pending}
-          navigation={placementsShown ? navigation : undefined}
-          itemsView={itemsView}
-          onChooseView={chooseView}
-        >
-          {itemsElement}
-        </FramedPaperSnapshot>
-        {publishDialogElement}
-      </>
-    )
-  }
-
-  // Latest shared draft: calm plain read-only appearance without framed paper (`STY-188` D7).
   return (
-    <div data-slot="latest-draft-snapshot-page" className="flex flex-col gap-6">
-      {combinedNotice}
-      <LatestDraftSnapshotBanner
+    <>
+      <FramedPaperSnapshot
         roadmapId={roadmap.id}
         snapshot={snapshot}
         status={status}
         bannerRef={bannerRef}
+        access={access}
+        notice={combinedNotice}
+        fetching={fetching}
+        onRefresh={refresh}
         onOpenHistory={onOpenHistory}
         onPublishVersion={
           canPublishThisVersion ? publicationReview.ask : undefined
         }
         publishingVersion={publicationReview.pending}
-      />
-      <StickyHeader>
-        {(stuck) => (
-          <div className="flex flex-col gap-3">
-            <div className="flex min-w-0 items-center justify-between gap-3">
-              <PinnedRoadmapTitle
-                title={snapshot.roadmap.title}
-                stuck={stuck}
-              />
-              <div className="flex shrink-0 items-center gap-2">
-                {stuck && (
-                  <Link
-                    {...links.roadmap(roadmap.id)}
-                    className={cn(
-                      buttonVariants({ variant: "secondary", size: "sm" }),
-                    )}
-                  >
-                    {t("roadmaps.snapshots.backToDraft")}
-                  </Link>
-                )}
-                <RefreshButton fetching={fetching} onRefresh={refresh} />
-              </div>
-            </div>
-            <div
-              className={cn(stuck ? "sr-only" : "flex flex-col gap-3")}
-              {...(stuck ? LEFT_OUT : {})}
-            >
-              <ProductDetails roadmap={snapshot.roadmap} />
-              {access}
-            </div>
-            {placementsShown && (
-              <PlacementJumpRow
-                tablet={tablet}
-                stuck={stuck}
-                navigation={navigation}
-                itemsView={itemsView}
-                onChooseView={chooseView}
-              />
-            )}
-          </div>
-        )}
-      </StickyHeader>
-      {itemsElement}
+        navigation={placementsShown ? navigation : undefined}
+        itemsView={itemsView}
+        onChooseView={chooseView}
+      >
+        {itemsElement}
+      </FramedPaperSnapshot>
       {publishDialogElement}
-    </div>
+    </>
   )
 }

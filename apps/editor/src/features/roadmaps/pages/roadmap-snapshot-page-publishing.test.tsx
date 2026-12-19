@@ -295,6 +295,12 @@ describe("STY-218 snapshot publication & unpublish page wiring", () => {
     const alert = await main().findByRole("alert")
     expect(alert).toHaveTextContent("This saved version can't be published")
     expect(
+      screen
+        .getByRole("main")
+        .querySelector('[data-slot="snapshot-sticky-header"]')
+        ?.contains(alert),
+    ).toBe(false)
+    expect(
       main().queryByRole("button", { name: /^Publish this version/ }),
     ).not.toBeInTheDocument()
     await user.click(
@@ -351,6 +357,12 @@ describe("STY-218 snapshot publication & unpublish page wiring", () => {
           ),
         )
       expect(notices).toHaveLength(1)
+      expect(
+        screen
+          .getByRole("main")
+          .querySelector('[data-slot="snapshot-sticky-header"]')
+          ?.contains(notices[0] ?? null),
+      ).toBe(false)
     })
   })
 

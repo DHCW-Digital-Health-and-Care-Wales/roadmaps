@@ -45,7 +45,7 @@ The owner chose **1B** and **2B** on 14 December 2026 and **F** on 15 December
 - Private edits stay private. Offer a route to save them to the shared draft first.
 - Use [F · Framed paper](#f--framed-paper-on-desktop-and-phone) for **every**
   read-only saved snapshot view, including the latest shared draft and a
-  published latest draft ([STY-250](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-250-unify-read-only-snapshot-framing-and-slim-pinned-header.md),
+  published latest draft ([STY-250](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-250-unify-read-only-snapshot-framing-and-slim-pinned-header.md),
   superseding STY-188 D7's plain latest-draft view on 19 December 2026). Show
   one mutually exclusive heading (**Published version** for the active
   publication only, **Latest draft** for an unpublished newest save, or
@@ -129,7 +129,7 @@ A local-only change cannot be recovered from a different tab or a reload.
   until the cursor is null. In `1A2` the example requests two rows to exercise the
   boundary. The other complete lists show the same four versions after loading.
 - In the original frames (`1C4`, dark theme), **Latest draft** and **Published**
-  sat together; [STY-250](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-250-unify-read-only-snapshot-framing-and-slim-pinned-header.md)
+  sat together; [STY-250](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-250-unify-read-only-snapshot-framing-and-slim-pinned-header.md)
   (19 December 2026) supersedes that pairing so published snapshots omit **Latest
   draft** in both the banner and the history panel.
   A draft is ahead when `publication` exists and its `snapshotId` differs from
@@ -286,7 +286,7 @@ B's frame surrounds only the saved roadmap. **Back to shared draft** and
 **Copy link** sit on its top edge. C's folded sheet carries the save time and
 a tilted **Read only** stamp with an eye icon. The frame, stamp and date stay
 visible as Carys reads. The save note and publication actions scroll away.
-On a phone the author's name scrolls away too.
+On a phone the author's name scrolls away too (extended to all widths in STY-250).
 
 The border distinguishes the whole view. The stamp spells out what the border
 means even without colour. On the 375 × 794 px phone, F leaves 564 px below
@@ -360,7 +360,7 @@ define STY-223's published-only filter and last publication time. Full publicati
 and notes remain with `STY-192`.
 
 On 19 December the owner superseded `STY-188` D7's plain latest-draft appearance in
-[STY-250](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-250-unify-read-only-snapshot-framing-and-slim-pinned-header.md):
+[STY-250](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-250-unify-read-only-snapshot-framing-and-slim-pinned-header.md):
 every read-only snapshot view uses **F · Framed paper** with three mutually exclusive
 headings (**Published version**, **Latest draft**, **Earlier version**), omits **Latest
 draft** on published snapshots in both the banner and the history panel, keeps a

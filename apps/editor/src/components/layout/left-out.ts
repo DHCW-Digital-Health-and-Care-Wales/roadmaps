@@ -29,9 +29,10 @@ export function controlAfter(
 /**
  * Where focus that has just landed on `target`, from `from`, goes while the header in
  * `container` is stuck: `release`, so the header lets go, when `target` is in a
- * left-out part and focus came from after it or from nowhere; the control past the part
- * when it came from before it, as Tab from the strip's menu button does; `null` outside
- * a part, or when no control follows it.
+ * left-out part and focus came from after it, from nowhere, or from before a trailing
+ * part with no control following it in `container`; the control past the part when it
+ * came from before it and one exists, as Tab from the strip's menu button does; `null`
+ * outside a part.
  */
 export function leftOutFocus(
   target: Element,
@@ -45,5 +46,5 @@ export function leftOutFocus(
     Boolean(
       part.compareDocumentPosition(from) & Node.DOCUMENT_POSITION_PRECEDING,
     )
-  return fromBefore ? (controlAfter(part, container) ?? null) : "release"
+  return fromBefore ? (controlAfter(part, container) ?? "release") : "release"
 }

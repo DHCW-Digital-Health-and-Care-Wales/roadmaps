@@ -775,4 +775,56 @@ describe("SnapshotHistoryPanel wiring (STY-188 S1, S6–S8)", () => {
     ).toBeInTheDocument()
     expect(listCalls).toBeGreaterThanOrEqual(2)
   })
+
+  it("omits Latest draft on a published latest snapshot across both All snapshots and Published versions filters (STY-250 S1, D3)", async () => {
+    const user = userEvent.setup()
+    const publishedLatest = makeMetadata({
+      id: SNAP_DEC_14,
+      revision: 6,
+      createdAt: new Date(2026, 11, 14, 9, 35, 0).toISOString(),
+      note: "Active published latest draft",
+      isPublished: true,
+      isLatestDraft: true,
+      lastPublishedAt: "2026-12-14T09:40:00Z",
+    })
+    const publishedLatestRoadmap = makeRoadmap({
+      draftStatus: {
+        latestSnapshotId: SNAP_DEC_14,
+        publication: {
+          snapshotId: SNAP_DEC_14,
+          publishedAt: "2026-12-14T09:40:00Z",
+        },
+        hasUnpublishedChanges: false,
+      },
+    })
+    const repo = makeRepo({
+      list: () =>
+        Promise.resolve({
+          status: "loaded",
+          page: { snapshots: [publishedLatest], nextBeforeRevision: null },
+        }),
+    })
+
+    await renderWithProviders({
+      path: "/dhcw/roadmaps/nhs-wales-app",
+      authMode: "api",
+      authState: apiConnected(createTestApiSession()),
+      roadmaps: [publishedLatestRoadmap],
+      roadmapItems: { "nhs-wales-app": [DRAFT_ITEM] },
+      snapshotsRepositoryFor: () => repo,
+    })
+
+    await user.click(await main().findByRole("button", { name: "Snapshots" }))
+    const dialog = await screen.findByRole("dialog", { name: "Snapshots" })
+    const allRow = await within(dialog).findByRole("listitem")
+    expect(within(allRow).getByText("Published")).toBeInTheDocument()
+    expect(within(allRow).queryByText("Latest draft")).toBeNull()
+
+    await user.click(
+      within(dialog).getByRole("button", { name: "Published versions" }),
+    )
+    const publishedRow = await within(dialog).findByRole("listitem")
+    expect(within(publishedRow).getByText("Published")).toBeInTheDocument()
+    expect(within(publishedRow).queryByText("Latest draft")).toBeNull()
+  })
 })

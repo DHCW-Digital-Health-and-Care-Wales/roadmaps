@@ -146,14 +146,20 @@ What agents delivering or reviewing this epic's stories need, beside
   only); `SegmentedSwitch` stays on `Button join` (`CHO-112`). `usePublish` owns both
   `"save-draft"` and `"save-and-publish"`, with `canPublish` enforced fail-closed at the
   UI, hook and controller layers. See archived `STY-217` _Contract for dependents_.
-- **Read-only snapshot detail & draft return seam (`STY-229`)**: snapshot queries live
+- **Read-only snapshot detail & draft return seam (`STY-229`, `STY-250`)**: snapshot queries live
   under `snapshotKeysFor(personId, tenantSlug)` outside `roadmapKeysFor` (zero draft
   invalidation, `refetchInterval: false`); read-only snapshot lists use
   `ReadOnlyRoadmapItems` without touching `PendingChangesStore`; and same-roadmap
   draft save inputs plus return scroll/focus live in `HeldState.draftSession` through
   `useDraftSnapshotReturn` / `useSnapshotExitCleanup` (clearing on unrelated routes and
-  dropping `2C2` / `saved-not-published` notices on leave). See archived `STY-229`
-  _Contract for dependents_ for the port, route, banners and formatting helpers.
+  dropping `2C2` / `saved-not-published` notices on leave). Every saved snapshot renders
+  in `FramedPaperSnapshot` with three mutually exclusive headings (**Published version**,
+  **Latest draft**, **Earlier version**), `SnapshotHistoryRow` omits **Latest draft**
+  whenever `effective.isPublished` is true, and the slimmed pinned header ends at the
+  dotted line (notices, `<h1>`, `RefreshButton`, `ProductDetails`, `AssignedLeads` and
+  `PlacementJumpRow` live below `placeRef`; trailing `LEFT_OUT` parts release the header
+  on forward Tab via `leftOutFocus`). See archived `STY-229` and `STY-250`
+  _Contract for dependents_.
 - **Snapshot history panel, dual cursor streams & reconciliation (`STY-188`)**:
   `SnapshotHistoryPanel` (`DialogContent position="right"`, keeping `DialogHeader` free
   of focusable controls per `CHO-026`) reads `all` and `published` (`publishedOnly=true`)

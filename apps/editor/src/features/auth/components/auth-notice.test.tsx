@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import type { AuthState } from "@/domain/auth/auth-client"
 import { apiConnected } from "@/domain/auth/testing/test-api-session"
@@ -272,10 +272,6 @@ describe("the page notice (S2: confirmations)", () => {
 })
 
 describe("the page notice (S2: confirmations clear themselves)", () => {
-  afterEach(() => {
-    vi.useRealTimers()
-  })
-
   /**
    * Renders a connected page, then (on fake timers) disconnects. Rendering happens on real
    * timers, as the router loads on them; events are fired directly, since user-event's
@@ -286,9 +282,7 @@ describe("the page notice (S2: confirmations clear themselves)", () => {
       authState: connected(),
       roadmaps,
     })
-    // Only the dwell's clock: jsdom runs animation frames on a Node interval, so faking
-    // `setInterval` while a frame is pending strands them, and no later test could open
-    // a menu.
+    // Real timers are restored by `setup.ts` after draining jsdom's RenderingScheduler.
     vi.useFakeTimers({
       now: Date.now(),
       toFake: ["setTimeout", "clearTimeout", "Date"],

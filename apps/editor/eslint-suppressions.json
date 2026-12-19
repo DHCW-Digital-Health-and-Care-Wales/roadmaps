@@ -59,11 +59,6 @@
       "count": 1
     }
   },
-  "src/features/roadmaps/editing/use-snapshot-publication-review.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/features/roadmaps/hooks/use-history-panel-position.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1

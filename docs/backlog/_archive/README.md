@@ -147,6 +147,7 @@ work in the live tree, a Won't do epic included, is indexed in
 | [CHO-122](chores/CHO-122-clean-scratch-sync-tail-and-deepen-scratch-sync-hook.md)                                                   | Clean remaining scratch-sync complexity hits and deepen `useRoadmapScratchSync` (`Parent: CHO-119`)                                                                       | Done     |
 | [CHO-123](chores/CHO-123-decompose-pending-changes-and-its-test-suite.md)                                                           | Decompose `pending-changes.ts` behind its facade and split its test suite along the new seams (`Parent: CHO-119`)                                                         | Done     |
 | [CHO-124](chores/CHO-124-decompose-roadmap-publishing-and-save-orchestration.md)                                                    | Decompose `RoadmapPublishing` and save orchestration behind unchanged component and hook seams (`Parent: CHO-119`)                                                        | Done     |
+| [CHO-125](chores/CHO-125-consolidate-api-publication-review-hook-state.md)                                                          | Consolidate API publication review hook state transitions behind unchanged hook seams (`Parent: CHO-119`)                                                                 | Done     |
 
 ## Defects
 

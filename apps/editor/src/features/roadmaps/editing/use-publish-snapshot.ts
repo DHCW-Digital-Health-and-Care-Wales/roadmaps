@@ -1,12 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { useState } from "react"
+import { useReducer } from "react"
 
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
-import { applyPublicationUpdate } from "@/domain/roadmap/roadmap-snapshot"
-import { toAppError } from "@/lib/errors"
 
-import { patchQueryData } from "../hooks/use-publish-roadmap-changes"
 import {
   type RoadmapWriteScope,
   useRoadmapWriteScope,
@@ -19,8 +16,13 @@ import {
 } from "./pending-changes-context"
 import { type PinnedDraftPublish } from "./pending-changes-store"
 import type { PublishSnapshotOutcome } from "./publish-snapshot-notice"
-import type { PublishSnapshotActionOutcome } from "./scratch-sync-policy"
-import { createPublicationSettler } from "./settle-publication-write"
+import {
+  executePublishSnapshotWrite,
+  isSameControllerScope,
+  type PublicationControllerScope,
+  retainPublicationNotice,
+  type ScopedPublicationNotice,
+} from "./settle-publication-write"
 import {
   useScratchSyncController,
   useScratchSyncSnapshot,
@@ -59,6 +61,126 @@ export interface PublishSnapshotState {
   readonly dismissNotice: () => void
 }
 
+interface PublishSnapshotReducerState {
+  readonly open: boolean
+  readonly writing: boolean
+  readonly target: PinnedTarget | null
+  readonly confirmed: PublishSnapshotQuestion | null
+  readonly noticeState: ScopedPublicationNotice<PublishSnapshotOutcome> | null
+  readonly seenScope: PublicationControllerScope
+}
+
+interface PublishSnapshotSyncInput {
+  readonly scope: PublicationControllerScope
+  readonly canPublish: boolean
+}
+
+type PublishSnapshotAction =
+  | { readonly type: "sync"; readonly input: PublishSnapshotSyncInput }
+  | { readonly type: "open"; readonly target: PinnedTarget }
+  | { readonly type: "cancel" }
+  | {
+      readonly type: "start-write"
+      readonly confirmed: PublishSnapshotQuestion
+    }
+  | { readonly type: "finish-write" }
+  | {
+      readonly type: "set-notice"
+      readonly notice: PublishSnapshotOutcome
+      readonly scope: RoadmapWriteScope
+    }
+  | { readonly type: "dismiss-notice" }
+
+function createInitialPublishSnapshotState(
+  scope: PublicationControllerScope,
+): PublishSnapshotReducerState {
+  return {
+    open: false,
+    writing: false,
+    target: null,
+    confirmed: null,
+    noticeState: null,
+    seenScope: scope,
+  }
+}
+
+function buildPublishSnapshotQuestion(
+  pinned: PinnedTarget,
+  latestSnapshotId: string | undefined,
+  items: readonly RoadmapItem[] | undefined,
+  privateEditCount: number,
+): PublishSnapshotQuestion {
+  const draftMovedAhead =
+    latestSnapshotId !== undefined && latestSnapshotId !== pinned.snapshotId
+  const noItems =
+    !draftMovedAhead &&
+    items !== undefined &&
+    publishesNoItems(items, undefined)
+  return {
+    ...pinned,
+    draftMovedAhead,
+    noItems,
+    privateEditCount,
+  }
+}
+
+function reconcilePublishSnapshotState(
+  state: PublishSnapshotReducerState,
+  input: PublishSnapshotSyncInput,
+): PublishSnapshotReducerState {
+  let next = state
+  if (!isSameControllerScope(next.seenScope, input.scope)) {
+    next = {
+      ...next,
+      seenScope: input.scope,
+      noticeState: retainPublicationNotice(
+        next.noticeState,
+        (notice) => notice.kind === "failed" && notice.error === "forbidden",
+      ),
+      open: next.open && next.confirmed === null ? false : next.open,
+    }
+  }
+  // Keep a confirmed dialog mounted until its outcome can take focus.
+  if (
+    next.open &&
+    next.confirmed === null &&
+    (!input.canPublish || input.scope.controller === null)
+  ) {
+    return { ...next, open: false }
+  }
+  return next
+}
+
+function publishSnapshotReducer(
+  state: PublishSnapshotReducerState,
+  action: PublishSnapshotAction,
+): PublishSnapshotReducerState {
+  switch (action.type) {
+    case "sync":
+      return reconcilePublishSnapshotState(state, action.input)
+    case "open":
+      return { ...state, target: action.target, confirmed: null, open: true }
+    case "cancel":
+      return { ...state, open: false }
+    case "start-write":
+      return {
+        ...state,
+        noticeState: null,
+        confirmed: action.confirmed,
+        writing: true,
+      }
+    case "finish-write":
+      return { ...state, writing: false, open: false }
+    case "set-notice":
+      return {
+        ...state,
+        noticeState: { notice: action.notice, scope: action.scope },
+      }
+    case "dismiss-notice":
+      return { ...state, noticeState: null }
+  }
+}
+
 /**
  * Post-save `2C2` `Publish now…` shortcut (`POST …/publish`, STY-187 S6, D4, D8–D9;
  * STY-218 D2, D8): publishes the just-saved shared-draft snapshot through
@@ -80,201 +202,122 @@ export function usePublishSnapshot(
   const controller = useScratchSyncController(roadmap.id)
   const scratchSnapshot = useScratchSyncSnapshot(controller)
 
-  const [open, setOpen] = useState(false)
-  const [writing, setWriting] = useState(false)
-  const [target, setTarget] = useState<PinnedTarget | null>(null)
-  const [confirmed, setConfirmed] = useState<PublishSnapshotQuestion | null>(
-    null,
-  )
-  const [noticeState, setNoticeState] = useState<{
-    readonly notice: PublishSnapshotOutcome
-    readonly scope: RoadmapWriteScope
-  } | null>(null)
-
   const generation = scratchSnapshot?.generation ?? 0
-  const [seenScope, setSeenScope] = useState({ controller, generation })
-  if (
-    seenScope.controller !== controller ||
-    seenScope.generation !== generation
-  ) {
-    setSeenScope({ controller, generation })
-    // Clear stale notices across controller resets/let-go, keeping a same-session 403
-    // publish refusal visible when its access recheck subsequently removes edit rights.
-    if (
-      noticeState !== null &&
-      (noticeState.notice.kind !== "failed" ||
-        noticeState.notice.error !== "forbidden" ||
-        noticeState.scope.letGo())
-    ) {
-      setNoticeState(null)
-    }
-    if (open && !confirmed) setOpen(false)
+  const currentScope: PublicationControllerScope = { controller, generation }
+  const [state, dispatch] = useReducer(
+    publishSnapshotReducer,
+    currentScope,
+    createInitialPublishSnapshotState,
+  )
+
+  const syncInput: PublishSnapshotSyncInput = {
+    scope: currentScope,
+    canPublish: roadmap.canPublish,
+  }
+  const synced = reconcilePublishSnapshotState(state, syncInput)
+  if (synced !== state) {
+    dispatch({ type: "sync", input: syncInput })
+  }
+
+  const setNotice = (
+    notice: PublishSnapshotOutcome,
+    scope: RoadmapWriteScope,
+  ) => {
+    dispatch({ type: "set-notice", notice, scope })
   }
 
   // React Compiler keeps this stable so a confirmation's dwell does not restart.
   const dismissNotice = () => {
-    setNoticeState(null)
+    dispatch({ type: "dismiss-notice" })
   }
 
-  const changes = snapshot.changes.get(roadmap.id)
-  const privateEditCount = countChanges(changes)
-
+  const privateEditCount = countChanges(snapshot.changes.get(roadmap.id))
   const pending =
-    writing ||
+    state.writing ||
     scratchSnapshot?.phase === "saving" ||
     snapshot.publishing.has(roadmap.id)
 
-  const buildQuestion = (pinned: PinnedTarget): PublishSnapshotQuestion => {
-    const latestSnapshotId = roadmap.draftStatus?.latestSnapshotId
-    const draftMovedAhead =
-      latestSnapshotId !== undefined && latestSnapshotId !== pinned.snapshotId
-    const noItems =
-      !draftMovedAhead &&
-      items !== undefined &&
-      publishesNoItems(items, undefined)
-    return {
-      ...pinned,
-      draftMovedAhead,
-      noItems,
-      privateEditCount,
-    }
-  }
-
   const asked: PublishSnapshotQuestion | null =
-    confirmed ?? (target !== null ? buildQuestion(target) : null)
+    state.confirmed ??
+    (state.target !== null
+      ? buildPublishSnapshotQuestion(
+          state.target,
+          roadmap.draftStatus?.latestSnapshotId,
+          items,
+          privateEditCount,
+        )
+      : null)
 
-  // Keep a confirmed dialog mounted until its outcome can take focus.
-  if (open && !confirmed && (!roadmap.canPublish || controller === null)) {
-    setOpen(false)
+  const askPinned = (pinned: PinnedDraftPublish) => {
+    if (pending || !roadmap.canPublish || controller === null) return
+    dispatch({
+      type: "open",
+      target: {
+        snapshotId: pinned.snapshotId,
+        expectedPublishedSnapshotId: pinned.expectedPublishedSnapshotId,
+      },
+    })
   }
 
-  const write = (question: PublishSnapshotQuestion): Promise<void> => {
-    if (controller === null) return Promise.resolve()
+  const cancel = () => {
+    if (!pending) dispatch({ type: "cancel" })
+  }
+
+  const confirm = () => {
+    if (
+      !state.open ||
+      pending ||
+      !asked ||
+      !roadmap.canPublish ||
+      controller === null
+    ) {
+      return
+    }
     const scope = startScope()
-    const settler = createPublicationSettler<PublishSnapshotActionOutcome>({
+    dispatch({ type: "start-write", confirmed: asked })
+    void executePublishSnapshotWrite({
+      controller,
+      roadmap,
+      input: {
+        snapshotId: asked.snapshotId,
+        expectedPublishedSnapshotId: asked.expectedPublishedSnapshotId,
+      },
       queryClient,
-      roadmapId: roadmap.id,
-      writeKind: "published",
+      store,
       scope,
       settleWrite,
+      handlers: {
+        onPublished: (writeScope) => {
+          setNotice({ kind: "published" }, writeScope)
+        },
+        onChanged: (_freshRoadmap, writeScope) => {
+          setNotice({ kind: "changed" }, writeScope)
+          return true
+        },
+        onUnreadable: (writeScope) => {
+          setNotice({ kind: "snapshot-unreadable" }, writeScope)
+        },
+        onUnauthenticated: () => true,
+        onForbidden: (_refreshed, writeScope) => {
+          setNotice({ kind: "failed", error: "forbidden" }, writeScope)
+        },
+        onFailed: (error, writeScope) => {
+          setNotice({ kind: "failed", error }, writeScope)
+        },
+      },
+    }).finally(() => {
+      dispatch({ type: "finish-write" })
     })
-    const replaceListed = (fresh: Roadmap, replayed: boolean) => {
-      patchQueryData<readonly Roadmap[]>(
-        queryClient,
-        scope.keys.list(),
-        (roadmaps) => applyPublicationUpdate(roadmaps, fresh, { replayed }),
-      )
-    }
-
-    return controller
-      .publishSnapshot(roadmap, {
-        snapshotId: question.snapshotId,
-        expectedPublishedSnapshotId: question.expectedPublishedSnapshotId,
-      })
-      .then(
-        (result) => {
-          if (
-            scope.letGo() ||
-            result.status === "blocked" ||
-            result.status === "let-go"
-          ) {
-            return
-          }
-          // Clear any prior `2C2` post-save notice before settling this standalone publish so
-          // it never stacks beside `PublishSnapshotNotice` or stays stale under a `WriteHold`.
-          store.clearDraftNotice(roadmap.id)
-
-          switch (result.status) {
-            case "published":
-              replaceListed(result.roadmap, result.replayed)
-              return settler
-                .settleLanded(result, (reconciled) => {
-                  if (
-                    reconciled === undefined ||
-                    reconciled.draftStatus?.publication?.snapshotId ===
-                      question.snapshotId
-                  ) {
-                    setNoticeState({ notice: { kind: "published" }, scope })
-                  }
-                })
-                .then(() => undefined)
-            case "changed":
-              replaceListed(result.roadmap, false)
-              return settler.settle(result, null).then(({ letGo }) => {
-                if (letGo) return
-                setNoticeState({ notice: { kind: "changed" }, scope })
-              })
-            case "snapshot-unreadable":
-              return settler.settle(result, null).then(({ letGo }) => {
-                if (letGo) return
-                setNoticeState({
-                  notice: { kind: "snapshot-unreadable" },
-                  scope,
-                })
-              })
-            case "unconfirmed":
-              return settler.settleUnconfirmed(result).then(() => undefined)
-            case "roadmap-not-found":
-              return settler
-                .settleNotFound(result, () => {
-                  store.removeRoadmap(roadmap.id)
-                })
-                .then(() => undefined)
-          }
-        },
-        (caught: unknown) => {
-          const appError = toAppError(caught)
-          if (scope.letGo() || appError.kind === "unauthenticated") return
-          return settler
-            .settleFailure(appError, {
-              onForbidden: () => {
-                store.clearDraftNotice(roadmap.id)
-                setNoticeState({
-                  notice: { kind: "failed", error: appError.kind },
-                  scope,
-                })
-              },
-              onFailed: (error) => {
-                setNoticeState({
-                  notice: { kind: "failed", error: error.kind },
-                  scope,
-                })
-              },
-            })
-            .then(() => undefined)
-        },
-      )
   }
 
   return {
     pending,
-    open,
+    open: state.open,
     asked,
-    askPinned: (pinned) => {
-      if (pending || !roadmap.canPublish || controller === null) return
-      setTarget({
-        snapshotId: pinned.snapshotId,
-        expectedPublishedSnapshotId: pinned.expectedPublishedSnapshotId,
-      })
-      setConfirmed(null)
-      setOpen(true)
-    },
-    cancel: () => {
-      if (!pending) setOpen(false)
-    },
-    confirm: () => {
-      if (!open || pending || !asked || !roadmap.canPublish || !controller) {
-        return
-      }
-      setNoticeState(null)
-      setConfirmed(asked)
-      setWriting(true)
-      void write(asked).finally(() => {
-        setWriting(false)
-        setOpen(false)
-      })
-    },
-    notice: noticeState?.notice ?? null,
+    askPinned,
+    cancel,
+    confirm,
+    notice: state.noticeState?.notice ?? null,
     dismissNotice,
   }
 }

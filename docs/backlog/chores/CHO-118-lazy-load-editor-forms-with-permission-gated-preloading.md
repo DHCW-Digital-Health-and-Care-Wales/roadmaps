@@ -4,7 +4,7 @@
 - **Type**: Chore + Refactor
 - **Area**: Features/UI + E2E
 - **Epic**: standalone
-- **Depends on**: `EPC-028` (hosted production live before review), `CHO-116` (preferred order)
+- **Depends on**: `EPC-028` (hosted production live before review), `CHO-120` (preferred order)
 - **Binding ADRs**: ADR-005, ADR-007, ADR-016
 - **Suggested model**: Sonnet — reassess observed production usage before designing lazy boundaries and E2E bundle budgets
 - **Delivered**: _(PR link in merge history)_
@@ -57,5 +57,5 @@ _Not acceptance criteria._
 - **D1** (owner, 2026-12-18, React vs SvelteKit comparison review): park
   permission-gated lazy form loading and bundle-budget checks as a `Placeholder`
   backlog idea to review once hosted production is live, keeping it separate
-  from `CHO-116` (gate/workspace split) and `CHO-117` (lazy `i18next`
+  from `CHO-120` (gate/workspace split) and `CHO-117` (lazy `i18next`
   catalogues).

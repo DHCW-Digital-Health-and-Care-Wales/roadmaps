@@ -1,4 +1,4 @@
-# CHO-116: Split editor gate and workspace layouts and drop the monolithic vendor chunk
+# CHO-120: Split editor gate and workspace layouts and drop the monolithic vendor chunk
 
 - **Status**: Needs grilling — timing against `EPC-028` Sheets retirement and Vite vendor-chunk strategy need owner answers (Q1–Q2)
 - **Type**: Chore + Refactor

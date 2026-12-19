@@ -998,9 +998,28 @@ export class FakeApi {
     return this.read(route, tenantSlug, () => {
       const roadmap = this.roadmaps.find(({ id }) => id === roadmapId)
       if (!roadmap) return null
+      const paginate = <T>(
+        entries: readonly T[],
+        cursorOf: (entry: T) => number,
+      ): { items: T[]; nextBeforeRevision: number | null } => {
+        const matching =
+          beforeRevision !== undefined
+            ? entries.filter((entry) => cursorOf(entry) < beforeRevision)
+            : entries
+        const items = matching.slice(0, limit)
+        const last = items[items.length - 1]
+        return {
+          items,
+          nextBeforeRevision:
+            matching.length > limit && last !== undefined
+              ? cursorOf(last)
+              : null,
+        }
+      }
       if (publishedOnly) {
         // STY-223 D1: publishedOnly pages on descending publish change-set revisions
         // ordered by most recent publication, kept distinct from each snapshot's own revision.
+        const PUBLISH_REVISION_STEP = 10
         const published = [...this.snapshotRowsFor(roadmap)]
           .filter((row) => row.lastPublishedAt !== null)
           .sort((a, b) => {
@@ -1011,36 +1030,23 @@ export class FakeApi {
           })
           .map((row, index, list) => ({
             row,
-            publishRevision: (list.length - index) * 10 + 1,
+            publishRevision: (list.length - index) * PUBLISH_REVISION_STEP + 1,
           }))
-        const matching =
-          beforeRevision !== undefined
-            ? published.filter(
-                (entry) => entry.publishRevision < beforeRevision,
-              )
-            : published
-        const slice = matching.slice(0, limit)
-        const last = slice[slice.length - 1]
-        const nextBeforeRevision =
-          matching.length > limit && last !== undefined
-            ? last.publishRevision
-            : null
+        const { items, nextBeforeRevision } = paginate(
+          published,
+          (entry) => entry.publishRevision,
+        )
         return zRoadmapSnapshotsResponse.parse({
-          snapshots: slice.map((entry) => entry.row),
+          snapshots: items.map((entry) => entry.row),
           nextBeforeRevision,
         })
       }
-      const all = [...this.snapshotRowsFor(roadmap)]
-      const matching =
-        beforeRevision !== undefined
-          ? all.filter((row) => row.revision < beforeRevision)
-          : all
-      const page = matching.slice(0, limit)
-      const last = page[page.length - 1]
-      const nextBeforeRevision =
-        matching.length > limit && last !== undefined ? last.revision : null
+      const { items, nextBeforeRevision } = paginate(
+        [...this.snapshotRowsFor(roadmap)],
+        (row) => row.revision,
+      )
       return zRoadmapSnapshotsResponse.parse({
-        snapshots: page,
+        snapshots: items,
         nextBeforeRevision,
       })
     })

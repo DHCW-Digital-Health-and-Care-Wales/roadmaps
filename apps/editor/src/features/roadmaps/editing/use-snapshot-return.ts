@@ -6,6 +6,7 @@ import {
 import { type MouseEvent, type RefObject, useEffect, useRef } from "react"
 
 import { focusPageTarget } from "@/components/layout/main-focus"
+import { isPlainClick } from "@/lib/plain-click"
 
 import type { DraftReturnFocusTarget } from "./draft-session-store"
 import { useHeldState } from "./held-state-context"
@@ -39,17 +40,6 @@ function isOnRoadmapRoute(
   return (
     matchesDestination(router, DRAFT_ROUTE_ID, tenantSlug, roadmapId) ||
     matchesDestination(router, SNAPSHOT_ROUTE_ID, tenantSlug, roadmapId)
-  )
-}
-
-export function isPrimaryPlainClick(event: MouseEvent): boolean {
-  return (
-    !event.defaultPrevented &&
-    event.button === 0 &&
-    !event.metaKey &&
-    !event.ctrlKey &&
-    !event.shiftKey &&
-    !event.altKey
   )
 }
 
@@ -178,7 +168,7 @@ export function useDraftSnapshotReturn({
   }
 
   const recordTriggerVisit = (event: MouseEvent) => {
-    if (!isPrimaryPlainClick(event)) return
+    if (event.defaultPrevented || !isPlainClick(event)) return
     saveTarget("view-published-version")
   }
 

@@ -182,8 +182,38 @@ describe("deriveHistoryPanelView (STY-188 S6, S7, D13–D15)", () => {
       problem: null,
       isFetchNextPageError: false,
       currentSnapshot: olderPublished,
+      currentDraftStatus: {
+        latestSnapshotId: V3,
+        publication: {
+          snapshotId: V1,
+          publishedAt: "2026-12-16T08:00:00Z",
+        },
+        hasUnpublishedChanges: true,
+      },
+      listUpdatedAt: 100,
+      roadmapUpdatedAt: 200,
     })
     expect(nowLoaded.isViewingLoaded).toBe(true)
     expect(nowLoaded.showViewingBeyondLoaded).toBe(false)
+    expect(nowLoaded.entries).toEqual([
+      {
+        row: newer,
+        effective: {
+          isPublished: false,
+          isLatestDraft: true,
+          lastPublishedAt: "2026-12-14T10:00:00Z",
+        },
+        isViewing: false,
+      },
+      {
+        row: olderPublished,
+        effective: {
+          isPublished: true,
+          isLatestDraft: false,
+          lastPublishedAt: "2026-12-16T08:00:00Z",
+        },
+        isViewing: true,
+      },
+    ])
   })
 })

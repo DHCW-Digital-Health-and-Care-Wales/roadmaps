@@ -220,16 +220,22 @@ For `STY-218` (choosing the published version and unpublishing):
     opened via **Snapshots** restores focus to the draft header's **Snapshots** trigger.
   - `useSnapshotHistoryPanel(tenantSlug, roadmapId, available)` owns open/close,
     `navigateAway`, `finalFocus` and per-roadmap filter state.
-- **UI seam (`components/snapshot-history-panel.tsx`, `components/history-panel-view.ts`, `components/snapshot-history-row.tsx`, `components/snapshots-button.tsx`, `hooks/use-history-panel-focus.ts`, `components/roadmap-header.tsx`, `components/framed-paper-snapshot.tsx`, `components/latest-draft-snapshot-banner.tsx`)**:
+- **UI seam (`components/snapshot-history-panel.tsx`, `components/history-panel-view.ts`, `components/snapshot-history-row.tsx`, `components/snapshots-button.tsx`, `hooks/use-roadmap-snapshots.ts`, `hooks/use-history-panel-position.ts`, `components/roadmap-header.tsx`, `components/framed-paper-snapshot.tsx`, `components/latest-draft-snapshot-banner.tsx`)**:
+  - `useRoadmapSnapshots(roadmap, filter, { onReopenRefresh })` owns the infinite query,
+    reopen filter reconciliation, `not-found` session recheck (`useSessionCheck`) and
+    sibling-filter cache removal under the hook's own tenant and person.
   - `SnapshotHistoryPanel` renders the `1B` right-hand side panel on desktop and bottom
     sheet on phones (`DialogContent position="right"`), composing pure
-    `deriveHistoryPanelView`, stateful `useHistoryPanelFocus` (preserving scroll on
-    whichever container scrolls at the viewport — `DialogBody` under `pinned`,
-    `DialogContent` on phones and short windows — and across filter switches), and
-    `SnapshotHistoryRow`, keeping `DialogHeader` free of focusable controls (`CHO-026`)
-    with `SegmentedSwitch` pinned above the scrolling `DialogBody` on desktop.
-  - `SnapshotsButton` is the shared dialog trigger used by `FramedPaperSnapshot`,
-    `LatestDraftSnapshotBanner`, `3R2` **Choose another version**, and `3L5` recovery.
+    `deriveHistoryPanelView` (including per-row marker reconciliation), stateful
+    `useHistoryPanelPosition` (preserving scroll on whichever container scrolls at the
+    viewport — `DialogBody` under `pinned`, `DialogContent` on phones and short windows —
+    across filter switches while keeping keyboard focus on a visible target inside the
+    restored viewport), and `SnapshotHistoryRow`, keeping `DialogHeader` free of
+    focusable controls (`CHO-026`) with `SegmentedSwitch` pinned above `DialogBody` on
+    desktop.
+  - `SnapshotsButton` is the shared dialog trigger used across the draft header
+    (`variant="link"`), `FramedPaperSnapshot`, `LatestDraftSnapshotBanner`, `3R2`
+    **Choose another version**, and `3L5` recovery.
   - `RoadmapHeaderProps.historyAction` mounts **Snapshots** in `PublicationStatus`'s
     trailing action slot (for published roadmaps beside `publicationActions`, and on
     unpublished `3A4` roadmaps for all API-mode tenant members, omitted in Sheets mode).
@@ -242,8 +248,9 @@ For `STY-218` (choosing the published version and unpublishing):
 
 ### Scenario evidence
 
-- **S1**: `roadmap-snapshot.test.ts`, `api-roadmap-snapshots-repository.test.ts`,
-  `roadmap-header.test.tsx`, `snapshot-history-panel.test.tsx`, and
+- **S1**: `roadmap-snapshot.test.ts`, `format-snapshot-time.test.ts`,
+  `api-roadmap-snapshots-repository.test.ts`, `roadmap-header.test.tsx`,
+  `snapshot-history-row.test.tsx`, `snapshot-history-panel.test.tsx`, and
   `apps/editor/tests/e2e/full-stack/viewing-roadmap-snapshots.spec.ts` prove `Snapshots`
   opens from the draft header across roles (including Viewers and unpublished `3A4`
   roadmaps), displays save times with collision precision (never contiguous version
@@ -252,32 +259,36 @@ For `STY-218` (choosing the published version and unpublishing):
   **Load older snapshots** focusing the first appended date (`D15`), and zero snapshot UI
   in Google Sheets mode.
 - **S6**: `contrast.test.ts`, `catalogue.test.ts`, `failure-messages.test.ts`,
-  `history-panel-view.test.ts`, `use-history-panel-focus.test.tsx`,
-  `build/react-compiler-coverage.test.ts`, `snapshot-history-panel.test.tsx`,
-  `roadmap-snapshot-page.test.tsx`, `apps/editor/tests/e2e/api/accessibility.spec.ts`,
+  `history-panel-view.test.ts`, `snapshot-history-row.test.tsx`,
+  `use-history-panel-position.test.tsx`, `build/react-compiler-coverage.test.ts`,
+  `snapshot-history-panel.test.tsx`, `roadmap-snapshot-page.test.tsx`,
+  `apps/editor/tests/e2e/api/accessibility.spec.ts`,
   `apps/editor/tests/e2e/api/snapshot-history-panel.spec.ts`,
   `viewing-roadmap-snapshots.spec.ts`, and `docs/GLOSSARY.md` prove `3L1` loading, `3L2`
   initial retry, `3L3` older-page retry keeping loaded rows, `3R2` unreadable **Choose
   another version** opening the panel directly, non-disclosing `404`/`403` with session
-  recheck and sibling-filter cache clearing, `3R3` expired-session retention, zero axe
-  violations in light & dark themes, complete English and natural Welsh (`en` + `cy`)
-  copy, desktop 1280 px, short-window & phone 375 px layout with zero horizontal
-  overflow, and updated glossary terms (`Save note`, `Snapshot`, `Published versions`).
+  recheck and sibling-filter cache clearing, `3R3` expired-session retention, visible
+  keyboard focus on reopen even when the `Viewing` row or filter bar scrolled out of
+  view, zero axe violations in light & dark themes, complete English and natural Welsh
+  (`en` + `cy`) copy, desktop 1280 px, short-window & phone 375 px layout with zero
+  horizontal overflow, and updated glossary terms (`Save note`, `Snapshot`, `Published
+versions`).
 - **S7**: `roadmap-snapshot.test.ts`, `api-roadmap-snapshots-repository.test.ts`,
-  `history-panel-view.test.ts`, `snapshot-history-panel.test.tsx`,
-  `accessibility.spec.ts`, and `viewing-roadmap-snapshots.spec.ts` prove server-filtered
-  **Published versions** (`publishedOnly=true`) ordered by most recent publication with
-  republished snapshots appearing once, **Last published** dates in both views with
-  **Published** only on the active publication, never-published selection notice + **Show
-  all snapshots**, empty never-published roadmap notice + **Show all snapshots**, and
-  `D13` off-page viewing heading cue without auto-fetching intervening pages.
+  `history-panel-view.test.ts`, `snapshot-history-row.test.tsx`,
+  `snapshot-history-panel.test.tsx`, `accessibility.spec.ts`, and
+  `viewing-roadmap-snapshots.spec.ts` prove server-filtered **Published versions**
+  (`publishedOnly=true`) ordered by most recent publication with republished snapshots
+  appearing once, **Last published** dates in both views with **Published** only on the
+  active publication, never-published selection notice + **Show all snapshots**, empty
+  never-published roadmap notice + **Show all snapshots**, and `D13` off-page viewing
+  heading cue without auto-fetching intervening pages.
 - **S8**: `draft-session-store.test.ts`, `held-state.test.ts`, `snapshot-queries.test.ts`,
-  `use-roadmap-write-scope.test.tsx`, `use-history-panel-focus.test.tsx`,
+  `use-roadmap-write-scope.test.tsx`, `use-history-panel-position.test.tsx`,
   `snapshot-history-panel.test.tsx`, `snapshot-history-panel.spec.ts`, and
   `viewing-roadmap-snapshots.spec.ts` prove separate person/tenant/roadmap/filter query
-  scopes with zero draft cache overwrite and zero idle polling, reconciliation of co-lead
-  republishing on panel reopen, `More → Refresh` and write settlement while keeping
-  filter, selection and reading position across desktop, phone and filter switches,
-  preservation of Carys's private edits, save note, date choice, scroll and return focus
-  on `Back to shared draft`, and clearing filter/scroll on roadmap change, sign-out,
-  person-mismatch and tenant removal.
+  scopes with zero draft cache overwrite, reconciliation of co-lead republishing on panel
+  reopen, `More → Refresh` and write settlement while keeping filter, selection and
+  reading position across desktop, phone and filter switches, preservation of Carys's
+  private edits, save note, date choice, scroll and return focus on `Back to shared
+draft`, and clearing filter/scroll on roadmap change, sign-out, person-mismatch and
+  tenant removal.

@@ -1,47 +1,33 @@
 import type { Locator } from "@playwright/test"
 
+import { NHS_WALES_APP_DRAFT_SNAPSHOT } from "./fixtures/fake-api"
 import { expect, test } from "./fixtures/test"
 
-// Real-browser layout proofs for `SnapshotHistoryPanel` that jsdom cannot verify
-// (`STY-188` S6, S8, D14): `DialogBody` owns scrolling under the `pinned` breakpoint
-// (`>= 40rem` and `>= 500px`) while `DialogContent` owns scrolling on phones (375px)
-// and short desktop windows (< 500px).
+// Real-browser layout and focus proofs for `SnapshotHistoryPanel` that jsdom cannot
+// verify (`STY-188` S6, S8, D14): `DialogBody` owns scrolling under the `pinned`
+// breakpoint (`>= 40rem` and `>= 500px`) while `DialogContent` owns scrolling on
+// phones (375px) and short desktop windows (< 500px), and reopening at a restored
+// offset must leave keyboard focus on a visible control inside the viewport.
 
 test.use({ reducedMotion: "reduce" })
 
-async function activeScrollOwner(
+async function activeScroll(
   panel: Locator,
+  top?: number,
 ): Promise<{ owner: "body" | "content"; scrollTop: number }> {
-  return panel.evaluate((content) => {
+  return panel.evaluate((content, targetTop) => {
     const body = content.querySelector<HTMLElement>('[data-slot="dialog-body"]')
-    if (
-      body &&
+    const bodyScrolls =
+      body !== null &&
       body.scrollHeight > body.clientHeight &&
       ["auto", "scroll"].includes(getComputedStyle(body).overflowY)
-    ) {
-      return { owner: "body" as const, scrollTop: body.scrollTop }
+    const owner = bodyScrolls ? ("body" as const) : ("content" as const)
+    const container = bodyScrolls ? body : content
+    if (targetTop !== null) {
+      container.scrollTop = targetTop
     }
-    return { owner: "content" as const, scrollTop: content.scrollTop }
-  })
-}
-
-async function scrollActiveContainer(
-  panel: Locator,
-  targetTop: number,
-): Promise<{ owner: "body" | "content"; scrollTop: number }> {
-  return panel.evaluate((content, top) => {
-    const body = content.querySelector<HTMLElement>('[data-slot="dialog-body"]')
-    if (
-      body &&
-      body.scrollHeight > body.clientHeight &&
-      ["auto", "scroll"].includes(getComputedStyle(body).overflowY)
-    ) {
-      body.scrollTop = top
-      return { owner: "body" as const, scrollTop: body.scrollTop }
-    }
-    content.scrollTop = top
-    return { owner: "content" as const, scrollTop: content.scrollTop }
-  }, targetTop)
+    return { owner, scrollTop: container.scrollTop }
+  }, top ?? null)
 }
 
 for (const { label, width, height, expectedOwner, pinnedFilter } of [
@@ -67,7 +53,7 @@ for (const { label, width, height, expectedOwner, pinnedFilter } of [
     pinnedFilter: true,
   },
 ]) {
-  test(`preserves overflowing history reading position across reopen on ${label} (STY-188 S6, S8)`, async ({
+  test(`preserves overflowing history reading position with visible focus across reopen on ${label} (STY-188 S6, S8)`, async ({
     page,
     api,
   }) => {
@@ -86,7 +72,7 @@ for (const { label, width, height, expectedOwner, pinnedFilter } of [
     ).toBeVisible()
 
     // Scroll the real overflowing container down and verify the expected layout owner scrolled.
-    const scrolled = await scrollActiveContainer(panel, 220)
+    const scrolled = await activeScroll(panel, 220)
     expect(scrolled.owner).toBe(expectedOwner)
     expect(scrolled.scrollTop).toBeGreaterThan(100)
 
@@ -99,7 +85,7 @@ for (const { label, width, height, expectedOwner, pinnedFilter } of [
       ).toHaveAttribute("aria-pressed", "true")
       await panel.getByRole("button", { name: "All snapshots" }).click()
       await expect
-        .poll(async () => (await activeScrollOwner(panel)).scrollTop)
+        .poll(async () => (await activeScroll(panel)).scrollTop)
         .toBeGreaterThanOrEqual(scrolled.scrollTop - 2)
       await panel.getByRole("button", { name: "Done" }).click()
     } else {
@@ -109,16 +95,17 @@ for (const { label, width, height, expectedOwner, pinnedFilter } of [
     }
     await expect(panel).toBeHidden()
 
-    // Reopen from the draft: active container restores scrollTop and keeps focus inside.
+    // Reopen from the draft: active container restores scrollTop AND focus stays in viewport.
     await main.getByRole("button", { name: "Snapshots" }).click()
     const reopened = page.getByRole("dialog", { name: "Snapshots" })
     await expect(
       reopened.getByRole("list", { name: "Snapshots" }),
     ).toBeVisible()
     await expect
-      .poll(async () => (await activeScrollOwner(reopened)).scrollTop)
+      .poll(async () => (await activeScroll(reopened)).scrollTop)
       .toBeGreaterThanOrEqual(scrolled.scrollTop - 2)
     await expect(reopened.locator(":focus")).toHaveCount(1)
+    await expect(reopened.locator(":focus")).toBeInViewport({ ratio: 1 })
 
     // Closing returns focus to the draft header's Snapshots trigger.
     await page.keyboard.press("Escape")
@@ -126,3 +113,48 @@ for (const { label, width, height, expectedOwner, pinnedFilter } of [
     await expect(main.getByRole("button", { name: "Snapshots" })).toBeFocused()
   })
 }
+
+test("keeps focus on a visible row in viewport when reopening from a snapshot whose Viewing row was scrolled out of view (STY-188 S6, S8)", async ({
+  page,
+  api,
+}) => {
+  api.signIn()
+  api.draftAhead("nhs-wales-app")
+  api.moreSnapshots(10)
+
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto(
+    `./#/dhcw/roadmaps/nhs-wales-app/snapshots/${NHS_WALES_APP_DRAFT_SNAPSHOT}`,
+  )
+
+  const main = page.getByRole("main")
+  await main.getByRole("button", { name: "Snapshots" }).click()
+  const panel = page.getByRole("dialog", { name: "Snapshots" })
+  await expect(
+    panel.locator('[data-slot="snapshot-row-viewing"] strong'),
+  ).toBeVisible()
+
+  // Scroll down past the top Viewing row so it leaves the visible scrollport.
+  const scrolled = await activeScroll(panel, 300)
+  expect(scrolled.scrollTop).toBeGreaterThan(200)
+  await expect(
+    panel.locator('[data-slot="snapshot-row-viewing"] strong'),
+  ).not.toBeInViewport()
+
+  await panel.getByRole("button", { name: "Done" }).click()
+  await expect(panel).toBeHidden()
+
+  // Reopen: reading position stays at ~300px AND focus lands on a visible control in viewport.
+  await main.getByRole("button", { name: "Snapshots" }).click()
+  const reopened = page.getByRole("dialog", { name: "Snapshots" })
+  await expect(reopened.getByRole("list", { name: "Snapshots" })).toBeVisible()
+  await expect
+    .poll(async () => (await activeScroll(reopened)).scrollTop)
+    .toBeGreaterThanOrEqual(scrolled.scrollTop - 2)
+  const focused = reopened.locator(":focus")
+  await expect(focused).toHaveCount(1)
+  await expect(focused).toBeInViewport({ ratio: 1 })
+  await expect(
+    reopened.locator('[data-slot="snapshot-row-viewing"] strong'),
+  ).not.toBeFocused()
+})

@@ -1,6 +1,7 @@
 import type { RoadmapDraftStatus } from "@/domain/roadmap/roadmap"
 import {
   flattenSnapshotPages,
+  type ReconciledSnapshotRow,
   reconcileSnapshotRow,
   type RoadmapSnapshotMetadata,
   type SnapshotHistoryFilter,
@@ -13,6 +14,12 @@ export type CurrentHistorySnapshot = Pick<
   "id" | "createdAt" | "isPublished" | "isLatestDraft" | "lastPublishedAt"
 >
 
+interface HistoryPanelRowEntry {
+  readonly row: RoadmapSnapshotMetadata
+  readonly effective: ReconciledSnapshotRow
+  readonly isViewing: boolean
+}
+
 export interface HistoryPanelViewInput {
   readonly filter: SnapshotHistoryFilter
   readonly pages: readonly ListSnapshotsOutcome[]
@@ -20,6 +27,7 @@ export interface HistoryPanelViewInput {
   readonly isFetchNextPageError: boolean
   readonly currentSnapshot?: CurrentHistorySnapshot | undefined
   readonly currentDraftStatus?: RoadmapDraftStatus | undefined
+  readonly listUpdatedAt?: number | undefined
   readonly snapshotUpdatedAt?: number | undefined
   readonly roadmapUpdatedAt?: number | undefined
 }
@@ -28,6 +36,7 @@ export interface HistoryPanelView {
   readonly notFound: boolean
   readonly hasLoadedData: boolean
   readonly rows: readonly RoadmapSnapshotMetadata[]
+  readonly entries: readonly HistoryPanelRowEntry[]
   readonly initialError: boolean
   readonly refreshError: boolean
   readonly olderPageError: boolean
@@ -41,8 +50,8 @@ export interface HistoryPanelView {
 /**
  * Pure view-state derivation for `SnapshotHistoryPanel` (`STY-188` S1, S6, S7, D13–D15):
  * distinguishes initial loading, non-disclosing unavailable (`not-found`), initial/refresh/
- * older-page failures, the S7 never-published selection notice (reconciled against a fresher
- * `draftStatus` if a co-lead just published the open snapshot), and the D13 off-page viewing
+ * older-page failures, reconciles each row's markers against a fresher `draftStatus`,
+ * derives the S7 never-published selection notice, and derives the D13 off-page viewing
  * heading cue.
  */
 export function deriveHistoryPanelView({
@@ -52,6 +61,7 @@ export function deriveHistoryPanelView({
   isFetchNextPageError,
   currentSnapshot,
   currentDraftStatus,
+  listUpdatedAt,
   snapshotUpdatedAt,
   roadmapUpdatedAt,
 }: HistoryPanelViewInput): HistoryPanelView {
@@ -63,15 +73,22 @@ export function deriveHistoryPanelView({
   const rows = flattenSnapshotPages(loadedPages)
 
   const currentSnapshotId = currentSnapshot?.id
-  const isViewingLoaded =
-    currentSnapshotId !== undefined &&
-    rows.some((row) => row.id === currentSnapshotId)
+  const entries: HistoryPanelRowEntry[] = rows.map((row) => ({
+    row,
+    effective: reconcileSnapshotRow(row, {
+      currentDraftStatus,
+      snapshotUpdatedAt: listUpdatedAt,
+      roadmapUpdatedAt,
+    }),
+    isViewing: row.id === currentSnapshotId,
+  }))
+  const isViewingLoaded = entries.some((entry) => entry.isViewing)
 
   const reconciledCurrent =
     currentSnapshot !== undefined
       ? reconcileSnapshotRow(currentSnapshot, {
           currentDraftStatus,
-          listUpdatedAt: snapshotUpdatedAt,
+          snapshotUpdatedAt,
           roadmapUpdatedAt,
         })
       : null
@@ -81,10 +98,7 @@ export function deriveHistoryPanelView({
     !reconciledCurrent.isPublished
 
   const showNeverPublishedNotice =
-    filter === "published" &&
-    hasLoadedData &&
-    rows.length > 0 &&
-    isViewingNeverPublished
+    filter === "published" && rows.length > 0 && isViewingNeverPublished
 
   // D13: show the linked version's date in the heading when it matches the active
   // filter and lies beyond the currently loaded pages (never auto-fetching intervening pages).
@@ -105,6 +119,7 @@ export function deriveHistoryPanelView({
     notFound,
     hasLoadedData,
     rows,
+    entries,
     initialError,
     refreshError,
     olderPageError,

@@ -1,6 +1,6 @@
 import { type RefetchOptions, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { HistoryIcon, LockKeyholeIcon, MapPinOffIcon } from "lucide-react"
+import { LockKeyholeIcon, MapPinOffIcon } from "lucide-react"
 import { use, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -29,6 +29,7 @@ import {
 } from "../components/roadmap-items"
 import { RoadmapsErrorState } from "../components/roadmaps-error-state"
 import { SnapshotHistoryPanel } from "../components/snapshot-history-panel"
+import { SnapshotsButton } from "../components/snapshots-button"
 import { StatusPanel } from "../components/status-panel"
 import { RoadmapDialog } from "../dialogs/roadmap-dialog"
 import { EditableProductDetails } from "../editing/editable-product-details"
@@ -311,22 +312,12 @@ function RoadmapView({
       </Link>
     ) : undefined
   const historyAction = hasSnapshots ? (
-    <button
+    <SnapshotsButton
       ref={snapshotsButtonRef}
-      type="button"
-      aria-haspopup="dialog"
-      onClick={(event) => {
-        historyPanel.open(event.currentTarget)
-      }}
-      className={cn(
-        actionLinkClasses,
-        !roadmap.published && "text-link",
-        "hover:text-link-hover",
-      )}
-    >
-      <HistoryIcon aria-hidden="true" className="size-4 shrink-0" />
-      {t("roadmaps.snapshots.history.trigger")}
-    </button>
+      variant="link"
+      linkTone={roadmap.published ? "inherit" : "link"}
+      onOpenHistory={historyPanel.open}
+    />
   ) : undefined
   const roadmapEdit = useRoadmapEdit(roadmap, shown)
   const movedMark = useMovedMark({

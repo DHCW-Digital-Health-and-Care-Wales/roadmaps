@@ -413,7 +413,7 @@ Unpublishing ends that choice without deleting the roadmap or its saved versions
 _(planned)_ choosing an earlier snapshot to publish (STY-218).
 _Avoid_: Release, live version
 
-**Published versions**:
+**Published versions** _(API only)_:
 The distinct snapshots ever chosen for publication, including the current one if any,
 ordered by most recent publication in the history panel's **Published versions** filter
 (STY-223, STY-188). This records what was chosen, not when the public site showed it.

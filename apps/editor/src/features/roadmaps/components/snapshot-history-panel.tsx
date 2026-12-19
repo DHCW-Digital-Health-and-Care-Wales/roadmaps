@@ -1,6 +1,5 @@
-import { useQueryClient } from "@tanstack/react-query"
 import { InfoIcon, LoaderCircleIcon } from "lucide-react"
-import { type MouseEvent, useEffect, useRef } from "react"
+import type { MouseEvent } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Alert, AlertContent, AlertDescription } from "@/components/ui/alert"
@@ -16,26 +15,18 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Skeleton } from "@/components/ui/skeleton"
-import { heldApiSessionOf } from "@/domain/auth/auth-client"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
-import {
-  reconcileSnapshotRow,
-  type SnapshotHistoryFilter,
-} from "@/domain/roadmap/roadmap-snapshot"
-import { useAuth } from "@/features/auth/use-auth"
-import { useSessionCheck } from "@/features/auth/use-session-check"
+import type { SnapshotHistoryFilter } from "@/domain/roadmap/roadmap-snapshot"
+import { isPlainClick } from "@/lib/plain-click"
 
-import { isPrimaryPlainClick } from "../editing/use-snapshot-return"
 import {
   formatSnapshotTime,
   snapshotTimePrecisions,
 } from "../format-snapshot-time"
 import { JOIN_READ } from "../hooks/roadmap-queries"
-import { snapshotKeysFor } from "../hooks/snapshot-queries"
-import { useHistoryPanelFocus } from "../hooks/use-history-panel-focus"
+import { useHistoryPanelPosition } from "../hooks/use-history-panel-position"
 import { useRoadmapSnapshots } from "../hooks/use-roadmap-snapshots"
-import { useRoadmapsProblem } from "../hooks/use-roadmaps-problem"
 import { ContentText } from "./content-text"
 import {
   type CurrentHistorySnapshot,
@@ -87,16 +78,11 @@ export function SnapshotHistoryPanel({
   finalFocus,
 }: SnapshotHistoryPanelProps) {
   const { t } = useTranslation()
-  const queryClient = useQueryClient()
-  const { state } = useAuth()
-  const connected = state.status === "connected"
-  const personId = heldApiSessionOf(state)?.personId ?? null
-
-  const history = useRoadmapSnapshots(roadmap, filter)
-  const problem = useRoadmapsProblem(history.error)
-
-  const reopenedRef = useRef(false)
-  const reconciledFiltersRef = useRef(new Set<SnapshotHistoryFilter>())
+  const {
+    query: history,
+    problem,
+    connected,
+  } = useRoadmapSnapshots(roadmap, filter, { onReopenRefresh })
 
   const view = deriveHistoryPanelView({
     filter,
@@ -105,6 +91,7 @@ export function SnapshotHistoryPanel({
     isFetchNextPageError: history.isFetchNextPageError,
     currentSnapshot,
     currentDraftStatus: roadmap.draftStatus,
+    listUpdatedAt: history.dataUpdatedAt,
     snapshotUpdatedAt,
     roadmapUpdatedAt,
   })
@@ -112,39 +99,6 @@ export function SnapshotHistoryPanel({
   const viewingDate = currentSnapshot
     ? formatSnapshotTime(currentSnapshot.createdAt, t)
     : undefined
-
-  // A refused history read (403/404 mapped to non-disclosing not-found) may mean the
-  // person's access changed or the roadmap retired: recheck the session (`STY-113` D15)
-  // and drop the sibling filter's cached rows so switching back cannot resurface them.
-  useSessionCheck(connected && view.notFound, history.dataUpdatedAt, 0)
-  useEffect(() => {
-    if (!view.notFound || personId === null) return
-    const sibling: SnapshotHistoryFilter =
-      filter === "all" ? "published" : "all"
-    reconciledFiltersRef.current.delete(sibling)
-    queryClient.removeQueries({
-      queryKey: snapshotKeysFor(personId, tenantSlug).list(roadmap.id, sibling),
-      exact: true,
-    })
-  }, [filter, personId, queryClient, roadmap.id, tenantSlug, view.notFound])
-
-  // Reconcile cached pages in place when reopening the panel or switching to a filter
-  // that was cached before a co-lead's change (`S8`, `D14`), without double-fetching
-  // uncached first opens.
-  const hasCachedPages = history.data !== undefined
-  const refetchHistory = history.refetch
-  useEffect(() => {
-    if (!connected) return
-    if (!reopenedRef.current) {
-      reopenedRef.current = true
-      onReopenRefresh?.()
-    }
-    if (reconciledFiltersRef.current.has(filter)) return
-    reconciledFiltersRef.current.add(filter)
-    if (hasCachedPages) {
-      void refetchHistory(JOIN_READ)
-    }
-  }, [connected, filter, hasCachedPages, onReopenRefresh, refetchHistory])
 
   const {
     announcement,
@@ -158,7 +112,7 @@ export function SnapshotHistoryPanel({
     prepareFilterSwitch,
     prepareShowAll,
     prepareLoadOlder,
-  } = useHistoryPanelFocus({
+  } = useHistoryPanelPosition({
     tenantSlug,
     roadmapId: roadmap.id,
     filter,
@@ -191,7 +145,7 @@ export function SnapshotHistoryPanel({
   }
 
   const handleSelectRow = (event: MouseEvent) => {
-    if (!isPrimaryPlainClick(event)) return
+    if (event.defaultPrevented || !isPlainClick(event)) return
     if (view.hasLoadedData) saveScrollPosition()
     onSelectSnapshot()
   }
@@ -327,7 +281,7 @@ export function SnapshotHistoryPanel({
                 <Skeleton className="h-16 w-full" />
               </div>
             </div>
-          ) : view.rows.length === 0 ? (
+          ) : view.entries.length === 0 ? (
             <div className="flex flex-col items-start gap-3 py-2">
               <p className="text-body-xs text-muted-foreground">
                 {t(
@@ -353,27 +307,19 @@ export function SnapshotHistoryPanel({
                 aria-label={t("roadmaps.snapshots.history.listLabel")}
                 className="flex flex-col border-t border-border"
               >
-                {view.rows.map((row) => {
-                  const isViewing = row.id === currentSnapshot?.id
-                  const effective = reconcileSnapshotRow(row, {
-                    currentDraftStatus: roadmap.draftStatus,
-                    listUpdatedAt: history.dataUpdatedAt,
-                    roadmapUpdatedAt,
-                  })
-                  return (
-                    <SnapshotHistoryRow
-                      key={row.id}
-                      tenantSlug={tenantSlug}
-                      roadmapId={roadmap.id}
-                      row={row}
-                      precision={precisions.get(row.id) ?? "minute"}
-                      effective={effective}
-                      isViewing={isViewing}
-                      onAttachNode={attachRow}
-                      onSelect={handleSelectRow}
-                    />
-                  )
-                })}
+                {view.entries.map(({ row, effective, isViewing }) => (
+                  <SnapshotHistoryRow
+                    key={row.id}
+                    tenantSlug={tenantSlug}
+                    roadmapId={roadmap.id}
+                    row={row}
+                    precision={precisions.get(row.id) ?? "minute"}
+                    effective={effective}
+                    isViewing={isViewing}
+                    onAttachNode={attachRow}
+                    onSelect={handleSelectRow}
+                  />
+                ))}
               </ul>
 
               {view.olderPageError && problem !== null ? (

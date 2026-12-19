@@ -190,7 +190,7 @@ describe("snapshot history helpers (STY-188 D14)", () => {
     expect(
       reconcileSnapshotRow(row, {
         currentDraftStatus: fresherDraftStatus,
-        listUpdatedAt: 100,
+        snapshotUpdatedAt: 100,
         roadmapUpdatedAt: 200,
       }),
     ).toEqual({
@@ -203,7 +203,7 @@ describe("snapshot history helpers (STY-188 D14)", () => {
     expect(
       reconcileSnapshotRow(row, {
         currentDraftStatus: fresherDraftStatus,
-        listUpdatedAt: 300,
+        snapshotUpdatedAt: 300,
         roadmapUpdatedAt: 200,
       }),
     ).toEqual({

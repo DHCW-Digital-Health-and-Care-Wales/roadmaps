@@ -9,17 +9,21 @@ import {
   titlesUnder,
 } from "./fixtures/roadmap-journey"
 import { addRoadmapAs } from "./fixtures/roadmaps"
-import { CARYS, DAFYDD, expect, signInAs, test } from "./fixtures/test"
+import { CARYS, DAFYDD, expect, IWAN, signInAs, test } from "./fixtures/test"
 
-// Real-API browser-only proofs for shareable read-only snapshots (`STY-229` S2, S6, S8):
+// Real-API browser-only proofs for shareable read-only snapshots (`STY-229`) and the
+// `1B` Snapshots history panel (`STY-188` S1, S6, S7, S8):
 // - Real round trip (`View published version` -> `F · Framed paper` -> `Copy link`
 //   clipboard -> `Back to shared draft`) proving real browser scroll restoration, return
 //   focus, and preserved live scratch edits.
 // - Signed-out colleague following the copied link through mock OIDC sign-in and landing
 //   directly on that exact snapshot even after another version has since been published.
-// - Welsh (`cy`) 375px phone scroll pinning and zero horizontal overflow.
+// - History panel `All snapshots` / `Published versions` server filtering against the real
+//   API, co-lead republish reconciliation on reopen, preserved private edits + focus on
+//   return, and Welsh (`cy`) 375px phone bottom sheet with zero horizontal overflow.
 // Role-based control hiding, recovery state panels and light/dark axe scans live in
-// `roadmap-snapshot-page.test.tsx` and `tests/e2e/api/accessibility.spec.ts`.
+// `roadmap-snapshot-page.test.tsx`, `snapshot-history-panel.test.tsx` and
+// `tests/e2e/api/accessibility.spec.ts`.
 
 test("opens published snapshot via real API, restores scroll and focus on return, copies canonical link, and preserves deep links across sign-in after republishing (STY-229 S2, S8)", async ({
   page,
@@ -189,4 +193,79 @@ test("pins F · Framed paper cleanly on a 375px phone in Welsh with zero horizon
     pinnedHeader.locator('[data-slot="read-only-stamp"]'),
   ).toBeInViewport({ ratio: 1 })
   expect(await scrollsSideways(page)).toBe(false)
+})
+
+test("filters Published versions against the real API, reconciles co-lead republishing with focus intact, and fits a 375px Welsh bottom sheet (STY-188 S1, S6, S7, S8)", async ({
+  page,
+  otherPage,
+}) => {
+  const added = await addRoadmapAs(page, CARYS, "Diagnostic Imaging")
+  const { title, suffix, slug } = added
+  const itemV1 = `Scan requests v1 ${suffix}`
+  const itemV2 = `Radiology alerts v2 ${suffix}`
+  const v1Note = `Board-approved imaging release ${suffix}`
+  const v2Note = `Interim draft ahead of publication ${suffix}`
+  const coLeadNote = `Co-lead urgent republish ${suffix}`
+
+  // Publish v1, then save unpublished draft v2 so All snapshots and Published versions diverge.
+  await addItem(page, itemV1, "Now")
+  await saveAndPublish(page, title, { markUpdated: true, note: v1Note })
+  await addItem(page, itemV2, "Next")
+  await saveDraft(page, { note: v2Note })
+
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await backToTop(page)
+  await main(page).getByRole("button", { name: "Snapshots" }).click()
+  const panel = page.getByRole("dialog", { name: "Snapshots" })
+  const list = panel.getByRole("list", { name: "Snapshots" })
+  await expect(list.getByRole("listitem")).toHaveCount(3)
+
+  // Real-API server filtering (`publishedOnly=true`): only published v1 is returned.
+  await panel.getByRole("button", { name: "Published versions" }).click()
+  await expect(list.getByRole("listitem")).toHaveCount(1)
+  await list.getByRole("link").first().click()
+  await expect(page).toHaveURL(
+    new RegExp(`#/cwm-aur/roadmaps/${slug}/snapshots/[0-9a-f-]+$`),
+  )
+  await expect(
+    main(page).getByRole("region", { name: "Published version" }),
+  ).toBeVisible()
+
+  // Meanwhile Iwan (Cwm Aur Admin) publishes v3 against the real API.
+  await otherPage.goto(`./#/cwm-aur/roadmaps/${slug}`)
+  await signInAs(otherPage, IWAN)
+  await addItem(otherPage, `Pathology feed v3 ${suffix}`, "Now")
+  await saveAndPublish(otherPage, title, { note: coLeadNote })
+
+  // Reopen Snapshots: server returns both published versions and real browser focuses Viewing row.
+  await main(page).getByRole("button", { name: "Snapshots" }).click()
+  const reopened = page.getByRole("dialog", { name: "Snapshots" })
+  await expect(
+    reopened.getByRole("list", { name: "Snapshots" }).getByRole("listitem"),
+  ).toHaveCount(2)
+  await expect(
+    reopened.locator('[data-slot="snapshot-row-viewing"] strong'),
+  ).toBeFocused()
+  await reopened.getByRole("button", { name: "Done" }).click()
+  await expect(reopened).toBeHidden()
+
+  // Welsh 375px phone bottom sheet: fits viewport with zero horizontal overflow.
+  await page.getByRole("button", { name: "Language English" }).click()
+  await page.getByRole("menuitemradio", { name: "Cymraeg" }).click()
+  await page.setViewportSize({ width: 375, height: 812 })
+  await main(page).getByRole("button", { name: "Cipluniau" }).click()
+  const welshSheet = page.getByRole("dialog", { name: "Cipluniau" })
+  await expect(welshSheet.getByText(coLeadNote)).toBeVisible()
+  expect(await scrollsSideways(page)).toBe(false)
+  await welshSheet.getByRole("button", { name: "Wedi gorffen" }).click()
+  await expect(welshSheet).toBeHidden()
+
+  // Return to shared draft restores keyboard focus to the draft header's Snapshots trigger.
+  await page.getByRole("button", { name: "Iaith Cymraeg" }).click()
+  await page.getByRole("menuitemradio", { name: "English" }).click()
+  await main(page).getByRole("link", { name: "Back to shared draft" }).click()
+  await expect(page).toHaveURL(new RegExp(`#/cwm-aur/roadmaps/${slug}$`))
+  await expect(
+    main(page).getByRole("button", { name: "Snapshots" }),
+  ).toBeFocused()
 })

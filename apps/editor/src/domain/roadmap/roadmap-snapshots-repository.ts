@@ -1,6 +1,10 @@
 import type { Roadmap } from "./roadmap"
 import type { RepositoryReadOptions } from "./roadmap-repository"
-import type { RoadmapSnapshotDetail } from "./roadmap-snapshot"
+import type {
+  RoadmapSnapshotDetail,
+  RoadmapSnapshotsPage,
+  SnapshotHistoryFilter,
+} from "./roadmap-snapshot"
 
 /**
  * Outcome of reading one saved snapshot (`GET …/snapshots/{snapshotId}`, STY-184 D6–D8,
@@ -17,8 +21,31 @@ export type ReadSnapshotOutcome =
   | { readonly status: "unreadable" }
 
 /**
- * API-only domain port for reading saved roadmap snapshots (ADR-002, STY-188 D2, D17,
- * STY-229 D1–D2). Google Sheets mode has no snapshots and never binds an implementation.
+ * Query options for keyset-paginated snapshot history reads (`GET …/snapshots`,
+ * STY-223, STY-188 D2, D12, D17).
+ */
+export interface ListSnapshotsOptions extends RepositoryReadOptions {
+  /** `"all"` (default, newest save first) or `"published"` (distinct published versions). */
+  readonly filter?: SnapshotHistoryFilter | undefined
+  /** Page size (`1..100`, defaults to `SNAPSHOT_HISTORY_PAGE_SIZE`). */
+  readonly limit?: number | undefined
+  /** Keyset cursor returned as `nextBeforeRevision` by the preceding page. */
+  readonly beforeRevision?: number | undefined
+}
+
+/**
+ * Outcome of listing a roadmap's snapshots (`GET …/snapshots`, STY-223, STY-188 D15).
+ * Maps `404`/`403` to non-disclosing `"not-found"` without revealing other tenants or
+ * roadmaps; transient/auth failures reject with `AppError`.
+ */
+export type ListSnapshotsOutcome =
+  | { readonly status: "loaded"; readonly page: RoadmapSnapshotsPage }
+  | { readonly status: "not-found" }
+
+/**
+ * API-only domain port for reading saved roadmap snapshots and paginated history
+ * (ADR-002, STY-188 D2, D12–D15, D17, STY-229 D1–D2). Google Sheets mode has no
+ * snapshots and never binds an implementation.
  */
 export interface RoadmapSnapshotsRepository {
   getSnapshot(
@@ -26,6 +53,10 @@ export interface RoadmapSnapshotsRepository {
     snapshotId: string,
     options?: RepositoryReadOptions,
   ): Promise<ReadSnapshotOutcome>
+  listSnapshots(
+    roadmap: Pick<Roadmap, "itemsLocation">,
+    options?: ListSnapshotsOptions,
+  ): Promise<ListSnapshotsOutcome>
 }
 
 /**

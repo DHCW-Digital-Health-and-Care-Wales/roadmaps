@@ -119,7 +119,7 @@ _Settled 2026-12-14 in `STY-186` D3–D4 and `STY-187` D3–D4 (story grilling c
 - **Snapshot list, read-only single-snapshot view ("View published version") and choosing
   the latest or an earlier snapshot to publish/unpublish**: Pass 2
   (`snapshots-and-publication-ux-analysis`, [STY-229](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-229-open-a-shareable-read-only-roadmap-snapshot.md),
-  [STY-188](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md)
+  [STY-188](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md)
   and [STY-218](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-218-choose-the-published-roadmap-version.md)).
 - **`RoadmapsPage` (`RoadmapCard`) and `RoadmapNavigation` server-backed cues, counts and
   narrowed filter**: Pass 3 (`draft-and-scratch-navigation-cues-ux-analysis`,
@@ -408,7 +408,7 @@ All owner scope and design decisions (2026-12-14) are recorded in
 (`D3`–`D4`) and
 [STY-187](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-187-editor-save-to-shared-draft-and-draft-status-cue.md)
 (`D3`–`D4`), with the shared plain-English UI vocabulary also carried into
-[STY-188](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md)
+[STY-188](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md)
 (`D4`),
 [STY-189](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md)
 (`D2`) and [`docs/GLOSSARY.md`](../GLOSSARY.md):
@@ -449,7 +449,7 @@ adds the shortcut. STY-229 supplies the first Pass 2 link.
   [STY-198](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-198-unsynced-leave-warnings-and-cross-screen-private-edits-alignment.md),
   [STY-187](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-187-editor-save-to-shared-draft-and-draft-status-cue.md),
   [STY-217](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-217-editor-secondary-save-and-publish-and-draft-status-cue.md),
-  [STY-188](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md),
+  [STY-188](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md),
   [STY-189](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md),
   [STY-183](../backlog/_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-183-private-server-scratch-read-discard-version-guard-and-presence-api.md),
   [STY-184](../backlog/_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md),

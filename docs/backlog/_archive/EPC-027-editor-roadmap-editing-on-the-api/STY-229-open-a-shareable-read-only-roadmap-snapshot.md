@@ -52,7 +52,7 @@ version, not Carys's private work or the newly published version.
 
 ## Decisions
 
-- **D1** (owner, 2026-12-16, sizing approval): take S2 verbatim from [STY-188](../../EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md)
+- **D1** (owner, 2026-12-16, sizing approval): take S2 verbatim from [STY-188](STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md)
   and share S6 and S8. Apply its D2, D5–D8 and D10–D15 to the detail port,
   route, read-only page, recovery, focus, copy link and return to the draft.
   Preserve sync, note, date and position; clear Publish now on leaving the draft.

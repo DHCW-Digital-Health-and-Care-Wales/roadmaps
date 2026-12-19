@@ -33,6 +33,7 @@ import { PinnedRoadmapTitle } from "./pinned-roadmap-title"
 import { PlacementJumpRow } from "./placement-jump-row"
 import { ProductDetails } from "./product-details"
 import { RefreshButton } from "./refresh-button"
+import { SnapshotsButton } from "./snapshots-button"
 
 export interface FramedPaperSnapshotProps {
   roadmapId: string
@@ -45,6 +46,8 @@ export interface FramedPaperSnapshotProps {
   notice?: ReactNode
   fetching: boolean
   onRefresh: () => void
+  /** Reopens the `Snapshots` history panel from this read-only banner (`STY-188` D6, D17). */
+  onOpenHistory?: ((from: HTMLElement | null) => void) | undefined
   navigation?: PlacementNavigation | undefined
   itemsView: ItemsView
   onChooseView: (view: ItemsView) => void
@@ -75,6 +78,7 @@ export function FramedPaperSnapshot({
   notice,
   fetching,
   onRefresh,
+  onOpenHistory,
   navigation,
   itemsView,
   onChooseView,
@@ -254,6 +258,11 @@ export function FramedPaperSnapshot({
                         </Link>
                       )}
                   </div>
+                  {onOpenHistory !== undefined && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <SnapshotsButton onOpenHistory={onOpenHistory} />
+                    </div>
+                  )}
                 </div>
               </div>
 

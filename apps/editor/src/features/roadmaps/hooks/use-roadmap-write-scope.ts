@@ -1,9 +1,10 @@
 import { type QueryClient, useQueryClient } from "@tanstack/react-query"
 import { use } from "react"
 
-import type { AuthClient } from "@/domain/auth/auth-client"
+import { type AuthClient, heldApiSessionOf } from "@/domain/auth/auth-client"
 import { assignmentKeysFor } from "@/features/assignments/assignment-queries"
 import { AuthContext } from "@/features/auth/auth-context"
+import { useAuth } from "@/features/auth/use-auth"
 import { isAppError } from "@/lib/errors"
 
 import { RoadmapScopeContext, useRoadmapKeys } from "../roadmap-scope"
@@ -15,11 +16,14 @@ import {
   type WriteStart,
 } from "../write-hold/write-hold-context"
 import type { RoadmapKeys } from "./roadmap-queries"
+import { invalidateRoadmapSnapshots } from "./snapshot-queries"
 
 /** The tab may be showing another tenant by the time the write answers. */
 export interface RoadmapWriteScope extends WriteStart {
   /** The tenant at the start of the write, or null in Sheets mode. */
   tenantSlug: string | null
+  /** The signed-in person at the start of the write in API mode, or null in Sheets mode. */
+  personId: string | null
   /** Only patch or read back that tenant's cache (STY-142 D4). */
   keys: RoadmapKeys
   /** Keep any hold with the starting tenant even after a switch. */
@@ -29,10 +33,12 @@ export interface RoadmapWriteScope extends WriteStart {
 /** Binds a roadmap write's reads and hold to the tenant it starts in (STY-142, STY-149). */
 export function useRoadmapWriteScope(): () => RoadmapWriteScope {
   const tenantSlug = use(RoadmapScopeContext)
+  const { state } = useAuth()
+  const personId = heldApiSessionOf(state)?.personId ?? null
   const keys = useRoadmapKeys()
   const hold = useWriteHold()
   const startWrite = useWriteStart()
-  return () => ({ tenantSlug, keys, hold, ...startWrite() })
+  return () => ({ tenantSlug, personId, keys, hold, ...startWrite() })
 }
 
 export interface RoadmapWriteCall {
@@ -86,6 +92,16 @@ export function useRoadmapWriteSettlement(roadmapId: string) {
       error.kind === "forbidden"
         ? recheckRoadmapAccess(queryClient, auth, scope.tenantSlug)
         : []
+    if (error === null) {
+      // Reconcile cached snapshot history under the start-bound person/tenant without
+      // delaying write-hold read-back on an open panel's refetch (`STY-188` D14).
+      void invalidateRoadmapSnapshots(
+        queryClient,
+        scope.personId,
+        scope.tenantSlug,
+        roadmapId,
+      )
+    }
     const [readBack] = await Promise.all([
       readBackAfterWrite(queryClient, scope.keys, roadmapPageReads(roadmapId)),
       ...checks,

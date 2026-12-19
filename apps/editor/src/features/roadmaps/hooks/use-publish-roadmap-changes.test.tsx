@@ -58,6 +58,7 @@ function repositoryWith(write?: { fails: "forbidden" | "unauthenticated" }) {
 /** The tab's scope outside any tenant, as Sheets mode's, which every publish here is made in. */
 const SCOPE: RoadmapWriteScope = {
   tenantSlug: null,
+  personId: null,
   keys: roadmapKeysFor(null),
   hold: () => Promise.resolve(),
   since: { sessions: 0, tenant: 0 },

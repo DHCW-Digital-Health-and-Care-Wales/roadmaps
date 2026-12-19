@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { FileWarningIcon, LockKeyholeIcon, MapPinOffIcon } from "lucide-react"
 import { type ReactNode, use, useEffect, useRef } from "react"
@@ -8,6 +9,7 @@ import { focusPageTarget } from "@/components/layout/main-focus"
 import { StickyHeader } from "@/components/layout/sticky-header"
 import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import { heldApiSessionOf } from "@/domain/auth/auth-client"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import {
   otherPublishedSnapshotId,
@@ -29,17 +31,26 @@ import { ProductDetails } from "../components/product-details"
 import { ReadOnlyRoadmapItems } from "../components/read-only-roadmap-items"
 import { RefreshButton } from "../components/refresh-button"
 import { RoadmapsErrorState } from "../components/roadmaps-error-state"
+import { SnapshotHistoryPanel } from "../components/snapshot-history-panel"
+import { SnapshotsButton } from "../components/snapshots-button"
 import { StatusPanel } from "../components/status-panel"
 import { groupPageItems, pageItemsOf } from "../editing/page-items"
 import { usePendingChanges } from "../editing/pending-changes-context"
 import { useSnapshotExitCleanup } from "../editing/use-snapshot-return"
+import { formatSnapshotTime } from "../format-snapshot-time"
 import { hasGroupedItems } from "../group-roadmap-items"
 import { JOIN_READ } from "../hooks/roadmap-queries"
+import {
+  cachedSnapshotMetadata,
+  invalidateRoadmapSnapshotLists,
+  snapshotKeysFor,
+} from "../hooks/snapshot-queries"
 import { useItemsView } from "../hooks/use-items-view"
 import { useRoadmapLeads } from "../hooks/use-roadmap-leads"
 import { useRoadmapSnapshot } from "../hooks/use-roadmap-snapshot"
 import { useRoadmap } from "../hooks/use-roadmaps"
 import { useRoadmapsProblem } from "../hooks/use-roadmaps-problem"
+import { useSnapshotHistoryPanel } from "../hooks/use-snapshot-history-panel"
 import { useWorkspaceLinks } from "../navigation/workspace-links"
 import { useKeepInViewOnViewChange } from "../placement-navigation/use-keep-in-view"
 import { usePlacementNavigation } from "../placement-navigation/use-placement-navigation"
@@ -78,11 +89,14 @@ export function RoadmapSnapshotPage({
   snapshotId,
 }: RoadmapSnapshotPageProps) {
   const { t } = useTranslation()
+  const queryClient = useQueryClient()
   const tenantSlug = use(RoadmapScopeContext)
   const links = useWorkspaceLinks()
   const snapshotsRepository = useSnapshotsRepository(tenantSlug)
   const { state } = useAuth()
   const connected = state.status === "connected"
+  const personId = heldApiSessionOf(state)?.personId ?? null
+  const keys = snapshotKeysFor(personId, tenantSlug)
 
   const roadmapQuery = useRoadmap(roadmapId)
   const {
@@ -96,6 +110,13 @@ export function RoadmapSnapshotPage({
 
   const snapshotQuery = useRoadmapSnapshot(resolvedRoadmap, snapshotId)
   const snapshotProblem = useRoadmapsProblem(snapshotQuery.error)
+  const historyPanel = useSnapshotHistoryPanel(
+    tenantSlug,
+    roadmapId,
+    tenantSlug !== null &&
+      snapshotsRepository !== null &&
+      resolvedRoadmap !== null,
+  )
 
   useSnapshotExitCleanup(tenantSlug, roadmapId)
 
@@ -161,8 +182,33 @@ export function RoadmapSnapshotPage({
   }
 
   const outcome = snapshotQuery.data
+  const loadedSnapshot =
+    outcome?.status === "loaded" ? outcome.snapshot : undefined
+  const historyPanelElement =
+    historyPanel.shown && resolvedRoadmap !== null ? (
+      <SnapshotHistoryPanel
+        key={`${tenantSlug}/${resolvedRoadmap.id}`}
+        tenantSlug={tenantSlug}
+        roadmap={resolvedRoadmap}
+        roadmapTitle={loadedSnapshot?.roadmap.title ?? resolvedRoadmap.title}
+        roadmapUpdatedAt={roadmapQuery.dataUpdatedAt}
+        filter={historyPanel.filter}
+        onChangeFilter={historyPanel.setFilter}
+        currentSnapshot={loadedSnapshot}
+        snapshotUpdatedAt={snapshotQuery.dataUpdatedAt}
+        onSelectSnapshot={historyPanel.navigateAway}
+        onClose={historyPanel.close}
+        onReopenRefresh={() => {
+          void roadmapQuery.refetch(JOIN_READ)
+          if (loadedSnapshot !== undefined) {
+            void snapshotQuery.refetch(JOIN_READ)
+          }
+        }}
+        finalFocus={historyPanel.finalFocus}
+      />
+    ) : null
 
-  if (outcome?.status === "loaded" && resolvedRoadmap) {
+  if (loadedSnapshot !== undefined && resolvedRoadmap) {
     const alertProblem = snapshotProblem ?? listProblem
     const notice = alertProblem ? (
       <RoadmapsErrorState
@@ -182,9 +228,9 @@ export function RoadmapSnapshotPage({
     return (
       <section className="flex flex-1 flex-col">
         <LoadedSnapshotView
-          key={`${tenantSlug}/${resolvedRoadmap.id}/${outcome.snapshot.id}`}
+          key={`${tenantSlug}/${resolvedRoadmap.id}/${loadedSnapshot.id}`}
           roadmap={resolvedRoadmap}
-          snapshot={outcome.snapshot}
+          snapshot={loadedSnapshot}
           snapshotUpdatedAt={snapshotQuery.dataUpdatedAt}
           roadmapUpdatedAt={roadmapQuery.dataUpdatedAt}
           notice={notice}
@@ -192,8 +238,16 @@ export function RoadmapSnapshotPage({
           onRefresh={() => {
             void roadmapQuery.refetch(JOIN_READ)
             void snapshotQuery.refetch(JOIN_READ)
+            void invalidateRoadmapSnapshotLists(
+              queryClient,
+              personId,
+              tenantSlug,
+              roadmapId,
+            )
           }}
+          onOpenHistory={historyPanel.open}
         />
+        {historyPanelElement}
       </section>
     )
   }
@@ -207,15 +261,35 @@ export function RoadmapSnapshotPage({
       resolvedRoadmap?.draftStatus,
       snapshotId,
     )
+    const knownMeta =
+      resolvedRoadmap !== null
+        ? cachedSnapshotMetadata(queryClient, keys, roadmapId, snapshotId)
+        : undefined
+    const knownDate = formatSnapshotTime(knownMeta?.createdAt, t)
     return (
       <section>
         <StatusPanel
           icon={<FileWarningIcon />}
           title={t("roadmaps.snapshots.unreadable.title")}
           titleAs="h1"
-          description={t("roadmaps.snapshots.unreadable.description")}
+          description={
+            knownDate !== undefined
+              ? t("roadmaps.snapshots.unreadable.descriptionDated", {
+                  date: knownDate,
+                })
+              : t("roadmaps.snapshots.unreadable.description")
+          }
           action={
             <div className="flex flex-wrap items-center justify-center gap-3">
+              {resolvedRoadmap !== null && (
+                <SnapshotsButton
+                  onOpenHistory={historyPanel.open}
+                  variant="default"
+                  size="default"
+                >
+                  {t("roadmaps.snapshots.unreadable.chooseAnother")}
+                </SnapshotsButton>
+              )}
               {backToDraftAction}
               {"snapshot" in links && publishedId !== null && (
                 <Link
@@ -228,6 +302,7 @@ export function RoadmapSnapshotPage({
             </div>
           }
         />
+        {historyPanelElement}
       </section>
     )
   }
@@ -246,7 +321,17 @@ export function RoadmapSnapshotPage({
           }}
           retrying={snapshotQuery.isFetching}
         />
-        <div>{backToDraftAction}</div>
+        <div className="flex flex-wrap items-center gap-3">
+          {backToDraftAction}
+          {resolvedRoadmap !== null &&
+            snapshotProblem.kind !== "unauthenticated" && (
+              <SnapshotsButton
+                onOpenHistory={historyPanel.open}
+                size="default"
+              />
+            )}
+        </div>
+        {historyPanelElement}
       </section>
     )
   }
@@ -278,6 +363,7 @@ interface LoadedSnapshotViewProps {
   notice?: ReactNode
   fetching: boolean
   onRefresh: () => void
+  onOpenHistory: (from: HTMLElement | null) => void
 }
 
 function LoadedSnapshotView({
@@ -288,6 +374,7 @@ function LoadedSnapshotView({
   notice,
   fetching,
   onRefresh,
+  onOpenHistory,
 }: LoadedSnapshotViewProps) {
   const { t } = useTranslation()
   const tablet = useMediaQuery(TABLET_WIDTH)
@@ -360,6 +447,7 @@ function LoadedSnapshotView({
         notice={notice}
         fetching={fetching}
         onRefresh={refresh}
+        onOpenHistory={onOpenHistory}
         navigation={placementsShown ? navigation : undefined}
         itemsView={itemsView}
         onChooseView={chooseView}
@@ -378,6 +466,7 @@ function LoadedSnapshotView({
         snapshot={snapshot}
         status={status}
         bannerRef={bannerRef}
+        onOpenHistory={onOpenHistory}
       />
       <StickyHeader>
         {(stuck) => (

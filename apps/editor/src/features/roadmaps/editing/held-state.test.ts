@@ -48,10 +48,19 @@ function setup({ changed = false }: { changed?: boolean } = {}) {
     scrollY: 180,
     focusTarget: "view-published-version",
   })
+  held.draftSession.writeHistoryFilter("dhcw", "producta", "published")
+  held.draftSession.writeHistoryScrollTop("dhcw", "producta", "published", 140)
   held.draftSession.saveReturnState("cwm-aur", "producta", {
     scrollY: 260,
     focusTarget: "heading",
   })
+  held.draftSession.writeHistoryFilter("cwm-aur", "producta", "published")
+  held.draftSession.writeHistoryScrollTop(
+    "cwm-aur",
+    "producta",
+    "published",
+    95,
+  )
   const holds = {
     dhcw: writeHold.hold({
       write: "publish",
@@ -114,6 +123,22 @@ describe("createHeldState (STY-109 D10, D14, D17)", () => {
       expect(
         held.draftSession.takeReturnState("cwm-aur", "producta"),
       ).toBeNull()
+      expect(held.draftSession.readHistoryFilter("dhcw", "producta")).toBe(
+        "all",
+      )
+      expect(
+        held.draftSession.readHistoryScrollTop("dhcw", "producta", "published"),
+      ).toBeNull()
+      expect(held.draftSession.readHistoryFilter("cwm-aur", "producta")).toBe(
+        "all",
+      )
+      expect(
+        held.draftSession.readHistoryScrollTop(
+          "cwm-aur",
+          "producta",
+          "published",
+        ),
+      ).toBeNull()
       expect(writeHold.getSnapshot()).toBeNull()
       await expect(holds.dhcw).resolves.toBeUndefined()
       await expect(holds.cwmAur).resolves.toBeUndefined()
@@ -134,10 +159,24 @@ describe("createHeldState (STY-109 D10, D14, D17)", () => {
     expect(cwmAur.changes.size).toBe(1)
     expect(cwmAur.notices.size).toBe(1)
     expect(held.draftSession.takeReturnState("dhcw", "producta")).toBeNull()
+    expect(held.draftSession.readHistoryFilter("dhcw", "producta")).toBe("all")
+    expect(
+      held.draftSession.readHistoryScrollTop("dhcw", "producta", "published"),
+    ).toBeNull()
     expect(held.draftSession.takeReturnState("cwm-aur", "producta")).toEqual({
       scrollY: 260,
       focusTarget: "heading",
     })
+    expect(held.draftSession.readHistoryFilter("cwm-aur", "producta")).toBe(
+      "published",
+    )
+    expect(
+      held.draftSession.readHistoryScrollTop(
+        "cwm-aur",
+        "producta",
+        "published",
+      ),
+    ).toBe(95)
     expect(await hasSettled(holds.dhcw)).toBe(true)
     expect(await hasSettled(holds.cwmAur)).toBe(false)
     expect(writeHold.getSnapshot()?.reads).toEqual([

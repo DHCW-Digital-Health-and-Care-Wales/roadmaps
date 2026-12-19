@@ -3,6 +3,12 @@ import type { Organisation } from "./organisation"
 import type { RoadmapDraftStatus } from "./roadmap"
 import type { RoadmapItem } from "./roadmap-item"
 
+/** Which snapshot history filter is active in the history panel (`STY-188` D12, S7). */
+export type SnapshotHistoryFilter = "all" | "published"
+
+/** Number of snapshots requested per page in either history filter (`STY-188` D12). */
+export const SNAPSHOT_HISTORY_PAGE_SIZE = 10
+
 /** Who authored a saved snapshot (STY-184 D5). */
 type SnapshotAuthorKind = "person" | "platform_job" | "system"
 
@@ -100,6 +106,97 @@ export function otherPublishedSnapshotId(
     : null
 }
 
+/** Keyset-paginated slice of a roadmap's snapshot history (`STY-184` D4, D9–D10, `STY-188`). */
+export interface RoadmapSnapshotsPage {
+  readonly snapshots: readonly RoadmapSnapshotMetadata[]
+  /**
+   * Keyset cursor for the next older page, or `null` when no older snapshots remain.
+   * In `"published"` filter mode this is a publish change-set revision, kept distinct
+   * from each snapshot's own `revision` (`STY-223` D1).
+   */
+  readonly nextBeforeRevision: number | null
+}
+
+/** Reconciled row status markers and last-publication timestamp (`STY-188` S7, S8, D14). */
+export interface ReconciledSnapshotRow {
+  readonly isPublished: boolean
+  readonly isLatestDraft: boolean
+  readonly lastPublishedAt: string | null
+}
+
+function isRoadmapFresher(
+  currentDraftStatus: RoadmapDraftStatus | undefined,
+  snapshotUpdatedAt: number,
+  roadmapUpdatedAt: number,
+): currentDraftStatus is RoadmapDraftStatus {
+  return (
+    currentDraftStatus !== undefined && roadmapUpdatedAt > snapshotUpdatedAt
+  )
+}
+
+/**
+ * Reconciles one snapshot history row's markers and active publication timestamp
+ * against a strictly fresher roadmap list read (`STY-188` S8, D14).
+ */
+export function reconcileSnapshotRow(
+  snapshot: Pick<
+    RoadmapSnapshotMetadata,
+    "id" | "isPublished" | "isLatestDraft" | "lastPublishedAt"
+  >,
+  options: {
+    readonly currentDraftStatus?: RoadmapDraftStatus | undefined
+    readonly snapshotUpdatedAt?: number | undefined
+    readonly roadmapUpdatedAt?: number | undefined
+  } = {},
+): ReconciledSnapshotRow {
+  const {
+    currentDraftStatus,
+    snapshotUpdatedAt = 0,
+    roadmapUpdatedAt = 0,
+  } = options
+  const preferRoadmap = isRoadmapFresher(
+    currentDraftStatus,
+    snapshotUpdatedAt,
+    roadmapUpdatedAt,
+  )
+  const status = resolveSnapshotStatus(snapshot, {
+    currentDraftStatus,
+    snapshotUpdatedAt,
+    roadmapUpdatedAt,
+  })
+  const lastPublishedAt =
+    preferRoadmap &&
+    status.isPublished &&
+    currentDraftStatus.publication !== null
+      ? currentDraftStatus.publication.publishedAt
+      : snapshot.lastPublishedAt
+  return {
+    isPublished: status.isPublished,
+    isLatestDraft: status.isLatestDraft,
+    lastPublishedAt,
+  }
+}
+
+/**
+ * Flattens loaded history pages in server order while deduplicating by snapshot ID
+ * (keeping the first, newest occurrence if a concurrent republish shifts a snapshot
+ * across page boundaries; `STY-188` S7, D14).
+ */
+export function flattenSnapshotPages(
+  pages: readonly RoadmapSnapshotsPage[],
+): readonly RoadmapSnapshotMetadata[] {
+  const seen = new Set<string>()
+  const rows: RoadmapSnapshotMetadata[] = []
+  for (const page of pages) {
+    for (const snapshot of page.snapshots) {
+      if (seen.has(snapshot.id)) continue
+      seen.add(snapshot.id)
+      rows.push(snapshot)
+    }
+  }
+  return rows
+}
+
 /**
  * Resolves a loaded snapshot's status markers from its own read and, when strictly
  * fresher, the current roadmap list's `draftStatus`.
@@ -120,12 +217,15 @@ export function resolveSnapshotStatus(
     snapshotUpdatedAt = 0,
     roadmapUpdatedAt = 0,
   } = options
-  const preferList =
-    currentDraftStatus !== undefined && roadmapUpdatedAt > snapshotUpdatedAt
-  const isPublished = preferList
+  const preferRoadmap = isRoadmapFresher(
+    currentDraftStatus,
+    snapshotUpdatedAt,
+    roadmapUpdatedAt,
+  )
+  const isPublished = preferRoadmap
     ? currentDraftStatus.publication?.snapshotId === snapshot.id
     : snapshot.isPublished
-  const isLatestDraft = preferList
+  const isLatestDraft = preferRoadmap
     ? currentDraftStatus.latestSnapshotId === snapshot.id
     : snapshot.isLatestDraft
   return {

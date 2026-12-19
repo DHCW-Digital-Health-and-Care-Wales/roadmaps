@@ -4,6 +4,7 @@ import {
   BETHAN,
   CARYS,
   INVITATION_TOKEN,
+  NHS_WALES_APP_DRAFT_SNAPSHOT,
   NHS_WALES_APP_EARLIER_SNAPSHOT,
   NHS_WALES_APP_PUBLISHED_SNAPSHOT,
   NHS_WALES_APP_UNREADABLE_SNAPSHOT,
@@ -432,6 +433,64 @@ for (const theme of THEMES) {
           level: 1,
           name: "This saved version can't be read",
         }),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+
+      // 3R2 Choose another version opens the Snapshots panel directly (STY-188 D15).
+      await page
+        .getByRole("main")
+        .getByRole("button", { name: "Choose another version" })
+        .click()
+      const recoveryPanel = page.getByRole("dialog", { name: "Snapshots" })
+      await expect(
+        recoveryPanel.getByRole("list", { name: "Snapshots" }),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+    })
+
+    test("the Snapshots history panel in All snapshots, Published versions with never-published notice, and unpublished empty state (STY-188)", async ({
+      page,
+      api,
+    }) => {
+      api.signIn()
+      api.draftAhead("nhs-wales-app")
+      api.moreSnapshots(10)
+      await page.goto(
+        `./#/dhcw/roadmaps/nhs-wales-app/snapshots/${NHS_WALES_APP_DRAFT_SNAPSHOT}`,
+      )
+      await expect(
+        page.getByRole("main").getByRole("region", { name: "Latest draft" }),
+      ).toBeVisible()
+
+      await page
+        .getByRole("main")
+        .getByRole("button", { name: "Snapshots" })
+        .click()
+      const panel = page.getByRole("dialog", { name: "Snapshots" })
+      await expect(
+        panel.getByRole("button", { name: "Load older snapshots" }),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+
+      await panel.getByRole("button", { name: "Published versions" }).click()
+      await expect(
+        panel.getByRole("button", { name: "Show all snapshots" }),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+
+      await page.goto("./#/dhcw/roadmaps/national-data-resource")
+      await page
+        .getByRole("main")
+        .getByRole("button", { name: "Snapshots" })
+        .click()
+      const emptyPanel = page.getByRole("dialog", { name: "Snapshots" })
+      await emptyPanel
+        .getByRole("button", { name: "Published versions" })
+        .click()
+      await expect(
+        emptyPanel.getByText(
+          "No version of this roadmap has been published yet.",
+        ),
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
     })

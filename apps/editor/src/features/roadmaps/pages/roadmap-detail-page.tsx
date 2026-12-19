@@ -1,4 +1,4 @@
-import type { RefetchOptions } from "@tanstack/react-query"
+import { type RefetchOptions, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { LockKeyholeIcon, MapPinOffIcon } from "lucide-react"
 import { use, useRef, useState } from "react"
@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next"
 import { actionLinkClasses } from "@/components/layout/text-link-classes"
 import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import { heldApiSessionOf } from "@/domain/auth/auth-client"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { ConnectButton } from "@/features/auth/components/connect-button"
 import { useAuth } from "@/features/auth/use-auth"
@@ -27,6 +28,8 @@ import {
   RoadmapItemsSkeleton,
 } from "../components/roadmap-items"
 import { RoadmapsErrorState } from "../components/roadmaps-error-state"
+import { SnapshotHistoryPanel } from "../components/snapshot-history-panel"
+import { SnapshotsButton } from "../components/snapshots-button"
 import { StatusPanel } from "../components/status-panel"
 import { RoadmapDialog } from "../dialogs/roadmap-dialog"
 import { EditableProductDetails } from "../editing/editable-product-details"
@@ -52,6 +55,7 @@ import { useRoadmapScratchSync } from "../editing/use-roadmap-scratch-sync"
 import { useDraftSnapshotReturn } from "../editing/use-snapshot-return"
 import { hasGroupedItems } from "../group-roadmap-items"
 import { JOIN_READ } from "../hooks/roadmap-queries"
+import { invalidateRoadmapSnapshots } from "../hooks/snapshot-queries"
 import { useAddedRoadmapNotice } from "../hooks/use-added-roadmap"
 import { useItemsView } from "../hooks/use-items-view"
 import { useOrganisations } from "../hooks/use-organisations"
@@ -61,7 +65,9 @@ import { useRoadmapLeads } from "../hooks/use-roadmap-leads"
 import { useRoadmapLists } from "../hooks/use-roadmap-lists"
 import { useRoadmap } from "../hooks/use-roadmaps"
 import { useRoadmapsProblem } from "../hooks/use-roadmaps-problem"
+import { useSnapshotHistoryPanel } from "../hooks/use-snapshot-history-panel"
 import { RoadmapScopeContext } from "../roadmap-scope"
+import { useSnapshotsRepository } from "../snapshots-repository-context"
 import { useKeepInViewOnViewChange } from "../placement-navigation/use-keep-in-view"
 import { usePlacementNavigation } from "../placement-navigation/use-placement-navigation"
 import { tenantLinks, useWorkspaceLinks } from "../navigation/workspace-links"
@@ -89,7 +95,13 @@ function RoadmapDetail({ roadmapId }: RoadmapDetailPageProps) {
   const { mode, state } = useAuth()
   const tenantSlug = use(RoadmapScopeContext)
   const connected = state.status === "connected"
-  const { data: roadmap, error, isFetching, refetch } = useRoadmap(roadmapId)
+  const {
+    data: roadmap,
+    dataUpdatedAt: listUpdatedAt,
+    error,
+    isFetching,
+    refetch,
+  } = useRoadmap(roadmapId)
   const problem = useRoadmapsProblem(error)
   // Its pending changes went with it (STY-026 S6).
   const removed = usePendingChanges().removed.has(roadmapId)
@@ -104,6 +116,7 @@ function RoadmapDetail({ roadmapId }: RoadmapDetailPageProps) {
         // afresh, as does one with the same id in another tenant (STY-142 S2).
         key={`${tenantSlug ?? ""}/${roadmap.id}`}
         roadmap={roadmap}
+        listUpdatedAt={listUpdatedAt}
         listProblem={problem}
         listFetching={isFetching}
         refetchList={refetch}
@@ -178,6 +191,7 @@ function RoadmapDetail({ roadmapId }: RoadmapDetailPageProps) {
 
 interface RoadmapViewProps {
   roadmap: Roadmap
+  listUpdatedAt: number
   /** Why the list the roadmap came from may be out of date, if it may. */
   listProblem: AppError | null
   listFetching: boolean
@@ -203,17 +217,28 @@ interface RoadmapViewProps {
  */
 function RoadmapView({
   roadmap,
+  listUpdatedAt,
   listProblem,
   listFetching,
   refetchList,
 }: RoadmapViewProps) {
   const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  const { state: authState } = useAuth()
+  const personId = heldApiSessionOf(authState)?.personId ?? null
   const changes = useRoadmapChanges(roadmap.id)
   // The same queries the items area and the form read, for the page's Refresh.
   const items = useRoadmapItems(roadmap.id)
   const organisations = useOrganisations()
   const lists = useRoadmapLists(hasChoiceChange(changes))
   const tenantSlug = use(RoadmapScopeContext)
+  const snapshotsRepository = useSnapshotsRepository(tenantSlug)
+  const hasSnapshots = tenantSlug !== null && snapshotsRepository !== null
+  const historyPanel = useSnapshotHistoryPanel(
+    tenantSlug,
+    roadmap.id,
+    hasSnapshots,
+  )
   const leads = useRoadmapLeads(roadmap, listFetching)
   const leadsPanel = useLeadsPanel(leads.canManageLeads)
   // Says the person unassigned themselves, until dismissed: this roadmap's page only, as
@@ -261,11 +286,13 @@ function RoadmapView({
   const headingRef = useRef<HTMLHeadingElement>(null)
   const addItemButtonRef = useRef<HTMLButtonElement>(null)
   const viewPublishedLinkRef = useRef<HTMLAnchorElement>(null)
-  const { recordTriggerVisit } = useDraftSnapshotReturn({
+  const snapshotsButtonRef = useRef<HTMLButtonElement>(null)
+  const { recordTriggerVisit, recordHistoryVisit } = useDraftSnapshotReturn({
     tenantSlug,
     roadmapId: roadmap.id,
     contentReady: items.data !== undefined && organisations.data !== undefined,
     triggerRef: viewPublishedLinkRef,
+    snapshotsTriggerRef: snapshotsButtonRef,
     headingRef,
   })
 
@@ -284,6 +311,14 @@ function RoadmapView({
         {t("roadmaps.draftStatus.viewPublished")}
       </Link>
     ) : undefined
+  const historyAction = hasSnapshots ? (
+    <SnapshotsButton
+      ref={snapshotsButtonRef}
+      variant="link"
+      linkTone={roadmap.published ? "inherit" : "link"}
+      onOpenHistory={historyPanel.open}
+    />
+  ) : undefined
   const roadmapEdit = useRoadmapEdit(roadmap, shown)
   const movedMark = useMovedMark({
     roadmapId: roadmap.id,
@@ -311,10 +346,17 @@ function RoadmapView({
   }
   const refresh = () => {
     // The lists, where any part of the page needs them, are read again too; in API mode,
-    // `scratchSync.refresh()` awaits list + items and checks `GET …/scratch` (STY-186 D12).
+    // `scratchSync.refresh()` awaits list + items and checks `GET …/scratch` (STY-186 D12),
+    // and cached snapshot history reconciles under its own scope (STY-188 D14).
     void lists.refetch()
     void scratchSync.refresh()
     void organisations.refetch(JOIN_READ)
+    void invalidateRoadmapSnapshots(
+      queryClient,
+      personId,
+      tenantSlug,
+      roadmap.id,
+    )
     leads.refetch(JOIN_READ)
   }
   const showLeads = (from: HTMLElement | null) => {
@@ -362,6 +404,7 @@ function RoadmapView({
             }
             access={<AssignedLeads roadmap={roadmap} leads={leads} />}
             publicationActions={publicationActions}
+            historyAction={historyAction}
             assignedLeads={
               leads.canManageLeads
                 ? { count: leads.leads?.length, onShow: showLeads }
@@ -417,6 +460,25 @@ function RoadmapView({
                 setLeft({ discarded })
               }}
               finalFocus={leadsPanel.finalFocus}
+            />
+          )}
+          {historyPanel.shown && tenantSlug !== null && (
+            <SnapshotHistoryPanel
+              tenantSlug={tenantSlug}
+              roadmap={roadmap}
+              roadmapTitle={shown.title}
+              roadmapUpdatedAt={listUpdatedAt}
+              filter={historyPanel.filter}
+              onChangeFilter={historyPanel.setFilter}
+              onSelectSnapshot={() => {
+                recordHistoryVisit()
+                historyPanel.navigateAway()
+              }}
+              onClose={historyPanel.close}
+              onReopenRefresh={() => {
+                void refetchList(JOIN_READ)
+              }}
+              finalFocus={historyPanel.finalFocus}
             />
           )}
           {/* A write, so only for a member who may change the roadmap (STY-139). */}

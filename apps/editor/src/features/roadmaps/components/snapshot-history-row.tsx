@@ -1,0 +1,139 @@
+import { Link } from "@tanstack/react-router"
+import type { MouseEvent } from "react"
+import { useTranslation } from "react-i18next"
+
+import { actionLinkClasses } from "@/components/layout/text-link-classes"
+import { Badge } from "@/components/ui/badge"
+import type {
+  ReconciledSnapshotRow,
+  RoadmapSnapshotMetadata,
+} from "@/domain/roadmap/roadmap-snapshot"
+import { cn } from "@/lib/utils"
+
+import { formatPublishedDate } from "../format-published-date"
+import { formatSnapshotAuthor } from "../format-snapshot-author"
+import {
+  formatSnapshotTime,
+  type SnapshotTimePrecision,
+} from "../format-snapshot-time"
+import { tenantLinks } from "../navigation/workspace-links"
+
+export interface SnapshotHistoryRowProps {
+  tenantSlug: string
+  roadmapId: string
+  row: RoadmapSnapshotMetadata
+  precision: SnapshotTimePrecision
+  effective: ReconciledSnapshotRow
+  isViewing: boolean
+  onAttachNode: (
+    rowId: string,
+    isViewing: boolean,
+    node: HTMLElement | null,
+  ) => void
+  onSelect: (event: MouseEvent) => void
+}
+
+/**
+ * One snapshot entry inside `SnapshotHistoryPanel` (`STY-188` S1, S7, D2, D12): local
+ * save time (expanding precision on ties, never contiguous version numbers), localised
+ * author, reconciled **Latest draft** / **Published** / **Viewing** markers, optional
+ * **Last published** date, and wrapped save note in its original language.
+ */
+export function SnapshotHistoryRow({
+  tenantSlug,
+  roadmapId,
+  row,
+  precision,
+  effective,
+  isViewing,
+  onAttachNode,
+  onSelect,
+}: SnapshotHistoryRowProps) {
+  const { t } = useTranslation()
+  const links = tenantLinks(tenantSlug)
+  const savedTime =
+    formatSnapshotTime(row.createdAt, t, precision) ?? row.createdAt
+  const author = formatSnapshotAuthor(row.author, t)
+  const lastPublishedDate = effective.lastPublishedAt
+    ? formatPublishedDate(effective.lastPublishedAt, t)
+    : undefined
+  const note = row.note?.trim() ? row.note : null
+
+  return (
+    <li
+      data-slot={isViewing ? "snapshot-row-viewing" : "snapshot-row"}
+      className={cn(
+        "flex flex-col gap-1.5 border-b border-border py-3",
+        isViewing && "-mx-2 border-l-4 border-l-input bg-muted px-3",
+      )}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          {isViewing ? (
+            <strong
+              ref={(node) => {
+                onAttachNode(row.id, true, node)
+              }}
+              tabIndex={-1}
+              aria-current="true"
+              className="inline-flex min-h-8 w-fit items-center font-mono text-body-xs font-bold text-foreground tabular-nums outline-none focus-visible:focus-ring"
+            >
+              <time dateTime={row.createdAt}>{savedTime}</time>
+            </strong>
+          ) : (
+            <Link
+              ref={(node) => {
+                onAttachNode(row.id, false, node)
+              }}
+              {...links.snapshot(roadmapId, row.id)}
+              onClick={onSelect}
+              className={cn(
+                actionLinkClasses,
+                "w-fit font-mono text-link tabular-nums hover:text-link-hover",
+              )}
+            >
+              <time dateTime={row.createdAt}>{savedTime}</time>{" "}
+              <span className="sr-only">
+                {t("roadmaps.snapshots.history.openVersionSuffix")}
+              </span>
+            </Link>
+          )}
+          <span className="text-body-xs text-muted-foreground">{author}</span>
+        </div>
+        {(effective.isLatestDraft || effective.isPublished || isViewing) && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            {effective.isLatestDraft && (
+              <Badge variant="info">
+                {t("roadmaps.snapshots.history.markers.latestDraft")}
+              </Badge>
+            )}
+            {effective.isPublished && (
+              <Badge variant="success">
+                {t("roadmaps.snapshots.history.markers.published")}
+              </Badge>
+            )}
+            {isViewing && (
+              <Badge variant="neutral">
+                {t("roadmaps.snapshots.history.markers.viewing")}
+              </Badge>
+            )}
+          </div>
+        )}
+      </div>
+
+      {lastPublishedDate !== undefined && (
+        <p className="text-body-xs text-muted-foreground">
+          {t("roadmaps.snapshots.lastPublished", {
+            date: lastPublishedDate,
+          })}
+        </p>
+      )}
+
+      {note !== null && (
+        <p className="text-body-xs wrap-anywhere whitespace-pre-line text-foreground">
+          {note}
+        </p>
+      )}
+    </li>
+  )
+}

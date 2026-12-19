@@ -18,12 +18,15 @@ import {
   CopySnapshotLinkButton,
   CopySnapshotLinkStatus,
 } from "./copy-snapshot-link"
+import { SnapshotsButton } from "./snapshots-button"
 
 export interface LatestDraftSnapshotBannerProps {
   roadmapId: string
   snapshot: RoadmapSnapshotDetail
   status: EffectiveSnapshotStatus
   bannerRef: RefObject<HTMLDivElement | null>
+  /** Reopens the `Snapshots` history panel from this read-only banner (`STY-188` D6, D17). */
+  onOpenHistory?: ((from: HTMLElement | null) => void) | undefined
 }
 
 /**
@@ -38,6 +41,7 @@ export function LatestDraftSnapshotBanner({
   snapshot,
   status,
   bannerRef,
+  onOpenHistory,
 }: LatestDraftSnapshotBannerProps) {
   const { t } = useTranslation()
   const links = useWorkspaceLinks()
@@ -66,6 +70,9 @@ export function LatestDraftSnapshotBanner({
           {t("roadmaps.snapshots.backToDraft")}
         </Link>
         <div className="flex flex-wrap items-center gap-2">
+          {onOpenHistory !== undefined && (
+            <SnapshotsButton onOpenHistory={onOpenHistory} />
+          )}
           <CopySnapshotLinkButton
             variant="secondary"
             copied={copyLink.feedback?.kind === "copied"}

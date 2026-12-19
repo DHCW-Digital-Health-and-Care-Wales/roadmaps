@@ -1,18 +1,32 @@
-import { queryOptions } from "@tanstack/react-query"
+import {
+  type InfiniteData,
+  infiniteQueryOptions,
+  type QueryClient,
+  queryOptions,
+} from "@tanstack/react-query"
 
 import type { Roadmap } from "@/domain/roadmap/roadmap"
-import type { RoadmapSnapshotsRepository } from "@/domain/roadmap/roadmap-snapshots-repository"
+import {
+  SNAPSHOT_HISTORY_PAGE_SIZE,
+  type RoadmapSnapshotMetadata,
+  type SnapshotHistoryFilter,
+} from "@/domain/roadmap/roadmap-snapshot"
+import type {
+  ListSnapshotsOutcome,
+  RoadmapSnapshotsRepository,
+} from "@/domain/roadmap/roadmap-snapshots-repository"
 import {
   authScopedQueryKey,
   tenantQueryKey,
 } from "@/features/auth/auth-scoped-queries"
 
 /**
- * Query keys for saved roadmap snapshots, isolated by authenticated person, tenant,
- * roadmap and snapshot ID (STY-188 D14, STY-229 D1). Extends `tenantQueryKey` (and
- * therefore `authScopedQueryKey`) so sign-out, person-mismatch and tenant-removal drop
- * every cached snapshot, while staying outside `roadmapKeysFor` / `roadmapKeyScope` so
- * snapshot reads never overwrite or invalidate draft content.
+ * Query keys for saved roadmap snapshots and paginated history, isolated by
+ * authenticated person, tenant, roadmap, filter and snapshot ID (STY-188 D14,
+ * STY-229 D1). Extends `tenantQueryKey` (and therefore `authScopedQueryKey`) so
+ * sign-out, person-mismatch and tenant-removal drop every cached snapshot, while
+ * staying outside `roadmapKeysFor` / `roadmapKeyScope` so snapshot reads never
+ * overwrite or invalidate draft content.
  */
 export function snapshotKeysFor(
   personId: string | null,
@@ -23,8 +37,12 @@ export function snapshotKeysFor(
       ? ([...authScopedQueryKey, "snapshots", personId ?? ""] as const)
       : ([...tenantQueryKey(tenantSlug), "snapshots", personId ?? ""] as const)
   return {
+    roadmap: (roadmapId: string) => [...prefix, roadmapId] as const,
     detail: (roadmapId: string, snapshotId: string) =>
       [...prefix, roadmapId, "detail", snapshotId] as const,
+    lists: (roadmapId: string) => [...prefix, roadmapId, "list"] as const,
+    list: (roadmapId: string, filter: SnapshotHistoryFilter) =>
+      [...prefix, roadmapId, "list", filter] as const,
   }
 }
 
@@ -53,5 +71,101 @@ export function roadmapSnapshotQueryOptions(
       })
     },
     refetchInterval: false as const,
+  })
+}
+
+/**
+ * Paginated snapshot history query (`GET …/snapshots`, STY-223, STY-188 D12, D14).
+ * Keeps each filter's cursor stream under its own key (`list(roadmapId, filter)`)
+ * so `"all"` and `"published"` cursors never mix, requests ten rows per page, and
+ * never polls in the background (`STY-191`).
+ */
+export function roadmapSnapshotsInfiniteQueryOptions(
+  repository: RoadmapSnapshotsRepository | null,
+  keys: SnapshotKeys,
+  roadmap: Pick<Roadmap, "id" | "itemsLocation"> | null,
+  filter: SnapshotHistoryFilter,
+) {
+  return infiniteQueryOptions({
+    queryKey: keys.list(roadmap?.id ?? "", filter),
+    initialPageParam: undefined as number | undefined,
+    queryFn: ({ pageParam, signal }) => {
+      if (!repository || !roadmap) {
+        throw new Error(
+          "roadmapSnapshotsInfiniteQueryOptions ran without a snapshots repository or loaded roadmap",
+        )
+      }
+      return repository.listSnapshots(roadmap, {
+        filter,
+        limit: SNAPSHOT_HISTORY_PAGE_SIZE,
+        beforeRevision: pageParam,
+        signal,
+      })
+    },
+    getNextPageParam: (lastPage) =>
+      lastPage.status === "loaded"
+        ? (lastPage.page.nextBeforeRevision ?? undefined)
+        : undefined,
+    refetchInterval: false as const,
+  })
+}
+
+/**
+ * Looks up metadata for `snapshotId` from already-loaded snapshot history pages in the
+ * query cache without issuing any network fetch (`3R2` unreadable recovery uses the
+ * date only when already known from the list; `STY-188` D15).
+ */
+export function cachedSnapshotMetadata(
+  queryClient: QueryClient,
+  keys: SnapshotKeys,
+  roadmapId: string,
+  snapshotId: string,
+): RoadmapSnapshotMetadata | undefined {
+  for (const filter of ["all", "published"] as const) {
+    const data = queryClient.getQueryData<
+      InfiniteData<ListSnapshotsOutcome, number | undefined>
+    >(keys.list(roadmapId, filter))
+    if (!data) continue
+    for (const page of data.pages) {
+      if (page.status !== "loaded") continue
+      const match = page.page.snapshots.find(
+        (snapshot) => snapshot.id.toLowerCase() === snapshotId.toLowerCase(),
+      )
+      if (match) return match
+    }
+  }
+  return undefined
+}
+
+/**
+ * Invalidates every cached snapshot query (detail + both history filters) for one
+ * roadmap under `(personId, tenantSlug)` without touching draft `roadmapKeysFor`
+ * (`STY-188` D14). Inactive queries are merely marked stale (zero idle requests).
+ */
+export function invalidateRoadmapSnapshots(
+  queryClient: QueryClient,
+  personId: string | null,
+  tenantSlug: string | null,
+  roadmapId: string,
+): Promise<void> {
+  if (tenantSlug === null || personId === null) return Promise.resolve()
+  return queryClient.invalidateQueries({
+    queryKey: snapshotKeysFor(personId, tenantSlug).roadmap(roadmapId),
+  })
+}
+
+/**
+ * Invalidates only cached snapshot history list queries (`all` and `published`) for
+ * one roadmap without refetching an already-explicitly-refetched detail query.
+ */
+export function invalidateRoadmapSnapshotLists(
+  queryClient: QueryClient,
+  personId: string | null,
+  tenantSlug: string | null,
+  roadmapId: string,
+): Promise<void> {
+  if (tenantSlug === null || personId === null) return Promise.resolve()
+  return queryClient.invalidateQueries({
+    queryKey: snapshotKeysFor(personId, tenantSlug).lists(roadmapId),
   })
 }

@@ -188,4 +188,48 @@ describe("createDraftSessionStore (STY-188 D11, STY-229 S8)", () => {
     expect(store.readSaveInputs("dhcw", "app", stamp)).toBeNull()
     expect(store.takeReturnState("dhcw", "app")).toBeNull()
   })
+
+  it("remembers history filter and per-filter scrollTop per roadmap and clears them on forgetRoadmap, discardTenant and discardAll (STY-188 D13, S8)", () => {
+    const store = createDraftSessionStore()
+
+    expect(store.readHistoryFilter("dhcw", "app-a")).toBe("all")
+    expect(store.readHistoryScrollTop("dhcw", "app-a", "all")).toBeNull()
+
+    store.writeHistoryFilter("dhcw", "app-a", "published")
+    store.writeHistoryScrollTop("dhcw", "app-a", "all", 260)
+    store.writeHistoryScrollTop("dhcw", "app-a", "published", 120)
+    store.writeHistoryFilter("dhcw", "app-b", "published")
+    store.writeHistoryFilter("cwm-aur", "app-a", "published")
+
+    expect(store.readHistoryFilter("dhcw", "app-a")).toBe("published")
+    expect(store.readHistoryScrollTop("dhcw", "app-a", "all")).toBe(260)
+    expect(store.readHistoryScrollTop("dhcw", "app-a", "published")).toBe(120)
+    expect(store.readHistoryScrollTop("dhcw", "app-b", "all")).toBeNull()
+
+    store.forgetRoadmap("dhcw", "app-a")
+    expect(store.readHistoryFilter("dhcw", "app-a")).toBe("all")
+    expect(store.readHistoryScrollTop("dhcw", "app-a", "all")).toBeNull()
+    expect(store.readHistoryScrollTop("dhcw", "app-a", "published")).toBeNull()
+    expect(store.readHistoryFilter("dhcw", "app-b")).toBe("published")
+    expect(store.readHistoryFilter("cwm-aur", "app-a")).toBe("published")
+
+    store.discardTenant("dhcw")
+    expect(store.readHistoryFilter("dhcw", "app-b")).toBe("all")
+    expect(store.readHistoryFilter("cwm-aur", "app-a")).toBe("published")
+
+    store.discardAll()
+    expect(store.readHistoryFilter("cwm-aur", "app-a")).toBe("all")
+  })
+
+  it("supports snapshots as a return focus target", () => {
+    const store = createDraftSessionStore()
+    store.saveReturnState("dhcw", "app-a", {
+      scrollY: 180,
+      focusTarget: "snapshots",
+    })
+    expect(store.takeReturnState("dhcw", "app-a")).toEqual({
+      scrollY: 180,
+      focusTarget: "snapshots",
+    })
+  })
 })

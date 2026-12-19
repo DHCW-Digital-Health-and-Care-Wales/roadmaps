@@ -47,6 +47,12 @@ export interface RoadmapHeaderProps {
    */
   publicationActions?: ReactNode
   /**
+   * API-mode `Snapshots` history trigger rendered in `PublicationStatus` across both
+   * published (`3A1`–`3A3`) and unpublished (`3A4`) roadmaps (`STY-188` D8, D17).
+   * Omitted in Google Sheets mode.
+   */
+  historyAction?: ReactNode
+  /**
    * More's "Assigned leads", for a member who may manage the roadmap's leads (STY-168
    * D9); none for anyone else. It brings More, even to a member who may neither change
    * nor publish the roadmap.
@@ -123,6 +129,20 @@ const LAYOUT_CLASSES = {
   },
 } as const
 
+/** Wraps two present trailing status actions in one wrapping row, or returns the sole action unwrapped. */
+function joinSlotActions(first?: ReactNode, second?: ReactNode): ReactNode {
+  const hasFirst = first !== undefined && first !== null && first !== false
+  const hasSecond = second !== undefined && second !== null && second !== false
+  if (!hasFirst) return hasSecond ? second : undefined
+  if (!hasSecond) return first
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      {first}
+      {second}
+    </div>
+  )
+}
+
 /**
  * The top of a roadmap's page (STY-065 S1): its title, with a badge when it is out of
  * step with the family or category list (STY-027 S4, S8) and a Changed tag; its
@@ -164,11 +184,12 @@ const LAYOUT_CLASSES = {
  * A member who may not change the roadmap (`roadmap.canEdit`) has no "Add an item" and
  * no "Edit product details", and `access`, under the facts, says who can change it;
  * one who may not publish it (`roadmap.canPublish`) has no "Publish roadmap" or
- * "Unpublish roadmap", and the Not published notice has no action. With neither, More
- * would hold Refresh alone, so Refresh stands in its place (STY-139 S2, S3, D3), except
- * from a tablet's width once stuck, while the items show under their headings, where
- * More holds the choice of view too, and for a member who may manage the roadmap's leads,
- * where it holds "Assigned leads".
+ * "Unpublish roadmap", and in Google Sheets mode the Not published notice has no action
+ * (in API mode it still offers **Snapshots** to every member, STY-188 D8). With neither,
+ * More would hold Refresh alone, so Refresh stands in its place (STY-139 S2, S3, D3),
+ * except from a tablet's width once stuck, while the items show under their headings,
+ * where More holds the choice of view too, and for a member who may manage the roadmap's
+ * leads, where it holds "Assigned leads".
  */
 export function RoadmapHeader({
   roadmap,
@@ -179,6 +200,7 @@ export function RoadmapHeader({
   details,
   access,
   publicationActions,
+  historyAction,
   assignedLeads,
   fetching,
   onRefresh,
@@ -277,6 +299,14 @@ export function RoadmapHeader({
             )}
           </div>
         )
+        const statusAction = notPublished
+          ? joinSlotActions(
+              historyAction,
+              canPublish ? (
+                <PublishRoadmapButton state={publishedState} />
+              ) : null,
+            )
+          : joinSlotActions(publicationActions, historyAction)
         const detailsBlock = (
           <div
             key="details"
@@ -287,18 +317,7 @@ export function RoadmapHeader({
           >
             {details}
             {access}
-            <PublicationStatus
-              status={publication}
-              action={
-                notPublished ? (
-                  canPublish ? (
-                    <PublishRoadmapButton state={publishedState} />
-                  ) : undefined
-                ) : (
-                  publicationActions
-                )
-              }
-            />
+            <PublicationStatus status={publication} action={statusAction} />
           </div>
         )
         return (

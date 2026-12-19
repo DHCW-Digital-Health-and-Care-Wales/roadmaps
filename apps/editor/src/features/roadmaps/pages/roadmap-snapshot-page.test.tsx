@@ -11,6 +11,8 @@ import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
 import type { RoadmapSnapshotDetail } from "@/domain/roadmap/roadmap-snapshot"
 import type {
+  ListSnapshotsOptions,
+  ListSnapshotsOutcome,
   ReadSnapshotOutcome,
   RoadmapSnapshotsRepository,
 } from "@/domain/roadmap/roadmap-snapshots-repository"
@@ -117,9 +119,17 @@ function makeSnapshotDetail(
 
 function makeSnapshotsRepo(
   handler: (snapshotId: string) => Promise<ReadSnapshotOutcome>,
+  listHandler: (
+    options?: ListSnapshotsOptions,
+  ) => Promise<ListSnapshotsOutcome> = () =>
+    Promise.resolve({
+      status: "loaded",
+      page: { snapshots: [], nextBeforeRevision: null },
+    }),
 ): RoadmapSnapshotsRepository {
   return {
     getSnapshot: (_roadmap, snapshotId) => handler(snapshotId),
+    listSnapshots: (_roadmap, options) => listHandler(options),
   }
 }
 

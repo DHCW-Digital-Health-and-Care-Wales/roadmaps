@@ -143,6 +143,7 @@ async function expectStampLayout(
     expectedHeading: string
     expectedStamp: string
     viewportWidth: number
+    expectWrappedStamp?: boolean
   },
   { stuck }: { stuck: boolean },
 ) {
@@ -155,19 +156,21 @@ async function expectStampLayout(
 
   await expect(stamp).toHaveText(options.expectedStamp)
 
-  if (options.viewportWidth < SM_BREAKPOINT) {
-    if (stuck) {
-      await expect(heading).toBeInViewport({ ratio: 1 })
-      await expect(savedTime).toBeInViewport({ ratio: 1 })
-      // Visually hidden via `max-sm:sr-only` while kept in the accessibility tree.
-      const [stampBox] = await boxesOf(stamp)
-      expect(stampBox.width).toBeLessThanOrEqual(2)
-      expect(stampBox.height).toBeLessThanOrEqual(2)
-    } else {
-      const [timeBox, stampBox] = await boxesOf(savedTime, stamp)
-      expect(stampBox.y).toBeGreaterThanOrEqual(timeBox.bottom)
-      expect(stampBox.right).toBeLessThanOrEqual(options.viewportWidth)
-    }
+  if (options.viewportWidth < SM_BREAKPOINT && stuck) {
+    await expect(heading).toBeInViewport({ ratio: 1 })
+    await expect(savedTime).toBeInViewport({ ratio: 1 })
+    // Visually hidden via `max-sm:sr-only` while kept in the accessibility tree.
+    const [stampBox] = await boxesOf(stamp)
+    expect(stampBox.width).toBeLessThanOrEqual(2)
+    expect(stampBox.height).toBeLessThanOrEqual(2)
+    expect(await scrollsSideways(page)).toBe(false)
+    return
+  }
+
+  if (options.expectWrappedStamp) {
+    const [timeBox, stampBox] = await boxesOf(savedTime, stamp)
+    expect(stampBox.y).toBeGreaterThanOrEqual(timeBox.bottom)
+    expect(stampBox.right).toBeLessThanOrEqual(options.viewportWidth)
     expect(await scrollsSideways(page)).toBe(false)
     return
   }
@@ -180,7 +183,7 @@ async function expectStampLayout(
     savedTime,
     stamp,
   )
-  // Stamp stays on the trailing side of the top row, never wrapped underneath the heading/time.
+  // Stamp stays on the trailing side of the top row when it fits alongside the heading/time.
   expect(stampBox.x).toBeGreaterThanOrEqual(headingBox.right)
   expect(stampBox.x).toBeGreaterThanOrEqual(timeBox.right)
   expect(stampBox.y).toBeLessThan(headingBox.bottom)
@@ -196,6 +199,7 @@ async function expectSlimPinnedHeader(
     backLabel: string
     copyLabel: string
     viewportWidth: number
+    expectWrappedStamp?: boolean
   },
 ) {
   await backToTop(page)
@@ -251,7 +255,7 @@ async function expectSlimPinnedHeader(
   expect(await scrollsSideways(page)).toBe(false)
 }
 
-test("keeps Read only stamp on the top row from tablet up, stacks it below on phone and hides it visually on scroll, and slims the pinned header in English and Welsh (STY-229 S6; STY-250 S3–S5 tablet/desktop)", async ({
+test("keeps Read only stamp beside the heading when it fits, wraps it on narrow Welsh phones and hides it visually on phone scroll (STY-229 S6; STY-250 S3–S5 tablet/desktop)", async ({
   page,
 }) => {
   test.slow()
@@ -304,11 +308,14 @@ test("keeps Read only stamp on the top row from tablet up, stacks it below on ph
   await expectSlimPinnedHeader(page, { ...englishHeader, viewportWidth: 1024 })
   await page.getByRole("button", { name: "Open the navigation" }).click()
 
-  // Tablet 768px (en).
+  // Tablet 768px and phone 375px (en — READ ONLY fits side-by-side unstuck, hides while stuck on phone).
   await page.setViewportSize({ width: 768, height: 900 })
   await expectSlimPinnedHeader(page, { ...englishHeader, viewportWidth: 768 })
 
-  // Switch to Welsh (`cy`) and verify tablet 768px and phone 375px.
+  await page.setViewportSize({ width: 375, height: 812 })
+  await expectSlimPinnedHeader(page, { ...englishHeader, viewportWidth: 375 })
+
+  // Switch to Welsh (`cy`) and verify tablet 768px (side-by-side) and phone 375px (wraps below unstuck, hides while stuck).
   await backToTop(page)
   await page.getByRole("button", { name: "Language English" }).click()
   await page.getByRole("menuitemradio", { name: "Cymraeg" }).click()
@@ -324,7 +331,11 @@ test("keeps Read only stamp on the top row from tablet up, stacks it below on ph
   await expectSlimPinnedHeader(page, { ...welshHeader, viewportWidth: 768 })
 
   await page.setViewportSize({ width: 375, height: 812 })
-  await expectSlimPinnedHeader(page, { ...welshHeader, viewportWidth: 375 })
+  await expectSlimPinnedHeader(page, {
+    ...welshHeader,
+    viewportWidth: 375,
+    expectWrappedStamp: true,
+  })
 })
 
 test("filters Published versions against the real API, reconciles co-lead republishing with focus intact, and fits a 375px Welsh bottom sheet (STY-188 S1, S6, S7, S8)", async ({

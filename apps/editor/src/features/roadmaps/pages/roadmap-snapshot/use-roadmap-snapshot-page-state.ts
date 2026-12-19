@@ -59,9 +59,9 @@ function buildStaleAlert({
 
 /**
  * Coordinates the read queries, session/tenant scoping, history-panel state, exit
- * cleanup (`useSnapshotExitCleanup`, clearing held draft-return state when leaving this
- * roadmap) and refresh/retry handlers for `RoadmapSnapshotPage` (`STY-229` S2, S6, S8;
- * `STY-188` D14).
+ * cleanup (`useSnapshotExitCleanup`, clearing the roadmap's held draft-session state —
+ * save inputs, return focus, history filter and scroll — when leaving it) and
+ * refresh/retry handlers for `RoadmapSnapshotPage` (`STY-229` S2, S6, S8; `STY-188` D14).
  */
 export function useRoadmapSnapshotPageState(
   roadmapId: string,

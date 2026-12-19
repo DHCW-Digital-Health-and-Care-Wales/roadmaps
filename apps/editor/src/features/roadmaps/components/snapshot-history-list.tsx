@@ -14,20 +14,20 @@ export interface SnapshotHistoryPagination {
   readonly hasNextPage: boolean
   readonly isFetchingNextPage: boolean
   readonly connected: boolean
-  readonly problem: AppError | null
   readonly onLoadOlder: () => void
 }
 
 function HistoryPaginationFooter({
   olderPageError,
+  problem,
   pagination,
 }: {
   readonly olderPageError: boolean
+  readonly problem: AppError | null
   readonly pagination: SnapshotHistoryPagination
 }) {
   const { t } = useTranslation()
-  const { hasNextPage, isFetchingNextPage, connected, problem, onLoadOlder } =
-    pagination
+  const { hasNextPage, isFetchingNextPage, connected, onLoadOlder } = pagination
 
   if (olderPageError && problem !== null) {
     return (
@@ -73,6 +73,7 @@ interface SnapshotHistoryListProps {
   readonly tenantSlug: string
   readonly roadmapId: string
   readonly view: HistoryPanelView
+  readonly problem: AppError | null
   readonly pagination: SnapshotHistoryPagination
   readonly onAttachRow: (
     rowId: string,
@@ -90,6 +91,7 @@ export function SnapshotHistoryList({
   tenantSlug,
   roadmapId,
   view,
+  problem,
   pagination,
   onAttachRow,
   onSelectRow,
@@ -120,6 +122,7 @@ export function SnapshotHistoryList({
 
       <HistoryPaginationFooter
         olderPageError={view.olderPageError}
+        problem={problem}
         pagination={pagination}
       />
     </div>

@@ -6,6 +6,7 @@ import { Alert, AlertContent, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { SnapshotHistoryFilter } from "@/domain/roadmap/roadmap-snapshot"
+import type { AppError } from "@/lib/errors"
 
 import type { HistoryPanelView } from "./history-panel-view"
 import { RoadmapsErrorState } from "./roadmaps-error-state"
@@ -99,6 +100,7 @@ interface HistoryContentProps {
   readonly roadmapId: string
   readonly filter: SnapshotHistoryFilter
   readonly view: HistoryPanelView
+  readonly problem: AppError | null
   readonly isFetching: boolean
   readonly pagination: SnapshotHistoryPagination
   readonly onRetryInitial: () => void
@@ -116,6 +118,7 @@ function HistoryContent({
   roadmapId,
   filter,
   view,
+  problem,
   isFetching,
   pagination,
   onRetryInitial,
@@ -138,13 +141,13 @@ function HistoryContent({
     )
   }
 
-  if (view.initialError && pagination.problem !== null) {
+  if (view.initialError && problem !== null) {
     return (
       <RoadmapsErrorState
         variant="panel"
         titleAs="div"
         subject="snapshotHistory"
-        error={pagination.problem}
+        error={problem}
         onRetry={onRetryInitial}
         retrying={isFetching}
       />
@@ -164,6 +167,7 @@ function HistoryContent({
       tenantSlug={tenantSlug}
       roadmapId={roadmapId}
       view={view}
+      problem={problem}
       pagination={pagination}
       onAttachRow={onAttachRow}
       onSelectRow={onSelectRow}
@@ -171,24 +175,10 @@ function HistoryContent({
   )
 }
 
-interface SnapshotHistoryBodyProps {
-  readonly tenantSlug: string
-  readonly roadmapId: string
-  readonly filter: SnapshotHistoryFilter
-  readonly view: HistoryPanelView
+interface SnapshotHistoryBodyProps extends HistoryContentProps {
   readonly viewingDate: string | undefined
   readonly announcement: string
-  readonly isFetching: boolean
-  readonly pagination: SnapshotHistoryPagination
-  readonly onRetryInitial: () => void
   readonly onRetryRefresh: () => void
-  readonly onShowAll: () => void
-  readonly onAttachRow: (
-    rowId: string,
-    isViewing: boolean,
-    node: HTMLElement | null,
-  ) => void
-  readonly onSelectRow: (event: MouseEvent) => void
 }
 
 /**
@@ -196,21 +186,13 @@ interface SnapshotHistoryBodyProps {
  * never-published notices, unavailable/error/loading/empty states, and the loaded list.
  */
 export function SnapshotHistoryBody({
-  tenantSlug,
-  roadmapId,
-  filter,
-  view,
   viewingDate,
   announcement,
-  isFetching,
-  pagination,
-  onRetryInitial,
   onRetryRefresh,
-  onShowAll,
-  onAttachRow,
-  onSelectRow,
+  ...contentProps
 }: SnapshotHistoryBodyProps) {
   const { t } = useTranslation()
+  const { view, problem, isFetching, pagination, onShowAll } = contentProps
 
   return (
     <>
@@ -220,11 +202,11 @@ export function SnapshotHistoryBody({
           : announcement}
       </p>
 
-      {view.refreshError && pagination.problem !== null && (
+      {view.refreshError && problem !== null && (
         <RoadmapsErrorState
           variant="alert"
           subject="snapshotHistory"
-          error={pagination.problem}
+          error={problem}
           onRetry={onRetryRefresh}
           retrying={isFetching}
         />
@@ -237,18 +219,7 @@ export function SnapshotHistoryBody({
         />
       )}
 
-      <HistoryContent
-        tenantSlug={tenantSlug}
-        roadmapId={roadmapId}
-        filter={filter}
-        view={view}
-        isFetching={isFetching}
-        pagination={pagination}
-        onRetryInitial={onRetryInitial}
-        onShowAll={onShowAll}
-        onAttachRow={onAttachRow}
-        onSelectRow={onSelectRow}
-      />
+      <HistoryContent {...contentProps} />
     </>
   )
 }

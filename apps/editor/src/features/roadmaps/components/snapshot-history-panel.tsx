@@ -198,6 +198,7 @@ export function SnapshotHistoryPanel({
             roadmapId={roadmap.id}
             filter={filter}
             view={view}
+            problem={problem}
             viewingDate={viewingDate}
             announcement={announcement}
             isFetching={history.isFetching}
@@ -205,7 +206,6 @@ export function SnapshotHistoryPanel({
               hasNextPage: history.hasNextPage,
               isFetchingNextPage: history.isFetchingNextPage,
               connected,
-              problem,
               onLoadOlder: handleLoadOlder,
             }}
             onRetryInitial={() => {

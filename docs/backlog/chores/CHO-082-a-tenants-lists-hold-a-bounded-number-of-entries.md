@@ -167,8 +167,9 @@ and `PATCH` updates.
   so `STY-242` (`POST /categories`) and `STY-243` (`POST /organisations`) inherit it.
 - **D2** (owner, 2026-12-19, grilling R1 #2a, with Opus): Count **active and retired
   entries** (`WHERE tenant_id = :tenant_id`). Keeps `schema_version = 4` `'lists'`
-  snapshots strictly bounded (retired names remain reserved per `ADR-015` Option 31) and
-  settles `STY-244` D3/D4 so `POST …/reinstate` requires no cap check.
+  snapshots bounded under ordinary API writes (retired names remain reserved per
+  `ADR-015` Option 31; an over-cap import can start higher under D7) and settles
+  `STY-244` D3/D4 so `POST …/reinstate` requires no cap check.
 - **D3** (owner, 2026-12-19, grilling R2 #1a–#2a & R3 #1b, with Opus): Pair `CHO-082`
   with hard prerequisite [CHO-134](CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md)
   (moving `tags` off `'lists'` snapshots into `O(1)` `change_summaries`), and set the
@@ -190,13 +191,15 @@ and `PATCH` updates.
 - **D5** (owner, 2026-12-19, grilling R1 #5a, with Opus): Enforce the **entry cap alone**
   (no API per-person write rate limit and no snapshot compaction/dropping). Record the
   application-level tenant list caps in a short `ADR-015` amendment (with a one-line
-  cross-reference in `ADR-020`). **Accepted residual & recovery:** at the cap, nobody in
-  the tenant can add another entry — one `tags:edit` holder (or a compromised Lead
-  session) could exhaust the `10,000`-tag quota permanently until support intervenes,
-  since retired tags still count (D2) and the cap is a global constant until `IDA-008`.
-  Operator recovery is `disable-person` to stop the abuse, attribution through
-  `change_sets`, and either an audited `'migration'`-kind data fix removing unreferenced
-  tags or raising the global cap constant.
+  cross-reference in `ADR-020`).
+  - _Security review note_ (agent, 2026-12-19): at the cap, nobody in the tenant can add
+    another entry — one `tags:edit` holder (or a compromised Lead session) could exhaust
+    the `10,000`-tag quota permanently until support intervenes, since retired tags still
+    count (D2), tags are never deleted (`ADR-015` Option 15), and the cap is a global
+    constant until `IDA-008`. Operator recovery is `disable-person` to stop the abuse,
+    attribution through `change_sets`, and raising the global cap constant (or, once
+    built, `IDA-008`'s per-tenant override). Record this residual and recovery path in
+    the `ADR-015` amendment.
 - **D6** (owner, 2026-12-19, grilling R1 #6a & R2 #3a, with Opus): Use **typed domain
   outcomes** on both Save (unifying `ResolveTagsOutcome` into
   `{ status: "refused", resolved, retired, overLimit }` and adding an API-only

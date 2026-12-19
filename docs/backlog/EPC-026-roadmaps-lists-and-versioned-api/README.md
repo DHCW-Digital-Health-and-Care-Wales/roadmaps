@@ -165,7 +165,8 @@ _Post-parity `EPC-026` Tenant Admin category and organisation stories opened (20
   and codes reserved, proving concurrent roadmap-save locking without deadlock) plus a
   retired-entry read contract so existing items keep showing retired organisations and
   Admins can reinstate them.
-  _Post-parity `EPC-026` tenant-wide tags story opened (2026-12-19, `Needs grilling`):_
+
+_Post-parity `EPC-026` tenant-wide tags story opened (2026-12-19, `Needs grilling`):_
 
 - **`STY-252` (tenant tags read API)**: `tenant_member()`-gated `GET /tags` returning
   active tenant tags (ordinary API growth bounded by `CHO-082`'s `10,000`-tag ceiling) so

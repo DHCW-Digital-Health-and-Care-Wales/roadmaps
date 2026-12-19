@@ -60,10 +60,11 @@ tags by default, and returning `{ "tags": [] }` when no active tags match
 
 Follow `apps/api/AGENTS.md` seams: real-PostgreSQL 18 integration tests for active
 filtering, deterministic ordering (plus usage counts excluding retired roadmaps and
-private scratches if Q1 chooses (b), and a `Viewer` visibility test asserting orphan
-tags from discarded scratches and retired-roadmap-only tags are absent if Q4 chooses
-(a)), empty tenant, cross-tenant isolation and `test_authorisation.py` `CALL_SPECS`
-matrix and sweeps.
+private scratches if Q1 chooses (b), and if Q4 chooses (a) a `Viewer` visibility test
+asserting orphan tags from discarded scratches and retired-roadmap-only tags are absent
+while a tag referenced only by a pinned active publication's snapshot JSONB is returned),
+empty tenant, cross-tenant isolation and `test_authorisation.py` `CALL_SPECS` matrix and
+sweeps.
 
 ## Open questions
 
@@ -94,11 +95,14 @@ matrix and sweeps.
     normal use (hundreds to low thousands of short tags); pagination/search can be added
     backward-compatibly if a tenant approaches worst-case sizes or when `IDA-010`
     arrives.
-  - (b) Add optional `?q=` substring search (bounded query length, `LIKE` wildcards
-    escaped, keeping `?q=` off request logs via `ADR-020` route-template logging) and
-    bounded cursor/`limit` pagination from the start — bounds every response payload even
-    at worst-case 10,000-entry or over-cap-import sizes, at the cost of round-trip
-    typeahead latency and breaking client-side exact-spelling matching across unseen pages.
+  - (b) Add optional `?q=` substring search (bounded query length and `LIKE` wildcards
+    escaped; note that while the application access log names only the route template per
+    `ADR-018` / `apps/api/AGENTS.md`, edge request logs retain URL query strings, so
+    choosing `(b)` requires either recording `q` as a bounded exception in `ADR-018` or
+    carrying the search text outside the URL) and bounded cursor/`limit` pagination from
+    the start — bounds every response payload even at worst-case 10,000-entry or
+    over-cap-import sizes, at the cost of round-trip typeahead latency and breaking
+    client-side exact-spelling matching across unseen pages.
 - **Q3**: Should `GET /tags` stay active-only for now, or also support `?includeRetired=true`
   and `retiredAt` matching `STY-244` Q1?
   - (a) Active-only for now (`RoadmapTagResponse` unchanged), adding retired reads when
@@ -118,10 +122,13 @@ matrix and sweeps.
   field via direct `POST /tags`._
   - (a) Return only active tags referenced by an item on at least one non-retired shared
     draft (`roadmaps.retired_at IS NULL` via `roadmap_items` + `item_tags`) or pinned
-    active publication (recommended) — honours `ADR-019` strictly, prevents discarded
-    scratch labels and retired-only roadmap tags from leaking to Viewers or unassigned
-    Leads, and blocks unassigned `POST /tags` UI pollution while `POST /tags`
-    match-or-create still prevents exact-spelling duplicates on Save.
+    active publication (reading referenced tag IDs from the pinned snapshot JSONB)
+    (recommended) — closes tag-list enumeration for every member and all access for
+    Viewers, prevents discarded scratch labels and retired-only roadmap tags from leaking
+    or polluting other Leads' Tags fields via unassigned `POST /tags`, while `POST /tags`
+    match-or-create still prevents exact-spelling duplicates on Save (accepted residual:
+    existing `STY-144` `POST /tags` still lets a `tags:edit` holder confirm a guessed
+    exact name).
   - (b) Return every active row in `public.tags` — simpler single-table scan and lets
     newly minted tags appear immediately, at the cost of explicitly recording "every
     tenant tag name is visible to every tenant member from creation" as a named residual

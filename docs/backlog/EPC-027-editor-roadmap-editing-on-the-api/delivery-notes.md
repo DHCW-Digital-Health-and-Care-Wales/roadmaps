@@ -122,8 +122,8 @@ What agents delivering or reviewing this epic's stories need, beside
   dependents_.
 - **Shared-draft action and draft-state reset gotchas (`STY-187`)**: use
   `editAction(roadmap, draftMode)` for API-mode editing (`"draft"` when
-  `scratchSync.controller !== null`) while `RoadmapCard` stays on `publishAction(roadmap)`
-  until `STY-189`; bind any roadmap-local draft inputs or `2C2` notices to
+  `scratchSync.controller !== null`) while Sheets-mode `RoadmapCard` stays on
+  `publishAction(roadmap)`; bind any roadmap-local draft inputs or `2C2` notices to
   `ScratchSyncSnapshot.generation` and `consumedUncertainSaves` (via `useDraftSaveInputs`
   and `store.clearDraftNotice`) so nothing crosses `person-mismatch`, `tenant-removed` or
   `403`; `usePublishSnapshot` (`askPinned` only) serves the post-save `2C2` **Publish
@@ -175,3 +175,19 @@ What agents delivering or reviewing this epic's stories need, beside
   publication wins under `D6`), `applyPublicationUpdate` (server timestamps only), and
   `useSnapshotMetadataLookup` (`keys.detail` before history pages). See archived `STY-218`
   _Contract for dependents_.
+- **Shared reconciled change cues and confirmed scratch list-cache patching (`STY-189`)**:
+  `roadmapChangeCues` / `reconcileRoadmapChangeCues` (`domain/roadmap/roadmap-change-cues.ts`)
+  and `useRoadmapChangeCues` (`features/roadmaps/hooks/use-roadmap-change-cues.ts`, over
+  `useUnsyncedRoadmapIds`) are the single API-mode reconciliation seam shared by
+  `RoadmapCard` (`1C` status line, dropping product-stage badges in API mode while leaving
+  Google Sheets untouched) and `STY-219` navigation: `byId` is `undefined` while unread,
+  signed out or in Sheets mode, keeps cues across refresh failure or session expiry for the
+  same person and tenant (`heldApiSessionOf`), counts only roadmaps with at least one cue
+  (never `Not published` alone), and gates `privateEdits` on `canEdit` so access loss
+  overrides presence immediately without touching `STY-181`/`STY-186` recovery or `STY-198`
+  `atRiskSource` warnings (`D12`, `D15`). `ScratchSyncController` reports confirmed server
+  scratch presence through `onServerScratchChange` -> `patchCachedScratchPresence`
+  (`roadmap-queries.ts`, preserving `dataUpdatedAt` and `!canEdit => !hasScratch`, zero
+  per-operation list refetch) only after confirmed `GET`/`PUT`/`DELETE`/`POST …/save` or
+  `checkPrivateEdits` responses while scope is still live. See archived `STY-189` _Contract
+  for dependents_.

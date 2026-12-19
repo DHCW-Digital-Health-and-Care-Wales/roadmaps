@@ -16,6 +16,7 @@ import { RoadmapsErrorState } from "../components/roadmaps-error-state"
 import { SegmentedSwitch } from "../components/segmented-switch"
 import { RoadmapDialog } from "../dialogs/roadmap-dialog"
 import { useOpenAddedRoadmap } from "../hooks/use-added-roadmap"
+import { useRoadmapChangeCues } from "../hooks/use-roadmap-change-cues"
 import { useRoadmapsWithLeads } from "../hooks/use-roadmaps-with-leads"
 import {
   type RoadmapListView,
@@ -47,6 +48,8 @@ export function RoadmapsPage() {
   const { mode } = useAuth()
   const list = useRoadmapsWithLeads()
   const { roadmaps, problem, leads } = list
+  const changeCues = useRoadmapChangeCues(roadmaps)
+  const changeCuesOf = changeCues.byId ? changeCues.of : undefined
   const listView = useRoadmapListView()
   const allButtonRef = useRef<HTMLButtonElement>(null)
   const assignedButtonId = useId()
@@ -177,12 +180,14 @@ export function RoadmapsPage() {
                   allButtonRef.current?.focus()
                 }}
                 leadsOf={leads?.of}
+                changeCuesOf={changeCuesOf}
               />
             ) : (
               <RoadmapGroups
                 roadmaps={roadmaps}
                 tagsAssigned={switchShows}
                 leadsOf={leads?.of}
+                changeCuesOf={changeCuesOf}
               />
             )}
           </>

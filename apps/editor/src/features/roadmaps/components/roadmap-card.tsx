@@ -1,26 +1,41 @@
 import { Link } from "@tanstack/react-router"
-import { ChevronRightIcon, UserCheckIcon } from "lucide-react"
+import {
+  ChevronRightIcon,
+  FilePenLineIcon,
+  UserCheckIcon,
+  UserRoundPenIcon,
+} from "lucide-react"
 import { useId } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
+import { heldApiSessionOf } from "@/domain/auth/auth-client"
 import { localise } from "@/domain/roadmap/localised-text"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
+import {
+  hasAnyChangeCue,
+  NO_CHANGE_CUES,
+  roadmapChangeCues,
+  type RoadmapChangeCues,
+} from "@/domain/roadmap/roadmap-change-cues"
+import { useAuth } from "@/features/auth/use-auth"
 import { formatCalendarDate, useLanguage } from "@/i18n"
 
 import { ChangedTag } from "../editing/edit-controls"
 import { countChanges } from "../editing/pending-changes"
 import { useRoadmapChanges } from "../editing/pending-changes-context"
 import { publishAction } from "../editing/pending-changes-store"
+import { useUnsyncedRoadmapIds } from "../editing/use-scratch-sync"
 import { useContent } from "../hooks/use-content"
 import type { CardLeads } from "../hooks/use-roadmaps-with-leads"
 import { leadNames } from "../lead-names"
+import { useWorkspaceLinks } from "../navigation/workspace-links"
+import { useRoadmapScope } from "../roadmap-scope"
 import { ContentText } from "./content-text"
 import { ListMismatchBadges } from "./list-mismatch-badges"
 import { NotPublishedBadge } from "./not-published-badge"
 import { RoadmapSwatch } from "./roadmap-swatch"
-import { useWorkspaceLinks } from "../navigation/workspace-links"
 
 /** The most leads a card names; the rest are counted (STY-170 D17). */
 const CARD_NAMED_LEADS = { max: 2 }
@@ -44,6 +59,12 @@ export interface RoadmapCardProps {
    * lead.
    */
   leads?: CardLeads | undefined
+  /**
+   * Pre-reconciled API-mode change cues from `useRoadmapChangeCues` (`STY-189` Design 1C).
+   * When omitted on a standalone API-mode card, derived from `roadmap` and the current
+   * tenant's unsynced local edits. Ignored in Google Sheets mode.
+   */
+  changeCues?: RoadmapChangeCues | undefined
 }
 
 /**
@@ -52,8 +73,11 @@ export interface RoadmapCardProps {
  * The link is named by the title alone; what else the card shows is its description for
  * screen readers.
  * Only what the roadmap has is shown, no empty labels, a badge while it is out of step
- * with the family or category list (STY-027 S4, S8), and a marker while it has pending
- * changes (STY-025 S7). Long titles wrap to two lines and the summary to three;
+ * with the family or category list (STY-027 S4, S8), and in Google Sheets mode its
+ * product-stage badge and pending-changes marker (STY-025 S7). In API mode, product-stage
+ * tags are omitted and Pass 3 design 1C renders unpublished shared draft changes and the
+ * signed-in editor's private edits on a separate change-status line below the badges
+ * (`STY-189` S1, D4–D6, D10). Long titles wrap to two lines and the summary to three;
  * the link's tooltip keeps the full title. On request, it names its family and tags a
  * roadmap the reader may edit (`tagsAssigned`, `showsFamily`). Where leads are assigned,
  * its footer names them, two at most, the reader marked, in place of the public product
@@ -65,19 +89,35 @@ export function RoadmapCard({
   tagsAssigned = false,
   showsFamily = false,
   leads,
+  changeCues,
 }: RoadmapCardProps) {
   const { t } = useTranslation()
+  const { mode, state } = useAuth()
+  const tenantSlug = useRoadmapScope()
   const links = useWorkspaceLinks()
   const language = useLanguage()
   const content = useContent()
   const id = useId()
-  const changed = countChanges(useRoadmapChanges(roadmap.id)) > 0
+  const isApiMode = mode === "api"
+  const hasHeldApiSession = isApiMode && heldApiSessionOf(state) !== null
+  const pendingChanges = useRoadmapChanges(roadmap.id)
+  const changed = !isApiMode && countChanges(pendingChanges) > 0
+  const unsyncedIds = useUnsyncedRoadmapIds(
+    hasHeldApiSession && changeCues === undefined ? tenantSlug : null,
+  )
+  const resolvedCues: RoadmapChangeCues = !hasHeldApiSession
+    ? NO_CHANGE_CUES
+    : (changeCues ?? roadmapChangeCues(roadmap, unsyncedIds.has(roadmap.id)))
+  const hasChangeCues = hasAnyChangeCue(resolvedCues)
 
   const title = localise(roadmap.title, language)
   const family = showsFamily && roadmap.family ? content(roadmap.family) : null
   const assigned = tagsAssigned && roadmap.canEdit
   const category = roadmap.category && content(roadmap.category)
-  const status = roadmap.statusLabel && content(roadmap.statusLabel)
+  // Product-stage tags (e.g. Live, Beta) stay in Google Sheets mode and are dropped from
+  // API-mode cards (STY-189 D4, D5); underlying stage data and service banner stay intact.
+  const status =
+    !isApiMode && roadmap.statusLabel ? content(roadmap.statusLabel) : null
   const summary =
     roadmap.serviceDescription && content(roadmap.serviceDescription)
   // Where leads are assigned, they stand in for the public product lead (STY-170 D8).
@@ -101,6 +141,8 @@ export function RoadmapCard({
     notPublished: !roadmap.published,
     assigned,
     changes: changed,
+    unpublishedDraft: resolvedCues.unpublishedDraft,
+    privateEdits: resolvedCues.privateEdits,
     summary: summary !== null,
     productLead: productLead !== null,
     leads: named !== null,
@@ -182,6 +224,34 @@ export function RoadmapCard({
                   id={`${id}-changes`}
                   label={t(`roadmaps.publish.marker.${publishAction(roadmap)}`)}
                 />
+              )}
+            </div>
+          )}
+          {hasChangeCues && (
+            <div className="flex flex-wrap gap-x-4 gap-y-1.5 border-t border-border pt-2 text-body-xs text-card-foreground">
+              {resolvedCues.unpublishedDraft && (
+                <span
+                  id={`${id}-unpublishedDraft`}
+                  className="inline-flex items-center gap-1.5 font-bold wrap-anywhere"
+                >
+                  <FilePenLineIcon
+                    className="size-4 shrink-0 text-status-info-fg"
+                    aria-hidden="true"
+                  />
+                  {t("roadmaps.draftStatus.unpublishedChanges")}
+                </span>
+              )}
+              {resolvedCues.privateEdits && (
+                <span
+                  id={`${id}-privateEdits`}
+                  className="inline-flex items-center gap-1.5 font-bold wrap-anywhere"
+                >
+                  <UserRoundPenIcon
+                    className="size-4 shrink-0 text-status-info-fg"
+                    aria-hidden="true"
+                  />
+                  {t("roadmaps.privateEdits.cue")}
+                </span>
               )}
             </div>
           )}

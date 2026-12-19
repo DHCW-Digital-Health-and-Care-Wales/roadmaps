@@ -14,7 +14,7 @@ screen 2 on a phone (`D` for desktop).
 
 The owner chose [**1C**](draft-and-scratch-navigation-cues-ux-analysis/draft-and-scratch-navigation-cues-ux-prototypes.html#d3)
 and [**2C**](draft-and-scratch-navigation-cues-ux-analysis/draft-and-scratch-navigation-cues-ux-prototypes.html#d6)
-on 15 December 2026 ([STY-189 D3–D7](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md#decisions)).
+on 15 December 2026 ([STY-189 D3–D7](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md#decisions)).
 
 - **1C:** give changes their own line on the card, shared changes first, then
   **Your private edits** with the person and pen. Omit product-stage tags.
@@ -50,10 +50,10 @@ on 15 December 2026 ([STY-189 D3–D7](../backlog/EPC-027-editor-roadmap-editing
 
 ## Journeys covered
 
-| Group             | What to compare                                                                                                                   | Story                                                                                                                                            |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1. Scan cards     | Assigned after reload, All after publishing an earlier version, Welsh in dark mode, a Viewer's list and a change in this tab only | [STY-189](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md) S1, S3, Q1, Q3 |
-| 2. Find a roadmap | Closed families, folded rail, phone drawer and narrowing after a save, as a Viewer and as an Admin                                | [STY-219](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-219-find-private-edits-and-unpublished-drafts-in-navigation.md) S2–S6         |
+| Group             | What to compare                                                                                                                   | Story                                                                                                                                                     |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Scan cards     | Assigned after reload, All after publishing an earlier version, Welsh in dark mode, a Viewer's list and a change in this tab only | [STY-189](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md) S1, S3, Q1, Q3 |
+| 2. Find a roadmap | Closed families, folded rail, phone drawer and narrowing after a save, as a Viewer and as an Admin                                | [STY-219](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-219-find-private-edits-and-unpublished-drafts-in-navigation.md) S2–S6                  |
 
 The first two passes cover editing, recovery and publication (STY-186–188, STY-198, STY-217–218, STY-225–229).
 Assignment management and Account have their own journeys (STY-168, 169, 197).
@@ -63,7 +63,7 @@ or discarding a shared draft (STY-190, 193), or retirement (STY-048).
 ## What every design shares
 
 **One roadmap, one result.** The owner chose Q2(a) in
-[STY-189 D3](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md#decisions).
+[STY-189 D3](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md#decisions).
 At 09:30 Carys sees **four**, not five: three have unpublished shared changes,
 two have her private edits, and Shared care record belongs to both sets. Huw sees
 **three**. Neither sees Rhys's private edits on Electronic prescribing.
@@ -77,7 +77,7 @@ two have her private edits, and Shared care record belongs to both sets. Huw see
 
 The page count **12 roadmaps, 2 not published** and the **Assigned to you (3)**
 switch answer different questions. Neither changes when the navigation narrows.
-Per [STY-189 D4](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md#decisions),
+Per [STY-189 D4](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md#decisions),
 cards omit product-stage tags such as **Beta** and **Live**. The **Beta** banner
 describes the editor, not a roadmap. **Updated** is the roadmap's own date, not
 the publication date.
@@ -192,14 +192,14 @@ warnings about losing work when signing out or changing roles.
 
 ## Related
 
-- [STY-189 and owner decisions](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md#decisions)
+- [STY-189 and owner decisions](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md#decisions)
 - [Private edits and saving](scratch-and-draft-save-ux-analysis.md#settled-design) and [Snapshots and publication](snapshots-and-publication-ux-analysis.md#settled-design)
 - [Assigned roadmaps](assigned-roadmaps-visibility-ux-analysis.md#settled-design) and [Navigation sidebar](navigation-sidebar-ux-analysis.md)
 - [Scratch presence](../backlog/_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-183-private-server-scratch-read-discard-version-guard-and-presence-api.md#decisions) and [Publication status](../backlog/_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md#decisions)
 
 ## Outcome
 
-[STY-189 D3–D7](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md#decisions)
+[STY-189 D3–D7](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md#decisions)
 record the combined count (Q2), the 1C and 2C layouts (Q1) and the shared
 **Unpublished draft changes** label (Q3a). D6 replaces D5's fixed icon
 columns with a right-aligned group. The folded rail still omits change icons.

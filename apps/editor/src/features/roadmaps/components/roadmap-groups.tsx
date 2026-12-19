@@ -9,7 +9,7 @@ import { RoadmapGrid, type RoadmapGridProps } from "./roadmap-grid"
 
 export interface RoadmapGroupsProps extends Pick<
   RoadmapGridProps,
-  "tagsAssigned" | "leadsOf"
+  "tagsAssigned" | "leadsOf" | "changeCuesOf"
 > {
   roadmaps: readonly Roadmap[]
 }
@@ -22,6 +22,7 @@ export function RoadmapGroups({
   roadmaps,
   tagsAssigned,
   leadsOf,
+  changeCuesOf,
 }: RoadmapGroupsProps) {
   const language = useLanguage()
   const groupName = useGroupName()
@@ -36,6 +37,7 @@ export function RoadmapGroups({
         roadmaps={only.roadmaps}
         tagsAssigned={tagsAssigned}
         leadsOf={leadsOf}
+        changeCuesOf={changeCuesOf}
       />
     )
   }
@@ -59,6 +61,7 @@ export function RoadmapGroups({
               labelledBy={id}
               tagsAssigned={tagsAssigned}
               leadsOf={leadsOf}
+              changeCuesOf={changeCuesOf}
             />
           </div>
         )

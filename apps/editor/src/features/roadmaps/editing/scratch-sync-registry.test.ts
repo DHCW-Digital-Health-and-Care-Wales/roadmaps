@@ -72,6 +72,10 @@ function setupTwoTenants() {
   const writeHold = createWriteHoldStore()
   const dhcw = createControlledScratchRepository()
   const cwmAur = createControlledScratchRepository()
+  const onServerScratchChange =
+    vi.fn<
+      (tenantSlug: string, roadmapId: string, hasScratch: boolean) => void
+    >()
   const scratchSync = createScratchSyncRegistry({
     pendingChanges,
     writeHold,
@@ -82,6 +86,7 @@ function setupTwoTenants() {
           ? cwmAur.repository
           : null,
     getPersonId: () => PERSON_1,
+    onServerScratchChange,
   })
   const heldState = createHeldState({
     pendingChanges,
@@ -89,7 +94,15 @@ function setupTwoTenants() {
     scratchSync,
     forgetTenantData: vi.fn(),
   })
-  return { pendingChanges, writeHold, dhcw, cwmAur, scratchSync, heldState }
+  return {
+    pendingChanges,
+    writeHold,
+    dhcw,
+    cwmAur,
+    scratchSync,
+    heldState,
+    onServerScratchChange,
+  }
 }
 
 async function hydrateBothAbsent(ctx: ReturnType<typeof setupTwoTenants>) {
@@ -158,6 +171,11 @@ describe("ScratchSyncRegistry and HeldState D15 integration (STY-226 S1, S3)", (
     ctx.dhcw.writes[0]?.control.resolve(written(VERSION_1, T1))
     await flushMicrotasks()
     expect(ctx.scratchSync.unsyncedRoadmapCount()).toBe(0)
+    expect(ctx.onServerScratchChange).toHaveBeenLastCalledWith(
+      "dhcw",
+      "producta",
+      true,
+    )
   })
 
   it.each(["sign-out", "person-mismatch"] as const)(

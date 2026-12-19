@@ -73,6 +73,13 @@ export interface ScratchSyncRegistryOptions {
   ) => readonly RoadmapItem[] | undefined
   /** Called when a scratch call receives `401` (`AppError("unauthenticated")`). */
   readonly onUnauthenticated?: (() => void) | undefined
+  /**
+   * Called after a confirmed server scratch response establishes presence for one
+   * `(tenantSlug, roadmapId)` pair (`STY-189` D12–D13).
+   */
+  readonly onServerScratchChange?:
+    | ((tenantSlug: string, roadmapId: string, hasScratch: boolean) => void)
+    | undefined
 }
 
 const EMPTY_UNSYNCED_IDS: ReadonlySet<string> = new Set()
@@ -84,6 +91,7 @@ export function createScratchSyncRegistry({
   getPersonId,
   getItems,
   onUnauthenticated,
+  onServerScratchChange,
 }: ScratchSyncRegistryOptions): ScratchSyncRegistry {
   const byTenant = new Map<string, Map<string, ScratchSyncController>>()
   const listeners = new Set<() => void>()
@@ -159,6 +167,11 @@ export function createScratchSyncRegistry({
             getItems: () => getItems(tenantSlug, roadmapId),
           }),
           onUnauthenticated,
+          ...(onServerScratchChange && {
+            onServerScratchChange: (hasScratch) => {
+              onServerScratchChange(tenantSlug, roadmapId, hasScratch)
+            },
+          }),
         })
         roadmaps.set(roadmapId, controller)
         controller.subscribe(notify)

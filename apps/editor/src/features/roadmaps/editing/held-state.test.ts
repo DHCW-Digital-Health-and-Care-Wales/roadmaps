@@ -1,12 +1,16 @@
+import { QueryClient } from "@tanstack/react-query"
 import { describe, expect, it, vi } from "vitest"
 
+import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import { flushMicrotasks } from "@/test/deferred"
 
+import { roadmapKeysFor } from "../hooks/roadmap-queries"
 import { createWriteHoldStore } from "../write-hold/write-hold-store"
-import { createHeldState } from "./held-state"
+import { atRiskSource } from "./at-risk-source"
+import { createAppHeldState, createHeldState } from "./held-state"
 import { editRoadmap } from "./pending-changes"
 import { createPendingChangesRegistry } from "./pending-changes-registry"
 import { createScratchSyncRegistry } from "./scratch-sync-registry"
@@ -371,5 +375,62 @@ describe("createHeldState (STY-109 D10, D14, D17)", () => {
     })
     expect(pendingChanges.changedRoadmapCount()).toBe(0)
     expect(scratch.discards).toHaveLength(0)
+  })
+
+  it("patches the tenant's cached roadmap list on confirmed sync and discard without touching atRiskSource (STY-189 D13–D15)", async () => {
+    const queryClient = new QueryClient()
+    const scratch = createControlledScratchRepository()
+    const initialUpdatedAt = 1_700_000_000_000
+    queryClient.setQueryData(
+      roadmapKeysFor("dhcw").list(),
+      [
+        createTestRoadmap("producta", "Product A", {
+          canEdit: true,
+          hasScratch: false,
+        }),
+      ],
+      { updatedAt: initialUpdatedAt },
+    )
+    const held = createAppHeldState(queryClient, {
+      scratchRepositoryFor: (tenant) =>
+        tenant === "dhcw" ? scratch.repository : null,
+    })
+    const atRisk = atRiskSource("api", held)
+    const controller = held.scratchSync.controllerFor("dhcw", "producta")
+
+    await syncRoadmapEdit(
+      controller,
+      scratch,
+      held.pendingChanges.storeFor("dhcw"),
+      roadmap,
+      () => editRoadmap(NO_CHANGES, roadmap, { title: "Synced edit" }),
+      { items },
+    )
+
+    // Confirmed PUT updates cached hasScratch without advancing dataUpdatedAt or
+    // counting synced edits as at-risk for STY-198 leave warnings.
+    const stateAfterSync = queryClient.getQueryState<readonly Roadmap[]>(
+      roadmapKeysFor("dhcw").list(),
+    )
+    expect(stateAfterSync?.data?.[0]?.hasScratch).toBe(true)
+    expect(stateAfterSync?.dataUpdatedAt).toBe(initialUpdatedAt)
+    expect(atRisk.count()).toBe(0)
+
+    // Confirmed DELETE clears cached hasScratch only after confirmation.
+    const discarding = controller?.discard()
+    await flushMicrotasks()
+    expect(
+      queryClient.getQueryData<readonly Roadmap[]>(
+        roadmapKeysFor("dhcw").list(),
+      )?.[0]?.hasScratch,
+    ).toBe(true)
+    scratch.discards[0]?.control.resolve({ status: "discarded" })
+    await discarding
+    expect(
+      queryClient.getQueryData<readonly Roadmap[]>(
+        roadmapKeysFor("dhcw").list(),
+      )?.[0]?.hasScratch,
+    ).toBe(false)
+    expect(atRisk.count()).toBe(0)
   })
 })

@@ -211,6 +211,12 @@ export interface ScratchSyncControllerOptions {
   readonly getItems?: () => readonly RoadmapItem[] | undefined
   readonly getPersonId: () => string | null
   readonly onUnauthenticated?: (() => void) | undefined
+  /**
+   * Called after a confirmed server response establishes whether this caller holds a
+   * server private scratch for this roadmap (`STY-189` D12–D13), only while the
+   * controller's run generation and tenant write-hold scope remain live.
+   */
+  readonly onServerScratchChange?: ((hasScratch: boolean) => void) | undefined
 }
 
 type ResumeKind =
@@ -277,6 +283,7 @@ export function createScratchSyncController({
   getItems,
   getPersonId,
   onUnauthenticated,
+  onServerScratchChange,
 }: ScratchSyncControllerOptions): ScratchSyncController {
   const external = createExternalStore(INITIAL_SNAPSHOT)
 
@@ -589,6 +596,7 @@ export function createScratchSyncController({
       pendingTagsByKey.delete(key)
     }
     mergeTagsByKey(pendingTagsByKey, outcome.pendingTags)
+    onServerScratchChange?.(true)
   }
 
   /**
@@ -635,6 +643,11 @@ export function createScratchSyncController({
         signal: abort.signal,
       })
       if (!stillCurrentOrDetach(runGen, stamp)) return null
+      if (outcome.status === "loaded" || outcome.status === "unreadable") {
+        onServerScratchChange?.(true)
+      } else if (outcome.status === "absent") {
+        onServerScratchChange?.(false)
+      }
       return outcome
     } finally {
       if (readAbort === abort) readAbort = null
@@ -1204,6 +1217,7 @@ export function createScratchSyncController({
         switch (outcome.status) {
           case "discarded":
             clearTrackedServerState()
+            onServerScratchChange?.(false)
             phase = "synced"
             publish()
             return
@@ -1270,6 +1284,7 @@ export function createScratchSyncController({
   ): Promise<void> => {
     switch (outcome.status) {
       case "discarded":
+        onServerScratchChange?.(false)
         discardLocally({ clearDroppedOrphans: true })
         finishOutcome(req, { status: "discarded" })
         return
@@ -1536,6 +1551,7 @@ export function createScratchSyncController({
           // redundant DELETE, and edits or undos made during Save (including while
           // `afterSaved` awaits read-back) sync with expectedVersion: null (D5, D9).
           clearTrackedServerState()
+          onServerScratchChange?.(saveOutcome.roadmap.hasScratch)
           droppedOrphanCount = 0
           staleCacheAfterUnconfirmedSave = false
           const after = req.options.afterSaved
@@ -1593,6 +1609,7 @@ export function createScratchSyncController({
           return
         case "unreadable":
           inFlightSave = null
+          onServerScratchChange?.(true)
           enterUnreadable()
           finishOutcome(req, saveOutcome)
           return
@@ -2056,8 +2073,19 @@ export function createScratchSyncController({
   ): Promise<CheckPrivateEditsOutcome> => {
     assertOwnsRoadmap(roadmap)
     const runGen = generation
+    const stamp = writeHold.stamp(tenantSlug)
     return repository
       .checkPrivateEdits(roadmap, options)
+      .then((outcome) => {
+        if (runGen === generation && !writeHold.isLetGo(stamp, tenantSlug)) {
+          if (outcome.status === "present" || outcome.status === "unreadable") {
+            onServerScratchChange?.(true)
+          } else if (outcome.status === "absent") {
+            onServerScratchChange?.(false)
+          }
+        }
+        return outcome
+      })
       .catch((caught: unknown) => {
         if (
           runGen === generation &&

@@ -158,6 +158,36 @@ export function cachedRoadmaps(
 }
 
 /**
+ * Updates one roadmap's cached `hasScratch` presence under `tenantSlug` after a
+ * confirmed server scratch read, sync, discard or save, preserving `dataUpdatedAt` and
+ * without refetching the list (`STY-189` D12–D14). Enforces the domain invariant that
+ * `!canEdit` never becomes `hasScratch: true`, and leaves the cached array untouched
+ * when the list is unread, the roadmap is absent, or `hasScratch` already matches.
+ */
+export function patchCachedScratchPresence(
+  queryClient: QueryClient,
+  tenantSlug: string | null,
+  roadmapId: string,
+  hasScratch: boolean,
+): void {
+  const key = roadmapKeysFor(tenantSlug).list()
+  const state = queryClient.getQueryState<readonly Roadmap[]>(key)
+  if (state?.data === undefined) return
+  const index = state.data.findIndex((each) => each.id === roadmapId)
+  if (index === -1) return
+  const current = state.data[index]
+  if (current === undefined) return
+  const nextHasScratch = current.canEdit ? hasScratch : false
+  if (current.hasScratch === nextHasScratch) return
+  const next = state.data.map((each) =>
+    each.id === roadmapId ? { ...each, hasScratch: nextHasScratch } : each,
+  )
+  queryClient.setQueryData<readonly Roadmap[]>(key, next, {
+    updatedAt: state.dataUpdatedAt,
+  })
+}
+
+/**
  * A roadmap's items as cached under `tenantSlug` (`null`: Sheets mode), if they are read:
  * another tenant's roadmap of the same id is another roadmap (STY-129 S3).
  */

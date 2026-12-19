@@ -76,6 +76,7 @@ function setup({
   const store = createPendingChangesStore(() => latestItems)
   const writeHold = createWriteHoldStore()
   const onUnauthenticated = vi.fn()
+  const onServerScratchChange = vi.fn<(hasScratch: boolean) => void>()
 
   const controller = createScratchSyncController({
     tenantSlug: "dhcw",
@@ -86,6 +87,7 @@ function setup({
     getItems: () => latestItems,
     getPersonId: () => activePerson,
     onUnauthenticated,
+    onServerScratchChange,
   })
 
   return {
@@ -94,6 +96,7 @@ function setup({
     writeHold,
     controller,
     onUnauthenticated,
+    onServerScratchChange,
     setItems(next: readonly (typeof item1)[]) {
       latestItems = next
     },
@@ -3529,5 +3532,139 @@ describe("ScratchSyncController — recheckUnconfirmedSave and let-go isolation 
     )
     await expect(staleCheck).rejects.toMatchObject({ kind: "unauthenticated" })
     expect(ctx.onUnauthenticated).toHaveBeenCalledTimes(1)
+  })
+
+  it("reports confirmed server scratch presence on GET, PUT, undo auto-DELETE, explicit Discard and unreadable Discard only after confirmation (STY-189 D12–D13)", async () => {
+    const ctx = setup()
+
+    // Initial hydrate absent -> false.
+    await hydrateAbsent(ctx)
+    expect(ctx.onServerScratchChange).toHaveBeenLastCalledWith(false)
+    ctx.onServerScratchChange.mockClear()
+
+    // Edit starts PUT -> nothing reported while in flight.
+    ctx.store.update(roadmap.id, (current) =>
+      editRoadmap(current, roadmap, { title: "Private title" }),
+    )
+    await flushMicrotasks()
+    expect(ctx.double.writes).toHaveLength(1)
+    expect(ctx.onServerScratchChange).not.toHaveBeenCalled()
+
+    // PUT confirmed -> true.
+    ctx.double.writes[0]?.control.resolve(written(VERSION_1, T1))
+    await flushMicrotasks()
+    expect(ctx.onServerScratchChange).toHaveBeenCalledExactlyOnceWith(true)
+    ctx.onServerScratchChange.mockClear()
+
+    // Undo back to zero starts auto-DELETE -> NOT cleared while in flight or on failure (D12).
+    ctx.store.update(roadmap.id, (current) =>
+      editRoadmap(current, roadmap, { title: roadmap.title.en }),
+    )
+    await flushMicrotasks()
+    expect(ctx.double.discards).toHaveLength(1)
+    expect(ctx.onServerScratchChange).not.toHaveBeenCalled()
+    ctx.double.discards[0]?.control.reject(new AppError("network"))
+    await flushMicrotasks()
+    expect(ctx.onServerScratchChange).not.toHaveBeenCalled()
+
+    // Retry auto-DELETE and confirm -> false.
+    void ctx.controller.retry()
+    await flushMicrotasks()
+    expect(ctx.double.discards).toHaveLength(2)
+    ctx.double.discards[1]?.control.resolve({ status: "discarded" })
+    await flushMicrotasks()
+    expect(ctx.onServerScratchChange).toHaveBeenCalledExactlyOnceWith(false)
+    ctx.onServerScratchChange.mockClear()
+
+    // Confirmed Discard only reports false after server confirmation (D12).
+    await syncTitle(ctx, "Second edit", VERSION_2, T2)
+    expect(ctx.onServerScratchChange).toHaveBeenCalledExactlyOnceWith(true)
+    ctx.onServerScratchChange.mockClear()
+
+    const discarding = ctx.controller.discard()
+    await flushMicrotasks()
+    expect(ctx.onServerScratchChange).not.toHaveBeenCalled()
+    ctx.double.discards[2]?.control.resolve({ status: "discarded" })
+    await expect(discarding).resolves.toEqual({ status: "discarded" })
+    expect(ctx.onServerScratchChange).toHaveBeenCalledExactlyOnceWith(false)
+  })
+
+  it("reports true for unreadable scratches until unconditional discard confirms (STY-189 D12)", async () => {
+    const ctx = setup()
+    const hydrating = ctx.controller.hydrate(roadmap, items)
+    ctx.double.reads[0]?.control.resolve({ status: "unreadable" })
+    await hydrating
+    expect(ctx.onServerScratchChange).toHaveBeenCalledExactlyOnceWith(true)
+    ctx.onServerScratchChange.mockClear()
+
+    const discarding = ctx.controller.discardUnreadable()
+    await flushMicrotasks()
+    expect(ctx.onServerScratchChange).not.toHaveBeenCalled()
+    ctx.double.discards[0]?.control.resolve({ status: "discarded" })
+    await expect(discarding).resolves.toEqual({ status: "discarded" })
+    expect(ctx.onServerScratchChange).toHaveBeenCalledExactlyOnceWith(false)
+  })
+
+  it("reports confirmed scratch presence from checkPrivateEdits and ignores late answers after detach or let-go (STY-189 D12–D13)", async () => {
+    const ctx = setup()
+
+    const p1 = ctx.controller.checkPrivateEdits(roadmap)
+    ctx.double.privateChecks[0]?.control.resolve({ status: "present" })
+    await expect(p1).resolves.toEqual({ status: "present" })
+    expect(ctx.onServerScratchChange).toHaveBeenLastCalledWith(true)
+
+    const p2 = ctx.controller.checkPrivateEdits(roadmap)
+    ctx.double.privateChecks[1]?.control.resolve({ status: "unreadable" })
+    await expect(p2).resolves.toEqual({ status: "unreadable" })
+    expect(ctx.onServerScratchChange).toHaveBeenLastCalledWith(true)
+
+    const p3 = ctx.controller.checkPrivateEdits(roadmap)
+    ctx.double.privateChecks[2]?.control.resolve({ status: "absent" })
+    await expect(p3).resolves.toEqual({ status: "absent" })
+    expect(ctx.onServerScratchChange).toHaveBeenLastCalledWith(false)
+
+    ctx.onServerScratchChange.mockClear()
+    const p4 = ctx.controller.checkPrivateEdits(roadmap)
+    ctx.writeHold.discardTenant("dhcw")
+    ctx.double.privateChecks[3]?.control.resolve({ status: "present" })
+    await expect(p4).resolves.toEqual({ status: "present" })
+    expect(ctx.onServerScratchChange).not.toHaveBeenCalled()
+
+    const p5 = ctx.controller.checkPrivateEdits(roadmap)
+    ctx.controller.detach()
+    ctx.double.privateChecks[4]?.control.resolve({ status: "present" })
+    await expect(p5).resolves.toEqual({ status: "present" })
+    expect(ctx.onServerScratchChange).not.toHaveBeenCalled()
+  })
+
+  it("uses saved roadmap.hasScratch on confirmed Save and ignores late PUT answers after detach (STY-189 D13)", async () => {
+    const ctx = setup()
+    await hydrateAbsent(ctx)
+    await syncTitle(ctx, "Saved edit", VERSION_1, T1)
+    ctx.onServerScratchChange.mockClear()
+
+    const saving = ctx.controller.saveDraft()
+    await flushMicrotasks()
+    ctx.double.draftSaves[0]?.control.resolve({
+      status: "saved",
+      public: true,
+      replayed: false,
+      roadmap: createTestRoadmap(roadmap.id, "Saved edit", {
+        canEdit: true,
+        hasScratch: false,
+      }),
+    })
+    await saving
+    expect(ctx.onServerScratchChange).toHaveBeenCalledExactlyOnceWith(false)
+
+    ctx.onServerScratchChange.mockClear()
+    ctx.store.update(roadmap.id, (current) =>
+      editRoadmap(current, roadmap, { title: "Late edit" }),
+    )
+    await flushMicrotasks()
+    ctx.controller.detach()
+    ctx.double.writes[1]?.control.resolve(written(VERSION_2, T2))
+    await flushMicrotasks()
+    expect(ctx.onServerScratchChange).not.toHaveBeenCalled()
   })
 })

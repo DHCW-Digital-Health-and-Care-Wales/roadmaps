@@ -24,11 +24,12 @@ const ALLOWED = [
  * design rules (`build/design-token-lint.ts`, ADR-010), primitive ownership
  * (`build/primitive-restyle-lint.ts`, CHO-108), the layering and its expressions
  * (`build/layering-lint.ts`, ADR-002), the confined globals, the copy rule (ADR-008), the
- * React Compiler and `react-hooks/*` rules (`build/react-compiler-lint.ts`), and the ban
- * on fixed pauses. `no-restricted-syntax` is also the E2E rules' (`build/e2e-lint.ts`).
+ * React Compiler and `react-hooks/*` rules (`build/react-compiler-lint.ts`), the ban on
+ * fixed pauses, and the cognitive-complexity and nesting limits (`eslint.base.ts`,
+ * CHO-119). `no-restricted-syntax` is also the E2E rules' (`build/e2e-lint.ts`).
  */
 const GUARDED_RULES =
-  /\bno-restricted-(?:syntax|imports|globals)\b|\b(?:better-tailwindcss|layering|shadcn|react-compiler|react-hooks)\/|\bi18next\/no-literal-string\b|\btests\/no-fixed-pause\b/
+  /\bno-restricted-(?:syntax|imports|globals)\b|\b(?:better-tailwindcss|layering|shadcn|react-compiler|react-hooks)\/|\bi18next\/no-literal-string\b|\btests\/no-fixed-pause\b|\bsonarjs\/cognitive-complexity\b|\bmax-depth\b/
 
 const EDITOR = join(import.meta.dirname, "..")
 
@@ -157,6 +158,8 @@ describe("lint rule exceptions", () => {
         "// eslint-disable-next-line react-compiler/no-manual-memo",
         "// eslint-disable-next-line react-compiler/no-hookless-use-function",
         "// eslint-disable-next-line react-hooks/refs",
+        "// eslint-disable-next-line sonarjs/cognitive-complexity -- why",
+        "// eslint-disable-next-line max-depth -- why",
         'const b = "/* eslint-disable */"',
         "const c = <p>// eslint-disable</p>",
       ].join("\n"),
@@ -178,6 +181,8 @@ describe("lint rule exceptions", () => {
       "eslint-disable-next-line react-compiler/no-manual-memo",
       "eslint-disable-next-line react-compiler/no-hookless-use-function",
       "eslint-disable-next-line react-hooks/refs",
+      "eslint-disable-next-line sonarjs/cognitive-complexity",
+      "eslint-disable-next-line max-depth",
     ])
   })
 })

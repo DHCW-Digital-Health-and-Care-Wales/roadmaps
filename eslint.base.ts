@@ -4,6 +4,7 @@ import prettier from "eslint-config-prettier/flat"
 import jsxA11y from "eslint-plugin-jsx-a11y-x"
 import reactHooks from "eslint-plugin-react-hooks"
 import { reactRefresh } from "eslint-plugin-react-refresh"
+import sonarjs from "eslint-plugin-sonarjs"
 import type { Linter, Rule } from "eslint"
 import { defineConfig } from "eslint/config"
 import globals from "globals"
@@ -94,11 +95,28 @@ export const noFixedPausesInTests: Linter.Config = {
   rules: { "tests/no-fixed-pause": "error" },
 }
 
+/**
+ * Cognitive complexity and nesting depth limits (CHO-119): enables only
+ * `sonarjs/cognitive-complexity` (not `sonarjs.configs.recommended`, which overlaps
+ * `typescript-eslint`, `react-hooks` and `@eslint-react`) and ESLint's built-in
+ * `max-depth`.
+ */
+export const complexityRules: Linter.Config = {
+  files: ["**/*.{ts,tsx,js,mjs}"],
+  plugins: { sonarjs },
+  rules: {
+    "sonarjs/cognitive-complexity": ["error", 15],
+    "max-depth": ["error", 4],
+  },
+}
+
 interface ReactAppOptions {
   /** The app's directory, whose tsconfig files type-check its files. */
   tsconfigRootDir: string
   /** Functions besides React's own that wrap a component, such as a router's `createLink`. */
   extraHOCs?: string[]
+  /** App-relative globs excluded from `complexityRules` (e.g. retiring `EPC-028` Sheets paths). */
+  complexityIgnores?: string[]
 }
 
 /**
@@ -106,7 +124,7 @@ interface ReactAppOptions {
  * app's own blocks between the shared ones and Prettier's, which comes last.
  */
 export function reactAppConfig(
-  { tsconfigRootDir, extraHOCs = [] }: ReactAppOptions,
+  { tsconfigRootDir, extraHOCs = [], complexityIgnores = [] }: ReactAppOptions,
   ...appConfigs: Parameters<typeof defineConfig>
 ) {
   return defineConfig(
@@ -150,6 +168,9 @@ export function reactAppConfig(
         ],
       },
     },
+    complexityIgnores.length > 0
+      ? { ...complexityRules, ignores: complexityIgnores }
+      : complexityRules,
     noFixedPausesInTests,
     ...appConfigs,
     prettier,

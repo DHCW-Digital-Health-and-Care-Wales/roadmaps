@@ -7,8 +7,8 @@
   for categories and organisations and existing roadmaps, items and the public site keep
   displaying active and retired entries cleanly.
 - **Status**: Active — scope, 12-step API-first path, UX prototype gate and epic-order
-  bypasses agreed (2026-12-18); CHO-101 is Proposed, remaining records and shared-lists
-  UX pass await grilling
+  bypasses agreed (2026-12-18); `CHO-101` and `CHO-080` are `Proposed`, remaining records
+  and shared-lists UX pass await grilling
 - **Spans**:
   [EPC-019](../EPC-019-edit-panels-that-keep-their-buttons-in-view/README.md),
   [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
@@ -97,7 +97,7 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 | Step | Epic                                                                        | Record                                                                                                                               | Scope to cover                                                                                                                                            |
 | ---- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [CHO-101](../chores/CHO-101-guard-lists-writes-against-concurrent-access-changes.md)                                                 | Add `STY-175`'s `FOR SHARE` `hold_caller_membership` guard to existing `'lists'` write routes (`Proposed`).                                               |
-| 2    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [CHO-080](../chores/CHO-080-tenant-list-names-hold-no-invisible-characters.md)                                                       | Grill and apply `CHO-080`'s invisible-character rule in `wire.ListNameValue` and editor list checks before public-facing Admin category/org writes land.  |
+| 2    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [CHO-080](../chores/CHO-080-tenant-list-names-hold-no-invisible-characters.md)                                                       | Apply `CHO-080`'s rule (refuse `Cc` and invisible-only names, allow emojis) via `wire.VISIBLE_TEXT`, editor checks and importer warnings (`Proposed`).    |
 | 3    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [CHO-082](../chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md)                                                     | Grill and apply `CHO-082`'s tenant list entry cap rule under the `'lists'` lock (including retired-count rule) so `STY-242`–`STY-244` inherit it cleanly. |
 | 4    | Standalone                                                                  | [DEF-065](../defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)                                    | Triage and align API organisation code uniqueness/format with the public site's filter ID rule (hard prerequisite of `STY-243`).                          |
 | 5    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)            | [STY-242](../EPC-026-roadmaps-lists-and-versioned-api/STY-242-tenant-category-create-and-update-api.md)                              | `POST`/`PATCH /categories`, `GET /categories/{id}/usage`, generic `FieldChange[T]` extraction and optional `nameCy` on `PATCH /families`.                 |

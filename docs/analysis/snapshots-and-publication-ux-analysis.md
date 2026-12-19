@@ -38,12 +38,18 @@ The owner chose **1B** and **2B** on 14 December 2026 and **F** on 15 December
   Keep **Unpublish roadmap** in **More** on the draft. Pass 1's post-save
   **Publish now…** and atomic **Save and publish** shortcuts still apply.
 - Private edits stay private. Offer a route to save them to the shared draft first.
-- Use [F · Framed paper](#f--framed-paper-on-desktop-and-phone) for versions
-  older than the latest shared draft, including an older publication. Keep the
-  plum frame, folded paper, **Read only** stamp, save time, **Back to shared draft**
-  and **Copy link** in view as the reader scrolls. Use `1F1`–`1F4` for the
-  appearance of these versions in place of `1B3`–`1B4`. Keep **Published version**
-  when applicable. The latest draft retains its existing appearance.
+- Use [F · Framed paper](#f--framed-paper-on-desktop-and-phone) for **every**
+  read-only saved snapshot view, including the latest shared draft and a
+  published latest draft ([STY-250](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-250-unify-read-only-snapshot-framing-and-slim-pinned-header.md),
+  superseding STY-188 D7's plain latest-draft view on 19 December 2026). Show
+  one mutually exclusive heading (**Published version** for the active
+  publication only, **Latest draft** for an unpublished newest save, or
+  **Earlier version**), and omit **Latest draft** on published snapshots in
+  both the banner and **Snapshots** panel. Keep the plum frame, stacked sheets,
+  folded corner, single-row **Read only** stamp, save time, **Back to shared
+  draft** and **Copy link** pinned while scrolling; author text, inline notices
+  and everything below the banner's dotted line scroll out of view on all
+  widths.
 
 ## Readers and where they are
 
@@ -340,3 +346,11 @@ On 16 December the owner split reading (`STY-188` D9–D15) from
 (`STY-218`). [STY-184 D9–D10](../backlog/_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md#decisions)
 define STY-223's published-only filter and last publication time. Full publication periods
 and notes remain with `STY-192`.
+
+On 19 December the owner superseded `STY-188` D7's plain latest-draft appearance in
+[STY-250](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-250-unify-read-only-snapshot-framing-and-slim-pinned-header.md):
+every read-only snapshot view uses **F · Framed paper** with three mutually exclusive
+headings (**Published version**, **Latest draft**, **Earlier version**), omits **Latest
+draft** on published snapshots in both the banner and **Snapshots** panel, keeps a
+non-wrapping **Read only** stamp with author text in the scroll-away summary, and scrolls
+inline notices and everything below the dotted line out of view on all widths.

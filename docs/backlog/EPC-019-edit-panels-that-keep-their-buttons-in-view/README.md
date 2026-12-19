@@ -1,8 +1,8 @@
 # EPC-019: Edit panels that keep their buttons in view — a long form scrolls its buttons away
 
 - **Status**: Active — raised and grilled by the owner on 2026-11-19
-- **Progress**: 3 of 4 terminal (STY-076, STY-077, STY-083); next selectable: none; blocked on: STY-078
-  waits for the owner's trial of the side panel
+- **Progress**: 3 of 4 terminal (STY-076, STY-077, STY-083); next selectable: none; STY-078
+  awaits story grilling after the owner chose the side panel (2026-12-18)
 - **Binding ADRs**: ADR-005, ADR-008, ADR-010
 
 ## Summary
@@ -15,12 +15,13 @@ second way to edit: the item and roadmap forms open as a right-hand side panel i
 of a centred dialog, chosen in the account menu and remembered in the browser. It opens
 as a dialog until chosen (STY-077), then as the side panel until a dialog is chosen
 (STY-083). What closing does, and the alert dialogs, are unchanged. After the trial the
-owner keeps one way or both (STY-078).
+owner chose to keep the side panel and remove the dialog option (STY-078).
 
 ## Owner decisions waiting
 
-- [STY-078](STY-078-settle-on-one-way-to-edit-after-the-trial.md): after the trial,
-  keep the side panel, the dialog or both. The trial must run first.
+- [STY-078 Q1–Q2](STY-078-settle-on-one-way-to-edit-after-the-trial.md#open-questions): owner
+  chose the side panel and removing the dialog option (2026-12-18); minor cleanup details await
+  story grilling.
 
 ## Findings
 
@@ -109,18 +110,19 @@ glossary keeps "sheet" away from the Product Lead's words.
 
 ## Stories
 
-| ID      | Story                                                                                                                                                                                   | Area                     | Depends on | State |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | ---------- | ----- |
-| STY-076 | [A dialog's title and buttons stay in view while its form scrolls](../_archive/EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-076-a-dialogs-title-and-buttons-stay-in-view.md) | Features/UI + E2E        | —          | ✅    |
-| STY-077 | [A Product Lead edits in a side panel, chosen in the account menu](../_archive/EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-077-edit-in-a-side-panel.md)                     | Features/UI + i18n + E2E | STY-076    | ✅    |
-| STY-083 | [The forms open in a side panel unless a Product Lead chooses a dialog](../_archive/EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-083-edit-in-a-side-panel-by-default.md)     | Features/UI + E2E        | STY-077    | ✅    |
-| STY-078 | [Settle on one way to edit after the trial](STY-078-settle-on-one-way-to-edit-after-the-trial.md)                                                                                       | Features/UI              | STY-077    |       |
+| ID      | Story                                                                                                                                                                                   | Area                               | Depends on       | State |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ---------------- | ----- |
+| STY-076 | [A dialog's title and buttons stay in view while its form scrolls](../_archive/EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-076-a-dialogs-title-and-buttons-stay-in-view.md) | Features/UI + E2E                  | —                | ✅    |
+| STY-077 | [A Product Lead edits in a side panel, chosen in the account menu](../_archive/EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-077-edit-in-a-side-panel.md)                     | Features/UI + i18n + E2E           | STY-076          | ✅    |
+| STY-083 | [The forms open in a side panel unless a Product Lead chooses a dialog](../_archive/EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-083-edit-in-a-side-panel-by-default.md)     | Features/UI + E2E                  | STY-077          | ✅    |
+| STY-078 | [Settle on one way to edit after the trial](STY-078-settle-on-one-way-to-edit-after-the-trial.md)                                                                                       | Features/UI + i18n (en + cy) + E2E | STY-077, STY-083 |       |
 
 ## Sequencing
 
-STY-076 first: it builds the three-part layout that STY-077's side panel reuses. STY-078
-is a Placeholder, promoted once the owner has tried the side panel. STY-083, which the
-owner asked for once the trial had begun, made the side panel the default after STY-077.
+STY-076 first: it builds the three-part layout that STY-077's side panel reuses. STY-083, which the
+owner asked for once the trial had begun, made the side panel the default after STY-077. STY-078
+was promoted from Placeholder to `Needs grilling` on 2026-12-18 once the owner settled on keeping
+the side panel and removing the dialog option.
 
 ## Out of scope
 

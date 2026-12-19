@@ -1,0 +1,89 @@
+# STY-247: Retire and reinstate categories and organisations in API mode
+
+- **Status**: Needs grilling — retired-list presentation and retired-reference cues on roadmaps and items await owner answers (Q1, Q2)
+- **Type**: Feature + Copy + Docs
+- **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs
+- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
+- **Depends on**: [STY-244](../EPC-026-roadmaps-lists-and-versioned-api/STY-244-tenant-category-and-organisation-retire-reinstate-api.md) (hard), [STY-248](STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md) (hard), [STY-245](STY-245-editor-api-category-add-and-change-for-tenant-admins.md) (hard), [STY-246](STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md) (hard); UX prototype pass (`shared-lists-ux-analysis`) completes before grilling
+- **Binding ADRs**: ADR-002, ADR-005, ADR-008, ADR-010, ADR-014, ADR-015 §Model the domain, not the spreadsheet, §Publication; ADR-017 §The contract with the editor; ADR-019 §What members and assigned leads may do
+- **Suggested model**: Opus — retire/reinstate admin flows plus retired category/organisation handling across item cards, item form, roadmap form and conflict review
+- **Delivered**: _(PR link in merge history)_
+
+## Summary
+
+Lets a Tenant Admin in API mode retire categories and organisations no longer in use and reinstate them later, confirming affected draft and published roadmaps or items and explaining that names, keys and codes stay reserved (`ADR-015`). Also ensures roadmaps, item cards, edit forms and conflict review keep displaying already-linked retired categories and organisations cleanly — allowing leads to keep or remove them without choosing retired entries anew. Product Leads, Viewers and Google Sheets see no retire or reinstate controls; families stay deferred (`IDA-004`). Retired-list presentation and retired-reference badges await grilling (Q1, Q2).
+
+## Scope
+
+API-only retire/reinstate and retired-entry read wiring (`domain/`, `infrastructure/roadmaps-api/`), Admin Retire/Reinstate actions, usage-backed confirmations and retired-entry views in `CategoriesSection` and `OrganisationsSection` (per `shared-lists-ux-analysis`), retired-reference resolution across `ItemFields`, `ItemForm`, `useRoadmapChoices` (`EditRoadmapForm`), `ConflictReviewDialog` and `unlisted-names`, bilingual copy reviewed with the `copywriter` skill (`i18n/`), glossary update, and unit, component, MSW and full-stack Playwright tests.
+
+## Acceptance criteria
+
+### S1: A Tenant Admin retires an active category or organisation with clear confirmation
+
+**Given** a Tenant Admin (`adminPort !== null && mayEdit`) viewing an active category or organisation in API mode
+**When** they choose Retire and confirm
+**Then**:
+
+- Confirmation fetches `GET /categories/{id}/usage` or `GET /organisations/{id}/usage`, states affected active drafts and pinned active publications (and items for organisations, per [Tenant Admin persona](../personas/tenant-admin.md) T4) while noting unsaved private edits aren't counted, explains that existing roadmaps, items and the public site keep the entry while new work cannot choose it, and notes that its name (and code/key) stays reserved until reinstated
+- Confirming calls `POST …/retire` with single-replay idempotency, refreshes the list caches, moves the entry out of the active list into the retired view and announces the outcome accessibly; cancelling writes nothing
+
+### S2: A Tenant Admin views retired entries and reinstates one
+
+**Given** a tenant with retired categories or organisations
+**When** a Tenant Admin views the retired entries (per Q1) and chooses Reinstate on one
+**Then** the editor calls `POST …/reinstate`, returns the entry to the active list so roadmap and item forms offer it again immediately, and announces the outcome accessibly
+**And** if an Admin tries to add a category or organisation whose name or code matches a retired entry, the error message guides them to reinstate the retired entry rather than only saying it is taken
+
+### S3: Existing roadmaps and items keep displaying retired categories and organisations cleanly
+
+**Given** an existing roadmap referencing a retired category and an existing item referencing a retired organisation
+**When** any tenant member views or edits that roadmap or item in API mode
+**Then**:
+
+- Item cards and compact rows still show the retired organisation's short name (never silently dropping it!)
+- `ItemForm` includes the item's already-held retired organisation as a checked, removable option marked as retired (allowing the lead to keep it while editing other fields, or untick it) and hides retired organisations not on that item
+- Product details still show the retired category's name, and `EditRoadmapForm` includes the roadmap's already-held retired category as its current option marked as retired (never falling back to a raw UUID) while `AddRoadmapForm` and other roadmaps hide retired categories
+- `ConflictReviewDialog` and `not-listed` refusal notices display human-readable names rather than raw UUIDs for retired categories and organisations
+
+### S4: Role gating, recovery, Welsh copy, accessibility, glossary and full-stack E2E hold
+
+**Given** API `Product Lead`s, `Viewer`s, expired sessions, mid-session `403` role drops, lost answers, Sheets mode, desktop/phone viewports and English/Welsh locales
+**When** component, accessibility and full-stack Playwright tests run
+**Then**:
+
+- Write controls are gated strictly on `adminPort !== null && mayEdit`; `Product Lead`s, `Viewer`s and Google Sheets mode see zero Retire or Reinstate controls (held by a standing Sheets-mode page test); mid-session role loss, expired sessions, tenant switching and write holds behave cleanly as in `STY-245` / `STY-246`
+- Every new English and Welsh string follows the `copywriter` skill with zero axe violations, and [GLOSSARY.md](../../GLOSSARY.md)'s **Retired** entry is updated once list retirement is live in the editor
+- A parallel-safe, retry-safe full-stack Playwright spec in `cwm-aur` creates a retry-unique category and organisation, links them to a test roadmap and item, retires both, verifies the linked roadmap and item still display them and edit forms show them as retired while new choices omit them, reinstates both, and captures before/after UI screenshots
+
+## Tests
+
+Follow `apps/editor/AGENTS.md` seams: pure domain/helper tests for retired-reference lookup and option building, stateless MSW adapter tests, jsdom component/page tests across `families-page.test.tsx` (including standing Sheets-mode zero-write-controls assertion), `roadmap-detail-page-choosing-organisations.test.tsx`, `roadmap-detail-page-choices.test.tsx` and `conflicts.test.ts`, and a parallel-safe full-stack Playwright spec in `cwm-aur`.
+
+## Open questions
+
+- **Q1**: How should retired categories and organisations appear on `/#/$tenantSlug/families`? _Settled visually in `shared-lists-ux-analysis` before grilling. Example: a tenant has 6 active categories and 2 retired ones; most visits are to review or edit active lists._
+  - (a) A collapsed disclosure (`"Retired categories (2)"` / `"Retired organisations (1)"`) beneath each section's active list, shown only when retired entries exist (recommended) — keeps active lists uncluttered while keeping Reinstate one click away in context.
+  - (b) A `"Show retired"` toggle mixing retired rows inline with a `"Retired"` badge — makes scanning reserved names slightly quicker, at the cost of noisier active lists.
+- **Q2**: On read-only views (item cards, compact rows and Product details), should a retired category or organisation still carried by an existing roadmap or item show a `"Retired"` indicator, or only inside edit forms and conflict review? _Example: a published item for a merged NHS trust still shows `"Velindre"` on its card._
+  - (a) Mark `"Retired"` only inside edit forms (`EditRoadmapForm`, `ItemForm`) and conflict review, keeping cards and Product details calm and aligned with the public site (recommended) — avoids badge clutter on cards while alerting editors when editing that field.
+  - (b) Also mark retired categories and organisations on item cards and Product details — highlights outdated references during browsing, adding extra visual badges to cards.
+
+## Decisions
+
+- **D1** (owner, 2026-12-18): Keep retire and reinstate scoped to categories and organisations; defer family retirement to `IDA-004` and tag retirement to `IDA-005`. Resolves former Q3.
+- **D2** (owner, 2026-12-18): Back retire confirmation with `GET /categories/{id}/usage` and `GET /organisations/{id}/usage` (noting unsaved private edits aren't counted), and gate all Retire/Reinstate controls on `adminPort !== null && mayEdit` with a standing Sheets-mode test.
+
+## Starting point
+
+Audited at `803f2b719`:
+
+- `ItemFields` (`components/item-fields.tsx:74`) resolves `item.organisationIds` via `shortNamesOf(organisations, ...)` against active `useOrganisations()`; without retired organisations in the lookup data, any retired organisation still on an item silently disappears from cards and `ItemForm`.
+- `useRoadmapChoices` (`editing/use-roadmap-choices.tsx:43-44,78-81`) builds `categoryOptions` from active `lists.categories` alone (unlike `familyOptions`, which has `UNLISTED_FAMILY`) and `describe("categoryId", value)` falls back to raw UUID `value` when `value` is not in `lists.categories`.
+- Check `editing/conflict-review-dialog.tsx` and `editing/unlisted-names.ts` so retired category and organisation IDs resolve to names rather than raw UUIDs during conflict review and `not-listed` notices.
+
+## Out of scope
+
+- Tag retire/reinstate UI (`IDA-005`).
+- Roadmap retire/reinstate ([STY-048](../EPC-011-adding-roadmaps-and-items/STY-048-remove-a-roadmap.md)).
+- Family retire/reinstate (`IDA-004`).

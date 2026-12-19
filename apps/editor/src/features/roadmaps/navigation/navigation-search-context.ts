@@ -38,7 +38,9 @@ export interface NavigationSearch {
    * Returns the reconciled API-mode change cues for one roadmap (`NO_CHANGE_CUES` in
    * Google Sheets mode, while unread, or when the roadmap has no cue).
    */
-  cuesOf: (roadmap: Pick<Roadmap, "id">) => RoadmapChangeCues
+  changeCuesOf: (roadmap: Pick<Roadmap, "id">) => RoadmapChangeCues
+  /** Whether the count can act as the toggle filter (`groups !== null` and at least two match). */
+  canNarrow: boolean
   /** What the search holds, as typed. */
   query: string
   /**

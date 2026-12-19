@@ -1,12 +1,6 @@
 import { createLink } from "@tanstack/react-router"
 import { ListFilterIcon } from "lucide-react"
-import type {
-  ComponentProps,
-  FocusEventHandler,
-  ReactElement,
-  ReactNode,
-  Ref,
-} from "react"
+import type { ComponentProps, ReactElement, ReactNode, Ref } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
 import { UnpublishedDot } from "@/components/layout/unpublished-dot"
@@ -405,8 +399,6 @@ interface NavigationButtonProps extends NavigationEntryShape {
    */
   pressed: boolean | undefined
   onPress: () => void
-  onFocus?: FocusEventHandler<HTMLButtonElement> | undefined
-  onBlur?: FocusEventHandler<HTMLButtonElement> | undefined
   /** Takes focus as it shows, where the Product Lead pressed its rail form. */
   ref?: Ref<HTMLButtonElement>
 }
@@ -424,8 +416,6 @@ export function NavigationButton({
   mark,
   pressed,
   onPress,
-  onFocus,
-  onBlur,
   ref,
 }: NavigationButtonProps) {
   return (
@@ -439,8 +429,6 @@ export function NavigationButton({
           type="button"
           aria-pressed={pressed}
           onClick={onPress}
-          onFocus={onFocus}
-          onBlur={onBlur}
           className={cn(linkClasses(rail, mark), "w-full text-start")}
         >
           {label}

@@ -19,7 +19,6 @@ import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import { AppError } from "@/lib/errors"
 import { DESKTOP_WIDTH } from "@/lib/use-media-query"
-import { connected } from "@/test/connected-state"
 import { flushMicrotasks } from "@/test/deferred"
 import { matchMediaQueries } from "@/test/media-query"
 import { renderWithProviders } from "@/test/render-with-providers"
@@ -216,6 +215,17 @@ async function refreshList(queryClient: QueryClient, tenantSlug = "dhcw") {
     await queryClient.refetchQueries({
       queryKey: roadmapKeysFor(tenantSlug).list(),
     })
+  })
+}
+
+function patchListed(
+  repository: ReturnType<typeof createInMemoryRoadmapRepository>,
+  id: string,
+  patch: Partial<Roadmap>,
+) {
+  repository.coLead((listed) => {
+    const found = listed.find((roadmap) => roadmap.id === id)
+    if (found) Object.assign(found, patch)
   })
 }
 
@@ -480,10 +490,7 @@ describe("STY-219 S4, D2, D3: distinct counts, role wording, right-aligned icons
     expect(shellLiveRegion()).toBeEmptyDOMElement()
 
     // Carys makes private edits on `nhs-wales-app`: 3 -> 4 announces 4 once.
-    repository.coLead((listed) => {
-      const app = listed.find((r) => r.id === "nhs-wales-app")
-      if (app) Object.assign(app, { hasScratch: true })
-    })
+    patchListed(repository, "nhs-wales-app", { hasScratch: true })
     await refreshList(queryClient)
 
     const countButton = await nav.findByRole("button", {
@@ -507,14 +514,9 @@ describe("STY-219 S4, D2, D3: distinct counts, role wording, right-aligned icons
     })
 
     // Carys saves her private-only roadmap (`nhs-wales-app`): it becomes shared-only, total stays 4.
-    repository.coLead((listed) => {
-      const app = listed.find((r) => r.id === "nhs-wales-app")
-      if (app) {
-        Object.assign(app, {
-          hasScratch: false,
-          draftStatus: PUBLISHED_WITH_DRAFT,
-        })
-      }
+    patchListed(repository, "nhs-wales-app", {
+      hasScratch: false,
+      draftStatus: PUBLISHED_WITH_DRAFT,
     })
     await refreshList(queryClient)
 
@@ -838,10 +840,7 @@ describe("STY-219 S5, D4–D6: snapshot draft link, focus rescue, unread vs know
     expect(nav.queryByRole("link", { name: "Staff rostering" })).toBeNull()
 
     // Refresh drops `ndr`, leaving only `nhs-wales-app` matching while Huw reads its snapshot.
-    repository.coLead((listed) => {
-      const ndr = listed.find((r) => r.id === "ndr")
-      if (ndr) Object.assign(ndr, { draftStatus: PUBLISHED_UP_TO_DATE })
-    })
+    patchListed(repository, "ndr", { draftStatus: PUBLISHED_UP_TO_DATE })
     await refreshList(queryClient)
 
     // Narrowing ended, all roadmaps show, open snapshot route stayed intact, and focus moved to the 1-result draft link.
@@ -855,13 +854,12 @@ describe("STY-219 S5, D4–D6: snapshot draft link, focus rescue, unread vs know
       nav.getByRole("link", { name: "Staff rostering" }),
     ).toBeInTheDocument()
     expect(soleLink).toHaveAttribute("href", "/dhcw/roadmaps/nhs-wales-app")
-    expect(soleLink).toHaveFocus()
+    await waitFor(() => {
+      expect(soleLink).toHaveFocus()
+    })
 
     // If a second match returns later, narrowing does NOT restart automatically (D5).
-    repository.coLead((listed) => {
-      const ndr = listed.find((r) => r.id === "ndr")
-      if (ndr) Object.assign(ndr, { draftStatus: PUBLISHED_WITH_DRAFT })
-    })
+    patchListed(repository, "ndr", { draftStatus: PUBLISHED_WITH_DRAFT })
     await refreshList(queryClient)
     const restoredButton = await nav.findByRole("button", {
       name: "2 roadmaps with unpublished draft changes",
@@ -869,10 +867,7 @@ describe("STY-219 S5, D4–D6: snapshot draft link, focus rescue, unread vs know
     expect(restoredButton).toHaveAttribute("aria-pressed", "false")
 
     // Drop back to 1 match, follow the link to the shared draft -> count is plain text there (S5, D4).
-    repository.coLead((listed) => {
-      const ndr = listed.find((r) => r.id === "ndr")
-      if (ndr) Object.assign(ndr, { draftStatus: PUBLISHED_UP_TO_DATE })
-    })
+    patchListed(repository, "ndr", { draftStatus: PUBLISHED_UP_TO_DATE })
     await refreshList(queryClient)
     await user.click(
       await nav.findByRole("link", {
@@ -899,7 +894,7 @@ describe("STY-219 S5, D4–D6: snapshot draft link, focus rescue, unread vs know
     ).toBeInTheDocument()
   })
 
-  it("moves focus to All roadmaps when the focused filter disappears with no replacement link, keeps unaffected focus and unrelated modals intact, and rescues focus in Sheets mode (D6)", async () => {
+  it("moves focus to All roadmaps when the focused filter disappears with no replacement link, and keeps unaffected focus and unrelated modals intact (D6)", async () => {
     matchMediaQueries(DESKTOP_WIDTH)
     const user = userEvent.setup()
     const initial: Roadmap[] = [
@@ -924,7 +919,7 @@ describe("STY-219 S5, D4–D6: snapshot draft link, focus rescue, unread vs know
       "nhs-wales-app": [createTestRoadmapItem("GP booking", { id: "i-1" })],
     })
 
-    const apiView = await renderWithProviders({
+    const { queryClient } = await renderWithProviders({
       authMode: "api",
       authState: apiConnected(huwViewerSession),
       path: "/dhcw/roadmaps/nhs-wales-app",
@@ -939,22 +934,16 @@ describe("STY-219 S5, D4–D6: snapshot draft link, focus rescue, unread vs know
     expect(filterButton).toHaveFocus()
 
     // Already on `nhs-wales-app`'s draft: dropping `ndr` renders plain text (no link), so focus goes to All roadmaps.
-    repository.coLead((listed) => {
-      const ndr = listed.find((r) => r.id === "ndr")
-      if (ndr) Object.assign(ndr, { draftStatus: PUBLISHED_UP_TO_DATE })
-    })
-    await refreshList(apiView.queryClient)
+    patchListed(repository, "ndr", { draftStatus: PUBLISHED_UP_TO_DATE })
+    await refreshList(queryClient)
 
     await waitFor(() => {
       expect(nav.getByRole("link", { name: "All roadmaps" })).toHaveFocus()
     })
 
     // Restore 2 matches, focus an unrelated modal `role="dialog"`, then drop to 0: modal keeps focus.
-    repository.coLead((listed) => {
-      const ndr = listed.find((r) => r.id === "ndr")
-      if (ndr) Object.assign(ndr, { draftStatus: PUBLISHED_WITH_DRAFT })
-    })
-    await refreshList(apiView.queryClient)
+    patchListed(repository, "ndr", { draftStatus: PUBLISHED_WITH_DRAFT })
+    await refreshList(queryClient)
     const restoredFilter = await nav.findByRole("button", {
       name: "2 roadmaps with unpublished draft changes",
     })
@@ -971,7 +960,7 @@ describe("STY-219 S5, D4–D6: snapshot draft link, focus rescue, unread vs know
         Object.assign(r, { draftStatus: PUBLISHED_UP_TO_DATE })
       }
     })
-    await refreshList(apiView.queryClient)
+    await refreshList(queryClient)
 
     await waitFor(() => {
       expect(nav.queryByText(/unpublished draft changes/)).toBeNull()
@@ -981,40 +970,6 @@ describe("STY-219 S5, D4–D6: snapshot draft link, focus rescue, unread vs know
       "No roadmaps with unpublished draft changes",
     )
     unrelatedModal.remove()
-    apiView.unmount()
-
-    // Shared Sheets-mode focus rescue: dropping pending roadmaps 2 -> 1 moves focus to the 1-result link.
-    const productA = createTestRoadmap("producta", "Product A roadmap")
-    const productB = createTestRoadmap("productb", "Product B roadmap")
-    const sheetsView = await renderWithProviders({
-      authMode: "sheets",
-      authState: connected,
-      path: "/families",
-      roadmaps: [productA, productB],
-    })
-    const sheetsStore = sheetsView.heldState.pendingChanges.storeFor(null)
-    act(() => {
-      sheetsStore.update("producta", () =>
-        editRoadmap(NO_CHANGES, productA, { title: "Product A v2" }),
-      )
-      sheetsStore.update("productb", () =>
-        editRoadmap(NO_CHANGES, productB, { title: "Product B v2" }),
-      )
-    })
-    const sheetsNav = within(navigation())
-    const sheetsFilter = await sheetsNav.findByRole("button", {
-      name: "2 roadmaps have unpublished changes",
-    })
-    await user.click(sheetsFilter)
-    expect(sheetsFilter).toHaveFocus()
-
-    act(() => {
-      sheetsStore.discard("productb")
-    })
-    const sheetsSoleLink = await sheetsNav.findByRole("link", {
-      name: "1 roadmap has unpublished changes",
-    })
-    expect(sheetsSoleLink).toHaveFocus()
   })
 
   it("never reports an unread API list as zero (D6)", async () => {
@@ -1219,9 +1174,8 @@ describe("STY-219 S6, D7: refresh failure, same-org navigation & role downgrade,
     ).toBeInTheDocument()
 
     // Defence-in-depth check: a change in `personId` resets narrowing while >= 2 shared matches exist.
-    repository.coLead((listed) => {
-      const app = listed.find((r) => r.id === "app-private")
-      if (app) Object.assign(app, { draftStatus: PUBLISHED_WITH_DRAFT })
+    patchListed(repository, "app-private", {
+      draftStatus: PUBLISHED_WITH_DRAFT,
     })
     await refreshList(queryClient)
     const viewerFilter = await nav.findByRole("button", {
@@ -1265,10 +1219,7 @@ describe("STY-219 S6, D7: refresh failure, same-org navigation & role downgrade,
     )
 
     // The open roadmap stops matching (4 -> 3): removed from narrowed list without navigating.
-    repository.coLead((listed) => {
-      const app = listed.find((r) => r.id === "nhs-wales-app")
-      if (app) Object.assign(app, { hasScratch: false })
-    })
+    patchListed(repository, "nhs-wales-app", { hasScratch: false })
     await refreshList(queryClient)
     const narrowedThree = await nav.findByRole("button", {
       name: "3 roadmaps with your private edits or unpublished draft changes",

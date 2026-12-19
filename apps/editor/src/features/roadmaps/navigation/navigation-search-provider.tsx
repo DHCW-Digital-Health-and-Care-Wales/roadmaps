@@ -112,20 +112,22 @@ export function NavigationSearchProvider({
     ? new Set(apiCues.byId?.keys() ?? [])
     : new Set(pendingChanges.keys())
 
-  // Fewer than two matching roadmaps (or an unread API list) leave nothing to narrow to
+  const groups = roadmaps ? groupRoadmaps(roadmaps, language) : null
+  // Fewer than two matching roadmaps (or an unread list) leave nothing to narrow to
   // (STY-063 S4, STY-219 D5).
   const matchCount = summary.count
-  if (pressed && (matchCount === undefined || matchCount < 2)) {
+  const canNarrow =
+    groups !== null && matchCount !== undefined && matchCount >= 2
+  if (pressed && !canNarrow) {
     setPressed(false)
   }
 
-  const groups = roadmaps ? groupRoadmaps(roadmaps, language) : null
   // The search narrows only while it shows: kept from before Disconnect in Sheets mode,
   // it waits for the roadmaps to be read again (S11).
   const key = groups ? searchKey(query) : ""
   // The count narrows only while the roadmaps are read, as the search does. It empties
   // the search, so the two never narrow together.
-  const onlyChanged = pressed && groups !== null
+  const onlyChanged = pressed && canNarrow
   const found = onlyChanged
     ? narrowToRoadmaps(groups, changedIds)
     : narrowGroups(groups ?? [], key, language)
@@ -158,7 +160,8 @@ export function NavigationSearchProvider({
     found,
     summary,
     changedIds,
-    cuesOf: apiCues.of,
+    changeCuesOf: apiCues.of,
+    canNarrow,
     query,
     key,
     type: (text) => {
@@ -174,7 +177,7 @@ export function NavigationSearchProvider({
     },
     onlyChanged,
     showChanged: () => {
-      if (matchCount === undefined || matchCount < 2) return
+      if (!canNarrow) return
       setQuery("")
       setTyped(0)
       setPressed(true)

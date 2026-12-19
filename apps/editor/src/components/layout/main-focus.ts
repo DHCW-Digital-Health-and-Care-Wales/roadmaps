@@ -1,5 +1,5 @@
 import { useLocation } from "@tanstack/react-router"
-import { useEffect, useRef, type RefObject } from "react"
+import { useEffect, useEffectEvent, useRef, type RefObject } from "react"
 
 import { MAIN_ID } from "./main-landmark"
 
@@ -52,35 +52,89 @@ export function useFocusOnNavigation(target: RefObject<HTMLElement | null>) {
   }, [pathname, target])
 }
 
+function observeFocusLoss(
+  container: HTMLElement,
+  destination: () => HTMLElement | null,
+): () => void {
+  // Seed from `activeElement` in case a ref callback moved focus inside `container`
+  // during the initial commit before `focusin` attached (e.g. opening from the rail).
+  let focused: Element | null =
+    document.activeElement !== null &&
+    container.contains(document.activeElement)
+      ? document.activeElement
+      : null
+  const trackIn = (event: FocusEvent) => {
+    focused = event.target instanceof Element ? event.target : null
+  }
+  const trackOut = (event: FocusEvent) => {
+    // An element removed from the DOM cannot fire a normal user blur; ignore detached
+    // targets so the MutationObserver below still knows focus belonged here.
+    if (event.target instanceof Element && event.target.isConnected) {
+      focused = null
+    }
+  }
+  const observer = new MutationObserver(() => {
+    const active = document.activeElement
+    // Inside a phone navigation drawer (Base UI Dialog popup), removing a focused child
+    // can fall focus back to that enclosing `role="dialog"`. Guarding with
+    // `active.contains(container)` ensures an unrelated modal dialog keeps focus.
+    const enclosingDrawer =
+      active instanceof HTMLElement &&
+      active.getAttribute("role") === "dialog" &&
+      active.contains(container)
+    const lost = active === null || active === document.body || enclosingDrawer
+    if (focused && !focused.isConnected && lost) {
+      focused = null
+      destination()?.focus({ preventScroll: true })
+    }
+  })
+  container.addEventListener("focusin", trackIn)
+  container.addEventListener("focusout", trackOut)
+  observer.observe(container, { childList: true, subtree: true })
+  return () => {
+    container.removeEventListener("focusin", trackIn)
+    container.removeEventListener("focusout", trackOut)
+    observer.disconnect()
+  }
+}
+
 /**
  * When the focused control inside `target` disappears (Connect once connected, Retry once
- * loaded), moves focus to `target` rather than leaving it on the document body, so
- * keyboard and screen reader users carry on from the new content.
+ * loaded, or a navigation filter button whose count dropped below two, `STY-219` D6),
+ * moves focus to `resolveTarget()` (defaulting to `target`) rather than leaving it on
+ * `document.body` or on an enclosing drawer `role="dialog"`, without disturbing focus
+ * that moved intentionally or into an unrelated modal dialog. Re-attaches automatically
+ * if `target.current` is replaced by a new element (for example when folding or opening
+ * the navigation rail).
  */
-export function useRescueFocus(target: RefObject<HTMLElement | null>) {
+export function useRescueFocus(
+  target: RefObject<HTMLElement | null>,
+  resolveTarget?: () => HTMLElement | null,
+) {
+  const destination = useEffectEvent(() => resolveTarget?.() ?? target.current)
+  const observedRef = useRef<{
+    element: HTMLElement
+    stop: () => void
+  } | null>(null)
+
   useEffect(() => {
     const container = target.current
+    if (container === (observedRef.current?.element ?? null)) return
+    observedRef.current?.stop()
+    observedRef.current = null
     if (!container) return
-    let focused: Element | null = null
-    const track = (event: FocusEvent) => {
-      focused = event.target instanceof Element ? event.target : null
+    observedRef.current = {
+      element: container,
+      stop: observeFocusLoss(container, destination),
     }
-    const observer = new MutationObserver(() => {
-      const lost =
-        document.activeElement === null ||
-        document.activeElement === document.body
-      if (focused && !focused.isConnected && lost) {
-        focused = null
-        container.focus({ preventScroll: true })
-      }
-    })
-    container.addEventListener("focusin", track)
-    observer.observe(container, { childList: true, subtree: true })
+  })
+
+  useEffect(() => {
     return () => {
-      container.removeEventListener("focusin", track)
-      observer.disconnect()
+      observedRef.current?.stop()
+      observedRef.current = null
     }
-  }, [target])
+  }, [])
 }
 
 /**

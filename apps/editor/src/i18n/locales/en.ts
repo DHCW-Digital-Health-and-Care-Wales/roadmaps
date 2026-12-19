@@ -877,11 +877,11 @@ export const en = {
         allClosed: "All families closed",
         allOpened: "All families open",
         /** Accessible names for closed families in API mode, naming only reasons present inside (STY-219 D3). */
-        containsPrivate: "{{name}}, contains roadmaps with your private edits",
+        containsPrivate: "<name />, contains roadmaps with your private edits",
         containsDraft:
-          "{{name}}, contains roadmaps with unpublished draft changes",
+          "<name />, contains roadmaps with unpublished draft changes",
         containsBoth:
-          "{{name}}, contains roadmaps with your private edits or unpublished draft changes",
+          "<name />, contains roadmaps with your private edits or unpublished draft changes",
       },
     },
     /** A roadmap whose own family or category differs from the lists' (STY-027 S4, S8). */

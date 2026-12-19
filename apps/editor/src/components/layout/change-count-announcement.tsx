@@ -54,11 +54,11 @@ export function ChangeCountAnnouncement({
     })
   }
 
+  const spokenText = said?.text ?? null
+
   return (
     <div aria-live="polite" aria-atomic="true" className="sr-only">
-      {said?.text !== null && said !== null && (
-        <span key={said.times}>{said.text}</span>
-      )}
+      {spokenText !== null && <span key={said?.times}>{spokenText}</span>}
     </div>
   )
 }

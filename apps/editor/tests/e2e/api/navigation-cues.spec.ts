@@ -5,12 +5,12 @@ import { focusColours, indicatorOf, useLanguage } from "../fixtures/look"
 import type { FakeApi } from "./fixtures/fake-api"
 import { expect, test } from "./fixtures/test"
 
-// STY-219: real-browser visual cues, solid colour bars, yellow focus fill with dark
-// marks, icon-free folded rail with tooltips and count-focus open, both scrolled phone
-// Menu triggers, and Welsh reflow across 1024 px and 375 px viewports. Alignment details
-// are verified visually via before/after screenshots rather than pixel geometry
-// assertions (`apps/editor/tests/e2e/AGENTS.md`). Behaviour, counts, announcements,
-// focus rescue and role/org isolation live in unit/component tests.
+// STY-219: real-browser checks jsdom cannot prove — solid swatch computed styles, yellow
+// focus fill with dark marks, folded rail hover tooltip and focus on open, scrolled sticky
+// phone Menu trigger, and Welsh reflow across 1024 px and 375 px viewports. Icon alignment
+// is cosmetic and not asserted (`apps/editor/tests/e2e/AGENTS.md`); the PR's before/after
+// screenshots show it. Behaviour, counts, icon order, announcements, focus rescue and
+// role/org isolation live in unit/component tests.
 
 test.use({ reducedMotion: "reduce" })
 
@@ -24,7 +24,7 @@ function seedCues(api: FakeApi) {
   api.draftAhead("service-2")
 }
 
-test("renders single, paired and closed-family change icons, solid colour bars, and narrowed reason lines (2C1, 2C3, 2C5D)", async ({
+test("draws solid navigation colour bars with no outline ring and keeps narrowed layout free of sideways scroll (2C1, 2C3, 2C5D)", async ({
   page,
   api,
 }) => {
@@ -36,29 +36,10 @@ test("renders single, paired and closed-family change icons, solid colour bars, 
   const countButton = nav.getByRole("button", {
     name: "3 roadmaps with your private edits or unpublished draft changes",
   })
-  await expect(countButton).toBeVisible()
-
   const bothLink = nav.getByRole("link", {
     name: "NHS Wales App, Your private edits, Unpublished draft changes",
   })
-  const privateLink = nav.getByRole("link", {
-    name: "Clinical service 1, Your private edits",
-  })
-  const draftLink = nav.getByRole("link", {
-    name: "Clinical service 2, Unpublished draft changes",
-  })
-
-  // Both icons appear in canonical navigation order (private left of draft); single icons appear alone.
-  await expect(bothLink.locator("[data-cue]")).toHaveCount(2)
-  expect(
-    await bothLink
-      .locator("[data-cue]")
-      .evaluateAll((nodes) =>
-        nodes.map((node) => node.getAttribute("data-cue")),
-      ),
-  ).toEqual(["privateEdits", "unpublishedDraft"])
-  await expect(privateLink.locator("[data-cue=privateEdits]")).toBeVisible()
-  await expect(draftLink.locator("[data-cue=unpublishedDraft]")).toBeVisible()
+  await expect(bothLink).toBeVisible()
 
   // Navigation family colour bars are solid with no outline ring (2C5D).
   const swatchStyle = await bothLink
@@ -70,30 +51,14 @@ test("renders single, paired and closed-family change icons, solid colour bars, 
   expect(swatchStyle.boxShadow).toBe("none")
   expect(swatchStyle.borderWidth).toBe("0px")
 
-  // Closing the family surfaces the combined icons and accessible name.
-  await nav
-    .getByRole("button", { name: "Digital Services for the Public" })
-    .click()
-  const closedFamily = nav.getByRole("button", {
-    name: "Digital Services for the Public, contains roadmaps with your private edits or unpublished draft changes",
-  })
-  await expect(closedFamily.locator("[data-cue=privateEdits]")).toBeVisible()
-  await expect(
-    closedFamily.locator("[data-cue=unpublishedDraft]"),
-  ).toBeVisible()
-
-  // Narrowing shows the active filter bar and spells out reasons below each roadmap name.
+  // Narrowed filter bar and wrapped reasons stay inside the sidebar without sideways scroll.
   await countButton.click()
   await expect(
     countButton.locator("[data-slot=active-filter-bar]"),
   ).toBeVisible()
-
-  const narrowedBoth = nav.getByRole("link", {
-    name: "NHS Wales App, Your private edits, Unpublished draft changes",
-  })
   await expect(
-    narrowedBoth.locator("[data-slot=navigation-change-reason]"),
-  ).toHaveText("Your private edits · Unpublished draft changes")
+    bothLink.locator("[data-slot=navigation-change-reason]"),
+  ).toBeVisible()
   expect(await scrollsSideways(page)).toBe(false)
 })
 
@@ -158,7 +123,7 @@ test("renders yellow focus fill with dark marks on the active filter, roadmap ro
   expect(closedPrivateColour).toBe(colours.text)
 })
 
-test("keeps the folded rail icon-free with full tooltips and opens narrowed with focus on the count (2C2D, D5)", async ({
+test("shows full hover tooltips on the folded rail and opens narrowed with focus on the count (2C2D, D5)", async ({
   page,
   api,
 }) => {
@@ -169,9 +134,6 @@ test("keeps the folded rail icon-free with full tooltips and opens narrowed with
   const nav = page.getByRole("navigation", { name: "Roadmaps" })
   await nav.getByRole("button", { name: "Fold the navigation" }).click()
 
-  await expect(nav.locator("[data-slot=navigation-change-icons]")).toHaveCount(
-    0,
-  )
   const railApp = nav.getByRole("link", {
     name: "NW NHS Wales App, Your private edits, Unpublished draft changes",
   })

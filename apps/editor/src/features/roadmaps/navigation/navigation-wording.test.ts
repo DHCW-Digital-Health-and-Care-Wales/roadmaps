@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest"
 
-import { NAVIGATION_WORDING, navigationAudience } from "./navigation-wording"
+import { navigationAudience } from "./navigation-wording"
 
-describe("navigationAudience and NAVIGATION_WORDING (STY-219 D2)", () => {
+describe("navigationAudience (STY-219 D2)", () => {
   it.each([
     {
       label: "Google Sheets mode keeps Sheets wording regardless of flags",
@@ -33,8 +33,6 @@ describe("navigationAudience and NAVIGATION_WORDING (STY-219 D2)", () => {
       expected: "viewer",
     },
   ] as const)("$label", ({ input, expected }) => {
-    const audience = navigationAudience(input)
-    expect(audience).toBe(expected)
-    expect(NAVIGATION_WORDING[audience]).toBeDefined()
+    expect(navigationAudience(input)).toBe(expected)
   })
 })

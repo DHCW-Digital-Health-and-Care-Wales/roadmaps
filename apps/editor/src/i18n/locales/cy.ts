@@ -913,11 +913,11 @@ export const cy = {
         allClosed: "Pob teulu ar gau",
         allOpened: "Pob teulu ar agor",
         containsPrivate:
-          "{{name}}, yn cynnwys mapiau trywydd â'ch golygiadau preifat",
+          "<name />, yn cynnwys mapiau trywydd â'ch golygiadau preifat",
         containsDraft:
-          "{{name}}, yn cynnwys mapiau trywydd â newidiadau drafft heb eu cyhoeddi",
+          "<name />, yn cynnwys mapiau trywydd â newidiadau drafft heb eu cyhoeddi",
         containsBoth:
-          "{{name}}, yn cynnwys mapiau trywydd â'ch golygiadau preifat neu newidiadau drafft heb eu cyhoeddi",
+          "<name />, yn cynnwys mapiau trywydd â'ch golygiadau preifat neu newidiadau drafft heb eu cyhoeddi",
       },
     },
     familiesLink: "Teuluoedd, categorïau a sefydliadau",

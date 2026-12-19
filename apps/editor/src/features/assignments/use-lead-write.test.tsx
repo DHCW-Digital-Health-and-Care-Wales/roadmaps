@@ -17,6 +17,7 @@ import {
   SCRATCH_TEST_TIME_1,
   SCRATCH_TEST_VERSION_1,
   SCRATCH_TEST_VERSION_2,
+  syncRoadmapEdit,
   written,
 } from "@/features/roadmaps/editing/testing/controlled-scratch-repository"
 import { roadmapKeysFor } from "@/features/roadmaps/hooks/roadmap-queries"
@@ -518,24 +519,34 @@ it("keeps a Tenant Admin's local edits, notices, cached edit access and live scr
   )
   const { queryClient, heldState } = rendered
   const adminRoadmap = { ...roadmap, hasScratch: true }
-  queryClient.setQueryData(roadmaps.list(), [adminRoadmap])
+  queryClient.setQueryData(roadmaps.list(), [roadmap])
   queryClient.setQueryData(roadmaps.items("producta"), [])
   queryClient.setQueryData(assignments, assignmentsOf(roadmap, [ME, RHYS]))
   vi.spyOn(queryClient, "invalidateQueries").mockResolvedValue()
 
+  // Hydrate and confirm one private edit so cached `hasScratch` is genuinely true on the
+  // server, then queue a second in-flight PUT during self-unassignment (STY-198 S3).
   const controller = heldState.scratchSync.controllerFor("dhcw", "producta")
-  await hydrateControllerAbsent(controller, scratchDouble, adminRoadmap, [])
+  const store = heldState.pendingChanges.storeFor("dhcw")
+  await syncRoadmapEdit(
+    controller,
+    scratchDouble,
+    store,
+    roadmap,
+    () => editRoadmap(NO_CHANGES, roadmap, { title: "Synced admin edit" }),
+    { items: [] },
+  )
+  expect(queryClient.getQueryData(roadmaps.list())).toEqual([adminRoadmap])
 
   const detachSpy = vi.spyOn(heldState.scratchSync, "detachRoadmap")
-  const store = heldState.pendingChanges.storeFor("dhcw")
   act(() => {
-    store.update("producta", () =>
-      editRoadmap(NO_CHANGES, adminRoadmap, { title: "Admin private edit" }),
+    store.update("producta", (current) =>
+      editRoadmap(current, roadmap, { title: "Admin private edit" }),
     )
     store.showNotice("producta", { action: "publish", kind: "published" })
   })
   await waitFor(() => {
-    expect(scratchDouble.writes).toHaveLength(1)
+    expect(scratchDouble.writes).toHaveLength(2)
   })
 
   const results: LeadResult[] = []
@@ -555,7 +566,7 @@ it("keeps a Tenant Admin's local edits, notices, cached edit access and live scr
   expect(scratchDouble.discards).toHaveLength(0)
 
   // The Admin's in-flight scratch PUT settles cleanly after self-unassignment.
-  scratchDouble.writes[0]?.control.resolve(
+  scratchDouble.writes[1]?.control.resolve(
     written(SCRATCH_TEST_VERSION_2, SCRATCH_TEST_TIME_1),
   )
   await waitFor(() => {

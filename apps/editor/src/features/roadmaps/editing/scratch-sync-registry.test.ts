@@ -9,6 +9,7 @@ import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-ite
 import { AppError } from "@/lib/errors"
 import { flushMicrotasks } from "@/test/deferred"
 
+import type { ScratchPresenceConfirmation } from "../hooks/roadmap-queries"
 import { createWriteHoldStore } from "../write-hold/write-hold-store"
 import { createHeldState } from "./held-state"
 import { editRoadmap } from "./pending-changes"
@@ -72,6 +73,15 @@ function setupTwoTenants() {
   const writeHold = createWriteHoldStore()
   const dhcw = createControlledScratchRepository()
   const cwmAur = createControlledScratchRepository()
+  const onScratchPresenceConfirmed =
+    vi.fn<
+      (
+        tenantSlug: string,
+        roadmapId: string,
+        hasScratch: boolean,
+        confirmation: ScratchPresenceConfirmation,
+      ) => void
+    >()
   const scratchSync = createScratchSyncRegistry({
     pendingChanges,
     writeHold,
@@ -82,6 +92,10 @@ function setupTwoTenants() {
           ? cwmAur.repository
           : null,
     getPersonId: () => PERSON_1,
+    scratchPresence: {
+      readToken: () => 0,
+      confirmed: onScratchPresenceConfirmed,
+    },
   })
   const heldState = createHeldState({
     pendingChanges,
@@ -89,7 +103,15 @@ function setupTwoTenants() {
     scratchSync,
     forgetTenantData: vi.fn(),
   })
-  return { pendingChanges, writeHold, dhcw, cwmAur, scratchSync, heldState }
+  return {
+    pendingChanges,
+    writeHold,
+    dhcw,
+    cwmAur,
+    scratchSync,
+    heldState,
+    onScratchPresenceConfirmed,
+  }
 }
 
 async function hydrateBothAbsent(ctx: ReturnType<typeof setupTwoTenants>) {
@@ -158,6 +180,12 @@ describe("ScratchSyncRegistry and HeldState D15 integration (STY-226 S1, S3)", (
     ctx.dhcw.writes[0]?.control.resolve(written(VERSION_1, T1))
     await flushMicrotasks()
     expect(ctx.scratchSync.unsyncedRoadmapCount()).toBe(0)
+    expect(ctx.onScratchPresenceConfirmed).toHaveBeenLastCalledWith(
+      "dhcw",
+      "producta",
+      true,
+      { origin: "write" },
+    )
   })
 
   it.each(["sign-out", "person-mismatch"] as const)(

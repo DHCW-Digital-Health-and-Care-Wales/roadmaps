@@ -2134,6 +2134,8 @@ export const en = {
     },
     /** API-mode live private edits, sync status, recovery and discard (STY-186, Design 1A). */
     privateEdits: {
+      /** Card and navigation cue naming the signed-in editor's private edits (STY-189, Design 1C). */
+      cue: "Your private edits",
       count_one: "{{count, number}} private edit",
       count_other: "{{count, number}} private edits",
       /** Accessible name for the foot bar's Discard button in API mode. */

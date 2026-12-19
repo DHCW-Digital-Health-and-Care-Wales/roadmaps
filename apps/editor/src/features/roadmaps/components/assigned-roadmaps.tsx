@@ -11,7 +11,7 @@ import { StatusPanel } from "./status-panel"
 
 export interface AssignedRoadmapsProps extends Pick<
   RoadmapGridProps,
-  "leadsOf"
+  "leadsOf" | "changeCuesOf"
 > {
   /** The roadmaps the reader may edit, in any order. */
   roadmaps: readonly Roadmap[]
@@ -36,6 +36,7 @@ export function AssignedRoadmaps({
   mayAdd,
   onShowAll,
   leadsOf,
+  changeCuesOf,
 }: AssignedRoadmapsProps) {
   const { t } = useTranslation()
   const language = useLanguage()
@@ -76,6 +77,7 @@ export function AssignedRoadmaps({
         labelledBy={labelledBy}
         showsFamily
         leadsOf={leadsOf}
+        changeCuesOf={changeCuesOf}
       />
     </div>
   )

@@ -260,7 +260,9 @@ list, as after a hand edit to the data source.
 _Avoid_: Drift, mismatch
 
 **Status label**:
-Free text describing a product's stage, such as "Beta", shown as a badge.
+Free text describing a product's stage, such as "Beta". Shown on the roadmap detail page
+in both modes and as a badge on roadmap cards in Google Sheets mode; omitted from API-mode
+roadmap cards (STY-189).
 _Avoid_: Phase (an item's tag on the public site), state
 
 **Roadmap detail**:
@@ -380,7 +382,8 @@ _Avoid_: Draft, working copy
 **Your private edits**:
 A person's changes not yet shared with colleagues, whether held only in this tab or
 **saved privately** to their server **scratch** so they can return to them after
-reloading or on another device.
+reloading or on another device; shown to the signed-in editor alone in the editor bar and
+on API-mode roadmap cards (STY-186, STY-189); _(planned)_ in navigation (STY-219).
 _Avoid_: Scratch (in interface copy), unpublished draft changes
 
 **Draft**:
@@ -423,7 +426,9 @@ ordered by most recent publication in the history panel's **Published versions**
 
 **Unpublished draft changes** _(API only)_:
 The shared draft is a different saved version from the one currently published,
-whether someone saved a newer draft or chose an earlier version to publish.
+whether someone saved a newer draft or chose an earlier version to publish; shown to every
+tenant member, including Viewers, in the roadmap header and on API-mode roadmap cards
+(STY-228, STY-189); _(planned)_ in navigation (STY-219).
 _Avoid_: Not published (no version is public), private edits
 
 **Retired** _(API only)_:

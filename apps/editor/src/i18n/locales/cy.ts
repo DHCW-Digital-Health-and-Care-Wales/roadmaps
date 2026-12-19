@@ -2029,6 +2029,7 @@ export const cy = {
       },
     },
     privateEdits: {
+      cue: "Eich golygiadau preifat",
       count_zero: "Dim golygiadau preifat",
       count_one: "{{count, number}} golygiad preifat",
       count_two: "{{count, number}} olygiad preifat",

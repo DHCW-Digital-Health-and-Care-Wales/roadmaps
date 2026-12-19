@@ -553,5 +553,25 @@ for (const theme of THEMES) {
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
     })
+
+    test("roadmap cards with unpublished draft changes and private edits (STY-189 S3)", async ({
+      page,
+      api,
+    }) => {
+      api.signIn()
+      api.draftAhead("nhs-wales-app")
+      api.withPrivateScratch("nhs-wales-app")
+
+      await page.setViewportSize({ width: 1280, height: 900 })
+      await page.goto("./#/dhcw/")
+      const main = page.getByRole("main")
+      await expect(
+        main.getByText("Unpublished draft changes", { exact: true }),
+      ).toBeVisible()
+      await expect(
+        main.getByText("Your private edits", { exact: true }),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+    })
   })
 }

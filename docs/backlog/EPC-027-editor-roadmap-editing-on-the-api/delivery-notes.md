@@ -122,8 +122,8 @@ What agents delivering or reviewing this epic's stories need, beside
   dependents_.
 - **Shared-draft action and draft-state reset gotchas (`STY-187`)**: use
   `editAction(roadmap, draftMode)` for API-mode editing (`"draft"` when
-  `scratchSync.controller !== null`) while `RoadmapCard` stays on `publishAction(roadmap)`
-  until `STY-189`; bind any roadmap-local draft inputs or `2C2` notices to
+  `scratchSync.controller !== null`) while Sheets-mode `RoadmapCard` stays on
+  `publishAction(roadmap)`; bind any roadmap-local draft inputs or `2C2` notices to
   `ScratchSyncSnapshot.generation` and `consumedUncertainSaves` (via `useDraftSaveInputs`
   and `store.clearDraftNotice`) so nothing crosses `person-mismatch`, `tenant-removed` or
   `403`; `usePublishSnapshot` (`askPinned` only) serves the post-save `2C2` **Publish
@@ -175,3 +175,14 @@ What agents delivering or reviewing this epic's stories need, beside
   publication wins under `D6`), `applyPublicationUpdate` (server timestamps only), and
   `useSnapshotMetadataLookup` (`keys.detail` before history pages). See archived `STY-218`
   _Contract for dependents_.
+- **Reconciled change cues and confirmed scratch list-cache patching (`STY-189`)**:
+  `STY-219` navigation must reuse `useRoadmapChangeCues` (`features/roadmaps/hooks/use-roadmap-change-cues.ts`)
+  and `CHANGE_CUE_DEFINITIONS` (`features/roadmaps/components/change-cue-definitions.ts`),
+  keeping change cues strictly separate from `STY-198`'s `atRiskSource` (`D15`). Confirmed
+  scratch reads and writes patch cached `hasScratch` via `scratchPresence` ->
+  `patchCachedScratchPresence` (`roadmap-queries.ts`, using `Query.setState` so active
+  refresh errors, session-end invalidation and `dataUpdateCount` stay intact, ignoring
+  delayed scratch reads superseded by a newer list observation, and superseding an
+  overlapping in-flight list read on confirmed writes), while Save and publication answers
+  replace whole cached roadmaps and `useLeadWrite.withdrawEditing` clears `hasScratch` on
+  self-unassignment. See archived `STY-189` _Contract for dependents_.

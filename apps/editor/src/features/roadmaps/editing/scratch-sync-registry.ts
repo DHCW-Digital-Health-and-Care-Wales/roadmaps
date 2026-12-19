@@ -14,6 +14,7 @@ import {
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import type { RoadmapScratchRepositoryFor } from "@/domain/roadmap/roadmap-scratch-repository"
 
+import type { ScratchPresenceConfirmation } from "../hooks/roadmap-queries"
 import type { WriteHoldStore } from "../write-hold/write-hold-store"
 import type { PendingChangesRegistry } from "./pending-changes-registry"
 import {
@@ -60,6 +61,21 @@ export interface ScratchSyncRegistry {
   readonly detachAll: () => void
 }
 
+interface RegistryScratchPresenceObserver {
+  /** Current observation token for `tenantSlug`'s cached roadmap list (`STY-189` D11). */
+  readonly readToken: (tenantSlug: string) => number
+  /**
+   * Called after a confirmed server scratch response establishes presence for one
+   * `(tenantSlug, roadmapId)` pair (`STY-189` D11–D13).
+   */
+  readonly confirmed: (
+    tenantSlug: string,
+    roadmapId: string,
+    hasScratch: boolean,
+    confirmation: ScratchPresenceConfirmation,
+  ) => void
+}
+
 export interface ScratchSyncRegistryOptions {
   readonly pendingChanges: PendingChangesRegistry
   readonly writeHold: WriteHoldStore
@@ -73,9 +89,10 @@ export interface ScratchSyncRegistryOptions {
   ) => readonly RoadmapItem[] | undefined
   /** Called when a scratch call receives `401` (`AppError("unauthenticated")`). */
   readonly onUnauthenticated?: (() => void) | undefined
+  readonly scratchPresence?: RegistryScratchPresenceObserver | undefined
 }
 
-const EMPTY_UNSYNCED_IDS: ReadonlySet<string> = new Set()
+export const EMPTY_UNSYNCED_IDS: ReadonlySet<string> = new Set()
 
 export function createScratchSyncRegistry({
   pendingChanges,
@@ -84,6 +101,7 @@ export function createScratchSyncRegistry({
   getPersonId,
   getItems,
   onUnauthenticated,
+  scratchPresence,
 }: ScratchSyncRegistryOptions): ScratchSyncRegistry {
   const byTenant = new Map<string, Map<string, ScratchSyncController>>()
   const listeners = new Set<() => void>()
@@ -159,6 +177,19 @@ export function createScratchSyncRegistry({
             getItems: () => getItems(tenantSlug, roadmapId),
           }),
           onUnauthenticated,
+          ...(scratchPresence && {
+            scratchPresence: {
+              readToken: () => scratchPresence.readToken(tenantSlug),
+              confirmed: (hasScratch, confirmation) => {
+                scratchPresence.confirmed(
+                  tenantSlug,
+                  roadmapId,
+                  hasScratch,
+                  confirmation,
+                )
+              },
+            },
+          }),
         })
         roadmaps.set(roadmapId, controller)
         controller.subscribe(notify)

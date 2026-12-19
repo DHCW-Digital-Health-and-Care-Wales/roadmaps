@@ -7,6 +7,11 @@ import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import { localise } from "@/domain/roadmap/localised-text"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
+import {
+  NO_CHANGE_CUES,
+  type RoadmapChangeCues,
+} from "@/domain/roadmap/roadmap-change-cues"
+import { useAuth } from "@/features/auth/use-auth"
 import { formatCalendarDate, useLanguage } from "@/i18n"
 
 import { ChangedTag } from "../editing/edit-controls"
@@ -16,11 +21,12 @@ import { publishAction } from "../editing/pending-changes-store"
 import { useContent } from "../hooks/use-content"
 import type { CardLeads } from "../hooks/use-roadmaps-with-leads"
 import { leadNames } from "../lead-names"
+import { useWorkspaceLinks } from "../navigation/workspace-links"
+import { CHANGE_CUE_DEFINITIONS } from "./change-cue-definitions"
 import { ContentText } from "./content-text"
 import { ListMismatchBadges } from "./list-mismatch-badges"
 import { NotPublishedBadge } from "./not-published-badge"
 import { RoadmapSwatch } from "./roadmap-swatch"
-import { useWorkspaceLinks } from "../navigation/workspace-links"
 
 /** The most leads a card names; the rest are counted (STY-170 D17). */
 const CARD_NAMED_LEADS = { max: 2 }
@@ -44,6 +50,11 @@ export interface RoadmapCardProps {
    * lead.
    */
   leads?: CardLeads | undefined
+  /**
+   * Reconciled API-mode change cues from `useRoadmapChangeCues` (`STY-189` Design 1C).
+   * Defaults to `NO_CHANGE_CUES`; the hook returns `NO_CHANGE_CUES` in Google Sheets mode.
+   */
+  changeCues?: RoadmapChangeCues | undefined
 }
 
 /**
@@ -52,8 +63,11 @@ export interface RoadmapCardProps {
  * The link is named by the title alone; what else the card shows is its description for
  * screen readers.
  * Only what the roadmap has is shown, no empty labels, a badge while it is out of step
- * with the family or category list (STY-027 S4, S8), and a marker while it has pending
- * changes (STY-025 S7). Long titles wrap to two lines and the summary to three;
+ * with the family or category list (STY-027 S4, S8), and in Google Sheets mode its
+ * product-stage badge and pending-changes marker (STY-025 S7). In API mode, product-stage
+ * tags are omitted and Pass 3 design 1C renders unpublished shared draft changes and the
+ * signed-in editor's private edits on a separate change-status line below the badges
+ * (`STY-189` S1, D4–D6, D10). Long titles wrap to two lines and the summary to three;
  * the link's tooltip keeps the full title. On request, it names its family and tags a
  * roadmap the reader may edit (`tagsAssigned`, `showsFamily`). Where leads are assigned,
  * its footer names them, two at most, the reader marked, in place of the public product
@@ -65,19 +79,27 @@ export function RoadmapCard({
   tagsAssigned = false,
   showsFamily = false,
   leads,
+  changeCues = NO_CHANGE_CUES,
 }: RoadmapCardProps) {
   const { t } = useTranslation()
+  const { mode } = useAuth()
   const links = useWorkspaceLinks()
   const language = useLanguage()
   const content = useContent()
   const id = useId()
-  const changed = countChanges(useRoadmapChanges(roadmap.id)) > 0
+  const isApiMode = mode === "api"
+  const pendingChanges = useRoadmapChanges(roadmap.id)
+  const changed = !isApiMode && countChanges(pendingChanges) > 0
+  const activeCues = CHANGE_CUE_DEFINITIONS.filter(({ key }) => changeCues[key])
 
   const title = localise(roadmap.title, language)
   const family = showsFamily && roadmap.family ? content(roadmap.family) : null
   const assigned = tagsAssigned && roadmap.canEdit
   const category = roadmap.category && content(roadmap.category)
-  const status = roadmap.statusLabel && content(roadmap.statusLabel)
+  // Product-stage tags (e.g. Live, Beta) stay in Google Sheets mode and are dropped from
+  // API-mode cards (STY-189 D4, D5); underlying stage data and service banner stay intact.
+  const status =
+    !isApiMode && roadmap.statusLabel ? content(roadmap.statusLabel) : null
   const summary =
     roadmap.serviceDescription && content(roadmap.serviceDescription)
   // Where leads are assigned, they stand in for the public product lead (STY-170 D8).
@@ -92,7 +114,7 @@ export function RoadmapCard({
       : (formatCalendarDate(roadmap.lastUpdated, t) ?? null)
   // Which parts the roadmap has. Each is its own description, so a screen reader pauses
   // between them; the keys are the suffixes of the ids the JSX gives the parts.
-  const has = {
+  const headerParts = {
     family: family !== null,
     category: category !== null,
     status: status !== null,
@@ -101,25 +123,28 @@ export function RoadmapCard({
     notPublished: !roadmap.published,
     assigned,
     changes: changed,
+  }
+  const bodyParts = {
     summary: summary !== null,
     productLead: productLead !== null,
     leads: named !== null,
     updated: updated !== null,
   }
-  const hasHeader =
-    has.family ||
-    has.category ||
-    has.status ||
-    has.outOfStep ||
-    has.familyNotListed ||
-    has.notPublished ||
-    has.assigned ||
-    has.changes
+  const hasHeader = Object.values(headerParts).some(Boolean)
   const hasFooter =
-    has.productLead || has.leads || leads?.kind === "loading" || has.updated
-  const describedBy = Object.entries(has)
-    .filter(([, present]) => present)
-    .map(([part]) => `${id}-${part}`)
+    bodyParts.productLead ||
+    bodyParts.leads ||
+    leads?.kind === "loading" ||
+    bodyParts.updated
+  const describedBy = [
+    ...Object.entries(headerParts)
+      .filter(([, present]) => present)
+      .map(([part]) => `${id}-${part}`),
+    ...activeCues.map(({ key }) => `${id}-${key}`),
+    ...Object.entries(bodyParts)
+      .filter(([, present]) => present)
+      .map(([part]) => `${id}-${part}`),
+  ]
 
   return (
     <div className="group relative flex h-full min-h-18 items-stretch gap-3.5 border bg-card p-4 text-card-foreground shadow-card-bar hover:border-input has-focus-visible:focus-ring">
@@ -183,6 +208,23 @@ export function RoadmapCard({
                   label={t(`roadmaps.publish.marker.${publishAction(roadmap)}`)}
                 />
               )}
+            </div>
+          )}
+          {activeCues.length > 0 && (
+            <div className="flex flex-wrap gap-x-4 gap-y-1.5 border-t border-border pt-2 text-body-xs">
+              {activeCues.map(({ key, icon: Icon, labelKey }) => (
+                <span
+                  key={key}
+                  id={`${id}-${key}`}
+                  className="inline-flex items-center gap-1.5 font-bold wrap-anywhere"
+                >
+                  <Icon
+                    className="size-4 shrink-0 text-status-info-fg"
+                    aria-hidden="true"
+                  />
+                  {t(labelKey)}
+                </span>
+              ))}
             </div>
           )}
           {summary !== null && (

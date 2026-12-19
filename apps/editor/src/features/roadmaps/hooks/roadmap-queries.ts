@@ -158,6 +158,97 @@ export function cachedRoadmaps(
 }
 
 /**
+ * Provenance of a confirmed server scratch-presence report (`STY-189` S5, D11–D13).
+ *
+ * - `"write"` (`PUT`, `DELETE`, `POST …/save` / `…/save-and-publish`): mutates server
+ *   state, always applies, and supersedes any overlapping older in-flight list read.
+ * - `"read"` (`GET …/scratch`, `checkPrivateEdits`): observed server state at or after
+ *   it started; ignored if a newer list observation has already updated the cache.
+ */
+export type ScratchPresenceConfirmation =
+  | { readonly origin: "write" }
+  | { readonly origin: "read"; readonly listRevisionAtStart: number }
+
+/**
+ * Monotonic observation count of `tenantSlug`'s cached roadmap list (`dataUpdateCount`,
+ * incremented by real list fetches and whole-roadmap cache replacements, untouched by
+ * `patchCachedScratchPresence`). Used to detect when a fresh list read supersedes a
+ * delayed scratch read (`STY-189` S5, D11).
+ */
+export function cachedRoadmapListRevision(
+  queryClient: QueryClient,
+  tenantSlug: string | null,
+): number {
+  return (
+    queryClient.getQueryState(roadmapKeysFor(tenantSlug).list())
+      ?.dataUpdateCount ?? 0
+  )
+}
+
+/**
+ * Updates one roadmap's cached `hasScratch` presence under `tenantSlug` after a
+ * confirmed server scratch read, sync, discard or save, preserving `dataUpdatedAt`,
+ * `dataUpdateCount`, any active list-refresh error (`status: "error"`, `error`), and
+ * session-end invalidation (`isInvalidated: true`), without refetching the list on the
+ * common path (`STY-189` S5, D11–D14). Enforces the cache invariant that `!canEdit`
+ * never becomes `hasScratch: true`, ignores delayed scratch reads superseded by a newer
+ * list observation, and on confirmed writes supersedes an already in-flight list read so
+ * an older GET cannot overwrite the newer confirmed server state.
+ */
+export function patchCachedScratchPresence(
+  queryClient: QueryClient,
+  tenantSlug: string | null,
+  roadmapId: string,
+  hasScratch: boolean,
+  confirmation: ScratchPresenceConfirmation,
+): void {
+  const key = roadmapKeysFor(tenantSlug).list()
+  const query = queryClient
+    .getQueryCache()
+    .find<readonly Roadmap[]>({ queryKey: key, exact: true })
+  if (query?.state.data === undefined) return
+  if (
+    confirmation.origin === "read" &&
+    query.state.dataUpdateCount !== confirmation.listRevisionAtStart
+  ) {
+    return
+  }
+  const index = query.state.data.findIndex((each) => each.id === roadmapId)
+  if (index === -1) return
+  const current = query.state.data[index]
+  if (current === undefined) return
+  const nextHasScratch = current.canEdit ? hasScratch : false
+  if (current.hasScratch === nextHasScratch) return
+  const supersede =
+    confirmation.origin === "write" && query.state.fetchStatus === "fetching"
+  const active = query.isActive()
+  const next = query.state.data.map((each) =>
+    each.id === roadmapId ? { ...each, hasScratch: nextHasScratch } : each,
+  )
+  // If an inactive list read was already in flight before a confirmed write settled,
+  // cancel it first so `revert: true` resets `fetchStatus` to `"idle"` synchronously.
+  if (supersede && !active) {
+    void queryClient.cancelQueries(
+      { queryKey: key, exact: true },
+      { silent: true, revert: true },
+    )
+  }
+  // Merge only `data` via `Query.setState` rather than `setQueryData`, which would clear
+  // an active refresh error and `isInvalidated`, and leave `dataUpdateCount` untouched
+  // so real list observations stay distinguishable from scratch patches.
+  query.setState({ data: next })
+  // Supersede an overlapping pre-write list read so its older answer cannot overwrite
+  // the confirmed presence (refetching active queries and marking inactive ones stale).
+  if (supersede) {
+    void queryClient.invalidateQueries({
+      queryKey: key,
+      exact: true,
+      refetchType: active ? "active" : "none",
+    })
+  }
+}
+
+/**
  * A roadmap's items as cached under `tenantSlug` (`null`: Sheets mode), if they are read:
  * another tenant's roadmap of the same id is another roadmap (STY-129 S3).
  */

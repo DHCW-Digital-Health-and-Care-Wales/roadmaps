@@ -49,6 +49,7 @@ const TEXT_PAIRS: readonly (readonly [
   ["focus-foreground", "focus"],
   ["status-neutral-fg", "status-neutral-bg"],
   ["status-info-fg", "status-info-bg"],
+  ["status-info-fg", "card"],
   ["status-success-fg", "status-success-bg"],
   ["status-success-fg", "background"],
   ["status-warning-fg", "status-warning-bg"],

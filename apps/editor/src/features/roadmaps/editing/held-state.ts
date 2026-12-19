@@ -17,7 +17,12 @@ import type { RoadmapScratchRepositoryFor } from "@/domain/roadmap/roadmap-scrat
 import { tenantQueryKey } from "@/features/auth/auth-scoped-queries"
 import { createExternalStore } from "@/lib/external-store"
 
-import { cachedRoadmapItems, cachedRoadmaps } from "../hooks/roadmap-queries"
+import {
+  cachedRoadmapItems,
+  cachedRoadmapListRevision,
+  cachedRoadmaps,
+  patchCachedScratchPresence,
+} from "../hooks/roadmap-queries"
 import {
   createWriteHoldStore,
   type WriteHoldStore,
@@ -242,6 +247,19 @@ export function createAppHeldState(
         : null,
     getItems: (tenantSlug, roadmapId) =>
       cachedRoadmapItems(queryClient, tenantSlug, roadmapId),
+    scratchPresence: {
+      readToken: (tenantSlug) =>
+        cachedRoadmapListRevision(queryClient, tenantSlug),
+      confirmed: (tenantSlug, roadmapId, hasScratch, confirmation) => {
+        patchCachedScratchPresence(
+          queryClient,
+          tenantSlug,
+          roadmapId,
+          hasScratch,
+          confirmation,
+        )
+      },
+    },
     ...(getAuthClient && {
       onUnauthenticated: () => {
         getAuthClient().reportUnauthenticated()

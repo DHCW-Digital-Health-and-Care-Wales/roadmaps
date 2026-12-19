@@ -18,7 +18,7 @@ while someone is reading an earlier version. Google Sheets mode stays unchanged.
 
 ## Scope
 
-Use [STY-189](STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md#decisions)'s
+Use [STY-189](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md#decisions)'s
 change calculation for navigation, search, the count and spoken feedback.
 Apply [Pass 3 design 2C](../../analysis/draft-and-scratch-navigation-cues-ux-analysis.md#settled-design).
 No separate reads, polling or changes to warnings about losing work.

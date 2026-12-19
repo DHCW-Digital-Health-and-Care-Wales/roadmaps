@@ -89,7 +89,7 @@ export default reactAppConfig(
     // Retiring Google Sheets-only and Sheets-publish paths (EPC-028 step 4 removes this
     // ignore block alongside Sheets retirement; CHO-119 D4). `in-memory-roadmap-repository.ts`
     // stays linted because it survives EPC-028 as the jsdom page-test double.
-    complexityIgnores: [
+    retiringSheetsComplexityIgnores: [
       "src/infrastructure/google-sheets/**",
       "src/infrastructure/google-identity/**",
       "src/domain/roadmap/publish-plan.ts",

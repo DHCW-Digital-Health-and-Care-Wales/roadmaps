@@ -33,8 +33,8 @@ const GUARDED_RULES =
 
 const EDITOR = join(import.meta.dirname, "..")
 
-/** Every module of these folders is linted; `build/fixtures` is not, nor generated code. */
-const LINTED = ["src", "tests", "build"]
+/** Every module of these folders and the editor root is linted; `build/fixtures` is not, nor generated code. */
+const LINTED = ["src", "tests", "build", "public"]
 const UNLINTED = new Set(["/src/routeTree.gen.ts"])
 const MODULE = /\.(?:[cm]?[jt]s|[jt]sx)$/
 
@@ -43,9 +43,12 @@ const MODULE = /\.(?:[cm]?[jt]s|[jt]sx)$/
  * `pnpm knip` counts as importing every module, so that none would ever be reported
  * unused.
  */
-const sources = LINTED.flatMap((folder) =>
-  readdirSync(join(EDITOR, folder), { recursive: true, withFileTypes: true }),
-)
+const sources = [
+  ...readdirSync(EDITOR, { withFileTypes: true }),
+  ...LINTED.flatMap((folder) =>
+    readdirSync(join(EDITOR, folder), { recursive: true, withFileTypes: true }),
+  ),
+]
   .filter((entry) => entry.isFile() && MODULE.test(entry.name))
   .map((entry) => join(entry.parentPath, entry.name))
   .map((file): [string, string] => [
@@ -116,7 +119,13 @@ const all = sources.flatMap(([path, text]) => directives(path, text))
 describe("lint rule exceptions", () => {
   it("reads every linted folder's directives", () => {
     expect(sources.map(([path]) => path)).toEqual(
-      expect.arrayContaining([SWATCH, DIALOGS, "/build/e2e-lint.ts"]),
+      expect.arrayContaining([
+        SWATCH,
+        DIALOGS,
+        "/build/e2e-lint.ts",
+        "/public/theme-init.js",
+        "/eslint.config.ts",
+      ]),
     )
     expect(all.length).toBeGreaterThan(ALLOWED.length)
   })

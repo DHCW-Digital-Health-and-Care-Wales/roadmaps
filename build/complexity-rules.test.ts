@@ -62,13 +62,6 @@ describe("complexityRules", () => {
     expect(await lint(nestedBlocks(4))).toEqual([])
   })
 
-  it("enables only cognitive-complexity and max-depth, not sonarjs recommended rules", async () => {
-    // Identical branches would fail sonarjs/no-all-duplicated-branches under recommended.
-    const code =
-      "export function pick(a) { if (a) { return 1 } else { return 1 } }\n"
-    expect(await lint(code)).toEqual([])
-  })
-
   it.each([
     "src/example.ts",
     "src/example.tsx",

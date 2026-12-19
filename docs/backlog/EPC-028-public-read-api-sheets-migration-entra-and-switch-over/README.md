@@ -105,11 +105,14 @@ _Candidate scope, to be grilled and split into stories when this epic is planned
    updates), public-site Sheets sync/CSV/parser
    code (`sheet-roadmaps.ts`, `csv.ts`, `parse-roadmap.ts`, `STY-158`'s source
    selector and `product-roadmaps`' `check-sheet.yml`), and the `EPC-028`
-   Google Sheets ignore block on `complexityRules` across the ESLint configs
-   (deleting or reworking `apps/editor/src/domain/roadmap/publish-plan.ts` and
-   `published-state.ts` alongside `in-memory-roadmap-repository.ts`'s Sheets
-   publish contract so any retained shared types/helpers sit under the standing
-   complexity gate; `CHO-119` D4).
+   Google Sheets ignore block on `complexityRules` across the ESLint configs —
+   including `reactAppConfig`'s temporary `retiringSheetsComplexityIgnores`
+   option in `eslint.base.ts` alongside `apps/editor/eslint.config.ts` and
+   `apps/public-site/eslint.config.ts` (deleting or reworking
+   `apps/editor/src/domain/roadmap/publish-plan.ts` and `published-state.ts`
+   alongside `in-memory-roadmap-repository.ts`'s Sheets publish contract so any
+   retained shared types/helpers sit under the standing complexity gate;
+   `CHO-119` D4).
 
 ## Shared assumptions and contracts
 

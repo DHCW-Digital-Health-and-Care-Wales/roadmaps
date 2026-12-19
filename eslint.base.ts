@@ -115,8 +115,12 @@ interface ReactAppOptions {
   tsconfigRootDir: string
   /** Functions besides React's own that wrap a component, such as a router's `createLink`. */
   extraHOCs?: string[]
-  /** App-relative globs excluded from `complexityRules` (e.g. retiring `EPC-028` Sheets paths). */
-  complexityIgnores?: string[]
+  /**
+   * Temporary `EPC-028` escape hatch for retiring Google Sheets paths only; `EPC-028`
+   * step 4 deletes this option from `eslint.base.ts` and both apps. Any non-Sheets
+   * exception must follow `CHO-119` D7 (`lint-exceptions.test.ts`), not this list.
+   */
+  retiringSheetsComplexityIgnores?: string[]
 }
 
 /**
@@ -124,7 +128,11 @@ interface ReactAppOptions {
  * app's own blocks between the shared ones and Prettier's, which comes last.
  */
 export function reactAppConfig(
-  { tsconfigRootDir, extraHOCs = [], complexityIgnores = [] }: ReactAppOptions,
+  {
+    tsconfigRootDir,
+    extraHOCs = [],
+    retiringSheetsComplexityIgnores = [],
+  }: ReactAppOptions,
   ...appConfigs: Parameters<typeof defineConfig>
 ) {
   return defineConfig(
@@ -168,9 +176,7 @@ export function reactAppConfig(
         ],
       },
     },
-    complexityIgnores.length > 0
-      ? { ...complexityRules, ignores: complexityIgnores }
-      : complexityRules,
+    { ...complexityRules, ignores: retiringSheetsComplexityIgnores },
     noFixedPausesInTests,
     ...appConfigs,
     prettier,

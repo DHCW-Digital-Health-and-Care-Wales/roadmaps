@@ -10,7 +10,7 @@ export default reactAppConfig(
     tsconfigRootDir: import.meta.dirname,
     // Retiring Google Sheets-only sync/CSV/parser scripts (EPC-028 step 4 removes this
     // ignore block alongside Sheets retirement; CHO-119 D4).
-    complexityIgnores: [
+    retiringSheetsComplexityIgnores: [
       "scripts/{csv,parse-roadmap,sheet-lists,sheet-roadmaps}*.ts",
     ],
   },

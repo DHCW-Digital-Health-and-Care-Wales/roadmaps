@@ -54,27 +54,7 @@
       "count": 1
     }
   },
-  "src/features/roadmaps/editing/publish-outcome-notice.tsx": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/features/roadmaps/editing/roadmap-publishing.tsx": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/features/roadmaps/editing/use-controller-save.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/features/roadmaps/editing/use-item-dialog.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/features/roadmaps/editing/use-publish.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
     }

@@ -1,20 +1,23 @@
+import type { TFunction } from "i18next"
 import {
   CircleAlertIcon,
   CircleCheckIcon,
+  type LucideIcon,
   TriangleAlertIcon,
 } from "lucide-react"
 import { Fragment, type ReactNode, type RefObject, useRef } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
 import { DismissibleNotice } from "@/components/layout/dismissible-notice"
+import type { AlertVariant } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { useSessionAction } from "@/features/auth/session-action"
 import { useNoticeDwell } from "@/features/auth/use-notice-dwell"
 
 import { ContentText } from "../components/content-text"
 import { useFailureMessages } from "../failure-messages"
-import { usePublishTimingKey } from "../publish-timing-key"
 import { formatPublishedDate } from "../format-published-date"
+import { usePublishTimingKey } from "../publish-timing-key"
 import {
   type PinnedDraftPublish,
   pinnedDraftPublish,
@@ -47,13 +50,179 @@ export interface PublishOutcomeNoticeProps {
 
 /** One line of a notice, keyed as it is rendered. */
 interface NoticeLine {
-  key: string
-  content: ReactNode
+  readonly key: string
+  readonly content: ReactNode
+}
+
+interface NoticeContent {
+  readonly variant: AlertVariant
+  readonly Icon: LucideIcon
+  readonly title: string | null
+  readonly lines: readonly NoticeLine[]
+}
+
+interface PublicationCopyContext {
+  readonly roadmapPublished: boolean
+  readonly publishedAt: string | undefined
+  readonly alreadyMatchesPublished: boolean
+}
+
+interface NoticeContentInput {
+  readonly notice: Exclude<PublishNotice, { kind: "refused" }>
+  readonly t: TFunction
+  readonly failures: ReturnType<typeof useFailureMessages>
+  readonly timingKey: ReturnType<typeof usePublishTimingKey>
+  readonly publication: PublicationCopyContext
 }
 
 /** A line of `text` alone, keyed by its catalogue `key`. */
 function textLine(key: string, text: string): NoticeLine {
   return { key, content: text }
+}
+
+function draftPublishedLine(
+  t: TFunction,
+  {
+    roadmapPublished,
+    publishedAt,
+    alreadyMatchesPublished,
+  }: PublicationCopyContext,
+): string {
+  if (alreadyMatchesPublished) {
+    return t("roadmaps.draftSave.postSave.alreadyPublished")
+  }
+  if (!roadmapPublished) {
+    return t("roadmaps.draftSave.postSave.unpublished")
+  }
+  const publishedDate = formatPublishedDate(publishedAt, t)
+  return publishedDate !== undefined
+    ? t("roadmaps.draftSave.postSave.published", { date: publishedDate })
+    : t("roadmaps.draftSave.postSave.publishedFallback")
+}
+
+function buildPublishedContent(
+  notice: Extract<PublishNotice, { kind: "published" }>,
+  {
+    t,
+    timingKey,
+    publication,
+  }: Pick<NoticeContentInput, "t" | "timingKey" | "publication">,
+): NoticeContent {
+  if (notice.action === "draft") {
+    if (notice.savedAndPublished) {
+      return {
+        variant: "success",
+        Icon: CircleCheckIcon,
+        title: null,
+        lines: [
+          textLine(
+            "published",
+            t("roadmaps.draftSave.saveAndPublish.notice.published"),
+          ),
+        ],
+      }
+    }
+    return {
+      variant: "success",
+      Icon: CircleCheckIcon,
+      title: t("roadmaps.draftSave.postSave.title"),
+      lines: [textLine("published", draftPublishedLine(t, publication))],
+    }
+  }
+  const message =
+    notice.action === "publish"
+      ? t(timingKey("roadmaps.publish.notice.published"))
+      : t("roadmaps.publish.notice.saved")
+  return {
+    variant: "success",
+    Icon: CircleCheckIcon,
+    title: null,
+    lines: [textLine("published", message)],
+  }
+}
+
+function buildFailedContent(
+  notice: Extract<PublishNotice, { kind: "failed" }>,
+  { t, failures }: Pick<NoticeContentInput, "t" | "failures">,
+  kept: NoticeLine,
+): NoticeContent {
+  const isAtomicSave =
+    notice.action === "draft" && notice.savedAndPublished === true
+  const title = isAtomicSave
+    ? t("roadmaps.draftSave.saveAndPublish.notice.failed")
+    : t(`roadmaps.publish.notice.failed.${notice.action}`)
+  const reason =
+    isAtomicSave && notice.error === "forbidden"
+      ? t("roadmaps.publishSnapshot.notice.forbidden")
+      : failures.write("publish", notice.error)
+  return {
+    variant: "destructive",
+    Icon: CircleAlertIcon,
+    title,
+    lines: [textLine("error", reason), kept],
+  }
+}
+
+function buildNoticeContent(input: NoticeContentInput): NoticeContent {
+  const { notice, t } = input
+  const kept = textLine(
+    "kept",
+    t(
+      notice.action === "draft"
+        ? "roadmaps.publish.notice.keptDraft"
+        : "roadmaps.publish.notice.kept",
+    ),
+  )
+  switch (notice.kind) {
+    case "published":
+      return buildPublishedContent(notice, input)
+    case "saved-not-published":
+      return {
+        variant: "warning",
+        Icon: TriangleAlertIcon,
+        title: t(
+          "roadmaps.draftSave.saveAndPublish.notice.savedNotPublishedTitle",
+        ),
+        lines: [
+          textLine(
+            "saved-not-published",
+            t("roadmaps.draftSave.saveAndPublish.notice.savedNotPublishedBody"),
+          ),
+        ],
+      }
+    case "not-listed":
+      return {
+        variant: "warning",
+        Icon: TriangleAlertIcon,
+        title: t("roadmaps.publish.notice.notListed.title"),
+        lines: [
+          ...notice.unlisted.map((unlisted) => ({
+            key: unlisted.list,
+            content: <UnlistedLine {...unlisted} />,
+          })),
+          textLine(
+            "change",
+            t(`roadmaps.publish.notice.notListed.change.${notice.action}`),
+          ),
+          kept,
+        ],
+      }
+    case "snapshot-unreadable":
+      return {
+        variant: "destructive",
+        Icon: CircleAlertIcon,
+        title: t("roadmaps.draftSave.saveAndPublish.notice.failed"),
+        lines: [
+          textLine(
+            "error",
+            t("roadmaps.draftSave.saveAndPublish.notice.snapshotUnreadable"),
+          ),
+          kept,
+        ],
+      }
+    case "failed":
+      return buildFailedContent(notice, input, kept)
+  }
 }
 
 /**
@@ -76,7 +245,6 @@ export function PublishOutcomeNotice({
   const { t } = useTranslation()
   const failures = useFailureMessages()
   const timingKey = usePublishTimingKey()
-  const { action } = notice
   const published = notice.kind === "published"
   const pinnedPublish = pinnedDraftPublish(notice)
   const publishNowButtonRef = useRef<HTMLButtonElement>(null)
@@ -91,132 +259,13 @@ export function PublishOutcomeNotice({
   // still spreading `dwell` handlers so focus/pointer stay tracked if `canPublishNow` flips.
   const dwell = useNoticeDwell(published && !offersPublishNow, onDismiss)
 
-  const kept = textLine(
-    "kept",
-    t(
-      action === "draft"
-        ? "roadmaps.publish.notice.keptDraft"
-        : "roadmaps.publish.notice.kept",
-    ),
-  )
-  const content = (() => {
-    switch (notice.kind) {
-      case "published": {
-        if (action === "draft") {
-          if (notice.savedAndPublished) {
-            return {
-              variant: "success",
-              Icon: CircleCheckIcon,
-              title: null,
-              lines: [
-                textLine(
-                  "published",
-                  t("roadmaps.draftSave.saveAndPublish.notice.published"),
-                ),
-              ],
-            } as const
-          }
-          const publishedDate = roadmapPublished
-            ? formatPublishedDate(publishedAt, t)
-            : undefined
-          const line = alreadyMatchesPublished
-            ? t("roadmaps.draftSave.postSave.alreadyPublished")
-            : roadmapPublished
-              ? publishedDate !== undefined
-                ? t("roadmaps.draftSave.postSave.published", {
-                    date: publishedDate,
-                  })
-                : t("roadmaps.draftSave.postSave.publishedFallback")
-              : t("roadmaps.draftSave.postSave.unpublished")
-          return {
-            variant: "success",
-            Icon: CircleCheckIcon,
-            title: t("roadmaps.draftSave.postSave.title"),
-            lines: [textLine("published", line)],
-          } as const
-        }
-        return {
-          variant: "success",
-          Icon: CircleCheckIcon,
-          title: null,
-          lines: [
-            textLine(
-              "published",
-              t(
-                action === "publish"
-                  ? timingKey("roadmaps.publish.notice.published")
-                  : "roadmaps.publish.notice.saved",
-              ),
-            ),
-          ],
-        } as const
-      }
-      case "saved-not-published":
-        return {
-          variant: "warning",
-          Icon: TriangleAlertIcon,
-          title: t(
-            "roadmaps.draftSave.saveAndPublish.notice.savedNotPublishedTitle",
-          ),
-          lines: [
-            textLine(
-              "saved-not-published",
-              t(
-                "roadmaps.draftSave.saveAndPublish.notice.savedNotPublishedBody",
-              ),
-            ),
-          ],
-        } as const
-      case "not-listed":
-        return {
-          variant: "warning",
-          Icon: TriangleAlertIcon,
-          title: t("roadmaps.publish.notice.notListed.title"),
-          lines: [
-            ...notice.unlisted.map((unlisted) => ({
-              key: unlisted.list,
-              content: <UnlistedLine {...unlisted} />,
-            })),
-            textLine(
-              "change",
-              t(`roadmaps.publish.notice.notListed.change.${action}`),
-            ),
-            kept,
-          ],
-        } as const
-      case "snapshot-unreadable":
-        return {
-          variant: "destructive",
-          Icon: CircleAlertIcon,
-          title: t("roadmaps.draftSave.saveAndPublish.notice.failed"),
-          lines: [
-            textLine(
-              "error",
-              t("roadmaps.draftSave.saveAndPublish.notice.snapshotUnreadable"),
-            ),
-            kept,
-          ],
-        } as const
-      case "failed": {
-        const failedTitle =
-          action === "draft" && notice.savedAndPublished
-            ? t("roadmaps.draftSave.saveAndPublish.notice.failed")
-            : t(`roadmaps.publish.notice.failed.${action}`)
-        const failedReason =
-          action === "draft" &&
-          notice.savedAndPublished &&
-          notice.error === "forbidden"
-            ? t("roadmaps.publishSnapshot.notice.forbidden")
-            : failures.write("publish", notice.error)
-        return {
-          variant: "destructive",
-          Icon: CircleAlertIcon,
-          title: failedTitle,
-          lines: [textLine("error", failedReason), kept],
-        } as const
-      }
-    }
-  })()
+  const content = buildNoticeContent({
+    notice,
+    t,
+    failures,
+    timingKey,
+    publication: { roadmapPublished, publishedAt, alreadyMatchesPublished },
+  })
 
   return (
     <DismissibleNotice
@@ -243,8 +292,8 @@ export function PublishOutcomeNotice({
       onDismiss={onDismiss}
       {...(published ? dwell : {})}
     >
-      {content.lines.map(({ key, content }) => (
-        <p key={key}>{content}</p>
+      {content.lines.map(({ key, content: lineContent }) => (
+        <p key={key}>{lineContent}</p>
       ))}
     </DismissibleNotice>
   )

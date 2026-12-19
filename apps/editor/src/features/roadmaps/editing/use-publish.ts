@@ -1,25 +1,26 @@
 import { useQueryClient } from "@tanstack/react-query"
 
 import type { Roadmap, RoadmapDraftStatus } from "@/domain/roadmap/roadmap"
-import { markedUpdated } from "@/domain/roadmap/roadmap-changes"
 import type { SaveScratchMode } from "@/domain/roadmap/roadmap-scratch-repository"
-import { toAppError } from "@/lib/errors"
 
 import { usePublishRoadmapChanges } from "../hooks/use-publish-roadmap-changes"
 import { useRoadmapWriteScope } from "../hooks/use-roadmap-write-scope"
-import { holdAfterWrite, writeAnswer } from "../write-hold/hold-after-write"
-import { roadmapPageReads } from "../write-hold/read-back"
-import { discardItems } from "./conflicts"
-import { countChanges, settleReadBack } from "./pending-changes"
+import { countChanges } from "./pending-changes"
 import { usePendingChangesStore } from "./pending-changes-context"
 import {
-  actionWhile,
+  type PendingChangesStore,
   type PinnedDraftPublish,
   publishAction,
   type PublishNotice,
 } from "./pending-changes-store"
-import { cachedChoiceLists, unlistedNames } from "./unlisted-names"
-import { CURRENT_TEXT, useControllerSave } from "./use-controller-save"
+import type { ScratchSyncController } from "./scratch-sync-controller"
+import { runSheetsPublish } from "./sheets-publish"
+import {
+  type ControllerSaveRequest,
+  type ControllerSaveResult,
+  CURRENT_TEXT,
+  useControllerSave,
+} from "./use-controller-save"
 import { useScratchSyncController } from "./use-scratch-sync"
 
 /** Returns the pinned target when `status` holds an unpublished latest snapshot. */
@@ -100,30 +101,122 @@ function alreadySavedNotice(
   }
 }
 
+function mapControllerSaveResult(
+  result: ControllerSaveResult,
+  mode: SaveScratchMode,
+): { readonly notice: PublishNotice | null; readonly clearInputs: boolean } {
+  switch (result.kind) {
+    case "saved":
+      return result.deferred
+        ? { notice: null, clearInputs: false }
+        : {
+            notice: savedNotice(mode, result.roadmap, result.replayed),
+            clearInputs: true,
+          }
+    case "already-saved":
+      return result.deferred
+        ? { notice: null, clearInputs: false }
+        : {
+            notice: alreadySavedNotice(mode, result.mode, result.roadmap),
+            clearInputs: true,
+          }
+    case "refused":
+      return {
+        notice: {
+          action: "draft",
+          kind: "refused",
+          conflicts: result.conflicts,
+          removed: result.removed,
+        },
+        clearInputs: false,
+      }
+    case "not-listed":
+      return {
+        notice: {
+          action: "draft",
+          kind: "not-listed",
+          unlisted: result.unlisted,
+        },
+        clearInputs: false,
+      }
+    case "snapshot-unreadable":
+      return {
+        notice: { action: "draft", kind: "snapshot-unreadable" },
+        clearInputs: false,
+      }
+    case "failed":
+      return {
+        notice: {
+          action: "draft",
+          kind: "failed",
+          error: result.error,
+          ...(mode === "save-and-publish" ? { savedAndPublished: true } : {}),
+        },
+        clearInputs: false,
+      }
+    case "unconfirmed":
+    case "roadmap-not-found":
+    case "handled-by-controller":
+    case "let-go":
+      return { notice: null, clearInputs: false }
+  }
+}
+
+async function runApiDraftSave({
+  roadmapId,
+  controller,
+  mode,
+  today,
+  note,
+  onSaved,
+  runControllerSave,
+  store,
+}: {
+  readonly roadmapId: string
+  readonly controller: ScratchSyncController
+  readonly mode: SaveScratchMode
+  readonly today?: string | undefined
+  readonly note?: string | null | undefined
+  readonly onSaved?: (() => void) | undefined
+  readonly runControllerSave: (
+    request: ControllerSaveRequest,
+  ) => Promise<ControllerSaveResult>
+  readonly store: PendingChangesStore
+}): Promise<void> {
+  const result = await runControllerSave({
+    controller,
+    mode,
+    today,
+    note,
+    onDeferredSettled: (settled) => {
+      onSaved?.()
+      store.showNotice(
+        roadmapId,
+        settled.kind === "saved"
+          ? savedNotice(settled.mode, settled.roadmap, settled.replayed)
+          : alreadySavedNotice(mode, settled.mode, settled.roadmap),
+      )
+    },
+  })
+  const { notice, clearInputs } = mapControllerSaveResult(result, mode)
+  if (clearInputs) onSaved?.()
+  store.finishPublish(roadmapId, notice)
+}
+
 /**
- * Publishes (or saves) the roadmap's pending changes, once: never while a publish of the
- * roadmap is under way, never retried (S13). Given `today`, its date, the roadmap's
- * `Last updated` is set to it in the same write ("Mark as updated today", STY-036 S6).
- * What it came to is the roadmap's notice; on success the changes it sent are no longer
- * pending, and any made meanwhile stay. Once the roadmap and its items are not read
- * back after it, or its answer was lost, the app is held until a Refresh reads them
- * (DEF-015), the changes sent still pending; a publish that landed then settles and
- * says so.
- * A refusal discards the changes to items that are gone and leaves each conflict to the
- * review, showing the co-lead's text even if the read after it fails; a roadmap gone
- * from the list loses its changes (STY-026). Choices no longer listed are named, by the
- * lists as they were when it began, and every change stays pending (STY-149 S3).
- * What its answer reads again and holds is the tenant it was made in, and once that
- * session or tenant is let go of it changes nothing the person held: no changes settle,
- * no notice shows and nothing is held (STY-149 S3, as STY-142 S2). The notice says
- * "published" or "saved" as the data source answered, when it says (STY-148 D1).
- * Works through the store alone, so leaving the page does not lose the outcome.
+ * Saves or publishes the roadmap's pending changes, once: never while a write of the
+ * roadmap is under way, never retried (S13). Given `today`, sets `Last updated` to that
+ * date in the same write ("Mark as updated today", STY-036 S6). Records what the write
+ * came to in `PendingChangesStore` so leaving the page does not lose the outcome; on
+ * success the changes it sent are no longer pending, and any made meanwhile stay. When
+ * read-back fails or the answer was lost, opens a write hold until Refresh (DEF-015),
+ * bound to the tenant and session it began in (STY-149 S3, as STY-142 S2).
  *
  * In API mode, routes exclusively through `ScratchSyncController` via `useControllerSave`:
  * `"save-draft"` (the default) writes to the shared draft (`POST …/save`, STY-187), and
  * `"save-and-publish"` writes and publishes atomically (`POST …/save-and-publish`, gated
- * on `roadmap.canPublish`, STY-217). In Google Sheets mode (no scratch controller), uses
- * `usePublishRoadmapChanges`.
+ * on `roadmap.canPublish`, STY-217). In Google Sheets mode (`controller === null`,
+ * retiring in `EPC-028`), delegates to `runSheetsPublish` (`sheets-publish.ts`).
  */
 export function usePublish(
   roadmap: Roadmap,
@@ -156,170 +249,31 @@ export function usePublish(
     if (!store.startPublish(roadmap.id)) return
 
     if (controller !== null) {
-      const result = await runControllerSave({
+      await runApiDraftSave({
+        roadmapId: roadmap.id,
         controller,
         mode,
         today,
         note,
-        onDeferredSettled: (settled) => {
-          options?.onSaved?.()
-          store.showNotice(
-            roadmap.id,
-            settled.kind === "saved"
-              ? savedNotice(settled.mode, settled.roadmap, settled.replayed)
-              : alreadySavedNotice(mode, settled.mode, settled.roadmap),
-          )
-        },
+        onSaved: options?.onSaved,
+        runControllerSave,
+        store,
       })
-      let notice: PublishNotice | null = null
-      switch (result.kind) {
-        case "saved":
-          if (!result.deferred) options?.onSaved?.()
-          notice = result.deferred
-            ? null
-            : savedNotice(mode, result.roadmap, result.replayed)
-          break
-        case "already-saved":
-          if (!result.deferred) options?.onSaved?.()
-          notice = result.deferred
-            ? null
-            : alreadySavedNotice(mode, result.mode, result.roadmap)
-          break
-        case "refused":
-          notice = {
-            action: "draft",
-            kind: "refused",
-            conflicts: result.conflicts,
-            removed: result.removed,
-          }
-          break
-        case "not-listed":
-          notice = {
-            action: "draft",
-            kind: "not-listed",
-            unlisted: result.unlisted,
-          }
-          break
-        case "snapshot-unreadable":
-          notice = { action: "draft", kind: "snapshot-unreadable" }
-          break
-        case "failed":
-          notice = {
-            action: "draft",
-            kind: "failed",
-            error: result.error,
-            ...(mode === "save-and-publish" ? { savedAndPublished: true } : {}),
-          }
-          break
-        case "unconfirmed":
-        case "roadmap-not-found":
-        case "handled-by-controller":
-        case "let-go":
-          notice = null
-          break
-      }
-      store.finishPublish(roadmap.id, notice)
       return
     }
 
-    // The scope it is made in, for its answer, though the tab may move (STY-149 S3).
+    // EPC-028: Google Sheets-mode fallback (retires with `sheets-publish.ts`).
+    // Bind the write scope synchronously before awaiting so a tab switch never crosses tenants.
     const scope = startScope()
-    const lists = cachedChoiceLists(queryClient, scope.keys)
-    let publishedResult: Awaited<ReturnType<typeof publish>>
-    try {
-      // Settles once the roadmap and its items are read again, or have failed to be.
-      publishedResult = await publish(markedUpdated(sent, today), scope)
-    } catch (error) {
-      store.finishPublish(
-        roadmap.id,
-        scope.letGo()
-          ? null
-          : { action, kind: "failed", error: toAppError(error).kind },
-      )
-      return
-    }
-    const { outcome, readBack } = publishedResult
-    if (scope.letGo()) {
-      store.finishPublish(roadmap.id, null)
-      return
-    }
-    // What it did, as the data source answered, when it says (STY-148 D1).
-    const did =
-      outcome.status === "published" && outcome.public !== undefined
-        ? actionWhile(outcome.public)
-        : action
-    const holding = holdAfterWrite(
-      scope.hold,
-      {
-        write: did,
-        reads: roadmapPageReads(roadmap.id),
-        since: scope.since,
-      },
-      writeAnswer(outcome.status, "published"),
-      readBack,
-    )
-    let notice: PublishNotice | null
-    switch (outcome.status) {
-      case "published": {
-        const published: PublishNotice = { action: did, kind: "published" }
-        const settle = () => {
-          store.update(
-            roadmap.id,
-            (changes) =>
-              settleReadBack(
-                changes,
-                sent,
-                queryClient.getQueryData(scope.keys.items(roadmap.id)),
-              ),
-            { source: "reconcile" },
-          )
-        }
-        if (!holding) {
-          settle()
-          notice = published
-          break
-        }
-        void holding.then(() => {
-          if (scope.letGo()) return
-          settle()
-          store.showNotice(roadmap.id, published)
-        })
-        notice = null
-        break
-      }
-      case "unconfirmed":
-        // Held above, by `holdAfterWrite` (DEF-015).
-        notice = null
-        break
-      case "refused":
-        store.update(
-          roadmap.id,
-          (changes) => discardItems(changes, outcome.missingItems),
-          { source: "reconcile" },
-        )
-        notice = {
-          action,
-          kind: "refused",
-          conflicts: outcome.conflicts,
-          removed: outcome.missingItems.map(({ item, position }) => ({
-            item,
-            position,
-          })),
-        }
-        break
-      case "not-listed":
-        notice = {
-          action,
-          kind: "not-listed",
-          unlisted: unlistedNames(outcome.unlisted, lists),
-        }
-        break
-      case "roadmap-not-found":
-        // Its page says so in place of the roadmap (S6).
-        store.removeRoadmap(roadmap.id)
-        notice = null
-        break
-    }
-    store.finishPublish(roadmap.id, notice)
+    await runSheetsPublish({
+      roadmapId: roadmap.id,
+      sent,
+      today,
+      action,
+      publish,
+      scope,
+      queryClient,
+      store,
+    })
   }
 }

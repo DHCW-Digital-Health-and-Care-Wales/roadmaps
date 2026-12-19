@@ -161,9 +161,12 @@ What agents delivering or reviewing this epic's stories need, beside
   `PlacementJumpRow` live below `placeRef`; trailing `LEFT_OUT` parts release the header
   on forward Tab via `leftOutFocus`). See archived `STY-229` and `STY-250`
   _Contract for dependents_.
-- **Snapshot history panel, dual cursor streams & reconciliation (`STY-188`)**:
+- **Snapshot history panel, dual cursor streams & reconciliation (`STY-188`, `STY-251`)**:
   `SnapshotHistoryPanel` (`DialogContent position="right"`, keeping `DialogHeader` free
-  of focusable controls per `CHO-026`) reads `all` and `published` (`publishedOnly=true`)
+  of focusable controls per `CHO-026`; UI labels **History**, **Version history**,
+  **Saved versions**, **All versions**, **Published versions** and **Load older versions**
+  while keeping internal keys and `/snapshots/$snapshotId` routes unchanged per `STY-251`)
+  reads `all` and `published` (`publishedOnly=true`)
   pages through separate infinite queries under `snapshotKeysFor(personId, tenantSlug)`
   (`.list(roadmapId, filter)`, `refetchInterval: false`). Never assert
   `nextBeforeRevision <= lastSnapshot.revision` (`publishedOnly=true` cursors are publish
@@ -171,7 +174,7 @@ What agents delivering or reviewing this epic's stories need, beside
   `HeldState.draftSession` via `useSnapshotHistoryPanel` (cleared on roadmap change,
   sign-out, person-mismatch and tenant removal); `useRoadmapWriteSettlement` and
   `Refresh` reconcile history via `invalidateRoadmapSnapshots` without touching
-  `roadmapKeysFor`. See archived `STY-188` _Contract for dependents_.
+  `roadmapKeysFor`. See archived `STY-188` and `STY-251` _Contract for dependents_.
 - **Exact-version publication & API-mode unpublish (`STY-218`)**:
   Header **Publish roadmap** and `3A2` **Publish latest** open the latest saved snapshot
   page for review (`useSnapshotPublicationReview`, `PublishVersionDialog`), and API-mode

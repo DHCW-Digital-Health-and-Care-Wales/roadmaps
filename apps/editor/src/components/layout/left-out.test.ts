@@ -51,11 +51,11 @@ describe("leftOutFocus", () => {
   it("lets the header go when focus comes from before a trailing part with no control after it", () => {
     const trailing = strip(`
       <button>Copy link</button>
-      <div data-left-out=""><button>Snapshots</button></div>
+      <div data-left-out=""><button>History</button></div>
     `)
-    const [copyLink, snapshots] = [...trailing.querySelectorAll("button")]
-    if (!copyLink || !snapshots) throw new Error("Not built")
-    expect(leftOutFocus(snapshots, copyLink, trailing)).toBe("release")
+    const [copyLink, history] = [...trailing.querySelectorAll("button")]
+    if (!copyLink || !history) throw new Error("Not built")
+    expect(leftOutFocus(history, copyLink, trailing)).toBe("release")
   })
 
   it("lets the header go when focus comes from after the part, or from nowhere", () => {

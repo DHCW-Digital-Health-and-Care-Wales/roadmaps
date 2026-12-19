@@ -16,8 +16,8 @@ marked _(API only)_ name what the API stores and the editor does not yet use.
   Roadmap index, Worksheet, Item ID
 - [Tenancy and history](#tenancy-and-history): Tenant, Membership, Sign-in identity,
   Admin, Viewer, Assignment, Assigned lead, Scratch, Your private edits, Draft,
-  Change set, Save note, Snapshot, Publication, Published versions, Unpublished draft
-  changes, Retired
+  Change set, Save note, Snapshot, Version history, Publication, Published versions,
+  Unpublished draft changes, Retired
 - [Connection](#connection): Connection, Session, Expired session, Renew, Access token
 - [Problems](#problems): Problem kind, Retryable problem, Forbidden
 - [Languages](#languages): Supported language, Catalogue, Endonym
@@ -166,9 +166,9 @@ roadmap", or "Save and publish" with pending edits) for the public site's next n
 update (ADR-012, STY-035). In API mode, to make a saved **snapshot** of the shared
 **draft** the active **publication** shown on the public site after its next update
 ("Publish now…" after saving, reviewing a saved snapshot via "Publish roadmap",
-"Publish latest" or "Snapshots" and confirming "Publish this version", or the
+"Publish latest" or "History" and confirming "Publish this version", or the
 secondary "Save and publish" shortcut that merges private edits with the shared draft
-and publishes atomically) (ADR-015, STY-187, STY-217, STY-218).
+and publishes atomically) (ADR-015, STY-187, STY-217, STY-218, STY-251).
 _Avoid_: Save (for a published roadmap in Sheets mode, or for making a draft public), sync, push, go live, enable
 
 **Save**:
@@ -401,18 +401,25 @@ _Avoid_: Commit, revision (its number), audit entry
 **Save note**:
 An optional explanation a Product Lead or Admin attaches when saving to the shared draft
 or saving and publishing in API mode, visible to every member of the tenant (including
-Viewers) in the snapshot history panel and on each saved snapshot page, and never on the
-public site (STY-187, STY-217, STY-229, STY-188); _(planned)_ notes on standalone
+Viewers) in the **Version history** panel and on each saved snapshot page, and never on the
+public site (STY-187, STY-217, STY-229, STY-188, STY-251); _(planned)_ notes on standalone
 publication and unpublishing (STY-192).
 _Avoid_: Commit message, comment, summary
 
 **Snapshot**:
 An immutable saved version of a roadmap or a tenant's lists, fixed at the point of a
-change set, browsable by save time in the history panel and addressable read-only by
+change set, browsable by save time in **Version history** and addressable read-only by
 every tenant member in API mode (STY-184, STY-229, STY-188); authorised publishers can
 review and choose any saved snapshot to become the active publication without changing the
-shared draft (STY-218).
+shared draft (STY-218). Interface copy says **saved version** (or **version**) and opens
+the list via **History** / **Version history** (STY-251).
 _Avoid_: Backup, copy
+
+**Version history**:
+The panel opened by **History** on a roadmap or saved snapshot page in API mode, listing
+saved versions under **All versions** (by save order) and **Published versions** (by most
+recent publication) (STY-188, STY-251).
+_Avoid_: Snapshots (in interface copy)
 
 **Publication**:
 The active choice of one snapshot — the latest shared draft or an earlier saved version —
@@ -423,8 +430,9 @@ _Avoid_: Release, live version
 
 **Published versions** _(API only)_:
 The distinct snapshots ever chosen for publication, including the current one if any,
-ordered by most recent publication in the history panel's **Published versions** filter
-(STY-223, STY-188). This records what was chosen, not when the public site showed it.
+ordered by most recent publication in the **Version history** panel's **Published versions**
+filter (STY-223, STY-188, STY-251). This records what was chosen, not when the public site
+showed it.
 
 **Unpublished draft changes** _(API only)_:
 The shared draft is a different saved version from the one currently published,

@@ -658,7 +658,7 @@ export class FakeApi {
 
   /**
    * Adds `count` older snapshots to the NHS Wales App's read-only history list so
-   * pagination (`Load older snapshots`, `STY-188` D15) is reachable in API-mode tests
+   * pagination (`Load older versions`, `STY-188` D15, `STY-251`) is reachable in API-mode tests
    * and screenshots. Read-only stub: nothing is written.
    */
   moreSnapshots(count: number): void {
@@ -1014,7 +1014,7 @@ export class FakeApi {
 
   /**
    * Paginated snapshot list stub (`GET …/snapshots`, STY-223, STY-188): serves
-   * schema-validated `All snapshots` and `Published versions` (`publishedOnly=true`)
+   * schema-validated `All versions` and `Published versions` (`publishedOnly=true`)
    * pages with `beforeRevision` keyset pagination. Read-only: zero writes.
    */
   private async listSnapshotsRoute(

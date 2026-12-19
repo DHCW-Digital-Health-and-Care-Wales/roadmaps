@@ -1,9 +1,9 @@
 # STY-251: Replace Snapshots with History and Version history in editor copy
 
-- **Status**: Proposed — owner selected History, Version history and saved versions taxonomy on 2026-12-19; ready to deliver after STY-250
+- **Status**: Done
 - **Type**: Copy + Docs
 - **Area**: Features/UI + i18n (en + cy) + E2E + Docs
-- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
+- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../../EPC-027-editor-roadmap-editing-on-the-api/README.md)
 - **Depends on**: STY-250 (hard)
 - **Binding ADRs**: ADR-008, ADR-010, ADR-015 §History, §Publication
 - **Suggested model**: Sonnet — focused bilingual copy rename across the history trigger, Version history panel and unreadable-version notice, plus glossary and test updates
@@ -93,7 +93,27 @@ Audited at `7fe800e6c`:
 
 ## Out of scope
 
-- Renaming internal domain/component identifiers, catalogue keys, API routes or the `#/$tenantSlug/roadmaps/$roadmapId/snapshots/$snapshotId` hash route (D2; any URL shape revisit waits for [CHO-107](../chores/CHO-107-switch-editor-from-hash-to-path-routing.md)).
-- Adding publish/unpublish activity rows, publication-period timelines or side-by-side diffs ([STY-192](STY-192-side-by-side-snapshot-comparison-and-change-summary-history.md)).
-- Fixing [DEF-073](../defects/DEF-073-welsh-publish-disclosure-uses-masculine-demonstrative-for-fersiwn.md) (`roadmaps.publishSnapshot.coLeadDisclosure`, tracked separately as `Needs triage`).
-- Read-only snapshot visual framing and pinned-header layout ([STY-250](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-250-unify-read-only-snapshot-framing-and-slim-pinned-header.md)).
+- Renaming internal domain/component identifiers, catalogue keys, API routes or the `#/$tenantSlug/roadmaps/$roadmapId/snapshots/$snapshotId` hash route (D2; any URL shape revisit waits for [CHO-107](../../chores/CHO-107-switch-editor-from-hash-to-path-routing.md)).
+- Adding publish/unpublish activity rows, publication-period timelines or side-by-side diffs ([STY-192](../../EPC-027-editor-roadmap-editing-on-the-api/STY-192-side-by-side-snapshot-comparison-and-change-summary-history.md)).
+- Fixing [DEF-073](../../defects/DEF-073-welsh-publish-disclosure-uses-masculine-demonstrative-for-fersiwn.md) (`roadmaps.publishSnapshot.coLeadDisclosure`, tracked separately as `Needs triage`).
+- Read-only snapshot visual framing and pinned-header layout ([STY-250](STY-250-unify-read-only-snapshot-framing-and-slim-pinned-header.md)).
+
+## Delivery
+
+### Departures
+
+None. All 19 English string values (23 Welsh string values counting the 6-form `loadedOlder_*` plurals) match S1 and S2 verbatim with zero component logic, route, API, domain-type or catalogue-key changes.
+
+### Contract for dependents
+
+- **User-facing history vocabulary**: Editor UI copy speaks **History** (`Hanes`) on the trigger (`roadmaps.snapshots.history.trigger`), **Version history** (`Hanes fersiynau`) on the panel title (`roadmaps.snapshots.history.title`), **Saved versions** (`Fersiynau a gadwyd`) on the list landmark (`roadmaps.snapshots.history.listLabel`), **All versions** | **Published versions** (`Pob fersiwn` | `Fersiynau a gyhoeddwyd`) on the filter, **Load older versions** (`Llwytho fersiynau hŷn`) for pagination, and **saved version** / **version** throughout (including `roadmaps.publishVersion.notice.unreadableBody` referencing **History** / **Hanes**). Explicit **Choose another version** (`roadmaps.snapshots.unreadable.chooseAnother`) overrides on `3R2` recovery and `PublishVersionNotice` remain unchanged.
+- **Unchanged internal contract**: Hash route `#/$tenantSlug/roadmaps/$roadmapId/snapshots/$snapshotId`, API paths (`/snapshots`, `/snapshots/{snapshotId}`), domain/component identifiers (`SnapshotsButton`, `SnapshotHistoryPanel`, `RoadmapSnapshotsRepository`, `snapshotKeysFor`), and catalogue key paths (`roadmaps.snapshots.history.*`, `roadmaps.publishSnapshot.*`, `roadmaps.publishVersion.*`) stay unchanged.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `apps/editor/src/i18n/locales/en.ts` & `cy.ts` (`roadmaps.snapshots.history.trigger` = `"History"` / `"Hanes"`, `roadmaps.publishVersion.notice.unreadableBody` = `"…from History."` / `"…o Hanes."`, `roadmaps.snapshots.unreadable.chooseAnother` untouched); `snapshot-history-panel.test.tsx` (API-mode `History` trigger + Google Sheets omission), `roadmap-snapshot-page-publishing.test.tsx` (`History` trigger, `3R2` `unreadableBody` notice text, and explicit `Choose another version` override), and before/after screenshots (`s1-*`)                                                             |
+| S2       | `apps/editor/src/i18n/locales/en.ts` & `cy.ts` (all S2 keys verbatim, including all 6 Welsh `loadedOlder_*` plural forms); observed `rg -n -i 'snapshot\|ciplun\|giplun\|chiplun\|nghiplun' apps/editor/src/i18n/locales/{en,cy}.ts` returned only key names (`snapshots`, `snapshotUnreadable`, `publishSnapshot`) and JSDoc comments in `en.ts` (12 lines) and 4 key names in `cy.ts` (0 user-facing string values); `snapshot-history-panel.test.tsx`, `use-history-panel-position.test.tsx` (`"Loaded 2 older versions."`), and before/after screenshots (`s2-*`)                                           |
+| S3       | `git diff --stat` confirms zero route, API, domain-type, component-identifier or catalogue-key renames (only JSDoc comments updated alongside locale values and tests); `docs/GLOSSARY.md` updated for **Snapshot**, new **Version history** entry under _Tenancy and history_ (and Contents), **Publish**, **Save note**, and **Published versions**, verified by `pnpm test:docs` (5 files / 420 tests passed)                                                                                                                                                                                                |
+| S4       | `apps/editor/src/i18n/catalogue.test.ts` (part of `pnpm editor:test`, 290 files / 5,260 tests passed), `pnpm typecheck`, `pnpm lint` (0 warnings), `pnpm format:check`, `pnpm knip` (0 unused), `pnpm editor:build`, focused `pnpm editor:test:e2e:api snapshot-history-panel.spec.ts accessibility.spec.ts` (65/65 passed, light + dark axe scans), focused `pnpm editor:test:e2e:full-stack viewing-roadmap-snapshots.spec.ts choosing-published-version.spec.ts` (5/5 passed, including Welsh 375 px phone bottom sheet zero overflow), and before/after screenshots under `.artifacts/screenshots/STY-251/` |

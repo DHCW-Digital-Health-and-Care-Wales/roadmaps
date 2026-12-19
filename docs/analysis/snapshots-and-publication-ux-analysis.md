@@ -34,7 +34,7 @@ The owner chose **1B** and **2B** on 14 December 2026 and **F** on 15 December
 - The 16 December decisions added a two-way filter (ten distinct versions per
   page, preserved while on the same roadmap). On 19 December the owner
   superseded `STY-188` D4/D12's **Snapshots** labels in
-  [STY-251](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-251-replace-snapshots-with-version-history-in-editor-copy.md):
+  [STY-251](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-251-replace-snapshots-with-version-history-in-editor-copy.md):
   interface copy uses **History** for the trigger, **Version history** for the
   panel, **All versions** (by save order) or **Published versions** (by most
   recent publication) for the filter and **Load older versions** for pagination,
@@ -114,7 +114,7 @@ A local-only change cannot be recovered from a different tab or a reload.
 ### What the dates and labels mean
 
 - **All versions** (originally **All snapshots**, renamed by
-  [STY-251](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-251-replace-snapshots-with-version-history-in-editor-copy.md))
+  [STY-251](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-251-replace-snapshots-with-version-history-in-editor-copy.md))
   reads `GET …/snapshots` in descending revision order. A publish consumes
   a revision without adding a snapshot. Use the local save time, author and optional
   note, never a made-up sequence number. Increase time precision for collisions.
@@ -369,7 +369,7 @@ inline notices and everything below the dotted line out of view on all widths.
 
 Later on 19 December the owner superseded `STY-188` D4 and D12's user-facing **Snapshots**
 labels in
-[STY-251](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-251-replace-snapshots-with-version-history-in-editor-copy.md):
+[STY-251](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-251-replace-snapshots-with-version-history-in-editor-copy.md):
 the editor trigger reads **History** (`Hanes`), the panel is titled **Version history**
 (`Hanes fersiynau`), its filters read **All versions** and **Published versions**, and
 pagination and recovery copy speak **versions** / **version history**, keeping `snapshot`

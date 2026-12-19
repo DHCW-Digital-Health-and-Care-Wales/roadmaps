@@ -166,7 +166,7 @@ describe("useHistoryPanelPosition (STY-188 S6–S8, D13–D15)", () => {
     expect(reopenedBody.scrollTop).toBe(0)
   })
 
-  it("restores All snapshots scrollTop after switching to Published versions (including empty) and back in one open panel", () => {
+  it("restores All versions scrollTop after switching to Published versions (including empty) and back in one open panel", () => {
     const rowA = makeRow(V2, 2)
     const rowB = makeRow(V1, 1)
     const content = makeScrollBox(800, 800, "clip")
@@ -188,7 +188,7 @@ describe("useHistoryPanelPosition (STY-188 S6–S8, D13–D15)", () => {
     act(() => {
       hook.update({ filter: "published", hasLoadedData: true, rows: [] })
     })
-    // Switch back to All snapshots after visiting an empty Published view: restores 500px!
+    // Switch back to All versions after visiting an empty Published view: restores 500px!
     act(() => {
       hook.result.current.prepareFilterSwitch()
     })
@@ -310,7 +310,7 @@ describe("useHistoryPanelPosition (STY-188 S6–S8, D13–D15)", () => {
     expect(otherButton).toHaveFocus()
   })
 
-  it("focuses the first newly appended row and announces the count after Load older snapshots (D15)", () => {
+  it("focuses the first newly appended row and announces the count after Load older versions (D15)", () => {
     const r3 = makeRow(V3, 3)
     const r2 = makeRow(V2, 2)
     const r1 = makeRow(V1, 1)
@@ -332,10 +332,10 @@ describe("useHistoryPanelPosition (STY-188 S6–S8, D13–D15)", () => {
     })
 
     expect(link2).toHaveFocus()
-    expect(hook.result.current.announcement).toBe("Loaded 2 older snapshots.")
+    expect(hook.result.current.announcement).toBe("Loaded 2 older versions.")
   })
 
-  it("scrolls an unvisited viewing row into view and restores focus cleanly after Show all snapshots", () => {
+  it("scrolls an unvisited viewing row into view and restores focus cleanly after Show all versions", () => {
     const body = makeScrollBox(400, 400, "auto")
     const viewingNode = makePositionedElement("strong", body, 20, 40)
     viewingNode.tabIndex = -1

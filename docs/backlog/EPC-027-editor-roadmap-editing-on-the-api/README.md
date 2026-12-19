@@ -3,13 +3,12 @@
 - **Status**: Active — `STY-117`, `STY-129`, `STY-133`, `STY-134`, `STY-151`, `STY-138`,
   `STY-139`, `STY-142`, `STY-155`, `STY-149`, `STY-150`, `STY-156`, `STY-180`, `STY-181`,
   `STY-168`, `STY-182`, `STY-169`, `STY-196`, `STY-197`, `STY-170`, `STY-225`, `STY-226`,
-  `STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-228`, `STY-217`, `STY-229`, `STY-188`, `STY-218`, `STY-189`, `STY-219`, `STY-249` and `STY-250` done, with defects
+  `STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-228`, `STY-217`, `STY-229`, `STY-188`, `STY-218`, `STY-189`, `STY-219`, `STY-249`, `STY-250` and `STY-251` done, with defects
   (`DEF-046`, `DEF-058`, `DEF-071` and standalone `DEF-044`).
-  `STY-251` is `Proposed`.
   `STY-245`–`STY-248` and `DEF-056` need grilling.
   `STY-191`, `STY-192` and `STY-195` are placeholders.
-- **Progress**: 35 of 43 terminal. All three drafting UX passes and `STY-249`–`STY-250` are delivered
-  (`STY-225`, `STY-226`, `STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-228`, `STY-217`, `STY-229`, `STY-188`, `STY-218`, `STY-189`, `STY-219`, `STY-249` and `STY-250` done); `STY-251` (`Proposed`, after `STY-250`) replaces "Snapshots" with "History" / "Version history" in editor copy; run the shared-lists UX prototype ahead of grilling `STY-245`–`STY-248`.
+- **Progress**: 36 of 43 terminal. All three drafting UX passes and `STY-249`–`STY-251` are delivered
+  (`STY-225`, `STY-226`, `STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-228`, `STY-217`, `STY-229`, `STY-188`, `STY-218`, `STY-189`, `STY-219`, `STY-249`, `STY-250` and `STY-251` done); run the shared-lists UX prototype ahead of grilling `STY-245`–`STY-248`.
 - **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -241,7 +240,7 @@ keeping the Sheets adapter unaffected until
 | [STY-219](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-219-find-private-edits-and-unpublished-drafts-in-navigation.md)                  | Find private edits and unpublished drafts in navigation                                                  | Features/UI + Routing + i18n (en + cy) + E2E + Docs                           | `STY-189`                                                                                               | ✅    |
 | [STY-249](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-249-align-draft-header-publication-banners-and-actions.md)                       | Align draft header publication banners and actions                                                       | Features/UI + i18n (en + cy) + E2E + Docs                                     | none                                                                                                    | ✅    |
 | [STY-250](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-250-unify-read-only-snapshot-framing-and-slim-pinned-header.md)                  | Unify read-only snapshot framing and slim its pinned header                                              | Features/UI + i18n (en + cy) + E2E + Docs                                     | none                                                                                                    | ✅    |
-| [STY-251](STY-251-replace-snapshots-with-version-history-in-editor-copy.md)                                                                          | Replace Snapshots with History and Version history in editor copy                                        | Features/UI + i18n (en + cy) + E2E + Docs                                     | `STY-250` (hard)                                                                                        |       |
+| [STY-251](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-251-replace-snapshots-with-version-history-in-editor-copy.md)                    | Replace Snapshots with History and Version history in editor copy                                        | Features/UI + i18n (en + cy) + E2E + Docs                                     | `STY-250` (hard)                                                                                        | ✅    |
 | [STY-191](STY-191-background-polling-and-live-co-lead-draft-update-awareness.md)                                                                     | Background polling and live co-lead draft-update awareness (`Placeholder`)                               | Features/UI + Infrastructure + API + i18n (en + cy)                           | `STY-186`, `STY-187`                                                                                    |       |
 | [STY-192](STY-192-side-by-side-snapshot-comparison-and-change-summary-history.md)                                                                    | Side-by-side snapshot comparison and change-summary history (`Placeholder`)                              | API + Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E            | `STY-184`, `STY-188`                                                                                    |       |
 | [STY-195](STY-195-cross-roadmap-save-all-with-batch-reference.md)                                                                                    | Cross-roadmap "Save all" sharing a batch reference (`Placeholder`)                                       | API + Infrastructure + Features/UI + i18n (en + cy) + E2E                     | `STY-183`, `STY-186`, `STY-187`                                                                         |       |
@@ -275,10 +274,10 @@ For API-mode drafting and publishing, the prerequisites `STY-181`, `STY-168`,
 After `STY-183` and `STY-185`, `STY-225`, `STY-226`, `STY-186`, `STY-198`, `STY-227`,
 `STY-187`, `STY-228` and `STY-217` are done (Pass 1 complete), as are `STY-229`, `STY-188`
 and `STY-218` (Pass 2 complete) and `STY-189` and `STY-219` (Pass 3 cards and
-navigation complete). Of the post-delivery tidy-up stories, `STY-249` (draft header
-publication banners and button sizing) and `STY-250` (unified framed-paper
-snapshot views and slimmed pinned header) are done, and `STY-251`
-(History / Version history UI copy taxonomy) follows `STY-250` (`hard`). Follow-on `Placeholder`s `STY-191`, `STY-192` and `STY-195`
+navigation complete). All three post-delivery tidy-up stories — `STY-249` (draft header
+publication banners and button sizing), `STY-250` (unified framed-paper
+snapshot views and slimmed pinned header) and `STY-251`
+(History / Version history UI copy taxonomy, after `STY-250`) — are done. Follow-on `Placeholder`s `STY-191`, `STY-192` and `STY-195`
 follow the core drafting and publishing stories.
 For Tenant Admin shared-lists management, complete `shared-lists-ux-analysis` and `EPC-019`'s
 `STY-078` (settled side panel) before `STY-248` moves `FamiliesSection` onto the side panel

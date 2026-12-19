@@ -52,8 +52,8 @@ export interface RoadmapHeaderProps {
    */
   publicationActions?: ReactNode
   /**
-   * API-mode `Snapshots` history trigger rendered in `PublicationStatus` across both
-   * published (`3A1`–`3A3`) and unpublished (`3A4`) roadmaps (`STY-188` D8, D17).
+   * API-mode **History** trigger rendered in `PublicationStatus` across both
+   * published (`3A1`–`3A3`) and unpublished (`3A4`) roadmaps (`STY-188` D8, D17; `STY-251` S1).
    * Omitted in Google Sheets mode.
    */
   historyAction?: ReactNode
@@ -204,7 +204,7 @@ function joinSlotActions(
  * no "Edit product details", and `access`, under the facts, says who can change it;
  * one who may not publish it (`roadmap.canPublish`) has no "Publish roadmap" or
  * "Unpublish roadmap", and in Google Sheets mode the Not published notice has no action
- * (in API mode it still offers **Snapshots** to every member, STY-188 D8). With neither,
+ * (in API mode it still offers **History** to every member, STY-188 D8, STY-251 S1). With neither,
  * More would hold Refresh alone, so Refresh stands in its place (STY-139 S2, S3, D3),
  * except from a tablet's width once stuck, while the items show under their headings,
  * where More holds the choice of view too, and for a member who may manage the roadmap's

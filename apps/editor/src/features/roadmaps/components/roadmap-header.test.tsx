@@ -228,9 +228,9 @@ describe("RoadmapHeader 3A publication status slot (STY-228)", () => {
         View published version
       </a>
     )
-    const snapshotsButton = <button type="button">Snapshots</button>
+    const historyButton = <button type="button">History</button>
 
-    // 3A2 published draft-ahead: both View published version and Snapshots.
+    // 3A2 published draft-ahead: both View published version and History.
     const draftAhead = createTestRoadmap("nhs-wales-app", "NHS Wales App", {
       published: true,
       canEdit: false,
@@ -243,16 +243,14 @@ describe("RoadmapHeader 3A publication status slot (STY-228)", () => {
     })
     const { rerender } = renderHeader(draftAhead, {
       publicationActions: viewPublished,
-      historyAction: snapshotsButton,
+      historyAction: historyButton,
     })
     expect(
       screen.getByRole("link", { name: "View published version" }),
     ).toBeInTheDocument()
-    expect(
-      screen.getByRole("button", { name: "Snapshots" }),
-    ).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "History" })).toBeInTheDocument()
 
-    // 3A4 unpublished with canPublish=true: Snapshots beside Publish roadmap (no View published version).
+    // 3A4 unpublished with canPublish=true: History beside Publish roadmap (no View published version).
     const unpublishedPublisher = createTestRoadmap(
       "ndr",
       "National Data Resource",
@@ -270,12 +268,10 @@ describe("RoadmapHeader 3A publication status slot (STY-228)", () => {
     rerender(
       headerTree(unpublishedPublisher, {
         publicationActions: viewPublished,
-        historyAction: snapshotsButton,
+        historyAction: historyButton,
       }),
     )
-    expect(
-      screen.getByRole("button", { name: "Snapshots" }),
-    ).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "History" })).toBeInTheDocument()
     expect(
       screen.getByRole("button", { name: "Publish roadmap" }),
     ).toBeInTheDocument()
@@ -283,16 +279,14 @@ describe("RoadmapHeader 3A publication status slot (STY-228)", () => {
       screen.queryByRole("link", { name: "View published version" }),
     ).toBeNull()
 
-    // 3A4 unpublished with canPublish=false (Viewer): Snapshots alone.
+    // 3A4 unpublished with canPublish=false (Viewer): History alone.
     rerender(
       headerTree(
         { ...unpublishedPublisher, canEdit: false, canPublish: false },
-        { historyAction: snapshotsButton },
+        { historyAction: historyButton },
       ),
     )
-    expect(
-      screen.getByRole("button", { name: "Snapshots" }),
-    ).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "History" })).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Publish roadmap" })).toBeNull()
 
     // Published Google Sheets roadmap (draftStatus omitted): renders nothing.
@@ -301,8 +295,8 @@ describe("RoadmapHeader 3A publication status slot (STY-228)", () => {
       canEdit: true,
       canPublish: true,
     })
-    rerender(headerTree(sheetsPublished, { historyAction: snapshotsButton }))
-    expect(screen.queryByRole("button", { name: "Snapshots" })).toBeNull()
+    rerender(headerTree(sheetsPublished, { historyAction: historyButton }))
+    expect(screen.queryByRole("button", { name: "History" })).toBeNull()
   })
 
   it("renders publishLatestAction only on 3A2 draft-ahead, never on 3A1, 3A4 or Google Sheets mode (STY-218 D2)", () => {

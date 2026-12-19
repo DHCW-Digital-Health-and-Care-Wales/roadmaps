@@ -33,9 +33,11 @@ async function publicRoadmapFor(slug: string) {
 
 async function openSnapshotsPanel(page: Page) {
   await backToTop(page)
-  await main(page).getByRole("button", { name: "Snapshots" }).click()
-  const panel = page.getByRole("dialog", { name: "Snapshots" })
-  await expect(panel.getByRole("list", { name: "Snapshots" })).toBeVisible()
+  await main(page).getByRole("button", { name: "History" }).click()
+  const panel = page.getByRole("dialog", { name: "Version history" })
+  await expect(
+    panel.getByRole("list", { name: "Saved versions" }),
+  ).toBeVisible()
   return panel
 }
 
@@ -195,7 +197,7 @@ test("publishes v1, keeps v1 public while v2 is drafted (verified by a Viewer), 
   expect(revertedPublic?.items.map((item) => item.title.en)).toEqual([v1Item])
 
   // Both history filters reconcile: v1 is first in Published versions and marked Published,
-  // while All snapshots keeps v2 as Latest draft and v1 as Published (D9).
+  // while All versions keeps v2 as Latest draft and v1 as Published (D9).
   const panelAfterRollback = await openSnapshotsPanel(page)
   const allRows = panelAfterRollback.getByRole("listitem")
   await expect(allRows.filter({ hasText: noteV2 })).toContainText(

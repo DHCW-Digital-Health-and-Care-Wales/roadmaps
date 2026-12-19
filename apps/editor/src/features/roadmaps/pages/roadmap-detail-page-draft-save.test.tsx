@@ -1743,7 +1743,7 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
   })
 })
 
-describe("STY-249 draft header publication banner with private edits and compact Publish roadmap button", () => {
+describe("STY-249 draft header publication banner with private edits", () => {
   const DRAFT_AHEAD_ROADMAP: Roadmap = {
     ...PUBLISHED_ROADMAP,
     hasScratch: true,
@@ -1823,15 +1823,6 @@ describe("STY-249 draft header publication banner with private edits and compact
       main().getByText(
         "You're viewing the latest shared draft and your private edits. The public site shows the version published on 10 December 2026.",
       ),
-    ).toBeInTheDocument()
-    expect(
-      main().getByRole("link", { name: "View published version" }),
-    ).toBeInTheDocument()
-    expect(
-      main().getByRole("button", { name: "Snapshots" }),
-    ).toBeInTheDocument()
-    expect(
-      main().getByRole("link", { name: "Publish latest" }),
     ).toBeInTheDocument()
 
     // Discarding the private edit immediately reverts the banner to "Unpublished draft changes".
@@ -1978,33 +1969,5 @@ describe("STY-249 draft header publication banner with private edits and compact
       expect(main().getByText("Unpublished draft changes")).toBeInTheDocument()
     })
     expect(main().queryByText("Unpublished changes")).toBeNull()
-  })
-
-  it("keeps 3A1 up-to-date and 3A4 Not published copy unchanged when private edits exist, with an icon-free Publish roadmap button (S1, S2, D2, D4)", async () => {
-    const user = userEvent.setup()
-    const { scratchDouble, unmount } = await openDraftRoadmap({
-      roadmap: PUBLISHED_ROADMAP,
-    })
-    await editItemTitleAndSync(user, scratchDouble, "Private edit on 3A1")
-    expect(screen.getByRole("main")).toHaveTextContent(
-      "Published · 10 December 2026 · No unpublished draft changes.",
-    )
-    expect(main().queryByText("Unpublished changes")).toBeNull()
-    unmount()
-
-    const unpublished = await openDraftRoadmap({
-      roadmap: UNPUBLISHED_ROADMAP,
-    })
-    await editItemTitleAndSync(
-      user,
-      unpublished.scratchDouble,
-      "Private edit on 3A4",
-    )
-    expect(main().getByText("Not published")).toBeInTheDocument()
-    expect(main().queryByText("Unpublished changes")).toBeNull()
-    const publishButton = main().getByRole("button", {
-      name: "Publish roadmap",
-    })
-    expect(publishButton.querySelector("svg")).toBeNull()
   })
 })

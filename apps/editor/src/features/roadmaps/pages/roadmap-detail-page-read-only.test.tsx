@@ -405,9 +405,9 @@ describe("A roadmap's page to a member who may not change it (STY-139)", () => {
 
 describe("API-mode 3A draft and publication status cue for read-only members (STY-228 S2, STY-249 S1)", () => {
   it.each([
-    { label: "Viewer", permissions: [] as const },
+    { label: "a Viewer", permissions: [] as const },
     {
-      label: "unassigned Product Lead",
+      label: "an unassigned Product Lead",
       permissions: [
         "roadmaps:create",
         "roadmaps:edit",
@@ -416,7 +416,7 @@ describe("API-mode 3A draft and publication status cue for read-only members (ST
       ] as const,
     },
   ])(
-    "shows the 3A3 unpublished draft changes cue to a $label with zero edit/publish clutter, zero private-edit wording and zero GET /scratch calls",
+    "shows the 3A3 unpublished draft changes cue to $label with zero edit/publish clutter, zero private-edit wording and zero GET /scratch calls",
     async ({ permissions }) => {
       const scratchDouble = createControlledScratchRepository()
       const repository = createInMemoryRoadmapRepository(

@@ -29,7 +29,6 @@ import { AppError, type AppErrorKind } from "@/lib/errors"
 import type { EditingHoldReason } from "./editing-hold-context"
 import type { PublishNotice } from "./pending-changes-store"
 import type { PublishSnapshotOutcome as PublishSnapshotNoticeOutcome } from "./publish-snapshot-notice"
-import type { UnpublishRoadmapNoticeOutcome } from "./use-unpublish-roadmap"
 
 export type ScratchSyncPhase =
   | "idle"
@@ -81,6 +80,20 @@ export type UnpublishRoadmapActionOutcome =
   | { readonly status: "blocked" }
   | { readonly status: "let-go" }
 
+export type UnpublishRoadmapNoticeOutcome =
+  | { readonly kind: "unpublished" }
+  | { readonly kind: "already-unpublished" }
+  | { readonly kind: "refresh-failed"; readonly error: AppErrorKind }
+  | { readonly kind: "forbidden"; readonly editLost: boolean }
+  | { readonly kind: "failed"; readonly error: AppErrorKind }
+
+export type SaveSettlement =
+  | {
+      readonly settleNow: true
+      readonly items?: readonly RoadmapItem[] | undefined
+    }
+  | { readonly settleNow: false }
+
 export interface SaveActionOptions {
   /** Optional local calendar date (`YYYY-MM-DD`) for "Mark as updated today" (D9, D16). */
   readonly today?: string | undefined
@@ -96,13 +109,7 @@ export interface SaveActionOptions {
     readonly public: boolean
     readonly roadmap: Roadmap
     readonly replayed: boolean
-  }) => Promise<
-    | {
-        readonly settleNow: true
-        readonly items?: readonly RoadmapItem[] | undefined
-      }
-    | { readonly settleNow: false }
-  >
+  }) => Promise<SaveSettlement>
 }
 
 export type BlockedResult<T> =
@@ -308,6 +315,19 @@ function unauthenticatedError(): AppError {
 
 function forbiddenError(): AppError {
   return new AppError("forbidden", { status: 403 })
+}
+
+/** Unlike Save, standalone publication needs no attachment, edit right or scratch. */
+export function blockedPublicationOutcome(
+  phase: ScratchSyncPhase,
+  roadmap: Pick<Roadmap, "canPublish">,
+): BlockedResult<{ readonly status: "blocked" }> | null {
+  if (phase === "unauthenticated") {
+    return { kind: "reject", error: unauthenticatedError() }
+  }
+  return roadmap.canPublish
+    ? null
+    : { kind: "resolve", outcome: { status: "blocked" } }
 }
 
 /** Single phase-to-outcome mapping for `discard()`, shared by enqueue and pump. */

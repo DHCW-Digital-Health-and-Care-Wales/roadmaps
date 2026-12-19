@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router"
 import { ArrowLeftIcon, EyeIcon, HistoryIcon } from "lucide-react"
-import { type ReactNode, type RefObject, use } from "react"
+import type { ReactNode, RefObject } from "react"
 import { useTranslation } from "react-i18next"
 
 import { LEFT_OUT } from "@/components/layout/left-out"
@@ -8,11 +8,11 @@ import {
   PAGE_CONTAINER_BLEED_CLASSES,
   PAGE_CONTAINER_WIDTH_CLASSES,
 } from "@/components/layout/page-container"
+import { actionLinkClasses } from "@/components/layout/text-link-classes"
 import {
   STICKY_HEADER_FIXED_CLASSES,
   usePinnedHeader,
-} from "@/components/layout/sticky-header"
-import { actionLinkClasses } from "@/components/layout/text-link-classes"
+} from "@/components/layout/use-pinned-header"
 import type {
   EffectiveSnapshotStatus,
   RoadmapSnapshotDetail,
@@ -22,9 +22,8 @@ import { cn } from "@/lib/utils"
 
 import { useCopySnapshotLink } from "../hooks/use-copy-snapshot-link"
 import type { ItemsView } from "../hooks/use-items-view"
-import { tenantLinks, useWorkspaceLinks } from "../navigation/workspace-links"
+import { useWorkspaceLinks } from "../navigation/workspace-links"
 import type { PlacementNavigation } from "../placement-navigation/use-placement-navigation"
-import { RoadmapScopeContext } from "../roadmap-scope"
 import { snapshotBannerFacts } from "../snapshot-banner-facts"
 import {
   CopySnapshotLinkButton,
@@ -83,7 +82,6 @@ export function FramedPaperSnapshot({
 }: FramedPaperSnapshotProps) {
   const { t } = useTranslation()
   const tablet = useMediaQuery(TABLET_WIDTH)
-  const tenantSlug = use(RoadmapScopeContext)
   const links = useWorkspaceLinks()
   const copyLink = useCopySnapshotLink()
   const { placeRef, headerRef, stuck, flowHeight, onFocus } = usePinnedHeader()
@@ -240,10 +238,10 @@ export function FramedPaperSnapshot({
                         {note}
                       </p>
                     )}
-                    {tenantSlug !== null &&
+                    {"snapshot" in links &&
                       status.otherPublishedSnapshotId !== null && (
                         <Link
-                          {...tenantLinks(tenantSlug).snapshot(
+                          {...links.snapshot(
                             roadmapId,
                             status.otherPublishedSnapshotId,
                           )}

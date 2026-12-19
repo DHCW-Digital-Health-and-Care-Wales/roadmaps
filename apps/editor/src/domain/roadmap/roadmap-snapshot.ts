@@ -24,10 +24,7 @@ type SnapshotKind =
   | "migration"
   | "redaction"
 
-/**
- * Shared metadata for one stored roadmap snapshot (STY-184 D5, D8–D9). Reused by the
- * single-snapshot detail read (STY-229) and the paginated snapshots list (STY-188).
- */
+/** Metadata for one stored roadmap snapshot (STY-184 D5, D8–D9, STY-229). */
 export interface RoadmapSnapshotMetadata {
   readonly id: string
   readonly revision: number

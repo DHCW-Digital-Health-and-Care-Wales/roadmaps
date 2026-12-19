@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router"
 import { ArrowLeftIcon } from "lucide-react"
-import { type RefObject, use } from "react"
+import type { RefObject } from "react"
 import { useTranslation } from "react-i18next"
 
 import { actionLinkClasses } from "@/components/layout/text-link-classes"
@@ -12,8 +12,7 @@ import type {
 import { cn } from "@/lib/utils"
 
 import { useCopySnapshotLink } from "../hooks/use-copy-snapshot-link"
-import { tenantLinks, useWorkspaceLinks } from "../navigation/workspace-links"
-import { RoadmapScopeContext } from "../roadmap-scope"
+import { useWorkspaceLinks } from "../navigation/workspace-links"
 import { snapshotBannerFacts } from "../snapshot-banner-facts"
 import {
   CopySnapshotLinkButton,
@@ -41,7 +40,6 @@ export function LatestDraftSnapshotBanner({
   bannerRef,
 }: LatestDraftSnapshotBannerProps) {
   const { t } = useTranslation()
-  const tenantSlug = use(RoadmapScopeContext)
   const links = useWorkspaceLinks()
   const copyLink = useCopySnapshotLink()
 
@@ -115,12 +113,9 @@ export function LatestDraftSnapshotBanner({
         </p>
       )}
 
-      {tenantSlug !== null && status.otherPublishedSnapshotId !== null && (
+      {"snapshot" in links && status.otherPublishedSnapshotId !== null && (
         <Link
-          {...tenantLinks(tenantSlug).snapshot(
-            roadmapId,
-            status.otherPublishedSnapshotId,
-          )}
+          {...links.snapshot(roadmapId, status.otherPublishedSnapshotId)}
           className={cn(
             actionLinkClasses,
             "w-fit text-link hover:text-link-hover",

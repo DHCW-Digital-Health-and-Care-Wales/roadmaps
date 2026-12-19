@@ -42,9 +42,8 @@ export interface RoadmapHeaderProps {
   access: ReactNode
   /**
    * Trailing action(s) in `PublicationStatus` when published in API mode (STY-229
-   * `View published version`; extended by STY-188 `Snapshots` and STY-218 `Publish
-   * latest`). Ignored when unpublished (`NotPublishedNotice` keeps `Publish roadmap`)
-   * and in Google Sheets mode.
+   * `View published version`). Ignored when unpublished (`NotPublishedNotice` keeps
+   * `Publish roadmap`) and in Google Sheets mode.
    */
   publicationActions?: ReactNode
   /**

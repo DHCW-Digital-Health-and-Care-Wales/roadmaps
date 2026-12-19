@@ -56,7 +56,7 @@ export interface DraftSnapshotReturnOptions {
   readonly tenantSlug: string | null
   readonly roadmapId: string
   /** Wait until items and organisations are rendered before applying saved `scrollY`. */
-  readonly itemsReady: boolean
+  readonly contentReady: boolean
   readonly triggerRef: RefObject<HTMLAnchorElement | null>
   readonly headingRef: RefObject<HTMLHeadingElement | null>
 }
@@ -77,7 +77,7 @@ export interface DraftSnapshotReturnOptions {
 export function useDraftSnapshotReturn({
   tenantSlug,
   roadmapId,
-  itemsReady,
+  contentReady,
   triggerRef,
   headingRef,
 }: DraftSnapshotReturnOptions) {
@@ -101,7 +101,7 @@ export function useDraftSnapshotReturn({
   }, [draftSession, headingRef, roadmapId, tenantSlug, triggerRef])
 
   useEffect(() => {
-    if (!itemsReady || pendingScrollYRef.current === null) return
+    if (!contentReady || pendingScrollYRef.current === null) return
     let unsubscribe: (() => void) | undefined
     const applyScroll = () => {
       unsubscribe?.()
@@ -124,7 +124,7 @@ export function useDraftSnapshotReturn({
     }
     applyScroll()
     return undefined
-  }, [itemsReady, router])
+  }, [contentReady, router])
 
   useEffect(
     () => () => {

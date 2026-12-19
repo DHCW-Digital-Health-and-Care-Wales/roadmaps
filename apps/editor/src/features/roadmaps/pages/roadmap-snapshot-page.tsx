@@ -16,7 +16,6 @@ import {
 } from "@/domain/roadmap/roadmap-snapshot"
 import { ConnectButton } from "@/features/auth/components/connect-button"
 import { useAuth } from "@/features/auth/use-auth"
-import type { AppError } from "@/lib/errors"
 import { TABLET_WIDTH, useMediaQuery } from "@/lib/use-media-query"
 import { cn } from "@/lib/utils"
 
@@ -41,7 +40,7 @@ import { useRoadmapLeads } from "../hooks/use-roadmap-leads"
 import { useRoadmapSnapshot } from "../hooks/use-roadmap-snapshot"
 import { useRoadmap } from "../hooks/use-roadmaps"
 import { useRoadmapsProblem } from "../hooks/use-roadmaps-problem"
-import { tenantLinks, useWorkspaceLinks } from "../navigation/workspace-links"
+import { useWorkspaceLinks } from "../navigation/workspace-links"
 import { useKeepInViewOnViewChange } from "../placement-navigation/use-keep-in-view"
 import { usePlacementNavigation } from "../placement-navigation/use-placement-navigation"
 import { RoadmapScopeContext } from "../roadmap-scope"
@@ -164,6 +163,22 @@ export function RoadmapSnapshotPage({
   const outcome = snapshotQuery.data
 
   if (outcome?.status === "loaded" && resolvedRoadmap) {
+    const alertProblem = snapshotProblem ?? listProblem
+    const notice = alertProblem ? (
+      <RoadmapsErrorState
+        variant="alert"
+        subject={snapshotProblem ? "snapshot" : "roadmaps"}
+        error={alertProblem}
+        onRetry={() => {
+          if (snapshotProblem) void snapshotQuery.refetch(JOIN_READ)
+          if (listProblem) void roadmapQuery.refetch(JOIN_READ)
+        }}
+        retrying={
+          (snapshotProblem !== null && snapshotQuery.isFetching) ||
+          (listProblem !== null && listFetching)
+        }
+      />
+    ) : undefined
     return (
       <section className="flex flex-1 flex-col">
         <LoadedSnapshotView
@@ -172,20 +187,11 @@ export function RoadmapSnapshotPage({
           snapshot={outcome.snapshot}
           snapshotUpdatedAt={snapshotQuery.dataUpdatedAt}
           roadmapUpdatedAt={roadmapQuery.dataUpdatedAt}
-          alertProblem={snapshotProblem ?? listProblem}
-          alertSubject={snapshotProblem ? "snapshot" : "roadmaps"}
+          notice={notice}
           fetching={snapshotQuery.isFetching || listFetching}
-          retrying={
-            (snapshotProblem !== null && snapshotQuery.isFetching) ||
-            (listProblem !== null && listFetching)
-          }
           onRefresh={() => {
             void roadmapQuery.refetch(JOIN_READ)
             void snapshotQuery.refetch(JOIN_READ)
-          }}
-          onRetry={() => {
-            if (snapshotProblem) void snapshotQuery.refetch(JOIN_READ)
-            if (listProblem) void roadmapQuery.refetch(JOIN_READ)
           }}
         />
       </section>
@@ -211,9 +217,9 @@ export function RoadmapSnapshotPage({
           action={
             <div className="flex flex-wrap items-center gap-3">
               {backToDraftAction}
-              {publishedId !== null && (
+              {"snapshot" in links && publishedId !== null && (
                 <Link
-                  {...tenantLinks(tenantSlug).snapshot(roadmapId, publishedId)}
+                  {...links.snapshot(roadmapId, publishedId)}
                   className={cn(buttonVariants({ variant: "secondary" }))}
                 >
                   {t("roadmaps.draftStatus.viewPublished")}
@@ -269,12 +275,9 @@ interface LoadedSnapshotViewProps {
   snapshot: RoadmapSnapshotDetail
   snapshotUpdatedAt: number
   roadmapUpdatedAt: number
-  alertProblem: AppError | null
-  alertSubject: "snapshot" | "roadmaps"
+  notice?: ReactNode
   fetching: boolean
-  retrying: boolean
   onRefresh: () => void
-  onRetry: () => void
 }
 
 function LoadedSnapshotView({
@@ -282,12 +285,9 @@ function LoadedSnapshotView({
   snapshot,
   snapshotUpdatedAt,
   roadmapUpdatedAt,
-  alertProblem,
-  alertSubject,
+  notice,
   fetching,
-  retrying,
   onRefresh,
-  onRetry,
 }: LoadedSnapshotViewProps) {
   const { t } = useTranslation()
   const tablet = useMediaQuery(TABLET_WIDTH)
@@ -326,16 +326,6 @@ function LoadedSnapshotView({
     onRefresh()
     leads.refetch(JOIN_READ)
   }
-
-  const notice = alertProblem ? (
-    <RoadmapsErrorState
-      variant="alert"
-      subject={alertSubject}
-      error={alertProblem}
-      onRetry={onRetry}
-      retrying={retrying}
-    />
-  ) : undefined
 
   const access = <AssignedLeads roadmap={roadmap} leads={leads} />
 

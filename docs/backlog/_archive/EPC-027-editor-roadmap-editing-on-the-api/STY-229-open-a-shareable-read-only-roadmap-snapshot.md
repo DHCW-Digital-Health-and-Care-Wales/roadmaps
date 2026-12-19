@@ -122,8 +122,9 @@ snapshotId, options?)` — ready for `STY-188` to add `listSnapshots`), and
   - `RoadmapHeaderProps.publicationActions` feeds `PublicationStatus`'s `action` slot when
     published in API mode (currently **View published version**).
   - `FramedPaperSnapshot` (sharing `usePinnedHeader` and `STICKY_HEADER_FIXED_CLASSES`
-    with `StickyHeader`) and `LatestDraftSnapshotBanner` render older snapshots and the
-    latest shared draft respectively.
+    in `components/layout/use-pinned-header.ts` with `StickyHeader`) and
+    `LatestDraftSnapshotBanner` render older snapshots and the latest shared draft
+    respectively.
   - `ReadOnlyRoadmapItems` (`components/read-only-roadmap-items.tsx`) renders saved
     snapshot items directly through `RoadmapItemCard` / `CompactItemRow` without touching
     `PendingChangesStore` or weakening `RoadmapItems`'s editing props; shared header and

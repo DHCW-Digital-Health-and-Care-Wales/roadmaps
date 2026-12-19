@@ -18,8 +18,7 @@ export type ReadSnapshotOutcome =
 
 /**
  * API-only domain port for reading saved roadmap snapshots (ADR-002, STY-188 D2, D17,
- * STY-229 D1–D2). Extended by STY-188 with paginated list reads (`listSnapshots`).
- * Google Sheets mode has no snapshots and never binds an implementation.
+ * STY-229 D1–D2). Google Sheets mode has no snapshots and never binds an implementation.
  */
 export interface RoadmapSnapshotsRepository {
   getSnapshot(

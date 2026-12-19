@@ -264,7 +264,7 @@ function RoadmapView({
   const { recordTriggerVisit } = useDraftSnapshotReturn({
     tenantSlug,
     roadmapId: roadmap.id,
-    itemsReady: items.data !== undefined && organisations.data !== undefined,
+    contentReady: items.data !== undefined && organisations.data !== undefined,
     triggerRef: viewPublishedLinkRef,
     headingRef,
   })

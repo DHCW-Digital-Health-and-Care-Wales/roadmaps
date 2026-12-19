@@ -15,14 +15,14 @@ import {
   usePendingChangesStore,
 } from "./pending-changes-context"
 import { type PinnedDraftPublish } from "./pending-changes-store"
-import type { PublishSnapshotOutcome } from "./publish-snapshot-notice"
 import {
-  executePublishSnapshotWrite,
   isSameControllerScope,
   type PublicationControllerScope,
   retainPublicationNotice,
   type ScopedPublicationNotice,
-} from "./settle-publication-write"
+} from "./publication-dialog-scope"
+import type { PublishSnapshotOutcome } from "./publish-snapshot-notice"
+import { executePublishSnapshotWrite } from "./publish-snapshot-write"
 import {
   useScratchSyncController,
   useScratchSyncSnapshot,
@@ -72,6 +72,7 @@ interface PublishSnapshotReducerState {
 
 interface PublishSnapshotSyncInput {
   readonly scope: PublicationControllerScope
+  readonly noticeLetGo: boolean
   readonly canPublish: boolean
 }
 
@@ -124,6 +125,11 @@ function buildPublishSnapshotQuestion(
   }
 }
 
+/**
+ * Pure, idempotent render-time reconciliation for React's "adjusting state when a prop
+ * changes" pattern: returns `state` by reference once converged so render-phase `sync`
+ * dispatches settle in one pass without looping.
+ */
 function reconcilePublishSnapshotState(
   state: PublishSnapshotReducerState,
   input: PublishSnapshotSyncInput,
@@ -136,6 +142,7 @@ function reconcilePublishSnapshotState(
       noticeState: retainPublicationNotice(
         next.noticeState,
         (notice) => notice.kind === "failed" && notice.error === "forbidden",
+        input.noticeLetGo,
       ),
       open: next.open && next.confirmed === null ? false : next.open,
     }
@@ -210,8 +217,11 @@ export function usePublishSnapshot(
     createInitialPublishSnapshotState,
   )
 
+  // React's "adjusting state when a prop changes" pattern: `reconcilePublishSnapshotState`
+  // is idempotent and returns `state` unchanged once settled, converging in one pass.
   const syncInput: PublishSnapshotSyncInput = {
     scope: currentScope,
+    noticeLetGo: state.noticeState?.scope.letGo() ?? false,
     canPublish: roadmap.canPublish,
   }
   const synced = reconcilePublishSnapshotState(state, syncInput)
@@ -292,12 +302,12 @@ export function usePublishSnapshot(
         },
         onChanged: (_freshRoadmap, writeScope) => {
           setNotice({ kind: "changed" }, writeScope)
-          return true
+          return "close"
         },
         onUnreadable: (writeScope) => {
           setNotice({ kind: "snapshot-unreadable" }, writeScope)
         },
-        onUnauthenticated: () => true,
+        onUnauthenticated: () => "close",
         onForbidden: (_refreshed, writeScope) => {
           setNotice({ kind: "failed", error: "forbidden" }, writeScope)
         },

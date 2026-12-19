@@ -1,6 +1,6 @@
 # CHO-125: Consolidate API publication review hook state transitions behind unchanged hook seams
 
-- **Status**: Done — consolidated all three API publication hooks (`useSnapshotPublicationReview`, `useUnpublishRoadmap`, `usePublishSnapshot`) onto explicit `useReducer` state machines with shared publication write settlement and scope-keyed notice retention in `settle-publication-write.ts`, preserving public seams and `100%` React Compiler coverage, and pruned `use-snapshot-publication-review.ts` from `apps/editor/eslint-suppressions.json`
+- **Status**: Done — consolidated all three API publication hooks (`useSnapshotPublicationReview`, `useUnpublishRoadmap`, `usePublishSnapshot`) onto explicit pure `useReducer` state machines with cohesive shared helpers (`publication-dialog-scope.ts`, `settle-publication-write.ts`, `publish-snapshot-write.ts`), preserving public seams and `100%` React Compiler coverage, and pruned `use-snapshot-publication-review.ts` from `apps/editor/eslint-suppressions.json`
 - **Type**: Refactor
 - **Area**: Features/UI
 - **Epic**: standalone
@@ -55,20 +55,26 @@ At commit `3ac112410`:
   - `SnapshotPublishNoticeOutcome`, `SnapshotPublicationReviewState` and `useSnapshotPublicationReview` (`use-snapshot-publication-review.ts`);
   - `UnpublishRoadmapState` and `useUnpublishRoadmap` (`use-unpublish-roadmap.ts`);
   - `PublishSnapshotState` and `usePublishSnapshot` (`use-publish-snapshot.ts`).
-- Shared publication settlement and scope-keyed notice retention live in `settle-publication-write.ts` (`PublicationControllerScope`, `isSameControllerScope`, `ScopedPublicationNotice`, `retainPublicationNotice`, `createPublicationSettler` with `patchListed`, and `executePublishSnapshotWrite` shared by `useSnapshotPublicationReview` and `usePublishSnapshot`).
-- Every hook keeps its own pure reducer and idempotent render-time reconciliation function (`reviewReducer`/`reconcileReviewState`, `unpublishReducer`/`reconcileUnpublishState`, `publishSnapshotReducer`/`reconcilePublishSnapshotState`), preserving dialog closing-animation state (`trigger`, `asked`, `expectedPublishedSnapshotId`), start-bound tenant/person `RoadmapWriteScope` (`scope.letGo()`), same-session `403` forbidden-notice retention, `3R3` expired-session recheck without auto-submit, `3W1`/`3W4`/already-published conflict handling, `3R2` unreadable snapshot guard, `3W2` lost-answer write holds, and server-timestamp publication precedence (`D6`).
-- Cognitive complexity across all four modules is now well within the `15` cap (with zero new `ALLOWED` entries in `apps/editor/build/lint-exceptions.test.ts` per `CHO-119` D7):
-  - `settle-publication-write.ts`: `maxCog 3`
+- Shared publication mechanics are separated into three single-concept modules:
+  - `publication-dialog-scope.ts`: `PublicationDialogSettlement` (`"close" | "keep-open" | "expired"`), `PublicationControllerScope`, `isSameControllerScope`, `ScopedPublicationNotice` and pure `retainPublicationNotice`;
+  - `settle-publication-write.ts`: `SettledPublicationWrite` and `createPublicationSettler` (cache patching under server-timestamp precedence via `patchListed`, write settlement, read-back `WriteHold` and shared failure tail);
+  - `publish-snapshot-write.ts`: `executePublishSnapshotWrite` (shared `POST …/publish` execution and outcome routing for `useSnapshotPublicationReview` and `usePublishSnapshot`).
+- Every hook keeps its own strictly pure reducer and idempotent render-time reconciliation function (`reviewReducer`/`reconcileReviewState`, `unpublishReducer`/`reconcileUnpublishState`, `publishSnapshotReducer`/`reconcilePublishSnapshotState`), pre-evaluating `noticeLetGo` in render and preserving dialog closing-animation state (`trigger`, `asked`, `expectedPublishedSnapshotId`), start-bound tenant/person `RoadmapWriteScope` (`scope.letGo()`), same-session `403` forbidden-notice retention, `3R3` expired-session recheck without auto-submit, `3W1`/`3W4`/already-published conflict handling, `3R2` unreadable snapshot guard, `3W2` lost-answer write holds, and server-timestamp publication precedence (`D6`).
+- Cognitive complexity across all six edited/added production modules is well within the `15` cap (with zero new `ALLOWED` entries in `apps/editor/build/lint-exceptions.test.ts` per `CHO-119` D7):
+  - `publication-dialog-scope.ts`: `maxCog 3`
+  - `settle-publication-write.ts`: `maxCog 2`
+  - `publish-snapshot-write.ts`: `maxCog 2`
   - `use-snapshot-publication-review.ts`: `maxCog 12` (down from `21`; pruned from `apps/editor/eslint-suppressions.json`)
   - `use-unpublish-roadmap.ts`: `maxCog 8` (down from `13`)
   - `use-publish-snapshot.ts`: `maxCog 6` (down from `10`)
-- Internal dependency graph across the six API publication editing modules is acyclic (verified across value, type-only and re-export edges) and respects `ADR-002` layer boundaries:
-  1. Leaves (no edges into the cluster): `settle-publication-write.ts`, `use-publication-recheck.ts`.
-  2. `use-snapshot-private-edits.ts` → `use-publication-recheck.ts`.
-  3. `use-snapshot-publication-review.ts` → `settle-publication-write.ts`, `use-publication-recheck.ts`, `use-snapshot-private-edits.ts`.
-  4. `use-unpublish-roadmap.ts` → `settle-publication-write.ts`, `use-publication-recheck.ts`.
-  5. `use-publish-snapshot.ts` → `settle-publication-write.ts`.
-- Existing test files stayed intact without splitting (the modules kept their single-file hook boundaries); baseline and post-refactor case counts match 1:1 (`14` + `10` + `5` + `18` + `10` = `57` focused hook/page tests, plus `1,689` tests across `105` files in `vitest related`).
+- Internal dependency graph across the eight API publication editing modules is acyclic (verified across value, type-only and re-export edges) and respects `ADR-002` layer boundaries:
+  1. Leaves (no edges into the cluster): `publication-dialog-scope.ts`, `settle-publication-write.ts`, `use-publication-recheck.ts`.
+  2. `publish-snapshot-write.ts` → `publication-dialog-scope.ts`, `settle-publication-write.ts`.
+  3. `use-snapshot-private-edits.ts` → `use-publication-recheck.ts`.
+  4. `use-snapshot-publication-review.ts` → `publication-dialog-scope.ts`, `publish-snapshot-write.ts`, `use-publication-recheck.ts`, `use-snapshot-private-edits.ts`.
+  5. `use-unpublish-roadmap.ts` → `publication-dialog-scope.ts`, `settle-publication-write.ts`, `use-publication-recheck.ts`.
+  6. `use-publish-snapshot.ts` → `publication-dialog-scope.ts`, `publish-snapshot-write.ts`.
+- All baseline test cases stayed intact without splitting, and two targeted `ADR-018`/`ADR-019` person- and permission-isolation tests were added to both `use-snapshot-publication-review.test.tsx` (`14 → 16`) and `use-unpublish-roadmap.test.tsx` (`10 → 12`) following Round 1 security review (`61` focused hook/page tests total, plus `1,693` tests across `105` files in `vitest related`).
 - Google Sheets `use-published-state.ts` was untouched (`CHO-119` D4).
 - Interface-change candidates logged: none.
 
@@ -79,4 +85,4 @@ At commit `3ac112410`:
 | Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | S1       | `apps/editor/eslint-suppressions.json` (`use-snapshot-publication-review.ts` pruned); `apps/editor/build/lint-exceptions.test.ts` (`allows only the listed exceptions`); `apps/editor/build/react-compiler-coverage.test.ts` (`compiles every non-test editor source file with zero bailouts`); observed static checks (`pnpm editor:lint`, `pnpm editor:typecheck`, `pnpm editor:build`, `pnpm knip`, `pnpm format:check`, `pnpm test:docs`) and acyclic import-graph check. |
-| S1       | `apps/editor/src/features/roadmaps/editing/use-snapshot-publication-review.test.tsx` (`14/14`), `use-unpublish-roadmap.test.tsx` (`10/10`), `use-publish-snapshot.test.tsx` (`5/5`), `apps/editor/src/features/roadmaps/pages/roadmap-snapshot-page.test.tsx` (`18/18`), `roadmap-snapshot-page-publishing.test.tsx` (`10/10`), and `vitest related` across `105` test files (`1,689/1,689`).                                                                                 |
+| S1       | `apps/editor/src/features/roadmaps/editing/use-snapshot-publication-review.test.tsx` (`16/16`), `use-unpublish-roadmap.test.tsx` (`12/12`), `use-publish-snapshot.test.tsx` (`5/5`), `apps/editor/src/features/roadmaps/pages/roadmap-snapshot-page.test.tsx` (`18/18`), `roadmap-snapshot-page-publishing.test.tsx` (`10/10`), and `vitest related` across `105` test files (`1,693/1,693`).                                                                                 |

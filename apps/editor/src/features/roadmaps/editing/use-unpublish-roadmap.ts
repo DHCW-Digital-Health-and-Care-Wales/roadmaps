@@ -25,16 +25,17 @@ import {
   usePendingChangesStore,
 } from "./pending-changes-context"
 import type { PendingChangesStore } from "./pending-changes-store"
+import {
+  isSameControllerScope,
+  type PublicationControllerScope,
+  type PublicationDialogSettlement,
+  retainPublicationNotice,
+  type ScopedPublicationNotice,
+} from "./publication-dialog-scope"
 import type { PublishedStateTrigger } from "./published-state-action"
 import type { ScratchSyncController } from "./scratch-sync-controller"
 import type { UnpublishRoadmapActionOutcome } from "./scratch-sync-policy"
-import {
-  createPublicationSettler,
-  isSameControllerScope,
-  type PublicationControllerScope,
-  retainPublicationNotice,
-  type ScopedPublicationNotice,
-} from "./settle-publication-write"
+import { createPublicationSettler } from "./settle-publication-write"
 import type { UnpublishRoadmapNoticeOutcome } from "./unpublish-roadmap-notice"
 import {
   type PublicationRecheckStatus,
@@ -72,8 +73,6 @@ export interface UnpublishRoadmapState {
   readonly dismissNotice: () => void
 }
 
-type UnpublishWriteSettlement = "close" | "expired" | "keep-open"
-
 interface UnpublishState {
   readonly refreshing: boolean
   readonly writing: boolean
@@ -87,6 +86,7 @@ interface UnpublishState {
 
 interface UnpublishSyncInput {
   readonly scope: PublicationControllerScope
+  readonly noticeLetGo: boolean
   readonly canPublish: boolean
   readonly expired: boolean
 }
@@ -101,7 +101,7 @@ type UnpublishAction =
   | { readonly type: "start-write" }
   | {
       readonly type: "finish-write"
-      readonly outcome: UnpublishWriteSettlement
+      readonly outcome: PublicationDialogSettlement
     }
   | {
       readonly type: "set-notice"
@@ -129,6 +129,11 @@ function createInitialUnpublishState(
   }
 }
 
+/**
+ * Pure, idempotent render-time reconciliation for React's "adjusting state when a prop
+ * changes" pattern: returns `state` by reference once converged so render-phase `sync`
+ * dispatches settle in one pass without looping.
+ */
 function reconcileUnpublishState(
   state: UnpublishState,
   input: UnpublishSyncInput,
@@ -142,6 +147,7 @@ function reconcileUnpublishState(
       noticeState: retainPublicationNotice(
         next.noticeState,
         (notice) => notice.kind === "forbidden",
+        input.noticeLetGo,
       ),
       ...(closing ? CLOSED_DIALOG : {}),
     }
@@ -200,7 +206,7 @@ function unpublishReducer(
   }
 }
 
-interface UnpublishSideEffects {
+interface UnpublishWriteDeps {
   readonly roadmapId: string
   readonly queryClient: QueryClient
   readonly store: PendingChangesStore
@@ -216,7 +222,7 @@ interface UnpublishSideEffects {
 }
 
 function refreshBeforeUnpublish(
-  deps: UnpublishSideEffects & {
+  deps: UnpublishWriteDeps & {
     readonly refetchList: RefetchRoadmap
     readonly auth: AuthClient | null
     readonly onOpen: (fresh: Roadmap) => void
@@ -275,7 +281,7 @@ function refreshBeforeUnpublish(
 }
 
 function executeUnpublishRoadmapWrite(
-  deps: UnpublishSideEffects & {
+  deps: UnpublishWriteDeps & {
     readonly controller: ScratchSyncController
     readonly currentTarget: Roadmap
     readonly settleWrite: (
@@ -285,7 +291,7 @@ function executeUnpublishRoadmapWrite(
     ) => Promise<void>
     readonly onUnauthenticated: () => void
   },
-): Promise<UnpublishWriteSettlement> {
+): Promise<PublicationDialogSettlement> {
   const {
     controller,
     roadmapId,
@@ -453,8 +459,11 @@ export function useUnpublishRoadmap(
     recheckHandle.reset()
   }
 
+  // React's "adjusting state when a prop changes" pattern: `reconcileUnpublishState` is
+  // idempotent and returns `state` unchanged once settled, so this converges in one pass.
   const syncInput: UnpublishSyncInput = {
     scope: currentScope,
+    noticeLetGo: state.noticeState?.scope.letGo() ?? false,
     canPublish: roadmap.canPublish,
     expired: recheckHandle.expired,
   }
@@ -536,6 +545,7 @@ export function useUnpublishRoadmap(
     const currentTarget = state.target ?? roadmap
     const scope = startScope()
     dispatch({ type: "start-write" })
+    let outcome: PublicationDialogSettlement = "keep-open"
     void executeUnpublishRoadmapWrite({
       controller,
       roadmapId: roadmap.id,
@@ -549,15 +559,14 @@ export function useUnpublishRoadmap(
       onUnauthenticated: () => {
         recheckHandle.markExpired()
       },
-    }).then(
-      (outcome) => {
+    })
+      .then((settled) => {
+        outcome = settled
+      })
+      .finally(() => {
         dispatch({ type: "finish-write", outcome })
         if (outcome === "close") recheckHandle.reset()
-      },
-      () => {
-        dispatch({ type: "finish-write", outcome: "keep-open" })
-      },
-    )
+      })
   }
 
   return {

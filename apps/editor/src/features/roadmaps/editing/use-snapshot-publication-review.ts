@@ -34,12 +34,13 @@ import {
   usePendingChangesStore,
 } from "./pending-changes-context"
 import {
-  executePublishSnapshotWrite,
   isSameControllerScope,
   type PublicationControllerScope,
+  type PublicationDialogSettlement,
   retainPublicationNotice,
   type ScopedPublicationNotice,
-} from "./settle-publication-write"
+} from "./publication-dialog-scope"
+import { executePublishSnapshotWrite } from "./publish-snapshot-write"
 import {
   type PublicationRecheckStatus,
   usePublicationRecheck,
@@ -124,6 +125,7 @@ interface ReviewState {
 
 interface ReviewSyncInput {
   readonly scope: PublicationControllerScope
+  readonly noticeLetGo: boolean
   readonly latestSnapshotId: string | undefined
   readonly snapshotId: string
   readonly refreshCount: number
@@ -142,7 +144,10 @@ type ReviewAction =
     }
   | { readonly type: "close" }
   | { readonly type: "start-write" }
-  | { readonly type: "finish-write"; readonly close: boolean }
+  | {
+      readonly type: "finish-write"
+      readonly outcome: PublicationDialogSettlement
+    }
   | {
       readonly type: "apply-rechecked"
       readonly roadmap: Roadmap
@@ -235,6 +240,7 @@ function syncTrackedInputs(
       noticeState: retainPublicationNotice(
         next.noticeState,
         (notice) => notice.kind === "forbidden",
+        input.noticeLetGo,
       ),
       open: closing ? false : next.open,
       conflict: closing ? null : next.conflict,
@@ -243,6 +249,11 @@ function syncTrackedInputs(
   return next
 }
 
+/**
+ * Pure, idempotent render-time reconciliation for React's "adjusting state when a prop
+ * changes" pattern: returns `state` by reference once converged so render-phase `sync`
+ * dispatches settle in one pass without looping.
+ */
 function reconcileReviewState(
   state: ReviewState,
   input: ReviewSyncInput,
@@ -308,7 +319,7 @@ function reviewReducer(state: ReviewState, action: ReviewAction): ReviewState {
     case "start-write":
       return { ...state, noticeState: null, writing: true }
     case "finish-write":
-      return action.close
+      return action.outcome === "close"
         ? { ...state, writing: false, open: false, conflict: null }
         : { ...state, writing: false }
     case "apply-rechecked": {
@@ -481,8 +492,11 @@ export function useSnapshotPublicationReview({
     },
   })
 
+  // React's "adjusting state when a prop changes" pattern: `reconcileReviewState` is
+  // idempotent and returns `state` unchanged once settled, so this converges in one pass.
   const syncInput: ReviewSyncInput = {
     scope: currentScope,
+    noticeLetGo: state.noticeState?.scope.letGo() ?? false,
     latestSnapshotId: roadmap.draftStatus?.latestSnapshotId,
     snapshotId: snapshot.id,
     refreshCount,
@@ -578,6 +592,7 @@ export function useSnapshotPublicationReview({
     if (!canConfirm) return
     dispatch({ type: "start-write" })
     const scope = startScope()
+    let outcome: PublicationDialogSettlement = "keep-open"
     void executePublishSnapshotWrite({
       controller,
       roadmap,
@@ -601,7 +616,7 @@ export function useSnapshotPublicationReview({
             roadmap: freshRoadmap,
             snapshotId: snapshot.id,
           })
-          return false
+          return "keep-open"
         },
         onUnreadable: (writeScope) => {
           // `3R2` (`D7`): disable repeated submission for this unreadable snapshot until refresh.
@@ -611,22 +626,21 @@ export function useSnapshotPublicationReview({
           // `3R3`: keep the selected version and confirmation on screen while the member
           // signs in again in a new tab; 401 was already reported centrally by the controller.
           recheckHandle.markExpired()
-          return false
+          return "expired"
         },
         onForbidden: recordForbidden,
         onFailed: (error, writeScope) => {
           setNotice({ kind: "failed", error }, writeScope)
         },
       },
-    }).then(
-      (shouldClose) => {
-        dispatch({ type: "finish-write", close: shouldClose })
-        if (shouldClose) recheckHandle.reset()
-      },
-      () => {
-        dispatch({ type: "finish-write", close: false })
-      },
-    )
+    })
+      .then((settled) => {
+        outcome = settled
+      })
+      .finally(() => {
+        dispatch({ type: "finish-write", outcome })
+        if (outcome === "close") recheckHandle.reset()
+      })
   }
 
   return {

@@ -403,50 +403,67 @@ describe("A roadmap's page to a member who may not change it (STY-139)", () => {
   })
 })
 
-describe("API-mode 3A draft and publication status cue for read-only members (STY-228 S2)", () => {
-  it("shows the 3A3 unpublished draft changes cue with zero edit/publish clutter and zero GET /scratch calls", async () => {
-    const scratchDouble = createControlledScratchRepository()
-    const repository = createInMemoryRoadmapRepository(
-      [
-        createTestRoadmap("nhs-wales-app", "NHS Wales App", {
-          published: true,
-          canEdit: false,
-          canPublish: false,
-          draftStatus: {
-            latestSnapshotId: "0190f1c2-0000-7000-8000-000000000002",
-            publication: {
-              snapshotId: "0190f1c2-0000-7000-8000-000000000001",
-              publishedAt: "2026-12-10T12:00:00Z",
+describe("API-mode 3A draft and publication status cue for read-only members (STY-228 S2, STY-249 S1)", () => {
+  it.each([
+    { label: "a Viewer", permissions: [] as const },
+    {
+      label: "an unassigned Product Lead",
+      permissions: [
+        "roadmaps:create",
+        "roadmaps:edit",
+        "roadmaps:publish",
+        "tags:edit",
+      ] as const,
+    },
+  ])(
+    "shows the 3A3 unpublished draft changes cue to $label with zero edit/publish clutter, zero private-edit wording and zero GET /scratch calls",
+    async ({ permissions }) => {
+      const scratchDouble = createControlledScratchRepository()
+      const repository = createInMemoryRoadmapRepository(
+        [
+          createTestRoadmap("nhs-wales-app", "NHS Wales App", {
+            published: true,
+            canEdit: false,
+            canPublish: false,
+            draftStatus: {
+              latestSnapshotId: "0190f1c2-0000-7000-8000-000000000002",
+              publication: {
+                snapshotId: "0190f1c2-0000-7000-8000-000000000001",
+                publishedAt: "2026-12-10T12:00:00Z",
+              },
+              hasUnpublishedChanges: true,
             },
-            hasUnpublishedChanges: true,
-          },
-        }),
-      ],
-      { "nhs-wales-app": items },
-    )
-    await renderWithProviders({
-      path: "/dhcw/roadmaps/nhs-wales-app",
-      authMode: "api",
-      authState: connectedWith([]),
-      repository,
-      scratchRepositoryFor: () => scratchDouble.repository,
-    })
-    await main().findByRole("heading", { level: 3, name: "First now" })
+          }),
+        ],
+        { "nhs-wales-app": items },
+      )
+      await renderWithProviders({
+        path: "/dhcw/roadmaps/nhs-wales-app",
+        authMode: "api",
+        authState: connectedWith([...permissions]),
+        repository,
+        scratchRepositoryFor: () => scratchDouble.repository,
+      })
+      await main().findByRole("heading", { level: 3, name: "First now" })
 
-    const page = screen.getByRole("main")
-    expect(page).toHaveTextContent(
-      "You're viewing the shared draft. The public site shows the version published on 10 December 2026.",
-    )
-    expect(buttonNames()).toEqual([
-      "Product details",
-      "Refresh",
-      "Jump to",
-      "Compact view",
-    ])
-    expect(page.querySelector("[disabled], [aria-disabled='true']")).toBeNull()
-    const cue = main().getByText("Unpublished draft changes")
-    expect(cue.closest("[role='status'], [aria-live]")).toBeNull()
-    expect(page.textContent).not.toMatch(/private edit/i)
-    expect(scratchDouble.reads).toHaveLength(0)
-  })
+      const page = screen.getByRole("main")
+      expect(page).toHaveTextContent(
+        "You're viewing the shared draft. The public site shows the version published on 10 December 2026.",
+      )
+      expect(buttonNames()).toEqual([
+        "Product details",
+        "Refresh",
+        "Jump to",
+        "Compact view",
+      ])
+      expect(
+        page.querySelector("[disabled], [aria-disabled='true']"),
+      ).toBeNull()
+      const cue = main().getByText("Unpublished draft changes")
+      expect(cue.closest("[role='status'], [aria-live]")).toBeNull()
+      expect(main().queryByText("Unpublished changes")).toBeNull()
+      expect(page.textContent).not.toMatch(/private edit/i)
+      expect(scratchDouble.reads).toHaveLength(0)
+    },
+  )
 })

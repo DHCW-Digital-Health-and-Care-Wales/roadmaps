@@ -1030,6 +1030,11 @@ export const cy = {
         "Rydych chi'n gweld y drafft a rennir. Mae'r wefan gyhoeddus yn dangos y fersiwn a gyhoeddwyd ar {{date}}.",
       unpublishedChangesNoteFallback:
         "Rydych chi'n gweld y drafft a rennir. Mae'r wefan gyhoeddus yn dangos y fersiwn sydd wedi'i chyhoeddi ar hyn o bryd.",
+      unpublishedChangesWithPrivate: "Newidiadau heb eu cyhoeddi",
+      unpublishedChangesWithPrivateNote:
+        "Rydych chi'n gweld y drafft diweddaraf a rennir a'ch golygiadau preifat. Mae'r wefan gyhoeddus yn dangos y fersiwn a gyhoeddwyd ar {{date}}.",
+      unpublishedChangesWithPrivateNoteFallback:
+        "Rydych chi'n gweld y drafft diweddaraf a rennir a'ch golygiadau preifat. Mae'r wefan gyhoeddus yn dangos y fersiwn sydd wedi'i chyhoeddi ar hyn o bryd.",
       viewPublished: "Gweld y fersiwn a gyhoeddwyd",
       publishLatest: "Cyhoeddi'r diweddaraf",
     },

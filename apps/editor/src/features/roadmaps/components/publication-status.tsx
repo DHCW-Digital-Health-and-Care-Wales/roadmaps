@@ -12,12 +12,32 @@ const UP_TO_DATE_COMPONENTS = {
   strong: <strong className="font-bold text-status-success-fg" />,
 }
 
+const DRAFT_AHEAD_KEYS = {
+  sharedOnly: {
+    title: "roadmaps.draftStatus.unpublishedChanges",
+    note: "roadmaps.draftStatus.unpublishedChangesNote",
+    fallback: "roadmaps.draftStatus.unpublishedChangesNoteFallback",
+  },
+  withPrivate: {
+    title: "roadmaps.draftStatus.unpublishedChangesWithPrivate",
+    note: "roadmaps.draftStatus.unpublishedChangesWithPrivateNote",
+    fallback: "roadmaps.draftStatus.unpublishedChangesWithPrivateNoteFallback",
+  },
+} as const
+
 export interface PublicationStatusProps {
   /**
    * Classified publication status from `publicationState(roadmap)`. `undefined` renders
    * nothing (a published Google Sheets roadmap).
    */
   status: RoadmapPublicationState | undefined
+  /**
+   * True when the signed-in editor currently has private edits overlaid on the roadmap
+   * page (`draftMode && countChanges(changes) > 0`; STY-249 D3). Affects only
+   * `"draft-ahead"` (`3A2`); `"up-to-date"` (`3A1`) and `"not-published"` (`3A4`) stay
+   * unchanged (`STY-249` D2).
+   */
+  hasPrivateEdits?: boolean | undefined
   /**
    * Trailing control(s) inside the status slot (`"Publish roadmap"` when unpublished and
    * `canPublish`, or `"View published version"` when published). When up to date they take
@@ -40,7 +60,11 @@ export interface PublicationStatusProps {
  * Renders without `role="status"` or `aria-live` regions so page loads never
  * double-announce while write notices (`2C2`, `2B4`) announce saves and publications.
  */
-export function PublicationStatus({ status, action }: PublicationStatusProps) {
+export function PublicationStatus({
+  status,
+  hasPrivateEdits = false,
+  action,
+}: PublicationStatusProps) {
   const { t } = useTranslation()
 
   if (status === undefined) return null
@@ -50,6 +74,9 @@ export function PublicationStatus({ status, action }: PublicationStatusProps) {
       return <NotPublishedNotice action={action} />
     case "draft-ahead": {
       const publishedDate = formatPublishedDate(status.publishedAt, t)
+      const keys = hasPrivateEdits
+        ? DRAFT_AHEAD_KEYS.withPrivate
+        : DRAFT_AHEAD_KEYS.sharedOnly
       return (
         <StatusStrip
           tone="info"
@@ -59,13 +86,11 @@ export function PublicationStatus({ status, action }: PublicationStatusProps) {
               className="mt-0.5 size-4 shrink-0"
             />
           }
-          title={t("roadmaps.draftStatus.unpublishedChanges")}
+          title={t(keys.title)}
           note={
             publishedDate !== undefined
-              ? t("roadmaps.draftStatus.unpublishedChangesNote", {
-                  date: publishedDate,
-                })
-              : t("roadmaps.draftStatus.unpublishedChangesNoteFallback")
+              ? t(keys.note, { date: publishedDate })
+              : t(keys.fallback)
           }
           action={action}
         />

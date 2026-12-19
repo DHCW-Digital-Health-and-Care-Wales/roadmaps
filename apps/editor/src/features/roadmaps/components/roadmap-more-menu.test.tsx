@@ -76,4 +76,25 @@ describe("More's choice of view", () => {
     expect(menu.queryByRole("group")).toBeNull()
     expect(menu.queryByRole("menuitemradio")).toBeNull()
   })
+
+  it.each([
+    { publishing: true, label: "Publish roadmap" },
+    { publishing: false, label: "Unpublish roadmap" },
+  ])(
+    "keeps a leading decorative icon on More -> $label (STY-249 S2, D4)",
+    async ({ publishing, label }) => {
+      const user = renderMore({
+        publishedState: {
+          publishing,
+          available: true,
+          pending: false,
+          ask: () => undefined,
+        },
+      })
+
+      const menu = await openMore(user)
+      const item = menu.getByRole("menuitem", { name: label })
+      expect(item.querySelector("svg")).toHaveAttribute("aria-hidden", "true")
+    },
+  )
 })

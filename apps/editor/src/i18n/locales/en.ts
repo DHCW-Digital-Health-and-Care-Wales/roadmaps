@@ -1010,6 +1010,12 @@ export const en = {
         "You're viewing the shared draft. The public site shows the version published on {{date}}.",
       unpublishedChangesNoteFallback:
         "You're viewing the shared draft. The public site shows the version currently published.",
+      /** Draft header (`3A2`) when the signed-in editor also holds private edits on screen (STY-249 D1, D5). */
+      unpublishedChangesWithPrivate: "Unpublished changes",
+      unpublishedChangesWithPrivateNote:
+        "You're viewing the latest shared draft and your private edits. The public site shows the version published on {{date}}.",
+      unpublishedChangesWithPrivateNoteFallback:
+        "You're viewing the latest shared draft and your private edits. The public site shows the version currently published.",
       /** Draft header and earlier-version link opening the active published snapshot (STY-229 S2). */
       viewPublished: "View published version",
       /** Draft header (`3A2`) action opening the latest saved snapshot for publication review (STY-218 D2). */

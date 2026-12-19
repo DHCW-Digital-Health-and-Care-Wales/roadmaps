@@ -90,6 +90,6 @@ Audited at `50b167e4f`:
 ## Out of scope
 
 - Changing the live `RoadmapDetailPage` view for Viewers or unassigned Product Leads (D1).
-- Draft header publication banners and `"Publish roadmap"` button sizing ([STY-249](STY-249-align-draft-header-publication-banners-and-actions.md)).
+- Draft header publication banners and `"Publish roadmap"` button sizing ([STY-249](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-249-align-draft-header-publication-banners-and-actions.md)).
 - Glossary updates (`docs/GLOSSARY.md` defines `Draft`, `Snapshot`, `Publication` and `Published versions` semantically without referencing visual framing or badge pairings, so no change is needed).
 - Side-by-side snapshot comparisons ([STY-192](STY-192-side-by-side-snapshot-comparison-and-change-summary-history.md)) and restoring an earlier snapshot into the shared draft ([STY-190](../EPC-026-roadmaps-lists-and-versioned-api/STY-190-restore-shared-draft-to-a-previous-snapshot.md)).

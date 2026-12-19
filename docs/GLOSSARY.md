@@ -383,7 +383,9 @@ _Avoid_: Draft, working copy
 A person's changes not yet shared with colleagues, whether held only in this tab or
 **saved privately** to their server **scratch** so they can return to them after
 reloading or on another device; shown to the signed-in editor alone in the editor bar,
-on API-mode roadmap cards and in navigation (STY-186, STY-189, STY-219).
+in the combined **Unpublished changes** header banner when the shared draft is also
+ahead of publication, on API-mode roadmap cards and in navigation (STY-186, STY-189,
+STY-219, STY-249).
 _Avoid_: Scratch (in interface copy), unpublished draft changes
 
 **Draft**:
@@ -427,8 +429,9 @@ ordered by most recent publication in the history panel's **Published versions**
 **Unpublished draft changes** _(API only)_:
 The shared draft is a different saved version from the one currently published,
 whether someone saved a newer draft or chose an earlier version to publish; shown to every
-tenant member, including Viewers, in the roadmap header, on API-mode roadmap cards and in
-navigation (STY-228, STY-189, STY-219).
+tenant member, including Viewers, in the roadmap header (as **Unpublished changes** when
+the signed-in editor also holds private edits on screen), on API-mode roadmap cards and in
+navigation (STY-228, STY-189, STY-219, STY-249).
 _Avoid_: Not published (no version is public), private edits
 
 **Retired** _(API only)_:

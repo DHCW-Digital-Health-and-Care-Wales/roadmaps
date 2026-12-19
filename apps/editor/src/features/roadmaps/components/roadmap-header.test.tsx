@@ -24,12 +24,22 @@ const TRIGGER: PublishedStateTrigger = {
   ask: () => undefined,
 }
 
-function headerTree(
-  roadmap: Roadmap,
-  publicationActions?: ReactNode,
-  historyAction?: ReactNode,
-  publishLatestAction?: ReactNode,
-) {
+interface HeaderRenderOptions {
+  readonly publicationActions?: ReactNode
+  readonly historyAction?: ReactNode
+  readonly publishLatestAction?: ReactNode
+  readonly hasPrivateEdits?: boolean | undefined
+  readonly publishedState?: PublishedStateTrigger
+}
+
+function headerTree(roadmap: Roadmap, options: HeaderRenderOptions = {}) {
+  const {
+    publicationActions,
+    historyAction,
+    publishLatestAction,
+    hasPrivateEdits,
+    publishedState = TRIGGER,
+  } = options
   return (
     <AuthContext value={createFakeAuthClient(connected)}>
       <ReconnectRequestContext value={() => undefined}>
@@ -38,9 +48,10 @@ function headerTree(
           title={roadmap.title}
           titleChanged={false}
           heading={createRef<HTMLHeadingElement>()}
-          publishedState={TRIGGER}
+          publishedState={publishedState}
           details={<p>Facts line</p>}
           access={<p>Assigned leads line</p>}
+          hasPrivateEdits={hasPrivateEdits}
           publicationActions={publicationActions}
           historyAction={historyAction}
           publishLatestAction={publishLatestAction}
@@ -58,15 +69,8 @@ function headerTree(
   )
 }
 
-function renderHeader(
-  roadmap: Roadmap,
-  publicationActions?: ReactNode,
-  historyAction?: ReactNode,
-  publishLatestAction?: ReactNode,
-) {
-  return renderWithI18n(
-    headerTree(roadmap, publicationActions, historyAction, publishLatestAction),
-  )
+function renderHeader(roadmap: Roadmap, options?: HeaderRenderOptions) {
+  return renderWithI18n(headerTree(roadmap, options))
 }
 
 describe("RoadmapHeader 3A publication status slot (STY-228)", () => {
@@ -167,7 +171,9 @@ describe("RoadmapHeader 3A publication status slot (STY-228)", () => {
         hasUnpublishedChanges: false,
       },
     })
-    const { rerender } = renderHeader(upToDate, viewPublished)
+    const { rerender } = renderHeader(upToDate, {
+      publicationActions: viewPublished,
+    })
     expect(
       screen.getByRole("link", { name: "View published version" }),
     ).toBeInTheDocument()
@@ -183,7 +189,7 @@ describe("RoadmapHeader 3A publication status slot (STY-228)", () => {
         hasUnpublishedChanges: true,
       },
     })
-    rerender(headerTree(draftAhead, viewPublished))
+    rerender(headerTree(draftAhead, { publicationActions: viewPublished }))
     expect(
       screen.getByRole("link", { name: "View published version" }),
     ).toBeInTheDocument()
@@ -199,7 +205,7 @@ describe("RoadmapHeader 3A publication status slot (STY-228)", () => {
         hasUnpublishedChanges: false,
       },
     })
-    rerender(headerTree(unpublished, viewPublished))
+    rerender(headerTree(unpublished, { publicationActions: viewPublished }))
     expect(
       screen.queryByRole("link", { name: "View published version" }),
     ).toBeNull()
@@ -210,7 +216,7 @@ describe("RoadmapHeader 3A publication status slot (STY-228)", () => {
       canEdit: true,
       canPublish: true,
     })
-    rerender(headerTree(sheetsPublished, viewPublished))
+    rerender(headerTree(sheetsPublished, { publicationActions: viewPublished }))
     expect(
       screen.queryByRole("link", { name: "View published version" }),
     ).toBeNull()
@@ -235,11 +241,10 @@ describe("RoadmapHeader 3A publication status slot (STY-228)", () => {
         hasUnpublishedChanges: true,
       },
     })
-    const { rerender } = renderHeader(
-      draftAhead,
-      viewPublished,
-      snapshotsButton,
-    )
+    const { rerender } = renderHeader(draftAhead, {
+      publicationActions: viewPublished,
+      historyAction: snapshotsButton,
+    })
     expect(
       screen.getByRole("link", { name: "View published version" }),
     ).toBeInTheDocument()
@@ -262,7 +267,12 @@ describe("RoadmapHeader 3A publication status slot (STY-228)", () => {
         },
       },
     )
-    rerender(headerTree(unpublishedPublisher, viewPublished, snapshotsButton))
+    rerender(
+      headerTree(unpublishedPublisher, {
+        publicationActions: viewPublished,
+        historyAction: snapshotsButton,
+      }),
+    )
     expect(
       screen.getByRole("button", { name: "Snapshots" }),
     ).toBeInTheDocument()
@@ -277,8 +287,7 @@ describe("RoadmapHeader 3A publication status slot (STY-228)", () => {
     rerender(
       headerTree(
         { ...unpublishedPublisher, canEdit: false, canPublish: false },
-        undefined,
-        snapshotsButton,
+        { historyAction: snapshotsButton },
       ),
     )
     expect(
@@ -292,7 +301,7 @@ describe("RoadmapHeader 3A publication status slot (STY-228)", () => {
       canEdit: true,
       canPublish: true,
     })
-    rerender(headerTree(sheetsPublished, undefined, snapshotsButton))
+    rerender(headerTree(sheetsPublished, { historyAction: snapshotsButton }))
     expect(screen.queryByRole("button", { name: "Snapshots" })).toBeNull()
   })
 
@@ -311,12 +320,9 @@ describe("RoadmapHeader 3A publication status slot (STY-228)", () => {
         hasUnpublishedChanges: true,
       },
     })
-    const { rerender } = renderHeader(
-      draftAhead,
-      undefined,
-      undefined,
-      publishLatest,
-    )
+    const { rerender } = renderHeader(draftAhead, {
+      publishLatestAction: publishLatest,
+    })
     expect(
       screen.getByRole("link", { name: "Publish latest" }),
     ).toBeInTheDocument()
@@ -330,7 +336,7 @@ describe("RoadmapHeader 3A publication status slot (STY-228)", () => {
         hasUnpublishedChanges: false,
       },
     }
-    rerender(headerTree(upToDate, undefined, undefined, publishLatest))
+    rerender(headerTree(upToDate, { publishLatestAction: publishLatest }))
     expect(screen.queryByRole("link", { name: "Publish latest" })).toBeNull()
 
     // 3A4 unpublished omits Publish latest.
@@ -343,7 +349,7 @@ describe("RoadmapHeader 3A publication status slot (STY-228)", () => {
         hasUnpublishedChanges: true,
       },
     }
-    rerender(headerTree(unpublished, undefined, undefined, publishLatest))
+    rerender(headerTree(unpublished, { publishLatestAction: publishLatest }))
     expect(screen.queryByRole("link", { name: "Publish latest" })).toBeNull()
 
     // Published Google Sheets roadmap omits Publish latest.
@@ -352,7 +358,65 @@ describe("RoadmapHeader 3A publication status slot (STY-228)", () => {
       canEdit: true,
       canPublish: true,
     })
-    rerender(headerTree(sheetsPublished, undefined, undefined, publishLatest))
+    rerender(
+      headerTree(sheetsPublished, { publishLatestAction: publishLatest }),
+    )
     expect(screen.queryByRole("link", { name: "Publish latest" })).toBeNull()
+  })
+
+  it("wires hasPrivateEdits into 3A2 draft-ahead and reverts to shared-draft copy when false (STY-249 S1)", () => {
+    const draftAhead = createTestRoadmap("nhs-wales-app", "NHS Wales App", {
+      published: true,
+      canEdit: true,
+      canPublish: true,
+      draftStatus: {
+        latestSnapshotId: SNAP_2,
+        publication: { snapshotId: SNAP_1, publishedAt: PUBLISHED_AT },
+        hasUnpublishedChanges: true,
+      },
+    })
+
+    const { rerender } = renderHeader(draftAhead, { hasPrivateEdits: true })
+    expect(screen.getByText("Unpublished changes")).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        "You're viewing the latest shared draft and your private edits. The public site shows the version published on 10 December 2026.",
+      ),
+    ).toBeInTheDocument()
+
+    rerender(headerTree(draftAhead, { hasPrivateEdits: false }))
+    expect(screen.getByText("Unpublished draft changes")).toBeInTheDocument()
+    expect(screen.queryByText("Unpublished changes")).toBeNull()
+  })
+
+  it("renders Publish roadmap without a leading icon and keeps focusable-when-disabled behaviour (STY-249 S2, D4)", () => {
+    const unpublished = createTestRoadmap("ndr", "National Data Resource", {
+      published: false,
+      canEdit: true,
+      canPublish: true,
+      draftStatus: {
+        latestSnapshotId: SNAP_1,
+        publication: null,
+        hasUnpublishedChanges: false,
+      },
+    })
+
+    const { rerender } = renderHeader(unpublished)
+    const publishButton = screen.getByRole("button", {
+      name: "Publish roadmap",
+    })
+    expect(publishButton.querySelector("svg")).toBeNull()
+
+    // Focusable-when-disabled behaviour stays intact.
+    rerender(
+      headerTree(unpublished, {
+        publishedState: { ...TRIGGER, available: false },
+      }),
+    )
+    const disabledButton = screen.getByRole("button", {
+      name: "Publish roadmap",
+    })
+    expect(disabledButton).toHaveAttribute("aria-disabled", "true")
+    expect(disabledButton).not.toBeDisabled()
   })
 })

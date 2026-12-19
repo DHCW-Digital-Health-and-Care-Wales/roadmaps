@@ -256,6 +256,8 @@ function RoadmapView({
     refetchItems: items.refetch,
   })
   const draftMode = scratchSync.controller !== null
+  const pendingCount = countChanges(changes)
+  const hasPrivateEdits = draftMode && pendingCount > 0
   const action = editAction(roadmap, draftMode)
   const publishedState = usePublishedState(roadmap, items.data, {
     scratchPublishHeld: scratchSync.publishHeld,
@@ -450,6 +452,7 @@ function RoadmapView({
               />
             }
             access={<AssignedLeads roadmap={roadmap} leads={leads} />}
+            hasPrivateEdits={hasPrivateEdits}
             publicationActions={publicationActions}
             historyAction={historyAction}
             publishLatestAction={publishLatestAction}
@@ -498,7 +501,7 @@ function RoadmapView({
               roadmap={roadmap}
               shown={shown}
               productLeadChanged={Boolean(changes?.roadmap.productLead)}
-              pendingCount={countChanges(changes)}
+              pendingCount={pendingCount}
               leads={leads}
               onClose={leadsPanel.close}
               onEditDetails={() => {

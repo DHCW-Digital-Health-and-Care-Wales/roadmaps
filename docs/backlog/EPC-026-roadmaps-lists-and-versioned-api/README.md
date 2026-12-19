@@ -243,9 +243,9 @@ Follow-up chores:
   (collapse runs of internal whitespace on `families` and list names to align with
   `STY-144` tags; ✅ Done).
 - [CHO-080](../chores/CHO-080-tenant-list-names-hold-no-invisible-characters.md)
-  (refuse remaining `Cc` and invisible-only `Cc`/`Cf`/`Z*` names across all four lists via
-  shared `wire.VISIBLE_TEXT` while allowing emojis, with editor checks and non-blocking
-  importer warnings; `Proposed`).
+  (refuse remaining `Cc`, non-emoji `Cf` and names lacking an `L`/`N`/`P`/`S` code point
+  across all four lists via shared `wire.VISIBLE_TEXT` while allowing RGI emojis, with
+  editor checks and non-blocking importer warnings; `Proposed`).
 - [CHO-082](../chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md)
   (whether a tenant's lists are capped against quadratic `'lists'` snapshot history;
   `Needs grilling`).

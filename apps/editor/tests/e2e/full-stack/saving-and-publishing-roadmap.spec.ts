@@ -21,10 +21,10 @@ import { CARYS, DAFYDD, IWAN, expect, test } from "./fixtures/test"
 
 // API-mode Save to shared draft (`2A1`), atomic Save and publish (`2A2`/`2B1`/`2B4`),
 // co-lead conflict review (`2B3`/`2C3`) keeping note and date choice, post-save `2C2`
-// `Publish now…` with `409` publication-conflict handling, standalone `"Publish roadmap"`
-// `"Save and publish instead…"` focus return, lost-answer replays, real-API `3A` header
-// status updates and axe + 375px Welsh reflow through the real API (STY-187, STY-228,
-// STY-217). Copy, unpublish transitions and full role matrices are held by page tests.
+// `Publish now…` with `409` publication-conflict handling, Pass 2 `"Publish roadmap"`
+// snapshot review with private-edits warning (`STY-218` D2, D8), lost-answer replays,
+// real-API `3A` header status updates and axe + 375px Welsh reflow through the real API
+// (STY-187, STY-228, STY-217, STY-218). Copy and full role matrices are held by page tests.
 
 function notPublished(page: Page) {
   return main(page).getByText("Not published", { exact: true })
@@ -38,7 +38,7 @@ function draftAheadNote(today: string) {
   return `You're viewing the shared draft. The public site shows the version published on ${today}.`
 }
 
-test("saves to shared draft with optional note (never in PUT scratch), offers Save and publish instead… on standalone Publish roadmap with focus return, publishes via Publish now… and handles 409 publication conflict (STY-187 S1, S6, D8–D10; STY-217 D2)", async ({
+test("saves to shared draft with optional note (never in PUT scratch), reviews Publish roadmap on snapshot page with private edits, publishes via Publish now… and handles 409 publication conflict (STY-187 S1, S6, D8–D10; STY-218 D2, D8)", async ({
   page,
   otherPage,
 }) => {
@@ -59,30 +59,29 @@ test("saves to shared draft with optional note (never in PUT scratch), offers Sa
   await addItem(page, board, "Now")
   await editStatus(page, "Beta")
 
-  // Standalone "Publish roadmap" with private edits held offers "Save and publish
-  // instead…", opening 2A2 directly without Back; Cancel returns focus to trigger.
+  // Pass 2 "Publish roadmap" opens the latest saved snapshot page for review (`STY-218` D2, D8):
+  // PublishVersionDialog warns that private edits stay private and offers "Return to draft to save"
+  // with zero publish intent.
   await backToTop(page)
   const publishTrigger = main(page).getByRole("button", {
     name: "Publish roadmap",
   })
   await publishTrigger.click()
-  const standaloneDialog = page.getByRole("alertdialog", {
-    name: `Publish ${title}?`,
-  })
-
-  await standaloneDialog
-    .getByRole("button", { name: "Save and publish instead…" })
+  await main(page)
+    .getByRole("button", { name: /^Publish this version/ })
     .click()
-  const publishStepDialog = page.getByRole("dialog", {
-    name: `Save and publish ${title}?`,
-  })
-  await expect(publishStepDialog).toBeVisible()
+  const reviewDialog = page.getByRole("dialog", { name: `Publish ${title}?` })
   await expect(
-    publishStepDialog.getByRole("button", { name: "Back" }),
-  ).toHaveCount(0)
-  await publishStepDialog.getByRole("button", { name: "Cancel" }).click()
-  await expect(publishStepDialog).toBeHidden()
-  await expect(publishTrigger).toBeFocused()
+    reviewDialog.getByText(/private edits stay private/i),
+  ).toBeVisible()
+  await reviewDialog
+    .getByRole("button", { name: "Return to draft to save" })
+    .click()
+  await expect(reviewDialog).toBeHidden()
+  await expect(
+    main(page).getByRole("button", { name: "Save to shared draft" }),
+  ).toBeVisible()
+  await expect(page.getByRole("dialog")).toHaveCount(0)
 
   // Save to shared draft with note + Mark as updated today, then publish via 2C2 Publish now…
   const firstNotice = await saveDraft(page, {
@@ -273,7 +272,7 @@ test("lost-answer save replays once under its Idempotency-Key and withholds Publ
   await expect(titlesUnder(page, "Now")).toHaveText([board])
 })
 
-test("saves and publishes atomically from 2A1 -> 2A2, 2B1 SplitButton and NotPublishedNotice hand-off, handles co-lead 409 conflict and lost-answer replay (STY-217 S1, D2)", async ({
+test("saves and publishes atomically from 2A1 -> 2A2 and 2B1 SplitButton, handles co-lead 409 conflict and lost-answer replay (STY-217 S1, D2)", async ({
   page,
   otherPage,
 }) => {
@@ -284,25 +283,22 @@ test("saves and publishes atomically from 2A1 -> 2A2, 2B1 SplitButton and NotPub
   const coLeadItem = `Co-lead draft ${suffix}`
   const splitItem = `Split shortcut ${suffix}`
 
-  // 1. First publication directly via NotPublishedNotice -> "Save and publish instead…" -> 2A2.
+  // 1. First publication atomically via 2A1 Save to shared draft -> 2A2 Save and publish.
   await addItem(page, firstItem, "Now")
-  await backToTop(page)
-  await main(page).getByRole("button", { name: "Publish roadmap" }).click()
-  const standalone = page.getByRole("alertdialog", {
-    name: `Publish ${title}?`,
+  await main(page).getByRole("button", { name: "Save to shared draft" }).click()
+  const initialStep1 = page.getByRole("dialog", {
+    name: "Save to shared draft?",
   })
-  await standalone
-    .getByRole("button", { name: "Save and publish instead…" })
+  await initialStep1
+    .getByRole("textbox", { name: "Note for version history (optional)" })
+    .fill(`Initial atomic publish ${suffix}`)
+  await initialStep1
+    .getByRole("checkbox", { name: "Mark as updated today" })
     .click()
+  await initialStep1.getByRole("button", { name: "Save and publish…" }).click()
   const directStep2 = page.getByRole("dialog", {
     name: `Save and publish ${title}?`,
   })
-  await directStep2
-    .getByRole("textbox", { name: "Note for version history (optional)" })
-    .fill(`Initial atomic publish ${suffix}`)
-  await directStep2
-    .getByRole("checkbox", { name: "Mark as updated today" })
-    .click()
   await directStep2.getByRole("button", { name: "Save and publish" }).click()
   await expect(directStep2).toBeHidden()
 

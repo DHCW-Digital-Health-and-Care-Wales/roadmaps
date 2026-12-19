@@ -81,6 +81,7 @@ describe("the foot bar's short labels (STY-052 D11)", () => {
         [publish.bar.discard, publish.discardAll],
         [publish.bar.discard, privateEdits.discardAction],
         [snapshots.copyLink, snapshots.copyLinkName],
+        [snapshots.publishThisVersion, snapshots.publishThisVersionDated],
       ] as const
       for (const [label, name] of pairs) {
         expect(name.startsWith(label), `${label} / ${name}`).toBe(true)

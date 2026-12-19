@@ -50,6 +50,11 @@ export interface DraftSnapshotReturnOptions {
   readonly contentReady: boolean
   readonly triggerRef: RefObject<HTMLAnchorElement | null>
   readonly snapshotsTriggerRef?: RefObject<HTMLButtonElement | null> | undefined
+  readonly publishRoadmapTriggerRef?:
+    RefObject<HTMLButtonElement | null> | undefined
+  readonly publishLatestTriggerRef?:
+    RefObject<HTMLAnchorElement | null> | undefined
+  readonly saveTriggerRef?: RefObject<HTMLButtonElement | null> | undefined
   readonly headingRef: RefObject<HTMLHeadingElement | null>
 }
 
@@ -77,6 +82,9 @@ export function useDraftSnapshotReturn({
   contentReady,
   triggerRef,
   snapshotsTriggerRef,
+  publishRoadmapTriggerRef,
+  publishLatestTriggerRef,
+  saveTriggerRef,
   headingRef,
 }: DraftSnapshotReturnOptions) {
   const router = useRouter()
@@ -88,12 +96,22 @@ export function useDraftSnapshotReturn({
     const returned = draftSession.takeReturnState(tenantSlug, roadmapId)
     if (!returned) return
     pendingScrollYRef.current = returned.scrollY
-    const trigger =
-      returned.focusTarget === "view-published-version"
-        ? triggerRef.current
-        : returned.focusTarget === "snapshots"
-          ? (snapshotsTriggerRef?.current ?? null)
-          : null
+    const trigger = (() => {
+      switch (returned.focusTarget) {
+        case "view-published-version":
+          return triggerRef.current
+        case "snapshots":
+          return snapshotsTriggerRef?.current ?? null
+        case "publish-roadmap":
+          return publishRoadmapTriggerRef?.current ?? null
+        case "publish-latest":
+          return publishLatestTriggerRef?.current ?? null
+        case "save":
+          return saveTriggerRef?.current ?? null
+        case "heading":
+          return null
+      }
+    })()
     focusPageTarget(
       isReturnTargetAvailable(trigger) ? trigger : headingRef.current,
       {
@@ -103,7 +121,10 @@ export function useDraftSnapshotReturn({
   }, [
     draftSession,
     headingRef,
+    publishLatestTriggerRef,
+    publishRoadmapTriggerRef,
     roadmapId,
+    saveTriggerRef,
     snapshotsTriggerRef,
     tenantSlug,
     triggerRef,
@@ -176,7 +197,24 @@ export function useDraftSnapshotReturn({
     saveTarget("snapshots")
   }
 
-  return { recordTriggerVisit, recordHistoryVisit }
+  const recordPublishRoadmapVisit = (from?: HTMLElement | null) => {
+    const trigger = publishRoadmapTriggerRef?.current ?? null
+    saveTarget(
+      trigger !== null && from === trigger ? "publish-roadmap" : "heading",
+    )
+  }
+
+  const recordPublishLatestVisit = (event: MouseEvent) => {
+    if (event.defaultPrevented || !isPlainClick(event)) return
+    saveTarget("publish-latest")
+  }
+
+  return {
+    recordTriggerVisit,
+    recordHistoryVisit,
+    recordPublishRoadmapVisit,
+    recordPublishLatestVisit,
+  }
 }
 
 /**
@@ -200,4 +238,23 @@ export function useSnapshotExitCleanup(
     },
     [draftSession, roadmapId, router, tenantSlug],
   )
+}
+
+/**
+ * Records that leaving a saved snapshot via **Return to draft to save** should restore
+ * focus to the shared draft's Save split button (`STY-218` D8), keeping all return-state
+ * writes inside `use-snapshot-return.ts`.
+ */
+export function useRecordReturnToSave(
+  tenantSlug: string | null,
+  roadmapId: string,
+): () => void {
+  const { draftSession } = useHeldState()
+  return () => {
+    if (tenantSlug === null) return
+    draftSession.saveReturnState(tenantSlug, roadmapId, {
+      scrollY: 0,
+      focusTarget: "save",
+    })
+  }
 }

@@ -124,7 +124,7 @@ version, not Carys's private work or the newly published version.
 version"`, `"Snapshots"` and `"Publish latest"` controls inside `STY-217`'s `3A` header
   status slot.
 - **D9** (owner, 2026-12-16, R1 #1a): split for review. Keep S1–S2 here; move S3–S5
-  verbatim to [STY-218](../../EPC-027-editor-roadmap-editing-on-the-api/STY-218-choose-the-published-roadmap-version.md), including
+  verbatim to [STY-218](STY-218-choose-the-published-roadmap-version.md), including
   D3's writes, D5–D7's publication actions and D8's **Publish latest**. S6 applies
   to both. Until then STY-187/STY-217's draft publication controls continue unchanged.
 - **D10** (owner, 2026-12-16, #2a confirmed R2, R1 #3a): use the child path

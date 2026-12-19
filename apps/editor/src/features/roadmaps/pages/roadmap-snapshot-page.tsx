@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { FileWarningIcon, LockKeyholeIcon, MapPinOffIcon } from "lucide-react"
-import { type ReactNode, use, useEffect, useRef } from "react"
+import { type ReactNode, use, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { LEFT_OUT } from "@/components/layout/left-out"
@@ -36,10 +36,13 @@ import { SnapshotsButton } from "../components/snapshots-button"
 import { StatusPanel } from "../components/status-panel"
 import { groupPageItems, pageItemsOf } from "../editing/page-items"
 import { usePendingChanges } from "../editing/pending-changes-context"
+import { PublishVersionDialog } from "../editing/publish-version-dialog"
+import { PublishVersionNotice } from "../editing/publish-version-notice"
+import { useSnapshotPublicationReview } from "../editing/use-snapshot-publication-review"
 import { useSnapshotExitCleanup } from "../editing/use-snapshot-return"
 import { formatSnapshotTime } from "../format-snapshot-time"
 import { hasGroupedItems } from "../group-roadmap-items"
-import { JOIN_READ } from "../hooks/roadmap-queries"
+import { JOIN_READ, type RefetchRoadmap } from "../hooks/roadmap-queries"
 import {
   cachedSnapshotMetadata,
   invalidateRoadmapSnapshotLists,
@@ -78,11 +81,11 @@ function SnapshotNotFoundPanel({ action }: { action: ReactNode }) {
 }
 
 /**
- * `/$tenantSlug/roadmaps/$roadmapId/snapshots/$snapshotId`: shareable, strictly
- * read-only view of one saved roadmap snapshot (`STY-229` S2, S6, S8; `STY-188` D2,
- * D5–D7, D10–D15). Renders zero edit controls, zero private scratch bars, zero pending
- * overlays, and zero publication write actions, even for an assigned Product Lead or
- * Tenant Admin.
+ * `/$tenantSlug/roadmaps/$roadmapId/snapshots/$snapshotId`: shareable, read-only view
+ * of one saved roadmap snapshot (`STY-229` S2, S6, S8; `STY-188` D2, D5–D7, D10–D15;
+ * `STY-218` S3–S8, D2–D7). Renders zero edit controls, zero private scratch bars, and
+ * zero pending overlays; members holding `roadmap.canPublish` gain **Publish this
+ * version** when the viewed snapshot is not already the active published version.
  */
 export function RoadmapSnapshotPage({
   roadmapId,
@@ -245,6 +248,7 @@ export function RoadmapSnapshotPage({
               roadmapId,
             )
           }}
+          refetchRoadmap={() => roadmapQuery.refetch(JOIN_READ)}
           onOpenHistory={historyPanel.open}
         />
         {historyPanelElement}
@@ -363,6 +367,7 @@ interface LoadedSnapshotViewProps {
   notice?: ReactNode
   fetching: boolean
   onRefresh: () => void
+  refetchRoadmap: RefetchRoadmap
   onOpenHistory: (from: HTMLElement | null) => void
 }
 
@@ -374,14 +379,17 @@ function LoadedSnapshotView({
   notice,
   fetching,
   onRefresh,
+  refetchRoadmap,
   onOpenHistory,
 }: LoadedSnapshotViewProps) {
   const { t } = useTranslation()
   const tablet = useMediaQuery(TABLET_WIDTH)
   const links = useWorkspaceLinks()
   const bannerRef = useRef<HTMLDivElement>(null)
+  const publishNoticeRef = useRef<HTMLDivElement>(null)
   const leads = useRoadmapLeads(roadmap, fetching)
   const [itemsView, setItemsView] = useItemsView()
+  const [refreshCount, setRefreshCount] = useState(0)
 
   // Pure read-only items from the snapshot: zero pending draft changes or orders.
   const pageItems = pageItemsOf(
@@ -408,13 +416,50 @@ function LoadedSnapshotView({
     snapshotUpdatedAt,
     roadmapUpdatedAt,
   })
+  const savedTime = formatSnapshotTime(snapshot.createdAt, t)
+  const publicationReview = useSnapshotPublicationReview({
+    roadmap,
+    snapshot,
+    refreshCount,
+    status,
+    refetchRoadmap,
+  })
+  const canPublishThisVersion = publicationReview.canOpen
 
   const refresh = () => {
+    setRefreshCount((count) => count + 1)
     onRefresh()
     leads.refetch(JOIN_READ)
   }
 
   const access = <AssignedLeads roadmap={roadmap} leads={leads} />
+
+  const combinedNotice =
+    notice !== undefined || publicationReview.notice !== null ? (
+      <div className="flex flex-col gap-3">
+        {notice}
+        {publicationReview.notice !== null && (
+          <PublishVersionNotice
+            ref={publishNoticeRef}
+            roadmapId={roadmap.id}
+            savedTime={savedTime}
+            notice={publicationReview.notice}
+            onChooseAnother={onOpenHistory}
+            onDismiss={publicationReview.dismissNotice}
+          />
+        )}
+      </div>
+    ) : undefined
+
+  const publishDialogElement = (
+    <PublishVersionDialog
+      roadmapId={roadmap.id}
+      snapshot={snapshot}
+      state={publicationReview}
+      notice={() => publishNoticeRef.current}
+      returnTo={() => bannerRef.current}
+    />
+  )
 
   const itemsElement = (
     <ReadOnlyRoadmapItems
@@ -438,35 +483,46 @@ function LoadedSnapshotView({
   // Any snapshot older than the latest shared draft uses F · Framed paper (`STY-188` D7).
   if (!status.isLatestDraft) {
     return (
-      <FramedPaperSnapshot
-        roadmapId={roadmap.id}
-        snapshot={snapshot}
-        status={status}
-        bannerRef={bannerRef}
-        access={access}
-        notice={notice}
-        fetching={fetching}
-        onRefresh={refresh}
-        onOpenHistory={onOpenHistory}
-        navigation={placementsShown ? navigation : undefined}
-        itemsView={itemsView}
-        onChooseView={chooseView}
-      >
-        {itemsElement}
-      </FramedPaperSnapshot>
+      <>
+        <FramedPaperSnapshot
+          roadmapId={roadmap.id}
+          snapshot={snapshot}
+          status={status}
+          bannerRef={bannerRef}
+          access={access}
+          notice={combinedNotice}
+          fetching={fetching}
+          onRefresh={refresh}
+          onOpenHistory={onOpenHistory}
+          onPublishVersion={
+            canPublishThisVersion ? publicationReview.ask : undefined
+          }
+          publishingVersion={publicationReview.pending}
+          navigation={placementsShown ? navigation : undefined}
+          itemsView={itemsView}
+          onChooseView={chooseView}
+        >
+          {itemsElement}
+        </FramedPaperSnapshot>
+        {publishDialogElement}
+      </>
     )
   }
 
   // Latest shared draft: calm plain read-only appearance without framed paper (`STY-188` D7).
   return (
     <div data-slot="latest-draft-snapshot-page" className="flex flex-col gap-6">
-      {notice}
+      {combinedNotice}
       <LatestDraftSnapshotBanner
         roadmapId={roadmap.id}
         snapshot={snapshot}
         status={status}
         bannerRef={bannerRef}
         onOpenHistory={onOpenHistory}
+        onPublishVersion={
+          canPublishThisVersion ? publicationReview.ask : undefined
+        }
+        publishingVersion={publicationReview.pending}
       />
       <StickyHeader>
         {(stuck) => (
@@ -510,6 +566,7 @@ function LoadedSnapshotView({
         )}
       </StickyHeader>
       {itemsElement}
+      {publishDialogElement}
     </div>
   )
 }

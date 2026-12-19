@@ -1,5 +1,5 @@
 import { type RefetchOptions, useQueryClient } from "@tanstack/react-query"
-import { Link } from "@tanstack/react-router"
+import { Link, useRouter } from "@tanstack/react-router"
 import { LockKeyholeIcon, MapPinOffIcon } from "lucide-react"
 import { use, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -53,8 +53,9 @@ import { usePublishedState } from "../editing/use-published-state"
 import { useRoadmapEdit } from "../editing/use-roadmap-edit"
 import { useRoadmapScratchSync } from "../editing/use-roadmap-scratch-sync"
 import { useDraftSnapshotReturn } from "../editing/use-snapshot-return"
+import { useUnpublishRoadmap } from "../editing/use-unpublish-roadmap"
 import { hasGroupedItems } from "../group-roadmap-items"
-import { JOIN_READ } from "../hooks/roadmap-queries"
+import { JOIN_READ, type RefetchRoadmap } from "../hooks/roadmap-queries"
 import { invalidateRoadmapSnapshots } from "../hooks/snapshot-queries"
 import { useAddedRoadmapNotice } from "../hooks/use-added-roadmap"
 import { useItemsView } from "../hooks/use-items-view"
@@ -195,9 +196,7 @@ interface RoadmapViewProps {
   /** Why the list the roadmap came from may be out of date, if it may. */
   listProblem: AppError | null
   listFetching: boolean
-  refetchList: (
-    options?: RefetchOptions,
-  ) => Promise<{ isError: boolean; data?: Roadmap | null | undefined }>
+  refetchList: (options?: RefetchOptions) => ReturnType<RefetchRoadmap>
 }
 
 /**
@@ -223,6 +222,7 @@ function RoadmapView({
   refetchList,
 }: RoadmapViewProps) {
   const { t } = useTranslation()
+  const router = useRouter()
   const queryClient = useQueryClient()
   const { state: authState } = useAuth()
   const personId = heldApiSessionOf(authState)?.personId ?? null
@@ -260,13 +260,8 @@ function RoadmapView({
   const publishedState = usePublishedState(roadmap, items.data, {
     scratchPublishHeld: scratchSync.publishHeld,
   })
-  const publishSnapshot = usePublishSnapshot(roadmap, items.data, {
-    scratchPublishHeld: scratchSync.publishHeld,
-  })
-  const headerPublishedState =
-    draftMode && !roadmap.published
-      ? publishSnapshot.headerTrigger
-      : publishedState
+  const publishSnapshot = usePublishSnapshot(roadmap, items.data)
+  const unpublishRoadmap = useUnpublishRoadmap(roadmap, refetchList)
   const pageItems = usePageItems(roadmap.id, items.data)
   const groups = groupPageItems(pageItems)
   const navigation = usePlacementNavigation(groups, changes?.orders)
@@ -286,15 +281,53 @@ function RoadmapView({
   const headingRef = useRef<HTMLHeadingElement>(null)
   const addItemButtonRef = useRef<HTMLButtonElement>(null)
   const viewPublishedLinkRef = useRef<HTMLAnchorElement>(null)
+  const publishRoadmapButtonRef = useRef<HTMLButtonElement>(null)
+  const publishLatestLinkRef = useRef<HTMLAnchorElement>(null)
   const snapshotsButtonRef = useRef<HTMLButtonElement>(null)
-  const { recordTriggerVisit, recordHistoryVisit } = useDraftSnapshotReturn({
+  const saveButtonRef = useRef<HTMLButtonElement>(null)
+  const {
+    recordTriggerVisit,
+    recordHistoryVisit,
+    recordPublishRoadmapVisit,
+    recordPublishLatestVisit,
+  } = useDraftSnapshotReturn({
     tenantSlug,
     roadmapId: roadmap.id,
     contentReady: items.data !== undefined && organisations.data !== undefined,
     triggerRef: viewPublishedLinkRef,
     snapshotsTriggerRef: snapshotsButtonRef,
+    publishRoadmapTriggerRef: publishRoadmapButtonRef,
+    publishLatestTriggerRef: publishLatestLinkRef,
+    saveTriggerRef: saveButtonRef,
     headingRef,
   })
+
+  const latestSnapshotId = roadmap.draftStatus?.latestSnapshotId
+  const askOpenLatestForPublish = (from?: HTMLElement | null) => {
+    if (
+      tenantSlug === null ||
+      !roadmap.canPublish ||
+      latestSnapshotId === undefined
+    ) {
+      return
+    }
+    recordPublishRoadmapVisit(from)
+    void router.navigate(
+      tenantLinks(tenantSlug).snapshot(roadmap.id, latestSnapshotId),
+    )
+  }
+  const openLatestForPublish =
+    draftMode && tenantSlug !== null && !roadmap.published
+      ? {
+          publishing: true,
+          available: roadmap.canPublish && latestSnapshotId !== undefined,
+          pending: false,
+          ask: askOpenLatestForPublish,
+        }
+      : null
+  const headerPublishedState =
+    openLatestForPublish ??
+    (draftMode ? unpublishRoadmap.headerTrigger : publishedState)
 
   const activePublication = roadmap.draftStatus?.publication ?? null
   const publicationActions =
@@ -309,6 +342,20 @@ function RoadmapView({
         className={cn(actionLinkClasses, "hover:text-link-hover")}
       >
         {t("roadmaps.draftStatus.viewPublished")}
+      </Link>
+    ) : undefined
+  const publishLatestAction =
+    draftMode &&
+    tenantSlug !== null &&
+    roadmap.canPublish &&
+    latestSnapshotId !== undefined ? (
+      <Link
+        ref={publishLatestLinkRef}
+        {...tenantLinks(tenantSlug).snapshot(roadmap.id, latestSnapshotId)}
+        onClick={recordPublishLatestVisit}
+        className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}
+      >
+        {t("roadmaps.draftStatus.publishLatest")}
       </Link>
     ) : undefined
   const historyAction = hasSnapshots ? (
@@ -405,6 +452,8 @@ function RoadmapView({
             access={<AssignedLeads roadmap={roadmap} leads={leads} />}
             publicationActions={publicationActions}
             historyAction={historyAction}
+            publishLatestAction={publishLatestAction}
+            publishRoadmapButton={publishRoadmapButtonRef}
             assignedLeads={
               leads.canManageLeads
                 ? { count: leads.leads?.length, onShow: showLeads }
@@ -435,8 +484,10 @@ function RoadmapView({
             items={items.data}
             pageItems={pageItems}
             heading={headingRef}
+            saveButtonRef={saveButtonRef}
             publishedState={publishedState}
             publishSnapshot={publishSnapshot}
+            unpublishRoadmap={unpublishRoadmap}
             scratchSync={scratchSync}
             title={shown.title}
           />

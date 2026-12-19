@@ -22,12 +22,14 @@ import type {
   SaveScratchOutcome,
   ScratchTag,
   TagResolutionRequest,
+  UnpublishRoadmapOutcome,
 } from "@/domain/roadmap/roadmap-scratch-repository"
 import { AppError, type AppErrorKind } from "@/lib/errors"
 
 import type { EditingHoldReason } from "./editing-hold-context"
 import type { PublishNotice } from "./pending-changes-store"
 import type { PublishSnapshotOutcome as PublishSnapshotNoticeOutcome } from "./publish-snapshot-notice"
+import type { UnpublishRoadmapNoticeOutcome } from "./use-unpublish-roadmap"
 
 export type ScratchSyncPhase =
   | "idle"
@@ -71,6 +73,11 @@ export type SaveActionOutcome =
 
 export type PublishSnapshotActionOutcome =
   | PublishSnapshotOutcome
+  | { readonly status: "blocked" }
+  | { readonly status: "let-go" }
+
+export type UnpublishRoadmapActionOutcome =
+  | UnpublishRoadmapOutcome
   | { readonly status: "blocked" }
   | { readonly status: "let-go" }
 
@@ -142,6 +149,13 @@ export type QueuedAction =
       readonly roadmap: Pick<Roadmap, "id" | "itemsLocation" | "canPublish">
       readonly input: PublishSnapshotInput
       readonly resolve: (outcome: PublishSnapshotActionOutcome) => void
+      readonly reject: (reason: unknown) => void
+      settled: boolean
+    }
+  | {
+      readonly kind: "unpublish-roadmap"
+      readonly roadmap: Pick<Roadmap, "id" | "itemsLocation" | "canPublish">
+      readonly resolve: (outcome: UnpublishRoadmapActionOutcome) => void
       readonly reject: (reason: unknown) => void
       settled: boolean
     }
@@ -256,12 +270,14 @@ export function roadmapFootTone({
   draftMode,
   outcomeKind,
   publishSnapshotKind,
+  unpublishKind,
 }: {
   readonly phase: ScratchSyncPhase | null
   readonly draftMode: boolean
   readonly outcomeKind?: PublishNotice["kind"] | undefined
   readonly publishSnapshotKind?:
     PublishSnapshotNoticeOutcome["kind"] | undefined
+  readonly unpublishKind?: UnpublishRoadmapNoticeOutcome["kind"] | undefined
 }): PinnedFootTone {
   const base = scratchFootTone(phase)
   if (base !== "info" || !draftMode) return base
@@ -269,7 +285,10 @@ export function roadmapFootTone({
     outcomeKind === "failed" ||
     outcomeKind === "snapshot-unreadable" ||
     publishSnapshotKind === "failed" ||
-    publishSnapshotKind === "snapshot-unreadable"
+    publishSnapshotKind === "snapshot-unreadable" ||
+    unpublishKind === "failed" ||
+    unpublishKind === "refresh-failed" ||
+    unpublishKind === "forbidden"
   ) {
     return "destructive"
   }
@@ -548,6 +567,7 @@ export function settleAction(
       return
     case "save":
     case "publish-snapshot":
+    case "unpublish-roadmap":
       settleWriteAction(action, reason)
       return
   }

@@ -2,7 +2,6 @@ import type { Locator, Page } from "@playwright/test"
 
 import { backToTop, openEditRoadmapDialog } from "../../fixtures/form-dialogs"
 import { roadmapFacts } from "../../fixtures/product-details"
-import { choosePublishedState } from "../../fixtures/published-state"
 import { expect } from "./test"
 
 // What the full-stack specs do on a roadmap's page beside the shared helpers in
@@ -180,13 +179,55 @@ export async function publishNow(
 }
 
 /**
- * Chooses standalone "Publish roadmap" from `NotPublishedNotice` on an unpublished
- * roadmap via the shared `choosePublishedState` helper and checks the status notice (STY-187 S6).
+ * Publishes an unpublished API-mode roadmap through Pass 2 review (`STY-218` D2):
+ * **Publish roadmap** -> latest saved snapshot page -> **Publish this version** ->
+ * confirm **Publish version** -> **Back to shared draft**.
  */
 export async function publishRoadmap(page: Page, title: string): Promise<void> {
   await backToTop(page)
-  await choosePublishedState(page, "Publish roadmap", "page")
-  await expectStatusNotice(page, publishedNoticeText(title))
+  await main(page).getByRole("button", { name: "Publish roadmap" }).click()
+  await main(page)
+    .getByRole("button", { name: /^Publish this version/ })
+    .click()
+  const dialog = page.getByRole("dialog", { name: `Publish ${title}?` })
+  await dialog.getByRole("button", { name: "Publish version" }).click()
+  await expect(dialog).toBeHidden()
+  await expectStatusNotice(
+    page,
+    "The public site shows it after its next update.",
+  )
+  await main(page).getByRole("link", { name: "Back to shared draft" }).click()
+  await expect(
+    main(page).getByRole("heading", { level: 1, name: title }),
+  ).toBeVisible()
+  await expect(
+    main(page).getByText("Not published", { exact: true }),
+  ).toHaveCount(0)
+}
+
+/**
+ * Unpublishes a published API-mode roadmap via **More -> Unpublish roadmap** (`2B5`,
+ * `STY-218` D5) and waits for the accessible status notice.
+ */
+export async function unpublishRoadmap(
+  page: Page,
+  title: string,
+): Promise<void> {
+  await backToTop(page)
+  await main(page).getByRole("button", { name: "More", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Unpublish roadmap" }).click()
+  const dialog = page.getByRole("dialog", { name: `Unpublish ${title}?` })
+  await expect(
+    dialog.getByText(
+      /whichever version is published when your request arrives/,
+    ),
+  ).toBeVisible()
+  await dialog.getByRole("button", { name: "Unpublish roadmap" }).click()
+  await expect(dialog).toBeHidden()
+  await expectStatusNotice(
+    page,
+    `${title} is unpublished. The public site removes it after its next update. All saved versions stay in the editor.`,
+  )
 }
 
 /** Types `tag` into the item dialog's open Tags field, and adds it. */

@@ -70,6 +70,13 @@ function isPrefixOf(prefix: QueryKey, key: QueryKey): boolean {
  */
 export const JOIN_READ = { cancelRefetch: false } satisfies RefetchOptions
 
+/** Refetch callback shape shared by roadmap publication review and unpublish hooks. */
+export type RefetchRoadmap = () => Promise<{
+  isError: boolean
+  error?: unknown
+  data?: Roadmap | null | undefined
+}>
+
 /**
  * The listed roadmaps, in source order. `staleTime` and retries come from the query
  * client's defaults; TanStack Query's abort signal cancels superseded requests.

@@ -1,5 +1,6 @@
 import {
   type MatchOrAddTagRequest,
+  type RoadmapScratchPayloadResponse,
   type SaveAndPublishRoadmapRequest,
   type SaveRoadmapRequest,
   zGetRoadmapScratchResponse,
@@ -16,6 +17,7 @@ import { collapseTagName, tagNameKey } from "@/domain/roadmap/roadmap-changes"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import type { RepositoryReadOptions } from "@/domain/roadmap/roadmap-repository"
 import type {
+  CheckPrivateEditsOutcome,
   DiscardScratchGuard,
   DiscardScratchOutcome,
   PublishSnapshotInput,
@@ -27,6 +29,7 @@ import type {
   SaveDraftInput,
   SaveScratchOutcome,
   TagResolutionRequest,
+  UnpublishRoadmapOutcome,
   WriteScratchInput,
   WriteScratchOutcome,
 } from "@/domain/roadmap/roadmap-scratch-repository"
@@ -34,7 +37,7 @@ import { AppError } from "@/lib/errors"
 
 import { ApiError } from "./api-error"
 import type { ApiHttpClient } from "./api-http-client"
-import { sendPinnedPublish } from "./publish-snapshot"
+import { sendPinnedPublish, sendUnpublish } from "./publish-snapshot"
 import type { RoadmapItemsRevisionReader } from "./roadmap-items-revisions"
 import { privateScratchWrite, saveRefusalWrite } from "./roadmap-scratch"
 import { hydrateScratch } from "./roadmap-scratch-hydration"
@@ -67,6 +70,22 @@ function normaliseSaveNote(
 ): string | undefined {
   const trimmed = note?.trim()
   return trimmed !== undefined && trimmed !== "" ? trimmed : undefined
+}
+
+/** Whether a stored scratch payload carries any roadmap, item, order, removal or tag edit. */
+function hasStoredScratchChanges(
+  payload: RoadmapScratchPayloadResponse,
+): boolean {
+  if (
+    payload.items.length > 0 ||
+    payload.newItems.length > 0 ||
+    payload.orders.length > 0 ||
+    payload.removals.length > 0 ||
+    payload.newTags.length > 0
+  ) {
+    return true
+  }
+  return Object.values(payload.roadmap).some((value) => value !== null)
 }
 
 /**
@@ -122,6 +141,33 @@ export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
         })
       }
       return hydrateScratch(scratch, items)
+    } catch (error) {
+      if (error instanceof ApiError) {
+        if (error.code === "scratch.unreadable") {
+          return { status: "unreadable" }
+        }
+        if (error.code === "request.not_found") {
+          return { status: "not-found" }
+        }
+      }
+      throw error
+    }
+  }
+
+  async checkPrivateEdits(
+    roadmap: Pick<Roadmap, "itemsLocation">,
+    { signal }: RepositoryReadOptions = {},
+  ): Promise<CheckPrivateEditsOutcome> {
+    try {
+      const { scratch } = await this.#http.get(
+        this.#scratchPath(roadmap),
+        zGetRoadmapScratchResponse,
+        { signal },
+      )
+      if (scratch === null) return { status: "absent" }
+      return hasStoredScratchChanges(scratch.payload)
+        ? { status: "present" }
+        : { status: "absent" }
     } catch (error) {
       if (error instanceof ApiError) {
         if (error.code === "scratch.unreadable") {
@@ -378,5 +424,15 @@ export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
     return outcome.status === "snapshot-unreadable"
       ? { status: "snapshot-unreadable" }
       : outcome
+  }
+
+  async unpublishRoadmap(
+    roadmap: Pick<Roadmap, "itemsLocation">,
+  ): Promise<UnpublishRoadmapOutcome> {
+    return sendUnpublish({
+      http: this.#http,
+      tenantPath: this.#tenantPath,
+      roadmapUuid: roadmap.itemsLocation,
+    })
   }
 }

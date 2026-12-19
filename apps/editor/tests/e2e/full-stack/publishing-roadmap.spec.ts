@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test"
 
-import { choosePublishedState } from "../fixtures/published-state"
+import { publishRoadmap, unpublishRoadmap } from "./fixtures/roadmap-journey"
 import { addRoadmapAs, reloadRoadmap } from "./fixtures/roadmaps"
 import { CARYS, expect, test } from "./fixtures/test"
 
@@ -34,7 +34,7 @@ test("a Product Lead publishes a roadmap they added, then unpublishes it, each k
   const { title } = await addRoadmapAs(page, CARYS, "Bed Board")
   await expect(notPublished(page)).toBeVisible()
 
-  await choosePublishedState(page, "Publish roadmap", "page")
+  await publishRoadmap(page, title)
 
   await expect(notPublished(page)).toHaveCount(0)
   await reloadRoadmap(page, title)
@@ -44,7 +44,7 @@ test("a Product Lead publishes a roadmap they added, then unpublishes it, each k
   await expect(listEntry(page, title).getByText("Not published")).toHaveCount(0)
   await listEntry(page, title).getByRole("link", { name: title }).click()
 
-  await choosePublishedState(page, "Unpublish roadmap", "menu")
+  await unpublishRoadmap(page, title)
 
   await expect(notPublished(page)).toBeVisible()
   await reloadRoadmap(page, title)

@@ -165,10 +165,10 @@ one step, all or none ("Publish changes"), or to make a roadmap public ("Publish
 roadmap", or "Save and publish" with pending edits) for the public site's next nightly
 update (ADR-012, STY-035). In API mode, to make a saved **snapshot** of the shared
 **draft** the active **publication** shown on the public site after its next update
-("Publish now…" after saving, "Publish roadmap" on an unpublished roadmap, or the
+("Publish now…" after saving, reviewing a saved snapshot via "Publish roadmap",
+"Publish latest" or "Snapshots" and confirming "Publish this version", or the
 secondary "Save and publish" shortcut that merges private edits with the shared draft
-and publishes atomically) (ADR-015, STY-187, STY-217); _(planned)_ choosing any
-historical snapshot from version history.
+and publishes atomically) (ADR-015, STY-187, STY-217, STY-218).
 _Avoid_: Save (for a published roadmap in Sheets mode, or for making a draft public), sync, push, go live, enable
 
 **Save**:
@@ -398,19 +398,22 @@ An optional explanation a Product Lead or Admin attaches when saving to the shar
 or saving and publishing in API mode, visible to every member of the tenant (including
 Viewers) in the snapshot history panel and on each saved snapshot page, and never on the
 public site (STY-187, STY-217, STY-229, STY-188); _(planned)_ notes on standalone
-publication and unpublishing (STY-218).
+publication and unpublishing (STY-192).
 _Avoid_: Commit message, comment, summary
 
 **Snapshot**:
 An immutable saved version of a roadmap or a tenant's lists, fixed at the point of a
 change set, browsable by save time in the history panel and addressable read-only by
-every tenant member in API mode (STY-184, STY-229, STY-188).
+every tenant member in API mode (STY-184, STY-229, STY-188); authorised publishers can
+review and choose any saved snapshot to become the active publication without changing the
+shared draft (STY-218).
 _Avoid_: Backup, copy
 
 **Publication**:
-The active choice of one snapshot for the public site to show (STY-185).
-Unpublishing ends that choice without deleting the roadmap or its saved versions;
-_(planned)_ choosing an earlier snapshot to publish (STY-218).
+The active choice of one snapshot — the latest shared draft or an earlier saved version —
+for the public site to show without changing the shared draft (STY-185, STY-218).
+Unpublishing ends that choice without deleting the roadmap or its saved versions, and
+never falls back to an older version (STY-218).
 _Avoid_: Release, live version
 
 **Published versions** _(API only)_:

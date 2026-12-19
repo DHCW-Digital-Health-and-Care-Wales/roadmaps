@@ -1494,4 +1494,237 @@ describe("ApiRoadmapScratchRepository.publishSnapshot (STY-227 S1, STY-187 D7–
     )
     expect(calls).toBe(0)
   })
+
+  it("returns unconfirmed on a replayed 403 after a lost publishSnapshot answer", async () => {
+    let calls = 0
+    server.use(
+      http.post(`${ROADMAP_PATH}/publish`, () => {
+        calls += 1
+        if (calls === 1) return HttpResponse.error()
+        return errorEnvelope(403, "authz.forbidden")
+      }),
+    )
+
+    const { scratch } = makeRepositories()
+    await expect(
+      scratch.publishSnapshot(ROADMAP, {
+        snapshotId: TARGET_SNAPSHOT_ID,
+        expectedPublishedSnapshotId: null,
+      }),
+    ).resolves.toEqual({ status: "unconfirmed" })
+    expect(calls).toBe(2)
+  })
+})
+
+describe("ApiRoadmapScratchRepository.unpublishRoadmap (STY-218 D5, D7)", () => {
+  it("posts {} under one Idempotency-Key without touching scratch or tags and returns the fresh roadmap", async () => {
+    const bodies: Record<string, unknown>[] = []
+    let scratchPuts = 0
+    let tagPosts = 0
+    const response = createTestRoadmapResponse({
+      publication: null,
+      hasUnpublishedChanges: true,
+    })
+    server.use(
+      http.put(SCRATCH_PATH, () => {
+        scratchPuts += 1
+        return HttpResponse.json({})
+      }),
+      http.post(TAGS_PATH, () => {
+        tagPosts += 1
+        return HttpResponse.json({})
+      }),
+      http.post(`${ROADMAP_PATH}/unpublish`, async ({ request }) => {
+        bodies.push((await request.json()) as Record<string, unknown>)
+        return HttpResponse.json(response)
+      }),
+    )
+
+    const { scratch } = makeRepositories()
+    await expect(scratch.unpublishRoadmap(ROADMAP)).resolves.toEqual({
+      status: "unpublished",
+      roadmap: toRoadmap(response),
+      replayed: false,
+    })
+    expect(bodies).toStrictEqual([{}])
+    expect(scratchPuts).toBe(0)
+    expect(tagPosts).toBe(0)
+  })
+
+  it("replays once under identical key and treats a republished replay or replayed 403 as unconfirmed", async () => {
+    const keys: (string | null)[] = []
+    const unpublished = createTestRoadmapResponse({
+      publication: null,
+      hasUnpublishedChanges: true,
+    })
+    server.use(
+      http.post(`${ROADMAP_PATH}/unpublish`, ({ request }) => {
+        keys.push(request.headers.get("idempotency-key"))
+        if (keys.length === 1) return HttpResponse.error()
+        return HttpResponse.json(unpublished)
+      }),
+    )
+    const { scratch } = makeRepositories()
+    await expect(scratch.unpublishRoadmap(ROADMAP)).resolves.toEqual({
+      status: "unpublished",
+      roadmap: toRoadmap(unpublished),
+      replayed: true,
+    })
+    expect(keys).toHaveLength(2)
+    expect(keys[1]).toBe(keys[0])
+
+    let calls = 0
+    server.use(
+      http.post(`${ROADMAP_PATH}/unpublish`, () => {
+        calls += 1
+        if (calls === 1) return HttpResponse.error()
+        return HttpResponse.json(
+          createTestRoadmapResponse({
+            publication: {
+              snapshotId: scratchTestId("e8"),
+              revision: 12,
+              publishedAt: "2026-12-18T12:00:00Z",
+            },
+          }),
+        )
+      }),
+    )
+    await expect(scratch.unpublishRoadmap(ROADMAP)).resolves.toEqual({
+      status: "unconfirmed",
+    })
+
+    calls = 0
+    server.use(
+      http.post(`${ROADMAP_PATH}/unpublish`, () => {
+        calls += 1
+        if (calls === 1) return HttpResponse.error()
+        return errorEnvelope(403, "authz.forbidden")
+      }),
+    )
+    await expect(scratch.unpublishRoadmap(ROADMAP)).resolves.toEqual({
+      status: "unconfirmed",
+    })
+  })
+
+  it("maps 404 request.not_found and rethrows first-send 403/401", async () => {
+    const { scratch } = makeRepositories()
+    server.use(
+      http.post(`${ROADMAP_PATH}/unpublish`, () =>
+        errorEnvelope(404, "request.not_found"),
+      ),
+    )
+    await expect(scratch.unpublishRoadmap(ROADMAP)).resolves.toEqual({
+      status: "roadmap-not-found",
+    })
+
+    server.use(
+      http.post(`${ROADMAP_PATH}/unpublish`, () =>
+        errorEnvelope(403, "authz.forbidden"),
+      ),
+    )
+    await expect(scratch.unpublishRoadmap(ROADMAP)).rejects.toMatchObject({
+      kind: "forbidden",
+    })
+
+    server.use(
+      http.post(`${ROADMAP_PATH}/unpublish`, () =>
+        errorEnvelope(401, "auth.unauthenticated"),
+      ),
+    )
+    await expect(scratch.unpublishRoadmap(ROADMAP)).rejects.toMatchObject({
+      kind: "unauthenticated",
+    })
+  })
+})
+
+describe("ApiRoadmapScratchRepository.checkPrivateEdits (STY-218 S4, S8, D4)", () => {
+  it("reports present, absent, unreadable, not-found and rethrows 401/403/network", async () => {
+    const { scratch } = makeRepositories()
+
+    server.use(
+      http.get(SCRATCH_PATH, () => HttpResponse.json({ scratch: null })),
+    )
+    await expect(scratch.checkPrivateEdits(ROADMAP)).resolves.toEqual({
+      status: "absent",
+    })
+
+    server.use(
+      http.get(SCRATCH_PATH, () =>
+        HttpResponse.json({
+          scratch: createTestStoredScratchResponse({
+            baseRevision: 7,
+            expectedVersion: null,
+            roadmap: {
+              title: { base: "Old", value: "New" },
+            },
+          }),
+        }),
+      ),
+    )
+    await expect(scratch.checkPrivateEdits(ROADMAP)).resolves.toEqual({
+      status: "present",
+    })
+
+    server.use(
+      http.get(SCRATCH_PATH, () =>
+        HttpResponse.json({
+          scratch: createTestStoredScratchResponse({
+            baseRevision: 7,
+            expectedVersion: null,
+            newTags: [
+              {
+                id: scratchTestId("99"),
+                name: { en: "Pending tag", cy: null },
+              },
+            ],
+          }),
+        }),
+      ),
+    )
+    await expect(scratch.checkPrivateEdits(ROADMAP)).resolves.toEqual({
+      status: "present",
+    })
+
+    server.use(
+      http.get(SCRATCH_PATH, () =>
+        HttpResponse.json({
+          scratch: createTestStoredScratchResponse({
+            baseRevision: 7,
+            expectedVersion: null,
+          }),
+        }),
+      ),
+    )
+    await expect(scratch.checkPrivateEdits(ROADMAP)).resolves.toEqual({
+      status: "absent",
+    })
+
+    server.use(
+      http.get(SCRATCH_PATH, () => errorEnvelope(409, "scratch.unreadable")),
+    )
+    await expect(scratch.checkPrivateEdits(ROADMAP)).resolves.toEqual({
+      status: "unreadable",
+    })
+
+    server.use(
+      http.get(SCRATCH_PATH, () => errorEnvelope(404, "request.not_found")),
+    )
+    await expect(scratch.checkPrivateEdits(ROADMAP)).resolves.toEqual({
+      status: "not-found",
+    })
+
+    server.use(
+      http.get(SCRATCH_PATH, () => errorEnvelope(401, "auth.unauthenticated")),
+    )
+    await expect(scratch.checkPrivateEdits(ROADMAP)).rejects.toMatchObject({
+      kind: "unauthenticated",
+    })
+
+    server.use(
+      http.get(SCRATCH_PATH, () => errorEnvelope(403, "authz.forbidden")),
+    )
+    await expect(scratch.checkPrivateEdits(ROADMAP)).rejects.toMatchObject({
+      kind: "forbidden",
+    })
+  })
 })

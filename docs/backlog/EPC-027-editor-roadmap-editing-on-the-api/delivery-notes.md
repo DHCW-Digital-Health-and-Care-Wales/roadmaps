@@ -126,8 +126,9 @@ What agents delivering or reviewing this epic's stories need, beside
   until `STY-189`; bind any roadmap-local draft inputs or `2C2` notices to
   `ScratchSyncSnapshot.generation` and `consumedUncertainSaves` (via `useDraftSaveInputs`
   and `store.clearDraftNotice`) so nothing crosses `person-mismatch`, `tenant-removed` or
-  `403`; and route standalone API-mode snapshot publishing through `usePublishSnapshot`
-  (`headerTrigger` / `askPinned`), never `usePublishedState`. See archived `STY-187`
+  `403`; `usePublishSnapshot` (`askPinned` only) serves the post-save `2C2` **Publish
+  now…** shortcut, while header publishing opens the saved snapshot page (`STY-218`),
+  never `usePublishedState`. See archived `STY-187`
   _Contract for dependents_.
 - **Unified `3A` header status slot and `draftStatus` cache invariant (`STY-228`)**:
   `publicationState(roadmap)` (`domain/roadmap/roadmap.ts`) classifies the roadmap for
@@ -164,3 +165,13 @@ What agents delivering or reviewing this epic's stories need, beside
   sign-out, person-mismatch and tenant removal); `useRoadmapWriteSettlement` and
   `Refresh` reconcile history via `invalidateRoadmapSnapshots` without touching
   `roadmapKeysFor`. See archived `STY-188` _Contract for dependents_.
+- **Exact-version publication & API-mode unpublish (`STY-218`)**:
+  Header **Publish roadmap** and `3A2` **Publish latest** open the latest saved snapshot
+  page for review (`useSnapshotPublicationReview`, `PublishVersionDialog`), and API-mode
+  **More → Unpublish roadmap** runs through `useUnpublishRoadmap` (never `usePublishedState`,
+  which stays Google Sheets only). Both paths share `canConfirm` as the single confirm
+  guard, `usePublicationRecheck` (`3R3`, central `401` reporting, never auto-submitting),
+  `createPublicationSettler` (checking reconciled publication before announcing so a later
+  publication wins under `D6`), `applyPublicationUpdate` (server timestamps only), and
+  `useSnapshotMetadataLookup` (`keys.detail` before history pages). See archived `STY-218`
+  _Contract for dependents_.

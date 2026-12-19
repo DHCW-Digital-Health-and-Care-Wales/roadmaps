@@ -967,10 +967,13 @@ export const cy = {
       unpublishedChangesNoteFallback:
         "Rydych chi'n gweld y drafft a rennir. Mae'r wefan gyhoeddus yn dangos y fersiwn sydd wedi'i chyhoeddi ar hyn o bryd.",
       viewPublished: "Gweld y fersiwn a gyhoeddwyd",
+      publishLatest: "Cyhoeddi'r diweddaraf",
     },
     snapshots: {
       dateTime: "{{date}}, {{time}}",
       backToDraft: "Yn ôl at y drafft a rennir",
+      publishThisVersion: "Cyhoeddi'r fersiwn hon",
+      publishThisVersionDated: "Cyhoeddi'r fersiwn hon — cadwyd ar {{date}}",
       copyLink: "Copïo'r ddolen",
       copyLinkName: "Copïo'r ddolen i'r fersiwn hon a gadwyd",
       linkCopied: "Wedi copïo'r ddolen.",
@@ -1869,7 +1872,6 @@ export const cy = {
         "Bydd eich {{count, number}} golygiad preifat yn aros yn breifat ac ni fyddan nhw'n cael eu cynnwys yn y cyhoeddiad hwn.",
       privateEditsWarning_other:
         "Bydd eich {{count, number}} o olygiadau preifat yn aros yn breifat ac ni fyddan nhw'n cael eu cynnwys yn y cyhoeddiad hwn.",
-      saveAndPublishInstead: "Cadw a chyhoeddi yn lle hynny…",
       notice: {
         changed:
           "Mae rhywun arall wedi newid yr hyn sydd wedi'i gyhoeddi ar gyfer <title />. Chafodd dim byd ei gyhoeddi. Mae'r dudalen wedi'i hadnewyddu.",
@@ -1877,6 +1879,153 @@ export const cy = {
           "Doedd dim modd darllen y fersiwn hon o <title /> a gadwyd i'w chyhoeddi. Adnewyddwch y dudalen a rhowch gynnig arall arni.",
         forbidden:
           "Allwch chi ddim cyhoeddi'r map trywydd hwn. Gofynnwch i weinyddwr os oes angen caniatâd i gyhoeddi arnoch.",
+      },
+    },
+    publication: {
+      savedOnBy: "Cadwyd ar <time /> gan {{author}}",
+      savedByOnly: "Cadwyd gan {{author}}",
+      checkingCurrent:
+        "Wrthi'n gwirio pa fersiwn sydd wedi'i chyhoeddi ar hyn o bryd…",
+      expired: {
+        title: "Mae eich sesiwn wedi dod i ben",
+        description:
+          "Mewngofnodwch eto mewn tab newydd, yna dewch yn ôl yma. Byddwn yn ailwirio eich mynediad a beth sydd wedi'i gyhoeddi cyn i chi gadarnhau.",
+        rechecking: "Wrthi'n ailwirio eich mynediad a'r statws cyhoeddi…",
+        rechecked:
+          "Mae eich mynediad a'r statws cyhoeddi wedi'u hailwirio. Adolygwch y manylion cyn cadarnhau.",
+        recheckFailed:
+          "Doedd dim modd ailwirio'r statws cyhoeddi. Rhowch gynnig arall arni cyn cadarnhau.",
+      },
+      forbiddenEditLost:
+        "Allwch chi ddim golygu na chyhoeddi'r map trywydd hwn mwyach. Cafodd unrhyw olygiadau preifat a gadwoch chi ar y gweinydd eu dileu pan ddaeth eich mynediad golygu i ben.",
+    },
+    publishVersion: {
+      title: {
+        latest: "Cyhoeddi'r drafft diweddaraf?",
+        earlier: "Cyhoeddi fersiwn gynharach?",
+        first: "Cyhoeddi <title />?",
+      },
+      publicItems_zero: "Dim eitemau cyhoeddus",
+      publicItems_one: "{{count, number}} eitem gyhoeddus",
+      publicItems_two: "{{count, number}} eitem gyhoeddus",
+      publicItems_few: "{{count, number}} eitem gyhoeddus",
+      publicItems_many: "{{count, number}} eitem gyhoeddus",
+      publicItems_other: "{{count, number}} o eitemau cyhoeddus",
+      replaces: {
+        dated:
+          "Ar ei diweddariad nesaf, bydd y wefan gyhoeddus yn disodli'r fersiwn a gadwyd ar {{date}} â'r fersiwn hon.",
+        publishedOn:
+          "Ar ei diweddariad nesaf, bydd y wefan gyhoeddus yn disodli'r fersiwn a gyhoeddwyd ar {{date}} â'r fersiwn hon.",
+        fallback:
+          "Ar ei diweddariad nesaf, bydd y wefan gyhoeddus yn disodli'r fersiwn sydd wedi'i chyhoeddi ar hyn o bryd â'r fersiwn hon.",
+        first:
+          "Ar ei diweddariad nesaf, bydd y wefan gyhoeddus yn dangos y fersiwn hon.",
+      },
+      unchangedDraft: {
+        dated:
+          "Mae'r drafft a rennir yn aros yr un fath (fel y'i cadwyd ar {{date}}).",
+        plain: "Mae'r drafft a rennir yn aros yr un fath.",
+      },
+      newerDraftFound:
+        "Cafodd fersiwn fwy diweddar o'r drafft a rennir ei chadw ers i chi agor y dudalen hon. Mae cadarnhau yn dal i gyhoeddi'r fersiwn hon a gadwyd, nid y drafft mwy diweddar.",
+      noItems: {
+        title: "Dim eitemau cyhoeddus",
+        description: "Bydd y wefan gyhoeddus yn ei ddangos heb eitemau.",
+      },
+      privateEdits: {
+        checking: "Wrthi'n gwirio a oes gennych chi olygiadau preifat…",
+        syncedTitle_zero: "Mae eich golygiadau preifat yn aros yn breifat",
+        syncedTitle_one: "Mae eich golygiad preifat yn aros yn breifat",
+        syncedTitle_two:
+          "Mae eich {{count, number}} olygiad preifat yn aros yn breifat",
+        syncedTitle_few:
+          "Mae eich {{count, number}} golygiad preifat yn aros yn breifat",
+        syncedTitle_many:
+          "Mae eich {{count, number}} golygiad preifat yn aros yn breifat",
+        syncedTitle_other:
+          "Mae eich {{count, number}} o olygiadau preifat yn aros yn breifat",
+        syncedTitleServer: "Mae eich golygiadau preifat yn aros yn breifat",
+        syncedBody:
+          "Mae cyhoeddi yn defnyddio'r fersiwn hon a gadwyd ac ni fydd yn cynnwys eich golygiadau preifat. Mae cadw yn eu hychwanegu at y drafft a rennir presennol fel fersiwn newydd ac all hynny ddim newid y fersiwn hon a gadwyd.",
+        unsyncedTitle_zero:
+          "Dim ond yn y tab hwn y mae eich golygiadau preifat",
+        unsyncedTitle_one: "Dim ond yn y tab hwn y mae eich golygiad preifat",
+        unsyncedTitle_two:
+          "Dim ond yn y tab hwn y mae eich {{count, number}} olygiad preifat",
+        unsyncedTitle_few:
+          "Dim ond yn y tab hwn y mae eich {{count, number}} golygiad preifat",
+        unsyncedTitle_many:
+          "Dim ond yn y tab hwn y mae eich {{count, number}} golygiad preifat",
+        unsyncedTitle_other:
+          "Dim ond yn y tab hwn y mae eich {{count, number}} o olygiadau preifat",
+        unsyncedBody:
+          "Mae cyhoeddi yn defnyddio'r fersiwn hon a gadwyd ac ni fydd yn cynnwys eich golygiadau preifat. Ewch yn ôl at y drafft i roi cynnig arall ar eu cadw'n breifat cyn eu hychwanegu at y drafft a rennir — mae cadw yn creu fersiwn newydd o'r drafft a rennir ac all hynny ddim newid y fersiwn hon a gadwyd.",
+        returnToDraftSave: "Yn ôl at y drafft i gadw",
+        returnToDraftRetry: "Yn ôl at y drafft i roi cynnig arall arni",
+        checkFailedTitle: "Doedd dim modd gwirio eich golygiadau preifat",
+        checkFailedBody:
+          "Mae cyhoeddi yn defnyddio'r fersiwn hon a gadwyd ac ni fydd yn cynnwys unrhyw olygiadau preifat sydd gennych. Gallwch chi roi cynnig arall ar y gwiriad, neu gyhoeddi'r fersiwn hon a gadwyd beth bynnag.",
+      },
+      conflict: {
+        replacedTitle: "Mae rhywun arall wedi newid y fersiwn a gyhoeddwyd",
+        replacedBodyDated:
+          "Chafodd dim byd ei gyhoeddi. Mae'r wefan gyhoeddus nawr yn dangos y fersiwn a gadwyd ar {{date}}. Adolygwch y manylion diweddaraf cyn cadarnhau eto.",
+        replacedBodyFallback:
+          "Chafodd dim byd ei gyhoeddi. Gwiriwch y fersiwn a gyhoeddwyd o'r newydd ac adolygwch y manylion diweddaraf cyn cadarnhau eto.",
+        unpublishedTitle:
+          "Mae rhywun arall wedi dad-gyhoeddi'r map trywydd hwn",
+        unpublishedBody:
+          "Chafodd dim byd ei gyhoeddi. Gwiriwch gyda'r arweinwyr eraill neu weinyddwr cyn ei gyhoeddi eto, neu cadarnhewch isod i gyhoeddi'r fersiwn hon.",
+        alreadyPublishedTitle: "Mae'r fersiwn hon eisoes wedi'i chyhoeddi",
+        alreadyPublishedBody:
+          "Cyhoeddodd rhywun arall y fersiwn hon tra oeddech chi'n ei hadolygu. Chafodd dim byd newydd ei gyhoeddi.",
+      },
+      confirm: {
+        latest: "Cyhoeddi'r fersiwn",
+        earlier: "Cyhoeddi fersiwn gynharach",
+        done: "Wedi gorffen",
+      },
+      notice: {
+        publishedDated:
+          "Wedi cyhoeddi'r fersiwn a gadwyd ar {{date}}. Bydd y wefan gyhoeddus yn ei dangos ar ôl ei diweddariad nesaf.",
+        publishedFallback:
+          "Mae'r fersiwn hon wedi'i chyhoeddi. Bydd y wefan gyhoeddus yn ei dangos ar ôl ei diweddariad nesaf.",
+        unreadableTitle: "Does dim modd cyhoeddi'r fersiwn hon a gadwyd",
+        unreadableBody:
+          "Doedd dim modd darllen y fersiwn hon a gadwyd i'w chyhoeddi. Dewiswch fersiwn arall o Gipluniau.",
+        forbiddenPublishOnly:
+          "Allwch chi ddim cyhoeddi'r map trywydd hwn mwyach. Gofynnwch i weinyddwr os oes angen caniatâd i gyhoeddi arnoch.",
+        forbiddenEditLostWithLocal:
+          "Allwch chi ddim golygu na chyhoeddi'r map trywydd hwn mwyach. Cafodd eich golygiadau preifat a oedd wedi'u cadw eu dileu pan ddaeth eich mynediad golygu i ben. Ewch yn ôl at y drafft a rennir i gopïo neu waredu unrhyw olygiadau sy'n weddill yn y tab hwn.",
+        failedTitle: "Doedd dim modd cyhoeddi'r fersiwn hon",
+      },
+    },
+    unpublishRoadmap: {
+      currentlyPublished: "Wedi'i chyhoeddi ar hyn o bryd",
+      publishedOn: "Cyhoeddwyd ar {{date}}",
+      raceWarning:
+        "Mae dad-gyhoeddi yn tynnu pa bynnag fersiwn sydd wedi'i chyhoeddi pan gyrhaedda eich cais, hyd yn oed os yw arweinydd arall newydd gyhoeddi fersiwn wahanol.",
+      keepsVersions:
+        "Bydd yn gadael y wefan gyhoeddus ar ôl diweddariad nesaf y wefan. Mae'r drafft a rennir a phob fersiwn a gadwyd yn aros yn y golygydd — dydy e byth yn mynd yn ôl at fersiwn hŷn.",
+      keepsPrivateEdits_zero: "Mae eich golygiadau preifat yn aros yn breifat.",
+      keepsPrivateEdits_one: "Mae eich golygiad preifat yn aros yn breifat.",
+      keepsPrivateEdits_two:
+        "Mae eich {{count, number}} olygiad preifat yn aros yn breifat.",
+      keepsPrivateEdits_few:
+        "Mae eich {{count, number}} golygiad preifat yn aros yn breifat.",
+      keepsPrivateEdits_many:
+        "Mae eich {{count, number}} golygiad preifat yn aros yn breifat.",
+      keepsPrivateEdits_other:
+        "Mae eich {{count, number}} o olygiadau preifat yn aros yn breifat.",
+      keepsPrivateEditsServer:
+        "Mae eich golygiadau preifat yn aros yn breifat.",
+      notice: {
+        unpublished:
+          "Mae <title /> wedi'i ddad-gyhoeddi. Bydd y wefan gyhoeddus yn ei dynnu ar ôl ei diweddariad nesaf. Mae pob fersiwn a gadwyd yn aros yn y golygydd.",
+        alreadyUnpublished: "Mae <title /> eisoes wedi'i ddad-gyhoeddi.",
+        refreshFailedTitle: "Doedd dim modd gwirio statws cyhoeddi <title />",
+        forbiddenPublishOnly:
+          "Allwch chi ddim dad-gyhoeddi'r map trywydd hwn mwyach. Gofynnwch i weinyddwr os oes angen caniatâd i gyhoeddi arnoch.",
       },
     },
     privateEdits: {

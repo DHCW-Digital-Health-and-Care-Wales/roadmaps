@@ -3134,6 +3134,65 @@ describe("ScratchSyncController — publishSnapshot without scratch writes (STY-
       }
     },
   )
+
+  it("serialises unpublishRoadmap without writing scratch, preserves scratch state on 403, blocks without canPublish and never auto-resumes on 401 (STY-218 D5, D7)", async () => {
+    const ctx = setup()
+    await hydrateAbsent(ctx)
+    await syncTitle(ctx, "Private note", VERSION_1, T1)
+
+    await expect(
+      ctx.controller.unpublishRoadmap({ ...roadmap, canPublish: false }),
+    ).resolves.toEqual({ status: "blocked" })
+    expect(ctx.double.unpublishes).toHaveLength(0)
+
+    const unpublishing = ctx.controller.unpublishRoadmap(roadmap)
+    await flushMicrotasks()
+    expect(ctx.double.unpublishes).toHaveLength(1)
+    expect(ctx.double.writes).toHaveLength(1)
+    const freshUnpublished = createTestRoadmap(roadmap.id, roadmap.title.en, {
+      published: false,
+      draftStatus: {
+        latestSnapshotId: TARGET_SNAPSHOT,
+        publication: null,
+        hasUnpublishedChanges: true,
+      },
+    })
+    ctx.double.unpublishes[0]?.control.resolve({
+      status: "unpublished",
+      roadmap: freshUnpublished,
+      replayed: false,
+    })
+    await expect(unpublishing).resolves.toEqual({
+      status: "unpublished",
+      roadmap: freshUnpublished,
+      replayed: false,
+    })
+    expect(ctx.controller.getSnapshot()).toMatchObject({
+      phase: "synced",
+      version: VERSION_1,
+    })
+
+    const forbidden = ctx.controller.unpublishRoadmap(roadmap)
+    await flushMicrotasks()
+    ctx.double.unpublishes[1]?.control.reject(
+      new AppError("forbidden", { status: 403 }),
+    )
+    await expect(forbidden).rejects.toMatchObject({ kind: "forbidden" })
+    expect(ctx.controller.getSnapshot()).toMatchObject({
+      phase: "synced",
+      version: VERSION_1,
+    })
+
+    const expired = ctx.controller.unpublishRoadmap(roadmap)
+    await flushMicrotasks()
+    ctx.double.unpublishes[2]?.control.reject(
+      new AppError("unauthenticated", { status: 401 }),
+    )
+    await expect(expired).rejects.toMatchObject({ kind: "unauthenticated" })
+    ctx.controller.resumeForPerson(PERSON_1)
+    await flushMicrotasks()
+    expect(ctx.double.unpublishes).toHaveLength(3)
+  })
 })
 
 describe("ScratchSyncController — recheckUnconfirmedSave and let-go isolation (STY-227 S2, STY-187 D11)", () => {
@@ -3449,5 +3508,26 @@ describe("ScratchSyncController — recheckUnconfirmedSave and let-go isolation 
     await flushMicrotasks()
     expect(ctx.controller.getSnapshot().phase).toBe("synced")
     expect(ctx.store.getSnapshot().changes.has(roadmap.id)).toBe(true)
+  })
+
+  it("reports 401 from checkPrivateEdits centrally through onUnauthenticated unless detached (STY-218 D4)", async () => {
+    const ctx = setup()
+    const checking = ctx.controller.checkPrivateEdits(roadmap)
+    await flushMicrotasks()
+    expect(ctx.double.privateChecks).toHaveLength(1)
+    ctx.double.privateChecks[0]?.control.reject(
+      new AppError("unauthenticated", { status: 401 }),
+    )
+    await expect(checking).rejects.toMatchObject({ kind: "unauthenticated" })
+    expect(ctx.onUnauthenticated).toHaveBeenCalledTimes(1)
+
+    const staleCheck = ctx.controller.checkPrivateEdits(roadmap)
+    await flushMicrotasks()
+    ctx.controller.detach()
+    ctx.double.privateChecks[1]?.control.reject(
+      new AppError("unauthenticated", { status: 401 }),
+    )
+    await expect(staleCheck).rejects.toMatchObject({ kind: "unauthenticated" })
+    expect(ctx.onUnauthenticated).toHaveBeenCalledTimes(1)
   })
 })

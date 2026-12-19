@@ -13,7 +13,7 @@ On the original page each code identifies a pair of frames at 1280 and 375 px.
 a lead choose which version the public site will show?** This covers one active
 roadmap at a time in API mode for [STY-229](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-229-open-a-shareable-read-only-roadmap-snapshot.md),
 [STY-188](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md)
-and [STY-218](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-218-choose-the-published-roadmap-version.md).
+and [STY-218](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-218-choose-the-published-roadmap-version.md).
 Only the documentation and three self-contained prototype pages change.
 
 In the [shared example](roadmap-drafting-and-publishing-ux-sample-world.md#pass-2--inspecting-and-publishing-saved-versions),
@@ -335,7 +335,7 @@ The owner selected **1B** for browsing and **2B** for publication on 14 December
 records the settled design. The original phone study shows how B and C led to F.
 
 On 16 December the owner split reading (`STY-188` D9–D15) from
-[publication](../backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-218-choose-the-published-roadmap-version.md#decisions)
+[publication](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-218-choose-the-published-roadmap-version.md#decisions)
 (`STY-218`). [STY-184 D9–D10](../backlog/_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-184-roadmap-publication-status-snapshot-list-and-single-snapshot-read-api.md#decisions)
 define STY-223's published-only filter and last publication time. Full publication periods
 and notes remain with `STY-192`.

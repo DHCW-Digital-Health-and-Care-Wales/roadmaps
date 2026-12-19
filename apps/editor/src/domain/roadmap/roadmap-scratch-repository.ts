@@ -61,6 +61,16 @@ export type ReadScratchOutcome =
   | { readonly status: "unreadable" }
   | { readonly status: "not-found" }
 
+/**
+ * Result of checking whether the caller holds server private edits on a direct snapshot
+ * visit without requiring the current shared draft's items (`STY-218` S4, S8, D4).
+ */
+export type CheckPrivateEditsOutcome =
+  | { readonly status: "present" }
+  | { readonly status: "absent" }
+  | { readonly status: "unreadable" }
+  | { readonly status: "not-found" }
+
 /** What writing a roadmap's private scratch (`PUT …/scratch`) sends (STY-220 S2). */
 export interface WriteScratchInput {
   readonly changes: RoadmapChanges
@@ -204,15 +214,27 @@ export type PublishSnapshotOutcome =
   | { readonly status: "snapshot-unreadable" }
   | { readonly status: "roadmap-not-found" }
 
+/** What unpublishing a roadmap (`POST …/unpublish`) came to (`STY-218` D5, D7). */
+export type UnpublishRoadmapOutcome =
+  | {
+      readonly status: "unpublished"
+      /** Fresh roadmap returned by the API, with `published: false` and `publication: null`. */
+      readonly roadmap: Roadmap
+      /** `true` when answered by a lost-answer replay. */
+      readonly replayed: boolean
+    }
+  | { readonly status: "unconfirmed" }
+  | { readonly status: "roadmap-not-found" }
+
 /**
- * API-only port for a tenant's private server scratches, draft saves and pinned
- * publication (ADR-002, STY-225 S2, STY-186 D2, STY-227 S1), bound to one tenant so the
- * shared `RoadmapRepository` and Google Sheets adapter stay unchanged. Rejects with an
- * `AppError` for auth (`unauthenticated`), permission (`forbidden`) and transport/server
- * failures, and with the signal's abort reason on read cancellation. Writes, discards
- * and tag resolutions are never replayed on network failure; `saveAndPublish`, `saveDraft`
- * and `publishSnapshot` replay once under one idempotency key and never retry a version
- * conflict blindly.
+ * API-only port for a tenant's private server scratches, draft saves, pinned
+ * publication and unpublishing (ADR-002, STY-225 S2, STY-186 D2, STY-227 S1, STY-218),
+ * bound to one tenant so the shared `RoadmapRepository` and Google Sheets adapter stay
+ * unchanged. Rejects with an `AppError` for auth (`unauthenticated`), permission
+ * (`forbidden`) and transport/server failures, and with the signal's abort reason on read
+ * cancellation. Writes, discards and tag resolutions are never replayed on network
+ * failure; `saveAndPublish`, `saveDraft`, `publishSnapshot` and `unpublishRoadmap` replay
+ * once under one idempotency key and never retry a version conflict blindly.
  */
 export interface RoadmapScratchRepository {
   /**
@@ -226,6 +248,14 @@ export interface RoadmapScratchRepository {
     items: readonly RoadmapItem[],
     options?: RepositoryReadOptions,
   ): Promise<ReadScratchOutcome>
+  /**
+   * Checks whether the caller currently holds server private edits (`GET …/scratch`)
+   * without needing the shared draft's current items (`STY-218` S4, S8, D4).
+   */
+  checkPrivateEdits(
+    roadmap: Pick<Roadmap, "itemsLocation">,
+    options?: RepositoryReadOptions,
+  ): Promise<CheckPrivateEditsOutcome>
   /** Writes private edits under `expectedVersion`, keeping pending tags private. */
   writeScratch(
     roadmap: Pick<Roadmap, "itemsLocation">,
@@ -255,6 +285,10 @@ export interface RoadmapScratchRepository {
     roadmap: Pick<Roadmap, "itemsLocation">,
     input: PublishSnapshotInput,
   ): Promise<PublishSnapshotOutcome>
+  /** Ends the roadmap's active publication (`POST …/unpublish`, `{}`) without writing the scratch (`STY-218` D5). */
+  unpublishRoadmap(
+    roadmap: Pick<Roadmap, "itemsLocation">,
+  ): Promise<UnpublishRoadmapOutcome>
 }
 
 /**

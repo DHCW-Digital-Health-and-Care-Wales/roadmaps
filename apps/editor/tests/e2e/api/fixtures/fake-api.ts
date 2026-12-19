@@ -540,6 +540,8 @@ export class FakeApi {
   private signIns = 0
   /** Extra older snapshots appended to the NHS Wales App's read-only history stub (`STY-188`). */
   private extraSnapshots = 0
+  /** Per-slug read-only stub override for `GET …/scratch` (`STY-218` S4, S8). */
+  private readonly scratchOverrides = new Map<string, "present" | "failed">()
 
   private readonly appUrl: string
 
@@ -661,6 +663,26 @@ export class FakeApi {
    */
   moreSnapshots(count: number): void {
     this.extraSnapshots = Math.max(0, count)
+  }
+
+  /**
+   * Answers `GET …/scratch` for `slug` with a stored private edit (and sets
+   * `hasScratch: true`) so API-mode accessibility and screenshot runs can inspect
+   * `PublishVersionDialog` and `UnpublishRoadmapDialog` private-edits warnings (`STY-218` S4).
+   */
+  withPrivateScratch(slug: string): void {
+    this.scratchOverrides.set(slug, "present")
+    this.roadmaps = this.roadmaps.map((roadmap) =>
+      roadmap.slug === slug ? { ...roadmap, hasScratch: true } : roadmap,
+    )
+  }
+
+  /**
+   * Refuses `GET …/scratch` for `slug` with `503 service.unavailable` so API-mode
+   * accessibility and screenshot runs can inspect the `S8` retryable warning (`STY-218` S8).
+   */
+  failScratchRead(slug: string): void {
+    this.scratchOverrides.set(slug, "failed")
   }
 
   /** `/me`'s answer for `person`, as the API would give it now. */
@@ -819,9 +841,11 @@ export class FakeApi {
       return refuse(route, 404, "request.not_found")
     }
     const json = answer()
-    return json === null
-      ? refuse(route, 404, "request.not_found")
-      : route.fulfill({ json })
+    if (json === null) return refuse(route, 404, "request.not_found")
+    if (isReadRefusal(json)) {
+      return refuse(route, json.status, json.code)
+    }
+    return route.fulfill({ json })
   }
 
   /**
@@ -850,6 +874,39 @@ export class FakeApi {
       this.violations.push(
         `GET …/scratch called for read-only roadmap ${roadmap.slug}`,
       )
+    }
+    if (this.scratchOverrides.get(roadmap.slug) === "failed") {
+      return readRefusal(503, "service.unavailable")
+    }
+    if (this.scratchOverrides.get(roadmap.slug) === "present") {
+      return zGetRoadmapScratchResponse.parse({
+        scratch: {
+          version: "0190f1c2-0000-7000-8000-0000000000b1",
+          baseRevision: roadmap.revision,
+          updatedAt: "2026-12-18T09:30:00Z",
+          payload: {
+            roadmap: {
+              title: null,
+              statusLabel: {
+                base: roadmap.statusLabel?.en ?? null,
+                value: "Private draft status",
+              },
+              productLead: null,
+              vision: null,
+              serviceDescription: null,
+              familyId: null,
+              categoryId: null,
+              lastUpdated: null,
+            },
+            items: [],
+            newItems: [],
+            orders: [],
+            removals: [],
+            newTags: [],
+          },
+          tags: [],
+        },
+      })
     }
     return zGetRoadmapScratchResponse.parse({ scratch: null })
   }
@@ -1255,6 +1312,19 @@ export class FakeApi {
       returnPath === "/" ? "" : `?returnTo=${encodeURIComponent(returnPath)}`
     return redirect(route, `${this.appUrl}#/auth/callback${query}`)
   }
+}
+
+const READ_REFUSAL = Symbol("read-refusal")
+interface ReadRefusal {
+  readonly [READ_REFUSAL]: true
+  readonly status: number
+  readonly code: ErrorCode
+}
+function readRefusal(status: number, code: ErrorCode): ReadRefusal {
+  return { [READ_REFUSAL]: true, status, code }
+}
+function isReadRefusal(value: unknown): value is ReadRefusal {
+  return typeof value === "object" && value !== null && READ_REFUSAL in value
 }
 
 function refuse(route: Route, status: number, code: ErrorCode): Promise<void> {

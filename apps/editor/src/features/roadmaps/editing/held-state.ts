@@ -247,21 +247,18 @@ export function createAppHeldState(
         : null,
     getItems: (tenantSlug, roadmapId) =>
       cachedRoadmapItems(queryClient, tenantSlug, roadmapId),
-    getListRevision: (tenantSlug) =>
-      cachedRoadmapListRevision(queryClient, tenantSlug),
-    onScratchPresenceConfirmed: (
-      tenantSlug,
-      roadmapId,
-      hasScratch,
-      confirmation,
-    ) => {
-      patchCachedScratchPresence(
-        queryClient,
-        tenantSlug,
-        roadmapId,
-        hasScratch,
-        confirmation,
-      )
+    scratchPresence: {
+      readToken: (tenantSlug) =>
+        cachedRoadmapListRevision(queryClient, tenantSlug),
+      confirmed: (tenantSlug, roadmapId, hasScratch, confirmation) => {
+        patchCachedScratchPresence(
+          queryClient,
+          tenantSlug,
+          roadmapId,
+          hasScratch,
+          confirmation,
+        )
+      },
     },
     ...(getAuthClient && {
       onUnauthenticated: () => {

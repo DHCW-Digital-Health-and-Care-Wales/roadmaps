@@ -179,7 +179,7 @@ What agents delivering or reviewing this epic's stories need, beside
   `STY-219` navigation must reuse `useRoadmapChangeCues` (`features/roadmaps/hooks/use-roadmap-change-cues.ts`)
   and `CHANGE_CUE_DEFINITIONS` (`features/roadmaps/components/change-cue-definitions.ts`),
   keeping change cues strictly separate from `STY-198`'s `atRiskSource` (`D15`). Confirmed
-  scratch reads and writes patch cached `hasScratch` via `onScratchPresenceConfirmed` ->
+  scratch reads and writes patch cached `hasScratch` via `scratchPresence` ->
   `patchCachedScratchPresence` (`roadmap-queries.ts`, using `Query.setState` so active
   refresh errors, session-end invalidation and `dataUpdateCount` stay intact, ignoring
   delayed scratch reads superseded by a newer list observation, and superseding an

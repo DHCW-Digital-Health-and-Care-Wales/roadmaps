@@ -216,8 +216,8 @@ drafting stories:
     superseding an already in-flight list fetch (re-fetching when active; cancelling with
     `revert: true` before patching and marking stale when inactive so `fetchStatus` returns
     to `"idle"`).
-  - `ScratchSyncControllerOptions.onScratchPresenceConfirmed` (paired with `getListRevision`,
-    threaded through `ScratchSyncRegistryOptions` and wired in `createAppHeldState`) fires
+  - `ScratchSyncControllerOptions.scratchPresence` (`{ readToken, confirmed }`, threaded
+    through `ScratchSyncRegistryOptions` and wired in `createAppHeldState`) fires
     only after confirmed server responses (`GET …/scratch`, `PUT …/scratch`, `DELETE …/scratch`,
     `POST …/save` / `…/save-and-publish` via `saveOutcome.roadmap.hasScratch`, and
     `checkPrivateEdits` guarded against newer writes via `presenceSeq` + `!busy`) while
@@ -231,9 +231,9 @@ drafting stories:
     `aria-describedby` order on `RoadmapCard`.
   - `RoadmapCard` drops product-stage `statusLabel` tags and Sheets `<ChangedTag>` in API
     mode (`mode === "api"`), renders reconciled `changeCues` directly (defaulting to
-    `NO_CHANGE_CUES`; `useRoadmapChangeCues` returns `NO_CHANGE_CUES` in Sheets mode, when
-    signed out, or when `!canEdit`), and keeps separate `aria-describedby` part IDs on the
-    single title `<Link>`.
+    `NO_CHANGE_CUES`; `useRoadmapChangeCues` returns `NO_CHANGE_CUES` in Sheets mode or
+    when signed out, and never sets `privateEdits` without `canEdit`), and keeps separate
+    `aria-describedby` part IDs on the single title `<Link>`.
   - `RoadmapsPage` reconciles cues once with `useRoadmapChangeCues(roadmaps)` and passes
     `changeCues.of` through `RoadmapGroups` / `AssignedRoadmaps` -> `RoadmapGrid` ->
     `RoadmapCard`.

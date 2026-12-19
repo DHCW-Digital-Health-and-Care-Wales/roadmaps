@@ -203,6 +203,23 @@ export interface ScratchSyncController {
   readonly detach: () => void
 }
 
+interface ControllerScratchPresenceObserver {
+  /**
+   * Returns a monotonic observation token for the caller's list cache so scratch reads
+   * can detect when a newer list refresh supersedes a delayed GET (`STY-189` D11).
+   */
+  readonly readToken: () => number
+  /**
+   * Called after a confirmed server response establishes whether this caller holds a
+   * server private scratch for this roadmap (`STY-189` D11–D13), only while the
+   * controller's run generation and tenant write-hold scope remain live.
+   */
+  readonly confirmed: (
+    hasScratch: boolean,
+    confirmation: ScratchPresenceConfirmation,
+  ) => void
+}
+
 export interface ScratchSyncControllerOptions {
   readonly tenantSlug: string
   readonly roadmapId: string
@@ -212,19 +229,7 @@ export interface ScratchSyncControllerOptions {
   readonly getItems?: () => readonly RoadmapItem[] | undefined
   readonly getPersonId: () => string | null
   readonly onUnauthenticated?: (() => void) | undefined
-  /**
-   * Returns the current observation count of the tenant's cached roadmap list so scratch
-   * reads can detect when a newer list refresh supersedes a delayed GET (`STY-189` D11).
-   */
-  readonly getListRevision?: (() => number) | undefined
-  /**
-   * Called after a confirmed server response establishes whether this caller holds a
-   * server private scratch for this roadmap (`STY-189` D11–D13), only while the
-   * controller's run generation and tenant write-hold scope remain live.
-   */
-  readonly onScratchPresenceConfirmed?:
-    | ((hasScratch: boolean, confirmation: ScratchPresenceConfirmation) => void)
-    | undefined
+  readonly scratchPresence?: ControllerScratchPresenceObserver | undefined
 }
 
 type ResumeKind =
@@ -291,8 +296,7 @@ export function createScratchSyncController({
   getItems,
   getPersonId,
   onUnauthenticated,
-  getListRevision,
-  onScratchPresenceConfirmed,
+  scratchPresence,
 }: ScratchSyncControllerOptions): ScratchSyncController {
   const external = createExternalStore(INITIAL_SNAPSHOT)
 
@@ -594,7 +598,7 @@ export function createScratchSyncController({
     confirmation: ScratchPresenceConfirmation,
   ): void => {
     presenceSeq += 1
-    onScratchPresenceConfirmed?.(hasScratch, confirmation)
+    scratchPresence?.confirmed(hasScratch, confirmation)
   }
 
   const reportPresenceFromStatus = (
@@ -675,7 +679,7 @@ export function createScratchSyncController({
   ): Promise<ReadScratchOutcome | null> => {
     const abort = new AbortController()
     readAbort = abort
-    const listRevisionAtStart = getListRevision?.() ?? 0
+    const listRevisionAtStart = scratchPresence?.readToken() ?? 0
     try {
       const outcome = await repository.readScratch(roadmap, items, {
         signal: abort.signal,
@@ -2108,7 +2112,7 @@ export function createScratchSyncController({
     assertOwnsRoadmap(roadmap)
     const runGen = generation
     const startSeq = presenceSeq
-    const listRevisionAtStart = getListRevision?.() ?? 0
+    const listRevisionAtStart = scratchPresence?.readToken() ?? 0
     const stamp = writeHold.stamp(tenantSlug)
     return repository
       .checkPrivateEdits(roadmap, options)

@@ -91,7 +91,10 @@ function setup({
     getItems: () => latestItems,
     getPersonId: () => activePerson,
     onUnauthenticated,
-    onScratchPresenceConfirmed,
+    scratchPresence: {
+      readToken: () => 0,
+      confirmed: onScratchPresenceConfirmed,
+    },
   })
 
   return {

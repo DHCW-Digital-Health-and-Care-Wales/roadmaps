@@ -92,7 +92,10 @@ function setupTwoTenants() {
           ? cwmAur.repository
           : null,
     getPersonId: () => PERSON_1,
-    onScratchPresenceConfirmed,
+    scratchPresence: {
+      readToken: () => 0,
+      confirmed: onScratchPresenceConfirmed,
+    },
   })
   const heldState = createHeldState({
     pendingChanges,

@@ -200,7 +200,7 @@ export function patchCachedScratchPresence(
   tenantSlug: string | null,
   roadmapId: string,
   hasScratch: boolean,
-  confirmation: ScratchPresenceConfirmation = { origin: "write" },
+  confirmation: ScratchPresenceConfirmation,
 ): void {
   const key = roadmapKeysFor(tenantSlug).list()
   const query = queryClient
@@ -219,33 +219,32 @@ export function patchCachedScratchPresence(
   if (current === undefined) return
   const nextHasScratch = current.canEdit ? hasScratch : false
   if (current.hasScratch === nextHasScratch) return
-  const wasFetching = query.state.fetchStatus === "fetching"
+  const supersede =
+    confirmation.origin === "write" && query.state.fetchStatus === "fetching"
+  const active = query.isActive()
   const next = query.state.data.map((each) =>
     each.id === roadmapId ? { ...each, hasScratch: nextHasScratch } : each,
   )
-  if (confirmation.origin === "write" && wasFetching && !query.isActive()) {
-    // Cancel before patching so `revert: true` restores pre-fetch state and resets
-    // `fetchStatus` to `"idle"` synchronously, then merge confirmed data and mark stale.
+  // If an inactive list read was already in flight before a confirmed write settled,
+  // cancel it first so `revert: true` resets `fetchStatus` to `"idle"` synchronously.
+  if (supersede && !active) {
     void queryClient.cancelQueries(
       { queryKey: key, exact: true },
       { silent: true, revert: true },
     )
-    query.setState({ data: next })
-    void queryClient.invalidateQueries({
-      queryKey: key,
-      exact: true,
-      refetchType: "none",
-    })
-    return
   }
   // Merge only `data` via `Query.setState` rather than `setQueryData`, which would clear
   // an active refresh error and `isInvalidated`, and leave `dataUpdateCount` untouched
   // so real list observations stay distinguishable from scratch patches.
   query.setState({ data: next })
-  // If a list read was already in flight before a confirmed write settled, supersede it
-  // so its older pre-write answer cannot overwrite the confirmed presence.
-  if (confirmation.origin === "write" && wasFetching) {
-    void queryClient.invalidateQueries({ queryKey: key, exact: true })
+  // Supersede an overlapping pre-write list read so its older answer cannot overwrite
+  // the confirmed presence (refetching active queries and marking inactive ones stale).
+  if (supersede) {
+    void queryClient.invalidateQueries({
+      queryKey: key,
+      exact: true,
+      refetchType: active ? "active" : "none",
+    })
   }
 }
 

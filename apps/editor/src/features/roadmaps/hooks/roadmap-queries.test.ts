@@ -250,7 +250,9 @@ describe("patchCachedScratchPresence (STY-189 D12–D14)", () => {
       updatedAt,
     })
 
-    patchCachedScratchPresence(queryClient, "dhcw", "producta", true)
+    patchCachedScratchPresence(queryClient, "dhcw", "producta", true, {
+      origin: "write",
+    })
 
     const dhcwState = queryClient.getQueryState<readonly Roadmap[]>(
       roadmapKeysFor("dhcw").list(),
@@ -261,7 +263,9 @@ describe("patchCachedScratchPresence (STY-189 D12–D14)", () => {
       otherTenant,
     ])
 
-    patchCachedScratchPresence(queryClient, "dhcw", "producta", false)
+    patchCachedScratchPresence(queryClient, "dhcw", "producta", false, {
+      origin: "write",
+    })
     expect(
       queryClient.getQueryData<readonly Roadmap[]>(
         roadmapKeysFor("dhcw").list(),
@@ -281,7 +285,9 @@ describe("patchCachedScratchPresence (STY-189 D12–D14)", () => {
     const initial = [viewerRoadmap]
     queryClient.setQueryData(roadmapKeysFor("dhcw").list(), initial)
 
-    patchCachedScratchPresence(queryClient, "dhcw", "producta", true)
+    patchCachedScratchPresence(queryClient, "dhcw", "producta", true, {
+      origin: "write",
+    })
 
     expect(queryClient.getQueryData(roadmapKeysFor("dhcw").list())).toBe(
       initial,
@@ -290,7 +296,9 @@ describe("patchCachedScratchPresence (STY-189 D12–D14)", () => {
 
   it("is a no-op when the list is unread, the roadmap is absent, or hasScratch already matches", () => {
     const queryClient = new QueryClient()
-    patchCachedScratchPresence(queryClient, "dhcw", "producta", true)
+    patchCachedScratchPresence(queryClient, "dhcw", "producta", true, {
+      origin: "write",
+    })
     expect(
       queryClient.getQueryData(roadmapKeysFor("dhcw").list()),
     ).toBeUndefined()
@@ -303,8 +311,12 @@ describe("patchCachedScratchPresence (STY-189 D12–D14)", () => {
     ]
     queryClient.setQueryData(roadmapKeysFor("dhcw").list(), initial)
 
-    patchCachedScratchPresence(queryClient, "dhcw", "producta", true)
-    patchCachedScratchPresence(queryClient, "dhcw", "missing", true)
+    patchCachedScratchPresence(queryClient, "dhcw", "producta", true, {
+      origin: "write",
+    })
+    patchCachedScratchPresence(queryClient, "dhcw", "missing", true, {
+      origin: "write",
+    })
 
     expect(queryClient.getQueryData(roadmapKeysFor("dhcw").list())).toBe(
       initial,
@@ -340,7 +352,9 @@ describe("patchCachedScratchPresence (STY-189 D12–D14)", () => {
       isInvalidated: true,
     })
 
-    patchCachedScratchPresence(queryClient, "dhcw", "producta", true)
+    patchCachedScratchPresence(queryClient, "dhcw", "producta", true, {
+      origin: "write",
+    })
 
     expect(queryClient.getQueryData<readonly Roadmap[]>(key)).toEqual([
       { ...initial[0], hasScratch: true },
@@ -366,7 +380,9 @@ describe("patchCachedScratchPresence (STY-189 D12–D14)", () => {
     await queryClient.invalidateQueries({ queryKey: key, refetchType: "none" })
     expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true)
 
-    patchCachedScratchPresence(queryClient, "dhcw", "producta", true)
+    patchCachedScratchPresence(queryClient, "dhcw", "producta", true, {
+      origin: "write",
+    })
 
     expect(queryClient.getQueryData<readonly Roadmap[]>(key)).toEqual([
       { ...initial[0], hasScratch: true },
@@ -407,7 +423,9 @@ describe("patchCachedScratchPresence (STY-189 D12–D14)", () => {
       expect(queryClient.getQueryState(key)?.fetchStatus).toBe("fetching")
 
       // Confirmed PUT arrives while the older GET is still in flight.
-      patchCachedScratchPresence(queryClient, "dhcw", "producta", true)
+      patchCachedScratchPresence(queryClient, "dhcw", "producta", true, {
+        origin: "write",
+      })
       await flushMicrotasks()
 
       // A newer list read starts; even if the older GET resolves late with false, the
@@ -475,18 +493,18 @@ describe("patchCachedScratchPresence (STY-189 D12–D14)", () => {
   it("ignores a delayed scratch read superseded by a newer list observation, while keeping confirmed writes (STY-189 S5, D11)", () => {
     const queryClient = new QueryClient()
     const key = roadmapKeysFor("dhcw").list()
-    const beforeRefresh = createTestRoadmap("producta", "NHS Wales App", {
+    const withScratch = createTestRoadmap("producta", "NHS Wales App", {
       canEdit: true,
       hasScratch: true,
     })
-    const afterRefresh = { ...beforeRefresh, hasScratch: false }
+    const withoutScratch = { ...withScratch, hasScratch: false }
 
-    queryClient.setQueryData(key, [beforeRefresh])
+    queryClient.setQueryData(key, [withScratch])
     const listRevisionAtStart =
       queryClient.getQueryState(key)?.dataUpdateCount ?? 0
 
     // Newer list refresh succeeds with hasScratch: false.
-    queryClient.setQueryData(key, [afterRefresh])
+    queryClient.setQueryData(key, [withoutScratch])
 
     // Delayed scratch GET started before the refresh must not restore hasScratch: true.
     patchCachedScratchPresence(queryClient, "dhcw", "producta", true, {
@@ -494,7 +512,7 @@ describe("patchCachedScratchPresence (STY-189 D12–D14)", () => {
       listRevisionAtStart,
     })
     expect(queryClient.getQueryData<readonly Roadmap[]>(key)).toEqual([
-      afterRefresh,
+      withoutScratch,
     ])
 
     // A later confirmed write still updates cached hasScratch.
@@ -502,7 +520,7 @@ describe("patchCachedScratchPresence (STY-189 D12–D14)", () => {
       origin: "write",
     })
     expect(queryClient.getQueryData<readonly Roadmap[]>(key)).toEqual([
-      beforeRefresh,
+      withScratch,
     ])
   })
 })

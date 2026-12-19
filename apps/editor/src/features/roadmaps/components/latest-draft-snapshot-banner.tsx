@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router"
 import { ArrowLeftIcon } from "lucide-react"
-import type { ReactNode, RefObject } from "react"
+import { type RefObject, use } from "react"
 import { useTranslation } from "react-i18next"
 
 import { actionLinkClasses } from "@/components/layout/text-link-classes"
@@ -12,7 +12,8 @@ import type {
 import { cn } from "@/lib/utils"
 
 import { useCopySnapshotLink } from "../hooks/use-copy-snapshot-link"
-import { tenantLinks } from "../navigation/workspace-links"
+import { tenantLinks, useWorkspaceLinks } from "../navigation/workspace-links"
+import { RoadmapScopeContext } from "../roadmap-scope"
 import { snapshotBannerFacts } from "../snapshot-banner-facts"
 import {
   CopySnapshotLinkButton,
@@ -20,13 +21,10 @@ import {
 } from "./copy-snapshot-link"
 
 export interface LatestDraftSnapshotBannerProps {
-  tenantSlug: string
   roadmapId: string
   snapshot: RoadmapSnapshotDetail
   status: EffectiveSnapshotStatus
   bannerRef: RefObject<HTMLDivElement | null>
-  /** Optional extra actions (reserved for STY-188 & STY-218). */
-  actions?: ReactNode
 }
 
 /**
@@ -37,15 +35,14 @@ export interface LatestDraftSnapshotBannerProps {
  * draft**, and **Copy link**.
  */
 export function LatestDraftSnapshotBanner({
-  tenantSlug,
   roadmapId,
   snapshot,
   status,
   bannerRef,
-  actions,
 }: LatestDraftSnapshotBannerProps) {
   const { t } = useTranslation()
-  const links = tenantLinks(tenantSlug)
+  const tenantSlug = use(RoadmapScopeContext)
+  const links = useWorkspaceLinks()
   const copyLink = useCopySnapshotLink()
 
   const { savedTime, author, lastPublishedDate, note } = snapshotBannerFacts(
@@ -76,7 +73,6 @@ export function LatestDraftSnapshotBanner({
             copied={copyLink.feedback?.kind === "copied"}
             onCopy={copyLink.copy}
           />
-          {actions}
         </div>
       </div>
 
@@ -119,9 +115,12 @@ export function LatestDraftSnapshotBanner({
         </p>
       )}
 
-      {status.otherPublishedSnapshotId !== null && (
+      {tenantSlug !== null && status.otherPublishedSnapshotId !== null && (
         <Link
-          {...links.snapshot(roadmapId, status.otherPublishedSnapshotId)}
+          {...tenantLinks(tenantSlug).snapshot(
+            roadmapId,
+            status.otherPublishedSnapshotId,
+          )}
           className={cn(
             actionLinkClasses,
             "w-fit text-link hover:text-link-hover",

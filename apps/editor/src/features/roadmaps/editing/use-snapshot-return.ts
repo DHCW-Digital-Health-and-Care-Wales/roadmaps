@@ -1,4 +1,8 @@
-import { useRouter } from "@tanstack/react-router"
+import {
+  type RegisteredRouter,
+  type RouteIds,
+  useRouter,
+} from "@tanstack/react-router"
 import { type MouseEvent, type RefObject, useEffect, useRef } from "react"
 
 import { focusPageTarget } from "@/components/layout/main-focus"
@@ -6,14 +10,15 @@ import { focusPageTarget } from "@/components/layout/main-focus"
 import { useHeldState } from "./held-state-context"
 
 type AppRouter = ReturnType<typeof useRouter>
+type AppRouteId = RouteIds<RegisteredRouter["routeTree"]>
 
-type RoadmapRouteId =
-  | "/$tenantSlug/roadmaps/$roadmapId"
-  | "/$tenantSlug/roadmaps/$roadmapId_/snapshots/$snapshotId"
+const DRAFT_ROUTE_ID = "/$tenantSlug/roadmaps/$roadmapId" satisfies AppRouteId
+const SNAPSHOT_ROUTE_ID =
+  "/$tenantSlug/roadmaps/$roadmapId_/snapshots/$snapshotId" satisfies AppRouteId
 
 function matchesDestination(
   router: AppRouter,
-  routeId: RoadmapRouteId,
+  routeId: typeof DRAFT_ROUTE_ID | typeof SNAPSHOT_ROUTE_ID,
   tenantSlug: string,
   roadmapId: string,
 ): boolean {
@@ -22,6 +27,17 @@ function matchesDestination(
       match.routeId === routeId &&
       match.params.tenantSlug === tenantSlug &&
       match.params.roadmapId === roadmapId,
+  )
+}
+
+function isOnRoadmapRoute(
+  router: AppRouter,
+  tenantSlug: string,
+  roadmapId: string,
+): boolean {
+  return (
+    matchesDestination(router, DRAFT_ROUTE_ID, tenantSlug, roadmapId) ||
+    matchesDestination(router, SNAPSHOT_ROUTE_ID, tenantSlug, roadmapId)
   )
 }
 
@@ -39,7 +55,7 @@ function isPrimaryPlainClick(event: MouseEvent): boolean {
 export interface DraftSnapshotReturnOptions {
   readonly tenantSlug: string | null
   readonly roadmapId: string
-  /** Wait until items are rendered before applying saved `scrollY` (avoids clamping on cold cache). */
+  /** Wait until items and organisations are rendered before applying saved `scrollY`. */
   readonly itemsReady: boolean
   readonly triggerRef: RefObject<HTMLAnchorElement | null>
   readonly headingRef: RefObject<HTMLHeadingElement | null>
@@ -50,9 +66,9 @@ export interface DraftSnapshotReturnOptions {
  * roadmap (`draft → snapshot → Back to shared draft`, STY-188 D11, STY-229 D1, S8):
  *
  * - On return, restores keyboard focus to the trigger (or heading if absent/stuck)
- *   and restores `scrollY` in a passive effect once the draft's items have rendered
- *   (after the router's scroll restoration, and even if the items query was garbage-
- *   collected during a long snapshot reading).
+ *   and restores `scrollY` once the draft's items and organisations have rendered
+ *   (after TanStack Router's `scrollRestoration` `onRendered` reset, and even if the
+ *   queries were garbage-collected during a long snapshot reading).
  * - On leaving the draft for a snapshot of the same roadmap (via click or browser
  *   Forward), keeps `saveInputs` and records return state; on leaving for any other
  *   route, clears both `returnState` and `saveInputs` so inputs never leak across
@@ -114,12 +130,7 @@ export function useDraftSnapshotReturn({
     () => () => {
       if (tenantSlug === null) return
       if (
-        matchesDestination(
-          router,
-          "/$tenantSlug/roadmaps/$roadmapId_/snapshots/$snapshotId",
-          tenantSlug,
-          roadmapId,
-        )
+        matchesDestination(router, SNAPSHOT_ROUTE_ID, tenantSlug, roadmapId)
       ) {
         if (!recordedReturnRef.current) {
           draftSession.saveReturnState(tenantSlug, roadmapId, {
@@ -130,18 +141,10 @@ export function useDraftSnapshotReturn({
         return
       }
       // Stay quiet if still on this draft route (e.g. React StrictMode effect re-run).
-      if (
-        matchesDestination(
-          router,
-          "/$tenantSlug/roadmaps/$roadmapId",
-          tenantSlug,
-          roadmapId,
-        )
-      ) {
+      if (matchesDestination(router, DRAFT_ROUTE_ID, tenantSlug, roadmapId)) {
         return
       }
-      draftSession.clearReturnState(tenantSlug, roadmapId)
-      draftSession.clearSaveInputs(tenantSlug, roadmapId)
+      draftSession.forgetRoadmap(tenantSlug, roadmapId)
     },
     [draftSession, roadmapId, router, tenantSlug],
   )
@@ -173,22 +176,8 @@ export function useSnapshotExitCleanup(
   useEffect(
     () => () => {
       if (tenantSlug === null) return
-      const stayingOnRoadmap =
-        matchesDestination(
-          router,
-          "/$tenantSlug/roadmaps/$roadmapId",
-          tenantSlug,
-          roadmapId,
-        ) ||
-        matchesDestination(
-          router,
-          "/$tenantSlug/roadmaps/$roadmapId_/snapshots/$snapshotId",
-          tenantSlug,
-          roadmapId,
-        )
-      if (!stayingOnRoadmap) {
-        draftSession.clearReturnState(tenantSlug, roadmapId)
-        draftSession.clearSaveInputs(tenantSlug, roadmapId)
+      if (!isOnRoadmapRoute(router, tenantSlug, roadmapId)) {
+        draftSession.forgetRoadmap(tenantSlug, roadmapId)
       }
     },
     [draftSession, roadmapId, router, tenantSlug],

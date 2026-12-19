@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next"
 import { actionLinkClasses } from "@/components/layout/text-link-classes"
 import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { publicationState, type Roadmap } from "@/domain/roadmap/roadmap"
+import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { ConnectButton } from "@/features/auth/components/connect-button"
 import { useAuth } from "@/features/auth/use-auth"
 import type { AppError } from "@/lib/errors"
@@ -264,13 +264,12 @@ function RoadmapView({
   const { recordTriggerVisit } = useDraftSnapshotReturn({
     tenantSlug,
     roadmapId: roadmap.id,
-    itemsReady: items.data !== undefined,
+    itemsReady: items.data !== undefined && organisations.data !== undefined,
     triggerRef: viewPublishedLinkRef,
     headingRef,
   })
 
   const activePublication = roadmap.draftStatus?.publication ?? null
-  const isDraftAhead = publicationState(roadmap)?.kind === "draft-ahead"
   const publicationActions =
     tenantSlug !== null && activePublication !== null ? (
       <Link
@@ -280,11 +279,7 @@ function RoadmapView({
           activePublication.snapshotId,
         )}
         onClick={recordTriggerVisit}
-        className={cn(
-          actionLinkClasses,
-          "hover:text-link-hover",
-          isDraftAhead ? "text-status-info-fg" : "text-link",
-        )}
+        className={cn(actionLinkClasses, "hover:text-link-hover")}
       >
         {t("roadmaps.draftStatus.viewPublished")}
       </Link>

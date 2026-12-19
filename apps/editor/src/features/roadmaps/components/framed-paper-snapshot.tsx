@@ -1,19 +1,17 @@
 import { Link } from "@tanstack/react-router"
 import { ArrowLeftIcon, EyeIcon, HistoryIcon } from "lucide-react"
-import { type ReactNode, type RefObject, useRef } from "react"
+import { type ReactNode, type RefObject, use } from "react"
 import { useTranslation } from "react-i18next"
 
-import { LEFT_OUT, leftOutFocus } from "@/components/layout/left-out"
+import { LEFT_OUT } from "@/components/layout/left-out"
 import {
   PAGE_CONTAINER_BLEED_CLASSES,
   PAGE_CONTAINER_WIDTH_CLASSES,
 } from "@/components/layout/page-container"
 import {
-  useMeasuredHeight,
-  usePinnedInset,
-  usePinning,
-  useScrolledPast,
-} from "@/components/layout/pinning"
+  STICKY_HEADER_FIXED_CLASSES,
+  usePinnedHeader,
+} from "@/components/layout/sticky-header"
 import { actionLinkClasses } from "@/components/layout/text-link-classes"
 import type {
   EffectiveSnapshotStatus,
@@ -24,8 +22,9 @@ import { cn } from "@/lib/utils"
 
 import { useCopySnapshotLink } from "../hooks/use-copy-snapshot-link"
 import type { ItemsView } from "../hooks/use-items-view"
-import { tenantLinks } from "../navigation/workspace-links"
+import { tenantLinks, useWorkspaceLinks } from "../navigation/workspace-links"
 import type { PlacementNavigation } from "../placement-navigation/use-placement-navigation"
+import { RoadmapScopeContext } from "../roadmap-scope"
 import { snapshotBannerFacts } from "../snapshot-banner-facts"
 import {
   CopySnapshotLinkButton,
@@ -37,7 +36,6 @@ import { ProductDetails } from "./product-details"
 import { RefreshButton } from "./refresh-button"
 
 export interface FramedPaperSnapshotProps {
-  tenantSlug: string
   roadmapId: string
   snapshot: RoadmapSnapshotDetail
   status: EffectiveSnapshotStatus
@@ -46,8 +44,6 @@ export interface FramedPaperSnapshotProps {
   access: ReactNode
   /** Optional alerts above the saved roadmap (e.g. `3R3` expired-session banner). */
   notice?: ReactNode
-  /** Optional extra actions on the banner (reserved for STY-188 & STY-218). */
-  bannerActions?: ReactNode
   fetching: boolean
   onRefresh: () => void
   navigation?: PlacementNavigation | undefined
@@ -72,14 +68,12 @@ export interface FramedPaperSnapshotProps {
  *   note, phone author, product details, and assignment cue scroll away (`LEFT_OUT`).
  */
 export function FramedPaperSnapshot({
-  tenantSlug,
   roadmapId,
   snapshot,
   status,
   bannerRef,
   access,
   notice,
-  bannerActions,
   fetching,
   onRefresh,
   navigation,
@@ -89,16 +83,10 @@ export function FramedPaperSnapshot({
 }: FramedPaperSnapshotProps) {
   const { t } = useTranslation()
   const tablet = useMediaQuery(TABLET_WIDTH)
-  const links = tenantLinks(tenantSlug)
+  const tenantSlug = use(RoadmapScopeContext)
+  const links = useWorkspaceLinks()
   const copyLink = useCopySnapshotLink()
-
-  const pinning = usePinning()
-  const placeRef = useRef<HTMLDivElement>(null)
-  const headerRef = useRef<HTMLDivElement>(null)
-  const stuck = useScrolledPast(placeRef, pinning)
-  const flowHeight = useMeasuredHeight(headerRef, pinning && !stuck)
-  const stuckHeight = useMeasuredHeight(headerRef, stuck)
-  usePinnedInset("top", stuckHeight, pinning)
+  const { placeRef, headerRef, stuck, flowHeight, onFocus } = usePinnedHeader()
 
   const kindLabel = status.isPublished
     ? t("roadmaps.snapshots.kind.published")
@@ -121,22 +109,8 @@ export function FramedPaperSnapshot({
           ref={headerRef}
           data-slot="snapshot-sticky-header"
           data-stuck={stuck || undefined}
-          onFocus={(event) => {
-            if (!stuck) return
-            const next = leftOutFocus(
-              event.target,
-              event.relatedTarget,
-              event.currentTarget,
-            )
-            if (next === "release") {
-              placeRef.current?.scrollIntoView({ block: "start" })
-            } else {
-              next?.focus()
-            }
-          }}
-          className={cn(
-            stuck && "fixed top-0 right-0 left-(--navigation-width) z-40",
-          )}
+          onFocus={onFocus}
+          className={cn(stuck && STICKY_HEADER_FIXED_CLASSES)}
         >
           <div
             className={cn(
@@ -266,26 +240,22 @@ export function FramedPaperSnapshot({
                         {note}
                       </p>
                     )}
-                    {status.otherPublishedSnapshotId !== null && (
-                      <Link
-                        {...links.snapshot(
-                          roadmapId,
-                          status.otherPublishedSnapshotId,
-                        )}
-                        className={cn(
-                          actionLinkClasses,
-                          "w-fit text-link hover:text-link-hover",
-                        )}
-                      >
-                        {t("roadmaps.draftStatus.viewPublished")}
-                      </Link>
-                    )}
+                    {tenantSlug !== null &&
+                      status.otherPublishedSnapshotId !== null && (
+                        <Link
+                          {...tenantLinks(tenantSlug).snapshot(
+                            roadmapId,
+                            status.otherPublishedSnapshotId,
+                          )}
+                          className={cn(
+                            actionLinkClasses,
+                            "w-fit text-link hover:text-link-hover",
+                          )}
+                        >
+                          {t("roadmaps.draftStatus.viewPublished")}
+                        </Link>
+                      )}
                   </div>
-                  {bannerActions !== undefined && bannerActions !== null && (
-                    <div className="flex flex-wrap items-center gap-3">
-                      {bannerActions}
-                    </div>
-                  )}
                 </div>
               </div>
 

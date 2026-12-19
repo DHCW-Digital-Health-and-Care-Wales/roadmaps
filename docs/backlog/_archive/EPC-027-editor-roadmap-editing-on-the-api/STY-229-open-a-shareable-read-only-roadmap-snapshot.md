@@ -88,7 +88,7 @@ version, not Carys's private work or the newly published version.
   - `apps/editor/src/domain/roadmap/roadmap-snapshot.ts`: `SnapshotAuthor`,
     `RoadmapSnapshotMetadata`, `RoadmapSnapshotContent`, `RoadmapSnapshotDetail`,
     `EffectiveSnapshotStatus` (`isPublished`, `isLatestDraft`, `otherPublishedSnapshotId`),
-    and `resolveSnapshotStatus`.
+    `otherPublishedSnapshotId`, and `resolveSnapshotStatus`.
   - `apps/editor/src/domain/roadmap/roadmap-snapshots-repository.ts`:
     `ReadSnapshotOutcome`, `RoadmapSnapshotsRepository` (`getSnapshot(roadmap,
 snapshotId, options?)` — ready for `STY-188` to add `listSnapshots`), and
@@ -104,8 +104,7 @@ snapshotId, options?)` — ready for `STY-188` to add `listSnapshots`), and
     `useSnapshotsRepository(tenantSlug)` (`snapshots-repository-context.tsx`).
 - **Query keys & hook**:
   - `apps/editor/src/features/roadmaps/hooks/snapshot-queries.ts`:
-    `snapshotKeysFor(personId, tenantSlug)` (`all`, `roadmap(roadmapId)`,
-    `detail(roadmapId, snapshotId)` — `STY-188` adds `list(...)` under `roadmap(roadmapId)`)
+    `snapshotKeysFor(personId, tenantSlug)` (`detail(roadmapId, snapshotId)`)
     and `roadmapSnapshotQueryOptions` (`refetchInterval: false`). Keys extend
     `tenantQueryKey` / `authScopedQueryKey` and stay outside `roadmapKeysFor` /
     `roadmapKeyScope`.
@@ -116,16 +115,15 @@ snapshotId, options?)` — ready for `STY-188` to add `listSnapshots`), and
   - Child hash route `apps/editor/src/routes/$tenantSlug/roadmaps.$roadmapId_.snapshots.$snapshotId.tsx`
     (URL `#/$tenantSlug/roadmaps/$roadmapId/snapshots/$snapshotId`) and
     `tenantLinks(tenantSlug).snapshot(roadmapId, snapshotId)` in `workspace-links.ts`.
-  - `format-snapshot-time.ts` (`formatSnapshotTime` with `{ includeSeconds }`, plus
-    `timestampsWithMinuteTies` for `STY-188`'s minute-collision handling),
+  - `format-snapshot-time.ts` (`formatSnapshotTime`),
     `format-snapshot-author.ts` (`formatSnapshotAuthor`), and
     `canonical-snapshot-url.ts` (`canonicalSnapshotUrl`).
-- **UI extension slots & draft-return seam**:
+- **UI pieces & draft-return seam**:
   - `RoadmapHeaderProps.publicationActions` feeds `PublicationStatus`'s `action` slot when
-    published in API mode (currently **View published version**; ready for `STY-188`
-    **Snapshots** and `STY-218` **Publish latest**).
-  - `FramedPaperSnapshot` (`bannerActions` slot) and `LatestDraftSnapshotBanner` (`actions`
-    slot) accept `STY-188` (**Browse snapshots**) and `STY-218` (**Publish this version**).
+    published in API mode (currently **View published version**).
+  - `FramedPaperSnapshot` (sharing `usePinnedHeader` and `STICKY_HEADER_FIXED_CLASSES`
+    with `StickyHeader`) and `LatestDraftSnapshotBanner` render older snapshots and the
+    latest shared draft respectively.
   - `ReadOnlyRoadmapItems` (`components/read-only-roadmap-items.tsx`) renders saved
     snapshot items directly through `RoadmapItemCard` / `CompactItemRow` without touching
     `PendingChangesStore` or weakening `RoadmapItems`'s editing props; shared header and
@@ -136,8 +134,9 @@ snapshotId, options?)` — ready for `STY-188` to add `listSnapshots`), and
     sign-out, person-mismatch and tenant-removal) persists `useDraftSaveInputs` (`note`,
     `markUpdated`) and same-roadmap return state (`scrollY`, `focusTarget`) coordinated by
     `useDraftSnapshotReturn` and `useSnapshotExitCleanup` (`use-snapshot-return.ts`,
-    matching routes via typed `router.state.matches` and restoring scroll once items render) and
-    `focusPageTarget` (`components/layout/main-focus.ts`).
+    matching routes via router-typed route IDs on `router.state.matches` and restoring
+    scroll once items and organisations render) and `focusPageTarget`
+    (`components/layout/main-focus.ts`).
   - Semantic tokens `--snapshot-frame`, `--snapshot-frame-foreground` and
     `--snapshot-frame-hover` in `apps/editor/src/styles/globals.css` (with WCAG 2.2 AA
     pairs in `contrast.test.ts`) and `Button variant="frame"`.

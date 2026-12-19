@@ -152,4 +152,4 @@ What agents delivering or reviewing this epic's stories need, beside
   draft save inputs plus return scroll/focus live in `HeldState.draftSession` through
   `useDraftSnapshotReturn` / `useSnapshotExitCleanup` (clearing on unrelated routes and
   dropping `2C2` / `saved-not-published` notices on leave). See archived `STY-229`
-  _Contract for dependents_ for the port, route, banner slots and formatting helpers.
+  _Contract for dependents_ for the port, route, banners and formatting helpers.

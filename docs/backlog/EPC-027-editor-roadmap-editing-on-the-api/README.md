@@ -299,6 +299,8 @@ ahead.
   API mode says the public site shows a publish after its next nightly update ✅
 - [DEF-071](../_archive/defects/DEF-071-the-members-page-show-all-and-show-fewer-toggle-looks-like-a-roadmap-link.md):
   the Members page `Show all` and `Show fewer` toggle looks like another roadmap link ✅
+- [DEF-073](../defects/DEF-073-welsh-publish-disclosure-uses-masculine-demonstrative-for-fersiwn.md):
+  Welsh publish disclosure uses masculine demonstrative for `fersiwn` (`Needs triage`)
 
 ## Related
 

@@ -79,19 +79,28 @@ export interface RoadmapSnapshotDetail extends RoadmapSnapshotMetadata {
 }
 
 /**
- * Effective status markers for a loaded snapshot view (STY-188 D6–D7, STY-229 D1).
- * The view uses framed paper whenever `!isLatestDraft` (including an older published
- * snapshot) and keeps the latest shared draft's plain read-only appearance when
- * `isLatestDraft` is true.
+ * Effective publication and draft status markers for one snapshot relative to the
+ * roadmap's current state (STY-188 D6–D7, STY-229 D1).
  */
 export interface EffectiveSnapshotStatus {
   readonly isPublished: boolean
   readonly isLatestDraft: boolean
-  /**
-   * Active published snapshot ID from the current roadmap list when a *different*
-   * snapshot is currently published (used to offer `"View published version"`).
-   */
+  /** Active published snapshot ID when a different snapshot is currently published. */
   readonly otherPublishedSnapshotId: string | null
+}
+
+/**
+ * Returns the roadmap's currently published snapshot ID when an active publication
+ * exists and differs from `snapshotId`, otherwise `null`.
+ */
+export function otherPublishedSnapshotId(
+  currentDraftStatus: RoadmapDraftStatus | undefined,
+  snapshotId: string,
+): string | null {
+  const activePublishedId = currentDraftStatus?.publication?.snapshotId ?? null
+  return activePublishedId !== null && activePublishedId !== snapshotId
+    ? activePublishedId
+    : null
 }
 
 /**
@@ -122,16 +131,11 @@ export function resolveSnapshotStatus(
   const isLatestDraft = preferList
     ? currentDraftStatus.latestSnapshotId === snapshot.id
     : snapshot.isLatestDraft
-  const activePublishedId = currentDraftStatus?.publication?.snapshotId ?? null
-  const otherPublishedSnapshotId =
-    !isPublished &&
-    activePublishedId !== null &&
-    activePublishedId !== snapshot.id
-      ? activePublishedId
-      : null
   return {
     isPublished,
     isLatestDraft,
-    otherPublishedSnapshotId,
+    otherPublishedSnapshotId: isPublished
+      ? null
+      : otherPublishedSnapshotId(currentDraftStatus, snapshot.id),
   }
 }

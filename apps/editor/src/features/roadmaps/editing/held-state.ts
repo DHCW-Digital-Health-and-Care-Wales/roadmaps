@@ -103,7 +103,6 @@ export interface HeldStateOptions {
   readonly pendingChanges: PendingChangesRegistry
   readonly writeHold: WriteHoldStore
   readonly scratchSync?: ScratchSyncRegistry | undefined
-  readonly draftSession?: DraftSessionStore | undefined
   /**
    * Whether the tenant's cached roadmap list holds any server private edits
    * (`hasScratch`, STY-198 D2–D3). Read before `forgetTenantData` clears the cache.
@@ -122,10 +121,10 @@ export function createHeldState({
     scratchRepositoryFor: () => null,
     getPersonId: () => null,
   }),
-  draftSession = createDraftSessionStore(),
   hasCachedScratch,
   forgetTenantData,
 }: HeldStateOptions): HeldState {
+  const draftSession = createDraftSessionStore()
   const held = createExternalStore<HeldStateSnapshot>({
     notice: null,
     tenants: new Set(),

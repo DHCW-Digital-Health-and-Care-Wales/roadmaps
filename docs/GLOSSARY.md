@@ -396,8 +396,9 @@ _Avoid_: Commit, revision (its number), audit entry
 **Save note**:
 An optional explanation a Product Lead or Admin attaches when saving to the shared draft
 or saving and publishing in API mode, visible to every member of the tenant (including
-Viewers) and never on the public site (STY-187, STY-217, STY-229); _(planned)_ notes on
-standalone publication and unpublishing (STY-218).
+Viewers) and never on the public site (STY-187, STY-217, STY-229); _(planned)_ browsing
+notes in version history (STY-188) and notes on standalone publication and unpublishing
+(STY-218).
 _Avoid_: Commit message, comment, summary
 
 **Snapshot**:
@@ -407,7 +408,7 @@ STY-229); _(planned)_ version history browsing (STY-188).
 _Avoid_: Backup, copy
 
 **Publication**:
-The active choice of one snapshot for the public site to show (STY-185, STY-229).
+The active choice of one snapshot for the public site to show (STY-185).
 Unpublishing ends that choice without deleting the roadmap or its saved versions;
 _(planned)_ choosing an earlier snapshot to publish (STY-218).
 _Avoid_: Release, live version

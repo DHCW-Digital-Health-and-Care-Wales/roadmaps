@@ -6,6 +6,7 @@ import {
   apiConnected,
   createTestApiSession,
 } from "@/domain/auth/testing/test-api-session"
+import type { Organisation } from "@/domain/roadmap/organisation"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
 import type { RoadmapSnapshotDetail } from "@/domain/roadmap/roadmap-snapshot"
@@ -308,13 +309,9 @@ describe("RoadmapSnapshotPage (STY-229 S2, S6, S8)", () => {
   it("copies the canonical shareable URL and announces success, or falls back to address-bar guidance on clipboard failure", async () => {
     const user = userEvent.setup()
     const writeText = vi
-      .fn<(text: string) => Promise<void>>()
+      .spyOn(navigator.clipboard, "writeText")
       .mockResolvedValueOnce(undefined)
       .mockRejectedValueOnce(new Error("clipboard denied"))
-    Object.defineProperty(navigator, "clipboard", {
-      value: { writeText },
-      configurable: true,
-    })
 
     await renderWithProviders({
       path: `/dhcw/roadmaps/${ROADMAP.id}/snapshots/${SNAP_V1}`,
@@ -438,12 +435,13 @@ describe("RoadmapSnapshotPage (STY-229 S2, S6, S8)", () => {
     },
   )
 
-  it("retries only the failed snapshot read on 3L5 Retry", async () => {
+  it("retries only the failed snapshot read on 3L5 Retry, both on initial load and after a loaded refresh failure", async () => {
     const user = userEvent.setup()
-    let retryCalls = 0
+    let snapshotCalls = 0
+    let failSnapshot = true
     const retryRepo = makeSnapshotsRepo(() => {
-      retryCalls += 1
-      if (retryCalls <= 3) {
+      snapshotCalls += 1
+      if (failSnapshot) {
         return Promise.reject(new AppError("network", { retryable: true }))
       }
       return Promise.resolve({
@@ -451,16 +449,40 @@ describe("RoadmapSnapshotPage (STY-229 S2, S6, S8)", () => {
         snapshot: makeSnapshotDetail(),
       })
     })
+    const repository = createInMemoryRoadmapRepository([ROADMAP], {
+      [ROADMAP.id]: [DRAFT_ITEM],
+    })
+    const listRoadmaps = vi.spyOn(repository, "listRoadmaps")
+
     await renderWithProviders({
       path: `/dhcw/roadmaps/${ROADMAP.id}/snapshots/${SNAP_V1}`,
       authMode: "api",
       authState: apiConnected(createTestApiSession()),
-      roadmaps: [ROADMAP],
+      repository,
       snapshotsRepositoryFor: () => retryRepo,
     })
+
+    // Initial load failed: Retry repeats only the failed snapshot read.
     const retryButton = await main().findByRole("button", { name: "Retry" })
+    const listCallsBeforeInitialRetry = listRoadmaps.mock.calls.length
+    failSnapshot = false
     await user.click(retryButton)
     expect(await main().findByText("Old reminder wording")).toBeInTheDocument()
+    expect(listRoadmaps).toHaveBeenCalledTimes(listCallsBeforeInitialRetry)
+
+    // Loaded view refresh fails only on the snapshot read: Retry repeats only getSnapshot, not listRoadmaps.
+    failSnapshot = true
+    await user.click(main().getByRole("button", { name: "Refresh" }))
+    const alert = await main().findByRole("alert")
+    const listCallsAfterRefresh = listRoadmaps.mock.calls.length
+    const snapshotCallsAfterRefresh = snapshotCalls
+    failSnapshot = false
+    await user.click(within(alert).getByRole("button", { name: "Retry" }))
+    await waitFor(() => {
+      expect(main().queryByRole("alert")).toBeNull()
+    })
+    expect(snapshotCalls).toBe(snapshotCallsAfterRefresh + 1)
+    expect(listRoadmaps).toHaveBeenCalledTimes(listCallsAfterRefresh)
   })
 
   it("keeps a loaded snapshot on screen on 3R3 session expiry, and prompts to sign in for an uncached snapshot while expired", async () => {
@@ -511,7 +533,7 @@ describe("RoadmapSnapshotPage (STY-229 S2, S6, S8)", () => {
     expect(
       main().getByRole("link", { name: "Back to shared draft" }),
     ).toBeInTheDocument()
-    expect(main().queryByText("Loading saved version")).toBeNull()
+    expect(main().queryByText("Loading saved version…")).toBeNull()
   })
 
   it("renders natural Welsh (cy) copy on framed paper", async () => {
@@ -542,27 +564,29 @@ describe("RoadmapSnapshotPage (STY-229 S2, S6, S8)", () => {
     expect(main().getByText("18 Tachwedd 2026, 14:20")).toBeInTheDocument()
   })
 
-  it("waits for deferred draft items before restoring scroll position after returning from a snapshot", async () => {
+  it("waits for deferred draft items and organisations before restoring scroll position after returning from a snapshot", async () => {
     const user = userEvent.setup()
     const scrollToSpy = vi
       .spyOn(window, "scrollTo")
       .mockImplementation(() => undefined)
-    Object.defineProperty(window, "scrollY", {
-      value: 310,
-      configurable: true,
-    })
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(310)
 
     const deferredItems = deferred<readonly (typeof DRAFT_ITEM)[]>()
+    const deferredOrganisations = deferred<readonly Organisation[]>()
     const baseRepository = createInMemoryRoadmapRepository([ROADMAP], {
       [ROADMAP.id]: [DRAFT_ITEM],
     })
-    let deferItems = false
+    let deferReads = false
     const repository = {
       ...baseRepository,
       listRoadmapItems: (id: string) =>
-        deferItems
+        deferReads
           ? deferredItems.promise.then((items) => [...items])
           : baseRepository.listRoadmapItems(id),
+      listOrganisations: () =>
+        deferReads
+          ? deferredOrganisations.promise.then((orgs) => [...orgs])
+          : baseRepository.listOrganisations(),
     }
 
     const { queryClient } = await renderWithProviders({
@@ -585,10 +609,13 @@ describe("RoadmapSnapshotPage (STY-229 S2, S6, S8)", () => {
     )
     await main().findByRole("region", { name: "Published version" })
 
-    // Simulate the draft items query being garbage-collected during a long snapshot review.
-    deferItems = true
+    // Simulate draft items and organisations queries being garbage-collected during a long snapshot review.
+    deferReads = true
     queryClient.removeQueries({
       queryKey: roadmapKeysFor("dhcw").items(ROADMAP.id),
+    })
+    queryClient.removeQueries({
+      queryKey: roadmapKeysFor("dhcw").organisations(),
     })
     scrollToSpy.mockClear()
 
@@ -598,15 +625,29 @@ describe("RoadmapSnapshotPage (STY-229 S2, S6, S8)", () => {
     ).findByRole("link", {
       name: "View published version",
     })
-    // Do not restore saved scroll prematurely while items are still loading
-    // (TanStack Router's own scroll restoration may scroll to top 0 on navigation).
+    // Do not restore saved scroll prematurely while both reads are still loading.
     expect(scrollToSpy).not.toHaveBeenCalledWith({
       top: 310,
       behavior: "instant",
     })
 
+    // Resolve items first while organisations are still pending: cards are not yet drawn, so do not scroll yet.
     act(() => {
       deferredItems.resolve([DRAFT_ITEM])
+    })
+    await waitFor(() => {
+      expect(
+        queryClient.getQueryData(roadmapKeysFor("dhcw").items(ROADMAP.id)),
+      ).toEqual([DRAFT_ITEM])
+    })
+    expect(scrollToSpy).not.toHaveBeenCalledWith({
+      top: 310,
+      behavior: "instant",
+    })
+
+    // Once organisations also resolve, cards render and saved scroll is restored.
+    act(() => {
+      deferredOrganisations.resolve([])
     })
     await main().findByRole("heading", {
       level: 3,
@@ -623,10 +664,7 @@ describe("RoadmapSnapshotPage (STY-229 S2, S6, S8)", () => {
     const scrollToSpy = vi
       .spyOn(window, "scrollTo")
       .mockImplementation(() => undefined)
-    Object.defineProperty(window, "scrollY", {
-      value: 240,
-      configurable: true,
-    })
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(240)
 
     const scratchDouble = createControlledScratchRepository()
     const repository = createInMemoryRoadmapRepository([ROADMAP], {

@@ -81,14 +81,15 @@ Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status toke
 
 ## Defects
 
-| ID                                                                                                  | Defect                                                                | Status         |
-| --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | -------------- |
-| [DEF-056](defects/DEF-056-the-editing-forms-say-a-length-bound-only-once-it-is-passed.md)           | The editing forms say a length bound only once it is passed (EPC-027) | Needs grilling |
-| [DEF-064](defects/DEF-064-policy-check-would-log-a-malformed-access-token-in-its-crash.md)          | policy-check would log a malformed access token in its crash          | Needs triage   |
-| [DEF-065](defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)      | Organisation codes the API admits can fail the public site's sync     | Needs triage   |
-| [DEF-066](defects/DEF-066-a-roadmap-slugged-privacy-or-accessibility-collides-with-an-info-page.md) | A roadmap slugged privacy or accessibility collides with an info page | Needs triage   |
-| [DEF-067](defects/DEF-067-unclosed-psycopg-connection-can-fail-an-unrelated-api-test-at-gc.md)      | An unclosed psycopg connection can fail an unrelated API test at GC   | Needs triage   |
-| [DEF-069](defects/DEF-069-the-development-mock-returns-500-for-invalid-form-encoding.md)            | The development mock returns 500 for invalid form encoding            | Needs triage   |
+| ID                                                                                                  | Defect                                                                        | Status         |
+| --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | -------------- |
+| [DEF-056](defects/DEF-056-the-editing-forms-say-a-length-bound-only-once-it-is-passed.md)           | The editing forms say a length bound only once it is passed (EPC-027)         | Needs grilling |
+| [DEF-064](defects/DEF-064-policy-check-would-log-a-malformed-access-token-in-its-crash.md)          | policy-check would log a malformed access token in its crash                  | Needs triage   |
+| [DEF-065](defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)      | Organisation codes the API admits can fail the public site's sync             | Needs triage   |
+| [DEF-066](defects/DEF-066-a-roadmap-slugged-privacy-or-accessibility-collides-with-an-info-page.md) | A roadmap slugged privacy or accessibility collides with an info page         | Needs triage   |
+| [DEF-067](defects/DEF-067-unclosed-psycopg-connection-can-fail-an-unrelated-api-test-at-gc.md)      | An unclosed psycopg connection can fail an unrelated API test at GC           | Needs triage   |
+| [DEF-069](defects/DEF-069-the-development-mock-returns-500-for-invalid-form-encoding.md)            | The development mock returns 500 for invalid form encoding                    | Needs triage   |
+| [DEF-073](defects/DEF-073-welsh-publish-disclosure-uses-masculine-demonstrative-for-fersiwn.md)     | Welsh publish disclosure uses masculine demonstrative for `fersiwn` (EPC-027) | Needs triage   |
 
 A defect found during delivery is recorded in `defects/` with
 Status `Needs triage` and listed here until the owner triages it.

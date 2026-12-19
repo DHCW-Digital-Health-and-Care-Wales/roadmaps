@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest"
 
-import { resolveSnapshotStatus } from "./roadmap-snapshot"
+import {
+  otherPublishedSnapshotId,
+  resolveSnapshotStatus,
+} from "./roadmap-snapshot"
 
 const V1 = "019b0000-0000-7000-8000-000000001001"
 const V2 = "019b0000-0000-7000-8000-000000001002"
@@ -115,5 +118,19 @@ describe("resolveSnapshotStatus", () => {
       isLatestDraft: false,
       otherPublishedSnapshotId: null,
     })
+  })
+
+  it("returns another active publication ID from draftStatus or null when same or unpublished", () => {
+    const draftStatus = {
+      latestSnapshotId: V2,
+      publication: { snapshotId: V1, publishedAt: "2026-12-10T09:00:00Z" },
+      hasUnpublishedChanges: true,
+    }
+    expect(otherPublishedSnapshotId(draftStatus, V2)).toBe(V1)
+    expect(otherPublishedSnapshotId(draftStatus, V1)).toBeNull()
+    expect(
+      otherPublishedSnapshotId({ ...draftStatus, publication: null }, V2),
+    ).toBeNull()
+    expect(otherPublishedSnapshotId(undefined, V2)).toBeNull()
   })
 })

@@ -10,6 +10,7 @@ import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import {
+  otherPublishedSnapshotId,
   resolveSnapshotStatus,
   type RoadmapSnapshotDetail,
 } from "@/domain/roadmap/roadmap-snapshot"
@@ -167,16 +168,24 @@ export function RoadmapSnapshotPage({
       <section className="flex flex-1 flex-col">
         <LoadedSnapshotView
           key={`${tenantSlug}/${resolvedRoadmap.id}/${outcome.snapshot.id}`}
-          tenantSlug={tenantSlug}
           roadmap={resolvedRoadmap}
           snapshot={outcome.snapshot}
           snapshotUpdatedAt={snapshotQuery.dataUpdatedAt}
           roadmapUpdatedAt={roadmapQuery.dataUpdatedAt}
           alertProblem={snapshotProblem ?? listProblem}
+          alertSubject={snapshotProblem ? "snapshot" : "roadmaps"}
           fetching={snapshotQuery.isFetching || listFetching}
+          retrying={
+            (snapshotProblem !== null && snapshotQuery.isFetching) ||
+            (listProblem !== null && listFetching)
+          }
           onRefresh={() => {
             void roadmapQuery.refetch(JOIN_READ)
             void snapshotQuery.refetch(JOIN_READ)
+          }}
+          onRetry={() => {
+            if (snapshotProblem) void snapshotQuery.refetch(JOIN_READ)
+            if (listProblem) void roadmapQuery.refetch(JOIN_READ)
           }}
         />
       </section>
@@ -188,12 +197,10 @@ export function RoadmapSnapshotPage({
   }
 
   if (outcome?.status === "unreadable") {
-    const activePublishedId =
-      resolvedRoadmap?.draftStatus?.publication?.snapshotId ?? null
-    const otherPublishedId =
-      activePublishedId !== null && activePublishedId !== snapshotId
-        ? activePublishedId
-        : null
+    const publishedId = otherPublishedSnapshotId(
+      resolvedRoadmap?.draftStatus,
+      snapshotId,
+    )
     return (
       <section>
         <StatusPanel
@@ -204,12 +211,9 @@ export function RoadmapSnapshotPage({
           action={
             <div className="flex flex-wrap items-center gap-3">
               {backToDraftAction}
-              {otherPublishedId !== null && (
+              {publishedId !== null && (
                 <Link
-                  {...tenantLinks(tenantSlug).snapshot(
-                    roadmapId,
-                    otherPublishedId,
-                  )}
+                  {...tenantLinks(tenantSlug).snapshot(roadmapId, publishedId)}
                   className={cn(buttonVariants({ variant: "secondary" }))}
                 >
                   {t("roadmaps.draftStatus.viewPublished")}
@@ -261,28 +265,33 @@ export function RoadmapSnapshotPage({
 }
 
 interface LoadedSnapshotViewProps {
-  tenantSlug: string
   roadmap: Roadmap
   snapshot: RoadmapSnapshotDetail
   snapshotUpdatedAt: number
   roadmapUpdatedAt: number
   alertProblem: AppError | null
+  alertSubject: "snapshot" | "roadmaps"
   fetching: boolean
+  retrying: boolean
   onRefresh: () => void
+  onRetry: () => void
 }
 
 function LoadedSnapshotView({
-  tenantSlug,
   roadmap,
   snapshot,
   snapshotUpdatedAt,
   roadmapUpdatedAt,
   alertProblem,
+  alertSubject,
   fetching,
+  retrying,
   onRefresh,
+  onRetry,
 }: LoadedSnapshotViewProps) {
   const { t } = useTranslation()
   const tablet = useMediaQuery(TABLET_WIDTH)
+  const links = useWorkspaceLinks()
   const bannerRef = useRef<HTMLDivElement>(null)
   const leads = useRoadmapLeads(roadmap, fetching)
   const [itemsView, setItemsView] = useItemsView()
@@ -321,10 +330,10 @@ function LoadedSnapshotView({
   const notice = alertProblem ? (
     <RoadmapsErrorState
       variant="alert"
-      subject="snapshot"
+      subject={alertSubject}
       error={alertProblem}
-      onRetry={refresh}
-      retrying={fetching}
+      onRetry={onRetry}
+      retrying={retrying}
     />
   ) : undefined
 
@@ -353,7 +362,6 @@ function LoadedSnapshotView({
   if (!status.isLatestDraft) {
     return (
       <FramedPaperSnapshot
-        tenantSlug={tenantSlug}
         roadmapId={roadmap.id}
         snapshot={snapshot}
         status={status}
@@ -372,12 +380,10 @@ function LoadedSnapshotView({
   }
 
   // Latest shared draft: calm plain read-only appearance without framed paper (`STY-188` D7).
-  const links = tenantLinks(tenantSlug)
   return (
     <div data-slot="latest-draft-snapshot-page" className="flex flex-col gap-6">
       {notice}
       <LatestDraftSnapshotBanner
-        tenantSlug={tenantSlug}
         roadmapId={roadmap.id}
         snapshot={snapshot}
         status={status}

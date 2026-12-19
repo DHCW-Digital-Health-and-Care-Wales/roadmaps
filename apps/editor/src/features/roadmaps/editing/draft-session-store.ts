@@ -49,10 +49,7 @@ export interface DraftSessionStore {
     tenantSlug: string | null,
     roadmapId: string,
   ) => DraftReturnState | null
-  readonly clearReturnState: (
-    tenantSlug: string | null,
-    roadmapId: string,
-  ) => void
+  readonly forgetRoadmap: (tenantSlug: string | null, roadmapId: string) => void
   readonly discardTenant: (tenantSlug: string) => void
   readonly discardAll: () => void
 }
@@ -131,8 +128,10 @@ export function createDraftSessionStore(): DraftSessionStore {
       returnStates.delete(key)
       return { scrollY: stored.scrollY, focusTarget: stored.focusTarget }
     },
-    clearReturnState(tenantSlug, roadmapId) {
-      returnStates.delete(keyOf(tenantSlug, roadmapId))
+    forgetRoadmap(tenantSlug, roadmapId) {
+      const key = keyOf(tenantSlug, roadmapId)
+      saveInputs.delete(key)
+      returnStates.delete(key)
     },
     discardTenant(tenantSlug) {
       deleteForTenant(saveInputs, tenantSlug)

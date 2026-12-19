@@ -97,7 +97,11 @@ export function PublicationStatus({ status, action }: PublicationStatusProps) {
               />
             </span>
           </p>
-          {action}
+          {action !== undefined && action !== null && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-link">
+              {action}
+            </div>
+          )}
         </div>
       )
     }

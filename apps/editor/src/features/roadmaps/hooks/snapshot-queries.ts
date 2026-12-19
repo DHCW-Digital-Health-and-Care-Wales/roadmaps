@@ -13,22 +13,18 @@ import {
  * therefore `authScopedQueryKey`) so sign-out, person-mismatch and tenant-removal drop
  * every cached snapshot, while staying outside `roadmapKeysFor` / `roadmapKeyScope` so
  * snapshot reads never overwrite or invalidate draft content.
- *
- * `STY-188` adds `list(...)` under `roadmap(roadmapId)`.
  */
 export function snapshotKeysFor(
   personId: string | null,
   tenantSlug: string | null,
 ) {
-  const all =
+  const prefix =
     tenantSlug === null
       ? ([...authScopedQueryKey, "snapshots", personId ?? ""] as const)
       : ([...tenantQueryKey(tenantSlug), "snapshots", personId ?? ""] as const)
   return {
-    all,
-    roadmap: (roadmapId: string) => [...all, roadmapId] as const,
     detail: (roadmapId: string, snapshotId: string) =>
-      [...all, roadmapId, "detail", snapshotId] as const,
+      [...prefix, roadmapId, "detail", snapshotId] as const,
   }
 }
 

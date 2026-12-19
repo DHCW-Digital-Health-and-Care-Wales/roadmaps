@@ -87,6 +87,36 @@ describe("createDraftSessionStore (STY-188 D11, STY-229 S8)", () => {
     expect(store.takeReturnState("dhcw", "nhs-wales-app")).toBeNull()
   })
 
+  it("forgets one roadmap's save inputs and return state without touching others", () => {
+    const store = createDraftSessionStore()
+    const controller = makeController()
+    const stamp = { controller, generation: 1, consumedUncertainSaves: 0 }
+
+    store.writeSaveInputs("dhcw", "app-a", {
+      note: "A note",
+      markUpdated: true,
+      ...stamp,
+    })
+    store.saveReturnState("dhcw", "app-a", {
+      scrollY: 180,
+      focusTarget: "heading",
+    })
+    store.writeSaveInputs("dhcw", "app-b", {
+      note: "B note",
+      markUpdated: false,
+      ...stamp,
+    })
+
+    store.forgetRoadmap("dhcw", "app-a")
+
+    expect(store.readSaveInputs("dhcw", "app-a", stamp)).toBeNull()
+    expect(store.takeReturnState("dhcw", "app-a")).toBeNull()
+    expect(store.readSaveInputs("dhcw", "app-b", stamp)).toEqual({
+      note: "B note",
+      markUpdated: false,
+    })
+  })
+
   it("discards one tenant's inputs and return state without touching another tenant", () => {
     const store = createDraftSessionStore()
     const c1 = makeController()

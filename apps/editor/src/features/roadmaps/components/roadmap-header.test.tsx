@@ -142,7 +142,24 @@ describe("RoadmapHeader 3A publication status slot (STY-228)", () => {
         View published version
       </a>
     )
-    const published = createTestRoadmap("nhs-wales-app", "NHS Wales App", {
+    // Published up-to-date (3A1) shows publicationActions.
+    const upToDate = createTestRoadmap("nhs-wales-app", "NHS Wales App", {
+      published: true,
+      canEdit: false,
+      canPublish: false,
+      draftStatus: {
+        latestSnapshotId: SNAP_1,
+        publication: { snapshotId: SNAP_1, publishedAt: PUBLISHED_AT },
+        hasUnpublishedChanges: false,
+      },
+    })
+    const { rerender } = renderHeader(upToDate, viewPublished)
+    expect(
+      screen.getByRole("link", { name: "View published version" }),
+    ).toBeInTheDocument()
+
+    // Published with unpublished draft changes (3A2) also shows publicationActions.
+    const draftAhead = createTestRoadmap("nhs-wales-app", "NHS Wales App", {
       published: true,
       canEdit: false,
       canPublish: false,
@@ -152,7 +169,7 @@ describe("RoadmapHeader 3A publication status slot (STY-228)", () => {
         hasUnpublishedChanges: true,
       },
     })
-    const { rerender } = renderHeader(published, viewPublished)
+    rerender(headerTree(draftAhead, viewPublished))
     expect(
       screen.getByRole("link", { name: "View published version" }),
     ).toBeInTheDocument()
@@ -169,6 +186,17 @@ describe("RoadmapHeader 3A publication status slot (STY-228)", () => {
       },
     })
     rerender(headerTree(unpublished, viewPublished))
+    expect(
+      screen.queryByRole("link", { name: "View published version" }),
+    ).toBeNull()
+
+    // Published Google Sheets roadmap (draftStatus omitted) renders no status strip or action.
+    const sheetsPublished = createTestRoadmap("sheets-app", "Sheets App", {
+      published: true,
+      canEdit: true,
+      canPublish: true,
+    })
+    rerender(headerTree(sheetsPublished, viewPublished))
     expect(
       screen.queryByRole("link", { name: "View published version" }),
     ).toBeNull()

@@ -30,16 +30,18 @@ Verified in `apps/editor/src/features/assignments/use-lead-write.ts` (`readAgain
 
 - Before awaiting `readAgain(bound)`, `readAgainFresh` captures `beforeAssignments = client.getQueryState(assignmentsKey)?.dataUpdatedAt ?? 0` and `beforeList = client.getQueryState(listKey)?.dataUpdatedAt ?? 0`.
 - After `readAgain(bound)`, it accepts the updated cache entries only when `assignmentsState.dataUpdatedAt > beforeAssignments` and `listState.dataUpdatedAt > beforeList` (strictly greater on millisecond `Date.now()`).
-- Later tests in `use-lead-write.test.tsx` (`lines 687` and `741`) worked around this by passing `{ updatedAt: Date.now() + 10 }` to `setQueryData`, while the earlier test at `line 242` calls `queryClient.setQueryData(assignments, ...)` without a synthetic `updatedAt` and fails whenever both calls land in the same millisecond.
+- Later tests in `use-lead-write.test.tsx` (`lines 622`, `687`, and `741`) worked around this by passing `{ updatedAt: Date.now() + 10 }` to `setQueryData`, while the earlier test at `line 242` calls `queryClient.setQueryData(assignments, ...)` without a synthetic `updatedAt` and fails whenever both calls land in the same millisecond.
 - Using TanStack Query's monotonic `dataUpdateCount` (as `cachedRoadmapListRevision` in `apps/editor/src/features/roadmaps/hooks/roadmap-queries.ts` does) removes wall-clock sensitivity from both production code and tests.
 
 Search for every `dataUpdatedAt` site across `apps/editor/src`:
 
-- `rg -n 'dataUpdatedAt' apps/editor/src` — `19` files checked:
+- `rg -n 'dataUpdatedAt' apps/editor/src` — `21` files matched (`18` non-test files and `3` test files):
   - `apps/editor/src/features/assignments/use-lead-write.ts:172,173,183,187` — **affected** (strict `>` comparison on `dataUpdatedAt` across `invalidateQueries`).
-  - `apps/editor/src/features/roadmaps/editing/use-controller-save.ts:126` and `apps/editor/src/features/roadmaps/write-hold/read-back.ts:55,101` — use `>= since` (not strict `>`).
+  - `apps/editor/src/features/roadmaps/editing/use-controller-save.ts:126` and `apps/editor/src/features/roadmaps/write-hold/read-back.ts:55,101` — use `>= since` (not strict `>`, so they do not drop same-millisecond updates).
   - `apps/editor/src/features/members/use-member-roadmaps.ts:82,85,91,96,102`, `apps/editor/src/features/members/use-member-directory.ts:66`, `apps/editor/src/features/roadmaps/hooks/use-roadmap-leads.ts:98`, `apps/editor/src/features/roadmaps/hooks/use-roadmap-snapshots.ts:64`, `apps/editor/src/features/roadmaps/hooks/use-roadmaps-with-leads.ts:89`, `apps/editor/src/features/auth/components/membership-roadmaps.tsx:62,65`, `apps/editor/src/features/roadmaps/pages/roadmap-detail-page.tsx:101,373`, `apps/editor/src/features/roadmaps/pages/roadmap-snapshot-page.tsx:197,201,237,238`, `apps/editor/src/features/roadmaps/components/snapshot-history-panel.tsx:94` — pass `dataUpdatedAt` as a change-signal token to `useSessionCheck` / `useEffect` / `moved-mark` (separate concern; not a strict `>` freshness gate inside one async call).
   - `apps/editor/src/features/roadmaps/hooks/use-match-roadmap.ts:37`, `apps/editor/src/features/roadmaps/hooks/use-publish-roadmap-changes.ts:188`, `apps/editor/src/features/roadmaps/hooks/roadmap-queries.ts:190` — preserve `dataUpdatedAt` on local cache writes.
+  - `apps/editor/src/features/auth/use-session-check.ts:18`, `apps/editor/src/features/roadmaps/components/history-panel-view.ts:30,32,34`, `apps/editor/src/features/roadmaps/editing/moved-mark.ts:68` — docblock/comment references only.
+  - `apps/editor/src/features/roadmaps/editing/moved-mark.test.ts:66,216,219`, `apps/editor/src/features/roadmaps/hooks/roadmap-queries.test.ts:231,260,275,344,366`, `apps/editor/src/features/roadmaps/editing/held-state.test.ts:413,419` — test files.
 
 ## Acceptance criteria
 

@@ -36,8 +36,10 @@ _Not acceptance criteria._
   (and per item, named by `(roadmap_id, item_id)` per `ADR-015` _STY-147 amendments_),
   `'publish'`/`'unpublish'` change-set notes (`STY-185` D4) and soft-ended
   `publications` history (`STY-184` D8), plus historical list-name resolution against
-  `snapshot.lists_revision` across v1/v2/v3 `'lists'` snapshots (`ADR-015` _Publication_
-  Option 2).
+  `snapshot.lists_revision` (reading `families`, `categories` and `organisations` from the
+  latest `'lists'` snapshot at or below `lists_revision` across v1–v4 and resolving
+  referenced `tags` from `change_summaries` at or below `lists_revision` per `CHO-134`,
+  ignoring any legacy `tags` key in pre-v4 snapshots; `ADR-015` _Publication_ Option 2).
 - **Editor (`EPC-027`)**: side-by-side (and stacked phone) diff comparing shared draft vs
   published snapshot or any two chosen snapshots, plus an item/roadmap change-summary
   timeline readable by all tenant members (`ADR-019` Option 1), with complete English and

@@ -102,3 +102,5 @@ None.
 - [Product Lead persona](../personas/product-lead.md),
   [Tenant Admin persona](../personas/tenant-admin.md),
   [Viewer persona](../personas/viewer.md)
+- [IDA-008: Raise shared-list limits for one organisation without changing others](../../ideas/IDA-008-override-tenant-list-limits-for-large-organisations.md)
+  (plugging into `CHO-082`'s `refuse_past_cap` seam once multiple organisations share the platform)

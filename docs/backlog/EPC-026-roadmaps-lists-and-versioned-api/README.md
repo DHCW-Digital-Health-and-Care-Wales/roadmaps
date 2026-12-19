@@ -3,10 +3,10 @@
 - **Status**: Active — `STY-115`–`STY-116`, `STY-127`–`STY-128`, `STY-130`–`STY-132`,
   `STY-135`–`STY-137`, `STY-140`–`STY-141`, `STY-143`–`STY-148`, `STY-153`, `STY-154`,
   `STY-166`, `STY-167`, `STY-175`, `STY-177`, `STY-183`–`STY-185`, `STY-220`–`STY-224`, `CHO-076` and `CHO-077` done;
-  `STY-242`–`STY-244` Needs grilling; `STY-190`, `STY-193` and `STY-194` Placeholder; `CHO-101`
+  `STY-242`–`STY-244` Needs grilling; `STY-190`, `STY-193` and `STY-194` Placeholder; `CHO-080`, `CHO-101`
   and `CHO-111` Proposed; `CHO-074` Placeholder.
-- **Progress**: 32 of 38 terminal. `CHO-101` is selectable (`CHO-111` waits on `STY-187` deploy).
-  Drafting API stories are done; `STY-242`–`STY-244` await grilling after `CHO-080`, `CHO-082` and `DEF-065`.
+- **Progress**: 32 of 38 terminal. `CHO-101` and `CHO-080` are selectable (`CHO-111` waits on `STY-187` deploy).
+  Drafting API stories are done; `STY-242`–`STY-244` await grilling after `CHO-082` and `DEF-065` (with `CHO-080` delivered ahead of `STY-242`).
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -40,8 +40,7 @@ scratch-expiry scheduled job. Editor screens that consume these endpoints live i
 - Story split and order for remaining unrecorded `EPC-026` scope (scratch deletion on
   roadmap retirement, tag rename and family/tag retire/reinstate, roadmap
   retire/reinstate `STY-048`, and audited redaction), plus grilling
-  [CHO-074](../chores/CHO-074-drop-interim-roadmaps-published-column.md),
-  [CHO-080](../chores/CHO-080-tenant-list-names-hold-no-invisible-characters.md) and
+  [CHO-074](../chores/CHO-074-drop-interim-roadmaps-published-column.md) and
   [CHO-082](../chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md).
 
 ## Findings
@@ -244,7 +243,9 @@ Follow-up chores:
   (collapse runs of internal whitespace on `families` and list names to align with
   `STY-144` tags; ✅ Done).
 - [CHO-080](../chores/CHO-080-tenant-list-names-hold-no-invisible-characters.md)
-  (whether a tenant list's name refuses control and format characters; `Needs grilling`).
+  (refuse remaining `Cc`, non-emoji `Cf` and names lacking an `L`/`N`/`P`/`S` code point
+  across all four lists via shared `wire.VISIBLE_TEXT` while allowing RGI emojis, with
+  editor checks and non-blocking importer warnings; `Proposed`).
 - [CHO-082](../chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md)
   (whether a tenant's lists are capped against quadratic `'lists'` snapshot history;
   `Needs grilling`).
@@ -294,8 +295,9 @@ removes `republishIfPublished` and `PublishMode.IF_PUBLISHED` in a release after
 `EPC-027`'s `STY-187` deploys. Follow-on `Placeholder`s `STY-190` (restore to draft), `STY-193` (discard shared draft)
 and `STY-194` (scratch expiry) follow the core drafting and publishing stories.
 For Tenant Admin category and organisation endpoints, sequence `CHO-101` → `CHO-080` → `CHO-082`
-ahead of `STY-242` so all list writes share the `FOR SHARE` membership guard and whatever
-invisible-character and list-cap rules `CHO-080` and `CHO-082` settle, and resolve
+ahead of `STY-242` so all list writes share the `FOR SHARE` membership guard, `CHO-080`'s
+settled invisible-character rule (`wire.VISIBLE_TEXT`) and whatever list-cap rule `CHO-082`
+settles, and resolve
 [DEF-065](../defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)
 ahead of `STY-243` (which also follows `STY-242` to reuse its generic `FieldChange[T]` and
 usage-query helpers). `STY-244` (category and organisation retire/reinstate and retired-entry reads)

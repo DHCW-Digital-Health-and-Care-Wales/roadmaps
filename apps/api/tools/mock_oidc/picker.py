@@ -192,6 +192,7 @@ main {
 }
 .persona-btn:focus-visible,
 .action-btn:focus-visible,
+.invited-summary:focus-visible,
 input:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
@@ -247,20 +248,90 @@ input:focus-visible {
     align-items: flex-start;
   }
 }
-.invited {
-  display: grid;
-  gap: 10px;
-  padding: 14px;
+.invited-disclosure {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 6px;
   box-shadow: var(--shadow);
+}
+.invited-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 5px;
+  cursor: pointer;
+  user-select: none;
+  color: var(--ink);
+}
+.invited-summary::-webkit-details-marker,
+.invited-summary::marker {
+  display: none;
+  content: "";
+}
+.invited-summary:hover {
+  background: var(--surface-hover);
+}
+.invited-disclosure:has(> .invited-summary:hover) {
+  border-color: var(--border-hover);
+}
+.invited-disclosure[open] > .invited-summary {
+  border-bottom: 1px solid var(--border);
+  border-radius: 5px 5px 0 0;
+}
+.invited-summary-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  min-width: 0;
+}
+.invited-title {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+.invited-meta {
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.invited-summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  margin-right: 2px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 0.15s ease;
+}
+.invited-disclosure[open] > .invited-summary::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .invited-summary::after {
+    transition: none;
+  }
+}
+.invited {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+}
+.invited label {
+  display: block;
+  font-size: 0.9375rem;
+  font-weight: 600;
 }
 .invited input {
   display: block;
   width: 100%;
   margin-top: 4px;
   font: inherit;
+  font-weight: 400;
   padding: 8px;
   color: var(--ink);
   background: var(--bg);
@@ -273,9 +344,11 @@ input:focus-visible {
   color: var(--muted);
 }
 .invited p[role="alert"] {
-  padding: 8px;
+  padding: 8px 10px;
+  border-radius: 4px;
   background: var(--danger-bg);
   color: var(--danger-ink);
+  font-weight: 600;
 }
 .invited button {
   justify-self: start;
@@ -447,6 +520,7 @@ def render_picker_html(
             "</section>"
         )
     sections_html = "\n".join(sections)
+    invited_open = " open" if invalid_email is not None else ""
     return (
         "<!doctype html>"
         '<html lang="en"><head>'
@@ -458,12 +532,17 @@ def render_picker_html(
         '<header class="topbar"><div class="topbar-inner">'
         '<span class="env-tag">Dev / Test Only</span>'
         "<h1>Local Mock OIDC</h1>"
-        '<p class="subtitle">Enter an invited test account or choose a test user.</p>'
+        '<p class="subtitle">Choose a test user, or expand invited test account.</p>'
         "</div></header>"
         "<main>"
         '<section class="group" aria-labelledby="invited">'
-        '<div class="group-header"><h2 class="group-label" id="invited">'
-        "Invited test account</h2></div>"
+        f'<details class="invited-disclosure"{invited_open}>'
+        '<summary class="invited-summary">'
+        '<span class="invited-summary-text">'
+        '<span class="invited-title" id="invited">Invited test account</span> '
+        '<span class="invited-meta">Sign in with a *.example address</span>'
+        "</span>"
+        "</summary>"
         f'<form class="invited" method="post" action="{action}" autocomplete="off">'
         f"{hidden}{hint}"
         '<label>Email address<input type="email" name="email" required '
@@ -472,7 +551,7 @@ def render_picker_html(
         '<label>Display name (optional)<input name="display_name" '
         f'maxlength="{DISPLAY_NAME_MAX_LENGTH}" value="{html.escape(display_name)}"></label>'
         '<button type="submit" class="action-btn">Sign in</button>'
-        "</form></section>"
+        "</form></details></section>"
         f'<form method="post" action="{action}">'
         f"{hidden}"
         f"{sections_html}"

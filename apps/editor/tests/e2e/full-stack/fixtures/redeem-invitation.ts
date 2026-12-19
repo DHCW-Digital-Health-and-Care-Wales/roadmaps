@@ -1,6 +1,12 @@
 import type { Page } from "@playwright/test"
 
-import { IWAN, PROVIDER_ORIGIN, accountTrigger, expect } from "./test"
+import {
+  IWAN,
+  PROVIDER_ORIGIN,
+  accountTrigger,
+  expect,
+  submitInvitedAccount,
+} from "./test"
 
 /** Everything a page holds where a token could linger: none may hold it (D15). */
 async function placesTheTokenCouldBe(page: Page): Promise<string> {
@@ -38,10 +44,7 @@ export async function redeemInvitation(
     .getByRole("button", { name: "Accept and sign in with the test provider" })
     .click()
   await expect(otherPage).toHaveURL((url) => url.origin === PROVIDER_ORIGIN)
-  const form = otherPage.getByRole("region", { name: "Invited test account" })
-  await form.getByLabel("Email address").fill(email)
-  await form.getByLabel("Display name (optional)").fill(displayName)
-  await form.getByRole("button", { name: "Sign in" }).click()
+  await submitInvitedAccount(otherPage, email, displayName)
 
   await expect(otherPage).toHaveURL(/#\/cwm-aur\/?$/)
   await expect(accountTrigger(otherPage)).toHaveAccessibleName(

@@ -1,4 +1,11 @@
-import { LOWRI, accountTrigger, expect, signInAs, test } from "./fixtures/test"
+import {
+  LOWRI,
+  accountTrigger,
+  expect,
+  signInAs,
+  submitInvitedAccount,
+  test,
+} from "./fixtures/test"
 
 // Sign-in and sign-out against the real API and provider (CHO-061 S2): what neither
 // the faked suite nor the API's own tests see is the browser carrying the API's session
@@ -40,9 +47,7 @@ test("a new test identity completes the picker but gains no access without an in
   await page
     .getByRole("button", { name: "Sign in with the test provider" })
     .click()
-  const form = page.getByRole("region", { name: "Invited test account" })
-  await form.getByLabel("Email address").fill("new@team.example")
-  await form.getByRole("button", { name: "Sign in" }).click()
+  await submitInvitedAccount(page, "new@team.example")
   await expect(
     page.getByRole("heading", { name: "You haven't been invited" }),
   ).toBeVisible()

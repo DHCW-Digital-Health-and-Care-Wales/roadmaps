@@ -74,6 +74,7 @@ Audited at `50b167e4f`:
 ### Departures
 
 - **Slow save read-back test expectation** (agent, routine alignment with D3): in `apps/editor/src/features/roadmaps/pages/roadmap-detail-page-draft-save.test.tsx` (`updates the 3A header status cue immediately from the save response while list read-back is still pending (STY-228 S2)`), `useControllerSave` patches the cached roadmap list before read-back finishes while `PendingChangesStore` still holds the local edit overlaid until read-back settles; updated that test to assert `"Unpublished changes"` (with private edits) during the pending read-back window and `"Unpublished draft changes"` immediately once `finishListRead()` settles.
+- **More-menu icon test seam** (agent, routine path drift): `## Tests` named `roadmap-header.test.tsx` for checking that **More** keeps its leading `<PublishedStateIcon>`, whereas the test lives at the closer `apps/editor/src/features/roadmaps/components/roadmap-more-menu.test.tsx` seam so both **Publish roadmap** and **Unpublish roadmap** are held once without header-level duplication.
 
 ### Contract for dependents
 

@@ -22,17 +22,17 @@ import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
 import {
-  applyDetailsKey,
-  applyDetailsPaste,
-  applyDetailsTyping,
+  actionOutcome,
   type DetailFocusTarget,
   type DetailsActionName,
   detailsActionRefusals,
   type DetailsCommandResult,
   type DetailsInputOutcome,
+  keyOutcome,
   parentDetailText,
-  runDetailsAction,
-  undoRemovedDetail,
+  pasteOutcome,
+  typingOutcome,
+  undoRemoveOutcome,
 } from "./details-commands"
 import {
   detailName,
@@ -56,6 +56,12 @@ const ACTIONS: readonly {
 
 /** The indent of each level a detail can show at. */
 const indentClasses = ["pl-0", "pl-5", "pl-10"] as const
+
+/** A numbered announcement so the same message said twice running is announced twice. */
+interface SaidDetail {
+  readonly serial: number
+  readonly message: DetailsMessage
+}
 
 interface DetailsEditorProps {
   lines: readonly EditorLine[]
@@ -82,11 +88,9 @@ export function DetailsEditor({
   onSelect,
   onApply,
 }: DetailsEditorProps) {
+  const { t } = useTranslation()
   // Numbered, so a message said twice running is still a new one.
-  const [said, setSaid] = useState<{
-    serial: number
-    message: DetailsMessage
-  } | null>(null)
+  const [said, setSaid] = useState<SaidDetail | null>(null)
   const say = (message: DetailsMessage | null) => {
     setSaid((last) => message && { serial: (last?.serial ?? 0) + 1, message })
   }
@@ -157,7 +161,7 @@ export function DetailsEditor({
       event.detail > 0
         ? { id: selected.id, caret: caretRef.current }
         : undefined
-    applyCommand(runDetailsAction(lines, currentIndex, name, focus))
+    applyCommand(actionOutcome(lines, currentIndex, name, focus))
   }
 
   return (
@@ -176,7 +180,7 @@ export function DetailsEditor({
         }}
         onType={(line, field) => {
           applyCommand(
-            applyDetailsTyping(
+            typingOutcome(
               lines,
               indexOf(line.id),
               field.value,
@@ -189,7 +193,7 @@ export function DetailsEditor({
           const field = event.currentTarget
           applyInput(
             event,
-            applyDetailsKey(lines, indexOf(line.id), event.key, {
+            keyOutcome(lines, indexOf(line.id), event.key, {
               valueLength: field.value.length,
               selectionStart: field.selectionStart,
               selectionEnd: field.selectionEnd,
@@ -199,7 +203,7 @@ export function DetailsEditor({
         onPaste={(event, line) => {
           applyInput(
             event,
-            applyDetailsPaste(
+            pasteOutcome(
               lines,
               indexOf(line.id),
               event.clipboardData.getData("text"),
@@ -220,10 +224,13 @@ export function DetailsEditor({
         }}
         onAction={handleAction}
       />
+      <p className="text-body-xs text-muted-foreground">
+        {t("roadmaps.edit.details.keys")}
+      </p>
       <DetailsStatusLine
         said={said}
         onUndoRemove={(message) => {
-          applyCommand(undoRemovedDetail(message))
+          applyCommand(undoRemoveOutcome(message))
         }}
       />
     </>
@@ -380,7 +387,7 @@ function DetailsActionBar({
 }
 
 interface DetailsStatusLineProps {
-  said: { serial: number; message: DetailsMessage } | null
+  said: SaidDetail | null
   onUndoRemove: (message: Extract<DetailsMessage, { kind: "removed" }>) => void
 }
 
@@ -394,38 +401,33 @@ function DetailsStatusLine({ said, onUndoRemove }: DetailsStatusLineProps) {
     (message?.kind === "added" && message.limited)
 
   return (
-    <>
-      <p className="text-body-xs text-muted-foreground">
-        {t("roadmaps.edit.details.keys")}
+    <div
+      className={cn(
+        "flex flex-wrap items-center gap-x-3 gap-y-1.5 text-body-xs",
+        !loud && "sr-only",
+      )}
+    >
+      <p role="status">
+        {/* A new node each time, so a message said twice is announced twice. */}
+        <span key={said?.serial}>{text}</span>
       </p>
-      <div
-        className={cn(
-          "flex flex-wrap items-center gap-x-3 gap-y-1.5 text-body-xs",
-          !loud && "sr-only",
-        )}
-      >
-        <p role="status">
-          {/* A new node each time, so a message said twice is announced twice. */}
-          <span key={said?.serial}>{text}</span>
-        </p>
-        {message?.kind === "removed" && (
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              onUndoRemove(message)
-            }}
-          >
-            {t("roadmaps.edit.details.undoRemove")}{" "}
-            <span className="sr-only">
-              {t("roadmaps.edit.details.undoRemoveSubject", {
-                detail: message.detail,
-              })}
-            </span>
-          </Button>
-        )}
-      </div>
-    </>
+      {message?.kind === "removed" && (
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={() => {
+            onUndoRemove(message)
+          }}
+        >
+          {t("roadmaps.edit.details.undoRemove")}{" "}
+          <span className="sr-only">
+            {t("roadmaps.edit.details.undoRemoveSubject", {
+              detail: message.detail,
+            })}
+          </span>
+        </Button>
+      )}
+    </div>
   )
 }

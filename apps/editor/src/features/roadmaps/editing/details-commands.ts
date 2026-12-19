@@ -78,9 +78,11 @@ export type DetailsCommandResult =
       readonly target: DetailFocusTarget
     }
 
-/** Outcome of a keyboard or paste event handled by the outline instead of the browser. */
+/**
+ * Outcome of a keyboard or paste event handled by the outline instead of the browser;
+ * a non-null outcome tells the editor to prevent the browser's default action.
+ */
 export interface DetailsInputOutcome {
-  readonly preventDefault: true
   readonly effect: DetailsCommandResult | null
 }
 
@@ -177,8 +179,8 @@ function removeDetail(
   }
 }
 
-/** Runs one of the five outline toolbar actions on the detail at `index`. */
-export function runDetailsAction(
+/** Computes the outcome of one of the five outline toolbar actions on the detail at `index`. */
+export function actionOutcome(
   lines: readonly EditorLine[],
   index: number,
   action: DetailsActionName,
@@ -198,8 +200,8 @@ export function runDetailsAction(
   }
 }
 
-/** Restores the outline to the state held by a `removed` status message (S25). */
-export function undoRemovedDetail(
+/** Computes the outcome that restores the outline held by a `removed` status message (S25). */
+export function undoRemoveOutcome(
   message: Extract<DetailsMessage, { kind: "removed" }>,
 ): DetailsCommandResult {
   const put = message.before.find(({ id }) => id === message.id)
@@ -212,8 +214,8 @@ export function undoRemovedDetail(
   }
 }
 
-/** Applies typed text to the detail at `index`, stripping leading hyphens/spaces (S9). */
-export function applyDetailsTyping(
+/** Computes the outcome of typing `value` into the detail at `index`, stripping leading hyphens/spaces (S9). */
+export function typingOutcome(
   lines: readonly EditorLine[],
   index: number,
   value: string,
@@ -249,7 +251,7 @@ interface DetailSelection {
   readonly selectionEnd: number
 }
 
-function handleEnterKey(
+function enterKeyOutcome(
   lines: readonly EditorLine[],
   index: number,
   line: EditorLine,
@@ -259,7 +261,6 @@ function handleEnterKey(
   if (detailText(line.text) === "") {
     // An empty nested detail steps back out, as a list does in a document (D17).
     return {
-      preventDefault: true,
       effect:
         line.level > 0
           ? shiftDetail(lines, index, -1, { id: line.id, caret: 0 })
@@ -274,9 +275,8 @@ function handleEnterKey(
     (text, level) => identify({ text, level }),
   )
   const fresh = next[index + 1]
-  if (!fresh) return { preventDefault: true, effect: null }
+  if (!fresh) return { effect: null }
   return {
-    preventDefault: true,
     effect: {
       kind: "change",
       lines: next,
@@ -287,7 +287,7 @@ function handleEnterKey(
   }
 }
 
-function handleBackspaceKey(
+function backspaceKeyOutcome(
   lines: readonly EditorLine[],
   index: number,
   line: EditorLine,
@@ -296,7 +296,6 @@ function handleBackspaceKey(
   if (!atStart) return null
   if (line.level > 0) {
     return {
-      preventDefault: true,
       effect: shiftDetail(lines, index, -1, { id: line.id, caret: 0 }),
     }
   }
@@ -304,9 +303,8 @@ function handleBackspaceKey(
   // At the top level it joins the detail above (S22).
   const joined = joinedToAbove(lines, index)
   const into = joined.lines[joined.into]
-  if (!into) return { preventDefault: true, effect: null }
+  if (!into) return { effect: null }
   return {
-    preventDefault: true,
     effect: {
       kind: "change",
       lines: joined.lines,
@@ -317,7 +315,7 @@ function handleBackspaceKey(
   }
 }
 
-function handleArrowUpKey(
+function arrowUpKeyOutcome(
   lines: readonly EditorLine[],
   index: number,
   atStart: boolean,
@@ -326,7 +324,6 @@ function handleArrowUpKey(
   const above = lines[index - 1]
   if (!above) return null
   return {
-    preventDefault: true,
     effect: {
       kind: "focus",
       target: { id: above.id, caret: above.text.length },
@@ -334,7 +331,7 @@ function handleArrowUpKey(
   }
 }
 
-function handleArrowDownKey(
+function arrowDownKeyOutcome(
   lines: readonly EditorLine[],
   index: number,
   selection: DetailSelection,
@@ -343,16 +340,16 @@ function handleArrowDownKey(
   const below = lines[index + 1]
   if (!below) return null
   return {
-    preventDefault: true,
     effect: { kind: "focus", target: { id: below.id, caret: 0 } },
   }
 }
 
 /**
- * Handles Enter (S21), Backspace at start (S22) and Up/Down arrows between details (S24);
- * the Tab key is never taken (D6). Returns `null` when the browser handles the key.
+ * Computes the outcome of Enter (S21), Backspace at start (S22) and Up/Down arrows
+ * between details (S24); the Tab key is never taken (D6). Returns `null` when the
+ * browser handles the key.
  */
-export function applyDetailsKey(
+export function keyOutcome(
   lines: readonly EditorLine[],
   index: number,
   key: string,
@@ -363,20 +360,20 @@ export function applyDetailsKey(
   const atStart = selection.selectionStart === 0 && selection.selectionEnd === 0
   switch (key) {
     case "Enter":
-      return handleEnterKey(lines, index, line, selection)
+      return enterKeyOutcome(lines, index, line, selection)
     case "Backspace":
-      return handleBackspaceKey(lines, index, line, atStart)
+      return backspaceKeyOutcome(lines, index, line, atStart)
     case "ArrowUp":
-      return handleArrowUpKey(lines, index, atStart)
+      return arrowUpKeyOutcome(lines, index, atStart)
     case "ArrowDown":
-      return handleArrowDownKey(lines, index, selection)
+      return arrowDownKeyOutcome(lines, index, selection)
     default:
       return null
   }
 }
 
-/** Pasted lines become details; text on one line is pasted as the browser does it. */
-export function applyDetailsPaste(
+/** Computes the outcome of pasting `text`; text on one line returns `null` for the browser. */
+export function pasteOutcome(
   lines: readonly EditorLine[],
   index: number,
   text: string,
@@ -384,9 +381,8 @@ export function applyDetailsPaste(
   if (!/[\r\n]/.test(text)) return null
   const result = pastedInto(lines, index, text, identify)
   const last = result?.lines[result.last]
-  if (!result || !last) return { preventDefault: true, effect: null }
+  if (!result || !last) return { effect: null }
   return {
-    preventDefault: true,
     effect: {
       kind: "change",
       lines: result.lines,

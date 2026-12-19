@@ -15,14 +15,14 @@ On a roadmap's page, the item dialog (add/edit) and the item removal confirmatio
 
 ## Reproduce
 
-At commit `9c22d0f8ed3e7de4e70ea9451a6aae9d5bd81874` on `main`:
+At commit `9c22d0f8ed3e7de4e70ea9451a6aae9d5bd81874` (and still present at `591103be3a39b41eb44b9ea77b8db5e50e13dca2`) on `main`:
 
-1. Run `cd apps/editor && ./node_modules/.bin/vitest run src/features/roadmaps/pages/roadmap-detail-page-adding.test.tsx -t "is dropped by Remove once asked"`.
+1. Run `cd apps/editor && ./node_modules/.bin/vitest run src/features/roadmaps/pages/roadmap-detail-page-adding.test.tsx -t "is dropped by Remove once asked"` (opens both dialogs twice, colliding on key `'2'`), or run `-t "shows the six headings once it has an item"` (colliding on key `'1'`).
 2. Or on a roadmap page in development mode: open **Add an item** (or **Edit** on an item), close it, then open **Remove** on an item (both counters now equal `1`).
 
 **Expected**: Both sibling dialogs carry distinct React keys, with zero React duplicate-key warnings in stderr or the browser console.
 
-**Actual**: React logs `Encountered two children with the same key, '1'` (and `'2'` after opening both twice) on stderr in `roadmap-detail-page-adding.test.tsx`, `roadmap-detail-page-removing.test.tsx`, `roadmap-detail-page-compact.test.tsx`, `roadmap-detail-page-draft-save.test.tsx` and `roadmap-detail-page-one-language.test.tsx`.
+**Actual**: Step 1 logs `Encountered two children with the same key, '2'` on stderr (`An empty roadmap (STY-046 S8)` logs key `'1'`), and the same React duplicate-key error appears on stderr across `roadmap-detail-page-adding.test.tsx`, `roadmap-detail-page-removing.test.tsx`, `roadmap-detail-page-compact.test.tsx`, `roadmap-detail-page-draft-save.test.tsx` and `roadmap-detail-page-one-language.test.tsx`.
 
 ## Cause
 
@@ -34,7 +34,7 @@ Verified in `apps/editor/src/features/roadmaps/components/roadmap-items.tsx` (`l
 Search for every `drawn.key` and keyed `*Dialog` site across `apps/editor/src`:
 
 - `rg -n 'drawn\.key' apps/editor/src` — `2` sites, both in `apps/editor/src/features/roadmaps/components/roadmap-items.tsx:287,291` (**affected**).
-- `rg -n 'key=\{[^}]*\.key\b' apps/editor/src` — `10` sites across `6` files; the other `8` sites are distinct list-item keys (`pageItem.key`, `group.key`, `conflict.key`) with no sibling numeric collision.
+- `rg -n 'key=\{[^}]*\.key\b' apps/editor/src` — `11` sites across `6` files; the other `9` sites are distinct list-item keys (`pageItem.key`, `group.key`, `each.key`) with no sibling numeric collision.
 
 ## Acceptance criteria
 

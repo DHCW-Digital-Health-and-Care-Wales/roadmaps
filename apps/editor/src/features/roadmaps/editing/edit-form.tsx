@@ -17,18 +17,17 @@ import {
 } from "@/components/ui/dialog"
 
 import { EditFormFieldRow } from "./edit-form-field-row"
-import {
-  type ChangedValues,
-  type EditFormField,
-  type FieldControl,
-  type FieldError,
-  formatFieldError,
-  validateEditForm,
-} from "./edit-form-validation"
+import type {
+  ChangedValues,
+  EditFormField,
+  FieldControl,
+  FieldError,
+} from "./edit-form-fields"
+import { formatFieldError, validateEditForm } from "./edit-form-validation"
 import { EditingHoldAlert } from "./editing-hold-alert"
 import { useEditingHold } from "./editing-hold-context"
 
-export type { EditFormField, RequiredError } from "./edit-form-validation"
+export type { EditFormField } from "./edit-form-fields"
 
 export interface EditFormProps<F extends string> {
   /** The fields, in order; the dialog gives the first its focus. */

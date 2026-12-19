@@ -14,6 +14,12 @@ export type TagsMessage =
   | { readonly kind: "removed"; readonly tag: string; readonly index: number }
   | { readonly kind: "putBack"; readonly tag: string }
 
+/** A numbered announcement so the same message said twice running is announced twice. */
+export interface SaidTags {
+  readonly serial: number
+  readonly message: TagsMessage
+}
+
 /** Chooses the status message for an add/rename result, or `null` when nothing happened. */
 export function tagsChangeMessage(
   notes: readonly TagNote[],
@@ -21,16 +27,6 @@ export function tagsChangeMessage(
 ): TagsMessage | null {
   if (notes.length > 0) return { kind: "notes", notes, added }
   return added.length > 0 ? { kind: "added", tags: added } : null
-}
-
-/** `input`'s text with `pasted` where the browser would put it: over the selection, at the caret. */
-export function withPasted(
-  input: Pick<HTMLInputElement, "value" | "selectionStart" | "selectionEnd">,
-  pasted: string,
-): string {
-  const { value, selectionStart, selectionEnd } = input
-  const start = selectionStart ?? value.length
-  return value.slice(0, start) + pasted + value.slice(selectionEnd ?? start)
 }
 
 /** What the field says of tags not kept as typed. */

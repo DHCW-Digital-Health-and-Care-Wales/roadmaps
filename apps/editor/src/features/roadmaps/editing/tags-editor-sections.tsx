@@ -18,7 +18,7 @@ import { WrittenText } from "../components/content-text"
 import { useWritten } from "../hooks/use-content"
 import { asOneName, endsATag, type TagInUse, type TagsDraft } from "./item-tags"
 import { RowButton, RowProbe } from "./tag-row-buttons"
-import { type TagsMessage, tagsMessageText, withPasted } from "./tags-messages"
+import { type SaidTags, tagsMessageText } from "./tags-messages"
 
 interface TagRowsListProps {
   tags: readonly string[]
@@ -278,7 +278,7 @@ export function TagAddInput({
 }
 
 interface TagsStatusLineProps {
-  said: { serial: number; message: TagsMessage } | null
+  said: SaidTags | null
   onUndoRemove: (tag: string, index: number) => void
 }
 
@@ -321,7 +321,6 @@ export function TagsStatusLine({ said, onUndoRemove }: TagsStatusLineProps) {
 
 interface TagSuggestionsListProps {
   elsewhereId: string
-  anyOffered: boolean
   offered: readonly TagInUse[]
   typed: string
   offersRef: RefObject<HTMLUListElement | null>
@@ -331,14 +330,12 @@ interface TagSuggestionsListProps {
 /** Buttons offering tags carried by the roadmap's other items, narrowed by what is typed (S3, S18). */
 export function TagSuggestionsList({
   elsewhereId,
-  anyOffered,
   offered,
   typed,
   offersRef,
   onOfferClick,
 }: TagSuggestionsListProps) {
   const { t } = useTranslation()
-  if (!anyOffered) return null
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -378,4 +375,14 @@ export function TagSuggestionsList({
       )}
     </div>
   )
+}
+
+/** `input`'s text with `pasted` where the browser would put it: over the selection, at the caret. */
+function withPasted(
+  input: Pick<HTMLInputElement, "value" | "selectionStart" | "selectionEnd">,
+  pasted: string,
+): string {
+  const { value, selectionStart, selectionEnd } = input
+  const start = selectionStart ?? value.length
+  return value.slice(0, start) + pasted + value.slice(selectionEnd ?? start)
 }

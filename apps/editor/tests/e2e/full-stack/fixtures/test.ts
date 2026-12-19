@@ -142,7 +142,7 @@ export async function signInAs(page: Page, person: SeededPerson) {
 
 /**
  * Expands the provider page's collapsed Invited test account disclosure and submits it.
- * Call once the browser is on the mock provider's `/authorize` page.
+ * Call on a fresh `/authorize` load, where the disclosure starts collapsed.
  */
 export async function submitInvitedAccount(
   page: Page,

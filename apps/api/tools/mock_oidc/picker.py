@@ -266,10 +266,8 @@ input:focus-visible {
   user-select: none;
   color: var(--ink);
 }
-.invited-summary::-webkit-details-marker,
-.invited-summary::marker {
+.invited-summary::-webkit-details-marker {
   display: none;
-  content: "";
 }
 .invited-summary:hover {
   background: var(--surface-hover);
@@ -289,6 +287,7 @@ input:focus-visible {
   min-width: 0;
 }
 .invited-title {
+  margin: 0;
   font-size: 0.9375rem;
   font-weight: 700;
   color: var(--ink);
@@ -532,14 +531,14 @@ def render_picker_html(
         '<header class="topbar"><div class="topbar-inner">'
         '<span class="env-tag">Dev / Test Only</span>'
         "<h1>Local Mock OIDC</h1>"
-        '<p class="subtitle">Choose a test user, or expand invited test account.</p>'
+        '<p class="subtitle">Choose a test user, or enter an invited test account.</p>'
         "</div></header>"
         "<main>"
         '<section class="group" aria-labelledby="invited">'
         f'<details class="invited-disclosure"{invited_open}>'
         '<summary class="invited-summary">'
         '<span class="invited-summary-text">'
-        '<span class="invited-title" id="invited">Invited test account</span> '
+        '<h2 class="invited-title" id="invited">Invited test account</h2> '
         '<span class="invited-meta">Sign in with a *.example address</span>'
         "</span>"
         "</summary>"

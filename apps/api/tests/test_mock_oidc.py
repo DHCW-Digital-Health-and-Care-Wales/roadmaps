@@ -219,11 +219,30 @@ def test_hosted_picker_escapes_the_invited_account_fields_on_refusal() -> None:
 
     assert refused.status_code == 400
     assert "location" not in refused.headers
-    assert '<details class="invited-disclosure" open>' in refused.text
     assert "<script" not in refused.text.lower()
     assert "Name&quot;&gt;&lt;script&gt;" in refused.text
     assert "a&quot;&gt;&lt;script&gt;@bad.test" in refused.text
     assert "style-src 'sha256-" in refused.headers["content-security-policy"]
+
+
+def test_the_picker_opens_the_invited_form_only_after_a_refused_address() -> None:
+    params = _auth_params()
+    with _hosted_client() as client:
+        initial = client.get("/authorize", params=params)
+        refused = client.post(
+            "/authorize",
+            data={**params, "email": "alex@real.test"},
+            follow_redirects=False,
+        )
+
+    initial_details = re.search(r"<details\b[^>]*>", initial.text)
+    refused_details = re.search(r"<details\b[^>]*>", refused.text)
+    assert initial.status_code == 200
+    assert initial_details is not None
+    assert not re.search(r"\bopen\b", initial_details.group(0))
+    assert refused.status_code == 400
+    assert refused_details is not None
+    assert re.search(r"\bopen\b", refused_details.group(0))
 
 
 def test_the_mock_server_runs_on_loopback_locally_and_refuses_production(
@@ -254,7 +273,6 @@ def test_hosted_mock_puts_its_sign_in_page_on_the_editor_s_origin() -> None:
     assert discovery["jwks_uri"] == "http://127.0.0.1:8001/jwks"
     assert picker.status_code == 200
     assert '<form method="post" action="/__dev-oidc/authorize">' in picker.text
-    assert '<details class="invited-disclosure">' in picker.text
     assert "Invited test account" in picker.text
     assert 'name="email"' in picker.text
     assert 'name="display_name"' in picker.text

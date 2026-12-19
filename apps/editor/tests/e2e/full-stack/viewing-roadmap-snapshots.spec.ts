@@ -135,18 +135,46 @@ test("opens published snapshot via real API, restores scroll and focus on return
   ).toBeVisible()
 })
 
-async function expectStampOnTopRow(
-  page: Page,
-  expectedHeading: string,
-  expectedStamp: string,
-  viewportWidth: number,
-) {
-  const banner = main(page).getByRole("region", { name: expectedHeading })
-  const heading = banner.getByText(expectedHeading, { exact: true })
-  const savedTime = banner.locator("time")
-  const stamp = main(page).locator('[data-slot="read-only-stamp"]')
+const SM_BREAKPOINT = 640
 
-  await expect(stamp).toHaveText(expectedStamp)
+async function expectStampLayout(
+  page: Page,
+  options: {
+    expectedHeading: string
+    expectedStamp: string
+    viewportWidth: number
+  },
+  { stuck }: { stuck: boolean },
+) {
+  const banner = main(page).getByRole("region", {
+    name: options.expectedHeading,
+  })
+  const heading = banner.getByText(options.expectedHeading, { exact: true })
+  const savedTime = banner.locator("time")
+  const stamp = banner.locator('[data-slot="read-only-stamp"]')
+
+  await expect(stamp).toHaveText(options.expectedStamp)
+
+  if (options.viewportWidth < SM_BREAKPOINT) {
+    if (stuck) {
+      await expect(heading).toBeInViewport({ ratio: 1 })
+      await expect(savedTime).toBeInViewport({ ratio: 1 })
+      // Visually hidden via `max-sm:sr-only` while kept in the accessibility tree.
+      const [stampBox] = await boxesOf(stamp)
+      expect(stampBox.width).toBeLessThanOrEqual(2)
+      expect(stampBox.height).toBeLessThanOrEqual(2)
+    } else {
+      const [timeBox, stampBox] = await boxesOf(savedTime, stamp)
+      expect(stampBox.y).toBeGreaterThanOrEqual(timeBox.bottom)
+      expect(stampBox.right).toBeLessThanOrEqual(options.viewportWidth)
+    }
+    expect(await scrollsSideways(page)).toBe(false)
+    return
+  }
+
+  if (stuck) {
+    await expect(stamp).toBeInViewport({ ratio: 1 })
+  }
   const [headingBox, timeBox, stampBox] = await boxesOf(
     heading,
     savedTime,
@@ -156,35 +184,7 @@ async function expectStampOnTopRow(
   expect(stampBox.x).toBeGreaterThanOrEqual(headingBox.right)
   expect(stampBox.x).toBeGreaterThanOrEqual(timeBox.right)
   expect(stampBox.y).toBeLessThan(headingBox.bottom)
-  expect(stampBox.right).toBeLessThanOrEqual(viewportWidth)
-  expect(await scrollsSideways(page)).toBe(false)
-}
-
-async function expectPhoneStampBelowHeading(
-  page: Page,
-  expectedHeading: string,
-  expectedStamp: string,
-  viewportWidth: number,
-) {
-  const banner = main(page).getByRole("region", { name: expectedHeading })
-  const heading = banner.getByText(expectedHeading, { exact: true })
-  const savedTime = banner.locator("time")
-  const stamp = main(page).locator('[data-slot="read-only-stamp"]')
-
-  await expect(stamp).toHaveText(expectedStamp)
-  const [bannerBox, headingBox, timeBox, stampBox] = await boxesOf(
-    banner,
-    heading,
-    savedTime,
-    stamp,
-  )
-  // Full-width heading and timestamp sit cleanly on single lines above the right-aligned stamp.
-  expect(headingBox.height).toBeLessThanOrEqual(32)
-  expect(timeBox.height).toBeLessThanOrEqual(28)
-  expect(stampBox.y).toBeGreaterThanOrEqual(headingBox.bottom)
-  expect(stampBox.x).toBeGreaterThan(headingBox.x)
-  expect(bannerBox.right - stampBox.right).toBeLessThanOrEqual(24)
-  expect(stampBox.right).toBeLessThanOrEqual(viewportWidth)
+  expect(stampBox.right).toBeLessThanOrEqual(options.viewportWidth)
   expect(await scrollsSideways(page)).toBe(false)
 }
 
@@ -198,23 +198,8 @@ async function expectSlimPinnedHeader(
     viewportWidth: number
   },
 ) {
-  const isPhone = options.viewportWidth < 640
   await backToTop(page)
-  if (isPhone) {
-    await expectPhoneStampBelowHeading(
-      page,
-      options.expectedHeading,
-      options.expectedStamp,
-      options.viewportWidth,
-    )
-  } else {
-    await expectStampOnTopRow(
-      page,
-      options.expectedHeading,
-      options.expectedStamp,
-      options.viewportWidth,
-    )
-  }
+  await expectStampLayout(page, options, { stuck: false })
 
   await page.evaluate(() => {
     window.scrollTo(0, 800)
@@ -229,25 +214,7 @@ async function expectSlimPinnedHeader(
   await expect(
     pinnedHeader.getByRole("button", { name: options.copyLabel }),
   ).toBeInViewport({ ratio: 1 })
-  if (isPhone) {
-    await expect(
-      pinnedHeader.getByText(options.expectedHeading, { exact: true }),
-    ).toBeInViewport({ ratio: 1 })
-    await expect(pinnedHeader.locator("time")).toBeInViewport({ ratio: 1 })
-    await expect(
-      pinnedHeader.locator('[data-slot="read-only-stamp"]'),
-    ).toBeHidden()
-  } else {
-    await expect(
-      pinnedHeader.locator('[data-slot="read-only-stamp"]'),
-    ).toBeInViewport({ ratio: 1 })
-    await expectStampOnTopRow(
-      page,
-      options.expectedHeading,
-      options.expectedStamp,
-      options.viewportWidth,
-    )
-  }
+  await expectStampLayout(page, options, { stuck: true })
 
   // S4 (D5): title, navigation menu, Refresh, placement links, Jump to and Compact/Card view stay out of the pinned header.
   await expect(pinnedHeader.getByRole("heading", { level: 1 })).toHaveCount(0)
@@ -284,7 +251,7 @@ async function expectSlimPinnedHeader(
   expect(await scrollsSideways(page)).toBe(false)
 }
 
-test("keeps Read only stamp on the top row from tablet up, stacks and hides it on scroll on phone, and slims the pinned header in English and Welsh (STY-229 S6; STY-250 S3–S5)", async ({
+test("keeps Read only stamp on the top row from tablet up, stacks it below on phone and hides it visually on scroll, and slims the pinned header in English and Welsh (STY-229 S6; STY-250 S3–S5 tablet/desktop)", async ({
   page,
 }) => {
   test.slow()

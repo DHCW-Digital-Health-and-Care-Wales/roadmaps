@@ -156,8 +156,9 @@ function SnapshotBannerSummary({
  * - Stacked sheets and a folded top-right dog-ear corner above the paper sheet.
  * - Mutually exclusive status heading (**Published version**, **Latest draft**, or
  *   **Earlier version**), local monospace save time, and non-wrapping tilted **Read only**
- *   stamp (beside them from `sm:` upward; right-aligned underneath on phone and hidden
- *   while stuck so Welsh copy never compresses).
+ *   stamp (beside them from `sm:` upward; right-aligned underneath on phone and visually
+ *   hidden via `sr-only` while stuck so Welsh copy never compresses and assistive
+ *   technology keeps the read-only cue).
  * - Scroll-away banner summary holding **Saved by**, optional **Last published** date,
  *   wrapped save note, **View published version**, **History** (`STY-251`), and **Publish
  *   this version** (`LEFT_OUT` while stuck).
@@ -295,10 +296,8 @@ export function FramedPaperSnapshot({
                   <span
                     data-slot="read-only-stamp"
                     className={cn(
-                      stuck
-                        ? "hidden sm:inline-flex"
-                        : "inline-flex self-end sm:self-auto",
-                      "shrink-0 -rotate-3 items-center gap-1.5 border-4 border-double border-snapshot-frame px-2 py-1 font-mono text-body-xs font-bold whitespace-nowrap text-snapshot-frame uppercase sm:gap-2 sm:px-3 sm:py-1.5 sm:text-heading-s",
+                      "inline-flex shrink-0 -rotate-3 items-center gap-1.5 border-4 border-double border-snapshot-frame px-2 py-1 font-mono text-body-xs font-bold whitespace-nowrap text-snapshot-frame uppercase max-sm:self-end sm:gap-2 sm:px-3 sm:py-1.5 sm:text-heading-s",
+                      stuck && "max-sm:sr-only",
                     )}
                   >
                     <EyeIcon

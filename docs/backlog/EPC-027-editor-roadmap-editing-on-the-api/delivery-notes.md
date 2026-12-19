@@ -159,7 +159,9 @@ What agents delivering or reviewing this epic's stories need, beside
   **Latest draft** whenever `effective.isPublished` is true, and the slimmed pinned header ends at the
   dotted line (notices, `<h1>`, `RefreshButton`, `ProductDetails`, `AssignedLeads` and
   `PlacementJumpRow` live below `placeRef`; trailing `LEFT_OUT` parts release the header
-  on forward Tab via `leftOutFocus`). See archived `STY-229` and `STY-250`
+  on forward Tab via `leftOutFocus`; below `sm`, the **Read only** stamp stacks
+  right-aligned underneath the heading/time and switches to `max-sm:sr-only` while stuck
+  so Welsh copy never compresses). See archived `STY-229` and `STY-250`
   _Contract for dependents_.
 - **Snapshot history panel, dual cursor streams & reconciliation (`STY-188`, `STY-251`)**:
   `SnapshotHistoryPanel` (`DialogContent position="right"`, keeping `DialogHeader` free

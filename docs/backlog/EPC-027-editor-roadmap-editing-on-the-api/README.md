@@ -296,6 +296,8 @@ ahead.
   the Members page `Show all` and `Show fewer` toggle looks like another roadmap link ✅
 - [DEF-073](../defects/DEF-073-welsh-publish-disclosure-uses-masculine-demonstrative-for-fersiwn.md):
   Welsh publish disclosure uses masculine demonstrative for `fersiwn` (`Needs triage`)
+- [DEF-074](../defects/DEF-074-self-unassignment-freshness-check-drops-same-millisecond-rereads.md):
+  self-unassignment freshness check drops a re-read that finishes within the same millisecond (`Needs triage`)
 
 ## Related
 

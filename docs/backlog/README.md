@@ -83,6 +83,7 @@ Terminal slices are listed in [`_archive/README.md`](_archive/README.md#slices).
 | [CHO-132](chores/CHO-132-refactor-api-scratch-repository-and-hydration.md)                     | Refactor `ApiRoadmapScratchRepository` and scratch hydration behind unchanged repository seams (`Parent: CHO-119`)                                                                          | Proposed       |
 | [CHO-133](chores/CHO-133-decompose-fake-api-clean-test-helpers-and-close-cho-119.md)           | Decompose `FakeApi`, clean remaining test helpers, delete editor bulk suppressions and close `CHO-119` (`Parent: CHO-119`)                                                                  | Proposed       |
 | [CHO-134](chores/CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md)          | Move `tags` out of `'lists'` snapshots (`schema_version = 4`) and keep tag history in `change_summaries`, amending `ADR-015` ahead of `CHO-082` (EPC-026)                                   | Needs grilling |
+| [CHO-135](chores/CHO-135-enforce-duplicate-code-ratchet-in-eslint-and-ci.md)                   | Enforce a duplicate-code ratchet across ESLint (`sonarjs`) and CI (`jscpd` production clone baseline)                                                                                       | Proposed       |
 
 Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status token.
 

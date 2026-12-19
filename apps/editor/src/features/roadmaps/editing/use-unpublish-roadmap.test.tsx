@@ -1,4 +1,5 @@
 import { act, waitFor } from "@testing-library/react"
+import { use } from "react"
 import { describe, expect, it, vi } from "vitest"
 
 import {
@@ -14,6 +15,7 @@ import { renderHookWithProviders } from "@/test/render-with-providers"
 import { type RefetchRoadmap, roadmapKeysFor } from "../hooks/roadmap-queries"
 import { snapshotKeysFor } from "../hooks/snapshot-queries"
 import { useRoadmap } from "../hooks/use-roadmaps"
+import { WriteHoldContext } from "../write-hold/write-hold-context"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 import {
   createInMemorySnapshotsRepository,
@@ -75,6 +77,7 @@ function setup({
         unpublish: useUnpublishRoadmap(currentRoadmap, refetch),
         store: usePendingChangesStore(),
         controller: useScratchSyncController(currentRoadmap.id),
+        writeHold: use(WriteHoldContext),
       }
     },
     {
@@ -270,90 +273,106 @@ describe("useUnpublishRoadmap (STY-218 S3, S7, D5–D7, D9)", () => {
       roadmapKeysFor("dhcw").list(),
     )
     expect(cached?.[0]?.draftStatus?.publication?.snapshotId).toBe(SNAP_V2)
+    // D6: completion notice must never claim the roadmap is unpublished once a newer publication holds cache.
+    expect(ctx.result.current.unpublish.notice).toBeNull()
   })
 
-  it("handles 3W3 403 on unpublish: shows publish-only notice when canEdit remains, and suppresses duplicate notice when editLost + local edits exist (D7)", async () => {
-    const ctxPublishOnly = setup()
-    vi.spyOn(ctxPublishOnly.repository, "listRoadmaps").mockResolvedValue([
+  it("sets canConfirm to false when an active write hold opens while confirmation is open (D7)", async () => {
+    const ctx = setup()
+    act(() => {
+      ctx.result.current.unpublish.headerTrigger.ask()
+    })
+    await waitFor(() => {
+      expect(ctx.result.current.unpublish.open).toBe(true)
+      expect(ctx.result.current.unpublish.canConfirm).toBe(true)
+    })
+
+    act(() => {
+      void ctx.result.current.writeHold?.hold({
+        write: "published",
+        landed: false,
+        tenantSlug: "dhcw",
+        reads: ["roadmaps"],
+      })
+    })
+    await waitFor(() => {
+      expect(ctx.result.current.unpublish.canConfirm).toBe(false)
+    })
+    act(() => {
+      ctx.result.current.unpublish.confirm()
+    })
+    expect(ctx.scratchDouble.unpublishes).toHaveLength(0)
+  })
+
+  it("shows publish-only 3W3 forbidden notice when canEdit remains on unpublish 403 (D7)", async () => {
+    const ctx = setup()
+    vi.spyOn(ctx.repository, "listRoadmaps").mockResolvedValue([
       makeRoadmap({ canPublish: false, canEdit: true }),
     ])
     act(() => {
-      ctxPublishOnly.result.current.unpublish.headerTrigger.ask()
+      ctx.result.current.unpublish.headerTrigger.ask()
     })
     await waitFor(() => {
-      expect(ctxPublishOnly.result.current.unpublish.open).toBe(true)
+      expect(ctx.result.current.unpublish.open).toBe(true)
     })
     act(() => {
-      ctxPublishOnly.result.current.unpublish.confirm()
+      ctx.result.current.unpublish.confirm()
     })
     await waitFor(() => {
-      expect(ctxPublishOnly.scratchDouble.unpublishes).toHaveLength(1)
+      expect(ctx.scratchDouble.unpublishes).toHaveLength(1)
     })
     act(() => {
-      ctxPublishOnly.scratchDouble.unpublishes[0]?.control.reject(
+      ctx.scratchDouble.unpublishes[0]?.control.reject(
         new AppError("forbidden", { status: 403 }),
       )
     })
     await waitFor(() => {
-      expect(ctxPublishOnly.result.current.unpublish.notice).toEqual({
+      expect(ctx.result.current.unpublish.notice).toEqual({
         kind: "forbidden",
         editLost: false,
       })
     })
+  })
 
-    const ctxEditLost = setup()
-    vi.spyOn(ctxEditLost.repository, "listRoadmaps").mockResolvedValue([
+  it("calls controller.syncAccess and suppresses duplicate notice when edit access ends with local edits on unpublish 403 (3W3, D7)", async () => {
+    const ctx = setup()
+    vi.spyOn(ctx.repository, "listRoadmaps").mockResolvedValue([
       makeRoadmap({ canPublish: false, canEdit: false }),
     ])
-    const activeController = ctxEditLost.result.current.controller
+    const activeController = ctx.result.current.controller
     expect(activeController).not.toBeNull()
     if (activeController === null) throw new Error("expected controller")
     const syncAccessSpy = vi.spyOn(activeController, "syncAccess")
     act(() => {
-      ctxEditLost.result.current.store.update("nhs-wales-app", () => ({
+      ctx.result.current.store.update("nhs-wales-app", () => ({
         ...NO_CHANGES,
         roadmap: { title: { base: "NHS Wales App", value: "Private edit" } },
       }))
-      ctxEditLost.result.current.unpublish.headerTrigger.ask()
+      ctx.result.current.unpublish.headerTrigger.ask()
     })
     await waitFor(() => {
-      expect(ctxEditLost.result.current.unpublish.open).toBe(true)
+      expect(ctx.result.current.unpublish.open).toBe(true)
     })
     act(() => {
-      ctxEditLost.result.current.unpublish.confirm()
+      ctx.result.current.unpublish.confirm()
     })
     await waitFor(() => {
-      expect(ctxEditLost.scratchDouble.unpublishes).toHaveLength(1)
+      expect(ctx.scratchDouble.unpublishes).toHaveLength(1)
     })
     act(() => {
-      ctxEditLost.scratchDouble.unpublishes[0]?.control.reject(
+      ctx.scratchDouble.unpublishes[0]?.control.reject(
         new AppError("forbidden", { status: 403 }),
       )
     })
     await waitFor(() => {
-      expect(ctxEditLost.result.current.unpublish.open).toBe(false)
+      expect(ctx.result.current.unpublish.open).toBe(false)
       expect(syncAccessSpy).toHaveBeenCalled()
     })
-    expect(ctxEditLost.result.current.unpublish.notice).toBeNull()
+    expect(ctx.result.current.unpublish.notice).toBeNull()
   })
 
-  it("handles 3R3 401 -> reconnect -> failed recheck -> Retry -> successful recheck with zero auto-submit (S6, D7)", async () => {
-    let calls = 0
-    const ctx = setup({
-      refetchList: () => {
-        calls += 1
-        if (calls === 1) {
-          return Promise.resolve({ isError: false, data: makeRoadmap() })
-        }
-        if (calls === 2) {
-          return Promise.resolve({
-            isError: true,
-            error: new AppError("network", { retryable: true }),
-          })
-        }
-        return Promise.resolve({ isError: false, data: makeRoadmap() })
-      },
-    })
+  it("wires 3R3 401 into usePublicationRecheck without auto-submitting on reconnect (S6, D7)", async () => {
+    const ctx = setup()
 
     act(() => {
       ctx.result.current.unpublish.headerTrigger.ask()
@@ -375,28 +394,15 @@ describe("useUnpublishRoadmap (STY-218 S3, S7, D5–D7, D9)", () => {
     })
     await waitFor(() => {
       expect(ctx.result.current.unpublish.expired).toBe(true)
-      expect(ctx.result.current.unpublish.open).toBe(true)
+      expect(ctx.result.current.unpublish.canConfirm).toBe(false)
     })
 
     act(() => {
       ctx.authClient.setState(apiConnected(SESSION))
     })
     await waitFor(() => {
-      expect(ctx.result.current.unpublish.recheck).toBe("failed")
-    })
-    expect(ctx.result.current.unpublish.expired).toBe(false)
-    expect(ctx.scratchDouble.unpublishes).toHaveLength(1)
-
-    act(() => {
-      ctx.result.current.unpublish.confirm()
-    })
-    expect(ctx.scratchDouble.unpublishes).toHaveLength(1)
-
-    act(() => {
-      ctx.result.current.unpublish.retryRecheck()
-    })
-    await waitFor(() => {
       expect(ctx.result.current.unpublish.recheck).toBe("rechecked")
+      expect(ctx.result.current.unpublish.canConfirm).toBe(true)
     })
     expect(ctx.scratchDouble.unpublishes).toHaveLength(1)
   })

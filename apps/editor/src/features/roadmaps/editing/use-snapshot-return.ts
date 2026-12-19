@@ -239,3 +239,22 @@ export function useSnapshotExitCleanup(
     [draftSession, roadmapId, router, tenantSlug],
   )
 }
+
+/**
+ * Records that leaving a saved snapshot via **Return to draft to save** should restore
+ * focus to the shared draft's Save split button (`STY-218` D8), keeping all return-state
+ * writes inside `use-snapshot-return.ts`.
+ */
+export function useRecordReturnToSave(
+  tenantSlug: string | null,
+  roadmapId: string,
+): () => void {
+  const { draftSession } = useHeldState()
+  return () => {
+    if (tenantSlug === null) return
+    draftSession.saveReturnState(tenantSlug, roadmapId, {
+      scrollY: 0,
+      focusTarget: "save",
+    })
+  }
+}

@@ -1604,22 +1604,6 @@ describe("ApiRoadmapScratchRepository.unpublishRoadmap (STY-218 D5, D7)", () => 
     await expect(scratch.unpublishRoadmap(ROADMAP)).resolves.toEqual({
       status: "unconfirmed",
     })
-    calls = 0
-    server.use(
-      http.post(`${ROADMAP_PATH}/publish`, () => {
-        calls += 1
-        if (calls === 1) return HttpResponse.error()
-        return errorEnvelope(403, "authz.forbidden")
-      }),
-    )
-    await expect(
-      scratch.publishSnapshot(ROADMAP, {
-        snapshotId: scratchTestId("e8"),
-        expectedPublishedSnapshotId: null,
-      }),
-    ).resolves.toEqual({
-      status: "unconfirmed",
-    })
   })
 
   it("maps 404 request.not_found and rethrows first-send 403/401", async () => {

@@ -1954,11 +1954,11 @@ export function createScratchSyncController({
   ): Promise<void> => {
     assertOwnsRoadmap(roadmap)
     latestRoadmap = roadmap
-    latestItems = items
     if (!roadmap.canEdit) {
       handleAccessLost()
       return Promise.resolve()
     }
+    latestItems = items
     if (phase === "forbidden") {
       hydrated = false
       phase = "idle"

@@ -1,4 +1,4 @@
-import { InfoIcon, TriangleAlertIcon } from "lucide-react"
+import { TriangleAlertIcon } from "lucide-react"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -25,9 +25,10 @@ import {
   type ReconnectRequest,
   ReconnectRequestContext,
 } from "../session-action"
-import { useApiAuth } from "../use-api-auth"
 import { useAuth } from "../use-auth"
 import { ReconnectButton } from "./reconnect-button"
+import { useSignInAgainCheck } from "../use-sign-in-again-check"
+import { SignInAgainOutcomeAlerts } from "./sign-in-again-outcome-alerts"
 import { SignInAgainLink } from "./sign-in-again-link"
 
 export interface ReconnectDialogProviderProps {
@@ -140,26 +141,10 @@ function ReconnectDialogContent({ from }: ReconnectDialogContentProps) {
  */
 function SignInAgainDialogContent({ from }: ReconnectDialogContentProps) {
   const { t } = useTranslation()
-  const { refreshSession, getSnapshot } = useApiAuth()
   const linkRef = useRef<HTMLAnchorElement>(null)
-  const [opened, setOpened] = useState(false)
-  const [checking, setChecking] = useState(false)
-  // What the latest "I've signed in" found, when its answer left the session expired.
-  const [checked, setChecked] = useState<"not-yet" | "failed" | null>(null)
+  const { opened, checking, checked, markOpened, checkSignedIn } =
+    useSignInAgainCheck()
   useReturnFocus(from)
-
-  const checkSignedIn = async () => {
-    setChecked(null)
-    setChecking(true)
-    await refreshSession()
-    setChecking(false)
-    const after = getSnapshot()
-    if (after.status === "expired") {
-      setChecked(
-        after.lastError === "session-check-failed" ? "failed" : "not-yet",
-      )
-    }
-  }
 
   return (
     <AlertDialogContent initialFocus={linkRef} finalFocus={false}>
@@ -174,43 +159,16 @@ function SignInAgainDialogContent({ from }: ReconnectDialogContentProps) {
           {t("auth.reconnectDialog.api.waiting")}
         </p>
       )}
-      {checked === "not-yet" && (
-        <Alert role="status" variant="info">
-          <InfoIcon aria-hidden="true" />
-          <AlertContent>
-            <AlertDescription>
-              {t("auth.reconnectDialog.api.notYet")}
-            </AlertDescription>
-          </AlertContent>
-        </Alert>
-      )}
-      {checked === "failed" && (
-        <Alert variant="warning">
-          <TriangleAlertIcon aria-hidden="true" />
-          <AlertContent>
-            <AlertTitle>{t("auth.reconnectDialog.api.failed")}</AlertTitle>
-            <AlertDescription>
-              {t("auth.errors.session-check-failed")}
-            </AlertDescription>
-          </AlertContent>
-        </Alert>
-      )}
+      <SignInAgainOutcomeAlerts checked={checked} />
       <AlertDialogFooter>
-        <SignInAgainLink
-          ref={linkRef}
-          onClick={() => {
-            setOpened(true)
-          }}
-        />
+        <SignInAgainLink ref={linkRef} onClick={markOpened} />
         {opened && (
           <Button
             variant="secondary"
             disabled={checking}
             focusableWhenDisabled
             aria-busy={checking}
-            onClick={() => {
-              void checkSignedIn()
-            }}
+            onClick={checkSignedIn}
           >
             {t("auth.reconnectDialog.api.signedIn")}
           </Button>

@@ -71,8 +71,7 @@ export function UnpublishRoadmapDialog({
     t,
   )
 
-  const confirmDisabled =
-    pending || expired || recheck === "rechecking" || recheck === "failed"
+  const confirmDisabled = !state.canConfirm
 
   return (
     <Dialog

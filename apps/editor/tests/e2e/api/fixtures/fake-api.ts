@@ -762,22 +762,6 @@ export class FakeApi {
     if (read && roadmapId !== undefined && list === "roadmaps") {
       const id = decodeURIComponent(roadmapId)
       if (subResource === "scratch") {
-        const matched = this.roadmaps.find((roadmap) => roadmap.id === id)
-        if (
-          matched !== undefined &&
-          this.scratchOverrides.get(matched.slug) === "failed"
-        ) {
-          if ((await route.request().headerValue(PERSON_HEADER)) !== null) {
-            this.violations.push("a GET asserted a person")
-          }
-          if (!this.signedIn) return refuse(route, 401, "auth.unauthenticated")
-          if (!matched.canEdit) {
-            this.violations.push(
-              `GET …/scratch called for read-only roadmap ${matched.slug}`,
-            )
-          }
-          return refuse(route, 503, "service.unavailable")
-        }
         return this.read(route, tenantSlug, () => this.readScratch(id))
       }
       return this.read(route, tenantSlug, () => this.listItems(id))
@@ -857,9 +841,11 @@ export class FakeApi {
       return refuse(route, 404, "request.not_found")
     }
     const json = answer()
-    return json === null
-      ? refuse(route, 404, "request.not_found")
-      : route.fulfill({ json })
+    if (json === null) return refuse(route, 404, "request.not_found")
+    if (isReadRefusal(json)) {
+      return refuse(route, json.status, json.code)
+    }
+    return route.fulfill({ json })
   }
 
   /**
@@ -888,6 +874,9 @@ export class FakeApi {
       this.violations.push(
         `GET …/scratch called for read-only roadmap ${roadmap.slug}`,
       )
+    }
+    if (this.scratchOverrides.get(roadmap.slug) === "failed") {
+      return readRefusal(503, "service.unavailable")
     }
     if (this.scratchOverrides.get(roadmap.slug) === "present") {
       return zGetRoadmapScratchResponse.parse({
@@ -1323,6 +1312,19 @@ export class FakeApi {
       returnPath === "/" ? "" : `?returnTo=${encodeURIComponent(returnPath)}`
     return redirect(route, `${this.appUrl}#/auth/callback${query}`)
   }
+}
+
+const READ_REFUSAL = Symbol("read-refusal")
+interface ReadRefusal {
+  readonly [READ_REFUSAL]: true
+  readonly status: number
+  readonly code: ErrorCode
+}
+function readRefusal(status: number, code: ErrorCode): ReadRefusal {
+  return { [READ_REFUSAL]: true, status, code }
+}
+function isReadRefusal(value: unknown): value is ReadRefusal {
+  return typeof value === "object" && value !== null && READ_REFUSAL in value
 }
 
 function refuse(route: Route, status: number, code: ErrorCode): Promise<void> {

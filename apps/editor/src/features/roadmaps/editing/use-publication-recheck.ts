@@ -3,7 +3,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react"
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { useAuth } from "@/features/auth/use-auth"
-import { toAppError } from "@/lib/errors"
+import { type AppError, toAppError } from "@/lib/errors"
 
 import type { RefetchRoadmap } from "../hooks/roadmap-queries"
 import {
@@ -13,6 +13,44 @@ import {
 
 export type PublicationRecheckStatus =
   "idle" | "rechecking" | "rechecked" | "failed"
+
+type RefetchRoadmapOutcome = Awaited<ReturnType<RefetchRoadmap>>
+
+/**
+ * Shared branching for a refreshed roadmap read across `3R3` reconnect rechecks,
+ * `More -> Unpublish roadmap` pre-confirm refreshes, and `403` private-edit rights
+ * rechecks (`STY-218` D4, D5, D7).
+ */
+export function settleRefreshedRoadmap(
+  result: RefetchRoadmapOutcome,
+  handlers: {
+    readonly onUnauthenticated: () => void
+    readonly onError: (error: AppError) => void
+    readonly onMissing: () => void
+    readonly onForbidden: (fresh: Roadmap) => void
+    readonly onFresh: (fresh: Roadmap) => void
+  },
+): void {
+  if (result.isError) {
+    const appError = toAppError(result.error)
+    if (appError.kind === "unauthenticated") {
+      handlers.onUnauthenticated()
+      return
+    }
+    handlers.onError(appError)
+    return
+  }
+  const fresh = result.data
+  if (!fresh) {
+    handlers.onMissing()
+    return
+  }
+  if (!fresh.canPublish) {
+    handlers.onForbidden(fresh)
+    return
+  }
+  handlers.onFresh(fresh)
+}
 
 export interface PublicationRecheckOptions {
   readonly open: boolean
@@ -68,28 +106,27 @@ export function usePublicationRecheck({
     setRecheck("rechecking")
     void refetchRoadmap().then((result) => {
       if (scope.letGo() || activeRunRef.current !== run) return
-      if (result.isError) {
-        if (toAppError(result.error).kind === "unauthenticated") {
+      settleRefreshedRoadmap(result, {
+        onUnauthenticated: () => {
           setExpiredInDialog(true)
           setRecheck("idle")
-          return
-        }
-        setRecheck("failed")
-        return
-      }
-      const fresh = result.data
-      if (!fresh) {
-        setRecheck("idle")
-        onMissing(scope)
-        return
-      }
-      if (!fresh.canPublish) {
-        setRecheck("idle")
-        onForbidden(fresh, scope)
-        return
-      }
-      setRecheck("rechecked")
-      onFresh(fresh, scope)
+        },
+        onError: () => {
+          setRecheck("failed")
+        },
+        onMissing: () => {
+          setRecheck("idle")
+          onMissing(scope)
+        },
+        onForbidden: (fresh) => {
+          setRecheck("idle")
+          onForbidden(fresh, scope)
+        },
+        onFresh: (fresh) => {
+          setRecheck("rechecked")
+          onFresh(fresh, scope)
+        },
+      })
     })
   }
 

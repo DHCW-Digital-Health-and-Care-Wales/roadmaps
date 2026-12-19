@@ -8,7 +8,6 @@ import {
 } from "@/domain/auth/testing/test-api-session"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
-import type { RoadmapSnapshotDetail } from "@/domain/roadmap/roadmap-snapshot"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import { AppError } from "@/lib/errors"
@@ -16,7 +15,10 @@ import { renderWithProviders } from "@/test/render-with-providers"
 
 import { roadmapKeysFor } from "../hooks/roadmap-queries"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
-import { createInMemorySnapshotsRepository } from "../testing/in-memory-snapshots-repository"
+import {
+  createInMemorySnapshotsRepository,
+  makeSnapshotDetail,
+} from "../testing/in-memory-snapshots-repository"
 import {
   createControlledScratchRepository,
   loaded,
@@ -95,13 +97,11 @@ function makeDraftSnapshotsRepository(
 ) {
   return createInMemorySnapshotsRepository({
     snapshots: [],
-    getSnapshot: (snapshotId) => {
-      const detail: RoadmapSnapshotDetail = {
-        id: snapshotId,
+    getSnapshot: (snapshotId) => ({
+      status: "loaded",
+      snapshot: makeSnapshotDetail(snapshotId, {
         revision: snapshotId === SNAP_SAVED ? 2 : 1,
-        kind: "save",
         createdAt: "2026-12-10T11:30:00Z",
-        author: { kind: "person", displayName: "Carys Evans" },
         note: "Saved draft version",
         isPublished:
           roadmap.draftStatus?.publication?.snapshotId === snapshotId,
@@ -126,10 +126,8 @@ function makeDraftSnapshotsRepository(
           categoryId: roadmap.categoryId,
         },
         items,
-        organisations: [],
-      }
-      return { status: "loaded", snapshot: detail }
-    },
+      }),
+    }),
   })
 }
 

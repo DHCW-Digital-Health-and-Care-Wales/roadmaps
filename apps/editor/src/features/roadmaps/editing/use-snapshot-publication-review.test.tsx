@@ -677,20 +677,80 @@ describe("useSnapshotPublicationReview (STY-218 S3–S8, D3–D9)", () => {
     })
   })
 
-  it("handles 3R3 401 -> reconnect -> failed recheck -> Retry -> successful recheck with zero auto-submit (S6, D7)", async () => {
-    let recheckAttempts = 0
-    const ctx = setup({
-      refetchRoadmap: () => {
-        recheckAttempts += 1
-        if (recheckAttempts === 1) {
-          return Promise.resolve({
-            isError: true,
-            error: new AppError("network", { retryable: true }),
-          })
-        }
-        return Promise.resolve({ isError: false, data: makeRoadmap() })
+  it("withholds the published completion notice when a newer co-lead publication supersedes a replayed publish (D6)", async () => {
+    const ctx = setup()
+    act(() => {
+      ctx.result.current.review.ask()
+    })
+    await waitFor(() => {
+      expect(ctx.scratchDouble.privateChecks).toHaveLength(1)
+    })
+    act(() => {
+      ctx.scratchDouble.privateChecks[0]?.control.resolve({ status: "absent" })
+    })
+    await waitFor(() => {
+      expect(ctx.result.current.review.canConfirm).toBe(true)
+    })
+
+    act(() => {
+      ctx.result.current.review.confirm()
+    })
+    await waitFor(() => {
+      expect(ctx.scratchDouble.publishSnapshots).toHaveLength(1)
+    })
+
+    const newerPublication = makeRoadmap({
+      draftStatus: {
+        latestSnapshotId: SNAP_V3,
+        publication: {
+          snapshotId: SNAP_V3,
+          publishedAt: "2026-12-16T12:00:00Z",
+        },
+        hasUnpublishedChanges: false,
       },
     })
+    ctx.queryClient.setQueryData(roadmapKeysFor("dhcw").list(), [
+      newerPublication,
+    ])
+    vi.spyOn(ctx.repository, "listRoadmaps").mockResolvedValue([
+      newerPublication,
+    ])
+
+    act(() => {
+      ctx.scratchDouble.publishSnapshots[0]?.control.resolve({
+        status: "published",
+        roadmap: makeRoadmap({
+          draftStatus: {
+            latestSnapshotId: SNAP_V3,
+            publication: {
+              snapshotId: SNAP_V1,
+              publishedAt: "2026-12-16T11:55:00Z",
+            },
+            hasUnpublishedChanges: true,
+          },
+        }),
+        replayed: true,
+      })
+    })
+
+    await waitFor(() => {
+      expect(ctx.result.current.review.open).toBe(false)
+    })
+    const cached = ctx.queryClient.getQueryData<readonly Roadmap[]>(
+      roadmapKeysFor("dhcw").list(),
+    )
+    expect(cached?.[0]?.draftStatus?.publication?.snapshotId).toBe(SNAP_V3)
+    expect(ctx.result.current.review.notice).toBeNull()
+  })
+
+  it("ignores retryPrivateEditsCheck when closed or expired and wires 3R3 reconnect recheck without auto-submitting (S6, D7)", async () => {
+    const ctx = setup()
+
+    // Closed dialog: retryPrivateEditsCheck is a no-op.
+    act(() => {
+      ctx.result.current.review.retryPrivateEditsCheck()
+    })
+    expect(ctx.scratchDouble.privateChecks).toHaveLength(0)
 
     act(() => {
       ctx.result.current.review.ask()
@@ -702,7 +762,7 @@ describe("useSnapshotPublicationReview (STY-218 S3–S8, D3–D9)", () => {
       ctx.scratchDouble.privateChecks[0]?.control.resolve({ status: "absent" })
     })
     await waitFor(() => {
-      expect(ctx.result.current.review.replacedSnapshot.status).toBe("loaded")
+      expect(ctx.result.current.review.canConfirm).toBe(true)
     })
 
     act(() => {
@@ -718,25 +778,17 @@ describe("useSnapshotPublicationReview (STY-218 S3–S8, D3–D9)", () => {
     })
     await waitFor(() => {
       expect(ctx.result.current.review.expired).toBe(true)
-      expect(ctx.result.current.review.open).toBe(true)
+      expect(ctx.result.current.review.canConfirm).toBe(false)
     })
+
+    // Expired dialog: retryPrivateEditsCheck is a no-op.
+    act(() => {
+      ctx.result.current.review.retryPrivateEditsCheck()
+    })
+    expect(ctx.scratchDouble.privateChecks).toHaveLength(1)
 
     act(() => {
       ctx.authClient.setState(apiConnected(SESSION))
-    })
-    await waitFor(() => {
-      expect(ctx.result.current.review.recheck).toBe("failed")
-    })
-    expect(ctx.result.current.review.expired).toBe(false)
-    expect(ctx.scratchDouble.publishSnapshots).toHaveLength(1)
-
-    act(() => {
-      ctx.result.current.review.confirm()
-    })
-    expect(ctx.scratchDouble.publishSnapshots).toHaveLength(1)
-
-    act(() => {
-      ctx.result.current.review.retryRecheck()
     })
     await waitFor(() => {
       expect(ctx.result.current.review.recheck).toBe("rechecked")
@@ -744,6 +796,9 @@ describe("useSnapshotPublicationReview (STY-218 S3–S8, D3–D9)", () => {
     })
     act(() => {
       ctx.scratchDouble.privateChecks[1]?.control.resolve({ status: "absent" })
+    })
+    await waitFor(() => {
+      expect(ctx.result.current.review.canConfirm).toBe(true)
     })
     expect(ctx.scratchDouble.publishSnapshots).toHaveLength(1)
   })

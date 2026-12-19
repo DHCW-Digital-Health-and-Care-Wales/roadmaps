@@ -33,12 +33,15 @@ function makeSnapshot(id: string, createdAt: string): RoadmapSnapshotDetail {
 }
 
 describe("useSnapshotMetadataLookup (STY-218 D3, D5)", () => {
-  it("returns idle when disabled or missing a target snapshot", () => {
+  it.each([
+    { label: "disabled", snapshotId: SNAP_1, enabled: false },
+    { label: "missing target snapshot", snapshotId: null, enabled: true },
+  ])("returns idle when $label", ({ snapshotId, enabled }) => {
     const repo = createInMemorySnapshotsRepository({ snapshots: [] })
     const getSpy = vi.spyOn(repo, "getSnapshot")
 
     const { result } = renderHookWithProviders(
-      () => useSnapshotMetadataLookup(ROADMAP, SNAP_1, false),
+      () => useSnapshotMetadataLookup(ROADMAP, snapshotId, enabled),
       {
         authMode: "api",
         authState: apiConnected(SESSION),

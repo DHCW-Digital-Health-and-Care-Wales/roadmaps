@@ -51,8 +51,8 @@ export interface InMemorySnapshotsRepositoryOptions {
 }
 
 /**
- * Shared test double for `RoadmapSnapshotsRepository` used by hook and page tests
- * across `STY-229`, `STY-188` and `STY-218` (replacing per-file ad-hoc fakes).
+ * Shared in-memory `RoadmapSnapshotsRepository` double for hook and page tests
+ * (`STY-218` publication, unpublish, metadata-lookup and draft-save tests).
  */
 export function createInMemorySnapshotsRepository({
   snapshots,

@@ -32,6 +32,15 @@ function isRoadmapGone(error: unknown): boolean {
 }
 
 /**
+ * On a lost-answer replay, `403` means the first send may have landed before permissions
+ * changed and the API re-checked rights on replay; settle as `unconfirmed` until Refresh
+ * rather than claiming nothing landed (`STY-217`, `STY-218` D7).
+ */
+function isReplayedForbidden(replayed: boolean, error: unknown): boolean {
+  return replayed && error instanceof ApiError && error.kind === "forbidden"
+}
+
+/**
  * Shared snapshot-pinned publication (`POST …/publish`) for both `ApiRoadmapRepository`
  * (standalone parity toggle) and `ApiRoadmapScratchRepository` (`publishSnapshot`,
  * STY-185 D9, STY-227 S1): validates both snapshot IDs, replays once on a lost answer,
@@ -91,10 +100,7 @@ export async function sendPinnedPublish({
   }
 
   const { error, replayed } = sent
-  if (replayed && error instanceof ApiError && error.kind === "forbidden") {
-    // The first send may have landed before permissions changed and the API re-checked
-    // rights on replay; settle as unconfirmed until Refresh rather than claiming
-    // nothing landed (STY-217 / STY-218 D7).
+  if (isReplayedForbidden(replayed, error)) {
     return { status: "unconfirmed" }
   }
   if (isRoadmapGone(error)) return { status: "roadmap-not-found" }
@@ -154,7 +160,7 @@ export async function sendUnpublish({
   }
 
   const { error, replayed } = sent
-  if (replayed && error instanceof ApiError && error.kind === "forbidden") {
+  if (isReplayedForbidden(replayed, error)) {
     return { status: "unconfirmed" }
   }
   if (isRoadmapGone(error)) return { status: "roadmap-not-found" }

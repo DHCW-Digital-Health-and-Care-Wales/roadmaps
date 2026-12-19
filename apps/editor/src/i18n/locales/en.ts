@@ -2066,17 +2066,17 @@ export const en = {
         syncedTitle_other: "Your {{count, number}} private edits stay private",
         syncedTitleServer: "Your private edits stay private",
         syncedBody:
-          "Publishing pins this saved version and won't include your private edits. Saving adds them to the current shared draft as a new version and can't change this saved version.",
+          "Publishing uses this saved version and won't include your private edits. Saving adds them to the current shared draft as a new version and can't change this saved version.",
         unsyncedTitle_one: "Your private edit is only in this tab",
         unsyncedTitle_other:
           "Your {{count, number}} private edits are only in this tab",
         unsyncedBody:
-          "Publishing pins this saved version and won't include your private edits. Return to the draft to retry saving them privately before adding them to the shared draft — saving creates a new shared draft version and can't change this saved version.",
+          "Publishing uses this saved version and won't include your private edits. Return to the draft to retry saving them privately before adding them to the shared draft — saving creates a new shared draft version and can't change this saved version.",
         returnToDraftSave: "Return to draft to save",
         returnToDraftRetry: "Return to draft to retry",
         checkFailedTitle: "Couldn't check your private edits",
         checkFailedBody:
-          "Publishing pins this saved version and won't include any private edits you hold. You can retry the check, or still publish this saved version.",
+          "Publishing uses this saved version and won't include any private edits you hold. You can retry the check, or still publish this saved version.",
       },
       conflict: {
         replacedTitle: "Someone else changed the published version",

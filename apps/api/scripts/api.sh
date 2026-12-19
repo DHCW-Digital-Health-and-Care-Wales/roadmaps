@@ -26,6 +26,10 @@
 #            roadmaps_e2e database beside the dev one, migrated and seeded, then the
 #            mock OIDC server and the API on dev's ports, without reload or traces,
 #            for the editor served on EDITOR_FULL_STACK_PORT
+#   public-read-e2e <tenant-slug>
+#            one-shot GET /api/v1/public/<tenant-slug>/roadmaps against roadmaps_e2e as
+#            the site reader's login (tools.public_read), printing the JSON payload for
+#            full-stack E2E proofs (`STY-218` S5, D1)
 #   e2e-image <image> <dev tools image>
 #            the same suite against a built production image (CHO-070): db-up, then a
 #            fresh roadmaps_e2e database, migrated from the image and seeded, then the
@@ -331,15 +335,10 @@ serve() {
   wait "$API_PID"
 }
 
-# Runs the API in public mode on API_PORT, as the site reader's login of database $1,
-# until it exits; any further arguments go to the API's server.
-serve_public() {
-  local database="$1"
-  shift
-  echo "==> public API on http://127.0.0.1:$API_PORT, database $database on 127.0.0.1:$DB_PORT, as the site reader" >&2
-  # Public mode refuses to start with any other ROADMAPS_ setting, so none a developer
-  # exported reaches it (STY-118 D3).
-  local name
+# Public mode refuses to start with any other ROADMAPS_ setting, so none a developer
+# exported reaches it (STY-118 D3).
+prepare_public_env() {
+  local database="$1" allowed_hosts="$2" service_name="$3" name
   while IFS= read -r name; do
     unset "$name"
   done < <(compgen -e | grep '^ROADMAPS_' || true)
@@ -347,9 +346,25 @@ serve_public() {
   export ROADMAPS_SERVE_MODE=public
   ROADMAPS_DATABASE_URL="$(site_reader_url "$database")"
   export ROADMAPS_DATABASE_URL
-  export ROADMAPS_ALLOWED_HOSTS="127.0.0.1,localhost"
-  export ROADMAPS_SERVICE_NAME="$SERVICE_NAME"
+  export ROADMAPS_ALLOWED_HOSTS="$allowed_hosts"
+  export ROADMAPS_SERVICE_NAME="$service_name"
+}
+
+# Runs the API in public mode on API_PORT, as the site reader's login of database $1,
+# until it exits; any further arguments go to the API's server.
+serve_public() {
+  local database="$1"
+  shift
+  echo "==> public API on http://127.0.0.1:$API_PORT, database $database on 127.0.0.1:$DB_PORT, as the site reader" >&2
+  prepare_public_env "$database" "127.0.0.1,localhost" "$SERVICE_NAME"
   exec uv run --locked python -m roadmaps_api.server --port "$API_PORT" "$@"
+}
+
+# Runs one in-process public-mode read against database $1 for tenant $2.
+read_public() {
+  local database="$1" tenant_slug="$2"
+  prepare_public_env "$database" "testserver" "$SERVICE_NAME-public-e2e"
+  exec uv run --locked python -m tools.public_read "$tenant_slug"
 }
 
 # The image commands' container names, one set per slot's Compose project, so worktrees
@@ -513,6 +528,13 @@ case "${1:-}" in
     seed_database "$E2E_DATABASE"
     serve "$E2E_DATABASE" "http://localhost:$FULL_STACK_PORT"
     ;;
+  public-read-e2e)
+    if [ -z "${2:-}" ]; then
+      echo "api: public-read-e2e takes <tenant-slug>" >&2
+      exit 2
+    fi
+    read_public "$E2E_DATABASE" "$2"
+    ;;
   e2e-image)
     require_image e2e-image "<image> <dev tools image>" "${3:-}"
     require_port OIDC_PORT "$OIDC_PORT"
@@ -567,7 +589,7 @@ case "${1:-}" in
     fi
     ;;
   *)
-    echo "usage: $0 {db-up|db-down|migrate|seed [--seed <int>] [--access-only]|import-sheets <args>|dev|public|e2e|e2e-image <image> <dev tools image>|image-smoke <image>|image-smoke-stop [--log]|image-stop|test [pytest args]|jaeger|jaeger-stop}" >&2
+    echo "usage: $0 {db-up|db-down|migrate|seed [--seed <int>] [--access-only]|import-sheets <args>|dev|public|e2e|public-read-e2e <tenant-slug>|e2e-image <image> <dev tools image>|image-smoke <image>|image-smoke-stop [--log]|image-stop|test [pytest args]|jaeger|jaeger-stop}" >&2
     exit 2
     ;;
 esac

@@ -30,6 +30,7 @@ import type { UnpublishRoadmapActionOutcome } from "./scratch-sync-policy"
 import { createPublicationSettler } from "./settle-publication-write"
 import {
   type PublicationRecheckStatus,
+  settleRefreshedRoadmap,
   usePublicationRecheck,
 } from "./use-publication-recheck"
 import {
@@ -49,6 +50,8 @@ export interface UnpublishRoadmapState {
   readonly headerTrigger: PublishedStateTrigger
   readonly open: boolean
   readonly pending: boolean
+  /** Single source of truth for enabling and executing Confirm (`STY-218` D5, D7). */
+  readonly canConfirm: boolean
   /** Trigger element that opened the confirmation (e.g. `More`), where Cancel returns focus. */
   readonly trigger: HTMLElement | null
   /** Roadmap snapshot refreshed right before opening confirmation. */
@@ -78,9 +81,9 @@ export interface UnpublishRoadmapState {
  *    under single-replay idempotency and start-bound tenant/person scope, never writing
  *    private scratch or touching the Google Sheets toggle.
  * 4. Reconciles cached roadmap status (respecting server-timestamp publication
- *    precedence) and both snapshot history filters (`all` and `published`), and applies
- *    Pass 2 recovery (`3W2` write hold, `3W3` distinguishing lost `canPublish` vs lost
- *    `canEdit`, `3R3` expired-session recheck via `usePublicationRecheck`).
+ *    precedence), announces unpublication only if no newer publication superseded it
+ *    (`D6`), reconciles both snapshot history filters (`all` and `published`), and
+ *    applies Pass 2 recovery (`3W2`, `3W3`, `3R3`).
  */
 export function useUnpublishRoadmap(
   roadmap: Roadmap,
@@ -208,6 +211,16 @@ export function useUnpublishRoadmap(
   const privateEditCount = countChanges(snapshot.changes.get(roadmap.id))
   const hasServerPrivateEdits = activeTarget.hasScratch
 
+  const canConfirm =
+    open &&
+    !pending &&
+    !recheckHandle.expired &&
+    recheckHandle.recheck !== "rechecking" &&
+    recheckHandle.recheck !== "failed" &&
+    !hasActiveWriteHold &&
+    roadmap.canPublish &&
+    controller !== null
+
   const ask = (from?: HTMLElement | null) => {
     if (
       pending ||
@@ -225,48 +238,51 @@ export function useUnpublishRoadmap(
     setRefreshing(true)
     void refetchList()
       .then((result) => {
-        if (scope.letGo()) return
-        if (result.isError) {
-          const appError = toAppError(result.error)
-          if (appError.kind === "unauthenticated") return
-          if (appError.kind === "forbidden") {
-            return Promise.all(
-              recheckRoadmapAccess(queryClient, auth, tenantSlug),
-            ).then(() => {
-              if (scope.letGo()) return
-              const refreshed = queryClient
-                .getQueryData<readonly Roadmap[]>(scope.keys.list())
-                ?.find((each) => each.id === roadmap.id)
-              recordForbidden(refreshed, scope)
+        if (scope.letGo()) return undefined
+        let waitForAccessRecheck: Promise<void> | undefined
+        settleRefreshedRoadmap(result, {
+          onUnauthenticated: () => {
+            // 401 is reported centrally through QueryCache.onError.
+          },
+          onError: (appError) => {
+            if (appError.kind === "forbidden") {
+              waitForAccessRecheck = Promise.all(
+                recheckRoadmapAccess(queryClient, auth, tenantSlug),
+              ).then(() => {
+                if (scope.letGo()) return
+                const refreshed = queryClient
+                  .getQueryData<readonly Roadmap[]>(scope.keys.list())
+                  ?.find((each) => each.id === roadmap.id)
+                recordForbidden(refreshed, scope)
+              })
+              return
+            }
+            setNoticeState({
+              notice: { kind: "refresh-failed", error: appError.kind },
+              scope,
             })
-          }
-          setNoticeState({
-            notice: { kind: "refresh-failed", error: appError.kind },
-            scope,
-          })
-          return undefined
-        }
-        const fresh = result.data
-        if (!fresh) {
-          store.removeRoadmap(roadmap.id)
-          return
-        }
-        if (!fresh.canPublish) {
-          recordForbidden(fresh, scope)
-          return
-        }
-        if (!fresh.published) {
-          setNoticeState({
-            notice: { kind: "already-unpublished" },
-            scope,
-          })
-          return
-        }
-        setTarget(fresh)
-        setConfirmed(false)
-        recheckHandle.reset()
-        setOpen(true)
-        return undefined
+          },
+          onMissing: () => {
+            store.removeRoadmap(roadmap.id)
+          },
+          onForbidden: (fresh) => {
+            recordForbidden(fresh, scope)
+          },
+          onFresh: (fresh) => {
+            if (!fresh.published) {
+              setNoticeState({
+                notice: { kind: "already-unpublished" },
+                scope,
+              })
+              return
+            }
+            setTarget(fresh)
+            setConfirmed(false)
+            recheckHandle.reset()
+            setOpen(true)
+          },
+        })
+        return waitForAccessRecheck
       })
       .finally(() => {
         setRefreshing(false)
@@ -278,6 +294,7 @@ export function useUnpublishRoadmap(
     const scope = startScope()
     const basePublication = currentTarget.draftStatus?.publication ?? null
     const settler = createPublicationSettler<UnpublishRoadmapActionOutcome>({
+      queryClient,
       roadmapId: roadmap.id,
       writeKind: "unpublished",
       scope,
@@ -307,8 +324,11 @@ export function useUnpublishRoadmap(
                     basePublication?.snapshotId ?? null,
                 }),
             )
-            return settler.settleLanded(result, () => {
-              setNoticeState({ notice: { kind: "unpublished" }, scope })
+            return settler.settleLanded(result, (reconciled) => {
+              // `D6`: announce unpublication only if no newer co-lead publication superseded it.
+              if (!reconciled?.published) {
+                setNoticeState({ notice: { kind: "unpublished" }, scope })
+              }
             })
           case "unconfirmed":
             return settler.settleUnconfirmed(result)
@@ -328,21 +348,17 @@ export function useUnpublishRoadmap(
           setConfirmed(false)
           return false
         }
-        return settler.settle(null, appError).then(({ letGo }) => {
-          if (letGo) return true
-          if (appError.kind === "forbidden") {
+        return settler.settleFailure(appError, {
+          onForbidden: (refreshed) => {
             store.clearDraftNotice(roadmap.id)
-            const refreshed = queryClient
-              .getQueryData<readonly Roadmap[]>(scope.keys.list())
-              ?.find((each) => each.id === roadmap.id)
             recordForbidden(refreshed, scope)
-            return true
-          }
-          setNoticeState({
-            notice: { kind: "failed", error: appError.kind },
-            scope,
-          })
-          return true
+          },
+          onFailed: (error) => {
+            setNoticeState({
+              notice: { kind: "failed", error: error.kind },
+              scope,
+            })
+          },
         })
       },
     )
@@ -354,19 +370,9 @@ export function useUnpublishRoadmap(
   }
 
   const confirm = () => {
-    if (
-      !open ||
-      pending ||
-      recheckHandle.expired ||
-      recheckHandle.recheck === "rechecking" ||
-      recheckHandle.recheck === "failed" ||
-      hasActiveWriteHold ||
-      !roadmap.canPublish ||
-      controller === null
-    ) {
-      return
-    }
+    if (!canConfirm) return
     const currentTarget = target ?? roadmap
+    setNoticeState(null)
     setConfirmed(true)
     setWriting(true)
     void write(currentTarget)
@@ -397,6 +403,7 @@ export function useUnpublishRoadmap(
     },
     open,
     pending,
+    canConfirm,
     trigger,
     target,
     publishedSnapshot,

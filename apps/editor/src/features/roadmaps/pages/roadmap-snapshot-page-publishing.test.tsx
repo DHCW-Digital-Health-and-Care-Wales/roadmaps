@@ -76,7 +76,7 @@ const DEFAULT_SNAPSHOTS: readonly RoadmapSnapshotDetail[] = [
   }),
 ]
 
-async function renderSnapshotPage({
+async function renderRoadmapPage({
   roadmap = makeRoadmap(),
   path = `/dhcw/roadmaps/${roadmap.id}/snapshots/${SNAP_V1}`,
   snapshots = DEFAULT_SNAPSHOTS,
@@ -109,17 +109,15 @@ function main() {
 }
 
 describe("STY-218 snapshot publication & unpublish page wiring", () => {
-  it("gates Publish this version with WCAG 2.5.3 dated label on unpublished snapshots only and keeps history rows free of publish actions (D2, ADR-019)", async () => {
+  it("renders Publish this version with WCAG 2.5.3 dated label on an unpublished snapshot and keeps history rows free of publish actions (D2)", async () => {
     const user = userEvent.setup()
+    await renderRoadmapPage()
 
-    // 1. Authorised publisher on an earlier snapshot sees Publish this version inside framed paper.
-    const earlier = await renderSnapshotPage()
     const publishButton = await main().findByRole("button", {
       name: /^Publish this version — saved on 18 November 2026/,
     })
     expect(publishButton).toHaveTextContent("Publish this version")
 
-    // History rows carry zero publish/unpublish controls (D2).
     await user.click(main().getByRole("button", { name: "Snapshots" }))
     const historyDialog = await screen.findByRole("dialog", {
       name: "Snapshots",
@@ -130,28 +128,31 @@ describe("STY-218 snapshot publication & unpublish page wiring", () => {
     expect(
       within(historyList).queryByRole("button", { name: /publish/i }),
     ).not.toBeInTheDocument()
-    earlier.unmount()
+  })
 
-    // 2. Already-published snapshot hides Publish this version.
-    const alreadyPublished = await renderSnapshotPage({
+  it.each([
+    {
+      label: "an already-published snapshot",
+      roadmap: makeRoadmap(),
       path: `/dhcw/roadmaps/nhs-wales-app/snapshots/${SNAP_V2}`,
-    })
-    await main().findByRole("region", { name: "Published version" })
-    expect(
-      main().queryByRole("button", { name: /Publish this version/i }),
-    ).not.toBeInTheDocument()
-    alreadyPublished.unmount()
-
-    // 3. Viewer / unassigned lead (canPublish: false) sees zero publish controls on latest draft or earlier snapshots.
-    await renderSnapshotPage({
+      regionName: "Published version",
+    },
+    {
+      label: "a member without canPublish",
       roadmap: makeRoadmap({ canEdit: false, canPublish: false }),
       path: `/dhcw/roadmaps/nhs-wales-app/snapshots/${SNAP_V3}`,
-    })
-    await main().findByRole("region", { name: "Latest draft" })
-    expect(
-      main().queryByRole("button", { name: /Publish this version/i }),
-    ).not.toBeInTheDocument()
-  })
+      regionName: "Latest draft",
+    },
+  ])(
+    "omits Publish this version on $label (D2, ADR-019)",
+    async ({ roadmap, path, regionName }) => {
+      await renderRoadmapPage({ roadmap, path })
+      await main().findByRole("region", { name: regionName })
+      expect(
+        main().queryByRole("button", { name: /Publish this version/i }),
+      ).not.toBeInTheDocument()
+    },
+  )
 
   it("renders full confirmation details, zero-item + private-edits warnings together, focuses Cancel, and restores focus to trigger or banner fallback when trigger detaches (S3, S4, S6, S7, D3, D4)", async () => {
     const user = userEvent.setup()
@@ -162,7 +163,7 @@ describe("STY-218 snapshot publication & unpublish page wiring", () => {
       items: [UNPLACED_ITEM],
     })
     const { scratchDouble, repository, snapshotsRepository } =
-      await renderSnapshotPage({
+      await renderRoadmapPage({
         snapshots: [emptyEarlier, ...DEFAULT_SNAPSHOTS.slice(1)],
       })
 
@@ -179,8 +180,10 @@ describe("STY-218 snapshot publication & unpublish page wiring", () => {
     })
     scratchDouble.privateChecks[0]?.control.resolve({ status: "present" })
 
-    // All D3 + D4 details shown together (save time, author, 0 public items, note, replaced date, unchanged draft, zero-item + private-edits warnings).
     await within(dialog).findByText("Your private edits stay private")
+    expect(dialog).toHaveTextContent(
+      "Publishing uses this saved version and won't include your private edits.",
+    )
     expect(dialog).toHaveTextContent("Carys Evans")
     expect(dialog).toHaveTextContent("0 public items")
     expect(dialog).toHaveTextContent("Empty archival snapshot")
@@ -191,7 +194,6 @@ describe("STY-218 snapshot publication & unpublish page wiring", () => {
       within(dialog).getByRole("button", { name: "Return to draft to save" }),
     ).toBeVisible()
 
-    // Focus opens on Cancel and returns to the trigger on Cancel.
     const cancelButton = within(dialog).getByRole("button", { name: "Cancel" })
     expect(cancelButton).toHaveFocus()
     await user.click(cancelButton)
@@ -200,8 +202,8 @@ describe("STY-218 snapshot publication & unpublish page wiring", () => {
     })
     expect(trigger).toHaveFocus()
 
-    // Re-open, confirm, and receive already-published 409 conflict: the trigger button unmounts,
-    // so pressing Done restores focus to the version banner rather than losing focus to <body>.
+    // Already-published 409 conflict: status alert announces calmly, trigger unmounts, and
+    // Done restores focus to the version banner rather than losing focus to <body>.
     await user.click(trigger)
     const reopened = await screen.findByRole("dialog", {
       name: "Publish an earlier version?",
@@ -249,6 +251,9 @@ describe("STY-218 snapshot publication & unpublish page wiring", () => {
     const doneButton = await within(reopened).findByRole("button", {
       name: "Done",
     })
+    expect(within(reopened).getByRole("status")).toHaveTextContent(
+      "This version is already published",
+    )
     expect(
       main().queryByRole("button", { name: /Publish this version/i }),
     ).not.toBeInTheDocument()
@@ -261,21 +266,18 @@ describe("STY-218 snapshot publication & unpublish page wiring", () => {
     expect(document.activeElement).not.toBe(document.body)
   })
 
-  it("announces publication once on success and wires 3R2 unreadable Choose another version while hiding Publish this version (S3, D7)", async () => {
+  it("wires 3R2 unreadable Choose another version to open Snapshots and hides Publish this version (D7)", async () => {
     const user = userEvent.setup()
+    const { scratchDouble } = await renderRoadmapPage()
 
-    // 1. 3R2 unreadable opens Snapshots panel and removes Publish this version until refresh.
-    const unreadableRun = await renderSnapshotPage()
     await user.click(
       await main().findByRole("button", { name: /^Publish this version/ }),
     )
     const dialog = await screen.findByRole("dialog")
     await waitFor(() => {
-      expect(unreadableRun.scratchDouble.privateChecks).toHaveLength(1)
+      expect(scratchDouble.privateChecks).toHaveLength(1)
     })
-    unreadableRun.scratchDouble.privateChecks[0]?.control.resolve({
-      status: "absent",
-    })
+    scratchDouble.privateChecks[0]?.control.resolve({ status: "absent" })
     const confirmButton = within(dialog).getByRole("button", {
       name: "Publish earlier version",
     })
@@ -284,9 +286,9 @@ describe("STY-218 snapshot publication & unpublish page wiring", () => {
     })
     await user.click(confirmButton)
     await waitFor(() => {
-      expect(unreadableRun.scratchDouble.publishSnapshots).toHaveLength(1)
+      expect(scratchDouble.publishSnapshots).toHaveLength(1)
     })
-    unreadableRun.scratchDouble.publishSnapshots[0]?.control.resolve({
+    scratchDouble.publishSnapshots[0]?.control.resolve({
       status: "snapshot-unreadable",
     })
 
@@ -299,42 +301,44 @@ describe("STY-218 snapshot publication & unpublish page wiring", () => {
       within(alert).getByRole("button", { name: "Choose another version" }),
     )
     await screen.findByRole("dialog", { name: "Snapshots" })
-    unreadableRun.unmount()
+  })
 
-    // 2. Happy-path publish announces status once.
-    const happyRun = await renderSnapshotPage()
+  it("announces publication once on success (S3, S6)", async () => {
+    const user = userEvent.setup()
+    const { scratchDouble, repository } = await renderRoadmapPage()
+
     await user.click(
       await main().findByRole("button", { name: /^Publish this version/ }),
     )
-    const happyDialog = await screen.findByRole("dialog")
+    const dialog = await screen.findByRole("dialog")
     await waitFor(() => {
-      expect(happyRun.scratchDouble.privateChecks).toHaveLength(1)
+      expect(scratchDouble.privateChecks).toHaveLength(1)
     })
-    happyRun.scratchDouble.privateChecks[0]?.control.resolve({
-      status: "absent",
-    })
-    const happyConfirm = within(happyDialog).getByRole("button", {
+    scratchDouble.privateChecks[0]?.control.resolve({ status: "absent" })
+    const confirmButton = within(dialog).getByRole("button", {
       name: "Publish earlier version",
     })
     await waitFor(() => {
-      expect(happyConfirm).toBeEnabled()
+      expect(confirmButton).toBeEnabled()
     })
-    await user.click(happyConfirm)
+    await user.click(confirmButton)
     await waitFor(() => {
-      expect(happyRun.scratchDouble.publishSnapshots).toHaveLength(1)
+      expect(scratchDouble.publishSnapshots).toHaveLength(1)
     })
-    happyRun.scratchDouble.publishSnapshots[0]?.control.resolve({
-      status: "published",
-      roadmap: makeRoadmap({
-        draftStatus: {
-          latestSnapshotId: SNAP_V3,
-          publication: {
-            snapshotId: SNAP_V1,
-            publishedAt: "2026-12-19T04:00:00Z",
-          },
-          hasUnpublishedChanges: true,
+    const publishedRoadmap = makeRoadmap({
+      draftStatus: {
+        latestSnapshotId: SNAP_V3,
+        publication: {
+          snapshotId: SNAP_V1,
+          publishedAt: "2026-12-19T04:00:00Z",
         },
-      }),
+        hasUnpublishedChanges: true,
+      },
+    })
+    vi.spyOn(repository, "listRoadmaps").mockResolvedValue([publishedRoadmap])
+    scratchDouble.publishSnapshots[0]?.control.resolve({
+      status: "published",
+      roadmap: publishedRoadmap,
       replayed: false,
     })
 
@@ -352,7 +356,7 @@ describe("STY-218 snapshot publication & unpublish page wiring", () => {
 
   it("opens latest draft via 3A2 Publish latest, preserves unsaved private edits across Back to shared draft, and restores focus to Publish latest (D2)", async () => {
     const user = userEvent.setup()
-    const { scratchDouble } = await renderSnapshotPage({
+    const { scratchDouble } = await renderRoadmapPage({
       path: "/dhcw/roadmaps/nhs-wales-app",
     })
     await waitFor(() => {
@@ -360,7 +364,6 @@ describe("STY-218 snapshot publication & unpublish page wiring", () => {
     })
     scratchDouble.reads[0]?.control.resolve({ status: "absent" })
 
-    // Create a live private edit so we prove draft state survives the round trip.
     await user.click(await main().findByRole("button", { name: "Add an item" }))
     const addDialog = await screen.findByRole("dialog", { name: "Add an item" })
     await user.type(
@@ -402,17 +405,15 @@ describe("STY-218 snapshot publication & unpublish page wiring", () => {
     expect(main().getByRole("link", { name: "Publish latest" })).toHaveFocus()
   })
 
-  it("wires API-mode More -> Unpublish roadmap confirmation with active-voice race warning and renders natural Welsh copy with zero scratch wording (S3, S6, S7, D5)", async () => {
+  it("wires API-mode More -> Unpublish roadmap confirmation with active-voice race warning and Cancel focus return (S3, S7, D5)", async () => {
     const user = userEvent.setup()
-
-    // 1. English unpublish flow: active-voice warning, Cancel focus -> More, then confirm -> notice.
-    const enRun = await renderSnapshotPage({
+    const { scratchDouble } = await renderRoadmapPage({
       path: "/dhcw/roadmaps/nhs-wales-app",
     })
     await waitFor(() => {
-      expect(enRun.scratchDouble.reads).toHaveLength(1)
+      expect(scratchDouble.reads).toHaveLength(1)
     })
-    enRun.scratchDouble.reads[0]?.control.resolve({ status: "absent" })
+    scratchDouble.reads[0]?.control.resolve({ status: "absent" })
 
     const moreButton = await main().findByRole("button", { name: "More" })
     await user.click(moreButton)
@@ -434,10 +435,12 @@ describe("STY-218 snapshot publication & unpublish page wiring", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
     })
     expect(moreButton).toHaveFocus()
-    enRun.unmount()
+  })
 
-    // 2. Welsh confirmation dialogs (both PublishVersionDialog and UnpublishRoadmapDialog) with zero "scratch" wording.
-    const cySnapshot = await renderSnapshotPage({ language: "cy" })
+  it("renders natural Welsh PublishVersionDialog copy with zero scratch wording (S6)", async () => {
+    const user = userEvent.setup()
+    const { scratchDouble } = await renderRoadmapPage({ language: "cy" })
+
     await user.click(
       await main().findByRole("button", { name: /^Cyhoeddi'r fersiwn hon/ }),
     )
@@ -445,25 +448,26 @@ describe("STY-218 snapshot publication & unpublish page wiring", () => {
       name: "Cyhoeddi fersiwn gynharach?",
     })
     await waitFor(() => {
-      expect(cySnapshot.scratchDouble.privateChecks).toHaveLength(1)
+      expect(scratchDouble.privateChecks).toHaveLength(1)
     })
-    cySnapshot.scratchDouble.privateChecks[0]?.control.resolve({
-      status: "present",
-    })
+    scratchDouble.privateChecks[0]?.control.resolve({ status: "present" })
     await within(cyDialog).findByText(
       "Mae eich golygiadau preifat yn aros yn breifat",
     )
     expect(cyDialog.textContent.toLowerCase()).not.toContain("scratch")
-    cySnapshot.unmount()
+  })
 
-    const cyDraft = await renderSnapshotPage({
+  it("renders natural Welsh UnpublishRoadmapDialog copy with active-voice race warning and zero scratch wording (S6, S7)", async () => {
+    const user = userEvent.setup()
+    const { scratchDouble } = await renderRoadmapPage({
       path: "/dhcw/roadmaps/nhs-wales-app",
       language: "cy",
     })
     await waitFor(() => {
-      expect(cyDraft.scratchDouble.reads).toHaveLength(1)
+      expect(scratchDouble.reads).toHaveLength(1)
     })
-    cyDraft.scratchDouble.reads[0]?.control.resolve({ status: "absent" })
+    scratchDouble.reads[0]?.control.resolve({ status: "absent" })
+
     await user.click(await main().findByRole("button", { name: "Mwy" }))
     await user.click(
       await screen.findByRole("menuitem", {

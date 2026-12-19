@@ -31,9 +31,9 @@ import { formatSnapshotTime } from "../format-snapshot-time"
 import { useWorkspaceLinks } from "../navigation/workspace-links"
 import { RoadmapScopeContext } from "../roadmap-scope"
 import { snapshotBannerFacts } from "../snapshot-banner-facts"
-import { useHeldState } from "./held-state-context"
 import { PublicationSessionRecheck } from "./publication-session-recheck"
 import { useFocusNoticeOnClose } from "./use-focus-notice-on-close"
+import { useRecordReturnToSave } from "./use-snapshot-return"
 import type { SnapshotPublicationReviewState } from "./use-snapshot-publication-review"
 
 export interface PublishVersionDialogProps {
@@ -75,7 +75,7 @@ export function PublishVersionDialog({
   const router = useRouter()
   const links = useWorkspaceLinks()
   const tenantSlug = use(RoadmapScopeContext)
-  const { draftSession } = useHeldState()
+  const recordReturnToSave = useRecordReturnToSave(tenantSlug, roadmapId)
   const cancelRef = useRef<HTMLButtonElement>(null)
   const outcome = useFocusNoticeOnClose(state.open, notice)
 
@@ -123,23 +123,11 @@ export function PublishVersionDialog({
     return t("roadmaps.publishVersion.replaces.fallback")
   })()
 
-  const confirmDisabled =
-    pending ||
-    expired ||
-    recheck === "rechecking" ||
-    recheck === "failed" ||
-    privateEdits.kind === "checking" ||
-    replacedSnapshot.status === "loading" ||
-    hasActiveWriteHold
+  const confirmDisabled = !state.canConfirm
 
   const returnToDraft = () => {
     // `D8`: carry no publish intent — return straight to the draft's split button.
-    if (tenantSlug !== null) {
-      draftSession.saveReturnState(tenantSlug, roadmapId, {
-        scrollY: 0,
-        focusTarget: "save",
-      })
-    }
+    recordReturnToSave()
     state.cancel()
     void router.navigate(links.roadmap(roadmapId))
   }
@@ -311,7 +299,7 @@ export function PublishVersionDialog({
           )}
 
           {isAlreadyPublished && (
-            <Alert variant="info">
+            <Alert role="status" variant="info">
               <InfoIcon aria-hidden="true" />
               <AlertContent>
                 <AlertTitle>
@@ -356,6 +344,7 @@ export function PublishVersionDialog({
                       variant="secondary"
                       size="sm"
                       disabled={pending}
+                      focusableWhenDisabled
                       onClick={returnToDraft}
                     >
                       {privateEditsAlert.actionLabel}
@@ -382,6 +371,7 @@ export function PublishVersionDialog({
                   variant="secondary"
                   size="sm"
                   disabled={pending || hasActiveWriteHold}
+                  focusableWhenDisabled
                   onClick={state.retryPrivateEditsCheck}
                 >
                   <RotateCwIcon aria-hidden="true" />

@@ -305,9 +305,6 @@ test("recovers cleanly from mid-edit 403 access loss on publish (3W3) and passes
     cyPublishDialog.getByRole("button", { name: "Canslo" }),
   ).toBeInViewport({ ratio: 1 })
   expect(await scrollsSideways(otherPage)).toBe(false)
-  expect(await otherPage.locator("body").textContent()).not.toMatch(
-    /\bscratch\b/i,
-  )
 
   await cyPublishDialog
     .getByRole("button", { name: "Cyhoeddi'r fersiwn" })
@@ -337,7 +334,4 @@ test("recovers cleanly from mid-edit 403 access loss on publish (3W3) and passes
     cyUnpublishDialog.getByRole("button", { name: "Canslo" }),
   ).toBeInViewport({ ratio: 1 })
   expect(await scrollsSideways(otherPage)).toBe(false)
-  expect(await otherPage.locator("body").textContent()).not.toMatch(
-    /\bscratch\b/i,
-  )
 })

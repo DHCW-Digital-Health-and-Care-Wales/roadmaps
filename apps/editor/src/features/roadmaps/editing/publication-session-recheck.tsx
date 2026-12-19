@@ -1,5 +1,4 @@
 import { InfoIcon, KeyRoundIcon, TriangleAlertIcon } from "lucide-react"
-import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import {
@@ -10,8 +9,9 @@ import {
   AlertTitle,
 } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import { SignInAgainOutcomeAlerts } from "@/features/auth/components/sign-in-again-outcome-alerts"
+import { useSignInAgainCheck } from "@/features/auth/use-sign-in-again-check"
 import { SignInAgainLink } from "@/features/auth/components/sign-in-again-link"
-import { useApiAuth } from "@/features/auth/use-api-auth"
 
 import type { PublicationRecheckStatus } from "./use-publication-recheck"
 
@@ -23,24 +23,8 @@ export interface PublicationSessionRecheckProps {
 
 function ExpiredSessionAlert() {
   const { t } = useTranslation()
-  const { refreshSession, getSnapshot } = useApiAuth()
-  const [opened, setOpened] = useState(false)
-  const [checking, setChecking] = useState(false)
-  const [checked, setChecked] = useState<"not-yet" | "failed" | null>(null)
-
-  const checkSignedIn = () => {
-    setChecked(null)
-    setChecking(true)
-    void refreshSession().then(() => {
-      setChecking(false)
-      const after = getSnapshot()
-      if (after.status === "expired") {
-        setChecked(
-          after.lastError === "session-check-failed" ? "failed" : "not-yet",
-        )
-      }
-    })
-  }
+  const { opened, checking, checked, markOpened, checkSignedIn } =
+    useSignInAgainCheck()
 
   return (
     <div className="flex flex-col gap-3">
@@ -56,12 +40,7 @@ function ExpiredSessionAlert() {
               </p>
             )}
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <SignInAgainLink
-                size="sm"
-                onClick={() => {
-                  setOpened(true)
-                }}
-              />
+              <SignInAgainLink size="sm" onClick={markOpened} />
               {opened && (
                 <Button
                   variant="secondary"
@@ -78,27 +57,7 @@ function ExpiredSessionAlert() {
           </AlertDescription>
         </AlertContent>
       </Alert>
-      {checked === "not-yet" && (
-        <Alert role="status" variant="info">
-          <InfoIcon aria-hidden="true" />
-          <AlertContent>
-            <AlertDescription>
-              {t("auth.reconnectDialog.api.notYet")}
-            </AlertDescription>
-          </AlertContent>
-        </Alert>
-      )}
-      {checked === "failed" && (
-        <Alert variant="warning">
-          <TriangleAlertIcon aria-hidden="true" />
-          <AlertContent>
-            <AlertTitle>{t("auth.reconnectDialog.api.failed")}</AlertTitle>
-            <AlertDescription>
-              {t("auth.errors.session-check-failed")}
-            </AlertDescription>
-          </AlertContent>
-        </Alert>
-      )}
+      <SignInAgainOutcomeAlerts checked={checked} />
     </div>
   )
 }
@@ -108,8 +67,9 @@ function ExpiredSessionAlert() {
  * API-mode publication and unpublish confirmation dialogs (`STY-218` S6, D7):
  *
  * - Keeps the selected version and confirmation on screen while the member signs in again
- *   in a new tab; "I've signed in" refreshes auth state once, letting `usePublicationRecheck`
- *   drive the single post-reconnect status recheck (never auto-submitting).
+ *   in a new tab; "I've signed in" delegates to `useSignInAgainCheck` while
+ *   `usePublicationRecheck` drives the single post-reconnect status recheck (never
+ *   auto-submitting).
  * - Renders `rechecking`, `rechecked`, or `failed` (with Retry) once authentication is
  *   connected again.
  */

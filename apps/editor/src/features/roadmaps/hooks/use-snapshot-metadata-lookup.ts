@@ -20,8 +20,6 @@ export type SnapshotMetadataLookup =
   | { readonly status: "loaded"; readonly metadata: RoadmapSnapshotMetadata }
   | { readonly status: "unavailable" }
 
-const EMPTY_ROADMAP = { id: "", itemsLocation: "" } as const
-
 /**
  * Resolves metadata for `snapshotId` when `enabled` is true (`STY-218` D3, D5):
  * checks the cached snapshot detail and both history filter pages synchronously first,
@@ -57,7 +55,7 @@ export function useSnapshotMetadataLookup(
     ...roadmapSnapshotQueryOptions(
       snapshotsRepository,
       keys,
-      roadmap ?? EMPTY_ROADMAP,
+      roadmap,
       snapshotId ?? "",
     ),
     enabled: shouldFetch,

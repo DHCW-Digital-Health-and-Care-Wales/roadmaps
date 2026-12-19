@@ -8,13 +8,10 @@ import { toAppError } from "@/lib/errors"
 
 import { patchQueryData } from "../hooks/use-publish-roadmap-changes"
 import {
-  type RoadmapWriteCall,
   type RoadmapWriteScope,
   useRoadmapWriteScope,
   useRoadmapWriteSettlement,
 } from "../hooks/use-roadmap-write-scope"
-import { holdAfterWrite } from "../write-hold/hold-after-write"
-import { roadmapPageReads } from "../write-hold/read-back"
 import { countChanges, publishesNoItems } from "./pending-changes"
 import {
   usePendingChanges,
@@ -23,6 +20,7 @@ import {
 import { type PinnedDraftPublish } from "./pending-changes-store"
 import type { PublishSnapshotOutcome } from "./publish-snapshot-notice"
 import type { PublishSnapshotActionOutcome } from "./scratch-sync-policy"
+import { createPublicationSettler } from "./settle-publication-write"
 import {
   useScratchSyncController,
   useScratchSyncSnapshot,
@@ -150,17 +148,16 @@ export function usePublishSnapshot(
     setOpen(false)
   }
 
-  const write = async (question: PublishSnapshotQuestion) => {
-    if (controller === null) return
+  const write = (question: PublishSnapshotQuestion): Promise<void> => {
+    if (controller === null) return Promise.resolve()
     const scope = startScope()
-    const settle = async (
-      result: PublishSnapshotActionOutcome | null,
-      error: Error | null,
-    ): Promise<{ readonly readBack: boolean; readonly letGo: boolean }> => {
-      const call: RoadmapWriteCall = { scope, readBack: false }
-      await settleWrite(result, error, call)
-      return { readBack: call.readBack, letGo: scope.letGo() }
-    }
+    const settler = createPublicationSettler<PublishSnapshotActionOutcome>({
+      queryClient,
+      roadmapId: roadmap.id,
+      writeKind: "published",
+      scope,
+      settleWrite,
+    })
     const replaceListed = (fresh: Roadmap, replayed: boolean) => {
       patchQueryData<readonly Roadmap[]>(
         queryClient,
@@ -168,96 +165,85 @@ export function usePublishSnapshot(
         (roadmaps) => applyPublicationUpdate(roadmaps, fresh, { replayed }),
       )
     }
-    const hold = (answer: "landed" | "lost", readBack: boolean) =>
-      holdAfterWrite(
-        scope.hold,
-        {
-          write: "published",
-          reads: roadmapPageReads(roadmap.id),
-          since: scope.since,
-        },
-        answer,
-        readBack,
-      )
 
-    let result: PublishSnapshotActionOutcome
-    try {
-      result = await controller.publishSnapshot(roadmap, {
+    return controller
+      .publishSnapshot(roadmap, {
         snapshotId: question.snapshotId,
         expectedPublishedSnapshotId: question.expectedPublishedSnapshotId,
       })
-    } catch (caught) {
-      const appError = toAppError(caught)
-      if (!scope.letGo() && appError.kind !== "unauthenticated") {
-        await settle(null, appError)
-      }
-      if (scope.letGo() || appError.kind === "unauthenticated") return
-      if (appError.kind === "forbidden") {
-        // Clear any prior `2C2` post-save notice before settling this standalone publish so
-        // it never stacks beside `PublishSnapshotNotice` or stays stale under a `WriteHold`.
-        store.clearDraftNotice(roadmap.id)
-      }
-      setNoticeState({
-        notice: { kind: "failed", error: appError.kind },
-        scope,
-      })
-      return
-    }
+      .then(
+        (result) => {
+          if (
+            scope.letGo() ||
+            result.status === "blocked" ||
+            result.status === "let-go"
+          ) {
+            return
+          }
+          // Clear any prior `2C2` post-save notice before settling this standalone publish so
+          // it never stacks beside `PublishSnapshotNotice` or stays stale under a `WriteHold`.
+          store.clearDraftNotice(roadmap.id)
 
-    if (
-      scope.letGo() ||
-      result.status === "blocked" ||
-      result.status === "let-go"
-    ) {
-      return
-    }
-
-    // Clear any prior `2C2` post-save notice before settling this standalone publish so
-    // it never stacks beside `PublishSnapshotNotice` or stays stale under a `WriteHold`.
-    store.clearDraftNotice(roadmap.id)
-
-    switch (result.status) {
-      case "published": {
-        replaceListed(result.roadmap, result.replayed)
-        const { readBack, letGo } = await settle(result, null)
-        if (letGo) return
-        const holding = hold("landed", readBack)
-        if (!holding) {
-          setNoticeState({ notice: { kind: "published" }, scope })
-          return
-        }
-        void holding.then(() => {
-          if (scope.letGo()) return
-          setNoticeState({ notice: { kind: "published" }, scope })
-        })
-        return
-      }
-      case "changed": {
-        replaceListed(result.roadmap, false)
-        const { letGo } = await settle(result, null)
-        if (letGo) return
-        setNoticeState({ notice: { kind: "changed" }, scope })
-        return
-      }
-      case "snapshot-unreadable": {
-        const { letGo } = await settle(result, null)
-        if (letGo) return
-        setNoticeState({ notice: { kind: "snapshot-unreadable" }, scope })
-        return
-      }
-      case "unconfirmed": {
-        const { readBack, letGo } = await settle(result, null)
-        if (letGo) return
-        void hold("lost", readBack)
-        return
-      }
-      case "roadmap-not-found": {
-        const { letGo } = await settle(result, null)
-        if (letGo) return
-        store.removeRoadmap(roadmap.id)
-        return
-      }
-    }
+          switch (result.status) {
+            case "published":
+              replaceListed(result.roadmap, result.replayed)
+              return settler
+                .settleLanded(result, (reconciled) => {
+                  if (
+                    reconciled === undefined ||
+                    reconciled.draftStatus?.publication?.snapshotId ===
+                      question.snapshotId
+                  ) {
+                    setNoticeState({ notice: { kind: "published" }, scope })
+                  }
+                })
+                .then(() => undefined)
+            case "changed":
+              replaceListed(result.roadmap, false)
+              return settler.settle(result, null).then(({ letGo }) => {
+                if (letGo) return
+                setNoticeState({ notice: { kind: "changed" }, scope })
+              })
+            case "snapshot-unreadable":
+              return settler.settle(result, null).then(({ letGo }) => {
+                if (letGo) return
+                setNoticeState({
+                  notice: { kind: "snapshot-unreadable" },
+                  scope,
+                })
+              })
+            case "unconfirmed":
+              return settler.settleUnconfirmed(result).then(() => undefined)
+            case "roadmap-not-found":
+              return settler
+                .settleNotFound(result, () => {
+                  store.removeRoadmap(roadmap.id)
+                })
+                .then(() => undefined)
+          }
+        },
+        (caught: unknown) => {
+          const appError = toAppError(caught)
+          if (scope.letGo() || appError.kind === "unauthenticated") return
+          return settler
+            .settleFailure(appError, {
+              onForbidden: () => {
+                store.clearDraftNotice(roadmap.id)
+                setNoticeState({
+                  notice: { kind: "failed", error: appError.kind },
+                  scope,
+                })
+              },
+              onFailed: (error) => {
+                setNoticeState({
+                  notice: { kind: "failed", error: error.kind },
+                  scope,
+                })
+              },
+            })
+            .then(() => undefined)
+        },
+      )
   }
 
   return {

@@ -8,7 +8,7 @@ import { actionLinkClasses } from "@/components/layout/text-link-classes"
 import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
-import { publicationState, type Roadmap } from "@/domain/roadmap/roadmap"
+import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { ConnectButton } from "@/features/auth/components/connect-button"
 import { useAuth } from "@/features/auth/use-auth"
 import type { AppError } from "@/lib/errors"
@@ -330,7 +330,6 @@ function RoadmapView({
     (draftMode ? unpublishRoadmap.headerTrigger : publishedState)
 
   const activePublication = roadmap.draftStatus?.publication ?? null
-  const publication = publicationState(roadmap)
   const publicationActions =
     tenantSlug !== null && activePublication !== null ? (
       <Link
@@ -349,7 +348,6 @@ function RoadmapView({
     draftMode &&
     tenantSlug !== null &&
     roadmap.canPublish &&
-    publication?.kind === "draft-ahead" &&
     latestSnapshotId !== undefined ? (
       <Link
         ref={publishLatestLinkRef}

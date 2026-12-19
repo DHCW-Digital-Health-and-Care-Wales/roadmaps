@@ -31,7 +31,7 @@ Bilingual catalogue copy in `apps/editor/src/i18n/locales/` (`roadmaps.snapshots
 
 **Given** a tenant member opens the history panel on desktop or phone in English (`en`) or Welsh (`cy`)
 **When** viewing the panel title, segmented filter, list landmark, off-page viewing heading, empty state, loading states, pagination button and announcement, or error/expired/unavailable recovery states
-**Then** every string in `roadmaps.snapshots.history.*` uses the settled English and Welsh copy below:
+**Then** the `roadmaps.snapshots.history.*` strings below use the settled English and Welsh copy (keeping unchanged keys such as `neverPublishedSelection*`, `nonePublished`, `openVersionSuffix`, `markers.*` and `done` as-is):
 
 | Key               | English (`en.ts`)                                                  | Welsh (`cy.ts`)                                                                                              |
 | ----------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
@@ -54,14 +54,14 @@ Bilingual catalogue copy in `apps/editor/src/i18n/locales/` (`roadmaps.snapshots
 | `expired`         | `Sign in again to load version history.`                           | `Mewngofnodwch eto i lwytho hanes fersiynau.`                                                                |
 | `unavailable`     | `Version history isn't available for this roadmap.`                | `Dydy hanes fersiynau ddim ar gael ar gyfer y map trywydd hwn.`                                              |
 
-**And** zero user-facing string values containing `snapshot` (in `en.ts`) or `ciplun` / `giplun` / `chiplun` (in `cy.ts`) remain anywhere in the editor catalogues
+**And** zero user-facing string values matching `snapshot`, `ciplun`, `giplun`, `chiplun` or `nghiplun` (case-insensitive) remain anywhere in `en.ts` or `cy.ts`
 
 ### S3: Internal snapshot identifiers and shareable URLs stay intact while the glossary aligns on delivery
 
 **Given** existing shareable read-only URLs (`#/$tenantSlug/roadmaps/$roadmapId/snapshots/$snapshotId`), API endpoints, domain types and catalogue keys
 **When** the copy change is delivered
 **Then** the hash route, API calls, domain/component identifiers and catalogue key paths stay unchanged so existing shared links continue to work without redirects
-**And** `docs/GLOSSARY.md` is updated in the delivery PR so **Snapshot** states that interface copy says **saved version** (or **version**) and opens the list via **History** / **Version history** (adding `snapshot (in interface copy)` to `_Avoid_`, matching **Scratch**), **Publish** quotes `"History"` in place of `"Snapshots"`, and **Save note** names the **Version history** panel
+**And** `docs/GLOSSARY.md` is updated in the delivery PR: **Snapshot** states in its body that interface copy says **saved version** (or **version**) and opens the list via **History** / **Version history** (keeping `_Avoid_: Backup, copy`, matching **Scratch**'s body wording); a **Version history** entry under _Tenancy and history_ defines the panel opened by **History** (**All versions** and **Published versions**) with `_Avoid_: Snapshots (in interface copy)` (matching **Your private edits**); **Publish** quotes `"History"` in place of `"Snapshots"`; and **Save note** names the **Version history** panel
 
 ### S4: Catalogue parity, accessibility, Welsh layout and before/after screenshots hold
 
@@ -74,7 +74,7 @@ Bilingual catalogue copy in `apps/editor/src/i18n/locales/` (`roadmaps.snapshots
 Follow `apps/editor/AGENTS.md` seams:
 
 - Update existing string/accessible-name assertions across the unit/component, API-mode accessibility/panel and full-stack Playwright tests that assert the former `"Snapshots"` / `"All snapshots"` / `"Load older snapshots"` labels (no new E2E spec needed; this is a copy rename with unchanged behaviour).
-- Run `catalogue.test.ts`, `pnpm editor:typecheck`, `pnpm editor:lint` and an observed grep over `apps/editor/src/i18n/locales/{en,cy}.ts` confirming zero user-facing `snapshot` / `ciplun` values remain (recorded in Delivery's Scenario evidence).
+- Run `catalogue.test.ts`, `pnpm editor:typecheck`, `pnpm editor:lint` and an observed case-insensitive grep (`rg -n -i 'snapshot|ciplun|giplun|chiplun|nghiplun' apps/editor/src/i18n/locales/{en,cy}.ts`) confirming every match is a key name or comment, with zero user-facing string values remaining (recorded in Delivery's Scenario evidence).
 
 ## Decisions
 

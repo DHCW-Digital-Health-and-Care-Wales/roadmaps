@@ -163,12 +163,11 @@ What agents delivering or reviewing this epic's stories need, beside
   _Contract for dependents_.
 - **Snapshot history panel, dual cursor streams & reconciliation (`STY-188`, `STY-251`)**:
   `SnapshotHistoryPanel` (`DialogContent position="right"`, keeping `DialogHeader` free
-  of focusable controls per `CHO-026`; UI labels **History**, **Version history**,
-  **Saved versions**, **All versions**, **Published versions** and **Load older versions**
-  while keeping internal keys and `/snapshots/$snapshotId` routes unchanged per `STY-251`)
-  reads `all` and `published` (`publishedOnly=true`)
+  of focusable controls per `CHO-026`) reads `all` and `published` (`publishedOnly=true`)
   pages through separate infinite queries under `snapshotKeysFor(personId, tenantSlug)`
-  (`.list(roadmapId, filter)`, `refetchInterval: false`). Never assert
+  (`.list(roadmapId, filter)`, `refetchInterval: false`). Tests and screenshots target UI
+  labels **History**, **Version history** and **Saved versions**, while code, catalogue
+  keys and `/snapshots/$snapshotId` routes stay `snapshot` (`STY-251`). Never assert
   `nextBeforeRevision <= lastSnapshot.revision` (`publishedOnly=true` cursors are publish
   change-set revisions). Per-roadmap filter and reading position live in
   `HeldState.draftSession` via `useSnapshotHistoryPanel` (cleared on roadmap change,

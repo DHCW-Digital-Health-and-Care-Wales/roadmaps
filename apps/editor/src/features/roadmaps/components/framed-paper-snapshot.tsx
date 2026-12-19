@@ -51,7 +51,7 @@ export interface FramedPaperSnapshotProps {
   notice?: ReactNode
   fetching: boolean
   onRefresh: () => void
-  /** Reopens the `Snapshots` history panel from this read-only banner (`STY-188` D6, D17). */
+  /** Reopens the **Version history** panel from this read-only banner (`STY-188` D6, D17; `STY-251`). */
   onOpenHistory?: ((from: HTMLElement | null) => void) | undefined
   /**
    * Opens exact-version publish confirmation for this snapshot (`STY-218` D2). Rendered
@@ -158,8 +158,8 @@ function SnapshotBannerSummary({
  *   **Earlier version**), local monospace save time, and non-wrapping tilted **Read only**
  *   stamp on the top row.
  * - Scroll-away banner summary holding **Saved by**, optional **Last published** date,
- *   wrapped save note, **View published version**, **Snapshots**, and **Publish this
- *   version** (`LEFT_OUT` while stuck).
+ *   wrapped save note, **View published version**, **History** (`STY-251`), and **Publish
+ *   this version** (`LEFT_OUT` while stuck).
  * - Pinned fixed header ends directly at the dotted line with `shadow-popup`; inline
  *   notices, roadmap `<h1>`, **Refresh**, product details, assigned leads, and placement
  *   jump controls live in the scrolling paper continuation below `placeRef`.

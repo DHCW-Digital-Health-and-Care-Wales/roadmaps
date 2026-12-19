@@ -66,9 +66,9 @@ function isReturnTargetAvailable(element: HTMLElement | null): boolean {
  * Coordinates same-tab draft state across visits to a saved snapshot of the same
  * roadmap (`draft → snapshot → Back to shared draft`, STY-188 D11, STY-229 D1, S8):
  *
- * - On return, restores keyboard focus to the trigger (`View published version` or
- *   `Snapshots`, or heading if absent/stuck) and restores `scrollY` once the draft's
- *   items and organisations have rendered (after TanStack Router's `scrollRestoration`
+ * - On return, restores keyboard focus to the trigger (**View published version** or
+ *   **History** (`STY-251`), or heading if absent/stuck) and restores `scrollY` once the
+ *   draft's items and organisations have rendered (after TanStack Router's `scrollRestoration`
  *   `onRendered` reset, and even if the queries were garbage-collected during a long
  *   snapshot reading).
  * - On leaving the draft for a snapshot of the same roadmap (via click, history panel

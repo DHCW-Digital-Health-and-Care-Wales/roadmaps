@@ -24,7 +24,7 @@ import { useRoadmapLeads } from "../../hooks/use-roadmap-leads"
 import { useRoadmapLists } from "../../hooks/use-roadmap-lists"
 import { RoadmapScopeContext } from "../../roadmap-scope"
 
-interface RoadmapDetailDataOptions {
+interface RoadmapViewStateOptions {
   readonly roadmap: Roadmap
   readonly listProblem: AppError | null
   readonly listFetching: boolean
@@ -32,15 +32,17 @@ interface RoadmapDetailDataOptions {
 }
 
 /**
- * Coordinates the queries, private-edit scratch sync, derived item groups and full
- * page refresh for one roadmap detail view (`RoadmapDetailPage`).
+ * Coordinates the synced state for one roadmap detail view (`RoadmapView`): queries
+ * (`items`, `organisations`, `lists`, `leads`, `changes`), the private-edit scratch-sync
+ * controller (`useRoadmapScratchSync`, supplying `editingHold` and `draftMode`), derived
+ * item groups, and full-page `refresh()` with auth/tenant-scoped snapshot invalidation.
  */
-export function useRoadmapDetailData({
+export function useRoadmapViewState({
   roadmap,
   listProblem,
   listFetching,
   refetchList,
-}: RoadmapDetailDataOptions) {
+}: RoadmapViewStateOptions) {
   const queryClient = useQueryClient()
   const { state: authState } = useAuth()
   const personId = heldApiSessionOf(authState)?.personId ?? null

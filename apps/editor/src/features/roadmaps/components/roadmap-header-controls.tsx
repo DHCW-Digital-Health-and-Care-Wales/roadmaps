@@ -44,12 +44,15 @@ interface RoadmapHeaderControlsProps {
  * The published-state item inside More: omitted without `canPublish`, and held by the
  * Not published notice rather than More while unstuck at the top of the page (STY-059 D7).
  */
-function moreMenuPublishedState(
-  canPublish: boolean,
-  notPublished: boolean,
-  stuck: boolean,
-  publishedState: PublishedStateTrigger,
-): PublishedStateTrigger | null {
+function moreMenuPublishedState({
+  canPublish,
+  notPublished,
+  stuck,
+  publishedState,
+}: Pick<
+  RoadmapHeaderControlsProps,
+  "canPublish" | "notPublished" | "stuck" | "publishedState"
+>): PublishedStateTrigger | null {
   if (!canPublish || (notPublished && !stuck)) return null
   return publishedState
 }
@@ -99,12 +102,12 @@ export function RoadmapHeaderControls({
       onEdit={canEdit ? onEditRoadmap : undefined}
       compact={compactMore}
       className={layoutClasses.more}
-      publishedState={moreMenuPublishedState(
+      publishedState={moreMenuPublishedState({
         canPublish,
         notPublished,
         stuck,
         publishedState,
-      )}
+      })}
       viewChoice={viewChoice}
       assignedLeads={assignedLeads}
     />

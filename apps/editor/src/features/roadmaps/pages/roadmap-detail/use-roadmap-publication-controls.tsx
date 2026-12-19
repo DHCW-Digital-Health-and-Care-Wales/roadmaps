@@ -14,7 +14,7 @@ import { useSnapshotHistoryPanel } from "../../hooks/use-snapshot-history-panel"
 import { tenantLinks } from "../../navigation/workspace-links"
 import { useSnapshotsRepository } from "../../snapshots-repository-context"
 
-interface RoadmapHeaderPublicationOptions {
+interface RoadmapPublicationControlsOptions {
   readonly roadmap: Roadmap
   readonly tenantSlug: string | null
   readonly draftMode: boolean
@@ -56,12 +56,14 @@ function deriveHeaderPublishedState({
 }
 
 /**
- * Derives `RoadmapHeader`'s publication trigger and trailing Design `3A` action slots
+ * Coordinates `RoadmapView`'s publication and version-history controls: derives
+ * `RoadmapHeader`'s publication trigger and trailing Design `3A` action slots
  * (`View published version`, `Publish latest`, `History`), owns their snapshot-return
- * focus refs (`useDraftSnapshotReturn`), and coordinates the version-history panel
- * (`useSnapshotHistoryPanel`).
+ * focus refs (`useDraftSnapshotReturn`), and exposes `historyPanel` and
+ * `selectHistorySnapshot` from which `RoadmapView` renders the page-body
+ * `SnapshotHistoryPanel`.
  */
-export function useRoadmapHeaderPublication({
+export function useRoadmapPublicationControls({
   roadmap,
   tenantSlug,
   draftMode,
@@ -70,7 +72,7 @@ export function useRoadmapHeaderPublication({
   unpublishHeaderTrigger,
   headingRef,
   saveButtonRef,
-}: RoadmapHeaderPublicationOptions) {
+}: RoadmapPublicationControlsOptions) {
   const { t } = useTranslation()
   const router = useRouter()
   const snapshotsRepository = useSnapshotsRepository(tenantSlug)

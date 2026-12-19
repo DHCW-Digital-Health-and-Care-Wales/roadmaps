@@ -129,8 +129,7 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
     [STY-193](../EPC-026-roadmaps-lists-and-versioned-api/STY-193-discard-shared-draft-back-to-published-version.md),
     [STY-194](../EPC-026-roadmaps-lists-and-versioned-api/STY-194-scratch-expiry-scheduled-job-and-editor-warning.md)).
   - `EPC-027`: remaining drafting and snapshot publishing stories
-    ([STY-229](../EPC-027-editor-roadmap-editing-on-the-api/STY-229-open-a-shareable-read-only-roadmap-snapshot.md),
-    [STY-188](../EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md),
+    ([STY-188](../EPC-027-editor-roadmap-editing-on-the-api/STY-188-editor-snapshots-list-read-only-view-and-choosing-published-version.md),
     [STY-218](../EPC-027-editor-roadmap-editing-on-the-api/STY-218-choose-the-published-roadmap-version.md),
     [STY-189](../EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md),
     [STY-219](../EPC-027-editor-roadmap-editing-on-the-api/STY-219-find-private-edits-and-unpublished-drafts-in-navigation.md)),

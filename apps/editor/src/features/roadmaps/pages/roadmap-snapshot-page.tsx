@@ -215,7 +215,7 @@ export function RoadmapSnapshotPage({
           titleAs="h1"
           description={t("roadmaps.snapshots.unreadable.description")}
           action={
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-3">
               {backToDraftAction}
               {"snapshot" in links && publishedId !== null && (
                 <Link

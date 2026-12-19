@@ -149,14 +149,14 @@ export function FramedPaperSnapshot({
             {/* Top of the paper sheet with the folded top-right dog-ear corner. */}
             <div
               className={cn(
-                "relative bg-card px-4 text-card-foreground sm:px-7",
+                "relative bg-card text-card-foreground",
                 stuck ? "border-b-4 border-border pb-3" : "shadow-popup",
               )}
             >
               <svg
                 aria-hidden="true"
                 viewBox="0 0 32 32"
-                className="pointer-events-none absolute top-0 right-0 size-6 sm:size-8"
+                className="pointer-events-none absolute top-0 right-0 z-10 size-6 sm:size-8"
               >
                 <polygon
                   points="0,0 32,0 32,32"
@@ -166,7 +166,7 @@ export function FramedPaperSnapshot({
               </svg>
 
               {notice !== undefined && notice !== null && !stuck && (
-                <div className="pt-4">{notice}</div>
+                <div className="px-4 pt-4 sm:px-7">{notice}</div>
               )}
 
               {/* Version banner (arrival focus landmark). */}
@@ -176,7 +176,7 @@ export function FramedPaperSnapshot({
                 aria-label={kindLabel}
                 tabIndex={-1}
                 className={cn(
-                  "flex flex-col gap-2.5 border-b-2 border-dotted border-input outline-none focus-visible:focus-ring",
+                  "flex flex-col gap-2.5 border-b-2 border-dotted border-input px-4 outline-none focus-visible:focus-ring sm:px-7",
                   stuck ? "py-2.5 sm:py-3" : "py-3.5 sm:py-4",
                 )}
               >
@@ -260,7 +260,7 @@ export function FramedPaperSnapshot({
               {/* Saved roadmap title, Refresh, saved facts/details, current leads and jump nav. */}
               <div
                 className={cn(
-                  "flex flex-col",
+                  "flex flex-col px-4 sm:px-7",
                   stuck ? "gap-2.5 pt-2.5" : "gap-3 pt-4",
                 )}
               >

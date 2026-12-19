@@ -5,11 +5,11 @@
   `STY-168`, `STY-182`, `STY-169`, `STY-196`, `STY-197`, `STY-170`, `STY-225`, `STY-226`,
   `STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-228`, `STY-217`, `STY-229`, `STY-188`, `STY-218`, `STY-189`, `STY-219` and `STY-249` done, with defects
   (`DEF-046`, `DEF-058`, `DEF-071` and standalone `DEF-044`).
-  `STY-250` is `Proposed`.
+  `STY-250` and `STY-251` are `Proposed`.
   `STY-245`–`STY-248` and `DEF-056` need grilling.
   `STY-191`, `STY-192` and `STY-195` are placeholders.
-- **Progress**: 34 of 42 terminal. All three drafting UX passes and `STY-249` are delivered
-  (`STY-225`, `STY-226`, `STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-228`, `STY-217`, `STY-229`, `STY-188`, `STY-218`, `STY-189`, `STY-219` and `STY-249` done); `STY-250` (`Proposed`) tidies read-only snapshot framing; run the shared-lists UX prototype ahead of grilling `STY-245`–`STY-248`.
+- **Progress**: 34 of 43 terminal. All three drafting UX passes and `STY-249` are delivered
+  (`STY-225`, `STY-226`, `STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-228`, `STY-217`, `STY-229`, `STY-188`, `STY-218`, `STY-189`, `STY-219` and `STY-249` done); `STY-250` (`Proposed`) tidies read-only snapshot framing and `STY-251` (`Proposed`, after `STY-250`) replaces "Snapshots" with "History" / "Version history" in editor copy; run the shared-lists UX prototype ahead of grilling `STY-245`–`STY-248`.
 - **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -142,16 +142,19 @@ _Post-parity `EPC-027` drafting, snapshots and publishing stories opened (2026-1
 - **`STY-219` (navigation)**: uses the same cues in the sidebar, folded rail
   and phone menu, counting and filtering each matching roadmap once even with
   both kinds of change (never counting **Not published** alone).
-- **Post-delivery drafting & snapshot tidy-up (`STY-249`, `STY-250`, 2026-12-19)**:
+- **Post-delivery drafting & snapshot tidy-up (`STY-249`, `STY-250`, `STY-251`, 2026-12-19)**:
   `STY-249` incorporates the signed-in editor's private edits into the `draft-ahead`
   header banner and aligns `Not published`'s **Publish roadmap** button to match
   **Publish latest** (compact `size="sm"`, no globe icon, sentence case); `STY-250`
   extends `F · Framed paper` with three mutually exclusive headings (**Published
   version**, **Latest draft**, **Earlier version**) to every read-only snapshot view,
   removes the plain latest-draft view and drops the **Latest draft** marker from
-  published snapshots in both the banner and **Snapshots** panel, stops the **Read
+  published snapshots in both the banner and history panel, stops the **Read
   only** stamp wrapping on tablet widths, and scrolls notices and everything below
-  the banner's dotted line out of view on all widths.
+  the banner's dotted line out of view on all widths; `STY-251` follows `STY-250` to
+  retire "Snapshots" (`Cipluniau`) from editor copy in favour of **History** (`Hanes`),
+  **Version history** (`Hanes fersiynau`), **All versions** | **Published versions** and
+  **Load older versions**, keeping `snapshot` as the internal code, API and route term.
 - **Deferred `Placeholder`s**:
   [STY-191](STY-191-background-polling-and-live-co-lead-draft-update-awareness.md)
   (background polling while idle),
@@ -238,6 +241,7 @@ keeping the Sheets adapter unaffected until
 | [STY-219](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-219-find-private-edits-and-unpublished-drafts-in-navigation.md)                  | Find private edits and unpublished drafts in navigation                                                  | Features/UI + Routing + i18n (en + cy) + E2E + Docs                           | `STY-189`                                                                                               | ✅    |
 | [STY-249](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-249-align-draft-header-publication-banners-and-actions.md)                       | Align draft header publication banners and actions                                                       | Features/UI + i18n (en + cy) + E2E + Docs                                     | none                                                                                                    | ✅    |
 | [STY-250](STY-250-unify-read-only-snapshot-framing-and-slim-pinned-header.md)                                                                        | Unify read-only snapshot framing and slim its pinned header                                              | Features/UI + i18n (en + cy) + E2E + Docs                                     | none                                                                                                    |       |
+| [STY-251](STY-251-replace-snapshots-with-version-history-in-editor-copy.md)                                                                          | Replace Snapshots with History and Version history in editor copy                                        | Features/UI + i18n (en + cy) + E2E + Docs                                     | `STY-250` (hard)                                                                                        |       |
 | [STY-191](STY-191-background-polling-and-live-co-lead-draft-update-awareness.md)                                                                     | Background polling and live co-lead draft-update awareness (`Placeholder`)                               | Features/UI + Infrastructure + API + i18n (en + cy)                           | `STY-186`, `STY-187`                                                                                    |       |
 | [STY-192](STY-192-side-by-side-snapshot-comparison-and-change-summary-history.md)                                                                    | Side-by-side snapshot comparison and change-summary history (`Placeholder`)                              | API + Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E            | `STY-184`, `STY-188`                                                                                    |       |
 | [STY-195](STY-195-cross-roadmap-save-all-with-batch-reference.md)                                                                                    | Cross-roadmap "Save all" sharing a batch reference (`Placeholder`)                                       | API + Infrastructure + Features/UI + i18n (en + cy) + E2E                     | `STY-183`, `STY-186`, `STY-187`                                                                         |       |
@@ -272,8 +276,9 @@ After `STY-183` and `STY-185`, `STY-225`, `STY-226`, `STY-186`, `STY-198`, `STY-
 `STY-187`, `STY-228` and `STY-217` are done (Pass 1 complete), as are `STY-229`, `STY-188`
 and `STY-218` (Pass 2 complete) and `STY-189` and `STY-219` (Pass 3 cards and
 navigation complete). Of the post-delivery tidy-up stories, `STY-249` (draft header
-publication banners and button sizing) is done, and `STY-250` (unified framed-paper
-snapshot views and slimmed pinned header) has no unmet dependencies. Follow-on `Placeholder`s `STY-191`, `STY-192` and `STY-195`
+publication banners and button sizing) is done, `STY-250` (unified framed-paper
+snapshot views and slimmed pinned header) has no unmet dependencies, and `STY-251`
+(History / Version history UI copy taxonomy) follows `STY-250` (`hard`). Follow-on `Placeholder`s `STY-191`, `STY-192` and `STY-195`
 follow the core drafting and publishing stories.
 For Tenant Admin shared-lists management, complete `shared-lists-ux-analysis` and `EPC-019`'s
 `STY-078` (settled side panel) before `STY-248` moves `FamiliesSection` onto the side panel

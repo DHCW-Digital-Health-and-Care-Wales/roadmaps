@@ -4,36 +4,6 @@
       "count": 1
     }
   },
-  "src/features/assignments/use-lead-write.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/features/members/assigned-roadmaps.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/features/members/components/manage-member-panel.tsx": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/features/members/components/role-change-warnings.tsx": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/features/members/components/use-invitation-controls.tsx": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/features/members/use-member-write.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/features/roadmaps/testing/in-memory-roadmap-repository.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1

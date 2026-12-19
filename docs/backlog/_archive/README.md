@@ -151,6 +151,7 @@ work in the live tree, a Won't do epic included, is indexed in
 | [CHO-126](chores/CHO-126-deepen-roadmap-detail-page-and-header.md)                                                                  | Deepen `RoadmapDetailPage` and `RoadmapHeader` via cohesive React Compiler-safe hooks and sections (`Parent: CHO-119`)                                                    | Done     |
 | [CHO-127](chores/CHO-127-deepen-snapshot-viewing-and-history-panel.md)                                                              | Deepen `RoadmapSnapshotPage`, `SnapshotHistoryPanel` and history panel positioning (`Parent: CHO-119`)                                                                    | Done     |
 | [CHO-128](chores/CHO-128-refactor-item-editing-and-form-field-modules.md)                                                           | Refactor item editing and form field modules (`details-field`, `tags-field`, `edit-form`, `editable-item`, `use-item-dialog`) (`Parent: CHO-119`)                         | Done     |
+| [CHO-129](chores/CHO-129-refactor-members-and-assignments-modules.md)                                                               | Refactor editor members and roadmap assignments modules within complexity limits (`Parent: CHO-119`)                                                                      | Done     |
 
 ## Defects
 

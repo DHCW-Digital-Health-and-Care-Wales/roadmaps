@@ -11,16 +11,9 @@
 // <config>/projects/<the directory, each non-alphanumeric character as ->,
 // where <config> is $CLAUDE_CONFIG_DIR, or ~/.claude when that is unset.
 // Pass the primary task's log when a retro runs in a later session.
-import {
-  existsSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  statSync,
-} from "node:fs"
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
-import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
 
 const USAGE =
@@ -448,7 +441,7 @@ function findWaits(entries, gapSeconds) {
 }
 
 /** The session's timeline, ready for `renderMarkdown`. */
-function buildTimeline(entries, { gapSeconds = 120 } = {}) {
+function buildTimeline(entries, { gapSeconds }) {
   const { calls, milestones, runners } = collectCalls(entries)
   const waits = findWaits(entries, gapSeconds)
   const waitsBy = {}
@@ -499,7 +492,7 @@ function table(headers, rows) {
 }
 
 /** The timeline as Markdown, `top` rows to a long table. */
-function renderMarkdown(t, { top = 15 } = {}) {
+function renderMarkdown(t, { top }) {
   let previous = t.start
   const milestoneRows = t.milestones.map((m) => {
     const row = [
@@ -595,12 +588,16 @@ function renderMarkdown(t, { top = 15 } = {}) {
 }
 
 /**
- * The newest session log for a working directory, in Claude Code's config
- * directory: `$CLAUDE_CONFIG_DIR`, or `.claude` in the home directory.
+ * The newest session log for the current working directory, in Claude Code's
+ * config directory: `$CLAUDE_CONFIG_DIR`, or `.claude` in the home directory.
  */
-function newestLog(cwd, home = homedir(), env = process.env) {
-  const config = env.CLAUDE_CONFIG_DIR || join(home, ".claude")
-  const dir = join(config, "projects", cwd.replace(/[^a-zA-Z0-9]/g, "-"))
+function newestLog() {
+  const config = process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude")
+  const dir = join(
+    config,
+    "projects",
+    process.cwd().replace(/[^a-zA-Z0-9]/g, "-"),
+  )
   const logs = existsSync(dir)
     ? readdirSync(dir)
         .filter((f) => f.endsWith(".jsonl"))
@@ -623,7 +620,7 @@ function count(value, flag) {
 }
 
 /** The report for the command line's arguments. */
-function run(args, cwd = process.cwd()) {
+function run(args) {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
@@ -637,23 +634,16 @@ function run(args, cwd = process.cwd()) {
   if (positionals.length > 1) throw new Error(USAGE)
   const gapSeconds = count(values.gap, "--gap")
   const top = count(values.top, "--top")
-  const path = positionals[0] ?? newestLog(cwd)
+  const path = positionals[0] ?? newestLog()
   const timeline = buildTimeline(parseLog(readFileSync(path, "utf8")), {
     gapSeconds,
   })
   return renderMarkdown(timeline, { top })
 }
 
-// `.claude/skills` is a symlink: compare real paths.
-if (
-  process.argv[1] &&
-  existsSync(process.argv[1]) &&
-  realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
-) {
-  try {
-    process.stdout.write(run(process.argv.slice(2)))
-  } catch (error) {
-    process.stderr.write(`session-timeline: ${error.message}\n`)
-    process.exit(1)
-  }
+try {
+  process.stdout.write(run(process.argv.slice(2)))
+} catch (error) {
+  process.stderr.write(`session-timeline: ${error.message}\n`)
+  process.exit(1)
 }

@@ -8,10 +8,9 @@
 // repeats, a <use> reference is external or unresolved, an <img> fails to
 // load, or the review bar does not link every design.
 // Usage: node check-page.mjs <page.html-or-url> <shots-dir>
-import { existsSync, realpathSync } from "node:fs"
 import { mkdir, readdir, rm, writeFile } from "node:fs/promises"
 import path from "node:path"
-import { fileURLToPath, pathToFileURL } from "node:url"
+import { pathToFileURL } from "node:url"
 import { launchChromium } from "./chromium.mjs"
 import { KNOWN_FRAME_SELECTOR } from "./frame-codes.mjs"
 
@@ -386,24 +385,17 @@ async function checkPage(source, out) {
   }
 }
 
-// `.claude/skills` is a symlink: compare real paths.
-if (
-  process.argv[1] &&
-  existsSync(process.argv[1]) &&
-  realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
-) {
-  const [source, out] = process.argv.slice(2)
-  if (!source || !out) {
-    console.error("usage: node check-page.mjs <page.html-or-url> <shots-dir>")
-    process.exit(2)
-  }
-  try {
-    const { summary, failures } = await checkPage(source, out)
-    console.log(summary)
-    for (const failure of failures) console.error(failure)
-    if (failures.length > 0) process.exitCode = 1
-  } catch (error) {
-    for (const failure of error?.failures ?? []) console.error(failure)
-    throw error
-  }
+const [source, out] = process.argv.slice(2)
+if (!source || !out) {
+  console.error("usage: node check-page.mjs <page.html-or-url> <shots-dir>")
+  process.exit(2)
+}
+try {
+  const { summary, failures } = await checkPage(source, out)
+  console.log(summary)
+  for (const failure of failures) console.error(failure)
+  if (failures.length > 0) process.exitCode = 1
+} catch (error) {
+  for (const failure of error?.failures ?? []) console.error(failure)
+  throw error
 }

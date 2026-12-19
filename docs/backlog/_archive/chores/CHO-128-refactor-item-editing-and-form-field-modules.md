@@ -54,7 +54,7 @@ At commit `3ac112410`:
 
 ### Contract for dependents
 
-- Public exports, prop interfaces and hook signatures remain unchanged across all five target modules (`CHO-119` D10):
+- Public exports, prop interfaces and hook signatures remain unchanged across all five target modules (`CHO-119` D10), except `edit-form.tsx`'s `RequiredError`, which had no importer outside `edit-form-fields.ts` (see below):
   - `DetailsFieldProps` and `DetailsField` (`apps/editor/src/features/roadmaps/editing/details-field.tsx`);
   - `EditableItemProps`, `ItemControl` and `EditableItem` (`apps/editor/src/features/roadmaps/editing/editable-item.tsx`);
   - `ExpandedQuickAdd`, `ItemDialogOptions`, `PageItemDialog` and `useItemDialog` (`apps/editor/src/features/roadmaps/editing/use-item-dialog.ts`);

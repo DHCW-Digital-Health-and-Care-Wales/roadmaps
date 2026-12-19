@@ -22,7 +22,7 @@ import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
 import {
-  actionOutcome,
+  actionCommand,
   type DetailFocusTarget,
   type DetailsActionName,
   detailsActionRefusals,
@@ -31,8 +31,8 @@ import {
   keyOutcome,
   parentDetailText,
   pasteOutcome,
-  typingOutcome,
-  undoRemoveOutcome,
+  typingCommand,
+  undoRemoveCommand,
 } from "./details-commands"
 import {
   detailName,
@@ -89,7 +89,6 @@ export function DetailsEditor({
   onApply,
 }: DetailsEditorProps) {
   const { t } = useTranslation()
-  // Numbered, so a message said twice running is still a new one.
   const [said, setSaid] = useState<SaidDetail | null>(null)
   const say = (message: DetailsMessage | null) => {
     setSaid((last) => message && { serial: (last?.serial ?? 0) + 1, message })
@@ -161,7 +160,7 @@ export function DetailsEditor({
       event.detail > 0
         ? { id: selected.id, caret: caretRef.current }
         : undefined
-    applyCommand(actionOutcome(lines, currentIndex, name, focus))
+    applyCommand(actionCommand(lines, currentIndex, name, focus))
   }
 
   return (
@@ -180,7 +179,7 @@ export function DetailsEditor({
         }}
         onType={(line, field) => {
           applyCommand(
-            typingOutcome(
+            typingCommand(
               lines,
               indexOf(line.id),
               field.value,
@@ -230,7 +229,7 @@ export function DetailsEditor({
       <DetailsStatusLine
         said={said}
         onUndoRemove={(message) => {
-          applyCommand(undoRemoveOutcome(message))
+          applyCommand(undoRemoveCommand(message))
         }}
       />
     </>

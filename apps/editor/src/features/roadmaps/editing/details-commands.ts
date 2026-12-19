@@ -179,8 +179,8 @@ function removeDetail(
   }
 }
 
-/** Computes the outcome of one of the five outline toolbar actions on the detail at `index`. */
-export function actionOutcome(
+/** Computes the command for one of the five outline toolbar actions on the detail at `index`. */
+export function actionCommand(
   lines: readonly EditorLine[],
   index: number,
   action: DetailsActionName,
@@ -200,8 +200,8 @@ export function actionOutcome(
   }
 }
 
-/** Computes the outcome that restores the outline held by a `removed` status message (S25). */
-export function undoRemoveOutcome(
+/** Computes the command that restores the outline held by a `removed` status message (S25). */
+export function undoRemoveCommand(
   message: Extract<DetailsMessage, { kind: "removed" }>,
 ): DetailsCommandResult {
   const put = message.before.find(({ id }) => id === message.id)
@@ -214,8 +214,8 @@ export function undoRemoveOutcome(
   }
 }
 
-/** Computes the outcome of typing `value` into the detail at `index`, stripping leading hyphens/spaces (S9). */
-export function typingOutcome(
+/** Computes the command for typing `value` into the detail at `index`, stripping leading hyphens/spaces (S9). */
+export function typingCommand(
   lines: readonly EditorLine[],
   index: number,
   value: string,

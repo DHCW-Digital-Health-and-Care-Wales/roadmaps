@@ -155,7 +155,6 @@ function TagsEditor({
   const id = useId()
   const addId = `${id}-add`
   const elsewhereId = `${id}-elsewhere`
-  // Numbered, so a message said twice running is still a new one.
   const [said, setSaid] = useState<SaidTags | null>(null)
   const say = (message: TagsMessage | null) => {
     setSaid((last) => message && { serial: (last?.serial ?? 0) + 1, message })

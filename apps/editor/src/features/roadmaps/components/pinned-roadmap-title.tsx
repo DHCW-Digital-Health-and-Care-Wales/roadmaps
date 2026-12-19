@@ -16,9 +16,8 @@ export interface PinnedRoadmapTitleProps {
 }
 
 /**
- * Shared roadmap `<h1>` + stuck-state `NavigationMenuButton` typography used by the
- * draft header (`RoadmapHeader`), framed-paper snapshot (`FramedPaperSnapshot`) and
- * latest-draft snapshot view.
+ * Roadmap `<h1>` + stuck-state `NavigationMenuButton` typography used by the live
+ * shared-draft header (`RoadmapHeader`).
  */
 export function PinnedRoadmapTitle({
   title,

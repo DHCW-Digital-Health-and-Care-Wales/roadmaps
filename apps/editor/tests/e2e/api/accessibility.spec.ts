@@ -369,7 +369,7 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme)
     })
 
-    test("read-only framed-paper snapshot on arrival and scrolled (STY-229)", async ({
+    test("read-only framed-paper snapshots on arrival and scrolled (STY-229, STY-250)", async ({
       page,
       api,
     }) => {
@@ -392,9 +392,20 @@ for (const theme of THEMES) {
         page.locator('[data-slot="snapshot-sticky-header"][data-stuck="true"]'),
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
+
+      await page.goto(
+        `./#/dhcw/roadmaps/nhs-wales-app/snapshots/${NHS_WALES_APP_DRAFT_SNAPSHOT}`,
+      )
+      await expect(
+        page.getByRole("main").getByRole("region", { name: "Latest draft" }),
+      ).toBeVisible()
+      await expect(
+        page.getByRole("main").locator('[data-slot="framed-paper-snapshot"]'),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
     })
 
-    test("read-only latest-draft snapshot and earlier/unavailable/unreadable recovery states (STY-229)", async ({
+    test("read-only published latest-draft snapshot and earlier/unavailable/unreadable recovery states (STY-229, STY-250)", async ({
       page,
       api,
     }) => {
@@ -402,9 +413,16 @@ for (const theme of THEMES) {
       await page.goto(
         `./#/dhcw/roadmaps/nhs-wales-app/snapshots/${NHS_WALES_APP_PUBLISHED_SNAPSHOT}`,
       )
+      const publishedLatestBanner = page
+        .getByRole("main")
+        .getByRole("region", { name: "Published version" })
+      await expect(publishedLatestBanner).toBeVisible()
       await expect(
-        page.getByRole("main").getByRole("region", { name: "Latest draft" }),
+        page.getByRole("main").locator('[data-slot="framed-paper-snapshot"]'),
       ).toBeVisible()
+      await expect(publishedLatestBanner.getByText("Latest draft")).toHaveCount(
+        0,
+      )
       await expectNoAxeViolations(page, theme)
 
       await page.goto(
@@ -688,4 +706,38 @@ test("Welsh 375px reflow on combined draft-ahead and Not published header banner
     main.getByRole("button", { name: "Cyhoeddi'r map trywydd" }),
   ).toBeInViewport({ ratio: 1 })
   expect(await scrollsSideways(page)).toBe(false)
+})
+
+test("Welsh scrolled tablet and phone framed-paper snapshot accessibility and reflow (STY-250 S5)", async ({
+  page,
+  api,
+}) => {
+  api.signIn()
+  api.draftAhead("nhs-wales-app")
+
+  await useLanguage(page, "cy")
+  await useTheme(page, "light")
+
+  for (const viewport of [
+    { width: 768, height: 900 },
+    { width: 375, height: 812 },
+  ]) {
+    await page.setViewportSize(viewport)
+    await page.goto(
+      `./#/dhcw/roadmaps/nhs-wales-app/snapshots/${NHS_WALES_APP_PUBLISHED_SNAPSHOT}`,
+    )
+    await expect(
+      page
+        .getByRole("main")
+        .getByRole("region", { name: "Fersiwn a gyhoeddwyd" }),
+    ).toBeVisible()
+    await page.evaluate(() => {
+      window.scrollTo(0, 700)
+    })
+    await expect(
+      page.locator('[data-slot="snapshot-sticky-header"][data-stuck="true"]'),
+    ).toBeVisible()
+    expect(await scrollsSideways(page)).toBe(false)
+    await expectNoAxeViolations(page, "light")
+  }
 })

@@ -13,9 +13,10 @@ import {
   STICKY_HEADER_FIXED_CLASSES,
   usePinnedHeader,
 } from "@/components/layout/use-pinned-header"
-import type {
-  EffectiveSnapshotStatus,
-  RoadmapSnapshotDetail,
+import {
+  snapshotKind,
+  type EffectiveSnapshotStatus,
+  type RoadmapSnapshotDetail,
 } from "@/domain/roadmap/roadmap-snapshot"
 import { TABLET_WIDTH, useMediaQuery } from "@/lib/use-media-query"
 import { cn } from "@/lib/utils"
@@ -24,12 +25,15 @@ import { useCopySnapshotLink } from "../hooks/use-copy-snapshot-link"
 import type { ItemsView } from "../hooks/use-items-view"
 import { useWorkspaceLinks } from "../navigation/workspace-links"
 import type { PlacementNavigation } from "../placement-navigation/use-placement-navigation"
-import { snapshotBannerFacts } from "../snapshot-banner-facts"
+import {
+  snapshotBannerFacts,
+  type SnapshotBannerFacts,
+} from "../snapshot-banner-facts"
+import { ContentText } from "./content-text"
 import {
   CopySnapshotLinkButton,
   CopySnapshotLinkStatus,
 } from "./copy-snapshot-link"
-import { PinnedRoadmapTitle } from "./pinned-roadmap-title"
 import { PlacementJumpRow } from "./placement-jump-row"
 import { ProductDetails } from "./product-details"
 import { PublishVersionButton } from "./publish-version-button"
@@ -43,7 +47,7 @@ export interface FramedPaperSnapshotProps {
   bannerRef: RefObject<HTMLDivElement | null>
   /** Current roadmap assignment / access cue (kept separate from saved content). */
   access: ReactNode
-  /** Optional alerts above the saved roadmap (e.g. `3R3` expired-session banner or publish outcome). */
+  /** Optional alerts above the saved roadmap title (e.g. `3R3` expired-session banner or publish outcome). */
   notice?: ReactNode
   fetching: boolean
   onRefresh: () => void
@@ -51,32 +55,114 @@ export interface FramedPaperSnapshotProps {
   onOpenHistory?: ((from: HTMLElement | null) => void) | undefined
   /**
    * Opens exact-version publish confirmation for this snapshot (`STY-218` D2). Rendered
-   * in the scrollable sheet header (scrolling away with the save note so the pinned plum
-   * bar stays clean) only when `roadmap.canPublish && !status.isPublished`.
+   * in the scrollable banner summary (scrolling away with the save note so the pinned
+   * header stays clean) only when `roadmap.canPublish && !status.isPublished`.
    */
   onPublishVersion?: ((from: HTMLElement | null) => void) | undefined
   /** Whether a publish write is in flight. */
   publishingVersion?: boolean
+  /** Omitted when no placements show (an empty snapshot): hides the whole jump row, including the phone view switch. */
   navigation?: PlacementNavigation | undefined
   itemsView: ItemsView
   onChooseView: (view: ItemsView) => void
   children: ReactNode
 }
 
+interface SnapshotBannerSummaryProps {
+  roadmapId: string
+  stuck: boolean
+  facts: SnapshotBannerFacts
+  otherPublishedSnapshotId: string | null
+  onOpenHistory?: ((from: HTMLElement | null) => void) | undefined
+  onPublishVersion?: ((from: HTMLElement | null) => void) | undefined
+  publishingVersion: boolean
+}
+
+function SnapshotBannerSummary({
+  roadmapId,
+  stuck,
+  facts,
+  otherPublishedSnapshotId,
+  onOpenHistory,
+  onPublishVersion,
+  publishingVersion,
+}: SnapshotBannerSummaryProps) {
+  const { t } = useTranslation()
+  const links = useWorkspaceLinks()
+  const hasActions =
+    onOpenHistory !== undefined || onPublishVersion !== undefined
+
+  return (
+    <div
+      className={cn(
+        stuck
+          ? "sr-only"
+          : "flex flex-wrap items-start justify-between gap-x-6 gap-y-2.5",
+      )}
+      {...(stuck ? LEFT_OUT : {})}
+    >
+      <div className="flex min-w-0 flex-col gap-1">
+        <span className="text-body-xs text-foreground">
+          {t("roadmaps.snapshots.savedBy", { author: facts.author })}
+        </span>
+        {facts.lastPublishedDate !== undefined && (
+          <span className="text-body-xs text-muted-foreground">
+            {t("roadmaps.snapshots.lastPublished", {
+              date: facts.lastPublishedDate,
+            })}
+          </span>
+        )}
+        {facts.note !== null && (
+          <p className="text-body-xs wrap-anywhere whitespace-pre-line text-foreground sm:text-body">
+            {facts.note}
+          </p>
+        )}
+        {"snapshot" in links && otherPublishedSnapshotId !== null && (
+          <Link
+            {...links.snapshot(roadmapId, otherPublishedSnapshotId)}
+            className={cn(
+              actionLinkClasses,
+              "w-fit text-link hover:text-link-hover",
+            )}
+          >
+            {t("roadmaps.draftStatus.viewPublished")}
+          </Link>
+        )}
+      </div>
+      {hasActions && (
+        <div className="flex flex-wrap items-center gap-2">
+          {onOpenHistory !== undefined && (
+            <SnapshotsButton onOpenHistory={onOpenHistory} />
+          )}
+          {onPublishVersion !== undefined && (
+            <PublishVersionButton
+              savedTime={facts.savedTime}
+              pending={publishingVersion}
+              onPublish={onPublishVersion}
+            />
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
 /**
- * `F · Framed paper` read-only view for any saved snapshot older than the latest
- * shared draft, including an older published snapshot (`STY-188` D7, `STY-229` S2,
- * frames `1F1`–`1F4`):
+ * `F · Framed paper` read-only view for every saved snapshot — published version,
+ * unpublished latest draft, or earlier version (`STY-229` S2, `STY-250` D1–D5):
  *
  * - Plum frame surrounding only the saved roadmap, with **Back to shared draft** and
  *   **Copy link** along its top edge.
  * - Stacked sheets and a folded top-right dog-ear corner above the paper sheet.
- * - Tilted **Read only** stamp with eye icon, status label (**Published version** or
- *   **Earlier version**), local monospace save time, author, optional **Last published**
- *   date, and wrapped save note in its original language.
- * - Pins the plum top bar, stacked sheets, folded corner, stamp, save time (and author
- *   on desktop), slim title, **Refresh**, and jump controls while scrolling; the save
- *   note, phone author, product details, and assignment cue scroll away (`LEFT_OUT`).
+ * - Mutually exclusive status heading (**Published version**, **Latest draft**, or
+ *   **Earlier version**), local monospace save time, and non-wrapping tilted **Read only**
+ *   stamp on the top row.
+ * - Scroll-away banner summary holding **Saved by**, optional **Last published** date,
+ *   wrapped save note, **View published version**, **Snapshots**, and **Publish this
+ *   version** (`LEFT_OUT` while stuck).
+ * - Pinned fixed header ends directly at the dotted line with `shadow-popup`; inline
+ *   notices, roadmap `<h1>`, **Refresh**, product details, assigned leads, and placement
+ *   jump controls live in the scrolling paper continuation below `placeRef`.
  */
 export function FramedPaperSnapshot({
   roadmapId,
@@ -101,13 +187,8 @@ export function FramedPaperSnapshot({
   const copyLink = useCopySnapshotLink()
   const { placeRef, headerRef, stuck, flowHeight, onFocus } = usePinnedHeader()
 
-  const kindLabel = status.isPublished
-    ? t("roadmaps.snapshots.kind.published")
-    : t("roadmaps.snapshots.kind.earlier")
-  const { savedTime, author, lastPublishedDate, note } = snapshotBannerFacts(
-    snapshot,
-    t,
-  )
+  const kindLabel = t(`roadmaps.snapshots.kind.${snapshotKind(status)}`)
+  const facts = snapshotBannerFacts(snapshot, t)
 
   return (
     <div
@@ -144,7 +225,6 @@ export function FramedPaperSnapshot({
                 {t("roadmaps.snapshots.backToDraft")}
               </Link>
               <CopySnapshotLinkButton
-                variant="frame"
                 copied={copyLink.feedback?.kind === "copied"}
                 onCopy={copyLink.copy}
               />
@@ -161,11 +241,11 @@ export function FramedPaperSnapshot({
               <div className="absolute top-1.5 right-4 left-0 h-1 bg-secondary" />
             </div>
 
-            {/* Top of the paper sheet with the folded top-right dog-ear corner. */}
+            {/* Top of the paper sheet with folded top-right dog-ear corner, ending at the dotted line. */}
             <div
               className={cn(
                 "relative bg-card text-card-foreground",
-                stuck ? "border-b-4 border-border pb-3" : "shadow-popup",
+                !stuck && "shadow-popup",
               )}
             >
               <svg
@@ -180,10 +260,6 @@ export function FramedPaperSnapshot({
                 <polygon points="0,0 32,32 0,32" className="fill-border" />
               </svg>
 
-              {notice !== undefined && notice !== null && !stuck && (
-                <div className="px-4 pt-4 sm:px-7">{notice}</div>
-              )}
-
               {/* Version banner (arrival focus landmark). */}
               <div
                 ref={bannerRef}
@@ -195,26 +271,25 @@ export function FramedPaperSnapshot({
                   stuck ? "py-2.5 sm:py-3" : "py-3.5 sm:py-4",
                 )}
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 pr-6 sm:pr-9">
-                  <div className="flex min-w-0 flex-col gap-0.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-1">
-                    <div className="inline-flex items-center gap-1.5 text-body font-bold text-snapshot-frame sm:gap-2 sm:text-heading-m">
-                      <HistoryIcon
-                        aria-hidden="true"
-                        className="size-4 shrink-0 sm:size-6"
-                      />
-                      <span>{kindLabel}</span>
+                <div className="flex items-center justify-between gap-2 pr-6 sm:gap-3 sm:pr-9">
+                  <div className="@container min-w-0 flex-1">
+                    <div className="flex flex-col gap-0.5 @lg:flex-row @lg:flex-wrap @lg:items-center @lg:gap-x-4 @lg:gap-y-1">
+                      <div className="inline-flex min-w-0 items-center gap-1.5 text-body font-bold text-snapshot-frame sm:gap-2 sm:text-heading-m">
+                        <HistoryIcon
+                          aria-hidden="true"
+                          className="size-4 shrink-0 sm:size-6"
+                        />
+                        <span className="wrap-break-word">{kindLabel}</span>
+                      </div>
+                      {facts.savedTime !== undefined && (
+                        <time
+                          dateTime={snapshot.createdAt}
+                          className="font-mono text-body-xs font-bold text-snapshot-frame tabular-nums sm:text-body @lg:border-l @lg:border-border @lg:pl-4"
+                        >
+                          {facts.savedTime}
+                        </time>
+                      )}
                     </div>
-                    {savedTime !== undefined && (
-                      <time
-                        dateTime={snapshot.createdAt}
-                        className="font-mono text-body-xs font-bold text-snapshot-frame tabular-nums sm:border-l sm:border-border sm:pl-4 sm:text-body"
-                      >
-                        {savedTime}
-                      </time>
-                    )}
-                    <span className="hidden text-body-xs text-foreground sm:inline">
-                      {t("roadmaps.snapshots.savedBy", { author })}
-                    </span>
                   </div>
                   <span
                     data-slot="read-only-stamp"
@@ -228,94 +303,14 @@ export function FramedPaperSnapshot({
                   </span>
                 </div>
 
-                {/* Scroll-away summary: phone author, last published date, wrapped save note, and published shortcut. */}
-                <div
-                  className={cn(
-                    stuck
-                      ? "sr-only"
-                      : "flex flex-wrap items-start justify-between gap-x-6 gap-y-2.5",
-                  )}
-                  {...(stuck ? LEFT_OUT : {})}
-                >
-                  <div className="flex min-w-0 flex-col gap-1">
-                    <span className="text-body-xs text-foreground sm:hidden">
-                      {t("roadmaps.snapshots.savedBy", { author })}
-                    </span>
-                    {lastPublishedDate !== undefined && (
-                      <span className="text-body-xs text-muted-foreground">
-                        {t("roadmaps.snapshots.lastPublished", {
-                          date: lastPublishedDate,
-                        })}
-                      </span>
-                    )}
-                    {note !== null && (
-                      <p className="text-body-xs wrap-anywhere whitespace-pre-line text-foreground sm:text-body">
-                        {note}
-                      </p>
-                    )}
-                    {"snapshot" in links &&
-                      status.otherPublishedSnapshotId !== null && (
-                        <Link
-                          {...links.snapshot(
-                            roadmapId,
-                            status.otherPublishedSnapshotId,
-                          )}
-                          className={cn(
-                            actionLinkClasses,
-                            "w-fit text-link hover:text-link-hover",
-                          )}
-                        >
-                          {t("roadmaps.draftStatus.viewPublished")}
-                        </Link>
-                      )}
-                  </div>
-                  {(onOpenHistory !== undefined ||
-                    onPublishVersion !== undefined) && (
-                    <div className="flex flex-wrap items-center gap-2">
-                      {onOpenHistory !== undefined && (
-                        <SnapshotsButton onOpenHistory={onOpenHistory} />
-                      )}
-                      {onPublishVersion !== undefined && (
-                        <PublishVersionButton
-                          savedTime={savedTime}
-                          pending={publishingVersion}
-                          onPublish={onPublishVersion}
-                        />
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Saved roadmap title, Refresh, saved facts/details, current leads and jump nav. */}
-              <div
-                className={cn(
-                  "flex flex-col px-4 sm:px-7",
-                  stuck ? "gap-2.5 pt-2.5" : "gap-3 pt-4",
-                )}
-              >
-                <div className="flex min-w-0 items-center justify-between gap-3">
-                  <PinnedRoadmapTitle
-                    title={snapshot.roadmap.title}
-                    stuck={stuck}
-                  />
-                  <RefreshButton fetching={fetching} onRefresh={onRefresh} />
-                </div>
-
-                <div
-                  className={cn(stuck ? "sr-only" : "flex flex-col gap-3")}
-                  {...(stuck ? LEFT_OUT : {})}
-                >
-                  <ProductDetails roadmap={snapshot.roadmap} />
-                  {access}
-                </div>
-
-                <PlacementJumpRow
-                  tablet={tablet}
+                <SnapshotBannerSummary
+                  roadmapId={roadmapId}
                   stuck={stuck}
-                  navigation={navigation}
-                  itemsView={itemsView}
-                  onChooseView={onChooseView}
+                  facts={facts}
+                  otherPublishedSnapshotId={status.otherPublishedSnapshotId}
+                  onOpenHistory={onOpenHistory}
+                  onPublishVersion={onPublishVersion}
+                  publishingVersion={publishingVersion}
                 />
               </div>
             </div>
@@ -323,9 +318,34 @@ export function FramedPaperSnapshot({
         </div>
       </div>
 
-      {/* Continuation of the folded paper sheet holding the saved items. */}
-      <div className="flex flex-1 flex-col bg-card px-4 pt-6 pb-8 text-card-foreground shadow-popup sm:px-7">
-        {children}
+      {/* Continuation of the folded paper sheet: notices, title, details, leads, jump nav, and saved items. */}
+      <div className="relative flex flex-1 flex-col bg-card px-4 pt-4 pb-8 text-card-foreground shadow-popup sm:px-7">
+        {notice !== undefined && notice !== null && (
+          <div className="pb-4">{notice}</div>
+        )}
+
+        <div className="flex flex-col gap-3">
+          <div className="flex min-w-0 items-center justify-between gap-3">
+            <h1 className="min-w-0 text-heading-l text-pretty wrap-break-word sm:text-heading-xl">
+              <ContentText value={snapshot.roadmap.title} />
+            </h1>
+            <RefreshButton fetching={fetching} onRefresh={onRefresh} />
+          </div>
+
+          <ProductDetails roadmap={snapshot.roadmap} />
+          {access}
+
+          {navigation && (
+            <PlacementJumpRow
+              tablet={tablet}
+              navigation={navigation}
+              itemsView={itemsView}
+              onChooseView={onChooseView}
+            />
+          )}
+        </div>
+
+        <div className="flex flex-1 flex-col pt-6">{children}</div>
       </div>
     </div>
   )

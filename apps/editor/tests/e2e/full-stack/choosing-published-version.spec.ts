@@ -125,9 +125,12 @@ test("publishes v1, keeps v1 public while v2 is drafted (verified by a Viewer), 
     main(otherPage).getByRole("button", { name: /Publish this version/i }),
   ).toHaveCount(0)
 
-  // 3. Assigned lead publishes v2 via 3A2 Publish latest -> Publish this version (D1).
+  // 3. Assigned lead publishes v2 via 3A2 Publish latest -> Publish this version (D1; STY-250 D1 framed paper).
   await backToTop(page)
   await main(page).getByRole("link", { name: "Publish latest" }).click()
+  await expect(
+    main(page).locator('[data-slot="framed-paper-snapshot"]'),
+  ).toBeVisible()
   await expect(
     main(page).getByRole("region", { name: "Latest draft" }),
   ).toBeVisible()
@@ -146,13 +149,24 @@ test("publishes v1, keeps v1 public while v2 is drafted (verified by a Viewer), 
       .getByRole("status")
       .filter({ hasText: "The public site shows it after its next update." }),
   ).toBeVisible()
+  const v2PublishedBanner = main(page).getByRole("region", {
+    name: "Published version",
+  })
+  await expect(v2PublishedBanner).toBeVisible()
+  await expect(v2PublishedBanner.getByText("Latest draft")).toHaveCount(0)
 
   const publicV2 = await publicRoadmapFor(slug)
   expect(publicV2?.items.map((item) => item.title.en)).toEqual([v1Item, v2Item])
 
-  // 4. Browse history, open v1 (framed paper), and publish v1 to revert public site
-  //    while keeping shared draft at v2; verify both history filters reconcile (D9).
+  // 4. Browse history: published latest draft v2 omits the Latest draft badge (STY-250 D3),
+  //    then open v1 (framed paper) and publish v1 to revert public site while keeping shared
+  //    draft at v2; verify both history filters reconcile (D9) and Latest draft reappears on v2.
   const panelForRollback = await openSnapshotsPanel(page)
+  const v2RowWhilePublished = panelForRollback
+    .getByRole("listitem")
+    .filter({ hasText: noteV2 })
+  await expect(v2RowWhilePublished).toContainText("Published")
+  await expect(v2RowWhilePublished).not.toContainText("Latest draft")
   await panelForRollback
     .getByRole("listitem")
     .filter({ hasText: noteV1 })

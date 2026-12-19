@@ -25,8 +25,8 @@ function makeRow(
   }
 }
 
-describe("SnapshotHistoryRow (STY-188 S1, S6, S7, D2, D12)", () => {
-  it("renders a link naming the formatted save time at requested precision, author, markers, last published date and wrapped note", async () => {
+describe("SnapshotHistoryRow (STY-188 S1, S6, S7, D2, D12; STY-250 S1, D3)", () => {
+  it("renders a link naming the formatted save time at requested precision, author, last published date and wrapped note", async () => {
     const row = makeRow({
       note: "Clarified outpatient reminders",
       isLatestDraft: true,
@@ -61,8 +61,8 @@ describe("SnapshotHistoryRow (STY-188 S1, S6, S7, D2, D12)", () => {
       `/dhcw/roadmaps/nhs-wales-app/snapshots/${SNAP_ID}`,
     )
     expect(screen.getByText("Carys Evans")).toBeInTheDocument()
-    expect(screen.getByText("Latest draft")).toBeInTheDocument()
     expect(screen.getByText("Published")).toBeInTheDocument()
+    expect(screen.queryByText("Latest draft")).toBeNull()
     expect(
       screen.getByText("Last published 10 December 2026"),
     ).toBeInTheDocument()
@@ -71,6 +71,75 @@ describe("SnapshotHistoryRow (STY-188 S1, S6, S7, D2, D12)", () => {
     ).toBeInTheDocument()
     expect(screen.queryByText(/version\s*\d+/i)).toBeNull()
   })
+
+  it.each([
+    {
+      label: "published latest draft omits Latest draft (STY-250 D3)",
+      isPublished: true,
+      isLatestDraft: true,
+      expectPublished: true,
+      expectLatestDraft: false,
+    },
+    {
+      label: "older active publication shows Published only",
+      isPublished: true,
+      isLatestDraft: false,
+      expectPublished: true,
+      expectLatestDraft: false,
+    },
+    {
+      label: "unpublished newest save shows Latest draft",
+      isPublished: false,
+      isLatestDraft: true,
+      expectPublished: false,
+      expectLatestDraft: true,
+    },
+    {
+      label: "earlier non-active snapshot shows neither badge",
+      isPublished: false,
+      isLatestDraft: false,
+      expectPublished: false,
+      expectLatestDraft: false,
+    },
+  ])(
+    "renders mutually exclusive history badges: $label",
+    async ({
+      isPublished,
+      isLatestDraft,
+      expectPublished,
+      expectLatestDraft,
+    }) => {
+      await renderInScope(
+        <ul>
+          <SnapshotHistoryRow
+            tenantSlug="dhcw"
+            roadmapId="nhs-wales-app"
+            row={makeRow({ isPublished, isLatestDraft })}
+            precision="minute"
+            effective={{
+              isPublished,
+              isLatestDraft,
+              lastPublishedAt: null,
+            }}
+            isViewing={false}
+            onAttachNode={vi.fn()}
+            onSelect={vi.fn()}
+          />
+        </ul>,
+      )
+
+      if (expectPublished) {
+        expect(screen.getByText("Published")).toBeInTheDocument()
+      } else {
+        expect(screen.queryByText("Published")).toBeNull()
+      }
+      if (expectLatestDraft) {
+        expect(screen.getByText("Latest draft")).toBeInTheDocument()
+      } else {
+        expect(screen.queryByText("Latest draft")).toBeNull()
+      }
+    },
+  )
 
   it("renders a non-linked current timestamp with Viewing marker when already open", async () => {
     const row = makeRow({
@@ -102,7 +171,7 @@ describe("SnapshotHistoryRow (STY-188 S1, S6, S7, D2, D12)", () => {
     expect(screen.getByText("Viewing")).toBeInTheDocument()
   })
 
-  it("localises platform_job and missing person names, and renders Welsh labels while keeping original English notes verbatim", async () => {
+  it("localises platform_job and missing person names, and renders Welsh labels while omitting Drafft diweddaraf on published rows", async () => {
     await renderInScope(
       <ul>
         <SnapshotHistoryRow
@@ -132,7 +201,7 @@ describe("SnapshotHistoryRow (STY-188 S1, S6, S7, D2, D12)", () => {
           })}
           precision="minute"
           effective={{
-            isLatestDraft: false,
+            isLatestDraft: true,
             isPublished: false,
             lastPublishedAt: null,
           }}
@@ -144,14 +213,18 @@ describe("SnapshotHistoryRow (STY-188 S1, S6, S7, D2, D12)", () => {
       { language: "cy" },
     )
 
+    const items = screen.getAllByRole("listitem")
+    expect(items).toHaveLength(2)
     expect(
       screen.getByText("14 Rhagfyr 2026, 09:35:42.125"),
     ).toBeInTheDocument()
     expect(screen.getByText("Tasg y platfform")).toBeInTheDocument()
     expect(screen.getByText("Enw ddim ar gael")).toBeInTheDocument()
-    expect(screen.getByText("Drafft diweddaraf")).toBeInTheDocument()
-    expect(screen.getByText("Cyhoeddwyd")).toBeInTheDocument()
-    expect(screen.getByText("Wrthi'n gweld")).toBeInTheDocument()
+    expect(items[0]).toHaveTextContent("Cyhoeddwyd")
+    expect(items[0]).toHaveTextContent("Wrthi'n gweld")
+    expect(items[0]).not.toHaveTextContent("Drafft diweddaraf")
+    expect(items[1]).toHaveTextContent("Drafft diweddaraf")
+    expect(items[1]).not.toHaveTextContent("Cyhoeddwyd")
     expect(
       screen.getByText("Cyhoeddwyd ddiwethaf ar 10 Rhagfyr 2026"),
     ).toBeInTheDocument()

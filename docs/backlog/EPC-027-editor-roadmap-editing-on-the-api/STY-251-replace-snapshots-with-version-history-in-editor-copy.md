@@ -96,4 +96,4 @@ Audited at `7fe800e6c`:
 - Renaming internal domain/component identifiers, catalogue keys, API routes or the `#/$tenantSlug/roadmaps/$roadmapId/snapshots/$snapshotId` hash route (D2; any URL shape revisit waits for [CHO-107](../chores/CHO-107-switch-editor-from-hash-to-path-routing.md)).
 - Adding publish/unpublish activity rows, publication-period timelines or side-by-side diffs ([STY-192](STY-192-side-by-side-snapshot-comparison-and-change-summary-history.md)).
 - Fixing [DEF-073](../defects/DEF-073-welsh-publish-disclosure-uses-masculine-demonstrative-for-fersiwn.md) (`roadmaps.publishSnapshot.coLeadDisclosure`, tracked separately as `Needs triage`).
-- Read-only snapshot visual framing and pinned-header layout ([STY-250](STY-250-unify-read-only-snapshot-framing-and-slim-pinned-header.md)).
+- Read-only snapshot visual framing and pinned-header layout ([STY-250](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-250-unify-read-only-snapshot-framing-and-slim-pinned-header.md)).

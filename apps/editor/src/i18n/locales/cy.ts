@@ -1049,7 +1049,6 @@ export const cy = {
       linkCopyFailed:
         "Doedd dim modd copïo'r ddolen yn awtomatig. Copïwch hi o far cyfeiriad eich porwr yn lle hynny.",
       readOnlyStamp: "Darllen yn unig",
-      viewOnlyBadge: "Gweld yn unig",
       kind: {
         published: "Fersiwn a gyhoeddwyd",
         latestDraft: "Drafft diweddaraf",

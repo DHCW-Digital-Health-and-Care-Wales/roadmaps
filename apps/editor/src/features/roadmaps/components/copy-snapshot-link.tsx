@@ -7,7 +7,6 @@ import { cn } from "@/lib/utils"
 import type { CopyLinkFeedback } from "../hooks/use-copy-snapshot-link"
 
 export interface CopySnapshotLinkButtonProps {
-  variant: "frame" | "secondary"
   copied: boolean
   onCopy: () => void
 }
@@ -17,7 +16,6 @@ export interface CopySnapshotLinkButtonProps {
  * while its accessible name starts with it (WCAG 2.5.3).
  */
 export function CopySnapshotLinkButton({
-  variant,
   copied,
   onCopy,
 }: CopySnapshotLinkButtonProps) {
@@ -26,7 +24,7 @@ export function CopySnapshotLinkButton({
   return (
     <Button
       type="button"
-      variant={variant}
+      variant="frame"
       size="sm"
       aria-label={t("roadmaps.snapshots.copyLinkName")}
       onClick={onCopy}

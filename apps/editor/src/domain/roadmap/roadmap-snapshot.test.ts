@@ -10,12 +10,44 @@ import {
   reconcileSnapshotRow,
   resolveSnapshotStatus,
   shouldApplyPublicationUpdate,
+  snapshotKind,
   type RoadmapSnapshotMetadata,
 } from "./roadmap-snapshot"
 
 const V1 = "019b0000-0000-7000-8000-000000001001"
 const V2 = "019b0000-0000-7000-8000-000000001002"
 const V3 = "019b0000-0000-7000-8000-000000001003"
+
+describe("snapshotKind (STY-250 D2, D3)", () => {
+  it.each([
+    {
+      label: "published latest draft resolves to published (never latestDraft)",
+      isPublished: true,
+      isLatestDraft: true,
+      expected: "published",
+    },
+    {
+      label: "older active publication resolves to published",
+      isPublished: true,
+      isLatestDraft: false,
+      expected: "published",
+    },
+    {
+      label: "unpublished newest save resolves to latestDraft",
+      isPublished: false,
+      isLatestDraft: true,
+      expected: "latestDraft",
+    },
+    {
+      label: "earlier non-active snapshot resolves to earlier",
+      isPublished: false,
+      isLatestDraft: false,
+      expected: "earlier",
+    },
+  ] as const)("$label", ({ isPublished, isLatestDraft, expected }) => {
+    expect(snapshotKind({ isPublished, isLatestDraft })).toBe(expected)
+  })
+})
 
 describe("resolveSnapshotStatus", () => {
   it("identifies a published snapshot older than the latest shared draft", () => {

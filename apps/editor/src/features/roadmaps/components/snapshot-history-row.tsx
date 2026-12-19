@@ -4,9 +4,10 @@ import { useTranslation } from "react-i18next"
 
 import { actionLinkClasses } from "@/components/layout/text-link-classes"
 import { Badge } from "@/components/ui/badge"
-import type {
-  ReconciledSnapshotRow,
-  RoadmapSnapshotMetadata,
+import {
+  snapshotKind,
+  type ReconciledSnapshotRow,
+  type RoadmapSnapshotMetadata,
 } from "@/domain/roadmap/roadmap-snapshot"
 import { cn } from "@/lib/utils"
 
@@ -34,10 +35,11 @@ export interface SnapshotHistoryRowProps {
 }
 
 /**
- * One snapshot entry inside `SnapshotHistoryPanel` (`STY-188` S1, S7, D2, D12): local
- * save time (expanding precision on ties, never contiguous version numbers), localised
- * author, reconciled **Latest draft** / **Published** / **Viewing** markers, optional
- * **Last published** date, and wrapped save note in its original language.
+ * One snapshot entry inside `SnapshotHistoryPanel` (`STY-188` S1, S7, D2, D12; `STY-250`
+ * D3): local save time (expanding precision on ties, never contiguous version numbers),
+ * localised author, reconciled **Published** / **Latest draft** (omitted whenever
+ * `effective.isPublished` is true) / **Viewing** markers, optional **Last published**
+ * date, and wrapped save note in its original language.
  */
 export function SnapshotHistoryRow({
   tenantSlug,
@@ -58,6 +60,9 @@ export function SnapshotHistoryRow({
     ? formatPublishedDate(effective.lastPublishedAt, t)
     : undefined
   const note = row.note?.trim() ? row.note : null
+  const kind = snapshotKind(effective)
+  const showLatestDraft = kind === "latestDraft"
+  const showPublished = kind === "published"
 
   return (
     <li
@@ -100,14 +105,14 @@ export function SnapshotHistoryRow({
           )}
           <span className="text-body-xs text-muted-foreground">{author}</span>
         </div>
-        {(effective.isLatestDraft || effective.isPublished || isViewing) && (
+        {(showLatestDraft || showPublished || isViewing) && (
           <div className="flex flex-wrap items-center gap-1.5 pt-1">
-            {effective.isLatestDraft && (
+            {showLatestDraft && (
               <Badge variant="info">
                 {t("roadmaps.snapshots.history.markers.latestDraft")}
               </Badge>
             )}
-            {effective.isPublished && (
+            {showPublished && (
               <Badge variant="success">
                 {t("roadmaps.snapshots.history.markers.published")}
               </Badge>

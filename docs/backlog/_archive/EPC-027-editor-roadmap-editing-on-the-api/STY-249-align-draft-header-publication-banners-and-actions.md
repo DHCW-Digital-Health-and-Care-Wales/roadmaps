@@ -67,7 +67,7 @@ Audited at `50b167e4f`:
 
 - Changing the quiet green `"Published"` (`up-to-date`) line when private edits exist (D2).
 - Roadmap card and navigation change-cue wording (`STY-189`, `STY-219`).
-- Read-only snapshot framing and pinned-header layout ([STY-250](../../EPC-027-editor-roadmap-editing-on-the-api/STY-250-unify-read-only-snapshot-framing-and-slim-pinned-header.md)).
+- Read-only snapshot framing and pinned-header layout ([STY-250](STY-250-unify-read-only-snapshot-framing-and-slim-pinned-header.md)).
 
 ## Delivery
 

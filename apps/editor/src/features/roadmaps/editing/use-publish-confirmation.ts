@@ -214,5 +214,3 @@ export function usePublishConfirmation({
     sheetsReturnTo: () => saveButtonRef.current ?? footFocusTarget(),
   }
 }
-
-export type PublishConfirmation = ReturnType<typeof usePublishConfirmation>

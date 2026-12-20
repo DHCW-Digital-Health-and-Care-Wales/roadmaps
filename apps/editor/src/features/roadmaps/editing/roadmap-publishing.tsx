@@ -34,14 +34,11 @@ import { ScratchSyncNotice } from "./scratch-sync-notice"
 import { roadmapFootTone } from "./scratch-sync-policy"
 import { UnpublishRoadmapDialog } from "./unpublish-roadmap-dialog"
 import { UnpublishRoadmapNotice } from "./unpublish-roadmap-notice"
-import {
-  type PublishConfirmation,
-  usePublishConfirmation,
-} from "./use-publish-confirmation"
+import { usePublishConfirmation } from "./use-publish-confirmation"
 import type { PublishSnapshotState } from "./use-publish-snapshot"
 import type { PublishedState } from "./use-published-state"
 import { usePublishingNotices } from "./use-publishing-notices"
-import { type RoadmapDiscard, useRoadmapDiscard } from "./use-roadmap-discard"
+import { useRoadmapDiscard } from "./use-roadmap-discard"
 import type { RoadmapScratchSync } from "./use-roadmap-scratch-sync"
 import type { UnpublishRoadmapState } from "./use-unpublish-roadmap"
 
@@ -134,7 +131,7 @@ export function RoadmapPublishing({
   // Focus Discard while edits remain, then the heading once the bar is gone.
   const footFocusTarget = () => discardButtonRef.current ?? heading.current
 
-  const confirmation: PublishConfirmation = usePublishConfirmation({
+  const confirmation = usePublishConfirmation({
     roadmap,
     changes,
     count,
@@ -156,7 +153,7 @@ export function RoadmapPublishing({
     unpublishRoadmap,
     footFocusTarget,
   })
-  const discard: RoadmapDiscard = useRoadmapDiscard({
+  const discard = useRoadmapDiscard({
     roadmap,
     canDiscard,
     scratchSync,

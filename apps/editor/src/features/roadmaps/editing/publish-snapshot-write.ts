@@ -12,16 +12,16 @@ import type { ScratchSyncController } from "./scratch-sync-controller"
 import type { PublishSnapshotActionOutcome } from "./scratch-sync-policy"
 import { createPublicationSettler } from "./settle-publication-write"
 
-type PublicationDialogSettlement = "close" | "keep-open" | "expired"
+export type PublicationDialogSettlement = "close" | "keep-open"
 
 interface PublishSnapshotWriteHandlers {
   readonly onPublished: (scope: RoadmapWriteScope) => void
   readonly onChanged: (
     roadmap: Roadmap,
     scope: RoadmapWriteScope,
-  ) => "close" | "keep-open"
+  ) => PublicationDialogSettlement
   readonly onUnreadable: (scope: RoadmapWriteScope) => void
-  readonly onUnauthenticated: () => "close" | "expired"
+  readonly onUnauthenticated: () => PublicationDialogSettlement
   readonly onForbidden: (
     refreshed: Roadmap | undefined,
     scope: RoadmapWriteScope,

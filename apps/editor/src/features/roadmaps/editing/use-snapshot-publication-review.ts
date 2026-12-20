@@ -33,7 +33,7 @@ import {
   usePendingChanges,
   usePendingChangesStore,
 } from "./pending-changes-context"
-import { usePublicationNotice } from "./publication-dialog-scope"
+import { usePublicationNotice } from "./use-publication-notice"
 import { executePublishSnapshotWrite } from "./publish-snapshot-write"
 import {
   type PublicationRecheckStatus,
@@ -203,6 +203,7 @@ export function useSnapshotPublicationReview({
     usePublicationNotice<SnapshotPublishNoticeOutcome>(
       controller,
       scratchSnapshot?.generation ?? 0,
+      (item) => item.kind === "forbidden",
     )
   const [seenSnapshotStamp, setSeenSnapshotStamp] = useState({
     id: snapshot.id,
@@ -397,7 +398,7 @@ export function useSnapshotPublicationReview({
           // `3R3`: keep the selected version and confirmation on screen while the member
           // signs in again in a new tab; 401 was already reported centrally by the controller.
           recheckHandle.markExpired()
-          return "expired"
+          return "keep-open"
         },
         onForbidden: recordForbidden,
         onFailed: (error, writeScope) => {

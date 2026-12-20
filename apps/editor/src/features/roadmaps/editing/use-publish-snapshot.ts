@@ -14,7 +14,7 @@ import {
   usePendingChangesStore,
 } from "./pending-changes-context"
 import { type PinnedDraftPublish } from "./pending-changes-store"
-import { usePublicationNotice } from "./publication-dialog-scope"
+import { usePublicationNotice } from "./use-publication-notice"
 import type { PublishSnapshotOutcome } from "./publish-snapshot-notice"
 import { executePublishSnapshotWrite } from "./publish-snapshot-write"
 import {
@@ -86,6 +86,7 @@ export function usePublishSnapshot(
     usePublicationNotice<PublishSnapshotOutcome>(
       controller,
       scratchSnapshot?.generation ?? 0,
+      (item) => item.kind === "failed" && item.error === "forbidden",
     )
 
   if (

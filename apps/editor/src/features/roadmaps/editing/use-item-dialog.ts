@@ -215,6 +215,7 @@ export function useItemDialog({
       tagsInUse: tagsInUse(
         pageItems
           .filter((_, position) => position !== cardAt)
+          // Tags stay English.
           .map(({ shown }) => shown.tags.map(({ en }) => en)),
       ),
     }

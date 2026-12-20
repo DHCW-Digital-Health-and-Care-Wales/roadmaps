@@ -171,5 +171,3 @@ export function useRoadmapDiscard(options: UseRoadmapDiscardOptions) {
     finalFocus: () => discardFocusRef.current?.() ?? footFocusTarget() ?? true,
   }
 }
-
-export type RoadmapDiscard = ReturnType<typeof useRoadmapDiscard>

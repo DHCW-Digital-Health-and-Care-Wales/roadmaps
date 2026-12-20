@@ -22,11 +22,12 @@ import {
   usePendingChanges,
   usePendingChangesStore,
 } from "./pending-changes-context"
-import { usePublicationNotice } from "./publication-dialog-scope"
 import type { PublishedStateTrigger } from "./published-state-action"
+import type { PublicationDialogSettlement } from "./publish-snapshot-write"
 import type { UnpublishRoadmapActionOutcome } from "./scratch-sync-policy"
 import { createPublicationSettler } from "./settle-publication-write"
 import type { UnpublishRoadmapNoticeOutcome } from "./unpublish-roadmap-notice"
+import { usePublicationNotice } from "./use-publication-notice"
 import {
   type PublicationRecheckStatus,
   settleRefreshedRoadmap,
@@ -101,6 +102,7 @@ export function useUnpublishRoadmap(
     usePublicationNotice<UnpublishRoadmapNoticeOutcome>(
       controller,
       scratchSnapshot?.generation ?? 0,
+      (item) => item.kind === "forbidden",
     )
   const recordForbidden = (
     fresh: Roadmap | undefined,
@@ -265,13 +267,17 @@ export function useUnpublishRoadmap(
     void controller
       .unpublishRoadmap(activeTarget)
       .then(
-        (result) => {
+        (
+          result,
+        ):
+          | PublicationDialogSettlement
+          | Promise<PublicationDialogSettlement> => {
           if (
             scope.letGo() ||
             result.status === "blocked" ||
             result.status === "let-go"
           ) {
-            return true
+            return "close"
           }
           store.clearDraftNotice(roadmap.id)
           switch (result.status) {
@@ -289,26 +295,30 @@ export function useUnpublishRoadmap(
                     setNotice({ kind: "unpublished" }, scope)
                   }
                 })
-                .then(() => true)
+                .then(() => "close")
             case "unconfirmed":
-              return settler.settleUnconfirmed(result).then(() => true)
+              return settler.settleUnconfirmed(result).then(() => "close")
             case "roadmap-not-found":
               return settler
                 .settleNotFound(result, () => {
                   store.removeRoadmap(roadmap.id)
                 })
-                .then(() => true)
+                .then(() => "close")
           }
         },
-        (caught: unknown) => {
+        (
+          caught: unknown,
+        ):
+          | PublicationDialogSettlement
+          | Promise<PublicationDialogSettlement> => {
           const appError = toAppError(caught)
-          if (scope.letGo()) return true
+          if (scope.letGo()) return "close"
           if (appError.kind === "unauthenticated") {
             // `3R3`: keep the dialog open so the member can sign in again in a new tab
             // and recheck before reconfirming — 401 was already reported centrally.
             recheckHandle.markExpired()
             setConfirmed(false)
-            return false
+            return "keep-open"
           }
           return settler
             .settleFailure(appError, {
@@ -320,11 +330,11 @@ export function useUnpublishRoadmap(
                 setNotice({ kind: "failed", error: error.kind }, scope)
               },
             })
-            .then(() => true)
+            .then(() => "close")
         },
       )
-      .then((shouldClose) => {
-        if (shouldClose) closeConfirmation()
+      .then((outcome) => {
+        if (outcome === "close") closeConfirmation()
       })
       .finally(() => {
         setWriting(false)

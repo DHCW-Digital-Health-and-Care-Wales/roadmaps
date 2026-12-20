@@ -316,6 +316,7 @@ export function useRoadmapScratchSync({
     if (
       phase === "forbidden" &&
       prevPhase !== "forbidden" &&
+      // Save and Publish 403s already run `useRoadmapWriteSettlement`; skip a duplicate recheck.
       prevPhase !== "saving" &&
       roadmap.canEdit
     ) {

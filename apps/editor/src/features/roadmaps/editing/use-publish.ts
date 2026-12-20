@@ -198,13 +198,14 @@ export function usePublish(
           )
         },
       })
+      const notice = mapControllerSaveResult(result, mode)
       if (
-        (result.kind === "saved" || result.kind === "already-saved") &&
-        !result.deferred
+        notice?.kind === "published" ||
+        notice?.kind === "saved-not-published"
       ) {
         options?.onSaved?.()
       }
-      store.finishPublish(roadmap.id, mapControllerSaveResult(result, mode))
+      store.finishPublish(roadmap.id, notice)
       return
     }
 

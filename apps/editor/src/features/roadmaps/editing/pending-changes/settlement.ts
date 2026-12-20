@@ -113,6 +113,7 @@ export interface ReverseEdits {
   readonly removals: readonly ItemRemoval[]
 }
 
+/** Updates reverse field undos: a re-entered field clears its undo; an undone sent field records one; otherwise keep any prior undo. */
 function recordFieldUndos<F extends string>(
   fields: readonly F[],
   existing: FieldChanges<F> | undefined,

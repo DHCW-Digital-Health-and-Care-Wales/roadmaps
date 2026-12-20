@@ -91,7 +91,7 @@ and invitations in EPC-025, then roadmaps in EPC-026 and EPC-027).
    `apps/editor/src/domain/roadmap/testing/roadmap-repository-contract.ts`) holds the
    Sheets adapter and the in-memory repository (ADR-002 _CHO-079 amendments_).
    `ApiRoadmapRepository` is held at its HTTP boundary by stateless MSW tests
-   (`api-roadmap-repository.test.ts`, `api-roadmap-repository-publish.test.ts`), one
+   (`api-roadmap-repository*.test.ts`), one
    answer per handler, and against the real API by the full-stack E2E suite (step 6);
    `api-error.test.ts` holds `toApiError`'s status and code mappings. No test copies the
    API's rules into a fake (ADR-006 _CHO-079 amendments_).

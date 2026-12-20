@@ -41,6 +41,75 @@ function isReplayedForbidden(replayed: boolean, error: unknown): boolean {
 }
 
 /**
+ * Checks the refusal outcomes shared by both publish and unpublish: a replayed `403`
+ * settles as `unconfirmed`, and a missing or retired roadmap as `roadmap-not-found`.
+ */
+function commonPublicationRefusal(
+  replayed: boolean,
+  error: unknown,
+): { readonly status: "unconfirmed" | "roadmap-not-found" } | null {
+  if (isReplayedForbidden(replayed, error)) return { status: "unconfirmed" }
+  if (isRoadmapGone(error)) return { status: "roadmap-not-found" }
+  return null
+}
+
+/** Validates both snapshot IDs before sending `POST …/publish`, preserving them verbatim. */
+function toPublishRoadmapRequest(
+  input: PublishSnapshotInput,
+): PublishRoadmapRequest {
+  if (input.snapshotId.trim() === "") {
+    throw new AppError("unknown", {
+      message: "Publishing a snapshot requires a non-blank snapshotId",
+    })
+  }
+  if (
+    input.expectedPublishedSnapshotId !== null &&
+    input.expectedPublishedSnapshotId.trim() === ""
+  ) {
+    throw new AppError("unknown", {
+      message:
+        "Publishing a snapshot requires a null or non-blank expectedPublishedSnapshotId",
+    })
+  }
+  return {
+    snapshotId: input.snapshotId,
+    expectedPublishedSnapshotId: input.expectedPublishedSnapshotId,
+  }
+}
+
+/**
+ * Maps a `POST …/publish` refusal to its domain outcome, re-reading the tenant's roadmaps
+ * once on `409 roadmap.publication_conflict` and rethrowing any other error.
+ */
+async function settlePublishRefusal({
+  error,
+  replayed,
+  roadmapUuid,
+  readRoadmaps,
+}: {
+  readonly error: unknown
+  readonly replayed: boolean
+  readonly roadmapUuid: string
+  readonly readRoadmaps: () => Promise<readonly Roadmap[]>
+}): Promise<PinnedPublishResult> {
+  const common = commonPublicationRefusal(replayed, error)
+  if (common !== null) return common
+  if (!(error instanceof ApiError)) throw error
+  if (error.code === "roadmap.snapshot_unreadable") {
+    return { status: "snapshot-unreadable", error }
+  }
+  if (error.code === "roadmap.publication_conflict") {
+    const current = (await readRoadmaps()).find(
+      ({ itemsLocation }) => itemsLocation === roadmapUuid,
+    )
+    return current === undefined
+      ? { status: "roadmap-not-found" }
+      : { status: "changed", roadmap: current }
+  }
+  throw error
+}
+
+/**
  * Shared snapshot-pinned publication (`POST …/publish`) for both `ApiRoadmapRepository`
  * (standalone parity toggle) and `ApiRoadmapScratchRepository` (`publishSnapshot`,
  * STY-185 D9, STY-227 S1): validates both snapshot IDs, replays once on a lost answer,
@@ -60,25 +129,7 @@ export async function sendPinnedPublish({
   readonly input: PublishSnapshotInput
   readonly readRoadmaps: () => Promise<readonly Roadmap[]>
 }): Promise<PinnedPublishResult> {
-  if (input.snapshotId.trim() === "") {
-    throw new AppError("unknown", {
-      message: "Publishing a snapshot requires a non-blank snapshotId",
-    })
-  }
-  if (
-    input.expectedPublishedSnapshotId !== null &&
-    input.expectedPublishedSnapshotId.trim() === ""
-  ) {
-    throw new AppError("unknown", {
-      message:
-        "Publishing a snapshot requires a null or non-blank expectedPublishedSnapshotId",
-    })
-  }
-
-  const body: PublishRoadmapRequest = {
-    snapshotId: input.snapshotId,
-    expectedPublishedSnapshotId: input.expectedPublishedSnapshotId,
-  }
+  const body = toPublishRoadmapRequest(input)
   const sent = await sendReplayingOnce((idempotencyKey) =>
     http.post(
       `${tenantPath}/roadmaps/${encodeURIComponent(roadmapUuid)}/publish`,
@@ -98,26 +149,12 @@ export async function sendPinnedPublish({
       replayed: sent.replayed,
     }
   }
-
-  const { error, replayed } = sent
-  if (isReplayedForbidden(replayed, error)) {
-    return { status: "unconfirmed" }
-  }
-  if (isRoadmapGone(error)) return { status: "roadmap-not-found" }
-  if (error instanceof ApiError) {
-    if (error.code === "roadmap.publication_conflict") {
-      const current = (await readRoadmaps()).find(
-        ({ itemsLocation }) => itemsLocation === roadmapUuid,
-      )
-      return current === undefined
-        ? { status: "roadmap-not-found" }
-        : { status: "changed", roadmap: current }
-    }
-    if (error.code === "roadmap.snapshot_unreadable") {
-      return { status: "snapshot-unreadable", error }
-    }
-  }
-  throw error
+  return settlePublishRefusal({
+    error: sent.error,
+    replayed: sent.replayed,
+    roadmapUuid,
+    readRoadmaps,
+  })
 }
 
 /**
@@ -158,11 +195,7 @@ export async function sendUnpublish({
       replayed: sent.replayed,
     }
   }
-
-  const { error, replayed } = sent
-  if (isReplayedForbidden(replayed, error)) {
-    return { status: "unconfirmed" }
-  }
-  if (isRoadmapGone(error)) return { status: "roadmap-not-found" }
-  throw error
+  const common = commonPublicationRefusal(sent.replayed, sent.error)
+  if (common !== null) return common
+  throw sent.error
 }

@@ -45,7 +45,7 @@ At commit `3ac112410`:
 
 ### Departures
 
-- **Shared `TenantApiContext` consolidation**: hoisted `TenantApiContext` out of `api-roadmap/context.ts` into `apps/editor/src/infrastructure/roadmaps-api/tenant-api-context.ts` (alongside `createTenantApiContext` and `roadmapPath`) so `ApiRoadmapRepository` and `ApiRoadmapScratchRepository` share one tenant-path and roadmap-UUID encoding helper instead of carrying duplicate context types.
+- **Shared `TenantApiContext` consolidation**: hoisted `TenantApiContext` out of `api-roadmap/context.ts` into `apps/editor/src/infrastructure/roadmaps-api/tenant-api-context.ts` (alongside `createTenantApiContext` and `roadmapPath`) so `ApiRoadmapRepository` and `ApiRoadmapScratchRepository` share one context constructor and `api-roadmap/items.ts` plus `api-scratch/{scratch,save}.ts` share `roadmapPath` (`publish-snapshot.ts` and the untouched snapshots, assignments and members repositories keep their existing path encoding out of scope).
 - `ApiRoadmapScratchRepository` decomposes into internal stateless modules under `api-scratch/` (`scratch.ts`, `save.ts`) while keeping `publishSnapshot` and `unpublishRoadmap` delegating directly to the already-extracted shared `publish-snapshot.ts` module rather than adding a shallow wrapper file (`CHO-119` D6). `api-roadmap-scratch-repository.test.ts` splits along those exact three seams (`scratch`, `save`, `publish`) with a shared stateless typed MSW harness (`testing/api-scratch-harness.ts`).
 
 ### Measurements

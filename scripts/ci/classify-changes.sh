@@ -17,7 +17,8 @@
 # lockfile, the workflows and a directory under apps/ that is no app included (STY-087 S5,
 # STY-088 S4, STY-090 S10, STY-092 S8, STY-157 S7, CHO-062, CHO-072, CHO-104, CHO-135).
 # `image-deps` fails closed too: it is false for the documentation, agents'
-# configuration and scripts, root tests, accepted findings, duplicate-code files and shared fixtures above, and
+# configuration and scripts, root tests, accepted findings, duplicate-code files and
+# shared fixtures above, and
 # for paths in an app's directory or packages/api-types/ other than an image's Dockerfile,
 # ignore file, manifest, lockfile or Python version, so source an image copies leaves it
 # false, the dependency audit's to scan after merge; any other path, the default branch's

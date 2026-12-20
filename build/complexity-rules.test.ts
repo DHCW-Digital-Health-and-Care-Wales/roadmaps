@@ -121,24 +121,6 @@ describe("complexityRules", () => {
     expect(await lint(nestedBlocks(4))).toEqual([])
   })
 
-  it("rejects identical functions", async () => {
-    expect(await lint(IDENTICAL_FUNCTIONS)).toEqual([
-      "sonarjs/no-identical-functions",
-    ])
-  })
-
-  it("rejects duplicated if/else branches", async () => {
-    expect(await lint(DUPLICATED_BRANCHES)).toEqual([
-      "sonarjs/no-duplicated-branches",
-    ])
-  })
-
-  it("rejects all-duplicated branches", async () => {
-    expect(await lint(ALL_DUPLICATED_BRANCHES)).toEqual([
-      "sonarjs/no-all-duplicated-branches",
-    ])
-  })
-
   it.each([
     "src/example.ts",
     "src/example.tsx",
@@ -147,19 +129,23 @@ describe("complexityRules", () => {
   ])(
     "enforces complexity and duplication rules and passes compliant code on %s",
     async (filePath) => {
-      expect(await lint(sequentialBranches(16), filePath)).toEqual([
-        "sonarjs/cognitive-complexity",
-      ])
-      expect(await lint(IDENTICAL_FUNCTIONS, filePath)).toEqual([
-        "sonarjs/no-identical-functions",
-      ])
-      expect(await lint(DUPLICATED_BRANCHES, filePath)).toEqual([
-        "sonarjs/no-duplicated-branches",
-      ])
-      expect(await lint(ALL_DUPLICATED_BRANCHES, filePath)).toEqual([
-        "sonarjs/no-all-duplicated-branches",
-      ])
-      expect(await lint(COMPLIANT_CODE, filePath)).toEqual([])
+      expect(
+        await lint(sequentialBranches(16), filePath),
+        "cognitive complexity",
+      ).toEqual(["sonarjs/cognitive-complexity"])
+      expect(
+        await lint(IDENTICAL_FUNCTIONS, filePath),
+        "identical functions",
+      ).toEqual(["sonarjs/no-identical-functions"])
+      expect(
+        await lint(DUPLICATED_BRANCHES, filePath),
+        "duplicated branches",
+      ).toEqual(["sonarjs/no-duplicated-branches"])
+      expect(
+        await lint(ALL_DUPLICATED_BRANCHES, filePath),
+        "all-duplicated branches",
+      ).toEqual(["sonarjs/no-all-duplicated-branches"])
+      expect(await lint(COMPLIANT_CODE, filePath), "compliant code").toEqual([])
     },
   )
 })

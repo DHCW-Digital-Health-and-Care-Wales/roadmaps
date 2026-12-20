@@ -24,7 +24,10 @@ infrastructure that hosts the API and the editor (`infra/`).
 3. Run the checks: `pnpm format:check`, and the `typecheck`, `lint` and `test` scripts of
    each app you changed (`pnpm editor:test`, `pnpm site:test`, `pnpm api:test`, …), with
    its E2E suites. `pnpm typecheck && pnpm lint && pnpm test` runs every app's. Run
-   `pnpm knip` too. Some checks need more than Node:
+   `pnpm knip` and `pnpm repo:duplication` too (cross-file duplication checks run in CI
+   rather than pre-commit; extract duplicated logic when it fails, or run
+   `pnpm repo:duplication:update` to refresh or prune `.jscpd-baseline.json` for an
+   intentional or removed clone). Some checks need more than Node:
    - `pnpm api:test` starts its database in Docker, so it needs Docker running.
    - The editor has a suite per data source: `pnpm editor:test:e2e` (Google Sheets,
      faked) and `pnpm editor:test:e2e:api` (the API, faked in the browser). After a

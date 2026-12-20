@@ -121,9 +121,13 @@ interface ReactAppOptions {
   /** Functions besides React's own that wrap a component, such as a router's `createLink`. */
   extraHOCs?: string[]
   /**
-   * Temporary `EPC-028` escape hatch for retiring Google Sheets paths only; `EPC-028`
-   * step 4 deletes this option from `eslint.base.ts` and both apps. Any non-Sheets
-   * exception must follow `CHO-119` D7 (`lint-exceptions.test.ts`), not this list.
+   * Temporary `EPC-028` escape hatch for retiring Google Sheets paths only, exempting
+   * them from `complexityRules` (cognitive complexity, nesting depth and the three
+   * `sonarjs` intra-file duplication rules). `EPC-028` step 4 deletes this option from
+   * `eslint.base.ts` and both apps, removes the matching retiring-Sheets ignore entries
+   * from `.jscpd.json`, and prunes obsolete fingerprints from `.jscpd-baseline.json`
+   * with `pnpm repo:duplication:update`. Any non-Sheets exception must follow
+   * `CHO-119` D7 (`lint-exceptions.test.ts`), not this list.
    */
   retiringSheetsComplexityIgnores?: string[]
 }

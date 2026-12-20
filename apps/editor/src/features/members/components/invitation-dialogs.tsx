@@ -2,7 +2,6 @@ import type { UseQueryResult } from "@tanstack/react-query"
 import { useEffect, useRef } from "react"
 import { useTranslation } from "react-i18next"
 
-import { Alert, AlertContent, AlertDescription } from "@/components/ui/alert"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -25,62 +24,11 @@ import type { Member } from "@/domain/members/member"
 import { useSessionAction } from "@/features/auth/session-action"
 import { ContentText } from "@/features/roadmaps/components/content-text"
 
-import type { useInvitationWrite } from "../use-invitation-write"
+import type { InvitationWrite } from "../use-invitation-write"
 import { InvitationForm } from "./invitation-form"
-import { PendingInvitations } from "./pending-invitations"
 import { ShareInvitation } from "./share-invitation"
 
-export type InvitationPanel = "create" | Invitation | null
-export type InvitationWrite = ReturnType<typeof useInvitationWrite>
-export type InvitationNoticeKey =
-  | Exclude<
-      NonNullable<InvitationWrite["problem"]>,
-      "domain" | "providerDisabled"
-    >
-  | "createGone"
-  | "reissueDomain"
-  | "reissueProvider"
-
-export function InvitationPendingSection({
-  notice,
-  connected,
-  invitations,
-  roles,
-  busy,
-  onReissue,
-  onRevoke,
-}: {
-  notice: InvitationNoticeKey | undefined
-  connected: boolean
-  invitations: UseQueryResult<Invitation[]>
-  roles: MemberRole[] | undefined
-  busy: boolean
-  onReissue: (invitation: Invitation, from: HTMLElement) => void
-  onRevoke: ((invitation: Invitation, opener: HTMLElement) => void) | undefined
-}) {
-  const { t } = useTranslation()
-  return (
-    <>
-      {notice && (
-        <Alert variant="warning">
-          <AlertContent>
-            <AlertDescription>{t(`members.invite.${notice}`)}</AlertDescription>
-          </AlertContent>
-        </Alert>
-      )}
-      {connected && (
-        <PendingInvitations
-          invitations={invitations}
-          roles={roles}
-          busy={busy}
-          onReissue={onReissue}
-          onRevoke={onRevoke}
-        />
-      )}
-    </>
-  )
-}
-
+/** The reissue confirmation and the invite / share-link side panel. */
 export function InvitationDialogs({
   tenant,
   sender,

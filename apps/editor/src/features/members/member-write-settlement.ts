@@ -15,17 +15,19 @@ import type { AppErrorKind } from "@/lib/errors"
 
 import { writeAssignments, type AssignmentsWritten } from "./assignment-writes"
 import {
-  checkOwnMembership,
   holdRole,
   holdWrite,
-  leftOnCheck,
   readAgainNow,
   refetch,
   refetchAssignments,
   refetchInvitations,
-  settleOwnRole,
   stillListed,
 } from "./member-write-cache"
+import {
+  checkOwnMembership,
+  leftOnCheck,
+  settleOwnRole,
+} from "./member-write-session"
 import type {
   Bound,
   ChangedRole,
@@ -161,7 +163,7 @@ async function settleAssignmentsWritten(
   if (failed.why === "forbidden" || failed.why === "notFound") {
     if (!(await checkOwnMembership(deps, bound)) || bound.scope.letGo())
       return {}
-    if (failed.why === "notFound" && !(await stillListed(deps, member, bound)))
+    if (failed.why === "notFound" && !(await stillListed(deps, bound, member)))
       return { notice: { kind: "memberGone", name: member.displayName } }
   }
   return {

@@ -9,14 +9,17 @@ import type { Member } from "@/domain/members/member"
 import { useSessionAction } from "@/features/auth/session-action"
 
 import type { ManagementLists } from "../use-management-lists"
-import { useInvitationWrite } from "../use-invitation-write"
 import {
-  InvitationDialogs,
+  useInvitationWrite,
+  type InvitationWrite,
+} from "../use-invitation-write"
+import { InvitationDialogs } from "./invitation-dialogs"
+import {
   InvitationPendingSection,
   type InvitationNoticeKey,
-  type InvitationPanel,
-  type InvitationWrite,
-} from "./invitation-dialogs"
+} from "./pending-invitations"
+
+type InvitationPanel = "create" | Invitation | null
 
 interface Options {
   tenant: TenantMembership

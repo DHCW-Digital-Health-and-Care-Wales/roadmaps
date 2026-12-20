@@ -39,6 +39,7 @@ function privateEditsLine(
   warnings: ReturnType<typeof roleChangeWarnings>,
   { name, self, assignments, changed }: RoleChangeWarningContext,
 ): string | null {
+  // `keepsPrivateEdits` and `deletesPrivateEdits` are mutually exclusive in `roleChangeWarnings`.
   if (warnings.keepsPrivateEdits) {
     if (assignments !== undefined && assignments <= 0) return null
     return t(

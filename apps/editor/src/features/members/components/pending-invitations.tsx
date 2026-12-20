@@ -2,6 +2,7 @@ import type { UseQueryResult } from "@tanstack/react-query"
 import { useRef } from "react"
 import { useTranslation } from "react-i18next"
 
+import { Alert, AlertContent, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -9,8 +10,18 @@ import type { Invitation, MemberRole } from "@/domain/members/invitation"
 import { useSessionAction } from "@/features/auth/session-action"
 import { formatDateAndTime } from "@/i18n/format-date-time"
 
+import type { InvitationWrite } from "../use-invitation-write"
 import { ListLoadError } from "./list-load-error"
 import { RoleBadge } from "./role-badge"
+
+export type InvitationNoticeKey =
+  | Exclude<
+      NonNullable<InvitationWrite["problem"]>,
+      "domain" | "providerDisabled"
+    >
+  | "createGone"
+  | "reissueDomain"
+  | "reissueProvider"
 
 interface PendingProps {
   invitations: UseQueryResult<Invitation[]>
@@ -21,7 +32,43 @@ interface PendingProps {
   onRevoke?: ((invitation: Invitation, opener: HTMLElement) => void) | undefined
 }
 
-export function PendingInvitations({
+/** The invitation outcome warning (when the form isn't open) above the pending list. */
+export function InvitationPendingSection({
+  notice,
+  connected,
+  invitations,
+  roles,
+  busy,
+  onReissue,
+  onRevoke,
+}: PendingProps & {
+  notice: InvitationNoticeKey | undefined
+  connected: boolean
+}) {
+  const { t } = useTranslation()
+  return (
+    <>
+      {notice && (
+        <Alert variant="warning">
+          <AlertContent>
+            <AlertDescription>{t(`members.invite.${notice}`)}</AlertDescription>
+          </AlertContent>
+        </Alert>
+      )}
+      {connected && (
+        <PendingInvitations
+          invitations={invitations}
+          roles={roles}
+          busy={busy}
+          onReissue={onReissue}
+          onRevoke={onRevoke}
+        />
+      )}
+    </>
+  )
+}
+
+function PendingInvitations({
   invitations,
   roles,
   busy,

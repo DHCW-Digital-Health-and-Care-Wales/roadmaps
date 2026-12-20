@@ -25,7 +25,7 @@ import {
   type RoadmapAccess,
 } from "../assignment-draft"
 import type { MemberRoadmaps } from "../use-member-roadmaps"
-import type { MemberProblem } from "../member-write-types"
+import type { MemberProblem } from "../use-member-write"
 import { AssignedRoadmapsChecklist } from "./assigned-roadmaps-checklist"
 import { AssignmentsAlert } from "./assignments-alert"
 import { ListLoadError } from "./list-load-error"

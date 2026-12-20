@@ -89,7 +89,7 @@ interface LeadWriteDeps {
 }
 
 /** Reads the tenant's assignments and roadmaps again, failed or not. */
-async function readAgain(client: QueryClient, bound: Bound) {
+async function readAgain({ client }: LeadWriteDeps, bound: Bound) {
   if (bound.scope.letGo()) return
   await Promise.allSettled([
     client.invalidateQueries({
@@ -105,7 +105,10 @@ async function readAgain(client: QueryClient, bound: Bound) {
  * Fallback when the read after a self-unassignment brought no fresh roadmap list: takes
  * editing and scratch presence away in the cached list so the page turns view only.
  */
-function withdrawEditing(client: QueryClient, { tenantSlug, roadmap }: Bound) {
+function withdrawEditing(
+  { client }: LeadWriteDeps,
+  { tenantSlug, roadmap }: Bound,
+) {
   client.setQueryData<Roadmap[]>(roadmapKeysFor(tenantSlug).list(), (read) =>
     read?.map((each) =>
       each.id === roadmap.id
@@ -116,22 +119,23 @@ function withdrawEditing(client: QueryClient, { tenantSlug, roadmap }: Bound) {
 }
 
 /** Checks the session, as the person's access may have changed, then reads again. */
-async function recheck({ client, auth }: LeadWriteDeps, bound: Bound) {
-  await auth.refreshSession()
-  void readAgain(client, bound)
+async function recheck(deps: LeadWriteDeps, bound: Bound) {
+  await deps.auth.refreshSession()
+  void readAgain(deps, bound)
 }
 
 /**
  * Re-reads the tenant's assignments and roadmaps and returns only data updated by this
  * read (never stale pre-read cache entries, STY-198 S3).
  */
-async function readAgainFresh(client: QueryClient, bound: Bound) {
+async function readAgainFresh(deps: LeadWriteDeps, bound: Bound) {
+  const { client } = deps
   const assignmentsKey = assignmentKeysFor(bound.tenantSlug)
   const listKey = roadmapKeysFor(bound.tenantSlug).list()
   const beforeAssignments =
     client.getQueryState(assignmentsKey)?.dataUpdatedAt ?? 0
   const beforeList = client.getQueryState(listKey)?.dataUpdatedAt ?? 0
-  await readAgain(client, bound)
+  await readAgain(deps, bound)
   if (bound.scope.letGo()) return { letGo: true as const }
   const assignmentsState =
     client.getQueryState<RoadmapAssignments>(assignmentsKey)
@@ -151,7 +155,7 @@ async function readAgainFresh(client: QueryClient, bound: Bound) {
 }
 
 function discardLostEditAccess(
-  client: QueryClient,
+  deps: LeadWriteDeps,
   bound: Bound,
   hasFreshRoadmap: boolean,
 ): boolean {
@@ -162,15 +166,15 @@ function discardLostEditAccess(
   bound.scratchSync.detachRoadmap(bound.tenantSlug, id)
   bound.store.discard(id)
   bound.store.clearNotice(id)
-  if (!hasFreshRoadmap) withdrawEditing(client, bound)
+  if (!hasFreshRoadmap) withdrawEditing(deps, bound)
   return discarded
 }
 
 async function settleSelfUnassigned(
-  { client }: LeadWriteDeps,
+  deps: LeadWriteDeps,
   bound: Bound,
 ): Promise<LeadResult> {
-  const fresh = await readAgainFresh(client, bound)
+  const fresh = await readAgainFresh(deps, bound)
   if (fresh.letGo) return { kind: "left", discarded: false }
   // Prefer the server's fresh `canEdit` answer over session-cached `editsAny`, so
   // mid-session promotions and demotions stay truthful (STY-198 S3); fall back to
@@ -178,18 +182,18 @@ async function settleSelfUnassigned(
   const keepsEditing = fresh.roadmap?.canEdit ?? bound.editsAny
   const discarded = keepsEditing
     ? false
-    : discardLostEditAccess(client, bound, fresh.roadmap !== undefined)
+    : discardLostEditAccess(deps, bound, fresh.roadmap !== undefined)
   return { kind: "left", discarded }
 }
 
 async function settleUnconfirmedSelfUnassigned(
-  { client }: LeadWriteDeps,
+  deps: LeadWriteDeps,
   lead: Lead,
   bound: Bound,
 ): Promise<LeadResult> {
   // The person's own: if the read after it no longer names them, it landed, and
   // they left, keeping their pending edits as it wasn't confirmed (D6).
-  const fresh = await readAgainFresh(client, bound)
+  const fresh = await readAgainFresh(deps, bound)
   if (
     fresh.letGo ||
     fresh.assignments === undefined ||
@@ -202,7 +206,7 @@ async function settleUnconfirmedSelfUnassigned(
   // If a fresh roadmap list arrived it already carries the server's `canEdit`;
   // fall back to `withdrawEditing` only when no fresh list arrived and `!editsAny`.
   if (fresh.roadmap === undefined && !bound.editsAny) {
-    withdrawEditing(client, bound)
+    withdrawEditing(deps, bound)
   }
   return { kind: "left", discarded: false }
 }
@@ -215,7 +219,7 @@ async function settleAssigned(
 ): Promise<LeadResult> {
   switch (status) {
     case "assigned":
-      void readAgain(deps.client, bound)
+      void readAgain(deps, bound)
       return { kind: "assigned", name: lead.displayName }
     case "not-eligible":
       void deps.client.invalidateQueries({
@@ -229,7 +233,7 @@ async function settleAssigned(
       await recheck(deps, bound)
       return { kind: "problem", problem: { kind: "notFound" } }
     case "unconfirmed":
-      void readAgain(deps.client, bound)
+      void readAgain(deps, bound)
       return { kind: "problem", problem: { kind: "unconfirmed" } }
   }
 }
@@ -243,14 +247,14 @@ async function settleUnassigned(
   switch (status) {
     case "unassigned":
       if (bound.self) return settleSelfUnassigned(deps, bound)
-      void readAgain(deps.client, bound)
+      void readAgain(deps, bound)
       return { kind: "unassigned", name: lead.displayName }
     case "not-found":
       await recheck(deps, bound)
       return { kind: "problem", problem: { kind: "notFound" } }
     case "unconfirmed":
       if (bound.self) return settleUnconfirmedSelfUnassigned(deps, lead, bound)
-      void readAgain(deps.client, bound)
+      void readAgain(deps, bound)
       return { kind: "problem", problem: { kind: "unconfirmed" } }
   }
 }
@@ -283,7 +287,7 @@ async function settleRefusedLeadChange(
 ): Promise<LeadResult> {
   // A refusal finding nothing may come from in front of the API, with no code (D6).
   if (error === "forbidden" || error === "not-found") await recheck(deps, bound)
-  else void readAgain(deps.client, bound)
+  else void readAgain(deps, bound)
   return { kind: "problem", problem: { kind: "failed", error } }
 }
 

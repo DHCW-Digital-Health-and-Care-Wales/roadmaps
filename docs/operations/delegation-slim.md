@@ -2,6 +2,8 @@
 
 Give each worker a clear outcome, enough context to act independently and a
 boundary for what they can change. Use the roles and models in `.agents/lanes.md`.
+State "Use the slim workflow" in every brief and handoff, including rechecks and
+successor sessions. Name the applicable slim skill or guide for each assignment.
 Keep one writer per file and a shared handoff so another session can pick up
 unfinished work.
 

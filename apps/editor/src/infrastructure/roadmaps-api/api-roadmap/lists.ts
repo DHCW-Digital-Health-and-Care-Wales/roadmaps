@@ -28,8 +28,8 @@ import { AppError, isAppError } from "@/lib/errors"
 import { ApiError } from "../api-error"
 import { toLocalisedText } from "../to-localised-text"
 import { toOrganisation } from "../to-organisation"
+import type { TenantApiContext } from "../tenant-api-context"
 import { createUuid7 } from "../uuid7"
-import type { TenantApiContext } from "./context"
 
 /** A family as the API lists it or answers a write with, as the domain's. */
 function toFamily({ id, name, colour }: RoadmapFamilyResponse): Family {

@@ -7,6 +7,7 @@ import { createApiHttpClient } from "../api-http-client"
 import { ApiRoadmapRepository } from "../api-roadmap-repository"
 import { ApiRoadmapScratchRepository } from "../api-roadmap-scratch-repository"
 import { createRoadmapItemsRevisionStore } from "../roadmap-items-revisions"
+import { PERSON_ID } from "./api-roadmap-harness"
 import { createTestRoadmapResponse } from "./roadmap-response"
 import {
   BOOKING_EDIT,
@@ -16,8 +17,6 @@ import {
   WEARABLES_DORMANT_EDIT,
   WEARABLES_REMOVAL,
 } from "./scratch-fixtures"
-
-const PERSON_ID = "6f1c3a52-8a8e-4c1e-9d55-0b6a3c1e2f40"
 
 export const ROADMAP_RESPONSE = createTestRoadmapResponse()
 export const ROADMAP_UUID = ROADMAP_RESPONSE.id

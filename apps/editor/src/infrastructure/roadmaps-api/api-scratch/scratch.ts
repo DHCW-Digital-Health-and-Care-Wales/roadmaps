@@ -22,14 +22,22 @@ import { AppError } from "@/lib/errors"
 import { ApiError } from "../api-error"
 import { privateScratchWrite } from "../roadmap-scratch"
 import { hydrateScratch } from "../roadmap-scratch-hydration"
-import { type ScratchApiContext, scratchPath } from "./context"
+import { roadmapPath, type TenantApiContext } from "../tenant-api-context"
 
 type FetchStoredScratchResult =
   | {
-      readonly status: "present"
+      readonly status: "stored"
       readonly scratch: StoredRoadmapScratchResponse
     }
   | { readonly status: "absent" | "unreadable" | "not-found" }
+
+/** Path to the caller's private scratch resource for `roadmap`. */
+function scratchPath(
+  context: TenantApiContext,
+  roadmap: Pick<Roadmap, "itemsLocation">,
+): string {
+  return `${roadmapPath(context, roadmap.itemsLocation)}/scratch`
+}
 
 /** Whether `error` is a non-retryable validation or payload-size refusal (`400`/`413`/`422`). */
 function isInvalidScratchWrite(error: unknown): boolean {
@@ -73,7 +81,7 @@ function scratchMutationRefusal(
 
 /** Reads `GET …/scratch` and maps absent, unreadable and not-found outcomes. */
 async function fetchStoredScratch(
-  context: ScratchApiContext,
+  context: TenantApiContext,
   roadmap: Pick<Roadmap, "itemsLocation">,
   { signal }: RepositoryReadOptions = {},
 ): Promise<FetchStoredScratchResult> {
@@ -85,7 +93,7 @@ async function fetchStoredScratch(
     )
     return scratch === null
       ? { status: "absent" }
-      : { status: "present", scratch }
+      : { status: "stored", scratch }
   } catch (error) {
     if (!(error instanceof ApiError)) throw error
     if (error.code === "scratch.unreadable") return { status: "unreadable" }
@@ -96,13 +104,13 @@ async function fetchStoredScratch(
 
 /** Reads the caller's private scratch (`GET …/scratch`) and hydrates it onto `items`. */
 export async function readRoadmapScratch(
-  context: ScratchApiContext,
+  context: TenantApiContext,
   roadmap: Pick<Roadmap, "itemsLocation">,
   items: readonly RoadmapItem[],
   options?: RepositoryReadOptions,
 ): Promise<ReadScratchOutcome> {
   const fetched = await fetchStoredScratch(context, roadmap, options)
-  if (fetched.status !== "present") return fetched
+  if (fetched.status !== "stored") return fetched
   if (
     !Number.isSafeInteger(fetched.scratch.baseRevision) ||
     fetched.scratch.baseRevision < 1
@@ -116,12 +124,12 @@ export async function readRoadmapScratch(
 
 /** Checks whether the caller holds private server edits (`GET …/scratch`) without shared items. */
 export async function checkRoadmapPrivateEdits(
-  context: ScratchApiContext,
+  context: TenantApiContext,
   roadmap: Pick<Roadmap, "itemsLocation">,
   options?: RepositoryReadOptions,
 ): Promise<CheckPrivateEditsOutcome> {
   const fetched = await fetchStoredScratch(context, roadmap, options)
-  if (fetched.status !== "present") return fetched
+  if (fetched.status !== "stored") return fetched
   return hasStoredScratchChanges(fetched.scratch.payload)
     ? { status: "present" }
     : { status: "absent" }
@@ -129,7 +137,7 @@ export async function checkRoadmapPrivateEdits(
 
 /** Writes private edits (`PUT …/scratch`) under `expectedVersion` without replaying on failure. */
 export async function writeRoadmapScratch(
-  context: ScratchApiContext,
+  context: TenantApiContext,
   roadmap: Pick<Roadmap, "itemsLocation">,
   input: WriteScratchInput,
 ): Promise<WriteScratchOutcome> {
@@ -157,7 +165,7 @@ export async function writeRoadmapScratch(
 
 /** Discards the caller's private scratch (`DELETE …/scratch`) without replaying on failure. */
 export async function discardRoadmapScratch(
-  context: ScratchApiContext,
+  context: TenantApiContext,
   roadmap: Pick<Roadmap, "itemsLocation">,
   guard: DiscardScratchGuard,
 ): Promise<DiscardScratchOutcome> {

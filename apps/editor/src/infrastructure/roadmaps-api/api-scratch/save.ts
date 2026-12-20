@@ -23,11 +23,11 @@ import { ApiError } from "../api-error"
 import { saveRefusalWrite } from "../roadmap-scratch"
 import { refusedSave } from "../save-refusals"
 import { sendReplayingOnce } from "../send-replaying-once"
+import { roadmapPath, type TenantApiContext } from "../tenant-api-context"
 import { toRoadmap } from "../to-roadmap"
 import { createUuid7 } from "../uuid7"
-import { roadmapPath, type ScratchApiContext } from "./context"
 
-export type SaveRoute = "save" | "save-and-publish"
+type SaveRoute = "save" | "save-and-publish"
 
 interface PreparedTagResolution {
   readonly requestedId: string
@@ -68,7 +68,7 @@ function prepareTagResolutions(
 
 /** Resolves active pending tags via `POST /tags` at Save time without replaying on failure. */
 export async function resolvePendingTags(
-  context: ScratchApiContext,
+  context: TenantApiContext,
   tags: readonly TagResolutionRequest[],
 ): Promise<ResolveTagsOutcome> {
   const prepared = prepareTagResolutions(tags)
@@ -190,7 +190,7 @@ function settleSaveRefusal(
 
 /** Sends a single-replay `POST …/save` or `POST …/save-and-publish` for `roadmap`. */
 export async function postRoadmapSave(
-  context: ScratchApiContext,
+  context: TenantApiContext,
   roadmap: Pick<Roadmap, "itemsLocation">,
   route: SaveRoute,
   input: SaveDraftInput,
@@ -198,7 +198,7 @@ export async function postRoadmapSave(
   const body = prepareSaveRequest(input)
   const saved = await sendReplayingOnce((idempotencyKey) =>
     context.http.post(
-      `${roadmapPath(context, roadmap)}/${route}`,
+      `${roadmapPath(context, roadmap.itemsLocation)}/${route}`,
       zRoadmapResponse,
       { body, idempotencyKey },
     ),

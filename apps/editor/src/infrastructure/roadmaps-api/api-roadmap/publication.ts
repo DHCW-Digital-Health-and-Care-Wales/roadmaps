@@ -8,7 +8,7 @@ import type { RepositoryReadOptions } from "@/domain/roadmap/roadmap-repository"
 import { AppError } from "@/lib/errors"
 
 import { sendPinnedPublish, sendUnpublish } from "../publish-snapshot"
-import type { TenantApiContext } from "./context"
+import type { TenantApiContext } from "../tenant-api-context"
 
 interface PublicationResourceOptions {
   readonly context: TenantApiContext

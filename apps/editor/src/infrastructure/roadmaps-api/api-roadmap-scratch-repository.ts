@@ -21,7 +21,6 @@ import type {
 } from "@/domain/roadmap/roadmap-scratch-repository"
 
 import type { ApiHttpClient } from "./api-http-client"
-import type { ScratchApiContext } from "./api-scratch/context"
 import { postRoadmapSave, resolvePendingTags } from "./api-scratch/save"
 import {
   checkRoadmapPrivateEdits,
@@ -31,6 +30,10 @@ import {
 } from "./api-scratch/scratch"
 import { sendPinnedPublish, sendUnpublish } from "./publish-snapshot"
 import type { RoadmapItemsRevisionReader } from "./roadmap-items-revisions"
+import {
+  createTenantApiContext,
+  type TenantApiContext,
+} from "./tenant-api-context"
 import { toRoadmap } from "./to-roadmap"
 
 interface ApiRoadmapScratchRepositoryOptions {
@@ -53,7 +56,7 @@ interface ApiRoadmapScratchRepositoryOptions {
  * Each roadmap is named by the API's UUID (`Roadmap.itemsLocation`).
  */
 export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
-  readonly #context: ScratchApiContext
+  readonly #context: TenantApiContext
   readonly #itemsRevisions: RoadmapItemsRevisionReader
 
   constructor({
@@ -61,10 +64,7 @@ export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
     tenantSlug,
     itemsRevisions,
   }: ApiRoadmapScratchRepositoryOptions) {
-    this.#context = {
-      http,
-      tenantPath: `/tenants/${encodeURIComponent(tenantSlug)}`,
-    }
+    this.#context = createTenantApiContext(http, tenantSlug)
     this.#itemsRevisions = itemsRevisions
   }
 

@@ -325,12 +325,15 @@ function overlayDetailsBase(
     : { en: detailsOf(baseEn), cy: currentDetails.cy }
 }
 
-/** Hydrates `title` and optional text fields onto `itemFields` and the overlaid base item. */
+/** Hydrates `title` and optional text fields, returning the hydrated field map and overlaid base item. */
 function hydrateItemTextFields(
   currentItem: RoadmapItem,
   fields: ScratchItemFieldChangesResponse,
-  itemFields: ItemChanges["fields"],
-): RoadmapItem | null {
+): {
+  readonly fields: ItemChanges["fields"]
+  readonly baseItem: RoadmapItem
+} | null {
+  const itemFields: ItemChanges["fields"] = {}
   let baseItem: RoadmapItem = { ...currentItem }
   if (fields.title !== null) {
     if (fields.title.base.trim() === "" || fields.title.value.trim() === "") {
@@ -355,7 +358,7 @@ function hydrateItemTextFields(
       overlaidText[field] = overlayOptionalText(baseItem[field], change.base)
     }
   }
-  return { ...baseItem, ...overlaidText }
+  return { fields: itemFields, baseItem: { ...baseItem, ...overlaidText } }
 }
 
 /** Resolves an edited item's `tagIds` base (tenant only) and pending value tags. */
@@ -392,9 +395,10 @@ function hydrateItemChange(
   fields: ScratchItemFieldChangesResponse,
   tags: ScratchTagResolver,
 ): ItemChanges | "empty" | "unreadable" {
-  const itemFields: ItemChanges["fields"] = {}
-  let baseItem = hydrateItemTextFields(currentItem, fields, itemFields)
-  if (baseItem === null) return "unreadable"
+  const hydratedText = hydrateItemTextFields(currentItem, fields)
+  if (hydratedText === null) return "unreadable"
+  const itemFields: ItemChanges["fields"] = { ...hydratedText.fields }
+  let baseItem = hydratedText.baseItem
 
   if (fields.placement !== null) {
     itemFields.placement = {

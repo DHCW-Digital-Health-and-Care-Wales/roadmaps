@@ -1,11 +1,11 @@
 # CHO-134: Keep tag history in change summaries rather than `'lists'` snapshots
 
-- **Status**: Needs grilling — move `tags` out of `'lists'` snapshots (`schema_version = 4`) and skip snapshots on tag-only change sets, amending `ADR-015` ahead of `CHO-082` (Q1–Q2)
+- **Status**: Proposed — move `tags` out of `'lists'` snapshots (`schema_version = 4`), skip snapshots on tag-only and empty `'lists'` writes via `change_summaries` (`entity_type <> 'tag'`), revoke `roadmaps_history_definer`'s `tags` `SELECT`/policy, and record the v4-only `ADR-015` amendment ahead of `CHO-082` (D1–D5)
 - **Type**: Chore + Docs
 - **Area**: API + Docs
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../EPC-026-roadmaps-lists-and-versioned-api/README.md)
 - **Depends on**: [STY-157](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-157-unauthenticated-public-read-api-for-published-roadmaps.md) (Done)
-- **Binding ADRs**: ADR-015 §History, §Publication, §Roles, operation and data protection; ADR-017 §Migrations
+- **Binding ADRs**: ADR-015 §History, §Publication, §Roles, operation and data protection, §What enforces this; ADR-017 §Migrations
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
@@ -19,109 +19,168 @@ created by every Product Lead and never deleted: copying the whole tag table on 
 makes future `content:redact` of a tag name rewrite thousands of large snapshots.
 
 Meanwhile `record_lists_change_summary()` already writes `O(1)` per-row `change_summaries`
-(`added` / `changed` on `name_en`, `name_cy`, `retired_at`) on every tag write, and zero
-runtime code reads `'lists'` snapshots today. Done is an `ADR-015` amendment and migration
-moving `'lists'` snapshots to `schema_version = 4` (`families`, `categories` and
-`organisations` only), skipping snapshot creation on tag-only `'lists'` change sets so
-tag history lives strictly in `change_summaries`, unblocking `CHO-082`'s `10,000`-tag cap
-and `STY-242`–`STY-244`'s `schema_version = 4` snapshot contracts before go-live.
+(`added` / `changed` / `removed` on `name_en`, `name_cy`, `retired_at`) on every tag
+write, and zero runtime code reads `'lists'` snapshots today. Done is an upgrade-only
+Alembic migration moving `'lists'` snapshots to `schema_version = 4` (`families`,
+`categories` and `organisations` only), skipping snapshot creation when a `'lists'`
+change set wrote no non-tag `change_summaries` row (`entity_type <> 'tag'`), revoking
+`roadmaps_history_definer`'s unused `SELECT` grant and `history_definer_select` policy on
+`public.tags`, and recording the v4-only `ADR-015` amendment (alongside `STY-192` and
+`docs/analysis/identity-threat-model.md`), unblocking `CHO-082`'s `10,000`-tag cap and
+`STY-242`–`STY-244`'s `schema_version = 4` contracts before go-live.
 
 ## Measurement
 
-At commit `1a1695dd2`:
+Originally recorded at `1a1695dd2` and re-verified at `40a3e75ef`:
 
-| Area                                                                                      | Measurement                                                                                                                                                                                                                                                         | Verdict                                                                                                                 |
-| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `apps/api/src/roadmaps_api/migrations/versions/0015_site_reader_categories.sql`           | `sign_off_lists_change_set_internal` writes `schema_version = 3` snapshots holding `families`, `categories`, `organisations` and `tags` on every `'lists'` sign-off                                                                                                 | Move to `schema_version = 4` omitting `tags`; skip snapshot on tag-only writes                                          |
-| `apps/api/src/roadmaps_api/migrations/versions/0015_site_reader_categories.sql` (summary) | `record_lists_change_summary()` already inserts `added`/`changed` rows for `entity_type = 'tag'` (`name_en`, `name_cy`, `retired_at`), indexed by `ix_change_summaries_tenant_id_entity`                                                                            | Reuse existing `O(1)` trigger summaries as the authoritative tag history                                                |
-| `apps/api/src/roadmaps_api/` (`rg` on `scope = 'lists'` / `lists_revision`)               | Zero runtime code reads `'lists'` snapshots (`PublicReadService` and `SnapshotListsRepository` read live list rows; only `STY-192` `Placeholder` plans historical `lists_revision` resolution)                                                                      | Safe to ship before go-live (`CHO-080` D4) with zero runtime reader breakage                                            |
-| `apps/api/src/roadmaps_api/migrations/versions/0008_organisations_and_tags.py`            | Grants `roadmaps_history_definer` column-scoped `SELECT (id, tenant_id, name_en, name_cy, retired_at)` + `history_definer_select` policy on `tags` solely for building `'lists'` snapshots; `roadmaps_history_definer` already holds `SELECT` on `change_summaries` | Review revoking `tags` snapshot grant/policy in Q2 (table-level `REVOKE SELECT` removes column grants in PostgreSQL 18) |
+| Area                                                                                                                          | Measurement                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Verdict                                                                                                                                                                                         |
+| ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api/src/roadmaps_api/migrations/versions/0015_site_reader_categories.sql`                                               | `sign_off_lists_change_set_internal` is the sole `roadmaps_history_definer` routine reading `public.tags`, writing `schema_version = 3` snapshots holding `families`, `categories`, `organisations` and `tags` on every `'lists'` sign-off                                                                                                                                                                                                                                                                                                                                                                                                                            | Replace with `schema_version = 4` omitting `tags`; skip snapshot unless `EXISTS (… change_summaries … entity_type <> 'tag')`                                                                    |
+| `0004_families_and_categories.sql` & `0015_site_reader_categories.sql` (triggers)                                             | `guard_lists_working_write()` and `record_lists_change_summary()` (`AFTER … FOR EACH ROW`, non-deferred) read only `NEW`/`OLD` trigger variables (never `SELECT` from `public.tags`, matching the five access tables); `roadmaps_history_definer` already holds `SELECT` + `history_definer_select` on `change_summaries` (`ix_change_summaries_tenant_id_change_set_id`, `ix_change_summaries_tenant_id_entity`)                                                                                                                                                                                                                                                     | Reuse existing `O(1)` trigger summaries as both authoritative tag history and the non-tag `EXISTS` signal at sign-off                                                                           |
+| `apps/api/src/roadmaps_api/` & `apps/api/tests/integration/`                                                                  | Zero runtime code reads `'lists'` snapshots (`PublicReadService`, `RoadmapSnapshotsService`, `SnapshotListsRepository` read live list rows and `'roadmap'` snapshots only; `roadmaps_site_reader` restrictive RLS hides them). Tests reading v3 or tag-only `'lists'` snapshots: `test_snapshots.py`, `test_tag_writes.py`, `test_family_writes.py`, `test_sheets_import.py`, `test_schema_and_privileges.py` and `test_publications.py:79-90` (seeds only a `Tag` in `lists_change_set` and queries `Snapshot.id`); `test_lists_change_sets.py` and `test_sheets_import.py` sign off empty `'lists'` change sets; `test_plpgsql_check.py` runs under `pnpm api:test` | Safe to ship before go-live (`CHO-080` D4) with zero runtime reader breakage; seed a reference-list entry in `test_publications.py` and allow empty sign-offs with no snapshot                  |
+| `apps/api/src/roadmaps_api/migrations/versions/0008_organisations_and_tags.py` & `docs/analysis/identity-threat-model.md:274` | Grants `roadmaps_history_definer` column-scoped `SELECT (id, tenant_id, name_en, name_cy, retired_at)` + `history_definer_select` (`USING (true)`) on `public.tags` solely for building `'lists'` snapshots; `identity-threat-model.md:274` documents that grant                                                                                                                                                                                                                                                                                                                                                                                                      | Revoke `SELECT` (clearing column grants) and `DROP POLICY history_definer_select` on `public.tags` in the same migration; update `test_schema_and_privileges.py` and `identity-threat-model.md` |
 
 ## Acceptance criteria
 
-### S1: `'lists'` snapshots (`schema_version = 4`) exclude `tags` and tag-only writes store no snapshot
+### S1: `'lists'` snapshots (`schema_version = 4`) exclude `tags`, tag-only and empty writes store no snapshot, and unused definer `tags` read access is revoked
 
-**Given** an upgraded PostgreSQL 18 database with `sign_off_lists_change_set_internal`
-replaced in an upgrade-only Alembic migration (under `roadmaps_history_definer`, keeping
-existing `schema_version` 1–3 snapshots untouched as stored)
-**When** a `'lists'` change set is signed off
+**Given** an upgraded PostgreSQL 18 database with a new upgrade-only Alembic migration
+(`0022_<slug>`, `<= 32` chars for `alembic_version.version_num`) that replaces
+`sign_off_lists_change_set_internal` under `roadmaps_history_definer` (`ddl.as_definer`),
+never rewrites existing `public.snapshots` rows, and in the same migration transaction
+(after replacing the function, running as `roadmaps_owner` outside `ddl.as_definer` —
+because `roadmaps_owner` is the grantor and a `REVOKE` issued as the definer is a silent
+no-op) executes `REVOKE SELECT ON public.tags FROM roadmaps_history_definer` (clearing
+all column-level `SELECT` grants) and `DROP POLICY history_definer_select ON public.tags`
+**When** a `'lists'` change set (`kind` `'list_change'`, `'import'` or `'migration'`, and
+future `'redaction'`) is signed off
 **Then**:
 
-- If the change set touched `families`, `categories` or `organisations` (including
-  `POST`/`PATCH /families`, future `STY-242`–`STY-244` writes, and `roadmaps-import-sheets`
-  `'import'` batches), `sign_off_lists_change_set_internal` stores one `schema_version = 4`
-  `'lists'` snapshot whose `content` holds `families`, `categories` and `organisations`
-  only (never `tags`)
-- If the change set touched only `tags` (such as `POST /tags`, or a future tag rename /
-  retire / reinstate), it signs off the change set (`change_sets` + `change_summaries` +
-  `change_set_signoffs`), advances `tenant_scopes('lists').revision` by 1, and stores
-  **no** row in `snapshots` (per Q1's settled detection/kind rule)
-- `record_lists_change_summary()` continues recording every `added` and `changed` row for
-  `entity_type = 'tag'` (`name_en`, `name_cy`, `retired_at`), including on
-  `roadmaps-import-sheets` `'import'` runs, so every tag's full history at any
+- After its open-change-set check, `sign_off_lists_change_set_internal` checks
+  `EXISTS (SELECT 1 FROM public.change_summaries WHERE tenant_id = p_tenant_id AND change_set_id = p_change_set_id AND entity_type <> 'tag')`
+- When true (the change set touched `families`, `categories` or `organisations` —
+  including `POST`/`PATCH /families`, future `STY-242`–`STY-244` writes, `tools/seed`
+  (`'list_change'`, `'system'`) and `roadmaps-import-sheets` `'import'` batches),
+  `sign_off_lists_change_set_internal` stores one `schema_version = 4` `'lists'`
+  snapshot whose `content` holds `families`, `categories` and `organisations` only
+  (never `tags`)
+- When false (the change set touched only `tags`, such as `POST /tags` or a future tag
+  rename / retire / reinstate / redaction, or wrote no allow-listed columns / was empty),
+  `sign_off_lists_change_set_internal` signs off the change set (already opened at
+  `tenant_scopes('lists').revision + 1` by `open_lists_change_set_internal`, with any
+  `change_summaries` written by the triggers) by inserting only its
+  `change_set_signoffs` row and storing **no** row in `snapshots`
+- `record_lists_change_summary()` continues recording every `added`, `changed` and
+  `removed` row for `entity_type = 'tag'` (`name_en`, `name_cy`, `retired_at`), including
+  on `roadmaps-import-sheets` `'import'` runs, so every tag's full history at any
   `lists_revision` is reconstructible from `change_summaries` joined to `change_sets`
 - Real-PostgreSQL integration tests (`test_snapshots.py`, `test_tag_writes.py`,
-  `test_family_writes.py` and `test_schema_and_privileges.py`) prove `schema_version = 4`
-  content omits `tags`, a tag-only `POST /tags` writes a signed-off change set and
-  summary with zero `snapshots` row, mixed-list writes (such as import) write a
-  `schema_version = 4` snapshot without `tags` plus tag summaries, older v1–v3
-  snapshots remain immutable, `trg_tags_02_lists_summary` exists and is enabled in the
-  PostgreSQL catalog, and (under Q1(a)) the `record_lists_change_summary` column
-  allow-list stays aligned with the v4 snapshot columns so drift cannot silently skip a
-  snapshot
+  `test_family_writes.py`, `test_sheets_import.py`, `test_publications.py` updated to
+  seed a reference-list entry for its `'lists'` snapshot fixture,
+  `test_schema_and_privileges.py` and `test_plpgsql_check.py`) prove:
+  - `schema_version = 4` content omits `tags` and matches the tenant's families,
+    categories and organisations;
+  - a tag-only `POST /tags` and an empty `'lists'` change set each write a signed-off
+    change set and advance `tenant_scopes('lists').revision` by exactly 1 with zero
+    `snapshots` row (and `POST /tags` records its `added` tag summary);
+  - multiple tag `change_summaries` rows written within a single `'lists'` change set
+    return in write order under `ORDER BY id ASC` (holding PostgreSQL 18's per-backend
+    monotonic `uuidv7()` implementation behaviour at the database seam);
+  - mixed-list writes (such as import and multi-list sign-off) store a
+    `schema_version = 4` snapshot without `tags` plus tag summaries;
+  - data-driven summary-vs-snapshot alignment: for each of `families`, `categories` and
+    `organisations`, the v4 snapshot entry keys minus `id` equal the `'added'` summary's
+    `new_value` keys;
+  - all four `trg_{families,categories,organisations,tags}_02_lists_summary` triggers exist
+    in `pg_trigger` with `tgenabled = 'O'`;
+  - `roadmaps_history_definer` holds zero table or column `SELECT` privileges and zero
+    `pg_policy` rows on `public.tags` (matching updated
+    `EXPECTED_HISTORY_DEFINER_COLUMN_PRIVILEGES` and `definer_policies`);
+  - `snapshots` immutability and `plpgsql_check` stay green
+- Stale docstrings claiming every `'lists'` sign-off writes a snapshot (`services/tags.py`,
+  `repositories/change_set.py`, `models.py`, `tools/seed/seeder.py`, `tools/seed/factories.py`)
+  and `docs/backlog/EPC-026-roadmaps-lists-and-versioned-api/delivery-notes.md` are
+  updated, and `docs/analysis/identity-threat-model.md` drops `tags` from
+  `roadmaps_history_definer`'s column `SELECT` list and reflects `schema_version = 4` /
+  reference-list-only snapshots
 - State in the PR what `CHO-134` changes in the shared data source (`README.md`, _What
   the editor writes_: `'lists'` snapshots move to `schema_version = 4` without `tags` and
-  tag-only writes store no snapshot; the public site is unaffected because it reads live
-  list rows through the API under `roadmaps_site_reader`, never `'lists'` snapshots)
+  tag-only/empty `'lists'` writes store no snapshot, so `'lists'` snapshot revisions now
+  have gaps and readers must look up the latest snapshot at or below a revision rather
+  than an exact revision match; the public site is unaffected because it reads live list
+  rows through the API under `roadmaps_site_reader`, never `'lists'` snapshots), and note
+  in the PR's Operations section that `DROP POLICY` briefly takes `AccessExclusiveLock`
+  on `public.tags` during migration (queuing new `tags` reads, including
+  `roadmaps_site_reader`, until any in-flight transaction finishes, matching
+  `CREATE POLICY` on existing tables in `0015`)
 
-### S2: `ADR-015` and `STY-192` record the narrow tag-history amendment cleanly
+### S2: `ADR-015` records the v4-only tag-history amendment cleanly (matching `STY-192`)
 
-**Given** `ADR-015`'s _History_, _Snapshots_ and _What enforces this_ rules ("Past content
-is a snapshot read… nothing is reconstructed from rows", summaries "rebuildable from
-[snapshots]", and "with a snapshot where its kind stores one")
+**Given** `ADR-015`'s _Binding rules_, _History_, _Snapshots and kinds_, _Publication_,
+_Roles, operation and data protection_ and _What enforces this_ rules ("Past content is
+a snapshot read, with names resolved through the list snapshot of exactly that
+revision… nothing is reconstructed from rows", summaries "rebuildable from [snapshots]",
+"save, discard, restore, retire, reinstate, list change, import and migration store a
+new snapshot of their scope", "A redaction that changes a draft or a list stores a new
+snapshot of that scope", and "with a snapshot where its kind stores one") and zero
+production data ahead of go-live
 **When** `CHO-134` is delivered
 **Then**:
 
-- `ADR-015` carries a narrow accepted amendment recording that `'lists'` snapshots from
-  `schema_version = 4` hold `families`, `categories` and `organisations` alone, that
-  tag-only `'lists'` writes store no snapshot, that `change_summaries` (written by the
-  existing trigger with no new table) is the authoritative history for `tags` (and must
-  preserve `entity_id` and `field` under future `content:redact`), how `STY-192`
-  resolves historical lists (`<= lists_revision` latest `'lists'` snapshot for the three
-  reference lists, and `change_summaries` for referenced tags, showing an unresolvable
-  tag as a safe placeholder rather than failing or guessing), and the widened residual
-  that a schema-owner write or restore run with triggers disabled is no longer picked up
-  by a later `'lists'` snapshot
+- `ADR-015` updates `Date`, `## Binding rules` (staying within its 650-word limit, with
+  `_Synced through: CHO-134 amendments; sections below are authoritative on conflict._`)
+  and appends a narrow accepted `### CHO-134 amendments` section (D2–D5), whose preamble
+  names the pre-v4 statements it overrides (`Binding rules`, _Snapshots and kinds_,
+  _STY-130 and STY-132 amendments_, _STY-157 amendments_, _STY-184 amendments_ and
+  _Consequences_), recording:
+  - `'lists'` snapshots from `schema_version = 4` hold `families`, `categories` and
+    `organisations` alone (never `tags`), written only when a `'lists'` change set has a
+    non-tag `change_summaries` row (`entity_type <> 'tag'`); tag-only and empty `'lists'`
+    change sets store no snapshot while still advancing `tenant_scopes('lists').revision`,
+    so `'lists'` snapshot revisions have gaps; no pre-v4 legacy reader or redaction
+    obligations are kept because no production data exists before v4 (matching `STY-184`'s
+    v2-only roadmap snapshot rule; pre-v4 rows exist only in ephemeral or seeded
+    non-production databases, tracked in `EPC-028`)
+  - `change_summaries` (written by `trg_tags_02_lists_summary`, no new table, not
+    rebuildable from snapshots) is the authoritative history for `tags`
+  - `STY-192` historical resolution at `snapshot.lists_revision = R`: reads
+    `schema_version = 4` `'lists'` snapshots only, taking the latest snapshot with
+    `cs.revision <= R` for `families`, `categories` and `organisations` (resolving
+    reference lists as empty if none exists at `<= R`), and replays referenced `tags`
+    from `change_summaries` joined to `change_sets` (`cs.scope = 'lists'`,
+    `cs.revision <= R` using the produced revision, `sm.entity_type = 'tag'`), ordered by
+    `(cs.revision ASC, sm.id ASC)` (recording the narrow exception that within one change
+    set — one transaction on one backend — PostgreSQL 18's `uuidv7()` implementation
+    [`REL_18_STABLE` `src/backend/utils/adt/uuid.c`, `get_real_time_ns_ascending()`] is
+    per-backend monotonically increasing by at least `SUBMS_MINIMAL_STEP`, held at the
+    database seam by an integration test rather than assumed from the SQL manual,
+    matching `ChangeSetRepository.summaries_for`), starting from the latest `'added'` row
+    at `<= R`, applying `'changed'` rows field by field (parsing `retired_at` as a
+    `timestamptz` instant since `to_jsonb` uses session `TimeZone`), treating `'removed'`
+    as absent, and rendering any unresolvable historical entry as a safe placeholder
+    rather than falling back to live `tags` or failing `409`
+  - future `content:redact` (`roadmaps_redaction_definer`) invariants for tags: never
+    delete tag `change_summaries` rows or clear `entity_type`, `entity_id`, `action` or
+    `field` (replace redacted string values inside `old_value`/`new_value` in place while
+    preserving `'added'`'s JSONB object shape and `ck_change_summaries_action_payload`);
+    also redact or avoid recording the `old_value` that `trg_tags_02_lists_summary` writes
+    for `content:redact`'s own `UPDATE public.tags` (an invariant that applies across all
+    summary-recorded tables when `content:redact` is designed, and is load-bearing for
+    `tags` as their sole history store); and a redaction changing only `tags` stores no
+    `'lists'` snapshot
+  - the widened trigger-bypass residual (a schema-owner write or database restore run
+    with triggers disabled is no longer self-healed for `tags` by a later `'lists'`
+    snapshot, whereas reference lists retain self-healing on the next reference-list
+    snapshot — mitigated by `trg_tags_02_lists_summary` catalog verification,
+    `roadmaps-import-sheets`'s `session_replication_role = 'origin'` guard and `STY-192`'s
+    safe placeholder) and least-privilege cleanup (`roadmaps_history_definer` holds no
+    `SELECT` grant or RLS policy on `public.tags`)
+  - rejected alternatives noted: introducing `change_sets.kind = 'tag_change'` (splits
+    `kind` by table name and still misses tag-only `'migration'`/`'redaction'`) and
+    rebuilding/diffing v4 snapshot JSONB on every sign-off (re-reads three lists and the
+    previous snapshot on every `POST /tags`)
 - [STY-192](../EPC-027-editor-roadmap-editing-on-the-api/STY-192-side-by-side-snapshot-comparison-and-change-summary-history.md)
-  notes that historical tag names are resolved from `change_summaries` (ignoring any
-  legacy `tags` key in pre-v4 snapshots and rendering a placeholder if a referenced tag
-  has no summary at or below `lists_revision`) while families, categories and
-  organisations come from the latest `'lists'` snapshot at or below `lists_revision`
-
-## Open questions
-
-- **Q1**: How should `sign_off_lists_change_set_internal` tell a tag-only write apart from
-  a write to `families`, `categories` or `organisations`? _Example: a Product Lead adds a
-  tag (`POST /tags`), while an Admin adds a family (`POST /families`) and
-  `roadmaps-import-sheets` imports all four lists in one `'import'` change set._
-  - (a) Keep `kind = 'list_change'` (and `'import'`/`'migration'`) and check
-    `EXISTS (SELECT 1 FROM public.change_summaries WHERE tenant_id = p_tenant_id AND change_set_id = p_change_set_id AND entity_type IN ('family', 'category', 'organisation'))` inside `sign_off_lists_change_set_internal` (recommended) — zero caller changes, zero `change_sets.kind` CHECK migration, impossible for any caller to forget or misclassify a mixed write, and updates `ADR-015`'s wording to note `'lists'` snapshots are stored whenever a reference list changes.
-  - (b) Introduce a new `change_sets.kind = 'tag_change'` (migrating the `kind` CHECK and
-    updating `open_lists_change_set` / `TagsService`) — preserves `ADR-015`'s literal "a
-    snapshot where its kind stores one" invariant, at the cost of a new change-set kind,
-    caller-declared classification and a `CHECK` constraint migration.
-- **Q2**: Once `sign_off_lists_change_set_internal` no longer reads `public.tags`, should
-  the migration revoke `roadmaps_history_definer`'s `SELECT` grant and drop its
-  `history_definer_select` policy on `public.tags`?
-  - (a) Yes — revoke `SELECT` on `public.tags` from `roadmaps_history_definer` and drop
-    `history_definer_select` on `public.tags` in the same migration (recommended) — holds
-    `ADR-015`'s least-privilege definer rule (zero unused grants); note rolling-deploy
-    ordering: during a rolling deploy, the previous API code still calls the replaced
-    `sign_off_lists_change_set_internal` function in PostgreSQL, which runs the new v4
-    body immediately once migrated, so the old code never reads `tags` through the definer
-    after the migration commits.
-  - (b) Leave the grant and policy in place — smaller migration diff, keeps an unused
-    read privilege on `roadmaps_history_definer`.
+  remains aligned with the settled v4-only reconstruction and placeholder contract (D4–D5)
 
 ## Decisions
 
@@ -130,6 +189,50 @@ is a snapshot read… nothing is reconstructed from rows", summaries "rebuildabl
   `STY-242`–`STY-244` so a `10,000`-tag ceiling carries no `O(N²)` snapshot growth and
   production never accumulates v3 tag snapshots that future `content:redact` would have to
   rewrite.
+- **D2** (owner, 2026-12-20, grilling R1 #1 & R2 #1a, with Opus): Keep
+  `change_sets.kind = 'list_change'` (plus `'import'`/`'migration'`/`'redaction'`) and
+  detect reference-list writes inside `sign_off_lists_change_set_internal` via
+  `EXISTS (SELECT 1 FROM public.change_summaries WHERE tenant_id = p_tenant_id AND change_set_id = p_change_set_id AND entity_type <> 'tag')`,
+  allowing tag-only and empty `'lists'` change sets to sign off and advance
+  `tenant_scopes('lists').revision` without storing a snapshot. Chosen over a new
+  `'tag_change'` kind even with cheap code changes so `change_sets.kind` stays a single
+  operation/origin axis across `'list_change'`, `'import'`, `'migration'` and
+  `'redaction'`, adds no extra routine to `ADR-015`'s closed definer list, decides from
+  database ground truth (`entity_type <> 'tag'` fails safe if a fifth list table is ever
+  added), and avoids rebuilding/diffing three lists on every `POST /tags`. Hold summary vs
+  snapshot alignment with a data-driven key-equality test plus catalog verification that
+  all four `trg_*_02_lists_summary` triggers have `tgenabled = 'O'`.
+- **D3** (owner, 2026-12-20, grilling R1 #2a, with Opus): Revoke `SELECT` on `public.tags`
+  from `roadmaps_history_definer` (which also clears column-level `SELECT` grants) and
+  `DROP POLICY history_definer_select ON public.tags` in the same migration transaction,
+  after replacing `sign_off_lists_change_set_internal`, updating
+  `test_schema_and_privileges.py` and `docs/analysis/identity-threat-model.md`. Holds
+  `ADR-015` least privilege (triggers read only `NEW`/`OLD`, matching access tables); note
+  `DROP POLICY`'s brief `AccessExclusiveLock` read-queuing exposure in the PR.
+- **D4** (owner, 2026-12-20, grilling R1 #3 & R2 #2a, with Opus): Adopt the slimmed
+  **v4-only** `ADR-015` `CHO-134 amendments` (updating `## Binding rules` within 650 words
+  and mirroring the contract in `STY-192`) with **no pre-v4 legacy reader or redaction
+  obligations** because no production data exists before v4 (matching `STY-184`'s v2-only
+  roadmap snapshot rule; residual: pre-v4 rows exist only in ephemeral or seeded
+  non-production databases, tracked as a before-cut-over prerequisite in `EPC-028`):
+  `'lists'` snapshots are `schema_version = 4` with revision gaps (latest
+  `cs.revision <= R`, empty reference lists if none exists at `<= R`); `change_summaries`
+  is authoritative for `tags` (replaying latest `'added'` → `'changed'` field by field,
+  parsing `retired_at` as a `timestamptz` instant, `'removed'` meaning absent), rendering
+  any unresolvable historical entry in `STY-192` as a **safe placeholder** (never falling
+  back to live `tags` or failing `409`); future `content:redact` preserves tag
+  `change_summaries` structure in place, redacts/avoids recording the `old_value` emitted
+  by `trg_tags_02_lists_summary` for its own `UPDATE public.tags` (matching every
+  summary-recorded table, load-bearing for `tags`), and stores no `'lists'` snapshot on a
+  tag-only `'redaction'`; record the widened trigger-bypass residual for `tags` (in
+  contrast to reference lists' self-healing on subsequent reference-list snapshots).
+- **D5** (owner, 2026-12-20, grilling R1 #4a, with Opus): Order `STY-192`'s tag-summary
+  replay by `(cs.revision ASC, sm.id ASC)`, recording the narrow `ADR-015` note that
+  within a single `'lists'` change set (one transaction on one backend), PostgreSQL 18's
+  `uuidv7()` implementation (`REL_18_STABLE` `uuid.c` `get_real_time_ns_ascending()`) is
+  per-backend monotonically increasing — held at the database seam by an integration test
+  rather than assumed from the SQL manual (matching `ChangeSetRepository.summaries_for`'s
+  existing `ORDER BY change_summaries.id`).
 
 ## Out of scope
 

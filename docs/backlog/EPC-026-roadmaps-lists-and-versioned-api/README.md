@@ -3,10 +3,10 @@
 - **Status**: Active — `STY-115`–`STY-116`, `STY-127`–`STY-128`, `STY-130`–`STY-132`,
   `STY-135`–`STY-137`, `STY-140`–`STY-141`, `STY-143`–`STY-148`, `STY-153`, `STY-154`,
   `STY-166`, `STY-167`, `STY-175`, `STY-177`, `STY-183`–`STY-185`, `STY-220`–`STY-224`, `CHO-076` and `CHO-077` done;
-  `CHO-134`, `STY-242`–`STY-244` and `STY-252` Needs grilling; `STY-190`, `STY-193` and `STY-194` Placeholder; `CHO-080`, `CHO-082`, `CHO-101`
-  and `CHO-111` Proposed; `CHO-074` Placeholder.
-- **Progress**: 32 of 39 terminal. `CHO-101` and `CHO-080` are selectable (`CHO-082` waits on `CHO-134`, `CHO-111` waits on `STY-187` deploy).
-  Drafting API stories are done; `CHO-134` (tag history in `change_summaries`), `DEF-065`, `STY-242`–`STY-244` and `STY-252` (`GET /tags`) await grilling.
+  `STY-242`–`STY-244` and `STY-252` Needs grilling; `STY-190`, `STY-193` and `STY-194` Placeholder; `CHO-080`, `CHO-082`, `CHO-101`, `CHO-111`
+  and `CHO-134` Proposed; `CHO-074` Placeholder.
+- **Progress**: 32 of 39 terminal. `CHO-101`, `CHO-080` and `CHO-134` are selectable (`CHO-082` waits on `CHO-134`, `CHO-111` waits on `STY-187` deploy).
+  Drafting API stories are done; `DEF-065`, `STY-242`–`STY-244` and `STY-252` (`GET /tags`) await grilling.
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -37,8 +37,6 @@ scratch-expiry scheduled job. Editor screens that consume these endpoints live i
   organisation code mutability (deferred to story grilling) and folded-code character rules.
 - [STY-244 Q1, Q3, Q4](STY-244-tenant-category-and-organisation-retire-reinstate-api.md#open-questions)
   — retired-entry read contract, active-reference retirement and retired-entry `PATCH`.
-- [CHO-134 Q1–Q2](../chores/CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md#open-questions)
-  — tag-only `'lists'` change-set snapshot skipping (`kind` vs `change_summaries` check) and revoking `roadmaps_history_definer`'s `SELECT` grant on `tags`.
 - [STY-252 Q1–Q4](STY-252-tenant-tags-read-api.md#open-questions) — `GET /tags` usage
   counts, whole-list vs filtered/paged reads, retired-entry parity and tag visibility vs
   `ADR-019` (retired roadmaps and discarded private scratches).
@@ -271,9 +269,10 @@ Follow-up chores:
   in a release after `STY-187` deploys; `Proposed`, depends on `STY-187`).
 - [CHO-134](../chores/CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md)
   (move `tags` out of `'lists'` snapshots to `schema_version = 4` holding families,
-  categories and organisations only, skipping snapshots on tag-only writes and keeping
-  tag history in `change_summaries`, amending `ADR-015` ahead of `CHO-082`;
-  `Needs grilling`).
+  categories and organisations only, skipping snapshots on tag-only/empty writes via
+  `change_summaries` (`entity_type <> 'tag'`), revoking `roadmaps_history_definer`'s
+  `tags` `SELECT`/policy, and recording the v4-only `ADR-015` amendment ahead of
+  `CHO-082`; `Proposed`).
 
 ## Sequencing
 

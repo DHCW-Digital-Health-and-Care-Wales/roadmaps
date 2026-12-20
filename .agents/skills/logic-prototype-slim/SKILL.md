@@ -8,7 +8,7 @@ throwaway, standalone HTML file outside the repository that I can open without
 installing anything. Use familiar examples and language. Let me walk through the
 tricky cases, experiment freely, see what each action did and start again.
 
-Share the file and refine it with me until we have an answer. Record the decision in
-the relevant ticket or backlog record and link the demo as evidence. Preserve it on a
-separate prototype branch as described in `docs/operations/github-issues-slim.md`,
-with no PR or merge.
+Share the file and refine it with me until we have an answer. Publish the demo on a
+separate `prototype/<slug>` branch without disturbing the shared checkout or opening
+a PR. Leave it unmerged. Record the decision in the relevant backlog record and link
+the demo as evidence.

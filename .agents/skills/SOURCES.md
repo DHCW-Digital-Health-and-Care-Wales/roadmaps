@@ -14,7 +14,6 @@ license is preserved in `mattpocock-LICENSE`.
 | `retro`                         | `skills/engineering/retro`                         |
 | `writing-for-agents`            | `skills/productivity/writing-for-agents`           |
 | `grilling`                      | `skills/productivity/grilling`                     |
-| `wayfinder`                     | `skills/engineering/wayfinder` (at `5863806`)      |
 | `logic-prototype`               | `skills/engineering/prototype` (at `5863806`)      |
 
 `shadcn` is a trimmed, repo-specific adaptation of the shadcn CLI's distributed
@@ -41,11 +40,6 @@ skill, and `playwright-cli` comes from `@playwright/cli`'s own distribution
   examples; it and `playwright-cli` name this repository's paths and commands in
   their `SKILL.md`, `shadcn`'s rules and `playwright-cli`'s references: sweep them
   for moved paths or renamed commands.
-- `wayfinder` tracks its maps as GitHub issues (`wayfinder/references/github-issues.md`
-  replaces upstream's tracker setup), briefs research subagents itself in
-  place of upstream's `research` skill, hands prototype tickets to
-  `ux-prototypes` or `logic-prototype`, and ends by writing the destination
-  into `docs/` records.
 - `logic-prototype` is upstream's `prototype` with only its logic branch:
   `LOGIC.md` is merged into `SKILL.md`, and `UI.md` is dropped, since UI
   questions go to `ux-prototypes`. Prototypes are built in a scratch directory,

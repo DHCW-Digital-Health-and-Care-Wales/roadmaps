@@ -1,11 +1,12 @@
 ---
 name: ux-prototypes-slim
-description: Compare alternative editor journeys with screen mock-ups or working controls. Use only when the slim version is requested.
+description: Compare UX designs for the editor or public site with mock-ups or working controls. Use only when the slim version is requested.
 ---
 
-Help me choose how this should work for the people who use the editor. Ground the
-designs in their goals, the real screens and the agreed requirements. Agree with me
-which open questions the prototypes should explore.
+Help me choose how this should work for staff using the editor or people reading
+published roadmaps on the public site. Ground the designs in the relevant audience's
+goals, the app's real screens and the agreed requirements. Agree with me which open
+questions the prototypes should explore.
 
 Make one comparison page with genuinely different approaches to each main journey,
 usually three. Use the same realistic examples throughout. Show desktop and phone

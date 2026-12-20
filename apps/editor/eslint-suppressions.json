@@ -9,16 +9,6 @@
       "count": 1
     }
   },
-  "src/infrastructure/roadmaps-api/api-auth-client.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/infrastructure/roadmaps-api/api-http-client.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/infrastructure/roadmaps-api/api-roadmap-scratch-repository.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1

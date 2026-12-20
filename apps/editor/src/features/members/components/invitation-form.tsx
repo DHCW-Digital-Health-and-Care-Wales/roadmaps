@@ -19,14 +19,14 @@ import { useSessionAction } from "@/features/auth/session-action"
 import { useApiAuth, useSignInProviders } from "@/features/auth/use-api-auth"
 import { FormField } from "@/features/roadmaps/components/form-field"
 
-import type { useInvitationWrite } from "../use-invitation-write"
+import type { InvitationWrite } from "../use-invitation-write"
 import { ListLoadError } from "./list-load-error"
 import { RolePicker } from "./role-picker"
 
 interface FormProps {
   members: readonly Member[]
   roles: UseQueryResult<MemberRole[]>
-  write: ReturnType<typeof useInvitationWrite>
+  write: InvitationWrite
 }
 
 export function InvitationForm({ members, roles, write }: FormProps) {

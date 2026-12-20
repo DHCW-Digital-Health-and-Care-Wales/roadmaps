@@ -34,6 +34,24 @@ export interface AssignmentReads {
   readonly language: ContentLanguage
 }
 
+function mayLeadRoadmaps(
+  member: Member,
+  assignableMembers: RoadmapAssignments["assignableMembers"],
+): boolean {
+  if (assignableMembers === null)
+    return member.role.systemKey === "product_lead"
+  return assignableMembers.some(({ personId }) => personId === member.personId)
+}
+
+function unledRoadmapsOf(
+  member: Member,
+  assignableMembers: RoadmapAssignments["assignableMembers"],
+): AssignedRoadmaps {
+  if (mayLeadRoadmaps(member, assignableMembers)) return { kind: "notLeading" }
+  if (member.role.systemKey === "viewer") return { kind: "readOnly" }
+  return { kind: "unknown", why: "none" }
+}
+
 /**
  * The cell of `member` from the reads. Whether a member may lead roadmaps comes from who
  * the API says may be assigned, and from the role's shipped key only where the API
@@ -56,16 +74,8 @@ export function assignedRoadmapsOf(
       : { kind: "unknown", why: "failed" }
   }
   const assigned = locationsForPerson(assignments, member.personId).size
-  if (assigned === 0) {
-    const { assignableMembers } = assignments
-    const mayLead =
-      assignableMembers === null
-        ? systemKey === "product_lead"
-        : assignableMembers.some(({ personId }) => personId === member.personId)
-    if (mayLead) return { kind: "notLeading" }
-    if (systemKey === "viewer") return { kind: "readOnly" }
-    return { kind: "unknown", why: "none" }
-  }
+  if (assigned === 0)
+    return unledRoadmapsOf(member, assignments.assignableMembers)
   if (roadmaps === undefined) return { kind: "unknown", why: "failed" }
   const led = roadmapsForPerson(assignments, roadmaps, member.personId)
   if (led.length < assigned && reads.healing) return { kind: "loading" }

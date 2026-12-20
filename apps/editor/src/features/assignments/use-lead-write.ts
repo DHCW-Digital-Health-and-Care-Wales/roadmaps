@@ -1,7 +1,11 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query"
+import {
+  useMutation,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query"
 import { useEffect } from "react"
 
-import { heldApiSessionOf } from "@/domain/auth/auth-client"
+import { heldApiSessionOf, type ApiAuthClient } from "@/domain/auth/auth-client"
 import {
   leadsForRoadmap,
   type AssignOutcome,
@@ -79,6 +83,214 @@ interface Variables {
   readonly onResult: (result: LeadResult) => void
 }
 
+interface LeadWriteDeps {
+  readonly client: QueryClient
+  readonly auth: ApiAuthClient
+}
+
+/** Reads the tenant's assignments and roadmaps again, failed or not. */
+async function readAgain({ client }: LeadWriteDeps, bound: Bound) {
+  if (bound.scope.letGo()) return
+  await Promise.allSettled([
+    client.invalidateQueries({
+      queryKey: assignmentKeysFor(bound.tenantSlug),
+    }),
+    client.invalidateQueries({
+      queryKey: roadmapKeysFor(bound.tenantSlug).list(),
+    }),
+  ])
+}
+
+/**
+ * Fallback when the read after a self-unassignment brought no fresh roadmap list: takes
+ * editing and scratch presence away in the cached list so the page turns view only.
+ */
+function withdrawEditing(
+  { client }: LeadWriteDeps,
+  { tenantSlug, roadmap }: Bound,
+) {
+  client.setQueryData<Roadmap[]>(roadmapKeysFor(tenantSlug).list(), (read) =>
+    read?.map((each) =>
+      each.id === roadmap.id
+        ? { ...each, canEdit: false, canPublish: false, hasScratch: false }
+        : each,
+    ),
+  )
+}
+
+/** Checks the session, as the person's access may have changed, then reads again. */
+async function recheck(deps: LeadWriteDeps, bound: Bound) {
+  await deps.auth.refreshSession()
+  void readAgain(deps, bound)
+}
+
+/**
+ * Re-reads the tenant's assignments and roadmaps and returns only data updated by this
+ * read (never stale pre-read cache entries, STY-198 S3).
+ */
+async function readAgainFresh(deps: LeadWriteDeps, bound: Bound) {
+  const { client } = deps
+  const assignmentsKey = assignmentKeysFor(bound.tenantSlug)
+  const listKey = roadmapKeysFor(bound.tenantSlug).list()
+  const beforeAssignments =
+    client.getQueryState(assignmentsKey)?.dataUpdatedAt ?? 0
+  const beforeList = client.getQueryState(listKey)?.dataUpdatedAt ?? 0
+  await readAgain(deps, bound)
+  if (bound.scope.letGo()) return { letGo: true as const }
+  const assignmentsState =
+    client.getQueryState<RoadmapAssignments>(assignmentsKey)
+  const listState = client.getQueryState<readonly Roadmap[]>(listKey)
+  return {
+    letGo: false as const,
+    assignments:
+      assignmentsState?.data !== undefined &&
+      assignmentsState.dataUpdatedAt > beforeAssignments
+        ? assignmentsState.data
+        : undefined,
+    roadmap:
+      listState?.data !== undefined && listState.dataUpdatedAt > beforeList
+        ? listState.data.find((each) => each.id === bound.roadmap.id)
+        : undefined,
+  }
+}
+
+function discardLostEditAccess(
+  deps: LeadWriteDeps,
+  bound: Bound,
+  hasFreshRoadmap: boolean,
+): boolean {
+  const { id } = bound.roadmap
+  const discarded = countChanges(bound.store.getSnapshot().changes.get(id)) > 0
+  // Detach before local discard so zero DELETE .../scratch is sent (the server
+  // already deleted the person's scratch when access ended, STY-186 D15).
+  bound.scratchSync.detachRoadmap(bound.tenantSlug, id)
+  bound.store.discard(id)
+  bound.store.clearNotice(id)
+  if (!hasFreshRoadmap) withdrawEditing(deps, bound)
+  return discarded
+}
+
+async function settleSelfUnassigned(
+  deps: LeadWriteDeps,
+  bound: Bound,
+): Promise<LeadResult> {
+  const fresh = await readAgainFresh(deps, bound)
+  if (fresh.letGo) return { kind: "left", discarded: false }
+  // Prefer the server's fresh `canEdit` answer over session-cached `editsAny`, so
+  // mid-session promotions and demotions stay truthful (STY-198 S3); fall back to
+  // `bound.editsAny` only when the re-read fails or has no active observer.
+  const keepsEditing = fresh.roadmap?.canEdit ?? bound.editsAny
+  const discarded = keepsEditing
+    ? false
+    : discardLostEditAccess(deps, bound, fresh.roadmap !== undefined)
+  return { kind: "left", discarded }
+}
+
+async function settleUnconfirmedSelfUnassigned(
+  deps: LeadWriteDeps,
+  lead: Lead,
+  bound: Bound,
+): Promise<LeadResult> {
+  // The person's own: if the read after it no longer names them, it landed, and
+  // they left, keeping their pending edits as it wasn't confirmed (D6).
+  const fresh = await readAgainFresh(deps, bound)
+  if (
+    fresh.letGo ||
+    fresh.assignments === undefined ||
+    leadsForRoadmap(fresh.assignments, bound.roadmap).some(
+      (each) => each.personId === lead.personId,
+    )
+  ) {
+    return { kind: "problem", problem: { kind: "unconfirmed" } }
+  }
+  // If a fresh roadmap list arrived it already carries the server's `canEdit`;
+  // fall back to `withdrawEditing` only when no fresh list arrived and `!editsAny`.
+  if (fresh.roadmap === undefined && !bound.editsAny) {
+    withdrawEditing(deps, bound)
+  }
+  return { kind: "left", discarded: false }
+}
+
+async function settleAssigned(
+  deps: LeadWriteDeps,
+  lead: Lead,
+  { status }: AssignOutcome,
+  bound: Bound,
+): Promise<LeadResult> {
+  switch (status) {
+    case "assigned":
+      void readAgain(deps, bound)
+      return { kind: "assigned", name: lead.displayName }
+    case "not-eligible":
+      void deps.client.invalidateQueries({
+        queryKey: assignmentKeysFor(bound.tenantSlug),
+      })
+      return {
+        kind: "problem",
+        problem: { kind: "notEligible", name: lead.displayName },
+      }
+    case "not-found":
+      await recheck(deps, bound)
+      return { kind: "problem", problem: { kind: "notFound" } }
+    case "unconfirmed":
+      void readAgain(deps, bound)
+      return { kind: "problem", problem: { kind: "unconfirmed" } }
+  }
+}
+
+async function settleUnassigned(
+  deps: LeadWriteDeps,
+  lead: Lead,
+  { status }: UnassignOutcome,
+  bound: Bound,
+): Promise<LeadResult> {
+  switch (status) {
+    case "unassigned":
+      if (bound.self) return settleSelfUnassigned(deps, bound)
+      void readAgain(deps, bound)
+      return { kind: "unassigned", name: lead.displayName }
+    case "not-found":
+      await recheck(deps, bound)
+      return { kind: "problem", problem: { kind: "notFound" } }
+    case "unconfirmed":
+      if (bound.self) return settleUnconfirmedSelfUnassigned(deps, lead, bound)
+      void readAgain(deps, bound)
+      return { kind: "problem", problem: { kind: "unconfirmed" } }
+  }
+}
+
+/** Sends `change`, returning how to handle its answer. */
+async function sendLeadChange(
+  deps: LeadWriteDeps,
+  { kind, lead }: LeadChange,
+  bound: Bound,
+): Promise<() => Promise<LeadResult>> {
+  if (kind === "assign") {
+    const outcome = await bound.repository.assignLead(
+      bound.roadmap,
+      lead.personId,
+    )
+    return () => settleAssigned(deps, lead, outcome, bound)
+  }
+  const outcome = await bound.repository.unassignLead(
+    bound.roadmap,
+    lead.personId,
+  )
+  return () => settleUnassigned(deps, lead, outcome, bound)
+}
+
+/** A change the API refused, or that failed, other than for an ended session. */
+async function settleRefusedLeadChange(
+  deps: LeadWriteDeps,
+  bound: Bound,
+  error: AppErrorKind,
+): Promise<LeadResult> {
+  // A refusal finding nothing may come from in front of the API, with no code (D6).
+  if (error === "forbidden" || error === "not-found") await recheck(deps, bound)
+  else void readAgain(deps, bound)
+  return { kind: "problem", problem: { kind: "failed", error } }
+}
+
 /**
  * Changes to one roadmap's leads (STY-168 S2), one at a time, in `tenantSlug`. Each binds
  * its repository, tenant, pending-edit store and write start when it begins (D7) and
@@ -101,185 +313,7 @@ export function useLeadWrite(tenantSlug: string, roadmap: Roadmap) {
   const auth = useApiAuth()
   const personId = heldApiSessionOf(useAuth().state)?.personId
   const editsAny = useTenantPermission(tenantSlug, "roadmaps:edit-any")
-
-  /** Reads the tenant's assignments and roadmaps again, failed or not. */
-  async function readAgain(bound: Bound) {
-    if (bound.scope.letGo()) return
-    await Promise.allSettled([
-      client.invalidateQueries({
-        queryKey: assignmentKeysFor(bound.tenantSlug),
-      }),
-      client.invalidateQueries({
-        queryKey: roadmapKeysFor(bound.tenantSlug).list(),
-      }),
-    ])
-  }
-
-  /**
-   * Fallback when the read after a self-unassignment brought no fresh roadmap list: takes
-   * editing and scratch presence away in the cached list so the page turns view only.
-   */
-  function withdrawEditing({ tenantSlug, roadmap }: Bound) {
-    client.setQueryData<Roadmap[]>(roadmapKeysFor(tenantSlug).list(), (read) =>
-      read?.map((each) =>
-        each.id === roadmap.id
-          ? { ...each, canEdit: false, canPublish: false, hasScratch: false }
-          : each,
-      ),
-    )
-  }
-
-  /** Checks the session, as the person's access may have changed, then reads again. */
-  async function recheck(bound: Bound) {
-    await auth.refreshSession()
-    void readAgain(bound)
-  }
-
-  async function assigned(
-    lead: Lead,
-    { status }: AssignOutcome,
-    bound: Bound,
-  ): Promise<LeadResult> {
-    switch (status) {
-      case "assigned":
-        void readAgain(bound)
-        return { kind: "assigned", name: lead.displayName }
-      case "not-eligible":
-        void client.invalidateQueries({
-          queryKey: assignmentKeysFor(bound.tenantSlug),
-        })
-        return {
-          kind: "problem",
-          problem: { kind: "notEligible", name: lead.displayName },
-        }
-      case "not-found":
-        await recheck(bound)
-        return { kind: "problem", problem: { kind: "notFound" } }
-      case "unconfirmed":
-        void readAgain(bound)
-        return { kind: "problem", problem: { kind: "unconfirmed" } }
-    }
-  }
-
-  /**
-   * Re-reads the tenant's assignments and roadmaps and returns only data updated by this
-   * read (never stale pre-read cache entries, STY-198 S3).
-   */
-  async function readAgainFresh(bound: Bound) {
-    const assignmentsKey = assignmentKeysFor(bound.tenantSlug)
-    const listKey = roadmapKeysFor(bound.tenantSlug).list()
-    const beforeAssignments =
-      client.getQueryState(assignmentsKey)?.dataUpdatedAt ?? 0
-    const beforeList = client.getQueryState(listKey)?.dataUpdatedAt ?? 0
-    await readAgain(bound)
-    if (bound.scope.letGo()) return { letGo: true as const }
-    const assignmentsState =
-      client.getQueryState<RoadmapAssignments>(assignmentsKey)
-    const listState = client.getQueryState<readonly Roadmap[]>(listKey)
-    return {
-      letGo: false as const,
-      assignments:
-        assignmentsState?.data !== undefined &&
-        assignmentsState.dataUpdatedAt > beforeAssignments
-          ? assignmentsState.data
-          : undefined,
-      roadmap:
-        listState?.data !== undefined && listState.dataUpdatedAt > beforeList
-          ? listState.data.find((each) => each.id === bound.roadmap.id)
-          : undefined,
-    }
-  }
-
-  async function unassigned(
-    lead: Lead,
-    { status }: UnassignOutcome,
-    bound: Bound,
-  ): Promise<LeadResult> {
-    switch (status) {
-      case "unassigned": {
-        if (!bound.self) {
-          void readAgain(bound)
-          return { kind: "unassigned", name: lead.displayName }
-        }
-        const fresh = await readAgainFresh(bound)
-        if (fresh.letGo) return { kind: "left", discarded: false }
-        // Prefer the server's fresh `canEdit` answer over session-cached `editsAny`, so
-        // mid-session promotions and demotions stay truthful (STY-198 S3); fall back to
-        // `bound.editsAny` only when the re-read fails or has no active observer.
-        const keepsEditing = fresh.roadmap?.canEdit ?? bound.editsAny
-        let discarded = false
-        if (!keepsEditing) {
-          const { id } = bound.roadmap
-          discarded =
-            countChanges(bound.store.getSnapshot().changes.get(id)) > 0
-          // Detach before local discard so zero DELETE .../scratch is sent (the server
-          // already deleted the person's scratch when access ended, STY-186 D15).
-          bound.scratchSync.detachRoadmap(bound.tenantSlug, id)
-          bound.store.discard(id)
-          bound.store.clearNotice(id)
-          if (fresh.roadmap === undefined) withdrawEditing(bound)
-        }
-        return { kind: "left", discarded }
-      }
-      case "not-found":
-        await recheck(bound)
-        return { kind: "problem", problem: { kind: "notFound" } }
-      case "unconfirmed": {
-        if (!bound.self) {
-          void readAgain(bound)
-          return { kind: "problem", problem: { kind: "unconfirmed" } }
-        }
-        // The person's own: if the read after it no longer names them, it landed, and
-        // they left, keeping their pending edits as it wasn't confirmed (D6).
-        const fresh = await readAgainFresh(bound)
-        if (
-          fresh.letGo ||
-          fresh.assignments === undefined ||
-          leadsForRoadmap(fresh.assignments, bound.roadmap).some(
-            (each) => each.personId === lead.personId,
-          )
-        ) {
-          return { kind: "problem", problem: { kind: "unconfirmed" } }
-        }
-        // If a fresh roadmap list arrived it already carries the server's `canEdit`;
-        // fall back to `withdrawEditing` only when no fresh list arrived and `!editsAny`.
-        if (fresh.roadmap === undefined && !bound.editsAny) {
-          withdrawEditing(bound)
-        }
-        return { kind: "left", discarded: false }
-      }
-    }
-  }
-
-  /** Sends `change`, returning how to handle its answer. */
-  async function send(
-    { kind, lead }: LeadChange,
-    bound: Bound,
-  ): Promise<() => Promise<LeadResult>> {
-    if (kind === "assign") {
-      const outcome = await bound.repository.assignLead(
-        bound.roadmap,
-        lead.personId,
-      )
-      return () => assigned(lead, outcome, bound)
-    }
-    const outcome = await bound.repository.unassignLead(
-      bound.roadmap,
-      lead.personId,
-    )
-    return () => unassigned(lead, outcome, bound)
-  }
-
-  /** A change the API refused, or that failed, other than for an ended session. */
-  async function refused(
-    bound: Bound,
-    error: AppErrorKind,
-  ): Promise<LeadResult> {
-    // A refusal finding nothing may come from in front of the API, with no code (D6).
-    if (error === "forbidden" || error === "not-found") await recheck(bound)
-    else void readAgain(bound)
-    return { kind: "problem", problem: { kind: "failed", error } }
-  }
+  const deps: LeadWriteDeps = { client, auth }
 
   const { mutate, isPending, reset } = useMutation({
     mutationKey: ["roadmap-assignments-write", tenantSlug],
@@ -292,13 +326,13 @@ export function useLeadWrite(tenantSlug: string, roadmap: Roadmap) {
     }: Variables): Promise<LeadResult | null> => {
       let handle: () => Promise<LeadResult>
       try {
-        handle = await send(change, bound)
+        handle = await sendLeadChange(deps, change, bound)
       } catch (error) {
         // A 401 reaches the query client, which ends the session it was sent in.
         if (!isAppError(error) || error.kind === "unauthenticated") throw error
         // Hoisted out of the closure: React Compiler bails out on capturing a catch binding.
         const { kind } = error
-        handle = () => refused(bound, kind)
+        handle = () => settleRefusedLeadChange(deps, bound, kind)
       }
       // A write let go (a sign-out, another person, the tenant gone) handles nothing.
       return bound.scope.letGo() ? null : await handle()

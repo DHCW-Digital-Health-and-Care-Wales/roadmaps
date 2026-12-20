@@ -122,3 +122,5 @@ export function useInvitationWrite(tenantSlug: string, allowed: boolean) {
     },
   }
 }
+
+export type InvitationWrite = ReturnType<typeof useInvitationWrite>

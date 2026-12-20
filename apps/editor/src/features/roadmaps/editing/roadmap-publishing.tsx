@@ -16,7 +16,6 @@ import { usePendingChanges } from "./pending-changes-context"
 import {
   discardable,
   editAction,
-  type PendingChangesSnapshot,
   type PinnedDraftPublish,
   pinnedDraftPublish,
   publishAction,
@@ -69,48 +68,6 @@ export interface RoadmapPublishingProps {
   title: LocalisedText
 }
 
-function derivePublishingState(
-  roadmap: Roadmap,
-  snapshot: PendingChangesSnapshot,
-  draftMode: boolean,
-) {
-  const changes = snapshot.changes.get(roadmap.id)
-  const count = countChanges(changes)
-  const publishing = snapshot.publishing.has(roadmap.id)
-  const outcome = snapshot.notices.get(roadmap.id)
-  // The store keeps a refusal only while it has something to say.
-  const refused = outcome?.kind === "refused" ? outcome : null
-  const open = refused ? openConflicts(refused.conflicts, changes) : []
-  const pinnedPublish = pinnedDraftPublish(outcome)
-  const pinnedAlreadyPublished =
-    pinnedPublish !== undefined &&
-    roadmap.draftStatus?.publication?.snapshotId === pinnedPublish.snapshotId
-  return {
-    changes,
-    count,
-    publishing,
-    outcome,
-    action: editAction(roadmap, draftMode),
-    // EPC-028: Google Sheets-mode action label (retires with Sheets mode).
-    sheetsAction: publishAction(roadmap),
-    canDiscard: discardable(snapshot, roadmap.id),
-    refused,
-    open,
-    deciding: open.length > 0,
-    canSaveAndPublish: roadmap.canEdit && roadmap.canPublish,
-    pinnedPublish,
-    pinnedAlreadyPublished,
-    canPublishNow:
-      draftMode &&
-      roadmap.canPublish &&
-      pinnedPublish !== undefined &&
-      !pinnedAlreadyPublished,
-    alreadyMatchesPublished: publicationState(roadmap)?.kind === "up-to-date",
-  }
-}
-
-type PublishingView = ReturnType<typeof derivePublishingState>
-
 function outcomeNoticeKey(
   outcome: PublishNotice,
   publishing: boolean,
@@ -122,229 +79,6 @@ function outcomeNoticeKey(
       ? "atomic"
       : ""
   return `${outcome.kind}-${String(publishing)}-${pinnedPublish?.snapshotId ?? ""}-${atomicTag}`
-}
-
-function conflictReviewFinalFocus({
-  canEdit,
-  deciding,
-  outcomeNotice,
-  footFocusTarget,
-  saveButton,
-  heading,
-}: {
-  readonly canEdit: boolean
-  readonly deciding: boolean
-  readonly outcomeNotice: () => HTMLElement | null
-  readonly footFocusTarget: () => HTMLElement | null
-  readonly saveButton: HTMLElement | null
-  readonly heading: HTMLElement | null
-}): HTMLElement | boolean {
-  if (!canEdit) return outcomeNotice() ?? footFocusTarget() ?? true
-  if (deciding) return true
-  return saveButton ?? heading ?? true
-}
-
-function RoadmapPublishingBar({
-  draftMode,
-  view,
-  canEdit,
-  scratchSync,
-  discardButtonRef,
-  saveButtonRef,
-  moreButtonRef,
-  confirmation,
-  discard,
-}: {
-  readonly draftMode: boolean
-  readonly view: PublishingView
-  readonly canEdit: boolean
-  readonly scratchSync: RoadmapScratchSync
-  readonly discardButtonRef: RefObject<HTMLButtonElement | null>
-  readonly saveButtonRef: RefObject<HTMLButtonElement | null>
-  readonly moreButtonRef: RefObject<HTMLButtonElement | null>
-  readonly confirmation: PublishConfirmation
-  readonly discard: RoadmapDiscard
-}) {
-  if (view.count === 0 && !view.publishing) return null
-  if (draftMode && scratchSync.snapshot !== null) {
-    return (
-      <PrivateEditsBar
-        count={view.count}
-        status={{
-          phase: scratchSync.snapshot.phase,
-          updatedAt: scratchSync.snapshot.updatedAt,
-          version: scratchSync.snapshot.version,
-        }}
-        discardButton={discardButtonRef}
-        saveButton={saveButtonRef}
-        moreButton={moreButtonRef}
-        saveHeld={view.publishing || view.deciding || scratchSync.publishHeld}
-        saving={view.publishing}
-        discardHeld={!view.canDiscard || scratchSync.discardHeld}
-        onSave={canEdit ? confirmation.ask : null}
-        onSaveAndPublish={
-          view.canSaveAndPublish ? confirmation.askSaveAndPublish : null
-        }
-        onDiscard={discard.openOrdinaryDiscard}
-      />
-    )
-  }
-  // EPC-028: Google Sheets-mode pending-changes bar (retires with Sheets mode).
-  return (
-    <PendingBar
-      action={view.sheetsAction}
-      count={view.count}
-      discardButton={discardButtonRef}
-      publishButton={saveButtonRef}
-      publishHeld={view.publishing || view.deciding}
-      publishing={view.publishing}
-      discardHeld={!view.canDiscard}
-      onPublish={canEdit ? confirmation.ask : null}
-      onDiscard={discard.openOrdinaryDiscard}
-    />
-  )
-}
-
-interface DialogNoticeGetters {
-  readonly outcome: () => HTMLElement | null
-  readonly saveDialog: () => HTMLElement | null
-  readonly publishedStateDialog: () => HTMLElement | null
-  readonly unpublishDialog: () => HTMLElement | null
-  readonly publishSnapshotDialog: () => HTMLElement | null
-}
-
-function RoadmapPublishingDialogs({
-  roadmap,
-  items,
-  pageItems,
-  heading,
-  saveButtonRef,
-  publishedState,
-  publishSnapshot,
-  unpublishRoadmap,
-  title,
-  draftMode,
-  view,
-  confirmation,
-  discard,
-  noticeGetters,
-  footFocusTarget,
-}: Omit<RoadmapPublishingProps, "scratchSync"> & {
-  readonly draftMode: boolean
-  readonly view: PublishingView
-  readonly confirmation: PublishConfirmation
-  readonly discard: RoadmapDiscard
-  readonly noticeGetters: DialogNoticeGetters
-  readonly footFocusTarget: () => HTMLElement | null
-}) {
-  const publishReturnTarget = () =>
-    roadmap.canPublish ? null : footFocusTarget()
-  const shownChanges = confirmation.confirmed ?? view.changes ?? NO_CHANGES
-
-  return (
-    <>
-      {/* EPC-028: Google Sheets-mode published-state dialog (retires with Sheets mode). */}
-      {!draftMode && (
-        <PublishedStateDialog
-          state={publishedState}
-          title={title}
-          // Its own notice, or the refusal of the changes it sent (D21).
-          notice={noticeGetters.publishedStateDialog}
-          returnTo={publishReturnTarget}
-        />
-      )}
-      {draftMode && (
-        <UnpublishRoadmapDialog
-          state={unpublishRoadmap}
-          title={title}
-          notice={noticeGetters.unpublishDialog}
-          returnTo={publishReturnTarget}
-        />
-      )}
-      {draftMode && (
-        <PublishSnapshotDialog
-          state={publishSnapshot}
-          title={title}
-          notice={noticeGetters.publishSnapshotDialog}
-          returnTo={publishReturnTarget}
-        />
-      )}
-      <ConflictReviewDialog
-        open={confirmation.reviewing}
-        onClose={confirmation.closeReview}
-        // Undecided, back to "Review the changes"; decided, to Publish, or to the
-        // roadmap's title once nothing is left (D16, D18, D22).
-        finalFocus={() =>
-          conflictReviewFinalFocus({
-            canEdit: roadmap.canEdit,
-            deciding: view.deciding,
-            outcomeNotice: noticeGetters.outcome,
-            footFocusTarget,
-            saveButton: saveButtonRef.current,
-            heading: heading.current,
-          })
-        }
-        action={view.action}
-        conflicts={view.open}
-        pageItems={pageItems}
-        removed={view.refused?.removed ?? []}
-        hasPendingChanges={view.count > 0}
-        onKeepMine={confirmation.keepMineConflict}
-        onUseTheirs={confirmation.takeTheirsConflict}
-        onPublish={confirmation.publishAfterReview}
-        onClosed={confirmation.onReviewClosed}
-      />
-      {draftMode ? (
-        <SaveDraftDialog
-          open={confirmation.confirming}
-          step={confirmation.draftStep}
-          enteredFromDraft={confirmation.enteredPublishFromDraft}
-          title={title}
-          canPublish={roadmap.canPublish}
-          noItems={
-            items !== undefined &&
-            publishesNoItems(items, confirmation.confirmed ?? view.changes)
-          }
-          changes={shownChanges}
-          roadmapPublished={roadmap.published}
-          publishedAt={roadmap.draftStatus?.publication?.publishedAt}
-          publishing={view.publishing}
-          note={confirmation.draftInputs.note}
-          onNoteChange={confirmation.draftInputs.setNote}
-          markUpdated={confirmation.draftInputs.markUpdated}
-          onMarkUpdatedChange={confirmation.draftInputs.setMarkUpdated}
-          notice={noticeGetters.saveDialog}
-          returnTo={confirmation.draftReturnTo}
-          onStepChange={confirmation.onStepChange}
-          onConfirm={confirmation.confirmDraft}
-          onCancel={confirmation.cancelConfirm}
-        />
-      ) : (
-        // EPC-028: Google Sheets-mode publish dialog (retires with Sheets mode).
-        <PublishDialog
-          open={confirmation.confirming}
-          action={view.sheetsAction}
-          changes={shownChanges}
-          publishing={view.publishing}
-          markUpdated={confirmation.sheetsMarkUpdated}
-          onMarkUpdatedChange={confirmation.setSheetsMarkUpdated}
-          notice={noticeGetters.saveDialog}
-          returnTo={confirmation.sheetsReturnTo}
-          onConfirm={confirmation.confirmSheets}
-          onCancel={confirmation.cancelConfirm}
-        />
-      )}
-      {/* EPC-028: `"sheets"` fallback variant retires with Sheets mode. */}
-      <DiscardDialog
-        open={discard.discardMode !== null}
-        variant={discard.discardMode ?? "sheets"}
-        busy={discard.discardBusy}
-        finalFocus={discard.finalFocus}
-        onDiscard={discard.confirmDiscard}
-        onCancel={discard.cancelDiscard}
-      />
-    </>
-  )
 }
 
 /**
@@ -369,7 +103,26 @@ export function RoadmapPublishing({
   const snapshot = usePendingChanges()
   const { controller, snapshot: scratchSnapshot } = scratchSync
   const draftMode = controller !== null
-  const view = derivePublishingState(roadmap, snapshot, draftMode)
+  const changes = snapshot.changes.get(roadmap.id)
+  const count = countChanges(changes)
+  const publishing = snapshot.publishing.has(roadmap.id)
+  const outcome = snapshot.notices.get(roadmap.id)
+  // The store keeps a refusal only while it has something to say.
+  const refused = outcome?.kind === "refused" ? outcome : null
+  const open = refused ? openConflicts(refused.conflicts, changes) : []
+  const pinnedPublish = pinnedDraftPublish(outcome)
+  const pinnedAlreadyPublished =
+    pinnedPublish !== undefined &&
+    roadmap.draftStatus?.publication?.snapshotId === pinnedPublish.snapshotId
+  const deciding = open.length > 0
+  const action = editAction(roadmap, draftMode)
+  const sheetsAction = publishAction(roadmap)
+  const canDiscard = discardable(snapshot, roadmap.id)
+  const canPublishNow =
+    draftMode &&
+    roadmap.canPublish &&
+    pinnedPublish !== undefined &&
+    !pinnedAlreadyPublished
 
   const outcomeNoticeRef = useRef<HTMLDivElement>(null)
   const publishedStateNoticeRef = useRef<HTMLDivElement>(null)
@@ -381,11 +134,11 @@ export function RoadmapPublishing({
   // Focus Discard while edits remain, then the heading once the bar is gone.
   const footFocusTarget = () => discardButtonRef.current ?? heading.current
 
-  const confirmation = usePublishConfirmation({
+  const confirmation: PublishConfirmation = usePublishConfirmation({
     roadmap,
-    changes: view.changes,
-    count: view.count,
-    publishing: view.publishing,
+    changes,
+    count,
+    publishing,
     scratchSync,
     publishSnapshot,
     unpublishRoadmap,
@@ -396,16 +149,16 @@ export function RoadmapPublishing({
   const notices = usePublishingNotices({
     roadmap,
     scratchSync,
-    outcome: view.outcome,
-    pinnedPublish: view.pinnedPublish,
-    pinnedAlreadyPublished: view.pinnedAlreadyPublished,
+    outcome,
+    pinnedPublish,
+    pinnedAlreadyPublished,
     publishSnapshot,
     unpublishRoadmap,
     footFocusTarget,
   })
-  const discard = useRoadmapDiscard({
+  const discard: RoadmapDiscard = useRoadmapDiscard({
     roadmap,
-    canDiscard: view.canDiscard,
+    canDiscard,
     scratchSync,
     heading,
     // EPC-028: Google Sheets-mode notice dismissal callback (retires with Sheets mode).
@@ -422,23 +175,56 @@ export function RoadmapPublishing({
   const footTone = roadmapFootTone({
     phase: scratchSnapshot?.phase ?? null,
     draftMode,
-    outcomeKind: view.outcome?.kind,
+    outcomeKind: outcome?.kind,
     publishSnapshotKind: publishSnapshot.notice?.kind,
     unpublishKind: unpublishRoadmap.notice?.kind,
   })
 
-  const noticeGetters: DialogNoticeGetters = {
-    outcome: () => outcomeNoticeRef.current,
-    saveDialog: () => outcomeNoticeRef.current ?? scratchNoticeRef.current,
-    // EPC-028: Google Sheets-mode published-state dialog notice target.
-    publishedStateDialog: () =>
-      publishedStateNoticeRef.current ??
-      outcomeNoticeRef.current ??
-      scratchNoticeRef.current,
-    unpublishDialog: () =>
-      unpublishNoticeRef.current ?? scratchNoticeRef.current,
-    publishSnapshotDialog: () =>
-      publishSnapshotNoticeRef.current ?? scratchNoticeRef.current,
+  const publishReturnTarget = () =>
+    roadmap.canPublish ? null : footFocusTarget()
+  const saveNotice = () => outcomeNoticeRef.current ?? scratchNoticeRef.current
+  const shownChanges = confirmation.confirmed ?? changes ?? NO_CHANGES
+  const renderBar = () => {
+    if (count === 0 && !publishing) return null
+    if (draftMode && scratchSnapshot !== null) {
+      return (
+        <PrivateEditsBar
+          count={count}
+          status={{
+            phase: scratchSnapshot.phase,
+            updatedAt: scratchSnapshot.updatedAt,
+            version: scratchSnapshot.version,
+          }}
+          discardButton={discardButtonRef}
+          saveButton={saveButtonRef}
+          moreButton={moreButtonRef}
+          saveHeld={publishing || deciding || scratchSync.publishHeld}
+          saving={publishing}
+          discardHeld={!canDiscard || scratchSync.discardHeld}
+          onSave={roadmap.canEdit ? confirmation.ask : null}
+          onSaveAndPublish={
+            roadmap.canEdit && roadmap.canPublish
+              ? confirmation.askSaveAndPublish
+              : null
+          }
+          onDiscard={discard.openOrdinaryDiscard}
+        />
+      )
+    }
+    // EPC-028: Google Sheets-mode pending-changes bar (retires with Sheets mode).
+    return (
+      <PendingBar
+        action={sheetsAction}
+        count={count}
+        discardButton={discardButtonRef}
+        publishButton={saveButtonRef}
+        publishHeld={publishing || deciding}
+        publishing={publishing}
+        discardHeld={!canDiscard}
+        onPublish={roadmap.canEdit ? confirmation.ask : null}
+        onDiscard={discard.openOrdinaryDiscard}
+      />
+    )
   }
 
   return (
@@ -458,7 +244,7 @@ export function RoadmapPublishing({
               <ScratchSyncNotice
                 ref={scratchNoticeRef}
                 snapshot={scratchSnapshot}
-                pendingCount={view.count}
+                pendingCount={count}
                 forbiddenDismissed={notices.forbiddenDismissed}
                 loadingLatest={scratchSync.loadingLatest}
                 refreshing={scratchSync.refreshing}
@@ -504,13 +290,13 @@ export function RoadmapPublishing({
                 onDismiss={notices.dismissSnapshotNotice}
               />
             )}
-            {view.refused && (
+            {refused && (
               <RefusalNotice
                 ref={outcomeNoticeRef}
-                action={view.action}
-                deciding={view.deciding}
-                removed={view.refused.removed}
-                hasPendingChanges={view.count > 0}
+                action={action}
+                deciding={deciding}
+                removed={refused.removed}
+                hasPendingChanges={count > 0}
                 onReview={
                   roadmap.canEdit && !scratchSync.editingHold.held
                     ? confirmation.openReview
@@ -519,56 +305,123 @@ export function RoadmapPublishing({
                 onDismiss={notices.dismissOutcome}
               />
             )}
-            {view.outcome && view.outcome.kind !== "refused" && (
+            {outcome && outcome.kind !== "refused" && (
               <PublishOutcomeNotice
                 // Each publish's notice is new: announced again, with a dwell of its own.
-                key={outcomeNoticeKey(
-                  view.outcome,
-                  view.publishing,
-                  view.pinnedPublish,
-                )}
+                key={outcomeNoticeKey(outcome, publishing, pinnedPublish)}
                 ref={outcomeNoticeRef}
-                notice={view.outcome}
+                notice={outcome}
                 roadmapPublished={roadmap.published}
                 publishedAt={roadmap.draftStatus?.publication?.publishedAt}
-                alreadyMatchesPublished={view.alreadyMatchesPublished}
-                canPublishNow={view.canPublishNow}
+                alreadyMatchesPublished={
+                  publicationState(roadmap)?.kind === "up-to-date"
+                }
+                canPublishNow={canPublishNow}
                 onPublishNow={publishSnapshot.askPinned}
                 onDismiss={notices.dismissOutcome}
               />
             )}
           </>
         }
-        bar={
-          <RoadmapPublishingBar
-            draftMode={draftMode}
-            view={view}
-            canEdit={roadmap.canEdit}
-            scratchSync={scratchSync}
-            discardButtonRef={discardButtonRef}
-            saveButtonRef={saveButtonRef}
-            moreButtonRef={moreButtonRef}
-            confirmation={confirmation}
-            discard={discard}
-          />
-        }
+        bar={renderBar()}
       />
-      <RoadmapPublishingDialogs
-        roadmap={roadmap}
-        items={items}
+      {/* EPC-028: Google Sheets-mode published-state dialog (retires with Sheets mode). */}
+      {!draftMode && (
+        <PublishedStateDialog
+          state={publishedState}
+          title={title}
+          // Its own notice, or the refusal of the changes it sent (D21).
+          notice={() => publishedStateNoticeRef.current ?? saveNotice()}
+          returnTo={publishReturnTarget}
+        />
+      )}
+      {draftMode && (
+        <UnpublishRoadmapDialog
+          state={unpublishRoadmap}
+          title={title}
+          notice={() => unpublishNoticeRef.current ?? scratchNoticeRef.current}
+          returnTo={publishReturnTarget}
+        />
+      )}
+      {draftMode && (
+        <PublishSnapshotDialog
+          state={publishSnapshot}
+          title={title}
+          notice={() =>
+            publishSnapshotNoticeRef.current ?? scratchNoticeRef.current
+          }
+          returnTo={publishReturnTarget}
+        />
+      )}
+      <ConflictReviewDialog
+        open={confirmation.reviewing}
+        onClose={confirmation.closeReview}
+        // Undecided, back to "Review the changes"; decided, to Publish, or to the
+        // roadmap's title once nothing is left (D16, D18, D22).
+        finalFocus={() => {
+          if (!roadmap.canEdit)
+            return outcomeNoticeRef.current ?? footFocusTarget() ?? true
+          if (deciding) return true
+          return saveButtonRef.current ?? heading.current ?? true
+        }}
+        action={action}
+        conflicts={open}
         pageItems={pageItems}
-        heading={heading}
-        saveButtonRef={saveButtonRef}
-        publishedState={publishedState}
-        publishSnapshot={publishSnapshot}
-        unpublishRoadmap={unpublishRoadmap}
-        title={title}
-        draftMode={draftMode}
-        view={view}
-        confirmation={confirmation}
-        discard={discard}
-        noticeGetters={noticeGetters}
-        footFocusTarget={footFocusTarget}
+        removed={refused?.removed ?? []}
+        hasPendingChanges={count > 0}
+        onKeepMine={confirmation.keepMineConflict}
+        onUseTheirs={confirmation.takeTheirsConflict}
+        onPublish={confirmation.publishAfterReview}
+        onClosed={confirmation.onReviewClosed}
+      />
+      {draftMode ? (
+        <SaveDraftDialog
+          open={confirmation.confirming}
+          step={confirmation.draftStep}
+          enteredFromDraft={confirmation.enteredPublishFromDraft}
+          title={title}
+          canPublish={roadmap.canPublish}
+          noItems={
+            items !== undefined &&
+            publishesNoItems(items, confirmation.confirmed ?? changes)
+          }
+          changes={shownChanges}
+          roadmapPublished={roadmap.published}
+          publishedAt={roadmap.draftStatus?.publication?.publishedAt}
+          publishing={publishing}
+          note={confirmation.draftInputs.note}
+          onNoteChange={confirmation.draftInputs.setNote}
+          markUpdated={confirmation.draftInputs.markUpdated}
+          onMarkUpdatedChange={confirmation.draftInputs.setMarkUpdated}
+          notice={saveNotice}
+          returnTo={confirmation.draftReturnTo}
+          onStepChange={confirmation.onStepChange}
+          onConfirm={confirmation.confirmDraft}
+          onCancel={confirmation.cancelConfirm}
+        />
+      ) : (
+        // EPC-028: Google Sheets-mode publish dialog (retires with Sheets mode).
+        <PublishDialog
+          open={confirmation.confirming}
+          action={sheetsAction}
+          changes={shownChanges}
+          publishing={publishing}
+          markUpdated={confirmation.sheetsMarkUpdated}
+          onMarkUpdatedChange={confirmation.setSheetsMarkUpdated}
+          notice={saveNotice}
+          returnTo={confirmation.sheetsReturnTo}
+          onConfirm={confirmation.confirmSheets}
+          onCancel={confirmation.cancelConfirm}
+        />
+      )}
+      {/* EPC-028: `"sheets"` fallback variant retires with Sheets mode. */}
+      <DiscardDialog
+        open={discard.discardMode !== null}
+        variant={discard.discardMode ?? "sheets"}
+        busy={discard.discardBusy}
+        finalFocus={discard.finalFocus}
+        onDiscard={discard.confirmDiscard}
+        onCancel={discard.cancelDiscard}
       />
     </>
   )

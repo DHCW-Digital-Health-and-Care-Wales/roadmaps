@@ -327,56 +327,6 @@ async function settleRefusedOutcome(
   }
 }
 
-async function settleReadBackOutcome(
-  ctx: SaveRunContext,
-  outcome: Extract<
-    SaveActionOutcome,
-    { status: "not-listed" | "snapshot-unreadable" | "roadmap-not-found" }
-  >,
-): Promise<ControllerSaveResult> {
-  const { letGo } = await ctx.readBackFor(outcome, null)
-  if (letGo) return { kind: "let-go" }
-  if (outcome.status === "not-listed") {
-    return {
-      kind: "not-listed",
-      unlisted: unlistedNames(outcome.unlisted, ctx.lists),
-    }
-  }
-  if (outcome.status === "roadmap-not-found") {
-    ctx.store.removeRoadmap(ctx.roadmapId)
-    return { kind: "roadmap-not-found" }
-  }
-  return { kind: "snapshot-unreadable" }
-}
-
-async function settleSaveOutcome(
-  ctx: SaveRunContext,
-  outcome: SaveActionOutcome,
-  held: Promise<void> | null,
-): Promise<ControllerSaveResult> {
-  switch (outcome.status) {
-    case "saved":
-      return settleSavedOutcome(ctx, outcome, held)
-    case "already-saved":
-      return settleAlreadySavedOutcome(ctx, outcome)
-    case "unconfirmed":
-      return settleUnconfirmedOutcome(ctx, outcome)
-    case "refused":
-      return settleRefusedOutcome(ctx, outcome)
-    case "not-listed":
-    case "snapshot-unreadable":
-    case "roadmap-not-found":
-      return settleReadBackOutcome(ctx, outcome)
-    case "version-conflict":
-    case "unreadable":
-    case "invalid":
-    case "blocked":
-      return { kind: "handled-by-controller" }
-    case "let-go":
-      return { kind: "let-go" }
-  }
-}
-
 /**
  * Shared API-mode save runner for `usePublish` (`mode: "save-draft"` and atomic
  * `mode: "save-and-publish"`, STY-187 D7–D11, STY-217): binds write scope at start,
@@ -433,6 +383,39 @@ export function useControllerSave(
     }
 
     if (scope.letGo()) return { kind: "let-go" }
-    return settleSaveOutcome(ctx, outcome, saved.held)
+    switch (outcome.status) {
+      case "saved":
+        return settleSavedOutcome(ctx, outcome, saved.held)
+      case "already-saved":
+        return settleAlreadySavedOutcome(ctx, outcome)
+      case "unconfirmed":
+        return settleUnconfirmedOutcome(ctx, outcome)
+      case "refused":
+        return settleRefusedOutcome(ctx, outcome)
+      case "version-conflict":
+      case "unreadable":
+      case "invalid":
+      case "blocked":
+        return { kind: "handled-by-controller" }
+      case "let-go":
+        return { kind: "let-go" }
+      case "not-listed":
+      case "roadmap-not-found":
+      case "snapshot-unreadable":
+        break
+    }
+    const { letGo } = await ctx.readBackFor(outcome, null)
+    if (letGo) return { kind: "let-go" }
+    if (outcome.status === "not-listed") {
+      return {
+        kind: "not-listed",
+        unlisted: unlistedNames(outcome.unlisted, ctx.lists),
+      }
+    }
+    if (outcome.status === "roadmap-not-found") {
+      ctx.store.removeRoadmap(ctx.roadmapId)
+      return { kind: "roadmap-not-found" }
+    }
+    return { kind: "snapshot-unreadable" }
   }
 }

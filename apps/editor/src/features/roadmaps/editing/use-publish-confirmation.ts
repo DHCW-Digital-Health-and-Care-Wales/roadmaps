@@ -20,23 +20,6 @@ import type { PublishSnapshotState } from "./use-publish-snapshot"
 import type { RoadmapScratchSync } from "./use-roadmap-scratch-sync"
 import type { UnpublishRoadmapState } from "./use-unpublish-roadmap"
 
-function shouldCloseUnconfirmedDialog(state: {
-  readonly confirming: boolean
-  readonly confirmed: RoadmapChanges | null
-  readonly count: number
-  readonly canEdit: boolean
-  readonly canPublish: boolean
-  readonly scratchHoldsPublish: boolean
-  readonly draftMode: boolean
-  readonly draftStep: SaveDraftStep
-}): boolean {
-  if (!state.confirming || state.confirmed !== null) return false
-  if (state.count === 0 || !state.canEdit || state.scratchHoldsPublish) {
-    return true
-  }
-  return state.draftMode && state.draftStep === "publish" && !state.canPublish
-}
-
 function canConfirmDraftStep(
   step: SaveDraftStep,
   roadmap: Pick<Roadmap, "canEdit" | "canPublish">,
@@ -118,16 +101,12 @@ export function usePublishConfirmation({
   // to publish right now (DEF-010, STY-181, STY-186): close unconfirmed dialogs so the
   // foot alert is uncovered and focusable. Confirmed dialogs stay mounted until settled.
   if (
-    shouldCloseUnconfirmedDialog({
-      confirming,
-      confirmed,
-      count,
-      canEdit: roadmap.canEdit,
-      canPublish: roadmap.canPublish,
-      scratchHoldsPublish,
-      draftMode,
-      draftStep,
-    })
+    confirming &&
+    confirmed === null &&
+    (count === 0 ||
+      !roadmap.canEdit ||
+      scratchHoldsPublish ||
+      (draftMode && draftStep === "publish" && !roadmap.canPublish))
   ) {
     setConfirming(false)
   }

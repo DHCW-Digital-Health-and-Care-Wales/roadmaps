@@ -105,6 +105,31 @@ function setup({
   }
 }
 
+async function openConfirmation(ctx: ReturnType<typeof setup>) {
+  act(() => {
+    ctx.result.current.unpublish.headerTrigger.ask()
+  })
+  await waitFor(() => {
+    expect(ctx.result.current.unpublish.open).toBe(true)
+  })
+}
+
+async function rejectConfirmation(
+  ctx: ReturnType<typeof setup>,
+  error: AppError,
+) {
+  await openConfirmation(ctx)
+  act(() => {
+    ctx.result.current.unpublish.confirm()
+  })
+  await waitFor(() => {
+    expect(ctx.scratchDouble.unpublishes).toHaveLength(1)
+  })
+  act(() => {
+    ctx.scratchDouble.unpublishes[0]?.control.reject(error)
+  })
+}
+
 describe("useUnpublishRoadmap (STY-218 S3, S7, D5–D7, D9)", () => {
   it("refreshes before opening confirmation, resolves published snapshot metadata, sends unpublish and invalidates both histories", async () => {
     const ctx = setup()
@@ -304,36 +329,6 @@ describe("useUnpublishRoadmap (STY-218 S3, S7, D5–D7, D9)", () => {
     expect(ctx.scratchDouble.unpublishes).toHaveLength(0)
   })
 
-  it("shows publish-only 3W3 forbidden notice when canEdit remains on unpublish 403 (D7)", async () => {
-    const ctx = setup()
-    vi.spyOn(ctx.repository, "listRoadmaps").mockResolvedValue([
-      makeRoadmap({ canPublish: false, canEdit: true }),
-    ])
-    act(() => {
-      ctx.result.current.unpublish.headerTrigger.ask()
-    })
-    await waitFor(() => {
-      expect(ctx.result.current.unpublish.open).toBe(true)
-    })
-    act(() => {
-      ctx.result.current.unpublish.confirm()
-    })
-    await waitFor(() => {
-      expect(ctx.scratchDouble.unpublishes).toHaveLength(1)
-    })
-    act(() => {
-      ctx.scratchDouble.unpublishes[0]?.control.reject(
-        new AppError("forbidden", { status: 403 }),
-      )
-    })
-    await waitFor(() => {
-      expect(ctx.result.current.unpublish.notice).toEqual({
-        kind: "forbidden",
-        editLost: false,
-      })
-    })
-  })
-
   it("calls controller.syncAccess and suppresses duplicate notice when edit access ends with local edits on unpublish 403 (3W3, D7)", async () => {
     const ctx = setup()
     vi.spyOn(ctx.repository, "listRoadmaps").mockResolvedValue([
@@ -374,24 +369,10 @@ describe("useUnpublishRoadmap (STY-218 S3, S7, D5–D7, D9)", () => {
   it("wires 3R3 401 into usePublicationRecheck without auto-submitting on reconnect (S6, D7)", async () => {
     const ctx = setup()
 
-    act(() => {
-      ctx.result.current.unpublish.headerTrigger.ask()
-    })
-    await waitFor(() => {
-      expect(ctx.result.current.unpublish.open).toBe(true)
-    })
-
-    act(() => {
-      ctx.result.current.unpublish.confirm()
-    })
-    await waitFor(() => {
-      expect(ctx.scratchDouble.unpublishes).toHaveLength(1)
-    })
-    act(() => {
-      ctx.scratchDouble.unpublishes[0]?.control.reject(
-        new AppError("unauthenticated", { status: 401 }),
-      )
-    })
+    await rejectConfirmation(
+      ctx,
+      new AppError("unauthenticated", { status: 401 }),
+    )
     await waitFor(() => {
       expect(ctx.result.current.unpublish.expired).toBe(true)
       expect(ctx.result.current.unpublish.canConfirm).toBe(false)
@@ -407,87 +388,42 @@ describe("useUnpublishRoadmap (STY-218 S3, S7, D5–D7, D9)", () => {
     expect(ctx.scratchDouble.unpublishes).toHaveLength(1)
   })
 
-  it("closes open and expired dialogs on permission loss or person-mismatch (ADR-018, ADR-019)", async () => {
+  it("closes an unconfirmed dialog when publish permission ends", async () => {
     const ctx = setup()
-
-    // (a) Open unconfirmed dialog closes when canPublish is lost.
-    act(() => {
-      ctx.result.current.unpublish.headerTrigger.ask()
-    })
-    await waitFor(() => {
-      expect(ctx.result.current.unpublish.open).toBe(true)
-    })
+    await openConfirmation(ctx)
     act(() => {
       ctx.setRoadmap(makeRoadmap({ canPublish: false }))
     })
     expect(ctx.result.current.unpublish.open).toBe(false)
-
-    // (b) Open unconfirmed dialog closes on person-mismatch.
-    act(() => {
-      ctx.setRoadmap(makeRoadmap({ canPublish: true }))
-    })
-    act(() => {
-      ctx.result.current.unpublish.headerTrigger.ask()
-    })
-    await waitFor(() => {
-      expect(ctx.result.current.unpublish.open).toBe(true)
-    })
-    act(() => {
-      ctx.heldState.discard("person-mismatch")
-    })
-    expect(ctx.result.current.unpublish.open).toBe(false)
-
-    // (c) After a 401 the dialog stays open without resubmitting, then closes on person-mismatch.
-    act(() => {
-      ctx.result.current.unpublish.headerTrigger.ask()
-    })
-    await waitFor(() => {
-      expect(ctx.result.current.unpublish.open).toBe(true)
-    })
-    act(() => {
-      ctx.result.current.unpublish.confirm()
-    })
-    await waitFor(() => {
-      expect(ctx.scratchDouble.unpublishes).toHaveLength(1)
-    })
-    act(() => {
-      ctx.scratchDouble.unpublishes[0]?.control.reject(
-        new AppError("unauthenticated", { status: 401 }),
-      )
-    })
-    await waitFor(() => {
-      expect(ctx.result.current.unpublish.expired).toBe(true)
-      expect(ctx.result.current.unpublish.open).toBe(true)
-    })
-    act(() => {
-      ctx.heldState.discard("person-mismatch")
-    })
-    expect(ctx.result.current.unpublish.open).toBe(false)
-    expect(ctx.scratchDouble.unpublishes).toHaveLength(1)
   })
 
-  it("drops late unpublish answers after person-mismatch and retains same-session 403 notices until let-go (ADR-018, ADR-019)", async () => {
+  it("closes an expired dialog on person mismatch", async () => {
     const ctx = setup()
-
-    // (d) Late answer after person-mismatch leaves no notice and no list-cache patch.
-    act(() => {
-      ctx.result.current.unpublish.headerTrigger.ask()
-    })
+    await rejectConfirmation(
+      ctx,
+      new AppError("unauthenticated", { status: 401 }),
+    )
     await waitFor(() => {
-      expect(ctx.result.current.unpublish.open).toBe(true)
+      expect(ctx.result.current.unpublish.expired).toBe(true)
     })
-    act(() => {
-      ctx.result.current.unpublish.confirm()
-    })
-    await waitFor(() => {
-      expect(ctx.scratchDouble.unpublishes).toHaveLength(1)
-    })
+    expect(ctx.result.current.unpublish.open).toBe(true)
     act(() => {
       ctx.heldState.discard("person-mismatch")
     })
-    await act(async () => {
-      ctx.scratchDouble.unpublishes[0]?.control.resolve({
+    expect(ctx.result.current.unpublish.open).toBe(false)
+  })
+
+  it("ignores a completed write when the person changes before settlement", async () => {
+    const ctx = setup()
+    await openConfirmation(ctx)
+    // Resolve at the controller boundary so its own cancellation cannot mask the hook's guard.
+    const controller = ctx.result.current.controller
+    if (!controller) throw new Error("Expected an API controller")
+    const write = vi
+      .spyOn(controller, "unpublishRoadmap")
+      .mockResolvedValueOnce({
         status: "unpublished",
+        replayed: false,
         roadmap: makeRoadmap({
           published: false,
           draftStatus: {
@@ -496,56 +432,33 @@ describe("useUnpublishRoadmap (STY-218 S3, S7, D5–D7, D9)", () => {
             hasUnpublishedChanges: true,
           },
         }),
-        replayed: false,
       })
-      await Promise.resolve()
+    act(() => {
+      ctx.result.current.unpublish.confirm()
+      ctx.heldState.discard("person-mismatch")
     })
+    await waitFor(() => {
+      expect(ctx.result.current.unpublish.pending).toBe(false)
+    })
+    expect(write).toHaveBeenCalledOnce()
     expect(ctx.result.current.unpublish.notice).toBeNull()
     const cached = ctx.queryClient.getQueryData<readonly Roadmap[]>(
       roadmapKeysFor("dhcw").list(),
     )
     expect(cached?.[0]?.published).toBe(true)
+  })
 
-    // (e) A 403 forbidden notice survives a same-session syncAccess detach, then clears on person-mismatch.
+  it("shows a publish-only refusal when edit permission remains", async () => {
+    const ctx = setup()
     vi.spyOn(ctx.repository, "listRoadmaps").mockResolvedValue([
       makeRoadmap({ canPublish: false, canEdit: true }),
     ])
-    act(() => {
-      ctx.result.current.unpublish.headerTrigger.ask()
-    })
-    await waitFor(() => {
-      expect(ctx.result.current.unpublish.open).toBe(true)
-    })
-    act(() => {
-      ctx.result.current.unpublish.confirm()
-    })
-    await waitFor(() => {
-      expect(ctx.scratchDouble.unpublishes).toHaveLength(2)
-    })
-    act(() => {
-      ctx.scratchDouble.unpublishes[1]?.control.reject(
-        new AppError("forbidden", { status: 403 }),
-      )
-    })
+    await rejectConfirmation(ctx, new AppError("forbidden", { status: 403 }))
     await waitFor(() => {
       expect(ctx.result.current.unpublish.notice).toEqual({
         kind: "forbidden",
         editLost: false,
       })
     })
-    await act(async () => {
-      await ctx.result.current.controller?.syncAccess(
-        makeRoadmap({ canPublish: false, canEdit: false }),
-        [],
-      )
-    })
-    expect(ctx.result.current.unpublish.notice).toEqual({
-      kind: "forbidden",
-      editLost: false,
-    })
-    act(() => {
-      ctx.heldState.discard("person-mismatch")
-    })
-    expect(ctx.result.current.unpublish.notice).toBeNull()
   })
 })

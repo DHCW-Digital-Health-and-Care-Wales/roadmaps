@@ -1,6 +1,13 @@
+import { removalOf } from "@/domain/roadmap/item-removal"
 import {
-  type FieldChange,
+  EDITABLE_ITEM_FIELDS,
+  EDITABLE_ROADMAP_FIELDS,
   type ItemTarget,
+  type EditableRoadmapField,
+  type FieldChange,
+  type ItemChanges,
+  type ItemRemoval,
+  type NewItem,
   type RoadmapChanges,
   sameTarget,
 } from "@/domain/roadmap/roadmap-changes"
@@ -8,8 +15,7 @@ import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 
 import { type FieldChanges, isEmpty } from "./fields"
 import { reconcileItems } from "./reconcile"
-import { mergeReverseEdits, type ReverseEdits } from "./save-undos"
-import { applyItemChanges } from "./shown"
+import { applyItemChanges, shownNewItem } from "./shown"
 
 /**
  * `fields` once `sent` is published: each edit still as it was sent is gone; one edited
@@ -94,4 +100,142 @@ export function settleAfterSave(
 ): RoadmapChanges {
   const settled = mergeReverseEdits(settlePublished(changes, sent), undos)
   return readBackItems ? reconcileItems(settled, readBackItems) : settled
+}
+
+/**
+ * Reverse edits recorded when a user explicitly undoes a sent roadmap field, item field
+ * or pending new item while a Save is in flight, awaiting read-back or unconfirmed
+ * (STY-226 S1).
+ */
+export interface ReverseEdits {
+  readonly roadmap: Partial<Record<EditableRoadmapField, FieldChange>>
+  readonly items: readonly ItemChanges[]
+  readonly removals: readonly ItemRemoval[]
+}
+
+function recordFieldUndos<F extends string>(
+  fields: readonly F[],
+  existing: FieldChanges<F> | undefined,
+  previous: FieldChanges<F> | undefined,
+  next: FieldChanges<F> | undefined,
+  sent: FieldChanges<F>,
+): FieldChanges<F> {
+  const undos: FieldChanges<F> = {}
+  for (const field of fields) {
+    const change = sent[field]
+    if (change && next?.[field]) continue
+    const prior = existing?.[field]
+    if (change && previous?.[field]) {
+      undos[field] = { base: change.value, value: change.base }
+    } else if (prior) undos[field] = prior
+  }
+  return undos
+}
+
+/** Updates reverse removals for pending new items withdrawn or restored relative to `sent`. */
+function recordNewItemSaveUndos(
+  existing: readonly ItemRemoval[] | undefined,
+  previous: readonly NewItem[],
+  next: readonly NewItem[],
+  sent: readonly NewItem[],
+): ItemRemoval[] {
+  const removals = [...(existing ?? [])]
+  for (const sentNew of sent) {
+    const idx = removals.findIndex((each) => each.item.id === sentNew.id)
+    if (next.some((each) => each.id === sentNew.id)) {
+      if (idx !== -1) removals.splice(idx, 1)
+      continue
+    }
+    if (idx === -1 && previous.some((each) => each.id === sentNew.id)) {
+      removals.push({ item: shownNewItem(sentNew), position: -1 })
+    }
+  }
+  return removals
+}
+
+/**
+ * Updates `existing` reverse edits from one user store transition (`previous` → `next`)
+ * relative to `sent`: any field or new item present in `sent` and `previous` that the
+ * user's edit removed becomes a reverse edit from the saved value back to its base; any
+ * field or new item re-entered by a later user edit clears its reverse entry so
+ * `settlePublished` handles the new value directly. Never call for read reconciliation.
+ */
+export function recordUserSaveUndos(
+  existing: ReverseEdits | null,
+  previous: RoadmapChanges,
+  next: RoadmapChanges,
+  sent: RoadmapChanges,
+): ReverseEdits | null {
+  const roadmap = recordFieldUndos(
+    EDITABLE_ROADMAP_FIELDS,
+    existing?.roadmap,
+    previous.roadmap,
+    next.roadmap,
+    sent.roadmap,
+  )
+  const items = [...(existing?.items ?? [])]
+  for (const entry of sent.items) {
+    if (removalOf(sent, entry)) continue
+    const matches = (item: ItemChanges) => sameTarget(item, entry)
+    const index = items.findIndex(matches)
+    const fields = removalOf(next, entry)
+      ? {}
+      : recordFieldUndos(
+          EDITABLE_ITEM_FIELDS,
+          items[index]?.fields,
+          previous.items.find(matches)?.fields,
+          next.items.find(matches)?.fields,
+          entry.fields,
+        )
+    if (isEmpty(fields)) {
+      if (index >= 0) items.splice(index, 1)
+      continue
+    }
+    const undo = { ...entry, item: applyItemChanges(entry.item, entry), fields }
+    if (index >= 0) items[index] = undo
+    else items.push(undo)
+  }
+  const removals = recordNewItemSaveUndos(
+    existing?.removals,
+    previous.newItems,
+    next.newItems,
+    sent.newItems,
+  )
+  if (isEmpty(roadmap) && items.length === 0 && removals.length === 0) {
+    return null
+  }
+  return { roadmap, items, removals }
+}
+
+/** Merges recorded `undos` into already-settled `RoadmapChanges` without overwriting later edits. */
+function mergeReverseEdits(
+  settled: RoadmapChanges,
+  undos: ReverseEdits | null,
+): RoadmapChanges {
+  if (!undos) return settled
+  const items = [...settled.items]
+  for (const reversed of undos.items) {
+    const index = items.findIndex((each) => sameTarget(each, reversed))
+    const current = items[index]
+    if (current) {
+      items[index] = {
+        ...current,
+        fields: { ...reversed.fields, ...current.fields },
+      }
+    } else {
+      items.push(reversed)
+    }
+  }
+  const removals = [...settled.removals]
+  for (const removal of undos.removals) {
+    if (!removals.some((each) => sameTarget(each, removal))) {
+      removals.push(removal)
+    }
+  }
+  return {
+    ...settled,
+    roadmap: { ...undos.roadmap, ...settled.roadmap },
+    items,
+    removals,
+  }
 }

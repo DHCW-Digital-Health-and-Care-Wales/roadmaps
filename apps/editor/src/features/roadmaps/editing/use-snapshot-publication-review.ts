@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { use, useReducer } from "react"
+import { use, useState } from "react"
 
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
 import type { Roadmap, RoadmapDraftStatus } from "@/domain/roadmap/roadmap"
@@ -33,13 +33,7 @@ import {
   usePendingChanges,
   usePendingChangesStore,
 } from "./pending-changes-context"
-import {
-  isSameControllerScope,
-  type PublicationControllerScope,
-  type PublicationDialogSettlement,
-  retainPublicationNotice,
-  type ScopedPublicationNotice,
-} from "./publication-dialog-scope"
+import { usePublicationNotice } from "./publication-dialog-scope"
 import { executePublishSnapshotWrite } from "./publish-snapshot-write"
 import {
   type PublicationRecheckStatus,
@@ -104,94 +98,6 @@ export interface SnapshotPublicationReviewState {
   readonly dismissNotice: () => void
 }
 
-interface ReviewState {
-  readonly open: boolean
-  readonly writing: boolean
-  readonly trigger: HTMLElement | null
-  readonly expectedPublishedId: string | null
-  readonly expectedPublishedAt: string | undefined
-  readonly openedAsLatestDraft: boolean
-  readonly discoveredLatestId: string | undefined
-  readonly unreadable: boolean
-  readonly conflict: SnapshotPublishConflict | null
-  readonly noticeState: ScopedPublicationNotice<SnapshotPublishNoticeOutcome> | null
-  readonly seenScope: PublicationControllerScope
-  readonly seenLatestId: string | undefined
-  readonly seenSnapshotStamp: {
-    readonly id: string
-    readonly refreshCount: number
-  }
-}
-
-interface ReviewSyncInput {
-  readonly scope: PublicationControllerScope
-  readonly noticeLetGo: boolean
-  readonly latestSnapshotId: string | undefined
-  readonly snapshotId: string
-  readonly refreshCount: number
-  readonly canPublish: boolean
-  readonly expired: boolean
-  readonly livePublication: ActivePublication
-}
-
-type ReviewAction =
-  | { readonly type: "sync"; readonly input: ReviewSyncInput }
-  | {
-      readonly type: "open"
-      readonly trigger: HTMLElement | null
-      readonly publication: ActivePublication
-      readonly openedAsLatestDraft: boolean
-    }
-  | { readonly type: "close" }
-  | { readonly type: "start-write" }
-  | {
-      readonly type: "finish-write"
-      readonly outcome: PublicationDialogSettlement
-    }
-  | {
-      readonly type: "apply-rechecked"
-      readonly roadmap: Roadmap
-      readonly snapshotId: string
-    }
-  | {
-      readonly type: "apply-conflict"
-      readonly roadmap: Roadmap
-      readonly snapshotId: string
-    }
-  | { readonly type: "mark-unreadable"; readonly scope: RoadmapWriteScope }
-  | {
-      readonly type: "set-notice"
-      readonly notice: SnapshotPublishNoticeOutcome
-      readonly scope: RoadmapWriteScope
-    }
-  | { readonly type: "dismiss-notice" }
-
-function createInitialReviewState(initial: {
-  readonly scope: PublicationControllerScope
-  readonly latestSnapshotId: string | undefined
-  readonly snapshotId: string
-  readonly refreshCount: number
-}): ReviewState {
-  return {
-    open: false,
-    writing: false,
-    trigger: null,
-    expectedPublishedId: null,
-    expectedPublishedAt: undefined,
-    openedAsLatestDraft: false,
-    discoveredLatestId: undefined,
-    unreadable: false,
-    conflict: null,
-    noticeState: null,
-    seenScope: initial.scope,
-    seenLatestId: initial.latestSnapshotId,
-    seenSnapshotStamp: {
-      id: initial.snapshotId,
-      refreshCount: initial.refreshCount,
-    },
-  }
-}
-
 function classifyPublishConflict(
   publication: ActivePublication,
   snapshotId: string,
@@ -207,157 +113,40 @@ function classifyPublishConflict(
   }
 }
 
-function syncTrackedInputs(
-  state: ReviewState,
-  input: ReviewSyncInput,
-): ReviewState {
-  let next = state
-  if (next.seenLatestId !== input.latestSnapshotId) {
-    next = {
-      ...next,
-      seenLatestId: input.latestSnapshotId,
-      discoveredLatestId: undefined,
-    }
-  }
-  if (
-    next.seenSnapshotStamp.id !== input.snapshotId ||
-    next.seenSnapshotStamp.refreshCount !== input.refreshCount
-  ) {
-    next = {
-      ...next,
-      seenSnapshotStamp: {
-        id: input.snapshotId,
-        refreshCount: input.refreshCount,
-      },
-      unreadable: false,
-    }
-  }
-  if (!isSameControllerScope(next.seenScope, input.scope)) {
-    const closing = next.open && !next.writing
-    next = {
-      ...next,
-      seenScope: input.scope,
-      noticeState: retainPublicationNotice(
-        next.noticeState,
-        (notice) => notice.kind === "forbidden",
-        input.noticeLetGo,
-      ),
-      open: closing ? false : next.open,
-      conflict: closing ? null : next.conflict,
-    }
-  }
-  return next
-}
-
 /**
- * Pure, idempotent render-time reconciliation for React's "adjusting state when a prop
- * changes" pattern: returns `state` by reference once converged so render-phase `sync`
- * dispatches settle in one pass without looping.
+ * A conflict or reconnect can reveal a newer draft before the roadmap query catches up.
+ * Once the list changes again, its latest version takes precedence.
  */
-function reconcileReviewState(
-  state: ReviewState,
-  input: ReviewSyncInput,
-): ReviewState {
-  const next = syncTrackedInputs(state, input)
-  if (!next.open || next.writing) return next
-  if (
-    !input.expired &&
-    (!input.canPublish || input.scope.controller === null)
-  ) {
-    return { ...next, open: false, conflict: null }
-  }
-  // If a background read confirms this snapshot is already published while the dialog is
-  // open, switch calmly to the already-published conflict state without claiming a new
-  // publication.
-  if (
-    input.livePublication?.snapshotId === input.snapshotId &&
-    next.conflict?.kind !== "already-published"
-  ) {
-    return {
-      ...next,
-      conflict: { kind: "already-published" },
-      expectedPublishedId: input.livePublication.snapshotId,
-      expectedPublishedAt: input.livePublication.publishedAt,
-    }
-  }
-  return next
-}
-
-function applyRefreshedPublication(
-  state: ReviewState,
+function useLatestDraft(
   roadmap: Roadmap,
-  conflict: SnapshotPublishConflict | null,
-): ReviewState {
-  const publication = roadmap.draftStatus?.publication ?? null
-  return {
-    ...state,
-    discoveredLatestId: roadmap.draftStatus?.latestSnapshotId,
-    expectedPublishedId: publication?.snapshotId ?? null,
-    expectedPublishedAt: publication?.publishedAt,
-    conflict,
+  snapshotId: string,
+  isLatestDraft: boolean,
+  open: boolean,
+) {
+  const queryClient = useQueryClient()
+  const tenantSlug = use(RoadmapScopeContext)
+  const { state: authState } = useAuth()
+  const personId = heldApiSessionOf(authState)?.personId ?? null
+  const keys = snapshotKeysFor(personId, tenantSlug)
+  const [discoveredLatestId, setDiscoveredLatestId] = useState<
+    string | undefined
+  >(undefined)
+  const latestId = roadmap.draftStatus?.latestSnapshotId
+  const [seenLatestId, setSeenLatestId] = useState(latestId)
+  if (seenLatestId !== latestId) {
+    setSeenLatestId(latestId)
+    setDiscoveredLatestId(undefined)
   }
-}
 
-function reviewReducer(state: ReviewState, action: ReviewAction): ReviewState {
-  switch (action.type) {
-    case "sync":
-      return reconcileReviewState(state, action.input)
-    case "open":
-      return {
-        ...state,
-        open: true,
-        trigger: action.trigger,
-        noticeState: null,
-        conflict: null,
-        expectedPublishedId: action.publication?.snapshotId ?? null,
-        expectedPublishedAt: action.publication?.publishedAt,
-        openedAsLatestDraft: action.openedAsLatestDraft,
-        discoveredLatestId: undefined,
-      }
-    case "close":
-      return { ...state, open: false, conflict: null }
-    case "start-write":
-      return { ...state, noticeState: null, writing: true }
-    case "finish-write":
-      return action.outcome === "close"
-        ? { ...state, writing: false, open: false, conflict: null }
-        : { ...state, writing: false }
-    case "apply-rechecked": {
-      const publication = action.roadmap.draftStatus?.publication ?? null
-      return applyRefreshedPublication(
-        state,
-        action.roadmap,
-        publication?.snapshotId === action.snapshotId
-          ? { kind: "already-published" }
-          : null,
-      )
-    }
-    case "apply-conflict":
-      return applyRefreshedPublication(
-        state,
-        action.roadmap,
-        classifyPublishConflict(
-          action.roadmap.draftStatus?.publication ?? null,
-          action.snapshotId,
-        ),
-      )
-    case "mark-unreadable":
-      return {
-        ...state,
-        unreadable: true,
-        noticeState: {
-          notice: { kind: "snapshot-unreadable" },
-          scope: action.scope,
-        },
-      }
-    case "set-notice":
-      return {
-        ...state,
-        noticeState: { notice: action.notice, scope: action.scope },
-      }
-    case "dismiss-notice":
-      return { ...state, noticeState: null }
-  }
+  const liveLatestId = discoveredLatestId ?? latestId
+  const effectiveIsLatestDraft =
+    liveLatestId !== undefined ? liveLatestId === snapshotId : isLatestDraft
+  const latestDraftMetadata =
+    open && !effectiveIsLatestDraft && liveLatestId !== undefined
+      ? cachedSnapshotMetadata(queryClient, keys, roadmap.id, liveLatestId)
+      : undefined
+
+  return { effectiveIsLatestDraft, latestDraftMetadata, setDiscoveredLatestId }
 }
 
 /**
@@ -391,10 +180,6 @@ export function useSnapshotPublicationReview({
   readonly refetchRoadmap: RefetchRoadmap
 }): SnapshotPublicationReviewState {
   const queryClient = useQueryClient()
-  const tenantSlug = use(RoadmapScopeContext)
-  const { state: authState } = useAuth()
-  const personId = heldApiSessionOf(authState)?.personId ?? null
-  const keys = snapshotKeysFor(personId, tenantSlug)
   const store = usePendingChangesStore()
   const pendingSnapshot = usePendingChanges()
   const controller = useScratchSyncController(roadmap.id)
@@ -403,24 +188,33 @@ export function useSnapshotPublicationReview({
   const settleWrite = useRoadmapWriteSettlement(roadmap.id)
   const hasActiveWriteHold = useHasActiveWriteHold()
 
-  const generation = scratchSnapshot?.generation ?? 0
-  const currentScope: PublicationControllerScope = { controller, generation }
-  const [state, dispatch] = useReducer(
-    reviewReducer,
-    {
-      scope: currentScope,
-      latestSnapshotId: roadmap.draftStatus?.latestSnapshotId,
-      snapshotId: snapshot.id,
-      refreshCount,
-    },
-    createInitialReviewState,
-  )
+  const [open, setOpen] = useState(false)
+  const [writing, setWriting] = useState(false)
+  const [trigger, setTrigger] = useState<HTMLElement | null>(null)
+  const [expectedPublication, setExpectedPublication] =
+    useState<ActivePublication>(null)
+  const expectedPublishedId = expectedPublication?.snapshotId ?? null
+  const [openedAsLatestDraft, setOpenedAsLatestDraft] = useState(false)
+  const { effectiveIsLatestDraft, latestDraftMetadata, setDiscoveredLatestId } =
+    useLatestDraft(roadmap, snapshot.id, status.isLatestDraft, open)
+  const [unreadable, setUnreadable] = useState(false)
+  const [conflict, setConflict] = useState<SnapshotPublishConflict | null>(null)
+  const { scopeChanged, notice, setNotice, dismissNotice } =
+    usePublicationNotice<SnapshotPublishNoticeOutcome>(
+      controller,
+      scratchSnapshot?.generation ?? 0,
+    )
+  const [seenSnapshotStamp, setSeenSnapshotStamp] = useState({
+    id: snapshot.id,
+    refreshCount,
+  })
 
-  const setNotice = (
-    notice: SnapshotPublishNoticeOutcome,
-    scope: RoadmapWriteScope,
-  ) => {
-    dispatch({ type: "set-notice", notice, scope })
+  if (
+    seenSnapshotStamp.id !== snapshot.id ||
+    seenSnapshotStamp.refreshCount !== refreshCount
+  ) {
+    setSeenSnapshotStamp({ id: snapshot.id, refreshCount })
+    setUnreadable(false)
   }
 
   const recordForbidden = (
@@ -444,7 +238,7 @@ export function useSnapshotPublicationReview({
   }
 
   const recheckHandle = usePublicationRecheck({
-    open: state.open,
+    open,
     refetchRoadmap,
     onMissing: () => {
       closeConfirmation()
@@ -455,22 +249,26 @@ export function useSnapshotPublicationReview({
       recordForbidden(fresh, scope)
     },
     onFresh: (fresh, scope) => {
-      dispatch({
-        type: "apply-rechecked",
-        roadmap: fresh,
-        snapshotId: snapshot.id,
-      })
+      const freshPublication = fresh.draftStatus?.publication ?? null
+      setDiscoveredLatestId(fresh.draftStatus?.latestSnapshotId)
+      setExpectedPublication(freshPublication)
+      if (freshPublication?.snapshotId === snapshot.id) {
+        setConflict({ kind: "already-published" })
+      } else {
+        setConflict(null)
+      }
       privateEditsState.check(fresh, scope)
     },
   })
 
   const closeConfirmation = () => {
-    dispatch({ type: "close" })
+    setOpen(false)
+    setConflict(null)
     recheckHandle.reset()
   }
 
   const privateEditsState = useSnapshotPrivateEdits({
-    open: state.open,
+    open,
     roadmap,
     controller,
     hasActiveWriteHold,
@@ -492,94 +290,67 @@ export function useSnapshotPublicationReview({
     },
   })
 
-  // React's "adjusting state when a prop changes" pattern: `reconcileReviewState` is
-  // idempotent and returns `state` unchanged once settled, so this converges in one pass.
-  const syncInput: ReviewSyncInput = {
-    scope: currentScope,
-    noticeLetGo: state.noticeState?.scope.letGo() ?? false,
-    latestSnapshotId: roadmap.draftStatus?.latestSnapshotId,
-    snapshotId: snapshot.id,
-    refreshCount,
-    canPublish: roadmap.canPublish,
-    expired: recheckHandle.expired,
-    livePublication: roadmap.draftStatus?.publication ?? null,
-  }
-  const synced = reconcileReviewState(state, syncInput)
-  if (synced !== state) {
-    dispatch({ type: "sync", input: syncInput })
-    if (state.open && !synced.open) {
-      recheckHandle.reset()
-    }
+  const canPublish = roadmap.canPublish && controller !== null
+  const livePublication = roadmap.draftStatus?.publication ?? null
+  const reviewing = open && !writing
+  if (reviewing && (scopeChanged || (!recheckHandle.expired && !canPublish))) {
+    closeConfirmation()
+  } else if (
+    reviewing &&
+    livePublication?.snapshotId === snapshot.id &&
+    conflict?.kind !== "already-published"
+  ) {
+    setConflict({ kind: "already-published" })
+    setExpectedPublication(livePublication)
   }
 
-  const liveLatestId =
-    state.discoveredLatestId ?? roadmap.draftStatus?.latestSnapshotId
-  const effectiveIsLatestDraft =
-    liveLatestId !== undefined
-      ? liveLatestId === snapshot.id
-      : status.isLatestDraft
-  const staleLatestWording =
-    state.openedAsLatestDraft && !effectiveIsLatestDraft
+  const staleLatestWording = openedAsLatestDraft && !effectiveIsLatestDraft
 
   const replacedSnapshot = useSnapshotMetadataLookup(
-    state.open ? roadmap : null,
-    state.expectedPublishedId,
-    state.open &&
+    open ? roadmap : null,
+    expectedPublishedId,
+    open &&
       !recheckHandle.expired &&
-      state.expectedPublishedId !== null &&
-      state.expectedPublishedId !== snapshot.id,
+      expectedPublishedId !== null &&
+      expectedPublishedId !== snapshot.id,
   )
 
-  const latestDraftMetadata =
-    state.open && !effectiveIsLatestDraft && liveLatestId !== undefined
-      ? cachedSnapshotMetadata(queryClient, keys, roadmap.id, liveLatestId)
-      : undefined
-
-  const dismissNotice = () => {
-    dispatch({ type: "dismiss-notice" })
-  }
-
   const pending =
-    state.writing ||
+    writing ||
     scratchSnapshot?.phase === "saving" ||
     pendingSnapshot.publishing.has(roadmap.id)
 
   const canOpen =
-    roadmap.canPublish &&
-    !status.isPublished &&
-    !state.unreadable &&
-    controller !== null &&
-    !hasActiveWriteHold
+    canPublish && !status.isPublished && !unreadable && !hasActiveWriteHold
 
   const canConfirm =
-    state.open &&
+    open &&
     !pending &&
     !recheckHandle.expired &&
     recheckHandle.recheck !== "rechecking" &&
     recheckHandle.recheck !== "failed" &&
     !hasActiveWriteHold &&
-    roadmap.canPublish &&
-    controller !== null &&
-    state.conflict?.kind !== "already-published" &&
+    canPublish &&
+    conflict?.kind !== "already-published" &&
     privateEditsState.privateEdits.kind !== "checking" &&
     replacedSnapshot.status !== "loading"
 
   const ask = (from?: HTMLElement | null) => {
     if (pending || !canOpen) return
+    const publication = roadmap.draftStatus?.publication ?? null
+    setTrigger(from ?? null)
+    dismissNotice()
+    setConflict(null)
     recheckHandle.reset()
-    dispatch({
-      type: "open",
-      trigger: from ?? null,
-      publication: roadmap.draftStatus?.publication ?? null,
-      openedAsLatestDraft: status.isLatestDraft,
-    })
+    setExpectedPublication(publication)
+    setOpenedAsLatestDraft(status.isLatestDraft)
+    setDiscoveredLatestId(undefined)
+    setOpen(true)
     privateEditsState.check(roadmap)
   }
 
   const retryPrivateEditsCheck = () => {
-    if (!state.open || pending || recheckHandle.expired || hasActiveWriteHold) {
-      return
-    }
+    if (!open || pending || recheckHandle.expired || hasActiveWriteHold) return
     privateEditsState.check(roadmap)
   }
 
@@ -590,15 +361,15 @@ export function useSnapshotPublicationReview({
 
   const confirm = () => {
     if (!canConfirm) return
-    dispatch({ type: "start-write" })
+    dismissNotice()
+    setWriting(true)
     const scope = startScope()
-    let outcome: PublicationDialogSettlement = "keep-open"
     void executePublishSnapshotWrite({
       controller,
       roadmap,
       input: {
         snapshotId: snapshot.id,
-        expectedPublishedSnapshotId: state.expectedPublishedId,
+        expectedPublishedSnapshotId: expectedPublishedId,
       },
       queryClient,
       store,
@@ -611,16 +382,16 @@ export function useSnapshotPublicationReview({
         onChanged: (freshRoadmap) => {
           // `S7` (`3W1`/`3W4`, `D6`): keep this snapshot selected in the dialog and
           // require fresh confirmation (or show already-published calmly).
-          dispatch({
-            type: "apply-conflict",
-            roadmap: freshRoadmap,
-            snapshotId: snapshot.id,
-          })
+          const publication = freshRoadmap.draftStatus?.publication ?? null
+          setDiscoveredLatestId(freshRoadmap.draftStatus?.latestSnapshotId)
+          setExpectedPublication(publication)
+          setConflict(classifyPublishConflict(publication, snapshot.id))
           return "keep-open"
         },
         onUnreadable: (writeScope) => {
           // `3R2` (`D7`): disable repeated submission for this unreadable snapshot until refresh.
-          dispatch({ type: "mark-unreadable", scope: writeScope })
+          setUnreadable(true)
+          setNotice({ kind: "snapshot-unreadable" }, writeScope)
         },
         onUnauthenticated: () => {
           // `3R3`: keep the selected version and confirmation on screen while the member
@@ -634,39 +405,38 @@ export function useSnapshotPublicationReview({
         },
       },
     })
-      .then((settled) => {
-        outcome = settled
+      .then((outcome) => {
+        if (outcome === "close") closeConfirmation()
       })
       .finally(() => {
-        dispatch({ type: "finish-write", outcome })
-        if (outcome === "close") recheckHandle.reset()
+        setWriting(false)
       })
   }
 
   return {
-    open: state.open,
+    open,
     pending,
     canOpen,
     canConfirm,
     publicItemCount: publicSnapshotItemCount(snapshot.items),
-    expectedPublishedSnapshotId: state.expectedPublishedId,
-    expectedPublishedAt: state.expectedPublishedAt,
+    expectedPublishedSnapshotId: expectedPublishedId,
+    expectedPublishedAt: expectedPublication?.publishedAt,
     effectiveIsLatestDraft,
     staleLatestWording,
     replacedSnapshot,
     latestDraftMetadata,
     privateEdits: privateEditsState.privateEdits,
-    conflict: state.conflict,
+    conflict,
     expired: recheckHandle.expired,
     recheck: recheckHandle.recheck,
     hasActiveWriteHold,
-    trigger: state.trigger,
+    trigger,
     ask,
     retryPrivateEditsCheck,
     retryRecheck: recheckHandle.retryRecheck,
     cancel,
     confirm,
-    notice: state.noticeState?.notice ?? null,
+    notice,
     dismissNotice,
   }
 }

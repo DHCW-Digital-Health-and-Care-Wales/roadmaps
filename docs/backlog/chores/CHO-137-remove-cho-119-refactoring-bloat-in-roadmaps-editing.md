@@ -1,6 +1,6 @@
 # CHO-137: Remove `CHO-119` refactoring bloat and non-discriminating tests in roadmaps editing
 
-- **Status**: Proposed — owner-accepted cleanup of return bags, shallow splits and non-discriminating tests audited across `CHO-122`–`CHO-125` and `CHO-128`
+- **Status**: In progress — chore/cho-137-remove-cho-119-bloat-in-roadmaps-editing
 - **Type**: Refactor
 - **Area**: Domain + Features/UI
 - **Epic**: standalone
@@ -102,3 +102,26 @@ wc -l \
 - Any user-visible UI, copy, focus or behaviour change.
 - Retiring Google Sheets publishing modules, owned by [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md).
 - Changes to `.agents/skills/quality-review/SKILL.md` (handled separately by the owner).
+
+## Delivery
+
+### Departures
+
+- The owner requested a pause after implementation and verification. This record stays live for evaluation before independent review.
+- S2 keeps a private `useLatestDraft` in `use-snapshot-publication-review.ts`. It reconciles the latest version learned during a conflict or reconnect with later list reads and looks up metadata in the current person's tenant cache. Inlining this concern pushed the review hook above the complexity limit.
+- S3 keeps a local `dialogProps` function for the two item forms. React Compiler rejected passing the opener ref through it, so the caller attaches the opener after TypeScript infers the add or edit props.
+- S3 shares the live region and its repeated-announcement behaviour between Tags and Details in `opening-field.tsx`, outside the fixed measurement list. Each field still owns its Undo button, message and focus handling.
+
+### Contract for dependents
+
+Public component props, hook signatures and the pending-changes facade are unchanged. No change to the shared data source, Sheets writes, API calls or user-facing text. CHO-136 retains the optional interface decisions.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S1       | `scratch-sync-save.test.ts`, `pending-changes-settlement.test.ts` and `use-publish-draft-save.test.tsx` cover queued writes, undo rebasing, conflicts and deferred saves.                                                                                                                                                                                                                                                                                                                        |
+| S2       | `use-publish-snapshot.test.tsx`, `use-snapshot-publication-review.test.tsx` and `use-unpublish-roadmap.test.tsx` cover pinned targets, reconnect, access changes, conflicts and stale answers.                                                                                                                                                                                                                                                                                                   |
+| S3       | `roadmap-detail-page-details.test.tsx`, `roadmap-detail-page-tags.test.tsx`, `roadmap-detail-page-last-updated.test.tsx` and the browser focus and accessibility suites exercise key handling, paste, validation and focus return.                                                                                                                                                                                                                                                               |
+| S4       | Removing the tag and PUT guards separately caused a second PUT and an unexpected Save POST respectively. In both publication suites disabling permission closure or scope closure left the dialog open. Bypassing the write scope changed the cached publication in each case. Removing same-session retention lost the refusal on detach, ignoring let-go retained it on person mismatch, and skipping the unpublish refusal handler lost its notice. All cases passed again after restoration. |
+| S5       | Local workspace and editor verification, including React Compiler coverage and browser suites.                                                                                                                                                                                                                                                                                                                                                                                                   |

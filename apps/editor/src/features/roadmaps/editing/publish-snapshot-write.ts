@@ -8,22 +8,20 @@ import type {
   RoadmapWriteScope,
 } from "../hooks/use-roadmap-write-scope"
 import type { PendingChangesStore } from "./pending-changes-store"
-import type { PublicationDialogSettlement } from "./publication-dialog-scope"
 import type { ScratchSyncController } from "./scratch-sync-controller"
 import type { PublishSnapshotActionOutcome } from "./scratch-sync-policy"
 import { createPublicationSettler } from "./settle-publication-write"
+
+type PublicationDialogSettlement = "close" | "keep-open" | "expired"
 
 interface PublishSnapshotWriteHandlers {
   readonly onPublished: (scope: RoadmapWriteScope) => void
   readonly onChanged: (
     roadmap: Roadmap,
     scope: RoadmapWriteScope,
-  ) => Extract<PublicationDialogSettlement, "close" | "keep-open">
+  ) => "close" | "keep-open"
   readonly onUnreadable: (scope: RoadmapWriteScope) => void
-  readonly onUnauthenticated: () => Extract<
-    PublicationDialogSettlement,
-    "close" | "expired"
-  >
+  readonly onUnauthenticated: () => "close" | "expired"
   readonly onForbidden: (
     refreshed: Roadmap | undefined,
     scope: RoadmapWriteScope,

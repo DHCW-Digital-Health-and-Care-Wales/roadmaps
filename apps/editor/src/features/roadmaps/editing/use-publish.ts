@@ -8,15 +8,12 @@ import { useRoadmapWriteScope } from "../hooks/use-roadmap-write-scope"
 import { countChanges } from "./pending-changes"
 import { usePendingChangesStore } from "./pending-changes-context"
 import {
-  type PendingChangesStore,
   type PinnedDraftPublish,
   publishAction,
   type PublishNotice,
 } from "./pending-changes-store"
-import type { ScratchSyncController } from "./scratch-sync-controller"
 import { runSheetsPublish } from "./sheets-publish"
 import {
-  type ControllerSaveRequest,
   type ControllerSaveResult,
   CURRENT_TEXT,
   useControllerSave,
@@ -104,103 +101,40 @@ function alreadySavedNotice(
 function mapControllerSaveResult(
   result: ControllerSaveResult,
   mode: SaveScratchMode,
-): { readonly notice: PublishNotice | null; readonly clearInputs: boolean } {
+): PublishNotice | null {
   switch (result.kind) {
     case "saved":
       return result.deferred
-        ? { notice: null, clearInputs: false }
-        : {
-            notice: savedNotice(mode, result.roadmap, result.replayed),
-            clearInputs: true,
-          }
+        ? null
+        : savedNotice(mode, result.roadmap, result.replayed)
     case "already-saved":
       return result.deferred
-        ? { notice: null, clearInputs: false }
-        : {
-            notice: alreadySavedNotice(mode, result.mode, result.roadmap),
-            clearInputs: true,
-          }
+        ? null
+        : alreadySavedNotice(mode, result.mode, result.roadmap)
     case "refused":
       return {
-        notice: {
-          action: "draft",
-          kind: "refused",
-          conflicts: result.conflicts,
-          removed: result.removed,
-        },
-        clearInputs: false,
+        action: "draft",
+        kind: "refused",
+        conflicts: result.conflicts,
+        removed: result.removed,
       }
     case "not-listed":
-      return {
-        notice: {
-          action: "draft",
-          kind: "not-listed",
-          unlisted: result.unlisted,
-        },
-        clearInputs: false,
-      }
+      return { action: "draft", kind: "not-listed", unlisted: result.unlisted }
     case "snapshot-unreadable":
-      return {
-        notice: { action: "draft", kind: "snapshot-unreadable" },
-        clearInputs: false,
-      }
+      return { action: "draft", kind: "snapshot-unreadable" }
     case "failed":
       return {
-        notice: {
-          action: "draft",
-          kind: "failed",
-          error: result.error,
-          ...(mode === "save-and-publish" ? { savedAndPublished: true } : {}),
-        },
-        clearInputs: false,
+        action: "draft",
+        kind: "failed",
+        error: result.error,
+        ...(mode === "save-and-publish" ? { savedAndPublished: true } : {}),
       }
     case "unconfirmed":
     case "roadmap-not-found":
     case "handled-by-controller":
     case "let-go":
-      return { notice: null, clearInputs: false }
+      return null
   }
-}
-
-async function runApiDraftSave({
-  roadmapId,
-  controller,
-  mode,
-  today,
-  note,
-  onSaved,
-  runControllerSave,
-  store,
-}: {
-  readonly roadmapId: string
-  readonly controller: ScratchSyncController
-  readonly mode: SaveScratchMode
-  readonly today?: string | undefined
-  readonly note?: string | null | undefined
-  readonly onSaved?: (() => void) | undefined
-  readonly runControllerSave: (
-    request: ControllerSaveRequest,
-  ) => Promise<ControllerSaveResult>
-  readonly store: PendingChangesStore
-}): Promise<void> {
-  const result = await runControllerSave({
-    controller,
-    mode,
-    today,
-    note,
-    onDeferredSettled: (settled) => {
-      onSaved?.()
-      store.showNotice(
-        roadmapId,
-        settled.kind === "saved"
-          ? savedNotice(settled.mode, settled.roadmap, settled.replayed)
-          : alreadySavedNotice(mode, settled.mode, settled.roadmap),
-      )
-    },
-  })
-  const { notice, clearInputs } = mapControllerSaveResult(result, mode)
-  if (clearInputs) onSaved?.()
-  store.finishPublish(roadmapId, notice)
 }
 
 /**
@@ -249,16 +183,28 @@ export function usePublish(
     if (!store.startPublish(roadmap.id)) return
 
     if (controller !== null) {
-      await runApiDraftSave({
-        roadmapId: roadmap.id,
+      const result = await runControllerSave({
         controller,
         mode,
         today,
         note,
-        onSaved: options?.onSaved,
-        runControllerSave,
-        store,
+        onDeferredSettled: (settled) => {
+          options?.onSaved?.()
+          store.showNotice(
+            roadmap.id,
+            settled.kind === "saved"
+              ? savedNotice(settled.mode, settled.roadmap, settled.replayed)
+              : alreadySavedNotice(mode, settled.mode, settled.roadmap),
+          )
+        },
       })
+      if (
+        (result.kind === "saved" || result.kind === "already-saved") &&
+        !result.deferred
+      ) {
+        options?.onSaved?.()
+      }
+      store.finishPublish(roadmap.id, mapControllerSaveResult(result, mode))
       return
     }
 

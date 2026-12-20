@@ -137,11 +137,18 @@ report in the conversation only.
      reason for a rule: per-delivery history belongs in the record's Delivery
      and the PR, an epic-only rule in the epic's `delivery-notes.md`.
    - **Change shape.** Net line growth or shallow extractions that do not pay
-     for their weight or interface cost; scope the story does not reflect (name
-     it so the story is updated); a mechanical rename mixed into logic;
-     unrelated refactors; generated files (`routeTree.gen.ts`, lockfile)
-     changed without their cause; a deviation from an ADR that does not update
-     or supersede it.
+     for their weight or interface cost: on a behaviour-preserving refactor,
+     state the net production line delta from `--numstat` in Verdict and account
+     for growth above ~25% (module/type boilerplate vs relocated locals or thin
+     indirection), and audit every single-caller `use*` hook or internal store
+     returning >8 fields/methods (return bag) and every single-caller helper
+     taking a >6-field options/deps object (parameter bag, especially bundling
+     caller callbacks, setters or refs) on whether it hides complexity behind a
+     deep seam or merely relocates locals behind an object; scope the story does
+     not reflect (name it so the story is updated); a mechanical rename mixed
+     into logic; unrelated refactors; generated files (`routeTree.gen.ts`,
+     lockfile) changed without their cause; a deviation from an ADR that does
+     not update or supersede it.
    - **Layout.** A file in the wrong place or grown past a natural split (one
      concept per module, kebab-case names, named exports, tests beside the
      code); new keys appended to a catalogue out of its feature grouping, or

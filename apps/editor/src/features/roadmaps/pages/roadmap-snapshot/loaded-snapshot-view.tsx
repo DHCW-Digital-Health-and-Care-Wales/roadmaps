@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef, useState } from "react"
+import { type ReactElement, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { focusPageTarget } from "@/components/layout/main-focus"
@@ -13,14 +13,10 @@ import { AssignedLeads } from "../../components/assigned-leads"
 import { FramedPaperSnapshot } from "../../components/framed-paper-snapshot"
 import { ItemsViewSwitch } from "../../components/items-view-switch"
 import { ReadOnlyRoadmapItems } from "../../components/read-only-roadmap-items"
-import { RoadmapsErrorState } from "../../components/roadmaps-error-state"
 import { groupPageItems, pageItemsOf } from "../../editing/page-items"
 import { PublishVersionDialog } from "../../editing/publish-version-dialog"
 import { PublishVersionNotice } from "../../editing/publish-version-notice"
-import {
-  type SnapshotPublishNoticeOutcome,
-  useSnapshotPublicationReview,
-} from "../../editing/use-snapshot-publication-review"
+import { useSnapshotPublicationReview } from "../../editing/use-snapshot-publication-review"
 import { formatSnapshotTime } from "../../format-snapshot-time"
 import { hasGroupedItems } from "../../group-roadmap-items"
 import { JOIN_READ, type RefetchRoadmap } from "../../hooks/roadmap-queries"
@@ -28,56 +24,13 @@ import { useItemsView } from "../../hooks/use-items-view"
 import { useRoadmapLeads } from "../../hooks/use-roadmap-leads"
 import { useKeepInViewOnViewChange } from "../../placement-navigation/use-keep-in-view"
 import { usePlacementNavigation } from "../../placement-navigation/use-placement-navigation"
-import type { LoadedSnapshotStaleAlert } from "./use-roadmap-snapshot-page-state"
-
-function LoadedSnapshotNotices({
-  roadmapId,
-  savedTime,
-  staleAlert,
-  publishNotice,
-  publishNoticeRef,
-  onChooseAnother,
-  onDismissPublishNotice,
-}: {
-  readonly roadmapId: string
-  readonly savedTime: string | undefined
-  readonly staleAlert: LoadedSnapshotStaleAlert | null
-  readonly publishNotice: SnapshotPublishNoticeOutcome | null
-  readonly publishNoticeRef: RefObject<HTMLDivElement | null>
-  readonly onChooseAnother: (from: HTMLElement | null) => void
-  readonly onDismissPublishNotice: () => void
-}) {
-  return (
-    <div className="flex flex-col gap-3">
-      {staleAlert !== null && (
-        <RoadmapsErrorState
-          variant="alert"
-          subject={staleAlert.subject}
-          error={staleAlert.error}
-          onRetry={staleAlert.onRetry}
-          retrying={staleAlert.retrying}
-        />
-      )}
-      {publishNotice !== null && (
-        <PublishVersionNotice
-          ref={publishNoticeRef}
-          roadmapId={roadmapId}
-          savedTime={savedTime}
-          notice={publishNotice}
-          onChooseAnother={onChooseAnother}
-          onDismiss={onDismissPublishNotice}
-        />
-      )}
-    </div>
-  )
-}
 
 interface LoadedSnapshotViewProps {
   readonly roadmap: Roadmap
   readonly snapshot: RoadmapSnapshotDetail
   readonly snapshotUpdatedAt: number
   readonly roadmapUpdatedAt: number
-  readonly staleAlert: LoadedSnapshotStaleAlert | null
+  readonly notice?: ReactElement | undefined
   readonly fetching: boolean
   readonly onRefresh: () => void
   readonly refetchRoadmap: RefetchRoadmap
@@ -94,7 +47,7 @@ export function LoadedSnapshotView({
   snapshot,
   snapshotUpdatedAt,
   roadmapUpdatedAt,
-  staleAlert,
+  notice,
   fetching,
   onRefresh,
   refetchRoadmap,
@@ -148,18 +101,22 @@ export function LoadedSnapshotView({
     leads.refetch(JOIN_READ)
   }
 
-  const hasNotice = staleAlert !== null || publicationReview.notice !== null
-  const combinedNotice = hasNotice ? (
-    <LoadedSnapshotNotices
-      roadmapId={roadmap.id}
-      savedTime={savedTime}
-      staleAlert={staleAlert}
-      publishNotice={publicationReview.notice}
-      publishNoticeRef={publishNoticeRef}
-      onChooseAnother={onOpenHistory}
-      onDismissPublishNotice={publicationReview.dismissNotice}
-    />
-  ) : undefined
+  const combinedNotice =
+    notice !== undefined || publicationReview.notice !== null ? (
+      <div className="flex flex-col gap-3">
+        {notice}
+        {publicationReview.notice !== null && (
+          <PublishVersionNotice
+            ref={publishNoticeRef}
+            roadmapId={roadmap.id}
+            savedTime={savedTime}
+            notice={publicationReview.notice}
+            onChooseAnother={onOpenHistory}
+            onDismiss={publicationReview.dismissNotice}
+          />
+        )}
+      </div>
+    ) : undefined
 
   return (
     <>

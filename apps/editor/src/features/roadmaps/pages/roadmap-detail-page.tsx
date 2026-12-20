@@ -1,4 +1,4 @@
-import type { RefetchOptions } from "@tanstack/react-query"
+import { type RefetchOptions, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { LockKeyholeIcon, MapPinOffIcon } from "lucide-react"
 import { use, useRef, useState } from "react"
@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next"
 
 import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import { heldApiSessionOf } from "@/domain/auth/auth-client"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { ConnectButton } from "@/features/auth/components/connect-button"
 import { useAuth } from "@/features/auth/use-auth"
@@ -27,17 +28,34 @@ import { RoadmapDialog } from "../dialogs/roadmap-dialog"
 import { EditableProductDetails } from "../editing/editable-product-details"
 import { EditingHoldContext } from "../editing/editing-hold-context"
 import { useMovedMark } from "../editing/moved-mark"
-import { usePendingChanges } from "../editing/pending-changes-context"
+import { groupPageItems, usePageItems } from "../editing/page-items"
+import {
+  applyRoadmapChanges,
+  countChanges,
+  hasChoiceChange,
+} from "../editing/pending-changes"
+import {
+  usePendingChanges,
+  useRoadmapChanges,
+} from "../editing/pending-changes-context"
+import { editAction } from "../editing/pending-changes-store"
 import { RoadmapPublishing } from "../editing/roadmap-publishing"
 import { useItemDialog } from "../editing/use-item-dialog"
 import { usePublishSnapshot } from "../editing/use-publish-snapshot"
 import { usePublishedState } from "../editing/use-published-state"
 import { useRoadmapEdit } from "../editing/use-roadmap-edit"
+import { useRoadmapScratchSync } from "../editing/use-roadmap-scratch-sync"
 import { useUnpublishRoadmap } from "../editing/use-unpublish-roadmap"
+import { hasGroupedItems } from "../group-roadmap-items"
 import { JOIN_READ, type RefetchRoadmap } from "../hooks/roadmap-queries"
+import { invalidateRoadmapSnapshots } from "../hooks/snapshot-queries"
 import { useAddedRoadmapNotice } from "../hooks/use-added-roadmap"
 import { useItemsView } from "../hooks/use-items-view"
 import { useLeadsPanel } from "../hooks/use-leads-panel"
+import { useOrganisations } from "../hooks/use-organisations"
+import { useRoadmapItems } from "../hooks/use-roadmap-items"
+import { useRoadmapLeads } from "../hooks/use-roadmap-leads"
+import { useRoadmapLists } from "../hooks/use-roadmap-lists"
 import { useRoadmap } from "../hooks/use-roadmaps"
 import { useRoadmapsProblem } from "../hooks/use-roadmaps-problem"
 import { useWorkspaceLinks } from "../navigation/workspace-links"
@@ -46,7 +64,6 @@ import { usePlacementNavigation } from "../placement-navigation/use-placement-na
 import { RoadmapScopeContext } from "../roadmap-scope"
 import { RoadmapItemsArea } from "./roadmap-detail/roadmap-items-area"
 import { useRoadmapPublicationControls } from "./roadmap-detail/use-roadmap-publication-controls"
-import { useRoadmapViewState } from "./roadmap-detail/use-roadmap-view-state"
 
 export interface RoadmapDetailPageProps {
   roadmapId: string
@@ -196,26 +213,72 @@ function RoadmapView({
   listFetching,
   refetchList,
 }: RoadmapViewProps) {
-  const viewState = useRoadmapViewState({
+  const queryClient = useQueryClient()
+  const { state: authState } = useAuth()
+  const personId = heldApiSessionOf(authState)?.personId ?? null
+  const tenantSlug = use(RoadmapScopeContext)
+  const changes = useRoadmapChanges(roadmap.id)
+  // The same queries the items area and the form read, for the page's Refresh.
+  const items = useRoadmapItems(roadmap.id)
+  const organisations = useOrganisations()
+  const lists = useRoadmapLists(hasChoiceChange(changes))
+  const leads = useRoadmapLeads(roadmap, listFetching)
+  const shown = applyRoadmapChanges(roadmap, changes, lists.lists)
+  const scratchSync = useRoadmapScratchSync({
     roadmap,
-    listProblem,
     listFetching,
+    listError: listProblem !== null,
+    items: items.data,
+    itemsFetching: items.isFetching,
+    itemsError: items.isError,
     refetchList,
+    refetchItems: items.refetch,
   })
-  const leadsPanel = useLeadsPanel(viewState.leads.canManageLeads)
+  const draftMode = scratchSync.controller !== null
+  const pendingCount = countChanges(changes)
+  const hasPrivateEdits = draftMode && pendingCount > 0
+  const action = editAction(roadmap, draftMode)
+  const pageItems = usePageItems(roadmap.id, items.data)
+  const groups = groupPageItems(pageItems)
+  const contentReady =
+    items.data !== undefined && organisations.data !== undefined
+  // As the items area shows its placements, each with a heading to jump to: once both
+  // reads are in, with an item to show (`RoadmapItemsArea`, `RoadmapItems`).
+  const placementsShown = contentReady && hasGroupedItems(groups)
+  const fetching =
+    listFetching ||
+    items.isFetching ||
+    organisations.isFetching ||
+    leads.fetching ||
+    scratchSync.refreshing
+
+  const refresh = () => {
+    // The lists, where any part of the page needs them, are read again too; in API mode,
+    // `scratchSync.refresh()` awaits list + items and checks `GET …/scratch` (STY-186 D12),
+    // and cached snapshot history reconciles under its own scope (STY-188 D14).
+    void lists.refetch()
+    void scratchSync.refresh()
+    void organisations.refetch(JOIN_READ)
+    void invalidateRoadmapSnapshots(
+      queryClient,
+      personId,
+      tenantSlug,
+      roadmap.id,
+    )
+    leads.refetch(JOIN_READ)
+  }
+
+  const leadsPanel = useLeadsPanel(leads.canManageLeads)
   // Says the person unassigned themselves, until dismissed: this roadmap's page only, as
   // the view is keyed by tenant and roadmap (D7).
   const [left, setLeft] = useState<{ discarded: boolean } | null>(null)
   // EPC-028: Google Sheets-mode published-state toggle (retires with Sheets mode).
-  const publishedState = usePublishedState(roadmap, viewState.items, {
-    scratchPublishHeld: viewState.scratchSync.publishHeld,
+  const publishedState = usePublishedState(roadmap, items.data, {
+    scratchPublishHeld: scratchSync.publishHeld,
   })
-  const publishSnapshot = usePublishSnapshot(roadmap, viewState.items)
+  const publishSnapshot = usePublishSnapshot(roadmap, items.data)
   const unpublishRoadmap = useUnpublishRoadmap(roadmap, refetchList)
-  const navigation = usePlacementNavigation(
-    viewState.groups,
-    viewState.changes?.orders,
-  )
+  const navigation = usePlacementNavigation(groups, changes?.orders)
   const [itemsView, setItemsView] = useItemsView()
   const tablet = useMediaQuery(TABLET_WIDTH)
   const chooseView = useKeepInViewOnViewChange(
@@ -228,29 +291,29 @@ function RoadmapView({
   const saveButtonRef = useRef<HTMLButtonElement>(null)
   const publicationControls = useRoadmapPublicationControls({
     roadmap,
-    tenantSlug: viewState.tenantSlug,
-    draftMode: viewState.draftMode,
-    contentReady: viewState.contentReady,
+    tenantSlug,
+    draftMode,
+    contentReady,
     sheetsPublishedState: publishedState,
     unpublishHeaderTrigger: unpublishRoadmap.headerTrigger,
     headingRef,
     saveButtonRef,
   })
-  const roadmapEdit = useRoadmapEdit(roadmap, viewState.shown)
+  const roadmapEdit = useRoadmapEdit(roadmap, shown)
   const movedMark = useMovedMark({
     roadmapId: roadmap.id,
-    items: viewState.items,
-    readAt: viewState.itemsUpdatedAt,
-    pageItems: viewState.pageItems,
-    groups: viewState.groups,
+    items: items.data,
+    readAt: items.dataUpdatedAt,
+    pageItems,
+    groups,
   })
   const itemDialog = useItemDialog({
     roadmap,
-    items: viewState.items,
-    organisations: viewState.organisations,
-    pageItems: viewState.pageItems,
+    items: items.data,
+    organisations: organisations.data,
+    pageItems,
     addItemButton: addItemButtonRef,
-    action: viewState.action,
+    action,
     onMoved: movedMark.moved,
   })
   // The page's own "Add an item" is always there, where a removed item's card is not.
@@ -264,11 +327,11 @@ function RoadmapView({
   const showLeads = (from: HTMLElement | null) => {
     leadsPanel.open(from)
     // Cached leads show meanwhile; a co-lead's latest change shows once read (D10).
-    viewState.leads.refetch(JOIN_READ)
+    leads.refetch(JOIN_READ)
   }
 
   return (
-    <EditingHoldContext value={viewState.scratchSync.editingHold}>
+    <EditingHoldContext value={scratchSync.editingHold}>
       <div className="flex flex-col gap-8">
         <div className="flex flex-col gap-6">
           {/* Shown from cache: say so when it may be out of date. */}
@@ -282,7 +345,7 @@ function RoadmapView({
           )}
           {left && (
             <LeftRoadmapNotice
-              title={viewState.shown.title}
+              title={shown.title}
               discarded={left.discarded}
               viewOnly={!roadmap.canEdit}
               onDismiss={() => {
@@ -293,37 +356,37 @@ function RoadmapView({
           )}
           <RoadmapHeader
             roadmap={roadmap}
-            title={viewState.shown.title}
-            titleChanged={Boolean(viewState.changes?.roadmap.title)}
+            title={shown.title}
+            titleChanged={Boolean(changes?.roadmap.title)}
             heading={headingRef}
             publishedState={publicationControls.headerPublishedState}
             details={
               <EditableProductDetails
                 roadmap={roadmap}
-                shown={viewState.shown}
+                shown={shown}
                 onEdit={roadmapEdit.open}
               />
             }
-            access={<AssignedLeads roadmap={roadmap} leads={viewState.leads} />}
-            hasPrivateEdits={viewState.hasPrivateEdits}
+            access={<AssignedLeads roadmap={roadmap} leads={leads} />}
+            hasPrivateEdits={hasPrivateEdits}
             publicationActions={publicationControls.publicationActions}
             historyAction={publicationControls.historyAction}
             publishLatestAction={publicationControls.publishLatestAction}
             publishRoadmapButton={publicationControls.publishRoadmapButtonRef}
             assignedLeads={
-              viewState.leads.canManageLeads
-                ? { count: viewState.leads.leads?.length, onShow: showLeads }
+              leads.canManageLeads
+                ? { count: leads.leads?.length, onShow: showLeads }
                 : undefined
             }
             onEditRoadmap={roadmapEdit.open}
-            fetching={viewState.fetching}
-            onRefresh={viewState.refresh}
+            fetching={fetching}
+            onRefresh={refresh}
             addItemButton={addItemButtonRef}
             canAddItem={itemDialog.canAdd}
             onAddItem={() => {
               itemDialog.add()
             }}
-            navigation={viewState.placementsShown ? navigation : undefined}
+            navigation={placementsShown ? navigation : undefined}
             itemsView={itemsView}
             onChooseView={chooseView}
           />
@@ -331,27 +394,25 @@ function RoadmapView({
             pins to the foot (STY-052 S6). */}
           <RoadmapPublishing
             roadmap={roadmap}
-            items={viewState.items}
-            pageItems={viewState.pageItems}
+            items={items.data}
+            pageItems={pageItems}
             heading={headingRef}
             saveButtonRef={saveButtonRef}
             publishedState={publishedState}
             publishSnapshot={publishSnapshot}
             unpublishRoadmap={unpublishRoadmap}
-            scratchSync={viewState.scratchSync}
-            title={viewState.shown.title}
+            scratchSync={scratchSync}
+            title={shown.title}
           />
           <RoadmapDialog {...roadmapEdit.dialog} />
-          {leadsPanel.shown && viewState.tenantSlug !== null && (
+          {leadsPanel.shown && tenantSlug !== null && (
             <AssignedLeadsPanel
-              tenantSlug={viewState.tenantSlug}
+              tenantSlug={tenantSlug}
               roadmap={roadmap}
-              shown={viewState.shown}
-              productLeadChanged={Boolean(
-                viewState.changes?.roadmap.productLead,
-              )}
-              pendingCount={viewState.pendingCount}
-              leads={viewState.leads}
+              shown={shown}
+              productLeadChanged={Boolean(changes?.roadmap.productLead)}
+              pendingCount={pendingCount}
+              leads={leads}
               onClose={leadsPanel.close}
               onEditDetails={() => {
                 // The roadmap dialog takes focus, and returns it where the panel would.
@@ -365,28 +426,27 @@ function RoadmapView({
               finalFocus={leadsPanel.finalFocus}
             />
           )}
-          {publicationControls.historyPanel.shown &&
-            viewState.tenantSlug !== null && (
-              <SnapshotHistoryPanel
-                tenantSlug={viewState.tenantSlug}
-                roadmap={roadmap}
-                roadmapTitle={viewState.shown.title}
-                roadmapUpdatedAt={listUpdatedAt}
-                filter={publicationControls.historyPanel.filter}
-                onChangeFilter={publicationControls.historyPanel.setFilter}
-                onSelectSnapshot={publicationControls.selectHistorySnapshot}
-                onClose={publicationControls.historyPanel.close}
-                onReopenRefresh={() => {
-                  void refetchList(JOIN_READ)
-                }}
-                finalFocus={publicationControls.historyPanel.finalFocus}
-              />
-            )}
+          {publicationControls.historyPanel.shown && tenantSlug !== null && (
+            <SnapshotHistoryPanel
+              tenantSlug={tenantSlug}
+              roadmap={roadmap}
+              roadmapTitle={shown.title}
+              roadmapUpdatedAt={listUpdatedAt}
+              filter={publicationControls.historyPanel.filter}
+              onChangeFilter={publicationControls.historyPanel.setFilter}
+              onSelectSnapshot={publicationControls.selectHistorySnapshot}
+              onClose={publicationControls.historyPanel.close}
+              onReopenRefresh={() => {
+                void refetchList(JOIN_READ)
+              }}
+              finalFocus={publicationControls.historyPanel.finalFocus}
+            />
+          )}
           {/* A write, so only for a member who may change the roadmap (STY-139). */}
           {roadmap.canEdit && <MatchListsAction roadmap={roadmap} />}
           {addedNotice.shown && (
             <AddedRoadmapNotice
-              title={viewState.shown.title}
+              title={shown.title}
               onDismiss={addedNotice.dismiss}
             />
           )}
@@ -394,18 +454,18 @@ function RoadmapView({
         <RoadmapItemsArea
           roadmapId={roadmap.id}
           listFetching={listFetching}
-          pageItems={viewState.pageItems}
-          groups={viewState.groups}
+          pageItems={pageItems}
+          groups={groups}
           view={itemsView}
           canEdit={roadmap.canEdit}
           itemDialog={itemDialog}
           movedMark={movedMark}
-          action={viewState.action}
+          action={action}
           onItemRemoved={focusAddItem}
           // While the items show under their headings, as More's View group once stuck;
           // narrower, the header holds the switch's one button.
           viewSwitch={
-            tablet && viewState.placementsShown ? (
+            tablet && placementsShown ? (
               <ItemsViewSwitch
                 view={itemsView}
                 onChoose={chooseView}

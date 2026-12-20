@@ -1,6 +1,6 @@
 # CHO-138: Remove `CHO-119` refactoring bloat in roadmap pages, history panel and members
 
-- **Status**: Proposed — owner-accepted cleanup of return-bag hooks, zero-complexity shells and over-fragmented modules audited across `CHO-126`, `CHO-127` and `CHO-129`
+- **Status**: Done — removed ~950 LOC of `CHO-119` refactoring bloat and 10 single-caller modules across roadmap pages, history panel and members behind unchanged public seams, and passed the editor and full-stack verification gates
 - **Type**: Refactor
 - **Area**: Features/UI
 - **Epic**: standalone
@@ -57,19 +57,19 @@ wc -l \
 
 ### S1: Roadmap detail page and header drop return-bag and zero-state prop-mirroring shells
 
-**Given** the roadmap detail and header modules touched by [CHO-126](../_archive/chores/CHO-126-deepen-roadmap-detail-page-and-header.md)
+**Given** the roadmap detail and header modules touched by [CHO-126](CHO-126-deepen-roadmap-detail-page-and-header.md)
 **When** `use-roadmap-view-state.ts` and `roadmap-header-details.tsx` are removed and inlined, `deriveHeaderPublishedState` and `moreMenuPublishedState` are inlined, and `RoadmapHeaderControls`'s 18-prop mirroring is removed (co-locating it privately in `roadmap-header.tsx` if `RoadmapHeaderProps` remains flat, while keeping `useRoadmapPublicationControls` and `roadmap-items-area.tsx`)
-**Then** `RoadmapHeader` and `RoadmapDetailPage` preserve their public props and sticky/focus/publication behaviour with materially lower LOC, and if [CHO-136](CHO-136-consolidate-editor-component-interface-refactors-from-cho-119.md) is still live its Q1 Measurement paths stay accurate.
+**Then** `RoadmapHeader` and `RoadmapDetailPage` preserve their public props and sticky/focus/publication behaviour with materially lower LOC, and if [CHO-136](../../chores/CHO-136-consolidate-editor-component-interface-refactors-from-cho-119.md) is still live its Q1 Measurement paths stay accurate.
 
 ### S2: Snapshot page, history panel and positioning hook drop multi-layer wrappers and flat bags
 
-**Given** the snapshot viewing and history panel modules touched by [CHO-127](../_archive/chores/CHO-127-deepen-snapshot-viewing-and-history-panel.md)
+**Given** the snapshot viewing and history panel modules touched by [CHO-127](CHO-127-deepen-snapshot-viewing-and-history-panel.md)
 **When** `useRoadmapSnapshotPageState`'s 21-field flat bag is replaced with a narrowed phase boundary (or discriminated union), `LoadedSnapshotStaleAlert`/`buildStaleAlert`/`LoadedSnapshotNotices` and `snapshot-status-panels.tsx`'s four `cog 0` wrappers are inlined, the history panel drops `snapshot-history-list.tsx`, `SnapshotHistoryBody`, `SnapshotHistoryPagination` and its three micro-wrappers (retaining `HistoryContent` and `HistoryPaginationFooter`), and `useHistoryPanelPosition` collapses its three single-use sub-hooks and `createHistoryPanelDom`
 **Then** snapshot loading, stale-read alerts, history pagination, scroll/reading-position restoration and focus-return behaviour remain identical with materially fewer files and lower LOC.
 
 ### S3: Member management and invitation modules drop pass-through wrappers and over-split plumbing files
 
-**Given** the members modules touched by [CHO-129](../_archive/chores/CHO-129-refactor-members-and-assignments-modules.md)
+**Given** the members modules touched by [CHO-129](CHO-129-refactor-members-and-assignments-modules.md)
 **When** `manage-member-sections.tsx` is removed (keeping `MemberPanelHeader` and `ManageMemberAlerts` file-local and inlining `ManageMemberRoadmapsSection`, `MemberRoleSection`, `RemoveMemberSection` and `useUnassignConfirmation`), `deriveAccessState` folds into `useManageMemberAccess`, `InvitationPendingSection`/`InvitationNoticeKey`/`InvitationDialogs`/`deriveInvitationView`/`activeFocusTarget` are removed (keeping `invitationNoticeKey`, `ReissueInvitationQuestion` and `InvitationDialog`), and `member-write-{types,cache,session}.ts` collapse into `member-write-settlement.ts` with `settleNonRefusalFailure` inlined
 **Then** all public exports of `ManageMemberPanel`, `PendingInvitations`, `useInvitationControls` and `useMemberWrite` preserve their contracts and focus/access-warning/write-settlement behaviour, while keeping the already-clean `use-lead-write.ts`, `role-change-warnings.tsx` and `assigned-roadmaps.ts` unchanged.
 
@@ -82,10 +82,31 @@ wc -l \
 ## Decisions
 
 - **D1** (owner, 2026-12-20, `CHO-119` post-delivery audit): group the 13 audited `CHO-119` PRs into four area-scoped `Proposed` cleanup chores (`CHO-137`–`CHO-140`) that preserve public interfaces and focus on removing single-caller return/parameter bags and shallow wrapper splits.
-- **D2** (agent, 2026-12-20): keep `RoadmapHeaderProps` flat in this chore; optional grouping into `publication` and `actions` prop objects stays in [CHO-136](CHO-136-consolidate-editor-component-interface-refactors-from-cho-119.md) (Q1).
+- **D2** (agent, 2026-12-20): keep `RoadmapHeaderProps` flat in this chore; optional grouping into `publication` and `actions` prop objects stays in [CHO-136](../../chores/CHO-136-consolidate-editor-component-interface-refactors-from-cho-119.md) (Q1).
 
 ## Out of scope
 
-- Grouping public `RoadmapHeaderProps` into `publication` and `actions` objects, owned by [CHO-136](CHO-136-consolidate-editor-component-interface-refactors-from-cho-119.md).
+- Grouping public `RoadmapHeaderProps` into `publication` and `actions` objects, owned by [CHO-136](../../chores/CHO-136-consolidate-editor-component-interface-refactors-from-cho-119.md).
 - Any user-visible UI, copy, focus, keyboard or accessibility change.
 - Changes to `.agents/skills/quality-review/SKILL.md` (handled separately by the owner).
+
+## Delivery
+
+### Departures
+
+- S2 renamed `snapshot-history-body.tsx` (`HistoryContent`) to `snapshot-history-content.tsx` (`SnapshotHistoryContent`) once `SnapshotHistoryBody` moved into `SnapshotHistoryPanel`, matching sibling `snapshot-history-panel.tsx` and `snapshot-history-row.tsx`.
+
+### Contract for dependents
+
+The public page, header, history, positioning and member interfaces are unchanged. [CHO-136](../../chores/CHO-136-consolidate-editor-component-interface-refactors-from-cho-119.md) Q1 still owns the choice of grouping header props. The data-source contracts and write behaviour are unchanged.
+
+### Scenario evidence
+
+Measured files dropped from 25 to 15 (5,207 to 4,254 LOC).
+
+| Scenario | Held by                                                                                                                                                                                           |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `roadmap-header.test.tsx`, the roadmap detail page suites, and `roadmap-snapshot-page-publishing.test.tsx` cover sticky controls, focus hand-off, refresh and publication.                        |
+| S2       | `roadmap-snapshot-page.test.tsx`, `snapshot-history-panel.test.tsx`, `use-history-panel-position.test.tsx` and the browser history suites cover loading, selective retry, pagination and focus.   |
+| S3       | `members-page-assignments.test.tsx`, `members-page-changes.test.tsx`, `members-page-invitations.test.tsx`, `use-member-write.test.tsx` and `use-member-write-assignments.test.tsx` cover members. |
+| S4       | Local workspace, editor and full-stack verification, including React Compiler coverage and browser accessibility suites.                                                                          |

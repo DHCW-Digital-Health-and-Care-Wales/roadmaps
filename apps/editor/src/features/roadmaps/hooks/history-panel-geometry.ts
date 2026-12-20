@@ -8,16 +8,6 @@ export interface HistoryPanelDom {
   readonly rowFocus: Map<string, HTMLElement>
 }
 
-export function createHistoryPanelDom(): HistoryPanelDom {
-  return {
-    content: null,
-    body: null,
-    allFilter: null,
-    viewingRow: null,
-    rowFocus: new Map(),
-  }
-}
-
 function isScrollableContainer(element: HTMLElement): boolean {
   if (element.scrollHeight <= element.clientHeight) return false
   const { overflowY } = window.getComputedStyle(element)

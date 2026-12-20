@@ -26,35 +26,6 @@ interface RoadmapPublicationControlsOptions {
   readonly saveButtonRef: RefObject<HTMLButtonElement | null>
 }
 
-function deriveHeaderPublishedState({
-  roadmap,
-  tenantSlug,
-  draftMode,
-  sheetsPublishedState,
-  unpublishHeaderTrigger,
-  askOpenLatestForPublish,
-}: {
-  readonly roadmap: Roadmap
-  readonly tenantSlug: string | null
-  readonly draftMode: boolean
-  readonly sheetsPublishedState: PublishedStateTrigger
-  readonly unpublishHeaderTrigger: PublishedStateTrigger
-  readonly askOpenLatestForPublish: (from?: HTMLElement | null) => void
-}): PublishedStateTrigger {
-  // EPC-028: Google Sheets mode uses `usePublishedState`'s trigger directly.
-  if (!draftMode) return sheetsPublishedState
-  if (tenantSlug === null || roadmap.published) {
-    return unpublishHeaderTrigger
-  }
-  return {
-    publishing: true,
-    available:
-      roadmap.canPublish && roadmap.draftStatus?.latestSnapshotId !== undefined,
-    pending: false,
-    ask: askOpenLatestForPublish,
-  }
-}
-
 /**
  * Coordinates `RoadmapView`'s publication and version-history controls: derives
  * `RoadmapHeader`'s publication trigger and trailing Design `3A` action slots
@@ -120,14 +91,17 @@ export function useRoadmapPublicationControls({
     )
   }
 
-  const headerPublishedState = deriveHeaderPublishedState({
-    roadmap,
-    tenantSlug,
-    draftMode,
-    sheetsPublishedState,
-    unpublishHeaderTrigger,
-    askOpenLatestForPublish,
-  })
+  // EPC-028: Google Sheets mode uses usePublishedState's trigger directly.
+  const headerPublishedState: PublishedStateTrigger = !draftMode
+    ? sheetsPublishedState
+    : tenantSlug === null || roadmap.published
+      ? unpublishHeaderTrigger
+      : {
+          publishing: true,
+          available: roadmap.canPublish && latestSnapshotId !== undefined,
+          pending: false,
+          ask: askOpenLatestForPublish,
+        }
 
   const activePublication = roadmap.draftStatus?.publication ?? null
   const publicationActions =

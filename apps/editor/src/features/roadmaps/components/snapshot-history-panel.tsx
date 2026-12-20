@@ -1,6 +1,9 @@
+import { InfoIcon } from "lucide-react"
 import type { MouseEvent } from "react"
 import { useTranslation } from "react-i18next"
 
+import { Alert, AlertContent, AlertDescription } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogBody,
@@ -25,8 +28,9 @@ import {
   type CurrentHistorySnapshot,
   deriveHistoryPanelView,
 } from "./history-panel-view"
+import { RoadmapsErrorState } from "./roadmaps-error-state"
 import { SegmentedSwitch } from "./segmented-switch"
-import { SnapshotHistoryBody } from "./snapshot-history-body"
+import { SnapshotHistoryContent } from "./snapshot-history-content"
 
 export interface SnapshotHistoryPanelProps {
   tenantSlug: string
@@ -70,11 +74,8 @@ export function SnapshotHistoryPanel({
   finalFocus,
 }: SnapshotHistoryPanelProps) {
   const { t } = useTranslation()
-  const {
-    query: history,
-    problem,
-    connected,
-  } = useRoadmapSnapshots(roadmap, filter, { onReopenRefresh })
+  const snapshots = useRoadmapSnapshots(roadmap, filter, { onReopenRefresh })
+  const { query: history, problem } = snapshots
 
   const view = deriveHistoryPanelView({
     filter,
@@ -193,27 +194,59 @@ export function SnapshotHistoryPanel({
           />
         </div>
         <DialogBody ref={attachBody}>
-          <SnapshotHistoryBody
+          <p role="status" aria-live="polite" className="sr-only">
+            {history.isFetchingNextPage
+              ? t("roadmaps.snapshots.history.loadingOlder")
+              : announcement}
+          </p>
+
+          {view.refreshError && problem !== null && (
+            <RoadmapsErrorState
+              variant="alert"
+              subject="snapshotHistory"
+              error={problem}
+              onRetry={() => {
+                void history.refetch(JOIN_READ)
+              }}
+              retrying={history.isFetching}
+            />
+          )}
+
+          {view.showNeverPublishedNotice && (
+            <Alert variant="info" role="status">
+              <InfoIcon aria-hidden="true" />
+              <AlertContent>
+                <div className="flex flex-col items-start gap-2.5">
+                  <AlertDescription>
+                    {viewingDate !== undefined
+                      ? t(
+                          "roadmaps.snapshots.history.neverPublishedSelectionDated",
+                          {
+                            date: viewingDate,
+                          },
+                        )
+                      : t("roadmaps.snapshots.history.neverPublishedSelection")}
+                  </AlertDescription>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={handleShowAll}
+                  >
+                    {t("roadmaps.snapshots.history.showAll")}
+                  </Button>
+                </div>
+              </AlertContent>
+            </Alert>
+          )}
+
+          <SnapshotHistoryContent
             tenantSlug={tenantSlug}
             roadmapId={roadmap.id}
             filter={filter}
             view={view}
-            problem={problem}
-            viewingDate={viewingDate}
-            announcement={announcement}
-            isFetching={history.isFetching}
-            pagination={{
-              hasNextPage: history.hasNextPage,
-              isFetchingNextPage: history.isFetchingNextPage,
-              connected,
-              onLoadOlder: handleLoadOlder,
-            }}
-            onRetryInitial={() => {
-              void history.refetch()
-            }}
-            onRetryRefresh={() => {
-              void history.refetch(JOIN_READ)
-            }}
+            snapshots={snapshots}
+            onLoadOlder={handleLoadOlder}
             onShowAll={handleShowAll}
             onAttachRow={attachRow}
             onSelectRow={handleSelectRow}

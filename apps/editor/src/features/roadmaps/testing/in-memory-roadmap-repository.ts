@@ -31,6 +31,7 @@ import {
   type PublishedStateChange,
   type PublishedStateOutcome,
   type PublishedStateRow,
+  type PublishedStateWrite,
   type PublishProblem,
 } from "@/domain/roadmap/published-state"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
@@ -341,15 +342,10 @@ export function createInMemoryRoadmapRepository(
     return lists.families
   }
 
-  type PublishedStateWritePlan = Extract<
-    ReturnType<typeof planPublishedStateWrite>,
-    { kind: "write" }
-  >
-
   const applyPublishedState = (
     row: Roadmap,
     change: PublishedStateChange,
-    plan: PublishedStateWritePlan,
+    plan: PublishedStateWrite,
   ) => {
     if (plan.writeState) {
       row.published = change.published
@@ -358,10 +354,7 @@ export function createInMemoryRoadmapRepository(
     if (plan.writes) apply(row, plan.writes)
   }
 
-  const overwritePublishedState = (
-    row: Roadmap,
-    plan: PublishedStateWritePlan,
-  ) => {
+  const overwritePublishedState = (row: Roadmap, plan: PublishedStateWrite) => {
     // A co-lead's text over the state, the first value written.
     if (plan.writeState) {
       row.published = false
@@ -371,13 +364,19 @@ export function createInMemoryRoadmapRepository(
     }
   }
 
-  const settlePublishedStateWrite = (
-    loaded: Roadmap,
-    change: PublishedStateChange,
-    row: Roadmap,
-    plan: PublishedStateWritePlan,
-    rowsOf: () => Roadmap[],
-  ): PublishedStateOutcome => {
+  const settlePublishedStateWrite = ({
+    loaded,
+    change,
+    row,
+    plan,
+    rowsOf,
+  }: {
+    loaded: Roadmap
+    change: PublishedStateChange
+    row: Roadmap
+    plan: PublishedStateWrite
+    rowsOf: () => Roadmap[]
+  }): PublishedStateOutcome => {
     if (write !== undefined && "fails" in write) {
       throw new AppError(write.fails)
     }
@@ -567,7 +566,7 @@ export function createInMemoryRoadmapRepository(
         )
         if (plan.kind === "settled") return plan.outcome
         signal?.throwIfAborted()
-        return settlePublishedStateWrite(loaded, change, row, plan, rowsOf)
+        return settlePublishedStateWrite({ loaded, change, row, plan, rowsOf })
       }),
   }
 }

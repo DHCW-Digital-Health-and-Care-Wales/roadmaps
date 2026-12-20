@@ -10,14 +10,11 @@ import {
 } from "@roadmaps/api-types"
 import type { Request, Route } from "@playwright/test"
 
-import {
-  assertNoPersonHeader,
-  MINUTE,
-  PROVIDER_ORIGIN,
-  redirect,
-  refuse,
-} from "./http"
+import { assertNoPersonHeader, MINUTE, redirect, refuse } from "./http"
 import { DHCW_MEMBERSHIP, GARETH, type FakePerson } from "./people"
+
+/** The fake provider's origin: loopback http, as the local mock provider's (STY-106). */
+export const PROVIDER_ORIGIN = "http://127.0.0.1:9"
 
 /** The refusals the API's callback sends back to sign-in (`STY-106` D9). */
 export type Refusal =

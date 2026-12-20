@@ -67,22 +67,19 @@ export const DHCW_ORGANISATIONS = [
   },
 ] as const
 
-/**
- * DHCW's lists the editor reads, by the last segment of their path: its families and
- * categories by English name (STY-128), those the NHS Wales App is in.
- */
-const TENANT_LIST_READERS: Readonly<Record<string, () => unknown>> = {
-  families: () => zFamiliesResponse.parse({ families: [PUBLIC_SERVICES] }),
-  categories: () => zCategoriesResponse.parse({ categories: [PUBLIC_HEALTH] }),
-  organisations: () =>
-    zOrganisationsResponse.parse({ organisations: [...DHCW_ORGANISATIONS] }),
+/** DHCW's families by English name (STY-128), those the NHS Wales App is in. */
+export function readFamiliesList(): unknown {
+  return zFamiliesResponse.parse({ families: [PUBLIC_SERVICES] })
 }
 
-/** Returns the read-only list handler for a tenant list resource segment, if any. */
-export function tenantListReader(
-  resource: string,
-): (() => unknown) | undefined {
-  return Object.hasOwn(TENANT_LIST_READERS, resource)
-    ? TENANT_LIST_READERS[resource]
-    : undefined
+/** DHCW's categories by English name (STY-128), those the NHS Wales App is in. */
+export function readCategoriesList(): unknown {
+  return zCategoriesResponse.parse({ categories: [PUBLIC_HEALTH] })
+}
+
+/** DHCW's organisations: All Wales first, then by English name (STY-131). */
+export function readOrganisationsList(): unknown {
+  return zOrganisationsResponse.parse({
+    organisations: [...DHCW_ORGANISATIONS],
+  })
 }

@@ -1,7 +1,9 @@
 import {
   zGetRoadmapScratchResponse,
+  zRoadmapAssignmentsResponse,
   zRoadmapItemsResponse,
   zRoadmapsResponse,
+  type MeResponse,
   type RoadmapItemResponse,
   type RoadmapResponse,
 } from "@roadmaps/api-types"
@@ -15,19 +17,25 @@ import {
   PUBLIC_HEALTH,
   PUBLIC_SERVICES,
 } from "./lists"
+import { CARYS, GARETH, type FakePerson } from "./people"
 
 /** The NHS Wales App's id, which its items are kept under. */
 export const NHS_WALES_APP = "c0ffee00-0000-4000-8000-000000000023"
 
-/** The default snapshot id and publication time `listed()` assigns unless overridden. */
+/** The NHS Wales App's published snapshot id in the read-only history stub. */
 export const NHS_WALES_APP_PUBLISHED_SNAPSHOT =
   "c0ffee00-0000-4000-8000-000000000091"
+/** The NHS Wales App's newer draft snapshot id used when `FakeApi.draftAhead` is active. */
 export const NHS_WALES_APP_DRAFT_SNAPSHOT =
   "c0ffee00-0000-4000-8000-000000000092"
+/** An earlier historical snapshot id for the NHS Wales App. */
 export const NHS_WALES_APP_EARLIER_SNAPSHOT =
   "c0ffee00-0000-4000-8000-000000000090"
+/** A snapshot id that `GET …/snapshots/{id}` refuses with `409 roadmap.snapshot_unreadable`. */
 export const NHS_WALES_APP_UNREADABLE_SNAPSHOT =
   "c0ffee00-0000-4000-8000-000000000099"
+
+/** The default snapshot id and publication time `listed()` assigns unless overridden. */
 const DEFAULT_SNAPSHOT_ID = NHS_WALES_APP_PUBLISHED_SNAPSHOT
 export const DEFAULT_PUBLISHED_AT = "2024-12-02T09:00:00Z"
 
@@ -369,4 +377,42 @@ export function readRoadmapScratch(
     return privateScratchResponse(roadmap)
   }
   return zGetRoadmapScratchResponse.parse({ scratch: null })
+}
+
+/**
+ * The tenant's assignments (STY-177), by roadmap slug then name: Carys leads each
+ * roadmap she may edit (none `readOnly` lists), Gareth the NHS Wales App, and anyone
+ * else who may be assigned (`addUnassignedLead`) none.
+ * Who may be assigned only to a person whose role there may manage assignments or edit
+ * roadmaps, `null` to anyone else.
+ */
+export function readRoadmapAssignments(
+  roadmaps: readonly RoadmapResponse[],
+  leads: readonly FakePerson[],
+  memberships: MeResponse["memberships"],
+  tenantSlug: string,
+): unknown {
+  const permissions =
+    memberships.find((membership) => membership.tenantSlug === tenantSlug)
+      ?.permissions ?? []
+  return zRoadmapAssignmentsResponse.parse({
+    assignments: [...roadmaps]
+      .sort((a, b) => a.slug.localeCompare(b.slug))
+      .flatMap((roadmap) =>
+        [CARYS, GARETH]
+          .filter((lead) =>
+            lead === CARYS ? roadmap.canEdit : roadmap.id === NHS_WALES_APP,
+          )
+          .map(({ personId, displayName }) => ({
+            roadmapId: roadmap.id,
+            personId,
+            displayName,
+          })),
+      ),
+    assignableMembers:
+      permissions.includes("assignments:manage") ||
+      permissions.includes("roadmaps:edit")
+        ? leads.map(({ personId, displayName }) => ({ personId, displayName }))
+        : null,
+  })
 }

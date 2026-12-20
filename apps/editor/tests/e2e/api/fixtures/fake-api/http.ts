@@ -3,9 +3,6 @@ import type { Request, Route } from "@playwright/test"
 
 export const MINUTE = 60_000
 
-/** The fake provider's origin: loopback http, as the local mock provider's (STY-106). */
-export const PROVIDER_ORIGIN = "http://127.0.0.1:9"
-
 /** The header a signed-in write asserts its person by (STY-107 D8). */
 const PERSON_HEADER = "x-roadmaps-person-id"
 

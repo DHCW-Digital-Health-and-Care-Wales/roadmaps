@@ -210,6 +210,21 @@ function pushListMismatch(
   }
 }
 
+interface PluralParts {
+  readonly base: string | undefined
+  readonly category: string | undefined
+}
+
+interface SourceCatalogue {
+  readonly entries: ReadonlyMap<string, string>
+  readonly keys: ReadonlySet<string>
+}
+
+interface CountPlaceholders {
+  readonly actual: readonly string[]
+  readonly expected: readonly string[]
+}
+
 function resolveSourceKey(
   key: string,
   pluralBase: string | undefined,
@@ -226,50 +241,45 @@ function resolveSourceKey(
  */
 function allowedCountPlaceholders(
   expectedCount: readonly string[],
-  pluralBase: string | undefined,
-  isWordedCategory: boolean,
-  sourceEntries: ReadonlyMap<string, string>,
-  sourceKeys: ReadonlySet<string>,
+  plural: PluralParts,
+  source: SourceCatalogue,
 ): readonly string[] {
   if (expectedCount.length > 0) return expectedCount
-  if (!isWordedCategory || pluralBase === undefined) return []
-  const otherSourceValue = sourceEntries.get(`${pluralBase}_other`)
+  const isWordedCategory =
+    plural.category !== undefined && wordedCountCategories.has(plural.category)
+  if (!isWordedCategory || plural.base === undefined) return []
+  const otherSourceValue = source.entries.get(`${plural.base}_other`)
   if (otherSourceValue === undefined) return []
   return splitPlaceholders(
-    parseMessage(otherSourceValue, sourceKeys).placeholders,
+    parseMessage(otherSourceValue, source.keys).placeholders,
   ).count
 }
 
 function pushCountMismatch(
   mismatches: string[],
   key: string,
-  actualCount: readonly string[],
-  expectedCount: readonly string[],
-  pluralBase: string | undefined,
-  pluralCategory: string | undefined,
-  sourceEntries: ReadonlyMap<string, string>,
-  sourceKeys: ReadonlySet<string>,
+  counts: CountPlaceholders,
+  plural: PluralParts,
+  source: SourceCatalogue,
 ): void {
   const isWordedCategory =
-    pluralCategory !== undefined && wordedCountCategories.has(pluralCategory)
-  if (actualCount.length > 0) {
+    plural.category !== undefined && wordedCountCategories.has(plural.category)
+  if (counts.actual.length > 0) {
     const allowedCount = allowedCountPlaceholders(
-      expectedCount,
-      pluralBase,
-      isWordedCategory,
-      sourceEntries,
-      sourceKeys,
+      counts.expected,
+      plural,
+      source,
     )
     pushListMismatch(
       mismatches,
       key,
       "count placeholder",
-      actualCount,
+      counts.actual,
       allowedCount,
     )
-  } else if (expectedCount.length > 0 && !isWordedCategory) {
+  } else if (counts.expected.length > 0 && !isWordedCategory) {
     mismatches.push(
-      `${key}: missing count placeholder [${expectedCount.join(", ")}]`,
+      `${key}: missing count placeholder [${counts.expected.join(", ")}]`,
     )
   }
 }
@@ -281,21 +291,26 @@ function pushCountMismatch(
 export function parityMismatches(translated: object, source: object): string[] {
   const sourceShape = catalogueShape(source)
   const translatedShape = catalogueShape(translated)
-  const sourceEntries = new Map(
-    catalogueEntries(source).map(([key, value]) => [key, String(value)]),
-  )
+  const sourceCatalogue: SourceCatalogue = {
+    entries: new Map(
+      catalogueEntries(source).map(([key, value]) => [key, String(value)]),
+    ),
+    keys: sourceShape.keys,
+  }
   const mismatches: string[] = []
 
   for (const [key, rawValue] of catalogueEntries(translated)) {
     const pluralMatch = pluralKey.exec(key)
-    const pluralBase = pluralMatch?.[1]
-    const pluralCategory = pluralMatch?.[2]
-    const sourceValue = sourceEntries.get(
-      resolveSourceKey(key, pluralBase, sourceEntries),
+    const plural: PluralParts = {
+      base: pluralMatch?.[1],
+      category: pluralMatch?.[2],
+    }
+    const sourceValue = sourceCatalogue.entries.get(
+      resolveSourceKey(key, plural.base, sourceCatalogue.entries),
     )
     if (sourceValue === undefined) continue
 
-    const expected = parseMessage(sourceValue, sourceShape.keys)
+    const expected = parseMessage(sourceValue, sourceCatalogue.keys)
     const actual = parseMessage(String(rawValue), translatedShape.keys)
 
     pushListMismatch(mismatches, key, "tags", actual.tags, expected.tags)
@@ -319,12 +334,9 @@ export function parityMismatches(translated: object, source: object): string[] {
     pushCountMismatch(
       mismatches,
       key,
-      actualVars.count,
-      expectedVars.count,
-      pluralBase,
-      pluralCategory,
-      sourceEntries,
-      sourceShape.keys,
+      { actual: actualVars.count, expected: expectedVars.count },
+      plural,
+      sourceCatalogue,
     )
   }
 

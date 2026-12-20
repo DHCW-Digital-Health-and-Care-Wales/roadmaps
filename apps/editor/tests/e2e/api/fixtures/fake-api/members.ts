@@ -1,23 +1,17 @@
 import {
   zInvitationsResponse,
   zMembersResponse,
-  zRoadmapAssignmentsResponse,
   zRolesResponse,
   type ListedInvitationResponse,
   type MeResponse,
-  type RoadmapResponse,
 } from "@roadmaps/api-types"
 
 import {
-  CARYS,
   DHCW_ADMIN_MEMBERSHIP,
   DHCW_MEMBERSHIP,
-  GARETH,
   VIEWER_ROLE,
   type FakeMember,
-  type FakePerson,
 } from "./people"
-import { NHS_WALES_APP } from "./roadmaps"
 
 const DHCW_ROLES = [
   {
@@ -87,42 +81,4 @@ export function readRolesList(manages: boolean, violations: string[]): unknown {
   return managedRead(manages, violations, () =>
     zRolesResponse.parse({ roles: DHCW_ROLES }),
   )
-}
-
-/**
- * The tenant's assignments (STY-177), by roadmap slug then name: Carys leads each
- * roadmap she may edit (none `readOnly` lists), Gareth the NHS Wales App, and anyone
- * else who may be assigned (`addUnassignedLead`) none.
- * Who may be assigned only to a person whose role there may manage assignments or edit
- * roadmaps, `null` to anyone else.
- */
-export function readRoadmapAssignments(
-  roadmaps: readonly RoadmapResponse[],
-  leads: readonly FakePerson[],
-  memberships: MeResponse["memberships"],
-  tenantSlug: string,
-): unknown {
-  const permissions =
-    memberships.find((membership) => membership.tenantSlug === tenantSlug)
-      ?.permissions ?? []
-  return zRoadmapAssignmentsResponse.parse({
-    assignments: [...roadmaps]
-      .sort((a, b) => a.slug.localeCompare(b.slug))
-      .flatMap((roadmap) =>
-        [CARYS, GARETH]
-          .filter((lead) =>
-            lead === CARYS ? roadmap.canEdit : roadmap.id === NHS_WALES_APP,
-          )
-          .map(({ personId, displayName }) => ({
-            roadmapId: roadmap.id,
-            personId,
-            displayName,
-          })),
-      ),
-    assignableMembers:
-      permissions.includes("assignments:manage") ||
-      permissions.includes("roadmaps:edit")
-        ? leads.map(({ personId, displayName }) => ({ personId, displayName }))
-        : null,
-  })
 }

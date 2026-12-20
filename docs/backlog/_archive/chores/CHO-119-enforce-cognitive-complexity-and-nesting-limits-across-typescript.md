@@ -172,8 +172,7 @@ _Each sub-chore appends candidates here (`- **<CHO-nnn> — <module>**: <current
 
 ### Departures
 
-- **Ratchet-first rollout & 14-item umbrella execution (D4, D5, D8)**: executed as `14` sequential sub-chores (`CHO-121`, adopted `CHO-096`, `CHO-122`–`CHO-133`) using ESLint 10's native bulk suppressions (`eslint-suppressions.json`), with retiring Google Sheets-mode paths exempted via `retiringSheetsComplexityIgnores` for removal in [EPC-028](../../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md) step 4 rather than refactoring retiring Sheets code. Both temporary bulk-suppression files are now deleted (`CHO-096` deleted root `eslint-suppressions.json`; `CHO-133` deleted `apps/editor/eslint-suppressions.json`).
-- **Deferred public interface-change candidates (D10)**: all `14` sub-chores preserved existing public interfaces; the `3` candidates logged by `CHO-126` and `CHO-128` are consolidated into [CHO-136](../../chores/CHO-136-consolidate-editor-component-interface-refactors-from-cho-119.md) (`Needs grilling`) for owner selection.
+None. All `14` sub-chores executed under Decisions D1–D10 (`CHO-121` wired ESLint 10 bulk suppressions per D5, `CHO-096` ran as sub-chore #2 per D8 and deleted root `eslint-suppressions.json`, retiring Google Sheets paths stayed excluded per D4, and `CHO-133` deleted `apps/editor/eslint-suppressions.json` and consolidated all `3` D10 interface-change candidates into [CHO-136](../../chores/CHO-136-consolidate-editor-component-interface-refactors-from-cho-119.md)).
 
 ### Contract for dependents
 

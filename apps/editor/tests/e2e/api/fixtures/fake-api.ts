@@ -10,15 +10,17 @@ import {
   assertNoPersonHeader,
   isReadRefusal,
   MINUTE,
-  PROVIDER_ORIGIN,
   refuse,
 } from "./fake-api/http"
-import { tenantListReader } from "./fake-api/lists"
+import {
+  readCategoriesList,
+  readFamiliesList,
+  readOrganisationsList,
+} from "./fake-api/lists"
 import {
   managesMembers,
   readInvitationsList,
   readMembersList,
-  readRoadmapAssignments,
   readRolesList,
 } from "./fake-api/members"
 import {
@@ -38,6 +40,7 @@ import {
   markRoadmapDraftAhead,
   markRoadmapHasScratch,
   markRoadmapReadOnly,
+  readRoadmapAssignments,
   readRoadmapItems,
   readRoadmapScratch,
   readRoadmapsList,
@@ -49,6 +52,7 @@ import {
   buildPendingInvitation,
   listProvidersRoute,
   lookUpInvitationRoute,
+  PROVIDER_ORIGIN,
   providerCallbackRoute,
   startSignInRoute,
   type Refusal,
@@ -370,9 +374,15 @@ export class FakeApi {
             this.violations,
           ),
         )
+      case "families":
+        return this.read(route, tenantSlug, readFamiliesList)
+      case "categories":
+        return this.read(route, tenantSlug, readCategoriesList)
+      case "organisations":
+        return this.read(route, tenantSlug, readOrganisationsList)
+      default:
+        return null
     }
-    const listReader = tenantListReader(resource)
-    return listReader ? this.read(route, tenantSlug, listReader) : null
   }
 
   /**

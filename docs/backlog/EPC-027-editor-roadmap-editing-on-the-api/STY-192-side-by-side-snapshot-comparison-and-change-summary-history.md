@@ -34,12 +34,17 @@ _Not acceptance criteria._
   (and per item, named by `(roadmap_id, item_id)` per `ADR-015` _STY-147 amendments_),
   `'publish'`/`'unpublish'` change-set notes (`STY-185` D4) and soft-ended
   `publications` history (`STY-184` D8), plus historical list-name resolution against
-  `snapshot.lists_revision` (reading `families`, `categories` and `organisations` from the
-  latest `'lists'` snapshot at or below `lists_revision` across v1–v4 and resolving
-  referenced `tags` from `change_summaries` at or below `lists_revision` per `CHO-134`,
-  ignoring any legacy `tags` key in pre-v4 snapshots and rendering an unresolvable tag
-  lacking any summary at or below `lists_revision` as a safe placeholder rather than
-  failing or guessing; `ADR-015` _Publication_ Option 2).
+  `snapshot.lists_revision` (`CHO-134` D4–D5): reading `families`, `categories` and
+  `organisations` from `schema_version = 4` `'lists'` snapshots only (taking the latest
+  snapshot with `cs.revision <= lists_revision`, resolving reference lists as empty if
+  none exists at `<= lists_revision`, with no pre-v4 legacy reader because no production
+  data exists before v4) and replaying referenced `tags` from `change_summaries` joined to
+  `change_sets` (`cs.scope = 'lists'`, `cs.revision <= lists_revision` using the produced
+  revision, `sm.entity_type = 'tag'`, ordered by `(cs.revision ASC, sm.id ASC)` from the
+  latest `'added'` row through `'changed'` rows field by field, parsing `retired_at` as a
+  `timestamptz` instant and treating `'removed'` as absent), rendering any unresolvable
+  historical entry as a safe placeholder rather than falling back to live lists or failing
+  `409` (`ADR-015` _Publication_ Option 2).
 - **Editor (`EPC-027`)**: side-by-side (and stacked phone) diff comparing shared draft vs
   published snapshot or any two chosen snapshots, plus an item/roadmap change-summary
   timeline readable by all tenant members (`ADR-019` Option 1), with complete English and
@@ -61,3 +66,13 @@ _Not acceptance criteria._
 - **D4** (owner, 2026-12-16, sizing approval): STY-223 supplies D3's list
   and filter, STY-184 the single read, STY-229 the saved page and STY-188
   the history panel. Publication periods and notes stay here.
+- **D5** (owner, 2026-12-20, `CHO-134` grilling R1 #4a & R2 #2a, with Opus): Historical
+  list-name resolution at `lists_revision = R` reads `schema_version = 4` `'lists'`
+  snapshots only (latest `cs.revision <= R`, empty reference lists if none exists at
+  `<= R`, with no pre-v4 legacy reader because no production data exists before v4) and
+  replays referenced `tags` from `change_summaries` joined to `change_sets`
+  (`cs.scope = 'lists'`, `cs.revision <= R`, `sm.entity_type = 'tag'`, ordered by
+  `(cs.revision ASC, sm.id ASC)` via PG 18 single-backend `uuidv7()` monotonicity, latest
+  `'added'` → `'changed'` field by field, parsing `retired_at` as a `timestamptz` instant,
+  `'removed'` meaning absent), rendering any unresolvable historical entry as a safe
+  placeholder rather than falling back to live lists or failing `409`.

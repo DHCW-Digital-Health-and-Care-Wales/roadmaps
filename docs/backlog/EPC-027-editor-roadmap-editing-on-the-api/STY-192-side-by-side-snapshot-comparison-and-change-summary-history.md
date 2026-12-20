@@ -72,7 +72,8 @@ _Not acceptance criteria._
   `<= R`, with no pre-v4 legacy reader because no production data exists before v4) and
   replays referenced `tags` from `change_summaries` joined to `change_sets`
   (`cs.scope = 'lists'`, `cs.revision <= R`, `sm.entity_type = 'tag'`, ordered by
-  `(cs.revision ASC, sm.id ASC)` via PG 18 single-backend `uuidv7()` monotonicity, latest
-  `'added'` → `'changed'` field by field, parsing `retired_at` as a `timestamptz` instant,
-  `'removed'` meaning absent), rendering any unresolvable historical entry as a safe
-  placeholder rather than falling back to live lists or failing `409`.
+  `(cs.revision ASC, sm.id ASC)` via PG 18's per-backend monotonic `uuidv7()`
+  implementation behaviour held by a database test, latest `'added'` → `'changed'` field
+  by field, parsing `retired_at` as a `timestamptz` instant, `'removed'` meaning absent),
+  rendering any unresolvable historical entry as a safe placeholder rather than falling
+  back to live lists or failing `409`.

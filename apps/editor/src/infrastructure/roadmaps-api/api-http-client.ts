@@ -91,11 +91,101 @@ export interface ApiHttpClient {
 
 type ApiMethod = "GET" | "POST" | "PATCH" | "PUT" | "DELETE"
 
+interface RequestHeaderOptions {
+  readonly access: ApiAccess
+  readonly body: unknown
+  readonly idempotencyKey: string | undefined
+}
+
+interface FetchRequestInit {
+  readonly method: ApiMethod
+  readonly headers: Headers
+  readonly body: unknown
+  readonly signal: AbortSignal | undefined
+}
+
+/**
+ * Builds the request headers: `Accept: application/json`, the asserted person on signed-in
+ * writes (D4), `Content-Type: application/json` only when a body is sent (D14, STY-113
+ * D8), and the optional write idempotency key (STY-129).
+ */
+function buildRequestHeaders(
+  method: ApiMethod,
+  personId: () => string | null,
+  { access, body, idempotencyKey }: RequestHeaderOptions,
+): Headers {
+  const headers = new Headers({ Accept: "application/json" })
+  if (method !== "GET" && access === "signed-in") {
+    const person = personId()
+    if (person !== null) headers.set(PERSON_HEADER, person)
+  }
+  if (body !== undefined) headers.set("Content-Type", "application/json")
+  if (idempotencyKey !== undefined) {
+    headers.set(IDEMPOTENCY_HEADER, idempotencyKey)
+  }
+  return headers
+}
+
+/** Resolves a route path under `/api/v1` on the editor's origin and encodes any query. */
+function buildApiUrl(path: string, query: ApiQueryParams | undefined): URL {
+  const url = new URL(API_PATH + path, window.location.origin)
+  // A path names one route: no `..` or `.` segment, empty segment, backslash, query or
+  // fragment, so a segment built from an ID can't steer the call elsewhere.
+  if (/\/\/|\\|[?#]/.test(path) || url.pathname !== API_PATH + path) {
+    throw new TypeError(`Not a Roadmaps API path: ${path}`)
+  }
+  if (query === undefined) return url
+  for (const [key, value] of Object.entries(query)) {
+    if (key === "") {
+      throw new TypeError("Roadmaps API query parameter name is empty")
+    }
+    if (value !== undefined) url.searchParams.set(key, value)
+  }
+  return url
+}
+
+/** Sends the same-origin `fetch` request, mapping transport failures to `network`. */
+async function fetchApiResponse(
+  url: URL,
+  { method, headers, body, signal }: FetchRequestInit,
+): Promise<Response> {
+  try {
+    return await fetch(url, {
+      method,
+      headers,
+      body: body === undefined ? null : JSON.stringify(body),
+      signal: signal ?? null,
+    })
+  } catch (error) {
+    throw new AppError("network", {
+      message: "Roadmaps API request did not complete",
+      cause: error,
+    })
+  }
+}
+
+/** Parses and validates a 2xx JSON body against its generated contract schema. */
+async function parseResponseBody<T>(
+  response: Response,
+  schema: ZodMiniType<T>,
+  method: ApiMethod,
+  path: string,
+): Promise<T> {
+  const parsed = schema.safeParse(await response.json().catch(() => undefined))
+  if (!parsed.success) {
+    throw new AppError("invalid-response", {
+      message: `Roadmaps API answer to ${method} ${path} doesn't match its contract`,
+    })
+  }
+  return parsed.data
+}
+
 /**
  * Calls `/api/v1` on the editor's origin with `fetch`'s defaults (`cors` mode, same-origin
  * credentials), so the session cookie goes with each call and the person header is never
- * dropped. A write (a POST, a PATCH, a PUT or a DELETE) asserts the signed-in person (D4); the API's own
- * answers are parsed with the generated schemas, its refusals through `toApiError`.
+ * dropped. A write (a POST, a PATCH, a PUT or a DELETE) asserts the signed-in person (D4);
+ * the API's own answers are parsed with the generated schemas, its refusals through
+ * `toApiError`.
  */
 export function createApiHttpClient({
   personId,
@@ -115,62 +205,30 @@ export function createApiHttpClient({
       idempotencyKey,
     }: ApiWriteOptions,
   ): Promise<T> {
-    const headers = new Headers({ Accept: "application/json" })
-    if (method !== "GET" && access === "signed-in") {
-      const person = personId()
-      if (person !== null) headers.set(PERSON_HEADER, person)
-    }
-    if (body !== undefined) headers.set("Content-Type", "application/json")
-    if (idempotencyKey !== undefined) {
-      headers.set(IDEMPOTENCY_HEADER, idempotencyKey)
-    }
-
-    const url = new URL(API_PATH + path, window.location.origin)
-    // A path names one route: no `..` or `.` segment, empty segment, backslash, query or
-    // fragment, so a segment built from an ID can't steer the call elsewhere.
-    if (/\/\/|\\|[?#]/.test(path) || url.pathname !== API_PATH + path) {
-      throw new TypeError(`Not a Roadmaps API path: ${path}`)
-    }
-    if (query !== undefined) {
-      for (const [key, value] of Object.entries(query)) {
-        if (key === "") {
-          throw new TypeError("Roadmaps API query parameter name is empty")
-        }
-        if (value !== undefined) url.searchParams.set(key, value)
-      }
-    }
-    let response: Response
-    try {
-      response = await fetch(url, {
-        method,
-        headers,
-        body: body === undefined ? null : JSON.stringify(body),
-        signal: signal ?? null,
-      })
-    } catch (error) {
-      throw new AppError("network", {
-        message: "Roadmaps API request did not complete",
-        cause: error,
-      })
-    }
+    const headers = buildRequestHeaders(method, personId, {
+      access,
+      body,
+      idempotencyKey,
+    })
+    const url = buildApiUrl(path, query)
+    const response = await fetchApiResponse(url, {
+      method,
+      headers,
+      body,
+      signal,
+    })
 
     if (!response.ok) {
       const error = await toApiError(response)
       if (error.code === "auth.person_mismatch") onPersonMismatch()
       throw error
     }
-    const parsed = schema.safeParse(
-      await response.json().catch(() => undefined),
-    )
-    if (!parsed.success) {
-      throw new AppError("invalid-response", {
-        message: `Roadmaps API answer to ${method} ${path} doesn't match its contract`,
-      })
-    }
+
+    const data = await parseResponseBody(response, schema, method, path)
     // Only a success the caller will see: not one it cancelled, nor one it can't read.
     signal?.throwIfAborted()
     if (activity) onActivity()
-    return parsed.data
+    return data
   }
 
   async function sendCancellable<T>(

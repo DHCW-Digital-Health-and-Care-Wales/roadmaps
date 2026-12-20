@@ -27,14 +27,14 @@ At commit `fafaedf61ffa3ad3160356ec8825a60532e8dac3` on `main`:
 
 ## Cause
 
-Verified on `main` (`fafaedf61ffa3ad3160356ec8825a60532e8dac3`, `apps/editor/src/infrastructure/roadmaps-api/api-auth-client.ts`, lines `146`, `254–276` and `336–350`), preserved verbatim in `CHO-130`'s decomposition (`apps/editor/src/infrastructure/roadmaps-api/api-auth/session-store.ts`, `startSessionCheck` and `applySessionCheck`):
+Verified on `main` (`fafaedf61ffa3ad3160356ec8825a60532e8dac3`, `apps/editor/src/infrastructure/roadmaps-api/api-auth-client.ts`, lines `146`, `254–276` and `336–350`). After `CHO-139`, the session checks and extensions are together in `apps/editor/src/infrastructure/roadmaps-api/api-auth-client.ts`.
 
 - `endedByApi()` increments `provenEnded` whenever the API answers 401 (from `/me`, `/auth/extend`, or `reportUnauthenticated()`).
-- `extendSession()` / `applySessionExtension()` checks both `generation` and `provenEnded`, refusing any extension started before the 401.
-- `refreshSession()` / `startSessionCheck()` captures `latestCheck` and `generation` (protecting against newer checks, `signIn`, `signOut`, `personMismatch` and `dispose`), but not `provenEnded`.
+- `extendSession()` checks both `generation` and `provenEnded`, refusing any extension started before the 401.
+- `refreshSession()` captures `latestCheck` and `generation` (protecting against newer checks, `signIn`, `signOut`, `personMismatch` and `dispose`), but not `provenEnded`.
 - Search for every `provenEnded` and `reportUnauthenticated` site in `apps/editor/src/`:
-  - `rg -n 'provenEnded' apps/editor/src/` — `1` module (`apps/editor/src/infrastructure/roadmaps-api/api-auth/session-store.ts:107,116,120,180` after `CHO-130`; `api-auth-client.ts:146,204,341,350` at `fafaedf61`): checked by session extension only, not session check.
-  - `rg -n 'reportUnauthenticated' apps/editor/src/ --glob '!**/*.test.*' --glob '!**/testing/**'` — `2` API-mode runtime callers (`apps/editor/src/app/composition.ts:232`, `apps/editor/src/features/roadmaps/editing/held-state.ts:265`), the hook pass-through (`apps/editor/src/features/auth/use-auth.ts:13,30`), the port declaration (`apps/editor/src/domain/auth/auth-client.ts:176`), the test-provider wiring (`apps/editor/src/test/render-with-providers.tsx:131`), the Sheets adapter binding (`apps/editor/src/infrastructure/google-identity/google-auth-client.ts:282`, which has no `/me` session check), and the API facade binding (`apps/editor/src/infrastructure/roadmaps-api/api-auth-client.ts:249` -> `sessionStore.endedByApi`, which `session-store.ts`'s own 401 handlers also call directly at lines `248` and `307`).
+  - `rg -n 'provenEnded' apps/editor/src/` — `1` module (`apps/editor/src/infrastructure/roadmaps-api/api-auth-client.ts`), checked by session extension only, not session check.
+  - `rg -n 'reportUnauthenticated' apps/editor/src/ --glob '!**/*.test.*' --glob '!**/testing/**'` — `2` API-mode runtime callers (`apps/editor/src/app/composition.ts:232`, `apps/editor/src/features/roadmaps/editing/held-state.ts:265`), the hook pass-through (`apps/editor/src/features/auth/use-auth.ts:13,30`), the port declaration (`apps/editor/src/domain/auth/auth-client.ts:176`), the test-provider wiring (`apps/editor/src/test/render-with-providers.tsx:131`), the Sheets adapter binding (`apps/editor/src/infrastructure/google-identity/google-auth-client.ts:282`, which has no `/me` session check), and the API binding (`apps/editor/src/infrastructure/roadmaps-api/api-auth-client.ts`, where `reportUnauthenticated` and the session calls' 401 handlers use `endedByApi`).
 
 ## Acceptance criteria
 

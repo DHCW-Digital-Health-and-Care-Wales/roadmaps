@@ -1,6 +1,6 @@
 # CHO-139: Remove `CHO-119` refactoring bloat in roadmaps API client, repositories and hydration
 
-- **Status**: Proposed — owner-accepted cleanup of single-caller factories, fence bags and over-sliced helpers audited across `CHO-130`, `CHO-131` and `CHO-132`
+- **Status**: In progress — chore/cho-139-remove-cho-119-bloat-in-roadmaps-api-infrastructure
 - **Type**: Refactor
 - **Area**: Infrastructure
 - **Epic**: standalone
@@ -75,3 +75,24 @@ wc -l \
 - Changing `RoadmapRepository`, `RoadmapScratchRepository`, `AuthClient` or `ApiHttpClient` domain/infrastructure port signatures.
 - Any user-visible UI or API wire-contract change.
 - Changes to `.agents/skills/quality-review/SKILL.md` (handled separately by the owner).
+
+## Delivery
+
+### Departures
+
+None.
+
+### Contract for dependents
+
+The auth and HTTP clients, both roadmap repositories, snapshot helpers and `hydrateScratch` keep their public signatures, wire formats and error mappings. The repositories still share per-tenant item revisions. [DEF-076](../defects/DEF-076-stale-me-session-check-can-resurrect-a-session-ended-by-401.md) remains open.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                      |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `api-auth-client.test.ts`, `api-auth-client-session.test.ts` and `api-auth-client-invitations.test.ts` cover provider ordering, expiry, sign-out and redemption. `api-http-client.test.ts` checks headers, parsing, refusals and cancellation.                               |
+| S2       | `api-roadmap-repository.test.ts` and its `-items`, `-lists` and `-publish` suites cover creation, tenant UUID lookup, family changes, lost answers and publication conflicts.                                                                                                |
+| S3       | `api-roadmap-scratch-repository.test.ts` and its `-save` and `-publish` suites cover versioned writes, tag resolution, replay and pinned publication. `roadmap-scratch-hydration.test.ts` checks edited bases, dormant edits, removals and tag identity across a round trip. |
+| S4       | The workspace verification gate checks the editor build, lint, types, unit tests and browser journeys. The duplication baseline, Knip, formatting, documentation tests and `build/react-compiler-coverage.test.ts` cover the remaining checks.                               |
+
+The measured production files went from 16 files and 3,377 lines to 10 files and 2,643 lines.

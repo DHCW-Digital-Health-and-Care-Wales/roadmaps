@@ -100,11 +100,108 @@ function refusedFamilyChange(
   }
 }
 
-/** Validates and normalises a family edit into the exact fields sent to `PATCH /families/{id}`. */
-function prepareFamilyEdit(
+export async function listFamilies(
+  { http, tenantPath }: TenantApiContext,
+  { signal }: RepositoryReadOptions = {},
+): Promise<Family[]> {
+  const { families } = await http.get(
+    `${tenantPath}/families`,
+    zFamiliesResponse,
+    { signal },
+  )
+  return families.filter(({ colour }) => isHexColour(colour)).map(toFamily)
+}
+
+export async function listCategories(
+  { http, tenantPath }: TenantApiContext,
+  { signal }: RepositoryReadOptions = {},
+): Promise<Category[]> {
+  const { categories } = await http.get(
+    `${tenantPath}/categories`,
+    zCategoriesResponse,
+    { signal },
+  )
+  return categories.map(({ id, name }): Category => ({
+    id,
+    name: toLocalisedText(name),
+  }))
+}
+
+export async function listOrganisations(
+  { http, tenantPath }: TenantApiContext,
+  { signal }: RepositoryReadOptions = {},
+): Promise<Organisation[]> {
+  const { organisations } = await http.get(
+    `${tenantPath}/organisations`,
+    zOrganisationsResponse,
+    { signal },
+  )
+  return organisations.map(toOrganisation)
+}
+
+/**
+ * Reads the families once after a family write whose answer was lost, and settles it
+ * as `settle` finds; else `lost` is rethrown. A failed read is unconfirmed.
+ */
+async function settleLostFamilyWrite(
+  context: TenantApiContext,
+  lost: AppError,
+  settle: (families: readonly Family[]) => FamilyOutcome | null,
+): Promise<FamilyOutcome> {
+  let families: Family[]
+  try {
+    families = await listFamilies(context)
+  } catch {
+    return { status: "unconfirmed" }
+  }
+  const settled = settle(families)
+  if (settled === null) throw lost
+  return settled
+}
+
+export async function addFamily(
+  context: TenantApiContext,
+  unchecked: FamilyInput,
+  { signal }: RepositoryReadOptions = {},
+): Promise<FamilyOutcome> {
+  const { input, problems } = checkFamilyInput(unchecked, [])
+  if (Object.keys(problems).length > 0) {
+    throw new AppError("unknown", {
+      message: "A new family's input was not checked",
+    })
+  }
+  signal?.throwIfAborted()
+
+  const id = createUuid7()
+  const body: CreateFamilyRequest = {
+    id,
+    name: { en: input.name, cy: null },
+    colour: input.colour,
+  }
+  try {
+    const added = await context.http.post(
+      `${context.tenantPath}/families`,
+      zRoadmapFamilyResponse,
+      { body, idempotencyKey: crypto.randomUUID() },
+    )
+    return { status: "saved", family: toWrittenFamily(added) }
+  } catch (error) {
+    if (isAppError(error) && error.kind === "network") {
+      return settleLostFamilyWrite(context, error, (families) =>
+        settleLostNewFamily(id, input.name, families),
+      )
+    }
+    const refused = refusedNewFamily(error)
+    if (refused) return refused
+    throw error
+  }
+}
+
+export async function changeFamily(
+  context: TenantApiContext,
   unchecked: FamilyEdit,
-  signal: AbortSignal | undefined,
-): { readonly edit: FamilyEdit; readonly body: ChangeFamilyRequest } {
+  { signal }: RepositoryReadOptions = {},
+): Promise<FamilyOutcome> {
   const { family, changes } = unchecked
   const { input, problems } = checkFamilyInput(
     {
@@ -124,168 +221,32 @@ function prepareFamilyEdit(
   signal?.throwIfAborted()
 
   // The fields changed, as the API keeps them: trimmed, the colour lower case.
-  const edit: FamilyEdit = {
-    ...unchecked,
-    changes: {
-      ...(changes.name === undefined ? {} : { name: input.name }),
-      ...(changes.colour === undefined ? {} : { colour: input.colour }),
-    },
+  const edit: FamilyEdit = { ...unchecked, changes: {} }
+  const body: ChangeFamilyRequest = {}
+  if (changes.name !== undefined) {
+    edit.changes.name = input.name
+    body.nameEn = { base: family.name.en, value: input.name }
   }
-  const body: ChangeFamilyRequest = {
-    ...(edit.changes.name === undefined
-      ? {}
-      : { nameEn: { base: family.name.en, value: edit.changes.name } }),
-    ...(edit.changes.colour === undefined
-      ? {}
-      : { colour: { base: family.colour, value: edit.changes.colour } }),
+  if (changes.colour !== undefined) {
+    edit.changes.colour = input.colour
+    body.colour = { base: family.colour, value: input.colour }
   }
-  return { edit, body }
-}
 
-export interface ListsResource {
-  listFamilies(options?: RepositoryReadOptions): Promise<Family[]>
-  listCategories(options?: RepositoryReadOptions): Promise<Category[]>
-  listOrganisations(options?: RepositoryReadOptions): Promise<Organisation[]>
-  addFamily(
-    unchecked: FamilyInput,
-    options?: RepositoryReadOptions,
-  ): Promise<FamilyOutcome>
-  changeFamily(
-    unchecked: FamilyEdit,
-    options?: RepositoryReadOptions,
-  ): Promise<FamilyOutcome>
-}
-
-/**
- * Tenant-scoped reference-list reads (`families`, `categories`, `organisations`) and
- * family writes (`addFamily`, `changeFamily`) behind `ApiRoadmapRepository` (STY-128,
- * STY-132, STY-133, STY-134).
- */
-export function createListsResource({
-  http,
-  tenantPath,
-}: TenantApiContext): ListsResource {
-  async function listFamilies({ signal }: RepositoryReadOptions = {}): Promise<
-    Family[]
-  > {
-    const { families } = await http.get(
-      `${tenantPath}/families`,
-      zFamiliesResponse,
-      { signal },
+  try {
+    const changed = await context.http.patch(
+      `${context.tenantPath}/families/${encodeURIComponent(family.id)}`,
+      zRoadmapFamilyResponse,
+      { body, idempotencyKey: crypto.randomUUID() },
     )
-    return families.filter(({ colour }) => isHexColour(colour)).map(toFamily)
-  }
-
-  async function listCategories({
-    signal,
-  }: RepositoryReadOptions = {}): Promise<Category[]> {
-    const { categories } = await http.get(
-      `${tenantPath}/categories`,
-      zCategoriesResponse,
-      { signal },
-    )
-    return categories.map(({ id, name }): Category => ({
-      id,
-      name: toLocalisedText(name),
-    }))
-  }
-
-  async function listOrganisations({
-    signal,
-  }: RepositoryReadOptions = {}): Promise<Organisation[]> {
-    const { organisations } = await http.get(
-      `${tenantPath}/organisations`,
-      zOrganisationsResponse,
-      { signal },
-    )
-    return organisations.map(toOrganisation)
-  }
-
-  /**
-   * Reads the families once after a family write whose answer was lost, and settles it
-   * as `settle` finds; else `lost` is rethrown. A failed read is unconfirmed.
-   */
-  async function settleLostFamilyWrite(
-    lost: AppError,
-    settle: (families: readonly Family[]) => FamilyOutcome | null,
-  ): Promise<FamilyOutcome> {
-    let families: Family[]
-    try {
-      families = await listFamilies()
-    } catch {
-      return { status: "unconfirmed" }
-    }
-    const settled = settle(families)
-    if (settled === null) throw lost
-    return settled
-  }
-
-  async function addFamily(
-    unchecked: FamilyInput,
-    { signal }: RepositoryReadOptions = {},
-  ): Promise<FamilyOutcome> {
-    const { input, problems } = checkFamilyInput(unchecked, [])
-    if (Object.keys(problems).length > 0) {
-      throw new AppError("unknown", {
-        message: "A new family's input was not checked",
-      })
-    }
-    signal?.throwIfAborted()
-
-    const id = createUuid7()
-    const body: CreateFamilyRequest = {
-      id,
-      name: { en: input.name, cy: null },
-      colour: input.colour,
-    }
-    try {
-      const added = await http.post(
-        `${tenantPath}/families`,
-        zRoadmapFamilyResponse,
-        { body, idempotencyKey: crypto.randomUUID() },
+    return { status: "saved", family: toWrittenFamily(changed) }
+  } catch (error) {
+    if (isAppError(error) && error.kind === "network") {
+      return settleLostFamilyWrite(context, error, (families) =>
+        settleLostFamilyChange(edit, families),
       )
-      return { status: "saved", family: toWrittenFamily(added) }
-    } catch (error) {
-      if (isAppError(error) && error.kind === "network") {
-        return settleLostFamilyWrite(error, (families) =>
-          settleLostNewFamily(id, input.name, families),
-        )
-      }
-      const refused = refusedNewFamily(error)
-      if (refused) return refused
-      throw error
     }
-  }
-
-  async function changeFamily(
-    unchecked: FamilyEdit,
-    { signal }: RepositoryReadOptions = {},
-  ): Promise<FamilyOutcome> {
-    const { edit, body } = prepareFamilyEdit(unchecked, signal)
-    try {
-      const changed = await http.patch(
-        `${tenantPath}/families/${encodeURIComponent(edit.family.id)}`,
-        zRoadmapFamilyResponse,
-        { body, idempotencyKey: crypto.randomUUID() },
-      )
-      return { status: "saved", family: toWrittenFamily(changed) }
-    } catch (error) {
-      if (isAppError(error) && error.kind === "network") {
-        return settleLostFamilyWrite(error, (families) =>
-          settleLostFamilyChange(edit, families),
-        )
-      }
-      const refused = refusedFamilyChange(error, edit)
-      if (refused) return refused
-      throw error
-    }
-  }
-
-  return {
-    listFamilies,
-    listCategories,
-    listOrganisations,
-    addFamily,
-    changeFamily,
+    const refused = refusedFamilyChange(error, edit)
+    if (refused) return refused
+    throw error
   }
 }

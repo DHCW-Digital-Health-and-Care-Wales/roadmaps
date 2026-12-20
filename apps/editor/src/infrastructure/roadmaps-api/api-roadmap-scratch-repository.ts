@@ -1,6 +1,20 @@
-import { zRoadmapsResponse } from "@roadmaps/api-types"
+import {
+  type MatchOrAddTagRequest,
+  type RoadmapScratchPayloadResponse,
+  type SaveAndPublishRoadmapRequest,
+  type SaveRoadmapRequest,
+  type StoredRoadmapScratchResponse,
+  zGetRoadmapScratchResponse,
+  zRoadmapResponse,
+  zRoadmapScratchDeletedResponse,
+  zRoadmapScratchResponse,
+  zRoadmapTagResponse,
+  zRoadmapsResponse,
+} from "@roadmaps/api-types"
 
+import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
+import { collapseTagName, tagNameKey } from "@/domain/roadmap/roadmap-changes"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import type { RepositoryReadOptions } from "@/domain/roadmap/roadmap-repository"
 import type {
@@ -10,6 +24,7 @@ import type {
   PublishSnapshotInput,
   PublishSnapshotOutcome,
   ReadScratchOutcome,
+  ResolvedTagMatch,
   ResolveTagsOutcome,
   RoadmapScratchRepository,
   SaveDraftInput,
@@ -19,22 +34,23 @@ import type {
   WriteScratchInput,
   WriteScratchOutcome,
 } from "@/domain/roadmap/roadmap-scratch-repository"
+import { AppError } from "@/lib/errors"
 
+import { ApiError } from "./api-error"
 import type { ApiHttpClient } from "./api-http-client"
-import { postRoadmapSave, resolvePendingTags } from "./api-scratch/save"
-import {
-  checkRoadmapPrivateEdits,
-  discardRoadmapScratch,
-  readRoadmapScratch,
-  writeRoadmapScratch,
-} from "./api-scratch/scratch"
 import { sendPinnedPublish, sendUnpublish } from "./publish-snapshot"
 import type { RoadmapItemsRevisionReader } from "./roadmap-items-revisions"
+import { privateScratchWrite, saveRefusalWrite } from "./roadmap-scratch"
+import { hydrateScratch } from "./roadmap-scratch-hydration"
+import { refusedSave } from "./save-refusals"
+import { sendReplayingOnce } from "./send-replaying-once"
 import {
   createTenantApiContext,
+  roadmapPath,
   type TenantApiContext,
 } from "./tenant-api-context"
 import { toRoadmap } from "./to-roadmap"
+import { createUuid7 } from "./uuid7"
 
 interface ApiRoadmapScratchRepositoryOptions {
   http: ApiHttpClient
@@ -42,6 +58,129 @@ interface ApiRoadmapScratchRepositoryOptions {
   tenantSlug: string
   /** Per-tenant reader of revisions recorded by `ApiRoadmapRepository.listRoadmapItems`. */
   itemsRevisions: RoadmapItemsRevisionReader
+}
+
+type FetchStoredScratchResult =
+  | {
+      readonly status: "stored"
+      readonly scratch: StoredRoadmapScratchResponse
+    }
+  | { readonly status: "absent" | "unreadable" | "not-found" }
+
+/** Path to the caller's private scratch resource for `roadmap`. */
+function scratchPath(
+  context: TenantApiContext,
+  roadmap: Pick<Roadmap, "itemsLocation">,
+): string {
+  return `${roadmapPath(context, roadmap.itemsLocation)}/scratch`
+}
+
+/** Whether `error` is a non-retryable validation or payload-size refusal (`400`/`413`/`422`). */
+function isInvalidScratchWrite(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return false
+  if (error.code === "request.invalid") return true
+  return (
+    error.code === undefined &&
+    (error.status === 400 || error.status === 413 || error.status === 422)
+  )
+}
+
+/** Whether a stored scratch payload carries any roadmap, item, order, removal or tag edit. */
+function hasStoredScratchChanges(
+  payload: RoadmapScratchPayloadResponse,
+): boolean {
+  if (
+    payload.items.length > 0 ||
+    payload.newItems.length > 0 ||
+    payload.orders.length > 0 ||
+    payload.removals.length > 0 ||
+    payload.newTags.length > 0
+  ) {
+    return true
+  }
+  return Object.values(payload.roadmap).some((value) => value !== null)
+}
+
+/** Maps scratch mutation refusals shared by `PUT` and `DELETE …/scratch`. */
+function scratchMutationRefusal(
+  error: unknown,
+): { readonly status: "version-conflict" | "not-found" } | null {
+  if (!(error instanceof ApiError)) return null
+  if (error.code === "scratch.version_conflict") {
+    return { status: "version-conflict" }
+  }
+  if (error.code === "request.not_found") {
+    return { status: "not-found" }
+  }
+  return null
+}
+
+/** Reads `GET …/scratch` and maps absent, unreadable and not-found outcomes. */
+async function fetchStoredScratch(
+  context: TenantApiContext,
+  roadmap: Pick<Roadmap, "itemsLocation">,
+  { signal }: RepositoryReadOptions = {},
+): Promise<FetchStoredScratchResult> {
+  try {
+    const { scratch } = await context.http.get(
+      scratchPath(context, roadmap),
+      zGetRoadmapScratchResponse,
+      { signal },
+    )
+    return scratch === null
+      ? { status: "absent" }
+      : { status: "stored", scratch }
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error
+    if (error.code === "scratch.unreadable") return { status: "unreadable" }
+    if (error.code === "request.not_found") return { status: "not-found" }
+    throw error
+  }
+}
+
+/**
+ * Maps a `POST …/save` or `save-and-publish` refusal to its domain outcome, rethrowing
+ * errors outside the save refusal contract.
+ */
+function settleSaveRefusal(
+  error: unknown,
+  replayed: boolean,
+  input: SaveDraftInput,
+): SaveScratchOutcome {
+  if (!(error instanceof ApiError)) throw error
+  if (replayed && error.kind === "forbidden") {
+    // The first send may have landed before permissions changed and the API re-checked
+    // rights on replay; settle as unconfirmed until Refresh rather than claiming
+    // nothing landed (STY-217 security review).
+    return { status: "unconfirmed" }
+  }
+  switch (error.code) {
+    case "scratch.version_conflict":
+      // STY-187 D11 / STY-227 S2: a first-attempt 409 enters stale-tab recovery; a
+      // replayed 409 after a lost answer may mean the first send landed and deleted
+      // the scratch (STY-148), so settle as unconfirmed until Refresh.
+      return replayed
+        ? { status: "unconfirmed" }
+        : { status: "version-conflict" }
+    case "scratch.unreadable":
+      return { status: "unreadable" }
+    case "roadmap.snapshot_unreadable":
+      return { status: "snapshot-unreadable" }
+    case "request.not_found":
+      return { status: "roadmap-not-found" }
+    case "roadmap.conflict":
+    case "roadmap.choice_not_listed": {
+      const refused = refusedSave(
+        error,
+        input.changes,
+        saveRefusalWrite(input.changes, input.pendingTags, input.resolvedTags),
+      )
+      if (refused) return refused
+      throw error
+    }
+    default:
+      throw error
+  }
 }
 
 /**
@@ -72,53 +211,192 @@ export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
     return this.#itemsRevisions.get(roadmap.itemsLocation)
   }
 
-  readScratch(
+  async readScratch(
     roadmap: Pick<Roadmap, "itemsLocation">,
     items: readonly RoadmapItem[],
     options?: RepositoryReadOptions,
   ): Promise<ReadScratchOutcome> {
-    return readRoadmapScratch(this.#context, roadmap, items, options)
+    const fetched = await fetchStoredScratch(this.#context, roadmap, options)
+    if (fetched.status !== "stored") return fetched
+    if (
+      !Number.isSafeInteger(fetched.scratch.baseRevision) ||
+      fetched.scratch.baseRevision < 1
+    ) {
+      throw new AppError("invalid-response", {
+        message: "Roadmaps API returned a scratch with an invalid baseRevision",
+      })
+    }
+    return hydrateScratch(fetched.scratch, items)
   }
 
-  checkPrivateEdits(
+  /** Checks whether the caller holds private server edits (`GET …/scratch`) without shared items. */
+  async checkPrivateEdits(
     roadmap: Pick<Roadmap, "itemsLocation">,
     options?: RepositoryReadOptions,
   ): Promise<CheckPrivateEditsOutcome> {
-    return checkRoadmapPrivateEdits(this.#context, roadmap, options)
+    const fetched = await fetchStoredScratch(this.#context, roadmap, options)
+    if (fetched.status !== "stored") return fetched
+    return hasStoredScratchChanges(fetched.scratch.payload)
+      ? { status: "present" }
+      : { status: "absent" }
   }
 
-  writeScratch(
+  /** Writes private edits (`PUT …/scratch`) under `expectedVersion` without replaying on failure. */
+  async writeScratch(
     roadmap: Pick<Roadmap, "itemsLocation">,
     input: WriteScratchInput,
   ): Promise<WriteScratchOutcome> {
-    return writeRoadmapScratch(this.#context, roadmap, input)
+    const write = privateScratchWrite(input)
+    try {
+      const { version, updatedAt } = await this.#context.http.put(
+        scratchPath(this.#context, roadmap),
+        zRoadmapScratchResponse,
+        { body: write.request },
+      )
+      return {
+        status: "written",
+        version,
+        updatedAt: Date.parse(updatedAt),
+        pendingTags: write.pendingTags,
+        resolvedTags: write.resolvedTags,
+      }
+    } catch (error) {
+      const refusal = scratchMutationRefusal(error)
+      if (refusal !== null) return refusal
+      if (isInvalidScratchWrite(error)) return { status: "invalid" }
+      throw error
+    }
   }
 
-  discardScratch(
+  /** Discards the caller's private scratch (`DELETE …/scratch`) without replaying on failure. */
+  async discardScratch(
     roadmap: Pick<Roadmap, "itemsLocation">,
     guard: DiscardScratchGuard,
   ): Promise<DiscardScratchOutcome> {
-    return discardRoadmapScratch(this.#context, roadmap, guard)
+    if (guard.mode === "versioned" && guard.expectedVersion.trim() === "") {
+      throw new AppError("unknown", {
+        message: "A versioned scratch discard requires an expectedVersion",
+      })
+    }
+    try {
+      await this.#context.http.delete(
+        scratchPath(this.#context, roadmap),
+        zRoadmapScratchDeletedResponse,
+        guard.mode === "versioned"
+          ? { query: { expectedVersion: guard.expectedVersion } }
+          : undefined,
+      )
+      return { status: "discarded" }
+    } catch (error) {
+      const refusal = scratchMutationRefusal(error)
+      if (refusal !== null) return refusal
+      throw error
+    }
   }
 
-  resolveTags(
+  async resolveTags(
     tags: readonly TagResolutionRequest[],
   ): Promise<ResolveTagsOutcome> {
-    return resolvePendingTags(this.#context, tags)
+    // Validate all names before creating any tags. Keep the first ID for each name.
+    const requests = new Map<string, MatchOrAddTagRequest>()
+    for (const entry of tags) {
+      const en = collapseTagName(entry.en)
+      if (en === "") {
+        throw new AppError("unknown", {
+          message: "A pending tag's English name is blank",
+        })
+      }
+      const key = tagNameKey(en)
+      if (!requests.has(key)) {
+        requests.set(key, {
+          id: entry.id ?? createUuid7(),
+          name: { en, cy: null },
+        })
+      }
+    }
+
+    const resolved: ResolvedTagMatch[] = []
+    const retired: LocalisedText[] = []
+    for (const body of requests.values()) {
+      try {
+        const answer = await this.#context.http.post(
+          `${this.#context.tenantPath}/tags`,
+          zRoadmapTagResponse,
+          { body, idempotencyKey: crypto.randomUUID() },
+        )
+        resolved.push({
+          requestedId: body.id,
+          requestedEn: body.name.en,
+          tag: {
+            id: answer.id,
+            en: answer.name.en,
+            cy: answer.name.cy ?? "",
+          },
+        })
+      } catch (error) {
+        if (!(error instanceof ApiError) || error.code !== "tag.retired") {
+          throw error
+        }
+        retired.push({ en: body.name.en, cy: "" })
+      }
+    }
+
+    return retired.length > 0
+      ? { status: "retired", retired, resolved }
+      : { status: "resolved", tags: resolved }
   }
 
   saveAndPublish(
     roadmap: Pick<Roadmap, "itemsLocation">,
     input: SaveDraftInput,
   ): Promise<SaveScratchOutcome> {
-    return postRoadmapSave(this.#context, roadmap, "save-and-publish", input)
+    return this.#postSave(roadmap, "save-and-publish", input)
   }
 
   saveDraft(
     roadmap: Pick<Roadmap, "itemsLocation">,
     input: SaveDraftInput,
   ): Promise<SaveScratchOutcome> {
-    return postRoadmapSave(this.#context, roadmap, "save", input)
+    return this.#postSave(roadmap, "save", input)
+  }
+
+  async #postSave(
+    roadmap: Pick<Roadmap, "itemsLocation">,
+    route: "save" | "save-and-publish",
+    input: SaveDraftInput,
+  ): Promise<SaveScratchOutcome> {
+    if (input.scratchVersion.trim() === "") {
+      throw new AppError("unknown", {
+        message: "Saving a scratch requires a non-blank scratchVersion",
+      })
+    }
+    const note = input.note?.trim()
+    // Draft saves omit republishIfPublished, relying on the API default (STY-187 D6).
+    const body: SaveRoadmapRequest | SaveAndPublishRoadmapRequest = {
+      scratchVersion: input.scratchVersion,
+      ...(note ? { note } : {}),
+    }
+    const saved = await sendReplayingOnce((idempotencyKey) =>
+      this.#context.http.post(
+        `${roadmapPath(this.#context, roadmap.itemsLocation)}/${route}`,
+        zRoadmapResponse,
+        { body, idempotencyKey },
+      ),
+    )
+    if (saved.status === "unconfirmed") return { status: "unconfirmed" }
+    if (saved.status === "refused") {
+      return settleSaveRefusal(saved.error, saved.replayed, input)
+    }
+    const fresh = toRoadmap(saved.answer)
+    if (route === "save-and-publish" && !fresh.published) {
+      return { status: "unconfirmed" }
+    }
+    return {
+      status: "saved",
+      public: fresh.published,
+      roadmap: fresh,
+      replayed: saved.replayed,
+    }
   }
 
   async publishSnapshot(
@@ -126,8 +404,7 @@ export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
     input: PublishSnapshotInput,
   ): Promise<PublishSnapshotOutcome> {
     const outcome = await sendPinnedPublish({
-      http: this.#context.http,
-      tenantPath: this.#context.tenantPath,
+      ...this.#context,
       roadmapUuid: roadmap.itemsLocation,
       input,
       readRoadmaps: async () => {
@@ -147,8 +424,7 @@ export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
     roadmap: Pick<Roadmap, "itemsLocation">,
   ): Promise<UnpublishRoadmapOutcome> {
     return sendUnpublish({
-      http: this.#context.http,
-      tenantPath: this.#context.tenantPath,
+      ...this.#context,
       roadmapUuid: roadmap.itemsLocation,
     })
   }

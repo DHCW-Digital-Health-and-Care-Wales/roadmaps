@@ -91,19 +91,6 @@ export interface ApiHttpClient {
 
 type ApiMethod = "GET" | "POST" | "PATCH" | "PUT" | "DELETE"
 
-interface RequestHeaderOptions {
-  readonly access: ApiAccess
-  readonly body: unknown
-  readonly idempotencyKey: string | undefined
-}
-
-interface FetchRequestInit {
-  readonly method: ApiMethod
-  readonly headers: Headers
-  readonly body: unknown
-  readonly signal: AbortSignal | undefined
-}
-
 /**
  * Builds the request headers: `Accept: application/json`, the asserted person on signed-in
  * writes (D4), `Content-Type: application/json` only when a body is sent (D14, STY-113
@@ -112,7 +99,7 @@ interface FetchRequestInit {
 function buildRequestHeaders(
   method: ApiMethod,
   personId: () => string | null,
-  { access, body, idempotencyKey }: RequestHeaderOptions,
+  { access = "signed-in", body, idempotencyKey }: ApiWriteOptions,
 ): Headers {
   const headers = new Headers({ Accept: "application/json" })
   if (method !== "GET" && access === "signed-in") {
@@ -144,42 +131,6 @@ function buildApiUrl(path: string, query: ApiQueryParams | undefined): URL {
   return url
 }
 
-/** Sends the same-origin `fetch` request, mapping transport failures to `network`. */
-async function fetchApiResponse(
-  url: URL,
-  { method, headers, body, signal }: FetchRequestInit,
-): Promise<Response> {
-  try {
-    return await fetch(url, {
-      method,
-      headers,
-      body: body === undefined ? null : JSON.stringify(body),
-      signal: signal ?? null,
-    })
-  } catch (error) {
-    throw new AppError("network", {
-      message: "Roadmaps API request did not complete",
-      cause: error,
-    })
-  }
-}
-
-/** Parses and validates a 2xx JSON body against its generated contract schema. */
-async function parseResponseBody<T>(
-  response: Response,
-  schema: ZodMiniType<T>,
-  method: ApiMethod,
-  path: string,
-): Promise<T> {
-  const parsed = schema.safeParse(await response.json().catch(() => undefined))
-  if (!parsed.success) {
-    throw new AppError("invalid-response", {
-      message: `Roadmaps API answer to ${method} ${path} doesn't match its contract`,
-    })
-  }
-  return parsed.data
-}
-
 /**
  * Calls `/api/v1` on the editor's origin with `fetch`'s defaults (`cors` mode, same-origin
  * credentials), so the session cookie goes with each call and the person header is never
@@ -196,27 +147,30 @@ export function createApiHttpClient({
     method: ApiMethod,
     path: string,
     schema: ZodMiniType<T>,
-    {
-      access = "signed-in",
-      activity = access === "signed-in",
+    options: ApiWriteOptions,
+  ): Promise<T> {
+    const {
+      activity = options.access !== "public",
       query,
       signal,
       body,
-      idempotencyKey,
-    }: ApiWriteOptions,
-  ): Promise<T> {
-    const headers = buildRequestHeaders(method, personId, {
-      access,
-      body,
-      idempotencyKey,
-    })
+    } = options
+    const headers = buildRequestHeaders(method, personId, options)
     const url = buildApiUrl(path, query)
-    const response = await fetchApiResponse(url, {
-      method,
-      headers,
-      body,
-      signal,
-    })
+    let response: Response
+    try {
+      response = await fetch(url, {
+        method,
+        headers,
+        body: body === undefined ? null : JSON.stringify(body),
+        signal: signal ?? null,
+      })
+    } catch (error) {
+      throw new AppError("network", {
+        message: "Roadmaps API request did not complete",
+        cause: error,
+      })
+    }
 
     if (!response.ok) {
       const error = await toApiError(response)
@@ -224,11 +178,18 @@ export function createApiHttpClient({
       throw error
     }
 
-    const data = await parseResponseBody(response, schema, method, path)
+    const parsed = schema.safeParse(
+      await response.json().catch(() => undefined),
+    )
+    if (!parsed.success) {
+      throw new AppError("invalid-response", {
+        message: `Roadmaps API answer to ${method} ${path} doesn't match its contract`,
+      })
+    }
     // Only a success the caller will see: not one it cancelled, nor one it can't read.
     signal?.throwIfAborted()
     if (activity) onActivity()
-    return data
+    return parsed.data
   }
 
   async function sendCancellable<T>(

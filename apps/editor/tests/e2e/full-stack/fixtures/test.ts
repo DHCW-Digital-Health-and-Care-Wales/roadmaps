@@ -140,6 +140,25 @@ export async function signInAs(page: Page, person: SeededPerson) {
   )
 }
 
+/**
+ * Expands the provider page's collapsed Invited test account disclosure and submits it.
+ * Call on a fresh `/authorize` load, where the disclosure starts collapsed.
+ */
+export async function submitInvitedAccount(
+  page: Page,
+  email: string,
+  displayName?: string,
+) {
+  const section = page.getByRole("region", { name: "Invited test account" })
+  await expect(section.getByLabel("Email address")).toBeHidden()
+  await section.getByText("Invited test account").click()
+  await section.getByLabel("Email address").fill(email)
+  if (displayName !== undefined) {
+    await section.getByLabel("Display name (optional)").fill(displayName)
+  }
+  await section.getByRole("button", { name: "Sign in" }).click()
+}
+
 /** The header's account menu, by its trigger's name ("Account", then the person's). */
 export function accountTrigger(page: Page) {
   return page.getByRole("banner").getByRole("button", { name: /^Account/ })

@@ -62,8 +62,8 @@ role and nothing more; its warning names which of the three failed.
 
 ### Test accounts
 
-The local and hosted `dev` mock sign-in page offers the seeded people and an
-**Invited test account** form. Use a fictitious address such as `alex@team.example`
+The local and hosted `dev` mock sign-in page offers the seeded people and a
+collapsible **Invited test account** form. Use a fictitious address such as `alex@team.example`
 and, optionally, a made-up display name. An address shown in the picker keeps
 that persona's name, identity and access restrictions. Any other test address
 gets a stable identity but grants no membership.

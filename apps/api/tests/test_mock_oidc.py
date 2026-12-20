@@ -225,6 +225,26 @@ def test_hosted_picker_escapes_the_invited_account_fields_on_refusal() -> None:
     assert "style-src 'sha256-" in refused.headers["content-security-policy"]
 
 
+def test_the_picker_opens_the_invited_form_only_after_a_refused_address() -> None:
+    params = _auth_params()
+    with _hosted_client() as client:
+        initial = client.get("/authorize", params=params)
+        refused = client.post(
+            "/authorize",
+            data={**params, "email": "alex@real.test"},
+            follow_redirects=False,
+        )
+
+    initial_details = re.search(r"<details\b[^>]*>", initial.text)
+    refused_details = re.search(r"<details\b[^>]*>", refused.text)
+    assert initial.status_code == 200
+    assert initial_details is not None
+    assert not re.search(r"\sopen(?=\s|>)", initial_details.group(0))
+    assert refused.status_code == 400
+    assert refused_details is not None
+    assert re.search(r"\sopen(?=\s|>)", refused_details.group(0))
+
+
 def test_the_mock_server_runs_on_loopback_locally_and_refuses_production(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

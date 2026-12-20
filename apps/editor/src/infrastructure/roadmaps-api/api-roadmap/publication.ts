@@ -15,6 +15,15 @@ interface PublicationResourceOptions {
   readonly readRoadmaps: () => Promise<readonly Roadmap[]>
 }
 
+export interface PublicationResource {
+  publishRoadmapChanges(): Promise<PublishOutcome>
+  setRoadmapPublished(
+    loaded: Roadmap,
+    change: PublishedStateChange,
+    options?: RepositoryReadOptions,
+  ): Promise<PublishedStateOutcome>
+}
+
 /**
  * Standalone roadmap publish/unpublish wiring and retired parity-shim guards behind
  * `ApiRoadmapRepository` (STY-142, STY-150, STY-185 D9, STY-186 D18, STY-227 S1).
@@ -22,7 +31,7 @@ interface PublicationResourceOptions {
 export function createPublicationResource({
   context: { http, tenantPath },
   readRoadmaps,
-}: PublicationResourceOptions) {
+}: PublicationResourceOptions): PublicationResource {
   function publishRoadmapChanges(): Promise<PublishOutcome> {
     return Promise.reject(
       new AppError("unknown", {

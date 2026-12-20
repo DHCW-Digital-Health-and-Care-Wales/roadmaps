@@ -65,11 +65,7 @@ function refusedNewRoadmap(error: unknown): NewRoadmapOutcome | null {
 function prepareCreateRoadmap(
   unchecked: NewRoadmapInput,
   signal: AbortSignal | undefined,
-): {
-  readonly id: string
-  readonly shortName: string
-  readonly body: CreateRoadmapRequest
-} {
+): CreateRoadmapRequest {
   const { input, problems } = checkNewRoadmapInput(unchecked)
   if (Object.keys(problems).length > 0) {
     throw new AppError("unknown", {
@@ -78,26 +74,40 @@ function prepareCreateRoadmap(
   }
   signal?.throwIfAborted()
 
-  const id = createUuid7()
   return {
-    id,
+    id: createUuid7(),
     shortName: input.shortName,
-    body: {
-      id,
-      shortName: input.shortName,
-      title: { en: input.title, cy: null },
-      familyId: input.familyId,
-      categoryId: input.categoryId,
-      productLead: input.productLead === "" ? null : input.productLead,
-    },
+    title: { en: input.title, cy: null },
+    familyId: input.familyId,
+    categoryId: input.categoryId,
+    productLead: input.productLead === "" ? null : input.productLead,
   }
+}
+
+export interface RoadmapsResource {
+  listRoadmaps(options?: RepositoryReadOptions): Promise<Roadmap[]>
+  resolveUuid(
+    roadmapId: string,
+    options?: RepositoryReadOptions,
+  ): Promise<string>
+  addRoadmap(
+    unchecked: NewRoadmapInput,
+    options?: RepositoryReadOptions,
+  ): Promise<NewRoadmapOutcome>
+  matchRoadmapToLists(
+    loaded: Roadmap,
+    options?: RepositoryReadOptions,
+  ): Promise<MatchOutcome>
 }
 
 /**
  * Tenant-scoped roadmap collection reads, creation, list-matching and slug-to-UUID cache
  * behind `ApiRoadmapRepository` (STY-116, STY-128, STY-129, STY-138).
  */
-export function createRoadmapsResource({ http, tenantPath }: TenantApiContext) {
+export function createRoadmapsResource({
+  http,
+  tenantPath,
+}: TenantApiContext): RoadmapsResource {
   /**
    * Each roadmap's UUID by its slug: the roadmaps this tenant listed last, and any added
    * since. A slug is never changed or used again (ADR-015), so one found stays right
@@ -173,7 +183,7 @@ export function createRoadmapsResource({ http, tenantPath }: TenantApiContext) {
     unchecked: NewRoadmapInput,
     { signal }: RepositoryReadOptions = {},
   ): Promise<NewRoadmapOutcome> {
-    const { id, shortName, body } = prepareCreateRoadmap(unchecked, signal)
+    const body = prepareCreateRoadmap(unchecked, signal)
     try {
       const created = await http.post(
         `${tenantPath}/roadmaps`,
@@ -184,7 +194,7 @@ export function createRoadmapsResource({ http, tenantPath }: TenantApiContext) {
       return { status: "added", roadmap }
     } catch (error) {
       if (isAppError(error) && error.kind === "network") {
-        return settleLostRoadmap(id, shortName, error)
+        return settleLostRoadmap(body.id, body.shortName, error)
       }
       const refused = refusedNewRoadmap(error)
       if (refused) return refused

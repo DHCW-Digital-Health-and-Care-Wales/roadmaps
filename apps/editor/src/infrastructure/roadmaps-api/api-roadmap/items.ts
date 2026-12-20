@@ -17,6 +17,14 @@ interface RoadmapItemsResourceOptions {
   readonly itemsRevisions: RoadmapItemsRevisionStore
 }
 
+export interface RoadmapItemsResource {
+  listRoadmapItems(
+    roadmapId: string,
+    options?: RepositoryReadOptions,
+  ): Promise<RoadmapItem[]>
+  newItemId(): string
+}
+
 /**
  * Tenant-scoped roadmap item reads and UUIDv7 item-ID minting behind
  * `ApiRoadmapRepository` (STY-138 S2, STY-155 S1, STY-225 S2).
@@ -25,7 +33,7 @@ export function createRoadmapItemsResource({
   context: { http, tenantPath },
   resolveRoadmapUuid,
   itemsRevisions,
-}: RoadmapItemsResourceOptions) {
+}: RoadmapItemsResourceOptions): RoadmapItemsResource {
   async function listRoadmapItems(
     roadmapId: string,
     { signal }: RepositoryReadOptions = {},

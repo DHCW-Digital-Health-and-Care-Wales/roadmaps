@@ -142,12 +142,29 @@ function prepareFamilyEdit(
   return { edit, body }
 }
 
+export interface ListsResource {
+  listFamilies(options?: RepositoryReadOptions): Promise<Family[]>
+  listCategories(options?: RepositoryReadOptions): Promise<Category[]>
+  listOrganisations(options?: RepositoryReadOptions): Promise<Organisation[]>
+  addFamily(
+    unchecked: FamilyInput,
+    options?: RepositoryReadOptions,
+  ): Promise<FamilyOutcome>
+  changeFamily(
+    unchecked: FamilyEdit,
+    options?: RepositoryReadOptions,
+  ): Promise<FamilyOutcome>
+}
+
 /**
  * Tenant-scoped reference-list reads (`families`, `categories`, `organisations`) and
  * family writes (`addFamily`, `changeFamily`) behind `ApiRoadmapRepository` (STY-128,
  * STY-132, STY-133, STY-134).
  */
-export function createListsResource({ http, tenantPath }: TenantApiContext) {
+export function createListsResource({
+  http,
+  tenantPath,
+}: TenantApiContext): ListsResource {
   async function listFamilies({ signal }: RepositoryReadOptions = {}): Promise<
     Family[]
   > {

@@ -25,10 +25,19 @@ import type {
 
 import type { ApiHttpClient } from "./api-http-client"
 import type { TenantApiContext } from "./api-roadmap/context"
-import { createRoadmapItemsResource } from "./api-roadmap/items"
-import { createListsResource } from "./api-roadmap/lists"
-import { createPublicationResource } from "./api-roadmap/publication"
-import { createRoadmapsResource } from "./api-roadmap/roadmaps"
+import {
+  createRoadmapItemsResource,
+  type RoadmapItemsResource,
+} from "./api-roadmap/items"
+import { createListsResource, type ListsResource } from "./api-roadmap/lists"
+import {
+  createPublicationResource,
+  type PublicationResource,
+} from "./api-roadmap/publication"
+import {
+  createRoadmapsResource,
+  type RoadmapsResource,
+} from "./api-roadmap/roadmaps"
 import {
   createRoadmapItemsRevisionStore,
   type RoadmapItemsRevisionStore,
@@ -51,10 +60,10 @@ interface ApiRoadmapRepositoryOptions {
  * publishes a roadmap with them (STY-150).
  */
 export class ApiRoadmapRepository implements RoadmapRepository {
-  readonly #roadmaps: ReturnType<typeof createRoadmapsResource>
-  readonly #lists: ReturnType<typeof createListsResource>
-  readonly #items: ReturnType<typeof createRoadmapItemsResource>
-  readonly #publication: ReturnType<typeof createPublicationResource>
+  readonly #roadmaps: RoadmapsResource
+  readonly #lists: ListsResource
+  readonly #items: RoadmapItemsResource
+  readonly #publication: PublicationResource
 
   constructor({
     http,

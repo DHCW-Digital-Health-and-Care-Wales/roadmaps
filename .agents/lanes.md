@@ -13,11 +13,9 @@ suggestion.
 | Security                | Claude Fable 5.2 (`claude-fable-5-2`), high                                                 | `.agents/roles/security-reviewer.md` |
 | Orchestrator            | Gemini Neon (`gemini-4-neon`), high, served by Antigravity, unless the owner names another  | —                                    |
 | Delivery agent          | Gemini Neon (`gemini-4-neon`), xhigh, served by Antigravity, unless the owner names another | —                                    |
-| PR fix worker           | The standard tier (Claude Sonnet 5.5), high; escalate after a concrete failure              | `.agents/roles/pr-fix-worker.md`     |
+| PR fix worker           | Gemini Neon (`gemini-4-neon`), xhigh, served by Antigravity, unless the owner names another | `.agents/roles/pr-fix-worker.md`     |
 
-Tiers: economy (Haiku), standard (Sonnet), stronger (Opus). A runtime without
-a tier's Claude model picks its nearest model for that tier; the four review
-lanes take no substitute without the owner's acceptance (below).
+The four review lanes take no substitute without the owner's acceptance (below).
 
 ## Starting a lane from any runtime
 
@@ -31,7 +29,7 @@ Start each lane on its own model, whatever yours is:
   child reads the shared checkout but receives none of your runtime's agent
   definitions.
 
-A role name alone does not select a model or its cost tier. Pass
+A role name alone does not select a model or its effort. Pass
 provider-specific settings through the delegation tool's supported options.
 
 ## When a lane's model is unavailable

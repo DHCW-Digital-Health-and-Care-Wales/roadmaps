@@ -75,7 +75,7 @@ Carry forward what earlier items learned, for example:
   waits), per `.agents/skills/implement-story/references/delegation.md`;
 - whether a delivery child's yield reaches its parent as a completion
   notification that looks like its hand-back;
-- for UI work, whether an economy or standard subagent can run the screenshot
+- for UI work, whether a read-only subagent can run the screenshot
   check `.agents/skills/implement-story/references/screenshots.md` sets;
 - the run's PR policy (`.agents/skills/implement-story/SKILL.md`, _PR
   policy_), with any authorized babysit, merge or stacking;

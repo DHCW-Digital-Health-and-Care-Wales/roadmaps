@@ -19,7 +19,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import type { TenantMembership } from "@/domain/auth/api-session"
-import type { Invitation, MemberRole } from "@/domain/members/invitation"
+import type { MemberRole } from "@/domain/members/invitation"
 import type { Member } from "@/domain/members/member"
 import { useSessionAction } from "@/features/auth/session-action"
 import { ContentText } from "@/features/roadmaps/components/content-text"
@@ -28,63 +28,7 @@ import type { InvitationWrite } from "../use-invitation-write"
 import { InvitationForm } from "./invitation-form"
 import { ShareInvitation } from "./share-invitation"
 
-/** The reissue confirmation and the invite / share-link side panel. */
-export function InvitationDialogs({
-  tenant,
-  sender,
-  members,
-  roles,
-  write,
-  connected,
-  showForm,
-  reissueTarget,
-  inPlace,
-  onClose,
-  finalFocus,
-}: {
-  tenant: TenantMembership
-  sender: string
-  members: readonly Member[]
-  roles: UseQueryResult<MemberRole[]>
-  write: InvitationWrite
-  connected: boolean
-  showForm: boolean
-  reissueTarget: Invitation | null
-  inPlace: boolean
-  onClose: () => void
-  finalFocus: () => HTMLElement | null
-}) {
-  return (
-    <>
-      {reissueTarget && (
-        <ReissueInvitationQuestion
-          email={reissueTarget.email}
-          busy={write.busy}
-          onConfirm={() => {
-            write.submit({ reissue: reissueTarget.id })
-          }}
-          onClose={onClose}
-          finalFocus={finalFocus}
-        />
-      )}
-      {(showForm || write.issued) && (
-        <InvitationDialog
-          tenant={tenant}
-          sender={sender}
-          members={members}
-          roles={roles}
-          write={write}
-          connected={connected}
-          inPlace={inPlace}
-          onClose={onClose}
-          finalFocus={finalFocus}
-        />
-      )}
-    </>
-  )
-}
-
-function ReissueInvitationQuestion({
+export function ReissueInvitationQuestion({
   email,
   busy,
   onConfirm,
@@ -136,7 +80,7 @@ function ReissueInvitationQuestion({
   )
 }
 
-function InvitationDialog({
+export function InvitationDialog({
   tenant,
   sender,
   members,

@@ -1,8 +1,13 @@
-import type { ReactNode, RefObject } from "react"
+import { type ReactNode, type RefObject, useRef } from "react"
 
+import { LEFT_OUT } from "@/components/layout/left-out"
 import { StickyHeader } from "@/components/layout/sticky-header"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
-import { publicationState, type Roadmap } from "@/domain/roadmap/roadmap"
+import {
+  publicationState,
+  type Roadmap,
+  type RoadmapPublicationState,
+} from "@/domain/roadmap/roadmap"
 import {
   TABLET_WIDTH,
   useMediaQuery,
@@ -12,14 +17,18 @@ import { cn } from "@/lib/utils"
 
 import { ChangedTag } from "../editing/edit-controls"
 import type { PublishedStateTrigger } from "../editing/published-state-action"
+import { PublishRoadmapButton } from "../editing/published-state-dialog"
 import type { ItemsView } from "../hooks/use-items-view"
+import { JumpToMenu } from "../placement-navigation/jump-to-menu"
 import { PlacementLinks } from "../placement-navigation/placement-links"
 import type { PlacementNavigation } from "../placement-navigation/use-placement-navigation"
+import { AddItemButton } from "./add-item-button"
+import { ItemsViewSwitch } from "./items-view-switch"
 import { ListMismatchBadges } from "./list-mismatch-badges"
 import { PinnedRoadmapTitle } from "./pinned-roadmap-title"
-import { RoadmapHeaderControls } from "./roadmap-header-controls"
-import { RoadmapHeaderDetails } from "./roadmap-header-details"
-import type { AssignedLeadsEntry } from "./roadmap-more-menu"
+import { PublicationStatus } from "./publication-status"
+import { RefreshButton } from "./refresh-button"
+import { type AssignedLeadsEntry, RoadmapMoreMenu } from "./roadmap-more-menu"
 
 export interface RoadmapHeaderProps {
   /** The roadmap as read, with what the member may do with it (STY-139). */
@@ -192,35 +201,13 @@ function headerLayoutMode(stuck: boolean, tablet: boolean): HeaderLayoutMode {
  * where More holds the choice of view too, and for a member who may manage the roadmap's
  * leads, where it holds "Assigned leads".
  */
-export function RoadmapHeader({
-  roadmap,
-  title,
-  titleChanged,
-  heading,
-  publishedState,
-  details,
-  access,
-  hasPrivateEdits,
-  publicationActions,
-  historyAction,
-  publishLatestAction,
-  publishRoadmapButton,
-  assignedLeads,
-  fetching,
-  onRefresh,
-  onEditRoadmap,
-  addItemButton,
-  canAddItem,
-  onAddItem,
-  navigation,
-  itemsView,
-  onChooseView,
-}: RoadmapHeaderProps) {
+export function RoadmapHeader(props: RoadmapHeaderProps) {
+  const { roadmap, title, titleChanged, heading, navigation } = props
   const phone = !useMediaQuery(WIDER_THAN_A_PHONE)
   const tablet = useMediaQuery(TABLET_WIDTH)
   const publication = publicationState(roadmap)
-  const notPublished = publication?.kind === "not-published"
-  const { canEdit, canPublish } = roadmap
+  const publishInNotice = publication?.kind === "not-published"
+  const statusAction = publicationStatusAction(publication, props)
 
   return (
     <StickyHeader>
@@ -233,38 +220,26 @@ export function RoadmapHeader({
             stuck={stuck}
             phone={phone}
             tablet={tablet}
-            canEdit={canEdit}
-            canPublish={canPublish}
-            notPublished={notPublished}
-            publishedState={publishedState}
-            assignedLeads={assignedLeads}
-            fetching={fetching}
-            onRefresh={onRefresh}
-            onEditRoadmap={onEditRoadmap}
-            addItemButton={addItemButton}
-            canAddItem={canAddItem}
-            onAddItem={onAddItem}
-            navigation={navigation}
-            itemsView={itemsView}
-            onChooseView={onChooseView}
+            header={props}
+            publishInNotice={publishInNotice}
           />
         )
         const detailsBlock = (
-          <RoadmapHeaderDetails
+          <div
             key="details"
             className={layoutClasses.details}
-            stuck={stuck}
-            details={details}
-            access={access}
-            publication={publication}
-            canPublish={canPublish}
-            publishedState={publishedState}
-            hasPrivateEdits={hasPrivateEdits}
-            publicationActions={publicationActions}
-            historyAction={historyAction}
-            publishLatestAction={publishLatestAction}
-            publishRoadmapButton={publishRoadmapButton}
-          />
+            // Stuck, a control here reached from after it makes the block let go and
+            // show it; from before, Tab passes it by.
+            {...(stuck ? LEFT_OUT : {})}
+          >
+            {props.details}
+            {props.access}
+            <PublicationStatus
+              status={publication}
+              hasPrivateEdits={props.hasPrivateEdits}
+              action={statusAction}
+            />
+          </div>
         )
         return (
           <div className={cn("grid", layoutClasses.block)}>
@@ -295,4 +270,179 @@ export function RoadmapHeader({
       }}
     </StickyHeader>
   )
+}
+
+/** Wraps up to three present trailing status actions in one wrapping row, or returns a sole action unwrapped. */
+function joinSlotActions(
+  first?: ReactNode,
+  second?: ReactNode,
+  third?: ReactNode,
+): ReactNode {
+  const isPresent = (action: ReactNode) =>
+    action !== undefined && action !== null && action !== false
+  const present = [first, second, third].filter(isPresent)
+  if (present.length === 0) return undefined
+  if (present.length === 1) return present[0]
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      {first}
+      {second}
+      {third}
+    </div>
+  )
+}
+
+/** Trailing control(s) for `PublicationStatus` by classified publication state. */
+function publicationStatusAction(
+  publication: RoadmapPublicationState | undefined,
+  {
+    roadmap,
+    publishedState,
+    publishRoadmapButton,
+    publicationActions,
+    historyAction,
+    publishLatestAction,
+  }: RoadmapHeaderProps,
+): ReactNode {
+  if (publication === undefined) return undefined
+  if (publication.kind === "not-published") {
+    return joinSlotActions(
+      historyAction,
+      roadmap.canPublish ? (
+        <PublishRoadmapButton
+          state={publishedState}
+          buttonRef={publishRoadmapButton}
+        />
+      ) : null,
+    )
+  }
+  return joinSlotActions(
+    publicationActions,
+    historyAction,
+    publication.kind === "draft-ahead" ? publishLatestAction : null,
+  )
+}
+
+/**
+ * The action strip of `RoadmapHeader`: "Add an item", "More" (or standalone "Refresh"
+ * for a read-only member when More has nothing else to hold, handing focus across the
+ * swap via `useFocusHandOff`), and below a tablet's width the "Jump to" and view-switch
+ * controls. Stays mounted under one key across stuck and breakpoint transitions so
+ * focused controls keep focus (`StickyHeader`, STY-065 D8).
+ */
+function RoadmapHeaderControls({
+  header,
+  layoutClasses,
+  stuck,
+  phone,
+  tablet,
+  publishInNotice,
+}: {
+  header: RoadmapHeaderProps
+  layoutClasses: (typeof LAYOUT_CLASSES)[HeaderLayoutMode]
+  stuck: boolean
+  phone: boolean
+  tablet: boolean
+  publishInNotice: boolean
+}) {
+  const { canEdit, canPublish } = header.roadmap
+  const {
+    publishedState,
+    assignedLeads,
+    fetching,
+    onRefresh,
+    onEditRoadmap,
+    addItemButton,
+    canAddItem,
+    onAddItem,
+    navigation,
+    itemsView,
+    onChooseView,
+  } = header
+  const handOffFocus = useFocusHandOff()
+  // From a tablet's width, once stuck, the choice of view is More's while the
+  // items show under their headings: the page's switch is beside the first.
+  const viewChoice =
+    stuck && tablet && navigation
+      ? { current: itemsView, onChoose: onChooseView }
+      : undefined
+  const readOnly = !canEdit && !canPublish
+  const offersMore =
+    !readOnly || viewChoice !== undefined || assignedLeads !== undefined
+  const compactMore = stuck ? phone : !tablet
+  const moreOrRefresh = offersMore ? (
+    <RoadmapMoreMenu
+      fetching={fetching}
+      onRefresh={onRefresh}
+      onEdit={canEdit ? onEditRoadmap : undefined}
+      compact={compactMore}
+      className={layoutClasses.more}
+      // At the top the Not published notice owns Publish instead (STY-059 D7).
+      publishedState={
+        canPublish && (stuck || !publishInNotice) ? publishedState : null
+      }
+      viewChoice={viewChoice}
+      assignedLeads={assignedLeads}
+    />
+  ) : (
+    <RefreshButton
+      fetching={fetching}
+      onRefresh={onRefresh}
+      className={layoutClasses.more}
+    />
+  )
+  const swapKey = offersMore ? "more" : "refresh"
+  const jumpClasses = canEdit ? layoutClasses.jumpTo : layoutClasses.jumpToAlone
+
+  return (
+    <div className={layoutClasses.controls}>
+      {canEdit && (
+        <AddItemButton
+          ref={addItemButton}
+          compact={stuck && phone}
+          disabled={!canAddItem}
+          onAdd={onAddItem}
+          className={layoutClasses.addItem}
+        />
+      )}
+      {readOnly ? (
+        // A read-only member's Refresh and More swap as the header sticks with a
+        // view to choose, or as "Assigned leads" comes or goes: focus on the one
+        // going goes to the one coming.
+        <span key={swapKey} ref={handOffFocus} className="contents">
+          {moreOrRefresh}
+        </span>
+      ) : (
+        moreOrRefresh
+      )}
+      {!tablet && (
+        // "Jump to" fills the room up to "Compact view", at the row's end.
+        <div className={cn("flex min-w-0 justify-end gap-3", jumpClasses)}>
+          {navigation && <JumpToMenu navigation={navigation} />}
+          <ItemsViewSwitch view={itemsView} onChoose={onChooseView} single />
+        </div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * The ref for a holder that another, keyed apart, replaces: focus inside the one going
+ * moves to the first button of the one coming, as `StickyHeader` keeps focus on a
+ * control that stays. The holder going lets go of its ref before it leaves the page,
+ * and the one coming takes it before the page is drawn. For one pair of holders only:
+ * a holder that goes with none coming leaves the hand-off for the next one.
+ */
+function useFocusHandOff() {
+  const handingOffRef = useRef(false)
+  return (holder: HTMLElement | null) => {
+    if (!holder) return
+    if (handingOffRef.current) {
+      handingOffRef.current = false
+      holder.querySelector("button")?.focus({ preventScroll: true })
+    }
+    return () => {
+      handingOffRef.current = holder.contains(document.activeElement)
+    }
+  }
 }

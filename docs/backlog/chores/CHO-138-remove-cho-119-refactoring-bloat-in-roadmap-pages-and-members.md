@@ -1,6 +1,6 @@
 # CHO-138: Remove `CHO-119` refactoring bloat in roadmap pages, history panel and members
 
-- **Status**: Proposed — owner-accepted cleanup of return-bag hooks, zero-complexity shells and over-fragmented modules audited across `CHO-126`, `CHO-127` and `CHO-129`
+- **Status**: In progress — chore/cho-138-remove-cho-119-bloat-in-roadmap-pages-and-members
 - **Type**: Refactor
 - **Area**: Features/UI
 - **Epic**: standalone
@@ -89,3 +89,22 @@ wc -l \
 - Grouping public `RoadmapHeaderProps` into `publication` and `actions` objects, owned by [CHO-136](CHO-136-consolidate-editor-component-interface-refactors-from-cho-119.md).
 - Any user-visible UI, copy, focus, keyboard or accessibility change.
 - Changes to `.agents/skills/quality-review/SKILL.md` (handled separately by the owner).
+
+## Delivery
+
+### Departures
+
+None in the implementation. The owner requested evaluation before review and archival.
+
+### Contract for dependents
+
+The public page, header, history, positioning and member interfaces are unchanged. [CHO-136](CHO-136-consolidate-editor-component-interface-refactors-from-cho-119.md) Q1 still owns the choice of grouping header props. The data-source contracts and write behaviour are unchanged.
+
+### Scenario evidence
+
+The 25 paths in Measurement at `07d213711` totalled 5,207 lines. The 15 surviving files total 4,247 lines.
+
+- [x] S1 — Detail and header went from 6 files and 1,331 lines to 3 files and 1,090 lines. `roadmap-header.test.tsx` and the detail page tests cover sticky controls, focus and refresh. `roadmap-snapshot-page-publishing.test.tsx` covers publication and return focus.
+- [x] S2 — Snapshot viewing, history and positioning went from 9 files and 1,811 lines to 6 files and 1,393 lines. `roadmap-snapshot-page.test.tsx` covers loading and selective retry. `snapshot-history-panel.test.tsx`, `use-history-panel-position.test.tsx` and the browser history tests cover pagination, reading position and focus.
+- [x] S3 — Members went from 10 files and 2,065 lines to 6 files and 1,764 lines. The Members page assignment, change and invitation tests cover confirmation, warnings and focus. `use-member-write.test.tsx` and `use-member-write-assignments.test.tsx` cover refusal, session changes and partial saves.
+- [x] S4 — The repository, editor and full-stack gates passed, including browser accessibility checks. The React Compiler guard reported no bailouts. The changed files have no manual memoisation, new lint suppressions or new clones. Cognitive complexity peaks at 14 in `useManageMemberAccess` and nesting depth at 3.

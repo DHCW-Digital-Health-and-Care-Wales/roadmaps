@@ -6,104 +6,20 @@ import { Alert, AlertContent, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { SnapshotHistoryFilter } from "@/domain/roadmap/roadmap-snapshot"
-import type { AppError } from "@/lib/errors"
 
+import { snapshotTimePrecisions } from "../format-snapshot-time"
+import type { useRoadmapSnapshots } from "../hooks/use-roadmap-snapshots"
 import type { HistoryPanelView } from "./history-panel-view"
 import { RoadmapsErrorState } from "./roadmaps-error-state"
-import {
-  SnapshotHistoryList,
-  type SnapshotHistoryPagination,
-} from "./snapshot-history-list"
-
-function NeverPublishedSelectionAlert({
-  viewingDate,
-  onShowAll,
-}: {
-  readonly viewingDate: string | undefined
-  readonly onShowAll: () => void
-}) {
-  const { t } = useTranslation()
-  return (
-    <Alert variant="info" role="status">
-      <InfoIcon aria-hidden="true" />
-      <AlertContent>
-        <div className="flex flex-col items-start gap-2.5">
-          <AlertDescription>
-            {viewingDate !== undefined
-              ? t("roadmaps.snapshots.history.neverPublishedSelectionDated", {
-                  date: viewingDate,
-                })
-              : t("roadmaps.snapshots.history.neverPublishedSelection")}
-          </AlertDescription>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={onShowAll}
-          >
-            {t("roadmaps.snapshots.history.showAll")}
-          </Button>
-        </div>
-      </AlertContent>
-    </Alert>
-  )
-}
-
-function HistoryLoadingSkeleton() {
-  const { t } = useTranslation()
-  return (
-    <div role="status" className="flex flex-col gap-3">
-      <div className="flex items-center gap-2 text-body-xs text-muted-foreground">
-        <LoaderCircleIcon
-          aria-hidden="true"
-          className="size-4 shrink-0 animate-spin"
-        />
-        <span>{t("roadmaps.snapshots.history.loading")}</span>
-      </div>
-      <div aria-hidden="true" className="flex flex-col gap-3">
-        <Skeleton className="h-16 w-full" />
-        <Skeleton className="h-16 w-full" />
-        <Skeleton className="h-16 w-full" />
-      </div>
-    </div>
-  )
-}
-
-function HistoryEmptyState({
-  filter,
-  onShowAll,
-}: {
-  readonly filter: SnapshotHistoryFilter
-  readonly onShowAll: () => void
-}) {
-  const { t } = useTranslation()
-  return (
-    <div className="flex flex-col items-start gap-3 py-2">
-      <p className="text-body-xs text-muted-foreground">
-        {t(
-          filter === "published"
-            ? "roadmaps.snapshots.history.nonePublished"
-            : "roadmaps.snapshots.history.noneSaved",
-        )}
-      </p>
-      {filter === "published" && (
-        <Button type="button" variant="secondary" size="sm" onClick={onShowAll}>
-          {t("roadmaps.snapshots.history.showAll")}
-        </Button>
-      )}
-    </div>
-  )
-}
+import { SnapshotHistoryRow } from "./snapshot-history-row"
 
 interface HistoryContentProps {
   readonly tenantSlug: string
   readonly roadmapId: string
   readonly filter: SnapshotHistoryFilter
   readonly view: HistoryPanelView
-  readonly problem: AppError | null
-  readonly isFetching: boolean
-  readonly pagination: SnapshotHistoryPagination
-  readonly onRetryInitial: () => void
+  readonly snapshots: ReturnType<typeof useRoadmapSnapshots>
+  readonly onLoadOlder: () => void
   readonly onShowAll: () => void
   readonly onAttachRow: (
     rowId: string,
@@ -113,20 +29,19 @@ interface HistoryContentProps {
   readonly onSelectRow: (event: MouseEvent) => void
 }
 
-function HistoryContent({
+export function HistoryContent({
   tenantSlug,
   roadmapId,
   filter,
   view,
-  problem,
-  isFetching,
-  pagination,
-  onRetryInitial,
+  snapshots,
+  onLoadOlder,
   onShowAll,
   onAttachRow,
   onSelectRow,
 }: HistoryContentProps) {
   const { t } = useTranslation()
+  const { query: history, problem } = snapshots
 
   if (view.notFound) {
     return (
@@ -148,78 +63,141 @@ function HistoryContent({
         titleAs="div"
         subject="snapshotHistory"
         error={problem}
-        onRetry={onRetryInitial}
-        retrying={isFetching}
+        onRetry={() => {
+          void history.refetch()
+        }}
+        retrying={history.isFetching}
       />
     )
   }
 
   if (view.initialLoading) {
-    return <HistoryLoadingSkeleton />
+    return (
+      <div role="status" className="flex flex-col gap-3">
+        <div className="flex items-center gap-2 text-body-xs text-muted-foreground">
+          <LoaderCircleIcon
+            aria-hidden="true"
+            className="size-4 shrink-0 animate-spin"
+          />
+          <span>{t("roadmaps.snapshots.history.loading")}</span>
+        </div>
+        <div aria-hidden="true" className="flex flex-col gap-3">
+          <Skeleton className="h-16 w-full" />
+          <Skeleton className="h-16 w-full" />
+          <Skeleton className="h-16 w-full" />
+        </div>
+      </div>
+    )
   }
 
   if (view.entries.length === 0) {
-    return <HistoryEmptyState filter={filter} onShowAll={onShowAll} />
+    return (
+      <div className="flex flex-col items-start gap-3 py-2">
+        <p className="text-body-xs text-muted-foreground">
+          {t(
+            filter === "published"
+              ? "roadmaps.snapshots.history.nonePublished"
+              : "roadmaps.snapshots.history.noneSaved",
+          )}
+        </p>
+        {filter === "published" && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={onShowAll}
+          >
+            {t("roadmaps.snapshots.history.showAll")}
+          </Button>
+        )}
+      </div>
+    )
   }
 
+  const precisions = snapshotTimePrecisions(view.rows)
+
   return (
-    <SnapshotHistoryList
-      tenantSlug={tenantSlug}
-      roadmapId={roadmapId}
-      view={view}
-      problem={problem}
-      pagination={pagination}
-      onAttachRow={onAttachRow}
-      onSelectRow={onSelectRow}
-    />
+    <div className="flex flex-col gap-4">
+      <ul
+        aria-label={t("roadmaps.snapshots.history.listLabel")}
+        className="flex flex-col border-t border-border"
+      >
+        {view.entries.map(({ row, effective, isViewing }) => (
+          <SnapshotHistoryRow
+            key={row.id}
+            tenantSlug={tenantSlug}
+            roadmapId={roadmapId}
+            row={row}
+            precision={precisions.get(row.id) ?? "minute"}
+            effective={effective}
+            isViewing={isViewing}
+            onAttachNode={onAttachRow}
+            onSelect={onSelectRow}
+          />
+        ))}
+      </ul>
+
+      <HistoryPaginationFooter
+        olderPageError={view.olderPageError}
+        snapshots={snapshots}
+        onLoadOlder={onLoadOlder}
+      />
+    </div>
   )
 }
 
-interface SnapshotHistoryBodyProps extends HistoryContentProps {
-  readonly viewingDate: string | undefined
-  readonly announcement: string
-  readonly onRetryRefresh: () => void
-}
-
-/**
- * Body content of `SnapshotHistoryPanel`: live-region announcements, stale-refresh and
- * never-published notices, unavailable/error/loading/empty states, and the loaded list.
- */
-export function SnapshotHistoryBody({
-  viewingDate,
-  announcement,
-  onRetryRefresh,
-  ...contentProps
-}: SnapshotHistoryBodyProps) {
+function HistoryPaginationFooter({
+  olderPageError,
+  snapshots,
+  onLoadOlder,
+}: {
+  readonly olderPageError: boolean
+  readonly snapshots: ReturnType<typeof useRoadmapSnapshots>
+  readonly onLoadOlder: () => void
+}) {
   const { t } = useTranslation()
-  const { view, problem, isFetching, pagination, onShowAll } = contentProps
+  const {
+    query: { hasNextPage, isFetchingNextPage },
+    connected,
+    problem,
+  } = snapshots
+
+  if (olderPageError && problem !== null) {
+    return (
+      <RoadmapsErrorState
+        variant="alert"
+        subject="snapshotHistoryMore"
+        error={problem}
+        onRetry={onLoadOlder}
+        retrying={isFetchingNextPage}
+      />
+    )
+  }
+
+  if (!hasNextPage) return null
 
   return (
-    <>
-      <p role="status" aria-live="polite" className="sr-only">
-        {pagination.isFetchingNextPage
+    <div>
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        disabled={isFetchingNextPage || !connected}
+        focusableWhenDisabled
+        aria-busy={isFetchingNextPage}
+        onClick={onLoadOlder}
+      >
+        {isFetchingNextPage && (
+          <LoaderCircleIcon
+            data-icon="inline-start"
+            aria-hidden="true"
+            className="animate-spin"
+          />
+        )}
+        {isFetchingNextPage
           ? t("roadmaps.snapshots.history.loadingOlder")
-          : announcement}
-      </p>
-
-      {view.refreshError && problem !== null && (
-        <RoadmapsErrorState
-          variant="alert"
-          subject="snapshotHistory"
-          error={problem}
-          onRetry={onRetryRefresh}
-          retrying={isFetching}
-        />
-      )}
-
-      {view.showNeverPublishedNotice && (
-        <NeverPublishedSelectionAlert
-          viewingDate={viewingDate}
-          onShowAll={onShowAll}
-        />
-      )}
-
-      <HistoryContent {...contentProps} />
-    </>
+          : t("roadmaps.snapshots.history.loadOlder")}
+      </Button>
+    </div>
   )
 }

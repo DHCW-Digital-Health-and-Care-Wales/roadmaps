@@ -185,7 +185,8 @@ export function createApiAuthHarness() {
     get scripted() {
       return scripted
     },
-    get client() {
+    get client(): ApiAuthClientHandle {
+      if (!client) throw new Error("No client")
       return client
     },
     navigate,

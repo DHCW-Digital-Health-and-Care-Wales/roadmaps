@@ -55,7 +55,7 @@ describe("createApiAuthClient: looking up an invitation (STY-112 S1, D15)", () =
     await settle()
     const { signal } = new AbortController()
 
-    const preview = await harness.client?.lookupInvitation(INVITATION_TOKEN, {
+    const preview = await harness.client.lookupInvitation(INVITATION_TOKEN, {
       signal,
     })
 
@@ -92,9 +92,9 @@ describe("createApiAuthClient: looking up an invitation (STY-112 S1, D15)", () =
     harness.start()
     await settle()
 
-    const preview = await harness.client?.lookupInvitation(INVITATION_TOKEN)
+    const preview = await harness.client.lookupInvitation(INVITATION_TOKEN)
 
-    expect(preview?.invitedBy).toBeNull()
+    expect(preview.invitedBy).toBeNull()
   })
 
   it.each(["", "x".repeat(257)])(
@@ -105,7 +105,7 @@ describe("createApiAuthClient: looking up an invitation (STY-112 S1, D15)", () =
       await settle()
       const sent = harness.scripted.calls.length
 
-      const lookup = harness.client?.lookupInvitation(token)
+      const lookup = harness.client.lookupInvitation(token)
 
       await expect(lookup).rejects.toMatchObject({ kind: "not-found" })
       await expect(lookup).rejects.toBeInstanceOf(AppError)
@@ -187,7 +187,7 @@ describe("createApiAuthClient: accepting an invitation (STY-112 S2, D14, D15)", 
       await settle()
       const beforeLeave = vi.fn()
 
-      const outcome = await harness.client?.redeemInvitation({
+      const outcome = await harness.client.redeemInvitation({
         provider: "google",
         token: INVITATION_TOKEN,
         returnPath: "/dhcw/",
@@ -232,7 +232,7 @@ describe("createApiAuthClient: accepting an invitation (STY-112 S2, D14, D15)", 
     await settle()
     const sent = harness.scripted.calls.length
 
-    const outcome = await harness.client?.redeemInvitation({
+    const outcome = await harness.client.redeemInvitation({
       provider: "google",
       token: "",
       returnPath: "/dhcw/",

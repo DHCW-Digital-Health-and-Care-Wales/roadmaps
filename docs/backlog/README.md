@@ -97,6 +97,7 @@ Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status toke
 | [DEF-073](defects/DEF-073-welsh-publish-disclosure-uses-masculine-demonstrative-for-fersiwn.md)     | Welsh publish disclosure uses masculine demonstrative for `fersiwn` (EPC-027)                         | Needs triage   |
 | [DEF-074](defects/DEF-074-self-unassignment-freshness-check-drops-same-millisecond-rereads.md)      | Self-unassignment freshness check drops a re-read that finishes within the same millisecond (EPC-027) | Needs triage   |
 | [DEF-075](defects/DEF-075-item-and-removal-dialogs-collide-on-sibling-numeric-keys.md)              | Item and removal dialogs collide on sibling numeric React keys (EPC-011)                              | Needs triage   |
+| [DEF-076](defects/DEF-076-stale-me-session-check-can-resurrect-a-session-ended-by-401.md)           | Stale `/me` session check can resurrect a session already ended by a 401 (EPC-024)                    | Needs triage   |
 
 A defect found during delivery is recorded in `defects/` with
 Status `Needs triage` and listed here until the owner triages it.

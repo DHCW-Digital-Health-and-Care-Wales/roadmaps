@@ -40,7 +40,7 @@ describe("createApiAuthClient: extending (D10)", () => {
       absoluteExpiresAt: iso(ABSOLUTE_EXPIRES_AT),
     }))
 
-    harness.client?.connect()
+    harness.client.connect()
     await settle()
 
     expect(harness.scripted.calls.at(-1)).toMatchObject({
@@ -60,7 +60,7 @@ describe("createApiAuthClient: extending (D10)", () => {
     await harness.startConnected()
     harness.scripted.on("POST", "/auth/extend", networkFailure)
 
-    await harness.client?.extendSession()
+    await harness.client.extendSession()
 
     expect(harness.state()).toMatchObject({
       status: "connected",
@@ -73,25 +73,25 @@ describe("createApiAuthClient: extending (D10)", () => {
     await harness.startConnected()
     harness.scripted.on("POST", "/auth/extend", refusal(401))
 
-    await harness.client?.extendSession()
+    await harness.client.extendSession()
 
     expect(harness.state()).toEqual(expired())
-    expect(harness.client?.personId()).toBe(PERSON_ID)
+    expect(harness.client.personId()).toBe(PERSON_ID)
   })
 
   it("slides the idle expiry on activity, at most once a minute, never past the absolute expiry (D10)", async () => {
     await harness.startConnected()
 
     vi.setSystemTime(NOW + 30 * MINUTE)
-    harness.client?.noteActivity()
+    harness.client.noteActivity()
     expect(harness.state()).toMatchObject({ expiresAt: NOW + 90 * MINUTE })
 
     vi.setSystemTime(NOW + 30 * MINUTE + 59_000)
-    harness.client?.noteActivity()
+    harness.client.noteActivity()
     expect(harness.state()).toMatchObject({ expiresAt: NOW + 90 * MINUTE })
 
     vi.setSystemTime(ABSOLUTE_EXPIRES_AT - 10 * MINUTE)
-    harness.client?.noteActivity()
+    harness.client.noteActivity()
     expect(harness.state()).toMatchObject({
       expiresAt: ABSOLUTE_EXPIRES_AT,
       session: { idleExpiresAt: ABSOLUTE_EXPIRES_AT },
@@ -103,7 +103,7 @@ describe("createApiAuthClient: extending (D10)", () => {
     const extend = deferred()
     harness.scripted.on("POST", "/auth/extend", extend.answer)
 
-    const extending = harness.client?.extendSession()
+    const extending = harness.client.extendSession()
     await settle()
     await vi.advanceTimersByTimeAsync(IDLE_EXPIRES_AT - NOW)
     expect(harness.state().status).toBe("expired")
@@ -128,8 +128,8 @@ describe("createApiAuthClient: extending (D10)", () => {
     }))
     harness.scripted.on("POST", "/auth/sign-out", () => ({ status: "ok" }))
 
-    await harness.client?.extendSession()
-    await harness.client?.signOut()
+    await harness.client.extendSession()
+    await harness.client.signOut()
 
     expect(
       harness.scripted.calls.filter((call) => call.options.activity !== false),
@@ -139,17 +139,17 @@ describe("createApiAuthClient: extending (D10)", () => {
   it("drops a failure a slide outlives, and publishes nothing once capped at the absolute expiry", async () => {
     await harness.startConnected()
     harness.scripted.on("POST", "/auth/sign-out", networkFailure)
-    await harness.client?.signOut()
+    await harness.client.signOut()
     expect(harness.state()).toMatchObject({ lastError: "sign-out-failed" })
 
     vi.setSystemTime(ABSOLUTE_EXPIRES_AT - 30 * MINUTE)
-    harness.client?.noteActivity()
+    harness.client.noteActivity()
     expect(harness.state()).toMatchObject({ expiresAt: ABSOLUTE_EXPIRES_AT })
     expect(harness.state()).not.toHaveProperty("lastError")
 
     const capped = harness.state()
     vi.setSystemTime(ABSOLUTE_EXPIRES_AT - 20 * MINUTE)
-    harness.client?.noteActivity()
+    harness.client.noteActivity()
     expect(harness.state()).toBe(capped)
   })
 
@@ -158,13 +158,13 @@ describe("createApiAuthClient: extending (D10)", () => {
       "a session check",
       () => {
         harness.scripted.on("GET", "/me", refusal(401))
-        return harness.client?.refreshSession()
+        return harness.client.refreshSession()
       },
     ],
     [
       "the data source",
       () => {
-        harness.client?.reportUnauthenticated()
+        harness.client.reportUnauthenticated()
         return undefined
       },
     ],
@@ -175,7 +175,7 @@ describe("createApiAuthClient: extending (D10)", () => {
       const extend = deferred()
       harness.scripted.on("POST", "/auth/extend", extend.answer)
 
-      const extending = harness.client?.extendSession()
+      const extending = harness.client.extendSession()
       await settle()
       await refuse()
       expect(harness.state().status).toBe("expired")
@@ -199,7 +199,7 @@ describe("createApiAuthClient: expiry (D10, D14)", () => {
     await vi.advanceTimersByTimeAsync(1)
 
     expect(harness.state()).toEqual(expired())
-    expect(harness.client?.personId()).toBe(PERSON_ID)
+    expect(harness.client.personId()).toBe(PERSON_ID)
   })
 
   it("checks the clock at once when the tab becomes visible, before the API answers", async () => {
@@ -215,7 +215,7 @@ describe("createApiAuthClient: expiry (D10, D14)", () => {
   it("expires a connected session the data source refused", async () => {
     await harness.startConnected()
 
-    harness.client?.reportUnauthenticated()
+    harness.client.reportUnauthenticated()
 
     expect(harness.state()).toEqual(expired())
   })
@@ -227,10 +227,10 @@ describe("createApiAuthClient: expiry (D10, D14)", () => {
     "keeps an expired session expired, with session-check-failed, after %s",
     async (_name, answer) => {
       await harness.startConnected()
-      harness.client?.reportUnauthenticated()
+      harness.client.reportUnauthenticated()
       harness.scripted.on("GET", "/me", answer)
 
-      await harness.client?.refreshSession()
+      await harness.client.refreshSession()
 
       expect(harness.state()).toEqual(expired("session-check-failed"))
     },
@@ -238,22 +238,22 @@ describe("createApiAuthClient: expiry (D10, D14)", () => {
 
   it("keeps an expired session expired when a check finds nobody (401)", async () => {
     await harness.startConnected()
-    harness.client?.reportUnauthenticated()
+    harness.client.reportUnauthenticated()
     harness.scripted.on("GET", "/me", refusal(401))
 
-    await harness.client?.refreshSession()
+    await harness.client.refreshSession()
 
     expect(harness.state()).toEqual(expired())
   })
 
   it("drops a failure an expired session carried when a check reaches the API and finds nobody (401)", async () => {
     await harness.startConnected()
-    harness.client?.reportUnauthenticated()
+    harness.client.reportUnauthenticated()
     harness.scripted.on("GET", "/me", networkFailure, refusal(401))
-    await harness.client?.refreshSession()
+    await harness.client.refreshSession()
     expect(harness.state()).toMatchObject({ lastError: "session-check-failed" })
 
-    await harness.client?.refreshSession()
+    await harness.client.refreshSession()
 
     expect(harness.state()).toEqual(expired())
   })
@@ -297,17 +297,17 @@ describe("createApiAuthClient: signing out (D3, D9)", () => {
         options: { access: "signed-in" },
       })
       expect(harness.state()).toEqual({ status: "ready" })
-      expect(harness.client?.personId()).toBeNull()
+      expect(harness.client.personId()).toBeNull()
       expect(harness.onSignOut).toHaveBeenCalledOnce()
     },
   )
 
   it("treats a 401 as signed out, from an expired session too", async () => {
     await harness.startConnected()
-    harness.client?.reportUnauthenticated()
+    harness.client.reportUnauthenticated()
     harness.scripted.on("POST", "/auth/sign-out", refusal(401))
 
-    await harness.client?.signOut()
+    await harness.client.signOut()
 
     expect(harness.state()).toEqual({ status: "ready" })
     expect(harness.onSignOut).toHaveBeenCalledOnce()
@@ -315,16 +315,16 @@ describe("createApiAuthClient: signing out (D3, D9)", () => {
 
   it("signs this tab out on a 401 to sign out everywhere, never saying the others ended (STY-109 S3)", async () => {
     await harness.startConnected()
-    harness.client?.reportUnauthenticated()
+    harness.client.reportUnauthenticated()
     harness.scripted.on("POST", "/auth/sign-out-all", refusal(401))
 
-    await harness.client?.signOutAll()
+    await harness.client.signOutAll()
 
     expect(harness.state()).toEqual({
       status: "ready",
       lastError: "sign-out-all-incomplete",
     })
-    expect(harness.client?.personId()).toBeNull()
+    expect(harness.client.personId()).toBeNull()
     expect(harness.onSignOut).toHaveBeenCalledOnce()
   })
 
@@ -337,23 +337,23 @@ describe("createApiAuthClient: signing out (D3, D9)", () => {
       await harness.startConnected()
       harness.scripted.on("POST", "/auth/sign-out", answer)
 
-      await harness.client?.signOut()
+      await harness.client.signOut()
 
       expect(harness.state()).toMatchObject({
         status: "connected",
         lastError: "sign-out-failed",
       })
-      expect(harness.client?.personId()).toBe(PERSON_ID)
+      expect(harness.client.personId()).toBe(PERSON_ID)
       expect(harness.onSignOut).not.toHaveBeenCalled()
     },
   )
 
   it("keeps an expired session expired, with sign-out-failed, when the API can't be reached", async () => {
     await harness.startConnected()
-    harness.client?.reportUnauthenticated()
+    harness.client.reportUnauthenticated()
     harness.scripted.on("POST", "/auth/sign-out", networkFailure)
 
-    await harness.client?.signOut()
+    await harness.client.signOut()
 
     expect(harness.state()).toEqual(expired("sign-out-failed"))
   })
@@ -371,9 +371,9 @@ describe("createApiAuthClient: signing out (D3, D9)", () => {
     )
     harness.scripted.on("POST", "/auth/sign-out", () => ({ status: "ok" }))
 
-    const check = harness.client?.refreshSession()
+    const check = harness.client.refreshSession()
     await settle()
-    await harness.client?.signOut()
+    await harness.client.signOut()
     answerCheck(me())
     await check
 
@@ -423,7 +423,7 @@ describe("createApiAuthClient: checking again as the tab comes back (STY-109 D9)
       "expired",
       async () => {
         await harness.startConnected()
-        harness.client?.reportUnauthenticated()
+        harness.client.reportUnauthenticated()
       },
     ],
   ]
@@ -486,7 +486,7 @@ describe("createApiAuthClient: checking again as the tab comes back (STY-109 D9)
     await harness.startConnected()
     await vi.advanceTimersByTimeAsync(COOLDOWN_MS)
     const checks = meChecks()
-    harness.client?.dispose()
+    harness.client.dispose()
 
     for (const [, comeBack] of comebacks) comeBack()
     await settle()
@@ -498,12 +498,12 @@ describe("createApiAuthClient: checking again as the tab comes back (STY-109 D9)
 describe("createApiAuthClient: another person (D8, D13)", () => {
   it("signs the tab out once, however often a mismatch is reported (STY-109 D9)", async () => {
     await harness.startConnected()
-    harness.client?.notePersonMismatch()
+    harness.client.notePersonMismatch()
     const signedOut = harness.state()
 
-    harness.client?.notePersonMismatch()
+    harness.client.notePersonMismatch()
     harness.scripted.on("GET", "/me", () => me({ personId: OTHER_PERSON_ID }))
-    await harness.client?.refreshSession()
+    await harness.client.refreshSession()
 
     expect(harness.state()).toBe(signedOut)
     expect(harness.onSignOut).toHaveBeenCalledOnce()
@@ -517,7 +517,7 @@ describe("createApiAuthClient: another person (D8, D13)", () => {
       refusal(409, "auth.person_mismatch"),
     )
 
-    await harness.client?.extendSession()
+    await harness.client.extendSession()
 
     expect(harness.state()).toEqual({
       status: "ready",
@@ -525,34 +525,34 @@ describe("createApiAuthClient: another person (D8, D13)", () => {
     })
     expect(harness.onSignOut).toHaveBeenCalledOnce()
     // Kept, so the tab keeps refusing the other person's session.
-    expect(harness.client?.personId()).toBe(PERSON_ID)
+    expect(harness.client.personId()).toBe(PERSON_ID)
   })
 
   it("never publishes another person's session from a check, however often it checks", async () => {
     await harness.startConnected()
-    harness.client?.reportUnauthenticated()
+    harness.client.reportUnauthenticated()
     harness.scripted.on("GET", "/me", () => me({ personId: OTHER_PERSON_ID }))
     const states: AuthState[] = []
-    harness.client?.subscribe(() => states.push(harness.state()))
+    harness.client.subscribe(() => states.push(harness.state()))
 
-    await harness.client?.refreshSession()
-    await harness.client?.refreshSession()
+    await harness.client.refreshSession()
+    await harness.client.refreshSession()
 
     expect(states.some((each) => each.status === "connected")).toBe(false)
     expect(harness.state()).toEqual({
       status: "ready",
       lastError: "person-mismatch",
     })
-    expect(harness.client?.personId()).toBe(PERSON_ID)
+    expect(harness.client.personId()).toBe(PERSON_ID)
     expect(harness.onSignOut).toHaveBeenCalledOnce()
   })
 
   it("carries on when a check finds the same person again, signed in again in another tab", async () => {
     await harness.startConnected()
-    harness.client?.reportUnauthenticated()
+    harness.client.reportUnauthenticated()
     harness.scripted.on("GET", "/me", () => me())
 
-    await harness.client?.refreshSession()
+    await harness.client.refreshSession()
 
     expect(harness.state().status).toBe("connected")
     expect(apiSessionOf(harness.state())?.personId).toBe(PERSON_ID)
@@ -563,7 +563,7 @@ describe("createApiAuthClient: another person (D8, D13)", () => {
     await harness.startConnected()
     harness.scripted.on("GET", "/me", networkFailure)
 
-    await harness.client?.refreshSession()
+    await harness.client.refreshSession()
 
     expect(harness.state()).toMatchObject({
       status: "connected",
@@ -573,10 +573,10 @@ describe("createApiAuthClient: another person (D8, D13)", () => {
 
   it("keeps a tab another person signed out signed out, when a later check finds nobody (401)", async () => {
     await harness.startConnected()
-    harness.client?.notePersonMismatch()
+    harness.client.notePersonMismatch()
     harness.scripted.on("GET", "/me", refusal(401))
 
-    await harness.client?.refreshSession()
+    await harness.client.refreshSession()
 
     expect(harness.state()).toEqual({
       status: "ready",

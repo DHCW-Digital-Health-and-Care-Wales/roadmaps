@@ -91,6 +91,19 @@ export interface ApiHttpClient {
 
 type ApiMethod = "GET" | "POST" | "PATCH" | "PUT" | "DELETE"
 
+interface RequestHeaderOptions {
+  readonly access: ApiAccess
+  readonly body: unknown
+  readonly idempotencyKey: string | undefined
+}
+
+interface FetchRequestInit {
+  readonly method: ApiMethod
+  readonly headers: Headers
+  readonly body: unknown
+  readonly signal: AbortSignal | undefined
+}
+
 /**
  * Builds the request headers: `Accept: application/json`, the asserted person on signed-in
  * writes (D4), `Content-Type: application/json` only when a body is sent (D14, ADR-020),
@@ -98,10 +111,8 @@ type ApiMethod = "GET" | "POST" | "PATCH" | "PUT" | "DELETE"
  */
 function buildRequestHeaders(
   method: ApiMethod,
-  access: ApiAccess,
   personId: () => string | null,
-  body: unknown,
-  idempotencyKey: string | undefined,
+  { access, body, idempotencyKey }: RequestHeaderOptions,
 ): Headers {
   const headers = new Headers({ Accept: "application/json" })
   if (method !== "GET" && access === "signed-in") {
@@ -140,10 +151,7 @@ function buildApiUrl(path: string, query: ApiQueryParams | undefined): URL {
 /** Sends the same-origin `fetch` request, mapping transport failures to `network`. */
 async function fetchApiResponse(
   url: URL,
-  method: ApiMethod,
-  headers: Headers,
-  body: unknown,
-  signal: AbortSignal | undefined,
+  { method, headers, body, signal }: FetchRequestInit,
 ): Promise<Response> {
   try {
     return await fetch(url, {
@@ -201,15 +209,18 @@ export function createApiHttpClient({
       idempotencyKey,
     }: ApiWriteOptions,
   ): Promise<T> {
-    const headers = buildRequestHeaders(
-      method,
+    const headers = buildRequestHeaders(method, personId, {
       access,
-      personId,
       body,
       idempotencyKey,
-    )
+    })
     const url = buildApiUrl(path, query)
-    const response = await fetchApiResponse(url, method, headers, body, signal)
+    const response = await fetchApiResponse(url, {
+      method,
+      headers,
+      body,
+      signal,
+    })
 
     if (!response.ok) {
       const error = await toApiError(response)

@@ -39,7 +39,7 @@ describe("createApiAuthClient: the session check on start (S2)", () => {
   it("asks who is signed in and holds the session, with no token", async () => {
     await harness.startConnected()
 
-    expect(harness.client?.mode).toBe("api")
+    expect(harness.client.mode).toBe("api")
     expect(harness.state()).toEqual({
       status: "connected",
       expiresAt: IDLE_EXPIRES_AT,
@@ -77,7 +77,7 @@ describe("createApiAuthClient: the session check on start (S2)", () => {
         provider: "local_mock",
       },
     })
-    expect(harness.client?.personId()).toBe(PERSON_ID)
+    expect(harness.client.personId()).toBe(PERSON_ID)
   })
 
   it("holds a tenant with no Welsh name as the domain's empty Welsh", async () => {
@@ -151,7 +151,7 @@ describe("createApiAuthClient: the enabled providers (STY-123 S1)", () => {
     }))
     harness.start()
 
-    expect(harness.client?.getProviders()).toEqual({ status: "loading" })
+    expect(harness.client.getProviders()).toEqual({ status: "loading" })
     expect(
       harness.scripted.calls.map(({ method, path }) => `${method} ${path}`),
     ).toEqual(["GET /me", "GET /auth/providers"])
@@ -161,7 +161,7 @@ describe("createApiAuthClient: the enabled providers (STY-123 S1)", () => {
     })
     await settle()
 
-    expect(harness.client?.getProviders()).toEqual({
+    expect(harness.client.getProviders()).toEqual({
       status: "loaded",
       providers: [GOOGLE_PROVIDER, MOCK_PROVIDER],
     })
@@ -177,7 +177,7 @@ describe("createApiAuthClient: the enabled providers (STY-123 S1)", () => {
       harness.scripted.on("GET", "/auth/providers", answer)
       await harness.startConnected()
 
-      expect(harness.client?.getProviders()).toEqual({ status: "unavailable" })
+      expect(harness.client.getProviders()).toEqual({ status: "unavailable" })
       expect(harness.state().status).toBe("connected")
       expect(harness.state()).not.toHaveProperty("lastError")
     },
@@ -190,15 +190,15 @@ describe("createApiAuthClient: the enabled providers (STY-123 S1)", () => {
     }))
     harness.start()
     await settle()
-    expect(harness.client?.getProviders()).toEqual({ status: "unavailable" })
+    expect(harness.client.getProviders()).toEqual({ status: "unavailable" })
     const listener = vi.fn()
-    harness.client?.subscribeProviders(listener)
+    harness.client.subscribeProviders(listener)
 
-    const refreshing = harness.client?.refreshProviders()
-    expect(harness.client?.getProviders()).toEqual({ status: "loading" })
+    const refreshing = harness.client.refreshProviders()
+    expect(harness.client.getProviders()).toEqual({ status: "loading" })
     await refreshing
 
-    expect(harness.client?.getProviders()).toEqual({
+    expect(harness.client.getProviders()).toEqual({
       status: "loaded",
       providers: [GOOGLE_PROVIDER],
     })
@@ -214,11 +214,11 @@ describe("createApiAuthClient: the enabled providers (STY-123 S1)", () => {
     harness.start()
     await settle()
 
-    await harness.client?.refreshProviders()
+    await harness.client.refreshProviders()
     first.settle(networkFailure)
     await settle()
 
-    expect(harness.client?.getProviders()).toEqual({
+    expect(harness.client.getProviders()).toEqual({
       status: "loaded",
       providers: [MOCK_PROVIDER],
     })
@@ -234,7 +234,7 @@ describe("createApiAuthClient: signing in (S2, D14)", () => {
     harness.start()
     await settle()
 
-    const signingIn = harness.client?.signIn("google", "/dhcw/families")
+    const signingIn = harness.client.signIn("google", "/dhcw/families")
     expect(harness.state()).toEqual({ status: "connecting" })
     await signingIn
 
@@ -261,7 +261,7 @@ describe("createApiAuthClient: signing in (S2, D14)", () => {
     harness.start()
     await settle()
 
-    await harness.client?.signIn("google")
+    await harness.client.signIn("google")
 
     expect(harness.navigate).not.toHaveBeenCalled()
     expect(harness.state()).toEqual({
@@ -284,7 +284,7 @@ describe("createApiAuthClient: signing in (S2, D14)", () => {
       await settle()
       expect(harness.state().status).toBe(from)
 
-      harness.client?.connect()
+      harness.client.connect()
       await settle()
 
       expect(harness.navigate).toHaveBeenCalledWith("#/sign-in")
@@ -300,12 +300,12 @@ describe("createApiAuthClient: signing in (S2, D14)", () => {
       providers: [GOOGLE_PROVIDER, MOCK_PROVIDER],
     }))
     await harness.startConnected()
-    harness.client?.reportUnauthenticated()
+    harness.client.reportUnauthenticated()
     harness.scripted.on("POST", "/auth/sign-in", () => ({
       authorizationUrl: "http://127.0.0.1:8010/authorize",
     }))
 
-    harness.client?.connect()
+    harness.client.connect()
     expect(harness.state()).toEqual({ status: "connecting" })
     await settle()
 
@@ -325,9 +325,9 @@ describe("createApiAuthClient: signing in (S2, D14)", () => {
     async (_name, providers) => {
       harness.scripted.on("GET", "/auth/providers", providers)
       await harness.startConnected()
-      harness.client?.reportUnauthenticated()
+      harness.client.reportUnauthenticated()
 
-      harness.client?.connect()
+      harness.client.connect()
       await settle()
 
       expect(harness.navigate).toHaveBeenCalledWith("#/sign-in")
@@ -344,7 +344,7 @@ describe("createApiAuthClient: signing in (S2, D14)", () => {
     harness.start()
     await settle()
 
-    await harness.client?.signIn("local_mock")
+    await harness.client.signIn("local_mock")
 
     expect(harness.state()).toEqual({
       status: "error",
@@ -359,7 +359,7 @@ describe("createApiAuthClient: signing in (S2, D14)", () => {
     }))
     harness.start()
     await settle()
-    await harness.client?.signIn("local_mock")
+    await harness.client.signIn("local_mock")
 
     window.dispatchEvent(
       new PageTransitionEvent("pageshow", { persisted: true }),
@@ -378,9 +378,9 @@ describe("createApiAuthClient: signing in (S2, D14)", () => {
     const signIn = deferred()
     harness.scripted.on("POST", "/auth/sign-in", signIn.answer)
 
-    const checking = harness.client?.refreshSession()
+    const checking = harness.client.refreshSession()
     await settle()
-    const signingIn = harness.client?.signIn("local_mock")
+    const signingIn = harness.client.signIn("local_mock")
     await settle()
     check.settle(refusal(401))
     await checking
@@ -401,7 +401,7 @@ describe("createApiAuthClient: signing in (S2, D14)", () => {
     }))
     harness.start()
     await settle()
-    await harness.client?.signIn("local_mock")
+    await harness.client.signIn("local_mock")
 
     window.dispatchEvent(
       new PageTransitionEvent("pageshow", { persisted: true }),
@@ -413,12 +413,12 @@ describe("createApiAuthClient: signing in (S2, D14)", () => {
 
   it("returns to expired, its data kept, when a reconnect comes back from the provider unsigned (401)", async () => {
     await harness.startConnected()
-    harness.client?.reportUnauthenticated()
+    harness.client.reportUnauthenticated()
     harness.scripted.on("GET", "/me", refusal(401))
     harness.scripted.on("POST", "/auth/sign-in", () => ({
       authorizationUrl: "http://127.0.0.1:8010/authorize",
     }))
-    await harness.client?.signIn("local_mock")
+    await harness.client.signIn("local_mock")
 
     window.dispatchEvent(
       new PageTransitionEvent("pageshow", { persisted: true }),

@@ -7,14 +7,16 @@ import {
 
 import type { SignInProvider } from "@/domain/auth/api-session"
 import { apiSessionOf, type ApiAuthClient } from "@/domain/auth/auth-client"
-import { isAppError } from "@/lib/errors"
 
 import {
   lookupApiInvitation,
   redeemApiInvitation,
 } from "./api-auth/invitations"
 import { createApiAuthProviders } from "./api-auth/providers"
-import { createApiSessionStore } from "./api-auth/session-store"
+import {
+  createApiSessionStore,
+  type SignOutScope,
+} from "./api-auth/session-store"
 import type { ApiHttpClient } from "./api-http-client"
 import { safeAuthorizationUrl } from "./authorization-url"
 import { toApiSession } from "./to-api-session"
@@ -60,10 +62,6 @@ export interface ApiAuthClientHandle extends ApiAuthClient {
   readonly dispose: () => void
 }
 
-function isSignedOutAnswer(error: unknown): boolean {
-  return isAppError(error) && error.status === 401
-}
-
 /**
  * `AuthClient` on the API's sign-in and server-side session (ADR-018). It never sees a
  * token: the session is an `HttpOnly` cookie, and the state comes from `GET /api/v1/me`,
@@ -80,8 +78,6 @@ export function createApiAuthClient({
 }: ApiAuthClientOptions): ApiAuthClientHandle {
   const sessionStore = createApiSessionStore(onSignOut)
   const providers = createApiAuthProviders(http)
-  /** The latest session check; an older one's answer is ignored. */
-  let latestCheck = 0
   let extending = false
   let signingOut = false
   /** Session checks under way, and when the latest ended: a tab coming back waits for both. */
@@ -90,12 +86,7 @@ export function createApiAuthClient({
 
   async function refreshSession(): Promise<void> {
     if (sessionStore.isDisposed()) return
-    const check = (latestCheck += 1)
-    const started = sessionStore.generation()
-    const isCurrent = () =>
-      !sessionStore.isDisposed() &&
-      check === latestCheck &&
-      started === sessionStore.generation()
+    const check = sessionStore.startSessionCheck()
     checking += 1
     try {
       // The API slides the session on this same-origin GET too, and its answer carries
@@ -103,11 +94,9 @@ export function createApiAuthClient({
       const session = toApiSession(
         await http.get("/me", zMeResponse, { activity: false }),
       )
-      if (isCurrent()) sessionStore.applySessionCheck(session)
+      sessionStore.applySessionCheck(check, session)
     } catch (error) {
-      if (isCurrent()) {
-        sessionStore.applySessionCheckFailure(isSignedOutAnswer(error))
-      }
+      sessionStore.applySessionCheckFailure(check, error)
     } finally {
       checking -= 1
       lastCheckEndedAt = Date.now()
@@ -127,28 +116,18 @@ export function createApiAuthClient({
     const session = apiSessionOf(sessionStore.getSnapshot())
     if (sessionStore.isDisposed() || !session || extending) return
     extending = true
-    const started = {
-      generation: sessionStore.generation(),
-      provenEnded: sessionStore.provenEnded(),
-    }
+    const call = sessionStore.startCall()
     try {
       const extended = await http.post("/auth/extend", zExtendSessionResponse, {
         access: "signed-in",
         activity: false,
       })
-      sessionStore.applySessionExtension(
-        session,
-        {
-          idleExpiresAt: Date.parse(extended.idleExpiresAt),
-          absoluteExpiresAt: Date.parse(extended.absoluteExpiresAt),
-        },
-        started,
-      )
+      sessionStore.applySessionExtension(call, session, {
+        idleExpiresAt: Date.parse(extended.idleExpiresAt),
+        absoluteExpiresAt: Date.parse(extended.absoluteExpiresAt),
+      })
     } catch (error) {
-      sessionStore.applySessionExtensionFailure(
-        isSignedOutAnswer(error),
-        started.generation,
-      )
+      sessionStore.applySessionExtensionFailure(call, error)
     } finally {
       extending = false
     }
@@ -166,10 +145,7 @@ export function createApiAuthClient({
     ) {
       return
     }
-    // A session check sent before now must not answer over the sign-in.
-    latestCheck += 1
-    sessionStore.beginSignIn()
-    const started = sessionStore.generation()
+    const call = sessionStore.beginSignIn()
     try {
       const { authorizationUrl } = await http.post(
         "/auth/sign-in",
@@ -181,13 +157,13 @@ export function createApiAuthClient({
         },
       )
       const address = safeAuthorizationUrl(authorizationUrl, provider)
-      if (sessionStore.isConnecting(started)) navigate(address)
+      if (sessionStore.isConnecting(call)) navigate(address)
     } catch {
-      sessionStore.failSignIn(started)
+      sessionStore.failSignIn(call)
     }
   }
 
-  async function signOut(everywhere: boolean): Promise<void> {
+  async function signOut(scope: SignOutScope): Promise<void> {
     const { status } = sessionStore.getSnapshot()
     if (
       sessionStore.isDisposed() ||
@@ -197,20 +173,16 @@ export function createApiAuthClient({
       return
     }
     signingOut = true
-    const started = sessionStore.generation()
+    const call = sessionStore.startCall()
     try {
       await http.post(
-        everywhere ? "/auth/sign-out-all" : "/auth/sign-out",
+        scope === "everywhere" ? "/auth/sign-out-all" : "/auth/sign-out",
         zSignOutResponse,
         { access: "signed-in", activity: false },
       )
-      sessionStore.completeSignOut(started)
+      sessionStore.completeSignOut(call)
     } catch (error) {
-      sessionStore.applySignOutFailure(
-        isSignedOutAnswer(error),
-        everywhere,
-        started,
-      )
+      sessionStore.applySignOutFailure(call, error, scope)
     } finally {
       signingOut = false
     }
@@ -272,15 +244,15 @@ export function createApiAuthClient({
       else void signIn(provider)
     },
     disconnect() {
-      void signOut(false)
+      void signOut("this-tab")
     },
     reportUnauthenticated: sessionStore.endedByApi,
 
     signIn,
     refreshSession,
     extendSession,
-    signOut: () => signOut(false),
-    signOutAll: () => signOut(true),
+    signOut: () => signOut("this-tab"),
+    signOutAll: () => signOut("everywhere"),
     lookupInvitation: (token, options) =>
       lookupApiInvitation(http, token, options),
     redeemInvitation: (request) => redeemApiInvitation(http, navigate, request),

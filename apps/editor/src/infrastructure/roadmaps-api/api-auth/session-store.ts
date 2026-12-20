@@ -4,6 +4,7 @@ import {
   type AuthErrorCode,
   type AuthState,
 } from "@/domain/auth/auth-client"
+import { isAppError } from "@/lib/errors"
 import { createExternalStore } from "@/lib/external-store"
 
 /** The API ends a session this long after its last request (ADR-018). */
@@ -14,20 +15,38 @@ const ACTIVITY_THROTTLE_MS = 60_000
 
 type SessionFailureCode = "sign-out-failed" | "session-check-failed"
 
+export type SignOutScope = "this-tab" | "everywhere"
+
 interface SessionExpiryBounds {
   readonly idleExpiresAt: number
   readonly absoluteExpiresAt: number
 }
 
-interface ExtensionFence {
-  readonly generation: number
-  readonly provenEnded: number
+/**
+ * Opaque stale-answer fence captured when an extension, sign-in or sign-out starts:
+ * encapsulates `generation`, `provenEnded` and disposal so callers never read counters.
+ */
+interface SessionCallFence {
+  /** True while the tab has not signed out, mismatched or been disposed since start. */
+  readonly isCurrent: () => boolean
+  /** True while `isCurrent()` holds and no API 401 has ended the session since start. */
+  readonly isUnprovenSince: () => boolean
+}
+
+/** Opaque stale-answer fence captured when a `/me` session check starts. */
+interface SessionCheckFence {
+  /** True while this check is still the latest and the tab has not signed out or disposed. */
+  readonly isCurrent: () => boolean
+}
+
+function isSignedOutAnswer(error: unknown): boolean {
+  return isAppError(error) && error.status === 401
 }
 
 /**
  * In-memory state machine for the API session (ADR-018): holds `AuthState`, the sticky
- * confirmed person ID (D13), expiry timer, activity throttle (D10), and generation/401
- * fences that prevent stale answers from resurrecting ended sessions (D14).
+ * confirmed person ID (D13), expiry timer, activity throttle (D10), and all stale-answer
+ * fences (`latestCheck`, `generation`, `provenEnded`, disposal; D14).
  */
 export interface ApiSessionStore {
   readonly getSnapshot: () => AuthState
@@ -35,30 +54,36 @@ export interface ApiSessionStore {
   readonly personId: () => string | null
   readonly heldProvider: () => IdentityProvider | undefined
   readonly isDisposed: () => boolean
-  readonly generation: () => number
-  readonly provenEnded: () => number
+  readonly startCall: () => SessionCallFence
+  readonly startSessionCheck: () => SessionCheckFence
   readonly expireIfDue: () => void
   readonly endedByApi: () => void
   readonly personMismatch: () => void
-  readonly applySessionCheck: (session: ApiSession) => void
-  readonly applySessionCheckFailure: (unauthenticated: boolean) => void
+  readonly applySessionCheck: (
+    check: SessionCheckFence,
+    session: ApiSession,
+  ) => void
+  readonly applySessionCheckFailure: (
+    check: SessionCheckFence,
+    error: unknown,
+  ) => void
   readonly applySessionExtension: (
+    call: SessionCallFence,
     fallbackSession: ApiSession,
     expiry: SessionExpiryBounds,
-    started: ExtensionFence,
   ) => void
   readonly applySessionExtensionFailure: (
-    unauthenticated: boolean,
-    startedGeneration: number,
+    call: SessionCallFence,
+    error: unknown,
   ) => void
-  readonly beginSignIn: () => void
-  readonly isConnecting: (startedGeneration: number) => boolean
-  readonly failSignIn: (startedGeneration: number) => void
-  readonly completeSignOut: (startedGeneration: number) => void
+  readonly beginSignIn: () => SessionCallFence
+  readonly isConnecting: (call: SessionCallFence) => boolean
+  readonly failSignIn: (call: SessionCallFence) => void
+  readonly completeSignOut: (call: SessionCallFence) => void
   readonly applySignOutFailure: (
-    unauthenticated: boolean,
-    everywhere: boolean,
-    startedGeneration: number,
+    call: SessionCallFence,
+    error: unknown,
+    scope: SignOutScope,
   ) => void
   readonly noteActivity: () => void
   readonly dispose: () => void
@@ -73,6 +98,8 @@ export function createApiSessionStore(onSignOut?: () => void): ApiSessionStore {
   let lastSlideAt = 0
   /** Changes whenever the tab signs out, so answers to calls sent before are ignored. */
   let generation = 0
+  /** The latest session check; an older one's answer is ignored. */
+  let latestCheck = 0
   /**
    * Changes whenever the API proves the session ended (a 401), so an extension sent
    * before cannot bring it back; the local timer's expiry, only advisory, leaves it (D14).
@@ -83,6 +110,25 @@ export function createApiSessionStore(onSignOut?: () => void): ApiSessionStore {
   let disposed = false
 
   const state = store.getSnapshot
+
+  function startCall(): SessionCallFence {
+    const startedGeneration = generation
+    const startedProvenEnded = provenEnded
+    const isCurrent = () => !disposed && startedGeneration === generation
+    return {
+      isCurrent,
+      isUnprovenSince: () => isCurrent() && startedProvenEnded === provenEnded,
+    }
+  }
+
+  function startSessionCheck(): SessionCheckFence {
+    const check = (latestCheck += 1)
+    const startedGeneration = generation
+    return {
+      isCurrent: () =>
+        !disposed && check === latestCheck && startedGeneration === generation,
+    }
+  }
 
   function setState(next: AuthState): void {
     if (disposed) return
@@ -185,6 +231,7 @@ export function createApiSessionStore(onSignOut?: () => void): ApiSessionStore {
       return true
     }
     if (status === "expired") {
+      // Kept, with what it holds on screen: the failure said nothing about the session.
       setState(expired(lastError))
       return true
     }
@@ -206,7 +253,11 @@ export function createApiSessionStore(onSignOut?: () => void): ApiSessionStore {
     }
   }
 
-  function applySessionCheck(session: ApiSession): void {
+  function applySessionCheck(
+    check: SessionCheckFence,
+    session: ApiSession,
+  ): void {
+    if (!check.isCurrent()) return
     if (confirmedPersonId !== null && session.personId !== confirmedPersonId) {
       personMismatch()
       return
@@ -215,30 +266,28 @@ export function createApiSessionStore(onSignOut?: () => void): ApiSessionStore {
     publishSession(session)
   }
 
-  function applySessionCheckFailure(unauthenticated: boolean): void {
-    if (unauthenticated) {
+  function applySessionCheckFailure(
+    check: SessionCheckFence,
+    error: unknown,
+  ): void {
+    if (!check.isCurrent()) return
+    if (isSignedOutAnswer(error)) {
       applySignedOutRefresh()
       return
     }
-    // Kept with what it holds on screen for connected/expired: the check said nothing about the session.
     if (!noteSessionError("session-check-failed")) {
       setState({ status: "error", error: "session-check-failed" })
     }
   }
 
   function applySessionExtension(
+    call: SessionCallFence,
     fallbackSession: ApiSession,
     expiry: SessionExpiryBounds,
-    started: ExtensionFence,
   ): void {
     // The API extended it: that holds even if the local timer, which is only advisory,
     // expired it meanwhile (D14), but not over a sign-out, a mismatch or a 401 since.
-    if (
-      started.generation !== generation ||
-      started.provenEnded !== provenEnded
-    ) {
-      return
-    }
+    if (!call.isUnprovenSince()) return
     const current = state()
     if (current.status !== "connected" && current.status !== "expired") return
     lastSlideAt = Date.now()
@@ -250,45 +299,46 @@ export function createApiSessionStore(onSignOut?: () => void): ApiSessionStore {
   }
 
   function applySessionExtensionFailure(
-    unauthenticated: boolean,
-    startedGeneration: number,
+    call: SessionCallFence,
+    error: unknown,
   ): void {
     // A person mismatch has already signed the tab out.
-    if (startedGeneration !== generation || state().status !== "connected") {
-      return
-    }
-    if (unauthenticated) endedByApi()
+    if (!call.isCurrent() || state().status !== "connected") return
+    if (isSignedOutAnswer(error)) endedByApi()
     else keepSession("session-check-failed")
   }
 
-  function beginSignIn(): void {
+  function beginSignIn(): SessionCallFence {
+    // A session check sent before now must not answer over the sign-in.
+    latestCheck += 1
     signInFrom = state().status === "expired" ? "expired" : "ready"
     setState({ status: "connecting" })
+    return startCall()
   }
 
-  function isConnecting(startedGeneration: number): boolean {
-    return startedGeneration === generation && state().status === "connecting"
+  function isConnecting(call: SessionCallFence): boolean {
+    return call.isCurrent() && state().status === "connecting"
   }
 
-  function failSignIn(startedGeneration: number): void {
-    if (isConnecting(startedGeneration)) {
+  function failSignIn(call: SessionCallFence): void {
+    if (isConnecting(call)) {
       setState({ status: "error", error: "sign-in-failed" })
     }
   }
 
-  function completeSignOut(startedGeneration: number): void {
-    if (startedGeneration === generation) signedOut()
+  function completeSignOut(call: SessionCallFence): void {
+    if (call.isCurrent()) signedOut()
   }
 
   function applySignOutFailure(
-    unauthenticated: boolean,
-    everywhere: boolean,
-    startedGeneration: number,
+    call: SessionCallFence,
+    error: unknown,
+    scope: SignOutScope,
   ): void {
     // A person mismatch has already signed the tab out.
-    if (startedGeneration !== generation) return
-    if (unauthenticated) {
-      signedOut(everywhere ? "sign-out-all-incomplete" : undefined)
+    if (!call.isCurrent()) return
+    if (isSignedOutAnswer(error)) {
+      signedOut(scope === "everywhere" ? "sign-out-all-incomplete" : undefined)
       return
     }
     // The cookie may still be live: never pretend the session ended (D9).
@@ -321,8 +371,8 @@ export function createApiSessionStore(onSignOut?: () => void): ApiSessionStore {
     personId: () => confirmedPersonId,
     heldProvider: () => heldSession?.provider,
     isDisposed: () => disposed,
-    generation: () => generation,
-    provenEnded: () => provenEnded,
+    startCall,
+    startSessionCheck,
     expireIfDue,
     endedByApi,
     personMismatch,

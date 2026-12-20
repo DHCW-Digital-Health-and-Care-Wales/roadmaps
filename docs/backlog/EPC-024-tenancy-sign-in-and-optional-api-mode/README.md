@@ -199,6 +199,8 @@ flowchart LR
 
 - [DEF-069](../defects/DEF-069-the-development-mock-returns-500-for-invalid-form-encoding.md)
   — the development mock returns 500 for invalid form encoding (`Needs triage`)
+- [DEF-076](../defects/DEF-076-stale-me-session-check-can-resurrect-a-session-ended-by-401.md)
+  — stale `/me` session check can resurrect a session already ended by a 401 (`Needs triage`)
 
 ## Related
 

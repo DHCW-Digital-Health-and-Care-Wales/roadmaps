@@ -1,0 +1,17 @@
+# Monitor a pull request
+
+When I ask you to babysit a PR, follow it until it's ready, blocked or I ask you
+to stop. Use PR notifications where available. Check the latest head after each
+event so an earlier result can't stand in for the current revision.
+
+Investigate failures and address review feedback. Fix issues in scope, verify the
+changes and follow them through CI and any necessary rechecks. Tell me about
+blockers that need my decision.
+
+Before calling it ready, confirm the current head is mergeable, CI result passed,
+the other checks passed or were intentionally skipped, and reviews and outstanding
+questions are resolved.
+
+Monitoring alone leaves the PR open. Only if I explicitly authorised merging this PR,
+squash-merge that exact head through the owner's bypass and confirm the merge commit.
+Remove the watch when you finish and report the outcome.

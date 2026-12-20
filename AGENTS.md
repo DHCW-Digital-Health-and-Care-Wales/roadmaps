@@ -7,6 +7,17 @@ relevant section if absent; `docs/analysis/README.md`). **Consult on demand** (b
 section): `docs/GLOSSARY.md`, personas, pattern catalogues, and full ADR/analysis bodies
 when changing a mechanism or resolving a conflict.
 
+## Choosing a workflow
+
+Use the full workflow by default. An explicit request for a slim workflow or
+`-slim` skill applies to that task and its delegated work. Honour the same
+choice in briefs and handoffs.
+
+In a slim workflow, resolve pointers in all guides (including this one) to
+the matching `-slim` skill or `docs/operations/<name>-slim.md` when available.
+Follow only that version, even for pointers to steps in the full version.
+Keep all other guidance, model lanes and permissions unchanged.
+
 ## What this is
 
 One pnpm workspace (ADR-016) for Digital Health and Care Wales (DHCW). **Product Leads**

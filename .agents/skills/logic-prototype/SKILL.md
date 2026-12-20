@@ -17,7 +17,7 @@ Because it's one file with nothing to install, you can hand it to a non-develope
 3. **No persistence by default.** State lives in memory. Persistence is the thing the prototype is _checking_, not something it should depend on.
 4. **Skip the polish.** No tests, no error handling beyond what makes the prototype _runnable_, no abstractions. The point is to learn something fast.
 5. **Surface the state.** After every action, render the full relevant state so the user can see what changed.
-6. **Capture it when done.** The validated decision reaches the real code when that work is built (for a `wayfinder` map, after its destination). Capture the prototype itself as a **primary source**: publish it as a throwaway `prototype/<slug>` branch, pushed with no PR and never merged, without touching the shared checkout (`.agents/skills/wayfinder/references/github-issues.md`, _Publish an asset branch_). Capture the answer too (the verdict and the question it settled) with a context pointer to that branch: in a `wayfinder` ticket's resolution comment, or as a Decisions entry in the backlog record it informs. `main` keeps only the validated decision.
+6. **Capture it when done.** Publish the standalone file on a throwaway `prototype/<slug>` branch without disturbing the shared checkout. Never open a PR for that branch or merge it. Record the question and answer in the backlog record's Decisions section and link the file as evidence. The validated logic reaches the real code when that work is built.
 
 ## When this is the right shape
 

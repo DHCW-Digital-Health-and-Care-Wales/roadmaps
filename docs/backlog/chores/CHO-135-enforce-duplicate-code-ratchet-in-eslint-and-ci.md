@@ -6,7 +6,6 @@
 - **Epic**: standalone
 - **Depends on**: none
 - **Binding ADRs**: ADR-016
-- **Suggested model**: Sonnet — bounded ESLint, `jscpd` baseline and CI wiring with observed gate checks
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

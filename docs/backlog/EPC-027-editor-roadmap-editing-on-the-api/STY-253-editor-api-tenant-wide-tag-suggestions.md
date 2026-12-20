@@ -6,7 +6,6 @@
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
 - **Depends on**: [STY-252](../EPC-026-roadmaps-lists-and-versioned-api/STY-252-tenant-tags-read-api.md) (hard), [CHO-082](../chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md) (preferred order)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-017 §The contract with the editor, ADR-019
-- **Suggested model**: Sonnet — tenant-scoped `GET /tags` read hook, pure suggestion merging in `item-tags.ts`, `useItemDialog` / `TagsField` wiring, en/cy copy and full-stack E2E
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

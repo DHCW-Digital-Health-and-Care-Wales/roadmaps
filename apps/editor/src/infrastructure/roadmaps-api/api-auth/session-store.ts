@@ -36,7 +36,7 @@ interface SessionCallFence {
 /** Opaque stale-answer fence captured when a `/me` session check starts. */
 interface SessionCheckFence {
   /** True while this check is still the latest and the tab has not signed out or disposed. */
-  readonly isCurrent: () => boolean
+  readonly isLatest: () => boolean
 }
 
 function isSignedOutAnswer(error: unknown): boolean {
@@ -125,7 +125,7 @@ export function createApiSessionStore(onSignOut?: () => void): ApiSessionStore {
     const check = (latestCheck += 1)
     const startedGeneration = generation
     return {
-      isCurrent: () =>
+      isLatest: () =>
         !disposed && check === latestCheck && startedGeneration === generation,
     }
   }
@@ -257,7 +257,7 @@ export function createApiSessionStore(onSignOut?: () => void): ApiSessionStore {
     check: SessionCheckFence,
     session: ApiSession,
   ): void {
-    if (!check.isCurrent()) return
+    if (!check.isLatest()) return
     if (confirmedPersonId !== null && session.personId !== confirmedPersonId) {
       personMismatch()
       return
@@ -270,7 +270,7 @@ export function createApiSessionStore(onSignOut?: () => void): ApiSessionStore {
     check: SessionCheckFence,
     error: unknown,
   ): void {
-    if (!check.isCurrent()) return
+    if (!check.isLatest()) return
     if (isSignedOutAnswer(error)) {
       applySignedOutRefresh()
       return

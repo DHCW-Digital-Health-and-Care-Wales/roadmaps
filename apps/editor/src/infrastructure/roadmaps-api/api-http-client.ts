@@ -106,8 +106,8 @@ interface FetchRequestInit {
 
 /**
  * Builds the request headers: `Accept: application/json`, the asserted person on signed-in
- * writes (D4), `Content-Type: application/json` only when a body is sent (D14, ADR-020),
- * and the optional write idempotency key (STY-129).
+ * writes (D4), `Content-Type: application/json` only when a body is sent (D14, STY-113
+ * D8), and the optional write idempotency key (STY-129).
  */
 function buildRequestHeaders(
   method: ApiMethod,
@@ -126,11 +126,7 @@ function buildRequestHeaders(
   return headers
 }
 
-/**
- * Resolves a route path under `/api/v1` on the editor's own origin and appends any
- * structured query parameters. Refuses `..`, `.`, empty segments, backslashes, `?` or `#`
- * in `path`, and refuses empty query parameter names.
- */
+/** Resolves a route path under `/api/v1` on the editor's origin and encodes any query. */
 function buildApiUrl(path: string, query: ApiQueryParams | undefined): URL {
   const url = new URL(API_PATH + path, window.location.origin)
   // A path names one route: no `..` or `.` segment, empty segment, backslash, query or

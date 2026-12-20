@@ -63,7 +63,7 @@ export async function settle(): Promise<void> {
 }
 
 /** An answer the test settles later, with another answer, once it has moved on. */
-export function deferred() {
+export function deferredAnswer() {
   let resolveWith: (next: Answer) => void = () => undefined
   const answer: Answer = () =>
     new Promise((resolve) => {

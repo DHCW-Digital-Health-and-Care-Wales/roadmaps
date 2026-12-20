@@ -10,7 +10,7 @@ import { AppError } from "@/lib/errors"
 import {
   ABSOLUTE_EXPIRES_AT,
   createApiAuthHarness,
-  deferred,
+  deferredAnswer,
   expired,
   IDLE_EXPIRES_AT,
   iso,
@@ -207,7 +207,7 @@ describe("createApiAuthClient: the enabled providers (STY-123 S1)", () => {
 
   it("keeps the latest answer when an earlier read answers last", async () => {
     harness.scripted.on("GET", "/me", refusal(401))
-    const first = deferred()
+    const first = deferredAnswer()
     harness.scripted.on("GET", "/auth/providers", first.answer, () => ({
       providers: [MOCK_PROVIDER],
     }))
@@ -373,9 +373,9 @@ describe("createApiAuthClient: signing in (S2, D14)", () => {
     harness.scripted.on("GET", "/me", refusal(401))
     harness.start()
     await settle()
-    const check = deferred()
+    const check = deferredAnswer()
     harness.scripted.on("GET", "/me", check.answer)
-    const signIn = deferred()
+    const signIn = deferredAnswer()
     harness.scripted.on("POST", "/auth/sign-in", signIn.answer)
 
     const checking = harness.client.refreshSession()

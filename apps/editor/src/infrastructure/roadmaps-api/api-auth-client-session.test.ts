@@ -7,7 +7,7 @@ import type { ApiAuthClientHandle } from "./api-auth-client"
 import {
   ABSOLUTE_EXPIRES_AT,
   createApiAuthHarness,
-  deferred,
+  deferredAnswer,
   expired,
   IDLE_EXPIRES_AT,
   iso,
@@ -100,7 +100,7 @@ describe("createApiAuthClient: extending (D10)", () => {
 
   it("takes an extension the API granted, though the local timer expired the session meanwhile (D14)", async () => {
     await harness.startConnected()
-    const extend = deferred()
+    const extend = deferredAnswer()
     harness.scripted.on("POST", "/auth/extend", extend.answer)
 
     const extending = harness.client.extendSession()
@@ -172,7 +172,7 @@ describe("createApiAuthClient: extending (D10)", () => {
     "lets no later extension undo a 401 from %s, which proves the session ended (D14)",
     async (_name, refuse) => {
       await harness.startConnected()
-      const extend = deferred()
+      const extend = deferredAnswer()
       harness.scripted.on("POST", "/auth/extend", extend.answer)
 
       const extending = harness.client.extendSession()
@@ -204,7 +204,7 @@ describe("createApiAuthClient: expiry (D10, D14)", () => {
 
   it("checks the clock at once when the tab becomes visible, before the API answers", async () => {
     await harness.startConnected()
-    harness.scripted.on("GET", "/me", deferred().answer)
+    harness.scripted.on("GET", "/me", deferredAnswer().answer)
 
     vi.setSystemTime(IDLE_EXPIRES_AT)
     document.dispatchEvent(new Event("visibilitychange"))
@@ -462,7 +462,7 @@ describe("createApiAuthClient: checking again as the tab comes back (STY-109 D9)
   it("asks once while a check is under way, and again only after a short cooldown", async () => {
     await harness.startConnected()
     await vi.advanceTimersByTimeAsync(COOLDOWN_MS)
-    const check = deferred()
+    const check = deferredAnswer()
     harness.scripted.on("GET", "/me", check.answer)
 
     window.dispatchEvent(new FocusEvent("focus"))

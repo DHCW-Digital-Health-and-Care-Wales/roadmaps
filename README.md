@@ -81,6 +81,8 @@ pnpm typecheck      # TypeScript, every package, and ty for the API
 pnpm lint           # ESLint, zero warnings allowed, and the API's checks
 pnpm format:check   # Prettier over the whole repository (pnpm format to fix)
 pnpm knip           # unused files, exports and dependencies across the pnpm workspace
+pnpm repo:duplication        # production duplicate-code ratchet against .jscpd-baseline.json (not in pre-commit)
+pnpm repo:duplication:update # refresh and format .jscpd-baseline.json after accepting or removing a baselined clone
 pnpm api:contract   # regenerate apps/api/openapi.json and openapi-public.json, then packages/api-types from them
 pnpm api:openapi:check  # fail if either document differs from the API's code
 pnpm api-types:check    # fail if packages/api-types differs from what they generate

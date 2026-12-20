@@ -25,11 +25,12 @@ const ALLOWED = [
  * (`build/primitive-restyle-lint.ts`, CHO-108), the layering and its expressions
  * (`build/layering-lint.ts`, ADR-002), the confined globals, the copy rule (ADR-008), the
  * React Compiler and `react-hooks/*` rules (`build/react-compiler-lint.ts`), the ban on
- * fixed pauses, and the cognitive-complexity and nesting limits (`eslint.base.ts`,
- * CHO-119). `no-restricted-syntax` is also the E2E rules' (`build/e2e-lint.ts`).
+ * fixed pauses, and the cognitive-complexity, intra-file duplication and nesting limits
+ * (`eslint.base.ts`, CHO-119, CHO-135). `no-restricted-syntax` is also the E2E rules'
+ * (`build/e2e-lint.ts`).
  */
 const GUARDED_RULES =
-  /\bno-restricted-(?:syntax|imports|globals)\b|\b(?:better-tailwindcss|layering|shadcn|react-compiler|react-hooks)\/|\bi18next\/no-literal-string\b|\btests\/no-fixed-pause\b|\bsonarjs\/cognitive-complexity\b|\bmax-depth\b/
+  /\bno-restricted-(?:syntax|imports|globals)\b|\b(?:better-tailwindcss|layering|shadcn|react-compiler|react-hooks)\/|\bi18next\/no-literal-string\b|\btests\/no-fixed-pause\b|\bsonarjs\/(?:cognitive-complexity|no-identical-functions|no-duplicated-branches|no-all-duplicated-branches)\b|\bmax-depth\b/
 
 const EDITOR = join(import.meta.dirname, "..")
 
@@ -168,6 +169,9 @@ describe("lint rule exceptions", () => {
         "// eslint-disable-next-line react-compiler/no-hookless-use-function",
         "// eslint-disable-next-line react-hooks/refs",
         "// eslint-disable-next-line sonarjs/cognitive-complexity -- why",
+        "// eslint-disable-next-line sonarjs/no-identical-functions -- why",
+        "// eslint-disable-next-line sonarjs/no-duplicated-branches -- why",
+        "// eslint-disable-next-line sonarjs/no-all-duplicated-branches -- why",
         "// eslint-disable-next-line max-depth -- why",
         'const b = "/* eslint-disable */"',
         "const c = <p>// eslint-disable</p>",
@@ -191,6 +195,9 @@ describe("lint rule exceptions", () => {
       "eslint-disable-next-line react-compiler/no-hookless-use-function",
       "eslint-disable-next-line react-hooks/refs",
       "eslint-disable-next-line sonarjs/cognitive-complexity",
+      "eslint-disable-next-line sonarjs/no-identical-functions",
+      "eslint-disable-next-line sonarjs/no-duplicated-branches",
+      "eslint-disable-next-line sonarjs/no-all-duplicated-branches",
       "eslint-disable-next-line max-depth",
     ])
   })

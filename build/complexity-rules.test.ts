@@ -42,6 +42,65 @@ function nestedBlocks(depth: number): string {
   return `export function check(v) { ${body}; return 0 }\n`
 }
 
+const IDENTICAL_FUNCTIONS = `export function first(v) {
+  const doubled = v * 2
+  const shifted = doubled + 1
+  return shifted
+}
+export function second(v) {
+  const doubled = v * 2
+  const shifted = doubled + 1
+  return shifted
+}
+`
+
+const DUPLICATED_BRANCHES = `export function pick(a, b) {
+  if (a) {
+    const out = 1
+    return out + 1
+  } else if (b) {
+    const out = 2
+    return out + 2
+  } else {
+    const out = 1
+    return out + 1
+  }
+}
+`
+
+const ALL_DUPLICATED_BRANCHES = `export function same(a) {
+  if (a) {
+    return 1
+  } else {
+    return 1
+  }
+}
+`
+
+const COMPLIANT_CODE = `export function first(v) {
+  const doubled = v * 2
+  const shifted = doubled + 1
+  return shifted
+}
+export function second(v) {
+  const tripled = v * 3
+  const shifted = tripled - 1
+  return shifted
+}
+export function pick(a, b) {
+  if (a) {
+    const out = 1
+    return out + 1
+  } else if (b) {
+    const out = 2
+    return out + 2
+  } else {
+    const out = 3
+    return out + 3
+  }
+}
+`
+
 describe("complexityRules", () => {
   it("rejects functions whose cognitive complexity exceeds 15", async () => {
     expect(await lint(sequentialBranches(16))).toEqual([
@@ -67,9 +126,26 @@ describe("complexityRules", () => {
     "src/example.tsx",
     "scripts/example.js",
     "scripts/example.mjs",
-  ])("covers %s", async (filePath) => {
-    expect(await lint(sequentialBranches(16), filePath)).toEqual([
-      "sonarjs/cognitive-complexity",
-    ])
-  })
+  ])(
+    "enforces complexity and duplication rules and passes compliant code on %s",
+    async (filePath) => {
+      expect(
+        await lint(sequentialBranches(16), filePath),
+        "cognitive complexity",
+      ).toEqual(["sonarjs/cognitive-complexity"])
+      expect(
+        await lint(IDENTICAL_FUNCTIONS, filePath),
+        "identical functions",
+      ).toEqual(["sonarjs/no-identical-functions"])
+      expect(
+        await lint(DUPLICATED_BRANCHES, filePath),
+        "duplicated branches",
+      ).toEqual(["sonarjs/no-duplicated-branches"])
+      expect(
+        await lint(ALL_DUPLICATED_BRANCHES, filePath),
+        "all-duplicated branches",
+      ).toEqual(["sonarjs/no-all-duplicated-branches"])
+      expect(await lint(COMPLIANT_CODE, filePath), "compliant code").toEqual([])
+    },
+  )
 })

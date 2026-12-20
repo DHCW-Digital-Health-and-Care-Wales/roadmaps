@@ -104,15 +104,18 @@ _Candidate scope, to be grilled and split into stories when this epic is planned
    lists/roadmap internal routines with matching `ADR-015` and `identity-threat-model.md`
    updates), public-site Sheets sync/CSV/parser
    code (`sheet-roadmaps.ts`, `csv.ts`, `parse-roadmap.ts`, `STY-158`'s source
-   selector and `product-roadmaps`' `check-sheet.yml`), and the `EPC-028`
+   selector and `product-roadmaps`' `check-sheet.yml`), the `EPC-028`
    Google Sheets ignore block on `complexityRules` across the ESLint configs —
    including `reactAppConfig`'s temporary `retiringSheetsComplexityIgnores`
-   option in `eslint.base.ts` alongside `apps/editor/eslint.config.ts` and
+   option in `eslint.base.ts` alongside `apps/editor/eslint.config.ts`
+   (including `src/domain/roadmap/publish-plan.test.ts`) and
    `apps/public-site/eslint.config.ts` (deleting or reworking
    `apps/editor/src/domain/roadmap/publish-plan.ts` and `published-state.ts`
    alongside `in-memory-roadmap-repository.ts`'s Sheets publish contract so any
    retained shared types/helpers sit under the standing complexity gate;
-   `CHO-119` D4).
+   `CHO-119` D4, `CHO-135`), and the retiring-Sheets ignore entries in
+   `.jscpd.json` along with pruning obsolete fingerprints from
+   `.jscpd-baseline.json` (`pnpm repo:duplication:update`; `CHO-135`).
 
 ## Shared assumptions and contracts
 

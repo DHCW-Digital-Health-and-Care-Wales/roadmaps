@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs"
-import { basename, dirname, extname, join } from "node:path"
+import { basename, dirname, extname, join, posix } from "node:path"
 
 import { describe, expect, it } from "vitest"
 
@@ -17,6 +17,7 @@ import {
  * a per-delivery handoff log. Review the budget's headroom by February 2027.
  */
 const ROOT_GUIDE_WORD_BUDGET = 1200
+const SLIM_GUIDE_CHARACTER_BUDGET = 1300
 
 /**
  * Every guide file the policy names (docs/operations/authoring-agent-instructions.md):
@@ -208,6 +209,11 @@ function invocationPolicyMismatches(
 }
 
 const repositoryFiles = listRepositoryFiles()
+const slimGuides = repositoryFiles.filter(
+  (path) =>
+    posix.matchesGlob(path, ".agents/skills/*-slim/SKILL.md") ||
+    posix.matchesGlob(path, "docs/operations/*-slim.md"),
+)
 const inCheckout = checkoutMembership(repositoryFiles)
 const guides = selectGuides(repositoryFiles)
 const pathCheckedGuides = [...guides, RECORDS_GUIDE].filter((path) =>
@@ -215,6 +221,15 @@ const pathCheckedGuides = [...guides, RECORDS_GUIDE].filter((path) =>
 )
 
 describe("agent guides", () => {
+  it.each(slimGuides)("%s stays within the slim character limit", (path) => {
+    // Count Unicode code points across the whole file, including front matter and newlines.
+    const characters = Array.from(read(path)).length
+    expect(
+      characters,
+      `${path} has ${String(characters)} characters (limit ${String(SLIM_GUIDE_CHARACTER_BUDGET)})`,
+    ).toBeLessThanOrEqual(SLIM_GUIDE_CHARACTER_BUDGET)
+  })
+
   it(`keeps the root AGENTS.md within ${String(ROOT_GUIDE_WORD_BUDGET)} words`, () => {
     const words = read("AGENTS.md").split(/\s+/).filter(Boolean).length
 

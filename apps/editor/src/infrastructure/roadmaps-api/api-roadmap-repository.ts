@@ -27,7 +27,13 @@ import type {
 import { AppError } from "@/lib/errors"
 
 import type { ApiHttpClient } from "./api-http-client"
-import * as lists from "./api-roadmap/lists"
+import {
+  addFamily,
+  changeFamily,
+  listCategories,
+  listFamilies,
+  listOrganisations,
+} from "./api-roadmap/lists"
 import {
   createRoadmapsResource,
   type RoadmapsResource,
@@ -83,17 +89,17 @@ export class ApiRoadmapRepository implements RoadmapRepository {
    * nothing could show it.
    */
   listFamilies(options?: RepositoryReadOptions): Promise<Family[]> {
-    return lists.listFamilies(this.#context, options)
+    return listFamilies(this.#context, options)
   }
 
   /** The tenant's categories that are not retired, in the API's order (STY-128). */
   listCategories(options?: RepositoryReadOptions): Promise<Category[]> {
-    return lists.listCategories(this.#context, options)
+    return listCategories(this.#context, options)
   }
 
   /** The tenant's organisations that are not retired, in the API's order (STY-133). */
   listOrganisations(options?: RepositoryReadOptions): Promise<Organisation[]> {
-    return lists.listOrganisations(this.#context, options)
+    return listOrganisations(this.#context, options)
   }
 
   /**
@@ -166,7 +172,7 @@ export class ApiRoadmapRepository implements RoadmapRepository {
     unchecked: FamilyInput,
     options?: RepositoryReadOptions,
   ): Promise<FamilyOutcome> {
-    return lists.addFamily(this.#context, unchecked, options)
+    return addFamily(this.#context, unchecked, options)
   }
 
   /**
@@ -181,7 +187,7 @@ export class ApiRoadmapRepository implements RoadmapRepository {
     unchecked: FamilyEdit,
     options?: RepositoryReadOptions,
   ): Promise<FamilyOutcome> {
-    return lists.changeFamily(this.#context, unchecked, options)
+    return changeFamily(this.#context, unchecked, options)
   }
 
   /**
@@ -221,7 +227,10 @@ export class ApiRoadmapRepository implements RoadmapRepository {
 
     const roadmapUuid = loaded.itemsLocation
     if (!change.published) {
-      const outcome = await sendUnpublish({ ...this.#context, roadmapUuid })
+      const outcome = await sendUnpublish({
+        context: this.#context,
+        roadmapUuid,
+      })
       return outcome.status === "unpublished" ? { status: "set" } : outcome
     }
 
@@ -233,7 +242,7 @@ export class ApiRoadmapRepository implements RoadmapRepository {
       })
     }
     const outcome = await sendPinnedPublish({
-      ...this.#context,
+      context: this.#context,
       roadmapUuid,
       input: {
         snapshotId: status.latestSnapshotId,

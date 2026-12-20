@@ -13,15 +13,20 @@ import type {
 import { AppError, isAppError } from "@/lib/errors"
 
 import { ApiError } from "./api-error"
-import type { ApiHttpClient } from "./api-http-client"
 import { sendReplayingOnce } from "./send-replaying-once"
+import { roadmapPath, type TenantApiContext } from "./tenant-api-context"
 import { toRoadmap } from "./to-roadmap"
 
 type PinnedPublishResult =
   | Exclude<PublishSnapshotOutcome, { status: "snapshot-unreadable" }>
   | { readonly status: "snapshot-unreadable"; readonly error: ApiError }
 
-/** A replay can lose permission after a successful first send (STY-217, STY-218 D7). */
+/**
+ * Settles publication refusals shared by publish and unpublish: a replayed 403 may
+ * follow a landed first send, so it is `unconfirmed` (STY-217, STY-218 D7); a roadmap
+ * that is gone, whether the API's `request.not_found` or absent from the tenant's list,
+ * is `roadmap-not-found` whether unknown or retired (STY-141 S3).
+ */
 function commonPublicationRefusal(
   replayed: boolean,
   error: unknown,
@@ -45,14 +50,12 @@ function commonPublicationRefusal(
  * `409 roadmap.publication_conflict` via one `readRoadmaps()` call.
  */
 export async function sendPinnedPublish({
-  http,
-  tenantPath,
+  context,
   roadmapUuid,
   input,
   readRoadmaps,
 }: {
-  readonly http: ApiHttpClient
-  readonly tenantPath: string
+  readonly context: TenantApiContext
   readonly roadmapUuid: string
   readonly input: PublishSnapshotInput
   readonly readRoadmaps: () => Promise<readonly Roadmap[]>
@@ -76,8 +79,8 @@ export async function sendPinnedPublish({
     expectedPublishedSnapshotId: input.expectedPublishedSnapshotId,
   }
   const sent = await sendReplayingOnce((idempotencyKey) =>
-    http.post(
-      `${tenantPath}/roadmaps/${encodeURIComponent(roadmapUuid)}/publish`,
+    context.http.post(
+      `${roadmapPath(context, roadmapUuid)}/publish`,
       zRoadmapResponse,
       { body, idempotencyKey },
     ),
@@ -119,18 +122,16 @@ export async function sendPinnedPublish({
  * precedence until Refresh (`D6`).
  */
 export async function sendUnpublish({
-  http,
-  tenantPath,
+  context,
   roadmapUuid,
 }: {
-  readonly http: ApiHttpClient
-  readonly tenantPath: string
+  readonly context: TenantApiContext
   readonly roadmapUuid: string
 }): Promise<UnpublishRoadmapOutcome> {
   const body: UnpublishRoadmapRequest = {}
   const sent = await sendReplayingOnce((idempotencyKey) =>
-    http.post(
-      `${tenantPath}/roadmaps/${encodeURIComponent(roadmapUuid)}/unpublish`,
+    context.http.post(
+      `${roadmapPath(context, roadmapUuid)}/unpublish`,
       zRoadmapResponse,
       { body, idempotencyKey },
     ),

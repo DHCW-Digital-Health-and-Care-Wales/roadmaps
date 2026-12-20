@@ -1,6 +1,6 @@
 # CHO-139: Remove `CHO-119` refactoring bloat in roadmaps API client, repositories and hydration
 
-- **Status**: In progress — chore/cho-139-remove-cho-119-bloat-in-roadmaps-api-infrastructure
+- **Status**: Done — removed ~720 LOC of `CHO-119` refactoring bloat and 6 single-caller modules across roadmaps API clients, repositories and scratch hydration behind unchanged public seams, and passed the editor and full-stack verification gates
 - **Type**: Refactor
 - **Area**: Infrastructure
 - **Epic**: standalone
@@ -42,19 +42,19 @@ wc -l \
 
 ### S1: API auth and HTTP clients drop single-caller sub-stores and trivial HTTP wrappers
 
-**Given** the HTTP and auth client modules touched by [CHO-130](../_archive/chores/CHO-130-refactor-api-http-and-auth-clients.md)
+**Given** the HTTP and auth client modules touched by [CHO-130](CHO-130-refactor-api-http-and-auth-clients.md)
 **When** `api-auth/session-store.ts` and `api-auth/providers.ts` are folded back into `api-auth-client.ts` (keeping `applySignedOutRefresh`, `noteSessionError`, `SignOutScope` and stateless invitation helpers, flattening `api-auth/invitations.ts` if `api-auth/` has no other files) and `fetchApiResponse`/`FetchRequestInit`/`parseResponseBody` are inlined into `api-http-client.ts`'s `send` (keeping `buildRequestHeaders` and `buildApiUrl`)
-**Then** all public exports and auth/HTTP contracts remain unchanged, the split `api-auth-client*.test.ts` MSW suites pass with unchanged case parity, and if [DEF-076](../defects/DEF-076-stale-me-session-check-can-resurrect-a-session-ended-by-401.md) is still live its `Cause` file pointer is updated to `api-auth-client.ts`.
+**Then** all public exports and auth/HTTP contracts remain unchanged, the split `api-auth-client*.test.ts` MSW suites pass with unchanged case parity, and if [DEF-076](../../defects/DEF-076-stale-me-session-check-can-resurrect-a-session-ended-by-401.md) is still live its `Cause` file pointer is updated to `api-auth-client.ts`.
 
 ### S2: `ApiRoadmapRepository` and `publish-snapshot.ts` drop stateless closure factories and over-sliced helpers
 
-**Given** the roadmap repository and snapshot-publishing modules touched by [CHO-131](../_archive/chores/CHO-131-decompose-api-roadmap-repository-and-msw-tests.md)
+**Given** the roadmap repository and snapshot-publishing modules touched by [CHO-131](CHO-131-decompose-api-roadmap-repository-and-msw-tests.md)
 **When** `api-roadmap/items.ts` is removed, `api-roadmap/lists.ts` (and `api-roadmap/publication.ts`, unless inlined onto `ApiRoadmapRepository`) exports plain functions taking `TenantApiContext` instead of closure-factory return bags (keeping stateful `api-roadmap/roadmaps.ts`), `prepareCreateRoadmap` and `prepareFamilyEdit` are inlined, and `publish-snapshot.ts` inlines `toPublishRoadmapRequest` and `settlePublishRefusal` with an early non-`ApiError` guard in `sendPinnedPublish`
 **Then** `ApiRoadmapRepository` and `publish-snapshot.ts` preserve every domain port method and error mapping, and the 4 split MSW suites pass with unchanged case parity.
 
 ### S3: `ApiRoadmapScratchRepository` and `roadmap-scratch-hydration.ts` drop pass-through facade splits and return bags
 
-**Given** the scratch repository and hydration modules touched by [CHO-132](../_archive/chores/CHO-132-refactor-api-scratch-repository-and-hydration.md)
+**Given** the scratch repository and hydration modules touched by [CHO-132](CHO-132-refactor-api-scratch-repository-and-hydration.md)
 **When** `api-scratch/{scratch,save}.ts` fold back into `api-roadmap-scratch-repository.ts` (keeping `fetchStoredScratch`, `scratchMutationRefusal`, `settleSaveRefusal`), `prepareSaveRequest`/`settleSaveAnswer`/`prepareTagResolutions` are inlined, and `roadmap-scratch-hydration.ts` drops `hydrateItemTextFields` (and `hydrateItemTagsField` if within `cog <= 15`), `indexCurrentItems`, `hydrateOrders`, `hydrateRemovals` and the split `resolveTenantValueTag`/`resolvePendingValueTag` pair (keeping `overlayDetailsBase`, `hydrateItemChanges` and `hydrateNewItems`)
 **Then** `ApiRoadmapScratchRepository` and `hydrateScratch` preserve every wire/domain contract and the 3 split MSW suites pass with unchanged case parity (and `tenant-api-context.ts` is kept or folded back into `api-roadmap/` consistently with its remaining consumers).
 
@@ -71,7 +71,7 @@ wc -l \
 
 ## Out of scope
 
-- Fixing [DEF-076](../defects/DEF-076-stale-me-session-check-can-resurrect-a-session-ended-by-401.md) itself (owned by `DEF-076`; this chore updates only its file pointer if `session-store.ts` is folded back while `DEF-076` is live).
+- Fixing [DEF-076](../../defects/DEF-076-stale-me-session-check-can-resurrect-a-session-ended-by-401.md) itself (owned by `DEF-076`; this chore updates only its file pointer if `session-store.ts` is folded back while `DEF-076` is live).
 - Changing `RoadmapRepository`, `RoadmapScratchRepository`, `AuthClient` or `ApiHttpClient` domain/infrastructure port signatures.
 - Any user-visible UI or API wire-contract change.
 - Changes to `.agents/skills/quality-review/SKILL.md` (handled separately by the owner).
@@ -84,7 +84,7 @@ None.
 
 ### Contract for dependents
 
-The auth and HTTP clients, both roadmap repositories, snapshot helpers and `hydrateScratch` keep their public signatures, wire formats and error mappings. The repositories still share per-tenant item revisions. [DEF-076](../defects/DEF-076-stale-me-session-check-can-resurrect-a-session-ended-by-401.md) remains open.
+The auth and HTTP clients, both roadmap repositories, snapshot helpers and `hydrateScratch` keep their public signatures, wire formats and error mappings. The repositories still share per-tenant item revisions. [DEF-076](../../defects/DEF-076-stale-me-session-check-can-resurrect-a-session-ended-by-401.md) remains open.
 
 ### Scenario evidence
 
@@ -95,4 +95,4 @@ The auth and HTTP clients, both roadmap repositories, snapshot helpers and `hydr
 | S3       | `api-roadmap-scratch-repository.test.ts` and its `-save` and `-publish` suites cover versioned writes, tag resolution, replay and pinned publication. `roadmap-scratch-hydration.test.ts` checks edited bases, dormant edits, removals and tag identity across a round trip. |
 | S4       | The workspace verification gate checks the editor build, lint, types, unit tests and browser journeys. The duplication baseline, Knip, formatting, documentation tests and `build/react-compiler-coverage.test.ts` cover the remaining checks.                               |
 
-The measured production files went from 16 files and 3,377 lines to 10 files and 2,643 lines.
+The measured production files went from 16 files and 3,377 lines to 10 files and 2,660 lines.

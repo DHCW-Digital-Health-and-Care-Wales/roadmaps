@@ -211,6 +211,7 @@ export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
     return this.#itemsRevisions.get(roadmap.itemsLocation)
   }
 
+  /** Reads the caller's private scratch (`GET …/scratch`) and hydrates it onto `items`. */
   async readScratch(
     roadmap: Pick<Roadmap, "itemsLocation">,
     items: readonly RoadmapItem[],
@@ -294,10 +295,14 @@ export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
     }
   }
 
+  /**
+   * Resolves pending tags (`POST …/tags`) without replaying on failure. Validates every
+   * name before sending so a later blank name never leaves earlier created tags
+   * unreturned, keeping the first ID for each name key.
+   */
   async resolveTags(
     tags: readonly TagResolutionRequest[],
   ): Promise<ResolveTagsOutcome> {
-    // Validate all names before creating any tags. Keep the first ID for each name.
     const requests = new Map<string, MatchOrAddTagRequest>()
     for (const entry of tags) {
       const en = collapseTagName(entry.en)
@@ -371,7 +376,7 @@ export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
       })
     }
     const note = input.note?.trim()
-    // Draft saves omit republishIfPublished, relying on the API default (STY-187 D6).
+    // Draft saves omit republishIfPublished (STY-187 D6); blank notes stay off the wire (D10).
     const body: SaveRoadmapRequest | SaveAndPublishRoadmapRequest = {
       scratchVersion: input.scratchVersion,
       ...(note ? { note } : {}),
@@ -404,7 +409,7 @@ export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
     input: PublishSnapshotInput,
   ): Promise<PublishSnapshotOutcome> {
     const outcome = await sendPinnedPublish({
-      ...this.#context,
+      context: this.#context,
       roadmapUuid: roadmap.itemsLocation,
       input,
       readRoadmaps: async () => {
@@ -424,7 +429,7 @@ export class ApiRoadmapScratchRepository implements RoadmapScratchRepository {
     roadmap: Pick<Roadmap, "itemsLocation">,
   ): Promise<UnpublishRoadmapOutcome> {
     return sendUnpublish({
-      ...this.#context,
+      context: this.#context,
       roadmapUuid: roadmap.itemsLocation,
     })
   }

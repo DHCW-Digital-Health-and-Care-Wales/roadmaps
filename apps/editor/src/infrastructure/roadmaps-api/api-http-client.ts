@@ -99,7 +99,8 @@ type ApiMethod = "GET" | "POST" | "PATCH" | "PUT" | "DELETE"
 function buildRequestHeaders(
   method: ApiMethod,
   personId: () => string | null,
-  { access = "signed-in", body, idempotencyKey }: ApiWriteOptions,
+  access: ApiAccess,
+  { body, idempotencyKey }: ApiWriteOptions,
 ): Headers {
   const headers = new Headers({ Accept: "application/json" })
   if (method !== "GET" && access === "signed-in") {
@@ -150,12 +151,13 @@ export function createApiHttpClient({
     options: ApiWriteOptions,
   ): Promise<T> {
     const {
-      activity = options.access !== "public",
+      access = "signed-in",
+      activity = access === "signed-in",
       query,
       signal,
       body,
     } = options
-    const headers = buildRequestHeaders(method, personId, options)
+    const headers = buildRequestHeaders(method, personId, access, options)
     const url = buildApiUrl(path, query)
     let response: Response
     try {

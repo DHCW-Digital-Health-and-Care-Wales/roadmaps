@@ -1,0 +1,693 @@
+import { delay, HttpResponse } from "msw"
+import { http } from "msw/http"
+import { describe, expect, it } from "vitest"
+
+import type { Category } from "@/domain/roadmap/category"
+import type { Family } from "@/domain/roadmap/family"
+import type { FamilyEdit } from "@/domain/roadmap/family-changes"
+import type { Organisation } from "@/domain/roadmap/organisation"
+import type {
+  RepositoryReadOptions,
+  RoadmapRepository,
+} from "@/domain/roadmap/roadmap-repository"
+import { AppError } from "@/lib/errors"
+import { server } from "@/test/msw-server"
+
+import {
+  answerGet,
+  FAMILIES,
+  PERSON_ID,
+  refusal,
+  repositoryFor,
+  UUID,
+  UUID7,
+  type Sent,
+} from "./testing/api-roadmap-harness"
+import { errorEnvelope } from "./testing/error-envelope"
+
+const CATEGORIES = [
+  {
+    id: "5b0f1c2a-1d2e-4f30-8a41-000000000021",
+    name: { en: "Public Health & Apps", cy: "Iechyd y Cyhoedd ac Apiau" },
+  },
+  {
+    id: "5b0f1c2a-1d2e-4f30-8a41-000000000022",
+    name: { en: "GP & Community Services", cy: null },
+  },
+]
+const ORGANISATIONS = [
+  {
+    id: "5b0f1c2a-1d2e-4f30-8a41-000000000031",
+    code: "National",
+    shortName: "All Wales",
+    name: { en: "All Wales", cy: "Cymru gyfan" },
+    national: true,
+  },
+  {
+    id: "5b0f1c2a-1d2e-4f30-8a41-000000000032",
+    code: "CAVUHB",
+    shortName: "Cardiff and Vale",
+    name: { en: "Cardiff and Vale University Health Board", cy: null },
+    national: false,
+  },
+]
+
+const SINGLE_RECORD_ID = FAMILIES[0]?.id ?? expect.fail("no family")
+/** Single Record, as the domain has it: the base of each change. */
+const SINGLE_RECORD: Family = {
+  id: SINGLE_RECORD_ID,
+  name: { en: "Single Record", cy: "Cofnod Sengl" },
+  colour: "#12a3c9",
+}
+const FAMILY_PATH = `/api/v1/tenants/dhcw/families/${SINGLE_RECORD_ID}`
+
+/**
+ * Answers the tenant's family write, `POST /families` or `PATCH /families/{id}`, with
+ * `answer`, given what was sent, recording each request's headers and JSON body.
+ */
+function answerFamilyWrite(
+  method: "post" | "patch",
+  answer: (sent: Sent) => Response | Promise<Response>,
+  path = method === "post" ? "/api/v1/tenants/dhcw/families" : FAMILY_PATH,
+): Sent[] {
+  const sent: Sent[] = []
+  server.use(
+    http[method](path, async ({ request }) => {
+      const each = {
+        body: (await request.json()) as Record<string, unknown>,
+        headers: request.headers,
+      }
+      sent.push(each)
+      return answer(each)
+    }),
+  )
+  return sent
+}
+
+const newFamily = { name: "  Shared Care ", colour: " #00796B" }
+
+/** The family the API answers an addition with: what was sent. */
+function addedFamily({ body }: Sent) {
+  return {
+    id: body.id as string,
+    name: { en: "Shared Care", cy: null },
+    colour: "#00796b",
+  }
+}
+
+function changeOf(
+  changes: FamilyEdit["changes"],
+  family: Family = SINGLE_RECORD,
+): FamilyEdit {
+  return { family, changes, members: ["producta"] }
+}
+
+describe("ApiRoadmapRepository.listFamilies, listCategories (STY-129 S1) and listOrganisations (STY-133 S1)", () => {
+  it("lists the tenant's families, mapped to the domain's, in the API's order", async () => {
+    const requests = answerGet("/api/v1/tenants/dhcw/families", () =>
+      HttpResponse.json({ families: FAMILIES }),
+    )
+
+    await expect(repositoryFor().listFamilies()).resolves.toEqual([
+      {
+        id: "5b0f1c2a-1d2e-4f30-8a41-000000000011",
+        name: { en: "Single Record", cy: "Cofnod Sengl" },
+        colour: "#12a3c9",
+      },
+      {
+        id: "5b0f1c2a-1d2e-4f30-8a41-000000000012",
+        name: { en: "Medicines & Diagnostics", cy: "" },
+        colour: "#006747",
+      },
+    ] satisfies Family[])
+    // A GET changes nothing, so it asserts no person.
+    expect(requests[0]?.headers.has("X-Roadmaps-Person-Id")).toBe(false)
+  })
+
+  it("leaves out a family whose colour is not lower-case #rrggbb, as nothing can show it", async () => {
+    answerGet("/api/v1/tenants/dhcw/families", () =>
+      HttpResponse.json({
+        families: [
+          { ...FAMILIES[0], colour: "url(https://example.test/)" },
+          { ...FAMILIES[1], colour: "#00674G" },
+          FAMILIES[1],
+        ],
+      }),
+    )
+
+    const families = await repositoryFor().listFamilies()
+
+    expect(families.map(({ id }) => id)).toEqual([FAMILIES[1]?.id])
+  })
+
+  it("lists the tenant's categories, mapped to the domain's, in the API's order", async () => {
+    answerGet("/api/v1/tenants/dhcw/categories", () =>
+      HttpResponse.json({ categories: CATEGORIES }),
+    )
+
+    await expect(repositoryFor().listCategories()).resolves.toEqual([
+      {
+        id: "5b0f1c2a-1d2e-4f30-8a41-000000000021",
+        name: { en: "Public Health & Apps", cy: "Iechyd y Cyhoedd ac Apiau" },
+      },
+      {
+        id: "5b0f1c2a-1d2e-4f30-8a41-000000000022",
+        name: { en: "GP & Community Services", cy: "" },
+      },
+    ] satisfies Category[])
+  })
+
+  it("lists the tenant's organisations, mapped to the domain's, in the API's order", async () => {
+    const requests = answerGet("/api/v1/tenants/dhcw/organisations", () =>
+      HttpResponse.json({ organisations: ORGANISATIONS }),
+    )
+
+    await expect(repositoryFor().listOrganisations()).resolves.toEqual([
+      {
+        id: "5b0f1c2a-1d2e-4f30-8a41-000000000031",
+        code: "National",
+        shortName: "All Wales",
+        name: { en: "All Wales", cy: "Cymru gyfan" },
+        national: true,
+      },
+      {
+        id: "5b0f1c2a-1d2e-4f30-8a41-000000000032",
+        code: "CAVUHB",
+        shortName: "Cardiff and Vale",
+        name: { en: "Cardiff and Vale University Health Board", cy: "" },
+        national: false,
+      },
+    ] satisfies Organisation[])
+    expect(requests[0]?.headers.has("X-Roadmaps-Person-Id")).toBe(false)
+  })
+
+  it("lists none when the tenant has none", async () => {
+    answerGet("/api/v1/tenants/dhcw/families", () =>
+      HttpResponse.json({ families: [] }),
+    )
+    answerGet("/api/v1/tenants/dhcw/categories", () =>
+      HttpResponse.json({ categories: [] }),
+    )
+    answerGet("/api/v1/tenants/dhcw/organisations", () =>
+      HttpResponse.json({ organisations: [] }),
+    )
+
+    await expect(repositoryFor().listFamilies()).resolves.toEqual([])
+    await expect(repositoryFor().listCategories()).resolves.toEqual([])
+    await expect(repositoryFor().listOrganisations()).resolves.toEqual([])
+  })
+
+  const LISTS = [
+    [
+      "families",
+      (r: RoadmapRepository, o?: RepositoryReadOptions) => r.listFamilies(o),
+    ],
+    [
+      "categories",
+      (r: RoadmapRepository, o?: RepositoryReadOptions) => r.listCategories(o),
+    ],
+    [
+      "organisations",
+      (r: RoadmapRepository, o?: RepositoryReadOptions) =>
+        r.listOrganisations(o),
+    ],
+  ] as const
+
+  it.each(LISTS)(
+    "rejects the %s on an answer outside its contract",
+    async (list, call) => {
+      answerGet(`/api/v1/tenants/dhcw/${list}`, () =>
+        HttpResponse.json({ [list]: [{ id: "x" }] }),
+      )
+
+      const error: unknown = await call(repositoryFor()).catch(
+        (reason: unknown) => reason,
+      )
+
+      expect(error).toBeInstanceOf(AppError)
+      expect(error).toMatchObject({
+        kind: "invalid-response",
+        retryable: false,
+      })
+    },
+  )
+
+  it.each(LISTS)(
+    "rejects the %s with the abort reason once cancelled",
+    async (list, call) => {
+      answerGet(`/api/v1/tenants/dhcw/${list}`, async () => {
+        await delay("infinite")
+        return HttpResponse.json({})
+      })
+      const controller = new AbortController()
+      const reason = new DOMException("Cancelled", "AbortError")
+
+      const listing = call(repositoryFor(), { signal: controller.signal })
+      controller.abort(reason)
+
+      await expect(listing).rejects.toBe(reason)
+    },
+  )
+})
+
+describe("ApiRoadmapRepository.addFamily (STY-134 S1)", () => {
+  it("POSTs the checked input in English alone under a new UUIDv7 id and idempotency key, as the signed-in person", async () => {
+    const sent = answerFamilyWrite("post", (each) =>
+      HttpResponse.json(addedFamily(each), { status: 201 }),
+    )
+    const repository = repositoryFor()
+
+    await repository.addFamily(newFamily)
+    await repository.addFamily(newFamily)
+
+    const [first, second] = sent
+    expect(first?.body).toEqual({
+      id: expect.stringMatching(UUID7) as unknown,
+      name: { en: "Shared Care", cy: null },
+      colour: "#00796b",
+    })
+    expect(first?.headers.get("Idempotency-Key")).toMatch(UUID)
+    expect(first?.headers.get("X-Roadmaps-Person-Id")).toBe(PERSON_ID)
+    expect(second?.body.id).not.toBe(first?.body.id)
+    expect(second?.headers.get("Idempotency-Key")).not.toBe(
+      first?.headers.get("Idempotency-Key"),
+    )
+  })
+
+  it("is saved, as the API answers it", async () => {
+    answerFamilyWrite("post", (each) =>
+      HttpResponse.json(addedFamily(each), { status: 201 }),
+    )
+
+    await expect(repositoryFor().addFamily(newFamily)).resolves.toEqual({
+      status: "saved",
+      family: {
+        id: expect.stringMatching(UUID7) as unknown,
+        name: { en: "Shared Care", cy: "" },
+        colour: "#00796b",
+      },
+    })
+  })
+
+  it("is name-taken when the API finds the name in use", async () => {
+    answerFamilyWrite("post", () => refusal("family.name_taken"))
+
+    await expect(repositoryFor().addFamily(newFamily)).resolves.toEqual({
+      status: "name-taken",
+    })
+  })
+
+  it.each([
+    [
+      "a server failure",
+      () => errorEnvelope(500, "server.internal_error"),
+      { kind: "unknown", status: 500 },
+    ],
+    [
+      "an answer outside the contract",
+      () => HttpResponse.json({ name: "x" }, { status: 201 }),
+      { kind: "invalid-response", retryable: false },
+    ],
+    [
+      "a family whose colour is not #rrggbb",
+      (each: Sent) =>
+        HttpResponse.json(
+          { ...addedFamily(each), colour: "teal" },
+          { status: 201 },
+        ),
+      { kind: "invalid-response", retryable: false },
+    ],
+  ])("rejects %s, sending it once", async (_name, answer, expected) => {
+    const sent = answerFamilyWrite("post", answer)
+
+    const error: unknown = await repositoryFor()
+      .addFamily(newFamily)
+      .catch((reason: unknown) => reason)
+
+    expect(error).toBeInstanceOf(AppError)
+    expect(error).toMatchObject(expected)
+    expect(sent).toHaveLength(1)
+  })
+
+  it("throws for input checkFamilyInput refuses, sending nothing", async () => {
+    const sent = answerFamilyWrite("post", () => HttpResponse.json({}))
+
+    const error: unknown = await repositoryFor()
+      .addFamily({ name: " ", colour: "#00796b" })
+      .catch((reason: unknown) => reason)
+
+    expect(error).toMatchObject({ kind: "unknown" })
+    expect(sent).toEqual([])
+  })
+})
+
+describe("ApiRoadmapRepository.changeFamily (STY-134 S1)", () => {
+  it.each([
+    [
+      "its name",
+      { name: "Shared Care" },
+      { nameEn: { base: "Single Record", value: "Shared Care" } },
+    ],
+    [
+      "its colour",
+      { colour: "#00796b" },
+      { colour: { base: "#12a3c9", value: "#00796b" } },
+    ],
+    [
+      "both",
+      { name: "Shared Care", colour: "#00796b" },
+      {
+        nameEn: { base: "Single Record", value: "Shared Care" },
+        colour: { base: "#12a3c9", value: "#00796b" },
+      },
+    ],
+  ])(
+    "PATCHes only %s changed, from its base, under a new idempotency key, as the signed-in person",
+    async (_name, changes, body) => {
+      const sent = answerFamilyWrite("patch", () =>
+        HttpResponse.json(FAMILIES[0]),
+      )
+      const repository = repositoryFor()
+
+      await repository.changeFamily(changeOf(changes))
+      await repository.changeFamily(changeOf(changes))
+
+      const [first, second] = sent
+      expect(first?.body).toEqual(body)
+      expect(first?.headers.get("Idempotency-Key")).toMatch(UUID)
+      expect(first?.headers.get("X-Roadmaps-Person-Id")).toBe(PERSON_ID)
+      expect(second?.headers.get("Idempotency-Key")).not.toBe(
+        first?.headers.get("Idempotency-Key"),
+      )
+    },
+  )
+
+  it("sends the fields changed as the API keeps them: trimmed, the colour lower case", async () => {
+    const sent = answerFamilyWrite("patch", () =>
+      HttpResponse.json(FAMILIES[0]),
+    )
+
+    await repositoryFor().changeFamily(
+      changeOf({ name: "  Shared Care ", colour: " #00796B" }),
+    )
+
+    expect(sent[0]?.body).toEqual({
+      nameEn: { base: "Single Record", value: "Shared Care" },
+      colour: { base: "#12a3c9", value: "#00796b" },
+    })
+  })
+
+  it("names its family as one encoded path segment", async () => {
+    const sent = answerFamilyWrite(
+      "patch",
+      () => HttpResponse.json(FAMILIES[0]),
+      "/api/v1/tenants/dhcw/families/a%20b",
+    )
+
+    await repositoryFor().changeFamily(
+      changeOf({ colour: "#00796b" }, { ...SINGLE_RECORD, id: "a b" }),
+    )
+
+    expect(sent).toHaveLength(1)
+  })
+
+  it("is saved, as the API answers it, whatever roadmaps the confirmation named", async () => {
+    answerFamilyWrite("patch", () =>
+      HttpResponse.json({
+        ...FAMILIES[0],
+        name: { en: "Shared Care", cy: "Cofnod Sengl" },
+      }),
+    )
+
+    await expect(
+      repositoryFor().changeFamily({
+        ...changeOf({ name: "Shared Care" }),
+        members: ["a-roadmap-that-left"],
+      }),
+    ).resolves.toEqual({
+      status: "saved",
+      family: {
+        ...SINGLE_RECORD,
+        name: { en: "Shared Care", cy: "Cofnod Sengl" },
+      },
+    })
+  })
+
+  it.each([
+    [
+      "family-not-found when the family is not listed",
+      () => errorEnvelope(404, "request.not_found"),
+      { status: "family-not-found" },
+    ],
+    [
+      "name-taken when the API finds the name in use",
+      () => refusal("family.name_taken"),
+      { status: "name-taken" },
+    ],
+    [
+      "refused with each field the API finds changed since its base",
+      () =>
+        refusal("family.conflict", {
+          conflicts: [
+            { field: "nameEn", current: "Care Record" },
+            { field: "colour", current: "#000000" },
+          ],
+        }),
+      {
+        status: "refused",
+        conflicts: [
+          {
+            field: "name",
+            base: "Single Record",
+            pending: "Shared Care",
+            current: "Care Record",
+          },
+          {
+            field: "colour",
+            base: "#12a3c9",
+            pending: "#00796b",
+            current: "#000000",
+          },
+        ],
+      },
+    ],
+  ])("is %s", async (_name, answer, outcome) => {
+    answerFamilyWrite("patch", answer)
+
+    await expect(
+      repositoryFor().changeFamily(
+        changeOf({ name: "Shared Care", colour: "#00796b" }),
+      ),
+    ).resolves.toEqual(outcome)
+  })
+
+  it.each([
+    ["no conflicts", {}],
+    ["no conflict named", { conflicts: [] }],
+    [
+      "a field it can't name",
+      { conflicts: [{ field: "nameCy", current: "x" }] },
+    ],
+    ["no current value", { conflicts: [{ field: "colour" }] }],
+    ["a field not changed", { conflicts: [{ field: "nameEn", current: "x" }] }],
+    ["conflicts that are no list", { conflicts: "colour" }],
+  ])(
+    "rejects a conflict refusal with %s as outside the contract",
+    async (_name, params) => {
+      answerFamilyWrite("patch", () => refusal("family.conflict", params))
+
+      const error: unknown = await repositoryFor()
+        .changeFamily(changeOf({ colour: "#00796b" }))
+        .catch((reason: unknown) => reason)
+
+      expect(error).toBeInstanceOf(AppError)
+      expect(error).toMatchObject({
+        kind: "invalid-response",
+        retryable: false,
+      })
+    },
+  )
+
+  it.each([
+    [
+      "a server failure",
+      () => errorEnvelope(500, "server.internal_error"),
+      { kind: "unknown", status: 500 },
+    ],
+    [
+      "an answer outside the contract",
+      () => HttpResponse.json({ name: "x" }),
+      { kind: "invalid-response", retryable: false },
+    ],
+  ])("rejects %s, sending it once", async (_name, answer, expected) => {
+    const sent = answerFamilyWrite("patch", answer)
+
+    const error: unknown = await repositoryFor()
+      .changeFamily(changeOf({ colour: "#00796b" }))
+      .catch((reason: unknown) => reason)
+
+    expect(error).toBeInstanceOf(AppError)
+    expect(error).toMatchObject(expected)
+    expect(sent).toHaveLength(1)
+  })
+
+  it.each([
+    ["nothing changed", {}],
+    ["a change checkFamilyInput refuses", { colour: "teal" }],
+  ])("throws for %s, sending nothing", async (_name, changes) => {
+    const sent = answerFamilyWrite("patch", () => HttpResponse.json({}))
+
+    const error: unknown = await repositoryFor()
+      .changeFamily(changeOf(changes))
+      .catch((reason: unknown) => reason)
+
+    expect(error).toMatchObject({ kind: "unknown" })
+    expect(sent).toEqual([])
+  })
+})
+
+/** Each family write, with input it accepts and the method that sends it. */
+const FAMILY_WRITES = [
+  [
+    "addFamily",
+    "post",
+    (repository: RoadmapRepository, options?: RepositoryReadOptions) =>
+      repository.addFamily(newFamily, options),
+    (each: Sent) => HttpResponse.json(addedFamily(each), { status: 201 }),
+  ],
+  [
+    "changeFamily",
+    "patch",
+    (repository: RoadmapRepository, options?: RepositoryReadOptions) =>
+      repository.changeFamily(changeOf({ colour: "#00796b" }), options),
+    () => HttpResponse.json(FAMILIES[0]),
+  ],
+] as const
+
+describe("ApiRoadmapRepository's family writes, cancelled (STY-134 S1)", () => {
+  it.each(FAMILY_WRITES)(
+    "%s rejects with the abort reason once cancelled before it is sent, sending nothing",
+    async (_name, method, write) => {
+      const sent = answerFamilyWrite(method, () => HttpResponse.json({}))
+      const reason = new DOMException("Cancelled", "AbortError")
+
+      await expect(
+        write(repositoryFor(), { signal: AbortSignal.abort(reason) }),
+      ).rejects.toBe(reason)
+      expect(sent).toEqual([])
+    },
+  )
+
+  it.each(FAMILY_WRITES)(
+    "%s waits for the write's answer once it is sent, however it is cancelled",
+    async (_name, method, write, answer) => {
+      const controller = new AbortController()
+      answerFamilyWrite(method, (each) => {
+        // Cancelled while the write is on its way.
+        controller.abort()
+        return answer(each)
+      })
+
+      const outcome = await write(repositoryFor(), {
+        signal: controller.signal,
+      })
+
+      expect(outcome.status).toBe("saved")
+    },
+  )
+})
+
+describe("ApiRoadmapRepository's family writes, once their answer is lost (STY-134 S2, D4)", () => {
+  /**
+   * Loses the write's answer, then lists `listed(sent)` when the families are read
+   * again.
+   */
+  function loseAnswer(
+    method: "post" | "patch",
+    listed: (sent: Sent | undefined) => Response,
+  ) {
+    const sent = answerFamilyWrite(method, () => HttpResponse.error())
+    const reads = answerGet("/api/v1/tenants/dhcw/families", () =>
+      listed(sent[0]),
+    )
+    return { sent, reads }
+  }
+
+  it("adds: saved, as listed, when the families read again hold its id, read once and never sent again", async () => {
+    const { sent, reads } = loseAnswer("post", (each) =>
+      HttpResponse.json({
+        families: each ? [...FAMILIES, addedFamily(each)] : FAMILIES,
+      }),
+    )
+
+    const outcome = await repositoryFor().addFamily(newFamily)
+
+    expect(outcome).toEqual({
+      status: "saved",
+      family: {
+        id: sent[0]?.body.id,
+        name: { en: "Shared Care", cy: "" },
+        colour: "#00796b",
+      },
+    })
+    expect(reads).toHaveLength(1)
+    expect(sent).toHaveLength(1)
+  })
+
+  it("changes: saved, as listed, when the families read again hold the change, read once and never sent again", async () => {
+    const changed = { ...FAMILIES[0], colour: "#00796b" }
+    const { sent, reads } = loseAnswer("patch", () =>
+      HttpResponse.json({ families: [changed, FAMILIES[1]] }),
+    )
+
+    await expect(
+      repositoryFor().changeFamily(changeOf({ colour: "#00796b" })),
+    ).resolves.toEqual({
+      status: "saved",
+      family: { ...SINGLE_RECORD, colour: "#00796b" },
+    })
+    expect(reads).toHaveLength(1)
+    expect(sent).toHaveLength(1)
+  })
+
+  it("adds: name-taken when another family has its name", async () => {
+    const { sent } = loseAnswer("post", () =>
+      HttpResponse.json({ families: FAMILIES }),
+    )
+
+    await expect(
+      repositoryFor().addFamily({ name: "single record", colour: "#00796b" }),
+    ).resolves.toEqual({ status: "name-taken" })
+    expect(sent).toHaveLength(1)
+  })
+
+  it.each(FAMILY_WRITES)(
+    "%s rejects as the write did when the families read again don't settle it",
+    async (_name, method, write) => {
+      const { sent } = loseAnswer(method, () =>
+        HttpResponse.json({ families: FAMILIES }),
+      )
+
+      const error: unknown = await write(repositoryFor()).catch(
+        (reason: unknown) => reason,
+      )
+
+      expect(error).toMatchObject({ kind: "network", retryable: true })
+      expect(sent).toHaveLength(1)
+    },
+  )
+
+  it.each(FAMILY_WRITES)(
+    "%s is unconfirmed when the families can't be read again",
+    async (_name, method, write) => {
+      const { sent } = loseAnswer(method, () =>
+        errorEnvelope(503, "service.unavailable"),
+      )
+
+      await expect(write(repositoryFor())).resolves.toEqual({
+        status: "unconfirmed",
+      })
+      expect(sent).toHaveLength(1)
+    },
+  )
+})

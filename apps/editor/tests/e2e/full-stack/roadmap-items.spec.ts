@@ -7,7 +7,7 @@ import { LOWRI, expect, signInAs, test } from "./fixtures/test"
 // (`apps/api/tools/seed/roadmaps.py`), through the proxy, the tenant's scope and the
 // slug's UUID, in both views. How each field shows, Welsh details beside English ones
 // included, is held by the page tests and `localise-details.test.ts`, and their mapping
-// by `api-roadmap-repository.test.ts`; here, that the API's items arrive whole. An empty
+// by `api-roadmap-repository-items.test.ts`; here, that the API's items arrive whole. An empty
 // roadmap read from the API is `roadmap-rights.spec.ts`' Viewer's National Data
 // Resource, and a new one's `adding-a-roadmap.spec.ts`'.
 

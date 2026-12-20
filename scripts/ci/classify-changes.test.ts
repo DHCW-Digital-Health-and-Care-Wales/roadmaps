@@ -80,6 +80,10 @@ describe("classify-changes.sh", () => {
       ["build/ci-workflow.test.ts", "build/fixtures/a.json"],
     ],
     ["the dependency audit's accepted findings", ["osv-scanner.toml"]],
+    [
+      "the duplicate-code config and baseline",
+      [".jscpd.json", ".jscpd-baseline.json"],
+    ],
     ["no files", []],
   ])("skips every app's jobs for %s", (_case, paths) => {
     expect(classify(...paths)).toBe(outputs(false, false, false, false))
@@ -183,6 +187,7 @@ describe("classify-changes.sh", () => {
     ["a directory whose name starts as .agents", [".agents-old/a.ts"]],
     ["a directory whose name starts as .claude", [".claudex/a.ts"]],
     ["a directory whose name starts as scripts/agent", ["scripts/agents/a.sh"]],
+    ["a file whose name starts as .jscpd", [".jscpd-other.json"]],
     ["one code file among documentation", ["docs/a.md", "eslint.config.ts"]],
   ])(
     "runs every app's jobs, the images' scan and the infrastructure's checks for %s",

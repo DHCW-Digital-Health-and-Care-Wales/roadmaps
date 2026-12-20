@@ -96,9 +96,11 @@ export const noFixedPausesInTests: Linter.Config = {
 }
 
 /**
- * Cognitive complexity and nesting depth limits (CHO-119): enables only
- * `sonarjs/cognitive-complexity` (not `sonarjs.configs.recommended`, which overlaps
- * `typescript-eslint`, `react-hooks` and `@eslint-react`) and ESLint's built-in
+ * Cognitive complexity, nesting depth and intra-file duplication limits (CHO-119,
+ * CHO-135): enables only `sonarjs/cognitive-complexity`, `sonarjs/no-identical-functions`,
+ * `sonarjs/no-duplicated-branches`, `sonarjs/no-all-duplicated-branches` (keeping
+ * `sonarjs/no-duplicate-string` and `sonarjs.configs.recommended` off, as the latter
+ * overlaps `typescript-eslint`, `react-hooks` and `@eslint-react`) and ESLint's built-in
  * `max-depth`.
  */
 export const complexityRules: Linter.Config = {
@@ -106,6 +108,9 @@ export const complexityRules: Linter.Config = {
   plugins: { sonarjs },
   rules: {
     "sonarjs/cognitive-complexity": ["error", 15],
+    "sonarjs/no-identical-functions": "error",
+    "sonarjs/no-duplicated-branches": "error",
+    "sonarjs/no-all-duplicated-branches": "error",
     "max-depth": ["error", 4],
   },
 }

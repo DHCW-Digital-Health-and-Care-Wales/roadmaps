@@ -78,6 +78,18 @@ minimumReleaseAge: 10080 # minutes
 # 2026-12-18 23:11:44 UTC, when this version is seven days old.
 minimumReleaseAgeExclude:
   - dhcw-design-system@1.8.0
+  # CHO-135 D4: owner-approved temporary exception for jscpd@5.4.4's version-2 token
+  # baseline fingerprints and its 8 platform optionalDependencies. Remove after
+  # 2026-12-24 17:18 UTC, when these versions are seven days old.
+  - jscpd@5.4.4
+  - jscpd-darwin-arm64@5.4.4
+  - jscpd-darwin-x64@5.4.4
+  - jscpd-linux-arm64-gnu@5.4.4
+  - jscpd-linux-arm64-musl@5.4.4
+  - jscpd-linux-x64-gnu@5.4.4
+  - jscpd-linux-x64-musl@5.4.4
+  - jscpd-windows-arm64-msvc@5.4.4
+  - jscpd-windows-x64-msvc@5.4.4
 
 # Dependencies whose install scripts may run. lefthook's is denied: pnpm runs it only
 # when it first builds the package on a machine, so the root package's postinstall runs

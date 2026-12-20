@@ -74,7 +74,8 @@ jobs:
   # backlog's status lines, the worktree, CI and agent scripts, that CI result needs every
   # job, and that infra/ and the hosting runbook hold no internal identifier and pin their
   # step images in lockstep), ShellCheck of the shell scripts, ruff of the Python outside
-  # the API, knip, the API's generated package and the workflows.
+  # the API, knip, the duplicate-code baseline ratchet, the API's generated package and
+  # the workflows.
   repository:
     name: Repository
     runs-on: ubuntu-latest
@@ -105,6 +106,8 @@ jobs:
       - run: pnpm repo:python:lint
       # Unused files, exports and dependencies across the pnpm workspace (knip.jsonc).
       - run: pnpm knip
+      # Polyglot production duplicate-code ratchet against .jscpd-baseline.json (CHO-135).
+      - run: pnpm repo:duplication
       # The API's generated package: its types, its lint, its tests and, against
       # apps/api/openapi.json and openapi-public.json, any drift in what it commits;
       # API: verify holds those documents to the code.

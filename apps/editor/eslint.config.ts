@@ -93,6 +93,7 @@ export default reactAppConfig(
       "src/infrastructure/google-sheets/**",
       "src/infrastructure/google-identity/**",
       "src/domain/roadmap/publish-plan.ts",
+      "src/domain/roadmap/publish-plan.test.ts",
       "src/domain/roadmap/published-state.ts",
       "src/features/roadmaps/editing/use-published-state.ts",
       "tests/fixtures/sheets/**",

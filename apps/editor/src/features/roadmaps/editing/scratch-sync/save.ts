@@ -240,48 +240,6 @@ function finishSaved(
   state.publish("synced")
 }
 
-function finishSaveOutcome(
-  run: ScratchRun,
-  req: SaveRequest,
-  outcome: Exclude<
-    SaveScratchOutcome,
-    { status: "saved" | "version-conflict" }
-  >,
-  save: TrackedSave,
-  version: string,
-): void {
-  const { state, stamp } = run
-  state.inFlightSave = null
-  switch (outcome.status) {
-    case "unconfirmed":
-      state.uncertainSave = { version, mode: req.mode, stamp, ...save }
-      state.autoSyncPausedUntilEdit = true
-      state.publish("synced")
-      break
-    case "unreadable":
-      state.presence.reportPresence(true, { origin: "write" })
-      state.enterUnreadable()
-      break
-    case "roadmap-not-found":
-      state.enterNotFound()
-      return
-    default:
-      state.publish("synced")
-  }
-  finishOutcome(req, outcome)
-}
-
-function postSave(
-  repository: ScratchState["options"]["repository"],
-  roadmap: Roadmap,
-  mode: SaveScratchMode,
-  input: SaveDraftInput,
-): Promise<SaveScratchOutcome> {
-  return mode === "save-draft"
-    ? repository.saveDraft(roadmap, input)
-    : repository.saveAndPublish(roadmap, input)
-}
-
 async function settleSaveOutcome(
   run: ScratchRun,
   req: SaveRequest,
@@ -290,6 +248,8 @@ async function settleSaveOutcome(
   scratchVersion: string,
 ): Promise<void> {
   const { state } = run
+  // A saved draft still tracks undos while its read-back runs.
+  if (saveOutcome.status !== "saved") state.inFlightSave = null
   switch (saveOutcome.status) {
     case "saved": {
       beforeReadBack(state, saveOutcome)
@@ -302,63 +262,86 @@ async function settleSaveOutcome(
         : ({ settleNow: true } as const)
       if (!run.current()) return
       finishSaved(state, saveState, after)
-      finishOutcome(req, saveOutcome)
-      return
+      break
     }
     case "version-conflict":
-      state.inFlightSave = null
       await handleVersionConflict(run)
-      finishOutcome(req, saveOutcome)
+      break
+    case "roadmap-not-found":
+      state.enterNotFound()
       return
+    case "unconfirmed":
+      state.uncertainSave = {
+        version: scratchVersion,
+        mode: req.mode,
+        stamp: run.stamp,
+        ...saveState,
+      }
+      state.autoSyncPausedUntilEdit = true
+      state.publish("synced")
+      break
+    case "unreadable":
+      state.presence.reportPresence(true, { origin: "write" })
+      state.enterUnreadable()
+      break
     default:
-      finishSaveOutcome(run, req, saveOutcome, saveState, scratchVersion)
+      state.publish("synced")
   }
+  finishOutcome(req, saveOutcome)
 }
 
 async function executeSave(
   run: ScratchRun,
   req: SaveRequest,
-  roadmap: Roadmap,
-  toSave: RoadmapChanges,
-  saveState: TrackedSave,
-  progress: { reachedSaveCall: boolean },
+  consumedEarlierSave: SaveScratchMode | null,
 ): Promise<void> {
   const { state } = run
+  const started = startSave(state, req, consumedEarlierSave)
+  if (!started) return
+  const { roadmap, toSave, saveState } = started
   const { repository } = state.options
 
-  // Keep the awaits together: a fully synced Save must reach POST in this turn,
-  // with every `run.current()` check synchronously adjacent to the next write.
-  const tagRequests = state.unresolvedTags(toSave)
-  if (tagRequests.length > 0) {
-    const tagOutcome = await repository.resolveTags(tagRequests)
-    if (!run.current() || !acceptTags(state, req, tagOutcome)) return
-  }
-
-  const rev = revisionToWrite(state, roadmap, toSave)
-  if (rev !== null) {
-    const writeOutcome = await writeScratch(state, roadmap, toSave, rev)
-    if (!run.current()) return
-    if (writeOutcome.status === "version-conflict") {
-      state.inFlightSave = null
-      await handleVersionConflict(run)
-      finishOutcome(req, { status: "version-conflict" })
-      return
+  let reachedSaveCall = false
+  try {
+    // Keep the awaits together: a fully synced Save must reach POST in this turn,
+    // with every `run.current()` check synchronously adjacent to the next write.
+    const tagRequests = state.unresolvedTags(toSave)
+    if (tagRequests.length > 0) {
+      const tagOutcome = await repository.resolveTags(tagRequests)
+      if (!run.current() || !acceptTags(state, req, tagOutcome)) return
     }
-    if (!acceptSaveWrite(state, req, writeOutcome, toSave, rev)) return
+
+    const rev = revisionToWrite(state, roadmap, toSave)
+    if (rev !== null) {
+      const writeOutcome = await writeScratch(state, roadmap, toSave, rev)
+      if (!run.current()) return
+      if (writeOutcome.status === "version-conflict") {
+        state.inFlightSave = null
+        await handleVersionConflict(run)
+        finishOutcome(req, { status: "version-conflict" })
+        return
+      }
+      if (!acceptSaveWrite(state, req, writeOutcome, toSave, rev)) return
+    }
+
+    const input = saveInput(state, req.options, toSave)
+    reachedSaveCall = true
+    const saveOutcome =
+      req.mode === "save-draft"
+        ? await repository.saveDraft(roadmap, input)
+        : await repository.saveAndPublish(roadmap, input)
+    if (!run.current()) return
+
+    await settleSaveOutcome(
+      run,
+      req,
+      saveOutcome,
+      saveState,
+      input.scratchVersion,
+    )
+  } catch (caught) {
+    saveFailed(run, req, saveState, reachedSaveCall, caught)
   }
-
-  const input = saveInput(state, req.options, toSave)
-  progress.reachedSaveCall = true
-  const saveOutcome = await postSave(repository, roadmap, req.mode, input)
-  if (!run.current()) return
-
-  await settleSaveOutcome(
-    run,
-    req,
-    saveOutcome,
-    saveState,
-    input.scratchVersion,
-  )
 }
 
 /** Resolve active tags (D2/D9), PUT only if needed, then Save or Save and publish (D6/D16). */
@@ -386,13 +369,5 @@ export async function runSave(
     if (result === "consumed") consumedEarlierSave = earlierMode
   }
 
-  const started = startSave(state, req, consumedEarlierSave)
-  if (!started) return
-  const { roadmap, toSave, saveState } = started
-  const progress = { reachedSaveCall: false }
-  try {
-    await executeSave(run, req, roadmap, toSave, saveState, progress)
-  } catch (caught) {
-    saveFailed(run, req, saveState, progress.reachedSaveCall, caught)
-  }
+  await executeSave(run, req, consumedEarlierSave)
 }

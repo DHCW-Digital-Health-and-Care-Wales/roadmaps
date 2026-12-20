@@ -1,6 +1,6 @@
 # CHO-137: Remove `CHO-119` refactoring bloat and non-discriminating tests in roadmaps editing
 
-- **Status**: Proposed — owner-accepted cleanup of return bags, shallow splits and non-discriminating tests audited across `CHO-122`–`CHO-125` and `CHO-128`
+- **Status**: Done — removed ~2,000 LOC of `CHO-119` refactoring bloat and 8 shallow modules across roadmaps editing behind unchanged public seams, replaced non-discriminating guard tests, and passed the editor and full-stack verification gates
 - **Type**: Refactor
 - **Area**: Domain + Features/UI
 - **Epic**: standalone
@@ -63,21 +63,21 @@ wc -l \
 
 ### S1: Scratch sync, pending changes and publishing orchestration drop shallow splits and return bags
 
-**Given** the roadmaps editing modules touched by [CHO-122](../_archive/chores/CHO-122-clean-scratch-sync-tail-and-deepen-scratch-sync-hook.md), [CHO-123](../_archive/chores/CHO-123-decompose-pending-changes-and-its-test-suite.md) and [CHO-124](../_archive/chores/CHO-124-decompose-roadmap-publishing-and-save-orchestration.md)
+**Given** the roadmaps editing modules touched by [CHO-122](CHO-122-clean-scratch-sync-tail-and-deepen-scratch-sync-hook.md), [CHO-123](CHO-123-decompose-pending-changes-and-its-test-suite.md) and [CHO-124](CHO-124-decompose-roadmap-publishing-and-save-orchestration.md)
 **When** the unnecessary single-caller sub-hooks, parameter/return bags, and fragmented save/settlement wrappers named in Measurement are collapsed back into their owning modules
 **Then** `use-scratch-sync-hydration.ts`, `use-scratch-sync-refetches.ts` and `pending-changes/save-undos.ts` are removed, `RoadmapPublishing`, `usePublishConfirmation`, `usePublish`, `useControllerSave`, `scratch-sync/save.ts` and `pending-changes/settlement.ts` keep their existing public exports and behaviour with materially lower LOC, and the existing cohesive extractions (`writes.ts`, `publication.ts`, `hydration.ts`, `unsynced-changes.ts`, `publish-outcome-notice.tsx`, `sheets-publish.ts`, `use-publishing-notices.ts`, `use-roadmap-discard.ts`) are preserved.
 
 ### S2: API publication review hooks drop flat reducer sync boilerplate and dead paths
 
-**Given** the three API publication hooks refactored by [CHO-125](../_archive/chores/CHO-125-consolidate-api-publication-review-hook-state.md)
+**Given** the three API publication hooks refactored by [CHO-125](CHO-125-consolidate-api-publication-review-hook-state.md)
 **When** the flat `useReducer` + double-evaluated render-phase `sync` boilerplate, `createInitial*State` bags, single-caller `UnpublishWriteDeps` extractions, dead `"keep-open"` path, and trivial `publication-dialog-scope.ts` wrappers are replaced with direct `useState` (and, where shared notice retention earns its keep, one cohesive notice helper/hook) while preserving `settle-publication-write.ts`, `publish-snapshot-write.ts` and `classifyPublishConflict`
 **Then** all three hooks preserve their public signatures, permission-loss, scope-change, conflict and stale-read invariants with materially lower LOC and zero dead settlement branches.
 
 ### S3: Item editing and form-field modules drop single-caller command layers, section shells and zero-cog bags
 
-**Given** the item-editing and form-field modules refactored by [CHO-128](../_archive/chores/CHO-128-refactor-item-editing-and-form-field-modules.md)
+**Given** the item-editing and form-field modules refactored by [CHO-128](CHO-128-refactor-item-editing-and-form-field-modules.md)
 **When** `details-commands.ts`, `tags-editor-sections.tsx`, `tags-messages.ts`, `use-editable-item.ts` and `edit-form-validation.ts` are collapsed into their owning modules (keeping `edit-form-fields.ts`, `edit-form-field-row.tsx`'s `DateInputField`, `lengthError`/`dateError`/`fieldError`, and direct per-key handlers beside `DetailsEditor` replacing `keyOutcome` / `enterKeyOutcome` / `backspaceKeyOutcome` / `arrowUpKeyOutcome` / `arrowDownKeyOutcome`) and `use-item-dialog.ts` drops its micro-wrappers and `DistributiveOmit` workaround
-**Then** public component/hook props remain unchanged, every keyboard, paste, focus-return and validation behaviour stays identical, and if [CHO-136](CHO-136-consolidate-editor-component-interface-refactors-from-cho-119.md) is still live its Measurement paths are kept accurate.
+**Then** public component/hook props remain unchanged, every keyboard, paste, focus-return and validation behaviour stays identical, and if [CHO-136](../../chores/CHO-136-consolidate-editor-component-interface-refactors-from-cho-119.md) is still live its Measurement paths are kept accurate.
 
 ### S4: Non-discriminating and redundant editing tests are replaced with discriminating coverage
 
@@ -94,11 +94,34 @@ wc -l \
 ## Decisions
 
 - **D1** (owner, 2026-12-20, `CHO-119` post-delivery audit): group the 13 audited `CHO-119` PRs into four area-scoped `Proposed` cleanup chores (`CHO-137`–`CHO-140`) that preserve public interfaces and focus on removing single-caller return/parameter bags, shallow file/wrapper splits and non-discriminating test bloat.
-- **D2** (agent, 2026-12-20): keep `EditFormField<F>` and `EditableItemProps` public interfaces unchanged here; optional public-interface changes stay in [CHO-136](CHO-136-consolidate-editor-component-interface-refactors-from-cho-119.md) (Q2–Q3).
+- **D2** (agent, 2026-12-20): keep `EditFormField<F>` and `EditableItemProps` public interfaces unchanged here; optional public-interface changes stay in [CHO-136](../../chores/CHO-136-consolidate-editor-component-interface-refactors-from-cho-119.md) (Q2–Q3).
 
 ## Out of scope
 
-- Public component and type interface changes (`EditFormField<F>`, `EditableItemProps`), owned by [CHO-136](CHO-136-consolidate-editor-component-interface-refactors-from-cho-119.md).
+- Public component and type interface changes (`EditFormField<F>`, `EditableItemProps`), owned by [CHO-136](../../chores/CHO-136-consolidate-editor-component-interface-refactors-from-cho-119.md).
 - Any user-visible UI, copy, focus or behaviour change.
-- Retiring Google Sheets publishing modules, owned by [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md).
+- Retiring Google Sheets publishing modules, owned by [EPC-028](../../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md).
 - Changes to `.agents/skills/quality-review/SKILL.md` (handled separately by the owner).
+
+## Delivery
+
+### Departures
+
+- S2 renamed `publication-dialog-scope.ts` to `use-publication-notice.ts` (taking an explicit `isRefusal` predicate per caller) and unified both publication write flows on `PublicationDialogSettlement = "close" | "keep-open"` (dropping the dead `"expired"` settlement value).
+- S2 keeps a private `useLatestDraft` in `use-snapshot-publication-review.ts`. It reconciles the latest version learned during a conflict or reconnect with later list reads and looks up metadata in the current person's tenant cache. Inlining this concern pushed the review hook above the complexity limit.
+- S3 keeps a local `dialogProps` function for the two item forms. React Compiler rejected passing the opener ref through it, so the caller attaches the opener after TypeScript infers the add or edit props.
+- S3 shares the live region and its repeated-announcement behaviour between Tags and Details in `opening-field.tsx`, outside the fixed measurement list. Each field still owns its Undo button, message and focus handling.
+
+### Contract for dependents
+
+Public component props, hook signatures and the pending-changes facade are unchanged. No change to the shared data source, Sheets writes, API calls or user-facing text. CHO-136 retains the optional interface decisions.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S1       | `scratch-sync-save.test.ts`, `pending-changes-settlement.test.ts` and `use-publish-draft-save.test.tsx` cover queued writes, undo rebasing, conflicts and deferred saves.                                                                                                                                                                                                                                                                                                                        |
+| S2       | `use-publish-snapshot.test.tsx`, `use-snapshot-publication-review.test.tsx` and `use-unpublish-roadmap.test.tsx` cover pinned targets, reconnect, access changes, conflicts and stale answers.                                                                                                                                                                                                                                                                                                   |
+| S3       | `roadmap-detail-page-details.test.tsx`, `roadmap-detail-page-tags.test.tsx`, `roadmap-detail-page-last-updated.test.tsx` and the browser focus and accessibility suites exercise key handling, paste, validation and focus return.                                                                                                                                                                                                                                                               |
+| S4       | Removing the tag and PUT guards separately caused a second PUT and an unexpected Save POST respectively. In both publication suites disabling permission closure or scope closure left the dialog open. Bypassing the write scope changed the cached publication in each case. Removing same-session retention lost the refusal on detach, ignoring let-go retained it on person mismatch, and skipping the unpublish refusal handler lost its notice. All cases passed again after restoration. |
+| S5       | Local workspace and editor verification, including React Compiler coverage and browser suites.                                                                                                                                                                                                                                                                                                                                                                                                   |

@@ -14,6 +14,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible"
+import { cn } from "@/lib/utils"
 
 import { FieldError } from "../components/field-error"
 
@@ -150,5 +151,33 @@ export function OpeningField({
         {children(setControl)}
       </CollapsibleContent>
     </Collapsible>
+  )
+}
+
+/** Announce a change to the open field and offer Undo beside the message. */
+export function OpeningFieldStatus({
+  serial,
+  text,
+  quiet,
+  children,
+}: {
+  serial: number | undefined
+  text: string
+  quiet: boolean
+  children: ReactNode
+}) {
+  return (
+    <div
+      className={cn(
+        "flex flex-wrap items-center gap-x-3 gap-y-1.5 text-body-xs",
+        quiet && "sr-only",
+      )}
+    >
+      <p role="status">
+        {/* A new node each time, so a message said twice is announced twice. */}
+        <span key={serial}>{text}</span>
+      </p>
+      {children}
+    </div>
   )
 }

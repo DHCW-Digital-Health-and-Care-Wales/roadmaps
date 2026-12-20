@@ -15,6 +15,9 @@ import {
   DialogFooter,
   DialogForm,
 } from "@/components/ui/dialog"
+import { isCalendarDate } from "@/domain/roadmap/calendar-date"
+import { tooLong } from "@/domain/roadmap/field-length"
+import { tagsOf } from "@/domain/roadmap/roadmap-changes"
 
 import { EditFormFieldRow } from "./edit-form-field-row"
 import type {
@@ -23,7 +26,6 @@ import type {
   FieldControl,
   FieldError,
 } from "./edit-form-fields"
-import { formatFieldError, validateEditForm } from "./edit-form-validation"
 import { EditingHoldAlert } from "./editing-hold-alert"
 import { useEditingHold } from "./editing-hold-context"
 
@@ -64,6 +66,58 @@ export interface EditFormProps<F extends string> {
    * held anywhere (STY-155 S2).
    */
   adds?: boolean | undefined
+}
+
+function lengthError<F extends string>(
+  field: EditFormField<F>,
+  value: string,
+  opened: string,
+): FieldError | null {
+  const max = field.maxLength
+  if (max === undefined || value === opened) return null
+  if (!field.tags) return tooLong(value, max) ? { kind: "tooLong", max } : null
+  const kept = new Set(tagsOf(opened))
+  const hasLongAddedTag = tagsOf(value).some(
+    (tag) => !kept.has(tag) && tooLong(tag, max),
+  )
+  return hasLongAddedTag ? { kind: "tagTooLong", max } : null
+}
+
+function dateError(
+  date: { today: () => string },
+  value: string,
+  opened: string,
+  badInput: boolean,
+): FieldError | null {
+  if (badInput || (value !== "" && !isCalendarDate(value))) {
+    return "dateInvalid"
+  }
+  if (value === opened) return null
+  // Both `YYYY-MM-DD`, so they compare as text.
+  return value > date.today() ? "dateInFuture" : null
+}
+
+/**
+ * What keeps `field` from being confirmed with `value`, trimmed: a required field with
+ * nothing in it, text changed from `opened` to more than its `maxLength`, a tag more
+ * than it that the field did not open with, a date the browser couldn't read (a
+ * half-typed one reads as none), or a date changed from `opened` to one after today. A
+ * value left as it opened is no edit, so one already too long, or a date already after
+ * today, never holds up the other fields; a form that adds opens on nothing held, so
+ * gives `opened` as `""`.
+ */
+function fieldError<F extends string>(
+  field: EditFormField<F>,
+  {
+    value,
+    opened,
+    badInput,
+  }: { value: string; opened: string; badInput: boolean },
+): FieldError | null {
+  if (field.required && value === "") return field.required
+  const length = lengthError(field, value, opened)
+  if (length) return length
+  return field.date ? dateError(field.date, value, opened, badInput) : null
 }
 
 /**
@@ -120,102 +174,92 @@ export function EditForm<F extends string>({
     }))
   }
 
-  /**
-   * The values to confirm, each changed since the form opened; or `null`, with each
-   * field's error shown and focus on the first, when a field keeps the form open.
-   */
-  const confirmed = (): ChangedValues<F> | null => {
-    const result = validateEditForm(fields, values, opened, {
-      adds,
-      isBadInput: (name) =>
-        controlsRef.current.get(name)?.validity.badInput ?? false,
-    })
-    if (!result.ok) {
-      setErrors(result.errors)
-      controlsRef.current.get(result.firstInvalid)?.focus()
-      return null
+  const confirm = (done: EditFormProps<F>["onDone"]) => {
+    if (editingHeld) return
+    const invalid: Partial<Record<F, FieldError>> = {}
+    const changed: ChangedValues<F> = {}
+    for (const field of fields) {
+      const { name, fixed } = field
+      const value = values[name].trim()
+      const initialValue = opened[name].trim()
+      const error = fieldError(field, {
+        value,
+        opened: adds ? "" : initialValue,
+        badInput: controlsRef.current.get(name)?.validity.badInput ?? false,
+      })
+      if (error) {
+        invalid[name] = error
+      } else if (!fixed && value !== initialValue) {
+        changed[name] = value
+      }
     }
-    setErrors({})
-    return result.changed
+    setErrors(invalid)
+    const firstInvalid = fields.find(({ name }) => invalid[name])
+    if (firstInvalid !== undefined) {
+      controlsRef.current.get(firstInvalid.name)?.focus()
+      return
+    }
+    done(changed)
   }
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (editingHeld) return
-    const changed = confirmed()
-    if (changed) onDone(changed)
+    confirm(onDone)
   }
 
   return (
     <DialogForm aria-labelledby={labelledBy} noValidate onSubmit={submit}>
       <DialogBody>
-        {fields.map((field) => (
-          <EditFormFieldRow
-            key={field.name}
-            field={field}
-            controlId={`${id}-${field.name}`}
-            value={values[field.name]}
-            isInitial={values[field.name] === opened[field.name]}
-            errorMessage={formatFieldError(errors[field.name], t)}
-            onControlRef={(control) => {
-              registerControl(field.name, control)
-            }}
-            onChange={(next) => {
-              updateValue(field.name, next)
-            }}
-          />
-        ))}
+        {fields.map((field) => {
+          const error: FieldError | undefined = errors[field.name]
+          const errorMessage = !error
+            ? undefined
+            : typeof error === "string"
+              ? t(`roadmaps.edit.${error}`)
+              : t(`roadmaps.edit.${error.kind}`, { max: error.max })
+          return (
+            <EditFormFieldRow
+              key={field.name}
+              field={field}
+              controlId={`${id}-${field.name}`}
+              value={values[field.name]}
+              isInitial={values[field.name] === opened[field.name]}
+              errorMessage={errorMessage}
+              onControlRef={(control) => {
+                registerControl(field.name, control)
+              }}
+              onChange={(next) => {
+                updateValue(field.name, next)
+              }}
+            />
+          )
+        })}
         {note}
       </DialogBody>
-      <EditFormFooter
-        editingHeld={editingHeld}
-        confirmLabel={confirmLabel}
-        another={
-          another && {
-            label: another.label,
-            onClick: () => {
-              const changed = confirmed()
-              if (changed) another.onDone(changed)
-            },
-          }
-        }
-      />
-    </DialogForm>
-  )
-}
-
-function EditFormFooter({
-  editingHeld,
-  confirmLabel,
-  another,
-}: {
-  editingHeld: boolean
-  confirmLabel: string | undefined
-  another: { label: string; onClick: () => void } | undefined
-}) {
-  const { t } = useTranslation()
-  return (
-    <DialogFooter>
-      {editingHeld && (
-        <div className="basis-full">
-          <EditingHoldAlert />
-        </div>
-      )}
-      <Button type="submit" disabled={editingHeld} focusableWhenDisabled>
-        {confirmLabel ?? t("roadmaps.edit.done")}
-      </Button>
-      {another && (
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={editingHeld}
-          focusableWhenDisabled
-          onClick={another.onClick}
-        >
-          {another.label}
+      <DialogFooter>
+        {editingHeld && (
+          <div className="basis-full">
+            <EditingHoldAlert />
+          </div>
+        )}
+        <Button type="submit" disabled={editingHeld} focusableWhenDisabled>
+          {confirmLabel ?? t("roadmaps.edit.done")}
         </Button>
-      )}
-      <DialogClose type="button">{t("common.cancel")}</DialogClose>
-    </DialogFooter>
+        {another && (
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={editingHeld}
+            focusableWhenDisabled
+            onClick={() => {
+              confirm(another.onDone)
+            }}
+          >
+            {another.label}
+          </Button>
+        )}
+        <DialogClose type="button">{t("common.cancel")}</DialogClose>
+      </DialogFooter>
+    </DialogForm>
   )
 }

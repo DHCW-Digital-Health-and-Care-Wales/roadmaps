@@ -6,8 +6,7 @@ import { useLanguage } from "@/i18n"
 
 import { DetailList } from "../components/detail-list"
 import { showEnglishDetails } from "../localise-details"
-import { orBlank } from "./details-commands"
-import { identify } from "./details-outline"
+import { identify, type EditorLine } from "./details-outline"
 import { DetailsEditor } from "./details-outline-editor"
 import { OpeningField } from "./opening-field"
 
@@ -31,6 +30,13 @@ export interface DetailsFieldProps {
   error?: string | undefined
   /** The field's button, which the form focuses when the details keep it open. */
   ref?: Ref<HTMLButtonElement> | undefined
+}
+
+const BLANK: DetailLine = { text: "", level: 0 }
+
+/** The list always holds a detail to write in: an empty one, when it holds no other (D19). */
+function orBlank(lines: readonly EditorLine[]): EditorLine[] {
+  return lines.length > 0 ? [...lines] : [identify(BLANK)]
 }
 
 /**

@@ -72,7 +72,7 @@ Without a mechanical check, duplicated JSX shells, error-handling blocks and hel
 
 ## Out of scope
 
-- Refactoring any baselined production clone (including API publication dialog/notice shells, API DTO mappers isolated by `import-linter`, cross-app `language-preference.ts`, or modules owned by [CHO-119](../../chores/CHO-119-enforce-cognitive-complexity-and-nesting-limits-across-typescript.md) sub-chores or retiring `EPC-028` Sheets code).
+- Refactoring any baselined production clone (including API publication dialog/notice shells, API DTO mappers isolated by `import-linter`, cross-app `language-preference.ts`, or modules owned by [CHO-119](CHO-119-enforce-cognitive-complexity-and-nesting-limits-across-typescript.md) sub-chores or retiring `EPC-028` Sheets code).
 - Enabling `sonarjs/no-duplicate-string`, `sonarjs.configs.recommended`, `jscpd` test scanning, Type-2 `--ignore-identifiers`, AST `--similarity`, or `jscpd`'s dead-code, semantic or complexity modes.
 - Adding `jscpd` to `lefthook.yml` pre-commit hooks.
 

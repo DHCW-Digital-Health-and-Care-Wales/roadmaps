@@ -19,9 +19,9 @@ import { AppError, isAppError } from "@/lib/errors"
 
 import { ApiError } from "../api-error"
 import { zChoiceNotListedParams } from "../save-refusals"
+import type { TenantApiContext } from "../tenant-api-context"
 import { toRoadmap } from "../to-roadmap"
 import { createUuid7 } from "../uuid7"
-import type { TenantApiContext } from "./context"
 
 /**
  * The fields a new roadmap's `roadmap.choice_not_listed` names: at least one, and no

@@ -24,7 +24,6 @@ import type {
 } from "@/domain/roadmap/roadmap-repository"
 
 import type { ApiHttpClient } from "./api-http-client"
-import type { TenantApiContext } from "./api-roadmap/context"
 import {
   createRoadmapItemsResource,
   type RoadmapItemsResource,
@@ -42,6 +41,7 @@ import {
   createRoadmapItemsRevisionStore,
   type RoadmapItemsRevisionStore,
 } from "./roadmap-items-revisions"
+import { createTenantApiContext } from "./tenant-api-context"
 
 interface ApiRoadmapRepositoryOptions {
   http: ApiHttpClient
@@ -70,10 +70,7 @@ export class ApiRoadmapRepository implements RoadmapRepository {
     tenantSlug,
     itemsRevisions = createRoadmapItemsRevisionStore(),
   }: ApiRoadmapRepositoryOptions) {
-    const context: TenantApiContext = {
-      http,
-      tenantPath: `/tenants/${encodeURIComponent(tenantSlug)}`,
-    }
+    const context = createTenantApiContext(http, tenantSlug)
     this.#roadmaps = createRoadmapsResource(context)
     this.#lists = createListsResource(context)
     this.#items = createRoadmapItemsResource({

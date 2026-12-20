@@ -120,11 +120,11 @@ function saveFailed(
   state.inFlightSave = null
   const caughtError = toAppError(caught)
   // On POST …/save-and-publish, a first-send 403 never lands on the server (a
-  // replayed 403 after a lost answer returns `unconfirmed` from `#postSave`) and may
-  // reflect publish-only permission loss while edit access still holds (ADR-019,
-  // STY-217): keep phase synced (letting the caller's read-back drive 1A4 via
-  // syncAccess if canEdit also ended) and let the drain loop strip any transient
-  // lastUpdated overwrite.
+  // replayed 403 after a lost answer settles as `unconfirmed` in the scratch
+  // repository) and may reflect publish-only permission loss while edit access still
+  // holds (ADR-019, STY-217): keep phase synced (letting the caller's read-back drive
+  // 1A4 via syncAccess if canEdit also ended) and let the drain loop strip any
+  // transient lastUpdated overwrite.
   if (
     reachedSaveCall &&
     req.mode === "save-and-publish" &&

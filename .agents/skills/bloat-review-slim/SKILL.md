@@ -16,7 +16,8 @@ paths that catch no new failure. Compare existing coverage at the most appropria
 seam using `docs/operations/testing-standards.md`. Keep checks that verify distinct
 wiring or contracts or guard against serious risks, even when paths overlap.
 
-Give me a read-only verdict in chat. Rank findings by cost, cite file and line,
-propose the smallest useful cut and show what still protects the behaviour.
+Give me a read-only verdict in chat. Recommend the largest safe cuts first.
+For each, cite file and line, explain what we save and show what still protects
+the behaviour.
 Separate substantive findings from nits, revisit earlier findings on recheck and
 flag anything you couldn't assess.

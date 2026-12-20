@@ -159,58 +159,72 @@ function isPureContextReader(fn: t.Function): boolean {
   return state.sawUse && !state.impure
 }
 
-function topLevelHooks(
-  ast: t.File,
-): { name: string; fn: t.Function; loc: SourceLocation | null }[] {
-  const hooks: { name: string; fn: t.Function; loc: SourceLocation | null }[] =
-    []
+interface TopLevelHook {
+  name: string
+  fn: t.Function
+  loc: SourceLocation | null
+}
 
-  for (const statement of ast.program.body) {
-    const declaration =
-      statement.type === "ExportNamedDeclaration" ||
-      statement.type === "ExportDefaultDeclaration"
-        ? statement.declaration
-        : statement
-    if (!declaration) continue
+function unwrapStatementDeclaration(statement: t.Statement): t.Node | null {
+  if (
+    statement.type === "ExportNamedDeclaration" ||
+    statement.type === "ExportDefaultDeclaration"
+  ) {
+    return statement.declaration ?? null
+  }
+  return statement
+}
 
-    if (
-      declaration.type === "FunctionDeclaration" &&
-      declaration.id?.name &&
-      HOOK_NAME.test(declaration.id.name)
-    ) {
-      hooks.push({
+function hookFromDeclarator(
+  declarator: t.VariableDeclarator,
+): TopLevelHook | null {
+  if (
+    declarator.id.type !== "Identifier" ||
+    !HOOK_NAME.test(declarator.id.name) ||
+    !declarator.init
+  ) {
+    return null
+  }
+  const init = unwrapExpression(declarator.init)
+  if (
+    init.type !== "ArrowFunctionExpression" &&
+    init.type !== "FunctionExpression"
+  ) {
+    return null
+  }
+  return {
+    name: declarator.id.name,
+    fn: init,
+    loc: init.loc ?? null,
+  }
+}
+
+function hooksFromStatement(statement: t.Statement): TopLevelHook[] {
+  const declaration = unwrapStatementDeclaration(statement)
+  if (!declaration) return []
+
+  if (
+    declaration.type === "FunctionDeclaration" &&
+    declaration.id?.name &&
+    HOOK_NAME.test(declaration.id.name)
+  ) {
+    return [
+      {
         name: declaration.id.name,
         fn: declaration,
         loc: declaration.loc ?? null,
-      })
-      continue
-    }
-
-    if (declaration.type === "VariableDeclaration") {
-      for (const declarator of declaration.declarations) {
-        if (
-          declarator.id.type !== "Identifier" ||
-          !HOOK_NAME.test(declarator.id.name) ||
-          !declarator.init
-        ) {
-          continue
-        }
-        const init = unwrapExpression(declarator.init)
-        if (
-          init.type === "ArrowFunctionExpression" ||
-          init.type === "FunctionExpression"
-        ) {
-          hooks.push({
-            name: declarator.id.name,
-            fn: init,
-            loc: init.loc ?? null,
-          })
-        }
-      }
-    }
+      },
+    ]
   }
 
-  return hooks
+  if (declaration.type !== "VariableDeclaration") return []
+  return declaration.declarations
+    .map(hookFromDeclarator)
+    .filter((hook): hook is TopLevelHook => hook !== null)
+}
+
+function topLevelHooks(ast: t.File): TopLevelHook[] {
+  return ast.program.body.flatMap(hooksFromStatement)
 }
 
 /**

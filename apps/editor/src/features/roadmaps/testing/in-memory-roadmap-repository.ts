@@ -28,6 +28,7 @@ import {
   heldPublishedState,
   needsItems,
   planPublishedStateWrite,
+  type PublishedStateChange,
   type PublishedStateOutcome,
   type PublishedStateRow,
   type PublishProblem,
@@ -340,6 +341,66 @@ export function createInMemoryRoadmapRepository(
     return lists.families
   }
 
+  type PublishedStateWritePlan = Extract<
+    ReturnType<typeof planPublishedStateWrite>,
+    { kind: "write" }
+  >
+
+  const applyPublishedState = (
+    row: Roadmap,
+    change: PublishedStateChange,
+    plan: PublishedStateWritePlan,
+  ) => {
+    if (plan.writeState) {
+      row.published = change.published
+      writtenOver.delete(row)
+    }
+    if (plan.writes) apply(row, plan.writes)
+  }
+
+  const overwritePublishedState = (
+    row: Roadmap,
+    plan: PublishedStateWritePlan,
+  ) => {
+    // A co-lead's text over the state, the first value written.
+    if (plan.writeState) {
+      row.published = false
+      writtenOver.set(row, null)
+    } else if (plan.writes) {
+      overwriteFirst(row, plan.writes)
+    }
+  }
+
+  const settlePublishedStateWrite = (
+    loaded: Roadmap,
+    change: PublishedStateChange,
+    row: Roadmap,
+    plan: PublishedStateWritePlan,
+    rowsOf: () => Roadmap[],
+  ): PublishedStateOutcome => {
+    if (write !== undefined && "fails" in write) {
+      throw new AppError(write.fails)
+    }
+    if (write?.lost !== "not-applied") applyPublishedState(row, change, plan)
+    if (write === undefined) return { status: "set" }
+    if (write.lost === "partly-applied") overwritePublishedState(row, plan)
+    if (write.lost === "reread-fails") {
+      rereadFails = true
+      return { status: "unconfirmed" }
+    }
+    const again = rowsOf()
+    const at = again[findLoadedRow(loaded, change, again.map(stateRow))]
+    return settleHeldWrite(
+      heldPublishedState(
+        change,
+        plan,
+        at && stateRow(at),
+        plan.writes ? snapshotOf(at) : null,
+      ),
+      "set",
+    )
+  }
+
   return {
     coLead(edit) {
       if (roadmaps instanceof AppError) throw roadmaps
@@ -393,14 +454,10 @@ export function createInMemoryRoadmapRepository(
           rereadFails = true
           return { status: "unconfirmed" as const }
         }
-        switch (heldWrites(plan.writes, snapshotOf(kept(list, roadmapId)))) {
-          case "all":
-            return { status: "published" as const }
-          case "none":
-            throw new AppError("network")
-          case "some":
-            return { status: "unconfirmed" as const }
-        }
+        return settleHeldWrite(
+          heldWrites(plan.writes, snapshotOf(kept(list, roadmapId))),
+          "published",
+        )
       }),
     addRoadmap: (input, { signal } = {}) =>
       respond(signal, (list): NewRoadmapOutcome => {
@@ -510,46 +567,7 @@ export function createInMemoryRoadmapRepository(
         )
         if (plan.kind === "settled") return plan.outcome
         signal?.throwIfAborted()
-
-        if (write !== undefined && "fails" in write) {
-          throw new AppError(write.fails)
-        }
-        if (write?.lost !== "not-applied") {
-          if (plan.writeState) {
-            row.published = change.published
-            writtenOver.delete(row)
-          }
-          if (plan.writes) apply(row, plan.writes)
-        }
-        if (write === undefined) return { status: "set" }
-        if (write.lost === "partly-applied") {
-          // A co-lead's text over the state, the first value written.
-          if (plan.writeState) {
-            row.published = false
-            writtenOver.set(row, null)
-          } else if (plan.writes) overwriteFirst(row, plan.writes)
-        }
-        if (write.lost === "reread-fails") {
-          rereadFails = true
-          return { status: "unconfirmed" }
-        }
-        const again = rowsOf()
-        const at = again[findLoadedRow(loaded, change, again.map(stateRow))]
-        switch (
-          heldPublishedState(
-            change,
-            plan,
-            at && stateRow(at),
-            plan.writes ? snapshotOf(at) : null,
-          )
-        ) {
-          case "all":
-            return { status: "set" }
-          case "none":
-            throw new AppError("network")
-          case "some":
-            return { status: "unconfirmed" }
-        }
+        return settlePublishedStateWrite(loaded, change, row, plan, rowsOf)
       }),
   }
 }
@@ -656,6 +674,20 @@ function setItemValue(
     item.title = { ...item.title, en: value }
   } else {
     item[field] = value === "" ? null : { en: value, cy: item[field]?.cy ?? "" }
+  }
+}
+
+function settleHeldWrite<S extends "published" | "set">(
+  held: "all" | "none" | "some",
+  okStatus: S,
+): { status: S | "unconfirmed" } {
+  switch (held) {
+    case "all":
+      return { status: okStatus }
+    case "none":
+      throw new AppError("network")
+    case "some":
+      return { status: "unconfirmed" }
   }
 }
 

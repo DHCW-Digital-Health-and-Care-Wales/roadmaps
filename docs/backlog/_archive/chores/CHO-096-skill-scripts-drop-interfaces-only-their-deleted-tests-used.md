@@ -66,7 +66,7 @@ recorded in Delivery).
 
 ## Decisions
 
-- **D1** (owner, 2026-12-19, `CHO-119` grilling): adopt `CHO-096` as a child of umbrella [CHO-119](../../chores/CHO-119-enforce-cognitive-complexity-and-nesting-limits-across-typescript.md) (`Parent: CHO-119`, `CHO-119` D8) and combine the root `packages/design-tokens/` and `.agents/skills/` complexity/nesting cleanup here so `session-timeline.mjs` and `check-page.mjs` are refactored once and `CHO-096`'s observed CLI runs double as the refactor's behaviour proof.
+- **D1** (owner, 2026-12-19, `CHO-119` grilling): adopt `CHO-096` as a child of umbrella [CHO-119](CHO-119-enforce-cognitive-complexity-and-nesting-limits-across-typescript.md) (`Parent: CHO-119`, `CHO-119` D8) and combine the root `packages/design-tokens/` and `.agents/skills/` complexity/nesting cleanup here so `session-timeline.mjs` and `check-page.mjs` are refactored once and `CHO-096`'s observed CLI runs double as the refactor's behaviour proof.
 
 ## Out of scope
 

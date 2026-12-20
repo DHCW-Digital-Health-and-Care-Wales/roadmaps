@@ -27,18 +27,30 @@ Re-measure on pickup with:
 ```sh
 wc -l \
   apps/editor/src/features/roadmaps/pages/roadmap-detail-page.tsx \
-  apps/editor/src/features/roadmaps/pages/roadmap-detail/*.ts* \
-  apps/editor/src/features/roadmaps/components/roadmap-header*.tsx \
+  apps/editor/src/features/roadmaps/pages/roadmap-detail/use-roadmap-view-state.ts \
+  apps/editor/src/features/roadmaps/pages/roadmap-detail/use-roadmap-publication-controls.tsx \
+  apps/editor/src/features/roadmaps/components/roadmap-header.tsx \
+  apps/editor/src/features/roadmaps/components/roadmap-header-details.tsx \
+  apps/editor/src/features/roadmaps/components/roadmap-header-controls.tsx \
   apps/editor/src/features/roadmaps/pages/roadmap-snapshot-page.tsx \
-  apps/editor/src/features/roadmaps/pages/roadmap-snapshot/*.ts* \
-  apps/editor/src/features/roadmaps/components/snapshot-history-*.tsx \
-  apps/editor/src/features/roadmaps/hooks/*history-panel*.ts \
-  apps/editor/src/features/members/components/manage-member-*.tsx \
+  apps/editor/src/features/roadmaps/pages/roadmap-snapshot/use-roadmap-snapshot-page-state.ts \
+  apps/editor/src/features/roadmaps/pages/roadmap-snapshot/loaded-snapshot-view.tsx \
+  apps/editor/src/features/roadmaps/pages/roadmap-snapshot/snapshot-status-panels.tsx \
+  apps/editor/src/features/roadmaps/components/snapshot-history-panel.tsx \
+  apps/editor/src/features/roadmaps/components/snapshot-history-body.tsx \
+  apps/editor/src/features/roadmaps/components/snapshot-history-list.tsx \
+  apps/editor/src/features/roadmaps/hooks/use-history-panel-position.ts \
+  apps/editor/src/features/roadmaps/hooks/history-panel-geometry.ts \
+  apps/editor/src/features/members/components/manage-member-panel.tsx \
+  apps/editor/src/features/members/components/manage-member-sections.tsx \
   apps/editor/src/features/members/components/use-invitation-controls.tsx \
   apps/editor/src/features/members/components/invitation-dialogs.tsx \
   apps/editor/src/features/members/components/pending-invitations.tsx \
   apps/editor/src/features/members/use-member-write.ts \
-  apps/editor/src/features/members/member-write-*.ts
+  apps/editor/src/features/members/member-write-types.ts \
+  apps/editor/src/features/members/member-write-cache.ts \
+  apps/editor/src/features/members/member-write-session.ts \
+  apps/editor/src/features/members/member-write-settlement.ts
 ```
 
 ## Acceptance criteria

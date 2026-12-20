@@ -10,9 +10,6 @@
   (hard: GitHub Pages and Sheets mode retired so the editor is served only by the API on
   Cloud Run)
 - **Binding ADRs**: ADR-004, ADR-018, ADR-019, ADR-020
-- **Suggested model**: Opus — spans the FastAPI route allow-list (`verify_app_routes`),
-  OIDC sign-in return paths, fragment-only invitation tokens, document header tiers and
-  E2E suites
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

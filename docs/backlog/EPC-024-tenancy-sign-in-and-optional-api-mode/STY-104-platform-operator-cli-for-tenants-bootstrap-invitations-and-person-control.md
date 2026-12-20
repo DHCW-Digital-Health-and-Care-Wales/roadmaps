@@ -10,8 +10,6 @@
   `disable-person` session revocation)
 - **Binding ADRs**: ADR-015 §Tenancy, §People, access and permissions; ADR-018 §Getting
   in, §Linking identities and the move to Entra; ADR-019 §Platform operators
-- **Suggested model**: Opus — privileged platform definer procedures, fail-closed env
-  validation and platform audit logging
 
 ## Summary
 

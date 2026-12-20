@@ -6,7 +6,6 @@
 - **Epic**: [EPC-031-design-system-alignment](README.md)
 - **Depends on**: STY-212 (hard)
 - **Binding ADRs**: ADR-005, ADR-008, ADR-010
-- **Suggested model**: Opus — sticky destinations and assignment actions vary by role
 
 ## Summary
 

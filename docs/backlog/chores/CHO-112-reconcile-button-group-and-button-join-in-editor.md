@@ -7,8 +7,6 @@
 - **Epic**: standalone
 - **Depends on**: STY-217 (hard)
 - **Binding ADRs**: ADR-010
-- **Suggested model**: Sonnet — small two-caller UI primitive check once the owner
-  decides whether to unify edge joining or keep `Button join` for segmented controls
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

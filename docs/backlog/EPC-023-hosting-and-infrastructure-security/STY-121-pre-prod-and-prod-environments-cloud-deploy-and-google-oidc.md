@@ -14,8 +14,6 @@
   [STY-120](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md) (hard)
 - **Binding ADRs**: ADR-021, ADR-015, ADR-017, ADR-018 §The API runs the sign-in, §EPC-024
   amendments & §EPC-023 amendments, ADR-019 §Platform operators, ADR-020
-- **Suggested model**: Opus — multi-project promotion within cross-project SA org policy,
-  SLSA provenance verification, Secret Manager lifecycle and backup/restore assurance
 
 ## Summary
 

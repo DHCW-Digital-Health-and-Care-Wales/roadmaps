@@ -6,7 +6,6 @@
 - **Epic**: [EPC-031-design-system-alignment](README.md)
 - **Depends on**: STY-214, STY-215, STY-235, STY-236, STY-237 (hard)
 - **Binding ADRs**: ADR-005, ADR-008, ADR-010, ADR-016
-- **Suggested model**: Opus — reconcile both apps and prove replacement checks before removal
 
 ## Summary
 

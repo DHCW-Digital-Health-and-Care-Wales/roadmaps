@@ -6,7 +6,6 @@
 - **Epic**: standalone
 - **Depends on**: `EPC-028` (hosted production live before review), `CHO-120` (preferred order)
 - **Binding ADRs**: ADR-005, ADR-007, ADR-016
-- **Suggested model**: Sonnet — reassess observed production usage before designing lazy boundaries and E2E bundle budgets
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

@@ -16,7 +16,8 @@
   every candidate story. It holds the fixed metadata fields, one line each
   (Status is a token plus a note of at most one sentence, about 25 words), then
   a Summary of at most about 100 words, and nothing else before Acceptance
-  criteria. Everything below is for agents: grilling, selection,
+  criteria. Model choice lives in `.agents/lanes.md`, never in a backlog
+  record. Everything below is for agents: grilling, selection,
   implementation, review, the next story and the retro.
 - **Write only what the code cannot tell the next agent.** Requirements,
   owner decisions, departures and the contract a dependent relies on cannot be
@@ -53,7 +54,6 @@ marked _(optional)_ when it would be empty.
 - **Depends on**: STY-{nnn} (hard, must be on the default branch), STY-{nnn}
   (preferred order) | none
 - **Binding ADRs**: ADR-{nnn} §<section>, ADR-{nnn} | none
-- **Suggested model**: Opus | Sonnet | Haiku — <the reason, in a clause>
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

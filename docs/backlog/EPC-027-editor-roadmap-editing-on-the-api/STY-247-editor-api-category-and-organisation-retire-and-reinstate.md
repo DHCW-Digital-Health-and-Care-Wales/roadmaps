@@ -6,7 +6,6 @@
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
 - **Depends on**: [STY-244](../EPC-026-roadmaps-lists-and-versioned-api/STY-244-tenant-category-and-organisation-retire-reinstate-api.md) (hard), [STY-248](STY-248-move-families-editing-to-side-panel-and-extract-shared-list-panel.md) (hard), [STY-245](STY-245-editor-api-category-add-and-change-for-tenant-admins.md) (hard), [STY-246](STY-246-editor-api-organisation-add-and-change-for-tenant-admins.md) (hard); UX prototype pass (`shared-lists-ux-analysis`) completes before grilling
 - **Binding ADRs**: ADR-002, ADR-005, ADR-008, ADR-010, ADR-014, ADR-015 §Model the domain, not the spreadsheet, §Publication; ADR-017 §The contract with the editor; ADR-019 §What members and assigned leads may do
-- **Suggested model**: Opus — retire/reinstate admin flows plus retired category/organisation handling across item cards, item form, roadmap form and conflict review
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

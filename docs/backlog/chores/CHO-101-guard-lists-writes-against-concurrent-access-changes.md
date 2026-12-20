@@ -7,8 +7,6 @@
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../EPC-026-roadmaps-lists-and-versioned-api/README.md)
 - **Depends on**: STY-175 (hard — reuses its `memberships` `FOR SHARE` helper)
 - **Binding ADRs**: ADR-015 §STY-166 amendments, ADR-019 §Enforcement
-- **Suggested model**: Sonnet — small reuse of `STY-175`'s `FOR SHARE` helper across two
-  list write services plus concurrency proofs
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

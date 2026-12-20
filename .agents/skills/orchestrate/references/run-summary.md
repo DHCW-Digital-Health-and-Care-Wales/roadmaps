@@ -85,7 +85,7 @@ that arrived after capture.
 ## Evaluate after real use
 
 After roughly ten comparable items, review records by type/risk and workflow
-revision. Compare counts and medians, accounting for diff size, model tier,
+revision. Compare counts and medians, accounting for diff size, model,
 CI coverage, user-requested scope changes and unknown data. Look for review
 passes that catch accepted defects, escapes after clean reviews (including
 findings the owner raises on a PR left open), recovery needing intervention,

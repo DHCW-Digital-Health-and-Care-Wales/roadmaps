@@ -6,7 +6,6 @@
 - **Epic**: standalone
 - **Depends on**: none
 - **Binding ADRs**: ADR-008
-- **Suggested model**: Sonnet — contained `i18next` lazy loader, `LanguageSwitcher` error handling and `ADR-008` amendment once Q1–Q2 are answered
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

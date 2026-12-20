@@ -7,7 +7,6 @@
 - **Epic**: standalone
 - **Depends on**: none
 - **Binding ADRs**: ADR-021
-- **Suggested model**: Sonnet — one check and one test, as deploy-dev already has
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

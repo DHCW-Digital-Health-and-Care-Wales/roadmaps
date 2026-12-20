@@ -6,7 +6,6 @@
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
 - **Depends on**: [STY-078](../EPC-019-edit-panels-that-keep-their-buttons-in-view/STY-078-settle-on-one-way-to-edit-after-the-trial.md) (hard — settled side panel), [STY-242](../EPC-026-roadmaps-lists-and-versioned-api/STY-242-tenant-category-create-and-update-api.md) (hard — adds optional `nameCy` to `PATCH /families/{familyId}`), [STY-134](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-134-editor-api-family-add-change-wiring-tenant-holds-and-admin-e2e.md) (hard, Done); UX prototype pass (`shared-lists-ux-analysis`) completes before grilling
 - **Binding ADRs**: ADR-002, ADR-005, ADR-008, ADR-010, ADR-013, ADR-015, ADR-017 §The contract with the editor, ADR-019 §What members and assigned leads may do
-- **Suggested model**: Opus — cross-mode Families refactor onto the settled side panel, reusable list-panel primitives, API-mode Welsh family input and dual-mode E2E
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

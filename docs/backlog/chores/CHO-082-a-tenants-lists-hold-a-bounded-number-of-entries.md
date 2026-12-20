@@ -6,7 +6,6 @@
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../EPC-026-roadmaps-lists-and-versioned-api/README.md)
 - **Depends on**: [STY-144](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-144-tenant-tags-match-or-create-api.md) (Done), [CHO-134](CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md) (hard — moves `tags` off `'lists'` snapshots so a `10,000`-tag cap carries no `O(N²)` snapshot growth), [CHO-101](CHO-101-guard-lists-writes-against-concurrent-access-changes.md) (preferred order — `hold_caller_membership` runs right after `open` ahead of the cap check)
 - **Binding ADRs**: ADR-008, ADR-015 §Model the domain, not the spreadsheet, §History; ADR-017 §Errors, §The contract with the editor; ADR-019; ADR-020
-- **Suggested model**: Sonnet — shared `list_limits` constants and `refuse_past_cap` helper under the `'lists'` lock, per-list `409` `ErrorCode`s, typed editor outcomes for Save and Add family with en/cy copy, and non-blocking importer warnings
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

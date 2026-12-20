@@ -6,7 +6,6 @@
 - **Epic**: EPC-011-adding-roadmaps-and-items
 - **Depends on**: none
 - **Binding ADRs**: none
-- **Suggested model**: Haiku — prefix two sibling React `key` props in `RoadmapItems` and assert zero duplicate-key console errors in a component test
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

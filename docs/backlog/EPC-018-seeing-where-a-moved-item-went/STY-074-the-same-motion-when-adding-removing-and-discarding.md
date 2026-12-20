@@ -7,7 +7,6 @@
 - **Epic**: [EPC-018-seeing-where-a-moved-item-went](README.md)
 - **Depends on**: STY-072 (hard: its transition)
 - **Binding ADRs**: ADR-002, ADR-010
-- **Suggested model**: Sonnet — STY-072's transition, from more controls
 
 ## Summary
 

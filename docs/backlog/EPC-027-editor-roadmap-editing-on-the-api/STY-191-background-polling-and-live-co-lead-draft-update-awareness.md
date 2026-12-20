@@ -8,8 +8,6 @@
 - **Depends on**: STY-186 (hard), STY-187 (hard), STY-188 (preferred order)
 - **Binding ADRs**: ADR-008, ADR-010, ADR-015 §Editing; ADR-017; ADR-018 §Sessions,
   §The editor; ADR-019; ADR-020
-- **Suggested model**: Sonnet — periodic/focus revision polling and calm non-disruptive
-  refresh notice without disrupting open edit forms
 
 ## Summary
 

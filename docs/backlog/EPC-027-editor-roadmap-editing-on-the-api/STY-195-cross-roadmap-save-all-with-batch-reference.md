@@ -7,8 +7,6 @@
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
 - **Depends on**: STY-183 (hard), STY-186 (hard), STY-187 (hard), STY-189 (preferred order)
 - **Binding ADRs**: ADR-008, ADR-010, ADR-015 §Editing, §History (Option 30); ADR-017
-- **Suggested model**: Opus — multi-roadmap lock ordering (roadmap key sort), partial
-  conflict handling and batch-reference UX
 
 ## Summary
 

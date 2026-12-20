@@ -8,8 +8,6 @@
 - **Depends on**: STY-166 (hard, Done), STY-183 (hard), STY-186 (hard)
 - **Binding ADRs**: ADR-008, ADR-010, ADR-015 §Editing, §STY-166 amendments; ADR-017;
   ADR-019 §Platform operators
-- **Suggested model**: Opus — scheduled purge-role database policy on
-  `roadmaps_scratch_definer`, Cloud Run job wiring and non-intrusive expiry warning UX
 
 ## Summary
 

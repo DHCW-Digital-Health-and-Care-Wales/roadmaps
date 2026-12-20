@@ -7,7 +7,6 @@
 - **Epic**: [EPC-011-adding-roadmaps-and-items](README.md)
 - **Depends on**: STY-040 (preferred order)
 - **Binding ADRs**: ADR-009, ADR-011, ADR-012
-- **Suggested model**: Opus — a destructive write to data shared with the public site
 
 ## Summary
 

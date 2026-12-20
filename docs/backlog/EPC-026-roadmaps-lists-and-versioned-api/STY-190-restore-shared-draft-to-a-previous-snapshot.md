@@ -8,8 +8,6 @@
 - **Depends on**: STY-184 (hard), STY-185 (hard), STY-218 (preferred order)
 - **Binding ADRs**: ADR-008, ADR-010, ADR-015 §History, §STY-147 amendments; ADR-017;
   ADR-019 §What members and assigned leads may do
-- **Suggested model**: Opus — cross-version snapshot upgrade, retired list-entry
-  flagging, `TM-40` item-ID collision remapping and forward `'restore'` change sets
 
 ## Summary
 

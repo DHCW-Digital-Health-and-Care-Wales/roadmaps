@@ -6,7 +6,6 @@
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../EPC-026-roadmaps-lists-and-versioned-api/README.md)
 - **Depends on**: [STY-157](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-157-unauthenticated-public-read-api-for-published-roadmaps.md) (Done)
 - **Binding ADRs**: ADR-015 §History, §Publication, §Roles, operation and data protection; ADR-017 §Migrations
-- **Suggested model**: Opus — Alembic migration replacing `sign_off_lists_change_set_internal`, narrow `ADR-015` amendment, privilege audit and real-PostgreSQL snapshot/summary proofs
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

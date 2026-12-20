@@ -8,8 +8,6 @@
 - **Depends on**: STY-184 (hard), STY-188 (hard), [CHO-134](../chores/CHO-134-keep-tag-history-in-change-summaries-not-lists-snapshots.md) (hard — moves tag history to `change_summaries`)
 - **Binding ADRs**: ADR-008, ADR-010, ADR-015 §History, §Publication, §STY-147
   amendments; ADR-019 §What members and assigned leads may do
-- **Suggested model**: Opus — structured bilingual diff across items/orders/sets,
-  historical `lists_revision` name resolution and `change_summaries` query/UX design
 
 ## Summary
 

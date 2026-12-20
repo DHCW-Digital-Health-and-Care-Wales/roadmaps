@@ -6,7 +6,6 @@
 - **Epic**: EPC-027-editor-roadmap-editing-on-the-api
 - **Depends on**: none
 - **Binding ADRs**: none
-- **Suggested model**: Haiku — isolated change from `dataUpdatedAt` to TanStack Query's monotonic `dataUpdateCount` in one helper and its unit tests
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

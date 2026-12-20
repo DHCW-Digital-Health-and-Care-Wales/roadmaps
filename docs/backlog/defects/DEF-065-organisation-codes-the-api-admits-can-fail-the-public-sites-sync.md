@@ -9,8 +9,6 @@
 - **Epic**: standalone
 - **Depends on**: none
 - **Binding ADRs**: ADR-015, ADR-017
-- **Suggested model**: Sonnet — one uniqueness rule and its tests, once the owner picks
-  which side changes
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

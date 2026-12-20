@@ -57,7 +57,7 @@ Trace each piece of friction to its cause, checking these categories:
   different skills. Most retros end with no guide edit. Delete any guide line
   the session showed stale, wrong or ignored.
 - **Tool economy**: were tool calls expensive or noisy (large dumps, repeated
-  polling, work a cheaper delegated worker should have done)?
+  polling, exploration that flooded the main context)?
 - **No-ops**: which instructions did not change the agent's behaviour?
 - **Information access**: was a crucial fact unavailable (logs, CI output, a
   runtime capability, the real Google services the E2E suite fakes)?

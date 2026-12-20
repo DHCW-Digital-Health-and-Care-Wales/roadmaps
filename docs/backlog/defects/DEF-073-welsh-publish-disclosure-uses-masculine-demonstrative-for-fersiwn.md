@@ -6,7 +6,6 @@
 - **Epic**: [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)
 - **Depends on**: none
 - **Binding ADRs**: ADR-008
-- **Suggested model**: Haiku — single catalogue string edit
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

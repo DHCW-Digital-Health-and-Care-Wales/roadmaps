@@ -70,11 +70,11 @@ after captures a risk points at, and fix what looks wrong before publishing:
 - Read a before capture only to diagnose a problem in an after capture or in
   the capture itself.
 
-For layout-heavy UI, also start a fresh read-only subagent on the economy or
-standard tier (`.agents/lanes.md`) with the after captures' paths and this
-checklist: clipped or overflowing text, overlap, dark-mode contrast, visible
-focus, breakage at 375 px. It returns only the suspect filenames, each with a
-one-line reason; open those yourself. Skip it for a copy-only or small change.
+For layout-heavy UI, also start a fresh read-only subagent with the after
+captures' paths and this checklist: clipped or overflowing text, overlap,
+dark-mode contrast, visible focus, breakage at 375 px. It returns only the
+suspect filenames, each with a one-line reason; open those yourself. Skip it
+for a copy-only or small change.
 Record in the manifest which captures you read and why, and the checker's
 suspects.
 

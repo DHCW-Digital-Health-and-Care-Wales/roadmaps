@@ -26,7 +26,6 @@
 - **Parent**: CHO-{nnn}, for a sub-chore of an umbrella chore _(optional)_
 - **Depends on**: none
 - **Binding ADRs**: none
-- **Suggested model**: Opus | Sonnet | Haiku — <the reason>
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

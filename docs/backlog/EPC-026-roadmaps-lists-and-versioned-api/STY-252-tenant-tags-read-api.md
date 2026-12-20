@@ -6,7 +6,6 @@
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
 - **Depends on**: [STY-144](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-144-tenant-tags-match-or-create-api.md) (hard, Done), [CHO-082](../chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md) (hard — bounds ordinary API tag growth at `10,000` entries; an over-cap `roadmaps-import-sheets` migration can start higher under `CHO-082` D7), [STY-244](STY-244-tenant-category-and-organisation-retire-reinstate-api.md) (preferred order — aligns optional retired-entry read query contract if Q3 adopts it)
 - **Binding ADRs**: ADR-015 §Model the domain, not the spreadsheet, §Tenancy; ADR-017 §Layering, §The contract with the editor; ADR-019 §What members and assigned leads may do, §Enforcement; ADR-020
-- **Suggested model**: Sonnet — tenant-scoped read route on `TenantListsRepository`, authz matrix entry and OpenAPI/client regeneration
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

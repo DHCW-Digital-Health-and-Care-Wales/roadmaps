@@ -25,7 +25,6 @@
 - **Epic**: <epic folder, e.g. EPC-002-roadmap-detail> | standalone
 - **Depends on**: none
 - **Binding ADRs**: none
-- **Suggested model**: Opus | Sonnet | Haiku — <the reason>
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

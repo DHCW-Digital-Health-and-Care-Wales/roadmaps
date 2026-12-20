@@ -8,8 +8,6 @@
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../EPC-027-editor-roadmap-editing-on-the-api/README.md)
 - **Depends on**: [STY-155](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-155-editor-roadmap-tag-ids-uuidv7-items-and-field-length-bounds.md) (hard), which adds the bounds
 - **Binding ADRs**: ADR-008
-- **Suggested model**: Sonnet — a hint or counter on the long text fields, in English
-  and Welsh, once the owner picks which
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

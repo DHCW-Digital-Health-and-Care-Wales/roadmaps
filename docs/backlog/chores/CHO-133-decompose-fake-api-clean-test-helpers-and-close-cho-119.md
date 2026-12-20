@@ -7,7 +7,6 @@
 - **Parent**: CHO-119
 - **Depends on**: CHO-121, CHO-096, CHO-122, CHO-123, CHO-124, CHO-125, CHO-126, CHO-127, CHO-128, CHO-129, CHO-130, CHO-131, CHO-132
 - **Binding ADRs**: ADR-002, ADR-006, ADR-016
-- **Suggested model**: Opus — PR #705-style facade decomposition of `1,339`-line `FakeApi` (`ADR-006` read-only stub boundaries), final workspace complexity verification and umbrella closeout
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

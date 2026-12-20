@@ -9,8 +9,6 @@
 - **Depends on**: STY-125 (hard; its configs and `build/infra-step-images.test.ts` are in
   PR 413)
 - **Binding ADRs**: ADR-021
-- **Suggested model**: Sonnet — one Vitest case beside `build/infra-step-images.test.ts`,
-  reading the same configs
 - **Delivered**: _(add on delivery)_
 
 ## Summary

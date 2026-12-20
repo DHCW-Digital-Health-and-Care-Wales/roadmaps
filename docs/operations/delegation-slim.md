@@ -9,8 +9,8 @@ unfinished work.
 
 Give fresh, read-only reviewers the requirements, evidence and same fixed base and
 head. Leave the checkout stable while they work. Get two independent correctness
-assessments, a quality assessment for changes beyond documentation and a security
-assessment when security is at stake.
+reviews. For changes beyond documentation, add separate Quality and Bloat reviewers.
+Add a security review when security is at stake.
 
 Weigh findings on their evidence. Have fresh reviewers recheck substantive fixes
 and take a fresh look at the whole change if a fix alters runtime behaviour.
